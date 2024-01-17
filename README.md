@@ -1,0 +1,120 @@
+# Stitchledger
+
+Stitchledger is a command-line operations system for a garment factory. It
+tracks a purchase order from buyer confirmation through style development,
+fabric inspection and reservation, cutting, sewing-line production, quality
+inspection, finishing, packing and shipment, with exact costing at every
+step. One SQLite database file holds the whole factory; every mutation is
+attributed to an actor and written to an audit trail in the same transaction.
+
+## Who it is for
+
+Production managers, merchandisers, fabric-store keepers, cutting and sewing
+supervisors, quality inspectors and costing clerks in a cut-make-trim (CMT)
+or full-package (FOB) factory who need one shared, auditable record instead
+of spreadsheets that disagree with each other. It is operational planning
+and record software; it does not certify product safety or labour compliance,
+and local regulatory validation remains the factory's responsibility.
+
+## Quick start
+
+```bash
+uv sync --locked
+uv run stitchledger --db factory.db init --actor amina
+uv run stitchledger --db factory.db buyer create --actor amina \
+    --code B-01 --name "Northwind Apparel" --country DE --currency USD
+uv run stitchledger --db factory.db style create --actor amina \
+    --code ST-100 --name "Crew tee" --category knit_top --smv-minutes 12.5
+uv run stitchledger --db factory.db health
+```
+
+Add `--json` before the command group for machine-readable output. Exit codes
+are a contract: `0` answered, `1` negative or partial answer (for example a
+refused reservation or an AQL rejection), `2` unusable input or environment.
+
+## What it tracks
+
+- **Orders and styles** — buyers, purchase orders with colour/size matrices,
+  delivery windows and late penalties; tech packs with bills of material,
+  per-garment consumption plus wastage, size grading and operation bulletins
+  with standard minute values (SMV).
+- **Fabric and trims** — rolls and lots with shade batching, width and GSM,
+  four-point inspection scoring, shrinkage and colourfastness results,
+  reservations against orders, issue to cutting and remnant returns.
+  Over-issue is refused, never silently clamped.
+- **Cutting** — lay plans with marker efficiency, plies and lay length, cut
+  bundles by colour and size with ticket numbers, and cut-to-ship
+  reconciliation so shortages surface before packing.
+- **Sewing lines** — line balancing from SMV, operator skills, hourly
+  production, bundle WIP movement, efficiency and defects per hundred units
+  (DHU), bottleneck detection and overtime accounting.
+- **Quality** — inline and endline inspection, AQL sampling plans with
+  accept/reject numbers, a defect taxonomy with Pareto reporting, rework
+  loops, final audit and buyer compliance findings with corrective actions.
+- **Costing and finance** — exact Decimal cost per garment across fabric,
+  trims, labour and overhead; CMT versus FOB comparison, margin, buyer
+  invoicing and letter-of-credit payment milestones. Money is integer USD
+  cents; fractional cents are refused.
+- **Planning** — line capacity from SMV, time-and-action (TNA) critical-path
+  calendars, material lead times, shipment scheduling and late-risk flags.
+- **Compliance** — chemical-restriction checks, fibre-composition labelling,
+  country-of-origin rules and audit-certificate expiry tracking.
+
+## Health checks and observability
+
+`stitchledger health` reports database reachability, schema version and
+aggregate record counts; it never dumps catalogue rows. `stitchledger
+metrics` prints Prometheus text format counters. Structured logs go to
+stderr via structlog; set `SENTRY_DSN` in the environment to enable opt-in
+error tracking through sentry-sdk. The Docker image wires
+`HEALTHCHECK CMD stitchledger health` and runs as a non-root user.
+
+## Data safety
+
+The database, backups and bundle exports are created with `0600`
+permissions and written atomically. `backup create` / `backup restore` move
+the whole factory; `bundle export` / `bundle import` exchange a
+schema-versioned JSON contract validated with JSON Schema before any row is
+applied. Imports refuse privileged-actor rows and caller-supplied audit
+history, report per-row refusals, and exit `1` on partial application.
+Mutations accept an idempotency key: a replay returns the original outcome
+without double-applying, and a conflicting reuse is refused.
+
+## Troubleshooting
+
+- `actor_required` (exit 2): every mutation needs `--actor <name>`; the
+  actor is attribution for the audit trail, not authentication — see
+  `SECURITY.md` for the trust model.
+- `insufficient_fabric` (exit 1): the reservation or issue exceeds inspected,
+  unreserved metres on that roll or lot; check `report fabric-position`.
+- `aql_reject` (exit 1): the inspection lot exceeded its accept number;
+  the shipment cannot be released until re-inspection passes.
+- Database locked: another process holds the write lock; Stitchledger uses
+  `BEGIN IMMEDIATE` transactions, so retry once the other command finishes.
+
+## Documentation
+
+- `docs/commands.md` — generated command reference, pinned by tests.
+- `docs/architecture.md` — layering, transaction and duplication rules.
+- `docs/runbook.md` — backup, restore, upgrade and incident procedures.
+- `SECURITY.md` — trust model, permissions and data handling.
+- `CONTRIBUTING.md` — development setup and quality gates.
+- `CHANGELOG.md` — released changes and known limitations.
+
+## Contributing
+
+```bash
+uv sync --locked
+uv run pytest
+uv run ruff check . && uv run ruff format --check .
+uv run mypy
+python3 scripts/duplication.py --check
+```
+
+Tests assert outcomes through the real CLI (text, JSON and exit codes).
+Coverage floor, duplication ceilings and the command reference are gated in
+CI and ratchet in one direction only: coverage up, duplication down.
+
+## Licence
+
+MIT. See `LICENSE`.
