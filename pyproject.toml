@@ -1,0 +1,69 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "stitchledger"
+dynamic = ["version"]
+description = "Garment manufacturing operations CLI: orders, fabric, cutting, sewing lines, quality, costing and shipment planning."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Ziad Yasser", email = "Yziad845@gmail.com" }]
+dependencies = [
+    "structlog>=24.1",
+    "sentry-sdk>=2.0",
+    "prometheus-client>=0.20",
+    "jsonschema>=4.0",
+]
+
+[project.scripts]
+stitchledger = "stitchledger.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    "pytest-cov>=5.0",
+    "ruff>=0.3",
+    "mypy>=1.8",
+    "pip-audit>=2.7",
+]
+
+[tool.hatch.version]
+path = "src/stitchledger/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/stitchledger"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "S", "C4", "SIM", "RUF"]
+ignore = ["S101"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S106", "S311"]
+"scripts/*" = ["S603", "S607"]
+
+[tool.mypy]
+strict = true
+python_version = "3.10"
+files = "src/stitchledger"
+warn_unused_configs = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+filterwarnings = ["error::DeprecationWarning"]
+
+[tool.coverage.run]
+branch = true
+source = ["stitchledger"]
+
+[tool.coverage.report]
+fail_under = 90
+show_missing = true
+exclude_lines = ["pragma: no cover", "if __name__ == .__main__.:", "raise NotImplementedError"]
