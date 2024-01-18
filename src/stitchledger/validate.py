@@ -1,0 +1,170 @@
+"""Input validation: one home for parsing and range rules.
+
+Every parser fails loudly with a typed error. Money is integer USD cents;
+decimal quantities (metres, minutes, kilograms) are exact ``Decimal`` and
+are stored as text so no binary float ever touches a quantity.
+"""
+
+from __future__ import annotations
+
+import re
+from datetime import date
+from decimal import Decimal, InvalidOperation
+
+from stitchledger.errors import unusable
+
+_CODE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]{0,63}$")
+_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+def require_text(value: object, field: str, *, max_len: int = 200) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise unusable("blank_field", f"{field} must be a non-blank text", field=field)
+    text = value.strip()
+    if len(text) > max_len:
+        raise unusable("field_too_long", f"{field} exceeds {max_len} characters", field=field)
+    return text
+
+
+def optional_text(value: object, field: str, *, max_len: int = 200) -> str:
+    if value is None or value == "":
+        return ""
+    return require_text(value, field, max_len=max_len)
+
+
+def require_code(value: object, field: str = "code") -> str:
+    text = require_text(value, field, max_len=64)
+    if not _CODE_RE.match(text):
+        raise unusable(
+            "bad_code",
+            f"{field} {text!r} must use letters, digits, '.', '_', '-' or '/'",
+            field=field,
+        )
+    return text
+
+
+def require_email(value: object, field: str = "email") -> str:
+    text = require_text(value, field, max_len=254)
+    if not _EMAIL_RE.match(text):
+        raise unusable("bad_email", f"{field} {text!r} is not an email address", field=field)
+    return text
+
+
+def parse_int(value: object, field: str) -> int:
+    if isinstance(value, bool):
+        raise unusable("bad_integer", f"{field} must be an integer", field=field)
+    if isinstance(value, int):
+        return value
+    if isinstance(value, str) and re.fullmatch(r"[+-]?\d+", value.strip()):
+        return int(value.strip())
+    raise unusable("bad_integer", f"{field} must be an integer, got {value!r}", field=field)
+
+
+def require_range(value: int, field: str, low: int, high: int) -> int:
+    if not low <= value <= high:
+        raise unusable(
+            "out_of_range", f"{field} must be between {low} and {high}, got {value}", field=field
+        )
+    return value
+
+
+def positive_int(value: object, field: str, *, high: int = 10_000_000) -> int:
+    return require_range(parse_int(value, field), field, 1, high)
+
+
+def nonnegative_int(value: object, field: str, *, high: int = 10_000_000) -> int:
+    return require_range(parse_int(value, field), field, 0, high)
+
+
+def parse_decimal(value: object, field: str) -> Decimal:
+    if isinstance(value, Decimal):
+        result = value
+    elif isinstance(value, int) and not isinstance(value, bool):
+        result = Decimal(value)
+    elif isinstance(value, str):
+        try:
+            result = Decimal(value.strip())
+        except InvalidOperation:
+            raise unusable(
+                "bad_decimal", f"{field} must be a decimal number, got {value!r}", field=field
+            ) from None
+    else:
+        raise unusable("bad_decimal", f"{field} must be a decimal number", field=field)
+    if not result.is_finite():
+        raise unusable("bad_decimal", f"{field} must be finite", field=field)
+    return result
+
+
+def decimal_range(
+    value: object, field: str, low: str, high: str, *, allow_zero: bool = False
+) -> Decimal:
+    result = parse_decimal(value, field)
+    low_d, high_d = Decimal(low), Decimal(high)
+    if result < low_d or result > high_d or (result == 0 and not allow_zero and low_d == 0):
+        bound = "positive" if low_d == 0 and not allow_zero else f"between {low} and {high}"
+        raise unusable("out_of_range", f"{field} must be {bound}, got {result}", field=field)
+    return result
+
+
+def parse_money_cents(value: object, field: str) -> int:
+    """Parse a USD amount like ``12.34`` into exact integer cents.
+
+    Fractional cents (``12.345``) are refused rather than rounded.
+    """
+    amount = parse_decimal(value, field)
+    cents = amount * 100
+    if cents != cents.to_integral_value():
+        raise unusable("fractional_cents", f"{field} {value!r} has fractional cents", field=field)
+    return int(cents)
+
+
+def money_range(value: object, field: str, *, allow_zero: bool = False) -> int:
+    cents = parse_money_cents(value, field)
+    low = 0 if allow_zero else 1
+    if cents < low or cents > 100_000_000_00:
+        raise unusable(
+            "out_of_range", f"{field} is outside the supported money range", field=field
+        )
+    return cents
+
+
+def format_money(cents: int) -> str:
+    sign = "-" if cents < 0 else ""
+    whole, frac = divmod(abs(cents), 100)
+    return f"{sign}{whole}.{frac:02d}"
+
+
+def parse_date(value: object, field: str) -> date:
+    if isinstance(value, date):
+        return value
+    if isinstance(value, str):
+        try:
+            return date.fromisoformat(value.strip())
+        except ValueError:
+            pass
+    raise unusable("bad_date", f"{field} must be an ISO date (YYYY-MM-DD)", field=field)
+
+
+def require_choice(value: object, field: str, choices: tuple[str, ...]) -> str:
+    text = require_text(value, field, max_len=64)
+    if text not in choices:
+        raise unusable(
+            "bad_choice",
+            f"{field} must be one of {', '.join(choices)}, got {text!r}",
+            field=field,
+        )
+    return text
+
+
+def bp_range(value: object, field: str) -> int:
+    """Basis points: 0..10000, where 10000 is 100 percent."""
+    return require_range(parse_int(value, field), field, 0, 10_000)
+
+
+def escape_like(text: str) -> str:
+    """Escape LIKE wildcards so user search text matches literally."""
+    return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def quantize(value: Decimal, places: str = "0.01") -> Decimal:
+    return value.quantize(Decimal(places))
