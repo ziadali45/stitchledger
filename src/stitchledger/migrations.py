@@ -1,0 +1,240 @@
+"""Append-only schema migrations with frozen literal DDL.
+
+Shipped statements are never regenerated from entity specs: editing a spec
+must not rewrite history. Each migration's statements are hash-pinned in
+tests, applied atomically, and contiguity-checked before anything runs.
+Decimal quantities are TEXT columns so exact values survive round-trips.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import sqlite3
+
+from stitchledger.errors import unusable
+
+_V1: tuple[str, ...] = (
+    """CREATE TABLE schema_meta (version INTEGER PRIMARY KEY)""",
+    """CREATE TABLE actors (
+        id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE, name TEXT NOT NULL,
+        role TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'active',
+        created_at TEXT NOT NULL)""",
+    """CREATE TABLE buyers (
+        id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE, name TEXT NOT NULL,
+        country TEXT NOT NULL DEFAULT '', currency TEXT NOT NULL DEFAULT 'USD',
+        contact_email TEXT NOT NULL DEFAULT '', payment_terms_days INTEGER NOT NULL DEFAULT 30,
+        status TEXT NOT NULL DEFAULT 'active', created_at TEXT NOT NULL)""",
+    """CREATE TABLE styles (
+        id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE, name TEXT NOT NULL,
+        category TEXT NOT NULL, smv_minutes TEXT NOT NULL,
+        target_cost_cents INTEGER NOT NULL DEFAULT 0,
+        status TEXT NOT NULL DEFAULT 'development', created_at TEXT NOT NULL)""",
+    """CREATE TABLE purchase_orders (
+        id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE,
+        buyer_id INTEGER NOT NULL REFERENCES buyers(id),
+        style_id INTEGER NOT NULL REFERENCES styles(id),
+        quantity INTEGER NOT NULL, unit_price_cents INTEGER NOT NULL,
+        order_date TEXT NOT NULL, ship_date TEXT NOT NULL,
+        penalty_bp_per_week INTEGER NOT NULL DEFAULT 0,
+        status TEXT NOT NULL DEFAULT 'confirmed', created_at TEXT NOT NULL)""",
+    """CREATE TABLE po_lines (
+        id INTEGER PRIMARY KEY,
+        po_id INTEGER NOT NULL REFERENCES purchase_orders(id),
+        colour TEXT NOT NULL, size TEXT NOT NULL, quantity INTEGER NOT NULL,
+        UNIQUE (po_id, colour, size))""",
+    """CREATE TABLE bom_lines (
+        id INTEGER PRIMARY KEY,
+        style_id INTEGER NOT NULL REFERENCES styles(id),
+        item_kind TEXT NOT NULL, item_code TEXT NOT NULL,
+        description TEXT NOT NULL DEFAULT '', consumption TEXT NOT NULL,
+        unit TEXT NOT NULL, wastage_bp INTEGER NOT NULL DEFAULT 0,
+        unit_cost_cents INTEGER NOT NULL DEFAULT 0)""",
+    """CREATE TABLE operations (
+        id INTEGER PRIMARY KEY,
+        style_id INTEGER NOT NULL REFERENCES styles(id),
+        seq INTEGER NOT NULL, name TEXT NOT NULL, machine TEXT NOT NULL DEFAULT '',
+        smv_minutes TEXT NOT NULL, grade TEXT NOT NULL DEFAULT 'B',
+        UNIQUE (style_id, seq))""",
+    """CREATE TABLE fabric_rolls (
+        id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE, fabric_code TEXT NOT NULL,
+        colour TEXT NOT NULL, shade_lot TEXT NOT NULL DEFAULT '',
+        width_cm INTEGER NOT NULL, gsm INTEGER NOT NULL,
+        length_m TEXT NOT NULL, inspected_m TEXT NOT NULL DEFAULT '0',
+        points INTEGER NOT NULL DEFAULT 0, supplier TEXT NOT NULL DEFAULT '',
+        received_date TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'received', created_at TEXT NOT NULL)""",
+    """CREATE TABLE trim_stock (
+        id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE, item_code TEXT NOT NULL,
+        description TEXT NOT NULL DEFAULT '', quantity INTEGER NOT NULL DEFAULT 0,
+        unit TEXT NOT NULL DEFAULT 'piece', unit_cost_cents INTEGER NOT NULL DEFAULT 0,
+        status TEXT NOT NULL DEFAULT 'available', created_at TEXT NOT NULL)""",
+    """CREATE TABLE reservations (
+        id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE,
+        po_id INTEGER NOT NULL REFERENCES purchase_orders(id),
+        roll_id INTEGER NOT NULL REFERENCES fabric_rolls(id),
+        metres TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'held',
+        created_by TEXT NOT NULL, created_at TEXT NOT NULL)""",
+    """CREATE TABLE cut_plans (
+        id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE,
+        po_id INTEGER NOT NULL REFERENCES purchase_orders(id),
+        marker_length_m TEXT NOT NULL, plies INTEGER NOT NULL,
+        efficiency_bp INTEGER NOT NULL, planned_qty INTEGER NOT NULL,
+        status TEXT NOT NULL DEFAULT 'planned', created_at TEXT NOT NULL)""",
+    """CREATE TABLE bundles (
+        id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE,
+        cut_plan_id INTEGER NOT NULL REFERENCES cut_plans(id),
+        colour TEXT NOT NULL, size TEXT NOT NULL, quantity INTEGER NOT NULL,
+        stage TEXT NOT NULL DEFAULT 'cut', status TEXT NOT NULL DEFAULT 'open',
+        created_at TEXT NOT NULL)""",
+    """CREATE TABLE sewing_lines (
+        id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE, name TEXT NOT NULL,
+        operators INTEGER NOT NULL, shift_minutes INTEGER NOT NULL DEFAULT 480,
+        status TEXT NOT NULL DEFAULT 'active', created_at TEXT NOT NULL)""",
+    """CREATE TABLE line_operators (
+        id INTEGER PRIMARY KEY,
+        line_id INTEGER NOT NULL REFERENCES sewing_lines(id),
+        operator_code TEXT NOT NULL, name TEXT NOT NULL,
+        skill_grade TEXT NOT NULL DEFAULT 'B',
+        efficiency_bp INTEGER NOT NULL DEFAULT 7000,
+        status TEXT NOT NULL DEFAULT 'active',
+        UNIQUE (line_id, operator_code))""",
+    """CREATE TABLE production_entries (
+        id INTEGER PRIMARY KEY,
+        line_id INTEGER NOT NULL REFERENCES sewing_lines(id),
+        po_id INTEGER NOT NULL REFERENCES purchase_orders(id),
+        entry_date TEXT NOT NULL, hour INTEGER NOT NULL,
+        produced INTEGER NOT NULL, defects INTEGER NOT NULL DEFAULT 0,
+        operators_present INTEGER NOT NULL DEFAULT 0)""",
+    """CREATE TABLE inspections (
+        id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE,
+        po_id INTEGER NOT NULL REFERENCES purchase_orders(id),
+        kind TEXT NOT NULL, lot_size INTEGER NOT NULL,
+        sample_size INTEGER NOT NULL, accept_no INTEGER NOT NULL,
+        reject_no INTEGER NOT NULL, defects_found INTEGER NOT NULL DEFAULT 0,
+        result TEXT NOT NULL DEFAULT 'pending',
+        inspector TEXT NOT NULL DEFAULT '', inspected_date TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'open', created_at TEXT NOT NULL)""",
+    """CREATE TABLE defect_records (
+        id INTEGER PRIMARY KEY,
+        inspection_id INTEGER NOT NULL REFERENCES inspections(id),
+        defect_code TEXT NOT NULL, category TEXT NOT NULL,
+        count INTEGER NOT NULL, severity TEXT NOT NULL DEFAULT 'major')""",
+    """CREATE TABLE rework_orders (
+        id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE,
+        bundle_id INTEGER NOT NULL REFERENCES bundles(id),
+        defect_code TEXT NOT NULL, quantity INTEGER NOT NULL,
+        status TEXT NOT NULL DEFAULT 'open',
+        opened_date TEXT NOT NULL, closed_date TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL)""",
+    """CREATE TABLE cartons (
+        id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE,
+        po_id INTEGER NOT NULL REFERENCES purchase_orders(id),
+        colour TEXT NOT NULL, size_mix TEXT NOT NULL,
+        quantity INTEGER NOT NULL, gross_weight_kg TEXT NOT NULL DEFAULT '0',
+        status TEXT NOT NULL DEFAULT 'packed', created_at TEXT NOT NULL)""",
+    """CREATE TABLE shipments (
+        id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE,
+        po_id INTEGER NOT NULL REFERENCES purchase_orders(id),
+        ship_date TEXT NOT NULL, method TEXT NOT NULL DEFAULT 'sea',
+        quantity INTEGER NOT NULL, tracking_ref TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'booked', created_at TEXT NOT NULL)""",
+    """CREATE TABLE invoices (
+        id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE,
+        buyer_id INTEGER NOT NULL REFERENCES buyers(id),
+        po_id INTEGER NOT NULL REFERENCES purchase_orders(id),
+        amount_cents INTEGER NOT NULL, issued_date TEXT NOT NULL,
+        due_date TEXT NOT NULL, paid_cents INTEGER NOT NULL DEFAULT 0,
+        status TEXT NOT NULL DEFAULT 'issued', created_at TEXT NOT NULL)""",
+    """CREATE TABLE certificates (
+        id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE, kind TEXT NOT NULL,
+        issuer TEXT NOT NULL, scope TEXT NOT NULL DEFAULT '',
+        issued_date TEXT NOT NULL, expiry_date TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'valid', created_at TEXT NOT NULL)""",
+    """CREATE TABLE tna_tasks (
+        id INTEGER PRIMARY KEY,
+        po_id INTEGER NOT NULL REFERENCES purchase_orders(id),
+        name TEXT NOT NULL, owner TEXT NOT NULL DEFAULT '',
+        planned_date TEXT NOT NULL, done_date TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'pending',
+        UNIQUE (po_id, name))""",
+    """CREATE TABLE audit_findings (
+        id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE,
+        buyer_id INTEGER REFERENCES buyers(id),
+        category TEXT NOT NULL, severity TEXT NOT NULL DEFAULT 'minor',
+        description TEXT NOT NULL, due_date TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'open', created_at TEXT NOT NULL)""",
+    """CREATE TABLE audit_log (
+        id INTEGER PRIMARY KEY, actor TEXT NOT NULL, action TEXT NOT NULL,
+        entity TEXT NOT NULL, entity_id INTEGER NOT NULL DEFAULT 0,
+        detail TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL)""",
+    """CREATE TABLE idempotency_keys (
+        key TEXT PRIMARY KEY, actor TEXT NOT NULL, command TEXT NOT NULL,
+        request_hash TEXT NOT NULL, outcome_json TEXT NOT NULL,
+        created_at TEXT NOT NULL)""",
+    """CREATE TABLE pipeline_runs (
+        id INTEGER PRIMARY KEY, kind TEXT NOT NULL, status TEXT NOT NULL,
+        started_at TEXT NOT NULL, finished_at TEXT NOT NULL DEFAULT '',
+        summary TEXT NOT NULL DEFAULT '')""",
+    """CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)""",
+    """CREATE INDEX idx_po_buyer ON purchase_orders(buyer_id)""",
+    """CREATE INDEX idx_po_style ON purchase_orders(style_id)""",
+    """CREATE INDEX idx_bundles_plan ON bundles(cut_plan_id)""",
+    """CREATE INDEX idx_prod_line_date ON production_entries(line_id, entry_date)""",
+    """CREATE INDEX idx_audit_entity ON audit_log(entity, entity_id)""",
+    """CREATE INDEX idx_res_roll ON reservations(roll_id, status)""",
+)
+
+MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = ((1, _V1),)
+
+TABLES: frozenset[str] = frozenset(
+    {
+        "actors", "buyers", "styles", "purchase_orders", "po_lines", "bom_lines",
+        "operations", "fabric_rolls", "trim_stock", "reservations", "cut_plans",
+        "bundles", "sewing_lines", "line_operators", "production_entries",
+        "inspections", "defect_records", "rework_orders", "cartons", "shipments",
+        "invoices", "certificates", "tna_tasks", "audit_findings", "audit_log",
+        "idempotency_keys", "pipeline_runs", "settings", "schema_meta",
+    }
+)
+
+LATEST_VERSION = MIGRATIONS[-1][0]
+
+
+def migration_hash(statements: tuple[str, ...]) -> str:
+    return hashlib.sha256("\n".join(statements).encode("utf-8")).hexdigest()
+
+
+def current_version(conn: sqlite3.Connection) -> int:
+    row = conn.execute(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name='schema_meta'"
+    ).fetchone()
+    if row is None:
+        return 0
+    got = conn.execute("SELECT COALESCE(MAX(version), 0) FROM schema_meta").fetchone()
+    return int(got[0]) if got else 0
+
+
+def check_contiguous() -> None:
+    versions = [version for version, _ in MIGRATIONS]
+    if versions != list(range(1, len(versions) + 1)):
+        raise unusable("migration_gap", f"migration versions are not contiguous: {versions}")
+
+
+def apply_migrations(conn: sqlite3.Connection) -> int:
+    """Apply pending migrations atomically; return the resulting version."""
+    check_contiguous()
+    version = current_version(conn)
+    for number, statements in MIGRATIONS:
+        if number <= version:
+            continue
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            for statement in statements:
+                conn.execute(statement)
+            conn.execute("INSERT INTO schema_meta(version) VALUES (?)", (number,))
+            conn.execute("COMMIT")
+        except BaseException:
+            conn.execute("ROLLBACK")
+            raise
+        version = number
+    return version
