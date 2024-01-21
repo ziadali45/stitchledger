@@ -1,0 +1,228 @@
+"""SQLite session: one write choke point, nested transactions, audit.
+
+Every multi-row write runs inside ``BEGIN IMMEDIATE``; nested transaction
+blocks join the outer one through savepoints. All inserts and updates go
+through :meth:`Session.insert` / :meth:`Session.update`, which validate
+identifiers against a closed allowlist, bind every value, and write the
+audit row in the same transaction as the change it describes.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import sqlite3
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
+from datetime import UTC, datetime
+from pathlib import Path
+from types import TracebackType
+
+from stitchledger.errors import refused, unusable
+from stitchledger.migrations import TABLES, apply_migrations, current_version
+
+_IDENT = re.compile(r"^[a-z][a-z0-9_]*$")
+Value = str | int | None
+
+
+def now_iso() -> str:
+    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def check_table(table: str) -> str:
+    if table not in TABLES:
+        raise unusable("bad_table", f"unknown table {table!r}")
+    return table
+
+
+def check_column(column: str) -> str:
+    if not _IDENT.match(column):
+        raise unusable("bad_column", f"unknown column {column!r}")
+    return column
+
+
+class Session:
+    """A database session with explicit transaction boundaries."""
+
+    def __init__(self, conn: sqlite3.Connection, path: Path) -> None:
+        self._conn = conn
+        self.path = path
+        self._depth = 0
+        self._closed = False
+
+    @classmethod
+    def connect(cls, path: Path, *, create: bool = False) -> Session:
+        if path != Path(":memory:") and not path.exists() and not create:
+            raise unusable(
+                "db_missing",
+                f"database {path} does not exist; run init first",
+                path=str(path),
+            )
+        if path != Path(":memory:"):
+            path.parent.mkdir(parents=True, exist_ok=True)
+        existed = path.exists()
+        conn = sqlite3.connect(str(path), isolation_level=None, timeout=30.0)
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA foreign_keys = ON")
+        conn.execute("PRAGMA busy_timeout = 30000")
+        conn.execute("PRAGMA journal_mode = WAL")
+        if not existed and path != Path(":memory:"):
+            os.chmod(path, 0o600)
+        return cls(conn, path)
+
+    def __enter__(self) -> Session:
+        return self
+
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        tb: TracebackType | None,
+    ) -> None:
+        self.close()
+
+    def close(self) -> None:
+        if not self._closed:
+            self._closed = True
+            self._conn.close()
+
+    def _require_open(self) -> None:
+        if self._closed:
+            raise refused("session_closed", "database session is closed")
+
+    @contextmanager
+    def transaction(self) -> Iterator[Session]:
+        """Outermost block takes the write lock; nested blocks savepoint."""
+        self._require_open()
+        if self._depth == 0:
+            self._conn.execute("BEGIN IMMEDIATE")
+            self._depth = 1
+            try:
+                yield self
+            except BaseException:
+                self._depth = 0
+                self._conn.execute("ROLLBACK")
+                raise
+            self._depth = 0
+            self._conn.execute("COMMIT")
+        else:
+            name = f"sp_{self._depth}"
+            self._conn.execute(f"SAVEPOINT {name}")
+            self._depth += 1
+            try:
+                yield self
+            except BaseException:
+                self._depth -= 1
+                self._conn.execute(f"ROLLBACK TO {name}")
+                self._conn.execute(f"RELEASE {name}")
+                raise
+            self._depth -= 1
+            self._conn.execute(f"RELEASE {name}")
+
+    def execute(self, sql: str, params: Sequence[Value] = ()) -> sqlite3.Cursor:
+        self._require_open()
+        return self._conn.execute(sql, tuple(params))
+
+    def fetchall(self, sql: str, params: Sequence[Value] = ()) -> list[dict[str, object]]:
+        return [dict(row) for row in self.execute(sql, params).fetchall()]
+
+    def fetchone(self, sql: str, params: Sequence[Value] = ()) -> dict[str, object] | None:
+        row = self.execute(sql, params).fetchone()
+        return dict(row) if row is not None else None
+
+    def schema_version(self) -> int:
+        return current_version(self._conn)
+
+    def migrate(self) -> int:
+        self._require_open()
+        return apply_migrations(self._conn)
+
+    def audit(
+        self, actor: str, action: str, entity: str, entity_id: int = 0, detail: str = ""
+    ) -> None:
+        self.execute(
+            "INSERT INTO audit_log(actor, action, entity, entity_id, detail, created_at)"
+            " VALUES (?, ?, ?, ?, ?, ?)",
+            (actor, action, entity, entity_id, detail, now_iso()),
+        )
+
+    def insert(
+        self,
+        table: str,
+        values: dict[str, Value],
+        *,
+        actor: str,
+        action: str,
+        audit: bool = True,
+    ) -> int:
+        """Insert one row through the choke point and audit it atomically."""
+        check_table(table)
+        columns = [check_column(name) for name in values]
+        marks = ", ".join("?" for _ in columns)
+        sql = f"INSERT INTO {table}({', '.join(columns)}) VALUES ({marks})"  # noqa: S608
+        with self.transaction():
+            try:
+                cursor = self.execute(sql, [values[name] for name in columns])
+            except sqlite3.IntegrityError as exc:
+                raise refused("integrity_error", f"{table}: {exc}") from exc
+            row_id = int(cursor.lastrowid or 0)
+            if audit:
+                self.audit(actor, action, table, row_id)
+            return row_id
+
+    def update(
+        self,
+        table: str,
+        row_id: int,
+        values: dict[str, Value],
+        *,
+        actor: str,
+        action: str,
+        expect: dict[str, Value] | None = None,
+    ) -> None:
+        """Update one row, optionally guarded by expected current values."""
+        check_table(table)
+        if not values:
+            raise unusable("empty_update", "no fields to update")
+        assignments = ", ".join(f"{check_column(name)} = ?" for name in values)
+        params: list[Value] = list(values.values())
+        where = "id = ?"
+        params.append(row_id)
+        for name, expected in (expect or {}).items():
+            where += f" AND {check_column(name)} IS ?"
+            params.append(expected)
+        sql = f"UPDATE {table} SET {assignments} WHERE {where}"  # noqa: S608
+        with self.transaction():
+            try:
+                cursor = self.execute(sql, params)
+            except sqlite3.IntegrityError as exc:
+                raise refused("integrity_error", f"{table}: {exc}") from exc
+            if cursor.rowcount == 0:
+                raise refused(
+                    "stale_record",
+                    f"{table} {row_id} changed underneath this operation",
+                    entity=table,
+                    id=row_id,
+                )
+            self.audit(actor, action, table, row_id)
+
+    def get_setting(self, key: str, default: str = "") -> str:
+        row = self.fetchone("SELECT value FROM settings WHERE key = ?", (key,))
+        return str(row["value"]) if row else default
+
+    def set_setting(self, key: str, value: str, *, actor: str) -> None:
+        """Settings writes use the same audited path as every other write."""
+        with self.transaction():
+            self.execute(
+                "INSERT INTO settings(key, value) VALUES (?, ?)"
+                " ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                (key, value),
+            )
+            self.audit(actor, "settings.set", "settings", 0, key)
+
+    def table_counts(self) -> dict[str, int]:
+        counts: dict[str, int] = {}
+        for table in sorted(TABLES - {"schema_meta"}):
+            row = self.fetchone(f"SELECT COUNT(*) AS n FROM {table}")  # noqa: S608
+            counts[table] = int(row["n"]) if row else 0
+        return counts
