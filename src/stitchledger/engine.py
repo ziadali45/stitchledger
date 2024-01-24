@@ -1,0 +1,119 @@
+"""Declared calculator engine: rows name a function and its parameters.
+
+New planning arithmetic is a declared row plus one distinct function, never
+a copied command module. Parameters are validated exactly (Decimal/int/
+basis-points/money) before the function runs; unknown or missing inputs
+fail loudly.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass
+from decimal import Decimal
+
+from stitchledger import validate as v
+from stitchledger.errors import unusable
+
+Values = dict[str, Decimal | int]
+CalcFn = Callable[[Values], dict[str, object]]
+
+
+@dataclass(frozen=True)
+class Param:
+    name: str
+    kind: str = "decimal"  # decimal | int | bp | money
+    required: bool = True
+    default: str = ""
+
+
+@dataclass(frozen=True)
+class Calc:
+    name: str
+    group: str
+    params: tuple[Param, ...]
+    fn: CalcFn
+    summary: str = ""
+
+
+def d(values: Values, name: str) -> Decimal:
+    return Decimal(values[name])
+
+
+def i(values: Values, name: str) -> int:
+    return int(values[name])
+
+
+def pct(part: Decimal, whole: Decimal) -> Decimal:
+    if whole == 0:
+        raise unusable("division_by_zero", "denominator must not be zero")
+    return v.quantize(part * 100 / whole)
+
+
+def ratio(part: Decimal, whole: Decimal, places: str = "0.0001") -> Decimal:
+    if whole == 0:
+        raise unusable("division_by_zero", "denominator must not be zero")
+    return v.quantize(part / whole, places)
+
+
+def _convert(param: Param, raw: object) -> Decimal | int:
+    if param.kind == "decimal":
+        return v.decimal_range(raw, param.name, "0", "100000000", allow_zero=True)
+    if param.kind == "int":
+        return v.nonnegative_int(raw, param.name, high=100_000_000)
+    if param.kind == "bp":
+        return v.bp_range(raw, param.name)
+    if param.kind == "money":
+        return v.money_range(raw, param.name, allow_zero=True)
+    raise unusable("bad_param_kind", f"unknown parameter kind {param.kind!r}")
+
+
+def registry() -> dict[str, Calc]:
+    from stitchledger.calc_finance import FINANCE_CALCS
+    from stitchledger.calc_planning import PLANNING_CALCS
+    from stitchledger.calc_production import PRODUCTION_CALCS
+    from stitchledger.calc_quality import QUALITY_CALCS
+
+    calcs = PRODUCTION_CALCS + QUALITY_CALCS + FINANCE_CALCS + PLANNING_CALCS
+    by_name = {calc.name: calc for calc in calcs}
+    if len(by_name) != len(calcs):
+        raise unusable("duplicate_calc", "calculator registry has duplicate names")
+    return by_name
+
+
+def list_calcs(group: str = "") -> dict[str, object]:
+    rows = [
+        {
+            "name": calc.name,
+            "group": calc.group,
+            "params": [param.name for param in calc.params],
+            "summary": calc.summary,
+        }
+        for calc in sorted(registry().values(), key=lambda item: (item.group, item.name))
+        if not group or calc.group == group
+    ]
+    return {"total": len(rows), "rows": rows}
+
+
+def run_calc(name: str, raw: dict[str, object]) -> dict[str, object]:
+    calc = registry().get(name)
+    if calc is None:
+        raise unusable("unknown_calc", f"unknown calculator {name!r}", calc=name)
+    declared = {param.name for param in calc.params}
+    unknown = sorted(set(raw) - declared)
+    if unknown:
+        raise unusable(
+            "unknown_param", f"{name} has no parameter(s): {', '.join(unknown)}", calc=name
+        )
+    values: Values = {}
+    for param in calc.params:
+        if param.name in raw and raw[param.name] not in (None, ""):
+            values[param.name] = _convert(param, raw[param.name])
+        elif param.default:
+            values[param.name] = _convert(param, param.default)
+        elif param.required:
+            raise unusable(
+                "blank_field", f"{param.name} is required for {name}", field=param.name
+            )
+    result = calc.fn(values)
+    return {"calc": name, "group": calc.group, **result}
