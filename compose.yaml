@@ -1,0 +1,11 @@
+services:
+  stitchledger:
+    build: .
+    environment:
+      STITCHLEDGER_DB: /data/stitchledger.db
+      STITCHLEDGER_LOG_LEVEL: INFO
+    volumes:
+      - stitchledger-data:/data
+    command: ["health"]
+volumes:
+  stitchledger-data:
