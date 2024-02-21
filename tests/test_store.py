@@ -1,0 +1,151 @@
+"""Store, migrations and transaction-boundary outcomes."""
+
+from __future__ import annotations
+
+import os
+import sqlite3
+import stat
+from pathlib import Path
+
+import pytest
+
+from stitchledger.errors import StitchError
+from stitchledger.migrations import (
+    LATEST_VERSION,
+    MIGRATIONS,
+    TABLES,
+    check_contiguous,
+    migration_hash,
+)
+from stitchledger.store import Session, check_column, check_table, now_iso
+
+# Frozen DDL pin: editing shipped statements must fail here first.
+V1_HASH = "eeec5a3c0ac9d1e5173ced118a6086188f63296441450ccfc8d3475c0cde64a4"
+
+
+def test_migration_frozen_and_contiguous() -> None:
+    check_contiguous()
+    assert MIGRATIONS[0][0] == 1
+    assert len(MIGRATIONS[0][1]) == 35
+    assert migration_hash(MIGRATIONS[0][1]) == V1_HASH
+    assert LATEST_VERSION == 1
+
+
+def test_connect_missing_refused(tmp_path: Path) -> None:
+    with pytest.raises(StitchError) as caught:
+        Session.connect(tmp_path / "nope.db")
+    assert caught.value.code == "db_missing"
+    assert caught.value.exit_code == 2
+
+
+def test_create_migrate_permissions_and_audit(tmp_path: Path) -> None:
+    path = tmp_path / "factory.db"
+    with Session.connect(path, create=True) as session:
+        assert session.migrate() == 1
+        assert session.migrate() == 1  # idempotent
+        assert session.schema_version() == 1
+        row_id = session.insert(
+            "buyers",
+            {"code": "B-1", "name": "Buyer", "created_at": now_iso()},
+            actor="amina",
+            action="buyer.create",
+        )
+        assert row_id == 1
+        audit = session.fetchall("SELECT actor, action, entity FROM audit_log")
+        assert audit == [{"actor": "amina", "action": "buyer.create", "entity": "buyers"}]
+        counts = session.table_counts()
+        assert counts["buyers"] == 1
+        assert set(counts) == TABLES - {"schema_meta"}
+    assert stat.S_IMODE(os.stat(path).st_mode) == 0o600
+
+
+def test_transaction_rollback_and_savepoint(tmp_path: Path) -> None:
+    with Session.connect(tmp_path / "f.db", create=True) as session:
+        session.migrate()
+        with pytest.raises(RuntimeError), session.transaction():
+            session.insert(
+                "buyers", {"code": "B-1", "name": "X", "created_at": now_iso()},
+                actor="a", action="buyer.create",
+            )
+            raise RuntimeError("crash mid-write")
+        assert session.fetchall("SELECT * FROM buyers") == []
+        assert session.fetchall("SELECT * FROM audit_log") == []
+        with session.transaction():
+            session.insert(
+                "buyers", {"code": "B-2", "name": "Y", "created_at": now_iso()},
+                actor="a", action="buyer.create",
+            )
+            with pytest.raises(RuntimeError), session.transaction():
+                session.insert(
+                    "buyers", {"code": "B-3", "name": "Z", "created_at": now_iso()},
+                    actor="a", action="buyer.create",
+                )
+                raise RuntimeError("inner crash")
+        codes = [row["code"] for row in session.fetchall("SELECT code FROM buyers ORDER BY id")]
+        assert codes == ["B-2"]
+
+
+def test_update_expect_guard_and_identifiers(tmp_path: Path) -> None:
+    with Session.connect(tmp_path / "f.db", create=True) as session:
+        session.migrate()
+        row_id = session.insert(
+            "buyers",
+            {"code": "B-1", "name": "X", "status": "active", "created_at": now_iso()},
+            actor="a", action="buyer.create",
+        )
+        session.update(
+            "buyers", row_id, {"status": "on_hold"}, actor="a",
+            action="buyer.transition", expect={"status": "active"},
+        )
+        with pytest.raises(StitchError) as caught:
+            session.update(
+                "buyers", row_id, {"status": "closed"}, actor="a",
+                action="buyer.transition", expect={"status": "active"},
+            )
+        assert caught.value.code == "stale_record"
+        with pytest.raises(StitchError):
+            session.update("buyers", row_id, {}, actor="a", action="x")
+        with pytest.raises(StitchError):
+            check_table("buyers; DROP TABLE buyers")
+        with pytest.raises(StitchError):
+            check_column("name = 'x'")
+        with pytest.raises(StitchError) as caught:
+            session.insert(
+                "buyers",
+                {"code": "B-1", "name": "Dupe", "created_at": now_iso()},
+                actor="a", action="buyer.create",
+            )
+        assert caught.value.code == "integrity_error"
+
+
+def test_settings_audited_and_closed_session(tmp_path: Path) -> None:
+    session = Session.connect(tmp_path / "f.db", create=True)
+    session.migrate()
+    assert session.get_setting("factory_name", "unset") == "unset"
+    session.set_setting("factory_name", "Acme", actor="amina")
+    session.set_setting("factory_name", "Acme 2", actor="amina")
+    assert session.get_setting("factory_name") == "Acme 2"
+    actions = [r["action"] for r in session.fetchall("SELECT action FROM audit_log ORDER BY id")]
+    assert actions == ["settings.set", "settings.set"]
+    session.close()
+    session.close()  # idempotent
+    with pytest.raises(StitchError) as caught:
+        session.fetchall("SELECT 1")
+    assert caught.value.code == "session_closed"
+
+
+def test_upgrade_from_frozen_v1_preserves_rows(tmp_path: Path) -> None:
+    path = tmp_path / "old.db"
+    conn = sqlite3.connect(str(path))
+    for statement in MIGRATIONS[0][1]:
+        conn.execute(statement)
+    conn.execute("INSERT INTO schema_meta(version) VALUES (1)")
+    conn.execute(
+        "INSERT INTO buyers(code, name, created_at) VALUES ('B-9', 'Legacy', '2026-01-01')"
+    )
+    conn.commit()
+    conn.close()
+    with Session.connect(path) as session:
+        assert session.migrate() == LATEST_VERSION
+        rows = session.fetchall("SELECT code, name FROM buyers")
+        assert rows == [{"code": "B-9", "name": "Legacy"}]
