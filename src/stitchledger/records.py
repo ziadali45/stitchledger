@@ -23,7 +23,7 @@ def coerce_field(session: Session, spec_field: Field, value: object) -> Value:
     kind = spec_field.kind
     name = spec_field.name
     if value is None or value == "":
-        if spec_field.default is not None:
+        if spec_field.default not in (None, ""):
             value = spec_field.default
         elif not spec_field.required:
             return None if kind == "ref" else ""
