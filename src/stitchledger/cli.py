@@ -236,9 +236,22 @@ def _jsonable(value: object) -> object:
     return value
 
 
+_PARSER_CACHE: dict[int, argparse.ArgumentParser] = {}
+
+
 def dispatch(commands: Sequence[Command], argv: Sequence[str]) -> int:
-    parser = build_parser(commands)
-    args = parser.parse_args(list(argv))
+    # Building 150+ argparse subparsers per invocation dominates runtime;
+    # the command table is immutable for a process, so cache its parser.
+    parser = _PARSER_CACHE.get(id(commands))
+    if parser is None:
+        parser = build_parser(commands)
+        _PARSER_CACHE[id(commands)] = parser
+    try:
+        args = parser.parse_args(list(argv))
+    except SystemExit as exc:
+        # argparse usage errors and --help/--version exit through here so
+        # in-process callers see the same exit-code contract as the shell.
+        return int(exc.code or 0)
     command: Command | None = getattr(args, "_command", None)
     if command is None:
         parser.print_help(sys.stderr)
@@ -293,7 +306,13 @@ def dispatch(commands: Sequence[Command], argv: Sequence[str]) -> int:
             ctx.session.close()
 
 
+_ALL_COMMANDS: list[Command] | None = None
+
+
 def all_commands() -> list[Command]:
+    global _ALL_COMMANDS
+    if _ALL_COMMANDS is not None:
+        return _ALL_COMMANDS
     from stitchledger.commands_core import core_commands
     from stitchledger.commands_domain import domain_commands
     from stitchledger.commands_entities import entity_commands
@@ -305,7 +324,8 @@ def all_commands() -> list[Command]:
     names = [command.name for command in registry.commands]
     if len(names) != len(set(names)):
         raise unusable("duplicate_command", "command table has duplicate paths")
-    return registry.commands
+    _ALL_COMMANDS = registry.commands
+    return _ALL_COMMANDS
 
 
 def main(argv: Sequence[str] | None = None) -> int:
