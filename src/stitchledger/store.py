@@ -119,14 +119,21 @@ class Session:
             self._depth -= 1
             self._conn.execute(f"RELEASE {name}")
 
-    def execute(self, sql: str, params: Sequence[Value] = ()) -> sqlite3.Cursor:
+    def execute(
+        self, sql: str, params: Sequence[Value] | dict[str, Value] = ()
+    ) -> sqlite3.Cursor:
         self._require_open()
-        return self._conn.execute(sql, tuple(params))
+        bound = params if isinstance(params, dict) else tuple(params)
+        return self._conn.execute(sql, bound)
 
-    def fetchall(self, sql: str, params: Sequence[Value] = ()) -> list[dict[str, object]]:
+    def fetchall(
+        self, sql: str, params: Sequence[Value] | dict[str, Value] = ()
+    ) -> list[dict[str, object]]:
         return [dict(row) for row in self.execute(sql, params).fetchall()]
 
-    def fetchone(self, sql: str, params: Sequence[Value] = ()) -> dict[str, object] | None:
+    def fetchone(
+        self, sql: str, params: Sequence[Value] | dict[str, Value] = ()
+    ) -> dict[str, object] | None:
         row = self.execute(sql, params).fetchone()
         return dict(row) if row is not None else None
 
