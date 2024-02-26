@@ -14,7 +14,7 @@ from stitchledger import validate as v
 from stitchledger.errors import duplicate, not_found, refused, unusable
 from stitchledger.spec_types import Entity, Field, role_can
 from stitchledger.specs import BY_TABLE
-from stitchledger.store import Session, Value, now_iso
+from stitchledger.store import Session, Value, now_iso, row_decimal, row_int, row_text
 
 Row = dict[str, object]
 
@@ -75,7 +75,7 @@ def resolve_ref(session: Session, table: str, value: object, field: str) -> int:
         raise refused(
             "missing_reference", f"{field} {value!r} does not exist in {table}", field=field
         )
-    return int(row["id"])  # type: ignore[arg-type]
+    return row_int(row, "id")
 
 
 def coerce(
@@ -110,7 +110,7 @@ def present(entity: Entity, row: Row) -> Row:
     for spec_field in entity.fields:
         if spec_field.kind == "cents" and isinstance(out.get(spec_field.name), int):
             out[f"{spec_field.name.removesuffix('_cents')}_usd"] = v.format_money(
-                int(out[spec_field.name])  # type: ignore[arg-type]
+                row_int(out, spec_field.name)
             )
     return out
 
@@ -186,7 +186,7 @@ def list_records(
     )
     return {
         "entity": entity.name,
-        "total": int(total_row["n"]) if total_row else 0,
+        "total": row_int(total_row, "n") if total_row else 0,
         "limit": limit,
         "offset": offset,
         "rows": [present(entity, row) for row in rows],
@@ -211,12 +211,12 @@ def update_record(
         values = coerce(session, entity, raw, partial=True)
         session.update(
             entity.table,
-            int(current["id"]),  # type: ignore[arg-type]
+            row_int(current, "id"),
             values,
             actor=actor,
             action=f"{entity.name}.update",
         )
-        return get_record(session, entity, int(current["id"]))  # type: ignore[arg-type]
+        return get_record(session, entity, row_int(current, "id"))
 
 
 def transition_record(
@@ -227,7 +227,7 @@ def transition_record(
     v.require_choice(to_status, "to", entity.statuses)
     with session.transaction():
         current = get_record(session, entity, key)
-        current_status = str(current[entity.status_field])
+        current_status = row_text(current, entity.status_field)
         allowed = entity.transitions.get(current_status, ())
         if to_status not in allowed:
             raise refused(
@@ -237,13 +237,13 @@ def transition_record(
             )
         session.update(
             entity.table,
-            int(current["id"]),  # type: ignore[arg-type]
+            row_int(current, "id"),
             {entity.status_field: to_status},
             actor=actor,
             action=f"{entity.name}.transition",
             expect={entity.status_field: current_status},
         )
-        return get_record(session, entity, int(current["id"]))  # type: ignore[arg-type]
+        return get_record(session, entity, row_int(current, "id"))
 
 
 def require_actor(session: Session, actor: str, permission: str) -> Row:
@@ -259,7 +259,7 @@ def require_actor(session: Session, actor: str, permission: str) -> Row:
         raise refused("actor_unknown", f"actor {code!r} is not registered", actor=code)
     if row["status"] != "active":
         raise refused("actor_suspended", f"actor {code!r} is suspended", actor=code)
-    if not role_can(str(row["role"]), permission):
+    if not role_can(row_text(row, "role"), permission):
         raise refused(
             "permission_denied",
             f"actor {code!r} with role {row['role']} lacks permission {permission!r}",
@@ -270,4 +270,4 @@ def require_actor(session: Session, actor: str, permission: str) -> Row:
 
 
 def decimal_of(row: Row, field: str) -> Decimal:
-    return Decimal(str(row[field]))
+    return row_decimal(row, field)
