@@ -15,6 +15,7 @@ import sqlite3
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from datetime import UTC, datetime
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from types import TracebackType
 
@@ -33,6 +34,35 @@ def check_table(table: str) -> str:
     if table not in TABLES:
         raise unusable("bad_table", f"unknown table {table!r}")
     return table
+
+
+Row = dict[str, object]
+
+
+def row_int(row: Row, key: str) -> int:
+    """Typed integer column access; a wrong stored type fails loudly."""
+    value = row[key]
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise unusable("bad_row_value", f"column {key} is not an integer", column=key)
+    return value
+
+
+def row_decimal(row: Row, key: str) -> Decimal:
+    """Typed Decimal column access for TEXT-stored exact quantities."""
+    value = row[key]
+    try:
+        return Decimal(str(value))
+    except InvalidOperation:
+        raise unusable(
+            "bad_row_value", f"column {key} is not a decimal", column=key
+        ) from None
+
+
+def row_text(row: Row, key: str) -> str:
+    value = row[key]
+    if not isinstance(value, str):
+        raise unusable("bad_row_value", f"column {key} is not text", column=key)
+    return value
 
 
 def check_column(column: str) -> str:
