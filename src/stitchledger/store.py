@@ -66,6 +66,9 @@ class Session:
         conn.execute("PRAGMA foreign_keys = ON")
         conn.execute("PRAGMA busy_timeout = 30000")
         conn.execute("PRAGMA journal_mode = WAL")
+        # NORMAL keeps WAL durability against application crashes while
+        # avoiding an fsync per small audited transaction.
+        conn.execute("PRAGMA synchronous = NORMAL")
         if not existed and path != Path(":memory:"):
             os.chmod(path, 0o600)
         return cls(conn, path)
