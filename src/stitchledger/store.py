@@ -264,5 +264,5 @@ class Session:
         counts: dict[str, int] = {}
         for table in sorted(TABLES - {"schema_meta"}):
             row = self.fetchone(f"SELECT COUNT(*) AS n FROM {table}")  # noqa: S608
-            counts[table] = int(row["n"]) if row else 0
+            counts[table] = row_int(row, "n") if row else 0
         return counts
