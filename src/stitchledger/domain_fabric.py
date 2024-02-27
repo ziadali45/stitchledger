@@ -15,7 +15,7 @@ from stitchledger.engine import Values
 from stitchledger.errors import refused
 from stitchledger.records import create_record, get_record, resolve_ref
 from stitchledger.specs import entity
-from stitchledger.store import Session
+from stitchledger.store import Session, row_decimal, row_int
 
 FOUR_POINT_LIMIT = Decimal(40)
 
@@ -27,12 +27,12 @@ def roll_position(session: Session, roll_id: int) -> dict[str, object]:
         "SELECT status, metres FROM reservations WHERE roll_id = ? AND status IN ('held','issued')",
         (roll_id,),
     )
-    held = sum((Decimal(str(r["metres"])) for r in rows if r["status"] == "held"), Decimal(0))
+    held = sum((row_decimal(r, "metres") for r in rows if r["status"] == "held"), Decimal(0))
     issued = sum(
-        (Decimal(str(r["metres"])) for r in rows if r["status"] == "issued"), Decimal(0)
+        (row_decimal(r, "metres") for r in rows if r["status"] == "issued"), Decimal(0)
     )
-    inspected = Decimal(str(roll["inspected_m"]))
-    length = Decimal(str(roll["length_m"]))
+    inspected = row_decimal(roll, "inspected_m")
+    length = row_decimal(roll, "length_m")
     return {
         "roll": roll["code"],
         "status": roll["status"],
@@ -71,22 +71,22 @@ def inspect_roll(
                 "bad_transition",
                 f"fabric-roll in status {roll['status']} cannot be inspected",
             )
-        if metres > Decimal(str(roll["length_m"])):
+        if metres > row_decimal(roll, "length_m"):
             raise refused("inspected_exceeds_length", "inspected metres exceed roll length")
         new_status = "inspected" if score["verdict"] == "accept" else "rejected"
         session.update(
             "fabric_rolls",
-            int(roll["id"]),  # type: ignore[arg-type]
+            row_int(roll, "id"),
             {
                 "inspected_m": str(metres),
-                "points": int(values["points"]),
+                "points": row_int(values, "points"),
                 "status": new_status,
             },
             actor=actor,
             action="fabric-roll.inspect",
             expect={"status": str(roll["status"])},
         )
-        result = get_record(session, entity("fabric-roll"), int(roll["id"]))  # type: ignore[arg-type]
+        result = get_record(session, entity("fabric-roll"), row_int(roll, "id"))
         result["four_point"] = score
         return result
 
@@ -107,7 +107,7 @@ def reserve_fabric(
             )
         metres = v.decimal_range(raw.get("metres"), "metres", "0", "100000")
         position = roll_position(session, roll_id)
-        free = Decimal(str(position["free_m"]))
+        free = row_decimal(position, "free_m")
         if metres > free:
             raise refused(
                 "insufficient_fabric",
@@ -142,17 +142,17 @@ def issue_reservation(
             )
         session.update(
             "reservations",
-            int(reservation["id"]),  # type: ignore[arg-type]
+            row_int(reservation, "id"),
             {"status": "issued"},
             actor=actor,
             action="reservation.issue",
             expect={"status": "held"},
         )
-        roll_id = int(reservation["roll_id"])  # type: ignore[arg-type]
+        roll_id = row_int(reservation, "roll_id")
         position = roll_position(session, roll_id)
         roll = get_record(session, entity("fabric-roll"), roll_id)
-        free = Decimal(str(position["free_m"]))
-        held = Decimal(str(position["held_m"]))
+        free = row_decimal(position, "free_m")
+        held = row_decimal(position, "held_m")
         if free == 0 and held == 0:
             new_status = "exhausted"
         elif held == 0:
@@ -167,7 +167,7 @@ def issue_reservation(
                 actor=actor,
                 action="fabric-roll.issue",
             )
-        result = get_record(session, entity("reservation"), int(reservation["id"]))  # type: ignore[arg-type]
+        result = get_record(session, entity("reservation"), row_int(reservation, "id"))
         result["position"] = roll_position(session, roll_id)
         return result
 
@@ -184,16 +184,16 @@ def release_reservation(
             )
         session.update(
             "reservations",
-            int(reservation["id"]),  # type: ignore[arg-type]
+            row_int(reservation, "id"),
             {"status": "released"},
             actor=actor,
             action="reservation.release",
             expect={"status": "held"},
         )
-        roll_id = int(reservation["roll_id"])  # type: ignore[arg-type]
+        roll_id = row_int(reservation, "roll_id")
         position = roll_position(session, roll_id)
         roll = get_record(session, entity("fabric-roll"), roll_id)
-        if Decimal(str(position["held_m"])) == 0 and roll["status"] == "reserved":
+        if row_decimal(position, "held_m") == 0 and roll["status"] == "reserved":
             session.update(
                 "fabric_rolls",
                 roll_id,
@@ -202,6 +202,6 @@ def release_reservation(
                 action="fabric-roll.release",
                 expect={"status": "reserved"},
             )
-        result = get_record(session, entity("reservation"), int(reservation["id"]))  # type: ignore[arg-type]
+        result = get_record(session, entity("reservation"), row_int(reservation, "id"))
         result["position"] = position
         return result
