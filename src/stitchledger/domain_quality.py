@@ -7,7 +7,7 @@ from stitchledger.calc_quality import aql_plan
 from stitchledger.errors import refused
 from stitchledger.records import create_record, get_record
 from stitchledger.specs import entity
-from stitchledger.store import Session
+from stitchledger.store import Session, row_int
 
 
 def open_inspection(
@@ -51,15 +51,15 @@ def record_result(
         inspection = get_record(session, entity("inspection"), key)
         if inspection["status"] != "open":
             raise refused("bad_transition", f"inspection is {inspection['status']}, not open")
-        if defects > int(inspection["sample_size"]):  # type: ignore[arg-type]
+        if defects > row_int(inspection, "sample_size"):
             raise refused(
                 "defects_exceed_sample",
                 "defects_found cannot exceed the inspected sample for piece defects",
             )
-        result = "accept" if defects <= int(inspection["accept_no"]) else "reject"  # type: ignore[arg-type]
+        result = "accept" if defects <= row_int(inspection, "accept_no") else "reject"
         session.update(
             "inspections",
-            int(inspection["id"]),  # type: ignore[arg-type]
+            row_int(inspection, "id"),
             {
                 "defects_found": defects,
                 "result": result,
@@ -71,7 +71,7 @@ def record_result(
             action="inspection.result",
             expect={"status": "open"},
         )
-        closed = get_record(session, entity("inspection"), int(inspection["id"]))  # type: ignore[arg-type]
+        closed = get_record(session, entity("inspection"), row_int(inspection, "id"))
         closed["verdict"] = result
         return closed
 
@@ -121,15 +121,15 @@ def defect_pareto(session: Session, po_id: int | None = None) -> dict[str, objec
         " GROUP BY d.defect_code, d.category ORDER BY total DESC, d.defect_code",
         (po_id, po_id),
     )
-    grand = sum(int(r["total"]) for r in rows)  # type: ignore[arg-type]
+    grand = sum(row_int(r, "total") for r in rows)
     cumulative = 0
     out = []
     for row in rows:
-        cumulative += int(row["total"])  # type: ignore[arg-type]
+        cumulative += row_int(row, "total")
         out.append(
             {
                 **row,
-                "share_pct": round(int(row["total"]) * 100 / grand, 2) if grand else 0,  # type: ignore[arg-type]
+                "share_pct": round(row_int(row, "total") * 100 / grand, 2) if grand else 0,
                 "cumulative_pct": round(cumulative * 100 / grand, 2) if grand else 0,
             }
         )
