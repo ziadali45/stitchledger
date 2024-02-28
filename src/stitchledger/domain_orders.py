@@ -10,7 +10,7 @@ from stitchledger.dates import add_business_days, business_days_between, parse_w
 from stitchledger.errors import refused
 from stitchledger.records import create_record, get_record
 from stitchledger.specs import entity
-from stitchledger.store import Session
+from stitchledger.store import Session, row_decimal, row_int
 
 # Default time-and-action milestones as business days before ship date.
 TNA_TEMPLATE: tuple[tuple[str, int], ...] = (
@@ -37,13 +37,13 @@ def po_matrix_check(session: Session, po_id: int) -> dict[str, object]:
         " FROM po_lines WHERE po_id = ?",
         (po_id,),
     )
-    matrix_total = int(row["total"]) if row else 0
-    ordered = int(po["quantity"])  # type: ignore[arg-type]
+    matrix_total = row_int(row, "total") if row else 0
+    ordered = row_int(po, "quantity")
     return {
         "po": po["code"],
         "ordered": ordered,
         "matrix_total": matrix_total,
-        "lines": int(row["lines"]) if row else 0,
+        "lines": row_int(row, "lines") if row else 0,
         "variance": matrix_total - ordered,
         "balanced": matrix_total == ordered,
     }
@@ -84,9 +84,9 @@ def style_cost_rollup(
     items: list[dict[str, object]] = []
     material = Decimal(0)
     for line in lines:
-        consumption = Decimal(str(line["consumption"]))
-        wastage = Decimal(int(line["wastage_bp"])) / 10_000  # type: ignore[arg-type]
-        cost = consumption * (1 + wastage) * Decimal(int(line["unit_cost_cents"]))  # type: ignore[arg-type]
+        consumption = row_decimal(line, "consumption")
+        wastage = Decimal(row_int(line, "wastage_bp")) / 10_000
+        cost = consumption * (1 + wastage) * Decimal(row_int(line, "unit_cost_cents"))
         material += cost
         items.append(
             {
@@ -97,13 +97,13 @@ def style_cost_rollup(
                 "cost_cents": str(v.quantize(cost)),
             }
         )
-    smv = Decimal(str(style["smv_minutes"]))
+    smv = row_decimal(style, "smv_minutes")
     labour = smv * rate
     subtotal = material + labour
     overhead = subtotal * overhead_rate
     total = subtotal + overhead
     total_cents = int(total.to_integral_value(rounding="ROUND_CEILING"))
-    target = int(style["target_cost_cents"])  # type: ignore[arg-type]
+    target = row_int(style, "target_cost_cents")
     return {
         "style": style["code"],
         "smv_minutes": str(smv),
@@ -125,14 +125,14 @@ def operation_smv_total(session: Session, style_id: int) -> dict[str, object]:
         "SELECT machine, smv_minutes FROM operations WHERE style_id = ? ORDER BY seq",
         (style_id,),
     )
-    total = sum((Decimal(str(r["smv_minutes"])) for r in rows), Decimal(0))
+    total = sum((row_decimal(r, "smv_minutes") for r in rows), Decimal(0))
     by_machine: dict[str, Decimal] = {}
     for row in rows:
         machine = str(row["machine"])
         by_machine[machine] = by_machine.get(machine, Decimal(0)) + Decimal(
             str(row["smv_minutes"])
         )
-    header = Decimal(str(style["smv_minutes"]))
+    header = row_decimal(style, "smv_minutes")
     return {
         "style": style["code"],
         "operations": len(rows),
@@ -234,7 +234,7 @@ def late_risk(session: Session, *, as_of: date) -> dict[str, object]:
     for row in rows:
         ship = v.parse_date(row["ship_date"], "ship_date")
         days = (ship - as_of).days
-        remaining = int(row["quantity"]) - int(row["shipped"])  # type: ignore[arg-type]
+        remaining = row_int(row, "quantity") - row_int(row, "shipped")
         if days <= 14 or remaining > 0 and days < 0:
             out.append(
                 {
@@ -244,7 +244,7 @@ def late_risk(session: Session, *, as_of: date) -> dict[str, object]:
                     "ordered": row["quantity"],
                     "shipped": row["shipped"],
                     "remaining": remaining,
-                    "matrix_balanced": int(row["matrix_total"]) == int(row["quantity"]),  # type: ignore[arg-type]
+                    "matrix_balanced": row_int(row, "matrix_total") == row_int(row, "quantity"),
                     "verdict": "overdue" if days < 0 else "due_soon" if days <= 7 else "watch",
                 }
             )
