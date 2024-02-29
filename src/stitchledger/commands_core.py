@@ -9,7 +9,7 @@ import json
 import os
 import shutil
 import sqlite3
-from datetime import UTC, date, datetime
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 from stitchledger import __version__, validate as v
@@ -336,7 +336,7 @@ def core_commands() -> list[Command]:
 
 
 def utc_today() -> date:
-    return datetime.now(UTC).date()
+    return datetime.now(timezone.utc).date()
 
 
 __all__ = ["core_commands", "utc_today", "write_atomic_0600"]
