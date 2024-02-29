@@ -9,7 +9,7 @@ from stitchledger.domain_quality import require_releasable
 from stitchledger.errors import refused
 from stitchledger.records import create_record, get_record, resolve_ref
 from stitchledger.specs import entity
-from stitchledger.store import Session
+from stitchledger.store import Session, row_int
 
 
 def pay_invoice(
@@ -21,24 +21,25 @@ def pay_invoice(
         invoice = get_record(session, entity("invoice"), key)
         if invoice["status"] in {"paid", "void"}:
             raise refused("bad_transition", f"invoice is {invoice['status']} and cannot be paid")
-        paid = int(invoice["paid_cents"]) + cents  # type: ignore[arg-type]
-        total = int(invoice["amount_cents"])  # type: ignore[arg-type]
+        paid_before = row_int(invoice, "paid_cents")
+        paid = paid_before + cents
+        total = row_int(invoice, "amount_cents")
         if paid > total:
             raise refused(
                 "overpayment",
-                f"payment exceeds outstanding {v.format_money(total - int(invoice['paid_cents']))}",  # type: ignore[arg-type]
-                outstanding_cents=total - int(invoice["paid_cents"]),  # type: ignore[arg-type]
+                f"payment exceeds outstanding {v.format_money(total - paid_before)}",
+                outstanding_cents=total - paid_before,
             )
         status = "paid" if paid == total else "part_paid"
         session.update(
             "invoices",
-            int(invoice["id"]),  # type: ignore[arg-type]
+            row_int(invoice, "id"),
             {"paid_cents": paid, "status": status},
             actor=actor,
             action="invoice.pay",
-            expect={"paid_cents": int(invoice["paid_cents"])},  # type: ignore[arg-type]
+            expect={"paid_cents": paid_before},
         )
-        result = get_record(session, entity("invoice"), int(invoice["id"]))  # type: ignore[arg-type]
+        result = get_record(session, entity("invoice"), row_int(invoice, "id"))
         result["outstanding_cents"] = total - paid
         return result
 
@@ -56,13 +57,13 @@ def create_shipment(
             " WHERE po_id = ? AND status IN ('packed', 'labelled')",
             (po_id,),
         )
-        packed = int(row["packed"]) if row else 0
+        packed = row_int(row, "packed") if row else 0
         shipped_row = session.fetchone(
             "SELECT COALESCE(SUM(quantity), 0) AS shipped FROM shipments"
             " WHERE po_id = ? AND status != 'cancelled'",
             (po_id,),
         )
-        already = int(shipped_row["shipped"]) if shipped_row else 0
+        already = row_int(shipped_row, "shipped") if shipped_row else 0
         if quantity > packed - already:
             raise refused(
                 "insufficient_packed",
@@ -94,7 +95,7 @@ def invoice_ageing(session: Session, *, as_of: date) -> dict[str, object]:
         {
             "bucket": bucket,
             "invoices": int(by_bucket[bucket]["invoices"]) if bucket in by_bucket else 0,
-            "outstanding_cents": int(by_bucket[bucket]["outstanding_cents"] or 0)  # type: ignore[arg-type]
+            "outstanding_cents": int(by_bucket[bucket]["outstanding_cents"] or 0)
             if bucket in by_bucket
             else 0,
         }
@@ -102,7 +103,7 @@ def invoice_ageing(session: Session, *, as_of: date) -> dict[str, object]:
     ]
     return {
         "as_of": as_of.isoformat(),
-        "total_outstanding_cents": sum(int(r["outstanding_cents"]) for r in out),
+        "total_outstanding_cents": sum(row_int(r, "outstanding_cents") for r in out),
         "rows": out,
     }
 
@@ -119,8 +120,8 @@ def buyer_exposure(session: Session, buyer_id: int) -> dict[str, object]:
         (buyer_id, buyer_id),
     )
     assert row is not None
-    open_orders = int(row["open_orders"])  # type: ignore[arg-type]
-    outstanding = int(row["outstanding"])  # type: ignore[arg-type]
+    open_orders = row_int(row, "open_orders")
+    outstanding = row_int(row, "outstanding")
     return {
         "buyer": buyer["code"],
         "open_order_value_cents": open_orders,
