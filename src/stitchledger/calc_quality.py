@@ -7,6 +7,7 @@ from decimal import Decimal
 from statistics import NormalDist
 
 from stitchledger import validate as v
+from stitchledger.store import row_int
 from stitchledger.engine import Calc, Param, Values, d, i, pct
 from stitchledger.errors import unusable
 
@@ -70,7 +71,7 @@ def aql_verdict(values: Values) -> dict[str, object]:
     plan = aql_plan(i(values, "lot_size"), str(d(values, "aql")))
     defects = i(values, "defects_found")
     plan["defects_found"] = defects
-    plan["verdict"] = "accept" if defects <= int(plan["accept_no"]) else "reject"  # type: ignore[arg-type]
+    plan["verdict"] = "accept" if defects <= row_int(plan, "accept_no") else "reject"
     return plan
 
 

@@ -181,8 +181,8 @@ def forecast(values: Values) -> dict[str, object]:
     """Weighted moving-average forecast from three recent periods."""
     periods = [d(values, name) for name in ("period_1", "period_2", "period_3")]
     weights = [Decimal(1), Decimal(2), Decimal(3)]
-    weighted = sum(p * w for p, w in zip(periods, weights, strict=True)) / sum(weights)
-    simple = sum(periods) / 3
+    weighted = sum((p * w for p, w in zip(periods, weights, strict=True)), Decimal(0)) / sum(weights, Decimal(0))
+    simple = sum(periods, Decimal(0)) / 3
     trend = periods[2] - periods[0]
     return {
         "weighted_forecast": v.quantize(weighted),
