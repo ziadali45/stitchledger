@@ -165,7 +165,7 @@ def run_report(
     if not 1 <= limit <= 500:
         raise unusable("out_of_range", "limit must be between 1 and 500", field="limit")
     rows = session.fetchall(
-        report.sql, {"as_of": as_of.isoformat(), "limit": limit}  # type: ignore[arg-type]
+        report.sql, {"as_of": as_of.isoformat(), "limit": limit}
     )
     return {
         "report": name,
