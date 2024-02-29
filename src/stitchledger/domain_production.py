@@ -10,7 +10,7 @@ from stitchledger.errors import refused
 from stitchledger.records import get_record
 from stitchledger.specs import entity
 from stitchledger.specs_ops import STAGES
-from stitchledger.store import Session
+from stitchledger.store import Session, row_decimal, row_int
 
 
 def move_bundle(
@@ -35,13 +35,13 @@ def move_bundle(
             values["status"] = "shipped"
         session.update(
             "bundles",
-            int(bundle["id"]),  # type: ignore[arg-type]
-            values,  # type: ignore[arg-type]
+            row_int(bundle, "id"),
+            values,
             actor=actor,
             action="bundle.move",
             expect={"stage": str(bundle["stage"])},
         )
-        return get_record(session, entity("bundle"), int(bundle["id"]))  # type: ignore[arg-type]
+        return get_record(session, entity("bundle"), row_int(bundle, "id"))
 
 
 def wip_by_stage(session: Session) -> dict[str, object]:
@@ -59,7 +59,7 @@ def wip_by_stage(session: Session) -> dict[str, object]:
         }
         for stage in STAGES
     ]
-    return {"total_pieces": sum(int(r["pieces"]) for r in out), "rows": out}
+    return {"total_pieces": sum(row_int(r, "pieces") for r in out), "rows": out}
 
 
 def line_efficiency(
@@ -82,14 +82,14 @@ def line_efficiency(
         " GROUP BY pe.po_id, po.code, st.smv_minutes ORDER BY po.code",
         (line_id, entry_date.isoformat()),
     )
-    produced = sum(int(r["produced"]) for r in rows)  # type: ignore[arg-type]
-    defects = sum(int(r["defects"]) for r in rows)  # type: ignore[arg-type]
+    produced = sum(row_int(r, "produced") for r in rows)
+    defects = sum(row_int(r, "defects") for r in rows)
     earned = sum(
-        (Decimal(int(r["produced"])) * Decimal(str(r["smv_minutes"])) for r in rows),  # type: ignore[arg-type]
+        (Decimal(row_int(r, "produced")) * row_decimal(r, "smv_minutes") for r in rows),
         Decimal(0),
     )
-    operators = max((int(r["operators"]) for r in rows), default=0)  # type: ignore[arg-type]
-    attended = Decimal(operators) * Decimal(int(line["shift_minutes"]))  # type: ignore[arg-type]
+    operators = max((row_int(r, "operators") for r in rows), default=0)
+    attended = Decimal(operators) * Decimal(row_int(line, "shift_minutes"))
     return {
         "line": line["code"],
         "date": entry_date.isoformat(),
@@ -112,7 +112,7 @@ def hourly_profile(
         " GROUP BY hour ORDER BY hour",
         (line_id, entry_date.isoformat()),
     )
-    peak = max(rows, key=lambda r: int(r["produced"]), default=None)  # type: ignore[arg-type]
+    peak = max(rows, key=lambda r: row_int(r, "produced"), default=None)
     return {
         "line_id": line_id,
         "date": entry_date.isoformat(),
@@ -138,14 +138,14 @@ def cut_reconciliation(session: Session, po_id: int) -> dict[str, object]:
         (po_id, po_id, po_id, po_id),
     )
     assert row is not None
-    ordered = int(po["quantity"])  # type: ignore[arg-type]
+    ordered = row_int(po, "quantity")
     return {
         "po": po["code"],
         "ordered": ordered,
-        "planned": int(row["planned"]),  # type: ignore[arg-type]
-        "bundled": int(row["bundled"]),  # type: ignore[arg-type]
-        "packed": int(row["packed"]),  # type: ignore[arg-type]
-        "shipped": int(row["shipped"]),  # type: ignore[arg-type]
-        "cut_variance": int(row["bundled"]) - ordered,  # type: ignore[arg-type]
-        "ship_shortage": ordered - int(row["shipped"]),  # type: ignore[arg-type]
+        "planned": row_int(row, "planned"),
+        "bundled": row_int(row, "bundled"),
+        "packed": row_int(row, "packed"),
+        "shipped": row_int(row, "shipped"),
+        "cut_variance": row_int(row, "bundled") - ordered,
+        "ship_shortage": ordered - row_int(row, "shipped"),
     }
