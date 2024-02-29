@@ -90,8 +90,12 @@ def export_bundle(session: Session, path: Path, *, actor: str) -> dict[str, obje
     bundle = build_bundle(session)
     write_atomic_0600(path, json.dumps(bundle, indent=2, sort_keys=True, default=str) + "\n")
     tables = bundle["tables"]
-    assert isinstance(tables, dict)
-    counts = {name: len(rows) for name, rows in tables.items()}  # type: ignore[arg-type]
+    if not isinstance(tables, dict):
+        raise unusable("bundle_shape", "bundle tables must be an object")
+    counts = {
+        name: len(rows) if isinstance(rows, list) else 0
+        for name, rows in tables.items()
+    }
     with session.transaction():
         session.audit(actor, "bundle.export", "bundle", 0, str(path))
     return {
