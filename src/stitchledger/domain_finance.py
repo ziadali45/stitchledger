@@ -94,8 +94,8 @@ def invoice_ageing(session: Session, *, as_of: date) -> dict[str, object]:
     out = [
         {
             "bucket": bucket,
-            "invoices": int(by_bucket[bucket]["invoices"]) if bucket in by_bucket else 0,
-            "outstanding_cents": int(by_bucket[bucket]["outstanding_cents"] or 0)
+            "invoices": row_int(by_bucket[bucket], "invoices") if bucket in by_bucket else 0,
+            "outstanding_cents": row_int(by_bucket[bucket], "outstanding_cents")
             if bucket in by_bucket
             else 0,
         }
