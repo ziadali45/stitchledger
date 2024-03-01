@@ -10,7 +10,7 @@ from stitchledger.errors import refused
 from stitchledger.records import get_record
 from stitchledger.specs import entity
 from stitchledger.specs_ops import STAGES
-from stitchledger.store import Session, row_decimal, row_int
+from stitchledger.store import Session, row_decimal, row_int, row_text
 
 
 def move_bundle(
@@ -30,7 +30,7 @@ def move_bundle(
                 f"bundle moves one stage at a time: {bundle['stage']} -> {STAGES[current + 1] if current + 1 < len(STAGES) else 'none'}",
                 **{"from": bundle["stage"], "to": to_stage},
             )
-        values: dict[str, str] = {"stage": to_stage}
+        values: dict[str, str | int | None] = {"stage": to_stage}
         if to_stage == "shipped":
             values["status"] = "shipped"
         session.update(
@@ -39,7 +39,7 @@ def move_bundle(
             values,
             actor=actor,
             action="bundle.move",
-            expect={"stage": str(bundle["stage"])},
+            expect={"stage": row_text(bundle, "stage")},
         )
         return get_record(session, entity("bundle"), row_int(bundle, "id"))
 
@@ -54,8 +54,8 @@ def wip_by_stage(session: Session) -> dict[str, object]:
     out = [
         {
             "stage": stage,
-            "bundles": int(by_stage[stage]["bundles"]) if stage in by_stage else 0,
-            "pieces": int(by_stage[stage]["pieces"]) if stage in by_stage else 0,
+            "bundles": row_int(by_stage[stage], "bundles") if stage in by_stage else 0,
+            "pieces": row_int(by_stage[stage], "pieces") if stage in by_stage else 0,
         }
         for stage in STAGES
     ]
