@@ -88,20 +88,26 @@ class Registry:
 
 def _add_arguments(parser: argparse.ArgumentParser, command: Command) -> None:
     for arg in command.args:
-        kwargs: dict[str, object] = {"dest": arg.name, "help": arg.help or arg.name}
+        help_text = arg.help or arg.name
         if arg.kind == "bool":
-            kwargs["action"] = "store_true"
-            kwargs["default"] = False
+            parser.add_argument(
+                arg.flag, dest=arg.name, help=help_text, action="store_true", default=False
+            )
         elif arg.kind == "int":
-            kwargs["type"] = int
-            kwargs["default"] = arg.default
-            kwargs["required"] = arg.required
+            parser.add_argument(
+                arg.flag, dest=arg.name, help=help_text, type=int,
+                default=arg.default, required=arg.required,
+            )
+        elif arg.choices:
+            parser.add_argument(
+                arg.flag, dest=arg.name, help=help_text, default=arg.default,
+                required=arg.required, choices=list(arg.choices),
+            )
         else:
-            kwargs["default"] = arg.default
-            kwargs["required"] = arg.required
-            if arg.choices:
-                kwargs["choices"] = list(arg.choices)
-        parser.add_argument(arg.flag, **kwargs)  # type: ignore[arg-type]
+            parser.add_argument(
+                arg.flag, dest=arg.name, help=help_text, default=arg.default,
+                required=arg.required,
+            )
     if command.needs_actor:
         parser.add_argument("--actor", required=True, help="acting user code")
     if command.mutation:
@@ -276,7 +282,7 @@ def dispatch(commands: Sequence[Command], argv: Sequence[str]) -> int:
             replay = _idempotent(ctx, command, values, key)
             if replay is not None:
                 payload, code = replay if isinstance(replay, tuple) else (replay, 0)
-                _emit(settings, payload)  # type: ignore[arg-type]
+                _emit(settings, payload)
                 record_command("replay")
                 return code
         try:
