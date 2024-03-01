@@ -15,7 +15,7 @@ from stitchledger.engine import Values
 from stitchledger.errors import refused
 from stitchledger.records import create_record, get_record, resolve_ref
 from stitchledger.specs import entity
-from stitchledger.store import Session, row_decimal, row_int
+from stitchledger.store import Session, row_decimal, row_int, row_text
 
 FOUR_POINT_LIMIT = Decimal(40)
 
@@ -79,12 +79,12 @@ def inspect_roll(
             row_int(roll, "id"),
             {
                 "inspected_m": str(metres),
-                "points": row_int(values, "points"),
+                "points": int(values["points"]),
                 "status": new_status,
             },
             actor=actor,
             action="fabric-roll.inspect",
-            expect={"status": str(roll["status"])},
+            expect={"status": row_text(roll, "status")},
         )
         result = get_record(session, entity("fabric-roll"), row_int(roll, "id"))
         result["four_point"] = score
