@@ -50,7 +50,8 @@ def init_sentry(dsn: str) -> bool:
     """Enable error tracking when a DSN is configured; report whether on."""
     if not dsn:
         return False
-    sentry_sdk.init(dsn=dsn, traces_sample_rate=0.0, send_default_pii=False)
+    # PII collection stays at the SDK default (off); no user data is sent.
+    sentry_sdk.init(dsn=dsn, traces_sample_rate=0.0)
     return True
 
 
