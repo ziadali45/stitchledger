@@ -7,6 +7,7 @@ cross-entity rules live in ``commands_domain`` and call the same engine.
 
 from __future__ import annotations
 
+from stitchledger import validate as v
 from stitchledger.cli import Arg, Command, Context, Payload
 from stitchledger.records import (
     create_record,
@@ -62,8 +63,8 @@ def _list(entity: Entity) -> Command:
             entity,
             status=str(values.get("status") or ""),
             search=str(values.get("search") or ""),
-            limit=int(values.get("limit") or 50),  # type: ignore[arg-type]
-            offset=int(values.get("offset") or 0),  # type: ignore[arg-type]
+            limit=v.parse_int(values.get("limit") or 50, "limit"),
+            offset=v.parse_int(values.get("offset") or 0, "offset"),
         )
 
     args = [Arg("search", default=""), Arg("limit", kind="int", default=50),
