@@ -28,7 +28,7 @@ from stitchledger.insights import list_reports, run_report
 from stitchledger.migrations import LATEST_VERSION
 from stitchledger.observability import metrics_text
 from stitchledger.records import require_actor
-from stitchledger.store import Session, now_iso
+from stitchledger.store import Session, now_iso, row_int
 
 PIPELINE_KINDS = ("due_work", "certificate_watch", "fabric_position")
 
@@ -99,7 +99,7 @@ def _settings_set(ctx: Context, values: dict[str, object]) -> Payload:
 
 
 def _audit_list(ctx: Context, values: dict[str, object]) -> Payload:
-    limit = v.require_range(int(values.get("limit") or 50), "limit", 1, 500)  # type: ignore[arg-type]
+    limit = v.require_range(v.parse_int(values.get("limit") or 50, "limit"), "limit", 1, 500)
     actor = str(values.get("actor_filter") or "")
     entity = str(values.get("entity") or "")
     rows = ctx.db().fetchall(
@@ -196,7 +196,7 @@ def _pipeline_run(ctx: Context, values: dict[str, object]) -> Payload:
             " WHERE status IN ('pending','blocked') AND planned_date < ?",
             (as_of.isoformat(),),
         )
-        summary = {"overdue_tna_tasks": int(row["n"]) if row else 0}
+        summary: dict[str, object] = {"overdue_tna_tasks": row_int(row, "n") if row else 0}
     elif kind == "certificate_watch":
         row = session.fetchone(
             "SELECT COUNT(*) AS n FROM certificates"
@@ -204,12 +204,12 @@ def _pipeline_run(ctx: Context, values: dict[str, object]) -> Payload:
             " AND julianday(expiry_date) - julianday(?) <= 90",
             (as_of.isoformat(),),
         )
-        summary = {"certificates_expiring_90d": int(row["n"]) if row else 0}
+        summary = {"certificates_expiring_90d": row_int(row, "n") if row else 0}
     else:
         row = session.fetchone(
             "SELECT COUNT(*) AS n FROM fabric_rolls WHERE status = 'received'"
         )
-        summary = {"rolls_awaiting_inspection": int(row["n"]) if row else 0}
+        summary = {"rolls_awaiting_inspection": row_int(row, "n") if row else 0}
     summary["as_of"] = as_of.isoformat()
     run_id = session.insert(
         "pipeline_runs",
@@ -255,7 +255,7 @@ def _report_run(ctx: Context, values: dict[str, object]) -> Payload:
         ctx.db(),
         v.require_text(values["name"], "name"),
         as_of=as_of,
-        limit=int(values.get("limit") or 50),  # type: ignore[arg-type]
+        limit=v.parse_int(values.get("limit") or 50, "limit"),
     )
 
 
