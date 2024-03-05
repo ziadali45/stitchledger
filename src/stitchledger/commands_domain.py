@@ -38,6 +38,11 @@ from stitchledger.records import resolve_ref
 from stitchledger.specs_ops import STAGES
 
 
+def _ref(ctx: Context, table: str, values: dict[str, object]) -> int:
+    """Resolve the --key argument (id or code) against one table."""
+    return resolve_ref(ctx.db(), table, values["key"], "key")
+
+
 def _as_of(values: dict[str, object]) -> date:
     return v.parse_date(values.get("as_of") or date.today().isoformat(), "as_of")
 
@@ -55,8 +60,7 @@ def _fabric_inspect(ctx: Context, values: dict[str, object]) -> Payload:
 
 
 def _fabric_position(ctx: Context, values: dict[str, object]) -> Payload:
-    roll_id = resolve_ref(ctx.db(), "fabric_rolls", values["key"], "key")
-    return roll_position(ctx.db(), roll_id)
+    return roll_position(ctx.db(), _ref(ctx, "fabric_rolls", values))
 
 
 def _reservation_issue(ctx: Context, values: dict[str, object]) -> Payload:
@@ -79,36 +83,31 @@ def _inspection_result(ctx: Context, values: dict[str, object]) -> Payload:
 
 
 def _po_matrix(ctx: Context, values: dict[str, object]) -> tuple[Payload, int]:
-    po_id = resolve_ref(ctx.db(), "purchase_orders", values["key"], "key")
-    result = po_matrix_check(ctx.db(), po_id)
+    result = po_matrix_check(ctx.db(), _ref(ctx, "purchase_orders", values))
     return result, 0 if result["balanced"] else 1
 
 
 def _style_cost(ctx: Context, values: dict[str, object]) -> Payload:
-    style_id = resolve_ref(ctx.db(), "styles", values["key"], "key")
     return style_cost_rollup(
         ctx.db(),
-        style_id,
+        _ref(ctx, "styles", values),
         labour_rate_cents_per_minute=values["labour_rate_cents_per_minute"],
         overhead_bp=values.get("overhead_bp") or 1000,
     )
 
 
 def _style_bulletin(ctx: Context, values: dict[str, object]) -> Payload:
-    style_id = resolve_ref(ctx.db(), "styles", values["key"], "key")
-    return operation_smv_total(ctx.db(), style_id)
+    return operation_smv_total(ctx.db(), _ref(ctx, "styles", values))
 
 
 def _po_tna_generate(ctx: Context, values: dict[str, object]) -> Payload:
-    po_id = resolve_ref(ctx.db(), "purchase_orders", values["key"], "key")
     return generate_tna(
-        ctx.db(), po_id, weekend=str(values.get("weekend") or "sat,sun"), actor=ctx.actor
+        ctx.db(), _ref(ctx, "purchase_orders", values), weekend=str(values.get("weekend") or "sat,sun"), actor=ctx.actor
     )
 
 
 def _po_tna_status(ctx: Context, values: dict[str, object]) -> tuple[Payload, int]:
-    po_id = resolve_ref(ctx.db(), "purchase_orders", values["key"], "key")
-    result = tna_status(ctx.db(), po_id, as_of=_as_of(values))
+    result = tna_status(ctx.db(), _ref(ctx, "purchase_orders", values), as_of=_as_of(values))
     return result, 1 if result["verdict"] == "late" else 0
 
 
@@ -125,23 +124,19 @@ def _wip(ctx: Context, values: dict[str, object]) -> Payload:
 
 
 def _line_efficiency(ctx: Context, values: dict[str, object]) -> Payload:
-    line_id = resolve_ref(ctx.db(), "sewing_lines", values["key"], "key")
-    return line_efficiency(ctx.db(), line_id, entry_date=_as_of(values))
+    return line_efficiency(ctx.db(), _ref(ctx, "sewing_lines", values), entry_date=_as_of(values))
 
 
 def _line_hourly(ctx: Context, values: dict[str, object]) -> Payload:
-    line_id = resolve_ref(ctx.db(), "sewing_lines", values["key"], "key")
-    return hourly_profile(ctx.db(), line_id, entry_date=_as_of(values))
+    return hourly_profile(ctx.db(), _ref(ctx, "sewing_lines", values), entry_date=_as_of(values))
 
 
 def _po_reconciliation(ctx: Context, values: dict[str, object]) -> Payload:
-    po_id = resolve_ref(ctx.db(), "purchase_orders", values["key"], "key")
-    return cut_reconciliation(ctx.db(), po_id)
+    return cut_reconciliation(ctx.db(), _ref(ctx, "purchase_orders", values))
 
 
 def _po_release_check(ctx: Context, values: dict[str, object]) -> tuple[Payload, int]:
-    po_id = resolve_ref(ctx.db(), "purchase_orders", values["key"], "key")
-    result = shipment_release_check(ctx.db(), po_id)
+    result = shipment_release_check(ctx.db(), _ref(ctx, "purchase_orders", values))
     return result, 0 if result["releasable"] else 1
 
 
@@ -165,8 +160,7 @@ def _invoice_ageing(ctx: Context, values: dict[str, object]) -> Payload:
 
 
 def _buyer_exposure(ctx: Context, values: dict[str, object]) -> Payload:
-    buyer_id = resolve_ref(ctx.db(), "buyers", values["key"], "key")
-    return buyer_exposure(ctx.db(), buyer_id)
+    return buyer_exposure(ctx.db(), _ref(ctx, "buyers", values))
 
 
 KEY = Arg("key", required=True, help="id or code")
