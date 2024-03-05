@@ -21,13 +21,18 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 # Ceilings: set at first measured level, ratchet down only.
 CEILINGS = {"filtered_pct": 18.0, "blocks": 3, "extra": 800, "near_dup": 2}
+# Pure punctuation / structural lines carry no logic; counting them would
+# measure formatter expansion of declared rows, not duplicated code.
 TRIVIAL = {
     "",
     ")",
+    "),",
     "(",
     "]",
+    "],",
     "[",
     "}",
+    "},",
     "{",
     "else:",
     "try:",
