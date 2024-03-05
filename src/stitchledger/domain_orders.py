@@ -122,16 +122,13 @@ def operation_smv_total(session: Session, style_id: int) -> dict[str, object]:
     """Bulletin SMV sum versus the style header SMV: drift is reported."""
     style = get_record(session, entity("style"), style_id)
     rows = session.fetchall(
-        "SELECT machine, smv_minutes FROM operations WHERE style_id = ? ORDER BY seq",
-        (style_id,),
+        "SELECT machine, smv_minutes FROM operations WHERE style_id = ? ORDER BY seq", (style_id,)
     )
     total = sum((row_decimal(r, "smv_minutes") for r in rows), Decimal(0))
     by_machine: dict[str, Decimal] = {}
     for row in rows:
         machine = str(row["machine"])
-        by_machine[machine] = by_machine.get(machine, Decimal(0)) + Decimal(
-            str(row["smv_minutes"])
-        )
+        by_machine[machine] = by_machine.get(machine, Decimal(0)) + Decimal(str(row["smv_minutes"]))
     header = row_decimal(style, "smv_minutes")
     return {
         "style": style["code"],
@@ -139,16 +136,14 @@ def operation_smv_total(session: Session, style_id: int) -> dict[str, object]:
         "bulletin_smv": str(v.quantize(total, "0.0001")),
         "header_smv": str(header),
         "drift_minutes": str(v.quantize(total - header, "0.0001")),
-        "by_machine": {name: str(v.quantize(val, "0.0001")) for name, val in sorted(by_machine.items())},
+        "by_machine": {
+            name: str(v.quantize(val, "0.0001")) for name, val in sorted(by_machine.items())
+        },
     }
 
 
 def generate_tna(
-    session: Session,
-    po_id: int,
-    *,
-    weekend: str = "sat,sun",
-    actor: str,
+    session: Session, po_id: int, *, weekend: str = "sat,sun", actor: str
 ) -> dict[str, object]:
     """Create the TNA calendar backwards from the PO ship date.
 
@@ -185,9 +180,7 @@ def generate_tna(
     }
 
 
-def tna_status(
-    session: Session, po_id: int, *, as_of: date
-) -> dict[str, object]:
+def tna_status(session: Session, po_id: int, *, as_of: date) -> dict[str, object]:
     po = get_record(session, entity("purchase-order"), po_id)
     rows = session.fetchall(
         "SELECT name, owner, planned_date, done_date, status FROM tna_tasks"
@@ -235,7 +228,7 @@ def late_risk(session: Session, *, as_of: date) -> dict[str, object]:
         ship = v.parse_date(row["ship_date"], "ship_date")
         days = (ship - as_of).days
         remaining = row_int(row, "quantity") - row_int(row, "shipped")
-        if days <= 14 or remaining > 0 and days < 0:
+        if days <= 14 or (remaining > 0 and days < 0):
             out.append(
                 {
                     "po": row["code"],

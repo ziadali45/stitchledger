@@ -91,7 +91,10 @@ def cost_per_minute(values: Values) -> dict[str, object]:
     if minutes <= 0:
         raise unusable("out_of_range", "earned_minutes_month must be positive")
     rate = monthly / minutes
-    return {"cents_per_minute": v.quantize(rate, "0.0001"), "usd_per_minute": v.quantize(rate / 100, "0.0001")}
+    return {
+        "cents_per_minute": v.quantize(rate, "0.0001"),
+        "usd_per_minute": v.quantize(rate / 100, "0.0001"),
+    }
 
 
 def late_penalty(values: Values) -> dict[str, object]:
@@ -113,7 +116,11 @@ def invoice_discount(values: Values) -> dict[str, object]:
     amount = Decimal(i(values, "amount_cents"))
     discount = amount * Decimal(i(values, "discount_bp")) / 10_000
     days_early = i(values, "days_early")
-    annualised = (discount / (amount - discount) * 365 / days_early * 100) if days_early and amount > discount else Decimal(0)
+    annualised = (
+        (discount / (amount - discount) * 365 / days_early * 100)
+        if days_early and amount > discount
+        else Decimal(0)
+    )
     return {
         "discount_cents": _cents(discount),
         "pay_now_cents": int(amount - _cents(discount)),
@@ -207,18 +214,130 @@ def overhead_absorption(values: Values) -> dict[str, object]:
 
 
 FINANCE_CALCS: tuple[Calc, ...] = (
-    Calc("garment-cost", "finance", (P("consumption_m"), P("fabric_price_cents_per_m", "int"), P("wastage_bp", "bp", default="300"), P("trims_cents", "int"), P("smv_minutes"), P("labour_rate_cents_per_minute", "int"), P("overhead_bp", "bp", default="1000")), garment_cost, "full FOB cost per garment"),
-    Calc("cmt-vs-fob", "finance", (P("quantity", "int"), P("cmt_cents", "int"), P("fob_price_cents", "int"), P("fob_cost_cents", "int")), cmt_vs_fob, "CMT charge versus FOB margin"),
-    Calc("margin", "finance", (P("price_cents", "int"), P("cost_cents", "int")), margin, "margin and markup percent"),
-    Calc("target-price", "finance", (P("cost_cents", "int"), P("target_margin_bp", "bp")), target_price, "price for a target margin"),
-    Calc("break-even", "finance", (P("fixed_cost_cents", "int"), P("price_cents", "int"), P("variable_cost_cents", "int")), break_even, "pieces to cover fixed cost"),
-    Calc("cost-per-minute", "finance", (P("monthly_cost_cents", "int"), P("earned_minutes_month")), cost_per_minute, "factory cost per standard minute"),
-    Calc("late-penalty", "finance", (P("order_value_cents", "int"), P("weeks_late"), P("penalty_bp_per_week", "bp"), P("cap_bp", "bp", default="0")), late_penalty, "late delivery penalty with cap"),
-    Calc("invoice-discount", "finance", (P("amount_cents", "int"), P("discount_bp", "bp"), P("days_early", "int")), invoice_discount, "early payment discount annualised"),
-    Calc("lc-charges", "finance", (P("amount_cents", "int"), P("charge_bp", "bp"), P("fixed_fee_cents", "int", default="0")), lc_charges, "letter of credit charges"),
-    Calc("currency-convert", "finance", (P("amount_cents", "int"), P("rate")), currency_convert, "exact currency conversion"),
-    Calc("cost-variance", "finance", (P("standard_qty"), P("actual_qty"), P("standard_price_cents", "int"), P("actual_price_cents", "int")), cost_variance, "price and usage variance"),
-    Calc("working-capital", "finance", (P("fabric_paid_days_before_shipment", "int"), P("buyer_terms_days", "int"), P("order_value_cents", "int"), P("annual_rate_bp", "bp")), working_capital, "cash cycle finance cost"),
-    Calc("milestone-split", "finance", (P("order_value_cents", "int"), P("deposit_bp", "bp"), P("production_bp", "bp")), milestone_split, "payment milestone split"),
-    Calc("overhead-absorption", "finance", (P("monthly_overhead_cents", "int"), P("planned_pieces", "int"), P("actual_pieces", "int")), overhead_absorption, "overhead per garment planned versus actual"),
+    Calc(
+        "garment-cost",
+        "finance",
+        (
+            P("consumption_m"),
+            P("fabric_price_cents_per_m", "int"),
+            P("wastage_bp", "bp", default="300"),
+            P("trims_cents", "int"),
+            P("smv_minutes"),
+            P("labour_rate_cents_per_minute", "int"),
+            P("overhead_bp", "bp", default="1000"),
+        ),
+        garment_cost,
+        "full FOB cost per garment",
+    ),
+    Calc(
+        "cmt-vs-fob",
+        "finance",
+        (
+            P("quantity", "int"),
+            P("cmt_cents", "int"),
+            P("fob_price_cents", "int"),
+            P("fob_cost_cents", "int"),
+        ),
+        cmt_vs_fob,
+        "CMT charge versus FOB margin",
+    ),
+    Calc(
+        "margin",
+        "finance",
+        (P("price_cents", "int"), P("cost_cents", "int")),
+        margin,
+        "margin and markup percent",
+    ),
+    Calc(
+        "target-price",
+        "finance",
+        (P("cost_cents", "int"), P("target_margin_bp", "bp")),
+        target_price,
+        "price for a target margin",
+    ),
+    Calc(
+        "break-even",
+        "finance",
+        (P("fixed_cost_cents", "int"), P("price_cents", "int"), P("variable_cost_cents", "int")),
+        break_even,
+        "pieces to cover fixed cost",
+    ),
+    Calc(
+        "cost-per-minute",
+        "finance",
+        (P("monthly_cost_cents", "int"), P("earned_minutes_month")),
+        cost_per_minute,
+        "factory cost per standard minute",
+    ),
+    Calc(
+        "late-penalty",
+        "finance",
+        (
+            P("order_value_cents", "int"),
+            P("weeks_late"),
+            P("penalty_bp_per_week", "bp"),
+            P("cap_bp", "bp", default="0"),
+        ),
+        late_penalty,
+        "late delivery penalty with cap",
+    ),
+    Calc(
+        "invoice-discount",
+        "finance",
+        (P("amount_cents", "int"), P("discount_bp", "bp"), P("days_early", "int")),
+        invoice_discount,
+        "early payment discount annualised",
+    ),
+    Calc(
+        "lc-charges",
+        "finance",
+        (P("amount_cents", "int"), P("charge_bp", "bp"), P("fixed_fee_cents", "int", default="0")),
+        lc_charges,
+        "letter of credit charges",
+    ),
+    Calc(
+        "currency-convert",
+        "finance",
+        (P("amount_cents", "int"), P("rate")),
+        currency_convert,
+        "exact currency conversion",
+    ),
+    Calc(
+        "cost-variance",
+        "finance",
+        (
+            P("standard_qty"),
+            P("actual_qty"),
+            P("standard_price_cents", "int"),
+            P("actual_price_cents", "int"),
+        ),
+        cost_variance,
+        "price and usage variance",
+    ),
+    Calc(
+        "working-capital",
+        "finance",
+        (
+            P("fabric_paid_days_before_shipment", "int"),
+            P("buyer_terms_days", "int"),
+            P("order_value_cents", "int"),
+            P("annual_rate_bp", "bp"),
+        ),
+        working_capital,
+        "cash cycle finance cost",
+    ),
+    Calc(
+        "milestone-split",
+        "finance",
+        (P("order_value_cents", "int"), P("deposit_bp", "bp"), P("production_bp", "bp")),
+        milestone_split,
+        "payment milestone split",
+    ),
+    Calc(
+        "overhead-absorption",
+        "finance",
+        (P("monthly_overhead_cents", "int"), P("planned_pieces", "int"), P("actual_pieces", "int")),
+        overhead_absorption,
+        "overhead per garment planned versus actual",
+    ),
 )

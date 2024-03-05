@@ -14,17 +14,11 @@ import sys
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from decimal import Decimal
-from pathlib import Path
 
 from stitchledger import __version__
 from stitchledger.config import Settings
 from stitchledger.errors import StitchError, refused, unusable
-from stitchledger.observability import (
-    configure_logging,
-    get_logger,
-    init_sentry,
-    record_command,
-)
+from stitchledger.observability import configure_logging, get_logger, init_sentry, record_command
 from stitchledger.records import require_actor
 from stitchledger.store import Session, now_iso
 
@@ -95,18 +89,25 @@ def _add_arguments(parser: argparse.ArgumentParser, command: Command) -> None:
             )
         elif arg.kind == "int":
             parser.add_argument(
-                arg.flag, dest=arg.name, help=help_text, type=int,
-                default=arg.default, required=arg.required,
+                arg.flag,
+                dest=arg.name,
+                help=help_text,
+                type=int,
+                default=arg.default,
+                required=arg.required,
             )
         elif arg.choices:
             parser.add_argument(
-                arg.flag, dest=arg.name, help=help_text, default=arg.default,
-                required=arg.required, choices=list(arg.choices),
+                arg.flag,
+                dest=arg.name,
+                help=help_text,
+                default=arg.default,
+                required=arg.required,
+                choices=list(arg.choices),
             )
         else:
             parser.add_argument(
-                arg.flag, dest=arg.name, help=help_text, default=arg.default,
-                required=arg.required,
+                arg.flag, dest=arg.name, help=help_text, default=arg.default, required=arg.required
             )
     if command.needs_actor:
         parser.add_argument("--actor", required=True, help="acting user code")
@@ -116,8 +117,7 @@ def _add_arguments(parser: argparse.ArgumentParser, command: Command) -> None:
 
 def build_parser(commands: Sequence[Command]) -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="stitchledger",
-        description="Garment manufacturing operations: order to shipment.",
+        prog="stitchledger", description="Garment manufacturing operations: order to shipment."
     )
     parser.add_argument("--version", action="version", version=f"stitchledger {__version__}")
     parser.add_argument("--db", default=None, help="database path (default stitchledger.db)")
@@ -142,9 +142,7 @@ def build_parser(commands: Sequence[Command]) -> argparse.ArgumentParser:
 
 def _request_hash(command: Command, values: dict[str, object], actor: str) -> str:
     canonical = json.dumps(
-        {"command": command.name, "actor": actor, "values": values},
-        sort_keys=True,
-        default=str,
+        {"command": command.name, "actor": actor, "values": values}, sort_keys=True, default=str
     )
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
@@ -198,9 +196,7 @@ def _complete_idempotent(ctx: Context, key: str, payload: Payload) -> None:
 def _release_idempotent(ctx: Context, key: str) -> None:
     session = ctx.db()
     with session.transaction():
-        session.execute(
-            "DELETE FROM idempotency_keys WHERE key = ? AND outcome_json = ''", (key,)
-        )
+        session.execute("DELETE FROM idempotency_keys WHERE key = ? AND outcome_json = ''", (key,))
 
 
 def render_text(payload: Payload) -> str:
@@ -265,9 +261,7 @@ def dispatch(commands: Sequence[Command], argv: Sequence[str]) -> int:
     settings = Settings.from_env(db=args.db, json_output=bool(args.json))
     configure_logging(settings.log_level)
     init_sentry(settings.sentry_dsn)
-    values: dict[str, object] = {
-        arg.name: getattr(args, arg.name) for arg in command.args
-    }
+    values: dict[str, object] = {arg.name: getattr(args, arg.name) for arg in command.args}
     ctx = Context(settings=settings, actor=str(getattr(args, "actor", "") or ""))
     key = str(getattr(args, "idempotency_key", "") or "")
     try:

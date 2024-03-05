@@ -22,8 +22,12 @@ ROLES = (
 
 # Permission sets per role. "admin" implicitly holds every permission.
 ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
-    "admin": frozenset({"read", "write", "approve", "finance", "fabric", "production", "quality", "admin"}),
-    "manager": frozenset({"read", "write", "approve", "finance", "fabric", "production", "quality"}),
+    "admin": frozenset(
+        {"read", "write", "approve", "finance", "fabric", "production", "quality", "admin"}
+    ),
+    "manager": frozenset(
+        {"read", "write", "approve", "finance", "fabric", "production", "quality"}
+    ),
     "merchandiser": frozenset({"read", "write", "finance"}),
     "storekeeper": frozenset({"read", "fabric"}),
     "supervisor": frozenset({"read", "production", "quality"}),

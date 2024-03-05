@@ -53,9 +53,7 @@ def row_decimal(row: Row, key: str) -> Decimal:
     try:
         return Decimal(str(value))
     except InvalidOperation:
-        raise unusable(
-            "bad_row_value", f"column {key} is not a decimal", column=key
-        ) from None
+        raise unusable("bad_row_value", f"column {key} is not a decimal", column=key) from None
 
 
 def row_text(row: Row, key: str) -> str:
@@ -84,9 +82,7 @@ class Session:
     def connect(cls, path: Path, *, create: bool = False) -> Session:
         if path != Path(":memory:") and not path.exists() and not create:
             raise unusable(
-                "db_missing",
-                f"database {path} does not exist; run init first",
-                path=str(path),
+                "db_missing", f"database {path} does not exist; run init first", path=str(path)
             )
         if path != Path(":memory:"):
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -152,9 +148,7 @@ class Session:
             self._depth -= 1
             self._conn.execute(f"RELEASE {name}")
 
-    def execute(
-        self, sql: str, params: Sequence[Value] | dict[str, Value] = ()
-    ) -> sqlite3.Cursor:
+    def execute(self, sql: str, params: Sequence[Value] | dict[str, Value] = ()) -> sqlite3.Cursor:
         self._require_open()
         bound = params if isinstance(params, dict) else tuple(params)
         return self._conn.execute(sql, bound)
@@ -187,13 +181,7 @@ class Session:
         )
 
     def insert(
-        self,
-        table: str,
-        values: dict[str, Value],
-        *,
-        actor: str,
-        action: str,
-        audit: bool = True,
+        self, table: str, values: dict[str, Value], *, actor: str, action: str, audit: bool = True
     ) -> int:
         """Insert one row through the choke point and audit it atomically."""
         check_table(table)

@@ -21,9 +21,7 @@ def days_between(start: date, end: date) -> int:
 def require_order(start: date, end: date, start_field: str, end_field: str) -> None:
     if end < start:
         raise unusable(
-            "date_order",
-            f"{end_field} {end} is before {start_field} {start}",
-            field=end_field,
+            "date_order", f"{end_field} {end} is before {start_field} {start}", field=end_field
         )
 
 
@@ -45,9 +43,7 @@ def add_business_days(day: date, count: int, weekend: frozenset[int] = DEFAULT_W
     return current
 
 
-def business_days_between(
-    start: date, end: date, weekend: frozenset[int] = DEFAULT_WEEKEND
-) -> int:
+def business_days_between(start: date, end: date, weekend: frozenset[int] = DEFAULT_WEEKEND) -> int:
     """Signed count of business days in (start, end]."""
     if end < start:
         return -business_days_between(end, start, weekend)

@@ -43,9 +43,7 @@ def test_settings_round_trip_audited(cli: Cli) -> None:
     assert cli.ok("settings", "get", "--actor", "amina", "--key", "factory_name")["value"] == (
         "Test Factory"
     )
-    cli.ok(
-        "settings", "set", "--actor", "amina", "--key", "shift_pattern", "--value", "two-shift"
-    )
+    cli.ok("settings", "set", "--actor", "amina", "--key", "shift_pattern", "--value", "two-shift")
     assert cli.ok("settings", "get", "--actor", "amina", "--key", "shift_pattern")["value"] == (
         "two-shift"
     )
@@ -69,16 +67,12 @@ def test_audit_trail(factory: Cli) -> None:
 
 def test_backup_restore_round_trip(factory: Cli, tmp_path: Path) -> None:
     backup = tmp_path / "backup.db"
-    created = factory.ok(
-        "backup", "create", "--actor", "amina", "--path", str(backup)
-    )
+    created = factory.ok("backup", "create", "--actor", "amina", "--path", str(backup))
     assert created["bytes"] > 0
     assert stat.S_IMODE(os.stat(backup).st_mode) == 0o600
     factory.ok("buyer", "create", "--actor", "amina", "--code", "B-99", "--name", "Later")
     assert factory.ok("buyer", "list", "--actor", "amina")["total"] == 2
-    restored = factory.ok(
-        "backup", "restore", "--actor", "amina", "--path", str(backup)
-    )
+    restored = factory.ok("backup", "restore", "--actor", "amina", "--path", str(backup))
     assert restored["schema_version"] == 1
     assert factory.ok("buyer", "list", "--actor", "amina")["total"] == 1
     assert stat.S_IMODE(os.stat(factory.db_path).st_mode) == 0o600
@@ -87,9 +81,7 @@ def test_backup_restore_round_trip(factory: Cli, tmp_path: Path) -> None:
 def test_backup_restore_refuses_garbage(factory: Cli, tmp_path: Path) -> None:
     junk = tmp_path / "junk.db"
     junk.write_bytes(b"not a database at all")
-    refused = factory.refused(
-        "backup", "restore", "--actor", "amina", "--path", str(junk)
-    )
+    refused = factory.refused("backup", "restore", "--actor", "amina", "--path", str(junk))
     assert refused["error"] == "backup_corrupt"
     missing = factory.refused(
         "backup", "restore", "--actor", "amina", "--path", str(tmp_path / "no.db"), code=2
@@ -108,13 +100,18 @@ def test_pipeline_run_and_health(factory: Cli) -> None:
     assert run["status"] == "completed"
     assert run["summary"]["overdue_tna_tasks"] == 0
     fabric = factory.ok(
-        "pipeline", "run", "--actor", "amina", "--kind", "fabric_position",
-        "--as-of", "2026-02-01",
+        "pipeline", "run", "--actor", "amina", "--kind", "fabric_position", "--as-of", "2026-02-01"
     )
     assert fabric["summary"]["rolls_awaiting_inspection"] == 1
     factory.ok(
-        "pipeline", "run", "--actor", "amina", "--kind", "certificate_watch",
-        "--as-of", "2026-02-01",
+        "pipeline",
+        "run",
+        "--actor",
+        "amina",
+        "--kind",
+        "certificate_watch",
+        "--as-of",
+        "2026-02-01",
     )
     health = factory.ok("pipeline", "health", "--actor", "amina")
     assert health["never_run"] == []
@@ -122,8 +119,16 @@ def test_pipeline_run_and_health(factory: Cli) -> None:
 
 def test_idempotency_replay_and_conflict(cli: Cli) -> None:
     args = (
-        "buyer", "create", "--actor", "amina", "--code", "B-01", "--name", "Northwind",
-        "--idempotency-key", "req-1",
+        "buyer",
+        "create",
+        "--actor",
+        "amina",
+        "--code",
+        "B-01",
+        "--name",
+        "Northwind",
+        "--idempotency-key",
+        "req-1",
     )
     first = cli.ok(*args)
     assert "idempotent_replay" not in first
@@ -132,8 +137,16 @@ def test_idempotency_replay_and_conflict(cli: Cli) -> None:
     assert replay["id"] == first["id"]
     assert cli.ok("buyer", "list", "--actor", "amina")["total"] == 1
     conflict = cli.refused(
-        "buyer", "create", "--actor", "amina", "--code", "B-02", "--name", "Other",
-        "--idempotency-key", "req-1",
+        "buyer",
+        "create",
+        "--actor",
+        "amina",
+        "--code",
+        "B-02",
+        "--name",
+        "Other",
+        "--idempotency-key",
+        "req-1",
     )
     assert conflict["error"] == "idempotency_conflict"
 
@@ -141,14 +154,30 @@ def test_idempotency_replay_and_conflict(cli: Cli) -> None:
 def test_idempotency_failed_attempt_releases_key(cli: Cli) -> None:
     cli.ok("buyer", "create", "--actor", "amina", "--code", "B-01", "--name", "One")
     refused = cli.refused(
-        "buyer", "create", "--actor", "amina", "--code", "B-01", "--name", "Dupe",
-        "--idempotency-key", "req-2",
+        "buyer",
+        "create",
+        "--actor",
+        "amina",
+        "--code",
+        "B-01",
+        "--name",
+        "Dupe",
+        "--idempotency-key",
+        "req-2",
     )
     assert refused["error"] == "duplicate_code"
     # The failed attempt released the key, so a corrected retry succeeds.
     created = cli.ok(
-        "buyer", "create", "--actor", "amina", "--code", "B-02", "--name", "Two",
-        "--idempotency-key", "req-2",
+        "buyer",
+        "create",
+        "--actor",
+        "amina",
+        "--code",
+        "B-02",
+        "--name",
+        "Two",
+        "--idempotency-key",
+        "req-2",
     )
     assert created["code"] == "B-02"
 
@@ -159,7 +188,7 @@ def test_actor_required_and_unknown_command(cli: Cli) -> None:
     assert "actor" in stderr
     code, _, _ = cli.text("nonsense-command")
     assert code == 2
-    code, text, _ = cli.text()
+    code, _text, _ = cli.text()
     assert code == 2
 
 
@@ -168,13 +197,13 @@ def test_calc_commands(cli: Cli) -> None:
     assert listing["total"] >= 60
     groups = {row["group"] for row in listing["rows"]}
     assert groups == {"production", "quality", "finance", "planning"}
-    result = cli.ok("calc", "run", "--name", "margin", "--params", "price_cents=1000,cost_cents=750")
+    result = cli.ok(
+        "calc", "run", "--name", "margin", "--params", "price_cents=1000,cost_cents=750"
+    )
     assert result["margin_pct"] == "25.00"
     unknown = cli.refused("calc", "run", "--name", "nope", code=2)
     assert unknown["error"] == "unknown_calc"
-    bad_param = cli.refused(
-        "calc", "run", "--name", "margin", "--params", "price_cents", code=2
-    )
+    bad_param = cli.refused("calc", "run", "--name", "margin", "--params", "price_cents", code=2)
     assert bad_param["error"] == "bad_param"
 
 
@@ -182,15 +211,12 @@ def test_report_commands(factory: Cli) -> None:
     listing = factory.ok("report", "list", "--actor", "amina")
     assert listing["total"] == 24
     result = factory.ok(
-        "report", "run", "--actor", "amina", "--name", "orders-by-status",
-        "--as-of", "2026-02-01",
+        "report", "run", "--actor", "amina", "--name", "orders-by-status", "--as-of", "2026-02-01"
     )
     assert result["rows"] == [
         {"status": "confirmed", "orders": 1, "pieces": 1000, "value_cents": 625000}
     ]
-    unknown = factory.refused(
-        "report", "run", "--actor", "amina", "--name", "nope", code=2
-    )
+    unknown = factory.refused("report", "run", "--actor", "amina", "--name", "nope", code=2)
     assert unknown["error"] == "unknown_report"
 
 
