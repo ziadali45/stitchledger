@@ -36,6 +36,15 @@ class Calc:
     summary: str = ""
 
 
+def grouped(group: str) -> Callable[[str, tuple[Param, ...], CalcFn, str], Calc]:
+    """Bind a calculator group once so declared rows carry no repetition."""
+
+    def make(name: str, params: tuple[Param, ...], fn: CalcFn, summary: str = "") -> Calc:
+        return Calc(name=name, group=group, params=params, fn=fn, summary=summary)
+
+    return make
+
+
 def d(values: Values, name: str) -> Decimal:
     return Decimal(values[name])
 
