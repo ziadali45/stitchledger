@@ -7,11 +7,12 @@ from decimal import Decimal
 from statistics import NormalDist
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, Param, Values, d, i, pct
+from stitchledger.engine import Calc, Param, Values, d, grouped, i, pct
 from stitchledger.errors import unusable
 from stitchledger.store import row_int
 
 P = Param
+C = grouped("quality")
 
 # Single-sampling normal inspection, general level II (declared factory
 # plan table): lot-size ceiling -> (code letter, sample size).
@@ -252,72 +253,62 @@ def escape_rate(values: Values) -> dict[str, object]:
 
 
 QUALITY_CALCS: tuple[Calc, ...] = (
-    Calc(
+    C(
         "aql-plan",
-        "quality",
         (P("lot_size", "int"), P("aql", default="2.5")),
         aql,
         "AQL sample and accept numbers",
     ),
-    Calc(
+    C(
         "aql-verdict",
-        "quality",
         (P("lot_size", "int"), P("aql", default="2.5"), P("defects_found", "int")),
         aql_verdict,
         "accept or reject a lot",
     ),
-    Calc(
+    C(
         "acceptance-probability",
-        "quality",
         (P("sample_size", "int"), P("accept_no", "int"), P("defect_rate_pct")),
         acceptance_probability,
         "Poisson lot acceptance probability",
     ),
-    Calc(
+    C(
         "pareto-share",
-        "quality",
         (P("top_defects", "int"), P("total_defects", "int")),
         pareto_share,
         "top defect share of all defects",
     ),
-    Calc(
+    C(
         "defect-rate-ci",
-        "quality",
         (P("inspected", "int"), P("defective", "int"), P("z", default="1.96")),
         defect_rate_ci,
         "Wilson interval for defect rate",
     ),
-    Calc(
+    C(
         "process-capability",
-        "quality",
         (P("mean"), P("std_dev"), P("lower_spec"), P("upper_spec")),
         process_capability,
         "Cp and Cpk against spec limits",
     ),
-    Calc(
+    C(
         "gauge-rr",
-        "quality",
         (P("gauge_std_dev"), P("total_std_dev"), P("tolerance")),
         gauge_rr,
         "measurement system variation share",
     ),
-    Calc(
+    C(
         "rolled-yield",
-        "quality",
         (P("stage1_bp", "bp"), P("stage2_bp", "bp"), P("stage3_bp", "bp")),
         rolled_yield,
         "rolled throughput yield",
     ),
-    Calc(
+    C(
         "sigma-level",
-        "quality",
         (P("defects", "int"), P("opportunities", "int")),
         sigma_level,
         "DPMO and sigma level",
     ),
-    Calc(
+    C(
         "rework-cost",
-        "quality",
         (
             P("quantity", "int"),
             P("minutes_each"),
@@ -327,23 +318,20 @@ QUALITY_CALCS: tuple[Calc, ...] = (
         rework_cost,
         "repair loop cost",
     ),
-    Calc(
+    C(
         "audit-score",
-        "quality",
         (P("points_earned"), P("points_possible"), P("critical_findings", "int", default="0")),
         audit_score,
         "weighted compliance grade",
     ),
-    Calc(
+    C(
         "sample-size",
-        "quality",
         (P("expected_rate_pct"), P("margin_pct"), P("z", default="1.96")),
         sample_size_attribute,
         "sample to estimate a defect rate",
     ),
-    Calc(
+    C(
         "inspection-cost",
-        "quality",
         (
             P("sample_size", "int"),
             P("minutes_each"),
@@ -353,9 +341,8 @@ QUALITY_CALCS: tuple[Calc, ...] = (
         inspection_cost,
         "inspector time and cost",
     ),
-    Calc(
+    C(
         "escape-rate",
-        "quality",
         (P("packed_pieces", "int"), P("escaped_defects", "int")),
         escape_rate,
         "defects escaping to cartons",
