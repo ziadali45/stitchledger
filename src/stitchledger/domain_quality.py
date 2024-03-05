@@ -10,9 +10,7 @@ from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
 
-def open_inspection(
-    session: Session, raw: dict[str, object], *, actor: str
-) -> dict[str, object]:
+def open_inspection(session: Session, raw: dict[str, object], *, actor: str) -> dict[str, object]:
     """Open an inspection with sample/accept numbers from the AQL plan.
 
     Caller-supplied sample sizes are overridden by the declared plan so an

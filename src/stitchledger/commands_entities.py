@@ -67,8 +67,11 @@ def _list(entity: Entity) -> Command:
             offset=v.parse_int(values.get("offset") or 0, "offset"),
         )
 
-    args = [Arg("search", default=""), Arg("limit", kind="int", default=50),
-            Arg("offset", kind="int", default=0)]
+    args = [
+        Arg("search", default=""),
+        Arg("limit", kind="int", default=50),
+        Arg("offset", kind="int", default=0),
+    ]
     if entity.status_field:
         args.insert(0, Arg("status", default="", choices=entity.statuses))
     return Command(
@@ -89,9 +92,7 @@ def _show(entity: Entity) -> Command:
 
 
 def _update(entity: Entity) -> Command:
-    updatable = [
-        name for name in entity.field_names if name not in {"code", entity.status_field}
-    ]
+    updatable = [name for name in entity.field_names if name not in {"code", entity.status_field}]
 
     def handler(ctx: Context, values: dict[str, object]) -> Payload:
         raw = {k: v for k, v in values.items() if k != "key" and v is not None}
@@ -100,8 +101,10 @@ def _update(entity: Entity) -> Command:
     return Command(
         (entity.name, "update"),
         handler,
-        args=(Arg("key", required=True),)
-        + tuple(_field_arg(entity, name, for_update=True) for name in updatable),
+        args=(
+            Arg("key", required=True),
+            *(_field_arg(entity, name, for_update=True) for name in updatable),
+        ),
         permission=entity.create_permission,
         mutation=True,
         help=f"update a {entity.name}",

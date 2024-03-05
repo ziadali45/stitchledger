@@ -14,7 +14,7 @@ from stitchledger import validate as v
 from stitchledger.errors import duplicate, not_found, refused, unusable
 from stitchledger.spec_types import Entity, Field, role_can
 from stitchledger.specs import BY_TABLE
-from stitchledger.store import Session, Value, now_iso, row_decimal, row_int, row_text
+from stitchledger.store import Session, Value, check_table, now_iso, row_decimal, row_int, row_text
 
 Row = dict[str, object]
 
@@ -58,16 +58,19 @@ def coerce_field(session: Session, spec_field: Field, value: object) -> Value:
 
 def resolve_ref(session: Session, table: str, value: object, field: str) -> int:
     """Resolve a reference given as numeric id or business code."""
+    check_table(table)  # identifier allowlist; values below are bound
     entity = BY_TABLE.get(table)
     if isinstance(value, int) and not isinstance(value, bool):
         row = session.fetchone(f"SELECT id FROM {table} WHERE id = ?", (value,))  # noqa: S608
     elif isinstance(value, str) and value.strip().isdigit():
         row = session.fetchone(
-            f"SELECT id FROM {table} WHERE id = ?", (int(value.strip()),)  # noqa: S608
+            f"SELECT id FROM {table} WHERE id = ?",  # noqa: S608
+            (int(value.strip()),),
         )
     elif entity is not None and entity.has_code:
         row = session.fetchone(
-            f"SELECT id FROM {table} WHERE code = ?", (v.require_code(value, field),)  # noqa: S608
+            f"SELECT id FROM {table} WHERE code = ?",  # noqa: S608
+            (v.require_code(value, field),),
         )
     else:
         raise unusable("bad_reference", f"{field} must be a numeric id", field=field)
@@ -118,7 +121,8 @@ def present(entity: Entity, row: Row) -> Row:
 def get_record(session: Session, entity: Entity, key: object) -> Row:
     if isinstance(key, int) or (isinstance(key, str) and key.strip().isdigit()):
         row = session.fetchone(
-            f"SELECT * FROM {entity.table} WHERE id = ?", (int(key),)  # noqa: S608
+            f"SELECT * FROM {entity.table} WHERE id = ?",  # noqa: S608
+            (int(key),),
         )
     elif entity.has_code:
         row = session.fetchone(
@@ -132,22 +136,19 @@ def get_record(session: Session, entity: Entity, key: object) -> Row:
     return present(entity, row)
 
 
-def create_record(
-    session: Session, entity: Entity, raw: dict[str, object], *, actor: str
-) -> Row:
+def create_record(session: Session, entity: Entity, raw: dict[str, object], *, actor: str) -> Row:
     with session.transaction():
         values = coerce(session, entity, raw)
         if entity.has_code:
             clash = session.fetchone(
-                f"SELECT id FROM {entity.table} WHERE code = ?", (values["code"],)  # noqa: S608
+                f"SELECT id FROM {entity.table} WHERE code = ?",  # noqa: S608
+                (values["code"],),
             )
             if clash is not None:
                 raise duplicate(entity.name, values["code"])
         if entity.has_created_at:
             values["created_at"] = now_iso()
-        row_id = session.insert(
-            entity.table, values, actor=actor, action=f"{entity.name}.create"
-        )
+        row_id = session.insert(entity.table, values, actor=actor, action=f"{entity.name}.create")
         return get_record(session, entity, row_id)
 
 
@@ -178,7 +179,8 @@ def list_records(
     params.append(search)
     params.extend([pattern] * len(searchable))
     total_row = session.fetchone(
-        f"SELECT COUNT(*) AS n FROM {entity.table} WHERE {where}", params  # noqa: S608
+        f"SELECT COUNT(*) AS n FROM {entity.table} WHERE {where}",  # noqa: S608
+        params,
     )
     rows = session.fetchall(
         f"SELECT * FROM {entity.table} WHERE {where} ORDER BY id LIMIT ? OFFSET ?",  # noqa: S608

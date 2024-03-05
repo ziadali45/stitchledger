@@ -60,9 +60,7 @@ def test_email() -> None:
             v.require_email(bad)
 
 
-@pytest.mark.parametrize(
-    ("raw", "value"), [("42", 42), (7, 7), ("-3", -3), ("+9", 9)]
-)
+@pytest.mark.parametrize(("raw", "value"), [("42", 42), (7, 7), ("-3", -3), ("+9", 9)])
 def test_parse_int(raw: object, value: int) -> None:
     assert v.parse_int(raw, "n") == value
 

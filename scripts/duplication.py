@@ -22,7 +22,17 @@ ROOT = Path(__file__).resolve().parent.parent
 # Ceilings: set at first measured level, ratchet down only.
 CEILINGS = {"filtered_pct": 18.0, "blocks": 3, "extra": 800, "near_dup": 2}
 TRIVIAL = {
-    "", ")", "(", "]", "[", "}", "{", "else:", "try:", "return", "pass",
+    "",
+    ")",
+    "(",
+    "]",
+    "[",
+    "}",
+    "{",
+    "else:",
+    "try:",
+    "return",
+    "pass",
     "from __future__ import annotations",
 }
 

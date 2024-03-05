@@ -122,9 +122,7 @@ def money_range(value: object, field: str, *, allow_zero: bool = False) -> int:
     cents = parse_money_cents(value, field)
     low = 0 if allow_zero else 1
     if cents < low or cents > 100_000_000_00:
-        raise unusable(
-            "out_of_range", f"{field} is outside the supported money range", field=field
-        )
+        raise unusable("out_of_range", f"{field} is outside the supported money range", field=field)
     return cents
 
 
@@ -149,9 +147,7 @@ def require_choice(value: object, field: str, choices: tuple[str, ...]) -> str:
     text = require_text(value, field, max_len=64)
     if text not in choices:
         raise unusable(
-            "bad_choice",
-            f"{field} must be one of {', '.join(choices)}, got {text!r}",
-            field=field,
+            "bad_choice", f"{field} must be one of {', '.join(choices)}, got {text!r}", field=field
         )
     return text
 

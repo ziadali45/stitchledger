@@ -112,8 +112,6 @@ def run_calc(name: str, raw: dict[str, object]) -> dict[str, object]:
         elif param.default:
             values[param.name] = _convert(param, param.default)
         elif param.required:
-            raise unusable(
-                "blank_field", f"{param.name} is required for {name}", field=param.name
-            )
+            raise unusable("blank_field", f"{param.name} is required for {name}", field=param.name)
     result = calc.fn(values)
     return {"calc": name, "group": calc.group, **result}

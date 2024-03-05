@@ -8,7 +8,13 @@ from stitchledger.specs_core import GRADES
 STAGES = ("cut", "sewing", "finishing", "packing", "shipped")
 INSPECTION_KINDS = ("inline", "endline", "final", "fabric", "pre_shipment")
 DEFECT_CATEGORIES = (
-    "stitching", "fabric", "measurement", "appearance", "trim", "labelling", "packing",
+    "stitching",
+    "fabric",
+    "measurement",
+    "appearance",
+    "trim",
+    "labelling",
+    "packing",
 )
 SEVERITIES = ("critical", "major", "minor")
 SHIP_METHODS = ("sea", "air", "road", "rail", "courier")
@@ -17,7 +23,8 @@ FINDING_CATEGORIES = ("labour", "safety", "environment", "quality", "documentati
 
 OPS_ENTITIES: tuple[Entity, ...] = (
     Entity(
-        "cut-plan", "cut_plans",
+        "cut-plan",
+        "cut_plans",
         (
             Field.code(),
             Field.ref_to("po_id", "purchase_orders"),
@@ -36,7 +43,8 @@ OPS_ENTITIES: tuple[Entity, ...] = (
         create_permission="production",
     ),
     Entity(
-        "bundle", "bundles",
+        "bundle",
+        "bundles",
         (
             Field.code(),
             Field.ref_to("cut_plan_id", "cut_plans"),
@@ -56,7 +64,8 @@ OPS_ENTITIES: tuple[Entity, ...] = (
         create_permission="production",
     ),
     Entity(
-        "sewing-line", "sewing_lines",
+        "sewing-line",
+        "sewing_lines",
         (
             Field.code(),
             Field.text("name"),
@@ -72,7 +81,8 @@ OPS_ENTITIES: tuple[Entity, ...] = (
         create_permission="production",
     ),
     Entity(
-        "line-operator", "line_operators",
+        "line-operator",
+        "line_operators",
         (
             Field.ref_to("line_id", "sewing_lines"),
             Field.text("operator_code"),
@@ -86,7 +96,8 @@ OPS_ENTITIES: tuple[Entity, ...] = (
         create_permission="production",
     ),
     Entity(
-        "production-entry", "production_entries",
+        "production-entry",
+        "production_entries",
         (
             Field.ref_to("line_id", "sewing_lines"),
             Field.ref_to("po_id", "purchase_orders"),
@@ -101,7 +112,8 @@ OPS_ENTITIES: tuple[Entity, ...] = (
         create_permission="production",
     ),
     Entity(
-        "inspection", "inspections",
+        "inspection",
+        "inspections",
         (
             Field.code(),
             Field.ref_to("po_id", "purchase_orders"),
@@ -120,7 +132,8 @@ OPS_ENTITIES: tuple[Entity, ...] = (
         create_permission="quality",
     ),
     Entity(
-        "defect-record", "defect_records",
+        "defect-record",
+        "defect_records",
         (
             Field.ref_to("inspection_id", "inspections"),
             Field.text("defect_code"),
@@ -133,7 +146,8 @@ OPS_ENTITIES: tuple[Entity, ...] = (
         create_permission="quality",
     ),
     Entity(
-        "rework-order", "rework_orders",
+        "rework-order",
+        "rework_orders",
         (
             Field.code(),
             Field.ref_to("bundle_id", "bundles"),
@@ -152,7 +166,8 @@ OPS_ENTITIES: tuple[Entity, ...] = (
         create_permission="quality",
     ),
     Entity(
-        "carton", "cartons",
+        "carton",
+        "cartons",
         (
             Field.code(),
             Field.ref_to("po_id", "purchase_orders"),
@@ -171,7 +186,8 @@ OPS_ENTITIES: tuple[Entity, ...] = (
         create_permission="production",
     ),
     Entity(
-        "shipment", "shipments",
+        "shipment",
+        "shipments",
         (
             Field.code(),
             Field.ref_to("po_id", "purchase_orders"),
@@ -192,7 +208,8 @@ OPS_ENTITIES: tuple[Entity, ...] = (
         },
     ),
     Entity(
-        "invoice", "invoices",
+        "invoice",
+        "invoices",
         (
             Field.code(),
             Field.ref_to("buyer_id", "buyers"),
@@ -213,7 +230,8 @@ OPS_ENTITIES: tuple[Entity, ...] = (
         create_permission="finance",
     ),
     Entity(
-        "certificate", "certificates",
+        "certificate",
+        "certificates",
         (
             Field.code(),
             Field.choice("kind", CERT_KINDS, "social_audit"),
@@ -232,7 +250,8 @@ OPS_ENTITIES: tuple[Entity, ...] = (
         create_permission="quality",
     ),
     Entity(
-        "tna-task", "tna_tasks",
+        "tna-task",
+        "tna_tasks",
         (
             Field.ref_to("po_id", "purchase_orders"),
             Field.text("name"),
@@ -250,13 +269,14 @@ OPS_ENTITIES: tuple[Entity, ...] = (
         has_created_at=False,
     ),
     Entity(
-        "audit-finding", "audit_findings",
+        "audit-finding",
+        "audit_findings",
         (
             Field.code(),
             Field.ref_to("buyer_id", "buyers", required=False),
             Field.choice("category", FINDING_CATEGORIES, "quality"),
             Field.choice("severity", SEVERITIES, "minor"),
-            Field.text("description", ),
+            Field.text("description"),
             Field.day("due_date"),
             Field.choice("status", ("open", "corrective_action", "verified", "closed"), "open"),
         ),

@@ -40,10 +40,7 @@ CONTRACT_SCHEMA: dict[str, object] = {
         "stamp": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
         "tables": {
             "type": "object",
-            "additionalProperties": {
-                "type": "array",
-                "items": {"type": "object"},
-            },
+            "additionalProperties": {"type": "array", "items": {"type": "object"}},
         },
     },
 }
@@ -92,10 +89,7 @@ def export_bundle(session: Session, path: Path, *, actor: str) -> dict[str, obje
     tables = bundle["tables"]
     if not isinstance(tables, dict):
         raise unusable("bundle_shape", "bundle tables must be an object")
-    counts = {
-        name: len(rows) if isinstance(rows, list) else 0
-        for name, rows in tables.items()
-    }
+    counts = {name: len(rows) if isinstance(rows, list) else 0 for name, rows in tables.items()}
     with session.transaction():
         session.audit(actor, "bundle.export", "bundle", 0, str(path))
     return {
@@ -126,8 +120,7 @@ def check_bundle(data: dict[str, object]) -> dict[str, object]:
         jsonschema.validate(data, CONTRACT_SCHEMA)
     except jsonschema.ValidationError as exc:
         raise refused(
-            "bundle_contract_mismatch",
-            f"bundle fails contract schema: {exc.message}",
+            "bundle_contract_mismatch", f"bundle fails contract schema: {exc.message}"
         ) from exc
     tables = data["tables"]
     assert isinstance(tables, dict)
@@ -143,11 +136,7 @@ def check_bundle(data: dict[str, object]) -> dict[str, object]:
             for row in rows:
                 if isinstance(row, dict) and row.get("role") in PRIVILEGED_ROLES:
                     refusals.append(
-                        {
-                            "table": table,
-                            "code": "bundle_privileged_actor",
-                            "key": row.get("code"),
-                        }
+                        {"table": table, "code": "bundle_privileged_actor", "key": row.get("code")}
                     )
     return {
         "format": data["format"],
@@ -159,9 +148,7 @@ def check_bundle(data: dict[str, object]) -> dict[str, object]:
     }
 
 
-def import_bundle(
-    session: Session, path: Path, *, actor: str
-) -> tuple[dict[str, object], int]:
+def import_bundle(session: Session, path: Path, *, actor: str) -> tuple[dict[str, object], int]:
     data = load_bundle(path)
     check = check_bundle(data)
     tables = data["tables"]
@@ -175,9 +162,7 @@ def import_bundle(
             continue
         for index, raw_row in enumerate(rows):
             if not isinstance(raw_row, dict):
-                refusals.append(
-                    {"table": entity.table, "index": index, "code": "bundle_bad_row"}
-                )
+                refusals.append({"table": entity.table, "index": index, "code": "bundle_bad_row"})
                 continue
             if entity.table == "actors" and raw_row.get("role") in PRIVILEGED_ROLES:
                 refusals.append(
@@ -202,11 +187,7 @@ def import_bundle(
                     if entity.has_created_at:
                         values["created_at"] = str(raw_row.get("created_at") or now_iso())
                     session.insert(
-                        entity.table,
-                        values,
-                        actor=actor,
-                        action="bundle.import",
-                        audit=False,
+                        entity.table, values, actor=actor, action="bundle.import", audit=False
                     )
                 applied += 1
             except StitchError as exc:

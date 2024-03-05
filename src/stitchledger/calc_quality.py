@@ -7,19 +7,30 @@ from decimal import Decimal
 from statistics import NormalDist
 
 from stitchledger import validate as v
-from stitchledger.store import row_int
 from stitchledger.engine import Calc, Param, Values, d, i, pct
 from stitchledger.errors import unusable
+from stitchledger.store import row_int
 
 P = Param
 
 # Single-sampling normal inspection, general level II (declared factory
 # plan table): lot-size ceiling -> (code letter, sample size).
 AQL_LOTS: tuple[tuple[int, str, int], ...] = (
-    (8, "A", 2), (15, "B", 3), (25, "C", 5), (50, "D", 8), (90, "E", 13),
-    (150, "F", 20), (280, "G", 32), (500, "H", 50), (1200, "J", 80),
-    (3200, "K", 125), (10000, "L", 200), (35000, "M", 315),
-    (150000, "N", 500), (500000, "P", 800), (10**9, "Q", 1250),
+    (8, "A", 2),
+    (15, "B", 3),
+    (25, "C", 5),
+    (50, "D", 8),
+    (90, "E", 13),
+    (150, "F", 20),
+    (280, "G", 32),
+    (500, "H", 50),
+    (1200, "J", 80),
+    (3200, "K", 125),
+    (10000, "L", 200),
+    (35000, "M", 315),
+    (150000, "N", 500),
+    (500000, "P", 800),
+    (10**9, "Q", 1250),
 )
 # Accept numbers by sample size for AQL 1.0 / 1.5 / 2.5 / 4.0.
 AQL_ACCEPT: dict[int, dict[str, int]] = {
@@ -50,8 +61,11 @@ def aql_plan(lot_size: int, aql: str) -> dict[str, object]:
     for ceiling, letter, sample in AQL_LOTS:
         if lot_size <= ceiling:
             sample = min(sample, lot_size)
-            accept = AQL_ACCEPT[sample if sample in AQL_ACCEPT else 1250][aql] \
-                if sample in AQL_ACCEPT else AQL_ACCEPT[1250][aql]
+            accept = (
+                AQL_ACCEPT[sample if sample in AQL_ACCEPT else 1250][aql]
+                if sample in AQL_ACCEPT
+                else AQL_ACCEPT[1250][aql]
+            )
             accept = min(accept, sample)
             return {
                 "code_letter": letter,
@@ -125,7 +139,11 @@ def process_capability(values: Values) -> dict[str, object]:
     return {
         "cp": v.quantize(cp, "0.0001"),
         "cpk": v.quantize(cpk, "0.0001"),
-        "verdict": "capable" if cpk >= Decimal("1.33") else "marginal" if cpk >= 1 else "not_capable",
+        "verdict": "capable"
+        if cpk >= Decimal("1.33")
+        else "marginal"
+        if cpk >= 1
+        else "not_capable",
     }
 
 
@@ -174,7 +192,8 @@ def rework_cost(values: Values) -> dict[str, object]:
     return {
         "rework_cost_cents": int(total.to_integral_value(rounding="ROUND_CEILING")),
         "cost_per_piece_cents": int((total / qty).to_integral_value(rounding="ROUND_CEILING"))
-        if qty else 0,
+        if qty
+        else 0,
     }
 
 
@@ -233,18 +252,112 @@ def escape_rate(values: Values) -> dict[str, object]:
 
 
 QUALITY_CALCS: tuple[Calc, ...] = (
-    Calc("aql-plan", "quality", (P("lot_size", "int"), P("aql", default="2.5")), aql, "AQL sample and accept numbers"),
-    Calc("aql-verdict", "quality", (P("lot_size", "int"), P("aql", default="2.5"), P("defects_found", "int")), aql_verdict, "accept or reject a lot"),
-    Calc("acceptance-probability", "quality", (P("sample_size", "int"), P("accept_no", "int"), P("defect_rate_pct")), acceptance_probability, "Poisson lot acceptance probability"),
-    Calc("pareto-share", "quality", (P("top_defects", "int"), P("total_defects", "int")), pareto_share, "top defect share of all defects"),
-    Calc("defect-rate-ci", "quality", (P("inspected", "int"), P("defective", "int"), P("z", default="1.96")), defect_rate_ci, "Wilson interval for defect rate"),
-    Calc("process-capability", "quality", (P("mean"), P("std_dev"), P("lower_spec"), P("upper_spec")), process_capability, "Cp and Cpk against spec limits"),
-    Calc("gauge-rr", "quality", (P("gauge_std_dev"), P("total_std_dev"), P("tolerance")), gauge_rr, "measurement system variation share"),
-    Calc("rolled-yield", "quality", (P("stage1_bp", "bp"), P("stage2_bp", "bp"), P("stage3_bp", "bp")), rolled_yield, "rolled throughput yield"),
-    Calc("sigma-level", "quality", (P("defects", "int"), P("opportunities", "int")), sigma_level, "DPMO and sigma level"),
-    Calc("rework-cost", "quality", (P("quantity", "int"), P("minutes_each"), P("labour_rate_cents_per_minute", "int"), P("material_cents_each", "int", default="0")), rework_cost, "repair loop cost"),
-    Calc("audit-score", "quality", (P("points_earned"), P("points_possible"), P("critical_findings", "int", default="0")), audit_score, "weighted compliance grade"),
-    Calc("sample-size", "quality", (P("expected_rate_pct"), P("margin_pct"), P("z", default="1.96")), sample_size_attribute, "sample to estimate a defect rate"),
-    Calc("inspection-cost", "quality", (P("sample_size", "int"), P("minutes_each"), P("inspector_rate_cents_per_minute", "int"), P("lots", "int", default="1")), inspection_cost, "inspector time and cost"),
-    Calc("escape-rate", "quality", (P("packed_pieces", "int"), P("escaped_defects", "int")), escape_rate, "defects escaping to cartons"),
+    Calc(
+        "aql-plan",
+        "quality",
+        (P("lot_size", "int"), P("aql", default="2.5")),
+        aql,
+        "AQL sample and accept numbers",
+    ),
+    Calc(
+        "aql-verdict",
+        "quality",
+        (P("lot_size", "int"), P("aql", default="2.5"), P("defects_found", "int")),
+        aql_verdict,
+        "accept or reject a lot",
+    ),
+    Calc(
+        "acceptance-probability",
+        "quality",
+        (P("sample_size", "int"), P("accept_no", "int"), P("defect_rate_pct")),
+        acceptance_probability,
+        "Poisson lot acceptance probability",
+    ),
+    Calc(
+        "pareto-share",
+        "quality",
+        (P("top_defects", "int"), P("total_defects", "int")),
+        pareto_share,
+        "top defect share of all defects",
+    ),
+    Calc(
+        "defect-rate-ci",
+        "quality",
+        (P("inspected", "int"), P("defective", "int"), P("z", default="1.96")),
+        defect_rate_ci,
+        "Wilson interval for defect rate",
+    ),
+    Calc(
+        "process-capability",
+        "quality",
+        (P("mean"), P("std_dev"), P("lower_spec"), P("upper_spec")),
+        process_capability,
+        "Cp and Cpk against spec limits",
+    ),
+    Calc(
+        "gauge-rr",
+        "quality",
+        (P("gauge_std_dev"), P("total_std_dev"), P("tolerance")),
+        gauge_rr,
+        "measurement system variation share",
+    ),
+    Calc(
+        "rolled-yield",
+        "quality",
+        (P("stage1_bp", "bp"), P("stage2_bp", "bp"), P("stage3_bp", "bp")),
+        rolled_yield,
+        "rolled throughput yield",
+    ),
+    Calc(
+        "sigma-level",
+        "quality",
+        (P("defects", "int"), P("opportunities", "int")),
+        sigma_level,
+        "DPMO and sigma level",
+    ),
+    Calc(
+        "rework-cost",
+        "quality",
+        (
+            P("quantity", "int"),
+            P("minutes_each"),
+            P("labour_rate_cents_per_minute", "int"),
+            P("material_cents_each", "int", default="0"),
+        ),
+        rework_cost,
+        "repair loop cost",
+    ),
+    Calc(
+        "audit-score",
+        "quality",
+        (P("points_earned"), P("points_possible"), P("critical_findings", "int", default="0")),
+        audit_score,
+        "weighted compliance grade",
+    ),
+    Calc(
+        "sample-size",
+        "quality",
+        (P("expected_rate_pct"), P("margin_pct"), P("z", default="1.96")),
+        sample_size_attribute,
+        "sample to estimate a defect rate",
+    ),
+    Calc(
+        "inspection-cost",
+        "quality",
+        (
+            P("sample_size", "int"),
+            P("minutes_each"),
+            P("inspector_rate_cents_per_minute", "int"),
+            P("lots", "int", default="1"),
+        ),
+        inspection_cost,
+        "inspector time and cost",
+    ),
+    Calc(
+        "escape-rate",
+        "quality",
+        (P("packed_pieces", "int"), P("escaped_defects", "int")),
+        escape_rate,
+        "defects escaping to cartons",
+    ),
 )

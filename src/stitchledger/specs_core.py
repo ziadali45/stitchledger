@@ -6,12 +6,22 @@ from stitchledger.spec_types import ROLES, Entity, Field
 
 CATEGORIES = ("knit_top", "woven_top", "bottom", "dress", "outerwear", "underwear", "uniform")
 ITEM_KINDS = ("fabric", "trim", "accessory", "packaging", "thread", "label")
-MACHINES = ("overlock", "flatlock", "single_needle", "double_needle", "buttonhole", "bartack", "manual", "press")
+MACHINES = (
+    "overlock",
+    "flatlock",
+    "single_needle",
+    "double_needle",
+    "buttonhole",
+    "bartack",
+    "manual",
+    "press",
+)
 GRADES = ("A", "B", "C", "D")
 
 CORE_ENTITIES: tuple[Entity, ...] = (
     Entity(
-        "actor", "actors",
+        "actor",
+        "actors",
         (
             Field.code(),
             Field.text("name"),
@@ -22,7 +32,8 @@ CORE_ENTITIES: tuple[Entity, ...] = (
         create_permission="admin",
     ),
     Entity(
-        "buyer", "buyers",
+        "buyer",
+        "buyers",
         (
             Field.code(),
             Field.text("name"),
@@ -39,7 +50,8 @@ CORE_ENTITIES: tuple[Entity, ...] = (
         },
     ),
     Entity(
-        "style", "styles",
+        "style",
+        "styles",
         (
             Field.code(),
             Field.text("name"),
@@ -61,7 +73,8 @@ CORE_ENTITIES: tuple[Entity, ...] = (
         },
     ),
     Entity(
-        "purchase-order", "purchase_orders",
+        "purchase-order",
+        "purchase_orders",
         (
             Field.code(),
             Field.ref_to("buyer_id", "buyers"),
@@ -86,7 +99,8 @@ CORE_ENTITIES: tuple[Entity, ...] = (
         },
     ),
     Entity(
-        "po-line", "po_lines",
+        "po-line",
+        "po_lines",
         (
             Field.ref_to("po_id", "purchase_orders"),
             Field.text("colour"),
@@ -97,7 +111,8 @@ CORE_ENTITIES: tuple[Entity, ...] = (
         has_created_at=False,
     ),
     Entity(
-        "bom-line", "bom_lines",
+        "bom-line",
+        "bom_lines",
         (
             Field.ref_to("style_id", "styles"),
             Field.choice("item_kind", ITEM_KINDS, "fabric"),
@@ -112,7 +127,8 @@ CORE_ENTITIES: tuple[Entity, ...] = (
         has_created_at=False,
     ),
     Entity(
-        "operation", "operations",
+        "operation",
+        "operations",
         (
             Field.ref_to("style_id", "styles"),
             Field.positive("seq"),
@@ -125,7 +141,8 @@ CORE_ENTITIES: tuple[Entity, ...] = (
         has_created_at=False,
     ),
     Entity(
-        "fabric-roll", "fabric_rolls",
+        "fabric-roll",
+        "fabric_rolls",
         (
             Field.code(),
             Field.text("fabric_code"),
@@ -155,7 +172,8 @@ CORE_ENTITIES: tuple[Entity, ...] = (
         create_permission="fabric",
     ),
     Entity(
-        "trim-stock", "trim_stock",
+        "trim-stock",
+        "trim_stock",
         (
             Field.code(),
             Field.text("item_code"),
@@ -173,7 +191,8 @@ CORE_ENTITIES: tuple[Entity, ...] = (
         create_permission="fabric",
     ),
     Entity(
-        "reservation", "reservations",
+        "reservation",
+        "reservations",
         (
             Field.code(),
             Field.ref_to("po_id", "purchase_orders"),

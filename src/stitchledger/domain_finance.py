@@ -12,9 +12,7 @@ from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
 
-def pay_invoice(
-    session: Session, key: object, *, amount: object, actor: str
-) -> dict[str, object]:
+def pay_invoice(session: Session, key: object, *, amount: object, actor: str) -> dict[str, object]:
     """Record a payment; overpayment and paying a void invoice refuse."""
     cents = v.money_range(amount, "amount")
     with session.transaction():
@@ -44,9 +42,7 @@ def pay_invoice(
         return result
 
 
-def create_shipment(
-    session: Session, raw: dict[str, object], *, actor: str
-) -> dict[str, object]:
+def create_shipment(session: Session, raw: dict[str, object], *, actor: str) -> dict[str, object]:
     """Create a shipment only for an AQL-released PO with packed cartons."""
     with session.transaction():
         po_id = resolve_ref(session, "purchase_orders", raw.get("po_id"), "po_id")
