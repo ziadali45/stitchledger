@@ -5,10 +5,11 @@ from __future__ import annotations
 from decimal import ROUND_CEILING, Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, Param, Values, d, i, pct
+from stitchledger.engine import Calc, Param, Values, d, grouped, i, pct
 from stitchledger.errors import unusable
 
 P = Param
+C = grouped("finance")
 
 
 def _cents(value: Decimal) -> int:
@@ -214,9 +215,8 @@ def overhead_absorption(values: Values) -> dict[str, object]:
 
 
 FINANCE_CALCS: tuple[Calc, ...] = (
-    Calc(
+    C(
         "garment-cost",
-        "finance",
         (
             P("consumption_m"),
             P("fabric_price_cents_per_m", "int"),
@@ -229,9 +229,8 @@ FINANCE_CALCS: tuple[Calc, ...] = (
         garment_cost,
         "full FOB cost per garment",
     ),
-    Calc(
+    C(
         "cmt-vs-fob",
-        "finance",
         (
             P("quantity", "int"),
             P("cmt_cents", "int"),
@@ -241,37 +240,32 @@ FINANCE_CALCS: tuple[Calc, ...] = (
         cmt_vs_fob,
         "CMT charge versus FOB margin",
     ),
-    Calc(
+    C(
         "margin",
-        "finance",
         (P("price_cents", "int"), P("cost_cents", "int")),
         margin,
         "margin and markup percent",
     ),
-    Calc(
+    C(
         "target-price",
-        "finance",
         (P("cost_cents", "int"), P("target_margin_bp", "bp")),
         target_price,
         "price for a target margin",
     ),
-    Calc(
+    C(
         "break-even",
-        "finance",
         (P("fixed_cost_cents", "int"), P("price_cents", "int"), P("variable_cost_cents", "int")),
         break_even,
         "pieces to cover fixed cost",
     ),
-    Calc(
+    C(
         "cost-per-minute",
-        "finance",
         (P("monthly_cost_cents", "int"), P("earned_minutes_month")),
         cost_per_minute,
         "factory cost per standard minute",
     ),
-    Calc(
+    C(
         "late-penalty",
-        "finance",
         (
             P("order_value_cents", "int"),
             P("weeks_late"),
@@ -281,30 +275,26 @@ FINANCE_CALCS: tuple[Calc, ...] = (
         late_penalty,
         "late delivery penalty with cap",
     ),
-    Calc(
+    C(
         "invoice-discount",
-        "finance",
         (P("amount_cents", "int"), P("discount_bp", "bp"), P("days_early", "int")),
         invoice_discount,
         "early payment discount annualised",
     ),
-    Calc(
+    C(
         "lc-charges",
-        "finance",
         (P("amount_cents", "int"), P("charge_bp", "bp"), P("fixed_fee_cents", "int", default="0")),
         lc_charges,
         "letter of credit charges",
     ),
-    Calc(
+    C(
         "currency-convert",
-        "finance",
         (P("amount_cents", "int"), P("rate")),
         currency_convert,
         "exact currency conversion",
     ),
-    Calc(
+    C(
         "cost-variance",
-        "finance",
         (
             P("standard_qty"),
             P("actual_qty"),
@@ -314,9 +304,8 @@ FINANCE_CALCS: tuple[Calc, ...] = (
         cost_variance,
         "price and usage variance",
     ),
-    Calc(
+    C(
         "working-capital",
-        "finance",
         (
             P("fabric_paid_days_before_shipment", "int"),
             P("buyer_terms_days", "int"),
@@ -326,16 +315,14 @@ FINANCE_CALCS: tuple[Calc, ...] = (
         working_capital,
         "cash cycle finance cost",
     ),
-    Calc(
+    C(
         "milestone-split",
-        "finance",
         (P("order_value_cents", "int"), P("deposit_bp", "bp"), P("production_bp", "bp")),
         milestone_split,
         "payment milestone split",
     ),
-    Calc(
+    C(
         "overhead-absorption",
-        "finance",
         (P("monthly_overhead_cents", "int"), P("planned_pieces", "int"), P("actual_pieces", "int")),
         overhead_absorption,
         "overhead per garment planned versus actual",
