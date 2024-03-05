@@ -36,7 +36,8 @@ def render() -> str:
             current_group = group
             lines.extend([f"## {group}", ""])
         args = " ".join(
-            f"--{arg.name.replace('_', '-')}" + ("" if arg.kind == "bool" else " VALUE")
+            f"--{arg.name.replace('_', '-')}"
+            + ("" if arg.kind == "bool" else " VALUE")
             + ("*" if arg.required else "")
             for arg in command.args
         )

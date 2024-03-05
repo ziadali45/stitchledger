@@ -13,9 +13,7 @@ from stitchledger.specs_ops import STAGES
 from stitchledger.store import Session, row_decimal, row_int, row_text
 
 
-def move_bundle(
-    session: Session, key: object, *, to_stage: str, actor: str
-) -> dict[str, object]:
+def move_bundle(session: Session, key: object, *, to_stage: str, actor: str) -> dict[str, object]:
     """Advance a bundle exactly one stage; skipping stages is refused."""
     v.require_choice(to_stage, "to_stage", STAGES)
     with session.transaction():
@@ -25,9 +23,10 @@ def move_bundle(
         current = STAGES.index(str(bundle["stage"]))
         target = STAGES.index(to_stage)
         if target != current + 1:
+            next_stage = STAGES[current + 1] if current + 1 < len(STAGES) else "none"
             raise refused(
                 "stage_skip",
-                f"bundle moves one stage at a time: {bundle['stage']} -> {STAGES[current + 1] if current + 1 < len(STAGES) else 'none'}",
+                f"bundle moves one stage at a time: {bundle['stage']} -> {next_stage}",
                 **{"from": bundle["stage"], "to": to_stage},
             )
         values: dict[str, str | int | None] = {"stage": to_stage}
@@ -62,9 +61,7 @@ def wip_by_stage(session: Session) -> dict[str, object]:
     return {"total_pieces": sum(row_int(r, "pieces") for r in out), "rows": out}
 
 
-def line_efficiency(
-    session: Session, line_id: int, *, entry_date: date
-) -> dict[str, object]:
+def line_efficiency(session: Session, line_id: int, *, entry_date: date) -> dict[str, object]:
     """One line-day: produced, DHU and efficiency against style SMV.
 
     Earned minutes use each PO's style SMV, aggregated in SQL by style so
@@ -85,8 +82,7 @@ def line_efficiency(
     produced = sum(row_int(r, "produced") for r in rows)
     defects = sum(row_int(r, "defects") for r in rows)
     earned = sum(
-        (Decimal(row_int(r, "produced")) * row_decimal(r, "smv_minutes") for r in rows),
-        Decimal(0),
+        (Decimal(row_int(r, "produced")) * row_decimal(r, "smv_minutes") for r in rows), Decimal(0)
     )
     operators = max((row_int(r, "operators") for r in rows), default=0)
     attended = Decimal(operators) * Decimal(row_int(line, "shift_minutes"))
@@ -103,9 +99,7 @@ def line_efficiency(
     }
 
 
-def hourly_profile(
-    session: Session, line_id: int, *, entry_date: date
-) -> dict[str, object]:
+def hourly_profile(session: Session, line_id: int, *, entry_date: date) -> dict[str, object]:
     rows = session.fetchall(
         "SELECT hour, SUM(produced) AS produced, SUM(defects) AS defects"
         " FROM production_entries WHERE line_id = ? AND entry_date = ?"

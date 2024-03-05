@@ -12,7 +12,8 @@ import sqlite3
 from datetime import date, datetime, timezone
 from pathlib import Path
 
-from stitchledger import __version__, validate as v
+from stitchledger import __version__
+from stitchledger import validate as v
 from stitchledger.bundle import (
     check_bundle,
     contract_schema,
@@ -120,7 +121,7 @@ def _backup_create(ctx: Context, values: dict[str, object]) -> Payload:
         tmp.unlink()
     dest = sqlite3.connect(str(tmp))
     try:
-        session._conn.backup(dest)  # noqa: SLF001 - same-package backup path
+        session._conn.backup(dest)
     finally:
         dest.close()
     os.chmod(tmp, 0o600)
@@ -128,7 +129,11 @@ def _backup_create(ctx: Context, values: dict[str, object]) -> Payload:
     os.chmod(target, 0o600)
     with session.transaction():
         session.audit(ctx.actor, "backup.create", "backup", 0, str(target))
-    return {"path": str(target), "bytes": target.stat().st_size, "schema_version": session.schema_version()}
+    return {
+        "path": str(target),
+        "bytes": target.stat().st_size,
+        "schema_version": session.schema_version(),
+    }
 
 
 def _backup_restore(ctx: Context, values: dict[str, object]) -> Payload:
@@ -206,9 +211,7 @@ def _pipeline_run(ctx: Context, values: dict[str, object]) -> Payload:
         )
         summary = {"certificates_expiring_90d": row_int(row, "n") if row else 0}
     else:
-        row = session.fetchone(
-            "SELECT COUNT(*) AS n FROM fabric_rolls WHERE status = 'received'"
-        )
+        row = session.fetchone("SELECT COUNT(*) AS n FROM fabric_rolls WHERE status = 'received'")
         summary = {"rolls_awaiting_inspection": row_int(row, "n") if row else 0}
     summary["as_of"] = as_of.isoformat()
     run_id = session.insert(
@@ -282,56 +285,127 @@ def _version(ctx: Context, values: dict[str, object]) -> Payload:
 
 def core_commands() -> list[Command]:
     return [
-        Command(("init",), _init,
-                args=(Arg("actor_name", required=True, help="bootstrap admin actor code"),
-                      Arg("name", default=""), Arg("factory_name", default="")),
-                permission="admin", mutation=True, needs_actor=False,
-                help="create the database and bootstrap admin actor"),
+        Command(
+            ("init",),
+            _init,
+            args=(
+                Arg("actor_name", required=True, help="bootstrap admin actor code"),
+                Arg("name", default=""),
+                Arg("factory_name", default=""),
+            ),
+            permission="admin",
+            mutation=True,
+            needs_actor=False,
+            help="create the database and bootstrap admin actor",
+        ),
         Command(("health",), _health, needs_actor=False, help="aggregate health check"),
         Command(("metrics",), _metrics, needs_actor=False, help="Prometheus metrics text"),
         Command(("version",), _version, needs_db=False, needs_actor=False, help="show version"),
-        Command(("settings", "get"), _settings_get, args=(Arg("key", required=True),),
-                help="read a setting"),
-        Command(("settings", "set"), _settings_set,
-                args=(Arg("key", required=True), Arg("value", required=True)),
-                permission="admin", mutation=True, help="write a setting (audited)"),
-        Command(("audit", "list"), _audit_list,
-                args=(Arg("actor_filter", default=""), Arg("entity", default=""),
-                      Arg("limit", kind="int", default=50)),
-                help="recent audit trail rows"),
-        Command(("backup", "create"), _backup_create,
-                args=(Arg("path", required=True),), permission="admin", mutation=True,
-                help="write a 0600 database backup"),
-        Command(("backup", "restore"), _backup_restore,
-                args=(Arg("path", required=True),), permission="admin", mutation=True,
-                help="restore a verified backup"),
-        Command(("bundle", "export"), _bundle_export,
-                args=(Arg("path", required=True),), permission="admin", mutation=True,
-                help="export a schema-contract bundle"),
-        Command(("bundle", "import"), _bundle_import,
-                args=(Arg("path", required=True),), permission="admin", mutation=True,
-                help="import a bundle with per-row refusals"),
-        Command(("bundle", "check"), _bundle_check,
-                args=(Arg("path", required=True),), permission="admin",
-                help="validate a bundle contract without applying"),
-        Command(("bundle", "schema"), lambda ctx, values: contract_schema(),
-                permission="admin", help="print the bundle contract schema"),
-        Command(("pipeline", "run"), _pipeline_run,
-                args=(Arg("kind", required=True, choices=PIPELINE_KINDS),
-                      Arg("as_of", default="")),
-                permission="write", mutation=True, help="run and record a pipeline check"),
+        Command(
+            ("settings", "get"),
+            _settings_get,
+            args=(Arg("key", required=True),),
+            help="read a setting",
+        ),
+        Command(
+            ("settings", "set"),
+            _settings_set,
+            args=(Arg("key", required=True), Arg("value", required=True)),
+            permission="admin",
+            mutation=True,
+            help="write a setting (audited)",
+        ),
+        Command(
+            ("audit", "list"),
+            _audit_list,
+            args=(
+                Arg("actor_filter", default=""),
+                Arg("entity", default=""),
+                Arg("limit", kind="int", default=50),
+            ),
+            help="recent audit trail rows",
+        ),
+        Command(
+            ("backup", "create"),
+            _backup_create,
+            args=(Arg("path", required=True),),
+            permission="admin",
+            mutation=True,
+            help="write a 0600 database backup",
+        ),
+        Command(
+            ("backup", "restore"),
+            _backup_restore,
+            args=(Arg("path", required=True),),
+            permission="admin",
+            mutation=True,
+            help="restore a verified backup",
+        ),
+        Command(
+            ("bundle", "export"),
+            _bundle_export,
+            args=(Arg("path", required=True),),
+            permission="admin",
+            mutation=True,
+            help="export a schema-contract bundle",
+        ),
+        Command(
+            ("bundle", "import"),
+            _bundle_import,
+            args=(Arg("path", required=True),),
+            permission="admin",
+            mutation=True,
+            help="import a bundle with per-row refusals",
+        ),
+        Command(
+            ("bundle", "check"),
+            _bundle_check,
+            args=(Arg("path", required=True),),
+            permission="admin",
+            help="validate a bundle contract without applying",
+        ),
+        Command(
+            ("bundle", "schema"),
+            lambda ctx, values: contract_schema(),
+            permission="admin",
+            help="print the bundle contract schema",
+        ),
+        Command(
+            ("pipeline", "run"),
+            _pipeline_run,
+            args=(Arg("kind", required=True, choices=PIPELINE_KINDS), Arg("as_of", default="")),
+            permission="write",
+            mutation=True,
+            help="run and record a pipeline check",
+        ),
         Command(("pipeline", "health"), _pipeline_health, help="pipeline run freshness"),
         Command(("report", "list"), _report_list, help="list insight reports"),
-        Command(("report", "run"), _report_run,
-                args=(Arg("name", required=True), Arg("as_of", default=""),
-                      Arg("limit", kind="int", default=50)),
-                help="run an insight report"),
-        Command(("calc", "list"), _calc_list, args=(Arg("group", default=""),),
-                needs_db=False, needs_actor=False, help="list calculators"),
-        Command(("calc", "run"), _calc_run,
-                args=(Arg("name", required=True), Arg("params", default="")),
-                needs_db=False, needs_actor=False,
-                help="run a calculator: --params a=1,b=2"),
+        Command(
+            ("report", "run"),
+            _report_run,
+            args=(
+                Arg("name", required=True),
+                Arg("as_of", default=""),
+                Arg("limit", kind="int", default=50),
+            ),
+            help="run an insight report",
+        ),
+        Command(
+            ("calc", "list"),
+            _calc_list,
+            args=(Arg("group", default=""),),
+            needs_db=False,
+            needs_actor=False,
+            help="list calculators",
+        ),
+        Command(
+            ("calc", "run"),
+            _calc_run,
+            args=(Arg("name", required=True), Arg("params", default="")),
+            needs_db=False,
+            needs_actor=False,
+            help="run a calculator: --params a=1,b=2",
+        ),
     ]
 
 

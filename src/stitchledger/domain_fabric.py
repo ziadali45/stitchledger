@@ -28,9 +28,7 @@ def roll_position(session: Session, roll_id: int) -> dict[str, object]:
         (roll_id,),
     )
     held = sum((row_decimal(r, "metres") for r in rows if r["status"] == "held"), Decimal(0))
-    issued = sum(
-        (row_decimal(r, "metres") for r in rows if r["status"] == "issued"), Decimal(0)
-    )
+    issued = sum((row_decimal(r, "metres") for r in rows if r["status"] == "issued"), Decimal(0))
     inspected = row_decimal(roll, "inspected_m")
     length = row_decimal(roll, "length_m")
     return {
@@ -68,8 +66,7 @@ def inspect_roll(
         roll = get_record(session, entity("fabric-roll"), key)
         if roll["status"] not in {"received", "inspected"}:
             raise refused(
-                "bad_transition",
-                f"fabric-roll in status {roll['status']} cannot be inspected",
+                "bad_transition", f"fabric-roll in status {roll['status']} cannot be inspected"
             )
         if metres > row_decimal(roll, "length_m"):
             raise refused("inspected_exceeds_length", "inspected metres exceed roll length")
@@ -77,11 +74,7 @@ def inspect_roll(
         session.update(
             "fabric_rolls",
             row_int(roll, "id"),
-            {
-                "inspected_m": str(metres),
-                "points": int(values["points"]),
-                "status": new_status,
-            },
+            {"inspected_m": str(metres), "points": int(values["points"]), "status": new_status},
             actor=actor,
             action="fabric-roll.inspect",
             expect={"status": row_text(roll, "status")},
@@ -91,9 +84,7 @@ def inspect_roll(
         return result
 
 
-def reserve_fabric(
-    session: Session, raw: dict[str, object], *, actor: str
-) -> dict[str, object]:
+def reserve_fabric(session: Session, raw: dict[str, object], *, actor: str) -> dict[str, object]:
     """Create a reservation only against inspected, uncommitted metres."""
     with session.transaction():
         # Resolve the roll first so the availability check and the insert
@@ -129,16 +120,13 @@ def reserve_fabric(
         return reservation
 
 
-def issue_reservation(
-    session: Session, key: object, *, actor: str
-) -> dict[str, object]:
+def issue_reservation(session: Session, key: object, *, actor: str) -> dict[str, object]:
     """Issue a held reservation to cutting and update the roll status."""
     with session.transaction():
         reservation = get_record(session, entity("reservation"), key)
         if reservation["status"] != "held":
             raise refused(
-                "bad_transition",
-                f"reservation is {reservation['status']}, only held can issue",
+                "bad_transition", f"reservation is {reservation['status']}, only held can issue"
             )
         session.update(
             "reservations",
@@ -172,15 +160,12 @@ def issue_reservation(
         return result
 
 
-def release_reservation(
-    session: Session, key: object, *, actor: str
-) -> dict[str, object]:
+def release_reservation(session: Session, key: object, *, actor: str) -> dict[str, object]:
     with session.transaction():
         reservation = get_record(session, entity("reservation"), key)
         if reservation["status"] != "held":
             raise refused(
-                "bad_transition",
-                f"reservation is {reservation['status']}, only held can release",
+                "bad_transition", f"reservation is {reservation['status']}, only held can release"
             )
         session.update(
             "reservations",

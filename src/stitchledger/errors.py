@@ -12,11 +12,7 @@ class StitchError(Exception):
     """An expected, user-facing failure with a stable machine code."""
 
     def __init__(
-        self,
-        code: str,
-        message: str,
-        exit_code: int = 1,
-        details: dict[str, object] | None = None,
+        self, code: str, message: str, exit_code: int = 1, details: dict[str, object] | None = None
     ) -> None:
         super().__init__(message)
         self.code = code

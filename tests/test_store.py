@@ -64,21 +64,27 @@ def test_transaction_rollback_and_savepoint(tmp_path: Path) -> None:
         session.migrate()
         with pytest.raises(RuntimeError), session.transaction():
             session.insert(
-                "buyers", {"code": "B-1", "name": "X", "created_at": now_iso()},
-                actor="a", action="buyer.create",
+                "buyers",
+                {"code": "B-1", "name": "X", "created_at": now_iso()},
+                actor="a",
+                action="buyer.create",
             )
             raise RuntimeError("crash mid-write")
         assert session.fetchall("SELECT * FROM buyers") == []
         assert session.fetchall("SELECT * FROM audit_log") == []
         with session.transaction():
             session.insert(
-                "buyers", {"code": "B-2", "name": "Y", "created_at": now_iso()},
-                actor="a", action="buyer.create",
+                "buyers",
+                {"code": "B-2", "name": "Y", "created_at": now_iso()},
+                actor="a",
+                action="buyer.create",
             )
             with pytest.raises(RuntimeError), session.transaction():
                 session.insert(
-                    "buyers", {"code": "B-3", "name": "Z", "created_at": now_iso()},
-                    actor="a", action="buyer.create",
+                    "buyers",
+                    {"code": "B-3", "name": "Z", "created_at": now_iso()},
+                    actor="a",
+                    action="buyer.create",
                 )
                 raise RuntimeError("inner crash")
         codes = [row["code"] for row in session.fetchall("SELECT code FROM buyers ORDER BY id")]
@@ -91,16 +97,25 @@ def test_update_expect_guard_and_identifiers(tmp_path: Path) -> None:
         row_id = session.insert(
             "buyers",
             {"code": "B-1", "name": "X", "status": "active", "created_at": now_iso()},
-            actor="a", action="buyer.create",
+            actor="a",
+            action="buyer.create",
         )
         session.update(
-            "buyers", row_id, {"status": "on_hold"}, actor="a",
-            action="buyer.transition", expect={"status": "active"},
+            "buyers",
+            row_id,
+            {"status": "on_hold"},
+            actor="a",
+            action="buyer.transition",
+            expect={"status": "active"},
         )
         with pytest.raises(StitchError) as caught:
             session.update(
-                "buyers", row_id, {"status": "closed"}, actor="a",
-                action="buyer.transition", expect={"status": "active"},
+                "buyers",
+                row_id,
+                {"status": "closed"},
+                actor="a",
+                action="buyer.transition",
+                expect={"status": "active"},
             )
         assert caught.value.code == "stale_record"
         with pytest.raises(StitchError):
@@ -113,7 +128,8 @@ def test_update_expect_guard_and_identifiers(tmp_path: Path) -> None:
             session.insert(
                 "buyers",
                 {"code": "B-1", "name": "Dupe", "created_at": now_iso()},
-                actor="a", action="buyer.create",
+                actor="a",
+                action="buyer.create",
             )
         assert caught.value.code == "integrity_error"
 

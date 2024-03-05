@@ -15,10 +15,7 @@ from prometheus_client import CollectorRegistry, Counter, Gauge, generate_latest
 
 _registry = CollectorRegistry()
 COMMANDS = Counter(
-    "stitchledger_commands_total",
-    "CLI commands by outcome",
-    ["outcome"],
-    registry=_registry,
+    "stitchledger_commands_total", "CLI commands by outcome", ["outcome"], registry=_registry
 )
 _configured = False
 
@@ -70,9 +67,7 @@ def metrics_text(counts: dict[str, int], schema_version: int) -> str:
     )
     for table in sorted(counts):
         gauge.labels(table=table).set(counts[table])
-    version = Gauge(
-        "stitchledger_schema_version", "Applied schema version", registry=registry
-    )
+    version = Gauge("stitchledger_schema_version", "Applied schema version", registry=registry)
     version.set(schema_version)
     body = generate_latest(registry).decode("utf-8")
     return body + generate_latest(_registry).decode("utf-8")
