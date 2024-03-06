@@ -6,10 +6,11 @@ import math
 from decimal import ROUND_CEILING, Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, Param, Values, d, i, pct
+from stitchledger.engine import Calc, Param, Values, d, grouped, i, pct
 from stitchledger.errors import unusable
 
 P = Param
+C = grouped("planning")
 
 
 def _positive(values: Values, name: str) -> Decimal:
@@ -247,16 +248,14 @@ def size_curve_check(values: Values) -> dict[str, object]:
 
 
 PLANNING_CALCS: tuple[Calc, ...] = (
-    Calc(
+    C(
         "capacity-load",
-        "planning",
         (P("booked_minutes"), P("available_minutes")),
         capacity_load,
         "booked against available line minutes",
     ),
-    Calc(
+    C(
         "production-days",
-        "planning",
         (
             P("quantity", "int"),
             P("smv_minutes"),
@@ -267,9 +266,8 @@ PLANNING_CALCS: tuple[Calc, ...] = (
         production_days,
         "working days to sew an order",
     ),
-    Calc(
+    C(
         "lead-time",
-        "planning",
         (
             P("fabric_days", "int"),
             P("trim_days", "int"),
@@ -281,16 +279,14 @@ PLANNING_CALCS: tuple[Calc, ...] = (
         lead_time,
         "critical path lead time",
     ),
-    Calc(
+    C(
         "carton-count",
-        "planning",
         (P("quantity", "int"), P("pieces_per_carton", "int"), P("carton_weight_kg", default="12")),
         carton_count,
         "cartons and gross weight",
     ),
-    Calc(
+    C(
         "carton-volume",
-        "planning",
         (
             P("length_cm"),
             P("width_cm"),
@@ -302,37 +298,32 @@ PLANNING_CALCS: tuple[Calc, ...] = (
         carton_volume,
         "CBM and chargeable weight",
     ),
-    Calc(
+    C(
         "container-fill",
-        "planning",
         (P("total_cbm"), P("container_cbm", default="67.7")),
         container_fill,
         "containers and fill rate",
     ),
-    Calc(
+    C(
         "ratio-allocation",
-        "planning",
         (P("total", "int"), P("weight_a"), P("weight_b"), P("weight_c")),
         ratio_allocation,
         "largest-remainder ratio split",
     ),
-    Calc(
+    C(
         "safety-stock",
-        "planning",
         (P("daily_demand_sd"), P("lead_time_days", "int"), P("z", default="1.65")),
         safety_stock,
         "z-score safety stock",
     ),
-    Calc(
+    C(
         "reorder-point",
-        "planning",
         (P("daily_usage"), P("lead_time_days", "int"), P("safety_stock", "int", default="0")),
         reorder_point,
         "when to reorder trims",
     ),
-    Calc(
+    C(
         "eoq",
-        "planning",
         (
             P("annual_demand"),
             P("order_cost_cents", "int"),
@@ -341,9 +332,8 @@ PLANNING_CALCS: tuple[Calc, ...] = (
         eoq,
         "economic order quantity",
     ),
-    Calc(
+    C(
         "learning-curve",
-        "planning",
         (
             P("first_unit_minutes"),
             P("cumulative_units", "int"),
@@ -352,37 +342,32 @@ PLANNING_CALCS: tuple[Calc, ...] = (
         learning_curve,
         "unit time as output doubles",
     ),
-    Calc(
+    C(
         "absenteeism-cover",
-        "planning",
         (P("operators_required", "int"), P("absence_bp", "bp")),
         absenteeism_cover,
         "floaters for expected absence",
     ),
-    Calc(
+    C(
         "forecast",
-        "planning",
         (P("period_1"), P("period_2"), P("period_3")),
         forecast,
         "weighted moving average forecast",
     ),
-    Calc(
+    C(
         "seasonality",
-        "planning",
         (P("month_demand"), P("average_month_demand")),
         seasonality,
         "seasonal demand index",
     ),
-    Calc(
+    C(
         "slack",
-        "planning",
         (P("remaining_work_days", "int"), P("available_days", "int")),
         slack,
         "schedule slack to ship date",
     ),
-    Calc(
+    C(
         "size-curve-check",
-        "planning",
         (
             P("total_pieces", "int"),
             P("ordered_s", "int"),
