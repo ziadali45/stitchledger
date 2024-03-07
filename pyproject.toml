@@ -47,6 +47,9 @@ src = ["src", "tests"]
 skip-magic-trailing-comma = true
 
 [tool.ruff.lint]
+
+[tool.ruff.lint.isort]
+split-on-trailing-comma = false
 select = ["E", "F", "W", "I", "UP", "B", "S", "C4", "SIM", "RUF"]
 ignore = ["S101"]
 
