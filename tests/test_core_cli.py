@@ -40,39 +40,33 @@ def test_metrics_prometheus_text(factory: Cli) -> None:
 
 
 def test_settings_round_trip_audited(cli: Cli) -> None:
-    assert cli.ok("settings", "get", "--actor", "amina", "--key", "factory_name")["value"] == (
-        "Test Factory"
-    )
-    cli.ok("settings", "set", "--actor", "amina", "--key", "shift_pattern", "--value", "two-shift")
-    assert cli.ok("settings", "get", "--actor", "amina", "--key", "shift_pattern")["value"] == (
-        "two-shift"
-    )
-    missing = cli.ok("settings", "get", "--actor", "amina", "--key", "nope")
+    assert cli.ok("settings", "get", "--key", "factory_name")["value"] == ("Test Factory")
+    cli.ok("settings", "set", "--key", "shift_pattern", "--value", "two-shift")
+    assert cli.ok("settings", "get", "--key", "shift_pattern")["value"] == ("two-shift")
+    missing = cli.ok("settings", "get", "--key", "nope")
     assert missing["value"] == ""
 
 
 def test_audit_trail(factory: Cli) -> None:
-    audit = factory.ok("audit", "list", "--actor", "amina", "--limit", "5")
+    audit = factory.ok("audit", "list", "--limit", "5")
     assert audit["total"] == 5
     actions = [row["action"] for row in audit["rows"]]
     assert all(isinstance(action, str) and action for action in actions)
-    buyers = factory.ok("audit", "list", "--actor", "amina", "--entity", "buyers")
+    buyers = factory.ok("audit", "list", "--entity", "buyers")
     assert buyers["total"] >= 1
     assert all(row["entity"] == "buyers" for row in buyers["rows"])
-    by_actor = factory.ok(
-        "audit", "list", "--actor", "amina", "--actor-filter", "amina", "--limit", "3"
-    )
+    by_actor = factory.ok("audit", "list", "--actor-filter", "amina", "--limit", "3")
     assert all(row["actor"] == "amina" for row in by_actor["rows"])
 
 
 def test_backup_restore_round_trip(factory: Cli, tmp_path: Path) -> None:
     backup = tmp_path / "backup.db"
-    created = factory.ok("backup", "create", "--actor", "amina", "--path", str(backup))
+    created = factory.ok("backup", "create", "--path", str(backup))
     assert created["bytes"] > 0
     assert stat.S_IMODE(os.stat(backup).st_mode) == 0o600
-    factory.ok("buyer", "create", "--actor", "amina", "--code", "B-99", "--name", "Later")
+    factory.ok("buyer", "create", "--code", "B-99", "--name", "Later")
     assert factory.ok("buyer", "list", "--actor", "amina")["total"] == 2
-    restored = factory.ok("backup", "restore", "--actor", "amina", "--path", str(backup))
+    restored = factory.ok("backup", "restore", "--path", str(backup))
     assert restored["schema_version"] == 1
     assert factory.ok("buyer", "list", "--actor", "amina")["total"] == 1
     assert stat.S_IMODE(os.stat(factory.db_path).st_mode) == 0o600
@@ -81,11 +75,9 @@ def test_backup_restore_round_trip(factory: Cli, tmp_path: Path) -> None:
 def test_backup_restore_refuses_garbage(factory: Cli, tmp_path: Path) -> None:
     junk = tmp_path / "junk.db"
     junk.write_bytes(b"not a database at all")
-    refused = factory.refused("backup", "restore", "--actor", "amina", "--path", str(junk))
+    refused = factory.refused("backup", "restore", "--path", str(junk))
     assert refused["error"] == "backup_corrupt"
-    missing = factory.refused(
-        "backup", "restore", "--actor", "amina", "--path", str(tmp_path / "no.db"), code=2
-    )
+    missing = factory.refused("backup", "restore", "--path", str(tmp_path / "no.db"), code=2)
     assert missing["error"] == "backup_missing"
     # Live database untouched by both failures.
     assert factory.ok("buyer", "list", "--actor", "amina")["total"] == 1
@@ -94,25 +86,12 @@ def test_backup_restore_refuses_garbage(factory: Cli, tmp_path: Path) -> None:
 def test_pipeline_run_and_health(factory: Cli) -> None:
     health = factory.refused("pipeline", "health", "--actor", "amina")
     assert set(health["never_run"]) == {"due_work", "certificate_watch", "fabric_position"}
-    run = factory.ok(
-        "pipeline", "run", "--actor", "amina", "--kind", "due_work", "--as-of", "2026-02-01"
-    )
+    run = factory.ok("pipeline", "run", "--kind", "due_work", "--as-of", "2026-02-01")
     assert run["status"] == "completed"
     assert run["summary"]["overdue_tna_tasks"] == 0
-    fabric = factory.ok(
-        "pipeline", "run", "--actor", "amina", "--kind", "fabric_position", "--as-of", "2026-02-01"
-    )
+    fabric = factory.ok("pipeline", "run", "--kind", "fabric_position", "--as-of", "2026-02-01")
     assert fabric["summary"]["rolls_awaiting_inspection"] == 1
-    factory.ok(
-        "pipeline",
-        "run",
-        "--actor",
-        "amina",
-        "--kind",
-        "certificate_watch",
-        "--as-of",
-        "2026-02-01",
-    )
+    factory.ok("pipeline", "run", "--kind", "certificate_watch", "--as-of", "2026-02-01")
     health = factory.ok("pipeline", "health", "--actor", "amina")
     assert health["never_run"] == []
 
@@ -121,8 +100,6 @@ def test_idempotency_replay_and_conflict(cli: Cli) -> None:
     args = (
         "buyer",
         "create",
-        "--actor",
-        "amina",
         "--code",
         "B-01",
         "--name",
@@ -137,53 +114,26 @@ def test_idempotency_replay_and_conflict(cli: Cli) -> None:
     assert replay["id"] == first["id"]
     assert cli.ok("buyer", "list", "--actor", "amina")["total"] == 1
     conflict = cli.refused(
-        "buyer",
-        "create",
-        "--actor",
-        "amina",
-        "--code",
-        "B-02",
-        "--name",
-        "Other",
-        "--idempotency-key",
-        "req-1",
+        "buyer", "create", "--code", "B-02", "--name", "Other", "--idempotency-key", "req-1"
     )
     assert conflict["error"] == "idempotency_conflict"
 
 
 def test_idempotency_failed_attempt_releases_key(cli: Cli) -> None:
-    cli.ok("buyer", "create", "--actor", "amina", "--code", "B-01", "--name", "One")
+    cli.ok("buyer", "create", "--code", "B-01", "--name", "One")
     refused = cli.refused(
-        "buyer",
-        "create",
-        "--actor",
-        "amina",
-        "--code",
-        "B-01",
-        "--name",
-        "Dupe",
-        "--idempotency-key",
-        "req-2",
+        "buyer", "create", "--code", "B-01", "--name", "Dupe", "--idempotency-key", "req-2"
     )
     assert refused["error"] == "duplicate_code"
     # The failed attempt released the key, so a corrected retry succeeds.
     created = cli.ok(
-        "buyer",
-        "create",
-        "--actor",
-        "amina",
-        "--code",
-        "B-02",
-        "--name",
-        "Two",
-        "--idempotency-key",
-        "req-2",
+        "buyer", "create", "--code", "B-02", "--name", "Two", "--idempotency-key", "req-2"
     )
     assert created["code"] == "B-02"
 
 
 def test_actor_required_and_unknown_command(cli: Cli) -> None:
-    code, _, stderr = cli.text("buyer", "create", "--code", "B-01", "--name", "X")
+    code, _, stderr = cli.text("buyer", "create", "--code", "B-01", "--name", "X", actor=None)
     assert code == 2  # argparse: --actor is required on mutations
     assert "actor" in stderr
     code, _, _ = cli.text("nonsense-command")
@@ -210,18 +160,16 @@ def test_calc_commands(cli: Cli) -> None:
 def test_report_commands(factory: Cli) -> None:
     listing = factory.ok("report", "list", "--actor", "amina")
     assert listing["total"] == 24
-    result = factory.ok(
-        "report", "run", "--actor", "amina", "--name", "orders-by-status", "--as-of", "2026-02-01"
-    )
+    result = factory.ok("report", "run", "--name", "orders-by-status", "--as-of", "2026-02-01")
     assert result["rows"] == [
         {"status": "confirmed", "orders": 1, "pieces": 1000, "value_cents": 625000}
     ]
-    unknown = factory.refused("report", "run", "--actor", "amina", "--name", "nope", code=2)
+    unknown = factory.refused("report", "run", "--name", "nope", code=2)
     assert unknown["error"] == "unknown_report"
 
 
 def test_json_error_shape(cli: Cli) -> None:
-    code, payload, stderr = cli.run("buyer", "show", "--actor", "amina", "--key", "GHOST")
+    code, payload, stderr = cli.run("buyer", "show", "--key", "GHOST")
     assert code == 1
     assert payload["error"] == "not_found"
     assert json.loads(stderr)["error"] == "not_found"
