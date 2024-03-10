@@ -18,11 +18,25 @@ class Cli:
     def __init__(self, db_path: Path) -> None:
         self.db_path = db_path
 
-    def run(self, *args: str, json_output: bool = True) -> tuple[int, object, str]:
+    # Commands that take no --actor; everything else defaults to the
+    # seeded admin so tests state only the actor when it is the subject.
+    NO_ACTOR = frozenset({"init", "health", "metrics", "version", "calc"})
+
+    def run(
+        self, *args: str, json_output: bool = True, actor: str | None = "amina"
+    ) -> tuple[int, object, str]:
         argv = ["--db", str(self.db_path)]
         if json_output:
             argv.append("--json")
         argv.extend(args)
+        if (
+            actor
+            and args
+            and args[0] not in self.NO_ACTOR
+            and args[:2] != ("bundle", "schema")
+            and "--actor" not in args
+        ):
+            argv.extend(["--actor", actor])
         stdout, stderr = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
             code = main(argv)
@@ -38,20 +52,20 @@ class Cli:
                 payload = stderr.getvalue()
         return code, payload, stderr.getvalue()
 
-    def ok(self, *args: str) -> dict:
-        code, payload, stderr = self.run(*args)
+    def ok(self, *args: str, actor: str | None = "amina") -> dict:
+        code, payload, stderr = self.run(*args, actor=actor)
         assert code == 0, f"{args} -> {code}: {payload} {stderr}"
         assert isinstance(payload, dict)
         return payload
 
-    def refused(self, *args: str, code: int = 1) -> dict:
-        got, payload, _ = self.run(*args)
+    def refused(self, *args: str, code: int = 1, actor: str | None = "amina") -> dict:
+        got, payload, _ = self.run(*args, actor=actor)
         assert got == code, f"{args} -> {got}: {payload}"
         assert isinstance(payload, dict)
         return payload
 
-    def text(self, *args: str) -> tuple[int, str, str]:
-        code, payload, stderr = self.run(*args, json_output=False)
+    def text(self, *args: str, actor: str | None = "amina") -> tuple[int, str, str]:
+        code, payload, stderr = self.run(*args, json_output=False, actor=actor)
         return code, str(payload), stderr
 
 
@@ -68,8 +82,6 @@ def factory(cli: Cli) -> Cli:
     cli.ok(
         "buyer",
         "create",
-        "--actor",
-        "amina",
         "--code",
         "B-01",
         "--name",
@@ -82,8 +94,6 @@ def factory(cli: Cli) -> Cli:
     cli.ok(
         "style",
         "create",
-        "--actor",
-        "amina",
         "--code",
         "ST-100",
         "--name",
@@ -98,8 +108,6 @@ def factory(cli: Cli) -> Cli:
     cli.ok(
         "purchase-order",
         "create",
-        "--actor",
-        "amina",
         "--code",
         "PO-1",
         "--buyer-id",
@@ -121,8 +129,6 @@ def factory(cli: Cli) -> Cli:
         cli.ok(
             "po-line",
             "create",
-            "--actor",
-            "amina",
             "--po-id",
             "PO-1",
             "--colour",
@@ -135,8 +141,6 @@ def factory(cli: Cli) -> Cli:
     cli.ok(
         "bom-line",
         "create",
-        "--actor",
-        "amina",
         "--style-id",
         "ST-100",
         "--item-kind",
@@ -155,8 +159,6 @@ def factory(cli: Cli) -> Cli:
     cli.ok(
         "bom-line",
         "create",
-        "--actor",
-        "amina",
         "--style-id",
         "ST-100",
         "--item-kind",
@@ -173,8 +175,6 @@ def factory(cli: Cli) -> Cli:
     cli.ok(
         "operation",
         "create",
-        "--actor",
-        "amina",
         "--style-id",
         "ST-100",
         "--seq",
@@ -189,8 +189,6 @@ def factory(cli: Cli) -> Cli:
     cli.ok(
         "operation",
         "create",
-        "--actor",
-        "amina",
         "--style-id",
         "ST-100",
         "--seq",
@@ -205,8 +203,6 @@ def factory(cli: Cli) -> Cli:
     cli.ok(
         "fabric-roll",
         "create",
-        "--actor",
-        "amina",
         "--code",
         "R-1",
         "--fabric-code",
@@ -227,8 +223,6 @@ def factory(cli: Cli) -> Cli:
     cli.ok(
         "sewing-line",
         "create",
-        "--actor",
-        "amina",
         "--code",
         "L-1",
         "--name",
@@ -245,8 +239,6 @@ def inspect_roll_ok(cli: Cli, code: str = "R-1", metres: str = "1500") -> dict:
     return cli.ok(
         "fabric-roll",
         "inspect",
-        "--actor",
-        "amina",
         "--key",
         code,
         "--inspected-m",
