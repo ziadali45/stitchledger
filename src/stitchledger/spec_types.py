@@ -69,6 +69,11 @@ class Field:
         return cls(name, "choice", required=False, default=default, choices=choices)
 
     @classmethod
+    def status(cls, *states: str) -> Field:
+        """Status choice defaulting to the first declared state."""
+        return cls.choice("status", states, states[0])
+
+    @classmethod
     def ref_to(cls, name: str, table: str, *, required: bool = True) -> Field:
         return cls(name, "ref", required=required, ref=table)
 
