@@ -4,6 +4,10 @@ from __future__ import annotations
 
 from stitchledger.spec_types import ROLES, Entity, Field
 
+# Declared-row shorthand: E = entity, F = field factory.
+E = Entity
+F = Field
+
 CATEGORIES = ("knit_top", "woven_top", "bottom", "dress", "outerwear", "underwear", "uniform")
 ITEM_KINDS = ("fabric", "trim", "accessory", "packaging", "thread", "label")
 MACHINES = (
@@ -19,29 +23,29 @@ MACHINES = (
 GRADES = ("A", "B", "C", "D")
 
 CORE_ENTITIES: tuple[Entity, ...] = (
-    Entity(
+    E(
         "actor",
         "actors",
         (
-            Field.code(),
-            Field.text("name"),
-            Field.choice("role", ROLES, "operator"),
-            Field.choice("status", ("active", "suspended"), "active"),
+            F.code(),
+            F.text("name"),
+            F.choice("role", ROLES, "operator"),
+            F.status("active", "suspended"),
         ),
         transitions={"active": ("suspended",), "suspended": ("active",)},
         create_permission="admin",
     ),
-    Entity(
+    E(
         "buyer",
         "buyers",
         (
-            Field.code(),
-            Field.text("name"),
-            Field.text("country", required=False, default=""),
-            Field.choice("currency", ("USD", "EUR", "GBP"), "USD"),
+            F.code(),
+            F.text("name"),
+            F.text("country", required=False, default=""),
+            F.choice("currency", ("USD", "EUR", "GBP"), "USD"),
             Field("contact_email", "email", required=False, default=""),
-            Field.positive("payment_terms_days", required=False, default=30),
-            Field.choice("status", ("active", "on_hold", "closed"), "active"),
+            F.positive("payment_terms_days", required=False, default=30),
+            F.status("active", "on_hold", "closed"),
         ),
         transitions={
             "active": ("on_hold", "closed"),
@@ -49,20 +53,16 @@ CORE_ENTITIES: tuple[Entity, ...] = (
             "closed": (),
         },
     ),
-    Entity(
+    E(
         "style",
         "styles",
         (
-            Field.code(),
-            Field.text("name"),
-            Field.choice("category", CATEGORIES, "knit_top"),
-            Field.decimal("smv_minutes", high="600"),
-            Field.cents("target_cost_cents", required=False, default="0"),
-            Field.choice(
-                "status",
-                ("development", "sampling", "approved", "production", "discontinued"),
-                "development",
-            ),
+            F.code(),
+            F.text("name"),
+            F.choice("category", CATEGORIES, "knit_top"),
+            F.decimal("smv_minutes", high="600"),
+            F.cents("target_cost_cents", required=False, default="0"),
+            F.status("development", "sampling", "approved", "production", "discontinued"),
         ),
         transitions={
             "development": ("sampling", "discontinued"),
@@ -72,23 +72,19 @@ CORE_ENTITIES: tuple[Entity, ...] = (
             "discontinued": (),
         },
     ),
-    Entity(
+    E(
         "purchase-order",
         "purchase_orders",
         (
-            Field.code(),
-            Field.ref_to("buyer_id", "buyers"),
-            Field.ref_to("style_id", "styles"),
-            Field.positive("quantity"),
-            Field.cents("unit_price_cents"),
-            Field.day("order_date"),
-            Field.day("ship_date"),
-            Field.bp("penalty_bp_per_week"),
-            Field.choice(
-                "status",
-                ("confirmed", "in_production", "shipped", "closed", "cancelled"),
-                "confirmed",
-            ),
+            F.code(),
+            F.ref_to("buyer_id", "buyers"),
+            F.ref_to("style_id", "styles"),
+            F.positive("quantity"),
+            F.cents("unit_price_cents"),
+            F.day("order_date"),
+            F.day("ship_date"),
+            F.bp("penalty_bp_per_week"),
+            F.status("confirmed", "in_production", "shipped", "closed", "cancelled"),
         ),
         transitions={
             "confirmed": ("in_production", "cancelled"),
@@ -98,68 +94,64 @@ CORE_ENTITIES: tuple[Entity, ...] = (
             "cancelled": (),
         },
     ),
-    Entity(
+    E(
         "po-line",
         "po_lines",
         (
-            Field.ref_to("po_id", "purchase_orders"),
-            Field.text("colour"),
-            Field.text("size"),
-            Field.positive("quantity"),
+            F.ref_to("po_id", "purchase_orders"),
+            F.text("colour"),
+            F.text("size"),
+            F.positive("quantity"),
         ),
         status_field="",
         has_created_at=False,
     ),
-    Entity(
+    E(
         "bom-line",
         "bom_lines",
         (
-            Field.ref_to("style_id", "styles"),
-            Field.choice("item_kind", ITEM_KINDS, "fabric"),
-            Field.text("item_code"),
-            Field.text("description", required=False, default=""),
-            Field.decimal("consumption", high="1000"),
-            Field.choice("unit", ("metre", "piece", "kilogram", "cone", "set"), "metre"),
-            Field.bp("wastage_bp"),
-            Field.cents("unit_cost_cents", required=False, default="0"),
+            F.ref_to("style_id", "styles"),
+            F.choice("item_kind", ITEM_KINDS, "fabric"),
+            F.text("item_code"),
+            F.text("description", required=False, default=""),
+            F.decimal("consumption", high="1000"),
+            F.choice("unit", ("metre", "piece", "kilogram", "cone", "set"), "metre"),
+            F.bp("wastage_bp"),
+            F.cents("unit_cost_cents", required=False, default="0"),
         ),
         status_field="",
         has_created_at=False,
     ),
-    Entity(
+    E(
         "operation",
         "operations",
         (
-            Field.ref_to("style_id", "styles"),
-            Field.positive("seq"),
-            Field.text("name"),
-            Field.choice("machine", MACHINES, "single_needle"),
-            Field.decimal("smv_minutes", high="120"),
-            Field.choice("grade", GRADES, "B"),
+            F.ref_to("style_id", "styles"),
+            F.positive("seq"),
+            F.text("name"),
+            F.choice("machine", MACHINES, "single_needle"),
+            F.decimal("smv_minutes", high="120"),
+            F.choice("grade", GRADES, "B"),
         ),
         status_field="",
         has_created_at=False,
     ),
-    Entity(
+    E(
         "fabric-roll",
         "fabric_rolls",
         (
-            Field.code(),
-            Field.text("fabric_code"),
-            Field.text("colour"),
-            Field.text("shade_lot", required=False, default=""),
-            Field.positive("width_cm"),
-            Field.positive("gsm"),
-            Field.decimal("length_m", high="100000"),
-            Field.decimal("inspected_m", required=False, default="0", high="100000"),
-            Field.nonnegative("points"),
-            Field.text("supplier", required=False, default=""),
-            Field.day("received_date", required=False, default=""),
-            Field.choice(
-                "status",
-                ("received", "inspected", "reserved", "issued", "exhausted", "rejected"),
-                "received",
-            ),
+            F.code(),
+            F.text("fabric_code"),
+            F.text("colour"),
+            F.text("shade_lot", required=False, default=""),
+            F.positive("width_cm"),
+            F.positive("gsm"),
+            F.decimal("length_m", high="100000"),
+            F.decimal("inspected_m", required=False, default="0", high="100000"),
+            F.nonnegative("points"),
+            F.text("supplier", required=False, default=""),
+            F.day("received_date", required=False, default=""),
+            F.status("received", "inspected", "reserved", "issued", "exhausted", "rejected"),
         ),
         transitions={
             "received": ("inspected", "rejected"),
@@ -171,17 +163,17 @@ CORE_ENTITIES: tuple[Entity, ...] = (
         },
         create_permission="fabric",
     ),
-    Entity(
+    E(
         "trim-stock",
         "trim_stock",
         (
-            Field.code(),
-            Field.text("item_code"),
-            Field.text("description", required=False, default=""),
-            Field.nonnegative("quantity"),
-            Field.choice("unit", ("piece", "cone", "kilogram", "metre", "set"), "piece"),
-            Field.cents("unit_cost_cents", required=False, default="0"),
-            Field.choice("status", ("available", "low", "exhausted"), "available"),
+            F.code(),
+            F.text("item_code"),
+            F.text("description", required=False, default=""),
+            F.nonnegative("quantity"),
+            F.choice("unit", ("piece", "cone", "kilogram", "metre", "set"), "piece"),
+            F.cents("unit_cost_cents", required=False, default="0"),
+            F.status("available", "low", "exhausted"),
         ),
         transitions={
             "available": ("low", "exhausted"),
@@ -190,16 +182,16 @@ CORE_ENTITIES: tuple[Entity, ...] = (
         },
         create_permission="fabric",
     ),
-    Entity(
+    E(
         "reservation",
         "reservations",
         (
-            Field.code(),
-            Field.ref_to("po_id", "purchase_orders"),
-            Field.ref_to("roll_id", "fabric_rolls"),
-            Field.decimal("metres", high="100000"),
-            Field.choice("status", ("held", "issued", "released", "expired"), "held"),
-            Field.text("created_by", required=False, default=""),
+            F.code(),
+            F.ref_to("po_id", "purchase_orders"),
+            F.ref_to("roll_id", "fabric_rolls"),
+            F.decimal("metres", high="100000"),
+            F.status("held", "issued", "released", "expired"),
+            F.text("created_by", required=False, default=""),
         ),
         transitions={
             "held": ("issued", "released", "expired"),
