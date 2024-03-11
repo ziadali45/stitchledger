@@ -7,11 +7,10 @@ from decimal import Decimal
 from statistics import NormalDist
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, Param, Values, d, grouped, i, pct
+from stitchledger.engine import Calc, Values, d, grouped, i, pct
 from stitchledger.errors import unusable
 from stitchledger.store import row_int
 
-P = Param
 C = grouped("quality")
 
 # Single-sampling normal inspection, general level II (declared factory
@@ -255,95 +254,95 @@ def escape_rate(values: Values) -> dict[str, object]:
 QUALITY_CALCS: tuple[Calc, ...] = (
     C(
         "aql-plan",
-        (P("lot_size", "int"), P("aql", default="2.5")),
+        (("lot_size", "int"), ("aql", "decimal", "2.5")),
         aql,
         "AQL sample and accept numbers",
     ),
     C(
         "aql-verdict",
-        (P("lot_size", "int"), P("aql", default="2.5"), P("defects_found", "int")),
+        (("lot_size", "int"), ("aql", "decimal", "2.5"), ("defects_found", "int")),
         aql_verdict,
         "accept or reject a lot",
     ),
     C(
         "acceptance-probability",
-        (P("sample_size", "int"), P("accept_no", "int"), P("defect_rate_pct")),
+        (("sample_size", "int"), ("accept_no", "int"), "defect_rate_pct"),
         acceptance_probability,
         "Poisson lot acceptance probability",
     ),
     C(
         "pareto-share",
-        (P("top_defects", "int"), P("total_defects", "int")),
+        (("top_defects", "int"), ("total_defects", "int")),
         pareto_share,
         "top defect share of all defects",
     ),
     C(
         "defect-rate-ci",
-        (P("inspected", "int"), P("defective", "int"), P("z", default="1.96")),
+        (("inspected", "int"), ("defective", "int"), ("z", "decimal", "1.96")),
         defect_rate_ci,
         "Wilson interval for defect rate",
     ),
     C(
         "process-capability",
-        (P("mean"), P("std_dev"), P("lower_spec"), P("upper_spec")),
+        ("mean", "std_dev", "lower_spec", "upper_spec"),
         process_capability,
         "Cp and Cpk against spec limits",
     ),
     C(
         "gauge-rr",
-        (P("gauge_std_dev"), P("total_std_dev"), P("tolerance")),
+        ("gauge_std_dev", "total_std_dev", "tolerance"),
         gauge_rr,
         "measurement system variation share",
     ),
     C(
         "rolled-yield",
-        (P("stage1_bp", "bp"), P("stage2_bp", "bp"), P("stage3_bp", "bp")),
+        (("stage1_bp", "bp"), ("stage2_bp", "bp"), ("stage3_bp", "bp")),
         rolled_yield,
         "rolled throughput yield",
     ),
     C(
         "sigma-level",
-        (P("defects", "int"), P("opportunities", "int")),
+        (("defects", "int"), ("opportunities", "int")),
         sigma_level,
         "DPMO and sigma level",
     ),
     C(
         "rework-cost",
         (
-            P("quantity", "int"),
-            P("minutes_each"),
-            P("labour_rate_cents_per_minute", "int"),
-            P("material_cents_each", "int", default="0"),
+            ("quantity", "int"),
+            "minutes_each",
+            ("labour_rate_cents_per_minute", "int"),
+            ("material_cents_each", "int", "0"),
         ),
         rework_cost,
         "repair loop cost",
     ),
     C(
         "audit-score",
-        (P("points_earned"), P("points_possible"), P("critical_findings", "int", default="0")),
+        ("points_earned", "points_possible", ("critical_findings", "int", "0")),
         audit_score,
         "weighted compliance grade",
     ),
     C(
         "sample-size",
-        (P("expected_rate_pct"), P("margin_pct"), P("z", default="1.96")),
+        ("expected_rate_pct", "margin_pct", ("z", "decimal", "1.96")),
         sample_size_attribute,
         "sample to estimate a defect rate",
     ),
     C(
         "inspection-cost",
         (
-            P("sample_size", "int"),
-            P("minutes_each"),
-            P("inspector_rate_cents_per_minute", "int"),
-            P("lots", "int", default="1"),
+            ("sample_size", "int"),
+            "minutes_each",
+            ("inspector_rate_cents_per_minute", "int"),
+            ("lots", "int", "1"),
         ),
         inspection_cost,
         "inspector time and cost",
     ),
     C(
         "escape-rate",
-        (P("packed_pieces", "int"), P("escaped_defects", "int")),
+        (("packed_pieces", "int"), ("escaped_defects", "int")),
         escape_rate,
         "defects escaping to cartons",
     ),
