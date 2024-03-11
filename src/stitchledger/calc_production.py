@@ -5,10 +5,9 @@ from __future__ import annotations
 from decimal import ROUND_CEILING, Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, Param, Values, d, grouped, i, pct
+from stitchledger.engine import Calc, Values, d, grouped, i, pct
 from stitchledger.errors import unusable
 
-P = Param
 C = grouped("production")
 
 
@@ -261,128 +260,119 @@ def thread_consumption(values: Values) -> dict[str, object]:
 PRODUCTION_CALCS: tuple[Calc, ...] = (
     C(
         "smv",
-        (P("observed_minutes"), P("rating_pct"), P("allowance_pct", default="15")),
+        ("observed_minutes", "rating_pct", ("allowance_pct", "decimal", "15")),
         smv_from_observed,
         "SMV from observed time and rating",
     ),
     C(
         "line-capacity",
-        (P("operators", "int"), P("shift_minutes"), P("smv_minutes"), P("efficiency_bp", "bp")),
+        (("operators", "int"), "shift_minutes", "smv_minutes", ("efficiency_bp", "bp")),
         line_capacity,
         "pieces per shift at target efficiency",
     ),
     C(
         "efficiency",
-        (P("produced", "int"), P("smv_minutes"), P("attended_minutes")),
+        (("produced", "int"), "smv_minutes", "attended_minutes"),
         efficiency,
         "earned over attended minutes",
     ),
     C(
         "operators-required",
-        (P("target_pieces", "int"), P("smv_minutes"), P("shift_minutes"), P("efficiency_bp", "bp")),
+        (("target_pieces", "int"), "smv_minutes", "shift_minutes", ("efficiency_bp", "bp")),
         operators_required,
         "headcount for a daily target",
     ),
     C(
         "pitch-time",
-        (P("smv_minutes"), P("operators", "int")),
+        ("smv_minutes", ("operators", "int")),
         pitch_time,
         "seconds between finished pieces",
     ),
     C(
         "bottleneck",
-        (P("operation_smv"), P("pitch_seconds")),
+        ("operation_smv", "pitch_seconds"),
         bottleneck,
         "operators a slow operation needs",
     ),
     C(
         "dhu",
-        (P("inspected", "int"), P("defects", "int"), P("defective_pieces", "int")),
+        (("inspected", "int"), ("defects", "int"), ("defective_pieces", "int")),
         dhu,
         "defects per hundred units",
     ),
     C(
         "fabric-required",
-        (P("quantity", "int"), P("consumption_m"), P("wastage_bp", "bp"), P("roll_length_m")),
+        (("quantity", "int"), "consumption_m", ("wastage_bp", "bp"), "roll_length_m"),
         fabric_required,
         "metres and rolls to order",
     ),
     C(
         "marker-efficiency",
-        (P("pattern_area_m2"), P("marker_area_m2")),
+        ("pattern_area_m2", "marker_area_m2"),
         marker_efficiency,
         "pattern over marker area",
     ),
     C(
         "lay-quantity",
         (
-            P("garments_per_marker", "int"),
-            P("plies", "int"),
-            P("marker_length_m"),
-            P("defect_bp", "bp", default="0"),
+            ("garments_per_marker", "int"),
+            ("plies", "int"),
+            "marker_length_m",
+            ("defect_bp", "bp", "0"),
         ),
         lay_quantity,
         "pieces and fabric from a lay",
     ),
     C(
         "four-point",
-        (P("points", "int"), P("length_yards"), P("width_inches"), P("limit_points", default="40")),
+        (("points", "int"), "length_yards", "width_inches", ("limit_points", "decimal", "40")),
         four_point,
         "four-point fabric inspection score",
     ),
     C(
         "shrinkage",
-        (P("before_length_cm"), P("after_length_cm"), P("before_width_cm"), P("after_width_cm")),
+        ("before_length_cm", "after_length_cm", "before_width_cm", "after_width_cm"),
         shrinkage,
         "wash dimensional change percent",
     ),
     C(
         "gsm-check",
-        (
-            P("swatch_grams"),
-            P("swatch_area_cm2"),
-            P("spec_gsm"),
-            P("tolerance_bp", "bp", default="500"),
-        ),
+        ("swatch_grams", "swatch_area_cm2", "spec_gsm", ("tolerance_bp", "bp", "500")),
         gsm_check,
         "fabric GSM against specification",
     ),
     C(
         "wip-days",
-        (P("wip_pieces", "int"), P("daily_output")),
+        (("wip_pieces", "int"), "daily_output"),
         bundle_wip_days,
         "days of work in progress",
     ),
     C(
         "overtime-cost",
         (
-            P("overtime_hours"),
-            P("hourly_rate_cents", "int"),
-            P("multiplier", default="1.5"),
-            P("operators", "int"),
+            "overtime_hours",
+            ("hourly_rate_cents", "int"),
+            ("multiplier", "decimal", "1.5"),
+            ("operators", "int"),
         ),
         overtime_cost,
         "overtime pay and premium",
     ),
     C(
         "cut-to-ship",
-        (
-            P("cut_pieces", "int"),
-            P("shipped_pieces", "int"),
-            P("allowed_short_bp", "bp", default="100"),
-        ),
+        (("cut_pieces", "int"), ("shipped_pieces", "int"), ("allowed_short_bp", "bp", "100")),
         cut_to_ship,
         "cut versus shipped shortage",
     ),
     C(
         "remnant-usable",
-        (P("remnant_m"), P("consumption_m"), P("min_piece_m", default="0.5")),
+        ("remnant_m", "consumption_m", ("min_piece_m", "decimal", "0.5")),
         remnant_usable,
         "garments left in a remnant",
     ),
     C(
         "thread-consumption",
-        (P("seam_length_m"), P("thread_ratio"), P("quantity", "int"), P("cone_metres")),
+        ("seam_length_m", "thread_ratio", ("quantity", "int"), "cone_metres"),
         thread_consumption,
         "thread metres and cones",
     ),
