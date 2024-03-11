@@ -36,11 +36,25 @@ class Calc:
     summary: str = ""
 
 
-def grouped(group: str) -> Callable[[str, tuple[Param, ...], CalcFn, str], Calc]:
+# Declared parameter shorthand: "name", ("name", kind) or
+# ("name", kind, default). Kinds: decimal | int | bp | money.
+ParamSpec = str | tuple[str, str] | tuple[str, str, str]
+
+
+def _param(spec: ParamSpec) -> Param:
+    if isinstance(spec, str):
+        return Param(spec)
+    if len(spec) == 2:
+        return Param(spec[0], spec[1])
+    return Param(spec[0], spec[1], required=False, default=spec[2])
+
+
+def grouped(group: str) -> Callable[[str, tuple[ParamSpec, ...], CalcFn, str], Calc]:
     """Bind a calculator group once so declared rows carry no repetition."""
 
-    def make(name: str, params: tuple[Param, ...], fn: CalcFn, summary: str = "") -> Calc:
-        return Calc(name=name, group=group, params=params, fn=fn, summary=summary)
+    def make(name: str, params: tuple[ParamSpec, ...], fn: CalcFn, summary: str = "") -> Calc:
+        declared = tuple(_param(spec) for spec in params)
+        return Calc(name=name, group=group, params=declared, fn=fn, summary=summary)
 
     return make
 
