@@ -6,10 +6,9 @@ import math
 from decimal import ROUND_CEILING, Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, Param, Values, d, grouped, i, pct
+from stitchledger.engine import Calc, Values, d, grouped, i, pct
 from stitchledger.errors import unusable
 
-P = Param
 C = grouped("planning")
 
 
@@ -250,18 +249,18 @@ def size_curve_check(values: Values) -> dict[str, object]:
 PLANNING_CALCS: tuple[Calc, ...] = (
     C(
         "capacity-load",
-        (P("booked_minutes"), P("available_minutes")),
+        ("booked_minutes", "available_minutes"),
         capacity_load,
         "booked against available line minutes",
     ),
     C(
         "production-days",
         (
-            P("quantity", "int"),
-            P("smv_minutes"),
-            P("operators", "int"),
-            P("shift_minutes"),
-            P("efficiency_bp", "bp"),
+            ("quantity", "int"),
+            "smv_minutes",
+            ("operators", "int"),
+            "shift_minutes",
+            ("efficiency_bp", "bp"),
         ),
         production_days,
         "working days to sew an order",
@@ -269,113 +268,105 @@ PLANNING_CALCS: tuple[Calc, ...] = (
     C(
         "lead-time",
         (
-            P("fabric_days", "int"),
-            P("trim_days", "int"),
-            P("production_days", "int"),
-            P("finishing_days", "int"),
-            P("transit_days", "int"),
-            P("overlap_days", "int", default="0"),
+            ("fabric_days", "int"),
+            ("trim_days", "int"),
+            ("production_days", "int"),
+            ("finishing_days", "int"),
+            ("transit_days", "int"),
+            ("overlap_days", "int", "0"),
         ),
         lead_time,
         "critical path lead time",
     ),
     C(
         "carton-count",
-        (P("quantity", "int"), P("pieces_per_carton", "int"), P("carton_weight_kg", default="12")),
+        (("quantity", "int"), ("pieces_per_carton", "int"), ("carton_weight_kg", "decimal", "12")),
         carton_count,
         "cartons and gross weight",
     ),
     C(
         "carton-volume",
         (
-            P("length_cm"),
-            P("width_cm"),
-            P("height_cm"),
-            P("cartons", "int"),
-            P("actual_weight_kg"),
-            P("volumetric_divisor", default="5000"),
+            "length_cm",
+            "width_cm",
+            "height_cm",
+            ("cartons", "int"),
+            "actual_weight_kg",
+            ("volumetric_divisor", "decimal", "5000"),
         ),
         carton_volume,
         "CBM and chargeable weight",
     ),
     C(
         "container-fill",
-        (P("total_cbm"), P("container_cbm", default="67.7")),
+        ("total_cbm", ("container_cbm", "decimal", "67.7")),
         container_fill,
         "containers and fill rate",
     ),
     C(
         "ratio-allocation",
-        (P("total", "int"), P("weight_a"), P("weight_b"), P("weight_c")),
+        (("total", "int"), "weight_a", "weight_b", "weight_c"),
         ratio_allocation,
         "largest-remainder ratio split",
     ),
     C(
         "safety-stock",
-        (P("daily_demand_sd"), P("lead_time_days", "int"), P("z", default="1.65")),
+        ("daily_demand_sd", ("lead_time_days", "int"), ("z", "decimal", "1.65")),
         safety_stock,
         "z-score safety stock",
     ),
     C(
         "reorder-point",
-        (P("daily_usage"), P("lead_time_days", "int"), P("safety_stock", "int", default="0")),
+        ("daily_usage", ("lead_time_days", "int"), ("safety_stock", "int", "0")),
         reorder_point,
         "when to reorder trims",
     ),
     C(
         "eoq",
-        (
-            P("annual_demand"),
-            P("order_cost_cents", "int"),
-            P("holding_cost_cents_per_unit_year", "int"),
-        ),
+        ("annual_demand", ("order_cost_cents", "int"), ("holding_cost_cents_per_unit_year", "int")),
         eoq,
         "economic order quantity",
     ),
     C(
         "learning-curve",
-        (
-            P("first_unit_minutes"),
-            P("cumulative_units", "int"),
-            P("learning_rate_pct", default="85"),
-        ),
+        ("first_unit_minutes", ("cumulative_units", "int"), ("learning_rate_pct", "decimal", "85")),
         learning_curve,
         "unit time as output doubles",
     ),
     C(
         "absenteeism-cover",
-        (P("operators_required", "int"), P("absence_bp", "bp")),
+        (("operators_required", "int"), ("absence_bp", "bp")),
         absenteeism_cover,
         "floaters for expected absence",
     ),
     C(
         "forecast",
-        (P("period_1"), P("period_2"), P("period_3")),
+        ("period_1", "period_2", "period_3"),
         forecast,
         "weighted moving average forecast",
     ),
     C(
         "seasonality",
-        (P("month_demand"), P("average_month_demand")),
+        ("month_demand", "average_month_demand"),
         seasonality,
         "seasonal demand index",
     ),
     C(
         "slack",
-        (P("remaining_work_days", "int"), P("available_days", "int")),
+        (("remaining_work_days", "int"), ("available_days", "int")),
         slack,
         "schedule slack to ship date",
     ),
     C(
         "size-curve-check",
         (
-            P("total_pieces", "int"),
-            P("ordered_s", "int"),
-            P("ordered_m", "int"),
-            P("ordered_l", "int"),
-            P("planned_s_bp", "bp"),
-            P("planned_m_bp", "bp"),
-            P("planned_l_bp", "bp"),
+            ("total_pieces", "int"),
+            ("ordered_s", "int"),
+            ("ordered_m", "int"),
+            ("ordered_l", "int"),
+            ("planned_s_bp", "bp"),
+            ("planned_m_bp", "bp"),
+            ("planned_l_bp", "bp"),
         ),
         size_curve_check,
         "ordered mix versus planned curve",
