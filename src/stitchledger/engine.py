@@ -54,7 +54,10 @@ def grouped(group: str) -> Callable[[str, tuple[ParamSpec, ...], CalcFn, str], C
 
     def make(name: str, params: tuple[ParamSpec, ...], fn: CalcFn, summary: str = "") -> Calc:
         declared = tuple(_param(spec) for spec in params)
-        return Calc(name=name, group=group, params=declared, fn=fn, summary=summary)
+        # Summary defaults to the function docstring: one home per text.
+        doc = (fn.__doc__ or "").strip()
+        text = summary or (doc.splitlines()[0] if doc else "")
+        return Calc(name=name, group=group, params=declared, fn=fn, summary=text)
 
     return make
 
