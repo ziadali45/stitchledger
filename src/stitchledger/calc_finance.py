@@ -51,6 +51,7 @@ def cmt_vs_fob(values: Values) -> dict[str, object]:
 
 
 def margin(values: Values) -> dict[str, object]:
+    """Margin and markup percent."""
     price = Decimal(i(values, "price_cents"))
     cost = Decimal(i(values, "cost_cents"))
     if price <= 0:
@@ -73,6 +74,7 @@ def target_price(values: Values) -> dict[str, object]:
 
 
 def break_even(values: Values) -> dict[str, object]:
+    """Pieces to cover fixed cost."""
     fixed = Decimal(i(values, "fixed_cost_cents"))
     contribution = Decimal(i(values, "price_cents") - i(values, "variable_cost_cents"))
     if contribution <= 0:
@@ -226,7 +228,6 @@ FINANCE_CALCS: tuple[Calc, ...] = (
             ("overhead_bp", "bp", "1000"),
         ),
         garment_cost,
-        "full FOB cost per garment",
     ),
     C(
         "cmt-vs-fob",
@@ -237,32 +238,15 @@ FINANCE_CALCS: tuple[Calc, ...] = (
             ("fob_cost_cents", "int"),
         ),
         cmt_vs_fob,
-        "CMT charge versus FOB margin",
     ),
-    C(
-        "margin",
-        (("price_cents", "int"), ("cost_cents", "int")),
-        margin,
-        "margin and markup percent",
-    ),
-    C(
-        "target-price",
-        (("cost_cents", "int"), ("target_margin_bp", "bp")),
-        target_price,
-        "price for a target margin",
-    ),
+    C("margin", (("price_cents", "int"), ("cost_cents", "int")), margin),
+    C("target-price", (("cost_cents", "int"), ("target_margin_bp", "bp")), target_price),
     C(
         "break-even",
         (("fixed_cost_cents", "int"), ("price_cents", "int"), ("variable_cost_cents", "int")),
         break_even,
-        "pieces to cover fixed cost",
     ),
-    C(
-        "cost-per-minute",
-        (("monthly_cost_cents", "int"), "earned_minutes_month"),
-        cost_per_minute,
-        "factory cost per standard minute",
-    ),
+    C("cost-per-minute", (("monthly_cost_cents", "int"), "earned_minutes_month"), cost_per_minute),
     C(
         "late-penalty",
         (
@@ -272,26 +256,18 @@ FINANCE_CALCS: tuple[Calc, ...] = (
             ("cap_bp", "bp", "0"),
         ),
         late_penalty,
-        "late delivery penalty with cap",
     ),
     C(
         "invoice-discount",
         (("amount_cents", "int"), ("discount_bp", "bp"), ("days_early", "int")),
         invoice_discount,
-        "early payment discount annualised",
     ),
     C(
         "lc-charges",
         (("amount_cents", "int"), ("charge_bp", "bp"), ("fixed_fee_cents", "int", "0")),
         lc_charges,
-        "letter of credit charges",
     ),
-    C(
-        "currency-convert",
-        (("amount_cents", "int"), "rate"),
-        currency_convert,
-        "exact currency conversion",
-    ),
+    C("currency-convert", (("amount_cents", "int"), "rate"), currency_convert),
     C(
         "cost-variance",
         (
@@ -301,7 +277,6 @@ FINANCE_CALCS: tuple[Calc, ...] = (
             ("actual_price_cents", "int"),
         ),
         cost_variance,
-        "price and usage variance",
     ),
     C(
         "working-capital",
@@ -312,18 +287,15 @@ FINANCE_CALCS: tuple[Calc, ...] = (
             ("annual_rate_bp", "bp"),
         ),
         working_capital,
-        "cash cycle finance cost",
     ),
     C(
         "milestone-split",
         (("order_value_cents", "int"), ("deposit_bp", "bp"), ("production_bp", "bp")),
         milestone_split,
-        "payment milestone split",
     ),
     C(
         "overhead-absorption",
         (("monthly_overhead_cents", "int"), ("planned_pieces", "int"), ("actual_pieces", "int")),
         overhead_absorption,
-        "overhead per garment planned versus actual",
     ),
 )
