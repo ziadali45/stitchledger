@@ -78,10 +78,12 @@ def aql_plan(lot_size: int, aql: str) -> dict[str, object]:
 
 
 def aql(values: Values) -> dict[str, object]:
+    """Aql sample and accept numbers."""
     return aql_plan(i(values, "lot_size"), str(d(values, "aql")))
 
 
 def aql_verdict(values: Values) -> dict[str, object]:
+    """Accept or reject a lot."""
     plan = aql_plan(i(values, "lot_size"), str(d(values, "aql")))
     defects = i(values, "defects_found")
     plan["defects_found"] = defects
@@ -104,6 +106,7 @@ def acceptance_probability(values: Values) -> dict[str, object]:
 
 
 def pareto_share(values: Values) -> dict[str, object]:
+    """Top defect share of all defects."""
     top = Decimal(i(values, "top_defects"))
     total = Decimal(i(values, "total_defects"))
     if total <= 0:
@@ -130,6 +133,7 @@ def defect_rate_ci(values: Values) -> dict[str, object]:
 
 
 def process_capability(values: Values) -> dict[str, object]:
+    """Cp and cpk against spec limits."""
     mean, sd = d(values, "mean"), d(values, "std_dev")
     lower, upper = d(values, "lower_spec"), d(values, "upper_spec")
     if sd <= 0 or upper <= lower:
@@ -173,6 +177,7 @@ def rolled_yield(values: Values) -> dict[str, object]:
 
 
 def sigma_level(values: Values) -> dict[str, object]:
+    """Dpmo and sigma level."""
     defects = i(values, "defects")
     opportunities = i(values, "opportunities")
     if opportunities <= 0 or defects > opportunities:
@@ -184,6 +189,7 @@ def sigma_level(values: Values) -> dict[str, object]:
 
 
 def rework_cost(values: Values) -> dict[str, object]:
+    """Repair loop cost."""
     qty = Decimal(i(values, "quantity"))
     minutes = d(values, "minutes_each")
     rate = Decimal(i(values, "labour_rate_cents_per_minute"))
@@ -228,6 +234,7 @@ def sample_size_attribute(values: Values) -> dict[str, object]:
 
 
 def inspection_cost(values: Values) -> dict[str, object]:
+    """Inspector time and cost."""
     sample = Decimal(i(values, "sample_size"))
     minutes = d(values, "minutes_each")
     rate = Decimal(i(values, "inspector_rate_cents_per_minute"))
@@ -252,60 +259,31 @@ def escape_rate(values: Values) -> dict[str, object]:
 
 
 QUALITY_CALCS: tuple[Calc, ...] = (
-    C(
-        "aql-plan",
-        (("lot_size", "int"), ("aql", "decimal", "2.5")),
-        aql,
-        "AQL sample and accept numbers",
-    ),
+    C("aql-plan", (("lot_size", "int"), ("aql", "decimal", "2.5")), aql),
     C(
         "aql-verdict",
         (("lot_size", "int"), ("aql", "decimal", "2.5"), ("defects_found", "int")),
         aql_verdict,
-        "accept or reject a lot",
     ),
     C(
         "acceptance-probability",
         (("sample_size", "int"), ("accept_no", "int"), "defect_rate_pct"),
         acceptance_probability,
-        "Poisson lot acceptance probability",
     ),
-    C(
-        "pareto-share",
-        (("top_defects", "int"), ("total_defects", "int")),
-        pareto_share,
-        "top defect share of all defects",
-    ),
+    C("pareto-share", (("top_defects", "int"), ("total_defects", "int")), pareto_share),
     C(
         "defect-rate-ci",
         (("inspected", "int"), ("defective", "int"), ("z", "decimal", "1.96")),
         defect_rate_ci,
-        "Wilson interval for defect rate",
     ),
-    C(
-        "process-capability",
-        ("mean", "std_dev", "lower_spec", "upper_spec"),
-        process_capability,
-        "Cp and Cpk against spec limits",
-    ),
-    C(
-        "gauge-rr",
-        ("gauge_std_dev", "total_std_dev", "tolerance"),
-        gauge_rr,
-        "measurement system variation share",
-    ),
+    C("process-capability", ("mean", "std_dev", "lower_spec", "upper_spec"), process_capability),
+    C("gauge-rr", ("gauge_std_dev", "total_std_dev", "tolerance"), gauge_rr),
     C(
         "rolled-yield",
         (("stage1_bp", "bp"), ("stage2_bp", "bp"), ("stage3_bp", "bp")),
         rolled_yield,
-        "rolled throughput yield",
     ),
-    C(
-        "sigma-level",
-        (("defects", "int"), ("opportunities", "int")),
-        sigma_level,
-        "DPMO and sigma level",
-    ),
+    C("sigma-level", (("defects", "int"), ("opportunities", "int")), sigma_level),
     C(
         "rework-cost",
         (
@@ -315,19 +293,16 @@ QUALITY_CALCS: tuple[Calc, ...] = (
             ("material_cents_each", "int", "0"),
         ),
         rework_cost,
-        "repair loop cost",
     ),
     C(
         "audit-score",
         ("points_earned", "points_possible", ("critical_findings", "int", "0")),
         audit_score,
-        "weighted compliance grade",
     ),
     C(
         "sample-size",
         ("expected_rate_pct", "margin_pct", ("z", "decimal", "1.96")),
         sample_size_attribute,
-        "sample to estimate a defect rate",
     ),
     C(
         "inspection-cost",
@@ -338,12 +313,6 @@ QUALITY_CALCS: tuple[Calc, ...] = (
             ("lots", "int", "1"),
         ),
         inspection_cost,
-        "inspector time and cost",
     ),
-    C(
-        "escape-rate",
-        (("packed_pieces", "int"), ("escaped_defects", "int")),
-        escape_rate,
-        "defects escaping to cartons",
-    ),
+    C("escape-rate", (("packed_pieces", "int"), ("escaped_defects", "int")), escape_rate),
 )
