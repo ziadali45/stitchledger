@@ -69,6 +69,7 @@ def lead_time(values: Values) -> dict[str, object]:
 
 
 def carton_count(values: Values) -> dict[str, object]:
+    """Cartons and gross weight."""
     qty = i(values, "quantity")
     per_carton = i(values, "pieces_per_carton")
     if per_carton <= 0:
@@ -100,6 +101,7 @@ def carton_volume(values: Values) -> dict[str, object]:
 
 
 def container_fill(values: Values) -> dict[str, object]:
+    """Containers and fill rate."""
     cbm = d(values, "total_cbm")
     capacity = _positive(values, "container_cbm")
     containers = (cbm / capacity).to_integral_value(rounding=ROUND_CEILING)
@@ -135,6 +137,7 @@ def safety_stock(values: Values) -> dict[str, object]:
 
 
 def reorder_point(values: Values) -> dict[str, object]:
+    """When to reorder trims."""
     daily = d(values, "daily_usage")
     lead = Decimal(i(values, "lead_time_days"))
     safety = Decimal(i(values, "safety_stock"))
@@ -200,6 +203,7 @@ def forecast(values: Values) -> dict[str, object]:
 
 
 def seasonality(values: Values) -> dict[str, object]:
+    """Seasonal demand index."""
     month = d(values, "month_demand")
     average = _positive(values, "average_month_demand")
     index = month / average
@@ -247,12 +251,7 @@ def size_curve_check(values: Values) -> dict[str, object]:
 
 
 PLANNING_CALCS: tuple[Calc, ...] = (
-    C(
-        "capacity-load",
-        ("booked_minutes", "available_minutes"),
-        capacity_load,
-        "booked against available line minutes",
-    ),
+    C("capacity-load", ("booked_minutes", "available_minutes"), capacity_load),
     C(
         "production-days",
         (
@@ -263,7 +262,6 @@ PLANNING_CALCS: tuple[Calc, ...] = (
             ("efficiency_bp", "bp"),
         ),
         production_days,
-        "working days to sew an order",
     ),
     C(
         "lead-time",
@@ -276,13 +274,11 @@ PLANNING_CALCS: tuple[Calc, ...] = (
             ("overlap_days", "int", "0"),
         ),
         lead_time,
-        "critical path lead time",
     ),
     C(
         "carton-count",
         (("quantity", "int"), ("pieces_per_carton", "int"), ("carton_weight_kg", "decimal", "12")),
         carton_count,
-        "cartons and gross weight",
     ),
     C(
         "carton-volume",
@@ -295,68 +291,37 @@ PLANNING_CALCS: tuple[Calc, ...] = (
             ("volumetric_divisor", "decimal", "5000"),
         ),
         carton_volume,
-        "CBM and chargeable weight",
     ),
-    C(
-        "container-fill",
-        ("total_cbm", ("container_cbm", "decimal", "67.7")),
-        container_fill,
-        "containers and fill rate",
-    ),
-    C(
-        "ratio-allocation",
-        (("total", "int"), "weight_a", "weight_b", "weight_c"),
-        ratio_allocation,
-        "largest-remainder ratio split",
-    ),
+    C("container-fill", ("total_cbm", ("container_cbm", "decimal", "67.7")), container_fill),
+    C("ratio-allocation", (("total", "int"), "weight_a", "weight_b", "weight_c"), ratio_allocation),
     C(
         "safety-stock",
         ("daily_demand_sd", ("lead_time_days", "int"), ("z", "decimal", "1.65")),
         safety_stock,
-        "z-score safety stock",
     ),
     C(
         "reorder-point",
         ("daily_usage", ("lead_time_days", "int"), ("safety_stock", "int", "0")),
         reorder_point,
-        "when to reorder trims",
     ),
     C(
         "eoq",
         ("annual_demand", ("order_cost_cents", "int"), ("holding_cost_cents_per_unit_year", "int")),
         eoq,
-        "economic order quantity",
     ),
     C(
         "learning-curve",
         ("first_unit_minutes", ("cumulative_units", "int"), ("learning_rate_pct", "decimal", "85")),
         learning_curve,
-        "unit time as output doubles",
     ),
     C(
         "absenteeism-cover",
         (("operators_required", "int"), ("absence_bp", "bp")),
         absenteeism_cover,
-        "floaters for expected absence",
     ),
-    C(
-        "forecast",
-        ("period_1", "period_2", "period_3"),
-        forecast,
-        "weighted moving average forecast",
-    ),
-    C(
-        "seasonality",
-        ("month_demand", "average_month_demand"),
-        seasonality,
-        "seasonal demand index",
-    ),
-    C(
-        "slack",
-        (("remaining_work_days", "int"), ("available_days", "int")),
-        slack,
-        "schedule slack to ship date",
-    ),
+    C("forecast", ("period_1", "period_2", "period_3"), forecast),
+    C("seasonality", ("month_demand", "average_month_demand"), seasonality),
+    C("slack", (("remaining_work_days", "int"), ("available_days", "int")), slack),
     C(
         "size-curve-check",
         (
@@ -369,6 +334,5 @@ PLANNING_CALCS: tuple[Calc, ...] = (
             ("planned_l_bp", "bp"),
         ),
         size_curve_check,
-        "ordered mix versus planned curve",
     ),
 )
