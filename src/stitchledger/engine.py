@@ -11,6 +11,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 from decimal import Decimal
+from typing import Protocol
 
 from stitchledger import validate as v
 from stitchledger.errors import unusable
@@ -49,7 +50,15 @@ def _param(spec: ParamSpec) -> Param:
     return Param(spec[0], spec[1], required=False, default=spec[2])
 
 
-def grouped(group: str) -> Callable[[str, tuple[ParamSpec, ...], CalcFn, str], Calc]:
+class CalcRow(Protocol):
+    """A group-bound calculator row constructor."""
+
+    def __call__(
+        self, name: str, params: tuple[ParamSpec, ...], fn: CalcFn, summary: str = ""
+    ) -> Calc: ...
+
+
+def grouped(group: str) -> CalcRow:
     """Bind a calculator group once so declared rows carry no repetition."""
 
     def make(name: str, params: tuple[ParamSpec, ...], fn: CalcFn, summary: str = "") -> Calc:
