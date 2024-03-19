@@ -22,7 +22,7 @@ from stitchledger.bundle import (
     load_bundle,
     write_atomic_0600,
 )
-from stitchledger.cli import Arg, Command, Context, Payload
+from stitchledger.cli import Arg, Command, Context, Payload, bound, num, opt, req
 from stitchledger.engine import list_calcs, run_calc
 from stitchledger.errors import refused, unusable
 from stitchledger.insights import list_reports, run_report
@@ -32,6 +32,12 @@ from stitchledger.records import require_actor
 from stitchledger.store import Session, now_iso, row_int
 
 PIPELINE_KINDS = ("due_work", "certificate_watch", "fabric_position")
+
+
+# Permission-bound command rows.
+admin = bound("admin")
+query = bound("read")
+write = bound("write", mutation=True)
 
 
 def _init(ctx: Context, values: dict[str, object]) -> Payload:
@@ -285,123 +291,100 @@ def _version(ctx: Context, values: dict[str, object]) -> Payload:
 
 def core_commands() -> list[Command]:
     return [
-        Command(
-            ("init",),
+        admin(
+            "init",
             _init,
-            args=(
+            (
                 Arg("actor_name", required=True, help="bootstrap admin actor code"),
-                Arg("name", default=""),
-                Arg("factory_name", default=""),
+                opt("name"),
+                opt("factory_name"),
             ),
-            permission="admin",
             mutation=True,
             needs_actor=False,
             help="create the database and bootstrap admin actor",
         ),
-        Command(("health",), _health, needs_actor=False, help="aggregate health check"),
-        Command(("metrics",), _metrics, needs_actor=False, help="Prometheus metrics text"),
-        Command(("version",), _version, needs_db=False, needs_actor=False, help="show version"),
-        Command(
-            ("settings", "get"),
-            _settings_get,
-            args=(Arg("key", required=True),),
-            help="read a setting",
-        ),
-        Command(
-            ("settings", "set"),
+        query("health", _health, needs_actor=False, help="aggregate health check"),
+        query("metrics", _metrics, needs_actor=False, help="Prometheus metrics text"),
+        query("version", _version, needs_db=False, needs_actor=False, help="show version"),
+        query("settings get", _settings_get, (req("key"),), help="read a setting"),
+        admin(
+            "settings set",
             _settings_set,
-            args=(Arg("key", required=True), Arg("value", required=True)),
-            permission="admin",
+            (req("key"), req("value")),
             mutation=True,
             help="write a setting (audited)",
         ),
-        Command(
-            ("audit", "list"),
+        query(
+            "audit list",
             _audit_list,
-            args=(
-                Arg("actor_filter", default=""),
-                Arg("entity", default=""),
-                Arg("limit", kind="int", default=50),
-            ),
+            (opt("actor_filter"), opt("entity"), num("limit", 50)),
             help="recent audit trail rows",
         ),
-        Command(
-            ("backup", "create"),
+        admin(
+            "backup create",
             _backup_create,
-            args=(Arg("path", required=True),),
-            permission="admin",
+            (req("path"),),
             mutation=True,
             help="write a 0600 database backup",
         ),
-        Command(
-            ("backup", "restore"),
+        admin(
+            "backup restore",
             _backup_restore,
-            args=(Arg("path", required=True),),
-            permission="admin",
+            (req("path"),),
             mutation=True,
             help="restore a verified backup",
         ),
-        Command(
-            ("bundle", "export"),
+        admin(
+            "bundle export",
             _bundle_export,
-            args=(Arg("path", required=True),),
-            permission="admin",
+            (req("path"),),
             mutation=True,
             help="export a schema-contract bundle",
         ),
-        Command(
-            ("bundle", "import"),
+        admin(
+            "bundle import",
             _bundle_import,
-            args=(Arg("path", required=True),),
-            permission="admin",
+            (req("path"),),
             mutation=True,
             help="import a bundle with per-row refusals",
         ),
-        Command(
-            ("bundle", "check"),
+        admin(
+            "bundle check",
             _bundle_check,
-            args=(Arg("path", required=True),),
-            permission="admin",
+            (req("path"),),
             help="validate a bundle contract without applying",
         ),
-        Command(
-            ("bundle", "schema"),
+        admin(
+            "bundle schema",
             lambda ctx, values: contract_schema(),
-            permission="admin",
             help="print the bundle contract schema",
         ),
-        Command(
-            ("pipeline", "run"),
+        write(
+            "pipeline run",
             _pipeline_run,
-            args=(Arg("kind", required=True, choices=PIPELINE_KINDS), Arg("as_of", default="")),
-            permission="write",
-            mutation=True,
+            (Arg("kind", required=True, choices=PIPELINE_KINDS), opt("as_of")),
             help="run and record a pipeline check",
         ),
-        Command(("pipeline", "health"), _pipeline_health, help="pipeline run freshness"),
-        Command(("report", "list"), _report_list, help="list insight reports"),
-        Command(
-            ("report", "run"),
+        query("pipeline health", _pipeline_health, help="pipeline run freshness"),
+        query("report list", _report_list, help="list insight reports"),
+        query(
+            "report run",
             _report_run,
-            args=(
-                Arg("name", required=True),
-                Arg("as_of", default=""),
-                Arg("limit", kind="int", default=50),
-            ),
+            (req("name"), opt("as_of"), num("limit", 50)),
             help="run an insight report",
         ),
-        Command(
-            ("calc", "list"),
+        query(
+            "calc list",
             _calc_list,
-            args=(Arg("group", default=""),),
+            (opt("group"),),
             needs_db=False,
             needs_actor=False,
             help="list calculators",
         ),
-        Command(
-            ("calc", "run"),
+        query(
+            "calc run",
             _calc_run,
-            args=(Arg("name", required=True), Arg("params", default="")),
+            (req("name"), opt("params")),
             needs_db=False,
             needs_actor=False,
             help="run a calculator: --params a=1,b=2",
