@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import date
 
 from stitchledger import validate as v
-from stitchledger.cli import Arg, Command, Context, Payload
+from stitchledger.cli import Arg, Command, Context, Payload, bound, num, opt, req
 from stitchledger.domain_fabric import (
     inspect_roll,
     issue_reservation,
@@ -31,6 +31,14 @@ from stitchledger.domain_production import (
 from stitchledger.domain_quality import defect_pareto, record_result, shipment_release_check
 from stitchledger.records import resolve_ref
 from stitchledger.specs_ops import STAGES
+
+# Permission-bound command rows.
+fabric = bound("fabric", mutation=True)
+finance = bound("finance")
+production = bound("production", mutation=True)
+quality = bound("quality")
+query = bound("read")
+write = bound("write", mutation=True)
 
 
 def _ref(ctx: Context, table: str, values: dict[str, object]) -> int:
@@ -167,174 +175,109 @@ AS_OF = Arg("as_of", default="", help="ISO date, default today")
 
 def domain_commands() -> list[Command]:
     return [
-        Command(
-            ("fabric-roll", "inspect"),
+        fabric(
+            "fabric-roll inspect",
             _fabric_inspect,
-            args=(
-                KEY,
-                Arg("inspected_m", required=True),
-                Arg("points", kind="int", required=True),
-                Arg("length_yards", required=True),
-                Arg("width_inches", required=True),
-            ),
-            permission="fabric",
-            mutation=True,
+            (KEY, req("inspected_m"), num("points"), req("length_yards"), req("width_inches")),
             help="inspect a roll (four-point verdict)",
         ),
-        Command(
-            ("fabric-roll", "position"),
+        query(
+            "fabric-roll position",
             _fabric_position,
-            args=(KEY,),
+            (KEY,),
             help="inspected, held, issued and free metres",
         ),
-        Command(
-            ("reservation", "issue"),
-            _reservation_issue,
-            args=(KEY,),
-            permission="fabric",
-            mutation=True,
-            help="issue held fabric to cutting",
+        fabric(
+            "reservation issue", _reservation_issue, (KEY,), help="issue held fabric to cutting"
         ),
-        Command(
-            ("reservation", "release"),
-            _reservation_release,
-            args=(KEY,),
-            permission="fabric",
-            mutation=True,
-            help="release a held reservation",
+        fabric(
+            "reservation release", _reservation_release, (KEY,), help="release a held reservation"
         ),
-        Command(
-            ("inspection", "result"),
+        quality(
+            "inspection result",
             _inspection_result,
-            args=(
-                KEY,
-                Arg("defects_found", kind="int", required=True),
-                Arg("inspector", required=True),
-                Arg("inspected_date", required=True),
-            ),
-            permission="quality",
-            mutation=True,
+            (KEY, num("defects_found"), req("inspector"), req("inspected_date")),
             help="close inspection with AQL verdict",
         ),
-        Command(
-            ("purchase-order", "matrix-check"),
-            _po_matrix,
-            args=(KEY,),
-            help="size matrix versus PO quantity",
+        query(
+            "purchase-order matrix-check", _po_matrix, (KEY,), help="size matrix versus PO quantity"
         ),
-        Command(
-            ("style", "cost"),
+        finance(
+            "style cost",
             _style_cost,
-            args=(
-                KEY,
-                Arg("labour_rate_cents_per_minute", kind="int", required=True),
-                Arg("overhead_bp", kind="int", default=1000),
-            ),
-            permission="finance",
+            (KEY, num("labour_rate_cents_per_minute"), num("overhead_bp", 1000)),
             help="BOM plus labour style cost rollup",
         ),
-        Command(
-            ("style", "bulletin"),
-            _style_bulletin,
-            args=(KEY,),
-            help="operation bulletin SMV versus header",
+        query(
+            "style bulletin", _style_bulletin, (KEY,), help="operation bulletin SMV versus header"
         ),
-        Command(
-            ("purchase-order", "tna-generate"),
+        write(
+            "purchase-order tna-generate",
             _po_tna_generate,
-            args=(KEY, Arg("weekend", default="sat,sun")),
-            permission="write",
-            mutation=True,
+            (KEY, opt("weekend", "sat,sun")),
             help="generate TNA calendar from ship date",
         ),
-        Command(
-            ("purchase-order", "tna-status"),
+        query(
+            "purchase-order tna-status",
             _po_tna_status,
-            args=(KEY, AS_OF),
+            (KEY, AS_OF),
             help="TNA progress and overdue tasks",
         ),
-        Command(
-            ("purchase-order", "late-risk"),
+        query(
+            "purchase-order late-risk",
             _po_late_risk,
-            args=(AS_OF,),
+            (AS_OF,),
             help="open orders due soon or overdue",
         ),
-        Command(
-            ("bundle", "move"),
+        production(
+            "bundle move",
             _bundle_move,
-            args=(KEY, Arg("to_stage", required=True, choices=STAGES)),
-            permission="production",
-            mutation=True,
+            (KEY, Arg("to_stage", required=True, choices=STAGES)),
             help="advance a bundle one stage",
         ),
-        Command(("bundle", "wip"), _wip, help="work in progress by stage"),
-        Command(
-            ("sewing-line", "efficiency"),
+        query("bundle wip", _wip, help="work in progress by stage"),
+        query(
+            "sewing-line efficiency",
             _line_efficiency,
-            args=(KEY, AS_OF),
+            (KEY, AS_OF),
             help="line-day efficiency and DHU",
         ),
-        Command(
-            ("sewing-line", "hourly"),
-            _line_hourly,
-            args=(KEY, AS_OF),
-            help="hourly production profile",
-        ),
-        Command(
-            ("purchase-order", "reconciliation"),
+        query("sewing-line hourly", _line_hourly, (KEY, AS_OF), help="hourly production profile"),
+        query(
+            "purchase-order reconciliation",
             _po_reconciliation,
-            args=(KEY,),
+            (KEY,),
             help="ordered, planned, bundled, packed, shipped",
         ),
-        Command(
-            ("purchase-order", "release-check"),
+        quality(
+            "purchase-order release-check",
             _po_release_check,
-            args=(KEY,),
-            permission="quality",
+            (KEY,),
             help="AQL shipment release guard",
         ),
-        Command(
-            ("defect", "pareto"),
-            _defect_pareto,
-            args=(Arg("po", default=""),),
-            permission="quality",
-            help="defect Pareto by code",
-        ),
-        Command(
-            ("invoice", "pay"),
+        quality("defect pareto", _defect_pareto, (opt("po"),), help="defect Pareto by code"),
+        finance(
+            "invoice pay",
             _invoice_pay,
-            args=(KEY, Arg("amount", required=True, help="USD amount, e.g. 120.50")),
-            permission="finance",
+            (KEY, Arg("amount", required=True, help="USD amount, e.g. 120.50")),
             mutation=True,
             help="record an invoice payment",
         ),
-        Command(
-            ("shipment", "create-guarded"),
+        write(
+            "shipment create-guarded",
             _shipment_create,
-            args=(
-                Arg("code", required=True),
-                Arg("po_id", required=True),
-                Arg("ship_date", required=True),
+            (
+                req("code"),
+                req("po_id"),
+                req("ship_date"),
                 Arg("method", default="sea", choices=("sea", "air", "road", "rail", "courier")),
-                Arg("quantity", kind="int", required=True),
-                Arg("tracking_ref", default=""),
+                num("quantity"),
+                opt("tracking_ref"),
             ),
-            permission="write",
-            mutation=True,
             help="create shipment behind AQL and packed guards",
         ),
-        Command(
-            ("invoice", "ageing"),
-            _invoice_ageing,
-            args=(AS_OF,),
-            permission="finance",
-            help="receivables ageing buckets",
-        ),
-        Command(
-            ("buyer", "exposure"),
-            _buyer_exposure,
-            args=(KEY,),
-            permission="finance",
-            help="open orders plus outstanding invoices",
+        finance("invoice ageing", _invoice_ageing, (AS_OF,), help="receivables ageing buckets"),
+        finance(
+            "buyer exposure", _buyer_exposure, (KEY,), help="open orders plus outstanding invoices"
         ),
     ]
