@@ -8,7 +8,7 @@ cross-entity rules live in ``commands_domain`` and call the same engine.
 from __future__ import annotations
 
 from stitchledger import validate as v
-from stitchledger.cli import Arg, Command, Context, Payload
+from stitchledger.cli import Arg, Command, Context, Payload, num, opt, req
 from stitchledger.records import (
     create_record,
     get_record,
@@ -67,11 +67,7 @@ def _list(entity: Entity) -> Command:
             offset=v.parse_int(values.get("offset") or 0, "offset"),
         )
 
-    args = [
-        Arg("search", default=""),
-        Arg("limit", kind="int", default=50),
-        Arg("offset", kind="int", default=0),
-    ]
+    args = [opt("search"), num("limit", 50), num("offset", 0)]
     if entity.status_field:
         args.insert(0, Arg("status", default="", choices=entity.statuses))
     return Command(
@@ -101,10 +97,7 @@ def _update(entity: Entity) -> Command:
     return Command(
         (entity.name, "update"),
         handler,
-        args=(
-            Arg("key", required=True),
-            *(_field_arg(entity, name, for_update=True) for name in updatable),
-        ),
+        args=(req("key"), *(_field_arg(entity, name, for_update=True) for name in updatable)),
         permission=entity.create_permission,
         mutation=True,
         help=f"update a {entity.name}",
@@ -120,7 +113,7 @@ def _transition(entity: Entity) -> Command:
     return Command(
         (entity.name, "transition"),
         handler,
-        args=(Arg("key", required=True), Arg("to", required=True, choices=entity.statuses)),
+        args=(req("key"), Arg("to", required=True, choices=entity.statuses)),
         permission=entity.create_permission,
         mutation=True,
         help=f"move a {entity.name} to a new status",
