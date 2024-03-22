@@ -8,6 +8,9 @@ cross-entity rules live in ``commands_domain`` and call the same engine.
 from __future__ import annotations
 
 from stitchledger import validate as v
+from stitchledger.domain_fabric import reserve_fabric
+from stitchledger.domain_quality import open_inspection
+from stitchledger.errors import unusable
 from stitchledger.cli import Arg, Command, Context, Payload, num, opt, req
 from stitchledger.records import (
     create_record,
@@ -22,7 +25,8 @@ from stitchledger.specs import ENTITIES
 
 def _field_arg(entity: Entity, name: str, *, for_update: bool = False) -> Arg:
     spec_field = entity.field(name)
-    assert spec_field is not None
+    if spec_field is None:
+        raise unusable("unknown_field", f"{entity.name} has no field {name!r}", field=name)
     kind = "int" if spec_field.kind in {"int", "pos_int", "nonneg_int", "bp"} else "text"
     return Arg(
         name,
@@ -37,19 +41,22 @@ def _create(entity: Entity) -> Command:
     def handler(ctx: Context, values: dict[str, object]) -> Payload:
         raw = {k: v for k, v in values.items() if v is not None}
         if entity.name == "reservation":
-            from stitchledger.domain_fabric import reserve_fabric
-
             return reserve_fabric(ctx.db(), raw, actor=ctx.actor)
         if entity.name == "inspection":
-            from stitchledger.domain_quality import open_inspection
-
             return open_inspection(ctx.db(), raw, actor=ctx.actor)
         return create_record(ctx.db(), entity, raw, actor=ctx.actor)
 
+    derived = {"sample_size", "accept_no", "reject_no", "result", "status"}
+    if entity.name == "inspection":
+        args = tuple(
+            _field_arg(entity, name) for name in entity.field_names if name not in derived
+        ) + (opt("aql", "2.5"),)
+    else:
+        args = tuple(_field_arg(entity, name) for name in entity.field_names)
     return Command(
         (entity.name, "create"),
         handler,
-        args=tuple(_field_arg(entity, name) for name in entity.field_names),
+        args=args,
         permission=entity.create_permission,
         mutation=True,
         help=f"create a {entity.name}",
