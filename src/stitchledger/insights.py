@@ -21,15 +21,17 @@ class Report:
     sql: str
 
 
+R = Report
+
 REPORTS: tuple[Report, ...] = (
-    Report(
+    R(
         "orders-by-status",
         "Purchase orders and value by status",
         "SELECT status, COUNT(*) AS orders, SUM(quantity) AS pieces,"
         " SUM(quantity * unit_price_cents) AS value_cents"
         " FROM purchase_orders GROUP BY status ORDER BY status",
     ),
-    Report(
+    R(
         "buyer-order-book",
         "Open order value by buyer",
         "SELECT b.code AS buyer, COUNT(po.id) AS orders,"
@@ -39,7 +41,7 @@ REPORTS: tuple[Report, ...] = (
         " WHERE po.status IN ('confirmed','in_production')"
         " GROUP BY b.code ORDER BY value_cents DESC LIMIT :limit",
     ),
-    Report(
+    R(
         "shipments-due",
         "Open orders by ship date from as-of",
         "SELECT code AS po, ship_date, quantity, status,"
@@ -47,7 +49,7 @@ REPORTS: tuple[Report, ...] = (
         " FROM purchase_orders WHERE status IN ('confirmed','in_production')"
         " ORDER BY ship_date LIMIT :limit",
     ),
-    Report(
+    R(
         "fabric-position",
         "Inspected and free metres by fabric and colour",
         "SELECT fabric_code, colour, COUNT(*) AS rolls,"
@@ -56,14 +58,14 @@ REPORTS: tuple[Report, ...] = (
         " FROM fabric_rolls WHERE status != 'rejected'"
         " GROUP BY fabric_code, colour ORDER BY fabric_code, colour LIMIT :limit",
     ),
-    Report(
+    R(
         "rolls-awaiting-inspection",
         "Received rolls not yet inspected",
         "SELECT code, fabric_code, colour, length_m, received_date"
         " FROM fabric_rolls WHERE status = 'received' ORDER BY received_date, code"
         " LIMIT :limit",
     ),
-    Report(
+    R(
         "reservations-held",
         "Held fabric reservations by order",
         "SELECT po.code AS po, COUNT(*) AS reservations,"
@@ -71,13 +73,13 @@ REPORTS: tuple[Report, ...] = (
         " FROM reservations r JOIN purchase_orders po ON po.id = r.po_id"
         " WHERE r.status = 'held' GROUP BY po.code ORDER BY held_m DESC LIMIT :limit",
     ),
-    Report(
+    R(
         "trim-low-stock",
         "Trim lines at or below a quantity threshold",
         "SELECT code, item_code, quantity, unit, status FROM trim_stock"
         " WHERE status != 'exhausted' ORDER BY quantity, code LIMIT :limit",
     ),
-    Report(
+    R(
         "cutting-progress",
         "Planned versus bundled pieces by order",
         "SELECT po.code AS po, SUM(cp.planned_qty) AS planned,"
@@ -86,14 +88,14 @@ REPORTS: tuple[Report, ...] = (
         " LEFT JOIN bundles b ON b.cut_plan_id = cp.id"
         " WHERE cp.status != 'cancelled' GROUP BY po.code ORDER BY po.code LIMIT :limit",
     ),
-    Report(
+    R(
         "wip-by-stage",
         "Bundle pieces waiting at each stage",
         "SELECT stage, COUNT(*) AS bundles, SUM(quantity) AS pieces"
         " FROM bundles WHERE status IN ('open','rework','complete')"
         " GROUP BY stage ORDER BY pieces DESC",
     ),
-    Report(
+    R(
         "line-output",
         "Produced and defects by sewing line, recent first",
         "SELECT sl.code AS line, pe.entry_date, SUM(pe.produced) AS produced,"
@@ -102,7 +104,7 @@ REPORTS: tuple[Report, ...] = (
         " GROUP BY sl.code, pe.entry_date ORDER BY pe.entry_date DESC, sl.code"
         " LIMIT :limit",
     ),
-    Report(
+    R(
         "dhu-by-line",
         "Defects per hundred units by line",
         "SELECT sl.code AS line, SUM(pe.produced) AS produced,"
@@ -111,7 +113,7 @@ REPORTS: tuple[Report, ...] = (
         " FROM production_entries pe JOIN sewing_lines sl ON sl.id = pe.line_id"
         " GROUP BY sl.code ORDER BY dhu DESC LIMIT :limit",
     ),
-    Report(
+    R(
         "operator-skill-mix",
         "Operators by skill grade and line",
         "SELECT sl.code AS line, lo.skill_grade, COUNT(*) AS operators,"
@@ -120,20 +122,20 @@ REPORTS: tuple[Report, ...] = (
         " WHERE lo.status = 'active' GROUP BY sl.code, lo.skill_grade"
         " ORDER BY sl.code, lo.skill_grade LIMIT :limit",
     ),
-    Report(
+    R(
         "inspection-results",
         "Inspection outcomes by kind",
         "SELECT kind, result, COUNT(*) AS inspections,"
         " SUM(defects_found) AS defects FROM inspections"
         " GROUP BY kind, result ORDER BY kind, result",
     ),
-    Report(
+    R(
         "defect-pareto",
         "Defect counts by code across inspections",
         "SELECT defect_code, category, SUM(count) AS total FROM defect_records"
         " GROUP BY defect_code, category ORDER BY total DESC LIMIT :limit",
     ),
-    Report(
+    R(
         "rework-open",
         "Open rework orders oldest first",
         "SELECT code, defect_code, quantity, status, opened_date,"
@@ -141,7 +143,7 @@ REPORTS: tuple[Report, ...] = (
         " FROM rework_orders WHERE status IN ('open','in_progress')"
         " ORDER BY opened_date LIMIT :limit",
     ),
-    Report(
+    R(
         "packed-by-order",
         "Packed carton pieces by order",
         "SELECT po.code AS po, COUNT(*) AS cartons, SUM(c.quantity) AS pieces,"
@@ -149,7 +151,7 @@ REPORTS: tuple[Report, ...] = (
         " FROM cartons c JOIN purchase_orders po ON po.id = c.po_id"
         " WHERE c.status != 'held' GROUP BY po.code ORDER BY po.code LIMIT :limit",
     ),
-    Report(
+    R(
         "shipment-schedule",
         "Booked and moving shipments",
         "SELECT s.code AS shipment, po.code AS po, s.ship_date, s.method,"
@@ -158,7 +160,7 @@ REPORTS: tuple[Report, ...] = (
         " WHERE s.status IN ('booked','loaded','in_transit')"
         " ORDER BY s.ship_date LIMIT :limit",
     ),
-    Report(
+    R(
         "invoice-ageing",
         "Outstanding invoices by due bucket",
         "SELECT CASE WHEN julianday(:as_of) - julianday(due_date) <= 0 THEN 'current'"
@@ -169,7 +171,7 @@ REPORTS: tuple[Report, ...] = (
         " FROM invoices WHERE status IN ('issued','part_paid','overdue')"
         " GROUP BY bucket ORDER BY bucket",
     ),
-    Report(
+    R(
         "certificates-expiring",
         "Certificates expiring within 90 days of as-of",
         "SELECT code, kind, issuer, expiry_date, status,"
@@ -178,7 +180,7 @@ REPORTS: tuple[Report, ...] = (
         " AND julianday(expiry_date) - julianday(:as_of) <= 90"
         " ORDER BY expiry_date LIMIT :limit",
     ),
-    Report(
+    R(
         "tna-overdue",
         "Pending TNA tasks past planned date",
         "SELECT po.code AS po, t.name AS task, t.owner, t.planned_date, t.status,"
@@ -187,14 +189,14 @@ REPORTS: tuple[Report, ...] = (
         " WHERE t.status IN ('pending','blocked') AND t.planned_date < :as_of"
         " ORDER BY t.planned_date LIMIT :limit",
     ),
-    Report(
+    R(
         "audit-findings-open",
         "Open compliance findings by severity",
         "SELECT severity, category, COUNT(*) AS findings FROM audit_findings"
         " WHERE status != 'closed' GROUP BY severity, category"
         " ORDER BY severity, category",
     ),
-    Report(
+    R(
         "style-smv",
         "Styles by SMV with operation count",
         "SELECT st.code AS style, st.category, st.smv_minutes,"
@@ -203,13 +205,13 @@ REPORTS: tuple[Report, ...] = (
         " GROUP BY st.code, st.category, st.smv_minutes"
         " ORDER BY CAST(st.smv_minutes AS REAL) DESC LIMIT :limit",
     ),
-    Report(
+    R(
         "audit-activity",
         "Audit rows by actor and action (all time)",
         "SELECT actor, action, COUNT(*) AS events FROM audit_log"
         " GROUP BY actor, action ORDER BY events DESC LIMIT :limit",
     ),
-    Report(
+    R(
         "bundle-shortages",
         "Bundles marked short by colour and size",
         "SELECT colour, size, COUNT(*) AS bundles, SUM(quantity) AS pieces"
