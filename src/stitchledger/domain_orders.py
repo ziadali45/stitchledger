@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import date
 from decimal import Decimal
 
 from stitchledger import validate as v
@@ -242,7 +242,3 @@ def late_risk(session: Session, *, as_of: date) -> dict[str, object]:
                 }
             )
     return {"as_of": as_of.isoformat(), "at_risk": len(out), "rows": out}
-
-
-def add_calendar_days(day: date, count: int) -> date:
-    return day + timedelta(days=count)
