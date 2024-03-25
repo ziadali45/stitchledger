@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from decimal import Decimal
+
 from stitchledger import validate as v
 from stitchledger.calc_quality import aql_plan
 from stitchledger.errors import refused
@@ -127,8 +129,12 @@ def defect_pareto(session: Session, po_id: int | None = None) -> dict[str, objec
         out.append(
             {
                 **row,
-                "share_pct": round(row_int(row, "total") * 100 / grand, 2) if grand else 0,
-                "cumulative_pct": round(cumulative * 100 / grand, 2) if grand else 0,
+                "share_pct": str(v.quantize(Decimal(row_int(row, "total") * 100) / grand))
+                if grand
+                else "0",
+                "cumulative_pct": str(v.quantize(Decimal(cumulative * 100) / grand))
+                if grand
+                else "0",
             }
         )
     return {"total_defects": grand, "rows": out}

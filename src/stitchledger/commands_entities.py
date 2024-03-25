@@ -8,10 +8,10 @@ cross-entity rules live in ``commands_domain`` and call the same engine.
 from __future__ import annotations
 
 from stitchledger import validate as v
+from stitchledger.cli import Arg, Command, Context, Payload, num, opt, req
 from stitchledger.domain_fabric import reserve_fabric
 from stitchledger.domain_quality import open_inspection
 from stitchledger.errors import unusable
-from stitchledger.cli import Arg, Command, Context, Payload, num, opt, req
 from stitchledger.records import (
     create_record,
     get_record,
@@ -48,9 +48,10 @@ def _create(entity: Entity) -> Command:
 
     derived = {"sample_size", "accept_no", "reject_no", "result", "status"}
     if entity.name == "inspection":
-        args = tuple(
-            _field_arg(entity, name) for name in entity.field_names if name not in derived
-        ) + (opt("aql", "2.5"),)
+        args = (
+            *(_field_arg(entity, name) for name in entity.field_names if name not in derived),
+            opt("aql", "2.5"),
+        )
     else:
         args = tuple(_field_arg(entity, name) for name in entity.field_names)
     return Command(
