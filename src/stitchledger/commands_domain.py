@@ -95,7 +95,7 @@ def _style_cost(ctx: Context, values: dict[str, object]) -> Payload:
         ctx.db(),
         _ref(ctx, "styles", values),
         labour_rate_cents_per_minute=values["labour_rate_cents_per_minute"],
-        overhead_bp=values.get("overhead_bp") or 1000,
+        overhead_bp=1000 if values.get("overhead_bp") is None else values["overhead_bp"],
     )
 
 
