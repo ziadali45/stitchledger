@@ -123,7 +123,8 @@ def check_bundle(data: dict[str, object]) -> dict[str, object]:
             "bundle_contract_mismatch", f"bundle fails contract schema: {exc.message}"
         ) from exc
     tables = data["tables"]
-    assert isinstance(tables, dict)
+    if not isinstance(tables, dict):
+        raise refused("bundle_contract_mismatch", "bundle tables must be an object")
     if _stamp(tables) != data["stamp"]:
         raise refused("bundle_contract_mismatch", "bundle stamp does not match tables payload")
     refusals: list[dict[str, object]] = []
@@ -152,7 +153,8 @@ def import_bundle(session: Session, path: Path, *, actor: str) -> tuple[dict[str
     data = load_bundle(path)
     check = check_bundle(data)
     tables = data["tables"]
-    assert isinstance(tables, dict)
+    if not isinstance(tables, dict):
+        raise refused("bundle_contract_mismatch", "bundle tables must be an object")
     applied = 0
     refusals: list[dict[str, object]] = []
     for entity in ENTITIES:
