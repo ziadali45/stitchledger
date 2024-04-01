@@ -44,6 +44,10 @@ def coerce_field(session: Session, spec_field: Field, value: object) -> Value:
     if kind == "bp":
         return v.bp_range(value, name)
     if kind == "cents":
+        # CLI input is a dollar string ("12.34"); bundle rows carry the
+        # stored integer cents. Both must land on the same exact value.
+        if isinstance(value, int) and not isinstance(value, bool):
+            return v.require_range(value, name, 0, 100_000_000_00)
         return v.money_range(value, name, allow_zero=True)
     if kind == "decimal":
         return str(v.decimal_range(value, name, "0", spec_field.high, allow_zero=True))
