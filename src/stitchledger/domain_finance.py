@@ -6,7 +6,7 @@ from datetime import date
 
 from stitchledger import validate as v
 from stitchledger.domain_quality import require_releasable
-from stitchledger.errors import refused
+from stitchledger.errors import refused, unusable
 from stitchledger.records import create_record, get_record, resolve_ref
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
@@ -115,7 +115,8 @@ def buyer_exposure(session: Session, buyer_id: int) -> dict[str, object]:
         "   WHERE buyer_id = ? AND status IN ('issued','part_paid','overdue')), 0) AS outstanding",
         (buyer_id, buyer_id),
     )
-    assert row is not None
+    if row is None:  # aggregate SELECT always yields one row
+        raise unusable("db_corrupt", "aggregate query returned no row")
     open_orders = row_int(row, "open_orders")
     outstanding = row_int(row, "outstanding")
     return {
