@@ -6,7 +6,7 @@ from datetime import date
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.errors import refused
+from stitchledger.errors import refused, unusable
 from stitchledger.records import get_record
 from stitchledger.specs import entity
 from stitchledger.specs_ops import STAGES
@@ -131,7 +131,8 @@ def cut_reconciliation(session: Session, po_id: int) -> dict[str, object]:
         "   AND status IN ('loaded','in_transit','delivered')), 0) AS shipped",
         (po_id, po_id, po_id, po_id),
     )
-    assert row is not None
+    if row is None:  # aggregate SELECT always yields one row
+        raise unusable("db_corrupt", "aggregate query returned no row")
     ordered = row_int(po, "quantity")
     return {
         "po": po["code"],
