@@ -265,7 +265,7 @@ def test_readme_sections_and_quickstart_flags() -> None:
 
 
 def tracked_files() -> list[str]:
-    out = subprocess.run(
+    out = subprocess.run(  # noqa: S603 - fixed git argv, no shell
         [shutil.which("git") or "git", "ls-files"],
         cwd=ROOT,
         capture_output=True,
