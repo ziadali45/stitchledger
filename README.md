@@ -20,7 +20,7 @@ and local regulatory validation remains the factory's responsibility.
 
 ```bash
 uv sync --locked
-uv run stitchledger --db factory.db init --actor amina
+uv run stitchledger --db factory.db init --actor-name amina --name Amina --factory-name "Example Factory"
 uv run stitchledger --db factory.db buyer create --actor amina \
     --code B-01 --name "Northwind Apparel" --country DE --currency USD
 uv run stitchledger --db factory.db style create --actor amina \

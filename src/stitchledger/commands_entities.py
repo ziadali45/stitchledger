@@ -60,7 +60,7 @@ def _create(entity: Entity) -> Command:
         args=args,
         permission=entity.create_permission,
         mutation=True,
-        help=f"create a {entity.name}",
+        help=f"create {entity.name} record",
     )
 
 
@@ -91,7 +91,7 @@ def _show(entity: Entity) -> Command:
         (entity.name, "show"),
         handler,
         args=(Arg("key", required=True, help="id or code"),),
-        help=f"show one {entity.name}",
+        help=f"show one {entity.name} record",
     )
 
 
@@ -108,7 +108,7 @@ def _update(entity: Entity) -> Command:
         args=(req("key"), *(_field_arg(entity, name, for_update=True) for name in updatable)),
         permission=entity.create_permission,
         mutation=True,
-        help=f"update a {entity.name}",
+        help=f"update {entity.name} record",
     )
 
 
@@ -124,7 +124,7 @@ def _transition(entity: Entity) -> Command:
         args=(req("key"), Arg("to", required=True, choices=entity.statuses)),
         permission=entity.create_permission,
         mutation=True,
-        help=f"move a {entity.name} to a new status",
+        help=f"move {entity.name} record to a new status",
     )
 
 

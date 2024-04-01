@@ -10,15 +10,15 @@ Leaf commands: 156
 ## actor
 
 - `stitchledger actor create --code VALUE* --name VALUE* --role VALUE --status VALUE`
-  create a actor. Permission: admin; mutation.
+  create actor record. Permission: admin; mutation.
 - `stitchledger actor list --status VALUE --search VALUE --limit VALUE --offset VALUE`
   list actor records. Permission: read.
 - `stitchledger actor show --key VALUE*`
-  show one actor. Permission: read.
+  show one actor record. Permission: read.
 - `stitchledger actor transition --key VALUE* --to VALUE*`
-  move a actor to a new status. Permission: admin; mutation.
+  move actor record to a new status. Permission: admin; mutation.
 - `stitchledger actor update --key VALUE* --name VALUE --role VALUE`
-  update a actor. Permission: admin; mutation.
+  update actor record. Permission: admin; mutation.
 ## audit
 
 - `stitchledger audit list --actor-filter VALUE --entity VALUE --limit VALUE`
@@ -26,15 +26,15 @@ Leaf commands: 156
 ## audit-finding
 
 - `stitchledger audit-finding create --code VALUE* --buyer-id VALUE --category VALUE --severity VALUE --description VALUE* --due-date VALUE* --status VALUE`
-  create a audit-finding. Permission: quality; mutation.
+  create audit-finding record. Permission: quality; mutation.
 - `stitchledger audit-finding list --status VALUE --search VALUE --limit VALUE --offset VALUE`
   list audit-finding records. Permission: read.
 - `stitchledger audit-finding show --key VALUE*`
-  show one audit-finding. Permission: read.
+  show one audit-finding record. Permission: read.
 - `stitchledger audit-finding transition --key VALUE* --to VALUE*`
-  move a audit-finding to a new status. Permission: quality; mutation.
+  move audit-finding record to a new status. Permission: quality; mutation.
 - `stitchledger audit-finding update --key VALUE* --buyer-id VALUE --category VALUE --severity VALUE --description VALUE --due-date VALUE`
-  update a audit-finding. Permission: quality; mutation.
+  update audit-finding record. Permission: quality; mutation.
 ## backup
 
 - `stitchledger backup create --path VALUE*`
@@ -44,19 +44,19 @@ Leaf commands: 156
 ## bom-line
 
 - `stitchledger bom-line create --style-id VALUE* --item-kind VALUE --item-code VALUE* --description VALUE --consumption VALUE* --unit VALUE --wastage-bp VALUE --unit-cost-cents VALUE`
-  create a bom-line. Permission: write; mutation.
+  create bom-line record. Permission: write; mutation.
 - `stitchledger bom-line list --search VALUE --limit VALUE --offset VALUE`
   list bom-line records. Permission: read.
 - `stitchledger bom-line show --key VALUE*`
-  show one bom-line. Permission: read.
+  show one bom-line record. Permission: read.
 - `stitchledger bom-line update --key VALUE* --style-id VALUE --item-kind VALUE --item-code VALUE --description VALUE --consumption VALUE --unit VALUE --wastage-bp VALUE --unit-cost-cents VALUE`
-  update a bom-line. Permission: write; mutation.
+  update bom-line record. Permission: write; mutation.
 ## bundle
 
 - `stitchledger bundle check --path VALUE*`
   validate a bundle contract without applying. Permission: admin.
 - `stitchledger bundle create --code VALUE* --cut-plan-id VALUE* --colour VALUE* --size VALUE* --quantity VALUE* --stage VALUE --status VALUE`
-  create a bundle. Permission: production; mutation.
+  create bundle record. Permission: production; mutation.
 - `stitchledger bundle export --path VALUE*`
   export a schema-contract bundle. Permission: admin; mutation.
 - `stitchledger bundle import --path VALUE*`
@@ -68,27 +68,27 @@ Leaf commands: 156
 - `stitchledger bundle schema `
   print the bundle contract schema. Permission: admin.
 - `stitchledger bundle show --key VALUE*`
-  show one bundle. Permission: read.
+  show one bundle record. Permission: read.
 - `stitchledger bundle transition --key VALUE* --to VALUE*`
-  move a bundle to a new status. Permission: production; mutation.
+  move bundle record to a new status. Permission: production; mutation.
 - `stitchledger bundle update --key VALUE* --cut-plan-id VALUE --colour VALUE --size VALUE --quantity VALUE --stage VALUE`
-  update a bundle. Permission: production; mutation.
+  update bundle record. Permission: production; mutation.
 - `stitchledger bundle wip `
   work in progress by stage. Permission: read.
 ## buyer
 
 - `stitchledger buyer create --code VALUE* --name VALUE* --country VALUE --currency VALUE --contact-email VALUE --payment-terms-days VALUE --status VALUE`
-  create a buyer. Permission: write; mutation.
+  create buyer record. Permission: write; mutation.
 - `stitchledger buyer exposure --key VALUE*`
   open orders plus outstanding invoices. Permission: finance.
 - `stitchledger buyer list --status VALUE --search VALUE --limit VALUE --offset VALUE`
   list buyer records. Permission: read.
 - `stitchledger buyer show --key VALUE*`
-  show one buyer. Permission: read.
+  show one buyer record. Permission: read.
 - `stitchledger buyer transition --key VALUE* --to VALUE*`
-  move a buyer to a new status. Permission: write; mutation.
+  move buyer record to a new status. Permission: write; mutation.
 - `stitchledger buyer update --key VALUE* --name VALUE --country VALUE --currency VALUE --contact-email VALUE --payment-terms-days VALUE`
-  update a buyer. Permission: write; mutation.
+  update buyer record. Permission: write; mutation.
 ## calc
 
 - `stitchledger calc list --group VALUE`
@@ -98,39 +98,39 @@ Leaf commands: 156
 ## carton
 
 - `stitchledger carton create --code VALUE* --po-id VALUE* --colour VALUE* --size-mix VALUE* --quantity VALUE* --gross-weight-kg VALUE --status VALUE`
-  create a carton. Permission: production; mutation.
+  create carton record. Permission: production; mutation.
 - `stitchledger carton list --status VALUE --search VALUE --limit VALUE --offset VALUE`
   list carton records. Permission: read.
 - `stitchledger carton show --key VALUE*`
-  show one carton. Permission: read.
+  show one carton record. Permission: read.
 - `stitchledger carton transition --key VALUE* --to VALUE*`
-  move a carton to a new status. Permission: production; mutation.
+  move carton record to a new status. Permission: production; mutation.
 - `stitchledger carton update --key VALUE* --po-id VALUE --colour VALUE --size-mix VALUE --quantity VALUE --gross-weight-kg VALUE`
-  update a carton. Permission: production; mutation.
+  update carton record. Permission: production; mutation.
 ## certificate
 
 - `stitchledger certificate create --code VALUE* --kind VALUE --issuer VALUE* --scope VALUE --issued-date VALUE* --expiry-date VALUE* --status VALUE`
-  create a certificate. Permission: quality; mutation.
+  create certificate record. Permission: quality; mutation.
 - `stitchledger certificate list --status VALUE --search VALUE --limit VALUE --offset VALUE`
   list certificate records. Permission: read.
 - `stitchledger certificate show --key VALUE*`
-  show one certificate. Permission: read.
+  show one certificate record. Permission: read.
 - `stitchledger certificate transition --key VALUE* --to VALUE*`
-  move a certificate to a new status. Permission: quality; mutation.
+  move certificate record to a new status. Permission: quality; mutation.
 - `stitchledger certificate update --key VALUE* --kind VALUE --issuer VALUE --scope VALUE --issued-date VALUE --expiry-date VALUE`
-  update a certificate. Permission: quality; mutation.
+  update certificate record. Permission: quality; mutation.
 ## cut-plan
 
 - `stitchledger cut-plan create --code VALUE* --po-id VALUE* --marker-length-m VALUE* --plies VALUE* --efficiency-bp VALUE --planned-qty VALUE* --status VALUE`
-  create a cut-plan. Permission: production; mutation.
+  create cut-plan record. Permission: production; mutation.
 - `stitchledger cut-plan list --status VALUE --search VALUE --limit VALUE --offset VALUE`
   list cut-plan records. Permission: read.
 - `stitchledger cut-plan show --key VALUE*`
-  show one cut-plan. Permission: read.
+  show one cut-plan record. Permission: read.
 - `stitchledger cut-plan transition --key VALUE* --to VALUE*`
-  move a cut-plan to a new status. Permission: production; mutation.
+  move cut-plan record to a new status. Permission: production; mutation.
 - `stitchledger cut-plan update --key VALUE* --po-id VALUE --marker-length-m VALUE --plies VALUE --efficiency-bp VALUE --planned-qty VALUE`
-  update a cut-plan. Permission: production; mutation.
+  update cut-plan record. Permission: production; mutation.
 ## defect
 
 - `stitchledger defect pareto --po VALUE`
@@ -138,17 +138,17 @@ Leaf commands: 156
 ## defect-record
 
 - `stitchledger defect-record create --inspection-id VALUE* --defect-code VALUE* --category VALUE --count VALUE* --severity VALUE`
-  create a defect-record. Permission: quality; mutation.
+  create defect-record record. Permission: quality; mutation.
 - `stitchledger defect-record list --search VALUE --limit VALUE --offset VALUE`
   list defect-record records. Permission: read.
 - `stitchledger defect-record show --key VALUE*`
-  show one defect-record. Permission: read.
+  show one defect-record record. Permission: read.
 - `stitchledger defect-record update --key VALUE* --inspection-id VALUE --defect-code VALUE --category VALUE --count VALUE --severity VALUE`
-  update a defect-record. Permission: quality; mutation.
+  update defect-record record. Permission: quality; mutation.
 ## fabric-roll
 
 - `stitchledger fabric-roll create --code VALUE* --fabric-code VALUE* --colour VALUE* --shade-lot VALUE --width-cm VALUE* --gsm VALUE* --length-m VALUE* --inspected-m VALUE --points VALUE --supplier VALUE --received-date VALUE --status VALUE`
-  create a fabric-roll. Permission: fabric; mutation.
+  create fabric-roll record. Permission: fabric; mutation.
 - `stitchledger fabric-roll inspect --key VALUE* --inspected-m VALUE* --points VALUE* --length-yards VALUE* --width-inches VALUE*`
   inspect a roll (four-point verdict). Permission: fabric; mutation.
 - `stitchledger fabric-roll list --status VALUE --search VALUE --limit VALUE --offset VALUE`
@@ -156,11 +156,11 @@ Leaf commands: 156
 - `stitchledger fabric-roll position --key VALUE*`
   inspected, held, issued and free metres. Permission: read.
 - `stitchledger fabric-roll show --key VALUE*`
-  show one fabric-roll. Permission: read.
+  show one fabric-roll record. Permission: read.
 - `stitchledger fabric-roll transition --key VALUE* --to VALUE*`
-  move a fabric-roll to a new status. Permission: fabric; mutation.
+  move fabric-roll record to a new status. Permission: fabric; mutation.
 - `stitchledger fabric-roll update --key VALUE* --fabric-code VALUE --colour VALUE --shade-lot VALUE --width-cm VALUE --gsm VALUE --length-m VALUE --inspected-m VALUE --points VALUE --supplier VALUE --received-date VALUE`
-  update a fabric-roll. Permission: fabric; mutation.
+  update fabric-roll record. Permission: fabric; mutation.
 ## core
 
 - `stitchledger health `
@@ -169,46 +169,46 @@ Leaf commands: 156
   create the database and bootstrap admin actor. Permission: admin; mutation.
 ## inspection
 
-- `stitchledger inspection create --code VALUE* --po-id VALUE* --kind VALUE --lot-size VALUE* --sample-size VALUE* --accept-no VALUE --reject-no VALUE* --defects-found VALUE --result VALUE --inspector VALUE --inspected-date VALUE --status VALUE`
-  create a inspection. Permission: quality; mutation.
+- `stitchledger inspection create --code VALUE* --po-id VALUE* --kind VALUE --lot-size VALUE* --defects-found VALUE --inspector VALUE --inspected-date VALUE --aql VALUE`
+  create inspection record. Permission: quality; mutation.
 - `stitchledger inspection list --status VALUE --search VALUE --limit VALUE --offset VALUE`
   list inspection records. Permission: read.
 - `stitchledger inspection result --key VALUE* --defects-found VALUE* --inspector VALUE* --inspected-date VALUE*`
-  close inspection with AQL verdict. Permission: quality; mutation.
+  close inspection with AQL verdict. Permission: quality.
 - `stitchledger inspection show --key VALUE*`
-  show one inspection. Permission: read.
+  show one inspection record. Permission: read.
 - `stitchledger inspection transition --key VALUE* --to VALUE*`
-  move a inspection to a new status. Permission: quality; mutation.
+  move inspection record to a new status. Permission: quality; mutation.
 - `stitchledger inspection update --key VALUE* --po-id VALUE --kind VALUE --lot-size VALUE --sample-size VALUE --accept-no VALUE --reject-no VALUE --defects-found VALUE --result VALUE --inspector VALUE --inspected-date VALUE`
-  update a inspection. Permission: quality; mutation.
+  update inspection record. Permission: quality; mutation.
 ## invoice
 
 - `stitchledger invoice ageing --as-of VALUE`
   receivables ageing buckets. Permission: finance.
 - `stitchledger invoice create --code VALUE* --buyer-id VALUE* --po-id VALUE* --amount-cents VALUE* --issued-date VALUE* --due-date VALUE* --paid-cents VALUE --status VALUE`
-  create a invoice. Permission: finance; mutation.
+  create invoice record. Permission: finance; mutation.
 - `stitchledger invoice list --status VALUE --search VALUE --limit VALUE --offset VALUE`
   list invoice records. Permission: read.
 - `stitchledger invoice pay --key VALUE* --amount VALUE*`
   record an invoice payment. Permission: finance; mutation.
 - `stitchledger invoice show --key VALUE*`
-  show one invoice. Permission: read.
+  show one invoice record. Permission: read.
 - `stitchledger invoice transition --key VALUE* --to VALUE*`
-  move a invoice to a new status. Permission: finance; mutation.
+  move invoice record to a new status. Permission: finance; mutation.
 - `stitchledger invoice update --key VALUE* --buyer-id VALUE --po-id VALUE --amount-cents VALUE --issued-date VALUE --due-date VALUE --paid-cents VALUE`
-  update a invoice. Permission: finance; mutation.
+  update invoice record. Permission: finance; mutation.
 ## line-operator
 
 - `stitchledger line-operator create --line-id VALUE* --operator-code VALUE* --name VALUE* --skill-grade VALUE --efficiency-bp VALUE --status VALUE`
-  create a line-operator. Permission: production; mutation.
+  create line-operator record. Permission: production; mutation.
 - `stitchledger line-operator list --status VALUE --search VALUE --limit VALUE --offset VALUE`
   list line-operator records. Permission: read.
 - `stitchledger line-operator show --key VALUE*`
-  show one line-operator. Permission: read.
+  show one line-operator record. Permission: read.
 - `stitchledger line-operator transition --key VALUE* --to VALUE*`
-  move a line-operator to a new status. Permission: production; mutation.
+  move line-operator record to a new status. Permission: production; mutation.
 - `stitchledger line-operator update --key VALUE* --line-id VALUE --operator-code VALUE --name VALUE --skill-grade VALUE --efficiency-bp VALUE`
-  update a line-operator. Permission: production; mutation.
+  update line-operator record. Permission: production; mutation.
 ## core
 
 - `stitchledger metrics `
@@ -216,13 +216,13 @@ Leaf commands: 156
 ## operation
 
 - `stitchledger operation create --style-id VALUE* --seq VALUE* --name VALUE* --machine VALUE --smv-minutes VALUE* --grade VALUE`
-  create a operation. Permission: write; mutation.
+  create operation record. Permission: write; mutation.
 - `stitchledger operation list --search VALUE --limit VALUE --offset VALUE`
   list operation records. Permission: read.
 - `stitchledger operation show --key VALUE*`
-  show one operation. Permission: read.
+  show one operation record. Permission: read.
 - `stitchledger operation update --key VALUE* --style-id VALUE --seq VALUE --name VALUE --machine VALUE --smv-minutes VALUE --grade VALUE`
-  update a operation. Permission: write; mutation.
+  update operation record. Permission: write; mutation.
 ## pipeline
 
 - `stitchledger pipeline health `
@@ -232,27 +232,27 @@ Leaf commands: 156
 ## po-line
 
 - `stitchledger po-line create --po-id VALUE* --colour VALUE* --size VALUE* --quantity VALUE*`
-  create a po-line. Permission: write; mutation.
+  create po-line record. Permission: write; mutation.
 - `stitchledger po-line list --search VALUE --limit VALUE --offset VALUE`
   list po-line records. Permission: read.
 - `stitchledger po-line show --key VALUE*`
-  show one po-line. Permission: read.
+  show one po-line record. Permission: read.
 - `stitchledger po-line update --key VALUE* --po-id VALUE --colour VALUE --size VALUE --quantity VALUE`
-  update a po-line. Permission: write; mutation.
+  update po-line record. Permission: write; mutation.
 ## production-entry
 
 - `stitchledger production-entry create --line-id VALUE* --po-id VALUE* --entry-date VALUE* --hour VALUE* --produced VALUE --defects VALUE --operators-present VALUE`
-  create a production-entry. Permission: production; mutation.
+  create production-entry record. Permission: production; mutation.
 - `stitchledger production-entry list --search VALUE --limit VALUE --offset VALUE`
   list production-entry records. Permission: read.
 - `stitchledger production-entry show --key VALUE*`
-  show one production-entry. Permission: read.
+  show one production-entry record. Permission: read.
 - `stitchledger production-entry update --key VALUE* --line-id VALUE --po-id VALUE --entry-date VALUE --hour VALUE --produced VALUE --defects VALUE --operators-present VALUE`
-  update a production-entry. Permission: production; mutation.
+  update production-entry record. Permission: production; mutation.
 ## purchase-order
 
 - `stitchledger purchase-order create --code VALUE* --buyer-id VALUE* --style-id VALUE* --quantity VALUE* --unit-price-cents VALUE* --order-date VALUE* --ship-date VALUE* --penalty-bp-per-week VALUE --status VALUE`
-  create a purchase-order. Permission: write; mutation.
+  create purchase-order record. Permission: write; mutation.
 - `stitchledger purchase-order late-risk --as-of VALUE`
   open orders due soon or overdue. Permission: read.
 - `stitchledger purchase-order list --status VALUE --search VALUE --limit VALUE --offset VALUE`
@@ -264,15 +264,15 @@ Leaf commands: 156
 - `stitchledger purchase-order release-check --key VALUE*`
   AQL shipment release guard. Permission: quality.
 - `stitchledger purchase-order show --key VALUE*`
-  show one purchase-order. Permission: read.
+  show one purchase-order record. Permission: read.
 - `stitchledger purchase-order tna-generate --key VALUE* --weekend VALUE`
   generate TNA calendar from ship date. Permission: write; mutation.
 - `stitchledger purchase-order tna-status --key VALUE* --as-of VALUE`
   TNA progress and overdue tasks. Permission: read.
 - `stitchledger purchase-order transition --key VALUE* --to VALUE*`
-  move a purchase-order to a new status. Permission: write; mutation.
+  move purchase-order record to a new status. Permission: write; mutation.
 - `stitchledger purchase-order update --key VALUE* --buyer-id VALUE --style-id VALUE --quantity VALUE --unit-price-cents VALUE --order-date VALUE --ship-date VALUE --penalty-bp-per-week VALUE`
-  update a purchase-order. Permission: write; mutation.
+  update purchase-order record. Permission: write; mutation.
 ## report
 
 - `stitchledger report list `
@@ -282,7 +282,7 @@ Leaf commands: 156
 ## reservation
 
 - `stitchledger reservation create --code VALUE* --po-id VALUE* --roll-id VALUE* --metres VALUE* --status VALUE --created-by VALUE`
-  create a reservation. Permission: fabric; mutation.
+  create reservation record. Permission: fabric; mutation.
 - `stitchledger reservation issue --key VALUE*`
   issue held fabric to cutting. Permission: fabric; mutation.
 - `stitchledger reservation list --status VALUE --search VALUE --limit VALUE --offset VALUE`
@@ -290,23 +290,23 @@ Leaf commands: 156
 - `stitchledger reservation release --key VALUE*`
   release a held reservation. Permission: fabric; mutation.
 - `stitchledger reservation show --key VALUE*`
-  show one reservation. Permission: read.
+  show one reservation record. Permission: read.
 - `stitchledger reservation transition --key VALUE* --to VALUE*`
-  move a reservation to a new status. Permission: fabric; mutation.
+  move reservation record to a new status. Permission: fabric; mutation.
 - `stitchledger reservation update --key VALUE* --po-id VALUE --roll-id VALUE --metres VALUE --created-by VALUE`
-  update a reservation. Permission: fabric; mutation.
+  update reservation record. Permission: fabric; mutation.
 ## rework-order
 
 - `stitchledger rework-order create --code VALUE* --bundle-id VALUE* --defect-code VALUE* --quantity VALUE* --status VALUE --opened-date VALUE* --closed-date VALUE`
-  create a rework-order. Permission: quality; mutation.
+  create rework-order record. Permission: quality; mutation.
 - `stitchledger rework-order list --status VALUE --search VALUE --limit VALUE --offset VALUE`
   list rework-order records. Permission: read.
 - `stitchledger rework-order show --key VALUE*`
-  show one rework-order. Permission: read.
+  show one rework-order record. Permission: read.
 - `stitchledger rework-order transition --key VALUE* --to VALUE*`
-  move a rework-order to a new status. Permission: quality; mutation.
+  move rework-order record to a new status. Permission: quality; mutation.
 - `stitchledger rework-order update --key VALUE* --bundle-id VALUE --defect-code VALUE --quantity VALUE --opened-date VALUE --closed-date VALUE`
-  update a rework-order. Permission: quality; mutation.
+  update rework-order record. Permission: quality; mutation.
 ## settings
 
 - `stitchledger settings get --key VALUE*`
@@ -316,7 +316,7 @@ Leaf commands: 156
 ## sewing-line
 
 - `stitchledger sewing-line create --code VALUE* --name VALUE* --operators VALUE* --shift-minutes VALUE --status VALUE`
-  create a sewing-line. Permission: production; mutation.
+  create sewing-line record. Permission: production; mutation.
 - `stitchledger sewing-line efficiency --key VALUE* --as-of VALUE`
   line-day efficiency and DHU. Permission: read.
 - `stitchledger sewing-line hourly --key VALUE* --as-of VALUE`
@@ -324,25 +324,25 @@ Leaf commands: 156
 - `stitchledger sewing-line list --status VALUE --search VALUE --limit VALUE --offset VALUE`
   list sewing-line records. Permission: read.
 - `stitchledger sewing-line show --key VALUE*`
-  show one sewing-line. Permission: read.
+  show one sewing-line record. Permission: read.
 - `stitchledger sewing-line transition --key VALUE* --to VALUE*`
-  move a sewing-line to a new status. Permission: production; mutation.
+  move sewing-line record to a new status. Permission: production; mutation.
 - `stitchledger sewing-line update --key VALUE* --name VALUE --operators VALUE --shift-minutes VALUE`
-  update a sewing-line. Permission: production; mutation.
+  update sewing-line record. Permission: production; mutation.
 ## shipment
 
 - `stitchledger shipment create --code VALUE* --po-id VALUE* --ship-date VALUE* --method VALUE --quantity VALUE* --tracking-ref VALUE --status VALUE`
-  create a shipment. Permission: write; mutation.
+  create shipment record. Permission: write; mutation.
 - `stitchledger shipment create-guarded --code VALUE* --po-id VALUE* --ship-date VALUE* --method VALUE --quantity VALUE* --tracking-ref VALUE`
   create shipment behind AQL and packed guards. Permission: write; mutation.
 - `stitchledger shipment list --status VALUE --search VALUE --limit VALUE --offset VALUE`
   list shipment records. Permission: read.
 - `stitchledger shipment show --key VALUE*`
-  show one shipment. Permission: read.
+  show one shipment record. Permission: read.
 - `stitchledger shipment transition --key VALUE* --to VALUE*`
-  move a shipment to a new status. Permission: write; mutation.
+  move shipment record to a new status. Permission: write; mutation.
 - `stitchledger shipment update --key VALUE* --po-id VALUE --ship-date VALUE --method VALUE --quantity VALUE --tracking-ref VALUE`
-  update a shipment. Permission: write; mutation.
+  update shipment record. Permission: write; mutation.
 ## style
 
 - `stitchledger style bulletin --key VALUE*`
@@ -350,39 +350,39 @@ Leaf commands: 156
 - `stitchledger style cost --key VALUE* --labour-rate-cents-per-minute VALUE* --overhead-bp VALUE`
   BOM plus labour style cost rollup. Permission: finance.
 - `stitchledger style create --code VALUE* --name VALUE* --category VALUE --smv-minutes VALUE* --target-cost-cents VALUE --status VALUE`
-  create a style. Permission: write; mutation.
+  create style record. Permission: write; mutation.
 - `stitchledger style list --status VALUE --search VALUE --limit VALUE --offset VALUE`
   list style records. Permission: read.
 - `stitchledger style show --key VALUE*`
-  show one style. Permission: read.
+  show one style record. Permission: read.
 - `stitchledger style transition --key VALUE* --to VALUE*`
-  move a style to a new status. Permission: write; mutation.
+  move style record to a new status. Permission: write; mutation.
 - `stitchledger style update --key VALUE* --name VALUE --category VALUE --smv-minutes VALUE --target-cost-cents VALUE`
-  update a style. Permission: write; mutation.
+  update style record. Permission: write; mutation.
 ## tna-task
 
 - `stitchledger tna-task create --po-id VALUE* --name VALUE* --owner VALUE --planned-date VALUE* --done-date VALUE --status VALUE`
-  create a tna-task. Permission: write; mutation.
+  create tna-task record. Permission: write; mutation.
 - `stitchledger tna-task list --status VALUE --search VALUE --limit VALUE --offset VALUE`
   list tna-task records. Permission: read.
 - `stitchledger tna-task show --key VALUE*`
-  show one tna-task. Permission: read.
+  show one tna-task record. Permission: read.
 - `stitchledger tna-task transition --key VALUE* --to VALUE*`
-  move a tna-task to a new status. Permission: write; mutation.
+  move tna-task record to a new status. Permission: write; mutation.
 - `stitchledger tna-task update --key VALUE* --po-id VALUE --name VALUE --owner VALUE --planned-date VALUE --done-date VALUE`
-  update a tna-task. Permission: write; mutation.
+  update tna-task record. Permission: write; mutation.
 ## trim-stock
 
 - `stitchledger trim-stock create --code VALUE* --item-code VALUE* --description VALUE --quantity VALUE --unit VALUE --unit-cost-cents VALUE --status VALUE`
-  create a trim-stock. Permission: fabric; mutation.
+  create trim-stock record. Permission: fabric; mutation.
 - `stitchledger trim-stock list --status VALUE --search VALUE --limit VALUE --offset VALUE`
   list trim-stock records. Permission: read.
 - `stitchledger trim-stock show --key VALUE*`
-  show one trim-stock. Permission: read.
+  show one trim-stock record. Permission: read.
 - `stitchledger trim-stock transition --key VALUE* --to VALUE*`
-  move a trim-stock to a new status. Permission: fabric; mutation.
+  move trim-stock record to a new status. Permission: fabric; mutation.
 - `stitchledger trim-stock update --key VALUE* --item-code VALUE --description VALUE --quantity VALUE --unit VALUE --unit-cost-cents VALUE`
-  update a trim-stock. Permission: fabric; mutation.
+  update trim-stock record. Permission: fabric; mutation.
 ## core
 
 - `stitchledger version `
