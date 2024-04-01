@@ -40,13 +40,7 @@ class Cli:
         if json_output:
             argv.append("--json")
         argv.extend(args)
-        if (
-            actor
-            and args
-            and args[0] not in self.NO_ACTOR
-            and args[:2] != ("bundle", "schema")
-            and "--actor" not in args
-        ):
+        if actor and args and args[0] not in self.NO_ACTOR and "--actor" not in args:
             argv.extend(["--actor", actor])
         stdout, stderr = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
