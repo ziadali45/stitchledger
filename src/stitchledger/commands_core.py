@@ -106,7 +106,12 @@ def _settings_set(ctx: Context, values: dict[str, object]) -> Payload:
 
 
 def _audit_list(ctx: Context, values: dict[str, object]) -> Payload:
-    limit = v.require_range(v.parse_int(values.get("limit") or 50, "limit"), "limit", 1, 500)
+    limit = v.require_range(
+        v.parse_int(50 if values.get("limit") is None else values["limit"], "limit"),
+        "limit",
+        1,
+        500,
+    )
     actor = str(values.get("actor_filter") or "")
     entity = str(values.get("entity") or "")
     rows = ctx.db().fetchall(
@@ -264,7 +269,7 @@ def _report_run(ctx: Context, values: dict[str, object]) -> Payload:
         ctx.db(),
         v.require_text(values["name"], "name"),
         as_of=as_of,
-        limit=v.parse_int(values.get("limit") or 50, "limit"),
+        limit=v.parse_int(50 if values.get("limit") is None else values["limit"], "limit"),
     )
 
 
