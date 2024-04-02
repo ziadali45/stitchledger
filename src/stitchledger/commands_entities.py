@@ -71,8 +71,8 @@ def _list(entity: Entity) -> Command:
             entity,
             status=str(values.get("status") or ""),
             search=str(values.get("search") or ""),
-            limit=v.parse_int(values.get("limit") or 50, "limit"),
-            offset=v.parse_int(values.get("offset") or 0, "offset"),
+            limit=v.parse_int(50 if values.get("limit") is None else values["limit"], "limit"),
+            offset=v.parse_int(0 if values.get("offset") is None else values["offset"], "offset"),
         )
 
     args = [opt("search"), num("limit", 50), num("offset", 0)]
