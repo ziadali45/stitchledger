@@ -195,7 +195,7 @@ class Session:
                 raise refused("integrity_error", f"{table}: {exc}") from exc
             row_id = int(cursor.lastrowid or 0)
             if audit:
-                self.audit(actor, action, table, row_id)
+                self.audit(actor, action, table, row_id, str(values.get("code") or ""))
             return row_id
 
     def update(
@@ -232,7 +232,7 @@ class Session:
                     entity=table,
                     id=row_id,
                 )
-            self.audit(actor, action, table, row_id)
+            self.audit(actor, action, table, row_id, ",".join(sorted(values)))
 
     def get_setting(self, key: str, default: str = "") -> str:
         row = self.fetchone("SELECT value FROM settings WHERE key = ?", (key,))
