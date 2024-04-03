@@ -27,6 +27,7 @@ dev = [
     "ruff>=0.3",
     "mypy>=1.8",
     "pip-audit>=2.7",
+    "types-jsonschema>=4.26.0.20261224",
 ]
 
 [tool.hatch.version]
@@ -40,9 +41,17 @@ line-length = 100
 target-version = "py310"
 src = ["src", "tests"]
 
+[tool.ruff.format]
+# Declared spec/command/report rows stay compact one-row-per-line tables;
+# magic trailing commas would expand every row into repeated fragments.
+skip-magic-trailing-comma = true
+
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "UP", "B", "S", "C4", "SIM", "RUF"]
 ignore = ["S101"]
+
+[tool.ruff.lint.isort]
+split-on-trailing-comma = false
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["S106", "S311"]
@@ -64,6 +73,6 @@ branch = true
 source = ["stitchledger"]
 
 [tool.coverage.report]
-fail_under = 90
+fail_under = 93
 show_missing = true
 exclude_lines = ["pragma: no cover", "if __name__ == .__main__.:", "raise NotImplementedError"]

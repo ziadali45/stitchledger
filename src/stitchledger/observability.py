@@ -1,0 +1,73 @@
+"""Structured logging, opt-in error tracking and Prometheus metrics.
+
+Health and metrics expose aggregate counts only, never catalogue rows.
+Sentry is initialised only when a DSN is supplied through the environment.
+"""
+
+from __future__ import annotations
+
+import logging
+import sys
+
+import sentry_sdk
+import structlog
+from prometheus_client import CollectorRegistry, Counter, Gauge, generate_latest
+
+_registry = CollectorRegistry()
+COMMANDS = Counter(
+    "stitchledger_commands_total", "CLI commands by outcome", ["outcome"], registry=_registry
+)
+_configured = False
+
+
+def configure_logging(level: str = "INFO") -> None:
+    global _configured
+    logging.basicConfig(level=getattr(logging, level), stream=sys.stderr, format="%(message)s")
+    structlog.configure(
+        processors=[
+            structlog.processors.add_log_level,
+            structlog.processors.TimeStamper(fmt="iso"),
+            structlog.processors.JSONRenderer(),
+        ],
+        wrapper_class=structlog.make_filtering_bound_logger(getattr(logging, level)),
+        logger_factory=structlog.PrintLoggerFactory(file=sys.stderr),
+        cache_logger_on_first_use=True,
+    )
+    _configured = True
+
+
+def get_logger(name: str = "stitchledger") -> structlog.stdlib.BoundLogger:
+    if not _configured:
+        configure_logging()
+    logger: structlog.stdlib.BoundLogger = structlog.get_logger(name)
+    return logger
+
+
+def init_sentry(dsn: str) -> bool:
+    """Enable error tracking when a DSN is configured; report whether on."""
+    if not dsn:
+        return False
+    # PII collection stays at the SDK default (off); no user data is sent.
+    sentry_sdk.init(dsn=dsn, traces_sample_rate=0.0)
+    return True
+
+
+def record_command(outcome: str) -> None:
+    COMMANDS.labels(outcome=outcome).inc()
+
+
+def metrics_text(counts: dict[str, int], schema_version: int) -> str:
+    """Render aggregate gauges plus the command counter in Prometheus text."""
+    registry = CollectorRegistry()
+    gauge = Gauge(
+        "stitchledger_records",
+        "Record count by table (aggregate only)",
+        ["table"],
+        registry=registry,
+    )
+    for table in sorted(counts):
+        gauge.labels(table=table).set(counts[table])
+    version = Gauge("stitchledger_schema_version", "Applied schema version", registry=registry)
+    version.set(schema_version)
+    body = generate_latest(registry).decode("utf-8")
+    return body + generate_latest(_registry).decode("utf-8")

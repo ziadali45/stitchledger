@@ -1,0 +1,54 @@
+# Architecture
+
+Stitchledger is layered so each kind of knowledge has one home:
+
+1. **Declarations** (`spec_types`, `specs_core`, `specs_ops`, `specs`) —
+   entity fields, choices, status transitions, roles and permissions.
+   Specs drive validation and generic record commands; they never
+   generate DDL.
+2. **Persistence** (`migrations`, `store`) — frozen literal DDL applied
+   atomically and contiguity-checked; one audited write choke point;
+   `BEGIN IMMEDIATE` transactions with savepoint nesting; bound
+   parameters everywhere; identifiers only through closed allowlists.
+3. **Domain rules** (`domain_fabric`, `domain_quality`, `domain_orders`,
+   `domain_production`, `domain_finance`) — cross-entity invariants:
+   inspected-metres reservations, AQL shipment release, size-matrix
+   balance, bundle stage order, invoice overpayment refusal. Check-then-
+   write rules re-read inside the write transaction.
+4. **Declared engines** (`engine`, `calc_*`, `insights`) — calculators and
+   reports are declared rows (parameters plus one distinct function, or
+   literal set-based SQL) over a shared runner. New arithmetic is a row,
+   not a copied module; templated modules with substituted nouns are
+   treated as duplication, not depth.
+5. **Thin CLI** (`cli`, `commands_entities`, `commands_core`,
+   `commands_domain`) — command rows declare path, arguments, permission
+   and mutation flag. Parsing, actor checks, idempotency replay,
+   rendering and exit codes live in the dispatcher once.
+
+## Invariants
+
+- Money is integer USD cents; decimal quantities are exact `Decimal`
+  stored as text. Fractional cents are refused.
+- Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
+  Partial bundle imports report per-row refusals and exit 1.
+- No queries in loops on hot paths: aggregations are set-based SQL,
+  reference checks are single probes, report SQL aggregates in the
+  database. Query-count tests pin the paths that matter.
+- Every mutation is audited in the same transaction with a required
+  actor. Settings writes use the same choke point.
+- Database, backups and bundle exports are `0600` and atomic.
+- Bundle imports validate the JSON Schema contract and stamp before
+  applying rows, refuse privileged-actor and audit-history rows, and
+  validate every field value per row with stable refusal codes.
+- Duplication is measured by `scripts/duplication.py` (raw/filtered
+  duplicate lines, repeated six-line blocks, near-duplicate functions,
+  duplicate-extra absolute) and gated in CI with ceilings that only
+  ratchet down. Filtered lines exclude imports, docstrings, comments
+  and trivial punctuation; frozen migration DDL stays measured.
+
+## Data model notes
+
+Decimal columns (`smv_minutes`, `length_m`, `metres`, `consumption`,
+`gross_weight_kg`) are TEXT. Status fields carry declared transition
+maps; generic update cannot change code or status. Reference fields
+accept a numeric id or business code and resolve inside the transaction.
