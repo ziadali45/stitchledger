@@ -106,7 +106,7 @@ def reserve_fabric(session: Session, raw: dict[str, object], *, actor: str) -> d
                 free_m=str(free),
             )
         raw = {**raw, "created_by": actor}
-        reservation = create_record(session, entity("reservation"), raw, actor=actor)
+        reservation = create_record(session, entity("reservation"), raw, actor=actor, internal=True)
         if roll["status"] == "inspected":
             session.update(
                 "fabric_rolls",

@@ -67,7 +67,7 @@ def create_shipment(session: Session, raw: dict[str, object], *, actor: str) -> 
                 packed=packed,
                 already_shipped=already,
             )
-        return create_record(session, entity("shipment"), raw, actor=actor)
+        return create_record(session, entity("shipment"), raw, actor=actor, internal=True)
 
 
 def invoice_ageing(session: Session, *, as_of: date) -> dict[str, object]:

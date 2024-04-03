@@ -140,7 +140,26 @@ def get_record(session: Session, entity: Entity, key: object) -> Row:
     return present(entity, row)
 
 
-def create_record(session: Session, entity: Entity, raw: dict[str, object], *, actor: str) -> Row:
+def create_record(
+    session: Session, entity: Entity, raw: dict[str, object], *, actor: str, internal: bool = False
+) -> Row:
+    """Create one record; ``internal`` is for domain commands that own
+    guarded fields and the starting status (inspection plan, reservation)."""
+    if not internal:
+        for name in entity.guarded_fields:
+            if name in raw:
+                raise unusable(
+                    "guarded_field",
+                    f"{entity.name} {name} is set by its domain command, not create",
+                    field=name,
+                )
+        status = entity.field(entity.status_field) if entity.status_field else None
+        if status is not None and raw.get(entity.status_field, status.default) != status.default:
+            raise unusable(
+                "guarded_field",
+                f"{entity.name} starts as {status.default}; use transition or its domain command",
+                field=entity.status_field,
+            )
     with session.transaction():
         values = coerce(session, entity, raw)
         if entity.has_code:
@@ -204,6 +223,13 @@ def update_record(
 ) -> Row:
     if not raw:
         raise unusable("empty_update", "no fields to update")
+    for name in entity.guarded_fields:
+        if name in raw:
+            raise unusable(
+                "guarded_field",
+                f"{entity.name} {name} is set by its domain command, not update",
+                field=name,
+            )
     for forbidden in ("code", entity.status_field):
         if forbidden and forbidden in raw:
             raise unusable(
@@ -231,6 +257,12 @@ def transition_record(
     if not entity.status_field or not entity.transitions:
         raise unusable("no_transitions", f"{entity.name} has no status transitions")
     v.require_choice(to_status, "to", entity.statuses)
+    if to_status in entity.guarded_transitions:
+        raise refused(
+            "guarded_transition",
+            f"{entity.name} reaches {to_status} through its domain command, not transition",
+            to=to_status,
+        )
     with session.transaction():
         current = get_record(session, entity, key)
         current_status = row_text(current, entity.status_field)
