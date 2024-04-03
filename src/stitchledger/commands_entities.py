@@ -1,0 +1,137 @@
+"""Bound command rows for every declared entity.
+
+Create/list/show/update/transition are generated from specs so each entity
+costs declaration rows, not a hand-shaped module. Domain commands that need
+cross-entity rules live in ``commands_domain`` and call the same engine.
+"""
+
+from __future__ import annotations
+
+from stitchledger import validate as v
+from stitchledger.cli import Arg, Command, Context, Payload, num, opt, req
+from stitchledger.domain_fabric import reserve_fabric
+from stitchledger.domain_quality import open_inspection
+from stitchledger.errors import unusable
+from stitchledger.records import (
+    create_record,
+    get_record,
+    list_records,
+    transition_record,
+    update_record,
+)
+from stitchledger.spec_types import Entity
+from stitchledger.specs import ENTITIES
+
+
+def _field_arg(entity: Entity, name: str, *, for_update: bool = False) -> Arg:
+    spec_field = entity.field(name)
+    if spec_field is None:
+        raise unusable("unknown_field", f"{entity.name} has no field {name!r}", field=name)
+    kind = "int" if spec_field.kind in {"int", "pos_int", "nonneg_int", "bp"} else "text"
+    return Arg(
+        name,
+        kind=kind,
+        required=spec_field.required and not for_update and spec_field.default is None,
+        choices=spec_field.choices,
+        help=f"{entity.name} {name}",
+    )
+
+
+def _create(entity: Entity) -> Command:
+    def handler(ctx: Context, values: dict[str, object]) -> Payload:
+        raw = {k: v for k, v in values.items() if v is not None}
+        if entity.name == "reservation":
+            return reserve_fabric(ctx.db(), raw, actor=ctx.actor)
+        if entity.name == "inspection":
+            return open_inspection(ctx.db(), raw, actor=ctx.actor)
+        return create_record(ctx.db(), entity, raw, actor=ctx.actor)
+
+    derived = {"sample_size", "accept_no", "reject_no", "result", "status"}
+    if entity.name == "inspection":
+        args = (
+            *(_field_arg(entity, name) for name in entity.field_names if name not in derived),
+            opt("aql", "2.5"),
+        )
+    else:
+        args = tuple(_field_arg(entity, name) for name in entity.field_names)
+    return Command(
+        (entity.name, "create"),
+        handler,
+        args=args,
+        permission=entity.create_permission,
+        mutation=True,
+        help=f"create {entity.name} record",
+    )
+
+
+def _list(entity: Entity) -> Command:
+    def handler(ctx: Context, values: dict[str, object]) -> Payload:
+        return list_records(
+            ctx.db(),
+            entity,
+            status=str(values.get("status") or ""),
+            search=str(values.get("search") or ""),
+            limit=v.parse_int(50 if values.get("limit") is None else values["limit"], "limit"),
+            offset=v.parse_int(0 if values.get("offset") is None else values["offset"], "offset"),
+        )
+
+    args = [opt("search"), num("limit", 50), num("offset", 0)]
+    if entity.status_field:
+        args.insert(0, Arg("status", default="", choices=entity.statuses))
+    return Command(
+        (entity.name, "list"), handler, args=tuple(args), help=f"list {entity.name} records"
+    )
+
+
+def _show(entity: Entity) -> Command:
+    def handler(ctx: Context, values: dict[str, object]) -> Payload:
+        return get_record(ctx.db(), entity, values["key"])
+
+    return Command(
+        (entity.name, "show"),
+        handler,
+        args=(Arg("key", required=True, help="id or code"),),
+        help=f"show one {entity.name} record",
+    )
+
+
+def _update(entity: Entity) -> Command:
+    updatable = [name for name in entity.field_names if name not in {"code", entity.status_field}]
+
+    def handler(ctx: Context, values: dict[str, object]) -> Payload:
+        raw = {k: v for k, v in values.items() if k != "key" and v is not None}
+        return update_record(ctx.db(), entity, values["key"], raw, actor=ctx.actor)
+
+    return Command(
+        (entity.name, "update"),
+        handler,
+        args=(req("key"), *(_field_arg(entity, name, for_update=True) for name in updatable)),
+        permission=entity.create_permission,
+        mutation=True,
+        help=f"update {entity.name} record",
+    )
+
+
+def _transition(entity: Entity) -> Command:
+    def handler(ctx: Context, values: dict[str, object]) -> Payload:
+        return transition_record(
+            ctx.db(), entity, values["key"], str(values["to"]), actor=ctx.actor
+        )
+
+    return Command(
+        (entity.name, "transition"),
+        handler,
+        args=(req("key"), Arg("to", required=True, choices=entity.statuses)),
+        permission=entity.create_permission,
+        mutation=True,
+        help=f"move {entity.name} record to a new status",
+    )
+
+
+def entity_commands() -> list[Command]:
+    commands: list[Command] = []
+    for entity in ENTITIES:
+        commands.extend([_create(entity), _list(entity), _show(entity), _update(entity)])
+        if entity.transitions:
+            commands.append(_transition(entity))
+    return commands
