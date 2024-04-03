@@ -162,6 +162,8 @@ CORE_ENTITIES: tuple[Entity, ...] = (
             "rejected": (),
         },
         create_permission="fabric",
+        guarded_fields=("inspected_m", "points"),
+        guarded_transitions=("inspected", "reserved", "issued", "exhausted"),
     ),
     E(
         "trim-stock",
@@ -200,5 +202,7 @@ CORE_ENTITIES: tuple[Entity, ...] = (
             "expired": (),
         },
         create_permission="fabric",
+        guarded_fields=("po_id", "roll_id", "metres"),
+        guarded_transitions=("issued",),
     ),
 )

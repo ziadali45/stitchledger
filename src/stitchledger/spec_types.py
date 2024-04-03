@@ -117,6 +117,12 @@ class Entity:
     status_field: str = "status"
     create_permission: str = "write"
     has_created_at: bool = True
+    # Fields owned by a domain command (derived verdicts, paid amounts,
+    # inspected metres): generic create/update never accepts them.
+    guarded_fields: tuple[str, ...] = ()
+    # Status targets owned by a domain command (pay, inspect, issue):
+    # generic transition never offers them.
+    guarded_transitions: tuple[str, ...] = ()
 
     @property
     def field_names(self) -> tuple[str, ...]:

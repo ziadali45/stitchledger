@@ -134,6 +134,8 @@ OPS_ENTITIES: tuple[Entity, ...] = (
         ),
         transitions={"open": ("closed",), "closed": ()},
         create_permission="quality",
+        guarded_fields=("sample_size", "accept_no", "reject_no", "defects_found", "result"),
+        guarded_transitions=("closed",),
     ),
     E(
         "defect-record",
@@ -230,6 +232,8 @@ OPS_ENTITIES: tuple[Entity, ...] = (
             "void": (),
         },
         create_permission="finance",
+        guarded_fields=("paid_cents",),
+        guarded_transitions=("part_paid", "paid"),
     ),
     E(
         "certificate",
