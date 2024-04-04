@@ -185,10 +185,17 @@ def test_reservation_expiry_transition(factory: Cli) -> None:
     assert expired["status"] == "expired"
     refused = factory.refused("reservation issue", key="RSV-1")
     assert refused["error"] == "bad_transition"
-    # Generic transition does not recompute roll position; domain release does.
+    # Expiry resyncs the roll in the same transaction: status returns to
+    # inspected (not stale reserved) and the metres can be re-reserved.
     position = factory.ok("fabric-roll position", key="R-1")
+    assert position["status"] == "inspected"
     assert position["held_m"] == "0"
     assert position["free_m"] == "1500"
+    again = factory.ok(
+        "reservation create", code="RSV-2", po_id="PO-1", roll_id="R-1", metres="1500"
+    )
+    assert again["status"] == "held"
+    assert factory.ok("fabric-roll position", key="R-1")["status"] == "reserved"
 
 
 def test_invoice_overdue_transition_and_ageing(factory: Cli) -> None:
