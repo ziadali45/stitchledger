@@ -36,6 +36,28 @@ def test_cut_plan_lifecycle_and_bundle_short(factory: Cli) -> None:
 
 
 def test_shipment_and_carton_transition_guards(factory: Cli) -> None:
+    # Shipment create is the guarded release path: no accepted final audit
+    # and nothing packed means refusal, not a booked shipment.
+    blocked = factory.refused(
+        "shipment create",
+        code="SHP-1",
+        po_id="PO-1",
+        ship_date="2026-04-01",
+        method="air",
+        quantity=10,
+    )
+    assert blocked["error"] == "aql_reject"
+    factory.ok(
+        "carton create", code="CTN-1", po_id="PO-1", colour="navy", size_mix="M", quantity=10
+    )
+    factory.ok("inspection create", code="INS-F", po_id="PO-1", kind="final", lot_size=1000)
+    factory.ok(
+        "inspection result",
+        key="INS-F",
+        defects_found=0,
+        inspector="Nadia",
+        inspected_date="2026-03-28",
+    )
     factory.ok(
         "shipment create",
         code="SHP-1",
@@ -44,7 +66,6 @@ def test_shipment_and_carton_transition_guards(factory: Cli) -> None:
         method="air",
         quantity=10,
     )
-    # Generic create is the record path; guarded create is the release path.
     skip = factory.refused("shipment transition", key="SHP-1", to="delivered")
     assert skip["error"] == "bad_transition"
     for target in ("loaded", "in_transit", "delivered"):

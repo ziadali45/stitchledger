@@ -95,7 +95,7 @@ def test_order_to_shipment_to_payment(factory: Cli, tmp_path: Path) -> None:
             gross_weight_kg="105",
         )
     shipment = factory.ok(
-        "shipment create-guarded",
+        "shipment create",
         code="SHP-1",
         po_id="PO-1",
         ship_date="2026-04-01",
@@ -167,7 +167,7 @@ def test_dogfood_refusals(factory: Cli) -> None:
         gross_weight_kg="5",
     )
     blocked = factory.refused(
-        "shipment create-guarded", code="SHP-X", po_id="PO-1", ship_date="2026-04-01", quantity=10
+        "shipment create", code="SHP-X", po_id="PO-1", ship_date="2026-04-01", quantity=10
     )
     assert blocked["error"] == "aql_reject"
     # Unknown actor and suspended actor cannot read.
