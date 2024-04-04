@@ -12,7 +12,7 @@ from stitchledger.domain_fabric import (
     release_reservation,
     roll_position,
 )
-from stitchledger.domain_finance import buyer_exposure, create_shipment, invoice_ageing, pay_invoice
+from stitchledger.domain_finance import buyer_exposure, invoice_ageing, pay_invoice
 from stitchledger.domain_orders import (
     generate_tna,
     late_risk,
@@ -156,11 +156,6 @@ def _invoice_pay(ctx: Context, values: dict[str, object]) -> Payload:
     return pay_invoice(ctx.db(), values["key"], amount=values["amount"], actor=ctx.actor)
 
 
-def _shipment_create(ctx: Context, values: dict[str, object]) -> Payload:
-    raw = {k: val for k, val in values.items() if val is not None}
-    return create_shipment(ctx.db(), raw, actor=ctx.actor)
-
-
 def _invoice_ageing(ctx: Context, values: dict[str, object]) -> Payload:
     return invoice_ageing(ctx.db(), as_of=_as_of(values))
 
@@ -262,19 +257,6 @@ def domain_commands() -> list[Command]:
             (KEY, Arg("amount", required=True, help="USD amount, e.g. 120.50")),
             mutation=True,
             help="record an invoice payment",
-        ),
-        write(
-            "shipment create-guarded",
-            _shipment_create,
-            (
-                req("code"),
-                req("po_id"),
-                req("ship_date"),
-                Arg("method", default="sea", choices=("sea", "air", "road", "rail", "courier")),
-                num("quantity"),
-                opt("tracking_ref"),
-            ),
-            help="create shipment behind AQL and packed guards",
         ),
         finance("invoice ageing", _invoice_ageing, (AS_OF,), help="receivables ageing buckets"),
         finance(
