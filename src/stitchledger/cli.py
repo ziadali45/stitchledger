@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import sqlite3
 import sys
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
@@ -383,6 +384,16 @@ def dispatch(commands: Sequence[Command], argv: Sequence[str]) -> int:
         _emit(settings, exc.payload(), error=True)
         record_command("refused")
         return exc.exit_code
+    except sqlite3.Error as exc:
+        # Locked/corrupt/missing-table databases are an unusable
+        # environment, not a crash: stable code, envelope, exit 2.
+        _emit(settings, unusable("db_error", f"database error: {exc}").payload(), error=True)
+        record_command("refused")
+        return 2
+    except OSError as exc:
+        _emit(settings, unusable("io_error", f"file error: {exc}").payload(), error=True)
+        record_command("refused")
+        return 2
     except BrokenPipeError:
         return 0
     finally:
