@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from stitchledger import validate as v
 from stitchledger.cli import Arg, Command, Context, Payload, num, opt, req
-from stitchledger.domain_fabric import reserve_fabric
+from stitchledger.domain_fabric import expire_reservation, release_reservation, reserve_fabric
 from stitchledger.domain_finance import create_shipment
 from stitchledger.domain_quality import open_inspection
 from stitchledger.errors import unusable
@@ -117,6 +117,12 @@ def _update(entity: Entity) -> Command:
 
 def _transition(entity: Entity) -> Command:
     def handler(ctx: Context, values: dict[str, object]) -> Payload:
+        # Reservation release/expiry must resync the roll status in the
+        # same transaction; the generic transition would leave it stale.
+        if entity.name == "reservation" and values["to"] == "expired":
+            return expire_reservation(ctx.db(), values["key"], actor=ctx.actor)
+        if entity.name == "reservation" and values["to"] == "released":
+            return release_reservation(ctx.db(), values["key"], actor=ctx.actor)
         return transition_record(
             ctx.db(), entity, values["key"], str(values["to"]), actor=ctx.actor
         )

@@ -120,6 +120,32 @@ def reserve_fabric(session: Session, raw: dict[str, object], *, actor: str) -> d
         return reservation
 
 
+def _sync_roll_status(session: Session, roll_id: int, *, actor: str, action: str) -> None:
+    """Derive roll status from held/issued/free metres, one home for the rule."""
+    position = roll_position(session, roll_id)
+    roll = get_record(session, entity("fabric-roll"), roll_id)
+    held = row_decimal(position, "held_m")
+    issued = row_decimal(position, "issued_m")
+    free = row_decimal(position, "free_m")
+    # A roll with free inspected metres is reservable again even after a
+    # partial issue, so it returns to inspected rather than issued.
+    if held > 0:
+        new_status = "reserved"
+    elif issued > 0 and free == 0:
+        new_status = "exhausted"
+    else:
+        new_status = "inspected"
+    if roll["status"] in {"inspected", "reserved", "issued"} and roll["status"] != new_status:
+        session.update(
+            "fabric_rolls",
+            roll_id,
+            {"status": new_status},
+            actor=actor,
+            action=action,
+            expect={"status": row_text(roll, "status")},
+        )
+
+
 def issue_reservation(session: Session, key: object, *, actor: str) -> dict[str, object]:
     """Issue a held reservation to cutting and update the roll status."""
     with session.transaction():
@@ -137,24 +163,7 @@ def issue_reservation(session: Session, key: object, *, actor: str) -> dict[str,
             expect={"status": "held"},
         )
         roll_id = row_int(reservation, "roll_id")
-        position = roll_position(session, roll_id)
-        roll = get_record(session, entity("fabric-roll"), roll_id)
-        free = row_decimal(position, "free_m")
-        held = row_decimal(position, "held_m")
-        if free == 0 and held == 0:
-            new_status = "exhausted"
-        elif held == 0:
-            new_status = "issued"
-        else:
-            new_status = "reserved"
-        if roll["status"] != new_status:
-            session.update(
-                "fabric_rolls",
-                roll_id,
-                {"status": new_status},
-                actor=actor,
-                action="fabric-roll.issue",
-            )
+        _sync_roll_status(session, roll_id, actor=actor, action="fabric-roll.issue")
         result = get_record(session, entity("reservation"), row_int(reservation, "id"))
         result["position"] = roll_position(session, roll_id)
         return result
@@ -176,17 +185,30 @@ def release_reservation(session: Session, key: object, *, actor: str) -> dict[st
             expect={"status": "held"},
         )
         roll_id = row_int(reservation, "roll_id")
-        position = roll_position(session, roll_id)
-        roll = get_record(session, entity("fabric-roll"), roll_id)
-        if row_decimal(position, "held_m") == 0 and roll["status"] == "reserved":
-            session.update(
-                "fabric_rolls",
-                roll_id,
-                {"status": "inspected"},
-                actor=actor,
-                action="fabric-roll.release",
-                expect={"status": "reserved"},
-            )
+        _sync_roll_status(session, roll_id, actor=actor, action="fabric-roll.release")
         result = get_record(session, entity("reservation"), row_int(reservation, "id"))
-        result["position"] = position
+        result["position"] = roll_position(session, roll_id)
+        return result
+
+
+def expire_reservation(session: Session, key: object, *, actor: str) -> dict[str, object]:
+    """Expire a held reservation and return the roll to inspected atomically."""
+    with session.transaction():
+        reservation = get_record(session, entity("reservation"), key)
+        if reservation["status"] != "held":
+            raise refused(
+                "bad_transition", f"reservation is {reservation['status']}, only held can expire"
+            )
+        session.update(
+            "reservations",
+            row_int(reservation, "id"),
+            {"status": "expired"},
+            actor=actor,
+            action="reservation.expire",
+            expect={"status": "held"},
+        )
+        roll_id = row_int(reservation, "roll_id")
+        _sync_roll_status(session, roll_id, actor=actor, action="fabric-roll.expire")
+        result = get_record(session, entity("reservation"), row_int(reservation, "id"))
+        result["position"] = roll_position(session, roll_id)
         return result
