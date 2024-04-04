@@ -10,6 +10,7 @@ from __future__ import annotations
 from stitchledger import validate as v
 from stitchledger.cli import Arg, Command, Context, Payload, num, opt, req
 from stitchledger.domain_fabric import reserve_fabric
+from stitchledger.domain_finance import create_shipment
 from stitchledger.domain_quality import open_inspection
 from stitchledger.errors import unusable
 from stitchledger.records import (
@@ -44,16 +45,17 @@ def _create(entity: Entity) -> Command:
             return reserve_fabric(ctx.db(), raw, actor=ctx.actor)
         if entity.name == "inspection":
             return open_inspection(ctx.db(), raw, actor=ctx.actor)
+        if entity.name == "shipment":
+            return create_shipment(ctx.db(), raw, actor=ctx.actor)
         return create_record(ctx.db(), entity, raw, actor=ctx.actor)
 
-    derived = {"sample_size", "accept_no", "reject_no", "result", "status"}
+    # Guarded fields stay off generic create, except reservation whose
+    # create is the domain command itself and takes them as inputs.
+    guarded = () if entity.name == "reservation" else entity.guarded_fields
+    hidden = {*guarded, entity.status_field}
+    args = tuple(_field_arg(entity, name) for name in entity.field_names if name not in hidden)
     if entity.name == "inspection":
-        args = (
-            *(_field_arg(entity, name) for name in entity.field_names if name not in derived),
-            opt("aql", "2.5"),
-        )
-    else:
-        args = tuple(_field_arg(entity, name) for name in entity.field_names)
+        args = (*args, opt("aql", "2.5"))
     return Command(
         (entity.name, "create"),
         handler,
@@ -96,7 +98,8 @@ def _show(entity: Entity) -> Command:
 
 
 def _update(entity: Entity) -> Command:
-    updatable = [name for name in entity.field_names if name not in {"code", entity.status_field}]
+    hidden = {"code", entity.status_field, *entity.guarded_fields}
+    updatable = [name for name in entity.field_names if name not in hidden]
 
     def handler(ctx: Context, values: dict[str, object]) -> Payload:
         raw = {k: v for k, v in values.items() if k != "key" and v is not None}
@@ -121,7 +124,14 @@ def _transition(entity: Entity) -> Command:
     return Command(
         (entity.name, "transition"),
         handler,
-        args=(req("key"), Arg("to", required=True, choices=entity.statuses)),
+        args=(
+            req("key"),
+            Arg(
+                "to",
+                required=True,
+                choices=tuple(s for s in entity.statuses if s not in entity.guarded_transitions),
+            ),
+        ),
         permission=entity.create_permission,
         mutation=True,
         help=f"move {entity.name} record to a new status",
