@@ -7,6 +7,8 @@ or reaching a domain-owned status through generic transition.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 from tests.conftest import Cli
 
@@ -74,3 +76,14 @@ def test_domain_paths_still_set_guarded_values(factory: Cli) -> None:
     paid = factory.ok("invoice pay", key="INV-1", amount="100.00")
     assert paid["status"] == "paid"
     assert paid["paid_cents"] == 10000
+
+
+def test_database_error_is_typed_envelope_not_traceback(tmp_path: Path) -> None:
+    # A directory where the database file should be forces sqlite3 to
+    # raise OperationalError at connect time.
+    broken = Cli(tmp_path)
+    code, payload, stderr = broken.run("health")
+    assert code == 2
+    assert isinstance(payload, dict)
+    assert payload["error"] == "db_error"
+    assert "Traceback" not in stderr
