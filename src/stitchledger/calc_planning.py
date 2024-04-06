@@ -6,23 +6,16 @@ import math
 from decimal import ROUND_CEILING, Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, Values, d, grouped, i, pct
+from stitchledger.engine import Calc, Values, d, grouped, i, pct, positive
 from stitchledger.errors import unusable
 
 C = grouped("planning")
 
 
-def _positive(values: Values, name: str) -> Decimal:
-    value = d(values, name)
-    if value <= 0:
-        raise unusable("out_of_range", f"{name} must be positive", field=name)
-    return value
-
-
 def capacity_load(values: Values) -> dict[str, object]:
     """Booked standard minutes against available line minutes."""
     booked = d(values, "booked_minutes")
-    available = _positive(values, "available_minutes")
+    available = positive(values, "available_minutes")
     load = pct(booked, available)
     return {
         "load_pct": load,
@@ -34,9 +27,9 @@ def capacity_load(values: Values) -> dict[str, object]:
 def production_days(values: Values) -> dict[str, object]:
     """Working days to sew an order on one line at planned efficiency."""
     qty = Decimal(i(values, "quantity"))
-    smv = _positive(values, "smv_minutes")
+    smv = positive(values, "smv_minutes")
     operators = Decimal(i(values, "operators"))
-    minutes = _positive(values, "shift_minutes")
+    minutes = positive(values, "shift_minutes")
     efficiency = Decimal(i(values, "efficiency_bp")) / 10_000
     if operators <= 0 or efficiency <= 0:
         raise unusable("out_of_range", "operators and efficiency must be positive")
@@ -84,12 +77,12 @@ def carton_count(values: Values) -> dict[str, object]:
 
 def carton_volume(values: Values) -> dict[str, object]:
     """Cubic metres and volumetric weight for a carton consignment."""
-    length = _positive(values, "length_cm")
-    width = _positive(values, "width_cm")
-    height = _positive(values, "height_cm")
+    length = positive(values, "length_cm")
+    width = positive(values, "width_cm")
+    height = positive(values, "height_cm")
     cartons = Decimal(i(values, "cartons"))
     cbm_each = length * width * height / Decimal(1_000_000)
-    divisor = _positive(values, "volumetric_divisor")
+    divisor = positive(values, "volumetric_divisor")
     volumetric_kg = length * width * height / divisor * cartons
     actual_kg = d(values, "actual_weight_kg")
     return {
@@ -103,7 +96,7 @@ def carton_volume(values: Values) -> dict[str, object]:
 def container_fill(values: Values) -> dict[str, object]:
     """Containers and fill rate."""
     cbm = d(values, "total_cbm")
-    capacity = _positive(values, "container_cbm")
+    capacity = positive(values, "container_cbm")
     containers = (cbm / capacity).to_integral_value(rounding=ROUND_CEILING)
     return {
         "containers": int(containers),
@@ -160,7 +153,7 @@ def eoq(values: Values) -> dict[str, object]:
 
 def learning_curve(values: Values) -> dict[str, object]:
     """Unit time after cumulative output doubles at a learning rate."""
-    first = _positive(values, "first_unit_minutes")
+    first = positive(values, "first_unit_minutes")
     units = i(values, "cumulative_units")
     rate = float(d(values, "learning_rate_pct")) / 100
     if units <= 0 or not 0 < rate <= 1:
@@ -205,7 +198,7 @@ def forecast(values: Values) -> dict[str, object]:
 def seasonality(values: Values) -> dict[str, object]:
     """Seasonal demand index."""
     month = d(values, "month_demand")
-    average = _positive(values, "average_month_demand")
+    average = positive(values, "average_month_demand")
     index = month / average
     return {
         "seasonality_index": v.quantize(index, "0.0001"),
