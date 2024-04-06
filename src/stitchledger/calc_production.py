@@ -5,23 +5,16 @@ from __future__ import annotations
 from decimal import ROUND_CEILING, Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, Values, d, grouped, i, pct
+from stitchledger.engine import Calc, Values, d, grouped, i, pct, positive
 from stitchledger.errors import unusable
 
 C = grouped("production")
 
 
-def _positive(values: Values, name: str) -> Decimal:
-    value = d(values, name)
-    if value <= 0:
-        raise unusable("out_of_range", f"{name} must be positive", field=name)
-    return value
-
-
 def smv_from_observed(values: Values) -> dict[str, object]:
     """Standard minute value from observed time, rating and allowances."""
-    observed = _positive(values, "observed_minutes")
-    rating = _positive(values, "rating_pct")
+    observed = positive(values, "observed_minutes")
+    rating = positive(values, "rating_pct")
     allowance = d(values, "allowance_pct")
     basic = observed * rating / 100
     smv = basic * (1 + allowance / 100)
@@ -31,8 +24,8 @@ def smv_from_observed(values: Values) -> dict[str, object]:
 def line_capacity(values: Values) -> dict[str, object]:
     """Pieces per shift a line can sew at a target efficiency."""
     operators = i(values, "operators")
-    minutes = _positive(values, "shift_minutes")
-    smv = _positive(values, "smv_minutes")
+    minutes = positive(values, "shift_minutes")
+    smv = positive(values, "smv_minutes")
     efficiency = Decimal(i(values, "efficiency_bp")) / 10_000
     if operators <= 0:
         raise unusable("out_of_range", "operators must be positive", field="operators")
@@ -47,8 +40,8 @@ def line_capacity(values: Values) -> dict[str, object]:
 def efficiency(values: Values) -> dict[str, object]:
     """Earned minutes over attended minutes, as a percentage."""
     produced = Decimal(i(values, "produced"))
-    smv = _positive(values, "smv_minutes")
-    attended = _positive(values, "attended_minutes")
+    smv = positive(values, "smv_minutes")
+    attended = positive(values, "attended_minutes")
     earned = produced * smv
     return {"earned_minutes": v.quantize(earned), "efficiency_pct": pct(earned, attended)}
 
@@ -56,8 +49,8 @@ def efficiency(values: Values) -> dict[str, object]:
 def operators_required(values: Values) -> dict[str, object]:
     """Headcount to hit a daily target at planned efficiency (rounded up)."""
     target = Decimal(i(values, "target_pieces"))
-    smv = _positive(values, "smv_minutes")
-    minutes = _positive(values, "shift_minutes")
+    smv = positive(values, "smv_minutes")
+    minutes = positive(values, "shift_minutes")
     efficiency = Decimal(i(values, "efficiency_bp")) / 10_000
     if efficiency <= 0:
         raise unusable("out_of_range", "efficiency_bp must be positive", field="efficiency_bp")
@@ -70,7 +63,7 @@ def operators_required(values: Values) -> dict[str, object]:
 
 def pitch_time(values: Values) -> dict[str, object]:
     """Seconds between finished pieces when the line is balanced."""
-    smv = _positive(values, "smv_minutes")
+    smv = positive(values, "smv_minutes")
     operators = i(values, "operators")
     if operators <= 0:
         raise unusable("out_of_range", "operators must be positive", field="operators")
@@ -80,8 +73,8 @@ def pitch_time(values: Values) -> dict[str, object]:
 
 def bottleneck(values: Values) -> dict[str, object]:
     """Slowest operation pace versus pitch: how many operators it needs."""
-    op_smv = _positive(values, "operation_smv")
-    pitch = _positive(values, "pitch_seconds")
+    op_smv = positive(values, "operation_smv")
+    pitch = positive(values, "pitch_seconds")
     needed = op_smv * 60 / pitch
     return {
         "operators_exact": v.quantize(needed, "0.0001"),
@@ -109,9 +102,9 @@ def dhu(values: Values) -> dict[str, object]:
 def fabric_required(values: Values) -> dict[str, object]:
     """Metres to order: consumption per garment plus wastage, whole rolls."""
     qty = Decimal(i(values, "quantity"))
-    consumption = _positive(values, "consumption_m")
+    consumption = positive(values, "consumption_m")
     wastage = Decimal(i(values, "wastage_bp")) / 10_000
-    roll = _positive(values, "roll_length_m")
+    roll = positive(values, "roll_length_m")
     net = qty * consumption
     gross = net * (1 + wastage)
     rolls = (gross / roll).to_integral_value(rounding=ROUND_CEILING)
@@ -125,8 +118,8 @@ def fabric_required(values: Values) -> dict[str, object]:
 
 def marker_efficiency(values: Values) -> dict[str, object]:
     """Pattern area over marker area; waste is the complement."""
-    pattern = _positive(values, "pattern_area_m2")
-    marker = _positive(values, "marker_area_m2")
+    pattern = positive(values, "pattern_area_m2")
+    marker = positive(values, "marker_area_m2")
     if pattern > marker:
         raise unusable("out_of_range", "pattern area cannot exceed marker area")
     eff = pct(pattern, marker)
@@ -150,8 +143,8 @@ def lay_quantity(values: Values) -> dict[str, object]:
 def four_point(values: Values) -> dict[str, object]:
     """Four-point inspection score per 100 square yards of fabric."""
     points = Decimal(i(values, "points"))
-    length_yd = _positive(values, "length_yards")
-    width_in = _positive(values, "width_inches")
+    length_yd = positive(values, "length_yards")
+    width_in = positive(values, "width_inches")
     score = points * 3600 / (length_yd * width_in)
     limit = d(values, "limit_points")
     return {
@@ -163,9 +156,9 @@ def four_point(values: Values) -> dict[str, object]:
 
 def shrinkage(values: Values) -> dict[str, object]:
     """Dimensional change after washing, signed percent per direction."""
-    before_l = _positive(values, "before_length_cm")
+    before_l = positive(values, "before_length_cm")
     after_l = d(values, "after_length_cm")
-    before_w = _positive(values, "before_width_cm")
+    before_w = positive(values, "before_width_cm")
     after_w = d(values, "after_width_cm")
     return {
         "length_change_pct": v.quantize((after_l - before_l) * 100 / before_l),
@@ -175,9 +168,9 @@ def shrinkage(values: Values) -> dict[str, object]:
 
 def gsm_check(values: Values) -> dict[str, object]:
     """Fabric weight from a cut swatch, against its specification band."""
-    grams = _positive(values, "swatch_grams")
-    area_cm2 = _positive(values, "swatch_area_cm2")
-    spec = _positive(values, "spec_gsm")
+    grams = positive(values, "swatch_grams")
+    area_cm2 = positive(values, "swatch_area_cm2")
+    spec = positive(values, "spec_gsm")
     tolerance = Decimal(i(values, "tolerance_bp")) / 10_000
     gsm = grams * 10_000 / area_cm2
     low, high = spec * (1 - tolerance), spec * (1 + tolerance)
@@ -192,7 +185,7 @@ def gsm_check(values: Values) -> dict[str, object]:
 def bundle_wip_days(values: Values) -> dict[str, object]:
     """Days of work in progress sitting between cutting and packing."""
     wip = Decimal(i(values, "wip_pieces"))
-    daily = _positive(values, "daily_output")
+    daily = positive(values, "daily_output")
     return {"wip_days": v.quantize(wip / daily), "wip_pieces": int(wip)}
 
 
@@ -200,7 +193,7 @@ def overtime_cost(values: Values) -> dict[str, object]:
     """Overtime premium over base pay for a line and period."""
     hours = d(values, "overtime_hours")
     rate = Decimal(i(values, "hourly_rate_cents"))
-    multiplier = _positive(values, "multiplier")
+    multiplier = positive(values, "multiplier")
     operators = Decimal(i(values, "operators"))
     total = hours * rate * multiplier * operators
     premium = hours * rate * (multiplier - 1) * operators
@@ -230,7 +223,7 @@ def cut_to_ship(values: Values) -> dict[str, object]:
 def remnant_usable(values: Values) -> dict[str, object]:
     """Whether a fabric remnant can still cut whole garments."""
     remnant = d(values, "remnant_m")
-    consumption = _positive(values, "consumption_m")
+    consumption = positive(values, "consumption_m")
     min_piece = d(values, "min_piece_m")
     garments = int((remnant / consumption).to_integral_value(rounding="ROUND_FLOOR"))
     leftover = remnant - garments * consumption
@@ -243,11 +236,11 @@ def remnant_usable(values: Values) -> dict[str, object]:
 
 def thread_consumption(values: Values) -> dict[str, object]:
     """Thread metres per garment from seam length and stitch density."""
-    seam_m = _positive(values, "seam_length_m")
-    ratio_factor = _positive(values, "thread_ratio")
+    seam_m = positive(values, "seam_length_m")
+    ratio_factor = positive(values, "thread_ratio")
     qty = Decimal(i(values, "quantity"))
     per_garment = seam_m * ratio_factor
-    cones = (per_garment * qty / _positive(values, "cone_metres")).to_integral_value(
+    cones = (per_garment * qty / positive(values, "cone_metres")).to_integral_value(
         rounding=ROUND_CEILING
     )
     return {

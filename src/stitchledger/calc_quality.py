@@ -61,11 +61,8 @@ def aql_plan(lot_size: int, aql: str) -> dict[str, object]:
     for ceiling, letter, sample in AQL_LOTS:
         if lot_size <= ceiling:
             sample = min(sample, lot_size)
-            accept = (
-                AQL_ACCEPT[sample if sample in AQL_ACCEPT else 1250][aql]
-                if sample in AQL_ACCEPT
-                else AQL_ACCEPT[1250][aql]
-            )
+            # Samples above the table reuse the largest row's accept number.
+            accept = AQL_ACCEPT.get(sample, AQL_ACCEPT[1250])[aql]
             accept = min(accept, sample)
             return {
                 "code_letter": letter,
