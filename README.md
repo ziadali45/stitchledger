@@ -18,6 +18,10 @@ and local regulatory validation remains the factory's responsibility.
 
 ## Quick start
 
+Requires Python 3.10 or newer on Linux, macOS or Windows (CI tests
+3.10/3.11/3.12 on all three), or Docker: `docker compose up` builds from
+the locked dependencies and stores the database on a named volume.
+
 ```bash
 uv sync --locked
 uv run stitchledger --db factory.db init --actor-name amina --name Amina --factory-name "Example Factory"
