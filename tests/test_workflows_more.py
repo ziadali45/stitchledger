@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from tests.conftest import Cli, inspect_roll_ok
+from tests.conftest import Cli, accept_final, inspect_roll_ok, pack
 
 
 def test_cut_plan_lifecycle_and_bundle_short(factory: Cli) -> None:
@@ -47,17 +47,8 @@ def test_shipment_and_carton_transition_guards(factory: Cli) -> None:
         quantity=10,
     )
     assert blocked["error"] == "aql_reject"
-    factory.ok(
-        "carton create", code="CTN-1", po_id="PO-1", colour="navy", size_mix="M", quantity=10
-    )
-    factory.ok("inspection create", code="INS-F", po_id="PO-1", kind="final", lot_size=1000)
-    factory.ok(
-        "inspection result",
-        key="INS-F",
-        defects_found=0,
-        inspector="Nadia",
-        inspected_date="2026-03-28",
-    )
+    pack(factory, 10)
+    accept_final(factory)
     factory.ok(
         "shipment create",
         code="SHP-1",
