@@ -158,4 +158,4 @@ def test_calc_param_kinds_money_and_bp(cli: Cli) -> None:
     bad_money = cli.refused(
         "calc run", name="margin", params="price_cents=10.5,cost_cents=100", actor=None, expect=2
     )
-    assert bad_money["exit_code"] if "exit_code" in bad_money else bad_money["error"]
+    assert bad_money["error"] == "bad_integer"

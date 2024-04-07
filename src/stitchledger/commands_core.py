@@ -130,11 +130,7 @@ def _backup_create(ctx: Context, values: dict[str, object]) -> Payload:
     tmp = target.with_suffix(target.suffix + ".tmp")
     if tmp.exists():
         tmp.unlink()
-    dest = sqlite3.connect(str(tmp))
-    try:
-        session._conn.backup(dest)
-    finally:
-        dest.close()
+    session.backup_to(tmp)
     os.chmod(tmp, 0o600)
     os.replace(tmp, target)
     os.chmod(target, 0o600)
