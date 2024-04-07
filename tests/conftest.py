@@ -175,3 +175,81 @@ def inspect_roll_ok(cli: Cli, code: str = "R-1", metres: str = "1500") -> dict:
         length_yards="1640",
         width_inches="71",
     )
+
+
+# Shared seed helpers: one home for the arrange steps several areas need,
+# instead of a copy per test module.
+def reserve(cli: Cli, code: str, metres: str) -> dict:
+    return cli.ok("reservation create", code=code, po_id="PO-1", roll_id="R-1", metres=metres)
+
+
+def open_final(cli: Cli, code: str, lot: int = 1000, aql: str = "2.5") -> dict:
+    return cli.ok(
+        "inspection create", code=code, po_id="PO-1", kind="final", lot_size=str(lot), aql=aql
+    )
+
+
+def close(cli: Cli, code: str, defects: int, date: str = "2026-03-20") -> dict:
+    return cli.ok(
+        "inspection result",
+        key=code,
+        defects_found=str(defects),
+        inspector="Nadia",
+        inspected_date=date,
+    )
+
+
+def accept_final(cli: Cli, code: str = "INS-F") -> None:
+    open_final(cli, code)
+    close(cli, code, 3, date="2026-03-28")
+
+
+def make_invoice(cli: Cli, code: str = "INV-1", amount: str = "6250.00") -> dict:
+    return cli.ok(
+        "invoice create",
+        code=code,
+        buyer_id="B-01",
+        po_id="PO-1",
+        amount_cents=amount,
+        issued_date="2026-04-05",
+        due_date="2026-05-20",
+    )
+
+
+def pack(cli: Cli, quantity: int = 1000) -> None:
+    cli.ok(
+        "carton create",
+        code="CTN-1",
+        po_id="PO-1",
+        colour="navy",
+        size_mix="S:M:L 1:2:1",
+        quantity=quantity,
+        gross_weight_kg="420",
+    )
+
+
+def ship(cli: Cli, code: str = "SHP-1", quantity: int = 1000) -> dict:
+    return cli.ok(
+        "shipment create",
+        code=code,
+        po_id="PO-1",
+        ship_date="2026-04-01",
+        method="sea",
+        quantity=quantity,
+        tracking_ref="MSKU-123",
+    )
+
+
+def make_bundle(cli: Cli, code: str = "BND-1", quantity: int = 50) -> dict:
+    cli.ok(
+        "cut-plan create",
+        code="CP-1",
+        po_id="PO-1",
+        marker_length_m="6.5",
+        plies=80,
+        efficiency_bp=8200,
+        planned_qty=1000,
+    )
+    return cli.ok(
+        "bundle create", code=code, cut_plan_id="CP-1", colour="navy", size="M", quantity=quantity
+    )
