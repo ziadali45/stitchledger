@@ -110,6 +110,15 @@ class Session:
     ) -> None:
         self.close()
 
+    def backup_to(self, target: Path) -> None:
+        """Copy the live database to ``target`` via the SQLite backup API."""
+        self._require_open()
+        dest = sqlite3.connect(str(target))
+        try:
+            self._conn.backup(dest)
+        finally:
+            dest.close()
+
     def close(self) -> None:
         if not self._closed:
             self._closed = True
