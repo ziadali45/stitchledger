@@ -95,9 +95,15 @@ class Field:
 
     @classmethod
     def decimal(
-        cls, name: str, *, required: bool = True, default: object = None, high: str = "1000000"
+        cls,
+        name: str,
+        *,
+        required: bool = True,
+        default: object = None,
+        low: str = "0",
+        high: str = "1000000",
     ) -> Field:
-        return cls(name, "decimal", required=required, default=default, high=high)
+        return cls(name, "decimal", required=required, default=default, low=low, high=high)
 
     @classmethod
     def day(cls, name: str, *, required: bool = True, default: object = None) -> Field:
