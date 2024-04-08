@@ -46,7 +46,7 @@ def test_create_migrate_permissions_and_audit(tmp_path: Path) -> None:
     with Session.connect(path, create=True) as session:
         assert session.migrate() == 2
         assert session.migrate() == 2  # idempotent
-        assert session.schema_version() == 1
+        assert session.schema_version() == 2
         row_id = session.insert(
             "buyers",
             {"code": "B-1", "name": "Buyer", "created_at": now_iso()},
