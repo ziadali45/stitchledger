@@ -50,7 +50,7 @@ def coerce_field(session: Session, spec_field: Field, value: object) -> Value:
             return v.require_range(value, name, 0, 100_000_000_00)
         return v.money_range(value, name, allow_zero=True)
     if kind == "decimal":
-        return str(v.decimal_range(value, name, "0", spec_field.high, allow_zero=True))
+        return str(v.decimal_range(value, name, spec_field.low, spec_field.high, allow_zero=True))
     if kind == "date":
         return v.parse_date(value, name).isoformat()
     if kind == "choice":
