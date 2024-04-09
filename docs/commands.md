@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 197
+Leaf commands: 200
 
 ## actor
 
@@ -337,6 +337,8 @@ Leaf commands: 197
   open orders due soon or overdue. Permission: read.
 - `stitchledger purchase-order list --status VALUE --search VALUE --limit VALUE --offset VALUE`
   list purchase-order records. Permission: read.
+- `stitchledger purchase-order matrix-allocate --key VALUE* --colour VALUE* --ratios VALUE* --replace`
+  allocate PO quantity to sizes by ratio, exact total. Permission: write; mutation.
 - `stitchledger purchase-order matrix-check --key VALUE*`
   size matrix versus PO quantity. Permission: read.
 - `stitchledger purchase-order reconciliation --key VALUE*`
@@ -447,10 +449,14 @@ Leaf commands: 197
 
 - `stitchledger style bulletin --key VALUE*`
   operation bulletin SMV versus header. Permission: read.
+- `stitchledger style consumption-by-size --key VALUE* --base-size VALUE --base-consumption VALUE*`
+  fabric consumption scaled by chest grading. Permission: read.
 - `stitchledger style cost --key VALUE* --labour-rate-cents-per-minute VALUE* --overhead-bp VALUE`
   BOM plus labour style cost rollup. Permission: finance.
 - `stitchledger style create --code VALUE* --name VALUE* --category VALUE --smv-minutes VALUE* --target-cost-cents VALUE`
   create style record. Permission: write; mutation.
+- `stitchledger style grade-chart --key VALUE* --base-size VALUE`
+  graded measurement chart with drift verdict. Permission: read.
 - `stitchledger style list --status VALUE --search VALUE --limit VALUE --offset VALUE`
   list style records. Permission: read.
 - `stitchledger style show --key VALUE*`

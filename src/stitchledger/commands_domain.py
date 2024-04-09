@@ -13,6 +13,7 @@ from stitchledger.domain_fabric import (
     roll_position,
 )
 from stitchledger.domain_finance import buyer_exposure, invoice_ageing, pay_invoice
+from stitchledger.domain_grading import allocate_matrix, consumption_by_size, grade_chart
 from stitchledger.domain_orders import (
     generate_tna,
     late_risk,
@@ -164,6 +165,31 @@ def _buyer_exposure(ctx: Context, values: dict[str, object]) -> Payload:
     return buyer_exposure(ctx.db(), _ref(ctx, "buyers", values))
 
 
+def _grade_chart(ctx: Context, values: dict[str, object]) -> tuple[Payload, int]:
+    result = grade_chart(ctx.db(), _ref(ctx, "styles", values), base_size=str(values["base_size"]))
+    return result, 1 if result["verdict"] == "drift" else 0
+
+
+def _consumption_by_size(ctx: Context, values: dict[str, object]) -> Payload:
+    return consumption_by_size(
+        ctx.db(),
+        _ref(ctx, "styles", values),
+        base_size=str(values["base_size"]),
+        base_consumption=values["base_consumption"],
+    )
+
+
+def _matrix_allocate(ctx: Context, values: dict[str, object]) -> Payload:
+    return allocate_matrix(
+        ctx.db(),
+        _ref(ctx, "purchase_orders", values),
+        colour=str(values["colour"]),
+        ratio_spec=str(values["ratios"]),
+        actor=ctx.actor,
+        replace=bool(values["replace"]),
+    )
+
+
 KEY = Arg("key", required=True, help="id or code")
 AS_OF = Arg("as_of", default="", help="ISO date, default today")
 
@@ -257,6 +283,24 @@ def domain_commands() -> list[Command]:
             (KEY, Arg("amount", required=True, help="USD amount, e.g. 120.50")),
             mutation=True,
             help="record an invoice payment",
+        ),
+        query(
+            "style grade-chart",
+            _grade_chart,
+            (KEY, opt("base_size", "M")),
+            help="graded measurement chart with drift verdict",
+        ),
+        query(
+            "style consumption-by-size",
+            _consumption_by_size,
+            (KEY, opt("base_size", "M"), req("base_consumption")),
+            help="fabric consumption scaled by chest grading",
+        ),
+        write(
+            "purchase-order matrix-allocate",
+            _matrix_allocate,
+            (KEY, req("colour"), req("ratios"), Arg("replace", kind="bool")),
+            help="allocate PO quantity to sizes by ratio, exact total",
         ),
         finance("invoice ageing", _invoice_ageing, (AS_OF,), help="receivables ageing buckets"),
         finance(
