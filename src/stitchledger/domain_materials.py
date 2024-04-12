@@ -227,8 +227,9 @@ def return_remnant(
         )
 
 
-def remnant_stock(session: Session, *, colour: str = "") -> dict[str, object]:
+def remnant_stock(session: Session, *, colour: str | None = "") -> dict[str, object]:
     """Available remnant metres by colour and shade lot."""
+    colour = colour or ""
     rows = session.fetchall(
         "SELECT colour, shade_lot, metres FROM remnants"
         " WHERE status = 'available' AND (? = '' OR colour = ?) ORDER BY colour, shade_lot",
