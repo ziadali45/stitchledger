@@ -7,7 +7,7 @@ from decimal import Decimal
 import pytest
 from tests.conftest import Cli, inspect_roll_ok, reserve
 
-from stitchledger.domain_materials import test_verdict
+from stitchledger.domain_materials import test_verdict as verdict_of
 
 
 @pytest.mark.parametrize(
@@ -24,7 +24,7 @@ from stitchledger.domain_materials import test_verdict
     ],
 )
 def test_verdict_rules(kind: str, result: str, limit: str, expected: str) -> None:
-    assert test_verdict(kind, Decimal(result), Decimal(limit)) == expected
+    assert verdict_of(kind, Decimal(result), Decimal(limit)) == expected
 
 
 def make_test(factory: Cli, code: str, kind: str, result: str, limit: str) -> dict:
