@@ -14,6 +14,13 @@ from stitchledger.domain_fabric import (
 )
 from stitchledger.domain_finance import buyer_exposure, invoice_ageing, pay_invoice
 from stitchledger.domain_grading import allocate_matrix, consumption_by_size, grade_chart
+from stitchledger.domain_materials import (
+    close_fabric_test,
+    remnant_stock,
+    return_remnant,
+    roll_test_summary,
+    shade_allocation,
+)
 from stitchledger.domain_orders import (
     generate_tna,
     late_risk,
@@ -190,6 +197,36 @@ def _matrix_allocate(ctx: Context, values: dict[str, object]) -> Payload:
     )
 
 
+def _fabric_test_verdict(ctx: Context, values: dict[str, object]) -> Payload:
+    return close_fabric_test(ctx.db(), values["key"], actor=ctx.actor)
+
+
+def _roll_tests(ctx: Context, values: dict[str, object]) -> tuple[Payload, int]:
+    result = roll_test_summary(ctx.db(), _ref(ctx, "fabric_rolls", values))
+    return result, 1 if result["verdict"] == "fail" else 0
+
+
+def _shade_plan(ctx: Context, values: dict[str, object]) -> tuple[Payload, int]:
+    result = shade_allocation(
+        ctx.db(),
+        fabric_code=str(values["fabric_code"]),
+        colour=str(values["colour"]),
+        required_m=values["required_m"],
+        allow_mixed_shade=bool(values["allow_mixed_shade"]),
+    )
+    return result, 0 if result["verdict"] == "covered" else 1
+
+
+def _remnant_return(ctx: Context, values: dict[str, object]) -> Payload:
+    return return_remnant(
+        ctx.db(), values["key"], code=str(values["code"]), metres=values["metres"], actor=ctx.actor
+    )
+
+
+def _remnant_stock(ctx: Context, values: dict[str, object]) -> Payload:
+    return remnant_stock(ctx.db(), colour=str(values.get("colour") or ""))
+
+
 KEY = Arg("key", required=True, help="id or code")
 AS_OF = Arg("as_of", default="", help="ISO date, default today")
 
@@ -301,6 +338,41 @@ def domain_commands() -> list[Command]:
             _matrix_allocate,
             (KEY, req("colour"), req("ratios"), Arg("replace", kind="bool")),
             help="allocate PO quantity to sizes by ratio, exact total",
+        ),
+        fabric(
+            "fabric-test verdict",
+            _fabric_test_verdict,
+            (KEY,),
+            help="close a fabric test with its derived verdict",
+        ),
+        query(
+            "fabric-roll tests",
+            _roll_tests,
+            (KEY,),
+            help="latest closed test verdict per kind for a roll",
+        ),
+        query(
+            "fabric shade-plan",
+            _shade_plan,
+            (
+                req("fabric_code"),
+                req("colour"),
+                req("required_m"),
+                Arg("allow_mixed_shade", kind="bool"),
+            ),
+            help="plan roll coverage by shade lot without mixing shades",
+        ),
+        fabric(
+            "remnant return",
+            _remnant_return,
+            (KEY, req("code"), req("metres")),
+            help="return cut remnants from an issued roll to stock",
+        ),
+        query(
+            "remnant stock",
+            _remnant_stock,
+            (opt("colour"),),
+            help="available remnant metres by colour and shade lot",
         ),
         finance("invoice ageing", _invoice_ageing, (AS_OF,), help="receivables ageing buckets"),
         finance(

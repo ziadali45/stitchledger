@@ -73,7 +73,7 @@ def test_context_without_session_refuses_db() -> None:
 
 def test_command_table_invariants() -> None:
     commands = all_commands()
-    assert len(commands) == 200
+    assert len(commands) == 205
     for command in commands:
         assert command.path
         assert command.help, command.name
@@ -92,7 +92,7 @@ def test_command_table_invariants() -> None:
         if command.mutation:
             assert command.permission != "read", command.name
     mutations = [c for c in commands if c.mutation]
-    assert len(mutations) == 105
+    assert len(mutations) == 107
     actorless = {c.name for c in commands if not c.needs_actor}
     assert actorless == {"init", "health", "metrics", "version", "calc list", "calc run"}
     dbless = {c.name for c in commands if not c.needs_db}
@@ -101,11 +101,11 @@ def test_command_table_invariants() -> None:
     for command in commands:
         by_permission[command.permission] = by_permission.get(command.permission, 0) + 1
     assert by_permission == {
-        "read": 87,
+        "read": 90,
         "write": 28,
         "production": 21,
         "quality": 23,
-        "fabric": 18,
+        "fabric": 20,
         "admin": 11,
         "finance": 12,
     }
