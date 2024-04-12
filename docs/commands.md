@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 200
+Leaf commands: 205
 
 ## actor
 
@@ -179,6 +179,10 @@ Leaf commands: 200
   show one defect-record record. Permission: read.
 - `stitchledger defect-record update --key VALUE* --inspection-id VALUE --defect-code VALUE --category VALUE --count VALUE --severity VALUE`
   update defect-record record. Permission: quality; mutation.
+## fabric
+
+- `stitchledger fabric shade-plan --fabric-code VALUE* --colour VALUE* --required-m VALUE* --allow-mixed-shade`
+  plan roll coverage by shade lot without mixing shades. Permission: read.
 ## fabric-roll
 
 - `stitchledger fabric-roll create --code VALUE* --fabric-code VALUE* --colour VALUE* --shade-lot VALUE --width-cm VALUE* --gsm VALUE* --length-m VALUE* --supplier VALUE --received-date VALUE`
@@ -191,6 +195,8 @@ Leaf commands: 200
   inspected, held, issued and free metres. Permission: read.
 - `stitchledger fabric-roll show --key VALUE*`
   show one fabric-roll record. Permission: read.
+- `stitchledger fabric-roll tests --key VALUE*`
+  latest closed test verdict per kind for a roll. Permission: read.
 - `stitchledger fabric-roll transition --key VALUE* --to VALUE*`
   move fabric-roll record to a new status. Permission: fabric; mutation.
 - `stitchledger fabric-roll update --key VALUE* --fabric-code VALUE --colour VALUE --shade-lot VALUE --width-cm VALUE --gsm VALUE --length-m VALUE --supplier VALUE --received-date VALUE`
@@ -207,6 +213,8 @@ Leaf commands: 200
   move fabric-test record to a new status. Permission: fabric; mutation.
 - `stitchledger fabric-test update --key VALUE* --roll-id VALUE --kind VALUE --result-value VALUE --limit-value VALUE --unit VALUE`
   update fabric-test record. Permission: fabric; mutation.
+- `stitchledger fabric-test verdict --key VALUE*`
+  close a fabric test with its derived verdict. Permission: fabric; mutation.
 ## finishing-entry
 
 - `stitchledger finishing-entry create --code VALUE* --po-id VALUE* --process VALUE --quantity VALUE* --defects VALUE --entry-date VALUE*`
@@ -361,8 +369,12 @@ Leaf commands: 200
   create remnant record. Permission: fabric; mutation.
 - `stitchledger remnant list --status VALUE --search VALUE --limit VALUE --offset VALUE`
   list remnant records. Permission: read.
+- `stitchledger remnant return --key VALUE* --code VALUE* --metres VALUE*`
+  return cut remnants from an issued roll to stock. Permission: fabric; mutation.
 - `stitchledger remnant show --key VALUE*`
   show one remnant record. Permission: read.
+- `stitchledger remnant stock --colour VALUE`
+  available remnant metres by colour and shade lot. Permission: read.
 - `stitchledger remnant transition --key VALUE* --to VALUE*`
   move remnant record to a new status. Permission: fabric; mutation.
 - `stitchledger remnant update --key VALUE* --roll-id VALUE --metres VALUE --colour VALUE --shade-lot VALUE`
