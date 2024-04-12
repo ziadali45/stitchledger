@@ -192,13 +192,15 @@ def return_remnant(
         raise refused("bad_remnant", "remnant metres must be positive")
     with session.transaction():
         roll = get_record(session, entity("fabric-roll"), roll_key)
-        if roll["status"] not in {"issued", "reserved", "exhausted"}:
-            raise refused(
-                "roll_not_issued",
-                f"fabric-roll {roll['code']} is {roll['status']}; remnants come from issued rolls",
-            )
         position = roll_position(session, row_int(roll, "id"))
         issued = row_decimal(position, "issued_m")
+        if issued <= 0:
+            # Eligibility is issued metres, not current status: a partial
+            # issue returns the roll to inspected while cutting holds fabric.
+            raise refused(
+                "roll_not_issued",
+                f"fabric-roll {roll['code']} has no issued metres; remnants come from cutting",
+            )
         existing = session.fetchall(
             "SELECT metres FROM remnants WHERE roll_id = ? AND status != 'scrapped'",
             (row_int(roll, "id"),),
