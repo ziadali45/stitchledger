@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import date
 
 from stitchledger import validate as v
@@ -58,44 +59,34 @@ def _as_of(values: dict[str, object]) -> date:
     return v.parse_date(values.get("as_of") or date.today().isoformat(), "as_of")
 
 
-def _fabric_inspect(ctx: Context, values: dict[str, object]) -> Payload:
-    return inspect_roll(
-        ctx.db(),
-        values["key"],
-        inspected_m=values["inspected_m"],
-        points=values["points"],
-        length_yards=values["length_yards"],
-        width_inches=values["width_inches"],
-        actor=ctx.actor,
-    )
+def _adapt(
+    fn: Callable[..., Payload],
+    *,
+    table: str = "",
+    actor: bool = False,
+    fields: tuple[str, ...] = (),
+    date_field: str = "",
+    negative: Callable[[Payload], bool] | None = None,
+) -> Callable[[Context, dict[str, object]], Payload | tuple[Payload, int]]:
+    """Bind a domain function to the CLI: session, optional resolved key,
+    declared value fields, actor and a negative-answer predicate. Domain
+    commands are rows over this adapter, not hand-shaped handler copies."""
 
+    def handler(ctx: Context, values: dict[str, object]) -> Payload | tuple[Payload, int]:
+        args: list[object] = [ctx.db()]
+        if table:
+            args.append(_ref(ctx, table, values))
+        elif "key" in values:
+            args.append(values["key"])
+        kwargs: dict[str, object] = {name: values[name] for name in fields}
+        if date_field:
+            kwargs[date_field] = _as_of(values)
+        if actor:
+            kwargs["actor"] = ctx.actor
+        result = fn(*args, **kwargs)
+        return (result, 1 if negative(result) else 0) if negative else result
 
-def _fabric_position(ctx: Context, values: dict[str, object]) -> Payload:
-    return roll_position(ctx.db(), _ref(ctx, "fabric_rolls", values))
-
-
-def _reservation_issue(ctx: Context, values: dict[str, object]) -> Payload:
-    return issue_reservation(ctx.db(), values["key"], actor=ctx.actor)
-
-
-def _reservation_release(ctx: Context, values: dict[str, object]) -> Payload:
-    return release_reservation(ctx.db(), values["key"], actor=ctx.actor)
-
-
-def _inspection_result(ctx: Context, values: dict[str, object]) -> Payload:
-    return record_result(
-        ctx.db(),
-        values["key"],
-        defects_found=values["defects_found"],
-        inspector=str(values["inspector"]),
-        inspected_date=values["inspected_date"],
-        actor=ctx.actor,
-    )
-
-
-def _po_matrix(ctx: Context, values: dict[str, object]) -> tuple[Payload, int]:
-    result = po_matrix_check(ctx.db(), _ref(ctx, "purchase_orders", values))
-    return result, 0 if result["balanced"] else 1
+    return handler
 
 
 def _style_cost(ctx: Context, values: dict[str, object]) -> Payload:
@@ -107,83 +98,10 @@ def _style_cost(ctx: Context, values: dict[str, object]) -> Payload:
     )
 
 
-def _style_bulletin(ctx: Context, values: dict[str, object]) -> Payload:
-    return operation_smv_total(ctx.db(), _ref(ctx, "styles", values))
-
-
-def _po_tna_generate(ctx: Context, values: dict[str, object]) -> Payload:
-    return generate_tna(
-        ctx.db(),
-        _ref(ctx, "purchase_orders", values),
-        weekend=str(values.get("weekend") or "sat,sun"),
-        actor=ctx.actor,
-    )
-
-
-def _po_tna_status(ctx: Context, values: dict[str, object]) -> tuple[Payload, int]:
-    result = tna_status(ctx.db(), _ref(ctx, "purchase_orders", values), as_of=_as_of(values))
-    return result, 1 if result["verdict"] == "late" else 0
-
-
-def _po_late_risk(ctx: Context, values: dict[str, object]) -> Payload:
-    return late_risk(ctx.db(), as_of=_as_of(values))
-
-
-def _bundle_move(ctx: Context, values: dict[str, object]) -> Payload:
-    return move_bundle(ctx.db(), values["key"], to_stage=str(values["to_stage"]), actor=ctx.actor)
-
-
-def _wip(ctx: Context, values: dict[str, object]) -> Payload:
-    return wip_by_stage(ctx.db())
-
-
-def _line_efficiency(ctx: Context, values: dict[str, object]) -> Payload:
-    return line_efficiency(ctx.db(), _ref(ctx, "sewing_lines", values), entry_date=_as_of(values))
-
-
-def _line_hourly(ctx: Context, values: dict[str, object]) -> Payload:
-    return hourly_profile(ctx.db(), _ref(ctx, "sewing_lines", values), entry_date=_as_of(values))
-
-
-def _po_reconciliation(ctx: Context, values: dict[str, object]) -> Payload:
-    return cut_reconciliation(ctx.db(), _ref(ctx, "purchase_orders", values))
-
-
-def _po_release_check(ctx: Context, values: dict[str, object]) -> tuple[Payload, int]:
-    result = shipment_release_check(ctx.db(), _ref(ctx, "purchase_orders", values))
-    return result, 0 if result["releasable"] else 1
-
-
 def _defect_pareto(ctx: Context, values: dict[str, object]) -> Payload:
     po_key = values.get("po")
     po_id = resolve_ref(ctx.db(), "purchase_orders", po_key, "po") if po_key else None
     return defect_pareto(ctx.db(), po_id)
-
-
-def _invoice_pay(ctx: Context, values: dict[str, object]) -> Payload:
-    return pay_invoice(ctx.db(), values["key"], amount=values["amount"], actor=ctx.actor)
-
-
-def _invoice_ageing(ctx: Context, values: dict[str, object]) -> Payload:
-    return invoice_ageing(ctx.db(), as_of=_as_of(values))
-
-
-def _buyer_exposure(ctx: Context, values: dict[str, object]) -> Payload:
-    return buyer_exposure(ctx.db(), _ref(ctx, "buyers", values))
-
-
-def _grade_chart(ctx: Context, values: dict[str, object]) -> tuple[Payload, int]:
-    result = grade_chart(ctx.db(), _ref(ctx, "styles", values), base_size=str(values["base_size"]))
-    return result, 1 if result["verdict"] == "drift" else 0
-
-
-def _consumption_by_size(ctx: Context, values: dict[str, object]) -> Payload:
-    return consumption_by_size(
-        ctx.db(),
-        _ref(ctx, "styles", values),
-        base_size=str(values["base_size"]),
-        base_consumption=values["base_consumption"],
-    )
 
 
 def _matrix_allocate(ctx: Context, values: dict[str, object]) -> Payload:
@@ -197,36 +115,6 @@ def _matrix_allocate(ctx: Context, values: dict[str, object]) -> Payload:
     )
 
 
-def _fabric_test_verdict(ctx: Context, values: dict[str, object]) -> Payload:
-    return close_fabric_test(ctx.db(), values["key"], actor=ctx.actor)
-
-
-def _roll_tests(ctx: Context, values: dict[str, object]) -> tuple[Payload, int]:
-    result = roll_test_summary(ctx.db(), _ref(ctx, "fabric_rolls", values))
-    return result, 1 if result["verdict"] == "fail" else 0
-
-
-def _shade_plan(ctx: Context, values: dict[str, object]) -> tuple[Payload, int]:
-    result = shade_allocation(
-        ctx.db(),
-        fabric_code=str(values["fabric_code"]),
-        colour=str(values["colour"]),
-        required_m=values["required_m"],
-        allow_mixed_shade=bool(values["allow_mixed_shade"]),
-    )
-    return result, 0 if result["verdict"] == "covered" else 1
-
-
-def _remnant_return(ctx: Context, values: dict[str, object]) -> Payload:
-    return return_remnant(
-        ctx.db(), values["key"], code=str(values["code"]), metres=values["metres"], actor=ctx.actor
-    )
-
-
-def _remnant_stock(ctx: Context, values: dict[str, object]) -> Payload:
-    return remnant_stock(ctx.db(), colour=str(values.get("colour") or ""))
-
-
 KEY = Arg("key", required=True, help="id or code")
 AS_OF = Arg("as_of", default="", help="ISO date, default today")
 
@@ -235,30 +123,45 @@ def domain_commands() -> list[Command]:
     return [
         fabric(
             "fabric-roll inspect",
-            _fabric_inspect,
+            _adapt(
+                inspect_roll,
+                actor=True,
+                fields=("inspected_m", "points", "length_yards", "width_inches"),
+            ),
             (KEY, req("inspected_m"), num("points"), req("length_yards"), req("width_inches")),
             help="inspect a roll (four-point verdict)",
         ),
         query(
             "fabric-roll position",
-            _fabric_position,
+            _adapt(roll_position, table="fabric_rolls"),
             (KEY,),
             help="inspected, held, issued and free metres",
         ),
         fabric(
-            "reservation issue", _reservation_issue, (KEY,), help="issue held fabric to cutting"
+            "reservation issue",
+            _adapt(issue_reservation, actor=True),
+            (KEY,),
+            help="issue held fabric to cutting",
         ),
         fabric(
-            "reservation release", _reservation_release, (KEY,), help="release a held reservation"
+            "reservation release",
+            _adapt(release_reservation, actor=True),
+            (KEY,),
+            help="release a held reservation",
         ),
         quality(
             "inspection result",
-            _inspection_result,
+            _adapt(
+                record_result, actor=True, fields=("defects_found", "inspector", "inspected_date")
+            ),
             (KEY, num("defects_found"), req("inspector"), req("inspected_date")),
             help="close inspection with AQL verdict",
         ),
         query(
-            "purchase-order matrix-check", _po_matrix, (KEY,), help="size matrix versus PO quantity"
+            "purchase-order matrix-check",
+            _adapt(po_matrix_check, table="purchase_orders", negative=lambda r: not r["balanced"]),
+            (KEY,),
+            help="size matrix versus PO quantity",
         ),
         finance(
             "style cost",
@@ -267,69 +170,91 @@ def domain_commands() -> list[Command]:
             help="BOM plus labour style cost rollup",
         ),
         query(
-            "style bulletin", _style_bulletin, (KEY,), help="operation bulletin SMV versus header"
+            "style bulletin",
+            _adapt(operation_smv_total, table="styles"),
+            (KEY,),
+            help="operation bulletin SMV versus header",
         ),
         write(
             "purchase-order tna-generate",
-            _po_tna_generate,
+            _adapt(generate_tna, table="purchase_orders", actor=True, fields=("weekend",)),
             (KEY, opt("weekend", "sat,sun")),
             help="generate TNA calendar from ship date",
         ),
         query(
             "purchase-order tna-status",
-            _po_tna_status,
+            _adapt(
+                tna_status,
+                table="purchase_orders",
+                date_field="as_of",
+                negative=lambda r: r["verdict"] == "late",
+            ),
             (KEY, AS_OF),
             help="TNA progress and overdue tasks",
         ),
         query(
             "purchase-order late-risk",
-            _po_late_risk,
+            _adapt(late_risk, date_field="as_of"),
             (AS_OF,),
             help="open orders due soon or overdue",
         ),
         production(
             "bundle move",
-            _bundle_move,
+            _adapt(move_bundle, actor=True, fields=("to_stage",)),
             (KEY, Arg("to_stage", required=True, choices=STAGES)),
             help="advance a bundle one stage",
         ),
-        query("bundle wip", _wip, help="work in progress by stage"),
+        query("bundle wip", _adapt(wip_by_stage), help="work in progress by stage"),
         query(
             "sewing-line efficiency",
-            _line_efficiency,
+            _adapt(line_efficiency, table="sewing_lines", date_field="entry_date"),
             (KEY, AS_OF),
             help="line-day efficiency and DHU",
         ),
-        query("sewing-line hourly", _line_hourly, (KEY, AS_OF), help="hourly production profile"),
+        query(
+            "sewing-line hourly",
+            _adapt(hourly_profile, table="sewing_lines", date_field="entry_date"),
+            (KEY, AS_OF),
+            help="hourly production profile",
+        ),
         query(
             "purchase-order reconciliation",
-            _po_reconciliation,
+            _adapt(cut_reconciliation, table="purchase_orders"),
             (KEY,),
             help="ordered, planned, bundled, packed, shipped",
         ),
         quality(
             "purchase-order release-check",
-            _po_release_check,
+            _adapt(
+                shipment_release_check,
+                table="purchase_orders",
+                negative=lambda r: not r["releasable"],
+            ),
             (KEY,),
             help="AQL shipment release guard",
         ),
         quality("defect pareto", _defect_pareto, (opt("po"),), help="defect Pareto by code"),
         finance(
             "invoice pay",
-            _invoice_pay,
+            _adapt(pay_invoice, actor=True, fields=("amount",)),
             (KEY, Arg("amount", required=True, help="USD amount, e.g. 120.50")),
             mutation=True,
             help="record an invoice payment",
         ),
         query(
             "style grade-chart",
-            _grade_chart,
+            _adapt(
+                grade_chart,
+                table="styles",
+                fields=("base_size",),
+                negative=lambda r: r["verdict"] == "drift",
+            ),
             (KEY, opt("base_size", "M")),
             help="graded measurement chart with drift verdict",
         ),
         query(
             "style consumption-by-size",
-            _consumption_by_size,
+            _adapt(consumption_by_size, table="styles", fields=("base_size", "base_consumption")),
             (KEY, opt("base_size", "M"), req("base_consumption")),
             help="fabric consumption scaled by chest grading",
         ),
@@ -341,19 +266,25 @@ def domain_commands() -> list[Command]:
         ),
         fabric(
             "fabric-test verdict",
-            _fabric_test_verdict,
+            _adapt(close_fabric_test, actor=True),
             (KEY,),
             help="close a fabric test with its derived verdict",
         ),
         query(
             "fabric-roll tests",
-            _roll_tests,
+            _adapt(
+                roll_test_summary, table="fabric_rolls", negative=lambda r: r["verdict"] == "fail"
+            ),
             (KEY,),
             help="latest closed test verdict per kind for a roll",
         ),
         query(
             "fabric shade-plan",
-            _shade_plan,
+            _adapt(
+                shade_allocation,
+                fields=("fabric_code", "colour", "required_m", "allow_mixed_shade"),
+                negative=lambda r: r["verdict"] != "covered",
+            ),
             (
                 req("fabric_code"),
                 req("colour"),
@@ -364,18 +295,26 @@ def domain_commands() -> list[Command]:
         ),
         fabric(
             "remnant return",
-            _remnant_return,
+            _adapt(return_remnant, actor=True, fields=("code", "metres")),
             (KEY, req("code"), req("metres")),
             help="return cut remnants from an issued roll to stock",
         ),
         query(
             "remnant stock",
-            _remnant_stock,
+            _adapt(remnant_stock, fields=("colour",)),
             (opt("colour"),),
             help="available remnant metres by colour and shade lot",
         ),
-        finance("invoice ageing", _invoice_ageing, (AS_OF,), help="receivables ageing buckets"),
         finance(
-            "buyer exposure", _buyer_exposure, (KEY,), help="open orders plus outstanding invoices"
+            "invoice ageing",
+            _adapt(invoice_ageing, date_field="as_of"),
+            (AS_OF,),
+            help="receivables ageing buckets",
+        ),
+        finance(
+            "buyer exposure",
+            _adapt(buyer_exposure, table="buyers"),
+            (KEY,),
+            help="open orders plus outstanding invoices",
         ),
     ]
