@@ -7,6 +7,7 @@ from datetime import date
 
 from stitchledger import validate as v
 from stitchledger.cli import Arg, Command, Context, Payload, bound, num, opt, req
+from stitchledger.domain_cutting import bundle_tickets, cut_shortage, lay_check
 from stitchledger.domain_fabric import (
     inspect_roll,
     issue_reservation,
@@ -304,6 +305,26 @@ def domain_commands() -> list[Command]:
             _adapt(remnant_stock, fields=("colour",)),
             (opt("colour"),),
             help="available remnant metres by colour and shade lot",
+        ),
+        query(
+            "cut-plan lay-check",
+            _adapt(lay_check, table="cut_plans", negative=lambda r: r["verdict"] != "covered"),
+            (KEY,),
+            help="lay fabric demand versus fabric committed to the order",
+        ),
+        query(
+            "purchase-order bundle-tickets",
+            _adapt(bundle_tickets, table="purchase_orders"),
+            (KEY,),
+            help="deterministic bundle ticket list for an order",
+        ),
+        query(
+            "purchase-order cut-shortage",
+            _adapt(
+                cut_shortage, table="purchase_orders", negative=lambda r: r["verdict"] != "complete"
+            ),
+            (KEY,),
+            help="ordered versus bundled pieces by colour and size",
         ),
         finance(
             "invoice ageing",
