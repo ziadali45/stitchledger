@@ -7,6 +7,7 @@ from datetime import date
 
 from stitchledger import validate as v
 from stitchledger.cli import Arg, Command, Context, Payload, bound, num, opt, req
+from stitchledger.domain_balancing import line_balance, overtime_plan, skill_gaps, skill_matrix
 from stitchledger.domain_cutting import bundle_tickets, cut_shortage, lay_check
 from stitchledger.domain_fabric import (
     inspect_roll,
@@ -325,6 +326,41 @@ def domain_commands() -> list[Command]:
             ),
             (KEY,),
             help="ordered versus bundled pieces by colour and size",
+        ),
+        query(
+            "style line-balance",
+            _adapt(
+                line_balance, table="styles", fields=("operators", "shift_minutes", "efficiency_bp")
+            ),
+            (KEY, num("operators"), num("shift_minutes", 480), num("efficiency_bp", 10000)),
+            help="operator allocation across operations with bottleneck pitch",
+        ),
+        query(
+            "sewing-line skill-matrix",
+            _adapt(skill_matrix, table="sewing_lines"),
+            (KEY,),
+            help="operator headcount and efficiency by skill grade",
+        ),
+        query(
+            "sewing-line skill-gaps",
+            _adapt(
+                skill_gaps,
+                table="sewing_lines",
+                fields=("style_id",),
+                negative=lambda r: r["verdict"] != "staffed",
+            ),
+            (KEY, req("style_id")),
+            help="can active operators staff the style's graded operations",
+        ),
+        query(
+            "sewing-line overtime-plan",
+            _adapt(
+                overtime_plan,
+                table="sewing_lines",
+                fields=("style_id", "extra_minutes", "efficiency_bp"),
+            ),
+            (KEY, req("style_id"), num("extra_minutes"), num("efficiency_bp", 10000)),
+            help="extra pieces from overtime minutes at balanced pitch",
         ),
         finance(
             "invoice ageing",
