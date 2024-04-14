@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 208
+Leaf commands: 212
 
 ## actor
 
@@ -435,8 +435,14 @@ Leaf commands: 208
   hourly production profile. Permission: read.
 - `stitchledger sewing-line list --status VALUE --search VALUE --limit VALUE --offset VALUE`
   list sewing-line records. Permission: read.
+- `stitchledger sewing-line overtime-plan --key VALUE* --style-id VALUE* --extra-minutes VALUE* --efficiency-bp VALUE`
+  extra pieces from overtime minutes at balanced pitch. Permission: read.
 - `stitchledger sewing-line show --key VALUE*`
   show one sewing-line record. Permission: read.
+- `stitchledger sewing-line skill-gaps --key VALUE* --style-id VALUE*`
+  can active operators staff the style's graded operations. Permission: read.
+- `stitchledger sewing-line skill-matrix --key VALUE*`
+  operator headcount and efficiency by skill grade. Permission: read.
 - `stitchledger sewing-line transition --key VALUE* --to VALUE*`
   move sewing-line record to a new status. Permission: production; mutation.
 - `stitchledger sewing-line update --key VALUE* --name VALUE --operators VALUE --shift-minutes VALUE`
@@ -475,6 +481,8 @@ Leaf commands: 208
   create style record. Permission: write; mutation.
 - `stitchledger style grade-chart --key VALUE* --base-size VALUE`
   graded measurement chart with drift verdict. Permission: read.
+- `stitchledger style line-balance --key VALUE* --operators VALUE* --shift-minutes VALUE --efficiency-bp VALUE`
+  operator allocation across operations with bottleneck pitch. Permission: read.
 - `stitchledger style list --status VALUE --search VALUE --limit VALUE --offset VALUE`
   list style records. Permission: read.
 - `stitchledger style show --key VALUE*`
