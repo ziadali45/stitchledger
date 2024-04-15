@@ -143,7 +143,10 @@ def skill_gaps(session: Session, line_id: int, *, style_id: object) -> dict[str,
     pool = list(available)
     for operation in needed:
         rank = GRADE_RANK[str(operation["grade"])]
-        match = next((op for op in pool if GRADE_RANK[str(op["skill_grade"])] >= rank), None)
+        # Lowest sufficient grade first, so scarce A operators stay free
+        # for A operations later in the bulletin.
+        sufficient = [op for op in pool if GRADE_RANK[str(op["skill_grade"])] >= rank]
+        match = min(sufficient, key=lambda op: GRADE_RANK[str(op["skill_grade"])], default=None)
         if match is None:
             gaps.append(
                 {
