@@ -248,5 +248,9 @@ def test_trim_stock_and_carton_lifecycle(factory: Cli) -> None:
     )
     assert carton["status"] == "packed"
     factory.ok("carton transition", key="CTN-1", to="labelled")
-    shipped = factory.ok("carton transition", key="CTN-1", to="shipped")
-    assert shipped["status"] == "shipped"
+    # Shipped is reached only by linking the carton to a shipment.
+    code, _, stderr = factory.text("carton transition", key="CTN-1", to="shipped")
+    assert code == 2
+    assert "invalid choice" in stderr
+    held = factory.ok("carton transition", key="CTN-1", to="held")
+    assert held["status"] == "held"
