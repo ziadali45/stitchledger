@@ -14,7 +14,6 @@ import sqlite3
 import sys
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
-from decimal import Decimal
 from typing import Protocol
 
 from stitchledger import __version__
@@ -22,9 +21,9 @@ from stitchledger.config import Settings
 from stitchledger.errors import StitchError, refused, unusable
 from stitchledger.observability import configure_logging, get_logger, init_sentry, record_command
 from stitchledger.records import require_actor
+from stitchledger.render import Payload, emit, jsonable
 from stitchledger.store import Session, now_iso
 
-Payload = dict[str, object]
 Handler = Callable[["Context", dict[str, object]], "Payload | tuple[Payload, int]"]
 
 
@@ -284,45 +283,6 @@ def _release_idempotent(ctx: Context, key: str) -> None:
         session.execute("DELETE FROM idempotency_keys WHERE key = ? AND outcome_json = ''", (key,))
 
 
-def render_text(payload: Payload) -> str:
-    lines: list[str] = []
-    rows = payload.get("rows")
-    for key, value in payload.items():
-        if key == "rows":
-            continue
-        if isinstance(value, (dict, list)):
-            lines.append(f"{key}: {json.dumps(value, default=str)}")
-        else:
-            lines.append(f"{key}: {value}")
-    if isinstance(rows, list):
-        for row in rows:
-            if isinstance(row, dict):
-                lines.append("  ".join(f"{k}={v}" for k, v in row.items()))
-            else:
-                lines.append(str(row))
-    return "\n".join(lines)
-
-
-def _emit(settings: Settings, payload: Payload, *, error: bool = False) -> None:
-    stream = sys.stderr if error else sys.stdout
-    if settings.json_output:
-        print(json.dumps(payload, default=str, indent=2, sort_keys=True), file=stream)
-    elif "metrics_text" in payload and not error:
-        print(str(payload["metrics_text"]), end="", file=stream)
-    else:
-        print(render_text(payload), file=stream)
-
-
-def _jsonable(value: object) -> object:
-    if isinstance(value, Decimal):
-        return str(value)
-    if isinstance(value, dict):
-        return {str(k): _jsonable(v) for k, v in value.items()}
-    if isinstance(value, (list, tuple)):
-        return [_jsonable(item) for item in value]
-    return value
-
-
 _PARSER_CACHE: dict[int, argparse.ArgumentParser] = {}
 
 
@@ -361,7 +321,7 @@ def dispatch(commands: Sequence[Command], argv: Sequence[str]) -> int:
             replay = _idempotent(ctx, command, values, key)
             if replay is not None:
                 payload, code = replay if isinstance(replay, tuple) else (replay, 0)
-                _emit(settings, payload)
+                emit(settings, payload)
                 record_command("replay")
                 return code
         try:
@@ -371,27 +331,27 @@ def dispatch(commands: Sequence[Command], argv: Sequence[str]) -> int:
                 _release_idempotent(ctx, key)
             raise
         payload, code = result if isinstance(result, tuple) else (result, 0)
-        payload = {str(k): _jsonable(v) for k, v in payload.items()}
+        payload = {str(k): jsonable(v) for k, v in payload.items()}
         if key and command.mutation and code == 0:
             _complete_idempotent(ctx, key, payload)
         elif key and command.mutation:
             _release_idempotent(ctx, key)
-        _emit(settings, payload)
+        emit(settings, payload)
         record_command("ok" if code == 0 else "negative")
         get_logger().info("command", command=command.name, outcome=code)
         return code
     except StitchError as exc:
-        _emit(settings, exc.payload(), error=True)
+        emit(settings, exc.payload(), error=True)
         record_command("refused")
         return exc.exit_code
     except sqlite3.Error as exc:
         # Locked/corrupt/missing-table databases are an unusable
         # environment, not a crash: stable code, envelope, exit 2.
-        _emit(settings, unusable("db_error", f"database error: {exc}").payload(), error=True)
+        emit(settings, unusable("db_error", f"database error: {exc}").payload(), error=True)
         record_command("refused")
         return 2
     except OSError as exc:
-        _emit(settings, unusable("io_error", f"file error: {exc}").payload(), error=True)
+        emit(settings, unusable("io_error", f"file error: {exc}").payload(), error=True)
         record_command("refused")
         return 2
     except BrokenPipeError:
