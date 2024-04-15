@@ -66,6 +66,7 @@ OPS_ENTITIES: tuple[Entity, ...] = (
             "shipped": (),
         },
         create_permission="production",
+        guarded_transitions=("shipped",),
     ),
     E(
         "sewing-line",
@@ -190,6 +191,7 @@ OPS_ENTITIES: tuple[Entity, ...] = (
             "shipped": (),
         },
         create_permission="production",
+        guarded_transitions=("shipped",),
     ),
     E(
         "shipment",
