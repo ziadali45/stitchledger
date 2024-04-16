@@ -16,6 +16,12 @@ from stitchledger.domain_fabric import (
     roll_position,
 )
 from stitchledger.domain_finance import buyer_exposure, invoice_ageing, pay_invoice
+from stitchledger.domain_finishing import (
+    carton_ratio_plan,
+    finishing_progress,
+    link_shipment_cartons,
+    shipment_cartons,
+)
 from stitchledger.domain_grading import allocate_matrix, consumption_by_size, grade_chart
 from stitchledger.domain_materials import (
     close_fabric_test,
@@ -361,6 +367,37 @@ def domain_commands() -> list[Command]:
             ),
             (KEY, req("style_id"), num("extra_minutes"), num("efficiency_bp", 10000)),
             help="extra pieces from overtime minutes at balanced pitch",
+        ),
+        query(
+            "purchase-order finishing-progress",
+            _adapt(finishing_progress, table="purchase_orders"),
+            (KEY,),
+            help="per-process finishing quantities against the order",
+        ),
+        query(
+            "purchase-order carton-plan",
+            _adapt(
+                carton_ratio_plan,
+                table="purchase_orders",
+                fields=("ratio_spec", "pieces_per_carton"),
+                negative=lambda r: r["verdict"] != "planned",
+            ),
+            (KEY, req("ratio_spec"), num("pieces_per_carton")),
+            help="cartons per size from matrix and ratio",
+        ),
+        write(
+            "shipment link-cartons",
+            _adapt(link_shipment_cartons, actor=True, fields=("carton_codes",)),
+            (KEY, req("carton_codes")),
+            help="link packed cartons to a shipment packing list",
+        ),
+        query(
+            "shipment cartons",
+            _adapt(
+                shipment_cartons, table="shipments", negative=lambda r: r["verdict"] != "complete"
+            ),
+            (KEY,),
+            help="packing list linked to a shipment",
         ),
         finance(
             "invoice ageing",
