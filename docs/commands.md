@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 212
+Leaf commands: 216
 
 ## actor
 
@@ -343,10 +343,14 @@ Leaf commands: 212
 
 - `stitchledger purchase-order bundle-tickets --key VALUE*`
   deterministic bundle ticket list for an order. Permission: read.
+- `stitchledger purchase-order carton-plan --key VALUE* --ratio-spec VALUE* --pieces-per-carton VALUE*`
+  cartons per size from matrix and ratio. Permission: read.
 - `stitchledger purchase-order create --code VALUE* --buyer-id VALUE* --style-id VALUE* --quantity VALUE* --unit-price-cents VALUE* --order-date VALUE* --ship-date VALUE* --penalty-bp-per-week VALUE`
   create purchase-order record. Permission: write; mutation.
 - `stitchledger purchase-order cut-shortage --key VALUE*`
   ordered versus bundled pieces by colour and size. Permission: read.
+- `stitchledger purchase-order finishing-progress --key VALUE*`
+  per-process finishing quantities against the order. Permission: read.
 - `stitchledger purchase-order late-risk --as-of VALUE`
   open orders due soon or overdue. Permission: read.
 - `stitchledger purchase-order list --status VALUE --search VALUE --limit VALUE --offset VALUE`
@@ -449,8 +453,12 @@ Leaf commands: 212
   update sewing-line record. Permission: production; mutation.
 ## shipment
 
+- `stitchledger shipment cartons --key VALUE*`
+  packing list linked to a shipment. Permission: read.
 - `stitchledger shipment create --code VALUE* --po-id VALUE* --ship-date VALUE* --method VALUE --quantity VALUE* --tracking-ref VALUE`
   create shipment record. Permission: write; mutation.
+- `stitchledger shipment link-cartons --key VALUE* --carton-codes VALUE*`
+  link packed cartons to a shipment packing list. Permission: write; mutation.
 - `stitchledger shipment list --status VALUE --search VALUE --limit VALUE --offset VALUE`
   list shipment records. Permission: read.
 - `stitchledger shipment show --key VALUE*`
