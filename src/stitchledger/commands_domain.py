@@ -46,6 +46,7 @@ from stitchledger.domain_production import (
     wip_by_stage,
 )
 from stitchledger.domain_quality import defect_pareto, record_result, shipment_release_check
+from stitchledger.domain_trade import buyer_scorecard, cost_variance, lc_schedule, move_lc_milestone
 from stitchledger.records import resolve_ref
 from stitchledger.specs_ops import STAGES
 
@@ -398,6 +399,56 @@ def domain_commands() -> list[Command]:
             ),
             (KEY,),
             help="packing list linked to a shipment",
+        ),
+        query(
+            "purchase-order lc-schedule",
+            _adapt(
+                lc_schedule,
+                table="purchase_orders",
+                date_field="as_of",
+                negative=lambda r: r["verdict"] == "overdue",
+            ),
+            (KEY, AS_OF),
+            help="LC milestone schedule with overdue derivation",
+        ),
+        finance(
+            "lc-milestone claim",
+            lambda ctx, values: move_lc_milestone(
+                ctx.db(), values["key"], to_status="claimed", actor=ctx.actor
+            ),
+            (KEY,),
+            mutation=True,
+            help="claim a due LC milestone",
+        ),
+        finance(
+            "lc-milestone pay",
+            lambda ctx, values: move_lc_milestone(
+                ctx.db(), values["key"], to_status="paid", actor=ctx.actor
+            ),
+            (KEY,),
+            mutation=True,
+            help="mark a claimed LC milestone paid",
+        ),
+        query(
+            "purchase-order cost-variance",
+            _adapt(
+                cost_variance,
+                table="purchase_orders",
+                negative=lambda r: r["verdict"] == "over_target",
+            ),
+            (KEY,),
+            help="actual cost versus target cost and margin",
+        ),
+        query(
+            "buyer scorecard",
+            _adapt(
+                buyer_scorecard,
+                table="buyers",
+                date_field="as_of",
+                negative=lambda r: r["verdict"] != "healthy",
+            ),
+            (KEY, AS_OF),
+            help="orders, punctuality, payment and findings for a buyer",
         ),
         finance(
             "invoice ageing",
