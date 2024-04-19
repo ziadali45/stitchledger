@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 216
+Leaf commands: 221
 
 ## actor
 
@@ -83,6 +83,8 @@ Leaf commands: 216
   open orders plus outstanding invoices. Permission: finance.
 - `stitchledger buyer list --status VALUE --search VALUE --limit VALUE --offset VALUE`
   list buyer records. Permission: read.
+- `stitchledger buyer scorecard --key VALUE* --as-of VALUE`
+  orders, punctuality, payment and findings for a buyer. Permission: read.
 - `stitchledger buyer show --key VALUE*`
   show one buyer record. Permission: read.
 - `stitchledger buyer transition --key VALUE* --to VALUE*`
@@ -277,10 +279,14 @@ Leaf commands: 216
   update invoice record. Permission: finance; mutation.
 ## lc-milestone
 
+- `stitchledger lc-milestone claim --key VALUE*`
+  claim a due LC milestone. Permission: finance; mutation.
 - `stitchledger lc-milestone create --code VALUE* --po-id VALUE* --name VALUE* --pct-bp VALUE --due-date VALUE*`
   create lc-milestone record. Permission: finance; mutation.
 - `stitchledger lc-milestone list --status VALUE --search VALUE --limit VALUE --offset VALUE`
   list lc-milestone records. Permission: read.
+- `stitchledger lc-milestone pay --key VALUE*`
+  mark a claimed LC milestone paid. Permission: finance; mutation.
 - `stitchledger lc-milestone show --key VALUE*`
   show one lc-milestone record. Permission: read.
 - `stitchledger lc-milestone transition --key VALUE* --to VALUE*`
@@ -345,6 +351,8 @@ Leaf commands: 216
   deterministic bundle ticket list for an order. Permission: read.
 - `stitchledger purchase-order carton-plan --key VALUE* --ratio-spec VALUE* --pieces-per-carton VALUE*`
   cartons per size from matrix and ratio. Permission: read.
+- `stitchledger purchase-order cost-variance --key VALUE*`
+  actual cost versus target cost and margin. Permission: read.
 - `stitchledger purchase-order create --code VALUE* --buyer-id VALUE* --style-id VALUE* --quantity VALUE* --unit-price-cents VALUE* --order-date VALUE* --ship-date VALUE* --penalty-bp-per-week VALUE`
   create purchase-order record. Permission: write; mutation.
 - `stitchledger purchase-order cut-shortage --key VALUE*`
@@ -353,6 +361,8 @@ Leaf commands: 216
   per-process finishing quantities against the order. Permission: read.
 - `stitchledger purchase-order late-risk --as-of VALUE`
   open orders due soon or overdue. Permission: read.
+- `stitchledger purchase-order lc-schedule --key VALUE* --as-of VALUE`
+  LC milestone schedule with overdue derivation. Permission: read.
 - `stitchledger purchase-order list --status VALUE --search VALUE --limit VALUE --offset VALUE`
   list purchase-order records. Permission: read.
 - `stitchledger purchase-order matrix-allocate --key VALUE* --colour VALUE* --ratios VALUE* --replace`
