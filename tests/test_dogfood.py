@@ -209,7 +209,7 @@ def test_compliance_certificate_and_finding_lifecycle(factory: Cli) -> None:
     assert finding["status"] == "open"
     factory.ok("audit-finding transition", key="FND-1", to="corrective_action")
     factory.ok("audit-finding transition", key="FND-1", to="verified")
-    closed = factory.ok("audit-finding transition", key="FND-1", to="closed")
+    closed = factory.ok("audit-finding close", key="FND-1")
     assert closed["status"] == "closed"
     open_findings = factory.ok("report run", name="audit-findings-open", as_of="2026-04-10")
     assert open_findings["rows"] == []

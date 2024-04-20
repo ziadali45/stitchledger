@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 221
+Leaf commands: 226
 
 ## actor
 
@@ -25,6 +25,10 @@ Leaf commands: 221
   recent audit trail rows. Permission: read.
 ## audit-finding
 
+- `stitchledger audit-finding capa-status --key VALUE* --as-of VALUE`
+  CAPA progress and closability for one finding. Permission: read.
+- `stitchledger audit-finding close --key VALUE*`
+  close a finding once every CAPA action is verified. Permission: quality.
 - `stitchledger audit-finding create --code VALUE* --buyer-id VALUE --category VALUE --severity VALUE --description VALUE* --due-date VALUE*`
   create audit-finding record. Permission: quality; mutation.
 - `stitchledger audit-finding list --status VALUE --search VALUE --limit VALUE --offset VALUE`
@@ -97,6 +101,10 @@ Leaf commands: 221
   list calculators. Permission: read.
 - `stitchledger calc run --name VALUE* --params VALUE`
   run a calculator: --params a=1,b=2. Permission: read.
+## capa
+
+- `stitchledger capa overdue --as-of VALUE`
+  overdue CAPA actions across findings, worst first. Permission: read.
 ## capa-action
 
 - `stitchledger capa-action create --code VALUE* --finding-id VALUE* --action VALUE* --owner VALUE --due-date VALUE* --evidence VALUE`
@@ -133,6 +141,10 @@ Leaf commands: 221
   move certificate record to a new status. Permission: quality; mutation.
 - `stitchledger certificate update --key VALUE* --kind VALUE --issuer VALUE --scope VALUE --issued-date VALUE --expiry-date VALUE`
   update certificate record. Permission: quality; mutation.
+## chemical
+
+- `stitchledger chemical check --substance VALUE* --result VALUE* --unit VALUE`
+  judge a lab result against the active chemical restriction. Permission: read.
 ## chemical-restriction
 
 - `stitchledger chemical-restriction create --code VALUE* --substance VALUE* --limit-value VALUE* --unit VALUE --applies-to VALUE`
@@ -491,6 +503,8 @@ Leaf commands: 221
 
 - `stitchledger style bulletin --key VALUE*`
   operation bulletin SMV versus header. Permission: read.
+- `stitchledger style composition-label --key VALUE* --components VALUE* --origin VALUE* --care VALUE`
+  validate fibre composition, origin and care symbols. Permission: read.
 - `stitchledger style consumption-by-size --key VALUE* --base-size VALUE --base-consumption VALUE*`
   fabric consumption scaled by chest grading. Permission: read.
 - `stitchledger style cost --key VALUE* --labour-rate-cents-per-minute VALUE* --overhead-bp VALUE`
