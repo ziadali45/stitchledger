@@ -8,7 +8,7 @@ cross-entity rules live in ``commands_domain`` and call the same engine.
 from __future__ import annotations
 
 from stitchledger import validate as v
-from stitchledger.cli import Arg, Command, Context, Payload, num, opt, req
+from stitchledger.cli import Arg, Command, Context, num, opt, req
 from stitchledger.domain_fabric import expire_reservation, release_reservation, reserve_fabric
 from stitchledger.domain_finance import create_shipment
 from stitchledger.domain_quality import open_inspection
@@ -21,6 +21,7 @@ from stitchledger.records import (
     transition_record,
     update_record,
 )
+from stitchledger.render import Payload
 from stitchledger.spec_types import Entity
 from stitchledger.specs import ENTITIES
 
