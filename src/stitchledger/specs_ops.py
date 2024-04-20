@@ -295,5 +295,6 @@ OPS_ENTITIES: tuple[Entity, ...] = (
             "closed": (),
         },
         create_permission="quality",
+        guarded_transitions=("closed",),
     ),
 )

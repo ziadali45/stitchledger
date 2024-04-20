@@ -143,8 +143,9 @@ def test_buyer_scorecard_attention_and_healthy(factory: Cli) -> None:
     factory.ok("invoice pay", key="INV-1", amount="1000.00")
     factory.ok("purchase-order transition", key="PO-1", to="in_production")
     factory.ok("purchase-order transition", key="PO-1", to="shipped")
-    for target in ("corrective_action", "verified", "closed"):
+    for target in ("corrective_action", "verified"):
         factory.ok("audit-finding transition", key="FND-1", to=target)
+    factory.ok("audit-finding close", key="FND-1")
     recovered = factory.ok("buyer scorecard", key="B-01", as_of="2026-06-01")
     assert recovered["verdict"] == "healthy"
     assert recovered["paid_cents"] == 100000

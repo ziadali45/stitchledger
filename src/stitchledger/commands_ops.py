@@ -4,8 +4,25 @@ finishing and trade rows over the shared adapter."""
 from __future__ import annotations
 
 from stitchledger.cli import Arg, Command, Context, num, opt, req
-from stitchledger.commands_common import AS_OF, KEY, adapt, fabric, finance, query, ref, write
+from stitchledger.commands_common import (
+    AS_OF,
+    KEY,
+    adapt,
+    fabric,
+    finance,
+    quality,
+    query,
+    ref,
+    write,
+)
 from stitchledger.domain_balancing import line_balance, overtime_plan, skill_gaps, skill_matrix
+from stitchledger.domain_compliance import (
+    capa_overdue,
+    capa_status,
+    chemical_check,
+    close_finding,
+    composition_label,
+)
 from stitchledger.domain_cutting import bundle_tickets, cut_shortage, lay_check
 from stitchledger.domain_finishing import (
     carton_ratio_plan,
@@ -237,5 +254,44 @@ def ops_commands() -> list[Command]:
             ),
             (KEY, AS_OF),
             help="orders, punctuality, payment and findings for a buyer",
+        ),
+        query(
+            "chemical check",
+            adapt(
+                chemical_check,
+                fields=("substance", "result", "unit"),
+                negative=lambda r: r["verdict"] != "pass",
+            ),
+            (req("substance"), req("result"), opt("unit", "mg/kg")),
+            help="judge a lab result against the active chemical restriction",
+        ),
+        query(
+            "style composition-label",
+            adapt(
+                composition_label,
+                table="styles",
+                fields=("components", "origin", "care"),
+                negative=lambda r: r["verdict"] != "printable",
+            ),
+            (KEY, req("components"), req("origin"), opt("care")),
+            help="validate fibre composition, origin and care symbols",
+        ),
+        query(
+            "audit-finding capa-status",
+            adapt(capa_status, table="audit_findings", date_field="as_of"),
+            (KEY, AS_OF),
+            help="CAPA progress and closability for one finding",
+        ),
+        query(
+            "capa overdue",
+            adapt(capa_overdue, date_field="as_of", negative=lambda r: r["verdict"] != "clear"),
+            (AS_OF,),
+            help="overdue CAPA actions across findings, worst first",
+        ),
+        quality(
+            "audit-finding close",
+            adapt(close_finding, actor=True),
+            (KEY,),
+            help="close a finding once every CAPA action is verified",
         ),
     ]
