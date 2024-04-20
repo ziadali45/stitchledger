@@ -22,13 +22,14 @@ from stitchledger.bundle import (
     load_bundle,
     write_atomic_0600,
 )
-from stitchledger.cli import Arg, Command, Context, Payload, bound, num, opt, req
+from stitchledger.cli import Arg, Command, Context, bound, num, opt, req
 from stitchledger.engine import list_calcs, run_calc
 from stitchledger.errors import refused, unusable
 from stitchledger.insights import list_reports, run_report
 from stitchledger.migrations import LATEST_VERSION
 from stitchledger.observability import metrics_text
 from stitchledger.records import require_actor
+from stitchledger.render import Payload
 from stitchledger.store import Session, now_iso, row_int
 
 PIPELINE_KINDS = ("due_work", "certificate_watch", "fabric_position")
