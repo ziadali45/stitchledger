@@ -215,10 +215,10 @@ def test_registry_covers_production_and_quality_groups() -> None:
     groups = {calc.group for calc in registry().values()}
     assert groups == {"production", "quality", "finance", "planning"}
     production = list_calcs("production")
-    assert production["total"] == 18
+    assert production["total"] == 21
     assert all(row["summary"] for row in production["rows"])
     quality = list_calcs("quality")
-    assert quality["total"] == 14
+    assert quality["total"] == 17
     assert list_calcs()["total"] == 62
     assert list_calcs("nope")["total"] == 0
 
