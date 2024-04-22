@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from stitchledger.cli import Arg, Command, Context, num, opt, req
+from stitchledger.cli import Arg, Command, Context, num, opt, opt_num, req
 from stitchledger.commands_common import (
     AS_OF,
     KEY,
@@ -43,12 +43,18 @@ from stitchledger.render import Payload
 from stitchledger.specs_ops import STAGES
 
 
+def _overhead_bp(ctx: Context, values: dict[str, object]) -> object:
+    if values.get("overhead_bp") is not None:
+        return values["overhead_bp"]
+    return int(ctx.db().get_setting("overhead_bp_default") or "1000")
+
+
 def _style_cost(ctx: Context, values: dict[str, object]) -> Payload:
     return style_cost_rollup(
         ctx.db(),
         ref(ctx, "styles", values),
         labour_rate_cents_per_minute=values["labour_rate_cents_per_minute"],
-        overhead_bp=1000 if values.get("overhead_bp") is None else values["overhead_bp"],
+        overhead_bp=_overhead_bp(ctx, values),
     )
 
 
@@ -105,7 +111,7 @@ def domain_commands() -> list[Command]:
         finance(
             "style cost",
             _style_cost,
-            (KEY, num("labour_rate_cents_per_minute"), num("overhead_bp", 1000)),
+            (KEY, num("labour_rate_cents_per_minute"), opt_num("overhead_bp")),
             help="BOM plus labour style cost rollup",
         ),
         query(
