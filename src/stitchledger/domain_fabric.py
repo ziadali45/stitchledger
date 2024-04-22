@@ -58,7 +58,7 @@ def inspect_roll(
         "points": v.nonnegative_int(points, "points"),
         "length_yards": v.decimal_range(length_yards, "length_yards", "0", "100000"),
         "width_inches": v.decimal_range(width_inches, "width_inches", "0", "500"),
-        "limit_points": FOUR_POINT_LIMIT,
+        "limit_points": Decimal(session.get_setting("four_point_limit") or FOUR_POINT_LIMIT),
     }
     score = four_point(values)
     metres = v.decimal_range(inspected_m, "inspected_m", "0", "100000")

@@ -59,7 +59,7 @@ def _create(entity: Entity) -> Command:
     hidden = {*guarded, entity.status_field}
     args = tuple(_field_arg(entity, name) for name in entity.field_names if name not in hidden)
     if entity.name == "inspection":
-        args = (*args, opt("aql", "2.5"))
+        args = (*args, opt("aql"))
     return Command(
         (entity.name, "create"),
         handler,

@@ -32,7 +32,53 @@ from stitchledger.records import require_actor
 from stitchledger.render import Payload
 from stitchledger.store import Session, now_iso, row_int
 
-PIPELINE_KINDS = ("due_work", "certificate_watch", "fabric_position")
+# Declared pipeline watches: kind -> (summary key, count SQL with :as_of).
+PIPELINE_WATCHES: dict[str, tuple[str, str]] = {
+    "due_work": (
+        "overdue_tna_tasks",
+        "SELECT COUNT(*) AS n FROM tna_tasks"
+        " WHERE status IN ('pending','blocked') AND planned_date < :as_of",
+    ),
+    "certificate_watch": (
+        "certificates_expiring",
+        "SELECT COUNT(*) AS n FROM certificates"
+        " WHERE status IN ('valid','expiring')"
+        " AND julianday(expiry_date) - julianday(:as_of) <= :warn_days",
+    ),
+    "fabric_position": (
+        "rolls_awaiting_inspection",
+        "SELECT COUNT(*) AS n FROM fabric_rolls WHERE status = 'received'",
+    ),
+    "capa_watch": (
+        "capa_actions_overdue",
+        "SELECT COUNT(*) AS n FROM capa_actions"
+        " WHERE status NOT IN ('done','verified') AND due_date < :as_of",
+    ),
+    "lc_watch": (
+        "lc_milestones_overdue",
+        "SELECT COUNT(*) AS n FROM lc_milestones"
+        " WHERE status IN ('pending','due','overdue') AND due_date < :as_of",
+    ),
+    "fabric_test_watch": (
+        "fabric_tests_open",
+        "SELECT COUNT(*) AS n FROM fabric_tests WHERE status = 'open'",
+    ),
+    "finishing_watch": (
+        "finishing_entries_open",
+        "SELECT COUNT(*) AS n FROM finishing_entries WHERE status IN ('open','rework')",
+    ),
+}
+PIPELINE_KINDS = tuple(PIPELINE_WATCHES)
+
+# Settings the factory may tune; values validate on write so a bad
+# threshold never reaches the domain rule that reads it.
+SETTING_RULES = (
+    "factory_name",
+    "four_point_limit",
+    "aql_default",
+    "overhead_bp_default",
+    "certificate_warn_days",
+)
 
 
 # Permission-bound command rows.
@@ -102,6 +148,20 @@ def _settings_get(ctx: Context, values: dict[str, object]) -> Payload:
 def _settings_set(ctx: Context, values: dict[str, object]) -> Payload:
     key = v.require_code(values["key"], "key")
     value = v.require_text(values["value"], "value", max_len=500)
+    if key not in SETTING_RULES:
+        raise unusable(
+            "unknown_setting",
+            f"setting {key!r} is not tunable; known: {', '.join(SETTING_RULES)}",
+            key=key,
+        )
+    if key == "four_point_limit":
+        value = str(v.decimal_range(value, key, "1", "1000"))
+    elif key == "aql_default":
+        value = v.require_choice(value, key, ("1.0", "1.5", "2.5", "4.0"))
+    elif key == "overhead_bp_default":
+        value = str(v.bp_range(value, key))
+    elif key == "certificate_warn_days":
+        value = str(v.require_range(v.parse_int(value, key), key, 1, 365))
     ctx.db().set_setting(key, value, actor=ctx.actor)
     return {"key": key, "value": value}
 
@@ -203,24 +263,10 @@ def _pipeline_run(ctx: Context, values: dict[str, object]) -> Payload:
     kind = v.require_choice(values["kind"], "kind", PIPELINE_KINDS)
     as_of = v.parse_date(values.get("as_of") or date.today().isoformat(), "as_of")
     started = now_iso()
-    if kind == "due_work":
-        row = session.fetchone(
-            "SELECT COUNT(*) AS n FROM tna_tasks"
-            " WHERE status IN ('pending','blocked') AND planned_date < ?",
-            (as_of.isoformat(),),
-        )
-        summary: dict[str, object] = {"overdue_tna_tasks": row_int(row, "n") if row else 0}
-    elif kind == "certificate_watch":
-        row = session.fetchone(
-            "SELECT COUNT(*) AS n FROM certificates"
-            " WHERE status IN ('valid','expiring')"
-            " AND julianday(expiry_date) - julianday(?) <= 90",
-            (as_of.isoformat(),),
-        )
-        summary = {"certificates_expiring_90d": row_int(row, "n") if row else 0}
-    else:
-        row = session.fetchone("SELECT COUNT(*) AS n FROM fabric_rolls WHERE status = 'received'")
-        summary = {"rolls_awaiting_inspection": row_int(row, "n") if row else 0}
+    summary_key, sql = PIPELINE_WATCHES[kind]
+    warn_days = session.get_setting("certificate_warn_days", "90")
+    row = session.fetchone(sql, {"as_of": as_of.isoformat(), "warn_days": int(warn_days or "90")})
+    summary: dict[str, object] = {summary_key: row_int(row, "n") if row else 0}
     summary["as_of"] = as_of.isoformat()
     run_id = session.insert(
         "pipeline_runs",

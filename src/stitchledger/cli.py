@@ -56,6 +56,11 @@ def num(name: str, default: int | None = None) -> Arg:
     return Arg(name, kind="int", required=default is None, default=default)
 
 
+def opt_num(name: str) -> Arg:
+    """Optional integer argument; None means the caller applies its default."""
+    return Arg(name, kind="int", required=False, default=None)
+
+
 @dataclass(frozen=True)
 class Command:
     path: tuple[str, ...]

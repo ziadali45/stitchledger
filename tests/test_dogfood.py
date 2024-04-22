@@ -188,7 +188,7 @@ def test_compliance_certificate_and_finding_lifecycle(factory: Cli) -> None:
     assert certificate["status"] == "valid"
     factory.ok("certificate transition", key="CERT-1", to="expiring")
     watch = factory.ok("pipeline run", kind="certificate_watch", as_of="2026-04-10")
-    assert watch["summary"]["certificates_expiring_90d"] == 1
+    assert watch["summary"]["certificates_expiring"] == 1
     factory.ok("certificate transition", key="CERT-1", to="expired")
     # Renewal returns an expired certificate to valid; revoked is terminal.
     renewed = factory.ok("certificate transition", key="CERT-1", to="valid")
