@@ -10,7 +10,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
+from stitchledger import validate as v
 from stitchledger.errors import unusable
+from stitchledger.specs import ENTITIES
 from stitchledger.store import Session
 
 
@@ -358,3 +360,32 @@ def run_report(session: Session, name: str, *, as_of: date, limit: int = 50) -> 
         "total": len(rows),
         "rows": rows,
     }
+
+
+def search_records(session: Session, term: str, *, limit: int = 50) -> dict[str, object]:
+    """Find records by code or name across every coded entity.
+
+    One set-based query per entity table with the search text bound and
+    LIKE wildcards escaped, so a percent sign in the term matches
+    literally. Results group by entity in declaration order.
+    """
+    term = v.require_text(term, "term", max_len=100)
+    if not 1 <= limit <= 500:
+        raise unusable("out_of_range", "limit must be between 1 and 500", field="limit")
+    pattern = f"%{v.escape_like(term)}%"
+    groups: list[dict[str, object]] = []
+    total = 0
+    for entity in ENTITIES:
+        if not entity.has_code:
+            continue
+        columns = ["code"] + (["name"] if entity.field("name") else [])
+        where = " OR ".join(f"{column} LIKE ? ESCAPE '\\'" for column in columns)
+        rows = session.fetchall(
+            f"SELECT code{', name' if 'name' in columns else ''} FROM {entity.table}"  # noqa: S608
+            f" WHERE {where} ORDER BY code LIMIT ?",
+            [*([pattern] * len(columns)), limit],
+        )
+        if rows:
+            groups.append({"entity": entity.name, "matches": rows})
+            total += len(rows)
+    return {"term": term, "total": total, "groups": groups}
