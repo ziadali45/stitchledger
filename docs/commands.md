@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 229
+Leaf commands: 230
 
 ## actor
 
@@ -453,6 +453,10 @@ Leaf commands: 229
   move rework-order record to a new status. Permission: quality; mutation.
 - `stitchledger rework-order update --key VALUE* --bundle-id VALUE --defect-code VALUE --quantity VALUE --opened-date VALUE --closed-date VALUE`
   update rework-order record. Permission: quality; mutation.
+## core
+
+- `stitchledger search --term VALUE* --limit VALUE`
+  find records by code or name across entities. Permission: read.
 ## settings
 
 - `stitchledger settings get --key VALUE*`
