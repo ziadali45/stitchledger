@@ -26,8 +26,8 @@ def seed_rich(factory: Cli) -> Cli:
         quantity=500,
         unit="piece",
         unit_cost_cents="0.10",
-        status="low",
     )
+    factory.ok("trim-stock transition", key="TRM-1", to="low")
     factory.ok(
         "cut-plan create",
         code="CP-1",
@@ -131,10 +131,8 @@ def report(factory: Cli, name: str, as_of: str = "2026-04-10") -> dict:
 def test_every_report_runs_over_seeded_factory(factory: Cli) -> None:
     seed_rich(factory)
     listing = factory.ok("report list")
-    assert listing["total"] == 24
-    assert [row["name"] for row in listing["rows"]] == sorted(
-        row["name"] for row in listing["rows"]
-    ) or listing["total"] == len(REPORTS)
+    assert listing["total"] == 38
+    assert [row["name"] for row in listing["rows"]] == [r.name for r in REPORTS]
     for declared in REPORTS:
         result = report(factory, declared.name)
         assert result["report"] == declared.name
