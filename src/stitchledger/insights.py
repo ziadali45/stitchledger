@@ -218,6 +218,122 @@ REPORTS: tuple[Report, ...] = (
         " FROM bundles WHERE status = 'short'"
         " GROUP BY colour, size ORDER BY pieces DESC LIMIT :limit",
     ),
+    R(
+        "fabric-test-failures",
+        "Closed fabric tests that failed, by kind",
+        "SELECT kind, COUNT(*) AS failures, COUNT(DISTINCT roll_id) AS rolls"
+        " FROM fabric_tests WHERE status = 'closed' AND verdict = 'fail'"
+        " GROUP BY kind ORDER BY failures DESC LIMIT :limit",
+    ),
+    R(
+        "remnant-stock",
+        "Available remnant metres by colour and shade lot",
+        "SELECT colour, shade_lot, COUNT(*) AS pieces,"
+        " SUM(CAST(metres AS REAL)) AS metres FROM remnants"
+        " WHERE status = 'available' GROUP BY colour, shade_lot"
+        " ORDER BY metres DESC LIMIT :limit",
+    ),
+    R(
+        "finishing-progress",
+        "Finished pieces by process across open orders",
+        "SELECT process, SUM(quantity) AS done_pieces, SUM(defects) AS defects"
+        " FROM finishing_entries WHERE status = 'done'"
+        " GROUP BY process ORDER BY process LIMIT :limit",
+    ),
+    R(
+        "lc-milestones-due",
+        "Unpaid LC milestones by due date",
+        "SELECT po.code AS po, lc.code AS milestone, lc.name, lc.amount_cents,"
+        " lc.due_date, lc.status,"
+        " CAST(julianday(lc.due_date) - julianday(:as_of) AS INTEGER) AS days_to_due"
+        " FROM lc_milestones lc JOIN purchase_orders po ON po.id = lc.po_id"
+        " WHERE lc.status != 'paid' ORDER BY lc.due_date LIMIT :limit",
+    ),
+    R(
+        "capa-actions-overdue",
+        "Overdue CAPA actions with finding severity",
+        "SELECT f.code AS finding, f.severity, c.code AS action_code, c.owner,"
+        " c.due_date, CAST(julianday(:as_of) - julianday(c.due_date) AS INTEGER)"
+        " AS days_overdue FROM capa_actions c"
+        " JOIN audit_findings f ON f.id = c.finding_id"
+        " WHERE c.status NOT IN ('done', 'verified') AND c.due_date < :as_of"
+        " ORDER BY days_overdue DESC LIMIT :limit",
+    ),
+    R(
+        "cost-actuals-by-order",
+        "Actual cost recorded per purchase order",
+        "SELECT po.code AS po, SUM(ca.amount_cents) AS actual_cents,"
+        " COUNT(*) AS entries FROM cost_actuals ca"
+        " JOIN purchase_orders po ON po.id = ca.po_id"
+        " GROUP BY po.code ORDER BY actual_cents DESC LIMIT :limit",
+    ),
+    R(
+        "chemical-restrictions-active",
+        "Active chemical restrictions on file",
+        "SELECT code, substance, limit_value, unit, applies_to"
+        " FROM chemical_restrictions WHERE status = 'active'"
+        " ORDER BY substance LIMIT :limit",
+    ),
+    R(
+        "grade-rules-by-style",
+        "Grade rule coverage per style",
+        "SELECT st.code AS style, COUNT(DISTINCT gr.measurement) AS measurements,"
+        " COUNT(DISTINCT gr.size) AS sizes, COUNT(*) AS rules"
+        " FROM grade_rules gr JOIN styles st ON st.id = gr.style_id"
+        " GROUP BY st.code ORDER BY st.code LIMIT :limit",
+    ),
+    R(
+        "shipment-packing",
+        "Linked cartons and pieces per shipment",
+        "SELECT s.code AS shipment, s.quantity AS declared,"
+        " COUNT(sc.id) AS cartons, COALESCE(SUM(c.quantity), 0) AS linked_pieces"
+        " FROM shipments s"
+        " LEFT JOIN shipment_cartons sc ON sc.shipment_id = s.id"
+        " LEFT JOIN cartons c ON c.id = sc.carton_id"
+        " GROUP BY s.code, s.quantity ORDER BY s.code LIMIT :limit",
+    ),
+    R(
+        "operator-efficiency",
+        "Average operator efficiency by line and grade",
+        "SELECT sl.code AS line, lo.skill_grade, COUNT(*) AS operators,"
+        " CAST(AVG(lo.efficiency_bp) AS INTEGER) AS avg_efficiency_bp"
+        " FROM line_operators lo JOIN sewing_lines sl ON sl.id = lo.line_id"
+        " WHERE lo.status = 'active' GROUP BY sl.code, lo.skill_grade"
+        " ORDER BY sl.code, lo.skill_grade LIMIT :limit",
+    ),
+    R(
+        "buyer-payment-behaviour",
+        "Invoiced, paid and outstanding by buyer",
+        "SELECT b.code AS buyer, SUM(i.amount_cents) AS invoiced_cents,"
+        " SUM(i.paid_cents) AS paid_cents,"
+        " SUM(i.amount_cents - i.paid_cents) AS outstanding_cents"
+        " FROM buyers b JOIN invoices i ON i.buyer_id = b.id"
+        " WHERE i.status != 'void' GROUP BY b.code"
+        " ORDER BY outstanding_cents DESC LIMIT :limit",
+    ),
+    R(
+        "cut-plan-efficiency",
+        "Marker efficiency and planned quantity by cut plan",
+        "SELECT cp.code AS cut_plan, po.code AS po, cp.efficiency_bp,"
+        " cp.planned_qty, cp.plies, cp.status FROM cut_plans cp"
+        " JOIN purchase_orders po ON po.id = cp.po_id"
+        " ORDER BY cp.efficiency_bp DESC LIMIT :limit",
+    ),
+    R(
+        "reservations-by-order",
+        "Held and issued fabric metres per purchase order",
+        "SELECT po.code AS po, r.status, COUNT(*) AS reservations,"
+        " SUM(CAST(r.metres AS REAL)) AS metres FROM reservations r"
+        " JOIN purchase_orders po ON po.id = r.po_id"
+        " WHERE r.status IN ('held', 'issued')"
+        " GROUP BY po.code, r.status ORDER BY po.code, r.status LIMIT :limit",
+    ),
+    R(
+        "defects-by-category",
+        "Recorded defects by category and severity",
+        "SELECT category, severity, SUM(count) AS defects FROM defect_records"
+        " GROUP BY category, severity ORDER BY defects DESC LIMIT :limit",
+    ),
 )
 
 BY_NAME: dict[str, Report] = {report.name: report for report in REPORTS}
