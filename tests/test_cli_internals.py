@@ -73,7 +73,7 @@ def test_context_without_session_refuses_db() -> None:
 
 def test_command_table_invariants() -> None:
     commands = all_commands()
-    assert len(commands) == 226
+    assert len(commands) == 229
     for command in commands:
         assert command.path
         assert command.help, command.name
@@ -101,7 +101,7 @@ def test_command_table_invariants() -> None:
     for command in commands:
         by_permission[command.permission] = by_permission.get(command.permission, 0) + 1
     assert by_permission == {
-        "read": 107,
+        "read": 110,
         "write": 29,
         "production": 21,
         "quality": 24,

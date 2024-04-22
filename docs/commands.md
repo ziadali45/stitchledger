@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 226
+Leaf commands: 229
 
 ## actor
 
@@ -337,6 +337,10 @@ Leaf commands: 226
   pipeline run freshness. Permission: read.
 - `stitchledger pipeline run --kind VALUE* --as-of VALUE`
   run and record a pipeline check. Permission: write; mutation.
+## planning
+
+- `stitchledger planning capacity --from-date VALUE* --weeks VALUE --efficiency-bp VALUE --working-days VALUE`
+  booked SMV load per ship week versus line capacity. Permission: read.
 ## po-line
 
 - `stitchledger po-line create --po-id VALUE* --colour VALUE* --size VALUE* --quantity VALUE*`
@@ -377,6 +381,8 @@ Leaf commands: 226
   LC milestone schedule with overdue derivation. Permission: read.
 - `stitchledger purchase-order list --status VALUE --search VALUE --limit VALUE --offset VALUE`
   list purchase-order records. Permission: read.
+- `stitchledger purchase-order material-requirements --key VALUE*`
+  BOM explosion netted against committed stock. Permission: read.
 - `stitchledger purchase-order matrix-allocate --key VALUE* --colour VALUE* --ratios VALUE* --replace`
   allocate PO quantity to sizes by ratio, exact total. Permission: write; mutation.
 - `stitchledger purchase-order matrix-check --key VALUE*`
@@ -389,6 +395,8 @@ Leaf commands: 226
   show one purchase-order record. Permission: read.
 - `stitchledger purchase-order tna-generate --key VALUE* --weekend VALUE`
   generate TNA calendar from ship date. Permission: write; mutation.
+- `stitchledger purchase-order tna-slack --key VALUE* --as-of VALUE`
+  TNA critical-path slack to ship date. Permission: read.
 - `stitchledger purchase-order tna-status --key VALUE* --as-of VALUE`
   TNA progress and overdue tasks. Permission: read.
 - `stitchledger purchase-order transition --key VALUE* --to VALUE*`

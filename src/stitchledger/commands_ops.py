@@ -16,6 +16,7 @@ from stitchledger.commands_common import (
     write,
 )
 from stitchledger.domain_balancing import line_balance, overtime_plan, skill_gaps, skill_matrix
+from stitchledger.domain_capacity import capacity_by_week, material_requirements, tna_slack
 from stitchledger.domain_compliance import (
     capa_overdue,
     capa_status,
@@ -293,5 +294,36 @@ def ops_commands() -> list[Command]:
             adapt(close_finding, actor=True),
             (KEY,),
             help="close a finding once every CAPA action is verified",
+        ),
+        query(
+            "planning capacity",
+            adapt(
+                capacity_by_week,
+                fields=("from_date", "weeks", "efficiency_bp", "working_days"),
+                negative=lambda r: r["verdict"] != "within_capacity",
+            ),
+            (req("from_date"), num("weeks", 8), num("efficiency_bp", 8000), num("working_days", 5)),
+            help="booked SMV load per ship week versus line capacity",
+        ),
+        query(
+            "purchase-order tna-slack",
+            adapt(
+                tna_slack,
+                table="purchase_orders",
+                date_field="as_of",
+                negative=lambda r: r["verdict"] == "late",
+            ),
+            (KEY, AS_OF),
+            help="TNA critical-path slack to ship date",
+        ),
+        query(
+            "purchase-order material-requirements",
+            adapt(
+                material_requirements,
+                table="purchase_orders",
+                negative=lambda r: r["verdict"] != "covered",
+            ),
+            (KEY,),
+            help="BOM explosion netted against committed stock",
         ),
     ]
