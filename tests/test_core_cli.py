@@ -41,8 +41,8 @@ def test_metrics_prometheus_text(factory: Cli) -> None:
 
 def test_settings_round_trip_audited(cli: Cli) -> None:
     assert cli.ok("settings get", key="factory_name")["value"] == ("Test Factory")
-    cli.ok("settings set", key="shift_pattern", value="two-shift")
-    assert cli.ok("settings get", key="shift_pattern")["value"] == ("two-shift")
+    cli.ok("settings set", key="four_point_limit", value="30")
+    assert cli.ok("settings get", key="four_point_limit")["value"] == "30"
     missing = cli.ok("settings get", key="nope")
     assert missing["value"] == ""
 
@@ -85,13 +85,28 @@ def test_backup_restore_refuses_garbage(factory: Cli, tmp_path: Path) -> None:
 
 def test_pipeline_run_and_health(factory: Cli) -> None:
     health = factory.refused("pipeline health", actor="amina")
-    assert set(health["never_run"]) == {"due_work", "certificate_watch", "fabric_position"}
+    assert set(health["never_run"]) == {
+        "due_work",
+        "certificate_watch",
+        "fabric_position",
+        "capa_watch",
+        "lc_watch",
+        "fabric_test_watch",
+        "finishing_watch",
+    }
     run = factory.ok("pipeline run", kind="due_work", as_of="2026-02-01")
     assert run["status"] == "completed"
     assert run["summary"]["overdue_tna_tasks"] == 0
     fabric = factory.ok("pipeline run", kind="fabric_position", as_of="2026-02-01")
     assert fabric["summary"]["rolls_awaiting_inspection"] == 1
-    factory.ok("pipeline run", kind="certificate_watch", as_of="2026-02-01")
+    for kind in (
+        "certificate_watch",
+        "capa_watch",
+        "lc_watch",
+        "fabric_test_watch",
+        "finishing_watch",
+    ):
+        factory.ok("pipeline run", kind=kind, as_of="2026-02-01")
     health = factory.ok("pipeline health", actor="amina")
     assert health["never_run"] == []
 
@@ -151,7 +166,7 @@ def test_calc_commands(cli: Cli) -> None:
 
 def test_report_commands(factory: Cli) -> None:
     listing = factory.ok("report list", actor="amina")
-    assert listing["total"] == 24
+    assert listing["total"] == 38
     result = factory.ok("report run", name="orders-by-status", as_of="2026-02-01")
     assert result["rows"] == [
         {"status": "confirmed", "orders": 1, "pieces": 1000, "value_cents": 625000}
