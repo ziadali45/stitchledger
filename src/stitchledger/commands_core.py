@@ -25,7 +25,7 @@ from stitchledger.bundle import (
 from stitchledger.cli import Arg, Command, Context, bound, num, opt, req
 from stitchledger.engine import list_calcs, run_calc
 from stitchledger.errors import refused, unusable
-from stitchledger.insights import list_reports, run_report
+from stitchledger.insights import list_reports, run_report, search_records
 from stitchledger.migrations import LATEST_VERSION
 from stitchledger.observability import metrics_text
 from stitchledger.records import require_actor
@@ -155,7 +155,7 @@ def _settings_set(ctx: Context, values: dict[str, object]) -> Payload:
             key=key,
         )
     if key == "four_point_limit":
-        value = str(v.decimal_range(value, key, "1", "1000"))
+        value = str(v.decimal_range(value, key, "0.1", "1000"))
     elif key == "aql_default":
         value = v.require_choice(value, key, ("1.0", "1.5", "2.5", "4.0"))
     elif key == "overhead_bp_default":
@@ -333,6 +333,14 @@ def _calc_run(ctx: Context, values: dict[str, object]) -> Payload:
     return run_calc(v.require_text(values["name"], "name"), params)
 
 
+def _search(ctx: Context, values: dict[str, object]) -> Payload:
+    return search_records(
+        ctx.db(),
+        v.require_text(values["term"], "term", max_len=100),
+        limit=v.parse_int(50 if values.get("limit") is None else values["limit"], "limit"),
+    )
+
+
 def _version(ctx: Context, values: dict[str, object]) -> Payload:
     return {"version": __version__, "schema_version": LATEST_VERSION}
 
@@ -436,6 +444,12 @@ def core_commands() -> list[Command]:
             needs_db=False,
             needs_actor=False,
             help="run a calculator: --params a=1,b=2",
+        ),
+        query(
+            "search",
+            _search,
+            (req("term"), num("limit", 50)),
+            help="find records by code or name across entities",
         ),
     ]
 
