@@ -7,7 +7,7 @@ from decimal import Decimal
 from statistics import NormalDist
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, Values, d, grouped, i, pct
+from stitchledger.engine import Calc, Values, d, grouped, i, pct, positive
 from stitchledger.errors import unusable
 from stitchledger.store import row_int
 
@@ -255,6 +255,60 @@ def escape_rate(values: Values) -> dict[str, object]:
     }
 
 
+def first_pass_yield(values: Values) -> dict[str, object]:
+    """Share of units passing inspection without rework, with rework load."""
+    inspected = i(values, "inspected")
+    passed_first = i(values, "passed_first_time")
+    if inspected <= 0 or passed_first > inspected:
+        raise unusable("out_of_range", "passed_first_time must be within inspected")
+    rework = inspected - passed_first
+    return {
+        "first_pass_yield_pct": pct(Decimal(passed_first), Decimal(inspected)),
+        "rework_units": rework,
+        "rework_pct": pct(Decimal(rework), Decimal(inspected)),
+        "verdict": "good"
+        if passed_first * 100 >= inspected * 95
+        else "watch"
+        if passed_first * 100 >= inspected * 90
+        else "poor",
+    }
+
+
+def shade_band(values: Values) -> dict[str, object]:
+    """Delta-E shade verdict against buyer tolerance bands."""
+    delta = d(values, "delta_e")
+    tolerance = positive(values, "tolerance")
+    ratio = delta / tolerance
+    return {
+        "delta_e": v.quantize(delta, "0.01"),
+        "tolerance": v.quantize(tolerance, "0.01"),
+        "utilisation_pct": pct(delta, tolerance),
+        "band": "invisible"
+        if delta < 1
+        else "slight"
+        if delta < 2
+        else "visible"
+        if delta < 3.5
+        else "obvious",
+        "verdict": "pass" if ratio <= 1 else "borderline" if ratio <= Decimal("1.25") else "fail",
+    }
+
+
+def measurement_tolerance(values: Values) -> dict[str, object]:
+    """One measurement against spec plus/minus tolerance, exact deviation."""
+    spec = positive(values, "spec_cm")
+    actual = d(values, "actual_cm")
+    tolerance = positive(values, "tolerance_cm")
+    deviation = actual - spec
+    return {
+        "deviation_cm": v.quantize(deviation, "0.01"),
+        "deviation_pct": pct(deviation, spec),
+        "within_tolerance": abs(deviation) <= tolerance,
+        "margin_cm": v.quantize(tolerance - abs(deviation), "0.01"),
+        "verdict": "pass" if abs(deviation) <= tolerance else "fail",
+    }
+
+
 QUALITY_CALCS: tuple[Calc, ...] = (
     C("aql-plan", (("lot_size", "int"), ("aql", "decimal", "2.5")), aql),
     C(
@@ -312,4 +366,7 @@ QUALITY_CALCS: tuple[Calc, ...] = (
         inspection_cost,
     ),
     C("escape-rate", (("packed_pieces", "int"), ("escaped_defects", "int")), escape_rate),
+    C("first-pass-yield", (("inspected", "int"), ("passed_first_time", "int")), first_pass_yield),
+    C("shade-band", ("delta_e", ("tolerance", "decimal", "1.5")), shade_band),
+    C("measurement-tolerance", ("spec_cm", "actual_cm", "tolerance_cm"), measurement_tolerance),
 )

@@ -250,6 +250,60 @@ def thread_consumption(values: Values) -> dict[str, object]:
     }
 
 
+def bundle_throughput(values: Values) -> dict[str, object]:
+    """Bundles and pieces a line clears per shift at a given pitch."""
+    pitch = positive(values, "pitch_minutes")
+    bundle_size = i(values, "bundle_size")
+    minutes = positive(values, "shift_minutes")
+    efficiency = Decimal(i(values, "efficiency_bp")) / 10_000
+    if bundle_size <= 0:
+        raise unusable("out_of_range", "bundle_size must be positive", field="bundle_size")
+    pieces = minutes / pitch * efficiency
+    return {
+        "pieces_per_shift": v.quantize(pieces, "0.01"),
+        "bundles_per_shift": v.quantize(pieces / bundle_size, "0.01"),
+        "minutes_per_bundle": v.quantize(pitch * bundle_size, "0.01"),
+    }
+
+
+def cutting_waste(values: Values) -> dict[str, object]:
+    """Marker waste: fabric area laid versus garment pattern area."""
+    marker_area = positive(values, "marker_length_m") * positive(values, "fabric_width_m")
+    pattern_area = positive(values, "pattern_area_m2") * Decimal(i(values, "garments_in_marker"))
+    if pattern_area > marker_area:
+        raise unusable("out_of_range", "pattern area exceeds marker area")
+    waste = marker_area - pattern_area
+    return {
+        "marker_area_m2": v.quantize(marker_area, "0.0001"),
+        "pattern_area_m2": v.quantize(pattern_area, "0.0001"),
+        "waste_m2": v.quantize(waste, "0.0001"),
+        "waste_pct": pct(waste, marker_area),
+        "efficiency_pct": pct(pattern_area, marker_area),
+    }
+
+
+def balance_loss(values: Values) -> dict[str, object]:
+    """Output lost to line imbalance: theoretical versus bottleneck pitch."""
+    total_smv = positive(values, "total_smv")
+    operators = i(values, "operators")
+    pitch = positive(values, "pitch_minutes")
+    minutes = positive(values, "shift_minutes")
+    if operators <= 0:
+        raise unusable("out_of_range", "operators must be positive", field="operators")
+    theoretical = total_smv / operators
+    if pitch < theoretical:
+        raise unusable("out_of_range", "pitch cannot beat the theoretical pitch")
+    ideal = minutes / theoretical
+    actual = minutes / pitch
+    return {
+        "theoretical_pitch_minutes": v.quantize(theoretical, "0.0001"),
+        "ideal_pieces": v.quantize(ideal, "0.01"),
+        "actual_pieces": v.quantize(actual, "0.01"),
+        "lost_pieces": v.quantize(ideal - actual, "0.01"),
+        "balance_efficiency_pct": pct(theoretical, pitch),
+    }
+
+
 PRODUCTION_CALCS: tuple[Calc, ...] = (
     C(
         "smv",
@@ -326,5 +380,25 @@ PRODUCTION_CALCS: tuple[Calc, ...] = (
         "thread-consumption",
         ("seam_length_m", "thread_ratio", ("quantity", "int"), "cone_metres"),
         thread_consumption,
+    ),
+    C(
+        "bundle-throughput",
+        (
+            "pitch_minutes",
+            ("bundle_size", "int"),
+            ("shift_minutes", "decimal", "480"),
+            ("efficiency_bp", "bp", "10000"),
+        ),
+        bundle_throughput,
+    ),
+    C(
+        "cutting-waste",
+        ("marker_length_m", "fabric_width_m", "pattern_area_m2", ("garments_in_marker", "int")),
+        cutting_waste,
+    ),
+    C(
+        "balance-loss",
+        ("total_smv", ("operators", "int"), "pitch_minutes", ("shift_minutes", "decimal", "480")),
+        balance_loss,
     ),
 )
