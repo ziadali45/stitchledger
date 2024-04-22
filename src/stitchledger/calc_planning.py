@@ -243,6 +243,64 @@ def size_curve_check(values: Values) -> dict[str, object]:
     return {"rows": rows, "total_pieces": int(total)}
 
 
+def operators_for_date(values: Values) -> dict[str, object]:
+    """Operators needed to finish a quantity in the working days left."""
+    quantity = Decimal(i(values, "quantity"))
+    smv = positive(values, "smv_minutes")
+    days = i(values, "working_days")
+    minutes = positive(values, "shift_minutes")
+    efficiency = Decimal(i(values, "efficiency_bp")) / 10000
+    if days <= 0 or efficiency <= 0:
+        raise unusable("out_of_range", "working_days and efficiency must be positive")
+    required_minutes = quantity * smv / efficiency
+    per_operator = minutes * days
+    operators = math.ceil(required_minutes / per_operator)
+    return {
+        "required_minutes": v.quantize(required_minutes, "0.01"),
+        "minutes_per_operator": v.quantize(per_operator, "0.01"),
+        "operators_required": operators,
+        "utilisation_pct": pct(required_minutes, per_operator * operators),
+    }
+
+
+def critical_path(values: Values) -> dict[str, object]:
+    """Longest chain through fabric, cutting, sewing and finishing days."""
+    fabric = i(values, "fabric_days")
+    trims = i(values, "trim_days")
+    cutting = i(values, "cutting_days")
+    sewing = i(values, "sewing_days")
+    finishing = i(values, "finishing_days")
+    buffer_days = i(values, "buffer_days")
+    material = max(fabric, trims)
+    total = material + cutting + sewing + finishing + buffer_days
+    return {
+        "material_days": material,
+        "critical_material": "fabric" if fabric >= trims else "trims",
+        "production_days": cutting + sewing + finishing,
+        "total_lead_days": total,
+        "buffer_pct": pct(Decimal(buffer_days), Decimal(total)) if total else Decimal(0),
+    }
+
+
+def carton_weight(values: Values) -> dict[str, object]:
+    """Gross carton weight against a buyer limit, pieces to remove if over."""
+    pieces = i(values, "pieces")
+    garment_kg = positive(values, "garment_weight_kg")
+    packaging_kg = d(values, "packaging_weight_kg")
+    limit_kg = positive(values, "limit_kg")
+    gross = garment_kg * pieces + packaging_kg
+    excess = gross - limit_kg
+    remove = math.ceil(excess / garment_kg) if excess > 0 else 0
+    return {
+        "gross_weight_kg": v.quantize(gross, "0.001"),
+        "limit_kg": v.quantize(limit_kg, "0.001"),
+        "excess_kg": v.quantize(max(excess, Decimal(0)), "0.001"),
+        "pieces_to_remove": remove,
+        "max_pieces": pieces - remove,
+        "verdict": "pass" if excess <= 0 else "overweight",
+    }
+
+
 PLANNING_CALCS: tuple[Calc, ...] = (
     C("capacity-load", ("booked_minutes", "available_minutes"), capacity_load),
     C(
@@ -327,5 +385,33 @@ PLANNING_CALCS: tuple[Calc, ...] = (
             ("planned_l_bp", "bp"),
         ),
         size_curve_check,
+    ),
+    C(
+        "operators-for-date",
+        (
+            ("quantity", "int"),
+            "smv_minutes",
+            ("working_days", "int"),
+            ("shift_minutes", "decimal", "480"),
+            ("efficiency_bp", "bp", "8000"),
+        ),
+        operators_for_date,
+    ),
+    C(
+        "critical-path",
+        (
+            ("fabric_days", "int"),
+            ("trim_days", "int"),
+            ("cutting_days", "int"),
+            ("sewing_days", "int"),
+            ("finishing_days", "int"),
+            ("buffer_days", "int", "0"),
+        ),
+        critical_path,
+    ),
+    C(
+        "carton-weight",
+        (("pieces", "int"), "garment_weight_kg", "packaging_weight_kg", "limit_kg"),
+        carton_weight,
     ),
 )
