@@ -215,6 +215,56 @@ def overhead_absorption(values: Values) -> dict[str, object]:
     }
 
 
+def quote_price(values: Values) -> dict[str, object]:
+    """Quote price from cost with margin on price and agent commission."""
+    cost = Decimal(i(values, "cost_cents"))
+    margin_bp = Decimal(i(values, "margin_bp"))
+    commission_bp = Decimal(i(values, "commission_bp"))
+    if margin_bp + commission_bp >= 10000:
+        raise unusable("out_of_range", "margin plus commission must stay below 100%")
+    price = cost / (1 - (margin_bp + commission_bp) / 10000)
+    price_cents = _cents(price)
+    return {
+        "cost_cents": int(cost),
+        "price_cents": price_cents,
+        "price_usd": v.format_money(price_cents),
+        "margin_cents": _cents(price * margin_bp / 10000),
+        "commission_cents": _cents(price * commission_bp / 10000),
+    }
+
+
+def payment_terms_cost(values: Values) -> dict[str, object]:
+    """Financing cost of buyer payment terms at an annual rate."""
+    amount = Decimal(i(values, "amount_cents"))
+    days = i(values, "terms_days")
+    rate_bp = Decimal(i(values, "annual_rate_bp"))
+    cost = amount * rate_bp / 10000 * Decimal(days) / Decimal(365)
+    return {
+        "amount_cents": int(amount),
+        "terms_days": days,
+        "financing_cost_cents": _cents(cost),
+        "effective_price_cents": int(amount) - _cents(cost),
+        "cost_pct": pct(cost, amount) if amount else Decimal(0),
+    }
+
+
+def freight_per_garment(values: Values) -> dict[str, object]:
+    """Container freight spread over packed pieces, with fill check."""
+    container = Decimal(i(values, "container_cost_cents"))
+    pieces = i(values, "pieces")
+    capacity = i(values, "capacity_pieces")
+    if pieces <= 0 or capacity <= 0 or pieces > capacity:
+        raise unusable("out_of_range", "pieces must be positive and within container capacity")
+    per_piece = container / pieces
+    full = container / capacity
+    return {
+        "freight_per_garment_cents": v.quantize(per_piece, "0.01"),
+        "at_full_load_cents": v.quantize(full, "0.01"),
+        "fill_pct": pct(Decimal(pieces), Decimal(capacity)),
+        "wasted_freight_cents": _cents(container - full * pieces),
+    }
+
+
 FINANCE_CALCS: tuple[Calc, ...] = (
     C(
         "garment-cost",
@@ -297,5 +347,20 @@ FINANCE_CALCS: tuple[Calc, ...] = (
         "overhead-absorption",
         (("monthly_overhead_cents", "int"), ("planned_pieces", "int"), ("actual_pieces", "int")),
         overhead_absorption,
+    ),
+    C(
+        "quote-price",
+        (("cost_cents", "int"), ("margin_bp", "bp"), ("commission_bp", "bp", "0")),
+        quote_price,
+    ),
+    C(
+        "payment-terms-cost",
+        (("amount_cents", "int"), ("terms_days", "int"), ("annual_rate_bp", "bp")),
+        payment_terms_cost,
+    ),
+    C(
+        "freight-per-garment",
+        (("container_cost_cents", "int"), ("pieces", "int"), ("capacity_pieces", "int")),
+        freight_per_garment,
     ),
 )
