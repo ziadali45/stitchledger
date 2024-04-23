@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 230
+Leaf commands: 233
 
 ## actor
 
@@ -341,6 +341,8 @@ Leaf commands: 230
 
 - `stitchledger planning capacity --from-date VALUE* --weeks VALUE --efficiency-bp VALUE --working-days VALUE`
   booked SMV load per ship week versus line capacity. Permission: read.
+- `stitchledger planning order-board --as-of VALUE --limit VALUE`
+  open orders with stage percentages, soonest ship first. Permission: read.
 ## po-line
 
 - `stitchledger po-line create --po-id VALUE* --colour VALUE* --size VALUE* --quantity VALUE*`
@@ -387,10 +389,14 @@ Leaf commands: 230
   allocate PO quantity to sizes by ratio, exact total. Permission: write; mutation.
 - `stitchledger purchase-order matrix-check --key VALUE*`
   size matrix versus PO quantity. Permission: read.
+- `stitchledger purchase-order readiness --key VALUE* --as-of VALUE`
+  stage-by-stage shipment readiness with blockers. Permission: read.
 - `stitchledger purchase-order reconciliation --key VALUE*`
   ordered, planned, bundled, packed, shipped. Permission: read.
 - `stitchledger purchase-order release-check --key VALUE*`
   AQL shipment release guard. Permission: quality.
+- `stitchledger purchase-order required-output --key VALUE* --as-of VALUE --efficiency-bp VALUE`
+  pieces per business day needed versus demonstrated rate. Permission: read.
 - `stitchledger purchase-order show --key VALUE*`
   show one purchase-order record. Permission: read.
 - `stitchledger purchase-order tna-generate --key VALUE* --weekend VALUE`
