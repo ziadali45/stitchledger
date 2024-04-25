@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 233
+Leaf commands: 236
 
 ## actor
 
@@ -375,6 +375,8 @@ Leaf commands: 233
   create purchase-order record. Permission: write; mutation.
 - `stitchledger purchase-order cut-shortage --key VALUE*`
   ordered versus bundled pieces by colour and size. Permission: read.
+- `stitchledger purchase-order defect-profile --key VALUE*`
+  order defects by category and severity, top codes. Permission: quality.
 - `stitchledger purchase-order finishing-progress --key VALUE*`
   per-process finishing quantities against the order. Permission: read.
 - `stitchledger purchase-order late-risk --as-of VALUE`
@@ -409,6 +411,12 @@ Leaf commands: 233
   move purchase-order record to a new status. Permission: write; mutation.
 - `stitchledger purchase-order update --key VALUE* --buyer-id VALUE --style-id VALUE --quantity VALUE --unit-price-cents VALUE --order-date VALUE --ship-date VALUE --penalty-bp-per-week VALUE`
   update purchase-order record. Permission: write; mutation.
+## quality
+
+- `stitchledger quality first-pass --kind VALUE`
+  accepted-lot yield and defects per hundred by kind. Permission: quality.
+- `stitchledger quality rework-summary --as-of VALUE`
+  open rework aged into buckets with scrap share. Permission: quality.
 ## remnant
 
 - `stitchledger remnant create --code VALUE* --roll-id VALUE* --metres VALUE* --colour VALUE --shade-lot VALUE`
