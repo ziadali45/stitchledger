@@ -373,6 +373,7 @@ def all_commands() -> list[Command]:
     global _ALL_COMMANDS
     if _ALL_COMMANDS is not None:
         return _ALL_COMMANDS
+    from stitchledger.commands_analytics import analytics_commands
     from stitchledger.commands_core import core_commands
     from stitchledger.commands_domain import domain_commands
     from stitchledger.commands_entities import entity_commands
@@ -385,6 +386,7 @@ def all_commands() -> list[Command]:
     registry.extend(domain_commands())
     registry.extend(ops_commands())
     registry.extend(planning_commands())
+    registry.extend(analytics_commands())
     names = [command.name for command in registry.commands]
     if len(names) != len(set(names)):
         raise unusable("duplicate_command", "command table has duplicate paths")
