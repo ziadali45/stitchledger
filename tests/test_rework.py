@@ -55,13 +55,13 @@ def test_first_pass_yield_by_kind(factory: Cli) -> None:
     result = factory.ok("quality first-pass")
     assert result["lots"] == 2
     assert result["accepted"] == 1
-    assert result["first_pass_yield_pct"] == "50.00"
+    assert result["yield_pct"] == "50.00"
     assert result["sampled"] == 160
     assert result["defects"] == 23
     assert result["defects_per_hundred"] == "14.38"
     by_kind = {row["kind"]: row for row in result["by_kind"]}
-    assert by_kind["inline"]["first_pass_yield_pct"] == "100.00"
-    assert by_kind["final"]["first_pass_yield_pct"] == "0.00"
+    assert by_kind["inline"]["yield_pct"] == "100.00"
+    assert by_kind["final"]["yield_pct"] == "0.00"
     final_only = factory.ok("quality first-pass", kind="final")
     assert final_only["lots"] == 1
     assert final_only["kind_filter"] == "final"
