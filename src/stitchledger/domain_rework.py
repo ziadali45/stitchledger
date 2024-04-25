@@ -117,7 +117,7 @@ def first_pass(session: Session, *, kind: object = "") -> dict[str, object]:
                 "rejected": row_int(row, "rejected"),
                 "sampled": row_sampled,
                 "defects": row_defects,
-                "first_pass_yield_pct": _pct(row_accepted, row_lots),
+                "yield_pct": _pct(row_accepted, row_lots),
                 "defects_per_hundred": _pct(row_defects, row_sampled),
             }
         )
@@ -127,7 +127,7 @@ def first_pass(session: Session, *, kind: object = "") -> dict[str, object]:
         "accepted": accepted,
         "sampled": sampled,
         "defects": defects,
-        "first_pass_yield_pct": _pct(accepted, lots),
+        "yield_pct": _pct(accepted, lots),
         "defects_per_hundred": _pct(defects, sampled),
         "by_kind": by_kind,
         "verdict": "no_closed_inspections" if lots == 0 else "measured",
