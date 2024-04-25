@@ -1,10 +1,11 @@
-"""Analytics commands: rework, yield and defect-profile rows."""
+"""Analytics commands: quality, trim-allocation and reorder rows."""
 
 from __future__ import annotations
 
-from stitchledger.cli import Command, opt
-from stitchledger.commands_common import AS_OF, KEY, adapt, quality
+from stitchledger.cli import Command, opt, req
+from stitchledger.commands_common import AS_OF, KEY, adapt, quality, query
 from stitchledger.domain_rework import defect_profile, first_pass, rework_summary
+from stitchledger.domain_trim import order_trim_position, trim_queue, trim_reorder
 
 
 def analytics_commands() -> list[Command]:
@@ -34,5 +35,26 @@ def analytics_commands() -> list[Command]:
             ),
             (KEY,),
             help="order defects by category and severity, top codes",
+        ),
+        query(
+            "fabric trim-queue",
+            adapt(trim_queue, fields=("item_code",), negative=lambda r: r["verdict"] == "shortage"),
+            (req("item_code"),),
+            help="allocate trim stock to open orders by ship date",
+        ),
+        query(
+            "purchase-order trim-position",
+            adapt(
+                order_trim_position,
+                table="purchase_orders",
+                negative=lambda r: r["verdict"] == "shortage",
+            ),
+            (KEY,),
+            help="order position in each trim allocation queue",
+        ),
+        query(
+            "fabric trim-reorder",
+            adapt(trim_reorder, negative=lambda r: r["verdict"] == "reorder_needed"),
+            help="trim items to reorder against open demand, priced",
         ),
     ]
