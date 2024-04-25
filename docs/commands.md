@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 236
+Leaf commands: 239
 
 ## actor
 
@@ -199,6 +199,10 @@ Leaf commands: 236
 
 - `stitchledger fabric shade-plan --fabric-code VALUE* --colour VALUE* --required-m VALUE* --allow-mixed-shade`
   plan roll coverage by shade lot without mixing shades. Permission: read.
+- `stitchledger fabric trim-queue --item-code VALUE*`
+  allocate trim stock to open orders by ship date. Permission: read.
+- `stitchledger fabric trim-reorder `
+  trim items to reorder against open demand, priced. Permission: read.
 ## fabric-roll
 
 - `stitchledger fabric-roll create --code VALUE* --fabric-code VALUE* --colour VALUE* --shade-lot VALUE --width-cm VALUE* --gsm VALUE* --length-m VALUE* --supplier VALUE --received-date VALUE`
@@ -409,6 +413,8 @@ Leaf commands: 236
   TNA progress and overdue tasks. Permission: read.
 - `stitchledger purchase-order transition --key VALUE* --to VALUE*`
   move purchase-order record to a new status. Permission: write; mutation.
+- `stitchledger purchase-order trim-position --key VALUE*`
+  order position in each trim allocation queue. Permission: read.
 - `stitchledger purchase-order update --key VALUE* --buyer-id VALUE --style-id VALUE --quantity VALUE --unit-price-cents VALUE --order-date VALUE --ship-date VALUE --penalty-bp-per-week VALUE`
   update purchase-order record. Permission: write; mutation.
 ## quality
