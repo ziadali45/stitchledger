@@ -29,6 +29,12 @@ def operator(factory: Cli, line: str, code: str, grade: str, efficiency: int) ->
     )
 
 
+def mark_absent(factory: Cli, operator_code: str) -> None:
+    roster = factory.ok("line-operator list", limit=50)
+    row = next(r for r in roster["rows"] if r["operator_code"] == operator_code)
+    factory.ok("line-operator transition", key=str(row["id"]), to="absent")
+
+
 def small_line(factory: Cli, code: str, operators: int) -> None:
     factory.ok(
         "sewing-line create", code=code, name=f"Line {code}", operators=operators, shift_minutes=480
@@ -87,10 +93,7 @@ def test_roster_understaffed_with_absence(factory: Cli) -> None:
     operator(factory, "L-2", "OP-1", "A", 9000)
     operator(factory, "L-2", "OP-2", "B", 8000)
     operator(factory, "L-2", "OP-3", "B", 7000)
-    # line-operator has no code; address by numeric id via list order.
-    roster = factory.ok("line-operator list", limit=50)
-    third = [row for row in roster["rows"] if row["operator_code"] == "OP-3"][0]
-    factory.ok("line-operator transition", key=str(third["id"]), to="absent")
+    mark_absent(factory, "OP-3")
     result = factory.refused("sewing-line roster", key="L-2")
     assert result["verdict"] == "understaffed"
     assert result["declared_operators"] == 3
@@ -112,9 +115,7 @@ def test_roster_staffed_and_high_absence(factory: Cli) -> None:
     assert result["verdict"] == "staffed"
     assert result["shortfall"] == 0
     operator(factory, "L-3", "OP-3", "D", 5000)
-    roster = factory.ok("line-operator list", limit=50)
-    third = [row for row in roster["rows"] if row["operator_code"] == "OP-3"][0]
-    factory.ok("line-operator transition", key=str(third["id"]), to="absent")
+    mark_absent(factory, "OP-3")
     absent = factory.refused("sewing-line roster", key="L-3")
     assert absent["verdict"] == "high_absence"
     assert absent["absenteeism_pct"] == "33.33"
