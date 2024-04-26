@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from stitchledger.cli import Command, opt, req
+from stitchledger.cli import Command, num, opt, req
 from stitchledger.commands_common import AS_OF, KEY, adapt, quality, query
+from stitchledger.domain_people import cover_plan, line_output, operator_roster
 from stitchledger.domain_rework import defect_profile, first_pass, rework_summary
 from stitchledger.domain_trim import order_trim_position, trim_queue, trim_reorder
 
@@ -56,5 +57,35 @@ def analytics_commands() -> list[Command]:
             "fabric trim-reorder",
             adapt(trim_reorder, negative=lambda r: r["verdict"] == "reorder_needed"),
             help="trim items to reorder against open demand, priced",
+        ),
+        query(
+            "sewing-line output",
+            adapt(
+                line_output,
+                table="sewing_lines",
+                fields=("from_date", "to_date", "defect_limit_bp"),
+                negative=lambda r: r["verdict"] == "defects_over_limit",
+            ),
+            (KEY, req("from_date"), req("to_date"), num("defect_limit_bp", 500)),
+            help="daily produced and defect rate over a date range",
+        ),
+        query(
+            "sewing-line roster",
+            adapt(
+                operator_roster, table="sewing_lines", negative=lambda r: r["verdict"] != "staffed"
+            ),
+            (KEY,),
+            help="declared headcount versus active roster by grade",
+        ),
+        query(
+            "sewing-line cover-plan",
+            adapt(
+                cover_plan,
+                table="sewing_lines",
+                fields=("absent",),
+                negative=lambda r: r["verdict"] == "line_down",
+            ),
+            (KEY, num("absent")),
+            help="overtime needed to hold output when operators absent",
         ),
     ]

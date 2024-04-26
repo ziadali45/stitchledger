@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 239
+Leaf commands: 242
 
 ## actor
 
@@ -485,6 +485,8 @@ Leaf commands: 239
   write a setting (audited). Permission: admin; mutation.
 ## sewing-line
 
+- `stitchledger sewing-line cover-plan --key VALUE* --absent VALUE*`
+  overtime needed to hold output when operators absent. Permission: read.
 - `stitchledger sewing-line create --code VALUE* --name VALUE* --operators VALUE* --shift-minutes VALUE`
   create sewing-line record. Permission: production; mutation.
 - `stitchledger sewing-line efficiency --key VALUE* --as-of VALUE`
@@ -493,8 +495,12 @@ Leaf commands: 239
   hourly production profile. Permission: read.
 - `stitchledger sewing-line list --status VALUE --search VALUE --limit VALUE --offset VALUE`
   list sewing-line records. Permission: read.
+- `stitchledger sewing-line output --key VALUE* --from-date VALUE* --to-date VALUE* --defect-limit-bp VALUE`
+  daily produced and defect rate over a date range. Permission: read.
 - `stitchledger sewing-line overtime-plan --key VALUE* --style-id VALUE* --extra-minutes VALUE* --efficiency-bp VALUE`
   extra pieces from overtime minutes at balanced pitch. Permission: read.
+- `stitchledger sewing-line roster --key VALUE*`
+  declared headcount versus active roster by grade. Permission: read.
 - `stitchledger sewing-line show --key VALUE*`
   show one sewing-line record. Permission: read.
 - `stitchledger sewing-line skill-gaps --key VALUE* --style-id VALUE*`
