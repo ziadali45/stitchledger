@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 242
+Leaf commands: 244
 
 ## actor
 
@@ -21,6 +21,8 @@ Leaf commands: 242
   update actor record. Permission: admin; mutation.
 ## audit
 
+- `stitchledger audit export --path VALUE* --entity-filter VALUE --limit VALUE`
+  write recent audit rows to a 0600 CSV file (audited). Permission: write; mutation.
 - `stitchledger audit list --actor-filter VALUE --entity VALUE --limit VALUE`
   recent audit trail rows. Permission: read.
 ## audit-finding
@@ -441,6 +443,8 @@ Leaf commands: 242
   update remnant record. Permission: fabric; mutation.
 ## report
 
+- `stitchledger report export --name VALUE* --path VALUE* --as-of VALUE --limit VALUE`
+  write a report's rows to a 0600 CSV file (audited). Permission: write; mutation.
 - `stitchledger report list `
   list insight reports. Permission: read.
 - `stitchledger report run --name VALUE* --as-of VALUE --limit VALUE`
