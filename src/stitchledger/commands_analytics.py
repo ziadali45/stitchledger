@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from stitchledger.cli import Command, num, opt, req
-from stitchledger.commands_common import AS_OF, KEY, adapt, quality, query
+from stitchledger.commands_common import AS_OF, KEY, adapt, quality, query, write
+from stitchledger.domain_export import export_audit_csv, export_report_csv
 from stitchledger.domain_people import cover_plan, line_output, operator_roster
 from stitchledger.domain_rework import defect_profile, first_pass, rework_summary
 from stitchledger.domain_trim import order_trim_position, trim_queue, trim_reorder
@@ -87,5 +88,19 @@ def analytics_commands() -> list[Command]:
             ),
             (KEY, num("absent")),
             help="overtime needed to hold output when operators absent",
+        ),
+        write(
+            "report export",
+            adapt(
+                export_report_csv, fields=("name", "path", "limit"), date_field="as_of", actor=True
+            ),
+            (req("name"), req("path"), AS_OF, num("limit", 50)),
+            help="write a report's rows to a 0600 CSV file (audited)",
+        ),
+        write(
+            "audit export",
+            adapt(export_audit_csv, fields=("path", "limit", "entity_filter"), actor=True),
+            (req("path"), opt("entity_filter"), num("limit", 500)),
+            help="write recent audit rows to a 0600 CSV file (audited)",
         ),
     ]
