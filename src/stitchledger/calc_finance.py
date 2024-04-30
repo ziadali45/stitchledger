@@ -265,6 +265,88 @@ def freight_per_garment(values: Values) -> dict[str, object]:
     }
 
 
+def factoring_cost(values: Values) -> dict[str, object]:
+    """Cost of factoring an invoice: advance, fee and interest.
+
+    The factor advances a share of face value now, charges a flat fee
+    on the invoice and interest on the advance for the days until the
+    buyer pays (360-day year). Net received now is what planning can
+    spend; total cost is what the acceleration actually costs.
+    """
+    amount = Decimal(i(values, "invoice_cents"))
+    advance_bp = Decimal(i(values, "advance_bp"))
+    fee_bp = Decimal(i(values, "fee_bp"))
+    rate_bp = Decimal(i(values, "annual_rate_bp"))
+    days = i(values, "days")
+    if amount <= 0:
+        raise unusable("out_of_range", "invoice_cents must be positive", field="invoice_cents")
+    advance = amount * advance_bp / 10_000
+    fee = amount * fee_bp / 10_000
+    interest = advance * rate_bp / 10_000 * Decimal(days) / 360
+    total_cost = fee + interest
+    return {
+        "advance_cents": _cents(advance),
+        "fee_cents": _cents(fee),
+        "interest_cents": _cents(interest),
+        "total_cost_cents": _cents(total_cost),
+        "net_received_now_cents": _cents(advance - fee),
+        "reserve_released_later_cents": _cents(amount - advance - interest),
+        "cost_pct_of_invoice": pct(total_cost, amount),
+    }
+
+
+def duty_drawback(values: Values) -> dict[str, object]:
+    """Import duty refunded on exported garments, net duty retained.
+
+    Drawback schemes refund a stated share of duty paid on imported
+    fabric once the garments ship; the retained share is a real cost
+    per garment that belongs in the FOB price.
+    """
+    duty_paid = Decimal(i(values, "duty_paid_cents"))
+    drawback_bp = Decimal(i(values, "drawback_bp"))
+    pieces = i(values, "pieces")
+    if pieces <= 0:
+        raise unusable("out_of_range", "pieces must be positive", field="pieces")
+    refund = duty_paid * drawback_bp / 10_000
+    retained = duty_paid - refund
+    return {
+        "refund_cents": _cents(refund),
+        "retained_duty_cents": _cents(retained),
+        "refund_per_garment_cents": v.quantize(refund / pieces, "0.01"),
+        "retained_per_garment_cents": v.quantize(retained / pieces, "0.01"),
+    }
+
+
+def price_escalation(values: Values) -> dict[str, object]:
+    """Repeat-order price after fabric and labour inflation.
+
+    Only the fabric and labour shares of the base price escalate, each
+    at its own rate; the remainder (overhead, margin) stays put, so
+    the blended increase is the share-weighted inflation.
+    """
+    base = Decimal(i(values, "base_price_cents"))
+    fabric_share = Decimal(i(values, "fabric_share_bp"))
+    fabric_inflation = Decimal(i(values, "fabric_inflation_bp"))
+    labour_share = Decimal(i(values, "labour_share_bp"))
+    labour_inflation = Decimal(i(values, "labour_inflation_bp"))
+    if base <= 0:
+        raise unusable(
+            "out_of_range", "base_price_cents must be positive", field="base_price_cents"
+        )
+    if fabric_share + labour_share > 10_000:
+        raise unusable(
+            "out_of_range", "fabric and labour shares cannot exceed 100 percent of price"
+        )
+    increase_bp = (fabric_share * fabric_inflation + labour_share * labour_inflation) / 10_000
+    new_price = base * (1 + increase_bp / 10_000)
+    return {
+        "blended_increase_bp": v.quantize(increase_bp, "0.01"),
+        "increase_cents": _cents(new_price - base),
+        "new_price_cents": _cents(new_price),
+        "new_price_usd": v.format_money(_cents(new_price)),
+    }
+
+
 FINANCE_CALCS: tuple[Calc, ...] = (
     C(
         "garment-cost",
@@ -362,5 +444,32 @@ FINANCE_CALCS: tuple[Calc, ...] = (
         "freight-per-garment",
         (("container_cost_cents", "int"), ("pieces", "int"), ("capacity_pieces", "int")),
         freight_per_garment,
+    ),
+    C(
+        "factoring-cost",
+        (
+            ("invoice_cents", "money"),
+            ("advance_bp", "bp", "8000"),
+            ("fee_bp", "bp"),
+            ("annual_rate_bp", "bp"),
+            ("days", "int"),
+        ),
+        factoring_cost,
+    ),
+    C(
+        "duty-drawback",
+        (("duty_paid_cents", "money"), ("drawback_bp", "bp"), ("pieces", "int")),
+        duty_drawback,
+    ),
+    C(
+        "price-escalation",
+        (
+            ("base_price_cents", "money"),
+            ("fabric_share_bp", "bp"),
+            ("fabric_inflation_bp", "bp"),
+            ("labour_share_bp", "bp"),
+            ("labour_inflation_bp", "bp"),
+        ),
+        price_escalation,
     ),
 )
