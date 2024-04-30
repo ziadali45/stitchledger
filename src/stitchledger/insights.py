@@ -336,6 +336,71 @@ REPORTS: tuple[Report, ...] = (
         "SELECT category, severity, SUM(count) AS defects FROM defect_records"
         " GROUP BY category, severity ORDER BY defects DESC LIMIT :limit",
     ),
+    R(
+        "orders-by-buyer-status",
+        "Orders, pieces and value by buyer and status",
+        "SELECT b.code AS buyer, po.status, COUNT(*) AS orders,"
+        " SUM(po.quantity) AS pieces,"
+        " SUM(po.quantity * po.unit_price_cents) AS value_cents"
+        " FROM purchase_orders po JOIN buyers b ON b.id = po.buyer_id"
+        " GROUP BY b.code, po.status ORDER BY b.code, po.status LIMIT :limit",
+    ),
+    R(
+        "style-order-book",
+        "Open orders and pieces by style with SMV",
+        "SELECT s.code AS style, s.category, s.smv_minutes,"
+        " COUNT(po.id) AS open_orders, SUM(po.quantity) AS pieces"
+        " FROM styles s JOIN purchase_orders po ON po.style_id = s.id"
+        " WHERE po.status IN ('confirmed','in_production')"
+        " GROUP BY s.code, s.category, s.smv_minutes"
+        " ORDER BY pieces DESC LIMIT :limit",
+    ),
+    R(
+        "fabric-by-shade-lot",
+        "Rolls and metres by fabric, colour and shade lot",
+        "SELECT fabric_code, colour, shade_lot, status, COUNT(*) AS rolls,"
+        " SUM(CAST(length_m AS REAL)) AS length_m FROM fabric_rolls"
+        " GROUP BY fabric_code, colour, shade_lot, status"
+        " ORDER BY fabric_code, colour, shade_lot LIMIT :limit",
+    ),
+    R(
+        "roll-ageing",
+        "Oldest rolls still awaiting inspection or issue",
+        "SELECT code AS roll, fabric_code, colour, status, received_date,"
+        " CAST(julianday(:as_of) - julianday(received_date) AS INTEGER) AS age_days,"
+        " CAST(length_m AS REAL) AS length_m FROM fabric_rolls"
+        " WHERE status IN ('received','inspected') AND received_date != ''"
+        " ORDER BY age_days DESC, code LIMIT :limit",
+    ),
+    R(
+        "trim-stock-value",
+        "Trim quantity and stock value by item",
+        "SELECT item_code, unit, COUNT(*) AS stock_rows, SUM(quantity) AS quantity,"
+        " SUM(quantity * unit_cost_cents) AS value_cents,"
+        " SUM(CASE WHEN status = 'low' THEN 1 ELSE 0 END) AS low_rows"
+        " FROM trim_stock GROUP BY item_code, unit"
+        " ORDER BY value_cents DESC LIMIT :limit",
+    ),
+    R(
+        "bundles-by-colour-size",
+        "Cut bundles and pieces by colour, size and stage",
+        "SELECT colour, size, stage, COUNT(*) AS bundles, SUM(quantity) AS pieces"
+        " FROM bundles GROUP BY colour, size, stage"
+        " ORDER BY colour, size, stage LIMIT :limit",
+    ),
+    R(
+        "production-by-order",
+        "Produced, defects and defect rate by purchase order",
+        "SELECT po.code AS po, COUNT(pe.id) AS entries,"
+        " COALESCE(SUM(pe.produced), 0) AS produced,"
+        " COALESCE(SUM(pe.defects), 0) AS defects,"
+        " CASE WHEN COALESCE(SUM(pe.produced), 0) > 0"
+        " THEN ROUND(100.0 * SUM(pe.defects) / SUM(pe.produced), 2) ELSE 0 END"
+        " AS defect_rate_pct"
+        " FROM purchase_orders po"
+        " LEFT JOIN production_entries pe ON pe.po_id = po.id"
+        " GROUP BY po.code ORDER BY po.code LIMIT :limit",
+    ),
 )
 
 BY_NAME: dict[str, Report] = {report.name: report for report in REPORTS}
