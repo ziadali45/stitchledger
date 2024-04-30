@@ -309,6 +309,95 @@ def measurement_tolerance(values: Values) -> dict[str, object]:
     }
 
 
+def p_chart_limits(values: Values) -> dict[str, object]:
+    """Three-sigma control limits for a defect proportion p-chart.
+
+    The centre line is the pooled defect rate; limits widen for small
+    subgroups, which is why a single bad hour in a small sample is not
+    automatically a special cause. The lower limit floors at zero.
+    """
+    inspected = i(values, "total_inspected")
+    defects = i(values, "total_defects")
+    subgroup = i(values, "subgroup_size")
+    if inspected <= 0 or subgroup <= 0:
+        raise unusable("out_of_range", "inspected and subgroup_size must be positive")
+    if defects > inspected:
+        raise unusable(
+            "out_of_range", "total_defects cannot exceed total_inspected", field="total_defects"
+        )
+    p_bar = defects / inspected
+    spread = 3 * math.sqrt(p_bar * (1 - p_bar) / subgroup)
+    return {
+        "centre_line_pct": v.quantize(Decimal(str(p_bar * 100)), "0.0001"),
+        "upper_limit_pct": v.quantize(Decimal(str(min(p_bar + spread, 1) * 100)), "0.0001"),
+        "lower_limit_pct": v.quantize(Decimal(str(max(p_bar - spread, 0) * 100)), "0.0001"),
+        "subgroup_size": subgroup,
+    }
+
+
+def kappa_agreement(values: Values) -> dict[str, object]:
+    """Cohen's kappa for two inspectors grading the same pieces.
+
+    Raw agreement flatters when most pieces pass; kappa discounts the
+    agreement expected by chance from each inspector's pass rate, so
+    0.60 is the usual floor for trusting inline grading calls.
+    """
+    observed = Decimal(i(values, "observed_agreement_bp")) / 10000
+    expected = Decimal(i(values, "expected_agreement_bp")) / 10000
+    if expected >= 1:
+        raise unusable(
+            "out_of_range",
+            "expected_agreement_bp must be below 10000",
+            field="expected_agreement_bp",
+        )
+    kappa = (observed - expected) / (1 - expected)
+    if kappa >= Decimal("0.80"):
+        verdict = "almost_perfect"
+    elif kappa >= Decimal("0.60"):
+        verdict = "substantial"
+    elif kappa >= Decimal("0.40"):
+        verdict = "moderate"
+    elif kappa >= 0:
+        verdict = "fair_or_slight"
+    else:
+        verdict = "worse_than_chance"
+    return {
+        "kappa": v.quantize(kappa, "0.0001"),
+        "observed_agreement_pct": pct(observed, Decimal(1)),
+        "expected_agreement_pct": pct(expected, Decimal(1)),
+        "verdict": verdict,
+    }
+
+
+def tolerance_stack(values: Values) -> dict[str, object]:
+    """Worst-case and root-sum-square stack of equal tolerances.
+
+    Pattern pieces that each vary by the stated tolerance stack
+    linearly in the worst case but only with the square root of the
+    component count statistically; clearance must cover the basis
+    the buyer actually inspects against.
+    """
+    each = positive(values, "tolerance_each_mm")
+    components = i(values, "components")
+    clearance = d(values, "clearance_mm")
+    if components <= 0:
+        raise unusable("out_of_range", "components must be positive", field="components")
+    worst = each * components
+    rss = each * Decimal(str(math.sqrt(components)))
+    return {
+        "worst_case_mm": v.quantize(worst, "0.0001"),
+        "rss_mm": v.quantize(rss, "0.0001"),
+        "clearance_mm": v.quantize(clearance, "0.0001"),
+        "worst_case_margin_mm": v.quantize(clearance - worst, "0.0001"),
+        "rss_margin_mm": v.quantize(clearance - rss, "0.0001"),
+        "verdict": "fits_worst_case"
+        if clearance >= worst
+        else "fits_statistically"
+        if clearance >= rss
+        else "interference",
+    }
+
+
 QUALITY_CALCS: tuple[Calc, ...] = (
     C("aql-plan", (("lot_size", "int"), ("aql", "decimal", "2.5")), aql),
     C(
@@ -369,4 +458,19 @@ QUALITY_CALCS: tuple[Calc, ...] = (
     C("first-pass-yield", (("inspected", "int"), ("passed_first_time", "int")), first_pass_yield),
     C("shade-band", ("delta_e", ("tolerance", "decimal", "1.5")), shade_band),
     C("measurement-tolerance", ("spec_cm", "actual_cm", "tolerance_cm"), measurement_tolerance),
+    C(
+        "p-chart-limits",
+        (("total_inspected", "int"), ("total_defects", "int"), ("subgroup_size", "int")),
+        p_chart_limits,
+    ),
+    C(
+        "kappa-agreement",
+        (("observed_agreement_bp", "bp"), ("expected_agreement_bp", "bp")),
+        kappa_agreement,
+    ),
+    C(
+        "tolerance-stack",
+        ("tolerance_each_mm", ("components", "int"), "clearance_mm"),
+        tolerance_stack,
+    ),
 )
