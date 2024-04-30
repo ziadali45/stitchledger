@@ -304,6 +304,66 @@ def balance_loss(values: Values) -> dict[str, object]:
     }
 
 
+def needle_break_rate(values: Values) -> dict[str, object]:
+    """Needle breaks per thousand pieces and per operator hour."""
+    breaks = i(values, "breaks")
+    pieces = i(values, "pieces")
+    hours = positive(values, "operator_hours")
+    if pieces <= 0:
+        raise unusable("out_of_range", "pieces must be positive", field="pieces")
+    return {
+        "breaks_per_thousand_pieces": v.quantize(Decimal(breaks * 1000) / pieces, "0.0001"),
+        "breaks_per_operator_hour": v.quantize(Decimal(breaks) / hours, "0.0001"),
+        "pieces_between_breaks": v.quantize(Decimal(pieces) / breaks, "0.01") if breaks else None,
+        "verdict": "investigate" if breaks * 1000 > pieces else "normal",
+    }
+
+
+def machine_utilisation(values: Values) -> dict[str, object]:
+    """Running share of available machine-minutes after downtime."""
+    machines = i(values, "machines")
+    shift = positive(values, "shift_minutes")
+    downtime = d(values, "downtime_minutes_per_machine")
+    if machines <= 0:
+        raise unusable("out_of_range", "machines must be positive", field="machines")
+    if downtime > shift:
+        raise unusable(
+            "out_of_range", "downtime cannot exceed the shift", field="downtime_minutes_per_machine"
+        )
+    available = Decimal(machines) * shift
+    lost = Decimal(machines) * downtime
+    running = available - lost
+    return {
+        "available_machine_minutes": v.quantize(available, "0.01"),
+        "running_machine_minutes": v.quantize(running, "0.01"),
+        "lost_machine_minutes": v.quantize(lost, "0.01"),
+        "utilisation_pct": pct(running, available),
+    }
+
+
+def changeover_loss(values: Values) -> dict[str, object]:
+    """Pieces lost to style changeovers inside one shift.
+
+    Each changeover stops the line for its stated minutes; at the
+    balanced pitch those minutes convert directly to pieces that
+    cannot be sewn, which is the number planning must recover.
+    """
+    changeovers = i(values, "changeovers")
+    minutes_each = positive(values, "minutes_per_changeover")
+    shift = positive(values, "shift_minutes")
+    pitch = positive(values, "pitch_minutes")
+    lost = Decimal(changeovers) * minutes_each
+    if lost > shift:
+        raise unusable("out_of_range", "changeover minutes exceed the shift", field="changeovers")
+    return {
+        "lost_minutes": v.quantize(lost, "0.01"),
+        "productive_minutes": v.quantize(shift - lost, "0.01"),
+        "pieces_lost": v.quantize(lost / pitch, "0.01"),
+        "pieces_remaining_capacity": v.quantize((shift - lost) / pitch, "0.01"),
+        "loss_pct": pct(lost, shift),
+    }
+
+
 PRODUCTION_CALCS: tuple[Calc, ...] = (
     C(
         "smv",
@@ -400,5 +460,25 @@ PRODUCTION_CALCS: tuple[Calc, ...] = (
         "balance-loss",
         ("total_smv", ("operators", "int"), "pitch_minutes", ("shift_minutes", "decimal", "480")),
         balance_loss,
+    ),
+    C(
+        "needle-break-rate",
+        (("breaks", "int"), ("pieces", "int"), "operator_hours"),
+        needle_break_rate,
+    ),
+    C(
+        "machine-utilisation",
+        (("machines", "int"), ("shift_minutes", "decimal", "480"), "downtime_minutes_per_machine"),
+        machine_utilisation,
+    ),
+    C(
+        "changeover-loss",
+        (
+            ("changeovers", "int"),
+            "minutes_per_changeover",
+            ("shift_minutes", "decimal", "480"),
+            "pitch_minutes",
+        ),
+        changeover_loss,
     ),
 )
