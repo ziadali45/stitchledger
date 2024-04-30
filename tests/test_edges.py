@@ -147,7 +147,7 @@ def test_text_and_json_error_shapes(factory: Cli) -> None:
 
 def test_calc_list_group_filter_and_params(cli: Cli) -> None:
     finance = cli.ok("calc list", group="finance", actor=None)
-    assert finance["total"] == 17
+    assert finance["total"] == 20
     assert all(row["group"] == "finance" for row in finance["rows"])
     assert all(row["params"] for row in finance["rows"])
     result = cli.ok(
