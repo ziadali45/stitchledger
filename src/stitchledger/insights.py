@@ -401,6 +401,68 @@ REPORTS: tuple[Report, ...] = (
         " LEFT JOIN production_entries pe ON pe.po_id = po.id"
         " GROUP BY po.code ORDER BY po.code LIMIT :limit",
     ),
+    R(
+        "hourly-output-profile",
+        "Produced and defects by hour of shift",
+        "SELECT hour, COUNT(*) AS entries, SUM(produced) AS produced,"
+        " SUM(defects) AS defects,"
+        " ROUND(AVG(operators_present), 2) AS avg_operators_present"
+        " FROM production_entries GROUP BY hour ORDER BY hour LIMIT :limit",
+    ),
+    R(
+        "inspections-by-kind",
+        "Inspection lots, sample and defects by kind and result",
+        "SELECT kind, status, result, COUNT(*) AS lots,"
+        " SUM(sample_size) AS sampled, SUM(defects_found) AS defects"
+        " FROM inspections GROUP BY kind, status, result"
+        " ORDER BY kind, status, result LIMIT :limit",
+    ),
+    R(
+        "rework-by-defect",
+        "Rework orders and pieces by defect code and status",
+        "SELECT defect_code, status, COUNT(*) AS orders, SUM(quantity) AS pieces"
+        " FROM rework_orders GROUP BY defect_code, status"
+        " ORDER BY pieces DESC LIMIT :limit",
+    ),
+    R(
+        "cartons-by-order",
+        "Cartons, pieces and gross weight by purchase order",
+        "SELECT po.code AS po, COUNT(c.id) AS cartons,"
+        " COALESCE(SUM(c.quantity), 0) AS pieces,"
+        " COALESCE(SUM(CAST(c.gross_weight_kg AS REAL)), 0) AS gross_weight_kg,"
+        " SUM(CASE WHEN c.status = 'held' THEN 1 ELSE 0 END) AS held_cartons"
+        " FROM purchase_orders po LEFT JOIN cartons c ON c.po_id = po.id"
+        " GROUP BY po.code ORDER BY po.code LIMIT :limit",
+    ),
+    R(
+        "invoices-by-buyer-status",
+        "Invoiced, paid and outstanding by buyer and status",
+        "SELECT b.code AS buyer, i.status, COUNT(*) AS invoices,"
+        " SUM(i.amount_cents) AS amount_cents, SUM(i.paid_cents) AS paid_cents,"
+        " SUM(i.amount_cents - i.paid_cents) AS outstanding_cents"
+        " FROM invoices i JOIN buyers b ON b.id = i.buyer_id"
+        " GROUP BY b.code, i.status ORDER BY b.code, i.status LIMIT :limit",
+    ),
+    R(
+        "certificates-by-kind",
+        "Certificates by kind and status with earliest expiry",
+        "SELECT kind, status, COUNT(*) AS certificates,"
+        " MIN(expiry_date) AS earliest_expiry,"
+        " SUM(CASE WHEN julianday(expiry_date) - julianday(:as_of) <= 90"
+        " AND status IN ('valid','expiring') THEN 1 ELSE 0 END) AS expiring_90d"
+        " FROM certificates GROUP BY kind, status"
+        " ORDER BY kind, status LIMIT :limit",
+    ),
+    R(
+        "tna-by-owner",
+        "TNA tasks and overdue count by owner and status",
+        "SELECT owner, status, COUNT(*) AS tasks,"
+        " SUM(CASE WHEN status IN ('pending','blocked')"
+        " AND planned_date < :as_of THEN 1 ELSE 0 END) AS overdue_tasks,"
+        " MIN(planned_date) AS earliest_planned"
+        " FROM tna_tasks GROUP BY owner, status"
+        " ORDER BY owner, status LIMIT :limit",
+    ),
 )
 
 BY_NAME: dict[str, Report] = {report.name: report for report in REPORTS}
