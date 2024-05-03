@@ -48,12 +48,6 @@ _STAGE_SQL: tuple[tuple[str, str], ...] = (
 )
 
 
-def _pct(done: int, required: int) -> str:
-    if required <= 0:
-        return "100.00"
-    return str(v.quantize(Decimal(done * 100) / Decimal(required)))
-
-
 def _final_result(session: Session, po_id: int) -> str:
     row = session.fetchone(
         "SELECT result FROM inspections WHERE po_id = ? AND kind = 'final'"
@@ -81,7 +75,7 @@ def order_readiness(session: Session, po_id: int, *, as_of: date) -> dict[str, o
                 "stage": stage,
                 "done": done,
                 "required": quantity,
-                "pct": _pct(done, quantity),
+                "pct": v.percent_text(done, quantity, zero="100.00"),
                 "complete": complete,
             }
         )
@@ -207,10 +201,10 @@ def order_board(session: Session, *, as_of: date, limit: object = 50) -> dict[st
                 "quantity": quantity,
                 "ship_date": ship.isoformat(),
                 "business_days_to_ship": days,
-                "cut_pct": _pct(row_int(row, "cut"), quantity),
-                "sewn_pct": _pct(row_int(row, "sewn"), quantity),
-                "packed_pct": _pct(row_int(row, "packed"), quantity),
-                "cartoned_pct": _pct(row_int(row, "cartoned"), quantity),
+                "cut_pct": v.percent_text(row_int(row, "cut"), quantity, zero="100.00"),
+                "sewn_pct": v.percent_text(row_int(row, "sewn"), quantity, zero="100.00"),
+                "packed_pct": v.percent_text(row_int(row, "packed"), quantity, zero="100.00"),
+                "cartoned_pct": v.percent_text(row_int(row, "cartoned"), quantity, zero="100.00"),
             }
         )
     return {
