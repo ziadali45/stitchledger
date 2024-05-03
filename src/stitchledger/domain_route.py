@@ -30,12 +30,6 @@ ROUTES: dict[str, tuple[str, ...]] = {
 }
 
 
-def _pct(part: int, whole: int) -> str:
-    if whole <= 0:
-        return "0.00"
-    return str(v.quantize(Decimal(part * 100) / Decimal(whole)))
-
-
 def _process_totals(session: Session, po_id: int) -> dict[str, dict[str, int]]:
     rows = session.fetchall(
         "SELECT process, status, COALESCE(SUM(quantity), 0) AS quantity,"
@@ -78,7 +72,7 @@ def finishing_route(session: Session, po_id: int) -> dict[str, object]:
                 "open": totals.get(process, {}).get("open", 0),
                 "rework": totals.get(process, {}).get("rework", 0),
                 "defects": totals.get(process, {}).get("defects", 0),
-                "complete_pct": _pct(done, quantity),
+                "complete_pct": v.percent_text(done, quantity),
                 "complete": done >= quantity,
             }
         )
@@ -135,7 +129,7 @@ def finishing_rework(session: Session, po_id: int) -> dict[str, object]:
                 "process": process,
                 "work_pieces": work,
                 "rework_pieces": entry["rework"],
-                "rework_rate_pct": _pct(entry["rework"], work),
+                "rework_rate_pct": v.percent_text(entry["rework"], work),
                 "defects": entry["defects"],
             }
         )
@@ -144,7 +138,7 @@ def finishing_rework(session: Session, po_id: int) -> dict[str, object]:
         "purchase_order": po["code"],
         "work_pieces": total_work,
         "rework_pieces": total_rework,
-        "rework_rate_pct": _pct(total_rework, total_work),
+        "rework_rate_pct": v.percent_text(total_rework, total_work),
         "defects": total_defects,
         "by_process": rows,
         "verdict": "high_rework" if rate > 5 else "normal" if total_work else "no_finishing",

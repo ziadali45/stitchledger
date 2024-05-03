@@ -12,7 +12,6 @@ recorded defects down by category and severity with the top codes.
 from __future__ import annotations
 
 from datetime import date
-from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.records import get_record
@@ -21,12 +20,6 @@ from stitchledger.store import Session, row_int
 
 INSPECTION_KINDS = ("inline", "endline", "final", "fabric", "pre_shipment")
 AGE_BUCKETS = ((7, "0_7_days"), (14, "8_14_days"), (30, "15_30_days"))
-
-
-def _pct(part: int, whole: int) -> str:
-    if whole <= 0:
-        return "0.00"
-    return str(v.quantize(Decimal(part * 100) / Decimal(whole)))
 
 
 def rework_summary(session: Session, *, as_of: date) -> dict[str, object]:
@@ -77,7 +70,7 @@ def rework_summary(session: Session, *, as_of: date) -> dict[str, object]:
         "open_pieces": open_pieces,
         "age_buckets": buckets,
         "aged_over_14d_pieces": aged_pieces,
-        "scrap_share_pct": _pct(scrapped_pieces, done_pieces + scrapped_pieces),
+        "scrap_share_pct": v.percent_text(scrapped_pieces, done_pieces + scrapped_pieces),
         "oldest_open": oldest,
         "verdict": "aged_backlog" if aged_pieces else "current",
     }
@@ -117,8 +110,8 @@ def first_pass(session: Session, *, kind: object = "") -> dict[str, object]:
                 "rejected": row_int(row, "rejected"),
                 "sampled": row_sampled,
                 "defects": row_defects,
-                "yield_pct": _pct(row_accepted, row_lots),
-                "defects_per_hundred": _pct(row_defects, row_sampled),
+                "yield_pct": v.percent_text(row_accepted, row_lots),
+                "defects_per_hundred": v.percent_text(row_defects, row_sampled),
             }
         )
     return {
@@ -127,8 +120,8 @@ def first_pass(session: Session, *, kind: object = "") -> dict[str, object]:
         "accepted": accepted,
         "sampled": sampled,
         "defects": defects,
-        "yield_pct": _pct(accepted, lots),
-        "defects_per_hundred": _pct(defects, sampled),
+        "yield_pct": v.percent_text(accepted, lots),
+        "defects_per_hundred": v.percent_text(defects, sampled),
         "by_kind": by_kind,
         "verdict": "no_closed_inspections" if lots == 0 else "measured",
     }
@@ -161,12 +154,12 @@ def defect_profile(session: Session, po_id: int) -> dict[str, object]:
         "purchase_order": po["code"],
         "total_defects": total,
         "critical_defects": critical,
-        "critical_share_pct": _pct(critical, total),
-        "defects_per_thousand_pieces": _pct(total, row_int(po, "quantity") // 10)
+        "critical_share_pct": v.percent_text(critical, total),
+        "defects_per_thousand_pieces": v.percent_text(total, row_int(po, "quantity") // 10)
         if row_int(po, "quantity") >= 10
         else "0.00",
         "by_category": [
-            {"category": name, "defects": count, "share_pct": _pct(count, total)}
+            {"category": name, "defects": count, "share_pct": v.percent_text(count, total)}
             for name, count in sorted(by_category.items(), key=lambda item: -item[1])
         ],
         "by_category_severity": [

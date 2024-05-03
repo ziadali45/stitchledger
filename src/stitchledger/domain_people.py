@@ -24,12 +24,6 @@ from stitchledger.store import Session, row_int
 GRADES = ("A", "B", "C", "D")
 
 
-def _pct(part: int, whole: int) -> str:
-    if whole <= 0:
-        return "0.00"
-    return str(v.quantize(Decimal(part * 100) / Decimal(whole)))
-
-
 def line_output(
     session: Session,
     line_id: int,
@@ -76,7 +70,7 @@ def line_output(
                 "entry_date": row["entry_date"],
                 "produced": produced,
                 "defects": defects,
-                "defect_rate_pct": _pct(defects, produced),
+                "defect_rate_pct": v.percent_text(defects, produced),
                 "operators_present": row_int(row, "operators_present"),
                 "entries": row_int(row, "entries"),
             }
@@ -91,7 +85,7 @@ def line_output(
         "days_worked": len(days),
         "produced": produced_total,
         "defects": defects_total,
-        "defect_rate_pct": _pct(defects_total, produced_total),
+        "defect_rate_pct": v.percent_text(defects_total, produced_total),
         "defect_limit_bp": limit_bp,
         "pieces_per_operator_day": str(v.quantize(Decimal(produced_total) / Decimal(operator_days)))
         if operator_days
@@ -150,7 +144,7 @@ def operator_roster(session: Session, line_id: int) -> dict[str, object]:
         "absent_operators": absent,
         "left_operators": left,
         "shortfall": max(declared - active, 0),
-        "absenteeism_pct": _pct(absent, rostered),
+        "absenteeism_pct": v.percent_text(absent, rostered),
         "avg_active_efficiency_bp": int(efficiency_weighted / active) if active else 0,
         "by_grade": [{"grade": grade, **counts} for grade, counts in by_grade.items()],
         "verdict": verdict,
@@ -184,7 +178,7 @@ def cover_plan(session: Session, line_id: int, *, absent: object) -> dict[str, o
         "planned_operator_minutes": planned_minutes,
         "available_operator_minutes": available_minutes,
         "lost_operator_minutes": lost_minutes,
-        "output_loss_pct": _pct(absent_count, operators),
+        "output_loss_pct": v.percent_text(absent_count, operators),
         "floaters_needed": absent_count,
         "overtime_minutes_each": overtime_each,
         "verdict": "line_down" if remaining == 0 else "coverable" if absent_count else "full_crew",
