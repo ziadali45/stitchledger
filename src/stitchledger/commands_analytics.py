@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from stitchledger.cli import Command, num, opt, req
-from stitchledger.commands_common import AS_OF, KEY, adapt, quality, query, write
+from stitchledger.commands_common import AS_OF, KEY, adapt, finance, quality, query, write
+from stitchledger.domain_assurance import buyer_compliance, cash_forecast, certificate_expiry
 from stitchledger.domain_export import export_audit_csv, export_report_csv
 from stitchledger.domain_people import cover_plan, line_output, operator_roster
 from stitchledger.domain_rework import defect_profile, first_pass, rework_summary
@@ -123,5 +124,38 @@ def analytics_commands() -> list[Command]:
             ),
             (KEY,),
             help="finishing rework loop rate by process",
+        ),
+        query(
+            "certificate expiry",
+            adapt(
+                certificate_expiry,
+                fields=("warn_days",),
+                date_field="as_of",
+                negative=lambda r: r["verdict"] != "all_valid",
+            ),
+            (AS_OF, num("warn_days", 90)),
+            help="certificates by days to expiry with warning state",
+        ),
+        query(
+            "buyer compliance",
+            adapt(
+                buyer_compliance,
+                table="buyers",
+                date_field="as_of",
+                negative=lambda r: r["verdict"] == "blocked",
+            ),
+            (KEY, AS_OF),
+            help="buyer audit readiness: findings, CAPA, certificates",
+        ),
+        finance(
+            "finance cash-forecast",
+            adapt(
+                cash_forecast,
+                fields=("weeks",),
+                date_field="as_of",
+                negative=lambda r: r["verdict"] == "overdue_receivables",
+            ),
+            (AS_OF, num("weeks", 8)),
+            help="invoice balances and LC milestones due per week",
         ),
     ]
