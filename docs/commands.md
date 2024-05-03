@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 246
+Leaf commands: 249
 
 ## actor
 
@@ -83,6 +83,8 @@ Leaf commands: 246
   work in progress by stage. Permission: read.
 ## buyer
 
+- `stitchledger buyer compliance --key VALUE* --as-of VALUE`
+  buyer audit readiness: findings, CAPA, certificates. Permission: read.
 - `stitchledger buyer create --code VALUE* --name VALUE* --country VALUE --currency VALUE --contact-email VALUE --payment-terms-days VALUE`
   create buyer record. Permission: write; mutation.
 - `stitchledger buyer exposure --key VALUE*`
@@ -135,6 +137,8 @@ Leaf commands: 246
 
 - `stitchledger certificate create --code VALUE* --kind VALUE --issuer VALUE* --scope VALUE --issued-date VALUE* --expiry-date VALUE*`
   create certificate record. Permission: quality; mutation.
+- `stitchledger certificate expiry --as-of VALUE --warn-days VALUE`
+  certificates by days to expiry with warning state. Permission: read.
 - `stitchledger certificate list --status VALUE --search VALUE --limit VALUE --offset VALUE`
   list certificate records. Permission: read.
 - `stitchledger certificate show --key VALUE*`
@@ -237,6 +241,10 @@ Leaf commands: 246
   update fabric-test record. Permission: fabric; mutation.
 - `stitchledger fabric-test verdict --key VALUE*`
   close a fabric test with its derived verdict. Permission: fabric; mutation.
+## finance
+
+- `stitchledger finance cash-forecast --as-of VALUE --weeks VALUE`
+  invoice balances and LC milestones due per week. Permission: finance.
 ## finishing-entry
 
 - `stitchledger finishing-entry create --code VALUE* --po-id VALUE* --process VALUE --quantity VALUE* --defects VALUE --entry-date VALUE*`
