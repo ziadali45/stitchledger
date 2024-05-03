@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 244
+Leaf commands: 246
 
 ## actor
 
@@ -385,6 +385,10 @@ Leaf commands: 244
   order defects by category and severity, top codes. Permission: quality.
 - `stitchledger purchase-order finishing-progress --key VALUE*`
   per-process finishing quantities against the order. Permission: read.
+- `stitchledger purchase-order finishing-rework --key VALUE*`
+  finishing rework loop rate by process. Permission: read.
+- `stitchledger purchase-order finishing-route --key VALUE*`
+  finishing route conformance by style category. Permission: read.
 - `stitchledger purchase-order late-risk --as-of VALUE`
   open orders due soon or overdue. Permission: read.
 - `stitchledger purchase-order lc-schedule --key VALUE* --as-of VALUE`
