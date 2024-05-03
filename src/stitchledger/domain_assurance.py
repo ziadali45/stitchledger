@@ -83,7 +83,7 @@ def buyer_compliance(session: Session, buyer_id: int, *, as_of: date) -> dict[st
     overdue_findings = sum(row_int(row, "overdue") for row in findings)
     capa = session.fetchone(
         "SELECT COUNT(*) AS open_actions,"
-        " SUM(CASE WHEN c.due_date < ? THEN 1 ELSE 0 END) AS overdue_actions"
+        " COALESCE(SUM(CASE WHEN c.due_date < ? THEN 1 ELSE 0 END), 0) AS overdue_actions"
         " FROM capa_actions c JOIN audit_findings f ON f.id = c.finding_id"
         " WHERE f.buyer_id = ? AND c.status NOT IN ('done', 'verified')",
         (as_of.isoformat(), buyer_id),
