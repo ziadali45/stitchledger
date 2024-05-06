@@ -10,6 +10,7 @@ from stitchledger.domain_people import cover_plan, line_output, operator_roster
 from stitchledger.domain_rework import defect_profile, first_pass, rework_summary
 from stitchledger.domain_route import finishing_rework, finishing_route
 from stitchledger.domain_trim import order_trim_position, trim_queue, trim_reorder
+from stitchledger.domain_wip import wip_board, wip_value
 
 
 def analytics_commands() -> list[Command]:
@@ -157,5 +158,21 @@ def analytics_commands() -> list[Command]:
             ),
             (AS_OF, num("weeks", 8)),
             help="invoice balances and LC milestones due per week",
+        ),
+        query(
+            "purchase-order wip-value",
+            adapt(
+                wip_value,
+                table="purchase_orders",
+                negative=lambda r: r["verdict"] == "rework_present",
+            ),
+            (KEY,),
+            help="bundle pieces and earned WIP value by stage",
+        ),
+        query(
+            "planning wip-board",
+            adapt(wip_board, fields=("limit",)),
+            (num("limit", 50),),
+            help="open orders with bundle pieces by stage",
         ),
     ]
