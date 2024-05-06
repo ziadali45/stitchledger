@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 249
+Leaf commands: 251
 
 ## actor
 
@@ -357,6 +357,8 @@ Leaf commands: 249
   booked SMV load per ship week versus line capacity. Permission: read.
 - `stitchledger planning order-board --as-of VALUE --limit VALUE`
   open orders with stage percentages, soonest ship first. Permission: read.
+- `stitchledger planning wip-board --limit VALUE`
+  open orders with bundle pieces by stage. Permission: read.
 ## po-line
 
 - `stitchledger po-line create --po-id VALUE* --colour VALUE* --size VALUE* --quantity VALUE*`
@@ -431,6 +433,8 @@ Leaf commands: 249
   order position in each trim allocation queue. Permission: read.
 - `stitchledger purchase-order update --key VALUE* --buyer-id VALUE --style-id VALUE --quantity VALUE --unit-price-cents VALUE --order-date VALUE --ship-date VALUE --penalty-bp-per-week VALUE`
   update purchase-order record. Permission: write; mutation.
+- `stitchledger purchase-order wip-value --key VALUE*`
+  bundle pieces and earned WIP value by stage. Permission: read.
 ## quality
 
 - `stitchledger quality first-pass --kind VALUE`
