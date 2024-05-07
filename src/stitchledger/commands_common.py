@@ -11,7 +11,7 @@ from collections.abc import Callable
 from datetime import date
 
 from stitchledger import validate as v
-from stitchledger.cli import Arg, Context, bound
+from stitchledger.cli import Arg, Command, CommandRow, Context, bound
 from stitchledger.records import resolve_ref
 from stitchledger.render import Payload
 
@@ -64,3 +64,36 @@ def adapt(
         return (result, 1 if negative(result) else 0) if negative else result
 
     return handler
+
+
+def domain_row(
+    binder: CommandRow,
+    name: str,
+    fn: Callable[..., Payload],
+    args: tuple[Arg, ...] = (),
+    *,
+    table: str = "",
+    fields: tuple[str, ...] = (),
+    date_field: str = "",
+    actor: bool = False,
+    negative: tuple[str, ...] = (),
+    unless: str = "",
+    help: str = "",
+) -> Command:
+    """One declared domain-command row over ``adapt``.
+
+    ``negative`` names verdicts that answer exit 1; ``unless`` names
+    the single verdict that answers exit 0. The row carries only what
+    differs between commands — binder, path, function, arguments and
+    verdict policy — instead of repeating the adapter scaffolding.
+    """
+
+    def predicate(result: Payload) -> bool:
+        if unless:
+            return result["verdict"] != unless
+        return result["verdict"] in negative
+
+    handler = adapt(
+        fn, table=table, fields=fields, date_field=date_field, actor=actor, negative=predicate
+    )
+    return binder(name, handler, args, help=help)
