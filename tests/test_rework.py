@@ -2,18 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import Cli, close, make_bundle, open_final
-
-
-def rework(factory: Cli, code: str, quantity: int, opened: str) -> None:
-    factory.ok(
-        "rework-order create",
-        code=code,
-        bundle_id="BND-1",
-        defect_code="OPEN-SEAM",
-        quantity=quantity,
-        opened_date=opened,
-    )
+from tests.conftest import Cli, close, defect, make_bundle, open_final, rework
 
 
 def test_rework_summary_ages_backlog_and_scrap_share(factory: Cli) -> None:
@@ -73,17 +62,6 @@ def test_first_pass_no_closed_and_bad_kind(factory: Cli) -> None:
     assert result["lots"] == 0
     refused = factory.refused("quality first-pass", kind="dockside", expect=2)
     assert refused["error"] == "bad_choice"
-
-
-def defect(factory: Cli, code: str, category: str, severity: str, count: int) -> None:
-    factory.ok(
-        "defect-record create",
-        inspection_id="INS-1",
-        defect_code=code,
-        category=category,
-        count=count,
-        severity=severity,
-    )
 
 
 def test_defect_profile_critical_present(factory: Cli) -> None:
