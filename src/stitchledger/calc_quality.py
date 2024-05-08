@@ -7,7 +7,7 @@ from decimal import Decimal
 from statistics import NormalDist
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, Values, d, grouped, i, pct, positive
+from stitchledger.engine import Calc, Values, d, grouped, i, pct, positive, positive_int
 from stitchledger.errors import unusable
 from stitchledger.store import row_int
 
@@ -105,9 +105,7 @@ def acceptance_probability(values: Values) -> dict[str, object]:
 def pareto_share(values: Values) -> dict[str, object]:
     """Top defect share of all defects."""
     top = Decimal(i(values, "top_defects"))
-    total = Decimal(i(values, "total_defects"))
-    if total <= 0:
-        raise unusable("out_of_range", "total_defects must be positive", field="total_defects")
+    total = Decimal(positive_int(values, "total_defects"))
     return {"top_share_pct": pct(top, total), "remaining": int(total - top)}
 
 
@@ -245,10 +243,8 @@ def inspection_cost(values: Values) -> dict[str, object]:
 
 def escape_rate(values: Values) -> dict[str, object]:
     """Defects escaping endline inspection into packed cartons."""
-    packed = Decimal(i(values, "packed_pieces"))
+    packed = Decimal(positive_int(values, "packed_pieces"))
     escaped = Decimal(i(values, "escaped_defects"))
-    if packed <= 0:
-        raise unusable("out_of_range", "packed_pieces must be positive", field="packed_pieces")
     return {
         "escape_ppm": int((escaped * 1_000_000 / packed).to_integral_value()),
         "escape_pct": pct(escaped, packed),
@@ -378,10 +374,8 @@ def tolerance_stack(values: Values) -> dict[str, object]:
     the buyer actually inspects against.
     """
     each = positive(values, "tolerance_each_mm")
-    components = i(values, "components")
+    components = positive_int(values, "components")
     clearance = d(values, "clearance_mm")
-    if components <= 0:
-        raise unusable("out_of_range", "components must be positive", field="components")
     worst = each * components
     rss = each * Decimal(str(math.sqrt(components)))
     return {

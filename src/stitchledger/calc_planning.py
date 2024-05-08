@@ -6,7 +6,7 @@ import math
 from decimal import ROUND_CEILING, Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, Values, d, grouped, i, pct, positive
+from stitchledger.engine import Calc, Values, d, grouped, i, pct, positive, positive_int
 from stitchledger.errors import unusable
 
 C = grouped("planning")
@@ -64,9 +64,7 @@ def lead_time(values: Values) -> dict[str, object]:
 def carton_count(values: Values) -> dict[str, object]:
     """Cartons and gross weight."""
     qty = i(values, "quantity")
-    per_carton = i(values, "pieces_per_carton")
-    if per_carton <= 0:
-        raise unusable("out_of_range", "pieces_per_carton must be positive")
+    per_carton = positive_int(values, "pieces_per_carton")
     cartons = -(-qty // per_carton)
     return {
         "cartons": cartons,
@@ -224,9 +222,7 @@ def slack(values: Values) -> dict[str, object]:
 
 def size_curve_check(values: Values) -> dict[str, object]:
     """Compare an ordered size mix against the planned curve shares."""
-    total = Decimal(i(values, "total_pieces"))
-    if total <= 0:
-        raise unusable("out_of_range", "total_pieces must be positive")
+    total = Decimal(positive_int(values, "total_pieces"))
     rows = []
     for label in ("s", "m", "l"):
         ordered = Decimal(i(values, f"ordered_{label}"))
