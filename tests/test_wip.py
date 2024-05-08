@@ -2,15 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import Cli, make_bundle
-
-
-def bundle(factory: Cli, code: str, quantity: int, moves: int = 0) -> None:
-    factory.ok(
-        "bundle create", code=code, cut_plan_id="CP-1", colour="navy", size="M", quantity=quantity
-    )
-    for stage in ("sewing", "finishing", "packing")[:moves]:
-        factory.ok("bundle move", key=code, to_stage=stage)
+from tests.conftest import Cli, bundle, make_bundle, second_order
 
 
 def seed(factory: Cli) -> None:
@@ -50,16 +42,7 @@ def test_wip_value_empty_and_rework(factory: Cli) -> None:
 
 def test_wip_board_pivots_stages(factory: Cli) -> None:
     seed(factory)
-    factory.ok(
-        "purchase-order create",
-        code="PO-2",
-        buyer_id="B-01",
-        style_id="ST-100",
-        quantity=500,
-        unit_price_cents="6.25",
-        order_date="2026-02-01",
-        ship_date="2026-03-15",
-    )
+    second_order(factory, ship_date="2026-03-15", order_date="2026-02-01")
     board = factory.ok("planning wip-board")
     assert board["open_orders"] == 2
     assert [row["purchase_order"] for row in board["rows"]] == ["PO-2", "PO-1"]

@@ -324,3 +324,56 @@ def certificate(cli: Cli, code: str, kind: str, expiry: str, issued: str = "2025
         issued_date=issued,
         expiry_date=expiry,
     )
+
+
+def operator(cli: Cli, line: str, code: str, grade: str, efficiency: int) -> None:
+    cli.ok(
+        "line-operator create",
+        line_id=line,
+        operator_code=code,
+        name=f"Operator {code}",
+        skill_grade=grade,
+        efficiency_bp=efficiency,
+    )
+
+
+def mark_absent(cli: Cli, operator_code: str) -> None:
+    roster = cli.ok("line-operator list", limit=50)
+    row = next(r for r in roster["rows"] if r["operator_code"] == operator_code)
+    cli.ok("line-operator transition", key=str(row["id"]), to="absent")
+
+
+def small_line(cli: Cli, code: str, operators: int) -> None:
+    cli.ok(
+        "sewing-line create", code=code, name=f"Line {code}", operators=operators, shift_minutes=480
+    )
+
+
+def rework(cli: Cli, code: str, quantity: int, opened: str) -> None:
+    cli.ok(
+        "rework-order create",
+        code=code,
+        bundle_id="BND-1",
+        defect_code="OPEN-SEAM",
+        quantity=quantity,
+        opened_date=opened,
+    )
+
+
+def defect(cli: Cli, code: str, category: str, severity: str, count: int) -> None:
+    cli.ok(
+        "defect-record create",
+        inspection_id="INS-1",
+        defect_code=code,
+        category=category,
+        count=count,
+        severity=severity,
+    )
+
+
+def bundle(cli: Cli, code: str, quantity: int, moves: int = 0) -> None:
+    cli.ok(
+        "bundle create", code=code, cut_plan_id="CP-1", colour="navy", size="M", quantity=quantity
+    )
+    for stage in ("sewing", "finishing", "packing")[:moves]:
+        cli.ok("bundle move", key=code, to_stage=stage)

@@ -2,49 +2,13 @@
 
 from __future__ import annotations
 
-from tests.conftest import Cli
-
-
-def entry(factory: Cli, day: str, hour: int, produced: int, defects: int) -> None:
-    factory.ok(
-        "production-entry create",
-        line_id="L-1",
-        po_id="PO-1",
-        entry_date=day,
-        hour=hour,
-        produced=produced,
-        defects=defects,
-        operators_present=25,
-    )
-
-
-def operator(factory: Cli, line: str, code: str, grade: str, efficiency: int) -> None:
-    factory.ok(
-        "line-operator create",
-        line_id=line,
-        operator_code=code,
-        name=f"Operator {code}",
-        skill_grade=grade,
-        efficiency_bp=efficiency,
-    )
-
-
-def mark_absent(factory: Cli, operator_code: str) -> None:
-    roster = factory.ok("line-operator list", limit=50)
-    row = next(r for r in roster["rows"] if r["operator_code"] == operator_code)
-    factory.ok("line-operator transition", key=str(row["id"]), to="absent")
-
-
-def small_line(factory: Cli, code: str, operators: int) -> None:
-    factory.ok(
-        "sewing-line create", code=code, name=f"Line {code}", operators=operators, shift_minutes=480
-    )
+from tests.conftest import Cli, mark_absent, operator, produce, small_line
 
 
 def test_line_output_aggregates_days(factory: Cli) -> None:
-    entry(factory, "2026-03-19", 9, 400, 4)
-    entry(factory, "2026-03-19", 10, 100, 1)
-    entry(factory, "2026-03-20", 9, 300, 30)
+    produce(factory, 400, entry_date="2026-03-19", hour=9, defects=4)
+    produce(factory, 100, entry_date="2026-03-19", hour=10, defects=1)
+    produce(factory, 300, entry_date="2026-03-20", hour=9, defects=30)
     result = factory.ok(
         "sewing-line output", key="L-1", from_date="2026-03-19", to_date="2026-03-20"
     )
@@ -60,7 +24,7 @@ def test_line_output_aggregates_days(factory: Cli) -> None:
 
 
 def test_line_output_over_limit_and_empty(factory: Cli) -> None:
-    entry(factory, "2026-03-19", 9, 100, 10)
+    produce(factory, 100, entry_date="2026-03-19", hour=9, defects=10)
     result = factory.refused(
         "sewing-line output",
         key="L-1",

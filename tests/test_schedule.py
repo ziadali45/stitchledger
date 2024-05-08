@@ -2,7 +2,16 @@
 
 from __future__ import annotations
 
-from tests.conftest import Cli, accept_final, close, make_bundle, open_final, pack, produce
+from tests.conftest import (
+    Cli,
+    accept_final,
+    close,
+    make_bundle,
+    open_final,
+    pack,
+    produce,
+    second_order,
+)
 
 
 def test_readiness_names_every_blocker(factory: Cli) -> None:
@@ -112,16 +121,7 @@ def test_required_output_complete(factory: Cli) -> None:
 def test_order_board_sorted_with_stage_pcts(factory: Cli) -> None:
     make_bundle(factory, quantity=500)
     produce(factory, 250)
-    factory.ok(
-        "purchase-order create",
-        code="PO-2",
-        buyer_id="B-01",
-        style_id="ST-100",
-        quantity=500,
-        unit_price_cents="6.25",
-        order_date="2026-02-01",
-        ship_date="2026-03-15",
-    )
+    second_order(factory, ship_date="2026-03-15", order_date="2026-02-01")
     board = factory.refused("planning order-board", as_of="2026-03-20")
     assert board["open_orders"] == 2
     assert board["overdue_orders"] == 1
