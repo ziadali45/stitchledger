@@ -2,7 +2,16 @@
 
 from __future__ import annotations
 
-from tests.conftest import Cli, accept_final, make_bundle, make_invoice, pack
+from tests.conftest import (
+    Cli,
+    accept_final,
+    certificate,
+    make_bundle,
+    make_invoice,
+    pack,
+    produce,
+    trim_stock,
+)
 
 NEW_REPORTS = [
     "orders-by-buyer-status",
@@ -26,33 +35,12 @@ def report(factory: Cli, name: str, as_of: str = "2026-03-20") -> dict:
     return factory.ok("report run", name=name, as_of=as_of)
 
 
-def produce(factory: Cli, hour: int, produced: int, defects: int) -> None:
-    factory.ok(
-        "production-entry create",
-        line_id="L-1",
-        po_id="PO-1",
-        entry_date="2026-03-19",
-        hour=hour,
-        produced=produced,
-        defects=defects,
-        operators_present=25,
-    )
-
-
 def seed(factory: Cli) -> None:
-    factory.ok(
-        "trim-stock create",
-        code="TRM-1",
-        item_code="LBL-1",
-        description="Care labels",
-        quantity=500,
-        unit="piece",
-        unit_cost_cents="0.10",
-    )
+    trim_stock(factory, 500)
     factory.ok("trim-stock transition", key="TRM-1", to="low")
     make_bundle(factory, quantity=50)
-    produce(factory, 9, 400, 4)
-    produce(factory, 10, 100, 1)
+    produce(factory, 400, entry_date="2026-03-19", hour=9, defects=4)
+    produce(factory, 100, entry_date="2026-03-19", hour=10, defects=1)
     accept_final(factory)
     factory.ok(
         "rework-order create",
@@ -64,22 +52,8 @@ def seed(factory: Cli) -> None:
     )
     pack(factory)
     make_invoice(factory)
-    factory.ok(
-        "certificate create",
-        code="CERT-1",
-        kind="social_audit",
-        issuer="Example Audits",
-        issued_date="2025-08-01",
-        expiry_date="2026-08-01",
-    )
-    factory.ok(
-        "certificate create",
-        code="CERT-2",
-        kind="quality_system",
-        issuer="Example Audits",
-        issued_date="2025-04-15",
-        expiry_date="2026-04-15",
-    )
+    certificate(factory, "CERT-1", "social_audit", "2026-08-01", issued="2025-08-01")
+    certificate(factory, "CERT-2", "quality_system", "2026-04-15", issued="2025-04-15")
     factory.ok(
         "tna-task create",
         po_id="PO-1",

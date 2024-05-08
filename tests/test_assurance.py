@@ -2,20 +2,9 @@
 
 from __future__ import annotations
 
-from tests.conftest import Cli, make_invoice
+from tests.conftest import Cli, certificate, make_invoice
 from tests.test_compliance import finding_with_capa
 from tests.test_trade import milestone
-
-
-def certificate(factory: Cli, code: str, kind: str, expiry: str) -> None:
-    factory.ok(
-        "certificate create",
-        code=code,
-        kind=kind,
-        issuer="Example Audits",
-        issued_date="2025-01-01",
-        expiry_date=expiry,
-    )
 
 
 def test_certificate_expiry_states(factory: Cli) -> None:
