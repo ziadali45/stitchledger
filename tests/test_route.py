@@ -2,20 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import Cli
-
-
-def finish(factory: Cli, code: str, process: str, quantity: int, defects: int = 0) -> None:
-    factory.ok(
-        "finishing-entry create",
-        code=code,
-        po_id="PO-1",
-        process=process,
-        quantity=quantity,
-        defects=defects,
-        entry_date="2026-03-25",
-    )
-    factory.ok("finishing-entry transition", key=code, to="done")
+from tests.conftest import Cli, finish
 
 
 def test_route_not_started_declares_knit_route(factory: Cli) -> None:

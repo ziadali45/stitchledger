@@ -2,32 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import Cli
-
-
-def stock(factory: Cli, quantity: int, code: str = "TRM-1") -> None:
-    factory.ok(
-        "trim-stock create",
-        code=code,
-        item_code="LBL-1",
-        description="Care labels",
-        quantity=quantity,
-        unit="piece",
-        unit_cost_cents="0.10",
-    )
-
-
-def second_order(factory: Cli) -> None:
-    factory.ok(
-        "purchase-order create",
-        code="PO-2",
-        buyer_id="B-01",
-        style_id="ST-100",
-        quantity=500,
-        unit_price_cents="6.25",
-        order_date="2026-02-15",
-        ship_date="2026-04-15",
-    )
+from tests.conftest import Cli, second_order, trim_stock
 
 
 def test_trim_queue_uncovered_without_stock(factory: Cli) -> None:
@@ -50,7 +25,7 @@ def test_trim_queue_uncovered_without_stock(factory: Cli) -> None:
 
 
 def test_trim_queue_allocates_by_ship_date(factory: Cli) -> None:
-    stock(factory, 600)
+    trim_stock(factory, 600)
     second_order(factory)
     result = factory.refused("fabric trim-queue", item_code="LBL-1")
     assert result["total_required"] == 1500
@@ -65,7 +40,7 @@ def test_trim_queue_allocates_by_ship_date(factory: Cli) -> None:
 
 
 def test_trim_queue_covered_and_unknown_item(factory: Cli) -> None:
-    stock(factory, 1500)
+    trim_stock(factory, 1500)
     second_order(factory)
     result = factory.ok("fabric trim-queue", item_code="LBL-1")
     assert result["verdict"] == "covered"
@@ -75,7 +50,7 @@ def test_trim_queue_covered_and_unknown_item(factory: Cli) -> None:
 
 
 def test_order_trim_position(factory: Cli) -> None:
-    stock(factory, 600)
+    trim_stock(factory, 600)
     second_order(factory)
     first = factory.refused("purchase-order trim-position", key="PO-1")
     assert first["items"][0]["orders_ahead"] == 0
@@ -88,7 +63,7 @@ def test_order_trim_position(factory: Cli) -> None:
 
 
 def test_trim_reorder_priced(factory: Cli) -> None:
-    stock(factory, 600)
+    trim_stock(factory, 600)
     second_order(factory)
     result = factory.refused("fabric trim-reorder")
     assert result["verdict"] == "reorder_needed"
@@ -102,7 +77,7 @@ def test_trim_reorder_priced(factory: Cli) -> None:
 
 
 def test_trim_reorder_covered(factory: Cli) -> None:
-    stock(factory, 2000)
+    trim_stock(factory, 2000)
     result = factory.ok("fabric trim-reorder")
     assert result["verdict"] == "stock_covers_demand"
     assert result["rows"] == []
