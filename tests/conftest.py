@@ -253,3 +253,74 @@ def make_bundle(cli: Cli, code: str = "BND-1", quantity: int = 50) -> dict:
     return cli.ok(
         "bundle create", code=code, cut_plan_id="CP-1", colour="navy", size="M", quantity=quantity
     )
+
+
+def produce(
+    cli: Cli, produced: int, entry_date: str = "2026-03-20", hour: int = 9, defects: int = 0
+) -> None:
+    cli.ok(
+        "production-entry create",
+        line_id="L-1",
+        po_id="PO-1",
+        entry_date=entry_date,
+        hour=hour,
+        produced=produced,
+        defects=defects,
+        operators_present=25,
+    )
+
+
+def finish(cli: Cli, code: str, process: str, quantity: int, defects: int = 0) -> dict:
+    entry = cli.ok(
+        "finishing-entry create",
+        code=code,
+        po_id="PO-1",
+        process=process,
+        quantity=quantity,
+        defects=defects,
+        entry_date="2026-03-25",
+    )
+    cli.ok("finishing-entry transition", key=code, to="done")
+    return entry
+
+
+def trim_stock(cli: Cli, quantity: int, code: str = "TRM-1") -> None:
+    cli.ok(
+        "trim-stock create",
+        code=code,
+        item_code="LBL-1",
+        description="Care labels",
+        quantity=quantity,
+        unit="piece",
+        unit_cost_cents="0.10",
+    )
+
+
+def second_order(
+    cli: Cli,
+    code: str = "PO-2",
+    quantity: int = 500,
+    ship_date: str = "2026-04-15",
+    order_date: str = "2026-02-15",
+) -> None:
+    cli.ok(
+        "purchase-order create",
+        code=code,
+        buyer_id="B-01",
+        style_id="ST-100",
+        quantity=quantity,
+        unit_price_cents="6.25",
+        order_date=order_date,
+        ship_date=ship_date,
+    )
+
+
+def certificate(cli: Cli, code: str, kind: str, expiry: str, issued: str = "2025-01-01") -> None:
+    cli.ok(
+        "certificate create",
+        code=code,
+        kind=kind,
+        issuer="Example Audits",
+        issued_date=issued,
+        expiry_date=expiry,
+    )

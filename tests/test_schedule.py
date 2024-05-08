@@ -2,20 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import Cli, accept_final, close, make_bundle, open_final, pack
-
-
-def produce(factory: Cli, produced: int, entry_date: str = "2026-03-20", hour: int = 9) -> None:
-    factory.ok(
-        "production-entry create",
-        line_id="L-1",
-        po_id="PO-1",
-        entry_date=entry_date,
-        hour=hour,
-        produced=produced,
-        defects=0,
-        operators_present=25,
-    )
+from tests.conftest import Cli, accept_final, close, make_bundle, open_final, pack, produce
 
 
 def test_readiness_names_every_blocker(factory: Cli) -> None:

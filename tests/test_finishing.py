@@ -2,21 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import Cli, accept_final, pack
-
-
-def finish(factory: Cli, code: str, process: str, quantity: int, defects: int = 0) -> dict:
-    entry = factory.ok(
-        "finishing-entry create",
-        code=code,
-        po_id="PO-1",
-        process=process,
-        quantity=quantity,
-        defects=defects,
-        entry_date="2026-03-25",
-    )
-    factory.ok("finishing-entry transition", key=code, to="done")
-    return entry
+from tests.conftest import Cli, accept_final, finish, pack
 
 
 def test_finishing_progress_by_process(factory: Cli) -> None:
