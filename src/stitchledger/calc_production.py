@@ -5,7 +5,7 @@ from __future__ import annotations
 from decimal import ROUND_CEILING, Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, Values, d, grouped, i, pct, positive
+from stitchledger.engine import Calc, Values, d, grouped, i, pct, positive, positive_int
 from stitchledger.errors import unusable
 
 C = grouped("production")
@@ -23,12 +23,10 @@ def smv_from_observed(values: Values) -> dict[str, object]:
 
 def line_capacity(values: Values) -> dict[str, object]:
     """Pieces per shift a line can sew at a target efficiency."""
-    operators = i(values, "operators")
+    operators = positive_int(values, "operators")
     minutes = positive(values, "shift_minutes")
     smv = positive(values, "smv_minutes")
     efficiency = Decimal(i(values, "efficiency_bp")) / 10_000
-    if operators <= 0:
-        raise unusable("out_of_range", "operators must be positive", field="operators")
     capacity = Decimal(operators) * minutes * efficiency / smv
     return {
         "capacity_pieces": int(capacity.to_integral_value(rounding="ROUND_FLOOR")),
@@ -51,9 +49,7 @@ def operators_required(values: Values) -> dict[str, object]:
     target = Decimal(i(values, "target_pieces"))
     smv = positive(values, "smv_minutes")
     minutes = positive(values, "shift_minutes")
-    efficiency = Decimal(i(values, "efficiency_bp")) / 10_000
-    if efficiency <= 0:
-        raise unusable("out_of_range", "efficiency_bp must be positive", field="efficiency_bp")
+    efficiency = Decimal(positive_int(values, "efficiency_bp")) / 10_000
     exact = target * smv / (minutes * efficiency)
     return {
         "operators_exact": v.quantize(exact, "0.0001"),
@@ -64,9 +60,7 @@ def operators_required(values: Values) -> dict[str, object]:
 def pitch_time(values: Values) -> dict[str, object]:
     """Seconds between finished pieces when the line is balanced."""
     smv = positive(values, "smv_minutes")
-    operators = i(values, "operators")
-    if operators <= 0:
-        raise unusable("out_of_range", "operators must be positive", field="operators")
+    operators = positive_int(values, "operators")
     pitch = smv * 60 / operators
     return {"pitch_seconds": v.quantize(pitch), "pieces_per_hour": v.quantize(3600 / pitch)}
 
@@ -87,11 +81,9 @@ def bottleneck(values: Values) -> dict[str, object]:
 
 def dhu(values: Values) -> dict[str, object]:
     """Defects per hundred units and the right-first-time rate."""
-    inspected = Decimal(i(values, "inspected"))
+    inspected = Decimal(positive_int(values, "inspected"))
     defects = Decimal(i(values, "defects"))
     defective = Decimal(i(values, "defective_pieces"))
-    if inspected <= 0:
-        raise unusable("out_of_range", "inspected must be positive", field="inspected")
     return {
         "dhu": v.quantize(defects * 100 / inspected),
         "defective_pct": pct(defective, inspected),
@@ -253,11 +245,9 @@ def thread_consumption(values: Values) -> dict[str, object]:
 def bundle_throughput(values: Values) -> dict[str, object]:
     """Bundles and pieces a line clears per shift at a given pitch."""
     pitch = positive(values, "pitch_minutes")
-    bundle_size = i(values, "bundle_size")
+    bundle_size = positive_int(values, "bundle_size")
     minutes = positive(values, "shift_minutes")
     efficiency = Decimal(i(values, "efficiency_bp")) / 10_000
-    if bundle_size <= 0:
-        raise unusable("out_of_range", "bundle_size must be positive", field="bundle_size")
     pieces = minutes / pitch * efficiency
     return {
         "pieces_per_shift": v.quantize(pieces, "0.01"),
@@ -285,11 +275,9 @@ def cutting_waste(values: Values) -> dict[str, object]:
 def balance_loss(values: Values) -> dict[str, object]:
     """Output lost to line imbalance: theoretical versus bottleneck pitch."""
     total_smv = positive(values, "total_smv")
-    operators = i(values, "operators")
+    operators = positive_int(values, "operators")
     pitch = positive(values, "pitch_minutes")
     minutes = positive(values, "shift_minutes")
-    if operators <= 0:
-        raise unusable("out_of_range", "operators must be positive", field="operators")
     theoretical = total_smv / operators
     if pitch < theoretical:
         raise unusable("out_of_range", "pitch cannot beat the theoretical pitch")
@@ -307,10 +295,8 @@ def balance_loss(values: Values) -> dict[str, object]:
 def needle_break_rate(values: Values) -> dict[str, object]:
     """Needle breaks per thousand pieces and per operator hour."""
     breaks = i(values, "breaks")
-    pieces = i(values, "pieces")
+    pieces = positive_int(values, "pieces")
     hours = positive(values, "operator_hours")
-    if pieces <= 0:
-        raise unusable("out_of_range", "pieces must be positive", field="pieces")
     return {
         "breaks_per_thousand_pieces": v.quantize(Decimal(breaks * 1000) / pieces, "0.0001"),
         "breaks_per_operator_hour": v.quantize(Decimal(breaks) / hours, "0.0001"),
@@ -321,11 +307,9 @@ def needle_break_rate(values: Values) -> dict[str, object]:
 
 def machine_utilisation(values: Values) -> dict[str, object]:
     """Running share of available machine-minutes after downtime."""
-    machines = i(values, "machines")
+    machines = positive_int(values, "machines")
     shift = positive(values, "shift_minutes")
     downtime = d(values, "downtime_minutes_per_machine")
-    if machines <= 0:
-        raise unusable("out_of_range", "machines must be positive", field="machines")
     if downtime > shift:
         raise unusable(
             "out_of_range", "downtime cannot exceed the shift", field="downtime_minutes_per_machine"

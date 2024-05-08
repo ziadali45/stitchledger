@@ -5,7 +5,7 @@ from __future__ import annotations
 from decimal import ROUND_CEILING, Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, Values, d, grouped, i, pct
+from stitchledger.engine import Calc, Values, d, grouped, i, pct, positive, positive_int
 from stitchledger.errors import unusable
 
 C = grouped("finance")
@@ -52,10 +52,8 @@ def cmt_vs_fob(values: Values) -> dict[str, object]:
 
 def margin(values: Values) -> dict[str, object]:
     """Margin and markup percent."""
-    price = Decimal(i(values, "price_cents"))
+    price = Decimal(positive_int(values, "price_cents"))
     cost = Decimal(i(values, "cost_cents"))
-    if price <= 0:
-        raise unusable("out_of_range", "price_cents must be positive", field="price_cents")
     return {
         "margin_cents": int(price - cost),
         "margin_pct": pct(price - cost, price),
@@ -89,9 +87,7 @@ def break_even(values: Values) -> dict[str, object]:
 def cost_per_minute(values: Values) -> dict[str, object]:
     """Factory cost of one standard minute from monthly overhead and output."""
     monthly = Decimal(i(values, "monthly_cost_cents"))
-    minutes = d(values, "earned_minutes_month")
-    if minutes <= 0:
-        raise unusable("out_of_range", "earned_minutes_month must be positive")
+    minutes = positive(values, "earned_minutes_month")
     rate = monthly / minutes
     return {
         "cents_per_minute": v.quantize(rate, "0.0001"),
@@ -145,9 +141,7 @@ def lc_charges(values: Values) -> dict[str, object]:
 def currency_convert(values: Values) -> dict[str, object]:
     """Convert cents at an exact declared rate, refusing silent rounding loss."""
     amount = Decimal(i(values, "amount_cents"))
-    rate = d(values, "rate")
-    if rate <= 0:
-        raise unusable("out_of_range", "rate must be positive", field="rate")
+    rate = positive(values, "rate")
     converted = amount * rate
     return {
         "converted_cents": _cents(converted),
@@ -273,13 +267,11 @@ def factoring_cost(values: Values) -> dict[str, object]:
     buyer pays (360-day year). Net received now is what planning can
     spend; total cost is what the acceleration actually costs.
     """
-    amount = Decimal(i(values, "invoice_cents"))
+    amount = Decimal(positive_int(values, "invoice_cents"))
     advance_bp = Decimal(i(values, "advance_bp"))
     fee_bp = Decimal(i(values, "fee_bp"))
     rate_bp = Decimal(i(values, "annual_rate_bp"))
     days = i(values, "days")
-    if amount <= 0:
-        raise unusable("out_of_range", "invoice_cents must be positive", field="invoice_cents")
     advance = amount * advance_bp / 10_000
     fee = amount * fee_bp / 10_000
     interest = advance * rate_bp / 10_000 * Decimal(days) / 360
@@ -304,9 +296,7 @@ def duty_drawback(values: Values) -> dict[str, object]:
     """
     duty_paid = Decimal(i(values, "duty_paid_cents"))
     drawback_bp = Decimal(i(values, "drawback_bp"))
-    pieces = i(values, "pieces")
-    if pieces <= 0:
-        raise unusable("out_of_range", "pieces must be positive", field="pieces")
+    pieces = positive_int(values, "pieces")
     refund = duty_paid * drawback_bp / 10_000
     retained = duty_paid - refund
     return {
@@ -324,15 +314,11 @@ def price_escalation(values: Values) -> dict[str, object]:
     at its own rate; the remainder (overhead, margin) stays put, so
     the blended increase is the share-weighted inflation.
     """
-    base = Decimal(i(values, "base_price_cents"))
+    base = Decimal(positive_int(values, "base_price_cents"))
     fabric_share = Decimal(i(values, "fabric_share_bp"))
     fabric_inflation = Decimal(i(values, "fabric_inflation_bp"))
     labour_share = Decimal(i(values, "labour_share_bp"))
     labour_inflation = Decimal(i(values, "labour_inflation_bp"))
-    if base <= 0:
-        raise unusable(
-            "out_of_range", "base_price_cents must be positive", field="base_price_cents"
-        )
     if fabric_share + labour_share > 10_000:
         raise unusable(
             "out_of_range", "fabric and labour shares cannot exceed 100 percent of price"

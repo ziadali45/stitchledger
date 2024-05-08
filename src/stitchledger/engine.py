@@ -87,6 +87,14 @@ def positive(values: Values, name: str) -> Decimal:
     return value
 
 
+def positive_int(values: Values, name: str) -> int:
+    """Integer parameter that must be strictly positive."""
+    value = i(values, name)
+    if value <= 0:
+        raise unusable("out_of_range", f"{name} must be positive", field=name)
+    return value
+
+
 def pct(part: Decimal, whole: Decimal) -> Decimal:
     if whole == 0:
         raise unusable("division_by_zero", "denominator must not be zero")
