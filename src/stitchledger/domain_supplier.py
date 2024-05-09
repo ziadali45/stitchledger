@@ -24,7 +24,8 @@ def _supplier_rows(session: Session, supplier: str = "") -> list[dict[str, objec
         " THEN 1 ELSE 0 END) AS passed_rolls,"
         " SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) AS rejected_rolls,"
         " SUM(CASE WHEN status = 'received' THEN 1 ELSE 0 END) AS awaiting_rolls,"
-        " COALESCE(SUM(points), 0) AS points"
+        " COALESCE(SUM(CASE WHEN status IN ('inspected','reserved','issued','exhausted')"
+        " THEN points ELSE 0 END), 0) AS points"
         " FROM fabric_rolls WHERE (? = '' OR supplier = ?)"
         " GROUP BY supplier",
         (supplier, supplier),
