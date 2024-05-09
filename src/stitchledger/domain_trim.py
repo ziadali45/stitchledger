@@ -66,12 +66,11 @@ def _required(quantity: int, consumption: Decimal, wastage_bp: int) -> int:
 
 
 def _stock(session: Session, item_code: str) -> int:
-    row = session.fetchone(
+    return session.scalar_int(
         "SELECT COALESCE(SUM(quantity), 0) AS n FROM trim_stock"
         " WHERE item_code = ? AND status IN ('available', 'low')",
         (item_code,),
     )
-    return row_int(row, "n") if row else 0
 
 
 def _demand(session: Session, item_code: str) -> list[Demand]:

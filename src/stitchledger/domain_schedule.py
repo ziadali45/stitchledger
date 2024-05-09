@@ -66,8 +66,7 @@ def order_readiness(session: Session, po_id: int, *, as_of: date) -> dict[str, o
     blockers: list[str] = []
     done_by_stage: dict[str, int] = {}
     for stage, sql in _STAGE_SQL:
-        row = session.fetchone(sql, (po_id,))
-        done = row_int(row, "n") if row else 0
+        done = session.scalar_int(sql, (po_id,))
         done_by_stage[stage] = done
         complete = done >= quantity
         stages.append(
