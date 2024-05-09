@@ -89,8 +89,8 @@ def buyer_compliance(session: Session, buyer_id: int, *, as_of: date) -> dict[st
         (as_of.isoformat(), buyer_id),
     )
     certificates = certificate_expiry(session, as_of=as_of)
-    orders = session.fetchone(
-        "SELECT COUNT(*) AS open_orders FROM purchase_orders"
+    open_orders = session.scalar_int(
+        "SELECT COUNT(*) AS n FROM purchase_orders"
         " WHERE buyer_id = ? AND status IN ('confirmed', 'in_production')",
         (buyer_id,),
     )
@@ -103,7 +103,7 @@ def buyer_compliance(session: Session, buyer_id: int, *, as_of: date) -> dict[st
     return {
         "buyer": buyer["code"],
         "as_of": as_of.isoformat(),
-        "open_orders": row_int(orders, "open_orders") if orders else 0,
+        "open_orders": open_orders,
         "open_findings": open_findings,
         "critical_open": critical_open,
         "overdue_findings": overdue_findings,

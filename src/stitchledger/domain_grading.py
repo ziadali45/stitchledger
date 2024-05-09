@@ -135,12 +135,10 @@ def allocate_matrix(
             "SELECT id, size, quantity FROM po_lines WHERE po_id = ? AND colour = ? ORDER BY id",
             (po_id, colour),
         )
-        other = session.fetchone(
-            "SELECT COALESCE(SUM(quantity), 0) AS total FROM po_lines"
-            " WHERE po_id = ? AND colour != ?",
+        other_total = session.scalar_int(
+            "SELECT COALESCE(SUM(quantity), 0) AS n FROM po_lines WHERE po_id = ? AND colour != ?",
             (po_id, colour),
         )
-        other_total = row_int(other, "total") if other else 0
         available = row_int(po, "quantity") - other_total
         if available < 0:
             raise refused(
