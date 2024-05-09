@@ -9,6 +9,7 @@ from stitchledger.domain_export import export_audit_csv, export_report_csv
 from stitchledger.domain_people import cover_plan, line_output, operator_roster
 from stitchledger.domain_rework import defect_profile, first_pass, rework_summary
 from stitchledger.domain_route import finishing_rework, finishing_route
+from stitchledger.domain_supplier import supplier_board, supplier_scorecard
 from stitchledger.domain_trim import order_trim_position, trim_queue, trim_reorder
 from stitchledger.domain_wip import wip_board, wip_value
 
@@ -181,5 +182,21 @@ def analytics_commands() -> list[Command]:
             (num("limit", 50),),
             fields=("limit",),
             help="open orders with bundle pieces by stage",
+        ),
+        domain_row(
+            query,
+            "fabric supplier-scorecard",
+            supplier_scorecard,
+            (req("supplier"),),
+            fields=("supplier",),
+            negative=("quality_risk",),
+            help="roll rejection, points and lab tests for one supplier",
+        ),
+        domain_row(
+            query,
+            "fabric supplier-board",
+            supplier_board,
+            negative=("risk_present",),
+            help="suppliers ranked by roll rejection rate",
         ),
     ]

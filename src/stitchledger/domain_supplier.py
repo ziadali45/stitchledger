@@ -1,0 +1,100 @@
+"""Fabric supplier scorecard: inspection outcomes by supplier.
+
+A supplier is judged by what inspection finds, not by quoted price:
+rolls rejected at four-point inspection, average defect points on
+rolls that passed, and laboratory test verdicts on their fabric.
+The scorecard answers for one supplier; the board ranks every
+supplier by rejection rate so purchasing sees the worst first.
+"""
+
+from __future__ import annotations
+
+from decimal import Decimal
+
+from stitchledger import validate as v
+from stitchledger.errors import refused
+from stitchledger.store import Session, row_int
+
+
+def _supplier_rows(session: Session, supplier: str = "") -> list[dict[str, object]]:
+    rows = session.fetchall(
+        "SELECT supplier, COUNT(*) AS rolls,"
+        " COALESCE(SUM(CAST(length_m AS REAL)), 0) AS metres,"
+        " SUM(CASE WHEN status IN ('inspected','reserved','issued','exhausted')"
+        " THEN 1 ELSE 0 END) AS passed_rolls,"
+        " SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) AS rejected_rolls,"
+        " SUM(CASE WHEN status = 'received' THEN 1 ELSE 0 END) AS awaiting_rolls,"
+        " COALESCE(SUM(points), 0) AS points"
+        " FROM fabric_rolls WHERE (? = '' OR supplier = ?)"
+        " GROUP BY supplier",
+        (supplier, supplier),
+    )
+    tests = session.fetchall(
+        "SELECT r.supplier AS supplier,"
+        " SUM(CASE WHEN t.verdict = 'pass' THEN 1 ELSE 0 END) AS tests_passed,"
+        " SUM(CASE WHEN t.verdict = 'fail' THEN 1 ELSE 0 END) AS tests_failed"
+        " FROM fabric_tests t JOIN fabric_rolls r ON r.id = t.roll_id"
+        " WHERE t.status = 'closed' AND (? = '' OR r.supplier = ?)"
+        " GROUP BY r.supplier",
+        (supplier, supplier),
+    )
+    tests_by_supplier = {str(row["supplier"]): row for row in tests}
+    out: list[dict[str, object]] = []
+    for row in rows:
+        name = str(row["supplier"])
+        rolls = row_int(row, "rolls")
+        passed = row_int(row, "passed_rolls")
+        rejected = row_int(row, "rejected_rolls")
+        decided = passed + rejected
+        test_row = tests_by_supplier.get(name)
+        tests_passed = row_int(test_row, "tests_passed") if test_row else 0
+        tests_failed = row_int(test_row, "tests_failed") if test_row else 0
+        rejection_rate = Decimal(rejected * 100) / Decimal(decided) if decided else Decimal(0)
+        if rejection_rate >= 20 or (tests_failed and tests_failed > tests_passed):
+            verdict = "quality_risk"
+        elif rejected or tests_failed:
+            verdict = "watch"
+        else:
+            verdict = "reliable"
+        out.append(
+            {
+                "supplier": name or "unspecified",
+                "rolls": rolls,
+                "metres": str(v.quantize(Decimal(str(row["metres"])), "0.01")),
+                "passed_rolls": passed,
+                "rejected_rolls": rejected,
+                "awaiting_rolls": row_int(row, "awaiting_rolls"),
+                "rejection_rate_pct": v.percent_text(rejected, decided),
+                "avg_points_per_passed_roll": str(
+                    v.quantize(Decimal(row_int(row, "points")) / Decimal(passed), "0.01")
+                )
+                if passed
+                else "0.00",
+                "tests_passed": tests_passed,
+                "tests_failed": tests_failed,
+                "verdict": verdict,
+            }
+        )
+    out.sort(key=lambda item: (-Decimal(str(item["rejection_rate_pct"])), str(item["supplier"])))
+    return out
+
+
+def supplier_scorecard(session: Session, *, supplier: object) -> dict[str, object]:
+    """Inspection and lab-test record for one fabric supplier."""
+    name = v.require_text(supplier, "supplier", max_len=200)
+    rows = _supplier_rows(session, name)
+    if not rows:
+        raise refused("unknown_supplier", f"no fabric rolls from supplier {name!r}", supplier=name)
+    return {"supplier": name, **rows[0]}
+
+
+def supplier_board(session: Session) -> dict[str, object]:
+    """Every supplier ranked by roll rejection rate, worst first."""
+    rows = _supplier_rows(session)
+    risks = [row["supplier"] for row in rows if row["verdict"] == "quality_risk"]
+    return {
+        "suppliers": len(rows),
+        "quality_risk_suppliers": risks,
+        "rows": rows,
+        "verdict": "risk_present" if risks else "no_quality_risk",
+    }
