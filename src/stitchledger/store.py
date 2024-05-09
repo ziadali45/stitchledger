@@ -173,6 +173,13 @@ class Session:
         row = self.execute(sql, params).fetchone()
         return dict(row) if row is not None else None
 
+    def scalar_int(
+        self, sql: str, params: Sequence[Value] | dict[str, Value] = (), column: str = "n"
+    ) -> int:
+        """One integer aggregate (COUNT/SUM) without fetchone boilerplate."""
+        row = self.fetchone(sql, params)
+        return row_int(row, column) if row else 0
+
     def schema_version(self) -> int:
         return current_version(self._conn)
 
@@ -260,6 +267,5 @@ class Session:
     def table_counts(self) -> dict[str, int]:
         counts: dict[str, int] = {}
         for table in sorted(TABLES - {"schema_meta"}):
-            row = self.fetchone(f"SELECT COUNT(*) AS n FROM {table}")  # noqa: S608
-            counts[table] = row_int(row, "n") if row else 0
+            counts[table] = self.scalar_int(f"SELECT COUNT(*) AS n FROM {table}")  # noqa: S608
         return counts

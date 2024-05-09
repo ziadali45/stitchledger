@@ -140,15 +140,15 @@ def cut_shortage(session: Session, po_id: int) -> dict[str, object]:
                 "verdict": "complete" if gap <= 0 else "short",
             }
         )
-    planned_row = session.fetchone(
-        "SELECT COALESCE(SUM(planned_qty), 0) AS planned FROM cut_plans"
+    planned = session.scalar_int(
+        "SELECT COALESCE(SUM(planned_qty), 0) AS n FROM cut_plans"
         " WHERE po_id = ? AND status != 'cancelled'",
         (po_id,),
     )
     return {
         "po": po["code"],
         "ordered": row_int(po, "quantity"),
-        "planned": row_int(planned_row, "planned") if planned_row else 0,
+        "planned": planned,
         "total_gap": total_short,
         "rows": rows,
         "verdict": "complete" if total_short == 0 else "short",
