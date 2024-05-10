@@ -5,6 +5,7 @@ from __future__ import annotations
 from stitchledger.cli import Command, num, opt, req
 from stitchledger.commands_common import AS_OF, KEY, domain_row, finance, quality, query, write
 from stitchledger.domain_assurance import buyer_compliance, cash_forecast, certificate_expiry
+from stitchledger.domain_documents import buyer_concentration, shipment_documents
 from stitchledger.domain_export import export_audit_csv, export_report_csv
 from stitchledger.domain_inventory import committed_value, inventory_value
 from stitchledger.domain_people import cover_plan, line_output, operator_roster
@@ -215,5 +216,21 @@ def analytics_commands() -> list[Command]:
             table=PO,
             negative=("unpriced_present",),
             help="fabric held or issued against the order, valued",
+        ),
+        domain_row(
+            query,
+            "shipment documents",
+            shipment_documents,
+            (KEY,),
+            table="shipments",
+            negative=("incomplete",),
+            help="packing list, final audit, invoice, LC and tracking check",
+        ),
+        domain_row(
+            query,
+            "planning buyer-concentration",
+            buyer_concentration,
+            negative=("concentrated",),
+            help="open order value share by buyer with Herfindahl index",
         ),
     ]

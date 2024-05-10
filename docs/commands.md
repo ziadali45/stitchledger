@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 255
+Leaf commands: 257
 
 ## actor
 
@@ -359,6 +359,8 @@ Leaf commands: 255
   run and record a pipeline check. Permission: write; mutation.
 ## planning
 
+- `stitchledger planning buyer-concentration `
+  open order value share by buyer with Herfindahl index. Permission: read.
 - `stitchledger planning capacity --from-date VALUE* --weeks VALUE --efficiency-bp VALUE --working-days VALUE`
   booked SMV load per ship week versus line capacity. Permission: read.
 - `stitchledger planning order-board --as-of VALUE --limit VALUE`
@@ -545,6 +547,8 @@ Leaf commands: 255
   packing list linked to a shipment. Permission: read.
 - `stitchledger shipment create --code VALUE* --po-id VALUE* --ship-date VALUE* --method VALUE --quantity VALUE* --tracking-ref VALUE`
   create shipment record. Permission: write; mutation.
+- `stitchledger shipment documents --key VALUE*`
+  packing list, final audit, invoice, LC and tracking check. Permission: read.
 - `stitchledger shipment link-cartons --key VALUE* --carton-codes VALUE*`
   link packed cartons to a shipment packing list. Permission: write; mutation.
 - `stitchledger shipment list --status VALUE --search VALUE --limit VALUE --offset VALUE`
