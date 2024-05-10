@@ -6,6 +6,7 @@ from stitchledger.cli import Command, num, opt, req
 from stitchledger.commands_common import AS_OF, KEY, domain_row, finance, quality, query, write
 from stitchledger.domain_assurance import buyer_compliance, cash_forecast, certificate_expiry
 from stitchledger.domain_export import export_audit_csv, export_report_csv
+from stitchledger.domain_inventory import committed_value, inventory_value
 from stitchledger.domain_people import cover_plan, line_output, operator_roster
 from stitchledger.domain_rework import defect_profile, first_pass, rework_summary
 from stitchledger.domain_route import finishing_rework, finishing_route
@@ -198,5 +199,21 @@ def analytics_commands() -> list[Command]:
             supplier_board,
             negative=("risk_present",),
             help="suppliers ranked by roll rejection rate",
+        ),
+        domain_row(
+            query,
+            "fabric inventory-value",
+            inventory_value,
+            negative=("unpriced_present",),
+            help="fabric, trim and remnant stock valued at BOM cost",
+        ),
+        domain_row(
+            query,
+            "purchase-order committed-value",
+            committed_value,
+            (KEY,),
+            table=PO,
+            negative=("unpriced_present",),
+            help="fabric held or issued against the order, valued",
         ),
     ]
