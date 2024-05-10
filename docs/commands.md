@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 253
+Leaf commands: 255
 
 ## actor
 
@@ -203,6 +203,8 @@ Leaf commands: 253
   update defect-record record. Permission: quality; mutation.
 ## fabric
 
+- `stitchledger fabric inventory-value `
+  fabric, trim and remnant stock valued at BOM cost. Permission: read.
 - `stitchledger fabric shade-plan --fabric-code VALUE* --colour VALUE* --required-m VALUE* --allow-mixed-shade`
   plan roll coverage by shade lot without mixing shades. Permission: read.
 - `stitchledger fabric supplier-board `
@@ -389,6 +391,8 @@ Leaf commands: 253
   deterministic bundle ticket list for an order. Permission: read.
 - `stitchledger purchase-order carton-plan --key VALUE* --ratio-spec VALUE* --pieces-per-carton VALUE*`
   cartons per size from matrix and ratio. Permission: read.
+- `stitchledger purchase-order committed-value --key VALUE*`
+  fabric held or issued against the order, valued. Permission: read.
 - `stitchledger purchase-order cost-variance --key VALUE*`
   actual cost versus target cost and margin. Permission: read.
 - `stitchledger purchase-order create --code VALUE* --buyer-id VALUE* --style-id VALUE* --quantity VALUE* --unit-price-cents VALUE* --order-date VALUE* --ship-date VALUE* --penalty-bp-per-week VALUE`
