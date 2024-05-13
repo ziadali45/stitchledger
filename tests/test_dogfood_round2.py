@@ -1,0 +1,86 @@
+"""Round-2 dogfood: one order through grading, fabric, cutting,
+balancing and finishing using only the public CLI."""
+
+from __future__ import annotations
+
+from tests.conftest import Cli, finish, inspect_roll_ok, reserve
+from tests.test_grading import seed_rules
+
+
+def test_round2_order_flow_grading_to_finishing(factory: Cli) -> None:
+    seed_rules(factory)
+    chart = factory.ok("style grade-chart", key="ST-100", base_size="M")
+    assert chart["verdict"] == "consistent"
+    consumption = factory.ok(
+        "style consumption-by-size", key="ST-100", base_size="M", base_consumption="1.20"
+    )
+    by_size = {row["size"]: row["consumption"] for row in consumption["rows"]}
+    assert by_size == {"S": "1.1520", "M": "1.2000", "L": "1.2480"}
+
+    allocated = factory.ok(
+        "purchase-order matrix-allocate",
+        key="PO-1",
+        colour="navy",
+        ratios="S:1,M:1,L:1",
+        replace=True,
+    )
+    assert allocated["allocated"] == 1000
+    matrix = factory.ok("purchase-order matrix-check", key="PO-1")
+    assert matrix["balanced"] is True
+    assert matrix["matrix_total"] == 1000
+
+    inspect_roll_ok(factory)
+    shade = factory.ok("fabric shade-plan", fabric_code="FAB-1", colour="navy", required_m="1236")
+    assert shade["verdict"] == "covered"
+    reserve(factory, "RES-1", "1236")
+    committed = factory.ok("purchase-order committed-value", key="PO-1")
+    assert committed["committed_value_cents"] == 247200
+    inventory = factory.ok("fabric inventory-value")
+    assert inventory["fabric_value_cents"] == 300000
+    assert inventory["verdict"] == "valued"
+
+    factory.ok(
+        "cut-plan create",
+        code="CP-1",
+        po_id="PO-1",
+        marker_length_m="6.5",
+        plies=80,
+        efficiency_bp=8200,
+        planned_qty=1000,
+    )
+    lay = factory.ok("cut-plan lay-check", key="CP-1")
+    assert lay["verdict"] == "covered"
+    factory.ok(
+        "bundle create", code="BND-1", cut_plan_id="CP-1", colour="navy", size="M", quantity=400
+    )
+    factory.ok(
+        "bundle create", code="BND-2", cut_plan_id="CP-1", colour="navy", size="S", quantity=334
+    )
+    tickets = factory.ok("purchase-order bundle-tickets", key="PO-1")
+    assert tickets["tickets"] == 2
+    shortage = factory.refused("purchase-order cut-shortage", key="PO-1")
+    assert shortage["verdict"] == "short"
+
+    balance = factory.ok("style line-balance", key="ST-100", operators=25)
+    assert balance["pitch_minutes"] == "0.5000"
+    assert balance["hourly_output"] == "120.00"
+    factory.ok("bundle move", key="BND-1", to_stage="sewing")
+    wip = factory.ok("purchase-order wip-value", key="PO-1")
+    assert wip["bundled_pieces"] == 734
+
+    finish(factory, "FIN-1", "wash", 1000)
+    finish(factory, "FIN-2", "iron", 600)
+    route = factory.ok("purchase-order finishing-route", key="PO-1")
+    assert route["verdict"] == "in_progress"
+    carton_plan = factory.ok(
+        "purchase-order carton-plan", key="PO-1", ratio_spec="S:1,M:2,L:1", pieces_per_carton=24
+    )
+    assert carton_plan["verdict"] == "planned"
+    # Matrix is now 334/333/333 after the 1:1:1 allocation: 14+14+14.
+    assert carton_plan["total_cartons"] == 42
+
+    readiness = factory.ok("purchase-order readiness", key="PO-1", as_of="2026-03-01")
+    assert readiness["verdict"] == "on_track"
+    assert readiness["quantity"] == 1000
+    board = factory.ok("planning order-board", as_of="2026-03-01")
+    assert board["open_orders"] == 1
