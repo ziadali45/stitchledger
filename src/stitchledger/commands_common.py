@@ -94,6 +94,11 @@ def domain_row(
         return result["verdict"] in negative
 
     handler = adapt(
-        fn, table=table, fields=fields, date_field=date_field, actor=actor, negative=predicate
+        fn,
+        table=table,
+        fields=fields,
+        date_field=date_field,
+        actor=actor,
+        negative=predicate if (unless or negative) else None,
     )
     return binder(name, handler, args, help=help)
