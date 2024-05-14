@@ -3,7 +3,19 @@ balancing and finishing using only the public CLI."""
 
 from __future__ import annotations
 
-from tests.conftest import Cli, finish, inspect_roll_ok, reserve
+from pathlib import Path
+
+from tests.conftest import (
+    Cli,
+    accept_final,
+    finish,
+    inspect_roll_ok,
+    make_invoice,
+    pack,
+    reserve,
+    ship,
+    trim_stock,
+)
 from tests.test_grading import seed_rules
 
 
@@ -84,3 +96,80 @@ def test_round2_order_flow_grading_to_finishing(factory: Cli) -> None:
     assert readiness["quantity"] == 1000
     board = factory.ok("planning order-board", as_of="2026-03-01")
     assert board["open_orders"] == 1
+
+
+def test_round2_shipment_to_cash_and_refusals(factory: Cli, tmp_path: Path) -> None:
+    trim_stock(factory, 2000)
+    queue = factory.ok("fabric trim-queue", item_code="LBL-1")
+    assert queue["verdict"] == "covered"
+
+    pack(factory)
+    accept_final(factory)
+    ship(factory)
+    incomplete = factory.refused("shipment documents", key="SHP-1")
+    assert incomplete["missing"] == ["cartons_not_linked", "invoice_missing"]
+    factory.ok("shipment link-cartons", key="SHP-1", carton_codes="CTN-1")
+    make_invoice(factory)
+    factory.ok(
+        "lc-milestone create",
+        code="LC-1",
+        po_id="PO-1",
+        name="sight",
+        pct_bp=3000,
+        due_date="2026-03-01",
+    )
+    factory.ok("lc-milestone transition", key="LC-1", to="due")
+    forecast = factory.refused("finance cash-forecast", as_of="2026-03-20", weeks=10)
+    assert forecast["forecast_total_cents"] == 812500
+    assert forecast["overdue_cents"] == 187500
+    factory.ok("lc-milestone claim", key="LC-1")
+    documents = factory.ok("shipment documents", key="SHP-1")
+    assert documents["verdict"] == "complete"
+    assert documents["lc_claimed_cents"] == 187500
+
+    factory.ok(
+        "cost-actual create",
+        po_id="PO-1",
+        category="fabric",
+        amount_cents="4000.00",
+        recorded_date="2026-03-20",
+    )
+    variance = factory.ok("purchase-order cost-variance", key="PO-1")
+    assert variance["verdict"] == "within_target"
+    assert variance["variance_cents"] == -50000
+    scorecard = factory.ok("buyer scorecard", key="B-01", as_of="2026-03-01")
+    assert scorecard["verdict"] == "healthy"
+    concentration = factory.refused("planning buyer-concentration")
+    assert concentration["top_share_pct"] == "100.00"
+
+    found = factory.ok("search", term="PO-1")
+    assert found["total"] >= 1
+    export_path = tmp_path / "orders.csv"
+    exported = factory.ok(
+        "report export", name="orders-by-status", path=str(export_path), as_of="2026-03-20"
+    )
+    assert exported["rows"] == 1
+    assert export_path.read_bytes() == (
+        b"status,orders,pieces,value_cents\r\nconfirmed,1,1000,625000\r\n"
+    )
+
+    unknown = factory.refused("fabric supplier-scorecard", supplier="Ghost Ltd")
+    assert unknown["error"] == "unknown_supplier"
+    factory.ok(
+        "fabric-roll create",
+        code="R-X1",
+        fabric_code="FAB-X",
+        colour="black",
+        shade_lot="S9",
+        width_cm="150",
+        gsm="200",
+        length_m="100",
+        supplier="Beta Mills",
+        received_date="2026-01-12",
+    )
+    unpriced = factory.refused("fabric inventory-value")
+    assert unpriced["verdict"] == "unpriced_present"
+    assert unpriced["unpriced_fabric_codes"] == ["FAB-X"]
+    board = factory.ok("fabric supplier-board")
+    beta = next(row for row in board["rows"] if row["supplier"] == "Beta Mills")
+    assert beta["awaiting_rolls"] == 1
