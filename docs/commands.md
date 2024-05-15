@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 257
+Leaf commands: 259
 
 ## actor
 
@@ -121,6 +121,8 @@ Leaf commands: 257
   move capa-action record to a new status. Permission: quality; mutation.
 - `stitchledger capa-action update --key VALUE* --finding-id VALUE --action VALUE --owner VALUE --due-date VALUE --evidence VALUE`
   update capa-action record. Permission: quality; mutation.
+- `stitchledger capa-action verify --key VALUE*`
+  verify a done CAPA action with recorded evidence. Permission: quality; mutation.
 ## carton
 
 - `stitchledger carton create --code VALUE* --po-id VALUE* --colour VALUE* --size-mix VALUE* --quantity VALUE* --gross-weight-kg VALUE`
@@ -183,6 +185,8 @@ Leaf commands: 257
   list cut-plan records. Permission: read.
 - `stitchledger cut-plan show --key VALUE*`
   show one cut-plan record. Permission: read.
+- `stitchledger cut-plan start --key VALUE*`
+  start cutting when committed fabric covers the lay. Permission: production; mutation.
 - `stitchledger cut-plan transition --key VALUE* --to VALUE*`
   move cut-plan record to a new status. Permission: production; mutation.
 - `stitchledger cut-plan update --key VALUE* --po-id VALUE --marker-length-m VALUE --plies VALUE --efficiency-bp VALUE --planned-qty VALUE`

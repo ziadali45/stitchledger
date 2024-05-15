@@ -133,6 +133,7 @@ MORE_ENTITIES: tuple[Entity, ...] = (
             "verified": (),
         },
         create_permission="quality",
+        guarded_transitions=("verified",),
     ),
     E(
         "cost-actual",

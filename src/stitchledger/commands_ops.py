@@ -10,6 +10,7 @@ from stitchledger.commands_common import (
     adapt,
     fabric,
     finance,
+    production,
     quality,
     query,
     ref,
@@ -23,8 +24,9 @@ from stitchledger.domain_compliance import (
     chemical_check,
     close_finding,
     composition_label,
+    verify_capa,
 )
-from stitchledger.domain_cutting import bundle_tickets, cut_shortage, lay_check
+from stitchledger.domain_cutting import bundle_tickets, cut_shortage, lay_check, start_cutting
 from stitchledger.domain_finishing import (
     carton_ratio_plan,
     finishing_progress,
@@ -325,5 +327,18 @@ def ops_commands() -> list[Command]:
             ),
             (KEY,),
             help="BOM explosion netted against committed stock",
+        ),
+        production(
+            "cut-plan start",
+            adapt(start_cutting, actor=True),
+            (KEY,),
+            help="start cutting when committed fabric covers the lay",
+        ),
+        quality(
+            "capa-action verify",
+            adapt(verify_capa, actor=True),
+            (KEY,),
+            mutation=True,
+            help="verify a done CAPA action with recorded evidence",
         ),
     ]

@@ -62,6 +62,8 @@ def test_round2_order_flow_grading_to_finishing(factory: Cli) -> None:
     )
     lay = factory.ok("cut-plan lay-check", key="CP-1")
     assert lay["verdict"] == "covered"
+    started = factory.ok("cut-plan start", key="CP-1")
+    assert started["status"] == "cutting"
     factory.ok(
         "bundle create", code="BND-1", cut_plan_id="CP-1", colour="navy", size="M", quantity=400
     )

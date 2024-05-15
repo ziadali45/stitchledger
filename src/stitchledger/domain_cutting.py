@@ -153,3 +153,28 @@ def cut_shortage(session: Session, po_id: int) -> dict[str, object]:
         "rows": rows,
         "verdict": "complete" if total_short == 0 else "short",
     }
+
+
+def start_cutting(session: Session, key: object, *, actor: str) -> dict[str, object]:
+    """Start cutting only when reserved/issued fabric covers the lay."""
+    with session.transaction():
+        plan = get_record(session, entity("cut-plan"), key)
+        if plan["status"] != "planned":
+            raise refused(
+                "bad_transition",
+                f"cut-plan cannot move {plan['status']} -> cutting",
+                **{"from": str(plan["status"]), "to": "cutting"},
+            )
+        check = require_lay_covered(session, row_int(plan, "id"))
+        session.update(
+            "cut_plans",
+            row_int(plan, "id"),
+            {"status": "cutting"},
+            actor=actor,
+            action="cut-plan.start",
+            expect={"status": "planned"},
+        )
+        result = get_record(session, entity("cut-plan"), row_int(plan, "id"))
+        result["fabric_demand_m"] = check["fabric_demand_m"]
+        result["committed_m"] = check["committed_m"]
+        return result

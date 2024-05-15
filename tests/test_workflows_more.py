@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from tests.conftest import Cli, accept_final, inspect_roll_ok, pack
+from tests.conftest import Cli, accept_final, inspect_roll_ok, pack, reserve
 
 
 def test_cut_plan_lifecycle_and_bundle_short(factory: Cli) -> None:
@@ -20,7 +20,15 @@ def test_cut_plan_lifecycle_and_bundle_short(factory: Cli) -> None:
     )
     assert plan["status"] == "planned"
     assert plan["efficiency_bp"] == 8200
-    factory.ok("cut-plan transition", key="CP-1", to="cutting")
+    short = factory.refused("cut-plan start", key="CP-1")
+    assert short["error"] == "lay_fabric_short"
+    assert short["details"]["shortfall_m"] == "520.00"
+    inspect_roll_ok(factory)
+    reserve(factory, "RES-1", "520")
+    started = factory.ok("cut-plan start", key="CP-1")
+    assert started["status"] == "cutting"
+    assert started["fabric_demand_m"] == "520.00"
+    assert started["committed_m"] == "520"
     factory.ok(
         "bundle create", code="BND-1", cut_plan_id="CP-1", colour="navy", size="M", quantity=40
     )
