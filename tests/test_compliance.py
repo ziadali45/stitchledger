@@ -119,8 +119,10 @@ def test_capa_status_and_closure_guard(factory: Cli) -> None:
     for code in ("CAPA-1", "CAPA-2"):
         factory.ok("capa-action transition", key=code, to="in_progress")
         factory.ok("capa-action transition", key=code, to="done")
+        no_evidence = factory.refused("capa-action verify", key=code)
+        assert no_evidence["error"] == "evidence_required"
         factory.ok("capa-action update", key=code, evidence="photo and drill log")
-        factory.ok("capa-action transition", key=code, to="verified")
+        factory.ok("capa-action verify", key=code)
     status = factory.ok("audit-finding capa-status", key="FND-1", as_of="2026-03-20")
     assert status["closable"] is True
     closed = factory.ok("audit-finding close", key="FND-1")

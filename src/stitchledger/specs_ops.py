@@ -45,6 +45,7 @@ OPS_ENTITIES: tuple[Entity, ...] = (
             "cancelled": (),
         },
         create_permission="production",
+        guarded_transitions=("cutting",),
     ),
     E(
         "bundle",
