@@ -131,7 +131,7 @@ def report(factory: Cli, name: str, as_of: str = "2026-04-10") -> dict:
 def test_every_report_runs_over_seeded_factory(factory: Cli) -> None:
     seed_rich(factory)
     listing = factory.ok("report list")
-    assert listing["total"] == 52
+    assert listing["total"] == 59
     assert [row["name"] for row in listing["rows"]] == [r.name for r in REPORTS]
     for declared in REPORTS:
         result = report(factory, declared.name)
