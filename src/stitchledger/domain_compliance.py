@@ -202,3 +202,30 @@ def close_finding(session: Session, key: object, *, actor: str) -> dict[str, obj
         result = get_record(session, entity("audit-finding"), row_int(finding, "id"))
         result["capa_actions"] = len(rows)
         return result
+
+
+def verify_capa(session: Session, key: object, *, actor: str) -> dict[str, object]:
+    """Verify a CAPA action only from done with recorded evidence."""
+    with session.transaction():
+        action = get_record(session, entity("capa-action"), key)
+        if action["status"] != "done":
+            raise refused(
+                "bad_transition",
+                f"capa-action cannot move {action['status']} -> verified",
+                **{"from": str(action["status"]), "to": "verified"},
+            )
+        if not str(action["evidence"] or "").strip():
+            raise refused(
+                "evidence_required",
+                "CAPA verification needs recorded evidence; update evidence first",
+                capa_action=str(action["code"]),
+            )
+        session.update(
+            "capa_actions",
+            row_int(action, "id"),
+            {"status": "verified"},
+            actor=actor,
+            action="capa-action.verify",
+            expect={"status": "done"},
+        )
+        return get_record(session, entity("capa-action"), row_int(action, "id"))
