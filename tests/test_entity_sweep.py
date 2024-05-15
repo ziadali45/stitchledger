@@ -130,7 +130,7 @@ def test_cli_global_flags_and_usage_errors(cli: Cli) -> None:
     # --version is a global flag; through the helper it lands after --db.
     assert code in {0, 2}
     if code == 0:
-        assert "0.1.0" in text
+        assert "0.2.0" in text
     code, _, stderr = cli.text("buyer", "list", "--bogus-flag")
     assert code == 2
     assert "bogus" in stderr or "unrecognized" in stderr

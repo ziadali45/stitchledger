@@ -2,28 +2,38 @@
 
 Stitchledger is layered so each kind of knowledge has one home:
 
-1. **Declarations** (`spec_types`, `specs_core`, `specs_ops`, `specs`) —
-   entity fields, choices, status transitions, roles and permissions.
-   Specs drive validation and generic record commands; they never
-   generate DDL.
+1. **Declarations** (`spec_types`, `specs_core`, `specs_ops`, `specs_more`,
+   `specs`) — entity fields, choices, status transitions, roles,
+   permissions and guarded fields/transitions owned by domain
+   commands. Specs drive validation and generic record commands;
+   they never generate DDL. Generic create/update/transition refuses
+   guarded writes with a typed code naming the domain path.
 2. **Persistence** (`migrations`, `store`) — frozen literal DDL applied
    atomically and contiguity-checked; one audited write choke point;
    `BEGIN IMMEDIATE` transactions with savepoint nesting; bound
    parameters everywhere; identifiers only through closed allowlists.
-3. **Domain rules** (`domain_fabric`, `domain_quality`, `domain_orders`,
-   `domain_production`, `domain_finance`) — cross-entity invariants:
-   inspected-metres reservations, AQL shipment release, size-matrix
-   balance, bundle stage order, invoice overpayment refusal. Check-then-
-   write rules re-read inside the write transaction.
+3. **Domain rules** (`domain_*`, one module per concern: fabric,
+   quality, orders, production, finance, grading, materials, cutting,
+   balancing, finishing, trade, compliance, capacity, schedule,
+   rework, trim, people, route, assurance, WIP, supplier, inventory,
+   documents, export) — cross-entity invariants: inspected-metres
+   reservations, AQL shipment release, size-matrix balance, bundle
+   stage order, invoice overpayment refusal, CAPA closure, carton
+   linking. Check-then-write rules re-read inside the write
+   transaction; aggregations are set-based SQL with named verdicts.
 4. **Declared engines** (`engine`, `calc_*`, `insights`) — calculators and
    reports are declared rows (parameters plus one distinct function, or
    literal set-based SQL) over a shared runner. New arithmetic is a row,
    not a copied module; templated modules with substituted nouns are
    treated as duplication, not depth.
-5. **Thin CLI** (`cli`, `commands_entities`, `commands_core`,
-   `commands_domain`) — command rows declare path, arguments, permission
-   and mutation flag. Parsing, actor checks, idempotency replay,
-   rendering and exit codes live in the dispatcher once.
+5. **Thin CLI** (`cli`, `render`, `commands_common`, `commands_entities`,
+   `commands_core`, `commands_data`, `commands_domain`, `commands_ops`,
+   `commands_planning`, `commands_analytics`) — command rows declare
+   path, arguments, permission, mutation flag and verdict policy over
+   one adapter (`domain_row`/`adapt`); a row carries only what differs
+   between commands. Parsing, actor checks, idempotency replay,
+   rendering, exit codes and the typed database/file error envelope
+   live in the dispatcher once.
 
 ## Invariants
 

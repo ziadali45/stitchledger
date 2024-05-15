@@ -6,6 +6,32 @@ semantic versioning; the package version has one source of truth in
 
 ## Unreleased
 
+## 0.2.0
+
+Second factory build: size grading charts and consumption by size,
+ratio matrix allocation, fabric lab tests with derived verdicts,
+shade-lot allocation, remnant returns, lay checks and bundle tickets,
+line balancing and skill gaps, finishing routes and carton ratio
+plans, shipment packing lists with document completeness checks,
+letter-of-credit milestones, cost variance against target, buyer
+scorecards and concentration, chemical-restriction checks,
+composition labelling, CAPA closure guards, capacity by week and TNA
+slack, shipment readiness and required output, rework aging and
+first-pass yield, trim allocation queues, operator roster and absence
+cover, audited CSV export, certificate expiry and buyer compliance,
+cash forecasting, WIP valuation, supplier scorecards, inventory and
+committed-order valuation, validated settings, cross-entity search,
+86 declared calculators and 52 insight reports over 33 entities and
+257 leaf commands. Generic create/update/transition can no longer
+write domain-owned fields or statuses: inspection verdicts, invoice
+payments, inspected metres, fabric-test verdicts, LC amounts and
+shipment creation all route through their domain guards.
+
+Known limitations: the duplication gate is still red against its
+ratcheting ceilings (declared command/calculator/report rows dominate
+the exact-duplicate-line count; ceilings were not raised to hide it);
+actor identity remains attribution, not authentication.
+
 ## 0.1.0
 
 First factory build: buyers, styles and tech packs, purchase orders with
