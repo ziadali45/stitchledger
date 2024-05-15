@@ -463,6 +463,71 @@ REPORTS: tuple[Report, ...] = (
         " FROM tna_tasks GROUP BY owner, status"
         " ORDER BY owner, status LIMIT :limit",
     ),
+    R(
+        "supplier-rejection",
+        "Rolls passed and rejected by fabric supplier",
+        "SELECT supplier, COUNT(*) AS rolls,"
+        " SUM(CASE WHEN status IN ('inspected','reserved','issued','exhausted')"
+        " THEN 1 ELSE 0 END) AS passed_rolls,"
+        " SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) AS rejected_rolls,"
+        " COALESCE(SUM(points), 0) AS total_points"
+        " FROM fabric_rolls GROUP BY supplier"
+        " ORDER BY rejected_rolls DESC, supplier LIMIT :limit",
+    ),
+    R(
+        "inventory-by-status",
+        "Fabric rolls and metres by status",
+        "SELECT status, COUNT(*) AS rolls,"
+        " COALESCE(SUM(CAST(length_m AS REAL)), 0) AS metres"
+        " FROM fabric_rolls GROUP BY status ORDER BY status LIMIT :limit",
+    ),
+    R(
+        "remnant-stock-by-colour",
+        "Remnants and metres by colour, shade lot and status",
+        "SELECT colour, shade_lot, status, COUNT(*) AS remnants,"
+        " COALESCE(SUM(CAST(metres AS REAL)), 0) AS metres"
+        " FROM remnants GROUP BY colour, shade_lot, status"
+        " ORDER BY colour, shade_lot, status LIMIT :limit",
+    ),
+    R(
+        "lc-by-status",
+        "Letter-of-credit milestones and amount by status",
+        "SELECT status, COUNT(*) AS milestones,"
+        " COALESCE(SUM(amount_cents), 0) AS amount_cents,"
+        " MIN(due_date) AS earliest_due"
+        " FROM lc_milestones GROUP BY status ORDER BY status LIMIT :limit",
+    ),
+    R(
+        "capa-by-status",
+        "CAPA actions by status with overdue count",
+        "SELECT status, COUNT(*) AS actions,"
+        " SUM(CASE WHEN status NOT IN ('done','verified') AND due_date < :as_of"
+        " THEN 1 ELSE 0 END) AS overdue_actions,"
+        " SUM(CASE WHEN evidence = '' THEN 1 ELSE 0 END) AS without_evidence"
+        " FROM capa_actions GROUP BY status ORDER BY status LIMIT :limit",
+    ),
+    R(
+        "finishing-by-process-status",
+        "Finishing entries, quantity and defects by process and status",
+        "SELECT process, status, COUNT(*) AS entries,"
+        " COALESCE(SUM(quantity), 0) AS quantity,"
+        " COALESCE(SUM(defects), 0) AS defects"
+        " FROM finishing_entries GROUP BY process, status"
+        " ORDER BY process, status LIMIT :limit",
+    ),
+    R(
+        "shipment-paper",
+        "Shipments with linked carton pieces, invoices and tracking",
+        "SELECT s.code AS shipment, po.code AS po, s.quantity,"
+        " COALESCE((SELECT SUM(c.quantity) FROM shipment_cartons sc"
+        " JOIN cartons c ON c.id = sc.carton_id WHERE sc.shipment_id = s.id), 0)"
+        " AS linked_pieces,"
+        " (SELECT COUNT(*) FROM invoices i WHERE i.po_id = s.po_id"
+        " AND i.status != 'void') AS invoices,"
+        " CASE WHEN s.tracking_ref = '' THEN 0 ELSE 1 END AS tracking_present"
+        " FROM shipments s JOIN purchase_orders po ON po.id = s.po_id"
+        " ORDER BY s.ship_date, s.code LIMIT :limit",
+    ),
 )
 
 BY_NAME: dict[str, Report] = {report.name: report for report in REPORTS}
