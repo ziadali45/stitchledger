@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import Cli, inspect_roll_ok
+from tests.conftest import Cli, certificate, inspect_roll_ok
 from tests.test_compliance import finding_with_capa
 from tests.test_trade import milestone
 
@@ -108,14 +108,7 @@ def test_pipeline_new_watches_count(factory: Cli) -> None:
 
 
 def test_certificate_warn_days_setting(factory: Cli) -> None:
-    factory.ok(
-        "certificate create",
-        code="CERT-1",
-        kind="social_audit",
-        issuer="Example Audits",
-        issued_date="2025-06-01",
-        expiry_date="2026-08-01",
-    )
+    certificate(factory, "CERT-1", "social_audit", "2026-08-01", issued="2025-06-01")
     wide = factory.ok("pipeline run", kind="certificate_watch", as_of="2026-03-20")
     assert wide["summary"]["certificates_expiring"] == 0  # 134 days out, window 90
     factory.ok("settings set", key="certificate_warn_days", value="180")
