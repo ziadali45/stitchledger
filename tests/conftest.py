@@ -377,3 +377,27 @@ def bundle(cli: Cli, code: str, quantity: int, moves: int = 0) -> None:
     )
     for stage in ("sewing", "finishing", "packing")[:moves]:
         cli.ok("bundle move", key=code, to_stage=stage)
+
+
+def fabric_roll(
+    cli: Cli,
+    code: str,
+    supplier: str = "",
+    fabric_code: str = "FAB-1",
+    length_m: str = "1500",
+    colour: str = "navy",
+    shade_lot: str = "S1",
+    received_date: str = "2026-01-10",
+) -> None:
+    cli.ok(
+        "fabric-roll create",
+        code=code,
+        fabric_code=fabric_code,
+        colour=colour,
+        shade_lot=shade_lot,
+        width_cm="180",
+        gsm="180",
+        length_m=length_m,
+        supplier=supplier,
+        received_date=received_date,
+    )

@@ -8,6 +8,7 @@ from pathlib import Path
 from tests.conftest import (
     Cli,
     accept_final,
+    fabric_roll,
     finish,
     inspect_roll_ok,
     make_invoice,
@@ -157,16 +158,14 @@ def test_round2_shipment_to_cash_and_refusals(factory: Cli, tmp_path: Path) -> N
 
     unknown = factory.refused("fabric supplier-scorecard", supplier="Ghost Ltd")
     assert unknown["error"] == "unknown_supplier"
-    factory.ok(
-        "fabric-roll create",
-        code="R-X1",
+    fabric_roll(
+        factory,
+        "R-X1",
+        supplier="Beta Mills",
         fabric_code="FAB-X",
+        length_m="100",
         colour="black",
         shade_lot="S9",
-        width_cm="150",
-        gsm="200",
-        length_m="100",
-        supplier="Beta Mills",
         received_date="2026-01-12",
     )
     unpriced = factory.refused("fabric inventory-value")

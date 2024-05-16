@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import Cli, inspect_roll_ok, reserve
+from tests.conftest import Cli, inspect_roll_ok, reserve, trim_stock
 
 
 def test_capacity_by_week_seeded(factory: Cli) -> None:
@@ -76,7 +76,7 @@ def test_material_requirements_short_then_covered(factory: Cli) -> None:
     assert payload["material_cost_per_garment_cents"] == "257.20"
     inspect_roll_ok(factory)
     reserve(factory, "RSV-1", "1236")
-    factory.ok("trim-stock create", code="TRM-1", item_code="LBL-1", quantity=1000, unit="piece")
+    trim_stock(factory, 1000)
     covered = factory.ok("purchase-order material-requirements", key="PO-1")
     assert covered["verdict"] == "covered"
     assert covered["shortages"] == 0
