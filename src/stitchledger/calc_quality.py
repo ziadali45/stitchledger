@@ -392,6 +392,67 @@ def tolerance_stack(values: Values) -> dict[str, object]:
     }
 
 
+def aql_switching(values: Values) -> dict[str, object]:
+    """Next inspection severity from consecutive lot outcomes.
+
+    Declared switching rule: five consecutive accepts move normal to
+    reduced; two rejects in the last five lots move normal to
+    tightened; five consecutive accepts under tightened return to
+    normal. Anything else holds the current severity.
+    """
+    severity = str(values.get("severity", "normal"))
+    if severity not in {"normal", "tightened", "reduced"}:
+        raise unusable(
+            "bad_choice", "severity must be normal, tightened or reduced", field="severity"
+        )
+    accepts = i(values, "consecutive_accepts")
+    rejects = i(values, "rejects_in_last_five")
+    if accepts < 0 or not 0 <= rejects <= 5:
+        raise unusable("out_of_range", "accepts cannot be negative; rejects are within five lots")
+    if severity == "normal" and rejects >= 2:
+        nxt, reason = "tightened", "two rejects in five lots"
+    elif severity == "normal" and accepts >= 5:
+        nxt, reason = "reduced", "five consecutive accepts"
+    elif severity == "tightened" and accepts >= 5:
+        nxt, reason = "normal", "five consecutive accepts under tightened"
+    elif severity == "reduced" and rejects >= 1:
+        nxt, reason = "normal", "reject under reduced inspection"
+    else:
+        nxt, reason = severity, "no switching rule triggered"
+    return {"current_severity": severity, "next_severity": nxt, "reason": reason}
+
+
+def defect_severity_score(values: Values) -> dict[str, object]:
+    """Weighted defect score per hundred inspected pieces.
+
+    Critical defects weigh ten, major three, minor one, so a single
+    critical defect cannot hide inside a low raw defect count.
+    """
+    inspected = Decimal(positive_int(values, "inspected"))
+    critical = i(values, "critical")
+    major = i(values, "major")
+    minor = i(values, "minor")
+    if min(critical, major, minor) < 0:
+        raise unusable("out_of_range", "defect counts cannot be negative")
+    weighted = Decimal(critical * 10 + major * 3 + minor)
+    score = weighted / inspected * 100
+    verdict = (
+        "critical_present"
+        if critical
+        else "major_only"
+        if major
+        else "minor_only"
+        if minor
+        else "clean"
+    )
+    return {
+        "weighted_defects": int(weighted),
+        "score_per_hundred": v.quantize(score),
+        "defects_per_hundred": v.quantize(Decimal(critical + major + minor) / inspected * 100),
+        "verdict": verdict,
+    }
+
+
 QUALITY_CALCS: tuple[Calc, ...] = (
     C("aql-plan", (("lot_size", "int"), ("aql", "decimal", "2.5")), aql),
     C(
@@ -466,5 +527,19 @@ QUALITY_CALCS: tuple[Calc, ...] = (
         "tolerance-stack",
         ("tolerance_each_mm", ("components", "int"), "clearance_mm"),
         tolerance_stack,
+    ),
+    C(
+        "aql-switching",
+        (
+            ("severity", "text", "normal"),
+            ("consecutive_accepts", "int"),
+            ("rejects_in_last_five", "int"),
+        ),
+        aql_switching,
+    ),
+    C(
+        "defect-severity-score",
+        (("inspected", "int"), ("critical", "int"), ("major", "int"), ("minor", "int")),
+        defect_severity_score,
     ),
 )

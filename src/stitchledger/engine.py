@@ -2,7 +2,7 @@
 
 New planning arithmetic is a declared row plus one distinct function, never
 a copied command module. Parameters are validated exactly (Decimal/int/
-basis-points/money) before the function runs; unknown or missing inputs
+basis-points/money/text) before the function runs; unknown or missing inputs
 fail loudly.
 """
 
@@ -16,14 +16,14 @@ from typing import Protocol
 from stitchledger import validate as v
 from stitchledger.errors import unusable
 
-Values = dict[str, Decimal | int]
+Values = dict[str, Decimal | int | str]
 CalcFn = Callable[[Values], dict[str, object]]
 
 
 @dataclass(frozen=True)
 class Param:
     name: str
-    kind: str = "decimal"  # decimal | int | bp | money
+    kind: str = "decimal"  # decimal | int | bp | money | text
     required: bool = True
     default: str = ""
 
@@ -38,7 +38,7 @@ class Calc:
 
 
 # Declared parameter shorthand: "name", ("name", kind) or
-# ("name", kind, default). Kinds: decimal | int | bp | money.
+# ("name", kind, default). Kinds: decimal | int | bp | money | text.
 ParamSpec = str | tuple[str, str] | tuple[str, str, str]
 
 
@@ -72,11 +72,11 @@ def grouped(group: str) -> CalcRow:
 
 
 def d(values: Values, name: str) -> Decimal:
-    return Decimal(values[name])
+    return Decimal(str(values[name]))
 
 
 def i(values: Values, name: str) -> int:
-    return int(values[name])
+    return int(Decimal(str(values[name])))
 
 
 def positive(values: Values, name: str) -> Decimal:
@@ -107,7 +107,7 @@ def ratio(part: Decimal, whole: Decimal, places: str = "0.0001") -> Decimal:
     return v.quantize(part / whole, places)
 
 
-def _convert(param: Param, raw: object) -> Decimal | int:
+def _convert(param: Param, raw: object) -> Decimal | int | str:
     if param.kind == "decimal":
         return v.decimal_range(raw, param.name, "0", "100000000", allow_zero=True)
     if param.kind == "int":
@@ -116,6 +116,8 @@ def _convert(param: Param, raw: object) -> Decimal | int:
         return v.bp_range(raw, param.name)
     if param.kind == "money":
         return v.money_range(raw, param.name, allow_zero=True)
+    if param.kind == "text":
+        return v.require_text(raw, param.name, max_len=100)
     raise unusable("bad_param_kind", f"unknown parameter kind {param.kind!r}")
 
 
