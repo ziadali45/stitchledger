@@ -348,6 +348,45 @@ def changeover_loss(values: Values) -> dict[str, object]:
     }
 
 
+def sewing_speed(values: Values) -> dict[str, object]:
+    """Cycle time and hourly output for one sewn seam."""
+    seam_cm = positive(values, "seam_length_cm")
+    density = positive(values, "stitches_per_cm")
+    spm = positive(values, "machine_spm")
+    handling = d(values, "handling_seconds")
+    if handling < 0:
+        raise unusable(
+            "out_of_range", "handling_seconds cannot be negative", field="handling_seconds"
+        )
+    stitches = seam_cm * density
+    sewing_seconds = stitches / spm * 60
+    cycle = sewing_seconds + handling
+    return {
+        "stitches": v.quantize(stitches, "1"),
+        "sewing_seconds": v.quantize(sewing_seconds),
+        "cycle_seconds": v.quantize(cycle),
+        "pieces_per_hour": v.quantize(Decimal(3600) / cycle),
+    }
+
+
+def lay_fabric_cost(values: Values) -> dict[str, object]:
+    """Fabric cost of one lay and per garment, wastage included."""
+    marker = positive(values, "marker_length_m")
+    plies = Decimal(positive_int(values, "plies"))
+    garments_per_marker = Decimal(positive_int(values, "garments_per_marker"))
+    price = Decimal(positive_int(values, "price_cents_per_m"))
+    wastage = Decimal(i(values, "wastage_bp")) / 10_000
+    demand = marker * plies * (1 + wastage)
+    garments = garments_per_marker * plies
+    cost = demand * price
+    return {
+        "demand_m": v.quantize(demand),
+        "garments": int(garments),
+        "lay_cost_cents": int(v.quantize(cost, "1")),
+        "cost_per_garment_cents": v.quantize(cost / garments),
+    }
+
+
 PRODUCTION_CALCS: tuple[Calc, ...] = (
     C(
         "smv",
@@ -464,5 +503,21 @@ PRODUCTION_CALCS: tuple[Calc, ...] = (
             "pitch_minutes",
         ),
         changeover_loss,
+    ),
+    C(
+        "sewing-speed",
+        ("seam_length_cm", "stitches_per_cm", "machine_spm", "handling_seconds"),
+        sewing_speed,
+    ),
+    C(
+        "lay-fabric-cost",
+        (
+            "marker_length_m",
+            ("plies", "int"),
+            ("garments_per_marker", "int"),
+            ("price_cents_per_m", "int"),
+            ("wastage_bp", "bp", "0"),
+        ),
+        lay_fabric_cost,
     ),
 )

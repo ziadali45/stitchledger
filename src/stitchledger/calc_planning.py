@@ -389,6 +389,44 @@ def shipment_consolidation(values: Values) -> dict[str, object]:
     }
 
 
+def container_cartons(values: Values) -> dict[str, object]:
+    """Whole cartons that fit a container at a usable-volume share."""
+    carton = positive(values, "carton_cbm")
+    container = positive(values, "container_cbm")
+    utilisation = Decimal(i(values, "utilisation_bp")) / 10_000
+    if not 0 < utilisation <= 1:
+        raise unusable(
+            "out_of_range", "utilisation_bp must be within 1..10000", field="utilisation_bp"
+        )
+    usable = container * utilisation
+    cartons = int((usable / carton).to_integral_value(rounding="ROUND_FLOOR"))
+    used = Decimal(cartons) * carton
+    return {
+        "usable_cbm": v.quantize(usable, "0.0001"),
+        "cartons_fit": cartons,
+        "used_cbm": v.quantize(used, "0.0001"),
+        "fill_pct": pct(used, container),
+        "verdict": "fits" if cartons else "carton_too_large",
+    }
+
+
+def tna_buffer(values: Values) -> dict[str, object]:
+    """Buffered TNA duration against the days actually available."""
+    remaining = Decimal(positive_int(values, "remaining_task_days"))
+    available = Decimal(i(values, "available_days"))
+    buffer_bp = Decimal(i(values, "buffer_bp")) / 10_000
+    if available < 0 or buffer_bp < 0:
+        raise unusable("out_of_range", "available days and buffer cannot be negative")
+    buffered = remaining * (1 + buffer_bp)
+    slack = available - buffered
+    return {
+        "buffered_days": v.quantize(buffered),
+        "slack_days": v.quantize(slack),
+        "buffer_days": v.quantize(buffered - remaining),
+        "verdict": "on_track" if slack >= 0 else "late",
+    }
+
+
 PLANNING_CALCS: tuple[Calc, ...] = (
     C("capacity-load", ("booked_minutes", "available_minutes"), capacity_load),
     C(
@@ -521,5 +559,15 @@ PLANNING_CALCS: tuple[Calc, ...] = (
             ("handling_cents_per_shipment", "money"),
         ),
         shipment_consolidation,
+    ),
+    C(
+        "container-cartons",
+        ("carton_cbm", ("container_cbm", "decimal", "67.7"), ("utilisation_bp", "bp", "8500")),
+        container_cartons,
+    ),
+    C(
+        "tna-buffer",
+        (("remaining_task_days", "int"), ("available_days", "int"), ("buffer_bp", "bp", "1000")),
+        tna_buffer,
     ),
 )

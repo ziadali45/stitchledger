@@ -333,6 +333,48 @@ def price_escalation(values: Values) -> dict[str, object]:
     }
 
 
+def lc_discount(values: Values) -> dict[str, object]:
+    """Proceeds from discounting a letter-of-credit amount early."""
+    amount = Decimal(positive_int(values, "amount_cents"))
+    days = Decimal(positive_int(values, "days"))
+    rate = Decimal(i(values, "annual_rate_bp")) / 10_000
+    fee = Decimal(i(values, "fee_cents"))
+    if rate < 0 or fee < 0:
+        raise unusable("out_of_range", "rate and fee cannot be negative")
+    discount = amount * rate * days / 365
+    proceeds = amount - discount - fee
+    if proceeds <= 0:
+        raise unusable(
+            "out_of_range", "discount and fee consume the LC amount", field="amount_cents"
+        )
+    return {
+        "discount_cents": int(v.quantize(discount, "1")),
+        "fee_cents": int(fee),
+        "proceeds_cents": int(v.quantize(proceeds, "1")),
+        "effective_cost_pct": pct(discount + fee, amount),
+    }
+
+
+def freight_break_even(values: Values) -> dict[str, object]:
+    """Air freight premium against late-delivery penalty exposure."""
+    pieces = Decimal(positive_int(values, "pieces"))
+    air = Decimal(i(values, "air_cents_per_garment"))
+    sea = Decimal(i(values, "sea_cents_per_garment"))
+    delay_days = Decimal(i(values, "delay_days"))
+    penalty_bp = Decimal(i(values, "penalty_bp_per_week")) / 10_000
+    order_value = Decimal(positive_int(values, "order_value_cents"))
+    if min(air, sea, delay_days, penalty_bp) < 0:
+        raise unusable("out_of_range", "freight, delay and penalty cannot be negative")
+    premium = (air - sea) * pieces
+    penalty = order_value * penalty_bp * delay_days / 7
+    return {
+        "air_premium_cents": int(v.quantize(premium, "1")),
+        "penalty_exposure_cents": int(v.quantize(penalty, "1")),
+        "saving_if_air_cents": int(v.quantize(penalty - premium, "1")),
+        "verdict": "air_cheaper" if premium < penalty else "sea_cheaper",
+    }
+
+
 FINANCE_CALCS: tuple[Calc, ...] = (
     C(
         "garment-cost",
@@ -457,5 +499,27 @@ FINANCE_CALCS: tuple[Calc, ...] = (
             ("labour_inflation_bp", "bp"),
         ),
         price_escalation,
+    ),
+    C(
+        "lc-discount",
+        (
+            ("amount_cents", "money"),
+            ("days", "int"),
+            ("annual_rate_bp", "bp"),
+            ("fee_cents", "money", "0"),
+        ),
+        lc_discount,
+    ),
+    C(
+        "freight-break-even",
+        (
+            ("pieces", "int"),
+            ("air_cents_per_garment", "int"),
+            ("sea_cents_per_garment", "int"),
+            ("delay_days", "int"),
+            ("penalty_bp_per_week", "bp"),
+            ("order_value_cents", "money"),
+        ),
+        freight_break_even,
     ),
 )
