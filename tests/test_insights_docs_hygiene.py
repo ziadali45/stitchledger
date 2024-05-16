@@ -7,7 +7,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from tests.conftest import Cli, inspect_roll_ok
+from tests.conftest import Cli, inspect_roll_ok, trim_stock
 
 from stitchledger.cli import all_commands
 from stitchledger.insights import REPORTS
@@ -18,15 +18,7 @@ ROOT = Path(__file__).resolve().parent.parent
 def seed_rich(factory: Cli) -> Cli:
     inspect_roll_ok(factory)
     factory.ok("reservation create", code="RSV-1", po_id="PO-1", roll_id="R-1", metres="1236")
-    factory.ok(
-        "trim-stock create",
-        code="TRM-1",
-        item_code="LBL-1",
-        description="Care labels",
-        quantity=500,
-        unit="piece",
-        unit_cost_cents="0.10",
-    )
+    trim_stock(factory, 500)
     factory.ok("trim-stock transition", key="TRM-1", to="low")
     factory.ok(
         "cut-plan create",

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import Cli, inspect_roll_ok, reserve, trim_stock
+from tests.conftest import Cli, fabric_roll, inspect_roll_ok, reserve, trim_stock
 
 
 def test_inventory_value_fabric_trim_remnant(factory: Cli) -> None:
@@ -25,16 +25,14 @@ def test_inventory_value_fabric_trim_remnant(factory: Cli) -> None:
 
 
 def test_inventory_value_unpriced_fabric_named(factory: Cli) -> None:
-    factory.ok(
-        "fabric-roll create",
-        code="R-X1",
+    fabric_roll(
+        factory,
+        "R-X1",
+        supplier="Beta Mills",
         fabric_code="FAB-X",
+        length_m="100",
         colour="black",
         shade_lot="S9",
-        width_cm="150",
-        gsm="200",
-        length_m="100",
-        supplier="Beta Mills",
         received_date="2026-01-12",
     )
     result = factory.refused("fabric inventory-value")
