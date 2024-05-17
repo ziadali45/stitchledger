@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 259
+Leaf commands: 260
 
 ## actor
 
@@ -397,6 +397,8 @@ Leaf commands: 259
   deterministic bundle ticket list for an order. Permission: read.
 - `stitchledger purchase-order carton-plan --key VALUE* --ratio-spec VALUE* --pieces-per-carton VALUE*`
   cartons per size from matrix and ratio. Permission: read.
+- `stitchledger purchase-order close --key VALUE* --allow-uninvoiced`
+  close a shipped order when pieces and invoices reconcile. Permission: write; mutation.
 - `stitchledger purchase-order committed-value --key VALUE*`
   fabric held or issued against the order, valued. Permission: read.
 - `stitchledger purchase-order cost-variance --key VALUE*`

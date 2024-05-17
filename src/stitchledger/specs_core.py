@@ -93,6 +93,7 @@ CORE_ENTITIES: tuple[Entity, ...] = (
             "closed": (),
             "cancelled": (),
         },
+        guarded_transitions=("closed",),
     ),
     E(
         "po-line",
