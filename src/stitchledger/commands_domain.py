@@ -23,6 +23,7 @@ from stitchledger.domain_fabric import (
 )
 from stitchledger.domain_finance import buyer_exposure, invoice_ageing, pay_invoice
 from stitchledger.domain_orders import (
+    close_order,
     generate_tna,
     late_risk,
     operation_smv_total,
@@ -197,5 +198,11 @@ def domain_commands() -> list[Command]:
             adapt(buyer_exposure, table="buyers"),
             (KEY,),
             help="open orders plus outstanding invoices",
+        ),
+        write(
+            "purchase-order close",
+            adapt(close_order, actor=True, fields=("allow_uninvoiced",)),
+            (KEY, Arg("allow_uninvoiced", kind="bool")),
+            help="close a shipped order when pieces and invoices reconcile",
         ),
     ]
