@@ -21,11 +21,12 @@ first-pass yield, trim allocation queues, operator roster and absence
 cover, audited CSV export, certificate expiry and buyer compliance,
 cash forecasting, WIP valuation, supplier scorecards, inventory and
 committed-order valuation, validated settings, cross-entity search,
-86 declared calculators and 52 insight reports over 33 entities and
-257 leaf commands. Generic create/update/transition can no longer
+94 declared calculators and 59 insight reports over 33 entities and
+260 leaf commands. Generic create/update/transition can no longer
 write domain-owned fields or statuses: inspection verdicts, invoice
 payments, inspected metres, fabric-test verdicts, LC amounts and
-shipment creation all route through their domain guards.
+shipment creation, lay-covered cutting start, evidence-backed
+CAPA verification and order close all route through domain guards.
 
 Known limitations: the duplication gate is still red against its
 ratcheting ceilings (declared command/calculator/report rows dominate
