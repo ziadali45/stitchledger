@@ -21,10 +21,13 @@ def test_po_and_style_transition_paths(factory: Cli) -> None:
     assert refused["details"]["allowed"] == ["discontinued"]
     factory.ok("purchase-order transition", key="PO-1", to="in_production")
     factory.ok("purchase-order transition", key="PO-1", to="shipped")
-    closed = factory.ok("purchase-order transition", key="PO-1", to="closed")
-    assert closed["status"] == "closed"
+    short = factory.refused("purchase-order close", key="PO-1")
+    assert short["error"] == "shipment_short"
+    assert short["details"] == {"ordered": 1000, "shipped": 0, "short": 1000}
+    shown = factory.ok("purchase-order show", key="PO-1")
+    assert shown["status"] == "shipped"
     refused = factory.refused("purchase-order transition", key="PO-1", to="confirmed")
-    assert refused["details"]["allowed"] == []
+    assert refused["details"]["allowed"] == ["closed"]
 
 
 def test_update_reference_and_money_fields(factory: Cli) -> None:
