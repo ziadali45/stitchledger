@@ -92,7 +92,7 @@ def test_command_table_invariants() -> None:
         if command.mutation:
             assert command.permission != "read", command.name
     mutations = [c for c in commands if c.mutation]
-    assert len(mutations) == 112
+    assert len(mutations) == 115
     actorless = {c.name for c in commands if not c.needs_actor}
     assert actorless == {"init", "health", "metrics", "version", "calc list", "calc run"}
     dbless = {c.name for c in commands if not c.needs_db}
