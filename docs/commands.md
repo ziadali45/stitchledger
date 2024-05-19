@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 260
+Leaf commands: 261
 
 ## actor
 
@@ -595,6 +595,8 @@ Leaf commands: 260
   list style records. Permission: read.
 - `stitchledger style show --key VALUE*`
   show one style record. Permission: read.
+- `stitchledger style tech-pack-check --key VALUE*`
+  BOM, bulletin SMV, grading and target-cost completeness. Permission: read.
 - `stitchledger style transition --key VALUE* --to VALUE*`
   move style record to a new status. Permission: write; mutation.
 - `stitchledger style update --key VALUE* --name VALUE --category VALUE --smv-minutes VALUE --target-cost-cents VALUE`
