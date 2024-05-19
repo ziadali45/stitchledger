@@ -97,13 +97,13 @@ def test_new_calculator_exact_outcomes(
         assert str(result[key]) == str(value), (name, key, result[key])
 
 
-def test_registry_grew_to_86() -> None:
+def test_registry_grew_to_94() -> None:
     calcs = registry()
     assert len(calcs) == 94
     groups: dict[str, int] = {}
     for calc in calcs.values():
         groups[calc.group] = groups.get(calc.group, 0) + 1
-    assert groups == {"production": 24, "quality": 20, "finance": 20, "planning": 22}
+    assert groups == {"production": 26, "quality": 22, "finance": 22, "planning": 24}
 
 
 @pytest.mark.parametrize(
