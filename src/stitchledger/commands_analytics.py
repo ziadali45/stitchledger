@@ -12,6 +12,7 @@ from stitchledger.domain_people import cover_plan, line_output, operator_roster
 from stitchledger.domain_rework import defect_profile, first_pass, rework_summary
 from stitchledger.domain_route import finishing_rework, finishing_route
 from stitchledger.domain_supplier import supplier_board, supplier_scorecard
+from stitchledger.domain_techpack import tech_pack_check
 from stitchledger.domain_trim import order_trim_position, trim_queue, trim_reorder
 from stitchledger.domain_wip import wip_board, wip_value
 
@@ -232,5 +233,14 @@ def analytics_commands() -> list[Command]:
             buyer_concentration,
             negative=("concentrated",),
             help="open order value share by buyer with Herfindahl index",
+        ),
+        domain_row(
+            query,
+            "style tech-pack-check",
+            tech_pack_check,
+            (KEY,),
+            table="styles",
+            negative=("incomplete",),
+            help="BOM, bulletin SMV, grading and target-cost completeness",
         ),
     ]
