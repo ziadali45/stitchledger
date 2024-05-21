@@ -92,12 +92,12 @@ def composition_label(
             continue
         seen.add(name)
         try:
-            value = v.decimal_range(share.strip(), "share", "0", "100")
+            value = v.parse_decimal(share.strip(), "share")
         except StitchError:
             problems.append(f"share for {name} is not a number")
             continue
-        if value <= 0:
-            problems.append(f"share for {name} must be positive")
+        if value <= 0 or value > 100:
+            problems.append(f"share for {name} must be positive and at most 100")
         fibres.append((name, value))
     total = sum((share for _, share in fibres), Decimal(0))
     if abs(total - Decimal(100)) > Decimal("0.5"):
