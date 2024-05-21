@@ -401,3 +401,7 @@ def fabric_roll(
         supplier=supplier,
         received_date=received_date,
     )
+
+
+def report(cli: Cli, name: str, as_of: str = "2026-03-20") -> dict:
+    return cli.ok("report run", name=name, as_of=as_of)

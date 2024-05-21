@@ -10,6 +10,7 @@ from tests.conftest import (
     make_invoice,
     pack,
     produce,
+    report,
     trim_stock,
 )
 
@@ -29,10 +30,6 @@ NEW_REPORTS = [
     "certificates-by-kind",
     "tna-by-owner",
 ]
-
-
-def report(factory: Cli, name: str, as_of: str = "2026-03-20") -> dict:
-    return factory.ok("report run", name=name, as_of=as_of)
 
 
 def seed(factory: Cli) -> None:
