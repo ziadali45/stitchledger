@@ -125,3 +125,34 @@ def test_engine_and_observability_edges() -> None:
     assert caught.value.code == "unknown_calc"
     assert init_sentry("") is False
     assert get_logger("stitchledger.test") is not None
+
+
+def test_shade_risk_continuity_and_ageing(factory: Cli) -> None:
+    inspect_roll_ok(factory)
+    ok = factory.ok("fabric shade-risk", as_of="2026-03-20")
+    assert ok["verdict"] == "no_shade_risk"
+    assert ok["lots"] == 1
+    assert ok["rows"][0]["free_m"] == "1500.00"
+    assert ok["rows"][0]["age_days"] == 69
+    assert ok["rows"][0]["flags"] == []
+    factory.ok("reservation create", code="RES-1", po_id="PO-1", roll_id="R-1", metres="1236")
+    risk = factory.refused("fabric shade-risk", as_of="2026-03-20")
+    assert risk["verdict"] == "risk_present"
+    assert risk["risk_lots"] == 1
+    assert risk["rows"][0]["free_m"] == "264.00"
+    assert risk["rows"][0]["flags"] == ["continuity_risk"]
+    fabric_roll(
+        factory,
+        "R-OLD",
+        fabric_code="FAB-1",
+        length_m="2000",
+        shade_lot="S0",
+        received_date="2025-01-01",
+    )
+    inspect_roll_ok(factory, code="R-OLD", metres="2000")
+    aged = factory.refused("fabric shade-risk", as_of="2026-03-20", required_m="100")
+    lots = {row["shade_lot"]: row for row in aged["rows"]}
+    assert lots["S1"]["flags"] == []
+    assert lots["S0"]["flags"] == ["aged"]
+    assert lots["S0"]["free_m"] == "2000.00"
+    assert lots["S0"]["age_days"] > 90
