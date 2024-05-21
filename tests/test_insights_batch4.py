@@ -2,7 +2,16 @@
 
 from __future__ import annotations
 
-from tests.conftest import Cli, accept_final, finish, inspect_roll_ok, make_invoice, pack, ship
+from tests.conftest import (
+    Cli,
+    accept_final,
+    finish,
+    inspect_roll_ok,
+    make_invoice,
+    pack,
+    report,
+    ship,
+)
 from tests.test_compliance import finding_with_capa
 
 NEW_REPORTS = [
@@ -14,10 +23,6 @@ NEW_REPORTS = [
     "finishing-by-process-status",
     "shipment-paper",
 ]
-
-
-def report(factory: Cli, name: str) -> dict:
-    return factory.ok("report run", name=name, as_of="2026-03-20")
 
 
 def seed(factory: Cli) -> None:
