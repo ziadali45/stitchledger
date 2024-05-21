@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 261
+Leaf commands: 262
 
 ## actor
 
@@ -211,6 +211,8 @@ Leaf commands: 261
   fabric, trim and remnant stock valued at BOM cost. Permission: read.
 - `stitchledger fabric shade-plan --fabric-code VALUE* --colour VALUE* --required-m VALUE* --allow-mixed-shade`
   plan roll coverage by shade lot without mixing shades. Permission: read.
+- `stitchledger fabric shade-risk --as-of VALUE --required-m VALUE`
+  shade lots too small or too old for the next lay. Permission: read.
 - `stitchledger fabric supplier-board `
   suppliers ranked by roll rejection rate. Permission: read.
 - `stitchledger fabric supplier-scorecard --supplier VALUE*`

@@ -40,6 +40,7 @@ from stitchledger.domain_materials import (
     return_remnant,
     roll_test_summary,
     shade_allocation,
+    shade_risk,
 )
 from stitchledger.domain_trade import buyer_scorecard, cost_variance, lc_schedule, move_lc_milestone
 from stitchledger.render import Payload
@@ -340,5 +341,16 @@ def ops_commands() -> list[Command]:
             (KEY,),
             mutation=True,
             help="verify a done CAPA action with recorded evidence",
+        ),
+        query(
+            "fabric shade-risk",
+            adapt(
+                shade_risk,
+                fields=("required_m",),
+                date_field="as_of",
+                negative=lambda r: r["verdict"] == "risk_present",
+            ),
+            (AS_OF, opt("required_m", "1236")),
+            help="shade lots too small or too old for the next lay",
         ),
     ]
