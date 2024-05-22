@@ -67,6 +67,9 @@ refused reservation or an AQL rejection), `2` unusable input or environment.
   rejection and lab-test record; fabric, trim and remnant inventory
   valued at BOM cost with unpriced metres named, never valued at zero;
   committed fabric value per order as a share of order value.
+  Shade-lot continuity risk flags lots too small or too old for
+  the next lay; a tech-pack check names missing BOM, bulletin,
+  grading or target-cost gaps before cutting starts.
 - **Shipment paper** — packing-list linking, a documents check naming
   every missing piece (cartons, final audit, invoice, LC claim,
   tracking), buyer concentration over the open order book, cash
