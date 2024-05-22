@@ -528,6 +528,26 @@ REPORTS: tuple[Report, ...] = (
         " FROM shipments s JOIN purchase_orders po ON po.id = s.po_id"
         " ORDER BY s.ship_date, s.code LIMIT :limit",
     ),
+    R(
+        "grade-rules-by-style",
+        "Grading rules, measurements and sizes by style",
+        "SELECT s.code AS style, COUNT(g.id) AS rules,"
+        " COUNT(DISTINCT g.measurement) AS measurements,"
+        " COUNT(DISTINCT g.size) AS sizes"
+        " FROM styles s LEFT JOIN grade_rules g ON g.style_id = s.id"
+        " GROUP BY s.code ORDER BY s.code LIMIT :limit",
+    ),
+    R(
+        "shade-lots",
+        "Inspected shade lots with rolls, metres and oldest receipt",
+        "SELECT fabric_code, colour, shade_lot, COUNT(*) AS rolls,"
+        " COALESCE(SUM(CAST(inspected_m AS REAL)), 0) AS inspected_m,"
+        " MIN(received_date) AS oldest_received,"
+        " CAST(julianday(:as_of) - julianday(MIN(received_date)) AS INTEGER) AS age_days"
+        " FROM fabric_rolls WHERE status IN ('inspected', 'reserved')"
+        " GROUP BY fabric_code, colour, shade_lot"
+        " ORDER BY fabric_code, colour, shade_lot LIMIT :limit",
+    ),
 )
 
 BY_NAME: dict[str, Report] = {report.name: report for report in REPORTS}
