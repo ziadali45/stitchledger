@@ -156,3 +156,76 @@ def test_shade_risk_continuity_and_ageing(factory: Cli) -> None:
     assert lots["S0"]["flags"] == ["aged"]
     assert lots["S0"]["free_m"] == "2000.00"
     assert lots["S0"]["age_days"] > 90
+
+
+def test_records_coerce_and_reference_edges(factory: Cli) -> None:
+    from stitchledger.records import coerce_field, decimal_of, resolve_ref
+    from stitchledger.spec_types import Field
+    from stitchledger.store import Session
+
+    session = Session.connect(factory.db_path)
+    try:
+        assert coerce_field(session, Field.text("name", required=False), "") == ""
+        assert coerce_field(session, Field.ref_to("buyer_id", "buyers", required=False), "") is None
+        assert coerce_field(session, Field.cents("amount_cents"), 625000) == 625000
+        assert coerce_field(session, Field.cents("amount_cents"), "6.25") == 625
+        assert coerce_field(session, Field("contact_email", "email", required=False), "") == ""
+        with pytest.raises(StitchError) as caught:
+            coerce_field(session, Field.text("name"), "")
+        assert caught.value.code == "blank_field"
+        with pytest.raises(StitchError) as caught:
+            coerce_field(session, Field("mystery", "hologram"), "x")
+        assert caught.value.code == "bad_field_kind"
+        buyer_id = resolve_ref(session, "buyers", "B-01", "buyer_id")
+        assert resolve_ref(session, "buyers", buyer_id, "buyer_id") == buyer_id
+        assert resolve_ref(session, "buyers", str(buyer_id), "buyer_id") == buyer_id
+        with pytest.raises(StitchError) as caught:
+            resolve_ref(session, "buyers", "GHOST", "buyer_id")
+        assert caught.value.code == "missing_reference"
+        with pytest.raises(StitchError) as caught:
+            resolve_ref(session, "po_lines", "not-a-number", "po_line_id")
+        assert caught.value.code == "bad_reference"
+        assert str(decimal_of({"metres": "12.50"}, "metres")) == "12.50"
+    finally:
+        session.close()
+
+
+def test_records_update_and_transition_guards(factory: Cli) -> None:
+    from stitchledger.records import transition_record, update_record
+    from stitchledger.specs import entity
+    from stitchledger.store import Session
+
+    session = Session.connect(factory.db_path)
+    try:
+        with pytest.raises(StitchError) as caught:
+            update_record(session, entity("buyer"), "B-01", {}, actor="amina")
+        assert caught.value.code == "empty_update"
+        with pytest.raises(StitchError) as caught:
+            update_record(session, entity("invoice"), "INV-1", {"paid_cents": 1}, actor="amina")
+        assert caught.value.code == "guarded_field"
+        with pytest.raises(StitchError) as caught:
+            update_record(session, entity("buyer"), "B-01", {"code": "B-99"}, actor="amina")
+        assert caught.value.code == "immutable_field"
+        with pytest.raises(StitchError) as caught:
+            transition_record(session, entity("shipment-carton"), 1, "shipped", actor="amina")
+        assert caught.value.code == "no_transitions"
+    finally:
+        session.close()
+
+
+def test_bundle_load_refusals(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    from stitchledger.bundle import load_bundle
+
+    with pytest.raises(StitchError) as caught:
+        load_bundle(tmp_path / "missing.json")
+    assert caught.value.code == "bundle_missing"
+    bad = tmp_path / "bad.json"
+    bad.write_text("{not json", encoding="utf-8")
+    with pytest.raises(StitchError) as caught:
+        load_bundle(bad)
+    assert caught.value.code == "bundle_unreadable"
+    root = tmp_path / "root.json"
+    root.write_text("[1, 2]", encoding="utf-8")
+    with pytest.raises(StitchError) as caught:
+        load_bundle(root)
+    assert caught.value.code == "bundle_contract_mismatch"
