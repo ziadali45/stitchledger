@@ -20,9 +20,10 @@ slack, shipment readiness and required output, rework aging and
 first-pass yield, trim allocation queues, operator roster and absence
 cover, audited CSV export, certificate expiry and buyer compliance,
 cash forecasting, WIP valuation, supplier scorecards, inventory and
-committed-order valuation, validated settings, cross-entity search,
-94 declared calculators and 59 insight reports over 33 entities and
-260 leaf commands. Generic create/update/transition can no longer
+committed-order valuation, tech-pack completeness, shade-lot
+continuity risk, validated settings, cross-entity search,
+94 declared calculators and 61 insight reports over 33 entities and
+262 leaf commands. Generic create/update/transition can no longer
 write domain-owned fields or statuses: inspection verdicts, invoice
 payments, inspected metres, fabric-test verdicts, LC amounts and
 shipment creation, lay-covered cutting start, evidence-backed
