@@ -277,14 +277,6 @@ REPORTS: tuple[Report, ...] = (
         " ORDER BY substance LIMIT :limit",
     ),
     R(
-        "grade-rules-by-style",
-        "Grade rule coverage per style",
-        "SELECT st.code AS style, COUNT(DISTINCT gr.measurement) AS measurements,"
-        " COUNT(DISTINCT gr.size) AS sizes, COUNT(*) AS rules"
-        " FROM grade_rules gr JOIN styles st ON st.id = gr.style_id"
-        " GROUP BY st.code ORDER BY st.code LIMIT :limit",
-    ),
-    R(
         "shipment-packing",
         "Linked cartons and pieces per shipment",
         "SELECT s.code AS shipment, s.quantity AS declared,"
@@ -551,6 +543,8 @@ REPORTS: tuple[Report, ...] = (
 )
 
 BY_NAME: dict[str, Report] = {report.name: report for report in REPORTS}
+if len(BY_NAME) != len(REPORTS):  # one home per report name
+    raise RuntimeError("duplicate insight report name declared")
 
 
 def list_reports() -> dict[str, object]:
