@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 from tests.conftest import (
     Cli,
@@ -213,7 +215,7 @@ def test_records_update_and_transition_guards(factory: Cli) -> None:
         session.close()
 
 
-def test_bundle_load_refusals(tmp_path) -> None:  # type: ignore[no-untyped-def]
+def test_bundle_load_refusals(tmp_path: Path) -> None:
     from stitchledger.bundle import load_bundle
 
     with pytest.raises(StitchError) as caught:
@@ -229,3 +231,28 @@ def test_bundle_load_refusals(tmp_path) -> None:  # type: ignore[no-untyped-def]
     with pytest.raises(StitchError) as caught:
         load_bundle(root)
     assert caught.value.code == "bundle_contract_mismatch"
+
+
+def test_close_partial_shipment_and_bad_inputs(factory: Cli) -> None:
+    pack(factory, quantity=500)
+    accept_final(factory)
+    factory.ok(
+        "shipment create",
+        code="SHP-1",
+        po_id="PO-1",
+        ship_date="2026-04-01",
+        method="sea",
+        quantity=500,
+        tracking_ref="MSKU-9",
+    )
+    factory.ok("purchase-order transition", key="PO-1", to="in_production")
+    factory.ok("purchase-order transition", key="PO-1", to="shipped")
+    short = factory.refused("purchase-order close", key="PO-1", allow_uninvoiced=True)
+    assert short["error"] == "shipment_short"
+    assert short["details"] == {"ordered": 1000, "shipped": 500, "short": 500}
+    bad_required = factory.refused(
+        "fabric shade-risk", as_of="2026-03-20", required_m="0", expect=2
+    )
+    assert bad_required["error"] == "out_of_range"
+    missing_style = factory.refused("style tech-pack-check", key="ST-GHOST")
+    assert missing_style["error"] == "missing_reference"
