@@ -73,7 +73,7 @@ def test_context_without_session_refuses_db() -> None:
 
 def test_command_table_invariants() -> None:
     commands = all_commands()
-    assert len(commands) == 156
+    assert len(commands) == 262
     for command in commands:
         assert command.path
         assert command.help, command.name
@@ -92,7 +92,7 @@ def test_command_table_invariants() -> None:
         if command.mutation:
             assert command.permission != "read", command.name
     mutations = [c for c in commands if c.mutation]
-    assert len(mutations) == 81
+    assert len(mutations) == 115
     actorless = {c.name for c in commands if not c.needs_actor}
     assert actorless == {"init", "health", "metrics", "version", "calc list", "calc run"}
     dbless = {c.name for c in commands if not c.needs_db}
@@ -101,20 +101,20 @@ def test_command_table_invariants() -> None:
     for command in commands:
         by_permission[command.permission] = by_permission.get(command.permission, 0) + 1
     assert by_permission == {
-        "read": 67,
-        "write": 24,
-        "production": 18,
-        "quality": 17,
-        "fabric": 12,
+        "read": 134,
+        "write": 32,
+        "production": 22,
+        "quality": 28,
+        "fabric": 20,
         "admin": 11,
-        "finance": 7,
+        "finance": 15,
     }
 
 
 def test_dispatch_exit_code_contract(cli: Cli) -> None:
     code, payload, _ = cli.run("version", actor=None)
     assert code == 0
-    assert payload["version"] == "0.1.0"
+    assert payload["version"] == "0.2.0"
     code, _, _ = cli.run("definitely-not-a-command", actor=None)
     assert code == 2
     code, payload, _ = cli.run("buyer show", key="GHOST")

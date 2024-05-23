@@ -1,0 +1,147 @@
+"""Backup and bundle commands: the data-portability surface.
+
+Kept apart from ``commands_core`` because these handlers own filesystem
+effects (atomic 0600 backup/restore, schema-contract bundle files)
+rather than database queries.
+"""
+
+from __future__ import annotations
+
+import os
+import shutil
+import sqlite3
+from pathlib import Path
+
+from stitchledger import validate as v
+from stitchledger.bundle import (
+    check_bundle,
+    contract_schema,
+    export_bundle,
+    import_bundle,
+    load_bundle,
+)
+from stitchledger.cli import Command, Context, bound, req
+from stitchledger.errors import refused, unusable
+from stitchledger.migrations import LATEST_VERSION
+from stitchledger.render import Payload
+from stitchledger.store import Session
+
+admin = bound("admin")
+
+
+def _backup_create(ctx: Context, values: dict[str, object]) -> Payload:
+    session = ctx.db()
+    target = Path(v.require_text(values["path"], "path", max_len=500))
+    target.parent.mkdir(parents=True, exist_ok=True)
+    tmp = target.with_suffix(target.suffix + ".tmp")
+    if tmp.exists():
+        tmp.unlink()
+    session.backup_to(tmp)
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, target)
+    os.chmod(target, 0o600)
+    with session.transaction():
+        session.audit(ctx.actor, "backup.create", "backup", 0, str(target))
+    return {
+        "path": str(target),
+        "bytes": target.stat().st_size,
+        "schema_version": session.schema_version(),
+    }
+
+
+def _backup_restore(ctx: Context, values: dict[str, object]) -> Payload:
+    source = Path(v.require_text(values["path"], "path", max_len=500))
+    if not source.exists():
+        raise unusable("backup_missing", f"backup {source} does not exist")
+    probe = sqlite3.connect(f"file:{source}?mode=ro", uri=True)
+    try:
+        integrity = probe.execute("PRAGMA integrity_check").fetchone()
+        if not integrity or integrity[0] != "ok":
+            raise refused("backup_corrupt", "backup failed integrity check")
+        row = probe.execute("SELECT MAX(version) FROM schema_meta").fetchone()
+        version = int(row[0]) if row and row[0] else 0
+    except sqlite3.DatabaseError as exc:
+        raise refused("backup_corrupt", f"backup is not a readable database: {exc}") from exc
+    finally:
+        probe.close()
+    if version == 0 or version > LATEST_VERSION:
+        raise refused("backup_version", f"backup schema version {version} is not supported")
+    session = ctx.db()
+    target = ctx.settings.db_path
+    session.close()
+    ctx.session = None
+    tmp = target.with_suffix(target.suffix + ".restore-tmp")
+    shutil.copyfile(source, tmp)
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, target)
+    os.chmod(target, 0o600)
+    for suffix in ("-wal", "-shm"):
+        side = Path(str(target) + suffix)
+        if side.exists():
+            side.unlink()
+    reopened = Session.connect(target)
+    ctx.session = reopened
+    with reopened.transaction():
+        reopened.audit(ctx.actor, "backup.restore", "backup", 0, str(source))
+    return {"path": str(source), "database": str(target), "schema_version": version}
+
+
+def _bundle_export(ctx: Context, values: dict[str, object]) -> Payload:
+    return export_bundle(
+        ctx.db(), Path(v.require_text(values["path"], "path", max_len=500)), actor=ctx.actor
+    )
+
+
+def _bundle_import(ctx: Context, values: dict[str, object]) -> tuple[Payload, int]:
+    return import_bundle(
+        ctx.db(), Path(v.require_text(values["path"], "path", max_len=500)), actor=ctx.actor
+    )
+
+
+def _bundle_check(ctx: Context, values: dict[str, object]) -> tuple[Payload, int]:
+    result = check_bundle(load_bundle(Path(v.require_text(values["path"], "path", max_len=500))))
+    return result, 0 if result["valid"] else 1
+
+
+def data_commands() -> list[Command]:
+    return [
+        admin(
+            "backup create",
+            _backup_create,
+            (req("path"),),
+            mutation=True,
+            help="write a 0600 database backup",
+        ),
+        admin(
+            "backup restore",
+            _backup_restore,
+            (req("path"),),
+            mutation=True,
+            help="restore a verified backup",
+        ),
+        admin(
+            "bundle export",
+            _bundle_export,
+            (req("path"),),
+            mutation=True,
+            help="export a schema-contract bundle",
+        ),
+        admin(
+            "bundle import",
+            _bundle_import,
+            (req("path"),),
+            mutation=True,
+            help="import a bundle with per-row refusals",
+        ),
+        admin(
+            "bundle check",
+            _bundle_check,
+            (req("path"),),
+            help="validate a bundle contract without applying",
+        ),
+        admin(
+            "bundle schema",
+            lambda ctx, values: contract_schema(),
+            help="print the bundle contract schema",
+        ),
+    ]

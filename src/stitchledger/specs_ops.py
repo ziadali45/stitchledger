@@ -45,6 +45,7 @@ OPS_ENTITIES: tuple[Entity, ...] = (
             "cancelled": (),
         },
         create_permission="production",
+        guarded_transitions=("cutting",),
     ),
     E(
         "bundle",
@@ -66,6 +67,7 @@ OPS_ENTITIES: tuple[Entity, ...] = (
             "shipped": (),
         },
         create_permission="production",
+        guarded_transitions=("shipped",),
     ),
     E(
         "sewing-line",
@@ -134,6 +136,8 @@ OPS_ENTITIES: tuple[Entity, ...] = (
         ),
         transitions={"open": ("closed",), "closed": ()},
         create_permission="quality",
+        guarded_fields=("sample_size", "accept_no", "reject_no", "defects_found", "result"),
+        guarded_transitions=("closed",),
     ),
     E(
         "defect-record",
@@ -188,6 +192,7 @@ OPS_ENTITIES: tuple[Entity, ...] = (
             "shipped": (),
         },
         create_permission="production",
+        guarded_transitions=("shipped",),
     ),
     E(
         "shipment",
@@ -230,6 +235,8 @@ OPS_ENTITIES: tuple[Entity, ...] = (
             "void": (),
         },
         create_permission="finance",
+        guarded_fields=("paid_cents",),
+        guarded_transitions=("part_paid", "paid"),
     ),
     E(
         "certificate",
@@ -289,5 +296,6 @@ OPS_ENTITIES: tuple[Entity, ...] = (
             "closed": (),
         },
         create_permission="quality",
+        guarded_transitions=("closed",),
     ),
 )

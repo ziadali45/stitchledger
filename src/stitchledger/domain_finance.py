@@ -48,18 +48,16 @@ def create_shipment(session: Session, raw: dict[str, object], *, actor: str) -> 
         po_id = resolve_ref(session, "purchase_orders", raw.get("po_id"), "po_id")
         require_releasable(session, po_id)
         quantity = v.positive_int(raw.get("quantity"), "quantity")
-        row = session.fetchone(
-            "SELECT COALESCE(SUM(quantity), 0) AS packed FROM cartons"
+        packed = session.scalar_int(
+            "SELECT COALESCE(SUM(quantity), 0) AS n FROM cartons"
             " WHERE po_id = ? AND status IN ('packed', 'labelled')",
             (po_id,),
         )
-        packed = row_int(row, "packed") if row else 0
-        shipped_row = session.fetchone(
-            "SELECT COALESCE(SUM(quantity), 0) AS shipped FROM shipments"
+        already = session.scalar_int(
+            "SELECT COALESCE(SUM(quantity), 0) AS n FROM shipments"
             " WHERE po_id = ? AND status != 'cancelled'",
             (po_id,),
         )
-        already = row_int(shipped_row, "shipped") if shipped_row else 0
         if quantity > packed - already:
             raise refused(
                 "insufficient_packed",
@@ -67,7 +65,7 @@ def create_shipment(session: Session, raw: dict[str, object], *, actor: str) -> 
                 packed=packed,
                 already_shipped=already,
             )
-        return create_record(session, entity("shipment"), raw, actor=actor)
+        return create_record(session, entity("shipment"), raw, actor=actor, internal=True)
 
 
 def invoice_ageing(session: Session, *, as_of: date) -> dict[str, object]:

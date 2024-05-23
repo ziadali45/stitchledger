@@ -95,7 +95,7 @@ def test_order_to_shipment_to_payment(factory: Cli, tmp_path: Path) -> None:
             gross_weight_kg="105",
         )
     shipment = factory.ok(
-        "shipment create-guarded",
+        "shipment create",
         code="SHP-1",
         po_id="PO-1",
         ship_date="2026-04-01",
@@ -167,7 +167,7 @@ def test_dogfood_refusals(factory: Cli) -> None:
         gross_weight_kg="5",
     )
     blocked = factory.refused(
-        "shipment create-guarded", code="SHP-X", po_id="PO-1", ship_date="2026-04-01", quantity=10
+        "shipment create", code="SHP-X", po_id="PO-1", ship_date="2026-04-01", quantity=10
     )
     assert blocked["error"] == "aql_reject"
     # Unknown actor and suspended actor cannot read.
@@ -188,7 +188,7 @@ def test_compliance_certificate_and_finding_lifecycle(factory: Cli) -> None:
     assert certificate["status"] == "valid"
     factory.ok("certificate transition", key="CERT-1", to="expiring")
     watch = factory.ok("pipeline run", kind="certificate_watch", as_of="2026-04-10")
-    assert watch["summary"]["certificates_expiring_90d"] == 1
+    assert watch["summary"]["certificates_expiring"] == 1
     factory.ok("certificate transition", key="CERT-1", to="expired")
     # Renewal returns an expired certificate to valid; revoked is terminal.
     renewed = factory.ok("certificate transition", key="CERT-1", to="valid")
@@ -209,7 +209,7 @@ def test_compliance_certificate_and_finding_lifecycle(factory: Cli) -> None:
     assert finding["status"] == "open"
     factory.ok("audit-finding transition", key="FND-1", to="corrective_action")
     factory.ok("audit-finding transition", key="FND-1", to="verified")
-    closed = factory.ok("audit-finding transition", key="FND-1", to="closed")
+    closed = factory.ok("audit-finding close", key="FND-1")
     assert closed["status"] == "closed"
     open_findings = factory.ok("report run", name="audit-findings-open", as_of="2026-04-10")
     assert open_findings["rows"] == []
@@ -248,5 +248,9 @@ def test_trim_stock_and_carton_lifecycle(factory: Cli) -> None:
     )
     assert carton["status"] == "packed"
     factory.ok("carton transition", key="CTN-1", to="labelled")
-    shipped = factory.ok("carton transition", key="CTN-1", to="shipped")
-    assert shipped["status"] == "shipped"
+    # Shipped is reached only by linking the carton to a shipment.
+    code, _, stderr = factory.text("carton transition", key="CTN-1", to="shipped")
+    assert code == 2
+    assert "invalid choice" in stderr
+    held = factory.ok("carton transition", key="CTN-1", to="held")
+    assert held["status"] == "held"

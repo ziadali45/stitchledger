@@ -58,7 +58,7 @@ def inspect_roll(
         "points": v.nonnegative_int(points, "points"),
         "length_yards": v.decimal_range(length_yards, "length_yards", "0", "100000"),
         "width_inches": v.decimal_range(width_inches, "width_inches", "0", "500"),
-        "limit_points": FOUR_POINT_LIMIT,
+        "limit_points": Decimal(session.get_setting("four_point_limit") or FOUR_POINT_LIMIT),
     }
     score = four_point(values)
     metres = v.decimal_range(inspected_m, "inspected_m", "0", "100000")
@@ -106,7 +106,7 @@ def reserve_fabric(session: Session, raw: dict[str, object], *, actor: str) -> d
                 free_m=str(free),
             )
         raw = {**raw, "created_by": actor}
-        reservation = create_record(session, entity("reservation"), raw, actor=actor)
+        reservation = create_record(session, entity("reservation"), raw, actor=actor, internal=True)
         if roll["status"] == "inspected":
             session.update(
                 "fabric_rolls",
@@ -120,73 +120,66 @@ def reserve_fabric(session: Session, raw: dict[str, object], *, actor: str) -> d
         return reservation
 
 
-def issue_reservation(session: Session, key: object, *, actor: str) -> dict[str, object]:
-    """Issue a held reservation to cutting and update the roll status."""
+def _sync_roll_status(session: Session, roll_id: int, *, actor: str, action: str) -> None:
+    """Derive roll status from held/issued/free metres, one home for the rule."""
+    position = roll_position(session, roll_id)
+    roll = get_record(session, entity("fabric-roll"), roll_id)
+    held = row_decimal(position, "held_m")
+    issued = row_decimal(position, "issued_m")
+    free = row_decimal(position, "free_m")
+    # A roll with free inspected metres is reservable again even after a
+    # partial issue, so it returns to inspected rather than issued.
+    if held > 0:
+        new_status = "reserved"
+    elif issued > 0 and free == 0:
+        new_status = "exhausted"
+    else:
+        new_status = "inspected"
+    if roll["status"] in {"inspected", "reserved", "issued"} and roll["status"] != new_status:
+        session.update(
+            "fabric_rolls",
+            roll_id,
+            {"status": new_status},
+            actor=actor,
+            action=action,
+            expect={"status": row_text(roll, "status")},
+        )
+
+
+def _move_reservation(
+    session: Session, key: object, *, to_status: str, verb: str, actor: str
+) -> dict[str, object]:
+    """Held -> issued/released/expired with roll status resynced atomically."""
     with session.transaction():
         reservation = get_record(session, entity("reservation"), key)
         if reservation["status"] != "held":
             raise refused(
-                "bad_transition", f"reservation is {reservation['status']}, only held can issue"
+                "bad_transition", f"reservation is {reservation['status']}, only held can {verb}"
             )
         session.update(
             "reservations",
             row_int(reservation, "id"),
-            {"status": "issued"},
+            {"status": to_status},
             actor=actor,
-            action="reservation.issue",
+            action=f"reservation.{verb}",
             expect={"status": "held"},
         )
         roll_id = row_int(reservation, "roll_id")
-        position = roll_position(session, roll_id)
-        roll = get_record(session, entity("fabric-roll"), roll_id)
-        free = row_decimal(position, "free_m")
-        held = row_decimal(position, "held_m")
-        if free == 0 and held == 0:
-            new_status = "exhausted"
-        elif held == 0:
-            new_status = "issued"
-        else:
-            new_status = "reserved"
-        if roll["status"] != new_status:
-            session.update(
-                "fabric_rolls",
-                roll_id,
-                {"status": new_status},
-                actor=actor,
-                action="fabric-roll.issue",
-            )
+        _sync_roll_status(session, roll_id, actor=actor, action=f"fabric-roll.{verb}")
         result = get_record(session, entity("reservation"), row_int(reservation, "id"))
         result["position"] = roll_position(session, roll_id)
         return result
 
 
+def issue_reservation(session: Session, key: object, *, actor: str) -> dict[str, object]:
+    """Issue a held reservation to cutting and update the roll status."""
+    return _move_reservation(session, key, to_status="issued", verb="issue", actor=actor)
+
+
 def release_reservation(session: Session, key: object, *, actor: str) -> dict[str, object]:
-    with session.transaction():
-        reservation = get_record(session, entity("reservation"), key)
-        if reservation["status"] != "held":
-            raise refused(
-                "bad_transition", f"reservation is {reservation['status']}, only held can release"
-            )
-        session.update(
-            "reservations",
-            row_int(reservation, "id"),
-            {"status": "released"},
-            actor=actor,
-            action="reservation.release",
-            expect={"status": "held"},
-        )
-        roll_id = row_int(reservation, "roll_id")
-        position = roll_position(session, roll_id)
-        roll = get_record(session, entity("fabric-roll"), roll_id)
-        if row_decimal(position, "held_m") == 0 and roll["status"] == "reserved":
-            session.update(
-                "fabric_rolls",
-                roll_id,
-                {"status": "inspected"},
-                actor=actor,
-                action="fabric-roll.release",
-                expect={"status": "reserved"},
-            )
-        result = get_record(session, entity("reservation"), row_int(reservation, "id"))
-        result["position"] = position
-        return result
+    return _move_reservation(session, key, to_status="released", verb="release", actor=actor)
+
+
+def expire_reservation(session: Session, key: object, *, actor: str) -> dict[str, object]:
+    """Expire a held reservation and return the roll to inspected atomically."""
+    return _move_reservation(session, key, to_status="expired", verb="expire", actor=actor)
