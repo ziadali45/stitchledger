@@ -8,9 +8,11 @@ cross-entity rules live in ``commands_domain`` and call the same engine.
 from __future__ import annotations
 
 from stitchledger import validate as v
-from stitchledger.cli import Arg, Command, Context, Payload, num, opt, req
-from stitchledger.domain_fabric import reserve_fabric
+from stitchledger.cli import Arg, Command, Context, num, opt, req
+from stitchledger.domain_fabric import expire_reservation, release_reservation, reserve_fabric
+from stitchledger.domain_finance import create_shipment
 from stitchledger.domain_quality import open_inspection
+from stitchledger.domain_trade import create_lc_milestone
 from stitchledger.errors import unusable
 from stitchledger.records import (
     create_record,
@@ -19,6 +21,7 @@ from stitchledger.records import (
     transition_record,
     update_record,
 )
+from stitchledger.render import Payload
 from stitchledger.spec_types import Entity
 from stitchledger.specs import ENTITIES
 
@@ -44,16 +47,19 @@ def _create(entity: Entity) -> Command:
             return reserve_fabric(ctx.db(), raw, actor=ctx.actor)
         if entity.name == "inspection":
             return open_inspection(ctx.db(), raw, actor=ctx.actor)
+        if entity.name == "shipment":
+            return create_shipment(ctx.db(), raw, actor=ctx.actor)
+        if entity.name == "lc-milestone":
+            return create_lc_milestone(ctx.db(), raw, actor=ctx.actor)
         return create_record(ctx.db(), entity, raw, actor=ctx.actor)
 
-    derived = {"sample_size", "accept_no", "reject_no", "result", "status"}
+    # Guarded fields stay off generic create, except reservation whose
+    # create is the domain command itself and takes them as inputs.
+    guarded = () if entity.name == "reservation" else entity.guarded_fields
+    hidden = {*guarded, entity.status_field}
+    args = tuple(_field_arg(entity, name) for name in entity.field_names if name not in hidden)
     if entity.name == "inspection":
-        args = (
-            *(_field_arg(entity, name) for name in entity.field_names if name not in derived),
-            opt("aql", "2.5"),
-        )
-    else:
-        args = tuple(_field_arg(entity, name) for name in entity.field_names)
+        args = (*args, opt("aql"))
     return Command(
         (entity.name, "create"),
         handler,
@@ -96,7 +102,8 @@ def _show(entity: Entity) -> Command:
 
 
 def _update(entity: Entity) -> Command:
-    updatable = [name for name in entity.field_names if name not in {"code", entity.status_field}]
+    hidden = {"code", entity.status_field, *entity.guarded_fields}
+    updatable = [name for name in entity.field_names if name not in hidden]
 
     def handler(ctx: Context, values: dict[str, object]) -> Payload:
         raw = {k: v for k, v in values.items() if k != "key" and v is not None}
@@ -114,6 +121,12 @@ def _update(entity: Entity) -> Command:
 
 def _transition(entity: Entity) -> Command:
     def handler(ctx: Context, values: dict[str, object]) -> Payload:
+        # Reservation release/expiry must resync the roll status in the
+        # same transaction; the generic transition would leave it stale.
+        if entity.name == "reservation" and values["to"] == "expired":
+            return expire_reservation(ctx.db(), values["key"], actor=ctx.actor)
+        if entity.name == "reservation" and values["to"] == "released":
+            return release_reservation(ctx.db(), values["key"], actor=ctx.actor)
         return transition_record(
             ctx.db(), entity, values["key"], str(values["to"]), actor=ctx.actor
         )
@@ -121,7 +134,14 @@ def _transition(entity: Entity) -> Command:
     return Command(
         (entity.name, "transition"),
         handler,
-        args=(req("key"), Arg("to", required=True, choices=entity.statuses)),
+        args=(
+            req("key"),
+            Arg(
+                "to",
+                required=True,
+                choices=tuple(s for s in entity.statuses if s not in entity.guarded_transitions),
+            ),
+        ),
         permission=entity.create_permission,
         mutation=True,
         help=f"move {entity.name} record to a new status",

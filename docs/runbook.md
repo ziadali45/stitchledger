@@ -10,9 +10,20 @@ stitchledger --db factory.db purchase-order late-risk --actor amina
 ```
 
 `pipeline health` exits 1 while any pipeline kind has never run; schedule
-`pipeline run` for `due_work`, `certificate_watch` and `fabric_position`
+`pipeline run` for `due_work`, `certificate_watch`, `fabric_position`,
+`capa_watch`, `lc_watch`, `fabric_test_watch` and `finishing_watch`
 from cron or the factory task scheduler. Runs are recorded with their
 summary, including failures to find work.
+
+Before a shipment leaves, run its documents check and the order's
+readiness; both name blockers instead of answering a bare no:
+
+```bash
+stitchledger --db factory.db shipment documents --actor amina --key SHP-1
+stitchledger --db factory.db purchase-order readiness --actor amina --key PO-1
+stitchledger --db factory.db fabric inventory-value --actor amina
+stitchledger --db factory.db fabric supplier-board --actor amina
+```
 
 ## Backup and restore
 

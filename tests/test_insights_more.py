@@ -1,0 +1,81 @@
+"""Round-2 insight reports over the new tables."""
+
+from __future__ import annotations
+
+from tests.conftest import Cli, accept_final, pack
+from tests.test_compliance import finding_with_capa, restriction
+from tests.test_grading import seed_rules
+from tests.test_materials import make_test
+from tests.test_trade import milestone
+
+NEW_REPORTS = [
+    "fabric-test-failures",
+    "remnant-stock",
+    "finishing-progress",
+    "lc-milestones-due",
+    "capa-actions-overdue",
+    "cost-actuals-by-order",
+    "chemical-restrictions-active",
+    "grade-rules-by-style",
+    "shipment-packing",
+    "operator-efficiency",
+    "buyer-payment-behaviour",
+    "cut-plan-efficiency",
+    "reservations-by-order",
+    "defects-by-category",
+]
+
+
+def report(factory: Cli, name: str, as_of: str = "2026-03-20") -> dict:
+    return factory.ok("report run", name=name, as_of=as_of)
+
+
+def test_every_new_report_runs_on_seeded_factory(factory: Cli) -> None:
+    listing = factory.ok("report list")
+    assert listing["total"] == 61
+    names = {row["name"] for row in listing["rows"]}
+    assert set(NEW_REPORTS) <= names
+    for name in NEW_REPORTS:
+        result = report(factory, name)
+        assert result["report"] == name
+        assert isinstance(result["rows"], list)
+
+
+def test_reports_reflect_round2_data(factory: Cli) -> None:
+    restriction(factory)
+    make_test(factory, "FT-1", "shrinkage", "-5", "4")
+    factory.ok("fabric-test verdict", key="FT-1")
+    seed_rules(factory)
+    milestone(factory, "LC-1", 5000, due="2026-03-01")
+    finding_with_capa(factory)
+    factory.ok(
+        "cost-actual create",
+        po_id="PO-1",
+        category="fabric",
+        amount_cents="3000.00",
+        recorded_date="2026-03-20",
+    )
+    pack(factory, 1000)
+    accept_final(factory)
+    factory.ok("shipment create", code="SHP-1", po_id="PO-1", ship_date="2026-04-01", quantity=1000)
+    factory.ok("shipment link-cartons", key="SHP-1", carton_codes="CTN-1")
+
+    failures = report(factory, "fabric-test-failures")
+    assert failures["rows"] == [{"kind": "shrinkage", "failures": 1, "rolls": 1}]
+    chemical = report(factory, "chemical-restrictions-active")
+    assert chemical["rows"][0]["substance"] == "formaldehyde"
+    grades = report(factory, "grade-rules-by-style")
+    assert grades["rows"] == [{"style": "ST-100", "measurements": 2, "sizes": 3, "rules": 6}]
+    lc = report(factory, "lc-milestones-due")
+    assert lc["rows"][0]["milestone"] == "LC-1"
+    assert lc["rows"][0]["amount_cents"] == 312500
+    assert lc["rows"][0]["days_to_due"] == -19
+    capa = report(factory, "capa-actions-overdue")
+    assert [row["action_code"] for row in capa["rows"]] == ["CAPA-1"]
+    assert capa["rows"][0]["severity"] == "critical"
+    costs = report(factory, "cost-actuals-by-order")
+    assert costs["rows"] == [{"po": "PO-1", "actual_cents": 300000, "entries": 1}]
+    packing = report(factory, "shipment-packing")
+    assert packing["rows"] == [
+        {"shipment": "SHP-1", "declared": 1000, "cartons": 1, "linked_pieces": 1000}
+    ]

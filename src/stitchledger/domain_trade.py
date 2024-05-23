@@ -1,0 +1,208 @@
+"""Trade finance: LC milestones, cost-actual variance, buyer scorecard.
+
+An LC milestone amount is derived from the purchase-order value and its
+basis-point share at creation; generic create cannot write the amount.
+Milestone shares for one order can never exceed 100% in total, and the
+final milestone absorbs rounding so scheduled amounts sum exactly to
+the order value when shares total 100%.
+"""
+
+from __future__ import annotations
+
+from datetime import date
+from decimal import ROUND_HALF_EVEN, Decimal
+
+from stitchledger import validate as v
+from stitchledger.errors import refused
+from stitchledger.records import create_record, get_record, resolve_ref
+from stitchledger.specs import entity
+from stitchledger.store import Session, row_int
+
+
+def po_value_cents(po: dict[str, object]) -> int:
+    return row_int(po, "quantity") * row_int(po, "unit_price_cents")
+
+
+def _milestone_rows(session: Session, po_id: int) -> list[dict[str, object]]:
+    return session.fetchall(
+        "SELECT id, code, name, pct_bp, amount_cents, due_date, status FROM lc_milestones"
+        " WHERE po_id = ? ORDER BY due_date, id",
+        (po_id,),
+    )
+
+
+def create_lc_milestone(
+    session: Session, raw: dict[str, object], *, actor: str
+) -> dict[str, object]:
+    """Create one milestone with amount derived from PO value and share."""
+    with session.transaction():
+        po_id = resolve_ref(session, "purchase_orders", raw.get("po_id"), "po_id")
+        po = get_record(session, entity("purchase-order"), po_id)
+        pct_bp = v.bp_range(raw.get("pct_bp", 0), "pct_bp")
+        existing = _milestone_rows(session, po_id)
+        allocated_bp = sum(row_int(row, "pct_bp") for row in existing)
+        if allocated_bp + pct_bp > 10000:
+            raise refused(
+                "lc_over_allocated",
+                f"milestone shares would total {allocated_bp + pct_bp} bp, over 10000",
+                allocated_bp=allocated_bp,
+            )
+        value = po_value_cents(po)
+        allocated_cents = sum(row_int(row, "amount_cents") for row in existing)
+        if allocated_bp + pct_bp == 10000:
+            # Final milestone absorbs rounding: schedule sums to order value.
+            amount = value - allocated_cents
+        else:
+            amount = int(
+                (Decimal(value) * Decimal(pct_bp) / Decimal(10000)).to_integral_value(
+                    rounding=ROUND_HALF_EVEN
+                )
+            )
+        record = create_record(
+            session,
+            entity("lc-milestone"),
+            {**raw, "po_id": po_id, "pct_bp": pct_bp, "amount_cents": amount},
+            actor=actor,
+            internal=True,
+        )
+        record["po_value_cents"] = value
+        record["allocated_bp"] = allocated_bp + pct_bp
+        return record
+
+
+def lc_schedule(session: Session, po_id: int, *, as_of: date) -> dict[str, object]:
+    """Milestone schedule with due/overdue derivation as of a date."""
+    po = get_record(session, entity("purchase-order"), po_id)
+    rows = _milestone_rows(session, po_id)
+    value = po_value_cents(po)
+    scheduled = sum(row_int(row, "amount_cents") for row in rows)
+    paid = sum(row_int(row, "amount_cents") for row in rows if row["status"] == "paid")
+    claimed = sum(row_int(row, "amount_cents") for row in rows if row["status"] == "claimed")
+    overdue = [
+        row
+        for row in rows
+        if row["status"] in {"pending", "due", "overdue"}
+        and v.parse_date(row["due_date"], "due_date") < as_of
+    ]
+    return {
+        "po": po["code"],
+        "po_value_cents": value,
+        "scheduled_cents": scheduled,
+        "unscheduled_cents": value - scheduled,
+        "allocated_bp": sum(row_int(row, "pct_bp") for row in rows),
+        "claimed_cents": claimed,
+        "paid_cents": paid,
+        "outstanding_cents": scheduled - paid,
+        "overdue": [row["code"] for row in overdue],
+        "rows": rows,
+        "verdict": "overdue" if overdue else "scheduled" if rows else "none",
+    }
+
+
+def move_lc_milestone(
+    session: Session, key: object, *, to_status: str, actor: str
+) -> dict[str, object]:
+    """Claim or pay a milestone through its guarded transitions."""
+    allowed = {"claimed": {"due", "overdue"}, "paid": {"claimed"}}
+    if to_status not in allowed:
+        raise refused("bad_transition", f"milestone cannot move to {to_status} here")
+    with session.transaction():
+        milestone = get_record(session, entity("lc-milestone"), key)
+        if milestone["status"] not in allowed[to_status]:
+            raise refused(
+                "bad_transition",
+                f"lc-milestone is {milestone['status']}, cannot move to {to_status}",
+            )
+        session.update(
+            "lc_milestones",
+            row_int(milestone, "id"),
+            {"status": to_status},
+            actor=actor,
+            action=f"lc-milestone.{to_status}",
+            expect={"status": str(milestone["status"])},
+        )
+        return get_record(session, entity("lc-milestone"), row_int(milestone, "id"))
+
+
+def cost_variance(session: Session, po_id: int) -> dict[str, object]:
+    """Actual cost by category versus target cost and order value."""
+    po = get_record(session, entity("purchase-order"), po_id)
+    style = get_record(session, entity("style"), row_int(po, "style_id"))
+    rows = session.fetchall(
+        "SELECT category, SUM(amount_cents) AS total, COUNT(*) AS entries"
+        " FROM cost_actuals WHERE po_id = ? GROUP BY category ORDER BY category",
+        (po_id,),
+    )
+    actual = sum(row_int(row, "total") for row in rows)
+    quantity = row_int(po, "quantity")
+    target_per_garment = row_int(style, "target_cost_cents")
+    target_total = target_per_garment * quantity
+    value = po_value_cents(po)
+    per_garment = Decimal(actual) / Decimal(quantity) if quantity else Decimal(0)
+    return {
+        "po": po["code"],
+        "quantity": quantity,
+        "po_value_cents": value,
+        "target_cost_cents_per_garment": target_per_garment,
+        "target_total_cents": target_total,
+        "actual_total_cents": actual,
+        "actual_per_garment_cents": str(v.quantize(per_garment, "0.01")),
+        "variance_cents": actual - target_total,
+        "variance_pct": str(
+            v.quantize(Decimal(actual - target_total) * 100 / Decimal(target_total), "0.01")
+        )
+        if target_total
+        else "0",
+        "margin_cents": value - actual,
+        "margin_pct": str(v.quantize(Decimal(value - actual) * 100 / Decimal(value), "0.01"))
+        if value
+        else "0",
+        "rows": rows,
+        "verdict": "over_target" if target_total and actual > target_total else "within_target",
+    }
+
+
+def buyer_scorecard(session: Session, buyer_id: int, *, as_of: date) -> dict[str, object]:
+    """Orders, shipment punctuality, payment behaviour and findings."""
+    buyer = get_record(session, entity("buyer"), buyer_id)
+    orders = session.fetchall(
+        "SELECT id, code, quantity, unit_price_cents, ship_date, status FROM purchase_orders"
+        " WHERE buyer_id = ? ORDER BY ship_date",
+        (buyer_id,),
+    )
+    order_value = sum(po_value_cents(order) for order in orders)
+    open_orders = [o for o in orders if o["status"] in {"confirmed", "in_production"}]
+    late_open = [o for o in open_orders if v.parse_date(o["ship_date"], "ship_date") < as_of]
+    invoices = session.fetchall(
+        "SELECT amount_cents, paid_cents, due_date, status FROM invoices WHERE buyer_id = ?",
+        (buyer_id,),
+    )
+    invoiced = sum(row_int(row, "amount_cents") for row in invoices if row["status"] != "void")
+    paid = sum(row_int(row, "paid_cents") for row in invoices if row["status"] != "void")
+    overdue_invoices = [
+        row
+        for row in invoices
+        if row["status"] in {"issued", "part_paid", "overdue"}
+        and v.parse_date(row["due_date"], "due_date") < as_of
+        and row_int(row, "paid_cents") < row_int(row, "amount_cents")
+    ]
+    findings = session.fetchall(
+        "SELECT severity, status FROM audit_findings WHERE buyer_id = ?", (buyer_id,)
+    )
+    open_findings = [f for f in findings if f["status"] != "closed"]
+    critical_open = [f for f in open_findings if f["severity"] == "critical"]
+    return {
+        "buyer": buyer["code"],
+        "status": buyer["status"],
+        "orders": len(orders),
+        "open_orders": len(open_orders),
+        "late_open_orders": [o["code"] for o in late_open],
+        "order_value_cents": order_value,
+        "invoiced_cents": invoiced,
+        "paid_cents": paid,
+        "outstanding_cents": invoiced - paid,
+        "overdue_invoices": len(overdue_invoices),
+        "open_findings": len(open_findings),
+        "critical_open_findings": len(critical_open),
+        "verdict": "attention" if late_open or overdue_invoices or critical_open else "healthy",
+    }

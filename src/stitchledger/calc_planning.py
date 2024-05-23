@@ -6,23 +6,16 @@ import math
 from decimal import ROUND_CEILING, Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, Values, d, grouped, i, pct
+from stitchledger.engine import Calc, Values, d, grouped, i, pct, positive, positive_int
 from stitchledger.errors import unusable
 
 C = grouped("planning")
 
 
-def _positive(values: Values, name: str) -> Decimal:
-    value = d(values, name)
-    if value <= 0:
-        raise unusable("out_of_range", f"{name} must be positive", field=name)
-    return value
-
-
 def capacity_load(values: Values) -> dict[str, object]:
     """Booked standard minutes against available line minutes."""
     booked = d(values, "booked_minutes")
-    available = _positive(values, "available_minutes")
+    available = positive(values, "available_minutes")
     load = pct(booked, available)
     return {
         "load_pct": load,
@@ -34,9 +27,9 @@ def capacity_load(values: Values) -> dict[str, object]:
 def production_days(values: Values) -> dict[str, object]:
     """Working days to sew an order on one line at planned efficiency."""
     qty = Decimal(i(values, "quantity"))
-    smv = _positive(values, "smv_minutes")
+    smv = positive(values, "smv_minutes")
     operators = Decimal(i(values, "operators"))
-    minutes = _positive(values, "shift_minutes")
+    minutes = positive(values, "shift_minutes")
     efficiency = Decimal(i(values, "efficiency_bp")) / 10_000
     if operators <= 0 or efficiency <= 0:
         raise unusable("out_of_range", "operators and efficiency must be positive")
@@ -71,9 +64,7 @@ def lead_time(values: Values) -> dict[str, object]:
 def carton_count(values: Values) -> dict[str, object]:
     """Cartons and gross weight."""
     qty = i(values, "quantity")
-    per_carton = i(values, "pieces_per_carton")
-    if per_carton <= 0:
-        raise unusable("out_of_range", "pieces_per_carton must be positive")
+    per_carton = positive_int(values, "pieces_per_carton")
     cartons = -(-qty // per_carton)
     return {
         "cartons": cartons,
@@ -84,12 +75,12 @@ def carton_count(values: Values) -> dict[str, object]:
 
 def carton_volume(values: Values) -> dict[str, object]:
     """Cubic metres and volumetric weight for a carton consignment."""
-    length = _positive(values, "length_cm")
-    width = _positive(values, "width_cm")
-    height = _positive(values, "height_cm")
+    length = positive(values, "length_cm")
+    width = positive(values, "width_cm")
+    height = positive(values, "height_cm")
     cartons = Decimal(i(values, "cartons"))
     cbm_each = length * width * height / Decimal(1_000_000)
-    divisor = _positive(values, "volumetric_divisor")
+    divisor = positive(values, "volumetric_divisor")
     volumetric_kg = length * width * height / divisor * cartons
     actual_kg = d(values, "actual_weight_kg")
     return {
@@ -103,7 +94,7 @@ def carton_volume(values: Values) -> dict[str, object]:
 def container_fill(values: Values) -> dict[str, object]:
     """Containers and fill rate."""
     cbm = d(values, "total_cbm")
-    capacity = _positive(values, "container_cbm")
+    capacity = positive(values, "container_cbm")
     containers = (cbm / capacity).to_integral_value(rounding=ROUND_CEILING)
     return {
         "containers": int(containers),
@@ -160,7 +151,7 @@ def eoq(values: Values) -> dict[str, object]:
 
 def learning_curve(values: Values) -> dict[str, object]:
     """Unit time after cumulative output doubles at a learning rate."""
-    first = _positive(values, "first_unit_minutes")
+    first = positive(values, "first_unit_minutes")
     units = i(values, "cumulative_units")
     rate = float(d(values, "learning_rate_pct")) / 100
     if units <= 0 or not 0 < rate <= 1:
@@ -205,7 +196,7 @@ def forecast(values: Values) -> dict[str, object]:
 def seasonality(values: Values) -> dict[str, object]:
     """Seasonal demand index."""
     month = d(values, "month_demand")
-    average = _positive(values, "average_month_demand")
+    average = positive(values, "average_month_demand")
     index = month / average
     return {
         "seasonality_index": v.quantize(index, "0.0001"),
@@ -231,9 +222,7 @@ def slack(values: Values) -> dict[str, object]:
 
 def size_curve_check(values: Values) -> dict[str, object]:
     """Compare an ordered size mix against the planned curve shares."""
-    total = Decimal(i(values, "total_pieces"))
-    if total <= 0:
-        raise unusable("out_of_range", "total_pieces must be positive")
+    total = Decimal(positive_int(values, "total_pieces"))
     rows = []
     for label in ("s", "m", "l"):
         ordered = Decimal(i(values, f"ordered_{label}"))
@@ -248,6 +237,194 @@ def size_curve_check(values: Values) -> dict[str, object]:
             }
         )
     return {"rows": rows, "total_pieces": int(total)}
+
+
+def operators_for_date(values: Values) -> dict[str, object]:
+    """Operators needed to finish a quantity in the working days left."""
+    quantity = Decimal(i(values, "quantity"))
+    smv = positive(values, "smv_minutes")
+    days = i(values, "working_days")
+    minutes = positive(values, "shift_minutes")
+    efficiency = Decimal(i(values, "efficiency_bp")) / 10000
+    if days <= 0 or efficiency <= 0:
+        raise unusable("out_of_range", "working_days and efficiency must be positive")
+    required_minutes = quantity * smv / efficiency
+    per_operator = minutes * days
+    operators = math.ceil(required_minutes / per_operator)
+    return {
+        "required_minutes": v.quantize(required_minutes, "0.01"),
+        "minutes_per_operator": v.quantize(per_operator, "0.01"),
+        "operators_required": operators,
+        "utilisation_pct": pct(required_minutes, per_operator * operators),
+    }
+
+
+def critical_path(values: Values) -> dict[str, object]:
+    """Longest chain through fabric, cutting, sewing and finishing days."""
+    fabric = i(values, "fabric_days")
+    trims = i(values, "trim_days")
+    cutting = i(values, "cutting_days")
+    sewing = i(values, "sewing_days")
+    finishing = i(values, "finishing_days")
+    buffer_days = i(values, "buffer_days")
+    material = max(fabric, trims)
+    total = material + cutting + sewing + finishing + buffer_days
+    return {
+        "material_days": material,
+        "critical_material": "fabric" if fabric >= trims else "trims",
+        "production_days": cutting + sewing + finishing,
+        "total_lead_days": total,
+        "buffer_pct": pct(Decimal(buffer_days), Decimal(total)) if total else Decimal(0),
+    }
+
+
+def carton_weight(values: Values) -> dict[str, object]:
+    """Gross carton weight against a buyer limit, pieces to remove if over."""
+    pieces = i(values, "pieces")
+    garment_kg = positive(values, "garment_weight_kg")
+    packaging_kg = d(values, "packaging_weight_kg")
+    limit_kg = positive(values, "limit_kg")
+    gross = garment_kg * pieces + packaging_kg
+    excess = gross - limit_kg
+    remove = math.ceil(excess / garment_kg) if excess > 0 else 0
+    return {
+        "gross_weight_kg": v.quantize(gross, "0.001"),
+        "limit_kg": v.quantize(limit_kg, "0.001"),
+        "excess_kg": v.quantize(max(excess, Decimal(0)), "0.001"),
+        "pieces_to_remove": remove,
+        "max_pieces": pieces - remove,
+        "verdict": "pass" if excess <= 0 else "overweight",
+    }
+
+
+def ramp_up_output(values: Values) -> dict[str, object]:
+    """Total output while a line ramps linearly to target daily rate.
+
+    New styles do not start at full pitch: output climbs in equal
+    daily steps from the first-day rate to target, so the ramp total
+    is the trapezoid under that line and the shortfall against
+    target-from-day-one is what the ship date must absorb.
+    """
+    start = i(values, "start_daily_pieces")
+    target = i(values, "target_daily_pieces")
+    days = i(values, "ramp_days")
+    if days <= 0 or target <= 0:
+        raise unusable("out_of_range", "ramp_days and target_daily_pieces must be positive")
+    if start > target:
+        raise unusable(
+            "out_of_range",
+            "start_daily_pieces cannot exceed target_daily_pieces",
+            field="start_daily_pieces",
+        )
+    total = Decimal(days) * (Decimal(start) + Decimal(target)) / 2
+    full = Decimal(days * target)
+    return {
+        "ramp_total_pieces": v.quantize(total, "0.01"),
+        "average_daily_pieces": v.quantize(total / days, "0.01"),
+        "full_rate_total_pieces": int(full),
+        "shortfall_pieces": v.quantize(full - total, "0.01"),
+        "daily_step_pieces": v.quantize(Decimal(target - start) / Decimal(days - 1), "0.01")
+        if days > 1
+        else Decimal(0),
+    }
+
+
+def bottleneck_relief(values: Values) -> dict[str, object]:
+    """Output gained when the bottleneck cycle drops to the next station.
+
+    Line output is set by the slowest station cycle; relieving it
+    only helps until the second-slowest station binds, so the gain
+    is capped at that next cycle rather than promised in full.
+    """
+    bottleneck = positive(values, "bottleneck_cycle_minutes")
+    next_cycle = positive(values, "next_cycle_minutes")
+    shift = positive(values, "shift_minutes")
+    if next_cycle > bottleneck:
+        raise unusable(
+            "out_of_range",
+            "next_cycle_minutes cannot exceed the bottleneck cycle",
+            field="next_cycle_minutes",
+        )
+    current = shift / bottleneck
+    relieved = shift / next_cycle
+    return {
+        "current_pieces_per_shift": v.quantize(current, "0.01"),
+        "relieved_pieces_per_shift": v.quantize(relieved, "0.01"),
+        "gain_pieces": v.quantize(relieved - current, "0.01"),
+        "gain_pct": pct(relieved - current, current),
+        "new_bottleneck_cycle_minutes": v.quantize(next_cycle, "0.0001"),
+    }
+
+
+def shipment_consolidation(values: Values) -> dict[str, object]:
+    """Handling saving from consolidating orders into full containers.
+
+    Shipping each order separately pays the per-shipment handling
+    charge every time; pooling cartons into containers pays it per
+    container. The saving is exact only if cartons truly pool, so
+    container count rounds up on the pooled total.
+    """
+    orders = i(values, "orders")
+    cartons_each = i(values, "cartons_per_order")
+    per_container = i(values, "cartons_per_container")
+    handling = Decimal(i(values, "handling_cents_per_shipment"))
+    if orders <= 0 or cartons_each <= 0 or per_container <= 0:
+        raise unusable(
+            "out_of_range", "orders, cartons_per_order and cartons_per_container must be positive"
+        )
+    total_cartons = orders * cartons_each
+    containers = -(-total_cartons // per_container)
+    separate_cost = Decimal(orders) * handling
+    consolidated_cost = Decimal(containers) * handling
+    return {
+        "total_cartons": total_cartons,
+        "separate_shipments": orders,
+        "consolidated_containers": containers,
+        "separate_handling_cents": int(separate_cost),
+        "consolidated_handling_cents": int(consolidated_cost),
+        "saving_cents": int(separate_cost - consolidated_cost),
+        "last_container_fill_pct": pct(
+            Decimal(total_cartons - (containers - 1) * per_container), Decimal(per_container)
+        ),
+    }
+
+
+def container_cartons(values: Values) -> dict[str, object]:
+    """Whole cartons that fit a container at a usable-volume share."""
+    carton = positive(values, "carton_cbm")
+    container = positive(values, "container_cbm")
+    utilisation = Decimal(i(values, "utilisation_bp")) / 10_000
+    if not 0 < utilisation <= 1:
+        raise unusable(
+            "out_of_range", "utilisation_bp must be within 1..10000", field="utilisation_bp"
+        )
+    usable = container * utilisation
+    cartons = int((usable / carton).to_integral_value(rounding="ROUND_FLOOR"))
+    used = Decimal(cartons) * carton
+    return {
+        "usable_cbm": v.quantize(usable, "0.0001"),
+        "cartons_fit": cartons,
+        "used_cbm": v.quantize(used, "0.0001"),
+        "fill_pct": pct(used, container),
+        "verdict": "fits" if cartons else "carton_too_large",
+    }
+
+
+def tna_buffer(values: Values) -> dict[str, object]:
+    """Buffered TNA duration against the days actually available."""
+    remaining = Decimal(positive_int(values, "remaining_task_days"))
+    available = Decimal(i(values, "available_days"))
+    buffer_bp = Decimal(i(values, "buffer_bp")) / 10_000
+    if available < 0 or buffer_bp < 0:
+        raise unusable("out_of_range", "available days and buffer cannot be negative")
+    buffered = remaining * (1 + buffer_bp)
+    slack = available - buffered
+    return {
+        "buffered_days": v.quantize(buffered),
+        "slack_days": v.quantize(slack),
+        "buffer_days": v.quantize(buffered - remaining),
+        "verdict": "on_track" if slack >= 0 else "late",
+    }
 
 
 PLANNING_CALCS: tuple[Calc, ...] = (
@@ -334,5 +511,63 @@ PLANNING_CALCS: tuple[Calc, ...] = (
             ("planned_l_bp", "bp"),
         ),
         size_curve_check,
+    ),
+    C(
+        "operators-for-date",
+        (
+            ("quantity", "int"),
+            "smv_minutes",
+            ("working_days", "int"),
+            ("shift_minutes", "decimal", "480"),
+            ("efficiency_bp", "bp", "8000"),
+        ),
+        operators_for_date,
+    ),
+    C(
+        "critical-path",
+        (
+            ("fabric_days", "int"),
+            ("trim_days", "int"),
+            ("cutting_days", "int"),
+            ("sewing_days", "int"),
+            ("finishing_days", "int"),
+            ("buffer_days", "int", "0"),
+        ),
+        critical_path,
+    ),
+    C(
+        "carton-weight",
+        (("pieces", "int"), "garment_weight_kg", "packaging_weight_kg", "limit_kg"),
+        carton_weight,
+    ),
+    C(
+        "ramp-up-output",
+        (("start_daily_pieces", "int"), ("target_daily_pieces", "int"), ("ramp_days", "int")),
+        ramp_up_output,
+    ),
+    C(
+        "bottleneck-relief",
+        ("bottleneck_cycle_minutes", "next_cycle_minutes", ("shift_minutes", "decimal", "480")),
+        bottleneck_relief,
+    ),
+    C(
+        "shipment-consolidation",
+        (
+            ("orders", "int"),
+            ("cartons_per_order", "int"),
+            ("cartons_per_container", "int"),
+            ("handling_cents_per_shipment", "money"),
+        ),
+        shipment_consolidation,
+    ),
+    C(
+        "container-cartons",
+        ("carton_cbm", ("container_cbm", "decimal", "67.7"), ("utilisation_bp", "bp", "8500")),
+        container_cartons,
+    ),
+    C(
+        "tna-buffer",
+        (("remaining_task_days", "int"), ("available_days", "int"), ("buffer_bp", "bp", "1000")),
+        tna_buffer,
     ),
 )

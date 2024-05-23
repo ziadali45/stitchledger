@@ -2,27 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import Cli, inspect_roll_ok
-
-
-def reserve(cli: Cli, code: str, metres: str) -> dict:
-    return cli.ok("reservation create", code=code, po_id="PO-1", roll_id="R-1", metres=metres)
-
-
-def open_final(cli: Cli, code: str, lot: int = 1000, aql: str = "2.5") -> dict:
-    return cli.ok(
-        "inspection create", code=code, po_id="PO-1", kind="final", lot_size=str(lot), aql=aql
-    )
-
-
-def close(cli: Cli, code: str, defects: int) -> dict:
-    return cli.ok(
-        "inspection result",
-        key=code,
-        defects_found=str(defects),
-        inspector="Nadia",
-        inspected_date="2026-03-20",
-    )
+from tests.conftest import Cli, close, inspect_roll_ok, open_final, reserve
 
 
 def test_roll_inspection_accepts_with_four_point_score(factory: Cli) -> None:
