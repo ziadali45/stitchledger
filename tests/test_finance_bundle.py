@@ -8,54 +8,7 @@ import os
 import stat
 from pathlib import Path
 
-from tests.conftest import Cli
-
-
-def make_invoice(cli: Cli, code: str = "INV-1", amount: str = "6250.00") -> dict:
-    return cli.ok(
-        "invoice create",
-        code=code,
-        buyer_id="B-01",
-        po_id="PO-1",
-        amount_cents=amount,
-        issued_date="2026-04-05",
-        due_date="2026-05-20",
-    )
-
-
-def pack(cli: Cli, quantity: int = 1000) -> None:
-    cli.ok(
-        "carton create",
-        code="CTN-1",
-        po_id="PO-1",
-        colour="navy",
-        size_mix="S:M:L 1:2:1",
-        quantity=quantity,
-        gross_weight_kg="420",
-    )
-
-
-def accept_final(cli: Cli, code: str = "INS-F") -> None:
-    cli.ok("inspection create", code=code, po_id="PO-1", kind="final", lot_size=1000, aql="2.5")
-    cli.ok(
-        "inspection result",
-        key=code,
-        defects_found=3,
-        inspector="Nadia",
-        inspected_date="2026-03-28",
-    )
-
-
-def ship(cli: Cli, code: str = "SHP-1", quantity: int = 1000) -> dict:
-    return cli.ok(
-        "shipment create-guarded",
-        code=code,
-        po_id="PO-1",
-        ship_date="2026-04-01",
-        method="sea",
-        quantity=quantity,
-        tracking_ref="MSKU-123",
-    )
+from tests.conftest import Cli, accept_final, make_invoice, pack, ship
 
 
 def test_invoice_partial_then_full_payment(factory: Cli) -> None:
@@ -125,7 +78,7 @@ def test_buyer_exposure_open_orders_plus_invoices(factory: Cli) -> None:
 def test_shipment_blocked_without_accepted_final_audit(factory: Cli) -> None:
     pack(factory)
     refused = factory.refused(
-        "shipment create-guarded", code="SHP-1", po_id="PO-1", ship_date="2026-04-01", quantity=1000
+        "shipment create", code="SHP-1", po_id="PO-1", ship_date="2026-04-01", quantity=1000
     )
     assert refused["error"] == "aql_reject"
     assert factory.ok("shipment list")["total"] == 0
@@ -142,7 +95,7 @@ def test_shipment_blocked_by_rejected_final_audit(factory: Cli) -> None:
         inspected_date="2026-03-28",
     )
     refused = factory.refused(
-        "shipment create-guarded", code="SHP-1", po_id="PO-1", ship_date="2026-04-01", quantity=1000
+        "shipment create", code="SHP-1", po_id="PO-1", ship_date="2026-04-01", quantity=1000
     )
     assert refused["error"] == "aql_reject"
     assert refused["details"]["latest_result"] == "reject"
@@ -152,7 +105,7 @@ def test_guarded_shipment_happy_path_and_packed_guard(factory: Cli) -> None:
     pack(factory, 600)
     accept_final(factory)
     too_many = factory.refused(
-        "shipment create-guarded", code="SHP-1", po_id="PO-1", ship_date="2026-04-01", quantity=601
+        "shipment create", code="SHP-1", po_id="PO-1", ship_date="2026-04-01", quantity=601
     )
     assert too_many["error"] == "insufficient_packed"
     assert too_many["details"]["packed"] == 600
@@ -160,7 +113,7 @@ def test_guarded_shipment_happy_path_and_packed_guard(factory: Cli) -> None:
     assert created["status"] == "booked"
     assert created["tracking_ref"] == "MSKU-123"
     again = factory.refused(
-        "shipment create-guarded", code="SHP-2", po_id="PO-1", ship_date="2026-04-02", quantity=1
+        "shipment create", code="SHP-2", po_id="PO-1", ship_date="2026-04-02", quantity=1
     )
     assert again["error"] == "insufficient_packed"
     assert again["details"]["already_shipped"] == 600

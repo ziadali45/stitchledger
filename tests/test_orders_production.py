@@ -2,22 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import Cli
-
-
-def make_bundle(cli: Cli, code: str = "BND-1", quantity: int = 50) -> dict:
-    cli.ok(
-        "cut-plan create",
-        code="CP-1",
-        po_id="PO-1",
-        marker_length_m="6.5",
-        plies=80,
-        efficiency_bp=8200,
-        planned_qty=1000,
-    )
-    return cli.ok(
-        "bundle create", code=code, cut_plan_id="CP-1", colour="navy", size="M", quantity=quantity
-    )
+from tests.conftest import Cli, make_bundle
 
 
 def test_matrix_balanced_for_seeded_order(factory: Cli) -> None:

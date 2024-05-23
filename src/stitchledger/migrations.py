@@ -184,7 +184,69 @@ _V1: tuple[str, ...] = (
     """CREATE INDEX idx_res_roll ON reservations(roll_id, status)""",
 )
 
-MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = ((1, _V1),)
+_V2: tuple[str, ...] = (
+    """CREATE TABLE grade_rules (
+        id INTEGER PRIMARY KEY,
+        style_id INTEGER NOT NULL REFERENCES styles(id),
+        size TEXT NOT NULL, measurement TEXT NOT NULL,
+        base_value TEXT NOT NULL, grade_step TEXT NOT NULL,
+        tolerance TEXT NOT NULL DEFAULT '0',
+        UNIQUE (style_id, size, measurement))""",
+    """CREATE TABLE fabric_tests (
+        id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE,
+        roll_id INTEGER NOT NULL REFERENCES fabric_rolls(id),
+        kind TEXT NOT NULL, result_value TEXT NOT NULL,
+        limit_value TEXT NOT NULL, unit TEXT NOT NULL DEFAULT '%',
+        verdict TEXT NOT NULL DEFAULT 'pending',
+        status TEXT NOT NULL DEFAULT 'open', created_at TEXT NOT NULL)""",
+    """CREATE TABLE remnants (
+        id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE,
+        roll_id INTEGER NOT NULL REFERENCES fabric_rolls(id),
+        metres TEXT NOT NULL, colour TEXT NOT NULL DEFAULT '',
+        shade_lot TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'available', created_at TEXT NOT NULL)""",
+    """CREATE TABLE finishing_entries (
+        id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE,
+        po_id INTEGER NOT NULL REFERENCES purchase_orders(id),
+        process TEXT NOT NULL, quantity INTEGER NOT NULL,
+        defects INTEGER NOT NULL DEFAULT 0, entry_date TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'open', created_at TEXT NOT NULL)""",
+    """CREATE TABLE shipment_cartons (
+        id INTEGER PRIMARY KEY,
+        shipment_id INTEGER NOT NULL REFERENCES shipments(id),
+        carton_id INTEGER NOT NULL REFERENCES cartons(id),
+        UNIQUE (shipment_id, carton_id))""",
+    """CREATE TABLE lc_milestones (
+        id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE,
+        po_id INTEGER NOT NULL REFERENCES purchase_orders(id),
+        name TEXT NOT NULL, pct_bp INTEGER NOT NULL DEFAULT 0,
+        amount_cents INTEGER NOT NULL DEFAULT 0, due_date TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'pending', created_at TEXT NOT NULL)""",
+    """CREATE TABLE capa_actions (
+        id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE,
+        finding_id INTEGER NOT NULL REFERENCES audit_findings(id),
+        action TEXT NOT NULL, owner TEXT NOT NULL DEFAULT '',
+        due_date TEXT NOT NULL, evidence TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'open', created_at TEXT NOT NULL)""",
+    """CREATE TABLE cost_actuals (
+        id INTEGER PRIMARY KEY,
+        po_id INTEGER NOT NULL REFERENCES purchase_orders(id),
+        category TEXT NOT NULL, amount_cents INTEGER NOT NULL,
+        recorded_date TEXT NOT NULL, note TEXT NOT NULL DEFAULT '')""",
+    """CREATE TABLE chemical_restrictions (
+        id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE,
+        substance TEXT NOT NULL, limit_value TEXT NOT NULL,
+        unit TEXT NOT NULL DEFAULT 'mg/kg', applies_to TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'active', created_at TEXT NOT NULL)""",
+    """CREATE INDEX idx_grade_style ON grade_rules(style_id)""",
+    """CREATE INDEX idx_fabric_tests_roll ON fabric_tests(roll_id)""",
+    """CREATE INDEX idx_finishing_po ON finishing_entries(po_id)""",
+    """CREATE INDEX idx_lc_po ON lc_milestones(po_id)""",
+    """CREATE INDEX idx_capa_finding ON capa_actions(finding_id)""",
+    """CREATE INDEX idx_cost_po ON cost_actuals(po_id)""",
+)
+
+MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = ((1, _V1), (2, _V2))
 
 TABLES: frozenset[str] = frozenset(
     {
@@ -212,6 +274,15 @@ TABLES: frozenset[str] = frozenset(
         "certificates",
         "tna_tasks",
         "audit_findings",
+        "grade_rules",
+        "fabric_tests",
+        "remnants",
+        "finishing_entries",
+        "shipment_cartons",
+        "lc_milestones",
+        "capa_actions",
+        "cost_actuals",
+        "chemical_restrictions",
         "audit_log",
         "idempotency_keys",
         "pipeline_runs",

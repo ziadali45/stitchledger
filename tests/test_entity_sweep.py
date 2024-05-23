@@ -20,8 +20,8 @@ def test_every_entity_has_bound_crud_commands() -> None:
             assert f"{spec.name} {verb}" in names, (spec.name, verb)
         if spec.transitions:
             assert f"{spec.name} transition" in names, spec.name
-    # 24 entities x 4 verbs + transitions + core/domain leaves.
-    assert len(names) == 156
+    # 33 entities x 4 verbs + transitions + core/domain leaves.
+    assert len(names) == 262
 
 
 @pytest.mark.parametrize("entity_name", ENTITY_NAMES)
@@ -130,7 +130,7 @@ def test_cli_global_flags_and_usage_errors(cli: Cli) -> None:
     # --version is a global flag; through the helper it lands after --db.
     assert code in {0, 2}
     if code == 0:
-        assert "0.1.0" in text
+        assert "0.2.0" in text
     code, _, stderr = cli.text("buyer", "list", "--bogus-flag")
     assert code == 2
     assert "bogus" in stderr or "unrecognized" in stderr
@@ -158,4 +158,4 @@ def test_calc_param_kinds_money_and_bp(cli: Cli) -> None:
     bad_money = cli.refused(
         "calc run", name="margin", params="price_cents=10.5,cost_cents=100", actor=None, expect=2
     )
-    assert bad_money["exit_code"] if "exit_code" in bad_money else bad_money["error"]
+    assert bad_money["error"] == "bad_integer"

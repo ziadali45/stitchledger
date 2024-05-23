@@ -1,0 +1,89 @@
+"""CSV export outcomes: exact content, quoting, permissions, audit."""
+
+from __future__ import annotations
+
+import csv
+import io
+import stat
+from pathlib import Path
+
+from tests.conftest import Cli
+
+
+def read_csv(path: Path) -> list[dict[str, str]]:
+    return list(csv.DictReader(io.StringIO(path.read_text(encoding="utf-8"))))
+
+
+def test_report_export_exact_csv_and_mode(factory: Cli, tmp_path: Path) -> None:
+    target = tmp_path / "orders.csv"
+    result = factory.ok(
+        "report export", name="orders-by-status", path=str(target), as_of="2026-03-20"
+    )
+    assert result["report"] == "orders-by-status"
+    assert result["rows"] == 1
+    assert result["columns"] == ["status", "orders", "pieces", "value_cents"]
+    assert target.read_bytes() == (
+        b"status,orders,pieces,value_cents\r\nconfirmed,1,1000,625000\r\n"
+    )
+    assert stat.S_IMODE(target.stat().st_mode) == 0o600
+    audit = factory.ok("audit list", entity="export", limit=5)
+    actions = [row["action"] for row in audit["rows"]]
+    assert "report.export" in actions
+
+
+def test_report_export_unknown_report_refused(factory: Cli, tmp_path: Path) -> None:
+    refused = factory.refused(
+        "report export",
+        name="no-such-report",
+        path=str(tmp_path / "x.csv"),
+        as_of="2026-03-20",
+        expect=2,
+    )
+    assert refused["error"] == "unknown_report"
+    assert not (tmp_path / "x.csv").exists()
+
+
+def test_audit_export_oldest_first_and_filtered(factory: Cli, tmp_path: Path) -> None:
+    target = tmp_path / "audit.csv"
+    result = factory.ok("audit export", path=str(target), entity_filter="buyers", limit=50)
+    assert result["columns"] == [
+        "id",
+        "created_at",
+        "actor",
+        "action",
+        "entity",
+        "entity_id",
+        "detail",
+    ]
+    rows = read_csv(target)
+    assert rows
+    assert all(row["entity"] == "buyers" for row in rows)
+    ids = [int(row["id"]) for row in rows]
+    assert ids == sorted(ids)
+    assert stat.S_IMODE(target.stat().st_mode) == 0o600
+
+
+def test_audit_export_quotes_commas_and_quotes(factory: Cli, tmp_path: Path) -> None:
+    backup = tmp_path / 'acme, "best" factory.db'
+    factory.ok("backup create", path=str(backup))
+    target = tmp_path / "audit.csv"
+    factory.ok("audit export", path=str(target), entity_filter="backup", limit=50)
+    rows = read_csv(target)
+    details = [row["detail"] for row in rows if row["action"] == "backup.create"]
+    assert details == [str(backup)]
+    raw = target.read_text(encoding="utf-8")
+    assert '""best""' in raw
+
+
+def test_export_limits_validated(factory: Cli, tmp_path: Path) -> None:
+    report = factory.refused(
+        "report export",
+        name="orders-by-status",
+        path=str(tmp_path / "x.csv"),
+        as_of="2026-03-20",
+        limit=0,
+        expect=2,
+    )
+    assert report["error"] == "out_of_range"
+    audit = factory.refused("audit export", path=str(tmp_path / "y.csv"), limit=0, expect=2)
+    assert audit["error"] == "out_of_range"

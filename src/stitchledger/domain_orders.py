@@ -242,3 +242,71 @@ def late_risk(session: Session, *, as_of: date) -> dict[str, object]:
                 }
             )
     return {"as_of": as_of.isoformat(), "at_risk": len(out), "rows": out}
+
+
+def close_order(
+    session: Session, key: object, *, actor: str, allow_uninvoiced: bool = False
+) -> dict[str, object]:
+    """Close a shipped order only when pieces and money reconcile.
+
+    Shipped pieces must cover the ordered quantity and any invoice
+    balance must be settled. An order with no invoice at all closes
+    only when the caller explicitly allows it (for example CMT work
+    billed outside the system), never by omission.
+    """
+    with session.transaction():
+        po = get_record(session, entity("purchase-order"), key)
+        if po["status"] != "shipped":
+            raise refused(
+                "bad_transition",
+                f"purchase-order cannot move {po['status']} -> closed",
+                **{"from": str(po["status"]), "to": "closed"},
+            )
+        po_id = row_int(po, "id")
+        ordered = row_int(po, "quantity")
+        shipped = session.scalar_int(
+            "SELECT COALESCE(SUM(quantity), 0) AS n FROM shipments"
+            " WHERE po_id = ? AND status != 'cancelled'",
+            (po_id,),
+        )
+        if shipped < ordered:
+            raise refused(
+                "shipment_short",
+                f"shipped {shipped} of {ordered} pieces; order stays open",
+                ordered=ordered,
+                shipped=shipped,
+                short=ordered - shipped,
+            )
+        invoices = session.fetchone(
+            "SELECT COUNT(*) AS invoices,"
+            " COALESCE(SUM(amount_cents - paid_cents), 0) AS outstanding"
+            " FROM invoices WHERE po_id = ? AND status != 'void'",
+            (po_id,),
+        )
+        invoice_count = row_int(invoices, "invoices") if invoices else 0
+        outstanding = row_int(invoices, "outstanding") if invoices else 0
+        if outstanding:
+            raise refused(
+                "invoice_outstanding",
+                f"invoice balance {outstanding} cents is still outstanding",
+                outstanding_cents=outstanding,
+            )
+        if not invoice_count and not allow_uninvoiced:
+            raise refused(
+                "invoice_missing",
+                "order has no invoice; pass --allow-uninvoiced to close anyway",
+                po=str(po["code"]),
+            )
+        session.update(
+            "purchase_orders",
+            po_id,
+            {"status": "closed"},
+            actor=actor,
+            action="purchase-order.close",
+            expect={"status": "shipped"},
+        )
+        result = get_record(session, entity("purchase-order"), po_id)
+        result["shipped_pieces"] = shipped
+        result["invoices"] = invoice_count
+        result["outstanding_cents"] = outstanding
+        return result

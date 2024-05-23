@@ -18,6 +18,10 @@ and local regulatory validation remains the factory's responsibility.
 
 ## Quick start
 
+Requires Python 3.10 or newer on Linux, macOS or Windows (CI tests
+3.10/3.11/3.12 on all three), or Docker: `docker compose up` builds from
+the locked dependencies and stores the database on a named volume.
+
 ```bash
 uv sync --locked
 uv run stitchledger --db factory.db init --actor-name amina --name Amina --factory-name "Example Factory"
@@ -59,6 +63,20 @@ refused reservation or an AQL rejection), `2` unusable input or environment.
   calendars, material lead times, shipment scheduling and late-risk flags.
 - **Compliance** — chemical-restriction checks, fibre-composition labelling,
   country-of-origin rules and audit-certificate expiry tracking.
+- **Suppliers and stock value** — supplier scorecards ranked by roll
+  rejection and lab-test record; fabric, trim and remnant inventory
+  valued at BOM cost with unpriced metres named, never valued at zero;
+  committed fabric value per order as a share of order value.
+  Shade-lot continuity risk flags lots too small or too old for
+  the next lay; a tech-pack check names missing BOM, bulletin,
+  grading or target-cost gaps before cutting starts.
+- **Shipment paper** — packing-list linking, a documents check naming
+  every missing piece (cartons, final audit, invoice, LC claim,
+  tracking), buyer concentration over the open order book, cash
+  forecasting by week, and audited CSV export of any insight report.
+  Cross-entity `search` finds records by code or name; validated
+  settings (four-point limit, default AQL, overhead, certificate
+  warning window) are wired into the commands that use them.
 
 ## Health checks and observability
 
@@ -89,6 +107,10 @@ without double-applying, and a conflicting reuse is refused.
   unreserved metres on that roll or lot; check `report fabric-position`.
 - `aql_reject` (exit 1): the inspection lot exceeded its accept number;
   the shipment cannot be released until re-inspection passes.
+- `guarded_field` / `guarded_transition` (exit 2/1): the field or status
+  is owned by a domain command (inspection result, invoice payment,
+  fabric-test verdict, LC claim); generic update refuses it — use the
+  named domain command so its invariant checks run.
 - Database locked: another process holds the write lock; Stitchledger uses
   `BEGIN IMMEDIATE` transactions, so retry once the other command finishes.
 

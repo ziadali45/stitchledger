@@ -164,3 +164,11 @@ def escape_like(text: str) -> str:
 
 def quantize(value: Decimal, places: str = "0.01") -> Decimal:
     return value.quantize(Decimal(places))
+
+
+def percent_text(part: int, whole: int, *, zero: str = "0.00") -> str:
+    """Exact percentage text for integer counts; zero denominator is
+    the caller's declared answer, never a silent division error."""
+    if whole <= 0:
+        return zero
+    return str(quantize(Decimal(part * 100) / Decimal(whole)))

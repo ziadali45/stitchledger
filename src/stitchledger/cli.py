@@ -10,10 +10,10 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import sqlite3
 import sys
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
-from decimal import Decimal
 from typing import Protocol
 
 from stitchledger import __version__
@@ -21,9 +21,9 @@ from stitchledger.config import Settings
 from stitchledger.errors import StitchError, refused, unusable
 from stitchledger.observability import configure_logging, get_logger, init_sentry, record_command
 from stitchledger.records import require_actor
+from stitchledger.render import Payload, emit, jsonable
 from stitchledger.store import Session, now_iso
 
-Payload = dict[str, object]
 Handler = Callable[["Context", dict[str, object]], "Payload | tuple[Payload, int]"]
 
 
@@ -54,6 +54,11 @@ def opt(name: str, default: str = "") -> Arg:
 def num(name: str, default: int | None = None) -> Arg:
     """Integer argument row; no default means required."""
     return Arg(name, kind="int", required=default is None, default=default)
+
+
+def opt_num(name: str) -> Arg:
+    """Optional integer argument; None means the caller applies its default."""
+    return Arg(name, kind="int", required=False, default=None)
 
 
 @dataclass(frozen=True)
@@ -283,45 +288,6 @@ def _release_idempotent(ctx: Context, key: str) -> None:
         session.execute("DELETE FROM idempotency_keys WHERE key = ? AND outcome_json = ''", (key,))
 
 
-def render_text(payload: Payload) -> str:
-    lines: list[str] = []
-    rows = payload.get("rows")
-    for key, value in payload.items():
-        if key == "rows":
-            continue
-        if isinstance(value, (dict, list)):
-            lines.append(f"{key}: {json.dumps(value, default=str)}")
-        else:
-            lines.append(f"{key}: {value}")
-    if isinstance(rows, list):
-        for row in rows:
-            if isinstance(row, dict):
-                lines.append("  ".join(f"{k}={v}" for k, v in row.items()))
-            else:
-                lines.append(str(row))
-    return "\n".join(lines)
-
-
-def _emit(settings: Settings, payload: Payload, *, error: bool = False) -> None:
-    stream = sys.stderr if error else sys.stdout
-    if settings.json_output:
-        print(json.dumps(payload, default=str, indent=2, sort_keys=True), file=stream)
-    elif "metrics_text" in payload and not error:
-        print(str(payload["metrics_text"]), end="", file=stream)
-    else:
-        print(render_text(payload), file=stream)
-
-
-def _jsonable(value: object) -> object:
-    if isinstance(value, Decimal):
-        return str(value)
-    if isinstance(value, dict):
-        return {str(k): _jsonable(v) for k, v in value.items()}
-    if isinstance(value, (list, tuple)):
-        return [_jsonable(item) for item in value]
-    return value
-
-
 _PARSER_CACHE: dict[int, argparse.ArgumentParser] = {}
 
 
@@ -360,7 +326,7 @@ def dispatch(commands: Sequence[Command], argv: Sequence[str]) -> int:
             replay = _idempotent(ctx, command, values, key)
             if replay is not None:
                 payload, code = replay if isinstance(replay, tuple) else (replay, 0)
-                _emit(settings, payload)
+                emit(settings, payload)
                 record_command("replay")
                 return code
         try:
@@ -370,19 +336,29 @@ def dispatch(commands: Sequence[Command], argv: Sequence[str]) -> int:
                 _release_idempotent(ctx, key)
             raise
         payload, code = result if isinstance(result, tuple) else (result, 0)
-        payload = {str(k): _jsonable(v) for k, v in payload.items()}
+        payload = {str(k): jsonable(v) for k, v in payload.items()}
         if key and command.mutation and code == 0:
             _complete_idempotent(ctx, key, payload)
         elif key and command.mutation:
             _release_idempotent(ctx, key)
-        _emit(settings, payload)
+        emit(settings, payload)
         record_command("ok" if code == 0 else "negative")
         get_logger().info("command", command=command.name, outcome=code)
         return code
     except StitchError as exc:
-        _emit(settings, exc.payload(), error=True)
+        emit(settings, exc.payload(), error=True)
         record_command("refused")
         return exc.exit_code
+    except sqlite3.Error as exc:
+        # Locked/corrupt/missing-table databases are an unusable
+        # environment, not a crash: stable code, envelope, exit 2.
+        emit(settings, unusable("db_error", f"database error: {exc}").payload(), error=True)
+        record_command("refused")
+        return 2
+    except OSError as exc:
+        emit(settings, unusable("io_error", f"file error: {exc}").payload(), error=True)
+        record_command("refused")
+        return 2
     except BrokenPipeError:
         return 0
     finally:
@@ -397,14 +373,20 @@ def all_commands() -> list[Command]:
     global _ALL_COMMANDS
     if _ALL_COMMANDS is not None:
         return _ALL_COMMANDS
+    from stitchledger.commands_analytics import analytics_commands
     from stitchledger.commands_core import core_commands
     from stitchledger.commands_domain import domain_commands
     from stitchledger.commands_entities import entity_commands
+    from stitchledger.commands_ops import ops_commands
+    from stitchledger.commands_planning import planning_commands
 
     registry = Registry()
     registry.extend(core_commands())
     registry.extend(entity_commands())
     registry.extend(domain_commands())
+    registry.extend(ops_commands())
+    registry.extend(planning_commands())
+    registry.extend(analytics_commands())
     names = [command.name for command in registry.commands]
     if len(names) != len(set(names)):
         raise unusable("duplicate_command", "command table has duplicate paths")

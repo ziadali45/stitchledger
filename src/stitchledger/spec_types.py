@@ -95,9 +95,15 @@ class Field:
 
     @classmethod
     def decimal(
-        cls, name: str, *, required: bool = True, default: object = None, high: str = "1000000"
+        cls,
+        name: str,
+        *,
+        required: bool = True,
+        default: object = None,
+        low: str = "0",
+        high: str = "1000000",
     ) -> Field:
-        return cls(name, "decimal", required=required, default=default, high=high)
+        return cls(name, "decimal", required=required, default=default, low=low, high=high)
 
     @classmethod
     def day(cls, name: str, *, required: bool = True, default: object = None) -> Field:
@@ -117,6 +123,12 @@ class Entity:
     status_field: str = "status"
     create_permission: str = "write"
     has_created_at: bool = True
+    # Fields owned by a domain command (derived verdicts, paid amounts,
+    # inspected metres): generic create/update never accepts them.
+    guarded_fields: tuple[str, ...] = ()
+    # Status targets owned by a domain command (pay, inspect, issue):
+    # generic transition never offers them.
+    guarded_transitions: tuple[str, ...] = ()
 
     @property
     def field_names(self) -> tuple[str, ...]:

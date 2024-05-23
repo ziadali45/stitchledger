@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from tests.conftest import Cli, inspect_roll_ok
+from tests.conftest import Cli, accept_final, inspect_roll_ok, pack, reserve
 
 
 def test_cut_plan_lifecycle_and_bundle_short(factory: Cli) -> None:
@@ -20,7 +20,15 @@ def test_cut_plan_lifecycle_and_bundle_short(factory: Cli) -> None:
     )
     assert plan["status"] == "planned"
     assert plan["efficiency_bp"] == 8200
-    factory.ok("cut-plan transition", key="CP-1", to="cutting")
+    short = factory.refused("cut-plan start", key="CP-1")
+    assert short["error"] == "lay_fabric_short"
+    assert short["details"]["shortfall_m"] == "520.00"
+    inspect_roll_ok(factory)
+    reserve(factory, "RES-1", "520")
+    started = factory.ok("cut-plan start", key="CP-1")
+    assert started["status"] == "cutting"
+    assert started["fabric_demand_m"] == "520.00"
+    assert started["committed_m"] == "520"
     factory.ok(
         "bundle create", code="BND-1", cut_plan_id="CP-1", colour="navy", size="M", quantity=40
     )
@@ -36,6 +44,19 @@ def test_cut_plan_lifecycle_and_bundle_short(factory: Cli) -> None:
 
 
 def test_shipment_and_carton_transition_guards(factory: Cli) -> None:
+    # Shipment create is the guarded release path: no accepted final audit
+    # and nothing packed means refusal, not a booked shipment.
+    blocked = factory.refused(
+        "shipment create",
+        code="SHP-1",
+        po_id="PO-1",
+        ship_date="2026-04-01",
+        method="air",
+        quantity=10,
+    )
+    assert blocked["error"] == "aql_reject"
+    pack(factory, 10)
+    accept_final(factory)
     factory.ok(
         "shipment create",
         code="SHP-1",
@@ -44,7 +65,6 @@ def test_shipment_and_carton_transition_guards(factory: Cli) -> None:
         method="air",
         quantity=10,
     )
-    # Generic create is the record path; guarded create is the release path.
     skip = factory.refused("shipment transition", key="SHP-1", to="delivered")
     assert skip["error"] == "bad_transition"
     for target in ("loaded", "in_transit", "delivered"):
@@ -164,10 +184,17 @@ def test_reservation_expiry_transition(factory: Cli) -> None:
     assert expired["status"] == "expired"
     refused = factory.refused("reservation issue", key="RSV-1")
     assert refused["error"] == "bad_transition"
-    # Generic transition does not recompute roll position; domain release does.
+    # Expiry resyncs the roll in the same transaction: status returns to
+    # inspected (not stale reserved) and the metres can be re-reserved.
     position = factory.ok("fabric-roll position", key="R-1")
+    assert position["status"] == "inspected"
     assert position["held_m"] == "0"
     assert position["free_m"] == "1500"
+    again = factory.ok(
+        "reservation create", code="RSV-2", po_id="PO-1", roll_id="R-1", metres="1500"
+    )
+    assert again["status"] == "held"
+    assert factory.ok("fabric-roll position", key="R-1")["status"] == "reserved"
 
 
 def test_invoice_overdue_transition_and_ageing(factory: Cli) -> None:

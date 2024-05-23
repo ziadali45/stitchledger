@@ -19,7 +19,7 @@ def open_inspection(session: Session, raw: dict[str, object], *, actor: str) -> 
     inspector cannot shrink the sample to pass a lot.
     """
     lot_size = v.positive_int(raw.get("lot_size"), "lot_size")
-    aql = str(raw.pop("aql", "2.5") or "2.5")
+    aql = str(raw.pop("aql", "") or session.get_setting("aql_default") or "2.5")
     plan = aql_plan(lot_size, aql)
     raw = {
         **raw,
@@ -30,7 +30,7 @@ def open_inspection(session: Session, raw: dict[str, object], *, actor: str) -> 
         "status": "open",
     }
     with session.transaction():
-        record = create_record(session, entity("inspection"), raw, actor=actor)
+        record = create_record(session, entity("inspection"), raw, actor=actor, internal=True)
         record["plan"] = plan
         return record
 
