@@ -288,16 +288,18 @@ def _release_idempotent(ctx: Context, key: str) -> None:
         session.execute("DELETE FROM idempotency_keys WHERE key = ? AND outcome_json = ''", (key,))
 
 
-_PARSER_CACHE: dict[int, argparse.ArgumentParser] = {}
+_PARSER_CACHE: dict[tuple[Command, ...], argparse.ArgumentParser] = {}
 
 
 def dispatch(commands: Sequence[Command], argv: Sequence[str]) -> int:
-    # Building 150+ argparse subparsers per invocation dominates runtime;
-    # the command table is immutable for a process, so cache its parser.
-    parser = _PARSER_CACHE.get(id(commands))
+    # Building 250+ argparse subparsers per invocation dominates runtime;
+    # cache by the immutable command table itself, never by object id
+    # (a freed list's id can be reused by a different table).
+    key = tuple(commands)
+    parser = _PARSER_CACHE.get(key)
     if parser is None:
         parser = build_parser(commands)
-        _PARSER_CACHE[id(commands)] = parser
+        _PARSER_CACHE[key] = parser
     try:
         args = parser.parse_args(list(argv))
     except SystemExit as exc:
