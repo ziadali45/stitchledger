@@ -295,11 +295,11 @@ def dispatch(commands: Sequence[Command], argv: Sequence[str]) -> int:
     # Building 250+ argparse subparsers per invocation dominates runtime;
     # cache by the immutable command table itself, never by object id
     # (a freed list's id can be reused by a different table).
-    key = tuple(commands)
-    parser = _PARSER_CACHE.get(key)
+    table_key = tuple(commands)
+    parser = _PARSER_CACHE.get(table_key)
     if parser is None:
         parser = build_parser(commands)
-        _PARSER_CACHE[key] = parser
+        _PARSER_CACHE[table_key] = parser
     try:
         args = parser.parse_args(list(argv))
     except SystemExit as exc:
