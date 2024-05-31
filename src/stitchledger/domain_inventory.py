@@ -11,6 +11,7 @@ fabric already held or issued against it, as a share of order value.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from decimal import Decimal
 
 from stitchledger import validate as v
@@ -27,6 +28,13 @@ def _fabric_prices(session: Session) -> dict[str, int]:
     return {str(row["item_code"]): row_int(row, "price") for row in rows}
 
 
+@dataclass
+class _StatusBucket:
+    rolls: int = 0
+    metres: Decimal = Decimal(0)
+    value_cents: int = 0
+
+
 def _metres_value(metres: Decimal, price_cents: int) -> int:
     return int(v.quantize(metres * Decimal(price_cents), "1"))
 
@@ -38,23 +46,23 @@ def inventory_value(session: Session) -> dict[str, object]:
         "SELECT fabric_code, status, length_m FROM fabric_rolls"
         " WHERE status != 'rejected' ORDER BY fabric_code, status"
     )
-    by_status: dict[str, dict[str, object]] = {}
+    by_status: dict[str, _StatusBucket] = {}
     fabric_value = 0
     unpriced_metres = Decimal(0)
     unpriced_codes: set[str] = set()
     for roll in rolls:
         metres = row_decimal(roll, "length_m")
         status = str(roll["status"])
-        bucket = by_status.setdefault(status, {"rolls": 0, "metres": Decimal(0), "value_cents": 0})
-        bucket["rolls"] = int(str(bucket["rolls"])) + 1
-        bucket["metres"] = Decimal(str(bucket["metres"])) + metres
+        bucket = by_status.setdefault(status, _StatusBucket())
+        bucket.rolls += 1
+        bucket.metres += metres
         price = prices.get(str(roll["fabric_code"]))
         if price is None:
             unpriced_metres += metres
             unpriced_codes.add(str(roll["fabric_code"]))
         else:
             value = _metres_value(metres, price)
-            bucket["value_cents"] = int(str(bucket["value_cents"])) + value
+            bucket.value_cents += value
             fabric_value += value
     trim_row = session.fetchone(
         "SELECT COALESCE(SUM(quantity * unit_cost_cents), 0) AS value,"
@@ -80,9 +88,9 @@ def inventory_value(session: Session) -> dict[str, object]:
     status_rows = [
         {
             "status": status,
-            "rolls": bucket["rolls"],
-            "metres": str(v.quantize(Decimal(str(bucket["metres"])), "0.01")),
-            "value_cents": bucket["value_cents"],
+            "rolls": bucket.rolls,
+            "metres": str(v.quantize(bucket.metres, "0.01")),
+            "value_cents": bucket.value_cents,
         }
         for status, bucket in sorted(by_status.items())
     ]
