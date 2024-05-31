@@ -11,7 +11,6 @@ from datetime import date, datetime, timezone
 
 from stitchledger import __version__
 from stitchledger import validate as v
-from stitchledger.bundle import write_atomic_0600
 from stitchledger.cli import Arg, Command, Context, bound, num, opt, req
 from stitchledger.commands_data import data_commands
 from stitchledger.engine import list_calcs, run_calc
@@ -337,4 +336,4 @@ def utc_today() -> date:
     return datetime.now(timezone.utc).date()
 
 
-__all__ = ["core_commands", "utc_today", "write_atomic_0600"]
+__all__ = ["core_commands", "utc_today"]
