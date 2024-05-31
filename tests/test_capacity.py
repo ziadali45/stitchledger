@@ -83,3 +83,30 @@ def test_material_requirements_short_then_covered(factory: Cli) -> None:
     rows = {row["item_code"]: row for row in covered["rows"]}
     assert rows["FAB-1"]["committed"] == "1236.0000"
     assert rows["LBL-1"]["available_stock"] == "1000.0000"
+
+
+def test_material_requirements_committed_is_per_fabric(factory: Cli) -> None:
+
+    inspect_roll_ok(factory)
+    reserve(factory, "RSV-1", "1236")
+    factory.ok(
+        "bom-line create",
+        style_id="ST-100",
+        item_kind="fabric",
+        item_code="FAB-2",
+        description="Lining",
+        consumption="0.50",
+        unit="metre",
+        wastage_bp=0,
+        unit_cost_cents="1.00",
+    )
+    result = factory.refused("purchase-order material-requirements", key="PO-1")
+    assert result["verdict"] == "short"
+    by_code = {row["item_code"]: row for row in result["rows"]}
+    assert by_code["FAB-1"]["committed"] == "1236.0000"
+    assert by_code["FAB-1"]["shortage"] == "0.0000"
+    # The FAB-1 reservation must not cover the lining fabric.
+    assert by_code["FAB-2"]["required"] == "500.0000"
+    assert by_code["FAB-2"]["committed"] == "0.0000"
+    assert by_code["FAB-2"]["shortage"] == "500.0000"
+    assert by_code["FAB-2"]["verdict"] == "short"
