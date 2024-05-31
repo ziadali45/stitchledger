@@ -137,6 +137,15 @@ def tna_slack(session: Session, po_id: int, *, as_of: date) -> dict[str, object]
     }
 
 
+def _sum_by(session: Session, sql: str, params: tuple[str | int | None, ...]) -> dict[str, Decimal]:
+    """Exact Decimal totals keyed by code, one query for the whole BOM."""
+    totals: dict[str, Decimal] = {}
+    for row in session.fetchall(sql, params):
+        code = str(row["code"])
+        totals[code] = totals.get(code, Decimal(0)) + row_decimal(row, "amount")
+    return totals
+
+
 def material_requirements(session: Session, po_id: int) -> dict[str, object]:
     """Explode the BOM for one order and net against committed stock."""
     po = get_record(session, entity("purchase-order"), po_id)
@@ -149,6 +158,26 @@ def material_requirements(session: Session, po_id: int) -> dict[str, object]:
     )
     if not bom:
         raise refused("no_bom", "style has no bill of material to explode")
+    # Prefetch committed/available totals for every BOM item in three
+    # queries total; the loop below is arithmetic only, no per-line SQL.
+    committed_fabric = _sum_by(
+        session,
+        "SELECT f.fabric_code AS code, r.metres AS amount FROM reservations r"
+        " JOIN fabric_rolls f ON f.id = r.roll_id"
+        " WHERE r.po_id = ? AND r.status IN ('held', 'issued')",
+        (po_id,),
+    )
+    available_fabric = _sum_by(
+        session,
+        "SELECT fabric_code AS code, inspected_m AS amount FROM fabric_rolls"
+        " WHERE status IN ('inspected', 'reserved')",
+        (),
+    )
+    available_trim = _sum_by(
+        session,
+        "SELECT item_code AS code, quantity AS amount FROM trim_stock WHERE status != 'exhausted'",
+        (),
+    )
     rows: list[dict[str, object]] = []
     shortages = 0
     total_cost = 0
@@ -159,26 +188,12 @@ def material_requirements(session: Session, po_id: int) -> dict[str, object]:
         unit_cost = row_int(line, "unit_cost_cents")
         line_cost = int((required * unit_cost).to_integral_value(rounding=ROUND_HALF_EVEN))
         total_cost += line_cost
-        committed = Decimal(0)
-        available = Decimal(0)
+        item_code = str(line["item_code"])
         if line["item_kind"] == "fabric":
-            reservations = session.fetchall(
-                "SELECT metres FROM reservations WHERE po_id = ? AND status IN ('held', 'issued')",
-                (po_id,),
-            )
-            committed = sum((row_decimal(r, "metres") for r in reservations), Decimal(0))
-            rolls = session.fetchall(
-                "SELECT inspected_m FROM fabric_rolls WHERE fabric_code = ?"
-                " AND status IN ('inspected', 'reserved')",
-                (str(line["item_code"]),),
-            )
-            available = sum((row_decimal(r, "inspected_m") for r in rolls), Decimal(0))
+            committed = committed_fabric.get(item_code, Decimal(0))
+            available = available_fabric.get(item_code, Decimal(0))
         else:
-            stock = session.fetchall(
-                "SELECT quantity FROM trim_stock WHERE item_code = ? AND status != 'exhausted'",
-                (str(line["item_code"]),),
-            )
-            available = Decimal(sum(row_int(r, "quantity") for r in stock))
+            available = available_trim.get(item_code, Decimal(0))
             committed = available
         shortage = max(required - committed, Decimal(0))
         if shortage > 0:
