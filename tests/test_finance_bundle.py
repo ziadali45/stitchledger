@@ -238,3 +238,22 @@ def test_bundle_bad_row_values_refused_per_row(factory: Cli, tmp_path: Path) -> 
     assert len(buyer_refusals) == 1
     assert buyer_refusals[0]["code"] == "bad_code"
     assert fresh.ok("buyer list", actor="root-admin")["total"] == 1
+
+
+def test_bundle_id_conflict_and_bad_id_are_per_row_refusals(factory: Cli, tmp_path: Path) -> None:
+    path = tmp_path / "ids.json"
+    factory.ok("bundle export", path=str(path))
+    data = json.loads(path.read_text(encoding="utf-8"))
+    buyer = dict(data["tables"]["buyers"][0])
+    clash = {**buyer, "code": "B-99"}  # same preserved id as B-01
+    bad = {**buyer, "code": "B-98", "id": -5}
+    data["tables"] = {"buyers": [clash, bad]}
+    restamp(data)
+    path.write_text(json.dumps(data), encoding="utf-8")
+    code, payload, _ = factory.run("bundle import", path=str(path))
+    assert code == 1
+    assert payload["applied"] == 0
+    # The store choke point maps an id clash to integrity_error.
+    assert [row["code"] for row in payload["refusals"]] == ["integrity_error", "bundle_bad_id"]
+    assert factory.refused("buyer show", key="B-99")["error"] == "not_found"
+    assert factory.ok("buyer show", key="B-01")["code"] == "B-01"

@@ -3,7 +3,9 @@
 Exports carry a contract stamp (SHA-256 of the canonical tables payload).
 Imports validate the contract with jsonschema before applying any row,
 refuse privileged-actor rows and caller-supplied audit history, apply each
-row under a savepoint with full field validation, and report per-row
+row under a savepoint with full field validation (row ids are preserved
+so foreign keys survive a restore; a clashing or invalid id is a
+per-row refusal, never a wholesale failure), and report per-row
 refusals as a partial result instead of failing silently or wholesale.
 """
 
@@ -184,8 +186,13 @@ def import_bundle(session: Session, path: Path, *, actor: str) -> tuple[dict[str
             try:
                 with session.transaction():
                     values = coerce(session, entity, raw)
-                    if isinstance(raw_row.get("id"), int):
-                        values = {"id": raw_row["id"], **values}
+                    row_id = raw_row.get("id")
+                    if row_id is not None:
+                        if isinstance(row_id, bool) or not isinstance(row_id, int) or row_id < 1:
+                            raise refused(
+                                "bundle_bad_id", f"row id {row_id!r} is not a positive integer"
+                            )
+                        values = {"id": row_id, **values}
                     if entity.has_created_at:
                         values["created_at"] = str(raw_row.get("created_at") or now_iso())
                     session.insert(
