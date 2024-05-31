@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
 from typing import Protocol
 
 from stitchledger import validate as v
@@ -105,6 +105,21 @@ def ratio(part: Decimal, whole: Decimal, places: str = "0.0001") -> Decimal:
     if whole == 0:
         raise unusable("division_by_zero", "denominator must not be zero")
     return v.quantize(part / whole, places)
+
+
+def bp_frac(values: Values, name: str) -> Decimal:
+    """Basis-point parameter as an exact fraction of one."""
+    return Decimal(i(values, name)) / 10_000
+
+
+def ceil(value: Decimal) -> int:
+    """Smallest whole unit at or above ``value`` (pieces, cents, people)."""
+    return int(value.to_integral_value(rounding=ROUND_CEILING))
+
+
+def floor(value: Decimal) -> int:
+    """Largest whole unit at or below ``value``."""
+    return int(value.to_integral_value(rounding=ROUND_FLOOR))
 
 
 def _convert(param: Param, raw: object) -> Decimal | int | str:
