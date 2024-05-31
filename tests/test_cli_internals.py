@@ -134,3 +134,21 @@ def test_command_dataclass_defaults() -> None:
     assert command.needs_db is True
     assert command.needs_actor is True
     assert command.help == ""
+
+
+def test_parser_cache_keyed_by_command_table(capsys) -> None:  # type: ignore[no-untyped-def]
+    from stitchledger.cli import cmd, dispatch
+
+    first = [
+        cmd("thing run", lambda ctx, values: {"which": "first"}, needs_db=False, needs_actor=False)
+    ]
+    second = [
+        cmd("thing run", lambda ctx, values: {"which": "second"}, needs_db=False, needs_actor=False)
+    ]
+    assert dispatch(first, ["--json", "thing", "run"]) == 0
+    assert '"first"' in capsys.readouterr().out
+    assert dispatch(second, ["--json", "thing", "run"]) == 0
+    assert '"second"' in capsys.readouterr().out
+    # The cached first table still resolves to its own handler.
+    assert dispatch(first, ["--json", "thing", "run"]) == 0
+    assert '"first"' in capsys.readouterr().out
