@@ -1,0 +1,188 @@
+"""Stock, production, inspection and shipment reports.
+
+Declared SQL rows over the shared runner in :mod:`stitchledger.insights`;
+adding a report is adding a row here, not copying a handler.
+"""
+
+from __future__ import annotations
+
+from stitchledger.report_types import R, Report
+
+STOCK_REPORTS: tuple[Report, ...] = (
+    R(
+        "trim-stock-value",
+        "Trim quantity and stock value by item",
+        "SELECT item_code, unit, COUNT(*) AS stock_rows, SUM(quantity) AS quantity,"
+        " SUM(quantity * unit_cost_cents) AS value_cents,"
+        " SUM(CASE WHEN status = 'low' THEN 1 ELSE 0 END) AS low_rows"
+        " FROM trim_stock GROUP BY item_code, unit"
+        " ORDER BY value_cents DESC LIMIT :limit",
+    ),
+    R(
+        "bundles-by-colour-size",
+        "Cut bundles and pieces by colour, size and stage",
+        "SELECT colour, size, stage, COUNT(*) AS bundles, SUM(quantity) AS pieces"
+        " FROM bundles GROUP BY colour, size, stage"
+        " ORDER BY colour, size, stage LIMIT :limit",
+    ),
+    R(
+        "production-by-order",
+        "Produced, defects and defect rate by purchase order",
+        "SELECT po.code AS po, COUNT(pe.id) AS entries,"
+        " COALESCE(SUM(pe.produced), 0) AS produced,"
+        " COALESCE(SUM(pe.defects), 0) AS defects,"
+        " CASE WHEN COALESCE(SUM(pe.produced), 0) > 0"
+        " THEN ROUND(100.0 * SUM(pe.defects) / SUM(pe.produced), 2) ELSE 0 END"
+        " AS defect_rate_pct"
+        " FROM purchase_orders po"
+        " LEFT JOIN production_entries pe ON pe.po_id = po.id"
+        " GROUP BY po.code ORDER BY po.code LIMIT :limit",
+    ),
+    R(
+        "hourly-output-profile",
+        "Produced and defects by hour of shift",
+        "SELECT hour, COUNT(*) AS entries, SUM(produced) AS produced,"
+        " SUM(defects) AS defects,"
+        " ROUND(AVG(operators_present), 2) AS avg_operators_present"
+        " FROM production_entries GROUP BY hour ORDER BY hour LIMIT :limit",
+    ),
+    R(
+        "inspections-by-kind",
+        "Inspection lots, sample and defects by kind and result",
+        "SELECT kind, status, result, COUNT(*) AS lots,"
+        " SUM(sample_size) AS sampled, SUM(defects_found) AS defects"
+        " FROM inspections GROUP BY kind, status, result"
+        " ORDER BY kind, status, result LIMIT :limit",
+    ),
+    R(
+        "rework-by-defect",
+        "Rework orders and pieces by defect code and status",
+        "SELECT defect_code, status, COUNT(*) AS orders, SUM(quantity) AS pieces"
+        " FROM rework_orders GROUP BY defect_code, status"
+        " ORDER BY pieces DESC LIMIT :limit",
+    ),
+    R(
+        "cartons-by-order",
+        "Cartons, pieces and gross weight by purchase order",
+        "SELECT po.code AS po, COUNT(c.id) AS cartons,"
+        " COALESCE(SUM(c.quantity), 0) AS pieces,"
+        " COALESCE(SUM(CAST(c.gross_weight_kg AS REAL)), 0) AS gross_weight_kg,"
+        " SUM(CASE WHEN c.status = 'held' THEN 1 ELSE 0 END) AS held_cartons"
+        " FROM purchase_orders po LEFT JOIN cartons c ON c.po_id = po.id"
+        " GROUP BY po.code ORDER BY po.code LIMIT :limit",
+    ),
+    R(
+        "invoices-by-buyer-status",
+        "Invoiced, paid and outstanding by buyer and status",
+        "SELECT b.code AS buyer, i.status, COUNT(*) AS invoices,"
+        " SUM(i.amount_cents) AS amount_cents, SUM(i.paid_cents) AS paid_cents,"
+        " SUM(i.amount_cents - i.paid_cents) AS outstanding_cents"
+        " FROM invoices i JOIN buyers b ON b.id = i.buyer_id"
+        " GROUP BY b.code, i.status ORDER BY b.code, i.status LIMIT :limit",
+    ),
+    R(
+        "certificates-by-kind",
+        "Certificates by kind and status with earliest expiry",
+        "SELECT kind, status, COUNT(*) AS certificates,"
+        " MIN(expiry_date) AS earliest_expiry,"
+        " SUM(CASE WHEN julianday(expiry_date) - julianday(:as_of) <= 90"
+        " AND status IN ('valid','expiring') THEN 1 ELSE 0 END) AS expiring_90d"
+        " FROM certificates GROUP BY kind, status"
+        " ORDER BY kind, status LIMIT :limit",
+    ),
+    R(
+        "tna-by-owner",
+        "TNA tasks and overdue count by owner and status",
+        "SELECT owner, status, COUNT(*) AS tasks,"
+        " SUM(CASE WHEN status IN ('pending','blocked')"
+        " AND planned_date < :as_of THEN 1 ELSE 0 END) AS overdue_tasks,"
+        " MIN(planned_date) AS earliest_planned"
+        " FROM tna_tasks GROUP BY owner, status"
+        " ORDER BY owner, status LIMIT :limit",
+    ),
+    R(
+        "supplier-rejection",
+        "Rolls passed and rejected by fabric supplier",
+        "SELECT supplier, COUNT(*) AS rolls,"
+        " SUM(CASE WHEN status IN ('inspected','reserved','issued','exhausted')"
+        " THEN 1 ELSE 0 END) AS passed_rolls,"
+        " SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) AS rejected_rolls,"
+        " COALESCE(SUM(points), 0) AS total_points"
+        " FROM fabric_rolls GROUP BY supplier"
+        " ORDER BY rejected_rolls DESC, supplier LIMIT :limit",
+    ),
+    R(
+        "inventory-by-status",
+        "Fabric rolls and metres by status",
+        "SELECT status, COUNT(*) AS rolls,"
+        " COALESCE(SUM(CAST(length_m AS REAL)), 0) AS metres"
+        " FROM fabric_rolls GROUP BY status ORDER BY status LIMIT :limit",
+    ),
+    R(
+        "remnant-stock-by-colour",
+        "Remnants and metres by colour, shade lot and status",
+        "SELECT colour, shade_lot, status, COUNT(*) AS remnants,"
+        " COALESCE(SUM(CAST(metres AS REAL)), 0) AS metres"
+        " FROM remnants GROUP BY colour, shade_lot, status"
+        " ORDER BY colour, shade_lot, status LIMIT :limit",
+    ),
+    R(
+        "lc-by-status",
+        "Letter-of-credit milestones and amount by status",
+        "SELECT status, COUNT(*) AS milestones,"
+        " COALESCE(SUM(amount_cents), 0) AS amount_cents,"
+        " MIN(due_date) AS earliest_due"
+        " FROM lc_milestones GROUP BY status ORDER BY status LIMIT :limit",
+    ),
+    R(
+        "capa-by-status",
+        "CAPA actions by status with overdue count",
+        "SELECT status, COUNT(*) AS actions,"
+        " SUM(CASE WHEN status NOT IN ('done','verified') AND due_date < :as_of"
+        " THEN 1 ELSE 0 END) AS overdue_actions,"
+        " SUM(CASE WHEN evidence = '' THEN 1 ELSE 0 END) AS without_evidence"
+        " FROM capa_actions GROUP BY status ORDER BY status LIMIT :limit",
+    ),
+    R(
+        "finishing-by-process-status",
+        "Finishing entries, quantity and defects by process and status",
+        "SELECT process, status, COUNT(*) AS entries,"
+        " COALESCE(SUM(quantity), 0) AS quantity,"
+        " COALESCE(SUM(defects), 0) AS defects"
+        " FROM finishing_entries GROUP BY process, status"
+        " ORDER BY process, status LIMIT :limit",
+    ),
+    R(
+        "shipment-paper",
+        "Shipments with linked carton pieces, invoices and tracking",
+        "SELECT s.code AS shipment, po.code AS po, s.quantity,"
+        " COALESCE((SELECT SUM(c.quantity) FROM shipment_cartons sc"
+        " JOIN cartons c ON c.id = sc.carton_id WHERE sc.shipment_id = s.id), 0)"
+        " AS linked_pieces,"
+        " (SELECT COUNT(*) FROM invoices i WHERE i.po_id = s.po_id"
+        " AND i.status != 'void') AS invoices,"
+        " CASE WHEN s.tracking_ref = '' THEN 0 ELSE 1 END AS tracking_present"
+        " FROM shipments s JOIN purchase_orders po ON po.id = s.po_id"
+        " ORDER BY s.ship_date, s.code LIMIT :limit",
+    ),
+    R(
+        "grade-rules-by-style",
+        "Grading rules, measurements and sizes by style",
+        "SELECT s.code AS style, COUNT(g.id) AS rules,"
+        " COUNT(DISTINCT g.measurement) AS measurements,"
+        " COUNT(DISTINCT g.size) AS sizes"
+        " FROM styles s LEFT JOIN grade_rules g ON g.style_id = s.id"
+        " GROUP BY s.code ORDER BY s.code LIMIT :limit",
+    ),
+    R(
+        "shade-lots",
+        "Inspected shade lots with rolls, metres and oldest receipt",
+        "SELECT fabric_code, colour, shade_lot, COUNT(*) AS rolls,"
+        " COALESCE(SUM(CAST(inspected_m AS REAL)), 0) AS inspected_m,"
+        " MIN(received_date) AS oldest_received,"
+        " CAST(julianday(:as_of) - julianday(MIN(received_date)) AS INTEGER) AS age_days"
+        " FROM fabric_rolls WHERE status IN ('inspected', 'reserved')"
+        " GROUP BY fabric_code, colour, shade_lot"
+        " ORDER BY fabric_code, colour, shade_lot LIMIT :limit",
+    ),
+)
