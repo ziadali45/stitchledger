@@ -7,6 +7,7 @@ from tests.conftest import (
     accept_final,
     finish,
     inspect_roll_ok,
+    lc_milestone,
     make_invoice,
     pack,
     report,
@@ -30,14 +31,7 @@ def seed(factory: Cli) -> None:
     factory.ok(
         "remnant create", code="REM-1", roll_id="R-1", metres="50", colour="navy", shade_lot="S1"
     )
-    factory.ok(
-        "lc-milestone create",
-        code="LC-1",
-        po_id="PO-1",
-        name="sight",
-        pct_bp=3000,
-        due_date="2026-03-01",
-    )
+    lc_milestone(factory)
     finding_with_capa(factory)
     finish(factory, "FIN-1", "wash", 1000)
     pack(factory)

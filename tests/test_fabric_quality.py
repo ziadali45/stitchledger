@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import Cli, close, inspect_roll_ok, open_final, reserve
+from tests.conftest import Cli, close, cut_plan, inspect_roll_ok, open_final, reserve
 
 
 def test_roll_inspection_accepts_with_four_point_score(factory: Cli) -> None:
@@ -242,14 +242,7 @@ def test_defect_pareto_shares_and_cumulative(factory: Cli) -> None:
 
 
 def test_rework_order_lifecycle(factory: Cli) -> None:
-    factory.ok(
-        "cut-plan create",
-        code="CP-1",
-        po_id="PO-1",
-        marker_length_m="6.5",
-        plies="80",
-        planned_qty="1000",
-    )
+    cut_plan(factory)
     bundle = factory.ok(
         "bundle create", code="BND-1", cut_plan_id="CP-1", colour="navy", size="M", quantity="50"
     )
