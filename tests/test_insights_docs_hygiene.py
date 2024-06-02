@@ -7,7 +7,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from tests.conftest import Cli, inspect_roll_ok, trim_stock
+from tests.conftest import Cli, cut_plan, inspect_roll_ok, trim_stock
 
 from stitchledger.cli import all_commands
 from stitchledger.insights import REPORTS
@@ -20,14 +20,7 @@ def seed_rich(factory: Cli) -> Cli:
     factory.ok("reservation create", code="RSV-1", po_id="PO-1", roll_id="R-1", metres="1236")
     trim_stock(factory, 500)
     factory.ok("trim-stock transition", key="TRM-1", to="low")
-    factory.ok(
-        "cut-plan create",
-        code="CP-1",
-        po_id="PO-1",
-        marker_length_m="6.5",
-        plies=80,
-        planned_qty=1000,
-    )
+    cut_plan(factory)
     bundle = factory.ok(
         "bundle create", code="BND-1", cut_plan_id="CP-1", colour="navy", size="M", quantity=50
     )
