@@ -11,6 +11,7 @@ from tests.conftest import (
     close,
     fabric_roll,
     inspect_roll_ok,
+    lc_milestone,
     make_invoice,
     open_final,
     pack,
@@ -70,14 +71,7 @@ def test_shipment_documents_tracking_lc_and_final_gaps(factory: Cli) -> None:
     )
     factory.ok("shipment link-cartons", key="SHP-1", carton_codes="CTN-1")
     make_invoice(factory)
-    factory.ok(
-        "lc-milestone create",
-        code="LC-1",
-        po_id="PO-1",
-        name="sight",
-        pct_bp=3000,
-        due_date="2026-03-01",
-    )
+    lc_milestone(factory)
     documents = factory.refused("shipment documents", key="SHP-1")
     assert documents["missing"] == ["tracking_missing", "lc_unclaimed"]
     open_final(factory, "INS-2")

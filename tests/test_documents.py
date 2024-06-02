@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import Cli, accept_final, make_invoice, pack, ship
+from tests.conftest import Cli, accept_final, lc_milestone, make_invoice, pack, ship
 
 
 def buyer_order(factory: Cli, buyer: str, code: str, quantity: int) -> None:
@@ -25,14 +25,7 @@ def test_shipment_documents_complete(factory: Cli) -> None:
     ship(factory)
     factory.ok("shipment link-cartons", key="SHP-1", carton_codes="CTN-1")
     make_invoice(factory)
-    factory.ok(
-        "lc-milestone create",
-        code="LC-1",
-        po_id="PO-1",
-        name="sight",
-        pct_bp=10000,
-        due_date="2026-03-01",
-    )
+    lc_milestone(factory, pct_bp=10000)
     factory.ok("lc-milestone transition", key="LC-1", to="due")
     factory.ok("lc-milestone claim", key="LC-1")
     result = factory.ok("shipment documents", key="SHP-1")
