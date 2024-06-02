@@ -61,18 +61,13 @@ def ops_commands() -> list[Command]:
     return [
         query(
             "style grade-chart",
-            adapt(
-                grade_chart,
-                table="styles",
-                fields=("base_size",),
-                negative=lambda r: r["verdict"] == "drift",
-            ),
+            adapt(grade_chart, table="styles", negative=lambda r: r["verdict"] == "drift"),
             (KEY, opt("base_size", "M")),
             help="graded measurement chart with drift verdict",
         ),
         query(
             "style consumption-by-size",
-            adapt(consumption_by_size, table="styles", fields=("base_size", "base_consumption")),
+            adapt(consumption_by_size, table="styles"),
             (KEY, opt("base_size", "M"), req("base_consumption")),
             help="fabric consumption scaled by chest grading",
         ),
@@ -84,7 +79,7 @@ def ops_commands() -> list[Command]:
         ),
         fabric(
             "fabric-test verdict",
-            adapt(close_fabric_test, actor=True),
+            adapt(close_fabric_test),
             (KEY,),
             help="close a fabric test with its derived verdict",
         ),
@@ -98,11 +93,7 @@ def ops_commands() -> list[Command]:
         ),
         query(
             "fabric shade-plan",
-            adapt(
-                shade_allocation,
-                fields=("fabric_code", "colour", "required_m", "allow_mixed_shade"),
-                negative=lambda r: r["verdict"] != "covered",
-            ),
+            adapt(shade_allocation, negative=lambda r: r["verdict"] != "covered"),
             (
                 req("fabric_code"),
                 req("colour"),
@@ -113,13 +104,13 @@ def ops_commands() -> list[Command]:
         ),
         fabric(
             "remnant return",
-            adapt(return_remnant, actor=True, fields=("code", "metres")),
+            adapt(return_remnant),
             (KEY, req("code"), req("metres")),
             help="return cut remnants from an issued roll to stock",
         ),
         query(
             "remnant stock",
-            adapt(remnant_stock, fields=("colour",)),
+            adapt(remnant_stock),
             (opt("colour"),),
             help="available remnant metres by colour and shade lot",
         ),
@@ -145,9 +136,7 @@ def ops_commands() -> list[Command]:
         ),
         query(
             "style line-balance",
-            adapt(
-                line_balance, table="styles", fields=("operators", "shift_minutes", "efficiency_bp")
-            ),
+            adapt(line_balance, table="styles"),
             (KEY, num("operators"), num("shift_minutes", 480), num("efficiency_bp", 10000)),
             help="operator allocation across operations with bottleneck pitch",
         ),
@@ -159,22 +148,13 @@ def ops_commands() -> list[Command]:
         ),
         query(
             "sewing-line skill-gaps",
-            adapt(
-                skill_gaps,
-                table="sewing_lines",
-                fields=("style_id",),
-                negative=lambda r: r["verdict"] != "staffed",
-            ),
+            adapt(skill_gaps, table="sewing_lines", negative=lambda r: r["verdict"] != "staffed"),
             (KEY, req("style_id")),
             help="can active operators staff the style's graded operations",
         ),
         query(
             "sewing-line overtime-plan",
-            adapt(
-                overtime_plan,
-                table="sewing_lines",
-                fields=("style_id", "extra_minutes", "efficiency_bp"),
-            ),
+            adapt(overtime_plan, table="sewing_lines"),
             (KEY, req("style_id"), num("extra_minutes"), num("efficiency_bp", 10000)),
             help="extra pieces from overtime minutes at balanced pitch",
         ),
@@ -189,7 +169,6 @@ def ops_commands() -> list[Command]:
             adapt(
                 carton_ratio_plan,
                 table="purchase_orders",
-                fields=("ratio_spec", "pieces_per_carton"),
                 negative=lambda r: r["verdict"] != "planned",
             ),
             (KEY, req("ratio_spec"), num("pieces_per_carton")),
@@ -197,7 +176,7 @@ def ops_commands() -> list[Command]:
         ),
         write(
             "shipment link-cartons",
-            adapt(link_shipment_cartons, actor=True, fields=("carton_codes",)),
+            adapt(link_shipment_cartons),
             (KEY, req("carton_codes")),
             help="link packed cartons to a shipment packing list",
         ),
@@ -212,10 +191,7 @@ def ops_commands() -> list[Command]:
         query(
             "purchase-order lc-schedule",
             adapt(
-                lc_schedule,
-                table="purchase_orders",
-                date_field="as_of",
-                negative=lambda r: r["verdict"] == "overdue",
+                lc_schedule, table="purchase_orders", negative=lambda r: r["verdict"] == "overdue"
             ),
             (KEY, AS_OF),
             help="LC milestone schedule with overdue derivation",
@@ -250,72 +226,51 @@ def ops_commands() -> list[Command]:
         ),
         query(
             "buyer scorecard",
-            adapt(
-                buyer_scorecard,
-                table="buyers",
-                date_field="as_of",
-                negative=lambda r: r["verdict"] != "healthy",
-            ),
+            adapt(buyer_scorecard, table="buyers", negative=lambda r: r["verdict"] != "healthy"),
             (KEY, AS_OF),
             help="orders, punctuality, payment and findings for a buyer",
         ),
         query(
             "chemical check",
-            adapt(
-                chemical_check,
-                fields=("substance", "result", "unit"),
-                negative=lambda r: r["verdict"] != "pass",
-            ),
+            adapt(chemical_check, negative=lambda r: r["verdict"] != "pass"),
             (req("substance"), req("result"), opt("unit", "mg/kg")),
             help="judge a lab result against the active chemical restriction",
         ),
         query(
             "style composition-label",
             adapt(
-                composition_label,
-                table="styles",
-                fields=("components", "origin", "care"),
-                negative=lambda r: r["verdict"] != "printable",
+                composition_label, table="styles", negative=lambda r: r["verdict"] != "printable"
             ),
             (KEY, req("components"), req("origin"), opt("care")),
             help="validate fibre composition, origin and care symbols",
         ),
         query(
             "audit-finding capa-status",
-            adapt(capa_status, table="audit_findings", date_field="as_of"),
+            adapt(capa_status, table="audit_findings"),
             (KEY, AS_OF),
             help="CAPA progress and closability for one finding",
         ),
         query(
             "capa overdue",
-            adapt(capa_overdue, date_field="as_of", negative=lambda r: r["verdict"] != "clear"),
+            adapt(capa_overdue, negative=lambda r: r["verdict"] != "clear"),
             (AS_OF,),
             help="overdue CAPA actions across findings, worst first",
         ),
         quality(
             "audit-finding close",
-            adapt(close_finding, actor=True),
+            adapt(close_finding),
             (KEY,),
             help="close a finding once every CAPA action is verified",
         ),
         query(
             "planning capacity",
-            adapt(
-                capacity_by_week,
-                fields=("from_date", "weeks", "efficiency_bp", "working_days"),
-                negative=lambda r: r["verdict"] != "within_capacity",
-            ),
+            adapt(capacity_by_week, negative=lambda r: r["verdict"] != "within_capacity"),
             (req("from_date"), num("weeks", 8), num("efficiency_bp", 8000), num("working_days", 5)),
             help="booked SMV load per ship week versus line capacity",
         ),
         query(
             "purchase-order tna-slack",
-            adapt(
-                tna_slack,
-                table="purchase_orders",
-                date_field="as_of",
-                negative=lambda r: r["verdict"] == "late",
-            ),
+            adapt(tna_slack, table="purchase_orders", negative=lambda r: r["verdict"] == "late"),
             (KEY, AS_OF),
             help="TNA critical-path slack to ship date",
         ),
@@ -331,25 +286,20 @@ def ops_commands() -> list[Command]:
         ),
         production(
             "cut-plan start",
-            adapt(start_cutting, actor=True),
+            adapt(start_cutting),
             (KEY,),
             help="start cutting when committed fabric covers the lay",
         ),
         quality(
             "capa-action verify",
-            adapt(verify_capa, actor=True),
+            adapt(verify_capa),
             (KEY,),
             mutation=True,
             help="verify a done CAPA action with recorded evidence",
         ),
         query(
             "fabric shade-risk",
-            adapt(
-                shade_risk,
-                fields=("required_m",),
-                date_field="as_of",
-                negative=lambda r: r["verdict"] == "risk_present",
-            ),
+            adapt(shade_risk, negative=lambda r: r["verdict"] == "risk_present"),
             (AS_OF, opt("required_m", "1236")),
             help="shade lots too small or too old for the next lay",
         ),

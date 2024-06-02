@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from datetime import date
+from inspect import signature
 
 from stitchledger import validate as v
 from stitchledger.cli import Arg, Command, CommandRow, Context, bound
@@ -49,16 +50,28 @@ def adapt(
     declared value fields, actor and a negative-answer predicate. Domain
     commands are rows over this adapter, not hand-shaped handler copies."""
 
+    # Declared fields/date/actor default to the domain function's own
+    # signature: the row already declares the CLI arguments, so repeating
+    # which of them the function takes is a second home for one fact.
+    params = frozenset(signature(fn).parameters)
+    value_fields = fields or tuple(
+        name for name in params if name not in {"session", "actor", "as_of", "entry_date"}
+    )
+    derived_date = date_field or next(
+        (name for name in ("as_of", "entry_date") if name in params), ""
+    )
+    wants_actor = actor or "actor" in params
+
     def handler(ctx: Context, values: dict[str, object]) -> Payload | tuple[Payload, int]:
         args: list[object] = [ctx.db()]
         if table:
             args.append(ref(ctx, table, values))
-        elif "key" in values:
+        elif "key" in values and "key" not in value_fields:
             args.append(values["key"])
-        kwargs: dict[str, object] = {name: values[name] for name in fields}
-        if date_field:
-            kwargs[date_field] = as_of(values)
-        if actor:
+        kwargs: dict[str, object] = {name: values[name] for name in value_fields if name in values}
+        if derived_date:
+            kwargs[derived_date] = as_of(values)
+        if wants_actor:
             kwargs["actor"] = ctx.actor
         result = fn(*args, **kwargs)
         return (result, 1 if negative(result) else 0) if negative else result
