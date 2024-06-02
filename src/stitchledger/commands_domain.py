@@ -69,11 +69,7 @@ def domain_commands() -> list[Command]:
     return [
         fabric(
             "fabric-roll inspect",
-            adapt(
-                inspect_roll,
-                actor=True,
-                fields=("inspected_m", "points", "length_yards", "width_inches"),
-            ),
+            adapt(inspect_roll),
             (KEY, req("inspected_m"), num("points"), req("length_yards"), req("width_inches")),
             help="inspect a roll (four-point verdict)",
         ),
@@ -85,21 +81,19 @@ def domain_commands() -> list[Command]:
         ),
         fabric(
             "reservation issue",
-            adapt(issue_reservation, actor=True),
+            adapt(issue_reservation),
             (KEY,),
             help="issue held fabric to cutting",
         ),
         fabric(
             "reservation release",
-            adapt(release_reservation, actor=True),
+            adapt(release_reservation),
             (KEY,),
             help="release a held reservation",
         ),
         quality(
             "inspection result",
-            adapt(
-                record_result, actor=True, fields=("defects_found", "inspector", "inspected_date")
-            ),
+            adapt(record_result),
             (KEY, num("defects_found"), req("inspector"), req("inspected_date")),
             help="close inspection with AQL verdict",
         ),
@@ -123,43 +117,38 @@ def domain_commands() -> list[Command]:
         ),
         write(
             "purchase-order tna-generate",
-            adapt(generate_tna, table="purchase_orders", actor=True, fields=("weekend",)),
+            adapt(generate_tna, table="purchase_orders"),
             (KEY, opt("weekend", "sat,sun")),
             help="generate TNA calendar from ship date",
         ),
         query(
             "purchase-order tna-status",
-            adapt(
-                tna_status,
-                table="purchase_orders",
-                date_field="as_of",
-                negative=lambda r: r["verdict"] == "late",
-            ),
+            adapt(tna_status, table="purchase_orders", negative=lambda r: r["verdict"] == "late"),
             (KEY, AS_OF),
             help="TNA progress and overdue tasks",
         ),
         query(
             "purchase-order late-risk",
-            adapt(late_risk, date_field="as_of"),
+            adapt(late_risk),
             (AS_OF,),
             help="open orders due soon or overdue",
         ),
         production(
             "bundle move",
-            adapt(move_bundle, actor=True, fields=("to_stage",)),
+            adapt(move_bundle),
             (KEY, Arg("to_stage", required=True, choices=STAGES)),
             help="advance a bundle one stage",
         ),
         query("bundle wip", adapt(wip_by_stage), help="work in progress by stage"),
         query(
             "sewing-line efficiency",
-            adapt(line_efficiency, table="sewing_lines", date_field="entry_date"),
+            adapt(line_efficiency, table="sewing_lines"),
             (KEY, AS_OF),
             help="line-day efficiency and DHU",
         ),
         query(
             "sewing-line hourly",
-            adapt(hourly_profile, table="sewing_lines", date_field="entry_date"),
+            adapt(hourly_profile, table="sewing_lines"),
             (KEY, AS_OF),
             help="hourly production profile",
         ),
@@ -182,16 +171,13 @@ def domain_commands() -> list[Command]:
         quality("defect pareto", _defect_pareto, (opt("po"),), help="defect Pareto by code"),
         finance(
             "invoice pay",
-            adapt(pay_invoice, actor=True, fields=("amount",)),
+            adapt(pay_invoice),
             (KEY, Arg("amount", required=True, help="USD amount, e.g. 120.50")),
             mutation=True,
             help="record an invoice payment",
         ),
         finance(
-            "invoice ageing",
-            adapt(invoice_ageing, date_field="as_of"),
-            (AS_OF,),
-            help="receivables ageing buckets",
+            "invoice ageing", adapt(invoice_ageing), (AS_OF,), help="receivables ageing buckets"
         ),
         finance(
             "buyer exposure",
@@ -201,7 +187,7 @@ def domain_commands() -> list[Command]:
         ),
         write(
             "purchase-order close",
-            adapt(close_order, actor=True, fields=("allow_uninvoiced",)),
+            adapt(close_order),
             (KEY, Arg("allow_uninvoiced", kind="bool")),
             help="close a shipped order when pieces and invoices reconcile",
         ),
