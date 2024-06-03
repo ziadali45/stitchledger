@@ -32,7 +32,7 @@ def report(factory: Cli, name: str, as_of: str = "2026-03-20") -> dict:
 
 def test_every_new_report_runs_on_seeded_factory(factory: Cli) -> None:
     listing = factory.ok("report list")
-    assert listing["total"] == 60
+    assert listing["total"] == 63
     names = {row["name"] for row in listing["rows"]}
     assert set(NEW_REPORTS) <= names
     for name in NEW_REPORTS:

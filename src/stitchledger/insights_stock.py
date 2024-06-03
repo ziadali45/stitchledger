@@ -185,4 +185,35 @@ STOCK_REPORTS: tuple[Report, ...] = (
         " GROUP BY fabric_code, colour, shade_lot"
         " ORDER BY fabric_code, colour, shade_lot LIMIT :limit",
     ),
+    R(
+        "bookings-by-carrier",
+        "Active shipment bookings, orders and quantity by carrier and method",
+        "SELECT b.carrier, b.method, COUNT(*) AS bookings,"
+        " COUNT(DISTINCT b.po_id) AS orders, SUM(po.quantity) AS quantity,"
+        " MIN(b.cutoff_date) AS next_cutoff"
+        " FROM shipment_bookings b JOIN purchase_orders po ON po.id = b.po_id"
+        " WHERE b.status IN ('booked', 'confirmed', 'loaded')"
+        " GROUP BY b.carrier, b.method ORDER BY next_cutoff LIMIT :limit",
+    ),
+    R(
+        "cutoffs-next-14-days",
+        "Bookings with a cutoff inside the next fourteen days",
+        "SELECT b.code AS booking, po.code AS po, b.carrier, b.method,"
+        " b.cutoff_date, b.etd, b.status,"
+        " CAST(julianday(b.cutoff_date) - julianday(:as_of) AS INTEGER) AS days_to_cutoff"
+        " FROM shipment_bookings b JOIN purchase_orders po ON po.id = b.po_id"
+        " WHERE b.status IN ('booked', 'confirmed')"
+        " AND b.cutoff_date BETWEEN :as_of AND date(:as_of, '+14 days')"
+        " ORDER BY b.cutoff_date, b.code LIMIT :limit",
+    ),
+    R(
+        "freight-quotes-by-lane",
+        "Valid freight quotes with cheapest rate by lane and method",
+        "SELECT origin, destination, method, COUNT(*) AS quotes,"
+        " MIN(rate_cents_per_cbm) AS cheapest_rate_cents,"
+        " MIN(transit_days) AS fastest_days, MAX(valid_until) AS latest_valid_until"
+        " FROM freight_quotes WHERE status = 'active' AND valid_until >= :as_of"
+        " GROUP BY origin, destination, method"
+        " ORDER BY origin, destination, method LIMIT :limit",
+    ),
 )
