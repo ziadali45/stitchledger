@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 272
+Leaf commands: 277
 
 ## actor
 
@@ -271,6 +271,8 @@ Leaf commands: 272
   update finishing-entry record. Permission: production; mutation.
 ## freight-quote
 
+- `stitchledger freight-quote compare --key VALUE* --cbm VALUE* --as-of VALUE`
+  price valid freight quotes for an order volume. Permission: finance.
 - `stitchledger freight-quote create --code VALUE* --carrier VALUE* --method VALUE --origin VALUE* --destination VALUE* --rate-cents-per-cbm VALUE* --transit-days VALUE* --valid-until VALUE*`
   create freight-quote record. Permission: finance; mutation.
 - `stitchledger freight-quote list --status VALUE --search VALUE --limit VALUE --offset VALUE`
@@ -523,6 +525,12 @@ Leaf commands: 272
   move rework-order record to a new status. Permission: quality; mutation.
 - `stitchledger rework-order update --key VALUE* --bundle-id VALUE --defect-code VALUE --quantity VALUE --opened-date VALUE --closed-date VALUE`
   update rework-order record. Permission: quality; mutation.
+## schedule
+
+- `stitchledger schedule board --as-of VALUE`
+  open orders with booking, packing and cutoff risk. Permission: read.
+- `stitchledger schedule consolidation --as-of VALUE`
+  open orders grouped by buyer and ship week. Permission: read.
 ## core
 
 - `stitchledger search --term VALUE* --limit VALUE`
@@ -581,10 +589,14 @@ Leaf commands: 272
   update shipment record. Permission: write; mutation.
 ## shipment-booking
 
+- `stitchledger shipment-booking advance --key VALUE* --to-status VALUE*`
+  advance a booking; loading checks audit release and packing. Permission: write; mutation.
 - `stitchledger shipment-booking create --code VALUE* --po-id VALUE* --carrier VALUE* --method VALUE --vessel VALUE --etd VALUE* --eta VALUE* --cutoff-date VALUE* --container-type VALUE`
   create shipment-booking record. Permission: write; mutation.
 - `stitchledger shipment-booking list --status VALUE --search VALUE --limit VALUE --offset VALUE`
   list shipment-booking records. Permission: read.
+- `stitchledger shipment-booking reschedule --key VALUE* --etd VALUE* --eta VALUE* --cutoff-date VALUE*`
+  move an unloaded booking to new cutoff/ETD/ETA dates. Permission: write; mutation.
 - `stitchledger shipment-booking show --key VALUE*`
   show one shipment-booking record. Permission: read.
 - `stitchledger shipment-booking transition --key VALUE* --to VALUE*`
