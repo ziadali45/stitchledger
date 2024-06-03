@@ -191,6 +191,107 @@ def tna_buffer(values: Values) -> dict[str, object]:
     }
 
 
+def demurrage_cost(values: Values) -> dict[str, object]:
+    """Container demurrage after free days, with a stepped daily rate.
+
+    Carriers charge a base daily rate, then a higher tier once the box
+    has sat beyond a threshold; the split is shown so the invoice can be
+    checked line by line against the tariff.
+    """
+    days = positive_int(values, "days_at_terminal")
+    free = i(values, "free_days")
+    base = Decimal(positive_int(values, "base_rate_cents"))
+    tier_after = positive_int(values, "tier_after_days")
+    tier = Decimal(positive_int(values, "tier_rate_cents"))
+    if free < 0:
+        raise unusable("out_of_range", "free_days cannot be negative", field="free_days")
+    chargeable = max(days - free, 0)
+    base_days = min(chargeable, tier_after)
+    tier_days = chargeable - base_days
+    total = base * base_days + tier * tier_days
+    return {
+        "chargeable_days": chargeable,
+        "base_days": base_days,
+        "tier_days": tier_days,
+        "demurrage_cents": ceil(total),
+        "demurrage_usd": v.format_money(ceil(total)),
+        "verdict": "within_free_time" if chargeable == 0 else "chargeable",
+    }
+
+
+def transit_buffer(values: Values) -> dict[str, object]:
+    """Latest safe departure against a buyer in-store date.
+
+    Works backwards from the in-store date through transit, customs and
+    a safety buffer; the slack against the planned ETD decides whether
+    the booking protects the date or already misses it.
+    """
+    transit = positive_int(values, "transit_days")
+    customs = i(values, "customs_days")
+    buffer_days = i(values, "buffer_days")
+    days_until_instore = i(values, "days_until_instore")
+    if min(customs, buffer_days) < 0:
+        raise unusable("out_of_range", "customs and buffer days cannot be negative")
+    lead = transit + customs + buffer_days
+    slack = days_until_instore - lead
+    return {
+        "required_lead_days": lead,
+        "slack_days": slack,
+        "latest_departure_in_days": slack,
+        "verdict": "safe" if slack >= 0 else "misses_instore",
+    }
+
+
+def container_fill(values: Values) -> dict[str, object]:
+    """Order volume against container capacity and the LCL break-even.
+
+    Below the break-even volume, paying per cubic metre (LCL) beats a
+    full container; above it the flat container rate wins even with
+    empty space, which is the decision a booking actually makes.
+    """
+    volume = positive(values, "volume_cbm")
+    capacity = positive(values, "container_cbm")
+    flat = Decimal(positive_int(values, "container_rate_cents"))
+    per_cbm = Decimal(positive_int(values, "lcl_rate_cents_per_cbm"))
+    containers = ceil(volume / capacity)
+    fcl_cost = flat * containers
+    lcl_cost = per_cbm * volume
+    return {
+        "containers": containers,
+        "fill_pct": pct(volume, capacity * containers),
+        "fcl_cents": ceil(fcl_cost),
+        "lcl_cents": ceil(lcl_cost),
+        "break_even_cbm": v.quantize(flat / per_cbm, "0.01"),
+        "verdict": "fcl_cheaper" if fcl_cost <= lcl_cost else "lcl_cheaper",
+    }
+
+
+def cutoff_readiness(values: Values) -> dict[str, object]:
+    """Packed share against days left to a vessel cutoff.
+
+    Compares the packing rate still required with the demonstrated rate:
+    a booking is only safe if the factory can pack the remainder at a
+    rate it has actually sustained, not a hoped-for one.
+    """
+    quantity = positive_int(values, "quantity")
+    packed = i(values, "packed")
+    days_left = i(values, "days_to_cutoff")
+    demonstrated = positive(values, "demonstrated_daily_packing")
+    if packed < 0 or packed > quantity:
+        raise unusable("out_of_range", "packed must be within 0..quantity", field="packed")
+    remaining = quantity - packed
+    required = Decimal(remaining) / days_left if days_left > 0 else Decimal(remaining)
+    return {
+        "remaining": remaining,
+        "packed_pct": pct(Decimal(packed), Decimal(quantity)),
+        "required_daily_packing": v.quantize(required, "0.01"),
+        "days_needed_at_demonstrated": ceil(Decimal(remaining) / demonstrated) if remaining else 0,
+        "verdict": "ready"
+        if remaining == 0
+        else ("on_pace" if required <= demonstrated else "behind"),
+    }
+
+
 LOGISTICS_CALCS: tuple[Calc, ...] = (
     C(
         "critical-path",
@@ -238,5 +339,46 @@ LOGISTICS_CALCS: tuple[Calc, ...] = (
         "tna-buffer",
         (("remaining_task_days", "int"), ("available_days", "int"), ("buffer_bp", "bp", "1000")),
         tna_buffer,
+    ),
+    C(
+        "demurrage-cost",
+        (
+            ("days_at_terminal", "int"),
+            ("free_days", "int", "7"),
+            ("base_rate_cents", "money"),
+            ("tier_after_days", "int", "7"),
+            ("tier_rate_cents", "money"),
+        ),
+        demurrage_cost,
+    ),
+    C(
+        "transit-buffer",
+        (
+            ("transit_days", "int"),
+            ("customs_days", "int", "3"),
+            ("buffer_days", "int", "2"),
+            ("days_until_instore", "int"),
+        ),
+        transit_buffer,
+    ),
+    C(
+        "container-fill",
+        (
+            "volume_cbm",
+            ("container_cbm", "decimal", "67.7"),
+            ("container_rate_cents", "money"),
+            ("lcl_rate_cents_per_cbm", "money"),
+        ),
+        container_fill,
+    ),
+    C(
+        "cutoff-readiness",
+        (
+            ("quantity", "int"),
+            ("packed", "int"),
+            ("days_to_cutoff", "int"),
+            "demonstrated_daily_packing",
+        ),
+        cutoff_readiness,
     ),
 )
