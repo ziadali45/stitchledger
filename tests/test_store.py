@@ -22,6 +22,7 @@ from stitchledger.store import Session, check_column, check_table, now_iso
 # Frozen DDL pin: editing shipped statements must fail here first.
 V1_HASH = "eeec5a3c0ac9d1e5173ced118a6086188f63296441450ccfc8d3475c0cde64a4"
 V2_HASH = "e942743917ac0b3ac2b171672b7188b2927efb6c9122dd1cb11bed5562d34f5d"
+V3_HASH = "e2f37385e02948b0f53491ef1750af7ce3259e38abaf0ba090d25b311345e182"
 
 
 def test_migration_frozen_and_contiguous() -> None:
@@ -31,7 +32,9 @@ def test_migration_frozen_and_contiguous() -> None:
     assert migration_hash(MIGRATIONS[0][1]) == V1_HASH
     assert len(MIGRATIONS[1][1]) == 15
     assert migration_hash(MIGRATIONS[1][1]) == V2_HASH
-    assert LATEST_VERSION == 2
+    assert len(MIGRATIONS[2][1]) == 4
+    assert migration_hash(MIGRATIONS[2][1]) == V3_HASH
+    assert LATEST_VERSION == 3
 
 
 def test_connect_missing_refused(tmp_path: Path) -> None:
@@ -44,9 +47,9 @@ def test_connect_missing_refused(tmp_path: Path) -> None:
 def test_create_migrate_permissions_and_audit(tmp_path: Path) -> None:
     path = tmp_path / "factory.db"
     with Session.connect(path, create=True) as session:
-        assert session.migrate() == 2
-        assert session.migrate() == 2  # idempotent
-        assert session.schema_version() == 2
+        assert session.migrate() == 3
+        assert session.migrate() == 3  # idempotent
+        assert session.schema_version() == 3
         row_id = session.insert(
             "buyers",
             {"code": "B-1", "name": "Buyer", "created_at": now_iso()},
@@ -169,4 +172,4 @@ def test_upgrade_from_frozen_v1_preserves_rows(tmp_path: Path) -> None:
         rows = session.fetchall("SELECT code, name FROM buyers")
         assert rows == [{"code": "B-9", "name": "Legacy"}]
         assert session.fetchall("SELECT * FROM grade_rules") == []
-        assert session.schema_version() == 2
+        assert session.schema_version() == 3
