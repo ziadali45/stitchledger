@@ -12,6 +12,7 @@ from stitchledger.cli import Arg, Command, Context, num, opt, req
 from stitchledger.domain_fabric import expire_reservation, release_reservation, reserve_fabric
 from stitchledger.domain_finance import create_shipment
 from stitchledger.domain_quality import open_inspection
+from stitchledger.domain_scheduling import book_shipment
 from stitchledger.domain_trade import create_lc_milestone
 from stitchledger.errors import unusable
 from stitchledger.records import (
@@ -49,6 +50,8 @@ def _create(entity: Entity) -> Command:
             return open_inspection(ctx.db(), raw, actor=ctx.actor)
         if entity.name == "shipment":
             return create_shipment(ctx.db(), raw, actor=ctx.actor)
+        if entity.name == "shipment-booking":
+            return book_shipment(ctx.db(), raw, actor=ctx.actor)
         if entity.name == "lc-milestone":
             return create_lc_milestone(ctx.db(), raw, actor=ctx.actor)
         return create_record(ctx.db(), entity, raw, actor=ctx.actor)
