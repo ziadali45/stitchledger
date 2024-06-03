@@ -20,8 +20,8 @@ def test_every_entity_has_bound_crud_commands() -> None:
             assert f"{spec.name} {verb}" in names, (spec.name, verb)
         if spec.transitions:
             assert f"{spec.name} transition" in names, spec.name
-    # 33 entities x 4 verbs + transitions + core/domain leaves.
-    assert len(names) == 262
+    # 35 entities x 4 verbs + transitions + core/domain leaves.
+    assert len(names) == 272
 
 
 @pytest.mark.parametrize("entity_name", ENTITY_NAMES)
