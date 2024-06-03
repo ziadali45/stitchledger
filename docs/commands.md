@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 262
+Leaf commands: 272
 
 ## actor
 
@@ -269,6 +269,18 @@ Leaf commands: 262
   move finishing-entry record to a new status. Permission: production; mutation.
 - `stitchledger finishing-entry update --key VALUE* --po-id VALUE --process VALUE --quantity VALUE --defects VALUE --entry-date VALUE`
   update finishing-entry record. Permission: production; mutation.
+## freight-quote
+
+- `stitchledger freight-quote create --code VALUE* --carrier VALUE* --method VALUE --origin VALUE* --destination VALUE* --rate-cents-per-cbm VALUE* --transit-days VALUE* --valid-until VALUE*`
+  create freight-quote record. Permission: finance; mutation.
+- `stitchledger freight-quote list --status VALUE --search VALUE --limit VALUE --offset VALUE`
+  list freight-quote records. Permission: read.
+- `stitchledger freight-quote show --key VALUE*`
+  show one freight-quote record. Permission: read.
+- `stitchledger freight-quote transition --key VALUE* --to VALUE*`
+  move freight-quote record to a new status. Permission: finance; mutation.
+- `stitchledger freight-quote update --key VALUE* --carrier VALUE --method VALUE --origin VALUE --destination VALUE --rate-cents-per-cbm VALUE --transit-days VALUE --valid-until VALUE`
+  update freight-quote record. Permission: finance; mutation.
 ## grade-rule
 
 - `stitchledger grade-rule create --style-id VALUE* --size VALUE* --measurement VALUE* --base-value VALUE* --grade-step VALUE* --tolerance VALUE`
@@ -567,6 +579,18 @@ Leaf commands: 262
   move shipment record to a new status. Permission: write; mutation.
 - `stitchledger shipment update --key VALUE* --po-id VALUE --ship-date VALUE --method VALUE --quantity VALUE --tracking-ref VALUE`
   update shipment record. Permission: write; mutation.
+## shipment-booking
+
+- `stitchledger shipment-booking create --code VALUE* --po-id VALUE* --carrier VALUE* --method VALUE --vessel VALUE --etd VALUE* --eta VALUE* --cutoff-date VALUE* --container-type VALUE`
+  create shipment-booking record. Permission: write; mutation.
+- `stitchledger shipment-booking list --status VALUE --search VALUE --limit VALUE --offset VALUE`
+  list shipment-booking records. Permission: read.
+- `stitchledger shipment-booking show --key VALUE*`
+  show one shipment-booking record. Permission: read.
+- `stitchledger shipment-booking transition --key VALUE* --to VALUE*`
+  move shipment-booking record to a new status. Permission: write; mutation.
+- `stitchledger shipment-booking update --key VALUE* --po-id VALUE --carrier VALUE --method VALUE --vessel VALUE --etd VALUE --eta VALUE --cutoff-date VALUE --container-type VALUE`
+  update shipment-booking record. Permission: write; mutation.
 ## shipment-carton
 
 - `stitchledger shipment-carton create --shipment-id VALUE* --carton-id VALUE*`
