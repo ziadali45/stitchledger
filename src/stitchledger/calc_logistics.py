@@ -10,6 +10,7 @@ from stitchledger.engine import (
     Calc,
     Values,
     bp_frac,
+    ceil,
     d,
     floor,
     grouped,
