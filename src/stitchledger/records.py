@@ -252,12 +252,21 @@ def update_record(
 
 
 def transition_record(
-    session: Session, entity: Entity, key: object, to_status: str, *, actor: str
+    session: Session,
+    entity: Entity,
+    key: object,
+    to_status: str,
+    *,
+    actor: str,
+    internal: bool = False,
 ) -> Row:
+    """Move a record along its declared transitions; ``internal`` is for
+    the domain command that owns a guarded target and has already run
+    its checks (loading, approval, payment)."""
     if not entity.status_field or not entity.transitions:
         raise unusable("no_transitions", f"{entity.name} has no status transitions")
     v.require_choice(to_status, "to", entity.statuses)
-    if to_status in entity.guarded_transitions:
+    if to_status in entity.guarded_transitions and not internal:
         raise refused(
             "guarded_transition",
             f"{entity.name} reaches {to_status} through its domain command, not transition",

@@ -87,7 +87,7 @@ def advance_booking(
             if packed <= 0:
                 raise refused("nothing_packed", "no packed cartons to load for this order")
         moved = transition_record(
-            session, entity("shipment-booking"), booking_id, to_status, actor=actor
+            session, entity("shipment-booking"), booking_id, to_status, actor=actor, internal=True
         )
         moved["verdict"] = to_status
         return moved
