@@ -296,90 +296,53 @@ def cutoff_readiness(values: Values) -> dict[str, object]:
 LOGISTICS_CALCS: tuple[Calc, ...] = (
     C(
         "critical-path",
-        (
-            ("fabric_days", "int"),
-            ("trim_days", "int"),
-            ("cutting_days", "int"),
-            ("sewing_days", "int"),
-            ("finishing_days", "int"),
-            ("buffer_days", "int", "0"),
-        ),
+        "fabric_days:int trim_days:int cutting_days:int "
+        "sewing_days:int finishing_days:int buffer_days:int=0",
         critical_path,
     ),
-    C(
-        "carton-weight",
-        (("pieces", "int"), "garment_weight_kg", "packaging_weight_kg", "limit_kg"),
-        carton_weight,
-    ),
+    C("carton-weight", "pieces:int garment_weight_kg packaging_weight_kg limit_kg", carton_weight),
     C(
         "ramp-up-output",
-        (("start_daily_pieces", "int"), ("target_daily_pieces", "int"), ("ramp_days", "int")),
+        "start_daily_pieces:int target_daily_pieces:int ramp_days:int",
         ramp_up_output,
     ),
     C(
         "bottleneck-relief",
-        ("bottleneck_cycle_minutes", "next_cycle_minutes", ("shift_minutes", "decimal", "480")),
+        "bottleneck_cycle_minutes next_cycle_minutes shift_minutes:decimal=480",
         bottleneck_relief,
     ),
     C(
         "shipment-consolidation",
-        (
-            ("orders", "int"),
-            ("cartons_per_order", "int"),
-            ("cartons_per_container", "int"),
-            ("handling_cents_per_shipment", "money"),
-        ),
+        "orders:int cartons_per_order:int "
+        "cartons_per_container:int handling_cents_per_shipment:money",
         shipment_consolidation,
     ),
     C(
         "container-cartons",
-        ("carton_cbm", ("container_cbm", "decimal", "67.7"), ("utilisation_bp", "bp", "8500")),
+        "carton_cbm container_cbm:decimal=67.7 utilisation_bp:bp=8500",
         container_cartons,
     ),
-    C(
-        "tna-buffer",
-        (("remaining_task_days", "int"), ("available_days", "int"), ("buffer_bp", "bp", "1000")),
-        tna_buffer,
-    ),
+    C("tna-buffer", "remaining_task_days:int available_days:int buffer_bp:bp=1000", tna_buffer),
     C(
         "demurrage-cost",
-        (
-            ("days_at_terminal", "int"),
-            ("free_days", "int", "7"),
-            ("base_rate_cents", "money"),
-            ("tier_after_days", "int", "7"),
-            ("tier_rate_cents", "money"),
-        ),
+        "days_at_terminal:int free_days:int=7 "
+        "base_rate_cents:money tier_after_days:int=7 tier_rate_cents:money",
         demurrage_cost,
     ),
     C(
         "transit-buffer",
-        (
-            ("transit_days", "int"),
-            ("customs_days", "int", "3"),
-            ("buffer_days", "int", "2"),
-            ("days_until_instore", "int"),
-        ),
+        "transit_days:int customs_days:int=3 buffer_days:int=2 days_until_instore:int",
         transit_buffer,
     ),
     C(
         "fcl-lcl-break-even",
-        (
-            "volume_cbm",
-            ("container_cbm", "decimal", "67.7"),
-            ("container_rate_cents", "money"),
-            ("lcl_rate_cents_per_cbm", "money"),
-        ),
+        "volume_cbm container_cbm:decimal=67.7 "
+        "container_rate_cents:money lcl_rate_cents_per_cbm:money",
         container_fill,
     ),
     C(
         "cutoff-readiness",
-        (
-            ("quantity", "int"),
-            ("packed", "int"),
-            ("days_to_cutoff", "int"),
-            "demonstrated_daily_packing",
-        ),
+        "quantity:int packed:int days_to_cutoff:int demonstrated_daily_packing",
         cutoff_readiness,
     ),
 )

@@ -8,6 +8,7 @@ from stitchledger.commands_common import (
     AS_OF,
     KEY,
     adapt,
+    domain_row,
     fabric,
     finance,
     production,
@@ -65,11 +66,12 @@ def ops_commands() -> list[Command]:
             (KEY, opt("base_size", "M")),
             help="graded measurement chart with drift verdict",
         ),
-        query(
+        domain_row(
+            query,
             "style consumption-by-size",
-            adapt(consumption_by_size, table="styles"),
+            consumption_by_size,
             (KEY, opt("base_size", "M"), req("base_consumption")),
-            help="fabric consumption scaled by chest grading",
+            table="styles",
         ),
         write(
             "purchase-order matrix-allocate",
@@ -77,12 +79,7 @@ def ops_commands() -> list[Command]:
             (KEY, req("colour"), req("ratios"), Arg("replace", kind="bool")),
             help="allocate PO quantity to sizes by ratio, exact total",
         ),
-        fabric(
-            "fabric-test verdict",
-            adapt(close_fabric_test),
-            (KEY,),
-            help="close a fabric test with its derived verdict",
-        ),
+        domain_row(fabric, "fabric-test verdict", close_fabric_test, (KEY,)),
         query(
             "fabric-roll tests",
             adapt(
@@ -102,29 +99,16 @@ def ops_commands() -> list[Command]:
             ),
             help="plan roll coverage by shade lot without mixing shades",
         ),
-        fabric(
-            "remnant return",
-            adapt(return_remnant),
-            (KEY, req("code"), req("metres")),
-            help="return cut remnants from an issued roll to stock",
-        ),
-        query(
-            "remnant stock",
-            adapt(remnant_stock),
-            (opt("colour"),),
-            help="available remnant metres by colour and shade lot",
-        ),
+        domain_row(fabric, "remnant return", return_remnant, (KEY, req("code"), req("metres"))),
+        domain_row(query, "remnant stock", remnant_stock, (opt("colour"),)),
         query(
             "cut-plan lay-check",
             adapt(lay_check, table="cut_plans", negative=lambda r: r["verdict"] != "covered"),
             (KEY,),
             help="lay fabric demand versus fabric committed to the order",
         ),
-        query(
-            "purchase-order bundle-tickets",
-            adapt(bundle_tickets, table="purchase_orders"),
-            (KEY,),
-            help="deterministic bundle ticket list for an order",
+        domain_row(
+            query, "purchase-order bundle-tickets", bundle_tickets, (KEY,), table="purchase_orders"
         ),
         query(
             "purchase-order cut-shortage",
@@ -134,35 +118,33 @@ def ops_commands() -> list[Command]:
             (KEY,),
             help="ordered versus bundled pieces by colour and size",
         ),
-        query(
+        domain_row(
+            query,
             "style line-balance",
-            adapt(line_balance, table="styles"),
+            line_balance,
             (KEY, num("operators"), num("shift_minutes", 480), num("efficiency_bp", 10000)),
-            help="operator allocation across operations with bottleneck pitch",
+            table="styles",
         ),
-        query(
-            "sewing-line skill-matrix",
-            adapt(skill_matrix, table="sewing_lines"),
-            (KEY,),
-            help="operator headcount and efficiency by skill grade",
-        ),
+        domain_row(query, "sewing-line skill-matrix", skill_matrix, (KEY,), table="sewing_lines"),
         query(
             "sewing-line skill-gaps",
             adapt(skill_gaps, table="sewing_lines", negative=lambda r: r["verdict"] != "staffed"),
             (KEY, req("style_id")),
             help="can active operators staff the style's graded operations",
         ),
-        query(
+        domain_row(
+            query,
             "sewing-line overtime-plan",
-            adapt(overtime_plan, table="sewing_lines"),
+            overtime_plan,
             (KEY, req("style_id"), num("extra_minutes"), num("efficiency_bp", 10000)),
-            help="extra pieces from overtime minutes at balanced pitch",
+            table="sewing_lines",
         ),
-        query(
+        domain_row(
+            query,
             "purchase-order finishing-progress",
-            adapt(finishing_progress, table="purchase_orders"),
+            finishing_progress,
             (KEY,),
-            help="per-process finishing quantities against the order",
+            table="purchase_orders",
         ),
         query(
             "purchase-order carton-plan",
@@ -174,11 +156,8 @@ def ops_commands() -> list[Command]:
             (KEY, req("ratio_spec"), num("pieces_per_carton")),
             help="cartons per size from matrix and ratio",
         ),
-        write(
-            "shipment link-cartons",
-            adapt(link_shipment_cartons),
-            (KEY, req("carton_codes")),
-            help="link packed cartons to a shipment packing list",
+        domain_row(
+            write, "shipment link-cartons", link_shipment_cartons, (KEY, req("carton_codes"))
         ),
         query(
             "shipment cartons",
@@ -244,11 +223,8 @@ def ops_commands() -> list[Command]:
             (KEY, req("components"), req("origin"), opt("care")),
             help="validate fibre composition, origin and care symbols",
         ),
-        query(
-            "audit-finding capa-status",
-            adapt(capa_status, table="audit_findings"),
-            (KEY, AS_OF),
-            help="CAPA progress and closability for one finding",
+        domain_row(
+            query, "audit-finding capa-status", capa_status, (KEY, AS_OF), table="audit_findings"
         ),
         query(
             "capa overdue",
@@ -256,12 +232,7 @@ def ops_commands() -> list[Command]:
             (AS_OF,),
             help="overdue CAPA actions across findings, worst first",
         ),
-        quality(
-            "audit-finding close",
-            adapt(close_finding),
-            (KEY,),
-            help="close a finding once every CAPA action is verified",
-        ),
+        domain_row(quality, "audit-finding close", close_finding, (KEY,)),
         query(
             "planning capacity",
             adapt(capacity_by_week, negative=lambda r: r["verdict"] != "within_capacity"),
@@ -284,19 +255,8 @@ def ops_commands() -> list[Command]:
             (KEY,),
             help="BOM explosion netted against committed stock",
         ),
-        production(
-            "cut-plan start",
-            adapt(start_cutting),
-            (KEY,),
-            help="start cutting when committed fabric covers the lay",
-        ),
-        quality(
-            "capa-action verify",
-            adapt(verify_capa),
-            (KEY,),
-            mutation=True,
-            help="verify a done CAPA action with recorded evidence",
-        ),
+        domain_row(production, "cut-plan start", start_cutting, (KEY,)),
+        domain_row(quality, "capa-action verify", verify_capa, (KEY,), mutation=True),
         query(
             "fabric shade-risk",
             adapt(shade_risk, negative=lambda r: r["verdict"] == "risk_present"),
