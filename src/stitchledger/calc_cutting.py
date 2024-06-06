@@ -235,86 +235,49 @@ def lay_fabric_cost(values: Values) -> dict[str, object]:
 
 
 CUTTING_CALCS: tuple[Calc, ...] = (
-    C("wip-days", (("wip_pieces", "int"), "daily_output"), bundle_wip_days),
+    C("wip-days", "wip_pieces:int daily_output", bundle_wip_days),
     C(
         "overtime-cost",
-        (
-            "overtime_hours",
-            ("hourly_rate_cents", "int"),
-            ("multiplier", "decimal", "1.5"),
-            ("operators", "int"),
-        ),
+        "overtime_hours hourly_rate_cents:int multiplier:decimal=1.5 operators:int",
         overtime_cost,
     ),
-    C(
-        "cut-to-ship",
-        (("cut_pieces", "int"), ("shipped_pieces", "int"), ("allowed_short_bp", "bp", "100")),
-        cut_to_ship,
-    ),
-    C(
-        "remnant-usable",
-        ("remnant_m", "consumption_m", ("min_piece_m", "decimal", "0.5")),
-        remnant_usable,
-    ),
+    C("cut-to-ship", "cut_pieces:int shipped_pieces:int allowed_short_bp:bp=100", cut_to_ship),
+    C("remnant-usable", "remnant_m consumption_m min_piece_m:decimal=0.5", remnant_usable),
     C(
         "thread-consumption",
-        ("seam_length_m", "thread_ratio", ("quantity", "int"), "cone_metres"),
+        "seam_length_m thread_ratio quantity:int cone_metres",
         thread_consumption,
     ),
     C(
         "bundle-throughput",
-        (
-            "pitch_minutes",
-            ("bundle_size", "int"),
-            ("shift_minutes", "decimal", "480"),
-            ("efficiency_bp", "bp", "10000"),
-        ),
+        "pitch_minutes bundle_size:int shift_minutes:decimal=480 efficiency_bp:bp=10000",
         bundle_throughput,
     ),
     C(
         "cutting-waste",
-        ("marker_length_m", "fabric_width_m", "pattern_area_m2", ("garments_in_marker", "int")),
+        "marker_length_m fabric_width_m pattern_area_m2 garments_in_marker:int",
         cutting_waste,
     ),
     C(
         "balance-loss",
-        ("total_smv", ("operators", "int"), "pitch_minutes", ("shift_minutes", "decimal", "480")),
+        "total_smv operators:int pitch_minutes shift_minutes:decimal=480",
         balance_loss,
     ),
-    C(
-        "needle-break-rate",
-        (("breaks", "int"), ("pieces", "int"), "operator_hours"),
-        needle_break_rate,
-    ),
+    C("needle-break-rate", "breaks:int pieces:int operator_hours", needle_break_rate),
     C(
         "machine-utilisation",
-        (("machines", "int"), ("shift_minutes", "decimal", "480"), "downtime_minutes_per_machine"),
+        "machines:int shift_minutes:decimal=480 downtime_minutes_per_machine",
         machine_utilisation,
     ),
     C(
         "changeover-loss",
-        (
-            ("changeovers", "int"),
-            "minutes_per_changeover",
-            ("shift_minutes", "decimal", "480"),
-            "pitch_minutes",
-        ),
+        "changeovers:int minutes_per_changeover shift_minutes:decimal=480 pitch_minutes",
         changeover_loss,
     ),
-    C(
-        "sewing-speed",
-        ("seam_length_cm", "stitches_per_cm", "machine_spm", "handling_seconds"),
-        sewing_speed,
-    ),
+    C("sewing-speed", "seam_length_cm stitches_per_cm machine_spm handling_seconds", sewing_speed),
     C(
         "lay-fabric-cost",
-        (
-            "marker_length_m",
-            ("plies", "int"),
-            ("garments_per_marker", "int"),
-            ("price_cents_per_m", "int"),
-            ("wastage_bp", "bp", "0"),
-        ),
+        "marker_length_m plies:int garments_per_marker:int price_cents_per_m:int wastage_bp:bp=0",
         lay_fabric_cost,
     ),
 )

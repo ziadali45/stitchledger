@@ -161,33 +161,17 @@ def defect_severity_score(values: Values) -> dict[str, object]:
 
 
 QUALITY_STATS_CALCS: tuple[Calc, ...] = (
-    C(
-        "p-chart-limits",
-        (("total_inspected", "int"), ("total_defects", "int"), ("subgroup_size", "int")),
-        p_chart_limits,
-    ),
-    C(
-        "kappa-agreement",
-        (("observed_agreement_bp", "bp"), ("expected_agreement_bp", "bp")),
-        kappa_agreement,
-    ),
-    C(
-        "tolerance-stack",
-        ("tolerance_each_mm", ("components", "int"), "clearance_mm"),
-        tolerance_stack,
-    ),
+    C("p-chart-limits", "total_inspected:int total_defects:int subgroup_size:int", p_chart_limits),
+    C("kappa-agreement", "observed_agreement_bp:bp expected_agreement_bp:bp", kappa_agreement),
+    C("tolerance-stack", "tolerance_each_mm components:int clearance_mm", tolerance_stack),
     C(
         "aql-switching",
-        (
-            ("severity", "text", "normal"),
-            ("consecutive_accepts", "int"),
-            ("rejects_in_last_five", "int"),
-        ),
+        "severity:text=normal consecutive_accepts:int rejects_in_last_five:int",
         aql_switching,
     ),
     C(
         "defect-severity-score",
-        (("inspected", "int"), ("critical", "int"), ("major", "int"), ("minor", "int")),
+        "inspected:int critical:int major:int minor:int",
         defect_severity_score,
     ),
 )

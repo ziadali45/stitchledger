@@ -31,14 +31,7 @@ def scheduling_commands() -> list[Command]:
             table="shipment_bookings",
             help="move an unloaded booking to new cutoff/ETD/ETA dates",
         ),
-        domain_row(
-            query,
-            "schedule board",
-            schedule_board,
-            (AS_OF,),
-            unless="clear",
-            help="open orders with booking, packing and cutoff risk",
-        ),
+        domain_row(query, "schedule board", schedule_board, (AS_OF,), unless="clear"),
         domain_row(
             finance,
             "freight-quote compare",
@@ -48,14 +41,7 @@ def scheduling_commands() -> list[Command]:
             unless="quoted",
             help="price valid freight quotes for an order volume",
         ),
-        domain_row(
-            query,
-            "schedule consolidation",
-            consolidation_plan,
-            (AS_OF,),
-            unless="planned",
-            help="open orders grouped by buyer and ship week",
-        ),
+        domain_row(query, "schedule consolidation", consolidation_plan, (AS_OF,), unless="planned"),
     ]
 
 

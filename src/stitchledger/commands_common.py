@@ -92,6 +92,9 @@ def domain_row(
     negative: tuple[str, ...] = (),
     unless: str = "",
     help: str = "",
+    mutation: bool | None = None,
+    needs_db: bool = True,
+    needs_actor: bool = True,
 ) -> Command:
     """One declared domain-command row over ``adapt``.
 
@@ -106,6 +109,9 @@ def domain_row(
             return result["verdict"] != unless
         return result["verdict"] in negative
 
+    if not help:
+        doc = (fn.__doc__ or "").strip()
+        help = doc.splitlines()[0].rstrip(".") if doc else name
     handler = adapt(
         fn,
         table=table,
@@ -114,4 +120,12 @@ def domain_row(
         actor=actor,
         negative=predicate if (unless or negative) else None,
     )
-    return binder(name, handler, args, help=help)
+    return binder(
+        name,
+        handler,
+        args,
+        help=help,
+        mutation=mutation,
+        needs_db=needs_db,
+        needs_actor=needs_actor,
+    )
