@@ -30,13 +30,7 @@ def analytics_commands() -> list[Command]:
             negative=("aged_backlog",),
             help="open rework aged into buckets with scrap share",
         ),
-        domain_row(
-            quality,
-            "quality first-pass",
-            first_pass,
-            (opt("kind"),),
-            help="accepted-lot yield and defects per hundred by kind",
-        ),
+        domain_row(quality, "quality first-pass", first_pass, (opt("kind"),)),
         domain_row(
             quality,
             "purchase-order defect-profile",
@@ -63,13 +57,7 @@ def analytics_commands() -> list[Command]:
             negative=("shortage",),
             help="order position in each trim allocation queue",
         ),
-        domain_row(
-            query,
-            "fabric trim-reorder",
-            trim_reorder,
-            negative=("reorder_needed",),
-            help="trim items to reorder against open demand, priced",
-        ),
+        domain_row(query, "fabric trim-reorder", trim_reorder, negative=("reorder_needed",)),
         domain_row(
             query,
             "sewing-line output",
@@ -163,13 +151,7 @@ def analytics_commands() -> list[Command]:
             negative=("rework_present",),
             help="bundle pieces and earned WIP value by stage",
         ),
-        domain_row(
-            query,
-            "planning wip-board",
-            wip_board,
-            (num("limit", 50),),
-            help="open orders with bundle pieces by stage",
-        ),
+        domain_row(query, "planning wip-board", wip_board, (num("limit", 50),)),
         domain_row(
             query,
             "fabric supplier-scorecard",
@@ -178,13 +160,7 @@ def analytics_commands() -> list[Command]:
             negative=("quality_risk",),
             help="roll rejection, points and lab tests for one supplier",
         ),
-        domain_row(
-            query,
-            "fabric supplier-board",
-            supplier_board,
-            negative=("risk_present",),
-            help="suppliers ranked by roll rejection rate",
-        ),
+        domain_row(query, "fabric supplier-board", supplier_board, negative=("risk_present",)),
         domain_row(
             query,
             "fabric inventory-value",

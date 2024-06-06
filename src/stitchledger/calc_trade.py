@@ -147,56 +147,30 @@ def freight_break_even(values: Values) -> dict[str, object]:
 TRADE_CALCS: tuple[Calc, ...] = (
     C(
         "freight-per-garment",
-        (("container_cost_cents", "int"), ("pieces", "int"), ("capacity_pieces", "int")),
+        "container_cost_cents:int pieces:int capacity_pieces:int",
         freight_per_garment,
     ),
     C(
         "factoring-cost",
-        (
-            ("invoice_cents", "money"),
-            ("advance_bp", "bp", "8000"),
-            ("fee_bp", "bp"),
-            ("annual_rate_bp", "bp"),
-            ("days", "int"),
-        ),
+        "invoice_cents:money advance_bp:bp=8000 fee_bp:bp annual_rate_bp:bp days:int",
         factoring_cost,
     ),
-    C(
-        "duty-drawback",
-        (("duty_paid_cents", "money"), ("drawback_bp", "bp"), ("pieces", "int")),
-        duty_drawback,
-    ),
+    C("duty-drawback", "duty_paid_cents:money drawback_bp:bp pieces:int", duty_drawback),
     C(
         "price-escalation",
-        (
-            ("base_price_cents", "money"),
-            ("fabric_share_bp", "bp"),
-            ("fabric_inflation_bp", "bp"),
-            ("labour_share_bp", "bp"),
-            ("labour_inflation_bp", "bp"),
-        ),
+        "base_price_cents:money fabric_share_bp:bp "
+        "fabric_inflation_bp:bp labour_share_bp:bp labour_inflation_bp:bp",
         price_escalation,
     ),
     C(
         "lc-discount",
-        (
-            ("amount_cents", "money"),
-            ("days", "int"),
-            ("annual_rate_bp", "bp"),
-            ("fee_cents", "money", "0"),
-        ),
+        "amount_cents:money days:int annual_rate_bp:bp fee_cents:money=0",
         lc_discount,
     ),
     C(
         "freight-break-even",
-        (
-            ("pieces", "int"),
-            ("air_cents_per_garment", "int"),
-            ("sea_cents_per_garment", "int"),
-            ("delay_days", "int"),
-            ("penalty_bp_per_week", "bp"),
-            ("order_value_cents", "money"),
-        ),
+        "pieces:int air_cents_per_garment:int sea_cents_per_garment:int "
+        "delay_days:int penalty_bp_per_week:bp order_value_cents:money",
         freight_break_even,
     ),
 )

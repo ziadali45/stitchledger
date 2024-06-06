@@ -37,32 +37,30 @@ class Calc:
     summary: str = ""
 
 
-# Declared parameter shorthand: "name", ("name", kind) or
-# ("name", kind, default). Kinds: decimal | int | bp | money | text.
-ParamSpec = str | tuple[str, str] | tuple[str, str, str]
+# Declared parameter shorthand: one string of space-separated tokens,
+# "name" (decimal), "name:int|bp|money|text" or "name:kind=default".
+ParamSpec = str
 
 
 def _param(spec: ParamSpec) -> Param:
-    if isinstance(spec, str):
-        return Param(spec)
-    if len(spec) == 2:
-        return Param(spec[0], spec[1])
-    return Param(spec[0], spec[1], required=False, default=spec[2])
+    name, _, rest = spec.partition(":")
+    kind, _, default = rest.partition("=")
+    if not name or (kind and kind not in {"decimal", "int", "bp", "money", "text"}):
+        raise unusable("bad_param_spec", f"cannot parse calculator parameter {spec!r}")
+    return Param(name, kind or "decimal", required=not default, default=default)
 
 
 class CalcRow(Protocol):
     """A group-bound calculator row constructor."""
 
-    def __call__(
-        self, name: str, params: tuple[ParamSpec, ...], fn: CalcFn, summary: str = ""
-    ) -> Calc: ...
+    def __call__(self, name: str, params: str, fn: CalcFn, summary: str = "") -> Calc: ...
 
 
 def grouped(group: str) -> CalcRow:
     """Bind a calculator group once so declared rows carry no repetition."""
 
-    def make(name: str, params: tuple[ParamSpec, ...], fn: CalcFn, summary: str = "") -> Calc:
-        declared = tuple(_param(spec) for spec in params)
+    def make(name: str, params: str, fn: CalcFn, summary: str = "") -> Calc:
+        declared = tuple(_param(spec) for spec in params.split())
         # Summary defaults to the function docstring: one home per text.
         doc = (fn.__doc__ or "").strip()
         text = summary or (doc.splitlines()[0] if doc else "")

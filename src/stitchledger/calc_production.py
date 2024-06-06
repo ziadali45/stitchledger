@@ -184,55 +184,26 @@ def gsm_check(values: Values) -> dict[str, object]:
 
 
 PRODUCTION_CALCS: tuple[Calc, ...] = (
-    C(
-        "smv",
-        ("observed_minutes", "rating_pct", ("allowance_pct", "decimal", "15")),
-        smv_from_observed,
-    ),
-    C(
-        "line-capacity",
-        (("operators", "int"), "shift_minutes", "smv_minutes", ("efficiency_bp", "bp")),
-        line_capacity,
-    ),
-    C("efficiency", (("produced", "int"), "smv_minutes", "attended_minutes"), efficiency),
+    C("smv", "observed_minutes rating_pct allowance_pct:decimal=15", smv_from_observed),
+    C("line-capacity", "operators:int shift_minutes smv_minutes efficiency_bp:bp", line_capacity),
+    C("efficiency", "produced:int smv_minutes attended_minutes", efficiency),
     C(
         "operators-required",
-        (("target_pieces", "int"), "smv_minutes", "shift_minutes", ("efficiency_bp", "bp")),
+        "target_pieces:int smv_minutes shift_minutes efficiency_bp:bp",
         operators_required,
     ),
-    C("pitch-time", ("smv_minutes", ("operators", "int")), pitch_time),
-    C("bottleneck", ("operation_smv", "pitch_seconds"), bottleneck),
-    C("dhu", (("inspected", "int"), ("defects", "int"), ("defective_pieces", "int")), dhu),
-    C(
-        "fabric-required",
-        (("quantity", "int"), "consumption_m", ("wastage_bp", "bp"), "roll_length_m"),
-        fabric_required,
-    ),
-    C("marker-efficiency", ("pattern_area_m2", "marker_area_m2"), marker_efficiency),
+    C("pitch-time", "smv_minutes operators:int", pitch_time),
+    C("bottleneck", "operation_smv pitch_seconds", bottleneck),
+    C("dhu", "inspected:int defects:int defective_pieces:int", dhu),
+    C("fabric-required", "quantity:int consumption_m wastage_bp:bp roll_length_m", fabric_required),
+    C("marker-efficiency", "pattern_area_m2 marker_area_m2", marker_efficiency),
     C(
         "lay-quantity",
-        (
-            ("garments_per_marker", "int"),
-            ("plies", "int"),
-            "marker_length_m",
-            ("defect_bp", "bp", "0"),
-        ),
+        "garments_per_marker:int plies:int marker_length_m defect_bp:bp=0",
         lay_quantity,
     ),
-    C(
-        "four-point",
-        (("points", "int"), "length_yards", "width_inches", ("limit_points", "decimal", "40")),
-        four_point,
-    ),
-    C(
-        "shrinkage",
-        ("before_length_cm", "after_length_cm", "before_width_cm", "after_width_cm"),
-        shrinkage,
-    ),
-    C(
-        "gsm-check",
-        ("swatch_grams", "swatch_area_cm2", "spec_gsm", ("tolerance_bp", "bp", "500")),
-        gsm_check,
-    ),
+    C("four-point", "points:int length_yards width_inches limit_points:decimal=40", four_point),
+    C("shrinkage", "before_length_cm after_length_cm before_width_cm after_width_cm", shrinkage),
+    C("gsm-check", "swatch_grams swatch_area_cm2 spec_gsm tolerance_bp:bp=500", gsm_check),
     *CUTTING_CALCS,
 )
