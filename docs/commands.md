@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 277
+Leaf commands: 287
 
 ## actor
 
@@ -191,6 +191,18 @@ Leaf commands: 277
   move cut-plan record to a new status. Permission: production; mutation.
 - `stitchledger cut-plan update --key VALUE* --po-id VALUE --marker-length-m VALUE --plies VALUE --efficiency-bp VALUE --planned-qty VALUE`
   update cut-plan record. Permission: production; mutation.
+## debit-note
+
+- `stitchledger debit-note create --code VALUE* --po-id VALUE* --reason VALUE --issued-date VALUE*`
+  create debit-note record. Permission: finance; mutation.
+- `stitchledger debit-note list --status VALUE --search VALUE --limit VALUE --offset VALUE`
+  list debit-note records. Permission: read.
+- `stitchledger debit-note show --key VALUE*`
+  show one debit-note record. Permission: read.
+- `stitchledger debit-note transition --key VALUE* --to VALUE*`
+  move debit-note record to a new status. Permission: finance; mutation.
+- `stitchledger debit-note update --key VALUE* --po-id VALUE --reason VALUE --issued-date VALUE`
+  update debit-note record. Permission: finance; mutation.
 ## defect
 
 - `stitchledger defect pareto --po VALUE`
@@ -371,6 +383,18 @@ Leaf commands: 277
   show one operation record. Permission: read.
 - `stitchledger operation update --key VALUE* --style-id VALUE --seq VALUE --name VALUE --machine VALUE --smv-minutes VALUE --grade VALUE`
   update operation record. Permission: write; mutation.
+## penalty-accrual
+
+- `stitchledger penalty-accrual create --code VALUE* --po-id VALUE* --week-no VALUE* --days-late VALUE --accrued-date VALUE*`
+  create penalty-accrual record. Permission: finance; mutation.
+- `stitchledger penalty-accrual list --status VALUE --search VALUE --limit VALUE --offset VALUE`
+  list penalty-accrual records. Permission: read.
+- `stitchledger penalty-accrual show --key VALUE*`
+  show one penalty-accrual record. Permission: read.
+- `stitchledger penalty-accrual transition --key VALUE* --to VALUE*`
+  move penalty-accrual record to a new status. Permission: finance; mutation.
+- `stitchledger penalty-accrual update --key VALUE* --po-id VALUE --week-no VALUE --days-late VALUE --accrued-date VALUE`
+  update penalty-accrual record. Permission: finance; mutation.
 ## pipeline
 
 - `stitchledger pipeline health `
