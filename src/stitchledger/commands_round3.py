@@ -3,7 +3,13 @@
 from __future__ import annotations
 
 from stitchledger.cli import Arg, Command, req
-from stitchledger.commands_common import AS_OF, KEY, domain_row, finance, query, write
+from stitchledger.commands_common import AS_OF, KEY, approve, domain_row, finance, query, write
+from stitchledger.domain_penalty import (
+    accrue_penalties,
+    penalty_exposure,
+    settle_debit_note,
+    waive_accrual,
+)
 from stitchledger.domain_scheduling import (
     advance_booking,
     consolidation_plan,
@@ -45,5 +51,27 @@ def scheduling_commands() -> list[Command]:
     ]
 
 
+def penalty_commands() -> list[Command]:
+    return [
+        domain_row(finance, "penalty accrue", accrue_penalties, (AS_OF,), mutation=True),
+        domain_row(finance, "penalty exposure", penalty_exposure, (AS_OF,), unless="clear"),
+        domain_row(
+            approve,
+            "penalty-accrual waive",
+            waive_accrual,
+            (KEY, req("reason")),
+            table="penalty_accruals",
+        ),
+        domain_row(
+            finance,
+            "debit-note settle",
+            settle_debit_note,
+            (KEY, req("amount")),
+            table="debit_notes",
+            mutation=True,
+        ),
+    ]
+
+
 def round3_commands() -> list[Command]:
-    return scheduling_commands()
+    return scheduling_commands() + penalty_commands()
