@@ -265,7 +265,28 @@ _V3: tuple[str, ...] = (
     """CREATE INDEX idx_quotes_lane ON freight_quotes(origin, destination, method)""",
 )
 
-MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = ((1, _V1), (2, _V2), (3, _V3))
+_V4: tuple[str, ...] = (
+    """CREATE TABLE penalty_accruals (
+        id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE,
+        po_id INTEGER NOT NULL REFERENCES purchase_orders(id),
+        week_no INTEGER NOT NULL, days_late INTEGER NOT NULL DEFAULT 0,
+        amount_cents INTEGER NOT NULL DEFAULT 0, accrued_date TEXT NOT NULL,
+        waiver_reason TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'accrued', created_at TEXT NOT NULL,
+        UNIQUE (po_id, week_no))""",
+    """CREATE TABLE debit_notes (
+        id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE,
+        po_id INTEGER NOT NULL REFERENCES purchase_orders(id),
+        amount_cents INTEGER NOT NULL DEFAULT 0,
+        paid_cents INTEGER NOT NULL DEFAULT 0,
+        reason TEXT NOT NULL DEFAULT 'late delivery penalty',
+        issued_date TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'issued', created_at TEXT NOT NULL)""",
+    """CREATE INDEX idx_accruals_po ON penalty_accruals(po_id, status)""",
+    """CREATE INDEX idx_debit_notes_po ON debit_notes(po_id, status)""",
+)
+
+MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = ((1, _V1), (2, _V2), (3, _V3), (4, _V4))
 
 TABLES: frozenset[str] = frozenset(
     {
@@ -304,6 +325,8 @@ TABLES: frozenset[str] = frozenset(
         "chemical_restrictions",
         "shipment_bookings",
         "freight_quotes",
+        "penalty_accruals",
+        "debit_notes",
         "audit_log",
         "idempotency_keys",
         "pipeline_runs",
