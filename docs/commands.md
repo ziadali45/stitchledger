@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 287
+Leaf commands: 291
 
 ## actor
 
@@ -197,6 +197,8 @@ Leaf commands: 287
   create debit-note record. Permission: finance; mutation.
 - `stitchledger debit-note list --status VALUE --search VALUE --limit VALUE --offset VALUE`
   list debit-note records. Permission: read.
+- `stitchledger debit-note settle --key VALUE* --amount VALUE*`
+  Record a debit-note payment; full payment settles its accruals. Permission: finance; mutation.
 - `stitchledger debit-note show --key VALUE*`
   show one debit-note record. Permission: read.
 - `stitchledger debit-note transition --key VALUE* --to VALUE*`
@@ -383,6 +385,12 @@ Leaf commands: 287
   show one operation record. Permission: read.
 - `stitchledger operation update --key VALUE* --style-id VALUE --seq VALUE --name VALUE --machine VALUE --smv-minutes VALUE --grade VALUE`
   update operation record. Permission: write; mutation.
+## penalty
+
+- `stitchledger penalty accrue --as-of VALUE`
+  Accrue every missing late week for open orders as of a date. Permission: finance; mutation.
+- `stitchledger penalty exposure --as-of VALUE`
+  Open penalty exposure by order with next-week projection. Permission: finance.
 ## penalty-accrual
 
 - `stitchledger penalty-accrual create --code VALUE* --po-id VALUE* --week-no VALUE* --days-late VALUE --accrued-date VALUE*`
@@ -395,6 +403,8 @@ Leaf commands: 287
   move penalty-accrual record to a new status. Permission: finance; mutation.
 - `stitchledger penalty-accrual update --key VALUE* --po-id VALUE --week-no VALUE --days-late VALUE --accrued-date VALUE`
   update penalty-accrual record. Permission: finance; mutation.
+- `stitchledger penalty-accrual waive --key VALUE* --reason VALUE*`
+  Waive an accrued penalty with a recorded reason (approver only). Permission: approve; mutation.
 ## pipeline
 
 - `stitchledger pipeline health `
