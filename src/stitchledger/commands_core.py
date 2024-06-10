@@ -68,6 +68,7 @@ SETTING_RULES = (
     "aql_default",
     "overhead_bp_default",
     "certificate_warn_days",
+    "penalty_cap_bp",
 )
 
 
@@ -148,7 +149,7 @@ def _settings_set(ctx: Context, values: dict[str, object]) -> Payload:
         value = str(v.decimal_range(value, key, "0.1", "1000"))
     elif key == "aql_default":
         value = v.require_choice(value, key, ("1.0", "1.5", "2.5", "4.0"))
-    elif key == "overhead_bp_default":
+    elif key in ("overhead_bp_default", "penalty_cap_bp"):
         value = str(v.bp_range(value, key))
     elif key == "certificate_warn_days":
         value = str(v.require_range(v.parse_int(value, key), key, 1, 365))

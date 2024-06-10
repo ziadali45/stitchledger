@@ -23,6 +23,7 @@ production = bound("production", mutation=True)
 quality = bound("quality")
 query = bound("read")
 write = bound("write", mutation=True)
+approve = bound("approve", mutation=True)
 
 KEY = Arg("key", required=True, help="id or code")
 AS_OF = Arg("as_of", default="", help="ISO date, default today")
