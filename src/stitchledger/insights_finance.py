@@ -175,4 +175,33 @@ FINANCE_REPORTS: tuple[Report, ...] = (
         " WHERE status IN ('received','inspected') AND received_date != ''"
         " ORDER BY age_days DESC, code LIMIT :limit",
     ),
+    R(
+        "penalty-exposure-by-buyer",
+        "Accrued and invoiced late penalty by buyer",
+        "SELECT b.code AS buyer, COUNT(DISTINCT pa.po_id) AS orders,"
+        " SUM(CASE WHEN pa.status = 'accrued' THEN pa.amount_cents ELSE 0 END) AS accrued_cents,"
+        " SUM(CASE WHEN pa.status = 'invoiced' THEN pa.amount_cents ELSE 0 END) AS invoiced_cents,"
+        " SUM(CASE WHEN pa.status = 'waived' THEN pa.amount_cents ELSE 0 END) AS waived_cents"
+        " FROM penalty_accruals pa"
+        " JOIN purchase_orders po ON po.id = pa.po_id"
+        " JOIN buyers b ON b.id = po.buyer_id"
+        " GROUP BY b.code ORDER BY accrued_cents DESC LIMIT :limit",
+    ),
+    R(
+        "accruals-by-status",
+        "Penalty accrual count and amount by status",
+        "SELECT status, COUNT(*) AS accruals, SUM(amount_cents) AS amount_cents,"
+        " MAX(week_no) AS latest_week FROM penalty_accruals"
+        " GROUP BY status ORDER BY status LIMIT :limit",
+    ),
+    R(
+        "debit-notes-open",
+        "Open debit notes with outstanding balance by order",
+        "SELECT dn.code AS debit_note, po.code AS po, dn.status,"
+        " dn.amount_cents, dn.paid_cents,"
+        " dn.amount_cents - dn.paid_cents AS outstanding_cents, dn.issued_date"
+        " FROM debit_notes dn JOIN purchase_orders po ON po.id = dn.po_id"
+        " WHERE dn.status IN ('issued', 'accepted', 'disputed')"
+        " ORDER BY dn.issued_date, dn.code LIMIT :limit",
+    ),
 )

@@ -248,6 +248,97 @@ def payment_terms_cost(values: Values) -> dict[str, object]:
     }
 
 
+def penalty_cap_headroom(values: Values) -> dict[str, object]:
+    """Weeks of late penalty left before the contractual cap binds.
+
+    Once the cap binds, further delay costs nothing more in penalty —
+    which changes the air-freight decision — so the headroom in both
+    cents and whole weeks is the number merchandising needs.
+    """
+    order_value = Decimal(positive_int(values, "order_value_cents"))
+    weekly = order_value * bp_frac(values, "penalty_bp_per_week")
+    cap = order_value * bp_frac(values, "cap_bp")
+    accrued = Decimal(i(values, "accrued_cents"))
+    if accrued < 0 or weekly <= 0:
+        raise unusable("out_of_range", "accrued cannot be negative and penalty must be positive")
+    headroom = max(cap - accrued, Decimal(0))
+    return {
+        "weekly_penalty_cents": ceil(weekly),
+        "cap_cents": ceil(cap),
+        "headroom_cents": ceil(headroom),
+        "weeks_to_cap": int(headroom / weekly) if weekly else 0,
+        "verdict": "cap_reached" if headroom == 0 else "headroom_left",
+    }
+
+
+def early_ship_discount(values: Values) -> dict[str, object]:
+    """Buyer early-shipment discount against holding finished goods.
+
+    Shipping early earns a discount but saves warehousing and frees the
+    cash cycle; the net decides whether pulling a vessel forward pays.
+    """
+    order_value = Decimal(positive_int(values, "order_value_cents"))
+    discount = order_value * bp_frac(values, "discount_bp")
+    days_early = positive_int(values, "days_early")
+    holding_per_day = Decimal(i(values, "holding_cents_per_day"))
+    if holding_per_day < 0:
+        raise unusable("out_of_range", "holding cost cannot be negative")
+    holding_saved = holding_per_day * days_early
+    net = holding_saved - discount
+    return {
+        "discount_cents": ceil(discount),
+        "holding_saved_cents": ceil(holding_saved),
+        "net_cents": ceil(net),
+        "net_usd": v.format_money(ceil(net)),
+        "verdict": "ship_early" if net >= 0 else "hold",
+    }
+
+
+def debit_note_settlement(values: Values) -> dict[str, object]:
+    """Debit-note recovery split between cash and invoice deduction.
+
+    Buyers often deduct part of a debit note from the next invoice and
+    wire the rest; the split must still sum to the note, with the
+    deduction capped at the invoice value so it cannot go negative.
+    """
+    note = positive_int(values, "note_cents")
+    invoice = positive_int(values, "invoice_cents")
+    deduct_bp = bp_frac(values, "deduct_bp")
+    if not 0 <= deduct_bp <= 1:
+        raise unusable("out_of_range", "deduct_bp must be within 0..10000", field="deduct_bp")
+    deduction = min(ceil(Decimal(note) * deduct_bp), invoice)
+    return {
+        "deduction_cents": deduction,
+        "cash_cents": note - deduction,
+        "invoice_after_cents": invoice - deduction,
+        "verdict": "fully_deducted" if deduction == note else "part_cash",
+    }
+
+
+def late_week_projection(values: Values) -> dict[str, object]:
+    """Penalty exposure if shipment slips a stated number of weeks.
+
+    Projects cumulative penalty week by week under the cap, so a
+    recovery plan can be priced against each week it might save.
+    """
+    order_value = Decimal(positive_int(values, "order_value_cents"))
+    weekly_bp = bp_frac(values, "penalty_bp_per_week")
+    cap = order_value * bp_frac(values, "cap_bp")
+    weeks = positive_int(values, "weeks")
+    if weeks > 52:
+        raise unusable("out_of_range", "weeks cannot exceed 52", field="weeks")
+    schedule = [ceil(min(order_value * weekly_bp * week, cap)) for week in range(1, weeks + 1)]
+    return {
+        "schedule_cents": schedule,
+        "total_at_final_week_cents": schedule[-1],
+        "cap_cents": ceil(cap),
+        "cap_week": next(
+            (week for week, total in enumerate(schedule, 1) if Decimal(total) >= cap), None
+        ),
+        "verdict": "capped" if Decimal(schedule[-1]) >= cap else "accruing",
+    }
+
+
 FINANCE_CALCS: tuple[Calc, ...] = (
     C(
         "garment-cost",
@@ -294,6 +385,26 @@ FINANCE_CALCS: tuple[Calc, ...] = (
         "payment-terms-cost",
         "amount_cents:int terms_days:int annual_rate_bp:bp",
         payment_terms_cost,
+    ),
+    C(
+        "penalty-cap-headroom",
+        "order_value_cents:int penalty_bp_per_week:bp cap_bp:bp=1000 accrued_cents:int",
+        penalty_cap_headroom,
+    ),
+    C(
+        "early-ship-discount",
+        "order_value_cents:int discount_bp:bp days_early:int holding_cents_per_day:int",
+        early_ship_discount,
+    ),
+    C(
+        "debit-note-settlement",
+        "note_cents:int invoice_cents:int deduct_bp:bp",
+        debit_note_settlement,
+    ),
+    C(
+        "late-week-projection",
+        "order_value_cents:int penalty_bp_per_week:bp cap_bp:bp=1000 weeks:int",
+        late_week_projection,
     ),
     *TRADE_CALCS,
 )
