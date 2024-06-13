@@ -69,6 +69,7 @@ SETTING_RULES = (
     "overhead_bp_default",
     "certificate_warn_days",
     "penalty_cap_bp",
+    "require_pp_approval",
 )
 
 
@@ -151,6 +152,8 @@ def _settings_set(ctx: Context, values: dict[str, object]) -> Payload:
         value = v.require_choice(value, key, ("1.0", "1.5", "2.5", "4.0"))
     elif key in ("overhead_bp_default", "penalty_cap_bp"):
         value = str(v.bp_range(value, key))
+    elif key == "require_pp_approval":
+        value = v.require_choice(value, key, ("on", "off"))
     elif key == "certificate_warn_days":
         value = str(v.require_range(v.parse_int(value, key), key, 1, 365))
     ctx.db().set_setting(key, value, actor=ctx.actor)
