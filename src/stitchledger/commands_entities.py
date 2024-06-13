@@ -13,6 +13,7 @@ from stitchledger.domain_fabric import expire_reservation, release_reservation, 
 from stitchledger.domain_finance import create_shipment
 from stitchledger.domain_penalty import create_accrual, issue_debit_note
 from stitchledger.domain_quality import open_inspection
+from stitchledger.domain_samples import create_cut_plan, submit_sample
 from stitchledger.domain_scheduling import book_shipment
 from stitchledger.domain_trade import create_lc_milestone
 from stitchledger.errors import unusable
@@ -57,6 +58,10 @@ def _create(entity: Entity) -> Command:
             return create_accrual(ctx.db(), raw, actor=ctx.actor)
         if entity.name == "debit-note":
             return issue_debit_note(ctx.db(), raw, actor=ctx.actor)
+        if entity.name == "sample":
+            return submit_sample(ctx.db(), raw, actor=ctx.actor)
+        if entity.name == "cut-plan":
+            return create_cut_plan(ctx.db(), raw, actor=ctx.actor)
         if entity.name == "lc-milestone":
             return create_lc_milestone(ctx.db(), raw, actor=ctx.actor)
         return create_record(ctx.db(), entity, raw, actor=ctx.actor)

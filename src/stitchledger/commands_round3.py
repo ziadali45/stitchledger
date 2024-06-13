@@ -3,13 +3,20 @@
 from __future__ import annotations
 
 from stitchledger.cli import Arg, Command, req
-from stitchledger.commands_common import AS_OF, KEY, approve, finance, query, write
+from stitchledger.commands_common import AS_OF, KEY, approve, finance, quality, query, write
 from stitchledger.commands_common import domain_row as row
 from stitchledger.domain_penalty import (
     accrue_penalties,
     penalty_exposure,
     settle_debit_note,
     waive_accrual,
+)
+from stitchledger.domain_samples import (
+    approval_gate,
+    decide_sample,
+    resubmit_sample,
+    sample_ageing,
+    verify_comment,
 )
 from stitchledger.domain_scheduling import (
     advance_booking,
@@ -74,5 +81,40 @@ def penalty_commands() -> list[Command]:
     ]
 
 
+def sample_commands() -> list[Command]:
+    return [
+        row(
+            quality,
+            "sample decide",
+            decide_sample,
+            (
+                KEY,
+                Arg("decision", required=True, choices=("approved", "rejected", "revise")),
+                req("decided_by"),
+                req("decision_date"),
+            ),
+            table="samples",
+            mutation=True,
+        ),
+        row(
+            write,
+            "sample resubmit",
+            resubmit_sample,
+            (KEY, req("sent_date"), req("due_date")),
+            table="samples",
+        ),
+        row(
+            quality,
+            "fit-comment verify",
+            verify_comment,
+            (KEY,),
+            table="fit_comments",
+            mutation=True,
+        ),
+        row(query, "sample gate", approval_gate, (KEY, AS_OF), table="styles", unless="approved"),
+        row(query, "sample ageing", sample_ageing, (AS_OF,), unless="clear"),
+    ]
+
+
 def round3_commands() -> list[Command]:
-    return scheduling_commands() + penalty_commands()
+    return scheduling_commands() + penalty_commands() + sample_commands()

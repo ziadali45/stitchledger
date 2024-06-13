@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 301
+Leaf commands: 306
 
 ## actor
 
@@ -295,6 +295,8 @@ Leaf commands: 301
   move fit-comment record to a new status. Permission: quality; mutation.
 - `stitchledger fit-comment update --key VALUE* --sample-id VALUE --area VALUE --comment VALUE --severity VALUE`
   update fit-comment record. Permission: quality; mutation.
+- `stitchledger fit-comment verify --key VALUE*`
+  Verify an addressed fit comment against the corrected sample. Permission: quality; mutation.
 ## freight-quote
 
 - `stitchledger freight-quote compare --key VALUE* --cbm VALUE* --as-of VALUE`
@@ -573,10 +575,18 @@ Leaf commands: 301
   update rework-order record. Permission: quality; mutation.
 ## sample
 
+- `stitchledger sample ageing --as-of VALUE`
+  Sent samples awaiting a buyer decision, oldest due date first. Permission: read.
 - `stitchledger sample create --code VALUE* --style-id VALUE* --po-id VALUE --kind VALUE --sent-date VALUE* --due-date VALUE* --comments VALUE`
   create sample record. Permission: write; mutation.
+- `stitchledger sample decide --key VALUE* --decision VALUE* --decided-by VALUE* --decision-date VALUE*`
+  Record the buyer decision on a sent sample. Permission: quality; mutation.
+- `stitchledger sample gate --key VALUE* --as-of VALUE`
+  Per-stage approval state for a style and whether cutting may start. Permission: read.
 - `stitchledger sample list --status VALUE --search VALUE --limit VALUE --offset VALUE`
   list sample records. Permission: read.
+- `stitchledger sample resubmit --key VALUE* --sent-date VALUE* --due-date VALUE*`
+  Resubmit a revise/rejected sample as the next round. Permission: write; mutation.
 - `stitchledger sample show --key VALUE*`
   show one sample record. Permission: read.
 - `stitchledger sample transition --key VALUE* --to VALUE*`
