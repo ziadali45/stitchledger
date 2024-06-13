@@ -55,4 +55,47 @@ COMMERCIAL_ENTITIES: tuple[Entity, ...] = (
         guarded_fields=("amount_cents", "paid_cents"),
         guarded_transitions=("settled",),
     ),
+    E(
+        "sample",
+        "samples",
+        (
+            F.code(),
+            F.ref_to("style_id", "styles"),
+            F.ref_to("po_id", "purchase_orders", required=False),
+            F.choice("kind", ("proto", "fit", "pp", "size_set", "shipment"), "fit"),
+            F.day("sent_date"),
+            F.day("due_date"),
+            F.nonnegative("round_no", default=1),
+            F.text("decision_date", required=False, default=""),
+            F.text("decided_by", required=False, default=""),
+            F.text("comments", required=False, default=""),
+            F.status("sent", "approved", "rejected", "revise", "withdrawn"),
+        ),
+        transitions={
+            "sent": ("approved", "rejected", "revise", "withdrawn"),
+            "revise": ("sent", "withdrawn"),
+            "rejected": ("sent", "withdrawn"),
+            "approved": (),
+            "withdrawn": (),
+        },
+        # Decisions and resubmission rounds are domain-owned: approval
+        # checks open critical comments, resubmit increments the round.
+        guarded_fields=("round_no", "decision_date", "decided_by"),
+        guarded_transitions=("approved", "rejected", "revise", "sent"),
+    ),
+    E(
+        "fit-comment",
+        "fit_comments",
+        (
+            F.code(),
+            F.ref_to("sample_id", "samples"),
+            F.text("area"),
+            F.text("comment"),
+            F.choice("severity", ("minor", "major", "critical"), "major"),
+            F.status("open", "addressed", "verified"),
+        ),
+        transitions={"open": ("addressed",), "addressed": ("verified", "open"), "verified": ()},
+        create_permission="quality",
+        guarded_transitions=("verified",),
+    ),
 )

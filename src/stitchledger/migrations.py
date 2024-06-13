@@ -286,7 +286,33 @@ _V4: tuple[str, ...] = (
     """CREATE INDEX idx_debit_notes_po ON debit_notes(po_id, status)""",
 )
 
-MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = ((1, _V1), (2, _V2), (3, _V3), (4, _V4))
+_V5: tuple[str, ...] = (
+    """CREATE TABLE samples (
+        id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE,
+        style_id INTEGER NOT NULL REFERENCES styles(id),
+        po_id INTEGER REFERENCES purchase_orders(id),
+        kind TEXT NOT NULL DEFAULT 'fit', sent_date TEXT NOT NULL,
+        due_date TEXT NOT NULL, round_no INTEGER NOT NULL DEFAULT 1,
+        decision_date TEXT NOT NULL DEFAULT '',
+        decided_by TEXT NOT NULL DEFAULT '', comments TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'sent', created_at TEXT NOT NULL)""",
+    """CREATE TABLE fit_comments (
+        id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE,
+        sample_id INTEGER NOT NULL REFERENCES samples(id),
+        area TEXT NOT NULL, comment TEXT NOT NULL,
+        severity TEXT NOT NULL DEFAULT 'major',
+        status TEXT NOT NULL DEFAULT 'open', created_at TEXT NOT NULL)""",
+    """CREATE INDEX idx_samples_style ON samples(style_id, kind, status)""",
+    """CREATE INDEX idx_fit_comments_sample ON fit_comments(sample_id, status)""",
+)
+
+MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
+    (1, _V1),
+    (2, _V2),
+    (3, _V3),
+    (4, _V4),
+    (5, _V5),
+)
 
 TABLES: frozenset[str] = frozenset(
     {
@@ -327,6 +353,8 @@ TABLES: frozenset[str] = frozenset(
         "freight_quotes",
         "penalty_accruals",
         "debit_notes",
+        "samples",
+        "fit_comments",
         "audit_log",
         "idempotency_keys",
         "pipeline_runs",
