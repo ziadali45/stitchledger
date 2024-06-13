@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 291
+Leaf commands: 301
 
 ## actor
 
@@ -283,6 +283,18 @@ Leaf commands: 291
   move finishing-entry record to a new status. Permission: production; mutation.
 - `stitchledger finishing-entry update --key VALUE* --po-id VALUE --process VALUE --quantity VALUE --defects VALUE --entry-date VALUE`
   update finishing-entry record. Permission: production; mutation.
+## fit-comment
+
+- `stitchledger fit-comment create --code VALUE* --sample-id VALUE* --area VALUE* --comment VALUE* --severity VALUE`
+  create fit-comment record. Permission: quality; mutation.
+- `stitchledger fit-comment list --status VALUE --search VALUE --limit VALUE --offset VALUE`
+  list fit-comment records. Permission: read.
+- `stitchledger fit-comment show --key VALUE*`
+  show one fit-comment record. Permission: read.
+- `stitchledger fit-comment transition --key VALUE* --to VALUE*`
+  move fit-comment record to a new status. Permission: quality; mutation.
+- `stitchledger fit-comment update --key VALUE* --sample-id VALUE --area VALUE --comment VALUE --severity VALUE`
+  update fit-comment record. Permission: quality; mutation.
 ## freight-quote
 
 - `stitchledger freight-quote compare --key VALUE* --cbm VALUE* --as-of VALUE`
@@ -559,6 +571,18 @@ Leaf commands: 291
   move rework-order record to a new status. Permission: quality; mutation.
 - `stitchledger rework-order update --key VALUE* --bundle-id VALUE --defect-code VALUE --quantity VALUE --opened-date VALUE --closed-date VALUE`
   update rework-order record. Permission: quality; mutation.
+## sample
+
+- `stitchledger sample create --code VALUE* --style-id VALUE* --po-id VALUE --kind VALUE --sent-date VALUE* --due-date VALUE* --comments VALUE`
+  create sample record. Permission: write; mutation.
+- `stitchledger sample list --status VALUE --search VALUE --limit VALUE --offset VALUE`
+  list sample records. Permission: read.
+- `stitchledger sample show --key VALUE*`
+  show one sample record. Permission: read.
+- `stitchledger sample transition --key VALUE* --to VALUE*`
+  move sample record to a new status. Permission: write; mutation.
+- `stitchledger sample update --key VALUE* --style-id VALUE --po-id VALUE --kind VALUE --sent-date VALUE --due-date VALUE --comments VALUE`
+  update sample record. Permission: write; mutation.
 ## schedule
 
 - `stitchledger schedule board --as-of VALUE`
