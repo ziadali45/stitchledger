@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from stitchledger.cli import Command, num, opt, req
-from stitchledger.commands_common import AS_OF, KEY, domain_row, finance, quality, query, write
+from stitchledger.commands_common import AS_OF, KEY, finance, quality, query, write
+from stitchledger.commands_common import domain_row as row
 from stitchledger.domain_assurance import buyer_compliance, cash_forecast, certificate_expiry
 from stitchledger.domain_documents import buyer_concentration, shipment_documents
 from stitchledger.domain_export import export_audit_csv, export_report_csv
@@ -22,7 +23,7 @@ LINE = "sewing_lines"
 
 def analytics_commands() -> list[Command]:
     return [
-        domain_row(
+        row(
             quality,
             "quality rework-summary",
             rework_summary,
@@ -30,8 +31,8 @@ def analytics_commands() -> list[Command]:
             negative=("aged_backlog",),
             help="open rework aged into buckets with scrap share",
         ),
-        domain_row(quality, "quality first-pass", first_pass, (opt("kind"),)),
-        domain_row(
+        row(quality, "quality first-pass", first_pass, (opt("kind"),)),
+        row(
             quality,
             "purchase-order defect-profile",
             defect_profile,
@@ -40,7 +41,7 @@ def analytics_commands() -> list[Command]:
             negative=("critical_present",),
             help="order defects by category and severity, top codes",
         ),
-        domain_row(
+        row(
             query,
             "fabric trim-queue",
             trim_queue,
@@ -48,7 +49,7 @@ def analytics_commands() -> list[Command]:
             negative=("shortage",),
             help="allocate trim stock to open orders by ship date",
         ),
-        domain_row(
+        row(
             query,
             "purchase-order trim-position",
             order_trim_position,
@@ -57,8 +58,8 @@ def analytics_commands() -> list[Command]:
             negative=("shortage",),
             help="order position in each trim allocation queue",
         ),
-        domain_row(query, "fabric trim-reorder", trim_reorder, negative=("reorder_needed",)),
-        domain_row(
+        row(query, "fabric trim-reorder", trim_reorder, negative=("reorder_needed",)),
+        row(
             query,
             "sewing-line output",
             line_output,
@@ -67,7 +68,7 @@ def analytics_commands() -> list[Command]:
             negative=("defects_over_limit",),
             help="daily produced and defect rate over a date range",
         ),
-        domain_row(
+        row(
             query,
             "sewing-line roster",
             operator_roster,
@@ -76,7 +77,7 @@ def analytics_commands() -> list[Command]:
             unless="staffed",
             help="declared headcount versus active roster by grade",
         ),
-        domain_row(
+        row(
             query,
             "sewing-line cover-plan",
             cover_plan,
@@ -85,21 +86,21 @@ def analytics_commands() -> list[Command]:
             negative=("line_down",),
             help="overtime needed to hold output when operators absent",
         ),
-        domain_row(
+        row(
             write,
             "report export",
             export_report_csv,
             (req("name"), req("path"), AS_OF, num("limit", 50)),
             help="write a report's rows to a 0600 CSV file (audited)",
         ),
-        domain_row(
+        row(
             write,
             "audit export",
             export_audit_csv,
             (req("path"), opt("entity_filter"), num("limit", 500)),
             help="write recent audit rows to a 0600 CSV file (audited)",
         ),
-        domain_row(
+        row(
             query,
             "purchase-order finishing-route",
             finishing_route,
@@ -108,7 +109,7 @@ def analytics_commands() -> list[Command]:
             negative=("out_of_sequence",),
             help="finishing route conformance by style category",
         ),
-        domain_row(
+        row(
             query,
             "purchase-order finishing-rework",
             finishing_rework,
@@ -117,7 +118,7 @@ def analytics_commands() -> list[Command]:
             negative=("high_rework",),
             help="finishing rework loop rate by process",
         ),
-        domain_row(
+        row(
             query,
             "certificate expiry",
             certificate_expiry,
@@ -125,7 +126,7 @@ def analytics_commands() -> list[Command]:
             unless="all_valid",
             help="certificates by days to expiry with warning state",
         ),
-        domain_row(
+        row(
             query,
             "buyer compliance",
             buyer_compliance,
@@ -134,7 +135,7 @@ def analytics_commands() -> list[Command]:
             negative=("blocked",),
             help="buyer audit readiness: findings, CAPA, certificates",
         ),
-        domain_row(
+        row(
             finance,
             "finance cash-forecast",
             cash_forecast,
@@ -142,7 +143,7 @@ def analytics_commands() -> list[Command]:
             negative=("overdue_receivables",),
             help="invoice balances and LC milestones due per week",
         ),
-        domain_row(
+        row(
             query,
             "purchase-order wip-value",
             wip_value,
@@ -151,8 +152,8 @@ def analytics_commands() -> list[Command]:
             negative=("rework_present",),
             help="bundle pieces and earned WIP value by stage",
         ),
-        domain_row(query, "planning wip-board", wip_board, (num("limit", 50),)),
-        domain_row(
+        row(query, "planning wip-board", wip_board, (num("limit", 50),)),
+        row(
             query,
             "fabric supplier-scorecard",
             supplier_scorecard,
@@ -160,15 +161,15 @@ def analytics_commands() -> list[Command]:
             negative=("quality_risk",),
             help="roll rejection, points and lab tests for one supplier",
         ),
-        domain_row(query, "fabric supplier-board", supplier_board, negative=("risk_present",)),
-        domain_row(
+        row(query, "fabric supplier-board", supplier_board, negative=("risk_present",)),
+        row(
             query,
             "fabric inventory-value",
             inventory_value,
             negative=("unpriced_present",),
             help="fabric, trim and remnant stock valued at BOM cost",
         ),
-        domain_row(
+        row(
             query,
             "purchase-order committed-value",
             committed_value,
@@ -177,7 +178,7 @@ def analytics_commands() -> list[Command]:
             negative=("unpriced_present",),
             help="fabric held or issued against the order, valued",
         ),
-        domain_row(
+        row(
             query,
             "shipment documents",
             shipment_documents,
@@ -186,14 +187,14 @@ def analytics_commands() -> list[Command]:
             negative=("incomplete",),
             help="packing list, final audit, invoice, LC and tracking check",
         ),
-        domain_row(
+        row(
             query,
             "planning buyer-concentration",
             buyer_concentration,
             negative=("concentrated",),
             help="open order value share by buyer with Herfindahl index",
         ),
-        domain_row(
+        row(
             query,
             "style tech-pack-check",
             tech_pack_check,

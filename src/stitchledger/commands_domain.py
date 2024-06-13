@@ -7,7 +7,6 @@ from stitchledger.commands_common import (
     AS_OF,
     KEY,
     adapt,
-    domain_row,
     fabric,
     finance,
     production,
@@ -16,6 +15,7 @@ from stitchledger.commands_common import (
     ref,
     write,
 )
+from stitchledger.commands_common import domain_row as row
 from stitchledger.domain_fabric import (
     inspect_roll,
     issue_reservation,
@@ -68,16 +68,16 @@ def _defect_pareto(ctx: Context, values: dict[str, object]) -> Payload:
 
 def domain_commands() -> list[Command]:
     return [
-        domain_row(
+        row(
             fabric,
             "fabric-roll inspect",
             inspect_roll,
             (KEY, req("inspected_m"), num("points"), req("length_yards"), req("width_inches")),
         ),
-        domain_row(query, "fabric-roll position", roll_position, (KEY,), table="fabric_rolls"),
-        domain_row(fabric, "reservation issue", issue_reservation, (KEY,)),
-        domain_row(fabric, "reservation release", release_reservation, (KEY,)),
-        domain_row(
+        row(query, "fabric-roll position", roll_position, (KEY,), table="fabric_rolls"),
+        row(fabric, "reservation issue", issue_reservation, (KEY,)),
+        row(fabric, "reservation release", release_reservation, (KEY,)),
+        row(
             quality,
             "inspection result",
             record_result,
@@ -95,8 +95,8 @@ def domain_commands() -> list[Command]:
             (KEY, num("labour_rate_cents_per_minute"), opt_num("overhead_bp")),
             help="BOM plus labour style cost rollup",
         ),
-        domain_row(query, "style bulletin", operation_smv_total, (KEY,), table="styles"),
-        domain_row(
+        row(query, "style bulletin", operation_smv_total, (KEY,), table="styles"),
+        row(
             write,
             "purchase-order tna-generate",
             generate_tna,
@@ -109,19 +109,17 @@ def domain_commands() -> list[Command]:
             (KEY, AS_OF),
             help="TNA progress and overdue tasks",
         ),
-        domain_row(query, "purchase-order late-risk", late_risk, (AS_OF,)),
-        domain_row(
+        row(query, "purchase-order late-risk", late_risk, (AS_OF,)),
+        row(
             production,
             "bundle move",
             move_bundle,
             (KEY, Arg("to_stage", required=True, choices=STAGES)),
         ),
         query("bundle wip", adapt(wip_by_stage), help="work in progress by stage"),
-        domain_row(
-            query, "sewing-line efficiency", line_efficiency, (KEY, AS_OF), table="sewing_lines"
-        ),
-        domain_row(query, "sewing-line hourly", hourly_profile, (KEY, AS_OF), table="sewing_lines"),
-        domain_row(
+        row(query, "sewing-line efficiency", line_efficiency, (KEY, AS_OF), table="sewing_lines"),
+        row(query, "sewing-line hourly", hourly_profile, (KEY, AS_OF), table="sewing_lines"),
+        row(
             query,
             "purchase-order reconciliation",
             cut_reconciliation,
@@ -139,16 +137,16 @@ def domain_commands() -> list[Command]:
             help="AQL shipment release guard",
         ),
         quality("defect pareto", _defect_pareto, (opt("po"),), help="defect Pareto by code"),
-        domain_row(
+        row(
             finance,
             "invoice pay",
             pay_invoice,
             (KEY, Arg("amount", required=True, help="USD amount, e.g. 120.50")),
             mutation=True,
         ),
-        domain_row(finance, "invoice ageing", invoice_ageing, (AS_OF,)),
-        domain_row(finance, "buyer exposure", buyer_exposure, (KEY,), table="buyers"),
-        domain_row(
+        row(finance, "invoice ageing", invoice_ageing, (AS_OF,)),
+        row(finance, "buyer exposure", buyer_exposure, (KEY,), table="buyers"),
+        row(
             write, "purchase-order close", close_order, (KEY, Arg("allow_uninvoiced", kind="bool"))
         ),
     ]

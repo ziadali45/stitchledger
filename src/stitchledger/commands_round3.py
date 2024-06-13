@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from stitchledger.cli import Arg, Command, req
-from stitchledger.commands_common import AS_OF, KEY, approve, domain_row, finance, query, write
+from stitchledger.commands_common import AS_OF, KEY, approve, finance, query, write
+from stitchledger.commands_common import domain_row as row
 from stitchledger.domain_penalty import (
     accrue_penalties,
     penalty_exposure,
@@ -21,7 +22,7 @@ from stitchledger.domain_scheduling import (
 
 def scheduling_commands() -> list[Command]:
     return [
-        domain_row(
+        row(
             write,
             "shipment-booking advance",
             advance_booking,
@@ -29,7 +30,7 @@ def scheduling_commands() -> list[Command]:
             table="shipment_bookings",
             help="advance a booking; loading checks audit release and packing",
         ),
-        domain_row(
+        row(
             write,
             "shipment-booking reschedule",
             reschedule_booking,
@@ -37,8 +38,8 @@ def scheduling_commands() -> list[Command]:
             table="shipment_bookings",
             help="move an unloaded booking to new cutoff/ETD/ETA dates",
         ),
-        domain_row(query, "schedule board", schedule_board, (AS_OF,), unless="clear"),
-        domain_row(
+        row(query, "schedule board", schedule_board, (AS_OF,), unless="clear"),
+        row(
             finance,
             "freight-quote compare",
             quote_comparison,
@@ -47,22 +48,22 @@ def scheduling_commands() -> list[Command]:
             unless="quoted",
             help="price valid freight quotes for an order volume",
         ),
-        domain_row(query, "schedule consolidation", consolidation_plan, (AS_OF,), unless="planned"),
+        row(query, "schedule consolidation", consolidation_plan, (AS_OF,), unless="planned"),
     ]
 
 
 def penalty_commands() -> list[Command]:
     return [
-        domain_row(finance, "penalty accrue", accrue_penalties, (AS_OF,), mutation=True),
-        domain_row(finance, "penalty exposure", penalty_exposure, (AS_OF,), unless="clear"),
-        domain_row(
+        row(finance, "penalty accrue", accrue_penalties, (AS_OF,), mutation=True),
+        row(finance, "penalty exposure", penalty_exposure, (AS_OF,), unless="clear"),
+        row(
             approve,
             "penalty-accrual waive",
             waive_accrual,
             (KEY, req("reason")),
             table="penalty_accruals",
         ),
-        domain_row(
+        row(
             finance,
             "debit-note settle",
             settle_debit_note,
