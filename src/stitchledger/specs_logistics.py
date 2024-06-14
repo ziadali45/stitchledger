@@ -55,4 +55,45 @@ LOGISTICS_ENTITIES: tuple[Entity, ...] = (
         transitions={"active": ("expired", "withdrawn"), "expired": (), "withdrawn": ()},
         create_permission="finance",
     ),
+    E(
+        "label-batch",
+        "label_batches",
+        (
+            F.code(),
+            F.ref_to("po_id", "purchase_orders"),
+            F.choice("kind", ("carton", "piece", "hangtag", "poly_bag"), "carton"),
+            F.text("prefix"),
+            F.positive("start_serial"),
+            F.positive("label_count"),
+            F.text("void_reason", required=False, default=""),
+            F.status("issued", "printed", "applied", "void"),
+        ),
+        transitions={
+            "issued": ("printed", "void"),
+            "printed": ("applied", "void"),
+            "applied": (),
+            "void": (),
+        },
+        create_permission="production",
+        # Serial ranges are allocated by the domain command (overlap
+        # check); printing and voiding are domain-owned transitions.
+        guarded_fields=("void_reason",),
+        guarded_transitions=("printed", "void"),
+    ),
+    E(
+        "barcode-assignment",
+        "barcode_assignments",
+        (
+            F.code(),
+            F.ref_to("style_id", "styles"),
+            F.text("colour"),
+            F.text("size"),
+            F.text("upc", required=False, default=""),
+            F.status("active", "retired"),
+        ),
+        transitions={"active": ("retired",), "retired": ()},
+        # The stored UPC always carries a verified GS1 check digit,
+        # computed by the registration command from the supplied body.
+        guarded_fields=("upc",),
+    ),
 )
