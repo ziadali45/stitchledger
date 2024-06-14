@@ -306,12 +306,32 @@ _V5: tuple[str, ...] = (
     """CREATE INDEX idx_fit_comments_sample ON fit_comments(sample_id, status)""",
 )
 
+_V6: tuple[str, ...] = (
+    """CREATE TABLE label_batches (
+        id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE,
+        po_id INTEGER NOT NULL REFERENCES purchase_orders(id),
+        kind TEXT NOT NULL DEFAULT 'carton', prefix TEXT NOT NULL,
+        start_serial INTEGER NOT NULL, label_count INTEGER NOT NULL,
+        void_reason TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'issued', created_at TEXT NOT NULL)""",
+    """CREATE TABLE barcode_assignments (
+        id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE,
+        style_id INTEGER NOT NULL REFERENCES styles(id),
+        colour TEXT NOT NULL, size TEXT NOT NULL,
+        upc TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'active', created_at TEXT NOT NULL,
+        UNIQUE (style_id, colour, size), UNIQUE (upc))""",
+    """CREATE INDEX idx_label_batches_prefix ON label_batches(prefix, start_serial)""",
+    """CREATE INDEX idx_label_batches_po ON label_batches(po_id, kind, status)""",
+)
+
 MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (1, _V1),
     (2, _V2),
     (3, _V3),
     (4, _V4),
     (5, _V5),
+    (6, _V6),
 )
 
 TABLES: frozenset[str] = frozenset(
@@ -355,6 +375,8 @@ TABLES: frozenset[str] = frozenset(
         "debit_notes",
         "samples",
         "fit_comments",
+        "label_batches",
+        "barcode_assignments",
         "audit_log",
         "idempotency_keys",
         "pipeline_runs",
