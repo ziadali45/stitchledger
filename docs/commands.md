@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 306
+Leaf commands: 316
 
 ## actor
 
@@ -47,6 +47,18 @@ Leaf commands: 306
   write a 0600 database backup. Permission: admin; mutation.
 - `stitchledger backup restore --path VALUE*`
   restore a verified backup. Permission: admin; mutation.
+## barcode-assignment
+
+- `stitchledger barcode-assignment create --code VALUE* --style-id VALUE* --colour VALUE* --size VALUE*`
+  create barcode-assignment record. Permission: write; mutation.
+- `stitchledger barcode-assignment list --status VALUE --search VALUE --limit VALUE --offset VALUE`
+  list barcode-assignment records. Permission: read.
+- `stitchledger barcode-assignment show --key VALUE*`
+  show one barcode-assignment record. Permission: read.
+- `stitchledger barcode-assignment transition --key VALUE* --to VALUE*`
+  move barcode-assignment record to a new status. Permission: write; mutation.
+- `stitchledger barcode-assignment update --key VALUE* --style-id VALUE --colour VALUE --size VALUE`
+  update barcode-assignment record. Permission: write; mutation.
 ## bom-line
 
 - `stitchledger bom-line create --style-id VALUE* --item-kind VALUE --item-code VALUE* --description VALUE --consumption VALUE* --unit VALUE --wastage-bp VALUE --unit-cost-cents VALUE`
@@ -357,6 +369,18 @@ Leaf commands: 306
   move invoice record to a new status. Permission: finance; mutation.
 - `stitchledger invoice update --key VALUE* --buyer-id VALUE --po-id VALUE --amount-cents VALUE --issued-date VALUE --due-date VALUE`
   update invoice record. Permission: finance; mutation.
+## label-batch
+
+- `stitchledger label-batch create --code VALUE* --po-id VALUE* --kind VALUE --prefix VALUE* --start-serial VALUE* --label-count VALUE*`
+  create label-batch record. Permission: production; mutation.
+- `stitchledger label-batch list --status VALUE --search VALUE --limit VALUE --offset VALUE`
+  list label-batch records. Permission: read.
+- `stitchledger label-batch show --key VALUE*`
+  show one label-batch record. Permission: read.
+- `stitchledger label-batch transition --key VALUE* --to VALUE*`
+  move label-batch record to a new status. Permission: production; mutation.
+- `stitchledger label-batch update --key VALUE* --po-id VALUE --kind VALUE --prefix VALUE --start-serial VALUE --label-count VALUE`
+  update label-batch record. Permission: production; mutation.
 ## lc-milestone
 
 - `stitchledger lc-milestone claim --key VALUE*`
