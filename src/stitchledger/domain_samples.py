@@ -186,22 +186,22 @@ def approval_gate(session: Session, style_id: int, *, as_of: date) -> dict[str, 
         latest[str(row["kind"])] = row
     stages: list[dict[str, object]] = []
     for kind in GATE_STAGES:
-        row = latest.get(kind)
-        if row is None:
+        stage = latest.get(kind)
+        if stage is None:
             stages.append({"kind": kind, "status": "missing", "code": None, "round_no": 0})
             continue
-        overdue = row["status"] == "sent" and v.parse_date(row["due_date"], "due_date") < as_of
+        overdue = stage["status"] == "sent" and v.parse_date(stage["due_date"], "due_date") < as_of
         stages.append(
             {
                 "kind": kind,
-                "status": row["status"],
-                "code": row["code"],
-                "round_no": row_int(row, "round_no"),
-                "sent_date": row["sent_date"],
-                "due_date": row["due_date"],
+                "status": stage["status"],
+                "code": stage["code"],
+                "round_no": row_int(stage, "round_no"),
+                "sent_date": stage["sent_date"],
+                "due_date": stage["due_date"],
                 "overdue": overdue,
-                "age_days": (as_of - v.parse_date(row["sent_date"], "sent_date")).days
-                if row["status"] == "sent"
+                "age_days": (as_of - v.parse_date(stage["sent_date"], "sent_date")).days
+                if stage["status"] == "sent"
                 else None,
             }
         )
