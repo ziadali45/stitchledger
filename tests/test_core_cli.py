@@ -166,7 +166,7 @@ def test_calc_commands(cli: Cli) -> None:
 
 def test_report_commands(factory: Cli) -> None:
     listing = factory.ok("report list", actor="amina")
-    assert listing["total"] == 66
+    assert listing["total"] == 69
     result = factory.ok("report run", name="orders-by-status", as_of="2026-02-01")
     assert result["rows"] == [
         {"status": "confirmed", "orders": 1, "pieces": 1000, "value_cents": 625000}

@@ -181,4 +181,29 @@ ORDERS_REPORTS: tuple[Report, ...] = (
         " WHERE status != 'closed' GROUP BY severity, category"
         " ORDER BY severity, category",
     ),
+    R(
+        "samples-by-stage",
+        "Samples by kind and status with average round",
+        "SELECT kind, status, COUNT(*) AS samples,"
+        " ROUND(AVG(round_no), 2) AS avg_round, MAX(round_no) AS max_round"
+        " FROM samples GROUP BY kind, status ORDER BY kind, status LIMIT :limit",
+    ),
+    R(
+        "overdue-samples",
+        "Sent samples past their buyer decision due date",
+        "SELECT s.code AS sample, st.code AS style, s.kind, s.round_no,"
+        " s.sent_date, s.due_date,"
+        " CAST(julianday(:as_of) - julianday(s.due_date) AS INTEGER) AS days_overdue"
+        " FROM samples s JOIN styles st ON st.id = s.style_id"
+        " WHERE s.status = 'sent' AND s.due_date < :as_of"
+        " ORDER BY s.due_date, s.code LIMIT :limit",
+    ),
+    R(
+        "fit-comments-open",
+        "Unverified fit comments by severity and area",
+        "SELECT severity, area, COUNT(*) AS comments,"
+        " SUM(CASE WHEN status = 'open' THEN 1 ELSE 0 END) AS still_open"
+        " FROM fit_comments WHERE status != 'verified'"
+        " GROUP BY severity, area ORDER BY severity, area LIMIT :limit",
+    ),
 )
