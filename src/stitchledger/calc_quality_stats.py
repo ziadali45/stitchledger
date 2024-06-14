@@ -6,7 +6,7 @@ import math
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, Values, d, grouped, i, pct, positive, positive_int
+from stitchledger.engine import Calc, Values, ceil, d, grouped, i, pct, positive, positive_int
 from stitchledger.errors import unusable
 
 C = grouped("quality")
@@ -160,6 +160,98 @@ def defect_severity_score(values: Values) -> dict[str, object]:
     }
 
 
+def sample_lead_time(values: Values) -> dict[str, object]:
+    """Approval lead time across expected sample rounds.
+
+    Each round costs making days plus courier plus buyer review; the
+    expected rounds (from the historical first-pass approval rate)
+    decide whether sampling fits before the fabric booking deadline.
+    """
+    making = positive_int(values, "making_days")
+    courier = i(values, "courier_days")
+    review = positive_int(values, "review_days")
+    first_pass_bp = i(values, "first_pass_bp")
+    available = i(values, "available_days")
+    if courier < 0 or available < 0 or not 0 < first_pass_bp <= 10_000:
+        raise unusable("out_of_range", "days cannot be negative; first_pass_bp within 1..10000")
+    per_round = making + courier + review
+    expected_rounds = Decimal(10_000) / Decimal(first_pass_bp)
+    expected_days = Decimal(per_round) * expected_rounds
+    return {
+        "days_per_round": per_round,
+        "expected_rounds": v.quantize(expected_rounds, "0.01"),
+        "expected_days": ceil(expected_days),
+        "slack_days": available - ceil(expected_days),
+        "verdict": "fits" if ceil(expected_days) <= available else "overruns",
+    }
+
+
+def approval_buffer(values: Values) -> dict[str, object]:
+    """Buffer between PP approval and the cutting start date.
+
+    Cutting cannot wait for approval, so the buffer is stated in days
+    and as a share of the remaining production window; a negative
+    buffer means the order is already planned to cut unapproved.
+    """
+    days_to_cutting = i(values, "days_to_cutting")
+    approval_days = positive_int(values, "expected_approval_days")
+    production_window = positive_int(values, "production_window_days")
+    buffer_days = days_to_cutting - approval_days
+    return {
+        "buffer_days": buffer_days,
+        "buffer_pct_of_window": pct(Decimal(buffer_days), Decimal(production_window)),
+        "verdict": "safe"
+        if buffer_days >= 3
+        else ("tight" if buffer_days >= 0 else "cutting_at_risk"),
+    }
+
+
+def fit_iteration_cost(values: Values) -> dict[str, object]:
+    """Cost of one fit iteration: sample making, courier and pattern work.
+
+    Charged against the style development budget so a fourth fit round
+    is a priced decision, not a free resubmission.
+    """
+    pieces = positive_int(values, "sample_pieces")
+    making_cents = Decimal(positive_int(values, "making_cents_per_piece"))
+    courier_cents = Decimal(i(values, "courier_cents"))
+    pattern_hours = d(values, "pattern_hours")
+    pattern_rate = Decimal(positive_int(values, "pattern_rate_cents_per_hour"))
+    if courier_cents < 0 or pattern_hours < 0:
+        raise unusable("out_of_range", "courier and pattern hours cannot be negative")
+    making = making_cents * pieces
+    pattern = pattern_hours * pattern_rate
+    total = making + courier_cents + pattern
+    return {
+        "making_cents": ceil(making),
+        "courier_cents": ceil(courier_cents),
+        "pattern_cents": ceil(pattern),
+        "total_cents": ceil(total),
+        "total_usd": v.format_money(ceil(total)),
+        "verdict": "priced",
+    }
+
+
+def size_set_coverage(values: Values) -> dict[str, object]:
+    """Size-set sample coverage against the order size matrix.
+
+    A size set that misses the extreme sizes hides grading problems;
+    coverage counts sampled sizes and names whether both extremes of
+    the ordered range were included.
+    """
+    ordered = positive_int(values, "ordered_sizes")
+    sampled = i(values, "sampled_sizes")
+    extremes = i(values, "extremes_sampled")
+    if sampled < 0 or sampled > ordered or not 0 <= extremes <= 2:
+        raise unusable("out_of_range", "sampled within ordered sizes; extremes within 0..2")
+    return {
+        "coverage_pct": pct(Decimal(sampled), Decimal(ordered)),
+        "missing_sizes": ordered - sampled,
+        "extremes_sampled": extremes,
+        "verdict": "full" if sampled == ordered and extremes == 2 else "partial",
+    }
+
+
 QUALITY_STATS_CALCS: tuple[Calc, ...] = (
     C("p-chart-limits", "total_inspected:int total_defects:int subgroup_size:int", p_chart_limits),
     C("kappa-agreement", "observed_agreement_bp:bp expected_agreement_bp:bp", kappa_agreement),
@@ -173,5 +265,26 @@ QUALITY_STATS_CALCS: tuple[Calc, ...] = (
         "defect-severity-score",
         "inspected:int critical:int major:int minor:int",
         defect_severity_score,
+    ),
+    C(
+        "sample-lead-time",
+        "making_days:int courier_days:int review_days:int first_pass_bp:bp available_days:int",
+        sample_lead_time,
+    ),
+    C(
+        "approval-buffer",
+        "days_to_cutting:int expected_approval_days:int production_window_days:int",
+        approval_buffer,
+    ),
+    C(
+        "fit-iteration-cost",
+        "sample_pieces:int making_cents_per_piece:int courier_cents:int pattern_hours "
+        "pattern_rate_cents_per_hour:int",
+        fit_iteration_cost,
+    ),
+    C(
+        "size-set-coverage",
+        "ordered_sizes:int sampled_sizes:int extremes_sampled:int",
+        size_set_coverage,
     ),
 )
