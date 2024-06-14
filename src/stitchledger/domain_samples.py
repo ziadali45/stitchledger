@@ -181,7 +181,7 @@ def approval_gate(session: Session, style_id: int, *, as_of: date) -> dict[str, 
         " ORDER BY kind, id",
         (style_id,),
     )
-    latest: dict[str, dict[str, object]] = {}
+    latest: dict[str, dict[str, object] | None] = {}
     for row in rows:
         latest[str(row["kind"])] = row
     stages: list[dict[str, object]] = []
