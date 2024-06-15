@@ -3,8 +3,25 @@
 from __future__ import annotations
 
 from stitchledger.cli import Arg, Command, req
-from stitchledger.commands_common import AS_OF, KEY, approve, finance, quality, query, write
+from stitchledger.commands_common import (
+    AS_OF,
+    KEY,
+    approve,
+    finance,
+    production,
+    quality,
+    query,
+    write,
+)
 from stitchledger.commands_common import domain_row as row
+from stitchledger.domain_labels import (
+    label_payload,
+    label_plan,
+    print_batch,
+    serial_audit,
+    validate_upc,
+    void_batch,
+)
 from stitchledger.domain_penalty import (
     accrue_penalties,
     penalty_exposure,
@@ -116,5 +133,31 @@ def sample_commands() -> list[Command]:
     ]
 
 
+def label_commands() -> list[Command]:
+    return [
+        row(production, "label-batch print", print_batch, (KEY,), table="label_batches"),
+        row(
+            production, "label-batch void", void_batch, (KEY, req("reason")), table="label_batches"
+        ),
+        row(
+            query,
+            "label-batch payload",
+            label_payload,
+            (KEY, Arg("serial", kind="int", required=True)),
+            table="label_batches",
+        ),
+        row(query, "label audit", serial_audit, (req("prefix"),), unless="contiguous"),
+        row(
+            query,
+            "label plan",
+            label_plan,
+            (KEY, Arg("pieces_per_carton", kind="int", required=True)),
+            table="purchase_orders",
+            unless="covered",
+        ),
+        row(query, "barcode validate", validate_upc, (req("upc"),), unless="valid"),
+    ]
+
+
 def round3_commands() -> list[Command]:
-    return scheduling_commands() + penalty_commands() + sample_commands()
+    return scheduling_commands() + penalty_commands() + sample_commands() + label_commands()
