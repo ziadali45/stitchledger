@@ -11,6 +11,7 @@ from stitchledger import validate as v
 from stitchledger.cli import Arg, Command, Context, num, opt, req
 from stitchledger.domain_fabric import expire_reservation, release_reservation, reserve_fabric
 from stitchledger.domain_finance import create_shipment
+from stitchledger.domain_labels import allocate_labels, register_upc
 from stitchledger.domain_penalty import create_accrual, issue_debit_note
 from stitchledger.domain_quality import open_inspection
 from stitchledger.domain_samples import create_cut_plan, submit_sample
@@ -62,6 +63,10 @@ def _create(entity: Entity) -> Command:
             return submit_sample(ctx.db(), raw, actor=ctx.actor)
         if entity.name == "cut-plan":
             return create_cut_plan(ctx.db(), raw, actor=ctx.actor)
+        if entity.name == "label-batch":
+            return allocate_labels(ctx.db(), raw, actor=ctx.actor)
+        if entity.name == "barcode-assignment":
+            return register_upc(ctx.db(), raw, actor=ctx.actor)
         if entity.name == "lc-milestone":
             return create_lc_milestone(ctx.db(), raw, actor=ctx.actor)
         return create_record(ctx.db(), entity, raw, actor=ctx.actor)
@@ -73,6 +78,8 @@ def _create(entity: Entity) -> Command:
     args = tuple(_field_arg(entity, name) for name in entity.field_names if name not in hidden)
     if entity.name == "inspection":
         args = (*args, opt("aql"))
+    if entity.name == "barcode-assignment":
+        args = (*args, req("upc_input"))
     return Command(
         (entity.name, "create"),
         handler,

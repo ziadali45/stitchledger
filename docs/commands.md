@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 316
+Leaf commands: 322
 
 ## actor
 
@@ -47,9 +47,13 @@ Leaf commands: 316
   write a 0600 database backup. Permission: admin; mutation.
 - `stitchledger backup restore --path VALUE*`
   restore a verified backup. Permission: admin; mutation.
+## barcode
+
+- `stitchledger barcode validate --upc VALUE*`
+  Check a 12-digit UPC-A, naming the expected check digit. Permission: read.
 ## barcode-assignment
 
-- `stitchledger barcode-assignment create --code VALUE* --style-id VALUE* --colour VALUE* --size VALUE*`
+- `stitchledger barcode-assignment create --code VALUE* --style-id VALUE* --colour VALUE* --size VALUE* --upc-input VALUE*`
   create barcode-assignment record. Permission: write; mutation.
 - `stitchledger barcode-assignment list --status VALUE --search VALUE --limit VALUE --offset VALUE`
   list barcode-assignment records. Permission: read.
@@ -369,18 +373,30 @@ Leaf commands: 316
   move invoice record to a new status. Permission: finance; mutation.
 - `stitchledger invoice update --key VALUE* --buyer-id VALUE --po-id VALUE --amount-cents VALUE --issued-date VALUE --due-date VALUE`
   update invoice record. Permission: finance; mutation.
+## label
+
+- `stitchledger label audit --prefix VALUE*`
+  Serial ranges for one prefix with gaps between live batches. Permission: read.
+- `stitchledger label plan --key VALUE* --pieces-per-carton VALUE*`
+  Labels an order needs by kind against live allocated batches. Permission: read.
 ## label-batch
 
 - `stitchledger label-batch create --code VALUE* --po-id VALUE* --kind VALUE --prefix VALUE* --start-serial VALUE* --label-count VALUE*`
   create label-batch record. Permission: production; mutation.
 - `stitchledger label-batch list --status VALUE --search VALUE --limit VALUE --offset VALUE`
   list label-batch records. Permission: read.
+- `stitchledger label-batch payload --key VALUE* --serial VALUE*`
+  Payload for one serial, refusing serials outside the batch range. Permission: read.
+- `stitchledger label-batch print --key VALUE*`
+  Mark a batch printed and return its first/last payloads. Permission: production; mutation.
 - `stitchledger label-batch show --key VALUE*`
   show one label-batch record. Permission: read.
 - `stitchledger label-batch transition --key VALUE* --to VALUE*`
   move label-batch record to a new status. Permission: production; mutation.
 - `stitchledger label-batch update --key VALUE* --po-id VALUE --kind VALUE --prefix VALUE --start-serial VALUE --label-count VALUE`
   update label-batch record. Permission: production; mutation.
+- `stitchledger label-batch void --key VALUE* --reason VALUE*`
+  Void a batch, freeing its serial range for reallocation. Permission: production; mutation.
 ## lc-milestone
 
 - `stitchledger lc-milestone claim --key VALUE*`
