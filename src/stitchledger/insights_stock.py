@@ -216,4 +216,30 @@ STOCK_REPORTS: tuple[Report, ...] = (
         " GROUP BY origin, destination, method"
         " ORDER BY origin, destination, method LIMIT :limit",
     ),
+    R(
+        "labels-by-kind",
+        "Live label batches and serials by kind and status",
+        "SELECT kind, status, COUNT(*) AS batches, SUM(label_count) AS labels,"
+        " MIN(start_serial) AS first_serial,"
+        " MAX(start_serial + label_count - 1) AS last_serial"
+        " FROM label_batches WHERE status != 'void'"
+        " GROUP BY kind, status ORDER BY kind, status LIMIT :limit",
+    ),
+    R(
+        "barcode-assignments",
+        "Active UPC assignments by style with colour/size coverage",
+        "SELECT st.code AS style, COUNT(*) AS assignments,"
+        " COUNT(DISTINCT ba.colour) AS colours, COUNT(DISTINCT ba.size) AS sizes"
+        " FROM barcode_assignments ba JOIN styles st ON st.id = ba.style_id"
+        " WHERE ba.status = 'active' GROUP BY st.code ORDER BY st.code LIMIT :limit",
+    ),
+    R(
+        "label-batches-open",
+        "Issued label batches not yet printed, by order",
+        "SELECT lb.code AS batch, po.code AS po, lb.kind, lb.prefix,"
+        " lb.start_serial, lb.start_serial + lb.label_count - 1 AS end_serial,"
+        " lb.label_count AS labels"
+        " FROM label_batches lb JOIN purchase_orders po ON po.id = lb.po_id"
+        " WHERE lb.status = 'issued' ORDER BY lb.prefix, lb.start_serial LIMIT :limit",
+    ),
 )
