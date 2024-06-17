@@ -325,6 +325,26 @@ _V6: tuple[str, ...] = (
     """CREATE INDEX idx_label_batches_po ON label_batches(po_id, kind, status)""",
 )
 
+_V7: tuple[str, ...] = (
+    """CREATE TABLE wash_recipes (
+        id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE, name TEXT NOT NULL,
+        process TEXT NOT NULL DEFAULT 'enzyme', liquor_ratio TEXT NOT NULL,
+        temp_c INTEGER NOT NULL, cycle_minutes INTEGER NOT NULL,
+        chemical_name TEXT NOT NULL, dose_g_per_litre TEXT NOT NULL,
+        target_shrinkage_bp INTEGER NOT NULL DEFAULT 300,
+        status TEXT NOT NULL DEFAULT 'active', created_at TEXT NOT NULL)""",
+    """CREATE TABLE wash_batches (
+        id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE,
+        po_id INTEGER NOT NULL REFERENCES purchase_orders(id),
+        recipe_id INTEGER NOT NULL REFERENCES wash_recipes(id),
+        quantity INTEGER NOT NULL, garment_weight_kg TEXT NOT NULL,
+        shrinkage_bp INTEGER NOT NULL DEFAULT 0,
+        result TEXT NOT NULL DEFAULT '', completed_date TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'planned', created_at TEXT NOT NULL)""",
+    """CREATE INDEX idx_wash_batches_po ON wash_batches(po_id, status)""",
+    """CREATE INDEX idx_wash_batches_recipe ON wash_batches(recipe_id, status)""",
+)
+
 MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (1, _V1),
     (2, _V2),
@@ -332,6 +352,7 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (4, _V4),
     (5, _V5),
     (6, _V6),
+    (7, _V7),
 )
 
 TABLES: frozenset[str] = frozenset(
@@ -377,6 +398,8 @@ TABLES: frozenset[str] = frozenset(
         "fit_comments",
         "label_batches",
         "barcode_assignments",
+        "wash_recipes",
+        "wash_batches",
         "audit_log",
         "idempotency_keys",
         "pipeline_runs",
