@@ -258,3 +258,9 @@ def label_plan(session: Session, po_id: int, *, pieces_per_carton: int) -> dict[
         "short_kinds": short,
         "verdict": "short" if short else "covered",
     }
+
+
+def validate_upc_command(session: Session, *, upc: str) -> dict[str, object]:
+    """Validate a UPC from the CLI (session unused; pure check)."""
+    del session
+    return validate_upc(upc)
