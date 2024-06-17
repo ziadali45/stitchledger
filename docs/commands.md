@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 322
+Leaf commands: 332
 
 ## actor
 
@@ -50,7 +50,7 @@ Leaf commands: 322
 ## barcode
 
 - `stitchledger barcode validate --upc VALUE*`
-  Check a 12-digit UPC-A, naming the expected check digit. Permission: read.
+  Validate a UPC from the CLI (session unused; pure check). Permission: read.
 ## barcode-assignment
 
 - `stitchledger barcode-assignment create --code VALUE* --style-id VALUE* --colour VALUE* --size VALUE* --upc-input VALUE*`
@@ -775,5 +775,29 @@ Leaf commands: 322
 
 - `stitchledger version `
   show version. Permission: read.
+## wash-batch
+
+- `stitchledger wash-batch create --code VALUE* --po-id VALUE* --recipe-id VALUE* --quantity VALUE* --garment-weight-kg VALUE*`
+  create wash-batch record. Permission: production; mutation.
+- `stitchledger wash-batch list --status VALUE --search VALUE --limit VALUE --offset VALUE`
+  list wash-batch records. Permission: read.
+- `stitchledger wash-batch show --key VALUE*`
+  show one wash-batch record. Permission: read.
+- `stitchledger wash-batch transition --key VALUE* --to VALUE*`
+  move wash-batch record to a new status. Permission: production; mutation.
+- `stitchledger wash-batch update --key VALUE* --po-id VALUE --recipe-id VALUE --quantity VALUE --garment-weight-kg VALUE`
+  update wash-batch record. Permission: production; mutation.
+## wash-recipe
+
+- `stitchledger wash-recipe create --code VALUE* --name VALUE* --process VALUE --liquor-ratio VALUE* --temp-c VALUE* --cycle-minutes VALUE* --chemical-name VALUE* --dose-g-per-litre VALUE* --target-shrinkage-bp VALUE`
+  create wash-recipe record. Permission: production; mutation.
+- `stitchledger wash-recipe list --status VALUE --search VALUE --limit VALUE --offset VALUE`
+  list wash-recipe records. Permission: read.
+- `stitchledger wash-recipe show --key VALUE*`
+  show one wash-recipe record. Permission: read.
+- `stitchledger wash-recipe transition --key VALUE* --to VALUE*`
+  move wash-recipe record to a new status. Permission: production; mutation.
+- `stitchledger wash-recipe update --key VALUE* --name VALUE --process VALUE --liquor-ratio VALUE --temp-c VALUE --cycle-minutes VALUE --chemical-name VALUE --dose-g-per-litre VALUE --target-shrinkage-bp VALUE`
+  update wash-recipe record. Permission: production; mutation.
 
 `*` marks a required argument.
