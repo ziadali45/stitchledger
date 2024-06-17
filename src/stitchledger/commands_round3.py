@@ -19,7 +19,7 @@ from stitchledger.domain_labels import (
     label_plan,
     print_batch,
     serial_audit,
-    validate_upc,
+    validate_upc_command,
     void_batch,
 )
 from stitchledger.domain_penalty import (
@@ -155,7 +155,7 @@ def label_commands() -> list[Command]:
             table="purchase_orders",
             unless="covered",
         ),
-        row(query, "barcode validate", validate_upc, (req("upc"),), unless="valid"),
+        row(query, "barcode validate", validate_upc_command, (req("upc"),), unless="valid"),
     ]
 
 
