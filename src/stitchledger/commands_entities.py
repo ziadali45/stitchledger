@@ -17,6 +17,7 @@ from stitchledger.domain_quality import open_inspection
 from stitchledger.domain_samples import create_cut_plan, submit_sample
 from stitchledger.domain_scheduling import book_shipment
 from stitchledger.domain_trade import create_lc_milestone
+from stitchledger.domain_washing import plan_wash
 from stitchledger.errors import unusable
 from stitchledger.records import (
     create_record,
@@ -67,6 +68,8 @@ def _create(entity: Entity) -> Command:
             return allocate_labels(ctx.db(), raw, actor=ctx.actor)
         if entity.name == "barcode-assignment":
             return register_upc(ctx.db(), raw, actor=ctx.actor)
+        if entity.name == "wash-batch":
+            return plan_wash(ctx.db(), raw, actor=ctx.actor)
         if entity.name == "lc-milestone":
             return create_lc_milestone(ctx.db(), raw, actor=ctx.actor)
         return create_record(ctx.db(), entity, raw, actor=ctx.actor)

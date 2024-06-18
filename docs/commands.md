@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 332
+Leaf commands: 337
 
 ## actor
 
@@ -775,10 +775,20 @@ Leaf commands: 332
 
 - `stitchledger version `
   show version. Permission: read.
+## wash
+
+- `stitchledger wash board `
+  Wash load by process with pass rate on completed batches. Permission: read.
+- `stitchledger wash shrinkage `
+  Measured shrinkage against target by recipe on completed batches. Permission: read.
 ## wash-batch
 
+- `stitchledger wash-batch complete --key VALUE* --shrinkage-bp VALUE* --completed-date VALUE*`
+  Complete a running batch with measured shrinkage verdict. Permission: production; mutation.
 - `stitchledger wash-batch create --code VALUE* --po-id VALUE* --recipe-id VALUE* --quantity VALUE* --garment-weight-kg VALUE*`
   create wash-batch record. Permission: production; mutation.
+- `stitchledger wash-batch fail --key VALUE* --reason VALUE*`
+  Fail a planned/running batch with a recorded reason. Permission: production; mutation.
 - `stitchledger wash-batch list --status VALUE --search VALUE --limit VALUE --offset VALUE`
   list wash-batch records. Permission: read.
 - `stitchledger wash-batch show --key VALUE*`
@@ -789,6 +799,8 @@ Leaf commands: 332
   update wash-batch record. Permission: production; mutation.
 ## wash-recipe
 
+- `stitchledger wash-recipe cost --key VALUE* --quantity VALUE* --garment-weight-kg VALUE* --chemical-cents-per-kg VALUE* --water-cents-per-1000l VALUE* --energy-cents-per-kwh VALUE*`
+  Price one wash batch: chemical, water and heating energy. Permission: read.
 - `stitchledger wash-recipe create --code VALUE* --name VALUE* --process VALUE --liquor-ratio VALUE* --temp-c VALUE* --cycle-minutes VALUE* --chemical-name VALUE* --dose-g-per-litre VALUE* --target-shrinkage-bp VALUE`
   create wash-recipe record. Permission: production; mutation.
 - `stitchledger wash-recipe list --status VALUE --search VALUE --limit VALUE --offset VALUE`
