@@ -42,6 +42,13 @@ from stitchledger.domain_scheduling import (
     reschedule_booking,
     schedule_board,
 )
+from stitchledger.domain_washing import (
+    complete_wash,
+    fail_wash,
+    recipe_cost,
+    shrinkage_trend,
+    wash_board,
+)
 
 
 def scheduling_commands() -> list[Command]:
@@ -159,5 +166,41 @@ def label_commands() -> list[Command]:
     ]
 
 
+def washing_commands() -> list[Command]:
+    return [
+        row(
+            production,
+            "wash-batch complete",
+            complete_wash,
+            (KEY, Arg("shrinkage_bp", kind="int", required=True), req("completed_date")),
+            table="wash_batches",
+            unless="pass",
+        ),
+        row(production, "wash-batch fail", fail_wash, (KEY, req("reason")), table="wash_batches"),
+        row(
+            query,
+            "wash-recipe cost",
+            recipe_cost,
+            (
+                KEY,
+                Arg("quantity", kind="int", required=True),
+                req("garment_weight_kg"),
+                Arg("chemical_cents_per_kg", kind="int", required=True),
+                Arg("water_cents_per_1000l", kind="int", required=True),
+                Arg("energy_cents_per_kwh", kind="int", required=True),
+            ),
+            table="wash_recipes",
+        ),
+        row(query, "wash board", wash_board, (), unless="clear"),
+        row(query, "wash shrinkage", shrinkage_trend, (), unless="within"),
+    ]
+
+
 def round3_commands() -> list[Command]:
-    return scheduling_commands() + penalty_commands() + sample_commands() + label_commands()
+    return (
+        scheduling_commands()
+        + penalty_commands()
+        + sample_commands()
+        + label_commands()
+        + washing_commands()
+    )
