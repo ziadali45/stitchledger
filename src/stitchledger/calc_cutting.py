@@ -234,6 +234,90 @@ def lay_fabric_cost(values: Values) -> dict[str, object]:
     }
 
 
+def liquor_volume(values: Values) -> dict[str, object]:
+    """Wash liquor volume and chemical dose from garment weight.
+
+    The liquor ratio (litres per kilogram) is the recipe constant;
+    chemical follows from dose per litre, so both scale together when
+    batch weight changes.
+    """
+    weight = positive(values, "garment_weight_kg")
+    ratio = positive(values, "liquor_ratio")
+    dose = d(values, "dose_g_per_litre")
+    if dose < 0:
+        raise unusable("out_of_range", "dose cannot be negative", field="dose_g_per_litre")
+    liquor = weight * ratio
+    return {
+        "liquor_litres": v.quantize(liquor, "0.1"),
+        "chemical_kg": v.quantize(liquor * dose / 1000, "0.001"),
+        "water_m3": v.quantize(liquor / 1000, "0.0001"),
+        "verdict": "planned",
+    }
+
+
+def wash_energy(values: Values) -> dict[str, object]:
+    """Heating energy for wash liquor from ambient to process temperature.
+
+    Uses the specific heat of water; steam and electricity prices then
+    apply to the same kilowatt-hour figure.
+    """
+    liquor = positive(values, "liquor_litres")
+    temp = i(values, "temp_c")
+    ambient = i(values, "ambient_c")
+    if not 0 <= ambient <= temp <= 100:
+        raise unusable("out_of_range", "temperatures must satisfy 0 <= ambient <= temp <= 100")
+    kwh = liquor * Decimal(temp - ambient) * Decimal("4.186") / 3600
+    return {
+        "heat_kwh": v.quantize(kwh, "0.01"),
+        "heat_mj": v.quantize(kwh * Decimal("3.6"), "0.01"),
+        "verdict": "priced",
+    }
+
+
+def shrinkage_compensation(values: Values) -> dict[str, object]:
+    """Pattern allowance so the washed garment lands on measurement.
+
+    Cutting long by the shrinkage share of the *washed* length, not of
+    the cut length: allowance = target x s/(1-s), which is why high
+    shrinkage needs disproportionately more cloth.
+    """
+    target = positive(values, "target_cm")
+    shrinkage = bp_frac(values, "shrinkage_bp")
+    if not 0 <= shrinkage < 1:
+        raise unusable("out_of_range", "shrinkage_bp must be within 0..9999")
+    cut = target / (1 - shrinkage)
+    return {
+        "cut_cm": v.quantize(cut, "0.01"),
+        "allowance_cm": v.quantize(cut - target, "0.01"),
+        "extra_cloth_pct": pct(cut - target, target),
+        "verdict": "compensated",
+    }
+
+
+def wash_cycle_capacity(values: Values) -> dict[str, object]:
+    """Batches and pieces a washer completes in a shift.
+
+    Load/unload time is part of the cycle; ignoring it overstates
+    capacity by exactly the handling share.
+    """
+    cycle = positive_int(values, "cycle_minutes")
+    handling = i(values, "handling_minutes")
+    shift = positive_int(values, "shift_minutes")
+    load_kg = positive(values, "load_kg")
+    garment_kg = positive(values, "garment_weight_kg")
+    if handling < 0:
+        raise unusable("out_of_range", "handling cannot be negative")
+    batches = shift // (cycle + handling)
+    pieces_per_batch = floor(load_kg / garment_kg)
+    return {
+        "batches_per_shift": batches,
+        "pieces_per_batch": pieces_per_batch,
+        "pieces_per_shift": batches * pieces_per_batch,
+        "utilisation_pct": pct(Decimal(batches * (cycle + handling)), Decimal(shift)),
+        "verdict": "planned" if batches else "cycle_exceeds_shift",
+    }
+
+
 CUTTING_CALCS: tuple[Calc, ...] = (
     C("wip-days", "wip_pieces:int daily_output", bundle_wip_days),
     C(
@@ -279,5 +363,13 @@ CUTTING_CALCS: tuple[Calc, ...] = (
         "lay-fabric-cost",
         "marker_length_m plies:int garments_per_marker:int price_cents_per_m:int wastage_bp:bp=0",
         lay_fabric_cost,
+    ),
+    C("liquor-volume", "garment_weight_kg liquor_ratio dose_g_per_litre", liquor_volume),
+    C("wash-energy", "liquor_litres temp_c:int ambient_c:int=20", wash_energy),
+    C("shrinkage-compensation", "target_cm shrinkage_bp:bp", shrinkage_compensation),
+    C(
+        "wash-cycle-capacity",
+        "cycle_minutes:int handling_minutes:int shift_minutes:int=480 load_kg garment_weight_kg",
+        wash_cycle_capacity,
     ),
 )
