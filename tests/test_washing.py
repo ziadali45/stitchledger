@@ -126,8 +126,10 @@ def test_fail_batch_records_reason(factory: Cli) -> None:
     failed = factory.ok("wash-batch fail", key="WB-1", reason="machine breakdown mid-cycle")
     assert failed["status"] == "failed"
     assert failed["result"] == "machine breakdown mid-cycle"
-    board = factory.ok("wash board")
-    assert board["verdict"] == "failures" or board["rows"][0]["failed_batches"] == 1
+    code, board, _ = factory.run("wash", "board")
+    assert code == 1
+    assert board["verdict"] == "failures"
+    assert board["rows"][0]["failed_batches"] == 1
 
 
 def test_recipe_cost_exact(factory: Cli) -> None:
@@ -158,7 +160,7 @@ def test_board_and_shrinkage_trend(factory: Cli) -> None:
     assert row["process"] == "enzyme"
     assert row["planned_pieces"] == 500
     assert row["done_batches"] == 1
-    assert row["pass_rate_pct"] == "100.00"
+    assert float(row["pass_rate_pct"]) == 100.0
     trend = factory.ok("wash shrinkage")
     assert trend["verdict"] == "within"
     assert trend["rows"][0]["avg_shrinkage_bp"] == 320
