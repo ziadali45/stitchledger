@@ -242,4 +242,30 @@ STOCK_REPORTS: tuple[Report, ...] = (
         " FROM label_batches lb JOIN purchase_orders po ON po.id = lb.po_id"
         " WHERE lb.status = 'issued' ORDER BY lb.prefix, lb.start_serial LIMIT :limit",
     ),
+    R(
+        "wash-batches-by-recipe",
+        "Wash batches and pieces by recipe and status",
+        "SELECT r.code AS recipe, r.process, b.status, COUNT(*) AS batches,"
+        " SUM(b.quantity) AS pieces"
+        " FROM wash_batches b JOIN wash_recipes r ON r.id = b.recipe_id"
+        " GROUP BY r.code, r.process, b.status"
+        " ORDER BY r.code, b.status LIMIT :limit",
+    ),
+    R(
+        "wash-pass-rate",
+        "Completed wash pass rate and shrinkage by process",
+        "SELECT r.process, COUNT(*) AS done_batches,"
+        " SUM(CASE WHEN b.result = 'pass' THEN 1 ELSE 0 END) AS passed,"
+        " ROUND(AVG(b.shrinkage_bp)) AS avg_shrinkage_bp"
+        " FROM wash_batches b JOIN wash_recipes r ON r.id = b.recipe_id"
+        " WHERE b.status = 'done' GROUP BY r.process ORDER BY r.process LIMIT :limit",
+    ),
+    R(
+        "recipes-by-process",
+        "Active wash recipes by process with temperature and cycle",
+        "SELECT process, COUNT(*) AS recipes, MIN(temp_c) AS min_temp_c,"
+        " MAX(temp_c) AS max_temp_c, ROUND(AVG(cycle_minutes)) AS avg_cycle_minutes"
+        " FROM wash_recipes WHERE status = 'active'"
+        " GROUP BY process ORDER BY process LIMIT :limit",
+    ),
 )
