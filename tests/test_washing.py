@@ -57,9 +57,9 @@ def run_batch(cli: Cli, code: str, shrinkage: int, date: str = "2026-03-10") -> 
 def test_plan_computes_liquor_chemical_and_heat(factory: Cli) -> None:
     recipe(factory)
     planned = batch(factory)
-    assert planned["liquor_litres"] == Decimal("2000.0")
-    assert planned["chemical_kg"] == Decimal("5.000")
-    assert planned["heat_kwh"] == Decimal("93.02")
+    assert planned["liquor_litres"] == "2000.0"
+    assert planned["chemical_kg"] == "5.000"
+    assert planned["heat_kwh"] == "93.02"
     assert planned["chemical_name"] == "cellulase"
     assert planned["status"] == "planned"
 
@@ -147,7 +147,7 @@ def test_recipe_cost_exact(factory: Cli) -> None:
     assert cost["water_cents"] == 300
     assert cost["energy_cents"] == 1116
     assert cost["total_cents"] == 5416
-    assert cost["per_garment_cents"] == Decimal("5.42")
+    assert cost["per_garment_cents"] == "5.42"
 
 
 def test_board_and_shrinkage_trend(factory: Cli) -> None:
