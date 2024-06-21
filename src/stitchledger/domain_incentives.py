@@ -143,7 +143,7 @@ def calculate_payouts(
             exists = session.fetchone(
                 "SELECT id FROM incentive_payouts WHERE scheme_id = ? AND line_id = ?"
                 " AND operator_code = ? AND period = ?",
-                (scheme_id, line_id, operator["operator_code"], period),
+                (scheme_id, line_id, str(operator["operator_code"]), period),
             )
             if exists:
                 skipped += 1
