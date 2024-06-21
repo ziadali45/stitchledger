@@ -98,4 +98,41 @@ COMMERCIAL_ENTITIES: tuple[Entity, ...] = (
         create_permission="quality",
         guarded_transitions=("verified",),
     ),
+    E(
+        "incentive-scheme",
+        "incentive_schemes",
+        (
+            F.code(),
+            F.text("name"),
+            F.bp("threshold_bp", default=8000),
+            F.cents("rate_cents_per_piece"),
+            F.decimal("dhu_limit", low="0", high="100"),
+            F.cents("cap_cents_per_operator", required=False, default="0"),
+            F.status("active", "retired"),
+        ),
+        transitions={"active": ("retired",), "retired": ()},
+        create_permission="finance",
+    ),
+    E(
+        "incentive-payout",
+        "incentive_payouts",
+        (
+            F.code(),
+            F.ref_to("scheme_id", "incentive_schemes"),
+            F.ref_to("line_id", "sewing_lines"),
+            F.text("operator_code"),
+            F.text("period"),
+            F.nonnegative("pieces"),
+            F.bp("efficiency_bp", default=0),
+            F.cents("amount_cents", required=False, default="0"),
+            F.text("reason", required=False, default=""),
+            F.status("calculated", "approved", "paid"),
+        ),
+        transitions={"calculated": ("approved",), "approved": ("paid",), "paid": ()},
+        create_permission="finance",
+        # Pieces, efficiency and amount are computed from production
+        # entries; approval and payment are domain-owned transitions.
+        guarded_fields=("pieces", "efficiency_bp", "amount_cents", "reason"),
+        guarded_transitions=("approved", "paid"),
+    ),
 )

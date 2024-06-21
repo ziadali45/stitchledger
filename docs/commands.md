@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 337
+Leaf commands: 347
 
 ## actor
 
@@ -341,6 +341,32 @@ Leaf commands: 337
 
 - `stitchledger health `
   aggregate health check. Permission: read.
+## incentive-payout
+
+- `stitchledger incentive-payout create --code VALUE* --scheme-id VALUE* --line-id VALUE* --operator-code VALUE* --period VALUE*`
+  create incentive-payout record. Permission: finance; mutation.
+- `stitchledger incentive-payout list --status VALUE --search VALUE --limit VALUE --offset VALUE`
+  list incentive-payout records. Permission: read.
+- `stitchledger incentive-payout show --key VALUE*`
+  show one incentive-payout record. Permission: read.
+- `stitchledger incentive-payout transition --key VALUE* --to VALUE*`
+  move incentive-payout record to a new status. Permission: finance; mutation.
+- `stitchledger incentive-payout update --key VALUE* --scheme-id VALUE --line-id VALUE --operator-code VALUE --period VALUE`
+  update incentive-payout record. Permission: finance; mutation.
+## incentive-scheme
+
+- `stitchledger incentive-scheme create --code VALUE* --name VALUE* --threshold-bp VALUE --rate-cents-per-piece VALUE* --dhu-limit VALUE* --cap-cents-per-operator VALUE`
+  create incentive-scheme record. Permission: finance; mutation.
+- `stitchledger incentive-scheme list --status VALUE --search VALUE --limit VALUE --offset VALUE`
+  list incentive-scheme records. Permission: read.
+- `stitchledger incentive-scheme show --key VALUE*`
+  show one incentive-scheme record. Permission: read.
+- `stitchledger incentive-scheme transition --key VALUE* --to VALUE*`
+  move incentive-scheme record to a new status. Permission: finance; mutation.
+- `stitchledger incentive-scheme update --key VALUE* --name VALUE --threshold-bp VALUE --rate-cents-per-piece VALUE --dhu-limit VALUE --cap-cents-per-operator VALUE`
+  update incentive-scheme record. Permission: finance; mutation.
+## core
+
 - `stitchledger init --actor-name VALUE* --name VALUE --factory-name VALUE`
   create the database and bootstrap admin actor. Permission: admin; mutation.
 ## inspection
