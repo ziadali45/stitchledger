@@ -11,6 +11,7 @@ from stitchledger import validate as v
 from stitchledger.cli import Arg, Command, Context, num, opt, req
 from stitchledger.domain_fabric import expire_reservation, release_reservation, reserve_fabric
 from stitchledger.domain_finance import create_shipment
+from stitchledger.domain_incentives import create_payout
 from stitchledger.domain_labels import allocate_labels, register_upc
 from stitchledger.domain_penalty import create_accrual, issue_debit_note
 from stitchledger.domain_quality import open_inspection
@@ -70,6 +71,8 @@ def _create(entity: Entity) -> Command:
             return register_upc(ctx.db(), raw, actor=ctx.actor)
         if entity.name == "wash-batch":
             return plan_wash(ctx.db(), raw, actor=ctx.actor)
+        if entity.name == "incentive-payout":
+            return create_payout(ctx.db(), raw, actor=ctx.actor)
         if entity.name == "lc-milestone":
             return create_lc_milestone(ctx.db(), raw, actor=ctx.actor)
         return create_record(ctx.db(), entity, raw, actor=ctx.actor)
