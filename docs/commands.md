@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 347
+Leaf commands: 352
 
 ## actor
 
@@ -341,12 +341,24 @@ Leaf commands: 347
 
 - `stitchledger health `
   aggregate health check. Permission: read.
+## incentive
+
+- `stitchledger incentive calculate --key VALUE* --line VALUE* --period VALUE*`
+  Calculate payouts for every active operator on a line, idempotently. Permission: finance; mutation.
+- `stitchledger incentive simulate --key VALUE* --line VALUE* --period VALUE* --rate-multiplier-bp VALUE*`
+  Project payout total at a different piece rate without persisting. Permission: finance.
+- `stitchledger incentive summary --period VALUE*`
+  Payout totals by line and status for one payroll period. Permission: finance.
 ## incentive-payout
 
+- `stitchledger incentive-payout approve --key VALUE*`
+  Approve a calculated payout for payroll (approver only). Permission: approve; mutation.
 - `stitchledger incentive-payout create --code VALUE* --scheme-id VALUE* --line-id VALUE* --operator-code VALUE* --period VALUE*`
   create incentive-payout record. Permission: finance; mutation.
 - `stitchledger incentive-payout list --status VALUE --search VALUE --limit VALUE --offset VALUE`
   list incentive-payout records. Permission: read.
+- `stitchledger incentive-payout pay --key VALUE*`
+  Mark an approved payout paid. Permission: finance; mutation.
 - `stitchledger incentive-payout show --key VALUE*`
   show one incentive-payout record. Permission: read.
 - `stitchledger incentive-payout transition --key VALUE* --to VALUE*`

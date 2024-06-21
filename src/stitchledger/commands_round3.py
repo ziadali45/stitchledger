@@ -14,6 +14,13 @@ from stitchledger.commands_common import (
     write,
 )
 from stitchledger.commands_common import domain_row as row
+from stitchledger.domain_incentives import (
+    approve_payout,
+    calculate_payouts,
+    pay_payout,
+    payout_summary,
+    scheme_simulation,
+)
 from stitchledger.domain_labels import (
     label_payload,
     label_plan,
@@ -196,6 +203,36 @@ def washing_commands() -> list[Command]:
     ]
 
 
+def incentive_commands() -> list[Command]:
+    return [
+        row(
+            finance,
+            "incentive calculate",
+            calculate_payouts,
+            (KEY, req("line"), req("period")),
+            table="incentive_schemes",
+            mutation=True,
+        ),
+        row(finance, "incentive summary", payout_summary, (req("period"),), unless="summarised"),
+        row(
+            finance,
+            "incentive simulate",
+            scheme_simulation,
+            (KEY, req("line"), req("period"), Arg("rate_multiplier_bp", kind="int", required=True)),
+            table="incentive_schemes",
+        ),
+        row(approve, "incentive-payout approve", approve_payout, (KEY,), table="incentive_payouts"),
+        row(
+            finance,
+            "incentive-payout pay",
+            pay_payout,
+            (KEY,),
+            table="incentive_payouts",
+            mutation=True,
+        ),
+    ]
+
+
 def round3_commands() -> list[Command]:
     return (
         scheduling_commands()
@@ -203,4 +240,5 @@ def round3_commands() -> list[Command]:
         + sample_commands()
         + label_commands()
         + washing_commands()
+        + incentive_commands()
     )
