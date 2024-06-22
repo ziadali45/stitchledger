@@ -12,8 +12,8 @@ from stitchledger.errors import StitchError
 
 
 def test_registry_totals() -> None:
-    assert list_calcs()["total"] == 114
-    for group, total in (("production", 30), ("quality", 26), ("finance", 26), ("planning", 32)):
+    assert list_calcs()["total"] == 118
+    for group, total in (("production", 34), ("quality", 26), ("finance", 26), ("planning", 32)):
         assert list_calcs(group)["total"] == total
 
 
