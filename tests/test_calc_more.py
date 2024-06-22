@@ -99,7 +99,7 @@ def test_new_calculator_exact_outcomes(
 
 def test_registry_grew_to_94() -> None:
     calcs = registry()
-    assert len(calcs) == 114
+    assert len(calcs) == 118
     groups: dict[str, int] = {}
     for calc in calcs.values():
         groups[calc.group] = groups.get(calc.group, 0) + 1

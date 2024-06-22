@@ -204,4 +204,26 @@ FINANCE_REPORTS: tuple[Report, ...] = (
         " WHERE dn.status IN ('issued', 'accepted', 'disputed')"
         " ORDER BY dn.issued_date, dn.code LIMIT :limit",
     ),
+    R(
+        "payouts-by-line",
+        "Incentive payouts and amount by line and period",
+        "SELECT l.code AS line, p.period, COUNT(*) AS payouts,"
+        " SUM(p.pieces) AS pieces, SUM(p.amount_cents) AS amount_cents,"
+        " SUM(CASE WHEN p.amount_cents = 0 THEN 1 ELSE 0 END) AS zero_payouts"
+        " FROM incentive_payouts p JOIN sewing_lines l ON l.id = p.line_id"
+        " GROUP BY l.code, p.period ORDER BY p.period, l.code LIMIT :limit",
+    ),
+    R(
+        "payouts-by-status",
+        "Incentive payout count and amount by status",
+        "SELECT status, COUNT(*) AS payouts, SUM(amount_cents) AS amount_cents,"
+        " SUM(pieces) AS pieces FROM incentive_payouts"
+        " GROUP BY status ORDER BY status LIMIT :limit",
+    ),
+    R(
+        "zero-payout-reasons",
+        "Zero incentive payouts by recorded reason",
+        "SELECT reason, COUNT(*) AS payouts FROM incentive_payouts"
+        " WHERE amount_cents = 0 GROUP BY reason ORDER BY payouts DESC LIMIT :limit",
+    ),
 )

@@ -183,6 +183,92 @@ def gsm_check(values: Values) -> dict[str, object]:
     }
 
 
+def incentive_tier(values: Values) -> dict[str, object]:
+    """Tiered piece rate: base rate to threshold, premium rate above.
+
+    The premium applies only to pieces above the threshold count, so
+    crossing the tier never reprices work already done.
+    """
+    pieces = positive_int(values, "pieces")
+    threshold = i(values, "threshold_pieces")
+    base = Decimal(positive_int(values, "base_rate_cents"))
+    premium = Decimal(positive_int(values, "premium_rate_cents"))
+    if threshold < 0:
+        raise unusable("out_of_range", "threshold cannot be negative")
+    base_pieces = min(pieces, threshold)
+    premium_pieces = pieces - base_pieces
+    total = base * base_pieces + premium * premium_pieces
+    return {
+        "base_pieces": base_pieces,
+        "premium_pieces": premium_pieces,
+        "total_cents": ceil(total),
+        "average_rate_cents": v.quantize(total / pieces, "0.01"),
+        "verdict": "premium_reached" if premium_pieces else "base_only",
+    }
+
+
+def bonus_pool_split(values: Values) -> dict[str, object]:
+    """Split a line bonus pool by efficiency-weighted operator share.
+
+    Shares floor to whole cents and the remainder stays unallocated,
+    stated explicitly so the pool always reconciles.
+    """
+    pool = positive_int(values, "pool_cents")
+    weights = [i(values, name) for name in ("weight_a", "weight_b", "weight_c")]
+    if min(weights) < 0 or sum(weights) == 0:
+        raise unusable("out_of_range", "weights cannot be negative or all zero")
+    total_weight = sum(weights)
+    shares = [pool * weight // total_weight for weight in weights]
+    return {
+        "shares_cents": shares,
+        "allocated_cents": sum(shares),
+        "remainder_cents": pool - sum(shares),
+        "verdict": "split",
+    }
+
+
+def dhu_gate(values: Values) -> dict[str, object]:
+    """Defects per hundred units against an incentive quality gate.
+
+    The gate is binary by design: above the DHU limit the bonus is
+    withheld entirely, which is what makes operators stop the line
+    for quality instead of sewing through defects.
+    """
+    produced = positive_int(values, "produced")
+    defects = i(values, "defects")
+    limit = d(values, "dhu_limit")
+    if defects < 0 or limit < 0:
+        raise unusable("out_of_range", "defects and limit cannot be negative")
+    dhu = Decimal(defects) * 100 / produced
+    return {
+        "dhu": v.quantize(dhu, "0.01"),
+        "defect_rate_pct": pct(Decimal(defects), Decimal(produced)),
+        "headroom_defects": int(limit * produced / 100) - defects,
+        "verdict": "gate_passed" if dhu <= limit else "gate_failed",
+    }
+
+
+def operator_share(values: Values) -> dict[str, object]:
+    """One operator's efficiency-weighted share of line output.
+
+    Weighting by demonstrated efficiency rewards faster operators
+    without needing piece counts per operator, which most lines do
+    not capture.
+    """
+    produced = positive_int(values, "line_produced")
+    own = i(values, "own_efficiency_bp")
+    total = positive_int(values, "total_efficiency_bp")
+    if own < 0 or own > total:
+        raise unusable("out_of_range", "own efficiency must be within total efficiency")
+    share = produced * own // total
+    return {
+        "share_pieces": share,
+        "share_pct": pct(Decimal(own), Decimal(total)),
+        "unallocated_pieces": produced - share,
+        "verdict": "shared",
+    }
+
+
 PRODUCTION_CALCS: tuple[Calc, ...] = (
     C("smv", "observed_minutes rating_pct allowance_pct:decimal=15", smv_from_observed),
     C("line-capacity", "operators:int shift_minutes smv_minutes efficiency_bp:bp", line_capacity),
@@ -205,5 +291,21 @@ PRODUCTION_CALCS: tuple[Calc, ...] = (
     C("four-point", "points:int length_yards width_inches limit_points:decimal=40", four_point),
     C("shrinkage", "before_length_cm after_length_cm before_width_cm after_width_cm", shrinkage),
     C("gsm-check", "swatch_grams swatch_area_cm2 spec_gsm tolerance_bp:bp=500", gsm_check),
+    C(
+        "incentive-tier",
+        "pieces:int threshold_pieces:int base_rate_cents:int premium_rate_cents:int",
+        incentive_tier,
+    ),
+    C(
+        "bonus-pool-split",
+        "pool_cents:int weight_a:int weight_b:int weight_c:int",
+        bonus_pool_split,
+    ),
+    C("dhu-gate", "produced:int defects:int dhu_limit", dhu_gate),
+    C(
+        "operator-share",
+        "line_produced:int own_efficiency_bp:bp total_efficiency_bp:bp",
+        operator_share,
+    ),
     *CUTTING_CALCS,
 )
