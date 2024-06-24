@@ -304,7 +304,7 @@ PRODUCTION_CALCS: tuple[Calc, ...] = (
     C("dhu-gate", "produced:int defects:int dhu_limit", dhu_gate),
     C(
         "operator-share",
-        "line_produced:int own_efficiency_bp:bp total_efficiency_bp:bp",
+        "line_produced:int own_efficiency_bp:int total_efficiency_bp:int",
         operator_share,
     ),
     *CUTTING_CALCS,
