@@ -96,7 +96,7 @@ def coerce(
             entity=entity.name,
         )
     values: dict[str, Value] = {}
-    for spec_field in entity.fields:
+    for spec_field in entity.declared_fields:
         if spec_field.name not in raw:
             if partial:
                 continue
@@ -114,7 +114,7 @@ def coerce(
 def present(entity: Entity, row: Row) -> Row:
     """Add human money companions without hiding the stored cents value."""
     out = dict(row)
-    for spec_field in entity.fields:
+    for spec_field in entity.declared_fields:
         if spec_field.kind == "cents" and isinstance(out.get(spec_field.name), int):
             out[f"{spec_field.name.removesuffix('_cents')}_usd"] = v.format_money(
                 row_int(out, spec_field.name)
