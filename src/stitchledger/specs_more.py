@@ -7,43 +7,30 @@ amount) so generic create/update/transition cannot write them.
 
 from __future__ import annotations
 
-from stitchledger.spec_types import Entity, Field
+from stitchledger.spec_types import Entity
 
 E = Entity
-F = Field
 
-TEST_KINDS = ("shrinkage", "colourfastness", "gsm_check", "width_check", "ph", "formaldehyde")
+# Finishing process order, shared with the finishing domain rules.
 PROCESSES = ("wash", "iron", "press", "fold", "tag", "pack")
-COST_CATEGORIES = ("fabric", "trim", "labour", "overhead", "freight", "other")
+
 
 MORE_ENTITIES: tuple[Entity, ...] = (
     E(
         "grade-rule",
         "grade_rules",
-        (
-            F.ref_to("style_id", "styles"),
-            F.text("size"),
-            F.text("measurement"),
-            F.decimal("base_value", high="10000"),
-            F.decimal("grade_step", high="1000"),
-            F.decimal("tolerance", required=False, default="0", high="1000"),
-        ),
+        "style_id:ref=styles size measurement base_value:decimal=0..10000 "
+        "grade_step:decimal=0..1000 tolerance?:decimal=0..1000",
         status_field="",
         has_created_at=False,
     ),
     E(
         "fabric-test",
         "fabric_tests",
-        (
-            F.code(),
-            F.ref_to("roll_id", "fabric_rolls"),
-            F.choice("kind", TEST_KINDS, "shrinkage"),
-            F.decimal("result_value", low="-1000", high="10000"),
-            F.decimal("limit_value", low="-1000", high="10000"),
-            F.text("unit", required=False, default="%"),
-            F.choice("verdict", ("pending", "pass", "fail"), "pending"),
-            F.status("open", "closed"),
-        ),
+        "code roll_id:ref=fabric_rolls "
+        "kind:choice=shrinkage/colourfastness/gsm_check/width_check/ph/formaldehyde@shrinkage "
+        "result_value:decimal=-1000..10000 limit_value:decimal=-1000..10000 unit?:text=% "
+        "verdict:choice=pending/pass/fail@pending status:status=open/closed",
         transitions={"open": ("closed",), "closed": ()},
         create_permission="fabric",
         guarded_fields=("verdict",),
@@ -52,14 +39,8 @@ MORE_ENTITIES: tuple[Entity, ...] = (
     E(
         "remnant",
         "remnants",
-        (
-            F.code(),
-            F.ref_to("roll_id", "fabric_rolls"),
-            F.decimal("metres", high="100000"),
-            F.text("colour", required=False, default=""),
-            F.text("shade_lot", required=False, default=""),
-            F.status("available", "reserved", "used", "scrapped"),
-        ),
+        "code roll_id:ref=fabric_rolls metres:decimal=0..100000 colour? shade_lot? "
+        "status:status=available/reserved/used/scrapped",
         transitions={
             "available": ("reserved", "used", "scrapped"),
             "reserved": ("available", "used", "scrapped"),
@@ -71,37 +52,23 @@ MORE_ENTITIES: tuple[Entity, ...] = (
     E(
         "finishing-entry",
         "finishing_entries",
-        (
-            F.code(),
-            F.ref_to("po_id", "purchase_orders"),
-            F.choice("process", PROCESSES, "wash"),
-            F.positive("quantity"),
-            F.nonnegative("defects"),
-            F.day("entry_date"),
-            F.status("open", "done", "rework"),
-        ),
+        "code po_id:ref=purchase_orders process:choice=wash/iron/press/fold/tag/pack@wash "
+        "quantity:pos defects:nonneg=0 entry_date:date status:status=open/done/rework",
         transitions={"open": ("done", "rework"), "rework": ("open", "done"), "done": ()},
         create_permission="production",
     ),
     E(
         "shipment-carton",
         "shipment_cartons",
-        (F.ref_to("shipment_id", "shipments"), F.ref_to("carton_id", "cartons")),
+        "shipment_id:ref=shipments carton_id:ref=cartons",
         status_field="",
         has_created_at=False,
     ),
     E(
         "lc-milestone",
         "lc_milestones",
-        (
-            F.code(),
-            F.ref_to("po_id", "purchase_orders"),
-            F.text("name"),
-            F.bp("pct_bp"),
-            F.cents("amount_cents", required=False, default="0"),
-            F.day("due_date"),
-            F.status("pending", "due", "claimed", "paid", "overdue"),
-        ),
+        "code po_id:ref=purchase_orders name pct_bp:bp=0 amount_cents:cents=0 due_date:date "
+        "status:status=pending/due/claimed/paid/overdue",
         transitions={
             "pending": ("due", "overdue"),
             "due": ("claimed", "overdue"),
@@ -116,15 +83,8 @@ MORE_ENTITIES: tuple[Entity, ...] = (
     E(
         "capa-action",
         "capa_actions",
-        (
-            F.code(),
-            F.ref_to("finding_id", "audit_findings"),
-            F.text("action"),
-            F.text("owner", required=False, default=""),
-            F.day("due_date"),
-            F.text("evidence", required=False, default=""),
-            F.status("open", "in_progress", "done", "verified", "overdue"),
-        ),
+        "code finding_id:ref=audit_findings action owner? due_date:date evidence? "
+        "status:status=open/in_progress/done/verified/overdue",
         transitions={
             "open": ("in_progress", "overdue"),
             "in_progress": ("done", "overdue"),
@@ -138,13 +98,9 @@ MORE_ENTITIES: tuple[Entity, ...] = (
     E(
         "cost-actual",
         "cost_actuals",
-        (
-            F.ref_to("po_id", "purchase_orders"),
-            F.choice("category", COST_CATEGORIES, "fabric"),
-            F.cents("amount_cents"),
-            F.day("recorded_date"),
-            F.text("note", required=False, default=""),
-        ),
+        "po_id:ref=purchase_orders "
+        "category:choice=fabric/trim/labour/overhead/freight/other@fabric amount_cents:cents "
+        "recorded_date:date note?",
         status_field="",
         has_created_at=False,
         create_permission="finance",
@@ -152,14 +108,8 @@ MORE_ENTITIES: tuple[Entity, ...] = (
     E(
         "chemical-restriction",
         "chemical_restrictions",
-        (
-            F.code(),
-            F.text("substance"),
-            F.decimal("limit_value", high="1000000"),
-            F.text("unit", required=False, default="mg/kg"),
-            F.text("applies_to", required=False, default=""),
-            F.status("active", "superseded"),
-        ),
+        "code substance limit_value:decimal=0..1000000 unit?:text=mg/kg applies_to? "
+        "status:status=active/superseded",
         transitions={"active": ("superseded",), "superseded": ()},
         create_permission="quality",
     ),

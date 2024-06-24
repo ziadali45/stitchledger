@@ -2,25 +2,16 @@
 
 from __future__ import annotations
 
-from stitchledger.spec_types import Entity, Field
+from stitchledger.spec_types import Entity
 
 E = Entity
-F = Field
 
 COMMERCIAL_ENTITIES: tuple[Entity, ...] = (
     E(
         "penalty-accrual",
         "penalty_accruals",
-        (
-            F.code(),
-            F.ref_to("po_id", "purchase_orders"),
-            F.positive("week_no"),
-            F.nonnegative("days_late"),
-            F.cents("amount_cents", required=False, default="0"),
-            F.day("accrued_date"),
-            F.text("waiver_reason", required=False, default=""),
-            F.status("accrued", "invoiced", "waived", "settled"),
-        ),
+        "code po_id:ref=purchase_orders week_no:pos days_late:nonneg=0 amount_cents:cents=0 "
+        "accrued_date:date waiver_reason? status:status=accrued/invoiced/waived/settled",
         transitions={
             "accrued": ("invoiced", "waived"),
             "invoiced": ("settled",),
@@ -36,15 +27,9 @@ COMMERCIAL_ENTITIES: tuple[Entity, ...] = (
     E(
         "debit-note",
         "debit_notes",
-        (
-            F.code(),
-            F.ref_to("po_id", "purchase_orders"),
-            F.cents("amount_cents", required=False, default="0"),
-            F.cents("paid_cents", required=False, default="0"),
-            F.text("reason", required=False, default="late delivery penalty"),
-            F.day("issued_date"),
-            F.status("issued", "accepted", "disputed", "settled"),
-        ),
+        "code po_id:ref=purchase_orders amount_cents:cents=0 paid_cents:cents=0 "
+        "reason?:text=late+delivery+penalty issued_date:date "
+        "status:status=issued/accepted/disputed/settled",
         transitions={
             "issued": ("accepted", "disputed"),
             "accepted": ("settled", "disputed"),
@@ -58,19 +43,10 @@ COMMERCIAL_ENTITIES: tuple[Entity, ...] = (
     E(
         "sample",
         "samples",
-        (
-            F.code(),
-            F.ref_to("style_id", "styles"),
-            F.ref_to("po_id", "purchase_orders", required=False),
-            F.choice("kind", ("proto", "fit", "pp", "size_set", "shipment"), "fit"),
-            F.day("sent_date"),
-            F.day("due_date"),
-            F.nonnegative("round_no", default=1),
-            F.text("decision_date", required=False, default=""),
-            F.text("decided_by", required=False, default=""),
-            F.text("comments", required=False, default=""),
-            F.status("sent", "approved", "rejected", "revise", "withdrawn"),
-        ),
+        "code style_id:ref=styles po_id?:ref=purchase_orders "
+        "kind:choice=proto/fit/pp/size_set/shipment@fit sent_date:date due_date:date "
+        "round_no:nonneg=1 decision_date? decided_by? comments? "
+        "status:status=sent/approved/rejected/revise/withdrawn",
         transitions={
             "sent": ("approved", "rejected", "revise", "withdrawn"),
             "revise": ("sent", "withdrawn"),
@@ -86,14 +62,8 @@ COMMERCIAL_ENTITIES: tuple[Entity, ...] = (
     E(
         "fit-comment",
         "fit_comments",
-        (
-            F.code(),
-            F.ref_to("sample_id", "samples"),
-            F.text("area"),
-            F.text("comment"),
-            F.choice("severity", ("minor", "major", "critical"), "major"),
-            F.status("open", "addressed", "verified"),
-        ),
+        "code sample_id:ref=samples area comment severity:choice=minor/major/critical@major "
+        "status:status=open/addressed/verified",
         transitions={"open": ("addressed",), "addressed": ("verified", "open"), "verified": ()},
         create_permission="quality",
         guarded_transitions=("verified",),
@@ -101,33 +71,17 @@ COMMERCIAL_ENTITIES: tuple[Entity, ...] = (
     E(
         "incentive-scheme",
         "incentive_schemes",
-        (
-            F.code(),
-            F.text("name"),
-            F.bp("threshold_bp", default=8000),
-            F.cents("rate_cents_per_piece"),
-            F.decimal("dhu_limit", low="0", high="100"),
-            F.cents("cap_cents_per_operator", required=False, default="0"),
-            F.status("active", "retired"),
-        ),
+        "code name threshold_bp:bp=8000 rate_cents_per_piece:cents dhu_limit:decimal=0..100 "
+        "cap_cents_per_operator:cents=0 status:status=active/retired",
         transitions={"active": ("retired",), "retired": ()},
         create_permission="finance",
     ),
     E(
         "incentive-payout",
         "incentive_payouts",
-        (
-            F.code(),
-            F.ref_to("scheme_id", "incentive_schemes"),
-            F.ref_to("line_id", "sewing_lines"),
-            F.text("operator_code"),
-            F.text("period"),
-            F.nonnegative("pieces"),
-            F.bp("efficiency_bp", default=0),
-            F.cents("amount_cents", required=False, default="0"),
-            F.text("reason", required=False, default=""),
-            F.status("calculated", "approved", "paid"),
-        ),
+        "code scheme_id:ref=incentive_schemes line_id:ref=sewing_lines operator_code period "
+        "pieces:nonneg=0 efficiency_bp:bp=0 amount_cents:cents=0 reason? "
+        "status:status=calculated/approved/paid",
         transitions={"calculated": ("approved",), "approved": ("paid",), "paid": ()},
         create_permission="finance",
         # Pieces, efficiency and amount are computed from production
