@@ -8,7 +8,7 @@ from stitchledger.spec_types import Entity, Field
 
 
 def test_text_and_code_tokens() -> None:
-    fields = Field.parse_all("code name country? reason?:text=late+delivery+penalty unit?=%")
+    fields = Field.parse_all("code name country? reason?:text=late+delivery+penalty unit?:text=%")
     assert fields[0] == Field.code()
     assert fields[1].required and fields[1].kind == "text"
     assert not fields[2].required and fields[2].default == ""
@@ -18,7 +18,7 @@ def test_text_and_code_tokens() -> None:
 
 def test_numeric_tokens() -> None:
     fields = Field.parse_all(
-        "qty:pos terms:pos?=30 seq:int defects:nonneg=0 price:cents "
+        "qty:pos terms:pos=30 seq:int defects:nonneg=0 price:cents "
         "paid:cents=0 rate:bp=300 smv:decimal=0..600 ratio:decimal=1..50 "
         "inspected?:decimal=0..100000"
     )
