@@ -255,7 +255,9 @@ def scheme_simulation(
 ) -> dict[str, object]:
     """Project payout total at a different piece rate without persisting."""
     period = _period(period)
-    multiplier = v.bp_range(rate_multiplier_bp, "rate_multiplier_bp")
+    multiplier = v.require_range(
+        v.parse_int(rate_multiplier_bp, "rate_multiplier_bp"), "rate_multiplier_bp", 0, 100_000
+    )
     scheme = get_record(session, entity("incentive-scheme"), scheme_id)
     line_id = resolve_ref(session, "sewing_lines", line, "line")
     totals = _line_period(session, line_id, period)
