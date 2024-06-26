@@ -29,6 +29,7 @@ from stitchledger.domain_labels import (
     validate_upc_command,
     void_batch,
 )
+from stitchledger.domain_margin import buyer_profitability, margin_bridge, order_margin
 from stitchledger.domain_penalty import (
     accrue_penalties,
     penalty_exposure,
@@ -233,6 +234,35 @@ def incentive_commands() -> list[Command]:
     ]
 
 
+def margin_commands() -> list[Command]:
+    return [
+        row(
+            finance,
+            "purchase-order margin",
+            order_margin,
+            (KEY,),
+            table="purchase_orders",
+            unless="healthy",
+        ),
+        row(
+            finance,
+            "buyer profitability",
+            buyer_profitability,
+            (KEY,),
+            table="buyers",
+            unless="healthy",
+        ),
+        row(
+            finance,
+            "purchase-order margin-bridge",
+            margin_bridge,
+            (KEY, Arg("target_margin_bp", kind="int", required=True)),
+            table="purchase_orders",
+            unless="already_at_target",
+        ),
+    ]
+
+
 def round3_commands() -> list[Command]:
     return (
         scheduling_commands()
@@ -241,4 +271,5 @@ def round3_commands() -> list[Command]:
         + label_commands()
         + washing_commands()
         + incentive_commands()
+        + margin_commands()
     )
