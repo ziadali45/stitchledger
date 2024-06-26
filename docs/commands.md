@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 352
+Leaf commands: 355
 
 ## actor
 
@@ -107,6 +107,8 @@ Leaf commands: 352
   Open order value plus outstanding invoices for one buyer. Permission: finance.
 - `stitchledger buyer list --status VALUE --search VALUE --limit VALUE --offset VALUE`
   list buyer records. Permission: read.
+- `stitchledger buyer profitability --key VALUE*`
+  Margin across every order for a buyer, with revenue concentration. Permission: finance.
 - `stitchledger buyer scorecard --key VALUE* --as-of VALUE`
   orders, punctuality, payment and findings for a buyer. Permission: read.
 - `stitchledger buyer show --key VALUE*`
@@ -563,6 +565,10 @@ Leaf commands: 352
   LC milestone schedule with overdue derivation. Permission: read.
 - `stitchledger purchase-order list --status VALUE --search VALUE --limit VALUE --offset VALUE`
   list purchase-order records. Permission: read.
+- `stitchledger purchase-order margin --key VALUE*`
+  Gross and cash margin for one order after penalty leakage. Permission: finance.
+- `stitchledger purchase-order margin-bridge --key VALUE* --target-margin-bp VALUE*`
+  Price or cost movement needed to reach a target gross margin. Permission: finance.
 - `stitchledger purchase-order material-requirements --key VALUE*`
   BOM explosion netted against committed stock. Permission: read.
 - `stitchledger purchase-order matrix-allocate --key VALUE* --colour VALUE* --ratios VALUE* --replace`
