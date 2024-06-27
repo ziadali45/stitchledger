@@ -51,6 +51,7 @@ from stitchledger.domain_scheduling import (
     reschedule_booking,
     schedule_board,
 )
+from stitchledger.domain_stock_ageing import fabric_ageing, remnant_plan, trim_cover
 from stitchledger.domain_washing import (
     complete_wash,
     fail_wash,
@@ -296,6 +297,14 @@ def quality_econ_commands() -> list[Command]:
     ]
 
 
+def stock_ageing_commands() -> list[Command]:
+    return [
+        row(query, "fabric ageing", fabric_ageing, (AS_OF,), unless="current"),
+        row(query, "trim cover", trim_cover, (), unless="covered"),
+        row(query, "remnant plan", remnant_plan, (req("min_metres"),), unless="usable"),
+    ]
+
+
 def round3_commands() -> list[Command]:
     return (
         scheduling_commands()
@@ -306,4 +315,5 @@ def round3_commands() -> list[Command]:
         + incentive_commands()
         + margin_commands()
         + quality_econ_commands()
+        + stock_ageing_commands()
     )

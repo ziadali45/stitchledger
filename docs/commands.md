@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 358
+Leaf commands: 361
 
 ## actor
 
@@ -239,6 +239,8 @@ Leaf commands: 358
   update defect-record record. Permission: quality; mutation.
 ## fabric
 
+- `stitchledger fabric ageing --as-of VALUE`
+  Fabric rolls and value by receipt-age bucket. Permission: read.
 - `stitchledger fabric inventory-value `
   fabric, trim and remnant stock valued at BOM cost. Permission: read.
 - `stitchledger fabric shade-plan --fabric-code VALUE* --colour VALUE* --required-m VALUE* --allow-mixed-shade`
@@ -617,6 +619,8 @@ Leaf commands: 358
   create remnant record. Permission: fabric; mutation.
 - `stitchledger remnant list --status VALUE --search VALUE --limit VALUE --offset VALUE`
   list remnant records. Permission: read.
+- `stitchledger remnant plan --min-metres VALUE*`
+  Available remnants grouped into usable lots above a minimum length. Permission: read.
 - `stitchledger remnant return --key VALUE* --code VALUE* --metres VALUE*`
   Return cut remnants to stock against their source roll. Permission: fabric; mutation.
 - `stitchledger remnant show --key VALUE*`
@@ -809,6 +813,10 @@ Leaf commands: 358
   move tna-task record to a new status. Permission: write; mutation.
 - `stitchledger tna-task update --key VALUE* --po-id VALUE --name VALUE --owner VALUE --planned-date VALUE --done-date VALUE`
   update tna-task record. Permission: write; mutation.
+## trim
+
+- `stitchledger trim cover `
+  Trim stock against open-order BOM demand, surplus and shortfall. Permission: read.
 ## trim-stock
 
 - `stitchledger trim-stock create --code VALUE* --item-code VALUE* --description VALUE --quantity VALUE --unit VALUE --unit-cost-cents VALUE`
