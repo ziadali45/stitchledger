@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 355
+Leaf commands: 358
 
 ## actor
 
@@ -537,6 +537,8 @@ Leaf commands: 355
   update production-entry record. Permission: production; mutation.
 ## purchase-order
 
+- `stitchledger purchase-order audit-readiness --key VALUE*`
+  Buyer-audit readiness score for an order from live quality signals. Permission: quality.
 - `stitchledger purchase-order bundle-tickets --key VALUE*`
   Deterministic ticket list for every bundle cut for one order. Permission: read.
 - `stitchledger purchase-order carton-plan --key VALUE* --ratio-spec VALUE* --pieces-per-carton VALUE*`
@@ -601,6 +603,10 @@ Leaf commands: 355
   bundle pieces and earned WIP value by stage. Permission: read.
 ## quality
 
+- `stitchledger quality cost --as-of VALUE --rework-cents-per-piece VALUE* --scrap-cents-per-piece VALUE* --inspection-cents-per-lot VALUE*`
+  Total quality cost at stated rates, per produced piece. Permission: quality.
+- `stitchledger quality defect-cost --cost-cents-per-defect VALUE*`
+  Defect cost by category, severity-weighted. Permission: quality.
 - `stitchledger quality first-pass --kind VALUE`
   Accepted-lot yield and defect rate per closed inspection kind. Permission: quality.
 - `stitchledger quality rework-summary --as-of VALUE`

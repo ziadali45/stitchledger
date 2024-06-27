@@ -36,6 +36,7 @@ from stitchledger.domain_penalty import (
     settle_debit_note,
     waive_accrual,
 )
+from stitchledger.domain_quality_econ import audit_readiness, cost_of_quality, defect_cost
 from stitchledger.domain_samples import (
     approval_gate,
     decide_sample,
@@ -263,6 +264,38 @@ def margin_commands() -> list[Command]:
     ]
 
 
+def quality_econ_commands() -> list[Command]:
+    return [
+        row(
+            quality,
+            "quality cost",
+            cost_of_quality,
+            (
+                AS_OF,
+                Arg("rework_cents_per_piece", kind="int", required=True),
+                Arg("scrap_cents_per_piece", kind="int", required=True),
+                Arg("inspection_cents_per_lot", kind="int", required=True),
+            ),
+            unless="within_budget",
+        ),
+        row(
+            quality,
+            "quality defect-cost",
+            defect_cost,
+            (Arg("cost_cents_per_defect", kind="int", required=True),),
+            unless="costed",
+        ),
+        row(
+            quality,
+            "purchase-order audit-readiness",
+            audit_readiness,
+            (KEY,),
+            table="purchase_orders",
+            unless="ready",
+        ),
+    ]
+
+
 def round3_commands() -> list[Command]:
     return (
         scheduling_commands()
@@ -272,4 +305,5 @@ def round3_commands() -> list[Command]:
         + washing_commands()
         + incentive_commands()
         + margin_commands()
+        + quality_econ_commands()
     )
