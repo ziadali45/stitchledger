@@ -141,8 +141,10 @@ def remnant_plan(session: Session, *, min_metres: str) -> dict[str, object]:
     """
     minimum = v.decimal_range(min_metres, "min_metres", "0", "100000", allow_zero=True)
     rows = session.fetchall(
-        "SELECT fabric_code, colour, shade_lot, metres, code FROM remnants"
-        " WHERE status = 'available' ORDER BY fabric_code, colour, CAST(metres AS REAL) DESC"
+        "SELECT fr.fabric_code, r.colour, r.shade_lot, r.metres, r.code"
+        " FROM remnants r JOIN fabric_rolls fr ON fr.id = r.roll_id"
+        " WHERE r.status = 'available'"
+        " ORDER BY fr.fabric_code, r.colour, CAST(r.metres AS REAL) DESC"
     )
     groups: dict[tuple[str, str, str], dict[str, object]] = {}
     usable = Decimal(0)
