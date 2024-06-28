@@ -13,7 +13,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.domain_incentives import _period
+from stitchledger.domain_incentives import validate_period
 from stitchledger.records import get_record
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
@@ -27,7 +27,7 @@ def attendance_impact(session: Session, line_id: int, *, period: str) -> dict[st
     Lost pieces apply the demonstrated pieces-per-operator-hour to the
     missing operator-hours, so the estimate uses the line's own rate.
     """
-    period = _period(period)
+    period = validate_period(period)
     line = get_record(session, entity("sewing-line"), line_id)
     roster = row_int(line, "operators")
     row = session.fetchone(
