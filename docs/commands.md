@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 361
+Leaf commands: 364
 
 ## actor
 
@@ -501,6 +501,12 @@ Leaf commands: 361
   update penalty-accrual record. Permission: finance; mutation.
 - `stitchledger penalty-accrual waive --key VALUE* --reason VALUE*`
   Waive an accrued penalty with a recorded reason (approver only). Permission: approve; mutation.
+## people
+
+- `stitchledger people skill-matrix `
+  Active operators by line and skill grade with single-cover risk. Permission: read.
+- `stitchledger people training-plan --target-efficiency-bp VALUE*`
+  Operators below a target efficiency with sessions to close the gap. Permission: production.
 ## pipeline
 
 - `stitchledger pipeline health `
@@ -705,6 +711,8 @@ Leaf commands: 361
   write a setting (audited). Permission: admin; mutation.
 ## sewing-line
 
+- `stitchledger sewing-line attendance --key VALUE* --period VALUE*`
+  Absenteeism and estimated lost pieces for a line in one month. Permission: production.
 - `stitchledger sewing-line cover-plan --key VALUE* --absent VALUE*`
   overtime needed to hold output when operators absent. Permission: read.
 - `stitchledger sewing-line create --code VALUE* --name VALUE* --operators VALUE* --shift-minutes VALUE`
