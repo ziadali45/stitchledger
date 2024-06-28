@@ -14,6 +14,7 @@ from stitchledger.commands_common import (
     write,
 )
 from stitchledger.commands_common import domain_row as row
+from stitchledger.domain_attendance import attendance_impact, skill_matrix, training_plan
 from stitchledger.domain_incentives import (
     approve_payout,
     calculate_payouts,
@@ -305,6 +306,29 @@ def stock_ageing_commands() -> list[Command]:
     ]
 
 
+def people_commands() -> list[Command]:
+    return [
+        row(
+            production,
+            "sewing-line attendance",
+            attendance_impact,
+            (KEY, req("period")),
+            table="sewing_lines",
+            unless="normal",
+            mutation=False,
+        ),
+        row(query, "people skill-matrix", skill_matrix, (), unless="covered"),
+        row(
+            production,
+            "people training-plan",
+            training_plan,
+            (Arg("target_efficiency_bp", kind="int", required=True),),
+            unless="at_target",
+            mutation=False,
+        ),
+    ]
+
+
 def round3_commands() -> list[Command]:
     return (
         scheduling_commands()
@@ -316,4 +340,5 @@ def round3_commands() -> list[Command]:
         + margin_commands()
         + quality_econ_commands()
         + stock_ageing_commands()
+        + people_commands()
     )
