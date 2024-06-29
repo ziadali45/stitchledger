@@ -23,7 +23,7 @@ from stitchledger.store import Session, row_decimal, row_int
 PERIOD_RE = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
 
 
-def validatevalidate_period(value: object) -> str:
+def validate_period(value: object) -> str:
     text = v.require_text(value, "period", max_len=7)
     if not PERIOD_RE.match(text):
         raise unusable("bad_period", "period must be YYYY-MM", field="period")
