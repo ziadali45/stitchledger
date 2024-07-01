@@ -381,6 +381,97 @@ def hangtag_cost(values: Values) -> dict[str, object]:
     }
 
 
+def warehouse_space(values: Values) -> dict[str, object]:
+    """Warehouse pallet positions for carton stock at a stacking height.
+
+    Floor positions, not cubic metres, are what a warehouse rents;
+    stacking height and aisle share turn carton volume into rent.
+    """
+    cartons = positive_int(values, "cartons")
+    per_pallet = positive_int(values, "cartons_per_pallet")
+    stack_levels = positive_int(values, "stack_levels")
+    aisle_bp = bp_frac(values, "aisle_bp")
+    if not 0 <= aisle_bp < 1:
+        raise unusable("out_of_range", "aisle_bp must be within 0..9999")
+    pallets = ceil(Decimal(cartons) / per_pallet)
+    positions = ceil(Decimal(pallets) / stack_levels)
+    gross_positions = ceil(Decimal(positions) / (1 - aisle_bp))
+    return {
+        "pallets": pallets,
+        "floor_positions": positions,
+        "gross_positions_with_aisles": gross_positions,
+        "verdict": "planned",
+    }
+
+
+def truck_fill(values: Values) -> dict[str, object]:
+    """Truck loads by both volume and weight, whichever binds first.
+
+    Garments cube out before they weigh out on sea freight but the
+    reverse happens with denim; the binding constraint is named.
+    """
+    cartons = positive_int(values, "cartons")
+    carton_cbm = positive(values, "carton_cbm")
+    carton_kg = positive(values, "carton_kg")
+    truck_cbm = positive(values, "truck_cbm")
+    truck_kg = positive(values, "truck_kg")
+    by_volume = ceil(Decimal(cartons) * carton_cbm / truck_cbm)
+    by_weight = ceil(Decimal(cartons) * carton_kg / truck_kg)
+    trucks = max(by_volume, by_weight)
+    return {
+        "trucks_by_volume": by_volume,
+        "trucks_by_weight": by_weight,
+        "trucks": trucks,
+        "binding": "volume" if by_volume >= by_weight else "weight",
+        "last_truck_fill_pct": pct(Decimal(cartons) * carton_cbm, truck_cbm * trucks),
+        "verdict": "planned",
+    }
+
+
+def port_cutoff_slack(values: Values) -> dict[str, object]:
+    """Slack between factory ready time and port cutoff with transit.
+
+    Ready time plus road transit plus documentation buffer must land
+    before cutoff; negative slack is a missed vessel, priced in days
+    of rollover to the next sailing.
+    """
+    ready_in_hours = d(values, "ready_in_hours")
+    transit_hours = positive(values, "transit_hours")
+    buffer_hours = d(values, "buffer_hours")
+    cutoff_in_hours = d(values, "cutoff_in_hours")
+    sailing_interval_days = positive_int(values, "sailing_interval_days")
+    if min(ready_in_hours, buffer_hours, cutoff_in_hours) < 0:
+        raise unusable("out_of_range", "hours cannot be negative")
+    arrival = ready_in_hours + transit_hours + buffer_hours
+    slack = cutoff_in_hours - arrival
+    return {
+        "arrival_in_hours": v.quantize(arrival, "0.01"),
+        "slack_hours": v.quantize(slack, "0.01"),
+        "rollover_days": 0 if slack >= 0 else sailing_interval_days,
+        "verdict": "makes_vessel" if slack >= 0 else "misses_cutoff",
+    }
+
+
+def inventory_turns(values: Values) -> dict[str, object]:
+    """Inventory turns and days of stock from average inventory value.
+
+    Turns translate a stock ledger into time: days of stock is how
+    long cash sits on shelves before it becomes a garment.
+    """
+    annual_cogs = Decimal(positive_int(values, "annual_cogs_cents"))
+    average_inventory = Decimal(positive_int(values, "average_inventory_cents"))
+    target_turns = positive(values, "target_turns")
+    turns = annual_cogs / average_inventory
+    target_inventory = annual_cogs / target_turns
+    return {
+        "turns": v.quantize(turns, "0.01"),
+        "days_of_stock": v.quantize(Decimal(365) / turns, "0.01"),
+        "target_inventory_cents": ceil(target_inventory),
+        "excess_cents": ceil(max(average_inventory - target_inventory, Decimal(0))),
+        "verdict": "lean" if turns >= target_turns else "overstocked",
+    }
+
+
 LOGISTICS_CALCS: tuple[Calc, ...] = (
     C(
         "critical-path",
@@ -441,5 +532,21 @@ LOGISTICS_CALCS: tuple[Calc, ...] = (
         "quantity:int ticket_cents:int sticker_cents:int pin_cents:int "
         "labour_cents_per_garment:int",
         hangtag_cost,
+    ),
+    C(
+        "warehouse-space",
+        "cartons:int cartons_per_pallet:int stack_levels:int aisle_bp:bp=3000",
+        warehouse_space,
+    ),
+    C("truck-fill", "cartons:int carton_cbm carton_kg truck_cbm truck_kg", truck_fill),
+    C(
+        "port-cutoff-slack",
+        "ready_in_hours transit_hours buffer_hours cutoff_in_hours sailing_interval_days:int=7",
+        port_cutoff_slack,
+    ),
+    C(
+        "inventory-turns",
+        "annual_cogs_cents:int average_inventory_cents:int target_turns",
+        inventory_turns,
     ),
 )
