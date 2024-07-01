@@ -318,6 +318,99 @@ def wash_cycle_capacity(values: Values) -> dict[str, object]:
     }
 
 
+def marker_loss_cost(values: Values) -> dict[str, object]:
+    """Fabric cost of marker inefficiency against the achievable marker.
+
+    Each efficiency point lost is metres bought and thrown away; the
+    cost is stated per garment so marker making is priced like sewing.
+    """
+    consumption = positive(values, "consumption_m_per_garment")
+    actual_bp = bp_frac(values, "actual_efficiency_bp")
+    achievable_bp = bp_frac(values, "achievable_efficiency_bp")
+    price = Decimal(positive_int(values, "fabric_cents_per_m"))
+    quantity = positive_int(values, "quantity")
+    if not 0 < actual_bp <= achievable_bp <= 1:
+        raise unusable(
+            "out_of_range", "efficiencies must satisfy 0 < actual <= achievable <= 10000"
+        )
+    ideal = consumption * actual_bp / achievable_bp
+    waste_m = consumption - ideal
+    return {
+        "ideal_consumption_m": v.quantize(ideal, "0.0001"),
+        "waste_m_per_garment": v.quantize(waste_m, "0.0001"),
+        "waste_cost_cents": ceil(waste_m * price * quantity),
+        "waste_cost_per_garment_cents": v.quantize(waste_m * price, "0.01"),
+        "verdict": "efficient" if waste_m == 0 else "marker_loss",
+    }
+
+
+def bundle_size_tradeoff(values: Values) -> dict[str, object]:
+    """Bundle size balancing handling time against WIP waiting.
+
+    Small bundles cut waiting but multiply ticket handling; total
+    minutes per piece is handling spread over the bundle plus half the
+    bundle cycle time as average wait.
+    """
+    handling = positive(values, "handling_minutes_per_bundle")
+    cycle = positive(values, "minutes_per_piece")
+    bundle = positive_int(values, "bundle_size")
+    handling_per_piece = handling / bundle
+    wait = cycle * bundle / 2
+    optimal = (2 * handling / cycle).sqrt() if cycle else Decimal(0)
+    return {
+        "handling_minutes_per_piece": v.quantize(handling_per_piece, "0.01"),
+        "average_wait_minutes": v.quantize(wait, "0.01"),
+        "total_minutes_per_piece": v.quantize(handling_per_piece + wait, "0.01"),
+        "optimal_bundle_size": ceil(optimal),
+        "verdict": "near_optimal" if abs(bundle - ceil(optimal)) <= 5 else "resize_bundle",
+    }
+
+
+def breakdown_impact(values: Values) -> dict[str, object]:
+    """Pieces lost to machine breakdowns at line bottleneck rate.
+
+    A stopped bottleneck starves every downstream operation, so lost
+    pieces use bottleneck output, not the broken machine's own rate.
+    """
+    breakdowns = i(values, "breakdowns")
+    repair_minutes = positive(values, "mean_repair_minutes")
+    bottleneck_per_hour = positive(values, "bottleneck_pieces_per_hour")
+    shift_minutes = positive_int(values, "shift_minutes")
+    if breakdowns < 0:
+        raise unusable("out_of_range", "breakdowns cannot be negative")
+    downtime = Decimal(breakdowns) * repair_minutes
+    lost = downtime / 60 * bottleneck_per_hour
+    return {
+        "downtime_minutes": v.quantize(downtime, "0.01"),
+        "lost_pieces": ceil(lost),
+        "availability_pct": pct(Decimal(shift_minutes) - downtime, Decimal(shift_minutes)),
+        "verdict": "critical" if downtime * 10 > shift_minutes else "manageable",
+    }
+
+
+def learning_payback(values: Values) -> dict[str, object]:
+    """Weeks for operator training to pay back through efficiency gain.
+
+    Gain is extra pieces per week at the contribution per piece; the
+    payback divides training cost by that weekly gain, refusing a
+    zero-gain plan instead of dividing by nothing.
+    """
+    training_cents = Decimal(positive_int(values, "training_cost_cents"))
+    pieces_per_week = positive_int(values, "pieces_per_week")
+    gain_bp = bp_frac(values, "efficiency_gain_bp")
+    contribution = Decimal(positive_int(values, "contribution_cents_per_piece"))
+    if gain_bp <= 0:
+        raise unusable("out_of_range", "efficiency_gain_bp must be positive")
+    weekly_gain = Decimal(pieces_per_week) * gain_bp * contribution
+    weeks = training_cents / weekly_gain
+    return {
+        "extra_pieces_per_week": ceil(Decimal(pieces_per_week) * gain_bp),
+        "weekly_gain_cents": ceil(weekly_gain),
+        "payback_weeks": v.quantize(weeks, "0.01"),
+        "verdict": "fast_payback" if weeks <= 13 else "slow_payback",
+    }
+
+
 CUTTING_CALCS: tuple[Calc, ...] = (
     C("wip-days", "wip_pieces:int daily_output", bundle_wip_days),
     C(
@@ -371,5 +464,27 @@ CUTTING_CALCS: tuple[Calc, ...] = (
         "wash-cycle-capacity",
         "cycle_minutes:int handling_minutes:int shift_minutes:int=480 load_kg garment_weight_kg",
         wash_cycle_capacity,
+    ),
+    C(
+        "marker-loss-cost",
+        "consumption_m_per_garment actual_efficiency_bp:bp achievable_efficiency_bp:bp "
+        "fabric_cents_per_m:int quantity:int",
+        marker_loss_cost,
+    ),
+    C(
+        "bundle-size-tradeoff",
+        "handling_minutes_per_bundle minutes_per_piece bundle_size:int",
+        bundle_size_tradeoff,
+    ),
+    C(
+        "breakdown-impact",
+        "breakdowns:int mean_repair_minutes bottleneck_pieces_per_hour shift_minutes:int=480",
+        breakdown_impact,
+    ),
+    C(
+        "learning-payback",
+        "training_cost_cents:int pieces_per_week:int efficiency_gain_bp:bp "
+        "contribution_cents_per_piece:int",
+        learning_payback,
     ),
 )
