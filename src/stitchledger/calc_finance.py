@@ -339,6 +339,100 @@ def late_week_projection(values: Values) -> dict[str, object]:
     }
 
 
+def cash_conversion_cycle(values: Values) -> dict[str, object]:
+    """Cash conversion cycle: inventory plus receivable minus payable days.
+
+    The cycle is the days factory cash is trapped between paying for
+    fabric and collecting from the buyer; shortening any leg frees the
+    same cash as a price increase.
+    """
+    inventory_days = i(values, "inventory_days")
+    receivable_days = i(values, "receivable_days")
+    payable_days = i(values, "payable_days")
+    daily_cost = Decimal(positive_int(values, "daily_cost_cents"))
+    if min(inventory_days, receivable_days, payable_days) < 0:
+        raise unusable("out_of_range", "cycle days cannot be negative")
+    cycle = inventory_days + receivable_days - payable_days
+    return {
+        "cycle_days": cycle,
+        "cash_trapped_cents": ceil(Decimal(max(cycle, 0)) * daily_cost),
+        "verdict": "negative_cycle" if cycle < 0 else "funded" if cycle <= 60 else "cash_hungry",
+    }
+
+
+def price_volume_mix(values: Values) -> dict[str, object]:
+    """Revenue change split into price, volume and mix effects.
+
+    The bridge explains a revenue move without hand-waving: price on
+    new volume, volume at old price, and the interaction as mix.
+    """
+    old_price = Decimal(positive_int(values, "old_price_cents"))
+    new_price = Decimal(positive_int(values, "new_price_cents"))
+    old_qty = positive_int(values, "old_quantity")
+    new_qty = i(values, "new_quantity")
+    if new_qty < 0:
+        raise unusable("out_of_range", "new quantity cannot be negative")
+    price_effect = (new_price - old_price) * old_qty
+    volume_effect = Decimal(new_qty - old_qty) * old_price
+    mix_effect = (new_price - old_price) * Decimal(new_qty - old_qty)
+    total = price_effect + volume_effect + mix_effect
+    return {
+        "price_effect_cents": ceil(price_effect),
+        "volume_effect_cents": ceil(volume_effect),
+        "mix_effect_cents": ceil(mix_effect),
+        "total_change_cents": ceil(total),
+        "verdict": "growth" if total > 0 else "decline" if total < 0 else "flat",
+    }
+
+
+def rebate_tier(values: Values) -> dict[str, object]:
+    """Buyer volume rebate earned and distance to the next tier.
+
+    Rebates are usually retroactive to the first piece, so crossing a
+    tier reprices the whole season; the next-tier gap shows whether
+    one more order pays for itself.
+    """
+    quantity = positive_int(values, "quantity")
+    price = Decimal(positive_int(values, "price_cents"))
+    tier_qty = positive_int(values, "tier_quantity")
+    rebate_bp = bp_frac(values, "rebate_bp")
+    next_tier_qty = positive_int(values, "next_tier_quantity")
+    next_rebate_bp = bp_frac(values, "next_rebate_bp")
+    if next_tier_qty <= tier_qty:
+        raise unusable("out_of_range", "next tier must exceed current tier quantity")
+    earned_bp = rebate_bp if quantity >= tier_qty else Decimal(0)
+    rebate = Decimal(quantity) * price * earned_bp
+    next_rebate = Decimal(next_tier_qty) * price * next_rebate_bp
+    return {
+        "rebate_cents": ceil(rebate),
+        "effective_price_cents": v.quantize(price * (1 - earned_bp), "0.01"),
+        "pieces_to_next_tier": max(next_tier_qty - quantity, 0),
+        "next_tier_rebate_cents": ceil(next_rebate),
+        "verdict": "tier_earned" if earned_bp else "below_tier",
+    }
+
+
+def hedging_cost(values: Values) -> dict[str, object]:
+    """Forward-cover cost against unhedged currency exposure.
+
+    The forward premium is insurance: it is worth paying when the
+    adverse move it protects against exceeds the premium, stated as a
+    break-even exchange-rate move.
+    """
+    exposure = Decimal(positive_int(values, "exposure_cents"))
+    premium_bp = bp_frac(values, "forward_premium_bp")
+    adverse_bp = bp_frac(values, "adverse_move_bp")
+    premium = exposure * premium_bp
+    unhedged_loss = exposure * adverse_bp
+    return {
+        "premium_cents": ceil(premium),
+        "unhedged_loss_cents": ceil(unhedged_loss),
+        "saving_if_adverse_cents": ceil(unhedged_loss - premium),
+        "break_even_move_bp": int(premium_bp * 10_000),
+        "verdict": "hedge_pays" if unhedged_loss > premium else "stay_unhedged",
+    }
+
+
 FINANCE_CALCS: tuple[Calc, ...] = (
     C(
         "garment-cost",
@@ -406,5 +500,22 @@ FINANCE_CALCS: tuple[Calc, ...] = (
         "order_value_cents:int penalty_bp_per_week:bp cap_bp:bp=1000 weeks:int",
         late_week_projection,
     ),
+    C(
+        "cash-conversion-cycle",
+        "inventory_days:int receivable_days:int payable_days:int daily_cost_cents:int",
+        cash_conversion_cycle,
+    ),
+    C(
+        "price-volume-mix",
+        "old_price_cents:int new_price_cents:int old_quantity:int new_quantity:int",
+        price_volume_mix,
+    ),
+    C(
+        "rebate-tier",
+        "quantity:int price_cents:int tier_quantity:int rebate_bp:bp "
+        "next_tier_quantity:int next_rebate_bp:bp",
+        rebate_tier,
+    ),
+    C("hedging-cost", "exposure_cents:int forward_premium_bp:bp adverse_move_bp:bp", hedging_cost),
     *TRADE_CALCS,
 )
