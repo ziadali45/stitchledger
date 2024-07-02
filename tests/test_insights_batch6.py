@@ -100,7 +100,13 @@ def test_sample_and_booking_reports(factory: Cli) -> None:
         sent_date="2026-01-10",
         due_date="2026-01-20",
     )
-    factory.ok("sample decide", key="SMP-1", decision="approved", decision_date="2026-01-17")
+    factory.ok(
+        "sample decide",
+        key="SMP-1",
+        decision="approved",
+        decided_by="Buyer QA",
+        decision_date="2026-01-17",
+    )
     rows = report(factory, "sample-decision-times")["rows"]
     assert rows == [{"kind": "proto", "decided": 1, "avg_days": 7.0, "slowest_days": 7}]
     factory.ok(
@@ -112,7 +118,7 @@ def test_sample_and_booking_reports(factory: Cli) -> None:
         etd="2026-03-30",
         eta="2026-04-25",
         cutoff_date="2026-03-28",
-        container_type="40HQ",
+        container_type="40hq",
     )
     rows = report(factory, "bookings-by-method")["rows"]
     assert rows == [{"method": "sea", "bookings": 1, "transit_days": 26}]
