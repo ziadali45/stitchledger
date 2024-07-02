@@ -268,4 +268,40 @@ STOCK_REPORTS: tuple[Report, ...] = (
         " FROM wash_recipes WHERE status = 'active'"
         " GROUP BY process ORDER BY process LIMIT :limit",
     ),
+    R(
+        "labels-by-prefix",
+        "Live label serials allocated by prefix",
+        "SELECT prefix, COUNT(*) AS batches, SUM(label_count) AS labels,"
+        " MIN(start_serial) AS first_serial,"
+        " MAX(start_serial + label_count - 1) AS last_serial"
+        " FROM label_batches WHERE status != 'void'"
+        " GROUP BY prefix ORDER BY prefix LIMIT :limit",
+    ),
+    R(
+        "operators-by-grade",
+        "Active operators and average efficiency by skill grade",
+        "SELECT skill_grade, COUNT(*) AS operators,"
+        " ROUND(AVG(efficiency_bp)) AS avg_efficiency_bp,"
+        " MIN(efficiency_bp) AS lowest_bp, MAX(efficiency_bp) AS highest_bp"
+        " FROM line_operators WHERE status = 'active'"
+        " GROUP BY skill_grade ORDER BY skill_grade LIMIT :limit",
+    ),
+    R(
+        "absence-by-line",
+        "Average operators present against roster by line",
+        "SELECT l.code AS line, l.operators AS roster, COUNT(e.id) AS entry_hours,"
+        " ROUND(AVG(e.operators_present), 1) AS avg_present,"
+        " SUM(e.produced) AS produced"
+        " FROM sewing_lines l LEFT JOIN production_entries e ON e.line_id = l.id"
+        " WHERE l.status = 'active' GROUP BY l.code, l.operators"
+        " ORDER BY l.code LIMIT :limit",
+    ),
+    R(
+        "barcode-by-style",
+        "Active barcode assignments by style",
+        "SELECT s.code AS style, COUNT(*) AS assignments,"
+        " COUNT(DISTINCT a.colour) AS colours, COUNT(DISTINCT a.size) AS sizes"
+        " FROM barcode_assignments a JOIN styles s ON s.id = a.style_id"
+        " WHERE a.status = 'active' GROUP BY s.code ORDER BY s.code LIMIT :limit",
+    ),
 )

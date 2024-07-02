@@ -206,4 +206,35 @@ ORDERS_REPORTS: tuple[Report, ...] = (
         " FROM fit_comments WHERE status != 'verified'"
         " GROUP BY severity, area ORDER BY severity, area LIMIT :limit",
     ),
+    R(
+        "sample-decision-times",
+        "Average days to sample decision by stage",
+        "SELECT kind, COUNT(*) AS decided,"
+        " ROUND(AVG(julianday(decision_date) - julianday(sent_date)), 1) AS avg_days,"
+        " MAX(CAST(julianday(decision_date) - julianday(sent_date) AS INTEGER)) AS slowest_days"
+        " FROM samples WHERE decision_date IS NOT NULL"
+        " GROUP BY kind ORDER BY kind LIMIT :limit",
+    ),
+    R(
+        "fit-comments-by-severity",
+        "Fit comments by severity and status",
+        "SELECT severity, status, COUNT(*) AS comments FROM fit_comments"
+        " GROUP BY severity, status ORDER BY severity, status LIMIT :limit",
+    ),
+    R(
+        "bookings-by-method",
+        "Active shipment bookings by transport method",
+        "SELECT method, COUNT(*) AS bookings,"
+        " SUM(CAST(julianday(eta) - julianday(etd) AS INTEGER)) AS transit_days"
+        " FROM shipment_bookings WHERE status NOT IN ('arrived','cancelled')"
+        " GROUP BY method ORDER BY method LIMIT :limit",
+    ),
+    R(
+        "wash-quantity-by-process",
+        "Washed pieces and batches by process",
+        "SELECT r.process, COUNT(*) AS batches, SUM(b.quantity) AS pieces,"
+        " SUM(CASE WHEN b.result = 'pass' THEN 1 ELSE 0 END) AS passed"
+        " FROM wash_batches b JOIN wash_recipes r ON r.id = b.recipe_id"
+        " GROUP BY r.process ORDER BY r.process LIMIT :limit",
+    ),
 )

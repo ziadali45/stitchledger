@@ -226,4 +226,40 @@ FINANCE_REPORTS: tuple[Report, ...] = (
         "SELECT reason, COUNT(*) AS payouts FROM incentive_payouts"
         " WHERE amount_cents = 0 GROUP BY reason ORDER BY payouts DESC LIMIT :limit",
     ),
+    R(
+        "penalty-by-month",
+        "Penalty accruals by month accrued",
+        "SELECT substr(accrued_date, 1, 7) AS month, COUNT(*) AS accruals,"
+        " SUM(amount_cents) AS amount_cents,"
+        " SUM(CASE WHEN status IN ('accrued','invoiced') THEN amount_cents ELSE 0 END)"
+        " AS open_cents FROM penalty_accruals"
+        " GROUP BY month ORDER BY month LIMIT :limit",
+    ),
+    R(
+        "debit-notes-by-buyer",
+        "Debit notes and outstanding by buyer",
+        "SELECT b.code AS buyer, COUNT(*) AS notes, SUM(d.amount_cents) AS amount_cents,"
+        " SUM(d.amount_cents - d.paid_cents) AS outstanding_cents"
+        " FROM debit_notes d JOIN purchase_orders po ON po.id = d.po_id"
+        " JOIN buyers b ON b.id = po.buyer_id"
+        " WHERE d.status != 'settled' GROUP BY b.code"
+        " ORDER BY outstanding_cents DESC LIMIT :limit",
+    ),
+    R(
+        "incentives-by-scheme",
+        "Incentive payouts by scheme and status",
+        "SELECT s.code AS scheme, p.status, COUNT(*) AS payouts,"
+        " SUM(p.amount_cents) AS amount_cents, SUM(p.pieces) AS pieces"
+        " FROM incentive_payouts p JOIN incentive_schemes s ON s.id = p.scheme_id"
+        " GROUP BY s.code, p.status ORDER BY s.code, p.status LIMIT :limit",
+    ),
+    R(
+        "quotes-expiring-soon",
+        "Active freight quotes expiring within 30 days of as-of",
+        "SELECT code, carrier, method, origin, destination, rate_cents_per_cbm,"
+        " valid_until, CAST(julianday(valid_until) - julianday(:as_of) AS INTEGER)"
+        " AS days_left FROM freight_quotes WHERE status = 'active'"
+        " AND valid_until >= :as_of AND valid_until <= date(:as_of, '+30 days')"
+        " ORDER BY valid_until LIMIT :limit",
+    ),
 )
