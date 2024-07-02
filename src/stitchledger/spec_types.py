@@ -152,13 +152,17 @@ class Field:
         if kind == "date":
             return cls.day(name, required=not optional, default="" if optional else None)
         if kind == "pos":
-            return cls.positive(name, required=not spec, default=int(spec) if spec else None)
+            return cls.positive(
+                name, required=not optional and not spec, default=int(spec) if spec else None
+            )
         if kind == "int":
-            return cls.integer(name)
+            return cls.integer(
+                name, required=not optional and not spec, default=int(spec) if spec else None
+            )
         if kind == "nonneg":
             return cls.nonnegative(name, default=int(spec) if spec else 0)
         if kind == "cents":
-            return cls.cents(name, required=not spec, default=spec or None)
+            return cls.cents(name, required=not optional and not spec, default=spec or None)
         if kind == "bp":
             return cls.bp(name, default=int(spec) if spec else 0)
         raise ValueError(f"unknown field kind in token {declared!r}")
