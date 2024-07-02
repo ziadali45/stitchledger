@@ -57,7 +57,12 @@ def propose_amendment(session: Session, raw: dict[str, object], *, actor: str) -
     with session.transaction():
         order = _open_order(session, raw.get("po_id"))
         current = order[_KIND_CURRENT[kind]]
-        proposed = raw[field]
+        if kind == "price":
+            proposed: object = v.money_range(raw[field], field)
+        elif kind == "quantity":
+            proposed = v.positive_int(raw[field], field)
+        else:
+            proposed = v.parse_date(raw[field], field).isoformat()
         if str(proposed) == str(current):
             raise refused(
                 "amendment_no_change",
@@ -124,6 +129,10 @@ def apply_amendment(
         kind = str(amendment["kind"])
         field = _KIND_FIELD[kind]
         proposed = amendment[field]
+        if proposed is None:
+            raise refused(
+                "amendment_field_mismatch", f"a {kind} amendment sets exactly {field}", kind=kind
+            )
         current = order[_KIND_CURRENT[kind]]
         if kind == "quantity":
             floor = _produced_floor(session, row_int(order, "id"))

@@ -64,3 +64,14 @@ def test_entity_accepts_spec_string() -> None:
     assert entity.field_names == ("code", "name", "status")
     assert entity.statuses == ("on", "off")
     assert entity.has_code
+
+
+def test_optional_numeric_fields_are_not_required() -> None:
+    fields = {f.name: f for f in Field.parse_all("qty?:pos price?:cents seq?:int")}
+    assert fields["qty"].required is False
+    assert fields["qty"].default is None
+    assert fields["price"].required is False
+    assert fields["price"].default is None
+    assert fields["seq"].required is False
+    required = {f.name: f for f in Field.parse_all("qty:pos price:cents seq:int")}
+    assert all(f.required for f in required.values())
