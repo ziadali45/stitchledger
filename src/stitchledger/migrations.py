@@ -367,6 +367,17 @@ _V8: tuple[str, ...] = (
     """CREATE INDEX idx_payouts_line ON incentive_payouts(line_id, period)""",
 )
 
+_V9: tuple[str, ...] = (
+    """CREATE TABLE order_amendments (
+        id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE,
+        po_id INTEGER NOT NULL REFERENCES purchase_orders(id),
+        kind TEXT NOT NULL, new_quantity INTEGER,
+        new_price_cents INTEGER, new_ship_date TEXT,
+        reason TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'proposed', created_at TEXT NOT NULL)""",
+    """CREATE INDEX idx_amendments_po ON order_amendments(po_id, status)""",
+)
+
 MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (1, _V1),
     (2, _V2),
@@ -376,6 +387,7 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (6, _V6),
     (7, _V7),
     (8, _V8),
+    (9, _V9),
 )
 
 TABLES: frozenset[str] = frozenset(
@@ -425,6 +437,7 @@ TABLES: frozenset[str] = frozenset(
         "wash_batches",
         "incentive_schemes",
         "incentive_payouts",
+        "order_amendments",
         "audit_log",
         "idempotency_keys",
         "pipeline_runs",
