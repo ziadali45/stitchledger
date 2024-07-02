@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 364
+Leaf commands: 372
 
 ## actor
 
@@ -481,6 +481,22 @@ Leaf commands: 364
   show one operation record. Permission: read.
 - `stitchledger operation update --key VALUE* --style-id VALUE --seq VALUE --name VALUE --machine VALUE --smv-minutes VALUE --grade VALUE`
   update operation record. Permission: write; mutation.
+## order-amendment
+
+- `stitchledger order-amendment apply --key VALUE* --as-of VALUE`
+  Apply an approved amendment to its purchase order atomically. Permission: write; mutation.
+- `stitchledger order-amendment approve --key VALUE*`
+  Approve a proposed amendment (approver only). Permission: approve; mutation.
+- `stitchledger order-amendment create --code VALUE* --po-id VALUE* --kind VALUE --new-quantity VALUE* --new-price-cents VALUE* --new-ship-date VALUE --reason VALUE`
+  create order-amendment record. Permission: write; mutation.
+- `stitchledger order-amendment list --status VALUE --search VALUE --limit VALUE --offset VALUE`
+  list order-amendment records. Permission: read.
+- `stitchledger order-amendment show --key VALUE*`
+  show one order-amendment record. Permission: read.
+- `stitchledger order-amendment transition --key VALUE* --to VALUE*`
+  move order-amendment record to a new status. Permission: write; mutation.
+- `stitchledger order-amendment update --key VALUE* --po-id VALUE --kind VALUE --new-quantity VALUE --new-price-cents VALUE --new-ship-date VALUE --reason VALUE`
+  update order-amendment record. Permission: write; mutation.
 ## penalty
 
 - `stitchledger penalty accrue --as-of VALUE`
@@ -545,6 +561,8 @@ Leaf commands: 364
   update production-entry record. Permission: production; mutation.
 ## purchase-order
 
+- `stitchledger purchase-order amendments --key VALUE*`
+  Open amendments on an order with value or schedule impact. Permission: read.
 - `stitchledger purchase-order audit-readiness --key VALUE*`
   Buyer-audit readiness score for an order from live quality signals. Permission: quality.
 - `stitchledger purchase-order bundle-tickets --key VALUE*`
