@@ -5,6 +5,7 @@ from __future__ import annotations
 from stitchledger.cli import Arg, Command, req
 from stitchledger.commands_common import AS_OF, KEY, approve, finance, quality, query, write
 from stitchledger.commands_common import domain_row as row
+from stitchledger.domain_amendments import amendment_impact, apply_amendment, approve_amendment
 from stitchledger.domain_incentives import (
     approve_payout,
     calculate_payouts,
@@ -177,6 +178,26 @@ def quality_econ_commands() -> list[Command]:
     ]
 
 
+def amendment_commands() -> list[Command]:
+    return [
+        row(
+            approve, "order-amendment approve", approve_amendment, (KEY,), table="order_amendments"
+        ),
+        row(
+            write, "order-amendment apply", apply_amendment, (KEY, AS_OF), table="order_amendments"
+        ),
+        row(
+            query,
+            "purchase-order amendments",
+            amendment_impact,
+            (KEY,),
+            table="purchase_orders",
+            unless="no_open_amendments",
+            mutation=False,
+        ),
+    ]
+
+
 def commercial_commands() -> list[Command]:
     return (
         penalty_commands()
@@ -184,4 +205,5 @@ def commercial_commands() -> list[Command]:
         + incentive_commands()
         + margin_commands()
         + quality_econ_commands()
+        + amendment_commands()
     )
