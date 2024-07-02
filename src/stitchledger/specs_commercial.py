@@ -89,4 +89,20 @@ COMMERCIAL_ENTITIES: tuple[Entity, ...] = (
         guarded_fields=("pieces", "efficiency_bp", "amount_cents", "reason"),
         guarded_transitions=("approved", "paid"),
     ),
+    E(
+        "order-amendment",
+        "order_amendments",
+        "code po_id:ref=purchase_orders kind:choice=quantity/price/ship_date "
+        "new_quantity?:pos new_price_cents?:cents new_ship_date? reason? "
+        "status:status=proposed/approved/applied/rejected",
+        transitions={
+            "proposed": ("approved", "rejected"),
+            "approved": ("applied", "rejected"),
+            "applied": (),
+            "rejected": (),
+        },
+        # Approval is an approver decision and applying rewrites the
+        # purchase order, so neither is a generic transition.
+        guarded_transitions=("approved", "applied"),
+    ),
 )
