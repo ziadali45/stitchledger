@@ -411,6 +411,49 @@ def learning_payback(values: Values) -> dict[str, object]:
     }
 
 
+def mtbf_mttr(values: Values) -> dict[str, object]:
+    """Mean time between failures and mean repair time from job totals.
+
+    Availability is MTBF over MTBF plus MTTR; below 95 percent the
+    machine, not the operators, is the line constraint.
+    """
+    operating_hours = positive(values, "operating_hours")
+    failures = positive_int(values, "failures")
+    repair_hours = d(values, "repair_hours")
+    if repair_hours < 0:
+        raise unusable("out_of_range", "repair hours cannot be negative")
+    mtbf = operating_hours / failures
+    mttr = repair_hours / failures
+    availability = mtbf / (mtbf + mttr) * 100 if mtbf + mttr else Decimal(100)
+    return {
+        "mtbf_hours": v.quantize(mtbf, "0.01"),
+        "mttr_hours": v.quantize(mttr, "0.01"),
+        "availability_pct": v.quantize(availability, "0.01"),
+        "verdict": "reliable" if availability >= 95 else "unreliable",
+    }
+
+
+def preventive_plan(values: Values) -> dict[str, object]:
+    """Annual preventive jobs and cost at a stated interval.
+
+    Shorter intervals buy fewer breakdowns; the plan prices the
+    preventive side so the trade-off against breakdown cost is explicit.
+    """
+    machines = positive_int(values, "machines")
+    interval_days = positive_int(values, "interval_days")
+    cost_per_job = Decimal(positive_int(values, "cost_cents_per_job"))
+    downtime_per_job = positive(values, "downtime_minutes_per_job")
+    jobs_per_machine = Decimal(365) / interval_days
+    total_jobs = jobs_per_machine * machines
+    return {
+        "jobs_per_machine_year": v.quantize(jobs_per_machine, "0.01"),
+        "total_jobs_year": ceil(total_jobs),
+        "annual_cost_cents": ceil(total_jobs * cost_per_job),
+        "annual_downtime_hours": v.quantize(total_jobs * downtime_per_job / 60, "0.01"),
+        "verdict": "planned",
+    }
+
+
 CUTTING_CALCS: tuple[Calc, ...] = (
     C("wip-days", "wip_pieces:int daily_output", bundle_wip_days),
     C(
@@ -486,5 +529,11 @@ CUTTING_CALCS: tuple[Calc, ...] = (
         "training_cost_cents:int pieces_per_week:int efficiency_gain_bp:bp "
         "contribution_cents_per_piece:int",
         learning_payback,
+    ),
+    C("mtbf-mttr", "operating_hours failures:int repair_hours", mtbf_mttr),
+    C(
+        "preventive-plan",
+        "machines:int interval_days:int cost_cents_per_job:int downtime_minutes_per_job",
+        preventive_plan,
     ),
 )
