@@ -304,4 +304,25 @@ STOCK_REPORTS: tuple[Report, ...] = (
         " FROM barcode_assignments a JOIN styles s ON s.id = a.style_id"
         " WHERE a.status = 'active' GROUP BY s.code ORDER BY s.code LIMIT :limit",
     ),
+    R(
+        "maintenance-by-machine",
+        "Completed maintenance downtime and cost by machine",
+        "SELECT m.code AS machine, m.kind, COUNT(j.id) AS jobs_done,"
+        " SUM(CASE WHEN j.kind = 'breakdown' THEN 1 ELSE 0 END) AS breakdowns,"
+        " COALESCE(SUM(j.downtime_minutes), 0) AS downtime_minutes,"
+        " COALESCE(SUM(j.cost_cents), 0) AS cost_cents"
+        " FROM machines m LEFT JOIN maintenance_jobs j"
+        " ON j.machine_id = m.id AND j.status = 'done'"
+        " GROUP BY m.code, m.kind ORDER BY downtime_minutes DESC LIMIT :limit",
+    ),
+    R(
+        "open-maintenance-jobs",
+        "Open maintenance jobs by scheduled date",
+        "SELECT j.code, m.code AS machine, j.kind, j.scheduled_date, j.status,"
+        " CAST(julianday(j.scheduled_date) - julianday(:as_of) AS INTEGER)"
+        " AS days_until_due FROM maintenance_jobs j"
+        " JOIN machines m ON m.id = j.machine_id"
+        " WHERE j.status IN ('scheduled','in_progress')"
+        " ORDER BY j.scheduled_date LIMIT :limit",
+    ),
 )
