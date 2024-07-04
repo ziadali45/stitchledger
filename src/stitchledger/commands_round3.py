@@ -15,6 +15,7 @@ from stitchledger.domain_labels import (
     validate_upc_command,
     void_batch,
 )
+from stitchledger.domain_maintenance import complete_job, machine_board, machine_history
 from stitchledger.domain_scheduling import (
     advance_booking,
     consolidation_plan,
@@ -151,6 +152,25 @@ def people_commands() -> list[Command]:
     ]
 
 
+def maintenance_commands() -> list[Command]:
+    return [
+        row(
+            production,
+            "maintenance-job complete",
+            complete_job,
+            (
+                KEY,
+                req("completed_date"),
+                Arg("downtime_minutes", kind="int", required=True),
+                req("cost"),
+            ),
+            table="maintenance_jobs",
+        ),
+        row(production, "machine board", machine_board, (AS_OF,), unless="covered", mutation=False),
+        row(query, "machine history", machine_history, (KEY,), table="machines", unless="recorded"),
+    ]
+
+
 def round3_commands() -> list[Command]:
     return (
         scheduling_commands()
@@ -158,5 +178,6 @@ def round3_commands() -> list[Command]:
         + washing_commands()
         + stock_ageing_commands()
         + people_commands()
+        + maintenance_commands()
         + commercial_commands()
     )
