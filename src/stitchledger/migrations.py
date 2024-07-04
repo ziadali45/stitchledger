@@ -378,6 +378,25 @@ _V9: tuple[str, ...] = (
     """CREATE INDEX idx_amendments_po ON order_amendments(po_id, status)""",
 )
 
+_V10: tuple[str, ...] = (
+    """CREATE TABLE machines (
+        id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE, name TEXT NOT NULL,
+        kind TEXT NOT NULL, line_id INTEGER REFERENCES sewing_lines(id),
+        installed_date TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'active', created_at TEXT NOT NULL)""",
+    """CREATE TABLE maintenance_jobs (
+        id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE,
+        machine_id INTEGER NOT NULL REFERENCES machines(id),
+        kind TEXT NOT NULL, scheduled_date TEXT NOT NULL,
+        completed_date TEXT NOT NULL DEFAULT '',
+        downtime_minutes INTEGER NOT NULL DEFAULT 0,
+        cost_cents INTEGER NOT NULL DEFAULT 0,
+        notes TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'scheduled', created_at TEXT NOT NULL)""",
+    """CREATE INDEX idx_maintenance_machine ON maintenance_jobs(machine_id, status)""",
+    """CREATE INDEX idx_maintenance_due ON maintenance_jobs(status, scheduled_date)""",
+)
+
 MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (1, _V1),
     (2, _V2),
@@ -388,6 +407,7 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (7, _V7),
     (8, _V8),
     (9, _V9),
+    (10, _V10),
 )
 
 TABLES: frozenset[str] = frozenset(
@@ -438,6 +458,8 @@ TABLES: frozenset[str] = frozenset(
         "incentive_schemes",
         "incentive_payouts",
         "order_amendments",
+        "machines",
+        "maintenance_jobs",
         "audit_log",
         "idempotency_keys",
         "pipeline_runs",
