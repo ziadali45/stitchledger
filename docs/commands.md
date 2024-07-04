@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 372
+Leaf commands: 385
 
 ## actor
 
@@ -467,6 +467,36 @@ Leaf commands: 372
   move line-operator record to a new status. Permission: production; mutation.
 - `stitchledger line-operator update --key VALUE* --line-id VALUE --operator-code VALUE --name VALUE --skill-grade VALUE --efficiency-bp VALUE`
   update line-operator record. Permission: production; mutation.
+## machine
+
+- `stitchledger machine board --as-of VALUE`
+  Per-machine reliability and preventive-due board as of a date. Permission: production.
+- `stitchledger machine create --code VALUE* --name VALUE* --kind VALUE --line-id VALUE --installed-date VALUE*`
+  create machine record. Permission: production; mutation.
+- `stitchledger machine history --key VALUE*`
+  Job history and lifetime totals for one machine. Permission: read.
+- `stitchledger machine list --status VALUE --search VALUE --limit VALUE --offset VALUE`
+  list machine records. Permission: read.
+- `stitchledger machine show --key VALUE*`
+  show one machine record. Permission: read.
+- `stitchledger machine transition --key VALUE* --to VALUE*`
+  move machine record to a new status. Permission: production; mutation.
+- `stitchledger machine update --key VALUE* --name VALUE --kind VALUE --line-id VALUE --installed-date VALUE`
+  update machine record. Permission: production; mutation.
+## maintenance-job
+
+- `stitchledger maintenance-job complete --key VALUE* --completed-date VALUE* --downtime-minutes VALUE* --cost VALUE*`
+  Complete a scheduled or in-progress job with downtime and cost. Permission: production; mutation.
+- `stitchledger maintenance-job create --code VALUE* --machine-id VALUE* --kind VALUE --scheduled-date VALUE* --notes VALUE`
+  create maintenance-job record. Permission: production; mutation.
+- `stitchledger maintenance-job list --status VALUE --search VALUE --limit VALUE --offset VALUE`
+  list maintenance-job records. Permission: read.
+- `stitchledger maintenance-job show --key VALUE*`
+  show one maintenance-job record. Permission: read.
+- `stitchledger maintenance-job transition --key VALUE* --to VALUE*`
+  move maintenance-job record to a new status. Permission: production; mutation.
+- `stitchledger maintenance-job update --key VALUE* --machine-id VALUE --kind VALUE --scheduled-date VALUE --notes VALUE`
+  update maintenance-job record. Permission: production; mutation.
 ## core
 
 - `stitchledger metrics `
@@ -487,7 +517,7 @@ Leaf commands: 372
   Apply an approved amendment to its purchase order atomically. Permission: write; mutation.
 - `stitchledger order-amendment approve --key VALUE*`
   Approve a proposed amendment (approver only). Permission: approve; mutation.
-- `stitchledger order-amendment create --code VALUE* --po-id VALUE* --kind VALUE --new-quantity VALUE* --new-price-cents VALUE* --new-ship-date VALUE --reason VALUE`
+- `stitchledger order-amendment create --code VALUE* --po-id VALUE* --kind VALUE --new-quantity VALUE --new-price-cents VALUE --new-ship-date VALUE --reason VALUE`
   create order-amendment record. Permission: write; mutation.
 - `stitchledger order-amendment list --status VALUE --search VALUE --limit VALUE --offset VALUE`
   list order-amendment records. Permission: read.
