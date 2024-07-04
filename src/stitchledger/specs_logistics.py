@@ -88,4 +88,33 @@ LOGISTICS_ENTITIES: tuple[Entity, ...] = (
         guarded_fields=("shrinkage_bp", "result", "completed_date"),
         guarded_transitions=("done", "failed"),
     ),
+    E(
+        "machine",
+        "machines",
+        "code name kind:choice=sewing/overlock/flatlock/cutting/pressing/boiler "
+        "line_id?:ref=sewing_lines installed_date:date "
+        "status:status=active/retired",
+        transitions={"active": ("retired",), "retired": ()},
+        create_permission="production",
+    ),
+    E(
+        "maintenance-job",
+        "maintenance_jobs",
+        "code machine_id:ref=machines "
+        "kind:choice=preventive/breakdown/inspection@breakdown "
+        "scheduled_date:date completed_date? downtime_minutes:nonneg=0 "
+        "cost_cents:cents=0 notes? "
+        "status:status=scheduled/in_progress/done/cancelled",
+        transitions={
+            "scheduled": ("in_progress", "cancelled"),
+            "in_progress": ("done", "cancelled"),
+            "done": (),
+            "cancelled": (),
+        },
+        create_permission="production",
+        # Completion records downtime and cost through the domain
+        # command so MTBF/MTTR arithmetic has one writer.
+        guarded_fields=("completed_date", "downtime_minutes", "cost_cents"),
+        guarded_transitions=("done",),
+    ),
 )
