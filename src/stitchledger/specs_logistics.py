@@ -117,4 +117,24 @@ LOGISTICS_ENTITIES: tuple[Entity, ...] = (
         guarded_fields=("completed_date", "downtime_minutes", "cost_cents"),
         guarded_transitions=("done",),
     ),
+    E(
+        "utility-meter",
+        "utility_meters",
+        "code name kind:choice=electricity/water/gas/diesel unit "
+        "rate_cents_per_unit:cents status:status=active/retired",
+        transitions={"active": ("retired",), "retired": ()},
+        create_permission="production",
+    ),
+    E(
+        "meter-reading",
+        "meter_readings",
+        "code meter_id:ref=utility_meters reading_date:date "
+        "value:decimal=0..100000000 consumption:decimal=0..100000000 "
+        "cost_cents:cents=0 status:status=recorded/void",
+        transitions={"recorded": ("void",), "void": ()},
+        create_permission="production",
+        # Consumption and cost are derived from the previous reading,
+        # never typed in; a rolled-back meter is refused, not guessed.
+        guarded_fields=("consumption", "cost_cents"),
+    ),
 )
