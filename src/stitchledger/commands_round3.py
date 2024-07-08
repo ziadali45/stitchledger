@@ -7,6 +7,7 @@ from stitchledger.commands_commercial import commercial_commands
 from stitchledger.commands_common import AS_OF, KEY, finance, production, query, write
 from stitchledger.commands_common import domain_row as row
 from stitchledger.domain_attendance import attendance_impact, skill_matrix, training_plan
+from stitchledger.domain_energy import energy_board, meter_history
 from stitchledger.domain_labels import (
     label_payload,
     label_plan,
@@ -171,6 +172,27 @@ def maintenance_commands() -> list[Command]:
     ]
 
 
+def energy_commands() -> list[Command]:
+    return [
+        row(
+            production,
+            "energy board",
+            energy_board,
+            (req("period"),),
+            unless="recorded",
+            mutation=False,
+        ),
+        row(
+            query,
+            "utility-meter history",
+            meter_history,
+            (KEY,),
+            table="utility_meters",
+            unless="recorded",
+        ),
+    ]
+
+
 def round3_commands() -> list[Command]:
     return (
         scheduling_commands()
@@ -179,5 +201,6 @@ def round3_commands() -> list[Command]:
         + stock_ageing_commands()
         + people_commands()
         + maintenance_commands()
+        + energy_commands()
         + commercial_commands()
     )

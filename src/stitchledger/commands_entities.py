@@ -10,6 +10,7 @@ from __future__ import annotations
 from stitchledger import validate as v
 from stitchledger.cli import Arg, Command, Context, num, opt, req
 from stitchledger.domain_amendments import propose_amendment
+from stitchledger.domain_energy import record_reading
 from stitchledger.domain_fabric import expire_reservation, release_reservation, reserve_fabric
 from stitchledger.domain_finance import create_shipment
 from stitchledger.domain_incentives import create_payout
@@ -74,6 +75,8 @@ def _create(entity: Entity) -> Command:
             return plan_wash(ctx.db(), raw, actor=ctx.actor)
         if entity.name == "incentive-payout":
             return create_payout(ctx.db(), raw, actor=ctx.actor)
+        if entity.name == "meter-reading":
+            return record_reading(ctx.db(), raw, actor=ctx.actor)
         if entity.name == "order-amendment":
             return propose_amendment(ctx.db(), raw, actor=ctx.actor)
         if entity.name == "lc-milestone":
