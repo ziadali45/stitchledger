@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 385
+Leaf commands: 397
 
 ## actor
 
@@ -237,6 +237,10 @@ Leaf commands: 385
   show one defect-record record. Permission: read.
 - `stitchledger defect-record update --key VALUE* --inspection-id VALUE --defect-code VALUE --category VALUE --count VALUE --severity VALUE`
   update defect-record record. Permission: quality; mutation.
+## energy
+
+- `stitchledger energy board --period VALUE*`
+  Consumption and cost by utility kind for one month. Permission: production.
 ## fabric
 
 - `stitchledger fabric ageing --as-of VALUE`
@@ -497,6 +501,18 @@ Leaf commands: 385
   move maintenance-job record to a new status. Permission: production; mutation.
 - `stitchledger maintenance-job update --key VALUE* --machine-id VALUE --kind VALUE --scheduled-date VALUE --notes VALUE`
   update maintenance-job record. Permission: production; mutation.
+## meter-reading
+
+- `stitchledger meter-reading create --code VALUE* --meter-id VALUE* --reading-date VALUE* --value VALUE*`
+  create meter-reading record. Permission: production; mutation.
+- `stitchledger meter-reading list --status VALUE --search VALUE --limit VALUE --offset VALUE`
+  list meter-reading records. Permission: read.
+- `stitchledger meter-reading show --key VALUE*`
+  show one meter-reading record. Permission: read.
+- `stitchledger meter-reading transition --key VALUE* --to VALUE*`
+  move meter-reading record to a new status. Permission: production; mutation.
+- `stitchledger meter-reading update --key VALUE* --meter-id VALUE --reading-date VALUE --value VALUE`
+  update meter-reading record. Permission: production; mutation.
 ## core
 
 - `stitchledger metrics `
@@ -885,6 +901,20 @@ Leaf commands: 385
   move trim-stock record to a new status. Permission: fabric; mutation.
 - `stitchledger trim-stock update --key VALUE* --item-code VALUE --description VALUE --quantity VALUE --unit VALUE --unit-cost-cents VALUE`
   update trim-stock record. Permission: fabric; mutation.
+## utility-meter
+
+- `stitchledger utility-meter create --code VALUE* --name VALUE* --kind VALUE --unit VALUE* --rate-cents-per-unit VALUE*`
+  create utility-meter record. Permission: production; mutation.
+- `stitchledger utility-meter history --key VALUE*`
+  Reading history and lifetime consumption for one meter. Permission: read.
+- `stitchledger utility-meter list --status VALUE --search VALUE --limit VALUE --offset VALUE`
+  list utility-meter records. Permission: read.
+- `stitchledger utility-meter show --key VALUE*`
+  show one utility-meter record. Permission: read.
+- `stitchledger utility-meter transition --key VALUE* --to VALUE*`
+  move utility-meter record to a new status. Permission: production; mutation.
+- `stitchledger utility-meter update --key VALUE* --name VALUE --kind VALUE --unit VALUE --rate-cents-per-unit VALUE`
+  update utility-meter record. Permission: production; mutation.
 ## core
 
 - `stitchledger version `
