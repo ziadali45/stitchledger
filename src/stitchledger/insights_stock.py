@@ -325,4 +325,24 @@ STOCK_REPORTS: tuple[Report, ...] = (
         " WHERE j.status IN ('scheduled','in_progress')"
         " ORDER BY j.scheduled_date LIMIT :limit",
     ),
+    R(
+        "utility-by-meter",
+        "Lifetime consumption and cost by utility meter",
+        "SELECT m.code AS meter, m.kind, m.unit, COUNT(r.id) AS readings,"
+        " COALESCE(SUM(CAST(r.consumption AS REAL)), 0) AS consumption,"
+        " COALESCE(SUM(r.cost_cents), 0) AS cost_cents"
+        " FROM utility_meters m LEFT JOIN meter_readings r"
+        " ON r.meter_id = m.id AND r.status = 'recorded'"
+        " GROUP BY m.code, m.kind, m.unit ORDER BY cost_cents DESC LIMIT :limit",
+    ),
+    R(
+        "meter-readings-recent",
+        "Latest recorded reading per meter",
+        "SELECT m.code AS meter, m.kind, MAX(r.reading_date) AS last_reading,"
+        " CAST(julianday(:as_of) - julianday(MAX(r.reading_date)) AS INTEGER)"
+        " AS days_since FROM utility_meters m"
+        " LEFT JOIN meter_readings r ON r.meter_id = m.id AND r.status = 'recorded'"
+        " WHERE m.status = 'active' GROUP BY m.code, m.kind"
+        " ORDER BY days_since DESC LIMIT :limit",
+    ),
 )
