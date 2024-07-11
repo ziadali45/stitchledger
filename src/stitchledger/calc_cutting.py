@@ -454,6 +454,54 @@ def preventive_plan(values: Values) -> dict[str, object]:
     }
 
 
+def energy_per_garment(values: Values) -> dict[str, object]:
+    """Utility cost per garment from period consumption and output.
+
+    Electricity, water and fuel collapse into one per-garment figure
+    only through cost; consumption stays in native units alongside.
+    """
+    kwh = d(values, "electricity_kwh")
+    rate = Decimal(positive_int(values, "rate_cents_per_kwh"))
+    other_cents = Decimal(i(values, "other_utility_cents"))
+    garments = positive_int(values, "garments")
+    if kwh < 0 or other_cents < 0:
+        raise unusable("out_of_range", "consumption and other cost cannot be negative")
+    electricity_cents = kwh * rate
+    total = electricity_cents + other_cents
+    return {
+        "electricity_cost_cents": ceil(electricity_cents),
+        "total_utility_cents": ceil(total),
+        "kwh_per_garment": v.quantize(kwh / garments, "0.0001"),
+        "cost_per_garment_cents": v.quantize(total / garments, "0.01"),
+        "verdict": "costed",
+    }
+
+
+def carbon_footprint(values: Values) -> dict[str, object]:
+    """Scope-2 style emissions from electricity and fuel use.
+
+    Factors are stated inputs, not hidden constants: grid intensity
+    varies by country and the buyer audit will ask which was used.
+    """
+    kwh = d(values, "electricity_kwh")
+    grid_factor = positive(values, "grid_kg_co2_per_kwh")
+    diesel_litres = d(values, "diesel_litres")
+    diesel_factor = positive(values, "diesel_kg_co2_per_litre")
+    garments = positive_int(values, "garments")
+    if kwh < 0 or diesel_litres < 0:
+        raise unusable("out_of_range", "energy use cannot be negative")
+    electricity_kg = kwh * grid_factor
+    diesel_kg = diesel_litres * diesel_factor
+    total = electricity_kg + diesel_kg
+    return {
+        "electricity_kg_co2": v.quantize(electricity_kg, "0.01"),
+        "diesel_kg_co2": v.quantize(diesel_kg, "0.01"),
+        "total_kg_co2": v.quantize(total, "0.01"),
+        "kg_co2_per_garment": v.quantize(total / garments, "0.0001"),
+        "verdict": "reported",
+    }
+
+
 CUTTING_CALCS: tuple[Calc, ...] = (
     C("wip-days", "wip_pieces:int daily_output", bundle_wip_days),
     C(
@@ -535,5 +583,16 @@ CUTTING_CALCS: tuple[Calc, ...] = (
         "preventive-plan",
         "machines:int interval_days:int cost_cents_per_job:int downtime_minutes_per_job",
         preventive_plan,
+    ),
+    C(
+        "energy-per-garment",
+        "electricity_kwh rate_cents_per_kwh:int other_utility_cents:int=0 garments:int",
+        energy_per_garment,
+    ),
+    C(
+        "carbon-footprint",
+        "electricity_kwh grid_kg_co2_per_kwh diesel_litres=0 "
+        "diesel_kg_co2_per_litre=2.68 garments:int",
+        carbon_footprint,
     ),
 )
