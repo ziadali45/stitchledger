@@ -591,8 +591,8 @@ CUTTING_CALCS: tuple[Calc, ...] = (
     ),
     C(
         "carbon-footprint",
-        "electricity_kwh grid_kg_co2_per_kwh diesel_litres=0 "
-        "diesel_kg_co2_per_litre=2.68 garments:int",
+        "electricity_kwh grid_kg_co2_per_kwh diesel_litres:decimal=0 "
+        "diesel_kg_co2_per_litre:decimal=2.68 garments:int",
         carbon_footprint,
     ),
 )
