@@ -105,4 +105,24 @@ COMMERCIAL_ENTITIES: tuple[Entity, ...] = (
         # purchase order, so neither is a generic transition.
         guarded_transitions=("approved", "applied"),
     ),
+    E(
+        "subcontract-order",
+        "subcontract_orders",
+        "code po_id:ref=purchase_orders vendor "
+        "process:choice=sewing/embroidery/printing/washing/finishing "
+        "quantity:pos rate_cents_per_piece:cents sent_date:date due_date:date "
+        "received_qty:nonneg=0 rejected_qty:nonneg=0 "
+        "status:status=sent/partially_received/received/closed/cancelled",
+        transitions={
+            "sent": ("partially_received", "received", "cancelled"),
+            "partially_received": ("received", "closed", "cancelled"),
+            "received": ("closed",),
+            "closed": (),
+            "cancelled": (),
+        },
+        # Received and rejected quantities accumulate through the
+        # receive command; status follows the accounted total.
+        guarded_fields=("received_qty", "rejected_qty"),
+        guarded_transitions=("partially_received", "received", "closed"),
+    ),
 )

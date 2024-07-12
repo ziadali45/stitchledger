@@ -413,6 +413,20 @@ _V11: tuple[str, ...] = (
     """CREATE INDEX idx_readings_meter ON meter_readings(meter_id, reading_date)""",
 )
 
+_V12: tuple[str, ...] = (
+    """CREATE TABLE subcontract_orders (
+        id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE,
+        po_id INTEGER NOT NULL REFERENCES purchase_orders(id),
+        vendor TEXT NOT NULL, process TEXT NOT NULL,
+        quantity INTEGER NOT NULL, rate_cents_per_piece INTEGER NOT NULL,
+        sent_date TEXT NOT NULL, due_date TEXT NOT NULL,
+        received_qty INTEGER NOT NULL DEFAULT 0,
+        rejected_qty INTEGER NOT NULL DEFAULT 0,
+        status TEXT NOT NULL DEFAULT 'sent', created_at TEXT NOT NULL)""",
+    """CREATE INDEX idx_subcontract_po ON subcontract_orders(po_id, status)""",
+    """CREATE INDEX idx_subcontract_due ON subcontract_orders(status, due_date)""",
+)
+
 MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (1, _V1),
     (2, _V2),
@@ -425,6 +439,7 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (9, _V9),
     (10, _V10),
     (11, _V11),
+    (12, _V12),
 )
 
 TABLES: frozenset[str] = frozenset(
@@ -479,6 +494,7 @@ TABLES: frozenset[str] = frozenset(
         "maintenance_jobs",
         "utility_meters",
         "meter_readings",
+        "subcontract_orders",
         "audit_log",
         "idempotency_keys",
         "pipeline_runs",
