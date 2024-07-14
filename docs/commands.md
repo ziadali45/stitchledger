@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 397
+Leaf commands: 405
 
 ## actor
 
@@ -873,6 +873,26 @@ Leaf commands: 397
   move style record to a new status. Permission: write; mutation.
 - `stitchledger style update --key VALUE* --name VALUE --category VALUE --smv-minutes VALUE --target-cost-cents VALUE`
   update style record. Permission: write; mutation.
+## subcontract
+
+- `stitchledger subcontract board --as-of VALUE`
+  Open subcontract orders with outstanding pieces and payables. Permission: read.
+## subcontract-order
+
+- `stitchledger subcontract-order close --key VALUE*`
+  Close a fully accounted subcontract order for payment. Permission: write; mutation.
+- `stitchledger subcontract-order create --code VALUE* --po-id VALUE* --vendor VALUE* --process VALUE --quantity VALUE* --rate-cents-per-piece VALUE* --sent-date VALUE* --due-date VALUE*`
+  create subcontract-order record. Permission: write; mutation.
+- `stitchledger subcontract-order list --status VALUE --search VALUE --limit VALUE --offset VALUE`
+  list subcontract-order records. Permission: read.
+- `stitchledger subcontract-order receive --key VALUE* --received VALUE* --rejected VALUE`
+  Record a vendor delivery against a subcontract order. Permission: write; mutation.
+- `stitchledger subcontract-order show --key VALUE*`
+  show one subcontract-order record. Permission: read.
+- `stitchledger subcontract-order transition --key VALUE* --to VALUE*`
+  move subcontract-order record to a new status. Permission: write; mutation.
+- `stitchledger subcontract-order update --key VALUE* --po-id VALUE --vendor VALUE --process VALUE --quantity VALUE --rate-cents-per-piece VALUE --sent-date VALUE --due-date VALUE`
+  update subcontract-order record. Permission: write; mutation.
 ## tna-task
 
 - `stitchledger tna-task create --po-id VALUE* --name VALUE* --owner VALUE --planned-date VALUE* --done-date VALUE`

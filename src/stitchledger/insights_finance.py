@@ -262,4 +262,24 @@ FINANCE_REPORTS: tuple[Report, ...] = (
         " AND valid_until >= :as_of AND valid_until <= date(:as_of, '+30 days')"
         " ORDER BY valid_until LIMIT :limit",
     ),
+    R(
+        "subcontract-by-vendor",
+        "Subcontract volume, rejects and payable by vendor",
+        "SELECT vendor, COUNT(*) AS orders, SUM(quantity) AS sent,"
+        " SUM(received_qty) AS received, SUM(rejected_qty) AS rejected,"
+        " SUM(received_qty * rate_cents_per_piece) AS payable_cents"
+        " FROM subcontract_orders WHERE status != 'cancelled'"
+        " GROUP BY vendor ORDER BY payable_cents DESC LIMIT :limit",
+    ),
+    R(
+        "subcontract-open",
+        "Open subcontract orders by due date",
+        "SELECT s.code, s.vendor, s.process, po.code AS po,"
+        " s.quantity - s.received_qty - s.rejected_qty AS outstanding,"
+        " s.due_date, CAST(julianday(s.due_date) - julianday(:as_of) AS INTEGER)"
+        " AS days_to_due FROM subcontract_orders s"
+        " JOIN purchase_orders po ON po.id = s.po_id"
+        " WHERE s.status IN ('sent','partially_received')"
+        " ORDER BY s.due_date LIMIT :limit",
+    ),
 )

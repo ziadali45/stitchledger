@@ -219,7 +219,7 @@ def test_registry_covers_production_and_quality_groups() -> None:
     assert all(row["summary"] for row in production["rows"])
     quality = list_calcs("quality")
     assert quality["total"] == 22
-    assert list_calcs()["total"] == 138
+    assert list_calcs()["total"] == 140
     assert list_calcs("nope")["total"] == 0
 
 

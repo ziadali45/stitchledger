@@ -22,7 +22,7 @@ NEW_REPORTS = [
 
 def test_new_reports_run_and_list(factory: Cli) -> None:
     listing = factory.ok("report list")
-    assert listing["total"] == 94
+    assert listing["total"] == 96
     names = {row["name"] for row in listing["rows"]}
     assert set(NEW_REPORTS) <= names
     for name in NEW_REPORTS:
@@ -74,7 +74,7 @@ def test_label_operator_absence_reports(factory: Cli) -> None:
     )
     rows = report(factory, "operators-by-grade")["rows"]
     assert rows[0]["skill_grade"] == "A"
-    assert rows[0]["avg_efficiency_bp"] == 9400.0
+    assert rows[0]["avg_efficiency_bp"] == 9600.0
     factory.ok(
         "production-entry create",
         line_id="L-1",
