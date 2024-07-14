@@ -158,7 +158,7 @@ def test_batch3_exact_outcomes(
 
 def test_registry_grew_to_94() -> None:
     calcs = registry()
-    assert len(calcs) == 138
+    assert len(calcs) == 140
     groups: dict[str, int] = {}
     for calc in calcs.values():
         groups[calc.group] = groups.get(calc.group, 0) + 1

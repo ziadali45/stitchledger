@@ -28,6 +28,11 @@ from stitchledger.domain_samples import (
     sample_ageing,
     verify_comment,
 )
+from stitchledger.domain_subcontract import (
+    close_subcontract,
+    receive_subcontract,
+    subcontract_board,
+)
 
 
 def penalty_commands() -> list[Command]:
@@ -198,6 +203,33 @@ def amendment_commands() -> list[Command]:
     ]
 
 
+def subcontract_commands() -> list[Command]:
+    return [
+        row(
+            write,
+            "subcontract-order receive",
+            receive_subcontract,
+            (
+                KEY,
+                Arg("received", kind="int", required=True),
+                Arg("rejected", kind="int", default="0"),
+            ),
+            table="subcontract_orders",
+        ),
+        row(
+            write, "subcontract-order close", close_subcontract, (KEY,), table="subcontract_orders"
+        ),
+        row(
+            query,
+            "subcontract board",
+            subcontract_board,
+            (AS_OF,),
+            unless="on_track",
+            mutation=False,
+        ),
+    ]
+
+
 def commercial_commands() -> list[Command]:
     return (
         penalty_commands()
@@ -206,4 +238,5 @@ def commercial_commands() -> list[Command]:
         + margin_commands()
         + quality_econ_commands()
         + amendment_commands()
+        + subcontract_commands()
     )

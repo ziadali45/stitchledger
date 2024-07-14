@@ -196,6 +196,52 @@ def hedging_cost(values: Values) -> dict[str, object]:
     }
 
 
+def subcontract_vs_inhouse(values: Values) -> dict[str, object]:
+    """Subcontract rate against in-house minute cost for one process.
+
+    In-house cost is SMV times cost per minute at stated efficiency;
+    the vendor wins only below that, after transport both ways.
+    """
+    vendor_rate = Decimal(positive_int(values, "vendor_rate_cents"))
+    smv = positive(values, "smv_minutes")
+    cpm = Decimal(positive_int(values, "cost_cents_per_minute"))
+    efficiency_bp = bp_frac(values, "efficiency_bp")
+    transport = Decimal(i(values, "transport_cents_per_piece"))
+    if not 0 < efficiency_bp <= 1 or transport < 0:
+        raise unusable("out_of_range", "efficiency must be within 1..10000bp")
+    inhouse = smv * cpm / efficiency_bp
+    vendor_total = vendor_rate + transport
+    return {
+        "inhouse_cents_per_piece": v.quantize(inhouse, "0.01"),
+        "vendor_total_cents": ceil(vendor_total),
+        "saving_cents_per_piece": v.quantize(inhouse - vendor_total, "0.01"),
+        "verdict": "subcontract" if vendor_total < inhouse else "keep_inhouse",
+    }
+
+
+def vendor_reject_cost(values: Values) -> dict[str, object]:
+    """Effective vendor cost per accepted piece after rejects.
+
+    Rejected pieces still consumed fabric and handling; spreading the
+    total spend over accepted pieces shows the true rate.
+    """
+    sent = positive_int(values, "sent")
+    rejected = i(values, "rejected")
+    rate = Decimal(positive_int(values, "rate_cents_per_piece"))
+    fabric_cents = Decimal(i(values, "fabric_cents_per_piece"))
+    if not 0 <= rejected < sent or fabric_cents < 0:
+        raise unusable("out_of_range", "rejected must be below sent quantity")
+    accepted = sent - rejected
+    total = Decimal(accepted) * rate + Decimal(rejected) * fabric_cents
+    return {
+        "accepted": accepted,
+        "reject_rate_pct": pct(Decimal(rejected), Decimal(sent)),
+        "total_cents": ceil(total),
+        "effective_cents_per_accepted": v.quantize(total / accepted, "0.01"),
+        "verdict": "acceptable" if rejected * 20 <= sent else "rejects_high",
+    }
+
+
 CASH_CALCS: tuple[Calc, ...] = (
     C(
         "penalty-cap-headroom",
@@ -234,4 +280,15 @@ CASH_CALCS: tuple[Calc, ...] = (
         rebate_tier,
     ),
     C("hedging-cost", "exposure_cents:int forward_premium_bp:bp adverse_move_bp:bp", hedging_cost),
+    C(
+        "subcontract-vs-inhouse",
+        "vendor_rate_cents:int smv_minutes cost_cents_per_minute:int "
+        "efficiency_bp:bp transport_cents_per_piece:int=0",
+        subcontract_vs_inhouse,
+    ),
+    C(
+        "vendor-reject-cost",
+        "sent:int rejected:int rate_cents_per_piece:int fabric_cents_per_piece:int=0",
+        vendor_reject_cost,
+    ),
 )
