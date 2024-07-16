@@ -6,6 +6,7 @@ from stitchledger.cli import Arg, Command, req
 from stitchledger.commands_common import AS_OF, KEY, approve, finance, quality, query, write
 from stitchledger.commands_common import domain_row as row
 from stitchledger.domain_amendments import amendment_impact, apply_amendment, approve_amendment
+from stitchledger.domain_certification import certification_board, renew_certification
 from stitchledger.domain_incentives import (
     approve_payout,
     calculate_payouts,
@@ -230,6 +231,27 @@ def subcontract_commands() -> list[Command]:
     ]
 
 
+def certification_commands() -> list[Command]:
+    return [
+        row(
+            quality,
+            "operator-certification renew",
+            renew_certification,
+            (KEY, req("issued_date"), req("expiry_date")),
+            table="operator_certifications",
+            mutation=True,
+        ),
+        row(
+            quality,
+            "certification board",
+            certification_board,
+            (AS_OF,),
+            unless="covered",
+            mutation=False,
+        ),
+    ]
+
+
 def commercial_commands() -> list[Command]:
     return (
         penalty_commands()
@@ -239,4 +261,5 @@ def commercial_commands() -> list[Command]:
         + quality_econ_commands()
         + amendment_commands()
         + subcontract_commands()
+        + certification_commands()
     )
