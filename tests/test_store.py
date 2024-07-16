@@ -32,6 +32,7 @@ V9_HASH = "dfe986701c55d7ec1abc723f38515385d96a66dc74c83fb062b4aeaf35a2aeb2"
 V10_HASH = "30c9c8b4c29ff3fc9b1c4df1544f061fb6a4d6b8135d37260a18a86e0e98add3"
 V11_HASH = "ae984278a2591cd8c3149fde21758488cccd966365cf590db6ac46f02b79526f"
 V12_HASH = "037d95308f2c42e0dd4c303ca0855acff59906092e9c2354bf914d32d67a02d2"
+V13_HASH = "a2b8b886b867097f539273c7b4e4b6b0c8674b46941702511ae71e0083b7c54a"
 
 
 def test_migration_frozen_and_contiguous() -> None:
@@ -61,7 +62,9 @@ def test_migration_frozen_and_contiguous() -> None:
     assert migration_hash(MIGRATIONS[10][1]) == V11_HASH
     assert len(MIGRATIONS[11][1]) == 3
     assert migration_hash(MIGRATIONS[11][1]) == V12_HASH
-    assert LATEST_VERSION == 12
+    assert len(MIGRATIONS[12][1]) == 3
+    assert migration_hash(MIGRATIONS[12][1]) == V13_HASH
+    assert LATEST_VERSION == 13
 
 
 def test_connect_missing_refused(tmp_path: Path) -> None:
@@ -74,9 +77,9 @@ def test_connect_missing_refused(tmp_path: Path) -> None:
 def test_create_migrate_permissions_and_audit(tmp_path: Path) -> None:
     path = tmp_path / "factory.db"
     with Session.connect(path, create=True) as session:
-        assert session.migrate() == 12
-        assert session.migrate() == 12  # idempotent
-        assert session.schema_version() == 12
+        assert session.migrate() == 13
+        assert session.migrate() == 13  # idempotent
+        assert session.schema_version() == 13
         row_id = session.insert(
             "buyers",
             {"code": "B-1", "name": "Buyer", "created_at": now_iso()},
@@ -199,4 +202,4 @@ def test_upgrade_from_frozen_v1_preserves_rows(tmp_path: Path) -> None:
         rows = session.fetchall("SELECT code, name FROM buyers")
         assert rows == [{"code": "B-9", "name": "Legacy"}]
         assert session.fetchall("SELECT * FROM grade_rules") == []
-        assert session.schema_version() == 12
+        assert session.schema_version() == 13

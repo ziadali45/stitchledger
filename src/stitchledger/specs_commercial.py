@@ -125,4 +125,22 @@ COMMERCIAL_ENTITIES: tuple[Entity, ...] = (
         guarded_fields=("received_qty", "rejected_qty"),
         guarded_transitions=("partially_received", "received", "closed"),
     ),
+    E(
+        "operator-certification",
+        "operator_certifications",
+        "code operator_code "
+        "skill:choice=sewing/overlock/flatlock/quality/cutting/pressing "
+        "level:choice=basic/intermediate/advanced@basic "
+        "issued_date:date expiry_date:date "
+        "status:status=active/expired/revoked",
+        transitions={
+            "active": ("expired", "revoked"),
+            "expired": ("active", "revoked"),
+            "revoked": (),
+        },
+        create_permission="quality",
+        # Expiry is a date fact, not a decision: the board reports it
+        # and renewal is the domain command that reactivates.
+        guarded_transitions=("expired", "active"),
+    ),
 )
