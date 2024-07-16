@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 405
+Leaf commands: 412
 
 ## actor
 
@@ -167,6 +167,10 @@ Leaf commands: 405
   move certificate record to a new status. Permission: quality; mutation.
 - `stitchledger certificate update --key VALUE* --kind VALUE --issuer VALUE --scope VALUE --issued-date VALUE --expiry-date VALUE`
   update certificate record. Permission: quality; mutation.
+## certification
+
+- `stitchledger certification board --as-of VALUE`
+  Certification currency and skill coverage as of a date. Permission: quality.
 ## chemical
 
 - `stitchledger chemical check --substance VALUE* --result VALUE* --unit VALUE`
@@ -527,6 +531,20 @@ Leaf commands: 405
   show one operation record. Permission: read.
 - `stitchledger operation update --key VALUE* --style-id VALUE --seq VALUE --name VALUE --machine VALUE --smv-minutes VALUE --grade VALUE`
   update operation record. Permission: write; mutation.
+## operator-certification
+
+- `stitchledger operator-certification create --code VALUE* --operator-code VALUE* --skill VALUE --level VALUE --issued-date VALUE* --expiry-date VALUE*`
+  create operator-certification record. Permission: quality; mutation.
+- `stitchledger operator-certification list --status VALUE --search VALUE --limit VALUE --offset VALUE`
+  list operator-certification records. Permission: read.
+- `stitchledger operator-certification renew --key VALUE* --issued-date VALUE* --expiry-date VALUE*`
+  Renew a certification into a new validity window. Permission: quality; mutation.
+- `stitchledger operator-certification show --key VALUE*`
+  show one operator-certification record. Permission: read.
+- `stitchledger operator-certification transition --key VALUE* --to VALUE*`
+  move operator-certification record to a new status. Permission: quality; mutation.
+- `stitchledger operator-certification update --key VALUE* --operator-code VALUE --skill VALUE --level VALUE --issued-date VALUE --expiry-date VALUE`
+  update operator-certification record. Permission: quality; mutation.
 ## order-amendment
 
 - `stitchledger order-amendment apply --key VALUE* --as-of VALUE`
