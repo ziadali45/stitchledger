@@ -371,6 +371,54 @@ def certification_coverage(values: Values) -> dict[str, object]:
     }
 
 
+def escape_cost(values: Values) -> dict[str, object]:
+    """Expected cost of defects escaping final inspection to the buyer.
+
+    Escapes are shipped pieces times defect rate times the share
+    inspection misses; each escape is priced at chargeback plus
+    replacement, which is what makes tighter AQL pay.
+    """
+    shipped = positive_int(values, "shipped_pieces")
+    defect_bp = bp_frac(values, "defect_bp")
+    detection_bp = bp_frac(values, "detection_bp")
+    cost_per_escape = Decimal(positive_int(values, "cost_cents_per_escape"))
+    escapes = Decimal(shipped) * defect_bp * (1 - detection_bp)
+    return {
+        "expected_escapes": v.quantize(escapes, "0.01"),
+        "expected_cost_cents": ceil(escapes * cost_per_escape),
+        "escapes_per_thousand": v.quantize(escapes / shipped * 1000, "0.01"),
+        "verdict": "contained" if escapes < 1 else "escape_risk",
+    }
+
+
+def process_drift(values: Values) -> dict[str, object]:
+    """Drift between early and late defect rates in one production run.
+
+    A rising late rate signals tool wear or fatigue before the lot
+    fails; the verdict needs both a relative and absolute move so a
+    tiny base rate cannot alarm on noise.
+    """
+    early_defects = i(values, "early_defects")
+    early_inspected = positive_int(values, "early_inspected")
+    late_defects = i(values, "late_defects")
+    late_inspected = positive_int(values, "late_inspected")
+    if min(early_defects, late_defects) < 0:
+        raise unusable("out_of_range", "defects cannot be negative")
+    if early_defects > early_inspected or late_defects > late_inspected:
+        raise unusable("out_of_range", "defects cannot exceed inspected")
+    early_rate = Decimal(early_defects) / early_inspected * 100
+    late_rate = Decimal(late_defects) / late_inspected * 100
+    drift = late_rate - early_rate
+    relative = v.quantize(drift / early_rate * 100, "0.01") if early_rate else None
+    return {
+        "early_rate_pct": v.quantize(early_rate, "0.01"),
+        "late_rate_pct": v.quantize(late_rate, "0.01"),
+        "drift_points": v.quantize(drift, "0.01"),
+        "relative_drift_pct": relative,
+        "verdict": "drifting" if drift >= 1 and (relative is None or relative >= 50) else "stable",
+    }
+
+
 QUALITY_STATS_CALCS: tuple[Calc, ...] = (
     C("p-chart-limits", "total_inspected:int total_defects:int subgroup_size:int", p_chart_limits),
     C("kappa-agreement", "observed_agreement_bp:bp expected_agreement_bp:bp", kappa_agreement),
@@ -418,5 +466,15 @@ QUALITY_STATS_CALCS: tuple[Calc, ...] = (
         "certification-coverage",
         "operators:int certified_current:int required_bp:bp=8000",
         certification_coverage,
+    ),
+    C(
+        "escape-cost",
+        "shipped_pieces:int defect_bp:bp detection_bp:bp cost_cents_per_escape:int",
+        escape_cost,
+    ),
+    C(
+        "process-drift",
+        "early_defects:int early_inspected:int late_defects:int late_inspected:int",
+        process_drift,
     ),
 )
