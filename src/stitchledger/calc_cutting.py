@@ -502,6 +502,51 @@ def carbon_footprint(values: Values) -> dict[str, object]:
     }
 
 
+def marker_length(values: Values) -> dict[str, object]:
+    """Marker length from garment consumption and fabric width.
+
+    Consumption per garment at a stated marker efficiency converts to
+    marker metres for a lay of known plies; longer markers waste less
+    end loss but need a longer table.
+    """
+    consumption = positive(values, "consumption_m_per_garment")
+    garments_per_lay = positive_int(values, "garments_per_lay")
+    efficiency_bp = bp_frac(values, "marker_efficiency_bp")
+    end_loss_m = d(values, "end_loss_m")
+    if not 0 < efficiency_bp <= 1 or end_loss_m < 0:
+        raise unusable("out_of_range", "efficiency within 1..10000bp, end loss >= 0")
+    net = consumption * garments_per_lay
+    marker = net / efficiency_bp
+    return {
+        "net_fabric_m": v.quantize(net, "0.01"),
+        "marker_length_m": v.quantize(marker, "0.01"),
+        "total_with_end_loss_m": v.quantize(marker + end_loss_m, "0.01"),
+        "end_loss_pct": pct(end_loss_m, marker + end_loss_m),
+        "verdict": "planned",
+    }
+
+
+def bundle_ticket_count(values: Values) -> dict[str, object]:
+    """Bundle tickets needed for a colour/size matrix at a bundle size.
+
+    Tickets are per colour-size cell, so the count rounds up inside
+    every cell; a single division of the order total understates it.
+    """
+    cells = positive_int(values, "colour_size_cells")
+    pieces_per_cell = positive_int(values, "pieces_per_cell")
+    bundle_size = positive_int(values, "bundle_size")
+    per_cell = ceil(Decimal(pieces_per_cell) / bundle_size)
+    tickets = per_cell * cells
+    naive = ceil(Decimal(cells * pieces_per_cell) / bundle_size)
+    return {
+        "tickets_per_cell": per_cell,
+        "total_tickets": tickets,
+        "naive_tickets": naive,
+        "extra_tickets_from_cells": tickets - naive,
+        "verdict": "planned",
+    }
+
+
 CUTTING_CALCS: tuple[Calc, ...] = (
     C("wip-days", "wip_pieces:int daily_output", bundle_wip_days),
     C(
@@ -594,5 +639,16 @@ CUTTING_CALCS: tuple[Calc, ...] = (
         "electricity_kwh grid_kg_co2_per_kwh diesel_litres:decimal=0 "
         "diesel_kg_co2_per_litre:decimal=2.68 garments:int",
         carbon_footprint,
+    ),
+    C(
+        "marker-length",
+        "consumption_m_per_garment garments_per_lay:int marker_efficiency_bp:bp "
+        "end_loss_m:decimal=0.1",
+        marker_length,
+    ),
+    C(
+        "bundle-ticket-count",
+        "colour_size_cells:int pieces_per_cell:int bundle_size:int",
+        bundle_ticket_count,
     ),
 )
