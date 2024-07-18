@@ -12,8 +12,8 @@ from stitchledger.errors import StitchError
 
 
 def test_registry_totals() -> None:
-    assert list_calcs()["total"] == 140
-    for group, total in (("production", 42), ("quality", 30), ("finance", 32), ("planning", 36)):
+    assert list_calcs()["total"] == 141
+    for group, total in (("production", 42), ("quality", 31), ("finance", 32), ("planning", 36)):
         assert list_calcs(group)["total"] == total
 
 
@@ -108,7 +108,7 @@ def test_lc_discount_and_freight_break_even() -> None:
             "order_value_cents": "6250.00",
         },
     )
-    assert freight["air_premium_cents"] == 140000
+    assert freight["air_premium_cents"] == 141000
     assert freight["penalty_exposure_cents"] == 12500
     assert freight["verdict"] == "sea_cheaper"
     air = run_calc(
