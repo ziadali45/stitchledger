@@ -303,6 +303,58 @@ def inventory_turns(values: Values) -> dict[str, object]:
     }
 
 
+def pallet_pattern(values: Values) -> dict[str, object]:
+    """Cartons per pallet layer by footprint, with overhang refused.
+
+    Both orientations are tried and the better fit wins; a carton
+    larger than the pallet in both orientations is refused rather
+    than planned with overhang the carrier will reject.
+    """
+    pallet_l = positive(values, "pallet_length_cm")
+    pallet_w = positive(values, "pallet_width_cm")
+    carton_l = positive(values, "carton_length_cm")
+    carton_w = positive(values, "carton_width_cm")
+    layers = positive_int(values, "layers")
+    straight = floor(pallet_l / carton_l) * floor(pallet_w / carton_w)
+    rotated = floor(pallet_l / carton_w) * floor(pallet_w / carton_l)
+    per_layer = max(straight, rotated)
+    if per_layer == 0:
+        raise unusable("carton_exceeds_pallet", "carton does not fit the pallet")
+    utilisation = Decimal(per_layer) * carton_l * carton_w / (pallet_l * pallet_w) * 100
+    return {
+        "cartons_per_layer": per_layer,
+        "orientation": "straight" if straight >= rotated else "rotated",
+        "cartons_per_pallet": per_layer * layers,
+        "footprint_utilisation_pct": v.quantize(utilisation, "0.01"),
+        "verdict": "planned",
+    }
+
+
+def rollover_cost(values: Values) -> dict[str, object]:
+    """Cost of missing a vessel: storage, rebooking and late penalty.
+
+    Rollover is priced per day until the next sailing plus the
+    contractual penalty the delay triggers, which is the number that
+    justifies air-freighting part of the order instead.
+    """
+    cartons = positive_int(values, "cartons")
+    storage_per_day = Decimal(positive_int(values, "storage_cents_per_carton_day"))
+    days = positive_int(values, "days_to_next_sailing")
+    rebooking = Decimal(i(values, "rebooking_cents"))
+    order_value = Decimal(positive_int(values, "order_value_cents"))
+    penalty_bp = bp_frac(values, "penalty_bp")
+    if rebooking < 0:
+        raise unusable("out_of_range", "rebooking cannot be negative")
+    storage = Decimal(cartons) * storage_per_day * days
+    penalty = order_value * penalty_bp
+    return {
+        "storage_cents": ceil(storage),
+        "penalty_cents": ceil(penalty),
+        "total_rollover_cents": ceil(storage + rebooking + penalty),
+        "verdict": "costed",
+    }
+
+
 FREIGHT_CALCS: tuple[Calc, ...] = (
     C(
         "demurrage-cost",
@@ -350,5 +402,16 @@ FREIGHT_CALCS: tuple[Calc, ...] = (
         "inventory-turns",
         "annual_cogs_cents:int average_inventory_cents:int target_turns",
         inventory_turns,
+    ),
+    C(
+        "pallet-pattern",
+        "pallet_length_cm pallet_width_cm carton_length_cm carton_width_cm layers:int",
+        pallet_pattern,
+    ),
+    C(
+        "rollover-cost",
+        "cartons:int storage_cents_per_carton_day:int days_to_next_sailing:int "
+        "rebooking_cents:int=0 order_value_cents:int penalty_bp:bp=0",
+        rollover_cost,
     ),
 )

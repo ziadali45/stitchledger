@@ -242,6 +242,62 @@ def vendor_reject_cost(values: Values) -> dict[str, object]:
     }
 
 
+def buyer_credit_limit(values: Values) -> dict[str, object]:
+    """Credit limit from buyer payment history and order exposure.
+
+    The limit is the lower of a multiple of average monthly payments
+    and a share of the open order book, reduced when payments run
+    late; one big order cannot inflate its own limit.
+    """
+    avg_monthly = Decimal(positive_int(values, "avg_monthly_paid_cents"))
+    open_orders = Decimal(positive_int(values, "open_order_cents"))
+    late_bp = bp_frac(values, "late_payment_bp")
+    multiple = positive(values, "limit_multiple")
+    history_cap = avg_monthly * multiple
+    book_cap = open_orders / 2
+    base = min(history_cap, book_cap)
+    limit = base * (1 - late_bp)
+    return {
+        "history_cap_cents": ceil(history_cap),
+        "book_cap_cents": ceil(book_cap),
+        "credit_limit_cents": ceil(limit),
+        "binding": "payment_history" if history_cap <= book_cap else "order_book",
+        "verdict": "limit_set",
+    }
+
+
+def profit_sensitivity(values: Values) -> dict[str, object]:
+    """Margin sensitivity to fabric price and efficiency moves.
+
+    Fabric and labour are the two costs that move after quoting; the
+    table states margin under each adverse move alone and combined,
+    so the quote carries its own stress test.
+    """
+    price = Decimal(positive_int(values, "price_cents"))
+    fabric = Decimal(positive_int(values, "fabric_cents"))
+    labour = Decimal(positive_int(values, "labour_cents"))
+    other = Decimal(i(values, "other_cents"))
+    fabric_rise_bp = bp_frac(values, "fabric_rise_bp")
+    efficiency_drop_bp = bp_frac(values, "efficiency_drop_bp")
+    if other < 0 or efficiency_drop_bp >= 1:
+        raise unusable("out_of_range", "other cost >= 0, efficiency drop < 10000bp")
+    base_cost = fabric + labour + other
+    fabric_cost = fabric * (1 + fabric_rise_bp) + labour + other
+    labour_cost = fabric + labour / (1 - efficiency_drop_bp) + other
+    combined = fabric * (1 + fabric_rise_bp) + labour / (1 - efficiency_drop_bp) + other
+
+    def margin_pct(cost: Decimal) -> Decimal:
+        return v.quantize((price - cost) / price * 100, "0.01")
+
+    return {
+        "base_margin_pct": margin_pct(base_cost),
+        "fabric_rise_margin_pct": margin_pct(fabric_cost),
+        "efficiency_drop_margin_pct": margin_pct(labour_cost),
+        "combined_margin_pct": margin_pct(combined),
+        "verdict": "resilient" if combined < price else "loss_under_stress",
+    }
+
+
 CASH_CALCS: tuple[Calc, ...] = (
     C(
         "penalty-cap-headroom",
@@ -290,5 +346,17 @@ CASH_CALCS: tuple[Calc, ...] = (
         "vendor-reject-cost",
         "sent:int rejected:int rate_cents_per_piece:int fabric_cents_per_piece:int=0",
         vendor_reject_cost,
+    ),
+    C(
+        "buyer-credit-limit",
+        "avg_monthly_paid_cents:int open_order_cents:int late_payment_bp:bp "
+        "limit_multiple:decimal=2",
+        buyer_credit_limit,
+    ),
+    C(
+        "profit-sensitivity",
+        "price_cents:int fabric_cents:int labour_cents:int other_cents:int=0 "
+        "fabric_rise_bp:bp efficiency_drop_bp:bp",
+        profit_sensitivity,
     ),
 )
