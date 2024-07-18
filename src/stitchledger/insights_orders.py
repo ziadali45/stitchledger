@@ -237,4 +237,20 @@ ORDERS_REPORTS: tuple[Report, ...] = (
         " FROM wash_batches b JOIN wash_recipes r ON r.id = b.recipe_id"
         " GROUP BY r.process ORDER BY r.process LIMIT :limit",
     ),
+    R(
+        "certifications-expiring",
+        "Active certifications by expiry date",
+        "SELECT code, operator_code, skill, level, expiry_date,"
+        " CAST(julianday(expiry_date) - julianday(:as_of) AS INTEGER) AS days_left"
+        " FROM operator_certifications WHERE status = 'active'"
+        " ORDER BY expiry_date LIMIT :limit",
+    ),
+    R(
+        "certifications-by-skill",
+        "Certifications by skill and level",
+        "SELECT skill, level, COUNT(*) AS certifications,"
+        " COUNT(DISTINCT operator_code) AS operators"
+        " FROM operator_certifications WHERE status = 'active'"
+        " GROUP BY skill, level ORDER BY skill, level LIMIT :limit",
+    ),
 )

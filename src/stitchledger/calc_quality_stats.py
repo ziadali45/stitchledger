@@ -339,6 +339,27 @@ def measurement_bias(values: Values) -> dict[str, object]:
     }
 
 
+def certification_coverage(values: Values) -> dict[str, object]:
+    """Certified share of a skill pool against a buyer requirement.
+
+    Coverage counts current certificates only; the shortfall is the
+    number of operators to certify before the audit, not a percentage
+    to argue about.
+    """
+    operators = positive_int(values, "operators")
+    certified = i(values, "certified_current")
+    required_bp = bp_frac(values, "required_bp")
+    if not 0 <= certified <= operators:
+        raise unusable("out_of_range", "certified cannot exceed operators")
+    required = ceil(Decimal(operators) * required_bp)
+    return {
+        "coverage_pct": pct(Decimal(certified), Decimal(operators)),
+        "required_certified": required,
+        "shortfall": max(required - certified, 0),
+        "verdict": "covered" if certified >= required else "certify_more",
+    }
+
+
 QUALITY_STATS_CALCS: tuple[Calc, ...] = (
     C("p-chart-limits", "total_inspected:int total_defects:int subgroup_size:int", p_chart_limits),
     C("kappa-agreement", "observed_agreement_bp:bp expected_agreement_bp:bp", kappa_agreement),
@@ -382,4 +403,9 @@ QUALITY_STATS_CALCS: tuple[Calc, ...] = (
         cusum_signal,
     ),
     C("measurement-bias", "reference_value mean_reading range_reading tolerance", measurement_bias),
+    C(
+        "certification-coverage",
+        "operators:int certified_current:int required_bp:bp=8000",
+        certification_coverage,
+    ),
 )
