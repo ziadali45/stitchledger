@@ -62,3 +62,14 @@ Decimal columns (`smv_minutes`, `length_m`, `metres`, `consumption`,
 `gross_weight_kg`) are TEXT. Status fields carry declared transition
 maps; generic update cannot change code or status. Reference fields
 accept a numeric id or business code and resolve inside the transaction.
+
+Entity, calculator and report declarations are compact rows parsed by
+one grammar each (`spec_types.Field.parse`, the engine parameter
+grammar, declared SQL report rows): adding an entity or calculator is
+adding a row, and the registry refuses duplicate names at import.
+Domain-owned fields and transitions are declared guarded on the
+entity; generic create/update/transition never offers them, and the
+domain command that owns them re-checks its invariant inside the
+write transaction (amendment floors, receipt totals, reading order).
+Migrations are append-only frozen DDL, hash-pinned in tests; specs
+never generate DDL.

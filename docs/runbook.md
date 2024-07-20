@@ -25,6 +25,15 @@ stitchledger --db factory.db fabric inventory-value --actor amina
 stitchledger --db factory.db fabric supplier-board --actor amina
 ```
 
+Weekly boards worth a standing slot: `schedule board` for cutoff risk,
+`penalty exposure` for late-order accrual, `sample ageing` for buyer
+approvals waiting, `machine board` for preventive maintenance due,
+`certification board` for expiring operator certificates,
+`subcontract board` for vendor pieces outstanding, `energy board
+--period YYYY-MM` for utility cost per produced piece, and `fabric
+ageing` for stock value sitting over 180 days. Each exits 1 while it
+has something to report, so cron can alert on the exit code alone.
+
 ## Backup and restore
 
 ```bash
