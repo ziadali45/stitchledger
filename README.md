@@ -70,13 +70,38 @@ refused reservation or an AQL rejection), `2` unusable input or environment.
   Shade-lot continuity risk flags lots too small or too old for
   the next lay; a tech-pack check names missing BOM, bulletin,
   grading or target-cost gaps before cutting starts.
+- **Scheduling and penalties** — shipment bookings with cutoff/ETD/ETA
+  discipline, a late-risk board over open orders, freight-quote comparison
+  against the ship date, weekly late-penalty accrual capped by contract,
+  debit notes settled against accrued weeks, and order amendments
+  (quantity, price, ship date) proposed, approved and applied with
+  produced-piece and invoiced-price floors.
+- **Samples and labels** — proto/fit/PP/size-set/shipment sample stages
+  with stage-order prerequisites, fit comments blocking approval while
+  critical ones are open, an approval gate that can hold cutting, GS1
+  barcode registration with check-digit validation, and label serial
+  allocation with overlap refusal and gap audit.
+- **Washing and incentives** — wash recipes with liquor, chemical and
+  heat arithmetic, batch shrinkage verdicts against recipe target,
+  operator incentive schemes gated by efficiency and DHU with capped
+  payouts, attendance impact priced in lost pieces, skill-matrix
+  single-cover risk, training plans and operator certifications with
+  expiry boards.
+- **Factory services** — machine maintenance jobs with MTBF/MTTR and
+  preventive-due boards, utility meters whose consumption and cost are
+  derived from successive readings (rollbacks refused), energy cost per
+  produced piece, subcontract orders tracked piece by piece with
+  payable on accepted quantity, order margin and buyer profitability,
+  cost-of-quality, fabric ageing value at risk and trim cover.
 - **Shipment paper** — packing-list linking, a documents check naming
   every missing piece (cartons, final audit, invoice, LC claim,
   tracking), buyer concentration over the open order book, cash
   forecasting by week, and audited CSV export of any insight report.
   Cross-entity `search` finds records by code or name; validated
   settings (four-point limit, default AQL, overhead, certificate
-  warning window) are wired into the commands that use them.
+  warning window, penalty cap, PP-approval gate) are wired into the
+  commands that use them. The declared surface is 412 leaf commands
+  over 52 entities, 149 calculators and 98 insight reports.
 
 ## Health checks and observability
 
