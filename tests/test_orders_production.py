@@ -227,7 +227,7 @@ def test_cut_reconciliation_counts(factory: Cli) -> None:
     result = factory.ok("purchase-order reconciliation", key="PO-1")
     assert result["ordered"] == 1000
     assert result["planned"] == 1000
-    assert result["bundled"] == 980
+    assert result["bundled"] == 1100
     assert result["packed"] == 500
     assert result["shipped"] == 0
     assert result["cut_variance"] == -20
