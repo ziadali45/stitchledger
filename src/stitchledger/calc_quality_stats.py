@@ -419,6 +419,26 @@ def process_drift(values: Values) -> dict[str, object]:
     }
 
 
+def inspection_throughput(values: Values) -> dict[str, object]:
+    """Inspectors needed for a lot at a stated inspection rate.
+
+    AQL sample size divided by pieces per inspector-hour gives the
+    crew for the available window; understaffing final inspection is
+    how lots ship unexamined.
+    """
+    sample = positive_int(values, "sample_size")
+    rate = positive(values, "pieces_per_hour")
+    window_hours = positive(values, "window_hours")
+    inspector_hours = Decimal(sample) / rate
+    inspectors = ceil(inspector_hours / window_hours)
+    return {
+        "inspector_hours": v.quantize(inspector_hours, "0.01"),
+        "inspectors_needed": inspectors,
+        "utilisation_pct": pct(inspector_hours, Decimal(inspectors) * window_hours),
+        "verdict": "staffed",
+    }
+
+
 QUALITY_STATS_CALCS: tuple[Calc, ...] = (
     C("p-chart-limits", "total_inspected:int total_defects:int subgroup_size:int", p_chart_limits),
     C("kappa-agreement", "observed_agreement_bp:bp expected_agreement_bp:bp", kappa_agreement),
@@ -476,5 +496,10 @@ QUALITY_STATS_CALCS: tuple[Calc, ...] = (
         "process-drift",
         "early_defects:int early_inspected:int late_defects:int late_inspected:int",
         process_drift,
+    ),
+    C(
+        "inspection-throughput",
+        "sample_size:int pieces_per_hour window_hours",
+        inspection_throughput,
     ),
 )

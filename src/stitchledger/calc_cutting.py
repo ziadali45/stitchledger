@@ -281,6 +281,30 @@ def bundle_ticket_count(values: Values) -> dict[str, object]:
     }
 
 
+def fabric_roll_yield(values: Values) -> dict[str, object]:
+    """Garments yielded by one fabric roll after defects and remnants.
+
+    Inspected metres lose the defective share and the end remnant
+    before a single garment is cut; yield per roll is what fabric
+    ordering should divide by, not nominal roll length.
+    """
+    roll_m = positive(values, "roll_length_m")
+    defect_bp = bp_frac(values, "defect_bp")
+    remnant_m = d(values, "remnant_m")
+    consumption = positive(values, "consumption_m_per_garment")
+    if remnant_m < 0 or remnant_m >= roll_m:
+        raise unusable("out_of_range", "remnant must be below roll length")
+    usable = roll_m * (1 - defect_bp) - remnant_m
+    if usable <= 0:
+        raise unusable("out_of_range", "defects and remnant consume the roll")
+    return {
+        "usable_m": v.quantize(usable, "0.01"),
+        "garments": floor(usable / consumption),
+        "yield_pct": pct(usable, roll_m),
+        "verdict": "yielded",
+    }
+
+
 CUTTING_CALCS: tuple[Calc, ...] = (
     C("wip-days", "wip_pieces:int daily_output", bundle_wip_days),
     C(
@@ -338,5 +362,10 @@ CUTTING_CALCS: tuple[Calc, ...] = (
         "bundle-ticket-count",
         "colour_size_cells:int pieces_per_cell:int bundle_size:int",
         bundle_ticket_count,
+    ),
+    C(
+        "fabric-roll-yield",
+        "roll_length_m defect_bp:bp remnant_m:decimal=0 consumption_m_per_garment",
+        fabric_roll_yield,
     ),
 )

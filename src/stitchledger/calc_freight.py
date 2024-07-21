@@ -355,6 +355,49 @@ def rollover_cost(values: Values) -> dict[str, object]:
     }
 
 
+def shipment_window(values: Values) -> dict[str, object]:
+    """Earliest and latest ship dates inside a buyer delivery window.
+
+    Transit variability eats the window from both ends: ship too
+    early and goods wait at destination, too late and the window
+    closes before arrival.
+    """
+    window_start = i(values, "window_start_day")
+    window_end = i(values, "window_end_day")
+    transit_min = positive_int(values, "transit_min_days")
+    transit_max = positive_int(values, "transit_max_days")
+    if window_end < window_start or transit_max < transit_min:
+        raise unusable("out_of_range", "window and transit ranges must be ordered")
+    earliest_ship = window_start - transit_min
+    latest_ship = window_end - transit_max
+    return {
+        "earliest_ship_day": earliest_ship,
+        "latest_ship_day": latest_ship,
+        "ship_window_days": latest_ship - earliest_ship,
+        "verdict": "feasible" if latest_ship >= earliest_ship else "infeasible",
+    }
+
+
+def material_lead_risk(values: Values) -> dict[str, object]:
+    """Probability-weighted delay from material lead-time variability.
+
+    Expected delay is late probability times late days; the buffer
+    that covers it is stated against the TNA slack actually held.
+    """
+    late_bp = bp_frac(values, "late_probability_bp")
+    late_days = positive(values, "late_days")
+    slack_days = d(values, "slack_days")
+    if slack_days < 0:
+        raise unusable("out_of_range", "slack cannot be negative")
+    expected = late_bp * late_days
+    return {
+        "expected_delay_days": v.quantize(expected, "0.01"),
+        "slack_days": v.quantize(slack_days, "0.01"),
+        "buffer_shortfall_days": v.quantize(max(expected - slack_days, Decimal(0)), "0.01"),
+        "verdict": "covered" if slack_days >= expected else "exposed",
+    }
+
+
 FREIGHT_CALCS: tuple[Calc, ...] = (
     C(
         "demurrage-cost",
@@ -414,4 +457,10 @@ FREIGHT_CALCS: tuple[Calc, ...] = (
         "rebooking_cents:int=0 order_value_cents:int penalty_bp:bp=0",
         rollover_cost,
     ),
+    C(
+        "shipment-window",
+        "window_start_day:int window_end_day:int transit_min_days:int transit_max_days:int",
+        shipment_window,
+    ),
+    C("material-lead-risk", "late_probability_bp:bp late_days slack_days", material_lead_risk),
 )
