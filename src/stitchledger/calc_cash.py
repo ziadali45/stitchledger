@@ -298,6 +298,47 @@ def profit_sensitivity(values: Values) -> dict[str, object]:
     }
 
 
+def contribution_per_minute(values: Values) -> dict[str, object]:
+    """Contribution per SMV minute: which orders deserve line time.
+
+    Margin per garment misleads when SMV differs; contribution per
+    standard minute ranks orders by what a scarce line minute earns.
+    """
+    price = Decimal(positive_int(values, "price_cents"))
+    variable = Decimal(positive_int(values, "variable_cost_cents"))
+    smv = positive(values, "smv_minutes")
+    fixed_per_day = Decimal(i(values, "fixed_cost_cents_per_day"))
+    if fixed_per_day < 0:
+        raise unusable("out_of_range", "fixed cost cannot be negative")
+    contribution = price - variable
+    per_minute = contribution / smv
+    break_even_minutes = ceil(fixed_per_day / per_minute) if per_minute > 0 else None
+    return {
+        "contribution_cents": ceil(contribution),
+        "contribution_per_minute_cents": v.quantize(per_minute, "0.01"),
+        "break_even_minutes_per_day": break_even_minutes,
+        "verdict": "contributing" if contribution > 0 else "loss_making",
+    }
+
+
+def margin_of_safety(values: Values) -> dict[str, object]:
+    """How far sales can fall before the factory breaks even.
+
+    Margin of safety in pieces and percent turns break-even from a
+    point into a buffer merchandising can watch order by order.
+    """
+    actual = positive_int(values, "actual_pieces")
+    break_even = positive_int(values, "break_even_pieces")
+    price = Decimal(positive_int(values, "price_cents"))
+    buffer = actual - break_even
+    return {
+        "buffer_pieces": buffer,
+        "buffer_pct": pct(Decimal(buffer), Decimal(actual)),
+        "buffer_revenue_cents": ceil(Decimal(buffer) * price),
+        "verdict": "safe" if buffer > 0 else "below_break_even",
+    }
+
+
 CASH_CALCS: tuple[Calc, ...] = (
     C(
         "penalty-cap-headroom",
@@ -358,5 +399,15 @@ CASH_CALCS: tuple[Calc, ...] = (
         "price_cents:int fabric_cents:int labour_cents:int other_cents:int=0 "
         "fabric_rise_bp:bp efficiency_drop_bp:bp",
         profit_sensitivity,
+    ),
+    C(
+        "contribution-per-minute",
+        "price_cents:int variable_cost_cents:int smv_minutes fixed_cost_cents_per_day:int=0",
+        contribution_per_minute,
+    ),
+    C(
+        "margin-of-safety",
+        "actual_pieces:int break_even_pieces:int price_cents:int",
+        margin_of_safety,
     ),
 )
