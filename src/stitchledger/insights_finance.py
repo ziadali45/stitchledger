@@ -282,4 +282,41 @@ FINANCE_REPORTS: tuple[Report, ...] = (
         " WHERE s.status IN ('sent','partially_received')"
         " ORDER BY s.due_date LIMIT :limit",
     ),
+    R(
+        "maintenance-cost-by-kind",
+        "Maintenance downtime and cost by job kind",
+        "SELECT kind, COUNT(*) AS jobs_done,"
+        " SUM(downtime_minutes) AS downtime_minutes,"
+        " SUM(cost_cents) AS cost_cents,"
+        " ROUND(AVG(downtime_minutes), 1) AS avg_downtime"
+        " FROM maintenance_jobs WHERE status = 'done'"
+        " GROUP BY kind ORDER BY cost_cents DESC LIMIT :limit",
+    ),
+    R(
+        "energy-by-month",
+        "Utility consumption and cost by month and kind",
+        "SELECT substr(r.reading_date, 1, 7) AS month, m.kind,"
+        " SUM(CAST(r.consumption AS REAL)) AS consumption,"
+        " SUM(r.cost_cents) AS cost_cents"
+        " FROM meter_readings r JOIN utility_meters m ON m.id = r.meter_id"
+        " WHERE r.status = 'recorded' GROUP BY month, m.kind"
+        " ORDER BY month, m.kind LIMIT :limit",
+    ),
+    R(
+        "subcontract-by-process",
+        "Subcontract volume and reject rate by process",
+        "SELECT process, COUNT(*) AS orders, SUM(quantity) AS sent,"
+        " SUM(received_qty) AS received, SUM(rejected_qty) AS rejected,"
+        " SUM(received_qty * rate_cents_per_piece) AS payable_cents"
+        " FROM subcontract_orders WHERE status != 'cancelled'"
+        " GROUP BY process ORDER BY payable_cents DESC LIMIT :limit",
+    ),
+    R(
+        "incentives-by-period",
+        "Incentive payouts by period",
+        "SELECT period, COUNT(*) AS payouts, SUM(pieces) AS pieces,"
+        " SUM(amount_cents) AS amount_cents,"
+        " SUM(CASE WHEN amount_cents = 0 THEN 1 ELSE 0 END) AS zero_payouts"
+        " FROM incentive_payouts GROUP BY period ORDER BY period LIMIT :limit",
+    ),
 )

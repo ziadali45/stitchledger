@@ -253,4 +253,33 @@ ORDERS_REPORTS: tuple[Report, ...] = (
         " FROM operator_certifications WHERE status = 'active'"
         " GROUP BY skill, level ORDER BY skill, level LIMIT :limit",
     ),
+    R(
+        "amendments-by-kind",
+        "Order amendments by kind and status",
+        "SELECT kind, status, COUNT(*) AS amendments FROM order_amendments"
+        " GROUP BY kind, status ORDER BY kind, status LIMIT :limit",
+    ),
+    R(
+        "bookings-by-status",
+        "Shipment bookings by status and method",
+        "SELECT status, method, COUNT(*) AS bookings FROM shipment_bookings"
+        " GROUP BY status, method ORDER BY status, method LIMIT :limit",
+    ),
+    R(
+        "fit-comments-by-area",
+        "Fit comments by garment area and severity",
+        "SELECT area, severity, COUNT(*) AS comments,"
+        " SUM(CASE WHEN status != 'verified' THEN 1 ELSE 0 END) AS unverified"
+        " FROM fit_comments GROUP BY area, severity"
+        " ORDER BY unverified DESC, area LIMIT :limit",
+    ),
+    R(
+        "machines-by-kind",
+        "Active machines by kind and line",
+        "SELECT m.kind, COALESCE(l.code, 'unassigned') AS line,"
+        " COUNT(*) AS machines FROM machines m"
+        " LEFT JOIN sewing_lines l ON l.id = m.line_id"
+        " WHERE m.status = 'active' GROUP BY m.kind, line"
+        " ORDER BY m.kind, line LIMIT :limit",
+    ),
 )

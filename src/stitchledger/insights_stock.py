@@ -345,4 +345,37 @@ STOCK_REPORTS: tuple[Report, ...] = (
         " WHERE m.status = 'active' GROUP BY m.code, m.kind"
         " ORDER BY days_since DESC LIMIT :limit",
     ),
+    R(
+        "wash-by-result",
+        "Wash batches by result and process",
+        "SELECT r.process, b.status, COALESCE(NULLIF(b.result, ''), 'pending')"
+        " AS result, COUNT(*) AS batches, SUM(b.quantity) AS pieces"
+        " FROM wash_batches b JOIN wash_recipes r ON r.id = b.recipe_id"
+        " GROUP BY r.process, b.status, result"
+        " ORDER BY r.process, b.status LIMIT :limit",
+    ),
+    R(
+        "labels-by-status",
+        "Label batches and serials by status",
+        "SELECT status, kind, COUNT(*) AS batches, SUM(label_count) AS labels"
+        " FROM label_batches GROUP BY status, kind"
+        " ORDER BY status, kind LIMIT :limit",
+    ),
+    R(
+        "samples-by-decision",
+        "Samples by stage and decision status",
+        "SELECT kind, status, COUNT(*) AS samples,"
+        " ROUND(AVG(round_no), 2) AS avg_rounds FROM samples"
+        " GROUP BY kind, status ORDER BY kind, status LIMIT :limit",
+    ),
+    R(
+        "certifications-by-level",
+        "Active certifications by level and expiry horizon",
+        "SELECT level, COUNT(*) AS certifications,"
+        " SUM(CASE WHEN expiry_date < :as_of THEN 1 ELSE 0 END) AS expired,"
+        " SUM(CASE WHEN expiry_date >= :as_of"
+        " AND expiry_date <= date(:as_of, '+30 days') THEN 1 ELSE 0 END)"
+        " AS expiring_soon FROM operator_certifications"
+        " WHERE status = 'active' GROUP BY level ORDER BY level LIMIT :limit",
+    ),
 )
