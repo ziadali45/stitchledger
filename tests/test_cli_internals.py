@@ -114,7 +114,7 @@ def test_command_table_invariants() -> None:
 def test_dispatch_exit_code_contract(cli: Cli) -> None:
     code, payload, _ = cli.run("version", actor=None)
     assert code == 0
-    assert payload["version"] == "0.2.0"
+    assert payload["version"] == "0.3.0"
     code, _, _ = cli.run("definitely-not-a-command", actor=None)
     assert code == 2
     code, payload, _ = cli.run("buyer show", key="GHOST")
