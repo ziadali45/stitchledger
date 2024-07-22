@@ -23,7 +23,7 @@ pieces; operator certifications with expiry boards. Calculator,
 report, command-row and field-spec declarations were consolidated
 (compact parameter and field grammars, family splits at domain seams)
 so new areas cost declaration rows on shared skeletons. The surface is
-412 leaf commands over 52 entities, 149 declared calculators and 98
+412 leaf commands over 52 entities, 155 declared calculators and 110
 insight reports; schema migrations run to v13 with frozen,
 hash-pinned DDL.
 
