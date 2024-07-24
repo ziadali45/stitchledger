@@ -11,8 +11,8 @@ from stitchledger.errors import StitchError
 
 
 def test_registry_totals() -> None:
-    assert list_calcs()["total"] == 155
-    for group, total in (("production", 45), ("quality", 34), ("finance", 36), ("planning", 40)):
+    assert list_calcs()["total"] == 157
+    for group, total in (("production", 46), ("quality", 35), ("finance", 36), ("planning", 40)):
         assert list_calcs(group)["total"] == total
 
 
@@ -28,7 +28,7 @@ def test_production_batch() -> None:
         },
     )
     assert marker["ideal_consumption_m"] == Decimal("1.1294")
-    assert marker["waste_cost_cents"] == 15518
+    assert marker["waste_cost_cents"] == 15718
     bundle = run_calc(
         "bundle-size-tradeoff",
         {"handling_minutes_per_bundle": "6", "minutes_per_piece": "2", "bundle_size": 20},

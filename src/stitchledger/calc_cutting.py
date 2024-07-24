@@ -305,6 +305,31 @@ def fabric_roll_yield(values: Values) -> dict[str, object]:
     }
 
 
+def operator_rotation(values: Values) -> dict[str, object]:
+    """Rotation interval so no operator holds a bottleneck all shift.
+
+    Fatigue defects rise with continuous time on one operation; the
+    plan splits the shift into rotations at a stated maximum stretch
+    and counts handovers, which themselves cost minutes.
+    """
+    shift_minutes = positive_int(values, "shift_minutes")
+    max_stretch = positive_int(values, "max_stretch_minutes")
+    handover = d(values, "handover_minutes")
+    operators = positive_int(values, "operators")
+    if handover < 0 or max_stretch > shift_minutes:
+        raise unusable("out_of_range", "stretch must fit the shift, handover >= 0")
+    rotations = ceil(Decimal(shift_minutes) / max_stretch)
+    stretch = Decimal(shift_minutes) / rotations
+    lost = Decimal(rotations - 1) * handover * operators
+    return {
+        "rotations_per_operator": rotations,
+        "stretch_minutes": v.quantize(stretch, "0.01"),
+        "handover_minutes_total": v.quantize(lost, "0.01"),
+        "productive_minutes": v.quantize(Decimal(shift_minutes * operators) - lost, "0.01"),
+        "verdict": "planned",
+    }
+
+
 CUTTING_CALCS: tuple[Calc, ...] = (
     C("wip-days", "wip_pieces:int daily_output", bundle_wip_days),
     C(
@@ -367,5 +392,10 @@ CUTTING_CALCS: tuple[Calc, ...] = (
         "fabric-roll-yield",
         "roll_length_m defect_bp:bp remnant_m:decimal=0 consumption_m_per_garment",
         fabric_roll_yield,
+    ),
+    C(
+        "operator-rotation",
+        "shift_minutes:int max_stretch_minutes:int handover_minutes:decimal=2 operators:int",
+        operator_rotation,
     ),
 )
