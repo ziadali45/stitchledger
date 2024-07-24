@@ -8,8 +8,8 @@ from stitchledger.engine import list_calcs, run_calc
 
 
 def test_registry_totals() -> None:
-    assert list_calcs()["total"] == 155
-    for group, total in (("production", 45), ("quality", 34), ("finance", 36), ("planning", 40)):
+    assert list_calcs()["total"] == 157
+    for group, total in (("production", 46), ("quality", 35), ("finance", 36), ("planning", 40)):
         assert list_calcs(group)["total"] == total
 
 

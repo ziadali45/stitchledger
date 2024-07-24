@@ -198,6 +198,30 @@ def process_drift(values: Values) -> dict[str, object]:
     }
 
 
+def defect_clustering(values: Values) -> dict[str, object]:
+    """Whether defects cluster in a few bundles or spread evenly.
+
+    Clustered defects point at one operator, machine or fabric lot;
+    the share in the worst bundles against their piece share is the
+    signal, stated as a concentration ratio.
+    """
+    total_defects = positive_int(values, "total_defects")
+    worst_defects = i(values, "worst_bundle_defects")
+    worst_pieces = positive_int(values, "worst_bundle_pieces")
+    total_pieces = positive_int(values, "total_pieces")
+    if not 0 <= worst_defects <= total_defects or worst_pieces > total_pieces:
+        raise unusable("out_of_range", "worst bundle cannot exceed totals")
+    defect_share = Decimal(worst_defects) / total_defects
+    piece_share = Decimal(worst_pieces) / total_pieces
+    ratio = defect_share / piece_share if piece_share else Decimal(0)
+    return {
+        "defect_share_pct": pct(Decimal(worst_defects), Decimal(total_defects)),
+        "piece_share_pct": pct(Decimal(worst_pieces), Decimal(total_pieces)),
+        "concentration_ratio": v.quantize(ratio, "0.01"),
+        "verdict": "clustered" if ratio >= 2 else "spread",
+    }
+
+
 SPC_CALCS: tuple[Calc, ...] = (
     C("np-chart-limits", "subgroup_size:int total_defectives:int subgroups:int", np_chart_limits),
     C("u-chart-limits", "total_defects:int total_units:int sample_units:int", u_chart_limits),
@@ -226,5 +250,10 @@ SPC_CALCS: tuple[Calc, ...] = (
         "inspection-throughput",
         "sample_size:int pieces_per_hour window_hours",
         inspection_throughput,
+    ),
+    C(
+        "defect-clustering",
+        "total_defects:int worst_bundle_defects:int worst_bundle_pieces:int total_pieces:int",
+        defect_clustering,
     ),
 )
