@@ -90,3 +90,26 @@ def test_window_and_lead_risk() -> None:
     assert risk["expected_delay_days"] == Decimal("3.00")
     assert risk["buffer_shortfall_days"] == Decimal("1.00")
     assert risk["verdict"] == "exposed"
+
+
+def test_rotation_and_clustering() -> None:
+    rotation = run_calc(
+        "operator-rotation", {"shift_minutes": 480, "max_stretch_minutes": 120, "operators": 25}
+    )
+    assert rotation["rotations_per_operator"] == 4
+    assert rotation["stretch_minutes"] == Decimal("120.00")
+    assert rotation["handover_minutes_total"] == Decimal("150.00")
+    assert rotation["productive_minutes"] == Decimal("11850.00")
+    clustering = run_calc(
+        "defect-clustering",
+        {
+            "total_defects": 100,
+            "worst_bundle_defects": 40,
+            "worst_bundle_pieces": 500,
+            "total_pieces": 10000,
+        },
+    )
+    assert clustering["defect_share_pct"] == Decimal("40.00")
+    assert clustering["piece_share_pct"] == Decimal("5.00")
+    assert clustering["concentration_ratio"] == Decimal("8.00")
+    assert clustering["verdict"] == "clustered"
