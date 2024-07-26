@@ -16,7 +16,7 @@ from stitchledger import validate as v
 from stitchledger.domain_incentives import validate_period
 from stitchledger.records import get_record
 from stitchledger.specs import entity
-from stitchledger.store import Session, row_int
+from stitchledger.store import Session, require_row, row_int
 
 TRAINING_GAIN_BP_PER_SESSION = 500
 
@@ -37,7 +37,7 @@ def attendance_impact(session: Session, line_id: int, *, period: str) -> dict[st
         " FROM production_entries WHERE line_id = ? AND substr(entry_date, 1, 7) = ?",
         (line_id, period),
     )
-    assert row is not None
+    row = require_row(row, "aggregate")
     entry_hours = row_int(row, "entry_hours")
     present_hours = row_int(row, "present_hours")
     produced = row_int(row, "produced")

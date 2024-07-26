@@ -39,6 +39,18 @@ def check_table(table: str) -> str:
 Row = dict[str, object]
 
 
+def require_row(row: Row | None, what: str) -> Row:
+    """Narrow an aggregate fetchone that must return exactly one row.
+
+    Aggregate queries without GROUP BY always return a row; if one
+    does not, the database is inconsistent and the failure is typed
+    (exit 2) instead of an assert that vanishes under ``python -O``.
+    """
+    if row is None:
+        raise unusable("internal_error", f"expected one {what} row, found none")
+    return row
+
+
 def row_int(row: Row, key: str) -> int:
     """Typed integer column access; a wrong stored type fails loudly."""
     value = row[key]
