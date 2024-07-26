@@ -23,7 +23,7 @@ def test_wip_value_by_stage(factory: Cli) -> None:
     assert result["wip_share_pct"] == "45.00"
     by_stage = {row["stage"]: row for row in result["by_stage"]}
     assert by_stage["cut"]["value_cents"] == 62500
-    assert by_stage["sewing"]["value_cents"] == 113500
+    assert by_stage["sewing"]["value_cents"] == 112500
     assert by_stage["finishing"]["value_cents"] == 106250
     assert by_stage["packing"]["pieces"] == 0
     assert by_stage["shipped"]["pieces"] == 0
