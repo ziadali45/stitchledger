@@ -17,6 +17,8 @@ NEW_REPORTS = [
     "labels-by-status",
     "samples-by-decision",
     "certifications-by-level",
+    "amendments-open",
+    "maintenance-overdue",
 ]
 
 
@@ -102,3 +104,25 @@ def test_seeded_service_reports(factory: Cli) -> None:
     assert rows[0]["level"] == "advanced"
     assert rows[0]["expiring_soon"] == 1
     assert rows[0]["expired"] == 0
+
+
+def test_open_amendment_and_overdue_reports(factory: Cli) -> None:
+    factory.ok(
+        "order-amendment create", code="AMD-9", po_id="PO-1", kind="price", new_price_cents="6.50"
+    )
+    rows = report(factory, "amendments-open")["rows"]
+    assert rows[0]["code"] == "AMD-9"
+    assert rows[0]["new_price_cents"] == 650
+    factory.ok(
+        "machine create", code="M-9", name="Press", kind="pressing", installed_date="2026-01-01"
+    )
+    factory.ok(
+        "maintenance-job create",
+        code="JOB-9",
+        machine_id="M-9",
+        kind="inspection",
+        scheduled_date="2026-03-01",
+    )
+    rows = report(factory, "maintenance-overdue")["rows"]
+    assert rows[0]["code"] == "JOB-9"
+    assert rows[0]["days_overdue"] == 19
