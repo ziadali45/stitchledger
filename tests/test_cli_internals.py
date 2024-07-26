@@ -101,13 +101,14 @@ def test_command_table_invariants() -> None:
     for command in commands:
         by_permission[command.permission] = by_permission.get(command.permission, 0) + 1
     assert by_permission == {
-        "read": 134,
-        "write": 32,
-        "production": 22,
-        "quality": 28,
+        "read": 191,
+        "write": 53,
+        "production": 52,
+        "quality": 41,
         "fabric": 20,
         "admin": 11,
-        "finance": 15,
+        "finance": 41,
+        "approve": 3,
     }
 
 

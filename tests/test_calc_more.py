@@ -103,7 +103,7 @@ def test_registry_grew_to_94() -> None:
     groups: dict[str, int] = {}
     for calc in calcs.values():
         groups[calc.group] = groups.get(calc.group, 0) + 1
-    assert groups == {"production": 26, "quality": 22, "finance": 22, "planning": 24}
+    assert groups == {"production": 46, "quality": 35, "finance": 36, "planning": 40}
 
 
 @pytest.mark.parametrize(

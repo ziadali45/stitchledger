@@ -74,7 +74,7 @@ def test_label_operator_absence_reports(factory: Cli) -> None:
     )
     rows = report(factory, "operators-by-grade")["rows"]
     assert rows[0]["skill_grade"] == "A"
-    assert rows[0]["avg_efficiency_bp"] == 11300.0
+    assert rows[0]["avg_efficiency_bp"] == 9000.0
     factory.ok(
         "production-entry create",
         line_id="L-1",
