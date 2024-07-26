@@ -18,7 +18,7 @@ from stitchledger import validate as v
 from stitchledger.errors import refused, unusable
 from stitchledger.records import create_record, get_record, resolve_ref
 from stitchledger.specs import entity
-from stitchledger.store import Session, row_decimal, row_int
+from stitchledger.store import Session, require_row, row_decimal, row_int
 
 PERIOD_RE = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
 
@@ -30,7 +30,7 @@ def validate_period(value: object) -> str:
     return text
 
 
-def _linevalidate_period(session: Session, line_id: int, period: str) -> dict[str, object]:
+def _line_period_totals(session: Session, line_id: int, period: str) -> dict[str, object]:
     """Produced/defects for a line in a month, one aggregate query."""
     row = session.fetchone(
         "SELECT COALESCE(SUM(produced), 0) AS produced,"
@@ -38,7 +38,7 @@ def _linevalidate_period(session: Session, line_id: int, period: str) -> dict[st
         " FROM production_entries WHERE line_id = ? AND substr(entry_date, 1, 7) = ?",
         (line_id, period),
     )
-    assert row is not None
+    row = require_row(row, "aggregate")
     produced = row_int(row, "produced")
     defects = row_int(row, "defects")
     return {
@@ -95,7 +95,7 @@ def create_payout(session: Session, raw: dict[str, object], *, actor: str) -> di
         )
         if existing:
             raise refused("payout_exists", f"payout already calculated as {existing['code']}")
-        totals = _linevalidate_period(session, row_int(line, "id"), period)
+        totals = _line_period_totals(session, row_int(line, "id"), period)
         if row_int(totals, "produced") == 0:
             raise refused("no_production", "line produced nothing in this period")
         weight = sum(row_int(op, "efficiency_bp") for op in operators)
@@ -260,7 +260,7 @@ def scheme_simulation(
     )
     scheme = get_record(session, entity("incentive-scheme"), scheme_id)
     line_id = resolve_ref(session, "sewing_lines", line, "line")
-    totals = _linevalidate_period(session, line_id, period)
+    totals = _line_period_totals(session, line_id, period)
     operators = _operators(session, line_id)
     weight = sum(row_int(op, "efficiency_bp") for op in operators)
     simulated = dict(scheme)

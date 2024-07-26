@@ -16,7 +16,7 @@ from stitchledger import validate as v
 from stitchledger.errors import refused
 from stitchledger.records import create_record, get_record, transition_record, update_record
 from stitchledger.specs import entity
-from stitchledger.store import Row, Session, row_int
+from stitchledger.store import Row, Session, require_row, row_int
 
 _KIND_FIELD = {"quantity": "new_quantity", "price": "new_price_cents", "ship_date": "new_ship_date"}
 _KIND_CURRENT = {"quantity": "quantity", "price": "unit_price_cents", "ship_date": "ship_date"}
@@ -103,7 +103,7 @@ def _produced_floor(session: Session, po_id: int) -> int:
         " WHERE po_id = ? AND status != 'held') AS packed",
         (po_id, po_id),
     )
-    assert row is not None
+    row = require_row(row, "aggregate")
     return max(row_int(row, "produced"), row_int(row, "packed"))
 
 
@@ -149,7 +149,7 @@ def apply_amendment(
                 "SELECT COUNT(*) AS invoices FROM invoices WHERE po_id = ? AND status != 'void'",
                 (row_int(order, "id"),),
             )
-            assert billed is not None
+            billed = require_row(billed, "aggregate")
             if row_int(billed, "invoices"):
                 raise refused(
                     "price_locked_by_invoice",

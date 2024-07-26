@@ -16,7 +16,7 @@ from stitchledger import validate as v
 from stitchledger.errors import refused
 from stitchledger.records import create_record, get_record
 from stitchledger.specs import entity
-from stitchledger.store import Session, row_int
+from stitchledger.store import Session, require_row, row_int
 
 EXPIRING_SOON_DAYS = 30
 
@@ -118,7 +118,7 @@ def certification_board(session: Session, *, as_of: str) -> dict[str, object]:
     total_row = session.fetchone(
         "SELECT COUNT(*) AS total FROM operator_certifications WHERE status != 'revoked'"
     )
-    assert total_row is not None
+    total_row = require_row(total_row, "aggregate")
     return {
         "as_of": as_of_date.isoformat(),
         "total_certifications": row_int(total_row, "total"),
