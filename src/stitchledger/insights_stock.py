@@ -378,4 +378,14 @@ STOCK_REPORTS: tuple[Report, ...] = (
         " AS expiring_soon FROM operator_certifications"
         " WHERE status = 'active' GROUP BY level ORDER BY level LIMIT :limit",
     ),
+    R(
+        "quotes-by-method",
+        "Active freight quotes and rate range by method",
+        "SELECT method, COUNT(*) AS quotes,"
+        " MIN(rate_cents_per_cbm) AS cheapest_cents_per_cbm,"
+        " MAX(rate_cents_per_cbm) AS dearest_cents_per_cbm,"
+        " ROUND(AVG(transit_days), 1) AS avg_transit_days"
+        " FROM freight_quotes WHERE status = 'active'"
+        " GROUP BY method ORDER BY method LIMIT :limit",
+    ),
 )
