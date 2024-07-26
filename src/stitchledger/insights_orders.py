@@ -282,4 +282,24 @@ ORDERS_REPORTS: tuple[Report, ...] = (
         " WHERE m.status = 'active' GROUP BY m.kind, line"
         " ORDER BY m.kind, line LIMIT :limit",
     ),
+    R(
+        "amendments-open",
+        "Open order amendments by order and kind",
+        "SELECT po.code AS po, a.code, a.kind, a.status, a.new_quantity,"
+        " a.new_price_cents, a.new_ship_date FROM order_amendments a"
+        " JOIN purchase_orders po ON po.id = a.po_id"
+        " WHERE a.status IN ('proposed','approved')"
+        " ORDER BY po.code, a.id LIMIT :limit",
+    ),
+    R(
+        "maintenance-overdue",
+        "Open maintenance jobs past their scheduled date",
+        "SELECT j.code, m.code AS machine, j.kind, j.scheduled_date, j.status,"
+        " CAST(julianday(:as_of) - julianday(j.scheduled_date) AS INTEGER)"
+        " AS days_overdue FROM maintenance_jobs j"
+        " JOIN machines m ON m.id = j.machine_id"
+        " WHERE j.status IN ('scheduled','in_progress')"
+        " AND j.scheduled_date < :as_of"
+        " ORDER BY j.scheduled_date LIMIT :limit",
+    ),
 )
