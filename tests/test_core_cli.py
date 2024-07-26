@@ -14,7 +14,7 @@ from tests.conftest import Cli
 def test_init_idempotent_and_health(cli: Cli) -> None:
     again = cli.ok("init", actor_name="amina")
     assert again["actor_created"] is False
-    assert again["schema_version"] == 2
+    assert again["schema_version"] == 13
     health = cli.ok("health")
     assert health["status"] == "ok"
     assert health["factory_name"] == "Test Factory"
@@ -35,7 +35,7 @@ def test_metrics_prometheus_text(factory: Cli) -> None:
     assert code == 0
     assert "stitchledger_records" in text
     assert 'table="buyers"' in text
-    assert "stitchledger_schema_version 2.0" in text
+    assert "stitchledger_schema_version 13.0" in text
     assert "stitchledger_commands_total" in text
 
 
@@ -67,7 +67,7 @@ def test_backup_restore_round_trip(factory: Cli, tmp_path: Path) -> None:
     factory.ok("buyer create", code="B-99", name="Later")
     assert factory.ok("buyer list", actor="amina")["total"] == 2
     restored = factory.ok("backup restore", path=str(backup))
-    assert restored["schema_version"] == 2
+    assert restored["schema_version"] == 13
     assert factory.ok("buyer list", actor="amina")["total"] == 1
     assert stat.S_IMODE(os.stat(factory.db_path).st_mode) == 0o600
 

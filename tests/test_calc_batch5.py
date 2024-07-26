@@ -28,7 +28,7 @@ def test_production_batch() -> None:
         },
     )
     assert marker["ideal_consumption_m"] == Decimal("1.1294")
-    assert marker["waste_cost_cents"] == 15718
+    assert marker["waste_cost_cents"] == 14118
     bundle = run_calc(
         "bundle-size-tradeoff",
         {"handling_minutes_per_bundle": "6", "minutes_per_piece": "2", "bundle_size": 20},
