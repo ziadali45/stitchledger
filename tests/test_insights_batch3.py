@@ -63,7 +63,7 @@ def seed(factory: Cli) -> None:
 def test_every_batch3_report_runs(factory: Cli) -> None:
     seed(factory)
     listing = factory.ok("report list")
-    assert listing["total"] == 112
+    assert listing["total"] == 113
     names = {row["name"] for row in listing["rows"]}
     assert set(NEW_REPORTS) <= names
     for name in NEW_REPORTS:
