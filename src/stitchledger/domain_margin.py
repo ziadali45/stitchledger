@@ -16,7 +16,7 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.records import get_record
 from stitchledger.specs import entity
-from stitchledger.store import Session, row_int
+from stitchledger.store import Session, require_row, row_int
 
 HEALTHY_MARGIN_BP = 1500
 
@@ -38,7 +38,7 @@ def _order_financials(session: Session, po_id: int) -> dict[str, int]:
         "   AS debit_outstanding_cents",
         (po_id, po_id, po_id, po_id, po_id),
     )
-    assert row is not None
+    row = require_row(row, "aggregate")
     return {key: row_int(row, key) for key in row}
 
 
@@ -114,7 +114,7 @@ def buyer_profitability(session: Session, buyer_id: int) -> dict[str, object]:
         " FROM purchase_orders WHERE buyer_id = ? AND status != 'cancelled'",
         (buyer_id, buyer_id, buyer_id, buyer_id),
     )
-    assert row is not None
+    row = require_row(row, "aggregate")
     revenue = row_int(row, "revenue_cents")
     gross = revenue - row_int(row, "actual_cents") - row_int(row, "penalty_open_cents")
     factory_revenue = row_int(row, "factory_revenue_cents")

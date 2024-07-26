@@ -17,7 +17,7 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.records import get_record
 from stitchledger.specs import entity
-from stitchledger.store import Session, row_int
+from stitchledger.store import Session, require_row, row_int
 
 SEVERITY_WEIGHT = {"critical": 5, "major": 2, "minor": 1}
 
@@ -54,7 +54,7 @@ def cost_of_quality(
         " COALESCE((SELECT SUM(quantity * unit_price_cents) FROM purchase_orders"
         "   WHERE status != 'cancelled'), 0) AS revenue_cents"
     )
-    assert row is not None
+    row = require_row(row, "aggregate")
     parts = {
         "rework_cents": row_int(row, "rework_pieces") * rates[0],
         "scrap_cents": row_int(row, "scrap_pieces") * rates[1],
@@ -148,7 +148,7 @@ def audit_readiness(session: Session, po_id: int) -> dict[str, object]:
         "   AS rework_open_pieces",
         (po_id, po_id, po_id, row_int(po, "style_id"), po_id),
     )
-    assert row is not None
+    row = require_row(row, "aggregate")
     quantity = row_int(po, "quantity")
     inline_lots = row_int(row, "inline_lots")
     inline_rate = (

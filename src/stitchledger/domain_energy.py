@@ -17,7 +17,7 @@ from stitchledger.domain_incentives import validate_period
 from stitchledger.errors import refused
 from stitchledger.records import create_record, get_record
 from stitchledger.specs import entity
-from stitchledger.store import Session, row_int
+from stitchledger.store import Session, require_row, row_int
 
 
 def record_reading(session: Session, raw: dict[str, object], *, actor: str) -> dict[str, object]:
@@ -106,7 +106,7 @@ def energy_board(session: Session, *, period: str) -> dict[str, object]:
         " WHERE substr(entry_date, 1, 7) = ?",
         (period,),
     )
-    assert produced_row is not None
+    produced_row = require_row(produced_row, "aggregate")
     produced = row_int(produced_row, "produced")
     total_cost = sum(int(str(row["cost_cents"])) for row in utilities)
     return {

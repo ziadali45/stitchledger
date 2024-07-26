@@ -16,7 +16,7 @@ from stitchledger import validate as v
 from stitchledger.errors import refused
 from stitchledger.records import get_record
 from stitchledger.specs import entity
-from stitchledger.store import Session, row_int
+from stitchledger.store import Session, require_row, row_int
 
 PREVENTIVE_INTERVAL_DAYS = 90
 
@@ -134,7 +134,7 @@ def machine_board(session: Session, *, as_of: str) -> dict[str, object]:
         " FROM maintenance_jobs WHERE status IN ('scheduled','in_progress')",
         (as_of_date.isoformat(),),
     )
-    assert open_jobs is not None
+    open_jobs = require_row(open_jobs, "aggregate")
     return {
         "as_of": as_of_date.isoformat(),
         "preventive_interval_days": PREVENTIVE_INTERVAL_DAYS,
