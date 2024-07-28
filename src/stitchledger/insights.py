@@ -65,7 +65,7 @@ def search_records(session: Session, term: str, *, limit: int = 50) -> dict[str,
     # names come from the declared specs (a closed allowlist), the
     # search text and per-entity limit stay bound parameters.
     branches: list[str] = []
-    params: list[object] = []
+    params: list[str | int] = []
     order: list[str] = []
     for entity in ENTITIES:
         if not entity.has_code:
