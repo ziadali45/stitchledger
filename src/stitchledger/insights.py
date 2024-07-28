@@ -74,8 +74,8 @@ def search_records(session: Session, term: str, *, limit: int = 50) -> dict[str,
         has_name = entity.field("name") is not None
         where = "code LIKE ? ESCAPE '\\'" + (" OR name LIKE ? ESCAPE '\\'" if has_name else "")
         branches.append(
-            f"SELECT * FROM (SELECT ? AS entity, code,"
-            f" {'name' if has_name else 'NULL'} AS name FROM {entity.table}"  # noqa: S608
+            f"SELECT * FROM (SELECT ? AS entity, code,"  # noqa: S608
+            f" {'name' if has_name else 'NULL'} AS name FROM {entity.table}"
             f" WHERE {where} ORDER BY code LIMIT ?)"
         )
         params.extend([entity.name, pattern])
