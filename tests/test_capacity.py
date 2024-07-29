@@ -20,16 +20,7 @@ def test_capacity_by_week_seeded(factory: Cli) -> None:
 
 
 def test_capacity_overloaded_week(factory: Cli) -> None:
-    factory.ok(
-        "purchase-order create",
-        code="PO-BIG",
-        buyer_id="B-01",
-        style_id="ST-100",
-        quantity=5000,
-        unit_price_cents="6.25",
-        order_date="2026-01-05",
-        ship_date="2026-04-02",
-    )
+    factory.create("purchase-order", code="PO-BIG", quantity=5000, ship_date="2026-04-02")
     code, payload, _ = factory.run("planning capacity", from_date="2026-03-30", weeks=1)
     assert code == 1
     assert payload["verdict"] == "overloaded"
@@ -89,9 +80,8 @@ def test_material_requirements_committed_is_per_fabric(factory: Cli) -> None:
 
     inspect_roll_ok(factory)
     reserve(factory, "RSV-1", "1236")
-    factory.ok(
-        "bom-line create",
-        style_id="ST-100",
+    factory.create(
+        "bom-line",
         item_kind="fabric",
         item_code="FAB-2",
         description="Lining",
