@@ -14,14 +14,14 @@ from tests.conftest import Cli
 def test_init_idempotent_and_health(cli: Cli) -> None:
     again = cli.ok("init", actor_name="amina")
     assert again["actor_created"] is False
-    assert again["schema_version"] == 2
+    assert again["schema_version"] == 13
     health = cli.ok("health")
     assert health["status"] == "ok"
     assert health["factory_name"] == "Test Factory"
     assert health["tables"]["actors"] == 1
     assert health["records"] >= 3
     version = cli.ok("version")
-    assert version["version"] == "0.2.0"
+    assert version["version"] == "0.3.0"
 
 
 def test_health_before_init_refused(tmp_path: Path) -> None:
@@ -35,7 +35,7 @@ def test_metrics_prometheus_text(factory: Cli) -> None:
     assert code == 0
     assert "stitchledger_records" in text
     assert 'table="buyers"' in text
-    assert "stitchledger_schema_version 2.0" in text
+    assert "stitchledger_schema_version 13.0" in text
     assert "stitchledger_commands_total" in text
 
 
@@ -67,7 +67,7 @@ def test_backup_restore_round_trip(factory: Cli, tmp_path: Path) -> None:
     factory.ok("buyer create", code="B-99", name="Later")
     assert factory.ok("buyer list", actor="amina")["total"] == 2
     restored = factory.ok("backup restore", path=str(backup))
-    assert restored["schema_version"] == 2
+    assert restored["schema_version"] == 13
     assert factory.ok("buyer list", actor="amina")["total"] == 1
     assert stat.S_IMODE(os.stat(factory.db_path).st_mode) == 0o600
 
@@ -166,7 +166,7 @@ def test_calc_commands(cli: Cli) -> None:
 
 def test_report_commands(factory: Cli) -> None:
     listing = factory.ok("report list", actor="amina")
-    assert listing["total"] == 60
+    assert listing["total"] == 113
     result = factory.ok("report run", name="orders-by-status", as_of="2026-02-01")
     assert result["rows"] == [
         {"status": "confirmed", "orders": 1, "pieces": 1000, "value_cents": 625000}

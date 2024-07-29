@@ -7,7 +7,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from tests.conftest import Cli, inspect_roll_ok, trim_stock
+from tests.conftest import Cli, cut_plan, inspect_roll_ok, trim_stock
 
 from stitchledger.cli import all_commands
 from stitchledger.insights import REPORTS
@@ -20,14 +20,7 @@ def seed_rich(factory: Cli) -> Cli:
     factory.ok("reservation create", code="RSV-1", po_id="PO-1", roll_id="R-1", metres="1236")
     trim_stock(factory, 500)
     factory.ok("trim-stock transition", key="TRM-1", to="low")
-    factory.ok(
-        "cut-plan create",
-        code="CP-1",
-        po_id="PO-1",
-        marker_length_m="6.5",
-        plies=80,
-        planned_qty=1000,
-    )
+    cut_plan(factory)
     bundle = factory.ok(
         "bundle create", code="BND-1", cut_plan_id="CP-1", colour="navy", size="M", quantity=50
     )
@@ -123,7 +116,7 @@ def report(factory: Cli, name: str, as_of: str = "2026-04-10") -> dict:
 def test_every_report_runs_over_seeded_factory(factory: Cli) -> None:
     seed_rich(factory)
     listing = factory.ok("report list")
-    assert listing["total"] == 60
+    assert listing["total"] == 113
     assert [row["name"] for row in listing["rows"]] == [r.name for r in REPORTS]
     assert len({row["name"] for row in listing["rows"]}) == listing["total"]
     for declared in REPORTS:
@@ -232,8 +225,8 @@ def test_command_reference_is_pinned_to_live_table() -> None:
     spec.loader.exec_module(module)
     rendered = module.render()
     assert (ROOT / "docs" / "commands.md").read_text(encoding="utf-8") == rendered
-    assert "Leaf commands: 262" in rendered
-    assert len(all_commands()) == 262
+    assert "Leaf commands: 412" in rendered
+    assert len(all_commands()) == 412
     names = [command.name for command in all_commands()]
     assert len(names) == len(set(names))
 
@@ -308,8 +301,8 @@ def test_gitignore_covers_internal_and_secret_patterns() -> None:
 def test_version_single_source_and_changelog() -> None:
     import stitchledger
 
-    assert stitchledger.__version__ == "0.2.0"
+    assert stitchledger.__version__ == "0.3.0"
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-    assert "0.2.0" in changelog
+    assert "0.3.0" in changelog
     pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
     assert 'dynamic = ["version"]' in pyproject

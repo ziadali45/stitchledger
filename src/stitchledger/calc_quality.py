@@ -7,11 +7,13 @@ from decimal import Decimal
 from statistics import NormalDist
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, Values, d, grouped, i, pct, positive, positive_int
+from stitchledger.engine import Calc, Values, ceil, d, grouped, i, pct, positive, positive_int
 from stitchledger.errors import unusable
 from stitchledger.store import row_int
 
 C = grouped("quality")
+
+from stitchledger.calc_quality_stats import QUALITY_STATS_CALCS  # noqa: E402
 
 # Single-sampling normal inspection, general level II (declared factory
 # plan table): lot-size ceiling -> (code letter, sample size).
@@ -191,10 +193,8 @@ def rework_cost(values: Values) -> dict[str, object]:
     material = Decimal(i(values, "material_cents_each"))
     total = qty * (minutes * rate + material)
     return {
-        "rework_cost_cents": int(total.to_integral_value(rounding="ROUND_CEILING")),
-        "cost_per_piece_cents": int((total / qty).to_integral_value(rounding="ROUND_CEILING"))
-        if qty
-        else 0,
+        "rework_cost_cents": ceil(total),
+        "cost_per_piece_cents": ceil(total / qty) if qty else 0,
     }
 
 
@@ -237,7 +237,7 @@ def inspection_cost(values: Values) -> dict[str, object]:
     total = sample * minutes * rate * lots
     return {
         "inspection_minutes": v.quantize(sample * minutes * lots),
-        "inspection_cost_cents": int(total.to_integral_value(rounding="ROUND_CEILING")),
+        "inspection_cost_cents": ceil(total),
     }
 
 
@@ -305,241 +305,35 @@ def measurement_tolerance(values: Values) -> dict[str, object]:
     }
 
 
-def p_chart_limits(values: Values) -> dict[str, object]:
-    """Three-sigma control limits for a defect proportion p-chart.
-
-    The centre line is the pooled defect rate; limits widen for small
-    subgroups, which is why a single bad hour in a small sample is not
-    automatically a special cause. The lower limit floors at zero.
-    """
-    inspected = i(values, "total_inspected")
-    defects = i(values, "total_defects")
-    subgroup = i(values, "subgroup_size")
-    if inspected <= 0 or subgroup <= 0:
-        raise unusable("out_of_range", "inspected and subgroup_size must be positive")
-    if defects > inspected:
-        raise unusable(
-            "out_of_range", "total_defects cannot exceed total_inspected", field="total_defects"
-        )
-    p_bar = defects / inspected
-    spread = 3 * math.sqrt(p_bar * (1 - p_bar) / subgroup)
-    return {
-        "centre_line_pct": v.quantize(Decimal(str(p_bar * 100)), "0.0001"),
-        "upper_limit_pct": v.quantize(Decimal(str(min(p_bar + spread, 1) * 100)), "0.0001"),
-        "lower_limit_pct": v.quantize(Decimal(str(max(p_bar - spread, 0) * 100)), "0.0001"),
-        "subgroup_size": subgroup,
-    }
-
-
-def kappa_agreement(values: Values) -> dict[str, object]:
-    """Cohen's kappa for two inspectors grading the same pieces.
-
-    Raw agreement flatters when most pieces pass; kappa discounts the
-    agreement expected by chance from each inspector's pass rate, so
-    0.60 is the usual floor for trusting inline grading calls.
-    """
-    observed = Decimal(i(values, "observed_agreement_bp")) / 10000
-    expected = Decimal(i(values, "expected_agreement_bp")) / 10000
-    if expected >= 1:
-        raise unusable(
-            "out_of_range",
-            "expected_agreement_bp must be below 10000",
-            field="expected_agreement_bp",
-        )
-    kappa = (observed - expected) / (1 - expected)
-    if kappa >= Decimal("0.80"):
-        verdict = "almost_perfect"
-    elif kappa >= Decimal("0.60"):
-        verdict = "substantial"
-    elif kappa >= Decimal("0.40"):
-        verdict = "moderate"
-    elif kappa >= 0:
-        verdict = "fair_or_slight"
-    else:
-        verdict = "worse_than_chance"
-    return {
-        "kappa": v.quantize(kappa, "0.0001"),
-        "observed_agreement_pct": pct(observed, Decimal(1)),
-        "expected_agreement_pct": pct(expected, Decimal(1)),
-        "verdict": verdict,
-    }
-
-
-def tolerance_stack(values: Values) -> dict[str, object]:
-    """Worst-case and root-sum-square stack of equal tolerances.
-
-    Pattern pieces that each vary by the stated tolerance stack
-    linearly in the worst case but only with the square root of the
-    component count statistically; clearance must cover the basis
-    the buyer actually inspects against.
-    """
-    each = positive(values, "tolerance_each_mm")
-    components = positive_int(values, "components")
-    clearance = d(values, "clearance_mm")
-    worst = each * components
-    rss = each * Decimal(str(math.sqrt(components)))
-    return {
-        "worst_case_mm": v.quantize(worst, "0.0001"),
-        "rss_mm": v.quantize(rss, "0.0001"),
-        "clearance_mm": v.quantize(clearance, "0.0001"),
-        "worst_case_margin_mm": v.quantize(clearance - worst, "0.0001"),
-        "rss_margin_mm": v.quantize(clearance - rss, "0.0001"),
-        "verdict": "fits_worst_case"
-        if clearance >= worst
-        else "fits_statistically"
-        if clearance >= rss
-        else "interference",
-    }
-
-
-def aql_switching(values: Values) -> dict[str, object]:
-    """Next inspection severity from consecutive lot outcomes.
-
-    Declared switching rule: five consecutive accepts move normal to
-    reduced; two rejects in the last five lots move normal to
-    tightened; five consecutive accepts under tightened return to
-    normal. Anything else holds the current severity.
-    """
-    severity = str(values.get("severity", "normal"))
-    if severity not in {"normal", "tightened", "reduced"}:
-        raise unusable(
-            "bad_choice", "severity must be normal, tightened or reduced", field="severity"
-        )
-    accepts = i(values, "consecutive_accepts")
-    rejects = i(values, "rejects_in_last_five")
-    if accepts < 0 or not 0 <= rejects <= 5:
-        raise unusable("out_of_range", "accepts cannot be negative; rejects are within five lots")
-    if severity == "normal" and rejects >= 2:
-        nxt, reason = "tightened", "two rejects in five lots"
-    elif severity == "normal" and accepts >= 5:
-        nxt, reason = "reduced", "five consecutive accepts"
-    elif severity == "tightened" and accepts >= 5:
-        nxt, reason = "normal", "five consecutive accepts under tightened"
-    elif severity == "reduced" and rejects >= 1:
-        nxt, reason = "normal", "reject under reduced inspection"
-    else:
-        nxt, reason = severity, "no switching rule triggered"
-    return {"current_severity": severity, "next_severity": nxt, "reason": reason}
-
-
-def defect_severity_score(values: Values) -> dict[str, object]:
-    """Weighted defect score per hundred inspected pieces.
-
-    Critical defects weigh ten, major three, minor one, so a single
-    critical defect cannot hide inside a low raw defect count.
-    """
-    inspected = Decimal(positive_int(values, "inspected"))
-    critical = i(values, "critical")
-    major = i(values, "major")
-    minor = i(values, "minor")
-    if min(critical, major, minor) < 0:
-        raise unusable("out_of_range", "defect counts cannot be negative")
-    weighted = Decimal(critical * 10 + major * 3 + minor)
-    score = weighted / inspected * 100
-    verdict = (
-        "critical_present"
-        if critical
-        else "major_only"
-        if major
-        else "minor_only"
-        if minor
-        else "clean"
-    )
-    return {
-        "weighted_defects": int(weighted),
-        "score_per_hundred": v.quantize(score),
-        "defects_per_hundred": v.quantize(Decimal(critical + major + minor) / inspected * 100),
-        "verdict": verdict,
-    }
-
-
 QUALITY_CALCS: tuple[Calc, ...] = (
-    C("aql-plan", (("lot_size", "int"), ("aql", "decimal", "2.5")), aql),
-    C(
-        "aql-verdict",
-        (("lot_size", "int"), ("aql", "decimal", "2.5"), ("defects_found", "int")),
-        aql_verdict,
-    ),
+    C("aql-plan", "lot_size:int aql:decimal=2.5", aql),
+    C("aql-verdict", "lot_size:int aql:decimal=2.5 defects_found:int", aql_verdict),
     C(
         "acceptance-probability",
-        (("sample_size", "int"), ("accept_no", "int"), "defect_rate_pct"),
+        "sample_size:int accept_no:int defect_rate_pct",
         acceptance_probability,
     ),
-    C("pareto-share", (("top_defects", "int"), ("total_defects", "int")), pareto_share),
-    C(
-        "defect-rate-ci",
-        (("inspected", "int"), ("defective", "int"), ("z", "decimal", "1.96")),
-        defect_rate_ci,
-    ),
-    C("process-capability", ("mean", "std_dev", "lower_spec", "upper_spec"), process_capability),
-    C("gauge-rr", ("gauge_std_dev", "total_std_dev", "tolerance"), gauge_rr),
-    C(
-        "rolled-yield",
-        (("stage1_bp", "bp"), ("stage2_bp", "bp"), ("stage3_bp", "bp")),
-        rolled_yield,
-    ),
-    C("sigma-level", (("defects", "int"), ("opportunities", "int")), sigma_level),
+    C("pareto-share", "top_defects:int total_defects:int", pareto_share),
+    C("defect-rate-ci", "inspected:int defective:int z:decimal=1.96", defect_rate_ci),
+    C("process-capability", "mean std_dev lower_spec upper_spec", process_capability),
+    C("gauge-rr", "gauge_std_dev total_std_dev tolerance", gauge_rr),
+    C("rolled-yield", "stage1_bp:bp stage2_bp:bp stage3_bp:bp", rolled_yield),
+    C("sigma-level", "defects:int opportunities:int", sigma_level),
     C(
         "rework-cost",
-        (
-            ("quantity", "int"),
-            "minutes_each",
-            ("labour_rate_cents_per_minute", "int"),
-            ("material_cents_each", "int", "0"),
-        ),
+        "quantity:int minutes_each labour_rate_cents_per_minute:int material_cents_each:int=0",
         rework_cost,
     ),
-    C(
-        "audit-score",
-        ("points_earned", "points_possible", ("critical_findings", "int", "0")),
-        audit_score,
-    ),
-    C(
-        "sample-size",
-        ("expected_rate_pct", "margin_pct", ("z", "decimal", "1.96")),
-        sample_size_attribute,
-    ),
+    C("audit-score", "points_earned points_possible critical_findings:int=0", audit_score),
+    C("sample-size", "expected_rate_pct margin_pct z:decimal=1.96", sample_size_attribute),
     C(
         "inspection-cost",
-        (
-            ("sample_size", "int"),
-            "minutes_each",
-            ("inspector_rate_cents_per_minute", "int"),
-            ("lots", "int", "1"),
-        ),
+        "sample_size:int minutes_each inspector_rate_cents_per_minute:int lots:int=1",
         inspection_cost,
     ),
-    C("escape-rate", (("packed_pieces", "int"), ("escaped_defects", "int")), escape_rate),
-    C("first-pass-yield", (("inspected", "int"), ("passed_first_time", "int")), first_pass_yield),
-    C("shade-band", ("delta_e", ("tolerance", "decimal", "1.5")), shade_band),
-    C("measurement-tolerance", ("spec_cm", "actual_cm", "tolerance_cm"), measurement_tolerance),
-    C(
-        "p-chart-limits",
-        (("total_inspected", "int"), ("total_defects", "int"), ("subgroup_size", "int")),
-        p_chart_limits,
-    ),
-    C(
-        "kappa-agreement",
-        (("observed_agreement_bp", "bp"), ("expected_agreement_bp", "bp")),
-        kappa_agreement,
-    ),
-    C(
-        "tolerance-stack",
-        ("tolerance_each_mm", ("components", "int"), "clearance_mm"),
-        tolerance_stack,
-    ),
-    C(
-        "aql-switching",
-        (
-            ("severity", "text", "normal"),
-            ("consecutive_accepts", "int"),
-            ("rejects_in_last_five", "int"),
-        ),
-        aql_switching,
-    ),
-    C(
-        "defect-severity-score",
-        (("inspected", "int"), ("critical", "int"), ("major", "int"), ("minor", "int")),
-        defect_severity_score,
-    ),
+    C("escape-rate", "packed_pieces:int escaped_defects:int", escape_rate),
+    C("first-pass-yield", "inspected:int passed_first_time:int", first_pass_yield),
+    C("shade-band", "delta_e tolerance:decimal=1.5", shade_band),
+    C("measurement-tolerance", "spec_cm actual_cm tolerance_cm", measurement_tolerance),
+    *QUALITY_STATS_CALCS,
 )

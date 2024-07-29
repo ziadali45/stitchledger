@@ -9,10 +9,19 @@ from __future__ import annotations
 
 from stitchledger import validate as v
 from stitchledger.cli import Arg, Command, Context, num, opt, req
+from stitchledger.domain_amendments import propose_amendment
+from stitchledger.domain_certification import issue_certification
+from stitchledger.domain_energy import record_reading
 from stitchledger.domain_fabric import expire_reservation, release_reservation, reserve_fabric
 from stitchledger.domain_finance import create_shipment
+from stitchledger.domain_incentives import create_payout
+from stitchledger.domain_labels import allocate_labels, register_upc
+from stitchledger.domain_penalty import create_accrual, issue_debit_note
 from stitchledger.domain_quality import open_inspection
+from stitchledger.domain_samples import create_cut_plan, submit_sample
+from stitchledger.domain_scheduling import book_shipment
 from stitchledger.domain_trade import create_lc_milestone
+from stitchledger.domain_washing import plan_wash
 from stitchledger.errors import unusable
 from stitchledger.records import (
     create_record,
@@ -49,6 +58,30 @@ def _create(entity: Entity) -> Command:
             return open_inspection(ctx.db(), raw, actor=ctx.actor)
         if entity.name == "shipment":
             return create_shipment(ctx.db(), raw, actor=ctx.actor)
+        if entity.name == "shipment-booking":
+            return book_shipment(ctx.db(), raw, actor=ctx.actor)
+        if entity.name == "penalty-accrual":
+            return create_accrual(ctx.db(), raw, actor=ctx.actor)
+        if entity.name == "debit-note":
+            return issue_debit_note(ctx.db(), raw, actor=ctx.actor)
+        if entity.name == "sample":
+            return submit_sample(ctx.db(), raw, actor=ctx.actor)
+        if entity.name == "cut-plan":
+            return create_cut_plan(ctx.db(), raw, actor=ctx.actor)
+        if entity.name == "label-batch":
+            return allocate_labels(ctx.db(), raw, actor=ctx.actor)
+        if entity.name == "barcode-assignment":
+            return register_upc(ctx.db(), raw, actor=ctx.actor)
+        if entity.name == "wash-batch":
+            return plan_wash(ctx.db(), raw, actor=ctx.actor)
+        if entity.name == "incentive-payout":
+            return create_payout(ctx.db(), raw, actor=ctx.actor)
+        if entity.name == "operator-certification":
+            return issue_certification(ctx.db(), raw, actor=ctx.actor)
+        if entity.name == "meter-reading":
+            return record_reading(ctx.db(), raw, actor=ctx.actor)
+        if entity.name == "order-amendment":
+            return propose_amendment(ctx.db(), raw, actor=ctx.actor)
         if entity.name == "lc-milestone":
             return create_lc_milestone(ctx.db(), raw, actor=ctx.actor)
         return create_record(ctx.db(), entity, raw, actor=ctx.actor)
@@ -60,6 +93,8 @@ def _create(entity: Entity) -> Command:
     args = tuple(_field_arg(entity, name) for name in entity.field_names if name not in hidden)
     if entity.name == "inspection":
         args = (*args, opt("aql"))
+    if entity.name == "barcode-assignment":
+        args = (*args, req("upc_input"))
     return Command(
         (entity.name, "create"),
         handler,

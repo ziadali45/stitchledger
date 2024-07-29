@@ -246,7 +246,214 @@ _V2: tuple[str, ...] = (
     """CREATE INDEX idx_cost_po ON cost_actuals(po_id)""",
 )
 
-MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = ((1, _V1), (2, _V2))
+_V3: tuple[str, ...] = (
+    """CREATE TABLE shipment_bookings (
+        id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE,
+        po_id INTEGER NOT NULL REFERENCES purchase_orders(id),
+        carrier TEXT NOT NULL, method TEXT NOT NULL DEFAULT 'sea',
+        vessel TEXT NOT NULL DEFAULT '', etd TEXT NOT NULL, eta TEXT NOT NULL,
+        cutoff_date TEXT NOT NULL, container_type TEXT NOT NULL DEFAULT '40hq',
+        status TEXT NOT NULL DEFAULT 'booked', created_at TEXT NOT NULL)""",
+    """CREATE TABLE freight_quotes (
+        id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE,
+        carrier TEXT NOT NULL, method TEXT NOT NULL DEFAULT 'sea',
+        origin TEXT NOT NULL, destination TEXT NOT NULL,
+        rate_cents_per_cbm INTEGER NOT NULL, transit_days INTEGER NOT NULL,
+        valid_until TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'active',
+        created_at TEXT NOT NULL)""",
+    """CREATE INDEX idx_bookings_po ON shipment_bookings(po_id)""",
+    """CREATE INDEX idx_quotes_lane ON freight_quotes(origin, destination, method)""",
+)
+
+_V4: tuple[str, ...] = (
+    """CREATE TABLE penalty_accruals (
+        id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE,
+        po_id INTEGER NOT NULL REFERENCES purchase_orders(id),
+        week_no INTEGER NOT NULL, days_late INTEGER NOT NULL DEFAULT 0,
+        amount_cents INTEGER NOT NULL DEFAULT 0, accrued_date TEXT NOT NULL,
+        waiver_reason TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'accrued', created_at TEXT NOT NULL,
+        UNIQUE (po_id, week_no))""",
+    """CREATE TABLE debit_notes (
+        id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE,
+        po_id INTEGER NOT NULL REFERENCES purchase_orders(id),
+        amount_cents INTEGER NOT NULL DEFAULT 0,
+        paid_cents INTEGER NOT NULL DEFAULT 0,
+        reason TEXT NOT NULL DEFAULT 'late delivery penalty',
+        issued_date TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'issued', created_at TEXT NOT NULL)""",
+    """CREATE INDEX idx_accruals_po ON penalty_accruals(po_id, status)""",
+    """CREATE INDEX idx_debit_notes_po ON debit_notes(po_id, status)""",
+)
+
+_V5: tuple[str, ...] = (
+    """CREATE TABLE samples (
+        id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE,
+        style_id INTEGER NOT NULL REFERENCES styles(id),
+        po_id INTEGER REFERENCES purchase_orders(id),
+        kind TEXT NOT NULL DEFAULT 'fit', sent_date TEXT NOT NULL,
+        due_date TEXT NOT NULL, round_no INTEGER NOT NULL DEFAULT 1,
+        decision_date TEXT NOT NULL DEFAULT '',
+        decided_by TEXT NOT NULL DEFAULT '', comments TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'sent', created_at TEXT NOT NULL)""",
+    """CREATE TABLE fit_comments (
+        id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE,
+        sample_id INTEGER NOT NULL REFERENCES samples(id),
+        area TEXT NOT NULL, comment TEXT NOT NULL,
+        severity TEXT NOT NULL DEFAULT 'major',
+        status TEXT NOT NULL DEFAULT 'open', created_at TEXT NOT NULL)""",
+    """CREATE INDEX idx_samples_style ON samples(style_id, kind, status)""",
+    """CREATE INDEX idx_fit_comments_sample ON fit_comments(sample_id, status)""",
+)
+
+_V6: tuple[str, ...] = (
+    """CREATE TABLE label_batches (
+        id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE,
+        po_id INTEGER NOT NULL REFERENCES purchase_orders(id),
+        kind TEXT NOT NULL DEFAULT 'carton', prefix TEXT NOT NULL,
+        start_serial INTEGER NOT NULL, label_count INTEGER NOT NULL,
+        void_reason TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'issued', created_at TEXT NOT NULL)""",
+    """CREATE TABLE barcode_assignments (
+        id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE,
+        style_id INTEGER NOT NULL REFERENCES styles(id),
+        colour TEXT NOT NULL, size TEXT NOT NULL,
+        upc TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'active', created_at TEXT NOT NULL,
+        UNIQUE (style_id, colour, size), UNIQUE (upc))""",
+    """CREATE INDEX idx_label_batches_prefix ON label_batches(prefix, start_serial)""",
+    """CREATE INDEX idx_label_batches_po ON label_batches(po_id, kind, status)""",
+)
+
+_V7: tuple[str, ...] = (
+    """CREATE TABLE wash_recipes (
+        id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE, name TEXT NOT NULL,
+        process TEXT NOT NULL DEFAULT 'enzyme', liquor_ratio TEXT NOT NULL,
+        temp_c INTEGER NOT NULL, cycle_minutes INTEGER NOT NULL,
+        chemical_name TEXT NOT NULL, dose_g_per_litre TEXT NOT NULL,
+        target_shrinkage_bp INTEGER NOT NULL DEFAULT 300,
+        status TEXT NOT NULL DEFAULT 'active', created_at TEXT NOT NULL)""",
+    """CREATE TABLE wash_batches (
+        id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE,
+        po_id INTEGER NOT NULL REFERENCES purchase_orders(id),
+        recipe_id INTEGER NOT NULL REFERENCES wash_recipes(id),
+        quantity INTEGER NOT NULL, garment_weight_kg TEXT NOT NULL,
+        shrinkage_bp INTEGER NOT NULL DEFAULT 0,
+        result TEXT NOT NULL DEFAULT '', completed_date TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'planned', created_at TEXT NOT NULL)""",
+    """CREATE INDEX idx_wash_batches_po ON wash_batches(po_id, status)""",
+    """CREATE INDEX idx_wash_batches_recipe ON wash_batches(recipe_id, status)""",
+)
+
+_V8: tuple[str, ...] = (
+    """CREATE TABLE incentive_schemes (
+        id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE, name TEXT NOT NULL,
+        threshold_bp INTEGER NOT NULL DEFAULT 8000,
+        rate_cents_per_piece INTEGER NOT NULL, dhu_limit TEXT NOT NULL,
+        cap_cents_per_operator INTEGER NOT NULL DEFAULT 0,
+        status TEXT NOT NULL DEFAULT 'active', created_at TEXT NOT NULL)""",
+    """CREATE TABLE incentive_payouts (
+        id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE,
+        scheme_id INTEGER NOT NULL REFERENCES incentive_schemes(id),
+        line_id INTEGER NOT NULL REFERENCES sewing_lines(id),
+        operator_code TEXT NOT NULL, period TEXT NOT NULL,
+        pieces INTEGER NOT NULL DEFAULT 0,
+        efficiency_bp INTEGER NOT NULL DEFAULT 0,
+        amount_cents INTEGER NOT NULL DEFAULT 0,
+        reason TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'calculated', created_at TEXT NOT NULL,
+        UNIQUE (scheme_id, line_id, operator_code, period))""",
+    """CREATE INDEX idx_payouts_period ON incentive_payouts(period, status)""",
+    """CREATE INDEX idx_payouts_line ON incentive_payouts(line_id, period)""",
+)
+
+_V9: tuple[str, ...] = (
+    """CREATE TABLE order_amendments (
+        id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE,
+        po_id INTEGER NOT NULL REFERENCES purchase_orders(id),
+        kind TEXT NOT NULL, new_quantity INTEGER,
+        new_price_cents INTEGER, new_ship_date TEXT,
+        reason TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'proposed', created_at TEXT NOT NULL)""",
+    """CREATE INDEX idx_amendments_po ON order_amendments(po_id, status)""",
+)
+
+_V10: tuple[str, ...] = (
+    """CREATE TABLE machines (
+        id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE, name TEXT NOT NULL,
+        kind TEXT NOT NULL, line_id INTEGER REFERENCES sewing_lines(id),
+        installed_date TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'active', created_at TEXT NOT NULL)""",
+    """CREATE TABLE maintenance_jobs (
+        id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE,
+        machine_id INTEGER NOT NULL REFERENCES machines(id),
+        kind TEXT NOT NULL, scheduled_date TEXT NOT NULL,
+        completed_date TEXT NOT NULL DEFAULT '',
+        downtime_minutes INTEGER NOT NULL DEFAULT 0,
+        cost_cents INTEGER NOT NULL DEFAULT 0,
+        notes TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'scheduled', created_at TEXT NOT NULL)""",
+    """CREATE INDEX idx_maintenance_machine ON maintenance_jobs(machine_id, status)""",
+    """CREATE INDEX idx_maintenance_due ON maintenance_jobs(status, scheduled_date)""",
+)
+
+_V11: tuple[str, ...] = (
+    """CREATE TABLE utility_meters (
+        id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE, name TEXT NOT NULL,
+        kind TEXT NOT NULL, unit TEXT NOT NULL,
+        rate_cents_per_unit INTEGER NOT NULL,
+        status TEXT NOT NULL DEFAULT 'active', created_at TEXT NOT NULL)""",
+    """CREATE TABLE meter_readings (
+        id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE,
+        meter_id INTEGER NOT NULL REFERENCES utility_meters(id),
+        reading_date TEXT NOT NULL, value TEXT NOT NULL,
+        consumption TEXT NOT NULL DEFAULT '0',
+        cost_cents INTEGER NOT NULL DEFAULT 0,
+        status TEXT NOT NULL DEFAULT 'recorded', created_at TEXT NOT NULL)""",
+    """CREATE INDEX idx_readings_meter ON meter_readings(meter_id, reading_date)""",
+)
+
+_V12: tuple[str, ...] = (
+    """CREATE TABLE subcontract_orders (
+        id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE,
+        po_id INTEGER NOT NULL REFERENCES purchase_orders(id),
+        vendor TEXT NOT NULL, process TEXT NOT NULL,
+        quantity INTEGER NOT NULL, rate_cents_per_piece INTEGER NOT NULL,
+        sent_date TEXT NOT NULL, due_date TEXT NOT NULL,
+        received_qty INTEGER NOT NULL DEFAULT 0,
+        rejected_qty INTEGER NOT NULL DEFAULT 0,
+        status TEXT NOT NULL DEFAULT 'sent', created_at TEXT NOT NULL)""",
+    """CREATE INDEX idx_subcontract_po ON subcontract_orders(po_id, status)""",
+    """CREATE INDEX idx_subcontract_due ON subcontract_orders(status, due_date)""",
+)
+
+_V13: tuple[str, ...] = (
+    """CREATE TABLE operator_certifications (
+        id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE,
+        operator_code TEXT NOT NULL, skill TEXT NOT NULL,
+        level TEXT NOT NULL DEFAULT 'basic',
+        issued_date TEXT NOT NULL, expiry_date TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'active', created_at TEXT NOT NULL,
+        UNIQUE (operator_code, skill, issued_date))""",
+    """CREATE INDEX idx_certs_expiry ON operator_certifications(status, expiry_date)""",
+    """CREATE INDEX idx_certs_operator ON operator_certifications(operator_code)""",
+)
+
+MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
+    (1, _V1),
+    (2, _V2),
+    (3, _V3),
+    (4, _V4),
+    (5, _V5),
+    (6, _V6),
+    (7, _V7),
+    (8, _V8),
+    (9, _V9),
+    (10, _V10),
+    (11, _V11),
+    (12, _V12),
+    (13, _V13),
+)
 
 TABLES: frozenset[str] = frozenset(
     {
@@ -283,6 +490,25 @@ TABLES: frozenset[str] = frozenset(
         "capa_actions",
         "cost_actuals",
         "chemical_restrictions",
+        "shipment_bookings",
+        "freight_quotes",
+        "penalty_accruals",
+        "debit_notes",
+        "samples",
+        "fit_comments",
+        "label_batches",
+        "barcode_assignments",
+        "wash_recipes",
+        "wash_batches",
+        "incentive_schemes",
+        "incentive_payouts",
+        "order_amendments",
+        "machines",
+        "maintenance_jobs",
+        "utility_meters",
+        "meter_readings",
+        "subcontract_orders",
+        "operator_certifications",
         "audit_log",
         "idempotency_keys",
         "pipeline_runs",

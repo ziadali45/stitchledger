@@ -6,6 +6,33 @@ semantic versioning; the package version has one source of truth in
 
 ## Unreleased
 
+## 0.3.0
+
+Third factory build: shipment scheduling with late-risk board and
+freight-quote comparison; weekly penalty accrual with contractual cap,
+debit notes and settlement; sample/approval stages with fit comments
+and a cutting gate; barcode/UPC registration and label serial
+allocation; washing recipes and batch shrinkage verdicts; operator
+incentives gated by efficiency and DHU; order margin, buyer
+profitability and margin bridge; cost of quality and audit readiness;
+fabric ageing, trim cover and remnant planning; attendance impact,
+skill matrix and training plans; order amendments with produced and
+invoiced floors; machine maintenance with MTBF/MTTR; utility metering
+with derived consumption; subcontract orders with payable on accepted
+pieces; operator certifications with expiry boards. Calculator,
+report, command-row and field-spec declarations were consolidated
+(compact parameter and field grammars, family splits at domain seams)
+so new areas cost declaration rows on shared skeletons. The surface is
+412 leaf commands over 52 entities, 157 declared calculators and 113
+insight reports; schema migrations run to v13 with frozen,
+hash-pinned DDL.
+
+Known limitations: the duplication gate remains red against its
+ratcheting ceilings (declared rows dominate the exact-duplicate-line
+count; ceilings were not raised to hide it, and absolute duplicate
+extra grew with the declared surface); actor identity remains
+attribution, not authentication.
+
 ## 0.2.0
 
 Second factory build: size grading charts and consumption by size,

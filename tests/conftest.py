@@ -241,15 +241,7 @@ def ship(cli: Cli, code: str = "SHP-1", quantity: int = 1000) -> dict:
 
 
 def make_bundle(cli: Cli, code: str = "BND-1", quantity: int = 50) -> dict:
-    cli.ok(
-        "cut-plan create",
-        code="CP-1",
-        po_id="PO-1",
-        marker_length_m="6.5",
-        plies=80,
-        efficiency_bp=8200,
-        planned_qty=1000,
-    )
+    cut_plan(cli)
     return cli.ok(
         "bundle create", code=code, cut_plan_id="CP-1", colour="navy", size="M", quantity=quantity
     )
@@ -405,3 +397,38 @@ def fabric_roll(
 
 def report(cli: Cli, name: str, as_of: str = "2026-03-20") -> dict:
     return cli.ok("report run", name=name, as_of=as_of)
+
+
+def cut_plan(
+    cli: Cli,
+    code: str = "CP-1",
+    *,
+    marker_length_m: str = "6.5",
+    plies: int = 80,
+    efficiency_bp: int = 8200,
+    planned_qty: int = 1000,
+) -> dict:
+    """Seed one cut plan on PO-1; defaults are the shared factory lay."""
+    return cli.ok(
+        "cut-plan create",
+        code=code,
+        po_id="PO-1",
+        marker_length_m=marker_length_m,
+        plies=plies,
+        efficiency_bp=efficiency_bp,
+        planned_qty=planned_qty,
+    )
+
+
+def lc_milestone(
+    cli: Cli, code: str = "LC-1", *, pct_bp: int = 3000, due_date: str = "2026-03-01"
+) -> dict:
+    """Seed one sight LC milestone on PO-1."""
+    return cli.ok(
+        "lc-milestone create",
+        code=code,
+        po_id="PO-1",
+        name="sight",
+        pct_bp=pct_bp,
+        due_date=due_date,
+    )

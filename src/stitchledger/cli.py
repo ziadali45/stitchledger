@@ -381,6 +381,7 @@ def all_commands() -> list[Command]:
     from stitchledger.commands_entities import entity_commands
     from stitchledger.commands_ops import ops_commands
     from stitchledger.commands_planning import planning_commands
+    from stitchledger.commands_round3 import round3_commands
 
     registry = Registry()
     registry.extend(core_commands())
@@ -389,6 +390,7 @@ def all_commands() -> list[Command]:
     registry.extend(ops_commands())
     registry.extend(planning_commands())
     registry.extend(analytics_commands())
+    registry.extend(round3_commands())
     names = [command.name for command in registry.commands]
     if len(names) != len(set(names)):
         raise unusable("duplicate_command", "command table has duplicate paths")

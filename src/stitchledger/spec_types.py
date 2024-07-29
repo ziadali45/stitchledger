@@ -113,12 +113,70 @@ class Field:
     def bp(cls, name: str, *, default: int = 0) -> Field:
         return cls(name, "bp", required=False, default=default)
 
+    @classmethod
+    def parse(cls, declared: str) -> Field:
+        """Parse one compact field token.
+
+        Grammar: ``name[?][:kind[=spec]]`` where ``?`` marks optional,
+        kind defaults to text, and spec carries the kind's detail:
+        choice/status ``a/b/c@default``, ref table, decimal
+        ``low..high`` (optional: ``default..high``), numeric/text
+        default value (``+`` encodes a space in text defaults).
+        ``code`` alone is the business-code field.
+        """
+        if declared == "code":
+            return cls.code()
+        head, _, rest = declared.partition(":")
+        optional = head.endswith("?")
+        name = head.rstrip("?")
+        kind, _, spec = rest.partition("=")
+        kind = kind or "text"
+        if kind == "text":
+            return cls.text(
+                name, required=not optional, default=spec.replace("+", " ") if optional else None
+            )
+        if kind == "email":
+            return cls(name, "email", required=not optional, default="" if optional else None)
+        if kind in ("choice", "status"):
+            choices_text, _, default = spec.partition("@")
+            choices = tuple(choices_text.split("/"))
+            return cls.choice(name, choices, default or choices[0])
+        if kind == "ref":
+            return cls.ref_to(name, spec, required=not optional)
+        if kind == "decimal":
+            if optional:
+                default, _, high = spec.partition("..")
+                return cls.decimal(name, required=False, default=default, high=high or "1000000")
+            low, _, high = spec.partition("..")
+            return cls.decimal(name, low=low or "0", high=high or "1000000")
+        if kind == "date":
+            return cls.day(name, required=not optional, default="" if optional else None)
+        if kind == "pos":
+            return cls.positive(
+                name, required=not optional and not spec, default=int(spec) if spec else None
+            )
+        if kind == "int":
+            return cls.integer(
+                name, required=not optional and not spec, default=int(spec) if spec else None
+            )
+        if kind == "nonneg":
+            return cls.nonnegative(name, default=int(spec) if spec else 0)
+        if kind == "cents":
+            return cls.cents(name, required=not optional and not spec, default=spec or None)
+        if kind == "bp":
+            return cls.bp(name, default=int(spec) if spec else 0)
+        raise ValueError(f"unknown field kind in token {declared!r}")
+
+    @classmethod
+    def parse_all(cls, spec: str) -> tuple[Field, ...]:
+        return tuple(cls.parse(token) for token in spec.split())
+
 
 @dataclass(frozen=True)
 class Entity:
     name: str
     table: str
-    fields: tuple[Field, ...]
+    fields: tuple[Field, ...] | str
     transitions: dict[str, tuple[str, ...]] = field(default_factory=dict)
     status_field: str = "status"
     create_permission: str = "write"
@@ -130,12 +188,21 @@ class Entity:
     # generic transition never offers them.
     guarded_transitions: tuple[str, ...] = ()
 
+    def __post_init__(self) -> None:
+        if isinstance(self.fields, str):
+            object.__setattr__(self, "fields", Field.parse_all(self.fields))
+
+    @property
+    def declared_fields(self) -> tuple[Field, ...]:
+        assert isinstance(self.fields, tuple)
+        return self.fields
+
     @property
     def field_names(self) -> tuple[str, ...]:
-        return tuple(item.name for item in self.fields)
+        return tuple(item.name for item in self.declared_fields)
 
     def field(self, name: str) -> Field | None:
-        for item in self.fields:
+        for item in self.declared_fields:
             if item.name == name:
                 return item
         return None
