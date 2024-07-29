@@ -10,6 +10,91 @@ from pathlib import Path
 import pytest
 
 from stitchledger.cli import main
+from stitchledger.specs import entity
+
+# Seeded factory codes, stated once: create() fills any of these fields
+# the entity declares, so a setup row names only what differs from the
+# seeded factory. A test whose subject is one of these fields passes it
+# explicitly (an explicit value always wins over the default).
+SEEDED_FIELDS: dict[str, object] = {
+    "po_id": "PO-1",
+    "style_id": "ST-100",
+    "buyer_id": "B-01",
+    "colour": "navy",
+    "line_id": "L-1",
+    "roll_id": "R-1",
+    "cut_plan_id": "CP-1",
+    "size": "M",
+    "shade_lot": "S1",
+    "fabric_code": "FAB-1",
+    "meter_id": "ELEC-1",
+    "machine_id": "M-1",
+    "bundle_id": "BND-1",
+    "operator_code": "OP-1",
+    "recipe_id": "WR-1",
+    "sample_id": "SMP-FIT",
+    "scheme_id": "INC-STD",
+    "finding_id": "FND-1",
+    "inspection_id": "INS-F",
+}
+
+# Per-entity setup defaults: the values setup rows repeat across tests.
+# They are setup conveniences, not spec defaults: a test whose subject
+# is one of these fields passes it explicitly and always wins.
+ENTITY_DEFAULTS: dict[str, dict[str, object]] = {
+    "purchase-order": {
+        "unit_price_cents": "6.25",
+        "order_date": "2026-01-05",
+        "ship_date": "2026-04-01",
+    },
+    "inspection": {"kind": "final", "lot_size": 1000},
+    "carton": {"size_mix": "S:M:L 1:2:1"},
+    "shipment": {"ship_date": "2026-04-01", "quantity": 1000, "method": "sea"},
+    "machine": {"name": "Sewing machine 1", "kind": "sewing", "installed_date": "2026-01-01"},
+    "sample": {"kind": "fit", "sent_date": "2026-01-12", "due_date": "2026-01-22"},
+    "production-entry": {"entry_date": "2026-03-02", "hour": 9},
+    "cost-actual": {"category": "fabric", "recorded_date": "2026-03-20"},
+    "fabric-roll": {"width_cm": "180", "gsm": "180", "length_m": "100"},
+    "invoice": {"issued_date": "2026-04-05", "due_date": "2026-05-20"},
+    "label-batch": {"kind": "carton", "prefix": "CTN", "start_serial": 1, "label_count": 50},
+    "barcode-assignment": {"upc_input": "03600029145"},
+    "meter-reading": {"reading_date": "2026-02-28"},
+    "wash-recipe": {
+        "name": "Enzyme wash",
+        "process": "enzyme",
+        "liquor_ratio": "8",
+        "temp_c": 60,
+        "cycle_minutes": 45,
+        "chemical_name": "cellulase",
+        "dose_g_per_litre": "2.5",
+    },
+    "wash-batch": {"garment_weight_kg": "125"},
+    "utility-meter": {
+        "name": "Main electricity",
+        "kind": "electricity",
+        "unit": "kWh",
+        "rate_cents_per_unit": "0.12",
+    },
+    "incentive-scheme": {"name": "Line bonus", "rate_cents_per_piece": "0.05", "dhu_limit": "2.0"},
+    "operator-certification": {
+        "skill": "sewing",
+        "level": "advanced",
+        "issued_date": "2026-01-01",
+        "expiry_date": "2027-01-01",
+    },
+    "style": {"name": "Bare dress", "category": "dress", "smv_minutes": "20"},
+    "audit-finding": {"severity": "major"},
+    "order-amendment": {"kind": "quantity"},
+    "shipment-booking": {
+        "carrier": "Oceanic",
+        "method": "sea",
+        "etd": "2026-03-30",
+        "eta": "2026-04-25",
+        "cutoff_date": "2026-03-28",
+        "container_type": "40hq",
+    },
+    "debit-note": {"issued_date": "2026-04-16"},
+}
 
 
 class Cli:
@@ -62,6 +147,19 @@ class Cli:
         assert code == 0, f"{args} -> {code}: {payload} {stderr}"
         assert isinstance(payload, dict)
         return payload
+
+    def create(self, entity_name: str, *, actor: str | None = "amina", **fields: object) -> dict:
+        """Create one record, filling seeded/setup defaults (see above).
+
+        Explicit fields win. The merged row is exactly the row an
+        equivalent ``ok("<entity> create", ...)`` call would send for
+        the fields it names; defaults only supply the rest.
+        """
+        declared = entity(entity_name).field_names
+        merged = {name: value for name, value in SEEDED_FIELDS.items() if name in declared}
+        merged.update(ENTITY_DEFAULTS.get(entity_name, {}))
+        merged.update(fields)
+        return self.ok(f"{entity_name} create", actor=actor, **merged)
 
     def refused(
         self, *args: str, expect: int = 1, actor: str | None = "amina", **fields: object

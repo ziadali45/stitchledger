@@ -12,8 +12,8 @@ from stitchledger.engine import run_calc
 def cert(
     cli: Cli, code: str, operator: str, skill: str, level: str, issued: str, expiry: str
 ) -> dict:
-    return cli.ok(
-        "operator-certification create",
+    return cli.create(
+        "operator-certification",
         code=code,
         operator_code=operator,
         skill=skill,
