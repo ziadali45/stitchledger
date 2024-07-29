@@ -6,8 +6,8 @@ from tests.conftest import Cli
 
 
 def restriction(factory: Cli) -> None:
-    factory.ok(
-        "chemical-restriction create",
+    factory.create(
+        "chemical-restriction",
         code="CHEM-1",
         substance="formaldehyde",
         limit_value="75",
@@ -35,8 +35,8 @@ def test_chemical_check_pass_fail_and_missing(factory: Cli) -> None:
 def test_chemical_check_superseded_restriction_ignored(factory: Cli) -> None:
     restriction(factory)
     factory.ok("chemical-restriction transition", key="CHEM-1", to="superseded")
-    factory.ok(
-        "chemical-restriction create",
+    factory.create(
+        "chemical-restriction",
         code="CHEM-2",
         substance="formaldehyde",
         limit_value="20",
@@ -79,27 +79,24 @@ def test_composition_label_problems_listed(factory: Cli) -> None:
 
 
 def finding_with_capa(factory: Cli) -> None:
-    factory.ok(
-        "audit-finding create",
+    factory.create(
+        "audit-finding",
         code="FND-1",
-        buyer_id="B-01",
         category="safety",
         severity="critical",
         description="Blocked fire exit",
         due_date="2026-03-15",
     )
-    factory.ok(
-        "capa-action create",
+    factory.create(
+        "capa-action",
         code="CAPA-1",
-        finding_id="FND-1",
         action="Clear exit corridor",
         owner="Rahim",
         due_date="2026-03-10",
     )
-    factory.ok(
-        "capa-action create",
+    factory.create(
+        "capa-action",
         code="CAPA-2",
-        finding_id="FND-1",
         action="Monthly exit drill",
         owner="Rahim",
         due_date="2026-04-10",
@@ -142,8 +139,8 @@ def test_capa_overdue_worst_first(factory: Cli) -> None:
         description="Missing training record",
         due_date="2026-03-01",
     )
-    factory.ok(
-        "capa-action create",
+    factory.create(
+        "capa-action",
         code="CAPA-9",
         finding_id="FND-2",
         action="File training records",

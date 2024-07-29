@@ -6,9 +6,8 @@ from tests.conftest import Cli
 
 
 def add_operator(factory: Cli, code: str, grade: str, efficiency: int = 8000) -> None:
-    factory.ok(
-        "line-operator create",
-        line_id="L-1",
+    factory.create(
+        "line-operator",
         operator_code=code,
         name=f"Operator {code}",
         skill_grade=grade,
@@ -29,14 +28,8 @@ def test_line_balance_exact_allocation(factory: Cli) -> None:
 
 
 def test_line_balance_efficiency_and_bottleneck(factory: Cli) -> None:
-    factory.ok(
-        "operation create",
-        style_id="ST-100",
-        seq=3,
-        name="Buttonhole",
-        machine="buttonhole",
-        smv_minutes="1.0",
-        grade="A",
+    factory.create(
+        "operation", seq=3, name="Buttonhole", machine="buttonhole", smv_minutes="1.0", grade="A"
     )
     result = factory.ok("style line-balance", key="ST-100", operators=10, efficiency_bp=8000)
     assert sum(row["operators"] for row in result["rows"]) == 10
