@@ -2,42 +2,21 @@
 
 from __future__ import annotations
 
-from stitchledger.spec_types import Entity, Field
-from stitchledger.specs_core import GRADES
+from stitchledger.spec_types import Entity
 
-# Declared-row shorthand: E = entity, F = field factory.
+# E = entity row; fields are compact spec strings (see spec_types).
 E = Entity
-F = Field
 
+# Bundle stage order, shared with the production domain rules.
 STAGES = ("cut", "sewing", "finishing", "packing", "shipped")
-INSPECTION_KINDS = ("inline", "endline", "final", "fabric", "pre_shipment")
-DEFECT_CATEGORIES = (
-    "stitching",
-    "fabric",
-    "measurement",
-    "appearance",
-    "trim",
-    "labelling",
-    "packing",
-)
-SEVERITIES = ("critical", "major", "minor")
-SHIP_METHODS = ("sea", "air", "road", "rail", "courier")
-CERT_KINDS = ("social_audit", "quality_system", "organic", "recycled", "chemical", "fire_safety")
-FINDING_CATEGORIES = ("labour", "safety", "environment", "quality", "documentation", "chemical")
+
 
 OPS_ENTITIES: tuple[Entity, ...] = (
     E(
         "cut-plan",
         "cut_plans",
-        (
-            F.code(),
-            F.ref_to("po_id", "purchase_orders"),
-            F.decimal("marker_length_m", high="100"),
-            F.positive("plies"),
-            F.bp("efficiency_bp"),
-            F.positive("planned_qty"),
-            F.status("planned", "cutting", "cut", "cancelled"),
-        ),
+        "code po_id:ref=purchase_orders marker_length_m:decimal=0..100 plies:pos "
+        "efficiency_bp:bp=0 planned_qty:pos status:status=planned/cutting/cut/cancelled",
         transitions={
             "planned": ("cutting", "cancelled"),
             "cutting": ("cut", "cancelled"),
@@ -50,15 +29,9 @@ OPS_ENTITIES: tuple[Entity, ...] = (
     E(
         "bundle",
         "bundles",
-        (
-            F.code(),
-            F.ref_to("cut_plan_id", "cut_plans"),
-            F.text("colour"),
-            F.text("size"),
-            F.positive("quantity"),
-            F.choice("stage", STAGES, "cut"),
-            F.status("open", "complete", "rework", "shipped", "short"),
-        ),
+        "code cut_plan_id:ref=cut_plans colour size quantity:pos "
+        "stage:choice=cut/sewing/finishing/packing/shipped@cut "
+        "status:status=open/complete/rework/shipped/short",
         transitions={
             "open": ("complete", "rework", "short"),
             "rework": ("open", "complete", "short"),
@@ -72,13 +45,7 @@ OPS_ENTITIES: tuple[Entity, ...] = (
     E(
         "sewing-line",
         "sewing_lines",
-        (
-            F.code(),
-            F.text("name"),
-            F.positive("operators"),
-            F.positive("shift_minutes", required=False, default=480),
-            F.status("active", "idle", "maintenance"),
-        ),
+        "code name operators:pos shift_minutes:pos=480 status:status=active/idle/maintenance",
         transitions={
             "active": ("idle", "maintenance"),
             "idle": ("active", "maintenance"),
@@ -89,14 +56,8 @@ OPS_ENTITIES: tuple[Entity, ...] = (
     E(
         "line-operator",
         "line_operators",
-        (
-            F.ref_to("line_id", "sewing_lines"),
-            F.text("operator_code"),
-            F.text("name"),
-            F.choice("skill_grade", GRADES, "B"),
-            F.bp("efficiency_bp", default=7000),
-            F.status("active", "absent", "left"),
-        ),
+        "line_id:ref=sewing_lines operator_code name skill_grade:choice=A/B/C/D@B "
+        "efficiency_bp:bp=7000 status:status=active/absent/left",
         transitions={"active": ("absent", "left"), "absent": ("active", "left"), "left": ()},
         has_created_at=False,
         create_permission="production",
@@ -104,15 +65,8 @@ OPS_ENTITIES: tuple[Entity, ...] = (
     E(
         "production-entry",
         "production_entries",
-        (
-            F.ref_to("line_id", "sewing_lines"),
-            F.ref_to("po_id", "purchase_orders"),
-            F.day("entry_date"),
-            F.integer("hour"),
-            F.nonnegative("produced"),
-            F.nonnegative("defects"),
-            F.nonnegative("operators_present"),
-        ),
+        "line_id:ref=sewing_lines po_id:ref=purchase_orders entry_date:date hour:int "
+        "produced:nonneg=0 defects:nonneg=0 operators_present:nonneg=0",
         status_field="",
         has_created_at=False,
         create_permission="production",
@@ -120,20 +74,11 @@ OPS_ENTITIES: tuple[Entity, ...] = (
     E(
         "inspection",
         "inspections",
-        (
-            F.code(),
-            F.ref_to("po_id", "purchase_orders"),
-            F.choice("kind", INSPECTION_KINDS, "endline"),
-            F.positive("lot_size"),
-            F.positive("sample_size"),
-            F.nonnegative("accept_no"),
-            F.positive("reject_no"),
-            F.nonnegative("defects_found"),
-            F.choice("result", ("pending", "accept", "reject"), "pending"),
-            F.text("inspector", required=False, default=""),
-            F.day("inspected_date", required=False, default=""),
-            F.status("open", "closed"),
-        ),
+        "code po_id:ref=purchase_orders "
+        "kind:choice=inline/endline/final/fabric/pre_shipment@endline lot_size:pos sample_size:pos "
+        "accept_no:nonneg=0 reject_no:pos defects_found:nonneg=0 "
+        "result:choice=pending/accept/reject@pending inspector? inspected_date?:date "
+        "status:status=open/closed",
         transitions={"open": ("closed",), "closed": ()},
         create_permission="quality",
         guarded_fields=("sample_size", "accept_no", "reject_no", "defects_found", "result"),
@@ -142,13 +87,9 @@ OPS_ENTITIES: tuple[Entity, ...] = (
     E(
         "defect-record",
         "defect_records",
-        (
-            F.ref_to("inspection_id", "inspections"),
-            F.text("defect_code"),
-            F.choice("category", DEFECT_CATEGORIES, "stitching"),
-            F.positive("count"),
-            F.choice("severity", SEVERITIES, "major"),
-        ),
+        "inspection_id:ref=inspections defect_code "
+        "category:choice=stitching/fabric/measurement/appearance/trim/labelling/packing@stitching "
+        "count:pos severity:choice=critical/major/minor@major",
         status_field="",
         has_created_at=False,
         create_permission="quality",
@@ -156,15 +97,8 @@ OPS_ENTITIES: tuple[Entity, ...] = (
     E(
         "rework-order",
         "rework_orders",
-        (
-            F.code(),
-            F.ref_to("bundle_id", "bundles"),
-            F.text("defect_code"),
-            F.positive("quantity"),
-            F.status("open", "in_progress", "done", "scrapped"),
-            F.day("opened_date"),
-            F.day("closed_date", required=False, default=""),
-        ),
+        "code bundle_id:ref=bundles defect_code quantity:pos "
+        "status:status=open/in_progress/done/scrapped opened_date:date closed_date?:date",
         transitions={
             "open": ("in_progress", "scrapped"),
             "in_progress": ("done", "scrapped"),
@@ -176,15 +110,8 @@ OPS_ENTITIES: tuple[Entity, ...] = (
     E(
         "carton",
         "cartons",
-        (
-            F.code(),
-            F.ref_to("po_id", "purchase_orders"),
-            F.text("colour"),
-            F.text("size_mix"),
-            F.positive("quantity"),
-            F.decimal("gross_weight_kg", required=False, default="0", high="1000"),
-            F.status("packed", "labelled", "shipped", "held"),
-        ),
+        "code po_id:ref=purchase_orders colour size_mix quantity:pos "
+        "gross_weight_kg?:decimal=0..1000 status:status=packed/labelled/shipped/held",
         transitions={
             "packed": ("labelled", "held"),
             "labelled": ("shipped", "held"),
@@ -197,15 +124,8 @@ OPS_ENTITIES: tuple[Entity, ...] = (
     E(
         "shipment",
         "shipments",
-        (
-            F.code(),
-            F.ref_to("po_id", "purchase_orders"),
-            F.day("ship_date"),
-            F.choice("method", SHIP_METHODS, "sea"),
-            F.positive("quantity"),
-            F.text("tracking_ref", required=False, default=""),
-            F.status("booked", "loaded", "in_transit", "delivered", "cancelled"),
-        ),
+        "code po_id:ref=purchase_orders ship_date:date method:choice=sea/air/road/rail/courier@sea "
+        "quantity:pos tracking_ref? status:status=booked/loaded/in_transit/delivered/cancelled",
         transitions={
             "booked": ("loaded", "cancelled"),
             "loaded": ("in_transit",),
@@ -217,16 +137,8 @@ OPS_ENTITIES: tuple[Entity, ...] = (
     E(
         "invoice",
         "invoices",
-        (
-            F.code(),
-            F.ref_to("buyer_id", "buyers"),
-            F.ref_to("po_id", "purchase_orders"),
-            F.cents("amount_cents"),
-            F.day("issued_date"),
-            F.day("due_date"),
-            F.cents("paid_cents", required=False, default="0"),
-            F.status("issued", "part_paid", "paid", "overdue", "void"),
-        ),
+        "code buyer_id:ref=buyers po_id:ref=purchase_orders amount_cents:cents issued_date:date "
+        "due_date:date paid_cents:cents=0 status:status=issued/part_paid/paid/overdue/void",
         transitions={
             "issued": ("part_paid", "paid", "overdue", "void"),
             "part_paid": ("paid", "overdue"),
@@ -241,15 +153,11 @@ OPS_ENTITIES: tuple[Entity, ...] = (
     E(
         "certificate",
         "certificates",
-        (
-            F.code(),
-            F.choice("kind", CERT_KINDS, "social_audit"),
-            F.text("issuer"),
-            F.text("scope", required=False, default=""),
-            F.day("issued_date"),
-            F.day("expiry_date"),
-            F.status("valid", "expiring", "expired", "revoked"),
-        ),
+        "code "
+        "kind:choice=social_audit/quality_system/organic/recycled/"
+        "chemical/fire_safety@social_audit "
+        "issuer scope? issued_date:date expiry_date:date "
+        "status:status=valid/expiring/expired/revoked",
         transitions={
             "valid": ("expiring", "expired", "revoked"),
             "expiring": ("valid", "expired", "revoked"),
@@ -261,14 +169,8 @@ OPS_ENTITIES: tuple[Entity, ...] = (
     E(
         "tna-task",
         "tna_tasks",
-        (
-            F.ref_to("po_id", "purchase_orders"),
-            F.text("name"),
-            F.text("owner", required=False, default=""),
-            F.day("planned_date"),
-            F.day("done_date", required=False, default=""),
-            F.status("pending", "done", "blocked", "waived"),
-        ),
+        "po_id:ref=purchase_orders name owner? planned_date:date done_date?:date "
+        "status:status=pending/done/blocked/waived",
         transitions={
             "pending": ("done", "blocked", "waived"),
             "blocked": ("pending", "done", "waived"),
@@ -280,15 +182,10 @@ OPS_ENTITIES: tuple[Entity, ...] = (
     E(
         "audit-finding",
         "audit_findings",
-        (
-            F.code(),
-            F.ref_to("buyer_id", "buyers", required=False),
-            F.choice("category", FINDING_CATEGORIES, "quality"),
-            F.choice("severity", SEVERITIES, "minor"),
-            F.text("description"),
-            F.day("due_date"),
-            F.status("open", "corrective_action", "verified", "closed"),
-        ),
+        "code buyer_id?:ref=buyers "
+        "category:choice=labour/safety/environment/quality/documentation/chemical@quality "
+        "severity:choice=critical/major/minor@minor description due_date:date "
+        "status:status=open/corrective_action/verified/closed",
         transitions={
             "open": ("corrective_action",),
             "corrective_action": ("verified", "open"),

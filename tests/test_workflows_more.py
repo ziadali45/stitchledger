@@ -5,19 +5,11 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from tests.conftest import Cli, accept_final, inspect_roll_ok, pack, reserve
+from tests.conftest import Cli, accept_final, cut_plan, inspect_roll_ok, pack, reserve
 
 
 def test_cut_plan_lifecycle_and_bundle_short(factory: Cli) -> None:
-    plan = factory.ok(
-        "cut-plan create",
-        code="CP-1",
-        po_id="PO-1",
-        marker_length_m="6.5",
-        plies=80,
-        efficiency_bp=8200,
-        planned_qty=1000,
-    )
+    plan = cut_plan(factory)
     assert plan["status"] == "planned"
     assert plan["efficiency_bp"] == 8200
     short = factory.refused("cut-plan start", key="CP-1")
