@@ -2,35 +2,45 @@
 
 from __future__ import annotations
 
-from decimal import ROUND_CEILING, Decimal
+from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, Values, d, grouped, i, pct, positive, positive_int
+from stitchledger.engine import (
+    Calc,
+    Values,
+    bp_frac,
+    ceil,
+    d,
+    grouped,
+    i,
+    pct,
+    positive,
+    positive_int,
+)
 from stitchledger.errors import unusable
 
 C = grouped("finance")
 
-
-def _cents(value: Decimal) -> int:
-    return int(value.to_integral_value(rounding=ROUND_CEILING))
+from stitchledger.calc_cash import CASH_CALCS  # noqa: E402
+from stitchledger.calc_trade import TRADE_CALCS  # noqa: E402
 
 
 def garment_cost(values: Values) -> dict[str, object]:
     """Full FOB cost per garment from fabric, trims, labour and overhead."""
     fabric = d(values, "consumption_m") * Decimal(i(values, "fabric_price_cents_per_m"))
-    fabric *= 1 + Decimal(i(values, "wastage_bp")) / 10_000
+    fabric *= 1 + bp_frac(values, "wastage_bp")
     trims = Decimal(i(values, "trims_cents"))
     labour = d(values, "smv_minutes") * Decimal(i(values, "labour_rate_cents_per_minute"))
     subtotal = fabric + trims + labour
-    overhead = subtotal * Decimal(i(values, "overhead_bp")) / 10_000
+    overhead = subtotal * bp_frac(values, "overhead_bp")
     total = subtotal + overhead
     return {
-        "fabric_cents": _cents(fabric),
+        "fabric_cents": ceil(fabric),
         "trims_cents": int(trims),
-        "labour_cents": _cents(labour),
-        "overhead_cents": _cents(overhead),
-        "total_cost_cents": _cents(total),
-        "total_cost_usd": v.format_money(_cents(total)),
+        "labour_cents": ceil(labour),
+        "overhead_cents": ceil(overhead),
+        "total_cost_cents": ceil(total),
+        "total_cost_usd": v.format_money(ceil(total)),
         "fabric_share_pct": pct(fabric, total) if total else Decimal(0),
     }
 
@@ -68,7 +78,7 @@ def target_price(values: Values) -> dict[str, object]:
     if target_bp >= 10_000:
         raise unusable("out_of_range", "target margin must be below 100 percent")
     price = cost / (1 - target_bp / 10_000)
-    return {"price_cents": _cents(price), "price_usd": v.format_money(_cents(price))}
+    return {"price_cents": ceil(price), "price_usd": v.format_money(ceil(price))}
 
 
 def break_even(values: Values) -> dict[str, object]:
@@ -78,10 +88,7 @@ def break_even(values: Values) -> dict[str, object]:
     if contribution <= 0:
         raise unusable("no_contribution", "price must exceed variable cost per garment")
     qty = fixed / contribution
-    return {
-        "break_even_pieces": int(qty.to_integral_value(rounding=ROUND_CEILING)),
-        "contribution_cents": int(contribution),
-    }
+    return {"break_even_pieces": ceil(qty), "contribution_cents": int(contribution)}
 
 
 def cost_per_minute(values: Values) -> dict[str, object]:
@@ -99,12 +106,12 @@ def late_penalty(values: Values) -> dict[str, object]:
     """Buyer late-delivery penalty: basis points of order value per week."""
     order_value = Decimal(i(values, "order_value_cents"))
     weeks = d(values, "weeks_late")
-    penalty = order_value * Decimal(i(values, "penalty_bp_per_week")) / 10_000 * weeks
-    cap = order_value * Decimal(i(values, "cap_bp")) / 10_000
+    penalty = order_value * bp_frac(values, "penalty_bp_per_week") * weeks
+    cap = order_value * bp_frac(values, "cap_bp")
     charged = min(penalty, cap) if cap else penalty
     return {
-        "penalty_cents": _cents(charged),
-        "penalty_usd": v.format_money(_cents(charged)),
+        "penalty_cents": ceil(charged),
+        "penalty_usd": v.format_money(ceil(charged)),
         "capped": bool(cap and penalty > cap),
     }
 
@@ -112,7 +119,7 @@ def late_penalty(values: Values) -> dict[str, object]:
 def invoice_discount(values: Values) -> dict[str, object]:
     """Early-payment discount versus waiting for full terms."""
     amount = Decimal(i(values, "amount_cents"))
-    discount = amount * Decimal(i(values, "discount_bp")) / 10_000
+    discount = amount * bp_frac(values, "discount_bp")
     days_early = i(values, "days_early")
     annualised = (
         (discount / (amount - discount) * 365 / days_early * 100)
@@ -120,8 +127,8 @@ def invoice_discount(values: Values) -> dict[str, object]:
         else Decimal(0)
     )
     return {
-        "discount_cents": _cents(discount),
-        "pay_now_cents": int(amount - _cents(discount)),
+        "discount_cents": ceil(discount),
+        "pay_now_cents": int(amount - ceil(discount)),
         "annualised_rate_pct": v.quantize(annualised),
     }
 
@@ -129,12 +136,12 @@ def invoice_discount(values: Values) -> dict[str, object]:
 def lc_charges(values: Values) -> dict[str, object]:
     """Letter-of-credit bank charges: percentage plus fixed fees."""
     amount = Decimal(i(values, "amount_cents"))
-    pct_charge = amount * Decimal(i(values, "charge_bp")) / 10_000
+    pct_charge = amount * bp_frac(values, "charge_bp")
     total = pct_charge + Decimal(i(values, "fixed_fee_cents"))
     return {
-        "percentage_charge_cents": _cents(pct_charge),
-        "total_charges_cents": _cents(total),
-        "net_received_cents": int(amount - _cents(total)),
+        "percentage_charge_cents": ceil(pct_charge),
+        "total_charges_cents": ceil(total),
+        "net_received_cents": int(amount - ceil(total)),
     }
 
 
@@ -144,9 +151,9 @@ def currency_convert(values: Values) -> dict[str, object]:
     rate = positive(values, "rate")
     converted = amount * rate
     return {
-        "converted_cents": _cents(converted),
+        "converted_cents": ceil(converted),
         "exact_cents": v.quantize(converted, "0.0001"),
-        "rounding_cents": v.quantize(Decimal(_cents(converted)) - converted, "0.0001"),
+        "rounding_cents": v.quantize(Decimal(ceil(converted)) - converted, "0.0001"),
     }
 
 
@@ -158,9 +165,9 @@ def cost_variance(values: Values) -> dict[str, object]:
     price_var = (act_price - std_price) * act_qty
     usage_var = (act_qty - std_qty) * std_price
     return {
-        "price_variance_cents": _cents(price_var),
-        "usage_variance_cents": _cents(usage_var),
-        "total_variance_cents": _cents(price_var + usage_var),
+        "price_variance_cents": ceil(price_var),
+        "usage_variance_cents": ceil(usage_var),
+        "total_variance_cents": ceil(price_var + usage_var),
         "verdict": "adverse" if price_var + usage_var > 0 else "favourable",
     }
 
@@ -170,12 +177,12 @@ def working_capital(values: Values) -> dict[str, object]:
     fabric_days = i(values, "fabric_paid_days_before_shipment")
     terms = i(values, "buyer_terms_days")
     order_value = Decimal(i(values, "order_value_cents"))
-    annual_bp = Decimal(i(values, "annual_rate_bp")) / 10_000
+    annual_bp = bp_frac(values, "annual_rate_bp")
     days = fabric_days + terms
     finance = order_value * annual_bp * Decimal(days) / 365
     return {
         "cash_cycle_days": days,
-        "finance_cost_cents": _cents(finance),
+        "finance_cost_cents": ceil(finance),
         "finance_cost_pct": pct(finance, order_value) if order_value else Decimal(0),
     }
 
@@ -203,9 +210,9 @@ def overhead_absorption(values: Values) -> dict[str, object]:
     if planned <= 0 or actual <= 0:
         raise unusable("out_of_range", "planned and actual pieces must be positive")
     return {
-        "planned_cents_each": _cents(overhead / planned),
-        "actual_cents_each": _cents(overhead / actual),
-        "under_absorbed_cents": _cents(overhead - overhead / planned * actual),
+        "planned_cents_each": ceil(overhead / planned),
+        "actual_cents_each": ceil(overhead / actual),
+        "under_absorbed_cents": ceil(overhead - overhead / planned * actual),
     }
 
 
@@ -217,13 +224,13 @@ def quote_price(values: Values) -> dict[str, object]:
     if margin_bp + commission_bp >= 10000:
         raise unusable("out_of_range", "margin plus commission must stay below 100%")
     price = cost / (1 - (margin_bp + commission_bp) / 10000)
-    price_cents = _cents(price)
+    price_cents = ceil(price)
     return {
         "cost_cents": int(cost),
         "price_cents": price_cents,
         "price_usd": v.format_money(price_cents),
-        "margin_cents": _cents(price * margin_bp / 10000),
-        "commission_cents": _cents(price * commission_bp / 10000),
+        "margin_cents": ceil(price * margin_bp / 10000),
+        "commission_cents": ceil(price * commission_bp / 10000),
     }
 
 
@@ -236,290 +243,59 @@ def payment_terms_cost(values: Values) -> dict[str, object]:
     return {
         "amount_cents": int(amount),
         "terms_days": days,
-        "financing_cost_cents": _cents(cost),
-        "effective_price_cents": int(amount) - _cents(cost),
+        "financing_cost_cents": ceil(cost),
+        "effective_price_cents": int(amount) - ceil(cost),
         "cost_pct": pct(cost, amount) if amount else Decimal(0),
-    }
-
-
-def freight_per_garment(values: Values) -> dict[str, object]:
-    """Container freight spread over packed pieces, with fill check."""
-    container = Decimal(i(values, "container_cost_cents"))
-    pieces = i(values, "pieces")
-    capacity = i(values, "capacity_pieces")
-    if pieces <= 0 or capacity <= 0 or pieces > capacity:
-        raise unusable("out_of_range", "pieces must be positive and within container capacity")
-    per_piece = container / pieces
-    full = container / capacity
-    return {
-        "freight_per_garment_cents": v.quantize(per_piece, "0.01"),
-        "at_full_load_cents": v.quantize(full, "0.01"),
-        "fill_pct": pct(Decimal(pieces), Decimal(capacity)),
-        "wasted_freight_cents": _cents(container - full * pieces),
-    }
-
-
-def factoring_cost(values: Values) -> dict[str, object]:
-    """Cost of factoring an invoice: advance, fee and interest.
-
-    The factor advances a share of face value now, charges a flat fee
-    on the invoice and interest on the advance for the days until the
-    buyer pays (360-day year). Net received now is what planning can
-    spend; total cost is what the acceleration actually costs.
-    """
-    amount = Decimal(positive_int(values, "invoice_cents"))
-    advance_bp = Decimal(i(values, "advance_bp"))
-    fee_bp = Decimal(i(values, "fee_bp"))
-    rate_bp = Decimal(i(values, "annual_rate_bp"))
-    days = i(values, "days")
-    advance = amount * advance_bp / 10_000
-    fee = amount * fee_bp / 10_000
-    interest = advance * rate_bp / 10_000 * Decimal(days) / 360
-    total_cost = fee + interest
-    return {
-        "advance_cents": _cents(advance),
-        "fee_cents": _cents(fee),
-        "interest_cents": _cents(interest),
-        "total_cost_cents": _cents(total_cost),
-        "net_received_now_cents": _cents(advance - fee),
-        "reserve_released_later_cents": _cents(amount - advance - interest),
-        "cost_pct_of_invoice": pct(total_cost, amount),
-    }
-
-
-def duty_drawback(values: Values) -> dict[str, object]:
-    """Import duty refunded on exported garments, net duty retained.
-
-    Drawback schemes refund a stated share of duty paid on imported
-    fabric once the garments ship; the retained share is a real cost
-    per garment that belongs in the FOB price.
-    """
-    duty_paid = Decimal(i(values, "duty_paid_cents"))
-    drawback_bp = Decimal(i(values, "drawback_bp"))
-    pieces = positive_int(values, "pieces")
-    refund = duty_paid * drawback_bp / 10_000
-    retained = duty_paid - refund
-    return {
-        "refund_cents": _cents(refund),
-        "retained_duty_cents": _cents(retained),
-        "refund_per_garment_cents": v.quantize(refund / pieces, "0.01"),
-        "retained_per_garment_cents": v.quantize(retained / pieces, "0.01"),
-    }
-
-
-def price_escalation(values: Values) -> dict[str, object]:
-    """Repeat-order price after fabric and labour inflation.
-
-    Only the fabric and labour shares of the base price escalate, each
-    at its own rate; the remainder (overhead, margin) stays put, so
-    the blended increase is the share-weighted inflation.
-    """
-    base = Decimal(positive_int(values, "base_price_cents"))
-    fabric_share = Decimal(i(values, "fabric_share_bp"))
-    fabric_inflation = Decimal(i(values, "fabric_inflation_bp"))
-    labour_share = Decimal(i(values, "labour_share_bp"))
-    labour_inflation = Decimal(i(values, "labour_inflation_bp"))
-    if fabric_share + labour_share > 10_000:
-        raise unusable(
-            "out_of_range", "fabric and labour shares cannot exceed 100 percent of price"
-        )
-    increase_bp = (fabric_share * fabric_inflation + labour_share * labour_inflation) / 10_000
-    new_price = base * (1 + increase_bp / 10_000)
-    return {
-        "blended_increase_bp": v.quantize(increase_bp, "0.01"),
-        "increase_cents": _cents(new_price - base),
-        "new_price_cents": _cents(new_price),
-        "new_price_usd": v.format_money(_cents(new_price)),
-    }
-
-
-def lc_discount(values: Values) -> dict[str, object]:
-    """Proceeds from discounting a letter-of-credit amount early."""
-    amount = Decimal(positive_int(values, "amount_cents"))
-    days = Decimal(positive_int(values, "days"))
-    rate = Decimal(i(values, "annual_rate_bp")) / 10_000
-    fee = Decimal(i(values, "fee_cents"))
-    if rate < 0 or fee < 0:
-        raise unusable("out_of_range", "rate and fee cannot be negative")
-    discount = amount * rate * days / 365
-    proceeds = amount - discount - fee
-    if proceeds <= 0:
-        raise unusable(
-            "out_of_range", "discount and fee consume the LC amount", field="amount_cents"
-        )
-    return {
-        "discount_cents": int(v.quantize(discount, "1")),
-        "fee_cents": int(fee),
-        "proceeds_cents": int(v.quantize(proceeds, "1")),
-        "effective_cost_pct": pct(discount + fee, amount),
-    }
-
-
-def freight_break_even(values: Values) -> dict[str, object]:
-    """Air freight premium against late-delivery penalty exposure."""
-    pieces = Decimal(positive_int(values, "pieces"))
-    air = Decimal(i(values, "air_cents_per_garment"))
-    sea = Decimal(i(values, "sea_cents_per_garment"))
-    delay_days = Decimal(i(values, "delay_days"))
-    penalty_bp = Decimal(i(values, "penalty_bp_per_week")) / 10_000
-    order_value = Decimal(positive_int(values, "order_value_cents"))
-    if min(air, sea, delay_days, penalty_bp) < 0:
-        raise unusable("out_of_range", "freight, delay and penalty cannot be negative")
-    premium = (air - sea) * pieces
-    penalty = order_value * penalty_bp * delay_days / 7
-    return {
-        "air_premium_cents": int(v.quantize(premium, "1")),
-        "penalty_exposure_cents": int(v.quantize(penalty, "1")),
-        "saving_if_air_cents": int(v.quantize(penalty - premium, "1")),
-        "verdict": "air_cheaper" if premium < penalty else "sea_cheaper",
     }
 
 
 FINANCE_CALCS: tuple[Calc, ...] = (
     C(
         "garment-cost",
-        (
-            "consumption_m",
-            ("fabric_price_cents_per_m", "int"),
-            ("wastage_bp", "bp", "300"),
-            ("trims_cents", "int"),
-            "smv_minutes",
-            ("labour_rate_cents_per_minute", "int"),
-            ("overhead_bp", "bp", "1000"),
-        ),
+        "consumption_m fabric_price_cents_per_m:int wastage_bp:bp=300 "
+        "trims_cents:int smv_minutes labour_rate_cents_per_minute:int overhead_bp:bp=1000",
         garment_cost,
     ),
     C(
         "cmt-vs-fob",
-        (
-            ("quantity", "int"),
-            ("cmt_cents", "int"),
-            ("fob_price_cents", "int"),
-            ("fob_cost_cents", "int"),
-        ),
+        "quantity:int cmt_cents:int fob_price_cents:int fob_cost_cents:int",
         cmt_vs_fob,
     ),
-    C("margin", (("price_cents", "int"), ("cost_cents", "int")), margin),
-    C("target-price", (("cost_cents", "int"), ("target_margin_bp", "bp")), target_price),
-    C(
-        "break-even",
-        (("fixed_cost_cents", "int"), ("price_cents", "int"), ("variable_cost_cents", "int")),
-        break_even,
-    ),
-    C("cost-per-minute", (("monthly_cost_cents", "int"), "earned_minutes_month"), cost_per_minute),
+    C("margin", "price_cents:int cost_cents:int", margin),
+    C("target-price", "cost_cents:int target_margin_bp:bp", target_price),
+    C("break-even", "fixed_cost_cents:int price_cents:int variable_cost_cents:int", break_even),
+    C("cost-per-minute", "monthly_cost_cents:int earned_minutes_month", cost_per_minute),
     C(
         "late-penalty",
-        (
-            ("order_value_cents", "int"),
-            "weeks_late",
-            ("penalty_bp_per_week", "bp"),
-            ("cap_bp", "bp", "0"),
-        ),
+        "order_value_cents:int weeks_late penalty_bp_per_week:bp cap_bp:bp=0",
         late_penalty,
     ),
-    C(
-        "invoice-discount",
-        (("amount_cents", "int"), ("discount_bp", "bp"), ("days_early", "int")),
-        invoice_discount,
-    ),
-    C(
-        "lc-charges",
-        (("amount_cents", "int"), ("charge_bp", "bp"), ("fixed_fee_cents", "int", "0")),
-        lc_charges,
-    ),
-    C("currency-convert", (("amount_cents", "int"), "rate"), currency_convert),
+    C("invoice-discount", "amount_cents:int discount_bp:bp days_early:int", invoice_discount),
+    C("lc-charges", "amount_cents:int charge_bp:bp fixed_fee_cents:int=0", lc_charges),
+    C("currency-convert", "amount_cents:int rate", currency_convert),
     C(
         "cost-variance",
-        (
-            "standard_qty",
-            "actual_qty",
-            ("standard_price_cents", "int"),
-            ("actual_price_cents", "int"),
-        ),
+        "standard_qty actual_qty standard_price_cents:int actual_price_cents:int",
         cost_variance,
     ),
     C(
         "working-capital",
-        (
-            ("fabric_paid_days_before_shipment", "int"),
-            ("buyer_terms_days", "int"),
-            ("order_value_cents", "int"),
-            ("annual_rate_bp", "bp"),
-        ),
+        "fabric_paid_days_before_shipment:int buyer_terms_days:int "
+        "order_value_cents:int annual_rate_bp:bp",
         working_capital,
     ),
-    C(
-        "milestone-split",
-        (("order_value_cents", "int"), ("deposit_bp", "bp"), ("production_bp", "bp")),
-        milestone_split,
-    ),
+    C("milestone-split", "order_value_cents:int deposit_bp:bp production_bp:bp", milestone_split),
     C(
         "overhead-absorption",
-        (("monthly_overhead_cents", "int"), ("planned_pieces", "int"), ("actual_pieces", "int")),
+        "monthly_overhead_cents:int planned_pieces:int actual_pieces:int",
         overhead_absorption,
     ),
-    C(
-        "quote-price",
-        (("cost_cents", "int"), ("margin_bp", "bp"), ("commission_bp", "bp", "0")),
-        quote_price,
-    ),
+    C("quote-price", "cost_cents:int margin_bp:bp commission_bp:bp=0", quote_price),
     C(
         "payment-terms-cost",
-        (("amount_cents", "int"), ("terms_days", "int"), ("annual_rate_bp", "bp")),
+        "amount_cents:int terms_days:int annual_rate_bp:bp",
         payment_terms_cost,
     ),
-    C(
-        "freight-per-garment",
-        (("container_cost_cents", "int"), ("pieces", "int"), ("capacity_pieces", "int")),
-        freight_per_garment,
-    ),
-    C(
-        "factoring-cost",
-        (
-            ("invoice_cents", "money"),
-            ("advance_bp", "bp", "8000"),
-            ("fee_bp", "bp"),
-            ("annual_rate_bp", "bp"),
-            ("days", "int"),
-        ),
-        factoring_cost,
-    ),
-    C(
-        "duty-drawback",
-        (("duty_paid_cents", "money"), ("drawback_bp", "bp"), ("pieces", "int")),
-        duty_drawback,
-    ),
-    C(
-        "price-escalation",
-        (
-            ("base_price_cents", "money"),
-            ("fabric_share_bp", "bp"),
-            ("fabric_inflation_bp", "bp"),
-            ("labour_share_bp", "bp"),
-            ("labour_inflation_bp", "bp"),
-        ),
-        price_escalation,
-    ),
-    C(
-        "lc-discount",
-        (
-            ("amount_cents", "money"),
-            ("days", "int"),
-            ("annual_rate_bp", "bp"),
-            ("fee_cents", "money", "0"),
-        ),
-        lc_discount,
-    ),
-    C(
-        "freight-break-even",
-        (
-            ("pieces", "int"),
-            ("air_cents_per_garment", "int"),
-            ("sea_cents_per_garment", "int"),
-            ("delay_days", "int"),
-            ("penalty_bp_per_week", "bp"),
-            ("order_value_cents", "money"),
-        ),
-        freight_break_even,
-    ),
+    *CASH_CALCS,
+    *TRADE_CALCS,
 )

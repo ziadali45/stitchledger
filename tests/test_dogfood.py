@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from tests.conftest import Cli, inspect_roll_ok
+from tests.conftest import Cli, cut_plan, inspect_roll_ok
 
 
 def test_order_to_shipment_to_payment(factory: Cli, tmp_path: Path) -> None:
@@ -36,15 +36,7 @@ def test_order_to_shipment_to_payment(factory: Cli, tmp_path: Path) -> None:
     assert issued["position"]["free_m"] == "264"
 
     # Cutting: one plan, bundles per size, moved through the stages.
-    factory.ok(
-        "cut-plan create",
-        code="CP-1",
-        po_id="PO-1",
-        marker_length_m="6.5",
-        plies=80,
-        efficiency_bp=8200,
-        planned_qty=1000,
-    )
+    cut_plan(factory)
     for code, size, qty in (("BND-S", "S", 250), ("BND-M", "M", 500), ("BND-L", "L", 250)):
         factory.ok(
             "bundle create", code=code, cut_plan_id="CP-1", colour="navy", size=size, quantity=qty

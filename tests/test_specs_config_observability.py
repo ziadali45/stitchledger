@@ -50,9 +50,9 @@ KNOWN_PERMISSIONS = {
 
 
 def test_entity_registry_is_complete_and_unique() -> None:
-    assert len(ENTITIES) == 33
-    assert len(BY_NAME) == 33
-    assert len(BY_TABLE) == 33
+    assert len(ENTITIES) == 52
+    assert len(BY_NAME) == 52
+    assert len(BY_TABLE) == 52
     assert entity("buyer").table == "buyers"
     assert entity("purchase-order").name == "purchase-order"
     with pytest.raises(StitchError) as caught:

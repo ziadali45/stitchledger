@@ -8,9 +8,11 @@ from pathlib import Path
 from tests.conftest import (
     Cli,
     accept_final,
+    cut_plan,
     fabric_roll,
     finish,
     inspect_roll_ok,
+    lc_milestone,
     make_invoice,
     pack,
     reserve,
@@ -52,15 +54,7 @@ def test_round2_order_flow_grading_to_finishing(factory: Cli) -> None:
     assert inventory["fabric_value_cents"] == 300000
     assert inventory["verdict"] == "valued"
 
-    factory.ok(
-        "cut-plan create",
-        code="CP-1",
-        po_id="PO-1",
-        marker_length_m="6.5",
-        plies=80,
-        efficiency_bp=8200,
-        planned_qty=1000,
-    )
+    cut_plan(factory)
     lay = factory.ok("cut-plan lay-check", key="CP-1")
     assert lay["verdict"] == "covered"
     started = factory.ok("cut-plan start", key="CP-1")
@@ -113,14 +107,7 @@ def test_round2_shipment_to_cash_and_refusals(factory: Cli, tmp_path: Path) -> N
     assert incomplete["missing"] == ["cartons_not_linked", "invoice_missing"]
     factory.ok("shipment link-cartons", key="SHP-1", carton_codes="CTN-1")
     make_invoice(factory)
-    factory.ok(
-        "lc-milestone create",
-        code="LC-1",
-        po_id="PO-1",
-        name="sight",
-        pct_bp=3000,
-        due_date="2026-03-01",
-    )
+    lc_milestone(factory)
     factory.ok("lc-milestone transition", key="LC-1", to="due")
     forecast = factory.refused("finance cash-forecast", as_of="2026-03-20", weeks=10)
     assert forecast["forecast_total_cents"] == 812500
