@@ -46,11 +46,9 @@ def test_void_invoice_cannot_be_paid(factory: Cli) -> None:
 
 def test_invoice_ageing_buckets(factory: Cli) -> None:
     make_invoice(factory, "INV-CUR", "100.00")
-    factory.ok(
-        "invoice create",
+    factory.create(
+        "invoice",
         code="INV-OLD",
-        buyer_id="B-01",
-        po_id="PO-1",
         amount_cents="200.00",
         issued_date="2026-01-01",
         due_date="2026-02-01",
@@ -86,7 +84,7 @@ def test_shipment_blocked_without_accepted_final_audit(factory: Cli) -> None:
 
 def test_shipment_blocked_by_rejected_final_audit(factory: Cli) -> None:
     pack(factory)
-    factory.ok("inspection create", code="INS-F", po_id="PO-1", kind="final", lot_size=1000)
+    factory.create("inspection", code="INS-F")
     factory.ok(
         "inspection result",
         key="INS-F",

@@ -207,7 +207,7 @@ def test_release_check_needs_latest_closed_audit_accepted(factory: Cli) -> None:
 
 
 def test_inline_inspection_does_not_release_shipment(factory: Cli) -> None:
-    factory.ok("inspection create", code="INS-IN", po_id="PO-1", kind="inline", lot_size="1000")
+    factory.create("inspection", code="INS-IN", kind="inline", lot_size="1000")
     close(factory, "INS-IN", 0)
     code, payload, _ = factory.run("purchase-order release-check", key="PO-1")
     assert code == 1
@@ -222,8 +222,8 @@ def test_defect_pareto_shares_and_cumulative(factory: Cli) -> None:
         ("broken-stitch", "stitching", 10, "major"),
     ]
     for defect_code, category, count, severity in rows:
-        factory.ok(
-            "defect-record create",
+        factory.create(
+            "defect-record",
             inspection_id=str(opened["id"]),
             defect_code=defect_code,
             category=category,
@@ -243,11 +243,9 @@ def test_defect_pareto_shares_and_cumulative(factory: Cli) -> None:
 
 def test_rework_order_lifecycle(factory: Cli) -> None:
     cut_plan(factory)
-    bundle = factory.ok(
-        "bundle create", code="BND-1", cut_plan_id="CP-1", colour="navy", size="M", quantity="50"
-    )
-    rework = factory.ok(
-        "rework-order create",
+    bundle = factory.create("bundle", code="BND-1", quantity="50")
+    rework = factory.create(
+        "rework-order",
         code="RW-1",
         bundle_id=str(bundle["id"]),
         defect_code="open-seam",
