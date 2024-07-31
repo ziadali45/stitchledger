@@ -7,9 +7,7 @@ from tests.conftest import Cli, fabric_roll, inspect_roll_ok, reserve, trim_stoc
 
 def test_inventory_value_fabric_trim_remnant(factory: Cli) -> None:
     trim_stock(factory, 500)
-    factory.ok(
-        "remnant create", code="REM-1", roll_id="R-1", metres="50", colour="navy", shade_lot="S1"
-    )
+    factory.create("remnant", code="REM-1", metres="50")
     result = factory.ok("fabric inventory-value")
     assert result["verdict"] == "valued"
     # R-1: 1500 m at the FAB-1 BOM price of 200 cents.

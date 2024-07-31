@@ -10,23 +10,12 @@ from stitchledger.engine import run_calc
 
 
 def machine(cli: Cli, code: str = "M-1", installed: str = "2025-12-01") -> None:
-    cli.ok(
-        "machine create",
-        code=code,
-        name=f"Machine {code}",
-        kind="sewing",
-        line_id="L-1",
-        installed_date=installed,
-    )
+    cli.create("machine", code=code, name=f"Machine {code}", installed_date=installed)
 
 
 def job(cli: Cli, code: str, kind: str, scheduled: str, *, machine_code: str = "M-1") -> None:
-    cli.ok(
-        "maintenance-job create",
-        code=code,
-        machine_id=machine_code,
-        kind=kind,
-        scheduled_date=scheduled,
+    cli.create(
+        "maintenance-job", code=code, machine_id=machine_code, kind=kind, scheduled_date=scheduled
     )
 
 

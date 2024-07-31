@@ -6,8 +6,8 @@ from tests.conftest import Cli
 
 
 def test_buyer_crud_cycle(cli: Cli) -> None:
-    created = cli.ok(
-        "buyer create", code="B-01", name="Northwind", country="DE", payment_terms_days="45"
+    created = cli.create(
+        "buyer", code="B-01", name="Northwind", country="DE", payment_terms_days="45"
     )
     assert created["code"] == "B-01"
     assert created["status"] == "active"
@@ -74,15 +74,13 @@ def test_reference_resolution_and_missing_ref(factory: Cli) -> None:
         ship_date="2026-04-01",
     )
     assert refused["error"] == "missing_reference"
-    by_id = factory.ok(
-        "purchase-order create",
+    by_id = factory.create(
+        "purchase-order",
         code="PO-2",
         buyer_id="1",
         style_id="1",
         quantity="10",
         unit_price_cents="1.00",
-        order_date="2026-01-05",
-        ship_date="2026-04-01",
     )
     assert by_id["buyer_id"] == 1
     assert by_id["unit_price_usd"] == "1.00"
