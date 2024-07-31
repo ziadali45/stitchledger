@@ -10,20 +10,11 @@ from stitchledger.engine import run_calc
 
 
 def meter(cli: Cli) -> None:
-    cli.ok(
-        "utility-meter create",
-        code="ELEC-1",
-        name="Main electricity",
-        kind="electricity",
-        unit="kWh",
-        rate_cents_per_unit="0.12",
-    )
+    cli.create("utility-meter", code="ELEC-1")
 
 
 def reading(cli: Cli, code: str, day: str, value: str) -> dict:
-    return cli.ok(
-        "meter-reading create", code=code, meter_id="ELEC-1", reading_date=day, value=value
-    )
+    return cli.create("meter-reading", code=code, reading_date=day, value=value)
 
 
 def test_baseline_then_derived_consumption(factory: Cli) -> None:

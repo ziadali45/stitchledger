@@ -12,18 +12,16 @@ from stitchledger.errors import StitchError
 def seed_rules(factory: Cli, *, drift_l: bool = False) -> None:
     # Chest 96/100/104 across S/M/L, step 4cm, base M; length flat 70.
     for size, chest in (("S", "96"), ("M", "100"), ("L", "108" if drift_l else "104")):
-        factory.ok(
-            "grade-rule create",
-            style_id="ST-100",
+        factory.create(
+            "grade-rule",
             size=size,
             measurement="chest",
             base_value=chest,
             grade_step="4",
             tolerance="0.5",
         )
-        factory.ok(
-            "grade-rule create",
-            style_id="ST-100",
+        factory.create(
+            "grade-rule",
             size=size,
             measurement="length",
             base_value="70",
@@ -77,14 +75,7 @@ def test_consumption_scales_with_chest(factory: Cli) -> None:
 
 
 def test_consumption_without_chest_rule_refused(factory: Cli) -> None:
-    factory.ok(
-        "grade-rule create",
-        style_id="ST-100",
-        size="M",
-        measurement="length",
-        base_value="70",
-        grade_step="1",
-    )
+    factory.create("grade-rule", measurement="length", base_value="70", grade_step="1")
     refused = factory.refused(
         "style consumption-by-size", key="ST-100", base_size="M", base_consumption="1.20"
     )
