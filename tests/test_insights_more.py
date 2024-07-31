@@ -48,16 +48,10 @@ def test_reports_reflect_round2_data(factory: Cli) -> None:
     seed_rules(factory)
     milestone(factory, "LC-1", 5000, due="2026-03-01")
     finding_with_capa(factory)
-    factory.ok(
-        "cost-actual create",
-        po_id="PO-1",
-        category="fabric",
-        amount_cents="3000.00",
-        recorded_date="2026-03-20",
-    )
+    factory.create("cost-actual", amount_cents="3000.00")
     pack(factory, 1000)
     accept_final(factory)
-    factory.ok("shipment create", code="SHP-1", po_id="PO-1", ship_date="2026-04-01", quantity=1000)
+    factory.create("shipment", code="SHP-1")
     factory.ok("shipment link-cartons", key="SHP-1", carton_codes="CTN-1")
 
     failures = report(factory, "fabric-test-failures")

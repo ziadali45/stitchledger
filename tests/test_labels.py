@@ -33,27 +33,13 @@ def test_gs1_check_digit_known_values() -> None:
 
 
 def test_register_upc_from_body_computes_check_digit(factory: Cli) -> None:
-    record = factory.ok(
-        "barcode-assignment create",
-        code="BC-1",
-        style_id="ST-100",
-        colour="navy",
-        size="M",
-        upc_input="03600029145",
-    )
+    record = factory.create("barcode-assignment", code="BC-1")
     assert record["upc"] == "036000291452"
     assert record["check_digit"] == 2
 
 
 def test_register_upc_full_verified_and_bad_digit_refused(factory: Cli) -> None:
-    record = factory.ok(
-        "barcode-assignment create",
-        code="BC-1",
-        style_id="ST-100",
-        colour="navy",
-        size="M",
-        upc_input="036000291452",
-    )
+    record = factory.create("barcode-assignment", code="BC-1", upc_input="036000291452")
     assert record["upc"] == "036000291452"
     refused = factory.refused(
         "barcode-assignment create",
@@ -78,14 +64,7 @@ def test_register_upc_full_verified_and_bad_digit_refused(factory: Cli) -> None:
 
 
 def test_upc_reuse_and_size_uniqueness(factory: Cli) -> None:
-    factory.ok(
-        "barcode-assignment create",
-        code="BC-1",
-        style_id="ST-100",
-        colour="navy",
-        size="M",
-        upc_input="03600029145",
-    )
+    factory.create("barcode-assignment", code="BC-1")
     reuse = factory.refused(
         "barcode-assignment create",
         code="BC-2",
@@ -199,14 +178,7 @@ def test_label_plan_shortfall_and_cover(factory: Cli) -> None:
 
 def test_label_reports(factory: Cli) -> None:
     batch(factory)
-    factory.ok(
-        "barcode-assignment create",
-        code="BC-1",
-        style_id="ST-100",
-        colour="navy",
-        size="M",
-        upc_input="03600029145",
-    )
+    factory.create("barcode-assignment", code="BC-1")
     by_kind = factory.ok("report run", name="labels-by-kind", as_of="2026-03-20")
     assert by_kind["rows"][0]["labels"] == 100
     assert by_kind["rows"][0]["last_serial"] == 100

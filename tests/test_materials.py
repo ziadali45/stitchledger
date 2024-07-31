@@ -28,13 +28,8 @@ def test_verdict_rules(kind: str, result: str, limit: str, expected: str) -> Non
 
 
 def make_test(factory: Cli, code: str, kind: str, result: str, limit: str) -> dict:
-    return factory.ok(
-        "fabric-test create",
-        code=code,
-        roll_id="R-1",
-        kind=kind,
-        result_value=result,
-        limit_value=limit,
+    return factory.create(
+        "fabric-test", code=code, kind=kind, result_value=result, limit_value=limit
     )
 
 
@@ -74,16 +69,7 @@ def test_roll_untested_summary(factory: Cli) -> None:
 
 
 def add_roll(factory: Cli, code: str, lot: str, metres: str) -> None:
-    factory.ok(
-        "fabric-roll create",
-        code=code,
-        fabric_code="FAB-1",
-        colour="navy",
-        shade_lot=lot,
-        width_cm="180",
-        gsm="180",
-        length_m=metres,
-    )
+    factory.create("fabric-roll", code=code, shade_lot=lot, length_m=metres)
     inspect_roll_ok(factory, code=code, metres=metres)
 
 
