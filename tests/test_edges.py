@@ -142,8 +142,7 @@ def test_text_and_json_error_shapes(factory: Cli) -> None:
     code, text, stderr = factory.text("buyer show", key="GHOST")
     assert code == 1
     assert "not_found" in stderr or "not_found" in text
-    code, payload, stderr = factory.run("buyer show", key="GHOST")
-    assert code == 1
+    payload = factory.negative("buyer show", key="GHOST")
     assert payload["error"] == "not_found"
     assert '"error": "not_found"' in stderr
 

@@ -29,10 +29,7 @@ def entry(cli: Cli, hour: int, produced: int, present: int) -> None:
 def test_attendance_impact_prices_absence(factory: Cli) -> None:
     entry(factory, 9, 800, 20)
     entry(factory, 10, 800, 20)
-    code, result, _ = factory.run(
-        "sewing-line", "attendance", "--key", "L-1", "--period", "2026-03"
-    )
-    assert code == 1
+    result = factory.negative("sewing-line", "attendance", "--key", "L-1", "--period", "2026-03")
     assert result["roster_operators"] == 25
     assert result["missing_operator_hours"] == 10
     assert result["absenteeism_pct"] == "20.00"
@@ -55,8 +52,7 @@ def test_attendance_full_crew_normal(factory: Cli) -> None:
 def test_skill_matrix_single_cover(factory: Cli) -> None:
     operator(factory, "OP-1", "A", 9000)
     operator(factory, "OP-2", "B", 7000)
-    code, matrix, _ = factory.run("people", "skill-matrix")
-    assert code == 1
+    matrix = factory.negative("people", "skill-matrix")
     assert matrix["verdict"] == "single_cover_risk"
     assert len(matrix["single_cover"]) == 2
     operator(factory, "OP-3", "A", 8500)
@@ -72,8 +68,7 @@ def test_training_plan_sessions(factory: Cli) -> None:
     operator(factory, "OP-1", "A", 9000)
     operator(factory, "OP-2", "B", 7000)
     operator(factory, "OP-3", "C", 8200)
-    code, plan, _ = factory.run("people", "training-plan", "--target-efficiency-bp", "8500")
-    assert code == 1
+    plan = factory.negative("people", "training-plan", "--target-efficiency-bp", "8500")
     assert plan["operators_below_target"] == 2
     first, second = plan["rows"]
     assert first["operator_code"] == "OP-2"

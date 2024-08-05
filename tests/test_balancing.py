@@ -66,15 +66,13 @@ def test_skill_matrix_counts(factory: Cli) -> None:
 def test_skill_gaps_staffed_and_gap(factory: Cli) -> None:
     # Seeded operations are both grade B.
     add_operator(factory, "OP-1", "A")
-    code, payload, _ = factory.run("sewing-line skill-gaps", key="L-1", style_id="ST-100")
-    assert code == 1
+    payload = factory.negative("sewing-line skill-gaps", key="L-1", style_id="ST-100")
     assert payload["verdict"] == "gap"
     assert payload["staffed"] == 1
     assert len(payload["gaps"]) == 1
     add_operator(factory, "OP-2", "C")
     # A C operator cannot staff a B operation; the gap remains.
-    code, payload, _ = factory.run("sewing-line skill-gaps", key="L-1", style_id="ST-100")
-    assert code == 1
+    payload = factory.negative("sewing-line skill-gaps", key="L-1", style_id="ST-100")
     add_operator(factory, "OP-3", "B")
     staffed = factory.ok("sewing-line skill-gaps", key="L-1", style_id="ST-100")
     assert staffed["verdict"] == "staffed"

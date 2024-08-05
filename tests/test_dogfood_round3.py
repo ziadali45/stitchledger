@@ -41,8 +41,7 @@ def test_round3_order_flow(factory: Cli) -> None:
     valid = factory.ok("barcode validate", upc="036000291452")
     assert valid["verdict"] == "valid"
     factory.create("label-batch", code="LB-1", kind="piece", prefix="PCE", label_count=1100)
-    code, plan, _ = factory.run("label", "plan", "--key", "PO-1", "--pieces-per-carton", "50")
-    assert code == 1
+    plan = factory.negative("label", "plan", "--key", "PO-1", "--pieces-per-carton", "50")
     assert plan["short_kinds"] == ["carton", "hangtag", "poly_bag"]
 
     # Washing recipe and batch pass within tolerance.
