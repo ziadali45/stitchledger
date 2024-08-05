@@ -56,10 +56,9 @@ def test_route_complete_and_off_route(factory: Cli) -> None:
 
 def test_finishing_rework_rate_normal(factory: Cli) -> None:
     finish(factory, "FIN-1", "wash", 900)
-    factory.ok(
-        "finishing-entry create",
+    factory.create(
+        "finishing-entry",
         code="FIN-2",
-        po_id="PO-1",
         process="wash",
         quantity=100,
         defects=5,
@@ -81,13 +80,8 @@ def test_finishing_rework_high_and_none(factory: Cli) -> None:
     empty = factory.ok("purchase-order finishing-rework", key="PO-1")
     assert empty["verdict"] == "no_finishing"
     finish(factory, "FIN-1", "wash", 800)
-    factory.ok(
-        "finishing-entry create",
-        code="FIN-2",
-        po_id="PO-1",
-        process="pack",
-        quantity=200,
-        entry_date="2026-03-25",
+    factory.create(
+        "finishing-entry", code="FIN-2", process="pack", quantity=200, entry_date="2026-03-25"
     )
     factory.ok("finishing-entry transition", key="FIN-2", to="rework")
     result = factory.refused("purchase-order finishing-rework", key="PO-1")
