@@ -44,8 +44,7 @@ def test_grade_chart_consistent(factory: Cli) -> None:
 
 def test_grade_chart_drift_is_negative_answer(factory: Cli) -> None:
     seed_rules(factory, drift_l=True)
-    code, payload, _ = factory.run("style grade-chart", key="ST-100", base_size="M")
-    assert code == 1
+    payload = factory.negative("style grade-chart", key="ST-100", base_size="M")
     assert payload["verdict"] == "drift"
     assert payload["drifted"] == 1
     drifted = [row for row in payload["rows"] if not row["within_tolerance"]]

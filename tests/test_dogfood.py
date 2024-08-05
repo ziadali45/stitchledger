@@ -95,8 +95,9 @@ def test_order_to_shipment_to_payment(factory: Cli, tmp_path: Path) -> None:
     assert exported["tables"]["invoices"] == 1
     fresh = Cli(tmp_path / "fresh.db")
     fresh.ok("init", actor_name="root-admin", name="Root")
-    code, payload, _ = fresh.run("bundle import", path=str(bundle_path), actor="root-admin")
-    assert code == 1  # privileged seeded admin refused, business rows applied
+    payload = fresh.negative(
+        "bundle import", path=str(bundle_path), actor="root-admin"
+    )  # privileged seeded admin refused, business rows applied
     assert payload["refused"] == 1
     assert fresh.ok("shipment show", key="SHP-1", actor="root-admin")["quantity"] == 1000
     assert fresh.ok("invoice show", key="INV-1", actor="root-admin")["status"] == "paid"

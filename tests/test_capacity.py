@@ -21,8 +21,7 @@ def test_capacity_by_week_seeded(factory: Cli) -> None:
 
 def test_capacity_overloaded_week(factory: Cli) -> None:
     factory.create("purchase-order", code="PO-BIG", quantity=5000, ship_date="2026-04-02")
-    code, payload, _ = factory.run("planning capacity", from_date="2026-03-30", weeks=1)
-    assert code == 1
+    payload = factory.negative("planning capacity", from_date="2026-03-30", weeks=1)
     assert payload["verdict"] == "overloaded"
     assert payload["overloaded_weeks"] == 1
     row = payload["rows"][0]
@@ -47,16 +46,14 @@ def test_tna_slack(factory: Cli) -> None:
     assert slack["overdue"] == []
     assert slack["verdict"] == "on_track"
     assert slack["business_days_to_ship"] > 40
-    code, payload, _ = factory.run("purchase-order tna-slack", key="PO-1", as_of="2026-04-10")
-    assert code == 1
+    payload = factory.negative("purchase-order tna-slack", key="PO-1", as_of="2026-04-10")
     assert payload["verdict"] == "late"
     assert payload["business_days_to_ship"] < 0
     assert "shipment" in payload["overdue"]
 
 
 def test_material_requirements_short_then_covered(factory: Cli) -> None:
-    code, payload, _ = factory.run("purchase-order material-requirements", key="PO-1")
-    assert code == 1
+    payload = factory.negative("purchase-order material-requirements", key="PO-1")
     assert payload["verdict"] == "short"
     assert payload["shortages"] == 2
     rows = {row["item_code"]: row for row in payload["rows"]}

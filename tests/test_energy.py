@@ -73,8 +73,7 @@ def test_energy_board_cost_per_piece(factory: Cli) -> None:
     assert board["produced_pieces"] == 1000
     assert board["cost_per_piece_cents"] == "60.00"
     assert board["utilities"][0]["consumption"] == "5000.00"
-    code, empty, _ = factory.run("energy", "board", "--period", "2026-01")
-    assert code == 1
+    empty = factory.negative("energy", "board", "--period", "2026-01")
     assert empty["verdict"] == "empty"
     assert empty["cost_per_piece_cents"] is None
     rows = report(factory, "utility-by-meter")["rows"]

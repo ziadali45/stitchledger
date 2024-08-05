@@ -161,6 +161,27 @@ class Cli:
         merged.update(fields)
         return self.ok(f"{entity_name} create", actor=actor, **merged)
 
+    def negative(self, *args: str, actor: str | None = "amina", **fields: object) -> dict:
+        """Run a command whose answer is negative: exit 1 with a payload.
+
+        Distinct from refused(): the command answered, and the answer
+        (a verdict, a shortage, a gap list) is the subject of the test.
+        """
+        code, payload, stderr = self.run(*args, actor=actor, **fields)
+        assert code == 1, f"{args} -> {code}: {payload} {stderr}"
+        assert isinstance(payload, dict)
+        return payload
+
+    def unusable(self, *args: str, actor: str | None = "amina", **fields: object) -> object:
+        """Run a command that must fail as unusable: exit 2.
+
+        The payload is returned unasserted: typed errors render as a
+        dict, argparse usage errors as text, and tests state which.
+        """
+        code, payload, stderr = self.run(*args, actor=actor, **fields)
+        assert code == 2, f"{args} -> {code}: {payload} {stderr}"
+        return payload
+
     def refused(
         self, *args: str, expect: int = 1, actor: str | None = "amina", **fields: object
     ) -> dict:

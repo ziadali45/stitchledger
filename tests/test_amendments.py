@@ -14,15 +14,13 @@ def test_quantity_amendment_lifecycle(factory: Cli) -> None:
     assert created["current_value"] == 1000
     assert created["proposed_value"] == 1200
     assert created["status"] == "proposed"
-    code, impact, _ = factory.run("purchase-order", "amendments", "--key", "PO-1")
-    assert code == 1
+    impact = factory.negative("purchase-order", "amendments", "--key", "PO-1")
     assert impact["open_amendments"][0]["value_delta_cents"] == 125000
     assert impact["total_value_delta_cents"] == 125000
     refused = factory.refused("order-amendment apply", key="AMD-1", as_of="2026-03-20")
     assert refused["error"] == "amendment_not_approved"
     factory.ok("actor create", code="merch", name="Merch", role="merchandiser")
-    code, payload, _ = factory.run("order-amendment", "approve", "--key", "AMD-1", actor="merch")
-    assert code == 1
+    payload = factory.negative("order-amendment", "approve", "--key", "AMD-1", actor="merch")
     assert payload["error"] == "permission_denied"
     approved = factory.ok("order-amendment approve", key="AMD-1")
     assert approved["status"] == "approved"
@@ -83,8 +81,7 @@ def test_price_and_ship_date_apply(factory: Cli) -> None:
     assert applied["applied_value"] == 650
     assert applied["value_delta_cents"] == 25000
     propose(factory, "AMD-5", "ship_date", new_ship_date="2026-04-15")
-    code, impact, _ = factory.run("purchase-order", "amendments", "--key", "PO-1")
-    assert code == 1
+    impact = factory.negative("purchase-order", "amendments", "--key", "PO-1")
     assert impact["open_amendments"][0]["ship_shift_days"] == 14
     factory.ok("order-amendment approve", key="AMD-5")
     refused = factory.refused("order-amendment apply", key="AMD-5", as_of="2026-04-20")
@@ -95,10 +92,9 @@ def test_price_and_ship_date_apply(factory: Cli) -> None:
 
 def test_generic_transition_cannot_approve_or_apply(factory: Cli) -> None:
     propose(factory, "AMD-6", "quantity", new_quantity=1100)
-    code, _payload, _ = factory.run(
+    _payload = factory.unusable(
         "order-amendment", "transition", "--key", "AMD-6", "--to", "approved"
     )
-    assert code == 2
     rejected = factory.ok("order-amendment transition", key="AMD-6", to="rejected")
     assert rejected["status"] == "rejected"
     refused = factory.refused("order-amendment approve", key="AMD-6")
