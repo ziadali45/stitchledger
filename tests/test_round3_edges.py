@@ -15,17 +15,7 @@ def test_scheduling_edges(factory: Cli) -> None:
     )
     assert code == 1
     assert quote["verdict"] == "no_quote"
-    factory.ok(
-        "shipment-booking create",
-        code="BK-1",
-        po_id="PO-1",
-        carrier="Oceanic",
-        method="sea",
-        etd="2026-03-30",
-        eta="2026-04-25",
-        cutoff_date="2026-03-28",
-        container_type="40hq",
-    )
+    factory.create("shipment-booking", code="BK-1")
     refused = factory.refused(
         "shipment-booking reschedule",
         key="BK-1",
@@ -71,8 +61,8 @@ def test_penalty_and_sample_edges(factory: Cli) -> None:
         "sample resubmit", key="SMP-1", sent_date="2026-02-02", due_date="2026-02-12"
     )
     assert refused["error"] == "bad_transition"
-    factory.ok(
-        "fit-comment create",
+    factory.create(
+        "fit-comment",
         code="FC-1",
         sample_id="SMP-1",
         area="sleeve",
@@ -84,48 +74,15 @@ def test_penalty_and_sample_edges(factory: Cli) -> None:
 
 
 def test_label_and_washing_edges(factory: Cli) -> None:
-    factory.ok(
-        "label-batch create",
-        code="LB-1",
-        po_id="PO-1",
-        kind="carton",
-        prefix="CTN",
-        start_serial=1,
-        label_count=10,
-    )
+    factory.create("label-batch", code="LB-1", label_count=10)
     factory.ok("label-batch void", key="LB-1", reason="misprint")
     refused = factory.refused("label-batch print", key="LB-1")
     assert refused["error"] == "bad_transition"
-    factory.ok(
-        "label-batch create",
-        code="LB-2",
-        po_id="PO-1",
-        kind="carton",
-        prefix="CTN",
-        start_serial=1,
-        label_count=10,
-    )
+    factory.create("label-batch", code="LB-2", label_count=10)
     refused = factory.refused("label-batch payload", key="LB-2", serial=11)
     assert refused["error"] == "serial_out_of_range"
-    factory.ok(
-        "wash-recipe create",
-        code="WR-1",
-        name="Enzyme wash",
-        process="enzyme",
-        liquor_ratio="8",
-        temp_c=60,
-        cycle_minutes=45,
-        chemical_name="cellulase",
-        dose_g_per_litre="2.5",
-    )
-    factory.ok(
-        "wash-batch create",
-        code="WB-1",
-        po_id="PO-1",
-        recipe_id="WR-1",
-        quantity=100,
-        garment_weight_kg="25",
-    )
+    factory.create("wash-recipe", code="WR-1")
+    factory.create("wash-batch", code="WB-1", quantity=100, garment_weight_kg="25")
     refused = factory.refused(
         "wash-batch complete", key="WB-1", shrinkage_bp=300, completed_date="2026-03-10"
     )
@@ -141,23 +98,9 @@ def test_incentive_margin_attendance_edges(factory: Cli) -> None:
     code, summary, _ = factory.run("incentive", "summary", "--period", "2026-03")
     assert code == 1
     assert summary["verdict"] == "empty"
-    factory.ok(
-        "line-operator create",
-        line_id="L-1",
-        operator_code="OP-1",
-        name="Operator One",
-        skill_grade="A",
-        efficiency_bp=9000,
-    )
+    factory.create("line-operator", name="Operator One", skill_grade="A", efficiency_bp=9000)
     produce(factory, 1000, defects=10)
-    factory.ok(
-        "incentive-scheme create",
-        code="INC-1",
-        name="Line bonus",
-        rate_cents_per_piece="0.05",
-        dhu_limit="2.0",
-        cap_cents_per_operator="10.00",
-    )
+    factory.create("incentive-scheme", code="INC-1", cap_cents_per_operator="10.00")
     factory.ok("incentive calculate", key="INC-1", line="L-1", period="2026-03")
     payout = factory.ok("incentive-payout list")
     code_value = payout["rows"][0]["code"]
@@ -172,13 +115,7 @@ def test_incentive_margin_attendance_edges(factory: Cli) -> None:
     )
     assert code == 2
     assert payload["error"] == "bad_period"
-    factory.ok(
-        "cost-actual create",
-        po_id="PO-1",
-        category="fabric",
-        amount_cents="7000.00",
-        recorded_date="2026-03-01",
-    )
+    factory.create("cost-actual", amount_cents="7000.00", recorded_date="2026-03-01")
     code, margin, _ = factory.run("purchase-order", "margin", "--key", "PO-1")
     assert code == 1
     assert margin["verdict"] == "loss"

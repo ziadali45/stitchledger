@@ -22,11 +22,9 @@ def test_fabric_ageing_buckets_and_value(factory: Cli) -> None:
 
 
 def test_fabric_ageing_mixed_buckets(factory: Cli) -> None:
-    factory.ok(
-        "fabric-roll create",
+    factory.create(
+        "fabric-roll",
         code="R-2",
-        fabric_code="FAB-1",
-        colour="navy",
         shade_lot="S2",
         width_cm=180,
         gsm=180,
@@ -60,12 +58,8 @@ def test_trim_cover_short_then_covered(factory: Cli) -> None:
 
 
 def test_remnant_plan_usable_lots(factory: Cli) -> None:
-    factory.ok(
-        "remnant create", code="REM-1", roll_id="R-1", metres="12.5", colour="navy", shade_lot="S1"
-    )
-    factory.ok(
-        "remnant create", code="REM-2", roll_id="R-1", metres="2", colour="navy", shade_lot="S1"
-    )
+    factory.create("remnant", code="REM-1", metres="12.5")
+    factory.create("remnant", code="REM-2", metres="2")
     plan = factory.ok("remnant plan", min_metres="5")
     assert plan["usable_metres"] == "12.50"
     assert plan["below_minimum_metres"] == "2.00"
