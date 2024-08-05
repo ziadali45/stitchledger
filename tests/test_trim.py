@@ -84,9 +84,8 @@ def test_trim_reorder_covered(factory: Cli) -> None:
 
 
 def test_trim_requirement_ceils_with_wastage(factory: Cli) -> None:
-    factory.ok(
-        "bom-line create",
-        style_id="ST-100",
+    factory.create(
+        "bom-line",
         item_kind="trim",
         item_code="BTN-1",
         description="Buttons",

@@ -214,13 +214,10 @@ def test_quote_comparison_no_valid_quote(factory: Cli) -> None:
 
 
 def test_consolidation_groups_by_buyer_week(factory: Cli) -> None:
-    factory.ok(
-        "purchase-order create",
+    factory.create(
+        "purchase-order",
         code="PO-2",
-        buyer_id="B-01",
-        style_id="ST-100",
         quantity="500",
-        unit_price_cents="6.25",
         order_date="2026-01-06",
         ship_date="2026-04-02",
     )

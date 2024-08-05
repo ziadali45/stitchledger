@@ -6,8 +6,8 @@ from tests.conftest import Cli, fabric_roll, inspect_roll_ok
 
 
 def lab_test(factory: Cli, code: str, roll_code: str, result: str) -> None:
-    factory.ok(
-        "fabric-test create",
+    factory.create(
+        "fabric-test",
         code=code,
         roll_id=roll_code,
         kind="shrinkage",

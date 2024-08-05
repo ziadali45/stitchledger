@@ -13,14 +13,7 @@ from stitchledger.store import Session
 
 
 def test_boards_render_text(factory: Cli) -> None:
-    factory.ok(
-        "machine create",
-        code="M-1",
-        name="Sewing machine 1",
-        kind="sewing",
-        line_id="L-1",
-        installed_date="2026-01-01",
-    )
+    factory.create("machine", code="M-1")
     code, text, _ = factory.text("machine board", as_of="2026-03-20")
     assert code == 0
     assert "M-1" in text
@@ -53,21 +46,8 @@ def _count_queries(factory: Cli, call: object) -> int:
 
 def test_board_query_counts_do_not_grow_with_rows(factory: Cli) -> None:
     for index in range(12):
-        factory.ok(
-            "machine create",
-            code=f"M-{index}",
-            name=f"Machine {index}",
-            kind="sewing",
-            line_id="L-1",
-            installed_date="2026-01-01",
-        )
-        factory.ok(
-            "order-amendment create",
-            code=f"AMD-{index}",
-            po_id="PO-1",
-            kind="quantity",
-            new_quantity=1001 + index,
-        )
+        factory.create("machine", code=f"M-{index}", name=f"Machine {index}")
+        factory.create("order-amendment", code=f"AMD-{index}", new_quantity=1001 + index)
     machine_queries = _count_queries(factory, lambda s: machine_board(s, as_of="2026-03-20"))
     assert machine_queries <= 3
     order = factory.ok("purchase-order show", key="PO-1")
