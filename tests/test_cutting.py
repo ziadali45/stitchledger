@@ -18,8 +18,7 @@ def make_plan(factory: Cli, code: str = "CP-1", marker: str = "6.5", plies: int 
 
 def test_lay_check_short_then_covered(factory: Cli) -> None:
     make_plan(factory)  # demand 6.5 * 80 = 520 m
-    code, payload, _ = factory.run("cut-plan lay-check", key="CP-1")
-    assert code == 1
+    payload = factory.negative("cut-plan lay-check", key="CP-1")
     assert payload["fabric_demand_m"] == "520.00"
     assert payload["committed_m"] == "0"
     assert payload["shortfall_m"] == "520.00"
@@ -47,8 +46,7 @@ def test_lay_check_efficiency_bands(factory: Cli) -> None:
         efficiency_bp=6500,
         planned_qty=100,
     )
-    code, payload, _ = factory.run("cut-plan lay-check", key="CP-LOW")
-    assert code == 1  # no fabric committed yet
+    payload = factory.negative("cut-plan lay-check", key="CP-LOW")  # no fabric committed yet
     assert payload["efficiency_verdict"] == "poor"
     assert payload["fabric_demand_m"] == "50.00"
 
@@ -67,8 +65,7 @@ def test_bundle_tickets_deterministic(factory: Cli) -> None:
 
 
 def test_cut_shortage_by_size(factory: Cli) -> None:
-    code, payload, _ = factory.run("purchase-order cut-shortage", key="PO-1")
-    assert code == 1
+    payload = factory.negative("purchase-order cut-shortage", key="PO-1")
     assert payload["ordered"] == 1000
     assert payload["planned"] == 0
     assert payload["total_gap"] == 1000
@@ -78,8 +75,7 @@ def test_cut_shortage_by_size(factory: Cli) -> None:
     factory.ok("bundle update", key="BND-S", size="S")
     factory.create("bundle", code="BND-M", quantity=500)
     factory.create("bundle", code="BND-L", size="L", quantity=200)
-    code, payload, _ = factory.run("purchase-order cut-shortage", key="PO-1")
-    assert code == 1
+    payload = factory.negative("purchase-order cut-shortage", key="PO-1")
     assert payload["planned"] == 1000
     assert payload["total_gap"] == 50
     rows = {row["size"]: row for row in payload["rows"]}

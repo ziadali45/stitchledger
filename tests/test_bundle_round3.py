@@ -87,8 +87,9 @@ def test_bundle_round_trip_round3_tables(factory: Cli, tmp_path: Path) -> None:
         assert result["tables"][table] >= 1, table
     fresh = Cli(tmp_path / "fresh.db")
     fresh.ok("init", actor_name="root-admin", name="Root", factory_name="Fresh Factory")
-    code, payload, _ = fresh.run("bundle import", path=str(path), actor="root-admin")
-    assert code == 1  # privileged seeded actor refused, rest applied
+    payload = fresh.negative(
+        "bundle import", path=str(path), actor="root-admin"
+    )  # privileged seeded actor refused, rest applied
     assert payload["refused"] == 1
     booking = fresh.ok("shipment-booking show", key="BK-1", actor="root-admin")
     assert booking["carrier"] == "Oceanic"

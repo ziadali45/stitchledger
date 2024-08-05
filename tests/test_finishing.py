@@ -37,10 +37,9 @@ def test_carton_ratio_plan(factory: Cli) -> None:
     assert rows["M"]["cartons"] == 21
     assert rows["M"]["variance"] == "0.00"
     assert plan["total_cartons"] == 43
-    code, payload, _ = factory.run(
+    payload = factory.negative(
         "purchase-order carton-plan", key="PO-1", ratio_spec="S:1,M:1,XL:1", pieces_per_carton=24
     )
-    assert code == 1
     assert payload["verdict"] == "ratio_mismatch"
     assert payload["unknown_ratio_sizes"] == ["XL"]
     rows = {row["size"]: row for row in payload["rows"]}
@@ -56,8 +55,7 @@ def ship_with_cartons(factory: Cli) -> None:
 
 def test_link_cartons_packing_list(factory: Cli) -> None:
     ship_with_cartons(factory)
-    code, payload, _ = factory.run("shipment cartons", key="SHP-1")
-    assert code == 1
+    payload = factory.negative("shipment cartons", key="SHP-1")
     assert payload["verdict"] == "empty"
     linked = factory.ok("shipment link-cartons", key="SHP-1", carton_codes="CTN-1")
     assert linked["linked_pieces"] == 600

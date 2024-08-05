@@ -182,14 +182,12 @@ def test_defects_cannot_exceed_sample(factory: Cli) -> None:
 
 
 def test_release_check_needs_latest_closed_audit_accepted(factory: Cli) -> None:
-    code, payload, _ = factory.run("purchase-order release-check", key="PO-1")
-    assert code == 1
+    payload = factory.negative("purchase-order release-check", key="PO-1")
     assert payload["releasable"] is False
     assert payload["latest_audit"] is None
     open_final(factory, "INS-1")
     close(factory, "INS-1", 20)
-    code, payload, _ = factory.run("purchase-order release-check", key="PO-1")
-    assert code == 1
+    payload = factory.negative("purchase-order release-check", key="PO-1")
     assert payload["latest_result"] == "reject"
     assert payload["rejected_audits"] == 1
     open_final(factory, "INS-2")
@@ -201,16 +199,14 @@ def test_release_check_needs_latest_closed_audit_accepted(factory: Cli) -> None:
     # A later reject blocks shipment again: latest closed audit decides.
     open_final(factory, "INS-3")
     close(factory, "INS-3", 30)
-    code, payload, _ = factory.run("purchase-order release-check", key="PO-1")
-    assert code == 1
+    payload = factory.negative("purchase-order release-check", key="PO-1")
     assert payload["latest_audit"] == "INS-3"
 
 
 def test_inline_inspection_does_not_release_shipment(factory: Cli) -> None:
     factory.create("inspection", code="INS-IN", kind="inline", lot_size="1000")
     close(factory, "INS-IN", 0)
-    code, payload, _ = factory.run("purchase-order release-check", key="PO-1")
-    assert code == 1
+    payload = factory.negative("purchase-order release-check", key="PO-1")
     assert payload["accepted_audits"] == 0
 
 

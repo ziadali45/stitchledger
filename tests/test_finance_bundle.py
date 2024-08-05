@@ -153,8 +153,9 @@ def test_bundle_import_into_fresh_database_agrees(factory: Cli, tmp_path: Path) 
     path = export(factory, tmp_path)
     fresh = Cli(tmp_path / "fresh.db")
     fresh.ok("init", actor_name="root-admin", name="Root", factory_name="Fresh Factory")
-    code, payload, _ = fresh.run("bundle import", path=str(path), actor="root-admin")
-    assert code == 1  # partial: privileged actor row refused, rest applied
+    payload = fresh.negative(
+        "bundle import", path=str(path), actor="root-admin"
+    )  # partial: privileged actor row refused, rest applied
     assert payload["partial"] is True
     assert payload["refused"] == 1
     assert payload["refusals"][0]["code"] == "bundle_privileged_actor"
@@ -199,13 +200,11 @@ def test_bundle_audit_history_and_unknown_table_refused(factory: Cli, tmp_path: 
     data["tables"]["secret_table"] = [{"id": 1}]
     restamp(data)
     path.write_text(json.dumps(data), encoding="utf-8")
-    code, payload, _ = factory.run("bundle check", path=str(path))
-    assert code == 1
+    payload = factory.negative("bundle check", path=str(path))
     codes = {row["code"] for row in payload["predicted_refusals"]}
     assert "bundle_audit_history" in codes
     assert "bundle_unknown_table" in codes
-    code, payload, _ = factory.run("bundle import", path=str(path))
-    assert code == 1
+    payload = factory.negative("bundle import", path=str(path))
     import_codes = {row["code"] for row in payload["refusals"]}
     assert "bundle_audit_history" in import_codes
     assert "bundle_unknown_table" in import_codes
@@ -230,8 +229,7 @@ def test_bundle_bad_row_values_refused_per_row(factory: Cli, tmp_path: Path) -> 
     path.write_text(json.dumps(data), encoding="utf-8")
     fresh = Cli(tmp_path / "fresh2.db")
     fresh.ok("init", actor_name="root-admin", name="Root")
-    code, payload, _ = fresh.run("bundle import", path=str(path), actor="root-admin")
-    assert code == 1
+    payload = fresh.negative("bundle import", path=str(path), actor="root-admin")
     buyer_refusals = [r for r in payload["refusals"] if r["table"] == "buyers"]
     assert len(buyer_refusals) == 1
     assert buyer_refusals[0]["code"] == "bad_code"
@@ -248,8 +246,7 @@ def test_bundle_id_conflict_and_bad_id_are_per_row_refusals(factory: Cli, tmp_pa
     data["tables"] = {"buyers": [clash, bad]}
     restamp(data)
     path.write_text(json.dumps(data), encoding="utf-8")
-    code, payload, _ = factory.run("bundle import", path=str(path))
-    assert code == 1
+    payload = factory.negative("bundle import", path=str(path))
     assert payload["applied"] == 0
     # The store choke point maps an id clash to integrity_error.
     assert [row["code"] for row in payload["refusals"]] == ["integrity_error", "bundle_bad_id"]
