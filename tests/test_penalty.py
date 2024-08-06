@@ -109,14 +109,12 @@ def test_cap_setting_bounds_incremental_weeks(factory: Cli) -> None:
 
 def test_generic_paths_cannot_waive_or_reprice(factory: Cli) -> None:
     accrue(factory, "2026-04-08")
-    code, _, _ = factory.run(
+    factory.unusable(
         "penalty-accrual", "transition", "--key", "PEN-PO-1-W1", "--to", "waived"
     )
-    assert code == 2
-    code, _, _ = factory.run(
+    factory.unusable(
         "penalty-accrual", "update", "--key", "PEN-PO-1-W1", "--amount-cents", "1.00"
     )
-    assert code == 2
     shown = factory.ok("penalty-accrual show", key="PEN-PO-1-W1")
     assert shown["amount_cents"] == 6250
     assert shown["status"] == "accrued"
@@ -125,7 +123,7 @@ def test_generic_paths_cannot_waive_or_reprice(factory: Cli) -> None:
 def test_waive_needs_approver_and_reason(factory: Cli) -> None:
     accrue(factory, "2026-04-15")
     factory.ok("actor create", code="merch", name="Merch", role="merchandiser")
-    code, payload, _ = factory.run(
+    payload = factory.negative(
         "penalty-accrual",
         "waive",
         "--key",
@@ -134,7 +132,6 @@ def test_waive_needs_approver_and_reason(factory: Cli) -> None:
         "buyer agreed",
         actor="merch",
     )
-    assert code == 1
     assert payload["error"] == "permission_denied"
     waived = factory.ok("penalty-accrual waive", key="PEN-PO-1-W1", reason="buyer agreed extension")
     assert waived["status"] == "waived"
@@ -178,8 +175,7 @@ def test_exposure_projection(factory: Cli) -> None:
     assert code == 0
     assert payload["verdict"] == "clear"
     accrue(factory, "2026-04-15")
-    code, payload, _ = factory.run("penalty", "exposure", "--as-of", "2026-04-15")
-    assert code == 1
+    payload = factory.negative("penalty", "exposure", "--as-of", "2026-04-15")
     row = payload["rows"][0]
     assert row["weeks_accrued"] == 2
     assert row["accrued_cents"] == 12500

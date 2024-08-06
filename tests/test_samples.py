@@ -149,21 +149,18 @@ def test_resubmit_increments_round_and_clears_decision(factory: Cli) -> None:
 
 def test_generic_transition_cannot_decide(factory: Cli) -> None:
     submit(factory, "SMP-FIT")
-    code, _, _ = factory.run("sample", "transition", "--key", "SMP-FIT", "--to", "approved")
-    assert code == 2
+    factory.unusable("sample", "transition", "--key", "SMP-FIT", "--to", "approved")
     withdrawn = factory.ok("sample transition", key="SMP-FIT", to="withdrawn")
     assert withdrawn["status"] == "withdrawn"
 
 
 def test_approval_gate_stages(factory: Cli) -> None:
-    code, gate, _ = factory.run("sample", "gate", "--key", "ST-100", "--as-of", "2026-02-01")
-    assert code == 1
+    gate = factory.negative("sample", "gate", "--key", "ST-100", "--as-of", "2026-02-01")
     assert gate["verdict"] == "blocked"
     assert gate["pending_stages"] == ["proto", "fit", "pp"]
     assert gate["stages"][0]["status"] == "missing"
     submit(factory, "SMP-FIT")
-    code, gate, _ = factory.run("sample", "gate", "--key", "ST-100", "--as-of", "2026-02-10")
-    assert code == 1
+    gate = factory.negative("sample", "gate", "--key", "ST-100", "--as-of", "2026-02-10")
     fit = gate["stages"][1]
     assert fit["status"] == "sent"
     assert fit["overdue"] is True
@@ -204,8 +201,7 @@ def test_cutting_gate_setting(factory: Cli) -> None:
 def test_sample_ageing(factory: Cli) -> None:
     submit(factory, "SMP-FIT")
     submit(factory, "SMP-PROTO", "proto", sent_date="2026-02-05", due_date="2026-02-20")
-    code, ageing, _ = factory.run("sample", "ageing", "--as-of", "2026-02-10")
-    assert code == 1
+    ageing = factory.negative("sample", "ageing", "--as-of", "2026-02-10")
     assert ageing["awaiting"] == 2
     assert ageing["overdue"] == 1
     first = ageing["rows"][0]

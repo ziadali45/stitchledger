@@ -130,20 +130,14 @@ def test_approve_then_pay_flow(factory: Cli) -> None:
     early_pay = factory.refused("incentive-payout pay", key=code)
     assert early_pay["error"] == "bad_transition"
     factory.ok("actor create", code="merch", name="Merch", role="merchandiser")
-    denied_code, denied, _ = factory.run(
-        "incentive-payout", "approve", "--key", code, actor="merch"
-    )
-    assert denied_code == 1
+    denied = factory.negative("incentive-payout", "approve", "--key", code, actor="merch")
     assert denied["error"] == "permission_denied"
     approved = factory.ok("incentive-payout approve", key=code)
     assert approved["status"] == "approved"
     paid = factory.ok("incentive-payout pay", key=code)
     assert paid["status"] == "paid"
     assert paid["amount_usd"] == "28.10"
-    generic_code, _, _ = factory.run(
-        "incentive-payout", "transition", "--key", code, "--to", "approved"
-    )
-    assert generic_code == 2
+    factory.unusable("incentive-payout", "transition", "--key", code, "--to", "approved")
 
 
 def test_summary_and_simulation(factory: Cli) -> None:
@@ -160,8 +154,7 @@ def test_summary_and_simulation(factory: Cli) -> None:
     # Simulation persists nothing: summary is unchanged.
     summary = factory.ok("incentive summary", period="2026-03")
     assert summary["total_cents"] == 2810
-    empty_code, empty, _ = factory.run("incentive", "summary", "--period", "2026-01")
-    assert empty_code == 1
+    empty = factory.negative("incentive", "summary", "--period", "2026-01")
     assert empty["verdict"] == "empty"
 
 
