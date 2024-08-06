@@ -113,10 +113,8 @@ def test_complete_requires_running_and_generic_cannot(factory: Cli) -> None:
         "wash-batch complete", key="WB-1", shrinkage_bp=300, completed_date="2026-03-10"
     )
     assert early["error"] == "bad_transition"
-    code, _, _ = factory.run("wash-batch", "transition", "--key", "WB-1", "--to", "done")
-    assert code == 2
-    code, _, _ = factory.run("wash-batch", "update", "--key", "WB-1", "--shrinkage-bp", "300")
-    assert code == 2
+    factory.unusable("wash-batch", "transition", "--key", "WB-1", "--to", "done")
+    factory.unusable("wash-batch", "update", "--key", "WB-1", "--shrinkage-bp", "300")
 
 
 def test_fail_batch_records_reason(factory: Cli) -> None:
@@ -126,8 +124,7 @@ def test_fail_batch_records_reason(factory: Cli) -> None:
     failed = factory.ok("wash-batch fail", key="WB-1", reason="machine breakdown mid-cycle")
     assert failed["status"] == "failed"
     assert failed["result"] == "machine breakdown mid-cycle"
-    code, board, _ = factory.run("wash", "board")
-    assert code == 1
+    board = factory.negative("wash", "board")
     assert board["verdict"] == "failures"
     assert board["rows"][0]["failed_batches"] == 1
 
@@ -165,8 +162,7 @@ def test_board_and_shrinkage_trend(factory: Cli) -> None:
     assert trend["verdict"] == "within"
     assert trend["rows"][0]["avg_shrinkage_bp"] == 320
     run_batch(factory, "WB-2", 900)
-    code, trend, _ = factory.run("wash", "shrinkage")
-    assert code == 1
+    trend = factory.negative("wash", "shrinkage")
     assert trend["drifting_recipes"] == ["WR-ENZ"]
     assert trend["rows"][0]["avg_shrinkage_bp"] == 610
 

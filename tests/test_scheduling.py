@@ -108,10 +108,9 @@ def test_booking_closed_order_refused(factory: Cli) -> None:
 def test_generic_transition_cannot_load(factory: Cli) -> None:
     book(factory)
     factory.ok("shipment-booking transition", key="BK-1", to="confirmed")
-    code, payload, _ = factory.run(
+    payload = factory.unusable(
         "shipment-booking", "transition", "--key", "BK-1", "--to", "loaded"
     )
-    assert code == 2
     assert "loaded" in str(payload)
 
 
@@ -168,8 +167,9 @@ def test_schedule_board_verdicts(factory: Cli) -> None:
     assert board["counts"]["unbooked"] == 1
     assert board["rows"][0]["verdict"] == "unbooked"
     book(factory)
-    code, board, _ = factory.run("schedule", "board", "--as-of", "2026-03-25")
-    assert code == 1  # cutoff in two days, nothing packed
+    board = factory.negative(
+        "schedule", "board", "--as-of", "2026-03-25"
+    )  # cutoff in two days, nothing packed
     assert board["verdict"] == "attention"
     assert board["rows"][0]["days_to_cutoff"] == 2
     assert board["rows"][0]["verdict"] == "at_risk"
@@ -178,14 +178,12 @@ def test_schedule_board_verdicts(factory: Cli) -> None:
     assert code == 0
     assert board["rows"][0]["verdict"] == "on_track"
     assert board["rows"][0]["packed"] == 1000
-    code, board, _ = factory.run("schedule", "board", "--as-of", "2026-03-28")
-    assert code == 1
+    board = factory.negative("schedule", "board", "--as-of", "2026-03-28")
     assert board["rows"][0]["verdict"] == "cutoff_missed"
 
 
 def test_schedule_board_unbooked_late(factory: Cli) -> None:
-    code, board, _ = factory.run("schedule", "board", "--as-of", "2026-04-02")
-    assert code == 1
+    board = factory.negative("schedule", "board", "--as-of", "2026-04-02")
     assert board["counts"]["unbooked_late"] == 1
 
 
@@ -205,10 +203,9 @@ def test_quote_comparison_ranks_and_checks_ship_date(factory: Cli) -> None:
 
 
 def test_quote_comparison_no_valid_quote(factory: Cli) -> None:
-    code, payload, _ = factory.run(
+    payload = factory.negative(
         "freight-quote", "compare", "--key", "PO-1", "--cbm", "10", "--as-of", "2026-03-20"
     )
-    assert code == 1
     assert payload["verdict"] == "no_quote"
     assert payload["cheapest"] is None
 

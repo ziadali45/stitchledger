@@ -43,7 +43,7 @@ def test_cost_of_quality_prices_each_failure(factory: Cli) -> None:
 def test_cost_of_quality_over_budget_with_penalty(factory: Cli) -> None:
     seed_quality(factory)
     factory.ok("penalty accrue", as_of="2026-04-27")
-    code, result, _ = factory.run(
+    result = factory.negative(
         "quality",
         "cost",
         "--as-of",
@@ -55,7 +55,6 @@ def test_cost_of_quality_over_budget_with_penalty(factory: Cli) -> None:
         "--inspection-cents-per-lot",
         "20000",
     )
-    assert code == 1
     assert result["penalty_cents"] == 25000
     assert result["verdict"] == "over_budget"
 
@@ -77,15 +76,13 @@ def test_defect_cost_severity_weighted(factory: Cli) -> None:
 
 
 def test_defect_cost_empty(factory: Cli) -> None:
-    code, result, _ = factory.run("quality", "defect-cost", "--cost-cents-per-defect", "100")
-    assert code == 1
+    result = factory.negative("quality", "defect-cost", "--cost-cents-per-defect", "100")
     assert result["verdict"] == "no_defects"
     assert result["top_category"] is None
 
 
 def test_audit_readiness_components(factory: Cli) -> None:
-    code, result, _ = factory.run("purchase-order", "audit-readiness", "--key", "PO-1")
-    assert code == 1
+    result = factory.negative("purchase-order", "audit-readiness", "--key", "PO-1")
     assert result["score"] == 30  # no final, no inline; comments+rework clear
     assert result["verdict"] == "not_ready"
     seed_quality(factory)
@@ -114,8 +111,7 @@ def test_audit_readiness_critical_comment_costs_points(factory: Cli) -> None:
     factory.create(
         "fit-comment", code="FC-1", area="neckline", comment="collar waves", severity="critical"
     )
-    code, result, _ = factory.run("purchase-order", "audit-readiness", "--key", "PO-1")
-    assert code == 1
+    result = factory.negative("purchase-order", "audit-readiness", "--key", "PO-1")
     assert result["critical_open"] == 1
     assert result["score"] == 70
     assert result["verdict"] == "at_risk"

@@ -6,14 +6,12 @@ from tests.conftest import Cli, accept_final, pack, produce
 
 
 def test_scheduling_edges(factory: Cli) -> None:
-    code, board, _ = factory.run("schedule", "board", "--as-of", "2026-04-05")
-    assert code == 1
+    board = factory.negative("schedule", "board", "--as-of", "2026-04-05")
     row = board["rows"][0]
     assert row["verdict"] == "unbooked_late"
-    code, quote, _ = factory.run(
+    quote = factory.negative(
         "freight-quote", "compare", "--key", "PO-1", "--cbm", "10", "--as-of", "2026-03-20"
     )
-    assert code == 1
     assert quote["verdict"] == "no_quote"
     factory.create("shipment-booking", code="BK-1")
     refused = factory.refused(
@@ -53,8 +51,7 @@ def test_penalty_and_sample_edges(factory: Cli) -> None:
         sent_date="2026-01-12",
         due_date="2026-01-22",
     )
-    code, ageing, _ = factory.run("sample", "ageing", "--as-of", "2026-02-01")
-    assert code == 1
+    ageing = factory.negative("sample", "ageing", "--as-of", "2026-02-01")
     assert ageing["verdict"] == "overdue"
     assert ageing["rows"][0]["days_overdue"] == 10
     refused = factory.refused(
@@ -89,14 +86,12 @@ def test_label_and_washing_edges(factory: Cli) -> None:
     assert refused["error"] == "bad_transition"
     failed = factory.ok("wash-batch fail", key="WB-1", reason="machine fault")
     assert failed["status"] == "failed"
-    code, board, _ = factory.run("wash", "board")
-    assert code == 1
+    board = factory.negative("wash", "board")
     assert board["verdict"] == "failures"
 
 
 def test_incentive_margin_attendance_edges(factory: Cli) -> None:
-    code, summary, _ = factory.run("incentive", "summary", "--period", "2026-03")
-    assert code == 1
+    summary = factory.negative("incentive", "summary", "--period", "2026-03")
     assert summary["verdict"] == "empty"
     factory.create("line-operator", name="Operator One", skill_grade="A", efficiency_bp=9000)
     produce(factory, 1000, defects=10)
@@ -110,14 +105,12 @@ def test_incentive_margin_attendance_edges(factory: Cli) -> None:
         "incentive simulate", key="INC-1", line="L-1", period="2026-03", rate_multiplier_bp=40000
     )
     assert simulated["total_cents"] == 1000
-    code, payload, _ = factory.run(
+    payload = factory.unusable(
         "sewing-line", "attendance", "--key", "L-1", "--period", "2026-13"
     )
-    assert code == 2
     assert payload["error"] == "bad_period"
     factory.create("cost-actual", amount_cents="7000.00", recorded_date="2026-03-01")
-    code, margin, _ = factory.run("purchase-order", "margin", "--key", "PO-1")
-    assert code == 1
+    margin = factory.negative("purchase-order", "margin", "--key", "PO-1")
     assert margin["verdict"] == "loss"
     assert margin["gross_margin_cents"] == -75000
 
@@ -129,8 +122,7 @@ def test_empty_board_verdicts(factory: Cli) -> None:
     certs = factory.ok("certification board", as_of="2026-03-20")
     assert certs["verdict"] == "covered"
     assert certs["total_certifications"] == 0
-    code, board, _ = factory.run("subcontract", "board", "--as-of", "2026-03-20")
-    assert code == 1
+    board = factory.negative("subcontract", "board", "--as-of", "2026-03-20")
     assert board["verdict"] == "none_open"
     code, ageing, _ = factory.run("fabric", "ageing", "--as-of", "2026-03-20")
     assert code == 0

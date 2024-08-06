@@ -126,11 +126,9 @@ def test_bundle_reimport_refuses_duplicate_rows(factory: Cli, tmp_path: Path) ->
     factory.ok("bundle export", path=str(path))
     fresh = Cli(tmp_path / "fresh.db")
     fresh.ok("init", actor_name="root-admin", name="Root")
-    first_code, first, _ = fresh.run("bundle import", path=str(path), actor="root-admin")
-    assert first_code == 1
+    first = fresh.negative("bundle import", path=str(path), actor="root-admin")
     assert first["applied"] >= 10
-    second_code, second, _ = fresh.run("bundle import", path=str(path), actor="root-admin")
-    assert second_code == 1
+    second = fresh.negative("bundle import", path=str(path), actor="root-admin")
     assert second["applied"] == 0
     assert second["refused"] >= 10
     codes = {row["code"] for row in second["refusals"]}
@@ -146,8 +144,7 @@ def test_export_overwrites_atomically(factory: Cli, tmp_path: Path) -> None:
     exported = factory.ok("bundle export", path=str(path))
     assert exported["rows"] >= 10
     assert "stale contents" not in path.read_text(encoding="utf-8")
-    check_code, check, _ = factory.run("bundle check", path=str(path))
-    assert check_code == 1  # privileged actor prediction only
+    check = factory.negative("bundle check", path=str(path))  # privileged actor prediction only
     assert check["tables"]["buyers"] == 1
 
 
@@ -192,11 +189,11 @@ def test_tna_blocked_and_waived_tasks(factory: Cli) -> None:
     first, second = generated["rows"][0], generated["rows"][1]
     factory.ok("tna-task transition", key=str(first["id"]), to="blocked")
     factory.ok("tna-task transition", key=str(second["id"]), to="waived")
-    code, status, _ = factory.run("purchase-order tna-status", key="PO-1", as_of="2026-04-10")
-    assert code == 1  # late verdict is a negative answer
+    status = factory.negative(
+        "purchase-order tna-status", key="PO-1", as_of="2026-04-10"
+    )  # late verdict is a negative answer
     assert status["overdue"] == 11  # waived task no longer counts overdue
     factory.ok("tna-task transition", key=str(first["id"]), to="done")
-    code, status, _ = factory.run("purchase-order tna-status", key="PO-1", as_of="2026-04-10")
-    assert code == 1
+    status = factory.negative("purchase-order tna-status", key="PO-1", as_of="2026-04-10")
     assert status["done"] == 1
     assert status["overdue"] == 10

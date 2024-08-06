@@ -88,11 +88,9 @@ def test_upc_reuse_and_size_uniqueness(factory: Cli) -> None:
 def test_barcode_validate_command(factory: Cli) -> None:
     ok = factory.ok("barcode validate", upc="036000291452")
     assert ok["valid"] is True
-    code, payload, _ = factory.run("barcode", "validate", "--upc", "036000291453")
-    assert code == 1
+    payload = factory.negative("barcode", "validate", "--upc", "036000291453")
     assert payload["expected_check_digit"] == 2
-    code, payload, _ = factory.run("barcode", "validate", "--upc", "ABC")
-    assert code == 1
+    payload = factory.negative("barcode", "validate", "--upc", "ABC")
     assert payload["reason"] == "not 12 digits"
 
 
@@ -140,17 +138,14 @@ def test_print_and_payload_range(factory: Cli) -> None:
 
 def test_generic_transition_cannot_print_or_void(factory: Cli) -> None:
     batch(factory)
-    code, _, _ = factory.run("label-batch", "transition", "--key", "LB-1", "--to", "printed")
-    assert code == 2
-    code, _, _ = factory.run("label-batch", "transition", "--key", "LB-1", "--to", "void")
-    assert code == 2
+    factory.unusable("label-batch", "transition", "--key", "LB-1", "--to", "printed")
+    factory.unusable("label-batch", "transition", "--key", "LB-1", "--to", "void")
 
 
 def test_serial_audit_gaps(factory: Cli) -> None:
     batch(factory)
     batch(factory, "LB-2", start_serial=151, label_count=50)
-    code, audit, _ = factory.run("label", "audit", "--prefix", "CTN")
-    assert code == 1
+    audit = factory.negative("label", "audit", "--prefix", "CTN")
     assert audit["gaps"] == [{"from_serial": 101, "to_serial": 150}]
     assert audit["live_labels"] == 150
     batch(factory, "LB-3", start_serial=101, label_count=50)
@@ -160,16 +155,14 @@ def test_serial_audit_gaps(factory: Cli) -> None:
 
 
 def test_label_plan_shortfall_and_cover(factory: Cli) -> None:
-    code, plan, _ = factory.run("label", "plan", "--key", "PO-1", "--pieces-per-carton", "25")
-    assert code == 1
+    plan = factory.negative("label", "plan", "--key", "PO-1", "--pieces-per-carton", "25")
     assert plan["cartons"] == 40
     assert set(plan["short_kinds"]) == {"carton", "piece", "hangtag", "poly_bag"}
     batch(factory, "LB-C", kind="carton", prefix="CTN", start_serial=1, label_count=40)
     batch(factory, "LB-P", kind="piece", prefix="PCS", start_serial=1, label_count=1000)
     batch(factory, "LB-H", kind="hangtag", prefix="HTG", start_serial=1, label_count=1000)
     batch(factory, "LB-B", kind="poly_bag", prefix="PLB", start_serial=1, label_count=999)
-    code, plan, _ = factory.run("label", "plan", "--key", "PO-1", "--pieces-per-carton", "25")
-    assert code == 1
+    plan = factory.negative("label", "plan", "--key", "PO-1", "--pieces-per-carton", "25")
     assert plan["short_kinds"] == ["poly_bag"]
     batch(factory, "LB-B2", kind="poly_bag", prefix="PLB", start_serial=1000, label_count=1)
     plan = factory.ok("label plan", key="PO-1", pieces_per_carton=25)
