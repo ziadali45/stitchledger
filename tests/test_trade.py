@@ -51,8 +51,7 @@ def test_lc_final_milestone_absorbs_rounding(factory: Cli) -> None:
 
 def test_lc_claim_pay_and_overdue(factory: Cli) -> None:
     milestone(factory, "LC-1", 5000, due="2026-03-01")
-    code, payload, _ = factory.run("purchase-order lc-schedule", key="PO-1", as_of="2026-03-10")
-    assert code == 1
+    payload = factory.negative("purchase-order lc-schedule", key="PO-1", as_of="2026-03-10")
     assert payload["verdict"] == "overdue"
     assert payload["overdue"] == ["LC-1"]
     refused = factory.refused("lc-milestone claim", key="LC-1")
@@ -73,8 +72,7 @@ def test_lc_claim_pay_and_overdue(factory: Cli) -> None:
 def test_cost_variance_over_target(factory: Cli) -> None:
     for category, amount in (("fabric", "3000.00"), ("labour", "1200.00"), ("overhead", "500.00")):
         factory.create("cost-actual", category=category, amount_cents=amount)
-    code, payload, _ = factory.run("purchase-order cost-variance", key="PO-1")
-    assert code == 1
+    payload = factory.negative("purchase-order cost-variance", key="PO-1")
     assert payload["verdict"] == "over_target"
     assert payload["target_total_cents"] == 450000
     assert payload["actual_total_cents"] == 470000
@@ -108,8 +106,7 @@ def test_buyer_scorecard_attention_and_healthy(factory: Cli) -> None:
         description="Blocked fire exit",
         due_date="2026-03-15",
     )
-    code, payload, _ = factory.run("buyer scorecard", key="B-01", as_of="2026-06-01")
-    assert code == 1
+    payload = factory.negative("buyer scorecard", key="B-01", as_of="2026-06-01")
     assert payload["verdict"] == "attention"
     assert payload["late_open_orders"] == ["PO-1"]
     assert payload["invoiced_cents"] == 100000

@@ -52,17 +52,15 @@ def test_over_receipt_and_empty_refused(factory: Cli) -> None:
     shown = factory.ok("subcontract-order show", key="SUB-1")
     assert shown["received_qty"] == 0
     assert shown["status"] == "sent"
-    code, _payload, _ = factory.run(
+    _payload = factory.unusable(
         "subcontract-order", "transition", "--key", "SUB-1", "--to", "received"
     )
-    assert code == 2
 
 
 def test_subcontract_board_overdue(factory: Cli) -> None:
     subcontract(factory)
     factory.ok("subcontract-order receive", key="SUB-1", received=200)
-    code, board, _ = factory.run("subcontract", "board", "--as-of", "2026-03-20")
-    assert code == 1
+    board = factory.negative("subcontract", "board", "--as-of", "2026-03-20")
     assert board["verdict"] == "overdue"
     assert board["overdue"] == ["SUB-1"]
     assert board["total_outstanding"] == 300

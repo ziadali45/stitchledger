@@ -54,10 +54,9 @@ def test_complete_job_records_downtime_and_cost(factory: Cli) -> None:
         cost="10.00",
     )
     assert refused["error"] == "completed_before_scheduled"
-    code, _payload, _ = factory.run(
+    _payload = factory.unusable(
         "maintenance-job", "transition", "--key", "JOB-2", "--to", "done"
     )
-    assert code == 2
 
 
 def test_machine_board_mtbf_mttr_and_due(factory: Cli) -> None:
@@ -68,8 +67,7 @@ def test_machine_board_mtbf_mttr_and_due(factory: Cli) -> None:
     job(factory, "JOB-2", "breakdown", "2026-02-09")
     complete(factory, "JOB-2", "2026-02-09", 120, cost="40.00")
     job(factory, "JOB-3", "preventive", "2026-03-15")
-    code, board, _ = factory.run("machine", "board", "--as-of", "2026-03-20")
-    assert code == 1
+    board = factory.negative("machine", "board", "--as-of", "2026-03-20")
     assert board["verdict"] == "maintenance_due"
     assert board["preventive_due"] == ["M-1"]
     first = board["machines"][0]
@@ -89,8 +87,7 @@ def test_machine_board_mtbf_mttr_and_due(factory: Cli) -> None:
 
 def test_machine_history_and_reports(factory: Cli) -> None:
     machine(factory)
-    code, history, _ = factory.run("machine", "history", "--key", "M-1")
-    assert code == 1
+    history = factory.negative("machine", "history", "--key", "M-1")
     assert history["verdict"] == "no_history"
     job(factory, "JOB-1", "breakdown", "2026-03-01")
     complete(factory, "JOB-1", "2026-03-01", 75)
