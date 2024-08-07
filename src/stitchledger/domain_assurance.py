@@ -20,9 +20,7 @@ from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
 
-def certificate_expiry(
-    session: Session, *, as_of: date, warn_days: object = 90
-) -> dict[str, object]:
+def certificate_expiry(session: Session, *, as_of: date, warn_days: int = 90) -> dict[str, object]:
     """Every live certificate with days to expiry and warning state."""
     warn = v.require_range(v.parse_int(warn_days, "warn_days"), "warn_days", 1, 730)
     rows = session.fetchall(
@@ -124,7 +122,7 @@ def buyer_compliance(session: Session, buyer_id: int, *, as_of: date) -> dict[st
     }
 
 
-def cash_forecast(session: Session, *, as_of: date, weeks: object = 8) -> dict[str, object]:
+def cash_forecast(session: Session, *, as_of: date, weeks: int = 8) -> dict[str, object]:
     """Invoice balances and LC milestones due per ISO week."""
     week_count = v.require_range(v.parse_int(weeks, "weeks"), "weeks", 1, 52)
     monday = as_of - timedelta(days=as_of.weekday())
