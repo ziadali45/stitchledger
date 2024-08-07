@@ -48,7 +48,7 @@ def inspect_roll(
     key: object,
     *,
     inspected_m: object,
-    points: object,
+    points: int,
     length_yards: object,
     width_inches: object,
     actor: str,

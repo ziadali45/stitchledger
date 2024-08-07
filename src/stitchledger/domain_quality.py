@@ -39,7 +39,7 @@ def record_result(
     session: Session,
     key: object,
     *,
-    defects_found: object,
+    defects_found: int,
     inspector: str,
     inspected_date: object,
     actor: str,
