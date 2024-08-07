@@ -148,3 +148,44 @@ def test_parser_cache_keyed_by_command_table(capsys) -> None:  # type: ignore[no
     # The cached first table still resolves to its own handler.
     assert dispatch(first, ["--json", "thing", "run"]) == 0
     assert '"first"' in capsys.readouterr().out
+
+
+def test_row_args_and_table_derive_from_signature() -> None:
+    from datetime import date
+
+    from stitchledger.commands_common import derive_args, derive_table, domain_row, query
+    from stitchledger.store import Session
+
+    def board(
+        session: Session, po_id: int, *, weeks: int = 8, verbose: bool = False, as_of: date
+    ) -> dict[str, object]:
+        """Board summary."""
+        return {}
+
+    derived = derive_args(board)
+    assert [arg.name for arg in derived] == ["key", "weeks", "verbose", "as_of"]
+    assert derived[0].help == "id or code"
+    assert (derived[1].kind, derived[1].required, derived[1].default) == ("int", False, 8)
+    assert derived[2].kind == "bool"
+    assert derived[3].default == ""
+    assert derive_table("purchase-order board", board) == "purchase_orders"
+    command = domain_row(query, "purchase-order board", board)
+    assert command.args == derived
+    assert command.help == "Board summary"
+
+
+def test_row_derivation_refuses_unresolvable_key_table() -> None:
+    from stitchledger.commands_common import domain_row, query
+    from stitchledger.store import Session
+
+    def orphan(session: Session, widget_id: int) -> dict[str, object]:
+        return {}
+
+    try:
+        domain_row(query, "widget show", orphan)
+    except ValueError as error:
+        assert "declare table=" in str(error)
+    else:  # pragma: no cover - the guard above must fire
+        raise AssertionError("unresolvable key table was accepted")
+    explicit = domain_row(query, "widget show", orphan, table="widgets")
+    assert [arg.name for arg in explicit.args] == ["key"]

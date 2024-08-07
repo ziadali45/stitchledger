@@ -55,7 +55,7 @@ def _write_export(
 
 
 def export_report_csv(
-    session: Session, *, name: object, path: object, as_of: date, limit: object = 50, actor: str
+    session: Session, *, name: object, path: object, as_of: date, limit: int = 50, actor: str
 ) -> dict[str, object]:
     """Run one declared report and write its rows as CSV."""
     report_name = v.require_text(name, "name", max_len=100)
@@ -84,7 +84,7 @@ def export_report_csv(
 
 
 def export_audit_csv(
-    session: Session, *, path: object, limit: object = 500, entity_filter: object = "", actor: str
+    session: Session, *, path: object, entity_filter: object = "", limit: int = 500, actor: str
 ) -> dict[str, object]:
     """Write recent audit rows as CSV, oldest first for reading order."""
     cap = v.require_range(v.parse_int(limit, "limit"), "limit", 1, 5000)
