@@ -7,9 +7,9 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from tests.conftest import refused_call
 
 from stitchledger import validate as v
-from stitchledger.errors import StitchError
 from stitchledger.migrations import MIGRATIONS, check_contiguous, migration_hash
 from stitchledger.store import (
     Session,
@@ -40,25 +40,20 @@ def test_row_accessors_fail_loudly_on_wrong_types() -> None:
         (row_text, "n"),
     ]
     for accessor, key in accessors:
-        with pytest.raises(StitchError) as caught:
-            accessor(row, key)
-        assert caught.value.code == "bad_row_value"
-    with pytest.raises(StitchError):
-        row_int({"flag": True}, "flag")
+        error = refused_call(accessor, row, key)
+        assert error.code == "bad_row_value"
+    refused_call(row_int, {"flag": True}, "flag")
 
 
 def test_identifier_allowlists(session: Session) -> None:
     assert check_table("buyers") == "buyers"
     assert check_column("unit_price_cents") == "unit_price_cents"
     for bad_table in ("buyers; DROP TABLE buyers", "sqlite_master", "", "BUYERS"):
-        with pytest.raises(StitchError) as caught:
-            check_table(bad_table)
-        assert caught.value.code == "bad_table"
+        error = refused_call(check_table, bad_table)
+        assert error.code == "bad_table"
     for bad_column in ("name;--", "1name", "name-name", ""):
-        with pytest.raises(StitchError):
-            check_column(bad_column)
-    with pytest.raises(StitchError):
-        session.insert("not_a_table", {"code": "X"}, actor="a", action="x.create")
+        refused_call(check_column, bad_column)
+    refused_call(session.insert, "not_a_table", {"code": "X"}, actor="a", action="x.create")
 
 
 def test_insert_update_audit_trail(session: Session) -> None:
@@ -102,16 +97,16 @@ def test_update_expect_guard_detects_stale_write(session: Session) -> None:
         action="buyer.transition",
         expect={"status": "active"},
     )
-    with pytest.raises(StitchError) as caught:
-        session.update(
-            "buyers",
-            buyer_id,
-            {"status": "closed"},
-            actor="a",
-            action="buyer.transition",
-            expect={"status": "active"},
-        )
-    assert caught.value.code == "stale_record"
+    error = refused_call(
+        session.update,
+        "buyers",
+        buyer_id,
+        {"status": "closed"},
+        actor="a",
+        action="buyer.transition",
+        expect={"status": "active"},
+    )
+    assert error.code == "stale_record"
     row = session.fetchone("SELECT status FROM buyers WHERE id = ?", (buyer_id,))
     assert row == {"status": "on_hold"}
 
@@ -186,8 +181,7 @@ def test_money_parsing_table(raw: str, expected: int) -> None:
 
 @pytest.mark.parametrize("raw", ["1.234", "1,000", "abc", "", "1.2.3", "--5", "NaN", "inf"])
 def test_money_parsing_refusals(raw: str) -> None:
-    with pytest.raises(StitchError):
-        v.parse_money_cents(raw, "amount")
+    refused_call(v.parse_money_cents, raw, "amount")
 
 
 @pytest.mark.parametrize(
@@ -199,8 +193,7 @@ def test_code_parsing_table(raw: str, expected: str) -> None:
 
 @pytest.mark.parametrize("raw", ["", " has space", "-leading", "semi;colon", "x" * 65, "uni✓"])
 def test_code_parsing_refusals(raw: str) -> None:
-    with pytest.raises(StitchError):
-        v.require_code(raw)
+    refused_call(v.require_code, raw)
 
 
 def test_like_escaping_and_quantize() -> None:

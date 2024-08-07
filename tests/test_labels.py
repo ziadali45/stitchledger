@@ -4,12 +4,10 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-import pytest
-from tests.conftest import Cli
+from tests.conftest import Cli, refused_call
 
 from stitchledger.domain_labels import gs1_check_digit, payload_text
 from stitchledger.engine import run_calc
-from stitchledger.errors import StitchError
 
 
 def batch(cli: Cli, code: str = "LB-1", **overrides: object) -> dict:
@@ -28,8 +26,7 @@ def batch(cli: Cli, code: str = "LB-1", **overrides: object) -> dict:
 def test_gs1_check_digit_known_values() -> None:
     assert gs1_check_digit("03600029145") == 2
     assert gs1_check_digit("01234567890") == 5
-    with pytest.raises(StitchError):
-        gs1_check_digit("12345")
+    refused_call(gs1_check_digit, "12345")
 
 
 def test_register_upc_from_body_computes_check_digit(factory: Cli) -> None:
@@ -206,5 +203,6 @@ def test_label_calculators() -> None:
     )
     assert hangtag["per_garment_cents"] == 10
     assert hangtag["total_usd"] == "100.00"
-    with pytest.raises(StitchError):
-        run_calc("label-roll-usage", {"labels": 10, "labels_per_roll": 100, "waste_bp": 10000})
+    refused_call(
+        run_calc, "label-roll-usage", {"labels": 10, "labels_per_roll": 100, "waste_bp": 10000}
+    )

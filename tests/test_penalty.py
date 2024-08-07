@@ -2,11 +2,9 @@
 
 from __future__ import annotations
 
-import pytest
-from tests.conftest import Cli
+from tests.conftest import Cli, refused_call
 
 from stitchledger.engine import run_calc
-from stitchledger.errors import StitchError
 
 # PO-1: 1000 x 625c = 625000c order value, 100bp/week = 6250c per week,
 # default cap 1000bp = 62500c. Ship date 2026-04-01.
@@ -109,12 +107,8 @@ def test_cap_setting_bounds_incremental_weeks(factory: Cli) -> None:
 
 def test_generic_paths_cannot_waive_or_reprice(factory: Cli) -> None:
     accrue(factory, "2026-04-08")
-    factory.unusable(
-        "penalty-accrual", "transition", "--key", "PEN-PO-1-W1", "--to", "waived"
-    )
-    factory.unusable(
-        "penalty-accrual", "update", "--key", "PEN-PO-1-W1", "--amount-cents", "1.00"
-    )
+    factory.unusable("penalty-accrual", "transition", "--key", "PEN-PO-1-W1", "--to", "waived")
+    factory.unusable("penalty-accrual", "update", "--key", "PEN-PO-1-W1", "--amount-cents", "1.00")
     shown = factory.ok("penalty-accrual show", key="PEN-PO-1-W1")
     assert shown["amount_cents"] == 6250
     assert shown["status"] == "accrued"
@@ -235,8 +229,8 @@ def test_penalty_calculators() -> None:
     )
     assert projection["schedule_cents"] == [6250, 12500, 15625, 15625]
     assert projection["cap_week"] == 3
-    with pytest.raises(StitchError):
-        run_calc(
-            "late-week-projection",
-            {"order_value_cents": 625000, "penalty_bp_per_week": 100, "weeks": 60},
-        )
+    refused_call(
+        run_calc,
+        "late-week-projection",
+        {"order_value_cents": 625000, "penalty_bp_per_week": 100, "weeks": 60},
+    )

@@ -54,9 +54,7 @@ def test_complete_job_records_downtime_and_cost(factory: Cli) -> None:
         cost="10.00",
     )
     assert refused["error"] == "completed_before_scheduled"
-    _payload = factory.unusable(
-        "maintenance-job", "transition", "--key", "JOB-2", "--to", "done"
-    )
+    _payload = factory.unusable("maintenance-job", "transition", "--key", "JOB-2", "--to", "done")
 
 
 def test_machine_board_mtbf_mttr_and_due(factory: Cli) -> None:
