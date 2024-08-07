@@ -15,6 +15,7 @@ from tests.conftest import (
     make_invoice,
     open_final,
     pack,
+    refused_call,
 )
 from tests.test_compliance import finding_with_capa
 
@@ -107,9 +108,8 @@ def test_engine_and_observability_edges() -> None:
     with pytest.raises(StitchError) as caught:
         run_calc("margin", {"price_cents": "10.00", "cost_cents": "7.50", "bogus": 1})
     assert caught.value.code == "unknown_param"
-    with pytest.raises(StitchError) as caught:
-        run_calc("no-such-calc", {})
-    assert caught.value.code == "unknown_calc"
+    error = refused_call(run_calc, "no-such-calc", {})
+    assert error.code == "unknown_calc"
     assert init_sentry("") is False
     assert get_logger("stitchledger.test") is not None
 
@@ -169,9 +169,8 @@ def test_records_coerce_and_reference_edges(factory: Cli) -> None:
         with pytest.raises(StitchError) as caught:
             resolve_ref(session, "buyers", "GHOST", "buyer_id")
         assert caught.value.code == "missing_reference"
-        with pytest.raises(StitchError) as caught:
-            resolve_ref(session, "po_lines", "not-a-number", "po_line_id")
-        assert caught.value.code == "bad_reference"
+        error = refused_call(resolve_ref, session, "po_lines", "not-a-number", "po_line_id")
+        assert error.code == "bad_reference"
         assert str(decimal_of({"metres": "12.50"}, "metres")) == "12.50"
     finally:
         session.close()
@@ -193,9 +192,10 @@ def test_records_update_and_transition_guards(factory: Cli) -> None:
         with pytest.raises(StitchError) as caught:
             update_record(session, entity("buyer"), "B-01", {"code": "B-99"}, actor="amina")
         assert caught.value.code == "immutable_field"
-        with pytest.raises(StitchError) as caught:
-            transition_record(session, entity("shipment-carton"), 1, "shipped", actor="amina")
-        assert caught.value.code == "no_transitions"
+        error = refused_call(
+            transition_record, session, entity("shipment-carton"), 1, "shipped", actor="amina"
+        )
+        assert error.code == "no_transitions"
     finally:
         session.close()
 
@@ -213,9 +213,8 @@ def test_bundle_load_refusals(tmp_path: Path) -> None:
     assert caught.value.code == "bundle_unreadable"
     root = tmp_path / "root.json"
     root.write_text("[1, 2]", encoding="utf-8")
-    with pytest.raises(StitchError) as caught:
-        load_bundle(root)
-    assert caught.value.code == "bundle_contract_mismatch"
+    error = refused_call(load_bundle, root)
+    assert error.code == "bundle_contract_mismatch"
 
 
 def test_close_partial_shipment_and_bad_inputs(factory: Cli) -> None:
