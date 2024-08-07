@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import pytest
+from tests.conftest import refused_call
 
 from stitchledger.engine import registry, run_calc
-from stitchledger.errors import StitchError
 
 CASES = [
     (
@@ -130,7 +130,6 @@ def test_registry_grew_to_94() -> None:
     ],
 )
 def test_new_calculator_refusals(name: str, params: dict[str, str]) -> None:
-    with pytest.raises(StitchError) as caught:
-        run_calc(name, params)
-    assert caught.value.code == "out_of_range"
-    assert caught.value.exit_code == 2
+    error = refused_call(run_calc, name, params)
+    assert error.code == "out_of_range"
+    assert error.exit_code == 2

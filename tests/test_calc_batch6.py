@@ -4,10 +4,9 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-import pytest
+from tests.conftest import refused_call
 
 from stitchledger.engine import list_calcs, run_calc
-from stitchledger.errors import StitchError
 
 
 def test_registry_totals() -> None:
@@ -104,18 +103,18 @@ def test_planning_batch() -> None:
     assert pallet["orientation"] == "straight"
     assert pallet["cartons_per_pallet"] == 20
     assert pallet["footprint_utilisation_pct"] == Decimal("80.00")
-    with pytest.raises(StitchError) as caught:
-        run_calc(
-            "pallet-pattern",
-            {
-                "pallet_length_cm": "120",
-                "pallet_width_cm": "100",
-                "carton_length_cm": "130",
-                "carton_width_cm": "110",
-                "layers": 5,
-            },
-        )
-    assert caught.value.code == "carton_exceeds_pallet"
+    error = refused_call(
+        run_calc,
+        "pallet-pattern",
+        {
+            "pallet_length_cm": "120",
+            "pallet_width_cm": "100",
+            "carton_length_cm": "130",
+            "carton_width_cm": "110",
+            "layers": 5,
+        },
+    )
+    assert error.code == "carton_exceeds_pallet"
     rollover = run_calc(
         "rollover-cost",
         {

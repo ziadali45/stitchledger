@@ -4,11 +4,9 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-import pytest
-from tests.conftest import Cli
+from tests.conftest import Cli, refused_call
 
 from stitchledger.engine import list_calcs, run_calc
-from stitchledger.errors import StitchError
 
 
 def test_registry_totals() -> None:
@@ -66,12 +64,12 @@ def test_aql_switching_rules() -> None:
         {"severity": "tightened", "consecutive_accepts": 2, "rejects_in_last_five": 0},
     )
     assert hold["next_severity"] == "tightened"
-    with pytest.raises(StitchError) as caught:
-        run_calc(
-            "aql-switching",
-            {"severity": "loose", "consecutive_accepts": 0, "rejects_in_last_five": 0},
-        )
-    assert caught.value.code == "bad_choice"
+    error = refused_call(
+        run_calc,
+        "aql-switching",
+        {"severity": "loose", "consecutive_accepts": 0, "rejects_in_last_five": 0},
+    )
+    assert error.code == "bad_choice"
 
 
 def test_defect_severity_score() -> None:

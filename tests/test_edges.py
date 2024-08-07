@@ -4,12 +4,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import pytest
-from tests.conftest import Cli
+from tests.conftest import Cli, refused_call
 
 from stitchledger import dates as dt
 from stitchledger import validate as v
-from stitchledger.errors import StitchError
 
 
 def test_po_and_style_transition_paths(factory: Cli) -> None:
@@ -142,7 +140,8 @@ def test_text_and_json_error_shapes(factory: Cli) -> None:
     code, text, stderr = factory.text("buyer show", key="GHOST")
     assert code == 1
     assert "not_found" in stderr or "not_found" in text
-    payload = factory.negative("buyer show", key="GHOST")
+    code, payload, stderr = factory.run("buyer show", key="GHOST")
+    assert code == 1
     assert payload["error"] == "not_found"
     assert '"error": "not_found"' in stderr
 
@@ -164,17 +163,13 @@ def test_validate_remaining_branches() -> None:
     assert v.require_text("  padded  ", "name") == "padded"
     assert v.optional_text("", "name") == ""
     assert v.parse_int("0007", "n") == 7
-    with pytest.raises(StitchError):
-        v.parse_int("7.0", "n")
-    with pytest.raises(StitchError):
-        v.require_code("x" * 65)
+    refused_call(v.parse_int, "7.0", "n")
+    refused_call(v.require_code, "x" * 65)
     assert v.money_range("0.01", "amount") == 1
-    with pytest.raises(StitchError):
-        v.money_range("-1.00", "amount")
+    refused_call(v.money_range, "-1.00", "amount")
     assert v.bp_range(0, "bp") == 0
     assert v.bp_range(10000, "bp") == 10000
-    with pytest.raises(StitchError):
-        v.decimal_range("1000001", "m", "0", "1000000")
+    refused_call(v.decimal_range, "1000001", "m", "0", "1000000")
     assert str(v.quantize(v.decimal_range("1.005", "m", "0", "10"))) in {"1.00", "1.01"}
 
 
@@ -186,8 +181,7 @@ def test_dates_remaining_branches() -> None:
     assert dt.week_start(date(2026, 1, 11)) == date(2026, 1, 5)
     assert dt.month_bounds(date(2026, 12, 15)) == (date(2026, 12, 1), date(2026, 12, 31))
     assert dt.parse_weekend("mon,mon") == frozenset({0})
-    with pytest.raises(StitchError):
-        dt.parse_weekend("mon,tue,wed,thu,fri,sat,sun")
+    refused_call(dt.parse_weekend, "mon,tue,wed,thu,fri,sat,sun")
     friday_saturday = dt.parse_weekend("fri,sat")
     assert dt.is_business_day(date(2026, 1, 11), friday_saturday)  # Sunday works
     assert not dt.is_business_day(date(2026, 1, 9), friday_saturday)
