@@ -4,10 +4,9 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-import pytest
+from tests.conftest import refused_call
 
 from stitchledger.engine import list_calcs, run_calc
-from stitchledger.errors import StitchError
 
 
 def test_registry_totals() -> None:
@@ -54,17 +53,17 @@ def test_production_batch() -> None:
     )
     assert payback["extra_pieces_per_week"] == 100
     assert payback["payback_weeks"] == Decimal("10.00")
-    with pytest.raises(StitchError):
-        run_calc(
-            "marker-loss-cost",
-            {
-                "consumption_m_per_garment": "1.2",
-                "actual_efficiency_bp": 9000,
-                "achievable_efficiency_bp": 8500,
-                "fabric_cents_per_m": 200,
-                "quantity": 1000,
-            },
-        )
+    refused_call(
+        run_calc,
+        "marker-loss-cost",
+        {
+            "consumption_m_per_garment": "1.2",
+            "actual_efficiency_bp": 9000,
+            "achievable_efficiency_bp": 8500,
+            "fabric_cents_per_m": 200,
+            "quantity": 1000,
+        },
+    )
 
 
 def test_quality_batch() -> None:

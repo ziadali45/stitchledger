@@ -4,8 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import pytest
-from tests.conftest import Cli
+from tests.conftest import Cli, refused_call
 
 from stitchledger.cli import (
     Arg,
@@ -20,7 +19,6 @@ from stitchledger.cli import (
     req,
 )
 from stitchledger.config import Settings
-from stitchledger.errors import StitchError
 
 
 def test_arg_factories_and_flags() -> None:
@@ -65,10 +63,9 @@ def test_registry_collects_commands_in_order() -> None:
 
 def test_context_without_session_refuses_db() -> None:
     context = Context(settings=Settings(db_path=Path("nowhere.db")))
-    with pytest.raises(StitchError) as caught:
-        context.db()
-    assert caught.value.code == "db_missing"
-    assert caught.value.exit_code == 2
+    error = refused_call(context.db)
+    assert error.code == "db_missing"
+    assert error.exit_code == 2
 
 
 def test_command_table_invariants() -> None:

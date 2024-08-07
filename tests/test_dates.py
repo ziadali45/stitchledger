@@ -4,10 +4,9 @@ from __future__ import annotations
 
 from datetime import date
 
-import pytest
+from tests.conftest import refused_call
 
 from stitchledger import dates as dt
-from stitchledger.errors import StitchError
 
 MON = date(2026, 1, 5)  # Monday
 FRI = date(2026, 1, 9)
@@ -36,18 +35,14 @@ def test_business_days() -> None:
 
 def test_require_order() -> None:
     dt.require_order(MON, FRI, "order_date", "ship_date")
-    with pytest.raises(StitchError) as caught:
-        dt.require_order(FRI, MON, "order_date", "ship_date")
-    assert caught.value.code == "date_order"
+    error = refused_call(dt.require_order, FRI, MON, "order_date", "ship_date")
+    assert error.code == "date_order"
 
 
 def test_parse_weekend() -> None:
     assert dt.parse_weekend("sat,sun") == frozenset({5, 6})
     assert dt.parse_weekend("fri") == frozenset({4})
     assert dt.parse_weekend("") == frozenset()
-    with pytest.raises(StitchError):
-        dt.parse_weekend("funday")
-    with pytest.raises(StitchError):
-        dt.parse_weekend("mon,tue,wed,thu,fri,sat,sun")
-    with pytest.raises(StitchError):
-        dt.add_business_days(MON, 1, frozenset(range(7)))
+    refused_call(dt.parse_weekend, "funday")
+    refused_call(dt.parse_weekend, "mon,tue,wed,thu,fri,sat,sun")
+    refused_call(dt.add_business_days, MON, 1, frozenset(range(7)))

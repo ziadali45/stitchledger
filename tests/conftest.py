@@ -5,12 +5,22 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
 from stitchledger.cli import main
+from stitchledger.errors import StitchError
 from stitchledger.specs import entity
+
+
+def refused_call(fn: Callable[..., object], *args: object, **kwargs: object) -> StitchError:
+    """Call fn expecting a typed refusal; return the error for assertions."""
+    with pytest.raises(StitchError) as caught:
+        fn(*args, **kwargs)
+    return caught.value
+
 
 # Seeded factory codes, stated once: create() fills any of these fields
 # the entity declares, so a setup row names only what differs from the
