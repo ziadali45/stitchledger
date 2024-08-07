@@ -48,8 +48,7 @@ def test_fabric_test_close_derives_verdict(factory: Cli) -> None:
 def test_roll_test_summary_latest_per_kind(factory: Cli) -> None:
     make_test(factory, "FT-1", "shrinkage", "-5", "4")
     factory.ok("fabric-test verdict", key="FT-1")
-    code, payload, _ = factory.run("fabric-roll tests", key="R-1")
-    assert code == 1
+    payload = factory.negative("fabric-roll tests", key="R-1")
     assert payload["verdict"] == "fail"
     assert payload["failures"] == ["shrinkage"]
     # A passing retest supersedes the earlier failure for that kind.
@@ -91,10 +90,9 @@ def test_shade_plan_prefers_single_covering_lot(factory: Cli) -> None:
 def test_shade_plan_short_without_mixing(factory: Cli) -> None:
     inspect_roll_ok(factory)
     add_roll(factory, "R-2", "S2", "400")
-    code, payload, _ = factory.run(
+    payload = factory.negative(
         "fabric shade-plan", fabric_code="FAB-1", colour="navy", required_m="1600"
     )
-    assert code == 1
     assert payload["verdict"] == "short"
     assert payload["largest_lot_m"] == "1500"
     assert payload["total_free_m"] == "1900"
@@ -114,10 +112,9 @@ def test_shade_plan_short_without_mixing(factory: Cli) -> None:
 def test_shade_plan_respects_reservations(factory: Cli) -> None:
     inspect_roll_ok(factory)
     reserve(factory, "RSV-1", "1400")
-    code, payload, _ = factory.run(
+    payload = factory.negative(
         "fabric shade-plan", fabric_code="FAB-1", colour="navy", required_m="200"
     )
-    assert code == 1
     assert payload["total_free_m"] == "100"
     assert payload["shortfall_m"] == "100"
 
