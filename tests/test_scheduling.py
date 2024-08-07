@@ -4,11 +4,9 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-import pytest
-from tests.conftest import Cli, accept_final, pack
+from tests.conftest import Cli, accept_final, pack, refused_call
 
 from stitchledger.engine import run_calc
-from stitchledger.errors import StitchError
 
 
 def book(cli: Cli, code: str = "BK-1", **overrides: object) -> dict:
@@ -108,9 +106,7 @@ def test_booking_closed_order_refused(factory: Cli) -> None:
 def test_generic_transition_cannot_load(factory: Cli) -> None:
     book(factory)
     factory.ok("shipment-booking transition", key="BK-1", to="confirmed")
-    payload = factory.unusable(
-        "shipment-booking", "transition", "--key", "BK-1", "--to", "loaded"
-    )
+    payload = factory.unusable("shipment-booking", "transition", "--key", "BK-1", "--to", "loaded")
     assert "loaded" in str(payload)
 
 
@@ -285,13 +281,8 @@ def test_scheduling_calculators() -> None:
     assert readiness["remaining"] == 400
     assert readiness["required_daily_packing"] == Decimal("200.00")
     assert readiness["verdict"] == "on_pace"
-    with pytest.raises(StitchError):
-        run_calc(
-            "cutoff-readiness",
-            {
-                "quantity": 100,
-                "packed": 101,
-                "days_to_cutoff": 2,
-                "demonstrated_daily_packing": "50",
-            },
-        )
+    refused_call(
+        run_calc,
+        "cutoff-readiness",
+        {"quantity": 100, "packed": 101, "days_to_cutoff": 2, "demonstrated_daily_packing": "50"},
+    )

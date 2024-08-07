@@ -4,11 +4,9 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-import pytest
-from tests.conftest import Cli
+from tests.conftest import Cli, refused_call
 
 from stitchledger.engine import run_calc
-from stitchledger.errors import StitchError
 
 
 def recipe(cli: Cli, code: str = "WR-ENZ", **overrides: object) -> dict:
@@ -204,5 +202,4 @@ def test_washing_calculators() -> None:
     )
     assert capacity["batches_per_shift"] == 8
     assert capacity["pieces_per_shift"] == 8000
-    with pytest.raises(StitchError):
-        run_calc("wash-energy", {"liquor_litres": "100", "temp_c": 10, "ambient_c": 20})
+    refused_call(run_calc, "wash-energy", {"liquor_litres": "100", "temp_c": 10, "ambient_c": 20})

@@ -3,10 +3,9 @@
 from __future__ import annotations
 
 import pytest
-from tests.conftest import Cli
+from tests.conftest import Cli, refused_call
 
 from stitchledger.domain_grading import allocate_ratio, parse_ratio_spec
-from stitchledger.errors import StitchError
 
 
 def seed_rules(factory: Cli, *, drift_l: bool = False) -> None:
@@ -101,16 +100,14 @@ def test_allocate_ratio_exact(total: int, ratios: list[int], expected: list[int]
 
 @pytest.mark.parametrize("ratios", [[], [0, 0], [1, -1]])
 def test_allocate_ratio_refusals(ratios: list[int]) -> None:
-    with pytest.raises(StitchError) as caught:
-        allocate_ratio(10, ratios)
-    assert caught.value.code == "bad_ratio"
+    error = refused_call(allocate_ratio, 10, ratios)
+    assert error.code == "bad_ratio"
 
 
 def test_parse_ratio_spec_refusals() -> None:
     assert parse_ratio_spec("S:1, M:2") == [("S", 1), ("M", 2)]
     for spec in ("S:1,S:2", ":1", "S:x"):
-        with pytest.raises(StitchError):
-            parse_ratio_spec(spec)
+        refused_call(parse_ratio_spec, spec)
 
 
 def test_matrix_allocate_new_colour_exact(factory: Cli) -> None:

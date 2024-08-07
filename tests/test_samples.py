@@ -4,11 +4,9 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-import pytest
-from tests.conftest import Cli
+from tests.conftest import Cli, refused_call
 
 from stitchledger.engine import run_calc
-from stitchledger.errors import StitchError
 
 
 def submit(cli: Cli, code: str, kind: str = "fit", **overrides: object) -> dict:
@@ -265,7 +263,8 @@ def test_sample_calculators() -> None:
     )
     assert coverage["coverage_pct"] == Decimal("100.00")
     assert coverage["verdict"] == "full"
-    with pytest.raises(StitchError):
-        run_calc(
-            "size-set-coverage", {"ordered_sizes": 5, "sampled_sizes": 6, "extremes_sampled": 2}
-        )
+    refused_call(
+        run_calc,
+        "size-set-coverage",
+        {"ordered_sizes": 5, "sampled_sizes": 6, "extremes_sampled": 2},
+    )
