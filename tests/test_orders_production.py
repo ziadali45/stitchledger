@@ -19,8 +19,7 @@ def test_matrix_balanced_for_seeded_order(factory: Cli) -> None:
 
 def test_matrix_imbalance_reports_variance_and_exit_1(factory: Cli) -> None:
     factory.create("po-line", colour="black", quantity=25)
-    code, payload, _ = factory.run("purchase-order matrix-check", key="PO-1")
-    assert code == 1
+    payload = factory.negative("purchase-order matrix-check", key="PO-1")
     assert payload["balanced"] is False
     assert payload["variance"] == 25
     assert payload["matrix_total"] == 1025
@@ -91,8 +90,7 @@ def test_tna_status_overdue_and_verdict(factory: Cli) -> None:
     assert status["tasks"] == 12
     assert status["done"] == 0
     assert status["verdict"] in {"on_track", "at_risk"}
-    late_code, late, _ = factory.run("purchase-order tna-status", key="PO-1", as_of="2026-04-02")
-    assert late_code == 1
+    late = factory.negative("purchase-order tna-status", key="PO-1", as_of="2026-04-02")
     assert late["verdict"] == "late"
     assert late["overdue"] == 12
     assert late["days_to_ship"] == -1
