@@ -105,9 +105,7 @@ def test_incentive_margin_attendance_edges(factory: Cli) -> None:
         "incentive simulate", key="INC-1", line="L-1", period="2026-03", rate_multiplier_bp=40000
     )
     assert simulated["total_cents"] == 1000
-    payload = factory.unusable(
-        "sewing-line", "attendance", "--key", "L-1", "--period", "2026-13"
-    )
+    payload = factory.unusable("sewing-line", "attendance", "--key", "L-1", "--period", "2026-13")
     assert payload["error"] == "bad_period"
     factory.create("cost-actual", amount_cents="7000.00", recorded_date="2026-03-01")
     margin = factory.negative("purchase-order", "margin", "--key", "PO-1")

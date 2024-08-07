@@ -5,9 +5,9 @@ from __future__ import annotations
 from decimal import Decimal
 
 import pytest
+from tests.conftest import refused_call
 
 from stitchledger import validate as v
-from stitchledger.errors import StitchError
 
 
 @pytest.mark.parametrize(
@@ -20,9 +20,8 @@ def test_money_parses_exactly(raw: str, cents: int) -> None:
 
 @pytest.mark.parametrize("raw", ["12.345", "abc", "", "1,000.00", "NaN", "inf"])
 def test_money_refuses_fractional_and_garbage(raw: str) -> None:
-    with pytest.raises(StitchError) as caught:
-        v.parse_money_cents(raw, "amount")
-    assert caught.value.exit_code == 2
+    error = refused_call(v.parse_money_cents, raw, "amount")
+    assert error.exit_code == 2
 
 
 @pytest.mark.parametrize(
@@ -39,16 +38,13 @@ def test_codes_accepted(raw: str) -> None:
 
 @pytest.mark.parametrize("raw", ["", " has space", "-lead", "a b", "x" * 65, "semi;colon"])
 def test_codes_refused(raw: str) -> None:
-    with pytest.raises(StitchError) as caught:
-        v.require_code(raw)
-    assert caught.value.code in {"bad_code", "blank_field", "field_too_long"}
+    error = refused_call(v.require_code, raw)
+    assert error.code in {"bad_code", "blank_field", "field_too_long"}
 
 
 def test_text_blank_and_long() -> None:
-    with pytest.raises(StitchError):
-        v.require_text("   ", "name")
-    with pytest.raises(StitchError):
-        v.require_text("x" * 201, "name")
+    refused_call(v.require_text, "   ", "name")
+    refused_call(v.require_text, "x" * 201, "name")
     assert v.optional_text(None, "name") == ""
     assert v.optional_text(" hi ", "name") == "hi"
 
@@ -56,8 +52,7 @@ def test_text_blank_and_long() -> None:
 def test_email() -> None:
     assert v.require_email("a@example.com") == "a@example.com"
     for bad in ("plain", "a@b", "a b@c.com", "@x.com"):
-        with pytest.raises(StitchError):
-            v.require_email(bad)
+        refused_call(v.require_email, bad)
 
 
 @pytest.mark.parametrize(("raw", "value"), [("42", 42), (7, 7), ("-3", -3), ("+9", 9)])
@@ -67,8 +62,7 @@ def test_parse_int(raw: object, value: int) -> None:
 
 @pytest.mark.parametrize("raw", ["4.5", "x", True, None, 1.5])
 def test_parse_int_refuses(raw: object) -> None:
-    with pytest.raises(StitchError):
-        v.parse_int(raw, "n")
+    refused_call(v.parse_int, raw, "n")
 
 
 def test_ranges() -> None:
@@ -76,27 +70,23 @@ def test_ranges() -> None:
     assert v.nonnegative_int("0", "n") == 0
     assert v.bp_range("10000", "bp") == 10000
     for fn, raw in ((v.positive_int, "0"), (v.nonnegative_int, "-1"), (v.bp_range, "10001")):
-        with pytest.raises(StitchError) as caught:
-            fn(raw, "n")
-        assert caught.value.code == "out_of_range"
+        error = refused_call(fn, raw, "n")
+        assert error.code == "out_of_range"
 
 
 def test_decimal_range() -> None:
     assert v.decimal_range("1.25", "m", "0", "10") == Decimal("1.25")
     assert v.decimal_range("0", "m", "0", "10", allow_zero=True) == 0
     for raw in ("0", "-1", "11", "abc"):
-        with pytest.raises(StitchError):
-            v.decimal_range(raw, "m", "0", "10")
+        refused_call(v.decimal_range, raw, "m", "0", "10")
 
 
 def test_dates_and_choices() -> None:
     assert v.parse_date("2026-02-28", "d").isoformat() == "2026-02-28"
-    with pytest.raises(StitchError):
-        v.parse_date("28/02/2026", "d")
+    refused_call(v.parse_date, "28/02/2026", "d")
     assert v.require_choice("sea", "method", ("sea", "air")) == "sea"
-    with pytest.raises(StitchError) as caught:
-        v.require_choice("rail", "method", ("sea", "air"))
-    assert caught.value.code == "bad_choice"
+    error = refused_call(v.require_choice, "rail", "method", ("sea", "air"))
+    assert error.code == "bad_choice"
 
 
 def test_escape_like() -> None:
@@ -105,5 +95,4 @@ def test_escape_like() -> None:
     assert v.quantize(Decimal("1.005")) == Decimal("1.00")
     assert v.quantize(Decimal("1.015")) == Decimal("1.02")
     assert v.money_range("0", "amount", allow_zero=True) == 0
-    with pytest.raises(StitchError):
-        v.money_range("0", "amount")
+    refused_call(v.money_range, "0", "amount")
