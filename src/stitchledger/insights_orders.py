@@ -6,300 +6,145 @@ adding a report is adding a row here, not copying a handler.
 
 from __future__ import annotations
 
-from stitchledger.report_types import R, Report
+from stitchledger.report_types import Report, reports
 
-ORDERS_REPORTS: tuple[Report, ...] = (
-    R(
-        "orders-by-status",
-        "Purchase orders and value by status",
-        "SELECT status, COUNT(*) AS orders, SUM(quantity) AS pieces,"
-        " SUM(quantity * unit_price_cents) AS value_cents"
-        " FROM purchase_orders GROUP BY status ORDER BY status",
-    ),
-    R(
-        "buyer-order-book",
-        "Open order value by buyer",
-        "SELECT b.code AS buyer, COUNT(po.id) AS orders,"
-        " SUM(po.quantity) AS pieces,"
-        " SUM(po.quantity * po.unit_price_cents) AS value_cents"
-        " FROM buyers b JOIN purchase_orders po ON po.buyer_id = b.id"
-        " WHERE po.status IN ('confirmed','in_production')"
-        " GROUP BY b.code ORDER BY value_cents DESC LIMIT :limit",
-    ),
-    R(
-        "shipments-due",
-        "Open orders by ship date from as-of",
-        "SELECT code AS po, ship_date, quantity, status,"
-        " CAST(julianday(ship_date) - julianday(:as_of) AS INTEGER) AS days_to_ship"
-        " FROM purchase_orders WHERE status IN ('confirmed','in_production')"
-        " ORDER BY ship_date LIMIT :limit",
-    ),
-    R(
-        "fabric-position",
-        "Inspected and free metres by fabric and colour",
-        "SELECT fabric_code, colour, COUNT(*) AS rolls,"
-        " SUM(CAST(inspected_m AS REAL)) AS inspected_m,"
-        " SUM(CAST(length_m AS REAL)) AS length_m"
-        " FROM fabric_rolls WHERE status != 'rejected'"
-        " GROUP BY fabric_code, colour ORDER BY fabric_code, colour LIMIT :limit",
-    ),
-    R(
-        "rolls-awaiting-inspection",
-        "Received rolls not yet inspected",
-        "SELECT code, fabric_code, colour, length_m, received_date"
-        " FROM fabric_rolls WHERE status = 'received' ORDER BY received_date, code"
-        " LIMIT :limit",
-    ),
-    R(
-        "reservations-held",
-        "Held fabric reservations by order",
-        "SELECT po.code AS po, COUNT(*) AS reservations,"
-        " SUM(CAST(r.metres AS REAL)) AS held_m"
-        " FROM reservations r JOIN purchase_orders po ON po.id = r.po_id"
-        " WHERE r.status = 'held' GROUP BY po.code ORDER BY held_m DESC LIMIT :limit",
-    ),
-    R(
-        "trim-low-stock",
-        "Trim lines at or below a quantity threshold",
-        "SELECT code, item_code, quantity, unit, status FROM trim_stock"
-        " WHERE status != 'exhausted' ORDER BY quantity, code LIMIT :limit",
-    ),
-    R(
-        "cutting-progress",
-        "Planned versus bundled pieces by order",
-        "SELECT po.code AS po, SUM(cp.planned_qty) AS planned,"
-        " COALESCE(SUM(b.quantity), 0) AS bundled"
-        " FROM cut_plans cp JOIN purchase_orders po ON po.id = cp.po_id"
-        " LEFT JOIN bundles b ON b.cut_plan_id = cp.id"
-        " WHERE cp.status != 'cancelled' GROUP BY po.code ORDER BY po.code LIMIT :limit",
-    ),
-    R(
-        "wip-by-stage",
-        "Bundle pieces waiting at each stage",
-        "SELECT stage, COUNT(*) AS bundles, SUM(quantity) AS pieces"
-        " FROM bundles WHERE status IN ('open','rework','complete')"
-        " GROUP BY stage ORDER BY pieces DESC",
-    ),
-    R(
-        "line-output",
-        "Produced and defects by sewing line, recent first",
-        "SELECT sl.code AS line, pe.entry_date, SUM(pe.produced) AS produced,"
-        " SUM(pe.defects) AS defects"
-        " FROM production_entries pe JOIN sewing_lines sl ON sl.id = pe.line_id"
-        " GROUP BY sl.code, pe.entry_date ORDER BY pe.entry_date DESC, sl.code"
-        " LIMIT :limit",
-    ),
-    R(
-        "dhu-by-line",
-        "Defects per hundred units by line",
-        "SELECT sl.code AS line, SUM(pe.produced) AS produced,"
-        " SUM(pe.defects) AS defects,"
-        " ROUND(SUM(pe.defects) * 100.0 / NULLIF(SUM(pe.produced), 0), 2) AS dhu"
-        " FROM production_entries pe JOIN sewing_lines sl ON sl.id = pe.line_id"
-        " GROUP BY sl.code ORDER BY dhu DESC LIMIT :limit",
-    ),
-    R(
-        "operator-skill-mix",
-        "Operators by skill grade and line",
-        "SELECT sl.code AS line, lo.skill_grade, COUNT(*) AS operators,"
-        " ROUND(AVG(lo.efficiency_bp) / 100.0, 1) AS avg_efficiency_pct"
-        " FROM line_operators lo JOIN sewing_lines sl ON sl.id = lo.line_id"
-        " WHERE lo.status = 'active' GROUP BY sl.code, lo.skill_grade"
-        " ORDER BY sl.code, lo.skill_grade LIMIT :limit",
-    ),
-    R(
-        "inspection-results",
-        "Inspection outcomes by kind",
-        "SELECT kind, result, COUNT(*) AS inspections,"
-        " SUM(defects_found) AS defects FROM inspections"
-        " GROUP BY kind, result ORDER BY kind, result",
-    ),
-    R(
-        "defect-pareto",
-        "Defect counts by code across inspections",
-        "SELECT defect_code, category, SUM(count) AS total FROM defect_records"
-        " GROUP BY defect_code, category ORDER BY total DESC LIMIT :limit",
-    ),
-    R(
-        "rework-open",
-        "Open rework orders oldest first",
-        "SELECT code, defect_code, quantity, status, opened_date,"
-        " CAST(julianday(:as_of) - julianday(opened_date) AS INTEGER) AS age_days"
-        " FROM rework_orders WHERE status IN ('open','in_progress')"
-        " ORDER BY opened_date LIMIT :limit",
-    ),
-    R(
-        "packed-by-order",
-        "Packed carton pieces by order",
-        "SELECT po.code AS po, COUNT(*) AS cartons, SUM(c.quantity) AS pieces,"
-        " SUM(CAST(c.gross_weight_kg AS REAL)) AS gross_kg"
-        " FROM cartons c JOIN purchase_orders po ON po.id = c.po_id"
-        " WHERE c.status != 'held' GROUP BY po.code ORDER BY po.code LIMIT :limit",
-    ),
-    R(
-        "shipment-schedule",
-        "Booked and moving shipments",
-        "SELECT s.code AS shipment, po.code AS po, s.ship_date, s.method,"
-        " s.quantity, s.status FROM shipments s"
-        " JOIN purchase_orders po ON po.id = s.po_id"
-        " WHERE s.status IN ('booked','loaded','in_transit')"
-        " ORDER BY s.ship_date LIMIT :limit",
-    ),
-    R(
-        "invoice-ageing",
-        "Outstanding invoices by due bucket",
-        "SELECT CASE WHEN julianday(:as_of) - julianday(due_date) <= 0 THEN 'current'"
-        " WHEN julianday(:as_of) - julianday(due_date) <= 30 THEN '1_30'"
-        " WHEN julianday(:as_of) - julianday(due_date) <= 60 THEN '31_60'"
-        " ELSE 'over_60' END AS bucket, COUNT(*) AS invoices,"
-        " SUM(amount_cents - paid_cents) AS outstanding_cents"
-        " FROM invoices WHERE status IN ('issued','part_paid','overdue')"
-        " GROUP BY bucket ORDER BY bucket",
-    ),
-    R(
-        "certificates-expiring",
-        "Certificates expiring within 90 days of as-of",
-        "SELECT code, kind, issuer, expiry_date, status,"
-        " CAST(julianday(expiry_date) - julianday(:as_of) AS INTEGER) AS days_left"
-        " FROM certificates WHERE status IN ('valid','expiring')"
-        " AND julianday(expiry_date) - julianday(:as_of) <= 90"
-        " ORDER BY expiry_date LIMIT :limit",
-    ),
-    R(
-        "tna-overdue",
-        "Pending TNA tasks past planned date",
-        "SELECT po.code AS po, t.name AS task, t.owner, t.planned_date, t.status,"
-        " CAST(julianday(:as_of) - julianday(t.planned_date) AS INTEGER) AS days_overdue"
-        " FROM tna_tasks t JOIN purchase_orders po ON po.id = t.po_id"
-        " WHERE t.status IN ('pending','blocked') AND t.planned_date < :as_of"
-        " ORDER BY t.planned_date LIMIT :limit",
-    ),
-    R(
-        "audit-findings-open",
-        "Open compliance findings by severity",
-        "SELECT severity, category, COUNT(*) AS findings FROM audit_findings"
-        " WHERE status != 'closed' GROUP BY severity, category"
-        " ORDER BY severity, category",
-    ),
-    R(
-        "samples-by-stage",
-        "Samples by kind and status with average round",
-        "SELECT kind, status, COUNT(*) AS samples,"
-        " ROUND(AVG(round_no), 2) AS avg_round, MAX(round_no) AS max_round"
-        " FROM samples GROUP BY kind, status ORDER BY kind, status LIMIT :limit",
-    ),
-    R(
-        "overdue-samples",
-        "Sent samples past their buyer decision due date",
-        "SELECT s.code AS sample, st.code AS style, s.kind, s.round_no,"
-        " s.sent_date, s.due_date,"
-        " CAST(julianday(:as_of) - julianday(s.due_date) AS INTEGER) AS days_overdue"
-        " FROM samples s JOIN styles st ON st.id = s.style_id"
-        " WHERE s.status = 'sent' AND s.due_date < :as_of"
-        " ORDER BY s.due_date, s.code LIMIT :limit",
-    ),
-    R(
-        "fit-comments-open",
-        "Unverified fit comments by severity and area",
-        "SELECT severity, area, COUNT(*) AS comments,"
-        " SUM(CASE WHEN status = 'open' THEN 1 ELSE 0 END) AS still_open"
-        " FROM fit_comments WHERE status != 'verified'"
-        " GROUP BY severity, area ORDER BY severity, area LIMIT :limit",
-    ),
-    R(
-        "sample-decision-times",
-        "Average days to sample decision by stage",
-        "SELECT kind, COUNT(*) AS decided,"
-        " ROUND(AVG(julianday(decision_date) - julianday(sent_date)), 1) AS avg_days,"
-        " MAX(CAST(julianday(decision_date) - julianday(sent_date) AS INTEGER)) AS slowest_days"
-        " FROM samples WHERE decision_date IS NOT NULL"
-        " GROUP BY kind ORDER BY kind LIMIT :limit",
-    ),
-    R(
-        "fit-comments-by-severity",
-        "Fit comments by severity and status",
-        "SELECT severity, status, COUNT(*) AS comments FROM fit_comments"
-        " GROUP BY severity, status ORDER BY severity, status LIMIT :limit",
-    ),
-    R(
-        "bookings-by-method",
-        "Active shipment bookings by transport method",
-        "SELECT method, COUNT(*) AS bookings,"
-        " SUM(CAST(julianday(eta) - julianday(etd) AS INTEGER)) AS transit_days"
-        " FROM shipment_bookings WHERE status NOT IN ('arrived','cancelled')"
-        " GROUP BY method ORDER BY method LIMIT :limit",
-    ),
-    R(
-        "wash-quantity-by-process",
-        "Washed pieces and batches by process",
-        "SELECT r.process, COUNT(*) AS batches, SUM(b.quantity) AS pieces,"
-        " SUM(CASE WHEN b.result = 'pass' THEN 1 ELSE 0 END) AS passed"
-        " FROM wash_batches b JOIN wash_recipes r ON r.id = b.recipe_id"
-        " GROUP BY r.process ORDER BY r.process LIMIT :limit",
-    ),
-    R(
-        "certifications-expiring",
-        "Active certifications by expiry date",
-        "SELECT code, operator_code, skill, level, expiry_date,"
-        " CAST(julianday(expiry_date) - julianday(:as_of) AS INTEGER) AS days_left"
-        " FROM operator_certifications WHERE status = 'active'"
-        " ORDER BY expiry_date LIMIT :limit",
-    ),
-    R(
-        "certifications-by-skill",
-        "Certifications by skill and level",
-        "SELECT skill, level, COUNT(*) AS certifications,"
-        " COUNT(DISTINCT operator_code) AS operators"
-        " FROM operator_certifications WHERE status = 'active'"
-        " GROUP BY skill, level ORDER BY skill, level LIMIT :limit",
-    ),
-    R(
-        "amendments-by-kind",
-        "Order amendments by kind and status",
-        "SELECT kind, status, COUNT(*) AS amendments FROM order_amendments"
-        " GROUP BY kind, status ORDER BY kind, status LIMIT :limit",
-    ),
-    R(
-        "bookings-by-status",
-        "Shipment bookings by status and method",
-        "SELECT status, method, COUNT(*) AS bookings FROM shipment_bookings"
-        " GROUP BY status, method ORDER BY status, method LIMIT :limit",
-    ),
-    R(
-        "fit-comments-by-area",
-        "Fit comments by garment area and severity",
-        "SELECT area, severity, COUNT(*) AS comments,"
-        " SUM(CASE WHEN status != 'verified' THEN 1 ELSE 0 END) AS unverified"
-        " FROM fit_comments GROUP BY area, severity"
-        " ORDER BY unverified DESC, area LIMIT :limit",
-    ),
-    R(
-        "machines-by-kind",
-        "Active machines by kind and line",
-        "SELECT m.kind, COALESCE(l.code, 'unassigned') AS line,"
-        " COUNT(*) AS machines FROM machines m"
-        " LEFT JOIN sewing_lines l ON l.id = m.line_id"
-        " WHERE m.status = 'active' GROUP BY m.kind, line"
-        " ORDER BY m.kind, line LIMIT :limit",
-    ),
-    R(
-        "amendments-open",
-        "Open order amendments by order and kind",
-        "SELECT po.code AS po, a.code, a.kind, a.status, a.new_quantity,"
-        " a.new_price_cents, a.new_ship_date FROM order_amendments a"
-        " JOIN purchase_orders po ON po.id = a.po_id"
-        " WHERE a.status IN ('proposed','approved')"
-        " ORDER BY po.code, a.id LIMIT :limit",
-    ),
-    R(
-        "maintenance-overdue",
-        "Open maintenance jobs past their scheduled date",
-        "SELECT j.code, m.code AS machine, j.kind, j.scheduled_date, j.status,"
-        " CAST(julianday(:as_of) - julianday(j.scheduled_date) AS INTEGER)"
-        " AS days_overdue FROM maintenance_jobs j"
-        " JOIN machines m ON m.id = j.machine_id"
-        " WHERE j.status IN ('scheduled','in_progress')"
-        " AND j.scheduled_date < :as_of"
-        " ORDER BY j.scheduled_date LIMIT :limit",
-    ),
+ORDERS_REPORTS: tuple[Report, ...] = reports(
+    "orders-by-status | Purchase orders and value by status | SELECT status, COUNT(*) AS "
+    "orders, SUM(quantity) AS pieces, SUM(quantity * unit_price_cents) AS value_cents FROM "
+    "purchase_orders GROUP BY status ORDER BY status",
+    "buyer-order-book | Open order value by buyer | SELECT b.code AS buyer, COUNT(po.id) AS "
+    "orders, SUM(po.quantity) AS pieces, SUM(po.quantity * po.unit_price_cents) AS value_cents "
+    "FROM buyers b JOIN purchase_orders po ON po.buyer_id = b.id WHERE po.status IN "
+    "('confirmed','in_production') GROUP BY b.code ORDER BY value_cents DESC LIMIT :limit",
+    "shipments-due | Open orders by ship date from as-of | SELECT code AS po, ship_date, "
+    "quantity, status, CAST(julianday(ship_date) - julianday(:as_of) AS INTEGER) AS "
+    "days_to_ship FROM purchase_orders WHERE status IN ('confirmed','in_production') ORDER BY "
+    "ship_date LIMIT :limit",
+    "fabric-position | Inspected and free metres by fabric and colour | SELECT fabric_code, "
+    "colour, COUNT(*) AS rolls, SUM(CAST(inspected_m AS REAL)) AS inspected_m, "
+    "SUM(CAST(length_m AS REAL)) AS length_m FROM fabric_rolls WHERE status != 'rejected' GROUP "
+    "BY fabric_code, colour ORDER BY fabric_code, colour LIMIT :limit",
+    "rolls-awaiting-inspection | Received rolls not yet inspected | SELECT code, fabric_code, "
+    "colour, length_m, received_date FROM fabric_rolls WHERE status = 'received' ORDER BY "
+    "received_date, code LIMIT :limit",
+    "reservations-held | Held fabric reservations by order | SELECT po.code AS po, COUNT(*) AS "
+    "reservations, SUM(CAST(r.metres AS REAL)) AS held_m FROM reservations r JOIN "
+    "purchase_orders po ON po.id = r.po_id WHERE r.status = 'held' GROUP BY po.code ORDER BY "
+    "held_m DESC LIMIT :limit",
+    "trim-low-stock | Trim lines at or below a quantity threshold | SELECT code, item_code, "
+    "quantity, unit, status FROM trim_stock WHERE status != 'exhausted' ORDER BY quantity, code "
+    "LIMIT :limit",
+    "cutting-progress | Planned versus bundled pieces by order | SELECT po.code AS po, "
+    "SUM(cp.planned_qty) AS planned, COALESCE(SUM(b.quantity), 0) AS bundled FROM cut_plans cp "
+    "JOIN purchase_orders po ON po.id = cp.po_id LEFT JOIN bundles b ON b.cut_plan_id = cp.id "
+    "WHERE cp.status != 'cancelled' GROUP BY po.code ORDER BY po.code LIMIT :limit",
+    "wip-by-stage | Bundle pieces waiting at each stage | SELECT stage, COUNT(*) AS bundles, "
+    "SUM(quantity) AS pieces FROM bundles WHERE status IN ('open','rework','complete') GROUP BY "
+    "stage ORDER BY pieces DESC",
+    "line-output | Produced and defects by sewing line, recent first | SELECT sl.code AS line, "
+    "pe.entry_date, SUM(pe.produced) AS produced, SUM(pe.defects) AS defects FROM "
+    "production_entries pe JOIN sewing_lines sl ON sl.id = pe.line_id GROUP BY sl.code, "
+    "pe.entry_date ORDER BY pe.entry_date DESC, sl.code LIMIT :limit",
+    "dhu-by-line | Defects per hundred units by line | SELECT sl.code AS line, SUM(pe.produced) "
+    "AS produced, SUM(pe.defects) AS defects, ROUND(SUM(pe.defects) * 100.0 / "
+    "NULLIF(SUM(pe.produced), 0), 2) AS dhu FROM production_entries pe JOIN sewing_lines sl ON "
+    "sl.id = pe.line_id GROUP BY sl.code ORDER BY dhu DESC LIMIT :limit",
+    "operator-skill-mix | Operators by skill grade and line | SELECT sl.code AS line, "
+    "lo.skill_grade, COUNT(*) AS operators, ROUND(AVG(lo.efficiency_bp) / 100.0, 1) AS "
+    "avg_efficiency_pct FROM line_operators lo JOIN sewing_lines sl ON sl.id = lo.line_id WHERE "
+    "lo.status = 'active' GROUP BY sl.code, lo.skill_grade ORDER BY sl.code, lo.skill_grade "
+    "LIMIT :limit",
+    "inspection-results | Inspection outcomes by kind | SELECT kind, result, COUNT(*) AS "
+    "inspections, SUM(defects_found) AS defects FROM inspections GROUP BY kind, result ORDER BY "
+    "kind, result",
+    "defect-pareto | Defect counts by code across inspections | SELECT defect_code, category, "
+    "SUM(count) AS total FROM defect_records GROUP BY defect_code, category ORDER BY total DESC "
+    "LIMIT :limit",
+    "rework-open | Open rework orders oldest first | SELECT code, defect_code, quantity, "
+    "status, opened_date, CAST(julianday(:as_of) - julianday(opened_date) AS INTEGER) AS "
+    "age_days FROM rework_orders WHERE status IN ('open','in_progress') ORDER BY opened_date "
+    "LIMIT :limit",
+    "packed-by-order | Packed carton pieces by order | SELECT po.code AS po, COUNT(*) AS "
+    "cartons, SUM(c.quantity) AS pieces, SUM(CAST(c.gross_weight_kg AS REAL)) AS gross_kg FROM "
+    "cartons c JOIN purchase_orders po ON po.id = c.po_id WHERE c.status != 'held' GROUP BY "
+    "po.code ORDER BY po.code LIMIT :limit",
+    "shipment-schedule | Booked and moving shipments | SELECT s.code AS shipment, po.code AS "
+    "po, s.ship_date, s.method, s.quantity, s.status FROM shipments s JOIN purchase_orders po "
+    "ON po.id = s.po_id WHERE s.status IN ('booked','loaded','in_transit') ORDER BY s.ship_date "
+    "LIMIT :limit",
+    "invoice-ageing | Outstanding invoices by due bucket | SELECT CASE WHEN julianday(:as_of) - "
+    "julianday(due_date) <= 0 THEN 'current' WHEN julianday(:as_of) - julianday(due_date) <= 30 "
+    "THEN '1_30' WHEN julianday(:as_of) - julianday(due_date) <= 60 THEN '31_60' ELSE 'over_60' "
+    "END AS bucket, COUNT(*) AS invoices, SUM(amount_cents - paid_cents) AS outstanding_cents "
+    "FROM invoices WHERE status IN ('issued','part_paid','overdue') GROUP BY bucket ORDER BY "
+    "bucket",
+    "certificates-expiring | Certificates expiring within 90 days of as-of | SELECT code, kind, "
+    "issuer, expiry_date, status, CAST(julianday(expiry_date) - julianday(:as_of) AS INTEGER) "
+    "AS days_left FROM certificates WHERE status IN ('valid','expiring') AND "
+    "julianday(expiry_date) - julianday(:as_of) <= 90 ORDER BY expiry_date LIMIT :limit",
+    "tna-overdue | Pending TNA tasks past planned date | SELECT po.code AS po, t.name AS task, "
+    "t.owner, t.planned_date, t.status, CAST(julianday(:as_of) - julianday(t.planned_date) AS "
+    "INTEGER) AS days_overdue FROM tna_tasks t JOIN purchase_orders po ON po.id = t.po_id WHERE "
+    "t.status IN ('pending','blocked') AND t.planned_date < :as_of ORDER BY t.planned_date "
+    "LIMIT :limit",
+    "audit-findings-open | Open compliance findings by severity | SELECT severity, category, "
+    "COUNT(*) AS findings FROM audit_findings WHERE status != 'closed' GROUP BY severity, "
+    "category ORDER BY severity, category",
+    "samples-by-stage | Samples by kind and status with average round | SELECT kind, status, "
+    "COUNT(*) AS samples, ROUND(AVG(round_no), 2) AS avg_round, MAX(round_no) AS max_round FROM "
+    "samples GROUP BY kind, status ORDER BY kind, status LIMIT :limit",
+    "overdue-samples | Sent samples past their buyer decision due date | SELECT s.code AS "
+    "sample, st.code AS style, s.kind, s.round_no, s.sent_date, s.due_date, "
+    "CAST(julianday(:as_of) - julianday(s.due_date) AS INTEGER) AS days_overdue FROM samples s "
+    "JOIN styles st ON st.id = s.style_id WHERE s.status = 'sent' AND s.due_date < :as_of ORDER "
+    "BY s.due_date, s.code LIMIT :limit",
+    "fit-comments-open | Unverified fit comments by severity and area | SELECT severity, area, "
+    "COUNT(*) AS comments, SUM(CASE WHEN status = 'open' THEN 1 ELSE 0 END) AS still_open FROM "
+    "fit_comments WHERE status != 'verified' GROUP BY severity, area ORDER BY severity, area "
+    "LIMIT :limit",
+    "sample-decision-times | Average days to sample decision by stage | SELECT kind, COUNT(*) "
+    "AS decided, ROUND(AVG(julianday(decision_date) - julianday(sent_date)), 1) AS avg_days, "
+    "MAX(CAST(julianday(decision_date) - julianday(sent_date) AS INTEGER)) AS slowest_days FROM "
+    "samples WHERE decision_date IS NOT NULL GROUP BY kind ORDER BY kind LIMIT :limit",
+    "fit-comments-by-severity | Fit comments by severity and status | SELECT severity, status, "
+    "COUNT(*) AS comments FROM fit_comments GROUP BY severity, status ORDER BY severity, status "
+    "LIMIT :limit",
+    "bookings-by-method | Active shipment bookings by transport method | SELECT method, "
+    "COUNT(*) AS bookings, SUM(CAST(julianday(eta) - julianday(etd) AS INTEGER)) AS "
+    "transit_days FROM shipment_bookings WHERE status NOT IN ('arrived','cancelled') GROUP BY "
+    "method ORDER BY method LIMIT :limit",
+    "wash-quantity-by-process | Washed pieces and batches by process | SELECT r.process, "
+    "COUNT(*) AS batches, SUM(b.quantity) AS pieces, SUM(CASE WHEN b.result = 'pass' THEN 1 "
+    "ELSE 0 END) AS passed FROM wash_batches b JOIN wash_recipes r ON r.id = b.recipe_id GROUP "
+    "BY r.process ORDER BY r.process LIMIT :limit",
+    "certifications-expiring | Active certifications by expiry date | SELECT code, "
+    "operator_code, skill, level, expiry_date, CAST(julianday(expiry_date) - julianday(:as_of) "
+    "AS INTEGER) AS days_left FROM operator_certifications WHERE status = 'active' ORDER BY "
+    "expiry_date LIMIT :limit",
+    "certifications-by-skill | Certifications by skill and level | SELECT skill, level, "
+    "COUNT(*) AS certifications, COUNT(DISTINCT operator_code) AS operators FROM "
+    "operator_certifications WHERE status = 'active' GROUP BY skill, level ORDER BY skill, "
+    "level LIMIT :limit",
+    "amendments-by-kind | Order amendments by kind and status | SELECT kind, status, COUNT(*) "
+    "AS amendments FROM order_amendments GROUP BY kind, status ORDER BY kind, status LIMIT "
+    ":limit",
+    "bookings-by-status | Shipment bookings by status and method | SELECT status, method, "
+    "COUNT(*) AS bookings FROM shipment_bookings GROUP BY status, method ORDER BY status, "
+    "method LIMIT :limit",
+    "fit-comments-by-area | Fit comments by garment area and severity | SELECT area, severity, "
+    "COUNT(*) AS comments, SUM(CASE WHEN status != 'verified' THEN 1 ELSE 0 END) AS unverified "
+    "FROM fit_comments GROUP BY area, severity ORDER BY unverified DESC, area LIMIT :limit",
+    "machines-by-kind | Active machines by kind and line | SELECT m.kind, COALESCE(l.code, "
+    "'unassigned') AS line, COUNT(*) AS machines FROM machines m LEFT JOIN sewing_lines l ON "
+    "l.id = m.line_id WHERE m.status = 'active' GROUP BY m.kind, line ORDER BY m.kind, line "
+    "LIMIT :limit",
+    "amendments-open | Open order amendments by order and kind | SELECT po.code AS po, a.code, "
+    "a.kind, a.status, a.new_quantity, a.new_price_cents, a.new_ship_date FROM order_amendments "
+    "a JOIN purchase_orders po ON po.id = a.po_id WHERE a.status IN ('proposed','approved') "
+    "ORDER BY po.code, a.id LIMIT :limit",
+    "maintenance-overdue | Open maintenance jobs past their scheduled date | SELECT j.code, "
+    "m.code AS machine, j.kind, j.scheduled_date, j.status, CAST(julianday(:as_of) - "
+    "julianday(j.scheduled_date) AS INTEGER) AS days_overdue FROM maintenance_jobs j JOIN "
+    "machines m ON m.id = j.machine_id WHERE j.status IN ('scheduled','in_progress') AND "
+    "j.scheduled_date < :as_of ORDER BY j.scheduled_date LIMIT :limit",
 )
