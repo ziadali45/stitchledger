@@ -73,3 +73,33 @@ def test_reports_reflect_round2_data(factory: Cli) -> None:
     assert packing["rows"] == [
         {"shipment": "SHP-1", "declared": 1000, "cartons": 1, "linked_pieces": 1000}
     ]
+
+
+def test_report_row_grammar_refuses_malformed_rows() -> None:
+    from stitchledger.report_types import reports
+
+    parsed = reports("open-orders | Open orders | SELECT code FROM purchase_orders LIMIT :limit")
+    assert parsed[0].name == "open-orders"
+    assert parsed[0].description == "Open orders"
+    for declared in (
+        "missing-separators SELECT code FROM purchase_orders",
+        "Bad Name | Description | SELECT code FROM purchase_orders",
+        "no-description |  | SELECT code FROM purchase_orders",
+        "write-attempt | Description | DELETE FROM purchase_orders",
+        "two-statements | Description | SELECT code FROM purchase_orders; SELECT 1",
+    ):
+        try:
+            reports(declared)
+        except ValueError:
+            pass
+        else:  # pragma: no cover - every malformed row must refuse
+            raise AssertionError(f"malformed report row accepted: {declared!r}")
+    try:
+        reports(
+            "same-name | One | SELECT code FROM purchase_orders",
+            "same-name | Two | SELECT code FROM buyers",
+        )
+    except ValueError as error:
+        assert "duplicate" in str(error)
+    else:  # pragma: no cover - duplicates must refuse
+        raise AssertionError("duplicate report name accepted")
