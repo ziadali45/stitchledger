@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import Cli, report
+from tests.conftest import Cli, assert_reports, report
 
 NEW_REPORTS = [
     "sample-decision-times",
@@ -21,12 +21,7 @@ NEW_REPORTS = [
 
 
 def test_new_reports_run_and_list(factory: Cli) -> None:
-    listing = factory.ok("report list")
-    assert listing["total"] == 113
-    names = {row["name"] for row in listing["rows"]}
-    assert set(NEW_REPORTS) <= names
-    for name in NEW_REPORTS:
-        assert isinstance(report(factory, name)["rows"], list)
+    assert_reports(factory, NEW_REPORTS, total=113)
 
 
 def test_penalty_and_quote_reports(factory: Cli) -> None:

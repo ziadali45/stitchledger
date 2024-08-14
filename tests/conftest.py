@@ -528,6 +528,22 @@ def report(cli: Cli, name: str, as_of: str = "2026-03-20") -> dict:
     return cli.ok("report run", name=name, as_of=as_of)
 
 
+def assert_reports(cli: Cli, names: list[str], *, total: int, run: bool = True) -> None:
+    """A batch of reports is listed at the pinned total and each runs.
+
+    Every report answers its own name with a total matching its rows;
+    batch tests state only their report names and the registry total.
+    """
+    listing = cli.ok("report list")
+    assert listing["total"] == total
+    assert set(names) <= {row["name"] for row in listing["rows"]}
+    if run:
+        for name in names:
+            result = report(cli, name)
+            assert result["report"] == name
+            assert result["total"] == len(result["rows"])
+
+
 def cut_plan(
     cli: Cli,
     code: str = "CP-1",

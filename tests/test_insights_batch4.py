@@ -5,6 +5,7 @@ from __future__ import annotations
 from tests.conftest import (
     Cli,
     accept_final,
+    assert_reports,
     finish,
     inspect_roll_ok,
     lc_milestone,
@@ -40,10 +41,7 @@ def seed(factory: Cli) -> None:
 
 
 def test_new_reports_listed(factory: Cli) -> None:
-    listing = factory.ok("report list")
-    assert listing["total"] == 113
-    names = {row["name"] for row in listing["rows"]}
-    assert set(NEW_REPORTS) <= names
+    assert_reports(factory, NEW_REPORTS, total=113, run=False)
 
 
 def test_supplier_and_inventory_reports(factory: Cli) -> None:
