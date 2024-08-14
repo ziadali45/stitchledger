@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import Cli, accept_final, pack
+from tests.conftest import Cli, accept_final, assert_reports, pack
 from tests.test_compliance import finding_with_capa, restriction
 from tests.test_grading import seed_rules
 from tests.test_materials import make_test
@@ -31,14 +31,7 @@ def report(factory: Cli, name: str, as_of: str = "2026-03-20") -> dict:
 
 
 def test_every_new_report_runs_on_seeded_factory(factory: Cli) -> None:
-    listing = factory.ok("report list")
-    assert listing["total"] == 113
-    names = {row["name"] for row in listing["rows"]}
-    assert set(NEW_REPORTS) <= names
-    for name in NEW_REPORTS:
-        result = report(factory, name)
-        assert result["report"] == name
-        assert isinstance(result["rows"], list)
+    assert_reports(factory, NEW_REPORTS, total=113)
 
 
 def test_reports_reflect_round2_data(factory: Cli) -> None:
