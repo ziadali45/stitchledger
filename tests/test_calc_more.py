@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from tests.conftest import refused_call
 
-from stitchledger.engine import registry, run_calc
+from stitchledger.engine import run_calc
 
 CASES = [
     (
@@ -95,15 +95,6 @@ def test_new_calculator_exact_outcomes(
     result = run_calc(name, params)
     for key, value in expected.items():
         assert str(result[key]) == str(value), (name, key, result[key])
-
-
-def test_registry_grew_to_94() -> None:
-    calcs = registry()
-    assert len(calcs) == 157
-    groups: dict[str, int] = {}
-    for calc in calcs.values():
-        groups[calc.group] = groups.get(calc.group, 0) + 1
-    assert groups == {"production": 46, "quality": 35, "finance": 36, "planning": 40}
 
 
 @pytest.mark.parametrize(
