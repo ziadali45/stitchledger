@@ -156,7 +156,7 @@ def test_batch3_exact_outcomes(
         assert str(result[key]) == str(value), (name, key, result[key])
 
 
-def test_registry_grew_to_94() -> None:
+def test_registry_surface() -> None:
     calcs = registry()
     assert len(calcs) == 157
     groups: dict[str, int] = {}
