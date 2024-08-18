@@ -23,6 +23,7 @@ from stitchledger.errors import unusable
 C = grouped("planning")
 
 
+@C("days_at_terminal:i free_days:i=7 base_rate_cents:m tier_after_days:i=7 tier_rate_cents:m")
 def demurrage_cost(values: Values) -> dict[str, object]:
     """Container demurrage after free days, with a stepped daily rate.
 
@@ -51,6 +52,7 @@ def demurrage_cost(values: Values) -> dict[str, object]:
     }
 
 
+@C("transit_days:i customs_days:i=3 buffer_days:i=2 days_until_instore:i")
 def transit_buffer(values: Values) -> dict[str, object]:
     """Latest safe departure against a buyer in-store date.
 
@@ -74,6 +76,10 @@ def transit_buffer(values: Values) -> dict[str, object]:
     }
 
 
+@C(
+    "volume_cbm container_cbm=67.7 container_rate_cents:m lcl_rate_cents_per_cbm:m",
+    name="fcl-lcl-break-even",
+)
 def container_fill(values: Values) -> dict[str, object]:
     """Order volume against container capacity and the LCL break-even.
 
@@ -98,6 +104,7 @@ def container_fill(values: Values) -> dict[str, object]:
     }
 
 
+@C("quantity:i packed:i days_to_cutoff:i demonstrated_daily_packing")
 def cutoff_readiness(values: Values) -> dict[str, object]:
     """Packed share against days left to a vessel cutoff.
 
@@ -124,6 +131,7 @@ def cutoff_readiness(values: Values) -> dict[str, object]:
     }
 
 
+@C("labels:i labels_per_roll:i waste_bp:bp=200")
 def label_roll_usage(values: Values) -> dict[str, object]:
     """Label rolls needed for a print run including setup waste.
 
@@ -149,6 +157,7 @@ def label_roll_usage(values: Values) -> dict[str, object]:
     }
 
 
+@C("start_serial:i end_serial:i daily_labels:i")
 def serial_capacity(values: Values) -> dict[str, object]:
     """How long a serial range lasts at a stated daily label volume.
 
@@ -169,6 +178,7 @@ def serial_capacity(values: Values) -> dict[str, object]:
     }
 
 
+@C("printed:i misprints:i cost_cents_per_label:i")
 def print_waste(values: Values) -> dict[str, object]:
     """Misprint and reprint waste against the label budget.
 
@@ -190,6 +200,7 @@ def print_waste(values: Values) -> dict[str, object]:
     }
 
 
+@C("quantity:i ticket_cents:i sticker_cents:i pin_cents:i labour_cents_per_garment:i")
 def hangtag_cost(values: Values) -> dict[str, object]:
     """Hangtag and ticket cost per garment across tag components.
 
@@ -212,6 +223,7 @@ def hangtag_cost(values: Values) -> dict[str, object]:
     }
 
 
+@C("cartons:i cartons_per_pallet:i stack_levels:i aisle_bp:bp=3000")
 def warehouse_space(values: Values) -> dict[str, object]:
     """Warehouse pallet positions for carton stock at a stacking height.
 
@@ -235,6 +247,7 @@ def warehouse_space(values: Values) -> dict[str, object]:
     }
 
 
+@C("cartons:i carton_cbm carton_kg truck_cbm truck_kg")
 def truck_fill(values: Values) -> dict[str, object]:
     """Truck loads by both volume and weight, whichever binds first.
 
@@ -259,6 +272,7 @@ def truck_fill(values: Values) -> dict[str, object]:
     }
 
 
+@C("ready_in_hours transit_hours buffer_hours cutoff_in_hours sailing_interval_days:i=7")
 def port_cutoff_slack(values: Values) -> dict[str, object]:
     """Slack between factory ready time and port cutoff with transit.
 
@@ -283,6 +297,7 @@ def port_cutoff_slack(values: Values) -> dict[str, object]:
     }
 
 
+@C("annual_cogs_cents:i average_inventory_cents:i target_turns")
 def inventory_turns(values: Values) -> dict[str, object]:
     """Inventory turns and days of stock from average inventory value.
 
@@ -303,6 +318,7 @@ def inventory_turns(values: Values) -> dict[str, object]:
     }
 
 
+@C("pallet_length_cm pallet_width_cm carton_length_cm carton_width_cm layers:i")
 def pallet_pattern(values: Values) -> dict[str, object]:
     """Cartons per pallet layer by footprint, with overhang refused.
 
@@ -330,6 +346,10 @@ def pallet_pattern(values: Values) -> dict[str, object]:
     }
 
 
+@C(
+    "cartons:i storage_cents_per_carton_day:i days_to_next_sailing:i rebooking_cents:i=0 "
+    "order_value_cents:i penalty_bp:bp=0"
+)
 def rollover_cost(values: Values) -> dict[str, object]:
     """Cost of missing a vessel: storage, rebooking and late penalty.
 
@@ -355,6 +375,7 @@ def rollover_cost(values: Values) -> dict[str, object]:
     }
 
 
+@C("window_start_day:i window_end_day:i transit_min_days:i transit_max_days:i")
 def shipment_window(values: Values) -> dict[str, object]:
     """Earliest and latest ship dates inside a buyer delivery window.
 
@@ -378,6 +399,7 @@ def shipment_window(values: Values) -> dict[str, object]:
     }
 
 
+@C("late_probability_bp:bp late_days slack_days")
 def material_lead_risk(values: Values) -> dict[str, object]:
     """Probability-weighted delay from material lead-time variability.
 
@@ -398,69 +420,4 @@ def material_lead_risk(values: Values) -> dict[str, object]:
     }
 
 
-FREIGHT_CALCS: tuple[Calc, ...] = (
-    C(
-        "demurrage-cost",
-        "days_at_terminal:int free_days:int=7 "
-        "base_rate_cents:money tier_after_days:int=7 tier_rate_cents:money",
-        demurrage_cost,
-    ),
-    C(
-        "transit-buffer",
-        "transit_days:int customs_days:int=3 buffer_days:int=2 days_until_instore:int",
-        transit_buffer,
-    ),
-    C(
-        "fcl-lcl-break-even",
-        "volume_cbm container_cbm:decimal=67.7 "
-        "container_rate_cents:money lcl_rate_cents_per_cbm:money",
-        container_fill,
-    ),
-    C(
-        "cutoff-readiness",
-        "quantity:int packed:int days_to_cutoff:int demonstrated_daily_packing",
-        cutoff_readiness,
-    ),
-    C("label-roll-usage", "labels:int labels_per_roll:int waste_bp:bp=200", label_roll_usage),
-    C("serial-capacity", "start_serial:int end_serial:int daily_labels:int", serial_capacity),
-    C("print-waste", "printed:int misprints:int cost_cents_per_label:int", print_waste),
-    C(
-        "hangtag-cost",
-        "quantity:int ticket_cents:int sticker_cents:int pin_cents:int "
-        "labour_cents_per_garment:int",
-        hangtag_cost,
-    ),
-    C(
-        "warehouse-space",
-        "cartons:int cartons_per_pallet:int stack_levels:int aisle_bp:bp=3000",
-        warehouse_space,
-    ),
-    C("truck-fill", "cartons:int carton_cbm carton_kg truck_cbm truck_kg", truck_fill),
-    C(
-        "port-cutoff-slack",
-        "ready_in_hours transit_hours buffer_hours cutoff_in_hours sailing_interval_days:int=7",
-        port_cutoff_slack,
-    ),
-    C(
-        "inventory-turns",
-        "annual_cogs_cents:int average_inventory_cents:int target_turns",
-        inventory_turns,
-    ),
-    C(
-        "pallet-pattern",
-        "pallet_length_cm pallet_width_cm carton_length_cm carton_width_cm layers:int",
-        pallet_pattern,
-    ),
-    C(
-        "rollover-cost",
-        "cartons:int storage_cents_per_carton_day:int days_to_next_sailing:int "
-        "rebooking_cents:int=0 order_value_cents:int penalty_bp:bp=0",
-        rollover_cost,
-    ),
-    C(
-        "shipment-window",
-        "window_start_day:int window_end_day:int transit_min_days:int transit_max_days:int",
-        shipment_window,
-    ),
-    C("material-lead-risk", "late_probability_bp:bp late_days slack_days", material_lead_risk),
-)
+FREIGHT_CALCS: tuple[Calc, ...] = C.calcs
