@@ -14,6 +14,7 @@ C = grouped("quality")
 from stitchledger.calc_spc import SPC_CALCS  # noqa: E402
 
 
+@C("total_inspected:i total_defects:i subgroup_size:i")
 def p_chart_limits(values: Values) -> dict[str, object]:
     """Three-sigma control limits for a defect proportion p-chart.
 
@@ -40,6 +41,7 @@ def p_chart_limits(values: Values) -> dict[str, object]:
     }
 
 
+@C("observed_agreement_bp:bp expected_agreement_bp:bp")
 def kappa_agreement(values: Values) -> dict[str, object]:
     """Cohen's kappa for two inspectors grading the same pieces.
 
@@ -74,6 +76,7 @@ def kappa_agreement(values: Values) -> dict[str, object]:
     }
 
 
+@C("tolerance_each_mm components:i clearance_mm")
 def tolerance_stack(values: Values) -> dict[str, object]:
     """Worst-case and root-sum-square stack of equal tolerances.
 
@@ -101,6 +104,7 @@ def tolerance_stack(values: Values) -> dict[str, object]:
     }
 
 
+@C("severity:t=normal consecutive_accepts:i rejects_in_last_five:i")
 def aql_switching(values: Values) -> dict[str, object]:
     """Next inspection severity from consecutive lot outcomes.
 
@@ -131,6 +135,7 @@ def aql_switching(values: Values) -> dict[str, object]:
     return {"current_severity": severity, "next_severity": nxt, "reason": reason}
 
 
+@C("inspected:i critical:i major:i minor:i")
 def defect_severity_score(values: Values) -> dict[str, object]:
     """Weighted defect score per hundred inspected pieces.
 
@@ -162,6 +167,7 @@ def defect_severity_score(values: Values) -> dict[str, object]:
     }
 
 
+@C("making_days:i courier_days:i review_days:i first_pass_bp:bp available_days:i")
 def sample_lead_time(values: Values) -> dict[str, object]:
     """Approval lead time across expected sample rounds.
 
@@ -188,6 +194,7 @@ def sample_lead_time(values: Values) -> dict[str, object]:
     }
 
 
+@C("days_to_cutting:i expected_approval_days:i production_window_days:i")
 def approval_buffer(values: Values) -> dict[str, object]:
     """Buffer between PP approval and the cutting start date.
 
@@ -208,6 +215,10 @@ def approval_buffer(values: Values) -> dict[str, object]:
     }
 
 
+@C(
+    "sample_pieces:i making_cents_per_piece:i courier_cents:i pattern_hours "
+    "pattern_rate_cents_per_hour:i"
+)
 def fit_iteration_cost(values: Values) -> dict[str, object]:
     """Cost of one fit iteration: sample making, courier and pattern work.
 
@@ -234,6 +245,7 @@ def fit_iteration_cost(values: Values) -> dict[str, object]:
     }
 
 
+@C("ordered_sizes:i sampled_sizes:i extremes_sampled:i")
 def size_set_coverage(values: Values) -> dict[str, object]:
     """Size-set sample coverage against the order size matrix.
 
@@ -254,40 +266,4 @@ def size_set_coverage(values: Values) -> dict[str, object]:
     }
 
 
-QUALITY_STATS_CALCS: tuple[Calc, ...] = (
-    C("p-chart-limits", "total_inspected:int total_defects:int subgroup_size:int", p_chart_limits),
-    C("kappa-agreement", "observed_agreement_bp:bp expected_agreement_bp:bp", kappa_agreement),
-    C("tolerance-stack", "tolerance_each_mm components:int clearance_mm", tolerance_stack),
-    C(
-        "aql-switching",
-        "severity:text=normal consecutive_accepts:int rejects_in_last_five:int",
-        aql_switching,
-    ),
-    C(
-        "defect-severity-score",
-        "inspected:int critical:int major:int minor:int",
-        defect_severity_score,
-    ),
-    C(
-        "sample-lead-time",
-        "making_days:int courier_days:int review_days:int first_pass_bp:bp available_days:int",
-        sample_lead_time,
-    ),
-    C(
-        "approval-buffer",
-        "days_to_cutting:int expected_approval_days:int production_window_days:int",
-        approval_buffer,
-    ),
-    C(
-        "fit-iteration-cost",
-        "sample_pieces:int making_cents_per_piece:int courier_cents:int pattern_hours "
-        "pattern_rate_cents_per_hour:int",
-        fit_iteration_cost,
-    ),
-    C(
-        "size-set-coverage",
-        "ordered_sizes:int sampled_sizes:int extremes_sampled:int",
-        size_set_coverage,
-    ),
-    *SPC_CALCS,
-)
+QUALITY_STATS_CALCS: tuple[Calc, ...] = C.calcs + SPC_CALCS

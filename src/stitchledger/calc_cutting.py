@@ -25,6 +25,7 @@ C = grouped("production")
 from stitchledger.calc_operations import OPERATIONS_CALCS  # noqa: E402
 
 
+@C("wip_pieces:i daily_output", name="wip-days")
 def bundle_wip_days(values: Values) -> dict[str, object]:
     """Days of work in progress sitting between cutting and packing."""
     wip = Decimal(i(values, "wip_pieces"))
@@ -32,6 +33,7 @@ def bundle_wip_days(values: Values) -> dict[str, object]:
     return {"wip_days": v.quantize(wip / daily), "wip_pieces": int(wip)}
 
 
+@C("overtime_hours hourly_rate_cents:i multiplier=1.5 operators:i")
 def overtime_cost(values: Values) -> dict[str, object]:
     """Overtime premium over base pay for a line and period."""
     hours = d(values, "overtime_hours")
@@ -47,6 +49,7 @@ def overtime_cost(values: Values) -> dict[str, object]:
     }
 
 
+@C("cut_pieces:i shipped_pieces:i allowed_short_bp:bp=100")
 def cut_to_ship(values: Values) -> dict[str, object]:
     """Shortage between pieces cut and pieces shipped, with verdict."""
     cut = i(values, "cut_pieces")
@@ -63,6 +66,7 @@ def cut_to_ship(values: Values) -> dict[str, object]:
     }
 
 
+@C("remnant_m consumption_m min_piece_m=0.5")
 def remnant_usable(values: Values) -> dict[str, object]:
     """Whether a fabric remnant can still cut whole garments."""
     remnant = d(values, "remnant_m")
@@ -77,6 +81,7 @@ def remnant_usable(values: Values) -> dict[str, object]:
     }
 
 
+@C("seam_length_m thread_ratio quantity:i cone_metres")
 def thread_consumption(values: Values) -> dict[str, object]:
     """Thread metres per garment from seam length and stitch density."""
     seam_m = positive(values, "seam_length_m")
@@ -91,6 +96,7 @@ def thread_consumption(values: Values) -> dict[str, object]:
     }
 
 
+@C("pitch_minutes bundle_size:i shift_minutes=480 efficiency_bp:bp=10000")
 def bundle_throughput(values: Values) -> dict[str, object]:
     """Bundles and pieces a line clears per shift at a given pitch."""
     pitch = positive(values, "pitch_minutes")
@@ -105,6 +111,7 @@ def bundle_throughput(values: Values) -> dict[str, object]:
     }
 
 
+@C("marker_length_m fabric_width_m pattern_area_m2 garments_in_marker:i")
 def cutting_waste(values: Values) -> dict[str, object]:
     """Marker waste: fabric area laid versus garment pattern area."""
     marker_area = positive(values, "marker_length_m") * positive(values, "fabric_width_m")
@@ -121,6 +128,7 @@ def cutting_waste(values: Values) -> dict[str, object]:
     }
 
 
+@C("total_smv operators:i pitch_minutes shift_minutes=480")
 def balance_loss(values: Values) -> dict[str, object]:
     """Output lost to line imbalance: theoretical versus bottleneck pitch."""
     total_smv = positive(values, "total_smv")
@@ -141,6 +149,7 @@ def balance_loss(values: Values) -> dict[str, object]:
     }
 
 
+@C("breaks:i pieces:i operator_hours")
 def needle_break_rate(values: Values) -> dict[str, object]:
     """Needle breaks per thousand pieces and per operator hour."""
     breaks = i(values, "breaks")
@@ -154,6 +163,7 @@ def needle_break_rate(values: Values) -> dict[str, object]:
     }
 
 
+@C("machines:i shift_minutes=480 downtime_minutes_per_machine")
 def machine_utilisation(values: Values) -> dict[str, object]:
     """Running share of available machine-minutes after downtime."""
     machines = positive_int(values, "machines")
@@ -174,6 +184,7 @@ def machine_utilisation(values: Values) -> dict[str, object]:
     }
 
 
+@C("changeovers:i minutes_per_changeover shift_minutes=480 pitch_minutes")
 def changeover_loss(values: Values) -> dict[str, object]:
     """Pieces lost to style changeovers inside one shift.
 
@@ -197,6 +208,7 @@ def changeover_loss(values: Values) -> dict[str, object]:
     }
 
 
+@C("seam_length_cm stitches_per_cm machine_spm handling_seconds")
 def sewing_speed(values: Values) -> dict[str, object]:
     """Cycle time and hourly output for one sewn seam."""
     seam_cm = positive(values, "seam_length_cm")
@@ -218,6 +230,7 @@ def sewing_speed(values: Values) -> dict[str, object]:
     }
 
 
+@C("marker_length_m plies:i garments_per_marker:i price_cents_per_m:i wastage_bp:bp=0")
 def lay_fabric_cost(values: Values) -> dict[str, object]:
     """Fabric cost of one lay and per garment, wastage included."""
     marker = positive(values, "marker_length_m")
@@ -236,6 +249,7 @@ def lay_fabric_cost(values: Values) -> dict[str, object]:
     }
 
 
+@C("consumption_m_per_garment garments_per_lay:i marker_efficiency_bp:bp end_loss_m=0.1")
 def marker_length(values: Values) -> dict[str, object]:
     """Marker length from garment consumption and fabric width.
 
@@ -260,6 +274,7 @@ def marker_length(values: Values) -> dict[str, object]:
     }
 
 
+@C("colour_size_cells:i pieces_per_cell:i bundle_size:i")
 def bundle_ticket_count(values: Values) -> dict[str, object]:
     """Bundle tickets needed for a colour/size matrix at a bundle size.
 
@@ -281,6 +296,7 @@ def bundle_ticket_count(values: Values) -> dict[str, object]:
     }
 
 
+@C("roll_length_m defect_bp:bp remnant_m=0 consumption_m_per_garment")
 def fabric_roll_yield(values: Values) -> dict[str, object]:
     """Garments yielded by one fabric roll after defects and remnants.
 
@@ -305,6 +321,7 @@ def fabric_roll_yield(values: Values) -> dict[str, object]:
     }
 
 
+@C("shift_minutes:i max_stretch_minutes:i handover_minutes=2 operators:i")
 def operator_rotation(values: Values) -> dict[str, object]:
     """Rotation interval so no operator holds a bottleneck all shift.
 
@@ -330,72 +347,4 @@ def operator_rotation(values: Values) -> dict[str, object]:
     }
 
 
-CUTTING_CALCS: tuple[Calc, ...] = (
-    C("wip-days", "wip_pieces:int daily_output", bundle_wip_days),
-    C(
-        "overtime-cost",
-        "overtime_hours hourly_rate_cents:int multiplier:decimal=1.5 operators:int",
-        overtime_cost,
-    ),
-    C("cut-to-ship", "cut_pieces:int shipped_pieces:int allowed_short_bp:bp=100", cut_to_ship),
-    C("remnant-usable", "remnant_m consumption_m min_piece_m:decimal=0.5", remnant_usable),
-    C(
-        "thread-consumption",
-        "seam_length_m thread_ratio quantity:int cone_metres",
-        thread_consumption,
-    ),
-    C(
-        "bundle-throughput",
-        "pitch_minutes bundle_size:int shift_minutes:decimal=480 efficiency_bp:bp=10000",
-        bundle_throughput,
-    ),
-    C(
-        "cutting-waste",
-        "marker_length_m fabric_width_m pattern_area_m2 garments_in_marker:int",
-        cutting_waste,
-    ),
-    C(
-        "balance-loss",
-        "total_smv operators:int pitch_minutes shift_minutes:decimal=480",
-        balance_loss,
-    ),
-    C("needle-break-rate", "breaks:int pieces:int operator_hours", needle_break_rate),
-    C(
-        "machine-utilisation",
-        "machines:int shift_minutes:decimal=480 downtime_minutes_per_machine",
-        machine_utilisation,
-    ),
-    C(
-        "changeover-loss",
-        "changeovers:int minutes_per_changeover shift_minutes:decimal=480 pitch_minutes",
-        changeover_loss,
-    ),
-    C("sewing-speed", "seam_length_cm stitches_per_cm machine_spm handling_seconds", sewing_speed),
-    C(
-        "lay-fabric-cost",
-        "marker_length_m plies:int garments_per_marker:int price_cents_per_m:int wastage_bp:bp=0",
-        lay_fabric_cost,
-    ),
-    *OPERATIONS_CALCS,
-    C(
-        "marker-length",
-        "consumption_m_per_garment garments_per_lay:int marker_efficiency_bp:bp "
-        "end_loss_m:decimal=0.1",
-        marker_length,
-    ),
-    C(
-        "bundle-ticket-count",
-        "colour_size_cells:int pieces_per_cell:int bundle_size:int",
-        bundle_ticket_count,
-    ),
-    C(
-        "fabric-roll-yield",
-        "roll_length_m defect_bp:bp remnant_m:decimal=0 consumption_m_per_garment",
-        fabric_roll_yield,
-    ),
-    C(
-        "operator-rotation",
-        "shift_minutes:int max_stretch_minutes:int handover_minutes:decimal=2 operators:int",
-        operator_rotation,
-    ),
-)
+CUTTING_CALCS: tuple[Calc, ...] = C.calcs + OPERATIONS_CALCS
