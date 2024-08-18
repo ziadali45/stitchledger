@@ -26,6 +26,7 @@ C = grouped("planning")
 from stitchledger.calc_logistics import LOGISTICS_CALCS  # noqa: E402
 
 
+@C("booked_minutes available_minutes")
 def capacity_load(values: Values) -> dict[str, object]:
     """Booked standard minutes against available line minutes."""
     booked = d(values, "booked_minutes")
@@ -38,6 +39,7 @@ def capacity_load(values: Values) -> dict[str, object]:
     }
 
 
+@C("quantity:i smv_minutes operators:i shift_minutes efficiency_bp:bp")
 def production_days(values: Values) -> dict[str, object]:
     """Working days to sew an order on one line at planned efficiency."""
     qty = Decimal(i(values, "quantity"))
@@ -56,6 +58,7 @@ def production_days(values: Values) -> dict[str, object]:
     }
 
 
+@C("fabric_days:i trim_days:i production_days:i finishing_days:i transit_days:i overlap_days:i=0")
 def lead_time(values: Values) -> dict[str, object]:
     """Total critical-path days with overlapping stages credited once."""
     stages = [
@@ -75,6 +78,7 @@ def lead_time(values: Values) -> dict[str, object]:
     return {"critical_path_days": total, "material_days": max(stages[0], stages[1])}
 
 
+@C("quantity:i pieces_per_carton:i carton_weight_kg=12")
 def carton_count(values: Values) -> dict[str, object]:
     """Cartons and gross weight."""
     qty = i(values, "quantity")
@@ -87,6 +91,7 @@ def carton_count(values: Values) -> dict[str, object]:
     }
 
 
+@C("length_cm width_cm height_cm cartons:i actual_weight_kg volumetric_divisor=5000")
 def carton_volume(values: Values) -> dict[str, object]:
     """Cubic metres and volumetric weight for a carton consignment."""
     length = positive(values, "length_cm")
@@ -105,6 +110,7 @@ def carton_volume(values: Values) -> dict[str, object]:
     }
 
 
+@C("total_cbm container_cbm=67.7")
 def container_fill(values: Values) -> dict[str, object]:
     """Containers and fill rate."""
     cbm = d(values, "total_cbm")
@@ -117,6 +123,7 @@ def container_fill(values: Values) -> dict[str, object]:
     }
 
 
+@C("total:i weight_a weight_b weight_c")
 def ratio_allocation(values: Values) -> dict[str, object]:
     """Split a quantity by three ratio weights, largest remainder wins."""
     total = i(values, "total")
@@ -132,6 +139,7 @@ def ratio_allocation(values: Values) -> dict[str, object]:
     return {"a": floors[0], "b": floors[1], "c": floors[2], "total": sum(floors)}
 
 
+@C("daily_demand_sd lead_time_days:i z=1.65")
 def safety_stock(values: Values) -> dict[str, object]:
     """Safety stock from demand variability over lead time (z-score model)."""
     daily_sd = float(d(values, "daily_demand_sd"))
@@ -141,6 +149,7 @@ def safety_stock(values: Values) -> dict[str, object]:
     return {"safety_stock_units": math.ceil(stock), "exact_units": v.quantize(Decimal(str(stock)))}
 
 
+@C("daily_usage lead_time_days:i safety_stock:i=0")
 def reorder_point(values: Values) -> dict[str, object]:
     """When to reorder trims."""
     daily = d(values, "daily_usage")
@@ -152,6 +161,7 @@ def reorder_point(values: Values) -> dict[str, object]:
     }
 
 
+@C("annual_demand order_cost_cents:i holding_cost_cents_per_unit_year:i")
 def eoq(values: Values) -> dict[str, object]:
     """Economic order quantity for trims and packaging."""
     annual = float(d(values, "annual_demand"))
@@ -163,6 +173,7 @@ def eoq(values: Values) -> dict[str, object]:
     return {"eoq_units": math.ceil(qty), "orders_per_year": v.quantize(Decimal(str(annual / qty)))}
 
 
+@C("first_unit_minutes cumulative_units:i learning_rate_pct=85")
 def learning_curve(values: Values) -> dict[str, object]:
     """Unit time after cumulative output doubles at a learning rate."""
     first = positive(values, "first_unit_minutes")
@@ -178,6 +189,7 @@ def learning_curve(values: Values) -> dict[str, object]:
     }
 
 
+@C("operators_required:i absence_bp:bp")
 def absenteeism_cover(values: Values) -> dict[str, object]:
     """Floaters needed so expected attendance still staffs the line."""
     required = Decimal(i(values, "operators_required"))
@@ -188,6 +200,7 @@ def absenteeism_cover(values: Values) -> dict[str, object]:
     return {"roster_operators": ceil(roster), "floaters": ceil(roster) - int(required)}
 
 
+@C("period_1 period_2 period_3")
 def forecast(values: Values) -> dict[str, object]:
     """Weighted moving-average forecast from three recent periods."""
     periods = [d(values, name) for name in ("period_1", "period_2", "period_3")]
@@ -204,6 +217,7 @@ def forecast(values: Values) -> dict[str, object]:
     }
 
 
+@C("month_demand average_month_demand")
 def seasonality(values: Values) -> dict[str, object]:
     """Seasonal demand index."""
     month = d(values, "month_demand")
@@ -219,6 +233,7 @@ def seasonality(values: Values) -> dict[str, object]:
     }
 
 
+@C("remaining_work_days:i available_days:i")
 def slack(values: Values) -> dict[str, object]:
     """Schedule slack between earliest finish and the ship deadline."""
     remaining = i(values, "remaining_work_days")
@@ -231,6 +246,10 @@ def slack(values: Values) -> dict[str, object]:
     }
 
 
+@C(
+    "total_pieces:i ordered_s:i ordered_m:i ordered_l:i planned_s_bp:bp planned_m_bp:bp "
+    "planned_l_bp:bp"
+)
 def size_curve_check(values: Values) -> dict[str, object]:
     """Compare an ordered size mix against the planned curve shares."""
     total = Decimal(positive_int(values, "total_pieces"))
@@ -250,6 +269,7 @@ def size_curve_check(values: Values) -> dict[str, object]:
     return {"rows": rows, "total_pieces": int(total)}
 
 
+@C("quantity:i smv_minutes working_days:i shift_minutes=480 efficiency_bp:bp=8000")
 def operators_for_date(values: Values) -> dict[str, object]:
     """Operators needed to finish a quantity in the working days left."""
     quantity = Decimal(i(values, "quantity"))
@@ -270,53 +290,4 @@ def operators_for_date(values: Values) -> dict[str, object]:
     }
 
 
-PLANNING_CALCS: tuple[Calc, ...] = (
-    C("capacity-load", "booked_minutes available_minutes", capacity_load),
-    C(
-        "production-days",
-        "quantity:int smv_minutes operators:int shift_minutes efficiency_bp:bp",
-        production_days,
-    ),
-    C(
-        "lead-time",
-        "fabric_days:int trim_days:int production_days:int "
-        "finishing_days:int transit_days:int overlap_days:int=0",
-        lead_time,
-    ),
-    C(
-        "carton-count",
-        "quantity:int pieces_per_carton:int carton_weight_kg:decimal=12",
-        carton_count,
-    ),
-    C(
-        "carton-volume",
-        "length_cm width_cm height_cm cartons:int actual_weight_kg volumetric_divisor:decimal=5000",
-        carton_volume,
-    ),
-    C("container-fill", "total_cbm container_cbm:decimal=67.7", container_fill),
-    C("ratio-allocation", "total:int weight_a weight_b weight_c", ratio_allocation),
-    C("safety-stock", "daily_demand_sd lead_time_days:int z:decimal=1.65", safety_stock),
-    C("reorder-point", "daily_usage lead_time_days:int safety_stock:int=0", reorder_point),
-    C("eoq", "annual_demand order_cost_cents:int holding_cost_cents_per_unit_year:int", eoq),
-    C(
-        "learning-curve",
-        "first_unit_minutes cumulative_units:int learning_rate_pct:decimal=85",
-        learning_curve,
-    ),
-    C("absenteeism-cover", "operators_required:int absence_bp:bp", absenteeism_cover),
-    C("forecast", "period_1 period_2 period_3", forecast),
-    C("seasonality", "month_demand average_month_demand", seasonality),
-    C("slack", "remaining_work_days:int available_days:int", slack),
-    C(
-        "size-curve-check",
-        "total_pieces:int ordered_s:int ordered_m:int "
-        "ordered_l:int planned_s_bp:bp planned_m_bp:bp planned_l_bp:bp",
-        size_curve_check,
-    ),
-    C(
-        "operators-for-date",
-        "quantity:int smv_minutes working_days:int shift_minutes:decimal=480 efficiency_bp:bp=8000",
-        operators_for_date,
-    ),
-    *LOGISTICS_CALCS,
-)
+PLANNING_CALCS: tuple[Calc, ...] = C.calcs + LOGISTICS_CALCS

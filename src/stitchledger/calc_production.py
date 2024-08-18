@@ -25,6 +25,7 @@ C = grouped("production")
 from stitchledger.calc_cutting import CUTTING_CALCS  # noqa: E402
 
 
+@C("observed_minutes rating_pct allowance_pct=15", name="smv")
 def smv_from_observed(values: Values) -> dict[str, object]:
     """Standard minute value from observed time, rating and allowances."""
     observed = positive(values, "observed_minutes")
@@ -35,6 +36,7 @@ def smv_from_observed(values: Values) -> dict[str, object]:
     return {"basic_minutes": v.quantize(basic, "0.0001"), "smv_minutes": v.quantize(smv, "0.0001")}
 
 
+@C("operators:i shift_minutes smv_minutes efficiency_bp:bp")
 def line_capacity(values: Values) -> dict[str, object]:
     """Pieces per shift a line can sew at a target efficiency."""
     operators = positive_int(values, "operators")
@@ -49,6 +51,7 @@ def line_capacity(values: Values) -> dict[str, object]:
     }
 
 
+@C("produced:i smv_minutes attended_minutes")
 def efficiency(values: Values) -> dict[str, object]:
     """Earned minutes over attended minutes, as a percentage."""
     produced = Decimal(i(values, "produced"))
@@ -58,6 +61,7 @@ def efficiency(values: Values) -> dict[str, object]:
     return {"earned_minutes": v.quantize(earned), "efficiency_pct": pct(earned, attended)}
 
 
+@C("target_pieces:i smv_minutes shift_minutes efficiency_bp:bp")
 def operators_required(values: Values) -> dict[str, object]:
     """Headcount to hit a daily target at planned efficiency (rounded up)."""
     target = Decimal(i(values, "target_pieces"))
@@ -68,6 +72,7 @@ def operators_required(values: Values) -> dict[str, object]:
     return {"operators_exact": v.quantize(exact, "0.0001"), "operators_required": ceil(exact)}
 
 
+@C("smv_minutes operators:i")
 def pitch_time(values: Values) -> dict[str, object]:
     """Seconds between finished pieces when the line is balanced."""
     smv = positive(values, "smv_minutes")
@@ -76,6 +81,7 @@ def pitch_time(values: Values) -> dict[str, object]:
     return {"pitch_seconds": v.quantize(pitch), "pieces_per_hour": v.quantize(3600 / pitch)}
 
 
+@C("operation_smv pitch_seconds")
 def bottleneck(values: Values) -> dict[str, object]:
     """Slowest operation pace versus pitch: how many operators it needs."""
     op_smv = positive(values, "operation_smv")
@@ -88,6 +94,7 @@ def bottleneck(values: Values) -> dict[str, object]:
     }
 
 
+@C("inspected:i defects:i defective_pieces:i")
 def dhu(values: Values) -> dict[str, object]:
     """Defects per hundred units and the right-first-time rate."""
     inspected = Decimal(positive_int(values, "inspected"))
@@ -100,6 +107,7 @@ def dhu(values: Values) -> dict[str, object]:
     }
 
 
+@C("quantity:i consumption_m wastage_bp:bp roll_length_m")
 def fabric_required(values: Values) -> dict[str, object]:
     """Metres to order: consumption per garment plus wastage, whole rolls."""
     qty = Decimal(i(values, "quantity"))
@@ -117,6 +125,7 @@ def fabric_required(values: Values) -> dict[str, object]:
     }
 
 
+@C("pattern_area_m2 marker_area_m2")
 def marker_efficiency(values: Values) -> dict[str, object]:
     """Pattern area over marker area; waste is the complement."""
     pattern = positive(values, "pattern_area_m2")
@@ -127,6 +136,7 @@ def marker_efficiency(values: Values) -> dict[str, object]:
     return {"efficiency_pct": eff, "waste_pct": v.quantize(Decimal(100) - eff)}
 
 
+@C("garments_per_marker:i plies:i marker_length_m defect_bp:bp=0")
 def lay_quantity(values: Values) -> dict[str, object]:
     """Pieces from a lay: garments per marker times plies, less defects."""
     per_marker = i(values, "garments_per_marker")
@@ -141,6 +151,7 @@ def lay_quantity(values: Values) -> dict[str, object]:
     }
 
 
+@C("points:i length_yards width_inches limit_points=40")
 def four_point(values: Values) -> dict[str, object]:
     """Four-point inspection score per 100 square yards of fabric."""
     points = Decimal(i(values, "points"))
@@ -155,6 +166,7 @@ def four_point(values: Values) -> dict[str, object]:
     }
 
 
+@C("before_length_cm after_length_cm before_width_cm after_width_cm")
 def shrinkage(values: Values) -> dict[str, object]:
     """Dimensional change after washing, signed percent per direction."""
     before_l = positive(values, "before_length_cm")
@@ -167,6 +179,7 @@ def shrinkage(values: Values) -> dict[str, object]:
     }
 
 
+@C("swatch_grams swatch_area_cm2 spec_gsm tolerance_bp:bp=500")
 def gsm_check(values: Values) -> dict[str, object]:
     """Fabric weight from a cut swatch, against its specification band."""
     grams = positive(values, "swatch_grams")
@@ -183,6 +196,7 @@ def gsm_check(values: Values) -> dict[str, object]:
     }
 
 
+@C("pieces:i threshold_pieces:i base_rate_cents:i premium_rate_cents:i")
 def incentive_tier(values: Values) -> dict[str, object]:
     """Tiered piece rate: base rate to threshold, premium rate above.
 
@@ -207,6 +221,7 @@ def incentive_tier(values: Values) -> dict[str, object]:
     }
 
 
+@C("pool_cents:i weight_a:i weight_b:i weight_c:i")
 def bonus_pool_split(values: Values) -> dict[str, object]:
     """Split a line bonus pool by efficiency-weighted operator share.
 
@@ -227,6 +242,7 @@ def bonus_pool_split(values: Values) -> dict[str, object]:
     }
 
 
+@C("produced:i defects:i dhu_limit")
 def dhu_gate(values: Values) -> dict[str, object]:
     """Defects per hundred units against an incentive quality gate.
 
@@ -248,6 +264,7 @@ def dhu_gate(values: Values) -> dict[str, object]:
     }
 
 
+@C("line_produced:i own_efficiency_bp:i total_efficiency_bp:i")
 def operator_share(values: Values) -> dict[str, object]:
     """One operator's efficiency-weighted share of line output.
 
@@ -269,43 +286,4 @@ def operator_share(values: Values) -> dict[str, object]:
     }
 
 
-PRODUCTION_CALCS: tuple[Calc, ...] = (
-    C("smv", "observed_minutes rating_pct allowance_pct:decimal=15", smv_from_observed),
-    C("line-capacity", "operators:int shift_minutes smv_minutes efficiency_bp:bp", line_capacity),
-    C("efficiency", "produced:int smv_minutes attended_minutes", efficiency),
-    C(
-        "operators-required",
-        "target_pieces:int smv_minutes shift_minutes efficiency_bp:bp",
-        operators_required,
-    ),
-    C("pitch-time", "smv_minutes operators:int", pitch_time),
-    C("bottleneck", "operation_smv pitch_seconds", bottleneck),
-    C("dhu", "inspected:int defects:int defective_pieces:int", dhu),
-    C("fabric-required", "quantity:int consumption_m wastage_bp:bp roll_length_m", fabric_required),
-    C("marker-efficiency", "pattern_area_m2 marker_area_m2", marker_efficiency),
-    C(
-        "lay-quantity",
-        "garments_per_marker:int plies:int marker_length_m defect_bp:bp=0",
-        lay_quantity,
-    ),
-    C("four-point", "points:int length_yards width_inches limit_points:decimal=40", four_point),
-    C("shrinkage", "before_length_cm after_length_cm before_width_cm after_width_cm", shrinkage),
-    C("gsm-check", "swatch_grams swatch_area_cm2 spec_gsm tolerance_bp:bp=500", gsm_check),
-    C(
-        "incentive-tier",
-        "pieces:int threshold_pieces:int base_rate_cents:int premium_rate_cents:int",
-        incentive_tier,
-    ),
-    C(
-        "bonus-pool-split",
-        "pool_cents:int weight_a:int weight_b:int weight_c:int",
-        bonus_pool_split,
-    ),
-    C("dhu-gate", "produced:int defects:int dhu_limit", dhu_gate),
-    C(
-        "operator-share",
-        "line_produced:int own_efficiency_bp:int total_efficiency_bp:int",
-        operator_share,
-    ),
-    *CUTTING_CALCS,
-)
+PRODUCTION_CALCS: tuple[Calc, ...] = C.calcs + CUTTING_CALCS

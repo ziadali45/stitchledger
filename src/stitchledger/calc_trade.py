@@ -11,6 +11,7 @@ from stitchledger.errors import unusable
 C = grouped("finance")
 
 
+@C("container_cost_cents:i pieces:i capacity_pieces:i")
 def freight_per_garment(values: Values) -> dict[str, object]:
     """Container freight spread over packed pieces, with fill check."""
     container = Decimal(i(values, "container_cost_cents"))
@@ -28,6 +29,7 @@ def freight_per_garment(values: Values) -> dict[str, object]:
     }
 
 
+@C("invoice_cents:m advance_bp:bp=8000 fee_bp:bp annual_rate_bp:bp days:i")
 def factoring_cost(values: Values) -> dict[str, object]:
     """Cost of factoring an invoice: advance, fee and interest.
 
@@ -56,6 +58,7 @@ def factoring_cost(values: Values) -> dict[str, object]:
     }
 
 
+@C("duty_paid_cents:m drawback_bp:bp pieces:i")
 def duty_drawback(values: Values) -> dict[str, object]:
     """Import duty refunded on exported garments, net duty retained.
 
@@ -76,6 +79,10 @@ def duty_drawback(values: Values) -> dict[str, object]:
     }
 
 
+@C(
+    "base_price_cents:m fabric_share_bp:bp fabric_inflation_bp:bp labour_share_bp:bp "
+    "labour_inflation_bp:bp"
+)
 def price_escalation(values: Values) -> dict[str, object]:
     """Repeat-order price after fabric and labour inflation.
 
@@ -102,6 +109,7 @@ def price_escalation(values: Values) -> dict[str, object]:
     }
 
 
+@C("amount_cents:m days:i annual_rate_bp:bp fee_cents:m=0")
 def lc_discount(values: Values) -> dict[str, object]:
     """Proceeds from discounting a letter-of-credit amount early."""
     amount = Decimal(positive_int(values, "amount_cents"))
@@ -124,6 +132,10 @@ def lc_discount(values: Values) -> dict[str, object]:
     }
 
 
+@C(
+    "pieces:i air_cents_per_garment:i sea_cents_per_garment:i delay_days:i "
+    "penalty_bp_per_week:bp order_value_cents:m"
+)
 def freight_break_even(values: Values) -> dict[str, object]:
     """Air freight premium against late-delivery penalty exposure."""
     pieces = Decimal(positive_int(values, "pieces"))
@@ -144,33 +156,4 @@ def freight_break_even(values: Values) -> dict[str, object]:
     }
 
 
-TRADE_CALCS: tuple[Calc, ...] = (
-    C(
-        "freight-per-garment",
-        "container_cost_cents:int pieces:int capacity_pieces:int",
-        freight_per_garment,
-    ),
-    C(
-        "factoring-cost",
-        "invoice_cents:money advance_bp:bp=8000 fee_bp:bp annual_rate_bp:bp days:int",
-        factoring_cost,
-    ),
-    C("duty-drawback", "duty_paid_cents:money drawback_bp:bp pieces:int", duty_drawback),
-    C(
-        "price-escalation",
-        "base_price_cents:money fabric_share_bp:bp "
-        "fabric_inflation_bp:bp labour_share_bp:bp labour_inflation_bp:bp",
-        price_escalation,
-    ),
-    C(
-        "lc-discount",
-        "amount_cents:money days:int annual_rate_bp:bp fee_cents:money=0",
-        lc_discount,
-    ),
-    C(
-        "freight-break-even",
-        "pieces:int air_cents_per_garment:int sea_cents_per_garment:int "
-        "delay_days:int penalty_bp_per_week:bp order_value_cents:money",
-        freight_break_even,
-    ),
-)
+TRADE_CALCS: tuple[Calc, ...] = C.calcs
