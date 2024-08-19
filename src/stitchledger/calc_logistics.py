@@ -22,6 +22,7 @@ from stitchledger.errors import unusable
 
 C = grouped("planning")
 from stitchledger.calc_freight import FREIGHT_CALCS  # noqa: E402
+from stitchledger.calc_warehouse import WAREHOUSE_CALCS  # noqa: E402
 
 
 @C("fabric_days:i trim_days:i cutting_days:i sewing_days:i finishing_days:i buffer_days:i=0")
@@ -199,4 +200,4 @@ def tna_buffer(values: Values) -> dict[str, object]:
     }
 
 
-LOGISTICS_CALCS: tuple[Calc, ...] = C.calcs + FREIGHT_CALCS
+LOGISTICS_CALCS: tuple[Calc, ...] = C.calcs + FREIGHT_CALCS + WAREHOUSE_CALCS
