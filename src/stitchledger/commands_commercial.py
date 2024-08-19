@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from stitchledger.cli import Arg, Command, req
+from stitchledger.command_types import Arg, Command, req
 from stitchledger.commands_common import KEY, approve, finance, quality, query, write
 from stitchledger.commands_common import domain_row as row
 from stitchledger.domain_amendments import amendment_impact, apply_amendment, approve_amendment

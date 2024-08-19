@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from stitchledger.cli import Command
+from stitchledger.command_types import Command
 from stitchledger.commands_common import domain_row as row
 from stitchledger.commands_common import finance, quality, query, write
 from stitchledger.domain_assurance import buyer_compliance, cash_forecast, certificate_expiry

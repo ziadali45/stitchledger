@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from stitchledger.cli import Command
+from stitchledger.command_types import Command
 from stitchledger.commands_common import domain_row as row
 from stitchledger.commands_common import query
 from stitchledger.domain_schedule import order_board, order_readiness, required_output

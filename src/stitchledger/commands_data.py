@@ -20,7 +20,7 @@ from stitchledger.bundle import (
     import_bundle,
     load_bundle,
 )
-from stitchledger.cli import Command, Context, bound, req
+from stitchledger.command_types import Command, Context, bound, req
 from stitchledger.errors import refused, unusable
 from stitchledger.migrations import LATEST_VERSION
 from stitchledger.render import Payload

@@ -11,7 +11,7 @@ from datetime import date, datetime, timezone
 
 from stitchledger import __version__
 from stitchledger import validate as v
-from stitchledger.cli import Arg, Command, Context, bound, num, opt, req
+from stitchledger.command_types import Arg, Command, Context, bound, num, opt, req
 from stitchledger.commands_data import data_commands
 from stitchledger.engine import list_calcs, run_calc
 from stitchledger.errors import unusable

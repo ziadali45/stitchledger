@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from stitchledger.cli import Arg, Command
+from stitchledger.command_types import Arg, Command
 from stitchledger.commands_commercial import commercial_commands
 from stitchledger.commands_common import KEY, finance, production, query, write
 from stitchledger.commands_common import domain_row as row
