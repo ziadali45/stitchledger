@@ -124,3 +124,49 @@ def test_new_calculator_refusals(name: str, params: dict[str, str]) -> None:
     error = refused_call(run_calc, name, params)
     assert error.code == "out_of_range"
     assert error.exit_code == 2
+
+
+def test_calc_decorator_derives_name_and_param_kinds() -> None:
+    from stitchledger.engine import Values, grouped
+
+    group = grouped("planning")
+
+    @group("quantity:i rate:m share:bp=250 label:t ratio=1.5")
+    def widget_cost(values: Values) -> dict[str, object]:
+        """Widget cost summary."""
+        return {}
+
+    (calc,) = group.calcs
+    assert calc.name == "widget-cost"
+    assert calc.group == "planning"
+    assert calc.summary == "Widget cost summary."
+    kinds = {param.name: (param.kind, param.required, param.default) for param in calc.params}
+    assert kinds == {
+        "quantity": ("int", True, ""),
+        "rate": ("money", True, ""),
+        "share": ("bp", False, "250"),
+        "label": ("text", True, ""),
+        "ratio": ("decimal", False, "1.5"),
+    }
+
+    @group("quantity:i", name="explicit-name")
+    def other(values: Values) -> dict[str, object]:
+        return {}
+
+    assert group.calcs[1].name == "explicit-name"
+
+
+def test_calc_decorator_refuses_bad_param_spec() -> None:
+    from tests.conftest import refused_call
+
+    from stitchledger.engine import Values, grouped
+
+    group = grouped("planning")
+
+    def declare() -> None:
+        @group("quantity:wat")
+        def broken(values: Values) -> dict[str, object]:
+            return {}
+
+    error = refused_call(declare)
+    assert error.code == "bad_param_spec"
