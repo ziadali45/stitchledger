@@ -12,7 +12,7 @@ from datetime import date
 from inspect import Parameter, signature
 
 from stitchledger import validate as v
-from stitchledger.cli import Arg, Command, CommandRow, Context, bound
+from stitchledger.command_types import Arg, Command, CommandRow, Context, bound
 from stitchledger.records import resolve_ref
 from stitchledger.render import Payload
 from stitchledger.specs import BY_NAME

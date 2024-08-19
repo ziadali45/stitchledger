@@ -3,7 +3,7 @@ finishing and trade rows over the shared adapter."""
 
 from __future__ import annotations
 
-from stitchledger.cli import Arg, Command, Context, num, opt, req
+from stitchledger.command_types import Arg, Command, Context, num, opt, req
 from stitchledger.commands_common import (
     AS_OF,
     KEY,
