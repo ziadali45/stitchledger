@@ -64,23 +64,13 @@ def test_plan_computes_liquor_chemical_and_heat(factory: Cli) -> None:
 
 def test_plan_refuses_retired_recipe_and_over_quantity(factory: Cli) -> None:
     recipe(factory)
-    over = factory.refused(
-        "wash-batch create",
-        code="WB-X",
-        po_id="PO-1",
-        recipe_id="WR-ENZ",
-        quantity=1001,
-        garment_weight_kg="250",
+    over = factory.refused_create(
+        "wash-batch", code="WB-X", recipe_id="WR-ENZ", quantity=1001, garment_weight_kg="250"
     )
     assert over["error"] == "quantity_exceeds_order"
     factory.ok("wash-recipe transition", key="WR-ENZ", to="retired")
-    retired = factory.refused(
-        "wash-batch create",
-        code="WB-Y",
-        po_id="PO-1",
-        recipe_id="WR-ENZ",
-        quantity=100,
-        garment_weight_kg="25",
+    retired = factory.refused_create(
+        "wash-batch", code="WB-Y", recipe_id="WR-ENZ", quantity=100, garment_weight_kg="25"
     )
     assert retired["error"] == "recipe_retired"
 

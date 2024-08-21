@@ -110,15 +110,11 @@ def test_dogfood_refusals(factory: Cli) -> None:
     assert "actor" in stderr
     # Over-issue of fabric.
     inspect_roll_ok(factory)
-    refused = factory.refused(
-        "reservation create", code="RSV-X", po_id="PO-1", roll_id="R-1", metres="1501"
-    )
+    refused = factory.refused_create("reservation", code="RSV-X", metres="1501")
     assert refused["error"] == "insufficient_fabric"
     # Shipment before any accepted final audit.
     factory.create("carton", code="CTN-1", size_mix="M", quantity=10, gross_weight_kg="5")
-    blocked = factory.refused(
-        "shipment create", code="SHP-X", po_id="PO-1", ship_date="2026-04-01", quantity=10
-    )
+    blocked = factory.refused_create("shipment", code="SHP-X", quantity=10)
     assert blocked["error"] == "aql_reject"
     # Unknown actor and suspended actor cannot read.
     ghost = factory.refused("buyer list", actor="ghost")

@@ -65,7 +65,7 @@ def test_thin_and_loss_verdicts(factory: Cli) -> None:
 
 def test_buyer_profitability_and_concentration(factory: Cli) -> None:
     costs(factory)
-    factory.ok("buyer create", code="B-02", name="Second Buyer")
+    factory.create("buyer", code="B-02", name="Second Buyer")
     factory.create(
         "purchase-order",
         code="PO-9",

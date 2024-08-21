@@ -19,7 +19,7 @@ def test_quantity_amendment_lifecycle(factory: Cli) -> None:
     assert impact["total_value_delta_cents"] == 125000
     refused = factory.refused("order-amendment apply", key="AMD-1", as_of="2026-03-20")
     assert refused["error"] == "amendment_not_approved"
-    factory.ok("actor create", code="merch", name="Merch", role="merchandiser")
+    factory.create("actor", code="merch", name="Merch", role="merchandiser")
     payload = factory.negative("order-amendment", "approve", "--key", "AMD-1", actor="merch")
     assert payload["error"] == "permission_denied"
     approved = factory.ok("order-amendment approve", key="AMD-1")
@@ -35,25 +35,14 @@ def test_quantity_amendment_lifecycle(factory: Cli) -> None:
 
 
 def test_propose_validation(factory: Cli) -> None:
-    mismatch = factory.refused(
-        "order-amendment create",
-        code="AMD-X",
-        po_id="PO-1",
-        kind="quantity",
-        new_price_cents="6.50",
-    )
+    mismatch = factory.refused_create("order-amendment", code="AMD-X", new_price_cents="6.50")
     assert mismatch["error"] == "amendment_field_mismatch"
-    no_change = factory.refused(
-        "order-amendment create", code="AMD-Y", po_id="PO-1", kind="price", new_price_cents="6.25"
+    no_change = factory.refused_create(
+        "order-amendment", code="AMD-Y", kind="price", new_price_cents="6.25"
     )
     assert no_change["error"] == "amendment_no_change"
-    both = factory.refused(
-        "order-amendment create",
-        code="AMD-Z",
-        po_id="PO-1",
-        kind="quantity",
-        new_quantity=1100,
-        new_ship_date="2026-04-15",
+    both = factory.refused_create(
+        "order-amendment", code="AMD-Z", new_quantity=1100, new_ship_date="2026-04-15"
     )
     assert both["error"] == "amendment_field_mismatch"
 

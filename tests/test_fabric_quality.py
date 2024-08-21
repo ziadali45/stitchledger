@@ -37,9 +37,7 @@ def test_roll_inspection_rejects_over_point_limit(factory: Cli) -> None:
     )
     assert result["status"] == "rejected"
     assert result["four_point"]["verdict"] == "reject"
-    refused = factory.refused(
-        "reservation create", code="RSV-1", po_id="PO-1", roll_id="R-1", metres="10"
-    )
+    refused = factory.refused_create("reservation", code="RSV-1", metres="10")
     assert refused["error"] == "roll_not_inspected"
 
 
@@ -58,9 +56,7 @@ def test_inspected_metres_cannot_exceed_roll_length(factory: Cli) -> None:
 
 
 def test_reserve_before_inspection_refused(factory: Cli) -> None:
-    refused = factory.refused(
-        "reservation create", code="RSV-1", po_id="PO-1", roll_id="R-1", metres="100"
-    )
+    refused = factory.refused_create("reservation", code="RSV-1", metres="100")
     assert refused["error"] == "roll_not_inspected"
     assert factory.ok("reservation", "list")["total"] == 0
 
@@ -74,9 +70,7 @@ def test_reservation_holds_exact_metres_and_blocks_over_issue(factory: Cli) -> N
     assert held["position"]["free_m"] == "263.50"
     roll = factory.ok("fabric-roll show", key="R-1")
     assert roll["status"] == "reserved"
-    refused = factory.refused(
-        "reservation create", code="RSV-2", po_id="PO-1", roll_id="R-1", metres="263.51"
-    )
+    refused = factory.refused_create("reservation", code="RSV-2", metres="263.51")
     assert refused["error"] == "insufficient_fabric"
     assert refused["details"]["free_m"] == "263.50"
     exact = reserve(factory, "RSV-2", "263.50")
@@ -127,9 +121,7 @@ def test_partial_inspection_limits_reservable_metres(factory: Cli) -> None:
     position = factory.ok("fabric-roll position", key="R-1")
     assert position["uninspected_m"] == "600"
     assert position["free_m"] == "900"
-    refused = factory.refused(
-        "reservation create", code="RSV-1", po_id="PO-1", roll_id="R-1", metres="900.01"
-    )
+    refused = factory.refused_create("reservation", code="RSV-1", metres="900.01")
     assert refused["error"] == "insufficient_fabric"
 
 
