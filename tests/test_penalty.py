@@ -42,32 +42,17 @@ def test_manual_accrual_exact_amount_and_guards(factory: Cli) -> None:
     )
     assert record["amount_cents"] == 6250
     assert record["cumulative_cents"] == 6250
-    duplicate = factory.refused(
-        "penalty-accrual create",
-        code="PEN-M2",
-        po_id="PO-1",
-        week_no=1,
-        days_late=6,
-        accrued_date="2026-04-07",
+    duplicate = factory.refused_create(
+        "penalty-accrual", code="PEN-M2", week_no=1, days_late=6, accrued_date="2026-04-07"
     )
     assert duplicate["error"] == "accrual_exists"
-    mismatch = factory.refused(
-        "penalty-accrual create",
-        code="PEN-M3",
-        po_id="PO-1",
-        week_no=3,
-        days_late=5,
-        accrued_date="2026-04-06",
+    mismatch = factory.refused_create(
+        "penalty-accrual", code="PEN-M3", week_no=3, days_late=5, accrued_date="2026-04-06"
     )
     assert mismatch["error"] == "week_mismatch"
     assert mismatch["details"]["expected_week"] == 1
-    not_late = factory.refused(
-        "penalty-accrual create",
-        code="PEN-M4",
-        po_id="PO-1",
-        week_no=1,
-        days_late=0,
-        accrued_date="2026-04-01",
+    not_late = factory.refused_create(
+        "penalty-accrual", code="PEN-M4", week_no=1, days_late=0, accrued_date="2026-04-01"
     )
     assert not_late["error"] == "not_late"
 
@@ -80,8 +65,8 @@ def test_accrual_without_penalty_clause_refused(factory: Cli) -> None:
         order_date="2026-01-06",
         ship_date="2026-04-02",
     )
-    refused = factory.refused(
-        "penalty-accrual create",
+    refused = factory.refused_create(
+        "penalty-accrual",
         code="PEN-X",
         po_id="PO-2",
         week_no=1,
@@ -116,7 +101,7 @@ def test_generic_paths_cannot_waive_or_reprice(factory: Cli) -> None:
 
 def test_waive_needs_approver_and_reason(factory: Cli) -> None:
     accrue(factory, "2026-04-15")
-    factory.ok("actor create", code="merch", name="Merch", role="merchandiser")
+    factory.create("actor", code="merch", name="Merch", role="merchandiser")
     payload = factory.negative(
         "penalty-accrual",
         "waive",
@@ -158,9 +143,7 @@ def test_debit_note_lifecycle_settles_accruals(factory: Cli) -> None:
 
 
 def test_debit_note_without_accruals_refused(factory: Cli) -> None:
-    refused = factory.refused(
-        "debit-note create", code="DN-1", po_id="PO-1", issued_date="2026-04-16"
-    )
+    refused = factory.refused_create("debit-note", code="DN-1")
     assert refused["error"] == "nothing_accrued"
 
 

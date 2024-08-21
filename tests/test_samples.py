@@ -174,10 +174,9 @@ def test_approval_gate_stages(factory: Cli) -> None:
 
 def test_cutting_gate_setting(factory: Cli) -> None:
     factory.ok("settings set", key="require_pp_approval", value="on")
-    refused = factory.refused(
-        "cut-plan create",
+    refused = factory.refused_create(
+        "cut-plan",
         code="CP-1",
-        po_id="PO-1",
         marker_length_m="6.5",
         plies=80,
         efficiency_bp=8200,

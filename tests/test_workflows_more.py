@@ -36,14 +36,7 @@ def test_cut_plan_lifecycle_and_bundle_short(factory: Cli) -> None:
 def test_shipment_and_carton_transition_guards(factory: Cli) -> None:
     # Shipment create is the guarded release path: no accepted final audit
     # and nothing packed means refusal, not a booked shipment.
-    blocked = factory.refused(
-        "shipment create",
-        code="SHP-1",
-        po_id="PO-1",
-        ship_date="2026-04-01",
-        method="air",
-        quantity=10,
-    )
+    blocked = factory.refused_create("shipment", code="SHP-1", method="air", quantity=10)
     assert blocked["error"] == "aql_reject"
     pack(factory, 10)
     accept_final(factory)

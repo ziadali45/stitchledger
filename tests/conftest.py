@@ -158,6 +158,13 @@ class Cli:
         assert isinstance(payload, dict)
         return payload
 
+    def _merged(self, entity_name: str, fields: dict[str, object]) -> dict[str, object]:
+        declared = entity(entity_name).field_names
+        merged = {name: value for name, value in SEEDED_FIELDS.items() if name in declared}
+        merged.update(ENTITY_DEFAULTS.get(entity_name, {}))
+        merged.update(fields)
+        return merged
+
     def create(self, entity_name: str, *, actor: str | None = "amina", **fields: object) -> dict:
         """Create one record, filling seeded/setup defaults (see above).
 
@@ -165,11 +172,19 @@ class Cli:
         equivalent ``ok("<entity> create", ...)`` call would send for
         the fields it names; defaults only supply the rest.
         """
-        declared = entity(entity_name).field_names
-        merged = {name: value for name, value in SEEDED_FIELDS.items() if name in declared}
-        merged.update(ENTITY_DEFAULTS.get(entity_name, {}))
-        merged.update(fields)
-        return self.ok(f"{entity_name} create", actor=actor, **merged)
+        return self.ok(f"{entity_name} create", actor=actor, **self._merged(entity_name, fields))
+
+    def refused_create(
+        self, entity_name: str, *, expect: int = 1, actor: str | None = "amina", **fields: object
+    ) -> dict:
+        """Refused create with the same seeded/setup defaults as create().
+
+        The merged row is identical to the equivalent refused() call
+        naming every field, so the refusal under test is unchanged;
+        a test whose subject is a defaulted field passes it explicitly.
+        """
+        merged = self._merged(entity_name, fields)
+        return self.refused(f"{entity_name} create", expect=expect, actor=actor, **merged)
 
     def negative(self, *args: str, actor: str | None = "amina", **fields: object) -> dict:
         """Run a command whose answer is negative: exit 1 with a payload.

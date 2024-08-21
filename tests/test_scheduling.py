@@ -48,22 +48,18 @@ def test_booking_create_reports_ship_date_gap(factory: Cli) -> None:
 
 
 def test_booking_date_order_refused(factory: Cli) -> None:
-    late_cutoff = factory.refused(
-        "shipment-booking create",
+    late_cutoff = factory.refused_create(
+        "shipment-booking",
         code="BK-X",
-        po_id="PO-1",
         carrier="Maersk",
-        etd="2026-03-30",
         eta="2026-04-24",
         cutoff_date="2026-03-31",
     )
     assert late_cutoff["error"] == "cutoff_after_etd"
-    early_eta = factory.refused(
-        "shipment-booking create",
+    early_eta = factory.refused_create(
+        "shipment-booking",
         code="BK-Y",
-        po_id="PO-1",
         carrier="Maersk",
-        etd="2026-03-30",
         eta="2026-03-29",
         cutoff_date="2026-03-27",
     )
@@ -72,10 +68,9 @@ def test_booking_date_order_refused(factory: Cli) -> None:
 
 def test_second_active_booking_refused_then_allowed_after_cancel(factory: Cli) -> None:
     book(factory)
-    again = factory.refused(
-        "shipment-booking create",
+    again = factory.refused_create(
+        "shipment-booking",
         code="BK-2",
-        po_id="PO-1",
         carrier="CMA",
         etd="2026-04-02",
         eta="2026-04-27",
@@ -91,12 +86,10 @@ def test_second_active_booking_refused_then_allowed_after_cancel(factory: Cli) -
 
 def test_booking_closed_order_refused(factory: Cli) -> None:
     factory.ok("purchase-order transition", key="PO-1", to="cancelled")
-    refused = factory.refused(
-        "shipment-booking create",
+    refused = factory.refused_create(
+        "shipment-booking",
         code="BK-1",
-        po_id="PO-1",
         carrier="Maersk",
-        etd="2026-03-30",
         eta="2026-04-24",
         cutoff_date="2026-03-27",
     )
