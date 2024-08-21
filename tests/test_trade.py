@@ -17,13 +17,8 @@ def test_lc_milestone_amount_derived_and_exact(factory: Cli) -> None:
     second = milestone(factory, "LC-2", 7000, due="2026-04-15")
     assert second["amount_cents"] == 437500
     assert second["allocated_bp"] == 10000
-    refused = factory.refused(
-        "lc-milestone create",
-        code="LC-3",
-        po_id="PO-1",
-        name="extra",
-        pct_bp=1,
-        due_date="2026-05-01",
+    refused = factory.refused_create(
+        "lc-milestone", code="LC-3", name="extra", pct_bp=1, due_date="2026-05-01"
     )
     assert refused["error"] == "lc_over_allocated"
     schedule = factory.ok("purchase-order lc-schedule", key="PO-1", as_of="2026-02-01")

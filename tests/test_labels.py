@@ -38,47 +38,22 @@ def test_register_upc_from_body_computes_check_digit(factory: Cli) -> None:
 def test_register_upc_full_verified_and_bad_digit_refused(factory: Cli) -> None:
     record = factory.create("barcode-assignment", code="BC-1", upc_input="036000291452")
     assert record["upc"] == "036000291452"
-    refused = factory.refused(
-        "barcode-assignment create",
-        code="BC-2",
-        style_id="ST-100",
-        colour="navy",
-        size="L",
-        upc_input="036000291453",
+    refused = factory.refused_create(
+        "barcode-assignment", code="BC-2", size="L", upc_input="036000291453"
     )
     assert refused["error"] == "bad_check_digit"
     assert refused["details"]["expected_check_digit"] == 2
-    short = factory.refused(
-        "barcode-assignment create",
-        code="BC-3",
-        style_id="ST-100",
-        colour="navy",
-        size="S",
-        upc_input="12345",
-        expect=2,
+    short = factory.refused_create(
+        "barcode-assignment", expect=2, code="BC-3", size="S", upc_input="12345"
     )
     assert short["error"] == "bad_upc"
 
 
 def test_upc_reuse_and_size_uniqueness(factory: Cli) -> None:
     factory.create("barcode-assignment", code="BC-1")
-    reuse = factory.refused(
-        "barcode-assignment create",
-        code="BC-2",
-        style_id="ST-100",
-        colour="black",
-        size="M",
-        upc_input="03600029145",
-    )
+    reuse = factory.refused_create("barcode-assignment", code="BC-2", colour="black")
     assert reuse["error"] == "upc_in_use"
-    same_size = factory.refused(
-        "barcode-assignment create",
-        code="BC-3",
-        style_id="ST-100",
-        colour="navy",
-        size="M",
-        upc_input="01234567890",
-    )
+    same_size = factory.refused_create("barcode-assignment", code="BC-3", upc_input="01234567890")
     assert same_size["error"] == "integrity_error"
 
 
@@ -95,15 +70,7 @@ def test_serial_overlap_refused_and_void_frees_range(factory: Cli) -> None:
     first = batch(factory)
     assert first["end_serial"] == 100
     assert first["first_payload"] == payload_text("CTN", 1)
-    overlap = factory.refused(
-        "label-batch create",
-        code="LB-2",
-        po_id="PO-1",
-        kind="carton",
-        prefix="CTN",
-        start_serial=100,
-        label_count=50,
-    )
+    overlap = factory.refused_create("label-batch", code="LB-2", start_serial=100)
     assert overlap["error"] == "serial_overlap"
     assert overlap["details"]["conflicting_batch"] == "LB-1"
     adjacent = batch(factory, "LB-2", start_serial=101, label_count=50)

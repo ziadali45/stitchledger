@@ -24,24 +24,24 @@ def test_buyer_crud_cycle(cli: Cli) -> None:
 
 
 def test_duplicate_code_refused(cli: Cli) -> None:
-    cli.ok("buyer create", code="B-01", name="One")
-    refused = cli.refused("buyer create", code="B-01", name="Two")
+    cli.create("buyer", code="B-01", name="One")
+    refused = cli.refused_create("buyer", code="B-01", name="Two")
     assert refused["error"] == "duplicate_code"
 
 
 def test_missing_and_bad_input(cli: Cli) -> None:
     refused = cli.refused("buyer show", key="NOPE")
     assert refused["error"] == "not_found"
-    bad = cli.refused("buyer create", code="bad code!", name="X", expect=2)
+    bad = cli.refused_create("buyer", expect=2, code="bad code!", name="X")
     assert bad["error"] == "bad_code"
-    bad_email = cli.refused(
-        "buyer create", code="B-2", name="X", contact_email="not-an-email", expect=2
+    bad_email = cli.refused_create(
+        "buyer", expect=2, code="B-2", name="X", contact_email="not-an-email"
     )
     assert bad_email["error"] == "bad_email"
 
 
 def test_transitions_guarded(cli: Cli) -> None:
-    cli.ok("buyer create", code="B-01", name="One")
+    cli.create("buyer", code="B-01", name="One")
     held = cli.ok("buyer transition", key="B-01", to="on_hold")
     assert held["status"] == "on_hold"
     back = cli.ok("buyer transition", key="B-01", to="active")
@@ -53,7 +53,7 @@ def test_transitions_guarded(cli: Cli) -> None:
 
 
 def test_update_cannot_change_code_or_status(cli: Cli) -> None:
-    cli.ok("buyer create", code="B-01", name="One")
+    cli.create("buyer", code="B-01", name="One")
     # Status and code are not update arguments at all: argparse refuses.
     code, _, stderr = cli.text("buyer update", key="B-01", status="closed")
     assert code == 2
@@ -63,15 +63,8 @@ def test_update_cannot_change_code_or_status(cli: Cli) -> None:
 
 
 def test_reference_resolution_and_missing_ref(factory: Cli) -> None:
-    refused = factory.refused(
-        "purchase-order create",
-        code="PO-9",
-        buyer_id="GHOST",
-        style_id="ST-100",
-        quantity="10",
-        unit_price_cents="1.00",
-        order_date="2026-01-05",
-        ship_date="2026-04-01",
+    refused = factory.refused_create(
+        "purchase-order", code="PO-9", buyer_id="GHOST", quantity="10", unit_price_cents="1.00"
     )
     assert refused["error"] == "missing_reference"
     by_id = factory.create(
@@ -103,9 +96,9 @@ def test_list_search_pagination_and_like_escape(factory: Cli) -> None:
 
 
 def test_actor_permissions(cli: Cli) -> None:
-    cli.ok("actor create", code="vera", name="Vera", role="viewer")
-    cli.ok("actor create", code="sam", name="Sam", role="storekeeper")
-    denied = cli.refused("buyer create", actor="vera", code="B-01", name="One")
+    cli.create("actor", code="vera", name="Vera", role="viewer")
+    cli.create("actor", code="sam", name="Sam", role="storekeeper")
+    denied = cli.refused_create("buyer", actor="vera", code="B-01", name="One")
     assert denied["error"] == "permission_denied"
     # Storekeeper can create fabric but not buyers or finance records.
     roll = cli.ok(
@@ -119,8 +112,8 @@ def test_actor_permissions(cli: Cli) -> None:
         length_m="100",
     )
     assert roll["status"] == "received"
-    denied_finance = cli.refused(
-        "invoice create",
+    denied_finance = cli.refused_create(
+        "invoice",
         actor="sam",
         code="INV-1",
         buyer_id="1",

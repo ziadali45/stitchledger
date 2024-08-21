@@ -129,19 +129,7 @@ def test_empty_board_verdicts(factory: Cli) -> None:
 
 def test_amendment_on_closed_order_refused(factory: Cli) -> None:
     factory.ok("purchase-order transition", key="PO-1", to="cancelled")
-    refused = factory.refused(
-        "order-amendment create", code="AMD-1", po_id="PO-1", kind="quantity", new_quantity=1100
-    )
+    refused = factory.refused_create("order-amendment", code="AMD-1", new_quantity=1100)
     assert refused["error"] == "order_not_open"
-    refused = factory.refused(
-        "shipment-booking create",
-        code="BK-1",
-        po_id="PO-1",
-        carrier="Oceanic",
-        method="sea",
-        etd="2026-03-30",
-        eta="2026-04-25",
-        cutoff_date="2026-03-28",
-        container_type="40hq",
-    )
+    refused = factory.refused_create("shipment-booking", code="BK-1")
     assert refused["error"] == "order_not_open"

@@ -36,29 +36,17 @@ def test_baseline_then_derived_consumption(factory: Cli) -> None:
 def test_rollback_and_out_of_order_refused(factory: Cli) -> None:
     meter(factory)
     reading(factory, "RD-1", "2026-02-28", "10000")
-    refused = factory.refused(
-        "meter-reading create",
-        code="RD-2",
-        meter_id="ELEC-1",
-        reading_date="2026-03-31",
-        value="9000",
+    refused = factory.refused_create(
+        "meter-reading", code="RD-2", reading_date="2026-03-31", value="9000"
     )
     assert refused["error"] == "reading_rollback"
-    refused = factory.refused(
-        "meter-reading create",
-        code="RD-3",
-        meter_id="ELEC-1",
-        reading_date="2026-02-01",
-        value="11000",
+    refused = factory.refused_create(
+        "meter-reading", code="RD-3", reading_date="2026-02-01", value="11000"
     )
     assert refused["error"] == "reading_out_of_order"
     factory.ok("utility-meter transition", key="ELEC-1", to="retired")
-    refused = factory.refused(
-        "meter-reading create",
-        code="RD-4",
-        meter_id="ELEC-1",
-        reading_date="2026-03-31",
-        value="11000",
+    refused = factory.refused_create(
+        "meter-reading", code="RD-4", reading_date="2026-03-31", value="11000"
     )
     assert refused["error"] == "meter_retired"
 

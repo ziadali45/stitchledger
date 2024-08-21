@@ -52,13 +52,13 @@ def test_entity_search_and_status_filter_on_empty(cli: Cli, entity_name: str) ->
 
 
 def test_create_permission_gates_by_role(cli: Cli) -> None:
-    cli.ok("actor create", code="vera", name="Vera", role="viewer")
-    cli.ok("actor create", code="sam", name="Sam", role="storekeeper")
-    cli.ok("actor create", code="quinn", name="Quinn", role="inspector")
-    cli.ok("actor create", code="merch", name="Merch", role="merchandiser")
+    cli.create("actor", code="vera", name="Vera", role="viewer")
+    cli.create("actor", code="sam", name="Sam", role="storekeeper")
+    cli.create("actor", code="quinn", name="Quinn", role="inspector")
+    cli.create("actor", code="merch", name="Merch", role="merchandiser")
     # Viewer reads but creates nothing.
     assert cli.ok("buyer list", actor="vera")["total"] == 0
-    denied = cli.refused("buyer create", code="B-1", name="One", actor="vera")
+    denied = cli.refused_create("buyer", actor="vera", code="B-1", name="One")
     assert denied["error"] == "permission_denied"
     # Storekeeper owns fabric, not finance or quality.
     roll = cli.ok(
@@ -72,32 +72,30 @@ def test_create_permission_gates_by_role(cli: Cli) -> None:
         actor="sam",
     )
     assert roll["status"] == "received"
-    denied_invoice = cli.refused(
-        "invoice create",
+    denied_invoice = cli.refused_create(
+        "invoice",
+        actor="sam",
         code="INV-9",
         buyer_id="1",
         po_id="1",
         amount_cents="1.00",
         issued_date="2026-01-05",
         due_date="2026-02-05",
-        actor="sam",
     )
     assert denied_invoice["error"] == "permission_denied"
     # Inspector owns quality records, not orders.
-    denied_po = cli.refused(
-        "purchase-order create",
+    denied_po = cli.refused_create(
+        "purchase-order",
+        actor="quinn",
         code="PO-9",
         buyer_id="1",
         style_id="1",
         quantity=1,
         unit_price_cents="1.00",
-        order_date="2026-01-05",
-        ship_date="2026-04-01",
-        actor="quinn",
     )
     assert denied_po["error"] == "permission_denied"
     # Merchandiser owns buyers/orders and finance reads.
-    buyer = cli.ok("buyer create", code="B-9", name="Nine", actor="merch")
+    buyer = cli.create("buyer", actor="merch", code="B-9", name="Nine")
     assert buyer["code"] == "B-9"
     denied_fabric = cli.refused(
         "fabric-roll create",
@@ -113,7 +111,7 @@ def test_create_permission_gates_by_role(cli: Cli) -> None:
 
 
 def test_admin_only_commands_refuse_other_roles(cli: Cli, tmp_path: Path) -> None:
-    cli.ok("actor create", code="mgr", name="Manager", role="manager")
+    cli.create("actor", code="mgr", name="Manager", role="manager")
     for args, fields in (
         ("settings set", {"key": "factory_name", "value": "Hijack"}),
         ("backup create", {"path": str(tmp_path / "x.db")}),

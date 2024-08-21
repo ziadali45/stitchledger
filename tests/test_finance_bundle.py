@@ -75,9 +75,7 @@ def test_buyer_exposure_open_orders_plus_invoices(factory: Cli) -> None:
 
 def test_shipment_blocked_without_accepted_final_audit(factory: Cli) -> None:
     pack(factory)
-    refused = factory.refused(
-        "shipment create", code="SHP-1", po_id="PO-1", ship_date="2026-04-01", quantity=1000
-    )
+    refused = factory.refused_create("shipment", code="SHP-1")
     assert refused["error"] == "aql_reject"
     assert factory.ok("shipment list")["total"] == 0
 
@@ -92,9 +90,7 @@ def test_shipment_blocked_by_rejected_final_audit(factory: Cli) -> None:
         inspector="Nadia",
         inspected_date="2026-03-28",
     )
-    refused = factory.refused(
-        "shipment create", code="SHP-1", po_id="PO-1", ship_date="2026-04-01", quantity=1000
-    )
+    refused = factory.refused_create("shipment", code="SHP-1")
     assert refused["error"] == "aql_reject"
     assert refused["details"]["latest_result"] == "reject"
 
@@ -102,17 +98,13 @@ def test_shipment_blocked_by_rejected_final_audit(factory: Cli) -> None:
 def test_guarded_shipment_happy_path_and_packed_guard(factory: Cli) -> None:
     pack(factory, 600)
     accept_final(factory)
-    too_many = factory.refused(
-        "shipment create", code="SHP-1", po_id="PO-1", ship_date="2026-04-01", quantity=601
-    )
+    too_many = factory.refused_create("shipment", code="SHP-1", quantity=601)
     assert too_many["error"] == "insufficient_packed"
     assert too_many["details"]["packed"] == 600
     created = ship(factory, quantity=600)
     assert created["status"] == "booked"
     assert created["tracking_ref"] == "MSKU-123"
-    again = factory.refused(
-        "shipment create", code="SHP-2", po_id="PO-1", ship_date="2026-04-02", quantity=1
-    )
+    again = factory.refused_create("shipment", code="SHP-2", ship_date="2026-04-02", quantity=1)
     assert again["error"] == "insufficient_packed"
     assert again["details"]["already_shipped"] == 600
     reconciliation = factory.ok("purchase-order reconciliation", key="PO-1")

@@ -27,11 +27,10 @@ def test_issue_window_validation(factory: Cli) -> None:
     issued = cert(factory, "CERT-1", "OP-1", "sewing", "advanced", "2026-01-01", "2027-01-01")
     assert issued["valid_days"] == 365
     assert issued["status"] == "active"
-    refused = factory.refused(
-        "operator-certification create",
+    refused = factory.refused_create(
+        "operator-certification",
         code="CERT-2",
         operator_code="OP-2",
-        skill="sewing",
         level="basic",
         issued_date="2026-06-01",
         expiry_date="2026-06-01",

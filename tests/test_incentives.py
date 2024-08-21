@@ -82,41 +82,18 @@ def test_manual_payout_guards(factory: Cli) -> None:
     seeded(factory)
     payout = factory.create("incentive-payout", code="PAY-1", period="2026-03")
     assert payout["amount_usd"] == "28.10"
-    duplicate = factory.refused(
-        "incentive-payout create",
-        code="PAY-2",
-        scheme_id="INC-STD",
-        line_id="L-1",
-        operator_code="OP-1",
-        period="2026-03",
-    )
+    duplicate = factory.refused_create("incentive-payout", code="PAY-2", period="2026-03")
     assert duplicate["error"] == "payout_exists"
-    stranger = factory.refused(
-        "incentive-payout create",
-        code="PAY-3",
-        scheme_id="INC-STD",
-        line_id="L-1",
-        operator_code="OP-9",
-        period="2026-03",
+    stranger = factory.refused_create(
+        "incentive-payout", code="PAY-3", operator_code="OP-9", period="2026-03"
     )
     assert stranger["error"] == "operator_not_on_line"
-    bad_period = factory.refused(
-        "incentive-payout create",
-        code="PAY-4",
-        scheme_id="INC-STD",
-        line_id="L-1",
-        operator_code="OP-2",
-        period="2026-13",
-        expect=2,
+    bad_period = factory.refused_create(
+        "incentive-payout", expect=2, code="PAY-4", operator_code="OP-2", period="2026-13"
     )
     assert bad_period["error"] == "bad_period"
-    no_production = factory.refused(
-        "incentive-payout create",
-        code="PAY-5",
-        scheme_id="INC-STD",
-        line_id="L-1",
-        operator_code="OP-2",
-        period="2026-02",
+    no_production = factory.refused_create(
+        "incentive-payout", code="PAY-5", operator_code="OP-2", period="2026-02"
     )
     assert no_production["error"] == "no_production"
 
@@ -127,7 +104,7 @@ def test_approve_then_pay_flow(factory: Cli) -> None:
     code = "INC-L-1-2026-03-OP-1"
     early_pay = factory.refused("incentive-payout pay", key=code)
     assert early_pay["error"] == "bad_transition"
-    factory.ok("actor create", code="merch", name="Merch", role="merchandiser")
+    factory.create("actor", code="merch", name="Merch", role="merchandiser")
     denied = factory.negative("incentive-payout", "approve", "--key", code, actor="merch")
     assert denied["error"] == "permission_denied"
     approved = factory.ok("incentive-payout approve", key=code)
