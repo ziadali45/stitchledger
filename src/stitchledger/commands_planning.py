@@ -1,10 +1,11 @@
-"""Planning commands: shipment readiness and required output rows."""
+"""Planning commands: readiness, required output and dispatch rows."""
 
 from __future__ import annotations
 
 from stitchledger.command_types import Command
 from stitchledger.commands_common import domain_row as row
 from stitchledger.commands_common import query
+from stitchledger.domain_dispatch import dispatch_board, dispatch_sequence, expedite_plan
 from stitchledger.domain_schedule import order_board, order_readiness, required_output
 
 PO = "purchase_orders"
@@ -32,5 +33,26 @@ def planning_commands() -> list[Command]:
             order_board,
             negative=("overdue_orders",),
             help="open orders with stage percentages, soonest ship first",
+        ),
+        row(
+            query,
+            "planning dispatch-board",
+            dispatch_board,
+            negative=("expedite", "tight"),
+            help="open orders ranked by critical ratio against pooled capacity",
+        ),
+        row(
+            query,
+            "planning dispatch-sequence",
+            dispatch_sequence,
+            negative=("late",),
+            help="pooled-capacity finish dates and tardiness under one dispatch rule",
+        ),
+        row(
+            query,
+            "planning expedite-plan",
+            expedite_plan,
+            negative=("overdue_present", "overtime_short"),
+            help="capacity uplift each expedite order needs, judged against overtime",
         ),
     ]
