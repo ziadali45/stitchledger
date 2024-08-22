@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 412
+Leaf commands: 415
 
 ## actor
 
@@ -599,6 +599,12 @@ Leaf commands: 412
   open order value share by buyer with Herfindahl index. Permission: read.
 - `stitchledger planning capacity --from-date VALUE* --weeks VALUE --efficiency-bp VALUE --working-days VALUE`
   booked SMV load per ship week versus line capacity. Permission: read.
+- `stitchledger planning dispatch-board --as-of VALUE --efficiency-bp VALUE`
+  open orders ranked by critical ratio against pooled capacity. Permission: read.
+- `stitchledger planning dispatch-sequence --as-of VALUE --rule VALUE --efficiency-bp VALUE`
+  pooled-capacity finish dates and tardiness under one dispatch rule. Permission: read.
+- `stitchledger planning expedite-plan --as-of VALUE --efficiency-bp VALUE --overtime-bp VALUE`
+  capacity uplift each expedite order needs, judged against overtime. Permission: read.
 - `stitchledger planning order-board --as-of VALUE --limit VALUE`
   open orders with stage percentages, soonest ship first. Permission: read.
 - `stitchledger planning wip-board --limit VALUE`
