@@ -147,4 +147,22 @@ ORDERS_REPORTS: tuple[Report, ...] = reports(
     "julianday(j.scheduled_date) AS INTEGER) AS days_overdue FROM maintenance_jobs j JOIN "
     "machines m ON m.id = j.machine_id WHERE j.status IN ('scheduled','in_progress') AND "
     "j.scheduled_date < :as_of ORDER BY j.scheduled_date LIMIT :limit",
+    "remaining-work-by-order | Unproduced pieces and SMV minutes by open order | SELECT "
+    "po.code AS po, b.code AS buyer, po.ship_date, po.quantity, "
+    "COALESCE(SUM(pe.produced), 0) AS produced, "
+    "po.quantity - COALESCE(SUM(pe.produced), 0) AS remaining_pieces, "
+    "ROUND((po.quantity - COALESCE(SUM(pe.produced), 0)) * CAST(s.smv_minutes AS REAL), 2) "
+    "AS remaining_minutes, CAST(julianday(po.ship_date) - julianday(:as_of) AS INTEGER) AS "
+    "days_to_ship FROM purchase_orders po JOIN buyers b ON b.id = po.buyer_id JOIN styles s "
+    "ON s.id = po.style_id LEFT JOIN production_entries pe ON pe.po_id = po.id WHERE "
+    "po.status IN ('confirmed','in_production') GROUP BY po.id ORDER BY po.ship_date, po.code "
+    "LIMIT :limit",
+    "line-capacity-book | Staffed minutes per sewing line | SELECT code AS line, operators, "
+    "shift_minutes, operators * shift_minutes AS staffed_minutes, status FROM sewing_lines "
+    "ORDER BY status, code LIMIT :limit",
+    "production-recent-days | Produced and defects per day, last fourteen days | SELECT "
+    "entry_date, SUM(produced) AS produced, SUM(defects) AS defects, "
+    "COUNT(DISTINCT line_id) AS lines_reporting FROM production_entries WHERE entry_date > "
+    "date(:as_of, '-14 days') AND entry_date <= :as_of GROUP BY entry_date ORDER BY "
+    "entry_date DESC LIMIT :limit",
 )

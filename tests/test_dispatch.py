@@ -59,9 +59,7 @@ def test_board_tight_band(factory: Cli) -> None:
     # one day left gives ratio 0.960 (expedite); two days gives
     # 1.920 (feasible). The tight band needs ratio in [1, 1.5):
     # 7000bp -> 8400/day, work days 1.488, two days -> 1.344 tight.
-    payload = factory.negative(
-        "planning dispatch-board", as_of="2026-03-30", efficiency_bp=7000
-    )
+    payload = factory.negative("planning dispatch-board", as_of="2026-03-30", efficiency_bp=7000)
     assert payload["verdict"] == "tight"
     assert payload["daily_capacity_minutes"] == "8400.00"
     (row,) = payload["rows"]
@@ -165,9 +163,7 @@ def test_sequence_earliest_ship_and_shortest_work_agree_here(factory: Cli) -> No
 
 
 def test_sequence_unknown_rule_is_unusable(factory: Cli) -> None:
-    payload = factory.unusable(
-        "planning dispatch-sequence", as_of="2026-03-30", rule="random"
-    )
+    payload = factory.unusable("planning dispatch-sequence", as_of="2026-03-30", rule="random")
     assert isinstance(payload, dict)
     assert payload["error"] == "bad_choice"
 
@@ -221,9 +217,7 @@ def test_zero_efficiency_refused(factory: Cli) -> None:
 
 
 def test_efficiency_above_10000bp_unusable(factory: Cli) -> None:
-    payload = factory.unusable(
-        "planning dispatch-board", as_of="2026-03-30", efficiency_bp=10001
-    )
+    payload = factory.unusable("planning dispatch-board", as_of="2026-03-30", efficiency_bp=10001)
     assert isinstance(payload, dict)
     assert payload["error"] == "out_of_range"
 
@@ -265,3 +259,49 @@ def test_dispatch_commands_require_actor(factory: Cli) -> None:
     # --actor is a required argument: argparse usage text, exit 2.
     assert isinstance(payload, str)
     assert "--actor" in payload
+
+
+def report(factory: Cli, name: str, as_of: str = "2026-03-30") -> dict:
+    return factory.ok("report run", name=name, as_of=as_of)
+
+
+def test_remaining_work_report(factory: Cli) -> None:
+    payload = report(factory, "remaining-work-by-order")
+    assert payload["total"] == 1
+    (row,) = payload["rows"]
+    assert row["po"] == "PO-1"
+    assert row["buyer"] == "B-01"
+    assert row["quantity"] == 1000
+    assert row["produced"] == 0
+    assert row["remaining_pieces"] == 1000
+    assert row["remaining_minutes"] == 12500.0
+    assert row["days_to_ship"] == 2
+    produce(factory, 500, entry_date="2026-03-30")
+    (row,) = report(factory, "remaining-work-by-order")["rows"]
+    assert row["produced"] == 500
+    assert row["remaining_pieces"] == 500
+    assert row["remaining_minutes"] == 6250.0
+
+
+def test_line_capacity_book_report(factory: Cli) -> None:
+    payload = report(factory, "line-capacity-book")
+    (row,) = payload["rows"]
+    assert row["line"] == "L-1"
+    assert row["operators"] == 25
+    assert row["shift_minutes"] == 480
+    assert row["staffed_minutes"] == 12000
+    assert row["status"] == "active"
+
+
+def test_production_recent_days_window(factory: Cli) -> None:
+    produce(factory, 500, entry_date="2026-03-30", defects=10)
+    produce(factory, 300, entry_date="2026-03-01", hour=10, defects=3)
+    payload = report(factory, "production-recent-days")
+    # The 2026-03-01 entry is outside the fourteen-day window ending
+    # 2026-03-30, so only the recent day reports.
+    assert payload["total"] == 1
+    (row,) = payload["rows"]
+    assert row["entry_date"] == "2026-03-30"
+    assert row["produced"] == 500
+    assert row["defects"] == 10
+    assert row["lines_reporting"] == 1
