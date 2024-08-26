@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 415
+Leaf commands: 418
 
 ## actor
 
@@ -113,6 +113,8 @@ Leaf commands: 415
   orders, punctuality, payment and findings for a buyer. Permission: read.
 - `stitchledger buyer show --key VALUE*`
   show one buyer record. Permission: read.
+- `stitchledger buyer switching --key VALUE* --as-of VALUE`
+  One buyer's switching replay, lot by lot with every trigger. Permission: quality.
 - `stitchledger buyer transition --key VALUE* --to VALUE*`
   move buyer record to a new status. Permission: write; mutation.
 - `stitchledger buyer update --key VALUE* --name VALUE --country VALUE --currency VALUE --contact-email VALUE --payment-terms-days VALUE`
@@ -677,6 +679,8 @@ Leaf commands: 415
   Stage-by-stage shipment readiness with named blockers. Permission: read.
 - `stitchledger purchase-order reconciliation --key VALUE*`
   Ordered vs planned vs bundled vs packed vs shipped for one PO. Permission: read.
+- `stitchledger purchase-order rectifying-plan --key VALUE* --defect-rate-pct VALUE`
+  Average total inspection and outgoing quality for one order's lot. Permission: quality.
 - `stitchledger purchase-order release-check --key VALUE*`
   AQL shipment release guard. Permission: quality.
 - `stitchledger purchase-order required-output --key VALUE* --as-of VALUE --efficiency-bp VALUE`
@@ -707,6 +711,8 @@ Leaf commands: 415
   Accepted-lot yield and defect rate per closed inspection kind. Permission: quality.
 - `stitchledger quality rework-summary --as-of VALUE`
   Open rework aged into buckets, with scrap share of closed work. Permission: quality.
+- `stitchledger quality switching-board --as-of VALUE`
+  Current AQL switching state per buyer, replayed from lot history. Permission: quality.
 ## remnant
 
 - `stitchledger remnant create --code VALUE* --roll-id VALUE* --metres VALUE* --colour VALUE --shade-lot VALUE`

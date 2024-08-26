@@ -13,6 +13,7 @@ from stitchledger.domain_people import cover_plan, line_output, operator_roster
 from stitchledger.domain_rework import defect_profile, first_pass, rework_summary
 from stitchledger.domain_route import finishing_rework, finishing_route
 from stitchledger.domain_supplier import supplier_board, supplier_scorecard
+from stitchledger.domain_switching import buyer_switching, rectifying_plan, switching_board
 from stitchledger.domain_techpack import tech_pack_check
 from stitchledger.domain_trim import order_trim_position, trim_queue, trim_reorder
 from stitchledger.domain_wip import wip_board, wip_value
@@ -64,4 +65,17 @@ def analytics_commands() -> list[Command]:
         row(query, "shipment documents", shipment_documents, negative=("incomplete",)),
         row(query, "planning buyer-concentration", buyer_concentration, negative=("concentrated",)),
         row(query, "style tech-pack-check", tech_pack_check, negative=("incomplete",)),
+        row(
+            quality,
+            "quality switching-board",
+            switching_board,
+            negative=("discontinued_present", "tightened_present"),
+        ),
+        row(quality, "buyer switching", buyer_switching, negative=("tightened", "discontinued")),
+        row(
+            quality,
+            "purchase-order rectifying-plan",
+            rectifying_plan,
+            negative=("screening_heavy",),
+        ),
     ]
