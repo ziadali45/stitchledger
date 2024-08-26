@@ -41,14 +41,8 @@ def scheduling_commands() -> list[Command]:
             "shipment-booking advance",
             advance_booking,
             (KEY, Arg("to_status", required=True, choices=("loaded", "sailed", "arrived"))),
-            help="advance a booking; loading checks audit release and packing",
         ),
-        row(
-            write,
-            "shipment-booking reschedule",
-            reschedule_booking,
-            help="move an unloaded booking to new cutoff/ETD/ETA dates",
-        ),
+        row(write, "shipment-booking reschedule", reschedule_booking),
         row(query, "schedule board", schedule_board, unless="clear"),
         row(
             finance,
@@ -56,7 +50,6 @@ def scheduling_commands() -> list[Command]:
             quote_comparison,
             table="purchase_orders",
             unless="quoted",
-            help="price valid freight quotes for an order volume",
         ),
         row(query, "schedule consolidation", consolidation_plan, unless="planned"),
     ]
