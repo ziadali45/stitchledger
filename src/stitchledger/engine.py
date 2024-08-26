@@ -10,6 +10,7 @@ before the function runs; unknown or missing inputs fail loudly.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable
 from dataclasses import dataclass
 from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
@@ -140,6 +141,19 @@ def ceil(value: Decimal) -> int:
 def floor(value: Decimal) -> int:
     """Largest whole unit at or below ``value``."""
     return int(value.to_integral_value(rounding=ROUND_FLOOR))
+
+
+def poisson_acceptance(sample_size: int, accept_no: int, defect_rate: Decimal) -> Decimal:
+    """Poisson probability of accepting a lot at a true defect rate.
+
+    One home for the approximation the AQL, rectifying and switching
+    arithmetic share; ``defect_rate`` is a fraction, not a percent.
+    """
+    lam = float(sample_size) * float(defect_rate)
+    if lam == 0:
+        return Decimal(1)
+    prob = sum(math.exp(-lam) * lam**k / math.factorial(k) for k in range(accept_no + 1))
+    return Decimal(str(prob))
 
 
 def _convert(param: Param, raw: object) -> Decimal | int | str:
