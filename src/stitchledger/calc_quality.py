@@ -7,13 +7,25 @@ from decimal import Decimal
 from statistics import NormalDist
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, Values, ceil, d, grouped, i, pct, positive, positive_int
+from stitchledger.engine import (
+    Calc,
+    Values,
+    ceil,
+    d,
+    grouped,
+    i,
+    pct,
+    poisson_acceptance,
+    positive,
+    positive_int,
+)
 from stitchledger.errors import unusable
 from stitchledger.store import row_int
 
 C = grouped("quality")
 
 from stitchledger.calc_quality_stats import QUALITY_STATS_CALCS  # noqa: E402
+from stitchledger.calc_switching import SWITCHING_CALCS  # noqa: E402
 
 # Single-sampling normal inspection, general level II (declared factory
 # plan table): lot-size ceiling -> (code letter, sample size).
@@ -97,13 +109,13 @@ def acceptance_probability(values: Values) -> dict[str, object]:
     """Poisson approximation of lot acceptance at a true defect rate."""
     sample = i(values, "sample_size")
     accept = i(values, "accept_no")
-    rate = float(d(values, "defect_rate_pct")) / 100
-    lam = sample * rate
-    prob = sum(math.exp(-lam) * lam**k / math.factorial(k) for k in range(accept + 1))
+    rate = d(values, "defect_rate_pct") / 100
+    lam = Decimal(sample) * rate
+    prob = poisson_acceptance(sample, accept, rate)
     return {
-        "lambda": v.quantize(Decimal(str(lam)), "0.0001"),
-        "acceptance_probability": v.quantize(Decimal(str(prob)), "0.0001"),
-        "producer_risk_pct": v.quantize(Decimal(str((1 - prob) * 100))),
+        "lambda": v.quantize(lam, "0.0001"),
+        "acceptance_probability": v.quantize(prob, "0.0001"),
+        "producer_risk_pct": v.quantize((1 - prob) * 100),
     }
 
 
@@ -322,4 +334,4 @@ def measurement_tolerance(values: Values) -> dict[str, object]:
     }
 
 
-QUALITY_CALCS: tuple[Calc, ...] = C.calcs + QUALITY_STATS_CALCS
+QUALITY_CALCS: tuple[Calc, ...] = C.calcs + QUALITY_STATS_CALCS + SWITCHING_CALCS
