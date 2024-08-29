@@ -41,7 +41,7 @@ def seed(factory: Cli) -> None:
 
 
 def test_new_reports_listed(factory: Cli) -> None:
-    assert_reports(factory, NEW_REPORTS, total=116, run=False)
+    assert_reports(factory, NEW_REPORTS, total=119, run=False)
 
 
 def test_supplier_and_inventory_reports(factory: Cli) -> None:
