@@ -209,3 +209,34 @@ def test_rectifying_plan_rate_out_of_range(factory: Cli) -> None:
     payload = factory.unusable("purchase-order rectifying-plan", key="PO-1", defect_rate_pct="101")
     assert isinstance(payload, dict)
     assert payload["error"] == "out_of_range"
+
+
+def test_inspection_outcome_reports(factory: Cli) -> None:
+    judge(factory, "AAR")
+    outcomes = factory.ok("report run", name="inspection-outcomes-by-buyer", as_of="2026-04-01")
+    (row,) = outcomes["rows"]
+    assert row["buyer"] == "B-01"
+    assert row["lots"] == 3
+    assert row["accepted"] == 2
+    assert row["rejected"] == 1
+    assert row["reject_pct"] == 33.33
+    monthly = factory.ok("report run", name="final-inspection-monthly", as_of="2026-04-01")
+    (month,) = monthly["rows"]
+    assert month["month"] == "2026-03"
+    assert month["lots"] == 3
+    assert month["accepted"] == 2
+    # Two accepts at 3 defects and one reject at 9; samples of 80.
+    assert month["defects"] == 15
+    assert month["sampled"] == 240
+
+
+def test_open_inspections_ageing_report(factory: Cli) -> None:
+    open_final(factory, "INS-OPEN")
+    payload = factory.ok("report run", name="open-inspections-ageing", as_of="2026-04-05")
+    (row,) = payload["rows"]
+    assert row["code"] == "INS-OPEN"
+    assert row["po"] == "PO-1"
+    assert row["lot_size"] == 1000
+    assert row["sample_size"] == 80
+    # PO-1 ships 2026-04-01, four days before the as-of date.
+    assert row["days_past_ship"] == 4
