@@ -165,4 +165,23 @@ ORDERS_REPORTS: tuple[Report, ...] = reports(
     "COUNT(DISTINCT line_id) AS lines_reporting FROM production_entries WHERE entry_date > "
     "date(:as_of, '-14 days') AND entry_date <= :as_of GROUP BY entry_date ORDER BY "
     "entry_date DESC LIMIT :limit",
+    "inspection-outcomes-by-buyer | Closed final lots accepted and rejected by buyer | "
+    "SELECT b.code AS buyer, COUNT(*) AS lots, "
+    "SUM(CASE WHEN i.result = 'accept' THEN 1 ELSE 0 END) AS accepted, "
+    "SUM(CASE WHEN i.result = 'reject' THEN 1 ELSE 0 END) AS rejected, "
+    "ROUND(SUM(CASE WHEN i.result = 'reject' THEN 1 ELSE 0 END) * 100.0 / COUNT(*), 2) "
+    "AS reject_pct FROM inspections i JOIN purchase_orders po ON po.id = i.po_id "
+    "JOIN buyers b ON b.id = po.buyer_id WHERE i.kind IN ('final','pre_shipment') "
+    "AND i.status = 'closed' GROUP BY b.code ORDER BY reject_pct DESC, b.code LIMIT :limit",
+    "final-inspection-monthly | Final lot outcomes by inspected month | SELECT "
+    "substr(i.inspected_date, 1, 7) AS month, COUNT(*) AS lots, "
+    "SUM(CASE WHEN i.result = 'accept' THEN 1 ELSE 0 END) AS accepted, "
+    "SUM(i.defects_found) AS defects, SUM(i.sample_size) AS sampled FROM inspections i "
+    "WHERE i.kind IN ('final','pre_shipment') AND i.status = 'closed' "
+    "GROUP BY month ORDER BY month DESC LIMIT :limit",
+    "open-inspections-ageing | Open inspections with days since the order ship date | "
+    "SELECT i.code, po.code AS po, i.kind, i.lot_size, i.sample_size, po.ship_date, "
+    "CAST(julianday(:as_of) - julianday(po.ship_date) AS INTEGER) AS days_past_ship "
+    "FROM inspections i JOIN purchase_orders po ON po.id = i.po_id "
+    "WHERE i.status = 'open' ORDER BY po.ship_date, i.code LIMIT :limit",
 )
