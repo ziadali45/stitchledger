@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from stitchledger.command_types import Arg, Command, Context, num, opt, opt_num
 from stitchledger.commands_common import (
-    AS_OF,
     KEY,
     adapt,
     fabric,
@@ -87,12 +86,7 @@ def domain_commands() -> list[Command]:
         ),
         row(query, "style bulletin", operation_smv_total),
         row(write, "purchase-order tna-generate", generate_tna),
-        query(
-            "purchase-order tna-status",
-            adapt(tna_status, table="purchase_orders", negative=lambda r: r["verdict"] == "late"),
-            (KEY, AS_OF),
-            help="TNA progress and overdue tasks",
-        ),
+        row(query, "purchase-order tna-status", tna_status, negative=("late",)),
         row(query, "purchase-order late-risk", late_risk),
         row(
             production,
@@ -100,7 +94,7 @@ def domain_commands() -> list[Command]:
             move_bundle,
             (KEY, Arg("to_stage", required=True, choices=STAGES)),
         ),
-        query("bundle wip", adapt(wip_by_stage), help="work in progress by stage"),
+        row(query, "bundle wip", wip_by_stage),
         row(query, "sewing-line efficiency", line_efficiency),
         row(query, "sewing-line hourly", hourly_profile),
         row(query, "purchase-order reconciliation", cut_reconciliation),
