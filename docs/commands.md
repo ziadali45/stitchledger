@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 418
+Leaf commands: 421
 
 ## actor
 
@@ -103,10 +103,14 @@ Leaf commands: 418
   Audit readiness for one buyer: findings, CAPA and certificates. Permission: read.
 - `stitchledger buyer create --code VALUE* --name VALUE* --country VALUE --currency VALUE --contact-email VALUE --payment-terms-days VALUE`
   create buyer record. Permission: write; mutation.
+- `stitchledger buyer credit-headroom --key VALUE* --as-of VALUE --credit-limit-cents VALUE* --proposed-order-cents VALUE`
+  Exposure against a stated credit limit, with a proposed order. Permission: finance.
 - `stitchledger buyer exposure --key VALUE*`
   Open order value plus outstanding invoices for one buyer. Permission: finance.
 - `stitchledger buyer list --status VALUE --search VALUE --limit VALUE --offset VALUE`
   list buyer records. Permission: read.
+- `stitchledger buyer payment-profile --key VALUE* --as-of VALUE`
+  Invoice ageing, weighted days overdue and penalty recovery. Permission: finance.
 - `stitchledger buyer profitability --key VALUE*`
   Margin across every order for a buyer, with revenue concentration. Permission: finance.
 - `stitchledger buyer scorecard --key VALUE* --as-of VALUE`
@@ -299,6 +303,8 @@ Leaf commands: 418
   Close an open fabric test with its derived verdict, atomically. Permission: fabric; mutation.
 ## finance
 
+- `stitchledger finance buyer-risk-board --as-of VALUE`
+  Composite buyer risk scores, worst first, components stated. Permission: finance.
 - `stitchledger finance cash-forecast --as-of VALUE --weeks VALUE`
   Invoice balances and LC milestones due per ISO week. Permission: finance.
 ## finishing-entry

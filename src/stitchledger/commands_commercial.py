@@ -6,6 +6,7 @@ from stitchledger.command_types import Arg, Command, req
 from stitchledger.commands_common import KEY, approve, finance, quality, query, write
 from stitchledger.commands_common import domain_row as row
 from stitchledger.domain_amendments import amendment_impact, apply_amendment, approve_amendment
+from stitchledger.domain_buyer_econ import buyer_payment_profile, buyer_risk_board, credit_headroom
 from stitchledger.domain_certification import certification_board, renew_certification
 from stitchledger.domain_incentives import (
     approve_payout,
@@ -86,6 +87,19 @@ def margin_commands() -> list[Command]:
     return [
         row(finance, "purchase-order margin", order_margin, unless="healthy"),
         row(finance, "buyer profitability", buyer_profitability, unless="healthy"),
+        row(finance, "finance buyer-risk-board", buyer_risk_board, unless="calm"),
+        row(
+            finance,
+            "buyer payment-profile",
+            buyer_payment_profile,
+            negative=("severe_overdue", "overdue_present"),
+        ),
+        row(
+            finance,
+            "buyer credit-headroom",
+            credit_headroom,
+            negative=("over_limit", "proposed_exceeds"),
+        ),
         row(finance, "purchase-order margin-bridge", margin_bridge, unless="already_at_target"),
     ]
 
