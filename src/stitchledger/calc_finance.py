@@ -21,6 +21,7 @@ from stitchledger.errors import unusable
 
 C = grouped("finance")
 
+from stitchledger.calc_buyer_econ import BUYER_ECON_CALCS  # noqa: E402
 from stitchledger.calc_cash import CASH_CALCS  # noqa: E402
 from stitchledger.calc_trade import TRADE_CALCS  # noqa: E402
 
@@ -268,4 +269,4 @@ def payment_terms_cost(values: Values) -> dict[str, object]:
     }
 
 
-FINANCE_CALCS: tuple[Calc, ...] = C.calcs + CASH_CALCS + TRADE_CALCS
+FINANCE_CALCS: tuple[Calc, ...] = C.calcs + CASH_CALCS + TRADE_CALCS + BUYER_ECON_CALCS
