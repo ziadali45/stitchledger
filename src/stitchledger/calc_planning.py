@@ -25,6 +25,7 @@ C = grouped("planning")
 
 from stitchledger.calc_dispatch import DISPATCH_CALCS  # noqa: E402
 from stitchledger.calc_logistics import LOGISTICS_CALCS  # noqa: E402
+from stitchledger.calc_packing import PACKING_CALCS  # noqa: E402
 
 
 @C("booked_minutes available_minutes")
@@ -291,4 +292,4 @@ def operators_for_date(values: Values) -> dict[str, object]:
     }
 
 
-PLANNING_CALCS: tuple[Calc, ...] = C.calcs + LOGISTICS_CALCS + DISPATCH_CALCS
+PLANNING_CALCS: tuple[Calc, ...] = C.calcs + LOGISTICS_CALCS + DISPATCH_CALCS + PACKING_CALCS
