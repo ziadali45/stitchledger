@@ -42,6 +42,7 @@ from stitchledger.domain_materials import (
     shade_allocation,
     shade_risk,
 )
+from stitchledger.domain_packing import carton_weight_plan, container_load_plan, mixed_carton_plan
 from stitchledger.domain_trade import buyer_scorecard, cost_variance, lc_schedule, move_lc_milestone
 from stitchledger.render import Payload
 
@@ -111,6 +112,21 @@ def ops_commands() -> list[Command]:
         ),
         row(write, "shipment link-cartons", link_shipment_cartons),
         row(query, "shipment cartons", shipment_cartons, unless="complete"),
+        row(production, "purchase-order mixed-carton-plan", mixed_carton_plan, mutation=False),
+        row(
+            production,
+            "purchase-order carton-weight-plan",
+            carton_weight_plan,
+            negative=("overweight_present", "variance_present"),
+            mutation=False,
+        ),
+        row(
+            production,
+            "purchase-order container-load-plan",
+            container_load_plan,
+            negative=("unweighed_present",),
+            mutation=False,
+        ),
         row(query, "purchase-order lc-schedule", lc_schedule, negative=("overdue",)),
         finance(
             "lc-milestone claim",
