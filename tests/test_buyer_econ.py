@@ -231,3 +231,26 @@ def test_credit_headroom_zero_limit_unusable(factory: Cli) -> None:
     )
     assert isinstance(payload, dict)
     assert payload["error"] == "out_of_range"
+
+
+def test_buyer_economics_reports(factory: Cli) -> None:
+    make_invoice(factory)
+    issue_debit_note(factory)
+    book = factory.ok("report run", name="buyer-exposure-book", as_of="2026-04-20")
+    (row,) = book["rows"]
+    assert row["buyer"] == "B-01"
+    assert row["open_orders_cents"] == 625000
+    assert row["outstanding_cents"] == 625000
+    ageing = factory.ok("report run", name="invoice-ageing-by-buyer", as_of="2026-06-01")
+    (aged,) = ageing["rows"]
+    # INV-1 due 2026-05-20 is 12 days overdue on 2026-06-01.
+    assert aged["current_cents"] == 0
+    assert aged["overdue_1_30_cents"] == 625000
+    assert aged["overdue_31_60_cents"] == 0
+    assert aged["overdue_over_60_cents"] == 0
+    penalties = factory.ok("report run", name="penalty-accruals-by-buyer", as_of="2026-04-20")
+    (accrual,) = penalties["rows"]
+    assert accrual["buyer"] == "B-01"
+    assert accrual["status"] == "invoiced"
+    assert accrual["accruals"] == 2
+    assert accrual["amount_cents"] == 12500
