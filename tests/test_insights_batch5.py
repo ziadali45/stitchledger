@@ -34,6 +34,6 @@ def test_shade_lots_report(factory: Cli) -> None:
         }
     ]
     listing = factory.ok("report list")
-    assert listing["total"] == 119
+    assert listing["total"] == 122
     names = {row["name"] for row in listing["rows"]}
     assert {"grade-rules-by-style", "shade-lots"} <= names
