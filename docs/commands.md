@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 421
+Leaf commands: 424
 
 ## actor
 
@@ -647,10 +647,14 @@ Leaf commands: 421
   Deterministic ticket list for every bundle cut for one order. Permission: read.
 - `stitchledger purchase-order carton-plan --key VALUE* --ratio-spec VALUE* --pieces-per-carton VALUE*`
   Cartons needed per size from the matrix and a size ratio check. Permission: read.
+- `stitchledger purchase-order carton-weight-plan --key VALUE* --garment-weight-kg VALUE* --carton-tare-kg VALUE --max-carton-kg VALUE --variance-tolerance-pct VALUE`
+  Declared carton weights audited against garment-weight estimates. Permission: production.
 - `stitchledger purchase-order close --key VALUE* --allow-uninvoiced`
   Close a shipped order only when pieces and money reconcile. Permission: write; mutation.
 - `stitchledger purchase-order committed-value --key VALUE*`
   Fabric held or issued against one order, valued at BOM cost. Permission: read.
+- `stitchledger purchase-order container-load-plan --key VALUE* --carton-cbm VALUE* --container-cbm VALUE --max-payload-kg VALUE`
+  Containers for an order's packed cartons, volume or payload bound. Permission: production.
 - `stitchledger purchase-order cost-variance --key VALUE*`
   Actual cost by category versus target cost and order value. Permission: read.
 - `stitchledger purchase-order create --code VALUE* --buyer-id VALUE* --style-id VALUE* --quantity VALUE* --unit-price-cents VALUE* --order-date VALUE* --ship-date VALUE* --penalty-bp-per-week VALUE`
@@ -681,6 +685,8 @@ Leaf commands: 421
   allocate PO quantity to sizes by ratio, exact total. Permission: write; mutation.
 - `stitchledger purchase-order matrix-check --key VALUE*`
   size matrix versus PO quantity. Permission: read.
+- `stitchledger purchase-order mixed-carton-plan --key VALUE* --pieces-per-carton VALUE --ratio-spec VALUE`
+  Fewest ratio-plus-solid cartons per colour for one order. Permission: production.
 - `stitchledger purchase-order readiness --key VALUE* --as-of VALUE`
   Stage-by-stage shipment readiness with named blockers. Permission: read.
 - `stitchledger purchase-order reconciliation --key VALUE*`
