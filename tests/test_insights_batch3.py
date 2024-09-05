@@ -52,7 +52,7 @@ def seed(factory: Cli) -> None:
 
 def test_every_batch3_report_runs(factory: Cli) -> None:
     seed(factory)
-    assert_reports(factory, NEW_REPORTS, total=119)
+    assert_reports(factory, NEW_REPORTS, total=122)
 
 
 def test_order_and_style_reports(factory: Cli) -> None:

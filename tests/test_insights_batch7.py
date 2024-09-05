@@ -24,7 +24,7 @@ NEW_REPORTS = [
 
 
 def test_new_reports_run_and_list(factory: Cli) -> None:
-    assert_reports(factory, NEW_REPORTS, total=119)
+    assert_reports(factory, NEW_REPORTS, total=122)
 
 
 def test_seeded_service_reports(factory: Cli) -> None:

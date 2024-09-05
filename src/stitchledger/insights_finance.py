@@ -159,4 +159,24 @@ FINANCE_REPORTS: tuple[Report, ...] = reports(
     "SUM(pieces) AS pieces, SUM(amount_cents) AS amount_cents, SUM(CASE WHEN amount_cents = 0 "
     "THEN 1 ELSE 0 END) AS zero_payouts FROM incentive_payouts GROUP BY period ORDER BY period "
     "LIMIT :limit",
+    "buyer-exposure-book | Open orders plus outstanding invoices by buyer | SELECT b.code AS "
+    "buyer, COALESCE((SELECT SUM(quantity * unit_price_cents) FROM purchase_orders WHERE "
+    "buyer_id = b.id AND status IN ('confirmed','in_production')), 0) AS open_orders_cents, "
+    "COALESCE((SELECT SUM(amount_cents - paid_cents) FROM invoices WHERE buyer_id = b.id "
+    "AND status IN ('issued','part_paid','overdue')), 0) AS outstanding_cents FROM buyers b "
+    "WHERE b.status != 'closed' ORDER BY outstanding_cents DESC, b.code LIMIT :limit",
+    "invoice-ageing-by-buyer | Outstanding invoice cents by ageing bucket and buyer | SELECT "
+    "b.code AS buyer, SUM(CASE WHEN i.due_date >= :as_of THEN i.amount_cents - i.paid_cents "
+    "ELSE 0 END) AS current_cents, SUM(CASE WHEN julianday(:as_of) - julianday(i.due_date) "
+    "BETWEEN 1 AND 30 THEN i.amount_cents - i.paid_cents ELSE 0 END) AS overdue_1_30_cents, "
+    "SUM(CASE WHEN julianday(:as_of) - julianday(i.due_date) BETWEEN 31 AND 60 THEN "
+    "i.amount_cents - i.paid_cents ELSE 0 END) AS overdue_31_60_cents, "
+    "SUM(CASE WHEN julianday(:as_of) - julianday(i.due_date) > 60 THEN "
+    "i.amount_cents - i.paid_cents ELSE 0 END) AS overdue_over_60_cents FROM invoices i "
+    "JOIN buyers b ON b.id = i.buyer_id WHERE i.status IN ('issued','part_paid','overdue') "
+    "AND i.amount_cents > i.paid_cents GROUP BY b.code ORDER BY b.code LIMIT :limit",
+    "penalty-accruals-by-buyer | Penalty accrual cents by status and buyer | SELECT b.code AS "
+    "buyer, pa.status, COUNT(*) AS accruals, SUM(pa.amount_cents) AS amount_cents FROM "
+    "penalty_accruals pa JOIN purchase_orders po ON po.id = pa.po_id JOIN buyers b ON "
+    "b.id = po.buyer_id GROUP BY b.code, pa.status ORDER BY b.code, pa.status LIMIT :limit",
 )
