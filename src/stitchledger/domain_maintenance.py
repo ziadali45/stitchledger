@@ -59,7 +59,6 @@ def complete_job(
                 "downtime_minutes": downtime,
                 "cost_cents": cost_cents,
             },
-            actor=actor,
             action="maintenance-job.complete",
             expect={"status": str(job["status"])},
         )
