@@ -202,3 +202,49 @@ def test_like_escaping_and_quantize() -> None:
     assert v.quantize(Decimal("2.345")) == Decimal("2.34")
     assert v.quantize(Decimal("2.355")) == Decimal("2.36")
     assert v.quantize(Decimal("1.23456"), "0.0001") == Decimal("1.2346")
+
+
+def test_session_actor_attributes_audited_writes(session: Session) -> None:
+    session.actor = "amina"
+    row_id = session.insert(
+        "actors",
+        {
+            "code": "amina",
+            "name": "Amina",
+            "role": "admin",
+            "status": "active",
+            "created_at": now_iso(),
+        },
+        action="actor.create",
+    )
+    assert row_id > 0
+    audit = session.fetchone(
+        "SELECT actor, action, entity FROM audit_log ORDER BY id DESC LIMIT 1", ()
+    )
+    assert audit is not None
+    assert audit["actor"] == "amina"
+    assert audit["action"] == "actor.create"
+    session.update("actors", row_id, {"status": "suspended"}, action="actor.update")
+    audit = session.fetchone("SELECT actor FROM audit_log ORDER BY id DESC LIMIT 1", ())
+    assert audit is not None
+    assert audit["actor"] == "amina"
+
+
+def test_explicit_actor_wins_over_session_actor(session: Session) -> None:
+    session.actor = "amina"
+    session.insert(
+        "settings", {"key": "currency", "value": "USD"}, action="settings.set", actor="bootstrap"
+    )
+    audit = session.fetchone("SELECT actor FROM audit_log ORDER BY id DESC LIMIT 1", ())
+    assert audit is not None
+    assert audit["actor"] == "bootstrap"
+
+
+def test_audited_write_without_any_actor_refuses(session: Session) -> None:
+    error = refused_call(
+        session.insert, "settings", {"key": "factory_name", "value": "Nile"}, action="settings.set"
+    )
+    assert error.code == "actor_required"
+    # The refusal rolls the insert back with its audit row.
+    assert session.fetchone("SELECT key FROM settings WHERE key = 'factory_name'", ()) is None
+    assert session.fetchone("SELECT id FROM audit_log", ()) is None

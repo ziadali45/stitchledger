@@ -36,7 +36,6 @@ def move_bundle(session: Session, key: object, *, to_stage: str, actor: str) -> 
             "bundles",
             row_int(bundle, "id"),
             values,
-            actor=actor,
             action="bundle.move",
             expect={"stage": row_text(bundle, "stage")},
         )

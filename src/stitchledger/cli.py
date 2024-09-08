@@ -211,6 +211,7 @@ def dispatch(commands: Sequence[Command], argv: Sequence[str]) -> int:
                 raise unusable("db_not_initialised", "database has no schema; run init first")
         if command.needs_actor and command.path != ("init",):
             require_actor(ctx.db(), ctx.actor, command.permission)
+            ctx.db().actor = ctx.actor
         if key and command.mutation:
             replay = _idempotent(ctx, command, values, key)
             if replay is not None:

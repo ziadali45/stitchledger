@@ -55,7 +55,6 @@ def close_fabric_test(session: Session, key: object, *, actor: str) -> dict[str,
             "fabric_tests",
             row_int(test, "id"),
             {"verdict": verdict, "status": "closed"},
-            actor=actor,
             action="fabric-test.verdict",
             expect={"status": "open"},
         )
@@ -224,7 +223,6 @@ def return_remnant(
                 "colour": roll["colour"],
                 "shade_lot": roll["shade_lot"],
             },
-            actor=actor,
         )
 
 

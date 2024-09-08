@@ -45,7 +45,7 @@ def _columns(rows: list[dict[str, object]]) -> list[str]:
 
 
 def _write_export(
-    session: Session, path: object, text: str, *, actor: str, action: str, detail: str
+    session: Session, path: object, text: str, *, action: str, detail: str, actor: str = ""
 ) -> Path:
     target = Path(v.require_text(path, "path", max_len=500))
     write_atomic_0600(target, text)
@@ -70,7 +70,6 @@ def export_report_csv(
         session,
         path,
         _csv_text(rows, columns),
-        actor=actor,
         action="report.export",
         detail=f"{report_name} rows={len(rows)}",
     )
@@ -100,7 +99,6 @@ def export_audit_csv(
         session,
         path,
         _csv_text(rows, list(AUDIT_COLUMNS)),
-        actor=actor,
         action="audit.export",
         detail=f"rows={len(rows)} entity={entity_name or 'all'}",
     )

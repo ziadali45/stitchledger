@@ -195,7 +195,6 @@ def close_finding(session: Session, key: object, *, actor: str) -> dict[str, obj
             "audit_findings",
             row_int(finding, "id"),
             {"status": "closed"},
-            actor=actor,
             action="audit-finding.close",
             expect={"status": str(finding["status"])},
         )
@@ -224,7 +223,6 @@ def verify_capa(session: Session, key: object, *, actor: str) -> dict[str, objec
             "capa_actions",
             row_int(action, "id"),
             {"status": "verified"},
-            actor=actor,
             action="capa-action.verify",
             expect={"status": "done"},
         )

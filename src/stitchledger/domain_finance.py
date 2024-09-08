@@ -33,7 +33,6 @@ def pay_invoice(session: Session, key: object, *, amount: object, actor: str) ->
             "invoices",
             row_int(invoice, "id"),
             {"paid_cents": paid, "status": status},
-            actor=actor,
             action="invoice.pay",
             expect={"paid_cents": paid_before},
         )
@@ -65,7 +64,7 @@ def create_shipment(session: Session, raw: dict[str, object], *, actor: str) -> 
                 packed=packed,
                 already_shipped=already,
             )
-        return create_record(session, entity("shipment"), raw, actor=actor, internal=True)
+        return create_record(session, entity("shipment"), raw, internal=True)
 
 
 def invoice_ageing(session: Session, *, as_of: date) -> dict[str, object]:

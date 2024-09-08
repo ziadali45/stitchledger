@@ -40,7 +40,9 @@ def _order_value(po: dict[str, object]) -> int:
     return row_int(po, "quantity") * row_int(po, "unit_price_cents")
 
 
-def create_accrual(session: Session, raw: dict[str, object], *, actor: str) -> dict[str, object]:
+def create_accrual(
+    session: Session, raw: dict[str, object], *, actor: str = ""
+) -> dict[str, object]:
     """Accrue one late week for an order from its penalty clause."""
     days_late = v.nonnegative_int(raw.get("days_late"), "days_late")
     if days_late == 0:
@@ -71,7 +73,6 @@ def create_accrual(session: Session, raw: dict[str, object], *, actor: str) -> d
             session,
             entity("penalty-accrual"),
             {**raw, "amount_cents": amount - prior},
-            actor=actor,
             internal=True,
         )
         record["po_code"] = po["code"]
@@ -114,7 +115,6 @@ def accrue_penalties(session: Session, *, as_of: date, actor: str) -> dict[str, 
                         "days_late": min(days_late, week_no * 7),
                         "accrued_date": as_of.isoformat(),
                     },
-                    actor=actor,
                 )
                 created.append(
                     {
@@ -150,7 +150,6 @@ def waive_accrual(
             "penalty_accruals",
             accrual_id,
             {"status": "waived", "waiver_reason": text},
-            actor=actor,
             action="penalty-accrual.waive",
             expect={"status": "accrued"},
         )
@@ -227,18 +226,13 @@ def issue_debit_note(session: Session, raw: dict[str, object], *, actor: str) ->
             raise refused("nothing_accrued", "order has no accrued penalty weeks to invoice")
         total = sum(row_int(row, "amount_cents") for row in accrued)
         note = create_record(
-            session,
-            entity("debit-note"),
-            {**raw, "amount_cents": total},
-            actor=actor,
-            internal=True,
+            session, entity("debit-note"), {**raw, "amount_cents": total}, internal=True
         )
         for row in accrued:
             session.update(
                 "penalty_accruals",
                 row_int(row, "id"),
                 {"status": "invoiced"},
-                actor=actor,
                 action="penalty-accrual.invoice",
                 expect={"status": "accrued"},
             )
@@ -272,7 +266,6 @@ def settle_debit_note(
             "debit_notes",
             note_id,
             {"paid_cents": paid, "status": "settled" if settled else "accepted"},
-            actor=actor,
             action="debit-note.settle",
             expect={"status": "accepted", "paid_cents": row_int(note, "paid_cents")},
         )
