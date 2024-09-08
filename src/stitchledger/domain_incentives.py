@@ -72,7 +72,9 @@ def _payout_amount(
     return amount, "earned"
 
 
-def create_payout(session: Session, raw: dict[str, object], *, actor: str) -> dict[str, object]:
+def create_payout(
+    session: Session, raw: dict[str, object], *, actor: str = ""
+) -> dict[str, object]:
     """Compute one operator payout from line production in the period."""
     period = validate_period(raw.get("period"))
     with session.transaction():
@@ -116,7 +118,6 @@ def create_payout(session: Session, raw: dict[str, object], *, actor: str) -> di
                 "amount_cents": amount,
                 "reason": reason,
             },
-            actor=actor,
             internal=True,
         )
         record["line_code"] = line["code"]
@@ -157,7 +158,6 @@ def calculate_payouts(
                     "operator_code": operator["operator_code"],
                     "period": period,
                 },
-                actor=actor,
             )
             created.append(
                 {
@@ -183,7 +183,7 @@ def calculate_payouts(
 
 
 def _move_payout(
-    session: Session, payout_id: int, *, from_status: str, to_status: str, actor: str
+    session: Session, payout_id: int, *, from_status: str, to_status: str
 ) -> dict[str, object]:
     with session.transaction():
         payout = get_record(session, entity("incentive-payout"), payout_id)
@@ -196,7 +196,6 @@ def _move_payout(
             "incentive_payouts",
             payout_id,
             {"status": to_status},
-            actor=actor,
             action=f"incentive-payout.{to_status}",
             expect={"status": from_status},
         )
@@ -208,14 +207,12 @@ def _move_payout(
 
 def approve_payout(session: Session, payout_id: int, *, actor: str) -> dict[str, object]:
     """Approve a calculated payout for payroll (approver only)."""
-    return _move_payout(
-        session, payout_id, from_status="calculated", to_status="approved", actor=actor
-    )
+    return _move_payout(session, payout_id, from_status="calculated", to_status="approved")
 
 
 def pay_payout(session: Session, payout_id: int, *, actor: str) -> dict[str, object]:
     """Mark an approved payout paid."""
-    return _move_payout(session, payout_id, from_status="approved", to_status="paid", actor=actor)
+    return _move_payout(session, payout_id, from_status="approved", to_status="paid")
 
 
 def payout_summary(session: Session, *, period: str) -> dict[str, object]:

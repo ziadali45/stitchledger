@@ -67,7 +67,6 @@ def receive_subcontract(
                 "rejected_qty": row_int(order, "rejected_qty") + rejected_qty,
                 "status": status,
             },
-            actor=actor,
             action="subcontract-order.receive",
             expect={"status": str(order["status"])},
         )
@@ -105,7 +104,6 @@ def close_subcontract(session: Session, order_id: int, *, actor: str) -> dict[st
             "subcontract_orders",
             order_id,
             {"status": "closed"},
-            actor=actor,
             action="subcontract-order.close",
             expect={"status": "received"},
         )

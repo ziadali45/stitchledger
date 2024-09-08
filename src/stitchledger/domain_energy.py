@@ -68,7 +68,6 @@ def record_reading(session: Session, raw: dict[str, object], *, actor: str) -> d
             session,
             entity("meter-reading"),
             {**raw, "value": str(value), "consumption": str(consumption), "cost_cents": cost_cents},
-            actor=actor,
             internal=True,
         )
     return {**created, "meter_code": meter["code"], "unit": meter["unit"], "verdict": verdict}

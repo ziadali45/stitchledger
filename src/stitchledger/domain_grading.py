@@ -167,7 +167,6 @@ def allocate_matrix(
                     session,
                     entity("po-line"),
                     {"po_id": po_id, "colour": colour, "size": size, "quantity": quantity},
-                    actor=actor,
                 )
             )
             created[-1]["ratio"] = ratio

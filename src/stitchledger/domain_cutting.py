@@ -170,7 +170,6 @@ def start_cutting(session: Session, key: object, *, actor: str) -> dict[str, obj
             "cut_plans",
             row_int(plan, "id"),
             {"status": "cutting"},
-            actor=actor,
             action="cut-plan.start",
             expect={"status": "planned"},
         )

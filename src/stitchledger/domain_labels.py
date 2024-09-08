@@ -74,7 +74,7 @@ def register_upc(session: Session, raw: dict[str, object], *, actor: str) -> dic
         if clash:
             raise refused("upc_in_use", f"UPC already assigned as {clash['code']}")
         record = create_record(
-            session, entity("barcode-assignment"), {**raw, "upc": upc}, actor=actor, internal=True
+            session, entity("barcode-assignment"), {**raw, "upc": upc}, internal=True
         )
         record["check_digit"] = int(upc[11])
         return record
@@ -106,9 +106,7 @@ def allocate_labels(session: Session, raw: dict[str, object], *, actor: str) -> 
                 f" ({clash['start_serial']}-{clash_end})",
                 conflicting_batch=str(clash["code"]),
             )
-        record = create_record(
-            session, entity("label-batch"), {**raw, "prefix": prefix}, actor=actor
-        )
+        record = create_record(session, entity("label-batch"), {**raw, "prefix": prefix})
         record["end_serial"] = end
         record["first_payload"] = payload_text(prefix, start)
         record["last_payload"] = payload_text(prefix, end)
@@ -134,7 +132,6 @@ def print_batch(session: Session, batch_id: int, *, actor: str) -> dict[str, obj
             "label_batches",
             batch_id,
             {"status": "printed"},
-            actor=actor,
             action="label-batch.print",
             expect={"status": "issued"},
         )
@@ -158,7 +155,6 @@ def void_batch(session: Session, batch_id: int, *, reason: str, actor: str) -> d
             "label_batches",
             batch_id,
             {"status": "void", "void_reason": text},
-            actor=actor,
             action="label-batch.void",
             expect={"status": str(batch["status"])},
         )

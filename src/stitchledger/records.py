@@ -141,7 +141,12 @@ def get_record(session: Session, entity: Entity, key: object) -> Row:
 
 
 def create_record(
-    session: Session, entity: Entity, raw: dict[str, object], *, actor: str, internal: bool = False
+    session: Session,
+    entity: Entity,
+    raw: dict[str, object],
+    *,
+    actor: str = "",
+    internal: bool = False,
 ) -> Row:
     """Create one record; ``internal`` is for domain commands that own
     guarded fields and the starting status (inspection plan, reservation)."""
@@ -171,7 +176,7 @@ def create_record(
                 raise duplicate(entity.name, values["code"])
         if entity.has_created_at:
             values["created_at"] = now_iso()
-        row_id = session.insert(entity.table, values, actor=actor, action=f"{entity.name}.create")
+        row_id = session.insert(entity.table, values, action=f"{entity.name}.create", actor=actor)
         return get_record(session, entity, row_id)
 
 
@@ -219,7 +224,7 @@ def list_records(
 
 
 def update_record(
-    session: Session, entity: Entity, key: object, raw: dict[str, object], *, actor: str
+    session: Session, entity: Entity, key: object, raw: dict[str, object], *, actor: str = ""
 ) -> Row:
     if not raw:
         raise unusable("empty_update", "no fields to update")
@@ -245,8 +250,8 @@ def update_record(
             entity.table,
             row_int(current, "id"),
             values,
-            actor=actor,
             action=f"{entity.name}.update",
+            actor=actor,
         )
         return get_record(session, entity, row_int(current, "id"))
 
@@ -257,7 +262,7 @@ def transition_record(
     key: object,
     to_status: str,
     *,
-    actor: str,
+    actor: str = "",
     internal: bool = False,
 ) -> Row:
     """Move a record along its declared transitions; ``internal`` is for
@@ -286,8 +291,8 @@ def transition_record(
             entity.table,
             row_int(current, "id"),
             {entity.status_field: to_status},
-            actor=actor,
             action=f"{entity.name}.transition",
+            actor=actor,
             expect={entity.status_field: current_status},
         )
         return get_record(session, entity, row_int(current, "id"))

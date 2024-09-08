@@ -203,7 +203,6 @@ def domain_row(
         table=table,
         fields=fields,
         date_field=date_field,
-        actor=actor,
         negative=predicate if (unless or negative) else None,
     )
     return binder(

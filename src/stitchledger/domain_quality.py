@@ -30,7 +30,7 @@ def open_inspection(session: Session, raw: dict[str, object], *, actor: str) -> 
         "status": "open",
     }
     with session.transaction():
-        record = create_record(session, entity("inspection"), raw, actor=actor, internal=True)
+        record = create_record(session, entity("inspection"), raw, internal=True)
         record["plan"] = plan
         return record
 
@@ -67,7 +67,6 @@ def record_result(
                 "inspected_date": day,
                 "status": "closed",
             },
-            actor=actor,
             action="inspection.result",
             expect={"status": "open"},
         )
