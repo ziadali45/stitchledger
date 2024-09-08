@@ -184,4 +184,20 @@ ORDERS_REPORTS: tuple[Report, ...] = reports(
     "CAST(julianday(:as_of) - julianday(po.ship_date) AS INTEGER) AS days_past_ship "
     "FROM inspections i JOIN purchase_orders po ON po.id = i.po_id "
     "WHERE i.status = 'open' ORDER BY po.ship_date, i.code LIMIT :limit",
+    "packing-progress-by-order | Packed pieces versus ordered quantity by order | SELECT "
+    "po.code AS po, po.quantity AS ordered, COALESCE(SUM(c.quantity), 0) AS packed, "
+    "COUNT(c.id) AS cartons, ROUND(COALESCE(SUM(c.quantity), 0) * 100.0 / po.quantity, 2) "
+    "AS packed_pct FROM purchase_orders po LEFT JOIN cartons c ON c.po_id = po.id "
+    "AND c.status != 'held' WHERE po.status IN ('confirmed','in_production') "
+    "GROUP BY po.id ORDER BY packed_pct, po.code LIMIT :limit",
+    "carton-weight-outliers | Cartons over 25kg or with no declared weight | SELECT c.code, "
+    "po.code AS po, c.quantity, c.gross_weight_kg, c.status FROM cartons c "
+    "JOIN purchase_orders po ON po.id = c.po_id WHERE c.status != 'held' AND "
+    "(c.gross_weight_kg IS NULL OR CAST(c.gross_weight_kg AS REAL) = 0 "
+    "OR CAST(c.gross_weight_kg AS REAL) > 25) ORDER BY c.code LIMIT :limit",
+    "carton-fill-by-colour | Cartons and average pieces per carton by colour | SELECT colour, "
+    "COUNT(*) AS cartons, SUM(quantity) AS pieces, "
+    "ROUND(SUM(quantity) * 1.0 / COUNT(*), 2) AS pieces_per_carton, "
+    "ROUND(SUM(CAST(gross_weight_kg AS REAL)), 3) AS gross_kg FROM cartons "
+    "WHERE status != 'held' GROUP BY colour ORDER BY colour LIMIT :limit",
 )
