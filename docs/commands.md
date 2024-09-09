@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 424
+Leaf commands: 427
 
 ## actor
 
@@ -99,6 +99,8 @@ Leaf commands: 424
   bundle wip. Permission: read.
 ## buyer
 
+- `stitchledger buyer audit-profile --key VALUE* --as-of VALUE`
+  One buyer's audit position: findings, CAPA closure, overdue load. Permission: quality.
 - `stitchledger buyer compliance --key VALUE* --as-of VALUE`
   Audit readiness for one buyer: findings, CAPA and certificates. Permission: read.
 - `stitchledger buyer create --code VALUE* --name VALUE* --country VALUE --currency VALUE --contact-email VALUE --payment-terms-days VALUE`
@@ -131,8 +133,12 @@ Leaf commands: 424
   run a calculator: --params a=1,b=2. Permission: read.
 ## capa
 
+- `stitchledger capa ageing-board --as-of VALUE`
+  Open CAPA actions aged into buckets, exposure-weighted, worst first. Permission: quality.
 - `stitchledger capa overdue --as-of VALUE`
   Every overdue CAPA action across findings, worst severity first. Permission: read.
+- `stitchledger capa repeat-findings --as-of VALUE --window-days VALUE`
+  Buyer/category pairs with recurring findings inside the window. Permission: quality.
 ## capa-action
 
 - `stitchledger capa-action create --code VALUE* --finding-id VALUE* --action VALUE* --owner VALUE --due-date VALUE* --evidence VALUE`

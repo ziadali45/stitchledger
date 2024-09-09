@@ -6,6 +6,11 @@ from stitchledger.command_types import Command
 from stitchledger.commands_common import domain_row as row
 from stitchledger.commands_common import finance, quality, query, write
 from stitchledger.domain_assurance import buyer_compliance, cash_forecast, certificate_expiry
+from stitchledger.domain_capa_analytics import (
+    buyer_audit_profile,
+    capa_ageing_board,
+    repeat_finding_board,
+)
 from stitchledger.domain_documents import buyer_concentration, shipment_documents
 from stitchledger.domain_export import export_audit_csv, export_report_csv
 from stitchledger.domain_inventory import committed_value, inventory_value
@@ -77,5 +82,23 @@ def analytics_commands() -> list[Command]:
             "purchase-order rectifying-plan",
             rectifying_plan,
             negative=("screening_heavy",),
+        ),
+        row(
+            quality,
+            "capa ageing-board",
+            capa_ageing_board,
+            negative=("critical_overdue", "overdue_present"),
+        ),
+        row(
+            quality,
+            "capa repeat-findings",
+            repeat_finding_board,
+            negative=("repeat_present", "watch"),
+        ),
+        row(
+            quality,
+            "buyer audit-profile",
+            buyer_audit_profile,
+            negative=("critical_overdue", "overdue_present"),
         ),
     ]
