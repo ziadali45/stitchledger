@@ -189,8 +189,8 @@ def test_command_reference_is_pinned_to_live_table() -> None:
     spec.loader.exec_module(module)
     rendered = module.render()
     assert (ROOT / "docs" / "commands.md").read_text(encoding="utf-8") == rendered
-    assert "Leaf commands: 424" in rendered
-    assert len(all_commands()) == 424
+    assert "Leaf commands: 427" in rendered
+    assert len(all_commands()) == 427
     names = [command.name for command in all_commands()]
     assert len(names) == len(set(names))
 
