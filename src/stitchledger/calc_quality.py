@@ -24,6 +24,7 @@ from stitchledger.store import row_int
 
 C = grouped("quality")
 
+from stitchledger.calc_capa import CAPA_CALCS  # noqa: E402
 from stitchledger.calc_quality_stats import QUALITY_STATS_CALCS  # noqa: E402
 from stitchledger.calc_switching import SWITCHING_CALCS  # noqa: E402
 
@@ -334,4 +335,4 @@ def measurement_tolerance(values: Values) -> dict[str, object]:
     }
 
 
-QUALITY_CALCS: tuple[Calc, ...] = C.calcs + QUALITY_STATS_CALCS + SWITCHING_CALCS
+QUALITY_CALCS: tuple[Calc, ...] = C.calcs + QUALITY_STATS_CALCS + SWITCHING_CALCS + CAPA_CALCS
