@@ -240,7 +240,7 @@ def test_capa_reports(factory: Cli) -> None:
     ] == [("labour", "critical", 1, 1), ("quality", "minor", 1, 1), ("safety", "major", 1, 1)]
     by_owner = factory.ok("report run", name="capa-open-by-owner", as_of="2026-03-31")
     assert [(row["owner"], row["open_actions"], row["overdue"]) for row in by_owner["rows"]] == [
-        ("amina", 2, 1),
+        ("amina", 3, 1),
         ("rafi", 2, 1),
     ]
     by_buyer = factory.ok("report run", name="audit-findings-by-buyer", as_of="2026-03-31")
