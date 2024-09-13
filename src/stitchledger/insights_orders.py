@@ -200,4 +200,23 @@ ORDERS_REPORTS: tuple[Report, ...] = reports(
     "ROUND(SUM(quantity) * 1.0 / COUNT(*), 2) AS pieces_per_carton, "
     "ROUND(SUM(CAST(gross_weight_kg AS REAL)), 3) AS gross_kg FROM cartons "
     "WHERE status != 'held' GROUP BY colour ORDER BY colour LIMIT :limit",
+    "findings-by-category-severity | Audit findings by category and severity | SELECT "
+    "category, severity, COUNT(*) AS findings, "
+    "SUM(CASE WHEN status != 'closed' THEN 1 ELSE 0 END) AS open_findings "
+    "FROM audit_findings GROUP BY category, severity "
+    "ORDER BY category, severity LIMIT :limit",
+    "capa-open-by-owner | Open CAPA actions and overdue count by owner | SELECT "
+    "COALESCE(c.owner, 'unassigned') AS owner, COUNT(*) AS open_actions, "
+    "SUM(CASE WHEN c.due_date < :as_of THEN 1 ELSE 0 END) AS overdue, "
+    "MIN(c.due_date) AS earliest_due FROM capa_actions c "
+    "WHERE c.status NOT IN ('done','verified') GROUP BY owner "
+    "ORDER BY overdue DESC, open_actions DESC, owner LIMIT :limit",
+    "audit-findings-by-buyer | Findings and open CAPA actions by buyer | SELECT "
+    "COALESCE(b.code, 'factory') AS buyer, COUNT(DISTINCT f.id) AS findings, "
+    "COUNT(DISTINCT CASE WHEN f.severity = 'critical' AND f.status != 'closed' "
+    "THEN f.id END) AS open_critical, COUNT(c.id) AS capa_actions, "
+    "SUM(CASE WHEN c.status NOT IN ('done','verified') THEN 1 ELSE 0 END) AS open_actions "
+    "FROM audit_findings f LEFT JOIN buyers b ON b.id = f.buyer_id "
+    "LEFT JOIN capa_actions c ON c.finding_id = f.id GROUP BY buyer "
+    "ORDER BY open_critical DESC, findings DESC, buyer LIMIT :limit",
 )
