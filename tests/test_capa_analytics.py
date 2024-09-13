@@ -226,3 +226,27 @@ def test_buyer_audit_profile_open_findings(factory: Cli) -> None:
     # action still carries its base exposure of 1.
     assert payload["audit_score"] == "100.00"
     assert payload["exposure"] == "1.00"
+
+
+def test_capa_reports(factory: Cli) -> None:
+    seeded_board(factory)
+    # A second action on the critical finding must not double-count it
+    # in the by-buyer report's open_critical.
+    action(factory, "CAPA-5", "FND-1", "2026-05-01", "amina")
+    by_category = factory.ok("report run", name="findings-by-category-severity", as_of="2026-03-31")
+    assert [
+        (row["category"], row["severity"], row["findings"], row["open_findings"])
+        for row in by_category["rows"]
+    ] == [("labour", "critical", 1, 1), ("quality", "minor", 1, 1), ("safety", "major", 1, 1)]
+    by_owner = factory.ok("report run", name="capa-open-by-owner", as_of="2026-03-31")
+    assert [(row["owner"], row["open_actions"], row["overdue"]) for row in by_owner["rows"]] == [
+        ("amina", 2, 1),
+        ("rafi", 2, 1),
+    ]
+    by_buyer = factory.ok("report run", name="audit-findings-by-buyer", as_of="2026-03-31")
+    (row,) = by_buyer["rows"]
+    assert row["buyer"] == "B-01"
+    assert row["findings"] == 3
+    assert row["open_critical"] == 1
+    assert row["capa_actions"] == 5
+    assert row["open_actions"] == 5
