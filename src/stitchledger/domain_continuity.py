@@ -18,7 +18,6 @@ from datetime import date
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.errors import refused
 from stitchledger.store import Session, row_decimal
 
 EXACT_ROLL_LIMIT = 24
@@ -98,9 +97,9 @@ def roll_end_plan(
     session: Session, *, fabric_code: str, colour: str, shade_lot: str, required_m: str
 ) -> dict[str, object]:
     """Whole rolls from one shade lot covering a lay, least remnant left."""
+    # decimal_range with a zero floor refuses zero itself (exit 2):
+    # a lay of no metres is unusable input, not a shortfall answer.
     required = v.decimal_range(required_m, "required_m", "0", "1000000")
-    if required <= 0:
-        raise refused("bad_requirement", "required_m must be positive")
     rows = session.fetchall(
         "SELECT fr.code,"
         " CAST(fr.inspected_m AS REAL) - COALESCE(SUM(CASE WHEN r.status IN ('held','issued')"
