@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 427
+Leaf commands: 430
 
 ## actor
 
@@ -263,6 +263,12 @@ Leaf commands: 427
   Fabric rolls and value by receipt-age bucket. Permission: read.
 - `stitchledger fabric inventory-value `
   Fabric, trim and remnant stock valued at declared cost. Permission: read.
+- `stitchledger fabric relaxation-board --as-of VALUE --relaxation-days VALUE`
+  Received rolls still inside their relaxation window before cutting. Permission: fabric.
+- `stitchledger fabric reservation-continuity --min-dominant-bp VALUE`
+  Held reservations per order: does one shade lot dominate?. Permission: fabric.
+- `stitchledger fabric roll-end-plan --fabric-code VALUE* --colour VALUE* --shade-lot VALUE* --required-m VALUE*`
+  Whole rolls from one shade lot covering a lay, least remnant left. Permission: fabric.
 - `stitchledger fabric shade-plan --fabric-code VALUE* --colour VALUE* --required-m VALUE* --allow-mixed-shade`
   Plan roll coverage for a fabric requirement, shade lot by lot. Permission: read.
 - `stitchledger fabric shade-risk --as-of VALUE --required-m VALUE`
