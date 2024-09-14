@@ -26,6 +26,11 @@ from stitchledger.domain_compliance import (
     composition_label,
     verify_capa,
 )
+from stitchledger.domain_continuity import (
+    relaxation_board,
+    reservation_continuity_board,
+    roll_end_plan,
+)
 from stitchledger.domain_cutting import bundle_tickets, cut_shortage, lay_check, start_cutting
 from stitchledger.domain_finishing import (
     carton_ratio_plan,
@@ -182,5 +187,20 @@ def ops_commands() -> list[Command]:
             shade_risk,
             (AS_OF, opt("required_m", "1236")),
             negative=("risk_present",),
+        ),
+        row(fabric, "fabric roll-end-plan", roll_end_plan, negative=("shortfall",), mutation=False),
+        row(
+            fabric,
+            "fabric reservation-continuity",
+            reservation_continuity_board,
+            negative=("multi_lot_present",),
+            mutation=False,
+        ),
+        row(
+            fabric,
+            "fabric relaxation-board",
+            relaxation_board,
+            negative=("relaxing_present",),
+            mutation=False,
         ),
     ]
