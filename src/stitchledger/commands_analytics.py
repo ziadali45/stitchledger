@@ -4,12 +4,17 @@ from __future__ import annotations
 
 from stitchledger.command_types import Command
 from stitchledger.commands_common import domain_row as row
-from stitchledger.commands_common import finance, quality, query, write
+from stitchledger.commands_common import finance, production, quality, query, write
 from stitchledger.domain_assurance import buyer_compliance, cash_forecast, certificate_expiry
 from stitchledger.domain_capa_analytics import (
     buyer_audit_profile,
     capa_ageing_board,
     repeat_finding_board,
+)
+from stitchledger.domain_coverage import (
+    absence_risk_board,
+    cross_training_plan,
+    skill_coverage_board,
 )
 from stitchledger.domain_documents import buyer_concentration, shipment_documents
 from stitchledger.domain_export import export_audit_csv, export_report_csv
@@ -40,6 +45,27 @@ def analytics_commands() -> list[Command]:
         row(query, "sewing-line output", line_output, negative=("defects_over_limit",)),
         row(query, "sewing-line roster", operator_roster, unless="staffed"),
         row(query, "sewing-line cover-plan", cover_plan, negative=("line_down",)),
+        row(
+            production,
+            "people skill-coverage",
+            skill_coverage_board,
+            negative=("single_point_present", "thin_coverage"),
+            mutation=False,
+        ),
+        row(
+            production,
+            "people cross-training",
+            cross_training_plan,
+            negative=("roster_cannot_fill", "training_needed"),
+            mutation=False,
+        ),
+        row(
+            production,
+            "people absence-risk",
+            absence_risk_board,
+            negative=("absence_risk_present", "watch"),
+            mutation=False,
+        ),
         row(
             write,
             "report export",
