@@ -219,4 +219,26 @@ ORDERS_REPORTS: tuple[Report, ...] = reports(
     "FROM audit_findings f LEFT JOIN buyers b ON b.id = f.buyer_id "
     "LEFT JOIN capa_actions c ON c.finding_id = f.id GROUP BY buyer "
     "ORDER BY open_critical DESC, findings DESC, buyer LIMIT :limit",
+    "free-metres-by-lot | Inspected, held and free metres by shade lot | SELECT "
+    "fr.fabric_code, fr.colour, fr.shade_lot, COUNT(*) AS rolls, "
+    "ROUND(SUM(CAST(fr.inspected_m AS REAL)), 3) AS inspected_m, "
+    "ROUND(COALESCE(SUM(held.metres), 0), 3) AS held_m, "
+    "ROUND(SUM(CAST(fr.inspected_m AS REAL)) - COALESCE(SUM(held.metres), 0), 3) AS free_m "
+    "FROM fabric_rolls fr LEFT JOIN (SELECT roll_id, SUM(CAST(metres AS REAL)) AS metres "
+    "FROM reservations WHERE status IN ('held','issued') GROUP BY roll_id) held "
+    "ON held.roll_id = fr.id WHERE fr.status IN ('inspected','reserved') "
+    "GROUP BY fr.fabric_code, fr.colour, fr.shade_lot "
+    "ORDER BY fr.fabric_code, fr.colour, fr.shade_lot LIMIT :limit",
+    "held-metres-by-order-lot | Held reservation metres by order and shade lot | SELECT "
+    "po.code AS po, fr.shade_lot, COUNT(*) AS reservations, "
+    "ROUND(SUM(CAST(r.metres AS REAL)), 3) AS held_m FROM reservations r "
+    "JOIN purchase_orders po ON po.id = r.po_id "
+    "JOIN fabric_rolls fr ON fr.id = r.roll_id WHERE r.status = 'held' "
+    "GROUP BY po.id, fr.shade_lot ORDER BY po.code, held_m DESC LIMIT :limit",
+    "rolls-received-recently | Rolls received in the last seven days by fabric | SELECT "
+    "fabric_code, colour, COUNT(*) AS rolls, "
+    "ROUND(SUM(CAST(length_m AS REAL)), 3) AS metres, MAX(received_date) AS latest_received "
+    "FROM fabric_rolls WHERE received_date > date(:as_of, '-7 days') "
+    "AND received_date <= :as_of GROUP BY fabric_code, colour "
+    "ORDER BY fabric_code, colour LIMIT :limit",
 )
