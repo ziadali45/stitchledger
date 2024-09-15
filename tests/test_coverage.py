@@ -1,0 +1,187 @@
+"""Skill coverage, cross-training and absence-risk outcomes."""
+
+from __future__ import annotations
+
+import pytest
+from tests.conftest import Cli
+
+
+def certify(
+    factory: Cli,
+    code: str,
+    operator: str,
+    skill: str,
+    level: str = "basic",
+    expiry: str = "2027-01-01",
+    issued: str = "2026-01-01",
+) -> None:
+    factory.create(
+        "operator-certification",
+        code=code,
+        operator_code=operator,
+        skill=skill,
+        level=level,
+        issued_date=issued,
+        expiry_date=expiry,
+    )
+
+
+def operator(factory: Cli, code: str, grade: str) -> dict:
+    return factory.create(
+        "line-operator",
+        line_id="L-1",
+        operator_code=code,
+        name=f"Operator {code}",
+        skill_grade=grade,
+    )
+
+
+def seeded_coverage(factory: Cli) -> None:
+    certify(factory, "CERT-1", "OP-1", "sewing", "advanced")
+    certify(factory, "CERT-2", "OP-2", "sewing")
+    certify(factory, "CERT-3", "OP-3", "sewing", "intermediate")
+    certify(factory, "CERT-4", "OP-4", "overlock", "advanced", expiry="2026-05-01")
+    certify(factory, "CERT-5", "OP-5", "flatlock")
+    certify(factory, "CERT-6", "OP-6", "flatlock")
+    # Expired and revoked certificates are not depth.
+    certify(factory, "CERT-7", "OP-7", "quality", expiry="2026-01-01", issued="2025-01-01")
+    certify(factory, "CERT-8", "OP-8", "cutting")
+    factory.ok("operator-certification transition", key="CERT-8", to="revoked")
+
+
+def test_skill_coverage_board(factory: Cli) -> None:
+    seeded_coverage(factory)
+    payload = factory.negative("people skill-coverage", as_of="2026-03-31")
+    assert payload["verdict"] == "single_point_present"
+    assert payload["skills"] == 6
+    assert payload["single_point_skills"] == ["overlock", "quality", "cutting", "pressing"]
+    assert payload["thin_skills"] == ["flatlock"]
+    assert payload["expiring_soon"] == 1
+    by_skill = {row["skill"]: row for row in payload["rows"]}
+    assert by_skill["sewing"]["operators"] == 3
+    assert by_skill["sewing"]["advanced"] == 1
+    assert by_skill["sewing"]["state"] == "covered"
+    assert by_skill["overlock"]["operators"] == 1
+    assert by_skill["overlock"]["expiring_soon"] == 1
+    assert by_skill["quality"]["operators"] == 0
+    assert by_skill["cutting"]["operators"] == 0
+    assert by_skill["flatlock"]["state"] == "thin"
+    # Worst depth first.
+    assert payload["rows"][0]["operators"] == 0
+    assert payload["rows"][-1]["skill"] == "sewing"
+
+
+def test_skill_coverage_all_covered(factory: Cli) -> None:
+    skills = ("sewing", "overlock", "flatlock", "quality", "cutting", "pressing")
+    for index, skill in enumerate(skills):
+        for bench in range(3):
+            certify(factory, f"CERT-{index}-{bench}", f"OP-{index}-{bench}", skill)
+    payload = factory.ok("people skill-coverage", as_of="2026-03-31")
+    assert payload["verdict"] == "covered"
+    assert payload["single_point_skills"] == []
+    assert payload["thin_skills"] == []
+
+
+def test_cross_training_plan_names_candidates(factory: Cli) -> None:
+    operator(factory, "OP-A", "A")
+    operator(factory, "OP-B", "B")
+    operator(factory, "OP-C", "C")
+    certify(factory, "CERT-1", "OP-A", "sewing", "advanced")
+    payload = factory.negative("people cross-training", as_of="2026-03-31", target_per_skill=2)
+    assert payload["verdict"] == "training_needed"
+    assert payload["skills_below_target"] == 6
+    # Sewing deficit 1; five other skills deficit 2 each: total 11.
+    assert payload["total_deficit"] == 11
+    assert payload["unfillable"] == 0
+    by_skill = {row["skill"]: row for row in payload["rows"]}
+    # OP-A already certified sewing; OP-C is grade C, not a candidate.
+    assert by_skill["sewing"]["candidates"] == ["OP-B"]
+    assert by_skill["cutting"]["candidates"] == ["OP-A", "OP-B"]
+    assert payload["rows"][0]["deficit"] == 2
+    assert payload["rows"][-1]["skill"] == "sewing"
+
+
+def test_cross_training_roster_cannot_fill(factory: Cli) -> None:
+    payload = factory.negative("people cross-training", as_of="2026-03-31")
+    assert payload["verdict"] == "roster_cannot_fill"
+    assert payload["target_per_skill"] == 3
+    assert payload["total_deficit"] == 18
+    assert payload["unfillable"] == 18
+
+
+def test_cross_training_depth_met(factory: Cli) -> None:
+    skills = ("sewing", "overlock", "flatlock", "quality", "cutting", "pressing")
+    for index, skill in enumerate(skills):
+        certify(factory, f"CERT-{index}", f"OP-{index}", skill)
+    payload = factory.ok("people cross-training", as_of="2026-03-31", target_per_skill=1)
+    assert payload["verdict"] == "depth_met"
+    assert payload["rows"] == []
+    assert payload["total_deficit"] == 0
+
+
+def entry(factory: Cli, entry_date: str, present: int, produced: int = 500) -> None:
+    factory.create(
+        "production-entry",
+        line_id="L-1",
+        po_id="PO-1",
+        entry_date=entry_date,
+        hour=9,
+        produced=produced,
+        operators_present=present,
+    )
+
+
+def test_absence_risk_high(factory: Cli) -> None:
+    row = operator(factory, "OP-X", "B")
+    factory.ok("line-operator transition", key=str(row["id"]), to="absent")
+    entry(factory, "2026-03-30", 20)
+    entry(factory, "2026-03-31", 20)
+    payload = factory.negative("people absence-risk", as_of="2026-03-31")
+    assert payload["verdict"] == "absence_risk_present"
+    assert payload["at_risk_lines"] == ["L-1"]
+    (row,) = payload["rows"]
+    assert row["staffed_operators"] == 25
+    assert row["entry_hours"] == 2
+    assert row["present_hours"] == 40
+    assert row["expected_hours"] == 50
+    assert row["attendance_rate_pct"] == "80.00"
+    assert row["absent_operators"] == 1
+    assert row["state"] == "high_absence"
+
+
+@pytest.mark.parametrize(
+    ("present", "rate", "state", "verdict"),
+    [
+        ((23, 24), "94.00", "watch", "watch"),
+        ((24, 25), "98.00", "staffed", "staffed"),
+        ((25, 25), "100.00", "staffed", "staffed"),
+    ],
+)
+def test_absence_risk_bands(
+    factory: Cli, present: tuple[int, int], rate: str, state: str, verdict: str
+) -> None:
+    entry(factory, "2026-03-30", present[0])
+    entry(factory, "2026-03-31", present[1])
+    if verdict == "watch":
+        payload = factory.negative("people absence-risk", as_of="2026-03-31")
+    else:
+        payload = factory.ok("people absence-risk", as_of="2026-03-31")
+    assert payload["verdict"] == verdict
+    (row,) = payload["rows"]
+    assert row["attendance_rate_pct"] == rate
+    assert row["state"] == state
+
+
+def test_absence_risk_no_entries_and_window(factory: Cli) -> None:
+    entry(factory, "2026-02-01", 10)
+    payload = factory.ok("people absence-risk", as_of="2026-03-31")
+    (row,) = payload["rows"]
+    # The February entry is outside the thirty-day window.
+    assert row["entry_hours"] == 0
+    assert row["state"] == "no_entries"
+    assert payload["since"] == "2026-03-01"
+    wider = factory.negative("people absence-risk", as_of="2026-03-31", window_days=90)
+    (row,) = wider["rows"]
+    assert row["entry_hours"] == 1
+    assert row["attendance_rate_pct"] == "40.00"
+    assert wider["verdict"] == "absence_risk_present"
