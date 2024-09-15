@@ -196,3 +196,26 @@ def test_relaxation_board_bad_window(factory: Cli, days: int) -> None:
     payload = factory.unusable("fabric relaxation-board", as_of="2026-03-31", relaxation_days=days)
     assert isinstance(payload, dict)
     assert payload["error"] == "out_of_range"
+
+
+def test_continuity_reports(factory: Cli) -> None:
+    make_roll(factory, "R-A", "200", shade="S1", received="2026-03-28")
+    make_roll(factory, "R-E", "100", shade="S2", received="2026-03-28")
+    factory.ok("reservation create", code="RES-1", po_id="PO-1", roll_id="R-A", metres="90")
+    factory.ok("reservation create", code="RES-2", po_id="PO-1", roll_id="R-E", metres="10")
+    free = factory.ok("report run", name="free-metres-by-lot", as_of="2026-03-31")
+    assert [
+        (row["shade_lot"], row["rolls"], row["inspected_m"], row["held_m"], row["free_m"])
+        for row in free["rows"]
+    ] == [("S1", 1, 200.0, 90.0, 110.0), ("S2", 1, 100.0, 10.0, 90.0)]
+    held = factory.ok("report run", name="held-metres-by-order-lot", as_of="2026-03-31")
+    assert [(row["po"], row["shade_lot"], row["held_m"]) for row in held["rows"]] == [
+        ("PO-1", "S1", 90.0),
+        ("PO-1", "S2", 10.0),
+    ]
+    recent = factory.ok("report run", name="rolls-received-recently", as_of="2026-03-31")
+    (row,) = recent["rows"]
+    assert row["fabric_code"] == "FAB-1"
+    assert row["rolls"] == 2
+    assert row["metres"] == 300.0
+    assert row["latest_received"] == "2026-03-28"
