@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 430
+Leaf commands: 433
 
 ## actor
 
@@ -603,6 +603,12 @@ Leaf commands: 430
   Waive an accrued penalty with a recorded reason (approver only). Permission: approve; mutation.
 ## people
 
+- `stitchledger people absence-risk --as-of VALUE --window-days VALUE`
+  Attendance rate per line from recorded operator-hours, worst first. Permission: production.
+- `stitchledger people cross-training --as-of VALUE --target-per-skill VALUE`
+  Deficit per skill against target depth, with named trainee candidates. Permission: production.
+- `stitchledger people skill-coverage --as-of VALUE`
+  Certified depth per skill; one operator is a single point of failure. Permission: production.
 - `stitchledger people skill-matrix `
   Active operators by line and skill grade with single-cover risk. Permission: read.
 - `stitchledger people training-plan --target-efficiency-bp VALUE*`
