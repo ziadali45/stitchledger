@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 436
+Leaf commands: 439
 
 ## actor
 
@@ -505,16 +505,24 @@ Leaf commands: 436
   Per-machine reliability and preventive-due board as of a date. Permission: production.
 - `stitchledger machine create --code VALUE* --name VALUE* --kind VALUE --line-id VALUE --installed-date VALUE*`
   create machine record. Permission: production; mutation.
+- `stitchledger machine downtime-pareto --period VALUE*`
+  Breakdown downtime by machine with cumulative Pareto share. Permission: production.
 - `stitchledger machine history --key VALUE*`
   Job history and lifetime totals for one machine. Permission: read.
 - `stitchledger machine list --status VALUE --search VALUE --limit VALUE --offset VALUE`
   list machine records. Permission: read.
+- `stitchledger machine replacement-candidates --as-of VALUE`
+  Machines scored for replacement: age, breakdowns, downtime, cost. Permission: production.
 - `stitchledger machine show --key VALUE*`
   show one machine record. Permission: read.
 - `stitchledger machine transition --key VALUE* --to VALUE*`
   move machine record to a new status. Permission: production; mutation.
 - `stitchledger machine update --key VALUE* --name VALUE --kind VALUE --line-id VALUE --installed-date VALUE`
   update machine record. Permission: production; mutation.
+## maintenance
+
+- `stitchledger maintenance backlog --as-of VALUE`
+  Open maintenance jobs aged from scheduled date, by kind and bucket. Permission: production.
 ## maintenance-job
 
 - `stitchledger maintenance-job complete --key VALUE* --completed-date VALUE* --downtime-minutes VALUE* --cost VALUE*`
