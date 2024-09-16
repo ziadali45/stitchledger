@@ -3,9 +3,7 @@
 from __future__ import annotations
 
 import pytest
-from tests.conftest import refused_call
-
-from stitchledger.engine import run_calc
+from tests.conftest import assert_calc_case, assert_calc_refusal, refused_call
 
 CASES = [
     (
@@ -92,9 +90,7 @@ CASES = [
 def test_new_calculator_exact_outcomes(
     name: str, params: dict[str, str], expected: dict[str, object]
 ) -> None:
-    result = run_calc(name, params)
-    for key, value in expected.items():
-        assert str(result[key]) == str(value), (name, key, result[key])
+    assert_calc_case(name, params, expected)
 
 
 @pytest.mark.parametrize(
@@ -121,9 +117,7 @@ def test_new_calculator_exact_outcomes(
     ],
 )
 def test_new_calculator_refusals(name: str, params: dict[str, str]) -> None:
-    error = refused_call(run_calc, name, params)
-    assert error.code == "out_of_range"
-    assert error.exit_code == 2
+    assert_calc_refusal(name, params, "out_of_range")
 
 
 def test_calc_decorator_derives_name_and_param_kinds() -> None:
@@ -157,7 +151,6 @@ def test_calc_decorator_derives_name_and_param_kinds() -> None:
 
 
 def test_calc_decorator_refuses_bad_param_spec() -> None:
-    from tests.conftest import refused_call
 
     from stitchledger.engine import Values, grouped
 

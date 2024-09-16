@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from stitchledger.cli import main
+from stitchledger.engine import run_calc
 from stitchledger.errors import StitchError
 from stitchledger.specs import entity
 
@@ -20,6 +21,28 @@ def refused_call(fn: Callable[..., object], *args: object, **kwargs: object) -> 
     with pytest.raises(StitchError) as caught:
         fn(*args, **kwargs)
     return caught.value
+
+
+def assert_calc_case(
+    name: str, params: dict[str, str], expected: dict[str, object], group: str | None = None
+) -> None:
+    """One calculator case: exact stated outcomes, group pinned if given.
+
+    Case tables stay in each family test file; the assertion shape
+    lives here once instead of being copied per family.
+    """
+    result = run_calc(name, params)
+    if group is not None:
+        assert result["group"] == group
+    for key, value in expected.items():
+        assert str(result[key]) == str(value), (name, key, result[key])
+
+
+def assert_calc_refusal(name: str, params: dict[str, str], code: str) -> None:
+    """One calculator refusal: typed code, exit 2, never a bare crash."""
+    error = refused_call(run_calc, name, params)
+    assert error.code == code
+    assert error.exit_code == 2
 
 
 # Seeded factory codes, stated once: create() fills any of these fields
