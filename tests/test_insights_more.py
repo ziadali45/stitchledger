@@ -31,7 +31,7 @@ def report(factory: Cli, name: str, as_of: str = "2026-03-20") -> dict:
 
 
 def test_every_new_report_runs_on_seeded_factory(factory: Cli) -> None:
-    assert_reports(factory, NEW_REPORTS, total=131)
+    assert_reports(factory, NEW_REPORTS, total=134)
 
 
 def test_reports_reflect_round2_data(factory: Cli) -> None:

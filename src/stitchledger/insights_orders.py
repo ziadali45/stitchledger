@@ -241,4 +241,22 @@ ORDERS_REPORTS: tuple[Report, ...] = reports(
     "FROM fabric_rolls WHERE received_date > date(:as_of, '-7 days') "
     "AND received_date <= :as_of GROUP BY fabric_code, colour "
     "ORDER BY fabric_code, colour LIMIT :limit",
+    "operators-by-grade-line | Active operators by line, grade and status | SELECT "
+    "l.code AS line, lo.skill_grade, lo.status, COUNT(*) AS operators, "
+    "ROUND(AVG(lo.efficiency_bp), 0) AS avg_efficiency_bp FROM line_operators lo "
+    "JOIN sewing_lines l ON l.id = lo.line_id "
+    "GROUP BY l.id, lo.skill_grade, lo.status ORDER BY l.code, lo.skill_grade, lo.status "
+    "LIMIT :limit",
+    "attendance-by-line-month | Recorded attendance and output by line and month | SELECT "
+    "l.code AS line, substr(pe.entry_date, 1, 7) AS month, COUNT(*) AS entry_hours, "
+    "ROUND(AVG(pe.operators_present), 2) AS avg_present, l.operators AS staffed, "
+    "SUM(pe.produced) AS produced, SUM(pe.defects) AS defects "
+    "FROM production_entries pe JOIN sewing_lines l ON l.id = pe.line_id "
+    "GROUP BY l.id, month ORDER BY month DESC, l.code LIMIT :limit",
+    "skill-coverage-by-skill | Certified operators and expiry horizon by skill | SELECT "
+    "skill, COUNT(DISTINCT operator_code) AS operators, "
+    "COUNT(DISTINCT CASE WHEN level = 'advanced' THEN operator_code END) AS advanced, "
+    "SUM(CASE WHEN expiry_date <= date(:as_of, '+90 days') THEN 1 ELSE 0 END) AS expiring_soon "
+    "FROM operator_certifications WHERE status = 'active' AND expiry_date >= :as_of "
+    "GROUP BY skill ORDER BY operators, skill LIMIT :limit",
 )
