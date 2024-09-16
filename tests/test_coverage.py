@@ -185,3 +185,29 @@ def test_absence_risk_no_entries_and_window(factory: Cli) -> None:
     assert row["entry_hours"] == 1
     assert row["attendance_rate_pct"] == "40.00"
     assert wider["verdict"] == "absence_risk_present"
+
+
+def test_coverage_reports(factory: Cli) -> None:
+    seeded_coverage(factory)
+    operator(factory, "OP-A", "A")
+    operator(factory, "OP-B", "B")
+    entry(factory, "2026-03-30", 20, produced=500)
+    entry(factory, "2026-03-31", 24, produced=600)
+    by_grade = factory.ok("report run", name="operators-by-grade-line", as_of="2026-03-31")
+    assert [
+        (row["line"], row["skill_grade"], row["status"], row["operators"])
+        for row in by_grade["rows"]
+    ] == [("L-1", "A", "active", 1), ("L-1", "B", "active", 1)]
+    attendance = factory.ok("report run", name="attendance-by-line-month", as_of="2026-03-31")
+    (row,) = attendance["rows"]
+    assert row["line"] == "L-1"
+    assert row["month"] == "2026-03"
+    assert row["entry_hours"] == 2
+    assert row["avg_present"] == 22.0
+    assert row["staffed"] == 25
+    assert row["produced"] == 1100
+    coverage = factory.ok("report run", name="skill-coverage-by-skill", as_of="2026-03-31")
+    assert [
+        (row["skill"], row["operators"], row["advanced"], row["expiring_soon"])
+        for row in coverage["rows"]
+    ] == [("overlock", 1, 1, 1), ("flatlock", 2, 0, 0), ("sewing", 3, 1, 0)]
