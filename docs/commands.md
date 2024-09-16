@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 433
+Leaf commands: 436
 
 ## actor
 
@@ -257,6 +257,10 @@ Leaf commands: 433
 
 - `stitchledger energy board --period VALUE*`
   Consumption and cost by utility kind for one month. Permission: production.
+- `stitchledger energy meter-freshness --as-of VALUE --stale-days VALUE`
+  Active meters by days since last reading; never-read is stale. Permission: production.
+- `stitchledger energy peak-demand --period VALUE*`
+  Largest reading interval per meter against its period average. Permission: production.
 ## fabric
 
 - `stitchledger fabric ageing --as-of VALUE`
@@ -1003,6 +1007,8 @@ Leaf commands: 433
 
 - `stitchledger wash board `
   Wash load by process with pass rate on completed batches. Permission: read.
+- `stitchledger wash process-board `
+  Liquor, chemical and shrinkage load per wash recipe. Permission: production.
 - `stitchledger wash shrinkage `
   Measured shrinkage against target by recipe on completed batches. Permission: read.
 ## wash-batch

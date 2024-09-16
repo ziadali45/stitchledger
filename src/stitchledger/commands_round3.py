@@ -25,6 +25,11 @@ from stitchledger.domain_scheduling import (
     schedule_board,
 )
 from stitchledger.domain_stock_ageing import fabric_ageing, remnant_plan, trim_cover
+from stitchledger.domain_utilities import (
+    meter_freshness_board,
+    peak_demand_board,
+    wash_process_board,
+)
 from stitchledger.domain_washing import (
     complete_wash,
     fail_wash,
@@ -73,6 +78,13 @@ def washing_commands() -> list[Command]:
         row(query, "wash-recipe cost", recipe_cost),
         row(query, "wash board", wash_board, unless="clear"),
         row(query, "wash shrinkage", shrinkage_trend, unless="within"),
+        row(
+            production,
+            "wash process-board",
+            wash_process_board,
+            negative=("shrinkage_over_target",),
+            mutation=False,
+        ),
     ]
 
 
@@ -106,6 +118,20 @@ def energy_commands() -> list[Command]:
     return [
         row(production, "energy board", energy_board, unless="recorded", mutation=False),
         row(query, "utility-meter history", meter_history, unless="recorded"),
+        row(
+            production,
+            "energy peak-demand",
+            peak_demand_board,
+            negative=("peak_spike_present",),
+            mutation=False,
+        ),
+        row(
+            production,
+            "energy meter-freshness",
+            meter_freshness_board,
+            negative=("stale_meter_present",),
+            mutation=False,
+        ),
     ]
 
 
