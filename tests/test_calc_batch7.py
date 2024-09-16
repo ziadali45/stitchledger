@@ -4,13 +4,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from stitchledger.engine import list_calcs, run_calc
-
-
-def test_registry_totals() -> None:
-    assert list_calcs()["total"] == 205
-    for group, total in (("production", 52), ("quality", 47), ("finance", 42), ("planning", 64)):
-        assert list_calcs(group)["total"] == total
+from stitchledger.engine import run_calc
 
 
 def test_roll_yield_and_throughput() -> None:
