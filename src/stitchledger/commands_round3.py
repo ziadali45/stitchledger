@@ -17,6 +17,11 @@ from stitchledger.domain_labels import (
     void_batch,
 )
 from stitchledger.domain_maintenance import complete_job, machine_board, machine_history
+from stitchledger.domain_reliability import (
+    downtime_pareto_board,
+    maintenance_backlog_board,
+    replacement_candidates,
+)
 from stitchledger.domain_scheduling import (
     advance_booking,
     consolidation_plan,
@@ -111,6 +116,27 @@ def maintenance_commands() -> list[Command]:
         row(production, "maintenance-job complete", complete_job),
         row(production, "machine board", machine_board, unless="covered", mutation=False),
         row(query, "machine history", machine_history, unless="recorded"),
+        row(
+            production,
+            "machine downtime-pareto",
+            downtime_pareto_board,
+            negative=("concentrated_downtime",),
+            mutation=False,
+        ),
+        row(
+            production,
+            "maintenance backlog",
+            maintenance_backlog_board,
+            negative=("backlog_stale", "overdue_present"),
+            mutation=False,
+        ),
+        row(
+            production,
+            "machine replacement-candidates",
+            replacement_candidates,
+            negative=("replacement_due", "watch_present"),
+            mutation=False,
+        ),
     ]
 
 
