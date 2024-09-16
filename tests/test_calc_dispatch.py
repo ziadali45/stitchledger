@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import pytest
-from tests.conftest import refused_call
+from tests.conftest import assert_calc_case, refused_call
 
 from stitchledger.engine import run_calc
 
@@ -171,10 +171,7 @@ CASES = [
 def test_dispatch_calculator_exact_outcomes(
     name: str, params: dict[str, str], expected: dict[str, object]
 ) -> None:
-    result = run_calc(name, params)
-    assert result["group"] == "planning"
-    for key, value in expected.items():
-        assert str(result[key]) == str(value), (name, key, result[key])
+    assert_calc_case(name, params, expected, "planning")
 
 
 REFUSALS = [
