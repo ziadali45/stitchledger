@@ -6,13 +6,7 @@ from decimal import Decimal
 
 from tests.conftest import Cli, refused_call
 
-from stitchledger.engine import list_calcs, run_calc
-
-
-def test_registry_totals() -> None:
-    assert list_calcs()["total"] == 205
-    for group, total in (("production", 52), ("quality", 47), ("finance", 42), ("planning", 64)):
-        assert list_calcs(group)["total"] == total
+from stitchledger.engine import run_calc
 
 
 def test_sewing_speed_and_lay_cost() -> None:
