@@ -3,9 +3,7 @@
 from __future__ import annotations
 
 import pytest
-from tests.conftest import refused_call
-
-from stitchledger.engine import run_calc
+from tests.conftest import assert_calc_case, assert_calc_refusal
 
 CASES = [
     (
@@ -128,10 +126,7 @@ CASES = [
 def test_continuity_calculator_exact_outcomes(
     name: str, params: dict[str, str], expected: dict[str, object]
 ) -> None:
-    result = run_calc(name, params)
-    assert result["group"] == "planning"
-    for key, value in expected.items():
-        assert str(result[key]) == str(value), (name, key, result[key])
+    assert_calc_case(name, params, expected, "planning")
 
 
 REFUSALS = [
@@ -147,6 +142,4 @@ REFUSALS = [
 
 @pytest.mark.parametrize(("name", "params", "code"), REFUSALS)
 def test_continuity_calculator_refusals(name: str, params: dict[str, str], code: str) -> None:
-    error = refused_call(run_calc, name, params)
-    assert error.code == code
-    assert error.exit_code == 2
+    assert_calc_refusal(name, params, code)
