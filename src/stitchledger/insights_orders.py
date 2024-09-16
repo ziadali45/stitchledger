@@ -259,4 +259,29 @@ ORDERS_REPORTS: tuple[Report, ...] = reports(
     "SUM(CASE WHEN expiry_date <= date(:as_of, '+90 days') THEN 1 ELSE 0 END) AS expiring_soon "
     "FROM operator_certifications WHERE status = 'active' AND expiry_date >= :as_of "
     "GROUP BY skill ORDER BY operators, skill LIMIT :limit",
+    "peak-interval-by-meter-month | Largest consumption interval by meter and month | SELECT "
+    "m.code AS meter, m.kind, substr(r.reading_date, 1, 7) AS month, COUNT(*) AS readings, "
+    "ROUND(SUM(CAST(r.consumption AS REAL)), 3) AS consumption, "
+    "ROUND(MAX(CAST(r.consumption AS REAL)), 3) AS peak_interval, "
+    "SUM(r.cost_cents) AS cost_cents FROM meter_readings r "
+    "JOIN utility_meters m ON m.id = r.meter_id "
+    "WHERE r.status = 'recorded' AND CAST(r.consumption AS REAL) > 0 "
+    "GROUP BY m.id, month ORDER BY month DESC, peak_interval DESC LIMIT :limit",
+    "wash-chemical-by-recipe | Liquor and chemical load by wash recipe | SELECT "
+    "wr.code AS recipe, wr.process, COUNT(wb.id) AS batches, "
+    "ROUND(SUM(CAST(wb.garment_weight_kg AS REAL)), 3) AS garment_kg, "
+    "ROUND(SUM(CAST(wb.garment_weight_kg AS REAL) * CAST(wr.liquor_ratio AS REAL)), 3) "
+    "AS liquor_litres, "
+    "ROUND(SUM(CAST(wb.garment_weight_kg AS REAL) * CAST(wr.liquor_ratio AS REAL) "
+    "* CAST(wr.dose_g_per_litre AS REAL)) / 1000, 3) AS chemical_kg "
+    "FROM wash_batches wb JOIN wash_recipes wr ON wr.id = wb.recipe_id "
+    "WHERE wb.status IN ('done','failed') GROUP BY wr.id "
+    "ORDER BY chemical_kg DESC, wr.code LIMIT :limit",
+    "wash-shrinkage-by-recipe | Average shrinkage against target by wash recipe | SELECT "
+    "wr.code AS recipe, wr.target_shrinkage_bp, COUNT(wb.id) AS done_batches, "
+    "ROUND(AVG(wb.shrinkage_bp), 0) AS avg_shrinkage_bp, "
+    "ROUND(AVG(wb.shrinkage_bp) - wr.target_shrinkage_bp, 0) AS drift_bp, "
+    "SUM(CASE WHEN wb.result = 'fail' THEN 1 ELSE 0 END) AS failed_results "
+    "FROM wash_batches wb JOIN wash_recipes wr ON wr.id = wb.recipe_id "
+    "WHERE wb.status = 'done' GROUP BY wr.id ORDER BY drift_bp DESC, wr.code LIMIT :limit",
 )
