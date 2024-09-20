@@ -284,4 +284,30 @@ ORDERS_REPORTS: tuple[Report, ...] = reports(
     "SUM(CASE WHEN wb.result = 'fail' THEN 1 ELSE 0 END) AS failed_results "
     "FROM wash_batches wb JOIN wash_recipes wr ON wr.id = wb.recipe_id "
     "WHERE wb.status = 'done' GROUP BY wr.id ORDER BY drift_bp DESC, wr.code LIMIT :limit",
+    "downtime-by-machine-month | Breakdown downtime by machine and month | SELECT "
+    "m.code AS machine, m.kind, substr(j.completed_date, 1, 7) AS month, "
+    "COUNT(j.id) AS breakdowns, SUM(j.downtime_minutes) AS downtime_minutes, "
+    "ROUND(SUM(j.downtime_minutes) / 60.0, 2) AS downtime_hours, "
+    "SUM(j.cost_cents) AS cost_cents FROM maintenance_jobs j "
+    "JOIN machines m ON m.id = j.machine_id "
+    "WHERE j.status = 'done' AND j.kind = 'breakdown' "
+    "GROUP BY m.id, month ORDER BY month DESC, downtime_minutes DESC, m.code LIMIT :limit",
+    "maintenance-backlog-by-kind | Open maintenance backlog ageing by job kind | SELECT "
+    "kind, COUNT(*) AS open_jobs, "
+    "SUM(CASE WHEN scheduled_date < :as_of THEN 1 ELSE 0 END) AS overdue_jobs, "
+    "MIN(scheduled_date) AS oldest_scheduled, "
+    "ROUND(AVG(julianday(:as_of) - julianday(scheduled_date)), 1) AS avg_age_days "
+    "FROM maintenance_jobs WHERE status IN ('scheduled','in_progress') "
+    "GROUP BY kind ORDER BY kind LIMIT :limit",
+    "machines-by-age-band | Active machines by installed-age band | SELECT "
+    "CASE WHEN (julianday(:as_of) - julianday(installed_date)) / 365.25 < 2 "
+    "THEN 'under_2_years' "
+    "WHEN (julianday(:as_of) - julianday(installed_date)) / 365.25 < 5 "
+    "THEN '2_to_5_years' "
+    "WHEN (julianday(:as_of) - julianday(installed_date)) / 365.25 < 10 "
+    "THEN '5_to_10_years' ELSE '10_plus_years' END AS age_band, "
+    "COUNT(*) AS machines, MIN(installed_date) AS oldest_installed, "
+    "MAX(installed_date) AS newest_installed FROM machines WHERE status = 'active' "
+    "GROUP BY age_band "
+    "ORDER BY MIN(julianday(:as_of) - julianday(installed_date)) LIMIT :limit",
 )
