@@ -26,7 +26,9 @@ def vendor_scorecard_board(session: Session, *, as_of: date) -> dict[str, object
     accounted pieces, delivery thirty points less ten per overdue
     open order, and completion twenty points scaled by the accounted
     share of pieces whose due date has arrived. Work not yet due
-    cannot lower the completion component.
+    cannot lower the completion component, and a vendor with no
+    accounted pieces earns half the quality points: unproven is not
+    the same as flawless.
     """
     day = as_of.isoformat()
     rows = session.fetchall(
@@ -54,7 +56,7 @@ def vendor_scorecard_board(session: Session, *, as_of: date) -> dict[str, object
         overdue = row_int(row, "overdue_orders")
         due_sent = row_int(row, "due_sent")
         due_accounted = row_int(row, "due_accounted")
-        quality = Decimal(50) * (Decimal(received) / accounted) if accounted else Decimal(50)
+        quality = Decimal(50) * (Decimal(received) / accounted) if accounted else Decimal(25)
         delivery = Decimal(max(30 - 10 * overdue, 0))
         completion = Decimal(20) * Decimal(due_accounted) / due_sent if due_sent else Decimal(20)
         components = {
