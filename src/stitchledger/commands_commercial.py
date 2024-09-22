@@ -16,6 +16,11 @@ from stitchledger.domain_incentives import (
     scheme_simulation,
 )
 from stitchledger.domain_margin import buyer_profitability, margin_bridge, order_margin
+from stitchledger.domain_outsourcing import (
+    process_yield_board,
+    subcontract_exposure_board,
+    vendor_scorecard_board,
+)
 from stitchledger.domain_penalty import (
     accrue_penalties,
     penalty_exposure,
@@ -131,6 +136,27 @@ def subcontract_commands() -> list[Command]:
         row(write, "subcontract-order receive", receive_subcontract),
         row(write, "subcontract-order close", close_subcontract),
         row(query, "subcontract board", subcontract_board, unless="on_track", mutation=False),
+        row(
+            finance,
+            "subcontract vendor-scorecard",
+            vendor_scorecard_board,
+            negative=("probation_present",),
+            mutation=False,
+        ),
+        row(
+            finance,
+            "subcontract exposure",
+            subcontract_exposure_board,
+            negative=("overdue_exposure", "concentrated_exposure"),
+            mutation=False,
+        ),
+        row(
+            finance,
+            "subcontract process-yield",
+            process_yield_board,
+            negative=("high_reject_present",),
+            mutation=False,
+        ),
     ]
 
 

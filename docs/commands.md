@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 439
+Leaf commands: 442
 
 ## actor
 
@@ -949,6 +949,12 @@ Leaf commands: 439
 
 - `stitchledger subcontract board --as-of VALUE`
   Open subcontract orders with outstanding pieces and payables. Permission: read.
+- `stitchledger subcontract exposure --as-of VALUE`
+  Open pieces and value at risk by vendor, with concentration. Permission: finance.
+- `stitchledger subcontract process-yield --period VALUE* --reject-handling-cents-per-piece VALUE`
+  Yield and effective cost per accepted piece by process. Permission: finance.
+- `stitchledger subcontract vendor-scorecard --as-of VALUE`
+  Per-vendor score from quality, delivery and due completion. Permission: finance.
 ## subcontract-order
 
 - `stitchledger subcontract-order close --key VALUE*`
