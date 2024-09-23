@@ -168,3 +168,51 @@ def test_process_yield_effective_cost(factory: Cli) -> None:
     assert washing["effective_cents_per_accepted"] == "50.20"
     refused = factory.unusable("subcontract", "process-yield", "--period", "2026-13")
     assert refused["error"] == "bad_period"
+
+
+def test_outsourcing_reports(factory: Cli) -> None:
+    order(factory, "SUB-GOOD", "GoodCo", "printing", 500, "0.80")
+    receive(factory, "SUB-GOOD", 490, 10)
+    order(factory, "SUB-BAD", "BadCo", "embroidery", 500, "1.00", due="2026-03-10")
+    receive(factory, "SUB-BAD", 300, 100)
+    order(
+        factory,
+        "SUB-BAD-FEB",
+        "BadCo",
+        "embroidery",
+        200,
+        "1.20",
+        sent="2026-02-01",
+        due="2026-02-15",
+    )
+    receive(factory, "SUB-BAD-FEB", 180, 20)
+    yields = factory.ok("report run", name="subcontract-yield-by-vendor-month", as_of="2026-03-31")
+    assert [
+        (row["vendor"], row["month"], row["yield_pct"], row["reject_rate_pct"])
+        for row in yields["rows"]
+    ] == [
+        ("BadCo", "2026-03", 60.0, 25.0),
+        ("GoodCo", "2026-03", 98.0, 2.0),
+        ("BadCo", "2026-02", 90.0, 10.0),
+    ]
+    overdue = factory.ok("report run", name="subcontract-overdue-by-vendor", as_of="2026-03-31")
+    (row,) = overdue["rows"]
+    assert row["vendor"] == "BadCo"
+    assert row["overdue_orders"] == 1
+    assert row["overdue_outstanding"] == 100
+    assert row["outstanding_value_cents"] == 10000
+    assert row["oldest_due"] == "2026-03-10"
+    assert row["max_days_late"] == 21
+    rates = factory.ok("report run", name="subcontract-process-rate-book", as_of="2026-03-31")
+    embroidery, printing = rates["rows"]
+    assert embroidery["process"] == "embroidery"
+    assert embroidery["vendors"] == 1
+    assert embroidery["orders"] == 2
+    assert embroidery["sent"] == 700
+    assert embroidery["min_rate_cents"] == 100
+    assert embroidery["max_rate_cents"] == 120
+    # Sent-weighted: (500 x 100 + 200 x 120) / 700 = 105.71c.
+    assert embroidery["sent_weighted_rate_cents"] == 105.71
+    assert embroidery["payable_cents"] == 51600
+    assert printing["sent_weighted_rate_cents"] == 80.0
+    assert printing["payable_cents"] == 39200
