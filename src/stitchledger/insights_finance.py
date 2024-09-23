@@ -179,4 +179,29 @@ FINANCE_REPORTS: tuple[Report, ...] = reports(
     "buyer, pa.status, COUNT(*) AS accruals, SUM(pa.amount_cents) AS amount_cents FROM "
     "penalty_accruals pa JOIN purchase_orders po ON po.id = pa.po_id JOIN buyers b ON "
     "b.id = po.buyer_id GROUP BY b.code, pa.status ORDER BY b.code, pa.status LIMIT :limit",
+    "subcontract-yield-by-vendor-month | Subcontract yield and reject rate by vendor and "
+    "sent month | SELECT vendor, substr(sent_date, 1, 7) AS month, COUNT(*) AS orders, "
+    "SUM(quantity) AS sent, SUM(received_qty) AS received, SUM(rejected_qty) AS rejected, "
+    "ROUND(SUM(received_qty) * 100.0 / SUM(quantity), 2) AS yield_pct, "
+    "ROUND(SUM(rejected_qty) * 100.0 / NULLIF(SUM(received_qty) + SUM(rejected_qty), 0), 2) "
+    "AS reject_rate_pct, SUM(received_qty * rate_cents_per_piece) AS payable_cents "
+    "FROM subcontract_orders WHERE status != 'cancelled' GROUP BY vendor, month "
+    "ORDER BY month DESC, vendor LIMIT :limit",
+    "subcontract-overdue-by-vendor | Overdue open subcontract pieces and value by vendor | "
+    "SELECT vendor, COUNT(*) AS overdue_orders, "
+    "SUM(quantity - received_qty - rejected_qty) AS overdue_outstanding, "
+    "SUM((quantity - received_qty - rejected_qty) * rate_cents_per_piece) "
+    "AS outstanding_value_cents, MIN(due_date) AS oldest_due, "
+    "CAST(julianday(:as_of) - julianday(MIN(due_date)) AS INTEGER) AS max_days_late "
+    "FROM subcontract_orders WHERE status IN ('sent','partially_received') "
+    "AND due_date < :as_of GROUP BY vendor "
+    "ORDER BY overdue_outstanding DESC, vendor LIMIT :limit",
+    "subcontract-process-rate-book | Contracted subcontract rate spread by process | "
+    "SELECT process, COUNT(DISTINCT vendor) AS vendors, COUNT(*) AS orders, "
+    "SUM(quantity) AS sent, MIN(rate_cents_per_piece) AS min_rate_cents, "
+    "MAX(rate_cents_per_piece) AS max_rate_cents, "
+    "ROUND(SUM(quantity * rate_cents_per_piece) * 1.0 / SUM(quantity), 2) "
+    "AS sent_weighted_rate_cents, SUM(received_qty * rate_cents_per_piece) AS payable_cents "
+    "FROM subcontract_orders WHERE status != 'cancelled' GROUP BY process "
+    "ORDER BY process LIMIT :limit",
 )
