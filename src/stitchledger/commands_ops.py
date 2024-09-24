@@ -49,6 +49,11 @@ from stitchledger.domain_materials import (
 )
 from stitchledger.domain_packing import carton_weight_plan, container_load_plan, mixed_carton_plan
 from stitchledger.domain_trade import buyer_scorecard, cost_variance, lc_schedule, move_lc_milestone
+from stitchledger.domain_trade_risk import (
+    certificate_risk_board,
+    freight_quote_board,
+    lc_exposure_board,
+)
 from stitchledger.render import Payload
 
 
@@ -133,6 +138,27 @@ def ops_commands() -> list[Command]:
             mutation=False,
         ),
         row(query, "purchase-order lc-schedule", lc_schedule, negative=("overdue",)),
+        row(
+            finance,
+            "lc exposure",
+            lc_exposure_board,
+            negative=("lc_overdue", "under_scheduled_present"),
+            mutation=False,
+        ),
+        row(
+            quality,
+            "certificate risk-board",
+            certificate_risk_board,
+            negative=("expired_present",),
+            mutation=False,
+        ),
+        row(
+            finance,
+            "freight quote-board",
+            freight_quote_board,
+            negative=("stale_quotes_present", "lane_without_live_quote"),
+            mutation=False,
+        ),
         finance(
             "lc-milestone claim",
             lambda ctx, values: move_lc_milestone(

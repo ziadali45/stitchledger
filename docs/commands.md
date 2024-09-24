@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 442
+Leaf commands: 445
 
 ## actor
 
@@ -173,6 +173,8 @@ Leaf commands: 442
   Every live certificate with days to expiry and warning state. Permission: read.
 - `stitchledger certificate list --status VALUE --search VALUE --limit VALUE --offset VALUE`
   list certificate records. Permission: read.
+- `stitchledger certificate risk-board --as-of VALUE --horizon-days VALUE`
+  Certificates expired or expiring inside the horizon, by kind. Permission: quality.
 - `stitchledger certificate show --key VALUE*`
   show one certificate record. Permission: read.
 - `stitchledger certificate transition --key VALUE* --to VALUE*`
@@ -349,6 +351,10 @@ Leaf commands: 442
   update fit-comment record. Permission: quality; mutation.
 - `stitchledger fit-comment verify --key VALUE*`
   Verify an addressed fit comment against the corrected sample. Permission: quality; mutation.
+## freight
+
+- `stitchledger freight quote-board --as-of VALUE --horizon-days VALUE`
+  Freight quote freshness and rate spread by lane. Permission: finance.
 ## freight-quote
 
 - `stitchledger freight-quote compare --key VALUE* --cbm VALUE* --as-of VALUE`
@@ -471,6 +477,10 @@ Leaf commands: 442
   update label-batch record. Permission: production; mutation.
 - `stitchledger label-batch void --key VALUE* --reason VALUE*`
   Void a batch, freeing its serial range for reallocation. Permission: production; mutation.
+## lc
+
+- `stitchledger lc exposure --as-of VALUE --horizon-days VALUE`
+  LC scheduled, overdue and unscheduled value per open order. Permission: finance.
 ## lc-milestone
 
 - `stitchledger lc-milestone claim --key VALUE*`
