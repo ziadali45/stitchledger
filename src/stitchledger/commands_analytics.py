@@ -20,6 +20,11 @@ from stitchledger.domain_documents import buyer_concentration, shipment_document
 from stitchledger.domain_export import export_audit_csv, export_report_csv
 from stitchledger.domain_inventory import committed_value, inventory_value
 from stitchledger.domain_people import cover_plan, line_output, operator_roster
+from stitchledger.domain_quality_analytics import (
+    defect_trend_board,
+    inspector_calibration_board,
+    rework_economics_board,
+)
 from stitchledger.domain_rework import defect_profile, first_pass, rework_summary
 from stitchledger.domain_route import finishing_rework, finishing_route
 from stitchledger.domain_supplier import supplier_board, supplier_scorecard
@@ -38,6 +43,27 @@ def analytics_commands() -> list[Command]:
         row(quality, "quality first-pass", first_pass),
         row(
             quality, "purchase-order defect-profile", defect_profile, negative=("critical_present",)
+        ),
+        row(
+            quality,
+            "quality defect-trend",
+            defect_trend_board,
+            negative=("rising_defects",),
+            mutation=False,
+        ),
+        row(
+            quality,
+            "quality inspector-calibration",
+            inspector_calibration_board,
+            negative=("calibration_review",),
+            mutation=False,
+        ),
+        row(
+            quality,
+            "quality rework-economics",
+            rework_economics_board,
+            negative=("backlog_exceeds_week", "scrap_cheaper"),
+            mutation=False,
         ),
         row(query, "fabric trim-queue", trim_queue, negative=("shortage",)),
         row(query, "purchase-order trim-position", order_trim_position, negative=("shortage",)),
