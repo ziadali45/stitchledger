@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 445
+Leaf commands: 448
 
 ## actor
 
@@ -759,8 +759,14 @@ Leaf commands: 445
   Total quality cost at stated rates, per produced piece. Permission: quality.
 - `stitchledger quality defect-cost --cost-cents-per-defect VALUE*`
   Defect cost by category, severity-weighted. Permission: quality.
+- `stitchledger quality defect-trend --as-of VALUE --window-days VALUE`
+  Defect counts by category, current window against the prior one. Permission: quality.
 - `stitchledger quality first-pass --kind VALUE`
   Accepted-lot yield and defect rate per closed inspection kind. Permission: quality.
+- `stitchledger quality inspector-calibration --as-of VALUE --window-days VALUE --min-lots VALUE`
+  Inspector accept rate and defect density against the pooled rate. Permission: quality.
+- `stitchledger quality rework-economics --as-of VALUE --rework-cents-per-piece VALUE* --scrap-cents-per-piece VALUE* --daily-capacity-pieces VALUE`
+  Open rework queue by defect code: cost, scrap alternative, clearance. Permission: quality.
 - `stitchledger quality rework-summary --as-of VALUE`
   Open rework aged into buckets, with scrap share of closed work. Permission: quality.
 - `stitchledger quality switching-board --as-of VALUE`
