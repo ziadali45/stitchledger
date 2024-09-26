@@ -25,6 +25,7 @@ from stitchledger.calc_buyer_econ import BUYER_ECON_CALCS  # noqa: E402
 from stitchledger.calc_cash import CASH_CALCS  # noqa: E402
 from stitchledger.calc_outsourcing import OUTSOURCING_CALCS  # noqa: E402
 from stitchledger.calc_trade import TRADE_CALCS  # noqa: E402
+from stitchledger.calc_trade_risk import TRADE_RISK_CALCS  # noqa: E402
 
 
 @C(
@@ -271,5 +272,5 @@ def payment_terms_cost(values: Values) -> dict[str, object]:
 
 
 FINANCE_CALCS: tuple[Calc, ...] = (
-    C.calcs + CASH_CALCS + TRADE_CALCS + BUYER_ECON_CALCS + OUTSOURCING_CALCS
+    C.calcs + CASH_CALCS + TRADE_CALCS + BUYER_ECON_CALCS + OUTSOURCING_CALCS + TRADE_RISK_CALCS
 )
