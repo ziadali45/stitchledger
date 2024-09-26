@@ -187,3 +187,55 @@ def test_freight_quote_board_current_and_expiring(factory: Cli) -> None:
     assert payload["verdict"] == "expiring_soon"
     assert payload["rows"][0]["expiring_soon"] == 1
     assert payload["rows"][0]["min_live_rate_cents"] == 5500
+
+
+def test_trade_risk_reports(factory: Cli) -> None:
+    milestone(factory, "LC-1", 3000, "2026-03-01")
+    milestone(factory, "LC-2", 7000, "2026-04-15")
+    factory.create("purchase-order", code="PO-2", quantity=500, ship_date="2026-08-01")
+    milestone(factory, "LC-3", 4000, "2026-07-01", po="PO-2")
+    coverage = factory.ok("report run", name="lc-coverage-by-buyer", as_of="2026-03-31")
+    (row,) = coverage["rows"]
+    assert row["buyer"] == "B-01"
+    assert row["open_orders"] == 2
+    assert row["po_value_cents"] == 937500
+    assert row["scheduled_cents"] == 750000
+    assert row["unscheduled_cents"] == 187500
+    assert row["coverage_pct"] == 80.0
+    assert row["overdue_cents"] == 187500
+    certificate(factory, "CERT-SOCIAL", "social_audit", "2026-03-01")
+    certificate(factory, "CERT-ORGANIC", "organic", "2026-05-15")
+    certificate(factory, "CERT-QUALITY", "quality_system", "2027-03-31")
+    certificate(factory, "CERT-CHEM", "chemical", "2026-04-15")
+    factory.ok("certificate transition", key="CERT-CHEM", to="revoked")
+    issuers = factory.ok("report run", name="certificate-expiry-by-issuer", as_of="2026-03-31")
+    (row,) = issuers["rows"]
+    assert row["issuer"] == "Example Audits"
+    assert row["certificates"] == 4
+    assert row["kinds"] == 4
+    assert row["expired"] == 1
+    assert row["expiring_90d"] == 1
+    assert row["current"] == 1
+    assert row["revoked"] == 1
+    assert row["earliest_expiry"] == "2026-03-01"
+    quote(factory, "Q-STALE", "Maersk", "Hamburg", "40.00", 20, "2026-03-01")
+    quote(factory, "Q-LIVE", "Oceanic", "Hamburg", "60.00", 25, "2026-04-30")
+    quote(factory, "Q-FAST", "Maersk", "Hamburg", "95.00", 10, "2026-04-10")
+    quote(factory, "Q-OLD", "Hapag", "Rotterdam", "50.00", 18, "2026-02-28")
+    factory.ok("freight-quote transition", key="Q-OLD", to="expired")
+    carriers = factory.ok(
+        "report run", name="freight-quote-staleness-by-carrier", as_of="2026-03-31"
+    )
+    maersk, hapag, oceanic = carriers["rows"]
+    assert maersk["carrier"] == "Maersk"
+    assert maersk["quotes"] == 2
+    assert maersk["active"] == 2
+    assert maersk["stale"] == 1
+    assert maersk["expiring_30d"] == 1
+    assert maersk["live_lanes"] == 1
+    assert maersk["min_live_rate_cents"] == 9500
+    assert hapag["expired"] == 1
+    assert hapag["live_lanes"] == 0
+    assert hapag["min_live_rate_cents"] is None
+    assert oceanic["expiring_30d"] == 1
+    assert oceanic["min_live_rate_cents"] == 6000
