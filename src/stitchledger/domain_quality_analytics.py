@@ -74,10 +74,10 @@ def defect_trend_board(
             change_pct = None
         if current >= 20 and (prior == 0 or (change_pct is not None and change_pct >= 25)):
             state = "rising"
-        elif prior and change_pct is not None and change_pct <= -25:
-            state = "falling"
         elif current == 0 and prior:
             state = "cleared"
+        elif prior and change_pct is not None and change_pct <= -25:
+            state = "falling"
         elif prior == 0 and current:
             state = "new"
         else:
