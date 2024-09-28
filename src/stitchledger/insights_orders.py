@@ -310,4 +310,31 @@ ORDERS_REPORTS: tuple[Report, ...] = reports(
     "MAX(installed_date) AS newest_installed FROM machines WHERE status = 'active' "
     "GROUP BY age_band "
     "ORDER BY MIN(julianday(:as_of) - julianday(installed_date)) LIMIT :limit",
+    "defect-trend-by-category-month | Defects and severity weight by category and month | "
+    "SELECT d.category, substr(COALESCE(i.inspected_date, substr(i.created_at, 1, 10)), 1, 7) "
+    "AS month, SUM(d.count) AS defects, "
+    "SUM(d.count * CASE d.severity WHEN 'critical' THEN 5 WHEN 'major' THEN 2 ELSE 1 END) "
+    "AS weighted_defects, "
+    "SUM(CASE WHEN d.severity = 'critical' THEN d.count ELSE 0 END) AS critical_defects "
+    "FROM defect_records d JOIN inspections i ON i.id = d.inspection_id "
+    "GROUP BY d.category, month ORDER BY month DESC, defects DESC, d.category LIMIT :limit",
+    "inspector-density-by-month | Inspector accept rate and defect density by month | "
+    "SELECT COALESCE(NULLIF(inspector, ''), 'unrecorded') AS inspector, "
+    "substr(inspected_date, 1, 7) AS month, COUNT(*) AS lots, "
+    "SUM(CASE WHEN result = 'accept' THEN 1 ELSE 0 END) AS accepted, "
+    "ROUND(SUM(CASE WHEN result = 'accept' THEN 1 ELSE 0 END) * 100.0 / COUNT(*), 2) "
+    "AS accept_rate_pct, SUM(sample_size) AS sampled, SUM(defects_found) AS defects, "
+    "ROUND(SUM(defects_found) * 100.0 / SUM(sample_size), 2) AS defects_per_hundred "
+    "FROM inspections WHERE status = 'closed' AND inspected_date IS NOT NULL "
+    "GROUP BY inspector, month ORDER BY month DESC, inspector LIMIT :limit",
+    "rework-queue-by-defect-age | Open rework pieces by defect code and age bucket | "
+    "SELECT defect_code, "
+    "CASE WHEN julianday(:as_of) - julianday(opened_date) <= 7 THEN '0_7_days' "
+    "WHEN julianday(:as_of) - julianday(opened_date) <= 14 THEN '8_14_days' "
+    "WHEN julianday(:as_of) - julianday(opened_date) <= 30 THEN '15_30_days' "
+    "ELSE 'over_30_days' END AS age_bucket, "
+    "COUNT(*) AS orders, SUM(quantity) AS pieces, MIN(opened_date) AS oldest_opened "
+    "FROM rework_orders WHERE status IN ('open','in_progress') "
+    "GROUP BY defect_code, age_bucket "
+    "ORDER BY defect_code, MIN(julianday(:as_of) - julianday(opened_date)) LIMIT :limit",
 )
