@@ -194,3 +194,60 @@ def test_rework_economics_queue_cost_and_clearance(factory: Cli) -> None:
     )
     assert scrap["verdict"] == "scrap_cheaper"
     assert scrap["saving_vs_scrap_cents"] == -60000
+
+
+def test_quality_analytics_reports(factory: Cli) -> None:
+    inspection(factory, "INS-CUR", "2026-03-20", 3, "Nadia")
+    defect(factory, "INS-CUR", "OPEN-SEAM", "stitching", "major", 30)
+    defect(factory, "INS-CUR", "SHADE-BAND", "fabric", "critical", 5)
+    inspection(factory, "INS-PRIOR", "2026-02-15", 9, "Hassan")
+    defect(factory, "INS-PRIOR", "OPEN-SEAM", "stitching", "major", 20)
+    trend = factory.ok("report run", name="defect-trend-by-category-month", as_of="2026-03-31")
+    assert [
+        (
+            row["category"],
+            row["month"],
+            row["defects"],
+            row["weighted_defects"],
+            row["critical_defects"],
+        )
+        for row in trend["rows"]
+    ] == [
+        ("stitching", "2026-03", 30, 60, 0),
+        ("fabric", "2026-03", 5, 25, 5),
+        ("stitching", "2026-02", 20, 40, 0),
+    ]
+    density = factory.ok("report run", name="inspector-density-by-month", as_of="2026-03-31")
+    assert [
+        (
+            row["inspector"],
+            row["month"],
+            row["lots"],
+            row["accept_rate_pct"],
+            row["defects_per_hundred"],
+        )
+        for row in density["rows"]
+    ] == [("Nadia", "2026-03", 1, 100.0, 3.75), ("Hassan", "2026-02", 1, 0.0, 11.25)]
+    make_bundle(factory, "BND-1", 1000)
+    for code, defect_code, quantity, opened in (
+        ("RW-1", "OPEN-SEAM", 300, "2026-03-01"),
+        ("RW-2", "OPEN-SEAM", 200, "2026-03-20"),
+        ("RW-3", "STAIN", 100, "2026-02-15"),
+    ):
+        factory.create(
+            "rework-order",
+            code=code,
+            bundle_id="BND-1",
+            defect_code=defect_code,
+            quantity=quantity,
+            opened_date=opened,
+        )
+    queue = factory.ok("report run", name="rework-queue-by-defect-age", as_of="2026-03-31")
+    assert [
+        (row["defect_code"], row["age_bucket"], row["orders"], row["pieces"])
+        for row in queue["rows"]
+    ] == [
+        ("OPEN-SEAM", "8_14_days", 1, 200),
+        ("OPEN-SEAM", "15_30_days", 1, 300),
+        ("STAIN", "over_30_days", 1, 100),
+    ]
