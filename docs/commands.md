@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 448
+Leaf commands: 451
 
 ## actor
 
@@ -847,10 +847,16 @@ Leaf commands: 448
   update sample record. Permission: write; mutation.
 ## schedule
 
+- `stitchledger schedule amendment-queue --as-of VALUE --stale-days VALUE`
+  Open buyer amendments by age and value impact. Permission: read.
 - `stitchledger schedule board --as-of VALUE`
   Every open order with its booking, packing and cutoff risk. Permission: read.
+- `stitchledger schedule booking-cutoffs --as-of VALUE --horizon-days VALUE`
+  Active bookings against cutoff, ship date and packed quantity. Permission: read.
 - `stitchledger schedule consolidation --as-of VALUE`
   Open orders grouped by buyer and ship week for consolidation. Permission: read.
+- `stitchledger schedule tna-slippage --as-of VALUE`
+  TNA task slippage by owner, with overdue and blocked tasks named. Permission: read.
 ## core
 
 - `stitchledger search --term VALUE* --limit VALUE`
