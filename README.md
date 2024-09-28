@@ -100,7 +100,7 @@ refused reservation or an AQL rejection), `2` unusable input or environment.
   Cross-entity `search` finds records by code or name; validated
   settings (four-point limit, default AQL, overhead, certificate
   warning window, penalty cap, PP-approval gate) are wired into the
-  commands that use them. The declared surface is 448 leaf commands
+  commands that use them. The declared surface is 451 leaf commands
   over 52 entities, 229 calculators and 149 insight reports.
 
 ## Health checks and observability
