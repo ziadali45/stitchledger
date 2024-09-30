@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import pytest
-from tests.conftest import assert_calc_case, assert_calc_refusal, refused_call
+from tests.conftest import assert_calc_refusal, calc_cases, refused_call
 
 CASES = [
     (
@@ -86,11 +86,9 @@ CASES = [
 ]
 
 
-@pytest.mark.parametrize(("name", "params", "expected"), CASES)
-def test_new_calculator_exact_outcomes(
-    name: str, params: dict[str, str], expected: dict[str, object]
-) -> None:
-    assert_calc_case(name, params, expected)
+@calc_cases(CASES)
+def test_new_calculator_exact_outcomes() -> None:
+    pass
 
 
 @pytest.mark.parametrize(

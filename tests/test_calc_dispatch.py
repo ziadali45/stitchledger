@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import pytest
-from tests.conftest import assert_calc_case, refused_call
+from tests.conftest import calc_cases, refused_call
 
 from stitchledger.engine import run_calc
 
@@ -167,11 +167,9 @@ CASES = [
 ]
 
 
-@pytest.mark.parametrize(("name", "params", "expected"), CASES)
-def test_dispatch_calculator_exact_outcomes(
-    name: str, params: dict[str, str], expected: dict[str, object]
-) -> None:
-    assert_calc_case(name, params, expected, "planning")
+@calc_cases(CASES, "planning")
+def test_dispatch_calculator_exact_outcomes() -> None:
+    pass
 
 
 REFUSALS = [

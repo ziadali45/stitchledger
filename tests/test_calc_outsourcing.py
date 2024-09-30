@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-import pytest
-from tests.conftest import assert_calc_case, assert_calc_refusal
+from tests.conftest import calc_cases, calc_refusals
 
 CASES = [
     (
@@ -310,11 +309,9 @@ CASES = [
 ]
 
 
-@pytest.mark.parametrize(("name", "params", "expected"), CASES)
-def test_outsourcing_calculator_exact_outcomes(
-    name: str, params: dict[str, str], expected: dict[str, object]
-) -> None:
-    assert_calc_case(name, params, expected, "finance")
+@calc_cases(CASES, "finance")
+def test_outsourcing_calculator_exact_outcomes() -> None:
+    pass
 
 
 REFUSALS = [
@@ -388,6 +385,6 @@ REFUSALS = [
 ]
 
 
-@pytest.mark.parametrize(("name", "params", "code"), REFUSALS)
-def test_outsourcing_calculator_refusals(name: str, params: dict[str, str], code: str) -> None:
-    assert_calc_refusal(name, params, code)
+@calc_refusals(REFUSALS)
+def test_outsourcing_calculator_refusals() -> None:
+    pass
