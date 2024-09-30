@@ -23,10 +23,11 @@ from stitchledger.errors import unusable
 
 C = grouped("planning")
 
+from stitchledger.calc_continuity import CONTINUITY_CALCS  # noqa: E402
 from stitchledger.calc_dispatch import DISPATCH_CALCS  # noqa: E402
 from stitchledger.calc_logistics import LOGISTICS_CALCS  # noqa: E402
-from stitchledger.calc_continuity import CONTINUITY_CALCS  # noqa: E402
 from stitchledger.calc_packing import PACKING_CALCS  # noqa: E402
+from stitchledger.calc_schedule_risk import SCHEDULE_RISK_CALCS  # noqa: E402
 from stitchledger.calc_utilities import UTILITY_CALCS  # noqa: E402
 
 
@@ -295,5 +296,11 @@ def operators_for_date(values: Values) -> dict[str, object]:
 
 
 PLANNING_CALCS: tuple[Calc, ...] = (
-    C.calcs + LOGISTICS_CALCS + DISPATCH_CALCS + PACKING_CALCS + CONTINUITY_CALCS + UTILITY_CALCS
+    C.calcs
+    + LOGISTICS_CALCS
+    + DISPATCH_CALCS
+    + PACKING_CALCS
+    + CONTINUITY_CALCS
+    + UTILITY_CALCS
+    + SCHEDULE_RISK_CALCS
 )
