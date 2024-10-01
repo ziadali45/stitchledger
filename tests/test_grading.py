@@ -52,8 +52,7 @@ def test_grade_chart_drift_is_negative_answer(factory: Cli) -> None:
 
 
 def test_grade_chart_refusals(factory: Cli) -> None:
-    refused = factory.refused("style grade-chart", key="ST-100")
-    assert refused["error"] == "no_grade_rules"
+    factory.refused("style grade-chart", key="ST-100", error="no_grade_rules")
     seed_rules(factory)
     refused = factory.refused("style grade-chart", key="ST-100", base_size="XXL")
     assert refused["error"] == "base_size_missing"

@@ -45,8 +45,7 @@ def test_trim_queue_covered_and_unknown_item(factory: Cli) -> None:
     result = factory.ok("fabric trim-queue", item_code="LBL-1")
     assert result["verdict"] == "covered"
     assert result["total_shortfall"] == 0
-    refused = factory.refused("fabric trim-queue", item_code="NOPE-1")
-    assert refused["error"] == "unknown_trim_item"
+    factory.refused("fabric trim-queue", item_code="NOPE-1", error="unknown_trim_item")
 
 
 def test_order_trim_position(factory: Cli) -> None:

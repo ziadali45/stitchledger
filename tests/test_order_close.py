@@ -41,6 +41,5 @@ def test_close_allow_uninvoiced_explicit(factory: Cli) -> None:
 
 
 def test_close_requires_shipped_status(factory: Cli) -> None:
-    refused = factory.refused("purchase-order close", key="PO-1")
-    assert refused["error"] == "bad_transition"
+    refused = factory.refused("purchase-order close", key="PO-1", error="bad_transition")
     assert refused["details"] == {"from": "confirmed", "to": "closed"}

@@ -143,8 +143,7 @@ def test_debit_note_lifecycle_settles_accruals(factory: Cli) -> None:
 
 
 def test_debit_note_without_accruals_refused(factory: Cli) -> None:
-    refused = factory.refused_create("debit-note", code="DN-1")
-    assert refused["error"] == "nothing_accrued"
+    factory.refused_create("debit-note", code="DN-1", error="nothing_accrued")
 
 
 def test_exposure_projection(factory: Cli) -> None:
