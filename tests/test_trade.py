@@ -54,8 +54,7 @@ def test_lc_claim_pay_and_overdue(factory: Cli) -> None:
     factory.ok("lc-milestone transition", key="LC-1", to="overdue")
     claimed = factory.ok("lc-milestone claim", key="LC-1")
     assert claimed["status"] == "claimed"
-    refused = factory.refused("lc-milestone claim", key="LC-1")
-    assert refused["error"] == "bad_transition"
+    factory.refused("lc-milestone claim", key="LC-1", error="bad_transition")
     paid = factory.ok("lc-milestone pay", key="LC-1")
     assert paid["status"] == "paid"
     schedule = factory.ok("purchase-order lc-schedule", key="PO-1", as_of="2026-03-10")

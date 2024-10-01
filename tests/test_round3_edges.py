@@ -66,18 +66,15 @@ def test_penalty_and_sample_edges(factory: Cli) -> None:
         comment="tight",
         severity="major",
     )
-    refused = factory.refused("fit-comment verify", key="FC-1")
-    assert refused["error"] == "bad_transition"
+    factory.refused("fit-comment verify", key="FC-1", error="bad_transition")
 
 
 def test_label_and_washing_edges(factory: Cli) -> None:
     factory.create("label-batch", code="LB-1", label_count=10)
     factory.ok("label-batch void", key="LB-1", reason="misprint")
-    refused = factory.refused("label-batch print", key="LB-1")
-    assert refused["error"] == "bad_transition"
+    factory.refused("label-batch print", key="LB-1", error="bad_transition")
     factory.create("label-batch", code="LB-2", label_count=10)
-    refused = factory.refused("label-batch payload", key="LB-2", serial=11)
-    assert refused["error"] == "serial_out_of_range"
+    factory.refused("label-batch payload", key="LB-2", serial=11, error="serial_out_of_range")
     factory.create("wash-recipe", code="WR-1")
     factory.create("wash-batch", code="WB-1", quantity=100, garment_weight_kg="25")
     refused = factory.refused(
@@ -99,8 +96,7 @@ def test_incentive_margin_attendance_edges(factory: Cli) -> None:
     factory.ok("incentive calculate", key="INC-1", line="L-1", period="2026-03")
     payout = factory.ok("incentive-payout list")
     code_value = payout["rows"][0]["code"]
-    refused = factory.refused("incentive-payout pay", key=code_value)
-    assert refused["error"] == "bad_transition"
+    factory.refused("incentive-payout pay", key=code_value, error="bad_transition")
     simulated = factory.ok(
         "incentive simulate", key="INC-1", line="L-1", period="2026-03", rate_multiplier_bp=40000
     )
@@ -131,5 +127,4 @@ def test_amendment_on_closed_order_refused(factory: Cli) -> None:
     factory.ok("purchase-order transition", key="PO-1", to="cancelled")
     refused = factory.refused_create("order-amendment", code="AMD-1", new_quantity=1100)
     assert refused["error"] == "order_not_open"
-    refused = factory.refused_create("shipment-booking", code="BK-1")
-    assert refused["error"] == "order_not_open"
+    factory.refused_create("shipment-booking", code="BK-1", error="order_not_open")

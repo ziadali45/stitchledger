@@ -37,8 +37,7 @@ def test_capacity_overdue_order_lands_in_first_week(factory: Cli) -> None:
 
 
 def test_tna_slack(factory: Cli) -> None:
-    refused = factory.refused("purchase-order tna-slack", key="PO-1", as_of="2025-11-01")
-    assert refused["error"] == "no_tna"
+    factory.refused("purchase-order tna-slack", key="PO-1", as_of="2025-11-01", error="no_tna")
     factory.ok("purchase-order tna-generate", key="PO-1")
     slack = factory.ok("purchase-order tna-slack", key="PO-1", as_of="2025-11-01")
     assert slack["tasks"] == 12

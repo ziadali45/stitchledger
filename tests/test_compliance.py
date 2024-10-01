@@ -106,8 +106,7 @@ def test_capa_status_and_closure_guard(factory: Cli) -> None:
     assert status["verified"] == 0
     assert status["overdue"] == ["CAPA-1"]
     assert status["closable"] is False
-    refused = factory.refused("audit-finding close", key="FND-1")
-    assert refused["error"] == "capa_incomplete"
+    refused = factory.refused("audit-finding close", key="FND-1", error="capa_incomplete")
     assert refused["details"]["open_actions"] == 2
     for code in ("CAPA-1", "CAPA-2"):
         factory.ok("capa-action transition", key=code, to="in_progress")
@@ -121,8 +120,7 @@ def test_capa_status_and_closure_guard(factory: Cli) -> None:
     closed = factory.ok("audit-finding close", key="FND-1")
     assert closed["status"] == "closed"
     assert closed["capa_actions"] == 2
-    refused = factory.refused("audit-finding close", key="FND-1")
-    assert refused["error"] == "bad_transition"
+    factory.refused("audit-finding close", key="FND-1", error="bad_transition")
 
 
 def test_capa_overdue_worst_first(factory: Cli) -> None:

@@ -41,8 +41,7 @@ def test_fabric_test_close_derives_verdict(factory: Cli) -> None:
     assert closed["verdict"] == "pass"
     assert closed["status"] == "closed"
     assert closed["roll"] == "R-1"
-    refused = factory.refused("fabric-test verdict", key="FT-1")
-    assert refused["error"] == "bad_transition"
+    factory.refused("fabric-test verdict", key="FT-1", error="bad_transition")
 
 
 def test_roll_test_summary_latest_per_kind(factory: Cli) -> None:
@@ -121,8 +120,7 @@ def test_shade_plan_respects_reservations(factory: Cli) -> None:
 
 def test_remnant_return_and_stock(factory: Cli) -> None:
     inspect_roll_ok(factory)
-    refused = factory.refused("remnant return", key="R-1", code="REM-1", metres="10")
-    assert refused["error"] == "roll_not_issued"
+    factory.refused("remnant return", key="R-1", code="REM-1", metres="10", error="roll_not_issued")
     reserve(factory, "RSV-1", "1000")
     factory.ok("reservation issue", key="RSV-1")
     remnant = factory.ok("remnant return", key="R-1", code="REM-1", metres="120.5")

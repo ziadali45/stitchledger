@@ -25,13 +25,11 @@ def test_buyer_crud_cycle(cli: Cli) -> None:
 
 def test_duplicate_code_refused(cli: Cli) -> None:
     cli.create("buyer", code="B-01", name="One")
-    refused = cli.refused_create("buyer", code="B-01", name="Two")
-    assert refused["error"] == "duplicate_code"
+    cli.refused_create("buyer", code="B-01", name="Two", error="duplicate_code")
 
 
 def test_missing_and_bad_input(cli: Cli) -> None:
-    refused = cli.refused("buyer show", key="NOPE")
-    assert refused["error"] == "not_found"
+    cli.refused("buyer show", key="NOPE", error="not_found")
     bad = cli.refused_create("buyer", expect=2, code="bad code!", name="X")
     assert bad["error"] == "bad_code"
     bad_email = cli.refused_create(
@@ -47,8 +45,7 @@ def test_transitions_guarded(cli: Cli) -> None:
     back = cli.ok("buyer transition", key="B-01", to="active")
     assert back["status"] == "active"
     cli.ok("buyer transition", key="B-01", to="closed")
-    refused = cli.refused("buyer transition", key="B-01", to="active")
-    assert refused["error"] == "bad_transition"
+    refused = cli.refused("buyer transition", key="B-01", to="active", error="bad_transition")
     assert refused["details"]["allowed"] == []
 
 

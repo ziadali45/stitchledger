@@ -82,8 +82,7 @@ def test_link_cartons_refusals_are_atomic(factory: Cli) -> None:
     assert payload["linked_pieces"] == 0
     refused = factory.refused("shipment link-cartons", key="SHP-1", carton_codes="CTN-1,CTN-1")
     assert refused["error"] == "duplicate_carton"
-    refused = factory.refused("shipment link-cartons", key="SHP-1", carton_codes=" ")
-    assert refused["error"] == "no_cartons"
+    factory.refused("shipment link-cartons", key="SHP-1", carton_codes=" ", error="no_cartons")
 
 
 def test_link_cartons_cannot_exceed_shipment(factory: Cli) -> None:

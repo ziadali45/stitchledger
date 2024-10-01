@@ -23,14 +23,12 @@ def test_invoice_partial_then_full_payment(factory: Cli) -> None:
     full = factory.ok("invoice pay", key="INV-1", amount="4250.00")
     assert full["status"] == "paid"
     assert full["outstanding_cents"] == 0
-    refused = factory.refused("invoice pay", key="INV-1", amount="0.01")
-    assert refused["error"] == "bad_transition"
+    factory.refused("invoice pay", key="INV-1", amount="0.01", error="bad_transition")
 
 
 def test_invoice_overpayment_refused_with_outstanding(factory: Cli) -> None:
     make_invoice(factory, amount="100.00")
-    refused = factory.refused("invoice pay", key="INV-1", amount="100.01")
-    assert refused["error"] == "overpayment"
+    refused = factory.refused("invoice pay", key="INV-1", amount="100.01", error="overpayment")
     assert refused["details"]["outstanding_cents"] == 10000
     shown = factory.ok("invoice show", key="INV-1")
     assert shown["paid_cents"] == 0
@@ -40,8 +38,7 @@ def test_invoice_overpayment_refused_with_outstanding(factory: Cli) -> None:
 def test_void_invoice_cannot_be_paid(factory: Cli) -> None:
     make_invoice(factory)
     factory.ok("invoice transition", key="INV-1", to="void")
-    refused = factory.refused("invoice pay", key="INV-1", amount="1.00")
-    assert refused["error"] == "bad_transition"
+    factory.refused("invoice pay", key="INV-1", amount="1.00", error="bad_transition")
 
 
 def test_invoice_ageing_buckets(factory: Cli) -> None:
@@ -75,8 +72,7 @@ def test_buyer_exposure_open_orders_plus_invoices(factory: Cli) -> None:
 
 def test_shipment_blocked_without_accepted_final_audit(factory: Cli) -> None:
     pack(factory)
-    refused = factory.refused_create("shipment", code="SHP-1")
-    assert refused["error"] == "aql_reject"
+    factory.refused_create("shipment", code="SHP-1", error="aql_reject")
     assert factory.ok("shipment list")["total"] == 0
 
 
@@ -90,8 +86,7 @@ def test_shipment_blocked_by_rejected_final_audit(factory: Cli) -> None:
         inspector="Nadia",
         inspected_date="2026-03-28",
     )
-    refused = factory.refused_create("shipment", code="SHP-1")
-    assert refused["error"] == "aql_reject"
+    refused = factory.refused_create("shipment", code="SHP-1", error="aql_reject")
     assert refused["details"]["latest_result"] == "reject"
 
 
@@ -168,16 +163,14 @@ def test_bundle_forged_stamp_refused(factory: Cli, tmp_path: Path) -> None:
     data = json.loads(path.read_text(encoding="utf-8"))
     data["tables"]["buyers"][0]["name"] = "Forged Buyer"
     path.write_text(json.dumps(data), encoding="utf-8")
-    refused = factory.refused("bundle check", path=str(path))
-    assert refused["error"] == "bundle_contract_mismatch"
+    refused = factory.refused("bundle check", path=str(path), error="bundle_contract_mismatch")
     assert "stamp" in refused["message"]
 
 
 def test_bundle_contract_schema_violations(factory: Cli, tmp_path: Path) -> None:
     path = tmp_path / "bad.json"
     path.write_text(json.dumps({"format": "other", "version": 9}), encoding="utf-8")
-    refused = factory.refused("bundle check", path=str(path))
-    assert refused["error"] == "bundle_contract_mismatch"
+    factory.refused("bundle check", path=str(path), error="bundle_contract_mismatch")
     path.write_text("not json", encoding="utf-8")
     unreadable = factory.refused("bundle check", path=str(path), expect=2)
     assert unreadable["error"] == "bundle_unreadable"

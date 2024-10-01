@@ -232,7 +232,13 @@ class Cli:
         return self.ok(f"{entity_name} create", actor=actor, **self._merged(entity_name, fields))
 
     def refused_create(
-        self, entity_name: str, *, expect: int = 1, actor: str | None = "amina", **fields: object
+        self,
+        entity_name: str,
+        *,
+        expect: int = 1,
+        actor: str | None = "amina",
+        error: str | None = None,
+        **fields: object,
     ) -> dict:
         """Refused create with the same seeded/setup defaults as create().
 
@@ -241,7 +247,9 @@ class Cli:
         a test whose subject is a defaulted field passes it explicitly.
         """
         merged = self._merged(entity_name, fields)
-        return self.refused(f"{entity_name} create", expect=expect, actor=actor, **merged)
+        return self.refused(
+            f"{entity_name} create", expect=expect, actor=actor, error=error, **merged
+        )
 
     def negative(self, *args: str, actor: str | None = "amina", **fields: object) -> dict:
         """Run a command whose answer is negative: exit 1 with a payload.
@@ -265,11 +273,19 @@ class Cli:
         return payload
 
     def refused(
-        self, *args: str, expect: int = 1, actor: str | None = "amina", **fields: object
+        self,
+        *args: str,
+        expect: int = 1,
+        actor: str | None = "amina",
+        error: str | None = None,
+        **fields: object,
     ) -> dict:
+        """Refused command: exit code asserted, error code too when named."""
         got, payload, _ = self.run(*args, actor=actor, **fields)
         assert got == expect, f"{args} -> {got}: {payload}"
         assert isinstance(payload, dict)
+        if error is not None:
+            assert payload["error"] == error, f"{args} -> {payload}"
         return payload
 
     def text(

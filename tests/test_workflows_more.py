@@ -26,11 +26,9 @@ def test_cut_plan_lifecycle_and_bundle_short(factory: Cli) -> None:
     shortages = factory.ok("report run", name="bundle-shortages", as_of="2026-04-10")
     assert shortages["rows"][0]["colour"] == "navy"
     assert shortages["rows"][0]["pieces"] == 40
-    refused = factory.refused("bundle move", key="BND-1", to_stage="sewing")
-    assert refused["error"] == "bad_transition"
+    factory.refused("bundle move", key="BND-1", to_stage="sewing", error="bad_transition")
     factory.ok("cut-plan transition", key="CP-1", to="cut")
-    refused = factory.refused("cut-plan transition", key="CP-1", to="planned")
-    assert refused["error"] == "bad_transition"
+    factory.refused("cut-plan transition", key="CP-1", to="planned", error="bad_transition")
 
 
 def test_shipment_and_carton_transition_guards(factory: Cli) -> None:
@@ -146,8 +144,7 @@ def test_reservation_expiry_transition(factory: Cli) -> None:
     factory.create("reservation", code="RSV-1", metres="100")
     expired = factory.ok("reservation transition", key="RSV-1", to="expired")
     assert expired["status"] == "expired"
-    refused = factory.refused("reservation issue", key="RSV-1")
-    assert refused["error"] == "bad_transition"
+    factory.refused("reservation issue", key="RSV-1", error="bad_transition")
     # Expiry resyncs the roll in the same transaction: status returns to
     # inspected (not stale reserved) and the metres can be re-reserved.
     position = factory.ok("fabric-roll position", key="R-1")

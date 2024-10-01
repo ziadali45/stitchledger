@@ -58,8 +58,7 @@ def test_first_pass_no_closed_and_bad_kind(factory: Cli) -> None:
     result = factory.ok("quality first-pass")
     assert result["verdict"] == "no_closed_inspections"
     assert result["lots"] == 0
-    refused = factory.refused("quality first-pass", kind="dockside", expect=2)
-    assert refused["error"] == "bad_choice"
+    factory.refused("quality first-pass", kind="dockside", expect=2, error="bad_choice")
 
 
 def test_defect_profile_critical_present(factory: Cli) -> None:
