@@ -72,21 +72,15 @@ def scheduling_commands() -> list[Command]:
             "schedule tna-slippage",
             tna_slippage_board,
             negative=("blocked_present", "overdue_present"),
-            mutation=False,
         ),
         row(
-            query,
-            "schedule amendment-queue",
-            amendment_queue_board,
-            negative=("stale_amendments",),
-            mutation=False,
+            query, "schedule amendment-queue", amendment_queue_board, negative=("stale_amendments",)
         ),
         row(
             query,
             "schedule booking-cutoffs",
             booking_cutoff_board,
             negative=("cutoff_missed_present", "etd_after_ship_present", "cutoff_imminent_present"),
-            mutation=False,
         ),
     ]
 

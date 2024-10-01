@@ -121,13 +121,7 @@ def amendment_commands() -> list[Command]:
     return [
         row(approve, "order-amendment approve", approve_amendment),
         row(write, "order-amendment apply", apply_amendment),
-        row(
-            query,
-            "purchase-order amendments",
-            amendment_impact,
-            unless="no_open_amendments",
-            mutation=False,
-        ),
+        row(query, "purchase-order amendments", amendment_impact, unless="no_open_amendments"),
     ]
 
 
@@ -135,27 +129,24 @@ def subcontract_commands() -> list[Command]:
     return [
         row(write, "subcontract-order receive", receive_subcontract),
         row(write, "subcontract-order close", close_subcontract),
-        row(query, "subcontract board", subcontract_board, unless="on_track", mutation=False),
+        row(query, "subcontract board", subcontract_board, unless="on_track"),
         row(
             finance,
             "subcontract vendor-scorecard",
             vendor_scorecard_board,
             negative=("probation_present",),
-            mutation=False,
         ),
         row(
             finance,
             "subcontract exposure",
             subcontract_exposure_board,
             negative=("overdue_exposure", "concentrated_exposure"),
-            mutation=False,
         ),
         row(
             finance,
             "subcontract process-yield",
             process_yield_board,
             negative=("high_reject_present",),
-            mutation=False,
         ),
     ]
 
@@ -163,7 +154,7 @@ def subcontract_commands() -> list[Command]:
 def certification_commands() -> list[Command]:
     return [
         row(quality, "operator-certification renew", renew_certification, mutation=True),
-        row(quality, "certification board", certification_board, unless="covered", mutation=False),
+        row(quality, "certification board", certification_board, unless="covered"),
     ]
 
 
