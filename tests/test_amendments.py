@@ -86,5 +86,4 @@ def test_generic_transition_cannot_approve_or_apply(factory: Cli) -> None:
     )
     rejected = factory.ok("order-amendment transition", key="AMD-6", to="rejected")
     assert rejected["status"] == "rejected"
-    refused = factory.refused("order-amendment approve", key="AMD-6")
-    assert refused["error"] == "amendment_not_proposed"
+    factory.refused("order-amendment approve", key="AMD-6", error="amendment_not_proposed")

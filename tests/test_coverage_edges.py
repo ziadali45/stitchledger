@@ -41,15 +41,13 @@ def test_composition_label_problems_named(factory: Cli) -> None:
 
 def test_verify_capa_requires_done_status(factory: Cli) -> None:
     finding_with_capa(factory)
-    refused = factory.refused("capa-action verify", key="CAPA-1")
-    assert refused["error"] == "bad_transition"
+    refused = factory.refused("capa-action verify", key="CAPA-1", error="bad_transition")
     assert refused["details"] == {"from": "open", "to": "verified"}
 
 
 def test_line_balance_no_operations_and_unmanned(factory: Cli) -> None:
     factory.create("style", code="ST-200")
-    refused = factory.refused("style line-balance", key="ST-200", operators=5)
-    assert refused["error"] == "no_operations"
+    factory.refused("style line-balance", key="ST-200", operators=5, error="no_operations")
     balance = factory.ok("style line-balance", key="ST-100", operators=1)
     rows = {row["operation"]: row for row in balance["rows"]}
     assert rows["Join shoulders"]["unmanned"] is True

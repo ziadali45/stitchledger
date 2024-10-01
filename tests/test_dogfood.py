@@ -140,8 +140,7 @@ def test_compliance_certificate_and_finding_lifecycle(factory: Cli) -> None:
     renewed = factory.ok("certificate transition", key="CERT-1", to="valid")
     assert renewed["status"] == "valid"
     factory.ok("certificate transition", key="CERT-1", to="revoked")
-    refused = factory.refused("certificate transition", key="CERT-1", to="valid")
-    assert refused["error"] == "bad_transition"
+    factory.refused("certificate transition", key="CERT-1", to="valid", error="bad_transition")
 
     finding = factory.create(
         "audit-finding",

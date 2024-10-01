@@ -138,8 +138,7 @@ def test_bundle_moves_one_stage_at_a_time(factory: Cli) -> None:
     shipped = factory.ok("bundle move", key="BND-1", to_stage="shipped")
     assert shipped["stage"] == "shipped"
     assert shipped["status"] == "shipped"
-    refused = factory.refused("bundle move", key="BND-1", to_stage="shipped")
-    assert refused["error"] == "bad_transition"
+    factory.refused("bundle move", key="BND-1", to_stage="shipped", error="bad_transition")
 
 
 def test_wip_by_stage(factory: Cli) -> None:

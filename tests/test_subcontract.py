@@ -39,8 +39,7 @@ def test_receipts_accumulate_and_close(factory: Cli) -> None:
     closed = factory.ok("subcontract-order close", key="SUB-1")
     assert closed["status"] == "closed"
     assert closed["payable_cents"] == 38800
-    refused = factory.refused("subcontract-order receive", key="SUB-1", received=1)
-    assert refused["error"] == "bad_transition"
+    factory.refused("subcontract-order receive", key="SUB-1", received=1, error="bad_transition")
 
 
 def test_over_receipt_and_empty_refused(factory: Cli) -> None:

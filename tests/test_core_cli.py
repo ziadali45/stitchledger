@@ -26,8 +26,7 @@ def test_init_idempotent_and_health(cli: Cli) -> None:
 
 def test_health_before_init_refused(tmp_path: Path) -> None:
     runner = Cli(tmp_path / "missing.db")
-    refused = runner.refused("health", expect=2)
-    assert refused["error"] == "db_missing"
+    runner.refused("health", expect=2, error="db_missing")
 
 
 def test_metrics_prometheus_text(factory: Cli) -> None:
@@ -75,8 +74,7 @@ def test_backup_restore_round_trip(factory: Cli, tmp_path: Path) -> None:
 def test_backup_restore_refuses_garbage(factory: Cli, tmp_path: Path) -> None:
     junk = tmp_path / "junk.db"
     junk.write_bytes(b"not a database at all")
-    refused = factory.refused("backup restore", path=str(junk))
-    assert refused["error"] == "backup_corrupt"
+    factory.refused("backup restore", path=str(junk), error="backup_corrupt")
     missing = factory.refused("backup restore", path=str(tmp_path / "no.db"), expect=2)
     assert missing["error"] == "backup_missing"
     # Live database untouched by both failures.

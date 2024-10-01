@@ -37,8 +37,7 @@ def test_roll_inspection_rejects_over_point_limit(factory: Cli) -> None:
     )
     assert result["status"] == "rejected"
     assert result["four_point"]["verdict"] == "reject"
-    refused = factory.refused_create("reservation", code="RSV-1", metres="10")
-    assert refused["error"] == "roll_not_inspected"
+    factory.refused_create("reservation", code="RSV-1", metres="10", error="roll_not_inspected")
 
 
 def test_inspected_metres_cannot_exceed_roll_length(factory: Cli) -> None:
@@ -56,8 +55,7 @@ def test_inspected_metres_cannot_exceed_roll_length(factory: Cli) -> None:
 
 
 def test_reserve_before_inspection_refused(factory: Cli) -> None:
-    refused = factory.refused_create("reservation", code="RSV-1", metres="100")
-    assert refused["error"] == "roll_not_inspected"
+    factory.refused_create("reservation", code="RSV-1", metres="100", error="roll_not_inspected")
     assert factory.ok("reservation", "list")["total"] == 0
 
 
@@ -244,5 +242,4 @@ def test_rework_order_lifecycle(factory: Cli) -> None:
     factory.ok("rework-order transition", key="RW-1", to="in_progress")
     done = factory.ok("rework-order transition", key="RW-1", to="done")
     assert done["status"] == "done"
-    refused = factory.refused("rework-order transition", key="RW-1", to="open")
-    assert refused["error"] == "bad_transition"
+    factory.refused("rework-order transition", key="RW-1", to="open", error="bad_transition")
