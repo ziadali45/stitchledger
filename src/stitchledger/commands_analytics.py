@@ -44,26 +44,18 @@ def analytics_commands() -> list[Command]:
         row(
             quality, "purchase-order defect-profile", defect_profile, negative=("critical_present",)
         ),
-        row(
-            quality,
-            "quality defect-trend",
-            defect_trend_board,
-            negative=("rising_defects",),
-            mutation=False,
-        ),
+        row(quality, "quality defect-trend", defect_trend_board, negative=("rising_defects",)),
         row(
             quality,
             "quality inspector-calibration",
             inspector_calibration_board,
             negative=("calibration_review",),
-            mutation=False,
         ),
         row(
             quality,
             "quality rework-economics",
             rework_economics_board,
             negative=("backlog_exceeds_week", "scrap_cheaper"),
-            mutation=False,
         ),
         row(query, "fabric trim-queue", trim_queue, negative=("shortage",)),
         row(query, "purchase-order trim-position", order_trim_position, negative=("shortage",)),

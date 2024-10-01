@@ -143,21 +143,15 @@ def ops_commands() -> list[Command]:
             "lc exposure",
             lc_exposure_board,
             negative=("lc_overdue", "under_scheduled_present"),
-            mutation=False,
         ),
         row(
-            quality,
-            "certificate risk-board",
-            certificate_risk_board,
-            negative=("expired_present",),
-            mutation=False,
+            quality, "certificate risk-board", certificate_risk_board, negative=("expired_present",)
         ),
         row(
             finance,
             "freight quote-board",
             freight_quote_board,
             negative=("stale_quotes_present", "lane_without_live_quote"),
-            mutation=False,
         ),
         finance(
             "lc-milestone claim",
