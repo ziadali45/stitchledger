@@ -134,7 +134,7 @@ def concentration_hhi(values: Values) -> dict[str, object]:
     shares = [i(values, name) for name in ("share_a_bp", "share_b_bp", "share_c_bp")]
     if sum(shares) > 10000:
         raise unusable("share_over_100", "buyer shares exceed 10000 basis points in total")
-    hhi = sum((Decimal(share) / 100) ** 2 for share in shares)
+    hhi = sum(((Decimal(share) / 100) ** 2 for share in shares), Decimal(0))
     band = "high" if hhi >= 2500 else "moderate" if hhi >= 1500 else "unconcentrated"
     return {
         "hhi": v.quantize(hhi, "1"),
