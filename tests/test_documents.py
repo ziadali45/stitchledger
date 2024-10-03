@@ -9,7 +9,7 @@ def buyer_order(factory: Cli, buyer: str, code: str, quantity: int) -> None:
     factory.ok("buyer create", code=buyer, name=f"Buyer {buyer}", country="DE", currency="USD")
     factory.create(
         "purchase-order",
-        code=code,
+        code,
         buyer_id=buyer,
         quantity=quantity,
         order_date="2026-02-15",

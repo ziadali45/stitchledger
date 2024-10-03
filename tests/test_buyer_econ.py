@@ -79,7 +79,7 @@ def test_risk_board_findings_points_capped(factory: Cli) -> None:
     for code, severity in (("FND-1", "critical"), ("FND-2", "critical"), ("FND-3", "major")):
         factory.create(
             "audit-finding",
-            code=code,
+            code,
             buyer_id="B-01",
             category="quality",
             severity=severity,
@@ -109,19 +109,11 @@ def test_risk_board_concentration_splits_across_buyers(factory: Cli) -> None:
 def test_payment_profile_ageing_buckets(factory: Cli) -> None:
     make_invoice(factory)  # INV-1 625000 due 2026-05-20: current
     factory.create(
-        "invoice",
-        code="INV-2",
-        amount_cents="1000.00",
-        issued_date="2026-02-01",
-        due_date="2026-03-01",
+        "invoice", "INV-2", amount_cents="1000.00", issued_date="2026-02-01", due_date="2026-03-01"
     )
     factory.ok("invoice pay", key="INV-2", amount="400.00")
     factory.create(
-        "invoice",
-        code="INV-3",
-        amount_cents="500.00",
-        issued_date="2025-11-01",
-        due_date="2025-12-01",
+        "invoice", "INV-3", amount_cents="500.00", issued_date="2025-11-01", due_date="2025-12-01"
     )
     payload = factory.negative("buyer payment-profile", key="B-01", as_of="2026-04-10")
     assert payload["verdict"] == "severe_overdue"

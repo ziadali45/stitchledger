@@ -64,7 +64,7 @@ def test_peak_demand_two_readings_never_spike(factory: Cli) -> None:
 def wash_batch(factory: Cli, code: str, quantity: int, kg: str, shrinkage: int) -> None:
     factory.create(
         "wash-batch",
-        code=code,
+        code,
         po_id="PO-1",
         recipe_id="WR-ENZ",
         quantity=quantity,
@@ -124,12 +124,7 @@ def test_wash_process_board_failed_batches(factory: Cli) -> None:
     factory.create("wash-recipe", code="WR-ENZ")
     wash_batch(factory, "WB-1", 500, "125", 300)
     factory.create(
-        "wash-batch",
-        code="WB-2",
-        po_id="PO-1",
-        recipe_id="WR-ENZ",
-        quantity=100,
-        garment_weight_kg="25",
+        "wash-batch", "WB-2", po_id="PO-1", recipe_id="WR-ENZ", quantity=100, garment_weight_kg="25"
     )
     factory.ok("wash-batch fail", key="WB-2", reason="dye bleed")
     payload = factory.ok("wash process-board")

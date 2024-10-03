@@ -17,7 +17,7 @@ def certify(
 ) -> None:
     factory.create(
         "operator-certification",
-        code=code,
+        code,
         operator_code=operator,
         skill=skill,
         level=level,

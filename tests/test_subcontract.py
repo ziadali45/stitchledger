@@ -12,7 +12,7 @@ from stitchledger.engine import run_calc
 def subcontract(cli: Cli, code: str = "SUB-1", quantity: int = 500) -> dict:
     return cli.create(
         "subcontract-order",
-        code=code,
+        code,
         vendor="PrintCo",
         process="printing",
         quantity=quantity,

@@ -55,7 +55,7 @@ def test_buyer_compliance_ready_and_attention(factory: Cli) -> None:
     assert ready["open_findings"] == 0
     factory.create(
         "audit-finding",
-        code="FND-1",
+        "FND-1",
         category="documentation",
         description="Training records incomplete",
         due_date="2026-05-01",

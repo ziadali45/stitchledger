@@ -23,7 +23,7 @@ def test_fabric_ageing_buckets_and_value(factory: Cli) -> None:
 def test_fabric_ageing_mixed_buckets(factory: Cli) -> None:
     factory.create(
         "fabric-roll",
-        code="R-2",
+        "R-2",
         shade_lot="S2",
         width_cm=180,
         gsm=180,

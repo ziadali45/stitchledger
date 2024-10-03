@@ -27,7 +27,7 @@ def tna_task(
 def booking(factory: Cli, code: str, po: str, cutoff: str, etd: str, eta: str) -> None:
     factory.create(
         "shipment-booking",
-        code=code,
+        code,
         po_id=po,
         carrier="Maersk",
         method="sea",

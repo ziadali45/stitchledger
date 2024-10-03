@@ -18,7 +18,7 @@ def order(
 ) -> None:
     factory.create(
         "subcontract-order",
-        code=code,
+        code,
         vendor=vendor,
         process=process,
         quantity=quantity,

@@ -59,19 +59,10 @@ def test_manual_accrual_exact_amount_and_guards(factory: Cli) -> None:
 
 def test_accrual_without_penalty_clause_refused(factory: Cli) -> None:
     factory.create(
-        "purchase-order",
-        code="PO-2",
-        quantity="100",
-        order_date="2026-01-06",
-        ship_date="2026-04-02",
+        "purchase-order", "PO-2", quantity="100", order_date="2026-01-06", ship_date="2026-04-02"
     )
     refused = factory.refused_create(
-        "penalty-accrual",
-        code="PEN-X",
-        po_id="PO-2",
-        week_no=1,
-        days_late=3,
-        accrued_date="2026-04-05",
+        "penalty-accrual", "PEN-X", po_id="PO-2", week_no=1, days_late=3, accrued_date="2026-04-05"
     )
     assert refused["error"] == "no_penalty_clause"
 
