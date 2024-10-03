@@ -6,6 +6,34 @@ semantic versioning; the package version has one source of truth in
 
 ## Unreleased
 
+## 0.4.0
+
+Fourth factory build, depth on the existing 52 entities with no new
+entity surface: dispatch critical-ratio sequencing and expedite
+planning; AQL switching-rule replay and rectifying inspection;
+buyer risk, payment ageing and credit headroom; mixed-carton solver,
+carton weight variance and container load planning; CAPA ageing,
+repeat findings and buyer audit profile; fabric roll-end, shade
+continuity and relaxation boards; skill coverage, cross-training and
+absence risk; wash process, peak demand and meter freshness;
+maintenance downtime Pareto, backlog ageing and replacement
+candidates; subcontract vendor scorecard, exposure and process
+yield; letter-of-credit exposure, certificate risk and freight-quote
+staleness; defect trends, inspector calibration and rework
+economics; TNA slippage, amendment queue and booking cutoffs.
+Declaration skeletons were consolidated further (calculator case
+tables, refused-error assertions, positional record codes, binder
+defaults stated once). The surface is 451 leaf commands over 52
+entities, 235 calculators and 149 insight reports; schema
+migrations remain at v13 with frozen, hash-pinned DDL.
+
+Known limitations: the duplication gate remains red against its
+ratcheting ceilings. Blocks fell 128 to 60, filtered duplication
+24.97% to 20.09% and near-duplicate pairs 6 to 0, but absolute
+duplicate-extra rose 5,446 to 5,700 because declared-row idioms in
+the new depth areas outran conversion; ceilings were not raised to
+hide it. Actor identity remains attribution, not authentication.
+
 ## 0.3.0
 
 Third factory build: shipment scheduling with late-risk board and
