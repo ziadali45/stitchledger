@@ -222,18 +222,30 @@ class Cli:
         merged.update(fields)
         return merged
 
-    def create(self, entity_name: str, *, actor: str | None = "amina", **fields: object) -> dict:
+    def create(
+        self,
+        entity_name: str,
+        code: str | None = None,
+        *,
+        actor: str | None = "amina",
+        **fields: object,
+    ) -> dict:
         """Create one record, filling seeded/setup defaults (see above).
 
-        Explicit fields win. The merged row is exactly the row an
-        equivalent ``ok("<entity> create", ...)`` call would send for
-        the fields it names; defaults only supply the rest.
+        The record code may be named positionally, as most setup rows
+        have one; explicit fields win over defaults. The merged row is
+        exactly the row an equivalent ``ok("<entity> create", ...)``
+        call would send for the fields it names.
         """
+        if code is not None:
+            assert "code" not in fields, "code named twice"
+            fields["code"] = code
         return self.ok(f"{entity_name} create", actor=actor, **self._merged(entity_name, fields))
 
     def refused_create(
         self,
         entity_name: str,
+        code: str | None = None,
         *,
         expect: int = 1,
         actor: str | None = "amina",
@@ -246,6 +258,9 @@ class Cli:
         naming every field, so the refusal under test is unchanged;
         a test whose subject is a defaulted field passes it explicitly.
         """
+        if code is not None:
+            assert "code" not in fields, "code named twice"
+            fields["code"] = code
         merged = self._merged(entity_name, fields)
         return self.refused(
             f"{entity_name} create", expect=expect, actor=actor, error=error, **merged

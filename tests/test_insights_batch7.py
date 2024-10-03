@@ -71,11 +71,7 @@ def test_open_amendment_and_overdue_reports(factory: Cli) -> None:
         "machine create", code="M-9", name="Press", kind="pressing", installed_date="2026-01-01"
     )
     factory.create(
-        "maintenance-job",
-        code="JOB-9",
-        machine_id="M-9",
-        kind="inspection",
-        scheduled_date="2026-03-01",
+        "maintenance-job", "JOB-9", machine_id="M-9", kind="inspection", scheduled_date="2026-03-01"
     )
     rows = report(factory, "maintenance-overdue")["rows"]
     assert rows[0]["code"] == "JOB-9"

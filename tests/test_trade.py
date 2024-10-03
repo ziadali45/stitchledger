@@ -33,7 +33,7 @@ def test_lc_final_milestone_absorbs_rounding(factory: Cli) -> None:
     for index, pct in enumerate((3333, 3333, 3334), start=1):
         created = factory.create(
             "lc-milestone",
-            code=f"LC-9{index}",
+            f"LC-9{index}",
             po_id="PO-9",
             name=f"stage {index}",
             pct_bp=pct,
@@ -94,7 +94,7 @@ def test_buyer_scorecard_attention_and_healthy(factory: Cli) -> None:
     make_invoice(factory, amount="1000.00")
     factory.create(
         "audit-finding",
-        code="FND-1",
+        "FND-1",
         category="safety",
         severity="critical",
         description="Blocked fire exit",

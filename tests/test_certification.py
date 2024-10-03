@@ -14,7 +14,7 @@ def cert(
 ) -> dict:
     return cli.create(
         "operator-certification",
-        code=code,
+        code,
         operator_code=operator,
         skill=skill,
         level=level,
@@ -29,7 +29,7 @@ def test_issue_window_validation(factory: Cli) -> None:
     assert issued["status"] == "active"
     refused = factory.refused_create(
         "operator-certification",
-        code="CERT-2",
+        "CERT-2",
         operator_code="OP-2",
         level="basic",
         issued_date="2026-06-01",

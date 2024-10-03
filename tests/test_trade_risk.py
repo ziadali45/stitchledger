@@ -12,7 +12,7 @@ def milestone(factory: Cli, code: str, pct_bp: int, due: str, po: str = "PO-1") 
 def certificate(factory: Cli, code: str, kind: str, expiry: str) -> None:
     factory.create(
         "certificate",
-        code=code,
+        code,
         kind=kind,
         issuer="Example Audits",
         issued_date="2025-01-01",
@@ -31,7 +31,7 @@ def quote(
 ) -> None:
     factory.create(
         "freight-quote",
-        code=code,
+        code,
         carrier=carrier,
         method="sea",
         origin="Alexandria",

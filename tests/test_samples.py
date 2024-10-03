@@ -104,7 +104,7 @@ def test_critical_comment_blocks_approval_until_verified(factory: Cli) -> None:
     submit(factory, "SMP-FIT")
     factory.create(
         "fit-comment",
-        code="FC-1",
+        "FC-1",
         area="neckline",
         comment="rib collar waves after wash",
         severity="critical",
@@ -175,22 +175,12 @@ def test_approval_gate_stages(factory: Cli) -> None:
 def test_cutting_gate_setting(factory: Cli) -> None:
     factory.ok("settings set", key="require_pp_approval", value="on")
     refused = factory.refused_create(
-        "cut-plan",
-        code="CP-1",
-        marker_length_m="6.5",
-        plies=80,
-        efficiency_bp=8200,
-        planned_qty=1000,
+        "cut-plan", "CP-1", marker_length_m="6.5", plies=80, efficiency_bp=8200, planned_qty=1000
     )
     assert refused["error"] == "pp_not_approved"
     approve_through_pp(factory)
     plan = factory.create(
-        "cut-plan",
-        code="CP-1",
-        marker_length_m="6.5",
-        plies=80,
-        efficiency_bp=8200,
-        planned_qty=1000,
+        "cut-plan", "CP-1", marker_length_m="6.5", plies=80, efficiency_bp=8200, planned_qty=1000
     )
     assert plan["code"] == "CP-1"
 

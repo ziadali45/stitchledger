@@ -49,19 +49,11 @@ def test_booking_create_reports_ship_date_gap(factory: Cli) -> None:
 
 def test_booking_date_order_refused(factory: Cli) -> None:
     late_cutoff = factory.refused_create(
-        "shipment-booking",
-        code="BK-X",
-        carrier="Maersk",
-        eta="2026-04-24",
-        cutoff_date="2026-03-31",
+        "shipment-booking", "BK-X", carrier="Maersk", eta="2026-04-24", cutoff_date="2026-03-31"
     )
     assert late_cutoff["error"] == "cutoff_after_etd"
     early_eta = factory.refused_create(
-        "shipment-booking",
-        code="BK-Y",
-        carrier="Maersk",
-        eta="2026-03-29",
-        cutoff_date="2026-03-27",
+        "shipment-booking", "BK-Y", carrier="Maersk", eta="2026-03-29", cutoff_date="2026-03-27"
     )
     assert early_eta["error"] == "eta_before_etd"
 
@@ -70,7 +62,7 @@ def test_second_active_booking_refused_then_allowed_after_cancel(factory: Cli) -
     book(factory)
     again = factory.refused_create(
         "shipment-booking",
-        code="BK-2",
+        "BK-2",
         carrier="CMA",
         etd="2026-04-02",
         eta="2026-04-27",
@@ -87,11 +79,7 @@ def test_second_active_booking_refused_then_allowed_after_cancel(factory: Cli) -
 def test_booking_closed_order_refused(factory: Cli) -> None:
     factory.ok("purchase-order transition", key="PO-1", to="cancelled")
     refused = factory.refused_create(
-        "shipment-booking",
-        code="BK-1",
-        carrier="Maersk",
-        eta="2026-04-24",
-        cutoff_date="2026-03-27",
+        "shipment-booking", "BK-1", carrier="Maersk", eta="2026-04-24", cutoff_date="2026-03-27"
     )
     assert refused["error"] == "order_not_open"
 
@@ -201,11 +189,7 @@ def test_quote_comparison_no_valid_quote(factory: Cli) -> None:
 
 def test_consolidation_groups_by_buyer_week(factory: Cli) -> None:
     factory.create(
-        "purchase-order",
-        code="PO-2",
-        quantity="500",
-        order_date="2026-01-06",
-        ship_date="2026-04-02",
+        "purchase-order", "PO-2", quantity="500", order_date="2026-01-06", ship_date="2026-04-02"
     )
     book(factory)
     plan = factory.ok("schedule consolidation", as_of="2026-03-20")

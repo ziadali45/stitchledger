@@ -232,7 +232,7 @@ def test_rework_order_lifecycle(factory: Cli) -> None:
     bundle = factory.create("bundle", code="BND-1", quantity="50")
     rework = factory.create(
         "rework-order",
-        code="RW-1",
+        "RW-1",
         bundle_id=str(bundle["id"]),
         defect_code="open-seam",
         quantity="12",

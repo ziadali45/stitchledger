@@ -73,7 +73,7 @@ def test_round3_order_flow(factory: Cli) -> None:
     # Subcontract embroidery out and back with rejects.
     factory.create(
         "subcontract-order",
-        code="SUB-1",
+        "SUB-1",
         vendor="EmbroideryCo",
         process="embroidery",
         quantity=1100,

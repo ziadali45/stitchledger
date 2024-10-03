@@ -59,12 +59,7 @@ def test_penalty_and_sample_edges(factory: Cli) -> None:
     )
     assert refused["error"] == "bad_transition"
     factory.create(
-        "fit-comment",
-        code="FC-1",
-        sample_id="SMP-1",
-        area="sleeve",
-        comment="tight",
-        severity="major",
+        "fit-comment", "FC-1", sample_id="SMP-1", area="sleeve", comment="tight", severity="major"
     )
     factory.refused("fit-comment verify", key="FC-1", error="bad_transition")
 

@@ -68,7 +68,7 @@ def test_buyer_profitability_and_concentration(factory: Cli) -> None:
     factory.create("buyer", code="B-02", name="Second Buyer")
     factory.create(
         "purchase-order",
-        code="PO-9",
+        "PO-9",
         buyer_id="B-02",
         quantity="1000",
         order_date="2026-01-06",

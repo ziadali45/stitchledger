@@ -35,7 +35,7 @@ def seed_round3(factory: Cli) -> None:
     factory.create("shipment-booking", code="BK-1")
     factory.create(
         "freight-quote",
-        code="Q-1",
+        "Q-1",
         carrier="Oceanic",
         method="sea",
         origin="Port A",
@@ -68,7 +68,7 @@ def seed_round3(factory: Cli) -> None:
     factory.create("meter-reading", code="RD-1", value="10000")
     factory.create(
         "subcontract-order",
-        code="SUB-1",
+        "SUB-1",
         vendor="PrintCo",
         process="printing",
         quantity=100,

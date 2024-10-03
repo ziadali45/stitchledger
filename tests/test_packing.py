@@ -123,7 +123,7 @@ def make_cartons(factory: Cli, count: int, *, quantity: int = 24, gross: str = "
     for index in range(count):
         factory.create(
             "carton",
-            code=f"CTN-{index + 1}",
+            f"CTN-{index + 1}",
             colour="navy",
             size_mix="S:M:L 1:2:1",
             quantity=quantity,
