@@ -21,7 +21,7 @@ def test_init_idempotent_and_health(cli: Cli) -> None:
     assert health["tables"]["actors"] == 1
     assert health["records"] >= 3
     version = cli.ok("version")
-    assert version["version"] == "0.3.0"
+    assert version["version"] == "0.4.0"
 
 
 def test_health_before_init_refused(tmp_path: Path) -> None:
