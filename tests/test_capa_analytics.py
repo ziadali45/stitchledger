@@ -16,7 +16,7 @@ from stitchledger.domain_capa_analytics import _bucket, _exposure
 def finding(factory: Cli, code: str, category: str, severity: str, due: str = "2026-04-15") -> None:
     factory.create(
         "audit-finding",
-        code=code,
+        code,
         category=category,
         severity=severity,
         description=f"{category} finding {code}",
@@ -27,7 +27,7 @@ def finding(factory: Cli, code: str, category: str, severity: str, due: str = "2
 def action(factory: Cli, code: str, finding_code: str, due: str, owner: str) -> None:
     factory.create(
         "capa-action",
-        code=code,
+        code,
         finding_id=finding_code,
         action=f"Correct {code}",
         owner=owner,

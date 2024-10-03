@@ -7,12 +7,7 @@ from tests.conftest import Cli, inspect_roll_ok, make_bundle, reserve
 
 def make_plan(factory: Cli, code: str = "CP-1", marker: str = "6.5", plies: int = 80) -> dict:
     return factory.create(
-        "cut-plan",
-        code=code,
-        marker_length_m=marker,
-        plies=plies,
-        efficiency_bp=8200,
-        planned_qty=1000,
+        "cut-plan", code, marker_length_m=marker, plies=plies, efficiency_bp=8200, planned_qty=1000
     )
 
 
@@ -39,12 +34,7 @@ def test_lay_check_short_then_covered(factory: Cli) -> None:
 
 def test_lay_check_efficiency_bands(factory: Cli) -> None:
     factory.create(
-        "cut-plan",
-        code="CP-LOW",
-        marker_length_m="5",
-        plies=10,
-        efficiency_bp=6500,
-        planned_qty=100,
+        "cut-plan", "CP-LOW", marker_length_m="5", plies=10, efficiency_bp=6500, planned_qty=100
     )
     payload = factory.negative("cut-plan lay-check", key="CP-LOW")  # no fabric committed yet
     assert payload["efficiency_verdict"] == "poor"

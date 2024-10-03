@@ -143,7 +143,7 @@ def test_rework_economics_queue_cost_and_clearance(factory: Cli) -> None:
     ):
         factory.create(
             "rework-order",
-            code=code,
+            code,
             bundle_id="BND-1",
             defect_code=defect_code,
             quantity=quantity,
@@ -236,7 +236,7 @@ def test_quality_analytics_reports(factory: Cli) -> None:
     ):
         factory.create(
             "rework-order",
-            code=code,
+            code,
             bundle_id="BND-1",
             defect_code=defect_code,
             quantity=quantity,

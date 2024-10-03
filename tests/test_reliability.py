@@ -14,7 +14,7 @@ def breakdown(
 ) -> None:
     factory.create(
         "maintenance-job",
-        code=code,
+        code,
         machine_id=machine_code,
         kind="breakdown",
         scheduled_date="2026-03-01",

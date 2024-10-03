@@ -30,7 +30,7 @@ def test_penalty_and_quote_reports(factory: Cli) -> None:
     assert rows == [{"month": "2026-04", "accruals": 3, "amount_cents": 18750, "open_cents": 18750}]
     factory.create(
         "freight-quote",
-        code="Q-1",
+        "Q-1",
         carrier="Oceanic",
         method="sea",
         origin="Port A",

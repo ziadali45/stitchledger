@@ -124,7 +124,7 @@ def test_dogfood_refusals(factory: Cli) -> None:
 def test_compliance_certificate_and_finding_lifecycle(factory: Cli) -> None:
     certificate = factory.create(
         "certificate",
-        code="CERT-1",
+        "CERT-1",
         kind="social_audit",
         issuer="Example Assurance",
         scope="Factory site and dormitory",
@@ -144,7 +144,7 @@ def test_compliance_certificate_and_finding_lifecycle(factory: Cli) -> None:
 
     finding = factory.create(
         "audit-finding",
-        code="FND-1",
+        "FND-1",
         category="quality",
         description="Needle control log gaps",
         due_date="2026-04-15",
@@ -161,7 +161,7 @@ def test_compliance_certificate_and_finding_lifecycle(factory: Cli) -> None:
 def test_trim_stock_and_carton_lifecycle(factory: Cli) -> None:
     trim = factory.create(
         "trim-stock",
-        code="TRM-1",
+        "TRM-1",
         item_code="LBL-1",
         description="Care labels",
         quantity=1000,

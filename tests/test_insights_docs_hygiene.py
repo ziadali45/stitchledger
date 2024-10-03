@@ -45,7 +45,7 @@ def seed_rich(factory: Cli) -> Cli:
     )
     factory.create(
         "rework-order",
-        code="RW-1",
+        "RW-1",
         bundle_id=str(bundle["id"]),
         defect_code="open-seam",
         quantity=5,
@@ -55,7 +55,7 @@ def seed_rich(factory: Cli) -> Cli:
     factory.create("invoice", code="INV-1", amount_cents="3125.00")
     factory.create(
         "certificate",
-        code="CERT-1",
+        "CERT-1",
         kind="social_audit",
         issuer="Example Assurance",
         scope="Factory site",
@@ -64,7 +64,7 @@ def seed_rich(factory: Cli) -> Cli:
     )
     factory.create(
         "audit-finding",
-        code="FND-1",
+        "FND-1",
         category="quality",
         description="Needle control log gaps",
         due_date="2026-04-15",

@@ -8,7 +8,7 @@ from tests.conftest import Cli
 def restriction(factory: Cli) -> None:
     factory.create(
         "chemical-restriction",
-        code="CHEM-1",
+        "CHEM-1",
         substance="formaldehyde",
         limit_value="75",
         unit="mg/kg",
@@ -34,11 +34,7 @@ def test_chemical_check_superseded_restriction_ignored(factory: Cli) -> None:
     restriction(factory)
     factory.ok("chemical-restriction transition", key="CHEM-1", to="superseded")
     factory.create(
-        "chemical-restriction",
-        code="CHEM-2",
-        substance="formaldehyde",
-        limit_value="20",
-        unit="mg/kg",
+        "chemical-restriction", "CHEM-2", substance="formaldehyde", limit_value="20", unit="mg/kg"
     )
     payload = factory.negative("chemical check", substance="formaldehyde", result="60")
     assert payload["restriction"] == "CHEM-2"
@@ -77,25 +73,17 @@ def test_composition_label_problems_listed(factory: Cli) -> None:
 def finding_with_capa(factory: Cli) -> None:
     factory.create(
         "audit-finding",
-        code="FND-1",
+        "FND-1",
         category="safety",
         severity="critical",
         description="Blocked fire exit",
         due_date="2026-03-15",
     )
     factory.create(
-        "capa-action",
-        code="CAPA-1",
-        action="Clear exit corridor",
-        owner="Rahim",
-        due_date="2026-03-10",
+        "capa-action", "CAPA-1", action="Clear exit corridor", owner="Rahim", due_date="2026-03-10"
     )
     factory.create(
-        "capa-action",
-        code="CAPA-2",
-        action="Monthly exit drill",
-        owner="Rahim",
-        due_date="2026-04-10",
+        "capa-action", "CAPA-2", action="Monthly exit drill", owner="Rahim", due_date="2026-04-10"
     )
 
 
@@ -135,7 +123,7 @@ def test_capa_overdue_worst_first(factory: Cli) -> None:
     )
     factory.create(
         "capa-action",
-        code="CAPA-9",
+        "CAPA-9",
         finding_id="FND-2",
         action="File training records",
         due_date="2026-02-01",
