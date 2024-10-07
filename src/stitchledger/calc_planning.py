@@ -6,6 +6,12 @@ import math
 from decimal import Decimal
 
 from stitchledger import validate as v
+from stitchledger.calc_continuity import CONTINUITY_CALCS
+from stitchledger.calc_dispatch import DISPATCH_CALCS
+from stitchledger.calc_logistics import LOGISTICS_CALCS
+from stitchledger.calc_packing import PACKING_CALCS
+from stitchledger.calc_schedule_risk import SCHEDULE_RISK_CALCS
+from stitchledger.calc_utilities import UTILITY_CALCS
 from stitchledger.engine import (
     Calc,
     Values,
@@ -22,13 +28,6 @@ from stitchledger.engine import (
 from stitchledger.errors import unusable
 
 C = grouped("planning")
-
-from stitchledger.calc_continuity import CONTINUITY_CALCS  # noqa: E402
-from stitchledger.calc_dispatch import DISPATCH_CALCS  # noqa: E402
-from stitchledger.calc_logistics import LOGISTICS_CALCS  # noqa: E402
-from stitchledger.calc_packing import PACKING_CALCS  # noqa: E402
-from stitchledger.calc_schedule_risk import SCHEDULE_RISK_CALCS  # noqa: E402
-from stitchledger.calc_utilities import UTILITY_CALCS  # noqa: E402
 
 
 @C("booked_minutes available_minutes")

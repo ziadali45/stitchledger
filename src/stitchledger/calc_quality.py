@@ -7,6 +7,10 @@ from decimal import Decimal
 from statistics import NormalDist
 
 from stitchledger import validate as v
+from stitchledger.calc_capa import CAPA_CALCS
+from stitchledger.calc_quality_analytics import QUALITY_ANALYTICS_CALCS
+from stitchledger.calc_quality_stats import QUALITY_STATS_CALCS
+from stitchledger.calc_switching import SWITCHING_CALCS
 from stitchledger.engine import (
     Calc,
     Values,
@@ -24,10 +28,6 @@ from stitchledger.store import row_int
 
 C = grouped("quality")
 
-from stitchledger.calc_capa import CAPA_CALCS  # noqa: E402
-from stitchledger.calc_quality_analytics import QUALITY_ANALYTICS_CALCS  # noqa: E402
-from stitchledger.calc_quality_stats import QUALITY_STATS_CALCS  # noqa: E402
-from stitchledger.calc_switching import SWITCHING_CALCS  # noqa: E402
 
 # Single-sampling normal inspection, general level II (declared factory
 # plan table): lot-size ceiling -> (code letter, sample size).
