@@ -5,6 +5,9 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
+from stitchledger.calc_cutting import CUTTING_CALCS
+from stitchledger.calc_people import PEOPLE_CALCS
+from stitchledger.calc_reliability import RELIABILITY_CALCS
 from stitchledger.engine import (
     Calc,
     Values,
@@ -21,10 +24,6 @@ from stitchledger.engine import (
 from stitchledger.errors import unusable
 
 C = grouped("production")
-
-from stitchledger.calc_cutting import CUTTING_CALCS  # noqa: E402
-from stitchledger.calc_people import PEOPLE_CALCS  # noqa: E402
-from stitchledger.calc_reliability import RELIABILITY_CALCS  # noqa: E402
 
 
 @C("observed_minutes rating_pct allowance_pct=15", name="smv")
