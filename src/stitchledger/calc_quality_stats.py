@@ -6,12 +6,11 @@ import math
 from decimal import Decimal
 
 from stitchledger import validate as v
+from stitchledger.calc_spc import SPC_CALCS
 from stitchledger.engine import Calc, Values, ceil, d, grouped, i, pct, positive, positive_int
 from stitchledger.errors import unusable
 
 C = grouped("quality")
-
-from stitchledger.calc_spc import SPC_CALCS  # noqa: E402
 
 
 @C("total_inspected:i total_defects:i subgroup_size:i")

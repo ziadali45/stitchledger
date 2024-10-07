@@ -6,6 +6,8 @@ import math
 from decimal import Decimal
 
 from stitchledger import validate as v
+from stitchledger.calc_freight import FREIGHT_CALCS
+from stitchledger.calc_warehouse import WAREHOUSE_CALCS
 from stitchledger.engine import (
     Calc,
     Values,
@@ -21,8 +23,6 @@ from stitchledger.engine import (
 from stitchledger.errors import unusable
 
 C = grouped("planning")
-from stitchledger.calc_freight import FREIGHT_CALCS  # noqa: E402
-from stitchledger.calc_warehouse import WAREHOUSE_CALCS  # noqa: E402
 
 
 @C("fabric_days:i trim_days:i cutting_days:i sewing_days:i finishing_days:i buffer_days:i=0")

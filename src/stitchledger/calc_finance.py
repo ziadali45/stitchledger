@@ -5,6 +5,11 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
+from stitchledger.calc_buyer_econ import BUYER_ECON_CALCS
+from stitchledger.calc_cash import CASH_CALCS
+from stitchledger.calc_outsourcing import OUTSOURCING_CALCS
+from stitchledger.calc_trade import TRADE_CALCS
+from stitchledger.calc_trade_risk import TRADE_RISK_CALCS
 from stitchledger.engine import (
     Calc,
     Values,
@@ -20,12 +25,6 @@ from stitchledger.engine import (
 from stitchledger.errors import unusable
 
 C = grouped("finance")
-
-from stitchledger.calc_buyer_econ import BUYER_ECON_CALCS  # noqa: E402
-from stitchledger.calc_cash import CASH_CALCS  # noqa: E402
-from stitchledger.calc_outsourcing import OUTSOURCING_CALCS  # noqa: E402
-from stitchledger.calc_trade import TRADE_CALCS  # noqa: E402
-from stitchledger.calc_trade_risk import TRADE_RISK_CALCS  # noqa: E402
 
 
 @C(

@@ -5,6 +5,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
+from stitchledger.calc_operations import OPERATIONS_CALCS
 from stitchledger.engine import (
     Calc,
     Values,
@@ -21,8 +22,6 @@ from stitchledger.engine import (
 from stitchledger.errors import unusable
 
 C = grouped("production")
-
-from stitchledger.calc_operations import OPERATIONS_CALCS  # noqa: E402
 
 
 @C("wip_pieces:i daily_output", name="wip-days")
