@@ -8,7 +8,13 @@ import os
 import stat
 from pathlib import Path
 
+import pytest
 from tests.conftest import Cli
+
+from stitchledger import commands_data
+from stitchledger.command_types import Context
+from stitchledger.config import Settings
+from stitchledger.store import Session
 
 
 def test_init_idempotent_and_health(cli: Cli) -> None:
@@ -69,6 +75,31 @@ def test_backup_restore_round_trip(factory: Cli, tmp_path: Path) -> None:
     assert restored["schema_version"] == 13
     assert factory.ok("buyer list", actor="amina")["total"] == 1
     assert stat.S_IMODE(os.stat(factory.db_path).st_mode) == 0o600
+
+
+def test_backup_restore_failure_reopens_live_session(
+    factory: Cli, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    backup = tmp_path / "backup.db"
+    factory.ok("backup create", path=str(backup))
+    ctx = Context(
+        settings=Settings(db_path=factory.db_path),
+        session=Session.connect(factory.db_path),
+        actor="amina",
+    )
+
+    def broken_copy(source: Path, dest: Path) -> None:
+        raise OSError("disk full")
+
+    monkeypatch.setattr(commands_data.shutil, "copyfile", broken_copy)
+    with pytest.raises(OSError, match="disk full"):
+        commands_data._backup_restore(ctx, {"path": str(backup)})
+    # The swap never landed, so the reopened session is the live
+    # database with its seeded buyer intact, not a stranded None.
+    assert ctx.session is not None
+    rows = ctx.db().fetchall("SELECT code FROM buyers", ())
+    assert [row["code"] for row in rows] == ["B-01"]
+    ctx.db().close()
 
 
 def test_backup_restore_refuses_garbage(factory: Cli, tmp_path: Path) -> None:
