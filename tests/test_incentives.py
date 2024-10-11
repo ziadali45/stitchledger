@@ -4,11 +4,9 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-import pytest
-from tests.conftest import Cli, produce
+from tests.conftest import Cli, produce, refused_call
 
 from stitchledger.engine import run_calc
-from stitchledger.errors import StitchError
 
 
 def scheme(cli: Cli, code: str = "INC-STD", **overrides: object) -> dict:
@@ -24,9 +22,8 @@ def scheme(cli: Cli, code: str = "INC-STD", **overrides: object) -> dict:
 
 
 def operator(cli: Cli, code: str, efficiency: int) -> dict:
-    return cli.ok(
-        "line-operator create",
-        line_id="L-1",
+    return cli.create(
+        "line-operator",
         operator_code=code,
         name=f"Operator {code}",
         skill_grade="A",
@@ -74,14 +71,7 @@ def test_cap_bounds_payout(factory: Cli) -> None:
     scheme(factory, cap_cents_per_operator="10.00")
     operator(factory, "OP-1", 9000)
     produce(factory, 1000, entry_date="2026-03-20", defects=0)
-    payout = factory.ok(
-        "incentive-payout create",
-        code="PAY-1",
-        scheme_id="INC-STD",
-        line_id="L-1",
-        operator_code="OP-1",
-        period="2026-03",
-    )
+    payout = factory.create("incentive-payout", code="PAY-1", period="2026-03")
     assert payout["pieces"] == 1000
     assert payout["amount_cents"] == 1000
     assert payout["reason"] == "capped"
@@ -90,50 +80,20 @@ def test_cap_bounds_payout(factory: Cli) -> None:
 
 def test_manual_payout_guards(factory: Cli) -> None:
     seeded(factory)
-    payout = factory.ok(
-        "incentive-payout create",
-        code="PAY-1",
-        scheme_id="INC-STD",
-        line_id="L-1",
-        operator_code="OP-1",
-        period="2026-03",
-    )
+    payout = factory.create("incentive-payout", code="PAY-1", period="2026-03")
     assert payout["amount_usd"] == "28.10"
-    duplicate = factory.refused(
-        "incentive-payout create",
-        code="PAY-2",
-        scheme_id="INC-STD",
-        line_id="L-1",
-        operator_code="OP-1",
-        period="2026-03",
-    )
+    duplicate = factory.refused_create("incentive-payout", code="PAY-2", period="2026-03")
     assert duplicate["error"] == "payout_exists"
-    stranger = factory.refused(
-        "incentive-payout create",
-        code="PAY-3",
-        scheme_id="INC-STD",
-        line_id="L-1",
-        operator_code="OP-9",
-        period="2026-03",
+    stranger = factory.refused_create(
+        "incentive-payout", code="PAY-3", operator_code="OP-9", period="2026-03"
     )
     assert stranger["error"] == "operator_not_on_line"
-    bad_period = factory.refused(
-        "incentive-payout create",
-        code="PAY-4",
-        scheme_id="INC-STD",
-        line_id="L-1",
-        operator_code="OP-2",
-        period="2026-13",
-        expect=2,
+    bad_period = factory.refused_create(
+        "incentive-payout", expect=2, code="PAY-4", operator_code="OP-2", period="2026-13"
     )
     assert bad_period["error"] == "bad_period"
-    no_production = factory.refused(
-        "incentive-payout create",
-        code="PAY-5",
-        scheme_id="INC-STD",
-        line_id="L-1",
-        operator_code="OP-2",
-        period="2026-02",
+    no_production = factory.refused_create(
+        "incentive-payout", code="PAY-5", operator_code="OP-2", period="2026-02"
     )
     assert no_production["error"] == "no_production"
 
@@ -144,21 +104,15 @@ def test_approve_then_pay_flow(factory: Cli) -> None:
     code = "INC-L-1-2026-03-OP-1"
     early_pay = factory.refused("incentive-payout pay", key=code)
     assert early_pay["error"] == "bad_transition"
-    factory.ok("actor create", code="merch", name="Merch", role="merchandiser")
-    denied_code, denied, _ = factory.run(
-        "incentive-payout", "approve", "--key", code, actor="merch"
-    )
-    assert denied_code == 1
+    factory.create("actor", code="merch", name="Merch", role="merchandiser")
+    denied = factory.negative("incentive-payout", "approve", "--key", code, actor="merch")
     assert denied["error"] == "permission_denied"
     approved = factory.ok("incentive-payout approve", key=code)
     assert approved["status"] == "approved"
     paid = factory.ok("incentive-payout pay", key=code)
     assert paid["status"] == "paid"
     assert paid["amount_usd"] == "28.10"
-    generic_code, _, _ = factory.run(
-        "incentive-payout", "transition", "--key", code, "--to", "approved"
-    )
-    assert generic_code == 2
+    factory.unusable("incentive-payout", "transition", "--key", code, "--to", "approved")
 
 
 def test_summary_and_simulation(factory: Cli) -> None:
@@ -175,8 +129,7 @@ def test_summary_and_simulation(factory: Cli) -> None:
     # Simulation persists nothing: summary is unchanged.
     summary = factory.ok("incentive summary", period="2026-03")
     assert summary["total_cents"] == 2810
-    empty_code, empty, _ = factory.run("incentive", "summary", "--period", "2026-01")
-    assert empty_code == 1
+    empty = factory.negative("incentive", "summary", "--period", "2026-01")
     assert empty["verdict"] == "empty"
 
 
@@ -215,8 +168,8 @@ def test_incentive_calculators() -> None:
     )
     assert share["share_pieces"] == 562
     assert share["share_pct"] == Decimal("56.25")
-    with pytest.raises(StitchError):
-        run_calc(
-            "operator-share",
-            {"line_produced": 100, "own_efficiency_bp": 9000, "total_efficiency_bp": 8000},
-        )
+    refused_call(
+        run_calc,
+        "operator-share",
+        {"line_produced": 100, "own_efficiency_bp": 9000, "total_efficiency_bp": 8000},
+    )

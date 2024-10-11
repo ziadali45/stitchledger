@@ -1,0 +1,259 @@
+"""Compliance analytics: CAPA ageing, repeat findings, buyer audit profile.
+
+The compliance module owns the workflow (close only when verified,
+verify only with evidence). This module judges the book: how old the
+open corrective actions are, weighted by the severity of the finding
+behind them; which buyer/category pairs keep recurring, because a
+third labour finding is a system failure rather than an incident;
+and one buyer's whole audit position in a single profile.
+
+Exposure weights are declared, not hidden: critical 10, major 4,
+minor 1, scaled by one plus a thirtieth per overdue day, so a
+critical action thirty days late carries twice the exposure of the
+same action due today. Every component is stated beside the total.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import date, timedelta
+from decimal import Decimal
+
+from stitchledger import validate as v
+from stitchledger.records import get_record
+from stitchledger.specs import entity
+from stitchledger.store import Session, row_int
+
+SEVERITY_WEIGHT = {"critical": 10, "major": 4, "minor": 1}
+AGEING_BUCKETS = ("not_due", "1_7", "8_30", "31_90", "over_90")
+
+
+@dataclass
+class _OwnerLoad:
+    owner: str
+    open_actions: int = 0
+    overdue: int = 0
+    exposure: Decimal = Decimal(0)
+
+
+def _bucket(days_overdue: int) -> str:
+    if days_overdue <= 0:
+        return "not_due"
+    if days_overdue <= 7:
+        return "1_7"
+    if days_overdue <= 30:
+        return "8_30"
+    if days_overdue <= 90:
+        return "31_90"
+    return "over_90"
+
+
+def _exposure(severity: str, days_overdue: int) -> Decimal:
+    """Severity weight aged by a thirtieth per overdue day."""
+    weight = Decimal(SEVERITY_WEIGHT.get(severity, 1))
+    aged = weight * (1 + Decimal(max(days_overdue, 0)) / 30)
+    return v.quantize(aged)
+
+
+def capa_ageing_board(session: Session, *, as_of: date) -> dict[str, object]:
+    """Open CAPA actions aged into buckets, exposure-weighted, worst first."""
+    rows = session.fetchall(
+        "SELECT c.code, c.action, c.owner, c.due_date, c.status,"
+        " f.code AS finding, f.category, f.severity, b.code AS buyer"
+        " FROM capa_actions c"
+        " JOIN audit_findings f ON f.id = c.finding_id"
+        " LEFT JOIN buyers b ON b.id = f.buyer_id"
+        " WHERE c.status NOT IN ('done', 'verified')"
+        " ORDER BY c.due_date, c.code",
+        (),
+    )
+    buckets = dict.fromkeys(AGEING_BUCKETS, 0)
+    owners: dict[str, _OwnerLoad] = {}
+    enriched: list[dict[str, object]] = []
+    total_exposure = Decimal(0)
+    overdue = 0
+    critical_overdue = 0
+    due_within_7 = 0
+    for row in rows:
+        due = v.parse_date(row["due_date"], "due_date")
+        days_overdue = (as_of - due).days
+        severity = str(row["severity"])
+        exposure = _exposure(severity, days_overdue)
+        total_exposure += exposure
+        buckets[_bucket(days_overdue)] += 1
+        if days_overdue > 0:
+            overdue += 1
+            if severity == "critical":
+                critical_overdue += 1
+        elif days_overdue >= -7:
+            due_within_7 += 1
+        owner = str(row["owner"] or "unassigned")
+        load = owners.setdefault(owner, _OwnerLoad(owner))
+        load.open_actions += 1
+        load.overdue += 1 if days_overdue > 0 else 0
+        load.exposure += exposure
+        enriched.append(
+            {
+                **row,
+                "buyer": row["buyer"] or "factory",
+                "owner": owner,
+                "days_overdue": days_overdue,
+                "bucket": _bucket(days_overdue),
+                "exposure": str(exposure),
+            }
+        )
+    enriched.sort(key=lambda item: (-Decimal(str(item["exposure"])), str(item["code"])))
+    owner_rows = [
+        {
+            "owner": load.owner,
+            "open_actions": load.open_actions,
+            "overdue": load.overdue,
+            "exposure": str(v.quantize(load.exposure)),
+        }
+        for load in sorted(owners.values(), key=lambda load: (-load.exposure, load.owner))
+    ]
+    if critical_overdue:
+        verdict = "critical_overdue"
+    elif overdue:
+        verdict = "overdue_present"
+    elif due_within_7:
+        verdict = "due_within_7"
+    else:
+        verdict = "clear"
+    return {
+        "as_of": as_of.isoformat(),
+        "open_actions": len(enriched),
+        "overdue": overdue,
+        "critical_overdue": critical_overdue,
+        "due_within_7": due_within_7,
+        "buckets": buckets,
+        "total_exposure": str(v.quantize(total_exposure)),
+        "owners": owner_rows,
+        "rows": enriched,
+        "verdict": verdict,
+    }
+
+
+def repeat_finding_board(
+    session: Session, *, as_of: date, window_days: int = 365
+) -> dict[str, object]:
+    """Buyer/category pairs with recurring findings inside the window.
+
+    A pair is a repeat at three findings, or two criticals: either
+    pattern says the corrective action treated the incident, not the
+    cause. Score is declared arithmetic -- two per finding, five per
+    critical, three per still-open finding -- stated beside the rows.
+    """
+    window = v.require_range(window_days, "window_days", 30, 1825)
+    since = (as_of - timedelta(days=window)).isoformat()
+    rows = session.fetchall(
+        "SELECT COALESCE(b.code, 'factory') AS buyer, f.category,"
+        " COUNT(*) AS findings,"
+        " SUM(CASE WHEN f.status != 'closed' THEN 1 ELSE 0 END) AS open_findings,"
+        " SUM(CASE WHEN f.severity = 'critical' THEN 1 ELSE 0 END) AS critical,"
+        " SUM(CASE WHEN f.severity = 'major' THEN 1 ELSE 0 END) AS major,"
+        " MAX(f.due_date) AS latest_due"
+        " FROM audit_findings f LEFT JOIN buyers b ON b.id = f.buyer_id"
+        " WHERE substr(f.created_at, 1, 10) >= ? AND substr(f.created_at, 1, 10) <= ?"
+        " GROUP BY buyer, f.category ORDER BY findings DESC, buyer, f.category",
+        (since, as_of.isoformat()),
+    )
+    enriched: list[dict[str, object]] = []
+    repeats = 0
+    for row in rows:
+        findings = row_int(row, "findings")
+        critical = row_int(row, "critical")
+        open_findings = row_int(row, "open_findings")
+        repeat = findings >= 3 or critical >= 2
+        repeats += 1 if repeat else 0
+        enriched.append(
+            {**row, "repeat": repeat, "score": findings * 2 + critical * 5 + open_findings * 3}
+        )
+    enriched.sort(key=lambda item: (-int(str(item["score"])), str(item["buyer"])))
+    if repeats:
+        verdict = "repeat_present"
+    elif any(int(str(item["findings"])) >= 2 for item in enriched):
+        verdict = "watch"
+    else:
+        verdict = "clear"
+    return {
+        "as_of": as_of.isoformat(),
+        "window_days": window,
+        "since": since,
+        "pairs": len(enriched),
+        "repeat_pairs": repeats,
+        "rows": enriched,
+        "verdict": verdict,
+    }
+
+
+def buyer_audit_profile(session: Session, buyer_id: int, *, as_of: date) -> dict[str, object]:
+    """One buyer's audit position: findings, CAPA closure, overdue load."""
+    buyer = get_record(session, entity("buyer"), buyer_id)
+    findings = session.fetchall(
+        "SELECT severity, status, COUNT(*) AS n FROM audit_findings"
+        " WHERE buyer_id = ? GROUP BY severity, status",
+        (buyer_id,),
+    )
+    by_severity = dict.fromkeys(SEVERITY_WEIGHT, 0)
+    open_findings = 0
+    closed_findings = 0
+    for row in findings:
+        count = row_int(row, "n")
+        by_severity[str(row["severity"])] += count
+        if row["status"] == "closed":
+            closed_findings += count
+        else:
+            open_findings += count
+    actions = session.fetchall(
+        "SELECT c.status, c.due_date, f.severity FROM capa_actions c"
+        " JOIN audit_findings f ON f.id = c.finding_id WHERE f.buyer_id = ?",
+        (buyer_id,),
+    )
+    verified = sum(1 for row in actions if row["status"] == "verified")
+    open_actions = [row for row in actions if row["status"] not in ("done", "verified")]
+    overdue_actions = [
+        row for row in open_actions if v.parse_date(row["due_date"], "due_date") < as_of
+    ]
+    exposure = sum(
+        (
+            _exposure(
+                str(row["severity"]), (as_of - v.parse_date(row["due_date"], "due_date")).days
+            )
+            for row in open_actions
+        ),
+        Decimal(0),
+    )
+    total_findings = open_findings + closed_findings
+    closure_rate = str(v.quantize(Decimal(verified) * 100 / len(actions))) if actions else "0.00"
+    # Declared deduction score: open criticals hurt most, verified
+    # closure earns back, overdue actions compound. Floored at zero.
+    score = Decimal(100)
+    score -= Decimal(by_severity["critical"] * 12 + by_severity["major"] * 5)
+    score -= Decimal(len(overdue_actions) * 4)
+    score += Decimal(verified * 2)
+    score = max(min(score, Decimal(100)), Decimal(0))
+    if any(row["severity"] == "critical" for row in overdue_actions):
+        verdict = "critical_overdue"
+    elif overdue_actions:
+        verdict = "overdue_present"
+    elif open_findings:
+        verdict = "open_findings"
+    else:
+        verdict = "clear"
+    return {
+        "buyer": buyer["code"],
+        "as_of": as_of.isoformat(),
+        "findings": total_findings,
+        "open_findings": open_findings,
+        "closed_findings": closed_findings,
+        "by_severity": by_severity,
+        "capa_actions": len(actions),
+        "verified_actions": verified,
+        "open_actions": len(open_actions),
+        "overdue_actions": len(overdue_actions),
+        "closure_rate_pct": closure_rate,
+        "exposure": str(v.quantize(exposure)),
+        "audit_score": str(v.quantize(score)),
+        "verdict": verdict,
+    }

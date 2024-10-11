@@ -37,10 +37,7 @@ def test_roll_inspection_rejects_over_point_limit(factory: Cli) -> None:
     )
     assert result["status"] == "rejected"
     assert result["four_point"]["verdict"] == "reject"
-    refused = factory.refused(
-        "reservation create", code="RSV-1", po_id="PO-1", roll_id="R-1", metres="10"
-    )
-    assert refused["error"] == "roll_not_inspected"
+    factory.refused_create("reservation", code="RSV-1", metres="10", error="roll_not_inspected")
 
 
 def test_inspected_metres_cannot_exceed_roll_length(factory: Cli) -> None:
@@ -58,10 +55,7 @@ def test_inspected_metres_cannot_exceed_roll_length(factory: Cli) -> None:
 
 
 def test_reserve_before_inspection_refused(factory: Cli) -> None:
-    refused = factory.refused(
-        "reservation create", code="RSV-1", po_id="PO-1", roll_id="R-1", metres="100"
-    )
-    assert refused["error"] == "roll_not_inspected"
+    factory.refused_create("reservation", code="RSV-1", metres="100", error="roll_not_inspected")
     assert factory.ok("reservation", "list")["total"] == 0
 
 
@@ -74,9 +68,7 @@ def test_reservation_holds_exact_metres_and_blocks_over_issue(factory: Cli) -> N
     assert held["position"]["free_m"] == "263.50"
     roll = factory.ok("fabric-roll show", key="R-1")
     assert roll["status"] == "reserved"
-    refused = factory.refused(
-        "reservation create", code="RSV-2", po_id="PO-1", roll_id="R-1", metres="263.51"
-    )
+    refused = factory.refused_create("reservation", code="RSV-2", metres="263.51")
     assert refused["error"] == "insufficient_fabric"
     assert refused["details"]["free_m"] == "263.50"
     exact = reserve(factory, "RSV-2", "263.50")
@@ -127,9 +119,7 @@ def test_partial_inspection_limits_reservable_metres(factory: Cli) -> None:
     position = factory.ok("fabric-roll position", key="R-1")
     assert position["uninspected_m"] == "600"
     assert position["free_m"] == "900"
-    refused = factory.refused(
-        "reservation create", code="RSV-1", po_id="PO-1", roll_id="R-1", metres="900.01"
-    )
+    refused = factory.refused_create("reservation", code="RSV-1", metres="900.01")
     assert refused["error"] == "insufficient_fabric"
 
 
@@ -182,14 +172,12 @@ def test_defects_cannot_exceed_sample(factory: Cli) -> None:
 
 
 def test_release_check_needs_latest_closed_audit_accepted(factory: Cli) -> None:
-    code, payload, _ = factory.run("purchase-order release-check", key="PO-1")
-    assert code == 1
+    payload = factory.negative("purchase-order release-check", key="PO-1")
     assert payload["releasable"] is False
     assert payload["latest_audit"] is None
     open_final(factory, "INS-1")
     close(factory, "INS-1", 20)
-    code, payload, _ = factory.run("purchase-order release-check", key="PO-1")
-    assert code == 1
+    payload = factory.negative("purchase-order release-check", key="PO-1")
     assert payload["latest_result"] == "reject"
     assert payload["rejected_audits"] == 1
     open_final(factory, "INS-2")
@@ -201,16 +189,14 @@ def test_release_check_needs_latest_closed_audit_accepted(factory: Cli) -> None:
     # A later reject blocks shipment again: latest closed audit decides.
     open_final(factory, "INS-3")
     close(factory, "INS-3", 30)
-    code, payload, _ = factory.run("purchase-order release-check", key="PO-1")
-    assert code == 1
+    payload = factory.negative("purchase-order release-check", key="PO-1")
     assert payload["latest_audit"] == "INS-3"
 
 
 def test_inline_inspection_does_not_release_shipment(factory: Cli) -> None:
-    factory.ok("inspection create", code="INS-IN", po_id="PO-1", kind="inline", lot_size="1000")
+    factory.create("inspection", code="INS-IN", kind="inline", lot_size="1000")
     close(factory, "INS-IN", 0)
-    code, payload, _ = factory.run("purchase-order release-check", key="PO-1")
-    assert code == 1
+    payload = factory.negative("purchase-order release-check", key="PO-1")
     assert payload["accepted_audits"] == 0
 
 
@@ -222,8 +208,8 @@ def test_defect_pareto_shares_and_cumulative(factory: Cli) -> None:
         ("broken-stitch", "stitching", 10, "major"),
     ]
     for defect_code, category, count, severity in rows:
-        factory.ok(
-            "defect-record create",
+        factory.create(
+            "defect-record",
             inspection_id=str(opened["id"]),
             defect_code=defect_code,
             category=category,
@@ -243,12 +229,10 @@ def test_defect_pareto_shares_and_cumulative(factory: Cli) -> None:
 
 def test_rework_order_lifecycle(factory: Cli) -> None:
     cut_plan(factory)
-    bundle = factory.ok(
-        "bundle create", code="BND-1", cut_plan_id="CP-1", colour="navy", size="M", quantity="50"
-    )
-    rework = factory.ok(
-        "rework-order create",
-        code="RW-1",
+    bundle = factory.create("bundle", code="BND-1", quantity="50")
+    rework = factory.create(
+        "rework-order",
+        "RW-1",
         bundle_id=str(bundle["id"]),
         defect_code="open-seam",
         quantity="12",
@@ -258,5 +242,4 @@ def test_rework_order_lifecycle(factory: Cli) -> None:
     factory.ok("rework-order transition", key="RW-1", to="in_progress")
     done = factory.ok("rework-order transition", key="RW-1", to="done")
     assert done["status"] == "done"
-    refused = factory.refused("rework-order transition", key="RW-1", to="open")
-    assert refused["error"] == "bad_transition"
+    factory.refused("rework-order transition", key="RW-1", to="open", error="bad_transition")

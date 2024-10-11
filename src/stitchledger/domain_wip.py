@@ -76,7 +76,7 @@ def wip_value(session: Session, po_id: int) -> dict[str, object]:
     }
 
 
-def wip_board(session: Session, *, limit: object = 50) -> dict[str, object]:
+def wip_board(session: Session, *, limit: int = 50) -> dict[str, object]:
     """Open orders with bundle pieces pivoted by stage."""
     cap = v.require_range(v.parse_int(limit, "limit"), "limit", 1, 500)
     orders = session.fetchall(

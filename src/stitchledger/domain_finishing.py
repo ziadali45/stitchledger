@@ -210,13 +210,11 @@ def link_shipment_cartons(
                 session,
                 entity("shipment-carton"),
                 {"shipment_id": row_int(shipment, "id"), "carton_id": row_int(carton, "id")},
-                actor=actor,
             )
             session.update(
                 "cartons",
                 row_int(carton, "id"),
                 {"status": "shipped"},
-                actor=actor,
                 action="carton.ship",
                 expect={"status": str(carton["status"])},
             )

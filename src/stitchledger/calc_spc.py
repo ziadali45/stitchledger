@@ -22,6 +22,7 @@ from stitchledger.errors import unusable
 C = grouped("quality")
 
 
+@C("subgroup_size:i total_defectives:i subgroups:i")
 def np_chart_limits(values: Values) -> dict[str, object]:
     """np-chart limits for defectives in fixed-size subgroups.
 
@@ -45,6 +46,7 @@ def np_chart_limits(values: Values) -> dict[str, object]:
     }
 
 
+@C("total_defects:i total_units:i sample_units:i")
 def u_chart_limits(values: Values) -> dict[str, object]:
     """u-chart limits for defects per unit with varying sample sizes.
 
@@ -66,6 +68,7 @@ def u_chart_limits(values: Values) -> dict[str, object]:
     }
 
 
+@C("observed_rate_pct target_rate_pct allowance_pct prior_cusum decision_interval")
 def cusum_signal(values: Values) -> dict[str, object]:
     """One-sided CUSUM signal for a sustained defect-rate shift.
 
@@ -87,6 +90,7 @@ def cusum_signal(values: Values) -> dict[str, object]:
     }
 
 
+@C("reference_value mean_reading range_reading tolerance")
 def measurement_bias(values: Values) -> dict[str, object]:
     """Measurement bias and repeatability from repeated gauge readings.
 
@@ -109,6 +113,7 @@ def measurement_bias(values: Values) -> dict[str, object]:
     }
 
 
+@C("operators:i certified_current:i required_bp:bp=8000")
 def certification_coverage(values: Values) -> dict[str, object]:
     """Certified share of a skill pool against a buyer requirement.
 
@@ -130,6 +135,7 @@ def certification_coverage(values: Values) -> dict[str, object]:
     }
 
 
+@C("sample_size:i pieces_per_hour window_hours")
 def inspection_throughput(values: Values) -> dict[str, object]:
     """Inspectors needed for a lot at a stated inspection rate.
 
@@ -150,6 +156,7 @@ def inspection_throughput(values: Values) -> dict[str, object]:
     }
 
 
+@C("shipped_pieces:i defect_bp:bp detection_bp:bp cost_cents_per_escape:i")
 def escape_cost(values: Values) -> dict[str, object]:
     """Expected cost of defects escaping final inspection to the buyer.
 
@@ -170,6 +177,7 @@ def escape_cost(values: Values) -> dict[str, object]:
     }
 
 
+@C("early_defects:i early_inspected:i late_defects:i late_inspected:i")
 def process_drift(values: Values) -> dict[str, object]:
     """Drift between early and late defect rates in one production run.
 
@@ -198,6 +206,7 @@ def process_drift(values: Values) -> dict[str, object]:
     }
 
 
+@C("total_defects:i worst_bundle_defects:i worst_bundle_pieces:i total_pieces:i")
 def defect_clustering(values: Values) -> dict[str, object]:
     """Whether defects cluster in a few bundles or spread evenly.
 
@@ -222,38 +231,4 @@ def defect_clustering(values: Values) -> dict[str, object]:
     }
 
 
-SPC_CALCS: tuple[Calc, ...] = (
-    C("np-chart-limits", "subgroup_size:int total_defectives:int subgroups:int", np_chart_limits),
-    C("u-chart-limits", "total_defects:int total_units:int sample_units:int", u_chart_limits),
-    C(
-        "cusum-signal",
-        "observed_rate_pct target_rate_pct allowance_pct prior_cusum decision_interval",
-        cusum_signal,
-    ),
-    C("measurement-bias", "reference_value mean_reading range_reading tolerance", measurement_bias),
-    C(
-        "certification-coverage",
-        "operators:int certified_current:int required_bp:bp=8000",
-        certification_coverage,
-    ),
-    C(
-        "escape-cost",
-        "shipped_pieces:int defect_bp:bp detection_bp:bp cost_cents_per_escape:int",
-        escape_cost,
-    ),
-    C(
-        "process-drift",
-        "early_defects:int early_inspected:int late_defects:int late_inspected:int",
-        process_drift,
-    ),
-    C(
-        "inspection-throughput",
-        "sample_size:int pieces_per_hour window_hours",
-        inspection_throughput,
-    ),
-    C(
-        "defect-clustering",
-        "total_defects:int worst_bundle_defects:int worst_bundle_pieces:int total_pieces:int",
-        defect_clustering,
-    ),
-)
+SPC_CALCS: tuple[Calc, ...] = C.calcs

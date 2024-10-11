@@ -89,6 +89,11 @@ class Session:
         self.path = path
         self._depth = 0
         self._closed = False
+        # Attribution for audited writes. Dispatch binds this once after
+        # require_actor; domain code no longer threads actor=actor into
+        # every insert/update. An explicit actor argument still wins
+        # (bootstrap, bundle import), and a write with neither refuses.
+        self.actor = ""
 
     @classmethod
     def connect(cls, path: Path, *, create: bool = False) -> Session:
@@ -199,9 +204,16 @@ class Session:
         self._require_open()
         return apply_migrations(self._conn)
 
+    def _resolve_actor(self, actor: str) -> str:
+        resolved = actor or self.actor
+        if not resolved:
+            raise refused("actor_required", "audited writes need an actor bound to the session")
+        return resolved
+
     def audit(
         self, actor: str, action: str, entity: str, entity_id: int = 0, detail: str = ""
     ) -> None:
+        actor = self._resolve_actor(actor)
         self.execute(
             "INSERT INTO audit_log(actor, action, entity, entity_id, detail, created_at)"
             " VALUES (?, ?, ?, ?, ?, ?)",
@@ -209,7 +221,13 @@ class Session:
         )
 
     def insert(
-        self, table: str, values: dict[str, Value], *, actor: str, action: str, audit: bool = True
+        self,
+        table: str,
+        values: dict[str, Value],
+        *,
+        action: str,
+        actor: str = "",
+        audit: bool = True,
     ) -> int:
         """Insert one row through the choke point and audit it atomically."""
         check_table(table)
@@ -232,8 +250,8 @@ class Session:
         row_id: int,
         values: dict[str, Value],
         *,
-        actor: str,
         action: str,
+        actor: str = "",
         expect: dict[str, Value] | None = None,
     ) -> None:
         """Update one row, optionally guarded by expected current values."""
@@ -266,7 +284,7 @@ class Session:
         row = self.fetchone("SELECT value FROM settings WHERE key = ?", (key,))
         return str(row["value"]) if row else default
 
-    def set_setting(self, key: str, value: str, *, actor: str) -> None:
+    def set_setting(self, key: str, value: str, *, actor: str = "") -> None:
         """Settings writes use the same audited path as every other write."""
         with self.transaction():
             self.execute(

@@ -39,7 +39,7 @@ def issue_certification(
 ) -> dict[str, object]:
     """Issue a certification with a validated validity window."""
     issued_date, expiry_date = _window(raw.get("issued_date"), raw.get("expiry_date"))
-    created = create_record(session, entity("operator-certification"), raw, actor=actor)
+    created = create_record(session, entity("operator-certification"), raw)
     return {**created, "valid_days": (expiry_date - issued_date).days, "verdict": "issued"}
 
 
@@ -72,7 +72,6 @@ def renew_certification(
                 "expiry_date": expiry.isoformat(),
                 "status": "active",
             },
-            actor=actor,
             action="operator-certification.renew",
             expect={"status": str(cert["status"])},
         )

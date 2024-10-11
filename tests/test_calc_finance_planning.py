@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import pytest
+from tests.conftest import refused_call
 
 from stitchledger.engine import run_calc
-from stitchledger.errors import StitchError
 
 CASES: list[tuple[str, dict[str, str], dict[str, object]]] = [
     (
@@ -304,18 +304,16 @@ def test_size_curve_check_variances() -> None:
 
 
 def test_finance_refusals() -> None:
-    with pytest.raises(StitchError):
-        run_calc(
-            "break-even",
-            {"fixed_cost_cents": "100", "price_cents": "100", "variable_cost_cents": "100"},
-        )
-    with pytest.raises(StitchError):
-        run_calc("target-price", {"cost_cents": "100", "target_margin_bp": "10000"})
-    with pytest.raises(StitchError):
-        run_calc(
-            "milestone-split",
-            {"order_value_cents": "100", "deposit_bp": "6000", "production_bp": "5000"},
-        )
-    with pytest.raises(StitchError) as caught:
-        run_calc("margin", {"price_cents": "0", "cost_cents": "100"})
-    assert caught.value.exit_code == 2
+    refused_call(
+        run_calc,
+        "break-even",
+        {"fixed_cost_cents": "100", "price_cents": "100", "variable_cost_cents": "100"},
+    )
+    refused_call(run_calc, "target-price", {"cost_cents": "100", "target_margin_bp": "10000"})
+    refused_call(
+        run_calc,
+        "milestone-split",
+        {"order_value_cents": "100", "deposit_bp": "6000", "production_bp": "5000"},
+    )
+    error = refused_call(run_calc, "margin", {"price_cents": "0", "cost_cents": "100"})
+    assert error.exit_code == 2

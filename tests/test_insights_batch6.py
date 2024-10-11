@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import Cli, report
+from tests.conftest import Cli, assert_reports, report
 
 NEW_REPORTS = [
     "sample-decision-times",
@@ -21,21 +21,16 @@ NEW_REPORTS = [
 
 
 def test_new_reports_run_and_list(factory: Cli) -> None:
-    listing = factory.ok("report list")
-    assert listing["total"] == 113
-    names = {row["name"] for row in listing["rows"]}
-    assert set(NEW_REPORTS) <= names
-    for name in NEW_REPORTS:
-        assert isinstance(report(factory, name)["rows"], list)
+    assert_reports(factory, NEW_REPORTS)
 
 
 def test_penalty_and_quote_reports(factory: Cli) -> None:
     factory.ok("penalty accrue", as_of="2026-04-20")
     rows = report(factory, "penalty-by-month")["rows"]
     assert rows == [{"month": "2026-04", "accruals": 3, "amount_cents": 18750, "open_cents": 18750}]
-    factory.ok(
-        "freight-quote create",
-        code="Q-1",
+    factory.create(
+        "freight-quote",
+        "Q-1",
         carrier="Oceanic",
         method="sea",
         origin="Port A",
@@ -51,39 +46,17 @@ def test_penalty_and_quote_reports(factory: Cli) -> None:
 
 
 def test_label_operator_absence_reports(factory: Cli) -> None:
-    factory.ok(
-        "label-batch create",
-        code="LB-1",
-        po_id="PO-1",
-        kind="carton",
-        prefix="CTN",
-        start_serial=1,
-        label_count=100,
-    )
+    factory.create("label-batch", code="LB-1", label_count=100)
     rows = report(factory, "labels-by-prefix")["rows"]
     assert rows == [
         {"prefix": "CTN", "batches": 1, "labels": 100, "first_serial": 1, "last_serial": 100}
     ]
-    factory.ok(
-        "line-operator create",
-        line_id="L-1",
-        operator_code="OP-1",
-        name="Operator One",
-        skill_grade="A",
-        efficiency_bp=9000,
-    )
+    factory.create("line-operator", name="Operator One", skill_grade="A", efficiency_bp=9000)
     rows = report(factory, "operators-by-grade")["rows"]
     assert rows[0]["skill_grade"] == "A"
     assert rows[0]["avg_efficiency_bp"] == 9000.0
-    factory.ok(
-        "production-entry create",
-        line_id="L-1",
-        po_id="PO-1",
-        entry_date="2026-03-20",
-        hour=9,
-        produced=800,
-        defects=0,
-        operators_present=20,
+    factory.create(
+        "production-entry", entry_date="2026-03-20", produced=800, defects=0, operators_present=20
     )
     rows = report(factory, "absence-by-line")["rows"]
     assert rows[0]["roster"] == 25
@@ -109,16 +82,6 @@ def test_sample_and_booking_reports(factory: Cli) -> None:
     )
     rows = report(factory, "sample-decision-times")["rows"]
     assert rows == [{"kind": "proto", "decided": 1, "avg_days": 7.0, "slowest_days": 7}]
-    factory.ok(
-        "shipment-booking create",
-        code="BK-1",
-        po_id="PO-1",
-        carrier="Oceanic",
-        method="sea",
-        etd="2026-03-30",
-        eta="2026-04-25",
-        cutoff_date="2026-03-28",
-        container_type="40hq",
-    )
+    factory.create("shipment-booking", code="BK-1")
     rows = report(factory, "bookings-by-method")["rows"]
     assert rows == [{"method": "sea", "bookings": 1, "transit_days": 26}]

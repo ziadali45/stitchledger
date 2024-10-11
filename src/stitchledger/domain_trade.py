@@ -62,7 +62,6 @@ def create_lc_milestone(
             session,
             entity("lc-milestone"),
             {**raw, "po_id": po_id, "pct_bp": pct_bp, "amount_cents": amount},
-            actor=actor,
             internal=True,
         )
         record["po_value_cents"] = value
@@ -117,7 +116,6 @@ def move_lc_milestone(
             "lc_milestones",
             row_int(milestone, "id"),
             {"status": to_status},
-            actor=actor,
             action=f"lc-milestone.{to_status}",
             expect={"status": str(milestone["status"])},
         )

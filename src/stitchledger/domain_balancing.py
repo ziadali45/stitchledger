@@ -36,9 +36,9 @@ def line_balance(
     session: Session,
     style_id: int,
     *,
-    operators: object,
-    shift_minutes: object = 480,
-    efficiency_bp: object = 10000,
+    operators: int,
+    shift_minutes: int = 480,
+    efficiency_bp: int = 10000,
 ) -> dict[str, object]:
     """Allocate operators across operations and derive pitch/output."""
     style = get_record(session, entity("style"), style_id)
@@ -185,8 +185,8 @@ def overtime_plan(
     line_id: int,
     *,
     style_id: object,
-    extra_minutes: object,
-    efficiency_bp: object = 10000,
+    extra_minutes: int,
+    efficiency_bp: int = 10000,
 ) -> dict[str, object]:
     """Extra pieces from overtime minutes at the balanced pitch."""
     line = get_record(session, entity("sewing-line"), line_id)

@@ -18,9 +18,8 @@ def test_matrix_balanced_for_seeded_order(factory: Cli) -> None:
 
 
 def test_matrix_imbalance_reports_variance_and_exit_1(factory: Cli) -> None:
-    factory.ok("po-line create", po_id="PO-1", colour="black", size="M", quantity=25)
-    code, payload, _ = factory.run("purchase-order matrix-check", key="PO-1")
-    assert code == 1
+    factory.create("po-line", colour="black", quantity=25)
+    payload = factory.negative("purchase-order matrix-check", key="PO-1")
     assert payload["balanced"] is False
     assert payload["variance"] == 25
     assert payload["matrix_total"] == 1025
@@ -58,13 +57,8 @@ def test_operation_bulletin_matches_header(factory: Cli) -> None:
 
 
 def test_operation_bulletin_drift_is_reported(factory: Cli) -> None:
-    factory.ok(
-        "operation create",
-        style_id="ST-100",
-        seq=3,
-        name="Attach label",
-        machine="single_needle",
-        smv_minutes="0.75",
+    factory.create(
+        "operation", seq=3, name="Attach label", machine="single_needle", smv_minutes="0.75"
     )
     bulletin = factory.ok("style bulletin", key="ST-100")
     assert bulletin["bulletin_smv"] == "13.2500"
@@ -96,8 +90,7 @@ def test_tna_status_overdue_and_verdict(factory: Cli) -> None:
     assert status["tasks"] == 12
     assert status["done"] == 0
     assert status["verdict"] in {"on_track", "at_risk"}
-    late_code, late, _ = factory.run("purchase-order tna-status", key="PO-1", as_of="2026-04-02")
-    assert late_code == 1
+    late = factory.negative("purchase-order tna-status", key="PO-1", as_of="2026-04-02")
     assert late["verdict"] == "late"
     assert late["overdue"] == 12
     assert late["days_to_ship"] == -1
@@ -145,15 +138,12 @@ def test_bundle_moves_one_stage_at_a_time(factory: Cli) -> None:
     shipped = factory.ok("bundle move", key="BND-1", to_stage="shipped")
     assert shipped["stage"] == "shipped"
     assert shipped["status"] == "shipped"
-    refused = factory.refused("bundle move", key="BND-1", to_stage="shipped")
-    assert refused["error"] == "bad_transition"
+    factory.refused("bundle move", key="BND-1", to_stage="shipped", error="bad_transition")
 
 
 def test_wip_by_stage(factory: Cli) -> None:
     make_bundle(factory, "BND-1", 50)
-    factory.ok(
-        "bundle create", code="BND-2", cut_plan_id="CP-1", colour="navy", size="L", quantity=30
-    )
+    factory.create("bundle", code="BND-2", size="L", quantity=30)
     factory.ok("bundle move", key="BND-2", to_stage="sewing")
     wip = factory.ok("bundle wip")
     by_stage = {row["stage"]: row for row in wip["rows"]}
@@ -166,15 +156,8 @@ def test_wip_by_stage(factory: Cli) -> None:
 def seed_production(factory: Cli) -> None:
     entries = [(8, 120, 3), (9, 150, 2), (10, 150, 1), (11, 80, 4)]
     for hour, produced, defects in entries:
-        factory.ok(
-            "production-entry create",
-            line_id="L-1",
-            po_id="PO-1",
-            entry_date="2026-03-02",
-            hour=hour,
-            produced=produced,
-            defects=defects,
-            operators_present=25,
+        factory.create(
+            "production-entry", hour=hour, produced=produced, defects=defects, operators_present=25
         )
 
 
@@ -212,18 +195,8 @@ def test_hourly_profile_peak(factory: Cli) -> None:
 
 def test_cut_reconciliation_counts(factory: Cli) -> None:
     make_bundle(factory, "BND-1", 600)
-    factory.ok(
-        "bundle create", code="BND-2", cut_plan_id="CP-1", colour="navy", size="L", quantity=380
-    )
-    factory.ok(
-        "carton create",
-        code="CTN-1",
-        po_id="PO-1",
-        colour="navy",
-        size_mix="S:M:L 1:2:1",
-        quantity=500,
-        gross_weight_kg="42.5",
-    )
+    factory.create("bundle", code="BND-2", size="L", quantity=380)
+    factory.create("carton", code="CTN-1", quantity=500, gross_weight_kg="42.5")
     result = factory.ok("purchase-order reconciliation", key="PO-1")
     assert result["ordered"] == 1000
     assert result["planned"] == 1000
@@ -235,13 +208,8 @@ def test_cut_reconciliation_counts(factory: Cli) -> None:
 
 
 def test_line_operator_skill_records(factory: Cli) -> None:
-    operator = factory.ok(
-        "line-operator create",
-        line_id="L-1",
-        operator_code="OP-01",
-        name="Mona",
-        skill_grade="A",
-        efficiency_bp=9200,
+    operator = factory.create(
+        "line-operator", operator_code="OP-01", name="Mona", skill_grade="A", efficiency_bp=9200
     )
     assert operator["status"] == "active"
     assert operator["efficiency_bp"] == 9200

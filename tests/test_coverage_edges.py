@@ -15,6 +15,7 @@ from tests.conftest import (
     make_invoice,
     open_final,
     pack,
+    refused_call,
 )
 from tests.test_compliance import finding_with_capa
 
@@ -40,15 +41,13 @@ def test_composition_label_problems_named(factory: Cli) -> None:
 
 def test_verify_capa_requires_done_status(factory: Cli) -> None:
     finding_with_capa(factory)
-    refused = factory.refused("capa-action verify", key="CAPA-1")
-    assert refused["error"] == "bad_transition"
+    refused = factory.refused("capa-action verify", key="CAPA-1", error="bad_transition")
     assert refused["details"] == {"from": "open", "to": "verified"}
 
 
 def test_line_balance_no_operations_and_unmanned(factory: Cli) -> None:
-    factory.ok("style create", code="ST-200", name="Bare dress", category="dress", smv_minutes="20")
-    refused = factory.refused("style line-balance", key="ST-200", operators=5)
-    assert refused["error"] == "no_operations"
+    factory.create("style", code="ST-200")
+    factory.refused("style line-balance", key="ST-200", operators=5, error="no_operations")
     balance = factory.ok("style line-balance", key="ST-100", operators=1)
     rows = {row["operation"]: row for row in balance["rows"]}
     assert rows["Join shoulders"]["unmanned"] is True
@@ -61,14 +60,7 @@ def test_line_balance_no_operations_and_unmanned(factory: Cli) -> None:
 def test_shipment_documents_tracking_lc_and_final_gaps(factory: Cli) -> None:
     pack(factory)
     accept_final(factory)
-    factory.ok(
-        "shipment create",
-        code="SHP-1",
-        po_id="PO-1",
-        ship_date="2026-04-01",
-        method="sea",
-        quantity=1000,
-    )
+    factory.create("shipment", code="SHP-1")
     factory.ok("shipment link-cartons", key="SHP-1", carton_codes="CTN-1")
     make_invoice(factory)
     lc_milestone(factory)
@@ -98,14 +90,12 @@ def test_buyer_concentration_no_open_orders(factory: Cli) -> None:
 def test_unpriced_remnant_and_committed_fabric(factory: Cli) -> None:
     fabric_roll(factory, "R-X1", supplier="Beta Mills", fabric_code="FAB-X", length_m="100")
     inspect_roll_ok(factory, code="R-X1", metres="100")
-    factory.ok("reservation create", code="RES-X", po_id="PO-1", roll_id="R-X1", metres="100")
+    factory.create("reservation", code="RES-X", roll_id="R-X1", metres="100")
     committed = factory.refused("purchase-order committed-value", key="PO-1")
     assert committed["verdict"] == "unpriced_present"
     assert committed["unpriced_metres"] == "100.00"
     assert committed["committed_value_cents"] == 0
-    factory.ok(
-        "remnant create", code="REM-X", roll_id="R-X1", metres="50", colour="navy", shade_lot="S1"
-    )
+    factory.create("remnant", code="REM-X", roll_id="R-X1", metres="50")
     inventory = factory.refused("fabric inventory-value")
     assert inventory["unpriced_metres"] == "150.00"
     assert inventory["unpriced_fabric_codes"] == ["FAB-X"]
@@ -116,9 +106,8 @@ def test_engine_and_observability_edges() -> None:
     with pytest.raises(StitchError) as caught:
         run_calc("margin", {"price_cents": "10.00", "cost_cents": "7.50", "bogus": 1})
     assert caught.value.code == "unknown_param"
-    with pytest.raises(StitchError) as caught:
-        run_calc("no-such-calc", {})
-    assert caught.value.code == "unknown_calc"
+    error = refused_call(run_calc, "no-such-calc", {})
+    assert error.code == "unknown_calc"
     assert init_sentry("") is False
     assert get_logger("stitchledger.test") is not None
 
@@ -131,7 +120,7 @@ def test_shade_risk_continuity_and_ageing(factory: Cli) -> None:
     assert ok["rows"][0]["free_m"] == "1500.00"
     assert ok["rows"][0]["age_days"] == 69
     assert ok["rows"][0]["flags"] == []
-    factory.ok("reservation create", code="RES-1", po_id="PO-1", roll_id="R-1", metres="1236")
+    factory.create("reservation", code="RES-1", metres="1236")
     risk = factory.refused("fabric shade-risk", as_of="2026-03-20")
     assert risk["verdict"] == "risk_present"
     assert risk["risk_lots"] == 1
@@ -178,9 +167,8 @@ def test_records_coerce_and_reference_edges(factory: Cli) -> None:
         with pytest.raises(StitchError) as caught:
             resolve_ref(session, "buyers", "GHOST", "buyer_id")
         assert caught.value.code == "missing_reference"
-        with pytest.raises(StitchError) as caught:
-            resolve_ref(session, "po_lines", "not-a-number", "po_line_id")
-        assert caught.value.code == "bad_reference"
+        error = refused_call(resolve_ref, session, "po_lines", "not-a-number", "po_line_id")
+        assert error.code == "bad_reference"
         assert str(decimal_of({"metres": "12.50"}, "metres")) == "12.50"
     finally:
         session.close()
@@ -202,9 +190,10 @@ def test_records_update_and_transition_guards(factory: Cli) -> None:
         with pytest.raises(StitchError) as caught:
             update_record(session, entity("buyer"), "B-01", {"code": "B-99"}, actor="amina")
         assert caught.value.code == "immutable_field"
-        with pytest.raises(StitchError) as caught:
-            transition_record(session, entity("shipment-carton"), 1, "shipped", actor="amina")
-        assert caught.value.code == "no_transitions"
+        error = refused_call(
+            transition_record, session, entity("shipment-carton"), 1, "shipped", actor="amina"
+        )
+        assert error.code == "no_transitions"
     finally:
         session.close()
 
@@ -222,23 +211,14 @@ def test_bundle_load_refusals(tmp_path: Path) -> None:
     assert caught.value.code == "bundle_unreadable"
     root = tmp_path / "root.json"
     root.write_text("[1, 2]", encoding="utf-8")
-    with pytest.raises(StitchError) as caught:
-        load_bundle(root)
-    assert caught.value.code == "bundle_contract_mismatch"
+    error = refused_call(load_bundle, root)
+    assert error.code == "bundle_contract_mismatch"
 
 
 def test_close_partial_shipment_and_bad_inputs(factory: Cli) -> None:
     pack(factory, quantity=500)
     accept_final(factory)
-    factory.ok(
-        "shipment create",
-        code="SHP-1",
-        po_id="PO-1",
-        ship_date="2026-04-01",
-        method="sea",
-        quantity=500,
-        tracking_ref="MSKU-9",
-    )
+    factory.create("shipment", code="SHP-1", quantity=500, tracking_ref="MSKU-9")
     factory.ok("purchase-order transition", key="PO-1", to="in_production")
     factory.ok("purchase-order transition", key="PO-1", to="shipped")
     short = factory.refused("purchase-order close", key="PO-1", allow_uninvoiced=True)

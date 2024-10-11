@@ -108,7 +108,7 @@ def order_readiness(session: Session, po_id: int, *, as_of: date) -> dict[str, o
 
 
 def required_output(
-    session: Session, po_id: int, *, as_of: date, efficiency_bp: object = 8000
+    session: Session, po_id: int, *, as_of: date, efficiency_bp: int = 8000
 ) -> dict[str, object]:
     """Pieces per business day still needed versus demonstrated rate."""
     po = get_record(session, entity("purchase-order"), po_id)
@@ -162,7 +162,7 @@ def required_output(
     }
 
 
-def order_board(session: Session, *, as_of: date, limit: object = 50) -> dict[str, object]:
+def order_board(session: Session, *, as_of: date, limit: int = 50) -> dict[str, object]:
     """Every open order with stage percentages, soonest ship first."""
     cap = v.require_range(v.parse_int(limit, "limit"), "limit", 1, 500)
     rows = session.fetchall(

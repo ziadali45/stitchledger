@@ -7,10 +7,10 @@ import logging
 from pathlib import Path
 
 import pytest
-from tests.conftest import Cli
+from tests.conftest import Cli, refused_call
 
 from stitchledger.config import LOG_LEVELS, Settings
-from stitchledger.errors import StitchError, duplicate, not_found, refused, unusable
+from stitchledger.errors import duplicate, not_found, refused, unusable
 from stitchledger.migrations import TABLES
 from stitchledger.observability import (
     configure_logging,
@@ -55,9 +55,8 @@ def test_entity_registry_is_complete_and_unique() -> None:
     assert len(BY_TABLE) == 52
     assert entity("buyer").table == "buyers"
     assert entity("purchase-order").name == "purchase-order"
-    with pytest.raises(StitchError) as caught:
-        entity("no-such-entity")
-    assert caught.value.code == "unknown_entity"
+    error = refused_call(entity, "no-such-entity")
+    assert error.code == "unknown_entity"
 
 
 def test_every_entity_table_and_field_exists_in_frozen_schema(tmp_path: Path) -> None:
@@ -134,10 +133,9 @@ def test_settings_defaults_and_bad_log_level(monkeypatch: pytest.MonkeyPatch) ->
     assert settings.sentry_dsn == ""
     assert set(LOG_LEVELS) == {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}
     monkeypatch.setenv("STITCHLEDGER_LOG_LEVEL", "chatty")
-    with pytest.raises(StitchError) as caught:
-        Settings.from_env()
-    assert caught.value.code == "bad_log_level"
-    assert caught.value.exit_code == 2
+    error = refused_call(Settings.from_env)
+    assert error.code == "bad_log_level"
+    assert error.exit_code == 2
 
 
 def test_error_types_carry_exit_codes_and_payloads() -> None:

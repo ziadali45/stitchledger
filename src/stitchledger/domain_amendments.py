@@ -70,7 +70,7 @@ def propose_amendment(session: Session, raw: dict[str, object], *, actor: str) -
                 po_code=order["code"],
                 current=current,
             )
-        created = create_record(session, entity("order-amendment"), raw, actor=actor)
+        created = create_record(session, entity("order-amendment"), raw)
     return {
         **created,
         "po_code": order["code"],
@@ -90,7 +90,7 @@ def approve_amendment(session: Session, amendment_id: int, *, actor: str) -> dic
             status=amendment["status"],
         )
     moved = transition_record(
-        session, entity("order-amendment"), amendment_id, "approved", actor=actor, internal=True
+        session, entity("order-amendment"), amendment_id, "approved", internal=True
     )
     return {**moved, "verdict": "approved"}
 
@@ -164,14 +164,10 @@ def apply_amendment(
                     new_ship_date=proposed,
                 )
         updated = update_record(
-            session,
-            entity("purchase-order"),
-            order["id"],
-            {_KIND_CURRENT[kind]: proposed},
-            actor=actor,
+            session, entity("purchase-order"), order["id"], {_KIND_CURRENT[kind]: proposed}
         )
         moved = transition_record(
-            session, entity("order-amendment"), amendment_id, "applied", actor=actor, internal=True
+            session, entity("order-amendment"), amendment_id, "applied", internal=True
         )
     value_before = row_int(order, "quantity") * row_int(order, "unit_price_cents")
     value_after = row_int(updated, "quantity") * row_int(updated, "unit_price_cents")

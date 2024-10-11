@@ -4,11 +4,9 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-import pytest
-from tests.conftest import Cli
+from tests.conftest import Cli, refused_call
 
 from stitchledger.engine import run_calc
-from stitchledger.errors import StitchError
 
 
 def submit(cli: Cli, code: str, kind: str = "fit", **overrides: object) -> dict:
@@ -104,10 +102,9 @@ def test_decision_before_sent_refused(factory: Cli) -> None:
 
 def test_critical_comment_blocks_approval_until_verified(factory: Cli) -> None:
     submit(factory, "SMP-FIT")
-    factory.ok(
-        "fit-comment create",
-        code="FC-1",
-        sample_id="SMP-FIT",
+    factory.create(
+        "fit-comment",
+        "FC-1",
         area="neckline",
         comment="rib collar waves after wash",
         severity="critical",
@@ -150,21 +147,18 @@ def test_resubmit_increments_round_and_clears_decision(factory: Cli) -> None:
 
 def test_generic_transition_cannot_decide(factory: Cli) -> None:
     submit(factory, "SMP-FIT")
-    code, _, _ = factory.run("sample", "transition", "--key", "SMP-FIT", "--to", "approved")
-    assert code == 2
+    factory.unusable("sample", "transition", "--key", "SMP-FIT", "--to", "approved")
     withdrawn = factory.ok("sample transition", key="SMP-FIT", to="withdrawn")
     assert withdrawn["status"] == "withdrawn"
 
 
 def test_approval_gate_stages(factory: Cli) -> None:
-    code, gate, _ = factory.run("sample", "gate", "--key", "ST-100", "--as-of", "2026-02-01")
-    assert code == 1
+    gate = factory.negative("sample", "gate", "--key", "ST-100", "--as-of", "2026-02-01")
     assert gate["verdict"] == "blocked"
     assert gate["pending_stages"] == ["proto", "fit", "pp"]
     assert gate["stages"][0]["status"] == "missing"
     submit(factory, "SMP-FIT")
-    code, gate, _ = factory.run("sample", "gate", "--key", "ST-100", "--as-of", "2026-02-10")
-    assert code == 1
+    gate = factory.negative("sample", "gate", "--key", "ST-100", "--as-of", "2026-02-10")
     fit = gate["stages"][1]
     assert fit["status"] == "sent"
     assert fit["overdue"] is True
@@ -180,25 +174,13 @@ def test_approval_gate_stages(factory: Cli) -> None:
 
 def test_cutting_gate_setting(factory: Cli) -> None:
     factory.ok("settings set", key="require_pp_approval", value="on")
-    refused = factory.refused(
-        "cut-plan create",
-        code="CP-1",
-        po_id="PO-1",
-        marker_length_m="6.5",
-        plies=80,
-        efficiency_bp=8200,
-        planned_qty=1000,
+    refused = factory.refused_create(
+        "cut-plan", "CP-1", marker_length_m="6.5", plies=80, efficiency_bp=8200, planned_qty=1000
     )
     assert refused["error"] == "pp_not_approved"
     approve_through_pp(factory)
-    plan = factory.ok(
-        "cut-plan create",
-        code="CP-1",
-        po_id="PO-1",
-        marker_length_m="6.5",
-        plies=80,
-        efficiency_bp=8200,
-        planned_qty=1000,
+    plan = factory.create(
+        "cut-plan", "CP-1", marker_length_m="6.5", plies=80, efficiency_bp=8200, planned_qty=1000
     )
     assert plan["code"] == "CP-1"
 
@@ -206,8 +188,7 @@ def test_cutting_gate_setting(factory: Cli) -> None:
 def test_sample_ageing(factory: Cli) -> None:
     submit(factory, "SMP-FIT")
     submit(factory, "SMP-PROTO", "proto", sent_date="2026-02-05", due_date="2026-02-20")
-    code, ageing, _ = factory.run("sample", "ageing", "--as-of", "2026-02-10")
-    assert code == 1
+    ageing = factory.negative("sample", "ageing", "--as-of", "2026-02-10")
     assert ageing["awaiting"] == 2
     assert ageing["overdue"] == 1
     first = ageing["rows"][0]
@@ -222,13 +203,8 @@ def test_sample_ageing(factory: Cli) -> None:
 
 def test_sample_reports(factory: Cli) -> None:
     submit(factory, "SMP-FIT")
-    factory.ok(
-        "fit-comment create",
-        code="FC-1",
-        sample_id="SMP-FIT",
-        area="sleeve",
-        comment="cuff opening tight",
-        severity="major",
+    factory.create(
+        "fit-comment", code="FC-1", area="sleeve", comment="cuff opening tight", severity="major"
     )
     by_stage = factory.ok("report run", name="samples-by-stage", as_of="2026-02-10")
     assert by_stage["rows"][0]["kind"] == "fit"
@@ -276,7 +252,8 @@ def test_sample_calculators() -> None:
     )
     assert coverage["coverage_pct"] == Decimal("100.00")
     assert coverage["verdict"] == "full"
-    with pytest.raises(StitchError):
-        run_calc(
-            "size-set-coverage", {"ordered_sizes": 5, "sampled_sizes": 6, "extremes_sampled": 2}
-        )
+    refused_call(
+        run_calc,
+        "size-set-coverage",
+        {"ordered_sizes": 5, "sampled_sizes": 6, "extremes_sampled": 2},
+    )

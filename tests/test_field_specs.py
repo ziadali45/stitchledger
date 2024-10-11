@@ -75,3 +75,43 @@ def test_optional_numeric_fields_are_not_required() -> None:
     assert fields["seq"].required is False
     required = {f.name: f for f in Field.parse_all("qty:pos price:cents seq:int")}
     assert all(f.required for f in required.values())
+
+
+def test_entity_row_grammar_parses_transitions_and_options() -> None:
+    from stitchledger.spec_types import entities
+
+    (widget,) = entities(
+        "widget | code name paid_cents:cents=0 status:status=open/paid/void | "
+        "open>paid,void paid> void> | create=finance guarded=paid_cents guarded_to=paid"
+    )
+    assert widget.table == "widgets"
+    assert widget.transitions == {"open": ("paid", "void"), "paid": (), "void": ()}
+    assert widget.create_permission == "finance"
+    assert widget.guarded_fields == ("paid_cents",)
+    assert widget.guarded_transitions == ("paid",)
+    (entry,) = entities("stock-entry | code qty:pos | | status=none created=no")
+    assert entry.table == "stock_entries"
+    assert entry.status_field == "" and entry.has_created_at is False
+    (batch,) = entities("label-batch | code status:status=issued/applied | issued>applied applied>")
+    assert batch.table == "label_batches"
+    (stock,) = entities("trim-stock | code | | table=trim_stock status=none")
+    assert stock.table == "trim_stock"
+
+
+def test_entity_row_grammar_refuses_malformed_rows() -> None:
+    from stitchledger.spec_types import entities
+
+    for declared in (
+        "widget",
+        "widget | code status:status=open/paid | open>paid",
+        "widget | code status:status=open/paid | open>gone paid>",
+        "widget | code status:status=open/paid | open>paid paid> | bogus=1",
+        "widget | code status:status=open/paid | open>paid paid> | create=nobody",
+        "widget | code status:status=open/paid | open>paid paid> | guarded=missing",
+        "widget | code | open>paid | status=none",
+        "widget | code status:status=open/paid | open>paid open>paid paid>",
+    ):
+        with pytest.raises(ValueError):
+            entities(declared)
+    with pytest.raises(ValueError, match="duplicate"):
+        entities("widget | code | | status=none", "widget | code | | status=none")

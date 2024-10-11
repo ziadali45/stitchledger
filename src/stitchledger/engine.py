@@ -1,17 +1,19 @@
-"""Declared calculator engine: rows name a function and its parameters.
+"""Declared calculator engine: a decorator row over one distinct function.
 
-New planning arithmetic is a declared row plus one distinct function, never
-a copied command module. Parameters are validated exactly (Decimal/int/
-basis-points/money/text) before the function runs; unknown or missing inputs
-fail loudly.
+New planning arithmetic is a ``@C("params")`` declaration plus the
+function under it, never a copied command module. The calculator name
+derives from the function name (``demurrage_cost`` -> ``demurrage-cost``)
+unless declared, and the summary is the docstring's first line.
+Parameters are validated exactly (Decimal/int/basis-points/money/text)
+before the function runs; unknown or missing inputs fail loudly.
 """
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable
 from dataclasses import dataclass
 from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
-from typing import Protocol
 
 from stitchledger import validate as v
 from stitchledger.errors import unusable
@@ -38,35 +40,56 @@ class Calc:
 
 
 # Declared parameter shorthand: one string of space-separated tokens,
-# "name" (decimal), "name:int|bp|money|text" or "name:kind=default".
+# "name" (decimal), "name:i" (int), "name:bp", "name:m" (money),
+# "name:t" (text), each optionally "name:kind=default" or "name=default".
 ParamSpec = str
+
+_KINDS = {"": "decimal", "i": "int", "bp": "bp", "m": "money", "t": "text"}
 
 
 def _param(spec: ParamSpec) -> Param:
-    name, _, rest = spec.partition(":")
-    kind, _, default = rest.partition("=")
-    if not name or (kind and kind not in {"decimal", "int", "bp", "money", "text"}):
+    head, _, default = spec.partition("=")
+    name, _, kind = head.partition(":")
+    if not name or kind not in _KINDS:
         raise unusable("bad_param_spec", f"cannot parse calculator parameter {spec!r}")
-    return Param(name, kind or "decimal", required=not default, default=default)
+    return Param(name, _KINDS[kind], required=not default, default=default)
 
 
-class CalcRow(Protocol):
-    """A group-bound calculator row constructor."""
+class CalcGroup:
+    """A calculator group registrar: ``@C("params")`` over each function."""
 
-    def __call__(self, name: str, params: str, fn: CalcFn, summary: str = "") -> Calc: ...
+    def __init__(self, group: str) -> None:
+        self.group = group
+        self._rows: list[Calc] = []
+
+    def __call__(self, params: str, *, name: str = "") -> Callable[[CalcFn], CalcFn]:
+        def register(fn: CalcFn) -> CalcFn:
+            declared = tuple(_param(spec) for spec in params.split())
+            # Summary is the function docstring: one home per text.
+            doc = (fn.__doc__ or "").strip()
+            summary = doc.splitlines()[0] if doc else ""
+            self._rows.append(
+                Calc(
+                    name=name or fn.__name__.replace("_", "-"),
+                    group=self.group,
+                    params=declared,
+                    fn=fn,
+                    summary=summary,
+                )
+            )
+            return fn
+
+        return register
+
+    @property
+    def calcs(self) -> tuple[Calc, ...]:
+        """Registered calculators in declaration order."""
+        return tuple(self._rows)
 
 
-def grouped(group: str) -> CalcRow:
+def grouped(group: str) -> CalcGroup:
     """Bind a calculator group once so declared rows carry no repetition."""
-
-    def make(name: str, params: str, fn: CalcFn, summary: str = "") -> Calc:
-        declared = tuple(_param(spec) for spec in params.split())
-        # Summary defaults to the function docstring: one home per text.
-        doc = (fn.__doc__ or "").strip()
-        text = summary or (doc.splitlines()[0] if doc else "")
-        return Calc(name=name, group=group, params=declared, fn=fn, summary=text)
-
-    return make
+    return CalcGroup(group)
 
 
 def d(values: Values, name: str) -> Decimal:
@@ -118,6 +141,19 @@ def ceil(value: Decimal) -> int:
 def floor(value: Decimal) -> int:
     """Largest whole unit at or below ``value``."""
     return int(value.to_integral_value(rounding=ROUND_FLOOR))
+
+
+def poisson_acceptance(sample_size: int, accept_no: int, defect_rate: Decimal) -> Decimal:
+    """Poisson probability of accepting a lot at a true defect rate.
+
+    One home for the approximation the AQL, rectifying and switching
+    arithmetic share; ``defect_rate`` is a fraction, not a percent.
+    """
+    lam = float(sample_size) * float(defect_rate)
+    if lam == 0:
+        return Decimal(1)
+    prob = sum(math.exp(-lam) * lam**k / math.factorial(k) for k in range(accept_no + 1))
+    return Decimal(str(prob))
 
 
 def _convert(param: Param, raw: object) -> Decimal | int | str:

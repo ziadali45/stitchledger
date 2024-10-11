@@ -7,13 +7,27 @@ from decimal import Decimal
 from statistics import NormalDist
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, Values, ceil, d, grouped, i, pct, positive, positive_int
+from stitchledger.calc_capa import CAPA_CALCS
+from stitchledger.calc_quality_analytics import QUALITY_ANALYTICS_CALCS
+from stitchledger.calc_quality_stats import QUALITY_STATS_CALCS
+from stitchledger.calc_switching import SWITCHING_CALCS
+from stitchledger.engine import (
+    Calc,
+    Values,
+    ceil,
+    d,
+    grouped,
+    i,
+    pct,
+    poisson_acceptance,
+    positive,
+    positive_int,
+)
 from stitchledger.errors import unusable
 from stitchledger.store import row_int
 
 C = grouped("quality")
 
-from stitchledger.calc_quality_stats import QUALITY_STATS_CALCS  # noqa: E402
 
 # Single-sampling normal inspection, general level II (declared factory
 # plan table): lot-size ceiling -> (code letter, sample size).
@@ -76,11 +90,13 @@ def aql_plan(lot_size: int, aql: str) -> dict[str, object]:
     raise unusable("out_of_range", "lot_size too large", field="lot_size")
 
 
+@C("lot_size:i aql=2.5", name="aql-plan")
 def aql(values: Values) -> dict[str, object]:
     """Aql sample and accept numbers."""
     return aql_plan(i(values, "lot_size"), str(d(values, "aql")))
 
 
+@C("lot_size:i aql=2.5 defects_found:i")
 def aql_verdict(values: Values) -> dict[str, object]:
     """Accept or reject a lot."""
     plan = aql_plan(i(values, "lot_size"), str(d(values, "aql")))
@@ -90,20 +106,22 @@ def aql_verdict(values: Values) -> dict[str, object]:
     return plan
 
 
+@C("sample_size:i accept_no:i defect_rate_pct")
 def acceptance_probability(values: Values) -> dict[str, object]:
     """Poisson approximation of lot acceptance at a true defect rate."""
     sample = i(values, "sample_size")
     accept = i(values, "accept_no")
-    rate = float(d(values, "defect_rate_pct")) / 100
-    lam = sample * rate
-    prob = sum(math.exp(-lam) * lam**k / math.factorial(k) for k in range(accept + 1))
+    rate = d(values, "defect_rate_pct") / 100
+    lam = Decimal(sample) * rate
+    prob = poisson_acceptance(sample, accept, rate)
     return {
-        "lambda": v.quantize(Decimal(str(lam)), "0.0001"),
-        "acceptance_probability": v.quantize(Decimal(str(prob)), "0.0001"),
-        "producer_risk_pct": v.quantize(Decimal(str((1 - prob) * 100))),
+        "lambda": v.quantize(lam, "0.0001"),
+        "acceptance_probability": v.quantize(prob, "0.0001"),
+        "producer_risk_pct": v.quantize((1 - prob) * 100),
     }
 
 
+@C("top_defects:i total_defects:i")
 def pareto_share(values: Values) -> dict[str, object]:
     """Top defect share of all defects."""
     top = Decimal(i(values, "top_defects"))
@@ -111,6 +129,7 @@ def pareto_share(values: Values) -> dict[str, object]:
     return {"top_share_pct": pct(top, total), "remaining": int(total - top)}
 
 
+@C("inspected:i defective:i z=1.96")
 def defect_rate_ci(values: Values) -> dict[str, object]:
     """Wilson score interval for an observed defect proportion."""
     inspected = i(values, "inspected")
@@ -129,6 +148,7 @@ def defect_rate_ci(values: Values) -> dict[str, object]:
     }
 
 
+@C("mean std_dev lower_spec upper_spec")
 def process_capability(values: Values) -> dict[str, object]:
     """Cp and cpk against spec limits."""
     mean, sd = d(values, "mean"), d(values, "std_dev")
@@ -148,6 +168,7 @@ def process_capability(values: Values) -> dict[str, object]:
     }
 
 
+@C("gauge_std_dev total_std_dev tolerance")
 def gauge_rr(values: Values) -> dict[str, object]:
     """Measurement variation as a share of tolerance and of study variation."""
     gauge_sd = d(values, "gauge_std_dev")
@@ -163,6 +184,7 @@ def gauge_rr(values: Values) -> dict[str, object]:
     }
 
 
+@C("stage1_bp:bp stage2_bp:bp stage3_bp:bp")
 def rolled_yield(values: Values) -> dict[str, object]:
     """Rolled throughput yield across stages given as basis-point yields."""
     yields = [Decimal(i(values, name)) / 10_000 for name in ("stage1_bp", "stage2_bp", "stage3_bp")]
@@ -173,6 +195,7 @@ def rolled_yield(values: Values) -> dict[str, object]:
     }
 
 
+@C("defects:i opportunities:i")
 def sigma_level(values: Values) -> dict[str, object]:
     """Dpmo and sigma level."""
     defects = i(values, "defects")
@@ -185,6 +208,7 @@ def sigma_level(values: Values) -> dict[str, object]:
     return {"dpmo": int(dpmo), "sigma_level": v.quantize(Decimal(str(sigma)))}
 
 
+@C("quantity:i minutes_each labour_rate_cents_per_minute:i material_cents_each:i=0")
 def rework_cost(values: Values) -> dict[str, object]:
     """Repair loop cost."""
     qty = Decimal(i(values, "quantity"))
@@ -198,6 +222,7 @@ def rework_cost(values: Values) -> dict[str, object]:
     }
 
 
+@C("points_earned points_possible critical_findings:i=0")
 def audit_score(values: Values) -> dict[str, object]:
     """Weighted compliance score; critical findings cap the grade."""
     earned = d(values, "points_earned")
@@ -217,6 +242,7 @@ def audit_score(values: Values) -> dict[str, object]:
     return {"score_pct": score, "grade": grade, "critical_findings": critical}
 
 
+@C("expected_rate_pct margin_pct z=1.96", name="sample-size")
 def sample_size_attribute(values: Values) -> dict[str, object]:
     """Sample size to estimate a defect rate within a margin (normal approx)."""
     rate = float(d(values, "expected_rate_pct")) / 100
@@ -228,6 +254,7 @@ def sample_size_attribute(values: Values) -> dict[str, object]:
     return {"sample_size": math.ceil(n), "exact": v.quantize(Decimal(str(n)))}
 
 
+@C("sample_size:i minutes_each inspector_rate_cents_per_minute:i lots:i=1")
 def inspection_cost(values: Values) -> dict[str, object]:
     """Inspector time and cost."""
     sample = Decimal(i(values, "sample_size"))
@@ -241,6 +268,7 @@ def inspection_cost(values: Values) -> dict[str, object]:
     }
 
 
+@C("packed_pieces:i escaped_defects:i")
 def escape_rate(values: Values) -> dict[str, object]:
     """Defects escaping endline inspection into packed cartons."""
     packed = Decimal(positive_int(values, "packed_pieces"))
@@ -251,6 +279,7 @@ def escape_rate(values: Values) -> dict[str, object]:
     }
 
 
+@C("inspected:i passed_first_time:i")
 def first_pass_yield(values: Values) -> dict[str, object]:
     """Share of units passing inspection without rework, with rework load."""
     inspected = i(values, "inspected")
@@ -270,6 +299,7 @@ def first_pass_yield(values: Values) -> dict[str, object]:
     }
 
 
+@C("delta_e tolerance=1.5")
 def shade_band(values: Values) -> dict[str, object]:
     """Delta-E shade verdict against buyer tolerance bands."""
     delta = d(values, "delta_e")
@@ -290,6 +320,7 @@ def shade_band(values: Values) -> dict[str, object]:
     }
 
 
+@C("spec_cm actual_cm tolerance_cm")
 def measurement_tolerance(values: Values) -> dict[str, object]:
     """One measurement against spec plus/minus tolerance, exact deviation."""
     spec = positive(values, "spec_cm")
@@ -306,34 +337,5 @@ def measurement_tolerance(values: Values) -> dict[str, object]:
 
 
 QUALITY_CALCS: tuple[Calc, ...] = (
-    C("aql-plan", "lot_size:int aql:decimal=2.5", aql),
-    C("aql-verdict", "lot_size:int aql:decimal=2.5 defects_found:int", aql_verdict),
-    C(
-        "acceptance-probability",
-        "sample_size:int accept_no:int defect_rate_pct",
-        acceptance_probability,
-    ),
-    C("pareto-share", "top_defects:int total_defects:int", pareto_share),
-    C("defect-rate-ci", "inspected:int defective:int z:decimal=1.96", defect_rate_ci),
-    C("process-capability", "mean std_dev lower_spec upper_spec", process_capability),
-    C("gauge-rr", "gauge_std_dev total_std_dev tolerance", gauge_rr),
-    C("rolled-yield", "stage1_bp:bp stage2_bp:bp stage3_bp:bp", rolled_yield),
-    C("sigma-level", "defects:int opportunities:int", sigma_level),
-    C(
-        "rework-cost",
-        "quantity:int minutes_each labour_rate_cents_per_minute:int material_cents_each:int=0",
-        rework_cost,
-    ),
-    C("audit-score", "points_earned points_possible critical_findings:int=0", audit_score),
-    C("sample-size", "expected_rate_pct margin_pct z:decimal=1.96", sample_size_attribute),
-    C(
-        "inspection-cost",
-        "sample_size:int minutes_each inspector_rate_cents_per_minute:int lots:int=1",
-        inspection_cost,
-    ),
-    C("escape-rate", "packed_pieces:int escaped_defects:int", escape_rate),
-    C("first-pass-yield", "inspected:int passed_first_time:int", first_pass_yield),
-    C("shade-band", "delta_e tolerance:decimal=1.5", shade_band),
-    C("measurement-tolerance", "spec_cm actual_cm tolerance_cm", measurement_tolerance),
-    *QUALITY_STATS_CALCS,
+    C.calcs + QUALITY_STATS_CALCS + SWITCHING_CALCS + CAPA_CALCS + QUALITY_ANALYTICS_CALCS
 )
