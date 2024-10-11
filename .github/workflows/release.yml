@@ -4,7 +4,6 @@ on:
     tags: ["v*"]
 permissions:
   contents: read
-  id-token: write
 jobs:
   release:
     runs-on: ubuntu-latest
