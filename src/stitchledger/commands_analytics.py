@@ -2,17 +2,33 @@
 
 from __future__ import annotations
 
-from stitchledger.cli import Command, num, opt, req
-from stitchledger.commands_common import AS_OF, KEY, finance, quality, query, write
+from stitchledger.command_types import Command
 from stitchledger.commands_common import domain_row as row
+from stitchledger.commands_common import finance, production, quality, query, write
 from stitchledger.domain_assurance import buyer_compliance, cash_forecast, certificate_expiry
+from stitchledger.domain_capa_analytics import (
+    buyer_audit_profile,
+    capa_ageing_board,
+    repeat_finding_board,
+)
+from stitchledger.domain_coverage import (
+    absence_risk_board,
+    cross_training_plan,
+    skill_coverage_board,
+)
 from stitchledger.domain_documents import buyer_concentration, shipment_documents
 from stitchledger.domain_export import export_audit_csv, export_report_csv
 from stitchledger.domain_inventory import committed_value, inventory_value
 from stitchledger.domain_people import cover_plan, line_output, operator_roster
+from stitchledger.domain_quality_analytics import (
+    defect_trend_board,
+    inspector_calibration_board,
+    rework_economics_board,
+)
 from stitchledger.domain_rework import defect_profile, first_pass, rework_summary
 from stitchledger.domain_route import finishing_rework, finishing_route
 from stitchledger.domain_supplier import supplier_board, supplier_scorecard
+from stitchledger.domain_switching import buyer_switching, rectifying_plan, switching_board
 from stitchledger.domain_techpack import tech_pack_check
 from stitchledger.domain_trim import order_trim_position, trim_queue, trim_reorder
 from stitchledger.domain_wip import wip_board, wip_value
@@ -23,184 +39,110 @@ LINE = "sewing_lines"
 
 def analytics_commands() -> list[Command]:
     return [
+        row(quality, "quality rework-summary", rework_summary, negative=("aged_backlog",)),
+        row(quality, "quality first-pass", first_pass),
+        row(
+            quality, "purchase-order defect-profile", defect_profile, negative=("critical_present",)
+        ),
+        row(quality, "quality defect-trend", defect_trend_board, negative=("rising_defects",)),
         row(
             quality,
-            "quality rework-summary",
-            rework_summary,
-            (AS_OF,),
-            negative=("aged_backlog",),
-            help="open rework aged into buckets with scrap share",
+            "quality inspector-calibration",
+            inspector_calibration_board,
+            negative=("calibration_review",),
         ),
-        row(quality, "quality first-pass", first_pass, (opt("kind"),)),
         row(
             quality,
-            "purchase-order defect-profile",
-            defect_profile,
-            (KEY,),
-            table=PO,
-            negative=("critical_present",),
-            help="order defects by category and severity, top codes",
+            "quality rework-economics",
+            rework_economics_board,
+            negative=("backlog_exceeds_week", "scrap_cheaper"),
         ),
-        row(
-            query,
-            "fabric trim-queue",
-            trim_queue,
-            (req("item_code"),),
-            negative=("shortage",),
-            help="allocate trim stock to open orders by ship date",
-        ),
-        row(
-            query,
-            "purchase-order trim-position",
-            order_trim_position,
-            (KEY,),
-            table=PO,
-            negative=("shortage",),
-            help="order position in each trim allocation queue",
-        ),
+        row(query, "fabric trim-queue", trim_queue, negative=("shortage",)),
+        row(query, "purchase-order trim-position", order_trim_position, negative=("shortage",)),
         row(query, "fabric trim-reorder", trim_reorder, negative=("reorder_needed",)),
+        row(query, "sewing-line output", line_output, negative=("defects_over_limit",)),
+        row(query, "sewing-line roster", operator_roster, unless="staffed"),
+        row(query, "sewing-line cover-plan", cover_plan, negative=("line_down",)),
         row(
-            query,
-            "sewing-line output",
-            line_output,
-            (KEY, req("from_date"), req("to_date"), num("defect_limit_bp", 500)),
-            table=LINE,
-            negative=("defects_over_limit",),
-            help="daily produced and defect rate over a date range",
+            production,
+            "people skill-coverage",
+            skill_coverage_board,
+            negative=("single_point_present", "thin_coverage"),
+            mutation=False,
         ),
         row(
-            query,
-            "sewing-line roster",
-            operator_roster,
-            (KEY,),
-            table=LINE,
-            unless="staffed",
-            help="declared headcount versus active roster by grade",
+            production,
+            "people cross-training",
+            cross_training_plan,
+            negative=("roster_cannot_fill", "training_needed"),
+            mutation=False,
         ),
         row(
-            query,
-            "sewing-line cover-plan",
-            cover_plan,
-            (KEY, num("absent")),
-            table=LINE,
-            negative=("line_down",),
-            help="overtime needed to hold output when operators absent",
+            production,
+            "people absence-risk",
+            absence_risk_board,
+            negative=("absence_risk_present", "watch"),
+            mutation=False,
         ),
         row(
             write,
             "report export",
             export_report_csv,
-            (req("name"), req("path"), AS_OF, num("limit", 50)),
             help="write a report's rows to a 0600 CSV file (audited)",
         ),
         row(
             write,
             "audit export",
             export_audit_csv,
-            (req("path"), opt("entity_filter"), num("limit", 500)),
             help="write recent audit rows to a 0600 CSV file (audited)",
         ),
         row(
-            query,
-            "purchase-order finishing-route",
-            finishing_route,
-            (KEY,),
-            table=PO,
-            negative=("out_of_sequence",),
-            help="finishing route conformance by style category",
+            query, "purchase-order finishing-route", finishing_route, negative=("out_of_sequence",)
         ),
-        row(
-            query,
-            "purchase-order finishing-rework",
-            finishing_rework,
-            (KEY,),
-            table=PO,
-            negative=("high_rework",),
-            help="finishing rework loop rate by process",
-        ),
-        row(
-            query,
-            "certificate expiry",
-            certificate_expiry,
-            (AS_OF, num("warn_days", 90)),
-            unless="all_valid",
-            help="certificates by days to expiry with warning state",
-        ),
-        row(
-            query,
-            "buyer compliance",
-            buyer_compliance,
-            (KEY, AS_OF),
-            table="buyers",
-            negative=("blocked",),
-            help="buyer audit readiness: findings, CAPA, certificates",
-        ),
-        row(
-            finance,
-            "finance cash-forecast",
-            cash_forecast,
-            (AS_OF, num("weeks", 8)),
-            negative=("overdue_receivables",),
-            help="invoice balances and LC milestones due per week",
-        ),
-        row(
-            query,
-            "purchase-order wip-value",
-            wip_value,
-            (KEY,),
-            table=PO,
-            negative=("rework_present",),
-            help="bundle pieces and earned WIP value by stage",
-        ),
-        row(query, "planning wip-board", wip_board, (num("limit", 50),)),
-        row(
-            query,
-            "fabric supplier-scorecard",
-            supplier_scorecard,
-            (req("supplier"),),
-            negative=("quality_risk",),
-            help="roll rejection, points and lab tests for one supplier",
-        ),
+        row(query, "purchase-order finishing-rework", finishing_rework, negative=("high_rework",)),
+        row(query, "certificate expiry", certificate_expiry, unless="all_valid"),
+        row(query, "buyer compliance", buyer_compliance, negative=("blocked",)),
+        row(finance, "finance cash-forecast", cash_forecast, negative=("overdue_receivables",)),
+        row(query, "purchase-order wip-value", wip_value, negative=("rework_present",)),
+        row(query, "planning wip-board", wip_board),
+        row(query, "fabric supplier-scorecard", supplier_scorecard, negative=("quality_risk",)),
         row(query, "fabric supplier-board", supplier_board, negative=("risk_present",)),
+        row(query, "fabric inventory-value", inventory_value, negative=("unpriced_present",)),
         row(
-            query,
-            "fabric inventory-value",
-            inventory_value,
-            negative=("unpriced_present",),
-            help="fabric, trim and remnant stock valued at BOM cost",
+            query, "purchase-order committed-value", committed_value, negative=("unpriced_present",)
+        ),
+        row(query, "shipment documents", shipment_documents, negative=("incomplete",)),
+        row(query, "planning buyer-concentration", buyer_concentration, negative=("concentrated",)),
+        row(query, "style tech-pack-check", tech_pack_check, negative=("incomplete",)),
+        row(
+            quality,
+            "quality switching-board",
+            switching_board,
+            negative=("discontinued_present", "tightened_present"),
+        ),
+        row(quality, "buyer switching", buyer_switching, negative=("tightened", "discontinued")),
+        row(
+            quality,
+            "purchase-order rectifying-plan",
+            rectifying_plan,
+            negative=("screening_heavy",),
         ),
         row(
-            query,
-            "purchase-order committed-value",
-            committed_value,
-            (KEY,),
-            table=PO,
-            negative=("unpriced_present",),
-            help="fabric held or issued against the order, valued",
+            quality,
+            "capa ageing-board",
+            capa_ageing_board,
+            negative=("critical_overdue", "overdue_present"),
         ),
         row(
-            query,
-            "shipment documents",
-            shipment_documents,
-            (KEY,),
-            table="shipments",
-            negative=("incomplete",),
-            help="packing list, final audit, invoice, LC and tracking check",
+            quality,
+            "capa repeat-findings",
+            repeat_finding_board,
+            negative=("repeat_present", "watch"),
         ),
         row(
-            query,
-            "planning buyer-concentration",
-            buyer_concentration,
-            negative=("concentrated",),
-            help="open order value share by buyer with Herfindahl index",
-        ),
-        row(
-            query,
-            "style tech-pack-check",
-            tech_pack_check,
-            (KEY,),
-            table="styles",
-            negative=("incomplete",),
-            help="BOM, bulletin SMV, grading and target-cost completeness",
+            quality,
+            "buyer audit-profile",
+            buyer_audit_profile,
+            negative=("critical_overdue", "overdue_present"),
         ),
     ]

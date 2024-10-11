@@ -1,0 +1,257 @@
+"""Fabric continuity: roll-end optimisation, reservation shade spread,
+and relaxation readiness.
+
+Shade allocation answers "which lot can cover this lay". This module
+answers the sharper questions cutting actually asks next: which exact
+rolls in that lot leave the smallest remnant when the lay is taken
+whole-roll (an exact subset search, compared against the largest-first
+greedy a storekeeper would do by eye); whether held reservations for
+one order already straddle shade lots, which is where panel shade
+variation is born; and which received rolls are still relaxing, since
+knit fabric cut before it settles grows back on the table.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import date
+from decimal import Decimal
+
+from stitchledger import validate as v
+from stitchledger.store import Session, row_decimal
+
+EXACT_ROLL_LIMIT = 24
+
+
+@dataclass
+class _OrderLots:
+    po: str
+    lots: list[dict[str, object]] = field(default_factory=list)
+    held_m: Decimal = Decimal(0)
+    rolls: int = 0
+
+
+def choose_rolls(
+    candidates: list[tuple[str, Decimal]], required: Decimal
+) -> tuple[list[tuple[str, Decimal]], str]:
+    """Subset of rolls covering ``required`` with least leftover metres.
+
+    Exact branch-and-bound up to ``EXACT_ROLL_LIMIT`` rolls; beyond
+    that, largest-first greedy, and the method is stated either way so
+    a greedy answer is never dressed as an optimum. Ties break to
+    fewer rolls, then roll code order, so plans are reproducible.
+    Returns the chosen rolls and the method; an uncoverable
+    requirement returns every candidate.
+    """
+    ordered = sorted(candidates, key=lambda item: (-item[1], item[0]))
+    total = sum((metres for _, metres in ordered), Decimal(0))
+    if total < required:
+        return ordered, "all_available"
+    if len(ordered) > EXACT_ROLL_LIMIT:
+        chosen: list[tuple[str, Decimal]] = []
+        covered = Decimal(0)
+        for roll in ordered:
+            if covered >= required:
+                break
+            chosen.append(roll)
+            covered += roll[1]
+        return chosen, "greedy_largest_first"
+
+    suffix = [Decimal(0)] * (len(ordered) + 1)
+    for index in range(len(ordered) - 1, -1, -1):
+        suffix[index] = suffix[index + 1] + ordered[index][1]
+
+    best: list[tuple[str, Decimal]] = []
+    best_key: tuple[Decimal, int, tuple[str, ...]] | None = None
+
+    def search(index: int, chosen: list[tuple[str, Decimal]], covered: Decimal) -> None:
+        nonlocal best, best_key
+        if covered >= required:
+            key = (covered - required, len(chosen), tuple(code for code, _ in chosen))
+            if best_key is None or key < best_key:
+                best, best_key = list(chosen), key
+            return
+        if index >= len(ordered) or covered + suffix[index] < required:
+            return
+        if best_key is not None and covered - required >= best_key[0]:
+            return
+        chosen.append(ordered[index])
+        search(index + 1, chosen, covered + ordered[index][1])
+        chosen.pop()
+        search(index + 1, chosen, covered)
+
+    search(0, [], Decimal(0))
+    return best, "exact_subset"
+
+
+def _greedy_leftover(candidates: list[tuple[str, Decimal]], required: Decimal) -> Decimal:
+    covered = Decimal(0)
+    for _, metres in sorted(candidates, key=lambda item: (-item[1], item[0])):
+        if covered >= required:
+            break
+        covered += metres
+    return covered - required
+
+
+def roll_end_plan(
+    session: Session, *, fabric_code: str, colour: str, shade_lot: str, required_m: str
+) -> dict[str, object]:
+    """Whole rolls from one shade lot covering a lay, least remnant left."""
+    # decimal_range with a zero floor refuses zero itself (exit 2):
+    # a lay of no metres is unusable input, not a shortfall answer.
+    required = v.decimal_range(required_m, "required_m", "0", "1000000")
+    rows = session.fetchall(
+        "SELECT fr.code,"
+        " CAST(fr.inspected_m AS REAL) - COALESCE(SUM(CASE WHEN r.status IN ('held','issued')"
+        "   THEN CAST(r.metres AS REAL) ELSE 0 END), 0) AS free_m"
+        " FROM fabric_rolls fr LEFT JOIN reservations r ON r.roll_id = fr.id"
+        " WHERE fr.fabric_code = ? AND fr.colour = ? AND fr.shade_lot = ?"
+        "   AND fr.status IN ('inspected', 'reserved')"
+        " GROUP BY fr.id ORDER BY fr.code",
+        (fabric_code, colour, shade_lot),
+    )
+    candidates = [
+        (str(row["code"]), row_decimal(row, "free_m"))
+        for row in rows
+        if row_decimal(row, "free_m") > 0
+    ]
+    chosen, method = choose_rolls(candidates, required)
+    selected = sum((metres for _, metres in chosen), Decimal(0))
+    leftover = selected - required
+    greedy = _greedy_leftover(candidates, required) if candidates else Decimal(0)
+    covered = selected >= required
+    return {
+        "fabric_code": fabric_code,
+        "colour": colour,
+        "shade_lot": shade_lot,
+        "required_m": str(required),
+        "candidate_rolls": len(candidates),
+        "free_m": str(sum((m for _, m in candidates), Decimal(0))),
+        "method": method,
+        "rolls": [{"roll": code, "free_m": str(metres)} for code, metres in chosen],
+        "selected_m": str(selected),
+        "leftover_m": str(leftover) if covered else "0",
+        "shortfall_m": str(required - selected) if not covered else "0",
+        "greedy_leftover_m": str(greedy) if covered else "0",
+        "saving_vs_greedy_m": str(greedy - leftover) if covered else "0",
+        "verdict": "covered" if covered else "shortfall",
+    }
+
+
+def reservation_continuity_board(
+    session: Session, *, min_dominant_bp: int = 9000
+) -> dict[str, object]:
+    """Held reservations per order: does one shade lot dominate?
+
+    Panels cut from two lots of the same colour read as two garments
+    under shop light. An order whose largest lot is under the stated
+    share (90% by default) is flagged before cutting, while the
+    reservation can still be moved.
+    """
+    threshold = v.bp_range(min_dominant_bp, "min_dominant_bp")
+    rows = session.fetchall(
+        "SELECT po.code AS po, fr.shade_lot,"
+        " SUM(CAST(r.metres AS REAL)) AS metres, COUNT(DISTINCT fr.id) AS rolls"
+        " FROM reservations r"
+        " JOIN purchase_orders po ON po.id = r.po_id"
+        " JOIN fabric_rolls fr ON fr.id = r.roll_id"
+        " WHERE r.status = 'held'"
+        " GROUP BY po.id, fr.shade_lot ORDER BY po.code, metres DESC",
+        (),
+    )
+    orders: dict[str, _OrderLots] = {}
+    for row in rows:
+        order = orders.setdefault(str(row["po"]), _OrderLots(str(row["po"])))
+        metres = row_decimal(row, "metres")
+        order.lots.append(
+            {"shade_lot": row["shade_lot"], "metres": str(metres), "rolls": row["rolls"]}
+        )
+        order.held_m += metres
+        order.rolls += int(str(row["rolls"]))
+    enriched: list[dict[str, object]] = []
+    multi_lot = 0
+    for order in orders.values():
+        lots = order.lots
+        held = order.held_m
+        dominant = Decimal(str(lots[0]["metres"])) if lots else Decimal(0)
+        dominant_pct = v.quantize(dominant * 100 / held) if held else Decimal(0)
+        flagged = dominant_pct * 100 < threshold
+        multi_lot += 1 if flagged else 0
+        enriched.append(
+            {
+                "po": order.po,
+                "shade_lots": len(lots),
+                "rolls": order.rolls,
+                "held_m": str(held),
+                "dominant_lot": lots[0]["shade_lot"] if lots else None,
+                "dominant_share_pct": str(dominant_pct),
+                "multi_lot": flagged,
+                "lots": lots,
+            }
+        )
+    enriched.sort(key=lambda item: (Decimal(str(item["dominant_share_pct"])), str(item["po"])))
+    if multi_lot:
+        verdict = "multi_lot_present"
+    elif enriched:
+        verdict = "single_lot_dominant"
+    else:
+        verdict = "no_reservations"
+    return {
+        "min_dominant_bp": threshold,
+        "orders": len(enriched),
+        "multi_lot_orders": multi_lot,
+        "rows": enriched,
+        "verdict": verdict,
+    }
+
+
+def relaxation_board(
+    session: Session, *, as_of: date, relaxation_days: int = 2
+) -> dict[str, object]:
+    """Received rolls still inside their relaxation window before cutting.
+
+    Knit rolls are unrolled and left to settle; cutting inside the
+    window bakes growth into the panel. Rolls with no received date
+    are counted separately -- unknown age is not ready age.
+    """
+    window = v.require_range(relaxation_days, "relaxation_days", 0, 30)
+    rows = session.fetchall(
+        "SELECT code, fabric_code, colour, shade_lot, length_m, received_date, status"
+        " FROM fabric_rolls WHERE status IN ('received', 'inspected', 'reserved')"
+        " ORDER BY received_date, code",
+        (),
+    )
+    ready: list[dict[str, object]] = []
+    relaxing: list[dict[str, object]] = []
+    undated: list[dict[str, object]] = []
+    for row in rows:
+        if not row["received_date"]:
+            undated.append({**row, "age_days": None})
+            continue
+        age = (as_of - v.parse_date(row["received_date"], "received_date")).days
+        entry = {**row, "age_days": age}
+        if age >= window:
+            ready.append(entry)
+        else:
+            relaxing.append(entry)
+
+    def metres(entries: list[dict[str, object]]) -> str:
+        return str(sum((row_decimal(e, "length_m") for e in entries), Decimal(0)))
+
+    if relaxing:
+        verdict = "relaxing_present"
+    elif ready:
+        verdict = "ready"
+    else:
+        verdict = "no_stock"
+    return {
+        "as_of": as_of.isoformat(),
+        "relaxation_days": window,
+        "ready_rolls": len(ready),
+        "ready_m": metres(ready),
+        "relaxing_rolls": len(relaxing),
+        "relaxing_m": metres(relaxing),
+        "undated_rolls": len(undated),
+        "rows": relaxing + undated,
+        "verdict": verdict,
+    }

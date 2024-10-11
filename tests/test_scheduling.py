@@ -4,11 +4,9 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-import pytest
-from tests.conftest import Cli, accept_final, pack
+from tests.conftest import Cli, accept_final, pack, refused_call
 
 from stitchledger.engine import run_calc
-from stitchledger.errors import StitchError
 
 
 def book(cli: Cli, code: str = "BK-1", **overrides: object) -> dict:
@@ -50,34 +48,21 @@ def test_booking_create_reports_ship_date_gap(factory: Cli) -> None:
 
 
 def test_booking_date_order_refused(factory: Cli) -> None:
-    late_cutoff = factory.refused(
-        "shipment-booking create",
-        code="BK-X",
-        po_id="PO-1",
-        carrier="Maersk",
-        etd="2026-03-30",
-        eta="2026-04-24",
-        cutoff_date="2026-03-31",
+    late_cutoff = factory.refused_create(
+        "shipment-booking", "BK-X", carrier="Maersk", eta="2026-04-24", cutoff_date="2026-03-31"
     )
     assert late_cutoff["error"] == "cutoff_after_etd"
-    early_eta = factory.refused(
-        "shipment-booking create",
-        code="BK-Y",
-        po_id="PO-1",
-        carrier="Maersk",
-        etd="2026-03-30",
-        eta="2026-03-29",
-        cutoff_date="2026-03-27",
+    early_eta = factory.refused_create(
+        "shipment-booking", "BK-Y", carrier="Maersk", eta="2026-03-29", cutoff_date="2026-03-27"
     )
     assert early_eta["error"] == "eta_before_etd"
 
 
 def test_second_active_booking_refused_then_allowed_after_cancel(factory: Cli) -> None:
     book(factory)
-    again = factory.refused(
-        "shipment-booking create",
-        code="BK-2",
-        po_id="PO-1",
+    again = factory.refused_create(
+        "shipment-booking",
+        "BK-2",
         carrier="CMA",
         etd="2026-04-02",
         eta="2026-04-27",
@@ -93,14 +78,8 @@ def test_second_active_booking_refused_then_allowed_after_cancel(factory: Cli) -
 
 def test_booking_closed_order_refused(factory: Cli) -> None:
     factory.ok("purchase-order transition", key="PO-1", to="cancelled")
-    refused = factory.refused(
-        "shipment-booking create",
-        code="BK-1",
-        po_id="PO-1",
-        carrier="Maersk",
-        etd="2026-03-30",
-        eta="2026-04-24",
-        cutoff_date="2026-03-27",
+    refused = factory.refused_create(
+        "shipment-booking", "BK-1", carrier="Maersk", eta="2026-04-24", cutoff_date="2026-03-27"
     )
     assert refused["error"] == "order_not_open"
 
@@ -108,10 +87,7 @@ def test_booking_closed_order_refused(factory: Cli) -> None:
 def test_generic_transition_cannot_load(factory: Cli) -> None:
     book(factory)
     factory.ok("shipment-booking transition", key="BK-1", to="confirmed")
-    code, payload, _ = factory.run(
-        "shipment-booking", "transition", "--key", "BK-1", "--to", "loaded"
-    )
-    assert code == 2
+    payload = factory.unusable("shipment-booking", "transition", "--key", "BK-1", "--to", "loaded")
     assert "loaded" in str(payload)
 
 
@@ -168,8 +144,9 @@ def test_schedule_board_verdicts(factory: Cli) -> None:
     assert board["counts"]["unbooked"] == 1
     assert board["rows"][0]["verdict"] == "unbooked"
     book(factory)
-    code, board, _ = factory.run("schedule", "board", "--as-of", "2026-03-25")
-    assert code == 1  # cutoff in two days, nothing packed
+    board = factory.negative(
+        "schedule", "board", "--as-of", "2026-03-25"
+    )  # cutoff in two days, nothing packed
     assert board["verdict"] == "attention"
     assert board["rows"][0]["days_to_cutoff"] == 2
     assert board["rows"][0]["verdict"] == "at_risk"
@@ -178,14 +155,12 @@ def test_schedule_board_verdicts(factory: Cli) -> None:
     assert code == 0
     assert board["rows"][0]["verdict"] == "on_track"
     assert board["rows"][0]["packed"] == 1000
-    code, board, _ = factory.run("schedule", "board", "--as-of", "2026-03-28")
-    assert code == 1
+    board = factory.negative("schedule", "board", "--as-of", "2026-03-28")
     assert board["rows"][0]["verdict"] == "cutoff_missed"
 
 
 def test_schedule_board_unbooked_late(factory: Cli) -> None:
-    code, board, _ = factory.run("schedule", "board", "--as-of", "2026-04-02")
-    assert code == 1
+    board = factory.negative("schedule", "board", "--as-of", "2026-04-02")
     assert board["counts"]["unbooked_late"] == 1
 
 
@@ -205,24 +180,16 @@ def test_quote_comparison_ranks_and_checks_ship_date(factory: Cli) -> None:
 
 
 def test_quote_comparison_no_valid_quote(factory: Cli) -> None:
-    code, payload, _ = factory.run(
+    payload = factory.negative(
         "freight-quote", "compare", "--key", "PO-1", "--cbm", "10", "--as-of", "2026-03-20"
     )
-    assert code == 1
     assert payload["verdict"] == "no_quote"
     assert payload["cheapest"] is None
 
 
 def test_consolidation_groups_by_buyer_week(factory: Cli) -> None:
-    factory.ok(
-        "purchase-order create",
-        code="PO-2",
-        buyer_id="B-01",
-        style_id="ST-100",
-        quantity="500",
-        unit_price_cents="6.25",
-        order_date="2026-01-06",
-        ship_date="2026-04-02",
+    factory.create(
+        "purchase-order", "PO-2", quantity="500", order_date="2026-01-06", ship_date="2026-04-02"
     )
     book(factory)
     plan = factory.ok("schedule consolidation", as_of="2026-03-20")
@@ -291,13 +258,8 @@ def test_scheduling_calculators() -> None:
     assert readiness["remaining"] == 400
     assert readiness["required_daily_packing"] == Decimal("200.00")
     assert readiness["verdict"] == "on_pace"
-    with pytest.raises(StitchError):
-        run_calc(
-            "cutoff-readiness",
-            {
-                "quantity": 100,
-                "packed": 101,
-                "days_to_cutoff": 2,
-                "demonstrated_daily_packing": "50",
-            },
-        )
+    refused_call(
+        run_calc,
+        "cutoff-readiness",
+        {"quantity": 100, "packed": 101, "days_to_cutoff": 2, "demonstrated_daily_packing": "50"},
+    )

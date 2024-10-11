@@ -23,14 +23,12 @@ def test_invoice_partial_then_full_payment(factory: Cli) -> None:
     full = factory.ok("invoice pay", key="INV-1", amount="4250.00")
     assert full["status"] == "paid"
     assert full["outstanding_cents"] == 0
-    refused = factory.refused("invoice pay", key="INV-1", amount="0.01")
-    assert refused["error"] == "bad_transition"
+    factory.refused("invoice pay", key="INV-1", amount="0.01", error="bad_transition")
 
 
 def test_invoice_overpayment_refused_with_outstanding(factory: Cli) -> None:
     make_invoice(factory, amount="100.00")
-    refused = factory.refused("invoice pay", key="INV-1", amount="100.01")
-    assert refused["error"] == "overpayment"
+    refused = factory.refused("invoice pay", key="INV-1", amount="100.01", error="overpayment")
     assert refused["details"]["outstanding_cents"] == 10000
     shown = factory.ok("invoice show", key="INV-1")
     assert shown["paid_cents"] == 0
@@ -40,20 +38,13 @@ def test_invoice_overpayment_refused_with_outstanding(factory: Cli) -> None:
 def test_void_invoice_cannot_be_paid(factory: Cli) -> None:
     make_invoice(factory)
     factory.ok("invoice transition", key="INV-1", to="void")
-    refused = factory.refused("invoice pay", key="INV-1", amount="1.00")
-    assert refused["error"] == "bad_transition"
+    factory.refused("invoice pay", key="INV-1", amount="1.00", error="bad_transition")
 
 
 def test_invoice_ageing_buckets(factory: Cli) -> None:
     make_invoice(factory, "INV-CUR", "100.00")
-    factory.ok(
-        "invoice create",
-        code="INV-OLD",
-        buyer_id="B-01",
-        po_id="PO-1",
-        amount_cents="200.00",
-        issued_date="2026-01-01",
-        due_date="2026-02-01",
+    factory.create(
+        "invoice", "INV-OLD", amount_cents="200.00", issued_date="2026-01-01", due_date="2026-02-01"
     )
     factory.ok("invoice pay", key="INV-OLD", amount="50.00")
     ageing = factory.ok("invoice ageing", as_of="2026-05-01")
@@ -77,16 +68,13 @@ def test_buyer_exposure_open_orders_plus_invoices(factory: Cli) -> None:
 
 def test_shipment_blocked_without_accepted_final_audit(factory: Cli) -> None:
     pack(factory)
-    refused = factory.refused(
-        "shipment create", code="SHP-1", po_id="PO-1", ship_date="2026-04-01", quantity=1000
-    )
-    assert refused["error"] == "aql_reject"
+    factory.refused_create("shipment", code="SHP-1", error="aql_reject")
     assert factory.ok("shipment list")["total"] == 0
 
 
 def test_shipment_blocked_by_rejected_final_audit(factory: Cli) -> None:
     pack(factory)
-    factory.ok("inspection create", code="INS-F", po_id="PO-1", kind="final", lot_size=1000)
+    factory.create("inspection", code="INS-F")
     factory.ok(
         "inspection result",
         key="INS-F",
@@ -94,27 +82,20 @@ def test_shipment_blocked_by_rejected_final_audit(factory: Cli) -> None:
         inspector="Nadia",
         inspected_date="2026-03-28",
     )
-    refused = factory.refused(
-        "shipment create", code="SHP-1", po_id="PO-1", ship_date="2026-04-01", quantity=1000
-    )
-    assert refused["error"] == "aql_reject"
+    refused = factory.refused_create("shipment", code="SHP-1", error="aql_reject")
     assert refused["details"]["latest_result"] == "reject"
 
 
 def test_guarded_shipment_happy_path_and_packed_guard(factory: Cli) -> None:
     pack(factory, 600)
     accept_final(factory)
-    too_many = factory.refused(
-        "shipment create", code="SHP-1", po_id="PO-1", ship_date="2026-04-01", quantity=601
-    )
+    too_many = factory.refused_create("shipment", code="SHP-1", quantity=601)
     assert too_many["error"] == "insufficient_packed"
     assert too_many["details"]["packed"] == 600
     created = ship(factory, quantity=600)
     assert created["status"] == "booked"
     assert created["tracking_ref"] == "MSKU-123"
-    again = factory.refused(
-        "shipment create", code="SHP-2", po_id="PO-1", ship_date="2026-04-02", quantity=1
-    )
+    again = factory.refused_create("shipment", code="SHP-2", ship_date="2026-04-02", quantity=1)
     assert again["error"] == "insufficient_packed"
     assert again["details"]["already_shipped"] == 600
     reconciliation = factory.ok("purchase-order reconciliation", key="PO-1")
@@ -155,8 +136,9 @@ def test_bundle_import_into_fresh_database_agrees(factory: Cli, tmp_path: Path) 
     path = export(factory, tmp_path)
     fresh = Cli(tmp_path / "fresh.db")
     fresh.ok("init", actor_name="root-admin", name="Root", factory_name="Fresh Factory")
-    code, payload, _ = fresh.run("bundle import", path=str(path), actor="root-admin")
-    assert code == 1  # partial: privileged actor row refused, rest applied
+    payload = fresh.negative(
+        "bundle import", path=str(path), actor="root-admin"
+    )  # partial: privileged actor row refused, rest applied
     assert payload["partial"] is True
     assert payload["refused"] == 1
     assert payload["refusals"][0]["code"] == "bundle_privileged_actor"
@@ -177,16 +159,14 @@ def test_bundle_forged_stamp_refused(factory: Cli, tmp_path: Path) -> None:
     data = json.loads(path.read_text(encoding="utf-8"))
     data["tables"]["buyers"][0]["name"] = "Forged Buyer"
     path.write_text(json.dumps(data), encoding="utf-8")
-    refused = factory.refused("bundle check", path=str(path))
-    assert refused["error"] == "bundle_contract_mismatch"
+    refused = factory.refused("bundle check", path=str(path), error="bundle_contract_mismatch")
     assert "stamp" in refused["message"]
 
 
 def test_bundle_contract_schema_violations(factory: Cli, tmp_path: Path) -> None:
     path = tmp_path / "bad.json"
     path.write_text(json.dumps({"format": "other", "version": 9}), encoding="utf-8")
-    refused = factory.refused("bundle check", path=str(path))
-    assert refused["error"] == "bundle_contract_mismatch"
+    factory.refused("bundle check", path=str(path), error="bundle_contract_mismatch")
     path.write_text("not json", encoding="utf-8")
     unreadable = factory.refused("bundle check", path=str(path), expect=2)
     assert unreadable["error"] == "bundle_unreadable"
@@ -201,13 +181,11 @@ def test_bundle_audit_history_and_unknown_table_refused(factory: Cli, tmp_path: 
     data["tables"]["secret_table"] = [{"id": 1}]
     restamp(data)
     path.write_text(json.dumps(data), encoding="utf-8")
-    code, payload, _ = factory.run("bundle check", path=str(path))
-    assert code == 1
+    payload = factory.negative("bundle check", path=str(path))
     codes = {row["code"] for row in payload["predicted_refusals"]}
     assert "bundle_audit_history" in codes
     assert "bundle_unknown_table" in codes
-    code, payload, _ = factory.run("bundle import", path=str(path))
-    assert code == 1
+    payload = factory.negative("bundle import", path=str(path))
     import_codes = {row["code"] for row in payload["refusals"]}
     assert "bundle_audit_history" in import_codes
     assert "bundle_unknown_table" in import_codes
@@ -232,8 +210,7 @@ def test_bundle_bad_row_values_refused_per_row(factory: Cli, tmp_path: Path) -> 
     path.write_text(json.dumps(data), encoding="utf-8")
     fresh = Cli(tmp_path / "fresh2.db")
     fresh.ok("init", actor_name="root-admin", name="Root")
-    code, payload, _ = fresh.run("bundle import", path=str(path), actor="root-admin")
-    assert code == 1
+    payload = fresh.negative("bundle import", path=str(path), actor="root-admin")
     buyer_refusals = [r for r in payload["refusals"] if r["table"] == "buyers"]
     assert len(buyer_refusals) == 1
     assert buyer_refusals[0]["code"] == "bad_code"
@@ -250,8 +227,7 @@ def test_bundle_id_conflict_and_bad_id_are_per_row_refusals(factory: Cli, tmp_pa
     data["tables"] = {"buyers": [clash, bad]}
     restamp(data)
     path.write_text(json.dumps(data), encoding="utf-8")
-    code, payload, _ = factory.run("bundle import", path=str(path))
-    assert code == 1
+    payload = factory.negative("bundle import", path=str(path))
     assert payload["applied"] == 0
     # The store choke point maps an id clash to integrity_error.
     assert [row["code"] for row in payload["refusals"]] == ["integrity_error", "bundle_bad_id"]

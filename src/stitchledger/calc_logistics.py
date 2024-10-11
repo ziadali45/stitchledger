@@ -6,6 +6,8 @@ import math
 from decimal import Decimal
 
 from stitchledger import validate as v
+from stitchledger.calc_freight import FREIGHT_CALCS
+from stitchledger.calc_warehouse import WAREHOUSE_CALCS
 from stitchledger.engine import (
     Calc,
     Values,
@@ -21,9 +23,9 @@ from stitchledger.engine import (
 from stitchledger.errors import unusable
 
 C = grouped("planning")
-from stitchledger.calc_freight import FREIGHT_CALCS  # noqa: E402
 
 
+@C("fabric_days:i trim_days:i cutting_days:i sewing_days:i finishing_days:i buffer_days:i=0")
 def critical_path(values: Values) -> dict[str, object]:
     """Longest chain through fabric, cutting, sewing and finishing days."""
     fabric = i(values, "fabric_days")
@@ -43,6 +45,7 @@ def critical_path(values: Values) -> dict[str, object]:
     }
 
 
+@C("pieces:i garment_weight_kg packaging_weight_kg limit_kg")
 def carton_weight(values: Values) -> dict[str, object]:
     """Gross carton weight against a buyer limit, pieces to remove if over."""
     pieces = i(values, "pieces")
@@ -62,6 +65,7 @@ def carton_weight(values: Values) -> dict[str, object]:
     }
 
 
+@C("start_daily_pieces:i target_daily_pieces:i ramp_days:i")
 def ramp_up_output(values: Values) -> dict[str, object]:
     """Total output while a line ramps linearly to target daily rate.
 
@@ -94,6 +98,7 @@ def ramp_up_output(values: Values) -> dict[str, object]:
     }
 
 
+@C("bottleneck_cycle_minutes next_cycle_minutes shift_minutes=480")
 def bottleneck_relief(values: Values) -> dict[str, object]:
     """Output gained when the bottleneck cycle drops to the next station.
 
@@ -121,6 +126,7 @@ def bottleneck_relief(values: Values) -> dict[str, object]:
     }
 
 
+@C("orders:i cartons_per_order:i cartons_per_container:i handling_cents_per_shipment:m")
 def shipment_consolidation(values: Values) -> dict[str, object]:
     """Handling saving from consolidating orders into full containers.
 
@@ -154,6 +160,7 @@ def shipment_consolidation(values: Values) -> dict[str, object]:
     }
 
 
+@C("carton_cbm container_cbm=67.7 utilisation_bp:bp=8500")
 def container_cartons(values: Values) -> dict[str, object]:
     """Whole cartons that fit a container at a usable-volume share."""
     carton = positive(values, "carton_cbm")
@@ -175,6 +182,7 @@ def container_cartons(values: Values) -> dict[str, object]:
     }
 
 
+@C("remaining_task_days:i available_days:i buffer_bp:bp=1000")
 def tna_buffer(values: Values) -> dict[str, object]:
     """Buffered TNA duration against the days actually available."""
     remaining = Decimal(positive_int(values, "remaining_task_days"))
@@ -192,35 +200,4 @@ def tna_buffer(values: Values) -> dict[str, object]:
     }
 
 
-LOGISTICS_CALCS: tuple[Calc, ...] = (
-    C(
-        "critical-path",
-        "fabric_days:int trim_days:int cutting_days:int "
-        "sewing_days:int finishing_days:int buffer_days:int=0",
-        critical_path,
-    ),
-    C("carton-weight", "pieces:int garment_weight_kg packaging_weight_kg limit_kg", carton_weight),
-    C(
-        "ramp-up-output",
-        "start_daily_pieces:int target_daily_pieces:int ramp_days:int",
-        ramp_up_output,
-    ),
-    C(
-        "bottleneck-relief",
-        "bottleneck_cycle_minutes next_cycle_minutes shift_minutes:decimal=480",
-        bottleneck_relief,
-    ),
-    C(
-        "shipment-consolidation",
-        "orders:int cartons_per_order:int "
-        "cartons_per_container:int handling_cents_per_shipment:money",
-        shipment_consolidation,
-    ),
-    C(
-        "container-cartons",
-        "carton_cbm container_cbm:decimal=67.7 utilisation_bp:bp=8500",
-        container_cartons,
-    ),
-    C("tna-buffer", "remaining_task_days:int available_days:int buffer_bp:bp=1000", tna_buffer),
-    *FREIGHT_CALCS,
-)
+LOGISTICS_CALCS: tuple[Calc, ...] = C.calcs + FREIGHT_CALCS + WAREHOUSE_CALCS

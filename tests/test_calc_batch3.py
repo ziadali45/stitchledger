@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import pytest
+from tests.conftest import refused_call
 
 from stitchledger.engine import registry, run_calc
-from stitchledger.errors import StitchError
 
 CASES = [
     (
@@ -156,13 +156,13 @@ def test_batch3_exact_outcomes(
         assert str(result[key]) == str(value), (name, key, result[key])
 
 
-def test_registry_grew_to_94() -> None:
+def test_registry_surface() -> None:
     calcs = registry()
-    assert len(calcs) == 157
+    assert len(calcs) == 235
     groups: dict[str, int] = {}
     for calc in calcs.values():
         groups[calc.group] = groups.get(calc.group, 0) + 1
-    assert groups == {"production": 46, "quality": 35, "finance": 36, "planning": 40}
+    assert groups == {"production": 58, "quality": 53, "finance": 54, "planning": 70}
     assert all(calc.summary for calc in calcs.values())
 
 
@@ -213,6 +213,5 @@ def test_registry_grew_to_94() -> None:
     ],
 )
 def test_batch3_refusals(name: str, params: dict[str, str]) -> None:
-    with pytest.raises(StitchError) as caught:
-        run_calc(name, params)
-    assert caught.value.exit_code == 2
+    error = refused_call(run_calc, name, params)
+    assert error.exit_code == 2

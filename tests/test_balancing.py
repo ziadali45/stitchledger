@@ -6,9 +6,8 @@ from tests.conftest import Cli
 
 
 def add_operator(factory: Cli, code: str, grade: str, efficiency: int = 8000) -> None:
-    factory.ok(
-        "line-operator create",
-        line_id="L-1",
+    factory.create(
+        "line-operator",
         operator_code=code,
         name=f"Operator {code}",
         skill_grade=grade,
@@ -29,14 +28,8 @@ def test_line_balance_exact_allocation(factory: Cli) -> None:
 
 
 def test_line_balance_efficiency_and_bottleneck(factory: Cli) -> None:
-    factory.ok(
-        "operation create",
-        style_id="ST-100",
-        seq=3,
-        name="Buttonhole",
-        machine="buttonhole",
-        smv_minutes="1.0",
-        grade="A",
+    factory.create(
+        "operation", seq=3, name="Buttonhole", machine="buttonhole", smv_minutes="1.0", grade="A"
     )
     result = factory.ok("style line-balance", key="ST-100", operators=10, efficiency_bp=8000)
     assert sum(row["operators"] for row in result["rows"]) == 10
@@ -73,15 +66,13 @@ def test_skill_matrix_counts(factory: Cli) -> None:
 def test_skill_gaps_staffed_and_gap(factory: Cli) -> None:
     # Seeded operations are both grade B.
     add_operator(factory, "OP-1", "A")
-    code, payload, _ = factory.run("sewing-line skill-gaps", key="L-1", style_id="ST-100")
-    assert code == 1
+    payload = factory.negative("sewing-line skill-gaps", key="L-1", style_id="ST-100")
     assert payload["verdict"] == "gap"
     assert payload["staffed"] == 1
     assert len(payload["gaps"]) == 1
     add_operator(factory, "OP-2", "C")
     # A C operator cannot staff a B operation; the gap remains.
-    code, payload, _ = factory.run("sewing-line skill-gaps", key="L-1", style_id="ST-100")
-    assert code == 1
+    payload = factory.negative("sewing-line skill-gaps", key="L-1", style_id="ST-100")
     add_operator(factory, "OP-3", "B")
     staffed = factory.ok("sewing-line skill-gaps", key="L-1", style_id="ST-100")
     assert staffed["verdict"] == "staffed"

@@ -35,9 +35,7 @@ def test_rework_summary_current_when_recent(factory: Cli) -> None:
 
 
 def test_first_pass_yield_by_kind(factory: Cli) -> None:
-    factory.ok(
-        "inspection create", code="INS-I", po_id="PO-1", kind="inline", lot_size=1000, aql="2.5"
-    )
+    factory.create("inspection", code="INS-I", kind="inline", aql="2.5")
     close(factory, "INS-I", 3)
     open_final(factory, "INS-F")
     close(factory, "INS-F", 20)
@@ -60,8 +58,7 @@ def test_first_pass_no_closed_and_bad_kind(factory: Cli) -> None:
     result = factory.ok("quality first-pass")
     assert result["verdict"] == "no_closed_inspections"
     assert result["lots"] == 0
-    refused = factory.refused("quality first-pass", kind="dockside", expect=2)
-    assert refused["error"] == "bad_choice"
+    factory.refused("quality first-pass", kind="dockside", expect=2, error="bad_choice")
 
 
 def test_defect_profile_critical_present(factory: Cli) -> None:

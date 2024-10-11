@@ -8,13 +8,8 @@ from tests.conftest import Cli, accept_final, finish, pack
 def test_finishing_progress_by_process(factory: Cli) -> None:
     finish(factory, "FIN-1", "wash", 1000, defects=12)
     finish(factory, "FIN-2", "iron", 600)
-    factory.ok(
-        "finishing-entry create",
-        code="FIN-3",
-        po_id="PO-1",
-        process="iron",
-        quantity=400,
-        entry_date="2026-03-26",
+    factory.create(
+        "finishing-entry", code="FIN-3", process="iron", quantity=400, entry_date="2026-03-26"
     )
     progress = factory.ok("purchase-order finishing-progress", key="PO-1")
     rows = {row["process"]: row for row in progress["rows"]}
@@ -42,10 +37,9 @@ def test_carton_ratio_plan(factory: Cli) -> None:
     assert rows["M"]["cartons"] == 21
     assert rows["M"]["variance"] == "0.00"
     assert plan["total_cartons"] == 43
-    code, payload, _ = factory.run(
+    payload = factory.negative(
         "purchase-order carton-plan", key="PO-1", ratio_spec="S:1,M:1,XL:1", pieces_per_carton=24
     )
-    assert code == 1
     assert payload["verdict"] == "ratio_mismatch"
     assert payload["unknown_ratio_sizes"] == ["XL"]
     rows = {row["size"]: row for row in payload["rows"]}
@@ -54,17 +48,14 @@ def test_carton_ratio_plan(factory: Cli) -> None:
 
 def ship_with_cartons(factory: Cli) -> None:
     pack(factory, 600)
-    factory.ok(
-        "carton create", code="CTN-2", po_id="PO-1", colour="navy", size_mix="M", quantity=400
-    )
+    factory.create("carton", code="CTN-2", size_mix="M", quantity=400)
     accept_final(factory)
-    factory.ok("shipment create", code="SHP-1", po_id="PO-1", ship_date="2026-04-01", quantity=1000)
+    factory.create("shipment", code="SHP-1")
 
 
 def test_link_cartons_packing_list(factory: Cli) -> None:
     ship_with_cartons(factory)
-    code, payload, _ = factory.run("shipment cartons", key="SHP-1")
-    assert code == 1
+    payload = factory.negative("shipment cartons", key="SHP-1")
     assert payload["verdict"] == "empty"
     linked = factory.ok("shipment link-cartons", key="SHP-1", carton_codes="CTN-1")
     assert linked["linked_pieces"] == 600
@@ -81,19 +72,8 @@ def test_link_cartons_packing_list(factory: Cli) -> None:
 
 def test_link_cartons_refusals_are_atomic(factory: Cli) -> None:
     ship_with_cartons(factory)
-    factory.ok(
-        "purchase-order create",
-        code="PO-2",
-        buyer_id="B-01",
-        style_id="ST-100",
-        quantity=10,
-        unit_price_cents="6.25",
-        order_date="2026-01-05",
-        ship_date="2026-05-01",
-    )
-    factory.ok(
-        "carton create", code="CTN-9", po_id="PO-2", colour="navy", size_mix="M", quantity=10
-    )
+    factory.create("purchase-order", code="PO-2", quantity=10, ship_date="2026-05-01")
+    factory.create("carton", code="CTN-9", po_id="PO-2", size_mix="M", quantity=10)
     refused = factory.refused("shipment link-cartons", key="SHP-1", carton_codes="CTN-1,CTN-9")
     assert refused["error"] == "carton_wrong_po"
     # Nothing from the refused batch was linked or shipped.
@@ -102,17 +82,14 @@ def test_link_cartons_refusals_are_atomic(factory: Cli) -> None:
     assert payload["linked_pieces"] == 0
     refused = factory.refused("shipment link-cartons", key="SHP-1", carton_codes="CTN-1,CTN-1")
     assert refused["error"] == "duplicate_carton"
-    refused = factory.refused("shipment link-cartons", key="SHP-1", carton_codes=" ")
-    assert refused["error"] == "no_cartons"
+    factory.refused("shipment link-cartons", key="SHP-1", carton_codes=" ", error="no_cartons")
 
 
 def test_link_cartons_cannot_exceed_shipment(factory: Cli) -> None:
     pack(factory, 600)
-    factory.ok(
-        "carton create", code="CTN-2", po_id="PO-1", colour="navy", size_mix="M", quantity=500
-    )
+    factory.create("carton", code="CTN-2", size_mix="M", quantity=500)
     accept_final(factory)
-    factory.ok("shipment create", code="SHP-1", po_id="PO-1", ship_date="2026-04-01", quantity=1000)
+    factory.create("shipment", code="SHP-1")
     refused = factory.refused("shipment link-cartons", key="SHP-1", carton_codes="CTN-1,CTN-2")
     assert refused["error"] == "cartons_exceed_shipment"
     assert factory.ok("carton show", key="CTN-2")["status"] == "packed"

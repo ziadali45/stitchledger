@@ -4,8 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import pytest
-from tests.conftest import Cli
+from tests.conftest import Cli, refused_call
 
 from stitchledger.cli import (
     Arg,
@@ -20,7 +19,6 @@ from stitchledger.cli import (
     req,
 )
 from stitchledger.config import Settings
-from stitchledger.errors import StitchError
 
 
 def test_arg_factories_and_flags() -> None:
@@ -65,15 +63,14 @@ def test_registry_collects_commands_in_order() -> None:
 
 def test_context_without_session_refuses_db() -> None:
     context = Context(settings=Settings(db_path=Path("nowhere.db")))
-    with pytest.raises(StitchError) as caught:
-        context.db()
-    assert caught.value.code == "db_missing"
-    assert caught.value.exit_code == 2
+    error = refused_call(context.db)
+    assert error.code == "db_missing"
+    assert error.exit_code == 2
 
 
 def test_command_table_invariants() -> None:
     commands = all_commands()
-    assert len(commands) == 412
+    assert len(commands) == 451
     for command in commands:
         assert command.path
         assert command.help, command.name
@@ -101,13 +98,13 @@ def test_command_table_invariants() -> None:
     for command in commands:
         by_permission[command.permission] = by_permission.get(command.permission, 0) + 1
     assert by_permission == {
-        "read": 191,
+        "read": 197,
         "write": 53,
-        "production": 52,
-        "quality": 41,
-        "fabric": 20,
+        "production": 64,
+        "quality": 51,
+        "fabric": 23,
         "admin": 11,
-        "finance": 41,
+        "finance": 49,
         "approve": 3,
     }
 
@@ -115,11 +112,9 @@ def test_command_table_invariants() -> None:
 def test_dispatch_exit_code_contract(cli: Cli) -> None:
     code, payload, _ = cli.run("version", actor=None)
     assert code == 0
-    assert payload["version"] == "0.3.0"
-    code, _, _ = cli.run("definitely-not-a-command", actor=None)
-    assert code == 2
-    code, payload, _ = cli.run("buyer show", key="GHOST")
-    assert code == 1
+    assert payload["version"] == "0.4.0"
+    cli.unusable("definitely-not-a-command", actor=None)
+    payload = cli.negative("buyer show", key="GHOST")
     assert payload["error"] == "not_found"
     code, payload, _ = cli.run("health", actor=None)
     assert code == 0
@@ -153,3 +148,44 @@ def test_parser_cache_keyed_by_command_table(capsys) -> None:  # type: ignore[no
     # The cached first table still resolves to its own handler.
     assert dispatch(first, ["--json", "thing", "run"]) == 0
     assert '"first"' in capsys.readouterr().out
+
+
+def test_row_args_and_table_derive_from_signature() -> None:
+    from datetime import date
+
+    from stitchledger.commands_common import derive_args, derive_table, domain_row, query
+    from stitchledger.store import Session
+
+    def board(
+        session: Session, po_id: int, *, weeks: int = 8, verbose: bool = False, as_of: date
+    ) -> dict[str, object]:
+        """Board summary."""
+        return {}
+
+    derived = derive_args(board)
+    assert [arg.name for arg in derived] == ["key", "weeks", "verbose", "as_of"]
+    assert derived[0].help == "id or code"
+    assert (derived[1].kind, derived[1].required, derived[1].default) == ("int", False, 8)
+    assert derived[2].kind == "bool"
+    assert derived[3].default == ""
+    assert derive_table("purchase-order board", board) == "purchase_orders"
+    command = domain_row(query, "purchase-order board", board)
+    assert command.args == derived
+    assert command.help == "Board summary"
+
+
+def test_row_derivation_refuses_unresolvable_key_table() -> None:
+    from stitchledger.commands_common import domain_row, query
+    from stitchledger.store import Session
+
+    def orphan(session: Session, widget_id: int) -> dict[str, object]:
+        return {}
+
+    try:
+        domain_row(query, "widget show", orphan)
+    except ValueError as error:
+        assert "declare table=" in str(error)
+    else:  # pragma: no cover - the guard above must fire
+        raise AssertionError("unresolvable key table was accepted")
+    explicit = domain_row(query, "widget show", orphan, table="widgets")
+    assert [arg.name for arg in explicit.args] == ["key"]

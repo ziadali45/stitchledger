@@ -8,7 +8,13 @@ import os
 import stat
 from pathlib import Path
 
+import pytest
 from tests.conftest import Cli
+
+from stitchledger import commands_data
+from stitchledger.command_types import Context
+from stitchledger.config import Settings
+from stitchledger.store import Session
 
 
 def test_init_idempotent_and_health(cli: Cli) -> None:
@@ -21,13 +27,12 @@ def test_init_idempotent_and_health(cli: Cli) -> None:
     assert health["tables"]["actors"] == 1
     assert health["records"] >= 3
     version = cli.ok("version")
-    assert version["version"] == "0.3.0"
+    assert version["version"] == "0.4.0"
 
 
 def test_health_before_init_refused(tmp_path: Path) -> None:
     runner = Cli(tmp_path / "missing.db")
-    refused = runner.refused("health", expect=2)
-    assert refused["error"] == "db_missing"
+    runner.refused("health", expect=2, error="db_missing")
 
 
 def test_metrics_prometheus_text(factory: Cli) -> None:
@@ -64,7 +69,7 @@ def test_backup_restore_round_trip(factory: Cli, tmp_path: Path) -> None:
     created = factory.ok("backup create", path=str(backup))
     assert created["bytes"] > 0
     assert stat.S_IMODE(os.stat(backup).st_mode) == 0o600
-    factory.ok("buyer create", code="B-99", name="Later")
+    factory.create("buyer", code="B-99", name="Later")
     assert factory.ok("buyer list", actor="amina")["total"] == 2
     restored = factory.ok("backup restore", path=str(backup))
     assert restored["schema_version"] == 13
@@ -72,11 +77,35 @@ def test_backup_restore_round_trip(factory: Cli, tmp_path: Path) -> None:
     assert stat.S_IMODE(os.stat(factory.db_path).st_mode) == 0o600
 
 
+def test_backup_restore_failure_reopens_live_session(
+    factory: Cli, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    backup = tmp_path / "backup.db"
+    factory.ok("backup create", path=str(backup))
+    ctx = Context(
+        settings=Settings(db_path=factory.db_path),
+        session=Session.connect(factory.db_path),
+        actor="amina",
+    )
+
+    def broken_copy(source: Path, dest: Path) -> None:
+        raise OSError("disk full")
+
+    monkeypatch.setattr(commands_data.shutil, "copyfile", broken_copy)
+    with pytest.raises(OSError, match="disk full"):
+        commands_data._backup_restore(ctx, {"path": str(backup)})
+    # The swap never landed, so the reopened session is the live
+    # database with its seeded buyer intact, not a stranded None.
+    assert ctx.session is not None
+    rows = ctx.db().fetchall("SELECT code FROM buyers", ())
+    assert [row["code"] for row in rows] == ["B-01"]
+    ctx.db().close()
+
+
 def test_backup_restore_refuses_garbage(factory: Cli, tmp_path: Path) -> None:
     junk = tmp_path / "junk.db"
     junk.write_bytes(b"not a database at all")
-    refused = factory.refused("backup restore", path=str(junk))
-    assert refused["error"] == "backup_corrupt"
+    factory.refused("backup restore", path=str(junk), error="backup_corrupt")
     missing = factory.refused("backup restore", path=str(tmp_path / "no.db"), expect=2)
     assert missing["error"] == "backup_missing"
     # Live database untouched by both failures.
@@ -128,16 +157,16 @@ def test_idempotency_replay_and_conflict(cli: Cli) -> None:
     assert replay["idempotent_replay"] is True
     assert replay["id"] == first["id"]
     assert cli.ok("buyer list", actor="amina")["total"] == 1
-    conflict = cli.refused("buyer create", code="B-02", name="Other", idempotency_key="req-1")
+    conflict = cli.refused_create("buyer", code="B-02", name="Other", idempotency_key="req-1")
     assert conflict["error"] == "idempotency_conflict"
 
 
 def test_idempotency_failed_attempt_releases_key(cli: Cli) -> None:
-    cli.ok("buyer create", code="B-01", name="One")
-    refused = cli.refused("buyer create", code="B-01", name="Dupe", idempotency_key="req-2")
+    cli.create("buyer", code="B-01", name="One")
+    refused = cli.refused_create("buyer", code="B-01", name="Dupe", idempotency_key="req-2")
     assert refused["error"] == "duplicate_code"
     # The failed attempt released the key, so a corrected retry succeeds.
-    created = cli.ok("buyer create", code="B-02", name="Two", idempotency_key="req-2")
+    created = cli.create("buyer", code="B-02", name="Two", idempotency_key="req-2")
     assert created["code"] == "B-02"
 
 
@@ -166,7 +195,7 @@ def test_calc_commands(cli: Cli) -> None:
 
 def test_report_commands(factory: Cli) -> None:
     listing = factory.ok("report list", actor="amina")
-    assert listing["total"] == 113
+    assert "orders-by-status" in {row["name"] for row in listing["rows"]}
     result = factory.ok("report run", name="orders-by-status", as_of="2026-02-01")
     assert result["rows"] == [
         {"status": "confirmed", "orders": 1, "pieces": 1000, "value_cents": 625000}

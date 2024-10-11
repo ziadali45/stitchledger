@@ -6,9 +6,7 @@ from tests.conftest import Cli, make_invoice
 
 
 def milestone(factory: Cli, code: str, pct_bp: int, due: str = "2026-03-01") -> dict:
-    return factory.ok(
-        "lc-milestone create", code=code, po_id="PO-1", name=code, pct_bp=pct_bp, due_date=due
-    )
+    return factory.create("lc-milestone", code=code, name=code, pct_bp=pct_bp, due_date=due)
 
 
 def test_lc_milestone_amount_derived_and_exact(factory: Cli) -> None:
@@ -19,13 +17,8 @@ def test_lc_milestone_amount_derived_and_exact(factory: Cli) -> None:
     second = milestone(factory, "LC-2", 7000, due="2026-04-15")
     assert second["amount_cents"] == 437500
     assert second["allocated_bp"] == 10000
-    refused = factory.refused(
-        "lc-milestone create",
-        code="LC-3",
-        po_id="PO-1",
-        name="extra",
-        pct_bp=1,
-        due_date="2026-05-01",
+    refused = factory.refused_create(
+        "lc-milestone", code="LC-3", name="extra", pct_bp=1, due_date="2026-05-01"
     )
     assert refused["error"] == "lc_over_allocated"
     schedule = factory.ok("purchase-order lc-schedule", key="PO-1", as_of="2026-02-01")
@@ -35,21 +28,12 @@ def test_lc_milestone_amount_derived_and_exact(factory: Cli) -> None:
 
 
 def test_lc_final_milestone_absorbs_rounding(factory: Cli) -> None:
-    factory.ok(
-        "purchase-order create",
-        code="PO-9",
-        buyer_id="B-01",
-        style_id="ST-100",
-        quantity=3,
-        unit_price_cents="3.33",
-        order_date="2026-01-05",
-        ship_date="2026-04-01",
-    )
+    factory.create("purchase-order", code="PO-9", quantity=3, unit_price_cents="3.33")
     amounts = []
     for index, pct in enumerate((3333, 3333, 3334), start=1):
-        created = factory.ok(
-            "lc-milestone create",
-            code=f"LC-9{index}",
+        created = factory.create(
+            "lc-milestone",
+            f"LC-9{index}",
             po_id="PO-9",
             name=f"stage {index}",
             pct_bp=pct,
@@ -62,8 +46,7 @@ def test_lc_final_milestone_absorbs_rounding(factory: Cli) -> None:
 
 def test_lc_claim_pay_and_overdue(factory: Cli) -> None:
     milestone(factory, "LC-1", 5000, due="2026-03-01")
-    code, payload, _ = factory.run("purchase-order lc-schedule", key="PO-1", as_of="2026-03-10")
-    assert code == 1
+    payload = factory.negative("purchase-order lc-schedule", key="PO-1", as_of="2026-03-10")
     assert payload["verdict"] == "overdue"
     assert payload["overdue"] == ["LC-1"]
     refused = factory.refused("lc-milestone claim", key="LC-1")
@@ -71,8 +54,7 @@ def test_lc_claim_pay_and_overdue(factory: Cli) -> None:
     factory.ok("lc-milestone transition", key="LC-1", to="overdue")
     claimed = factory.ok("lc-milestone claim", key="LC-1")
     assert claimed["status"] == "claimed"
-    refused = factory.refused("lc-milestone claim", key="LC-1")
-    assert refused["error"] == "bad_transition"
+    factory.refused("lc-milestone claim", key="LC-1", error="bad_transition")
     paid = factory.ok("lc-milestone pay", key="LC-1")
     assert paid["status"] == "paid"
     schedule = factory.ok("purchase-order lc-schedule", key="PO-1", as_of="2026-03-10")
@@ -83,15 +65,8 @@ def test_lc_claim_pay_and_overdue(factory: Cli) -> None:
 
 def test_cost_variance_over_target(factory: Cli) -> None:
     for category, amount in (("fabric", "3000.00"), ("labour", "1200.00"), ("overhead", "500.00")):
-        factory.ok(
-            "cost-actual create",
-            po_id="PO-1",
-            category=category,
-            amount_cents=amount,
-            recorded_date="2026-03-20",
-        )
-    code, payload, _ = factory.run("purchase-order cost-variance", key="PO-1")
-    assert code == 1
+        factory.create("cost-actual", category=category, amount_cents=amount)
+    payload = factory.negative("purchase-order cost-variance", key="PO-1")
     assert payload["verdict"] == "over_target"
     assert payload["target_total_cents"] == 450000
     assert payload["actual_total_cents"] == 470000
@@ -105,13 +80,7 @@ def test_cost_variance_over_target(factory: Cli) -> None:
 
 
 def test_cost_variance_within_target(factory: Cli) -> None:
-    factory.ok(
-        "cost-actual create",
-        po_id="PO-1",
-        category="fabric",
-        amount_cents="4000.00",
-        recorded_date="2026-03-20",
-    )
+    factory.create("cost-actual", amount_cents="4000.00")
     result = factory.ok("purchase-order cost-variance", key="PO-1")
     assert result["verdict"] == "within_target"
     assert result["variance_cents"] == -50000
@@ -123,17 +92,15 @@ def test_buyer_scorecard_attention_and_healthy(factory: Cli) -> None:
     assert healthy["orders"] == 1
     assert healthy["order_value_cents"] == 625000
     make_invoice(factory, amount="1000.00")
-    factory.ok(
-        "audit-finding create",
-        code="FND-1",
-        buyer_id="B-01",
+    factory.create(
+        "audit-finding",
+        "FND-1",
         category="safety",
         severity="critical",
         description="Blocked fire exit",
         due_date="2026-03-15",
     )
-    code, payload, _ = factory.run("buyer scorecard", key="B-01", as_of="2026-06-01")
-    assert code == 1
+    payload = factory.negative("buyer scorecard", key="B-01", as_of="2026-06-01")
     assert payload["verdict"] == "attention"
     assert payload["late_open_orders"] == ["PO-1"]
     assert payload["invoiced_cents"] == 100000

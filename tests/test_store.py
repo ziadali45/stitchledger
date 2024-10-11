@@ -8,6 +8,7 @@ import stat
 from pathlib import Path
 
 import pytest
+from tests.conftest import refused_call
 
 from stitchledger.errors import StitchError
 from stitchledger.migrations import (
@@ -68,10 +69,9 @@ def test_migration_frozen_and_contiguous() -> None:
 
 
 def test_connect_missing_refused(tmp_path: Path) -> None:
-    with pytest.raises(StitchError) as caught:
-        Session.connect(tmp_path / "nope.db")
-    assert caught.value.code == "db_missing"
-    assert caught.value.exit_code == 2
+    error = refused_call(Session.connect, tmp_path / "nope.db")
+    assert error.code == "db_missing"
+    assert error.exit_code == 2
 
 
 def test_create_migrate_permissions_and_audit(tmp_path: Path) -> None:
@@ -154,20 +154,17 @@ def test_update_expect_guard_and_identifiers(tmp_path: Path) -> None:
                 expect={"status": "active"},
             )
         assert caught.value.code == "stale_record"
-        with pytest.raises(StitchError):
-            session.update("buyers", row_id, {}, actor="a", action="x")
-        with pytest.raises(StitchError):
-            check_table("buyers; DROP TABLE buyers")
-        with pytest.raises(StitchError):
-            check_column("name = 'x'")
-        with pytest.raises(StitchError) as caught:
-            session.insert(
-                "buyers",
-                {"code": "B-1", "name": "Dupe", "created_at": now_iso()},
-                actor="a",
-                action="buyer.create",
-            )
-        assert caught.value.code == "integrity_error"
+        refused_call(session.update, "buyers", row_id, {}, actor="a", action="x")
+        refused_call(check_table, "buyers; DROP TABLE buyers")
+        refused_call(check_column, "name = 'x'")
+        error = refused_call(
+            session.insert,
+            "buyers",
+            {"code": "B-1", "name": "Dupe", "created_at": now_iso()},
+            actor="a",
+            action="buyer.create",
+        )
+        assert error.code == "integrity_error"
 
 
 def test_settings_audited_and_closed_session(tmp_path: Path) -> None:
@@ -181,9 +178,8 @@ def test_settings_audited_and_closed_session(tmp_path: Path) -> None:
     assert actions == ["settings.set", "settings.set"]
     session.close()
     session.close()  # idempotent
-    with pytest.raises(StitchError) as caught:
-        session.fetchall("SELECT 1")
-    assert caught.value.code == "session_closed"
+    error = refused_call(session.fetchall, "SELECT 1")
+    assert error.code == "session_closed"
 
 
 def test_upgrade_from_frozen_v1_preserves_rows(tmp_path: Path) -> None:

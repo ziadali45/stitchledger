@@ -53,7 +53,7 @@ def plan_wash(session: Session, raw: dict[str, object], *, actor: str) -> dict[s
                 "wash quantity cannot exceed the order quantity",
                 order_quantity=row_int(po, "quantity"),
             )
-        record = create_record(session, entity("wash-batch"), raw, actor=actor)
+        record = create_record(session, entity("wash-batch"), raw)
         record.update(_batch_arithmetic(recipe, weight))
         record["recipe_code"] = recipe["code"]
         record["chemical_name"] = recipe["chemical_name"]
@@ -86,7 +86,6 @@ def complete_wash(
                 "result": result,
                 "completed_date": day.isoformat(),
             },
-            actor=actor,
             action="wash-batch.complete",
             expect={"status": "running"},
         )
@@ -108,7 +107,6 @@ def fail_wash(session: Session, batch_id: int, *, reason: str, actor: str) -> di
             "wash_batches",
             batch_id,
             {"status": "failed", "result": text},
-            actor=actor,
             action="wash-batch.fail",
             expect={"status": str(batch["status"])},
         )

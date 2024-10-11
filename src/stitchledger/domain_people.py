@@ -30,7 +30,7 @@ def line_output(
     *,
     from_date: object,
     to_date: object,
-    defect_limit_bp: object = 500,
+    defect_limit_bp: int = 500,
 ) -> dict[str, object]:
     """Daily produced/defects for one line over a bounded date range."""
     line = get_record(session, entity("sewing-line"), line_id)
@@ -151,7 +151,7 @@ def operator_roster(session: Session, line_id: int) -> dict[str, object]:
     }
 
 
-def cover_plan(session: Session, line_id: int, *, absent: object) -> dict[str, object]:
+def cover_plan(session: Session, line_id: int, *, absent: int) -> dict[str, object]:
     """Overtime needed to hold output when operators are absent."""
     line = get_record(session, entity("sewing-line"), line_id)
     operators = row_int(line, "operators")

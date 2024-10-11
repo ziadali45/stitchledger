@@ -9,12 +9,13 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from datetime import date
-from inspect import signature
+from inspect import Parameter, signature
 
 from stitchledger import validate as v
-from stitchledger.cli import Arg, Command, CommandRow, Context, bound
+from stitchledger.command_types import Arg, Command, CommandRow, Context, bound
 from stitchledger.records import resolve_ref
 from stitchledger.render import Payload
+from stitchledger.specs import BY_NAME
 
 # Permission-bound command rows.
 fabric = bound("fabric", mutation=True)
@@ -80,11 +81,84 @@ def adapt(
     return handler
 
 
+def _derived_arg(param: Parameter) -> Arg:
+    """One CLI argument from one domain-function parameter.
+
+    The signature is the single home for name, kind and default:
+    ``int`` becomes an integer flag, ``bool`` a switch, dates named
+    ``as_of``/``entry_date`` default to today, everything else is
+    required text unless the parameter declares a default. Choices
+    and bespoke help cannot be derived; those rows declare ``args``
+    explicitly.
+    """
+    if param.name in ("as_of", "entry_date"):
+        # The CLI flag is always --as-of; adapt passes the parsed date
+        # under whichever name the function declares.
+        return Arg("as_of", default="", help="ISO date, default today")
+    annotation = str(param.annotation).replace(" ", "")
+    optional = annotation.endswith("|None") or annotation.startswith("None|")
+    kind = annotation.removesuffix("|None").removeprefix("None|")
+    has_default = param.default is not Parameter.empty
+    default = param.default if has_default else None
+    if kind == "bool":
+        return Arg(param.name, kind="bool")
+    if kind == "int":
+        return Arg(
+            param.name, kind="int", required=not has_default and not optional, default=default
+        )
+    return Arg(param.name, required=not has_default and not optional, default=default)
+
+
+def _key_param(fn: Callable[..., Payload]) -> Parameter | None:
+    """The key parameter: ``key``/``<thing>_key`` raw, or ``<entity>_id: int``."""
+    params = [p for p in signature(fn).parameters.values() if p.name != "session"]
+    if not params:
+        return None
+    first = params[0]
+    if first.name == "key" or first.name.endswith("_key"):
+        return first
+    if first.name.endswith("_id") and str(first.annotation) == "int":
+        return first
+    return None
+
+
+def _raw_key(param: Parameter) -> bool:
+    return param.name == "key" or param.name.endswith("_key")
+
+
+def derive_args(fn: Callable[..., Payload]) -> tuple[Arg, ...]:
+    """CLI arguments derived from the domain function's signature."""
+    derived: list[Arg] = []
+    key = _key_param(fn)
+    for param in signature(fn).parameters.values():
+        if param.name in ("session", "actor"):
+            continue
+        if param.kind in (Parameter.VAR_POSITIONAL, Parameter.VAR_KEYWORD):
+            raise ValueError(f"{fn.__name__} takes *args/**kwargs; declare row args explicitly")
+        derived.append(KEY if key is not None and param.name == key.name else _derived_arg(param))
+    return tuple(derived)
+
+
+def derive_table(name: str, fn: Callable[..., Payload]) -> str:
+    """Table for a resolved ``<entity>_id`` key, from the command head.
+
+    ``fabric-roll position`` over ``roll_position(session, roll_id)``
+    resolves against ``fabric_rolls`` because the entity registry
+    already owns that mapping. A raw ``key`` parameter, or a head
+    that is not an entity, derives nothing.
+    """
+    key = _key_param(fn)
+    if key is None or _raw_key(key):
+        return ""
+    entity = BY_NAME.get(name.split()[0])
+    return entity.table if entity else ""
+
+
 def domain_row(
     binder: CommandRow,
     name: str,
     fn: Callable[..., Payload],
-    args: tuple[Arg, ...] = (),
+    args: tuple[Arg, ...] | None = None,
     *,
     table: str = "",
     fields: tuple[str, ...] = (),
@@ -101,9 +175,20 @@ def domain_row(
 
     ``negative`` names verdicts that answer exit 1; ``unless`` names
     the single verdict that answers exit 0. The row carries only what
-    differs between commands — binder, path, function, arguments and
-    verdict policy — instead of repeating the adapter scaffolding.
+    differs between commands — binder, path, function and verdict
+    policy. Arguments and the resolved-key table derive from the
+    function signature and entity registry unless declared explicitly
+    (choices, bespoke help, or a head that is not an entity).
     """
+
+    table = table or derive_table(name, fn)
+    key = _key_param(fn)
+    if key is not None and not _raw_key(key) and not table:
+        raise ValueError(
+            f"{name}: {fn.__name__} takes {key.name} but no table derives; declare table="
+        )
+    if args is None:
+        args = derive_args(fn)
 
     def predicate(result: Payload) -> bool:
         if unless:
@@ -118,7 +203,6 @@ def domain_row(
         table=table,
         fields=fields,
         date_field=date_field,
-        actor=actor,
         negative=predicate if (unless or negative) else None,
     )
     return binder(

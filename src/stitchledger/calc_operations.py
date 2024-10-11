@@ -23,6 +23,7 @@ from stitchledger.errors import unusable
 C = grouped("production")
 
 
+@C("garment_weight_kg liquor_ratio dose_g_per_litre")
 def liquor_volume(values: Values) -> dict[str, object]:
     """Wash liquor volume and chemical dose from garment weight.
 
@@ -44,6 +45,7 @@ def liquor_volume(values: Values) -> dict[str, object]:
     }
 
 
+@C("liquor_litres temp_c:i ambient_c:i=20")
 def wash_energy(values: Values) -> dict[str, object]:
     """Heating energy for wash liquor from ambient to process temperature.
 
@@ -63,6 +65,7 @@ def wash_energy(values: Values) -> dict[str, object]:
     }
 
 
+@C("target_cm shrinkage_bp:bp")
 def shrinkage_compensation(values: Values) -> dict[str, object]:
     """Pattern allowance so the washed garment lands on measurement.
 
@@ -83,6 +86,7 @@ def shrinkage_compensation(values: Values) -> dict[str, object]:
     }
 
 
+@C("cycle_minutes:i handling_minutes:i shift_minutes:i=480 load_kg garment_weight_kg")
 def wash_cycle_capacity(values: Values) -> dict[str, object]:
     """Batches and pieces a washer completes in a shift.
 
@@ -107,6 +111,10 @@ def wash_cycle_capacity(values: Values) -> dict[str, object]:
     }
 
 
+@C(
+    "consumption_m_per_garment actual_efficiency_bp:bp achievable_efficiency_bp:bp "
+    "fabric_cents_per_m:i quantity:i"
+)
 def marker_loss_cost(values: Values) -> dict[str, object]:
     """Fabric cost of marker inefficiency against the achievable marker.
 
@@ -133,6 +141,7 @@ def marker_loss_cost(values: Values) -> dict[str, object]:
     }
 
 
+@C("handling_minutes_per_bundle minutes_per_piece bundle_size:i")
 def bundle_size_tradeoff(values: Values) -> dict[str, object]:
     """Bundle size balancing handling time against WIP waiting.
 
@@ -155,6 +164,7 @@ def bundle_size_tradeoff(values: Values) -> dict[str, object]:
     }
 
 
+@C("breakdowns:i mean_repair_minutes bottleneck_pieces_per_hour shift_minutes:i=480")
 def breakdown_impact(values: Values) -> dict[str, object]:
     """Pieces lost to machine breakdowns at line bottleneck rate.
 
@@ -177,6 +187,7 @@ def breakdown_impact(values: Values) -> dict[str, object]:
     }
 
 
+@C("training_cost_cents:i pieces_per_week:i efficiency_gain_bp:bp contribution_cents_per_piece:i")
 def learning_payback(values: Values) -> dict[str, object]:
     """Weeks for operator training to pay back through efficiency gain.
 
@@ -200,6 +211,7 @@ def learning_payback(values: Values) -> dict[str, object]:
     }
 
 
+@C("operating_hours failures:i repair_hours")
 def mtbf_mttr(values: Values) -> dict[str, object]:
     """Mean time between failures and mean repair time from job totals.
 
@@ -222,6 +234,7 @@ def mtbf_mttr(values: Values) -> dict[str, object]:
     }
 
 
+@C("machines:i interval_days:i cost_cents_per_job:i downtime_minutes_per_job")
 def preventive_plan(values: Values) -> dict[str, object]:
     """Annual preventive jobs and cost at a stated interval.
 
@@ -243,6 +256,7 @@ def preventive_plan(values: Values) -> dict[str, object]:
     }
 
 
+@C("electricity_kwh rate_cents_per_kwh:i other_utility_cents:i=0 garments:i")
 def energy_per_garment(values: Values) -> dict[str, object]:
     """Utility cost per garment from period consumption and output.
 
@@ -266,6 +280,7 @@ def energy_per_garment(values: Values) -> dict[str, object]:
     }
 
 
+@C("electricity_kwh grid_kg_co2_per_kwh diesel_litres=0 diesel_kg_co2_per_litre=2.68 garments:i")
 def carbon_footprint(values: Values) -> dict[str, object]:
     """Scope-2 style emissions from electricity and fuel use.
 
@@ -291,52 +306,4 @@ def carbon_footprint(values: Values) -> dict[str, object]:
     }
 
 
-OPERATIONS_CALCS: tuple[Calc, ...] = (
-    C("liquor-volume", "garment_weight_kg liquor_ratio dose_g_per_litre", liquor_volume),
-    C("wash-energy", "liquor_litres temp_c:int ambient_c:int=20", wash_energy),
-    C("shrinkage-compensation", "target_cm shrinkage_bp:bp", shrinkage_compensation),
-    C(
-        "wash-cycle-capacity",
-        "cycle_minutes:int handling_minutes:int shift_minutes:int=480 load_kg garment_weight_kg",
-        wash_cycle_capacity,
-    ),
-    C(
-        "marker-loss-cost",
-        "consumption_m_per_garment actual_efficiency_bp:bp achievable_efficiency_bp:bp "
-        "fabric_cents_per_m:int quantity:int",
-        marker_loss_cost,
-    ),
-    C(
-        "bundle-size-tradeoff",
-        "handling_minutes_per_bundle minutes_per_piece bundle_size:int",
-        bundle_size_tradeoff,
-    ),
-    C(
-        "breakdown-impact",
-        "breakdowns:int mean_repair_minutes bottleneck_pieces_per_hour shift_minutes:int=480",
-        breakdown_impact,
-    ),
-    C(
-        "learning-payback",
-        "training_cost_cents:int pieces_per_week:int efficiency_gain_bp:bp "
-        "contribution_cents_per_piece:int",
-        learning_payback,
-    ),
-    C("mtbf-mttr", "operating_hours failures:int repair_hours", mtbf_mttr),
-    C(
-        "preventive-plan",
-        "machines:int interval_days:int cost_cents_per_job:int downtime_minutes_per_job",
-        preventive_plan,
-    ),
-    C(
-        "energy-per-garment",
-        "electricity_kwh rate_cents_per_kwh:int other_utility_cents:int=0 garments:int",
-        energy_per_garment,
-    ),
-    C(
-        "carbon-footprint",
-        "electricity_kwh grid_kg_co2_per_kwh diesel_litres:decimal=0 "
-        "diesel_kg_co2_per_litre:decimal=2.68 garments:int",
-        carbon_footprint,
-    ),
-)
+OPERATIONS_CALCS: tuple[Calc, ...] = C.calcs

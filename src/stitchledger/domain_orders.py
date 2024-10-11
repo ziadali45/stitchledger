@@ -168,7 +168,6 @@ def generate_tna(
                 session,
                 entity("tna-task"),
                 {"po_id": po_id, "name": name, "planned_date": planned.isoformat()},
-                actor=actor,
             )
             created.append(task)
     return {
@@ -301,7 +300,6 @@ def close_order(
             "purchase_orders",
             po_id,
             {"status": "closed"},
-            actor=actor,
             action="purchase-order.close",
             expect={"status": "shipped"},
         )
