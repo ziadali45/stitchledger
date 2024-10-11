@@ -7,6 +7,7 @@ rather than database queries.
 
 from __future__ import annotations
 
+import contextlib
 import os
 import shutil
 import sqlite3
@@ -20,7 +21,7 @@ from stitchledger.bundle import (
     import_bundle,
     load_bundle,
 )
-from stitchledger.cli import Command, Context, bound, req
+from stitchledger.command_types import Command, Context, bound, req
 from stitchledger.errors import refused, unusable
 from stitchledger.migrations import LATEST_VERSION
 from stitchledger.render import Payload
@@ -71,18 +72,28 @@ def _backup_restore(ctx: Context, values: dict[str, object]) -> Payload:
     session.close()
     ctx.session = None
     tmp = target.with_suffix(target.suffix + ".restore-tmp")
-    shutil.copyfile(source, tmp)
-    os.chmod(tmp, 0o600)
-    os.replace(tmp, target)
-    os.chmod(target, 0o600)
-    for suffix in ("-wal", "-shm"):
-        side = Path(str(target) + suffix)
-        if side.exists():
-            side.unlink()
-    reopened = Session.connect(target)
-    ctx.session = reopened
-    with reopened.transaction():
-        reopened.audit(ctx.actor, "backup.restore", "backup", 0, str(source))
+    try:
+        shutil.copyfile(source, tmp)
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, target)
+        os.chmod(target, 0o600)
+        for suffix in ("-wal", "-shm"):
+            side = Path(str(target) + suffix)
+            if side.exists():
+                side.unlink()
+        reopened = Session.connect(target)
+        ctx.session = reopened
+        with reopened.transaction():
+            reopened.audit(ctx.actor, "backup.restore", "backup", 0, str(source))
+    except Exception:
+        # A failure mid-swap must not strand the caller sessionless:
+        # reopen whatever database is at the target (the original if
+        # the copy failed, the restored one if the swap landed) and
+        # let the original error surface.
+        if ctx.session is None:
+            with contextlib.suppress(Exception):
+                ctx.session = Session.connect(target)
+        raise
     return {"path": str(source), "database": str(target), "schema_version": version}
 
 

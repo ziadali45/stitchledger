@@ -6,20 +6,8 @@ from tests.conftest import Cli, make_invoice
 
 
 def costs(cli: Cli) -> None:
-    cli.ok(
-        "cost-actual create",
-        po_id="PO-1",
-        category="fabric",
-        amount_cents="3000.00",
-        recorded_date="2026-03-01",
-    )
-    cli.ok(
-        "cost-actual create",
-        po_id="PO-1",
-        category="labour",
-        amount_cents="1500.00",
-        recorded_date="2026-03-15",
-    )
+    cli.create("cost-actual", amount_cents="3000.00", recorded_date="2026-03-01")
+    cli.create("cost-actual", category="labour", amount_cents="1500.00", recorded_date="2026-03-15")
 
 
 def test_order_margin_healthy(factory: Cli) -> None:
@@ -41,7 +29,7 @@ def test_penalty_and_debit_leakage(factory: Cli) -> None:
     margin = factory.ok("purchase-order margin", key="PO-1")
     assert margin["penalty_open_cents"] == 12500
     assert margin["gross_margin_cents"] == 162500
-    factory.ok("debit-note create", code="DN-1", po_id="PO-1", issued_date="2026-04-16")
+    factory.create("debit-note", code="DN-1")
     margin = factory.ok("purchase-order margin", key="PO-1")
     assert margin["debit_outstanding_cents"] == 12500
     # Gross margin counts penalty once (accrued or invoiced, not both).
@@ -63,40 +51,26 @@ def test_cash_margin_tracks_collection(factory: Cli) -> None:
 
 
 def test_thin_and_loss_verdicts(factory: Cli) -> None:
-    factory.ok(
-        "cost-actual create",
-        po_id="PO-1",
-        category="fabric",
-        amount_cents="5600.00",
-        recorded_date="2026-03-01",
-    )
-    code, margin, _ = factory.run("purchase-order", "margin", "--key", "PO-1")
-    assert code == 1
+    factory.create("cost-actual", amount_cents="5600.00", recorded_date="2026-03-01")
+    margin = factory.negative("purchase-order", "margin", "--key", "PO-1")
     assert margin["verdict"] == "thin"
     assert margin["gross_margin_pct"] == "10.40"
-    factory.ok(
-        "cost-actual create",
-        po_id="PO-1",
-        category="freight",
-        amount_cents="1000.00",
-        recorded_date="2026-03-02",
+    factory.create(
+        "cost-actual", category="freight", amount_cents="1000.00", recorded_date="2026-03-02"
     )
-    code, margin, _ = factory.run("purchase-order", "margin", "--key", "PO-1")
-    assert code == 1
+    margin = factory.negative("purchase-order", "margin", "--key", "PO-1")
     assert margin["verdict"] == "loss"
     assert margin["gross_margin_cents"] == -35000
 
 
 def test_buyer_profitability_and_concentration(factory: Cli) -> None:
     costs(factory)
-    factory.ok("buyer create", code="B-02", name="Second Buyer")
-    factory.ok(
-        "purchase-order create",
-        code="PO-9",
+    factory.create("buyer", code="B-02", name="Second Buyer")
+    factory.create(
+        "purchase-order",
+        "PO-9",
         buyer_id="B-02",
-        style_id="ST-100",
         quantity="1000",
-        unit_price_cents="6.25",
         order_date="2026-01-06",
         ship_date="2026-04-02",
     )
@@ -110,10 +84,9 @@ def test_buyer_profitability_and_concentration(factory: Cli) -> None:
 def test_margin_bridge_price_and_cost_gap(factory: Cli) -> None:
     costs(factory)
     factory.ok("penalty accrue", as_of="2026-04-15")
-    code, bridge, _ = factory.run(
+    bridge = factory.negative(
         "purchase-order", "margin-bridge", "--key", "PO-1", "--target-margin-bp", "3000"
     )
-    assert code == 1
     assert bridge["costs_cents"] == 462500
     assert bridge["required_revenue_cents"] == 660714
     assert bridge["price_gap_cents"] == 35714

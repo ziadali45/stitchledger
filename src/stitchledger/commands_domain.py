@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-from stitchledger.cli import Arg, Command, Context, num, opt, opt_num, req
+from stitchledger.command_types import Arg, Command, Context, num, opt, opt_num
 from stitchledger.commands_common import (
-    AS_OF,
     KEY,
     adapt,
     fabric,
@@ -68,21 +67,11 @@ def _defect_pareto(ctx: Context, values: dict[str, object]) -> Payload:
 
 def domain_commands() -> list[Command]:
     return [
-        row(
-            fabric,
-            "fabric-roll inspect",
-            inspect_roll,
-            (KEY, req("inspected_m"), num("points"), req("length_yards"), req("width_inches")),
-        ),
-        row(query, "fabric-roll position", roll_position, (KEY,), table="fabric_rolls"),
-        row(fabric, "reservation issue", issue_reservation, (KEY,)),
-        row(fabric, "reservation release", release_reservation, (KEY,)),
-        row(
-            quality,
-            "inspection result",
-            record_result,
-            (KEY, num("defects_found"), req("inspector"), req("inspected_date")),
-        ),
+        row(fabric, "fabric-roll inspect", inspect_roll),
+        row(query, "fabric-roll position", roll_position),
+        row(fabric, "reservation issue", issue_reservation),
+        row(fabric, "reservation release", release_reservation),
+        row(quality, "inspection result", record_result),
         query(
             "purchase-order matrix-check",
             adapt(po_matrix_check, table="purchase_orders", negative=lambda r: not r["balanced"]),
@@ -95,37 +84,20 @@ def domain_commands() -> list[Command]:
             (KEY, num("labour_rate_cents_per_minute"), opt_num("overhead_bp")),
             help="BOM plus labour style cost rollup",
         ),
-        row(query, "style bulletin", operation_smv_total, (KEY,), table="styles"),
-        row(
-            write,
-            "purchase-order tna-generate",
-            generate_tna,
-            (KEY, opt("weekend", "sat,sun")),
-            table="purchase_orders",
-        ),
-        query(
-            "purchase-order tna-status",
-            adapt(tna_status, table="purchase_orders", negative=lambda r: r["verdict"] == "late"),
-            (KEY, AS_OF),
-            help="TNA progress and overdue tasks",
-        ),
-        row(query, "purchase-order late-risk", late_risk, (AS_OF,)),
+        row(query, "style bulletin", operation_smv_total),
+        row(write, "purchase-order tna-generate", generate_tna),
+        row(query, "purchase-order tna-status", tna_status, negative=("late",)),
+        row(query, "purchase-order late-risk", late_risk),
         row(
             production,
             "bundle move",
             move_bundle,
             (KEY, Arg("to_stage", required=True, choices=STAGES)),
         ),
-        query("bundle wip", adapt(wip_by_stage), help="work in progress by stage"),
-        row(query, "sewing-line efficiency", line_efficiency, (KEY, AS_OF), table="sewing_lines"),
-        row(query, "sewing-line hourly", hourly_profile, (KEY, AS_OF), table="sewing_lines"),
-        row(
-            query,
-            "purchase-order reconciliation",
-            cut_reconciliation,
-            (KEY,),
-            table="purchase_orders",
-        ),
+        row(query, "bundle wip", wip_by_stage),
+        row(query, "sewing-line efficiency", line_efficiency),
+        row(query, "sewing-line hourly", hourly_profile),
+        row(query, "purchase-order reconciliation", cut_reconciliation),
         quality(
             "purchase-order release-check",
             adapt(
@@ -144,9 +116,7 @@ def domain_commands() -> list[Command]:
             (KEY, Arg("amount", required=True, help="USD amount, e.g. 120.50")),
             mutation=True,
         ),
-        row(finance, "invoice ageing", invoice_ageing, (AS_OF,)),
-        row(finance, "buyer exposure", buyer_exposure, (KEY,), table="buyers"),
-        row(
-            write, "purchase-order close", close_order, (KEY, Arg("allow_uninvoiced", kind="bool"))
-        ),
+        row(finance, "invoice ageing", invoice_ageing),
+        row(finance, "buyer exposure", buyer_exposure),
+        row(write, "purchase-order close", close_order),
     ]

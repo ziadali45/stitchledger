@@ -12,9 +12,9 @@ from stitchledger.engine import run_calc
 def cert(
     cli: Cli, code: str, operator: str, skill: str, level: str, issued: str, expiry: str
 ) -> dict:
-    return cli.ok(
-        "operator-certification create",
-        code=code,
+    return cli.create(
+        "operator-certification",
+        code,
         operator_code=operator,
         skill=skill,
         level=level,
@@ -27,11 +27,10 @@ def test_issue_window_validation(factory: Cli) -> None:
     issued = cert(factory, "CERT-1", "OP-1", "sewing", "advanced", "2026-01-01", "2027-01-01")
     assert issued["valid_days"] == 365
     assert issued["status"] == "active"
-    refused = factory.refused(
-        "operator-certification create",
-        code="CERT-2",
+    refused = factory.refused_create(
+        "operator-certification",
+        "CERT-2",
         operator_code="OP-2",
-        skill="sewing",
         level="basic",
         issued_date="2026-06-01",
         expiry_date="2026-06-01",
@@ -43,8 +42,7 @@ def test_board_expired_expiring_coverage(factory: Cli) -> None:
     cert(factory, "CERT-1", "OP-1", "sewing", "advanced", "2025-03-01", "2026-03-01")
     cert(factory, "CERT-2", "OP-2", "sewing", "basic", "2025-04-01", "2026-04-01")
     cert(factory, "CERT-3", "OP-3", "quality", "intermediate", "2026-01-01", "2027-01-01")
-    code, board, _ = factory.run("certification", "board", "--as-of", "2026-03-20")
-    assert code == 1
+    board = factory.negative("certification", "board", "--as-of", "2026-03-20")
     assert board["verdict"] == "action_needed"
     assert [row["code"] for row in board["expired"]] == ["CERT-1"]
     assert board["expired"][0]["days_left"] == -19
@@ -87,10 +85,9 @@ def test_renewal_reactivates_and_revoked_stays(factory: Cli) -> None:
         expiry_date="2027-04-01",
     )
     assert refused["error"] == "certification_revoked"
-    code, _payload, _ = factory.run(
+    _payload = factory.unusable(
         "operator-certification", "transition", "--key", "CERT-1", "--to", "active"
     )
-    assert code == 2
 
 
 def test_certification_coverage_calculator() -> None:

@@ -11,7 +11,6 @@ from stitchledger.engine import (
     bp_frac,
     ceil,
     d,
-    floor,
     grouped,
     i,
     pct,
@@ -23,6 +22,7 @@ from stitchledger.errors import unusable
 C = grouped("planning")
 
 
+@C("days_at_terminal:i free_days:i=7 base_rate_cents:m tier_after_days:i=7 tier_rate_cents:m")
 def demurrage_cost(values: Values) -> dict[str, object]:
     """Container demurrage after free days, with a stepped daily rate.
 
@@ -51,6 +51,7 @@ def demurrage_cost(values: Values) -> dict[str, object]:
     }
 
 
+@C("transit_days:i customs_days:i=3 buffer_days:i=2 days_until_instore:i")
 def transit_buffer(values: Values) -> dict[str, object]:
     """Latest safe departure against a buyer in-store date.
 
@@ -74,6 +75,10 @@ def transit_buffer(values: Values) -> dict[str, object]:
     }
 
 
+@C(
+    "volume_cbm container_cbm=67.7 container_rate_cents:m lcl_rate_cents_per_cbm:m",
+    name="fcl-lcl-break-even",
+)
 def container_fill(values: Values) -> dict[str, object]:
     """Order volume against container capacity and the LCL break-even.
 
@@ -98,6 +103,7 @@ def container_fill(values: Values) -> dict[str, object]:
     }
 
 
+@C("quantity:i packed:i days_to_cutoff:i demonstrated_daily_packing")
 def cutoff_readiness(values: Values) -> dict[str, object]:
     """Packed share against days left to a vessel cutoff.
 
@@ -124,117 +130,7 @@ def cutoff_readiness(values: Values) -> dict[str, object]:
     }
 
 
-def label_roll_usage(values: Values) -> dict[str, object]:
-    """Label rolls needed for a print run including setup waste.
-
-    Setup and calibration labels are consumed per roll change, so the
-    roll count depends on usable labels per roll after waste, not the
-    nominal roll size printed on the box.
-    """
-    labels = positive_int(values, "labels")
-    per_roll = positive_int(values, "labels_per_roll")
-    waste_bp = bp_frac(values, "waste_bp")
-    if not 0 <= waste_bp < 1:
-        raise unusable("out_of_range", "waste_bp must be within 0..9999", field="waste_bp")
-    usable = floor(Decimal(per_roll) * (1 - waste_bp))
-    if usable <= 0:
-        raise unusable("out_of_range", "waste leaves no usable labels per roll")
-    rolls = ceil(Decimal(labels) / Decimal(usable))
-    return {
-        "usable_per_roll": usable,
-        "rolls": rolls,
-        "labels_printed": rolls * per_roll,
-        "waste_labels": rolls * per_roll - labels,
-        "verdict": "planned",
-    }
-
-
-def serial_capacity(values: Values) -> dict[str, object]:
-    """How long a serial range lasts at a stated daily label volume.
-
-    Prefixes are finite: at a known daily carton volume the exhaustion
-    date decides when a new prefix must be registered with the buyer.
-    """
-    start = positive_int(values, "start_serial")
-    end = positive_int(values, "end_serial")
-    daily = positive_int(values, "daily_labels")
-    if end < start:
-        raise unusable("out_of_range", "end_serial cannot precede start_serial")
-    capacity = end - start + 1
-    return {
-        "capacity": capacity,
-        "days_of_supply": capacity // daily,
-        "remainder_labels": capacity % daily,
-        "verdict": "ample" if capacity >= daily * 30 else "register_new_prefix",
-    }
-
-
-def print_waste(values: Values) -> dict[str, object]:
-    """Misprint and reprint waste against the label budget.
-
-    Reprints are not free serials: each reprinted carton label must
-    void the original, so waste is reported as voided serials as well
-    as cost.
-    """
-    printed = positive_int(values, "printed")
-    misprints = i(values, "misprints")
-    cost_each = Decimal(i(values, "cost_cents_per_label"))
-    if misprints < 0 or misprints > printed or cost_each < 0:
-        raise unusable("out_of_range", "misprints within printed; cost cannot be negative")
-    return {
-        "good_labels": printed - misprints,
-        "waste_pct": pct(Decimal(misprints), Decimal(printed)),
-        "voided_serials": misprints,
-        "waste_cents": ceil(Decimal(misprints) * cost_each),
-        "verdict": "within_budget" if misprints * 50 <= printed else "excess_waste",
-    }
-
-
-def hangtag_cost(values: Values) -> dict[str, object]:
-    """Hangtag and ticket cost per garment across tag components.
-
-    Buyer tickets, price stickers and string pins price separately;
-    the per-garment total is what belongs in the costing sheet.
-    """
-    quantity = positive_int(values, "quantity")
-    ticket = Decimal(i(values, "ticket_cents"))
-    sticker = Decimal(i(values, "sticker_cents"))
-    pin = Decimal(i(values, "pin_cents"))
-    labour = Decimal(i(values, "labour_cents_per_garment"))
-    if min(ticket, sticker, pin, labour) < 0:
-        raise unusable("out_of_range", "component costs cannot be negative")
-    per_garment = ticket + sticker + pin + labour
-    return {
-        "per_garment_cents": ceil(per_garment),
-        "total_cents": ceil(per_garment * quantity),
-        "total_usd": v.format_money(ceil(per_garment * quantity)),
-        "verdict": "priced",
-    }
-
-
-def warehouse_space(values: Values) -> dict[str, object]:
-    """Warehouse pallet positions for carton stock at a stacking height.
-
-    Floor positions, not cubic metres, are what a warehouse rents;
-    stacking height and aisle share turn carton volume into rent.
-    """
-    cartons = positive_int(values, "cartons")
-    per_pallet = positive_int(values, "cartons_per_pallet")
-    stack_levels = positive_int(values, "stack_levels")
-    aisle_bp = bp_frac(values, "aisle_bp")
-    if not 0 <= aisle_bp < 1:
-        raise unusable("out_of_range", "aisle_bp must be within 0..9999")
-    pallets = ceil(Decimal(cartons) / per_pallet)
-    positions = ceil(Decimal(pallets) / stack_levels)
-    gross_positions = ceil(Decimal(positions) / (1 - aisle_bp))
-    return {
-        "pallets": pallets,
-        "floor_positions": positions,
-        "gross_positions_with_aisles": gross_positions,
-        "verdict": "planned",
-    }
-
-
+@C("cartons:i carton_cbm carton_kg truck_cbm truck_kg")
 def truck_fill(values: Values) -> dict[str, object]:
     """Truck loads by both volume and weight, whichever binds first.
 
@@ -259,6 +155,7 @@ def truck_fill(values: Values) -> dict[str, object]:
     }
 
 
+@C("ready_in_hours transit_hours buffer_hours cutoff_in_hours sailing_interval_days:i=7")
 def port_cutoff_slack(values: Values) -> dict[str, object]:
     """Slack between factory ready time and port cutoff with transit.
 
@@ -283,53 +180,10 @@ def port_cutoff_slack(values: Values) -> dict[str, object]:
     }
 
 
-def inventory_turns(values: Values) -> dict[str, object]:
-    """Inventory turns and days of stock from average inventory value.
-
-    Turns translate a stock ledger into time: days of stock is how
-    long cash sits on shelves before it becomes a garment.
-    """
-    annual_cogs = Decimal(positive_int(values, "annual_cogs_cents"))
-    average_inventory = Decimal(positive_int(values, "average_inventory_cents"))
-    target_turns = positive(values, "target_turns")
-    turns = annual_cogs / average_inventory
-    target_inventory = annual_cogs / target_turns
-    return {
-        "turns": v.quantize(turns, "0.01"),
-        "days_of_stock": v.quantize(Decimal(365) / turns, "0.01"),
-        "target_inventory_cents": ceil(target_inventory),
-        "excess_cents": ceil(max(average_inventory - target_inventory, Decimal(0))),
-        "verdict": "lean" if turns >= target_turns else "overstocked",
-    }
-
-
-def pallet_pattern(values: Values) -> dict[str, object]:
-    """Cartons per pallet layer by footprint, with overhang refused.
-
-    Both orientations are tried and the better fit wins; a carton
-    larger than the pallet in both orientations is refused rather
-    than planned with overhang the carrier will reject.
-    """
-    pallet_l = positive(values, "pallet_length_cm")
-    pallet_w = positive(values, "pallet_width_cm")
-    carton_l = positive(values, "carton_length_cm")
-    carton_w = positive(values, "carton_width_cm")
-    layers = positive_int(values, "layers")
-    straight = floor(pallet_l / carton_l) * floor(pallet_w / carton_w)
-    rotated = floor(pallet_l / carton_w) * floor(pallet_w / carton_l)
-    per_layer = max(straight, rotated)
-    if per_layer == 0:
-        raise unusable("carton_exceeds_pallet", "carton does not fit the pallet")
-    utilisation = Decimal(per_layer) * carton_l * carton_w / (pallet_l * pallet_w) * 100
-    return {
-        "cartons_per_layer": per_layer,
-        "orientation": "straight" if straight >= rotated else "rotated",
-        "cartons_per_pallet": per_layer * layers,
-        "footprint_utilisation_pct": v.quantize(utilisation, "0.01"),
-        "verdict": "planned",
-    }
-
-
+@C(
+    "cartons:i storage_cents_per_carton_day:i days_to_next_sailing:i rebooking_cents:i=0 "
+    "order_value_cents:i penalty_bp:bp=0"
+)
 def rollover_cost(values: Values) -> dict[str, object]:
     """Cost of missing a vessel: storage, rebooking and late penalty.
 
@@ -355,6 +209,7 @@ def rollover_cost(values: Values) -> dict[str, object]:
     }
 
 
+@C("window_start_day:i window_end_day:i transit_min_days:i transit_max_days:i")
 def shipment_window(values: Values) -> dict[str, object]:
     """Earliest and latest ship dates inside a buyer delivery window.
 
@@ -378,6 +233,7 @@ def shipment_window(values: Values) -> dict[str, object]:
     }
 
 
+@C("late_probability_bp:bp late_days slack_days")
 def material_lead_risk(values: Values) -> dict[str, object]:
     """Probability-weighted delay from material lead-time variability.
 
@@ -398,69 +254,4 @@ def material_lead_risk(values: Values) -> dict[str, object]:
     }
 
 
-FREIGHT_CALCS: tuple[Calc, ...] = (
-    C(
-        "demurrage-cost",
-        "days_at_terminal:int free_days:int=7 "
-        "base_rate_cents:money tier_after_days:int=7 tier_rate_cents:money",
-        demurrage_cost,
-    ),
-    C(
-        "transit-buffer",
-        "transit_days:int customs_days:int=3 buffer_days:int=2 days_until_instore:int",
-        transit_buffer,
-    ),
-    C(
-        "fcl-lcl-break-even",
-        "volume_cbm container_cbm:decimal=67.7 "
-        "container_rate_cents:money lcl_rate_cents_per_cbm:money",
-        container_fill,
-    ),
-    C(
-        "cutoff-readiness",
-        "quantity:int packed:int days_to_cutoff:int demonstrated_daily_packing",
-        cutoff_readiness,
-    ),
-    C("label-roll-usage", "labels:int labels_per_roll:int waste_bp:bp=200", label_roll_usage),
-    C("serial-capacity", "start_serial:int end_serial:int daily_labels:int", serial_capacity),
-    C("print-waste", "printed:int misprints:int cost_cents_per_label:int", print_waste),
-    C(
-        "hangtag-cost",
-        "quantity:int ticket_cents:int sticker_cents:int pin_cents:int "
-        "labour_cents_per_garment:int",
-        hangtag_cost,
-    ),
-    C(
-        "warehouse-space",
-        "cartons:int cartons_per_pallet:int stack_levels:int aisle_bp:bp=3000",
-        warehouse_space,
-    ),
-    C("truck-fill", "cartons:int carton_cbm carton_kg truck_cbm truck_kg", truck_fill),
-    C(
-        "port-cutoff-slack",
-        "ready_in_hours transit_hours buffer_hours cutoff_in_hours sailing_interval_days:int=7",
-        port_cutoff_slack,
-    ),
-    C(
-        "inventory-turns",
-        "annual_cogs_cents:int average_inventory_cents:int target_turns",
-        inventory_turns,
-    ),
-    C(
-        "pallet-pattern",
-        "pallet_length_cm pallet_width_cm carton_length_cm carton_width_cm layers:int",
-        pallet_pattern,
-    ),
-    C(
-        "rollover-cost",
-        "cartons:int storage_cents_per_carton_day:int days_to_next_sailing:int "
-        "rebooking_cents:int=0 order_value_cents:int penalty_bp:bp=0",
-        rollover_cost,
-    ),
-    C(
-        "shipment-window",
-        "window_start_day:int window_end_day:int transit_min_days:int transit_max_days:int",
-        shipment_window,
-    ),
-    C("material-lead-risk", "late_probability_bp:bp late_days slack_days", material_lead_risk),
-)
+FREIGHT_CALCS: tuple[Calc, ...] = C.calcs

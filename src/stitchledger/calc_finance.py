@@ -5,6 +5,11 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
+from stitchledger.calc_buyer_econ import BUYER_ECON_CALCS
+from stitchledger.calc_cash import CASH_CALCS
+from stitchledger.calc_outsourcing import OUTSOURCING_CALCS
+from stitchledger.calc_trade import TRADE_CALCS
+from stitchledger.calc_trade_risk import TRADE_RISK_CALCS
 from stitchledger.engine import (
     Calc,
     Values,
@@ -21,10 +26,11 @@ from stitchledger.errors import unusable
 
 C = grouped("finance")
 
-from stitchledger.calc_cash import CASH_CALCS  # noqa: E402
-from stitchledger.calc_trade import TRADE_CALCS  # noqa: E402
 
-
+@C(
+    "consumption_m fabric_price_cents_per_m:i wastage_bp:bp=300 trims_cents:i smv_minutes "
+    "labour_rate_cents_per_minute:i overhead_bp:bp=1000"
+)
 def garment_cost(values: Values) -> dict[str, object]:
     """Full FOB cost per garment from fabric, trims, labour and overhead."""
     fabric = d(values, "consumption_m") * Decimal(i(values, "fabric_price_cents_per_m"))
@@ -45,6 +51,7 @@ def garment_cost(values: Values) -> dict[str, object]:
     }
 
 
+@C("quantity:i cmt_cents:i fob_price_cents:i fob_cost_cents:i")
 def cmt_vs_fob(values: Values) -> dict[str, object]:
     """Compare CMT charge against full-package margin on the same order."""
     qty = Decimal(i(values, "quantity"))
@@ -60,6 +67,7 @@ def cmt_vs_fob(values: Values) -> dict[str, object]:
     }
 
 
+@C("price_cents:i cost_cents:i")
 def margin(values: Values) -> dict[str, object]:
     """Margin and markup percent."""
     price = Decimal(positive_int(values, "price_cents"))
@@ -71,6 +79,7 @@ def margin(values: Values) -> dict[str, object]:
     }
 
 
+@C("cost_cents:i target_margin_bp:bp")
 def target_price(values: Values) -> dict[str, object]:
     """Price needed for a target margin on known cost."""
     cost = Decimal(i(values, "cost_cents"))
@@ -81,6 +90,7 @@ def target_price(values: Values) -> dict[str, object]:
     return {"price_cents": ceil(price), "price_usd": v.format_money(ceil(price))}
 
 
+@C("fixed_cost_cents:i price_cents:i variable_cost_cents:i")
 def break_even(values: Values) -> dict[str, object]:
     """Pieces to cover fixed cost."""
     fixed = Decimal(i(values, "fixed_cost_cents"))
@@ -91,6 +101,7 @@ def break_even(values: Values) -> dict[str, object]:
     return {"break_even_pieces": ceil(qty), "contribution_cents": int(contribution)}
 
 
+@C("monthly_cost_cents:i earned_minutes_month")
 def cost_per_minute(values: Values) -> dict[str, object]:
     """Factory cost of one standard minute from monthly overhead and output."""
     monthly = Decimal(i(values, "monthly_cost_cents"))
@@ -102,6 +113,7 @@ def cost_per_minute(values: Values) -> dict[str, object]:
     }
 
 
+@C("order_value_cents:i weeks_late penalty_bp_per_week:bp cap_bp:bp=0")
 def late_penalty(values: Values) -> dict[str, object]:
     """Buyer late-delivery penalty: basis points of order value per week."""
     order_value = Decimal(i(values, "order_value_cents"))
@@ -116,6 +128,7 @@ def late_penalty(values: Values) -> dict[str, object]:
     }
 
 
+@C("amount_cents:i discount_bp:bp days_early:i")
 def invoice_discount(values: Values) -> dict[str, object]:
     """Early-payment discount versus waiting for full terms."""
     amount = Decimal(i(values, "amount_cents"))
@@ -133,6 +146,7 @@ def invoice_discount(values: Values) -> dict[str, object]:
     }
 
 
+@C("amount_cents:i charge_bp:bp fixed_fee_cents:i=0")
 def lc_charges(values: Values) -> dict[str, object]:
     """Letter-of-credit bank charges: percentage plus fixed fees."""
     amount = Decimal(i(values, "amount_cents"))
@@ -145,6 +159,7 @@ def lc_charges(values: Values) -> dict[str, object]:
     }
 
 
+@C("amount_cents:i rate")
 def currency_convert(values: Values) -> dict[str, object]:
     """Convert cents at an exact declared rate, refusing silent rounding loss."""
     amount = Decimal(i(values, "amount_cents"))
@@ -157,6 +172,7 @@ def currency_convert(values: Values) -> dict[str, object]:
     }
 
 
+@C("standard_qty actual_qty standard_price_cents:i actual_price_cents:i")
 def cost_variance(values: Values) -> dict[str, object]:
     """Actual versus standard cost split into price and usage variance."""
     std_qty, act_qty = d(values, "standard_qty"), d(values, "actual_qty")
@@ -172,6 +188,7 @@ def cost_variance(values: Values) -> dict[str, object]:
     }
 
 
+@C("fabric_paid_days_before_shipment:i buyer_terms_days:i order_value_cents:i annual_rate_bp:bp")
 def working_capital(values: Values) -> dict[str, object]:
     """Cash tied up between paying for fabric and buyer payment."""
     fabric_days = i(values, "fabric_paid_days_before_shipment")
@@ -187,6 +204,7 @@ def working_capital(values: Values) -> dict[str, object]:
     }
 
 
+@C("order_value_cents:i deposit_bp:bp production_bp:bp")
 def milestone_split(values: Values) -> dict[str, object]:
     """Split an order value into deposit/production/shipment milestones."""
     total = i(values, "order_value_cents")
@@ -202,6 +220,7 @@ def milestone_split(values: Values) -> dict[str, object]:
     }
 
 
+@C("monthly_overhead_cents:i planned_pieces:i actual_pieces:i")
 def overhead_absorption(values: Values) -> dict[str, object]:
     """Overhead absorbed per garment at planned versus actual output."""
     overhead = Decimal(i(values, "monthly_overhead_cents"))
@@ -216,6 +235,7 @@ def overhead_absorption(values: Values) -> dict[str, object]:
     }
 
 
+@C("cost_cents:i margin_bp:bp commission_bp:bp=0")
 def quote_price(values: Values) -> dict[str, object]:
     """Quote price from cost with margin on price and agent commission."""
     cost = Decimal(i(values, "cost_cents"))
@@ -234,6 +254,7 @@ def quote_price(values: Values) -> dict[str, object]:
     }
 
 
+@C("amount_cents:i terms_days:i annual_rate_bp:bp")
 def payment_terms_cost(values: Values) -> dict[str, object]:
     """Financing cost of buyer payment terms at an annual rate."""
     amount = Decimal(i(values, "amount_cents"))
@@ -250,52 +271,5 @@ def payment_terms_cost(values: Values) -> dict[str, object]:
 
 
 FINANCE_CALCS: tuple[Calc, ...] = (
-    C(
-        "garment-cost",
-        "consumption_m fabric_price_cents_per_m:int wastage_bp:bp=300 "
-        "trims_cents:int smv_minutes labour_rate_cents_per_minute:int overhead_bp:bp=1000",
-        garment_cost,
-    ),
-    C(
-        "cmt-vs-fob",
-        "quantity:int cmt_cents:int fob_price_cents:int fob_cost_cents:int",
-        cmt_vs_fob,
-    ),
-    C("margin", "price_cents:int cost_cents:int", margin),
-    C("target-price", "cost_cents:int target_margin_bp:bp", target_price),
-    C("break-even", "fixed_cost_cents:int price_cents:int variable_cost_cents:int", break_even),
-    C("cost-per-minute", "monthly_cost_cents:int earned_minutes_month", cost_per_minute),
-    C(
-        "late-penalty",
-        "order_value_cents:int weeks_late penalty_bp_per_week:bp cap_bp:bp=0",
-        late_penalty,
-    ),
-    C("invoice-discount", "amount_cents:int discount_bp:bp days_early:int", invoice_discount),
-    C("lc-charges", "amount_cents:int charge_bp:bp fixed_fee_cents:int=0", lc_charges),
-    C("currency-convert", "amount_cents:int rate", currency_convert),
-    C(
-        "cost-variance",
-        "standard_qty actual_qty standard_price_cents:int actual_price_cents:int",
-        cost_variance,
-    ),
-    C(
-        "working-capital",
-        "fabric_paid_days_before_shipment:int buyer_terms_days:int "
-        "order_value_cents:int annual_rate_bp:bp",
-        working_capital,
-    ),
-    C("milestone-split", "order_value_cents:int deposit_bp:bp production_bp:bp", milestone_split),
-    C(
-        "overhead-absorption",
-        "monthly_overhead_cents:int planned_pieces:int actual_pieces:int",
-        overhead_absorption,
-    ),
-    C("quote-price", "cost_cents:int margin_bp:bp commission_bp:bp=0", quote_price),
-    C(
-        "payment-terms-cost",
-        "amount_cents:int terms_days:int annual_rate_bp:bp",
-        payment_terms_cost,
-    ),
-    *CASH_CALCS,
-    *TRADE_CALCS,
+    C.calcs + CASH_CALCS + TRADE_CALCS + BUYER_ECON_CALCS + OUTSOURCING_CALCS + TRADE_RISK_CALCS
 )

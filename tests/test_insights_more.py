@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import Cli, accept_final, pack
+from tests.conftest import Cli, accept_final, assert_reports, pack
 from tests.test_compliance import finding_with_capa, restriction
 from tests.test_grading import seed_rules
 from tests.test_materials import make_test
@@ -31,14 +31,7 @@ def report(factory: Cli, name: str, as_of: str = "2026-03-20") -> dict:
 
 
 def test_every_new_report_runs_on_seeded_factory(factory: Cli) -> None:
-    listing = factory.ok("report list")
-    assert listing["total"] == 113
-    names = {row["name"] for row in listing["rows"]}
-    assert set(NEW_REPORTS) <= names
-    for name in NEW_REPORTS:
-        result = report(factory, name)
-        assert result["report"] == name
-        assert isinstance(result["rows"], list)
+    assert_reports(factory, NEW_REPORTS)
 
 
 def test_reports_reflect_round2_data(factory: Cli) -> None:
@@ -48,16 +41,10 @@ def test_reports_reflect_round2_data(factory: Cli) -> None:
     seed_rules(factory)
     milestone(factory, "LC-1", 5000, due="2026-03-01")
     finding_with_capa(factory)
-    factory.ok(
-        "cost-actual create",
-        po_id="PO-1",
-        category="fabric",
-        amount_cents="3000.00",
-        recorded_date="2026-03-20",
-    )
+    factory.create("cost-actual", amount_cents="3000.00")
     pack(factory, 1000)
     accept_final(factory)
-    factory.ok("shipment create", code="SHP-1", po_id="PO-1", ship_date="2026-04-01", quantity=1000)
+    factory.create("shipment", code="SHP-1")
     factory.ok("shipment link-cartons", key="SHP-1", carton_codes="CTN-1")
 
     failures = report(factory, "fabric-test-failures")
@@ -79,3 +66,33 @@ def test_reports_reflect_round2_data(factory: Cli) -> None:
     assert packing["rows"] == [
         {"shipment": "SHP-1", "declared": 1000, "cartons": 1, "linked_pieces": 1000}
     ]
+
+
+def test_report_row_grammar_refuses_malformed_rows() -> None:
+    from stitchledger.report_types import reports
+
+    parsed = reports("open-orders | Open orders | SELECT code FROM purchase_orders LIMIT :limit")
+    assert parsed[0].name == "open-orders"
+    assert parsed[0].description == "Open orders"
+    for declared in (
+        "missing-separators SELECT code FROM purchase_orders",
+        "Bad Name | Description | SELECT code FROM purchase_orders",
+        "no-description |  | SELECT code FROM purchase_orders",
+        "write-attempt | Description | DELETE FROM purchase_orders",
+        "two-statements | Description | SELECT code FROM purchase_orders; SELECT 1",
+    ):
+        try:
+            reports(declared)
+        except ValueError:
+            pass
+        else:  # pragma: no cover - every malformed row must refuse
+            raise AssertionError(f"malformed report row accepted: {declared!r}")
+    try:
+        reports(
+            "same-name | One | SELECT code FROM purchase_orders",
+            "same-name | Two | SELECT code FROM buyers",
+        )
+    except ValueError as error:
+        assert "duplicate" in str(error)
+    else:  # pragma: no cover - duplicates must refuse
+        raise AssertionError("duplicate report name accepted")

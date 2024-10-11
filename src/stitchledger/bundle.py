@@ -195,9 +195,7 @@ def import_bundle(session: Session, path: Path, *, actor: str) -> tuple[dict[str
                         values = {"id": row_id, **values}
                     if entity.has_created_at:
                         values["created_at"] = str(raw_row.get("created_at") or now_iso())
-                    session.insert(
-                        entity.table, values, actor=actor, action="bundle.import", audit=False
-                    )
+                    session.insert(entity.table, values, action="bundle.import", audit=False)
                 applied += 1
             except StitchError as exc:
                 refusals.append(

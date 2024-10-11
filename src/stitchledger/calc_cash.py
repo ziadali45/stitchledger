@@ -11,6 +11,7 @@ from stitchledger.errors import unusable
 C = grouped("finance")
 
 
+@C("order_value_cents:i penalty_bp_per_week:bp cap_bp:bp=1000 accrued_cents:i")
 def penalty_cap_headroom(values: Values) -> dict[str, object]:
     """Weeks of late penalty left before the contractual cap binds.
 
@@ -34,6 +35,7 @@ def penalty_cap_headroom(values: Values) -> dict[str, object]:
     }
 
 
+@C("order_value_cents:i discount_bp:bp days_early:i holding_cents_per_day:i")
 def early_ship_discount(values: Values) -> dict[str, object]:
     """Buyer early-shipment discount against holding finished goods.
 
@@ -57,6 +59,7 @@ def early_ship_discount(values: Values) -> dict[str, object]:
     }
 
 
+@C("note_cents:i invoice_cents:i deduct_bp:bp")
 def debit_note_settlement(values: Values) -> dict[str, object]:
     """Debit-note recovery split between cash and invoice deduction.
 
@@ -78,6 +81,7 @@ def debit_note_settlement(values: Values) -> dict[str, object]:
     }
 
 
+@C("order_value_cents:i penalty_bp_per_week:bp cap_bp:bp=1000 weeks:i")
 def late_week_projection(values: Values) -> dict[str, object]:
     """Penalty exposure if shipment slips a stated number of weeks.
 
@@ -102,6 +106,7 @@ def late_week_projection(values: Values) -> dict[str, object]:
     }
 
 
+@C("inventory_days:i receivable_days:i payable_days:i daily_cost_cents:i")
 def cash_conversion_cycle(values: Values) -> dict[str, object]:
     """Cash conversion cycle: inventory plus receivable minus payable days.
 
@@ -123,6 +128,7 @@ def cash_conversion_cycle(values: Values) -> dict[str, object]:
     }
 
 
+@C("old_price_cents:i new_price_cents:i old_quantity:i new_quantity:i")
 def price_volume_mix(values: Values) -> dict[str, object]:
     """Revenue change split into price, volume and mix effects.
 
@@ -148,6 +154,7 @@ def price_volume_mix(values: Values) -> dict[str, object]:
     }
 
 
+@C("quantity:i price_cents:i tier_quantity:i rebate_bp:bp next_tier_quantity:i next_rebate_bp:bp")
 def rebate_tier(values: Values) -> dict[str, object]:
     """Buyer volume rebate earned and distance to the next tier.
 
@@ -175,6 +182,7 @@ def rebate_tier(values: Values) -> dict[str, object]:
     }
 
 
+@C("exposure_cents:i forward_premium_bp:bp adverse_move_bp:bp")
 def hedging_cost(values: Values) -> dict[str, object]:
     """Forward-cover cost against unhedged currency exposure.
 
@@ -196,6 +204,10 @@ def hedging_cost(values: Values) -> dict[str, object]:
     }
 
 
+@C(
+    "vendor_rate_cents:i smv_minutes cost_cents_per_minute:i efficiency_bp:bp "
+    "transport_cents_per_piece:i=0"
+)
 def subcontract_vs_inhouse(values: Values) -> dict[str, object]:
     """Subcontract rate against in-house minute cost for one process.
 
@@ -219,6 +231,7 @@ def subcontract_vs_inhouse(values: Values) -> dict[str, object]:
     }
 
 
+@C("sent:i rejected:i rate_cents_per_piece:i fabric_cents_per_piece:i=0")
 def vendor_reject_cost(values: Values) -> dict[str, object]:
     """Effective vendor cost per accepted piece after rejects.
 
@@ -242,6 +255,7 @@ def vendor_reject_cost(values: Values) -> dict[str, object]:
     }
 
 
+@C("avg_monthly_paid_cents:i open_order_cents:i late_payment_bp:bp limit_multiple=2")
 def buyer_credit_limit(values: Values) -> dict[str, object]:
     """Credit limit from buyer payment history and order exposure.
 
@@ -266,6 +280,10 @@ def buyer_credit_limit(values: Values) -> dict[str, object]:
     }
 
 
+@C(
+    "price_cents:i fabric_cents:i labour_cents:i other_cents:i=0 fabric_rise_bp:bp "
+    "efficiency_drop_bp:bp"
+)
 def profit_sensitivity(values: Values) -> dict[str, object]:
     """Margin sensitivity to fabric price and efficiency moves.
 
@@ -298,6 +316,7 @@ def profit_sensitivity(values: Values) -> dict[str, object]:
     }
 
 
+@C("price_cents:i variable_cost_cents:i smv_minutes fixed_cost_cents_per_day:i=0")
 def contribution_per_minute(values: Values) -> dict[str, object]:
     """Contribution per SMV minute: which orders deserve line time.
 
@@ -321,6 +340,7 @@ def contribution_per_minute(values: Values) -> dict[str, object]:
     }
 
 
+@C("actual_pieces:i break_even_pieces:i price_cents:i")
 def margin_of_safety(values: Values) -> dict[str, object]:
     """How far sales can fall before the factory breaks even.
 
@@ -339,75 +359,4 @@ def margin_of_safety(values: Values) -> dict[str, object]:
     }
 
 
-CASH_CALCS: tuple[Calc, ...] = (
-    C(
-        "penalty-cap-headroom",
-        "order_value_cents:int penalty_bp_per_week:bp cap_bp:bp=1000 accrued_cents:int",
-        penalty_cap_headroom,
-    ),
-    C(
-        "early-ship-discount",
-        "order_value_cents:int discount_bp:bp days_early:int holding_cents_per_day:int",
-        early_ship_discount,
-    ),
-    C(
-        "debit-note-settlement",
-        "note_cents:int invoice_cents:int deduct_bp:bp",
-        debit_note_settlement,
-    ),
-    C(
-        "late-week-projection",
-        "order_value_cents:int penalty_bp_per_week:bp cap_bp:bp=1000 weeks:int",
-        late_week_projection,
-    ),
-    C(
-        "cash-conversion-cycle",
-        "inventory_days:int receivable_days:int payable_days:int daily_cost_cents:int",
-        cash_conversion_cycle,
-    ),
-    C(
-        "price-volume-mix",
-        "old_price_cents:int new_price_cents:int old_quantity:int new_quantity:int",
-        price_volume_mix,
-    ),
-    C(
-        "rebate-tier",
-        "quantity:int price_cents:int tier_quantity:int rebate_bp:bp "
-        "next_tier_quantity:int next_rebate_bp:bp",
-        rebate_tier,
-    ),
-    C("hedging-cost", "exposure_cents:int forward_premium_bp:bp adverse_move_bp:bp", hedging_cost),
-    C(
-        "subcontract-vs-inhouse",
-        "vendor_rate_cents:int smv_minutes cost_cents_per_minute:int "
-        "efficiency_bp:bp transport_cents_per_piece:int=0",
-        subcontract_vs_inhouse,
-    ),
-    C(
-        "vendor-reject-cost",
-        "sent:int rejected:int rate_cents_per_piece:int fabric_cents_per_piece:int=0",
-        vendor_reject_cost,
-    ),
-    C(
-        "buyer-credit-limit",
-        "avg_monthly_paid_cents:int open_order_cents:int late_payment_bp:bp "
-        "limit_multiple:decimal=2",
-        buyer_credit_limit,
-    ),
-    C(
-        "profit-sensitivity",
-        "price_cents:int fabric_cents:int labour_cents:int other_cents:int=0 "
-        "fabric_rise_bp:bp efficiency_drop_bp:bp",
-        profit_sensitivity,
-    ),
-    C(
-        "contribution-per-minute",
-        "price_cents:int variable_cost_cents:int smv_minutes fixed_cost_cents_per_day:int=0",
-        contribution_per_minute,
-    ),
-    C(
-        "margin-of-safety",
-        "actual_pieces:int break_even_pieces:int price_cents:int",
-        margin_of_safety,
-    ),
-)
+CASH_CALCS: tuple[Calc, ...] = C.calcs

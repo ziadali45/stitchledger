@@ -10,20 +10,11 @@ from stitchledger.engine import run_calc
 
 
 def meter(cli: Cli) -> None:
-    cli.ok(
-        "utility-meter create",
-        code="ELEC-1",
-        name="Main electricity",
-        kind="electricity",
-        unit="kWh",
-        rate_cents_per_unit="0.12",
-    )
+    cli.create("utility-meter", code="ELEC-1")
 
 
 def reading(cli: Cli, code: str, day: str, value: str) -> dict:
-    return cli.ok(
-        "meter-reading create", code=code, meter_id="ELEC-1", reading_date=day, value=value
-    )
+    return cli.create("meter-reading", code=code, reading_date=day, value=value)
 
 
 def test_baseline_then_derived_consumption(factory: Cli) -> None:
@@ -45,29 +36,17 @@ def test_baseline_then_derived_consumption(factory: Cli) -> None:
 def test_rollback_and_out_of_order_refused(factory: Cli) -> None:
     meter(factory)
     reading(factory, "RD-1", "2026-02-28", "10000")
-    refused = factory.refused(
-        "meter-reading create",
-        code="RD-2",
-        meter_id="ELEC-1",
-        reading_date="2026-03-31",
-        value="9000",
+    refused = factory.refused_create(
+        "meter-reading", code="RD-2", reading_date="2026-03-31", value="9000"
     )
     assert refused["error"] == "reading_rollback"
-    refused = factory.refused(
-        "meter-reading create",
-        code="RD-3",
-        meter_id="ELEC-1",
-        reading_date="2026-02-01",
-        value="11000",
+    refused = factory.refused_create(
+        "meter-reading", code="RD-3", reading_date="2026-02-01", value="11000"
     )
     assert refused["error"] == "reading_out_of_order"
     factory.ok("utility-meter transition", key="ELEC-1", to="retired")
-    refused = factory.refused(
-        "meter-reading create",
-        code="RD-4",
-        meter_id="ELEC-1",
-        reading_date="2026-03-31",
-        value="11000",
+    refused = factory.refused_create(
+        "meter-reading", code="RD-4", reading_date="2026-03-31", value="11000"
     )
     assert refused["error"] == "meter_retired"
 
@@ -82,8 +61,7 @@ def test_energy_board_cost_per_piece(factory: Cli) -> None:
     assert board["produced_pieces"] == 1000
     assert board["cost_per_piece_cents"] == "60.00"
     assert board["utilities"][0]["consumption"] == "5000.00"
-    code, empty, _ = factory.run("energy", "board", "--period", "2026-01")
-    assert code == 1
+    empty = factory.negative("energy", "board", "--period", "2026-01")
     assert empty["verdict"] == "empty"
     assert empty["cost_per_piece_cents"] is None
     rows = report(factory, "utility-by-meter")["rows"]

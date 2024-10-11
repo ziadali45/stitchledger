@@ -55,7 +55,7 @@ def book_shipment(session: Session, raw: dict[str, object], *, actor: str) -> di
                 "booking_exists",
                 "order already has an active booking; cancel or reschedule it first",
             )
-        record = create_record(session, entity("shipment-booking"), raw, actor=actor)
+        record = create_record(session, entity("shipment-booking"), raw)
         record["po_code"] = po["code"]
         record["ship_date"] = po["ship_date"]
         record["days_before_ship_date"] = (
@@ -87,7 +87,7 @@ def advance_booking(
             if packed <= 0:
                 raise refused("nothing_packed", "no packed cartons to load for this order")
         moved = transition_record(
-            session, entity("shipment-booking"), booking_id, to_status, actor=actor, internal=True
+            session, entity("shipment-booking"), booking_id, to_status, internal=True
         )
         moved["verdict"] = to_status
         return moved
@@ -109,7 +109,6 @@ def reschedule_booking(
             "shipment_bookings",
             booking_id,
             {"etd": etd, "eta": eta, "cutoff_date": cutoff_date},
-            actor=actor,
             action="shipment-booking.reschedule",
             expect={"status": str(booking["status"])},
         )

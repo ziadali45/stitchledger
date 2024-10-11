@@ -1,0 +1,304 @@
+"""Trade risk boards: LC exposure, certificate expiry, freight quotes.
+
+Per-order LC schedules and shipment documents already answer the
+single-order question. These boards answer the portfolio question:
+how much letter-of-credit value is overdue or not yet scheduled
+against orders about to ship, which compliance certificates lapse
+inside the planning horizon, and which freight quotes are stale
+paper still marked active. Dates derive state as of the stated day;
+a stored status never overrides an expiry date that has passed.
+"""
+
+from __future__ import annotations
+
+from datetime import date, timedelta
+
+from stitchledger import validate as v
+from stitchledger.store import Session, row_int
+
+
+def _horizon(as_of: date, horizon_days: int) -> date:
+    days = v.require_range(v.parse_int(horizon_days, "horizon_days"), "horizon_days", 0, 365)
+    return as_of + timedelta(days=days)
+
+
+def lc_exposure_board(
+    session: Session, *, as_of: date, horizon_days: int = 30
+) -> dict[str, object]:
+    """LC scheduled, overdue and unscheduled value per open order.
+
+    An order shipping inside the horizon whose milestone shares do
+    not yet total 100% is under-scheduled: the unscheduled balance
+    has no claim date. Overdue derives from the milestone due date,
+    whatever status was last stored.
+    """
+    horizon = _horizon(as_of, horizon_days)
+    day = as_of.isoformat()
+    rows = session.fetchall(
+        "SELECT po.code AS po, b.code AS buyer, po.ship_date, po.status AS po_status,"
+        " po.quantity * po.unit_price_cents AS po_value_cents,"
+        " COALESCE(m.milestones, 0) AS milestones,"
+        " COALESCE(m.allocated_bp, 0) AS allocated_bp,"
+        " COALESCE(m.scheduled_cents, 0) AS scheduled_cents,"
+        " COALESCE(m.claimed_cents, 0) AS claimed_cents,"
+        " COALESCE(m.paid_cents, 0) AS paid_cents,"
+        " COALESCE(m.overdue_cents, 0) AS overdue_cents,"
+        " COALESCE(m.due_soon_cents, 0) AS due_soon_cents, m.next_due"
+        " FROM purchase_orders po JOIN buyers b ON b.id = po.buyer_id"
+        " LEFT JOIN ("
+        "   SELECT po_id, COUNT(*) AS milestones, SUM(pct_bp) AS allocated_bp,"
+        "   SUM(amount_cents) AS scheduled_cents,"
+        "   SUM(CASE WHEN status = 'claimed' THEN amount_cents ELSE 0 END)"
+        "     AS claimed_cents,"
+        "   SUM(CASE WHEN status = 'paid' THEN amount_cents ELSE 0 END) AS paid_cents,"
+        "   SUM(CASE WHEN status IN ('pending', 'due', 'overdue') AND due_date < ?"
+        "     THEN amount_cents ELSE 0 END) AS overdue_cents,"
+        "   SUM(CASE WHEN status IN ('pending', 'due') AND due_date >= ?"
+        "     AND due_date <= ? THEN amount_cents ELSE 0 END) AS due_soon_cents,"
+        "   MIN(CASE WHEN status IN ('pending', 'due', 'overdue')"
+        "     THEN due_date END) AS next_due"
+        "   FROM lc_milestones GROUP BY po_id"
+        " ) m ON m.po_id = po.id"
+        " WHERE po.status != 'cancelled'"
+        " AND (po.status IN ('confirmed', 'in_production') OR m.po_id IS NOT NULL)"
+        " ORDER BY po.ship_date, po.code",
+        (day, day, horizon.isoformat()),
+    )
+    enriched: list[dict[str, object]] = []
+    for row in rows:
+        value = row_int(row, "po_value_cents")
+        scheduled = row_int(row, "scheduled_cents")
+        allocated = row_int(row, "allocated_bp")
+        ship_date = v.parse_date(row["ship_date"], "ship_date")
+        if row_int(row, "overdue_cents"):
+            state = "overdue"
+        elif allocated < 10000 and ship_date <= horizon:
+            state = "under_scheduled"
+        elif row_int(row, "due_soon_cents"):
+            state = "due_soon"
+        elif allocated < 10000:
+            state = "partial_future"
+        else:
+            state = "covered"
+        enriched.append(
+            {
+                "po": row["po"],
+                "buyer": row["buyer"],
+                "ship_date": row["ship_date"],
+                "po_status": row["po_status"],
+                "po_value_cents": value,
+                "milestones": row_int(row, "milestones"),
+                "allocated_bp": allocated,
+                "scheduled_cents": scheduled,
+                "unscheduled_cents": value - scheduled,
+                "coverage_pct": v.percent_text(scheduled, value),
+                "claimed_cents": row_int(row, "claimed_cents"),
+                "paid_cents": row_int(row, "paid_cents"),
+                "overdue_cents": row_int(row, "overdue_cents"),
+                "due_soon_cents": row_int(row, "due_soon_cents"),
+                "next_due": row["next_due"],
+                "state": state,
+            }
+        )
+    states = {str(row["state"]) for row in enriched}
+    if "overdue" in states:
+        verdict = "lc_overdue"
+    elif "under_scheduled" in states:
+        verdict = "under_scheduled_present"
+    elif "due_soon" in states:
+        verdict = "due_soon_present"
+    elif "partial_future" in states:
+        verdict = "partial_scheduled"
+    elif enriched:
+        verdict = "lc_covered"
+    else:
+        verdict = "no_open_orders"
+    return {
+        "as_of": day,
+        "horizon_days": horizon_days,
+        "orders": len(enriched),
+        "total_po_value_cents": sum(int(str(row["po_value_cents"])) for row in enriched),
+        "total_scheduled_cents": sum(int(str(row["scheduled_cents"])) for row in enriched),
+        "total_unscheduled_cents": sum(int(str(row["unscheduled_cents"])) for row in enriched),
+        "total_overdue_cents": sum(int(str(row["overdue_cents"])) for row in enriched),
+        "total_due_soon_cents": sum(int(str(row["due_soon_cents"])) for row in enriched),
+        "total_paid_cents": sum(int(str(row["paid_cents"])) for row in enriched),
+        "rows": enriched,
+        "verdict": verdict,
+    }
+
+
+def certificate_risk_board(
+    session: Session, *, as_of: date, horizon_days: int = 90
+) -> dict[str, object]:
+    """Certificates expired or expiring inside the horizon, by kind.
+
+    Expiry derives from the expiry date: a certificate still marked
+    valid whose date has passed counts as expired here, because a
+    buyer audit reads the date, not the stored status. Revoked
+    certificates are counted separately and never listed at risk.
+    """
+    horizon = _horizon(as_of, horizon_days)
+    day = as_of.isoformat()
+    rows = session.fetchall(
+        "SELECT kind, COUNT(*) AS certificates, COUNT(DISTINCT issuer) AS issuers,"
+        " SUM(CASE WHEN status != 'revoked' AND expiry_date < ? THEN 1 ELSE 0 END)"
+        "   AS expired,"
+        " SUM(CASE WHEN status != 'revoked' AND expiry_date >= ? AND expiry_date <= ?"
+        "   THEN 1 ELSE 0 END) AS expiring_soon,"
+        " SUM(CASE WHEN status != 'revoked' AND expiry_date > ? THEN 1 ELSE 0 END)"
+        "   AS current,"
+        " SUM(CASE WHEN status = 'revoked' THEN 1 ELSE 0 END) AS revoked,"
+        " MIN(CASE WHEN status != 'revoked' THEN expiry_date END) AS earliest_expiry"
+        " FROM certificates GROUP BY kind ORDER BY kind",
+        (day, day, horizon.isoformat(), horizon.isoformat()),
+    )
+    enriched: list[dict[str, object]] = []
+    for row in rows:
+        if row_int(row, "expired"):
+            state = "expired_present"
+        elif row_int(row, "expiring_soon"):
+            state = "expiring_soon"
+        elif row_int(row, "current"):
+            state = "current"
+        else:
+            state = "revoked_only"
+        enriched.append(
+            {
+                "kind": row["kind"],
+                "certificates": row_int(row, "certificates"),
+                "issuers": row_int(row, "issuers"),
+                "expired": row_int(row, "expired"),
+                "expiring_soon": row_int(row, "expiring_soon"),
+                "current": row_int(row, "current"),
+                "revoked": row_int(row, "revoked"),
+                "earliest_expiry": row["earliest_expiry"],
+                "state": state,
+            }
+        )
+    at_risk_rows = session.fetchall(
+        "SELECT code, kind, issuer, expiry_date, status FROM certificates"
+        " WHERE status != 'revoked' AND expiry_date <= ?"
+        " ORDER BY expiry_date, code",
+        (horizon.isoformat(),),
+    )
+    at_risk: list[dict[str, object]] = []
+    for row in at_risk_rows:
+        expiry = v.parse_date(row["expiry_date"], "expiry_date")
+        at_risk.append(
+            {
+                "code": row["code"],
+                "kind": row["kind"],
+                "issuer": row["issuer"],
+                "expiry_date": row["expiry_date"],
+                "stored_status": row["status"],
+                "days_to_expiry": (expiry - as_of).days,
+                "state": "expired" if expiry < as_of else "expiring_soon",
+            }
+        )
+    if any(row["state"] == "expired" for row in at_risk):
+        verdict = "expired_present"
+    elif at_risk:
+        verdict = "expiring_soon"
+    elif enriched:
+        verdict = "certificates_current"
+    else:
+        verdict = "no_certificates"
+    return {
+        "as_of": day,
+        "horizon_days": horizon_days,
+        "kinds": len(enriched),
+        "expired": sum(int(str(row["expired"])) for row in enriched),
+        "expiring_soon": sum(int(str(row["expiring_soon"])) for row in enriched),
+        "current": sum(int(str(row["current"])) for row in enriched),
+        "revoked": sum(int(str(row["revoked"])) for row in enriched),
+        "rows": enriched,
+        "at_risk": at_risk,
+        "verdict": verdict,
+    }
+
+
+def freight_quote_board(
+    session: Session, *, as_of: date, horizon_days: int = 14
+) -> dict[str, object]:
+    """Freight quote freshness and rate spread by lane.
+
+    A quote still marked active whose validity has passed is stale
+    paper: booking against it invites a requote at the cutoff. Lanes
+    group origin, destination and method, with the rate spread and
+    fastest transit a planner can actually choose between.
+    """
+    horizon = _horizon(as_of, horizon_days)
+    day = as_of.isoformat()
+    rows = session.fetchall(
+        "SELECT origin, destination, method, COUNT(*) AS quotes,"
+        " COUNT(DISTINCT carrier) AS carriers,"
+        " SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) AS active,"
+        " SUM(CASE WHEN status = 'active' AND valid_until < ? THEN 1 ELSE 0 END)"
+        "   AS stale,"
+        " SUM(CASE WHEN status = 'active' AND valid_until >= ? AND valid_until <= ?"
+        "   THEN 1 ELSE 0 END) AS expiring_soon,"
+        " SUM(CASE WHEN status = 'expired' THEN 1 ELSE 0 END) AS expired,"
+        " MIN(CASE WHEN status = 'active' AND valid_until >= ?"
+        "   THEN rate_cents_per_cbm END) AS min_live_rate_cents,"
+        " MAX(CASE WHEN status = 'active' AND valid_until >= ?"
+        "   THEN rate_cents_per_cbm END) AS max_live_rate_cents,"
+        " MIN(CASE WHEN status = 'active' AND valid_until >= ?"
+        "   THEN transit_days END) AS fastest_live_transit_days"
+        " FROM freight_quotes WHERE status != 'withdrawn'"
+        " GROUP BY origin, destination, method"
+        " ORDER BY origin, destination, method",
+        (day, day, horizon.isoformat(), day, day, day),
+    )
+    enriched: list[dict[str, object]] = []
+    for row in rows:
+        if row_int(row, "stale"):
+            state = "stale_present"
+        elif row_int(row, "expiring_soon"):
+            state = "expiring_soon"
+        elif row["min_live_rate_cents"] is not None:
+            state = "current"
+        else:
+            state = "no_live_quote"
+        enriched.append(
+            {
+                "origin": row["origin"],
+                "destination": row["destination"],
+                "method": row["method"],
+                "quotes": row_int(row, "quotes"),
+                "carriers": row_int(row, "carriers"),
+                "active": row_int(row, "active"),
+                "stale": row_int(row, "stale"),
+                "expiring_soon": row_int(row, "expiring_soon"),
+                "expired": row_int(row, "expired"),
+                "min_live_rate_cents": row["min_live_rate_cents"],
+                "max_live_rate_cents": row["max_live_rate_cents"],
+                "fastest_live_transit_days": row["fastest_live_transit_days"],
+                "state": state,
+            }
+        )
+    stale_rows = session.fetchall(
+        "SELECT code, carrier, origin, destination, method, valid_until"
+        " FROM freight_quotes WHERE status = 'active' AND valid_until < ?"
+        " ORDER BY valid_until, code",
+        (day,),
+    )
+    states = {str(row["state"]) for row in enriched}
+    if "stale_present" in states:
+        verdict = "stale_quotes_present"
+    elif "no_live_quote" in states:
+        verdict = "lane_without_live_quote"
+    elif "expiring_soon" in states:
+        verdict = "expiring_soon"
+    elif enriched:
+        verdict = "quotes_current"
+    else:
+        verdict = "no_quotes"
+    return {
+        "as_of": day,
+        "horizon_days": horizon_days,
+        "lanes": len(enriched),
+        "stale_quotes": [dict(row) for row in stale_rows],
+        "rows": enriched,
+        "verdict": verdict,
+    }

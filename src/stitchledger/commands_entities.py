@@ -7,8 +7,10 @@ cross-entity rules live in ``commands_domain`` and call the same engine.
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from stitchledger import validate as v
-from stitchledger.cli import Arg, Command, Context, num, opt, req
+from stitchledger.command_types import Arg, Command, Context, num, opt, req
 from stitchledger.domain_amendments import propose_amendment
 from stitchledger.domain_certification import issue_certification
 from stitchledger.domain_energy import record_reading
@@ -34,6 +36,28 @@ from stitchledger.render import Payload
 from stitchledger.spec_types import Entity
 from stitchledger.specs import ENTITIES
 
+# Entities whose create carries cross-entity rules dispatch to a domain
+# handler with the same (session, raw fields, actor) shape; every other
+# entity uses the generic record create.
+_CREATE_HANDLERS: dict[str, Callable[..., Payload]] = {
+    "barcode-assignment": register_upc,
+    "cut-plan": create_cut_plan,
+    "debit-note": issue_debit_note,
+    "incentive-payout": create_payout,
+    "inspection": open_inspection,
+    "label-batch": allocate_labels,
+    "lc-milestone": create_lc_milestone,
+    "meter-reading": record_reading,
+    "operator-certification": issue_certification,
+    "order-amendment": propose_amendment,
+    "penalty-accrual": create_accrual,
+    "reservation": reserve_fabric,
+    "sample": submit_sample,
+    "shipment": create_shipment,
+    "shipment-booking": book_shipment,
+    "wash-batch": plan_wash,
+}
+
 
 def _field_arg(entity: Entity, name: str, *, for_update: bool = False) -> Arg:
     spec_field = entity.field(name)
@@ -52,38 +76,9 @@ def _field_arg(entity: Entity, name: str, *, for_update: bool = False) -> Arg:
 def _create(entity: Entity) -> Command:
     def handler(ctx: Context, values: dict[str, object]) -> Payload:
         raw = {k: v for k, v in values.items() if v is not None}
-        if entity.name == "reservation":
-            return reserve_fabric(ctx.db(), raw, actor=ctx.actor)
-        if entity.name == "inspection":
-            return open_inspection(ctx.db(), raw, actor=ctx.actor)
-        if entity.name == "shipment":
-            return create_shipment(ctx.db(), raw, actor=ctx.actor)
-        if entity.name == "shipment-booking":
-            return book_shipment(ctx.db(), raw, actor=ctx.actor)
-        if entity.name == "penalty-accrual":
-            return create_accrual(ctx.db(), raw, actor=ctx.actor)
-        if entity.name == "debit-note":
-            return issue_debit_note(ctx.db(), raw, actor=ctx.actor)
-        if entity.name == "sample":
-            return submit_sample(ctx.db(), raw, actor=ctx.actor)
-        if entity.name == "cut-plan":
-            return create_cut_plan(ctx.db(), raw, actor=ctx.actor)
-        if entity.name == "label-batch":
-            return allocate_labels(ctx.db(), raw, actor=ctx.actor)
-        if entity.name == "barcode-assignment":
-            return register_upc(ctx.db(), raw, actor=ctx.actor)
-        if entity.name == "wash-batch":
-            return plan_wash(ctx.db(), raw, actor=ctx.actor)
-        if entity.name == "incentive-payout":
-            return create_payout(ctx.db(), raw, actor=ctx.actor)
-        if entity.name == "operator-certification":
-            return issue_certification(ctx.db(), raw, actor=ctx.actor)
-        if entity.name == "meter-reading":
-            return record_reading(ctx.db(), raw, actor=ctx.actor)
-        if entity.name == "order-amendment":
-            return propose_amendment(ctx.db(), raw, actor=ctx.actor)
-        if entity.name == "lc-milestone":
-            return create_lc_milestone(ctx.db(), raw, actor=ctx.actor)
+        domain_create = _CREATE_HANDLERS.get(entity.name)
+        if domain_create is not None:
+            return domain_create(ctx.db(), raw, actor=ctx.actor)
         return create_record(ctx.db(), entity, raw, actor=ctx.actor)
 
     # Guarded fields stay off generic create, except reservation whose

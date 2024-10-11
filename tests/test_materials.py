@@ -28,13 +28,8 @@ def test_verdict_rules(kind: str, result: str, limit: str, expected: str) -> Non
 
 
 def make_test(factory: Cli, code: str, kind: str, result: str, limit: str) -> dict:
-    return factory.ok(
-        "fabric-test create",
-        code=code,
-        roll_id="R-1",
-        kind=kind,
-        result_value=result,
-        limit_value=limit,
+    return factory.create(
+        "fabric-test", code=code, kind=kind, result_value=result, limit_value=limit
     )
 
 
@@ -46,15 +41,13 @@ def test_fabric_test_close_derives_verdict(factory: Cli) -> None:
     assert closed["verdict"] == "pass"
     assert closed["status"] == "closed"
     assert closed["roll"] == "R-1"
-    refused = factory.refused("fabric-test verdict", key="FT-1")
-    assert refused["error"] == "bad_transition"
+    factory.refused("fabric-test verdict", key="FT-1", error="bad_transition")
 
 
 def test_roll_test_summary_latest_per_kind(factory: Cli) -> None:
     make_test(factory, "FT-1", "shrinkage", "-5", "4")
     factory.ok("fabric-test verdict", key="FT-1")
-    code, payload, _ = factory.run("fabric-roll tests", key="R-1")
-    assert code == 1
+    payload = factory.negative("fabric-roll tests", key="R-1")
     assert payload["verdict"] == "fail"
     assert payload["failures"] == ["shrinkage"]
     # A passing retest supersedes the earlier failure for that kind.
@@ -74,16 +67,7 @@ def test_roll_untested_summary(factory: Cli) -> None:
 
 
 def add_roll(factory: Cli, code: str, lot: str, metres: str) -> None:
-    factory.ok(
-        "fabric-roll create",
-        code=code,
-        fabric_code="FAB-1",
-        colour="navy",
-        shade_lot=lot,
-        width_cm="180",
-        gsm="180",
-        length_m=metres,
-    )
+    factory.create("fabric-roll", code=code, shade_lot=lot, length_m=metres)
     inspect_roll_ok(factory, code=code, metres=metres)
 
 
@@ -105,10 +89,9 @@ def test_shade_plan_prefers_single_covering_lot(factory: Cli) -> None:
 def test_shade_plan_short_without_mixing(factory: Cli) -> None:
     inspect_roll_ok(factory)
     add_roll(factory, "R-2", "S2", "400")
-    code, payload, _ = factory.run(
+    payload = factory.negative(
         "fabric shade-plan", fabric_code="FAB-1", colour="navy", required_m="1600"
     )
-    assert code == 1
     assert payload["verdict"] == "short"
     assert payload["largest_lot_m"] == "1500"
     assert payload["total_free_m"] == "1900"
@@ -128,18 +111,16 @@ def test_shade_plan_short_without_mixing(factory: Cli) -> None:
 def test_shade_plan_respects_reservations(factory: Cli) -> None:
     inspect_roll_ok(factory)
     reserve(factory, "RSV-1", "1400")
-    code, payload, _ = factory.run(
+    payload = factory.negative(
         "fabric shade-plan", fabric_code="FAB-1", colour="navy", required_m="200"
     )
-    assert code == 1
     assert payload["total_free_m"] == "100"
     assert payload["shortfall_m"] == "100"
 
 
 def test_remnant_return_and_stock(factory: Cli) -> None:
     inspect_roll_ok(factory)
-    refused = factory.refused("remnant return", key="R-1", code="REM-1", metres="10")
-    assert refused["error"] == "roll_not_issued"
+    factory.refused("remnant return", key="R-1", code="REM-1", metres="10", error="roll_not_issued")
     reserve(factory, "RSV-1", "1000")
     factory.ok("reservation issue", key="RSV-1")
     remnant = factory.ok("remnant return", key="R-1", code="REM-1", metres="120.5")

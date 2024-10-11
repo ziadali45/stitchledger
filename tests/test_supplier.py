@@ -6,9 +6,9 @@ from tests.conftest import Cli, fabric_roll, inspect_roll_ok
 
 
 def lab_test(factory: Cli, code: str, roll_code: str, result: str) -> None:
-    factory.ok(
-        "fabric-test create",
-        code=code,
+    factory.create(
+        "fabric-test",
+        code,
         roll_id=roll_code,
         kind="shrinkage",
         result_value=result,
@@ -64,8 +64,7 @@ def test_supplier_board_ranks_worst_first(factory: Cli) -> None:
 
 
 def test_supplier_unknown_and_watch(factory: Cli) -> None:
-    refused = factory.refused("fabric supplier-scorecard", supplier="Ghost Ltd")
-    assert refused["error"] == "unknown_supplier"
+    factory.refused("fabric supplier-scorecard", supplier="Ghost Ltd", error="unknown_supplier")
     fabric_roll(factory, "R-G1", supplier="Gamma Weaving")
     inspect_roll_ok(factory, code="R-G1")
     lab_test(factory, "FT-1", "R-G1", "-2")

@@ -45,7 +45,7 @@ def _columns(rows: list[dict[str, object]]) -> list[str]:
 
 
 def _write_export(
-    session: Session, path: object, text: str, *, actor: str, action: str, detail: str
+    session: Session, path: object, text: str, *, action: str, detail: str, actor: str = ""
 ) -> Path:
     target = Path(v.require_text(path, "path", max_len=500))
     write_atomic_0600(target, text)
@@ -55,7 +55,7 @@ def _write_export(
 
 
 def export_report_csv(
-    session: Session, *, name: object, path: object, as_of: date, limit: object = 50, actor: str
+    session: Session, *, name: object, path: object, as_of: date, limit: int = 50, actor: str
 ) -> dict[str, object]:
     """Run one declared report and write its rows as CSV."""
     report_name = v.require_text(name, "name", max_len=100)
@@ -70,7 +70,6 @@ def export_report_csv(
         session,
         path,
         _csv_text(rows, columns),
-        actor=actor,
         action="report.export",
         detail=f"{report_name} rows={len(rows)}",
     )
@@ -84,7 +83,7 @@ def export_report_csv(
 
 
 def export_audit_csv(
-    session: Session, *, path: object, limit: object = 500, entity_filter: object = "", actor: str
+    session: Session, *, path: object, entity_filter: object = "", limit: int = 500, actor: str
 ) -> dict[str, object]:
     """Write recent audit rows as CSV, oldest first for reading order."""
     cap = v.require_range(v.parse_int(limit, "limit"), "limit", 1, 5000)
@@ -100,7 +99,6 @@ def export_audit_csv(
         session,
         path,
         _csv_text(rows, list(AUDIT_COLUMNS)),
-        actor=actor,
         action="audit.export",
         detail=f"rows={len(rows)} entity={entity_name or 'all'}",
     )

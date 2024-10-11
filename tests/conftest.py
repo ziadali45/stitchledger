@@ -5,11 +5,163 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
 from stitchledger.cli import main
+from stitchledger.engine import run_calc
+from stitchledger.errors import StitchError
+from stitchledger.specs import entity
+
+
+def refused_call(fn: Callable[..., object], *args: object, **kwargs: object) -> StitchError:
+    """Call fn expecting a typed refusal; return the error for assertions."""
+    with pytest.raises(StitchError) as caught:
+        fn(*args, **kwargs)
+    return caught.value
+
+
+def assert_calc_case(
+    name: str, params: dict[str, str], expected: dict[str, object], group: str | None = None
+) -> None:
+    """One calculator case: exact stated outcomes, group pinned if given.
+
+    Case tables stay in each family test file; the assertion shape
+    lives here once instead of being copied per family.
+    """
+    result = run_calc(name, params)
+    if group is not None:
+        assert result["group"] == group
+    for key, value in expected.items():
+        assert str(result[key]) == str(value), (name, key, result[key])
+
+
+def assert_calc_refusal(name: str, params: dict[str, str], code: str) -> None:
+    """One calculator refusal: typed code, exit 2, never a bare crash."""
+    error = refused_call(run_calc, name, params)
+    assert error.code == code
+    assert error.exit_code == 2
+
+
+def calc_cases(
+    cases: list[tuple[str, dict[str, str], dict[str, object]]], group: str | None = None
+) -> Callable[[Callable[[], None]], Callable[..., None]]:
+    """Parametrise a family case table through assert_calc_case once."""
+
+    def decorate(fn: Callable[[], None]) -> Callable[..., None]:
+        @pytest.mark.parametrize(("name", "params", "expected"), cases)
+        def run(name: str, params: dict[str, str], expected: dict[str, object]) -> None:
+            assert_calc_case(name, params, expected, group)
+
+        run.__name__ = fn.__name__
+        run.__qualname__ = fn.__qualname__
+        return run
+
+    return decorate
+
+
+def calc_refusals(
+    cases: list[tuple[str, dict[str, str], str]],
+) -> Callable[[Callable[[], None]], Callable[..., None]]:
+    """Parametrise a family refusal table through assert_calc_refusal once."""
+
+    def decorate(fn: Callable[[], None]) -> Callable[..., None]:
+        @pytest.mark.parametrize(("name", "params", "code"), cases)
+        def run(name: str, params: dict[str, str], code: str) -> None:
+            assert_calc_refusal(name, params, code)
+
+        run.__name__ = fn.__name__
+        run.__qualname__ = fn.__qualname__
+        return run
+
+    return decorate
+
+
+# Seeded factory codes, stated once: create() fills any of these fields
+# the entity declares, so a setup row names only what differs from the
+# seeded factory. A test whose subject is one of these fields passes it
+# explicitly (an explicit value always wins over the default).
+SEEDED_FIELDS: dict[str, object] = {
+    "po_id": "PO-1",
+    "style_id": "ST-100",
+    "buyer_id": "B-01",
+    "colour": "navy",
+    "line_id": "L-1",
+    "roll_id": "R-1",
+    "cut_plan_id": "CP-1",
+    "size": "M",
+    "shade_lot": "S1",
+    "fabric_code": "FAB-1",
+    "meter_id": "ELEC-1",
+    "machine_id": "M-1",
+    "bundle_id": "BND-1",
+    "operator_code": "OP-1",
+    "recipe_id": "WR-1",
+    "sample_id": "SMP-FIT",
+    "scheme_id": "INC-STD",
+    "finding_id": "FND-1",
+    "inspection_id": "INS-F",
+}
+
+# Per-entity setup defaults: the values setup rows repeat across tests.
+# They are setup conveniences, not spec defaults: a test whose subject
+# is one of these fields passes it explicitly and always wins.
+ENTITY_DEFAULTS: dict[str, dict[str, object]] = {
+    "purchase-order": {
+        "unit_price_cents": "6.25",
+        "order_date": "2026-01-05",
+        "ship_date": "2026-04-01",
+    },
+    "inspection": {"kind": "final", "lot_size": 1000},
+    "carton": {"size_mix": "S:M:L 1:2:1"},
+    "shipment": {"ship_date": "2026-04-01", "quantity": 1000, "method": "sea"},
+    "machine": {"name": "Sewing machine 1", "kind": "sewing", "installed_date": "2026-01-01"},
+    "sample": {"kind": "fit", "sent_date": "2026-01-12", "due_date": "2026-01-22"},
+    "production-entry": {"entry_date": "2026-03-02", "hour": 9},
+    "cost-actual": {"category": "fabric", "recorded_date": "2026-03-20"},
+    "fabric-roll": {"width_cm": "180", "gsm": "180", "length_m": "100"},
+    "invoice": {"issued_date": "2026-04-05", "due_date": "2026-05-20"},
+    "label-batch": {"kind": "carton", "prefix": "CTN", "start_serial": 1, "label_count": 50},
+    "barcode-assignment": {"upc_input": "03600029145"},
+    "meter-reading": {"reading_date": "2026-02-28"},
+    "wash-recipe": {
+        "name": "Enzyme wash",
+        "process": "enzyme",
+        "liquor_ratio": "8",
+        "temp_c": 60,
+        "cycle_minutes": 45,
+        "chemical_name": "cellulase",
+        "dose_g_per_litre": "2.5",
+    },
+    "wash-batch": {"garment_weight_kg": "125"},
+    "utility-meter": {
+        "name": "Main electricity",
+        "kind": "electricity",
+        "unit": "kWh",
+        "rate_cents_per_unit": "0.12",
+    },
+    "incentive-scheme": {"name": "Line bonus", "rate_cents_per_piece": "0.05", "dhu_limit": "2.0"},
+    "operator-certification": {
+        "skill": "sewing",
+        "level": "advanced",
+        "issued_date": "2026-01-01",
+        "expiry_date": "2027-01-01",
+    },
+    "style": {"name": "Bare dress", "category": "dress", "smv_minutes": "20"},
+    "audit-finding": {"severity": "major"},
+    "order-amendment": {"kind": "quantity"},
+    "shipment-booking": {
+        "carrier": "Oceanic",
+        "method": "sea",
+        "etd": "2026-03-30",
+        "eta": "2026-04-25",
+        "cutoff_date": "2026-03-28",
+        "container_type": "40hq",
+    },
+    "debit-note": {"issued_date": "2026-04-16"},
+}
 
 
 class Cli:
@@ -63,12 +215,92 @@ class Cli:
         assert isinstance(payload, dict)
         return payload
 
-    def refused(
-        self, *args: str, expect: int = 1, actor: str | None = "amina", **fields: object
+    def _merged(self, entity_name: str, fields: dict[str, object]) -> dict[str, object]:
+        declared = entity(entity_name).field_names
+        merged = {name: value for name, value in SEEDED_FIELDS.items() if name in declared}
+        merged.update(ENTITY_DEFAULTS.get(entity_name, {}))
+        merged.update(fields)
+        return merged
+
+    def create(
+        self,
+        entity_name: str,
+        code: str | None = None,
+        *,
+        actor: str | None = "amina",
+        **fields: object,
     ) -> dict:
+        """Create one record, filling seeded/setup defaults (see above).
+
+        The record code may be named positionally, as most setup rows
+        have one; explicit fields win over defaults. The merged row is
+        exactly the row an equivalent ``ok("<entity> create", ...)``
+        call would send for the fields it names.
+        """
+        if code is not None:
+            assert "code" not in fields, "code named twice"
+            fields["code"] = code
+        return self.ok(f"{entity_name} create", actor=actor, **self._merged(entity_name, fields))
+
+    def refused_create(
+        self,
+        entity_name: str,
+        code: str | None = None,
+        *,
+        expect: int = 1,
+        actor: str | None = "amina",
+        error: str | None = None,
+        **fields: object,
+    ) -> dict:
+        """Refused create with the same seeded/setup defaults as create().
+
+        The merged row is identical to the equivalent refused() call
+        naming every field, so the refusal under test is unchanged;
+        a test whose subject is a defaulted field passes it explicitly.
+        """
+        if code is not None:
+            assert "code" not in fields, "code named twice"
+            fields["code"] = code
+        merged = self._merged(entity_name, fields)
+        return self.refused(
+            f"{entity_name} create", expect=expect, actor=actor, error=error, **merged
+        )
+
+    def negative(self, *args: str, actor: str | None = "amina", **fields: object) -> dict:
+        """Run a command whose answer is negative: exit 1 with a payload.
+
+        Distinct from refused(): the command answered, and the answer
+        (a verdict, a shortage, a gap list) is the subject of the test.
+        """
+        code, payload, stderr = self.run(*args, actor=actor, **fields)
+        assert code == 1, f"{args} -> {code}: {payload} {stderr}"
+        assert isinstance(payload, dict)
+        return payload
+
+    def unusable(self, *args: str, actor: str | None = "amina", **fields: object) -> object:
+        """Run a command that must fail as unusable: exit 2.
+
+        The payload is returned unasserted: typed errors render as a
+        dict, argparse usage errors as text, and tests state which.
+        """
+        code, payload, stderr = self.run(*args, actor=actor, **fields)
+        assert code == 2, f"{args} -> {code}: {payload} {stderr}"
+        return payload
+
+    def refused(
+        self,
+        *args: str,
+        expect: int = 1,
+        actor: str | None = "amina",
+        error: str | None = None,
+        **fields: object,
+    ) -> dict:
+        """Refused command: exit code asserted, error code too when named."""
         got, payload, _ = self.run(*args, actor=actor, **fields)
         assert got == expect, f"{args} -> {got}: {payload}"
         assert isinstance(payload, dict)
+        if error is not None:
+            assert payload["error"] == error, f"{args} -> {payload}"
         return payload
 
     def text(
@@ -397,6 +629,26 @@ def fabric_roll(
 
 def report(cli: Cli, name: str, as_of: str = "2026-03-20") -> dict:
     return cli.ok("report run", name=name, as_of=as_of)
+
+
+def assert_reports(
+    cli: Cli, names: list[str], *, total: int | None = None, run: bool = True
+) -> None:
+    """A batch of reports is listed and each runs.
+
+    Every report answers its own name with a total matching its rows.
+    The registry total itself is pinned once, in the docs/hygiene
+    suite; batch tests state only their report names.
+    """
+    listing = cli.ok("report list")
+    if total is not None:
+        assert listing["total"] == total
+    assert set(names) <= {row["name"] for row in listing["rows"]}
+    if run:
+        for name in names:
+            result = report(cli, name)
+            assert result["report"] == name
+            assert result["total"] == len(result["rows"])
 
 
 def cut_plan(

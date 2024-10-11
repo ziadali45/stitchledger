@@ -4,11 +4,9 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-import pytest
-from tests.conftest import Cli
+from tests.conftest import Cli, refused_call
 
 from stitchledger.engine import run_calc
-from stitchledger.errors import StitchError
 
 
 def recipe(cli: Cli, code: str = "WR-ENZ", **overrides: object) -> dict:
@@ -66,23 +64,13 @@ def test_plan_computes_liquor_chemical_and_heat(factory: Cli) -> None:
 
 def test_plan_refuses_retired_recipe_and_over_quantity(factory: Cli) -> None:
     recipe(factory)
-    over = factory.refused(
-        "wash-batch create",
-        code="WB-X",
-        po_id="PO-1",
-        recipe_id="WR-ENZ",
-        quantity=1001,
-        garment_weight_kg="250",
+    over = factory.refused_create(
+        "wash-batch", code="WB-X", recipe_id="WR-ENZ", quantity=1001, garment_weight_kg="250"
     )
     assert over["error"] == "quantity_exceeds_order"
     factory.ok("wash-recipe transition", key="WR-ENZ", to="retired")
-    retired = factory.refused(
-        "wash-batch create",
-        code="WB-Y",
-        po_id="PO-1",
-        recipe_id="WR-ENZ",
-        quantity=100,
-        garment_weight_kg="25",
+    retired = factory.refused_create(
+        "wash-batch", code="WB-Y", recipe_id="WR-ENZ", quantity=100, garment_weight_kg="25"
     )
     assert retired["error"] == "recipe_retired"
 
@@ -113,10 +101,8 @@ def test_complete_requires_running_and_generic_cannot(factory: Cli) -> None:
         "wash-batch complete", key="WB-1", shrinkage_bp=300, completed_date="2026-03-10"
     )
     assert early["error"] == "bad_transition"
-    code, _, _ = factory.run("wash-batch", "transition", "--key", "WB-1", "--to", "done")
-    assert code == 2
-    code, _, _ = factory.run("wash-batch", "update", "--key", "WB-1", "--shrinkage-bp", "300")
-    assert code == 2
+    factory.unusable("wash-batch", "transition", "--key", "WB-1", "--to", "done")
+    factory.unusable("wash-batch", "update", "--key", "WB-1", "--shrinkage-bp", "300")
 
 
 def test_fail_batch_records_reason(factory: Cli) -> None:
@@ -126,8 +112,7 @@ def test_fail_batch_records_reason(factory: Cli) -> None:
     failed = factory.ok("wash-batch fail", key="WB-1", reason="machine breakdown mid-cycle")
     assert failed["status"] == "failed"
     assert failed["result"] == "machine breakdown mid-cycle"
-    code, board, _ = factory.run("wash", "board")
-    assert code == 1
+    board = factory.negative("wash", "board")
     assert board["verdict"] == "failures"
     assert board["rows"][0]["failed_batches"] == 1
 
@@ -165,8 +150,7 @@ def test_board_and_shrinkage_trend(factory: Cli) -> None:
     assert trend["verdict"] == "within"
     assert trend["rows"][0]["avg_shrinkage_bp"] == 320
     run_batch(factory, "WB-2", 900)
-    code, trend, _ = factory.run("wash", "shrinkage")
-    assert code == 1
+    trend = factory.negative("wash", "shrinkage")
     assert trend["drifting_recipes"] == ["WR-ENZ"]
     assert trend["rows"][0]["avg_shrinkage_bp"] == 610
 
@@ -208,5 +192,4 @@ def test_washing_calculators() -> None:
     )
     assert capacity["batches_per_shift"] == 8
     assert capacity["pieces_per_shift"] == 8000
-    with pytest.raises(StitchError):
-        run_calc("wash-energy", {"liquor_litres": "100", "temp_c": 10, "ambient_c": 20})
+    refused_call(run_calc, "wash-energy", {"liquor_litres": "100", "temp_c": 10, "ambient_c": 20})

@@ -1,0 +1,87 @@
+"""The duplication gate script is itself under test.
+
+The gate is red against its ceilings and stays that way until the
+measured values fall; these tests pin the measurement rules and the
+ceiling values so the gate cannot rot or be quietly loosened, without
+pinning today's red numbers.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import sys
+from pathlib import Path
+from types import ModuleType
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def load_script() -> ModuleType:
+    spec = importlib.util.spec_from_file_location(
+        "duplication_script", ROOT / "scripts" / "duplication.py"
+    )
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_normalised_collapses_whitespace() -> None:
+    script = load_script()
+    assert script.normalised("    return   {  ") == "return {"
+    assert script.normalised("") == ""
+
+
+def test_filtered_lines_exclude_non_code(tmp_path: Path) -> None:
+    script = load_script()
+    sample = tmp_path / "sample.py"
+    sample.write_text(
+        '"""Module docstring.\n\nMore prose.\n"""\n'
+        "from __future__ import annotations\n"
+        "import os\n"
+        "from pathlib import Path\n"
+        "# a comment\n"
+        "\n"
+        "def f() -> dict:\n"
+        "    return {\n"
+        '        "verdict": verdict,\n'
+        "    }\n",
+        encoding="utf-8",
+    )
+    assert script.filtered_lines(sample) == ["def f() -> dict:", "return {", '"verdict": verdict,']
+
+
+def test_ceilings_ratchet_values() -> None:
+    script = load_script()
+    assert script.CEILINGS == {"filtered_pct": 18.0, "blocks": 3, "extra": 800, "near_dup": 2}
+
+
+def test_measure_structure_and_arithmetic() -> None:
+    script = load_script()
+    result = script.measure()
+    assert result["files"] > 100
+    assert result["extra"] >= 0
+    assert result["blocks"] >= 0
+    assert result["near_dup"] >= 0
+    assert result["ceilings"] == script.CEILINGS
+    expected_pct = round(result["extra"] * 100 / result["filtered_lines"], 2)
+    assert result["filtered_pct"] == expected_pct
+
+
+def test_check_exit_codes(monkeypatch: pytest.MonkeyPatch) -> None:
+    script = load_script()
+    monkeypatch.setattr(sys, "argv", ["duplication.py", "--check"])
+    green = {
+        "filtered_pct": 1.0,
+        "blocks": 0,
+        "extra": 0,
+        "near_dup": 0,
+        "ceilings": script.CEILINGS,
+    }
+    monkeypatch.setattr(script, "measure", lambda: green)
+    assert script.main() == 0
+    red = {**green, "extra": script.CEILINGS["extra"] + 1}
+    monkeypatch.setattr(script, "measure", lambda: red)
+    assert script.main() == 1

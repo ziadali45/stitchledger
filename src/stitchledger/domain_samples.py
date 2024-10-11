@@ -51,7 +51,7 @@ def submit_sample(session: Session, raw: dict[str, object], *, actor: str) -> di
                 f"{kind} sample needs an approved {prerequisite} sample first",
                 prerequisite=prerequisite,
             )
-        record = create_record(session, entity("sample"), raw, actor=actor)
+        record = create_record(session, entity("sample"), raw)
         record["style_code"] = style["code"]
         record["approval_window_days"] = (due - sent).days
         return record
@@ -102,7 +102,6 @@ def decide_sample(
                 "decision_date": day.isoformat(),
                 "decided_by": v.require_text(decided_by, "decided_by"),
             },
-            actor=actor,
             action="sample.decide",
             expect={"status": "sent"},
         )
@@ -137,7 +136,6 @@ def resubmit_sample(
                 "decision_date": "",
                 "decided_by": "",
             },
-            actor=actor,
             action="sample.resubmit",
             expect={"status": str(sample["status"])},
         )
@@ -158,7 +156,6 @@ def verify_comment(session: Session, comment_id: int, *, actor: str) -> dict[str
             "fit_comments",
             comment_id,
             {"status": "verified"},
-            actor=actor,
             action="fit-comment.verify",
             expect={"status": "addressed"},
         )
@@ -263,4 +260,4 @@ def create_cut_plan(session: Session, raw: dict[str, object], *, actor: str) -> 
                 "PP sample is not approved for this style; cutting is gated",
                 po_code=str(po["code"]),
             )
-    return create_record(session, entity("cut-plan"), raw, actor=actor)
+    return create_record(session, entity("cut-plan"), raw)

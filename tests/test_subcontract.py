@@ -10,10 +10,9 @@ from stitchledger.engine import run_calc
 
 
 def subcontract(cli: Cli, code: str = "SUB-1", quantity: int = 500) -> dict:
-    return cli.ok(
-        "subcontract-order create",
-        code=code,
-        po_id="PO-1",
+    return cli.create(
+        "subcontract-order",
+        code,
         vendor="PrintCo",
         process="printing",
         quantity=quantity,
@@ -40,8 +39,7 @@ def test_receipts_accumulate_and_close(factory: Cli) -> None:
     closed = factory.ok("subcontract-order close", key="SUB-1")
     assert closed["status"] == "closed"
     assert closed["payable_cents"] == 38800
-    refused = factory.refused("subcontract-order receive", key="SUB-1", received=1)
-    assert refused["error"] == "bad_transition"
+    factory.refused("subcontract-order receive", key="SUB-1", received=1, error="bad_transition")
 
 
 def test_over_receipt_and_empty_refused(factory: Cli) -> None:
@@ -53,17 +51,15 @@ def test_over_receipt_and_empty_refused(factory: Cli) -> None:
     shown = factory.ok("subcontract-order show", key="SUB-1")
     assert shown["received_qty"] == 0
     assert shown["status"] == "sent"
-    code, _payload, _ = factory.run(
+    _payload = factory.unusable(
         "subcontract-order", "transition", "--key", "SUB-1", "--to", "received"
     )
-    assert code == 2
 
 
 def test_subcontract_board_overdue(factory: Cli) -> None:
     subcontract(factory)
     factory.ok("subcontract-order receive", key="SUB-1", received=200)
-    code, board, _ = factory.run("subcontract", "board", "--as-of", "2026-03-20")
-    assert code == 1
+    board = factory.negative("subcontract", "board", "--as-of", "2026-03-20")
     assert board["verdict"] == "overdue"
     assert board["overdue"] == ["SUB-1"]
     assert board["total_outstanding"] == 300

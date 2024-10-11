@@ -3,11 +3,10 @@ finishing and trade rows over the shared adapter."""
 
 from __future__ import annotations
 
-from stitchledger.cli import Arg, Command, Context, num, opt, req
+from stitchledger.command_types import Arg, Command, Context, num, opt, req
 from stitchledger.commands_common import (
     AS_OF,
     KEY,
-    adapt,
     fabric,
     finance,
     production,
@@ -27,6 +26,11 @@ from stitchledger.domain_compliance import (
     composition_label,
     verify_capa,
 )
+from stitchledger.domain_continuity import (
+    relaxation_board,
+    reservation_continuity_board,
+    roll_end_plan,
+)
 from stitchledger.domain_cutting import bundle_tickets, cut_shortage, lay_check, start_cutting
 from stitchledger.domain_finishing import (
     carton_ratio_plan,
@@ -43,7 +47,13 @@ from stitchledger.domain_materials import (
     shade_allocation,
     shade_risk,
 )
+from stitchledger.domain_packing import carton_weight_plan, container_load_plan, mixed_carton_plan
 from stitchledger.domain_trade import buyer_scorecard, cost_variance, lc_schedule, move_lc_milestone
+from stitchledger.domain_trade_risk import (
+    certificate_risk_board,
+    freight_quote_board,
+    lc_exposure_board,
+)
 from stitchledger.render import Payload
 
 
@@ -60,18 +70,18 @@ def _matrix_allocate(ctx: Context, values: dict[str, object]) -> Payload:
 
 def ops_commands() -> list[Command]:
     return [
-        query(
+        row(
+            query,
             "style grade-chart",
-            adapt(grade_chart, table="styles", negative=lambda r: r["verdict"] == "drift"),
+            grade_chart,
             (KEY, opt("base_size", "M")),
-            help="graded measurement chart with drift verdict",
+            negative=("drift",),
         ),
         row(
             query,
             "style consumption-by-size",
             consumption_by_size,
             (KEY, opt("base_size", "M"), req("base_consumption")),
-            table="styles",
         ),
         write(
             "purchase-order matrix-allocate",
@@ -79,99 +89,69 @@ def ops_commands() -> list[Command]:
             (KEY, req("colour"), req("ratios"), Arg("replace", kind="bool")),
             help="allocate PO quantity to sizes by ratio, exact total",
         ),
-        row(fabric, "fabric-test verdict", close_fabric_test, (KEY,)),
-        query(
-            "fabric-roll tests",
-            adapt(
-                roll_test_summary, table="fabric_rolls", negative=lambda r: r["verdict"] == "fail"
-            ),
-            (KEY,),
-            help="latest closed test verdict per kind for a roll",
-        ),
-        query(
+        row(fabric, "fabric-test verdict", close_fabric_test),
+        row(query, "fabric-roll tests", roll_test_summary, negative=("fail",)),
+        row(
+            query,
             "fabric shade-plan",
-            adapt(shade_allocation, negative=lambda r: r["verdict"] != "covered"),
+            shade_allocation,
             (
                 req("fabric_code"),
                 req("colour"),
                 req("required_m"),
                 Arg("allow_mixed_shade", kind="bool"),
             ),
-            help="plan roll coverage by shade lot without mixing shades",
+            unless="covered",
         ),
-        row(fabric, "remnant return", return_remnant, (KEY, req("code"), req("metres"))),
-        row(query, "remnant stock", remnant_stock, (opt("colour"),)),
-        query(
-            "cut-plan lay-check",
-            adapt(lay_check, table="cut_plans", negative=lambda r: r["verdict"] != "covered"),
-            (KEY,),
-            help="lay fabric demand versus fabric committed to the order",
-        ),
-        row(
-            query, "purchase-order bundle-tickets", bundle_tickets, (KEY,), table="purchase_orders"
-        ),
-        query(
-            "purchase-order cut-shortage",
-            adapt(
-                cut_shortage, table="purchase_orders", negative=lambda r: r["verdict"] != "complete"
-            ),
-            (KEY,),
-            help="ordered versus bundled pieces by colour and size",
-        ),
+        row(fabric, "remnant return", return_remnant),
+        row(query, "remnant stock", remnant_stock),
+        row(query, "cut-plan lay-check", lay_check, unless="covered"),
+        row(query, "purchase-order bundle-tickets", bundle_tickets),
+        row(query, "purchase-order cut-shortage", cut_shortage, unless="complete"),
+        row(query, "style line-balance", line_balance),
+        row(query, "sewing-line skill-matrix", skill_matrix),
+        row(query, "sewing-line skill-gaps", skill_gaps, (KEY, req("style_id")), unless="staffed"),
+        row(query, "sewing-line overtime-plan", overtime_plan),
+        row(query, "purchase-order finishing-progress", finishing_progress),
         row(
             query,
-            "style line-balance",
-            line_balance,
-            (KEY, num("operators"), num("shift_minutes", 480), num("efficiency_bp", 10000)),
-            table="styles",
-        ),
-        row(query, "sewing-line skill-matrix", skill_matrix, (KEY,), table="sewing_lines"),
-        query(
-            "sewing-line skill-gaps",
-            adapt(skill_gaps, table="sewing_lines", negative=lambda r: r["verdict"] != "staffed"),
-            (KEY, req("style_id")),
-            help="can active operators staff the style's graded operations",
-        ),
-        row(
-            query,
-            "sewing-line overtime-plan",
-            overtime_plan,
-            (KEY, req("style_id"), num("extra_minutes"), num("efficiency_bp", 10000)),
-            table="sewing_lines",
-        ),
-        row(
-            query,
-            "purchase-order finishing-progress",
-            finishing_progress,
-            (KEY,),
-            table="purchase_orders",
-        ),
-        query(
             "purchase-order carton-plan",
-            adapt(
-                carton_ratio_plan,
-                table="purchase_orders",
-                negative=lambda r: r["verdict"] != "planned",
-            ),
+            carton_ratio_plan,
             (KEY, req("ratio_spec"), num("pieces_per_carton")),
-            help="cartons per size from matrix and ratio",
+            unless="planned",
         ),
-        row(write, "shipment link-cartons", link_shipment_cartons, (KEY, req("carton_codes"))),
-        query(
-            "shipment cartons",
-            adapt(
-                shipment_cartons, table="shipments", negative=lambda r: r["verdict"] != "complete"
-            ),
-            (KEY,),
-            help="packing list linked to a shipment",
+        row(write, "shipment link-cartons", link_shipment_cartons),
+        row(query, "shipment cartons", shipment_cartons, unless="complete"),
+        row(production, "purchase-order mixed-carton-plan", mixed_carton_plan, mutation=False),
+        row(
+            production,
+            "purchase-order carton-weight-plan",
+            carton_weight_plan,
+            negative=("overweight_present", "variance_present"),
+            mutation=False,
         ),
-        query(
-            "purchase-order lc-schedule",
-            adapt(
-                lc_schedule, table="purchase_orders", negative=lambda r: r["verdict"] == "overdue"
-            ),
-            (KEY, AS_OF),
-            help="LC milestone schedule with overdue derivation",
+        row(
+            production,
+            "purchase-order container-load-plan",
+            container_load_plan,
+            negative=("unweighed_present",),
+            mutation=False,
+        ),
+        row(query, "purchase-order lc-schedule", lc_schedule, negative=("overdue",)),
+        row(
+            finance,
+            "lc exposure",
+            lc_exposure_board,
+            negative=("lc_overdue", "under_scheduled_present"),
+        ),
+        row(
+            quality, "certificate risk-board", certificate_risk_board, negative=("expired_present",)
+        ),
+        row(
+            finance,
+            "freight quote-board",
+            freight_quote_board,
+            negative=("stale_quotes_present", "lane_without_live_quote"),
         ),
         finance(
             "lc-milestone claim",
@@ -191,72 +171,56 @@ def ops_commands() -> list[Command]:
             mutation=True,
             help="mark a claimed LC milestone paid",
         ),
-        query(
-            "purchase-order cost-variance",
-            adapt(
-                cost_variance,
-                table="purchase_orders",
-                negative=lambda r: r["verdict"] == "over_target",
-            ),
-            (KEY,),
-            help="actual cost versus target cost and margin",
-        ),
-        query(
-            "buyer scorecard",
-            adapt(buyer_scorecard, table="buyers", negative=lambda r: r["verdict"] != "healthy"),
-            (KEY, AS_OF),
-            help="orders, punctuality, payment and findings for a buyer",
-        ),
-        query(
+        row(query, "purchase-order cost-variance", cost_variance, negative=("over_target",)),
+        row(query, "buyer scorecard", buyer_scorecard, unless="healthy"),
+        row(
+            query,
             "chemical check",
-            adapt(chemical_check, negative=lambda r: r["verdict"] != "pass"),
+            chemical_check,
             (req("substance"), req("result"), opt("unit", "mg/kg")),
-            help="judge a lab result against the active chemical restriction",
+            unless="pass",
         ),
-        query(
+        row(
+            query,
             "style composition-label",
-            adapt(
-                composition_label, table="styles", negative=lambda r: r["verdict"] != "printable"
-            ),
+            composition_label,
             (KEY, req("components"), req("origin"), opt("care")),
-            help="validate fibre composition, origin and care symbols",
+            unless="printable",
         ),
-        row(query, "audit-finding capa-status", capa_status, (KEY, AS_OF), table="audit_findings"),
-        query(
-            "capa overdue",
-            adapt(capa_overdue, negative=lambda r: r["verdict"] != "clear"),
-            (AS_OF,),
-            help="overdue CAPA actions across findings, worst first",
-        ),
-        row(quality, "audit-finding close", close_finding, (KEY,)),
-        query(
+        row(query, "audit-finding capa-status", capa_status),
+        row(query, "capa overdue", capa_overdue, unless="clear"),
+        row(quality, "audit-finding close", close_finding),
+        row(
+            query,
             "planning capacity",
-            adapt(capacity_by_week, negative=lambda r: r["verdict"] != "within_capacity"),
+            capacity_by_week,
             (req("from_date"), num("weeks", 8), num("efficiency_bp", 8000), num("working_days", 5)),
-            help="booked SMV load per ship week versus line capacity",
+            unless="within_capacity",
         ),
-        query(
-            "purchase-order tna-slack",
-            adapt(tna_slack, table="purchase_orders", negative=lambda r: r["verdict"] == "late"),
-            (KEY, AS_OF),
-            help="TNA critical-path slack to ship date",
-        ),
-        query(
-            "purchase-order material-requirements",
-            adapt(
-                material_requirements,
-                table="purchase_orders",
-                negative=lambda r: r["verdict"] != "covered",
-            ),
-            (KEY,),
-            help="BOM explosion netted against committed stock",
-        ),
-        row(production, "cut-plan start", start_cutting, (KEY,)),
-        row(quality, "capa-action verify", verify_capa, (KEY,), mutation=True),
-        query(
+        row(query, "purchase-order tna-slack", tna_slack, negative=("late",)),
+        row(query, "purchase-order material-requirements", material_requirements, unless="covered"),
+        row(production, "cut-plan start", start_cutting),
+        row(quality, "capa-action verify", verify_capa, mutation=True),
+        row(
+            query,
             "fabric shade-risk",
-            adapt(shade_risk, negative=lambda r: r["verdict"] == "risk_present"),
+            shade_risk,
             (AS_OF, opt("required_m", "1236")),
-            help="shade lots too small or too old for the next lay",
+            negative=("risk_present",),
+        ),
+        row(fabric, "fabric roll-end-plan", roll_end_plan, negative=("shortfall",), mutation=False),
+        row(
+            fabric,
+            "fabric reservation-continuity",
+            reservation_continuity_board,
+            negative=("multi_lot_present",),
+            mutation=False,
+        ),
+        row(
+            fabric,
+            "fabric relaxation-board",
+            relaxation_board,
+            negative=("relaxing_present",),
+            mutation=False,
         ),
     ]

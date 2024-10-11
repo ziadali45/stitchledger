@@ -5,6 +5,7 @@ from __future__ import annotations
 from tests.conftest import (
     Cli,
     accept_final,
+    assert_reports,
     certificate,
     make_bundle,
     make_invoice,
@@ -39,37 +40,19 @@ def seed(factory: Cli) -> None:
     produce(factory, 400, entry_date="2026-03-19", hour=9, defects=4)
     produce(factory, 100, entry_date="2026-03-19", hour=10, defects=1)
     accept_final(factory)
-    factory.ok(
-        "rework-order create",
-        code="RW-1",
-        bundle_id="BND-1",
-        defect_code="OPEN-SEAM",
-        quantity=40,
-        opened_date="2026-03-18",
+    factory.create(
+        "rework-order", code="RW-1", defect_code="OPEN-SEAM", quantity=40, opened_date="2026-03-18"
     )
     pack(factory)
     make_invoice(factory)
     certificate(factory, "CERT-1", "social_audit", "2026-08-01", issued="2025-08-01")
     certificate(factory, "CERT-2", "quality_system", "2026-04-15", issued="2025-04-15")
-    factory.ok(
-        "tna-task create",
-        po_id="PO-1",
-        name="Fabric in house",
-        owner="amina",
-        planned_date="2026-03-01",
-    )
+    factory.create("tna-task", name="Fabric in house", owner="amina", planned_date="2026-03-01")
 
 
 def test_every_batch3_report_runs(factory: Cli) -> None:
     seed(factory)
-    listing = factory.ok("report list")
-    assert listing["total"] == 113
-    names = {row["name"] for row in listing["rows"]}
-    assert set(NEW_REPORTS) <= names
-    for name in NEW_REPORTS:
-        result = report(factory, name)
-        assert result["report"] == name
-        assert result["total"] == len(result["rows"])
+    assert_reports(factory, NEW_REPORTS)
 
 
 def test_order_and_style_reports(factory: Cli) -> None:

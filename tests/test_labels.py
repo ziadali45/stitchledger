@@ -4,12 +4,10 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-import pytest
-from tests.conftest import Cli
+from tests.conftest import Cli, refused_call
 
 from stitchledger.domain_labels import gs1_check_digit, payload_text
 from stitchledger.engine import run_calc
-from stitchledger.errors import StitchError
 
 
 def batch(cli: Cli, code: str = "LB-1", **overrides: object) -> dict:
@@ -28,92 +26,43 @@ def batch(cli: Cli, code: str = "LB-1", **overrides: object) -> dict:
 def test_gs1_check_digit_known_values() -> None:
     assert gs1_check_digit("03600029145") == 2
     assert gs1_check_digit("01234567890") == 5
-    with pytest.raises(StitchError):
-        gs1_check_digit("12345")
+    refused_call(gs1_check_digit, "12345")
 
 
 def test_register_upc_from_body_computes_check_digit(factory: Cli) -> None:
-    record = factory.ok(
-        "barcode-assignment create",
-        code="BC-1",
-        style_id="ST-100",
-        colour="navy",
-        size="M",
-        upc_input="03600029145",
-    )
+    record = factory.create("barcode-assignment", code="BC-1")
     assert record["upc"] == "036000291452"
     assert record["check_digit"] == 2
 
 
 def test_register_upc_full_verified_and_bad_digit_refused(factory: Cli) -> None:
-    record = factory.ok(
-        "barcode-assignment create",
-        code="BC-1",
-        style_id="ST-100",
-        colour="navy",
-        size="M",
-        upc_input="036000291452",
-    )
+    record = factory.create("barcode-assignment", code="BC-1", upc_input="036000291452")
     assert record["upc"] == "036000291452"
-    refused = factory.refused(
-        "barcode-assignment create",
-        code="BC-2",
-        style_id="ST-100",
-        colour="navy",
-        size="L",
-        upc_input="036000291453",
+    refused = factory.refused_create(
+        "barcode-assignment", code="BC-2", size="L", upc_input="036000291453"
     )
     assert refused["error"] == "bad_check_digit"
     assert refused["details"]["expected_check_digit"] == 2
-    short = factory.refused(
-        "barcode-assignment create",
-        code="BC-3",
-        style_id="ST-100",
-        colour="navy",
-        size="S",
-        upc_input="12345",
-        expect=2,
+    short = factory.refused_create(
+        "barcode-assignment", expect=2, code="BC-3", size="S", upc_input="12345"
     )
     assert short["error"] == "bad_upc"
 
 
 def test_upc_reuse_and_size_uniqueness(factory: Cli) -> None:
-    factory.ok(
-        "barcode-assignment create",
-        code="BC-1",
-        style_id="ST-100",
-        colour="navy",
-        size="M",
-        upc_input="03600029145",
-    )
-    reuse = factory.refused(
-        "barcode-assignment create",
-        code="BC-2",
-        style_id="ST-100",
-        colour="black",
-        size="M",
-        upc_input="03600029145",
-    )
+    factory.create("barcode-assignment", code="BC-1")
+    reuse = factory.refused_create("barcode-assignment", code="BC-2", colour="black")
     assert reuse["error"] == "upc_in_use"
-    same_size = factory.refused(
-        "barcode-assignment create",
-        code="BC-3",
-        style_id="ST-100",
-        colour="navy",
-        size="M",
-        upc_input="01234567890",
-    )
+    same_size = factory.refused_create("barcode-assignment", code="BC-3", upc_input="01234567890")
     assert same_size["error"] == "integrity_error"
 
 
 def test_barcode_validate_command(factory: Cli) -> None:
     ok = factory.ok("barcode validate", upc="036000291452")
     assert ok["valid"] is True
-    code, payload, _ = factory.run("barcode", "validate", "--upc", "036000291453")
-    assert code == 1
+    payload = factory.negative("barcode", "validate", "--upc", "036000291453")
     assert payload["expected_check_digit"] == 2
-    code, payload, _ = factory.run("barcode", "validate", "--upc", "ABC")
-    assert code == 1
+    payload = factory.negative("barcode", "validate", "--upc", "ABC")
     assert payload["reason"] == "not 12 digits"
 
 
@@ -121,15 +70,7 @@ def test_serial_overlap_refused_and_void_frees_range(factory: Cli) -> None:
     first = batch(factory)
     assert first["end_serial"] == 100
     assert first["first_payload"] == payload_text("CTN", 1)
-    overlap = factory.refused(
-        "label-batch create",
-        code="LB-2",
-        po_id="PO-1",
-        kind="carton",
-        prefix="CTN",
-        start_serial=100,
-        label_count=50,
-    )
+    overlap = factory.refused_create("label-batch", code="LB-2", start_serial=100)
     assert overlap["error"] == "serial_overlap"
     assert overlap["details"]["conflicting_batch"] == "LB-1"
     adjacent = batch(factory, "LB-2", start_serial=101, label_count=50)
@@ -161,17 +102,14 @@ def test_print_and_payload_range(factory: Cli) -> None:
 
 def test_generic_transition_cannot_print_or_void(factory: Cli) -> None:
     batch(factory)
-    code, _, _ = factory.run("label-batch", "transition", "--key", "LB-1", "--to", "printed")
-    assert code == 2
-    code, _, _ = factory.run("label-batch", "transition", "--key", "LB-1", "--to", "void")
-    assert code == 2
+    factory.unusable("label-batch", "transition", "--key", "LB-1", "--to", "printed")
+    factory.unusable("label-batch", "transition", "--key", "LB-1", "--to", "void")
 
 
 def test_serial_audit_gaps(factory: Cli) -> None:
     batch(factory)
     batch(factory, "LB-2", start_serial=151, label_count=50)
-    code, audit, _ = factory.run("label", "audit", "--prefix", "CTN")
-    assert code == 1
+    audit = factory.negative("label", "audit", "--prefix", "CTN")
     assert audit["gaps"] == [{"from_serial": 101, "to_serial": 150}]
     assert audit["live_labels"] == 150
     batch(factory, "LB-3", start_serial=101, label_count=50)
@@ -181,16 +119,14 @@ def test_serial_audit_gaps(factory: Cli) -> None:
 
 
 def test_label_plan_shortfall_and_cover(factory: Cli) -> None:
-    code, plan, _ = factory.run("label", "plan", "--key", "PO-1", "--pieces-per-carton", "25")
-    assert code == 1
+    plan = factory.negative("label", "plan", "--key", "PO-1", "--pieces-per-carton", "25")
     assert plan["cartons"] == 40
     assert set(plan["short_kinds"]) == {"carton", "piece", "hangtag", "poly_bag"}
     batch(factory, "LB-C", kind="carton", prefix="CTN", start_serial=1, label_count=40)
     batch(factory, "LB-P", kind="piece", prefix="PCS", start_serial=1, label_count=1000)
     batch(factory, "LB-H", kind="hangtag", prefix="HTG", start_serial=1, label_count=1000)
     batch(factory, "LB-B", kind="poly_bag", prefix="PLB", start_serial=1, label_count=999)
-    code, plan, _ = factory.run("label", "plan", "--key", "PO-1", "--pieces-per-carton", "25")
-    assert code == 1
+    plan = factory.negative("label", "plan", "--key", "PO-1", "--pieces-per-carton", "25")
     assert plan["short_kinds"] == ["poly_bag"]
     batch(factory, "LB-B2", kind="poly_bag", prefix="PLB", start_serial=1000, label_count=1)
     plan = factory.ok("label plan", key="PO-1", pieces_per_carton=25)
@@ -199,14 +135,7 @@ def test_label_plan_shortfall_and_cover(factory: Cli) -> None:
 
 def test_label_reports(factory: Cli) -> None:
     batch(factory)
-    factory.ok(
-        "barcode-assignment create",
-        code="BC-1",
-        style_id="ST-100",
-        colour="navy",
-        size="M",
-        upc_input="03600029145",
-    )
+    factory.create("barcode-assignment", code="BC-1")
     by_kind = factory.ok("report run", name="labels-by-kind", as_of="2026-03-20")
     assert by_kind["rows"][0]["labels"] == 100
     assert by_kind["rows"][0]["last_serial"] == 100
@@ -241,5 +170,6 @@ def test_label_calculators() -> None:
     )
     assert hangtag["per_garment_cents"] == 10
     assert hangtag["total_usd"] == "100.00"
-    with pytest.raises(StitchError):
-        run_calc("label-roll-usage", {"labels": 10, "labels_per_roll": 100, "waste_bp": 10000})
+    refused_call(
+        run_calc, "label-roll-usage", {"labels": 10, "labels_per_roll": 100, "waste_bp": 10000}
+    )

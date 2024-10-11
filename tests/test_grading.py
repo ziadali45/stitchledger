@@ -3,27 +3,24 @@
 from __future__ import annotations
 
 import pytest
-from tests.conftest import Cli
+from tests.conftest import Cli, refused_call
 
 from stitchledger.domain_grading import allocate_ratio, parse_ratio_spec
-from stitchledger.errors import StitchError
 
 
 def seed_rules(factory: Cli, *, drift_l: bool = False) -> None:
     # Chest 96/100/104 across S/M/L, step 4cm, base M; length flat 70.
     for size, chest in (("S", "96"), ("M", "100"), ("L", "108" if drift_l else "104")):
-        factory.ok(
-            "grade-rule create",
-            style_id="ST-100",
+        factory.create(
+            "grade-rule",
             size=size,
             measurement="chest",
             base_value=chest,
             grade_step="4",
             tolerance="0.5",
         )
-        factory.ok(
-            "grade-rule create",
-            style_id="ST-100",
+        factory.create(
+            "grade-rule",
             size=size,
             measurement="length",
             base_value="70",
@@ -46,8 +43,7 @@ def test_grade_chart_consistent(factory: Cli) -> None:
 
 def test_grade_chart_drift_is_negative_answer(factory: Cli) -> None:
     seed_rules(factory, drift_l=True)
-    code, payload, _ = factory.run("style grade-chart", key="ST-100", base_size="M")
-    assert code == 1
+    payload = factory.negative("style grade-chart", key="ST-100", base_size="M")
     assert payload["verdict"] == "drift"
     assert payload["drifted"] == 1
     drifted = [row for row in payload["rows"] if not row["within_tolerance"]]
@@ -56,8 +52,7 @@ def test_grade_chart_drift_is_negative_answer(factory: Cli) -> None:
 
 
 def test_grade_chart_refusals(factory: Cli) -> None:
-    refused = factory.refused("style grade-chart", key="ST-100")
-    assert refused["error"] == "no_grade_rules"
+    factory.refused("style grade-chart", key="ST-100", error="no_grade_rules")
     seed_rules(factory)
     refused = factory.refused("style grade-chart", key="ST-100", base_size="XXL")
     assert refused["error"] == "base_size_missing"
@@ -77,14 +72,7 @@ def test_consumption_scales_with_chest(factory: Cli) -> None:
 
 
 def test_consumption_without_chest_rule_refused(factory: Cli) -> None:
-    factory.ok(
-        "grade-rule create",
-        style_id="ST-100",
-        size="M",
-        measurement="length",
-        base_value="70",
-        grade_step="1",
-    )
+    factory.create("grade-rule", measurement="length", base_value="70", grade_step="1")
     refused = factory.refused(
         "style consumption-by-size", key="ST-100", base_size="M", base_consumption="1.20"
     )
@@ -111,16 +99,14 @@ def test_allocate_ratio_exact(total: int, ratios: list[int], expected: list[int]
 
 @pytest.mark.parametrize("ratios", [[], [0, 0], [1, -1]])
 def test_allocate_ratio_refusals(ratios: list[int]) -> None:
-    with pytest.raises(StitchError) as caught:
-        allocate_ratio(10, ratios)
-    assert caught.value.code == "bad_ratio"
+    error = refused_call(allocate_ratio, 10, ratios)
+    assert error.code == "bad_ratio"
 
 
 def test_parse_ratio_spec_refusals() -> None:
     assert parse_ratio_spec("S:1, M:2") == [("S", 1), ("M", 2)]
     for spec in ("S:1,S:2", ":1", "S:x"):
-        with pytest.raises(StitchError):
-            parse_ratio_spec(spec)
+        refused_call(parse_ratio_spec, spec)
 
 
 def test_matrix_allocate_new_colour_exact(factory: Cli) -> None:
