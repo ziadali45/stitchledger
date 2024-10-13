@@ -9,6 +9,7 @@ from stitchledger import validate as v
 from stitchledger.dates import add_business_days, business_days_between, parse_weekend
 from stitchledger.errors import refused
 from stitchledger.records import create_record, get_record
+from stitchledger.render import Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int
 
@@ -29,7 +30,7 @@ TNA_TEMPLATE: tuple[tuple[str, int], ...] = (
 )
 
 
-def po_matrix_check(session: Session, po_id: int) -> dict[str, object]:
+def po_matrix_check(session: Session, po_id: int) -> Payload:
     """Colour/size matrix must sum to the purchase-order quantity."""
     po = get_record(session, entity("purchase-order"), po_id)
     row = session.fetchone(
@@ -49,7 +50,7 @@ def po_matrix_check(session: Session, po_id: int) -> dict[str, object]:
     }
 
 
-def require_matrix_balanced(session: Session, po_id: int) -> dict[str, object]:
+def require_matrix_balanced(session: Session, po_id: int) -> Payload:
     check = po_matrix_check(session, po_id)
     if not check["balanced"]:
         raise refused(
@@ -66,7 +67,7 @@ def style_cost_rollup(
     *,
     labour_rate_cents_per_minute: object,
     overhead_bp: object = 1000,
-) -> dict[str, object]:
+) -> Payload:
     """Cost a style from its BOM lines, SMV and declared overhead.
 
     Each BOM line contributes consumption x (1 + wastage) x unit cost;
@@ -81,7 +82,7 @@ def style_cost_rollup(
         " FROM bom_lines WHERE style_id = ? ORDER BY id",
         (style_id,),
     )
-    items: list[dict[str, object]] = []
+    items: list[Payload] = []
     material = Decimal(0)
     for line in lines:
         consumption = row_decimal(line, "consumption")
@@ -118,7 +119,7 @@ def style_cost_rollup(
     }
 
 
-def operation_smv_total(session: Session, style_id: int) -> dict[str, object]:
+def operation_smv_total(session: Session, style_id: int) -> Payload:
     """Bulletin SMV sum versus the style header SMV: drift is reported."""
     style = get_record(session, entity("style"), style_id)
     rows = session.fetchall(
@@ -142,9 +143,7 @@ def operation_smv_total(session: Session, style_id: int) -> dict[str, object]:
     }
 
 
-def generate_tna(
-    session: Session, po_id: int, *, weekend: str = "sat,sun", actor: str
-) -> dict[str, object]:
+def generate_tna(session: Session, po_id: int, *, weekend: str = "sat,sun", actor: str) -> Payload:
     """Create the TNA calendar backwards from the PO ship date.
 
     Existing tasks are kept (idempotent by name); only missing milestones
@@ -154,7 +153,7 @@ def generate_tna(
     po = get_record(session, entity("purchase-order"), po_id)
     ship = v.parse_date(po["ship_date"], "ship_date")
     weekend_days = parse_weekend(weekend)
-    created: list[dict[str, object]] = []
+    created: list[Payload] = []
     existing = {
         str(row["name"])
         for row in session.fetchall("SELECT name FROM tna_tasks WHERE po_id = ?", (po_id,))
@@ -179,7 +178,7 @@ def generate_tna(
     }
 
 
-def tna_status(session: Session, po_id: int, *, as_of: date) -> dict[str, object]:
+def tna_status(session: Session, po_id: int, *, as_of: date) -> Payload:
     po = get_record(session, entity("purchase-order"), po_id)
     rows = session.fetchall(
         "SELECT name, owner, planned_date, done_date, status FROM tna_tasks"
@@ -211,7 +210,7 @@ def tna_status(session: Session, po_id: int, *, as_of: date) -> dict[str, object
     }
 
 
-def late_risk(session: Session, *, as_of: date) -> dict[str, object]:
+def late_risk(session: Session, *, as_of: date) -> Payload:
     """Open POs whose ship date is near with matrix or audit gaps."""
     rows = session.fetchall(
         "SELECT po.id, po.code, po.quantity, po.ship_date, po.status,"
@@ -245,7 +244,7 @@ def late_risk(session: Session, *, as_of: date) -> dict[str, object]:
 
 def close_order(
     session: Session, key: object, *, actor: str, allow_uninvoiced: bool = False
-) -> dict[str, object]:
+) -> Payload:
     """Close a shipped order only when pieces and money reconcile.
 
     Shipped pieces must cover the ordered quantity and any invoice

@@ -14,11 +14,12 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.errors import refused, unusable
 from stitchledger.records import create_record, get_record
+from stitchledger.render import Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int
 
 
-def grade_chart(session: Session, style_id: int, *, base_size: str) -> dict[str, object]:
+def grade_chart(session: Session, style_id: int, *, base_size: str) -> Payload:
     """Derive the full measurement chart from base-size grade rules.
 
     Each rule row names a size and its signed step count from the base is
@@ -36,10 +37,10 @@ def grade_chart(session: Session, style_id: int, *, base_size: str) -> dict[str,
     )
     if not rows:
         raise refused("no_grade_rules", f"style {style['code']} has no grade rules")
-    by_measurement: dict[str, list[dict[str, object]]] = {}
+    by_measurement: dict[str, list[Payload]] = {}
     for row in rows:
         by_measurement.setdefault(str(row["measurement"]), []).append(row)
-    chart: list[dict[str, object]] = []
+    chart: list[Payload] = []
     drifted = 0
     for measurement, rules in sorted(by_measurement.items()):
         sizes = [str(rule["size"]) for rule in rules]
@@ -120,7 +121,7 @@ def parse_ratio_spec(spec: str) -> list[tuple[str, int]]:
 
 def allocate_matrix(
     session: Session, po_id: int, *, colour: str, ratio_spec: str, actor: str, replace: bool = False
-) -> dict[str, object]:
+) -> Payload:
     """Create po-lines for one colour from a size ratio, summing exactly.
 
     Refuses when lines for the colour already exist unless ``replace``
@@ -182,7 +183,7 @@ def allocate_matrix(
 
 def consumption_by_size(
     session: Session, style_id: int, *, base_size: str, base_consumption: object
-) -> dict[str, object]:
+) -> Payload:
     """Scale fabric consumption per size from chest grade steps.
 
     Consumption grows with the graded chest measurement relative to the

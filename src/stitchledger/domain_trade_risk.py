@@ -14,6 +14,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 
 from stitchledger import validate as v
+from stitchledger.render import Payload
 from stitchledger.store import Session, row_int
 
 
@@ -22,9 +23,7 @@ def _horizon(as_of: date, horizon_days: int) -> date:
     return as_of + timedelta(days=days)
 
 
-def lc_exposure_board(
-    session: Session, *, as_of: date, horizon_days: int = 30
-) -> dict[str, object]:
+def lc_exposure_board(session: Session, *, as_of: date, horizon_days: int = 30) -> Payload:
     """LC scheduled, overdue and unscheduled value per open order.
 
     An order shipping inside the horizon whose milestone shares do
@@ -64,7 +63,7 @@ def lc_exposure_board(
         " ORDER BY po.ship_date, po.code",
         (day, day, horizon.isoformat()),
     )
-    enriched: list[dict[str, object]] = []
+    enriched: list[Payload] = []
     for row in rows:
         value = row_int(row, "po_value_cents")
         scheduled = row_int(row, "scheduled_cents")
@@ -128,9 +127,7 @@ def lc_exposure_board(
     }
 
 
-def certificate_risk_board(
-    session: Session, *, as_of: date, horizon_days: int = 90
-) -> dict[str, object]:
+def certificate_risk_board(session: Session, *, as_of: date, horizon_days: int = 90) -> Payload:
     """Certificates expired or expiring inside the horizon, by kind.
 
     Expiry derives from the expiry date: a certificate still marked
@@ -153,7 +150,7 @@ def certificate_risk_board(
         " FROM certificates GROUP BY kind ORDER BY kind",
         (day, day, horizon.isoformat(), horizon.isoformat()),
     )
-    enriched: list[dict[str, object]] = []
+    enriched: list[Payload] = []
     for row in rows:
         if row_int(row, "expired"):
             state = "expired_present"
@@ -182,7 +179,7 @@ def certificate_risk_board(
         " ORDER BY expiry_date, code",
         (horizon.isoformat(),),
     )
-    at_risk: list[dict[str, object]] = []
+    at_risk: list[Payload] = []
     for row in at_risk_rows:
         expiry = v.parse_date(row["expiry_date"], "expiry_date")
         at_risk.append(
@@ -218,9 +215,7 @@ def certificate_risk_board(
     }
 
 
-def freight_quote_board(
-    session: Session, *, as_of: date, horizon_days: int = 14
-) -> dict[str, object]:
+def freight_quote_board(session: Session, *, as_of: date, horizon_days: int = 14) -> Payload:
     """Freight quote freshness and rate spread by lane.
 
     A quote still marked active whose validity has passed is stale
@@ -250,7 +245,7 @@ def freight_quote_board(
         " ORDER BY origin, destination, method",
         (day, day, horizon.isoformat(), day, day, day),
     )
-    enriched: list[dict[str, object]] = []
+    enriched: list[Payload] = []
     for row in rows:
         if row_int(row, "stale"):
             state = "stale_present"

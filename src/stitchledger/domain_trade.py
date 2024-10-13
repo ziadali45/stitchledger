@@ -15,6 +15,7 @@ from decimal import ROUND_HALF_EVEN, Decimal
 from stitchledger import validate as v
 from stitchledger.errors import refused
 from stitchledger.records import create_record, get_record, resolve_ref
+from stitchledger.render import Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
@@ -23,7 +24,7 @@ def po_value_cents(po: dict[str, object]) -> int:
     return row_int(po, "quantity") * row_int(po, "unit_price_cents")
 
 
-def _milestone_rows(session: Session, po_id: int) -> list[dict[str, object]]:
+def _milestone_rows(session: Session, po_id: int) -> list[Payload]:
     return session.fetchall(
         "SELECT id, code, name, pct_bp, amount_cents, due_date, status FROM lc_milestones"
         " WHERE po_id = ? ORDER BY due_date, id",
@@ -31,9 +32,7 @@ def _milestone_rows(session: Session, po_id: int) -> list[dict[str, object]]:
     )
 
 
-def create_lc_milestone(
-    session: Session, raw: dict[str, object], *, actor: str
-) -> dict[str, object]:
+def create_lc_milestone(session: Session, raw: dict[str, object], *, actor: str) -> Payload:
     """Create one milestone with amount derived from PO value and share."""
     with session.transaction():
         po_id = resolve_ref(session, "purchase_orders", raw.get("po_id"), "po_id")
@@ -69,7 +68,7 @@ def create_lc_milestone(
         return record
 
 
-def lc_schedule(session: Session, po_id: int, *, as_of: date) -> dict[str, object]:
+def lc_schedule(session: Session, po_id: int, *, as_of: date) -> Payload:
     """Milestone schedule with due/overdue derivation as of a date."""
     po = get_record(session, entity("purchase-order"), po_id)
     rows = _milestone_rows(session, po_id)
@@ -98,9 +97,7 @@ def lc_schedule(session: Session, po_id: int, *, as_of: date) -> dict[str, objec
     }
 
 
-def move_lc_milestone(
-    session: Session, key: object, *, to_status: str, actor: str
-) -> dict[str, object]:
+def move_lc_milestone(session: Session, key: object, *, to_status: str, actor: str) -> Payload:
     """Claim or pay a milestone through its guarded transitions."""
     allowed = {"claimed": {"due", "overdue"}, "paid": {"claimed"}}
     if to_status not in allowed:
@@ -122,7 +119,7 @@ def move_lc_milestone(
         return get_record(session, entity("lc-milestone"), row_int(milestone, "id"))
 
 
-def cost_variance(session: Session, po_id: int) -> dict[str, object]:
+def cost_variance(session: Session, po_id: int) -> Payload:
     """Actual cost by category versus target cost and order value."""
     po = get_record(session, entity("purchase-order"), po_id)
     style = get_record(session, entity("style"), row_int(po, "style_id"))
@@ -160,7 +157,7 @@ def cost_variance(session: Session, po_id: int) -> dict[str, object]:
     }
 
 
-def buyer_scorecard(session: Session, buyer_id: int, *, as_of: date) -> dict[str, object]:
+def buyer_scorecard(session: Session, buyer_id: int, *, as_of: date) -> Payload:
     """Orders, shipment punctuality, payment behaviour and findings."""
     buyer = get_record(session, entity("buyer"), buyer_id)
     orders = session.fetchall(

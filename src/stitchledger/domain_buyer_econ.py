@@ -27,6 +27,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.records import get_record
+from stitchledger.render import Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, require_row, row_int
 
@@ -50,7 +51,7 @@ def _band(score: Decimal) -> str:
     return "low"
 
 
-def buyer_risk_board(session: Session, *, as_of: date) -> dict[str, object]:
+def buyer_risk_board(session: Session, *, as_of: date) -> Payload:
     """Composite buyer risk scores, worst first, components stated."""
     rows = session.fetchall(
         "SELECT b.code AS buyer, b.status,"
@@ -77,7 +78,7 @@ def buyer_risk_board(session: Session, *, as_of: date) -> dict[str, object]:
         {"as_of": as_of.isoformat()},
     )
     factory_open = sum(row_int(row, "open_value_cents") for row in rows)
-    scored: list[dict[str, object]] = []
+    scored: list[Payload] = []
     for row in rows:
         invoiced = row_int(row, "invoiced_cents")
         outstanding = invoiced - row_int(row, "paid_cents")
@@ -140,7 +141,7 @@ def _bucket(days_overdue: int) -> str:
     return "over_90"
 
 
-def buyer_payment_profile(session: Session, buyer_id: int, *, as_of: date) -> dict[str, object]:
+def buyer_payment_profile(session: Session, buyer_id: int, *, as_of: date) -> Payload:
     """Invoice ageing, weighted days overdue and penalty recovery."""
     buyer = get_record(session, entity("buyer"), buyer_id)
     invoices = session.fetchall(
@@ -234,7 +235,7 @@ def credit_headroom(
     as_of: date,
     credit_limit_cents: int,
     proposed_order_cents: int = 0,
-) -> dict[str, object]:
+) -> Payload:
     """Exposure against a stated credit limit, with a proposed order."""
     limit = v.positive_int(credit_limit_cents, "credit_limit_cents")
     proposed = v.nonnegative_int(proposed_order_cents, "proposed_order_cents")

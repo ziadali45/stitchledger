@@ -15,6 +15,7 @@ from datetime import date
 
 from stitchledger import validate as v
 from stitchledger.records import get_record
+from stitchledger.render import Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
@@ -22,7 +23,7 @@ INSPECTION_KINDS = ("inline", "endline", "final", "fabric", "pre_shipment")
 AGE_BUCKETS = ((7, "0_7_days"), (14, "8_14_days"), (30, "15_30_days"))
 
 
-def rework_summary(session: Session, *, as_of: date) -> dict[str, object]:
+def rework_summary(session: Session, *, as_of: date) -> Payload:
     """Open rework aged into buckets, with scrap share of closed work."""
     rows = session.fetchall(
         "SELECT status, COUNT(*) AS orders, COALESCE(SUM(quantity), 0) AS pieces"
@@ -41,7 +42,7 @@ def rework_summary(session: Session, *, as_of: date) -> dict[str, object]:
     }
     buckets["over_30_days"] = {"orders": 0, "pieces": 0}
     aged_pieces = 0
-    oldest: list[dict[str, object]] = []
+    oldest: list[Payload] = []
     for row in open_rows:
         opened = v.parse_date(row["opened_date"], "opened_date")
         age = max((as_of - opened).days, 0)
@@ -76,7 +77,7 @@ def rework_summary(session: Session, *, as_of: date) -> dict[str, object]:
     }
 
 
-def first_pass(session: Session, *, kind: object = "") -> dict[str, object]:
+def first_pass(session: Session, *, kind: object = "") -> Payload:
     """Accepted-lot yield and defect rate per closed inspection kind."""
     kind_text = v.optional_text(kind, "kind", max_len=30)
     if kind_text:
@@ -91,7 +92,7 @@ def first_pass(session: Session, *, kind: object = "") -> dict[str, object]:
         " AND (? = '' OR kind = ?) GROUP BY kind ORDER BY kind",
         (kind_text, kind_text),
     )
-    by_kind: list[dict[str, object]] = []
+    by_kind: list[Payload] = []
     lots = accepted = sampled = defects = 0
     for row in rows:
         row_lots = row_int(row, "lots")
@@ -127,7 +128,7 @@ def first_pass(session: Session, *, kind: object = "") -> dict[str, object]:
     }
 
 
-def defect_profile(session: Session, po_id: int) -> dict[str, object]:
+def defect_profile(session: Session, po_id: int) -> Payload:
     """One order's defects by category/severity with top defect codes."""
     po = get_record(session, entity("purchase-order"), po_id)
     rows = session.fetchall(

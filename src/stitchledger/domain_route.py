@@ -15,6 +15,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.records import get_record
+from stitchledger.render import Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
@@ -49,7 +50,7 @@ def _process_totals(session: Session, po_id: int) -> dict[str, dict[str, int]]:
     return totals
 
 
-def finishing_route(session: Session, po_id: int) -> dict[str, object]:
+def finishing_route(session: Session, po_id: int) -> Payload:
     """Route conformance: done quantities must not rise along the route."""
     po = get_record(session, entity("purchase-order"), po_id)
     style = session.fetchone(
@@ -59,8 +60,8 @@ def finishing_route(session: Session, po_id: int) -> dict[str, object]:
     route = ROUTES.get(category, ("wash", "iron", "fold", "tag", "pack"))
     quantity = row_int(po, "quantity")
     totals = _process_totals(session, po_id)
-    steps: list[dict[str, object]] = []
-    violations: list[dict[str, object]] = []
+    steps: list[Payload] = []
+    violations: list[Payload] = []
     previous_process = ""
     previous_done: int | None = None
     for process in route:
@@ -112,11 +113,11 @@ def finishing_route(session: Session, po_id: int) -> dict[str, object]:
     }
 
 
-def finishing_rework(session: Session, po_id: int) -> dict[str, object]:
+def finishing_rework(session: Session, po_id: int) -> Payload:
     """Share of finishing work looping back, per process and overall."""
     po = get_record(session, entity("purchase-order"), po_id)
     totals = _process_totals(session, po_id)
-    rows: list[dict[str, object]] = []
+    rows: list[Payload] = []
     total_work = total_rework = total_defects = 0
     for process in sorted(totals):
         entry = totals[process]

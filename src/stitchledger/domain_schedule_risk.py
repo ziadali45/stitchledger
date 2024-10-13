@@ -14,10 +14,11 @@ from datetime import date
 from decimal import Decimal
 
 from stitchledger import validate as v
+from stitchledger.render import Payload
 from stitchledger.store import Session, row_int
 
 
-def tna_slippage_board(session: Session, *, as_of: date) -> dict[str, object]:
+def tna_slippage_board(session: Session, *, as_of: date) -> Payload:
     """TNA task slippage by owner, with overdue and blocked tasks named.
 
     Completion excludes waived tasks from the denominator. A done
@@ -49,7 +50,7 @@ def tna_slippage_board(session: Session, *, as_of: date) -> dict[str, object]:
         " GROUP BY owner ORDER BY overdue DESC, blocked DESC, owner",
         (day, day, day),
     )
-    enriched: list[dict[str, object]] = []
+    enriched: list[Payload] = []
     for row in rows:
         tasks = row_int(row, "tasks")
         done = row_int(row, "done")
@@ -93,7 +94,7 @@ def tna_slippage_board(session: Session, *, as_of: date) -> dict[str, object]:
         " ORDER BY t.planned_date, po.code, t.name",
         (day,),
     )
-    at_risk: list[dict[str, object]] = []
+    at_risk: list[Payload] = []
     for row in at_risk_rows:
         planned = v.parse_date(row["planned_date"], "planned_date")
         at_risk.append(
@@ -133,9 +134,7 @@ def tna_slippage_board(session: Session, *, as_of: date) -> dict[str, object]:
     }
 
 
-def amendment_queue_board(
-    session: Session, *, as_of: date, stale_days: int = 7
-) -> dict[str, object]:
+def amendment_queue_board(session: Session, *, as_of: date, stale_days: int = 7) -> Payload:
     """Open buyer amendments by age and value impact.
 
     A proposed amendment older than the stale threshold is a buyer
@@ -157,7 +156,7 @@ def amendment_queue_board(
         " ORDER BY a.created_at, a.code",
         (),
     )
-    enriched: list[dict[str, object]] = []
+    enriched: list[Payload] = []
     for row in rows:
         created = v.parse_date(row["created_day"], "created_at")
         age_days = max((as_of - created).days, 0)
@@ -227,9 +226,7 @@ def amendment_queue_board(
     }
 
 
-def booking_cutoff_board(
-    session: Session, *, as_of: date, horizon_days: int = 14
-) -> dict[str, object]:
+def booking_cutoff_board(session: Session, *, as_of: date, horizon_days: int = 14) -> Payload:
     """Active bookings against cutoff, ship date and packed quantity.
 
     A booked or confirmed booking past cutoff has missed its vessel
@@ -248,7 +245,7 @@ def booking_cutoff_board(
         " ORDER BY bk.cutoff_date, bk.code",
         (),
     )
-    enriched: list[dict[str, object]] = []
+    enriched: list[Payload] = []
     for row in rows:
         cutoff = v.parse_date(row["cutoff_date"], "cutoff_date")
         etd = v.parse_date(row["etd"], "etd")

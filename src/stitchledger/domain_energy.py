@@ -16,11 +16,12 @@ from stitchledger import validate as v
 from stitchledger.domain_incentives import validate_period
 from stitchledger.errors import refused
 from stitchledger.records import create_record, get_record
+from stitchledger.render import Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, require_row, row_int
 
 
-def record_reading(session: Session, raw: dict[str, object], *, actor: str) -> dict[str, object]:
+def record_reading(session: Session, raw: dict[str, object], *, actor: str) -> Payload:
     """Record a meter reading, deriving consumption and cost.
 
     Readings must arrive in date order per meter: back-dating would
@@ -73,7 +74,7 @@ def record_reading(session: Session, raw: dict[str, object], *, actor: str) -> d
     return {**created, "meter_code": meter["code"], "unit": meter["unit"], "verdict": verdict}
 
 
-def energy_board(session: Session, *, period: str) -> dict[str, object]:
+def energy_board(session: Session, *, period: str) -> Payload:
     """Consumption and cost by utility kind for one month.
 
     Cost per produced piece joins the meter ledger to production
@@ -120,7 +121,7 @@ def energy_board(session: Session, *, period: str) -> dict[str, object]:
     }
 
 
-def meter_history(session: Session, meter_id: int) -> dict[str, object]:
+def meter_history(session: Session, meter_id: int) -> Payload:
     """Reading history and lifetime consumption for one meter."""
     meter = get_record(session, entity("utility-meter"), meter_id)
     rows = session.fetchall(

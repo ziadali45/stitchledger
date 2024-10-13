@@ -15,6 +15,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.records import get_record
+from stitchledger.render import Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
@@ -28,7 +29,7 @@ STAGE_FACTORS: dict[str, Decimal] = {
 }
 
 
-def wip_value(session: Session, po_id: int) -> dict[str, object]:
+def wip_value(session: Session, po_id: int) -> Payload:
     """Bundle pieces and earned value by stage for one order."""
     po = get_record(session, entity("purchase-order"), po_id)
     unit_price = row_int(po, "unit_price_cents")
@@ -76,7 +77,7 @@ def wip_value(session: Session, po_id: int) -> dict[str, object]:
     }
 
 
-def wip_board(session: Session, *, limit: int = 50) -> dict[str, object]:
+def wip_board(session: Session, *, limit: int = 50) -> Payload:
     """Open orders with bundle pieces pivoted by stage."""
     cap = v.require_range(v.parse_int(limit, "limit"), "limit", 1, 500)
     orders = session.fetchall(
@@ -97,7 +98,7 @@ def wip_board(session: Session, *, limit: int = 50) -> dict[str, object]:
         pieces_by_order.setdefault(row_int(row, "po_id"), {})[str(row["stage"])] = row_int(
             row, "pieces"
         )
-    board: list[dict[str, object]] = []
+    board: list[Payload] = []
     for order in orders:
         stages = pieces_by_order.get(row_int(order, "id"), {})
         bundled = sum(stages.values())

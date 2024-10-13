@@ -17,11 +17,12 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.records import get_record
+from stitchledger.render import Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
 
-def shipment_documents(session: Session, shipment_id: int) -> dict[str, object]:
+def shipment_documents(session: Session, shipment_id: int) -> Payload:
     """Document completeness for one shipment, missing pieces named."""
     shipment = get_record(session, entity("shipment"), shipment_id)
     po_id = row_int(shipment, "po_id")
@@ -94,7 +95,7 @@ def shipment_documents(session: Session, shipment_id: int) -> dict[str, object]:
     }
 
 
-def buyer_concentration(session: Session) -> dict[str, object]:
+def buyer_concentration(session: Session) -> Payload:
     """Open order value share by buyer with a Herfindahl index."""
     rows = session.fetchall(
         "SELECT b.code AS buyer, COUNT(*) AS orders,"
@@ -104,7 +105,7 @@ def buyer_concentration(session: Session) -> dict[str, object]:
         " GROUP BY b.code ORDER BY value_cents DESC, b.code"
     )
     total = sum(row_int(row, "value_cents") for row in rows)
-    out: list[dict[str, object]] = []
+    out: list[Payload] = []
     herfindahl = Decimal(0)
     for row in rows:
         value = row_int(row, "value_cents")

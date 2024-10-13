@@ -16,12 +16,13 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.domain_incentives import validate_period
+from stitchledger.render import Payload
 from stitchledger.store import Session, row_decimal, row_int
 
 PEAK_RATIO_THRESHOLD = Decimal(2)
 
 
-def peak_demand_board(session: Session, *, period: str) -> dict[str, object]:
+def peak_demand_board(session: Session, *, period: str) -> Payload:
     """Largest reading interval per meter against its period average."""
     period = validate_period(period)
     rows = session.fetchall(
@@ -35,7 +36,7 @@ def peak_demand_board(session: Session, *, period: str) -> dict[str, object]:
         " GROUP BY m.id ORDER BY m.code",
         (period,),
     )
-    enriched: list[dict[str, object]] = []
+    enriched: list[Payload] = []
     spikes: list[str] = []
     for row in rows:
         readings = row_int(row, "readings")
@@ -81,7 +82,7 @@ def peak_demand_board(session: Session, *, period: str) -> dict[str, object]:
     }
 
 
-def wash_process_board(session: Session) -> dict[str, object]:
+def wash_process_board(session: Session) -> Payload:
     """Liquor, chemical and shrinkage load per wash recipe.
 
     Liquor litres are garment kilograms times the recipe liquor
@@ -103,7 +104,7 @@ def wash_process_board(session: Session) -> dict[str, object]:
         " GROUP BY wr.id ORDER BY wr.code",
         (),
     )
-    enriched: list[dict[str, object]] = []
+    enriched: list[Payload] = []
     over_target: list[str] = []
     total_liquor = Decimal(0)
     total_chemical = Decimal(0)
@@ -159,9 +160,7 @@ def wash_process_board(session: Session) -> dict[str, object]:
     }
 
 
-def meter_freshness_board(
-    session: Session, *, as_of: date, stale_days: int = 35
-) -> dict[str, object]:
+def meter_freshness_board(session: Session, *, as_of: date, stale_days: int = 35) -> Payload:
     """Active meters by days since last reading; never-read is stale."""
     threshold = v.require_range(stale_days, "stale_days", 7, 365)
     rows = session.fetchall(
@@ -172,7 +171,7 @@ def meter_freshness_board(
         " WHERE m.status = 'active' GROUP BY m.id ORDER BY m.code",
         (),
     )
-    enriched: list[dict[str, object]] = []
+    enriched: list[Payload] = []
     stale: list[str] = []
     for row in rows:
         last = row["last_reading"]

@@ -18,6 +18,7 @@ from stitchledger import validate as v
 from stitchledger.dates import require_order
 from stitchledger.errors import refused
 from stitchledger.records import get_record
+from stitchledger.render import Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
@@ -31,7 +32,7 @@ def line_output(
     from_date: object,
     to_date: object,
     defect_limit_bp: int = 500,
-) -> dict[str, object]:
+) -> Payload:
     """Daily produced/defects for one line over a bounded date range."""
     line = get_record(session, entity("sewing-line"), line_id)
     start = v.parse_date(from_date, "from_date")
@@ -47,7 +48,7 @@ def line_output(
         " GROUP BY entry_date ORDER BY entry_date",
         (line_id, start.isoformat(), end.isoformat()),
     )
-    days: list[dict[str, object]] = []
+    days: list[Payload] = []
     produced_total = defects_total = operator_days = 0
     best_day: str | None = None
     worst_day: str | None = None
@@ -101,7 +102,7 @@ def line_output(
     }
 
 
-def operator_roster(session: Session, line_id: int) -> dict[str, object]:
+def operator_roster(session: Session, line_id: int) -> Payload:
     """Declared headcount versus active roster by grade and absence."""
     line = get_record(session, entity("sewing-line"), line_id)
     rows = session.fetchall(
@@ -151,7 +152,7 @@ def operator_roster(session: Session, line_id: int) -> dict[str, object]:
     }
 
 
-def cover_plan(session: Session, line_id: int, *, absent: int) -> dict[str, object]:
+def cover_plan(session: Session, line_id: int, *, absent: int) -> Payload:
     """Overtime needed to hold output when operators are absent."""
     line = get_record(session, entity("sewing-line"), line_id)
     operators = row_int(line, "operators")

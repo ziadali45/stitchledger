@@ -15,6 +15,7 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.errors import refused
 from stitchledger.records import get_record
+from stitchledger.render import Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, require_row, row_int
 
@@ -29,7 +30,7 @@ def complete_job(
     downtime_minutes: int,
     cost: str,
     actor: str,
-) -> dict[str, object]:
+) -> Payload:
     """Complete a scheduled or in-progress job with downtime and cost."""
     day = v.parse_date(completed_date, "completed_date")
     downtime = v.require_range(
@@ -67,7 +68,7 @@ def complete_job(
     return {**done, "machine_code": machine["code"], "verdict": "done"}
 
 
-def _machine_rows(session: Session) -> list[dict[str, object]]:
+def _machine_rows(session: Session) -> list[Payload]:
     rows = session.fetchall(
         "SELECT m.code, m.name, m.kind, m.installed_date,"
         " COUNT(j.id) AS jobs_done,"
@@ -87,10 +88,10 @@ def _machine_rows(session: Session) -> list[dict[str, object]]:
     return [dict(row) for row in rows]
 
 
-def machine_board(session: Session, *, as_of: str) -> dict[str, object]:
+def machine_board(session: Session, *, as_of: str) -> Payload:
     """Per-machine reliability and preventive-due board as of a date."""
     as_of_date = v.parse_date(as_of, "as_of")
-    board: list[dict[str, object]] = []
+    board: list[Payload] = []
     due: list[str] = []
     for row in _machine_rows(session):
         breakdowns = int(str(row["breakdowns"] or 0))
@@ -145,7 +146,7 @@ def machine_board(session: Session, *, as_of: str) -> dict[str, object]:
     }
 
 
-def machine_history(session: Session, machine_id: int) -> dict[str, object]:
+def machine_history(session: Session, machine_id: int) -> Payload:
     """Job history and lifetime totals for one machine."""
     machine = get_record(session, entity("machine"), machine_id)
     rows = session.fetchall(

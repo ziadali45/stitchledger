@@ -18,6 +18,7 @@ from stitchledger import validate as v
 from stitchledger.domain_fabric import roll_position
 from stitchledger.errors import refused
 from stitchledger.records import create_record, get_record
+from stitchledger.render import Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int
 
@@ -42,7 +43,7 @@ def test_verdict(kind: str, result: Decimal, limit: Decimal) -> str:
     return "pass" if abs(result) <= limit else "fail"
 
 
-def close_fabric_test(session: Session, key: object, *, actor: str) -> dict[str, object]:
+def close_fabric_test(session: Session, key: object, *, actor: str) -> Payload:
     """Close an open fabric test with its derived verdict, atomically."""
     with session.transaction():
         test = get_record(session, entity("fabric-test"), key)
@@ -65,7 +66,7 @@ def close_fabric_test(session: Session, key: object, *, actor: str) -> dict[str,
         return result
 
 
-def roll_test_summary(session: Session, roll_id: int) -> dict[str, object]:
+def roll_test_summary(session: Session, roll_id: int) -> Payload:
     """Latest closed verdict per test kind for one roll, plus failures."""
     roll = get_record(session, entity("fabric-roll"), roll_id)
     rows = session.fetchall(
@@ -93,7 +94,7 @@ def shade_allocation(
     colour: str,
     required_m: object,
     allow_mixed_shade: bool = False,
-) -> dict[str, object]:
+) -> Payload:
     """Plan roll coverage for a fabric requirement, shade lot by lot.
 
     Rolls are considered only when inspected/reserved with free metres.
@@ -123,8 +124,8 @@ def shade_allocation(
     lot_free = {lot: sum((r.free_m for r in rs), Decimal(0)) for lot, rs in lots.items()}
     total_free = sum(lot_free.values(), Decimal(0))
 
-    def plan_from(candidates: list[_Candidate]) -> list[dict[str, object]]:
-        plan: list[dict[str, object]] = []
+    def plan_from(candidates: list[_Candidate]) -> list[Payload]:
+        plan: list[Payload] = []
         remaining = required
         for candidate in candidates:
             if remaining <= 0:
@@ -180,7 +181,7 @@ def shade_allocation(
 
 def return_remnant(
     session: Session, roll_key: object, *, code: str, metres: object, actor: str
-) -> dict[str, object]:
+) -> Payload:
     """Return cut remnants to stock against their source roll.
 
     Remnants only come from rolls that reached cutting (issued/reserved/
@@ -226,7 +227,7 @@ def return_remnant(
         )
 
 
-def remnant_stock(session: Session, *, colour: str | None = "") -> dict[str, object]:
+def remnant_stock(session: Session, *, colour: str | None = "") -> Payload:
     """Available remnant metres by colour and shade lot."""
     colour = colour or ""
     rows = session.fetchall(
@@ -239,7 +240,7 @@ def remnant_stock(session: Session, *, colour: str | None = "") -> dict[str, obj
         key = (str(row["colour"]), str(row["shade_lot"]))
         pieces, metres = grouped.get(key, (0, Decimal(0)))
         grouped[key] = (pieces + 1, metres + row_decimal(row, "metres"))
-    result: list[dict[str, object]] = [
+    result: list[Payload] = [
         {"colour": colour, "shade_lot": lot, "pieces": pieces, "metres": str(metres)}
         for (colour, lot), (pieces, metres) in grouped.items()
     ]
@@ -247,7 +248,7 @@ def remnant_stock(session: Session, *, colour: str | None = "") -> dict[str, obj
     return {"rows": result, "total_available_m": str(total)}
 
 
-def shade_risk(session: Session, *, as_of: date, required_m: object = "1236") -> dict[str, object]:
+def shade_risk(session: Session, *, as_of: date, required_m: object = "1236") -> Payload:
     """Shade lots whose free metres cannot cover a typical order lay.
 
     Continuity risk is a lot with some free fabric but less than the
@@ -273,7 +274,7 @@ def shade_risk(session: Session, *, as_of: date, required_m: object = "1236") ->
         " GROUP BY f.fabric_code, f.colour, f.shade_lot"
         " ORDER BY f.fabric_code, f.colour, f.shade_lot"
     )
-    out: list[dict[str, object]] = []
+    out: list[Payload] = []
     risks = 0
     for row in rows:
         free = (
