@@ -17,6 +17,7 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.errors import refused
 from stitchledger.records import create_record, get_record
+from stitchledger.render import Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int
 
@@ -39,7 +40,7 @@ def _batch_arithmetic(recipe: dict[str, object], weight_kg: Decimal) -> dict[str
     }
 
 
-def plan_wash(session: Session, raw: dict[str, object], *, actor: str) -> dict[str, object]:
+def plan_wash(session: Session, raw: dict[str, object], *, actor: str) -> Payload:
     """Plan a wash batch against an active recipe with computed inputs."""
     weight = v.decimal_range(raw.get("garment_weight_kg"), "garment_weight_kg", "0.01", "100000")
     with session.transaction():
@@ -63,7 +64,7 @@ def plan_wash(session: Session, raw: dict[str, object], *, actor: str) -> dict[s
 
 def complete_wash(
     session: Session, batch_id: int, *, shrinkage_bp: int, completed_date: str, actor: str
-) -> dict[str, object]:
+) -> Payload:
     """Complete a running batch with measured shrinkage verdict."""
     measured = v.bp_range(shrinkage_bp, "shrinkage_bp")
     day = v.parse_date(completed_date, "completed_date")
@@ -96,7 +97,7 @@ def complete_wash(
         return done
 
 
-def fail_wash(session: Session, batch_id: int, *, reason: str, actor: str) -> dict[str, object]:
+def fail_wash(session: Session, batch_id: int, *, reason: str, actor: str) -> Payload:
     """Fail a planned/running batch with a recorded reason."""
     text = v.require_text(reason, "reason")
     with session.transaction():
@@ -124,7 +125,7 @@ def recipe_cost(
     chemical_cents_per_kg: int,
     water_cents_per_1000l: int,
     energy_cents_per_kwh: int,
-) -> dict[str, object]:
+) -> Payload:
     """Price one wash batch: chemical, water and heating energy."""
     pieces = v.positive_int(quantity, "quantity")
     weight = v.decimal_range(garment_weight_kg, "garment_weight_kg", "0.01", "100000")
@@ -151,7 +152,7 @@ def recipe_cost(
     }
 
 
-def wash_board(session: Session) -> dict[str, object]:
+def wash_board(session: Session) -> Payload:
     """Wash load by process with pass rate on completed batches."""
     rows = session.fetchall(
         "SELECT r.process,"
@@ -163,7 +164,7 @@ def wash_board(session: Session) -> dict[str, object]:
         " FROM wash_batches b JOIN wash_recipes r ON r.id = b.recipe_id"
         " GROUP BY r.process ORDER BY r.process"
     )
-    board: list[dict[str, object]] = []
+    board: list[Payload] = []
     for row in rows:
         done = row_int(row, "done_batches")
         passed = row_int(row, "passed")
@@ -187,7 +188,7 @@ def wash_board(session: Session) -> dict[str, object]:
     }
 
 
-def shrinkage_trend(session: Session) -> dict[str, object]:
+def shrinkage_trend(session: Session) -> Payload:
     """Measured shrinkage against target by recipe on completed batches."""
     rows = session.fetchall(
         "SELECT r.code AS recipe_code, r.process, r.target_shrinkage_bp,"
@@ -197,7 +198,7 @@ def shrinkage_trend(session: Session) -> dict[str, object]:
         " FROM wash_batches b JOIN wash_recipes r ON r.id = b.recipe_id"
         " WHERE b.status = 'done' GROUP BY r.id ORDER BY r.code"
     )
-    trend: list[dict[str, object]] = []
+    trend: list[Payload] = []
     for row in rows:
         avg = int(Decimal(str(row["avg_shrinkage_bp"] or 0)))
         deviation = abs(avg - row_int(row, "target_shrinkage_bp"))

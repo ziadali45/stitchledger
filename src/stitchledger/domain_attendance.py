@@ -15,13 +15,14 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.domain_incentives import validate_period
 from stitchledger.records import get_record
+from stitchledger.render import Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, require_row, row_int
 
 TRAINING_GAIN_BP_PER_SESSION = 500
 
 
-def attendance_impact(session: Session, line_id: int, *, period: str) -> dict[str, object]:
+def attendance_impact(session: Session, line_id: int, *, period: str) -> Payload:
     """Absenteeism and estimated lost pieces for a line in one month.
 
     Lost pieces apply the demonstrated pieces-per-operator-hour to the
@@ -63,7 +64,7 @@ def attendance_impact(session: Session, line_id: int, *, period: str) -> dict[st
     }
 
 
-def skill_matrix(session: Session) -> dict[str, object]:
+def skill_matrix(session: Session) -> Payload:
     """Active operators by line and skill grade with single-cover risk."""
     rows = session.fetchall(
         "SELECT l.code AS line_code, o.skill_grade, COUNT(*) AS operators,"
@@ -72,8 +73,8 @@ def skill_matrix(session: Session) -> dict[str, object]:
         " WHERE o.status = 'active' AND l.status = 'active'"
         " GROUP BY l.code, o.skill_grade ORDER BY l.code, o.skill_grade"
     )
-    matrix: list[dict[str, object]] = []
-    single_cover: list[dict[str, object]] = []
+    matrix: list[Payload] = []
+    single_cover: list[Payload] = []
     for row in rows:
         entry = {
             "line_code": row["line_code"],
@@ -92,7 +93,7 @@ def skill_matrix(session: Session) -> dict[str, object]:
     }
 
 
-def training_plan(session: Session, *, target_efficiency_bp: int) -> dict[str, object]:
+def training_plan(session: Session, *, target_efficiency_bp: int) -> Payload:
     """Operators below a target efficiency with sessions to close the gap."""
     target = v.bp_range(target_efficiency_bp, "target_efficiency_bp")
     rows = session.fetchall(
@@ -103,7 +104,7 @@ def training_plan(session: Session, *, target_efficiency_bp: int) -> dict[str, o
         " ORDER BY o.efficiency_bp, l.code, o.operator_code",
         (target,),
     )
-    plan: list[dict[str, object]] = []
+    plan: list[Payload] = []
     for row in rows:
         gap = target - row_int(row, "efficiency_bp")
         sessions = -(-gap // TRAINING_GAIN_BP_PER_SESSION)

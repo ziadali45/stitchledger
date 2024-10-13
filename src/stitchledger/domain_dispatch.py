@@ -21,6 +21,7 @@ from decimal import ROUND_CEILING, Decimal
 from stitchledger import validate as v
 from stitchledger.dates import add_business_days, business_days_between
 from stitchledger.errors import refused
+from stitchledger.render import Payload
 from stitchledger.store import Session, row_decimal, row_int
 
 DISPATCH_RULES = ("critical_ratio", "earliest_ship", "shortest_work", "largest_work")
@@ -106,9 +107,7 @@ def _ratio_text(ratio: Decimal | None) -> str | None:
     return None if ratio is None else str(v.quantize(ratio, "0.001"))
 
 
-def dispatch_board(
-    session: Session, *, as_of: date, efficiency_bp: int = 8000
-) -> dict[str, object]:
+def dispatch_board(session: Session, *, as_of: date, efficiency_bp: int = 8000) -> Payload:
     """Open orders ranked by critical ratio, most urgent first.
 
     Orders with no remaining work are reported separately as finished
@@ -125,7 +124,7 @@ def dispatch_board(
         else:
             ranked.append((ratio, order))
     ranked.sort(key=lambda pair: (pair[0], pair[1].ship_date, pair[1].po))
-    rows: list[dict[str, object]] = []
+    rows: list[Payload] = []
     expedite: list[str] = []
     for ratio, order in ranked:
         state = "expedite" if ratio < 1 else "tight" if ratio < Decimal("1.5") else "feasible"
@@ -180,7 +179,7 @@ def _rule_key(
 
 def dispatch_sequence(
     session: Session, *, as_of: date, rule: str = "critical_ratio", efficiency_bp: int = 8000
-) -> dict[str, object]:
+) -> Payload:
     """Simulate pooled capacity running open work in dispatch order.
 
     Each order occupies the pooled capacity for its remaining minutes;
@@ -192,7 +191,7 @@ def dispatch_sequence(
     daily_capacity, line_count = _daily_capacity(session, efficiency_bp)
     pending = [order for order in _open_work(session) if order.remaining_minutes > 0]
     pending.sort(key=_rule_key(chosen, as_of, daily_capacity))
-    rows: list[dict[str, object]] = []
+    rows: list[Payload] = []
     cumulative = Decimal(0)
     late: list[str] = []
     total_tardiness = 0
@@ -235,7 +234,7 @@ def dispatch_sequence(
 
 def expedite_plan(
     session: Session, *, as_of: date, efficiency_bp: int = 8000, overtime_bp: int = 0
-) -> dict[str, object]:
+) -> Payload:
     """Capacity uplift each expedite order needs to still ship on time.
 
     For an order whose critical ratio is below one, the shortfall is
@@ -248,7 +247,7 @@ def expedite_plan(
     """
     daily_capacity, line_count = _daily_capacity(session, efficiency_bp)
     overtime = v.bp_range(overtime_bp, "overtime_bp")
-    rows: list[dict[str, object]] = []
+    rows: list[Payload] = []
     worst_uplift: Decimal | None = None
     overdue: list[str] = []
     for order in _open_work(session):

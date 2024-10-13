@@ -8,12 +8,13 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.errors import refused, unusable
 from stitchledger.records import get_record
+from stitchledger.render import Payload
 from stitchledger.specs import entity
 from stitchledger.specs_ops import STAGES
 from stitchledger.store import Session, row_decimal, row_int, row_text
 
 
-def move_bundle(session: Session, key: object, *, to_stage: str, actor: str) -> dict[str, object]:
+def move_bundle(session: Session, key: object, *, to_stage: str, actor: str) -> Payload:
     """Advance a bundle exactly one stage; skipping stages is refused."""
     v.require_choice(to_stage, "to_stage", STAGES)
     with session.transaction():
@@ -42,7 +43,7 @@ def move_bundle(session: Session, key: object, *, to_stage: str, actor: str) -> 
         return get_record(session, entity("bundle"), row_int(bundle, "id"))
 
 
-def wip_by_stage(session: Session) -> dict[str, object]:
+def wip_by_stage(session: Session) -> Payload:
     rows = session.fetchall(
         "SELECT stage, COUNT(*) AS bundles, COALESCE(SUM(quantity), 0) AS pieces"
         " FROM bundles WHERE status IN ('open', 'rework', 'complete')"
@@ -60,7 +61,7 @@ def wip_by_stage(session: Session) -> dict[str, object]:
     return {"total_pieces": sum(row_int(r, "pieces") for r in out), "rows": out}
 
 
-def line_efficiency(session: Session, line_id: int, *, entry_date: date) -> dict[str, object]:
+def line_efficiency(session: Session, line_id: int, *, entry_date: date) -> Payload:
     """One line-day: produced, DHU and efficiency against style SMV.
 
     Earned minutes use each PO's style SMV, aggregated in SQL by style so
@@ -98,7 +99,7 @@ def line_efficiency(session: Session, line_id: int, *, entry_date: date) -> dict
     }
 
 
-def hourly_profile(session: Session, line_id: int, *, entry_date: date) -> dict[str, object]:
+def hourly_profile(session: Session, line_id: int, *, entry_date: date) -> Payload:
     rows = session.fetchall(
         "SELECT hour, SUM(produced) AS produced, SUM(defects) AS defects"
         " FROM production_entries WHERE line_id = ? AND entry_date = ?"
@@ -115,7 +116,7 @@ def hourly_profile(session: Session, line_id: int, *, entry_date: date) -> dict[
     }
 
 
-def cut_reconciliation(session: Session, po_id: int) -> dict[str, object]:
+def cut_reconciliation(session: Session, po_id: int) -> Payload:
     """Ordered vs planned vs bundled vs packed vs shipped for one PO."""
     po = get_record(session, entity("purchase-order"), po_id)
     row = session.fetchone(

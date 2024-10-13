@@ -16,6 +16,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.records import get_record
+from stitchledger.render import Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, require_row, row_int
 
@@ -33,7 +34,7 @@ def cost_of_quality(
     rework_cents_per_piece: int,
     scrap_cents_per_piece: int,
     inspection_cents_per_lot: int,
-) -> dict[str, object]:
+) -> Payload:
     """Total quality cost at stated rates, per produced piece."""
     rates = (
         _rate(rework_cents_per_piece, "rework_cents_per_piece"),
@@ -82,7 +83,7 @@ def cost_of_quality(
     }
 
 
-def defect_cost(session: Session, *, cost_cents_per_defect: int) -> dict[str, object]:
+def defect_cost(session: Session, *, cost_cents_per_defect: int) -> Payload:
     """Defect cost by category, severity-weighted.
 
     A critical defect costs five minor ones in rework and buyer risk;
@@ -118,7 +119,7 @@ def defect_cost(session: Session, *, cost_cents_per_defect: int) -> dict[str, ob
     }
 
 
-def audit_readiness(session: Session, po_id: int) -> dict[str, object]:
+def audit_readiness(session: Session, po_id: int) -> Payload:
     """Buyer-audit readiness score for an order from live quality signals.
 
     Scoring is explicit: latest final audit accepted 40, inline/endline

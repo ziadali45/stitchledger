@@ -14,6 +14,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 from stitchledger import validate as v
+from stitchledger.render import Payload
 from stitchledger.store import Session, row_int
 
 
@@ -22,9 +23,7 @@ def _window(as_of: date, window_days: int) -> tuple[date, date]:
     return as_of - timedelta(days=days), as_of - timedelta(days=2 * days)
 
 
-def defect_trend_board(
-    session: Session, *, as_of: date, window_days: int = 90
-) -> dict[str, object]:
+def defect_trend_board(session: Session, *, as_of: date, window_days: int = 90) -> Payload:
     """Defect counts by category, current window against the prior one.
 
     A category is rising only with at least twenty current defects
@@ -64,7 +63,7 @@ def defect_trend_board(
     )
     total_current = sum(row_int(row, "current_defects") for row in rows)
     total_prior = sum(row_int(row, "prior_defects") for row in rows)
-    enriched: list[dict[str, object]] = []
+    enriched: list[Payload] = []
     for row in rows:
         current = row_int(row, "current_defects")
         prior = row_int(row, "prior_defects")
@@ -118,7 +117,7 @@ def defect_trend_board(
 
 def inspector_calibration_board(
     session: Session, *, as_of: date, window_days: int = 90, min_lots: int = 3
-) -> dict[str, object]:
+) -> Payload:
     """Inspector accept rate and defect density against the pooled rate.
 
     An inspector is flagged only with enough closed lots to judge:
@@ -145,7 +144,7 @@ def inspector_calibration_board(
     total_sampled = sum(row_int(row, "sampled") for row in rows)
     total_defects = sum(row_int(row, "defects") for row in rows)
     pooled_dph = Decimal(total_defects * 100) / total_sampled if total_sampled else Decimal(0)
-    enriched: list[dict[str, object]] = []
+    enriched: list[Payload] = []
     for row in rows:
         lots = row_int(row, "lots")
         accepted = row_int(row, "accepted")
@@ -206,7 +205,7 @@ def rework_economics_board(
     rework_cents_per_piece: int,
     scrap_cents_per_piece: int,
     daily_capacity_pieces: int = 100,
-) -> dict[str, object]:
+) -> Payload:
     """Open rework queue by defect code: cost, scrap alternative, clearance.
 
     Codes clear oldest-first at the stated daily capacity, so each
@@ -239,7 +238,7 @@ def rework_economics_board(
         " GROUP BY defect_code ORDER BY oldest_opened, defect_code",
         (),
     )
-    enriched: list[dict[str, object]] = []
+    enriched: list[Payload] = []
     cumulative = 0
     for row in rows:
         pieces = row_int(row, "pieces")

@@ -17,6 +17,7 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.errors import refused, unusable
 from stitchledger.records import create_record, get_record, resolve_ref
+from stitchledger.render import Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, require_row, row_decimal, row_int
 
@@ -30,7 +31,7 @@ def validate_period(value: object) -> str:
     return text
 
 
-def _line_period_totals(session: Session, line_id: int, period: str) -> dict[str, object]:
+def _line_period_totals(session: Session, line_id: int, period: str) -> Payload:
     """Produced/defects for a line in a month, one aggregate query."""
     row = session.fetchone(
         "SELECT COALESCE(SUM(produced), 0) AS produced,"
@@ -49,7 +50,7 @@ def _line_period_totals(session: Session, line_id: int, period: str) -> dict[str
     }
 
 
-def _operators(session: Session, line_id: int) -> list[dict[str, object]]:
+def _operators(session: Session, line_id: int) -> list[Payload]:
     return session.fetchall(
         "SELECT operator_code, name, efficiency_bp FROM line_operators"
         " WHERE line_id = ? AND status = 'active' ORDER BY operator_code",
@@ -72,9 +73,7 @@ def _payout_amount(
     return amount, "earned"
 
 
-def create_payout(
-    session: Session, raw: dict[str, object], *, actor: str = ""
-) -> dict[str, object]:
+def create_payout(session: Session, raw: dict[str, object], *, actor: str = "") -> Payload:
     """Compute one operator payout from line production in the period."""
     period = validate_period(raw.get("period"))
     with session.transaction():
@@ -130,14 +129,14 @@ def create_payout(
 
 def calculate_payouts(
     session: Session, scheme_id: int, *, line: str, period: str, actor: str
-) -> dict[str, object]:
+) -> Payload:
     """Calculate payouts for every active operator on a line, idempotently."""
     period = validate_period(period)
     with session.transaction():
         scheme = get_record(session, entity("incentive-scheme"), scheme_id)
         line_id = resolve_ref(session, "sewing_lines", line, "line")
         line_row = get_record(session, entity("sewing-line"), line_id)
-        created: list[dict[str, object]] = []
+        created: list[Payload] = []
         skipped = 0
         for operator in _operators(session, line_id):
             code = f"INC-{line_row['code']}-{period}-{operator['operator_code']}"
@@ -182,9 +181,7 @@ def calculate_payouts(
     }
 
 
-def _move_payout(
-    session: Session, payout_id: int, *, from_status: str, to_status: str
-) -> dict[str, object]:
+def _move_payout(session: Session, payout_id: int, *, from_status: str, to_status: str) -> Payload:
     with session.transaction():
         payout = get_record(session, entity("incentive-payout"), payout_id)
         if payout["status"] != from_status:
@@ -205,17 +202,17 @@ def _move_payout(
         return moved
 
 
-def approve_payout(session: Session, payout_id: int, *, actor: str) -> dict[str, object]:
+def approve_payout(session: Session, payout_id: int, *, actor: str) -> Payload:
     """Approve a calculated payout for payroll (approver only)."""
     return _move_payout(session, payout_id, from_status="calculated", to_status="approved")
 
 
-def pay_payout(session: Session, payout_id: int, *, actor: str) -> dict[str, object]:
+def pay_payout(session: Session, payout_id: int, *, actor: str) -> Payload:
     """Mark an approved payout paid."""
     return _move_payout(session, payout_id, from_status="approved", to_status="paid")
 
 
-def payout_summary(session: Session, *, period: str) -> dict[str, object]:
+def payout_summary(session: Session, *, period: str) -> Payload:
     """Payout totals by line and status for one payroll period."""
     period = validate_period(period)
     rows = session.fetchall(
@@ -249,7 +246,7 @@ def payout_summary(session: Session, *, period: str) -> dict[str, object]:
 
 def scheme_simulation(
     session: Session, scheme_id: int, *, line: str, period: str, rate_multiplier_bp: int
-) -> dict[str, object]:
+) -> Payload:
     """Project payout total at a different piece rate without persisting."""
     period = validate_period(period)
     multiplier = v.require_range(
@@ -264,7 +261,7 @@ def scheme_simulation(
     simulated["rate_cents_per_piece"] = (
         row_int(scheme, "rate_cents_per_piece") * multiplier // 10_000
     )
-    rows: list[dict[str, object]] = []
+    rows: list[Payload] = []
     for operator in operators:
         share = (
             row_int(totals, "produced") * row_int(operator, "efficiency_bp") // weight

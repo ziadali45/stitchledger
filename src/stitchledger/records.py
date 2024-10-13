@@ -12,6 +12,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.errors import duplicate, not_found, refused, unusable
+from stitchledger.render import Payload
 from stitchledger.spec_types import Entity, Field, role_can
 from stitchledger.specs import BY_TABLE
 from stitchledger.store import Session, Value, check_table, now_iso, row_decimal, row_int, row_text
@@ -188,7 +189,7 @@ def list_records(
     search: str = "",
     limit: int = 50,
     offset: int = 0,
-) -> dict[str, object]:
+) -> Payload:
     limit = v.require_range(limit, "limit", 1, 500)
     offset = v.require_range(offset, "offset", 0, 1_000_000)
     if status and entity.status_field:

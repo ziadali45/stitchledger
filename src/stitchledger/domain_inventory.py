@@ -16,6 +16,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.records import get_record
+from stitchledger.render import Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int
 
@@ -39,7 +40,7 @@ def _metres_value(metres: Decimal, price_cents: int) -> int:
     return int(v.quantize(metres * Decimal(price_cents), "1"))
 
 
-def inventory_value(session: Session) -> dict[str, object]:
+def inventory_value(session: Session) -> Payload:
     """Fabric, trim and remnant stock valued at declared cost."""
     prices = _fabric_prices(session)
     rolls = session.fetchall(
@@ -108,7 +109,7 @@ def inventory_value(session: Session) -> dict[str, object]:
     }
 
 
-def committed_value(session: Session, po_id: int) -> dict[str, object]:
+def committed_value(session: Session, po_id: int) -> Payload:
     """Fabric held or issued against one order, valued at BOM cost."""
     po = get_record(session, entity("purchase-order"), po_id)
     prices = _fabric_prices(session)

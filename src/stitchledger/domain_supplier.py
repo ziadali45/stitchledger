@@ -13,10 +13,11 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.errors import refused
+from stitchledger.render import Payload
 from stitchledger.store import Session, row_int
 
 
-def _supplier_rows(session: Session, supplier: str = "") -> list[dict[str, object]]:
+def _supplier_rows(session: Session, supplier: str = "") -> list[Payload]:
     rows = session.fetchall(
         "SELECT supplier, COUNT(*) AS rolls,"
         " COALESCE(SUM(CAST(length_m AS REAL)), 0) AS metres,"
@@ -40,7 +41,7 @@ def _supplier_rows(session: Session, supplier: str = "") -> list[dict[str, objec
         (supplier, supplier),
     )
     tests_by_supplier = {str(row["supplier"]): row for row in tests}
-    out: list[dict[str, object]] = []
+    out: list[Payload] = []
     for row in rows:
         name = str(row["supplier"])
         rolls = row_int(row, "rolls")
@@ -80,7 +81,7 @@ def _supplier_rows(session: Session, supplier: str = "") -> list[dict[str, objec
     return out
 
 
-def supplier_scorecard(session: Session, *, supplier: object) -> dict[str, object]:
+def supplier_scorecard(session: Session, *, supplier: object) -> Payload:
     """Inspection and lab-test record for one fabric supplier."""
     name = v.require_text(supplier, "supplier", max_len=200)
     rows = _supplier_rows(session, name)
@@ -89,7 +90,7 @@ def supplier_scorecard(session: Session, *, supplier: object) -> dict[str, objec
     return {"supplier": name, **rows[0]}
 
 
-def supplier_board(session: Session) -> dict[str, object]:
+def supplier_board(session: Session) -> Payload:
     """Every supplier ranked by roll rejection rate, worst first."""
     rows = _supplier_rows(session)
     risks = [row["supplier"] for row in rows if row["verdict"] == "quality_risk"]

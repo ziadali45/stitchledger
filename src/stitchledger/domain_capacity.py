@@ -17,6 +17,7 @@ from stitchledger import validate as v
 from stitchledger.dates import business_days_between
 from stitchledger.errors import refused
 from stitchledger.records import get_record
+from stitchledger.render import Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int
 
@@ -28,7 +29,7 @@ def capacity_by_week(
     weeks: object = 8,
     efficiency_bp: object = 8000,
     working_days: object = 5,
-) -> dict[str, object]:
+) -> Payload:
     """Booked SMV load per ISO ship week versus active line capacity."""
     start = v.parse_date(from_date, "from_date")
     week_count = v.require_range(v.parse_int(weeks, "weeks"), "weeks", 1, 52)
@@ -70,7 +71,7 @@ def capacity_by_week(
         )
         bucket.pieces += row_int(order, "quantity")
         bucket.orders.append(order["code"])
-    rows: list[dict[str, object]] = []
+    rows: list[Payload] = []
     overloaded = 0
     for week_start, bucket in buckets.items():
         booked = bucket.booked_minutes
@@ -101,7 +102,7 @@ def capacity_by_week(
     }
 
 
-def tna_slack(session: Session, po_id: int, *, as_of: date) -> dict[str, object]:
+def tna_slack(session: Session, po_id: int, *, as_of: date) -> Payload:
     """Critical-path slack: pending TNA work versus business days to ship."""
     po = get_record(session, entity("purchase-order"), po_id)
     ship = v.parse_date(po["ship_date"], "ship_date")
@@ -146,7 +147,7 @@ def _sum_by(session: Session, sql: str, params: tuple[str | int | None, ...]) ->
     return totals
 
 
-def material_requirements(session: Session, po_id: int) -> dict[str, object]:
+def material_requirements(session: Session, po_id: int) -> Payload:
     """Explode the BOM for one order and net against committed stock."""
     po = get_record(session, entity("purchase-order"), po_id)
     style_id = row_int(po, "style_id")
@@ -178,7 +179,7 @@ def material_requirements(session: Session, po_id: int) -> dict[str, object]:
         "SELECT item_code AS code, quantity AS amount FROM trim_stock WHERE status != 'exhausted'",
         (),
     )
-    rows: list[dict[str, object]] = []
+    rows: list[Payload] = []
     shortages = 0
     total_cost = 0
     for line in bom:

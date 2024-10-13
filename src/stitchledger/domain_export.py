@@ -19,12 +19,13 @@ from pathlib import Path
 from stitchledger import validate as v
 from stitchledger.bundle import write_atomic_0600
 from stitchledger.insights import run_report
+from stitchledger.render import Payload
 from stitchledger.store import Session
 
 AUDIT_COLUMNS = ("id", "created_at", "actor", "action", "entity", "entity_id", "detail")
 
 
-def _csv_text(rows: list[dict[str, object]], columns: list[str]) -> str:
+def _csv_text(rows: list[Payload], columns: list[str]) -> str:
     buffer = io.StringIO(newline="")
     writer = csv.DictWriter(buffer, fieldnames=columns, extrasaction="ignore")
     writer.writeheader()
@@ -35,7 +36,7 @@ def _csv_text(rows: list[dict[str, object]], columns: list[str]) -> str:
     return buffer.getvalue()
 
 
-def _columns(rows: list[dict[str, object]]) -> list[str]:
+def _columns(rows: list[Payload]) -> list[str]:
     columns: list[str] = []
     for row in rows:
         for key in row:
@@ -56,13 +57,13 @@ def _write_export(
 
 def export_report_csv(
     session: Session, *, name: object, path: object, as_of: date, limit: int = 50, actor: str
-) -> dict[str, object]:
+) -> Payload:
     """Run one declared report and write its rows as CSV."""
     report_name = v.require_text(name, "name", max_len=100)
     cap = v.require_range(v.parse_int(limit, "limit"), "limit", 1, 500)
     result = run_report(session, report_name, as_of=as_of, limit=cap)
     raw_rows = result["rows"]
-    rows: list[dict[str, object]] = (
+    rows: list[Payload] = (
         [row for row in raw_rows if isinstance(row, dict)] if isinstance(raw_rows, list) else []
     )
     columns = _columns(rows)
@@ -84,7 +85,7 @@ def export_report_csv(
 
 def export_audit_csv(
     session: Session, *, path: object, entity_filter: object = "", limit: int = 500, actor: str
-) -> dict[str, object]:
+) -> Payload:
     """Write recent audit rows as CSV, oldest first for reading order."""
     cap = v.require_range(v.parse_int(limit, "limit"), "limit", 1, 5000)
     entity_name = v.optional_text(entity_filter, "entity_filter", max_len=100)
@@ -94,7 +95,7 @@ def export_audit_csv(
         " ORDER BY id DESC LIMIT ?",
         (entity_name, entity_name, cap),
     )
-    rows: list[dict[str, object]] = [dict(row) for row in reversed(fetched)]
+    rows: list[Payload] = [dict(row) for row in reversed(fetched)]
     target = _write_export(
         session,
         path,

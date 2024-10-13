@@ -18,6 +18,7 @@ from stitchledger import validate as v
 from stitchledger.domain_quality import shipment_release_check
 from stitchledger.errors import refused
 from stitchledger.records import create_record, get_record, transition_record
+from stitchledger.render import Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
@@ -36,7 +37,7 @@ def _booking_dates(raw: dict[str, object]) -> tuple[date, date, date]:
     return etd, eta, cutoff
 
 
-def book_shipment(session: Session, raw: dict[str, object], *, actor: str) -> dict[str, object]:
+def book_shipment(session: Session, raw: dict[str, object], *, actor: str) -> Payload:
     """Book freight for an open order; one active booking per order."""
     _booking_dates(raw)
     with session.transaction():
@@ -64,9 +65,7 @@ def book_shipment(session: Session, raw: dict[str, object], *, actor: str) -> di
         return record
 
 
-def advance_booking(
-    session: Session, booking_id: int, *, to_status: str, actor: str
-) -> dict[str, object]:
+def advance_booking(session: Session, booking_id: int, *, to_status: str, actor: str) -> Payload:
     """Move a booking forward; loading checks audit release and packing."""
     with session.transaction():
         booking = get_record(session, entity("shipment-booking"), booking_id)
@@ -95,7 +94,7 @@ def advance_booking(
 
 def reschedule_booking(
     session: Session, booking_id: int, *, etd: str, eta: str, cutoff_date: str, actor: str
-) -> dict[str, object]:
+) -> Payload:
     """Move an unloaded booking to new dates, keeping date order rules."""
     _booking_dates({"etd": etd, "eta": eta, "cutoff_date": cutoff_date})
     with session.transaction():
@@ -117,7 +116,7 @@ def reschedule_booking(
         return moved
 
 
-def schedule_board(session: Session, *, as_of: date) -> dict[str, object]:
+def schedule_board(session: Session, *, as_of: date) -> Payload:
     """Every open order with its booking, packing and cutoff risk.
 
     One set-based query joins the active booking, packed carton quantity
@@ -139,7 +138,7 @@ def schedule_board(session: Session, *, as_of: date) -> dict[str, object]:
         " WHERE po.status IN ('confirmed', 'in_production')"
         " ORDER BY po.ship_date, po.code"
     )
-    board: list[dict[str, object]] = []
+    board: list[Payload] = []
     counts = {"on_track": 0, "at_risk": 0, "cutoff_missed": 0, "unbooked": 0, "unbooked_late": 0}
     for row in rows:
         ship_date = v.parse_date(row["ship_date"], "ship_date")
@@ -184,7 +183,7 @@ def schedule_board(session: Session, *, as_of: date) -> dict[str, object]:
     }
 
 
-def quote_comparison(session: Session, po_id: int, *, cbm: str, as_of: date) -> dict[str, object]:
+def quote_comparison(session: Session, po_id: int, *, cbm: str, as_of: date) -> Payload:
     """Price every still-valid freight quote for an order's volume.
 
     Quotes are ranked by total cost; the cheapest that still arrives by
@@ -201,7 +200,7 @@ def quote_comparison(session: Session, po_id: int, *, cbm: str, as_of: date) -> 
         " ORDER BY rate_cents_per_cbm, transit_days, code",
         (as_of.isoformat(),),
     )
-    quotes: list[dict[str, object]] = []
+    quotes: list[Payload] = []
     for row in rows:
         total = (Decimal(row_int(row, "rate_cents_per_cbm")) * volume).quantize(Decimal("1"))
         arrival = as_of + timedelta(days=row_int(row, "transit_days"))
@@ -232,7 +231,7 @@ def quote_comparison(session: Session, po_id: int, *, cbm: str, as_of: date) -> 
     }
 
 
-def consolidation_plan(session: Session, *, as_of: date) -> dict[str, object]:
+def consolidation_plan(session: Session, *, as_of: date) -> Payload:
     """Open orders grouped by buyer and ship week for consolidation.
 
     Orders for one buyer leaving in the same ISO week are candidates for

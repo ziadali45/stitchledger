@@ -32,6 +32,7 @@ from stitchledger import validate as v
 from stitchledger.engine import poisson_acceptance
 from stitchledger.errors import refused
 from stitchledger.records import get_record
+from stitchledger.render import Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
@@ -143,10 +144,10 @@ def _replay(lots: list[LotResult]) -> SwitchingReplay:
     return replay
 
 
-def switching_board(session: Session, *, as_of: date) -> dict[str, object]:
+def switching_board(session: Session, *, as_of: date) -> Payload:
     """Current AQL switching state per buyer, replayed from lot history."""
     grouped = _buyer_lots(session)
-    rows: list[dict[str, object]] = []
+    rows: list[Payload] = []
     by_state = dict.fromkeys(STATES, 0)
     for buyer in sorted(grouped):
         lots = [lot for lot in grouped[buyer] if lot.inspected_date <= as_of.isoformat()]
@@ -183,7 +184,7 @@ def switching_board(session: Session, *, as_of: date) -> dict[str, object]:
     }
 
 
-def buyer_switching(session: Session, buyer_id: int, *, as_of: date) -> dict[str, object]:
+def buyer_switching(session: Session, buyer_id: int, *, as_of: date) -> Payload:
     """One buyer's switching replay, lot by lot with every trigger."""
     buyer = get_record(session, entity("buyer"), buyer_id)
     lots = [
@@ -192,7 +193,7 @@ def buyer_switching(session: Session, buyer_id: int, *, as_of: date) -> dict[str
         if lot.inspected_date <= as_of.isoformat()
     ]
     replay = SwitchingReplay()
-    trace: list[dict[str, object]] = []
+    trace: list[Payload] = []
     for lot in lots:
         before, after, trigger = replay.judge(lot)
         trace.append(
@@ -219,9 +220,7 @@ def buyer_switching(session: Session, buyer_id: int, *, as_of: date) -> dict[str
     }
 
 
-def rectifying_plan(
-    session: Session, po_id: int, *, defect_rate_pct: str = "2.5"
-) -> dict[str, object]:
+def rectifying_plan(session: Session, po_id: int, *, defect_rate_pct: str = "2.5") -> Payload:
     """Average total inspection and outgoing quality for one order's lot.
 
     Uses the order's latest final/pre-shipment inspection plan (lot,

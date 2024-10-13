@@ -16,12 +16,13 @@ from stitchledger import validate as v
 from stitchledger.domain_grading import parse_ratio_spec
 from stitchledger.errors import refused
 from stitchledger.records import create_record, get_record, resolve_ref
+from stitchledger.render import Payload
 from stitchledger.specs import entity
 from stitchledger.specs_more import PROCESSES
 from stitchledger.store import Session, row_int
 
 
-def finishing_progress(session: Session, po_id: int) -> dict[str, object]:
+def finishing_progress(session: Session, po_id: int) -> Payload:
     """Per-process finished quantities against the order quantity."""
     po = get_record(session, entity("purchase-order"), po_id)
     rows = session.fetchall(
@@ -38,7 +39,7 @@ def finishing_progress(session: Session, po_id: int) -> dict[str, object]:
         else:
             bucket["open"] += row_int(row, "qty")
         bucket["defects"] += row_int(row, "defects")
-    result: list[dict[str, object]] = []
+    result: list[Payload] = []
     for process in PROCESSES:
         bucket = by_process.get(process, {"done": 0, "open": 0, "defects": 0})
         done = bucket["done"]
@@ -70,7 +71,7 @@ def finishing_progress(session: Session, po_id: int) -> dict[str, object]:
 
 def carton_ratio_plan(
     session: Session, po_id: int, *, ratio_spec: str, pieces_per_carton: object
-) -> dict[str, object]:
+) -> Payload:
     """Cartons needed per size from the matrix and a size ratio check.
 
     The ratio spec is validated against the actual matrix proportions:
@@ -89,7 +90,7 @@ def carton_ratio_plan(
         raise refused("no_matrix", f"purchase order {po['code']} has no size matrix")
     ordered_total = sum(row_int(row, "qty") for row in matrix)
     ratio_total = sum(ratios.values())
-    rows: list[dict[str, object]] = []
+    rows: list[Payload] = []
     total_cartons = 0
     for line in matrix:
         size = str(line["size"])
@@ -124,7 +125,7 @@ def carton_ratio_plan(
     }
 
 
-def shipment_cartons(session: Session, shipment_id: int) -> dict[str, object]:
+def shipment_cartons(session: Session, shipment_id: int) -> Payload:
     """The packing list: cartons linked to one shipment."""
     shipment = get_record(session, entity("shipment"), shipment_id)
     rows = session.fetchall(
@@ -148,7 +149,7 @@ def shipment_cartons(session: Session, shipment_id: int) -> dict[str, object]:
 
 def link_shipment_cartons(
     session: Session, shipment_key: object, *, carton_codes: str, actor: str
-) -> dict[str, object]:
+) -> Payload:
     """Link packed cartons to a shipment and mark them shipped.
 
     Every carton must belong to the shipment's purchase order, be packed

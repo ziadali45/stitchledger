@@ -15,12 +15,13 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.domain_incentives import validate_period
+from stitchledger.render import Payload
 from stitchledger.store import Session, row_int
 
 PARETO_TARGET_PCT = Decimal(80)
 
 
-def downtime_pareto_board(session: Session, *, period: str) -> dict[str, object]:
+def downtime_pareto_board(session: Session, *, period: str) -> Payload:
     """Breakdown downtime by machine with cumulative Pareto share."""
     period = validate_period(period)
     rows = session.fetchall(
@@ -34,7 +35,7 @@ def downtime_pareto_board(session: Session, *, period: str) -> dict[str, object]
         (period,),
     )
     total = sum(row_int(row, "downtime_minutes") for row in rows)
-    enriched: list[dict[str, object]] = []
+    enriched: list[Payload] = []
     cumulative = Decimal(0)
     vital_few: list[str] = []
     for row in rows:
@@ -75,7 +76,7 @@ def downtime_pareto_board(session: Session, *, period: str) -> dict[str, object]
     }
 
 
-def maintenance_backlog_board(session: Session, *, as_of: date) -> dict[str, object]:
+def maintenance_backlog_board(session: Session, *, as_of: date) -> Payload:
     """Open maintenance jobs aged from scheduled date, by kind and bucket."""
     rows = session.fetchall(
         "SELECT j.code, j.kind, j.scheduled_date, j.status, m.code AS machine"
@@ -86,7 +87,7 @@ def maintenance_backlog_board(session: Session, *, as_of: date) -> dict[str, obj
     )
     buckets = {"not_due": 0, "1_7": 0, "8_30": 0, "over_30": 0}
     by_kind: dict[str, int] = {}
-    enriched: list[dict[str, object]] = []
+    enriched: list[Payload] = []
     overdue = 0
     for row in rows:
         age = (as_of - v.parse_date(row["scheduled_date"], "scheduled_date")).days
@@ -124,7 +125,7 @@ def maintenance_backlog_board(session: Session, *, as_of: date) -> dict[str, obj
     }
 
 
-def replacement_candidates(session: Session, *, as_of: date) -> dict[str, object]:
+def replacement_candidates(session: Session, *, as_of: date) -> Payload:
     """Machines scored for replacement: age, breakdowns, downtime, cost.
 
     Declared weights: two points per year of age, five per completed
@@ -144,7 +145,7 @@ def replacement_candidates(session: Session, *, as_of: date) -> dict[str, object
         " WHERE m.status = 'active' GROUP BY m.id ORDER BY m.code",
         (),
     )
-    enriched: list[dict[str, object]] = []
+    enriched: list[Payload] = []
     for row in rows:
         installed = v.parse_date(row["installed_date"], "installed_date")
         age_years = Decimal(max((as_of - installed).days, 0)) / Decimal("365.25")

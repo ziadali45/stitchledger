@@ -16,18 +16,19 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.records import get_record
+from stitchledger.render import Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
 
-def certificate_expiry(session: Session, *, as_of: date, warn_days: int = 90) -> dict[str, object]:
+def certificate_expiry(session: Session, *, as_of: date, warn_days: int = 90) -> Payload:
     """Every live certificate with days to expiry and warning state."""
     warn = v.require_range(v.parse_int(warn_days, "warn_days"), "warn_days", 1, 730)
     rows = session.fetchall(
         "SELECT code, kind, issuer, scope, expiry_date, status FROM certificates"
         " WHERE status != 'revoked' ORDER BY expiry_date, code"
     )
-    certificates: list[dict[str, object]] = []
+    certificates: list[Payload] = []
     expired = expiring = 0
     for row in rows:
         expiry = v.parse_date(row["expiry_date"], "expiry_date")
@@ -63,7 +64,7 @@ def certificate_expiry(session: Session, *, as_of: date, warn_days: int = 90) ->
     }
 
 
-def buyer_compliance(session: Session, buyer_id: int, *, as_of: date) -> dict[str, object]:
+def buyer_compliance(session: Session, buyer_id: int, *, as_of: date) -> Payload:
     """Audit readiness for one buyer: findings, CAPA and certificates."""
     buyer = get_record(session, entity("buyer"), buyer_id)
     findings = session.fetchall(
@@ -122,7 +123,7 @@ def buyer_compliance(session: Session, buyer_id: int, *, as_of: date) -> dict[st
     }
 
 
-def cash_forecast(session: Session, *, as_of: date, weeks: int = 8) -> dict[str, object]:
+def cash_forecast(session: Session, *, as_of: date, weeks: int = 8) -> Payload:
     """Invoice balances and LC milestones due per ISO week."""
     week_count = v.require_range(v.parse_int(weeks, "weeks"), "weeks", 1, 52)
     monday = as_of - timedelta(days=as_of.weekday())
@@ -160,7 +161,7 @@ def cash_forecast(session: Session, *, as_of: date, weeks: int = 8) -> dict[str,
     )
     for row in milestones:
         place(v.parse_date(row["due_date"], "due_date"), row_int(row, "amount_cents"), "lc_cents")
-    rows: list[dict[str, object]] = []
+    rows: list[Payload] = []
     cumulative = 0
     for week in sorted(buckets):
         bucket = buckets[week]

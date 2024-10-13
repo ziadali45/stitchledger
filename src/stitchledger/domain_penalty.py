@@ -18,6 +18,7 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.errors import refused
 from stitchledger.records import create_record, get_record
+from stitchledger.render import Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
@@ -40,9 +41,7 @@ def _order_value(po: dict[str, object]) -> int:
     return row_int(po, "quantity") * row_int(po, "unit_price_cents")
 
 
-def create_accrual(
-    session: Session, raw: dict[str, object], *, actor: str = ""
-) -> dict[str, object]:
+def create_accrual(session: Session, raw: dict[str, object], *, actor: str = "") -> Payload:
     """Accrue one late week for an order from its penalty clause."""
     days_late = v.nonnegative_int(raw.get("days_late"), "days_late")
     if days_late == 0:
@@ -81,7 +80,7 @@ def create_accrual(
         return record
 
 
-def accrue_penalties(session: Session, *, as_of: date, actor: str) -> dict[str, object]:
+def accrue_penalties(session: Session, *, as_of: date, actor: str) -> Payload:
     """Accrue every missing late week for open orders as of a date.
 
     Two set-based reads (late orders, existing accrual weeks) decide the
@@ -99,7 +98,7 @@ def accrue_penalties(session: Session, *, as_of: date, actor: str) -> dict[str, 
         (row_int(row, "po_id"), row_int(row, "week_no"))
         for row in session.fetchall("SELECT po_id, week_no FROM penalty_accruals")
     }
-    created: list[dict[str, object]] = []
+    created: list[Payload] = []
     with session.transaction():
         for po in orders:
             days_late = (as_of - v.parse_date(po["ship_date"], "ship_date")).days
@@ -135,9 +134,7 @@ def accrue_penalties(session: Session, *, as_of: date, actor: str) -> dict[str, 
     }
 
 
-def waive_accrual(
-    session: Session, accrual_id: int, *, reason: str, actor: str
-) -> dict[str, object]:
+def waive_accrual(session: Session, accrual_id: int, *, reason: str, actor: str) -> Payload:
     """Waive an accrued penalty with a recorded reason (approver only)."""
     text = v.require_text(reason, "reason")
     with session.transaction():
@@ -158,7 +155,7 @@ def waive_accrual(
         return waived
 
 
-def penalty_exposure(session: Session, *, as_of: date) -> dict[str, object]:
+def penalty_exposure(session: Session, *, as_of: date) -> Payload:
     """Open penalty exposure by order with next-week projection."""
     rows = session.fetchall(
         "SELECT po.code AS po_code, b.code AS buyer_code, po.ship_date,"
@@ -178,7 +175,7 @@ def penalty_exposure(session: Session, *, as_of: date) -> dict[str, object]:
         " GROUP BY po.id ORDER BY po.ship_date, po.code"
     )
     cap_bp = _cap_bp(session)
-    exposure: list[dict[str, object]] = []
+    exposure: list[Payload] = []
     for row in rows:
         weeks = row_int(row, "weeks_accrued")
         value = row_int(row, "order_value_cents")
@@ -213,7 +210,7 @@ def penalty_exposure(session: Session, *, as_of: date) -> dict[str, object]:
     }
 
 
-def issue_debit_note(session: Session, raw: dict[str, object], *, actor: str) -> dict[str, object]:
+def issue_debit_note(session: Session, raw: dict[str, object], *, actor: str) -> Payload:
     """Invoice every accrued penalty week of an order on one debit note."""
     with session.transaction():
         po = get_record(session, entity("purchase-order"), raw.get("po_id"))
@@ -242,9 +239,7 @@ def issue_debit_note(session: Session, raw: dict[str, object], *, actor: str) ->
         return note
 
 
-def settle_debit_note(
-    session: Session, note_id: int, *, amount: str, actor: str
-) -> dict[str, object]:
+def settle_debit_note(session: Session, note_id: int, *, amount: str, actor: str) -> Payload:
     """Record a debit-note payment; full payment settles its accruals."""
     cents = v.money_range(amount, "amount")
     with session.transaction():

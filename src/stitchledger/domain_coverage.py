@@ -20,6 +20,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 from stitchledger import validate as v
+from stitchledger.render import Payload
 from stitchledger.store import Session, row_int
 
 SKILLS = ("sewing", "overlock", "flatlock", "quality", "cutting", "pressing")
@@ -51,10 +52,10 @@ def _certified(session: Session, as_of: date) -> dict[str, dict[str, object]]:
     return depth
 
 
-def skill_coverage_board(session: Session, *, as_of: date) -> dict[str, object]:
+def skill_coverage_board(session: Session, *, as_of: date) -> Payload:
     """Certified depth per skill; one operator is a single point of failure."""
     depth = _certified(session, as_of)
-    rows: list[dict[str, object]] = []
+    rows: list[Payload] = []
     single_points: list[str] = []
     thin: list[str] = []
     for skill in SKILLS:
@@ -88,9 +89,7 @@ def skill_coverage_board(session: Session, *, as_of: date) -> dict[str, object]:
     }
 
 
-def cross_training_plan(
-    session: Session, *, as_of: date, target_per_skill: int = 3
-) -> dict[str, object]:
+def cross_training_plan(session: Session, *, as_of: date, target_per_skill: int = 3) -> Payload:
     """Deficit per skill against target depth, with named trainee candidates.
 
     Candidates are active grade A/B line operators not already
@@ -114,7 +113,7 @@ def cross_training_plan(
             (as_of.isoformat(),),
         )
     }
-    rows: list[dict[str, object]] = []
+    rows: list[Payload] = []
     total_deficit = 0
     unfillable = 0
     for skill in SKILLS:
@@ -157,9 +156,7 @@ def cross_training_plan(
     }
 
 
-def absence_risk_board(
-    session: Session, *, as_of: date, window_days: int = 30
-) -> dict[str, object]:
+def absence_risk_board(session: Session, *, as_of: date, window_days: int = 30) -> Payload:
     """Attendance rate per line from recorded operator-hours, worst first."""
     window = v.require_range(window_days, "window_days", 7, 180)
     since = (as_of - timedelta(days=window)).isoformat()
@@ -176,7 +173,7 @@ def absence_risk_board(
         " WHERE l.status = 'active' GROUP BY l.id ORDER BY l.code",
         (since, as_of.isoformat()),
     )
-    enriched: list[dict[str, object]] = []
+    enriched: list[Payload] = []
     at_risk: list[str] = []
     for row in rows:
         staffed = row_int(row, "staffed")
