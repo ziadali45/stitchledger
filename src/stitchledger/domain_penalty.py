@@ -157,7 +157,7 @@ def waive_accrual(session: Session, accrual_id: int, *, reason: str, actor: str)
 
 def penalty_exposure(session: Session, *, as_of: date) -> Payload:
     """Open penalty exposure by order with next-week projection."""
-    rows = session.fetchall(
+    penalty_exposure_rows = session.fetchall(
         "SELECT po.code AS po_code, b.code AS buyer_code, po.ship_date,"
         " po.quantity * po.unit_price_cents AS order_value_cents,"
         " po.penalty_bp_per_week,"
@@ -176,7 +176,7 @@ def penalty_exposure(session: Session, *, as_of: date) -> Payload:
     )
     cap_bp = _cap_bp(session)
     exposure: list[Payload] = []
-    for row in rows:
+    for row in penalty_exposure_rows:
         weeks = row_int(row, "weeks_accrued")
         value = row_int(row, "order_value_cents")
         bp = row_int(row, "penalty_bp_per_week")

@@ -101,7 +101,7 @@ def roll_end_plan(
     # decimal_range with a zero floor refuses zero itself (exit 2):
     # a lay of no metres is unusable input, not a shortfall answer.
     required = v.decimal_range(required_m, "required_m", "0", "1000000")
-    rows = session.fetchall(
+    roll_end_rows = session.fetchall(
         "SELECT fr.code,"
         " CAST(fr.inspected_m AS REAL) - COALESCE(SUM(CASE WHEN r.status IN ('held','issued')"
         "   THEN CAST(r.metres AS REAL) ELSE 0 END), 0) AS free_m"
@@ -113,7 +113,7 @@ def roll_end_plan(
     )
     candidates = [
         (str(row["code"]), row_decimal(row, "free_m"))
-        for row in rows
+        for row in roll_end_rows
         if row_decimal(row, "free_m") > 0
     ]
     chosen, method = choose_rolls(candidates, required)
@@ -148,7 +148,7 @@ def reservation_continuity_board(session: Session, *, min_dominant_bp: int = 900
     reservation can still be moved.
     """
     threshold = v.bp_range(min_dominant_bp, "min_dominant_bp")
-    rows = session.fetchall(
+    reservation_continuity_rows = session.fetchall(
         "SELECT po.code AS po, fr.shade_lot,"
         " SUM(CAST(r.metres AS REAL)) AS metres, COUNT(DISTINCT fr.id) AS rolls"
         " FROM reservations r"
@@ -159,7 +159,7 @@ def reservation_continuity_board(session: Session, *, min_dominant_bp: int = 900
         (),
     )
     orders: dict[str, _OrderLots] = {}
-    for row in rows:
+    for row in reservation_continuity_rows:
         order = orders.setdefault(str(row["po"]), _OrderLots(str(row["po"])))
         metres = row_decimal(row, "metres")
         order.lots.append(
@@ -212,7 +212,7 @@ def relaxation_board(session: Session, *, as_of: date, relaxation_days: int = 2)
     are counted separately -- unknown age is not ready age.
     """
     window = v.require_range(relaxation_days, "relaxation_days", 0, 30)
-    rows = session.fetchall(
+    relaxation_rows = session.fetchall(
         "SELECT code, fabric_code, colour, shade_lot, length_m, received_date, status"
         " FROM fabric_rolls WHERE status IN ('received', 'inspected', 'reserved')"
         " ORDER BY received_date, code",
@@ -221,7 +221,7 @@ def relaxation_board(session: Session, *, as_of: date, relaxation_days: int = 2)
     ready: list[Payload] = []
     relaxing: list[Payload] = []
     undated: list[Payload] = []
-    for row in rows:
+    for row in relaxation_rows:
         if not row["received_date"]:
             undated.append({**row, "age_days": None})
             continue

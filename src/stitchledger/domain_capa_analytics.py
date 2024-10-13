@@ -58,7 +58,7 @@ def _exposure(severity: str, days_overdue: int) -> Decimal:
 
 def capa_ageing_board(session: Session, *, as_of: date) -> Payload:
     """Open CAPA actions aged into buckets, exposure-weighted, worst first."""
-    rows = session.fetchall(
+    capa_ageing_rows = session.fetchall(
         "SELECT c.code, c.action, c.owner, c.due_date, c.status,"
         " f.code AS finding, f.category, f.severity, b.code AS buyer"
         " FROM capa_actions c"
@@ -75,7 +75,7 @@ def capa_ageing_board(session: Session, *, as_of: date) -> Payload:
     overdue = 0
     critical_overdue = 0
     due_within_7 = 0
-    for row in rows:
+    for row in capa_ageing_rows:
         due = v.parse_date(row["due_date"], "due_date")
         days_overdue = (as_of - due).days
         severity = str(row["severity"])
@@ -145,7 +145,7 @@ def repeat_finding_board(session: Session, *, as_of: date, window_days: int = 36
     """
     window = v.require_range(window_days, "window_days", 30, 1825)
     since = (as_of - timedelta(days=window)).isoformat()
-    rows = session.fetchall(
+    repeat_finding_rows = session.fetchall(
         "SELECT COALESCE(b.code, 'factory') AS buyer, f.category,"
         " COUNT(*) AS findings,"
         " SUM(CASE WHEN f.status != 'closed' THEN 1 ELSE 0 END) AS open_findings,"
@@ -159,7 +159,7 @@ def repeat_finding_board(session: Session, *, as_of: date, window_days: int = 36
     )
     enriched: list[Payload] = []
     repeats = 0
-    for row in rows:
+    for row in repeat_finding_rows:
         findings = row_int(row, "findings")
         critical = row_int(row, "critical")
         open_findings = row_int(row, "open_findings")

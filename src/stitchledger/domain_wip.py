@@ -34,7 +34,7 @@ def wip_value(session: Session, po_id: int) -> Payload:
     po = get_record(session, entity("purchase-order"), po_id)
     unit_price = row_int(po, "unit_price_cents")
     quantity = row_int(po, "quantity")
-    rows = session.fetchall(
+    wip_value_rows = session.fetchall(
         "SELECT b.stage, b.status, COUNT(*) AS bundles,"
         " COALESCE(SUM(b.quantity), 0) AS pieces"
         " FROM bundles b JOIN cut_plans cp ON cp.id = b.cut_plan_id"
@@ -46,7 +46,7 @@ def wip_value(session: Session, po_id: int) -> Payload:
     }
     rework_pieces = short_pieces = total_pieces = 0
     total_value = Decimal(0)
-    for row in rows:
+    for row in wip_value_rows:
         stage = str(row["stage"])
         pieces = row_int(row, "pieces")
         total_pieces += pieces

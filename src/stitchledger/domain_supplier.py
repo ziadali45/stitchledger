@@ -18,7 +18,7 @@ from stitchledger.store import Session, row_int
 
 
 def _supplier_rows(session: Session, supplier: str = "") -> list[Payload]:
-    rows = session.fetchall(
+    _supplier_rows_rows = session.fetchall(
         "SELECT supplier, COUNT(*) AS rolls,"
         " COALESCE(SUM(CAST(length_m AS REAL)), 0) AS metres,"
         " SUM(CASE WHEN status IN ('inspected','reserved','issued','exhausted')"
@@ -42,7 +42,7 @@ def _supplier_rows(session: Session, supplier: str = "") -> list[Payload]:
     )
     tests_by_supplier = {str(row["supplier"]): row for row in tests}
     out: list[Payload] = []
-    for row in rows:
+    for row in _supplier_rows_rows:
         name = str(row["supplier"])
         rolls = row_int(row, "rolls")
         passed = row_int(row, "passed_rolls")

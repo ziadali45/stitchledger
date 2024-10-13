@@ -69,13 +69,13 @@ def close_fabric_test(session: Session, key: object, *, actor: str) -> Payload:
 def roll_test_summary(session: Session, roll_id: int) -> Payload:
     """Latest closed verdict per test kind for one roll, plus failures."""
     roll = get_record(session, entity("fabric-roll"), roll_id)
-    rows = session.fetchall(
+    roll_test_rows = session.fetchall(
         "SELECT kind, verdict, result_value, limit_value, unit FROM fabric_tests"
         " WHERE roll_id = ? AND status = 'closed' ORDER BY id",
         (roll_id,),
     )
     latest: dict[str, dict[str, object]] = {}
-    for row in rows:
+    for row in roll_test_rows:
         latest[str(row["kind"])] = row
     failures = sorted(kind for kind, row in latest.items() if row["verdict"] == "fail")
     return {
@@ -230,13 +230,13 @@ def return_remnant(
 def remnant_stock(session: Session, *, colour: str | None = "") -> Payload:
     """Available remnant metres by colour and shade lot."""
     colour = colour or ""
-    rows = session.fetchall(
+    remnant_stock_rows = session.fetchall(
         "SELECT colour, shade_lot, metres FROM remnants"
         " WHERE status = 'available' AND (? = '' OR colour = ?) ORDER BY colour, shade_lot",
         (colour, colour),
     )
     grouped: dict[tuple[str, str], tuple[int, Decimal]] = {}
-    for row in rows:
+    for row in remnant_stock_rows:
         key = (str(row["colour"]), str(row["shade_lot"]))
         pieces, metres = grouped.get(key, (0, Decimal(0)))
         grouped[key] = (pieces + 1, metres + row_decimal(row, "metres"))
@@ -257,7 +257,7 @@ def shade_risk(session: Session, *, as_of: date, required_m: object = "1236") ->
     are flagged on the same board for store rotation.
     """
     required = v.decimal_range(required_m, "required_m", "0", "1000000")
-    rows = session.fetchall(
+    shade_risk_rows = session.fetchall(
         "SELECT f.fabric_code, f.colour, f.shade_lot, COUNT(*) AS rolls,"
         " COALESCE(SUM(CAST(f.inspected_m AS REAL)), 0) AS inspected_m,"
         " COALESCE(SUM(held.metres), 0) AS held_m,"
@@ -276,7 +276,7 @@ def shade_risk(session: Session, *, as_of: date, required_m: object = "1236") ->
     )
     out: list[Payload] = []
     risks = 0
-    for row in rows:
+    for row in shade_risk_rows:
         free = (
             Decimal(str(row["inspected_m"]))
             - Decimal(str(row["held_m"]))

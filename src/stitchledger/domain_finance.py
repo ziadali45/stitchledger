@@ -70,7 +70,7 @@ def create_shipment(session: Session, raw: dict[str, object], *, actor: str) -> 
 
 def invoice_ageing(session: Session, *, as_of: date) -> Payload:
     """Outstanding receivables bucketed by days past due, set-based."""
-    rows = session.fetchall(
+    invoice_ageing_rows = session.fetchall(
         "SELECT CASE"
         " WHEN julianday(?) - julianday(due_date) <= 0 THEN 'current'"
         " WHEN julianday(?) - julianday(due_date) <= 30 THEN '1_30'"
@@ -84,7 +84,7 @@ def invoice_ageing(session: Session, *, as_of: date) -> Payload:
         (as_of.isoformat(),) * 4,
     )
     order = ("current", "1_30", "31_60", "61_90", "over_90")
-    by_bucket = {str(r["bucket"]): r for r in rows}
+    by_bucket = {str(r["bucket"]): r for r in invoice_ageing_rows}
     out = [
         {
             "bucket": bucket,

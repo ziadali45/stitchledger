@@ -32,14 +32,14 @@ ROUTES: dict[str, tuple[str, ...]] = {
 
 
 def _process_totals(session: Session, po_id: int) -> dict[str, dict[str, int]]:
-    rows = session.fetchall(
+    _process_totals_rows = session.fetchall(
         "SELECT process, status, COALESCE(SUM(quantity), 0) AS quantity,"
         " COALESCE(SUM(defects), 0) AS defects FROM finishing_entries"
         " WHERE po_id = ? GROUP BY process, status",
         (po_id,),
     )
     totals: dict[str, dict[str, int]] = {}
-    for row in rows:
+    for row in _process_totals_rows:
         process = totals.setdefault(
             str(row["process"]), {"done": 0, "open": 0, "rework": 0, "defects": 0}
         )

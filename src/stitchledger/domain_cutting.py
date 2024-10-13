@@ -26,12 +26,16 @@ def lay_check(session: Session, cut_plan_id: int) -> Payload:
     marker = row_decimal(plan, "marker_length_m")
     plies = row_int(plan, "plies")
     demand = marker * plies
-    rows = session.fetchall(
+    lay_check_rows = session.fetchall(
         "SELECT status, metres FROM reservations WHERE po_id = ? AND status IN ('held', 'issued')",
         (po_id,),
     )
-    held = sum((row_decimal(r, "metres") for r in rows if r["status"] == "held"), Decimal(0))
-    issued = sum((row_decimal(r, "metres") for r in rows if r["status"] == "issued"), Decimal(0))
+    held = sum(
+        (row_decimal(r, "metres") for r in lay_check_rows if r["status"] == "held"), Decimal(0)
+    )
+    issued = sum(
+        (row_decimal(r, "metres") for r in lay_check_rows if r["status"] == "issued"), Decimal(0)
+    )
     committed = held + issued
     planned_qty = row_int(plan, "planned_qty")
     garments_per_ply = Decimal(planned_qty) / Decimal(plies) if plies else Decimal(0)
@@ -76,14 +80,14 @@ def require_lay_covered(session: Session, cut_plan_id: int) -> Payload:
 def bundle_tickets(session: Session, po_id: int) -> Payload:
     """Deterministic ticket list for every bundle cut for one order."""
     po = get_record(session, entity("purchase-order"), po_id)
-    rows = session.fetchall(
+    bundle_tickets_rows = session.fetchall(
         "SELECT b.code, b.colour, b.size, b.quantity, b.stage, b.status, c.code AS cut_plan"
         " FROM bundles b JOIN cut_plans c ON c.id = b.cut_plan_id"
         " WHERE c.po_id = ? ORDER BY b.colour, b.size, b.id",
         (po_id,),
     )
     tickets = []
-    for index, row in enumerate(rows, start=1):
+    for index, row in enumerate(bundle_tickets_rows, start=1):
         tickets.append(
             {
                 "ticket": f"{po['code']}-{index:04d}",
@@ -99,7 +103,7 @@ def bundle_tickets(session: Session, po_id: int) -> Payload:
     return {
         "po": po["code"],
         "tickets": len(tickets),
-        "pieces": sum(row_int(row, "quantity") for row in rows),
+        "pieces": sum(row_int(row, "quantity") for row in bundle_tickets_rows),
         "rows": tickets,
     }
 

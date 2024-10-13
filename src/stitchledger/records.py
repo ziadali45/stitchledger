@@ -211,7 +211,7 @@ def list_records(
         f"SELECT COUNT(*) AS n FROM {entity.table} WHERE {where}",  # noqa: S608
         params,
     )
-    rows = session.fetchall(
+    list_records_rows = session.fetchall(
         f"SELECT * FROM {entity.table} WHERE {where} ORDER BY id LIMIT ? OFFSET ?",  # noqa: S608
         [*params, limit, offset],
     )
@@ -220,7 +220,7 @@ def list_records(
         "total": row_int(total_row, "n") if total_row else 0,
         "limit": limit,
         "offset": offset,
-        "rows": [present(entity, row) for row in rows],
+        "rows": [present(entity, row) for row in list_records_rows],
     }
 
 

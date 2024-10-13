@@ -27,7 +27,7 @@ def tna_slippage_board(session: Session, *, as_of: date) -> Payload:
     task is not diluted by every punctual one.
     """
     day = as_of.isoformat()
-    rows = session.fetchall(
+    tna_slippage_rows = session.fetchall(
         "SELECT COALESCE(NULLIF(t.owner, ''), 'unassigned') AS owner,"
         " COUNT(*) AS tasks,"
         " SUM(CASE WHEN t.status = 'done' THEN 1 ELSE 0 END) AS done,"
@@ -51,7 +51,7 @@ def tna_slippage_board(session: Session, *, as_of: date) -> Payload:
         (day, day, day),
     )
     enriched: list[Payload] = []
-    for row in rows:
+    for row in tna_slippage_rows:
         tasks = row_int(row, "tasks")
         done = row_int(row, "done")
         waived = row_int(row, "waived")
@@ -144,7 +144,7 @@ def amendment_queue_board(session: Session, *, as_of: date, stale_days: int = 7)
     order as it stands today.
     """
     stale_after = v.require_range(v.parse_int(stale_days, "stale_days"), "stale_days", 0, 365)
-    rows = session.fetchall(
+    amendment_queue_rows = session.fetchall(
         "SELECT a.code, a.kind, a.status, a.new_quantity, a.new_price_cents,"
         " a.new_ship_date, substr(a.created_at, 1, 10) AS created_day,"
         " po.code AS po, po.quantity, po.unit_price_cents, po.ship_date,"
@@ -157,7 +157,7 @@ def amendment_queue_board(session: Session, *, as_of: date, stale_days: int = 7)
         (),
     )
     enriched: list[Payload] = []
-    for row in rows:
+    for row in amendment_queue_rows:
         created = v.parse_date(row["created_day"], "created_at")
         age_days = max((as_of - created).days, 0)
         kind = str(row["kind"])
@@ -235,7 +235,7 @@ def booking_cutoff_board(session: Session, *, as_of: date, horizon_days: int = 1
     cutoff question and report as loaded.
     """
     horizon = v.require_range(v.parse_int(horizon_days, "horizon_days"), "horizon_days", 0, 365)
-    rows = session.fetchall(
+    booking_cutoff_rows = session.fetchall(
         "SELECT bk.code AS booking, bk.carrier, bk.method, bk.etd, bk.eta,"
         " bk.cutoff_date, bk.status, po.code AS po, po.quantity, po.ship_date,"
         " COALESCE((SELECT SUM(c.quantity) FROM cartons c WHERE c.po_id = po.id"
@@ -246,7 +246,7 @@ def booking_cutoff_board(session: Session, *, as_of: date, horizon_days: int = 1
         (),
     )
     enriched: list[Payload] = []
-    for row in rows:
+    for row in booking_cutoff_rows:
         cutoff = v.parse_date(row["cutoff_date"], "cutoff_date")
         etd = v.parse_date(row["etd"], "etd")
         eta = v.parse_date(row["eta"], "eta")

@@ -173,14 +173,14 @@ def approval_gate(session: Session, style_id: int, *, as_of: date) -> Payload:
     opens only when PP is approved.
     """
     style = get_record(session, entity("style"), style_id)
-    rows = session.fetchall(
+    approval_gate_rows = session.fetchall(
         "SELECT kind, code, status, round_no, sent_date, due_date FROM samples"
         " WHERE style_id = ? AND kind IN ('proto', 'fit', 'pp')"
         " ORDER BY kind, id",
         (style_id,),
     )
     latest: dict[str, dict[str, object] | None] = {}
-    for row in rows:
+    for row in approval_gate_rows:
         latest[str(row["kind"])] = row
     stages: list[Payload] = []
     for kind in GATE_STAGES:
@@ -217,7 +217,7 @@ def approval_gate(session: Session, style_id: int, *, as_of: date) -> Payload:
 
 def sample_ageing(session: Session, *, as_of: date) -> Payload:
     """Sent samples awaiting a buyer decision, oldest due date first."""
-    rows = session.fetchall(
+    sample_ageing_rows = session.fetchall(
         "SELECT s.code, s.kind, s.round_no, s.sent_date, s.due_date,"
         " st.code AS style_code,"
         " (SELECT COUNT(*) FROM fit_comments fc WHERE fc.sample_id = s.id"
@@ -226,7 +226,7 @@ def sample_ageing(session: Session, *, as_of: date) -> Payload:
         " WHERE s.status = 'sent' ORDER BY s.due_date, s.code"
     )
     ageing: list[Payload] = []
-    for row in rows:
+    for row in sample_ageing_rows:
         due = v.parse_date(row["due_date"], "due_date")
         ageing.append(
             {

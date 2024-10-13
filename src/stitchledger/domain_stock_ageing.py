@@ -22,17 +22,17 @@ AGE_BUCKETS = ((30, "0_30_days"), (90, "31_90_days"), (180, "91_180_days"))
 
 
 def _fabric_prices(session: Session) -> dict[str, int]:
-    rows = session.fetchall(
+    _fabric_prices_rows = session.fetchall(
         "SELECT item_code, MAX(unit_cost_cents) AS price FROM bom_lines"
         " WHERE item_kind = 'fabric' GROUP BY item_code"
     )
-    return {str(row["item_code"]): row_int(row, "price") for row in rows}
+    return {str(row["item_code"]): row_int(row, "price") for row in _fabric_prices_rows}
 
 
 def fabric_ageing(session: Session, *, as_of: date) -> Payload:
     """Fabric rolls and value by receipt-age bucket."""
     prices = _fabric_prices(session)
-    rows = session.fetchall(
+    fabric_ageing_rows = session.fetchall(
         "SELECT code, fabric_code, colour, length_m, received_date, status"
         " FROM fabric_rolls WHERE status != 'exhausted' AND received_date != ''"
         " ORDER BY received_date, code"
@@ -48,7 +48,7 @@ def fabric_ageing(session: Session, *, as_of: date) -> Payload:
         "value_cents": 0,
     }
     oldest: list[Payload] = []
-    for row in rows:
+    for row in fabric_ageing_rows:
         age = max((as_of - v.parse_date(row["received_date"], "received_date")).days, 0)
         name = next((label for limit, label in AGE_BUCKETS if age <= limit), "over_180_days")
         metres = row_decimal(row, "length_m")
@@ -92,7 +92,7 @@ def trim_cover(session: Session) -> Payload:
     same item can be surplus for one buyer programme and short for the
     next, so both numbers are stated per item.
     """
-    rows = session.fetchall(
+    trim_cover_rows = session.fetchall(
         "SELECT b.item_code,"
         " SUM(po.quantity * CAST(b.consumption AS REAL)"
         "   * (1 + b.wastage_bp / 10000.0)) AS demand,"
@@ -105,7 +105,7 @@ def trim_cover(session: Session) -> Payload:
         " GROUP BY b.item_code ORDER BY b.item_code"
     )
     items: list[Payload] = []
-    for row in rows:
+    for row in trim_cover_rows:
         demand = Decimal(str(row["demand"] or 0)).quantize(Decimal("0.01"))
         stock = row_int(row, "stock")
         shortfall = max(demand - stock, Decimal(0))
@@ -141,7 +141,7 @@ def remnant_plan(session: Session, *, min_metres: str) -> Payload:
     cutting knows what leftovers can actually cover.
     """
     minimum = v.decimal_range(min_metres, "min_metres", "0", "100000", allow_zero=True)
-    rows = session.fetchall(
+    remnant_rows = session.fetchall(
         "SELECT fr.fabric_code, r.colour, r.shade_lot, r.metres, r.code"
         " FROM remnants r JOIN fabric_rolls fr ON fr.id = r.roll_id"
         " WHERE r.status = 'available'"
@@ -150,7 +150,7 @@ def remnant_plan(session: Session, *, min_metres: str) -> Payload:
     groups: dict[tuple[str, str, str], dict[str, object]] = {}
     usable = Decimal(0)
     below = Decimal(0)
-    for row in rows:
+    for row in remnant_rows:
         metres = row_decimal(row, "metres")
         key = (str(row["fabric_code"]), str(row["colour"]), str(row["shade_lot"]))
         group = groups.setdefault(

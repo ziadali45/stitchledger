@@ -22,11 +22,11 @@ from stitchledger.store import Session, row_decimal, row_int
 
 
 def _fabric_prices(session: Session) -> dict[str, int]:
-    rows = session.fetchall(
+    _fabric_prices_rows = session.fetchall(
         "SELECT item_code, MIN(unit_cost_cents) AS price FROM bom_lines"
         " WHERE item_kind = 'fabric' GROUP BY item_code"
     )
-    return {str(row["item_code"]): row_int(row, "price") for row in rows}
+    return {str(row["item_code"]): row_int(row, "price") for row in _fabric_prices_rows}
 
 
 @dataclass
@@ -113,7 +113,7 @@ def committed_value(session: Session, po_id: int) -> Payload:
     """Fabric held or issued against one order, valued at BOM cost."""
     po = get_record(session, entity("purchase-order"), po_id)
     prices = _fabric_prices(session)
-    rows = session.fetchall(
+    committed_value_rows = session.fetchall(
         "SELECT r.status AS status, r.metres AS metres, f.fabric_code AS fabric_code"
         " FROM reservations r JOIN fabric_rolls f ON f.id = r.roll_id"
         " WHERE r.po_id = ? AND r.status IN ('held', 'issued') ORDER BY r.id",
@@ -123,7 +123,7 @@ def committed_value(session: Session, po_id: int) -> Payload:
     issued_metres = Decimal(0)
     committed = 0
     unpriced_metres = Decimal(0)
-    for row in rows:
+    for row in committed_value_rows:
         metres = row_decimal(row, "metres")
         if row["status"] == "held":
             held_metres += metres

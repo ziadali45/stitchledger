@@ -166,7 +166,7 @@ def required_output(
 def order_board(session: Session, *, as_of: date, limit: int = 50) -> Payload:
     """Every open order with stage percentages, soonest ship first."""
     cap = v.require_range(v.parse_int(limit, "limit"), "limit", 1, 500)
-    rows = session.fetchall(
+    order_rows = session.fetchall(
         "SELECT po.code, po.quantity, po.ship_date, po.status,"
         " COALESCE(cut.n, 0) AS cut, COALESCE(sewn.n, 0) AS sewn,"
         " COALESCE(packed.n, 0) AS packed, COALESCE(cartoned.n, 0) AS cartoned"
@@ -188,7 +188,7 @@ def order_board(session: Session, *, as_of: date, limit: int = 50) -> Payload:
     )
     board: list[Payload] = []
     overdue = 0
-    for row in rows:
+    for row in order_rows:
         quantity = row_int(row, "quantity")
         ship = v.parse_date(row["ship_date"], "ship_date")
         days = business_days_between(as_of, ship)

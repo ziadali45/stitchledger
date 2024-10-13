@@ -30,7 +30,7 @@ EXPIRY_HORIZON_DAYS = 90
 def _certified(session: Session, as_of: date) -> dict[str, dict[str, object]]:
     """Active, unexpired certification depth per declared skill."""
     horizon = (as_of + timedelta(days=EXPIRY_HORIZON_DAYS)).isoformat()
-    rows = session.fetchall(
+    _certified_rows = session.fetchall(
         "SELECT skill, COUNT(DISTINCT operator_code) AS operators,"
         " COUNT(DISTINCT CASE WHEN level = 'advanced' THEN operator_code END) AS advanced,"
         " SUM(CASE WHEN expiry_date <= ? THEN 1 ELSE 0 END) AS expiring_soon"
@@ -42,7 +42,7 @@ def _certified(session: Session, as_of: date) -> dict[str, dict[str, object]]:
         skill: {"skill": skill, "operators": 0, "advanced": 0, "expiring_soon": 0}
         for skill in SKILLS
     }
-    for row in rows:
+    for row in _certified_rows:
         depth[str(row["skill"])] = {
             "skill": row["skill"],
             "operators": row_int(row, "operators"),
@@ -160,7 +160,7 @@ def absence_risk_board(session: Session, *, as_of: date, window_days: int = 30) 
     """Attendance rate per line from recorded operator-hours, worst first."""
     window = v.require_range(window_days, "window_days", 7, 180)
     since = (as_of - timedelta(days=window)).isoformat()
-    rows = session.fetchall(
+    absence_risk_rows = session.fetchall(
         "SELECT l.code AS line, l.operators AS staffed, l.status,"
         " COUNT(pe.id) AS entry_hours,"
         " COALESCE(SUM(pe.operators_present), 0) AS present_hours,"
@@ -175,7 +175,7 @@ def absence_risk_board(session: Session, *, as_of: date, window_days: int = 30) 
     )
     enriched: list[Payload] = []
     at_risk: list[str] = []
-    for row in rows:
+    for row in absence_risk_rows:
         staffed = row_int(row, "staffed")
         entry_hours = row_int(row, "entry_hours")
         present = row_int(row, "present_hours")
