@@ -24,13 +24,13 @@ from stitchledger.store import Session, row_int
 def certificate_expiry(session: Session, *, as_of: date, warn_days: int = 90) -> Payload:
     """Every live certificate with days to expiry and warning state."""
     warn = v.require_range(v.parse_int(warn_days, "warn_days"), "warn_days", 1, 730)
-    rows = session.fetchall(
+    certificate_expiry_rows = session.fetchall(
         "SELECT code, kind, issuer, scope, expiry_date, status FROM certificates"
         " WHERE status != 'revoked' ORDER BY expiry_date, code"
     )
     certificates: list[Payload] = []
     expired = expiring = 0
-    for row in rows:
+    for row in certificate_expiry_rows:
         expiry = v.parse_date(row["expiry_date"], "expiry_date")
         days = (expiry - as_of).days
         if row["status"] == "expired" or days < 0:

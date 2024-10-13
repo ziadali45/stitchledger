@@ -117,7 +117,7 @@ class SwitchingReplay:
 
 def _buyer_lots(session: Session) -> dict[str, list[LotResult]]:
     """Closed final/pre-shipment lots grouped by buyer, one query."""
-    rows = session.fetchall(
+    _buyer_lots_rows = session.fetchall(
         "SELECT b.code AS buyer, i.code, po.code AS po, i.inspected_date, i.result"
         " FROM inspections i"
         " JOIN purchase_orders po ON po.id = i.po_id"
@@ -126,7 +126,7 @@ def _buyer_lots(session: Session) -> dict[str, list[LotResult]]:
         " ORDER BY b.code, i.inspected_date, i.id"
     )
     grouped: dict[str, list[LotResult]] = {}
-    for row in rows:
+    for row in _buyer_lots_rows:
         lot = LotResult(
             code=str(row["code"]),
             po=str(row["po"]),

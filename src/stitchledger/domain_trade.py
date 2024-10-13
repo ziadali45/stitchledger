@@ -123,12 +123,12 @@ def cost_variance(session: Session, po_id: int) -> Payload:
     """Actual cost by category versus target cost and order value."""
     po = get_record(session, entity("purchase-order"), po_id)
     style = get_record(session, entity("style"), row_int(po, "style_id"))
-    rows = session.fetchall(
+    cost_variance_rows = session.fetchall(
         "SELECT category, SUM(amount_cents) AS total, COUNT(*) AS entries"
         " FROM cost_actuals WHERE po_id = ? GROUP BY category ORDER BY category",
         (po_id,),
     )
-    actual = sum(row_int(row, "total") for row in rows)
+    actual = sum(row_int(row, "total") for row in cost_variance_rows)
     quantity = row_int(po, "quantity")
     target_per_garment = row_int(style, "target_cost_cents")
     target_total = target_per_garment * quantity
@@ -152,7 +152,7 @@ def cost_variance(session: Session, po_id: int) -> Payload:
         "margin_pct": str(v.quantize(Decimal(value - actual) * 100 / Decimal(value), "0.01"))
         if value
         else "0",
-        "rows": rows,
+        "rows": cost_variance_rows,
         "verdict": "over_target" if target_total and actual > target_total else "within_target",
     }
 

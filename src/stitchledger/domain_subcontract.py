@@ -115,7 +115,7 @@ def close_subcontract(session: Session, order_id: int, *, actor: str) -> Payload
 def subcontract_board(session: Session, *, as_of: str) -> Payload:
     """Open subcontract orders with outstanding pieces and payables."""
     as_of_date = v.parse_date(as_of, "as_of")
-    rows = session.fetchall(
+    subcontract_rows = session.fetchall(
         "SELECT s.code, s.vendor, s.process, po.code AS po_code, s.quantity,"
         " s.received_qty, s.rejected_qty, s.rate_cents_per_piece, s.due_date,"
         " s.status FROM subcontract_orders s"
@@ -125,7 +125,7 @@ def subcontract_board(session: Session, *, as_of: str) -> Payload:
     )
     board: list[Payload] = []
     overdue: list[str] = []
-    for row in rows:
+    for row in subcontract_rows:
         outstanding = (
             row_int(row, "quantity") - row_int(row, "received_qty") - row_int(row, "rejected_qty")
         )

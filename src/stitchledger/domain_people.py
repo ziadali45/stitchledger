@@ -41,7 +41,7 @@ def line_output(
     if (end - start).days > 366:
         raise refused("range_too_wide", "output range may span at most 366 days")
     limit_bp = v.bp_range(defect_limit_bp, "defect_limit_bp")
-    rows = session.fetchall(
+    line_output_rows = session.fetchall(
         "SELECT entry_date, SUM(produced) AS produced, SUM(defects) AS defects,"
         " MAX(operators_present) AS operators_present, COUNT(*) AS entries"
         " FROM production_entries WHERE line_id = ? AND entry_date BETWEEN ? AND ?"
@@ -54,7 +54,7 @@ def line_output(
     worst_day: str | None = None
     best_produced = -1
     worst_produced = 0
-    for row in rows:
+    for row in line_output_rows:
         produced = row_int(row, "produced")
         defects = row_int(row, "defects")
         produced_total += produced
@@ -105,7 +105,7 @@ def line_output(
 def operator_roster(session: Session, line_id: int) -> Payload:
     """Declared headcount versus active roster by grade and absence."""
     line = get_record(session, entity("sewing-line"), line_id)
-    rows = session.fetchall(
+    operator_roster_rows = session.fetchall(
         "SELECT skill_grade, status, COUNT(*) AS operators,"
         " COALESCE(AVG(efficiency_bp), 0) AS avg_efficiency_bp"
         " FROM line_operators WHERE line_id = ? GROUP BY skill_grade, status",
@@ -116,7 +116,7 @@ def operator_roster(session: Session, line_id: int) -> Payload:
     }
     active = absent = left = 0
     efficiency_weighted = Decimal(0)
-    for row in rows:
+    for row in operator_roster_rows:
         grade = str(row["skill_grade"])
         status = str(row["status"])
         count = row_int(row, "operators")

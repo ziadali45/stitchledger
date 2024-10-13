@@ -33,7 +33,7 @@ def lc_exposure_board(session: Session, *, as_of: date, horizon_days: int = 30) 
     """
     horizon = _horizon(as_of, horizon_days)
     day = as_of.isoformat()
-    rows = session.fetchall(
+    lc_exposure_rows = session.fetchall(
         "SELECT po.code AS po, b.code AS buyer, po.ship_date, po.status AS po_status,"
         " po.quantity * po.unit_price_cents AS po_value_cents,"
         " COALESCE(m.milestones, 0) AS milestones,"
@@ -64,7 +64,7 @@ def lc_exposure_board(session: Session, *, as_of: date, horizon_days: int = 30) 
         (day, day, horizon.isoformat()),
     )
     enriched: list[Payload] = []
-    for row in rows:
+    for row in lc_exposure_rows:
         value = row_int(row, "po_value_cents")
         scheduled = row_int(row, "scheduled_cents")
         allocated = row_int(row, "allocated_bp")
@@ -137,7 +137,7 @@ def certificate_risk_board(session: Session, *, as_of: date, horizon_days: int =
     """
     horizon = _horizon(as_of, horizon_days)
     day = as_of.isoformat()
-    rows = session.fetchall(
+    certificate_risk_rows = session.fetchall(
         "SELECT kind, COUNT(*) AS certificates, COUNT(DISTINCT issuer) AS issuers,"
         " SUM(CASE WHEN status != 'revoked' AND expiry_date < ? THEN 1 ELSE 0 END)"
         "   AS expired,"
@@ -151,7 +151,7 @@ def certificate_risk_board(session: Session, *, as_of: date, horizon_days: int =
         (day, day, horizon.isoformat(), horizon.isoformat()),
     )
     enriched: list[Payload] = []
-    for row in rows:
+    for row in certificate_risk_rows:
         if row_int(row, "expired"):
             state = "expired_present"
         elif row_int(row, "expiring_soon"):
@@ -225,7 +225,7 @@ def freight_quote_board(session: Session, *, as_of: date, horizon_days: int = 14
     """
     horizon = _horizon(as_of, horizon_days)
     day = as_of.isoformat()
-    rows = session.fetchall(
+    freight_quote_rows = session.fetchall(
         "SELECT origin, destination, method, COUNT(*) AS quotes,"
         " COUNT(DISTINCT carrier) AS carriers,"
         " SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) AS active,"
@@ -246,7 +246,7 @@ def freight_quote_board(session: Session, *, as_of: date, horizon_days: int = 14
         (day, day, horizon.isoformat(), day, day, day),
     )
     enriched: list[Payload] = []
-    for row in rows:
+    for row in freight_quote_rows:
         if row_int(row, "stale"):
             state = "stale_present"
         elif row_int(row, "expiring_soon"):

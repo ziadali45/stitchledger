@@ -97,17 +97,17 @@ def shipment_documents(session: Session, shipment_id: int) -> Payload:
 
 def buyer_concentration(session: Session) -> Payload:
     """Open order value share by buyer with a Herfindahl index."""
-    rows = session.fetchall(
+    buyer_concentration_rows = session.fetchall(
         "SELECT b.code AS buyer, COUNT(*) AS orders,"
         " COALESCE(SUM(p.quantity * p.unit_price_cents), 0) AS value_cents"
         " FROM purchase_orders p JOIN buyers b ON b.id = p.buyer_id"
         " WHERE p.status IN ('confirmed', 'in_production')"
         " GROUP BY b.code ORDER BY value_cents DESC, b.code"
     )
-    total = sum(row_int(row, "value_cents") for row in rows)
+    total = sum(row_int(row, "value_cents") for row in buyer_concentration_rows)
     out: list[Payload] = []
     herfindahl = Decimal(0)
-    for row in rows:
+    for row in buyer_concentration_rows:
         value = row_int(row, "value_cents")
         share = Decimal(value * 100) / Decimal(total) if total else Decimal(0)
         herfindahl += share * share

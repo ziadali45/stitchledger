@@ -66,7 +66,7 @@ def attendance_impact(session: Session, line_id: int, *, period: str) -> Payload
 
 def skill_matrix(session: Session) -> Payload:
     """Active operators by line and skill grade with single-cover risk."""
-    rows = session.fetchall(
+    skill_matrix_rows = session.fetchall(
         "SELECT l.code AS line_code, o.skill_grade, COUNT(*) AS operators,"
         " ROUND(AVG(o.efficiency_bp)) AS avg_efficiency_bp"
         " FROM line_operators o JOIN sewing_lines l ON l.id = o.line_id"
@@ -75,7 +75,7 @@ def skill_matrix(session: Session) -> Payload:
     )
     matrix: list[Payload] = []
     single_cover: list[Payload] = []
-    for row in rows:
+    for row in skill_matrix_rows:
         entry = {
             "line_code": row["line_code"],
             "skill_grade": row["skill_grade"],
@@ -96,7 +96,7 @@ def skill_matrix(session: Session) -> Payload:
 def training_plan(session: Session, *, target_efficiency_bp: int) -> Payload:
     """Operators below a target efficiency with sessions to close the gap."""
     target = v.bp_range(target_efficiency_bp, "target_efficiency_bp")
-    rows = session.fetchall(
+    training_rows = session.fetchall(
         "SELECT l.code AS line_code, o.operator_code, o.name, o.skill_grade,"
         " o.efficiency_bp FROM line_operators o"
         " JOIN sewing_lines l ON l.id = o.line_id"
@@ -105,7 +105,7 @@ def training_plan(session: Session, *, target_efficiency_bp: int) -> Payload:
         (target,),
     )
     plan: list[Payload] = []
-    for row in rows:
+    for row in training_rows:
         gap = target - row_int(row, "efficiency_bp")
         sessions = -(-gap // TRAINING_GAIN_BP_PER_SESSION)
         plan.append(

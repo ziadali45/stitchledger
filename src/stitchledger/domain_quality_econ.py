@@ -91,12 +91,12 @@ def defect_cost(session: Session, *, cost_cents_per_defect: int) -> Payload:
     criticals that fail audits.
     """
     rate = _rate(cost_cents_per_defect, "cost_cents_per_defect")
-    rows = session.fetchall(
+    defect_cost_rows = session.fetchall(
         "SELECT category, severity, SUM(count) AS defects FROM defect_records"
         " GROUP BY category, severity ORDER BY category, severity"
     )
     categories: dict[str, dict[str, object]] = {}
-    for row in rows:
+    for row in defect_cost_rows:
         category = str(row["category"])
         entry = categories.setdefault(
             category, {"category": category, "defects": 0, "weighted": 0, "cost_cents": 0}

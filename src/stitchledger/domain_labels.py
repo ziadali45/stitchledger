@@ -189,7 +189,7 @@ def label_payload(session: Session, batch_id: int, *, serial: int) -> Payload:
 def serial_audit(session: Session, *, prefix: str) -> Payload:
     """Serial ranges for one prefix with gaps between live batches."""
     wanted = v.require_text(prefix, "prefix", max_len=20).upper()
-    rows = session.fetchall(
+    serial_audit_rows = session.fetchall(
         "SELECT code, kind, start_serial, label_count, status FROM label_batches"
         " WHERE prefix = ? ORDER BY start_serial, id",
         (wanted,),
@@ -198,7 +198,7 @@ def serial_audit(session: Session, *, prefix: str) -> Payload:
     gaps: list[Payload] = []
     live_end = 0
     live_total = 0
-    for row in rows:
+    for row in serial_audit_rows:
         start = row_int(row, "start_serial")
         end = _range_end(start, row_int(row, "label_count"))
         ranges.append(
@@ -231,12 +231,12 @@ def label_plan(session: Session, po_id: int, *, pieces_per_carton: int) -> Paylo
     quantity = row_int(po, "quantity")
     cartons = math.ceil(quantity / per_carton)
     needed = {"carton": cartons, "piece": quantity, "hangtag": quantity, "poly_bag": quantity}
-    rows = session.fetchall(
+    label_rows = session.fetchall(
         "SELECT kind, SUM(label_count) AS allocated FROM label_batches"
         " WHERE po_id = ? AND status != 'void' GROUP BY kind",
         (po_id,),
     )
-    allocated = {str(row["kind"]): row_int(row, "allocated") for row in rows}
+    allocated = {str(row["kind"]): row_int(row, "allocated") for row in label_rows}
     kinds = [
         {
             "kind": kind,

@@ -24,7 +24,7 @@ PARETO_TARGET_PCT = Decimal(80)
 def downtime_pareto_board(session: Session, *, period: str) -> Payload:
     """Breakdown downtime by machine with cumulative Pareto share."""
     period = validate_period(period)
-    rows = session.fetchall(
+    downtime_pareto_rows = session.fetchall(
         "SELECT m.code AS machine, m.kind, COUNT(j.id) AS breakdowns,"
         " COALESCE(SUM(j.downtime_minutes), 0) AS downtime_minutes,"
         " COALESCE(SUM(j.cost_cents), 0) AS cost_cents"
@@ -34,11 +34,11 @@ def downtime_pareto_board(session: Session, *, period: str) -> Payload:
         " GROUP BY m.id ORDER BY downtime_minutes DESC, m.code",
         (period,),
     )
-    total = sum(row_int(row, "downtime_minutes") for row in rows)
+    total = sum(row_int(row, "downtime_minutes") for row in downtime_pareto_rows)
     enriched: list[Payload] = []
     cumulative = Decimal(0)
     vital_few: list[str] = []
-    for row in rows:
+    for row in downtime_pareto_rows:
         downtime = row_int(row, "downtime_minutes")
         share = Decimal(downtime) * 100 / total if total else Decimal(0)
         cumulative += share
@@ -78,7 +78,7 @@ def downtime_pareto_board(session: Session, *, period: str) -> Payload:
 
 def maintenance_backlog_board(session: Session, *, as_of: date) -> Payload:
     """Open maintenance jobs aged from scheduled date, by kind and bucket."""
-    rows = session.fetchall(
+    maintenance_backlog_rows = session.fetchall(
         "SELECT j.code, j.kind, j.scheduled_date, j.status, m.code AS machine"
         " FROM maintenance_jobs j JOIN machines m ON m.id = j.machine_id"
         " WHERE j.status IN ('scheduled', 'in_progress')"
@@ -89,7 +89,7 @@ def maintenance_backlog_board(session: Session, *, as_of: date) -> Payload:
     by_kind: dict[str, int] = {}
     enriched: list[Payload] = []
     overdue = 0
-    for row in rows:
+    for row in maintenance_backlog_rows:
         age = (as_of - v.parse_date(row["scheduled_date"], "scheduled_date")).days
         if age <= 0:
             bucket = "not_due"
@@ -133,7 +133,7 @@ def replacement_candidates(session: Session, *, as_of: date) -> Payload:
     cost. Fifty points is replace-soon, thirty is watch. Components
     are stated per machine so the score can be argued with.
     """
-    rows = session.fetchall(
+    replacement_candidates_rows = session.fetchall(
         "SELECT m.code AS machine, m.kind, m.installed_date,"
         " SUM(CASE WHEN j.kind = 'breakdown' AND j.status = 'done' THEN 1 ELSE 0 END)"
         "   AS breakdowns,"
@@ -146,7 +146,7 @@ def replacement_candidates(session: Session, *, as_of: date) -> Payload:
         (),
     )
     enriched: list[Payload] = []
-    for row in rows:
+    for row in replacement_candidates_rows:
         installed = v.parse_date(row["installed_date"], "installed_date")
         age_years = Decimal(max((as_of - installed).days, 0)) / Decimal("365.25")
         breakdowns = row_int(row, "breakdowns")

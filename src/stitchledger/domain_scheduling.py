@@ -123,7 +123,7 @@ def schedule_board(session: Session, *, as_of: date) -> Payload:
     and latest closed final-audit result per order; verdicts are then
     pure date arithmetic over those rows.
     """
-    rows = session.fetchall(
+    schedule_rows = session.fetchall(
         "SELECT po.id AS po_id, po.code AS po_code, po.quantity, po.ship_date,"
         " b.code AS booking_code, b.carrier, b.method, b.etd, b.cutoff_date,"
         " b.status AS booking_status,"
@@ -140,7 +140,7 @@ def schedule_board(session: Session, *, as_of: date) -> Payload:
     )
     board: list[Payload] = []
     counts = {"on_track": 0, "at_risk": 0, "cutoff_missed": 0, "unbooked": 0, "unbooked_late": 0}
-    for row in rows:
+    for row in schedule_rows:
         ship_date = v.parse_date(row["ship_date"], "ship_date")
         packed = row_int(row, "packed")
         quantity = row_int(row, "quantity")
@@ -193,7 +193,7 @@ def quote_comparison(session: Session, po_id: int, *, cbm: str, as_of: date) -> 
     volume = v.decimal_range(cbm, "cbm", low="0.001", high="100000")
     po = get_record(session, entity("purchase-order"), po_id)
     ship_date = v.parse_date(po["ship_date"], "ship_date")
-    rows = session.fetchall(
+    quote_comparison_rows = session.fetchall(
         "SELECT code, carrier, method, origin, destination, rate_cents_per_cbm,"
         " transit_days, valid_until FROM freight_quotes"
         " WHERE status = 'active' AND valid_until >= ?"
@@ -201,7 +201,7 @@ def quote_comparison(session: Session, po_id: int, *, cbm: str, as_of: date) -> 
         (as_of.isoformat(),),
     )
     quotes: list[Payload] = []
-    for row in rows:
+    for row in quote_comparison_rows:
         total = (Decimal(row_int(row, "rate_cents_per_cbm")) * volume).quantize(Decimal("1"))
         arrival = as_of + timedelta(days=row_int(row, "transit_days"))
         quotes.append(
@@ -238,7 +238,7 @@ def consolidation_plan(session: Session, *, as_of: date) -> Payload:
     one container; the plan shows quantity, booked share and the earliest
     cutoff in each group so a forwarder call can cover the group.
     """
-    rows = session.fetchall(
+    consolidation_rows = session.fetchall(
         "SELECT b.code AS buyer_code, strftime('%Y-W%W', po.ship_date) AS ship_week,"
         " COUNT(*) AS orders, SUM(po.quantity) AS quantity,"
         " SUM(CASE WHEN bk.id IS NOT NULL THEN 1 ELSE 0 END) AS booked,"
@@ -261,7 +261,7 @@ def consolidation_plan(session: Session, *, as_of: date) -> Payload:
             "first_ship_date": row["first_ship_date"],
             "consolidatable": row_int(row, "orders") > 1,
         }
-        for row in rows
+        for row in consolidation_rows
     ]
     return {
         "as_of": as_of.isoformat(),

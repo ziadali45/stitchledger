@@ -64,7 +64,7 @@ class OpenWork:
 
 def _open_work(session: Session) -> list[OpenWork]:
     """Open orders with produced pieces, in one set-based query."""
-    rows = session.fetchall(
+    _open_work_rows = session.fetchall(
         "SELECT po.code AS po, b.code AS buyer, s.code AS style, po.ship_date,"
         " po.quantity, s.smv_minutes,"
         " COALESCE((SELECT SUM(pe.produced) FROM production_entries pe"
@@ -85,7 +85,7 @@ def _open_work(session: Session) -> list[OpenWork]:
             produced=row_int(row, "produced"),
             smv_minutes=row_decimal(row, "smv_minutes"),
         )
-        for row in rows
+        for row in _open_work_rows
     ]
 
 

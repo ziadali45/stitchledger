@@ -23,14 +23,14 @@ GRADE_RANK = {"A": 4, "B": 3, "C": 2, "D": 1}
 
 
 def _operations(session: Session, style_id: int) -> list[Payload]:
-    rows = session.fetchall(
+    _operations_rows = session.fetchall(
         "SELECT seq, name, machine, smv_minutes, grade FROM operations"
         " WHERE style_id = ? ORDER BY seq",
         (style_id,),
     )
-    if not rows:
+    if not _operations_rows:
         raise refused("no_operations", "style has no operation bulletin to balance")
-    return rows
+    return _operations_rows
 
 
 def line_balance(
@@ -98,13 +98,13 @@ def line_balance(
 def skill_matrix(session: Session, line_id: int) -> Payload:
     """Operator headcount and average efficiency by skill grade."""
     line = get_record(session, entity("sewing-line"), line_id)
-    rows = session.fetchall(
+    skill_matrix_rows = session.fetchall(
         "SELECT skill_grade, efficiency_bp, status FROM line_operators WHERE line_id = ?",
         (line_id,),
     )
     grades: dict[str, dict[str, object]] = {}
     for grade in ("A", "B", "C", "D"):
-        members = [r for r in rows if r["skill_grade"] == grade]
+        members = [r for r in skill_matrix_rows if r["skill_grade"] == grade]
         active = [r for r in members if r["status"] == "active"]
         avg = sum(row_int(r, "efficiency_bp") for r in active) / len(active) if active else 0
         grades[grade] = {
@@ -115,8 +115,8 @@ def skill_matrix(session: Session, line_id: int) -> Payload:
     return {
         "line": line["code"],
         "declared_operators": line["operators"],
-        "registered": len(rows),
-        "active": sum(1 for r in rows if r["status"] == "active"),
+        "registered": len(skill_matrix_rows),
+        "active": sum(1 for r in skill_matrix_rows if r["status"] == "active"),
         "grades": grades,
     }
 

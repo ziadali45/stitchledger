@@ -32,7 +32,7 @@ def vendor_scorecard_board(session: Session, *, as_of: date) -> Payload:
     the same as flawless.
     """
     day = as_of.isoformat()
-    rows = session.fetchall(
+    vendor_scorecard_rows = session.fetchall(
         "SELECT vendor, COUNT(*) AS orders, SUM(quantity) AS sent,"
         " SUM(received_qty) AS received, SUM(rejected_qty) AS rejected,"
         " SUM(quantity - received_qty - rejected_qty) AS outstanding,"
@@ -50,7 +50,7 @@ def vendor_scorecard_board(session: Session, *, as_of: date) -> Payload:
         (day, day, day, day, day),
     )
     enriched: list[Payload] = []
-    for row in rows:
+    for row in vendor_scorecard_rows:
         received = row_int(row, "received")
         rejected = row_int(row, "rejected")
         accounted = received + rejected
@@ -122,7 +122,7 @@ def subcontract_exposure_board(session: Session, *, as_of: date) -> Payload:
     pieces.
     """
     day = as_of.isoformat()
-    rows = session.fetchall(
+    subcontract_exposure_rows = session.fetchall(
         "SELECT vendor, COUNT(*) AS open_orders, SUM(quantity) AS sent,"
         " SUM(quantity - received_qty - rejected_qty) AS outstanding,"
         " SUM(received_qty * rate_cents_per_piece) AS payable_cents,"
@@ -139,9 +139,9 @@ def subcontract_exposure_board(session: Session, *, as_of: date) -> Payload:
         " GROUP BY vendor ORDER BY outstanding DESC, vendor",
         (day, day, day),
     )
-    total_outstanding = sum(row_int(row, "outstanding") for row in rows)
+    total_outstanding = sum(row_int(row, "outstanding") for row in subcontract_exposure_rows)
     enriched: list[Payload] = []
-    for row in rows:
+    for row in subcontract_exposure_rows:
         outstanding = row_int(row, "outstanding")
         enriched.append(
             {
@@ -201,7 +201,7 @@ def process_yield_board(
         0,
         100_000,
     )
-    rows = session.fetchall(
+    process_yield_rows = session.fetchall(
         "SELECT process, COUNT(*) AS orders, SUM(quantity) AS sent,"
         " SUM(received_qty) AS received, SUM(rejected_qty) AS rejected,"
         " SUM(quantity - received_qty - rejected_qty) AS outstanding,"
@@ -211,7 +211,7 @@ def process_yield_board(
         (period,),
     )
     enriched: list[Payload] = []
-    for row in rows:
+    for row in process_yield_rows:
         sent = row_int(row, "sent")
         received = row_int(row, "received")
         rejected = row_int(row, "rejected")

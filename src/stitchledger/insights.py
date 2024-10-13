@@ -40,13 +40,13 @@ def run_report(session: Session, name: str, *, as_of: date, limit: int = 50) -> 
         raise unusable("unknown_report", f"unknown report {name!r}", report=name)
     if not 1 <= limit <= 500:
         raise unusable("out_of_range", "limit must be between 1 and 500", field="limit")
-    rows = session.fetchall(report.sql, {"as_of": as_of.isoformat(), "limit": limit})
+    run_report_rows = session.fetchall(report.sql, {"as_of": as_of.isoformat(), "limit": limit})
     return {
         "report": name,
         "description": report.description,
         "as_of": as_of.isoformat(),
-        "total": len(rows),
-        "rows": rows,
+        "total": len(run_report_rows),
+        "rows": run_report_rows,
     }
 
 
@@ -82,13 +82,13 @@ def search_records(session: Session, term: str, *, limit: int = 50) -> dict[str,
         if has_name:
             params.append(pattern)
         params.append(limit)
-    rows = session.fetchall(" UNION ALL ".join(branches), params)
+    search_records_rows = session.fetchall(" UNION ALL ".join(branches), params)
     grouped: dict[str, list[dict[str, object]]] = {}
-    for row in rows:
+    for row in search_records_rows:
         match: dict[str, object] = {"code": row["code"]}
         if row["name"] is not None:
             match["name"] = row["name"]
         grouped.setdefault(str(row["entity"]), []).append(match)
     groups = [{"entity": name, "matches": grouped[name]} for name in order if name in grouped]
-    total = len(rows)
+    total = len(search_records_rows)
     return {"term": term, "total": total, "groups": groups}
