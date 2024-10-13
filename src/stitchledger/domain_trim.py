@@ -75,7 +75,7 @@ def _stock(session: Session, item_code: str) -> int:
 
 
 def _demand(session: Session, item_code: str) -> list[Demand]:
-    rows = session.fetchall(
+    _demand_rows = session.fetchall(
         "SELECT po.id AS po_id, po.code, po.quantity, po.ship_date,"
         " b.consumption, b.wastage_bp, b.unit, b.unit_cost_cents"
         " FROM purchase_orders po"
@@ -98,7 +98,7 @@ def _demand(session: Session, item_code: str) -> list[Demand]:
             unit=str(row["unit"]),
             unit_cost_cents=row_int(row, "unit_cost_cents"),
         )
-        for row in rows
+        for row in _demand_rows
     ]
 
 

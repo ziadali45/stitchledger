@@ -128,34 +128,34 @@ def composition_label(
 def capa_status(session: Session, finding_id: int, *, as_of: date) -> Payload:
     """CAPA actions for one finding: progress, overdue, closability."""
     finding = get_record(session, entity("audit-finding"), finding_id)
-    rows = session.fetchall(
+    capa_status_rows = session.fetchall(
         "SELECT code, action, owner, due_date, status, evidence FROM capa_actions"
         " WHERE finding_id = ? ORDER BY due_date, id",
         (finding_id,),
     )
     overdue = [
         row["code"]
-        for row in rows
+        for row in capa_status_rows
         if row["status"] not in {"done", "verified"}
         and v.parse_date(row["due_date"], "due_date") < as_of
     ]
-    verified = sum(1 for row in rows if row["status"] == "verified")
+    verified = sum(1 for row in capa_status_rows if row["status"] == "verified")
     return {
         "finding": finding["code"],
         "finding_status": finding["status"],
         "severity": finding["severity"],
-        "actions": len(rows),
+        "actions": len(capa_status_rows),
         "verified": verified,
         "overdue": overdue,
-        "rows": rows,
-        "closable": bool(rows) and verified == len(rows),
-        "verdict": "closable" if rows and verified == len(rows) else "open",
+        "rows": capa_status_rows,
+        "closable": bool(capa_status_rows) and verified == len(capa_status_rows),
+        "verdict": "closable" if capa_status_rows and verified == len(capa_status_rows) else "open",
     }
 
 
 def capa_overdue(session: Session, *, as_of: date) -> Payload:
     """Every overdue CAPA action across findings, worst severity first."""
-    rows = session.fetchall(
+    capa_overdue_rows = session.fetchall(
         "SELECT c.code, c.action, c.owner, c.due_date, c.status,"
         " f.code AS finding, f.severity FROM capa_actions c"
         " JOIN audit_findings f ON f.id = c.finding_id"
@@ -166,7 +166,7 @@ def capa_overdue(session: Session, *, as_of: date) -> Payload:
     )
     enriched = [
         {**row, "days_overdue": (as_of - v.parse_date(row["due_date"], "due_date")).days}
-        for row in rows
+        for row in capa_overdue_rows
     ]
     return {
         "as_of": as_of.isoformat(),
@@ -182,11 +182,11 @@ def close_finding(session: Session, key: object, *, actor: str) -> Payload:
         finding = get_record(session, entity("audit-finding"), key)
         if finding["status"] == "closed":
             raise refused("bad_transition", "audit-finding is already closed")
-        rows = session.fetchall(
+        close_finding_rows = session.fetchall(
             "SELECT status FROM capa_actions WHERE finding_id = ?", (row_int(finding, "id"),)
         )
-        if rows and any(row["status"] != "verified" for row in rows):
-            open_actions = sum(1 for row in rows if row["status"] != "verified")
+        if close_finding_rows and any(row["status"] != "verified" for row in close_finding_rows):
+            open_actions = sum(1 for row in close_finding_rows if row["status"] != "verified")
             raise refused(
                 "capa_incomplete",
                 f"{open_actions} CAPA action(s) are not verified; finding stays open",
@@ -200,7 +200,7 @@ def close_finding(session: Session, key: object, *, actor: str) -> Payload:
             expect={"status": str(finding["status"])},
         )
         result = get_record(session, entity("audit-finding"), row_int(finding, "id"))
-        result["capa_actions"] = len(rows)
+        result["capa_actions"] = len(close_finding_rows)
         return result
 
 

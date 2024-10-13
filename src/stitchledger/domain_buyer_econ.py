@@ -53,7 +53,7 @@ def _band(score: Decimal) -> str:
 
 def buyer_risk_board(session: Session, *, as_of: date) -> Payload:
     """Composite buyer risk scores, worst first, components stated."""
-    rows = session.fetchall(
+    buyer_risk_rows = session.fetchall(
         "SELECT b.code AS buyer, b.status,"
         " COALESCE((SELECT SUM(quantity * unit_price_cents) FROM purchase_orders"
         "   WHERE buyer_id = b.id AND status IN ('confirmed','in_production')), 0)"
@@ -77,9 +77,9 @@ def buyer_risk_board(session: Session, *, as_of: date) -> Payload:
         " FROM buyers b WHERE b.status != 'closed' ORDER BY b.code",
         {"as_of": as_of.isoformat()},
     )
-    factory_open = sum(row_int(row, "open_value_cents") for row in rows)
+    factory_open = sum(row_int(row, "open_value_cents") for row in buyer_risk_rows)
     scored: list[Payload] = []
-    for row in rows:
+    for row in buyer_risk_rows:
         invoiced = row_int(row, "invoiced_cents")
         outstanding = invoiced - row_int(row, "paid_cents")
         components = {

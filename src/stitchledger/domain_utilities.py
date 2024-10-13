@@ -25,7 +25,7 @@ PEAK_RATIO_THRESHOLD = Decimal(2)
 def peak_demand_board(session: Session, *, period: str) -> Payload:
     """Largest reading interval per meter against its period average."""
     period = validate_period(period)
-    rows = session.fetchall(
+    peak_demand_rows = session.fetchall(
         "SELECT m.code AS meter, m.kind, m.unit, COUNT(r.id) AS readings,"
         " COALESCE(SUM(CAST(r.consumption AS REAL)), 0) AS consumption,"
         " COALESCE(MAX(CAST(r.consumption AS REAL)), 0) AS peak_interval,"
@@ -38,7 +38,7 @@ def peak_demand_board(session: Session, *, period: str) -> Payload:
     )
     enriched: list[Payload] = []
     spikes: list[str] = []
-    for row in rows:
+    for row in peak_demand_rows:
         readings = row_int(row, "readings")
         consumption = row_decimal(row, "consumption")
         peak = row_decimal(row, "peak_interval")
@@ -90,7 +90,7 @@ def wash_process_board(session: Session) -> Payload:
     against the recipe target, so a process drifting over target is
     visible before buyers measure it.
     """
-    rows = session.fetchall(
+    wash_process_rows = session.fetchall(
         "SELECT wr.code AS recipe, wr.process, wr.liquor_ratio, wr.dose_g_per_litre,"
         " wr.target_shrinkage_bp,"
         " COUNT(wb.id) AS batches,"
@@ -108,7 +108,7 @@ def wash_process_board(session: Session) -> Payload:
     over_target: list[str] = []
     total_liquor = Decimal(0)
     total_chemical = Decimal(0)
-    for row in rows:
+    for row in wash_process_rows:
         garment_kg = row_decimal(row, "garment_kg")
         liquor = garment_kg * row_decimal(row, "liquor_ratio")
         chemical = liquor * row_decimal(row, "dose_g_per_litre") / 1000
@@ -163,7 +163,7 @@ def wash_process_board(session: Session) -> Payload:
 def meter_freshness_board(session: Session, *, as_of: date, stale_days: int = 35) -> Payload:
     """Active meters by days since last reading; never-read is stale."""
     threshold = v.require_range(stale_days, "stale_days", 7, 365)
-    rows = session.fetchall(
+    meter_freshness_rows = session.fetchall(
         "SELECT m.code AS meter, m.kind, m.unit, COUNT(r.id) AS readings,"
         " MAX(r.reading_date) AS last_reading"
         " FROM utility_meters m"
@@ -173,7 +173,7 @@ def meter_freshness_board(session: Session, *, as_of: date, stale_days: int = 35
     )
     enriched: list[Payload] = []
     stale: list[str] = []
-    for row in rows:
+    for row in meter_freshness_rows:
         last = row["last_reading"]
         age = (as_of - v.parse_date(last, "reading_date")).days if last else None
         is_stale = age is None or age > threshold

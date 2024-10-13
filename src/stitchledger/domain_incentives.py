@@ -215,7 +215,7 @@ def pay_payout(session: Session, payout_id: int, *, actor: str) -> Payload:
 def payout_summary(session: Session, *, period: str) -> Payload:
     """Payout totals by line and status for one payroll period."""
     period = validate_period(period)
-    rows = session.fetchall(
+    payout_rows = session.fetchall(
         "SELECT l.code AS line_code, p.status, COUNT(*) AS payouts,"
         " SUM(p.pieces) AS pieces, SUM(p.amount_cents) AS amount_cents,"
         " SUM(CASE WHEN p.amount_cents = 0 THEN 1 ELSE 0 END) AS zero_payouts"
@@ -232,7 +232,7 @@ def payout_summary(session: Session, *, period: str) -> Payload:
             "amount_cents": row_int(row, "amount_cents"),
             "zero_payouts": row_int(row, "zero_payouts"),
         }
-        for row in rows
+        for row in payout_rows
     ]
     total = sum(row_int(row, "amount_cents") for row in summary)
     return {

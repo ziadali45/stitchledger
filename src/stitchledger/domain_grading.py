@@ -30,15 +30,15 @@ def grade_chart(session: Session, style_id: int, *, base_size: str) -> Payload:
     a hand-edited size is caught.
     """
     style = get_record(session, entity("style"), style_id)
-    rows = session.fetchall(
+    grade_chart_rows = session.fetchall(
         "SELECT size, measurement, base_value, grade_step, tolerance FROM grade_rules"
         " WHERE style_id = ? ORDER BY measurement, id",
         (style_id,),
     )
-    if not rows:
+    if not grade_chart_rows:
         raise refused("no_grade_rules", f"style {style['code']} has no grade rules")
     by_measurement: dict[str, list[Payload]] = {}
-    for row in rows:
+    for row in grade_chart_rows:
         by_measurement.setdefault(str(row["measurement"]), []).append(row)
     chart: list[Payload] = []
     drifted = 0

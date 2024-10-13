@@ -122,18 +122,18 @@ def style_cost_rollup(
 def operation_smv_total(session: Session, style_id: int) -> Payload:
     """Bulletin SMV sum versus the style header SMV: drift is reported."""
     style = get_record(session, entity("style"), style_id)
-    rows = session.fetchall(
+    operation_smv_total_rows = session.fetchall(
         "SELECT machine, smv_minutes FROM operations WHERE style_id = ? ORDER BY seq", (style_id,)
     )
-    total = sum((row_decimal(r, "smv_minutes") for r in rows), Decimal(0))
+    total = sum((row_decimal(r, "smv_minutes") for r in operation_smv_total_rows), Decimal(0))
     by_machine: dict[str, Decimal] = {}
-    for row in rows:
+    for row in operation_smv_total_rows:
         machine = str(row["machine"])
         by_machine[machine] = by_machine.get(machine, Decimal(0)) + Decimal(str(row["smv_minutes"]))
     header = row_decimal(style, "smv_minutes")
     return {
         "style": style["code"],
-        "operations": len(rows),
+        "operations": len(operation_smv_total_rows),
         "bulletin_smv": str(v.quantize(total, "0.0001")),
         "header_smv": str(header),
         "drift_minutes": str(v.quantize(total - header, "0.0001")),
@@ -180,13 +180,13 @@ def generate_tna(session: Session, po_id: int, *, weekend: str = "sat,sun", acto
 
 def tna_status(session: Session, po_id: int, *, as_of: date) -> Payload:
     po = get_record(session, entity("purchase-order"), po_id)
-    rows = session.fetchall(
+    tna_status_rows = session.fetchall(
         "SELECT name, owner, planned_date, done_date, status FROM tna_tasks"
         " WHERE po_id = ? ORDER BY planned_date, id",
         (po_id,),
     )
     overdue = []
-    for row in rows:
+    for row in tna_status_rows:
         planned = v.parse_date(row["planned_date"], "planned_date")
         if row["status"] in {"pending", "blocked"} and planned < as_of:
             overdue.append(
@@ -202,8 +202,8 @@ def tna_status(session: Session, po_id: int, *, as_of: date) -> Payload:
         "as_of": as_of.isoformat(),
         "ship_date": ship.isoformat(),
         "days_to_ship": (ship - as_of).days,
-        "tasks": len(rows),
-        "done": sum(1 for r in rows if r["status"] == "done"),
+        "tasks": len(tna_status_rows),
+        "done": sum(1 for r in tna_status_rows if r["status"] == "done"),
         "overdue": len(overdue),
         "verdict": "late" if overdue and ship <= as_of else "at_risk" if overdue else "on_track",
         "rows": overdue,
@@ -212,7 +212,7 @@ def tna_status(session: Session, po_id: int, *, as_of: date) -> Payload:
 
 def late_risk(session: Session, *, as_of: date) -> Payload:
     """Open POs whose ship date is near with matrix or audit gaps."""
-    rows = session.fetchall(
+    late_risk_rows = session.fetchall(
         "SELECT po.id, po.code, po.quantity, po.ship_date, po.status,"
         " COALESCE((SELECT SUM(quantity) FROM po_lines WHERE po_id = po.id), 0) AS matrix_total,"
         " COALESCE((SELECT SUM(quantity) FROM shipments WHERE po_id = po.id"
@@ -222,7 +222,7 @@ def late_risk(session: Session, *, as_of: date) -> Payload:
         " ORDER BY po.ship_date, po.id"
     )
     out = []
-    for row in rows:
+    for row in late_risk_rows:
         ship = v.parse_date(row["ship_date"], "ship_date")
         days = (ship - as_of).days
         remaining = row_int(row, "quantity") - row_int(row, "shipped")

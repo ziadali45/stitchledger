@@ -154,7 +154,7 @@ def recipe_cost(
 
 def wash_board(session: Session) -> Payload:
     """Wash load by process with pass rate on completed batches."""
-    rows = session.fetchall(
+    wash_rows = session.fetchall(
         "SELECT r.process,"
         " SUM(CASE WHEN b.status = 'planned' THEN b.quantity ELSE 0 END) AS planned_pieces,"
         " SUM(CASE WHEN b.status = 'running' THEN b.quantity ELSE 0 END) AS running_pieces,"
@@ -165,7 +165,7 @@ def wash_board(session: Session) -> Payload:
         " GROUP BY r.process ORDER BY r.process"
     )
     board: list[Payload] = []
-    for row in rows:
+    for row in wash_rows:
         done = row_int(row, "done_batches")
         passed = row_int(row, "passed")
         board.append(
@@ -190,7 +190,7 @@ def wash_board(session: Session) -> Payload:
 
 def shrinkage_trend(session: Session) -> Payload:
     """Measured shrinkage against target by recipe on completed batches."""
-    rows = session.fetchall(
+    shrinkage_trend_rows = session.fetchall(
         "SELECT r.code AS recipe_code, r.process, r.target_shrinkage_bp,"
         " COUNT(*) AS batches, ROUND(AVG(b.shrinkage_bp)) AS avg_shrinkage_bp,"
         " MIN(b.shrinkage_bp) AS min_shrinkage_bp, MAX(b.shrinkage_bp) AS max_shrinkage_bp,"
@@ -199,7 +199,7 @@ def shrinkage_trend(session: Session) -> Payload:
         " WHERE b.status = 'done' GROUP BY r.id ORDER BY r.code"
     )
     trend: list[Payload] = []
-    for row in rows:
+    for row in shrinkage_trend_rows:
         avg = int(Decimal(str(row["avg_shrinkage_bp"] or 0)))
         deviation = abs(avg - row_int(row, "target_shrinkage_bp"))
         trend.append(

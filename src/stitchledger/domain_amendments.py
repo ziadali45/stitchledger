@@ -189,7 +189,7 @@ def amendment_impact(session: Session, po_id: int) -> Payload:
     proposals shows what approving each one would do today.
     """
     order = get_record(session, entity("purchase-order"), po_id)
-    rows = session.fetchall(
+    amendment_impact_rows = session.fetchall(
         "SELECT code, kind, new_quantity, new_price_cents, new_ship_date, status"
         " FROM order_amendments WHERE po_id = ?"
         " AND status IN ('proposed','approved') ORDER BY id",
@@ -200,7 +200,7 @@ def amendment_impact(session: Session, po_id: int) -> Payload:
     ship = date.fromisoformat(str(order["ship_date"]))
     impact: list[Payload] = []
     total_delta = 0
-    for row in rows:
+    for row in amendment_impact_rows:
         kind = str(row["kind"])
         if kind == "quantity":
             delta = (row_int(row, "new_quantity") - quantity) * price

@@ -81,7 +81,7 @@ def renew_certification(
 def certification_board(session: Session, *, as_of: str) -> Payload:
     """Certification currency and skill coverage as of a date."""
     as_of_date = v.parse_date(as_of, "as_of")
-    rows = session.fetchall(
+    certification_rows = session.fetchall(
         "SELECT code, operator_code, skill, level, issued_date, expiry_date"
         " FROM operator_certifications WHERE status = 'active'"
         " ORDER BY expiry_date, code"
@@ -90,7 +90,7 @@ def certification_board(session: Session, *, as_of: str) -> Payload:
     expiring: list[Payload] = []
     current = 0
     coverage: dict[str, dict[str, object]] = {}
-    for row in rows:
+    for row in certification_rows:
         days_left = (date.fromisoformat(str(row["expiry_date"])) - as_of_date).days
         entry = {
             "code": row["code"],

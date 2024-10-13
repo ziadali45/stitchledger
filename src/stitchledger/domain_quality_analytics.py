@@ -32,7 +32,7 @@ def defect_trend_board(session: Session, *, as_of: date, window_days: int = 90) 
     same critical/major/minor weights as defect costing.
     """
     current_start, prior_start = _window(as_of, window_days)
-    rows = session.fetchall(
+    defect_trend_rows = session.fetchall(
         "SELECT d.category,"
         " SUM(CASE WHEN defect_day > ? AND defect_day <= ? THEN d.count ELSE 0 END)"
         "   AS current_defects,"
@@ -61,10 +61,10 @@ def defect_trend_board(session: Session, *, as_of: date, window_days: int = 90) 
             as_of.isoformat(),
         ),
     )
-    total_current = sum(row_int(row, "current_defects") for row in rows)
-    total_prior = sum(row_int(row, "prior_defects") for row in rows)
+    total_current = sum(row_int(row, "current_defects") for row in defect_trend_rows)
+    total_prior = sum(row_int(row, "prior_defects") for row in defect_trend_rows)
     enriched: list[Payload] = []
-    for row in rows:
+    for row in defect_trend_rows:
         current = row_int(row, "current_defects")
         prior = row_int(row, "prior_defects")
         if prior:
@@ -128,7 +128,7 @@ def inspector_calibration_board(
     """
     current_start, _prior_start = _window(as_of, window_days)
     minimum = v.require_range(v.parse_int(min_lots, "min_lots"), "min_lots", 1, 100)
-    rows = session.fetchall(
+    inspector_calibration_rows = session.fetchall(
         "SELECT COALESCE(NULLIF(inspector, ''), 'unrecorded') AS inspector,"
         " COUNT(*) AS lots,"
         " SUM(CASE WHEN result = 'accept' THEN 1 ELSE 0 END) AS accepted,"
@@ -140,12 +140,12 @@ def inspector_calibration_board(
         " GROUP BY inspector ORDER BY lots DESC, inspector",
         (current_start.isoformat(), as_of.isoformat()),
     )
-    total_lots = sum(row_int(row, "lots") for row in rows)
-    total_sampled = sum(row_int(row, "sampled") for row in rows)
-    total_defects = sum(row_int(row, "defects") for row in rows)
+    total_lots = sum(row_int(row, "lots") for row in inspector_calibration_rows)
+    total_sampled = sum(row_int(row, "sampled") for row in inspector_calibration_rows)
+    total_defects = sum(row_int(row, "defects") for row in inspector_calibration_rows)
     pooled_dph = Decimal(total_defects * 100) / total_sampled if total_sampled else Decimal(0)
     enriched: list[Payload] = []
-    for row in rows:
+    for row in inspector_calibration_rows:
         lots = row_int(row, "lots")
         accepted = row_int(row, "accepted")
         sampled = row_int(row, "sampled")
@@ -231,7 +231,7 @@ def rework_economics_board(
         1,
         10_000_000,
     )
-    rows = session.fetchall(
+    rework_economics_rows = session.fetchall(
         "SELECT defect_code, COUNT(*) AS orders, SUM(quantity) AS pieces,"
         " MIN(opened_date) AS oldest_opened, MAX(opened_date) AS newest_opened"
         " FROM rework_orders WHERE status IN ('open', 'in_progress')"
@@ -240,7 +240,7 @@ def rework_economics_board(
     )
     enriched: list[Payload] = []
     cumulative = 0
-    for row in rows:
+    for row in rework_economics_rows:
         pieces = row_int(row, "pieces")
         cumulative += pieces
         oldest = v.parse_date(row["oldest_opened"], "opened_date")

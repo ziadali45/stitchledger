@@ -24,12 +24,14 @@ FOUR_POINT_LIMIT = Decimal(40)
 def roll_position(session: Session, roll_id: int) -> Payload:
     """Inspected, held, issued and free metres for one roll, set-based."""
     roll = get_record(session, entity("fabric-roll"), roll_id)
-    rows = session.fetchall(
+    roll_rows = session.fetchall(
         "SELECT status, metres FROM reservations WHERE roll_id = ? AND status IN ('held','issued')",
         (roll_id,),
     )
-    held = sum((row_decimal(r, "metres") for r in rows if r["status"] == "held"), Decimal(0))
-    issued = sum((row_decimal(r, "metres") for r in rows if r["status"] == "issued"), Decimal(0))
+    held = sum((row_decimal(r, "metres") for r in roll_rows if r["status"] == "held"), Decimal(0))
+    issued = sum(
+        (row_decimal(r, "metres") for r in roll_rows if r["status"] == "issued"), Decimal(0)
+    )
     inspected = row_decimal(roll, "inspected_m")
     length = row_decimal(roll, "length_m")
     return {

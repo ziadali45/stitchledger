@@ -25,14 +25,14 @@ from stitchledger.store import Session, row_int
 def finishing_progress(session: Session, po_id: int) -> Payload:
     """Per-process finished quantities against the order quantity."""
     po = get_record(session, entity("purchase-order"), po_id)
-    rows = session.fetchall(
+    finishing_progress_rows = session.fetchall(
         "SELECT process, status, SUM(quantity) AS qty, SUM(defects) AS defects"
         " FROM finishing_entries WHERE po_id = ? GROUP BY process, status",
         (po_id,),
     )
     ordered = row_int(po, "quantity")
     by_process: dict[str, dict[str, int]] = {}
-    for row in rows:
+    for row in finishing_progress_rows:
         bucket = by_process.setdefault(str(row["process"]), {"done": 0, "open": 0, "defects": 0})
         if row["status"] == "done":
             bucket["done"] += row_int(row, "qty")
@@ -128,21 +128,21 @@ def carton_ratio_plan(
 def shipment_cartons(session: Session, shipment_id: int) -> Payload:
     """The packing list: cartons linked to one shipment."""
     shipment = get_record(session, entity("shipment"), shipment_id)
-    rows = session.fetchall(
+    shipment_cartons_rows = session.fetchall(
         "SELECT c.code, c.colour, c.size_mix, c.quantity, c.status"
         " FROM shipment_cartons sc JOIN cartons c ON c.id = sc.carton_id"
         " WHERE sc.shipment_id = ? ORDER BY c.code",
         (shipment_id,),
     )
-    linked = sum(row_int(row, "quantity") for row in rows)
+    linked = sum(row_int(row, "quantity") for row in shipment_cartons_rows)
     declared = row_int(shipment, "quantity")
     return {
         "shipment": shipment["code"],
         "declared_quantity": declared,
         "linked_pieces": linked,
         "unlinked_pieces": declared - linked,
-        "cartons": len(rows),
-        "rows": rows,
+        "cartons": len(shipment_cartons_rows),
+        "rows": shipment_cartons_rows,
         "verdict": "complete" if linked == declared else "partial" if linked else "empty",
     }
 

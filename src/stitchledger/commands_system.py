@@ -165,13 +165,13 @@ def _audit_list(ctx: Context, values: dict[str, object]) -> Payload:
     )
     actor = str(values.get("actor_filter") or "")
     entity = str(values.get("entity") or "")
-    rows = ctx.db().fetchall(
+    _audit_list_rows = ctx.db().fetchall(
         "SELECT id, actor, action, entity, entity_id, detail, created_at FROM audit_log"
         " WHERE (? = '' OR actor = ?) AND (? = '' OR entity = ?)"
         " ORDER BY id DESC LIMIT ?",
         (actor, actor, entity, entity, limit),
     )
-    return {"total": len(rows), "rows": rows}
+    return {"total": len(_audit_list_rows), "rows": _audit_list_rows}
 
 
 def _pipeline_run(ctx: Context, values: dict[str, object]) -> Payload:
@@ -201,11 +201,11 @@ def _pipeline_run(ctx: Context, values: dict[str, object]) -> Payload:
 
 def _pipeline_health(ctx: Context, values: dict[str, object]) -> tuple[Payload, int]:
     session = ctx.db()
-    rows = session.fetchall(
+    _pipeline_health_rows = session.fetchall(
         "SELECT kind, MAX(id) AS last_run, MAX(finished_at) AS last_finished"
         " FROM pipeline_runs GROUP BY kind"
     )
-    seen = {str(r["kind"]): r for r in rows}
+    seen = {str(r["kind"]): r for r in _pipeline_health_rows}
     out = [
         {
             "kind": kind,

@@ -25,13 +25,13 @@ AGE_BUCKETS = ((7, "0_7_days"), (14, "8_14_days"), (30, "15_30_days"))
 
 def rework_summary(session: Session, *, as_of: date) -> Payload:
     """Open rework aged into buckets, with scrap share of closed work."""
-    rows = session.fetchall(
+    rework_rows = session.fetchall(
         "SELECT status, COUNT(*) AS orders, COALESCE(SUM(quantity), 0) AS pieces"
         " FROM rework_orders GROUP BY status"
     )
     by_status = {
         str(row["status"]): {"orders": row_int(row, "orders"), "pieces": row_int(row, "pieces")}
-        for row in rows
+        for row in rework_rows
     }
     open_rows = session.fetchall(
         "SELECT code, defect_code, quantity, opened_date, status FROM rework_orders"
@@ -82,7 +82,7 @@ def first_pass(session: Session, *, kind: object = "") -> Payload:
     kind_text = v.optional_text(kind, "kind", max_len=30)
     if kind_text:
         v.require_choice(kind_text, "kind", INSPECTION_KINDS)
-    rows = session.fetchall(
+    first_pass_rows = session.fetchall(
         "SELECT kind, COUNT(*) AS lots,"
         " SUM(CASE WHEN result = 'accept' THEN 1 ELSE 0 END) AS accepted,"
         " SUM(CASE WHEN result = 'reject' THEN 1 ELSE 0 END) AS rejected,"
@@ -94,7 +94,7 @@ def first_pass(session: Session, *, kind: object = "") -> Payload:
     )
     by_kind: list[Payload] = []
     lots = accepted = sampled = defects = 0
-    for row in rows:
+    for row in first_pass_rows:
         row_lots = row_int(row, "lots")
         row_accepted = row_int(row, "accepted")
         row_sampled = row_int(row, "sampled")
@@ -131,17 +131,17 @@ def first_pass(session: Session, *, kind: object = "") -> Payload:
 def defect_profile(session: Session, po_id: int) -> Payload:
     """One order's defects by category/severity with top defect codes."""
     po = get_record(session, entity("purchase-order"), po_id)
-    rows = session.fetchall(
+    defect_rows = session.fetchall(
         "SELECT d.category, d.severity, COALESCE(SUM(d.count), 0) AS defects"
         " FROM defect_records d JOIN inspections i ON i.id = d.inspection_id"
         " WHERE i.po_id = ? GROUP BY d.category, d.severity"
         " ORDER BY d.category, d.severity",
         (po_id,),
     )
-    total = sum(row_int(row, "defects") for row in rows)
-    critical = sum(row_int(row, "defects") for row in rows if row["severity"] == "critical")
+    total = sum(row_int(row, "defects") for row in defect_rows)
+    critical = sum(row_int(row, "defects") for row in defect_rows if row["severity"] == "critical")
     by_category: dict[str, int] = {}
-    for row in rows:
+    for row in defect_rows:
         category = str(row["category"])
         by_category[category] = by_category.get(category, 0) + row_int(row, "defects")
     top = session.fetchall(
@@ -169,7 +169,7 @@ def defect_profile(session: Session, po_id: int) -> Payload:
                 "severity": row["severity"],
                 "defects": row_int(row, "defects"),
             }
-            for row in rows
+            for row in defect_rows
         ],
         "top_defect_codes": [
             {"defect_code": row["defect_code"], "defects": row_int(row, "defects")} for row in top

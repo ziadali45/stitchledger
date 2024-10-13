@@ -78,16 +78,24 @@ def record_result(
 
 def shipment_release_check(session: Session, po_id: int) -> Payload:
     """A PO may ship only with a closed, accepted final/pre-shipment audit."""
-    rows = session.fetchall(
+    shipment_release_check_rows = session.fetchall(
         "SELECT code, kind, result, status FROM inspections"
         " WHERE po_id = ? AND kind IN ('final', 'pre_shipment') ORDER BY id",
         (po_id,),
     )
-    accepted = [r for r in rows if r["status"] == "closed" and r["result"] == "accept"]
-    rejected = [r for r in rows if r["status"] == "closed" and r["result"] == "reject"]
+    accepted = [
+        r
+        for r in shipment_release_check_rows
+        if r["status"] == "closed" and r["result"] == "accept"
+    ]
+    rejected = [
+        r
+        for r in shipment_release_check_rows
+        if r["status"] == "closed" and r["result"] == "reject"
+    ]
     # The latest closed audit decides: a re-inspection pass after a reject
     # releases the lot, a later reject blocks it again.
-    closed = [r for r in rows if r["status"] == "closed"]
+    closed = [r for r in shipment_release_check_rows if r["status"] == "closed"]
     latest = closed[-1] if closed else None
     releasable = bool(latest and latest["result"] == "accept")
     return {
@@ -113,7 +121,7 @@ def require_releasable(session: Session, po_id: int) -> Payload:
 
 def defect_pareto(session: Session, po_id: int | None = None) -> Payload:
     """Defect counts by code with cumulative share, set-based."""
-    rows = session.fetchall(
+    defect_pareto_rows = session.fetchall(
         "SELECT d.defect_code AS defect_code, d.category AS category,"
         " SUM(d.count) AS total FROM defect_records d"
         " JOIN inspections i ON i.id = d.inspection_id"
@@ -121,10 +129,10 @@ def defect_pareto(session: Session, po_id: int | None = None) -> Payload:
         " GROUP BY d.defect_code, d.category ORDER BY total DESC, d.defect_code",
         (po_id, po_id),
     )
-    grand = sum(row_int(r, "total") for r in rows)
+    grand = sum(row_int(r, "total") for r in defect_pareto_rows)
     cumulative = 0
     out = []
-    for row in rows:
+    for row in defect_pareto_rows:
         cumulative += row_int(row, "total")
         out.append(
             {

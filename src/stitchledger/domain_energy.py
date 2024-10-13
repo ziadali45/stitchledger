@@ -82,7 +82,7 @@ def energy_board(session: Session, *, period: str) -> Payload:
     figure is null rather than a division by zero dressed as zero.
     """
     period = validate_period(period)
-    rows = session.fetchall(
+    energy_rows = session.fetchall(
         "SELECT m.kind, m.unit, COUNT(r.id) AS readings,"
         " COALESCE(SUM(CAST(r.consumption AS REAL)), 0) AS consumption,"
         " COALESCE(SUM(r.cost_cents), 0) AS cost_cents"
@@ -99,7 +99,7 @@ def energy_board(session: Session, *, period: str) -> Payload:
             "consumption": v.quantize(Decimal(str(row["consumption"])), "0.01"),
             "cost_cents": row_int(row, "cost_cents"),
         }
-        for row in rows
+        for row in energy_rows
     ]
     produced_row = session.fetchone(
         "SELECT COALESCE(SUM(produced), 0) AS produced FROM production_entries"
@@ -124,12 +124,12 @@ def energy_board(session: Session, *, period: str) -> Payload:
 def meter_history(session: Session, meter_id: int) -> Payload:
     """Reading history and lifetime consumption for one meter."""
     meter = get_record(session, entity("utility-meter"), meter_id)
-    rows = session.fetchall(
+    meter_history_rows = session.fetchall(
         "SELECT code, reading_date, value, consumption, cost_cents, status"
         " FROM meter_readings WHERE meter_id = ? ORDER BY reading_date, id",
         (meter_id,),
     )
-    readings = [dict(row) for row in rows]
+    readings = [dict(row) for row in meter_history_rows]
     recorded = [row for row in readings if row["status"] == "recorded"]
     consumption = sum((Decimal(str(row["consumption"])) for row in recorded), Decimal(0))
     return {
