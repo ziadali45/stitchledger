@@ -14,13 +14,14 @@ from stitchledger.calc_production import four_point
 from stitchledger.engine import Values
 from stitchledger.errors import refused
 from stitchledger.records import create_record, get_record, resolve_ref
+from stitchledger.render import Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int, row_text
 
 FOUR_POINT_LIMIT = Decimal(40)
 
 
-def roll_position(session: Session, roll_id: int) -> dict[str, object]:
+def roll_position(session: Session, roll_id: int) -> Payload:
     """Inspected, held, issued and free metres for one roll, set-based."""
     roll = get_record(session, entity("fabric-roll"), roll_id)
     rows = session.fetchall(
@@ -52,7 +53,7 @@ def inspect_roll(
     length_yards: object,
     width_inches: object,
     actor: str,
-) -> dict[str, object]:
+) -> Payload:
     """Record inspection; a failing four-point score rejects the roll."""
     values: Values = {
         "points": v.nonnegative_int(points, "points"),
@@ -83,7 +84,7 @@ def inspect_roll(
         return result
 
 
-def reserve_fabric(session: Session, raw: dict[str, object], *, actor: str) -> dict[str, object]:
+def reserve_fabric(session: Session, raw: dict[str, object], *, actor: str) -> Payload:
     """Create a reservation only against inspected, uncommitted metres."""
     with session.transaction():
         # Resolve the roll first so the availability check and the insert
@@ -143,9 +144,7 @@ def _sync_roll_status(session: Session, roll_id: int, *, action: str) -> None:
         )
 
 
-def _move_reservation(
-    session: Session, key: object, *, to_status: str, verb: str
-) -> dict[str, object]:
+def _move_reservation(session: Session, key: object, *, to_status: str, verb: str) -> Payload:
     """Held -> issued/released/expired with roll status resynced atomically."""
     with session.transaction():
         reservation = get_record(session, entity("reservation"), key)
@@ -167,15 +166,15 @@ def _move_reservation(
         return result
 
 
-def issue_reservation(session: Session, key: object, *, actor: str) -> dict[str, object]:
+def issue_reservation(session: Session, key: object, *, actor: str) -> Payload:
     """Issue a held reservation to cutting and update the roll status."""
     return _move_reservation(session, key, to_status="issued", verb="issue")
 
 
-def release_reservation(session: Session, key: object, *, actor: str) -> dict[str, object]:
+def release_reservation(session: Session, key: object, *, actor: str) -> Payload:
     return _move_reservation(session, key, to_status="released", verb="release")
 
 
-def expire_reservation(session: Session, key: object, *, actor: str) -> dict[str, object]:
+def expire_reservation(session: Session, key: object, *, actor: str) -> Payload:
     """Expire a held reservation and return the roll to inspected atomically."""
     return _move_reservation(session, key, to_status="expired", verb="expire")

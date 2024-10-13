@@ -18,6 +18,7 @@ from datetime import date
 from decimal import Decimal
 
 from stitchledger import validate as v
+from stitchledger.render import Payload
 from stitchledger.store import Session, row_decimal
 
 EXACT_ROLL_LIMIT = 24
@@ -26,7 +27,7 @@ EXACT_ROLL_LIMIT = 24
 @dataclass
 class _OrderLots:
     po: str
-    lots: list[dict[str, object]] = field(default_factory=list)
+    lots: list[Payload] = field(default_factory=list)
     held_m: Decimal = Decimal(0)
     rolls: int = 0
 
@@ -95,7 +96,7 @@ def _greedy_leftover(candidates: list[tuple[str, Decimal]], required: Decimal) -
 
 def roll_end_plan(
     session: Session, *, fabric_code: str, colour: str, shade_lot: str, required_m: str
-) -> dict[str, object]:
+) -> Payload:
     """Whole rolls from one shade lot covering a lay, least remnant left."""
     # decimal_range with a zero floor refuses zero itself (exit 2):
     # a lay of no metres is unusable input, not a shortfall answer.
@@ -138,9 +139,7 @@ def roll_end_plan(
     }
 
 
-def reservation_continuity_board(
-    session: Session, *, min_dominant_bp: int = 9000
-) -> dict[str, object]:
+def reservation_continuity_board(session: Session, *, min_dominant_bp: int = 9000) -> Payload:
     """Held reservations per order: does one shade lot dominate?
 
     Panels cut from two lots of the same colour read as two garments
@@ -168,7 +167,7 @@ def reservation_continuity_board(
         )
         order.held_m += metres
         order.rolls += int(str(row["rolls"]))
-    enriched: list[dict[str, object]] = []
+    enriched: list[Payload] = []
     multi_lot = 0
     for order in orders.values():
         lots = order.lots
@@ -205,9 +204,7 @@ def reservation_continuity_board(
     }
 
 
-def relaxation_board(
-    session: Session, *, as_of: date, relaxation_days: int = 2
-) -> dict[str, object]:
+def relaxation_board(session: Session, *, as_of: date, relaxation_days: int = 2) -> Payload:
     """Received rolls still inside their relaxation window before cutting.
 
     Knit rolls are unrolled and left to settle; cutting inside the
@@ -221,9 +218,9 @@ def relaxation_board(
         " ORDER BY received_date, code",
         (),
     )
-    ready: list[dict[str, object]] = []
-    relaxing: list[dict[str, object]] = []
-    undated: list[dict[str, object]] = []
+    ready: list[Payload] = []
+    relaxing: list[Payload] = []
+    undated: list[Payload] = []
     for row in rows:
         if not row["received_date"]:
             undated.append({**row, "age_days": None})
@@ -235,7 +232,7 @@ def relaxation_board(
         else:
             relaxing.append(entry)
 
-    def metres(entries: list[dict[str, object]]) -> str:
+    def metres(entries: list[Payload]) -> str:
         return str(sum((row_decimal(e, "length_m") for e in entries), Decimal(0)))
 
     if relaxing:

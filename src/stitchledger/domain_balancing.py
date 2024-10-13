@@ -15,13 +15,14 @@ from stitchledger import validate as v
 from stitchledger.domain_grading import allocate_ratio
 from stitchledger.errors import refused
 from stitchledger.records import get_record
+from stitchledger.render import Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int
 
 GRADE_RANK = {"A": 4, "B": 3, "C": 2, "D": 1}
 
 
-def _operations(session: Session, style_id: int) -> list[dict[str, object]]:
+def _operations(session: Session, style_id: int) -> list[Payload]:
     rows = session.fetchall(
         "SELECT seq, name, machine, smv_minutes, grade FROM operations"
         " WHERE style_id = ? ORDER BY seq",
@@ -39,7 +40,7 @@ def line_balance(
     operators: int,
     shift_minutes: int = 480,
     efficiency_bp: int = 10000,
-) -> dict[str, object]:
+) -> Payload:
     """Allocate operators across operations and derive pitch/output."""
     style = get_record(session, entity("style"), style_id)
     headcount = v.positive_int(operators, "operators")
@@ -52,7 +53,7 @@ def line_balance(
         raise refused("bad_bulletin", "operation SMV total must be positive")
     weights = [int(smv * 10000) for smv in smvs]
     assigned = allocate_ratio(headcount, weights)
-    rows: list[dict[str, object]] = []
+    rows: list[Payload] = []
     bottleneck: dict[str, object] | None = None
     for row, smv, count in zip(operations, smvs, assigned, strict=True):
         cycle = smv / count if count else Decimal(0)
@@ -94,7 +95,7 @@ def line_balance(
     }
 
 
-def skill_matrix(session: Session, line_id: int) -> dict[str, object]:
+def skill_matrix(session: Session, line_id: int) -> Payload:
     """Operator headcount and average efficiency by skill grade."""
     line = get_record(session, entity("sewing-line"), line_id)
     rows = session.fetchall(
@@ -120,7 +121,7 @@ def skill_matrix(session: Session, line_id: int) -> dict[str, object]:
     }
 
 
-def skill_gaps(session: Session, line_id: int, *, style_id: object) -> dict[str, object]:
+def skill_gaps(session: Session, line_id: int, *, style_id: object) -> Payload:
     """Can the line staff the style's graded operations?
 
     Operations are staffed hardest-first: an A operation needs an A
@@ -138,8 +139,8 @@ def skill_gaps(session: Session, line_id: int, *, style_id: object) -> dict[str,
     )
     available = sorted(operators, key=lambda r: -GRADE_RANK[str(r["skill_grade"])])
     needed = sorted(operations, key=lambda r: -GRADE_RANK[str(r["grade"])])
-    assignments: list[dict[str, object]] = []
-    gaps: list[dict[str, object]] = []
+    assignments: list[Payload] = []
+    gaps: list[Payload] = []
     pool = list(available)
     for operation in needed:
         rank = GRADE_RANK[str(operation["grade"])]
@@ -187,7 +188,7 @@ def overtime_plan(
     style_id: object,
     extra_minutes: int,
     efficiency_bp: int = 10000,
-) -> dict[str, object]:
+) -> Payload:
     """Extra pieces from overtime minutes at the balanced pitch."""
     line = get_record(session, entity("sewing-line"), line_id)
     extra = v.positive_int(extra_minutes, "extra_minutes")

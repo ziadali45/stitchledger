@@ -18,6 +18,7 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.dates import business_days_between
 from stitchledger.records import get_record
+from stitchledger.render import Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int
 
@@ -57,12 +58,12 @@ def _final_result(session: Session, po_id: int) -> str:
     return str(row["result"]) if row else "none"
 
 
-def order_readiness(session: Session, po_id: int, *, as_of: date) -> dict[str, object]:
+def order_readiness(session: Session, po_id: int, *, as_of: date) -> Payload:
     """Stage-by-stage shipment readiness with named blockers."""
     po = get_record(session, entity("purchase-order"), po_id)
     quantity = row_int(po, "quantity")
     ship = v.parse_date(po["ship_date"], "ship_date")
-    stages: list[dict[str, object]] = []
+    stages: list[Payload] = []
     blockers: list[str] = []
     done_by_stage: dict[str, int] = {}
     for stage, sql in _STAGE_SQL:
@@ -109,7 +110,7 @@ def order_readiness(session: Session, po_id: int, *, as_of: date) -> dict[str, o
 
 def required_output(
     session: Session, po_id: int, *, as_of: date, efficiency_bp: int = 8000
-) -> dict[str, object]:
+) -> Payload:
     """Pieces per business day still needed versus demonstrated rate."""
     po = get_record(session, entity("purchase-order"), po_id)
     quantity = row_int(po, "quantity")
@@ -162,7 +163,7 @@ def required_output(
     }
 
 
-def order_board(session: Session, *, as_of: date, limit: int = 50) -> dict[str, object]:
+def order_board(session: Session, *, as_of: date, limit: int = 50) -> Payload:
     """Every open order with stage percentages, soonest ship first."""
     cap = v.require_range(v.parse_int(limit, "limit"), "limit", 1, 500)
     rows = session.fetchall(
@@ -185,7 +186,7 @@ def order_board(session: Session, *, as_of: date, limit: int = 50) -> dict[str, 
         " ORDER BY po.ship_date, po.code LIMIT ?",
         (cap,),
     )
-    board: list[dict[str, object]] = []
+    board: list[Payload] = []
     overdue = 0
     for row in rows:
         quantity = row_int(row, "quantity")

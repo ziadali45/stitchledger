@@ -21,6 +21,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.records import get_record
+from stitchledger.render import Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
@@ -55,7 +56,7 @@ def _exposure(severity: str, days_overdue: int) -> Decimal:
     return v.quantize(aged)
 
 
-def capa_ageing_board(session: Session, *, as_of: date) -> dict[str, object]:
+def capa_ageing_board(session: Session, *, as_of: date) -> Payload:
     """Open CAPA actions aged into buckets, exposure-weighted, worst first."""
     rows = session.fetchall(
         "SELECT c.code, c.action, c.owner, c.due_date, c.status,"
@@ -69,7 +70,7 @@ def capa_ageing_board(session: Session, *, as_of: date) -> dict[str, object]:
     )
     buckets = dict.fromkeys(AGEING_BUCKETS, 0)
     owners: dict[str, _OwnerLoad] = {}
-    enriched: list[dict[str, object]] = []
+    enriched: list[Payload] = []
     total_exposure = Decimal(0)
     overdue = 0
     critical_overdue = 0
@@ -134,9 +135,7 @@ def capa_ageing_board(session: Session, *, as_of: date) -> dict[str, object]:
     }
 
 
-def repeat_finding_board(
-    session: Session, *, as_of: date, window_days: int = 365
-) -> dict[str, object]:
+def repeat_finding_board(session: Session, *, as_of: date, window_days: int = 365) -> Payload:
     """Buyer/category pairs with recurring findings inside the window.
 
     A pair is a repeat at three findings, or two criticals: either
@@ -158,7 +157,7 @@ def repeat_finding_board(
         " GROUP BY buyer, f.category ORDER BY findings DESC, buyer, f.category",
         (since, as_of.isoformat()),
     )
-    enriched: list[dict[str, object]] = []
+    enriched: list[Payload] = []
     repeats = 0
     for row in rows:
         findings = row_int(row, "findings")
@@ -187,7 +186,7 @@ def repeat_finding_board(
     }
 
 
-def buyer_audit_profile(session: Session, buyer_id: int, *, as_of: date) -> dict[str, object]:
+def buyer_audit_profile(session: Session, buyer_id: int, *, as_of: date) -> Payload:
     """One buyer's audit position: findings, CAPA closure, overdue load."""
     buyer = get_record(session, entity("buyer"), buyer_id)
     findings = session.fetchall(

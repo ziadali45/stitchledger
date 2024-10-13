@@ -15,6 +15,7 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.errors import StitchError, refused
 from stitchledger.records import get_record
+from stitchledger.render import Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int
 
@@ -38,7 +39,7 @@ CARE_SYMBOLS = frozenset(
 
 def chemical_check(
     session: Session, *, substance: str, result: object, unit: str = "mg/kg"
-) -> dict[str, object]:
+) -> Payload:
     """Judge one lab result against the active restriction on file."""
     substance = v.require_text(substance, "substance", max_len=100)
     value = v.decimal_range(result, "result", "0", "1000000")
@@ -71,7 +72,7 @@ def chemical_check(
 
 def composition_label(
     session: Session, style_id: int, *, components: str, origin: str, care: str = ""
-) -> dict[str, object]:
+) -> Payload:
     """Validate a fibre-composition label for one style.
 
     Components arrive as ``cotton:60,polyester:40``. The label is
@@ -124,7 +125,7 @@ def composition_label(
     }
 
 
-def capa_status(session: Session, finding_id: int, *, as_of: date) -> dict[str, object]:
+def capa_status(session: Session, finding_id: int, *, as_of: date) -> Payload:
     """CAPA actions for one finding: progress, overdue, closability."""
     finding = get_record(session, entity("audit-finding"), finding_id)
     rows = session.fetchall(
@@ -152,7 +153,7 @@ def capa_status(session: Session, finding_id: int, *, as_of: date) -> dict[str, 
     }
 
 
-def capa_overdue(session: Session, *, as_of: date) -> dict[str, object]:
+def capa_overdue(session: Session, *, as_of: date) -> Payload:
     """Every overdue CAPA action across findings, worst severity first."""
     rows = session.fetchall(
         "SELECT c.code, c.action, c.owner, c.due_date, c.status,"
@@ -175,7 +176,7 @@ def capa_overdue(session: Session, *, as_of: date) -> dict[str, object]:
     }
 
 
-def close_finding(session: Session, key: object, *, actor: str) -> dict[str, object]:
+def close_finding(session: Session, key: object, *, actor: str) -> Payload:
     """Close an audit finding only when all CAPA actions are verified."""
     with session.transaction():
         finding = get_record(session, entity("audit-finding"), key)
@@ -203,7 +204,7 @@ def close_finding(session: Session, key: object, *, actor: str) -> dict[str, obj
         return result
 
 
-def verify_capa(session: Session, key: object, *, actor: str) -> dict[str, object]:
+def verify_capa(session: Session, key: object, *, actor: str) -> Payload:
     """Verify a CAPA action only from done with recorded evidence."""
     with session.transaction():
         action = get_record(session, entity("capa-action"), key)

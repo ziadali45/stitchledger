@@ -14,6 +14,7 @@ from datetime import date
 from stitchledger import validate as v
 from stitchledger.errors import refused
 from stitchledger.records import get_record
+from stitchledger.render import Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
@@ -26,7 +27,7 @@ def _payable(order: dict[str, object]) -> int:
 
 def receive_subcontract(
     session: Session, order_id: int, *, received: int, rejected: int = 0, actor: str
-) -> dict[str, object]:
+) -> Payload:
     """Record a vendor delivery against a subcontract order.
 
     Received plus rejected can never exceed the quantity sent: an
@@ -88,7 +89,7 @@ def receive_subcontract(
     }
 
 
-def close_subcontract(session: Session, order_id: int, *, actor: str) -> dict[str, object]:
+def close_subcontract(session: Session, order_id: int, *, actor: str) -> Payload:
     """Close a fully accounted subcontract order for payment."""
     with session.transaction():
         order = get_record(session, entity("subcontract-order"), order_id)
@@ -111,7 +112,7 @@ def close_subcontract(session: Session, order_id: int, *, actor: str) -> dict[st
     return {**closed, "payable_cents": _payable(closed), "verdict": "closed"}
 
 
-def subcontract_board(session: Session, *, as_of: str) -> dict[str, object]:
+def subcontract_board(session: Session, *, as_of: str) -> Payload:
     """Open subcontract orders with outstanding pieces and payables."""
     as_of_date = v.parse_date(as_of, "as_of")
     rows = session.fetchall(
@@ -122,7 +123,7 @@ def subcontract_board(session: Session, *, as_of: str) -> dict[str, object]:
         " WHERE s.status IN ('sent','partially_received')"
         " ORDER BY s.due_date, s.code"
     )
-    board: list[dict[str, object]] = []
+    board: list[Payload] = []
     overdue: list[str] = []
     for row in rows:
         outstanding = (

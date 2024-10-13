@@ -16,10 +16,11 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.domain_incentives import validate_period
+from stitchledger.render import Payload
 from stitchledger.store import Session, row_int
 
 
-def vendor_scorecard_board(session: Session, *, as_of: date) -> dict[str, object]:
+def vendor_scorecard_board(session: Session, *, as_of: date) -> Payload:
     """Per-vendor score from quality, delivery and due completion.
 
     Quality carries fifty points scaled by the accepted share of
@@ -48,7 +49,7 @@ def vendor_scorecard_board(session: Session, *, as_of: date) -> dict[str, object
         " GROUP BY vendor ORDER BY vendor",
         (day, day, day, day, day),
     )
-    enriched: list[dict[str, object]] = []
+    enriched: list[Payload] = []
     for row in rows:
         received = row_int(row, "received")
         rejected = row_int(row, "rejected")
@@ -112,7 +113,7 @@ def vendor_scorecard_board(session: Session, *, as_of: date) -> dict[str, object
     }
 
 
-def subcontract_exposure_board(session: Session, *, as_of: date) -> dict[str, object]:
+def subcontract_exposure_board(session: Session, *, as_of: date) -> Payload:
     """Open pieces and value at risk by vendor, with concentration.
 
     Outstanding value prices unreturned pieces at the contracted
@@ -139,7 +140,7 @@ def subcontract_exposure_board(session: Session, *, as_of: date) -> dict[str, ob
         (day, day, day),
     )
     total_outstanding = sum(row_int(row, "outstanding") for row in rows)
-    enriched: list[dict[str, object]] = []
+    enriched: list[Payload] = []
     for row in rows:
         outstanding = row_int(row, "outstanding")
         enriched.append(
@@ -185,7 +186,7 @@ def subcontract_exposure_board(session: Session, *, as_of: date) -> dict[str, ob
 
 def process_yield_board(
     session: Session, *, period: str, reject_handling_cents_per_piece: int = 0
-) -> dict[str, object]:
+) -> Payload:
     """Yield and effective cost per accepted piece by process.
 
     Orders are grouped by the month they were sent. The contracted
@@ -209,7 +210,7 @@ def process_yield_board(
         " AND substr(sent_date, 1, 7) = ? GROUP BY process ORDER BY process",
         (period,),
     )
-    enriched: list[dict[str, object]] = []
+    enriched: list[Payload] = []
     for row in rows:
         sent = row_int(row, "sent")
         received = row_int(row, "received")

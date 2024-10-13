@@ -8,11 +8,12 @@ from stitchledger import validate as v
 from stitchledger.domain_quality import require_releasable
 from stitchledger.errors import refused, unusable
 from stitchledger.records import create_record, get_record, resolve_ref
+from stitchledger.render import Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
 
-def pay_invoice(session: Session, key: object, *, amount: object, actor: str) -> dict[str, object]:
+def pay_invoice(session: Session, key: object, *, amount: object, actor: str) -> Payload:
     """Record a payment; overpayment and paying a void invoice refuse."""
     cents = v.money_range(amount, "amount")
     with session.transaction():
@@ -41,7 +42,7 @@ def pay_invoice(session: Session, key: object, *, amount: object, actor: str) ->
         return result
 
 
-def create_shipment(session: Session, raw: dict[str, object], *, actor: str) -> dict[str, object]:
+def create_shipment(session: Session, raw: dict[str, object], *, actor: str) -> Payload:
     """Create a shipment only for an AQL-released PO with packed cartons."""
     with session.transaction():
         po_id = resolve_ref(session, "purchase_orders", raw.get("po_id"), "po_id")
@@ -67,7 +68,7 @@ def create_shipment(session: Session, raw: dict[str, object], *, actor: str) -> 
         return create_record(session, entity("shipment"), raw, internal=True)
 
 
-def invoice_ageing(session: Session, *, as_of: date) -> dict[str, object]:
+def invoice_ageing(session: Session, *, as_of: date) -> Payload:
     """Outstanding receivables bucketed by days past due, set-based."""
     rows = session.fetchall(
         "SELECT CASE"
@@ -101,7 +102,7 @@ def invoice_ageing(session: Session, *, as_of: date) -> dict[str, object]:
     }
 
 
-def buyer_exposure(session: Session, buyer_id: int) -> dict[str, object]:
+def buyer_exposure(session: Session, buyer_id: int) -> Payload:
     """Open order value plus outstanding invoices for one buyer."""
     buyer = get_record(session, entity("buyer"), buyer_id)
     row = session.fetchone(

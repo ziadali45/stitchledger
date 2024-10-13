@@ -15,6 +15,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.records import get_record
+from stitchledger.render import Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, require_row, row_int
 
@@ -50,7 +51,7 @@ def _margin_verdict(margin_cents: int, revenue_cents: int) -> str:
     return "healthy"
 
 
-def order_margin(session: Session, po_id: int) -> dict[str, object]:
+def order_margin(session: Session, po_id: int) -> Payload:
     """Gross and cash margin for one order after penalty leakage."""
     po = get_record(session, entity("purchase-order"), po_id)
     money = _order_financials(session, po_id)
@@ -90,7 +91,7 @@ def order_margin(session: Session, po_id: int) -> dict[str, object]:
     }
 
 
-def buyer_profitability(session: Session, buyer_id: int) -> dict[str, object]:
+def buyer_profitability(session: Session, buyer_id: int) -> Payload:
     """Margin across every order for a buyer, with revenue concentration.
 
     Aggregates are correlated subqueries over the buyer's orders in one
@@ -139,7 +140,7 @@ def buyer_profitability(session: Session, buyer_id: int) -> dict[str, object]:
     }
 
 
-def margin_bridge(session: Session, po_id: int, *, target_margin_bp: int) -> dict[str, object]:
+def margin_bridge(session: Session, po_id: int, *, target_margin_bp: int) -> Payload:
     """Price or cost movement needed to reach a target gross margin.
 
     Required revenue is costs divided by (1 - target margin); the gap

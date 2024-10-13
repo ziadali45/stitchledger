@@ -17,6 +17,7 @@ from datetime import date
 from stitchledger import validate as v
 from stitchledger.errors import refused
 from stitchledger.records import create_record, get_record
+from stitchledger.render import Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
@@ -35,7 +36,7 @@ def _approved(session: Session, style_id: int, kind: str) -> bool:
     )
 
 
-def submit_sample(session: Session, raw: dict[str, object], *, actor: str) -> dict[str, object]:
+def submit_sample(session: Session, raw: dict[str, object], *, actor: str) -> Payload:
     """Submit a sample, enforcing stage order and date sanity."""
     sent = v.parse_date(raw.get("sent_date"), "sent_date")
     due = v.parse_date(raw.get("due_date"), "due_date")
@@ -65,7 +66,7 @@ def decide_sample(
     decided_by: str,
     decision_date: str,
     actor: str,
-) -> dict[str, object]:
+) -> Payload:
     """Record the buyer decision on a sent sample.
 
     Approval refuses while critical fit comments are still open: an
@@ -113,7 +114,7 @@ def decide_sample(
 
 def resubmit_sample(
     session: Session, sample_id: int, *, sent_date: str, due_date: str, actor: str
-) -> dict[str, object]:
+) -> Payload:
     """Resubmit a revise/rejected sample as the next round."""
     sent = v.parse_date(sent_date, "sent_date")
     due = v.parse_date(due_date, "due_date")
@@ -144,7 +145,7 @@ def resubmit_sample(
         return resent
 
 
-def verify_comment(session: Session, comment_id: int, *, actor: str) -> dict[str, object]:
+def verify_comment(session: Session, comment_id: int, *, actor: str) -> Payload:
     """Verify an addressed fit comment against the corrected sample."""
     with session.transaction():
         comment = get_record(session, entity("fit-comment"), comment_id)
@@ -164,7 +165,7 @@ def verify_comment(session: Session, comment_id: int, *, actor: str) -> dict[str
         return verified
 
 
-def approval_gate(session: Session, style_id: int, *, as_of: date) -> dict[str, object]:
+def approval_gate(session: Session, style_id: int, *, as_of: date) -> Payload:
     """Per-stage approval state for a style and whether cutting may start.
 
     One query takes the latest sample per gate stage; a stage with no
@@ -181,7 +182,7 @@ def approval_gate(session: Session, style_id: int, *, as_of: date) -> dict[str, 
     latest: dict[str, dict[str, object] | None] = {}
     for row in rows:
         latest[str(row["kind"])] = row
-    stages: list[dict[str, object]] = []
+    stages: list[Payload] = []
     for kind in GATE_STAGES:
         stage = latest.get(kind)
         if stage is None:
@@ -214,7 +215,7 @@ def approval_gate(session: Session, style_id: int, *, as_of: date) -> dict[str, 
     }
 
 
-def sample_ageing(session: Session, *, as_of: date) -> dict[str, object]:
+def sample_ageing(session: Session, *, as_of: date) -> Payload:
     """Sent samples awaiting a buyer decision, oldest due date first."""
     rows = session.fetchall(
         "SELECT s.code, s.kind, s.round_no, s.sent_date, s.due_date,"
@@ -224,7 +225,7 @@ def sample_ageing(session: Session, *, as_of: date) -> dict[str, object]:
         " FROM samples s JOIN styles st ON st.id = s.style_id"
         " WHERE s.status = 'sent' ORDER BY s.due_date, s.code"
     )
-    ageing: list[dict[str, object]] = []
+    ageing: list[Payload] = []
     for row in rows:
         due = v.parse_date(row["due_date"], "due_date")
         ageing.append(
@@ -250,7 +251,7 @@ def sample_ageing(session: Session, *, as_of: date) -> dict[str, object]:
     }
 
 
-def create_cut_plan(session: Session, raw: dict[str, object], *, actor: str) -> dict[str, object]:
+def create_cut_plan(session: Session, raw: dict[str, object], *, actor: str) -> Payload:
     """Create a cut plan, honouring the PP-approval gate when enabled."""
     if session.get_setting("require_pp_approval") == "on":
         po = get_record(session, entity("purchase-order"), raw.get("po_id"))

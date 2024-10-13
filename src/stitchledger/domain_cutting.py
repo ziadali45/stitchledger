@@ -14,11 +14,12 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.errors import refused
 from stitchledger.records import get_record
+from stitchledger.render import Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int
 
 
-def lay_check(session: Session, cut_plan_id: int) -> dict[str, object]:
+def lay_check(session: Session, cut_plan_id: int) -> Payload:
     """Fabric demand of one lay against fabric committed to its order."""
     plan = get_record(session, entity("cut-plan"), cut_plan_id)
     po_id = row_int(plan, "po_id")
@@ -60,7 +61,7 @@ def lay_check(session: Session, cut_plan_id: int) -> dict[str, object]:
     }
 
 
-def require_lay_covered(session: Session, cut_plan_id: int) -> dict[str, object]:
+def require_lay_covered(session: Session, cut_plan_id: int) -> Payload:
     check = lay_check(session, cut_plan_id)
     if check["verdict"] != "covered":
         raise refused(
@@ -72,7 +73,7 @@ def require_lay_covered(session: Session, cut_plan_id: int) -> dict[str, object]
     return check
 
 
-def bundle_tickets(session: Session, po_id: int) -> dict[str, object]:
+def bundle_tickets(session: Session, po_id: int) -> Payload:
     """Deterministic ticket list for every bundle cut for one order."""
     po = get_record(session, entity("purchase-order"), po_id)
     rows = session.fetchall(
@@ -103,7 +104,7 @@ def bundle_tickets(session: Session, po_id: int) -> dict[str, object]:
     }
 
 
-def cut_shortage(session: Session, po_id: int) -> dict[str, object]:
+def cut_shortage(session: Session, po_id: int) -> Payload:
     """Matrix quantity versus planned, bundled and short pieces by size."""
     po = get_record(session, entity("purchase-order"), po_id)
     matrix = session.fetchall(
@@ -119,7 +120,7 @@ def cut_shortage(session: Session, po_id: int) -> dict[str, object]:
         (po_id,),
     )
     by_key = {(str(r["colour"]), str(r["size"])): r for r in bundled}
-    rows: list[dict[str, object]] = []
+    rows: list[Payload] = []
     total_short = 0
     for line in matrix:
         key = (str(line["colour"]), str(line["size"]))
@@ -155,7 +156,7 @@ def cut_shortage(session: Session, po_id: int) -> dict[str, object]:
     }
 
 
-def start_cutting(session: Session, key: object, *, actor: str) -> dict[str, object]:
+def start_cutting(session: Session, key: object, *, actor: str) -> Payload:
     """Start cutting only when reserved/issued fabric covers the lay."""
     with session.transaction():
         plan = get_record(session, entity("cut-plan"), key)

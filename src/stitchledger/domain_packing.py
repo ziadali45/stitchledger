@@ -21,6 +21,7 @@ from stitchledger.calc_packing import pack_sizes, ratio_contents
 from stitchledger.domain_grading import parse_ratio_spec
 from stitchledger.errors import refused
 from stitchledger.records import get_record
+from stitchledger.render import Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int
 
@@ -37,7 +38,7 @@ def _derived_ratio(sizes: dict[str, int]) -> dict[str, int]:
 
 def mixed_carton_plan(
     session: Session, po_id: int, *, pieces_per_carton: int = 24, ratio_spec: str = ""
-) -> dict[str, object]:
+) -> Payload:
     """Fewest ratio-plus-solid cartons per colour for one order."""
     per_carton = v.positive_int(pieces_per_carton, "pieces_per_carton")
     po = get_record(session, entity("purchase-order"), po_id)
@@ -52,7 +53,7 @@ def mixed_carton_plan(
     by_colour: dict[str, dict[str, int]] = {}
     for line in matrix:
         by_colour.setdefault(str(line["colour"]), {})[str(line["size"])] = row_int(line, "qty")
-    rows: list[dict[str, object]] = []
+    rows: list[Payload] = []
     total_cartons = solid_only = total_pieces = part_cartons = 0
     for colour in sorted(by_colour):
         sizes = by_colour[colour]
@@ -113,7 +114,7 @@ def carton_weight_plan(
     carton_tare_kg: str = "0.5",
     max_carton_kg: str = "25",
     variance_tolerance_pct: str = "5",
-) -> dict[str, object]:
+) -> Payload:
     """Declared carton weights audited against garment-weight estimates."""
     garment = v.decimal_range(garment_weight_kg, "garment_weight_kg", "0.001", "10")
     tare = v.decimal_range(carton_tare_kg, "carton_tare_kg", "0", "10", allow_zero=True)
@@ -129,7 +130,7 @@ def carton_weight_plan(
     )
     if not cartons:
         raise refused("no_cartons", f"purchase order {po['code']} has no packed cartons")
-    rows: list[dict[str, object]] = []
+    rows: list[Payload] = []
     overweight: list[str] = []
     variance_flags: list[str] = []
     undeclared: list[str] = []
@@ -198,7 +199,7 @@ def container_load_plan(
     carton_cbm: str,
     container_cbm: str = "67",
     max_payload_kg: str = "28000",
-) -> dict[str, object]:
+) -> Payload:
     """Containers for an order's packed cartons, volume or payload bound."""
     carton_volume = v.decimal_range(carton_cbm, "carton_cbm", "0.001", "10")
     container_volume = v.decimal_range(container_cbm, "container_cbm", "1", "200")
