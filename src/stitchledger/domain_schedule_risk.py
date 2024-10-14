@@ -50,7 +50,7 @@ def tna_slippage_board(session: Session, *, as_of: date) -> Payload:
         " GROUP BY owner ORDER BY overdue DESC, blocked DESC, owner",
         (day, day, day),
     )
-    enriched: list[Payload] = []
+    tna_slippage_entries: list[Payload] = []
     for row in tna_slippage_rows:
         tasks = row_int(row, "tasks")
         done = row_int(row, "done")
@@ -63,7 +63,7 @@ def tna_slippage_board(session: Session, *, as_of: date) -> Payload:
             state = "due_soon"
         else:
             state = "on_track"
-        enriched.append(
+        tna_slippage_entries.append(
             {
                 "owner": row["owner"],
                 "tasks": tasks,
@@ -108,27 +108,27 @@ def tna_slippage_board(session: Session, *, as_of: date) -> Payload:
                 "days_overdue": max((as_of - planned).days, 0),
             }
         )
-    blocked = sum(int(str(row["blocked"])) for row in enriched)
-    overdue = sum(int(str(row["overdue"])) for row in enriched)
-    due_soon = sum(int(str(row["due_7d"])) for row in enriched)
+    blocked = sum(int(str(row["blocked"])) for row in tna_slippage_entries)
+    overdue = sum(int(str(row["overdue"])) for row in tna_slippage_entries)
+    due_soon = sum(int(str(row["due_7d"])) for row in tna_slippage_entries)
     if blocked:
         verdict = "blocked_present"
     elif overdue:
         verdict = "overdue_present"
     elif due_soon:
         verdict = "due_soon"
-    elif enriched:
+    elif tna_slippage_entries:
         verdict = "tna_on_track"
     else:
         verdict = "no_tasks"
     return {
         "as_of": day,
-        "owners": len(enriched),
-        "tasks": sum(int(str(row["tasks"])) for row in enriched),
+        "owners": len(tna_slippage_entries),
+        "tasks": sum(int(str(row["tasks"])) for row in tna_slippage_entries),
         "blocked": blocked,
         "overdue": overdue,
         "due_7d": due_soon,
-        "rows": enriched,
+        "rows": tna_slippage_entries,
         "at_risk": at_risk,
         "verdict": verdict,
     }
@@ -156,7 +156,7 @@ def amendment_queue_board(session: Session, *, as_of: date, stale_days: int = 7)
         " ORDER BY a.created_at, a.code",
         (),
     )
-    enriched: list[Payload] = []
+    amendment_queue_entries: list[Payload] = []
     for row in amendment_queue_rows:
         created = v.parse_date(row["created_day"], "created_at")
         age_days = max((as_of - created).days, 0)
@@ -181,7 +181,7 @@ def amendment_queue_board(session: Session, *, as_of: date, stale_days: int = 7)
             state = "stale_proposed"
         else:
             state = "fresh_proposed"
-        enriched.append(
+        amendment_queue_entries.append(
             {
                 "code": row["code"],
                 "kind": kind,
@@ -195,33 +195,37 @@ def amendment_queue_board(session: Session, *, as_of: date, stale_days: int = 7)
                 "state": state,
             }
         )
-    enriched.sort(
+    amendment_queue_entries.sort(
         key=lambda item: (
             -int(str(item["age_days"])),
             -abs(int(str(item["value_delta_cents"]))),
             str(item["code"]),
         )
     )
-    stale = [row for row in enriched if row["state"] == "stale_proposed"]
-    approved = [row for row in enriched if row["state"] == "approved_unapplied"]
+    stale = [row for row in amendment_queue_entries if row["state"] == "stale_proposed"]
+    approved = [row for row in amendment_queue_entries if row["state"] == "approved_unapplied"]
     if stale:
         verdict = "stale_amendments"
     elif approved:
         verdict = "approved_unapplied"
-    elif enriched:
+    elif amendment_queue_entries:
         verdict = "amendments_fresh"
     else:
         verdict = "no_open_amendments"
     return {
         "as_of": as_of.isoformat(),
         "stale_days": stale_after,
-        "open_amendments": len(enriched),
-        "proposed": sum(1 for row in enriched if row["status"] == "proposed"),
+        "open_amendments": len(amendment_queue_entries),
+        "proposed": sum(1 for row in amendment_queue_entries if row["status"] == "proposed"),
         "approved": len(approved),
         "stale": len(stale),
-        "net_value_delta_cents": sum(int(str(row["value_delta_cents"])) for row in enriched),
-        "gross_value_delta_cents": sum(abs(int(str(row["value_delta_cents"]))) for row in enriched),
-        "rows": enriched,
+        "net_value_delta_cents": sum(
+            int(str(row["value_delta_cents"])) for row in amendment_queue_entries
+        ),
+        "gross_value_delta_cents": sum(
+            abs(int(str(row["value_delta_cents"]))) for row in amendment_queue_entries
+        ),
+        "rows": amendment_queue_entries,
         "verdict": verdict,
     }
 
@@ -245,7 +249,7 @@ def booking_cutoff_board(session: Session, *, as_of: date, horizon_days: int = 1
         " ORDER BY bk.cutoff_date, bk.code",
         (),
     )
-    enriched: list[Payload] = []
+    booking_cutoff_entries: list[Payload] = []
     for row in booking_cutoff_rows:
         cutoff = v.parse_date(row["cutoff_date"], "cutoff_date")
         etd = v.parse_date(row["etd"], "etd")
@@ -266,7 +270,7 @@ def booking_cutoff_board(session: Session, *, as_of: date, horizon_days: int = 1
             state = "cutoff_within_horizon"
         else:
             state = "booked_ok"
-        enriched.append(
+        booking_cutoff_entries.append(
             {
                 "booking": row["booking"],
                 "po": row["po"],
@@ -287,24 +291,30 @@ def booking_cutoff_board(session: Session, *, as_of: date, horizon_days: int = 1
                 "state": state,
             }
         )
-    states = {str(row["state"]) for row in enriched}
+    states = {str(row["state"]) for row in booking_cutoff_entries}
     if "cutoff_missed" in states:
         verdict = "cutoff_missed_present"
     elif "etd_after_ship" in states:
         verdict = "etd_after_ship_present"
     elif "cutoff_imminent" in states:
         verdict = "cutoff_imminent_present"
-    elif enriched:
+    elif booking_cutoff_entries:
         verdict = "bookings_ready"
     else:
         verdict = "no_active_bookings"
     return {
         "as_of": as_of.isoformat(),
         "horizon_days": horizon_days,
-        "active_bookings": len(enriched),
-        "cutoff_missed": sum(1 for row in enriched if row["state"] == "cutoff_missed"),
-        "cutoff_imminent": sum(1 for row in enriched if row["state"] == "cutoff_imminent"),
-        "etd_after_ship": sum(1 for row in enriched if row["state"] == "etd_after_ship"),
-        "rows": enriched,
+        "active_bookings": len(booking_cutoff_entries),
+        "cutoff_missed": sum(
+            1 for row in booking_cutoff_entries if row["state"] == "cutoff_missed"
+        ),
+        "cutoff_imminent": sum(
+            1 for row in booking_cutoff_entries if row["state"] == "cutoff_imminent"
+        ),
+        "etd_after_ship": sum(
+            1 for row in booking_cutoff_entries if row["state"] == "etd_after_ship"
+        ),
+        "rows": booking_cutoff_entries,
         "verdict": verdict,
     }
