@@ -167,7 +167,7 @@ def reservation_continuity_board(session: Session, *, min_dominant_bp: int = 900
         )
         order.held_m += metres
         order.rolls += int(str(row["rolls"]))
-    enriched: list[Payload] = []
+    reservation_continuity_entries: list[Payload] = []
     multi_lot = 0
     for order in orders.values():
         lots = order.lots
@@ -176,7 +176,7 @@ def reservation_continuity_board(session: Session, *, min_dominant_bp: int = 900
         dominant_pct = v.quantize(dominant * 100 / held) if held else Decimal(0)
         flagged = dominant_pct * 100 < threshold
         multi_lot += 1 if flagged else 0
-        enriched.append(
+        reservation_continuity_entries.append(
             {
                 "po": order.po,
                 "shade_lots": len(lots),
@@ -188,18 +188,20 @@ def reservation_continuity_board(session: Session, *, min_dominant_bp: int = 900
                 "lots": lots,
             }
         )
-    enriched.sort(key=lambda item: (Decimal(str(item["dominant_share_pct"])), str(item["po"])))
+    reservation_continuity_entries.sort(
+        key=lambda item: (Decimal(str(item["dominant_share_pct"])), str(item["po"]))
+    )
     if multi_lot:
         verdict = "multi_lot_present"
-    elif enriched:
+    elif reservation_continuity_entries:
         verdict = "single_lot_dominant"
     else:
         verdict = "no_reservations"
     return {
         "min_dominant_bp": threshold,
-        "orders": len(enriched),
+        "orders": len(reservation_continuity_entries),
         "multi_lot_orders": multi_lot,
-        "rows": enriched,
+        "rows": reservation_continuity_entries,
         "verdict": verdict,
     }
 

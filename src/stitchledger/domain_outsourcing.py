@@ -49,7 +49,7 @@ def vendor_scorecard_board(session: Session, *, as_of: date) -> Payload:
         " GROUP BY vendor ORDER BY vendor",
         (day, day, day, day, day),
     )
-    enriched: list[Payload] = []
+    vendor_scorecard_entries: list[Payload] = []
     for row in vendor_scorecard_rows:
         received = row_int(row, "received")
         rejected = row_int(row, "rejected")
@@ -72,7 +72,7 @@ def vendor_scorecard_board(session: Session, *, as_of: date) -> Payload:
             band = "acceptable"
         else:
             band = "probation"
-        enriched.append(
+        vendor_scorecard_entries.append(
             {
                 "vendor": row["vendor"],
                 "orders": row_int(row, "orders"),
@@ -94,21 +94,25 @@ def vendor_scorecard_board(session: Session, *, as_of: date) -> Payload:
                 "band": band,
             }
         )
-    enriched.sort(key=lambda item: (-Decimal(str(item["score"])), str(item["vendor"])))
-    if any(row["band"] == "probation" for row in enriched):
+    vendor_scorecard_entries.sort(
+        key=lambda item: (-Decimal(str(item["score"])), str(item["vendor"]))
+    )
+    if any(row["band"] == "probation" for row in vendor_scorecard_entries):
         verdict = "probation_present"
-    elif any(row["band"] == "acceptable" for row in enriched):
+    elif any(row["band"] == "acceptable" for row in vendor_scorecard_entries):
         verdict = "acceptable_present"
-    elif enriched:
+    elif vendor_scorecard_entries:
         verdict = "preferred_vendors"
     else:
         verdict = "no_vendors"
     return {
         "as_of": day,
         "weights": {"quality": 50, "delivery": 30, "completion": 20},
-        "vendors": len(enriched),
-        "probation": [row["vendor"] for row in enriched if row["band"] == "probation"],
-        "rows": enriched,
+        "vendors": len(vendor_scorecard_entries),
+        "probation": [
+            row["vendor"] for row in vendor_scorecard_entries if row["band"] == "probation"
+        ],
+        "rows": vendor_scorecard_entries,
         "verdict": verdict,
     }
 
@@ -140,10 +144,10 @@ def subcontract_exposure_board(session: Session, *, as_of: date) -> Payload:
         (day, day, day),
     )
     total_outstanding = sum(row_int(row, "outstanding") for row in subcontract_exposure_rows)
-    enriched: list[Payload] = []
+    subcontract_exposure_entries: list[Payload] = []
     for row in subcontract_exposure_rows:
         outstanding = row_int(row, "outstanding")
-        enriched.append(
+        subcontract_exposure_entries.append(
             {
                 "vendor": row["vendor"],
                 "open_orders": row_int(row, "open_orders"),
@@ -158,8 +162,10 @@ def subcontract_exposure_board(session: Session, *, as_of: date) -> Payload:
                 "next_due": row["next_due"],
             }
         )
-    overdue_outstanding = sum(int(str(row["overdue_outstanding"])) for row in enriched)
-    top = enriched[0] if enriched else None
+    overdue_outstanding = sum(
+        int(str(row["overdue_outstanding"])) for row in subcontract_exposure_entries
+    )
+    top = subcontract_exposure_entries[0] if subcontract_exposure_entries else None
     if not total_outstanding:
         verdict = "no_exposure"
     elif overdue_outstanding:
@@ -170,16 +176,18 @@ def subcontract_exposure_board(session: Session, *, as_of: date) -> Payload:
         verdict = "spread_exposure"
     return {
         "as_of": day,
-        "vendors": len(enriched),
+        "vendors": len(subcontract_exposure_entries),
         "total_outstanding": total_outstanding,
         "overdue_outstanding": overdue_outstanding,
-        "total_payable_cents": sum(int(str(row["payable_cents"])) for row in enriched),
+        "total_payable_cents": sum(
+            int(str(row["payable_cents"])) for row in subcontract_exposure_entries
+        ),
         "total_outstanding_value_cents": sum(
-            int(str(row["outstanding_value_cents"])) for row in enriched
+            int(str(row["outstanding_value_cents"])) for row in subcontract_exposure_entries
         ),
         "top_vendor": top["vendor"] if top else None,
         "top_share_pct": top["share_pct"] if top else "0.00",
-        "rows": enriched,
+        "rows": subcontract_exposure_entries,
         "verdict": verdict,
     }
 
@@ -210,7 +218,7 @@ def process_yield_board(
         " AND substr(sent_date, 1, 7) = ? GROUP BY process ORDER BY process",
         (period,),
     )
-    enriched: list[Payload] = []
+    process_yield_entries: list[Payload] = []
     for row in process_yield_rows:
         sent = row_int(row, "sent")
         received = row_int(row, "received")
@@ -226,7 +234,7 @@ def process_yield_board(
             state = "yield_ok"
         else:
             state = "no_receipts"
-        enriched.append(
+        process_yield_entries.append(
             {
                 "process": row["process"],
                 "orders": row_int(row, "orders"),
@@ -249,23 +257,25 @@ def process_yield_board(
                 "state": state,
             }
         )
-    enriched.sort(key=lambda item: (-Decimal(str(item["reject_rate_pct"])), str(item["process"])))
-    if any(row["state"] == "high_reject" for row in enriched):
+    process_yield_entries.sort(
+        key=lambda item: (-Decimal(str(item["reject_rate_pct"])), str(item["process"]))
+    )
+    if any(row["state"] == "high_reject" for row in process_yield_entries):
         verdict = "high_reject_present"
-    elif any(row["state"] == "watch" for row in enriched):
+    elif any(row["state"] == "watch" for row in process_yield_entries):
         verdict = "watch_present"
-    elif enriched:
+    elif process_yield_entries:
         verdict = "yield_ok"
     else:
         verdict = "no_orders"
     return {
         "period": period,
         "reject_handling_cents_per_piece": handling,
-        "processes": len(enriched),
-        "total_sent": sum(int(str(row["sent"])) for row in enriched),
-        "total_received": sum(int(str(row["received"])) for row in enriched),
-        "total_rejected": sum(int(str(row["rejected"])) for row in enriched),
-        "total_payable_cents": sum(int(str(row["payable_cents"])) for row in enriched),
-        "rows": enriched,
+        "processes": len(process_yield_entries),
+        "total_sent": sum(int(str(row["sent"])) for row in process_yield_entries),
+        "total_received": sum(int(str(row["received"])) for row in process_yield_entries),
+        "total_rejected": sum(int(str(row["rejected"])) for row in process_yield_entries),
+        "total_payable_cents": sum(int(str(row["payable_cents"])) for row in process_yield_entries),
+        "rows": process_yield_entries,
         "verdict": verdict,
     }

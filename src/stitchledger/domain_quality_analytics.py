@@ -63,7 +63,7 @@ def defect_trend_board(session: Session, *, as_of: date, window_days: int = 90) 
     )
     total_current = sum(row_int(row, "current_defects") for row in defect_trend_rows)
     total_prior = sum(row_int(row, "prior_defects") for row in defect_trend_rows)
-    enriched: list[Payload] = []
+    defect_trend_entries: list[Payload] = []
     for row in defect_trend_rows:
         current = row_int(row, "current_defects")
         prior = row_int(row, "prior_defects")
@@ -81,7 +81,7 @@ def defect_trend_board(session: Session, *, as_of: date, window_days: int = 90) 
             state = "new"
         else:
             state = "stable"
-        enriched.append(
+        defect_trend_entries.append(
             {
                 "category": row["category"],
                 "current_defects": current,
@@ -94,7 +94,7 @@ def defect_trend_board(session: Session, *, as_of: date, window_days: int = 90) 
                 "state": state,
             }
         )
-    if any(row["state"] == "rising" for row in enriched):
+    if any(row["state"] == "rising" for row in defect_trend_entries):
         verdict = "rising_defects"
     elif total_current == 0 and total_prior == 0:
         verdict = "no_defects"
@@ -109,8 +109,10 @@ def defect_trend_board(session: Session, *, as_of: date, window_days: int = 90) 
         "prior_window": [prior_start.isoformat(), current_start.isoformat()],
         "total_current": total_current,
         "total_prior": total_prior,
-        "rising_categories": [row["category"] for row in enriched if row["state"] == "rising"],
-        "rows": enriched,
+        "rising_categories": [
+            row["category"] for row in defect_trend_entries if row["state"] == "rising"
+        ],
+        "rows": defect_trend_entries,
         "verdict": verdict,
     }
 
@@ -144,7 +146,7 @@ def inspector_calibration_board(
     total_sampled = sum(row_int(row, "sampled") for row in inspector_calibration_rows)
     total_defects = sum(row_int(row, "defects") for row in inspector_calibration_rows)
     pooled_dph = Decimal(total_defects * 100) / total_sampled if total_sampled else Decimal(0)
-    enriched: list[Payload] = []
+    inspector_calibration_entries: list[Payload] = []
     for row in inspector_calibration_rows:
         lots = row_int(row, "lots")
         accepted = row_int(row, "accepted")
@@ -161,7 +163,7 @@ def inspector_calibration_board(
             state = "harsh_suspect"
         else:
             state = "calibrated"
-        enriched.append(
+        inspector_calibration_entries.append(
             {
                 "inspector": row["inspector"],
                 "lots": lots,
@@ -176,7 +178,9 @@ def inspector_calibration_board(
             }
         )
     suspects = [
-        row["inspector"] for row in enriched if row["state"] in ("lenient_suspect", "harsh_suspect")
+        row["inspector"]
+        for row in inspector_calibration_entries
+        if row["state"] in ("lenient_suspect", "harsh_suspect")
     ]
     if suspects:
         verdict = "calibration_review"
@@ -193,7 +197,7 @@ def inspector_calibration_board(
         "defects": total_defects,
         "pooled_defects_per_hundred": str(v.quantize(pooled_dph)),
         "suspects": suspects,
-        "rows": enriched,
+        "rows": inspector_calibration_entries,
         "verdict": verdict,
     }
 
@@ -238,14 +242,14 @@ def rework_economics_board(
         " GROUP BY defect_code ORDER BY oldest_opened, defect_code",
         (),
     )
-    enriched: list[Payload] = []
+    rework_economics_entries: list[Payload] = []
     cumulative = 0
     for row in rework_economics_rows:
         pieces = row_int(row, "pieces")
         cumulative += pieces
         oldest = v.parse_date(row["oldest_opened"], "opened_date")
         clear_days = -(-cumulative // capacity)
-        enriched.append(
+        rework_economics_entries.append(
             {
                 "defect_code": row["defect_code"],
                 "orders": row_int(row, "orders"),
@@ -283,6 +287,6 @@ def rework_economics_board(
         "total_scrap_cost_cents": total_scrap,
         "saving_vs_scrap_cents": total_scrap - total_rework,
         "days_to_clear": clear_days,
-        "rows": enriched,
+        "rows": rework_economics_entries,
         "verdict": verdict,
     }
