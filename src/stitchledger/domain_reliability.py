@@ -35,7 +35,7 @@ def downtime_pareto_board(session: Session, *, period: str) -> Payload:
         (period,),
     )
     total = sum(row_int(row, "downtime_minutes") for row in downtime_pareto_rows)
-    enriched: list[Payload] = []
+    downtime_pareto_entries: list[Payload] = []
     cumulative = Decimal(0)
     vital_few: list[str] = []
     for row in downtime_pareto_rows:
@@ -45,7 +45,7 @@ def downtime_pareto_board(session: Session, *, period: str) -> Payload:
         in_vital = cumulative - share < PARETO_TARGET_PCT
         if in_vital and total:
             vital_few.append(str(row["machine"]))
-        enriched.append(
+        downtime_pareto_entries.append(
             {
                 "machine": row["machine"],
                 "kind": row["kind"],
@@ -58,7 +58,11 @@ def downtime_pareto_board(session: Session, *, period: str) -> Payload:
                 "vital_few": in_vital and bool(total),
             }
         )
-    top_share = Decimal(str(enriched[0]["share_pct"])) if enriched else Decimal(0)
+    top_share = (
+        Decimal(str(downtime_pareto_entries[0]["share_pct"]))
+        if downtime_pareto_entries
+        else Decimal(0)
+    )
     if not total:
         verdict = "no_downtime"
     elif top_share >= 50 or len(vital_few) <= 2:
@@ -67,11 +71,11 @@ def downtime_pareto_board(session: Session, *, period: str) -> Payload:
         verdict = "spread_downtime"
     return {
         "period": period,
-        "machines": len(enriched),
+        "machines": len(downtime_pareto_entries),
         "total_downtime_minutes": total,
-        "total_cost_cents": sum(int(str(row["cost_cents"])) for row in enriched),
+        "total_cost_cents": sum(int(str(row["cost_cents"])) for row in downtime_pareto_entries),
         "vital_few": vital_few,
-        "rows": enriched,
+        "rows": downtime_pareto_entries,
         "verdict": verdict,
     }
 
@@ -87,7 +91,7 @@ def maintenance_backlog_board(session: Session, *, as_of: date) -> Payload:
     )
     buckets = {"not_due": 0, "1_7": 0, "8_30": 0, "over_30": 0}
     by_kind: dict[str, int] = {}
-    enriched: list[Payload] = []
+    maintenance_backlog_entries: list[Payload] = []
     overdue = 0
     for row in maintenance_backlog_rows:
         age = (as_of - v.parse_date(row["scheduled_date"], "scheduled_date")).days
@@ -102,25 +106,31 @@ def maintenance_backlog_board(session: Session, *, as_of: date) -> Payload:
         buckets[bucket] += 1
         overdue += 1 if age > 0 else 0
         by_kind[str(row["kind"])] = by_kind.get(str(row["kind"]), 0) + 1
-        enriched.append({**row, "age_days": age, "bucket": bucket})
-    enriched.sort(key=lambda item: (-int(str(item["age_days"])), str(item["code"])))
+        maintenance_backlog_entries.append({**row, "age_days": age, "bucket": bucket})
+    maintenance_backlog_entries.sort(
+        key=lambda item: (-int(str(item["age_days"])), str(item["code"]))
+    )
     if buckets["over_30"]:
         verdict = "backlog_stale"
     elif overdue:
         verdict = "overdue_present"
-    elif enriched:
+    elif maintenance_backlog_entries:
         verdict = "scheduled"
     else:
         verdict = "clear"
     return {
         "as_of": as_of.isoformat(),
-        "open_jobs": len(enriched),
+        "open_jobs": len(maintenance_backlog_entries),
         "overdue_jobs": overdue,
         "buckets": buckets,
         "by_kind": by_kind,
-        "oldest_job": enriched[0]["code"] if enriched else None,
-        "oldest_age_days": enriched[0]["age_days"] if enriched else None,
-        "rows": enriched,
+        "oldest_job": maintenance_backlog_entries[0]["code"]
+        if maintenance_backlog_entries
+        else None,
+        "oldest_age_days": maintenance_backlog_entries[0]["age_days"]
+        if maintenance_backlog_entries
+        else None,
+        "rows": maintenance_backlog_entries,
         "verdict": verdict,
     }
 
@@ -145,7 +155,7 @@ def replacement_candidates(session: Session, *, as_of: date) -> Payload:
         " WHERE m.status = 'active' GROUP BY m.id ORDER BY m.code",
         (),
     )
-    enriched: list[Payload] = []
+    replacement_candidates_entries: list[Payload] = []
     for row in replacement_candidates_rows:
         installed = v.parse_date(row["installed_date"], "installed_date")
         age_years = Decimal(max((as_of - installed).days, 0)) / Decimal("365.25")
@@ -165,7 +175,7 @@ def replacement_candidates(session: Session, *, as_of: date) -> Payload:
             state = "watch"
         else:
             state = "keep"
-        enriched.append(
+        replacement_candidates_entries.append(
             {
                 "machine": row["machine"],
                 "kind": row["kind"],
@@ -179,19 +189,25 @@ def replacement_candidates(session: Session, *, as_of: date) -> Payload:
                 "state": state,
             }
         )
-    enriched.sort(key=lambda item: (-Decimal(str(item["score"])), str(item["machine"])))
-    if any(row["state"] == "replace_soon" for row in enriched):
+    replacement_candidates_entries.sort(
+        key=lambda item: (-Decimal(str(item["score"])), str(item["machine"]))
+    )
+    if any(row["state"] == "replace_soon" for row in replacement_candidates_entries):
         verdict = "replacement_due"
-    elif any(row["state"] == "watch" for row in enriched):
+    elif any(row["state"] == "watch" for row in replacement_candidates_entries):
         verdict = "watch_present"
-    elif enriched:
+    elif replacement_candidates_entries:
         verdict = "fleet_healthy"
     else:
         verdict = "no_machines"
     return {
         "as_of": as_of.isoformat(),
-        "machines": len(enriched),
-        "replace_soon": [row["machine"] for row in enriched if row["state"] == "replace_soon"],
-        "rows": enriched,
+        "machines": len(replacement_candidates_entries),
+        "replace_soon": [
+            row["machine"]
+            for row in replacement_candidates_entries
+            if row["state"] == "replace_soon"
+        ],
+        "rows": replacement_candidates_entries,
         "verdict": verdict,
     }

@@ -36,7 +36,7 @@ def peak_demand_board(session: Session, *, period: str) -> Payload:
         " GROUP BY m.id ORDER BY m.code",
         (period,),
     )
-    enriched: list[Payload] = []
+    peak_demand_entries: list[Payload] = []
     spikes: list[str] = []
     for row in peak_demand_rows:
         readings = row_int(row, "readings")
@@ -47,7 +47,7 @@ def peak_demand_board(session: Session, *, period: str) -> Payload:
         spike = readings >= 3 and ratio >= PEAK_RATIO_THRESHOLD
         if spike:
             spikes.append(str(row["meter"]))
-        enriched.append(
+        peak_demand_entries.append(
             {
                 "meter": row["meter"],
                 "kind": row["kind"],
@@ -64,20 +64,22 @@ def peak_demand_board(session: Session, *, period: str) -> Payload:
                 "spike": spike,
             }
         )
-    enriched.sort(key=lambda item: (-Decimal(str(item["peak_ratio"])), str(item["meter"])))
+    peak_demand_entries.sort(
+        key=lambda item: (-Decimal(str(item["peak_ratio"])), str(item["meter"]))
+    )
     if spikes:
         verdict = "peak_spike_present"
-    elif enriched:
+    elif peak_demand_entries:
         verdict = "steady"
     else:
         verdict = "no_readings"
     return {
         "period": period,
         "peak_ratio_threshold": str(PEAK_RATIO_THRESHOLD),
-        "meters": len(enriched),
+        "meters": len(peak_demand_entries),
         "spike_meters": spikes,
-        "total_cost_cents": sum(int(str(row["cost_cents"])) for row in enriched),
-        "rows": enriched,
+        "total_cost_cents": sum(int(str(row["cost_cents"])) for row in peak_demand_entries),
+        "rows": peak_demand_entries,
         "verdict": verdict,
     }
 
@@ -104,7 +106,7 @@ def wash_process_board(session: Session) -> Payload:
         " GROUP BY wr.id ORDER BY wr.code",
         (),
     )
-    enriched: list[Payload] = []
+    wash_process_entries: list[Payload] = []
     over_target: list[str] = []
     total_liquor = Decimal(0)
     total_chemical = Decimal(0)
@@ -123,7 +125,7 @@ def wash_process_board(session: Session) -> Payload:
             over_target.append(str(row["recipe"]))
         batches = row_int(row, "batches")
         failed = row_int(row, "failed_batches")
-        enriched.append(
+        wash_process_entries.append(
             {
                 "recipe": row["recipe"],
                 "process": row["process"],
@@ -146,16 +148,16 @@ def wash_process_board(session: Session) -> Payload:
         )
     if over_target:
         verdict = "shrinkage_over_target"
-    elif any(int(str(row["batches"])) for row in enriched):
+    elif any(int(str(row["batches"])) for row in wash_process_entries):
         verdict = "within_target"
     else:
         verdict = "no_batches"
     return {
-        "recipes": len(enriched),
+        "recipes": len(wash_process_entries),
         "over_target_recipes": over_target,
         "total_liquor_litres": str(v.quantize(total_liquor, "0.001")),
         "total_chemical_kg": str(v.quantize(total_chemical, "0.001")),
-        "rows": enriched,
+        "rows": wash_process_entries,
         "verdict": verdict,
     }
 
@@ -171,7 +173,7 @@ def meter_freshness_board(session: Session, *, as_of: date, stale_days: int = 35
         " WHERE m.status = 'active' GROUP BY m.id ORDER BY m.code",
         (),
     )
-    enriched: list[Payload] = []
+    meter_freshness_entries: list[Payload] = []
     stale: list[str] = []
     for row in meter_freshness_rows:
         last = row["last_reading"]
@@ -179,7 +181,7 @@ def meter_freshness_board(session: Session, *, as_of: date, stale_days: int = 35
         is_stale = age is None or age > threshold
         if is_stale:
             stale.append(str(row["meter"]))
-        enriched.append(
+        meter_freshness_entries.append(
             {
                 "meter": row["meter"],
                 "kind": row["kind"],
@@ -190,7 +192,7 @@ def meter_freshness_board(session: Session, *, as_of: date, stale_days: int = 35
                 "stale": is_stale,
             }
         )
-    enriched.sort(
+    meter_freshness_entries.sort(
         key=lambda item: (
             item["age_days"] is not None,
             -int(str(item["age_days"])) if item["age_days"] is not None else 0,
@@ -199,15 +201,15 @@ def meter_freshness_board(session: Session, *, as_of: date, stale_days: int = 35
     )
     if stale:
         verdict = "stale_meter_present"
-    elif enriched:
+    elif meter_freshness_entries:
         verdict = "fresh"
     else:
         verdict = "no_meters"
     return {
         "as_of": as_of.isoformat(),
         "stale_days": threshold,
-        "meters": len(enriched),
+        "meters": len(meter_freshness_entries),
         "stale_meters": stale,
-        "rows": enriched,
+        "rows": meter_freshness_entries,
         "verdict": verdict,
     }

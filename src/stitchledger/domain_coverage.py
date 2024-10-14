@@ -173,7 +173,7 @@ def absence_risk_board(session: Session, *, as_of: date, window_days: int = 30) 
         " WHERE l.status = 'active' GROUP BY l.id ORDER BY l.code",
         (since, as_of.isoformat()),
     )
-    enriched: list[Payload] = []
+    absence_risk_entries: list[Payload] = []
     at_risk: list[str] = []
     for row in absence_risk_rows:
         staffed = row_int(row, "staffed")
@@ -190,7 +190,7 @@ def absence_risk_board(session: Session, *, as_of: date, window_days: int = 30) 
             state = "watch"
         else:
             state = "staffed"
-        enriched.append(
+        absence_risk_entries.append(
             {
                 "line": row["line"],
                 "staffed_operators": staffed,
@@ -203,12 +203,14 @@ def absence_risk_board(session: Session, *, as_of: date, window_days: int = 30) 
                 "state": state,
             }
         )
-    enriched.sort(key=lambda item: (Decimal(str(item["attendance_rate_pct"])), str(item["line"])))
+    absence_risk_entries.sort(
+        key=lambda item: (Decimal(str(item["attendance_rate_pct"])), str(item["line"]))
+    )
     if at_risk:
         verdict = "absence_risk_present"
-    elif any(row["state"] == "watch" for row in enriched):
+    elif any(row["state"] == "watch" for row in absence_risk_entries):
         verdict = "watch"
-    elif enriched:
+    elif absence_risk_entries:
         verdict = "staffed"
     else:
         verdict = "no_active_lines"
@@ -216,8 +218,8 @@ def absence_risk_board(session: Session, *, as_of: date, window_days: int = 30) 
         "as_of": as_of.isoformat(),
         "window_days": window,
         "since": since,
-        "lines": len(enriched),
+        "lines": len(absence_risk_entries),
         "at_risk_lines": at_risk,
-        "rows": enriched,
+        "rows": absence_risk_entries,
         "verdict": verdict,
     }

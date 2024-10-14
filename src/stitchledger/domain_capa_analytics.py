@@ -70,7 +70,7 @@ def capa_ageing_board(session: Session, *, as_of: date) -> Payload:
     )
     buckets = dict.fromkeys(AGEING_BUCKETS, 0)
     owners: dict[str, _OwnerLoad] = {}
-    enriched: list[Payload] = []
+    capa_ageing_entries: list[Payload] = []
     total_exposure = Decimal(0)
     overdue = 0
     critical_overdue = 0
@@ -93,7 +93,7 @@ def capa_ageing_board(session: Session, *, as_of: date) -> Payload:
         load.open_actions += 1
         load.overdue += 1 if days_overdue > 0 else 0
         load.exposure += exposure
-        enriched.append(
+        capa_ageing_entries.append(
             {
                 **row,
                 "buyer": row["buyer"] or "factory",
@@ -103,7 +103,7 @@ def capa_ageing_board(session: Session, *, as_of: date) -> Payload:
                 "exposure": str(exposure),
             }
         )
-    enriched.sort(key=lambda item: (-Decimal(str(item["exposure"])), str(item["code"])))
+    capa_ageing_entries.sort(key=lambda item: (-Decimal(str(item["exposure"])), str(item["code"])))
     owner_rows = [
         {
             "owner": load.owner,
@@ -123,14 +123,14 @@ def capa_ageing_board(session: Session, *, as_of: date) -> Payload:
         verdict = "clear"
     return {
         "as_of": as_of.isoformat(),
-        "open_actions": len(enriched),
+        "open_actions": len(capa_ageing_entries),
         "overdue": overdue,
         "critical_overdue": critical_overdue,
         "due_within_7": due_within_7,
         "buckets": buckets,
         "total_exposure": str(v.quantize(total_exposure)),
         "owners": owner_rows,
-        "rows": enriched,
+        "rows": capa_ageing_entries,
         "verdict": verdict,
     }
 
@@ -157,7 +157,7 @@ def repeat_finding_board(session: Session, *, as_of: date, window_days: int = 36
         " GROUP BY buyer, f.category ORDER BY findings DESC, buyer, f.category",
         (since, as_of.isoformat()),
     )
-    enriched: list[Payload] = []
+    repeat_finding_entries: list[Payload] = []
     repeats = 0
     for row in repeat_finding_rows:
         findings = row_int(row, "findings")
@@ -165,13 +165,13 @@ def repeat_finding_board(session: Session, *, as_of: date, window_days: int = 36
         open_findings = row_int(row, "open_findings")
         repeat = findings >= 3 or critical >= 2
         repeats += 1 if repeat else 0
-        enriched.append(
+        repeat_finding_entries.append(
             {**row, "repeat": repeat, "score": findings * 2 + critical * 5 + open_findings * 3}
         )
-    enriched.sort(key=lambda item: (-int(str(item["score"])), str(item["buyer"])))
+    repeat_finding_entries.sort(key=lambda item: (-int(str(item["score"])), str(item["buyer"])))
     if repeats:
         verdict = "repeat_present"
-    elif any(int(str(item["findings"])) >= 2 for item in enriched):
+    elif any(int(str(item["findings"])) >= 2 for item in repeat_finding_entries):
         verdict = "watch"
     else:
         verdict = "clear"
@@ -179,9 +179,9 @@ def repeat_finding_board(session: Session, *, as_of: date, window_days: int = 36
         "as_of": as_of.isoformat(),
         "window_days": window,
         "since": since,
-        "pairs": len(enriched),
+        "pairs": len(repeat_finding_entries),
         "repeat_pairs": repeats,
-        "rows": enriched,
+        "rows": repeat_finding_entries,
         "verdict": verdict,
     }
 
