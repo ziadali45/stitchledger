@@ -133,6 +133,48 @@ def bp_frac(values: Values, name: str) -> Decimal:
     return Decimal(i(values, name)) / 10_000
 
 
+def decimal_list(values: Values, name: str) -> list[Decimal]:
+    """Comma-separated decimal parameter, each entry exact and non-negative.
+
+    Optimisation calculators take a stated list (roll lengths, task
+    minutes, shade deltas) instead of pretending one average describes
+    the set. Blank entries and non-numeric text refuse loudly with the
+    parameter named, never a silent skip.
+    """
+    raw = str(values[name])
+    entries: list[Decimal] = []
+    for piece in raw.split(","):
+        text = piece.strip()
+        if not text:
+            raise unusable("bad_list", f"{name} has a blank entry", field=name)
+        entries.append(v.decimal_range(text, name, "0", "100000000", allow_zero=True))
+    if not entries:
+        raise unusable("bad_list", f"{name} must name at least one value", field=name)
+    return entries
+
+
+def int_list(values: Values, name: str) -> list[int]:
+    """Comma-separated whole-number parameter for counts and minutes."""
+    counts: list[int] = []
+    for entry in decimal_list(values, name):
+        if entry != entry.to_integral_value():
+            raise unusable("bad_list", f"{name} entries must be whole numbers", field=name)
+        counts.append(int(entry))
+    return counts
+
+
+def paired_lengths(
+    left: list[Decimal] | list[int], right: list[Decimal] | list[int], names: str
+) -> int:
+    """Refuse paired lists of different lengths; return the common length."""
+    if len(left) != len(right):
+        raise unusable(
+            "length_mismatch",
+            f"{names} must have the same number of entries ({len(left)} != {len(right)})",
+        )
+    return len(left)
+
+
 def ceil(value: Decimal) -> int:
     """Smallest whole unit at or above ``value`` (pieces, cents, people)."""
     return int(value.to_integral_value(rounding=ROUND_CEILING))
