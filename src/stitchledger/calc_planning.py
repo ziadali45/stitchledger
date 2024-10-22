@@ -8,6 +8,7 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.calc_continuity import CONTINUITY_CALCS
 from stitchledger.calc_dispatch import DISPATCH_CALCS
+from stitchledger.calc_forecast import FORECAST_CALCS
 from stitchledger.calc_logistics import LOGISTICS_CALCS
 from stitchledger.calc_optimisation import OPTIMISATION_CALCS
 from stitchledger.calc_packing import PACKING_CALCS
@@ -304,4 +305,5 @@ PLANNING_CALCS: tuple[Calc, ...] = (
     + UTILITY_CALCS
     + SCHEDULE_RISK_CALCS
     + OPTIMISATION_CALCS
+    + FORECAST_CALCS
 )
