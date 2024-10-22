@@ -94,3 +94,60 @@ def test_knapsack_carton_all_fit_and_refusals() -> None:
     assert_calc_refusal("knapsack-carton", huge, "out_of_range")
     mismatch = {"weights_g": "100,200", "values_cents": "50", "capacity_g": "500"}
     assert_calc_refusal("knapsack-carton", mismatch, "length_mismatch")
+
+
+def test_newsvendor_quantity_critical_fractile() -> None:
+    # Margin 800c against 200c markdown loss: fractile 0.8, z 0.8416,
+    # buffer 0.8416*200 = 168.32 over mean demand 1000.
+    params = {
+        "demand_mean": "1000",
+        "demand_std": "200",
+        "margin_cents": "800",
+        "markdown_loss_cents": "200",
+    }
+    result = run_calc("newsvendor-quantity", params)
+    assert str(result["critical_fractile"]) == "0.8000"
+    assert str(result["order_quantity"]) == "1168.32"
+    assert result["verdict"] == "order_above_mean"
+    cheap_margin = {**params, "margin_cents": "100", "markdown_loss_cents": "900"}
+    below = run_calc("newsvendor-quantity", cheap_margin)
+    assert below["verdict"] == "order_below_mean"
+    assert float(str(below["order_quantity"])) < 1000
+
+
+def test_erlang_c_wait_inspection_queue() -> None:
+    # 6 arrivals/hour at 20 minutes is 2 erlangs over 3 inspectors.
+    params = {"arrivals_per_hour": "6", "service_minutes": "20", "inspectors": "3"}
+    result = run_calc("erlang-c-wait", params)
+    assert str(result["offered_load_erlangs"]) == "2.0000"
+    assert str(result["utilisation_pct"]) == "66.67"
+    assert str(result["wait_probability"]) == "0.4444"
+    assert str(result["expected_wait_minutes"]) == "8.89"
+    assert result["verdict"] == "staffing_ok"
+    unstable = {"arrivals_per_hour": "12", "service_minutes": "20", "inspectors": "3"}
+    assert_calc_refusal("erlang-c-wait", unstable, "queue_unstable")
+    busy = {"arrivals_per_hour": "8", "service_minutes": "20", "inspectors": "3"}
+    assert run_calc("erlang-c-wait", busy)["verdict"] == "add_inspector"
+
+
+def test_shade_sequence_chains_nearest_lots() -> None:
+    result = run_calc("shade-sequence", {"shade_delta_e": "0.2,1.4,0.5,2.0"})
+    assert result["chained_order"] == "1,3,2,4"
+    assert str(result["stated_order_jump"]) == "3.60"
+    assert str(result["chained_jump"]) == "1.80"
+    assert str(result["jump_saved"]) == "1.80"
+    assert result["verdict"] == "resequence"
+    already = run_calc("shade-sequence", {"shade_delta_e": "0.1,0.3,0.6"})
+    assert already["verdict"] == "order_ok"
+    assert_calc_refusal("shade-sequence", {"shade_delta_e": "0.4"}, "out_of_range")
+
+
+def test_size_curve_allocation_largest_remainder() -> None:
+    # 1:2:3:2:1 over 1000 pieces: exact 111.1/222.2/333.3/222.2/111.1,
+    # the single leftover piece goes to the middle size.
+    result = run_calc("size-curve-allocation", {"size_ratios": "1,2,3,2,1", "total_pieces": "1000"})
+    assert result["allocated_pieces"] == "111,222,334,222,111"
+    assert result["total_pieces"] == 1000
+    assert result["verdict"] == "exact_total"
+    zero_ratio = {"size_ratios": "0,0", "total_pieces": "100"}
+    assert_calc_refusal("size-curve-allocation", zero_ratio, "out_of_range")
