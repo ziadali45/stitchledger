@@ -51,3 +51,61 @@ def test_forecast_error_bias_and_tracking_signal() -> None:
     assert biased["verdict"] == "method_biased"
     mismatch = {"actual": "100,120", "forecast": "90"}
     assert_calc_refusal("forecast-error", mismatch, "length_mismatch")
+
+
+def test_seasonal_index_peak_and_trough() -> None:
+    history = "100,200,100,200,100,200,100,200"
+    result = run_calc("seasonal-index", {"monthly_history": history, "season_length": "4"})
+    assert result["indices"] == "0.6667,1.3333,0.6667,1.3333"
+    assert result["peak_slot"] == 2
+    assert str(result["peak_to_trough_ratio"]) == "2.0000"
+    assert result["verdict"] == "seasonal"
+    partial = {"monthly_history": "100,200,100", "season_length": "4"}
+    assert_calc_refusal("seasonal-index", partial, "out_of_range")
+    flat = run_calc(
+        "seasonal-index",
+        {"monthly_history": "100,100,100,100,100,100,100,100", "season_length": "4"},
+    )
+    assert flat["verdict"] == "flat_year"
+
+
+def test_croston_intermittent_size_over_interval() -> None:
+    # Demands 50, 60, 40 at gaps 3 and 2; alpha 0.5 smooths size to
+    # 47.5 and interval to 2.5, forecasting 19 per period.
+    params = {"demand_history": "0,50,0,0,60,0,40", "alpha_bp": "5000"}
+    result = run_calc("croston-intermittent", params)
+    assert str(result["smoothed_size"]) == "47.50"
+    assert str(result["smoothed_interval"]) == "2.50"
+    assert str(result["forecast_per_period"]) == "19.00"
+    assert result["verdict"] == "waiting"
+    due = run_calc("croston-intermittent", {"demand_history": "50,0,60,0,0,0", "alpha_bp": "5000"})
+    assert due["verdict"] == "due"
+    sparse = {"demand_history": "0,0,50,0", "alpha_bp": "5000"}
+    assert_calc_refusal("croston-intermittent", sparse, "out_of_range")
+
+
+def test_prediction_interval_bounds_and_verdict() -> None:
+    result = run_calc("prediction-interval", {"forecast": "1000", "error_std": "100"})
+    assert str(result["lower_bound"]) == "804.00"
+    assert str(result["upper_bound"]) == "1196.00"
+    assert str(result["width_pct_of_forecast"]) == "39.20"
+    assert result["verdict"] == "commit_fabric"
+    wide = run_calc("prediction-interval", {"forecast": "1000", "error_std": "400"})
+    assert wide["verdict"] == "commit_yarn_only"
+    assert str(wide["lower_bound"]) == "216.00"
+    assert_calc_refusal(
+        "prediction-interval", {"forecast": "1000", "error_std": "100", "z": "0"}, "out_of_range"
+    )
+
+
+def test_demand_pooling_correlation_claws_back_saving() -> None:
+    params = {"buyer_means": "500,500", "buyer_stds": "100,100"}
+    pooled = run_calc("demand-pooling", params)
+    assert str(pooled["pooled_std"]) == "141.42"
+    assert str(pooled["buffer_saved_pieces"]) == "58.58"
+    assert pooled["verdict"] == "pool"
+    correlated = run_calc("demand-pooling", {**params, "correlation_bp": "10000"})
+    assert str(correlated["pooled_std"]) == "200.00"
+    assert correlated["verdict"] == "no_benefit"
+    mismatch = {"buyer_means": "500,500", "buyer_stds": "100"}
+    assert_calc_refusal("demand-pooling", mismatch, "length_mismatch")
