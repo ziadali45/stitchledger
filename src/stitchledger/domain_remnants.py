@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 
@@ -14,12 +13,7 @@ from stitchledger.render import Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int
 
-# Kinds where a higher result is better (grade scales); the rest are
-# ceilings where lower is better.
-HIGHER_IS_BETTER = frozenset({"colourfastness"})
 
-
-@dataclass(frozen=True)
 def return_remnant(
     session: Session, roll_key: object, *, code: str, metres: object, actor: str
 ) -> Payload:
