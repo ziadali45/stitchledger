@@ -148,3 +148,114 @@ def supplier_roll_quality(session: Session, *, as_of: date) -> Payload:
         if watch
         else "suppliers_clean",
     }
+
+
+def carton_cube_board(session: Session, *, as_of: date) -> Payload:
+    """Packed carton weight discipline by open order.
+
+    Kilograms per piece exposes cartons packed far from the order's
+    own average: heavy cartons risk buyer chargebacks and light ones
+    waste freight cube. Orders whose heaviest carton exceeds the
+    25 kg handling limit, or with unweighed cartons, are flagged.
+    """
+    carton_rows = session.fetchall(
+        "SELECT po.code AS po, COUNT(*) AS cartons, SUM(c.quantity) AS pieces,"
+        " SUM(CAST(c.gross_weight_kg AS REAL)) AS gross_kg,"
+        " MAX(CAST(c.gross_weight_kg AS REAL)) AS heaviest_kg,"
+        " SUM(CASE WHEN CAST(c.gross_weight_kg AS REAL) > 25 THEN 1 ELSE 0 END)"
+        "   AS overweight,"
+        " SUM(CASE WHEN CAST(c.gross_weight_kg AS REAL) <= 0 THEN 1 ELSE 0 END)"
+        "   AS unweighed"
+        " FROM cartons c JOIN purchase_orders po ON po.id = c.po_id"
+        " WHERE po.status IN ('confirmed', 'in_production') AND c.status != 'held'"
+        " GROUP BY po.code ORDER BY po.code",
+        (),
+    )
+    cube_entries: list[Payload] = []
+    for carton_row in carton_rows:
+        pieces = row_int(carton_row, "pieces")
+        gross = Decimal(str(carton_row["gross_kg"] or 0))
+        overweight = row_int(carton_row, "overweight")
+        unweighed = row_int(carton_row, "unweighed")
+        state = "overweight" if overweight else "unweighed" if unweighed else "within_limits"
+        cube_entries.append(
+            {
+                "po": carton_row["po"],
+                "cartons": row_int(carton_row, "cartons"),
+                "pieces": pieces,
+                "gross_kg": v.quantize(gross, "0.001"),
+                "kg_per_piece": v.quantize(gross / pieces, "0.0001") if pieces else None,
+                "heaviest_kg": v.quantize(Decimal(str(carton_row["heaviest_kg"] or 0)), "0.001"),
+                "overweight_cartons": overweight,
+                "unweighed_cartons": unweighed,
+                "state": state,
+            }
+        )
+    flagged = sum(1 for entry in cube_entries if entry["state"] != "within_limits")
+    return {
+        "as_of": as_of.isoformat(),
+        "orders_packed": len(cube_entries),
+        "flagged": flagged,
+        "total_cartons": sum(int(str(entry["cartons"])) for entry in cube_entries),
+        "rows": cube_entries,
+        "verdict": "carton_review" if flagged else "cartons_within_limits",
+    }
+
+
+def tna_float_board(session: Session, *, as_of: date) -> Payload:
+    """Float left in each open order's time-and-action calendar.
+
+    Float is days from the latest planned pending task to the ship
+    date; negative float means the calendar itself already promises
+    shipment after the ship date. Blocked tasks consume float first,
+    so they are counted beside the float they threaten.
+    """
+    float_rows = session.fetchall(
+        "SELECT po.code AS po, po.ship_date,"
+        " COUNT(t.id) AS pending_tasks,"
+        " SUM(CASE WHEN t.status = 'blocked' THEN 1 ELSE 0 END) AS blocked_tasks,"
+        " MAX(t.planned_date) AS latest_planned,"
+        " MIN(t.planned_date) AS next_planned,"
+        " CAST(julianday(po.ship_date) - julianday(MAX(t.planned_date)) AS INTEGER)"
+        "   AS float_days,"
+        " CAST(julianday(po.ship_date) - julianday(?) AS INTEGER) AS days_to_ship"
+        " FROM purchase_orders po JOIN tna_tasks t ON t.po_id = po.id"
+        " WHERE po.status IN ('confirmed', 'in_production')"
+        " AND t.status IN ('pending', 'blocked')"
+        " GROUP BY po.code, po.ship_date ORDER BY float_days, po.code",
+        (as_of.isoformat(),),
+    )
+    float_entries: list[Payload] = []
+    for float_row in float_rows:
+        float_days = row_int(float_row, "float_days")
+        blocked = row_int(float_row, "blocked_tasks")
+        state = (
+            "negative_float"
+            if float_days < 0
+            else "tight_float"
+            if float_days <= 7 or blocked
+            else "comfortable"
+        )
+        float_entries.append(
+            {
+                "po": float_row["po"],
+                "ship_date": float_row["ship_date"],
+                "days_to_ship": row_int(float_row, "days_to_ship"),
+                "pending_tasks": row_int(float_row, "pending_tasks"),
+                "blocked_tasks": blocked,
+                "next_planned": float_row["next_planned"],
+                "latest_planned": float_row["latest_planned"],
+                "float_days": float_days,
+                "state": state,
+            }
+        )
+    negative = sum(1 for entry in float_entries if entry["state"] == "negative_float")
+    tight = sum(1 for entry in float_entries if entry["state"] == "tight_float")
+    return {
+        "as_of": as_of.isoformat(),
+        "orders_with_pending_tna": len(float_entries),
+        "negative_float": negative,
+        "tight_float": tight,
+        "rows": float_entries,
+        "verdict": "float_negative" if negative else "float_tight" if tight else "float_ok",
+    }
