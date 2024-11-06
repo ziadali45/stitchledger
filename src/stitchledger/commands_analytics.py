@@ -19,6 +19,12 @@ from stitchledger.domain_coverage import (
 from stitchledger.domain_documents import buyer_concentration, shipment_documents
 from stitchledger.domain_export import export_audit_csv, export_report_csv
 from stitchledger.domain_inventory import committed_value, inventory_value
+from stitchledger.domain_operations_boards import (
+    carton_cube_board,
+    cash_gap_board,
+    supplier_roll_quality,
+    tna_float_board,
+)
 from stitchledger.domain_people import cover_plan, line_output, operator_roster
 from stitchledger.domain_quality_analytics import (
     defect_trend_board,
@@ -26,6 +32,12 @@ from stitchledger.domain_quality_analytics import (
     rework_economics_board,
 )
 from stitchledger.domain_rework import defect_profile, first_pass, rework_summary
+from stitchledger.domain_risk_boards import (
+    defect_cusum_board,
+    fabric_cover_horizon,
+    line_efficiency_trend,
+    order_risk_scoreboard,
+)
 from stitchledger.domain_route import finishing_rework, finishing_route
 from stitchledger.domain_supplier import supplier_board, supplier_scorecard
 from stitchledger.domain_switching import buyer_switching, rectifying_plan, switching_board
@@ -144,5 +156,36 @@ def analytics_commands() -> list[Command]:
             "buyer audit-profile",
             buyer_audit_profile,
             negative=("critical_overdue", "overdue_present"),
+        ),
+        row(
+            query,
+            "planning order-risk",
+            order_risk_scoreboard,
+            negative=("critical_present", "watch_present"),
+        ),
+        row(
+            query,
+            "fabric cover-horizon",
+            fabric_cover_horizon,
+            negative=("cover_short", "cover_thin"),
+        ),
+        row(
+            production,
+            "sewing-line efficiency-trend",
+            line_efficiency_trend,
+            negative=("line_falling",),
+            mutation=False,
+        ),
+        row(quality, "quality defect-cusum", defect_cusum_board, negative=("defect_drift",)),
+        row(finance, "finance cash-gap", cash_gap_board, negative=("funding_gap",)),
+        row(
+            query,
+            "fabric supplier-quality",
+            supplier_roll_quality,
+            negative=("supplier_review", "supplier_watch"),
+        ),
+        row(query, "planning carton-cube", carton_cube_board, negative=("carton_review",)),
+        row(
+            query, "planning tna-float", tna_float_board, negative=("float_negative", "float_tight")
         ),
     ]
