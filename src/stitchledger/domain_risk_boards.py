@@ -240,10 +240,11 @@ def line_efficiency_trend(session: Session, *, as_of: date, window_days: int = 1
 def defect_cusum_board(session: Session, *, as_of: date, months: int = 6) -> Payload:
     """Cumulative-sum drift per defect code over recent inspected months.
 
-    Monthly defect counts accumulate deviations from the code's own
-    monthly mean; a CUSUM ending above twice that mean means recent
-    months run persistently hot, not one bad lot. Codes with a single
-    month of history are named but cannot drift against themselves.
+    The first half of the window sets each code's baseline monthly
+    mean; later months accumulate deviations from that baseline. A
+    CUSUM above twice the baseline means recent months run
+    persistently hot, not one bad lot. Codes with under three months
+    of history are named but cannot drift against themselves.
     """
     if not 2 <= months <= 24:
         raise unusable("out_of_range", "months must be between 2 and 24", field="months")
@@ -266,10 +267,11 @@ def defect_cusum_board(session: Session, *, as_of: date, months: int = 6) -> Pay
     for defect_code in sorted(by_code):
         series = by_code[defect_code]
         counts = [Decimal(count) for _, count in series]
-        mean_count = sum(counts, Decimal(0)) / len(counts)
+        baseline_months = max(1, len(counts) // 2)
+        mean_count = sum(counts[:baseline_months], Decimal(0)) / baseline_months
         running = Decimal(0)
         peak = Decimal(0)
-        for count in counts:
+        for count in counts[baseline_months:]:
             running += count - mean_count
             peak = max(peak, running)
         drifting = len(counts) >= 3 and running > 2 * mean_count and mean_count > 0
@@ -278,7 +280,7 @@ def defect_cusum_board(session: Session, *, as_of: date, months: int = 6) -> Pay
                 "defect_code": defect_code,
                 "months_seen": len(series),
                 "total_defects": int(sum(counts, Decimal(0))),
-                "monthly_mean": v.quantize(mean_count),
+                "baseline_monthly_mean": v.quantize(mean_count),
                 "cusum_end": v.quantize(running),
                 "cusum_peak": v.quantize(peak),
                 "latest_month": series[-1][0],
