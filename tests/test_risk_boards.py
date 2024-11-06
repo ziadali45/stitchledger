@@ -120,3 +120,97 @@ def test_defect_cusum_board_stable_code(factory: Cli) -> None:
     assert result["verdict"] == "defects_stable"
     (entry,) = result["rows"]
     assert entry["state"] == "stable"
+
+
+def test_cash_gap_board_shipping_before_cash_due(factory: Cli) -> None:
+    # PO-1 ships 2026-04-01 worth 1000 x 625c; no invoices due, so the
+    # ship week cumulative goes negative by the full order value.
+    payload = factory.negative("finance cash-gap", as_of="2026-03-25", weeks=4)
+    assert payload["verdict"] == "funding_gap"
+    assert payload["total_shipping_value_cents"] == 625000
+    assert payload["total_cash_due_cents"] == 0
+    assert payload["gap_weeks"] >= 1
+    gap_week = next(entry for entry in payload["rows"] if entry["state"] == "gap")
+    assert gap_week["cumulative_cents"] == -625000
+
+
+def test_cash_gap_board_funded_by_due_invoice(factory: Cli) -> None:
+    factory.create(
+        "invoice",
+        code="INV-1",
+        amount_cents="7000.00",
+        issued_date="2026-03-01",
+        due_date="2026-03-27",
+    )
+    result = factory.ok("finance cash-gap", as_of="2026-03-25", weeks=4)
+    assert result["verdict"] == "funded_horizon"
+    assert result["total_cash_due_cents"] == 700000
+    assert result["gap_weeks"] == 0
+
+
+def test_supplier_roll_quality_review_rate(factory: Cli) -> None:
+    factory.create(
+        "fabric-roll",
+        code="R-BAD",
+        fabric_code="FAB-1",
+        colour="navy",
+        shade_lot="S9",
+        width_cm=180,
+        gsm=180,
+        length_m="100",
+        supplier="CheapTex",
+        received_date="2026-02-01",
+    )
+    factory.ok(
+        "fabric-roll inspect",
+        key="R-BAD",
+        inspected_m="100",
+        points="80",
+        length_yards="110",
+        width_inches="71",
+    )
+    payload = factory.negative("fabric supplier-quality", as_of="2026-03-25")
+    assert payload["verdict"] == "supplier_review"
+    by_supplier = {entry["supplier"]: entry for entry in payload["rows"]}
+    assert by_supplier["CheapTex"]["points_per_100m"] == "80.00"
+    assert by_supplier["CheapTex"]["state"] == "review"
+    assert by_supplier["unnamed"]["awaiting_inspection"] == 1
+
+
+def test_carton_cube_board_overweight_and_unweighed(factory: Cli) -> None:
+    factory.create("carton", code="CTN-HEAVY", quantity=100, gross_weight_kg="30")
+    factory.create("carton", code="CTN-LIGHT", quantity=100, gross_weight_kg="20")
+    payload = factory.negative("planning carton-cube", as_of="2026-03-25")
+    assert payload["verdict"] == "carton_review"
+    (entry,) = payload["rows"]
+    assert entry["cartons"] == 2
+    assert entry["overweight_cartons"] == 1
+    assert entry["heaviest_kg"] == "30.000"
+    assert entry["state"] == "overweight"
+
+
+def test_carton_cube_board_within_limits(factory: Cli) -> None:
+    factory.create("carton", code="CTN-OK", quantity=100, gross_weight_kg="20")
+    result = factory.ok("planning carton-cube", as_of="2026-03-25")
+    assert result["verdict"] == "cartons_within_limits"
+    (entry,) = result["rows"]
+    assert entry["kg_per_piece"] == "0.2000"
+
+
+def test_tna_float_board_negative_float(factory: Cli) -> None:
+    factory.ok("purchase-order tna-generate", key="PO-1")
+    # Ship date 2026-04-01; the shipment milestone plans on the ship
+    # date itself, so float is zero and the board answers tight.
+    payload = factory.negative("planning tna-float", as_of="2026-03-25")
+    assert payload["verdict"] == "float_tight"
+    (entry,) = payload["rows"]
+    assert entry["po"] == "PO-1"
+    assert entry["float_days"] == 0
+    assert entry["pending_tasks"] == 12
+    assert entry["state"] == "tight_float"
+
+
+def test_tna_float_board_no_pending_tasks(factory: Cli) -> None:
+    result = factory.ok("planning tna-float", as_of="2026-03-25")
+    assert result["verdict"] == "float_ok"
+    assert result["rows"] == []
