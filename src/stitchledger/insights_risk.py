@@ -70,5 +70,67 @@ RISK_REPORTS: tuple[Report, ...] = reports(
     "julianday(:as_of) - julianday(opened_date) <= 7 THEN 'week' WHEN "
     "julianday(:as_of) - julianday(opened_date) <= 30 THEN 'month' ELSE 'over_month' END "
     "AS bucket, COUNT(*) AS orders, SUM(quantity) AS pieces FROM rework_orders "
-    "WHERE status IN ('open','in_progress') GROUP BY bucket ORDER BY bucket LIMIT :limit",
+    "WHERE status IN ('open','in_progress') GROUP BY bucket ORDER BY bucket LIMIT :limit",,
+) + reports(
+    "cartons-unweighed | Packed cartons with no declared gross weight | SELECT c.code AS carton, "
+    "po.code AS po, c.quantity, c.colour FROM cartons c "
+    "JOIN purchase_orders po ON po.id = c.po_id "
+    "WHERE CAST(c.gross_weight_kg AS REAL) <= 0 AND c.status != 'held' "
+    "ORDER BY po.code, c.code LIMIT :limit",
+    "shipments-late-booked | Booked shipments whose ship date has passed | SELECT s.code AS "
+    "shipment, po.code AS po, s.ship_date, s.method, s.quantity, "
+    "CAST(julianday(:as_of) - julianday(s.ship_date) AS INTEGER) AS days_late "
+    "FROM shipments s JOIN purchase_orders po ON po.id = s.po_id "
+    "WHERE s.status = 'booked' AND s.ship_date < :as_of "
+    "ORDER BY days_late DESC, s.code LIMIT :limit",
+    "invoices-overdue-buyers | Overdue outstanding balance by buyer | SELECT b.code AS buyer, "
+    "COUNT(i.id) AS invoices, SUM(i.amount_cents - i.paid_cents) AS outstanding_cents, "
+    "MIN(i.due_date) AS oldest_due FROM invoices i JOIN buyers b ON b.id = i.buyer_id "
+    "WHERE i.status IN ('issued','part_paid','overdue') AND i.due_date < :as_of "
+    "GROUP BY b.code ORDER BY outstanding_cents DESC LIMIT :limit",
+    "tna-blocked-owners | Blocked TNA tasks by owner with earliest planned date | SELECT "
+    "COALESCE(NULLIF(owner, ''), 'unassigned') AS owner, COUNT(*) AS blocked, "
+    "MIN(planned_date) AS earliest_planned FROM tna_tasks WHERE status = 'blocked' "
+    "GROUP BY owner ORDER BY blocked DESC, owner LIMIT :limit",
+    "findings-critical-open | Open critical and major audit findings by due date | SELECT code, "
+    "category, severity, due_date, CAST(julianday(due_date) - julianday(:as_of) AS INTEGER) "
+    "AS days_to_due FROM audit_findings WHERE status = 'open' "
+    "AND severity IN ('critical','major') ORDER BY due_date, code LIMIT :limit",
+    "samples-rounds-high | Styles with samples at round three or beyond | SELECT s.code AS style, "
+    "sm.kind, MAX(sm.round_no) AS highest_round, COUNT(*) AS samples FROM samples sm "
+    "JOIN styles s ON s.id = sm.style_id WHERE sm.round_no >= 3 "
+    "GROUP BY s.code, sm.kind ORDER BY highest_round DESC, s.code LIMIT :limit",
+    "bookings-cutoff-week | Active bookings with cutoff inside seven days | SELECT sb.code AS "
+    "booking, po.code AS po, sb.cutoff_date, sb.container_type, "
+    "CAST(julianday(sb.cutoff_date) - julianday(:as_of) AS INTEGER) AS days_to_cutoff "
+    "FROM shipment_bookings sb JOIN purchase_orders po ON po.id = sb.po_id "
+    "WHERE sb.status = 'booked' AND sb.cutoff_date >= :as_of "
+    "AND sb.cutoff_date <= date(:as_of, '+7 days') ORDER BY sb.cutoff_date, sb.code LIMIT :limit",
+    "freight-quotes-expired-active | Active freight quotes past their validity date | SELECT code, "
+    "rate_cents_per_cbm, transit_days, valid_until FROM freight_quotes "
+    "WHERE status = 'active' AND valid_until < :as_of ORDER BY valid_until, code LIMIT :limit",
+    "penalty-accruals-open-value | Accrued late penalty still open by order | SELECT po.code AS "
+    "po, COUNT(pa.id) AS accruals, SUM(pa.amount_cents) AS accrued_cents, "
+    "MAX(pa.accrued_date) AS latest_accrual FROM penalty_accruals pa "
+    "JOIN purchase_orders po ON po.id = pa.po_id WHERE pa.status = 'accrued' "
+    "GROUP BY po.code ORDER BY accrued_cents DESC LIMIT :limit",
+    "debit-notes-unpaid-age | Debit notes with unpaid balance by age | SELECT dn.code AS note, "
+    "po.code AS po, dn.amount_cents - dn.paid_cents AS unpaid_cents, dn.issued_date, "
+    "CAST(julianday(:as_of) - julianday(dn.issued_date) AS INTEGER) AS age_days "
+    "FROM debit_notes dn JOIN purchase_orders po ON po.id = dn.po_id "
+    "WHERE dn.amount_cents > dn.paid_cents AND dn.status != 'written_off' "
+    "ORDER BY age_days DESC, dn.code LIMIT :limit",
+    "machines-maintenance-due | Scheduled maintenance due within fourteen days | SELECT "
+    "mj.code AS job, m.code AS machine, m.kind, mj.scheduled_date, "
+    "CAST(julianday(mj.scheduled_date) - julianday(:as_of) AS INTEGER) AS days_to_due "
+    "FROM maintenance_jobs mj JOIN machines m ON m.id = mj.machine_id "
+    "WHERE mj.status = 'scheduled' AND mj.scheduled_date <= date(:as_of, '+14 days') "
+    "ORDER BY mj.scheduled_date, mj.code LIMIT :limit",
+    "subcontract-late-open | Subcontract orders past due with quantity outstanding | SELECT "
+    "so.code AS subcontract, so.vendor, so.process, so.quantity, so.received_qty, "
+    "so.quantity - so.received_qty AS outstanding, so.due_date, "
+    "CAST(julianday(:as_of) - julianday(so.due_date) AS INTEGER) AS days_late "
+    "FROM subcontract_orders so WHERE so.status NOT IN ('closed','cancelled') "
+    "AND so.due_date < :as_of AND so.received_qty < so.quantity "
+    "ORDER BY days_late DESC, so.code LIMIT :limit",
 )
