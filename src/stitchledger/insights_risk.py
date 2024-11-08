@@ -70,7 +70,7 @@ RISK_REPORTS: tuple[Report, ...] = reports(
     "julianday(:as_of) - julianday(opened_date) <= 7 THEN 'week' WHEN "
     "julianday(:as_of) - julianday(opened_date) <= 30 THEN 'month' ELSE 'over_month' END "
     "AS bucket, COUNT(*) AS orders, SUM(quantity) AS pieces FROM rework_orders "
-    "WHERE status IN ('open','in_progress') GROUP BY bucket ORDER BY bucket LIMIT :limit",,
+    "WHERE status IN ('open','in_progress') GROUP BY bucket ORDER BY bucket LIMIT :limit",
 ) + reports(
     "cartons-unweighed | Packed cartons with no declared gross weight | SELECT c.code AS carton, "
     "po.code AS po, c.quantity, c.colour FROM cartons c "
