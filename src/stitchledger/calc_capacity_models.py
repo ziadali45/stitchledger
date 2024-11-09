@@ -12,7 +12,7 @@ import math
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, Values, bp_frac, grouped, pct, positive, positive_int
+from stitchledger.engine import Calc, Values, bp_frac, ceil, grouped, pct, positive, positive_int
 from stitchledger.errors import unusable
 
 C = grouped("planning")
