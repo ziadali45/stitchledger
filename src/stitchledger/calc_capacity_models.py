@@ -133,4 +133,147 @@ def learning_adjusted_output(values: Values) -> dict[str, object]:
     }
 
 
+@C("operators_needed:i absenteeism_bp:bp service_bp:bp=9500")
+def absenteeism_staffing_buffer(values: Values) -> dict[str, object]:
+    """Operators to roster so attendance covers the line on most days.
+
+    Attendance is binomial; the roster size is the smallest whose
+    probability of at least the needed operators attending reaches
+    the stated service level. Planning to the mean absence rate
+    leaves the line short roughly half of all days.
+    """
+    needed = positive_int(values, "operators_needed")
+    absence = bp_frac(values, "absenteeism_bp")
+    service = bp_frac(values, "service_bp")
+    if not 0 < absence < 1 or not 0 < service < 1:
+        raise unusable("out_of_range", "absenteeism_bp and service_bp must be inside 1..9999")
+    attend_probability = 1 - float(absence)
+
+    def coverage(roster: int) -> float:
+        return sum(
+            math.comb(roster, present)
+            * attend_probability**present
+            * float(absence) ** (roster - present)
+            for present in range(needed, roster + 1)
+        )
+
+    roster = needed
+    while coverage(roster) < float(service):
+        roster += 1
+        if roster > needed * 3:
+            raise unusable("out_of_range", "service level unreachable within triple roster")
+    return {
+        "operators_needed": needed,
+        "roster_operators": roster,
+        "buffer_operators": roster - needed,
+        "coverage_probability": v.quantize(Decimal(str(coverage(roster))), "0.0001"),
+        "expected_attending": v.quantize(Decimal(roster) * (1 - absence)),
+        "verdict": "buffer_needed" if roster > needed else "roster_exact",
+    }
+
+
+@C("failures_per_month lead_months service_bp:bp=9500")
+def poisson_spares(values: Values) -> dict[str, object]:
+    """Spare-parts stock for Poisson machine failures over lead time.
+
+    Demand during replenishment lead time is Poisson with mean rate
+    times lead; stock is the smallest count whose cumulative
+    probability reaches the service level, for needles, loopers and
+    motors whose absence stops a line outright.
+    """
+    rate = positive(values, "failures_per_month")
+    lead = positive(values, "lead_months")
+    service = bp_frac(values, "service_bp")
+    if not 0 < service < 1:
+        raise unusable("out_of_range", "service_bp must be inside 1..9999", field="service_bp")
+    mean_demand = float(rate * lead)
+    cumulative = math.exp(-mean_demand)
+    stock = 0
+    term = cumulative
+    while cumulative < float(service):
+        stock += 1
+        term *= mean_demand / stock
+        cumulative += term
+        if stock > 10000:
+            raise unusable("out_of_range", "service level unreachable within 10000 spares")
+    return {
+        "mean_lead_demand": v.quantize(rate * lead, "0.0001"),
+        "stock_units": stock,
+        "coverage_probability": v.quantize(Decimal(str(cumulative)), "0.0001"),
+        "expected_shortage": v.quantize(
+            Decimal(
+                str(
+                    sum(
+                        (demand - stock)
+                        * math.exp(-mean_demand)
+                        * mean_demand**demand
+                        / math.factorial(demand)
+                        for demand in range(stock + 1, stock + 60)
+                    )
+                )
+            ),
+            "0.0001",
+        ),
+        "verdict": "stock_buffer" if stock > math.ceil(mean_demand) else "stock_mean",
+    }
+
+
+@C("bottleneck_per_day upstream_per_day variability_bp:bp=2000")
+def bottleneck_buffer_days(values: Values) -> dict[str, object]:
+    """Buffer stock ahead of the bottleneck, in days of its consumption.
+
+    The bottleneck must never starve: buffer covers upstream output
+    variability over a replenishment cycle, scaled by the stated
+    coefficient of variation. If upstream cannot outrun the
+    bottleneck on average, no buffer size fixes the line.
+    """
+    bottleneck = positive(values, "bottleneck_per_day")
+    upstream = positive(values, "upstream_per_day")
+    variability = bp_frac(values, "variability_bp")
+    if upstream <= bottleneck:
+        raise unusable(
+            "upstream_starves_bottleneck",
+            f"upstream {upstream}/day cannot feed bottleneck {bottleneck}/day",
+        )
+    surplus_ratio = (upstream - bottleneck) / bottleneck
+    buffer_days = variability / surplus_ratio if surplus_ratio else Decimal(0)
+    buffer_pieces = buffer_days * bottleneck
+    return {
+        "surplus_ratio": v.quantize(surplus_ratio, "0.0001"),
+        "buffer_days": v.quantize(buffer_days),
+        "buffer_pieces": ceil(buffer_pieces),
+        "verdict": "buffer_large" if buffer_days > 5 else "buffer_lean",
+    }
+
+
+@C("line_cost_cents:i daily_margin_cents:i ramp_days:i=30 ramp_efficiency_bp:bp=6000")
+def replication_payback(values: Values) -> dict[str, object]:
+    """Payback for replicating a sewing line, including its ramp.
+
+    A copied line earns ramp efficiency during its learning days and
+    full margin after; payback counts both phases exactly instead of
+    dividing cost by mature margin, which flatters every replication
+    proposal by the length of the ramp.
+    """
+    cost = Decimal(positive_int(values, "line_cost_cents"))
+    margin = Decimal(positive_int(values, "daily_margin_cents"))
+    ramp_days = positive_int(values, "ramp_days")
+    ramp_efficiency = bp_frac(values, "ramp_efficiency_bp")
+    if not 0 < ramp_efficiency <= 1:
+        raise unusable("out_of_range", "ramp_efficiency_bp must be inside 1..10000")
+    ramp_earnings = margin * ramp_efficiency * ramp_days
+    if ramp_earnings >= cost:
+        payback = cost / (margin * ramp_efficiency)
+    else:
+        payback = Decimal(ramp_days) + (cost - ramp_earnings) / margin
+    naive = cost / margin
+    return {
+        "ramp_earnings_cents": ceil(ramp_earnings),
+        "payback_days": v.quantize(payback),
+        "naive_payback_days": v.quantize(naive),
+        "ramp_cost_days": v.quantize(payback - naive),
+        "verdict": "fast_payback" if payback <= 180 else "slow_payback",
+    }
+
+
 CAPACITY_MODEL_CALCS: tuple[Calc, ...] = C.calcs
