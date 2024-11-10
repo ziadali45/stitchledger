@@ -65,3 +65,65 @@ def test_learning_adjusted_output_eighty_percent_curve() -> None:
     )
     assert str(flat["cumulative_minutes"]) == "1250.00"
     assert flat["verdict"] == "near_mature"
+
+
+def test_absenteeism_staffing_buffer_binomial_coverage() -> None:
+    # 25 needed at 8% absence: roster 30 covers 97.07% of days.
+    params = {"operators_needed": "25", "absenteeism_bp": "800"}
+    result = run_calc("absenteeism-staffing-buffer", params)
+    assert result["roster_operators"] == 30
+    assert result["buffer_operators"] == 5
+    assert str(result["coverage_probability"]) == "0.9707"
+    assert result["verdict"] == "buffer_needed"
+    assert_calc_refusal(
+        "absenteeism-staffing-buffer",
+        {"operators_needed": "25", "absenteeism_bp": "0"},
+        "out_of_range",
+    )
+
+
+def test_poisson_spares_service_level_stock() -> None:
+    # Mean lead demand 3; stock 6 covers 96.65% of lead times.
+    result = run_calc("poisson-spares", {"failures_per_month": "2", "lead_months": "1.5"})
+    assert str(result["mean_lead_demand"]) == "3.0000"
+    assert result["stock_units"] == 6
+    assert str(result["coverage_probability"]) == "0.9665"
+    assert result["verdict"] == "stock_buffer"
+    assert_calc_refusal(
+        "poisson-spares",
+        {"failures_per_month": "2", "lead_months": "1.5", "service_bp": "10000"},
+        "out_of_range",
+    )
+
+
+def test_bottleneck_buffer_days_and_starvation_refusal() -> None:
+    params = {"bottleneck_per_day": "500", "upstream_per_day": "600", "variability_bp": "2000"}
+    result = run_calc("bottleneck-buffer-days", params)
+    assert str(result["surplus_ratio"]) == "0.2000"
+    assert str(result["buffer_days"]) == "1.00"
+    assert result["buffer_pieces"] == 500
+    assert result["verdict"] == "buffer_lean"
+    starved = {"bottleneck_per_day": "500", "upstream_per_day": "480"}
+    assert_calc_refusal("bottleneck-buffer-days", starved, "upstream_starves_bottleneck")
+    thin_surplus = {
+        "bottleneck_per_day": "500",
+        "upstream_per_day": "510",
+        "variability_bp": "2000",
+    }
+    assert run_calc("bottleneck-buffer-days", thin_surplus)["verdict"] == "buffer_large"
+
+
+def test_replication_payback_counts_ramp() -> None:
+    # Cost 5,000,000c, margin 40,000c/day, 30 ramp days at 60%:
+    # ramp earns 720,000c, remaining 4,280,000c takes 107 days.
+    params = {"line_cost_cents": "5000000", "daily_margin_cents": "40000"}
+    result = run_calc("replication-payback", params)
+    assert result["ramp_earnings_cents"] == 720000
+    assert str(result["payback_days"]) == "137.00"
+    assert str(result["naive_payback_days"]) == "125.00"
+    assert str(result["ramp_cost_days"]) == "12.00"
+    assert result["verdict"] == "fast_payback"
+    slow = run_calc(
+        "replication-payback", {"line_cost_cents": "20000000", "daily_margin_cents": "40000"}
+    )
+    assert slow["verdict"] == "slow_payback"
