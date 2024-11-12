@@ -11,7 +11,18 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, Values, bp_frac, ceil, grouped, int_list, pct, positive_int
+from stitchledger.engine import (
+    Calc,
+    Values,
+    bp_frac,
+    ceil,
+    grouped,
+    int_list,
+    paired_lengths,
+    pct,
+    positive,
+    positive_int,
+)
 from stitchledger.errors import unusable
 
 C = grouped("production")
@@ -121,6 +132,127 @@ def supervision_span(values: Values) -> dict[str, object]:
         "supervisors_per_line": v.quantize(per_line, "0.0001"),
         "operators_per_line": v.quantize(Decimal(operators) / lines),
         "verdict": "span_wide" if span > 30 else "span_ok",
+    }
+
+
+@C(
+    "base_pieces_per_hour overtime_hours fatigue_bp_per_hour:bp=400 "
+    "premium_bp:bp=5000 wage_cents_per_hour:i"
+)
+def overtime_output_curve(values: Values) -> dict[str, object]:
+    """Marginal pieces and cost of overtime hours under fatigue.
+
+    Each overtime hour produces at a rate decayed by the stated
+    fatigue per hour already worked, while pay carries the premium
+    from the first minute. The last hour's cost per piece is the
+    number that decides whether overtime or subcontracting wins.
+    """
+    base_rate = positive(values, "base_pieces_per_hour")
+    hours = positive(values, "overtime_hours")
+    fatigue = bp_frac(values, "fatigue_bp_per_hour")
+    premium = bp_frac(values, "premium_bp")
+    wage = Decimal(positive_int(values, "wage_cents_per_hour"))
+    if hours > 8:
+        raise unusable("out_of_range", "overtime_hours above 8 is not planned")
+    whole_hours = int(hours)
+    pieces = Decimal(0)
+    for hour in range(whole_hours):
+        pieces += base_rate * (1 - fatigue * hour)
+    fraction = hours - whole_hours
+    if fraction:
+        pieces += base_rate * (1 - fatigue * whole_hours) * fraction
+    if pieces <= 0:
+        raise unusable("out_of_range", "fatigue rate drives overtime output to zero")
+    pay = wage * (1 + premium) * hours
+    last_rate = base_rate * (1 - fatigue * max(whole_hours - 1, 0))
+    return {
+        "overtime_pieces": v.quantize(pieces),
+        "overtime_pay_cents": ceil(pay),
+        "cost_per_piece_cents": v.quantize(pay / pieces),
+        "last_hour_rate": v.quantize(last_rate),
+        "straight_cost_per_piece_cents": v.quantize(wage / base_rate),
+        "verdict": "overtime_dear" if pay / pieces > wage / base_rate * 2 else "overtime_ok",
+    }
+
+
+@C("target_pieces_per_day ramp_weeks:i start_bp:bp=4000")
+def trainee_ramp_output(values: Values) -> dict[str, object]:
+    """Pieces a trainee produces across a linear ramp to target output.
+
+    Efficiency climbs linearly from the stated start share to full
+    target over the ramp weeks, five days a week. The shortfall
+    against a mature operator is the capacity planning must not
+    promise from a new hire's first month.
+    """
+    target = positive(values, "target_pieces_per_day")
+    weeks = positive_int(values, "ramp_weeks")
+    start = bp_frac(values, "start_bp")
+    if not 0 < start < 1:
+        raise unusable("out_of_range", "start_bp must be inside 1..9999", field="start_bp")
+    days = weeks * 5
+    average_share = (start + 1) / 2
+    produced = target * days * average_share
+    mature = target * days
+    return {
+        "ramp_days": days,
+        "average_efficiency_pct": pct(average_share, Decimal(1)),
+        "trainee_pieces": v.quantize(produced),
+        "mature_pieces": v.quantize(mature),
+        "shortfall_pieces": v.quantize(mature - produced),
+        "verdict": "ramp_long" if weeks > 8 else "ramp_standard",
+    }
+
+
+@C("operators:i absence_bp:bp daily_output_per_operator:i cover_cost_cents_per_day:i")
+def absence_day_cost(values: Values) -> dict[str, object]:
+    """Expected daily cost of absence: lost pieces plus cover spend.
+
+    Expected absentees are operators times the absence rate; output
+    lost is valued in pieces and cover is priced per absentee-day,
+    so a floater pool can be compared against doing nothing.
+    """
+    operators = positive_int(values, "operators")
+    absence = bp_frac(values, "absence_bp")
+    if not 0 < absence < 1:
+        raise unusable("out_of_range", "absence_bp must be inside 1..9999", field="absence_bp")
+    output_each = positive(values, "daily_output_per_operator")
+    cover_cost = Decimal(positive_int(values, "cover_cost_cents_per_day"))
+    expected_absent = Decimal(operators) * absence
+    lost = expected_absent * output_each
+    return {
+        "expected_absent": v.quantize(expected_absent),
+        "lost_pieces_per_day": v.quantize(lost),
+        "cover_spend_cents_per_day": ceil(expected_absent * cover_cost),
+        "absence_pct": pct(absence, Decimal(1)),
+        "verdict": "absence_high" if absence > Decimal("0.08") else "absence_managed",
+    }
+
+
+@C("grade_counts:t grade_wages_cents:t")
+def skill_premium_mix(values: Values) -> dict[str, object]:
+    """Blended wage of a grade mix and the premium over the lowest grade.
+
+    Counts and monthly wages per grade blend to one average wage;
+    the premium share says how much of the wage bill buys skill
+    above the entry grade, which training plans should move.
+    """
+    counts = int_list(values, "grade_counts")
+    wages = int_list(values, "grade_wages_cents")
+    grades = paired_lengths(counts, wages, "grade_counts/grade_wages_cents")
+    headcount = sum(counts)
+    if headcount <= 0 or any(count < 0 for count in counts) or any(wage <= 0 for wage in wages):
+        raise unusable("out_of_range", "grade counts must total positive with positive wages")
+    wage_bill = sum(counts[slot] * wages[slot] for slot in range(grades))
+    blended = Decimal(wage_bill) / headcount
+    entry_wage = Decimal(min(wages))
+    premium_bill = wage_bill - entry_wage * headcount
+    return {
+        "grades": grades,
+        "headcount": headcount,
+        "wage_bill_cents": wage_bill,
+        "blended_wage_cents": ceil(blended),
+        "premium_share_pct": pct(premium_bill, Decimal(wage_bill)),
+        "verdict": "skill_heavy" if premium_bill * 4 > wage_bill else "entry_heavy",
     }
 
 
