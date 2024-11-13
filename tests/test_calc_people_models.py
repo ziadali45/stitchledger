@@ -61,3 +61,54 @@ def test_supervision_span_wide_and_ok() -> None:
     ok = run_calc("supervision-span", {"operators": "200", "supervisors": "8", "lines": "8"})
     assert str(ok["operators_per_supervisor"]) == "25.00"
     assert ok["verdict"] == "span_ok"
+
+
+def test_overtime_output_curve_fatigue_and_premium() -> None:
+    # 40/hour decaying 4% per hour over 3 hours: 40 + 38.4 + 36.8.
+    params = {"base_pieces_per_hour": "40", "overtime_hours": "3", "wage_cents_per_hour": "600"}
+    result = run_calc("overtime-output-curve", params)
+    assert str(result["overtime_pieces"]) == "115.20"
+    assert result["overtime_pay_cents"] == 2700
+    assert str(result["cost_per_piece_cents"]) == "23.44"
+    assert str(result["last_hour_rate"]) == "36.80"
+    assert result["verdict"] == "overtime_ok"
+    assert_calc_refusal("overtime-output-curve", {**params, "overtime_hours": "9"}, "out_of_range")
+
+
+def test_trainee_ramp_output_shortfall() -> None:
+    result = run_calc("trainee-ramp-output", {"target_pieces_per_day": "80", "ramp_weeks": "4"})
+    assert result["ramp_days"] == 20
+    assert str(result["average_efficiency_pct"]) == "70.00"
+    assert str(result["trainee_pieces"]) == "1120.00"
+    assert str(result["shortfall_pieces"]) == "480.00"
+    assert result["verdict"] == "ramp_standard"
+    long_ramp = run_calc("trainee-ramp-output", {"target_pieces_per_day": "80", "ramp_weeks": "12"})
+    assert long_ramp["verdict"] == "ramp_long"
+
+
+def test_absence_day_cost_expected_values() -> None:
+    params = {
+        "operators": "200",
+        "absence_bp": "600",
+        "daily_output_per_operator": "60",
+        "cover_cost_cents_per_day": "2500",
+    }
+    result = run_calc("absence-day-cost", params)
+    assert str(result["expected_absent"]) == "12.00"
+    assert str(result["lost_pieces_per_day"]) == "720.00"
+    assert result["cover_spend_cents_per_day"] == 30000
+    assert result["verdict"] == "absence_managed"
+    high = run_calc("absence-day-cost", {**params, "absence_bp": "1200"})
+    assert high["verdict"] == "absence_high"
+
+
+def test_skill_premium_mix_blended_wage() -> None:
+    params = {"grade_counts": "100,60,40", "grade_wages_cents": "20000,26000,34000"}
+    result = run_calc("skill-premium-mix", params)
+    assert result["headcount"] == 200
+    assert result["wage_bill_cents"] == 4920000
+    assert result["blended_wage_cents"] == 24600
+    assert str(result["premium_share_pct"]) == "18.70"
+    assert result["verdict"] == "entry_heavy"
+    mismatch = {"grade_counts": "100,60", "grade_wages_cents": "20000"}
+    assert_calc_refusal("skill-premium-mix", mismatch, "length_mismatch")
