@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from stitchledger.spec_types import Entity, entities
+from stitchledger.spec_parse import entities
+from stitchledger.spec_types import Entity
 
 COMMERCIAL_ENTITIES: tuple[Entity, ...] = entities(
     "penalty-accrual | code po_id:ref=purchase_orders week_no:pos days_late:nonneg=0 "
