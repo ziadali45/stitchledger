@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from stitchledger.spec_types import Entity, entities
+from stitchledger.spec_parse import entities
+from stitchledger.spec_types import Entity
 
 CORE_ENTITIES: tuple[Entity, ...] = entities(
     "actor | code name "

@@ -78,7 +78,7 @@ def test_optional_numeric_fields_are_not_required() -> None:
 
 
 def test_entity_row_grammar_parses_transitions_and_options() -> None:
-    from stitchledger.spec_types import entities
+    from stitchledger.spec_parse import entities
 
     (widget,) = entities(
         "widget | code name paid_cents:cents=0 status:status=open/paid/void | "
@@ -99,7 +99,7 @@ def test_entity_row_grammar_parses_transitions_and_options() -> None:
 
 
 def test_entity_row_grammar_refuses_malformed_rows() -> None:
-    from stitchledger.spec_types import entities
+    from stitchledger.spec_parse import entities
 
     for declared in (
         "widget",
