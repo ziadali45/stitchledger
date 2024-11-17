@@ -155,4 +155,106 @@ def price_elasticity_margin(values: Values) -> dict[str, object]:
     }
 
 
+@C("receivables_cents:t payables_cents:t hedge_bp:bp=0")
+def currency_exposure_netting(values: Values) -> dict[str, object]:
+    """Net currency exposure after offsetting receivables and payables.
+
+    Export receivables and import payables in one currency partly
+    cancel; only the net needs hedging, and the hedge share stated
+    leaves a named residual instead of pretending cover is total.
+    """
+    receivables = decimal_list(values, "receivables_cents")
+    payables = decimal_list(values, "payables_cents")
+    if len(receivables) != len(payables):
+        raise unusable(
+            "length_mismatch", "receivables_cents and payables_cents must name the same currencies"
+        )
+    hedge = bp_frac(values, "hedge_bp")
+    nets = [receivables[slot] - payables[slot] for slot in range(len(receivables))]
+    gross = sum((abs(net) for net in nets), Decimal(0))
+    residual = gross * (1 - hedge)
+    long_total = sum((net for net in nets if net > 0), Decimal(0))
+    short_total = sum((-net for net in nets if net < 0), Decimal(0))
+    return {
+        "currencies": len(nets),
+        "net_by_currency_cents": ",".join(str(ceil(net)) for net in nets),
+        "long_exposure_cents": ceil(long_total),
+        "short_exposure_cents": ceil(short_total),
+        "gross_net_exposure_cents": ceil(gross),
+        "residual_after_hedge_cents": ceil(residual),
+        "verdict": "exposed" if residual > 0 and hedge < 1 else "covered",
+    }
+
+
+@C("lc_value_cents:i utilised_cents:i fee_bp:bp days:i")
+def lc_utilisation_cost(values: Values) -> dict[str, object]:
+    """Letter-of-credit fee cost against the share actually utilised.
+
+    Banks charge on the LC face value; shipping under part of it
+    raises the effective fee rate on goods actually moved. The
+    effective basis points on utilised value is the comparable cost.
+    """
+    face = Decimal(positive_int(values, "lc_value_cents"))
+    utilised = Decimal(positive_int(values, "utilised_cents"))
+    if utilised > face:
+        raise unusable("out_of_range", "utilised_cents cannot exceed the LC face value")
+    fee_rate = bp_frac(values, "fee_bp")
+    days = positive_int(values, "days")
+    fee = face * fee_rate * Decimal(days) / Decimal(360)
+    effective_bp = fee / utilised * 10000
+    return {
+        "utilisation_pct": pct(utilised, face),
+        "fee_cents": ceil(fee),
+        "effective_fee_bp": v.quantize(effective_bp),
+        "unutilised_cents": ceil(face - utilised),
+        "verdict": "lc_underused" if utilised * 5 < face * 4 else "lc_well_used",
+    }
+
+
+@C("open_order_pieces:i monthly_capacity_pieces:i")
+def order_book_cover(values: Values) -> dict[str, object]:
+    """Months of line capacity already sold in the open order book.
+
+    Cover under two months means selling must accelerate before
+    lines idle; over six means new orders promise dates the floor
+    cannot honour. The band is stated so both risks are visible.
+    """
+    open_pieces = positive_int(values, "open_order_pieces")
+    capacity = positive_int(values, "monthly_capacity_pieces")
+    cover_months = Decimal(open_pieces) / capacity
+    return {
+        "cover_months": v.quantize(cover_months),
+        "cover_weeks": v.quantize(cover_months * Decimal("4.345")),
+        "pieces_for_three_months": capacity * 3,
+        "gap_to_three_months": capacity * 3 - open_pieces,
+        "verdict": "book_thin"
+        if cover_months < 2
+        else "book_overfull"
+        if cover_months > 6
+        else "book_healthy",
+    }
+
+
+@C("committed_fabric_cents:i open_order_value_cents:i deposit_bp:bp=0")
+def fabric_commitment_ratio(values: Values) -> dict[str, object]:
+    """Fabric cash committed ahead of buyer deposits, against order value.
+
+    Greige and dyed fabric are paid for months before shipment while
+    buyer deposits cover part; the uncovered commitment ratio is the
+    working-capital risk if a buyer cancels after dyeing.
+    """
+    committed = Decimal(positive_int(values, "committed_fabric_cents"))
+    order_value = Decimal(positive_int(values, "open_order_value_cents"))
+    deposit = bp_frac(values, "deposit_bp")
+    deposit_cash = order_value * deposit
+    uncovered = max(committed - deposit_cash, Decimal(0))
+    return {
+        "commitment_pct_of_order_value": pct(committed, order_value),
+        "deposit_cash_cents": ceil(deposit_cash),
+        "uncovered_commitment_cents": ceil(uncovered),
+        "uncovered_pct": pct(uncovered, order_value),
+        "verdict": "commitment_exposed" if uncovered > order_value / 4 else "commitment_covered",
+    }
+
+
 COMMERCIAL_MODEL_CALCS: tuple[Calc, ...] = C.calcs
