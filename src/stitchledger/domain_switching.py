@@ -231,21 +231,21 @@ def rectifying_plan(session: Session, po_id: int, *, defect_rate_pct: str = "2.5
     """
     rate_pct = v.decimal_range(defect_rate_pct, "defect_rate_pct", "0", "100", allow_zero=True)
     po = get_record(session, entity("purchase-order"), po_id)
-    row = session.fetchone(
+    rectifying_row = session.fetchone(
         "SELECT code, kind, lot_size, sample_size, accept_no, status, result"
         " FROM inspections WHERE po_id = :po_id AND kind IN ('final', 'pre_shipment')"
         " ORDER BY id DESC LIMIT 1",
         {"po_id": po_id},
     )
-    if row is None:
+    if rectifying_row is None:
         raise refused(
             "no_final_inspection",
             f"purchase order {po['code']} has no final or pre-shipment inspection plan",
             po=str(po["code"]),
         )
-    lot_size = row_int(row, "lot_size")
-    sample_size = row_int(row, "sample_size")
-    accept_no = row_int(row, "accept_no")
+    lot_size = row_int(rectifying_row, "lot_size")
+    sample_size = row_int(rectifying_row, "sample_size")
+    accept_no = row_int(rectifying_row, "accept_no")
     rate = rate_pct / Decimal(100)
     pa = poisson_acceptance(sample_size, accept_no, rate)
     ati = Decimal(sample_size) + (1 - pa) * Decimal(lot_size - sample_size)
@@ -259,8 +259,8 @@ def rectifying_plan(session: Session, po_id: int, *, defect_rate_pct: str = "2.5
         verdict = "sampling_light"
     return {
         "po": po["code"],
-        "inspection": row["code"],
-        "kind": row["kind"],
+        "inspection": rectifying_row["code"],
+        "kind": rectifying_row["kind"],
         "lot_size": lot_size,
         "sample_size": sample_size,
         "accept_no": accept_no,

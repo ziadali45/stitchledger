@@ -167,9 +167,9 @@ def test_absence_risk_bands(
     else:
         payload = factory.ok("people absence-risk", as_of="2026-03-31")
     assert payload["verdict"] == verdict
-    (row,) = payload["rows"]
-    assert row["attendance_rate_pct"] == rate
-    assert row["state"] == state
+    (absence_risk_row,) = payload["rows"]
+    assert absence_risk_row["attendance_rate_pct"] == rate
+    assert absence_risk_row["state"] == state
 
 
 def test_absence_risk_no_entries_and_window(factory: Cli) -> None:
@@ -195,19 +195,29 @@ def test_coverage_reports(factory: Cli) -> None:
     entry(factory, "2026-03-31", 24, produced=600)
     by_grade = factory.ok("report run", name="operators-by-grade-line", as_of="2026-03-31")
     assert [
-        (row["line"], row["skill_grade"], row["status"], row["operators"])
-        for row in by_grade["rows"]
+        (
+            coverage_reports_row["line"],
+            coverage_reports_row["skill_grade"],
+            coverage_reports_row["status"],
+            coverage_reports_row["operators"],
+        )
+        for coverage_reports_row in by_grade["rows"]
     ] == [("L-1", "A", "active", 1), ("L-1", "B", "active", 1)]
     attendance = factory.ok("report run", name="attendance-by-line-month", as_of="2026-03-31")
-    (row,) = attendance["rows"]
-    assert row["line"] == "L-1"
-    assert row["month"] == "2026-03"
-    assert row["entry_hours"] == 2
-    assert row["avg_present"] == 22.0
-    assert row["staffed"] == 25
-    assert row["produced"] == 1100
+    (coverage_reports_row,) = attendance["rows"]
+    assert coverage_reports_row["line"] == "L-1"
+    assert coverage_reports_row["month"] == "2026-03"
+    assert coverage_reports_row["entry_hours"] == 2
+    assert coverage_reports_row["avg_present"] == 22.0
+    assert coverage_reports_row["staffed"] == 25
+    assert coverage_reports_row["produced"] == 1100
     coverage = factory.ok("report run", name="skill-coverage-by-skill", as_of="2026-03-31")
     assert [
-        (row["skill"], row["operators"], row["advanced"], row["expiring_soon"])
-        for row in coverage["rows"]
+        (
+            coverage_reports_row["skill"],
+            coverage_reports_row["operators"],
+            coverage_reports_row["advanced"],
+            coverage_reports_row["expiring_soon"],
+        )
+        for coverage_reports_row in coverage["rows"]
     ] == [("overlock", 1, 1, 1), ("flatlock", 2, 0, 0), ("sewing", 3, 1, 0)]

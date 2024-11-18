@@ -98,14 +98,14 @@ def test_board_tightened_buyer(factory: Cli) -> None:
     payload = factory.negative("quality switching-board", as_of="2026-04-01")
     assert payload["verdict"] == "tightened_present"
     assert payload["by_state"]["tightened"] == 1
-    (row,) = payload["rows"]
-    assert row["buyer"] == "B-01"
-    assert row["state"] == "tightened"
-    assert row["lots_judged"] == 3
-    assert row["accepted"] == 1
-    assert row["rejected"] == 2
-    assert row["switches"] == 1
-    assert row["last_switch_lot"] == "INS-PO-1-2"
+    (board_tightened_row,) = payload["rows"]
+    assert board_tightened_row["buyer"] == "B-01"
+    assert board_tightened_row["state"] == "tightened"
+    assert board_tightened_row["lots_judged"] == 3
+    assert board_tightened_row["accepted"] == 1
+    assert board_tightened_row["rejected"] == 2
+    assert board_tightened_row["switches"] == 1
+    assert board_tightened_row["last_switch_lot"] == "INS-PO-1-2"
 
 
 def test_board_as_of_excludes_later_lots(factory: Cli) -> None:
@@ -113,9 +113,9 @@ def test_board_as_of_excludes_later_lots(factory: Cli) -> None:
     # Lots land 2026-03-02..04; as of 2026-03-03 only R,A judged.
     payload = factory.ok("quality switching-board", as_of="2026-03-03")
     assert payload["verdict"] == "normal_or_reduced"
-    (row,) = payload["rows"]
-    assert row["lots_judged"] == 2
-    assert row["state"] == "normal"
+    (board_as_row,) = payload["rows"]
+    assert board_as_row["lots_judged"] == 2
+    assert board_as_row["state"] == "normal"
 
 
 def test_board_two_buyers_independent_states(factory: Cli) -> None:
@@ -214,12 +214,12 @@ def test_rectifying_plan_rate_out_of_range(factory: Cli) -> None:
 def test_inspection_outcome_reports(factory: Cli) -> None:
     judge(factory, "AAR")
     outcomes = factory.ok("report run", name="inspection-outcomes-by-buyer", as_of="2026-04-01")
-    (row,) = outcomes["rows"]
-    assert row["buyer"] == "B-01"
-    assert row["lots"] == 3
-    assert row["accepted"] == 2
-    assert row["rejected"] == 1
-    assert row["reject_pct"] == 33.33
+    (inspection_outcome_row,) = outcomes["rows"]
+    assert inspection_outcome_row["buyer"] == "B-01"
+    assert inspection_outcome_row["lots"] == 3
+    assert inspection_outcome_row["accepted"] == 2
+    assert inspection_outcome_row["rejected"] == 1
+    assert inspection_outcome_row["reject_pct"] == 33.33
     monthly = factory.ok("report run", name="final-inspection-monthly", as_of="2026-04-01")
     (month,) = monthly["rows"]
     assert month["month"] == "2026-03"
@@ -233,10 +233,10 @@ def test_inspection_outcome_reports(factory: Cli) -> None:
 def test_open_inspections_ageing_report(factory: Cli) -> None:
     open_final(factory, "INS-OPEN")
     payload = factory.ok("report run", name="open-inspections-ageing", as_of="2026-04-05")
-    (row,) = payload["rows"]
-    assert row["code"] == "INS-OPEN"
-    assert row["po"] == "PO-1"
-    assert row["lot_size"] == 1000
-    assert row["sample_size"] == 80
+    (open_inspections_row,) = payload["rows"]
+    assert open_inspections_row["code"] == "INS-OPEN"
+    assert open_inspections_row["po"] == "PO-1"
+    assert open_inspections_row["lot_size"] == 1000
+    assert open_inspections_row["sample_size"] == 80
     # PO-1 ships 2026-04-01, four days before the as-of date.
-    assert row["days_past_ship"] == 4
+    assert open_inspections_row["days_past_ship"] == 4

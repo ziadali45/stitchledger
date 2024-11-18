@@ -7,8 +7,8 @@ from tests.conftest import Cli, accept_final, pack, produce
 
 def test_scheduling_edges(factory: Cli) -> None:
     board = factory.negative("schedule", "board", "--as-of", "2026-04-05")
-    row = board["rows"][0]
-    assert row["verdict"] == "unbooked_late"
+    scheduling_edges_row = board["rows"][0]
+    assert scheduling_edges_row["verdict"] == "unbooked_late"
     quote = factory.negative(
         "freight-quote", "compare", "--key", "PO-1", "--cbm", "10", "--as-of", "2026-03-20"
     )

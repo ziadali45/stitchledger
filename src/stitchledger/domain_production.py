@@ -123,7 +123,7 @@ def hourly_profile(session: Session, line_id: int, *, entry_date: date) -> Paylo
 def cut_reconciliation(session: Session, po_id: int) -> Payload:
     """Ordered vs planned vs bundled vs packed vs shipped for one PO."""
     po = get_record(session, entity("purchase-order"), po_id)
-    row = session.fetchone(
+    cut_reconciliation_row = session.fetchone(
         "SELECT"
         " COALESCE((SELECT SUM(planned_qty) FROM cut_plans WHERE po_id = ?"
         "   AND status != 'cancelled'), 0) AS planned,"
@@ -135,16 +135,16 @@ def cut_reconciliation(session: Session, po_id: int) -> Payload:
         "   AND status IN ('loaded','in_transit','delivered')), 0) AS shipped",
         (po_id, po_id, po_id, po_id),
     )
-    if row is None:  # aggregate SELECT always yields one row
+    if cut_reconciliation_row is None:  # aggregate SELECT always yields one row
         raise unusable("db_corrupt", "aggregate query returned no row")
     ordered = row_int(po, "quantity")
     return {
         "po": po["code"],
         "ordered": ordered,
-        "planned": row_int(row, "planned"),
-        "bundled": row_int(row, "bundled"),
-        "packed": row_int(row, "packed"),
-        "shipped": row_int(row, "shipped"),
-        "cut_variance": row_int(row, "bundled") - ordered,
-        "ship_shortage": ordered - row_int(row, "shipped"),
+        "planned": row_int(cut_reconciliation_row, "planned"),
+        "bundled": row_int(cut_reconciliation_row, "bundled"),
+        "packed": row_int(cut_reconciliation_row, "packed"),
+        "shipped": row_int(cut_reconciliation_row, "shipped"),
+        "cut_variance": row_int(cut_reconciliation_row, "bundled") - ordered,
+        "ship_shortage": ordered - row_int(cut_reconciliation_row, "shipped"),
     }

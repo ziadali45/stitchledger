@@ -30,28 +30,28 @@ def test_board_feasible_two_business_days_out(factory: Cli) -> None:
     assert payload["finished_orders"] == []
     assert payload["expedite_orders"] == []
     assert payload["total_remaining_minutes"] == "12500.00"
-    (row,) = payload["rows"]
-    assert row["po"] == "PO-1"
-    assert row["buyer"] == "B-01"
-    assert row["style"] == "ST-100"
-    assert row["ship_date"] == "2026-04-01"
-    assert row["remaining_pieces"] == 1000
-    assert row["remaining_minutes"] == "12500.00"
-    assert row["business_days_left"] == 2
+    (board_feasible_row,) = payload["rows"]
+    assert board_feasible_row["po"] == "PO-1"
+    assert board_feasible_row["buyer"] == "B-01"
+    assert board_feasible_row["style"] == "ST-100"
+    assert board_feasible_row["ship_date"] == "2026-04-01"
+    assert board_feasible_row["remaining_pieces"] == 1000
+    assert board_feasible_row["remaining_minutes"] == "12500.00"
+    assert board_feasible_row["business_days_left"] == 2
     # 2 days left / (12500 / 9600 = 1.302 work days) = 1.536.
-    assert row["critical_ratio"] == "1.536"
-    assert row["state"] == "feasible"
+    assert board_feasible_row["critical_ratio"] == "1.536"
+    assert board_feasible_row["state"] == "feasible"
 
 
 def test_board_expedite_one_business_day_out(factory: Cli) -> None:
     payload = factory.negative("planning dispatch-board", as_of="2026-03-31")
     assert payload["verdict"] == "expedite"
     assert payload["expedite_orders"] == ["PO-1"]
-    (row,) = payload["rows"]
-    assert row["business_days_left"] == 1
+    (board_expedite_row,) = payload["rows"]
+    assert board_expedite_row["business_days_left"] == 1
     # 1 / 1.302083... = 0.768.
-    assert row["critical_ratio"] == "0.768"
-    assert row["state"] == "expedite"
+    assert board_expedite_row["critical_ratio"] == "0.768"
+    assert board_expedite_row["state"] == "expedite"
 
 
 def test_board_tight_band(factory: Cli) -> None:
@@ -62,20 +62,20 @@ def test_board_tight_band(factory: Cli) -> None:
     payload = factory.negative("planning dispatch-board", as_of="2026-03-30", efficiency_bp=7000)
     assert payload["verdict"] == "tight"
     assert payload["daily_capacity_minutes"] == "8400.00"
-    (row,) = payload["rows"]
-    assert row["critical_ratio"] == "1.344"
-    assert row["state"] == "tight"
+    (board_tight_row,) = payload["rows"]
+    assert board_tight_row["critical_ratio"] == "1.344"
+    assert board_tight_row["state"] == "tight"
     assert payload["expedite_orders"] == []
 
 
 def test_production_reduces_remaining_work(factory: Cli) -> None:
     produce(factory, 500, entry_date="2026-03-30")
     payload = board(factory, "2026-03-31")
-    (row,) = payload["rows"]
-    assert row["remaining_pieces"] == 500
-    assert row["remaining_minutes"] == "6250.00"
+    (production_reduces_row,) = payload["rows"]
+    assert production_reduces_row["remaining_pieces"] == 500
+    assert production_reduces_row["remaining_minutes"] == "6250.00"
     # 1 / (6250 / 9600) = 1.536, feasible again.
-    assert row["critical_ratio"] == "1.536"
+    assert production_reduces_row["critical_ratio"] == "1.536"
     assert payload["verdict"] == "feasible"
 
 
@@ -176,12 +176,12 @@ def test_expedite_plan_shortfall_and_uplift(factory: Cli) -> None:
     # Shortfall 12500 - 9600 = 2900; uplift 2900/9600 = 3020.83bp,
     # rounded up to 3021bp so the stated figure actually covers it.
     assert payload["worst_required_uplift_bp"] == 3021
-    (row,) = payload["rows"]
-    assert row["po"] == "PO-1"
-    assert row["shortfall_minutes"] == "2900.00"
-    assert row["required_uplift_bp"] == 3021
-    assert row["state"] == "short"
-    assert row["critical_ratio"] == "0.768"
+    (expedite_plan_row,) = payload["rows"]
+    assert expedite_plan_row["po"] == "PO-1"
+    assert expedite_plan_row["shortfall_minutes"] == "2900.00"
+    assert expedite_plan_row["required_uplift_bp"] == 3021
+    assert expedite_plan_row["state"] == "short"
+    assert expedite_plan_row["critical_ratio"] == "0.768"
 
 
 def test_expedite_plan_overtime_boundary(factory: Cli) -> None:
@@ -197,11 +197,11 @@ def test_expedite_plan_overdue_has_no_uplift_figure(factory: Cli) -> None:
     assert payload["verdict"] == "overdue_present"
     assert payload["overdue_orders"] == ["PO-1"]
     assert payload["worst_required_uplift_bp"] is None
-    (row,) = payload["rows"]
-    assert row["state"] == "overdue"
-    assert row["business_days_left"] == -1
-    assert row["required_uplift_bp"] is None
-    assert row["shortfall_minutes"] == "12500.00"
+    (expedite_plan_row,) = payload["rows"]
+    assert expedite_plan_row["state"] == "overdue"
+    assert expedite_plan_row["business_days_left"] == -1
+    assert expedite_plan_row["required_uplift_bp"] is None
+    assert expedite_plan_row["shortfall_minutes"] == "12500.00"
 
 
 def test_expedite_plan_none_needed(factory: Cli) -> None:
@@ -233,9 +233,9 @@ def test_second_line_pools_capacity(factory: Cli) -> None:
     payload = board(factory, "2026-03-31")
     assert payload["active_lines"] == 2
     assert payload["daily_capacity_minutes"] == "19200.00"
-    (row,) = payload["rows"]
+    (second_line_row,) = payload["rows"]
     # 1 / (12500 / 19200) = 1.536: the second line rescues the date.
-    assert row["critical_ratio"] == "1.536"
+    assert second_line_row["critical_ratio"] == "1.536"
     assert payload["verdict"] == "feasible"
 
 
@@ -285,12 +285,12 @@ def test_remaining_work_report(factory: Cli) -> None:
 
 def test_line_capacity_book_report(factory: Cli) -> None:
     payload = report(factory, "line-capacity-book")
-    (row,) = payload["rows"]
-    assert row["line"] == "L-1"
-    assert row["operators"] == 25
-    assert row["shift_minutes"] == 480
-    assert row["staffed_minutes"] == 12000
-    assert row["status"] == "active"
+    (line_capacity_row,) = payload["rows"]
+    assert line_capacity_row["line"] == "L-1"
+    assert line_capacity_row["operators"] == 25
+    assert line_capacity_row["shift_minutes"] == 480
+    assert line_capacity_row["staffed_minutes"] == 12000
+    assert line_capacity_row["status"] == "active"
 
 
 def test_production_recent_days_window(factory: Cli) -> None:
@@ -300,8 +300,8 @@ def test_production_recent_days_window(factory: Cli) -> None:
     # The 2026-03-01 entry is outside the fourteen-day window ending
     # 2026-03-30, so only the recent day reports.
     assert payload["total"] == 1
-    (row,) = payload["rows"]
-    assert row["entry_date"] == "2026-03-30"
-    assert row["produced"] == 500
-    assert row["defects"] == 10
-    assert row["lines_reporting"] == 1
+    (production_recent_row,) = payload["rows"]
+    assert production_recent_row["entry_date"] == "2026-03-30"
+    assert production_recent_row["produced"] == 500
+    assert production_recent_row["defects"] == 10
+    assert production_recent_row["lines_reporting"] == 1

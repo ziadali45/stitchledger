@@ -107,8 +107,8 @@ def test_update_expect_guard_detects_stale_write(session: Session) -> None:
         expect={"status": "active"},
     )
     assert error.code == "stale_record"
-    row = session.fetchone("SELECT status FROM buyers WHERE id = ?", (buyer_id,))
-    assert row == {"status": "on_hold"}
+    update_expect_row = session.fetchone("SELECT status FROM buyers WHERE id = ?", (buyer_id,))
+    assert update_expect_row == {"status": "on_hold"}
 
 
 def test_nested_transaction_savepoint_rollback(session: Session) -> None:

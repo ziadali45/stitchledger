@@ -205,7 +205,7 @@ def container_load_plan(
     container_volume = v.decimal_range(container_cbm, "container_cbm", "1", "200")
     payload = v.decimal_range(max_payload_kg, "max_payload_kg", "10", "100000")
     po = get_record(session, entity("purchase-order"), po_id)
-    row = session.fetchone(
+    container_load_row = session.fetchone(
         "SELECT COUNT(*) AS cartons, COALESCE(SUM(quantity), 0) AS pieces,"
         " COALESCE(SUM(CAST(gross_weight_kg AS REAL)), 0) AS gross_kg,"
         " SUM(CASE WHEN gross_weight_kg IS NULL"
@@ -213,11 +213,11 @@ def container_load_plan(
         " FROM cartons WHERE po_id = :po_id AND status != 'held'",
         {"po_id": po_id},
     )
-    cartons = row_int(row, "cartons") if row else 0
+    cartons = row_int(container_load_row, "cartons") if container_load_row else 0
     if not cartons:
         raise refused("no_cartons", f"purchase order {po['code']} has no packed cartons")
-    gross_kg = row_decimal(row, "gross_kg") if row else Decimal(0)
-    unweighed = row_int(row, "unweighed") if row else 0
+    gross_kg = row_decimal(container_load_row, "gross_kg") if container_load_row else Decimal(0)
+    unweighed = row_int(container_load_row, "unweighed") if container_load_row else 0
     by_volume = int(container_volume / carton_volume)
     average_kg = gross_kg / cartons if gross_kg else Decimal(0)
     by_weight = int(payload / average_kg) if average_kg else by_volume
@@ -231,7 +231,7 @@ def container_load_plan(
     return {
         "po": po["code"],
         "cartons": cartons,
-        "pieces": row_int(row, "pieces") if row else 0,
+        "pieces": row_int(container_load_row, "pieces") if container_load_row else 0,
         "gross_kg": str(v.quantize(gross_kg, "0.001")),
         "unweighed_cartons": unweighed,
         "cartons_per_container_by_volume": by_volume,

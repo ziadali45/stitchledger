@@ -128,10 +128,10 @@ def test_replacement_candidates_watch_and_healthy(factory: Cli) -> None:
         breakdown(factory, f"JOB-{index}", "M-MID", 100, cost="66.67")
     payload = factory.negative("machine replacement-candidates", as_of="2026-03-31")
     assert payload["verdict"] == "watch_present"
-    (row,) = payload["rows"]
+    (replacement_candidates_row,) = payload["rows"]
     # Age ~5y = 9.99 + breakdowns 15 + downtime 5 + cost 2.00 = 31.99.
-    assert row["score"] == "31.99"
-    assert row["state"] == "watch"
+    assert replacement_candidates_row["score"] == "31.99"
+    assert replacement_candidates_row["state"] == "watch"
     machine(factory, "M-NEW", installed="2026-03-01")
     payload = factory.negative("machine replacement-candidates", as_of="2026-03-31")
     assert payload["rows"][-1]["machine"] == "M-NEW"
@@ -150,22 +150,27 @@ def test_reliability_reports(factory: Cli) -> None:
             "maintenance-job", code=code, machine_id="M-OLD", kind=kind, scheduled_date=scheduled
         )
     downtime = factory.ok("report run", name="downtime-by-machine-month", as_of="2026-03-31")
-    (row,) = downtime["rows"]
-    assert row["machine"] == "M-OLD"
-    assert row["month"] == "2026-03"
-    assert row["breakdowns"] == 1
-    assert row["downtime_minutes"] == 600
-    assert row["downtime_hours"] == 10.0
-    assert row["cost_cents"] == 10000
+    (reliability_reports_row,) = downtime["rows"]
+    assert reliability_reports_row["machine"] == "M-OLD"
+    assert reliability_reports_row["month"] == "2026-03"
+    assert reliability_reports_row["breakdowns"] == 1
+    assert reliability_reports_row["downtime_minutes"] == 600
+    assert reliability_reports_row["downtime_hours"] == 10.0
+    assert reliability_reports_row["cost_cents"] == 10000
     backlog = factory.ok("report run", name="maintenance-backlog-by-kind", as_of="2026-03-31")
     assert [
-        (row["kind"], row["open_jobs"], row["overdue_jobs"], row["avg_age_days"])
-        for row in backlog["rows"]
+        (
+            reliability_reports_row["kind"],
+            reliability_reports_row["open_jobs"],
+            reliability_reports_row["overdue_jobs"],
+            reliability_reports_row["avg_age_days"],
+        )
+        for reliability_reports_row in backlog["rows"]
     ] == [("breakdown", 1, 1, 11.0), ("preventive", 1, 1, 44.0)]
     assert backlog["rows"][1]["oldest_scheduled"] == "2026-02-15"
     bands = factory.ok("report run", name="machines-by-age-band", as_of="2026-03-31")
-    assert [(row["age_band"], row["machines"]) for row in bands["rows"]] == [
-        ("under_2_years", 1),
-        ("5_to_10_years", 1),
-    ]
+    assert [
+        (reliability_reports_row["age_band"], reliability_reports_row["machines"])
+        for reliability_reports_row in bands["rows"]
+    ] == [("under_2_years", 1), ("5_to_10_years", 1)]
     assert bands["rows"][1]["oldest_installed"] == "2016-04-01"

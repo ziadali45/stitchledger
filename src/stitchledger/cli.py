@@ -134,21 +134,21 @@ def _idempotent(
     session = ctx.db()
     digest = _request_hash(command, values, ctx.actor)
     with session.transaction():
-        row = session.fetchone(
+        idempotent_row = session.fetchone(
             "SELECT request_hash, outcome_json FROM idempotency_keys WHERE key = ?", (key,)
         )
-        if row is not None:
-            if row["request_hash"] != digest:
+        if idempotent_row is not None:
+            if idempotent_row["request_hash"] != digest:
                 raise refused(
                     "idempotency_conflict",
                     f"idempotency key {key!r} was used for a different request",
                 )
-            if not row["outcome_json"]:
+            if not idempotent_row["outcome_json"]:
                 raise refused(
                     "idempotency_pending",
                     f"idempotency key {key!r} has a pending reservation; reconcile first",
                 )
-            outcome: Payload = json.loads(str(row["outcome_json"]))
+            outcome: Payload = json.loads(str(idempotent_row["outcome_json"]))
             outcome["idempotent_replay"] = True
             return outcome
         session.execute(

@@ -181,8 +181,12 @@ def _pipeline_run(ctx: Context, values: dict[str, object]) -> Payload:
     started = now_iso()
     summary_key, sql = PIPELINE_WATCHES[kind]
     warn_days = session.get_setting("certificate_warn_days", "90")
-    row = session.fetchone(sql, {"as_of": as_of.isoformat(), "warn_days": int(warn_days or "90")})
-    summary: dict[str, object] = {summary_key: row_int(row, "n") if row else 0}
+    pipeline_run_row = session.fetchone(
+        sql, {"as_of": as_of.isoformat(), "warn_days": int(warn_days or "90")}
+    )
+    summary: dict[str, object] = {
+        summary_key: row_int(pipeline_run_row, "n") if pipeline_run_row else 0
+    }
     summary["as_of"] = as_of.isoformat()
     run_id = session.insert(
         "pipeline_runs",

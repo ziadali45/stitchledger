@@ -59,8 +59,8 @@ def _backup_restore(ctx: Context, values: dict[str, object]) -> Payload:
         integrity = probe.execute("PRAGMA integrity_check").fetchone()
         if not integrity or integrity[0] != "ok":
             raise refused("backup_corrupt", "backup failed integrity check")
-        row = probe.execute("SELECT MAX(version) FROM schema_meta").fetchone()
-        version = int(row[0]) if row and row[0] else 0
+        backup_restore_row = probe.execute("SELECT MAX(version) FROM schema_meta").fetchone()
+        version = int(backup_restore_row[0]) if backup_restore_row and backup_restore_row[0] else 0
     except sqlite3.DatabaseError as exc:
         raise refused("backup_corrupt", f"backup is not a readable database: {exc}") from exc
     finally:
