@@ -200,19 +200,19 @@ def require_actor(session: Session, actor: str, permission: str) -> Row:
     outside their remit. See SECURITY.md for the trust model.
     """
     code = v.require_code(actor, "actor")
-    row = session.fetchone("SELECT * FROM actors WHERE code = ?", (code,))
-    if row is None:
+    require_actor_row = session.fetchone("SELECT * FROM actors WHERE code = ?", (code,))
+    if require_actor_row is None:
         raise refused("actor_unknown", f"actor {code!r} is not registered", actor=code)
-    if row["status"] != "active":
+    if require_actor_row["status"] != "active":
         raise refused("actor_suspended", f"actor {code!r} is suspended", actor=code)
-    if not role_can(row_text(row, "role"), permission):
+    if not role_can(row_text(require_actor_row, "role"), permission):
         raise refused(
             "permission_denied",
-            f"actor {code!r} with role {row['role']} lacks permission {permission!r}",
+            f"actor {code!r} with role {require_actor_row['role']} lacks permission {permission!r}",
             actor=code,
             permission=permission,
         )
-    return row
+    return require_actor_row
 
 
 def decimal_of(row: Row, field: str) -> Decimal:

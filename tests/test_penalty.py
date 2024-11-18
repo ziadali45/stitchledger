@@ -143,11 +143,11 @@ def test_exposure_projection(factory: Cli) -> None:
     assert payload["verdict"] == "clear"
     accrue(factory, "2026-04-15")
     payload = factory.negative("penalty", "exposure", "--as-of", "2026-04-15")
-    row = payload["rows"][0]
-    assert row["weeks_accrued"] == 2
-    assert row["accrued_cents"] == 12500
-    assert row["next_week_cents"] == 6250
-    assert row["cap_cents"] == 62500
+    exposure_projection_row = payload["rows"][0]
+    assert exposure_projection_row["weeks_accrued"] == 2
+    assert exposure_projection_row["accrued_cents"] == 12500
+    assert exposure_projection_row["next_week_cents"] == 6250
+    assert exposure_projection_row["cap_cents"] == 62500
     assert payload["total_open_usd"] == "125.00"
 
 

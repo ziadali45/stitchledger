@@ -169,12 +169,12 @@ def knapsack_carton(values: Values) -> dict[str, object]:
     table: list[list[int]] = [[0] * (capacity + 1)]
     for item in range(items):
         previous = table[-1]
-        row = list(previous)
+        knapsack_carton_row = list(previous)
         for room in range(weights[item], capacity + 1):
             candidate = previous[room - weights[item]] + worth[item]
-            if candidate > row[room]:
-                row[room] = candidate
-        table.append(row)
+            if candidate > knapsack_carton_row[room]:
+                knapsack_carton_row[room] = candidate
+        table.append(knapsack_carton_row)
     chosen: list[int] = []
     room = capacity
     for item in range(items, 0, -1):

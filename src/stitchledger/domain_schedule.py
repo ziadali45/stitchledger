@@ -50,12 +50,12 @@ _STAGE_SQL: tuple[tuple[str, str], ...] = (
 
 
 def _final_result(session: Session, po_id: int) -> str:
-    row = session.fetchone(
+    final_result_row = session.fetchone(
         "SELECT result FROM inspections WHERE po_id = ? AND kind = 'final'"
         " AND status = 'closed' ORDER BY inspected_date DESC, id DESC LIMIT 1",
         (po_id,),
     )
-    return str(row["result"]) if row else "none"
+    return str(final_result_row["result"]) if final_result_row else "none"
 
 
 def order_readiness(session: Session, po_id: int, *, as_of: date) -> Payload:

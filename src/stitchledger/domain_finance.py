@@ -105,7 +105,7 @@ def invoice_ageing(session: Session, *, as_of: date) -> Payload:
 def buyer_exposure(session: Session, buyer_id: int) -> Payload:
     """Open order value plus outstanding invoices for one buyer."""
     buyer = get_record(session, entity("buyer"), buyer_id)
-    row = session.fetchone(
+    buyer_exposure_row = session.fetchone(
         "SELECT"
         " COALESCE((SELECT SUM(quantity * unit_price_cents) FROM purchase_orders"
         "   WHERE buyer_id = ? AND status IN ('confirmed','in_production')), 0) AS open_orders,"
@@ -113,10 +113,10 @@ def buyer_exposure(session: Session, buyer_id: int) -> Payload:
         "   WHERE buyer_id = ? AND status IN ('issued','part_paid','overdue')), 0) AS outstanding",
         (buyer_id, buyer_id),
     )
-    if row is None:  # aggregate SELECT always yields one row
+    if buyer_exposure_row is None:  # aggregate SELECT always yields one row
         raise unusable("db_corrupt", "aggregate query returned no row")
-    open_orders = row_int(row, "open_orders")
-    outstanding = row_int(row, "outstanding")
+    open_orders = row_int(buyer_exposure_row, "open_orders")
+    outstanding = row_int(buyer_exposure_row, "outstanding")
     return {
         "buyer": buyer["code"],
         "open_order_value_cents": open_orders,

@@ -154,8 +154,8 @@ def test_repeat_findings_watch_and_clear(factory: Cli) -> None:
     payload = factory.negative("capa repeat-findings", as_of="2026-12-31")
     assert payload["verdict"] == "watch"
     assert payload["repeat_pairs"] == 0
-    (row,) = payload["rows"]
-    assert row["score"] == 10
+    (repeat_findings_row,) = payload["rows"]
+    assert repeat_findings_row["score"] == 10
 
 
 def test_repeat_findings_two_criticals_is_repeat(factory: Cli) -> None:
@@ -163,10 +163,10 @@ def test_repeat_findings_two_criticals_is_repeat(factory: Cli) -> None:
     finding(factory, "FND-2", "chemical", "critical")
     payload = factory.negative("capa repeat-findings", as_of="2026-12-31")
     assert payload["verdict"] == "repeat_present"
-    (row,) = payload["rows"]
-    assert row["repeat"] is True
+    (repeat_findings_row,) = payload["rows"]
+    assert repeat_findings_row["repeat"] is True
     # 2 * 2 + 2 * 5 + 2 * 3 = 20.
-    assert row["score"] == 20
+    assert repeat_findings_row["score"] == 20
 
 
 def test_repeat_findings_bad_window(factory: Cli) -> None:
@@ -235,18 +235,23 @@ def test_capa_reports(factory: Cli) -> None:
     action(factory, "CAPA-5", "FND-1", "2026-05-01", "amina")
     by_category = factory.ok("report run", name="findings-by-category-severity", as_of="2026-03-31")
     assert [
-        (row["category"], row["severity"], row["findings"], row["open_findings"])
-        for row in by_category["rows"]
+        (
+            capa_reports_row["category"],
+            capa_reports_row["severity"],
+            capa_reports_row["findings"],
+            capa_reports_row["open_findings"],
+        )
+        for capa_reports_row in by_category["rows"]
     ] == [("labour", "critical", 1, 1), ("quality", "minor", 1, 1), ("safety", "major", 1, 1)]
     by_owner = factory.ok("report run", name="capa-open-by-owner", as_of="2026-03-31")
-    assert [(row["owner"], row["open_actions"], row["overdue"]) for row in by_owner["rows"]] == [
-        ("amina", 3, 1),
-        ("rafi", 2, 1),
-    ]
+    assert [
+        (capa_reports_row["owner"], capa_reports_row["open_actions"], capa_reports_row["overdue"])
+        for capa_reports_row in by_owner["rows"]
+    ] == [("amina", 3, 1), ("rafi", 2, 1)]
     by_buyer = factory.ok("report run", name="audit-findings-by-buyer", as_of="2026-03-31")
-    (row,) = by_buyer["rows"]
-    assert row["buyer"] == "B-01"
-    assert row["findings"] == 3
-    assert row["open_critical"] == 1
-    assert row["capa_actions"] == 5
-    assert row["open_actions"] == 5
+    (capa_reports_row,) = by_buyer["rows"]
+    assert capa_reports_row["buyer"] == "B-01"
+    assert capa_reports_row["findings"] == 3
+    assert capa_reports_row["open_critical"] == 1
+    assert capa_reports_row["capa_actions"] == 5
+    assert capa_reports_row["open_actions"] == 5

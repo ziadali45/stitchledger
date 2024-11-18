@@ -78,13 +78,13 @@ def test_mixed_carton_plan_derived_ratio(factory: Cli) -> None:
     # 1000 pieces in 42 cartons of 24: 1000/1008 = 99.21 percent.
     assert payload["fill_pct"] == "99.21"
     assert payload["verdict"] == "saving"
-    (row,) = payload["rows"]
-    assert row["colour"] == "navy"
-    assert row["sizes"] == {"L": 250, "M": 500, "S": 250}
-    assert row["ratio"] == {"L": 1, "M": 2, "S": 1}
-    assert row["ratio_carton_contents"] == {"L": 6, "M": 12, "S": 6}
-    assert row["ratio_cartons"] == 38
-    assert row["solid_cartons"] == {"L": 1, "M": 2, "S": 1}
+    (mixed_carton_row,) = payload["rows"]
+    assert mixed_carton_row["colour"] == "navy"
+    assert mixed_carton_row["sizes"] == {"L": 250, "M": 500, "S": 250}
+    assert mixed_carton_row["ratio"] == {"L": 1, "M": 2, "S": 1}
+    assert mixed_carton_row["ratio_carton_contents"] == {"L": 6, "M": 12, "S": 6}
+    assert mixed_carton_row["ratio_cartons"] == 38
+    assert mixed_carton_row["solid_cartons"] == {"L": 1, "M": 2, "S": 1}
 
 
 def test_mixed_carton_plan_stated_ratio(factory: Cli) -> None:
@@ -154,9 +154,9 @@ def test_carton_weight_plan_overweight(factory: Cli) -> None:
     )
     assert payload["verdict"] == "overweight_present"
     assert payload["overweight_cartons"] == ["CTN-1"]
-    (row,) = payload["rows"]
-    assert row["estimated_kg"] == "400.500"
-    assert row["state"] == "overweight"
+    (carton_weight_row,) = payload["rows"]
+    assert carton_weight_row["estimated_kg"] == "400.500"
+    assert carton_weight_row["state"] == "overweight"
 
 
 def test_carton_weight_plan_variance_and_undeclared(factory: Cli) -> None:
@@ -236,12 +236,12 @@ def test_packing_reports(factory: Cli) -> None:
     make_cartons(factory, 10)
     factory.create("carton", code="CTN-99", colour="navy", size_mix="M", quantity=24)
     progress = factory.ok("report run", name="packing-progress-by-order", as_of="2026-04-01")
-    (row,) = progress["rows"]
-    assert row["po"] == "PO-1"
-    assert row["ordered"] == 1000
-    assert row["packed"] == 264
-    assert row["cartons"] == 11
-    assert row["packed_pct"] == 26.4
+    (packing_reports_row,) = progress["rows"]
+    assert packing_reports_row["po"] == "PO-1"
+    assert packing_reports_row["ordered"] == 1000
+    assert packing_reports_row["packed"] == 264
+    assert packing_reports_row["cartons"] == 11
+    assert packing_reports_row["packed_pct"] == 26.4
     outliers = factory.ok("report run", name="carton-weight-outliers", as_of="2026-04-01")
     assert [item["code"] for item in outliers["rows"]] == ["CTN-99"]
     fill = factory.ok("report run", name="carton-fill-by-colour", as_of="2026-04-01")

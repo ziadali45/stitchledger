@@ -200,17 +200,27 @@ def test_continuity_reports(factory: Cli) -> None:
     factory.ok("reservation create", code="RES-2", po_id="PO-1", roll_id="R-E", metres="10")
     free = factory.ok("report run", name="free-metres-by-lot", as_of="2026-03-31")
     assert [
-        (row["shade_lot"], row["rolls"], row["inspected_m"], row["held_m"], row["free_m"])
-        for row in free["rows"]
+        (
+            continuity_reports_row["shade_lot"],
+            continuity_reports_row["rolls"],
+            continuity_reports_row["inspected_m"],
+            continuity_reports_row["held_m"],
+            continuity_reports_row["free_m"],
+        )
+        for continuity_reports_row in free["rows"]
     ] == [("S1", 1, 200.0, 90.0, 110.0), ("S2", 1, 100.0, 10.0, 90.0)]
     held = factory.ok("report run", name="held-metres-by-order-lot", as_of="2026-03-31")
-    assert [(row["po"], row["shade_lot"], row["held_m"]) for row in held["rows"]] == [
-        ("PO-1", "S1", 90.0),
-        ("PO-1", "S2", 10.0),
-    ]
+    assert [
+        (
+            continuity_reports_row["po"],
+            continuity_reports_row["shade_lot"],
+            continuity_reports_row["held_m"],
+        )
+        for continuity_reports_row in held["rows"]
+    ] == [("PO-1", "S1", 90.0), ("PO-1", "S2", 10.0)]
     recent = factory.ok("report run", name="rolls-received-recently", as_of="2026-03-31")
-    (row,) = recent["rows"]
-    assert row["fabric_code"] == "FAB-1"
-    assert row["rolls"] == 2
-    assert row["metres"] == 300.0
-    assert row["latest_received"] == "2026-03-28"
+    (continuity_reports_row,) = recent["rows"]
+    assert continuity_reports_row["fabric_code"] == "FAB-1"
+    assert continuity_reports_row["rolls"] == 2
+    assert continuity_reports_row["metres"] == 300.0
+    assert continuity_reports_row["latest_received"] == "2026-03-28"

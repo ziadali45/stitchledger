@@ -563,8 +563,8 @@ def operator(cli: Cli, line: str, code: str, grade: str, efficiency: int) -> Non
 
 def mark_absent(cli: Cli, operator_code: str) -> None:
     roster = cli.ok("line-operator list", limit=50)
-    row = next(r for r in roster["rows"] if r["operator_code"] == operator_code)
-    cli.ok("line-operator transition", key=str(row["id"]), to="absent")
+    mark_absent_row = next(r for r in roster["rows"] if r["operator_code"] == operator_code)
+    cli.ok("line-operator transition", key=str(mark_absent_row["id"]), to="absent")
 
 
 def small_line(cli: Cli, code: str, operators: int) -> None:

@@ -141,11 +141,11 @@ def test_board_and_shrinkage_trend(factory: Cli) -> None:
     run_batch(factory, "WB-1", 320)
     batch(factory, "WB-2", quantity=500, garment_weight_kg="125")
     board = factory.ok("wash board")
-    row = board["rows"][0]
-    assert row["process"] == "enzyme"
-    assert row["planned_pieces"] == 500
-    assert row["done_batches"] == 1
-    assert float(row["pass_rate_pct"]) == 100.0
+    board_and_row = board["rows"][0]
+    assert board_and_row["process"] == "enzyme"
+    assert board_and_row["planned_pieces"] == 500
+    assert board_and_row["done_batches"] == 1
+    assert float(board_and_row["pass_rate_pct"]) == 100.0
     trend = factory.ok("wash shrinkage")
     assert trend["verdict"] == "within"
     assert trend["rows"][0]["avg_shrinkage_bp"] == 320

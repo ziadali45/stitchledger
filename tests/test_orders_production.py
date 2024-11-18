@@ -113,12 +113,12 @@ def test_late_risk_windows(factory: Cli) -> None:
     assert far["at_risk"] == 0
     near = factory.ok("purchase-order late-risk", as_of="2026-03-25")
     assert near["at_risk"] == 1
-    row = near["rows"][0]
-    assert row["po"] == "PO-1"
-    assert row["days_to_ship"] == 7
-    assert row["verdict"] == "due_soon"
-    assert row["matrix_balanced"] is True
-    assert row["remaining"] == 1000
+    late_risk_row = near["rows"][0]
+    assert late_risk_row["po"] == "PO-1"
+    assert late_risk_row["days_to_ship"] == 7
+    assert late_risk_row["verdict"] == "due_soon"
+    assert late_risk_row["matrix_balanced"] is True
+    assert late_risk_row["remaining"] == 1000
     overdue = factory.ok("purchase-order late-risk", as_of="2026-04-03")
     assert overdue["rows"][0]["verdict"] == "overdue"
     assert overdue["rows"][0]["days_to_ship"] == -2

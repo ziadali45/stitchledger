@@ -75,17 +75,17 @@ def test_vendor_scorecard_unproven_vendor(factory: Cli) -> None:
     order(factory, "SUB-FUTURE", "FutureCo", "washing", 200, "0.50", due="2026-04-15")
     payload = factory.ok("subcontract vendor-scorecard", as_of="2026-03-31")
     assert payload["verdict"] == "acceptable_present"
-    (row,) = payload["rows"]
+    (vendor_scorecard_row,) = payload["rows"]
     # Half quality points unproven, full delivery, nothing due yet.
-    assert row["components"] == {
+    assert vendor_scorecard_row["components"] == {
         "quality_points": "25.00",
         "delivery_points": "30.00",
         "completion_points": "20.00",
     }
-    assert row["score"] == "75.00"
-    assert row["band"] == "acceptable"
-    assert row["due_completion_pct"] == "100.00"
-    assert row["max_days_late"] == 0
+    assert vendor_scorecard_row["score"] == "75.00"
+    assert vendor_scorecard_row["band"] == "acceptable"
+    assert vendor_scorecard_row["due_completion_pct"] == "100.00"
+    assert vendor_scorecard_row["max_days_late"] == 0
 
 
 def test_subcontract_exposure_overdue_value(factory: Cli) -> None:
@@ -188,21 +188,26 @@ def test_outsourcing_reports(factory: Cli) -> None:
     receive(factory, "SUB-BAD-FEB", 180, 20)
     yields = factory.ok("report run", name="subcontract-yield-by-vendor-month", as_of="2026-03-31")
     assert [
-        (row["vendor"], row["month"], row["yield_pct"], row["reject_rate_pct"])
-        for row in yields["rows"]
+        (
+            outsourcing_reports_row["vendor"],
+            outsourcing_reports_row["month"],
+            outsourcing_reports_row["yield_pct"],
+            outsourcing_reports_row["reject_rate_pct"],
+        )
+        for outsourcing_reports_row in yields["rows"]
     ] == [
         ("BadCo", "2026-03", 60.0, 25.0),
         ("GoodCo", "2026-03", 98.0, 2.0),
         ("BadCo", "2026-02", 90.0, 10.0),
     ]
     overdue = factory.ok("report run", name="subcontract-overdue-by-vendor", as_of="2026-03-31")
-    (row,) = overdue["rows"]
-    assert row["vendor"] == "BadCo"
-    assert row["overdue_orders"] == 1
-    assert row["overdue_outstanding"] == 100
-    assert row["outstanding_value_cents"] == 10000
-    assert row["oldest_due"] == "2026-03-10"
-    assert row["max_days_late"] == 21
+    (outsourcing_reports_row,) = overdue["rows"]
+    assert outsourcing_reports_row["vendor"] == "BadCo"
+    assert outsourcing_reports_row["overdue_orders"] == 1
+    assert outsourcing_reports_row["overdue_outstanding"] == 100
+    assert outsourcing_reports_row["outstanding_value_cents"] == 10000
+    assert outsourcing_reports_row["oldest_due"] == "2026-03-10"
+    assert outsourcing_reports_row["max_days_late"] == 21
     rates = factory.ok("report run", name="subcontract-process-rate-book", as_of="2026-03-31")
     embroidery, printing = rates["rows"]
     assert embroidery["process"] == "embroidery"
