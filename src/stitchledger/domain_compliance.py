@@ -43,12 +43,12 @@ def chemical_check(
     """Judge one lab result against the active restriction on file."""
     substance = v.require_text(substance, "substance", max_len=100)
     value = v.decimal_range(result, "result", "0", "1000000")
-    row = session.fetchone(
+    chemical_row = session.fetchone(
         "SELECT code, limit_value, applies_to FROM chemical_restrictions"
         " WHERE substance = ? AND unit = ? AND status = 'active' ORDER BY id DESC",
         (substance, unit),
     )
-    if row is None:
+    if chemical_row is None:
         return {
             "substance": substance,
             "result": str(value),
@@ -56,14 +56,14 @@ def chemical_check(
             "restriction": None,
             "verdict": "no_restriction",
         }
-    limit = row_decimal(row, "limit_value")
+    limit = row_decimal(chemical_row, "limit_value")
     return {
         "substance": substance,
         "result": str(value),
         "unit": unit,
-        "restriction": row["code"],
+        "restriction": chemical_row["code"],
         "limit": str(limit),
-        "applies_to": row["applies_to"],
+        "applies_to": chemical_row["applies_to"],
         "margin": str(v.quantize(limit - value, "0.0001")),
         "utilisation_pct": str(v.quantize(value * 100 / limit, "0.01")) if limit else "0",
         "verdict": "pass" if value <= limit else "fail",

@@ -182,8 +182,8 @@ def test_booking_cutoff_loaded_past_cutoff_is_ready(factory: Cli) -> None:
     factory.ok("shipment-booking advance", key="BK-LOAD", to_status="loaded")
     payload = factory.ok("schedule booking-cutoffs", as_of="2026-03-31")
     assert payload["verdict"] == "bookings_ready"
-    (row,) = payload["rows"]
-    assert row["status"] == "loaded"
-    assert row["days_to_cutoff"] == -4
-    assert row["packed_pct"] == "100.00"
-    assert row["state"] == "loaded"
+    (booking_cutoff_row,) = payload["rows"]
+    assert booking_cutoff_row["status"] == "loaded"
+    assert booking_cutoff_row["days_to_cutoff"] == -4
+    assert booking_cutoff_row["packed_pct"] == "100.00"
+    assert booking_cutoff_row["state"] == "loaded"

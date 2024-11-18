@@ -68,11 +68,11 @@ def test_trim_reorder_priced(factory: Cli) -> None:
     assert result["verdict"] == "reorder_needed"
     assert result["items_to_reorder"] == 1
     assert result["estimated_total_cents"] == 9000
-    row = result["rows"][0]
-    assert row["item_code"] == "LBL-1"
-    assert row["open_demand"] == 1500
-    assert row["suggested_order_qty"] == 900
-    assert row["orders_affected"] == 2
+    trim_reorder_row = result["rows"][0]
+    assert trim_reorder_row["item_code"] == "LBL-1"
+    assert trim_reorder_row["open_demand"] == 1500
+    assert trim_reorder_row["suggested_order_qty"] == 900
+    assert trim_reorder_row["orders_affected"] == 2
 
 
 def test_trim_reorder_covered(factory: Cli) -> None:

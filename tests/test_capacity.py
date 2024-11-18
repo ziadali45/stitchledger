@@ -24,10 +24,10 @@ def test_capacity_overloaded_week(factory: Cli) -> None:
     payload = factory.negative("planning capacity", from_date="2026-03-30", weeks=1)
     assert payload["verdict"] == "overloaded"
     assert payload["overloaded_weeks"] == 1
-    row = payload["rows"][0]
-    assert row["booked_minutes"] == "75000.00"
-    assert row["load_pct"] == "156.25"
-    assert sorted(row["orders"]) == ["PO-1", "PO-BIG"]
+    capacity_overloaded_row = payload["rows"][0]
+    assert capacity_overloaded_row["booked_minutes"] == "75000.00"
+    assert capacity_overloaded_row["load_pct"] == "156.25"
+    assert sorted(capacity_overloaded_row["orders"]) == ["PO-1", "PO-BIG"]
 
 
 def test_capacity_overdue_order_lands_in_first_week(factory: Cli) -> None:
