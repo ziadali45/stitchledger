@@ -87,3 +87,69 @@ def test_price_elasticity_margin_cut_loses() -> None:
     assert result["verdict"] == "cut_loses"
     elastic = run_calc("price-elasticity-margin", {**params, "elasticity": "8"})
     assert elastic["verdict"] == "cut_pays"
+
+
+def test_currency_exposure_netting_offsets_by_currency() -> None:
+    params = {
+        "receivables_cents": "500000,200000",
+        "payables_cents": "300000,250000",
+        "hedge_bp": "5000",
+    }
+    result = run_calc("currency-exposure-netting", params)
+    assert result["net_by_currency_cents"] == "200000,-50000"
+    assert result["gross_net_exposure_cents"] == 250000
+    assert result["residual_after_hedge_cents"] == 125000
+    assert result["verdict"] == "exposed"
+    covered = run_calc("currency-exposure-netting", {**params, "hedge_bp": "10000"})
+    assert covered["verdict"] == "covered"
+    mismatch = {"receivables_cents": "500000", "payables_cents": "1,2"}
+    assert_calc_refusal("currency-exposure-netting", mismatch, "length_mismatch")
+
+
+def test_lc_utilisation_cost_effective_fee() -> None:
+    params = {
+        "lc_value_cents": "1000000",
+        "utilised_cents": "600000",
+        "fee_bp": "150",
+        "days": "90",
+    }
+    result = run_calc("lc-utilisation-cost", params)
+    assert str(result["utilisation_pct"]) == "60.00"
+    assert result["fee_cents"] == 3750
+    assert str(result["effective_fee_bp"]) == "62.50"
+    assert result["verdict"] == "lc_underused"
+    assert_calc_refusal(
+        "lc-utilisation-cost", {**params, "utilised_cents": "1100000"}, "out_of_range"
+    )
+
+
+def test_order_book_cover_bands() -> None:
+    healthy = run_calc(
+        "order-book-cover", {"open_order_pieces": "450000", "monthly_capacity_pieces": "100000"}
+    )
+    assert str(healthy["cover_months"]) == "4.50"
+    assert healthy["gap_to_three_months"] == -150000
+    assert healthy["verdict"] == "book_healthy"
+    thin = run_calc(
+        "order-book-cover", {"open_order_pieces": "100000", "monthly_capacity_pieces": "100000"}
+    )
+    assert thin["verdict"] == "book_thin"
+    overfull = run_calc(
+        "order-book-cover", {"open_order_pieces": "900000", "monthly_capacity_pieces": "100000"}
+    )
+    assert overfull["verdict"] == "book_overfull"
+
+
+def test_fabric_commitment_ratio_uncovered_share() -> None:
+    params = {
+        "committed_fabric_cents": "400000",
+        "open_order_value_cents": "1000000",
+        "deposit_bp": "2000",
+    }
+    result = run_calc("fabric-commitment-ratio", params)
+    assert str(result["commitment_pct_of_order_value"]) == "40.00"
+    assert result["deposit_cash_cents"] == 200000
+    assert result["uncovered_commitment_cents"] == 200000
+    assert result["verdict"] == "commitment_covered"
+    exposed = run_calc("fabric-commitment-ratio", {**params, "deposit_bp": "0"})
+    assert exposed["verdict"] == "commitment_exposed"
