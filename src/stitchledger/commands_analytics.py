@@ -32,14 +32,10 @@ from stitchledger.domain_quality_analytics import (
     rework_economics_board,
 )
 from stitchledger.domain_quality_boards import (
-    bundle_ageing_board,
     defect_severity_mix,
     final_audit_readiness,
     inspector_workload_board,
     rework_ageing_cost,
-    sample_ageing_board,
-    shade_lot_fragmentation,
-    trim_cover_days,
 )
 from stitchledger.domain_rework import defect_profile, first_pass, rework_summary
 from stitchledger.domain_risk_boards import (
@@ -49,6 +45,12 @@ from stitchledger.domain_risk_boards import (
     order_risk_scoreboard,
 )
 from stitchledger.domain_route import finishing_rework, finishing_route
+from stitchledger.domain_stock_boards import (
+    bundle_ageing_board,
+    sample_ageing_board,
+    shade_lot_fragmentation,
+    trim_cover_days,
+)
 from stitchledger.domain_supplier import supplier_board, supplier_scorecard
 from stitchledger.domain_switching import buyer_switching, rectifying_plan, switching_board
 from stitchledger.domain_techpack import tech_pack_check
