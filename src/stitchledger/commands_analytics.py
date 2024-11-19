@@ -31,6 +31,16 @@ from stitchledger.domain_quality_analytics import (
     inspector_calibration_board,
     rework_economics_board,
 )
+from stitchledger.domain_quality_boards import (
+    bundle_ageing_board,
+    defect_severity_mix,
+    final_audit_readiness,
+    inspector_workload_board,
+    rework_ageing_cost,
+    sample_ageing_board,
+    shade_lot_fragmentation,
+    trim_cover_days,
+)
 from stitchledger.domain_rework import defect_profile, first_pass, rework_summary
 from stitchledger.domain_risk_boards import (
     defect_cusum_board,
@@ -188,4 +198,30 @@ def analytics_commands() -> list[Command]:
         row(
             query, "planning tna-float", tna_float_board, negative=("float_negative", "float_tight")
         ),
+        row(
+            quality,
+            "quality inspector-workload",
+            inspector_workload_board,
+            negative=("inspector_concentrated",),
+        ),
+        row(quality, "quality severity-mix", defect_severity_mix, negative=("critical_present",)),
+        row(quality, "quality rework-ageing-cost", rework_ageing_cost, negative=("rework_aged",)),
+        row(
+            quality, "quality audit-readiness", final_audit_readiness, negative=("audit_not_ready",)
+        ),
+        row(
+            query,
+            "fabric shade-fragmentation",
+            shade_lot_fragmentation,
+            negative=("shade_fragmented",),
+        ),
+        row(query, "fabric trim-cover", trim_cover_days, negative=("trim_cover_low",)),
+        row(
+            production,
+            "planning bundle-ageing",
+            bundle_ageing_board,
+            negative=("bundles_aged",),
+            mutation=False,
+        ),
+        row(query, "planning sample-ageing", sample_ageing_board, negative=("samples_overdue",)),
     ]
