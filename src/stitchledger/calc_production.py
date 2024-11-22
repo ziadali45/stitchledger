@@ -6,6 +6,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.calc_cutting import CUTTING_CALCS
+from stitchledger.calc_material_models import MATERIAL_MODEL_CALCS
 from stitchledger.calc_people import PEOPLE_CALCS
 from stitchledger.calc_people_models import PEOPLE_MODEL_CALCS
 from stitchledger.calc_reliability import RELIABILITY_CALCS
@@ -289,5 +290,10 @@ def operator_share(values: Values) -> dict[str, object]:
 
 
 PRODUCTION_CALCS: tuple[Calc, ...] = (
-    C.calcs + CUTTING_CALCS + PEOPLE_CALCS + PEOPLE_MODEL_CALCS + RELIABILITY_CALCS
+    C.calcs
+    + CUTTING_CALCS
+    + MATERIAL_MODEL_CALCS
+    + PEOPLE_CALCS
+    + PEOPLE_MODEL_CALCS
+    + RELIABILITY_CALCS
 )
