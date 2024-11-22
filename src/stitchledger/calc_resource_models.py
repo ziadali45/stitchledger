@@ -157,4 +157,152 @@ def generator_fuel_autonomy(values: Values) -> dict[str, object]:
     }
 
 
+@C(
+    "area_m2 envelope_w_per_m2=45 occupants:i machine_kw lighting_kw=0 "
+    "solar_gain_kw=0 installed_tons margin_bp:bp=1000"
+)
+def hvac_heat_load(values: Values) -> dict[str, object]:
+    """Cooling load from envelope, people, machines, lights and sun.
+
+    Sewing halls gain heat from motors and occupants as much as from
+    the roof; sizing on floor area alone undersizes the plant. Each
+    gain is stated separately, a design margin is added once, and
+    installed tons are compared with the margined requirement.
+    """
+    area = positive(values, "area_m2")
+    envelope_kw = area * d(values, "envelope_w_per_m2") / 1000
+    occupant_kw = Decimal(positive_int(values, "occupants")) * Decimal("0.075")
+    internal_kw = d(values, "machine_kw") + d(values, "lighting_kw")
+    solar_kw = d(values, "solar_gain_kw")
+    sensible_kw = envelope_kw + occupant_kw + internal_kw + solar_kw
+    required_kw = sensible_kw * (1 + bp_frac(values, "margin_bp"))
+    required_tons = required_kw / Decimal("3.517")
+    installed_tons = positive(values, "installed_tons")
+    return {
+        "envelope_kw": v.quantize(envelope_kw),
+        "occupant_kw": v.quantize(occupant_kw),
+        "internal_kw": v.quantize(internal_kw),
+        "sensible_load_kw": v.quantize(sensible_kw),
+        "required_kw": v.quantize(required_kw),
+        "required_tons": v.quantize(required_tons),
+        "installed_tons": v.quantize(installed_tons),
+        "headroom_tons": v.quantize(installed_tons - required_tons),
+        "indicative_airflow_cfm": ceil(required_tons * 400),
+        "verdict": "cooling_short" if installed_tons < required_tons else "cooling_adequate",
+    }
+
+
+@C(
+    "capacity_kwp sun_hours_per_day derate_bp:bp self_consumption_bp:bp "
+    "tariff_cents_per_kwh export_tariff_cents_per_kwh=0 install_cost_cents:i"
+)
+def solar_rooftop_yield(values: Values) -> dict[str, object]:
+    """Rooftop solar yield and value split by self-consumption.
+
+    A kilowatt-hour used behind the meter avoids the retail tariff
+    while an exported one earns the export rate, so the same array
+    pays back at different speeds depending on daytime load match.
+    Derating covers temperature, soiling and inverter losses once.
+    """
+    capacity = positive(values, "capacity_kwp")
+    sun_hours = positive(values, "sun_hours_per_day")
+    if sun_hours > 24:
+        raise unusable("out_of_range", "sun_hours_per_day cannot exceed 24")
+    derate = bp_frac(values, "derate_bp")
+    self_share = bp_frac(values, "self_consumption_bp")
+    daily_kwh = capacity * sun_hours * (1 - derate)
+    annual_kwh = daily_kwh * 365
+    annual_value = annual_kwh * (
+        self_share * d(values, "tariff_cents_per_kwh")
+        + (1 - self_share) * d(values, "export_tariff_cents_per_kwh")
+    )
+    if annual_value <= 0:
+        raise unusable("out_of_range", "tariffs must price the generated energy")
+    install_cost = Decimal(positive_int(values, "install_cost_cents"))
+    payback_years = install_cost / annual_value
+    return {
+        "daily_kwh": v.quantize(daily_kwh),
+        "annual_kwh": v.quantize(annual_kwh),
+        "self_consumed_kwh": v.quantize(annual_kwh * self_share),
+        "exported_kwh": v.quantize(annual_kwh * (1 - self_share)),
+        "annual_value_cents": ceil(annual_value),
+        "payback_years": v.quantize(payback_years),
+        "verdict": "solar_pays" if payback_years <= 6 else "solar_slow",
+    }
+
+
+@C(
+    "fixtures:i old_watts new_watts hours_per_day days_per_year:i "
+    "tariff_cents_per_kwh fixture_cost_cents:i occupancy_saving_bp:bp=0"
+)
+def lighting_energy_audit(values: Values) -> dict[str, object]:
+    """Lighting retrofit savings from wattage, hours and occupancy control.
+
+    LED savings are often quoted at full burning hours; occupancy
+    control cuts the new installation's hours further, so both
+    effects are separated and the retrofit cost is charged against
+    the combined, honestly stated saving.
+    """
+    fixtures = positive_int(values, "fixtures")
+    old_watts = positive(values, "old_watts")
+    new_watts = positive(values, "new_watts")
+    if new_watts >= old_watts:
+        raise unusable("out_of_range", "new_watts must be below old_watts for a retrofit")
+    hours = positive(values, "hours_per_day")
+    if hours > 24:
+        raise unusable("out_of_range", "hours_per_day cannot exceed 24")
+    days = positive_int(values, "days_per_year")
+    if days > 366:
+        raise unusable("out_of_range", "days_per_year cannot exceed 366")
+    occupancy_saving = bp_frac(values, "occupancy_saving_bp")
+    old_kwh = Decimal(fixtures) * old_watts * hours * days / 1000
+    new_kwh = Decimal(fixtures) * new_watts * hours * (1 - occupancy_saving) * days / 1000
+    saved_kwh = old_kwh - new_kwh
+    annual_saving = saved_kwh * d(values, "tariff_cents_per_kwh")
+    if annual_saving <= 0:
+        raise unusable("out_of_range", "tariff_cents_per_kwh must price the saved energy")
+    retrofit_cost = Decimal(fixtures * positive_int(values, "fixture_cost_cents"))
+    payback_years = retrofit_cost / annual_saving
+    return {
+        "old_kwh_per_year": v.quantize(old_kwh),
+        "new_kwh_per_year": v.quantize(new_kwh),
+        "saved_kwh_per_year": v.quantize(saved_kwh),
+        "saved_pct": pct(saved_kwh, old_kwh),
+        "annual_saving_cents": ceil(annual_saving),
+        "retrofit_cost_cents": ceil(retrofit_cost),
+        "payback_years": v.quantize(payback_years),
+        "verdict": "lighting_pays" if payback_years <= 3 else "lighting_slow",
+    }
+
+
+@C("flow_m3_per_hour head_m pump_efficiency_bp:bp hours:i tariff_cents_per_kwh")
+def water_pumping_energy(values: Values) -> dict[str, object]:
+    """Pumping energy from flow, head and wire-to-water efficiency.
+
+    Hydraulic power is density times gravity times flow times head;
+    dividing by pump efficiency gives electrical draw. Specific
+    energy per cubic metre lets a dyehouse compare borehole, reuse
+    and municipal supply on one number.
+    """
+    flow = positive(values, "flow_m3_per_hour")
+    head = positive(values, "head_m")
+    efficiency = bp_frac(values, "pump_efficiency_bp")
+    if efficiency <= 0:
+        raise unusable("out_of_range", "pump_efficiency_bp must be positive")
+    hours = positive_int(values, "hours")
+    hydraulic_kw = Decimal("9.81") * (flow / 3600) * head
+    electrical_kw = hydraulic_kw / efficiency
+    energy_kwh = electrical_kw * hours
+    volume_m3 = flow * hours
+    return {
+        "hydraulic_kw": v.quantize(hydraulic_kw, "0.0001"),
+        "electrical_kw": v.quantize(electrical_kw, "0.0001"),
+        "volume_m3": v.quantize(volume_m3),
+        "energy_kwh": v.quantize(energy_kwh),
+        "specific_energy_kwh_per_m3": v.quantize(energy_kwh / volume_m3, "0.0001"),
+        "energy_cost_cents": ceil(energy_kwh * d(values, "tariff_cents_per_kwh")),
+        "verdict": "pumping_efficient" if efficiency >= Decimal("0.65") else "pumping_wasteful",
+    }
+
+
 RESOURCE_MODEL_CALCS: tuple[Calc, ...] = C.calcs
