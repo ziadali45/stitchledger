@@ -163,4 +163,136 @@ def wash_recipe_costing(values: Values) -> dict[str, object]:
     }
 
 
+@C(
+    "stitches_per_garment:i heads:i rpm garments:i efficiency_bp:bp "
+    "thread_m_per_1000_stitches thread_price_cents_per_km machine_rate_cents_per_hour:i"
+)
+def embroidery_stitch_costing(values: Values) -> dict[str, object]:
+    """Embroidery time and thread cost from stitch count and head count.
+
+    Multi-head machines sew a batch per cycle, so garment count
+    rounds up to whole batches; the last part-filled batch still
+    occupies the machine. Thread use scales with total stitches,
+    while machine cost scales with batch time at stated efficiency.
+    """
+    stitches = positive_int(values, "stitches_per_garment")
+    heads = positive_int(values, "heads")
+    rpm = positive(values, "rpm")
+    garments = positive_int(values, "garments")
+    efficiency = bp_frac(values, "efficiency_bp")
+    if efficiency <= 0:
+        raise unusable("out_of_range", "efficiency_bp must be positive")
+    batches = ceil(Decimal(garments) / heads)
+    minutes_per_batch = Decimal(stitches) / (rpm * efficiency)
+    machine_hours = Decimal(batches) * minutes_per_batch / 60
+    thread_metres = Decimal(stitches * garments) * d(values, "thread_m_per_1000_stitches") / 1000
+    thread_cost = thread_metres / 1000 * d(values, "thread_price_cents_per_km")
+    machine_cost = machine_hours * positive_int(values, "machine_rate_cents_per_hour")
+    total_cost = thread_cost + machine_cost
+    return {
+        "batches": batches,
+        "minutes_per_batch": v.quantize(minutes_per_batch),
+        "machine_hours": v.quantize(machine_hours, "0.0001"),
+        "thread_metres": v.quantize(thread_metres),
+        "thread_cost_cents": ceil(thread_cost),
+        "machine_cost_cents": ceil(machine_cost),
+        "total_cost_cents": ceil(total_cost),
+        "cost_per_garment_cents": v.quantize(total_cost / garments, "0.0001"),
+        "verdict": "embroidery_costed",
+    }
+
+
+@C("initial_conc_g_per_litre final_conc_g_per_litre liquor_litres fabric_kg salt_g_per_litre=0")
+def dye_bath_exhaustion(values: Values) -> dict[str, object]:
+    """Dye exhaustion, uptake and residual dye left in the bath.
+
+    Exhaustion compares bath concentration before and after dyeing;
+    uptake restates the same dye mass per kilogram of fabric, and
+    residual dye is the effluent load the treatment plant inherits.
+    Salt is priced in mass because it leaves with the bath too.
+    """
+    initial = positive(values, "initial_conc_g_per_litre")
+    final = d(values, "final_conc_g_per_litre")
+    if final > initial:
+        raise unusable("out_of_range", "final concentration cannot exceed initial")
+    liquor = positive(values, "liquor_litres")
+    fabric = positive(values, "fabric_kg")
+    exhausted_g = (initial - final) * liquor
+    exhaustion = (initial - final) / initial
+    return {
+        "exhaustion_pct": pct(initial - final, initial),
+        "dye_uptake_g_per_kg": v.quantize(exhausted_g / fabric, "0.0001"),
+        "residual_dye_kg": v.quantize(final * liquor / 1000, "0.0001"),
+        "liquor_ratio_litres_per_kg": v.quantize(liquor / fabric, "0.0001"),
+        "salt_kg": v.quantize(d(values, "salt_g_per_litre") * liquor / 1000, "0.0001"),
+        "verdict": "exhaustion_good" if exhaustion >= Decimal("0.8") else "exhaustion_poor",
+    }
+
+
+@C("target_gsm actual_gsm area_m2 price_cents_per_kg:i garments:i")
+def fabric_gsm_variance_cost(values: Values) -> dict[str, object]:
+    """Cost of fabric delivered heavier or lighter than specified GSM.
+
+    Fabric bought by weight but consumed by area: every gram per
+    square metre above target is paid for and sewn into garments
+    that were costed lighter. Variance is signed, so underweight
+    fabric reports a saving beside its quality risk.
+    """
+    target = positive(values, "target_gsm")
+    actual = positive(values, "actual_gsm")
+    area = positive(values, "area_m2")
+    price = Decimal(positive_int(values, "price_cents_per_kg"))
+    garments = positive_int(values, "garments")
+    target_kg = target * area / 1000
+    actual_kg = actual * area / 1000
+    variance_kg = actual_kg - target_kg
+    variance_cost = variance_kg * price
+    variance_pct = (actual - target) * 100 / target
+    return {
+        "target_kg": v.quantize(target_kg, "0.0001"),
+        "actual_kg": v.quantize(actual_kg, "0.0001"),
+        "variance_kg": v.quantize(variance_kg, "0.0001"),
+        "variance_pct": v.quantize(variance_pct),
+        "variance_cost_cents": ceil(variance_cost),
+        "cost_per_garment_cents": v.quantize(variance_cost / garments, "0.0001"),
+        "verdict": "gsm_heavy"
+        if variance_pct > 3
+        else "gsm_light"
+        if variance_pct < -3
+        else "gsm_within_tolerance",
+    }
+
+
+@C("required_area_m2 roll_width_m roll_length_m shrinkage_bp:bp=0 defect_bp:bp=0 pieces:i")
+def interlining_fusing_yield(values: Values) -> dict[str, object]:
+    """Interlining rolls to buy after shrinkage and defect allowances.
+
+    Fusing shrinkage and inspection defects consume area before a
+    single collar is cut, so the net pattern area grosses up by
+    both allowances before rounding to whole rolls. Surplus area
+    is stated against the grossed requirement, not the net.
+    """
+    required = positive(values, "required_area_m2")
+    roll_area = positive(values, "roll_width_m") * positive(values, "roll_length_m")
+    shrinkage = bp_frac(values, "shrinkage_bp")
+    defect = bp_frac(values, "defect_bp")
+    if shrinkage >= 1 or defect >= 1:
+        raise unusable("out_of_range", "shrinkage_bp and defect_bp must be below 10000")
+    pieces = positive_int(values, "pieces")
+    gross_required = required / ((1 - shrinkage) * (1 - defect))
+    rolls = ceil(gross_required / roll_area)
+    purchased = Decimal(rolls) * roll_area
+    return {
+        "net_area_m2": v.quantize(required, "0.0001"),
+        "gross_required_m2": v.quantize(gross_required, "0.0001"),
+        "roll_area_m2": v.quantize(roll_area, "0.0001"),
+        "rolls": rolls,
+        "purchased_area_m2": v.quantize(purchased, "0.0001"),
+        "surplus_area_m2": v.quantize(purchased - gross_required, "0.0001"),
+        "area_utilisation_pct": pct(gross_required, purchased),
+        "net_area_per_piece_m2": v.quantize(required / pieces, "0.0001"),
+        "verdict": "rolls_planned",
+    }
+
+
 MATERIAL_MODEL_CALCS: tuple[Calc, ...] = C.calcs
