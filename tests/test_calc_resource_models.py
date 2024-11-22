@@ -84,3 +84,92 @@ def test_generator_fuel_autonomy_part_load_burn() -> None:
     adequate = run_calc("generator-fuel-autonomy", {**params, "tank_litres": "1500"})
     assert adequate["verdict"] == "fuel_adequate"
     assert adequate["shortfall_litres"] == 0
+
+
+def test_hvac_heat_load_gain_breakdown() -> None:
+    params = {
+        "area_m2": "2000",
+        "occupants": "200",
+        "machine_kw": "80",
+        "lighting_kw": "20",
+        "solar_gain_kw": "30",
+        "installed_tons": "80",
+    }
+    result = run_calc("hvac-heat-load", params)
+    assert str(result["envelope_kw"]) == "90.00"
+    assert str(result["occupant_kw"]) == "15.00"
+    assert str(result["internal_kw"]) == "100.00"
+    assert str(result["sensible_load_kw"]) == "235.00"
+    assert str(result["required_kw"]) == "258.50"
+    assert str(result["required_tons"]) == "73.50"
+    assert str(result["headroom_tons"]) == "6.50"
+    assert result["indicative_airflow_cfm"] == 29401
+    assert result["verdict"] == "cooling_adequate"
+    short = run_calc("hvac-heat-load", {**params, "installed_tons": "70"})
+    assert short["verdict"] == "cooling_short"
+
+
+def test_solar_rooftop_yield_self_consumption_value() -> None:
+    params = {
+        "capacity_kwp": "500",
+        "sun_hours_per_day": "5.5",
+        "derate_bp": "1500",
+        "self_consumption_bp": "8000",
+        "tariff_cents_per_kwh": "12",
+        "export_tariff_cents_per_kwh": "4",
+        "install_cost_cents": "45000000",
+    }
+    result = run_calc("solar-rooftop-yield", params)
+    assert str(result["daily_kwh"]) == "2337.50"
+    assert str(result["annual_kwh"]) == "853187.50"
+    assert str(result["self_consumed_kwh"]) == "682550.00"
+    assert str(result["exported_kwh"]) == "170637.50"
+    assert result["annual_value_cents"] == 8873150
+    assert str(result["payback_years"]) == "5.07"
+    assert result["verdict"] == "solar_pays"
+    assert_calc_refusal(
+        "solar-rooftop-yield", {**params, "sun_hours_per_day": "25"}, "out_of_range"
+    )
+
+
+def test_lighting_energy_audit_occupancy_saving() -> None:
+    params = {
+        "fixtures": "400",
+        "old_watts": "58",
+        "new_watts": "24",
+        "hours_per_day": "16",
+        "days_per_year": "300",
+        "tariff_cents_per_kwh": "12",
+        "fixture_cost_cents": "4500",
+        "occupancy_saving_bp": "1000",
+    }
+    result = run_calc("lighting-energy-audit", params)
+    assert str(result["old_kwh_per_year"]) == "111360.00"
+    assert str(result["new_kwh_per_year"]) == "41472.00"
+    assert str(result["saved_kwh_per_year"]) == "69888.00"
+    assert str(result["saved_pct"]) == "62.76"
+    assert result["annual_saving_cents"] == 838656
+    assert result["retrofit_cost_cents"] == 1800000
+    assert str(result["payback_years"]) == "2.15"
+    assert result["verdict"] == "lighting_pays"
+    assert_calc_refusal("lighting-energy-audit", {**params, "new_watts": "58"}, "out_of_range")
+
+
+def test_water_pumping_energy_specific_energy() -> None:
+    params = {
+        "flow_m3_per_hour": "120",
+        "head_m": "35",
+        "pump_efficiency_bp": "7000",
+        "hours": "720",
+        "tariff_cents_per_kwh": "12",
+    }
+    result = run_calc("water-pumping-energy", params)
+    assert str(result["hydraulic_kw"]) == "11.4450"
+    assert str(result["electrical_kw"]) == "16.3500"
+    assert str(result["volume_m3"]) == "86400.00"
+    assert str(result["energy_kwh"]) == "11772.00"
+    assert str(result["specific_energy_kwh_per_m3"]) == "0.1362"
+    assert result["energy_cost_cents"] == 141264
+    assert result["verdict"] == "pumping_efficient"
+    wasteful = run_calc("water-pumping-energy", {**params, "pump_efficiency_bp": "5000"})
+    assert wasteful["verdict"] == "pumping_wasteful"
