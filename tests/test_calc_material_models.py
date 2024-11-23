@@ -82,3 +82,89 @@ def test_wash_recipe_costing_dose_to_per_garment() -> None:
     assert str(result["dearest_cost_share_pct"]) == "50.00"
     mismatch = {**params, "prices_cents_per_kg": "300,800"}
     assert_calc_refusal("wash-recipe-costing", mismatch, "length_mismatch")
+
+
+def test_embroidery_stitch_costing_batches_and_thread() -> None:
+    params = {
+        "stitches_per_garment": "12000",
+        "heads": "12",
+        "rpm": "800",
+        "garments": "1000",
+        "efficiency_bp": "8500",
+        "thread_m_per_1000_stitches": "7",
+        "thread_price_cents_per_km": "2500",
+        "machine_rate_cents_per_hour": "1800",
+    }
+    result = run_calc("embroidery-stitch-costing", params)
+    assert result["batches"] == 84
+    assert str(result["minutes_per_batch"]) == "17.65"
+    assert str(result["machine_hours"]) == "24.7059"
+    assert str(result["thread_metres"]) == "84000.00"
+    assert result["thread_cost_cents"] == 210000
+    assert result["machine_cost_cents"] == 44471
+    assert result["total_cost_cents"] == 254471
+    assert str(result["cost_per_garment_cents"]) == "254.4706"
+
+
+def test_dye_bath_exhaustion_uptake_and_residual() -> None:
+    params = {
+        "initial_conc_g_per_litre": "4",
+        "final_conc_g_per_litre": "0.6",
+        "liquor_litres": "800",
+        "fabric_kg": "100",
+        "salt_g_per_litre": "40",
+    }
+    result = run_calc("dye-bath-exhaustion", params)
+    assert str(result["exhaustion_pct"]) == "85.00"
+    assert str(result["dye_uptake_g_per_kg"]) == "27.2000"
+    assert str(result["residual_dye_kg"]) == "0.4800"
+    assert str(result["liquor_ratio_litres_per_kg"]) == "8.0000"
+    assert str(result["salt_kg"]) == "32.0000"
+    assert result["verdict"] == "exhaustion_good"
+    poor = run_calc("dye-bath-exhaustion", {**params, "final_conc_g_per_litre": "1.6"})
+    assert poor["verdict"] == "exhaustion_poor"
+    assert_calc_refusal(
+        "dye-bath-exhaustion", {**params, "final_conc_g_per_litre": "4.5"}, "out_of_range"
+    )
+
+
+def test_fabric_gsm_variance_cost_signed() -> None:
+    params = {
+        "target_gsm": "180",
+        "actual_gsm": "189",
+        "area_m2": "12000",
+        "price_cents_per_kg": "450",
+        "garments": "10000",
+    }
+    result = run_calc("fabric-gsm-variance-cost", params)
+    assert str(result["target_kg"]) == "2160.0000"
+    assert str(result["actual_kg"]) == "2268.0000"
+    assert str(result["variance_kg"]) == "108.0000"
+    assert str(result["variance_pct"]) == "5.00"
+    assert result["variance_cost_cents"] == 48600
+    assert str(result["cost_per_garment_cents"]) == "4.8600"
+    assert result["verdict"] == "gsm_heavy"
+    light = run_calc("fabric-gsm-variance-cost", {**params, "actual_gsm": "171"})
+    assert light["verdict"] == "gsm_light"
+    assert light["variance_cost_cents"] == -48600
+    within = run_calc("fabric-gsm-variance-cost", {**params, "actual_gsm": "183"})
+    assert within["verdict"] == "gsm_within_tolerance"
+
+
+def test_interlining_fusing_yield_grosses_up_area() -> None:
+    params = {
+        "required_area_m2": "500",
+        "roll_width_m": "1.5",
+        "roll_length_m": "100",
+        "shrinkage_bp": "300",
+        "defect_bp": "200",
+        "pieces": "10000",
+    }
+    result = run_calc("interlining-fusing-yield", params)
+    assert str(result["gross_required_m2"]) == "525.9836"
+    assert str(result["roll_area_m2"]) == "150.0000"
+    assert result["rolls"] == 4
+    assert str(result["purchased_area_m2"]) == "600.0000"
+    assert str(result["surplus_area_m2"]) == "74.0164"
+    assert str(result["area_utilisation_pct"]) == "87.66"
+    assert str(result["net_area_per_piece_m2"]) == "0.0500"
