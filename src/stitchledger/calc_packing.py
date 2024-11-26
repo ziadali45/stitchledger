@@ -83,16 +83,19 @@ def pack_sizes(sizes: dict[str, int], ratio: dict[str, int], pieces_per_carton: 
                 solid[size] = cartons
                 if left % pieces_per_carton:
                     part += 1
-        total = ratio_cartons + sum(solid.values())
+        pack_sizes_total = ratio_cartons + sum(solid.values())
         candidate = PackingPlan(
             ratio_cartons=ratio_cartons,
             solid_cartons=solid,
-            total_cartons=total,
+            total_cartons=pack_sizes_total,
             solid_only_cartons=solid_only,
             part_cartons=part,
             pieces=sum(sizes.values()),
         )
-        if best is None or (total, -ratio_cartons) < (best.total_cartons, -best.ratio_cartons):
+        if best is None or (pack_sizes_total, -ratio_cartons) < (
+            best.total_cartons,
+            -best.ratio_cartons,
+        ):
             best = candidate
     if best is None:  # max_ratio >= 0 always yields the solid-only plan
         raise unusable("no_plan", "no packing plan exists")
@@ -170,8 +173,8 @@ def freight_mode_split(values: Values) -> dict[str, object]:
     pieces = positive_int(values, "pieces")
     air = Decimal(i(values, "air_cents_per_piece"))
     sea = Decimal(i(values, "sea_cents_per_piece"))
-    share = Decimal(i(values, "air_share_bp")) / 10000
-    air_pieces = ceil(Decimal(pieces) * share)
+    freight_mode_share = Decimal(i(values, "air_share_bp")) / 10000
+    air_pieces = ceil(Decimal(pieces) * freight_mode_share)
     sea_pieces = pieces - air_pieces
     blended = Decimal(air_pieces) * air + Decimal(sea_pieces) * sea
     all_air = Decimal(pieces) * air

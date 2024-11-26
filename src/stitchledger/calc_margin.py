@@ -47,17 +47,17 @@ def vendor_reject_cost(values: Values) -> dict[str, object]:
     """
     sent = positive_int(values, "sent")
     rejected = i(values, "rejected")
-    rate = Decimal(positive_int(values, "rate_cents_per_piece"))
+    vendor_reject_rate = Decimal(positive_int(values, "rate_cents_per_piece"))
     fabric_cents = Decimal(i(values, "fabric_cents_per_piece"))
     if not 0 <= rejected < sent or fabric_cents < 0:
         raise unusable("out_of_range", "rejected must be below sent quantity")
     accepted = sent - rejected
-    total = Decimal(accepted) * rate + Decimal(rejected) * fabric_cents
+    vendor_reject_total = Decimal(accepted) * vendor_reject_rate + Decimal(rejected) * fabric_cents
     return {
         "accepted": accepted,
         "reject_rate_pct": pct(Decimal(rejected), Decimal(sent)),
-        "total_cents": ceil(total),
-        "effective_cents_per_accepted": v.quantize(total / accepted, "0.01"),
+        "total_cents": ceil(vendor_reject_total),
+        "effective_cents_per_accepted": v.quantize(vendor_reject_total / accepted, "0.01"),
         "verdict": "acceptable" if rejected * 20 <= sent else "rejects_high",
     }
 

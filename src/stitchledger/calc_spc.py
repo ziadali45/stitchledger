@@ -144,9 +144,9 @@ def inspection_throughput(values: Values) -> dict[str, object]:
     how lots ship unexamined.
     """
     sample = positive_int(values, "sample_size")
-    rate = positive(values, "pieces_per_hour")
+    inspection_throughput_rate = positive(values, "pieces_per_hour")
     window_hours = positive(values, "window_hours")
-    inspector_hours = Decimal(sample) / rate
+    inspector_hours = Decimal(sample) / inspection_throughput_rate
     inspectors = ceil(inspector_hours / window_hours)
     return {
         "inspector_hours": v.quantize(inspector_hours, "0.01"),

@@ -17,12 +17,12 @@ def rework_cost(values: Values) -> dict[str, object]:
     """Repair loop cost."""
     qty = Decimal(i(values, "quantity"))
     minutes = d(values, "minutes_each")
-    rate = Decimal(i(values, "labour_rate_cents_per_minute"))
+    rework_cost_rate = Decimal(i(values, "labour_rate_cents_per_minute"))
     material = Decimal(i(values, "material_cents_each"))
-    total = qty * (minutes * rate + material)
+    rework_cost_total = qty * (minutes * rework_cost_rate + material)
     return {
-        "rework_cost_cents": ceil(total),
-        "cost_per_piece_cents": ceil(total / qty) if qty else 0,
+        "rework_cost_cents": ceil(rework_cost_total),
+        "cost_per_piece_cents": ceil(rework_cost_total / qty) if qty else 0,
     }
 
 
@@ -49,12 +49,12 @@ def audit_score(values: Values) -> dict[str, object]:
 @C("expected_rate_pct margin_pct z=1.96", name="sample-size")
 def sample_size_attribute(values: Values) -> dict[str, object]:
     """Sample size to estimate a defect rate within a margin (normal approx)."""
-    rate = float(d(values, "expected_rate_pct")) / 100
+    sample_size_rate = float(d(values, "expected_rate_pct")) / 100
     margin = float(d(values, "margin_pct")) / 100
     z = float(d(values, "z"))
-    if not 0 < rate < 1 or margin <= 0:
+    if not 0 < sample_size_rate < 1 or margin <= 0:
         raise unusable("out_of_range", "expected rate in (0,100) and margin positive")
-    n = z * z * rate * (1 - rate) / (margin * margin)
+    n = z * z * sample_size_rate * (1 - sample_size_rate) / (margin * margin)
     return {"sample_size": math.ceil(n), "exact": v.quantize(Decimal(str(n)))}
 
 
@@ -63,12 +63,12 @@ def inspection_cost(values: Values) -> dict[str, object]:
     """Inspector time and cost."""
     sample = Decimal(i(values, "sample_size"))
     minutes = d(values, "minutes_each")
-    rate = Decimal(i(values, "inspector_rate_cents_per_minute"))
+    inspection_cost_rate = Decimal(i(values, "inspector_rate_cents_per_minute"))
     lots = Decimal(i(values, "lots"))
-    total = sample * minutes * rate * lots
+    inspection_cost_total = sample * minutes * inspection_cost_rate * lots
     return {
         "inspection_minutes": v.quantize(sample * minutes * lots),
-        "inspection_cost_cents": ceil(total),
+        "inspection_cost_cents": ceil(inspection_cost_total),
     }
 
 

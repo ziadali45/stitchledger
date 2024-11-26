@@ -101,9 +101,9 @@ def acceptance_probability(values: Values) -> dict[str, object]:
     """Poisson approximation of lot acceptance at a true defect rate."""
     sample = i(values, "sample_size")
     accept = i(values, "accept_no")
-    rate = d(values, "defect_rate_pct") / 100
-    lam = Decimal(sample) * rate
-    prob = poisson_acceptance(sample, accept, rate)
+    acceptance_probability_rate = d(values, "defect_rate_pct") / 100
+    lam = Decimal(sample) * acceptance_probability_rate
+    prob = poisson_acceptance(sample, accept, acceptance_probability_rate)
     return {
         "lambda": v.quantize(lam, "0.0001"),
         "acceptance_probability": v.quantize(prob, "0.0001"),
@@ -115,8 +115,11 @@ def acceptance_probability(values: Values) -> dict[str, object]:
 def pareto_share(values: Values) -> dict[str, object]:
     """Top defect share of all defects."""
     top = Decimal(i(values, "top_defects"))
-    total = Decimal(positive_int(values, "total_defects"))
-    return {"top_share_pct": pct(top, total), "remaining": int(total - top)}
+    pareto_share_total = Decimal(positive_int(values, "total_defects"))
+    return {
+        "top_share_pct": pct(top, pareto_share_total),
+        "remaining": int(pareto_share_total - top),
+    }
 
 
 @C("inspected:i defective:i z=1.96")

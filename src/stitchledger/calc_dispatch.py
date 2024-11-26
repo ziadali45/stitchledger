@@ -83,7 +83,8 @@ def heijunka_mix(values: Values) -> dict[str, object]:
     pieces = positive_int(values, "daily_pieces")
     shift = positive(values, "shift_minutes")
     exact = [
-        Decimal(pieces * share) / 10000 for share in (share_a, share_b, 10000 - share_a - share_b)
+        Decimal(pieces * heijunka_mix_share) / 10000
+        for heijunka_mix_share in (share_a, share_b, 10000 - share_a - share_b)
     ]
     allocated = [int(part) for part in exact]
     for index in sorted(range(3), key=lambda k: exact[k] - allocated[k], reverse=True):

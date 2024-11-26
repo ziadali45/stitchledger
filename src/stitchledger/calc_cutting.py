@@ -37,15 +37,15 @@ def bundle_wip_days(values: Values) -> dict[str, object]:
 def overtime_cost(values: Values) -> dict[str, object]:
     """Overtime premium over base pay for a line and period."""
     hours = d(values, "overtime_hours")
-    rate = Decimal(i(values, "hourly_rate_cents"))
+    overtime_cost_rate = Decimal(i(values, "hourly_rate_cents"))
     multiplier = positive(values, "multiplier")
     operators = Decimal(i(values, "operators"))
-    total = hours * rate * multiplier * operators
-    premium = hours * rate * (multiplier - 1) * operators
+    overtime_cost_total = hours * overtime_cost_rate * multiplier * operators
+    premium = hours * overtime_cost_rate * (multiplier - 1) * operators
     return {
-        "overtime_cost_cents": ceil(total),
+        "overtime_cost_cents": ceil(overtime_cost_total),
         "premium_cents": ceil(premium),
-        "overtime_cost_usd": v.format_money(ceil(total)),
+        "overtime_cost_usd": v.format_money(ceil(overtime_cost_total)),
     }
 
 

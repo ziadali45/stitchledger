@@ -80,10 +80,10 @@ def lead_time(values: Values) -> dict[str, object]:
         )
     ]
     overlap = i(values, "overlap_days")
-    total = max(stages[0], stages[1]) + stages[2] + stages[3] + stages[4] - overlap
-    if total < 0:
+    lead_time_total = max(stages[0], stages[1]) + stages[2] + stages[3] + stages[4] - overlap
+    if lead_time_total < 0:
         raise unusable("out_of_range", "overlap exceeds the critical path")
-    return {"critical_path_days": total, "material_days": max(stages[0], stages[1])}
+    return {"critical_path_days": lead_time_total, "material_days": max(stages[0], stages[1])}
 
 
 @C("quantity:i pieces_per_carton:i carton_weight_kg=12")
@@ -134,13 +134,13 @@ def container_fill(values: Values) -> dict[str, object]:
 @C("total:i weight_a weight_b weight_c")
 def ratio_allocation(values: Values) -> dict[str, object]:
     """Split a quantity by three ratio weights, largest remainder wins."""
-    total = i(values, "total")
+    ratio_allocation_total = i(values, "total")
     weights = [d(values, name) for name in ("weight_a", "weight_b", "weight_c")]
     if sum(weights) <= 0:
         raise unusable("out_of_range", "ratio weights must sum above zero")
-    exact = [Decimal(total) * weight / sum(weights) for weight in weights]
+    exact = [Decimal(ratio_allocation_total) * weight / sum(weights) for weight in weights]
     floors = [floor(item) for item in exact]
-    remainder = total - sum(floors)
+    remainder = ratio_allocation_total - sum(floors)
     order = sorted(range(3), key=lambda idx: exact[idx] - floors[idx], reverse=True)
     for idx in order[:remainder]:
         floors[idx] += 1
@@ -186,10 +186,10 @@ def learning_curve(values: Values) -> dict[str, object]:
     """Unit time after cumulative output doubles at a learning rate."""
     first = positive(values, "first_unit_minutes")
     units = i(values, "cumulative_units")
-    rate = float(d(values, "learning_rate_pct")) / 100
-    if units <= 0 or not 0 < rate <= 1:
+    learning_curve_rate = float(d(values, "learning_rate_pct")) / 100
+    if units <= 0 or not 0 < learning_curve_rate <= 1:
         raise unusable("out_of_range", "units positive and learning rate in (0,100]")
-    exponent = math.log(rate) / math.log(2)
+    exponent = math.log(learning_curve_rate) / math.log(2)
     unit_time = float(first) * units**exponent
     return {
         "unit_minutes": v.quantize(Decimal(str(unit_time)), "0.0001"),
@@ -260,7 +260,7 @@ def slack(values: Values) -> dict[str, object]:
 )
 def size_curve_check(values: Values) -> dict[str, object]:
     """Compare an ordered size mix against the planned curve shares."""
-    total = Decimal(positive_int(values, "total_pieces"))
+    size_curve_total = Decimal(positive_int(values, "total_pieces"))
     size_curve_rows = []
     for label in ("s", "m", "l"):
         ordered = Decimal(i(values, f"ordered_{label}"))
@@ -269,25 +269,25 @@ def size_curve_check(values: Values) -> dict[str, object]:
             {
                 "size": label.upper(),
                 "ordered": int(ordered),
-                "ordered_pct": pct(ordered, total),
+                "ordered_pct": pct(ordered, size_curve_total),
                 "planned_pct": v.quantize(planned_bp * 100),
-                "variance_pieces": int(ordered - total * planned_bp),
+                "variance_pieces": int(ordered - size_curve_total * planned_bp),
             }
         )
-    return {"rows": size_curve_rows, "total_pieces": int(total)}
+    return {"rows": size_curve_rows, "total_pieces": int(size_curve_total)}
 
 
 @C("quantity:i smv_minutes working_days:i shift_minutes=480 efficiency_bp:bp=8000")
 def operators_for_date(values: Values) -> dict[str, object]:
     """Operators needed to finish a quantity in the working days left."""
-    quantity = Decimal(i(values, "quantity"))
+    operators_for_quantity = Decimal(i(values, "quantity"))
     smv = positive(values, "smv_minutes")
     days = i(values, "working_days")
     minutes = positive(values, "shift_minutes")
     efficiency = Decimal(i(values, "efficiency_bp")) / 10000
     if days <= 0 or efficiency <= 0:
         raise unusable("out_of_range", "working_days and efficiency must be positive")
-    required_minutes = quantity * smv / efficiency
+    required_minutes = operators_for_quantity * smv / efficiency
     per_operator = minutes * days
     operators = math.ceil(required_minutes / per_operator)
     return {

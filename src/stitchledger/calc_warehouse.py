@@ -98,7 +98,7 @@ def hangtag_cost(values: Values) -> dict[str, object]:
     Buyer tickets, price stickers and string pins price separately;
     the per-garment total is what belongs in the costing sheet.
     """
-    quantity = positive_int(values, "quantity")
+    hangtag_cost_quantity = positive_int(values, "quantity")
     ticket = Decimal(i(values, "ticket_cents"))
     sticker = Decimal(i(values, "sticker_cents"))
     pin = Decimal(i(values, "pin_cents"))
@@ -108,8 +108,8 @@ def hangtag_cost(values: Values) -> dict[str, object]:
     per_garment = ticket + sticker + pin + labour
     return {
         "per_garment_cents": ceil(per_garment),
-        "total_cents": ceil(per_garment * quantity),
-        "total_usd": v.format_money(ceil(per_garment * quantity)),
+        "total_cents": ceil(per_garment * hangtag_cost_quantity),
+        "total_usd": v.format_money(ceil(per_garment * hangtag_cost_quantity)),
         "verdict": "priced",
     }
 

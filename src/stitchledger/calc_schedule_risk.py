@@ -72,14 +72,14 @@ def buffer_consumption(values: Values) -> dict[str, object]:
     chart signal: the ratio projects total buffer required if the
     current burn rate continues to completion.
     """
-    total = positive(values, "total_buffer_days")
+    buffer_consumption_total = positive(values, "total_buffer_days")
     consumed = d(values, "buffer_consumed_days")
     complete = bp_frac(values, "chain_complete_bp")
-    if consumed > total:
+    if consumed > buffer_consumption_total:
         raise unusable("buffer_exhausted", "buffer_consumed_days exceeds total buffer")
-    consumption_pct = pct(consumed, total)
+    consumption_pct = pct(consumed, buffer_consumption_total)
     completion_pct = complete * 100
-    ratio = (consumed / total) / complete if complete else Decimal(0)
+    ratio = (consumed / buffer_consumption_total) / complete if complete else Decimal(0)
     projected = consumed / complete if complete else consumed
     if complete == 0:
         buffer_consumption_verdict = "chain_not_started"
@@ -93,9 +93,9 @@ def buffer_consumption(values: Values) -> dict[str, object]:
         "buffer_consumption_pct": consumption_pct,
         "chain_completion_pct": v.quantize(completion_pct),
         "consumption_ratio": v.quantize(ratio, "0.0001"),
-        "remaining_buffer_days": v.quantize(total - consumed),
+        "remaining_buffer_days": v.quantize(buffer_consumption_total - consumed),
         "projected_buffer_needed_days": v.quantize(projected),
-        "projected_overrun_days": v.quantize(max(projected - total, Decimal(0))),
+        "projected_overrun_days": v.quantize(max(projected - buffer_consumption_total, Decimal(0))),
         "verdict": buffer_consumption_verdict,
     }
 

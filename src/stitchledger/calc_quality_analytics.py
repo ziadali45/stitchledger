@@ -110,15 +110,15 @@ def defect_escape_probability(values: Values) -> dict[str, object]:
     """
     lot = positive_int(values, "lot_size")
     sample = positive_int(values, "sample_size")
-    rate = bp_frac(values, "defect_bp")
+    defect_escape_rate = bp_frac(values, "defect_bp")
     accept = i(values, "accept_no")
     if sample > lot:
         raise unusable("bad_sample", "sample_size cannot exceed lot_size")
     if accept >= sample:
         raise unusable("bad_accept", "accept_no must be below sample_size")
-    acceptance = poisson_acceptance(sample, accept, rate)
+    acceptance = poisson_acceptance(sample, accept, defect_escape_rate)
     unsampled = lot - sample
-    expected_escaped = Decimal(unsampled) * rate * acceptance
+    expected_escaped = Decimal(unsampled) * defect_escape_rate * acceptance
     if expected_escaped >= 10:
         defect_escape_verdict = "high_escape_risk"
     elif expected_escaped >= 1:
@@ -126,10 +126,10 @@ def defect_escape_probability(values: Values) -> dict[str, object]:
     else:
         defect_escape_verdict = "contained"
     return {
-        "lambda": v.quantize(Decimal(sample) * rate, "0.0001"),
+        "lambda": v.quantize(Decimal(sample) * defect_escape_rate, "0.0001"),
         "acceptance_probability_pct": v.quantize(acceptance * 100),
         "unsampled_pieces": unsampled,
-        "expected_defects_in_lot": v.quantize(Decimal(lot) * rate),
+        "expected_defects_in_lot": v.quantize(Decimal(lot) * defect_escape_rate),
         "expected_escaped_defects": v.quantize(expected_escaped),
         "verdict": defect_escape_verdict,
     }
@@ -207,11 +207,11 @@ def quality_cost_ratio(values: Values) -> dict[str, object]:
     revenue = positive_int(values, "revenue_cents")
     conformance = prevention + appraisal
     failure = internal + external
-    total = conformance + failure
-    if total == 0:
+    quality_cost_total = conformance + failure
+    if quality_cost_total == 0:
         raise unusable("no_quality_cost", "at least one quality cost must be stated")
-    failure_share = pct(Decimal(failure), Decimal(total))
-    prevention_share = pct(Decimal(prevention), Decimal(total))
+    failure_share = pct(Decimal(failure), Decimal(quality_cost_total))
+    prevention_share = pct(Decimal(prevention), Decimal(quality_cost_total))
     if failure_share > 50:
         quality_cost_verdict = "failure_dominated"
     elif prevention_share < 10:
@@ -221,11 +221,11 @@ def quality_cost_ratio(values: Values) -> dict[str, object]:
     return {
         "conformance_cents": conformance,
         "failure_cents": failure,
-        "total_quality_cost_cents": total,
+        "total_quality_cost_cents": quality_cost_total,
         "failure_share_pct": failure_share,
         "prevention_share_pct": prevention_share,
-        "appraisal_share_pct": pct(Decimal(appraisal), Decimal(total)),
-        "total_pct_of_revenue": pct(Decimal(total), Decimal(revenue)),
+        "appraisal_share_pct": pct(Decimal(appraisal), Decimal(quality_cost_total)),
+        "total_pct_of_revenue": pct(Decimal(quality_cost_total), Decimal(revenue)),
         "verdict": quality_cost_verdict,
     }
 

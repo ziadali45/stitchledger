@@ -71,26 +71,26 @@ def discount_ladder_margin(values: Values) -> dict[str, object]:
     tiers = int_list(values, "tiers")
     discounts = int_list(values, "discounts_bp")
     paired_lengths(tiers, discounts, "tiers/discounts_bp")
-    quantity = positive_int(values, "quantity")
+    discount_ladder_quantity = positive_int(values, "quantity")
     price = Decimal(positive_int(values, "price_cents"))
     cost = Decimal(positive_int(values, "cost_cents"))
     if tiers != sorted(tiers) or any(tier <= 0 for tier in tiers):
         raise unusable("out_of_range", "tiers must be positive and ascending")
-    reached = [slot for slot, tier in enumerate(tiers) if quantity >= tier]
+    reached = [slot for slot, tier in enumerate(tiers) if discount_ladder_quantity >= tier]
     discount_bp = discounts[reached[-1]] if reached else 0
     if not 0 <= discount_bp < 10000:
         raise unusable("out_of_range", "discounts_bp entries must be inside 0..9999")
     realised = price * (1 - Decimal(discount_bp) / 10000)
     margin_each = realised - cost
-    next_tier = next((tier for tier in tiers if tier > quantity), None)
+    next_tier = next((tier for tier in tiers if tier > discount_ladder_quantity), None)
     return {
-        "quantity": quantity,
+        "quantity": discount_ladder_quantity,
         "tier_reached": tiers[reached[-1]] if reached else 0,
         "discount_bp": discount_bp,
         "realised_price_cents": v.quantize(realised),
         "margin_per_piece_cents": v.quantize(margin_each),
-        "total_margin_cents": ceil(margin_each * quantity),
-        "pieces_to_next_tier": next_tier - quantity if next_tier else 0,
+        "total_margin_cents": ceil(margin_each * discount_ladder_quantity),
+        "pieces_to_next_tier": next_tier - discount_ladder_quantity if next_tier else 0,
         "verdict": "below_cost" if margin_each < 0 else "margin_ok",
     }
 
@@ -106,18 +106,18 @@ def minimum_order_economics(values: Values) -> dict[str, object]:
     setup = Decimal(positive_int(values, "setup_cost_cents"))
     price = Decimal(positive_int(values, "price_cents"))
     variable = Decimal(positive_int(values, "variable_cost_cents"))
-    quantity = positive_int(values, "quantity")
+    minimum_order_quantity = positive_int(values, "quantity")
     margin_each = price - variable
     if margin_each <= 0:
         raise unusable("below_variable_cost", "price does not cover variable cost per piece")
     break_even = setup / margin_each
-    profit = margin_each * quantity - setup
+    profit = margin_each * minimum_order_quantity - setup
     return {
         "margin_per_piece_cents": v.quantize(margin_each),
         "break_even_pieces": ceil(break_even),
-        "setup_per_piece_cents": v.quantize(setup / quantity),
+        "setup_per_piece_cents": v.quantize(setup / minimum_order_quantity),
         "profit_at_quantity_cents": ceil(profit),
-        "verdict": "below_minimum" if quantity < break_even else "economic",
+        "verdict": "below_minimum" if minimum_order_quantity < break_even else "economic",
     }
 
 
@@ -136,14 +136,14 @@ def price_elasticity_margin(values: Values) -> dict[str, object]:
         raise unusable("out_of_range", "elasticity is stated as a positive magnitude")
     price = Decimal(positive_int(values, "price_cents"))
     cost = Decimal(positive_int(values, "cost_cents"))
-    quantity = Decimal(positive_int(values, "quantity"))
+    price_elasticity_quantity = Decimal(positive_int(values, "quantity"))
     new_price = price * (1 + change)
     if new_price <= 0:
         raise unusable("out_of_range", "price change drives price to zero or below")
-    new_quantity = quantity * (1 - elasticity * change)
+    new_quantity = price_elasticity_quantity * (1 - elasticity * change)
     if new_quantity < 0:
         raise unusable("out_of_range", "elasticity response drives quantity below zero")
-    margin_before = (price - cost) * quantity
+    margin_before = (price - cost) * price_elasticity_quantity
     margin_after = (new_price - cost) * new_quantity
     return {
         "new_price_cents": v.quantize(new_price),
