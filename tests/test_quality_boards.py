@@ -20,10 +20,12 @@ def test_inspector_workload_concentration(factory: Cli) -> None:
     _closed_inspection(factory, "INS-A", "Nadia", defects=3)
     _closed_inspection(factory, "INS-B", "Nadia", defects=1)
     _closed_inspection(factory, "INS-C", "Omar", defects=0)
-    payload = factory.negative("quality inspector-workload", as_of="2026-03-25", days=30)
-    assert payload["verdict"] == "inspector_concentrated"
-    assert payload["closed_lots"] == 3
-    top = payload["rows"][0]
+    inspector_workload_payload = factory.negative(
+        "quality inspector-workload", as_of="2026-03-25", days=30
+    )
+    assert inspector_workload_payload["verdict"] == "inspector_concentrated"
+    assert inspector_workload_payload["closed_lots"] == 3
+    top = inspector_workload_payload["rows"][0]
     assert top["inspector"] == "Nadia"
     assert top["closed_lots"] == 2
     assert top["share_pct"] == "66.67"
@@ -47,13 +49,13 @@ def test_defect_severity_mix_weighted_categories(factory: Cli) -> None:
         severity="major",
         count=10,
     )
-    payload = factory.negative("quality severity-mix", as_of="2026-03-25", days=90)
-    assert payload["verdict"] == "critical_present"
-    assert payload["critical_defects"] == 2
-    by_category = {entry["category"]: entry for entry in payload["rows"]}
+    defect_severity_payload = factory.negative("quality severity-mix", as_of="2026-03-25", days=90)
+    assert defect_severity_payload["verdict"] == "critical_present"
+    assert defect_severity_payload["critical_defects"] == 2
+    by_category = {entry["category"]: entry for entry in defect_severity_payload["rows"]}
     assert by_category["fabric"]["weighted_score"] == 20
     assert by_category["stitching"]["weighted_score"] == 30
-    assert payload["rows"][0]["category"] == "stitching"
+    assert defect_severity_payload["rows"][0]["category"] == "stitching"
 
 
 def test_rework_ageing_cost_prices_queue(factory: Cli) -> None:
@@ -74,21 +76,21 @@ def test_rework_ageing_cost_prices_queue(factory: Cli) -> None:
         quantity=30,
         opened_date="2026-03-20",
     )
-    payload = factory.negative(
+    rework_ageing_payload = factory.negative(
         "quality rework-ageing-cost", as_of="2026-03-25", cost_cents_per_piece=100
     )
-    assert payload["verdict"] == "rework_aged"
-    assert payload["open_pieces"] == 150
-    assert payload["pieces_over_month"] == 120
-    assert payload["total_rework_cost_cents"] == 15000
-    (entry,) = payload["rows"]
+    assert rework_ageing_payload["verdict"] == "rework_aged"
+    assert rework_ageing_payload["open_pieces"] == 150
+    assert rework_ageing_payload["pieces_over_month"] == 120
+    assert rework_ageing_payload["total_rework_cost_cents"] == 15000
+    (entry,) = rework_ageing_payload["rows"]
     assert entry["oldest_opened"] == "2026-02-01"
 
 
 def test_final_audit_readiness_uninspected_urgent_then_ready(factory: Cli) -> None:
-    payload = factory.negative("quality audit-readiness", as_of="2026-03-25")
-    assert payload["verdict"] == "audit_not_ready"
-    (entry,) = payload["rows"]
+    final_audit_payload = factory.negative("quality audit-readiness", as_of="2026-03-25")
+    assert final_audit_payload["verdict"] == "audit_not_ready"
+    (entry,) = final_audit_payload["rows"]
     assert entry["state"] == "uninspected_urgent"
     assert entry["days_to_ship"] == 7
     accept_final(factory)
@@ -99,9 +101,9 @@ def test_final_audit_readiness_uninspected_urgent_then_ready(factory: Cli) -> No
 
 def test_shade_lot_fragmentation_small_lots(factory: Cli) -> None:
     inspect_roll_ok(factory)
-    result = factory.ok("fabric shade-fragmentation", as_of="2026-03-25")
-    assert result["verdict"] == "shade_consolidated"
-    (entry,) = result["rows"]
+    shade_lot_result = factory.ok("fabric shade-fragmentation", as_of="2026-03-25")
+    assert shade_lot_result["verdict"] == "shade_consolidated"
+    (entry,) = shade_lot_result["rows"]
     assert entry["shade_lots"] == 1
     assert entry["inspected_m"] == "1500.000"
     assert entry["small_lots"] == 0
@@ -109,9 +111,11 @@ def test_shade_lot_fragmentation_small_lots(factory: Cli) -> None:
 
 def test_trim_cover_days_low_cover(factory: Cli) -> None:
     trim_stock(factory, 3000)
-    payload = factory.negative("fabric trim-cover", as_of="2026-03-25", daily_pieces=1000)
-    assert payload["verdict"] == "trim_cover_low"
-    (entry,) = payload["rows"]
+    trim_cover_payload = factory.negative(
+        "fabric trim-cover", as_of="2026-03-25", daily_pieces=1000
+    )
+    assert trim_cover_payload["verdict"] == "trim_cover_low"
+    (entry,) = trim_cover_payload["rows"]
     assert entry["item_code"] == "LBL-1"
     assert entry["cover_days"] == "3.00"
     covered = factory.ok("fabric trim-cover", as_of="2026-03-25", daily_pieces=100)
@@ -138,9 +142,9 @@ def test_sample_ageing_overdue_sent_sample(factory: Cli) -> None:
         sent_date="2026-03-01",
         due_date="2026-03-15",
     )
-    payload = factory.negative("planning sample-ageing", as_of="2026-03-25")
-    assert payload["verdict"] == "samples_overdue"
-    assert payload["overdue"] == 1
-    (entry,) = payload["rows"]
+    sample_ageing_payload = factory.negative("planning sample-ageing", as_of="2026-03-25")
+    assert sample_ageing_payload["verdict"] == "samples_overdue"
+    assert sample_ageing_payload["overdue"] == 1
+    (entry,) = sample_ageing_payload["rows"]
     assert entry["kind"] == "fit"
     assert entry["oldest_due"] == "2026-03-15"

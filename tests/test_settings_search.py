@@ -8,9 +8,11 @@ from tests.test_trade import milestone
 
 
 def test_unknown_setting_refused(factory: Cli) -> None:
-    refused = factory.refused("settings set", key="shift_pattern", value="two-shift", expect=2)
-    assert refused["error"] == "unknown_setting"
-    assert "four_point_limit" in refused["message"]
+    unknown_setting_refused = factory.refused(
+        "settings set", key="shift_pattern", value="two-shift", expect=2
+    )
+    assert unknown_setting_refused["error"] == "unknown_setting"
+    assert "four_point_limit" in unknown_setting_refused["message"]
 
 
 def test_setting_values_validated(factory: Cli) -> None:
@@ -22,16 +24,21 @@ def test_setting_values_validated(factory: Cli) -> None:
         ("certificate_warn_days", "0"),
         ("certificate_warn_days", "366"),
     ):
-        refused = factory.refused("settings set", key=key, value=value, expect=2)
-        assert refused["error"] in {"out_of_range", "bad_choice", "bad_decimal", "bad_integer"}
+        setting_values_refused = factory.refused("settings set", key=key, value=value, expect=2)
+        assert setting_values_refused["error"] in {
+            "out_of_range",
+            "bad_choice",
+            "bad_decimal",
+            "bad_integer",
+        }
     ok = factory.ok("settings set", key="aql_default", value="1.5")
     assert ok["value"] == "1.5"
 
 
 def test_four_point_limit_setting_changes_verdict(factory: Cli) -> None:
     # Seeded inspection: 30 points over 1640yd x 71in scores under 40.
-    result = inspect_roll_ok(factory)
-    assert result["status"] == "inspected"
+    four_point_result = inspect_roll_ok(factory)
+    assert four_point_result["status"] == "inspected"
     factory.ok(
         "fabric-roll create",
         code="R-2",
@@ -101,10 +108,10 @@ def test_certificate_warn_days_setting(factory: Cli) -> None:
 
 
 def test_search_across_entities(factory: Cli) -> None:
-    result = factory.ok("search", term="Northwind")
-    assert result["total"] == 1
-    assert result["groups"][0]["entity"] == "buyer"
-    assert result["groups"][0]["matches"][0]["code"] == "B-01"
+    search_across_result = factory.ok("search", term="Northwind")
+    assert search_across_result["total"] == 1
+    assert search_across_result["groups"][0]["entity"] == "buyer"
+    assert search_across_result["groups"][0]["matches"][0]["code"] == "B-01"
     by_code = factory.ok("search", term="PO-1")
     entities = {group["entity"] for group in by_code["groups"]}
     assert "purchase-order" in entities

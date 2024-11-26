@@ -111,7 +111,7 @@ def inventory_value(session: Session) -> Payload:
 
 def committed_value(session: Session, po_id: int) -> Payload:
     """Fabric held or issued against one order, valued at BOM cost."""
-    po = get_record(session, entity("purchase-order"), po_id)
+    committed_value_order = get_record(session, entity("purchase-order"), po_id)
     prices = _fabric_prices(session)
     committed_value_rows = session.fetchall(
         "SELECT r.status AS status, r.metres AS metres, f.fabric_code AS fabric_code"
@@ -134,9 +134,11 @@ def committed_value(session: Session, po_id: int) -> Payload:
             unpriced_metres += metres
         else:
             committed += _metres_value(metres, price)
-    order_value = row_int(po, "quantity") * row_int(po, "unit_price_cents")
+    order_value = row_int(committed_value_order, "quantity") * row_int(
+        committed_value_order, "unit_price_cents"
+    )
     return {
-        "po": po["code"],
+        "po": committed_value_order["code"],
         "held_metres": str(v.quantize(held_metres, "0.01")),
         "issued_metres": str(v.quantize(issued_metres, "0.01")),
         "committed_value_cents": committed,

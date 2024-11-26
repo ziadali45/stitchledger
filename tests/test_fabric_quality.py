@@ -6,10 +6,10 @@ from tests.conftest import Cli, close, cut_plan, inspect_roll_ok, open_final, re
 
 
 def test_roll_inspection_accepts_with_four_point_score(factory: Cli) -> None:
-    result = inspect_roll_ok(factory)
-    assert result["status"] == "inspected"
-    assert result["inspected_m"] == "1500"
-    score = result["four_point"]
+    roll_inspection_result = inspect_roll_ok(factory)
+    assert roll_inspection_result["status"] == "inspected"
+    assert roll_inspection_result["inspected_m"] == "1500"
+    score = roll_inspection_result["four_point"]
     assert score["verdict"] == "accept"
     assert score["points_per_100_sq_yd"] == "0.93"
     assert score["limit_points"] == "40"
@@ -27,7 +27,7 @@ def test_roll_inspection_accepts_with_four_point_score(factory: Cli) -> None:
 
 
 def test_roll_inspection_rejects_over_point_limit(factory: Cli) -> None:
-    result = factory.ok(
+    roll_inspection_result = factory.ok(
         "fabric-roll inspect",
         key="R-1",
         inspected_m="1500",
@@ -35,13 +35,13 @@ def test_roll_inspection_rejects_over_point_limit(factory: Cli) -> None:
         length_yards="1640",
         width_inches="71",
     )
-    assert result["status"] == "rejected"
-    assert result["four_point"]["verdict"] == "reject"
+    assert roll_inspection_result["status"] == "rejected"
+    assert roll_inspection_result["four_point"]["verdict"] == "reject"
     factory.refused_create("reservation", code="RSV-1", metres="10", error="roll_not_inspected")
 
 
 def test_inspected_metres_cannot_exceed_roll_length(factory: Cli) -> None:
-    refused = factory.refused(
+    inspected_metres_refused = factory.refused(
         "fabric-roll inspect",
         key="R-1",
         inspected_m="1501",
@@ -49,7 +49,7 @@ def test_inspected_metres_cannot_exceed_roll_length(factory: Cli) -> None:
         length_yards="1640",
         width_inches="71",
     )
-    assert refused["error"] == "inspected_exceeds_length"
+    assert inspected_metres_refused["error"] == "inspected_exceeds_length"
     shown = factory.ok("fabric-roll show", key="R-1")
     assert shown["status"] == "received"
 
@@ -68,9 +68,9 @@ def test_reservation_holds_exact_metres_and_blocks_over_issue(factory: Cli) -> N
     assert held["position"]["free_m"] == "263.50"
     roll = factory.ok("fabric-roll show", key="R-1")
     assert roll["status"] == "reserved"
-    refused = factory.refused_create("reservation", code="RSV-2", metres="263.51")
-    assert refused["error"] == "insufficient_fabric"
-    assert refused["details"]["free_m"] == "263.50"
+    reservation_holds_refused = factory.refused_create("reservation", code="RSV-2", metres="263.51")
+    assert reservation_holds_refused["error"] == "insufficient_fabric"
+    assert reservation_holds_refused["details"]["free_m"] == "263.50"
     exact = reserve(factory, "RSV-2", "263.50")
     assert exact["position"]["free_m"] == "0.00"
 
@@ -103,7 +103,7 @@ def test_full_issue_exhausts_roll(factory: Cli) -> None:
     position = factory.ok("fabric-roll position", key="R-1")
     assert position["status"] == "exhausted"
     assert position["free_m"] == "0"
-    refused = factory.refused(
+    full_issue_refused = factory.refused(
         "fabric-roll inspect",
         key="R-1",
         inspected_m="10",
@@ -111,7 +111,7 @@ def test_full_issue_exhausts_roll(factory: Cli) -> None:
         length_yards="11",
         width_inches="71",
     )
-    assert refused["error"] == "bad_transition"
+    assert full_issue_refused["error"] == "bad_transition"
 
 
 def test_partial_inspection_limits_reservable_metres(factory: Cli) -> None:
@@ -119,8 +119,10 @@ def test_partial_inspection_limits_reservable_metres(factory: Cli) -> None:
     position = factory.ok("fabric-roll position", key="R-1")
     assert position["uninspected_m"] == "600"
     assert position["free_m"] == "900"
-    refused = factory.refused_create("reservation", code="RSV-1", metres="900.01")
-    assert refused["error"] == "insufficient_fabric"
+    partial_inspection_refused = factory.refused_create(
+        "reservation", code="RSV-1", metres="900.01"
+    )
+    assert partial_inspection_refused["error"] == "insufficient_fabric"
 
 
 def test_inspection_plan_is_derived_not_caller_supplied(factory: Cli) -> None:
@@ -159,27 +161,27 @@ def test_inspection_accept_at_accept_number_reject_at_reject(factory: Cli) -> No
 
 def test_defects_cannot_exceed_sample(factory: Cli) -> None:
     open_final(factory, "INS-1", lot=40)
-    refused = factory.refused(
+    defects_cannot_refused = factory.refused(
         "inspection result",
         key="INS-1",
         defects_found="9",
         inspector="Nadia",
         inspected_date="2026-03-20",
     )
-    assert refused["error"] == "defects_exceed_sample"
+    assert defects_cannot_refused["error"] == "defects_exceed_sample"
     shown = factory.ok("inspection show", key="INS-1")
     assert shown["status"] == "open"
 
 
 def test_release_check_needs_latest_closed_audit_accepted(factory: Cli) -> None:
-    payload = factory.negative("purchase-order release-check", key="PO-1")
-    assert payload["releasable"] is False
-    assert payload["latest_audit"] is None
+    release_check_payload = factory.negative("purchase-order release-check", key="PO-1")
+    assert release_check_payload["releasable"] is False
+    assert release_check_payload["latest_audit"] is None
     open_final(factory, "INS-1")
     close(factory, "INS-1", 20)
-    payload = factory.negative("purchase-order release-check", key="PO-1")
-    assert payload["latest_result"] == "reject"
-    assert payload["rejected_audits"] == 1
+    release_check_payload = factory.negative("purchase-order release-check", key="PO-1")
+    assert release_check_payload["latest_result"] == "reject"
+    assert release_check_payload["rejected_audits"] == 1
     open_final(factory, "INS-2")
     close(factory, "INS-2", 2)
     released = factory.ok("purchase-order release-check", key="PO-1")
@@ -189,15 +191,15 @@ def test_release_check_needs_latest_closed_audit_accepted(factory: Cli) -> None:
     # A later reject blocks shipment again: latest closed audit decides.
     open_final(factory, "INS-3")
     close(factory, "INS-3", 30)
-    payload = factory.negative("purchase-order release-check", key="PO-1")
-    assert payload["latest_audit"] == "INS-3"
+    release_check_payload = factory.negative("purchase-order release-check", key="PO-1")
+    assert release_check_payload["latest_audit"] == "INS-3"
 
 
 def test_inline_inspection_does_not_release_shipment(factory: Cli) -> None:
     factory.create("inspection", code="INS-IN", kind="inline", lot_size="1000")
     close(factory, "INS-IN", 0)
-    payload = factory.negative("purchase-order release-check", key="PO-1")
-    assert payload["accepted_audits"] == 0
+    inline_inspection_payload = factory.negative("purchase-order release-check", key="PO-1")
+    assert inline_inspection_payload["accepted_audits"] == 0
 
 
 def test_defect_pareto_shares_and_cumulative(factory: Cli) -> None:

@@ -32,41 +32,41 @@ def test_downtime_pareto_concentrated(factory: Cli) -> None:
     for code, downtime in (("M-1", 600), ("M-2", 200), ("M-3", 100), ("M-4", 100)):
         machine(factory, code)
         breakdown(factory, f"JOB-{code}", code, downtime)
-    payload = factory.negative("machine downtime-pareto", period="2026-03")
-    assert payload["verdict"] == "concentrated_downtime"
-    assert payload["total_downtime_minutes"] == 1000
-    assert payload["vital_few"] == ["M-1", "M-2"]
+    downtime_pareto_payload = factory.negative("machine downtime-pareto", period="2026-03")
+    assert downtime_pareto_payload["verdict"] == "concentrated_downtime"
+    assert downtime_pareto_payload["total_downtime_minutes"] == 1000
+    assert downtime_pareto_payload["vital_few"] == ["M-1", "M-2"]
     assert [
         (row["machine"], row["share_pct"], row["cumulative_pct"], row["vital_few"])
-        for row in payload["rows"]
+        for row in downtime_pareto_payload["rows"]
     ] == [
         ("M-1", "60.00", "60.00", True),
         ("M-2", "20.00", "80.00", True),
         ("M-3", "10.00", "90.00", False),
         ("M-4", "10.00", "100.00", False),
     ]
-    assert payload["rows"][0]["downtime_hours"] == "10.00"
-    assert payload["total_cost_cents"] == 40000
+    assert downtime_pareto_payload["rows"][0]["downtime_hours"] == "10.00"
+    assert downtime_pareto_payload["total_cost_cents"] == 40000
 
 
 def test_downtime_pareto_spread_and_empty(factory: Cli) -> None:
-    payload = factory.ok("machine downtime-pareto", period="2026-03")
-    assert payload["verdict"] == "no_downtime"
-    assert payload["rows"] == []
+    downtime_pareto_payload = factory.ok("machine downtime-pareto", period="2026-03")
+    assert downtime_pareto_payload["verdict"] == "no_downtime"
+    assert downtime_pareto_payload["rows"] == []
     for index in range(1, 6):
         code = f"M-{index}"
         machine(factory, code)
         breakdown(factory, f"JOB-{index}", code, 100)
-    payload = factory.ok("machine downtime-pareto", period="2026-03")
-    assert payload["verdict"] == "spread_downtime"
-    assert payload["vital_few"] == ["M-1", "M-2", "M-3", "M-4"]
-    assert payload["rows"][0]["share_pct"] == "20.00"
+    downtime_pareto_payload = factory.ok("machine downtime-pareto", period="2026-03")
+    assert downtime_pareto_payload["verdict"] == "spread_downtime"
+    assert downtime_pareto_payload["vital_few"] == ["M-1", "M-2", "M-3", "M-4"]
+    assert downtime_pareto_payload["rows"][0]["share_pct"] == "20.00"
 
 
 def test_maintenance_backlog_ageing(factory: Cli) -> None:
-    payload = factory.ok("maintenance backlog", as_of="2026-03-31")
-    assert payload["verdict"] == "clear"
-    assert payload["open_jobs"] == 0
+    maintenance_backlog_payload = factory.ok("maintenance backlog", as_of="2026-03-31")
+    assert maintenance_backlog_payload["verdict"] == "clear"
+    assert maintenance_backlog_payload["open_jobs"] == 0
     machine(factory, "M-1")
     for code, kind, scheduled in (
         ("JOB-OLD", "preventive", "2026-02-15"),
@@ -77,15 +77,24 @@ def test_maintenance_backlog_ageing(factory: Cli) -> None:
         factory.create(
             "maintenance-job", code=code, machine_id="M-1", kind=kind, scheduled_date=scheduled
         )
-    payload = factory.negative("maintenance backlog", as_of="2026-03-31")
-    assert payload["verdict"] == "backlog_stale"
-    assert payload["open_jobs"] == 4
-    assert payload["overdue_jobs"] == 3
-    assert payload["buckets"] == {"not_due": 1, "1_7": 1, "8_30": 1, "over_30": 1}
-    assert payload["by_kind"] == {"preventive": 2, "breakdown": 1, "inspection": 1}
-    assert payload["oldest_job"] == "JOB-OLD"
-    assert payload["oldest_age_days"] == 44
-    assert [row["code"] for row in payload["rows"]] == [
+    maintenance_backlog_payload = factory.negative("maintenance backlog", as_of="2026-03-31")
+    assert maintenance_backlog_payload["verdict"] == "backlog_stale"
+    assert maintenance_backlog_payload["open_jobs"] == 4
+    assert maintenance_backlog_payload["overdue_jobs"] == 3
+    assert maintenance_backlog_payload["buckets"] == {
+        "not_due": 1,
+        "1_7": 1,
+        "8_30": 1,
+        "over_30": 1,
+    }
+    assert maintenance_backlog_payload["by_kind"] == {
+        "preventive": 2,
+        "breakdown": 1,
+        "inspection": 1,
+    }
+    assert maintenance_backlog_payload["oldest_job"] == "JOB-OLD"
+    assert maintenance_backlog_payload["oldest_age_days"] == 44
+    assert [row["code"] for row in maintenance_backlog_payload["rows"]] == [
         "JOB-OLD",
         "JOB-MID",
         "JOB-NEW",
@@ -98,10 +107,12 @@ def test_replacement_candidates_scoring(factory: Cli) -> None:
     machine(factory, "M-NEW", installed="2026-01-01")
     for index in range(4):
         breakdown(factory, f"JOB-{index}", "M-OLD", 150)
-    payload = factory.negative("machine replacement-candidates", as_of="2026-03-31")
-    assert payload["verdict"] == "replacement_due"
-    assert payload["replace_soon"] == ["M-OLD"]
-    old, new = payload["rows"]
+    replacement_candidates_payload = factory.negative(
+        "machine replacement-candidates", as_of="2026-03-31"
+    )
+    assert replacement_candidates_payload["verdict"] == "replacement_due"
+    assert replacement_candidates_payload["replace_soon"] == ["M-OLD"]
+    old, new = replacement_candidates_payload["rows"]
     assert old["machine"] == "M-OLD"
     assert old["age_years"] == "10.00"
     assert old["breakdowns"] == 4
@@ -121,21 +132,27 @@ def test_replacement_candidates_scoring(factory: Cli) -> None:
 
 
 def test_replacement_candidates_watch_and_healthy(factory: Cli) -> None:
-    payload = factory.ok("machine replacement-candidates", as_of="2026-03-31")
-    assert payload["verdict"] == "no_machines"
+    replacement_candidates_payload = factory.ok(
+        "machine replacement-candidates", as_of="2026-03-31"
+    )
+    assert replacement_candidates_payload["verdict"] == "no_machines"
     machine(factory, "M-MID", installed="2021-04-01")
     for index in range(3):
         breakdown(factory, f"JOB-{index}", "M-MID", 100, cost="66.67")
-    payload = factory.negative("machine replacement-candidates", as_of="2026-03-31")
-    assert payload["verdict"] == "watch_present"
-    (replacement_candidates_row,) = payload["rows"]
+    replacement_candidates_payload = factory.negative(
+        "machine replacement-candidates", as_of="2026-03-31"
+    )
+    assert replacement_candidates_payload["verdict"] == "watch_present"
+    (replacement_candidates_row,) = replacement_candidates_payload["rows"]
     # Age ~5y = 9.99 + breakdowns 15 + downtime 5 + cost 2.00 = 31.99.
     assert replacement_candidates_row["score"] == "31.99"
     assert replacement_candidates_row["state"] == "watch"
     machine(factory, "M-NEW", installed="2026-03-01")
-    payload = factory.negative("machine replacement-candidates", as_of="2026-03-31")
-    assert payload["rows"][-1]["machine"] == "M-NEW"
-    assert payload["rows"][-1]["state"] == "keep"
+    replacement_candidates_payload = factory.negative(
+        "machine replacement-candidates", as_of="2026-03-31"
+    )
+    assert replacement_candidates_payload["rows"][-1]["machine"] == "M-NEW"
+    assert replacement_candidates_payload["rows"][-1]["state"] == "keep"
 
 
 def test_reliability_reports(factory: Cli) -> None:

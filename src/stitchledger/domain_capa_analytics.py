@@ -114,13 +114,13 @@ def capa_ageing_board(session: Session, *, as_of: date) -> Payload:
         for load in sorted(owners.values(), key=lambda load: (-load.exposure, load.owner))
     ]
     if critical_overdue:
-        verdict = "critical_overdue"
+        capa_ageing_verdict = "critical_overdue"
     elif overdue:
-        verdict = "overdue_present"
+        capa_ageing_verdict = "overdue_present"
     elif due_within_7:
-        verdict = "due_within_7"
+        capa_ageing_verdict = "due_within_7"
     else:
-        verdict = "clear"
+        capa_ageing_verdict = "clear"
     return {
         "as_of": as_of.isoformat(),
         "open_actions": len(capa_ageing_entries),
@@ -131,7 +131,7 @@ def capa_ageing_board(session: Session, *, as_of: date) -> Payload:
         "total_exposure": str(v.quantize(total_exposure)),
         "owners": owner_rows,
         "rows": capa_ageing_entries,
-        "verdict": verdict,
+        "verdict": capa_ageing_verdict,
     }
 
 
@@ -170,11 +170,11 @@ def repeat_finding_board(session: Session, *, as_of: date, window_days: int = 36
         )
     repeat_finding_entries.sort(key=lambda item: (-int(str(item["score"])), str(item["buyer"])))
     if repeats:
-        verdict = "repeat_present"
+        repeat_finding_verdict = "repeat_present"
     elif any(int(str(item["findings"])) >= 2 for item in repeat_finding_entries):
-        verdict = "watch"
+        repeat_finding_verdict = "watch"
     else:
-        verdict = "clear"
+        repeat_finding_verdict = "clear"
     return {
         "as_of": as_of.isoformat(),
         "window_days": window,
@@ -182,7 +182,7 @@ def repeat_finding_board(session: Session, *, as_of: date, window_days: int = 36
         "pairs": len(repeat_finding_entries),
         "repeat_pairs": repeats,
         "rows": repeat_finding_entries,
-        "verdict": verdict,
+        "verdict": repeat_finding_verdict,
     }
 
 
@@ -233,13 +233,13 @@ def buyer_audit_profile(session: Session, buyer_id: int, *, as_of: date) -> Payl
     score += Decimal(verified * 2)
     score = max(min(score, Decimal(100)), Decimal(0))
     if any(row["severity"] == "critical" for row in overdue_actions):
-        verdict = "critical_overdue"
+        buyer_audit_verdict = "critical_overdue"
     elif overdue_actions:
-        verdict = "overdue_present"
+        buyer_audit_verdict = "overdue_present"
     elif open_findings:
-        verdict = "open_findings"
+        buyer_audit_verdict = "open_findings"
     else:
-        verdict = "clear"
+        buyer_audit_verdict = "clear"
     return {
         "buyer": buyer["code"],
         "as_of": as_of.isoformat(),
@@ -254,5 +254,5 @@ def buyer_audit_profile(session: Session, buyer_id: int, *, as_of: date) -> Payl
         "closure_rate_pct": closure_rate,
         "exposure": str(v.quantize(exposure)),
         "audit_score": str(v.quantize(score)),
-        "verdict": verdict,
+        "verdict": buyer_audit_verdict,
     }

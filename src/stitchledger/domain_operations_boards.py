@@ -115,7 +115,7 @@ def supplier_roll_quality(session: Session, *, as_of: date) -> Payload:
         rolls = row_int(supplier_row, "rolls")
         rejected = row_int(supplier_row, "rejected")
         rate = Decimal(points) * 100 / inspected if inspected > 0 else None
-        state = (
+        supplier_roll_state = (
             "review"
             if rate is not None and rate > 40
             else "watch"
@@ -131,7 +131,7 @@ def supplier_roll_quality(session: Session, *, as_of: date) -> Payload:
                 "inspected_m": v.quantize(inspected, "0.001"),
                 "points_per_100m": v.quantize(rate) if rate is not None else None,
                 "rejected_pct": v.percent_text(rejected, rolls),
-                "state": state,
+                "state": supplier_roll_state,
             }
         )
     review = sum(1 for entry in quality_entries if entry["state"] == "review")
@@ -177,7 +177,9 @@ def carton_cube_board(session: Session, *, as_of: date) -> Payload:
         gross = Decimal(str(carton_row["gross_kg"] or 0))
         overweight = row_int(carton_row, "overweight")
         unweighed = row_int(carton_row, "unweighed")
-        state = "overweight" if overweight else "unweighed" if unweighed else "within_limits"
+        carton_cube_state = (
+            "overweight" if overweight else "unweighed" if unweighed else "within_limits"
+        )
         cube_entries.append(
             {
                 "po": carton_row["po"],
@@ -188,7 +190,7 @@ def carton_cube_board(session: Session, *, as_of: date) -> Payload:
                 "heaviest_kg": v.quantize(Decimal(str(carton_row["heaviest_kg"] or 0)), "0.001"),
                 "overweight_cartons": overweight,
                 "unweighed_cartons": unweighed,
-                "state": state,
+                "state": carton_cube_state,
             }
         )
     flagged = sum(1 for entry in cube_entries if entry["state"] != "within_limits")
@@ -229,7 +231,7 @@ def tna_float_board(session: Session, *, as_of: date) -> Payload:
     for float_row in float_rows:
         float_days = row_int(float_row, "float_days")
         blocked = row_int(float_row, "blocked_tasks")
-        state = (
+        tna_float_state = (
             "negative_float"
             if float_days < 0
             else "tight_float"
@@ -246,7 +248,7 @@ def tna_float_board(session: Session, *, as_of: date) -> Payload:
                 "next_planned": float_row["next_planned"],
                 "latest_planned": float_row["latest_planned"],
                 "float_days": float_days,
-                "state": state,
+                "state": tna_float_state,
             }
         )
     negative = sum(1 for entry in float_entries if entry["state"] == "negative_float")

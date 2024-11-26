@@ -91,7 +91,10 @@ def export_bundle(session: Session, path: Path, *, actor: str) -> dict[str, obje
     tables = bundle["tables"]
     if not isinstance(tables, dict):
         raise unusable("bundle_shape", "bundle tables must be an object")
-    counts = {name: len(rows) if isinstance(rows, list) else 0 for name, rows in tables.items()}
+    counts = {
+        name: len(export_bundle_rows) if isinstance(export_bundle_rows, list) else 0
+        for name, export_bundle_rows in tables.items()
+    }
     with session.transaction():
         session.audit(actor, "bundle.export", "bundle", 0, str(path))
     return {
@@ -130,13 +133,17 @@ def check_bundle(data: dict[str, object]) -> dict[str, object]:
     if _stamp(tables) != data["stamp"]:
         raise refused("bundle_contract_mismatch", "bundle stamp does not match tables payload")
     refusals: list[dict[str, object]] = []
-    for table, rows in tables.items():
+    for table, check_bundle_rows in tables.items():
         if table == "audit_log":
-            refusals.append({"table": table, "code": "bundle_audit_history", "rows": len(rows)})
+            refusals.append(
+                {"table": table, "code": "bundle_audit_history", "rows": len(check_bundle_rows)}
+            )
         elif table not in BY_TABLE:
-            refusals.append({"table": table, "code": "bundle_unknown_table", "rows": len(rows)})
+            refusals.append(
+                {"table": table, "code": "bundle_unknown_table", "rows": len(check_bundle_rows)}
+            )
         elif table == "actors":
-            for row in rows:
+            for row in check_bundle_rows:
                 if isinstance(row, dict) and row.get("role") in PRIVILEGED_ROLES:
                     refusals.append(
                         {"table": table, "code": "bundle_privileged_actor", "key": row.get("code")}
@@ -145,7 +152,7 @@ def check_bundle(data: dict[str, object]) -> dict[str, object]:
         "format": data["format"],
         "version": data["version"],
         "stamp": data["stamp"],
-        "tables": {name: len(rows) for name, rows in tables.items()},
+        "tables": {name: len(check_bundle_rows) for name, check_bundle_rows in tables.items()},
         "predicted_refusals": refusals,
         "valid": not refusals,
     }
@@ -160,11 +167,11 @@ def import_bundle(session: Session, path: Path, *, actor: str) -> tuple[dict[str
     applied = 0
     refusals: list[dict[str, object]] = []
     for entity in ENTITIES:
-        rows = tables.get(entity.table, [])
-        if not isinstance(rows, list):
+        import_bundle_rows = tables.get(entity.table, [])
+        if not isinstance(import_bundle_rows, list):
             refusals.append({"table": entity.table, "code": "bundle_bad_table"})
             continue
-        for index, raw_row in enumerate(rows):
+        for index, raw_row in enumerate(import_bundle_rows):
             if not isinstance(raw_row, dict):
                 refusals.append({"table": entity.table, "index": index, "code": "bundle_bad_row"})
                 continue

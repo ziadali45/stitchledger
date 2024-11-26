@@ -47,20 +47,20 @@ def schedule_crashing_cost(values: Values) -> dict[str, object]:
     benefit = days_saved * penalty
     net = benefit - premium
     if premium <= 0:
-        verdict = "crash_dominates"
+        schedule_crashing_verdict = "crash_dominates"
     elif net > 0:
-        verdict = "crash_pays"
+        schedule_crashing_verdict = "crash_pays"
     elif net < 0:
-        verdict = "do_not_crash"
+        schedule_crashing_verdict = "do_not_crash"
     else:
-        verdict = "break_even"
+        schedule_crashing_verdict = "break_even"
     return {
         "days_saved": days_saved,
         "crashing_premium_cents": premium,
         "cost_slope_cents_per_day": v.quantize(Decimal(premium) / days_saved, "1"),
         "penalty_avoided_cents": benefit,
         "net_benefit_cents": net,
-        "verdict": verdict,
+        "verdict": schedule_crashing_verdict,
     }
 
 
@@ -82,13 +82,13 @@ def buffer_consumption(values: Values) -> dict[str, object]:
     ratio = (consumed / total) / complete if complete else Decimal(0)
     projected = consumed / complete if complete else consumed
     if complete == 0:
-        verdict = "chain_not_started"
+        buffer_consumption_verdict = "chain_not_started"
     elif ratio > Decimal("1.5"):
-        verdict = "buffer_critical"
+        buffer_consumption_verdict = "buffer_critical"
     elif ratio > 1:
-        verdict = "buffer_watch"
+        buffer_consumption_verdict = "buffer_watch"
     else:
-        verdict = "buffer_healthy"
+        buffer_consumption_verdict = "buffer_healthy"
     return {
         "buffer_consumption_pct": consumption_pct,
         "chain_completion_pct": v.quantize(completion_pct),
@@ -96,7 +96,7 @@ def buffer_consumption(values: Values) -> dict[str, object]:
         "remaining_buffer_days": v.quantize(total - consumed),
         "projected_buffer_needed_days": v.quantize(projected),
         "projected_overrun_days": v.quantize(max(projected - total, Decimal(0))),
-        "verdict": verdict,
+        "verdict": buffer_consumption_verdict,
     }
 
 
@@ -159,20 +159,20 @@ def amendment_impact_cost(values: Values) -> dict[str, object]:
     stranded = max(produced - new, 0)
     stranded_cost = stranded * stranded_rate
     if stranded:
-        verdict = "quantity_cut_strands_production"
+        amendment_impact_verdict = "quantity_cut_strands_production"
     elif delta_pieces > 0:
-        verdict = "quantity_increase"
+        amendment_impact_verdict = "quantity_increase"
     elif delta_pieces < 0:
-        verdict = "quantity_reduction_absorbed"
+        amendment_impact_verdict = "quantity_reduction_absorbed"
     else:
-        verdict = "no_change"
+        amendment_impact_verdict = "no_change"
     return {
         "delta_pieces": delta_pieces,
         "value_delta_cents": value_delta,
         "stranded_pieces": stranded,
         "stranded_cost_cents": stranded_cost,
         "net_impact_cents": value_delta - stranded_cost,
-        "verdict": verdict,
+        "verdict": amendment_impact_verdict,
     }
 
 
@@ -186,20 +186,20 @@ def booking_cutoff_risk(values: Values) -> dict[str, object]:
     slack = days_left - days_needed
     required_daily = ceil(Decimal(remaining) / days_left) if remaining and days_left else remaining
     if remaining == 0:
-        verdict = "ready_to_load"
+        booking_cutoff_verdict = "ready_to_load"
     elif slack < 0:
-        verdict = "will_miss_cutoff"
+        booking_cutoff_verdict = "will_miss_cutoff"
     elif slack == 0:
-        verdict = "exactly_tight"
+        booking_cutoff_verdict = "exactly_tight"
     elif slack <= 2:
-        verdict = "tight"
+        booking_cutoff_verdict = "tight"
     else:
-        verdict = "comfortable"
+        booking_cutoff_verdict = "comfortable"
     return {
         "days_needed": days_needed,
         "slack_days": slack,
         "required_daily_packing_pieces": required_daily,
-        "verdict": verdict,
+        "verdict": booking_cutoff_verdict,
     }
 
 
@@ -220,18 +220,18 @@ def lead_time_variability(values: Values) -> dict[str, object]:
     safety = z * sigma
     variability = sigma / mean
     if variability > Decimal("0.3"):
-        verdict = "high_variability"
+        lead_time_verdict = "high_variability"
     elif variability > Decimal("0.15"):
-        verdict = "moderate_variability"
+        lead_time_verdict = "moderate_variability"
     else:
-        verdict = "stable_lead_time"
+        lead_time_verdict = "stable_lead_time"
     return {
         "service_level_pct": v.quantize(service * 100),
         "z_value": v.quantize(z, "0.0001"),
         "safety_lead_days": v.quantize(safety),
         "planned_lead_days": v.quantize(mean + safety),
         "variability_ratio": v.quantize(variability, "0.0001"),
-        "verdict": verdict,
+        "verdict": lead_time_verdict,
     }
 
 

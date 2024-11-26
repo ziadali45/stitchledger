@@ -24,13 +24,13 @@ from stitchledger.store import Session, row_int
 
 def finishing_progress(session: Session, po_id: int) -> Payload:
     """Per-process finished quantities against the order quantity."""
-    po = get_record(session, entity("purchase-order"), po_id)
+    finishing_progress_order = get_record(session, entity("purchase-order"), po_id)
     finishing_progress_rows = session.fetchall(
         "SELECT process, status, SUM(quantity) AS qty, SUM(defects) AS defects"
         " FROM finishing_entries WHERE po_id = ? GROUP BY process, status",
         (po_id,),
     )
-    ordered = row_int(po, "quantity")
+    ordered = row_int(finishing_progress_order, "quantity")
     by_process: dict[str, dict[str, int]] = {}
     for row in finishing_progress_rows:
         bucket = by_process.setdefault(str(row["process"]), {"done": 0, "open": 0, "defects": 0})
@@ -62,7 +62,7 @@ def finishing_progress(session: Session, po_id: int) -> Payload:
         )
     pack = next(row for row in result if row["process"] == "pack")
     return {
-        "po": po["code"],
+        "po": finishing_progress_order["code"],
         "ordered": ordered,
         "rows": result,
         "verdict": "complete" if pack["verdict"] == "complete" else "in_progress",
@@ -78,7 +78,7 @@ def carton_ratio_plan(
     a plan whose ratio disagrees with ordered sizes is reported with
     per-size variance instead of pretending the ratio packs the order.
     """
-    po = get_record(session, entity("purchase-order"), po_id)
+    carton_ratio_order = get_record(session, entity("purchase-order"), po_id)
     per_carton = v.positive_int(pieces_per_carton, "pieces_per_carton")
     ratios = dict(parse_ratio_spec(ratio_spec))
     matrix = session.fetchall(
@@ -87,10 +87,12 @@ def carton_ratio_plan(
         (po_id,),
     )
     if not matrix:
-        raise refused("no_matrix", f"purchase order {po['code']} has no size matrix")
+        raise refused(
+            "no_matrix", f"purchase order {carton_ratio_order['code']} has no size matrix"
+        )
     ordered_total = sum(row_int(row, "qty") for row in matrix)
     ratio_total = sum(ratios.values())
-    rows: list[Payload] = []
+    carton_ratio_rows: list[Payload] = []
     total_cartons = 0
     for line in matrix:
         size = str(line["size"])
@@ -102,7 +104,7 @@ def carton_ratio_plan(
             if ratio_total
             else Decimal(0)
         )
-        rows.append(
+        carton_ratio_rows.append(
             {
                 "size": size,
                 "ordered": qty,
@@ -115,12 +117,12 @@ def carton_ratio_plan(
         )
     unknown = sorted(set(ratios) - {str(row["size"]) for row in matrix})
     return {
-        "po": po["code"],
+        "po": carton_ratio_order["code"],
         "ordered": ordered_total,
         "pieces_per_carton": per_carton,
         "total_cartons": total_cartons,
         "unknown_ratio_sizes": unknown,
-        "rows": rows,
+        "rows": carton_ratio_rows,
         "verdict": "ratio_mismatch" if unknown else "planned",
     }
 

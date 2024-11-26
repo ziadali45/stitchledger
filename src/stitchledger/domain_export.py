@@ -63,21 +63,21 @@ def export_report_csv(
     cap = v.require_range(v.parse_int(limit, "limit"), "limit", 1, 500)
     result = run_report(session, report_name, as_of=as_of, limit=cap)
     raw_rows = result["rows"]
-    rows: list[Payload] = (
+    export_report_rows: list[Payload] = (
         [row for row in raw_rows if isinstance(row, dict)] if isinstance(raw_rows, list) else []
     )
-    columns = _columns(rows)
+    columns = _columns(export_report_rows)
     target = _write_export(
         session,
         path,
-        _csv_text(rows, columns),
+        _csv_text(export_report_rows, columns),
         action="report.export",
-        detail=f"{report_name} rows={len(rows)}",
+        detail=f"{report_name} rows={len(export_report_rows)}",
     )
     return {
         "report": report_name,
         "path": str(target),
-        "rows": len(rows),
+        "rows": len(export_report_rows),
         "columns": columns,
         "bytes": target.stat().st_size,
     }
@@ -95,17 +95,17 @@ def export_audit_csv(
         " ORDER BY id DESC LIMIT ?",
         (entity_name, entity_name, cap),
     )
-    rows: list[Payload] = [dict(row) for row in reversed(fetched)]
+    export_audit_rows: list[Payload] = [dict(row) for row in reversed(fetched)]
     target = _write_export(
         session,
         path,
-        _csv_text(rows, list(AUDIT_COLUMNS)),
+        _csv_text(export_audit_rows, list(AUDIT_COLUMNS)),
         action="audit.export",
-        detail=f"rows={len(rows)} entity={entity_name or 'all'}",
+        detail=f"rows={len(export_audit_rows)} entity={entity_name or 'all'}",
     )
     return {
         "path": str(target),
-        "rows": len(rows),
+        "rows": len(export_audit_rows),
         "columns": list(AUDIT_COLUMNS),
         "entity_filter": entity_name,
         "bytes": target.stat().st_size,

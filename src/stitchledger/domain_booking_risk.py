@@ -38,17 +38,17 @@ def booking_cutoff_board(session: Session, *, as_of: date, horizon_days: int = 1
         packed = row_int(row, "packed")
         days_to_cutoff = (cutoff - as_of).days
         if row["status"] in ("booked", "confirmed") and days_to_cutoff < 0:
-            state = "cutoff_missed"
+            booking_cutoff_state = "cutoff_missed"
         elif etd > ship_date:
-            state = "etd_after_ship"
+            booking_cutoff_state = "etd_after_ship"
         elif row["status"] in ("booked", "confirmed") and days_to_cutoff <= 3 and packed < quantity:
-            state = "cutoff_imminent"
+            booking_cutoff_state = "cutoff_imminent"
         elif row["status"] == "loaded":
-            state = "loaded"
+            booking_cutoff_state = "loaded"
         elif days_to_cutoff <= horizon:
-            state = "cutoff_within_horizon"
+            booking_cutoff_state = "cutoff_within_horizon"
         else:
-            state = "booked_ok"
+            booking_cutoff_state = "booked_ok"
         booking_cutoff_entries.append(
             {
                 "booking": row["booking"],
@@ -67,20 +67,20 @@ def booking_cutoff_board(session: Session, *, as_of: date, horizon_days: int = 1
                 "quantity": quantity,
                 "packed": packed,
                 "packed_pct": v.percent_text(packed, quantity),
-                "state": state,
+                "state": booking_cutoff_state,
             }
         )
     states = {str(row["state"]) for row in booking_cutoff_entries}
     if "cutoff_missed" in states:
-        verdict = "cutoff_missed_present"
+        booking_cutoff_verdict = "cutoff_missed_present"
     elif "etd_after_ship" in states:
-        verdict = "etd_after_ship_present"
+        booking_cutoff_verdict = "etd_after_ship_present"
     elif "cutoff_imminent" in states:
-        verdict = "cutoff_imminent_present"
+        booking_cutoff_verdict = "cutoff_imminent_present"
     elif booking_cutoff_entries:
-        verdict = "bookings_ready"
+        booking_cutoff_verdict = "bookings_ready"
     else:
-        verdict = "no_active_bookings"
+        booking_cutoff_verdict = "no_active_bookings"
     return {
         "as_of": as_of.isoformat(),
         "horizon_days": horizon_days,
@@ -95,5 +95,5 @@ def booking_cutoff_board(session: Session, *, as_of: date, horizon_days: int = 1
             1 for row in booking_cutoff_entries if row["state"] == "etd_after_ship"
         ),
         "rows": booking_cutoff_entries,
-        "verdict": verdict,
+        "verdict": booking_cutoff_verdict,
     }

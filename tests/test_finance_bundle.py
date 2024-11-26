@@ -28,8 +28,10 @@ def test_invoice_partial_then_full_payment(factory: Cli) -> None:
 
 def test_invoice_overpayment_refused_with_outstanding(factory: Cli) -> None:
     make_invoice(factory, amount="100.00")
-    refused = factory.refused("invoice pay", key="INV-1", amount="100.01", error="overpayment")
-    assert refused["details"]["outstanding_cents"] == 10000
+    invoice_overpayment_refused = factory.refused(
+        "invoice pay", key="INV-1", amount="100.01", error="overpayment"
+    )
+    assert invoice_overpayment_refused["details"]["outstanding_cents"] == 10000
     shown = factory.ok("invoice show", key="INV-1")
     assert shown["paid_cents"] == 0
     assert shown["status"] == "issued"
@@ -82,8 +84,8 @@ def test_shipment_blocked_by_rejected_final_audit(factory: Cli) -> None:
         inspector="Nadia",
         inspected_date="2026-03-28",
     )
-    refused = factory.refused_create("shipment", code="SHP-1", error="aql_reject")
-    assert refused["details"]["latest_result"] == "reject"
+    shipment_blocked_refused = factory.refused_create("shipment", code="SHP-1", error="aql_reject")
+    assert shipment_blocked_refused["details"]["latest_result"] == "reject"
 
 
 def test_guarded_shipment_happy_path_and_packed_guard(factory: Cli) -> None:
@@ -104,11 +106,11 @@ def test_guarded_shipment_happy_path_and_packed_guard(factory: Cli) -> None:
 
 def export(factory: Cli, tmp_path: Path) -> Path:
     path = tmp_path / "bundle.json"
-    result = factory.ok("bundle export", path=str(path))
-    assert result["format"] == "stitchledger.bundle"
-    assert result["version"] == 1
-    assert result["tables"]["buyers"] == 1
-    assert result["tables"]["purchase_orders"] == 1
+    export_result = factory.ok("bundle export", path=str(path))
+    assert export_result["format"] == "stitchledger.bundle"
+    assert export_result["version"] == 1
+    assert export_result["tables"]["buyers"] == 1
+    assert export_result["tables"]["purchase_orders"] == 1
     assert stat.S_IMODE(os.stat(path).st_mode) == 0o600
     return path
 
@@ -120,13 +122,13 @@ def restamp(data: dict) -> None:
 
 def test_bundle_export_check_and_schema(factory: Cli, tmp_path: Path) -> None:
     path = export(factory, tmp_path)
-    code, payload, _ = factory.run("bundle check", path=str(path))
+    code, bundle_export_payload, _ = factory.run("bundle check", path=str(path))
     # The seeded admin actor is privileged, so check predicts its refusal.
     assert code == 1
-    assert payload["valid"] is False
-    codes = [row["code"] for row in payload["predicted_refusals"]]
+    assert bundle_export_payload["valid"] is False
+    codes = [row["code"] for row in bundle_export_payload["predicted_refusals"]]
     assert codes == ["bundle_privileged_actor"]
-    assert payload["tables"]["styles"] == 1
+    assert bundle_export_payload["tables"]["styles"] == 1
     schema = factory.ok("bundle schema")
     assert schema["format"] == "stitchledger.bundle"
     assert schema["schema"]["required"] == ["format", "version", "exported_at", "tables", "stamp"]
@@ -136,13 +138,13 @@ def test_bundle_import_into_fresh_database_agrees(factory: Cli, tmp_path: Path) 
     path = export(factory, tmp_path)
     fresh = Cli(tmp_path / "fresh.db")
     fresh.ok("init", actor_name="root-admin", name="Root", factory_name="Fresh Factory")
-    payload = fresh.negative(
+    bundle_import_payload = fresh.negative(
         "bundle import", path=str(path), actor="root-admin"
     )  # partial: privileged actor row refused, rest applied
-    assert payload["partial"] is True
-    assert payload["refused"] == 1
-    assert payload["refusals"][0]["code"] == "bundle_privileged_actor"
-    assert payload["applied"] >= 10
+    assert bundle_import_payload["partial"] is True
+    assert bundle_import_payload["refused"] == 1
+    assert bundle_import_payload["refusals"][0]["code"] == "bundle_privileged_actor"
+    assert bundle_import_payload["applied"] >= 10
     buyer = fresh.ok("buyer show", key="B-01", actor="root-admin")
     assert buyer["name"] == "Northwind"
     order = fresh.ok("purchase-order show", key="PO-1", actor="root-admin")
@@ -159,8 +161,10 @@ def test_bundle_forged_stamp_refused(factory: Cli, tmp_path: Path) -> None:
     data = json.loads(path.read_text(encoding="utf-8"))
     data["tables"]["buyers"][0]["name"] = "Forged Buyer"
     path.write_text(json.dumps(data), encoding="utf-8")
-    refused = factory.refused("bundle check", path=str(path), error="bundle_contract_mismatch")
-    assert "stamp" in refused["message"]
+    bundle_forged_refused = factory.refused(
+        "bundle check", path=str(path), error="bundle_contract_mismatch"
+    )
+    assert "stamp" in bundle_forged_refused["message"]
 
 
 def test_bundle_contract_schema_violations(factory: Cli, tmp_path: Path) -> None:
@@ -181,12 +185,12 @@ def test_bundle_audit_history_and_unknown_table_refused(factory: Cli, tmp_path: 
     data["tables"]["secret_table"] = [{"id": 1}]
     restamp(data)
     path.write_text(json.dumps(data), encoding="utf-8")
-    payload = factory.negative("bundle check", path=str(path))
-    codes = {row["code"] for row in payload["predicted_refusals"]}
+    bundle_audit_payload = factory.negative("bundle check", path=str(path))
+    codes = {row["code"] for row in bundle_audit_payload["predicted_refusals"]}
     assert "bundle_audit_history" in codes
     assert "bundle_unknown_table" in codes
-    payload = factory.negative("bundle import", path=str(path))
-    import_codes = {row["code"] for row in payload["refusals"]}
+    bundle_audit_payload = factory.negative("bundle import", path=str(path))
+    import_codes = {row["code"] for row in bundle_audit_payload["refusals"]}
     assert "bundle_audit_history" in import_codes
     assert "bundle_unknown_table" in import_codes
 
@@ -210,8 +214,8 @@ def test_bundle_bad_row_values_refused_per_row(factory: Cli, tmp_path: Path) -> 
     path.write_text(json.dumps(data), encoding="utf-8")
     fresh = Cli(tmp_path / "fresh2.db")
     fresh.ok("init", actor_name="root-admin", name="Root")
-    payload = fresh.negative("bundle import", path=str(path), actor="root-admin")
-    buyer_refusals = [r for r in payload["refusals"] if r["table"] == "buyers"]
+    bundle_bad_payload = fresh.negative("bundle import", path=str(path), actor="root-admin")
+    buyer_refusals = [r for r in bundle_bad_payload["refusals"] if r["table"] == "buyers"]
     assert len(buyer_refusals) == 1
     assert buyer_refusals[0]["code"] == "bad_code"
     assert fresh.ok("buyer list", actor="root-admin")["total"] == 1
@@ -227,9 +231,12 @@ def test_bundle_id_conflict_and_bad_id_are_per_row_refusals(factory: Cli, tmp_pa
     data["tables"] = {"buyers": [clash, bad]}
     restamp(data)
     path.write_text(json.dumps(data), encoding="utf-8")
-    payload = factory.negative("bundle import", path=str(path))
-    assert payload["applied"] == 0
+    bundle_id_payload = factory.negative("bundle import", path=str(path))
+    assert bundle_id_payload["applied"] == 0
     # The store choke point maps an id clash to integrity_error.
-    assert [row["code"] for row in payload["refusals"]] == ["integrity_error", "bundle_bad_id"]
+    assert [row["code"] for row in bundle_id_payload["refusals"]] == [
+        "integrity_error",
+        "bundle_bad_id",
+    ]
     assert factory.refused("buyer show", key="B-99")["error"] == "not_found"
     assert factory.ok("buyer show", key="B-01")["code"] == "B-01"

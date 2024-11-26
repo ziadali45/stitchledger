@@ -72,15 +72,15 @@ def defect_trend_board(session: Session, *, as_of: date, window_days: int = 90) 
         else:
             change_pct = None
         if current >= 20 and (prior == 0 or (change_pct is not None and change_pct >= 25)):
-            state = "rising"
+            defect_trend_state = "rising"
         elif current == 0 and prior:
-            state = "cleared"
+            defect_trend_state = "cleared"
         elif prior and change_pct is not None and change_pct <= -25:
-            state = "falling"
+            defect_trend_state = "falling"
         elif prior == 0 and current:
-            state = "new"
+            defect_trend_state = "new"
         else:
-            state = "stable"
+            defect_trend_state = "stable"
         defect_trend_entries.append(
             {
                 "category": row["category"],
@@ -91,17 +91,17 @@ def defect_trend_board(session: Session, *, as_of: date, window_days: int = 90) 
                 "share_pct": v.percent_text(current, total_current),
                 "weighted_current": row_int(row, "weighted_current"),
                 "critical_current": row_int(row, "critical_current"),
-                "state": state,
+                "state": defect_trend_state,
             }
         )
     if any(row["state"] == "rising" for row in defect_trend_entries):
-        verdict = "rising_defects"
+        defect_trend_verdict = "rising_defects"
     elif total_current == 0 and total_prior == 0:
-        verdict = "no_defects"
+        defect_trend_verdict = "no_defects"
     elif total_prior and total_current * 4 <= total_prior * 3:
-        verdict = "improving"
+        defect_trend_verdict = "improving"
     else:
-        verdict = "stable"
+        defect_trend_verdict = "stable"
     return {
         "as_of": as_of.isoformat(),
         "window_days": window_days,
@@ -113,7 +113,7 @@ def defect_trend_board(session: Session, *, as_of: date, window_days: int = 90) 
             row["category"] for row in defect_trend_entries if row["state"] == "rising"
         ],
         "rows": defect_trend_entries,
-        "verdict": verdict,
+        "verdict": defect_trend_verdict,
     }
 
 
@@ -156,13 +156,13 @@ def inspector_calibration_board(
         dph = Decimal(defects * 100) / sampled if sampled else Decimal(0)
         ratio = dph / pooled_dph if pooled_dph else Decimal(0)
         if lots < minimum:
-            state = "insufficient_data"
+            inspector_calibration_state = "insufficient_data"
         elif accept_rate >= 90 and pooled_dph and ratio <= Decimal("0.5"):
-            state = "lenient_suspect"
+            inspector_calibration_state = "lenient_suspect"
         elif accept_rate <= 60 and pooled_dph and ratio >= Decimal("1.5"):
-            state = "harsh_suspect"
+            inspector_calibration_state = "harsh_suspect"
         else:
-            state = "calibrated"
+            inspector_calibration_state = "calibrated"
         inspector_calibration_entries.append(
             {
                 "inspector": row["inspector"],
@@ -174,7 +174,7 @@ def inspector_calibration_board(
                 "defects": defects,
                 "defects_per_hundred": str(v.quantize(dph)),
                 "density_ratio": str(v.quantize(ratio)),
-                "state": state,
+                "state": inspector_calibration_state,
             }
         )
     suspects = [
@@ -183,11 +183,11 @@ def inspector_calibration_board(
         if row["state"] in ("lenient_suspect", "harsh_suspect")
     ]
     if suspects:
-        verdict = "calibration_review"
+        inspector_calibration_verdict = "calibration_review"
     elif total_lots:
-        verdict = "calibrated"
+        inspector_calibration_verdict = "calibrated"
     else:
-        verdict = "no_closed_inspections"
+        inspector_calibration_verdict = "no_closed_inspections"
     return {
         "as_of": as_of.isoformat(),
         "window_days": window_days,
@@ -198,7 +198,7 @@ def inspector_calibration_board(
         "pooled_defects_per_hundred": str(v.quantize(pooled_dph)),
         "suspects": suspects,
         "rows": inspector_calibration_entries,
-        "verdict": verdict,
+        "verdict": inspector_calibration_verdict,
     }
 
 
@@ -270,13 +270,13 @@ def rework_economics_board(
     total_scrap = total_pieces * scrap_rate
     clear_days = -(-total_pieces // capacity) if total_pieces else 0
     if not total_pieces:
-        verdict = "queue_clear"
+        rework_economics_verdict = "queue_clear"
     elif clear_days > 7:
-        verdict = "backlog_exceeds_week"
+        rework_economics_verdict = "backlog_exceeds_week"
     elif scrap_rate < rework_rate:
-        verdict = "scrap_cheaper"
+        rework_economics_verdict = "scrap_cheaper"
     else:
-        verdict = "rework_cheaper_than_scrap"
+        rework_economics_verdict = "rework_cheaper_than_scrap"
     return {
         "as_of": as_of.isoformat(),
         "rework_cents_per_piece": rework_rate,
@@ -288,5 +288,5 @@ def rework_economics_board(
         "saving_vs_scrap_cents": total_scrap - total_rework,
         "days_to_clear": clear_days,
         "rows": rework_economics_entries,
-        "verdict": verdict,
+        "verdict": rework_economics_verdict,
     }

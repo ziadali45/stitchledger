@@ -79,19 +79,30 @@ def seeded_board(factory: Cli) -> None:
 
 def test_ageing_board_exact(factory: Cli) -> None:
     seeded_board(factory)
-    payload = factory.negative("capa ageing-board", as_of="2026-03-31")
-    assert payload["verdict"] == "critical_overdue"
-    assert payload["open_actions"] == 4
-    assert payload["overdue"] == 2
-    assert payload["critical_overdue"] == 1
-    assert payload["due_within_7"] == 1
-    assert payload["buckets"] == {"not_due": 2, "1_7": 0, "8_30": 1, "31_90": 0, "over_90": 1}
+    ageing_board_payload = factory.negative("capa ageing-board", as_of="2026-03-31")
+    assert ageing_board_payload["verdict"] == "critical_overdue"
+    assert ageing_board_payload["open_actions"] == 4
+    assert ageing_board_payload["overdue"] == 2
+    assert ageing_board_payload["critical_overdue"] == 1
+    assert ageing_board_payload["due_within_7"] == 1
+    assert ageing_board_payload["buckets"] == {
+        "not_due": 2,
+        "1_7": 0,
+        "8_30": 1,
+        "31_90": 0,
+        "over_90": 1,
+    }
     # 20 (CAPA-1) + 4 (CAPA-2) + 1 (CAPA-3) + 20 (CAPA-4).
-    assert payload["total_exposure"] == "45.00"
-    assert [row["code"] for row in payload["rows"]] == ["CAPA-1", "CAPA-4", "CAPA-2", "CAPA-3"]
-    assert payload["rows"][0]["days_overdue"] == 30
-    assert payload["rows"][0]["buyer"] == "B-01"
-    owners = {row["owner"]: row for row in payload["owners"]}
+    assert ageing_board_payload["total_exposure"] == "45.00"
+    assert [row["code"] for row in ageing_board_payload["rows"]] == [
+        "CAPA-1",
+        "CAPA-4",
+        "CAPA-2",
+        "CAPA-3",
+    ]
+    assert ageing_board_payload["rows"][0]["days_overdue"] == 30
+    assert ageing_board_payload["rows"][0]["buyer"] == "B-01"
+    owners = {row["owner"]: row for row in ageing_board_payload["owners"]}
     assert owners["amina"]["open_actions"] == 2
     assert owners["amina"]["overdue"] == 1
     assert owners["amina"]["exposure"] == "24.00"
@@ -99,26 +110,26 @@ def test_ageing_board_exact(factory: Cli) -> None:
 
 
 def test_ageing_board_empty_and_due_soon(factory: Cli) -> None:
-    payload = factory.ok("capa ageing-board", as_of="2026-03-31")
-    assert payload["verdict"] == "clear"
-    assert payload["open_actions"] == 0
-    assert payload["total_exposure"] == "0.00"
+    ageing_board_payload = factory.ok("capa ageing-board", as_of="2026-03-31")
+    assert ageing_board_payload["verdict"] == "clear"
+    assert ageing_board_payload["open_actions"] == 0
+    assert ageing_board_payload["total_exposure"] == "0.00"
     finding(factory, "FND-1", "safety", "major")
     action(factory, "CAPA-1", "FND-1", "2026-04-03", "amina")
-    payload = factory.ok("capa ageing-board", as_of="2026-03-31")
-    assert payload["verdict"] == "due_within_7"
-    assert payload["due_within_7"] == 1
+    ageing_board_payload = factory.ok("capa ageing-board", as_of="2026-03-31")
+    assert ageing_board_payload["verdict"] == "due_within_7"
+    assert ageing_board_payload["due_within_7"] == 1
 
 
 def test_ageing_board_excludes_done_and_verified(factory: Cli) -> None:
     seeded_board(factory)
     factory.ok("capa-action transition", key="CAPA-1", to="in_progress")
     factory.ok("capa-action transition", key="CAPA-1", to="done")
-    payload = factory.negative("capa ageing-board", as_of="2026-03-31")
-    assert payload["open_actions"] == 3
-    assert payload["critical_overdue"] == 0
-    assert payload["verdict"] == "overdue_present"
-    assert payload["total_exposure"] == "25.00"
+    ageing_board_payload = factory.negative("capa ageing-board", as_of="2026-03-31")
+    assert ageing_board_payload["open_actions"] == 3
+    assert ageing_board_payload["critical_overdue"] == 0
+    assert ageing_board_payload["verdict"] == "overdue_present"
+    assert ageing_board_payload["total_exposure"] == "25.00"
 
 
 def test_repeat_findings_board(factory: Cli) -> None:
@@ -128,11 +139,11 @@ def test_repeat_findings_board(factory: Cli) -> None:
     finding(factory, "FND-2", "labour", "major")
     finding(factory, "FND-3", "labour", "major")
     finding(factory, "FND-4", "safety", "minor")
-    payload = factory.negative("capa repeat-findings", as_of="2026-12-31")
-    assert payload["verdict"] == "repeat_present"
-    assert payload["pairs"] == 2
-    assert payload["repeat_pairs"] == 1
-    labour, safety = payload["rows"]
+    repeat_findings_payload = factory.negative("capa repeat-findings", as_of="2026-12-31")
+    assert repeat_findings_payload["verdict"] == "repeat_present"
+    assert repeat_findings_payload["pairs"] == 2
+    assert repeat_findings_payload["repeat_pairs"] == 1
+    labour, safety = repeat_findings_payload["rows"]
     assert labour["buyer"] == "B-01"
     assert labour["category"] == "labour"
     assert labour["findings"] == 3
@@ -146,33 +157,35 @@ def test_repeat_findings_board(factory: Cli) -> None:
 
 
 def test_repeat_findings_watch_and_clear(factory: Cli) -> None:
-    payload = factory.ok("capa repeat-findings", as_of="2026-12-31")
-    assert payload["verdict"] == "clear"
-    assert payload["pairs"] == 0
+    repeat_findings_payload = factory.ok("capa repeat-findings", as_of="2026-12-31")
+    assert repeat_findings_payload["verdict"] == "clear"
+    assert repeat_findings_payload["pairs"] == 0
     finding(factory, "FND-1", "documentation", "minor")
     finding(factory, "FND-2", "documentation", "minor")
-    payload = factory.negative("capa repeat-findings", as_of="2026-12-31")
-    assert payload["verdict"] == "watch"
-    assert payload["repeat_pairs"] == 0
-    (repeat_findings_row,) = payload["rows"]
+    repeat_findings_payload = factory.negative("capa repeat-findings", as_of="2026-12-31")
+    assert repeat_findings_payload["verdict"] == "watch"
+    assert repeat_findings_payload["repeat_pairs"] == 0
+    (repeat_findings_row,) = repeat_findings_payload["rows"]
     assert repeat_findings_row["score"] == 10
 
 
 def test_repeat_findings_two_criticals_is_repeat(factory: Cli) -> None:
     finding(factory, "FND-1", "chemical", "critical")
     finding(factory, "FND-2", "chemical", "critical")
-    payload = factory.negative("capa repeat-findings", as_of="2026-12-31")
-    assert payload["verdict"] == "repeat_present"
-    (repeat_findings_row,) = payload["rows"]
+    repeat_findings_payload = factory.negative("capa repeat-findings", as_of="2026-12-31")
+    assert repeat_findings_payload["verdict"] == "repeat_present"
+    (repeat_findings_row,) = repeat_findings_payload["rows"]
     assert repeat_findings_row["repeat"] is True
     # 2 * 2 + 2 * 5 + 2 * 3 = 20.
     assert repeat_findings_row["score"] == 20
 
 
 def test_repeat_findings_bad_window(factory: Cli) -> None:
-    payload = factory.unusable("capa repeat-findings", as_of="2026-12-31", window_days=10)
-    assert isinstance(payload, dict)
-    assert payload["error"] == "out_of_range"
+    repeat_findings_payload = factory.unusable(
+        "capa repeat-findings", as_of="2026-12-31", window_days=10
+    )
+    assert isinstance(repeat_findings_payload, dict)
+    assert repeat_findings_payload["error"] == "out_of_range"
 
 
 def verify_action(factory: Cli, code: str) -> None:
@@ -189,43 +202,43 @@ def test_buyer_audit_profile_exact(factory: Cli) -> None:
     action(factory, "CAPA-2", "FND-2", "2026-04-30", "rafi")
     action(factory, "CAPA-3", "FND-2", "2026-03-10", "rafi")
     verify_action(factory, "CAPA-3")
-    payload = factory.negative("buyer audit-profile", key="B-01", as_of="2026-03-31")
-    assert payload["buyer"] == "B-01"
-    assert payload["findings"] == 2
-    assert payload["open_findings"] == 2
-    assert payload["closed_findings"] == 0
-    assert payload["by_severity"] == {"critical": 1, "major": 1, "minor": 0}
-    assert payload["capa_actions"] == 3
-    assert payload["verified_actions"] == 1
-    assert payload["open_actions"] == 2
-    assert payload["overdue_actions"] == 1
-    assert payload["closure_rate_pct"] == "33.33"
+    buyer_audit_payload = factory.negative("buyer audit-profile", key="B-01", as_of="2026-03-31")
+    assert buyer_audit_payload["buyer"] == "B-01"
+    assert buyer_audit_payload["findings"] == 2
+    assert buyer_audit_payload["open_findings"] == 2
+    assert buyer_audit_payload["closed_findings"] == 0
+    assert buyer_audit_payload["by_severity"] == {"critical": 1, "major": 1, "minor": 0}
+    assert buyer_audit_payload["capa_actions"] == 3
+    assert buyer_audit_payload["verified_actions"] == 1
+    assert buyer_audit_payload["open_actions"] == 2
+    assert buyer_audit_payload["overdue_actions"] == 1
+    assert buyer_audit_payload["closure_rate_pct"] == "33.33"
     # CAPA-1 critical 30 days late = 20; CAPA-2 major not due = 4.
-    assert payload["exposure"] == "24.00"
+    assert buyer_audit_payload["exposure"] == "24.00"
     # 100 - 12 critical - 5 major - 4 overdue + 2 verified = 81.
-    assert payload["audit_score"] == "81.00"
-    assert payload["verdict"] == "critical_overdue"
+    assert buyer_audit_payload["audit_score"] == "81.00"
+    assert buyer_audit_payload["verdict"] == "critical_overdue"
 
 
 def test_buyer_audit_profile_clear(factory: Cli) -> None:
-    payload = factory.ok("buyer audit-profile", key="B-01", as_of="2026-03-31")
-    assert payload["verdict"] == "clear"
-    assert payload["findings"] == 0
-    assert payload["closure_rate_pct"] == "0.00"
-    assert payload["audit_score"] == "100.00"
-    assert payload["exposure"] == "0.00"
+    buyer_audit_payload = factory.ok("buyer audit-profile", key="B-01", as_of="2026-03-31")
+    assert buyer_audit_payload["verdict"] == "clear"
+    assert buyer_audit_payload["findings"] == 0
+    assert buyer_audit_payload["closure_rate_pct"] == "0.00"
+    assert buyer_audit_payload["audit_score"] == "100.00"
+    assert buyer_audit_payload["exposure"] == "0.00"
 
 
 def test_buyer_audit_profile_open_findings(factory: Cli) -> None:
     finding(factory, "FND-1", "quality", "minor")
     action(factory, "CAPA-1", "FND-1", "2026-05-01", "amina")
-    payload = factory.ok("buyer audit-profile", key="B-01", as_of="2026-03-31")
-    assert payload["verdict"] == "open_findings"
-    assert payload["overdue_actions"] == 0
+    buyer_audit_payload = factory.ok("buyer audit-profile", key="B-01", as_of="2026-03-31")
+    assert buyer_audit_payload["verdict"] == "open_findings"
+    assert buyer_audit_payload["overdue_actions"] == 0
     # Minor findings deduct nothing in the declared score; the open
     # action still carries its base exposure of 1.
-    assert payload["audit_score"] == "100.00"
-    assert payload["exposure"] == "1.00"
+    assert buyer_audit_payload["audit_score"] == "100.00"
+    assert buyer_audit_payload["exposure"] == "1.00"
 
 
 def test_capa_reports(factory: Cli) -> None:

@@ -133,11 +133,11 @@ def operator_roster(session: Session, line_id: int) -> Payload:
     rostered = active + absent
     absenteeism_bp = int(Decimal(absent * 10000) / Decimal(rostered)) if rostered else 0
     if active < declared:
-        verdict = "understaffed"
+        operator_roster_verdict = "understaffed"
     elif absenteeism_bp > 1000:
-        verdict = "high_absence"
+        operator_roster_verdict = "high_absence"
     else:
-        verdict = "staffed"
+        operator_roster_verdict = "staffed"
     return {
         "sewing_line": line["code"],
         "declared_operators": declared,
@@ -148,7 +148,7 @@ def operator_roster(session: Session, line_id: int) -> Payload:
         "absenteeism_pct": v.percent_text(absent, rostered),
         "avg_active_efficiency_bp": int(efficiency_weighted / active) if active else 0,
         "by_grade": [{"grade": grade, **counts} for grade, counts in by_grade.items()],
-        "verdict": verdict,
+        "verdict": operator_roster_verdict,
     }
 
 

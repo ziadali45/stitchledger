@@ -44,9 +44,9 @@ def quote(
 
 def test_lc_exposure_under_scheduled_then_overdue_then_due_soon(factory: Cli) -> None:
     # Seeded PO-1 ships 2026-04-01 with no milestones scheduled.
-    payload = factory.negative("lc exposure", as_of="2026-03-31")
-    assert payload["verdict"] == "under_scheduled_present"
-    (row,) = payload["rows"]
+    lc_exposure_payload = factory.negative("lc exposure", as_of="2026-03-31")
+    assert lc_exposure_payload["verdict"] == "under_scheduled_present"
+    (row,) = lc_exposure_payload["rows"]
     assert row["po"] == "PO-1"
     assert row["buyer"] == "B-01"
     assert row["po_value_cents"] == 625000
@@ -56,9 +56,9 @@ def test_lc_exposure_under_scheduled_then_overdue_then_due_soon(factory: Cli) ->
     assert row["state"] == "under_scheduled"
     milestone(factory, "LC-1", 3000, "2026-03-01")
     milestone(factory, "LC-2", 7000, "2026-04-15")
-    payload = factory.negative("lc exposure", as_of="2026-03-31")
-    assert payload["verdict"] == "lc_overdue"
-    (row,) = payload["rows"]
+    lc_exposure_payload = factory.negative("lc exposure", as_of="2026-03-31")
+    assert lc_exposure_payload["verdict"] == "lc_overdue"
+    (row,) = lc_exposure_payload["rows"]
     assert row["allocated_bp"] == 10000
     assert row["scheduled_cents"] == 625000
     assert row["coverage_pct"] == "100.00"
@@ -72,16 +72,16 @@ def test_lc_exposure_under_scheduled_then_overdue_then_due_soon(factory: Cli) ->
     factory.ok("lc-milestone pay", key="LC-1")
     factory.create("purchase-order", code="PO-2", quantity=500, ship_date="2026-08-01")
     milestone(factory, "LC-3", 4000, "2026-07-01", po="PO-2")
-    payload = factory.ok("lc exposure", as_of="2026-03-31")
-    assert payload["verdict"] == "due_soon_present"
-    assert payload["orders"] == 2
-    assert payload["total_po_value_cents"] == 937500
-    assert payload["total_scheduled_cents"] == 750000
-    assert payload["total_unscheduled_cents"] == 187500
-    assert payload["total_overdue_cents"] == 0
-    assert payload["total_due_soon_cents"] == 437500
-    assert payload["total_paid_cents"] == 187500
-    first, second = payload["rows"]
+    lc_exposure_payload = factory.ok("lc exposure", as_of="2026-03-31")
+    assert lc_exposure_payload["verdict"] == "due_soon_present"
+    assert lc_exposure_payload["orders"] == 2
+    assert lc_exposure_payload["total_po_value_cents"] == 937500
+    assert lc_exposure_payload["total_scheduled_cents"] == 750000
+    assert lc_exposure_payload["total_unscheduled_cents"] == 187500
+    assert lc_exposure_payload["total_overdue_cents"] == 0
+    assert lc_exposure_payload["total_due_soon_cents"] == 437500
+    assert lc_exposure_payload["total_paid_cents"] == 187500
+    first, second = lc_exposure_payload["rows"]
     assert first["state"] == "due_soon"
     assert first["paid_cents"] == 187500
     # PO-2 ships beyond the horizon: partial schedule is not yet risk.
@@ -90,8 +90,10 @@ def test_lc_exposure_under_scheduled_then_overdue_then_due_soon(factory: Cli) ->
     assert second["scheduled_cents"] == 125000
     assert second["coverage_pct"] == "40.00"
     assert second["state"] == "partial_future"
-    refused = factory.unusable("lc", "exposure", "--as-of", "2026-03-31", "--horizon-days", "366")
-    assert refused["error"] == "out_of_range"
+    lc_exposure_refused = factory.unusable(
+        "lc", "exposure", "--as-of", "2026-03-31", "--horizon-days", "366"
+    )
+    assert lc_exposure_refused["error"] == "out_of_range"
 
 
 def test_certificate_risk_expired_overrides_stored_status(factory: Cli) -> None:
@@ -103,14 +105,14 @@ def test_certificate_risk_expired_overrides_stored_status(factory: Cli) -> None:
     certificate(factory, "CERT-QUALITY", "quality_system", "2027-03-31")
     certificate(factory, "CERT-CHEM", "chemical", "2026-04-15")
     factory.ok("certificate transition", key="CERT-CHEM", to="revoked")
-    payload = factory.negative("certificate risk-board", as_of="2026-03-31")
-    assert payload["verdict"] == "expired_present"
-    assert payload["kinds"] == 4
-    assert payload["expired"] == 1
-    assert payload["expiring_soon"] == 1
-    assert payload["current"] == 1
-    assert payload["revoked"] == 1
-    by_kind = {row["kind"]: row for row in payload["rows"]}
+    certificate_risk_payload = factory.negative("certificate risk-board", as_of="2026-03-31")
+    assert certificate_risk_payload["verdict"] == "expired_present"
+    assert certificate_risk_payload["kinds"] == 4
+    assert certificate_risk_payload["expired"] == 1
+    assert certificate_risk_payload["expiring_soon"] == 1
+    assert certificate_risk_payload["current"] == 1
+    assert certificate_risk_payload["revoked"] == 1
+    by_kind = {row["kind"]: row for row in certificate_risk_payload["rows"]}
     assert by_kind["social_audit"]["state"] == "expired_present"
     assert by_kind["social_audit"]["expired"] == 1
     assert by_kind["organic"]["state"] == "expiring_soon"
@@ -118,7 +120,7 @@ def test_certificate_risk_expired_overrides_stored_status(factory: Cli) -> None:
     assert by_kind["quality_system"]["state"] == "current"
     assert by_kind["chemical"]["state"] == "revoked_only"
     assert by_kind["chemical"]["earliest_expiry"] is None
-    social, organic = payload["at_risk"]
+    social, organic = certificate_risk_payload["at_risk"]
     assert social["code"] == "CERT-SOCIAL"
     assert social["stored_status"] == "valid"
     assert social["state"] == "expired"
@@ -133,17 +135,17 @@ def test_certificate_risk_expired_overrides_stored_status(factory: Cli) -> None:
 
 def test_certificate_risk_current_and_expiring(factory: Cli) -> None:
     certificate(factory, "CERT-ORGANIC", "organic", "2026-05-15")
-    payload = factory.ok("certificate risk-board", as_of="2026-03-31")
-    assert payload["verdict"] == "expiring_soon"
-    assert payload["expiring_soon"] == 1
+    certificate_risk_payload = factory.ok("certificate risk-board", as_of="2026-03-31")
+    assert certificate_risk_payload["verdict"] == "expiring_soon"
+    assert certificate_risk_payload["expiring_soon"] == 1
 
 
 def test_certificate_risk_all_current(factory: Cli) -> None:
     certificate(factory, "CERT-QUALITY", "quality_system", "2027-03-31")
-    payload = factory.ok("certificate risk-board", as_of="2026-03-31")
-    assert payload["verdict"] == "certificates_current"
-    assert payload["current"] == 1
-    assert payload["at_risk"] == []
+    certificate_risk_payload = factory.ok("certificate risk-board", as_of="2026-03-31")
+    assert certificate_risk_payload["verdict"] == "certificates_current"
+    assert certificate_risk_payload["current"] == 1
+    assert certificate_risk_payload["at_risk"] == []
 
 
 def test_freight_quote_board_stale_and_dead_lane(factory: Cli) -> None:
@@ -155,11 +157,11 @@ def test_freight_quote_board_stale_and_dead_lane(factory: Cli) -> None:
     quote(factory, "Q-FAST", "Maersk", "Hamburg", "95.00", 10, "2026-04-10")
     quote(factory, "Q-OLD", "Hapag", "Rotterdam", "50.00", 18, "2026-02-28")
     factory.ok("freight-quote transition", key="Q-OLD", to="expired")
-    payload = factory.negative("freight quote-board", as_of="2026-03-31")
-    assert payload["verdict"] == "stale_quotes_present"
-    assert payload["lanes"] == 2
-    assert [row["code"] for row in payload["stale_quotes"]] == ["Q-STALE"]
-    hamburg, rotterdam = payload["rows"]
+    freight_quote_payload = factory.negative("freight quote-board", as_of="2026-03-31")
+    assert freight_quote_payload["verdict"] == "stale_quotes_present"
+    assert freight_quote_payload["lanes"] == 2
+    assert [row["code"] for row in freight_quote_payload["stale_quotes"]] == ["Q-STALE"]
+    hamburg, rotterdam = freight_quote_payload["rows"]
     assert hamburg["destination"] == "Hamburg"
     assert hamburg["quotes"] == 3
     assert hamburg["carriers"] == 2
@@ -179,14 +181,14 @@ def test_freight_quote_board_stale_and_dead_lane(factory: Cli) -> None:
 
 def test_freight_quote_board_current_and_expiring(factory: Cli) -> None:
     quote(factory, "Q-LIVE", "Oceanic", "Hamburg", "60.00", 25, "2026-06-30")
-    payload = factory.ok("freight quote-board", as_of="2026-03-31")
-    assert payload["verdict"] == "quotes_current"
-    assert payload["rows"][0]["state"] == "current"
+    freight_quote_payload = factory.ok("freight quote-board", as_of="2026-03-31")
+    assert freight_quote_payload["verdict"] == "quotes_current"
+    assert freight_quote_payload["rows"][0]["state"] == "current"
     quote(factory, "Q-SOON", "Maersk", "Hamburg", "55.00", 22, "2026-04-10")
-    payload = factory.ok("freight quote-board", as_of="2026-03-31")
-    assert payload["verdict"] == "expiring_soon"
-    assert payload["rows"][0]["expiring_soon"] == 1
-    assert payload["rows"][0]["min_live_rate_cents"] == 5500
+    freight_quote_payload = factory.ok("freight quote-board", as_of="2026-03-31")
+    assert freight_quote_payload["verdict"] == "expiring_soon"
+    assert freight_quote_payload["rows"][0]["expiring_soon"] == 1
+    assert freight_quote_payload["rows"][0]["min_live_rate_cents"] == 5500
 
 
 def test_trade_risk_reports(factory: Cli) -> None:

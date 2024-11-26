@@ -205,10 +205,10 @@ CASES: list[tuple[str, dict[str, str], dict[str, object]]] = [
 def test_calculator_exact_outcomes(
     name: str, params: dict[str, str], expected: dict[str, object]
 ) -> None:
-    result = run_calc(name, params)
-    assert result["calc"] == name
+    calculator_exact_result = run_calc(name, params)
+    assert calculator_exact_result["calc"] == name
     for key, value in expected.items():
-        actual = result[key]
+        actual = calculator_exact_result[key]
         assert (str(actual) if not isinstance(value, (int, bool)) else actual) == value, key
 
 

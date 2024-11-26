@@ -84,11 +84,11 @@ def test_every_report_runs_over_seeded_factory(factory: Cli) -> None:
     assert [row["name"] for row in listing["rows"]] == [r.name for r in REPORTS]
     assert len({row["name"] for row in listing["rows"]}) == listing["total"]
     for declared in REPORTS:
-        result = report(factory, declared.name)
-        assert result["report"] == declared.name
-        assert result["description"] == declared.description
-        assert result["total"] == len(result["rows"])
-        assert isinstance(result["rows"], list)
+        every_report_result = report(factory, declared.name)
+        assert every_report_result["report"] == declared.name
+        assert every_report_result["description"] == declared.description
+        assert every_report_result["total"] == len(every_report_result["rows"])
+        assert isinstance(every_report_result["rows"], list)
 
 
 def test_order_and_buyer_reports(factory: Cli) -> None:
@@ -172,8 +172,11 @@ def test_finance_compliance_and_planning_reports(factory: Cli) -> None:
 
 def test_reports_on_empty_factory_and_refusals(cli: Cli) -> None:
     for declared in REPORTS:
-        result = cli.ok("report run", name=declared.name, as_of="2026-04-10")
-        assert result["rows"] == [] or declared.name in {"wip-by-stage", "audit-activity"}
+        reports_on_result = cli.ok("report run", name=declared.name, as_of="2026-04-10")
+        assert reports_on_result["rows"] == [] or declared.name in {
+            "wip-by-stage",
+            "audit-activity",
+        }
     unknown = cli.refused("report run", name="nope", expect=2)
     assert unknown["error"] == "unknown_report"
     bad_limit = cli.refused("report run", name="orders-by-status", limit=9999, expect=2)

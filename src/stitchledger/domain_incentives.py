@@ -261,7 +261,7 @@ def scheme_simulation(
     simulated["rate_cents_per_piece"] = (
         row_int(scheme, "rate_cents_per_piece") * multiplier // 10_000
     )
-    rows: list[Payload] = []
+    scheme_simulation_rows: list[Payload] = []
     for operator in operators:
         share = (
             row_int(totals, "produced") * row_int(operator, "efficiency_bp") // weight
@@ -269,7 +269,7 @@ def scheme_simulation(
             else 0
         )
         amount, reason = _payout_amount(simulated, operator, share, Decimal(str(totals["dhu"])))
-        rows.append(
+        scheme_simulation_rows.append(
             {
                 "operator_code": operator["operator_code"],
                 "pieces": share,
@@ -277,13 +277,13 @@ def scheme_simulation(
                 "reason": reason,
             }
         )
-    total = sum(row_int(row, "amount_cents") for row in rows)
+    total = sum(row_int(row, "amount_cents") for row in scheme_simulation_rows)
     return {
         "scheme_code": scheme["code"],
         "period": period,
         "rate_multiplier_bp": multiplier,
         "simulated_rate_cents": simulated["rate_cents_per_piece"],
-        "rows": rows,
+        "rows": scheme_simulation_rows,
         "total_cents": total,
         "total_usd": v.format_money(total),
         "verdict": "simulated",

@@ -43,7 +43,7 @@ def record_reading(session: Session, raw: dict[str, object], *, actor: str) -> P
         )
         if previous is None:
             consumption = Decimal(0)
-            verdict = "baseline"
+            record_reading_verdict = "baseline"
         else:
             if reading_date.isoformat() <= str(previous["reading_date"]):
                 raise refused(
@@ -61,7 +61,7 @@ def record_reading(session: Session, raw: dict[str, object], *, actor: str) -> P
                     previous_value=str(previous_value),
                 )
             consumption = value - previous_value
-            verdict = "recorded"
+            record_reading_verdict = "recorded"
         cost_cents = int(
             (consumption * row_int(meter, "rate_cents_per_unit")).quantize(Decimal("1"))
         )
@@ -71,7 +71,12 @@ def record_reading(session: Session, raw: dict[str, object], *, actor: str) -> P
             {**raw, "value": str(value), "consumption": str(consumption), "cost_cents": cost_cents},
             internal=True,
         )
-    return {**created, "meter_code": meter["code"], "unit": meter["unit"], "verdict": verdict}
+    return {
+        **created,
+        "meter_code": meter["code"],
+        "unit": meter["unit"],
+        "verdict": record_reading_verdict,
+    }
 
 
 def energy_board(session: Session, *, period: str) -> Payload:

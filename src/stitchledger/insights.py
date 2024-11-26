@@ -31,8 +31,10 @@ if len(BY_NAME) != len(REPORTS):  # one home per report name
 
 
 def list_reports() -> dict[str, object]:
-    rows = [{"name": report.name, "description": report.description} for report in REPORTS]
-    return {"total": len(rows), "rows": rows}
+    list_reports_rows = [
+        {"name": report.name, "description": report.description} for report in REPORTS
+    ]
+    return {"total": len(list_reports_rows), "rows": list_reports_rows}
 
 
 def run_report(session: Session, name: str, *, as_of: date, limit: int = 50) -> dict[str, object]:

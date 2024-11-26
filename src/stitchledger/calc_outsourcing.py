@@ -48,11 +48,11 @@ def make_or_buy_volume(values: Values) -> dict[str, object]:
     inhouse_total = fixed + variable * planned
     vendor_total = v.quantize(vendor_per_accepted * planned, "1")
     if inhouse_total < vendor_total:
-        verdict = "inhouse_cheaper"
+        make_or_verdict = "inhouse_cheaper"
     elif vendor_total < inhouse_total:
-        verdict = "vendor_cheaper"
+        make_or_verdict = "vendor_cheaper"
     else:
-        verdict = "equal_cost"
+        make_or_verdict = "equal_cost"
     return {
         "vendor_cents_per_accepted": v.quantize(vendor_per_accepted),
         "inhouse_variable_cents_per_piece": variable,
@@ -62,7 +62,7 @@ def make_or_buy_volume(values: Values) -> dict[str, object]:
         "inhouse_total_cents": inhouse_total,
         "vendor_total_cents": vendor_total,
         "saving_cents": abs(Decimal(inhouse_total) - vendor_total),
-        "verdict": verdict,
+        "verdict": make_or_verdict,
     }
 
 
@@ -88,11 +88,11 @@ def capacity_reservation_cost(values: Values) -> dict[str, object]:
     spot_cost = used * premium
     saving = spot_cost - reservation_cost
     if saving > 0:
-        verdict = "reservation_pays"
+        capacity_reservation_verdict = "reservation_pays"
     elif saving < 0:
-        verdict = "spot_cheaper"
+        capacity_reservation_verdict = "spot_cheaper"
     else:
-        verdict = "break_even"
+        capacity_reservation_verdict = "break_even"
     return {
         "reserved_pieces": reserved,
         "used_pieces": v.quantize(used, "1"),
@@ -104,7 +104,7 @@ def capacity_reservation_cost(values: Values) -> dict[str, object]:
             v.quantize(Decimal(reservation_cost) / used) if used else None
         ),
         "breakeven_utilisation_pct": v.quantize(Decimal(fee) * 100 / premium),
-        "verdict": verdict,
+        "verdict": capacity_reservation_verdict,
     }
 
 
@@ -125,11 +125,11 @@ def expedite_premium(values: Values) -> dict[str, object]:
     benefit = Decimal(days_saved * penalty_per_day + chargeback)
     net = benefit - premium
     if net > 0:
-        verdict = "expedite"
+        expedite_premium_verdict = "expedite"
     elif net < 0:
-        verdict = "not_worth_it"
+        expedite_premium_verdict = "not_worth_it"
     else:
-        verdict = "break_even"
+        expedite_premium_verdict = "break_even"
     return {
         "base_cost_cents": base_cost,
         "premium_cents": v.quantize(premium, "1"),
@@ -137,7 +137,7 @@ def expedite_premium(values: Values) -> dict[str, object]:
         "benefit_cents": v.quantize(benefit, "1"),
         "net_benefit_cents": v.quantize(net, "1"),
         "premium_cents_per_day_saved": v.quantize(premium / days_saved, "1"),
-        "verdict": verdict,
+        "verdict": expedite_premium_verdict,
     }
 
 
@@ -163,11 +163,11 @@ def reject_chargeback(values: Values) -> dict[str, object]:
     recoverable = min(uncapped, Decimal(cap)) if cap else uncapped
     capped = bool(cap) and uncapped > cap
     if chargeback_rate == 0 or rejected == 0:
-        verdict = "no_chargeback"
+        reject_chargeback_verdict = "no_chargeback"
     elif capped:
-        verdict = "capped"
+        reject_chargeback_verdict = "capped"
     else:
-        verdict = "recoverable"
+        reject_chargeback_verdict = "recoverable"
     return {
         "gross_value_loss_cents": gross_loss,
         "chargeback_cents_per_piece": v.quantize(Decimal(value) * chargeback_rate),
@@ -176,7 +176,7 @@ def reject_chargeback(values: Values) -> dict[str, object]:
         "cap_applied": capped,
         "net_value_loss_cents": v.quantize(Decimal(gross_loss) - recoverable, "1"),
         "unpaid_vendor_rate_cents": rejected * rate,
-        "verdict": verdict,
+        "verdict": reject_chargeback_verdict,
     }
 
 
@@ -196,17 +196,17 @@ def retention_financing_cost(values: Values) -> dict[str, object]:
     financing = retained * annual_rate * days / 365
     effective_pct = pct(financing, Decimal(payable))
     if retention_rate == 0:
-        verdict = "no_retention"
+        retention_financing_verdict = "no_retention"
     elif effective_pct > 1:
-        verdict = "retention_costly"
+        retention_financing_verdict = "retention_costly"
     else:
-        verdict = "retention_cheap"
+        retention_financing_verdict = "retention_cheap"
     return {
         "retained_cents": v.quantize(retained, "1"),
         "released_now_cents": v.quantize(Decimal(payable) - retained, "1"),
         "financing_cost_cents": v.quantize(financing, "1"),
         "effective_cost_pct_of_payable": effective_pct,
-        "verdict": verdict,
+        "verdict": retention_financing_verdict,
     }
 
 

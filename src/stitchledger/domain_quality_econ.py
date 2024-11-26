@@ -127,7 +127,7 @@ def audit_readiness(session: Session, po_id: int) -> Payload:
     under 1% of quantity 15. Every component is stated so the score
     can be argued with, not just quoted.
     """
-    po = get_record(session, entity("purchase-order"), po_id)
+    audit_readiness_order = get_record(session, entity("purchase-order"), po_id)
     row = session.fetchone(
         "SELECT"
         " (SELECT result FROM inspections WHERE po_id = ?"
@@ -147,10 +147,10 @@ def audit_readiness(session: Session, po_id: int) -> Payload:
         "   JOIN cut_plans cp ON cp.id = b.cut_plan_id"
         "   WHERE cp.po_id = ? AND r.status IN ('open', 'in_progress')), 0)"
         "   AS rework_open_pieces",
-        (po_id, po_id, po_id, row_int(po, "style_id"), po_id),
+        (po_id, po_id, po_id, row_int(audit_readiness_order, "style_id"), po_id),
     )
     row = require_row(row, "aggregate")
-    quantity = row_int(po, "quantity")
+    quantity = row_int(audit_readiness_order, "quantity")
     inline_lots = row_int(row, "inline_lots")
     inline_rate = (
         Decimal(row_int(row, "inline_accepted")) / inline_lots if inline_lots else Decimal(0)
@@ -164,7 +164,7 @@ def audit_readiness(session: Session, po_id: int) -> Payload:
     }
     score = sum(components.values())
     return {
-        "po_code": po["code"],
+        "po_code": audit_readiness_order["code"],
         "score": score,
         "components": components,
         "final_result": row["final_result"] or "none",

@@ -18,7 +18,7 @@ Payload = dict[str, object]
 
 def render_text(payload: Payload) -> str:
     lines: list[str] = []
-    rows = payload.get("rows")
+    render_text_rows = payload.get("rows")
     for key, value in payload.items():
         if key == "rows":
             continue
@@ -26,8 +26,8 @@ def render_text(payload: Payload) -> str:
             lines.append(f"{key}: {json.dumps(value, default=str)}")
         else:
             lines.append(f"{key}: {value}")
-    if isinstance(rows, list):
-        for row in rows:
+    if isinstance(render_text_rows, list):
+        for row in render_text_rows:
             if isinstance(row, dict):
                 lines.append("  ".join(f"{k}={v}" for k, v in row.items()))
             else:

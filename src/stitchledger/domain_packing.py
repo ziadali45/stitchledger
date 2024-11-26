@@ -41,19 +41,21 @@ def mixed_carton_plan(
 ) -> Payload:
     """Fewest ratio-plus-solid cartons per colour for one order."""
     per_carton = v.positive_int(pieces_per_carton, "pieces_per_carton")
-    po = get_record(session, entity("purchase-order"), po_id)
+    mixed_carton_order = get_record(session, entity("purchase-order"), po_id)
     matrix = session.fetchall(
         "SELECT colour, size, SUM(quantity) AS qty FROM po_lines"
         " WHERE po_id = :po_id GROUP BY colour, size ORDER BY colour, size",
         {"po_id": po_id},
     )
     if not matrix:
-        raise refused("no_matrix", f"purchase order {po['code']} has no size matrix")
+        raise refused(
+            "no_matrix", f"purchase order {mixed_carton_order['code']} has no size matrix"
+        )
     stated_ratio = dict(parse_ratio_spec(ratio_spec)) if ratio_spec.strip() else None
     by_colour: dict[str, dict[str, int]] = {}
     for line in matrix:
         by_colour.setdefault(str(line["colour"]), {})[str(line["size"])] = row_int(line, "qty")
-    rows: list[Payload] = []
+    mixed_carton_rows: list[Payload] = []
     total_cartons = solid_only = total_pieces = part_cartons = 0
     for colour in sorted(by_colour):
         sizes = by_colour[colour]
@@ -71,7 +73,7 @@ def mixed_carton_plan(
         solid_only += plan.solid_only_cartons
         total_pieces += plan.pieces
         part_cartons += plan.part_cartons
-        rows.append(
+        mixed_carton_rows.append(
             {
                 "colour": colour,
                 "sizes": sizes,
@@ -91,17 +93,17 @@ def mixed_carton_plan(
         else Decimal(0)
     )
     return {
-        "po": po["code"],
+        "po": mixed_carton_order["code"],
         "pieces_per_carton": per_carton,
         "ratio_source": "stated" if stated_ratio is not None else "derived_from_matrix",
-        "colours": len(rows),
+        "colours": len(mixed_carton_rows),
         "pieces": total_pieces,
         "total_cartons": total_cartons,
         "solid_only_cartons": solid_only,
         "cartons_saved": solid_only - total_cartons,
         "part_cartons": part_cartons,
         "fill_pct": str(v.quantize(fill)),
-        "rows": rows,
+        "rows": mixed_carton_rows,
         "verdict": "saving" if total_cartons < solid_only else "solid_only_optimal",
     }
 
@@ -122,15 +124,17 @@ def carton_weight_plan(
     tolerance = v.decimal_range(
         variance_tolerance_pct, "variance_tolerance_pct", "0", "100", allow_zero=True
     )
-    po = get_record(session, entity("purchase-order"), po_id)
+    carton_weight_order = get_record(session, entity("purchase-order"), po_id)
     cartons = session.fetchall(
         "SELECT code, colour, quantity, gross_weight_kg, status FROM cartons"
         " WHERE po_id = :po_id AND status != 'held' ORDER BY code",
         {"po_id": po_id},
     )
     if not cartons:
-        raise refused("no_cartons", f"purchase order {po['code']} has no packed cartons")
-    rows: list[Payload] = []
+        raise refused(
+            "no_cartons", f"purchase order {carton_weight_order['code']} has no packed cartons"
+        )
+    carton_weight_rows: list[Payload] = []
     overweight: list[str] = []
     variance_flags: list[str] = []
     undeclared: list[str] = []
@@ -147,7 +151,7 @@ def carton_weight_plan(
             undeclared.append(str(carton["code"]))
             declared_text = None
             variance_pct = None
-            state = "undeclared"
+            carton_weight_state = "undeclared"
         else:
             declared_kg = row_decimal(carton, "gross_weight_kg")
             total_declared += declared_kg
@@ -155,13 +159,13 @@ def carton_weight_plan(
             variance_pct = str(v.quantize(abs(declared_kg - estimate) * 100 / estimate))
             if declared_kg > limit:
                 overweight.append(str(carton["code"]))
-                state = "overweight"
+                carton_weight_state = "overweight"
             elif abs(declared_kg - estimate) * 100 / estimate > tolerance:
                 variance_flags.append(str(carton["code"]))
-                state = "variance"
+                carton_weight_state = "variance"
             else:
-                state = "ok"
-        rows.append(
+                carton_weight_state = "ok"
+        carton_weight_rows.append(
             {
                 "carton": carton["code"],
                 "colour": carton["colour"],
@@ -169,17 +173,17 @@ def carton_weight_plan(
                 "estimated_kg": str(v.quantize(estimate, "0.001")),
                 "declared_kg": declared_text,
                 "variance_pct": variance_pct,
-                "state": state,
+                "state": carton_weight_state,
             }
         )
     if overweight:
-        verdict = "overweight_present"
+        carton_weight_verdict = "overweight_present"
     elif variance_flags or undeclared:
-        verdict = "variance_present"
+        carton_weight_verdict = "variance_present"
     else:
-        verdict = "weights_ok"
+        carton_weight_verdict = "weights_ok"
     return {
-        "po": po["code"],
+        "po": carton_weight_order["code"],
         "cartons": len(cartons),
         "pieces": total_pieces,
         "max_carton_kg": str(v.quantize(limit, "0.001")),
@@ -187,8 +191,8 @@ def carton_weight_plan(
         "overweight_cartons": overweight,
         "variance_cartons": variance_flags,
         "undeclared_cartons": undeclared,
-        "rows": rows,
-        "verdict": verdict,
+        "rows": carton_weight_rows,
+        "verdict": carton_weight_verdict,
     }
 
 
@@ -204,7 +208,7 @@ def container_load_plan(
     carton_volume = v.decimal_range(carton_cbm, "carton_cbm", "0.001", "10")
     container_volume = v.decimal_range(container_cbm, "container_cbm", "1", "200")
     payload = v.decimal_range(max_payload_kg, "max_payload_kg", "10", "100000")
-    po = get_record(session, entity("purchase-order"), po_id)
+    container_load_order = get_record(session, entity("purchase-order"), po_id)
     container_load_row = session.fetchone(
         "SELECT COUNT(*) AS cartons, COALESCE(SUM(quantity), 0) AS pieces,"
         " COALESCE(SUM(CAST(gross_weight_kg AS REAL)), 0) AS gross_kg,"
@@ -215,7 +219,9 @@ def container_load_plan(
     )
     cartons = row_int(container_load_row, "cartons") if container_load_row else 0
     if not cartons:
-        raise refused("no_cartons", f"purchase order {po['code']} has no packed cartons")
+        raise refused(
+            "no_cartons", f"purchase order {container_load_order['code']} has no packed cartons"
+        )
     gross_kg = row_decimal(container_load_row, "gross_kg") if container_load_row else Decimal(0)
     unweighed = row_int(container_load_row, "unweighed") if container_load_row else 0
     by_volume = int(container_volume / carton_volume)
@@ -229,7 +235,7 @@ def container_load_plan(
     containers = math.ceil(cartons / per_container)
     last = cartons - (containers - 1) * per_container
     return {
-        "po": po["code"],
+        "po": container_load_order["code"],
         "cartons": cartons,
         "pieces": row_int(container_load_row, "pieces") if container_load_row else 0,
         "gross_kg": str(v.quantize(gross_kg, "0.001")),

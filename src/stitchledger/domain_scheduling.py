@@ -41,15 +41,16 @@ def book_shipment(session: Session, raw: dict[str, object], *, actor: str) -> Pa
     """Book freight for an open order; one active booking per order."""
     _booking_dates(raw)
     with session.transaction():
-        po = get_record(session, entity("purchase-order"), raw.get("po_id"))
-        if po["status"] not in OPEN_PO:
+        book_shipment_order = get_record(session, entity("purchase-order"), raw.get("po_id"))
+        if book_shipment_order["status"] not in OPEN_PO:
             raise refused(
-                "order_not_open", f"purchase order is {po['status']}, not open for booking"
+                "order_not_open",
+                f"purchase order is {book_shipment_order['status']}, not open for booking",
             )
         active = session.scalar_int(
             "SELECT COUNT(*) AS n FROM shipment_bookings"
             " WHERE po_id = ? AND status IN ('booked', 'confirmed', 'loaded')",
-            (row_int(po, "id"),),
+            (row_int(book_shipment_order, "id"),),
         )
         if active:
             raise refused(
@@ -57,10 +58,11 @@ def book_shipment(session: Session, raw: dict[str, object], *, actor: str) -> Pa
                 "order already has an active booking; cancel or reschedule it first",
             )
         record = create_record(session, entity("shipment-booking"), raw)
-        record["po_code"] = po["code"]
-        record["ship_date"] = po["ship_date"]
+        record["po_code"] = book_shipment_order["code"]
+        record["ship_date"] = book_shipment_order["ship_date"]
         record["days_before_ship_date"] = (
-            v.parse_date(po["ship_date"], "ship_date") - v.parse_date(record["etd"], "etd")
+            v.parse_date(book_shipment_order["ship_date"], "ship_date")
+            - v.parse_date(record["etd"], "etd")
         ).days
         return record
 
@@ -145,18 +147,18 @@ def schedule_board(session: Session, *, as_of: date) -> Payload:
         packed = row_int(row, "packed")
         quantity = row_int(row, "quantity")
         if row["booking_code"] is None:
-            verdict = "unbooked_late" if ship_date < as_of else "unbooked"
+            schedule_board_verdict = "unbooked_late" if ship_date < as_of else "unbooked"
             days_to_cutoff = None
         else:
             cutoff = v.parse_date(row["cutoff_date"], "cutoff_date")
             days_to_cutoff = (cutoff - as_of).days
             if days_to_cutoff < 0 and row["booking_status"] != "sailed":
-                verdict = "cutoff_missed"
+                schedule_board_verdict = "cutoff_missed"
             elif days_to_cutoff <= 3 and packed < quantity:
-                verdict = "at_risk"
+                schedule_board_verdict = "at_risk"
             else:
-                verdict = "on_track"
-        counts[verdict] += 1
+                schedule_board_verdict = "on_track"
+        counts[schedule_board_verdict] += 1
         board.append(
             {
                 "po_code": row["po_code"],
@@ -171,7 +173,7 @@ def schedule_board(session: Session, *, as_of: date) -> Payload:
                 "booking_status": row["booking_status"],
                 "final_result": row["final_result"] or "none",
                 "days_to_cutoff": days_to_cutoff,
-                "verdict": verdict,
+                "verdict": schedule_board_verdict,
             }
         )
     attention = counts["cutoff_missed"] + counts["unbooked_late"] + counts["at_risk"]
@@ -191,8 +193,8 @@ def quote_comparison(session: Session, po_id: int, *, cbm: str, as_of: date) -> 
     overall is useless if it lands after the buyer deadline.
     """
     volume = v.decimal_range(cbm, "cbm", low="0.001", high="100000")
-    po = get_record(session, entity("purchase-order"), po_id)
-    ship_date = v.parse_date(po["ship_date"], "ship_date")
+    quote_comparison_order = get_record(session, entity("purchase-order"), po_id)
+    ship_date = v.parse_date(quote_comparison_order["ship_date"], "ship_date")
     quote_comparison_rows = session.fetchall(
         "SELECT code, carrier, method, origin, destination, rate_cents_per_cbm,"
         " transit_days, valid_until FROM freight_quotes"
@@ -221,8 +223,8 @@ def quote_comparison(session: Session, po_id: int, *, cbm: str, as_of: date) -> 
         )
     meeting = [q for q in quotes if q["meets_ship_date"]]
     return {
-        "po_code": po["code"],
-        "ship_date": po["ship_date"],
+        "po_code": quote_comparison_order["code"],
+        "ship_date": quote_comparison_order["ship_date"],
         "cbm": str(volume),
         "quotes": quotes,
         "cheapest": quotes[0]["code"] if quotes else None,

@@ -60,9 +60,9 @@ def _final_result(session: Session, po_id: int) -> str:
 
 def order_readiness(session: Session, po_id: int, *, as_of: date) -> Payload:
     """Stage-by-stage shipment readiness with named blockers."""
-    po = get_record(session, entity("purchase-order"), po_id)
-    quantity = row_int(po, "quantity")
-    ship = v.parse_date(po["ship_date"], "ship_date")
+    order_readiness_order = get_record(session, entity("purchase-order"), po_id)
+    quantity = row_int(order_readiness_order, "quantity")
+    ship = v.parse_date(order_readiness_order["ship_date"], "ship_date")
     stages: list[Payload] = []
     blockers: list[str] = []
     done_by_stage: dict[str, int] = {}
@@ -87,16 +87,16 @@ def order_readiness(session: Session, po_id: int, *, as_of: date) -> Payload:
     ready = not blockers
     days = business_days_between(as_of, ship)
     if ready:
-        verdict = "ready"
+        order_readiness_verdict = "ready"
     elif as_of > ship:
-        verdict = "overdue"
+        order_readiness_verdict = "overdue"
     elif days <= 5:
-        verdict = "at_risk"
+        order_readiness_verdict = "at_risk"
     else:
-        verdict = "on_track"
+        order_readiness_verdict = "on_track"
     return {
-        "purchase_order": po["code"],
-        "status": po["status"],
+        "purchase_order": order_readiness_order["code"],
+        "status": order_readiness_order["status"],
         "quantity": quantity,
         "ship_date": ship.isoformat(),
         "as_of": as_of.isoformat(),
@@ -104,7 +104,7 @@ def order_readiness(session: Session, po_id: int, *, as_of: date) -> Payload:
         "stages": stages,
         "final_inspection": final,
         "blockers": blockers,
-        "verdict": verdict,
+        "verdict": order_readiness_verdict,
     }
 
 
@@ -112,9 +112,9 @@ def required_output(
     session: Session, po_id: int, *, as_of: date, efficiency_bp: int = 8000
 ) -> Payload:
     """Pieces per business day still needed versus demonstrated rate."""
-    po = get_record(session, entity("purchase-order"), po_id)
-    quantity = row_int(po, "quantity")
-    ship = v.parse_date(po["ship_date"], "ship_date")
+    required_output_order = get_record(session, entity("purchase-order"), po_id)
+    quantity = row_int(required_output_order, "quantity")
+    ship = v.parse_date(required_output_order["ship_date"], "ship_date")
     efficiency = Decimal(v.bp_range(efficiency_bp, "efficiency_bp")) / Decimal(10000)
     produced_row = session.fetchone(
         "SELECT COALESCE(SUM(produced), 0) AS produced,"
@@ -129,7 +129,7 @@ def required_output(
     required_per_day = -(-remaining // days_left) if days_left else remaining
     demonstrated = Decimal(produced) / Decimal(entry_days) if entry_days else Decimal(0)
     style = session.fetchone(
-        "SELECT smv_minutes FROM styles WHERE id = ?", (row_int(po, "style_id"),)
+        "SELECT smv_minutes FROM styles WHERE id = ?", (row_int(required_output_order, "style_id"),)
     )
     smv = row_decimal(style, "smv_minutes") if style else Decimal(0)
     lines = session.fetchall(
@@ -138,17 +138,17 @@ def required_output(
     daily_minutes = sum(row_int(r, "operators") * row_int(r, "shift_minutes") for r in lines)
     capacity = Decimal(daily_minutes) * efficiency / smv if smv > 0 else Decimal(0)
     if remaining == 0:
-        verdict = "complete"
+        required_output_verdict = "complete"
     elif days_left == 0:
-        verdict = "overdue"
+        required_output_verdict = "overdue"
     elif Decimal(required_per_day) <= demonstrated:
-        verdict = "feasible"
+        required_output_verdict = "feasible"
     elif Decimal(required_per_day) <= capacity:
-        verdict = "tight"
+        required_output_verdict = "tight"
     else:
-        verdict = "infeasible"
+        required_output_verdict = "infeasible"
     return {
-        "purchase_order": po["code"],
+        "purchase_order": required_output_order["code"],
         "quantity": quantity,
         "produced": produced,
         "remaining": remaining,
@@ -159,7 +159,7 @@ def required_output(
         "demonstrated_per_day": str(v.quantize(demonstrated)),
         "capacity_per_day": str(v.quantize(capacity)),
         "efficiency_bp": int(efficiency * 10000),
-        "verdict": verdict,
+        "verdict": required_output_verdict,
     }
 
 

@@ -8,7 +8,7 @@ from stitchledger.engine import run_calc
 
 
 def test_roll_yield_and_throughput() -> None:
-    result = run_calc(
+    roll_yield_result = run_calc(
         "fabric-roll-yield",
         {
             "roll_length_m": "1500",
@@ -17,9 +17,9 @@ def test_roll_yield_and_throughput() -> None:
             "consumption_m_per_garment": "1.2",
         },
     )
-    assert result["usable_m"] == Decimal("1460.00")
-    assert result["garments"] == 1216
-    assert result["yield_pct"] == Decimal("97.33")
+    assert roll_yield_result["usable_m"] == Decimal("1460.00")
+    assert roll_yield_result["garments"] == 1216
+    assert roll_yield_result["yield_pct"] == Decimal("97.33")
     throughput = run_calc(
         "inspection-throughput", {"sample_size": 315, "pieces_per_hour": "60", "window_hours": "4"}
     )
@@ -29,7 +29,7 @@ def test_roll_yield_and_throughput() -> None:
 
 
 def test_contribution_and_safety() -> None:
-    result = run_calc(
+    contribution_and_result = run_calc(
         "contribution-per-minute",
         {
             "price_cents": 625,
@@ -38,9 +38,9 @@ def test_contribution_and_safety() -> None:
             "fixed_cost_cents_per_day": 500000,
         },
     )
-    assert result["contribution_cents"] == 135
-    assert result["contribution_per_minute_cents"] == Decimal("10.80")
-    assert result["break_even_minutes_per_day"] == 46297
+    assert contribution_and_result["contribution_cents"] == 135
+    assert contribution_and_result["contribution_per_minute_cents"] == Decimal("10.80")
+    assert contribution_and_result["break_even_minutes_per_day"] == 46297
     safety = run_calc(
         "margin-of-safety", {"actual_pieces": 12000, "break_even_pieces": 9000, "price_cents": 625}
     )

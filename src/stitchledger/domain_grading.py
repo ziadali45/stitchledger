@@ -131,7 +131,7 @@ def allocate_matrix(
     pairs = parse_ratio_spec(ratio_spec)
     colour = v.require_text(colour, "colour", max_len=100)
     with session.transaction():
-        po = get_record(session, entity("purchase-order"), po_id)
+        matrix_order = get_record(session, entity("purchase-order"), po_id)
         existing = session.fetchall(
             "SELECT id, size, quantity FROM po_lines WHERE po_id = ? AND colour = ? ORDER BY id",
             (po_id, colour),
@@ -140,11 +140,11 @@ def allocate_matrix(
             "SELECT COALESCE(SUM(quantity), 0) AS n FROM po_lines WHERE po_id = ? AND colour != ?",
             (po_id, colour),
         )
-        available = row_int(po, "quantity") - other_total
+        available = row_int(matrix_order, "quantity") - other_total
         if available < 0:
             raise refused(
                 "matrix_over_allocated",
-                f"other colours already allocate {other_total} of {row_int(po, 'quantity')}",
+                f"other colours allocate {other_total} of {row_int(matrix_order, 'quantity')}",
             )
         if existing and not replace:
             raise refused(
@@ -172,7 +172,7 @@ def allocate_matrix(
             )
             created[-1]["ratio"] = ratio
         return {
-            "po": po["code"],
+            "po": matrix_order["code"],
             "colour": colour,
             "allocated": sum(quantities),
             "available": available,
@@ -202,10 +202,10 @@ def consumption_by_size(
     base_chest = Decimal(str(base_row["value"]))
     if base_chest <= 0:
         raise refused("bad_grade_rule", "base chest measurement must be positive")
-    rows = []
+    consumption_by_rows = []
     for row in chest:
         factor = Decimal(str(row["value"])) / base_chest
-        rows.append(
+        consumption_by_rows.append(
             {
                 "size": row["size"],
                 "chest": row["value"],
@@ -213,4 +213,4 @@ def consumption_by_size(
                 "consumption": str(v.quantize(base * factor, "0.0001")),
             }
         )
-    return {"style": chart["style"], "base_size": base_size, "rows": rows}
+    return {"style": chart["style"], "base_size": base_size, "rows": consumption_by_rows}

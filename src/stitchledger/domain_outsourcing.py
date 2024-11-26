@@ -98,13 +98,13 @@ def vendor_scorecard_board(session: Session, *, as_of: date) -> Payload:
         key=lambda item: (-Decimal(str(item["score"])), str(item["vendor"]))
     )
     if any(row["band"] == "probation" for row in vendor_scorecard_entries):
-        verdict = "probation_present"
+        vendor_scorecard_verdict = "probation_present"
     elif any(row["band"] == "acceptable" for row in vendor_scorecard_entries):
-        verdict = "acceptable_present"
+        vendor_scorecard_verdict = "acceptable_present"
     elif vendor_scorecard_entries:
-        verdict = "preferred_vendors"
+        vendor_scorecard_verdict = "preferred_vendors"
     else:
-        verdict = "no_vendors"
+        vendor_scorecard_verdict = "no_vendors"
     return {
         "as_of": day,
         "weights": {"quality": 50, "delivery": 30, "completion": 20},
@@ -113,7 +113,7 @@ def vendor_scorecard_board(session: Session, *, as_of: date) -> Payload:
             row["vendor"] for row in vendor_scorecard_entries if row["band"] == "probation"
         ],
         "rows": vendor_scorecard_entries,
-        "verdict": verdict,
+        "verdict": vendor_scorecard_verdict,
     }
 
 
@@ -167,13 +167,13 @@ def subcontract_exposure_board(session: Session, *, as_of: date) -> Payload:
     )
     top = subcontract_exposure_entries[0] if subcontract_exposure_entries else None
     if not total_outstanding:
-        verdict = "no_exposure"
+        subcontract_exposure_verdict = "no_exposure"
     elif overdue_outstanding:
-        verdict = "overdue_exposure"
+        subcontract_exposure_verdict = "overdue_exposure"
     elif top is not None and Decimal(str(top["share_pct"])) >= 60:
-        verdict = "concentrated_exposure"
+        subcontract_exposure_verdict = "concentrated_exposure"
     else:
-        verdict = "spread_exposure"
+        subcontract_exposure_verdict = "spread_exposure"
     return {
         "as_of": day,
         "vendors": len(subcontract_exposure_entries),
@@ -188,7 +188,7 @@ def subcontract_exposure_board(session: Session, *, as_of: date) -> Payload:
         "top_vendor": top["vendor"] if top else None,
         "top_share_pct": top["share_pct"] if top else "0.00",
         "rows": subcontract_exposure_entries,
-        "verdict": verdict,
+        "verdict": subcontract_exposure_verdict,
     }
 
 
@@ -227,13 +227,13 @@ def process_yield_board(
         payable = row_int(row, "payable_cents")
         reject_rate = Decimal(rejected * 100) / accounted if accounted else Decimal(0)
         if accounted >= 50 and reject_rate >= 5:
-            state = "high_reject"
+            process_yield_state = "high_reject"
         elif accounted >= 50 and reject_rate >= 2:
-            state = "watch"
+            process_yield_state = "watch"
         elif accounted:
-            state = "yield_ok"
+            process_yield_state = "yield_ok"
         else:
-            state = "no_receipts"
+            process_yield_state = "no_receipts"
         process_yield_entries.append(
             {
                 "process": row["process"],
@@ -254,20 +254,20 @@ def process_yield_board(
                     if received
                     else None
                 ),
-                "state": state,
+                "state": process_yield_state,
             }
         )
     process_yield_entries.sort(
         key=lambda item: (-Decimal(str(item["reject_rate_pct"])), str(item["process"]))
     )
     if any(row["state"] == "high_reject" for row in process_yield_entries):
-        verdict = "high_reject_present"
+        process_yield_verdict = "high_reject_present"
     elif any(row["state"] == "watch" for row in process_yield_entries):
-        verdict = "watch_present"
+        process_yield_verdict = "watch_present"
     elif process_yield_entries:
-        verdict = "yield_ok"
+        process_yield_verdict = "yield_ok"
     else:
-        verdict = "no_orders"
+        process_yield_verdict = "no_orders"
     return {
         "period": period,
         "reject_handling_cents_per_piece": handling,
@@ -277,5 +277,5 @@ def process_yield_board(
         "total_rejected": sum(int(str(row["rejected"])) for row in process_yield_entries),
         "total_payable_cents": sum(int(str(row["payable_cents"])) for row in process_yield_entries),
         "rows": process_yield_entries,
-        "verdict": verdict,
+        "verdict": process_yield_verdict,
     }

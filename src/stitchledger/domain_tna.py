@@ -36,8 +36,8 @@ def generate_tna(session: Session, po_id: int, *, weekend: str = "sat,sun", acto
     are inserted, so re-running after a ship-date change reports the delta
     instead of duplicating the calendar.
     """
-    po = get_record(session, entity("purchase-order"), po_id)
-    ship = v.parse_date(po["ship_date"], "ship_date")
+    generate_tna_order = get_record(session, entity("purchase-order"), po_id)
+    ship = v.parse_date(generate_tna_order["ship_date"], "ship_date")
     weekend_days = parse_weekend(weekend)
     created: list[Payload] = []
     existing = {
@@ -56,7 +56,7 @@ def generate_tna(session: Session, po_id: int, *, weekend: str = "sat,sun", acto
             )
             created.append(task)
     return {
-        "po": po["code"],
+        "po": generate_tna_order["code"],
         "ship_date": ship.isoformat(),
         "created": len(created),
         "existing": len(existing),
@@ -65,7 +65,7 @@ def generate_tna(session: Session, po_id: int, *, weekend: str = "sat,sun", acto
 
 
 def tna_status(session: Session, po_id: int, *, as_of: date) -> Payload:
-    po = get_record(session, entity("purchase-order"), po_id)
+    tna_status_order = get_record(session, entity("purchase-order"), po_id)
     tna_status_rows = session.fetchall(
         "SELECT name, owner, planned_date, done_date, status FROM tna_tasks"
         " WHERE po_id = ? ORDER BY planned_date, id",
@@ -82,9 +82,9 @@ def tna_status(session: Session, po_id: int, *, as_of: date) -> Payload:
                     "business_days_overdue": business_days_between(planned, as_of),
                 }
             )
-    ship = v.parse_date(po["ship_date"], "ship_date")
+    ship = v.parse_date(tna_status_order["ship_date"], "ship_date")
     return {
-        "po": po["code"],
+        "po": tna_status_order["code"],
         "as_of": as_of.isoformat(),
         "ship_date": ship.isoformat(),
         "days_to_ship": (ship - as_of).days,
@@ -139,15 +139,15 @@ def close_order(
     billed outside the system), never by omission.
     """
     with session.transaction():
-        po = get_record(session, entity("purchase-order"), key)
-        if po["status"] != "shipped":
+        close_order_value = get_record(session, entity("purchase-order"), key)
+        if close_order_value["status"] != "shipped":
             raise refused(
                 "bad_transition",
-                f"purchase-order cannot move {po['status']} -> closed",
-                **{"from": str(po["status"]), "to": "closed"},
+                f"purchase-order cannot move {close_order_value['status']} -> closed",
+                **{"from": str(close_order_value["status"]), "to": "closed"},
             )
-        po_id = row_int(po, "id")
-        ordered = row_int(po, "quantity")
+        po_id = row_int(close_order_value, "id")
+        ordered = row_int(close_order_value, "quantity")
         shipped = session.scalar_int(
             "SELECT COALESCE(SUM(quantity), 0) AS n FROM shipments"
             " WHERE po_id = ? AND status != 'cancelled'",
@@ -179,7 +179,7 @@ def close_order(
             raise refused(
                 "invoice_missing",
                 "order has no invoice; pass --allow-uninvoiced to close anyway",
-                po=str(po["code"]),
+                po=str(close_order_value["code"]),
             )
         session.update(
             "purchase_orders",
