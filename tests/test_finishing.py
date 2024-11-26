@@ -37,12 +37,12 @@ def test_carton_ratio_plan(factory: Cli) -> None:
     assert rows["M"]["cartons"] == 21
     assert rows["M"]["variance"] == "0.00"
     assert plan["total_cartons"] == 43
-    payload = factory.negative(
+    carton_ratio_payload = factory.negative(
         "purchase-order carton-plan", key="PO-1", ratio_spec="S:1,M:1,XL:1", pieces_per_carton=24
     )
-    assert payload["verdict"] == "ratio_mismatch"
-    assert payload["unknown_ratio_sizes"] == ["XL"]
-    rows = {row["size"]: row for row in payload["rows"]}
+    assert carton_ratio_payload["verdict"] == "ratio_mismatch"
+    assert carton_ratio_payload["unknown_ratio_sizes"] == ["XL"]
+    rows = {row["size"]: row for row in carton_ratio_payload["rows"]}
     assert rows["M"]["variance"] == "166.67"
 
 
@@ -55,15 +55,17 @@ def ship_with_cartons(factory: Cli) -> None:
 
 def test_link_cartons_packing_list(factory: Cli) -> None:
     ship_with_cartons(factory)
-    payload = factory.negative("shipment cartons", key="SHP-1")
-    assert payload["verdict"] == "empty"
+    link_cartons_payload = factory.negative("shipment cartons", key="SHP-1")
+    assert link_cartons_payload["verdict"] == "empty"
     linked = factory.ok("shipment link-cartons", key="SHP-1", carton_codes="CTN-1")
     assert linked["linked_pieces"] == 600
     assert linked["unlinked_pieces"] == 400
     assert linked["verdict"] == "partial"
     assert factory.ok("carton show", key="CTN-1")["status"] == "shipped"
-    refused = factory.refused("shipment link-cartons", key="SHP-1", carton_codes="CTN-1")
-    assert refused["error"] == "carton_not_packed"
+    link_cartons_refused = factory.refused(
+        "shipment link-cartons", key="SHP-1", carton_codes="CTN-1"
+    )
+    assert link_cartons_refused["error"] == "carton_not_packed"
     complete = factory.ok("shipment link-cartons", key="SHP-1", carton_codes="CTN-2")
     assert complete["verdict"] == "complete"
     assert complete["cartons"] == 2
@@ -74,14 +76,18 @@ def test_link_cartons_refusals_are_atomic(factory: Cli) -> None:
     ship_with_cartons(factory)
     factory.create("purchase-order", code="PO-2", quantity=10, ship_date="2026-05-01")
     factory.create("carton", code="CTN-9", po_id="PO-2", size_mix="M", quantity=10)
-    refused = factory.refused("shipment link-cartons", key="SHP-1", carton_codes="CTN-1,CTN-9")
-    assert refused["error"] == "carton_wrong_po"
+    link_cartons_refused = factory.refused(
+        "shipment link-cartons", key="SHP-1", carton_codes="CTN-1,CTN-9"
+    )
+    assert link_cartons_refused["error"] == "carton_wrong_po"
     # Nothing from the refused batch was linked or shipped.
     assert factory.ok("carton show", key="CTN-1")["status"] == "packed"
-    _code, payload, _ = factory.run("shipment cartons", key="SHP-1")
-    assert payload["linked_pieces"] == 0
-    refused = factory.refused("shipment link-cartons", key="SHP-1", carton_codes="CTN-1,CTN-1")
-    assert refused["error"] == "duplicate_carton"
+    _code, link_cartons_payload, _ = factory.run("shipment cartons", key="SHP-1")
+    assert link_cartons_payload["linked_pieces"] == 0
+    link_cartons_refused = factory.refused(
+        "shipment link-cartons", key="SHP-1", carton_codes="CTN-1,CTN-1"
+    )
+    assert link_cartons_refused["error"] == "duplicate_carton"
     factory.refused("shipment link-cartons", key="SHP-1", carton_codes=" ", error="no_cartons")
 
 
@@ -90,6 +96,8 @@ def test_link_cartons_cannot_exceed_shipment(factory: Cli) -> None:
     factory.create("carton", code="CTN-2", size_mix="M", quantity=500)
     accept_final(factory)
     factory.create("shipment", code="SHP-1")
-    refused = factory.refused("shipment link-cartons", key="SHP-1", carton_codes="CTN-1,CTN-2")
-    assert refused["error"] == "cartons_exceed_shipment"
+    link_cartons_refused = factory.refused(
+        "shipment link-cartons", key="SHP-1", carton_codes="CTN-1,CTN-2"
+    )
+    assert link_cartons_refused["error"] == "cartons_exceed_shipment"
     assert factory.ok("carton show", key="CTN-2")["status"] == "packed"

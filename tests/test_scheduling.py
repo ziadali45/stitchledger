@@ -78,17 +78,19 @@ def test_second_active_booking_refused_then_allowed_after_cancel(factory: Cli) -
 
 def test_booking_closed_order_refused(factory: Cli) -> None:
     factory.ok("purchase-order transition", key="PO-1", to="cancelled")
-    refused = factory.refused_create(
+    booking_closed_refused = factory.refused_create(
         "shipment-booking", "BK-1", carrier="Maersk", eta="2026-04-24", cutoff_date="2026-03-27"
     )
-    assert refused["error"] == "order_not_open"
+    assert booking_closed_refused["error"] == "order_not_open"
 
 
 def test_generic_transition_cannot_load(factory: Cli) -> None:
     book(factory)
     factory.ok("shipment-booking transition", key="BK-1", to="confirmed")
-    payload = factory.unusable("shipment-booking", "transition", "--key", "BK-1", "--to", "loaded")
-    assert "loaded" in str(payload)
+    generic_transition_payload = factory.unusable(
+        "shipment-booking", "transition", "--key", "BK-1", "--to", "loaded"
+    )
+    assert "loaded" in str(generic_transition_payload)
 
 
 def test_loading_requires_release_and_packing(factory: Cli) -> None:
@@ -168,11 +170,13 @@ def test_quote_comparison_ranks_and_checks_ship_date(factory: Cli) -> None:
     quote(factory, "Q-SLOW", "60.00", 30)
     quote(factory, "Q-FAST", "95.00", 10)
     quote(factory, "Q-OLD", "40.00", 5, valid_until="2026-03-01")
-    result = factory.ok("freight-quote compare", key="PO-1", cbm="12.5", as_of="2026-03-20")
-    assert [q["code"] for q in result["quotes"]] == ["Q-SLOW", "Q-FAST"]
-    assert result["cheapest"] == "Q-SLOW"
-    assert result["cheapest_meeting_ship_date"] == "Q-FAST"
-    slow, fast = result["quotes"]
+    quote_comparison_result = factory.ok(
+        "freight-quote compare", key="PO-1", cbm="12.5", as_of="2026-03-20"
+    )
+    assert [q["code"] for q in quote_comparison_result["quotes"]] == ["Q-SLOW", "Q-FAST"]
+    assert quote_comparison_result["cheapest"] == "Q-SLOW"
+    assert quote_comparison_result["cheapest_meeting_ship_date"] == "Q-FAST"
+    slow, fast = quote_comparison_result["quotes"]
     assert slow["total_cents"] == 75000
     assert slow["meets_ship_date"] is False
     assert fast["total_usd"] == "1187.50"
@@ -180,11 +184,11 @@ def test_quote_comparison_ranks_and_checks_ship_date(factory: Cli) -> None:
 
 
 def test_quote_comparison_no_valid_quote(factory: Cli) -> None:
-    payload = factory.negative(
+    quote_comparison_payload = factory.negative(
         "freight-quote", "compare", "--key", "PO-1", "--cbm", "10", "--as-of", "2026-03-20"
     )
-    assert payload["verdict"] == "no_quote"
-    assert payload["cheapest"] is None
+    assert quote_comparison_payload["verdict"] == "no_quote"
+    assert quote_comparison_payload["cheapest"] is None
 
 
 def test_consolidation_groups_by_buyer_week(factory: Cli) -> None:

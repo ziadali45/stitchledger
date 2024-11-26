@@ -79,7 +79,7 @@ def require_lay_covered(session: Session, cut_plan_id: int) -> Payload:
 
 def bundle_tickets(session: Session, po_id: int) -> Payload:
     """Deterministic ticket list for every bundle cut for one order."""
-    po = get_record(session, entity("purchase-order"), po_id)
+    bundle_tickets_order = get_record(session, entity("purchase-order"), po_id)
     bundle_tickets_rows = session.fetchall(
         "SELECT b.code, b.colour, b.size, b.quantity, b.stage, b.status, c.code AS cut_plan"
         " FROM bundles b JOIN cut_plans c ON c.id = b.cut_plan_id"
@@ -90,7 +90,7 @@ def bundle_tickets(session: Session, po_id: int) -> Payload:
     for index, row in enumerate(bundle_tickets_rows, start=1):
         tickets.append(
             {
-                "ticket": f"{po['code']}-{index:04d}",
+                "ticket": f"{bundle_tickets_order['code']}-{index:04d}",
                 "bundle": row["code"],
                 "cut_plan": row["cut_plan"],
                 "colour": row["colour"],
@@ -101,7 +101,7 @@ def bundle_tickets(session: Session, po_id: int) -> Payload:
             }
         )
     return {
-        "po": po["code"],
+        "po": bundle_tickets_order["code"],
         "tickets": len(tickets),
         "pieces": sum(row_int(row, "quantity") for row in bundle_tickets_rows),
         "rows": tickets,
@@ -110,7 +110,7 @@ def bundle_tickets(session: Session, po_id: int) -> Payload:
 
 def cut_shortage(session: Session, po_id: int) -> Payload:
     """Matrix quantity versus planned, bundled and short pieces by size."""
-    po = get_record(session, entity("purchase-order"), po_id)
+    cut_shortage_order = get_record(session, entity("purchase-order"), po_id)
     matrix = session.fetchall(
         "SELECT colour, size, SUM(quantity) AS qty FROM po_lines WHERE po_id = ?"
         " GROUP BY colour, size ORDER BY colour, size",
@@ -124,7 +124,7 @@ def cut_shortage(session: Session, po_id: int) -> Payload:
         (po_id,),
     )
     by_key = {(str(r["colour"]), str(r["size"])): r for r in bundled}
-    rows: list[Payload] = []
+    cut_shortage_rows: list[Payload] = []
     total_short = 0
     for line in matrix:
         key = (str(line["colour"]), str(line["size"]))
@@ -134,7 +134,7 @@ def cut_shortage(session: Session, po_id: int) -> Payload:
         ordered = row_int(line, "qty")
         gap = ordered - cut
         total_short += max(gap, 0)
-        rows.append(
+        cut_shortage_rows.append(
             {
                 "colour": key[0],
                 "size": key[1],
@@ -151,11 +151,11 @@ def cut_shortage(session: Session, po_id: int) -> Payload:
         (po_id,),
     )
     return {
-        "po": po["code"],
-        "ordered": row_int(po, "quantity"),
+        "po": cut_shortage_order["code"],
+        "ordered": row_int(cut_shortage_order, "quantity"),
         "planned": planned,
         "total_gap": total_short,
-        "rows": rows,
+        "rows": cut_shortage_rows,
         "verdict": "complete" if total_short == 0 else "short",
     }
 

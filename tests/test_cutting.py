@@ -13,13 +13,13 @@ def make_plan(factory: Cli, code: str = "CP-1", marker: str = "6.5", plies: int 
 
 def test_lay_check_short_then_covered(factory: Cli) -> None:
     make_plan(factory)  # demand 6.5 * 80 = 520 m
-    payload = factory.negative("cut-plan lay-check", key="CP-1")
-    assert payload["fabric_demand_m"] == "520.00"
-    assert payload["committed_m"] == "0"
-    assert payload["shortfall_m"] == "520.00"
-    assert payload["garments_per_ply"] == "12.50"
-    assert payload["metres_per_garment"] == "0.5200"
-    assert payload["efficiency_verdict"] == "good"
+    lay_check_payload = factory.negative("cut-plan lay-check", key="CP-1")
+    assert lay_check_payload["fabric_demand_m"] == "520.00"
+    assert lay_check_payload["committed_m"] == "0"
+    assert lay_check_payload["shortfall_m"] == "520.00"
+    assert lay_check_payload["garments_per_ply"] == "12.50"
+    assert lay_check_payload["metres_per_garment"] == "0.5200"
+    assert lay_check_payload["efficiency_verdict"] == "good"
     inspect_roll_ok(factory)
     reserve(factory, "RSV-1", "520")
     covered = factory.ok("cut-plan lay-check", key="CP-1")
@@ -36,39 +36,41 @@ def test_lay_check_efficiency_bands(factory: Cli) -> None:
     factory.create(
         "cut-plan", "CP-LOW", marker_length_m="5", plies=10, efficiency_bp=6500, planned_qty=100
     )
-    payload = factory.negative("cut-plan lay-check", key="CP-LOW")  # no fabric committed yet
-    assert payload["efficiency_verdict"] == "poor"
-    assert payload["fabric_demand_m"] == "50.00"
+    lay_check_payload = factory.negative(
+        "cut-plan lay-check", key="CP-LOW"
+    )  # no fabric committed yet
+    assert lay_check_payload["efficiency_verdict"] == "poor"
+    assert lay_check_payload["fabric_demand_m"] == "50.00"
 
 
 def test_bundle_tickets_deterministic(factory: Cli) -> None:
     make_bundle(factory, "BND-2", 250)
     factory.create("bundle", code="BND-1", size="S", quantity=250)
-    result = factory.ok("purchase-order bundle-tickets", key="PO-1")
-    assert result["tickets"] == 2
-    assert result["pieces"] == 500
+    bundle_tickets_result = factory.ok("purchase-order bundle-tickets", key="PO-1")
+    assert bundle_tickets_result["tickets"] == 2
+    assert bundle_tickets_result["pieces"] == 500
     # Ordered by colour, size, id regardless of creation order (M before S).
-    assert [row["ticket"] for row in result["rows"]] == ["PO-1-0001", "PO-1-0002"]
-    assert [row["bundle"] for row in result["rows"]] == ["BND-2", "BND-1"]
+    assert [row["ticket"] for row in bundle_tickets_result["rows"]] == ["PO-1-0001", "PO-1-0002"]
+    assert [row["bundle"] for row in bundle_tickets_result["rows"]] == ["BND-2", "BND-1"]
     again = factory.ok("purchase-order bundle-tickets", key="PO-1")
-    assert again["rows"] == result["rows"]
+    assert again["rows"] == bundle_tickets_result["rows"]
 
 
 def test_cut_shortage_by_size(factory: Cli) -> None:
-    payload = factory.negative("purchase-order cut-shortage", key="PO-1")
-    assert payload["ordered"] == 1000
-    assert payload["planned"] == 0
-    assert payload["total_gap"] == 1000
-    gaps = {row["size"]: row["gap"] for row in payload["rows"]}
+    cut_shortage_payload = factory.negative("purchase-order cut-shortage", key="PO-1")
+    assert cut_shortage_payload["ordered"] == 1000
+    assert cut_shortage_payload["planned"] == 0
+    assert cut_shortage_payload["total_gap"] == 1000
+    gaps = {row["size"]: row["gap"] for row in cut_shortage_payload["rows"]}
     assert gaps == {"S": 250, "M": 500, "L": 250}
     make_bundle(factory, "BND-S", 250)
     factory.ok("bundle update", key="BND-S", size="S")
     factory.create("bundle", code="BND-M", quantity=500)
     factory.create("bundle", code="BND-L", size="L", quantity=200)
-    payload = factory.negative("purchase-order cut-shortage", key="PO-1")
-    assert payload["planned"] == 1000
-    assert payload["total_gap"] == 50
-    rows = {row["size"]: row for row in payload["rows"]}
+    cut_shortage_payload = factory.negative("purchase-order cut-shortage", key="PO-1")
+    assert cut_shortage_payload["planned"] == 1000
+    assert cut_shortage_payload["total_gap"] == 50
+    rows = {row["size"]: row for row in cut_shortage_payload["rows"]}
     assert rows["S"]["verdict"] == "complete"
     assert rows["L"]["gap"] == 50
     factory.create("bundle", code="BND-L2", size="L", quantity=50)

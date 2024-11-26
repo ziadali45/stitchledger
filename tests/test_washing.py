@@ -39,7 +39,7 @@ def batch(cli: Cli, code: str = "WB-1", **overrides: object) -> dict:
 
 def run_batch(cli: Cli, code: str, shrinkage: int, date: str = "2026-03-10") -> tuple[int, dict]:
     cli.ok("wash-batch transition", key=code, to="running")
-    code_exit, payload, _ = cli.run(
+    code_exit, run_batch_payload, _ = cli.run(
         "wash-batch",
         "complete",
         "--key",
@@ -49,7 +49,7 @@ def run_batch(cli: Cli, code: str, shrinkage: int, date: str = "2026-03-10") -> 
         "--completed-date",
         date,
     )
-    return code_exit, payload
+    return code_exit, run_batch_payload
 
 
 def test_plan_computes_liquor_chemical_and_heat(factory: Cli) -> None:

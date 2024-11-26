@@ -261,11 +261,11 @@ def slack(values: Values) -> dict[str, object]:
 def size_curve_check(values: Values) -> dict[str, object]:
     """Compare an ordered size mix against the planned curve shares."""
     total = Decimal(positive_int(values, "total_pieces"))
-    rows = []
+    size_curve_rows = []
     for label in ("s", "m", "l"):
         ordered = Decimal(i(values, f"ordered_{label}"))
         planned_bp = Decimal(i(values, f"planned_{label}_bp")) / 10_000
-        rows.append(
+        size_curve_rows.append(
             {
                 "size": label.upper(),
                 "ordered": int(ordered),
@@ -274,7 +274,7 @@ def size_curve_check(values: Values) -> dict[str, object]:
                 "variance_pieces": int(ordered - total * planned_bp),
             }
         )
-    return {"rows": rows, "total_pieces": int(total)}
+    return {"rows": size_curve_rows, "total_pieces": int(total)}
 
 
 @C("quantity:i smv_minutes working_days:i shift_minutes=480 efficiency_bp:bp=8000")

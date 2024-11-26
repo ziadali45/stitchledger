@@ -57,13 +57,13 @@ def tna_slippage_board(session: Session, *, as_of: date) -> Payload:
         done = row_int(row, "done")
         waived = row_int(row, "waived")
         if row_int(row, "blocked"):
-            state = "blocked_present"
+            tna_slippage_state = "blocked_present"
         elif row_int(row, "overdue"):
-            state = "overdue_present"
+            tna_slippage_state = "overdue_present"
         elif row_int(row, "due_7d"):
-            state = "due_soon"
+            tna_slippage_state = "due_soon"
         else:
-            state = "on_track"
+            tna_slippage_state = "on_track"
         tna_slippage_entries.append(
             {
                 "owner": row["owner"],
@@ -81,7 +81,7 @@ def tna_slippage_board(session: Session, *, as_of: date) -> Payload:
                     else None
                 ),
                 "completion_pct": v.percent_text(done, tasks - waived),
-                "state": state,
+                "state": tna_slippage_state,
             }
         )
     at_risk_rows = session.fetchall(
@@ -113,15 +113,15 @@ def tna_slippage_board(session: Session, *, as_of: date) -> Payload:
     overdue = sum(int(str(row["overdue"])) for row in tna_slippage_entries)
     due_soon = sum(int(str(row["due_7d"])) for row in tna_slippage_entries)
     if blocked:
-        verdict = "blocked_present"
+        tna_slippage_verdict = "blocked_present"
     elif overdue:
-        verdict = "overdue_present"
+        tna_slippage_verdict = "overdue_present"
     elif due_soon:
-        verdict = "due_soon"
+        tna_slippage_verdict = "due_soon"
     elif tna_slippage_entries:
-        verdict = "tna_on_track"
+        tna_slippage_verdict = "tna_on_track"
     else:
-        verdict = "no_tasks"
+        tna_slippage_verdict = "no_tasks"
     return {
         "as_of": day,
         "owners": len(tna_slippage_entries),
@@ -131,7 +131,7 @@ def tna_slippage_board(session: Session, *, as_of: date) -> Payload:
         "due_7d": due_soon,
         "rows": tna_slippage_entries,
         "at_risk": at_risk,
-        "verdict": verdict,
+        "verdict": tna_slippage_verdict,
     }
 
 
@@ -177,11 +177,11 @@ def amendment_queue_board(session: Session, *, as_of: date, stale_days: int = 7)
                 - v.parse_date(row["ship_date"], "ship_date")
             ).days
         if row["status"] == "approved":
-            state = "approved_unapplied"
+            amendment_queue_state = "approved_unapplied"
         elif age_days > stale_after:
-            state = "stale_proposed"
+            amendment_queue_state = "stale_proposed"
         else:
-            state = "fresh_proposed"
+            amendment_queue_state = "fresh_proposed"
         amendment_queue_entries.append(
             {
                 "code": row["code"],
@@ -193,7 +193,7 @@ def amendment_queue_board(session: Session, *, as_of: date, stale_days: int = 7)
                 "age_days": age_days,
                 "value_delta_cents": delta,
                 "ship_shift_days": shift,
-                "state": state,
+                "state": amendment_queue_state,
             }
         )
     amendment_queue_entries.sort(
@@ -206,13 +206,13 @@ def amendment_queue_board(session: Session, *, as_of: date, stale_days: int = 7)
     stale = [row for row in amendment_queue_entries if row["state"] == "stale_proposed"]
     approved = [row for row in amendment_queue_entries if row["state"] == "approved_unapplied"]
     if stale:
-        verdict = "stale_amendments"
+        amendment_queue_verdict = "stale_amendments"
     elif approved:
-        verdict = "approved_unapplied"
+        amendment_queue_verdict = "approved_unapplied"
     elif amendment_queue_entries:
-        verdict = "amendments_fresh"
+        amendment_queue_verdict = "amendments_fresh"
     else:
-        verdict = "no_open_amendments"
+        amendment_queue_verdict = "no_open_amendments"
     return {
         "as_of": as_of.isoformat(),
         "stale_days": stale_after,
@@ -227,7 +227,7 @@ def amendment_queue_board(session: Session, *, as_of: date, stale_days: int = 7)
             abs(int(str(row["value_delta_cents"]))) for row in amendment_queue_entries
         ),
         "rows": amendment_queue_entries,
-        "verdict": verdict,
+        "verdict": amendment_queue_verdict,
     }
 
 

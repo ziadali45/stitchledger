@@ -31,9 +31,9 @@ STAGE_FACTORS: dict[str, Decimal] = {
 
 def wip_value(session: Session, po_id: int) -> Payload:
     """Bundle pieces and earned value by stage for one order."""
-    po = get_record(session, entity("purchase-order"), po_id)
-    unit_price = row_int(po, "unit_price_cents")
-    quantity = row_int(po, "quantity")
+    wip_value_order = get_record(session, entity("purchase-order"), po_id)
+    unit_price = row_int(wip_value_order, "unit_price_cents")
+    quantity = row_int(wip_value_order, "quantity")
     wip_value_rows = session.fetchall(
         "SELECT b.stage, b.status, COUNT(*) AS bundles,"
         " COALESCE(SUM(b.quantity), 0) AS pieces"
@@ -62,7 +62,7 @@ def wip_value(session: Session, po_id: int) -> Payload:
         entry["value_cents"] += int(value)
     order_value = quantity * unit_price
     return {
-        "purchase_order": po["code"],
+        "purchase_order": wip_value_order["code"],
         "quantity": quantity,
         "unit_price_cents": unit_price,
         "order_value_cents": order_value,

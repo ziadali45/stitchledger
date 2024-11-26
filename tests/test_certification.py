@@ -27,7 +27,7 @@ def test_issue_window_validation(factory: Cli) -> None:
     issued = cert(factory, "CERT-1", "OP-1", "sewing", "advanced", "2026-01-01", "2027-01-01")
     assert issued["valid_days"] == 365
     assert issued["status"] == "active"
-    refused = factory.refused_create(
+    issue_window_refused = factory.refused_create(
         "operator-certification",
         "CERT-2",
         operator_code="OP-2",
@@ -35,7 +35,7 @@ def test_issue_window_validation(factory: Cli) -> None:
         issued_date="2026-06-01",
         expiry_date="2026-06-01",
     )
-    assert refused["error"] == "certification_window"
+    assert issue_window_refused["error"] == "certification_window"
 
 
 def test_board_expired_expiring_coverage(factory: Cli) -> None:
@@ -70,29 +70,31 @@ def test_renewal_reactivates_and_revoked_stays(factory: Cli) -> None:
     assert renewed["expiry_date"] == "2027-03-20"
     board = factory.ok("certification board", as_of="2026-03-20")
     assert board["verdict"] == "covered"
-    refused = factory.refused(
+    renewal_reactivates_refused = factory.refused(
         "operator-certification renew",
         key="CERT-1",
         issued_date="2026-01-01",
         expiry_date="2027-01-01",
     )
-    assert refused["error"] == "renewal_backdated"
+    assert renewal_reactivates_refused["error"] == "renewal_backdated"
     factory.ok("operator-certification transition", key="CERT-1", to="revoked")
-    refused = factory.refused(
+    renewal_reactivates_refused = factory.refused(
         "operator-certification renew",
         key="CERT-1",
         issued_date="2026-04-01",
         expiry_date="2027-04-01",
     )
-    assert refused["error"] == "certification_revoked"
+    assert renewal_reactivates_refused["error"] == "certification_revoked"
     _payload = factory.unusable(
         "operator-certification", "transition", "--key", "CERT-1", "--to", "active"
     )
 
 
 def test_certification_coverage_calculator() -> None:
-    result = run_calc("certification-coverage", {"operators": 25, "certified_current": 18})
-    assert result["coverage_pct"] == Decimal("72.00")
-    assert result["required_certified"] == 20
-    assert result["shortfall"] == 2
-    assert result["verdict"] == "certify_more"
+    certification_coverage_result = run_calc(
+        "certification-coverage", {"operators": 25, "certified_current": 18}
+    )
+    assert certification_coverage_result["coverage_pct"] == Decimal("72.00")
+    assert certification_coverage_result["required_certified"] == 20
+    assert certification_coverage_result["shortfall"] == 2
+    assert certification_coverage_result["verdict"] == "certify_more"

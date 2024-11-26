@@ -144,16 +144,16 @@ def test_container_cartons_and_tna_buffer() -> None:
 
 
 def test_batch4_via_cli(factory: Cli) -> None:
-    result = factory.ok(
+    batch4_via_result = factory.ok(
         "calc run",
         name="tna-buffer",
         params="remaining_task_days=40,available_days=50,buffer_bp=1000",
     )
-    assert result["verdict"] == "on_track"
-    refused = factory.refused(
+    assert batch4_via_result["verdict"] == "on_track"
+    batch4_via_refused = factory.refused(
         "calc run",
         name="aql-switching",
         params="severity=loose,consecutive_accepts=0,rejects_in_last_five=0",
         expect=2,
     )
-    assert refused["error"] == "bad_choice"
+    assert batch4_via_refused["error"] == "bad_choice"

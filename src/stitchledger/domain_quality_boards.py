@@ -204,13 +204,13 @@ def final_audit_readiness(session: Session, *, as_of: date) -> Payload:
         rejected = row_int(readiness_row, "rejected_finals")
         days_to_ship = row_int(readiness_row, "days_to_ship")
         if accepted:
-            state = "ready"
+            final_audit_state = "ready"
         elif rejected:
-            state = "rejected_unresolved"
+            final_audit_state = "rejected_unresolved"
         elif days_to_ship <= 14:
-            state = "uninspected_urgent"
+            final_audit_state = "uninspected_urgent"
         else:
-            state = "uninspected"
+            final_audit_state = "uninspected"
         readiness_entries.append(
             {
                 "po": readiness_row["po"],
@@ -219,7 +219,7 @@ def final_audit_readiness(session: Session, *, as_of: date) -> Payload:
                 "accepted_finals": accepted,
                 "rejected_finals": rejected,
                 "open_finals": row_int(readiness_row, "open_finals"),
-                "state": state,
+                "state": final_audit_state,
             }
         )
     urgent = sum(

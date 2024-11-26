@@ -14,26 +14,26 @@ def test_scheduling_edges(factory: Cli) -> None:
     )
     assert quote["verdict"] == "no_quote"
     factory.create("shipment-booking", code="BK-1")
-    refused = factory.refused(
+    scheduling_edges_refused = factory.refused(
         "shipment-booking reschedule",
         key="BK-1",
         etd="2026-03-29",
         eta="2026-04-24",
         cutoff_date="2026-03-30",
     )
-    assert refused["error"] == "cutoff_after_etd"
+    assert scheduling_edges_refused["error"] == "cutoff_after_etd"
     pack(factory)
     accept_final(factory)
     factory.ok("shipment-booking transition", key="BK-1", to="confirmed")
     factory.ok("shipment-booking advance", key="BK-1", to_status="loaded")
-    refused = factory.refused(
+    scheduling_edges_refused = factory.refused(
         "shipment-booking reschedule",
         key="BK-1",
         etd="2026-04-02",
         eta="2026-04-28",
         cutoff_date="2026-04-01",
     )
-    assert refused["error"] == "booking_locked"
+    assert scheduling_edges_refused["error"] == "booking_locked"
 
 
 def test_penalty_and_sample_edges(factory: Cli) -> None:
@@ -41,8 +41,10 @@ def test_penalty_and_sample_edges(factory: Cli) -> None:
     assert exposure["verdict"] == "clear"
     factory.ok("penalty accrue", as_of="2026-04-15")
     factory.ok("penalty-accrual waive", key="PEN-PO-1-W1", reason="buyer agreed")
-    refused = factory.refused("penalty-accrual waive", key="PEN-PO-1-W1", reason="again")
-    assert refused["error"] == "bad_transition"
+    penalty_and_refused = factory.refused(
+        "penalty-accrual waive", key="PEN-PO-1-W1", reason="again"
+    )
+    assert penalty_and_refused["error"] == "bad_transition"
     factory.ok(
         "sample create",
         code="SMP-1",
@@ -54,10 +56,10 @@ def test_penalty_and_sample_edges(factory: Cli) -> None:
     ageing = factory.negative("sample", "ageing", "--as-of", "2026-02-01")
     assert ageing["verdict"] == "overdue"
     assert ageing["rows"][0]["days_overdue"] == 10
-    refused = factory.refused(
+    penalty_and_refused = factory.refused(
         "sample resubmit", key="SMP-1", sent_date="2026-02-02", due_date="2026-02-12"
     )
-    assert refused["error"] == "bad_transition"
+    assert penalty_and_refused["error"] == "bad_transition"
     factory.create(
         "fit-comment", "FC-1", sample_id="SMP-1", area="sleeve", comment="tight", severity="major"
     )
@@ -72,10 +74,10 @@ def test_label_and_washing_edges(factory: Cli) -> None:
     factory.refused("label-batch payload", key="LB-2", serial=11, error="serial_out_of_range")
     factory.create("wash-recipe", code="WR-1")
     factory.create("wash-batch", code="WB-1", quantity=100, garment_weight_kg="25")
-    refused = factory.refused(
+    label_and_refused = factory.refused(
         "wash-batch complete", key="WB-1", shrinkage_bp=300, completed_date="2026-03-10"
     )
-    assert refused["error"] == "bad_transition"
+    assert label_and_refused["error"] == "bad_transition"
     failed = factory.ok("wash-batch fail", key="WB-1", reason="machine fault")
     assert failed["status"] == "failed"
     board = factory.negative("wash", "board")
@@ -96,8 +98,10 @@ def test_incentive_margin_attendance_edges(factory: Cli) -> None:
         "incentive simulate", key="INC-1", line="L-1", period="2026-03", rate_multiplier_bp=40000
     )
     assert simulated["total_cents"] == 1000
-    payload = factory.unusable("sewing-line", "attendance", "--key", "L-1", "--period", "2026-13")
-    assert payload["error"] == "bad_period"
+    incentive_margin_payload = factory.unusable(
+        "sewing-line", "attendance", "--key", "L-1", "--period", "2026-13"
+    )
+    assert incentive_margin_payload["error"] == "bad_period"
     factory.create("cost-actual", amount_cents="7000.00", recorded_date="2026-03-01")
     margin = factory.negative("purchase-order", "margin", "--key", "PO-1")
     assert margin["verdict"] == "loss"
@@ -120,6 +124,8 @@ def test_empty_board_verdicts(factory: Cli) -> None:
 
 def test_amendment_on_closed_order_refused(factory: Cli) -> None:
     factory.ok("purchase-order transition", key="PO-1", to="cancelled")
-    refused = factory.refused_create("order-amendment", code="AMD-1", new_quantity=1100)
-    assert refused["error"] == "order_not_open"
+    amendment_on_refused = factory.refused_create(
+        "order-amendment", code="AMD-1", new_quantity=1100
+    )
+    assert amendment_on_refused["error"] == "order_not_open"
     factory.refused_create("shipment-booking", code="BK-1", error="order_not_open")

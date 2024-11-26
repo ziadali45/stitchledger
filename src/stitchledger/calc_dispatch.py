@@ -35,11 +35,13 @@ def critical_ratio(values: Values) -> dict[str, object]:
     remaining = positive(values, "remaining_minutes")
     work_days = remaining / capacity
     ratio = d(values, "days_left") / work_days
-    state = "expedite" if ratio < 1 else "tight" if ratio < Decimal("1.5") else "feasible"
+    critical_ratio_state = (
+        "expedite" if ratio < 1 else "tight" if ratio < Decimal("1.5") else "feasible"
+    )
     return {
         "work_days": v.quantize(work_days, "0.001"),
         "critical_ratio": v.quantize(ratio, "0.001"),
-        "state": state,
+        "state": critical_ratio_state,
     }
 
 

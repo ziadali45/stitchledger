@@ -67,65 +67,65 @@ def test_roll_end_plan_exact(factory: Cli) -> None:
     make_roll(factory, "R-B", "55")
     make_roll(factory, "R-C", "45")
     make_roll(factory, "R-D", "40")
-    payload = factory.ok(
+    roll_end_payload = factory.ok(
         "fabric roll-end-plan", fabric_code="FAB-1", colour="navy", shade_lot="S1", required_m="100"
     )
-    assert payload["verdict"] == "covered"
-    assert payload["method"] == "exact_subset"
-    assert payload["candidate_rolls"] == 4
-    assert payload["free_m"] == "202.0"
-    assert [row["roll"] for row in payload["rolls"]] == ["R-B", "R-C"]
-    assert payload["selected_m"] == "100.0"
-    assert payload["leftover_m"] == "0.0"
-    assert payload["greedy_leftover_m"] == "17.0"
-    assert payload["saving_vs_greedy_m"] == "17.0"
-    assert payload["shortfall_m"] == "0"
+    assert roll_end_payload["verdict"] == "covered"
+    assert roll_end_payload["method"] == "exact_subset"
+    assert roll_end_payload["candidate_rolls"] == 4
+    assert roll_end_payload["free_m"] == "202.0"
+    assert [row["roll"] for row in roll_end_payload["rolls"]] == ["R-B", "R-C"]
+    assert roll_end_payload["selected_m"] == "100.0"
+    assert roll_end_payload["leftover_m"] == "0.0"
+    assert roll_end_payload["greedy_leftover_m"] == "17.0"
+    assert roll_end_payload["saving_vs_greedy_m"] == "17.0"
+    assert roll_end_payload["shortfall_m"] == "0"
 
 
 def test_roll_end_plan_shortfall_and_lot_isolation(factory: Cli) -> None:
     make_roll(factory, "R-A", "60")
     make_roll(factory, "R-E", "500", shade="S2")
-    payload = factory.negative(
+    roll_end_payload = factory.negative(
         "fabric roll-end-plan", fabric_code="FAB-1", colour="navy", shade_lot="S1", required_m="100"
     )
     # The 500m S2 roll must not cover an S1 lay: shade continuity is
     # the point of the plan, so the shortfall is stated exactly.
-    assert payload["verdict"] == "shortfall"
-    assert payload["candidate_rolls"] == 1
-    assert payload["selected_m"] == "60.0"
-    assert payload["shortfall_m"] == "40.0"
+    assert roll_end_payload["verdict"] == "shortfall"
+    assert roll_end_payload["candidate_rolls"] == 1
+    assert roll_end_payload["selected_m"] == "60.0"
+    assert roll_end_payload["shortfall_m"] == "40.0"
 
 
 def test_roll_end_plan_held_metres_not_free(factory: Cli) -> None:
     make_roll(factory, "R-A", "100")
     factory.ok("reservation create", code="RES-1", po_id="PO-1", roll_id="R-A", metres="70")
-    payload = factory.negative(
+    roll_end_payload = factory.negative(
         "fabric roll-end-plan", fabric_code="FAB-1", colour="navy", shade_lot="S1", required_m="50"
     )
-    assert payload["free_m"] == "30.0"
-    assert payload["shortfall_m"] == "20.0"
+    assert roll_end_payload["free_m"] == "30.0"
+    assert roll_end_payload["shortfall_m"] == "20.0"
 
 
 def test_roll_end_plan_bad_requirement(factory: Cli) -> None:
-    payload = factory.unusable(
+    roll_end_payload = factory.unusable(
         "fabric roll-end-plan", fabric_code="FAB-1", colour="navy", shade_lot="S1", required_m="0"
     )
-    assert isinstance(payload, dict)
-    assert payload["error"] == "out_of_range"
+    assert isinstance(roll_end_payload, dict)
+    assert roll_end_payload["error"] == "out_of_range"
 
 
 def test_reservation_continuity_single_then_multi(factory: Cli) -> None:
-    payload = factory.ok("fabric reservation-continuity")
-    assert payload["verdict"] == "no_reservations"
-    assert payload["orders"] == 0
+    reservation_continuity_payload = factory.ok("fabric reservation-continuity")
+    assert reservation_continuity_payload["verdict"] == "no_reservations"
+    assert reservation_continuity_payload["orders"] == 0
     make_roll(factory, "R-A", "200", shade="S1")
     make_roll(factory, "R-E", "100", shade="S2")
     factory.ok("reservation create", code="RES-1", po_id="PO-1", roll_id="R-A", metres="90")
     factory.ok("reservation create", code="RES-2", po_id="PO-1", roll_id="R-E", metres="10")
-    payload = factory.ok("fabric reservation-continuity")
+    reservation_continuity_payload = factory.ok("fabric reservation-continuity")
     # 90 of 100 held metres in S1 is exactly the 90% threshold: passes.
-    assert payload["verdict"] == "single_lot_dominant"
-    (row,) = payload["rows"]
+    assert reservation_continuity_payload["verdict"] == "single_lot_dominant"
+    (row,) = reservation_continuity_payload["rows"]
     assert row["po"] == "PO-1"
     assert row["shade_lots"] == 2
     assert row["held_m"] == "100.0"
@@ -133,11 +133,11 @@ def test_reservation_continuity_single_then_multi(factory: Cli) -> None:
     assert row["dominant_share_pct"] == "90.00"
     assert row["multi_lot"] is False
     factory.ok("reservation create", code="RES-3", po_id="PO-1", roll_id="R-E", metres="10")
-    payload = factory.negative("fabric reservation-continuity")
+    reservation_continuity_payload = factory.negative("fabric reservation-continuity")
     # Now 90 of 110 = 81.82% dominant: flagged before cutting.
-    assert payload["verdict"] == "multi_lot_present"
-    assert payload["multi_lot_orders"] == 1
-    (row,) = payload["rows"]
+    assert reservation_continuity_payload["verdict"] == "multi_lot_present"
+    assert reservation_continuity_payload["multi_lot_orders"] == 1
+    (row,) = reservation_continuity_payload["rows"]
     assert row["dominant_share_pct"] == "81.82"
     assert row["multi_lot"] is True
     assert [(lot["shade_lot"], lot["metres"]) for lot in row["lots"]] == [
@@ -151,8 +151,8 @@ def test_reservation_continuity_threshold_parameter(factory: Cli) -> None:
     make_roll(factory, "R-E", "100", shade="S2")
     factory.ok("reservation create", code="RES-1", po_id="PO-1", roll_id="R-A", metres="80")
     factory.ok("reservation create", code="RES-2", po_id="PO-1", roll_id="R-E", metres="20")
-    payload = factory.negative("fabric reservation-continuity")
-    assert payload["verdict"] == "multi_lot_present"
+    reservation_continuity_payload = factory.negative("fabric reservation-continuity")
+    assert reservation_continuity_payload["verdict"] == "multi_lot_present"
     relaxed = factory.ok("fabric reservation-continuity", min_dominant_bp=7500)
     assert relaxed["verdict"] == "single_lot_dominant"
     assert relaxed["min_dominant_bp"] == 7500
@@ -169,14 +169,14 @@ def test_relaxation_board(factory: Cli) -> None:
         received_date="2026-03-30",
     )
     factory.create("fabric-roll", code="R-UNDATED", colour="navy", shade_lot="S1", length_m="50")
-    payload = factory.negative("fabric relaxation-board", as_of="2026-03-31")
-    assert payload["verdict"] == "relaxing_present"
-    assert payload["ready_rolls"] == 1
-    assert payload["ready_m"] == "1500"
-    assert payload["relaxing_rolls"] == 1
-    assert payload["relaxing_m"] == "100"
-    assert payload["undated_rolls"] == 1
-    assert [(row["code"], row["age_days"]) for row in payload["rows"]] == [
+    relaxation_board_payload = factory.negative("fabric relaxation-board", as_of="2026-03-31")
+    assert relaxation_board_payload["verdict"] == "relaxing_present"
+    assert relaxation_board_payload["ready_rolls"] == 1
+    assert relaxation_board_payload["ready_m"] == "1500"
+    assert relaxation_board_payload["relaxing_rolls"] == 1
+    assert relaxation_board_payload["relaxing_m"] == "100"
+    assert relaxation_board_payload["undated_rolls"] == 1
+    assert [(row["code"], row["age_days"]) for row in relaxation_board_payload["rows"]] == [
         ("R-NEW", 1),
         ("R-UNDATED", None),
     ]
@@ -188,9 +188,11 @@ def test_relaxation_board(factory: Cli) -> None:
 
 @pytest.mark.parametrize("days", [-1, 31])
 def test_relaxation_board_bad_window(factory: Cli, days: int) -> None:
-    payload = factory.unusable("fabric relaxation-board", as_of="2026-03-31", relaxation_days=days)
-    assert isinstance(payload, dict)
-    assert payload["error"] == "out_of_range"
+    relaxation_board_payload = factory.unusable(
+        "fabric relaxation-board", as_of="2026-03-31", relaxation_days=days
+    )
+    assert isinstance(relaxation_board_payload, dict)
+    assert relaxation_board_payload["error"] == "out_of_range"
 
 
 def test_continuity_reports(factory: Cli) -> None:

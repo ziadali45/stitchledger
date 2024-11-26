@@ -122,7 +122,7 @@ def hourly_profile(session: Session, line_id: int, *, entry_date: date) -> Paylo
 
 def cut_reconciliation(session: Session, po_id: int) -> Payload:
     """Ordered vs planned vs bundled vs packed vs shipped for one PO."""
-    po = get_record(session, entity("purchase-order"), po_id)
+    cut_reconciliation_order = get_record(session, entity("purchase-order"), po_id)
     cut_reconciliation_row = session.fetchone(
         "SELECT"
         " COALESCE((SELECT SUM(planned_qty) FROM cut_plans WHERE po_id = ?"
@@ -137,9 +137,9 @@ def cut_reconciliation(session: Session, po_id: int) -> Payload:
     )
     if cut_reconciliation_row is None:  # aggregate SELECT always yields one row
         raise unusable("db_corrupt", "aggregate query returned no row")
-    ordered = row_int(po, "quantity")
+    ordered = row_int(cut_reconciliation_order, "quantity")
     return {
-        "po": po["code"],
+        "po": cut_reconciliation_order["code"],
         "ordered": ordered,
         "planned": row_int(cut_reconciliation_row, "planned"),
         "bundled": row_int(cut_reconciliation_row, "bundled"),

@@ -22,12 +22,14 @@ def test_chemical_check_pass_fail_and_missing(factory: Cli) -> None:
     assert passed["verdict"] == "pass"
     assert passed["margin"] == "15.0000"
     assert passed["utilisation_pct"] == "80.00"
-    payload = factory.negative("chemical check", substance="formaldehyde", result="90")
-    assert payload["verdict"] == "fail"
-    assert payload["margin"] == "-15.0000"
-    payload = factory.negative("chemical check", substance="azo_dyes", result="1")
-    assert payload["verdict"] == "no_restriction"
-    assert payload["restriction"] is None
+    chemical_check_payload = factory.negative(
+        "chemical check", substance="formaldehyde", result="90"
+    )
+    assert chemical_check_payload["verdict"] == "fail"
+    assert chemical_check_payload["margin"] == "-15.0000"
+    chemical_check_payload = factory.negative("chemical check", substance="azo_dyes", result="1")
+    assert chemical_check_payload["verdict"] == "no_restriction"
+    assert chemical_check_payload["restriction"] is None
 
 
 def test_chemical_check_superseded_restriction_ignored(factory: Cli) -> None:
@@ -36,34 +38,36 @@ def test_chemical_check_superseded_restriction_ignored(factory: Cli) -> None:
     factory.create(
         "chemical-restriction", "CHEM-2", substance="formaldehyde", limit_value="20", unit="mg/kg"
     )
-    payload = factory.negative("chemical check", substance="formaldehyde", result="60")
-    assert payload["restriction"] == "CHEM-2"
-    assert payload["limit"] == "20"
+    chemical_check_payload = factory.negative(
+        "chemical check", substance="formaldehyde", result="60"
+    )
+    assert chemical_check_payload["restriction"] == "CHEM-2"
+    assert chemical_check_payload["limit"] == "20"
 
 
 def test_composition_label_printable(factory: Cli) -> None:
-    result = factory.ok(
+    composition_label_result = factory.ok(
         "style composition-label",
         key="ST-100",
         components="cotton:60,polyester:40",
         origin="Bangladesh",
         care="wash_30,do_not_bleach,iron_medium",
     )
-    assert result["verdict"] == "printable"
-    assert result["label"] == "60% cotton, 40% polyester"
-    assert result["problems"] == []
+    assert composition_label_result["verdict"] == "printable"
+    assert composition_label_result["label"] == "60% cotton, 40% polyester"
+    assert composition_label_result["problems"] == []
 
 
 def test_composition_label_problems_listed(factory: Cli) -> None:
-    payload = factory.negative(
+    composition_label_payload = factory.negative(
         "style composition-label",
         key="ST-100",
         components="polyester:30,cotton:60",
         origin="",
         care="wash_30,microwave",
     )
-    assert payload["verdict"] == "fix_label"
-    problems = " | ".join(payload["problems"])
+    assert composition_label_payload["verdict"] == "fix_label"
+    problems = " | ".join(composition_label_payload["problems"])
     assert "sum to 90" in problems
     assert "descending" in problems
     assert "origin" in problems
@@ -94,8 +98,10 @@ def test_capa_status_and_closure_guard(factory: Cli) -> None:
     assert status["verified"] == 0
     assert status["overdue"] == ["CAPA-1"]
     assert status["closable"] is False
-    refused = factory.refused("audit-finding close", key="FND-1", error="capa_incomplete")
-    assert refused["details"]["open_actions"] == 2
+    capa_status_refused = factory.refused(
+        "audit-finding close", key="FND-1", error="capa_incomplete"
+    )
+    assert capa_status_refused["details"]["open_actions"] == 2
     for code in ("CAPA-1", "CAPA-2"):
         factory.ok("capa-action transition", key=code, to="in_progress")
         factory.ok("capa-action transition", key=code, to="done")
@@ -128,9 +134,9 @@ def test_capa_overdue_worst_first(factory: Cli) -> None:
         action="File training records",
         due_date="2026-02-01",
     )
-    payload = factory.negative("capa overdue", as_of="2026-03-20")
-    assert payload["overdue"] == 2
-    assert [row["code"] for row in payload["rows"]] == ["CAPA-1", "CAPA-9"]
-    assert payload["rows"][0]["days_overdue"] == 10
+    capa_overdue_payload = factory.negative("capa overdue", as_of="2026-03-20")
+    assert capa_overdue_payload["overdue"] == 2
+    assert [row["code"] for row in capa_overdue_payload["rows"]] == ["CAPA-1", "CAPA-9"]
+    assert capa_overdue_payload["rows"][0]["days_overdue"] == 10
     clear = factory.ok("capa overdue", as_of="2026-01-01")
     assert clear["verdict"] == "clear"

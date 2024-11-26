@@ -226,7 +226,7 @@ def registry() -> dict[str, Calc]:
 
 
 def list_calcs(group: str = "") -> dict[str, object]:
-    rows = [
+    list_calcs_rows = [
         {
             "name": calc.name,
             "group": calc.group,
@@ -236,7 +236,7 @@ def list_calcs(group: str = "") -> dict[str, object]:
         for calc in sorted(registry().values(), key=lambda item: (item.group, item.name))
         if not group or calc.group == group
     ]
-    return {"total": len(rows), "rows": rows}
+    return {"total": len(list_calcs_rows), "rows": list_calcs_rows}
 
 
 def run_calc(name: str, raw: dict[str, object]) -> dict[str, object]:

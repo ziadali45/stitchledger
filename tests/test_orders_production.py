@@ -19,10 +19,10 @@ def test_matrix_balanced_for_seeded_order(factory: Cli) -> None:
 
 def test_matrix_imbalance_reports_variance_and_exit_1(factory: Cli) -> None:
     factory.create("po-line", colour="black", quantity=25)
-    payload = factory.negative("purchase-order matrix-check", key="PO-1")
-    assert payload["balanced"] is False
-    assert payload["variance"] == 25
-    assert payload["matrix_total"] == 1025
+    matrix_imbalance_payload = factory.negative("purchase-order matrix-check", key="PO-1")
+    assert matrix_imbalance_payload["balanced"] is False
+    assert matrix_imbalance_payload["variance"] == 25
+    assert matrix_imbalance_payload["matrix_total"] == 1025
 
 
 def test_style_cost_rollup_exact_decimal(factory: Cli) -> None:
@@ -163,23 +163,23 @@ def seed_production(factory: Cli) -> None:
 
 def test_line_efficiency_and_dhu_exact(factory: Cli) -> None:
     seed_production(factory)
-    result = factory.ok("sewing-line efficiency", key="L-1", as_of="2026-03-02")
-    assert result["produced"] == 500
-    assert result["defects"] == 10
-    assert result["dhu"] == "2.00"
+    line_efficiency_result = factory.ok("sewing-line efficiency", key="L-1", as_of="2026-03-02")
+    assert line_efficiency_result["produced"] == 500
+    assert line_efficiency_result["defects"] == 10
+    assert line_efficiency_result["dhu"] == "2.00"
     # Earned 500 x 12.5 SMV = 6250; attended 25 x 480 = 12000.
-    assert result["earned_minutes"] == "6250.00"
-    assert result["attended_minutes"] == "12000"
-    assert result["efficiency_pct"] == "52.08"
-    assert result["rows"][0]["po_code"] == "PO-1"
+    assert line_efficiency_result["earned_minutes"] == "6250.00"
+    assert line_efficiency_result["attended_minutes"] == "12000"
+    assert line_efficiency_result["efficiency_pct"] == "52.08"
+    assert line_efficiency_result["rows"][0]["po_code"] == "PO-1"
 
 
 def test_line_efficiency_empty_day_is_zero_not_error(factory: Cli) -> None:
-    result = factory.ok("sewing-line efficiency", key="L-1", as_of="2026-03-03")
-    assert result["produced"] == 0
-    assert result["dhu"] == "0"
-    assert result["efficiency_pct"] == "0"
-    assert result["rows"] == []
+    line_efficiency_result = factory.ok("sewing-line efficiency", key="L-1", as_of="2026-03-03")
+    assert line_efficiency_result["produced"] == 0
+    assert line_efficiency_result["dhu"] == "0"
+    assert line_efficiency_result["efficiency_pct"] == "0"
+    assert line_efficiency_result["rows"] == []
 
 
 def test_hourly_profile_peak(factory: Cli) -> None:
@@ -197,14 +197,14 @@ def test_cut_reconciliation_counts(factory: Cli) -> None:
     make_bundle(factory, "BND-1", 600)
     factory.create("bundle", code="BND-2", size="L", quantity=380)
     factory.create("carton", code="CTN-1", quantity=500, gross_weight_kg="42.5")
-    result = factory.ok("purchase-order reconciliation", key="PO-1")
-    assert result["ordered"] == 1000
-    assert result["planned"] == 1000
-    assert result["bundled"] == 980
-    assert result["packed"] == 500
-    assert result["shipped"] == 0
-    assert result["cut_variance"] == -20
-    assert result["ship_shortage"] == 1000
+    cut_reconciliation_result = factory.ok("purchase-order reconciliation", key="PO-1")
+    assert cut_reconciliation_result["ordered"] == 1000
+    assert cut_reconciliation_result["planned"] == 1000
+    assert cut_reconciliation_result["bundled"] == 980
+    assert cut_reconciliation_result["packed"] == 500
+    assert cut_reconciliation_result["shipped"] == 0
+    assert cut_reconciliation_result["cut_variance"] == -20
+    assert cut_reconciliation_result["ship_shortage"] == 1000
 
 
 def test_line_operator_skill_records(factory: Cli) -> None:

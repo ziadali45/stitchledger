@@ -8,16 +8,16 @@ from tests.conftest import Cli, fabric_roll, inspect_roll_ok, reserve, trim_stoc
 def test_inventory_value_fabric_trim_remnant(factory: Cli) -> None:
     trim_stock(factory, 500)
     factory.create("remnant", code="REM-1", metres="50")
-    result = factory.ok("fabric inventory-value")
-    assert result["verdict"] == "valued"
+    inventory_value_result = factory.ok("fabric inventory-value")
+    assert inventory_value_result["verdict"] == "valued"
     # R-1: 1500 m at the FAB-1 BOM price of 200 cents.
-    assert result["fabric_value_cents"] == 300000
-    assert result["trim_value_cents"] == 5000
-    assert result["trim_pieces"] == 500
-    assert result["remnant_metres"] == "50.00"
-    assert result["remnant_value_cents"] == 10000
-    assert result["total_value_cents"] == 315000
-    assert result["rolls_by_status"] == [
+    assert inventory_value_result["fabric_value_cents"] == 300000
+    assert inventory_value_result["trim_value_cents"] == 5000
+    assert inventory_value_result["trim_pieces"] == 500
+    assert inventory_value_result["remnant_metres"] == "50.00"
+    assert inventory_value_result["remnant_value_cents"] == 10000
+    assert inventory_value_result["total_value_cents"] == 315000
+    assert inventory_value_result["rolls_by_status"] == [
         {"status": "received", "rolls": 1, "metres": "1500.00", "value_cents": 300000}
     ]
 
@@ -33,11 +33,11 @@ def test_inventory_value_unpriced_fabric_named(factory: Cli) -> None:
         shade_lot="S9",
         received_date="2026-01-12",
     )
-    result = factory.refused("fabric inventory-value")
-    assert result["verdict"] == "unpriced_present"
-    assert result["unpriced_metres"] == "100.00"
-    assert result["unpriced_fabric_codes"] == ["FAB-X"]
-    assert result["total_value_cents"] == 300000
+    inventory_value_result = factory.refused("fabric inventory-value")
+    assert inventory_value_result["verdict"] == "unpriced_present"
+    assert inventory_value_result["unpriced_metres"] == "100.00"
+    assert inventory_value_result["unpriced_fabric_codes"] == ["FAB-X"]
+    assert inventory_value_result["total_value_cents"] == 300000
 
 
 def test_committed_value_held_then_issued(factory: Cli) -> None:
@@ -57,7 +57,7 @@ def test_committed_value_held_then_issued(factory: Cli) -> None:
 
 
 def test_committed_value_none_reserved(factory: Cli) -> None:
-    result = factory.ok("purchase-order committed-value", key="PO-1")
-    assert result["committed_value_cents"] == 0
-    assert result["committed_share_pct"] == "0.00"
-    assert result["verdict"] == "valued"
+    committed_value_result = factory.ok("purchase-order committed-value", key="PO-1")
+    assert committed_value_result["committed_value_cents"] == 0
+    assert committed_value_result["committed_share_pct"] == "0.00"
+    assert committed_value_result["verdict"] == "valued"

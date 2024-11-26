@@ -58,20 +58,20 @@ def kappa_agreement(values: Values) -> dict[str, object]:
         )
     kappa = (observed - expected) / (1 - expected)
     if kappa >= Decimal("0.80"):
-        verdict = "almost_perfect"
+        kappa_agreement_verdict = "almost_perfect"
     elif kappa >= Decimal("0.60"):
-        verdict = "substantial"
+        kappa_agreement_verdict = "substantial"
     elif kappa >= Decimal("0.40"):
-        verdict = "moderate"
+        kappa_agreement_verdict = "moderate"
     elif kappa >= 0:
-        verdict = "fair_or_slight"
+        kappa_agreement_verdict = "fair_or_slight"
     else:
-        verdict = "worse_than_chance"
+        kappa_agreement_verdict = "worse_than_chance"
     return {
         "kappa": v.quantize(kappa, "0.0001"),
         "observed_agreement_pct": pct(observed, Decimal(1)),
         "expected_agreement_pct": pct(expected, Decimal(1)),
-        "verdict": verdict,
+        "verdict": kappa_agreement_verdict,
     }
 
 
@@ -149,7 +149,7 @@ def defect_severity_score(values: Values) -> dict[str, object]:
         raise unusable("out_of_range", "defect counts cannot be negative")
     weighted = Decimal(critical * 10 + major * 3 + minor)
     score = weighted / inspected * 100
-    verdict = (
+    defect_severity_verdict = (
         "critical_present"
         if critical
         else "major_only"
@@ -162,7 +162,7 @@ def defect_severity_score(values: Values) -> dict[str, object]:
         "weighted_defects": int(weighted),
         "score_per_hundred": v.quantize(score),
         "defects_per_hundred": v.quantize(Decimal(critical + major + minor) / inspected * 100),
-        "verdict": verdict,
+        "verdict": defect_severity_verdict,
     }
 
 

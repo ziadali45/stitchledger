@@ -227,8 +227,8 @@ def serial_audit(session: Session, *, prefix: str) -> Payload:
 def label_plan(session: Session, po_id: int, *, pieces_per_carton: int) -> Payload:
     """Labels an order needs by kind against live allocated batches."""
     per_carton = v.positive_int(pieces_per_carton, "pieces_per_carton")
-    po = get_record(session, entity("purchase-order"), po_id)
-    quantity = row_int(po, "quantity")
+    label_plan_order = get_record(session, entity("purchase-order"), po_id)
+    quantity = row_int(label_plan_order, "quantity")
     cartons = math.ceil(quantity / per_carton)
     needed = {"carton": cartons, "piece": quantity, "hangtag": quantity, "poly_bag": quantity}
     label_rows = session.fetchall(
@@ -248,7 +248,7 @@ def label_plan(session: Session, po_id: int, *, pieces_per_carton: int) -> Paylo
     ]
     short = [row["kind"] for row in kinds if row_int(row, "shortfall") > 0]
     return {
-        "po_code": po["code"],
+        "po_code": label_plan_order["code"],
         "quantity": quantity,
         "cartons": cartons,
         "kinds": kinds,

@@ -254,11 +254,11 @@ def sample_ageing(session: Session, *, as_of: date) -> Payload:
 def create_cut_plan(session: Session, raw: dict[str, object], *, actor: str) -> Payload:
     """Create a cut plan, honouring the PP-approval gate when enabled."""
     if session.get_setting("require_pp_approval") == "on":
-        po = get_record(session, entity("purchase-order"), raw.get("po_id"))
-        if not _approved(session, row_int(po, "style_id"), "pp"):
+        create_cut_order = get_record(session, entity("purchase-order"), raw.get("po_id"))
+        if not _approved(session, row_int(create_cut_order, "style_id"), "pp"):
             raise refused(
                 "pp_not_approved",
                 "PP sample is not approved for this style; cutting is gated",
-                po_code=str(po["code"]),
+                po_code=str(create_cut_order["code"]),
             )
     return create_record(session, entity("cut-plan"), raw)

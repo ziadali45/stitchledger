@@ -53,9 +53,11 @@ def _margin_verdict(margin_cents: int, revenue_cents: int) -> str:
 
 def order_margin(session: Session, po_id: int) -> Payload:
     """Gross and cash margin for one order after penalty leakage."""
-    po = get_record(session, entity("purchase-order"), po_id)
+    order_margin_order = get_record(session, entity("purchase-order"), po_id)
     money = _order_financials(session, po_id)
-    revenue = row_int(po, "quantity") * row_int(po, "unit_price_cents")
+    revenue = row_int(order_margin_order, "quantity") * row_int(
+        order_margin_order, "unit_price_cents"
+    )
     gross = revenue - money["actual_cents"] - money["penalty_open_cents"]
     cash = money["collected_cents"] - money["actual_cents"] - money["debit_outstanding_cents"]
     categories = session.fetchall(
@@ -64,8 +66,8 @@ def order_margin(session: Session, po_id: int) -> Payload:
         (po_id,),
     )
     return {
-        "po_code": po["code"],
-        "quantity": row_int(po, "quantity"),
+        "po_code": order_margin_order["code"],
+        "quantity": row_int(order_margin_order, "quantity"),
         "revenue_cents": revenue,
         "revenue_usd": v.format_money(revenue),
         "invoiced_cents": money["invoiced_cents"],

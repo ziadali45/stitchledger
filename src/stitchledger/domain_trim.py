@@ -135,13 +135,13 @@ def trim_queue(session: Session, *, item_code: object) -> Payload:
 
 def order_trim_position(session: Session, po_id: int) -> Payload:
     """Where one order stands in every trim queue its style demands."""
-    po = get_record(session, entity("purchase-order"), po_id)
+    order_trim_order = get_record(session, entity("purchase-order"), po_id)
     items = session.fetchall(
         "SELECT item_code, item_kind, unit FROM bom_lines"
         " WHERE style_id = ? AND item_kind != 'fabric' ORDER BY item_code",
-        (row_int(po, "style_id"),),
+        (row_int(order_trim_order, "style_id"),),
     )
-    rows: list[Payload] = []
+    order_trim_rows: list[Payload] = []
     shortfall_total = 0
     for item in items:
         stock, queue = _allocate(session, str(item["item_code"]))
@@ -151,7 +151,7 @@ def order_trim_position(session: Session, po_id: int) -> Payload:
         mine = queue[position] if position is not None else None
         shortfall = mine.shortfall if mine else 0
         shortfall_total += shortfall
-        rows.append(
+        order_trim_rows.append(
             {
                 "item_code": item["item_code"],
                 "item_kind": item["item_kind"],
@@ -165,9 +165,9 @@ def order_trim_position(session: Session, po_id: int) -> Payload:
             }
         )
     return {
-        "purchase_order": po["code"],
-        "status": po["status"],
-        "items": rows,
+        "purchase_order": order_trim_order["code"],
+        "status": order_trim_order["status"],
+        "items": order_trim_rows,
         "total_shortfall": shortfall_total,
         "verdict": "shortage" if shortfall_total else "covered",
     }
@@ -181,7 +181,7 @@ def trim_reorder(session: Session) -> Payload:
         " WHERE b.item_kind != 'fabric'"
         " AND po.status IN ('confirmed', 'in_production') ORDER BY b.item_code"
     )
-    rows: list[Payload] = []
+    trim_reorder_rows: list[Payload] = []
     total_cost = 0
     for item in items:
         code = str(item["item_code"])
@@ -193,7 +193,7 @@ def trim_reorder(session: Session) -> Payload:
         unit_cost = queue[0].demand.unit_cost_cents
         estimated = suggested * unit_cost
         total_cost += estimated
-        rows.append(
+        trim_reorder_rows.append(
             {
                 "item_code": code,
                 "unit": queue[0].demand.unit,
@@ -206,8 +206,8 @@ def trim_reorder(session: Session) -> Payload:
             }
         )
     return {
-        "items_to_reorder": len(rows),
+        "items_to_reorder": len(trim_reorder_rows),
         "estimated_total_cents": total_cost,
-        "rows": rows,
-        "verdict": "reorder_needed" if rows else "stock_covers_demand",
+        "rows": trim_reorder_rows,
+        "verdict": "reorder_needed" if trim_reorder_rows else "stock_covers_demand",
     }

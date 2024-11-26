@@ -64,11 +64,11 @@ def downtime_pareto_board(session: Session, *, period: str) -> Payload:
         else Decimal(0)
     )
     if not total:
-        verdict = "no_downtime"
+        downtime_pareto_verdict = "no_downtime"
     elif top_share >= 50 or len(vital_few) <= 2:
-        verdict = "concentrated_downtime"
+        downtime_pareto_verdict = "concentrated_downtime"
     else:
-        verdict = "spread_downtime"
+        downtime_pareto_verdict = "spread_downtime"
     return {
         "period": period,
         "machines": len(downtime_pareto_entries),
@@ -76,7 +76,7 @@ def downtime_pareto_board(session: Session, *, period: str) -> Payload:
         "total_cost_cents": sum(int(str(row["cost_cents"])) for row in downtime_pareto_entries),
         "vital_few": vital_few,
         "rows": downtime_pareto_entries,
-        "verdict": verdict,
+        "verdict": downtime_pareto_verdict,
     }
 
 
@@ -111,13 +111,13 @@ def maintenance_backlog_board(session: Session, *, as_of: date) -> Payload:
         key=lambda item: (-int(str(item["age_days"])), str(item["code"]))
     )
     if buckets["over_30"]:
-        verdict = "backlog_stale"
+        maintenance_backlog_verdict = "backlog_stale"
     elif overdue:
-        verdict = "overdue_present"
+        maintenance_backlog_verdict = "overdue_present"
     elif maintenance_backlog_entries:
-        verdict = "scheduled"
+        maintenance_backlog_verdict = "scheduled"
     else:
-        verdict = "clear"
+        maintenance_backlog_verdict = "clear"
     return {
         "as_of": as_of.isoformat(),
         "open_jobs": len(maintenance_backlog_entries),
@@ -131,7 +131,7 @@ def maintenance_backlog_board(session: Session, *, as_of: date) -> Payload:
         if maintenance_backlog_entries
         else None,
         "rows": maintenance_backlog_entries,
-        "verdict": verdict,
+        "verdict": maintenance_backlog_verdict,
     }
 
 
@@ -170,11 +170,11 @@ def replacement_candidates(session: Session, *, as_of: date) -> Payload:
         }
         score = sum(components.values(), Decimal(0))
         if score >= 50:
-            state = "replace_soon"
+            replacement_candidates_state = "replace_soon"
         elif score >= 30:
-            state = "watch"
+            replacement_candidates_state = "watch"
         else:
-            state = "keep"
+            replacement_candidates_state = "keep"
         replacement_candidates_entries.append(
             {
                 "machine": row["machine"],
@@ -186,20 +186,20 @@ def replacement_candidates(session: Session, *, as_of: date) -> Payload:
                 "repair_cost_cents": cost_cents,
                 "components": {key: str(value) for key, value in components.items()},
                 "score": str(v.quantize(score)),
-                "state": state,
+                "state": replacement_candidates_state,
             }
         )
     replacement_candidates_entries.sort(
         key=lambda item: (-Decimal(str(item["score"])), str(item["machine"]))
     )
     if any(row["state"] == "replace_soon" for row in replacement_candidates_entries):
-        verdict = "replacement_due"
+        replacement_candidates_verdict = "replacement_due"
     elif any(row["state"] == "watch" for row in replacement_candidates_entries):
-        verdict = "watch_present"
+        replacement_candidates_verdict = "watch_present"
     elif replacement_candidates_entries:
-        verdict = "fleet_healthy"
+        replacement_candidates_verdict = "fleet_healthy"
     else:
-        verdict = "no_machines"
+        replacement_candidates_verdict = "no_machines"
     return {
         "as_of": as_of.isoformat(),
         "machines": len(replacement_candidates_entries),
@@ -209,5 +209,5 @@ def replacement_candidates(session: Session, *, as_of: date) -> Payload:
             if row["state"] == "replace_soon"
         ],
         "rows": replacement_candidates_entries,
-        "verdict": verdict,
+        "verdict": replacement_candidates_verdict,
     }

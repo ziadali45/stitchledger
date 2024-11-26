@@ -49,13 +49,13 @@ def close_fabric_test(session: Session, key: object, *, actor: str) -> Payload:
         test = get_record(session, entity("fabric-test"), key)
         if test["status"] != "open":
             raise refused("bad_transition", f"fabric-test is {test['status']}, only open closes")
-        verdict = test_verdict(
+        close_fabric_verdict = test_verdict(
             str(test["kind"]), row_decimal(test, "result_value"), row_decimal(test, "limit_value")
         )
         session.update(
             "fabric_tests",
             row_int(test, "id"),
-            {"verdict": verdict, "status": "closed"},
+            {"verdict": close_fabric_verdict, "status": "closed"},
             action="fabric-test.verdict",
             expect={"status": "open"},
         )

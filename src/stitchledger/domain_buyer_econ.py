@@ -112,20 +112,20 @@ def buyer_risk_board(session: Session, *, as_of: date) -> Payload:
         for band in ("low", "watch", "high", "critical")
     }
     if bands["critical"]:
-        verdict = "critical_present"
+        buyer_risk_verdict = "critical_present"
     elif bands["high"]:
-        verdict = "high_present"
+        buyer_risk_verdict = "high_present"
     elif bands["watch"]:
-        verdict = "watch_present"
+        buyer_risk_verdict = "watch_present"
     else:
-        verdict = "calm"
+        buyer_risk_verdict = "calm"
     return {
         "as_of": as_of.isoformat(),
         "buyers": len(scored),
         "factory_open_value_cents": factory_open,
         "by_band": bands,
         "rows": scored,
-        "verdict": verdict,
+        "verdict": buyer_risk_verdict,
     }
 
 
@@ -195,13 +195,13 @@ def buyer_payment_profile(session: Session, buyer_id: int, *, as_of: date) -> Pa
     issued_notes = row_int(notes, "issued_cents")
     recovered = row_int(notes, "recovered_cents")
     if ageing["over_90"]:
-        verdict = "severe_overdue"
+        buyer_payment_verdict = "severe_overdue"
     elif outstanding > ageing["current"]:
-        verdict = "overdue_present"
+        buyer_payment_verdict = "overdue_present"
     elif outstanding:
-        verdict = "current"
+        buyer_payment_verdict = "current"
     else:
-        verdict = "settled"
+        buyer_payment_verdict = "settled"
     return {
         "buyer": buyer["code"],
         "as_of": as_of.isoformat(),
@@ -224,7 +224,7 @@ def buyer_payment_profile(session: Session, buyer_id: int, *, as_of: date) -> Pa
         ),
         "penalty_open_cents": row_int(notes, "penalty_open_cents"),
         "penalty_waived_cents": row_int(notes, "penalty_waived_cents"),
-        "verdict": verdict,
+        "verdict": buyer_payment_verdict,
     }
 
 
@@ -262,13 +262,13 @@ def credit_headroom(
     utilisation = Decimal(exposure * 100) / Decimal(limit)
     headroom = limit - exposure
     if exposure > limit:
-        verdict = "over_limit"
+        credit_headroom_verdict = "over_limit"
     elif proposed > headroom:
-        verdict = "proposed_exceeds"
+        credit_headroom_verdict = "proposed_exceeds"
     elif utilisation >= 80:
-        verdict = "tight"
+        credit_headroom_verdict = "tight"
     else:
-        verdict = "comfortable"
+        credit_headroom_verdict = "comfortable"
     return {
         "buyer": buyer["code"],
         "as_of": as_of.isoformat(),
@@ -282,5 +282,5 @@ def credit_headroom(
         "headroom_cents": headroom,
         "proposed_order_cents": proposed,
         "proposed_fits": proposed <= headroom,
-        "verdict": verdict,
+        "verdict": credit_headroom_verdict,
     }

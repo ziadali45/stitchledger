@@ -121,11 +121,11 @@ def buyer_concentration(session: Session) -> Payload:
         )
     top_share = Decimal(str(out[0]["share_pct"])) if out else Decimal(0)
     if not out:
-        verdict = "no_open_orders"
+        buyer_concentration_verdict = "no_open_orders"
     elif top_share > 50:
-        verdict = "concentrated"
+        buyer_concentration_verdict = "concentrated"
     else:
-        verdict = "diversified"
+        buyer_concentration_verdict = "diversified"
     return {
         "buyers": len(out),
         "open_value_cents": total,
@@ -133,5 +133,5 @@ def buyer_concentration(session: Session) -> Payload:
         "top_share_pct": str(v.quantize(top_share, "0.01")),
         "herfindahl": str(v.quantize(herfindahl, "1")),
         "rows": out,
-        "verdict": verdict,
+        "verdict": buyer_concentration_verdict,
     }

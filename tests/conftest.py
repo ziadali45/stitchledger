@@ -31,11 +31,11 @@ def assert_calc_case(
     Case tables stay in each family test file; the assertion shape
     lives here once instead of being copied per family.
     """
-    result = run_calc(name, params)
+    assert_calc_result = run_calc(name, params)
     if group is not None:
-        assert result["group"] == group
+        assert assert_calc_result["group"] == group
     for key, value in expected.items():
-        assert str(result[key]) == str(value), (name, key, result[key])
+        assert str(assert_calc_result[key]) == str(value), (name, key, assert_calc_result[key])
 
 
 def assert_calc_refusal(name: str, params: dict[str, str], code: str) -> None:
@@ -198,22 +198,22 @@ class Cli:
         with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
             code = main(argv)
         text = stdout.getvalue()
-        payload: object = text
+        run_payload: object = text
         if json_output and text.strip():
-            payload = json.loads(text)
+            run_payload = json.loads(text)
         elif json_output and stderr.getvalue().strip():
             # Errors render as JSON on stderr.
             try:
-                payload = json.loads(stderr.getvalue())
+                run_payload = json.loads(stderr.getvalue())
             except json.JSONDecodeError:
-                payload = stderr.getvalue()
-        return code, payload, stderr.getvalue()
+                run_payload = stderr.getvalue()
+        return code, run_payload, stderr.getvalue()
 
     def ok(self, *args: str, actor: str | None = "amina", **fields: object) -> dict:
-        code, payload, stderr = self.run(*args, actor=actor, **fields)
-        assert code == 0, f"{args} -> {code}: {payload} {stderr}"
-        assert isinstance(payload, dict)
-        return payload
+        code, ok_payload, stderr = self.run(*args, actor=actor, **fields)
+        assert code == 0, f"{args} -> {code}: {ok_payload} {stderr}"
+        assert isinstance(ok_payload, dict)
+        return ok_payload
 
     def _merged(self, entity_name: str, fields: dict[str, object]) -> dict[str, object]:
         declared = entity(entity_name).field_names
@@ -272,10 +272,10 @@ class Cli:
         Distinct from refused(): the command answered, and the answer
         (a verdict, a shortage, a gap list) is the subject of the test.
         """
-        code, payload, stderr = self.run(*args, actor=actor, **fields)
-        assert code == 1, f"{args} -> {code}: {payload} {stderr}"
-        assert isinstance(payload, dict)
-        return payload
+        code, negative_payload, stderr = self.run(*args, actor=actor, **fields)
+        assert code == 1, f"{args} -> {code}: {negative_payload} {stderr}"
+        assert isinstance(negative_payload, dict)
+        return negative_payload
 
     def unusable(self, *args: str, actor: str | None = "amina", **fields: object) -> object:
         """Run a command that must fail as unusable: exit 2.
@@ -283,9 +283,9 @@ class Cli:
         The payload is returned unasserted: typed errors render as a
         dict, argparse usage errors as text, and tests state which.
         """
-        code, payload, stderr = self.run(*args, actor=actor, **fields)
-        assert code == 2, f"{args} -> {code}: {payload} {stderr}"
-        return payload
+        code, unusable_payload, stderr = self.run(*args, actor=actor, **fields)
+        assert code == 2, f"{args} -> {code}: {unusable_payload} {stderr}"
+        return unusable_payload
 
     def refused(
         self,
@@ -296,18 +296,18 @@ class Cli:
         **fields: object,
     ) -> dict:
         """Refused command: exit code asserted, error code too when named."""
-        got, payload, _ = self.run(*args, actor=actor, **fields)
-        assert got == expect, f"{args} -> {got}: {payload}"
-        assert isinstance(payload, dict)
+        got, refused_payload, _ = self.run(*args, actor=actor, **fields)
+        assert got == expect, f"{args} -> {got}: {refused_payload}"
+        assert isinstance(refused_payload, dict)
         if error is not None:
-            assert payload["error"] == error, f"{args} -> {payload}"
-        return payload
+            assert refused_payload["error"] == error, f"{args} -> {refused_payload}"
+        return refused_payload
 
     def text(
         self, *args: str, actor: str | None = "amina", **fields: object
     ) -> tuple[int, str, str]:
-        code, payload, stderr = self.run(*args, json_output=False, actor=actor, **fields)
-        return code, str(payload), stderr
+        code, text_payload, stderr = self.run(*args, json_output=False, actor=actor, **fields)
+        return code, str(text_payload), stderr
 
 
 @pytest.fixture()
@@ -646,9 +646,9 @@ def assert_reports(
     assert set(names) <= {row["name"] for row in listing["rows"]}
     if run:
         for name in names:
-            result = report(cli, name)
-            assert result["report"] == name
-            assert result["total"] == len(result["rows"])
+            assert_reports_result = report(cli, name)
+            assert assert_reports_result["report"] == name
+            assert assert_reports_result["total"] == len(assert_reports_result["rows"])
 
 
 def cut_plan(

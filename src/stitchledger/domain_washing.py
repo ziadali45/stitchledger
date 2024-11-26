@@ -47,12 +47,12 @@ def plan_wash(session: Session, raw: dict[str, object], *, actor: str) -> Payloa
         recipe = get_record(session, entity("wash-recipe"), raw.get("recipe_id"))
         if recipe["status"] != "active":
             raise refused("recipe_retired", f"wash recipe {recipe['code']} is retired")
-        po = get_record(session, entity("purchase-order"), raw.get("po_id"))
-        if row_int(raw, "quantity") > row_int(po, "quantity"):
+        plan_wash_order = get_record(session, entity("purchase-order"), raw.get("po_id"))
+        if row_int(raw, "quantity") > row_int(plan_wash_order, "quantity"):
             raise refused(
                 "quantity_exceeds_order",
                 "wash quantity cannot exceed the order quantity",
-                order_quantity=row_int(po, "quantity"),
+                order_quantity=row_int(plan_wash_order, "quantity"),
             )
         record = create_record(session, entity("wash-batch"), raw)
         record.update(_batch_arithmetic(recipe, weight))

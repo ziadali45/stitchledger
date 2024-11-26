@@ -163,8 +163,10 @@ def test_idempotency_replay_and_conflict(cli: Cli) -> None:
 
 def test_idempotency_failed_attempt_releases_key(cli: Cli) -> None:
     cli.create("buyer", code="B-01", name="One")
-    refused = cli.refused_create("buyer", code="B-01", name="Dupe", idempotency_key="req-2")
-    assert refused["error"] == "duplicate_code"
+    idempotency_failed_refused = cli.refused_create(
+        "buyer", code="B-01", name="Dupe", idempotency_key="req-2"
+    )
+    assert idempotency_failed_refused["error"] == "duplicate_code"
     # The failed attempt released the key, so a corrected retry succeeds.
     created = cli.create("buyer", code="B-02", name="Two", idempotency_key="req-2")
     assert created["code"] == "B-02"
@@ -185,8 +187,10 @@ def test_calc_commands(cli: Cli) -> None:
     assert listing["total"] >= 60
     groups = {row["group"] for row in listing["rows"]}
     assert groups == {"production", "quality", "finance", "planning"}
-    result = cli.ok("calc run", name="margin", params="price_cents=1000,cost_cents=750")
-    assert result["margin_pct"] == "25.00"
+    calc_commands_result = cli.ok(
+        "calc run", name="margin", params="price_cents=1000,cost_cents=750"
+    )
+    assert calc_commands_result["margin_pct"] == "25.00"
     unknown = cli.refused("calc run", name="nope", expect=2)
     assert unknown["error"] == "unknown_calc"
     bad_param = cli.refused("calc run", name="margin", params="price_cents", expect=2)
@@ -196,8 +200,8 @@ def test_calc_commands(cli: Cli) -> None:
 def test_report_commands(factory: Cli) -> None:
     listing = factory.ok("report list", actor="amina")
     assert "orders-by-status" in {row["name"] for row in listing["rows"]}
-    result = factory.ok("report run", name="orders-by-status", as_of="2026-02-01")
-    assert result["rows"] == [
+    report_commands_result = factory.ok("report run", name="orders-by-status", as_of="2026-02-01")
+    assert report_commands_result["rows"] == [
         {"status": "confirmed", "orders": 1, "pieces": 1000, "value_cents": 625000}
     ]
     unknown = factory.refused("report run", name="nope", expect=2)
@@ -205,7 +209,7 @@ def test_report_commands(factory: Cli) -> None:
 
 
 def test_json_error_shape(cli: Cli) -> None:
-    code, payload, stderr = cli.run("buyer show", key="GHOST")
+    code, json_error_payload, stderr = cli.run("buyer show", key="GHOST")
     assert code == 1
-    assert payload["error"] == "not_found"
+    assert json_error_payload["error"] == "not_found"
     assert json.loads(stderr)["error"] == "not_found"
