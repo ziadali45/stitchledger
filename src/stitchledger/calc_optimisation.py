@@ -49,8 +49,8 @@ def lpt_balance(values: Values) -> dict[str, object]:
         loads[lightest] += task
         dealt[lightest] += 1
     makespan = max(loads)
-    total = sum(tasks, Decimal(0))
-    idle = makespan * operators - total
+    lpt_balance_total = sum(tasks, Decimal(0))
+    idle = makespan * operators - lpt_balance_total
     return {
         "operators": operators,
         "tasks": len(tasks),
@@ -58,7 +58,7 @@ def lpt_balance(values: Values) -> dict[str, object]:
         "tasks_per_operator": ",".join(str(count) for count in dealt),
         "makespan_minutes": v.quantize(makespan),
         "idle_minutes": v.quantize(idle),
-        "balance_efficiency_pct": pct(total, makespan * operators),
+        "balance_efficiency_pct": pct(lpt_balance_total, makespan * operators),
         "verdict": "balanced" if idle <= makespan / 10 else "rebalance",
     }
 

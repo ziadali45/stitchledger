@@ -125,7 +125,7 @@ def marker_loss_cost(values: Values) -> dict[str, object]:
     actual_bp = bp_frac(values, "actual_efficiency_bp")
     achievable_bp = bp_frac(values, "achievable_efficiency_bp")
     price = Decimal(positive_int(values, "fabric_cents_per_m"))
-    quantity = positive_int(values, "quantity")
+    marker_loss_quantity = positive_int(values, "quantity")
     if not 0 < actual_bp <= achievable_bp <= 1:
         raise unusable(
             "out_of_range", "efficiencies must satisfy 0 < actual <= achievable <= 10000"
@@ -135,7 +135,7 @@ def marker_loss_cost(values: Values) -> dict[str, object]:
     return {
         "ideal_consumption_m": v.quantize(ideal, "0.0001"),
         "waste_m_per_garment": v.quantize(waste_m, "0.0001"),
-        "waste_cost_cents": ceil(waste_m * price * quantity),
+        "waste_cost_cents": ceil(waste_m * price * marker_loss_quantity),
         "waste_cost_per_garment_cents": v.quantize(waste_m * price, "0.01"),
         "verdict": "efficient" if waste_m == 0 else "marker_loss",
     }
@@ -264,18 +264,18 @@ def energy_per_garment(values: Values) -> dict[str, object]:
     only through cost; consumption stays in native units alongside.
     """
     kwh = d(values, "electricity_kwh")
-    rate = Decimal(positive_int(values, "rate_cents_per_kwh"))
+    energy_per_rate = Decimal(positive_int(values, "rate_cents_per_kwh"))
     other_cents = Decimal(i(values, "other_utility_cents"))
     garments = positive_int(values, "garments")
     if kwh < 0 or other_cents < 0:
         raise unusable("out_of_range", "consumption and other cost cannot be negative")
-    electricity_cents = kwh * rate
-    total = electricity_cents + other_cents
+    electricity_cents = kwh * energy_per_rate
+    energy_per_total = electricity_cents + other_cents
     return {
         "electricity_cost_cents": ceil(electricity_cents),
-        "total_utility_cents": ceil(total),
+        "total_utility_cents": ceil(energy_per_total),
         "kwh_per_garment": v.quantize(kwh / garments, "0.0001"),
-        "cost_per_garment_cents": v.quantize(total / garments, "0.01"),
+        "cost_per_garment_cents": v.quantize(energy_per_total / garments, "0.01"),
         "verdict": "costed",
     }
 
@@ -296,12 +296,12 @@ def carbon_footprint(values: Values) -> dict[str, object]:
         raise unusable("out_of_range", "energy use cannot be negative")
     electricity_kg = kwh * grid_factor
     diesel_kg = diesel_litres * diesel_factor
-    total = electricity_kg + diesel_kg
+    carbon_footprint_total = electricity_kg + diesel_kg
     return {
         "electricity_kg_co2": v.quantize(electricity_kg, "0.01"),
         "diesel_kg_co2": v.quantize(diesel_kg, "0.01"),
-        "total_kg_co2": v.quantize(total, "0.01"),
-        "kg_co2_per_garment": v.quantize(total / garments, "0.0001"),
+        "total_kg_co2": v.quantize(carbon_footprint_total, "0.01"),
+        "kg_co2_per_garment": v.quantize(carbon_footprint_total / garments, "0.0001"),
         "verdict": "reported",
     }
 

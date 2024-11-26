@@ -40,13 +40,13 @@ def demurrage_cost(values: Values) -> dict[str, object]:
     chargeable = max(days - free, 0)
     base_days = min(chargeable, tier_after)
     tier_days = chargeable - base_days
-    total = base * base_days + tier * tier_days
+    demurrage_cost_total = base * base_days + tier * tier_days
     return {
         "chargeable_days": chargeable,
         "base_days": base_days,
         "tier_days": tier_days,
-        "demurrage_cents": ceil(total),
-        "demurrage_usd": v.format_money(ceil(total)),
+        "demurrage_cents": ceil(demurrage_cost_total),
+        "demurrage_usd": v.format_money(ceil(demurrage_cost_total)),
         "verdict": "within_free_time" if chargeable == 0 else "chargeable",
     }
 
@@ -111,17 +111,17 @@ def cutoff_readiness(values: Values) -> dict[str, object]:
     a booking is only safe if the factory can pack the remainder at a
     rate it has actually sustained, not a hoped-for one.
     """
-    quantity = positive_int(values, "quantity")
+    cutoff_readiness_quantity = positive_int(values, "quantity")
     packed = i(values, "packed")
     days_left = i(values, "days_to_cutoff")
     demonstrated = positive(values, "demonstrated_daily_packing")
-    if packed < 0 or packed > quantity:
+    if packed < 0 or packed > cutoff_readiness_quantity:
         raise unusable("out_of_range", "packed must be within 0..quantity", field="packed")
-    remaining = quantity - packed
+    remaining = cutoff_readiness_quantity - packed
     required = Decimal(remaining) / days_left if days_left > 0 else Decimal(remaining)
     return {
         "remaining": remaining,
-        "packed_pct": pct(Decimal(packed), Decimal(quantity)),
+        "packed_pct": pct(Decimal(packed), Decimal(cutoff_readiness_quantity)),
         "required_daily_packing": v.quantize(required, "0.01"),
         "days_needed_at_demonstrated": ceil(Decimal(remaining) / demonstrated) if remaining else 0,
         "verdict": "ready"

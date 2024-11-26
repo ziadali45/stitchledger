@@ -58,14 +58,14 @@ def littles_law_check(values: Values) -> dict[str, object]:
     throughput = positive(values, "throughput_per_day")
     stated = positive(values, "stated_lead_days")
     implied = wip / throughput
-    gap = implied - stated
+    littles_law_gap = implied - stated
     return {
         "implied_lead_days": v.quantize(implied),
         "stated_lead_days": v.quantize(stated),
-        "gap_days": v.quantize(gap),
+        "gap_days": v.quantize(littles_law_gap),
         "wip_for_stated_lead": v.quantize(throughput * stated),
         "wip_excess_pieces": v.quantize(wip - throughput * stated),
-        "verdict": "lead_time_understated" if gap > stated / 10 else "lead_time_honest",
+        "verdict": "lead_time_understated" if littles_law_gap > stated / 10 else "lead_time_honest",
     }
 
 
@@ -116,20 +116,24 @@ def learning_adjusted_output(values: Values) -> dict[str, object]:
     units = positive_int(values, "units")
     exponent = math.log(float(learning)) / math.log(2) if learning < 1 else 0.0
     if exponent == 0:
-        total = first * units
+        learning_adjusted_total = first * units
         last_unit = first
     else:
-        total = Decimal(str(float(first) * units ** (1 + exponent) / (1 + exponent)))
+        learning_adjusted_total = Decimal(
+            str(float(first) * units ** (1 + exponent) / (1 + exponent))
+        )
         last_unit = Decimal(str(float(first) * units**exponent))
     mature_total = last_unit * units
     return {
         "units": units,
         "learning_exponent": v.quantize(Decimal(str(exponent)), "0.0001"),
         "last_unit_minutes": v.quantize(last_unit, "0.0001"),
-        "cumulative_minutes": v.quantize(total),
-        "average_minutes": v.quantize(total / units, "0.0001"),
-        "learning_premium_minutes": v.quantize(total - mature_total),
-        "verdict": "learning_costly" if total > mature_total * Decimal("1.1") else "near_mature",
+        "cumulative_minutes": v.quantize(learning_adjusted_total),
+        "average_minutes": v.quantize(learning_adjusted_total / units, "0.0001"),
+        "learning_premium_minutes": v.quantize(learning_adjusted_total - mature_total),
+        "verdict": "learning_costly"
+        if learning_adjusted_total > mature_total * Decimal("1.1")
+        else "near_mature",
     }
 
 
@@ -181,12 +185,12 @@ def poisson_spares(values: Values) -> dict[str, object]:
     probability reaches the service level, for needles, loopers and
     motors whose absence stops a line outright.
     """
-    rate = positive(values, "failures_per_month")
+    poisson_spares_rate = positive(values, "failures_per_month")
     lead = positive(values, "lead_months")
     service = bp_frac(values, "service_bp")
     if not 0 < service < 1:
         raise unusable("out_of_range", "service_bp must be inside 1..9999", field="service_bp")
-    mean_demand = float(rate * lead)
+    mean_demand = float(poisson_spares_rate * lead)
     cumulative = math.exp(-mean_demand)
     stock = 0
     term = cumulative
@@ -197,7 +201,7 @@ def poisson_spares(values: Values) -> dict[str, object]:
         if stock > 10000:
             raise unusable("out_of_range", "service level unreachable within 10000 spares")
     return {
-        "mean_lead_demand": v.quantize(rate * lead, "0.0001"),
+        "mean_lead_demand": v.quantize(poisson_spares_rate * lead, "0.0001"),
         "stock_units": stock,
         "coverage_probability": v.quantize(Decimal(str(cumulative)), "0.0001"),
         "expected_shortage": v.quantize(

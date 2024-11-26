@@ -33,13 +33,13 @@ def peak_demand_charge(values: Values) -> dict[str, object]:
     energy_rate = i(values, "energy_rate_cents_per_kwh")
     demand_charge = peak * demand_rate
     energy_charge = Decimal(energy_kwh * energy_rate)
-    total = demand_charge + energy_charge
+    peak_demand_total = demand_charge + energy_charge
     return {
         "load_factor_pct": pct(average, peak),
         "demand_charge_cents": v.quantize(demand_charge, "1"),
         "energy_charge_cents": v.quantize(energy_charge, "1"),
-        "total_cents": v.quantize(total, "1"),
-        "demand_share_pct": pct(demand_charge, total) if total else "0.00",
+        "total_cents": v.quantize(peak_demand_total, "1"),
+        "demand_share_pct": pct(demand_charge, peak_demand_total) if peak_demand_total else "0.00",
         "verdict": "spiky_load" if average / peak < Decimal("0.5") else "flat_load",
     }
 
@@ -123,15 +123,15 @@ def water_reuse_ratio(values: Values) -> dict[str, object]:
     fresh = i(values, "fresh_litres")
     reused = i(values, "reused_litres")
     garment_kg = positive(values, "garment_kg")
-    total = fresh + reused
-    if total <= 0:
+    water_reuse_total = fresh + reused
+    if water_reuse_total <= 0:
         raise unusable("out_of_range", "total water must be positive")
     return {
-        "total_litres": total,
-        "reuse_share_pct": pct(Decimal(reused), Decimal(total)),
+        "total_litres": water_reuse_total,
+        "reuse_share_pct": pct(Decimal(reused), Decimal(water_reuse_total)),
         "fresh_litres_per_kg": v.quantize(Decimal(fresh) / garment_kg),
-        "total_litres_per_kg": v.quantize(Decimal(total) / garment_kg),
-        "verdict": "strong_reuse" if reused * 2 >= total else "reuse_headroom",
+        "total_litres_per_kg": v.quantize(Decimal(water_reuse_total) / garment_kg),
+        "verdict": "strong_reuse" if reused * 2 >= water_reuse_total else "reuse_headroom",
     }
 
 

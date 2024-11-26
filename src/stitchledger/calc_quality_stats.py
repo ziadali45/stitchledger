@@ -233,13 +233,13 @@ def fit_iteration_cost(values: Values) -> dict[str, object]:
         raise unusable("out_of_range", "courier and pattern hours cannot be negative")
     making = making_cents * pieces
     pattern = pattern_hours * pattern_rate
-    total = making + courier_cents + pattern
+    fit_iteration_total = making + courier_cents + pattern
     return {
         "making_cents": ceil(making),
         "courier_cents": ceil(courier_cents),
         "pattern_cents": ceil(pattern),
-        "total_cents": ceil(total),
-        "total_usd": v.format_money(ceil(total)),
+        "total_cents": ceil(fit_iteration_total),
+        "total_usd": v.format_money(ceil(fit_iteration_total)),
         "verdict": "priced",
     }
 

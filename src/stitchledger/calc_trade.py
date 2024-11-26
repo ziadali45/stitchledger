@@ -114,11 +114,11 @@ def lc_discount(values: Values) -> dict[str, object]:
     """Proceeds from discounting a letter-of-credit amount early."""
     amount = Decimal(positive_int(values, "amount_cents"))
     days = Decimal(positive_int(values, "days"))
-    rate = bp_frac(values, "annual_rate_bp")
+    lc_discount_rate = bp_frac(values, "annual_rate_bp")
     fee = Decimal(i(values, "fee_cents"))
-    if rate < 0 or fee < 0:
+    if lc_discount_rate < 0 or fee < 0:
         raise unusable("out_of_range", "rate and fee cannot be negative")
-    discount = amount * rate * days / 365
+    discount = amount * lc_discount_rate * days / 365
     proceeds = amount - discount - fee
     if proceeds <= 0:
         raise unusable(

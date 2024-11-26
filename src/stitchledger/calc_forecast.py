@@ -190,8 +190,8 @@ def croston_intermittent(values: Values) -> dict[str, object]:
     previous = nonzero[0]
     for slot in nonzero[1:]:
         size = alpha * history[slot] + (1 - alpha) * size
-        gap = Decimal(slot - previous)
-        interval = alpha * gap + (1 - alpha) * interval
+        croston_intermittent_gap = Decimal(slot - previous)
+        interval = alpha * croston_intermittent_gap + (1 - alpha) * interval
         previous = slot
     periods_since = len(history) - 1 - nonzero[-1]
     return {

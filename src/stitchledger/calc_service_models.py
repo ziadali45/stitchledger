@@ -32,15 +32,15 @@ def newsvendor_quantity(values: Values) -> dict[str, object]:
     loss = Decimal(positive_int(values, "markdown_loss_cents"))
     fractile = margin / (margin + loss)
     z_score = Decimal(str(NormalDist().inv_cdf(float(fractile))))
-    quantity = mean + z_score * std
-    if quantity < 0:
+    newsvendor_quantity_value = mean + z_score * std
+    if newsvendor_quantity_value < 0:
         raise unusable("out_of_range", "critical fractile implies a negative order quantity")
     return {
         "critical_fractile": v.quantize(fractile, "0.0001"),
         "service_level_pct": pct(margin, margin + loss),
         "z_score": v.quantize(z_score, "0.0001"),
         "buffer_pieces": v.quantize(z_score * std),
-        "order_quantity": v.quantize(quantity),
+        "order_quantity": v.quantize(newsvendor_quantity_value),
         "verdict": "order_above_mean" if z_score > 0 else "order_below_mean",
     }
 
@@ -126,7 +126,7 @@ def size_curve_allocation(values: Values) -> dict[str, object]:
     if ratio_sum <= 0 or any(ratio < 0 for ratio in ratios):
         raise unusable("out_of_range", "size_ratios must be non-negative with a positive sum")
     exact = [ratio * total_pieces / ratio_sum for ratio in ratios]
-    allocated = [int(share) for share in exact]
+    allocated = [int(size_curve_share) for size_curve_share in exact]
     leftover = total_pieces - sum(allocated)
     by_remainder = sorted(
         range(len(ratios)), key=lambda slot: exact[slot] - allocated[slot], reverse=True
