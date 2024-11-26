@@ -214,12 +214,12 @@ def incentive_tier(values: Values) -> dict[str, object]:
         raise unusable("out_of_range", "threshold cannot be negative")
     base_pieces = min(pieces, threshold)
     premium_pieces = pieces - base_pieces
-    total = base * base_pieces + premium * premium_pieces
+    incentive_tier_total = base * base_pieces + premium * premium_pieces
     return {
         "base_pieces": base_pieces,
         "premium_pieces": premium_pieces,
-        "total_cents": ceil(total),
-        "average_rate_cents": v.quantize(total / pieces, "0.01"),
+        "total_cents": ceil(incentive_tier_total),
+        "average_rate_cents": v.quantize(incentive_tier_total / pieces, "0.01"),
         "verdict": "premium_reached" if premium_pieces else "base_only",
     }
 
@@ -277,14 +277,14 @@ def operator_share(values: Values) -> dict[str, object]:
     """
     produced = positive_int(values, "line_produced")
     own = i(values, "own_efficiency_bp")
-    total = positive_int(values, "total_efficiency_bp")
-    if own < 0 or own > total:
+    operator_share_total = positive_int(values, "total_efficiency_bp")
+    if own < 0 or own > operator_share_total:
         raise unusable("out_of_range", "own efficiency must be within total efficiency")
-    share = produced * own // total
+    operator_share_value = produced * own // operator_share_total
     return {
-        "share_pieces": share,
-        "share_pct": pct(Decimal(own), Decimal(total)),
-        "unallocated_pieces": produced - share,
+        "share_pieces": operator_share_value,
+        "share_pct": pct(Decimal(own), Decimal(operator_share_total)),
+        "unallocated_pieces": produced - operator_share_value,
         "verdict": "shared",
     }
 

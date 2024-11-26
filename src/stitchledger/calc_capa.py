@@ -81,11 +81,11 @@ def audit_detection_sample(values: Values) -> dict[str, object]:
         raise unusable("out_of_range", "defect_rate_bp must be positive")
     if not 0 < confidence_bp < 10000:
         raise unusable("out_of_range", "confidence_bp must be between 1 and 9999")
-    rate = rate_bp / 10000
+    audit_detection_rate = rate_bp / 10000
     confidence = confidence_bp / 10000
-    needed = math.ceil(math.log(1 - confidence) / math.log(1 - rate))
+    needed = math.ceil(math.log(1 - confidence) / math.log(1 - audit_detection_rate))
     sample = min(needed, population)
-    detection = 1 - (1 - rate) ** sample
+    detection = 1 - (1 - audit_detection_rate) ** sample
     return {
         "sample_size": sample,
         "uncapped_sample": needed,

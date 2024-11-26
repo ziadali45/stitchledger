@@ -52,10 +52,10 @@ def oee_score(values: Values) -> dict[str, object]:
 def downtime_cost(values: Values) -> dict[str, object]:
     """Lost contribution from bottleneck downtime plus the repair bill."""
     hours = positive(values, "downtime_hours")
-    rate = positive_int(values, "bottleneck_pieces_per_hour")
+    downtime_cost_rate = positive_int(values, "bottleneck_pieces_per_hour")
     contribution = i(values, "contribution_cents_per_piece")
     repair = i(values, "repair_cost_cents")
-    lost_pieces = hours * rate
+    lost_pieces = hours * downtime_cost_rate
     lost_contribution = lost_pieces * contribution
     return {
         "lost_pieces": v.quantize(lost_pieces, "1"),

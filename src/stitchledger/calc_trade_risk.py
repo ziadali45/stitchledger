@@ -26,10 +26,10 @@ def forfaiting_cost(values: Values) -> dict[str, object]:
     which is the number comparable with borrowing.
     """
     receivable = positive_int(values, "receivable_cents")
-    rate = bp_frac(values, "discount_bp")
+    forfaiting_cost_rate = bp_frac(values, "discount_bp")
     days = positive_int(values, "days_to_maturity")
     fees = i(values, "fees_cents")
-    discount = Decimal(receivable) * rate * days / 360
+    discount = Decimal(receivable) * forfaiting_cost_rate * days / 360
     total_cost = discount + fees
     if total_cost >= receivable:
         raise unusable("discount_exceeds_receivable", "discount and fees consume the receivable")
@@ -49,10 +49,10 @@ def forfaiting_cost(values: Values) -> dict[str, object]:
 def packing_credit_interest(values: Values) -> dict[str, object]:
     """Packing-credit interest and advance cover against order value."""
     loan = positive_int(values, "loan_cents")
-    rate = bp_frac(values, "annual_bp")
+    packing_credit_rate = bp_frac(values, "annual_bp")
     days = positive_int(values, "days")
     order_value = positive_int(values, "order_value_cents")
-    interest = Decimal(loan) * rate * days / 365
+    interest = Decimal(loan) * packing_credit_rate * days / 365
     return {
         "interest_cents": v.quantize(interest, "1"),
         "advance_cover_pct": pct(Decimal(loan), Decimal(order_value)),
@@ -76,17 +76,17 @@ def document_discrepancy_cost(values: Values) -> dict[str, object]:
     value = positive_int(values, "shipment_value_cents")
     fee = i(values, "discrepancy_fee_cents")
     delay = i(values, "delay_days")
-    rate = bp_frac(values, "annual_bp")
+    document_discrepancy_rate = bp_frac(values, "annual_bp")
     storage_per_day = i(values, "storage_cents_per_day")
-    financing = Decimal(value) * rate * delay / 365
+    financing = Decimal(value) * document_discrepancy_rate * delay / 365
     storage = delay * storage_per_day
-    total = Decimal(fee) + financing + storage
-    total_pct = pct(total, Decimal(value))
+    document_discrepancy_total = Decimal(fee) + financing + storage
+    total_pct = pct(document_discrepancy_total, Decimal(value))
     return {
         "discrepancy_fee_cents": fee,
         "financing_cost_cents": v.quantize(financing, "1"),
         "storage_cost_cents": storage,
-        "total_cost_cents": v.quantize(total, "1"),
+        "total_cost_cents": v.quantize(document_discrepancy_total, "1"),
         "total_pct_of_shipment": total_pct,
         "verdict": "discrepancy_costly" if total_pct > 1 else "discrepancy_absorbed",
     }

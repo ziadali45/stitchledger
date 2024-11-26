@@ -35,13 +35,15 @@ def critical_path(values: Values) -> dict[str, object]:
     finishing = i(values, "finishing_days")
     buffer_days = i(values, "buffer_days")
     material = max(fabric, trims)
-    total = material + cutting + sewing + finishing + buffer_days
+    critical_path_total = material + cutting + sewing + finishing + buffer_days
     return {
         "material_days": material,
         "critical_material": "fabric" if fabric >= trims else "trims",
         "production_days": cutting + sewing + finishing,
-        "total_lead_days": total,
-        "buffer_pct": pct(Decimal(buffer_days), Decimal(total)) if total else Decimal(0),
+        "total_lead_days": critical_path_total,
+        "buffer_pct": pct(Decimal(buffer_days), Decimal(critical_path_total))
+        if critical_path_total
+        else Decimal(0),
     }
 
 
@@ -85,13 +87,13 @@ def ramp_up_output(values: Values) -> dict[str, object]:
             "start_daily_pieces cannot exceed target_daily_pieces",
             field="start_daily_pieces",
         )
-    total = Decimal(days) * (Decimal(start) + Decimal(target)) / 2
+    ramp_up_total = Decimal(days) * (Decimal(start) + Decimal(target)) / 2
     full = Decimal(days * target)
     return {
-        "ramp_total_pieces": v.quantize(total, "0.01"),
-        "average_daily_pieces": v.quantize(total / days, "0.01"),
+        "ramp_total_pieces": v.quantize(ramp_up_total, "0.01"),
+        "average_daily_pieces": v.quantize(ramp_up_total / days, "0.01"),
         "full_rate_total_pieces": int(full),
-        "shortfall_pieces": v.quantize(full - total, "0.01"),
+        "shortfall_pieces": v.quantize(full - ramp_up_total, "0.01"),
         "daily_step_pieces": v.quantize(Decimal(target - start) / Decimal(days - 1), "0.01")
         if days > 1
         else Decimal(0),

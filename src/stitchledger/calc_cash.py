@@ -101,7 +101,12 @@ def late_week_projection(values: Values) -> dict[str, object]:
         "total_at_final_week_cents": schedule[-1],
         "cap_cents": ceil(cap),
         "cap_week": next(
-            (week for week, total in enumerate(schedule, 1) if Decimal(total) >= cap), None
+            (
+                week
+                for week, late_week_total in enumerate(schedule, 1)
+                if Decimal(late_week_total) >= cap
+            ),
+            None,
         ),
         "verdict": "capped" if Decimal(schedule[-1]) >= cap else "accruing",
     }
@@ -145,13 +150,17 @@ def price_volume_mix(values: Values) -> dict[str, object]:
     price_effect = (new_price - old_price) * old_qty
     volume_effect = Decimal(new_qty - old_qty) * old_price
     mix_effect = (new_price - old_price) * Decimal(new_qty - old_qty)
-    total = price_effect + volume_effect + mix_effect
+    price_volume_total = price_effect + volume_effect + mix_effect
     return {
         "price_effect_cents": ceil(price_effect),
         "volume_effect_cents": ceil(volume_effect),
         "mix_effect_cents": ceil(mix_effect),
-        "total_change_cents": ceil(total),
-        "verdict": "growth" if total > 0 else "decline" if total < 0 else "flat",
+        "total_change_cents": ceil(price_volume_total),
+        "verdict": "growth"
+        if price_volume_total > 0
+        else "decline"
+        if price_volume_total < 0
+        else "flat",
     }
 
 
@@ -163,7 +172,7 @@ def rebate_tier(values: Values) -> dict[str, object]:
     tier reprices the whole season; the next-tier gap shows whether
     one more order pays for itself.
     """
-    quantity = positive_int(values, "quantity")
+    rebate_tier_quantity = positive_int(values, "quantity")
     price = Decimal(positive_int(values, "price_cents"))
     tier_qty = positive_int(values, "tier_quantity")
     rebate_bp = bp_frac(values, "rebate_bp")
@@ -171,13 +180,13 @@ def rebate_tier(values: Values) -> dict[str, object]:
     next_rebate_bp = bp_frac(values, "next_rebate_bp")
     if next_tier_qty <= tier_qty:
         raise unusable("out_of_range", "next tier must exceed current tier quantity")
-    earned_bp = rebate_bp if quantity >= tier_qty else Decimal(0)
-    rebate = Decimal(quantity) * price * earned_bp
+    earned_bp = rebate_bp if rebate_tier_quantity >= tier_qty else Decimal(0)
+    rebate = Decimal(rebate_tier_quantity) * price * earned_bp
     next_rebate = Decimal(next_tier_qty) * price * next_rebate_bp
     return {
         "rebate_cents": ceil(rebate),
         "effective_price_cents": v.quantize(price * (1 - earned_bp), "0.01"),
-        "pieces_to_next_tier": max(next_tier_qty - quantity, 0),
+        "pieces_to_next_tier": max(next_tier_qty - rebate_tier_quantity, 0),
         "next_tier_rebate_cents": ceil(next_rebate),
         "verdict": "tier_earned" if earned_bp else "below_tier",
     }

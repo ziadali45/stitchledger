@@ -75,16 +75,16 @@ def piece_rate_guarantee(values: Values) -> dict[str, object]:
     setting pay.
     """
     pieces = i(values, "pieces")
-    rate = positive_int(values, "rate_cents_per_piece")
+    piece_rate_value = positive_int(values, "rate_cents_per_piece")
     guaranteed = positive_int(values, "guaranteed_cents")
-    earned = pieces * rate
+    earned = pieces * piece_rate_value
     top_up = max(guaranteed - earned, 0)
     return {
         "piece_earnings_cents": earned,
         "guaranteed_cents": guaranteed,
         "top_up_cents": top_up,
         "paid_cents": earned + top_up,
-        "pieces_to_clear_guarantee": ceil(Decimal(guaranteed) / rate),
+        "pieces_to_clear_guarantee": ceil(Decimal(guaranteed) / piece_rate_value),
         "verdict": "floor_binds" if top_up else "rate_clears_floor",
     }
 
