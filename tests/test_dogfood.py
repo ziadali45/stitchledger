@@ -95,10 +95,10 @@ def test_order_to_shipment_to_payment(factory: Cli, tmp_path: Path) -> None:
     assert exported["tables"]["invoices"] == 1
     fresh = Cli(tmp_path / "fresh.db")
     fresh.ok("init", actor_name="root-admin", name="Root")
-    payload = fresh.negative(
+    order_to_payload = fresh.negative(
         "bundle import", path=str(bundle_path), actor="root-admin"
     )  # privileged seeded admin refused, business rows applied
-    assert payload["refused"] == 1
+    assert order_to_payload["refused"] == 1
     assert fresh.ok("shipment show", key="SHP-1", actor="root-admin")["quantity"] == 1000
     assert fresh.ok("invoice show", key="INV-1", actor="root-admin")["status"] == "paid"
 
@@ -110,8 +110,8 @@ def test_dogfood_refusals(factory: Cli) -> None:
     assert "actor" in stderr
     # Over-issue of fabric.
     inspect_roll_ok(factory)
-    refused = factory.refused_create("reservation", code="RSV-X", metres="1501")
-    assert refused["error"] == "insufficient_fabric"
+    dogfood_refusals_refused = factory.refused_create("reservation", code="RSV-X", metres="1501")
+    assert dogfood_refusals_refused["error"] == "insufficient_fabric"
     # Shipment before any accepted final audit.
     factory.create("carton", code="CTN-1", size_mix="M", quantity=10, gross_weight_kg="5")
     blocked = factory.refused_create("shipment", code="SHP-X", quantity=10)

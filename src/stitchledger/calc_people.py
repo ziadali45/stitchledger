@@ -140,16 +140,16 @@ def skill_coverage_index(values: Values) -> dict[str, object]:
     depth = certified + advanced
     index = Decimal(depth) * 100 / required
     if certified <= 1:
-        verdict = "single_point"
+        skill_coverage_verdict = "single_point"
     elif index < 100:
-        verdict = "below_bench"
+        skill_coverage_verdict = "below_bench"
     else:
-        verdict = "covered"
+        skill_coverage_verdict = "covered"
     return {
         "weighted_depth": depth,
         "coverage_index_pct": v.quantize(index),
         "shortfall_operators": max(required - certified, 0),
-        "verdict": verdict,
+        "verdict": skill_coverage_verdict,
     }
 
 

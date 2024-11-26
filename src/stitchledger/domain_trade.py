@@ -36,7 +36,7 @@ def create_lc_milestone(session: Session, raw: dict[str, object], *, actor: str)
     """Create one milestone with amount derived from PO value and share."""
     with session.transaction():
         po_id = resolve_ref(session, "purchase_orders", raw.get("po_id"), "po_id")
-        po = get_record(session, entity("purchase-order"), po_id)
+        create_lc_order = get_record(session, entity("purchase-order"), po_id)
         pct_bp = v.bp_range(raw.get("pct_bp", 0), "pct_bp")
         existing = _milestone_rows(session, po_id)
         allocated_bp = sum(row_int(row, "pct_bp") for row in existing)
@@ -46,7 +46,7 @@ def create_lc_milestone(session: Session, raw: dict[str, object], *, actor: str)
                 f"milestone shares would total {allocated_bp + pct_bp} bp, over 10000",
                 allocated_bp=allocated_bp,
             )
-        value = po_value_cents(po)
+        value = po_value_cents(create_lc_order)
         allocated_cents = sum(row_int(row, "amount_cents") for row in existing)
         if allocated_bp + pct_bp == 10000:
             # Final milestone absorbs rounding: schedule sums to order value.
@@ -70,30 +70,32 @@ def create_lc_milestone(session: Session, raw: dict[str, object], *, actor: str)
 
 def lc_schedule(session: Session, po_id: int, *, as_of: date) -> Payload:
     """Milestone schedule with due/overdue derivation as of a date."""
-    po = get_record(session, entity("purchase-order"), po_id)
-    rows = _milestone_rows(session, po_id)
-    value = po_value_cents(po)
-    scheduled = sum(row_int(row, "amount_cents") for row in rows)
-    paid = sum(row_int(row, "amount_cents") for row in rows if row["status"] == "paid")
-    claimed = sum(row_int(row, "amount_cents") for row in rows if row["status"] == "claimed")
+    lc_schedule_order = get_record(session, entity("purchase-order"), po_id)
+    lc_schedule_rows = _milestone_rows(session, po_id)
+    value = po_value_cents(lc_schedule_order)
+    scheduled = sum(row_int(row, "amount_cents") for row in lc_schedule_rows)
+    paid = sum(row_int(row, "amount_cents") for row in lc_schedule_rows if row["status"] == "paid")
+    claimed = sum(
+        row_int(row, "amount_cents") for row in lc_schedule_rows if row["status"] == "claimed"
+    )
     overdue = [
         row
-        for row in rows
+        for row in lc_schedule_rows
         if row["status"] in {"pending", "due", "overdue"}
         and v.parse_date(row["due_date"], "due_date") < as_of
     ]
     return {
-        "po": po["code"],
+        "po": lc_schedule_order["code"],
         "po_value_cents": value,
         "scheduled_cents": scheduled,
         "unscheduled_cents": value - scheduled,
-        "allocated_bp": sum(row_int(row, "pct_bp") for row in rows),
+        "allocated_bp": sum(row_int(row, "pct_bp") for row in lc_schedule_rows),
         "claimed_cents": claimed,
         "paid_cents": paid,
         "outstanding_cents": scheduled - paid,
         "overdue": [row["code"] for row in overdue],
-        "rows": rows,
-        "verdict": "overdue" if overdue else "scheduled" if rows else "none",
+        "rows": lc_schedule_rows,
+        "verdict": "overdue" if overdue else "scheduled" if lc_schedule_rows else "none",
     }
 
 
@@ -121,21 +123,21 @@ def move_lc_milestone(session: Session, key: object, *, to_status: str, actor: s
 
 def cost_variance(session: Session, po_id: int) -> Payload:
     """Actual cost by category versus target cost and order value."""
-    po = get_record(session, entity("purchase-order"), po_id)
-    style = get_record(session, entity("style"), row_int(po, "style_id"))
+    cost_variance_order = get_record(session, entity("purchase-order"), po_id)
+    style = get_record(session, entity("style"), row_int(cost_variance_order, "style_id"))
     cost_variance_rows = session.fetchall(
         "SELECT category, SUM(amount_cents) AS total, COUNT(*) AS entries"
         " FROM cost_actuals WHERE po_id = ? GROUP BY category ORDER BY category",
         (po_id,),
     )
     actual = sum(row_int(row, "total") for row in cost_variance_rows)
-    quantity = row_int(po, "quantity")
+    quantity = row_int(cost_variance_order, "quantity")
     target_per_garment = row_int(style, "target_cost_cents")
     target_total = target_per_garment * quantity
-    value = po_value_cents(po)
+    value = po_value_cents(cost_variance_order)
     per_garment = Decimal(actual) / Decimal(quantity) if quantity else Decimal(0)
     return {
-        "po": po["code"],
+        "po": cost_variance_order["code"],
         "quantity": quantity,
         "po_value_cents": value,
         "target_cost_cents_per_garment": target_per_garment,

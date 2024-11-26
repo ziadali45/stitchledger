@@ -38,11 +38,11 @@ def test_register_upc_from_body_computes_check_digit(factory: Cli) -> None:
 def test_register_upc_full_verified_and_bad_digit_refused(factory: Cli) -> None:
     record = factory.create("barcode-assignment", code="BC-1", upc_input="036000291452")
     assert record["upc"] == "036000291452"
-    refused = factory.refused_create(
+    register_upc_refused = factory.refused_create(
         "barcode-assignment", code="BC-2", size="L", upc_input="036000291453"
     )
-    assert refused["error"] == "bad_check_digit"
-    assert refused["details"]["expected_check_digit"] == 2
+    assert register_upc_refused["error"] == "bad_check_digit"
+    assert register_upc_refused["details"]["expected_check_digit"] == 2
     short = factory.refused_create(
         "barcode-assignment", expect=2, code="BC-3", size="S", upc_input="12345"
     )
@@ -60,10 +60,10 @@ def test_upc_reuse_and_size_uniqueness(factory: Cli) -> None:
 def test_barcode_validate_command(factory: Cli) -> None:
     ok = factory.ok("barcode validate", upc="036000291452")
     assert ok["valid"] is True
-    payload = factory.negative("barcode", "validate", "--upc", "036000291453")
-    assert payload["expected_check_digit"] == 2
-    payload = factory.negative("barcode", "validate", "--upc", "ABC")
-    assert payload["reason"] == "not 12 digits"
+    barcode_validate_payload = factory.negative("barcode", "validate", "--upc", "036000291453")
+    assert barcode_validate_payload["expected_check_digit"] == 2
+    barcode_validate_payload = factory.negative("barcode", "validate", "--upc", "ABC")
+    assert barcode_validate_payload["reason"] == "not 12 digits"
 
 
 def test_serial_overlap_refused_and_void_frees_range(factory: Cli) -> None:
@@ -84,8 +84,8 @@ def test_serial_overlap_refused_and_void_frees_range(factory: Cli) -> None:
 
 def test_print_and_payload_range(factory: Cli) -> None:
     batch(factory)
-    payload = factory.ok("label-batch payload", key="LB-1", serial=42)
-    assert payload["payload"] == payload_text("CTN", 42)
+    print_and_payload = factory.ok("label-batch payload", key="LB-1", serial=42)
+    assert print_and_payload["payload"] == payload_text("CTN", 42)
     outside = factory.refused("label-batch payload", key="LB-1", serial=101)
     assert outside["error"] == "serial_out_of_range"
     assert outside["details"]["end_serial"] == 100

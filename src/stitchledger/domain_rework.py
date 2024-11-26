@@ -130,7 +130,7 @@ def first_pass(session: Session, *, kind: object = "") -> Payload:
 
 def defect_profile(session: Session, po_id: int) -> Payload:
     """One order's defects by category/severity with top defect codes."""
-    po = get_record(session, entity("purchase-order"), po_id)
+    defect_profile_order = get_record(session, entity("purchase-order"), po_id)
     defect_rows = session.fetchall(
         "SELECT d.category, d.severity, COALESCE(SUM(d.count), 0) AS defects"
         " FROM defect_records d JOIN inspections i ON i.id = d.inspection_id"
@@ -152,12 +152,14 @@ def defect_profile(session: Session, po_id: int) -> Payload:
         (po_id,),
     )
     return {
-        "purchase_order": po["code"],
+        "purchase_order": defect_profile_order["code"],
         "total_defects": total,
         "critical_defects": critical,
         "critical_share_pct": v.percent_text(critical, total),
-        "defects_per_thousand_pieces": v.percent_text(total, row_int(po, "quantity") // 10)
-        if row_int(po, "quantity") >= 10
+        "defects_per_thousand_pieces": v.percent_text(
+            total, row_int(defect_profile_order, "quantity") // 10
+        )
+        if row_int(defect_profile_order, "quantity") >= 10
         else "0.00",
         "by_category": [
             {"category": name, "defects": count, "share_pct": v.percent_text(count, total)}

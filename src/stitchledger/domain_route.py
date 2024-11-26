@@ -52,13 +52,14 @@ def _process_totals(session: Session, po_id: int) -> dict[str, dict[str, int]]:
 
 def finishing_route(session: Session, po_id: int) -> Payload:
     """Route conformance: done quantities must not rise along the route."""
-    po = get_record(session, entity("purchase-order"), po_id)
+    finishing_route_order = get_record(session, entity("purchase-order"), po_id)
     style = session.fetchone(
-        "SELECT code, category FROM styles WHERE id = ?", (row_int(po, "style_id"),)
+        "SELECT code, category FROM styles WHERE id = ?",
+        (row_int(finishing_route_order, "style_id"),),
     )
     category = str(style["category"]) if style else ""
     route = ROUTES.get(category, ("wash", "iron", "fold", "tag", "pack"))
-    quantity = row_int(po, "quantity")
+    quantity = row_int(finishing_route_order, "quantity")
     totals = _process_totals(session, po_id)
     steps: list[Payload] = []
     violations: list[Payload] = []
@@ -93,15 +94,15 @@ def finishing_route(session: Session, po_id: int) -> Payload:
     started = any(step["done"] or step["open"] or step["rework"] for step in steps)
     complete = all(bool(step["complete"]) for step in steps)
     if violations:
-        verdict = "out_of_sequence"
+        finishing_route_verdict = "out_of_sequence"
     elif complete:
-        verdict = "route_complete"
+        finishing_route_verdict = "route_complete"
     elif started:
-        verdict = "in_progress"
+        finishing_route_verdict = "in_progress"
     else:
-        verdict = "not_started"
+        finishing_route_verdict = "not_started"
     return {
-        "purchase_order": po["code"],
+        "purchase_order": finishing_route_order["code"],
         "style": style["code"] if style else "",
         "category": category,
         "route": list(route),
@@ -109,15 +110,15 @@ def finishing_route(session: Session, po_id: int) -> Payload:
         "steps": steps,
         "violations": violations,
         "off_route_processes": off_route,
-        "verdict": verdict,
+        "verdict": finishing_route_verdict,
     }
 
 
 def finishing_rework(session: Session, po_id: int) -> Payload:
     """Share of finishing work looping back, per process and overall."""
-    po = get_record(session, entity("purchase-order"), po_id)
+    finishing_rework_order = get_record(session, entity("purchase-order"), po_id)
     totals = _process_totals(session, po_id)
-    rows: list[Payload] = []
+    finishing_rework_rows: list[Payload] = []
     total_work = total_rework = total_defects = 0
     for process in sorted(totals):
         entry = totals[process]
@@ -125,7 +126,7 @@ def finishing_rework(session: Session, po_id: int) -> Payload:
         total_work += work
         total_rework += entry["rework"]
         total_defects += entry["defects"]
-        rows.append(
+        finishing_rework_rows.append(
             {
                 "process": process,
                 "work_pieces": work,
@@ -136,11 +137,11 @@ def finishing_rework(session: Session, po_id: int) -> Payload:
         )
     rate = Decimal(total_rework * 100) / Decimal(total_work) if total_work else Decimal(0)
     return {
-        "purchase_order": po["code"],
+        "purchase_order": finishing_rework_order["code"],
         "work_pieces": total_work,
         "rework_pieces": total_rework,
         "rework_rate_pct": v.percent_text(total_rework, total_work),
         "defects": total_defects,
-        "by_process": rows,
+        "by_process": finishing_rework_rows,
         "verdict": "high_rework" if rate > 5 else "normal" if total_work else "no_finishing",
     }

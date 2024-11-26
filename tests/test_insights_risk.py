@@ -35,11 +35,11 @@ RISK_REPORT_NAMES = [
 
 @pytest.mark.parametrize("report_name", RISK_REPORT_NAMES)
 def test_risk_report_runs_on_seeded_factory(factory: Cli, report_name: str) -> None:
-    result = factory.ok("report run", name=report_name, as_of="2026-03-25", limit=50)
-    assert result["report"] == report_name
-    assert result["as_of"] == "2026-03-25"
-    assert isinstance(result["rows"], list)
-    assert result["total"] == len(result["rows"])
+    risk_report_result = factory.ok("report run", name=report_name, as_of="2026-03-25", limit=50)
+    assert risk_report_result["report"] == report_name
+    assert risk_report_result["as_of"] == "2026-03-25"
+    assert isinstance(risk_report_result["rows"], list)
+    assert risk_report_result["total"] == len(risk_report_result["rows"])
 
 
 def test_orders_shipping_and_overdue_windows(factory: Cli) -> None:
@@ -81,8 +81,10 @@ def test_fabric_ageing_and_reservation_reports(factory: Cli) -> None:
 def test_production_defect_days_report(factory: Cli) -> None:
     produce(factory, 100, entry_date="2026-03-20", defects=8)
     produce(factory, 100, entry_date="2026-03-21", defects=1)
-    result = factory.ok("report run", name="production-defect-days", as_of="2026-03-25")
-    (entry,) = result["rows"]
+    production_defect_result = factory.ok(
+        "report run", name="production-defect-days", as_of="2026-03-25"
+    )
+    (entry,) = production_defect_result["rows"]
     assert entry["entry_date"] == "2026-03-20"
     assert entry["dhu"] == 8.0
 

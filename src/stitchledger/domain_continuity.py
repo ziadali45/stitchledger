@@ -192,17 +192,17 @@ def reservation_continuity_board(session: Session, *, min_dominant_bp: int = 900
         key=lambda item: (Decimal(str(item["dominant_share_pct"])), str(item["po"]))
     )
     if multi_lot:
-        verdict = "multi_lot_present"
+        reservation_continuity_verdict = "multi_lot_present"
     elif reservation_continuity_entries:
-        verdict = "single_lot_dominant"
+        reservation_continuity_verdict = "single_lot_dominant"
     else:
-        verdict = "no_reservations"
+        reservation_continuity_verdict = "no_reservations"
     return {
         "min_dominant_bp": threshold,
         "orders": len(reservation_continuity_entries),
         "multi_lot_orders": multi_lot,
         "rows": reservation_continuity_entries,
-        "verdict": verdict,
+        "verdict": reservation_continuity_verdict,
     }
 
 
@@ -238,11 +238,11 @@ def relaxation_board(session: Session, *, as_of: date, relaxation_days: int = 2)
         return str(sum((row_decimal(e, "length_m") for e in entries), Decimal(0)))
 
     if relaxing:
-        verdict = "relaxing_present"
+        relaxation_board_verdict = "relaxing_present"
     elif ready:
-        verdict = "ready"
+        relaxation_board_verdict = "ready"
     else:
-        verdict = "no_stock"
+        relaxation_board_verdict = "no_stock"
     return {
         "as_of": as_of.isoformat(),
         "relaxation_days": window,
@@ -252,5 +252,5 @@ def relaxation_board(session: Session, *, as_of: date, relaxation_days: int = 2)
         "relaxing_m": metres(relaxing),
         "undated_rolls": len(undated),
         "rows": relaxing + undated,
-        "verdict": verdict,
+        "verdict": relaxation_board_verdict,
     }

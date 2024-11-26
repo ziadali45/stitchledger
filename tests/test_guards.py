@@ -76,8 +76,8 @@ def test_database_error_is_typed_envelope_not_traceback(tmp_path: Path) -> None:
     # A directory where the database file should be forces sqlite3 to
     # raise OperationalError at connect time.
     broken = Cli(tmp_path)
-    code, payload, stderr = broken.run("health")
+    code, database_error_payload, stderr = broken.run("health")
     assert code == 2
-    assert isinstance(payload, dict)
-    assert payload["error"] == "db_error"
+    assert isinstance(database_error_payload, dict)
+    assert database_error_payload["error"] == "db_error"
     assert "Traceback" not in stderr

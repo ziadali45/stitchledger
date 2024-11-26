@@ -14,9 +14,9 @@ def test_po_and_style_transition_paths(factory: Cli) -> None:
     factory.ok("style transition", key="ST-100", to="sampling")
     factory.ok("style transition", key="ST-100", to="approved")
     factory.ok("style transition", key="ST-100", to="production")
-    refused = factory.refused("style transition", key="ST-100", to="development")
-    assert refused["error"] == "bad_transition"
-    assert refused["details"]["allowed"] == ["discontinued"]
+    po_and_refused = factory.refused("style transition", key="ST-100", to="development")
+    assert po_and_refused["error"] == "bad_transition"
+    assert po_and_refused["details"]["allowed"] == ["discontinued"]
     factory.ok("purchase-order transition", key="PO-1", to="in_production")
     factory.ok("purchase-order transition", key="PO-1", to="shipped")
     short = factory.refused("purchase-order close", key="PO-1")
@@ -24,8 +24,8 @@ def test_po_and_style_transition_paths(factory: Cli) -> None:
     assert short["details"] == {"ordered": 1000, "shipped": 0, "short": 1000}
     shown = factory.ok("purchase-order show", key="PO-1")
     assert shown["status"] == "shipped"
-    refused = factory.refused("purchase-order transition", key="PO-1", to="confirmed")
-    assert refused["details"]["allowed"] == ["closed"]
+    po_and_refused = factory.refused("purchase-order transition", key="PO-1", to="confirmed")
+    assert po_and_refused["details"]["allowed"] == ["closed"]
 
 
 def test_update_reference_and_money_fields(factory: Cli) -> None:
@@ -140,9 +140,9 @@ def test_text_and_json_error_shapes(factory: Cli) -> None:
     code, text, stderr = factory.text("buyer show", key="GHOST")
     assert code == 1
     assert "not_found" in stderr or "not_found" in text
-    code, payload, stderr = factory.run("buyer show", key="GHOST")
+    code, text_and_payload, stderr = factory.run("buyer show", key="GHOST")
     assert code == 1
-    assert payload["error"] == "not_found"
+    assert text_and_payload["error"] == "not_found"
     assert '"error": "not_found"' in stderr
 
 
@@ -151,10 +151,10 @@ def test_calc_list_group_filter_and_params(cli: Cli) -> None:
     assert finance["total"] == len(finance["rows"])
     assert all(row["group"] == "finance" for row in finance["rows"])
     assert all(row["params"] for row in finance["rows"])
-    result = cli.ok(
+    calc_list_result = cli.ok(
         "calc run", name="margin", params="price_cents=1000, cost_cents=250", actor=None
     )
-    assert result["margin_pct"] == "75.00"
+    assert calc_list_result["margin_pct"] == "75.00"
     malformed = cli.refused("calc run", name="margin", params="price_cents", actor=None, expect=2)
     assert malformed["error"] == "bad_param"
 

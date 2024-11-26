@@ -86,19 +86,24 @@ def judge(factory: Cli, sequence: str, *, po: str = "PO-1", start: int = 0) -> N
 
 
 def test_board_no_history(factory: Cli) -> None:
-    payload = factory.ok("quality switching-board", as_of="2026-04-01")
-    assert payload["verdict"] == "no_history"
-    assert payload["buyers"] == 0
-    assert payload["rows"] == []
-    assert payload["by_state"] == {"normal": 0, "tightened": 0, "reduced": 0, "discontinued": 0}
+    board_no_payload = factory.ok("quality switching-board", as_of="2026-04-01")
+    assert board_no_payload["verdict"] == "no_history"
+    assert board_no_payload["buyers"] == 0
+    assert board_no_payload["rows"] == []
+    assert board_no_payload["by_state"] == {
+        "normal": 0,
+        "tightened": 0,
+        "reduced": 0,
+        "discontinued": 0,
+    }
 
 
 def test_board_tightened_buyer(factory: Cli) -> None:
     judge(factory, "RAR")
-    payload = factory.negative("quality switching-board", as_of="2026-04-01")
-    assert payload["verdict"] == "tightened_present"
-    assert payload["by_state"]["tightened"] == 1
-    (board_tightened_row,) = payload["rows"]
+    board_tightened_payload = factory.negative("quality switching-board", as_of="2026-04-01")
+    assert board_tightened_payload["verdict"] == "tightened_present"
+    assert board_tightened_payload["by_state"]["tightened"] == 1
+    (board_tightened_row,) = board_tightened_payload["rows"]
     assert board_tightened_row["buyer"] == "B-01"
     assert board_tightened_row["state"] == "tightened"
     assert board_tightened_row["lots_judged"] == 3
@@ -111,9 +116,9 @@ def test_board_tightened_buyer(factory: Cli) -> None:
 def test_board_as_of_excludes_later_lots(factory: Cli) -> None:
     judge(factory, "RAR")
     # Lots land 2026-03-02..04; as of 2026-03-03 only R,A judged.
-    payload = factory.ok("quality switching-board", as_of="2026-03-03")
-    assert payload["verdict"] == "normal_or_reduced"
-    (board_as_row,) = payload["rows"]
+    board_as_payload = factory.ok("quality switching-board", as_of="2026-03-03")
+    assert board_as_payload["verdict"] == "normal_or_reduced"
+    (board_as_row,) = board_as_payload["rows"]
     assert board_as_row["lots_judged"] == 2
     assert board_as_row["state"] == "normal"
 
@@ -123,23 +128,26 @@ def test_board_two_buyers_independent_states(factory: Cli) -> None:
     factory.create("purchase-order", code="PO-2", buyer_id="B-02", quantity=500)
     judge(factory, "AAAAAAAAAA")
     judge(factory, "RR", po="PO-2")
-    payload = factory.negative("quality switching-board", as_of="2026-04-01")
-    assert payload["buyers"] == 2
-    assert payload["by_state"]["reduced"] == 1
-    assert payload["by_state"]["tightened"] == 1
-    states = {row["buyer"]: row["state"] for row in payload["rows"]}
+    board_two_payload = factory.negative("quality switching-board", as_of="2026-04-01")
+    assert board_two_payload["buyers"] == 2
+    assert board_two_payload["by_state"]["reduced"] == 1
+    assert board_two_payload["by_state"]["tightened"] == 1
+    states = {row["buyer"]: row["state"] for row in board_two_payload["rows"]}
     assert states == {"B-01": "reduced", "B-02": "tightened"}
 
 
 def test_buyer_switching_trace(factory: Cli) -> None:
     judge(factory, "RRAAAAA")
-    payload = factory.ok("buyer switching", key="B-01", as_of="2026-04-01")
-    assert payload["buyer"] == "B-01"
-    assert payload["state"] == "normal"
-    assert payload["verdict"] == "normal"
-    assert payload["lots_judged"] == 7
-    assert payload["switches"] == 2
-    trace = [(row["result"], row["state_before"], row["state_after"]) for row in payload["rows"]]
+    buyer_switching_payload = factory.ok("buyer switching", key="B-01", as_of="2026-04-01")
+    assert buyer_switching_payload["buyer"] == "B-01"
+    assert buyer_switching_payload["state"] == "normal"
+    assert buyer_switching_payload["verdict"] == "normal"
+    assert buyer_switching_payload["lots_judged"] == 7
+    assert buyer_switching_payload["switches"] == 2
+    trace = [
+        (row["result"], row["state_before"], row["state_after"])
+        for row in buyer_switching_payload["rows"]
+    ]
     assert trace == [
         ("reject", "normal", "normal"),
         ("reject", "normal", "tightened"),
@@ -149,66 +157,74 @@ def test_buyer_switching_trace(factory: Cli) -> None:
         ("accept", "tightened", "tightened"),
         ("accept", "tightened", "normal"),
     ]
-    assert "five consecutive" in payload["rows"][-1]["trigger"]
+    assert "five consecutive" in buyer_switching_payload["rows"][-1]["trigger"]
 
 
 def test_buyer_switching_discontinued_is_negative(factory: Cli) -> None:
     judge(factory, "RRRRRRR")
-    payload = factory.negative("buyer switching", key="B-01", as_of="2026-04-01")
-    assert payload["state"] == "discontinued"
-    assert payload["verdict"] == "discontinued"
+    buyer_switching_payload = factory.negative("buyer switching", key="B-01", as_of="2026-04-01")
+    assert buyer_switching_payload["state"] == "discontinued"
+    assert buyer_switching_payload["verdict"] == "discontinued"
     board = factory.negative("quality switching-board", as_of="2026-04-01")
     assert board["verdict"] == "discontinued_present"
 
 
 def test_buyer_switching_unknown_buyer(factory: Cli) -> None:
-    payload = factory.refused("buyer switching", key="B-99", as_of="2026-04-01")
-    assert payload["error"] == "missing_reference"
+    buyer_switching_payload = factory.refused("buyer switching", key="B-99", as_of="2026-04-01")
+    assert buyer_switching_payload["error"] == "missing_reference"
 
 
 def test_rectifying_plan_at_aql_rate(factory: Cli) -> None:
     open_final(factory, "INS-1")
-    payload = factory.ok("purchase-order rectifying-plan", key="PO-1", defect_rate_pct="2.5")
-    assert payload["inspection"] == "INS-1"
-    assert payload["lot_size"] == 1000
-    assert payload["sample_size"] == 80
-    assert payload["accept_no"] == 7
+    rectifying_plan_payload = factory.ok(
+        "purchase-order rectifying-plan", key="PO-1", defect_rate_pct="2.5"
+    )
+    assert rectifying_plan_payload["inspection"] == "INS-1"
+    assert rectifying_plan_payload["lot_size"] == 1000
+    assert rectifying_plan_payload["sample_size"] == 80
+    assert rectifying_plan_payload["accept_no"] == 7
     # Poisson lambda 80 * 0.025 = 2; P(X <= 7) = 0.9989.
-    assert payload["acceptance_probability"] == "0.9989"
-    assert payload["average_total_inspection"] == "81.01"
-    assert payload["aoq_pct"] == "2.2975"
-    assert payload["expected_escaped_defectives"] == "22.97"
-    assert payload["verdict"] == "sampling_light"
+    assert rectifying_plan_payload["acceptance_probability"] == "0.9989"
+    assert rectifying_plan_payload["average_total_inspection"] == "81.01"
+    assert rectifying_plan_payload["aoq_pct"] == "2.2975"
+    assert rectifying_plan_payload["expected_escaped_defectives"] == "22.97"
+    assert rectifying_plan_payload["verdict"] == "sampling_light"
 
 
 def test_rectifying_plan_at_high_rate(factory: Cli) -> None:
     open_final(factory, "INS-1")
-    payload = factory.ok("purchase-order rectifying-plan", key="PO-1", defect_rate_pct="10")
+    rectifying_plan_payload = factory.ok(
+        "purchase-order rectifying-plan", key="PO-1", defect_rate_pct="10"
+    )
     # Lambda 8; P(X <= 7) = 0.4530, so most lots get screened.
-    assert payload["acceptance_probability"] == "0.4530"
-    assert payload["average_total_inspection"] == "583.28"
-    assert payload["aoq_pct"] == "4.1672"
-    assert payload["expected_escaped_defectives"] == "41.67"
-    assert payload["verdict"] == "rectifying"
+    assert rectifying_plan_payload["acceptance_probability"] == "0.4530"
+    assert rectifying_plan_payload["average_total_inspection"] == "583.28"
+    assert rectifying_plan_payload["aoq_pct"] == "4.1672"
+    assert rectifying_plan_payload["expected_escaped_defectives"] == "41.67"
+    assert rectifying_plan_payload["verdict"] == "rectifying"
 
 
 def test_rectifying_plan_screening_heavy_is_negative(factory: Cli) -> None:
     open_final(factory, "INS-1")
-    payload = factory.negative("purchase-order rectifying-plan", key="PO-1", defect_rate_pct="20")
-    assert payload["average_total_inspection"] == "990.80"
-    assert payload["verdict"] == "screening_heavy"
+    rectifying_plan_payload = factory.negative(
+        "purchase-order rectifying-plan", key="PO-1", defect_rate_pct="20"
+    )
+    assert rectifying_plan_payload["average_total_inspection"] == "990.80"
+    assert rectifying_plan_payload["verdict"] == "screening_heavy"
 
 
 def test_rectifying_plan_without_inspection_refused(factory: Cli) -> None:
-    payload = factory.refused("purchase-order rectifying-plan", key="PO-1")
-    assert payload["error"] == "no_final_inspection"
+    rectifying_plan_payload = factory.refused("purchase-order rectifying-plan", key="PO-1")
+    assert rectifying_plan_payload["error"] == "no_final_inspection"
 
 
 def test_rectifying_plan_rate_out_of_range(factory: Cli) -> None:
     open_final(factory, "INS-1")
-    payload = factory.unusable("purchase-order rectifying-plan", key="PO-1", defect_rate_pct="101")
-    assert isinstance(payload, dict)
-    assert payload["error"] == "out_of_range"
+    rectifying_plan_payload = factory.unusable(
+        "purchase-order rectifying-plan", key="PO-1", defect_rate_pct="101"
+    )
+    assert isinstance(rectifying_plan_payload, dict)
+    assert rectifying_plan_payload["error"] == "out_of_range"
 
 
 def test_inspection_outcome_reports(factory: Cli) -> None:
@@ -232,8 +248,10 @@ def test_inspection_outcome_reports(factory: Cli) -> None:
 
 def test_open_inspections_ageing_report(factory: Cli) -> None:
     open_final(factory, "INS-OPEN")
-    payload = factory.ok("report run", name="open-inspections-ageing", as_of="2026-04-05")
-    (open_inspections_row,) = payload["rows"]
+    open_inspections_payload = factory.ok(
+        "report run", name="open-inspections-ageing", as_of="2026-04-05"
+    )
+    (open_inspections_row,) = open_inspections_payload["rows"]
     assert open_inspections_row["code"] == "INS-OPEN"
     assert open_inspections_row["po"] == "PO-1"
     assert open_inspections_row["lot_size"] == 1000

@@ -34,13 +34,13 @@ def certificate_expiry(session: Session, *, as_of: date, warn_days: int = 90) ->
         expiry = v.parse_date(row["expiry_date"], "expiry_date")
         days = (expiry - as_of).days
         if row["status"] == "expired" or days < 0:
-            state = "expired"
+            certificate_expiry_state = "expired"
             expired += 1
         elif days <= warn:
-            state = "expiring"
+            certificate_expiry_state = "expiring"
             expiring += 1
         else:
-            state = "valid"
+            certificate_expiry_state = "valid"
         certificates.append(
             {
                 "code": row["code"],
@@ -50,17 +50,19 @@ def certificate_expiry(session: Session, *, as_of: date, warn_days: int = 90) ->
                 "expiry_date": expiry.isoformat(),
                 "days_to_expiry": days,
                 "status": row["status"],
-                "state": state,
+                "state": certificate_expiry_state,
             }
         )
-    verdict = "expired_present" if expired else "expiring_soon" if expiring else "all_valid"
+    certificate_expiry_verdict = (
+        "expired_present" if expired else "expiring_soon" if expiring else "all_valid"
+    )
     return {
         "as_of": as_of.isoformat(),
         "warn_days": warn,
         "certificates": certificates,
         "expired": expired,
         "expiring": expiring,
-        "verdict": verdict,
+        "verdict": certificate_expiry_verdict,
     }
 
 
@@ -94,11 +96,11 @@ def buyer_compliance(session: Session, buyer_id: int, *, as_of: date) -> Payload
         (buyer_id,),
     )
     if critical_open or certificates["expired"]:
-        verdict = "blocked"
+        buyer_compliance_verdict = "blocked"
     elif open_findings or certificates["expiring"]:
-        verdict = "attention"
+        buyer_compliance_verdict = "attention"
     else:
-        verdict = "audit_ready"
+        buyer_compliance_verdict = "audit_ready"
     return {
         "buyer": buyer["code"],
         "as_of": as_of.isoformat(),
@@ -119,7 +121,7 @@ def buyer_compliance(session: Session, buyer_id: int, *, as_of: date) -> Payload
         "capa_overdue_actions": row_int(capa, "overdue_actions") if capa else 0,
         "certificates_expired": certificates["expired"],
         "certificates_expiring": certificates["expiring"],
-        "verdict": verdict,
+        "verdict": buyer_compliance_verdict,
     }
 
 
@@ -161,13 +163,13 @@ def cash_forecast(session: Session, *, as_of: date, weeks: int = 8) -> Payload:
     )
     for row in milestones:
         place(v.parse_date(row["due_date"], "due_date"), row_int(row, "amount_cents"), "lc_cents")
-    rows: list[Payload] = []
+    cash_forecast_rows: list[Payload] = []
     cumulative = 0
     for week in sorted(buckets):
         bucket = buckets[week]
         total = bucket["invoices_cents"] + bucket["lc_cents"]
         cumulative += total
-        rows.append(
+        cash_forecast_rows.append(
             {
                 "week_start": week.isoformat(),
                 "invoices_cents": bucket["invoices_cents"],
@@ -183,7 +185,7 @@ def cash_forecast(session: Session, *, as_of: date, weeks: int = 8) -> Payload:
         "overdue_cents": overdue_cents,
         "beyond_horizon_cents": beyond_cents,
         "forecast_total_cents": cumulative,
-        "rows": rows,
+        "rows": cash_forecast_rows,
         "verdict": "overdue_receivables" if overdue_cents else "scheduled",
         "forecast_total_usd": v.format_money(cumulative),
         "collection_share_pct": str(

@@ -41,11 +41,11 @@ def test_vendor_scorecard_preferred_and_probation(factory: Cli) -> None:
     order(factory, "SUB-BAD-1", "BadCo", "embroidery", 500, "1.00", due="2026-03-10")
     receive(factory, "SUB-BAD-1", 300, 100)
     order(factory, "SUB-BAD-2", "BadCo", "embroidery", 500, "1.00", due="2026-03-10")
-    payload = factory.negative("subcontract vendor-scorecard", as_of="2026-03-31")
-    assert payload["verdict"] == "probation_present"
-    assert payload["weights"] == {"quality": 50, "delivery": 30, "completion": 20}
-    assert payload["probation"] == ["BadCo"]
-    good, bad = payload["rows"]
+    vendor_scorecard_payload = factory.negative("subcontract vendor-scorecard", as_of="2026-03-31")
+    assert vendor_scorecard_payload["verdict"] == "probation_present"
+    assert vendor_scorecard_payload["weights"] == {"quality": 50, "delivery": 30, "completion": 20}
+    assert vendor_scorecard_payload["probation"] == ["BadCo"]
+    good, bad = vendor_scorecard_payload["rows"]
     # GoodCo: quality 50 x 490/500 = 49, delivery 30, completion 20.
     assert good["vendor"] == "GoodCo"
     assert good["score"] == "99.00"
@@ -73,9 +73,9 @@ def test_vendor_scorecard_preferred_and_probation(factory: Cli) -> None:
 
 def test_vendor_scorecard_unproven_vendor(factory: Cli) -> None:
     order(factory, "SUB-FUTURE", "FutureCo", "washing", 200, "0.50", due="2026-04-15")
-    payload = factory.ok("subcontract vendor-scorecard", as_of="2026-03-31")
-    assert payload["verdict"] == "acceptable_present"
-    (vendor_scorecard_row,) = payload["rows"]
+    vendor_scorecard_payload = factory.ok("subcontract vendor-scorecard", as_of="2026-03-31")
+    assert vendor_scorecard_payload["verdict"] == "acceptable_present"
+    (vendor_scorecard_row,) = vendor_scorecard_payload["rows"]
     # Half quality points unproven, full delivery, nothing due yet.
     assert vendor_scorecard_row["components"] == {
         "quality_points": "25.00",
@@ -97,16 +97,16 @@ def test_subcontract_exposure_overdue_value(factory: Cli) -> None:
     receive(factory, "SUB-A", 200)
     order(factory, "SUB-B", "Beta", "finishing", 500, "1.00", due="2026-04-10")
     receive(factory, "SUB-B", 100, 50)
-    payload = factory.negative("subcontract exposure", as_of="2026-03-31")
-    assert payload["verdict"] == "overdue_exposure"
-    assert payload["total_outstanding"] == 1150
-    assert payload["overdue_outstanding"] == 800
-    assert payload["total_payable_cents"] == 20000
+    subcontract_exposure_payload = factory.negative("subcontract exposure", as_of="2026-03-31")
+    assert subcontract_exposure_payload["verdict"] == "overdue_exposure"
+    assert subcontract_exposure_payload["total_outstanding"] == 1150
+    assert subcontract_exposure_payload["overdue_outstanding"] == 800
+    assert subcontract_exposure_payload["total_payable_cents"] == 20000
     # Outstanding value: 800 x 50c + 350 x 100c = 75,000c.
-    assert payload["total_outstanding_value_cents"] == 75000
-    assert payload["top_vendor"] == "Alpha"
-    assert payload["top_share_pct"] == "69.57"
-    alpha, beta = payload["rows"]
+    assert subcontract_exposure_payload["total_outstanding_value_cents"] == 75000
+    assert subcontract_exposure_payload["top_vendor"] == "Alpha"
+    assert subcontract_exposure_payload["top_share_pct"] == "69.57"
+    alpha, beta = subcontract_exposure_payload["rows"]
     assert alpha["share_pct"] == "69.57"
     assert alpha["overdue_orders"] == 1
     assert alpha["oldest_due"] == "2026-03-10"
@@ -119,17 +119,17 @@ def test_subcontract_exposure_overdue_value(factory: Cli) -> None:
 def test_subcontract_exposure_concentration_then_spread(factory: Cli) -> None:
     order(factory, "SUB-A", "Alpha", "sewing", 800, "0.50", due="2026-04-10")
     order(factory, "SUB-B", "Beta", "sewing", 200, "0.50", due="2026-04-10")
-    payload = factory.negative("subcontract exposure", as_of="2026-03-31")
-    assert payload["verdict"] == "concentrated_exposure"
-    assert payload["top_share_pct"] == "80.00"
+    subcontract_exposure_payload = factory.negative("subcontract exposure", as_of="2026-03-31")
+    assert subcontract_exposure_payload["verdict"] == "concentrated_exposure"
+    assert subcontract_exposure_payload["top_share_pct"] == "80.00"
     order(factory, "SUB-C", "Gamma", "sewing", 800, "0.50", due="2026-04-10")
-    payload = factory.ok("subcontract exposure", as_of="2026-03-31")
-    assert payload["verdict"] == "spread_exposure"
-    assert payload["total_outstanding"] == 1800
-    assert payload["top_share_pct"] == "44.44"
-    payload = factory.negative("subcontract exposure", as_of="2026-04-11")
-    assert payload["verdict"] == "overdue_exposure"
-    assert payload["overdue_outstanding"] == 1800
+    subcontract_exposure_payload = factory.ok("subcontract exposure", as_of="2026-03-31")
+    assert subcontract_exposure_payload["verdict"] == "spread_exposure"
+    assert subcontract_exposure_payload["total_outstanding"] == 1800
+    assert subcontract_exposure_payload["top_share_pct"] == "44.44"
+    subcontract_exposure_payload = factory.negative("subcontract exposure", as_of="2026-04-11")
+    assert subcontract_exposure_payload["verdict"] == "overdue_exposure"
+    assert subcontract_exposure_payload["overdue_outstanding"] == 1800
 
 
 def test_process_yield_effective_cost(factory: Cli) -> None:
@@ -142,15 +142,15 @@ def test_process_yield_effective_cost(factory: Cli) -> None:
     receive(factory, "SUB-E", 490, 10)
     order(factory, "SUB-W", "WashCo", "washing", 200, "0.50")
     receive(factory, "SUB-W", 198, 2)
-    payload = factory.negative(
+    process_yield_payload = factory.negative(
         "subcontract process-yield", period="2026-03", reject_handling_cents_per_piece=20
     )
-    assert payload["verdict"] == "high_reject_present"
-    assert payload["total_sent"] == 1200
-    assert payload["total_received"] == 1138
-    assert payload["total_rejected"] == 62
-    assert payload["total_payable_cents"] == 94900
-    printing, embroidery, washing = payload["rows"]
+    assert process_yield_payload["verdict"] == "high_reject_present"
+    assert process_yield_payload["total_sent"] == 1200
+    assert process_yield_payload["total_received"] == 1138
+    assert process_yield_payload["total_rejected"] == 62
+    assert process_yield_payload["total_payable_cents"] == 94900
+    printing, embroidery, washing = process_yield_payload["rows"]
     assert printing["process"] == "printing"
     assert printing["yield_pct"] == "90.00"
     assert printing["reject_rate_pct"] == "10.00"
@@ -166,8 +166,8 @@ def test_process_yield_effective_cost(factory: Cli) -> None:
     assert washing["state"] == "yield_ok"
     # (9,900 + 2 x 20) / 198 = 50.20c.
     assert washing["effective_cents_per_accepted"] == "50.20"
-    refused = factory.unusable("subcontract", "process-yield", "--period", "2026-13")
-    assert refused["error"] == "bad_period"
+    process_yield_refused = factory.unusable("subcontract", "process-yield", "--period", "2026-13")
+    assert process_yield_refused["error"] == "bad_period"
 
 
 def test_outsourcing_reports(factory: Cli) -> None:

@@ -147,7 +147,7 @@ def _replay(lots: list[LotResult]) -> SwitchingReplay:
 def switching_board(session: Session, *, as_of: date) -> Payload:
     """Current AQL switching state per buyer, replayed from lot history."""
     grouped = _buyer_lots(session)
-    rows: list[Payload] = []
+    switching_board_rows: list[Payload] = []
     by_state = dict.fromkeys(STATES, 0)
     for buyer in sorted(grouped):
         lots = [lot for lot in grouped[buyer] if lot.inspected_date <= as_of.isoformat()]
@@ -155,7 +155,7 @@ def switching_board(session: Session, *, as_of: date) -> Payload:
             continue
         replay = _replay(lots)
         by_state[replay.state] += 1
-        rows.append(
+        switching_board_rows.append(
             {
                 "buyer": buyer,
                 "state": replay.state,
@@ -168,19 +168,19 @@ def switching_board(session: Session, *, as_of: date) -> Payload:
             }
         )
     if by_state["discontinued"]:
-        verdict = "discontinued_present"
+        switching_board_verdict = "discontinued_present"
     elif by_state["tightened"]:
-        verdict = "tightened_present"
-    elif rows:
-        verdict = "normal_or_reduced"
+        switching_board_verdict = "tightened_present"
+    elif switching_board_rows:
+        switching_board_verdict = "normal_or_reduced"
     else:
-        verdict = "no_history"
+        switching_board_verdict = "no_history"
     return {
         "as_of": as_of.isoformat(),
-        "buyers": len(rows),
+        "buyers": len(switching_board_rows),
         "by_state": by_state,
-        "rows": rows,
-        "verdict": verdict,
+        "rows": switching_board_rows,
+        "verdict": switching_board_verdict,
     }
 
 
@@ -230,7 +230,7 @@ def rectifying_plan(session: Session, po_id: int, *, defect_rate_pct: str = "2.5
     diluted by the uninspected remainder.
     """
     rate_pct = v.decimal_range(defect_rate_pct, "defect_rate_pct", "0", "100", allow_zero=True)
-    po = get_record(session, entity("purchase-order"), po_id)
+    plan_order = get_record(session, entity("purchase-order"), po_id)
     rectifying_row = session.fetchone(
         "SELECT code, kind, lot_size, sample_size, accept_no, status, result"
         " FROM inspections WHERE po_id = :po_id AND kind IN ('final', 'pre_shipment')"
@@ -240,8 +240,8 @@ def rectifying_plan(session: Session, po_id: int, *, defect_rate_pct: str = "2.5
     if rectifying_row is None:
         raise refused(
             "no_final_inspection",
-            f"purchase order {po['code']} has no final or pre-shipment inspection plan",
-            po=str(po["code"]),
+            f"purchase order {plan_order['code']} has no final or pre-shipment inspection plan",
+            po=str(plan_order["code"]),
         )
     lot_size = row_int(rectifying_row, "lot_size")
     sample_size = row_int(rectifying_row, "sample_size")
@@ -252,13 +252,13 @@ def rectifying_plan(session: Session, po_id: int, *, defect_rate_pct: str = "2.5
     aoq_pct = pa * rate_pct * Decimal(lot_size - sample_size) / Decimal(lot_size)
     escaped = aoq_pct * Decimal(lot_size) / Decimal(100)
     if ati > Decimal(lot_size) * Decimal("0.8"):
-        verdict = "screening_heavy"
+        rectifying_plan_verdict = "screening_heavy"
     elif pa < Decimal("0.9"):
-        verdict = "rectifying"
+        rectifying_plan_verdict = "rectifying"
     else:
-        verdict = "sampling_light"
+        rectifying_plan_verdict = "sampling_light"
     return {
-        "po": po["code"],
+        "po": plan_order["code"],
         "inspection": rectifying_row["code"],
         "kind": rectifying_row["kind"],
         "lot_size": lot_size,
@@ -269,5 +269,5 @@ def rectifying_plan(session: Session, po_id: int, *, defect_rate_pct: str = "2.5
         "average_total_inspection": str(v.quantize(ati, "0.01")),
         "aoq_pct": str(v.quantize(aoq_pct, "0.0001")),
         "expected_escaped_defectives": str(v.quantize(escaped, "0.01")),
-        "verdict": verdict,
+        "verdict": rectifying_plan_verdict,
     }

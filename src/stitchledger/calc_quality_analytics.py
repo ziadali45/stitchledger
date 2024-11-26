@@ -62,17 +62,17 @@ def ewma_control_limit(values: Values) -> dict[str, object]:
     sigma_ewma = sigma * (smoothing / (2 - smoothing)).sqrt()
     half_width = width * sigma_ewma
     if smoothing <= Decimal("0.2"):
-        verdict = "sensitive_chart"
+        ewma_control_verdict = "sensitive_chart"
     elif smoothing >= Decimal("0.5"):
-        verdict = "responsive_chart"
+        ewma_control_verdict = "responsive_chart"
     else:
-        verdict = "balanced_chart"
+        ewma_control_verdict = "balanced_chart"
     return {
         "sigma_ewma": v.quantize(sigma_ewma, "0.0001"),
         "half_width": v.quantize(half_width),
         "upper_control_limit": v.quantize(mean + half_width),
         "lower_control_limit": v.quantize(mean - half_width),
-        "verdict": verdict,
+        "verdict": ewma_control_verdict,
     }
 
 
@@ -120,18 +120,18 @@ def defect_escape_probability(values: Values) -> dict[str, object]:
     unsampled = lot - sample
     expected_escaped = Decimal(unsampled) * rate * acceptance
     if expected_escaped >= 10:
-        verdict = "high_escape_risk"
+        defect_escape_verdict = "high_escape_risk"
     elif expected_escaped >= 1:
-        verdict = "escape_expected"
+        defect_escape_verdict = "escape_expected"
     else:
-        verdict = "contained"
+        defect_escape_verdict = "contained"
     return {
         "lambda": v.quantize(Decimal(sample) * rate, "0.0001"),
         "acceptance_probability_pct": v.quantize(acceptance * 100),
         "unsampled_pieces": unsampled,
         "expected_defects_in_lot": v.quantize(Decimal(lot) * rate),
         "expected_escaped_defects": v.quantize(expected_escaped),
-        "verdict": verdict,
+        "verdict": defect_escape_verdict,
     }
 
 
@@ -213,11 +213,11 @@ def quality_cost_ratio(values: Values) -> dict[str, object]:
     failure_share = pct(Decimal(failure), Decimal(total))
     prevention_share = pct(Decimal(prevention), Decimal(total))
     if failure_share > 50:
-        verdict = "failure_dominated"
+        quality_cost_verdict = "failure_dominated"
     elif prevention_share < 10:
-        verdict = "prevention_light"
+        quality_cost_verdict = "prevention_light"
     else:
-        verdict = "balanced_quality_spend"
+        quality_cost_verdict = "balanced_quality_spend"
     return {
         "conformance_cents": conformance,
         "failure_cents": failure,
@@ -226,7 +226,7 @@ def quality_cost_ratio(values: Values) -> dict[str, object]:
         "prevention_share_pct": prevention_share,
         "appraisal_share_pct": pct(Decimal(appraisal), Decimal(total)),
         "total_pct_of_revenue": pct(Decimal(total), Decimal(revenue)),
-        "verdict": verdict,
+        "verdict": quality_cost_verdict,
     }
 
 

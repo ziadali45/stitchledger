@@ -128,7 +128,7 @@ def fabric_cover_horizon(session: Session, *, as_of: date) -> Payload:
         held = Decimal(str(held_match["held_m"])) if held_match else Decimal(0)
         free = inspected - held
         cover_ratio = free / held if held > 0 else None
-        state = (
+        fabric_cover_state = (
             "short"
             if free < 0
             else "thin"
@@ -148,7 +148,7 @@ def fabric_cover_horizon(session: Session, *, as_of: date) -> Payload:
                 "cover_ratio": v.quantize(cover_ratio, "0.0001")
                 if cover_ratio is not None
                 else None,
-                "state": state,
+                "state": fabric_cover_state,
             }
         )
     short = sum(1 for entry in cover_entries if entry["state"] == "short")

@@ -68,11 +68,11 @@ def peak_demand_board(session: Session, *, period: str) -> Payload:
         key=lambda item: (-Decimal(str(item["peak_ratio"])), str(item["meter"]))
     )
     if spikes:
-        verdict = "peak_spike_present"
+        peak_demand_verdict = "peak_spike_present"
     elif peak_demand_entries:
-        verdict = "steady"
+        peak_demand_verdict = "steady"
     else:
-        verdict = "no_readings"
+        peak_demand_verdict = "no_readings"
     return {
         "period": period,
         "peak_ratio_threshold": str(PEAK_RATIO_THRESHOLD),
@@ -80,7 +80,7 @@ def peak_demand_board(session: Session, *, period: str) -> Payload:
         "spike_meters": spikes,
         "total_cost_cents": sum(int(str(row["cost_cents"])) for row in peak_demand_entries),
         "rows": peak_demand_entries,
-        "verdict": verdict,
+        "verdict": peak_demand_verdict,
     }
 
 
@@ -147,18 +147,18 @@ def wash_process_board(session: Session) -> Payload:
             }
         )
     if over_target:
-        verdict = "shrinkage_over_target"
+        wash_process_verdict = "shrinkage_over_target"
     elif any(int(str(row["batches"])) for row in wash_process_entries):
-        verdict = "within_target"
+        wash_process_verdict = "within_target"
     else:
-        verdict = "no_batches"
+        wash_process_verdict = "no_batches"
     return {
         "recipes": len(wash_process_entries),
         "over_target_recipes": over_target,
         "total_liquor_litres": str(v.quantize(total_liquor, "0.001")),
         "total_chemical_kg": str(v.quantize(total_chemical, "0.001")),
         "rows": wash_process_entries,
-        "verdict": verdict,
+        "verdict": wash_process_verdict,
     }
 
 
@@ -200,16 +200,16 @@ def meter_freshness_board(session: Session, *, as_of: date, stale_days: int = 35
         )
     )
     if stale:
-        verdict = "stale_meter_present"
+        meter_freshness_verdict = "stale_meter_present"
     elif meter_freshness_entries:
-        verdict = "fresh"
+        meter_freshness_verdict = "fresh"
     else:
-        verdict = "no_meters"
+        meter_freshness_verdict = "no_meters"
     return {
         "as_of": as_of.isoformat(),
         "stale_days": threshold,
         "meters": len(meter_freshness_entries),
         "stale_meters": stale,
         "rows": meter_freshness_entries,
-        "verdict": verdict,
+        "verdict": meter_freshness_verdict,
     }

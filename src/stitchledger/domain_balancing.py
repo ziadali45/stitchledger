@@ -53,7 +53,7 @@ def line_balance(
         raise refused("bad_bulletin", "operation SMV total must be positive")
     weights = [int(smv * 10000) for smv in smvs]
     assigned = allocate_ratio(headcount, weights)
-    rows: list[Payload] = []
+    line_balance_rows: list[Payload] = []
     bottleneck: dict[str, object] | None = None
     for row, smv, count in zip(operations, smvs, assigned, strict=True):
         cycle = smv / count if count else Decimal(0)
@@ -67,7 +67,7 @@ def line_balance(
             "cycle_minutes": str(v.quantize(cycle, "0.0001")),
             "unmanned": count == 0,
         }
-        rows.append(entry)
+        line_balance_rows.append(entry)
         if count and (bottleneck is None or cycle > Decimal(str(bottleneck["_cycle"]))):
             bottleneck = {**entry, "_cycle": cycle}
     if bottleneck is None:
@@ -90,8 +90,8 @@ def line_balance(
         "hourly_output": str(v.quantize(hourly, "0.01")),
         "daily_output": str(v.quantize(daily, "0.01")),
         "bottleneck": bottleneck,
-        "unmanned_operations": [row["operation"] for row in rows if row["unmanned"]],
-        "rows": rows,
+        "unmanned_operations": [row["operation"] for row in line_balance_rows if row["unmanned"]],
+        "rows": line_balance_rows,
     }
 
 

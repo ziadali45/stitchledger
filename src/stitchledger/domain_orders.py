@@ -15,16 +15,16 @@ from stitchledger.store import Session, row_decimal, row_int
 
 def po_matrix_check(session: Session, po_id: int) -> Payload:
     """Colour/size matrix must sum to the purchase-order quantity."""
-    po = get_record(session, entity("purchase-order"), po_id)
+    po_matrix_order = get_record(session, entity("purchase-order"), po_id)
     po_matrix_row = session.fetchone(
         "SELECT COALESCE(SUM(quantity), 0) AS total, COUNT(*) AS lines"
         " FROM po_lines WHERE po_id = ?",
         (po_id,),
     )
     matrix_total = row_int(po_matrix_row, "total") if po_matrix_row else 0
-    ordered = row_int(po, "quantity")
+    ordered = row_int(po_matrix_order, "quantity")
     return {
-        "po": po["code"],
+        "po": po_matrix_order["code"],
         "ordered": ordered,
         "matrix_total": matrix_total,
         "lines": row_int(po_matrix_row, "lines") if po_matrix_row else 0,

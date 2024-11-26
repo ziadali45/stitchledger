@@ -45,8 +45,10 @@ def test_transitions_guarded(cli: Cli) -> None:
     back = cli.ok("buyer transition", key="B-01", to="active")
     assert back["status"] == "active"
     cli.ok("buyer transition", key="B-01", to="closed")
-    refused = cli.refused("buyer transition", key="B-01", to="active", error="bad_transition")
-    assert refused["details"]["allowed"] == []
+    transitions_guarded_refused = cli.refused(
+        "buyer transition", key="B-01", to="active", error="bad_transition"
+    )
+    assert transitions_guarded_refused["details"]["allowed"] == []
 
 
 def test_update_cannot_change_code_or_status(cli: Cli) -> None:
@@ -60,10 +62,10 @@ def test_update_cannot_change_code_or_status(cli: Cli) -> None:
 
 
 def test_reference_resolution_and_missing_ref(factory: Cli) -> None:
-    refused = factory.refused_create(
+    reference_resolution_refused = factory.refused_create(
         "purchase-order", code="PO-9", buyer_id="GHOST", quantity="10", unit_price_cents="1.00"
     )
-    assert refused["error"] == "missing_reference"
+    assert reference_resolution_refused["error"] == "missing_reference"
     by_id = factory.create(
         "purchase-order", "PO-2", buyer_id="1", style_id="1", quantity="10", unit_price_cents="1.00"
     )

@@ -141,18 +141,18 @@ def certificate_renewal_plan(values: Values) -> dict[str, object]:
     cycle_cost = fee + prep_days * staff_cost
     annualised = Decimal(cycle_cost) * 12 / validity
     if months_left <= 3:
-        verdict = "renewal_urgent"
+        certificate_renewal_verdict = "renewal_urgent"
     elif months_left <= 6:
-        verdict = "plan_renewal"
+        certificate_renewal_verdict = "plan_renewal"
     else:
-        verdict = "certificate_current"
+        certificate_renewal_verdict = "certificate_current"
     return {
         "cycle_cost_cents": cycle_cost,
         "annualised_cost_cents": v.quantize(annualised, "1"),
         "monthly_accrual_cents": v.quantize(Decimal(cycle_cost) / validity, "1"),
         "cost_cents_per_order": v.quantize(annualised / orders, "1"),
         "months_until_expiry": months_left,
-        "verdict": verdict,
+        "verdict": certificate_renewal_verdict,
     }
 
 
@@ -180,18 +180,18 @@ def freight_rate_lock(values: Values) -> dict[str, object]:
     margin = expected_rate - locked
     breakeven = Decimal(fee) / margin if margin > 0 else None
     if saving > 0:
-        verdict = "lock_pays"
+        freight_rate_verdict = "lock_pays"
     elif saving < 0:
-        verdict = "stay_spot"
+        freight_rate_verdict = "stay_spot"
     else:
-        verdict = "break_even"
+        freight_rate_verdict = "break_even"
     return {
         "expected_spot_rate_cents_per_cbm": v.quantize(expected_rate),
         "expected_spot_cost_cents": v.quantize(expected_cost, "1"),
         "lock_cost_cents": v.quantize(lock_cost, "1"),
         "saving_cents": v.quantize(saving, "1"),
         "breakeven_cbm": v.quantize(breakeven) if breakeven is not None else None,
-        "verdict": verdict,
+        "verdict": freight_rate_verdict,
     }
 
 

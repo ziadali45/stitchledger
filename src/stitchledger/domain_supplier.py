@@ -53,11 +53,11 @@ def _supplier_rows(session: Session, supplier: str = "") -> list[Payload]:
         tests_failed = row_int(test_row, "tests_failed") if test_row else 0
         rejection_rate = Decimal(rejected * 100) / Decimal(decided) if decided else Decimal(0)
         if rejection_rate >= 20 or (tests_failed and tests_failed > tests_passed):
-            verdict = "quality_risk"
+            supplier_rows_verdict = "quality_risk"
         elif rejected or tests_failed:
-            verdict = "watch"
+            supplier_rows_verdict = "watch"
         else:
-            verdict = "reliable"
+            supplier_rows_verdict = "reliable"
         out.append(
             {
                 "supplier": name or "unspecified",
@@ -74,7 +74,7 @@ def _supplier_rows(session: Session, supplier: str = "") -> list[Payload]:
                 else "0.00",
                 "tests_passed": tests_passed,
                 "tests_failed": tests_failed,
-                "verdict": verdict,
+                "verdict": supplier_rows_verdict,
             }
         )
     out.sort(key=lambda item: (-Decimal(str(item["rejection_rate_pct"])), str(item["supplier"])))
@@ -84,19 +84,19 @@ def _supplier_rows(session: Session, supplier: str = "") -> list[Payload]:
 def supplier_scorecard(session: Session, *, supplier: object) -> Payload:
     """Inspection and lab-test record for one fabric supplier."""
     name = v.require_text(supplier, "supplier", max_len=200)
-    rows = _supplier_rows(session, name)
-    if not rows:
+    supplier_scorecard_rows = _supplier_rows(session, name)
+    if not supplier_scorecard_rows:
         raise refused("unknown_supplier", f"no fabric rolls from supplier {name!r}", supplier=name)
-    return {"supplier": name, **rows[0]}
+    return {"supplier": name, **supplier_scorecard_rows[0]}
 
 
 def supplier_board(session: Session) -> Payload:
     """Every supplier ranked by roll rejection rate, worst first."""
-    rows = _supplier_rows(session)
-    risks = [row["supplier"] for row in rows if row["verdict"] == "quality_risk"]
+    supplier_board_rows = _supplier_rows(session)
+    risks = [row["supplier"] for row in supplier_board_rows if row["verdict"] == "quality_risk"]
     return {
-        "suppliers": len(rows),
+        "suppliers": len(supplier_board_rows),
         "quality_risk_suppliers": risks,
-        "rows": rows,
+        "rows": supplier_board_rows,
         "verdict": "risk_present" if risks else "no_quality_risk",
     }
