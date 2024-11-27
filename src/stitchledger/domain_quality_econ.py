@@ -62,7 +62,7 @@ def cost_of_quality(
         "inspection_cents": row_int(row, "inspection_lots") * rates[2],
         "penalty_cents": row_int(row, "penalty_cents"),
     }
-    total = sum(parts.values())
+    cost_of_total = sum(parts.values())
     produced = row_int(row, "produced")
     revenue = row_int(row, "revenue_cents")
     return {
@@ -72,14 +72,14 @@ def cost_of_quality(
         "inspection_lots": row_int(row, "inspection_lots"),
         "produced_pieces": produced,
         **parts,
-        "total_cents": total,
-        "total_usd": v.format_money(total),
-        "per_produced_piece_cents": v.quantize(Decimal(total) / produced, "0.01")
+        "total_cents": cost_of_total,
+        "total_usd": v.format_money(cost_of_total),
+        "per_produced_piece_cents": v.quantize(Decimal(cost_of_total) / produced, "0.01")
         if produced
         else Decimal(0),
-        "share_of_revenue_pct": v.percent_text(total, revenue),
-        "largest_part": max(parts, key=lambda key: parts[key]) if total else None,
-        "verdict": "over_budget" if revenue and total * 20 > revenue else "within_budget",
+        "share_of_revenue_pct": v.percent_text(cost_of_total, revenue),
+        "largest_part": max(parts, key=lambda key: parts[key]) if cost_of_total else None,
+        "verdict": "over_budget" if revenue and cost_of_total * 20 > revenue else "within_budget",
     }
 
 
@@ -90,7 +90,7 @@ def defect_cost(session: Session, *, cost_cents_per_defect: int) -> Payload:
     weighting stops a pile of minor appearance defects hiding the few
     criticals that fail audits.
     """
-    rate = _rate(cost_cents_per_defect, "cost_cents_per_defect")
+    defect_cost_rate = _rate(cost_cents_per_defect, "cost_cents_per_defect")
     defect_cost_rows = session.fetchall(
         "SELECT category, severity, SUM(count) AS defects FROM defect_records"
         " GROUP BY category, severity ORDER BY category, severity"
@@ -105,15 +105,15 @@ def defect_cost(session: Session, *, cost_cents_per_defect: int) -> Payload:
         weighted = defects * SEVERITY_WEIGHT.get(str(row["severity"]), 1)
         entry["defects"] = row_int(entry, "defects") + defects
         entry["weighted"] = row_int(entry, "weighted") + weighted
-        entry["cost_cents"] = row_int(entry, "cost_cents") + weighted * rate
+        entry["cost_cents"] = row_int(entry, "cost_cents") + weighted * defect_cost_rate
     ranked = sorted(categories.values(), key=lambda entry: -row_int(entry, "cost_cents"))
-    total = sum(row_int(entry, "cost_cents") for entry in ranked)
+    defect_cost_total = sum(row_int(entry, "cost_cents") for entry in ranked)
     for entry in ranked:
-        entry["share_pct"] = v.percent_text(row_int(entry, "cost_cents"), total)
+        entry["share_pct"] = v.percent_text(row_int(entry, "cost_cents"), defect_cost_total)
     return {
         "rows": ranked,
-        "total_cents": total,
-        "total_usd": v.format_money(total),
+        "total_cents": defect_cost_total,
+        "total_usd": v.format_money(defect_cost_total),
         "top_category": ranked[0]["category"] if ranked else None,
         "verdict": "costed" if ranked else "no_defects",
     }
@@ -150,7 +150,7 @@ def audit_readiness(session: Session, po_id: int) -> Payload:
         (po_id, po_id, po_id, row_int(audit_readiness_order, "style_id"), po_id),
     )
     row = require_row(row, "aggregate")
-    quantity = row_int(audit_readiness_order, "quantity")
+    audit_readiness_quantity = row_int(audit_readiness_order, "quantity")
     inline_lots = row_int(row, "inline_lots")
     inline_rate = (
         Decimal(row_int(row, "inline_accepted")) / inline_lots if inline_lots else Decimal(0)
@@ -160,7 +160,9 @@ def audit_readiness(session: Session, po_id: int) -> Payload:
         "final_audit": 40 if row["final_result"] == "accept" else 0,
         "inline_pass_rate": int(inline_rate * 30),
         "critical_comments": 15 if row_int(row, "critical_open") == 0 else 0,
-        "rework_queue": 15 if quantity and rework_open * 100 <= quantity else 0,
+        "rework_queue": 15
+        if audit_readiness_quantity and rework_open * 100 <= audit_readiness_quantity
+        else 0,
     }
     score = sum(components.values())
     return {
