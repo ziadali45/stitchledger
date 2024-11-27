@@ -34,14 +34,18 @@ def booking_cutoff_board(session: Session, *, as_of: date, horizon_days: int = 1
         etd = v.parse_date(row["etd"], "etd")
         eta = v.parse_date(row["eta"], "eta")
         ship_date = v.parse_date(row["ship_date"], "ship_date")
-        quantity = row_int(row, "quantity")
+        booking_cutoff_quantity = row_int(row, "quantity")
         packed = row_int(row, "packed")
         days_to_cutoff = (cutoff - as_of).days
         if row["status"] in ("booked", "confirmed") and days_to_cutoff < 0:
             booking_cutoff_state = "cutoff_missed"
         elif etd > ship_date:
             booking_cutoff_state = "etd_after_ship"
-        elif row["status"] in ("booked", "confirmed") and days_to_cutoff <= 3 and packed < quantity:
+        elif (
+            row["status"] in ("booked", "confirmed")
+            and days_to_cutoff <= 3
+            and packed < booking_cutoff_quantity
+        ):
             booking_cutoff_state = "cutoff_imminent"
         elif row["status"] == "loaded":
             booking_cutoff_state = "loaded"
@@ -64,9 +68,9 @@ def booking_cutoff_board(session: Session, *, as_of: date, horizon_days: int = 1
                 "days_to_etd": (etd - as_of).days,
                 "transit_days": (eta - etd).days,
                 "ship_gap_days": (ship_date - etd).days,
-                "quantity": quantity,
+                "quantity": booking_cutoff_quantity,
                 "packed": packed,
-                "packed_pct": v.percent_text(packed, quantity),
+                "packed_pct": v.percent_text(packed, booking_cutoff_quantity),
                 "state": booking_cutoff_state,
             }
         )

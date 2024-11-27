@@ -58,7 +58,7 @@ def style_cost_rollup(
     at the total so line items always reconcile to the headline.
     """
     style = get_record(session, entity("style"), style_id)
-    rate = Decimal(v.nonnegative_int(labour_rate_cents_per_minute, "labour_rate"))
+    style_cost_rate = Decimal(v.nonnegative_int(labour_rate_cents_per_minute, "labour_rate"))
     overhead_rate = Decimal(v.bp_range(overhead_bp, "overhead_bp")) / 10_000
     lines = session.fetchall(
         "SELECT item_kind, item_code, consumption, unit, wastage_bp, unit_cost_cents"
@@ -82,11 +82,11 @@ def style_cost_rollup(
             }
         )
     smv = row_decimal(style, "smv_minutes")
-    labour = smv * rate
+    labour = smv * style_cost_rate
     subtotal = material + labour
     overhead = subtotal * overhead_rate
-    total = subtotal + overhead
-    total_cents = int(total.to_integral_value(rounding="ROUND_CEILING"))
+    style_cost_total = subtotal + overhead
+    total_cents = int(style_cost_total.to_integral_value(rounding="ROUND_CEILING"))
     target = row_int(style, "target_cost_cents")
     return {
         "style": style["code"],
@@ -108,7 +108,9 @@ def operation_smv_total(session: Session, style_id: int) -> Payload:
     operation_smv_total_rows = session.fetchall(
         "SELECT machine, smv_minutes FROM operations WHERE style_id = ? ORDER BY seq", (style_id,)
     )
-    total = sum((row_decimal(r, "smv_minutes") for r in operation_smv_total_rows), Decimal(0))
+    operation_smv_total = sum(
+        (row_decimal(r, "smv_minutes") for r in operation_smv_total_rows), Decimal(0)
+    )
     by_machine: dict[str, Decimal] = {}
     for row in operation_smv_total_rows:
         machine = str(row["machine"])
@@ -117,9 +119,9 @@ def operation_smv_total(session: Session, style_id: int) -> Payload:
     return {
         "style": style["code"],
         "operations": len(operation_smv_total_rows),
-        "bulletin_smv": str(v.quantize(total, "0.0001")),
+        "bulletin_smv": str(v.quantize(operation_smv_total, "0.0001")),
         "header_smv": str(header),
-        "drift_minutes": str(v.quantize(total - header, "0.0001")),
+        "drift_minutes": str(v.quantize(operation_smv_total - header, "0.0001")),
         "by_machine": {
             name: str(v.quantize(val, "0.0001")) for name, val in sorted(by_machine.items())
         },

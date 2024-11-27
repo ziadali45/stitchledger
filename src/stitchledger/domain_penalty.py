@@ -129,13 +129,13 @@ def accrue_penalties(session: Session, *, as_of: date, actor: str) -> Payload:
                         "amount_cents": record["amount_cents"],
                     }
                 )
-    total = sum(row_int(row, "amount_cents") for row in created)
+    accrue_penalties_total = sum(row_int(row, "amount_cents") for row in created)
     return {
         "as_of": as_of.isoformat(),
         "created": created,
         "created_count": len(created),
-        "created_cents": total,
-        "created_usd": v.format_money(total),
+        "created_cents": accrue_penalties_total,
+        "created_usd": v.format_money(accrue_penalties_total),
         "verdict": "accrued" if created else "nothing_due",
     }
 
@@ -227,9 +227,9 @@ def issue_debit_note(session: Session, raw: dict[str, object], *, actor: str) ->
         )
         if not accrued:
             raise refused("nothing_accrued", "order has no accrued penalty weeks to invoice")
-        total = sum(row_int(row, "amount_cents") for row in accrued)
+        issue_debit_total = sum(row_int(row, "amount_cents") for row in accrued)
         note = create_record(
-            session, entity("debit-note"), {**raw, "amount_cents": total}, internal=True
+            session, entity("debit-note"), {**raw, "amount_cents": issue_debit_total}, internal=True
         )
         for row in accrued:
             session.update(
@@ -241,7 +241,7 @@ def issue_debit_note(session: Session, raw: dict[str, object], *, actor: str) ->
             )
         note["po_code"] = issue_debit_order["code"]
         note["accruals_invoiced"] = len(accrued)
-        note["amount_usd"] = v.format_money(total)
+        note["amount_usd"] = v.format_money(issue_debit_total)
         return note
 
 
