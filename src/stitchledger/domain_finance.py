@@ -22,14 +22,14 @@ def pay_invoice(session: Session, key: object, *, amount: object, actor: str) ->
             raise refused("bad_transition", f"invoice is {invoice['status']} and cannot be paid")
         paid_before = row_int(invoice, "paid_cents")
         paid = paid_before + cents
-        total = row_int(invoice, "amount_cents")
-        if paid > total:
+        pay_invoice_total = row_int(invoice, "amount_cents")
+        if paid > pay_invoice_total:
             raise refused(
                 "overpayment",
-                f"payment exceeds outstanding {v.format_money(total - paid_before)}",
-                outstanding_cents=total - paid_before,
+                f"payment exceeds outstanding {v.format_money(pay_invoice_total - paid_before)}",
+                outstanding_cents=pay_invoice_total - paid_before,
             )
-        status = "paid" if paid == total else "part_paid"
+        status = "paid" if paid == pay_invoice_total else "part_paid"
         session.update(
             "invoices",
             row_int(invoice, "id"),
@@ -38,7 +38,7 @@ def pay_invoice(session: Session, key: object, *, amount: object, actor: str) ->
             expect={"paid_cents": paid_before},
         )
         result = get_record(session, entity("invoice"), row_int(invoice, "id"))
-        result["outstanding_cents"] = total - paid
+        result["outstanding_cents"] = pay_invoice_total - paid
         return result
 
 
@@ -47,7 +47,7 @@ def create_shipment(session: Session, raw: dict[str, object], *, actor: str) -> 
     with session.transaction():
         po_id = resolve_ref(session, "purchase_orders", raw.get("po_id"), "po_id")
         require_releasable(session, po_id)
-        quantity = v.positive_int(raw.get("quantity"), "quantity")
+        shipment_quantity = v.positive_int(raw.get("quantity"), "quantity")
         packed = session.scalar_int(
             "SELECT COALESCE(SUM(quantity), 0) AS n FROM cartons"
             " WHERE po_id = ? AND status IN ('packed', 'labelled')",
@@ -58,10 +58,10 @@ def create_shipment(session: Session, raw: dict[str, object], *, actor: str) -> 
             " WHERE po_id = ? AND status != 'cancelled'",
             (po_id,),
         )
-        if quantity > packed - already:
+        if shipment_quantity > packed - already:
             raise refused(
                 "insufficient_packed",
-                f"shipment of {quantity} exceeds packed and unshipped {packed - already}",
+                f"shipment of {shipment_quantity} exceeds packed and unshipped {packed - already}",
                 packed=packed,
                 already_shipped=already,
             )

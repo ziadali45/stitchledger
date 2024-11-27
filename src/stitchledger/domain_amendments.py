@@ -195,7 +195,7 @@ def amendment_impact(session: Session, po_id: int) -> Payload:
         " AND status IN ('proposed','approved') ORDER BY id",
         (po_id,),
     )
-    quantity = row_int(order, "quantity")
+    amendment_impact_quantity = row_int(order, "quantity")
     price = row_int(order, "unit_price_cents")
     ship = date.fromisoformat(str(order["ship_date"]))
     impact: list[Payload] = []
@@ -203,10 +203,10 @@ def amendment_impact(session: Session, po_id: int) -> Payload:
     for row in amendment_impact_rows:
         kind = str(row["kind"])
         if kind == "quantity":
-            delta = (row_int(row, "new_quantity") - quantity) * price
+            delta = (row_int(row, "new_quantity") - amendment_impact_quantity) * price
             detail: Payload = {"value_delta_cents": delta}
         elif kind == "price":
-            delta = (row_int(row, "new_price_cents") - price) * quantity
+            delta = (row_int(row, "new_price_cents") - price) * amendment_impact_quantity
             detail = {"value_delta_cents": delta}
         else:
             delta = 0
@@ -216,10 +216,10 @@ def amendment_impact(session: Session, po_id: int) -> Payload:
         impact.append({"code": row["code"], "kind": kind, "status": row["status"], **detail})
     return {
         "po_code": order["code"],
-        "quantity": quantity,
+        "quantity": amendment_impact_quantity,
         "unit_price_cents": price,
         "ship_date": order["ship_date"],
-        "order_value_cents": quantity * price,
+        "order_value_cents": amendment_impact_quantity * price,
         "open_amendments": impact,
         "total_value_delta_cents": total_delta,
         "verdict": "amendments_open" if impact else "no_open_amendments",

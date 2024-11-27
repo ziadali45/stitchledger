@@ -155,7 +155,7 @@ def margin_bridge(session: Session, po_id: int, *, target_margin_bp: int) -> Pay
     margin = order_margin(session, po_id)
     revenue = row_int(margin, "revenue_cents")
     costs = row_int(margin, "actual_cents") + row_int(margin, "penalty_open_cents")
-    quantity = row_int(margin, "quantity")
+    margin_bridge_quantity = row_int(margin, "quantity")
     required_revenue = int(
         (Decimal(costs) * 10_000 / Decimal(10_000 - target_bp)).quantize(Decimal("1"))
     )
@@ -170,8 +170,10 @@ def margin_bridge(session: Session, po_id: int, *, target_margin_bp: int) -> Pay
         "costs_cents": costs,
         "required_revenue_cents": required_revenue,
         "price_gap_cents": price_gap,
-        "price_gap_per_garment_cents": v.quantize(Decimal(price_gap) / quantity, "0.01")
-        if quantity
+        "price_gap_per_garment_cents": v.quantize(
+            Decimal(price_gap) / margin_bridge_quantity, "0.01"
+        )
+        if margin_bridge_quantity
         else Decimal(0),
         "cost_reduction_needed_cents": max(cost_gap, 0),
         "verdict": "already_at_target" if price_gap <= 0 else "gap",

@@ -131,14 +131,16 @@ def cost_variance(session: Session, po_id: int) -> Payload:
         (po_id,),
     )
     actual = sum(row_int(row, "total") for row in cost_variance_rows)
-    quantity = row_int(cost_variance_order, "quantity")
+    cost_variance_quantity = row_int(cost_variance_order, "quantity")
     target_per_garment = row_int(style, "target_cost_cents")
-    target_total = target_per_garment * quantity
+    target_total = target_per_garment * cost_variance_quantity
     value = po_value_cents(cost_variance_order)
-    per_garment = Decimal(actual) / Decimal(quantity) if quantity else Decimal(0)
+    per_garment = (
+        Decimal(actual) / Decimal(cost_variance_quantity) if cost_variance_quantity else Decimal(0)
+    )
     return {
         "po": cost_variance_order["code"],
-        "quantity": quantity,
+        "quantity": cost_variance_quantity,
         "po_value_cents": value,
         "target_cost_cents_per_garment": target_per_garment,
         "target_total_cents": target_total,
