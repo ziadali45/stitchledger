@@ -138,7 +138,7 @@ def defect_profile(session: Session, po_id: int) -> Payload:
         " ORDER BY d.category, d.severity",
         (po_id,),
     )
-    total = sum(row_int(row, "defects") for row in defect_rows)
+    defect_profile_total = sum(row_int(row, "defects") for row in defect_rows)
     critical = sum(row_int(row, "defects") for row in defect_rows if row["severity"] == "critical")
     by_category: dict[str, int] = {}
     for row in defect_rows:
@@ -153,16 +153,20 @@ def defect_profile(session: Session, po_id: int) -> Payload:
     )
     return {
         "purchase_order": defect_profile_order["code"],
-        "total_defects": total,
+        "total_defects": defect_profile_total,
         "critical_defects": critical,
-        "critical_share_pct": v.percent_text(critical, total),
+        "critical_share_pct": v.percent_text(critical, defect_profile_total),
         "defects_per_thousand_pieces": v.percent_text(
-            total, row_int(defect_profile_order, "quantity") // 10
+            defect_profile_total, row_int(defect_profile_order, "quantity") // 10
         )
         if row_int(defect_profile_order, "quantity") >= 10
         else "0.00",
         "by_category": [
-            {"category": name, "defects": count, "share_pct": v.percent_text(count, total)}
+            {
+                "category": name,
+                "defects": count,
+                "share_pct": v.percent_text(count, defect_profile_total),
+            }
             for name, count in sorted(by_category.items(), key=lambda item: -item[1])
         ],
         "by_category_severity": [

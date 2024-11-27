@@ -33,7 +33,7 @@ def wip_value(session: Session, po_id: int) -> Payload:
     """Bundle pieces and earned value by stage for one order."""
     wip_value_order = get_record(session, entity("purchase-order"), po_id)
     unit_price = row_int(wip_value_order, "unit_price_cents")
-    quantity = row_int(wip_value_order, "quantity")
+    wip_value_quantity = row_int(wip_value_order, "quantity")
     wip_value_rows = session.fetchall(
         "SELECT b.stage, b.status, COUNT(*) AS bundles,"
         " COALESCE(SUM(b.quantity), 0) AS pieces"
@@ -60,14 +60,14 @@ def wip_value(session: Session, po_id: int) -> Payload:
         entry["bundles"] += row_int(row, "bundles")
         entry["pieces"] += pieces
         entry["value_cents"] += int(value)
-    order_value = quantity * unit_price
+    order_value = wip_value_quantity * unit_price
     return {
         "purchase_order": wip_value_order["code"],
-        "quantity": quantity,
+        "quantity": wip_value_quantity,
         "unit_price_cents": unit_price,
         "order_value_cents": order_value,
         "bundled_pieces": total_pieces,
-        "bundled_pct": v.percent_text(total_pieces, quantity),
+        "bundled_pct": v.percent_text(total_pieces, wip_value_quantity),
         "wip_value_cents": int(total_value),
         "wip_share_pct": v.percent_text(int(total_value), order_value),
         "rework_pieces": rework_pieces,

@@ -34,16 +34,18 @@ def downtime_pareto_board(session: Session, *, period: str) -> Payload:
         " GROUP BY m.id ORDER BY downtime_minutes DESC, m.code",
         (period,),
     )
-    total = sum(row_int(row, "downtime_minutes") for row in downtime_pareto_rows)
+    downtime_pareto_total = sum(row_int(row, "downtime_minutes") for row in downtime_pareto_rows)
     downtime_pareto_entries: list[Payload] = []
     cumulative = Decimal(0)
     vital_few: list[str] = []
     for row in downtime_pareto_rows:
         downtime = row_int(row, "downtime_minutes")
-        share = Decimal(downtime) * 100 / total if total else Decimal(0)
-        cumulative += share
-        in_vital = cumulative - share < PARETO_TARGET_PCT
-        if in_vital and total:
+        downtime_pareto_share = (
+            Decimal(downtime) * 100 / downtime_pareto_total if downtime_pareto_total else Decimal(0)
+        )
+        cumulative += downtime_pareto_share
+        in_vital = cumulative - downtime_pareto_share < PARETO_TARGET_PCT
+        if in_vital and downtime_pareto_total:
             vital_few.append(str(row["machine"]))
         downtime_pareto_entries.append(
             {
@@ -52,10 +54,10 @@ def downtime_pareto_board(session: Session, *, period: str) -> Payload:
                 "breakdowns": row_int(row, "breakdowns"),
                 "downtime_minutes": downtime,
                 "downtime_hours": str(v.quantize(Decimal(downtime) / 60)),
-                "share_pct": str(v.quantize(share)),
+                "share_pct": str(v.quantize(downtime_pareto_share)),
                 "cumulative_pct": str(v.quantize(cumulative)),
                 "cost_cents": row_int(row, "cost_cents"),
-                "vital_few": in_vital and bool(total),
+                "vital_few": in_vital and bool(downtime_pareto_total),
             }
         )
     top_share = (
@@ -63,7 +65,7 @@ def downtime_pareto_board(session: Session, *, period: str) -> Payload:
         if downtime_pareto_entries
         else Decimal(0)
     )
-    if not total:
+    if not downtime_pareto_total:
         downtime_pareto_verdict = "no_downtime"
     elif top_share >= 50 or len(vital_few) <= 2:
         downtime_pareto_verdict = "concentrated_downtime"
@@ -72,7 +74,7 @@ def downtime_pareto_board(session: Session, *, period: str) -> Payload:
     return {
         "period": period,
         "machines": len(downtime_pareto_entries),
-        "total_downtime_minutes": total,
+        "total_downtime_minutes": downtime_pareto_total,
         "total_cost_cents": sum(int(str(row["cost_cents"])) for row in downtime_pareto_entries),
         "vital_few": vital_few,
         "rows": downtime_pareto_entries,
