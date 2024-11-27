@@ -137,7 +137,7 @@ def recipe_cost(
     chemical_cents = amounts["chemical_kg"] * chemical_cents_per_kg
     water_cents = amounts["liquor_litres"] / 1000 * water_cents_per_1000l
     energy_cents = amounts["heat_kwh"] * energy_cents_per_kwh
-    total = chemical_cents + water_cents + energy_cents
+    recipe_cost_total = chemical_cents + water_cents + energy_cents
     return {
         "recipe_code": recipe["code"],
         "quantity": pieces,
@@ -145,9 +145,9 @@ def recipe_cost(
         "chemical_cents": int(v.quantize(chemical_cents, "1")),
         "water_cents": int(v.quantize(water_cents, "1")),
         "energy_cents": int(v.quantize(energy_cents, "1")),
-        "total_cents": int(v.quantize(total, "1")),
-        "total_usd": v.format_money(int(v.quantize(total, "1"))),
-        "per_garment_cents": v.quantize(total / pieces, "0.01"),
+        "total_cents": int(v.quantize(recipe_cost_total, "1")),
+        "total_usd": v.format_money(int(v.quantize(recipe_cost_total, "1"))),
+        "per_garment_cents": v.quantize(recipe_cost_total / pieces, "0.01"),
         "verdict": "priced",
     }
 

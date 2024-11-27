@@ -132,8 +132,8 @@ def cut_shortage(session: Session, po_id: int) -> Payload:
         cut = row_int(bundle_row, "qty") if bundle_row else 0
         short = row_int(bundle_row, "short_qty") if bundle_row else 0
         ordered = row_int(line, "qty")
-        gap = ordered - cut
-        total_short += max(gap, 0)
+        cut_shortage_gap = ordered - cut
+        total_short += max(cut_shortage_gap, 0)
         cut_shortage_rows.append(
             {
                 "colour": key[0],
@@ -141,8 +141,8 @@ def cut_shortage(session: Session, po_id: int) -> Payload:
                 "ordered": ordered,
                 "bundled": cut,
                 "short_bundles": short,
-                "gap": gap,
-                "verdict": "complete" if gap <= 0 else "short",
+                "gap": cut_shortage_gap,
+                "verdict": "complete" if cut_shortage_gap <= 0 else "short",
             }
         )
     planned = session.scalar_int(
