@@ -61,7 +61,7 @@ def _final_result(session: Session, po_id: int) -> str:
 def order_readiness(session: Session, po_id: int, *, as_of: date) -> Payload:
     """Stage-by-stage shipment readiness with named blockers."""
     order_readiness_order = get_record(session, entity("purchase-order"), po_id)
-    quantity = row_int(order_readiness_order, "quantity")
+    order_readiness_quantity = row_int(order_readiness_order, "quantity")
     ship = v.parse_date(order_readiness_order["ship_date"], "ship_date")
     stages: list[Payload] = []
     blockers: list[str] = []
@@ -69,18 +69,18 @@ def order_readiness(session: Session, po_id: int, *, as_of: date) -> Payload:
     for stage, sql in _STAGE_SQL:
         done = session.scalar_int(sql, (po_id,))
         done_by_stage[stage] = done
-        complete = done >= quantity
+        complete = done >= order_readiness_quantity
         stages.append(
             {
                 "stage": stage,
                 "done": done,
-                "required": quantity,
-                "pct": v.percent_text(done, quantity, zero="100.00"),
+                "required": order_readiness_quantity,
+                "pct": v.percent_text(done, order_readiness_quantity, zero="100.00"),
                 "complete": complete,
             }
         )
         if stage != "shipped" and not complete:
-            blockers.append(f"{stage} short by {quantity - done}")
+            blockers.append(f"{stage} short by {order_readiness_quantity - done}")
     final = _final_result(session, po_id)
     if final != "accept":
         blockers.append(f"final inspection {final}")
@@ -97,7 +97,7 @@ def order_readiness(session: Session, po_id: int, *, as_of: date) -> Payload:
     return {
         "purchase_order": order_readiness_order["code"],
         "status": order_readiness_order["status"],
-        "quantity": quantity,
+        "quantity": order_readiness_quantity,
         "ship_date": ship.isoformat(),
         "as_of": as_of.isoformat(),
         "business_days_to_ship": days,
@@ -113,7 +113,7 @@ def required_output(
 ) -> Payload:
     """Pieces per business day still needed versus demonstrated rate."""
     required_output_order = get_record(session, entity("purchase-order"), po_id)
-    quantity = row_int(required_output_order, "quantity")
+    required_output_quantity = row_int(required_output_order, "quantity")
     ship = v.parse_date(required_output_order["ship_date"], "ship_date")
     efficiency = Decimal(v.bp_range(efficiency_bp, "efficiency_bp")) / Decimal(10000)
     produced_row = session.fetchone(
@@ -124,7 +124,7 @@ def required_output(
     )
     produced = row_int(produced_row, "produced") if produced_row else 0
     entry_days = row_int(produced_row, "days") if produced_row else 0
-    remaining = max(quantity - produced, 0)
+    remaining = max(required_output_quantity - produced, 0)
     days_left = max(business_days_between(as_of, ship), 0)
     required_per_day = -(-remaining // days_left) if days_left else remaining
     demonstrated = Decimal(produced) / Decimal(entry_days) if entry_days else Decimal(0)
@@ -149,7 +149,7 @@ def required_output(
         required_output_verdict = "infeasible"
     return {
         "purchase_order": required_output_order["code"],
-        "quantity": quantity,
+        "quantity": required_output_quantity,
         "produced": produced,
         "remaining": remaining,
         "ship_date": ship.isoformat(),
@@ -189,7 +189,7 @@ def order_board(session: Session, *, as_of: date, limit: int = 50) -> Payload:
     board: list[Payload] = []
     overdue = 0
     for row in order_rows:
-        quantity = row_int(row, "quantity")
+        order_board_quantity = row_int(row, "quantity")
         ship = v.parse_date(row["ship_date"], "ship_date")
         days = business_days_between(as_of, ship)
         if days < 0:
@@ -198,13 +198,19 @@ def order_board(session: Session, *, as_of: date, limit: int = 50) -> Payload:
             {
                 "purchase_order": row["code"],
                 "status": row["status"],
-                "quantity": quantity,
+                "quantity": order_board_quantity,
                 "ship_date": ship.isoformat(),
                 "business_days_to_ship": days,
-                "cut_pct": v.percent_text(row_int(row, "cut"), quantity, zero="100.00"),
-                "sewn_pct": v.percent_text(row_int(row, "sewn"), quantity, zero="100.00"),
-                "packed_pct": v.percent_text(row_int(row, "packed"), quantity, zero="100.00"),
-                "cartoned_pct": v.percent_text(row_int(row, "cartoned"), quantity, zero="100.00"),
+                "cut_pct": v.percent_text(row_int(row, "cut"), order_board_quantity, zero="100.00"),
+                "sewn_pct": v.percent_text(
+                    row_int(row, "sewn"), order_board_quantity, zero="100.00"
+                ),
+                "packed_pct": v.percent_text(
+                    row_int(row, "packed"), order_board_quantity, zero="100.00"
+                ),
+                "cartoned_pct": v.percent_text(
+                    row_int(row, "cartoned"), order_board_quantity, zero="100.00"
+                ),
             }
         )
     return {

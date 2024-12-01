@@ -59,7 +59,7 @@ def finishing_route(session: Session, po_id: int) -> Payload:
     )
     category = str(style["category"]) if style else ""
     route = ROUTES.get(category, ("wash", "iron", "fold", "tag", "pack"))
-    quantity = row_int(finishing_route_order, "quantity")
+    finishing_route_quantity = row_int(finishing_route_order, "quantity")
     totals = _process_totals(session, po_id)
     steps: list[Payload] = []
     violations: list[Payload] = []
@@ -74,8 +74,8 @@ def finishing_route(session: Session, po_id: int) -> Payload:
                 "open": totals.get(process, {}).get("open", 0),
                 "rework": totals.get(process, {}).get("rework", 0),
                 "defects": totals.get(process, {}).get("defects", 0),
-                "complete_pct": v.percent_text(done, quantity),
-                "complete": done >= quantity,
+                "complete_pct": v.percent_text(done, finishing_route_quantity),
+                "complete": done >= finishing_route_quantity,
             }
         )
         if previous_done is not None and done > previous_done:
@@ -106,7 +106,7 @@ def finishing_route(session: Session, po_id: int) -> Payload:
         "style": style["code"] if style else "",
         "category": category,
         "route": list(route),
-        "quantity": quantity,
+        "quantity": finishing_route_quantity,
         "steps": steps,
         "violations": violations,
         "off_route_processes": off_route,
@@ -135,7 +135,9 @@ def finishing_rework(session: Session, po_id: int) -> Payload:
                 "defects": entry["defects"],
             }
         )
-    rate = Decimal(total_rework * 100) / Decimal(total_work) if total_work else Decimal(0)
+    finishing_rework_rate = (
+        Decimal(total_rework * 100) / Decimal(total_work) if total_work else Decimal(0)
+    )
     return {
         "purchase_order": finishing_rework_order["code"],
         "work_pieces": total_work,
@@ -143,5 +145,9 @@ def finishing_rework(session: Session, po_id: int) -> Payload:
         "rework_rate_pct": v.percent_text(total_rework, total_work),
         "defects": total_defects,
         "by_process": finishing_rework_rows,
-        "verdict": "high_rework" if rate > 5 else "normal" if total_work else "no_finishing",
+        "verdict": "high_rework"
+        if finishing_rework_rate > 5
+        else "normal"
+        if total_work
+        else "no_finishing",
     }

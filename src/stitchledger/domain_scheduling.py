@@ -145,7 +145,7 @@ def schedule_board(session: Session, *, as_of: date) -> Payload:
     for row in schedule_rows:
         ship_date = v.parse_date(row["ship_date"], "ship_date")
         packed = row_int(row, "packed")
-        quantity = row_int(row, "quantity")
+        schedule_board_quantity = row_int(row, "quantity")
         if row["booking_code"] is None:
             schedule_board_verdict = "unbooked_late" if ship_date < as_of else "unbooked"
             days_to_cutoff = None
@@ -154,7 +154,7 @@ def schedule_board(session: Session, *, as_of: date) -> Payload:
             days_to_cutoff = (cutoff - as_of).days
             if days_to_cutoff < 0 and row["booking_status"] != "sailed":
                 schedule_board_verdict = "cutoff_missed"
-            elif days_to_cutoff <= 3 and packed < quantity:
+            elif days_to_cutoff <= 3 and packed < schedule_board_quantity:
                 schedule_board_verdict = "at_risk"
             else:
                 schedule_board_verdict = "on_track"
@@ -162,7 +162,7 @@ def schedule_board(session: Session, *, as_of: date) -> Payload:
         board.append(
             {
                 "po_code": row["po_code"],
-                "quantity": quantity,
+                "quantity": schedule_board_quantity,
                 "packed": packed,
                 "ship_date": row["ship_date"],
                 "booking_code": row["booking_code"],
@@ -204,7 +204,9 @@ def quote_comparison(session: Session, po_id: int, *, cbm: str, as_of: date) -> 
     )
     quotes: list[Payload] = []
     for row in quote_comparison_rows:
-        total = (Decimal(row_int(row, "rate_cents_per_cbm")) * volume).quantize(Decimal("1"))
+        quote_comparison_total = (Decimal(row_int(row, "rate_cents_per_cbm")) * volume).quantize(
+            Decimal("1")
+        )
         arrival = as_of + timedelta(days=row_int(row, "transit_days"))
         quotes.append(
             {
@@ -213,8 +215,8 @@ def quote_comparison(session: Session, po_id: int, *, cbm: str, as_of: date) -> 
                 "method": row["method"],
                 "lane": f"{row['origin']}->{row['destination']}",
                 "rate_cents_per_cbm": row_int(row, "rate_cents_per_cbm"),
-                "total_cents": int(total),
-                "total_usd": v.format_money(int(total)),
+                "total_cents": int(quote_comparison_total),
+                "total_usd": v.format_money(int(quote_comparison_total)),
                 "transit_days": row_int(row, "transit_days"),
                 "arrival_date": arrival.isoformat(),
                 "meets_ship_date": arrival <= ship_date,
