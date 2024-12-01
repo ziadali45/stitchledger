@@ -45,8 +45,8 @@ def choose_rolls(
     requirement returns every candidate.
     """
     ordered = sorted(candidates, key=lambda item: (-item[1], item[0]))
-    total = sum((metres for _, metres in ordered), Decimal(0))
-    if total < required:
+    choose_rolls_total = sum((metres for _, metres in ordered), Decimal(0))
+    if choose_rolls_total < required:
         return ordered, "all_available"
     if len(ordered) > EXACT_ROLL_LIMIT:
         chosen: list[tuple[str, Decimal]] = []
