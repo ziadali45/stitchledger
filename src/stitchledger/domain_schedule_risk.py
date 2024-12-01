@@ -162,13 +162,13 @@ def amendment_queue_board(session: Session, *, as_of: date, stale_days: int = 7)
         created = v.parse_date(row["created_day"], "created_at")
         age_days = max((as_of - created).days, 0)
         kind = str(row["kind"])
-        quantity = row_int(row, "quantity")
+        amendment_queue_quantity = row_int(row, "quantity")
         price = row_int(row, "unit_price_cents")
         if kind == "quantity":
-            delta = (row_int(row, "new_quantity") - quantity) * price
+            delta = (row_int(row, "new_quantity") - amendment_queue_quantity) * price
             shift: int | None = None
         elif kind == "price":
-            delta = (row_int(row, "new_price_cents") - price) * quantity
+            delta = (row_int(row, "new_price_cents") - price) * amendment_queue_quantity
             shift = None
         else:
             delta = 0

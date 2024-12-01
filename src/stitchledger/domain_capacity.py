@@ -155,7 +155,7 @@ def material_requirements(session: Session, po_id: int) -> Payload:
     """Explode the BOM for one order and net against committed stock."""
     material_requirements_order = get_record(session, entity("purchase-order"), po_id)
     style_id = row_int(material_requirements_order, "style_id")
-    quantity = row_int(material_requirements_order, "quantity")
+    material_requirements_quantity = row_int(material_requirements_order, "quantity")
     bom = session.fetchall(
         "SELECT item_kind, item_code, description, consumption, unit, wastage_bp, unit_cost_cents"
         " FROM bom_lines WHERE style_id = ? ORDER BY item_kind, item_code",
@@ -189,7 +189,7 @@ def material_requirements(session: Session, po_id: int) -> Payload:
     for line in bom:
         consumption = row_decimal(line, "consumption")
         wastage = Decimal(row_int(line, "wastage_bp")) / Decimal(10000)
-        required = consumption * quantity * (1 + wastage)
+        required = consumption * material_requirements_quantity * (1 + wastage)
         unit_cost = row_int(line, "unit_cost_cents")
         line_cost = int((required * unit_cost).to_integral_value(rounding=ROUND_HALF_EVEN))
         total_cost += line_cost
@@ -221,12 +221,12 @@ def material_requirements(session: Session, po_id: int) -> Payload:
         )
     return {
         "po": material_requirements_order["code"],
-        "quantity": quantity,
+        "quantity": material_requirements_quantity,
         "total_material_cost_cents": total_cost,
         "material_cost_per_garment_cents": str(
-            v.quantize(Decimal(total_cost) / Decimal(quantity), "0.01")
+            v.quantize(Decimal(total_cost) / Decimal(material_requirements_quantity), "0.01")
         )
-        if quantity
+        if material_requirements_quantity
         else "0",
         "shortages": shortages,
         "rows": material_requirements_rows,

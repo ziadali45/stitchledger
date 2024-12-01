@@ -180,13 +180,15 @@ def absence_risk_board(session: Session, *, as_of: date, window_days: int = 30) 
         entry_hours = row_int(row, "entry_hours")
         present = row_int(row, "present_hours")
         expected = staffed * entry_hours
-        rate = v.quantize(Decimal(present) * 100 / expected) if expected else Decimal(100)
+        absence_risk_rate = (
+            v.quantize(Decimal(present) * 100 / expected) if expected else Decimal(100)
+        )
         if not entry_hours:
             absence_risk_state = "no_entries"
-        elif rate < 85:
+        elif absence_risk_rate < 85:
             absence_risk_state = "high_absence"
             at_risk.append(str(row["line"]))
-        elif rate < 95:
+        elif absence_risk_rate < 95:
             absence_risk_state = "watch"
         else:
             absence_risk_state = "staffed"
@@ -197,7 +199,7 @@ def absence_risk_board(session: Session, *, as_of: date, window_days: int = 30) 
                 "entry_hours": entry_hours,
                 "present_hours": present,
                 "expected_hours": expected,
-                "attendance_rate_pct": str(rate),
+                "attendance_rate_pct": str(absence_risk_rate),
                 "absent_operators": row_int(row, "absent_operators"),
                 "produced": row_int(row, "produced"),
                 "state": absence_risk_state,
