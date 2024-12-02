@@ -119,16 +119,16 @@ def operator_roster(session: Session, line_id: int) -> Payload:
     for row in operator_roster_rows:
         grade = str(row["skill_grade"])
         status = str(row["status"])
-        count = row_int(row, "operators")
+        operator_roster_count = row_int(row, "operators")
         if grade in by_grade and status in by_grade[grade]:
-            by_grade[grade][status] += count
+            by_grade[grade][status] += operator_roster_count
         if status == "active":
-            active += count
-            efficiency_weighted += Decimal(str(row["avg_efficiency_bp"])) * count
+            active += operator_roster_count
+            efficiency_weighted += Decimal(str(row["avg_efficiency_bp"])) * operator_roster_count
         elif status == "absent":
-            absent += count
+            absent += operator_roster_count
         elif status == "left":
-            left += count
+            left += operator_roster_count
     declared = row_int(line, "operators")
     rostered = active + absent
     absenteeism_bp = int(Decimal(absent * 10000) / Decimal(rostered)) if rostered else 0

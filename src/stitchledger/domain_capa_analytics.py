@@ -198,12 +198,12 @@ def buyer_audit_profile(session: Session, buyer_id: int, *, as_of: date) -> Payl
     open_findings = 0
     closed_findings = 0
     for row in findings:
-        count = row_int(row, "n")
-        by_severity[str(row["severity"])] += count
+        buyer_audit_count = row_int(row, "n")
+        by_severity[str(row["severity"])] += buyer_audit_count
         if row["status"] == "closed":
-            closed_findings += count
+            closed_findings += buyer_audit_count
         else:
-            open_findings += count
+            open_findings += buyer_audit_count
     actions = session.fetchall(
         "SELECT c.status, c.due_date, f.severity FROM capa_actions c"
         " JOIN audit_findings f ON f.id = c.finding_id WHERE f.buyer_id = ?",
@@ -227,11 +227,11 @@ def buyer_audit_profile(session: Session, buyer_id: int, *, as_of: date) -> Payl
     closure_rate = str(v.quantize(Decimal(verified) * 100 / len(actions))) if actions else "0.00"
     # Declared deduction score: open criticals hurt most, verified
     # closure earns back, overdue actions compound. Floored at zero.
-    score = Decimal(100)
-    score -= Decimal(by_severity["critical"] * 12 + by_severity["major"] * 5)
-    score -= Decimal(len(overdue_actions) * 4)
-    score += Decimal(verified * 2)
-    score = max(min(score, Decimal(100)), Decimal(0))
+    buyer_audit_score = Decimal(100)
+    buyer_audit_score -= Decimal(by_severity["critical"] * 12 + by_severity["major"] * 5)
+    buyer_audit_score -= Decimal(len(overdue_actions) * 4)
+    buyer_audit_score += Decimal(verified * 2)
+    buyer_audit_score = max(min(buyer_audit_score, Decimal(100)), Decimal(0))
     if any(row["severity"] == "critical" for row in overdue_actions):
         buyer_audit_verdict = "critical_overdue"
     elif overdue_actions:
@@ -253,6 +253,6 @@ def buyer_audit_profile(session: Session, buyer_id: int, *, as_of: date) -> Payl
         "overdue_actions": len(overdue_actions),
         "closure_rate_pct": closure_rate,
         "exposure": str(v.quantize(exposure)),
-        "audit_score": str(v.quantize(score)),
+        "audit_score": str(v.quantize(buyer_audit_score)),
         "verdict": buyer_audit_verdict,
     }

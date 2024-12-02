@@ -55,21 +55,23 @@ def line_balance(
     assigned = allocate_ratio(headcount, weights)
     line_balance_rows: list[Payload] = []
     bottleneck: dict[str, object] | None = None
-    for row, smv, count in zip(operations, smvs, assigned, strict=True):
-        cycle = smv / count if count else Decimal(0)
-        entry = {
+    for row, smv, line_balance_count in zip(operations, smvs, assigned, strict=True):
+        cycle = smv / line_balance_count if line_balance_count else Decimal(0)
+        line_balance_entry = {
             "seq": row["seq"],
             "operation": row["name"],
             "machine": row["machine"],
             "grade": row["grade"],
             "smv_minutes": str(smv),
-            "operators": count,
+            "operators": line_balance_count,
             "cycle_minutes": str(v.quantize(cycle, "0.0001")),
-            "unmanned": count == 0,
+            "unmanned": line_balance_count == 0,
         }
-        line_balance_rows.append(entry)
-        if count and (bottleneck is None or cycle > Decimal(str(bottleneck["_cycle"]))):
-            bottleneck = {**entry, "_cycle": cycle}
+        line_balance_rows.append(line_balance_entry)
+        if line_balance_count and (
+            bottleneck is None or cycle > Decimal(str(bottleneck["_cycle"]))
+        ):
+            bottleneck = {**line_balance_entry, "_cycle": cycle}
     if bottleneck is None:
         raise refused("bad_balance", "no operation received an operator")
     pitch = bottleneck["_cycle"]
