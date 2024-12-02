@@ -86,3 +86,86 @@ def test_noise_exposure_dose_exchange_rate() -> None:
     assert_calc_refusal(
         "noise-exposure-dose", {"levels_dba": "90,90", "hours": "20,20"}, "out_of_range"
     )
+
+
+def test_heat_stress_wbgt_workload_limit() -> None:
+    heat_case = {
+        "natural_wet_bulb_c": "26",
+        "globe_c": "34",
+        "dry_bulb_c": "33",
+        "metabolic_watts": "250",
+    }
+    heat_outcome = run_calc("heat-stress-wbgt", heat_case)
+    assert str(heat_outcome["wbgt_c"]) == "28.40"
+    assert heat_outcome["workload"] == "moderate"
+    assert str(heat_outcome["limit_c"]) == "28.00"
+    assert str(heat_outcome["margin_c"]) == "-0.40"
+    assert heat_outcome["verdict"] == "heat_stress_risk"
+    light_outcome = run_calc("heat-stress-wbgt", {**heat_case, "metabolic_watts": "150"})
+    assert light_outcome["workload"] == "light"
+    assert light_outcome["verdict"] == "heat_within_limit"
+    solar_outcome = run_calc("heat-stress-wbgt", {**heat_case, "solar": "1"})
+    assert str(solar_outcome["wbgt_c"]) == "28.30"
+    assert_calc_refusal("heat-stress-wbgt", {**heat_case, "solar": "2"}, "out_of_range")
+
+
+def test_ergonomic_lift_index_geometry_factors() -> None:
+    lift_case = {
+        "load_kg": "18",
+        "horizontal_cm": "40",
+        "vertical_cm": "60",
+        "travel_cm": "50",
+        "asymmetry_deg": "30",
+        "frequency_multiplier": "0.85",
+        "coupling_multiplier": "0.95",
+    }
+    lift_outcome = run_calc("ergonomic-lift-index", lift_case)
+    assert str(lift_outcome["horizontal_factor"]) == "0.6250"
+    assert str(lift_outcome["vertical_factor"]) == "0.9550"
+    assert str(lift_outcome["distance_factor"]) == "0.9100"
+    assert str(lift_outcome["asymmetry_factor"]) == "0.9040"
+    assert str(lift_outcome["recommended_limit_kg"]) == "9.1193"
+    assert str(lift_outcome["lift_index"]) == "1.9738"
+    assert lift_outcome["verdict"] == "lift_unsafe"
+    light_outcome = run_calc("ergonomic-lift-index", {**lift_case, "load_kg": "8"})
+    assert light_outcome["verdict"] == "lift_acceptable"
+    assert_calc_refusal(
+        "ergonomic-lift-index", {**lift_case, "frequency_multiplier": "1.2"}, "out_of_range"
+    )
+
+
+def test_fire_exit_capacity_width_and_travel() -> None:
+    egress_case = {"occupants": "400", "exit_widths_m": "1.2,1.0,0.9", "travel_distance_m": "38"}
+    egress_outcome = run_calc("fire-exit-capacity", egress_case)
+    assert egress_outcome["exits"] == 3
+    assert str(egress_outcome["required_width_m"]) == "2.0000"
+    assert str(egress_outcome["provided_width_m"]) == "3.1000"
+    assert str(egress_outcome["width_margin_m"]) == "1.1000"
+    assert str(egress_outcome["widest_exit_share_pct"]) == "38.71"
+    assert egress_outcome["verdict"] == "egress_adequate"
+    single_outcome = run_calc("fire-exit-capacity", {**egress_case, "exit_widths_m": "2.5,0.5"})
+    assert single_outcome["verdict"] == "egress_inadequate"
+    far_outcome = run_calc("fire-exit-capacity", {**egress_case, "travel_distance_m": "60"})
+    assert far_outcome["verdict"] == "egress_inadequate"
+
+
+def test_chemical_storage_risk_bund_sizing() -> None:
+    storage_case = {
+        "quantities_kg": "500,200,50",
+        "hazard_weights": "2,5,10",
+        "largest_container_litres": "205",
+        "bund_capacity_litres": "200",
+    }
+    storage_outcome = run_calc("chemical-storage-risk", storage_case)
+    assert storage_outcome["chemicals"] == 3
+    assert str(storage_outcome["total_quantity_kg"]) == "750.00"
+    assert str(storage_outcome["hazard_weighted_score"]) == "2500.00"
+    assert str(storage_outcome["required_bund_litres"]) == "225.50"
+    assert str(storage_outcome["bund_margin_litres"]) == "-25.50"
+    assert storage_outcome["verdict"] == "bund_undersized"
+    contained_outcome = run_calc(
+        "chemical-storage-risk", {**storage_case, "bund_capacity_litres": "230"}
+    )
+    assert contained_outcome["verdict"] == "storage_contained"
+    mismatch_case = {**storage_case, "hazard_weights": "2,5"}
+    assert_calc_refusal("chemical-storage-risk", mismatch_case, "length_mismatch")
