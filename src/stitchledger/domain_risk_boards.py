@@ -43,7 +43,7 @@ def order_risk_scoreboard(session: Session, *, as_of: date) -> Payload:
     )
     risk_entries: list[Payload] = []
     for order_row in order_rows:
-        quantity = row_int(order_row, "quantity")
+        order_risk_quantity = row_int(order_row, "quantity")
         days_to_ship = row_int(order_row, "days_to_ship")
         produced = row_int(order_row, "produced")
         packed = row_int(order_row, "packed")
@@ -54,9 +54,15 @@ def order_risk_scoreboard(session: Session, *, as_of: date) -> Payload:
             else max(Decimal(0), Decimal(40) * (30 - days_to_ship) / 30)
         )
         unproduced_share = (
-            Decimal(max(quantity - produced, 0)) / quantity if quantity else Decimal(0)
+            Decimal(max(order_risk_quantity - produced, 0)) / order_risk_quantity
+            if order_risk_quantity
+            else Decimal(0)
         )
-        unpacked_share = Decimal(max(quantity - packed, 0)) / quantity if quantity else Decimal(0)
+        unpacked_share = (
+            Decimal(max(order_risk_quantity - packed, 0)) / order_risk_quantity
+            if order_risk_quantity
+            else Decimal(0)
+        )
         score = (
             time_pressure + 30 * unproduced_share + 20 * unpacked_share + 2 * min(overdue_tasks, 5)
         )
@@ -65,7 +71,7 @@ def order_risk_scoreboard(session: Session, *, as_of: date) -> Payload:
             {
                 "po": order_row["po"],
                 "buyer": order_row["buyer"],
-                "quantity": quantity,
+                "quantity": order_risk_quantity,
                 "ship_date": order_row["ship_date"],
                 "days_to_ship": days_to_ship,
                 "produced": produced,
