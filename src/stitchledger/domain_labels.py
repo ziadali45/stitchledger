@@ -28,8 +28,10 @@ def gs1_check_digit(body: str) -> int:
     """GS1 check digit for an 11-digit UPC-A body (weights 3,1,3,1...)."""
     if len(body) != 11 or not body.isdigit():
         raise unusable("bad_upc_body", "UPC body must be exactly 11 digits", field="upc")
-    total = sum(int(digit) * (3 if index % 2 == 0 else 1) for index, digit in enumerate(body))
-    return (10 - total % 10) % 10
+    gs1_check_total = sum(
+        int(digit) * (3 if index % 2 == 0 else 1) for index, digit in enumerate(body)
+    )
+    return (10 - gs1_check_total % 10) % 10
 
 
 def validate_upc(upc: str) -> Payload:
@@ -228,9 +230,14 @@ def label_plan(session: Session, po_id: int, *, pieces_per_carton: int) -> Paylo
     """Labels an order needs by kind against live allocated batches."""
     per_carton = v.positive_int(pieces_per_carton, "pieces_per_carton")
     label_plan_order = get_record(session, entity("purchase-order"), po_id)
-    quantity = row_int(label_plan_order, "quantity")
-    cartons = math.ceil(quantity / per_carton)
-    needed = {"carton": cartons, "piece": quantity, "hangtag": quantity, "poly_bag": quantity}
+    label_plan_quantity = row_int(label_plan_order, "quantity")
+    cartons = math.ceil(label_plan_quantity / per_carton)
+    needed = {
+        "carton": cartons,
+        "piece": label_plan_quantity,
+        "hangtag": label_plan_quantity,
+        "poly_bag": label_plan_quantity,
+    }
     label_rows = session.fetchall(
         "SELECT kind, SUM(label_count) AS allocated FROM label_batches"
         " WHERE po_id = ? AND status != 'void' GROUP BY kind",
@@ -249,7 +256,7 @@ def label_plan(session: Session, po_id: int, *, pieces_per_carton: int) -> Paylo
     short = [row["kind"] for row in kinds if row_int(row, "shortfall") > 0]
     return {
         "po_code": label_plan_order["code"],
-        "quantity": quantity,
+        "quantity": label_plan_quantity,
         "cartons": cartons,
         "kinds": kinds,
         "short_kinds": short,

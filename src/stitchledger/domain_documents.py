@@ -26,7 +26,7 @@ def shipment_documents(session: Session, shipment_id: int) -> Payload:
     """Document completeness for one shipment, missing pieces named."""
     shipment = get_record(session, entity("shipment"), shipment_id)
     po_id = row_int(shipment, "po_id")
-    quantity = row_int(shipment, "quantity")
+    shipment_documents_quantity = row_int(shipment, "quantity")
     cartons = session.fetchone(
         "SELECT COUNT(*) AS cartons, COALESCE(SUM(c.quantity), 0) AS pieces,"
         " COALESCE(SUM(CAST(c.gross_weight_kg AS REAL)), 0) AS weight_kg"
@@ -62,7 +62,7 @@ def shipment_documents(session: Session, shipment_id: int) -> Payload:
     lc_claimed = row_int(lc, "claimed") if lc else 0
     tracking = str(shipment["tracking_ref"] or "")
     missing: list[str] = []
-    if linked_pieces < quantity:
+    if linked_pieces < shipment_documents_quantity:
         missing.append("cartons_not_linked")
     if final_result != "accept":
         missing.append("final_inspection_not_accepted")
@@ -75,7 +75,7 @@ def shipment_documents(session: Session, shipment_id: int) -> Payload:
     return {
         "shipment": shipment["code"],
         "po_id": po_id,
-        "quantity": quantity,
+        "quantity": shipment_documents_quantity,
         "linked_cartons": row_int(cartons, "cartons") if cartons else 0,
         "linked_pieces": linked_pieces,
         "linked_weight_kg": str(
@@ -104,19 +104,23 @@ def buyer_concentration(session: Session) -> Payload:
         " WHERE p.status IN ('confirmed', 'in_production')"
         " GROUP BY b.code ORDER BY value_cents DESC, b.code"
     )
-    total = sum(row_int(row, "value_cents") for row in buyer_concentration_rows)
+    buyer_concentration_total = sum(row_int(row, "value_cents") for row in buyer_concentration_rows)
     out: list[Payload] = []
     herfindahl = Decimal(0)
     for row in buyer_concentration_rows:
         value = row_int(row, "value_cents")
-        share = Decimal(value * 100) / Decimal(total) if total else Decimal(0)
-        herfindahl += share * share
+        buyer_concentration_share = (
+            Decimal(value * 100) / Decimal(buyer_concentration_total)
+            if buyer_concentration_total
+            else Decimal(0)
+        )
+        herfindahl += buyer_concentration_share * buyer_concentration_share
         out.append(
             {
                 "buyer": row["buyer"],
                 "orders": row_int(row, "orders"),
                 "value_cents": value,
-                "share_pct": str(v.quantize(share, "0.01")),
+                "share_pct": str(v.quantize(buyer_concentration_share, "0.01")),
             }
         )
     top_share = Decimal(str(out[0]["share_pct"])) if out else Decimal(0)
@@ -128,7 +132,7 @@ def buyer_concentration(session: Session) -> Payload:
         buyer_concentration_verdict = "diversified"
     return {
         "buyers": len(out),
-        "open_value_cents": total,
+        "open_value_cents": buyer_concentration_total,
         "top_buyer": out[0]["buyer"] if out else "",
         "top_share_pct": str(v.quantize(top_share, "0.01")),
         "herfindahl": str(v.quantize(herfindahl, "1")),

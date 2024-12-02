@@ -167,14 +167,14 @@ def cash_forecast(session: Session, *, as_of: date, weeks: int = 8) -> Payload:
     cumulative = 0
     for week in sorted(buckets):
         bucket = buckets[week]
-        total = bucket["invoices_cents"] + bucket["lc_cents"]
-        cumulative += total
+        cash_forecast_total = bucket["invoices_cents"] + bucket["lc_cents"]
+        cumulative += cash_forecast_total
         cash_forecast_rows.append(
             {
                 "week_start": week.isoformat(),
                 "invoices_cents": bucket["invoices_cents"],
                 "lc_cents": bucket["lc_cents"],
-                "total_cents": total,
+                "total_cents": cash_forecast_total,
                 "cumulative_cents": cumulative,
                 "items": bucket["items"],
             }

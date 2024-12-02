@@ -100,19 +100,21 @@ def create_payout(session: Session, raw: dict[str, object], *, actor: str = "") 
         if row_int(totals, "produced") == 0:
             raise refused("no_production", "line produced nothing in this period")
         weight = sum(row_int(op, "efficiency_bp") for op in operators)
-        share = (
+        create_payout_share = (
             row_int(totals, "produced") * row_int(operator, "efficiency_bp") // weight
             if weight
             else 0
         )
-        amount, reason = _payout_amount(scheme, operator, share, Decimal(str(totals["dhu"])))
+        amount, reason = _payout_amount(
+            scheme, operator, create_payout_share, Decimal(str(totals["dhu"]))
+        )
         record = create_record(
             session,
             entity("incentive-payout"),
             {
                 **raw,
                 "period": period,
-                "pieces": share,
+                "pieces": create_payout_share,
                 "efficiency_bp": row_int(operator, "efficiency_bp"),
                 "amount_cents": amount,
                 "reason": reason,
@@ -167,7 +169,7 @@ def calculate_payouts(
                     "reason": record["reason"],
                 }
             )
-    total = sum(row_int(row, "amount_cents") for row in created)
+    calculate_payouts_total = sum(row_int(row, "amount_cents") for row in created)
     return {
         "scheme_code": scheme["code"],
         "line_code": line_row["code"],
@@ -175,8 +177,8 @@ def calculate_payouts(
         "created": created,
         "created_count": len(created),
         "skipped_existing": skipped,
-        "total_cents": total,
-        "total_usd": v.format_money(total),
+        "total_cents": calculate_payouts_total,
+        "total_usd": v.format_money(calculate_payouts_total),
         "verdict": "calculated" if created else "nothing_new",
     }
 
@@ -234,12 +236,12 @@ def payout_summary(session: Session, *, period: str) -> Payload:
         }
         for row in payout_rows
     ]
-    total = sum(row_int(row, "amount_cents") for row in summary)
+    payout_summary_total = sum(row_int(row, "amount_cents") for row in summary)
     return {
         "period": period,
         "rows": summary,
-        "total_cents": total,
-        "total_usd": v.format_money(total),
+        "total_cents": payout_summary_total,
+        "total_usd": v.format_money(payout_summary_total),
         "verdict": "summarised" if summary else "empty",
     }
 
@@ -263,28 +265,30 @@ def scheme_simulation(
     )
     scheme_simulation_rows: list[Payload] = []
     for operator in operators:
-        share = (
+        scheme_simulation_share = (
             row_int(totals, "produced") * row_int(operator, "efficiency_bp") // weight
             if weight
             else 0
         )
-        amount, reason = _payout_amount(simulated, operator, share, Decimal(str(totals["dhu"])))
+        amount, reason = _payout_amount(
+            simulated, operator, scheme_simulation_share, Decimal(str(totals["dhu"]))
+        )
         scheme_simulation_rows.append(
             {
                 "operator_code": operator["operator_code"],
-                "pieces": share,
+                "pieces": scheme_simulation_share,
                 "amount_cents": amount,
                 "reason": reason,
             }
         )
-    total = sum(row_int(row, "amount_cents") for row in scheme_simulation_rows)
+    scheme_simulation_total = sum(row_int(row, "amount_cents") for row in scheme_simulation_rows)
     return {
         "scheme_code": scheme["code"],
         "period": period,
         "rate_multiplier_bp": multiplier,
         "simulated_rate_cents": simulated["rate_cents_per_piece"],
         "rows": scheme_simulation_rows,
-        "total_cents": total,
-        "total_usd": v.format_money(total),
+        "total_cents": scheme_simulation_total,
+        "total_usd": v.format_money(scheme_simulation_total),
         "verdict": "simulated",
     }
