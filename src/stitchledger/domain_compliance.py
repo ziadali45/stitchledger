@@ -86,24 +86,26 @@ def composition_label(
     fibres: list[tuple[str, Decimal]] = []
     seen: set[str] = set()
     for part in components.split(","):
-        name, _, share = part.partition(":")
+        name, _, composition_label_share = part.partition(":")
         name = name.strip().lower()
         if not name or name in seen:
             problems.append(f"duplicate or blank fibre in {part!r}")
             continue
         seen.add(name)
         try:
-            value = v.parse_decimal(share.strip(), "share")
+            value = v.parse_decimal(composition_label_share.strip(), "share")
         except StitchError:
             problems.append(f"share for {name} is not a number")
             continue
         if value <= 0 or value > 100:
             problems.append(f"share for {name} must be positive and at most 100")
         fibres.append((name, value))
-    total = sum((share for _, share in fibres), Decimal(0))
-    if abs(total - Decimal(100)) > Decimal("0.5"):
-        problems.append(f"shares sum to {total}, not 100")
-    shares = [share for _, share in fibres]
+    composition_label_total = sum(
+        (composition_label_share for _, composition_label_share in fibres), Decimal(0)
+    )
+    if abs(composition_label_total - Decimal(100)) > Decimal("0.5"):
+        problems.append(f"shares sum to {composition_label_total}, not 100")
+    shares = [composition_label_share for _, composition_label_share in fibres]
     if shares != sorted(shares, reverse=True):
         problems.append("fibres must list in descending share order")
     origin = origin.strip()
@@ -113,13 +115,15 @@ def composition_label(
     unknown = [symbol for symbol in care_symbols if symbol not in CARE_SYMBOLS]
     if unknown:
         problems.append(f"unknown care symbols: {', '.join(unknown)}")
-    label = ", ".join(f"{share}% {name}" for name, share in fibres)
+    label = ", ".join(
+        f"{composition_label_share}% {name}" for name, composition_label_share in fibres
+    )
     return {
         "style": style["code"],
         "label": label,
         "origin": origin,
         "care": care_symbols,
-        "total_pct": str(total),
+        "total_pct": str(composition_label_total),
         "problems": problems,
         "verdict": "printable" if not problems else "fix_label",
     }
