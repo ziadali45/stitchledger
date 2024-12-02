@@ -66,11 +66,11 @@ def _payout_amount(
         return 0, "below_efficiency_threshold"
     if dhu > row_decimal(scheme, "dhu_limit"):
         return 0, "quality_gate_failed"
-    amount = share_pieces * row_int(scheme, "rate_cents_per_piece")
+    payout_amount_value = share_pieces * row_int(scheme, "rate_cents_per_piece")
     cap = row_int(scheme, "cap_cents_per_operator")
-    if cap and amount > cap:
+    if cap and payout_amount_value > cap:
         return cap, "capped"
-    return amount, "earned"
+    return payout_amount_value, "earned"
 
 
 def create_payout(session: Session, raw: dict[str, object], *, actor: str = "") -> Payload:
@@ -105,7 +105,7 @@ def create_payout(session: Session, raw: dict[str, object], *, actor: str = "") 
             if weight
             else 0
         )
-        amount, reason = _payout_amount(
+        create_payout_amount, reason = _payout_amount(
             scheme, operator, create_payout_share, Decimal(str(totals["dhu"]))
         )
         record = create_record(
@@ -116,7 +116,7 @@ def create_payout(session: Session, raw: dict[str, object], *, actor: str = "") 
                 "period": period,
                 "pieces": create_payout_share,
                 "efficiency_bp": row_int(operator, "efficiency_bp"),
-                "amount_cents": amount,
+                "amount_cents": create_payout_amount,
                 "reason": reason,
             },
             internal=True,
@@ -125,7 +125,7 @@ def create_payout(session: Session, raw: dict[str, object], *, actor: str = "") 
         record["scheme_code"] = scheme["code"]
         record["line_produced"] = totals["produced"]
         record["line_dhu"] = v.quantize(Decimal(str(totals["dhu"])), "0.01")
-        record["amount_usd"] = v.format_money(amount)
+        record["amount_usd"] = v.format_money(create_payout_amount)
         return record
 
 
@@ -270,14 +270,14 @@ def scheme_simulation(
             if weight
             else 0
         )
-        amount, reason = _payout_amount(
+        scheme_simulation_amount, reason = _payout_amount(
             simulated, operator, scheme_simulation_share, Decimal(str(totals["dhu"]))
         )
         scheme_simulation_rows.append(
             {
                 "operator_code": operator["operator_code"],
                 "pieces": scheme_simulation_share,
-                "amount_cents": amount,
+                "amount_cents": scheme_simulation_amount,
                 "reason": reason,
             }
         )

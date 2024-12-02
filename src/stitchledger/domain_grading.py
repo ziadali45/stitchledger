@@ -95,7 +95,7 @@ def allocate_ratio(total: int, ratios: list[int]) -> list[int]:
         raise unusable("bad_ratio", "ratios must be non-negative with a positive sum")
     weight = sum(ratios)
     exact = [Decimal(total * ratio) / Decimal(weight) for ratio in ratios]
-    allocated = [int(value) for value in exact]
+    allocated = [int(allocate_ratio_value) for allocate_ratio_value in exact]
     remainder = total - sum(allocated)
     order = sorted(range(len(ratios)), key=lambda i: (-(exact[i] - allocated[i]), i))
     for index in order[:remainder]:

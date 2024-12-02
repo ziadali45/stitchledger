@@ -76,15 +76,15 @@ def skill_matrix(session: Session) -> Payload:
     matrix: list[Payload] = []
     single_cover: list[Payload] = []
     for row in skill_matrix_rows:
-        entry = {
+        skill_matrix_entry = {
             "line_code": row["line_code"],
             "skill_grade": row["skill_grade"],
             "operators": row_int(row, "operators"),
             "avg_efficiency_bp": int(Decimal(str(row["avg_efficiency_bp"] or 0))),
             "single_cover": row_int(row, "operators") == 1,
         }
-        matrix.append(entry)
-        if entry["single_cover"]:
+        matrix.append(skill_matrix_entry)
+        if skill_matrix_entry["single_cover"]:
             single_cover.append({"line_code": row["line_code"], "skill_grade": row["skill_grade"]})
     return {
         "rows": matrix,

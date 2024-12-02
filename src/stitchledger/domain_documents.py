@@ -108,9 +108,9 @@ def buyer_concentration(session: Session) -> Payload:
     out: list[Payload] = []
     herfindahl = Decimal(0)
     for row in buyer_concentration_rows:
-        value = row_int(row, "value_cents")
+        buyer_concentration_value = row_int(row, "value_cents")
         buyer_concentration_share = (
-            Decimal(value * 100) / Decimal(buyer_concentration_total)
+            Decimal(buyer_concentration_value * 100) / Decimal(buyer_concentration_total)
             if buyer_concentration_total
             else Decimal(0)
         )
@@ -119,7 +119,7 @@ def buyer_concentration(session: Session) -> Payload:
             {
                 "buyer": row["buyer"],
                 "orders": row_int(row, "orders"),
-                "value_cents": value,
+                "value_cents": buyer_concentration_value,
                 "share_pct": str(v.quantize(buyer_concentration_share, "0.01")),
             }
         )

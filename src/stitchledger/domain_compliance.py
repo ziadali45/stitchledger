@@ -42,7 +42,7 @@ def chemical_check(
 ) -> Payload:
     """Judge one lab result against the active restriction on file."""
     substance = v.require_text(substance, "substance", max_len=100)
-    value = v.decimal_range(result, "result", "0", "1000000")
+    chemical_check_value = v.decimal_range(result, "result", "0", "1000000")
     chemical_row = session.fetchone(
         "SELECT code, limit_value, applies_to FROM chemical_restrictions"
         " WHERE substance = ? AND unit = ? AND status = 'active' ORDER BY id DESC",
@@ -51,22 +51,26 @@ def chemical_check(
     if chemical_row is None:
         return {
             "substance": substance,
-            "result": str(value),
+            "result": str(chemical_check_value),
             "unit": unit,
             "restriction": None,
             "verdict": "no_restriction",
         }
-    limit = row_decimal(chemical_row, "limit_value")
+    chemical_check_limit = row_decimal(chemical_row, "limit_value")
     return {
         "substance": substance,
-        "result": str(value),
+        "result": str(chemical_check_value),
         "unit": unit,
         "restriction": chemical_row["code"],
-        "limit": str(limit),
+        "limit": str(chemical_check_limit),
         "applies_to": chemical_row["applies_to"],
-        "margin": str(v.quantize(limit - value, "0.0001")),
-        "utilisation_pct": str(v.quantize(value * 100 / limit, "0.01")) if limit else "0",
-        "verdict": "pass" if value <= limit else "fail",
+        "margin": str(v.quantize(chemical_check_limit - chemical_check_value, "0.0001")),
+        "utilisation_pct": str(
+            v.quantize(chemical_check_value * 100 / chemical_check_limit, "0.01")
+        )
+        if chemical_check_limit
+        else "0",
+        "verdict": "pass" if chemical_check_value <= chemical_check_limit else "fail",
     }
 
 
@@ -93,13 +97,13 @@ def composition_label(
             continue
         seen.add(name)
         try:
-            value = v.parse_decimal(composition_label_share.strip(), "share")
+            composition_label_value = v.parse_decimal(composition_label_share.strip(), "share")
         except StitchError:
             problems.append(f"share for {name} is not a number")
             continue
-        if value <= 0 or value > 100:
+        if composition_label_value <= 0 or composition_label_value > 100:
             problems.append(f"share for {name} must be positive and at most 100")
-        fibres.append((name, value))
+        fibres.append((name, composition_label_value))
     composition_label_total = sum(
         (composition_label_share for _, composition_label_share in fibres), Decimal(0)
     )
