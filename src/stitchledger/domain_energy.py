@@ -34,7 +34,9 @@ def record_reading(session: Session, raw: dict[str, object], *, actor: str) -> P
                 "meter_retired", f"meter {meter['code']} is retired", meter_code=meter["code"]
             )
         reading_date = v.parse_date(raw.get("reading_date"), "reading_date")
-        value = v.decimal_range(raw.get("value"), "value", "0", "100000000", allow_zero=True)
+        record_reading_value = v.decimal_range(
+            raw.get("value"), "value", "0", "100000000", allow_zero=True
+        )
         previous = session.fetchone(
             "SELECT reading_date, value FROM meter_readings"
             " WHERE meter_id = ? AND status = 'recorded'"
@@ -53,14 +55,14 @@ def record_reading(session: Session, raw: dict[str, object], *, actor: str) -> P
                     previous_date=previous["reading_date"],
                 )
             previous_value = Decimal(str(previous["value"]))
-            if value < previous_value:
+            if record_reading_value < previous_value:
                 raise refused(
                     "reading_rollback",
-                    f"meter {meter['code']} read {value} below previous"
+                    f"meter {meter['code']} read {record_reading_value} below previous"
                     f" {previous_value}; replace the meter record instead",
                     previous_value=str(previous_value),
                 )
-            consumption = value - previous_value
+            consumption = record_reading_value - previous_value
             record_reading_verdict = "recorded"
         cost_cents = int(
             (consumption * row_int(meter, "rate_cents_per_unit")).quantize(Decimal("1"))
@@ -68,7 +70,12 @@ def record_reading(session: Session, raw: dict[str, object], *, actor: str) -> P
         created = create_record(
             session,
             entity("meter-reading"),
-            {**raw, "value": str(value), "consumption": str(consumption), "cost_cents": cost_cents},
+            {
+                **raw,
+                "value": str(record_reading_value),
+                "consumption": str(consumption),
+                "cost_cents": cost_cents,
+            },
             internal=True,
         )
     return {

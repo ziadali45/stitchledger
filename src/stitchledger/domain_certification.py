@@ -92,7 +92,7 @@ def certification_board(session: Session, *, as_of: str) -> Payload:
     coverage: dict[str, dict[str, object]] = {}
     for row in certification_rows:
         days_left = (date.fromisoformat(str(row["expiry_date"])) - as_of_date).days
-        entry = {
+        certification_board_entry = {
             "code": row["code"],
             "operator_code": row["operator_code"],
             "skill": row["skill"],
@@ -101,10 +101,10 @@ def certification_board(session: Session, *, as_of: str) -> Payload:
             "days_left": days_left,
         }
         if days_left < 0:
-            expired.append(entry)
+            expired.append(certification_board_entry)
             continue
         if days_left <= EXPIRING_SOON_DAYS:
-            expiring.append(entry)
+            expiring.append(certification_board_entry)
         else:
             current += 1
         skill = coverage.setdefault(

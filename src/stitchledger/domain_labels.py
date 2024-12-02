@@ -91,8 +91,8 @@ def allocate_labels(session: Session, raw: dict[str, object], *, actor: str) -> 
     """Allocate a label serial range, refusing overlap with live batches."""
     prefix = v.require_text(raw.get("prefix"), "prefix", max_len=20).upper()
     start = v.positive_int(raw.get("start_serial"), "start_serial")
-    count = v.positive_int(raw.get("label_count"), "label_count")
-    end = _range_end(start, count)
+    allocate_labels_count = v.positive_int(raw.get("label_count"), "label_count")
+    end = _range_end(start, allocate_labels_count)
     with session.transaction():
         clash = session.fetchone(
             "SELECT code, start_serial, label_count FROM label_batches"
@@ -247,11 +247,11 @@ def label_plan(session: Session, po_id: int, *, pieces_per_carton: int) -> Paylo
     kinds = [
         {
             "kind": kind,
-            "needed": count,
+            "needed": label_plan_count,
             "allocated": allocated.get(kind, 0),
-            "shortfall": max(count - allocated.get(kind, 0), 0),
+            "shortfall": max(label_plan_count - allocated.get(kind, 0), 0),
         }
-        for kind, count in needed.items()
+        for kind, label_plan_count in needed.items()
     ]
     short = [row["kind"] for row in kinds if row_int(row, "shortfall") > 0]
     return {
