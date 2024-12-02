@@ -156,4 +156,160 @@ def noise_exposure_dose(values: Values) -> dict[str, object]:
     }
 
 
+@C("natural_wet_bulb_c globe_c dry_bulb_c metabolic_watts solar:i=0")
+def heat_stress_wbgt(values: Values) -> dict[str, object]:
+    """Wet-bulb globe temperature against a workload heat limit.
+
+    Indoor WBGT weights natural wet bulb at seventy percent; solar
+    load adds globe and dry-bulb terms. Heavier metabolic work
+    lowers the tolerable WBGT, so the same hall can pass for
+    inspection and fail for manual fabric handling.
+    """
+    wet_bulb = d(values, "natural_wet_bulb_c")
+    globe = d(values, "globe_c")
+    dry_bulb = d(values, "dry_bulb_c")
+    metabolic = positive(values, "metabolic_watts")
+    solar = values["solar"]
+    if solar not in (0, 1):
+        raise unusable("out_of_range", "solar must be 0 indoors or 1 outdoors")
+    if solar:
+        wbgt = Decimal("0.7") * wet_bulb + Decimal("0.2") * globe + Decimal("0.1") * dry_bulb
+    else:
+        wbgt = Decimal("0.7") * wet_bulb + Decimal("0.3") * globe
+    if metabolic <= 180:
+        limit = Decimal(30)
+        workload = "light"
+    elif metabolic <= 300:
+        limit = Decimal(28)
+        workload = "moderate"
+    elif metabolic <= 415:
+        limit = Decimal(26)
+        workload = "heavy"
+    else:
+        limit = Decimal(25)
+        workload = "very_heavy"
+    return {
+        "wbgt_c": v.quantize(wbgt),
+        "workload": workload,
+        "limit_c": v.quantize(limit),
+        "margin_c": v.quantize(limit - wbgt),
+        "verdict": "heat_stress_risk" if wbgt > limit else "heat_within_limit",
+    }
+
+
+@C(
+    "load_kg horizontal_cm vertical_cm travel_cm asymmetry_deg "
+    "frequency_multiplier coupling_multiplier"
+)
+def ergonomic_lift_index(values: Values) -> dict[str, object]:
+    """NIOSH lifting index from geometry and declared multipliers.
+
+    Recommended weight limit starts at twenty-three kilograms and
+    falls with horizontal reach, vertical displacement, travel
+    distance and trunk twist. Frequency and coupling multipliers
+    are declared inputs from the assessor's tables, never invented
+    inside the calculator.
+    """
+    load = positive(values, "load_kg")
+    horizontal = positive(values, "horizontal_cm")
+    vertical = d(values, "vertical_cm")
+    travel = positive(values, "travel_cm")
+    asymmetry = d(values, "asymmetry_deg")
+    frequency = positive(values, "frequency_multiplier")
+    coupling = positive(values, "coupling_multiplier")
+    if frequency > 1 or coupling > 1 or asymmetry > 135:
+        raise unusable(
+            "out_of_range", "multipliers cannot exceed one and asymmetry cannot exceed 135"
+        )
+    horizontal_factor = min(Decimal(1), Decimal(25) / horizontal)
+    vertical_factor = max(Decimal(0), 1 - Decimal("0.003") * abs(vertical - 75))
+    distance_factor = min(Decimal(1), Decimal("0.82") + Decimal("4.5") / travel)
+    asymmetry_factor = 1 - Decimal("0.0032") * asymmetry
+    recommended = (
+        Decimal(23)
+        * horizontal_factor
+        * vertical_factor
+        * distance_factor
+        * asymmetry_factor
+        * frequency
+        * coupling
+    )
+    if recommended <= 0:
+        raise unusable("out_of_range", "lift geometry drives recommended limit to zero")
+    lift_index = load / recommended
+    return {
+        "horizontal_factor": v.quantize(horizontal_factor, "0.0001"),
+        "vertical_factor": v.quantize(vertical_factor, "0.0001"),
+        "distance_factor": v.quantize(distance_factor, "0.0001"),
+        "asymmetry_factor": v.quantize(asymmetry_factor, "0.0001"),
+        "recommended_limit_kg": v.quantize(recommended, "0.0001"),
+        "lift_index": v.quantize(lift_index, "0.0001"),
+        "verdict": "lift_unsafe" if lift_index > 1 else "lift_acceptable",
+    }
+
+
+@C("occupants:i exit_widths_m:t travel_distance_m max_travel_m=45 width_mm_per_person=5")
+def fire_exit_capacity(values: Values) -> dict[str, object]:
+    """Exit width capacity and travel distance for an occupied floor.
+
+    Required clear width scales with occupant count at a stated
+    millimetres-per-person rate; a single wide exit still fails the
+    resilience test if it carries most of the width, because fire
+    can block one route. Travel distance is checked separately.
+    """
+    occupants = positive_int(values, "occupants")
+    exit_widths = decimal_list(values, "exit_widths_m")
+    if any(width <= 0 for width in exit_widths):
+        raise unusable("out_of_range", "exit_widths_m entries must be positive")
+    travel = d(values, "travel_distance_m")
+    max_travel = positive(values, "max_travel_m")
+    required_width = Decimal(occupants) * d(values, "width_mm_per_person") / 1000
+    provided_width = sum(exit_widths, Decimal(0))
+    widest_share = max(exit_widths) / provided_width
+    capacity_ok = provided_width >= required_width
+    travel_ok = travel <= max_travel
+    return {
+        "occupants": occupants,
+        "exits": len(exit_widths),
+        "required_width_m": v.quantize(required_width, "0.0001"),
+        "provided_width_m": v.quantize(provided_width, "0.0001"),
+        "width_margin_m": v.quantize(provided_width - required_width, "0.0001"),
+        "widest_exit_share_pct": pct(max(exit_widths), provided_width),
+        "travel_distance_m": v.quantize(travel),
+        "verdict": "egress_adequate"
+        if capacity_ok and travel_ok and widest_share <= Decimal("0.7")
+        else "egress_inadequate",
+    }
+
+
+@C("quantities_kg:t hazard_weights:t largest_container_litres bund_capacity_litres")
+def chemical_storage_risk(values: Values) -> dict[str, object]:
+    """Hazard-weighted chemical inventory against bund containment.
+
+    Inventory risk weights each chemical quantity by its declared
+    hazard weight, while bund capacity must hold one hundred and
+    ten percent of the largest container. Either failure is named:
+    a small bund under a large drum fails however tidy the store.
+    """
+    quantities = decimal_list(values, "quantities_kg")
+    weights = decimal_list(values, "hazard_weights")
+    chemicals = paired_lengths(quantities, weights, "quantities_kg/hazard_weights")
+    if any(weight <= 0 for weight in weights):
+        raise unusable("out_of_range", "hazard_weights entries must be positive")
+    largest_container = positive(values, "largest_container_litres")
+    bund_capacity = d(values, "bund_capacity_litres")
+    risk_score = sum((quantities[slot] * weights[slot] for slot in range(chemicals)), Decimal(0))
+    required_bund = largest_container * Decimal("1.1")
+    bund_ok = bund_capacity >= required_bund
+    return {
+        "chemicals": chemicals,
+        "total_quantity_kg": v.quantize(sum(quantities, Decimal(0))),
+        "hazard_weighted_score": v.quantize(risk_score),
+        "largest_container_litres": v.quantize(largest_container),
+        "required_bund_litres": v.quantize(required_bund),
+        "bund_margin_litres": v.quantize(bund_capacity - required_bund),
+        "verdict": "storage_contained" if bund_ok else "bund_undersized",
+    }
+
+
 COMPLIANCE_MODEL_CALCS: tuple[Calc, ...] = C.calcs
