@@ -79,8 +79,8 @@ def remnant_stock(session: Session, *, colour: str | None = "") -> Payload:
         {"colour": colour, "shade_lot": lot, "pieces": pieces, "metres": str(metres)}
         for (colour, lot), (pieces, metres) in grouped.items()
     ]
-    total = sum((metres for _, metres in grouped.values()), Decimal(0))
-    return {"rows": result, "total_available_m": str(total)}
+    remnant_stock_total = sum((metres for _, metres in grouped.values()), Decimal(0))
+    return {"rows": result, "total_available_m": str(remnant_stock_total)}
 
 
 def shade_risk(session: Session, *, as_of: date, required_m: object = "1236") -> Payload:

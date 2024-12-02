@@ -101,7 +101,7 @@ def trim_cover_days(session: Session, *, as_of: date, daily_pieces: int = 1000) 
     for trim_row in trim_rows:
         on_hand = row_int(trim_row, "on_hand")
         per_piece = Decimal(str(trim_row["per_piece"])) if trim_row["per_piece"] else None
-        cover = (
+        trim_cover_value = (
             Decimal(on_hand) / (per_piece * daily_pieces) if per_piece and per_piece > 0 else None
         )
         trim_entries.append(
@@ -110,11 +110,13 @@ def trim_cover_days(session: Session, *, as_of: date, daily_pieces: int = 1000) 
                 "on_hand": on_hand,
                 "unit": trim_row["unit"],
                 "consumption_per_piece": v.quantize(per_piece, "0.0001") if per_piece else None,
-                "cover_days": v.quantize(cover) if cover is not None else None,
+                "cover_days": v.quantize(trim_cover_value)
+                if trim_cover_value is not None
+                else None,
                 "state": "no_bom_rate"
-                if cover is None
+                if trim_cover_value is None
                 else "cover_low"
-                if cover < 7
+                if trim_cover_value < 7
                 else "cover_ok",
             }
         )

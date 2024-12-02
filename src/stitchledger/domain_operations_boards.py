@@ -65,8 +65,8 @@ def cash_gap_board(session: Session, *, as_of: date, weeks: int = 8) -> Payload:
     gap_weeks = 0
     for slot in range(weeks):
         cumulative += cash_due[slot] - shipping_value[slot]
-        gap = cumulative < 0
-        gap_weeks += 1 if gap else 0
+        cash_gap_value = cumulative < 0
+        gap_weeks += 1 if cash_gap_value else 0
         week_entries.append(
             {
                 "week_start": (as_of + timedelta(days=7 * slot)).isoformat(),
@@ -75,7 +75,7 @@ def cash_gap_board(session: Session, *, as_of: date, weeks: int = 8) -> Payload:
                 "shipping_value_cents": shipping_value[slot],
                 "orders_shipping": shipping_orders[slot],
                 "cumulative_cents": cumulative,
-                "state": "gap" if gap else "funded",
+                "state": "gap" if cash_gap_value else "funded",
             }
         )
     return {
@@ -114,10 +114,10 @@ def supplier_roll_quality(session: Session, *, as_of: date) -> Payload:
         points = row_int(supplier_row, "points")
         rolls = row_int(supplier_row, "rolls")
         rejected = row_int(supplier_row, "rejected")
-        rate = Decimal(points) * 100 / inspected if inspected > 0 else None
+        supplier_roll_rate = Decimal(points) * 100 / inspected if inspected > 0 else None
         supplier_roll_state = (
             "review"
-            if rate is not None and rate > 40
+            if supplier_roll_rate is not None and supplier_roll_rate > 40
             else "watch"
             if rejected and Decimal(rejected) / rolls > Decimal("0.1")
             else "clean"
@@ -129,7 +129,9 @@ def supplier_roll_quality(session: Session, *, as_of: date) -> Payload:
                 "rejected": rejected,
                 "awaiting_inspection": row_int(supplier_row, "awaiting"),
                 "inspected_m": v.quantize(inspected, "0.001"),
-                "points_per_100m": v.quantize(rate) if rate is not None else None,
+                "points_per_100m": v.quantize(supplier_roll_rate)
+                if supplier_roll_rate is not None
+                else None,
                 "rejected_pct": v.percent_text(rejected, rolls),
                 "state": supplier_roll_state,
             }

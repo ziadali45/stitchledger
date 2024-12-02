@@ -93,5 +93,5 @@ def search_records(session: Session, term: str, *, limit: int = 50) -> dict[str,
             match["name"] = row["name"]
         grouped.setdefault(str(row["entity"]), []).append(match)
     groups = [{"entity": name, "matches": grouped[name]} for name in order if name in grouped]
-    total = len(search_records_rows)
-    return {"term": term, "total": total, "groups": groups}
+    search_records_total = len(search_records_rows)
+    return {"term": term, "total": search_records_total, "groups": groups}
