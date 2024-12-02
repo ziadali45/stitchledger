@@ -86,14 +86,14 @@ def xbar_r_limits(values: Values) -> dict[str, object]:
     if constants is None:
         raise unusable("unsupported_subgroup", "subgroup_size must be between 2 and 10")
     a2, d3, d4 = constants
-    margin = a2 * mean_range
+    xbar_r_margin = a2 * mean_range
     return {
         "subgroup_size": size,
         "a2": str(a2),
         "d3": str(d3),
         "d4": str(d4),
-        "xbar_upper_limit": v.quantize(mean + margin),
-        "xbar_lower_limit": v.quantize(mean - margin),
+        "xbar_upper_limit": v.quantize(mean + xbar_r_margin),
+        "xbar_lower_limit": v.quantize(mean - xbar_r_margin),
         "r_upper_limit": v.quantize(d4 * mean_range),
         "r_lower_limit": v.quantize(d3 * mean_range),
         "verdict": "limits_stated",

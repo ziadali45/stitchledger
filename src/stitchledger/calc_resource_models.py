@@ -109,7 +109,7 @@ def boiler_steam_balance(values: Values) -> dict[str, object]:
     hourly_demand = decimal_list(values, "steam_demand_kg_h")
     if len(hourly_demand) > 24:
         raise unusable("out_of_range", "steam_demand_kg_h names at most 24 hourly averages")
-    capacity = positive(values, "boiler_capacity_kg_h")
+    boiler_steam_capacity = positive(values, "boiler_capacity_kg_h")
     blowdown = bp_frac(values, "blowdown_bp")
     reserve = bp_frac(values, "reserve_bp")
     peak_demand = max(hourly_demand)
@@ -122,10 +122,12 @@ def boiler_steam_balance(values: Values) -> dict[str, object]:
         "average_demand_kg_h": v.quantize(average_demand),
         "blowdown_at_peak_kg_h": v.quantize(peak_demand * blowdown),
         "gross_peak_kg_h": v.quantize(gross_peak),
-        "peak_utilisation_pct": pct(gross_peak, capacity),
+        "peak_utilisation_pct": pct(gross_peak, boiler_steam_capacity),
         "required_capacity_kg_h": v.quantize(required_capacity),
-        "headroom_kg_h": v.quantize(capacity - gross_peak),
-        "verdict": "boiler_short" if capacity < required_capacity else "boiler_adequate",
+        "headroom_kg_h": v.quantize(boiler_steam_capacity - gross_peak),
+        "verdict": "boiler_short"
+        if boiler_steam_capacity < required_capacity
+        else "boiler_adequate",
     }
 
 
@@ -204,13 +206,13 @@ def solar_rooftop_yield(values: Values) -> dict[str, object]:
     pays back at different speeds depending on daytime load match.
     Derating covers temperature, soiling and inverter losses once.
     """
-    capacity = positive(values, "capacity_kwp")
+    solar_rooftop_capacity = positive(values, "capacity_kwp")
     sun_hours = positive(values, "sun_hours_per_day")
     if sun_hours > 24:
         raise unusable("out_of_range", "sun_hours_per_day cannot exceed 24")
     derate = bp_frac(values, "derate_bp")
     self_share = bp_frac(values, "self_consumption_bp")
-    daily_kwh = capacity * sun_hours * (1 - derate)
+    daily_kwh = solar_rooftop_capacity * sun_hours * (1 - derate)
     annual_kwh = daily_kwh * 365
     annual_value = annual_kwh * (
         self_share * d(values, "tariff_cents_per_kwh")

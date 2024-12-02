@@ -76,8 +76,8 @@ def metal_detector_sensitivity(values: Values) -> dict[str, object]:
     margins: dict[str, Decimal] = {}
     for channel, detected_name, limit_name in channels:
         detected = positive(values, detected_name)
-        limit = positive(values, limit_name)
-        margins[channel] = limit - detected
+        metal_detector_limit = positive(values, limit_name)
+        margins[channel] = metal_detector_limit - detected
     weakest = min(margins, key=lambda channel: margins[channel])
     return {
         "ferrous_margin_mm": v.quantize(margins["ferrous"], "0.01"),
@@ -110,9 +110,9 @@ def wastewater_discharge_load(values: Values) -> dict[str, object]:
     exceedances: list[str] = []
     for pollutant, concentration_name, limit_name in pollutants:
         concentration = d(values, concentration_name)
-        limit = positive(values, limit_name)
+        wastewater_discharge_limit = positive(values, limit_name)
         loads[pollutant] = flow * concentration / 1000
-        if concentration > limit:
+        if concentration > wastewater_discharge_limit:
             exceedances.append(pollutant)
     return {
         "flow_m3_per_day": v.quantize(flow),
@@ -177,23 +177,23 @@ def heat_stress_wbgt(values: Values) -> dict[str, object]:
     else:
         wbgt = Decimal("0.7") * wet_bulb + Decimal("0.3") * globe
     if metabolic <= 180:
-        limit = Decimal(30)
+        heat_stress_limit = Decimal(30)
         workload = "light"
     elif metabolic <= 300:
-        limit = Decimal(28)
+        heat_stress_limit = Decimal(28)
         workload = "moderate"
     elif metabolic <= 415:
-        limit = Decimal(26)
+        heat_stress_limit = Decimal(26)
         workload = "heavy"
     else:
-        limit = Decimal(25)
+        heat_stress_limit = Decimal(25)
         workload = "very_heavy"
     return {
         "wbgt_c": v.quantize(wbgt),
         "workload": workload,
-        "limit_c": v.quantize(limit),
-        "margin_c": v.quantize(limit - wbgt),
-        "verdict": "heat_stress_risk" if wbgt > limit else "heat_within_limit",
+        "limit_c": v.quantize(heat_stress_limit),
+        "margin_c": v.quantize(heat_stress_limit - wbgt),
+        "verdict": "heat_stress_risk" if wbgt > heat_stress_limit else "heat_within_limit",
     }
 
 

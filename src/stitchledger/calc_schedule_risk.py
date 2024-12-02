@@ -122,18 +122,20 @@ def milestone_risk_score(values: Values) -> dict[str, object]:
         "packing_deduction": v.quantize((1 - packed) * 20),
         "time_deduction": Decimal(10 if days_to_ship <= 7 and open_tasks else 0),
     }
-    score = max(Decimal(100) - sum(components.values(), Decimal(0)), Decimal(0))
-    if score >= 85:
+    milestone_risk_score = max(Decimal(100) - sum(components.values(), Decimal(0)), Decimal(0))
+    if milestone_risk_score >= 85:
         band = "ready"
-    elif score >= 70:
+    elif milestone_risk_score >= 70:
         band = "watch"
-    elif score >= 50:
+    elif milestone_risk_score >= 50:
         band = "at_risk"
     else:
         band = "critical"
     return {
-        "components": {key: str(value) for key, value in components.items()},
-        "score": str(v.quantize(score)),
+        "components": {
+            key: str(milestone_risk_value) for key, milestone_risk_value in components.items()
+        },
+        "score": str(v.quantize(milestone_risk_score)),
         "band": band,
         "verdict": band,
     }

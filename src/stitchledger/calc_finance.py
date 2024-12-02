@@ -132,17 +132,17 @@ def late_penalty(values: Values) -> dict[str, object]:
 @C("amount_cents:i discount_bp:bp days_early:i")
 def invoice_discount(values: Values) -> dict[str, object]:
     """Early-payment discount versus waiting for full terms."""
-    amount = Decimal(i(values, "amount_cents"))
-    discount = amount * bp_frac(values, "discount_bp")
+    invoice_discount_amount = Decimal(i(values, "amount_cents"))
+    discount = invoice_discount_amount * bp_frac(values, "discount_bp")
     days_early = i(values, "days_early")
     annualised = (
-        (discount / (amount - discount) * 365 / days_early * 100)
-        if days_early and amount > discount
+        (discount / (invoice_discount_amount - discount) * 365 / days_early * 100)
+        if days_early and invoice_discount_amount > discount
         else Decimal(0)
     )
     return {
         "discount_cents": ceil(discount),
-        "pay_now_cents": int(amount - ceil(discount)),
+        "pay_now_cents": int(invoice_discount_amount - ceil(discount)),
         "annualised_rate_pct": v.quantize(annualised),
     }
 
@@ -150,22 +150,22 @@ def invoice_discount(values: Values) -> dict[str, object]:
 @C("amount_cents:i charge_bp:bp fixed_fee_cents:i=0")
 def lc_charges(values: Values) -> dict[str, object]:
     """Letter-of-credit bank charges: percentage plus fixed fees."""
-    amount = Decimal(i(values, "amount_cents"))
-    pct_charge = amount * bp_frac(values, "charge_bp")
+    lc_charges_amount = Decimal(i(values, "amount_cents"))
+    pct_charge = lc_charges_amount * bp_frac(values, "charge_bp")
     lc_charges_total = pct_charge + Decimal(i(values, "fixed_fee_cents"))
     return {
         "percentage_charge_cents": ceil(pct_charge),
         "total_charges_cents": ceil(lc_charges_total),
-        "net_received_cents": int(amount - ceil(lc_charges_total)),
+        "net_received_cents": int(lc_charges_amount - ceil(lc_charges_total)),
     }
 
 
 @C("amount_cents:i rate")
 def currency_convert(values: Values) -> dict[str, object]:
     """Convert cents at an exact declared rate, refusing silent rounding loss."""
-    amount = Decimal(i(values, "amount_cents"))
+    currency_convert_amount = Decimal(i(values, "amount_cents"))
     currency_convert_rate = positive(values, "rate")
-    converted = amount * currency_convert_rate
+    converted = currency_convert_amount * currency_convert_rate
     return {
         "converted_cents": ceil(converted),
         "exact_cents": v.quantize(converted, "0.0001"),
@@ -258,16 +258,16 @@ def quote_price(values: Values) -> dict[str, object]:
 @C("amount_cents:i terms_days:i annual_rate_bp:bp")
 def payment_terms_cost(values: Values) -> dict[str, object]:
     """Financing cost of buyer payment terms at an annual rate."""
-    amount = Decimal(i(values, "amount_cents"))
+    payment_terms_amount = Decimal(i(values, "amount_cents"))
     days = i(values, "terms_days")
     rate_bp = Decimal(i(values, "annual_rate_bp"))
-    cost = amount * rate_bp / 10000 * Decimal(days) / Decimal(365)
+    cost = payment_terms_amount * rate_bp / 10000 * Decimal(days) / Decimal(365)
     return {
-        "amount_cents": int(amount),
+        "amount_cents": int(payment_terms_amount),
         "terms_days": days,
         "financing_cost_cents": ceil(cost),
-        "effective_price_cents": int(amount) - ceil(cost),
-        "cost_pct": pct(cost, amount) if amount else Decimal(0),
+        "effective_price_cents": int(payment_terms_amount) - ceil(cost),
+        "cost_pct": pct(cost, payment_terms_amount) if payment_terms_amount else Decimal(0),
     }
 
 

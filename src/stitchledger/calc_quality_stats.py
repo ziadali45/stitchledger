@@ -148,7 +148,7 @@ def defect_severity_score(values: Values) -> dict[str, object]:
     if min(critical, major, minor) < 0:
         raise unusable("out_of_range", "defect counts cannot be negative")
     weighted = Decimal(critical * 10 + major * 3 + minor)
-    score = weighted / inspected * 100
+    defect_severity_score = weighted / inspected * 100
     defect_severity_verdict = (
         "critical_present"
         if critical
@@ -160,7 +160,7 @@ def defect_severity_score(values: Values) -> dict[str, object]:
     )
     return {
         "weighted_defects": int(weighted),
-        "score_per_hundred": v.quantize(score),
+        "score_per_hundred": v.quantize(defect_severity_score),
         "defects_per_hundred": v.quantize(Decimal(critical + major + minor) / inspected * 100),
         "verdict": defect_severity_verdict,
     }

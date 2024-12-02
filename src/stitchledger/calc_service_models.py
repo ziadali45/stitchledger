@@ -28,16 +28,16 @@ def newsvendor_quantity(values: Values) -> dict[str, object]:
     """
     mean = positive(values, "demand_mean")
     std = positive(values, "demand_std")
-    margin = Decimal(positive_int(values, "margin_cents"))
+    newsvendor_quantity_margin = Decimal(positive_int(values, "margin_cents"))
     loss = Decimal(positive_int(values, "markdown_loss_cents"))
-    fractile = margin / (margin + loss)
+    fractile = newsvendor_quantity_margin / (newsvendor_quantity_margin + loss)
     z_score = Decimal(str(NormalDist().inv_cdf(float(fractile))))
     newsvendor_quantity_value = mean + z_score * std
     if newsvendor_quantity_value < 0:
         raise unusable("out_of_range", "critical fractile implies a negative order quantity")
     return {
         "critical_fractile": v.quantize(fractile, "0.0001"),
-        "service_level_pct": pct(margin, margin + loss),
+        "service_level_pct": pct(newsvendor_quantity_margin, newsvendor_quantity_margin + loss),
         "z_score": v.quantize(z_score, "0.0001"),
         "buffer_pieces": v.quantize(z_score * std),
         "order_quantity": v.quantize(newsvendor_quantity_value),

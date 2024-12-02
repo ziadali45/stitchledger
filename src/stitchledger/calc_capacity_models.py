@@ -260,17 +260,17 @@ def replication_payback(values: Values) -> dict[str, object]:
     proposal by the length of the ramp.
     """
     cost = Decimal(positive_int(values, "line_cost_cents"))
-    margin = Decimal(positive_int(values, "daily_margin_cents"))
+    replication_payback_margin = Decimal(positive_int(values, "daily_margin_cents"))
     ramp_days = positive_int(values, "ramp_days")
     ramp_efficiency = bp_frac(values, "ramp_efficiency_bp")
     if not 0 < ramp_efficiency <= 1:
         raise unusable("out_of_range", "ramp_efficiency_bp must be inside 1..10000")
-    ramp_earnings = margin * ramp_efficiency * ramp_days
+    ramp_earnings = replication_payback_margin * ramp_efficiency * ramp_days
     if ramp_earnings >= cost:
-        payback = cost / (margin * ramp_efficiency)
+        payback = cost / (replication_payback_margin * ramp_efficiency)
     else:
-        payback = Decimal(ramp_days) + (cost - ramp_earnings) / margin
-    naive = cost / margin
+        payback = Decimal(ramp_days) + (cost - ramp_earnings) / replication_payback_margin
+    naive = cost / replication_payback_margin
     return {
         "ramp_earnings_cents": ceil(ramp_earnings),
         "payback_days": v.quantize(payback),

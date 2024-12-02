@@ -116,19 +116,20 @@ def first_fit_decreasing(values: Values) -> dict[str, object]:
     split across pallets it cannot physically join.
     """
     cartons = sorted(decimal_list(values, "carton_kg"), reverse=True)
-    capacity = positive(values, "capacity_kg")
+    first_fit_capacity = positive(values, "capacity_kg")
     if any(carton <= 0 for carton in cartons):
         raise unusable("out_of_range", "carton_kg entries must be positive")
-    overweight = [carton for carton in cartons if carton > capacity]
+    overweight = [carton for carton in cartons if carton > first_fit_capacity]
     if overweight:
         raise unusable(
-            "carton_over_capacity", f"{len(overweight)} carton(s) exceed the {capacity} kg capacity"
+            "carton_over_capacity",
+            f"{len(overweight)} carton(s) exceed the {first_fit_capacity} kg capacity",
         )
     pallets: list[Decimal] = []
     counts: list[int] = []
     for carton in cartons:
         for slot, load in enumerate(pallets):
-            if load + carton <= capacity:
+            if load + carton <= first_fit_capacity:
                 pallets[slot] = load + carton
                 counts[slot] += 1
                 break
@@ -141,9 +142,11 @@ def first_fit_decreasing(values: Values) -> dict[str, object]:
         "pallets": len(pallets),
         "pallet_loads_kg": ",".join(str(v.quantize(load)) for load in pallets),
         "cartons_per_pallet": ",".join(str(count) for count in counts),
-        "fill_pct": pct(shipped, capacity * len(pallets)),
+        "fill_pct": pct(shipped, first_fit_capacity * len(pallets)),
         "lightest_pallet_kg": v.quantize(min(pallets)),
-        "verdict": "tight" if shipped >= capacity * len(pallets) * Decimal("0.85") else "loose",
+        "verdict": "tight"
+        if shipped >= first_fit_capacity * len(pallets) * Decimal("0.85")
+        else "loose",
     }
 
 
@@ -159,24 +162,24 @@ def knapsack_carton(values: Values) -> dict[str, object]:
     weights = int_list(values, "weights_g")
     worth = int_list(values, "values_cents")
     items = paired_lengths(weights, worth, "weights_g/values_cents")
-    capacity = positive_int(values, "capacity_g")
-    if capacity > 200_000:
+    knapsack_carton_capacity = positive_int(values, "capacity_g")
+    if knapsack_carton_capacity > 200_000:
         raise unusable("out_of_range", "capacity_g above 200000 is not planned exactly")
     if any(weight <= 0 for weight in weights):
         raise unusable("out_of_range", "weights_g entries must be positive")
-    if items * (capacity + 1) > 2_000_000:
+    if items * (knapsack_carton_capacity + 1) > 2_000_000:
         raise unusable("out_of_range", "exact knapsack table would exceed two million cells")
-    table: list[list[int]] = [[0] * (capacity + 1)]
+    table: list[list[int]] = [[0] * (knapsack_carton_capacity + 1)]
     for item in range(items):
         previous = table[-1]
         knapsack_carton_row = list(previous)
-        for room in range(weights[item], capacity + 1):
+        for room in range(weights[item], knapsack_carton_capacity + 1):
             candidate = previous[room - weights[item]] + worth[item]
             if candidate > knapsack_carton_row[room]:
                 knapsack_carton_row[room] = candidate
         table.append(knapsack_carton_row)
     chosen: list[int] = []
-    room = capacity
+    room = knapsack_carton_capacity
     for item in range(items, 0, -1):
         if table[item][room] != table[item - 1][room]:
             chosen.append(item)
@@ -189,9 +192,9 @@ def knapsack_carton(values: Values) -> dict[str, object]:
         "chosen": ",".join(str(item) for item in chosen),
         "packed_items": len(chosen),
         "packed_weight_g": packed_weight,
-        "spare_g": capacity - packed_weight,
-        "total_value_cents": best[capacity],
-        "fill_pct": pct(Decimal(packed_weight), Decimal(capacity)),
+        "spare_g": knapsack_carton_capacity - packed_weight,
+        "total_value_cents": best[knapsack_carton_capacity],
+        "fill_pct": pct(Decimal(packed_weight), Decimal(knapsack_carton_capacity)),
         "verdict": "full_value" if len(chosen) == items else "subset_chosen",
     }
 
