@@ -8,6 +8,7 @@ from statistics import NormalDist
 
 from stitchledger import validate as v
 from stitchledger.calc_capa import CAPA_CALCS
+from stitchledger.calc_compliance_models import COMPLIANCE_MODEL_CALCS
 from stitchledger.calc_quality_analytics import QUALITY_ANALYTICS_CALCS
 from stitchledger.calc_quality_cost import QUALITY_COST_CALCS
 from stitchledger.calc_quality_stats import QUALITY_STATS_CALCS
@@ -208,4 +209,5 @@ QUALITY_CALCS: tuple[Calc, ...] = (
     + SWITCHING_CALCS
     + CAPA_CALCS
     + QUALITY_ANALYTICS_CALCS
+    + COMPLIANCE_MODEL_CALCS
 )
