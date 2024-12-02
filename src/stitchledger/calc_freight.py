@@ -87,15 +87,15 @@ def container_fill(values: Values) -> dict[str, object]:
     empty space, which is the decision a booking actually makes.
     """
     volume = positive(values, "volume_cbm")
-    capacity = positive(values, "container_cbm")
+    container_fill_capacity = positive(values, "container_cbm")
     flat = Decimal(positive_int(values, "container_rate_cents"))
     per_cbm = Decimal(positive_int(values, "lcl_rate_cents_per_cbm"))
-    containers = ceil(volume / capacity)
+    containers = ceil(volume / container_fill_capacity)
     fcl_cost = flat * containers
     lcl_cost = per_cbm * volume
     return {
         "containers": containers,
-        "fill_pct": pct(volume, capacity * containers),
+        "fill_pct": pct(volume, container_fill_capacity * containers),
         "fcl_cents": ceil(fcl_cost),
         "lcl_cents": ceil(lcl_cost),
         "break_even_cbm": v.quantize(flat / per_cbm, "0.01"),

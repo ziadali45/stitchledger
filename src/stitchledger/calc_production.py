@@ -46,10 +46,10 @@ def line_capacity(values: Values) -> dict[str, object]:
     minutes = positive(values, "shift_minutes")
     smv = positive(values, "smv_minutes")
     efficiency = bp_frac(values, "efficiency_bp")
-    capacity = Decimal(operators) * minutes * efficiency / smv
+    line_capacity_value = Decimal(operators) * minutes * efficiency / smv
     return {
-        "capacity_pieces": floor(capacity),
-        "exact_pieces": v.quantize(capacity),
+        "capacity_pieces": floor(line_capacity_value),
+        "exact_pieces": v.quantize(line_capacity_value),
         "earned_minutes": v.quantize(Decimal(operators) * minutes * efficiency),
     }
 
@@ -160,12 +160,12 @@ def four_point(values: Values) -> dict[str, object]:
     points = Decimal(i(values, "points"))
     length_yd = positive(values, "length_yards")
     width_in = positive(values, "width_inches")
-    score = points * 3600 / (length_yd * width_in)
-    limit = d(values, "limit_points")
+    four_point_score = points * 3600 / (length_yd * width_in)
+    four_point_limit = d(values, "limit_points")
     return {
-        "points_per_100_sq_yd": v.quantize(score),
-        "verdict": "accept" if score <= limit else "reject",
-        "limit_points": limit,
+        "points_per_100_sq_yd": v.quantize(four_point_score),
+        "verdict": "accept" if four_point_score <= four_point_limit else "reject",
+        "limit_points": four_point_limit,
     }
 
 
@@ -255,15 +255,15 @@ def dhu_gate(values: Values) -> dict[str, object]:
     """
     produced = positive_int(values, "produced")
     defects = i(values, "defects")
-    limit = d(values, "dhu_limit")
-    if defects < 0 or limit < 0:
+    dhu_gate_limit = d(values, "dhu_limit")
+    if defects < 0 or dhu_gate_limit < 0:
         raise unusable("out_of_range", "defects and limit cannot be negative")
     dhu = Decimal(defects) * 100 / produced
     return {
         "dhu": v.quantize(dhu, "0.01"),
         "defect_rate_pct": pct(Decimal(defects), Decimal(produced)),
-        "headroom_defects": int(limit * produced / 100) - defects,
-        "verdict": "gate_passed" if dhu <= limit else "gate_failed",
+        "headroom_defects": int(dhu_gate_limit * produced / 100) - defects,
+        "verdict": "gate_passed" if dhu <= dhu_gate_limit else "gate_failed",
     }
 
 

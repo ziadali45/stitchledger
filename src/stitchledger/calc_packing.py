@@ -46,7 +46,7 @@ def ratio_contents(ratio: dict[str, int], pieces_per_carton: int) -> dict[str, i
         size: Decimal(pieces_per_carton * weight) / Decimal(total_ratio)
         for size, weight in ratio.items()
     }
-    contents = {size: int(value) for size, value in exact.items()}
+    contents = {size: int(ratio_contents_value) for size, ratio_contents_value in exact.items()}
     remainder = pieces_per_carton - sum(contents.values())
     order = sorted(exact, key=lambda size: (-(exact[size] - contents[size]), size))
     for size in order[:remainder]:
@@ -130,14 +130,14 @@ def carton_weight_check(values: Values) -> dict[str, object]:
     pieces = positive_int(values, "pieces")
     garment = positive(values, "garment_weight_kg")
     tare = d(values, "carton_tare_kg")
-    limit = positive(values, "max_carton_kg")
+    carton_weight_limit = positive(values, "max_carton_kg")
     gross = Decimal(pieces) * garment + tare
-    max_pieces = int((limit - tare) / garment) if limit > tare else 0
+    max_pieces = int((carton_weight_limit - tare) / garment) if carton_weight_limit > tare else 0
     return {
         "gross_weight_kg": v.quantize(gross, "0.001"),
-        "headroom_kg": v.quantize(limit - gross, "0.001"),
+        "headroom_kg": v.quantize(carton_weight_limit - gross, "0.001"),
         "max_pieces_at_limit": max_pieces,
-        "verdict": "overweight" if gross > limit else "within_limit",
+        "verdict": "overweight" if gross > carton_weight_limit else "within_limit",
     }
 
 

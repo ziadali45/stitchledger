@@ -110,19 +110,19 @@ def audit_score_projection(values: Values) -> dict[str, object]:
     overdue = i(values, "overdue_actions")
     verified = i(values, "verified_actions")
     deduction = critical * 12 + major * 5 + minor + overdue * 4
-    score = max(min(100 - deduction + verified * 2, 100), 0)
-    if score >= 85:
+    audit_score_value = max(min(100 - deduction + verified * 2, 100), 0)
+    if audit_score_value >= 85:
         band = "pass"
-    elif score >= 70:
+    elif audit_score_value >= 70:
         band = "conditional"
     else:
         band = "fail"
     return {
         "deduction_points": deduction,
         "verified_credit": verified * 2,
-        "projected_score": score,
+        "projected_score": audit_score_value,
         "band": band,
-        "points_to_pass": max(85 - score, 0),
+        "points_to_pass": max(85 - audit_score_value, 0),
         "verdict": band,
     }
 

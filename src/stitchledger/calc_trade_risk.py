@@ -73,15 +73,15 @@ def document_discrepancy_cost(values: Values) -> dict[str, object]:
     through the delay and storing the goods while paper is corrected
     is where a discrepancy actually bites.
     """
-    value = positive_int(values, "shipment_value_cents")
+    document_discrepancy_value = positive_int(values, "shipment_value_cents")
     fee = i(values, "discrepancy_fee_cents")
     delay = i(values, "delay_days")
     document_discrepancy_rate = bp_frac(values, "annual_bp")
     storage_per_day = i(values, "storage_cents_per_day")
-    financing = Decimal(value) * document_discrepancy_rate * delay / 365
+    financing = Decimal(document_discrepancy_value) * document_discrepancy_rate * delay / 365
     storage = delay * storage_per_day
     document_discrepancy_total = Decimal(fee) + financing + storage
-    total_pct = pct(document_discrepancy_total, Decimal(value))
+    total_pct = pct(document_discrepancy_total, Decimal(document_discrepancy_value))
     return {
         "discrepancy_fee_cents": fee,
         "financing_cost_cents": v.quantize(financing, "1"),
@@ -177,8 +177,8 @@ def freight_rate_lock(values: Values) -> dict[str, object]:
     expected_cost = cbm * expected_rate
     lock_cost = cbm * locked + fee
     saving = expected_cost - lock_cost
-    margin = expected_rate - locked
-    breakeven = Decimal(fee) / margin if margin > 0 else None
+    freight_rate_margin = expected_rate - locked
+    breakeven = Decimal(fee) / freight_rate_margin if freight_rate_margin > 0 else None
     if saving > 0:
         freight_rate_verdict = "lock_pays"
     elif saving < 0:

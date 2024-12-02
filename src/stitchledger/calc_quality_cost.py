@@ -32,29 +32,35 @@ def audit_score(values: Values) -> dict[str, object]:
     earned = d(values, "points_earned")
     possible = d(values, "points_possible")
     critical = i(values, "critical_findings")
-    score = pct(earned, possible)
+    audit_score_value = pct(earned, possible)
     if critical > 0:
         grade = "fail_critical"
-    elif score >= 90:
+    elif audit_score_value >= 90:
         grade = "excellent"
-    elif score >= 75:
+    elif audit_score_value >= 75:
         grade = "acceptable"
-    elif score >= 60:
+    elif audit_score_value >= 60:
         grade = "improvement_required"
     else:
         grade = "fail"
-    return {"score_pct": score, "grade": grade, "critical_findings": critical}
+    return {"score_pct": audit_score_value, "grade": grade, "critical_findings": critical}
 
 
 @C("expected_rate_pct margin_pct z=1.96", name="sample-size")
 def sample_size_attribute(values: Values) -> dict[str, object]:
     """Sample size to estimate a defect rate within a margin (normal approx)."""
     sample_size_rate = float(d(values, "expected_rate_pct")) / 100
-    margin = float(d(values, "margin_pct")) / 100
+    sample_size_margin = float(d(values, "margin_pct")) / 100
     z = float(d(values, "z"))
-    if not 0 < sample_size_rate < 1 or margin <= 0:
+    if not 0 < sample_size_rate < 1 or sample_size_margin <= 0:
         raise unusable("out_of_range", "expected rate in (0,100) and margin positive")
-    n = z * z * sample_size_rate * (1 - sample_size_rate) / (margin * margin)
+    n = (
+        z
+        * z
+        * sample_size_rate
+        * (1 - sample_size_rate)
+        / (sample_size_margin * sample_size_margin)
+    )
     return {"sample_size": math.ceil(n), "exact": v.quantize(Decimal(str(n)))}
 
 

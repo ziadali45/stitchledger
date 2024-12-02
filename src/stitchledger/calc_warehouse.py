@@ -60,12 +60,12 @@ def serial_capacity(values: Values) -> dict[str, object]:
     daily = positive_int(values, "daily_labels")
     if end < start:
         raise unusable("out_of_range", "end_serial cannot precede start_serial")
-    capacity = end - start + 1
+    serial_capacity_value = end - start + 1
     return {
-        "capacity": capacity,
-        "days_of_supply": capacity // daily,
-        "remainder_labels": capacity % daily,
-        "verdict": "ample" if capacity >= daily * 30 else "register_new_prefix",
+        "capacity": serial_capacity_value,
+        "days_of_supply": serial_capacity_value // daily,
+        "remainder_labels": serial_capacity_value % daily,
+        "verdict": "ample" if serial_capacity_value >= daily * 30 else "register_new_prefix",
     }
 
 
