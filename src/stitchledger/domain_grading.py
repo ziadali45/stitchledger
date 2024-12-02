@@ -160,14 +160,19 @@ def allocate_matrix(
             )
         quantities = allocate_ratio(available, [ratio for _, ratio in pairs])
         created = []
-        for (size, ratio), quantity in zip(pairs, quantities, strict=True):
-            if quantity == 0:
+        for (size, ratio), allocate_matrix_quantity in zip(pairs, quantities, strict=True):
+            if allocate_matrix_quantity == 0:
                 continue
             created.append(
                 create_record(
                     session,
                     entity("po-line"),
-                    {"po_id": po_id, "colour": colour, "size": size, "quantity": quantity},
+                    {
+                        "po_id": po_id,
+                        "colour": colour,
+                        "size": size,
+                        "quantity": allocate_matrix_quantity,
+                    },
                 )
             )
             created[-1]["ratio"] = ratio
