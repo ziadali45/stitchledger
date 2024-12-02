@@ -122,12 +122,12 @@ def carton_volume(values: Values) -> dict[str, object]:
 def container_fill(values: Values) -> dict[str, object]:
     """Containers and fill rate."""
     cbm = d(values, "total_cbm")
-    capacity = positive(values, "container_cbm")
-    containers = ceil(cbm / capacity)
+    container_fill_capacity = positive(values, "container_cbm")
+    containers = ceil(cbm / container_fill_capacity)
     return {
         "containers": int(containers),
-        "fill_pct": pct(cbm, capacity * containers) if containers else Decimal(0),
-        "spare_cbm": v.quantize(capacity * containers - cbm),
+        "fill_pct": pct(cbm, container_fill_capacity * containers) if containers else Decimal(0),
+        "spare_cbm": v.quantize(container_fill_capacity * containers - cbm),
     }
 
 

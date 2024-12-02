@@ -77,11 +77,11 @@ def buyer_credit_limit(values: Values) -> dict[str, object]:
     history_cap = avg_monthly * multiple
     book_cap = open_orders / 2
     base = min(history_cap, book_cap)
-    limit = base * (1 - late_bp)
+    buyer_credit_limit = base * (1 - late_bp)
     return {
         "history_cap_cents": ceil(history_cap),
         "book_cap_cents": ceil(book_cap),
-        "credit_limit_cents": ceil(limit),
+        "credit_limit_cents": ceil(buyer_credit_limit),
         "binding": "payment_history" if history_cap <= book_cap else "order_book",
         "verdict": "limit_set",
     }

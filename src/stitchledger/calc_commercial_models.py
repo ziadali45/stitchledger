@@ -220,13 +220,13 @@ def order_book_cover(values: Values) -> dict[str, object]:
     cannot honour. The band is stated so both risks are visible.
     """
     open_pieces = positive_int(values, "open_order_pieces")
-    capacity = positive_int(values, "monthly_capacity_pieces")
-    cover_months = Decimal(open_pieces) / capacity
+    order_book_capacity = positive_int(values, "monthly_capacity_pieces")
+    cover_months = Decimal(open_pieces) / order_book_capacity
     return {
         "cover_months": v.quantize(cover_months),
         "cover_weeks": v.quantize(cover_months * Decimal("4.345")),
-        "pieces_for_three_months": capacity * 3,
-        "gap_to_three_months": capacity * 3 - open_pieces,
+        "pieces_for_three_months": order_book_capacity * 3,
+        "gap_to_three_months": order_book_capacity * 3 - open_pieces,
         "verdict": "book_thin"
         if cover_months < 2
         else "book_overfull"

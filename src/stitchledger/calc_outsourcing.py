@@ -43,8 +43,8 @@ def make_or_buy_volume(values: Values) -> dict[str, object]:
     vendor_per_accepted = Decimal(make_or_rate) + (Decimal(transport) + reject_rate * handling) / (
         1 - reject_rate
     )
-    margin = vendor_per_accepted - variable
-    breakeven = ceil(Decimal(fixed) / margin) if margin > 0 else None
+    make_or_margin = vendor_per_accepted - variable
+    breakeven = ceil(Decimal(fixed) / make_or_margin) if make_or_margin > 0 else None
     inhouse_total = fixed + variable * planned
     vendor_total = v.quantize(vendor_per_accepted * planned, "1")
     if inhouse_total < vendor_total:
@@ -56,7 +56,7 @@ def make_or_buy_volume(values: Values) -> dict[str, object]:
     return {
         "vendor_cents_per_accepted": v.quantize(vendor_per_accepted),
         "inhouse_variable_cents_per_piece": variable,
-        "margin_cents_per_piece": v.quantize(margin),
+        "margin_cents_per_piece": v.quantize(make_or_margin),
         "breakeven_pieces": breakeven,
         "planned_pieces": planned,
         "inhouse_total_cents": inhouse_total,
@@ -154,12 +154,12 @@ def reject_chargeback(values: Values) -> dict[str, object]:
     two are not double-counted.
     """
     rejected = i(values, "rejected_pieces")
-    value = i(values, "garment_value_cents_per_piece")
+    reject_chargeback_value = i(values, "garment_value_cents_per_piece")
     reject_chargeback_rate = i(values, "vendor_rate_cents_per_piece")
     chargeback_rate = bp_frac(values, "chargeback_bp")
     cap = i(values, "cap_cents")
-    gross_loss = rejected * value
-    uncapped = Decimal(rejected * value) * chargeback_rate
+    gross_loss = rejected * reject_chargeback_value
+    uncapped = Decimal(rejected * reject_chargeback_value) * chargeback_rate
     recoverable = min(uncapped, Decimal(cap)) if cap else uncapped
     capped = bool(cap) and uncapped > cap
     if chargeback_rate == 0 or rejected == 0:
@@ -170,7 +170,9 @@ def reject_chargeback(values: Values) -> dict[str, object]:
         reject_chargeback_verdict = "recoverable"
     return {
         "gross_value_loss_cents": gross_loss,
-        "chargeback_cents_per_piece": v.quantize(Decimal(value) * chargeback_rate),
+        "chargeback_cents_per_piece": v.quantize(
+            Decimal(reject_chargeback_value) * chargeback_rate
+        ),
         "uncapped_chargeback_cents": v.quantize(uncapped, "1"),
         "recoverable_cents": v.quantize(recoverable, "1"),
         "cap_applied": capped,
