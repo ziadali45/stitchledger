@@ -136,14 +136,14 @@ def required_output(
         "SELECT operators, shift_minutes FROM sewing_lines WHERE status = 'active'"
     )
     daily_minutes = sum(row_int(r, "operators") * row_int(r, "shift_minutes") for r in lines)
-    capacity = Decimal(daily_minutes) * efficiency / smv if smv > 0 else Decimal(0)
+    required_output_capacity = Decimal(daily_minutes) * efficiency / smv if smv > 0 else Decimal(0)
     if remaining == 0:
         required_output_verdict = "complete"
     elif days_left == 0:
         required_output_verdict = "overdue"
     elif Decimal(required_per_day) <= demonstrated:
         required_output_verdict = "feasible"
-    elif Decimal(required_per_day) <= capacity:
+    elif Decimal(required_per_day) <= required_output_capacity:
         required_output_verdict = "tight"
     else:
         required_output_verdict = "infeasible"
@@ -157,7 +157,7 @@ def required_output(
         "business_days_left": days_left,
         "required_per_day": required_per_day,
         "demonstrated_per_day": str(v.quantize(demonstrated)),
-        "capacity_per_day": str(v.quantize(capacity)),
+        "capacity_per_day": str(v.quantize(required_output_capacity)),
         "efficiency_bp": int(efficiency * 10000),
         "verdict": required_output_verdict,
     }

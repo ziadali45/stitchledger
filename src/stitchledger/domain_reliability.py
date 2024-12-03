@@ -170,10 +170,10 @@ def replacement_candidates(session: Session, *, as_of: date) -> Payload:
             "downtime_points": v.quantize(downtime_hours),
             "cost_points": v.quantize(Decimal(cost_cents) / 10000),
         }
-        score = sum(components.values(), Decimal(0))
-        if score >= 50:
+        replacement_candidates_score = sum(components.values(), Decimal(0))
+        if replacement_candidates_score >= 50:
             replacement_candidates_state = "replace_soon"
-        elif score >= 30:
+        elif replacement_candidates_score >= 30:
             replacement_candidates_state = "watch"
         else:
             replacement_candidates_state = "keep"
@@ -186,8 +186,11 @@ def replacement_candidates(session: Session, *, as_of: date) -> Payload:
                 "breakdowns": breakdowns,
                 "downtime_hours": str(v.quantize(downtime_hours)),
                 "repair_cost_cents": cost_cents,
-                "components": {key: str(value) for key, value in components.items()},
-                "score": str(v.quantize(score)),
+                "components": {
+                    key: str(replacement_candidates_value)
+                    for key, replacement_candidates_value in components.items()
+                },
+                "score": str(v.quantize(replacement_candidates_score)),
                 "state": replacement_candidates_state,
             }
         )

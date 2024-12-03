@@ -59,8 +59,8 @@ def skill_coverage_board(session: Session, *, as_of: date) -> Payload:
     single_points: list[str] = []
     thin: list[str] = []
     for skill in SKILLS:
-        entry = depth[skill]
-        operators = int(str(entry["operators"]))
+        skill_coverage_entry = depth[skill]
+        operators = int(str(skill_coverage_entry["operators"]))
         if operators <= 1:
             skill_coverage_state = "single_point"
             single_points.append(skill)
@@ -69,7 +69,7 @@ def skill_coverage_board(session: Session, *, as_of: date) -> Payload:
             thin.append(skill)
         else:
             skill_coverage_state = "covered"
-        skill_coverage_rows.append({**entry, "state": skill_coverage_state})
+        skill_coverage_rows.append({**skill_coverage_entry, "state": skill_coverage_state})
     skill_coverage_rows.sort(key=lambda item: (int(str(item["operators"])), str(item["skill"])))
     if single_points:
         skill_coverage_verdict = "single_point_present"

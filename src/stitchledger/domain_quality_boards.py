@@ -38,7 +38,10 @@ def inspector_workload_board(session: Session, *, as_of: date, days: int = 30) -
     open_row = session.fetchone(
         "SELECT COUNT(*) AS open_lots FROM inspections WHERE status = 'open'", ()
     )
-    total_closed = sum(row_int(entry, "closed_lots") for entry in workload_rows)
+    total_closed = sum(
+        row_int(inspector_workload_entry, "closed_lots")
+        for inspector_workload_entry in workload_rows
+    )
     workload_entries: list[Payload] = []
     for workload_row in workload_rows:
         closed_lots = row_int(workload_row, "closed_lots")
@@ -100,7 +103,10 @@ def defect_severity_mix(session: Session, *, as_of: date, days: int = 90) -> Pay
     total_weighted = 0
     for category in sorted(by_category):
         counts = by_category[category]
-        weighted = sum(weights.get(severity, 1) * count for severity, count in counts.items())
+        weighted = sum(
+            weights.get(severity, 1) * defect_severity_count
+            for severity, defect_severity_count in counts.items()
+        )
         total_weighted += weighted
         mix_entries.append(
             {
@@ -162,8 +168,12 @@ def rework_ageing_cost(session: Session, *, as_of: date, cost_cents_per_piece: i
                 "rework_cost_cents": pieces * cost_cents_per_piece,
             }
         )
-    total_pieces = sum(int(str(entry["pieces"])) for entry in ageing_entries)
-    over_month = sum(int(str(entry["pieces_over_month"])) for entry in ageing_entries)
+    total_pieces = sum(
+        int(str(rework_ageing_entry["pieces"])) for rework_ageing_entry in ageing_entries
+    )
+    over_month = sum(
+        int(str(rework_ageing_entry["pieces_over_month"])) for rework_ageing_entry in ageing_entries
+    )
     return {
         "as_of": as_of.isoformat(),
         "defect_codes": len(ageing_entries),
@@ -224,14 +234,16 @@ def final_audit_readiness(session: Session, *, as_of: date) -> Payload:
         )
     urgent = sum(
         1
-        for entry in readiness_entries
-        if entry["state"] in ("rejected_unresolved", "uninspected_urgent")
+        for final_audit_entry in readiness_entries
+        if final_audit_entry["state"] in ("rejected_unresolved", "uninspected_urgent")
     )
     return {
         "as_of": as_of.isoformat(),
         "open_orders": len(readiness_entries),
         "urgent": urgent,
-        "ready": sum(1 for entry in readiness_entries if entry["state"] == "ready"),
+        "ready": sum(
+            1 for final_audit_entry in readiness_entries if final_audit_entry["state"] == "ready"
+        ),
         "rows": readiness_entries,
         "verdict": "audit_not_ready" if urgent else "audit_ready",
     }
