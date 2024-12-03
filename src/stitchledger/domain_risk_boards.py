@@ -63,10 +63,16 @@ def order_risk_scoreboard(session: Session, *, as_of: date) -> Payload:
             if order_risk_quantity
             else Decimal(0)
         )
-        score = (
+        order_risk_score = (
             time_pressure + 30 * unproduced_share + 20 * unpacked_share + 2 * min(overdue_tasks, 5)
         )
-        band = "critical" if score >= 70 else "watch" if score >= 45 else "steady"
+        band = (
+            "critical"
+            if order_risk_score >= 70
+            else "watch"
+            if order_risk_score >= 45
+            else "steady"
+        )
         risk_entries.append(
             {
                 "po": order_row["po"],
@@ -77,12 +83,12 @@ def order_risk_scoreboard(session: Session, *, as_of: date) -> Payload:
                 "produced": produced,
                 "packed": packed,
                 "tna_overdue": overdue_tasks,
-                "risk_score": v.quantize(score),
+                "risk_score": v.quantize(order_risk_score),
                 "band": band,
             }
         )
-    critical = sum(1 for entry in risk_entries if entry["band"] == "critical")
-    watch = sum(1 for entry in risk_entries if entry["band"] == "watch")
+    critical = sum(1 for order_risk_entry in risk_entries if order_risk_entry["band"] == "critical")
+    watch = sum(1 for order_risk_entry in risk_entries if order_risk_entry["band"] == "watch")
     return {
         "as_of": day,
         "open_orders": len(risk_entries),
@@ -157,8 +163,8 @@ def fabric_cover_horizon(session: Session, *, as_of: date) -> Payload:
                 "state": fabric_cover_state,
             }
         )
-    short = sum(1 for entry in cover_entries if entry["state"] == "short")
-    thin = sum(1 for entry in cover_entries if entry["state"] == "thin")
+    short = sum(1 for fabric_cover_entry in cover_entries if fabric_cover_entry["state"] == "short")
+    thin = sum(1 for fabric_cover_entry in cover_entries if fabric_cover_entry["state"] == "thin")
     return {
         "as_of": as_of.isoformat(),
         "fabric_colours": len(cover_entries),
@@ -232,7 +238,9 @@ def line_efficiency_trend(session: Session, *, as_of: date, window_days: int = 1
                 "state": "falling" if falling else "rising" if slope > 0 else "flat",
             }
         )
-    falling_lines = sum(1 for entry in trend_entries if entry["state"] == "falling")
+    falling_lines = sum(
+        1 for line_efficiency_entry in trend_entries if line_efficiency_entry["state"] == "falling"
+    )
     return {
         "as_of": as_of.isoformat(),
         "window_days": window_days,
@@ -272,13 +280,13 @@ def defect_cusum_board(session: Session, *, as_of: date, months: int = 6) -> Pay
     cusum_entries: list[Payload] = []
     for defect_code in sorted(by_code):
         series = by_code[defect_code]
-        counts = [Decimal(count) for _, count in series]
+        counts = [Decimal(defect_cusum_count) for _, defect_cusum_count in series]
         baseline_months = max(1, len(counts) // 2)
         mean_count = sum(counts[:baseline_months], Decimal(0)) / baseline_months
         running = Decimal(0)
         peak = Decimal(0)
-        for count in counts[baseline_months:]:
-            running += count - mean_count
+        for defect_cusum_count in counts[baseline_months:]:
+            running += defect_cusum_count - mean_count
             peak = max(peak, running)
         drifting = len(counts) >= 3 and running > 2 * mean_count and mean_count > 0
         cusum_entries.append(
@@ -294,7 +302,9 @@ def defect_cusum_board(session: Session, *, as_of: date, months: int = 6) -> Pay
                 "state": "drifting" if drifting else "stable",
             }
         )
-    drifting_codes = sum(1 for entry in cusum_entries if entry["state"] == "drifting")
+    drifting_codes = sum(
+        1 for defect_cusum_entry in cusum_entries if defect_cusum_entry["state"] == "drifting"
+    )
     return {
         "as_of": as_of.isoformat(),
         "months": months,

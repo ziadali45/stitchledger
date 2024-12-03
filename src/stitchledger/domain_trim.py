@@ -146,7 +146,12 @@ def order_trim_position(session: Session, po_id: int) -> Payload:
     for item in items:
         stock, queue = _allocate(session, str(item["item_code"]))
         position = next(
-            (index for index, entry in enumerate(queue) if entry.demand.po_id == po_id), None
+            (
+                index
+                for index, order_trim_entry in enumerate(queue)
+                if order_trim_entry.demand.po_id == po_id
+            ),
+            None,
         )
         mine = queue[position] if position is not None else None
         shortfall = mine.shortfall if mine else 0
@@ -186,7 +191,7 @@ def trim_reorder(session: Session) -> Payload:
     for item in items:
         code = str(item["item_code"])
         stock, queue = _allocate(session, code)
-        total_required = sum(entry.demand.required for entry in queue)
+        total_required = sum(trim_reorder_entry.demand.required for trim_reorder_entry in queue)
         suggested = max(total_required - stock, 0)
         if suggested == 0 or not queue:
             continue
@@ -202,7 +207,9 @@ def trim_reorder(session: Session) -> Payload:
                 "suggested_order_qty": suggested,
                 "unit_cost_cents": unit_cost,
                 "estimated_cost_cents": estimated,
-                "orders_affected": sum(1 for entry in queue if entry.shortfall > 0),
+                "orders_affected": sum(
+                    1 for trim_reorder_entry in queue if trim_reorder_entry.shortfall > 0
+                ),
             }
         )
     return {

@@ -23,8 +23,8 @@ def return_remnant(
     exhausted) and cannot exceed the issued metres for the roll, so
     phantom fabric cannot enter stock through the remnant door.
     """
-    amount = v.decimal_range(metres, "metres", "0", "100000")
-    if amount <= 0:
+    remnant_amount = v.decimal_range(metres, "metres", "0", "100000")
+    if remnant_amount <= 0:
         raise refused("bad_remnant", "remnant metres must be positive")
     with session.transaction():
         roll = get_record(session, entity("fabric-roll"), roll_key)
@@ -42,10 +42,11 @@ def return_remnant(
             (row_int(roll, "id"),),
         )
         returned = sum((row_decimal(r, "metres") for r in existing), Decimal(0))
-        if returned + amount > issued:
+        if returned + remnant_amount > issued:
             raise refused(
                 "remnant_exceeds_issued",
-                f"remnants {returned + amount} m exceed issued {issued} m for roll {roll['code']}",
+                f"remnants {returned + remnant_amount} m exceed issued {issued} m "
+                f"for roll {roll['code']}",
                 issued_m=str(issued),
                 already_returned_m=str(returned),
             )
@@ -55,7 +56,7 @@ def return_remnant(
             {
                 "code": code,
                 "roll_id": row_int(roll, "id"),
-                "metres": str(amount),
+                "metres": str(remnant_amount),
                 "colour": roll["colour"],
                 "shade_lot": roll["shade_lot"],
             },

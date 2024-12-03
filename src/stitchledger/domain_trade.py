@@ -46,24 +46,24 @@ def create_lc_milestone(session: Session, raw: dict[str, object], *, actor: str)
                 f"milestone shares would total {allocated_bp + pct_bp} bp, over 10000",
                 allocated_bp=allocated_bp,
             )
-        value = po_value_cents(create_lc_order)
+        create_lc_value = po_value_cents(create_lc_order)
         allocated_cents = sum(row_int(row, "amount_cents") for row in existing)
         if allocated_bp + pct_bp == 10000:
             # Final milestone absorbs rounding: schedule sums to order value.
-            amount = value - allocated_cents
+            create_lc_amount = create_lc_value - allocated_cents
         else:
-            amount = int(
-                (Decimal(value) * Decimal(pct_bp) / Decimal(10000)).to_integral_value(
+            create_lc_amount = int(
+                (Decimal(create_lc_value) * Decimal(pct_bp) / Decimal(10000)).to_integral_value(
                     rounding=ROUND_HALF_EVEN
                 )
             )
         record = create_record(
             session,
             entity("lc-milestone"),
-            {**raw, "po_id": po_id, "pct_bp": pct_bp, "amount_cents": amount},
+            {**raw, "po_id": po_id, "pct_bp": pct_bp, "amount_cents": create_lc_amount},
             internal=True,
         )
-        record["po_value_cents"] = value
+        record["po_value_cents"] = create_lc_value
         record["allocated_bp"] = allocated_bp + pct_bp
         return record
 
@@ -72,7 +72,7 @@ def lc_schedule(session: Session, po_id: int, *, as_of: date) -> Payload:
     """Milestone schedule with due/overdue derivation as of a date."""
     lc_schedule_order = get_record(session, entity("purchase-order"), po_id)
     lc_schedule_rows = _milestone_rows(session, po_id)
-    value = po_value_cents(lc_schedule_order)
+    lc_schedule_value = po_value_cents(lc_schedule_order)
     scheduled = sum(row_int(row, "amount_cents") for row in lc_schedule_rows)
     paid = sum(row_int(row, "amount_cents") for row in lc_schedule_rows if row["status"] == "paid")
     claimed = sum(
@@ -86,9 +86,9 @@ def lc_schedule(session: Session, po_id: int, *, as_of: date) -> Payload:
     ]
     return {
         "po": lc_schedule_order["code"],
-        "po_value_cents": value,
+        "po_value_cents": lc_schedule_value,
         "scheduled_cents": scheduled,
-        "unscheduled_cents": value - scheduled,
+        "unscheduled_cents": lc_schedule_value - scheduled,
         "allocated_bp": sum(row_int(row, "pct_bp") for row in lc_schedule_rows),
         "claimed_cents": claimed,
         "paid_cents": paid,
@@ -134,14 +134,14 @@ def cost_variance(session: Session, po_id: int) -> Payload:
     cost_variance_quantity = row_int(cost_variance_order, "quantity")
     target_per_garment = row_int(style, "target_cost_cents")
     target_total = target_per_garment * cost_variance_quantity
-    value = po_value_cents(cost_variance_order)
+    cost_variance_value = po_value_cents(cost_variance_order)
     per_garment = (
         Decimal(actual) / Decimal(cost_variance_quantity) if cost_variance_quantity else Decimal(0)
     )
     return {
         "po": cost_variance_order["code"],
         "quantity": cost_variance_quantity,
-        "po_value_cents": value,
+        "po_value_cents": cost_variance_value,
         "target_cost_cents_per_garment": target_per_garment,
         "target_total_cents": target_total,
         "actual_total_cents": actual,
@@ -152,9 +152,13 @@ def cost_variance(session: Session, po_id: int) -> Payload:
         )
         if target_total
         else "0",
-        "margin_cents": value - actual,
-        "margin_pct": str(v.quantize(Decimal(value - actual) * 100 / Decimal(value), "0.01"))
-        if value
+        "margin_cents": cost_variance_value - actual,
+        "margin_pct": str(
+            v.quantize(
+                Decimal(cost_variance_value - actual) * 100 / Decimal(cost_variance_value), "0.01"
+            )
+        )
+        if cost_variance_value
         else "0",
         "rows": cost_variance_rows,
         "verdict": "over_target" if target_total and actual > target_total else "within_target",

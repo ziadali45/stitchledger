@@ -62,9 +62,9 @@ def inventory_value(session: Session) -> Payload:
             unpriced_metres += metres
             unpriced_codes.add(str(roll["fabric_code"]))
         else:
-            value = _metres_value(metres, price)
-            bucket.value_cents += value
-            fabric_value += value
+            inventory_value_value = _metres_value(metres, price)
+            bucket.value_cents += inventory_value_value
+            fabric_value += inventory_value_value
     trim_row = session.fetchone(
         "SELECT COALESCE(SUM(quantity * unit_cost_cents), 0) AS value,"
         " COALESCE(SUM(quantity), 0) AS pieces FROM trim_stock"
