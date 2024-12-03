@@ -69,7 +69,9 @@ def shade_lot_fragmentation(session: Session, *, as_of: date) -> Payload:
                 "state": "fragmented" if bucket["small"] >= 3 else "consolidated",
             }
         )
-    fragmented = sum(1 for entry in fragmentation_entries if entry["state"] == "fragmented")
+    fragmented = sum(
+        1 for shade_lot_entry in fragmentation_entries if shade_lot_entry["state"] == "fragmented"
+    )
     return {
         "as_of": as_of.isoformat(),
         "fabric_colours": len(fragmentation_entries),
@@ -120,7 +122,7 @@ def trim_cover_days(session: Session, *, as_of: date, daily_pieces: int = 1000) 
                 else "cover_ok",
             }
         )
-    low = sum(1 for entry in trim_entries if entry["state"] == "cover_low")
+    low = sum(1 for trim_cover_entry in trim_entries if trim_cover_entry["state"] == "cover_low")
     return {
         "as_of": as_of.isoformat(),
         "daily_pieces": daily_pieces,
@@ -160,7 +162,9 @@ def bundle_ageing_board(session: Session, *, as_of: date) -> Payload:
                 "state": "aged_present" if aged else "moving",
             }
         )
-    aged_total = sum(int(str(entry["aged_pieces"])) for entry in bundle_entries)
+    aged_total = sum(
+        int(str(bundle_ageing_entry["aged_pieces"])) for bundle_ageing_entry in bundle_entries
+    )
     return {
         "as_of": as_of.isoformat(),
         "stages": len(bundle_entries),
@@ -198,7 +202,9 @@ def sample_ageing_board(session: Session, *, as_of: date) -> Payload:
                 "state": "overdue_present" if overdue else "within_due",
             }
         )
-    overdue_total = sum(int(str(entry["overdue"])) for entry in sample_entries)
+    overdue_total = sum(
+        int(str(sample_ageing_entry["overdue"])) for sample_ageing_entry in sample_entries
+    )
     return {
         "as_of": as_of.isoformat(),
         "sample_kinds": len(sample_entries),

@@ -50,13 +50,18 @@ def fabric_ageing(session: Session, *, as_of: date) -> Payload:
     oldest: list[Payload] = []
     for row in fabric_ageing_rows:
         age = max((as_of - v.parse_date(row["received_date"], "received_date")).days, 0)
-        name = next((label for limit, label in AGE_BUCKETS if age <= limit), "over_180_days")
+        name = next(
+            (label for fabric_ageing_limit, label in AGE_BUCKETS if age <= fabric_ageing_limit),
+            "over_180_days",
+        )
         metres = row_decimal(row, "length_m")
-        value = int((metres * prices.get(str(row["fabric_code"]), 0)).quantize(Decimal("1")))
+        fabric_ageing_value = int(
+            (metres * prices.get(str(row["fabric_code"]), 0)).quantize(Decimal("1"))
+        )
         bucket = buckets[name]
         bucket["rolls"] = row_int(bucket, "rolls") + 1
         bucket["metres"] = Decimal(str(bucket["metres"])) + metres
-        bucket["value_cents"] = row_int(bucket, "value_cents") + value
+        bucket["value_cents"] = row_int(bucket, "value_cents") + fabric_ageing_value
         if age > 180 and len(oldest) < 10:
             oldest.append(
                 {
@@ -65,7 +70,7 @@ def fabric_ageing(session: Session, *, as_of: date) -> Payload:
                     "colour": row["colour"],
                     "age_days": age,
                     "metres": str(metres),
-                    "value_cents": value,
+                    "value_cents": fabric_ageing_value,
                 }
             )
     total_value = sum(row_int(bucket, "value_cents") for bucket in buckets.values())

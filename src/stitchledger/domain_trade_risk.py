@@ -65,7 +65,7 @@ def lc_exposure_board(session: Session, *, as_of: date, horizon_days: int = 30) 
     )
     lc_exposure_entries: list[Payload] = []
     for row in lc_exposure_rows:
-        value = row_int(row, "po_value_cents")
+        lc_exposure_value = row_int(row, "po_value_cents")
         scheduled = row_int(row, "scheduled_cents")
         allocated = row_int(row, "allocated_bp")
         ship_date = v.parse_date(row["ship_date"], "ship_date")
@@ -85,12 +85,12 @@ def lc_exposure_board(session: Session, *, as_of: date, horizon_days: int = 30) 
                 "buyer": row["buyer"],
                 "ship_date": row["ship_date"],
                 "po_status": row["po_status"],
-                "po_value_cents": value,
+                "po_value_cents": lc_exposure_value,
                 "milestones": row_int(row, "milestones"),
                 "allocated_bp": allocated,
                 "scheduled_cents": scheduled,
-                "unscheduled_cents": value - scheduled,
-                "coverage_pct": v.percent_text(scheduled, value),
+                "unscheduled_cents": lc_exposure_value - scheduled,
+                "coverage_pct": v.percent_text(scheduled, lc_exposure_value),
                 "claimed_cents": row_int(row, "claimed_cents"),
                 "paid_cents": row_int(row, "paid_cents"),
                 "overdue_cents": row_int(row, "overdue_cents"),
