@@ -54,12 +54,12 @@ def wip_value(session: Session, po_id: int) -> Payload:
             rework_pieces += pieces
         if row["status"] == "short":
             short_pieces += pieces
-        entry = by_stage.setdefault(stage, {"bundles": 0, "pieces": 0, "value_cents": 0})
-        value = Decimal(pieces * unit_price) * STAGE_FACTORS.get(stage, Decimal(0))
-        total_value += value
-        entry["bundles"] += row_int(row, "bundles")
-        entry["pieces"] += pieces
-        entry["value_cents"] += int(value)
+        wip_value_entry = by_stage.setdefault(stage, {"bundles": 0, "pieces": 0, "value_cents": 0})
+        wip_value_value = Decimal(pieces * unit_price) * STAGE_FACTORS.get(stage, Decimal(0))
+        total_value += wip_value_value
+        wip_value_entry["bundles"] += row_int(row, "bundles")
+        wip_value_entry["pieces"] += pieces
+        wip_value_entry["value_cents"] += int(wip_value_value)
     order_value = wip_value_quantity * unit_price
     return {
         "purchase_order": wip_value_order["code"],

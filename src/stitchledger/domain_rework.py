@@ -46,7 +46,10 @@ def rework_summary(session: Session, *, as_of: date) -> Payload:
     for row in open_rows:
         opened = v.parse_date(row["opened_date"], "opened_date")
         age = max((as_of - opened).days, 0)
-        name = next((label for limit, label in AGE_BUCKETS if age <= limit), "over_30_days")
+        name = next(
+            (label for rework_summary_limit, label in AGE_BUCKETS if age <= rework_summary_limit),
+            "over_30_days",
+        )
         buckets[name]["orders"] += 1
         buckets[name]["pieces"] += row_int(row, "quantity")
         if age > 14:
@@ -164,10 +167,10 @@ def defect_profile(session: Session, po_id: int) -> Payload:
         "by_category": [
             {
                 "category": name,
-                "defects": count,
-                "share_pct": v.percent_text(count, defect_profile_total),
+                "defects": defect_profile_count,
+                "share_pct": v.percent_text(defect_profile_count, defect_profile_total),
             }
-            for name, count in sorted(by_category.items(), key=lambda item: -item[1])
+            for name, defect_profile_count in sorted(by_category.items(), key=lambda item: -item[1])
         ],
         "by_category_severity": [
             {

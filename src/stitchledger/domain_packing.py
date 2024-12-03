@@ -120,7 +120,7 @@ def carton_weight_plan(
     """Declared carton weights audited against garment-weight estimates."""
     garment = v.decimal_range(garment_weight_kg, "garment_weight_kg", "0.001", "10")
     tare = v.decimal_range(carton_tare_kg, "carton_tare_kg", "0", "10", allow_zero=True)
-    limit = v.decimal_range(max_carton_kg, "max_carton_kg", "0.1", "1000")
+    carton_weight_limit = v.decimal_range(max_carton_kg, "max_carton_kg", "0.1", "1000")
     tolerance = v.decimal_range(
         variance_tolerance_pct, "variance_tolerance_pct", "0", "100", allow_zero=True
     )
@@ -157,7 +157,7 @@ def carton_weight_plan(
             total_declared += declared_kg
             declared_text = str(v.quantize(declared_kg, "0.001"))
             variance_pct = str(v.quantize(abs(declared_kg - estimate) * 100 / estimate))
-            if declared_kg > limit:
+            if declared_kg > carton_weight_limit:
                 overweight.append(str(carton["code"]))
                 carton_weight_state = "overweight"
             elif abs(declared_kg - estimate) * 100 / estimate > tolerance:
@@ -186,7 +186,7 @@ def carton_weight_plan(
         "po": carton_weight_order["code"],
         "cartons": len(cartons),
         "pieces": total_pieces,
-        "max_carton_kg": str(v.quantize(limit, "0.001")),
+        "max_carton_kg": str(v.quantize(carton_weight_limit, "0.001")),
         "total_declared_kg": str(v.quantize(total_declared, "0.001")),
         "overweight_cartons": overweight,
         "variance_cartons": variance_flags,

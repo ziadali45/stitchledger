@@ -228,11 +228,11 @@ def relaxation_board(session: Session, *, as_of: date, relaxation_days: int = 2)
             undated.append({**row, "age_days": None})
             continue
         age = (as_of - v.parse_date(row["received_date"], "received_date")).days
-        entry = {**row, "age_days": age}
+        relaxation_board_entry = {**row, "age_days": age}
         if age >= window:
-            ready.append(entry)
+            ready.append(relaxation_board_entry)
         else:
-            relaxing.append(entry)
+            relaxing.append(relaxation_board_entry)
 
     def metres(entries: list[Payload]) -> str:
         return str(sum((row_decimal(e, "length_m") for e in entries), Decimal(0)))
