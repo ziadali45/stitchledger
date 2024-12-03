@@ -93,13 +93,13 @@ def buyer_risk_board(session: Session, *, as_of: date) -> Payload:
             ),
             "concentration_points": _share(row_int(row, "open_value_cents"), factory_open, 15),
         }
-        score = sum(components.values(), Decimal(0))
+        buyer_risk_score = sum(components.values(), Decimal(0))
         scored.append(
             {
                 "buyer": row["buyer"],
                 "status": row["status"],
-                "risk_score": str(v.quantize(score, "0.1")),
-                "band": _band(score),
+                "risk_score": str(v.quantize(buyer_risk_score, "0.1")),
+                "band": _band(buyer_risk_score),
                 **{name: str(v.quantize(points, "0.1")) for name, points in components.items()},
                 "open_value_cents": row_int(row, "open_value_cents"),
                 "outstanding_cents": outstanding,
@@ -154,14 +154,17 @@ def buyer_payment_profile(session: Session, buyer_id: int, *, as_of: date) -> Pa
     weighted_days = Decimal(0)
     oldest_overdue: str | None = None
     for invoice in invoices:
-        amount = row_int(invoice, "amount_cents")
+        buyer_payment_amount = row_int(invoice, "amount_cents")
         settled = row_int(invoice, "paid_cents")
-        invoiced += amount
+        invoiced += buyer_payment_amount
         paid += settled
         due = v.parse_date(invoice["due_date"], "due_date")
         days_overdue = (as_of - due).days
-        if invoice["status"] in ("issued", "part_paid", "overdue") and amount > settled:
-            balance = amount - settled
+        if (
+            invoice["status"] in ("issued", "part_paid", "overdue")
+            and buyer_payment_amount > settled
+        ):
+            balance = buyer_payment_amount - settled
             outstanding += balance
             ageing[_bucket(days_overdue)] += balance
             if days_overdue > 0:
@@ -237,7 +240,7 @@ def credit_headroom(
     proposed_order_cents: int = 0,
 ) -> Payload:
     """Exposure against a stated credit limit, with a proposed order."""
-    limit = v.positive_int(credit_limit_cents, "credit_limit_cents")
+    credit_headroom_limit = v.positive_int(credit_limit_cents, "credit_limit_cents")
     proposed = v.nonnegative_int(proposed_order_cents, "proposed_order_cents")
     buyer = get_record(session, entity("buyer"), buyer_id)
     row = session.fetchone(
@@ -259,9 +262,9 @@ def credit_headroom(
     outstanding = row_int(row, "outstanding_cents")
     debit_open = row_int(row, "debit_open_cents")
     exposure = open_orders + outstanding + debit_open
-    utilisation = Decimal(exposure * 100) / Decimal(limit)
-    headroom = limit - exposure
-    if exposure > limit:
+    utilisation = Decimal(exposure * 100) / Decimal(credit_headroom_limit)
+    headroom = credit_headroom_limit - exposure
+    if exposure > credit_headroom_limit:
         credit_headroom_verdict = "over_limit"
     elif proposed > headroom:
         credit_headroom_verdict = "proposed_exceeds"
@@ -272,7 +275,7 @@ def credit_headroom(
     return {
         "buyer": buyer["code"],
         "as_of": as_of.isoformat(),
-        "credit_limit_cents": limit,
+        "credit_limit_cents": credit_headroom_limit,
         "open_orders_cents": open_orders,
         "outstanding_invoices_cents": outstanding,
         "open_debit_notes_cents": debit_open,

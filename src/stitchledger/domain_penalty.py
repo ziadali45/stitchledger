@@ -64,7 +64,7 @@ def create_accrual(session: Session, raw: dict[str, object], *, actor: str = "")
         )
         if existing:
             raise refused("accrual_exists", f"week {week_no} already accrued as {existing['code']}")
-        amount = accrual_amount(
+        create_accrual_amount = accrual_amount(
             _order_value(create_accrual_order), penalty_bp, week_no, _cap_bp(session)
         )
         # Each row carries the incremental week charge so summing rows
@@ -75,12 +75,12 @@ def create_accrual(session: Session, raw: dict[str, object], *, actor: str = "")
         record = create_record(
             session,
             entity("penalty-accrual"),
-            {**raw, "amount_cents": amount - prior},
+            {**raw, "amount_cents": create_accrual_amount - prior},
             internal=True,
         )
         record["po_code"] = create_accrual_order["code"]
-        record["cumulative_cents"] = amount
-        record["amount_usd"] = v.format_money(amount - prior)
+        record["cumulative_cents"] = create_accrual_amount
+        record["amount_usd"] = v.format_money(create_accrual_amount - prior)
         return record
 
 
@@ -184,10 +184,10 @@ def penalty_exposure(session: Session, *, as_of: date) -> Payload:
     exposure: list[Payload] = []
     for row in penalty_exposure_rows:
         weeks = row_int(row, "weeks_accrued")
-        value = row_int(row, "order_value_cents")
+        penalty_exposure_value = row_int(row, "order_value_cents")
         bp = row_int(row, "penalty_bp_per_week")
-        next_week = accrual_amount(value, bp, weeks + 1, cap_bp) - accrual_amount(
-            value, bp, weeks, cap_bp
+        next_week = accrual_amount(penalty_exposure_value, bp, weeks + 1, cap_bp) - accrual_amount(
+            penalty_exposure_value, bp, weeks, cap_bp
         )
         open_cents = row_int(row, "accrued_cents") + row_int(row, "invoiced_cents")
         exposure.append(
@@ -195,7 +195,7 @@ def penalty_exposure(session: Session, *, as_of: date) -> Payload:
                 "po_code": row["po_code"],
                 "buyer_code": row["buyer_code"],
                 "ship_date": row["ship_date"],
-                "order_value_cents": value,
+                "order_value_cents": penalty_exposure_value,
                 "weeks_accrued": weeks,
                 "accrued_cents": row_int(row, "accrued_cents"),
                 "invoiced_cents": row_int(row, "invoiced_cents"),
@@ -203,7 +203,7 @@ def penalty_exposure(session: Session, *, as_of: date) -> Payload:
                 "open_cents": open_cents,
                 "open_usd": v.format_money(open_cents),
                 "next_week_cents": next_week,
-                "cap_cents": accrual_amount(value, bp, 10_000, cap_bp),
+                "cap_cents": accrual_amount(penalty_exposure_value, bp, 10_000, cap_bp),
             }
         )
     total_open = sum(row_int(row, "open_cents") for row in exposure)

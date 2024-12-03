@@ -65,10 +65,10 @@ def vendor_scorecard_board(session: Session, *, as_of: date) -> Payload:
             "delivery_points": v.quantize(delivery),
             "completion_points": v.quantize(completion),
         }
-        score = sum(components.values(), Decimal(0))
-        if score >= 85:
+        vendor_scorecard_score = sum(components.values(), Decimal(0))
+        if vendor_scorecard_score >= 85:
             band = "preferred"
-        elif score >= 70:
+        elif vendor_scorecard_score >= 70:
             band = "acceptable"
         else:
             band = "probation"
@@ -89,8 +89,11 @@ def vendor_scorecard_board(session: Session, *, as_of: date) -> Payload:
                 "due_completion_pct": (
                     v.percent_text(due_accounted, due_sent) if due_sent else "100.00"
                 ),
-                "components": {key: str(value) for key, value in components.items()},
-                "score": str(v.quantize(score)),
+                "components": {
+                    key: str(vendor_scorecard_value)
+                    for key, vendor_scorecard_value in components.items()
+                },
+                "score": str(v.quantize(vendor_scorecard_score)),
                 "band": band,
             }
         )

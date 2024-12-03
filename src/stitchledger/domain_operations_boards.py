@@ -136,8 +136,12 @@ def supplier_roll_quality(session: Session, *, as_of: date) -> Payload:
                 "state": supplier_roll_state,
             }
         )
-    review = sum(1 for entry in quality_entries if entry["state"] == "review")
-    watch = sum(1 for entry in quality_entries if entry["state"] == "watch")
+    review = sum(
+        1 for supplier_roll_entry in quality_entries if supplier_roll_entry["state"] == "review"
+    )
+    watch = sum(
+        1 for supplier_roll_entry in quality_entries if supplier_roll_entry["state"] == "watch"
+    )
     return {
         "as_of": as_of.isoformat(),
         "suppliers": len(quality_entries),
@@ -195,12 +199,16 @@ def carton_cube_board(session: Session, *, as_of: date) -> Payload:
                 "state": carton_cube_state,
             }
         )
-    flagged = sum(1 for entry in cube_entries if entry["state"] != "within_limits")
+    flagged = sum(
+        1 for carton_cube_entry in cube_entries if carton_cube_entry["state"] != "within_limits"
+    )
     return {
         "as_of": as_of.isoformat(),
         "orders_packed": len(cube_entries),
         "flagged": flagged,
-        "total_cartons": sum(int(str(entry["cartons"])) for entry in cube_entries),
+        "total_cartons": sum(
+            int(str(carton_cube_entry["cartons"])) for carton_cube_entry in cube_entries
+        ),
         "rows": cube_entries,
         "verdict": "carton_review" if flagged else "cartons_within_limits",
     }
@@ -253,8 +261,10 @@ def tna_float_board(session: Session, *, as_of: date) -> Payload:
                 "state": tna_float_state,
             }
         )
-    negative = sum(1 for entry in float_entries if entry["state"] == "negative_float")
-    tight = sum(1 for entry in float_entries if entry["state"] == "tight_float")
+    negative = sum(
+        1 for tna_float_entry in float_entries if tna_float_entry["state"] == "negative_float"
+    )
+    tight = sum(1 for tna_float_entry in float_entries if tna_float_entry["state"] == "tight_float")
     return {
         "as_of": as_of.isoformat(),
         "orders_with_pending_tna": len(float_entries),

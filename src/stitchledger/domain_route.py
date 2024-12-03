@@ -121,18 +121,22 @@ def finishing_rework(session: Session, po_id: int) -> Payload:
     finishing_rework_rows: list[Payload] = []
     total_work = total_rework = total_defects = 0
     for process in sorted(totals):
-        entry = totals[process]
-        work = entry["done"] + entry["open"] + entry["rework"]
+        finishing_rework_entry = totals[process]
+        work = (
+            finishing_rework_entry["done"]
+            + finishing_rework_entry["open"]
+            + finishing_rework_entry["rework"]
+        )
         total_work += work
-        total_rework += entry["rework"]
-        total_defects += entry["defects"]
+        total_rework += finishing_rework_entry["rework"]
+        total_defects += finishing_rework_entry["defects"]
         finishing_rework_rows.append(
             {
                 "process": process,
                 "work_pieces": work,
-                "rework_pieces": entry["rework"],
-                "rework_rate_pct": v.percent_text(entry["rework"], work),
-                "defects": entry["defects"],
+                "rework_pieces": finishing_rework_entry["rework"],
+                "rework_rate_pct": v.percent_text(finishing_rework_entry["rework"], work),
+                "defects": finishing_rework_entry["defects"],
             }
         )
     finishing_rework_rate = (

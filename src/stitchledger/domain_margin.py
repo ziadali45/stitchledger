@@ -152,10 +152,12 @@ def margin_bridge(session: Session, po_id: int, *, target_margin_bp: int) -> Pay
     target_bp = v.require_range(
         v.parse_int(target_margin_bp, "target_margin_bp"), "target_margin_bp", 0, 9999
     )
-    margin = order_margin(session, po_id)
-    revenue = row_int(margin, "revenue_cents")
-    costs = row_int(margin, "actual_cents") + row_int(margin, "penalty_open_cents")
-    margin_bridge_quantity = row_int(margin, "quantity")
+    margin_bridge_margin = order_margin(session, po_id)
+    revenue = row_int(margin_bridge_margin, "revenue_cents")
+    costs = row_int(margin_bridge_margin, "actual_cents") + row_int(
+        margin_bridge_margin, "penalty_open_cents"
+    )
+    margin_bridge_quantity = row_int(margin_bridge_margin, "quantity")
     required_revenue = int(
         (Decimal(costs) * 10_000 / Decimal(10_000 - target_bp)).quantize(Decimal("1"))
     )
@@ -163,9 +165,9 @@ def margin_bridge(session: Session, po_id: int, *, target_margin_bp: int) -> Pay
     allowed_costs = revenue * (10_000 - target_bp) // 10_000
     cost_gap = costs - allowed_costs
     return {
-        "po_code": margin["po_code"],
+        "po_code": margin_bridge_margin["po_code"],
         "target_margin_bp": target_bp,
-        "current_margin_pct": margin["gross_margin_pct"],
+        "current_margin_pct": margin_bridge_margin["gross_margin_pct"],
         "revenue_cents": revenue,
         "costs_cents": costs,
         "required_revenue_cents": required_revenue,
