@@ -63,7 +63,7 @@ def inspect_roll(
         "width_inches": v.decimal_range(width_inches, "width_inches", "0", "500"),
         "limit_points": Decimal(session.get_setting("four_point_limit") or FOUR_POINT_LIMIT),
     }
-    score = four_point(values)
+    inspect_roll_score = four_point(values)
     metres = v.decimal_range(inspected_m, "inspected_m", "0", "100000")
     with session.transaction():
         roll = get_record(session, entity("fabric-roll"), key)
@@ -73,7 +73,7 @@ def inspect_roll(
             )
         if metres > row_decimal(roll, "length_m"):
             raise refused("inspected_exceeds_length", "inspected metres exceed roll length")
-        new_status = "inspected" if score["verdict"] == "accept" else "rejected"
+        new_status = "inspected" if inspect_roll_score["verdict"] == "accept" else "rejected"
         session.update(
             "fabric_rolls",
             row_int(roll, "id"),
@@ -82,7 +82,7 @@ def inspect_roll(
             expect={"status": row_text(roll, "status")},
         )
         result = get_record(session, entity("fabric-roll"), row_int(roll, "id"))
-        result["four_point"] = score
+        result["four_point"] = inspect_roll_score
         return result
 
 

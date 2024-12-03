@@ -164,15 +164,19 @@ def audit_readiness(session: Session, po_id: int) -> Payload:
         if audit_readiness_quantity and rework_open * 100 <= audit_readiness_quantity
         else 0,
     }
-    score = sum(components.values())
+    audit_readiness_score = sum(components.values())
     return {
         "po_code": audit_readiness_order["code"],
-        "score": score,
+        "score": audit_readiness_score,
         "components": components,
         "final_result": row["final_result"] or "none",
         "inline_lots": inline_lots,
         "inline_accepted": row_int(row, "inline_accepted"),
         "critical_open": row_int(row, "critical_open"),
         "rework_open_pieces": rework_open,
-        "verdict": "ready" if score >= 85 else "at_risk" if score >= 55 else "not_ready",
+        "verdict": "ready"
+        if audit_readiness_score >= 85
+        else "at_risk"
+        if audit_readiness_score >= 55
+        else "not_ready",
     }

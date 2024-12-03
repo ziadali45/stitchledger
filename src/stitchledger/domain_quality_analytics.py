@@ -229,7 +229,7 @@ def rework_economics_board(
         0,
         10_000_000,
     )
-    capacity = v.require_range(
+    rework_economics_capacity = v.require_range(
         v.parse_int(daily_capacity_pieces, "daily_capacity_pieces"),
         "daily_capacity_pieces",
         1,
@@ -248,7 +248,7 @@ def rework_economics_board(
         pieces = row_int(row, "pieces")
         cumulative += pieces
         oldest = v.parse_date(row["oldest_opened"], "opened_date")
-        clear_days = -(-cumulative // capacity)
+        clear_days = -(-cumulative // rework_economics_capacity)
         rework_economics_entries.append(
             {
                 "defect_code": row["defect_code"],
@@ -268,7 +268,7 @@ def rework_economics_board(
     total_pieces = cumulative
     total_rework = total_pieces * rework_rate
     total_scrap = total_pieces * scrap_rate
-    clear_days = -(-total_pieces // capacity) if total_pieces else 0
+    clear_days = -(-total_pieces // rework_economics_capacity) if total_pieces else 0
     if not total_pieces:
         rework_economics_verdict = "queue_clear"
     elif clear_days > 7:
@@ -281,7 +281,7 @@ def rework_economics_board(
         "as_of": as_of.isoformat(),
         "rework_cents_per_piece": rework_rate,
         "scrap_cents_per_piece": scrap_rate,
-        "daily_capacity_pieces": capacity,
+        "daily_capacity_pieces": rework_economics_capacity,
         "open_pieces": total_pieces,
         "total_rework_cost_cents": total_rework,
         "total_scrap_cost_cents": total_scrap,
