@@ -43,8 +43,8 @@ def test_update_reference_and_money_fields(factory: Cli) -> None:
 
 
 def test_list_status_validation_and_search(factory: Cli) -> None:
-    code, _, stderr = factory.text("buyer list", status="bogus-status", actor=None)
-    assert code == 2  # argparse choices refuse before the handler
+    list_status_code, _, stderr = factory.text("buyer list", status="bogus-status", actor=None)
+    assert list_status_code == 2  # argparse choices refuse before the handler
     assert "invalid choice" in stderr
     found = factory.ok("style list", search="Crew")
     assert found["total"] == 1
@@ -61,8 +61,8 @@ def test_actor_update_and_suspension(factory: Cli) -> None:
     factory.create("actor", code="sam", name="Sam", role="operator")
     promoted = factory.ok("actor update", key="sam", role="supervisor")
     assert promoted["role"] == "supervisor"
-    code, _, stderr = factory.text("actor update", key="sam", role="overlord")
-    assert code == 2
+    actor_update_code, _, stderr = factory.text("actor update", key="sam", role="overlord")
+    assert actor_update_code == 2
     assert "invalid choice" in stderr
     factory.ok("actor transition", key="sam", to="suspended")
     denied = factory.refused("buyer list", actor="sam")
@@ -76,8 +76,8 @@ def test_settings_permission_and_unknown_key(cli: Cli) -> None:
     denied = cli.refused("settings set", key="factory_name", value="Nope", actor="vera")
     assert denied["error"] == "permission_denied"
     # Reading settings still needs the read permission every role holds.
-    value = cli.ok("settings get", key="factory_name", actor="vera")
-    assert value["value"] == "Test Factory"
+    settings_permission_value = cli.ok("settings get", key="factory_name", actor="vera")
+    assert settings_permission_value["value"] == "Test Factory"
     bad_key = cli.refused("settings set", key="bad key!", value="x", expect=2)
     assert bad_key["error"] == "bad_code"
 
@@ -119,8 +119,8 @@ def test_pipeline_kinds_and_unknown(factory: Cli) -> None:
         "fabric_test_watch",
         "finishing_watch",
     }
-    code, _, _ = factory.text("pipeline run", kind="bogus", actor=None)
-    assert code == 2
+    pipeline_kinds_code, _, _ = factory.text("pipeline run", kind="bogus", actor=None)
+    assert pipeline_kinds_code == 2
 
 
 def test_backup_overwrite_and_restore_keeps_audit(factory: Cli, tmp_path: Path) -> None:
@@ -137,11 +137,11 @@ def test_backup_overwrite_and_restore_keeps_audit(factory: Cli, tmp_path: Path) 
 
 
 def test_text_and_json_error_shapes(factory: Cli) -> None:
-    code, text, stderr = factory.text("buyer show", key="GHOST")
-    assert code == 1
+    text_and_code, text, stderr = factory.text("buyer show", key="GHOST")
+    assert text_and_code == 1
     assert "not_found" in stderr or "not_found" in text
-    code, text_and_payload, stderr = factory.run("buyer show", key="GHOST")
-    assert code == 1
+    text_and_code, text_and_payload, stderr = factory.run("buyer show", key="GHOST")
+    assert text_and_code == 1
     assert text_and_payload["error"] == "not_found"
     assert '"error": "not_found"' in stderr
 

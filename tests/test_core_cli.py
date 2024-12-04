@@ -36,8 +36,8 @@ def test_health_before_init_refused(tmp_path: Path) -> None:
 
 
 def test_metrics_prometheus_text(factory: Cli) -> None:
-    code, text, _ = factory.text("metrics")
-    assert code == 0
+    metrics_prometheus_code, text, _ = factory.text("metrics")
+    assert metrics_prometheus_code == 0
     assert "stitchledger_records" in text
     assert 'table="buyers"' in text
     assert "stitchledger_schema_version 13.0" in text
@@ -173,13 +173,13 @@ def test_idempotency_failed_attempt_releases_key(cli: Cli) -> None:
 
 
 def test_actor_required_and_unknown_command(cli: Cli) -> None:
-    code, _, stderr = cli.text("buyer create", code="B-01", name="X", actor=None)
-    assert code == 2  # argparse: --actor is required on mutations
+    actor_required_code, _, stderr = cli.text("buyer create", code="B-01", name="X", actor=None)
+    assert actor_required_code == 2  # argparse: --actor is required on mutations
     assert "actor" in stderr
-    code, _, _ = cli.text("nonsense-command")
-    assert code == 2
-    code, _text, _ = cli.text()
-    assert code == 2
+    actor_required_code, _, _ = cli.text("nonsense-command")
+    assert actor_required_code == 2
+    actor_required_code, _text, _ = cli.text()
+    assert actor_required_code == 2
 
 
 def test_calc_commands(cli: Cli) -> None:
@@ -209,7 +209,7 @@ def test_report_commands(factory: Cli) -> None:
 
 
 def test_json_error_shape(cli: Cli) -> None:
-    code, json_error_payload, stderr = cli.run("buyer show", key="GHOST")
-    assert code == 1
+    json_error_code, json_error_payload, stderr = cli.run("buyer show", key="GHOST")
+    assert json_error_code == 1
     assert json_error_payload["error"] == "not_found"
     assert json.loads(stderr)["error"] == "not_found"

@@ -152,8 +152,12 @@ def test_batch3_exact_outcomes(
     name: str, params: dict[str, str], expected: dict[str, object]
 ) -> None:
     batch3_exact_result = run_calc(name, params)
-    for key, value in expected.items():
-        assert str(batch3_exact_result[key]) == str(value), (name, key, batch3_exact_result[key])
+    for key, batch3_exact_value in expected.items():
+        assert str(batch3_exact_result[key]) == str(batch3_exact_value), (
+            name,
+            key,
+            batch3_exact_result[key],
+        )
 
 
 def test_registry_surface() -> None:

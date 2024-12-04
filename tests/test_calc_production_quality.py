@@ -207,9 +207,11 @@ def test_calculator_exact_outcomes(
 ) -> None:
     calculator_exact_result = run_calc(name, params)
     assert calculator_exact_result["calc"] == name
-    for key, value in expected.items():
+    for key, calculator_exact_value in expected.items():
         actual = calculator_exact_result[key]
-        assert (str(actual) if not isinstance(value, (int, bool)) else actual) == value, key
+        assert (
+            str(actual) if not isinstance(calculator_exact_value, (int, bool)) else actual
+        ) == calculator_exact_value, key
 
 
 def test_registry_covers_production_and_quality_groups() -> None:

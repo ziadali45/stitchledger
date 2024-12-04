@@ -221,23 +221,29 @@ def test_calculator_exact_outcomes(
     name: str, params: dict[str, str], expected: dict[str, object]
 ) -> None:
     calculator_exact_result = run_calc(name, params)
-    for key, value in expected.items():
+    for key, calculator_exact_value in expected.items():
         actual = calculator_exact_result[key]
-        assert (str(actual) if not isinstance(value, (int, bool)) else actual) == value, key
+        assert (
+            str(actual) if not isinstance(calculator_exact_value, (int, bool)) else actual
+        ) == calculator_exact_value, key
 
 
 def test_milestone_split_always_sums_to_order_value() -> None:
-    for total in (1, 99, 100, 625001, 999999):
+    for milestone_split_total in (1, 99, 100, 625001, 999999):
         milestone_split_result = run_calc(
             "milestone-split",
-            {"order_value_cents": str(total), "deposit_bp": "3333", "production_bp": "3333"},
+            {
+                "order_value_cents": str(milestone_split_total),
+                "deposit_bp": "3333",
+                "production_bp": "3333",
+            },
         )
         parts = (
             int(milestone_split_result["deposit_cents"])
             + int(milestone_split_result["production_cents"])
             + int(milestone_split_result["shipment_cents"])
         )
-        assert parts == total
+        assert parts == milestone_split_total
 
 
 def test_ratio_allocation_largest_remainder_sums_exactly() -> None:
