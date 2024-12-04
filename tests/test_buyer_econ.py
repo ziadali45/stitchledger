@@ -11,8 +11,8 @@ from tests.conftest import Cli, make_invoice
 
 
 def risk_row(factory: Cli, as_of: str, buyer: str = "B-01") -> dict:
-    code, risk_row_payload, _ = factory.run("finance buyer-risk-board", as_of=as_of)
-    assert code in (0, 1) and isinstance(risk_row_payload, dict)
+    risk_row_code, risk_row_payload, _ = factory.run("finance buyer-risk-board", as_of=as_of)
+    assert risk_row_code in (0, 1) and isinstance(risk_row_payload, dict)
     return next(row for row in risk_row_payload["rows"] if row["buyer"] == buyer)
 
 
@@ -76,10 +76,14 @@ def test_risk_board_overdue_and_late_is_critical(factory: Cli) -> None:
 
 
 def test_risk_board_findings_points_capped(factory: Cli) -> None:
-    for code, severity in (("FND-1", "critical"), ("FND-2", "critical"), ("FND-3", "major")):
+    for risk_board_code, severity in (
+        ("FND-1", "critical"),
+        ("FND-2", "critical"),
+        ("FND-3", "major"),
+    ):
         factory.create(
             "audit-finding",
-            code,
+            risk_board_code,
             buyer_id="B-01",
             category="quality",
             severity=severity,

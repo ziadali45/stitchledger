@@ -124,16 +124,16 @@ def test_admin_only_commands_refuse_other_roles(cli: Cli, tmp_path: Path) -> Non
 
 
 def test_cli_global_flags_and_usage_errors(cli: Cli) -> None:
-    code, text, _ = cli.text("--version", actor=None)
+    cli_global_code, text, _ = cli.text("--version", actor=None)
     # --version is a global flag; through the helper it lands after --db.
-    assert code in {0, 2}
-    if code == 0:
+    assert cli_global_code in {0, 2}
+    if cli_global_code == 0:
         assert "0.4.0" in text
-    code, _, stderr = cli.text("buyer", "list", "--bogus-flag")
-    assert code == 2
+    cli_global_code, _, stderr = cli.text("buyer", "list", "--bogus-flag")
+    assert cli_global_code == 2
     assert "bogus" in stderr or "unrecognized" in stderr
-    code, text, _ = cli.text("buyer", "--help")
-    assert code == 0
+    cli_global_code, text, _ = cli.text("buyer", "--help")
+    assert cli_global_code == 0
     assert "create" in text
 
 
