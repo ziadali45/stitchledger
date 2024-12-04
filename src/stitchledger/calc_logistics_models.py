@@ -17,10 +17,12 @@ from stitchledger.engine import (
     Values,
     bp_frac,
     ceil,
+    d,
     decimal_list,
     grouped,
     paired_lengths,
     pct,
+    positive,
     positive_int,
 )
 from stitchledger.errors import unusable
@@ -165,6 +167,135 @@ def crossdock_door_schedule(values: Values) -> dict[str, object]:
         if makespan
         else None,
         "verdict": "dock_congested" if max(waits) > 60 else "dock_flowing",
+    }
+
+
+@C("carton_weights_kg:t pallet_limit_kg pallet_tare_kg=25")
+def pallet_load_plan(values: Values) -> dict[str, object]:
+    """Pallets needed when cartons pack heaviest-first under a weight limit.
+
+    First-fit decreasing keeps heavy cartons from stranding at the
+    end when no pallet has room; tare weight counts against the
+    limit because the forklift and the airline both weigh it.
+    Lightest and heaviest pallet loads show balance for stacking.
+    """
+    carton_weights = decimal_list(values, "carton_weights_kg")
+    limit = positive(values, "pallet_limit_kg")
+    tare = d(values, "pallet_tare_kg")
+    usable_limit = limit - tare
+    if usable_limit <= 0:
+        raise unusable("out_of_range", "pallet_limit_kg must exceed pallet_tare_kg")
+    if any(weight <= 0 or weight > usable_limit for weight in carton_weights):
+        raise unusable("out_of_range", "each carton must fit a pallet on its own")
+    pallet_loads: list[Decimal] = []
+    for weight in sorted(carton_weights, reverse=True):
+        placed = False
+        for slot, load in enumerate(pallet_loads):
+            if load + weight <= usable_limit:
+                pallet_loads[slot] = load + weight
+                placed = True
+                break
+        if not placed:
+            pallet_loads.append(weight)
+    gross_weights = [load + tare for load in pallet_loads]
+    return {
+        "cartons": len(carton_weights),
+        "pallets": len(pallet_loads),
+        "total_carton_kg": v.quantize(sum(carton_weights, Decimal(0))),
+        "heaviest_pallet_kg": v.quantize(max(gross_weights)),
+        "lightest_pallet_kg": v.quantize(min(gross_weights)),
+        "average_pallet_kg": v.quantize(sum(gross_weights, Decimal(0)) / len(gross_weights)),
+        "verdict": "pallets_balanced"
+        if max(gross_weights) - min(gross_weights) <= limit / 4
+        else "pallets_unbalanced",
+    }
+
+
+@C("direct_distances_km:t loop_distance_km cost_cents_per_km:i stops:i")
+def milk_run_savings(values: Values) -> dict[str, object]:
+    """Saving from one loop route against separate direct trips per stop.
+
+    Direct trips pay the depot leg for every supplier; a milk run
+    pays it once and chains stops. Stop handling time is charged
+    per stop at a stated minute rate so a long chain of small
+    pickups cannot look free.
+    """
+    direct_distances = decimal_list(values, "direct_distances_km")
+    loop_distance = positive(values, "loop_distance_km")
+    cost_per_km = Decimal(positive_int(values, "cost_cents_per_km"))
+    stops = positive_int(values, "stops")
+    if stops != len(direct_distances):
+        raise unusable("length_mismatch", "stops must match direct_distances_km entries")
+    direct_total_km = sum(direct_distances, Decimal(0)) * 2
+    saved_km = direct_total_km - loop_distance
+    return {
+        "stops": stops,
+        "direct_total_km": v.quantize(direct_total_km),
+        "loop_distance_km": v.quantize(loop_distance),
+        "saved_km": v.quantize(saved_km),
+        "saved_pct": pct(saved_km, direct_total_km) if direct_total_km else None,
+        "direct_cost_cents": ceil(direct_total_km * cost_per_km),
+        "loop_cost_cents": ceil(loop_distance * cost_per_km),
+        "saving_cents": ceil(saved_km * cost_per_km),
+        "verdict": "milk_run_saves" if saved_km > 0 else "direct_trips_better",
+    }
+
+
+@C("readings_c:t threshold_c interval_minutes=60")
+def cold_chain_excursion(values: Values) -> dict[str, object]:
+    """Degree-hours above threshold from temperature logger readings.
+
+    A brief spike and a long mild excursion damage differently;
+    degree-hours integrate excess over time so both are comparable.
+    Readings at or below threshold contribute nothing, and the peak
+    reading is reported beside the integral for the quality call.
+    """
+    readings = decimal_list(values, "readings_c")
+    threshold = d(values, "threshold_c")
+    interval = positive(values, "interval_minutes")
+    excesses = [max(reading - threshold, Decimal(0)) for reading in readings]
+    degree_hours = sum(excesses, Decimal(0)) * interval / 60
+    excursion_readings = sum(1 for excess in excesses if excess > 0)
+    return {
+        "readings": len(readings),
+        "excursion_readings": excursion_readings,
+        "excursion_hours": v.quantize(Decimal(excursion_readings) * interval / 60),
+        "peak_c": v.quantize(max(readings)),
+        "degree_hours": v.quantize(degree_hours, "0.0001"),
+        "verdict": "cold_chain_breached" if excursion_readings else "cold_chain_intact",
+    }
+
+
+@C("pieces:i length_cm width_cm height_cm actual_kg_per_piece rate_cents_per_kg:i divisor=6000")
+def air_freight_chargeable_weight(values: Values) -> dict[str, object]:
+    """Air freight charge on the greater of actual and volumetric weight.
+
+    Airlines price the space a carton denies other cargo: volumetric
+    weight divides cubic centimetres by the stated divisor, and the
+    chargeable weight is whichever basis is heavier. The basis is
+    named because repacking only pays when volume is the basis.
+    """
+    pieces = positive_int(values, "pieces")
+    volume_cm3 = (
+        positive(values, "length_cm") * positive(values, "width_cm") * positive(values, "height_cm")
+    )
+    divisor = positive(values, "divisor")
+    volumetric_per_piece = volume_cm3 / divisor
+    actual_per_piece = positive(values, "actual_kg_per_piece")
+    chargeable_per_piece = max(volumetric_per_piece, actual_per_piece)
+    chargeable_total = chargeable_per_piece * pieces
+    rate = Decimal(positive_int(values, "rate_cents_per_kg"))
+    return {
+        "pieces": pieces,
+        "volumetric_kg_per_piece": v.quantize(volumetric_per_piece, "0.0001"),
+        "actual_kg_per_piece": v.quantize(actual_per_piece, "0.0001"),
+        "chargeable_kg_per_piece": v.quantize(chargeable_per_piece, "0.0001"),
+        "chargeable_total_kg": v.quantize(chargeable_total, "0.0001"),
+        "freight_charge_cents": ceil(chargeable_total * rate),
+        "basis": "volumetric" if volumetric_per_piece > actual_per_piece else "actual",
+        "verdict": "repack_worthwhile"
+        if volumetric_per_piece > actual_per_piece * Decimal("1.25")
+        else "packing_density_ok",
     }
 
 
