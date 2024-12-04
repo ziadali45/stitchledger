@@ -125,8 +125,8 @@ def test_settings_from_environment(monkeypatch: pytest.MonkeyPatch, tmp_path: Pa
 
 
 def test_settings_defaults_and_bad_log_level(monkeypatch: pytest.MonkeyPatch) -> None:
-    for name in ("STITCHLEDGER_DB", "STITCHLEDGER_LOG_LEVEL", "SENTRY_DSN"):
-        monkeypatch.delenv(name, raising=False)
+    for settings_defaults_name in ("STITCHLEDGER_DB", "STITCHLEDGER_LOG_LEVEL", "SENTRY_DSN"):
+        monkeypatch.delenv(settings_defaults_name, raising=False)
     settings = Settings.from_env()
     assert settings.db_path == Path("stitchledger.db")
     assert settings.log_level == "INFO"

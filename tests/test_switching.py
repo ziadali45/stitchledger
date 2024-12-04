@@ -79,10 +79,12 @@ def test_switching_triggers_name_the_rule() -> None:
 def judge(factory: Cli, sequence: str, *, po: str = "PO-1", start: int = 0) -> None:
     """Close final inspections for one order in A/R sequence order."""
     for offset, mark in enumerate(sequence):
-        code = f"INS-{po}-{start + offset}"
-        factory.ok("inspection create", code=code, po_id=po, kind="final", lot_size=1000, aql="2.5")
+        judge_code = f"INS-{po}-{start + offset}"
+        factory.ok(
+            "inspection create", code=judge_code, po_id=po, kind="final", lot_size=1000, aql="2.5"
+        )
         day = date(2026, 3, 2) + timedelta(days=start + offset)
-        close(factory, code, 3 if mark == "A" else 9, date=day.isoformat())
+        close(factory, judge_code, 3 if mark == "A" else 9, date=day.isoformat())
 
 
 def test_board_no_history(factory: Cli) -> None:

@@ -16,7 +16,7 @@ def test_unknown_setting_refused(factory: Cli) -> None:
 
 
 def test_setting_values_validated(factory: Cli) -> None:
-    for key, value in (
+    for key, setting_values_value in (
         ("four_point_limit", "0"),
         ("four_point_limit", "abc"),
         ("aql_default", "3.0"),
@@ -24,7 +24,9 @@ def test_setting_values_validated(factory: Cli) -> None:
         ("certificate_warn_days", "0"),
         ("certificate_warn_days", "366"),
     ):
-        setting_values_refused = factory.refused("settings set", key=key, value=value, expect=2)
+        setting_values_refused = factory.refused(
+            "settings set", key=key, value=setting_values_value, expect=2
+        )
         assert setting_values_refused["error"] in {
             "out_of_range",
             "bad_choice",

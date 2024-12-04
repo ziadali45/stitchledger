@@ -66,8 +66,12 @@ def test_lc_claim_pay_and_overdue(factory: Cli) -> None:
 
 
 def test_cost_variance_over_target(factory: Cli) -> None:
-    for category, amount in (("fabric", "3000.00"), ("labour", "1200.00"), ("overhead", "500.00")):
-        factory.create("cost-actual", category=category, amount_cents=amount)
+    for category, cost_variance_amount in (
+        ("fabric", "3000.00"),
+        ("labour", "1200.00"),
+        ("overhead", "500.00"),
+    ):
+        factory.create("cost-actual", category=category, amount_cents=cost_variance_amount)
     cost_variance_payload = factory.negative("purchase-order cost-variance", key="PO-1")
     assert cost_variance_payload["verdict"] == "over_target"
     assert cost_variance_payload["target_total_cents"] == 450000

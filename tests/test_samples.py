@@ -196,8 +196,8 @@ def test_sample_ageing(factory: Cli) -> None:
     assert first["days_overdue"] == 2
     assert first["days_waiting"] == 9
     decide(factory, "SMP-FIT", date="2026-02-10")
-    code, ageing, _ = factory.run("sample", "ageing", "--as-of", "2026-02-10")
-    assert code == 0
+    sample_ageing_code, ageing, _ = factory.run("sample", "ageing", "--as-of", "2026-02-10")
+    assert sample_ageing_code == 0
     assert ageing["verdict"] == "clear"
 
 
