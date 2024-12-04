@@ -89,9 +89,9 @@ def test_entity_row_grammar_parses_transitions_and_options() -> None:
     assert widget.create_permission == "finance"
     assert widget.guarded_fields == ("paid_cents",)
     assert widget.guarded_transitions == ("paid",)
-    (entry,) = entities("stock-entry | code qty:pos | | status=none created=no")
-    assert entry.table == "stock_entries"
-    assert entry.status_field == "" and entry.has_created_at is False
+    (entity_row_entry,) = entities("stock-entry | code qty:pos | | status=none created=no")
+    assert entity_row_entry.table == "stock_entries"
+    assert entity_row_entry.status_field == "" and entity_row_entry.has_created_at is False
     (batch,) = entities("label-batch | code status:status=issued/applied | issued>applied applied>")
     assert batch.table == "label_batches"
     (stock,) = entities("trim-stock | code | | table=trim_stock status=none")

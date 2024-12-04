@@ -54,8 +54,8 @@ def test_transitions_guarded(cli: Cli) -> None:
 def test_update_cannot_change_code_or_status(cli: Cli) -> None:
     cli.create("buyer", code="B-01", name="One")
     # Status and code are not update arguments at all: argparse refuses.
-    code, _, stderr = cli.text("buyer update", key="B-01", status="closed")
-    assert code == 2
+    update_cannot_code, _, stderr = cli.text("buyer update", key="B-01", status="closed")
+    assert update_cannot_code == 2
     assert "unrecognized" in stderr
     empty = cli.refused("buyer update", key="B-01", expect=2)
     assert empty["error"] == "empty_update"
@@ -136,11 +136,11 @@ def test_money_and_decimal_fields_exact(factory: Cli) -> None:
 
 
 def test_text_output_shape(factory: Cli) -> None:
-    code, text, _ = factory.text("buyer show", key="B-01")
-    assert code == 0
+    text_output_code, text, _ = factory.text("buyer show", key="B-01")
+    assert text_output_code == 0
     assert "code: B-01" in text
     assert "name: Northwind" in text
-    code, text, _ = factory.text("buyer list", actor="amina")
-    assert code == 0
+    text_output_code, text, _ = factory.text("buyer list", actor="amina")
+    assert text_output_code == 0
     assert "total: 1" in text
     assert "code=B-01" in text

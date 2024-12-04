@@ -29,9 +29,9 @@ def breakdown(
 
 
 def test_downtime_pareto_concentrated(factory: Cli) -> None:
-    for code, downtime in (("M-1", 600), ("M-2", 200), ("M-3", 100), ("M-4", 100)):
-        machine(factory, code)
-        breakdown(factory, f"JOB-{code}", code, downtime)
+    for downtime_pareto_code, downtime in (("M-1", 600), ("M-2", 200), ("M-3", 100), ("M-4", 100)):
+        machine(factory, downtime_pareto_code)
+        breakdown(factory, f"JOB-{downtime_pareto_code}", downtime_pareto_code, downtime)
     downtime_pareto_payload = factory.negative("machine downtime-pareto", period="2026-03")
     assert downtime_pareto_payload["verdict"] == "concentrated_downtime"
     assert downtime_pareto_payload["total_downtime_minutes"] == 1000
@@ -54,9 +54,9 @@ def test_downtime_pareto_spread_and_empty(factory: Cli) -> None:
     assert downtime_pareto_payload["verdict"] == "no_downtime"
     assert downtime_pareto_payload["rows"] == []
     for index in range(1, 6):
-        code = f"M-{index}"
-        machine(factory, code)
-        breakdown(factory, f"JOB-{index}", code, 100)
+        downtime_pareto_code = f"M-{index}"
+        machine(factory, downtime_pareto_code)
+        breakdown(factory, f"JOB-{index}", downtime_pareto_code, 100)
     downtime_pareto_payload = factory.ok("machine downtime-pareto", period="2026-03")
     assert downtime_pareto_payload["verdict"] == "spread_downtime"
     assert downtime_pareto_payload["vital_few"] == ["M-1", "M-2", "M-3", "M-4"]
@@ -68,14 +68,18 @@ def test_maintenance_backlog_ageing(factory: Cli) -> None:
     assert maintenance_backlog_payload["verdict"] == "clear"
     assert maintenance_backlog_payload["open_jobs"] == 0
     machine(factory, "M-1")
-    for code, kind, scheduled in (
+    for maintenance_backlog_code, kind, scheduled in (
         ("JOB-OLD", "preventive", "2026-02-15"),
         ("JOB-MID", "breakdown", "2026-03-20"),
         ("JOB-NEW", "inspection", "2026-03-29"),
         ("JOB-FUTURE", "preventive", "2026-04-05"),
     ):
         factory.create(
-            "maintenance-job", code=code, machine_id="M-1", kind=kind, scheduled_date=scheduled
+            "maintenance-job",
+            code=maintenance_backlog_code,
+            machine_id="M-1",
+            kind=kind,
+            scheduled_date=scheduled,
         )
     maintenance_backlog_payload = factory.negative("maintenance backlog", as_of="2026-03-31")
     assert maintenance_backlog_payload["verdict"] == "backlog_stale"
@@ -159,12 +163,16 @@ def test_reliability_reports(factory: Cli) -> None:
     machine(factory, "M-OLD", installed="2016-04-01")
     machine(factory, "M-NEW", installed="2026-01-01")
     breakdown(factory, "JOB-DOWN", "M-OLD", 600)
-    for code, kind, scheduled in (
+    for reliability_reports_code, kind, scheduled in (
         ("JOB-PREV", "preventive", "2026-02-15"),
         ("JOB-BREAK", "breakdown", "2026-03-20"),
     ):
         factory.create(
-            "maintenance-job", code=code, machine_id="M-OLD", kind=kind, scheduled_date=scheduled
+            "maintenance-job",
+            code=reliability_reports_code,
+            machine_id="M-OLD",
+            kind=kind,
+            scheduled_date=scheduled,
         )
     downtime = factory.ok("report run", name="downtime-by-machine-month", as_of="2026-03-31")
     (reliability_reports_row,) = downtime["rows"]

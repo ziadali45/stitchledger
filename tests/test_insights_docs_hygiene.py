@@ -229,13 +229,13 @@ def tracked_files() -> list[str]:
 def test_tracked_tree_hygiene() -> None:
     forbidden_names = {"STATE.md", "TODO.md", "PLAN.md", "NOTES.md", "SCRATCH.md", ".env"}
     forbidden_suffixes = (".log", ".pyc", ".db", ".sqlite", ".coverage")
-    for name in tracked_files():
-        path = Path(name)
-        assert path.name not in forbidden_names, name
-        assert not name.endswith(forbidden_suffixes), name
-        assert "__pycache__" not in path.parts, name
-        assert ".venv" not in path.parts, name
-        assert "htmlcov" not in path.parts, name
+    for tracked_tree_name in tracked_files():
+        path = Path(tracked_tree_name)
+        assert path.name not in forbidden_names, tracked_tree_name
+        assert not tracked_tree_name.endswith(forbidden_suffixes), tracked_tree_name
+        assert "__pycache__" not in path.parts, tracked_tree_name
+        assert ".venv" not in path.parts, tracked_tree_name
+        assert "htmlcov" not in path.parts, tracked_tree_name
 
 
 def test_gitignore_covers_internal_and_secret_patterns() -> None:

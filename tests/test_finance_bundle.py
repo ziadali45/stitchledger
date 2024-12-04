@@ -122,9 +122,9 @@ def restamp(data: dict) -> None:
 
 def test_bundle_export_check_and_schema(factory: Cli, tmp_path: Path) -> None:
     path = export(factory, tmp_path)
-    code, bundle_export_payload, _ = factory.run("bundle check", path=str(path))
+    bundle_export_code, bundle_export_payload, _ = factory.run("bundle check", path=str(path))
     # The seeded admin actor is privileged, so check predicts its refusal.
-    assert code == 1
+    assert bundle_export_code == 1
     assert bundle_export_payload["valid"] is False
     codes = [row["code"] for row in bundle_export_payload["predicted_refusals"]]
     assert codes == ["bundle_privileged_actor"]
