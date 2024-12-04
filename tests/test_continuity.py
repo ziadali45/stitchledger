@@ -15,7 +15,7 @@ from stitchledger.domain_continuity import choose_rolls
 
 
 def rolls(*pairs: tuple[str, str]) -> list[tuple[str, Decimal]]:
-    return [(code, Decimal(metres)) for code, metres in pairs]
+    return [(rolls_code, Decimal(metres)) for rolls_code, metres in pairs]
 
 
 def test_choose_rolls_exact_beats_greedy() -> None:
@@ -23,19 +23,19 @@ def test_choose_rolls_exact_beats_greedy() -> None:
         rolls(("R-A", "62"), ("R-B", "55"), ("R-C", "45"), ("R-D", "40")), Decimal(100)
     )
     assert method == "exact_subset"
-    assert [code for code, _ in chosen] == ["R-B", "R-C"]
+    assert [choose_rolls_code for choose_rolls_code, _ in chosen] == ["R-B", "R-C"]
     assert sum(metres for _, metres in chosen) == Decimal(100)
 
 
 def test_choose_rolls_tie_breaks_to_fewer_rolls() -> None:
     chosen, _ = choose_rolls(rolls(("R-A", "100"), ("R-B", "50"), ("R-C", "50")), Decimal(100))
-    assert [code for code, _ in chosen] == ["R-A"]
+    assert [choose_rolls_code for choose_rolls_code, _ in chosen] == ["R-A"]
 
 
 def test_choose_rolls_shortfall_returns_all() -> None:
     chosen, method = choose_rolls(rolls(("R-A", "30"), ("R-B", "20")), Decimal(100))
     assert method == "all_available"
-    assert [code for code, _ in chosen] == ["R-A", "R-B"]
+    assert [choose_rolls_code for choose_rolls_code, _ in chosen] == ["R-A", "R-B"]
 
 
 def test_choose_rolls_greedy_beyond_exact_limit() -> None:
@@ -50,7 +50,7 @@ def test_choose_rolls_fractional_metres() -> None:
     chosen, _ = choose_rolls(
         rolls(("R-A", "33.5"), ("R-B", "33.5"), ("R-C", "33.5"), ("R-D", "99")), Decimal("100.5")
     )
-    assert [code for code, _ in chosen] == ["R-A", "R-B", "R-C"]
+    assert [choose_rolls_code for choose_rolls_code, _ in chosen] == ["R-A", "R-B", "R-C"]
 
 
 def make_roll(

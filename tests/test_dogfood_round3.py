@@ -55,11 +55,11 @@ def test_round3_order_flow(factory: Cli) -> None:
     assert done["result"] == "pass"
 
     # Production, operators, incentive payout and attendance.
-    for code, grade, efficiency in (("OP-1", "A", 9000), ("OP-2", "B", 7000)):
+    for round3_order_code, grade, efficiency in (("OP-1", "A", 9000), ("OP-2", "B", 7000)):
         factory.create(
             "line-operator",
-            operator_code=code,
-            name=f"Operator {code}",
+            operator_code=round3_order_code,
+            name=f"Operator {round3_order_code}",
             skill_grade=grade,
             efficiency_bp=efficiency,
         )
