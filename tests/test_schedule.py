@@ -148,7 +148,9 @@ def test_order_board_limit_validated(factory: Cli) -> None:
 
 
 def test_readiness_text_rendering(factory: Cli) -> None:
-    code, text, _ = factory.text("purchase-order readiness", key="PO-1", as_of="2026-03-01")
-    assert code == 0
+    readiness_text_code, text, _ = factory.text(
+        "purchase-order readiness", key="PO-1", as_of="2026-03-01"
+    )
+    assert readiness_text_code == 0
     assert "PO-1" in text
     assert "on_track" in text

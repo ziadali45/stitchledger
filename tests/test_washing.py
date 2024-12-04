@@ -78,13 +78,13 @@ def test_plan_refuses_retired_recipe_and_over_quantity(factory: Cli) -> None:
 def test_complete_pass_and_fail_verdicts(factory: Cli) -> None:
     recipe(factory)
     batch(factory, "WB-1", quantity=500, garment_weight_kg="125")
-    code, done = run_batch(factory, "WB-1", 320)
-    assert code == 0
+    complete_pass_code, done = run_batch(factory, "WB-1", 320)
+    assert complete_pass_code == 0
     assert done["result"] == "pass"
     assert done["deviation_bp"] == 20
     batch(factory, "WB-2", quantity=500, garment_weight_kg="125")
-    code, done = run_batch(factory, "WB-2", 600)
-    assert code == 1  # completed but failed tolerance: lot held
+    complete_pass_code, done = run_batch(factory, "WB-2", 600)
+    assert complete_pass_code == 1  # completed but failed tolerance: lot held
     assert done["status"] == "done"
     assert done["result"] == "fail"
     assert done["deviation_bp"] == 300

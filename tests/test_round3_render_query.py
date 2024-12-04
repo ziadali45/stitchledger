@@ -14,22 +14,22 @@ from stitchledger.store import Session
 
 def test_boards_render_text(factory: Cli) -> None:
     factory.create("machine", code="M-1")
-    code, text, _ = factory.text("machine board", as_of="2026-03-20")
-    assert code == 0
+    boards_render_code, text, _ = factory.text("machine board", as_of="2026-03-20")
+    assert boards_render_code == 0
     assert "M-1" in text
     assert "covered" in text
-    code, text, _ = factory.text("schedule board", as_of="2026-04-05")
-    assert code == 1
+    boards_render_code, text, _ = factory.text("schedule board", as_of="2026-04-05")
+    assert boards_render_code == 1
     assert "PO-1" in text
     assert "unbooked_late" in text
-    code, text, _ = factory.text("certification board", as_of="2026-03-20")
-    assert code == 0
+    boards_render_code, text, _ = factory.text("certification board", as_of="2026-03-20")
+    assert boards_render_code == 0
     assert "covered" in text
-    code, text, _ = factory.text("health")
-    assert code == 0
+    boards_render_code, text, _ = factory.text("health")
+    assert boards_render_code == 0
     assert "schema_version" in text
-    code, text, _ = factory.text("metrics")
-    assert code == 0
+    boards_render_code, text, _ = factory.text("metrics")
+    assert boards_render_code == 0
     assert "stitchledger_schema_version" in text
 
 

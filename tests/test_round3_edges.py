@@ -117,8 +117,8 @@ def test_empty_board_verdicts(factory: Cli) -> None:
     assert certs["total_certifications"] == 0
     board = factory.negative("subcontract", "board", "--as-of", "2026-03-20")
     assert board["verdict"] == "none_open"
-    code, ageing, _ = factory.run("fabric", "ageing", "--as-of", "2026-03-20")
-    assert code == 0
+    empty_board_code, ageing, _ = factory.run("fabric", "ageing", "--as-of", "2026-03-20")
+    assert empty_board_code == 0
     assert ageing["verdict"] == "current"
 
 
