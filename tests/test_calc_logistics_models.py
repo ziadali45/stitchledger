@@ -80,3 +80,73 @@ def test_crossdock_door_schedule_waits() -> None:
     assert single_door["verdict"] == "dock_congested"
     mismatch_case = {**dock_case, "service_minutes": "45,40"}
     assert_calc_refusal("crossdock-door-schedule", mismatch_case, "length_mismatch")
+
+
+def test_pallet_load_plan_first_fit_decreasing() -> None:
+    pallet_case = {"carton_weights_kg": "420,380,350,300,260,240", "pallet_limit_kg": "1000"}
+    pallet_outcome = run_calc("pallet-load-plan", pallet_case)
+    assert pallet_outcome["cartons"] == 6
+    assert pallet_outcome["pallets"] == 3
+    assert str(pallet_outcome["total_carton_kg"]) == "1950.00"
+    assert str(pallet_outcome["heaviest_pallet_kg"]) == "935.00"
+    assert str(pallet_outcome["lightest_pallet_kg"]) == "265.00"
+    assert str(pallet_outcome["average_pallet_kg"]) == "675.00"
+    assert pallet_outcome["verdict"] == "pallets_unbalanced"
+    assert_calc_refusal(
+        "pallet-load-plan", {**pallet_case, "carton_weights_kg": "1200"}, "out_of_range"
+    )
+
+
+def test_milk_run_savings_against_direct_trips() -> None:
+    route_case = {
+        "direct_distances_km": "40,55,30,65",
+        "loop_distance_km": "210",
+        "cost_cents_per_km": "85",
+        "stops": "4",
+    }
+    route_outcome = run_calc("milk-run-savings", route_case)
+    assert str(route_outcome["direct_total_km"]) == "380.00"
+    assert str(route_outcome["saved_km"]) == "170.00"
+    assert str(route_outcome["saved_pct"]) == "44.74"
+    assert route_outcome["direct_cost_cents"] == 32300
+    assert route_outcome["loop_cost_cents"] == 17850
+    assert route_outcome["saving_cents"] == 14450
+    assert route_outcome["verdict"] == "milk_run_saves"
+    long_loop = run_calc("milk-run-savings", {**route_case, "loop_distance_km": "400"})
+    assert long_loop["verdict"] == "direct_trips_better"
+
+
+def test_cold_chain_excursion_degree_hours() -> None:
+    cold_case = {"readings_c": "4,5,9,11,7,5", "threshold_c": "8", "interval_minutes": "60"}
+    cold_outcome = run_calc("cold-chain-excursion", cold_case)
+    assert cold_outcome["excursion_readings"] == 2
+    assert str(cold_outcome["excursion_hours"]) == "2.00"
+    assert str(cold_outcome["peak_c"]) == "11.00"
+    assert str(cold_outcome["degree_hours"]) == "4.0000"
+    assert cold_outcome["verdict"] == "cold_chain_breached"
+    intact_outcome = run_calc("cold-chain-excursion", {**cold_case, "readings_c": "4,5,6,5"})
+    assert intact_outcome["verdict"] == "cold_chain_intact"
+    assert str(intact_outcome["degree_hours"]) == "0.0000"
+
+
+def test_air_freight_chargeable_weight_volumetric_basis() -> None:
+    air_case = {
+        "pieces": "40",
+        "length_cm": "60",
+        "width_cm": "40",
+        "height_cm": "40",
+        "actual_kg_per_piece": "11",
+        "rate_cents_per_kg": "420",
+    }
+    air_outcome = run_calc("air-freight-chargeable-weight", air_case)
+    assert str(air_outcome["volumetric_kg_per_piece"]) == "16.0000"
+    assert str(air_outcome["chargeable_kg_per_piece"]) == "16.0000"
+    assert str(air_outcome["chargeable_total_kg"]) == "640.0000"
+    assert air_outcome["freight_charge_cents"] == 268800
+    assert air_outcome["basis"] == "volumetric"
+    assert air_outcome["verdict"] == "repack_worthwhile"
+    dense_outcome = run_calc(
+        "air-freight-chargeable-weight", {**air_case, "actual_kg_per_piece": "20"}
+    )
+    assert dense_outcome["basis"] == "actual"
+    assert dense_outcome["verdict"] == "packing_density_ok"
