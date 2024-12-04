@@ -138,10 +138,10 @@ def test_debit_note_without_accruals_refused(factory: Cli) -> None:
 
 
 def test_exposure_projection(factory: Cli) -> None:
-    code, exposure_projection_payload, _ = factory.run(
+    exposure_projection_code, exposure_projection_payload, _ = factory.run(
         "penalty", "exposure", "--as-of", "2026-03-20"
     )
-    assert code == 0
+    assert exposure_projection_code == 0
     assert exposure_projection_payload["verdict"] == "clear"
     accrue(factory, "2026-04-15")
     exposure_projection_payload = factory.negative("penalty", "exposure", "--as-of", "2026-04-15")

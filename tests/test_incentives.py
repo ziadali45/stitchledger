@@ -105,18 +105,22 @@ def test_manual_payout_guards(factory: Cli) -> None:
 def test_approve_then_pay_flow(factory: Cli) -> None:
     seeded(factory)
     factory.ok("incentive calculate", key="INC-STD", line="L-1", period="2026-03")
-    code = "INC-L-1-2026-03-OP-1"
-    early_pay = factory.refused("incentive-payout pay", key=code)
+    approve_then_code = "INC-L-1-2026-03-OP-1"
+    early_pay = factory.refused("incentive-payout pay", key=approve_then_code)
     assert early_pay["error"] == "bad_transition"
     factory.create("actor", code="merch", name="Merch", role="merchandiser")
-    denied = factory.negative("incentive-payout", "approve", "--key", code, actor="merch")
+    denied = factory.negative(
+        "incentive-payout", "approve", "--key", approve_then_code, actor="merch"
+    )
     assert denied["error"] == "permission_denied"
-    approved = factory.ok("incentive-payout approve", key=code)
+    approved = factory.ok("incentive-payout approve", key=approve_then_code)
     assert approved["status"] == "approved"
-    paid = factory.ok("incentive-payout pay", key=code)
+    paid = factory.ok("incentive-payout pay", key=approve_then_code)
     assert paid["status"] == "paid"
     assert paid["amount_usd"] == "28.10"
-    factory.unusable("incentive-payout", "transition", "--key", code, "--to", "approved")
+    factory.unusable(
+        "incentive-payout", "transition", "--key", approve_then_code, "--to", "approved"
+    )
 
 
 def test_summary_and_simulation(factory: Cli) -> None:

@@ -44,9 +44,9 @@ def test_risk_report_runs_on_seeded_factory(factory: Cli, report_name: str) -> N
 
 def test_orders_shipping_and_overdue_windows(factory: Cli) -> None:
     shipping = factory.ok("report run", name="orders-shipping-30d", as_of="2026-03-25")
-    (entry,) = shipping["rows"]
-    assert entry["po"] == "PO-1"
-    assert entry["days_to_ship"] == 7
+    (orders_shipping_entry,) = shipping["rows"]
+    assert orders_shipping_entry["po"] == "PO-1"
+    assert orders_shipping_entry["days_to_ship"] == 7
     overdue = factory.ok("report run", name="orders-overdue-ship", as_of="2026-04-10")
     (late,) = overdue["rows"]
     assert late["days_late"] == 9
@@ -84,9 +84,9 @@ def test_production_defect_days_report(factory: Cli) -> None:
     production_defect_result = factory.ok(
         "report run", name="production-defect-days", as_of="2026-03-25"
     )
-    (entry,) = production_defect_result["rows"]
-    assert entry["entry_date"] == "2026-03-20"
-    assert entry["dhu"] == 8.0
+    (production_defect_entry,) = production_defect_result["rows"]
+    assert production_defect_entry["entry_date"] == "2026-03-20"
+    assert production_defect_entry["dhu"] == 8.0
 
 
 def test_cartons_unweighed_and_invoices_overdue(factory: Cli) -> None:
@@ -99,7 +99,9 @@ def test_cartons_unweighed_and_invoices_overdue(factory: Cli) -> None:
         due_date="2026-03-01",
     )
     cartons = factory.ok("report run", name="cartons-unweighed", as_of="2026-03-25")
-    assert [entry["carton"] for entry in cartons["rows"]] == ["CTN-NOWEIGHT"]
+    assert [cartons_unweighed_entry["carton"] for cartons_unweighed_entry in cartons["rows"]] == [
+        "CTN-NOWEIGHT"
+    ]
     invoices = factory.ok("report run", name="invoices-overdue-buyers", as_of="2026-03-25")
     (invoice_row,) = invoices["rows"]
     assert invoice_row["buyer"] == "B-01"

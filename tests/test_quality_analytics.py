@@ -139,7 +139,7 @@ def test_rework_economics_queue_cost_and_clearance(factory: Cli) -> None:
     assert empty["open_pieces"] == 0
     assert empty["days_to_clear"] == 0
     make_bundle(factory, "BND-1", 1000)
-    for code, defect_code, quantity, opened in (
+    for rework_economics_code, defect_code, quantity, opened in (
         ("RW-1", "OPEN-SEAM", 300, "2026-03-01"),
         ("RW-2", "OPEN-SEAM", 200, "2026-03-20"),
         ("RW-3", "STAIN", 100, "2026-03-10"),
@@ -147,7 +147,7 @@ def test_rework_economics_queue_cost_and_clearance(factory: Cli) -> None:
     ):
         factory.create(
             "rework-order",
-            code,
+            rework_economics_code,
             bundle_id="BND-1",
             defect_code=defect_code,
             quantity=quantity,
@@ -233,14 +233,14 @@ def test_quality_analytics_reports(factory: Cli) -> None:
         for row in density["rows"]
     ] == [("Nadia", "2026-03", 1, 100.0, 3.75), ("Hassan", "2026-02", 1, 0.0, 11.25)]
     make_bundle(factory, "BND-1", 1000)
-    for code, defect_code, quantity, opened in (
+    for quality_analytics_code, defect_code, quantity, opened in (
         ("RW-1", "OPEN-SEAM", 300, "2026-03-01"),
         ("RW-2", "OPEN-SEAM", 200, "2026-03-20"),
         ("RW-3", "STAIN", 100, "2026-02-15"),
     ):
         factory.create(
             "rework-order",
-            code,
+            quality_analytics_code,
             bundle_id="BND-1",
             defect_code=defect_code,
             quantity=quantity,

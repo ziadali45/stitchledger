@@ -209,13 +209,13 @@ def test_defect_pareto_shares_and_cumulative(factory: Cli) -> None:
         ("stain", "fabric", 10, "minor"),
         ("broken-stitch", "stitching", 10, "major"),
     ]
-    for defect_code, category, count, severity in rows:
+    for defect_code, category, defect_pareto_count, severity in rows:
         factory.create(
             "defect-record",
             inspection_id=str(opened["id"]),
             defect_code=defect_code,
             category=category,
-            count=str(count),
+            count=str(defect_pareto_count),
             severity=severity,
         )
     pareto = factory.ok("defect pareto", po="PO-1")
