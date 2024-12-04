@@ -141,8 +141,8 @@ def test_reschedule_rules(factory: Cli) -> None:
 
 
 def test_schedule_board_verdicts(factory: Cli) -> None:
-    code, board, _ = factory.run("schedule", "board", "--as-of", "2026-03-20")
-    assert code == 0
+    schedule_board_code, board, _ = factory.run("schedule", "board", "--as-of", "2026-03-20")
+    assert schedule_board_code == 0
     assert board["counts"]["unbooked"] == 1
     assert board["rows"][0]["verdict"] == "unbooked"
     book(factory)
@@ -153,8 +153,8 @@ def test_schedule_board_verdicts(factory: Cli) -> None:
     assert board["rows"][0]["days_to_cutoff"] == 2
     assert board["rows"][0]["verdict"] == "at_risk"
     pack(factory)
-    code, board, _ = factory.run("schedule", "board", "--as-of", "2026-03-25")
-    assert code == 0
+    schedule_board_code, board, _ = factory.run("schedule", "board", "--as-of", "2026-03-25")
+    assert schedule_board_code == 0
     assert board["rows"][0]["verdict"] == "on_track"
     assert board["rows"][0]["packed"] == 1000
     board = factory.negative("schedule", "board", "--as-of", "2026-03-28")
