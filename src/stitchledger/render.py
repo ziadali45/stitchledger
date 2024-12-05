@@ -9,11 +9,22 @@ from __future__ import annotations
 
 import json
 import sys
+from datetime import date
 from decimal import Decimal
 
 from stitchledger.config import Settings
 
 Payload = dict[str, object]
+
+
+def dated_payload(as_of: date, **fields: object) -> Payload:
+    """Board envelope: the as-of date first, then the board's own fields.
+
+    Every dated board reports the date its ledger snapshot describes;
+    one constructor owns that key so boards declare only their counts,
+    rows and verdict, and the envelope cannot drift between boards.
+    """
+    return {"as_of": as_of.isoformat(), **fields}
 
 
 def render_text(payload: Payload) -> str:

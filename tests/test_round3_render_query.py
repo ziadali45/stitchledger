@@ -55,3 +55,14 @@ def test_board_query_counts_do_not_grow_with_rows(factory: Cli) -> None:
     assert impact_queries <= 3
     board_queries = _count_queries(factory, lambda s: schedule_board(s, as_of=date(2026, 3, 20)))
     assert board_queries <= 3
+
+
+def test_dated_payload_envelope_puts_as_of_first() -> None:
+    from datetime import date
+
+    from stitchledger.render import dated_payload
+
+    envelope = dated_payload(date(2026, 3, 25), open_orders=3, verdict="audit_ready")
+    assert list(envelope) == ["as_of", "open_orders", "verdict"]
+    assert envelope["as_of"] == "2026-03-25"
+    assert envelope["open_orders"] == 3
