@@ -15,7 +15,7 @@ from datetime import date
 
 from stitchledger import validate as v
 from stitchledger.records import get_record
-from stitchledger.render import Payload
+from stitchledger.render import Payload, dated_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
@@ -68,16 +68,16 @@ def rework_summary(session: Session, *, as_of: date) -> Payload:
     done_pieces = by_status.get("done", {}).get("pieces", 0)
     scrapped_pieces = by_status.get("scrapped", {}).get("pieces", 0)
     open_pieces = sum(bucket["pieces"] for bucket in buckets.values())
-    return {
-        "as_of": as_of.isoformat(),
-        "by_status": by_status,
-        "open_pieces": open_pieces,
-        "age_buckets": buckets,
-        "aged_over_14d_pieces": aged_pieces,
-        "scrap_share_pct": v.percent_text(scrapped_pieces, done_pieces + scrapped_pieces),
-        "oldest_open": oldest,
-        "verdict": "aged_backlog" if aged_pieces else "current",
-    }
+    return dated_payload(
+        as_of,
+        by_status=by_status,
+        open_pieces=open_pieces,
+        age_buckets=buckets,
+        aged_over_14d_pieces=aged_pieces,
+        scrap_share_pct=v.percent_text(scrapped_pieces, done_pieces + scrapped_pieces),
+        oldest_open=oldest,
+        verdict="aged_backlog" if aged_pieces else "current",
+    )
 
 
 def first_pass(session: Session, *, kind: object = "") -> Payload:
