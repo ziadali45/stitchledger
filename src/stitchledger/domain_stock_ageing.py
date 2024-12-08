@@ -15,7 +15,7 @@ from datetime import date
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.render import Payload
+from stitchledger.render import Payload, dated_payload
 from stitchledger.store import Session, row_decimal, row_int
 
 AGE_BUCKETS = ((30, "0_30_days"), (90, "31_90_days"), (180, "91_180_days"))
@@ -79,15 +79,15 @@ def fabric_ageing(session: Session, *, as_of: date) -> Payload:
         {**bucket, "metres": str(v.quantize(Decimal(str(bucket["metres"])), "0.01"))}
         for bucket in buckets.values()
     ]
-    return {
-        "as_of": as_of.isoformat(),
-        "buckets": rendered,
-        "total_value_cents": total_value,
-        "aged_value_cents": aged_value,
-        "aged_share_pct": v.percent_text(aged_value, total_value),
-        "oldest": oldest,
-        "verdict": "aged" if total_value and aged_value * 10 > total_value else "current",
-    }
+    return dated_payload(
+        as_of,
+        buckets=rendered,
+        total_value_cents=total_value,
+        aged_value_cents=aged_value,
+        aged_share_pct=v.percent_text(aged_value, total_value),
+        oldest=oldest,
+        verdict="aged" if total_value and aged_value * 10 > total_value else "current",
+    )
 
 
 def trim_cover(session: Session) -> Payload:
