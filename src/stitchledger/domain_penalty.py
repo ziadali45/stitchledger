@@ -18,7 +18,7 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.errors import refused
 from stitchledger.records import create_record, get_record
-from stitchledger.render import Payload
+from stitchledger.render import Payload, dated_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
@@ -130,14 +130,14 @@ def accrue_penalties(session: Session, *, as_of: date, actor: str) -> Payload:
                     }
                 )
     accrue_penalties_total = sum(row_int(row, "amount_cents") for row in created)
-    return {
-        "as_of": as_of.isoformat(),
-        "created": created,
-        "created_count": len(created),
-        "created_cents": accrue_penalties_total,
-        "created_usd": v.format_money(accrue_penalties_total),
-        "verdict": "accrued" if created else "nothing_due",
-    }
+    return dated_payload(
+        as_of,
+        created=created,
+        created_count=len(created),
+        created_cents=accrue_penalties_total,
+        created_usd=v.format_money(accrue_penalties_total),
+        verdict="accrued" if created else "nothing_due",
+    )
 
 
 def waive_accrual(session: Session, accrual_id: int, *, reason: str, actor: str) -> Payload:
@@ -207,13 +207,13 @@ def penalty_exposure(session: Session, *, as_of: date) -> Payload:
             }
         )
     total_open = sum(row_int(row, "open_cents") for row in exposure)
-    return {
-        "as_of": as_of.isoformat(),
-        "rows": exposure,
-        "total_open_cents": total_open,
-        "total_open_usd": v.format_money(total_open),
-        "verdict": "exposure" if total_open else "clear",
-    }
+    return dated_payload(
+        as_of,
+        rows=exposure,
+        total_open_cents=total_open,
+        total_open_usd=v.format_money(total_open),
+        verdict="exposure" if total_open else "clear",
+    )
 
 
 def issue_debit_note(session: Session, raw: dict[str, object], *, actor: str) -> Payload:

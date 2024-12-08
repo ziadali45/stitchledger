@@ -21,7 +21,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.records import get_record
-from stitchledger.render import Payload
+from stitchledger.render import Payload, dated_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
@@ -121,18 +121,18 @@ def capa_ageing_board(session: Session, *, as_of: date) -> Payload:
         capa_ageing_verdict = "due_within_7"
     else:
         capa_ageing_verdict = "clear"
-    return {
-        "as_of": as_of.isoformat(),
-        "open_actions": len(capa_ageing_entries),
-        "overdue": overdue,
-        "critical_overdue": critical_overdue,
-        "due_within_7": due_within_7,
-        "buckets": buckets,
-        "total_exposure": str(v.quantize(total_exposure)),
-        "owners": owner_rows,
-        "rows": capa_ageing_entries,
-        "verdict": capa_ageing_verdict,
-    }
+    return dated_payload(
+        as_of,
+        open_actions=len(capa_ageing_entries),
+        overdue=overdue,
+        critical_overdue=critical_overdue,
+        due_within_7=due_within_7,
+        buckets=buckets,
+        total_exposure=str(v.quantize(total_exposure)),
+        owners=owner_rows,
+        rows=capa_ageing_entries,
+        verdict=capa_ageing_verdict,
+    )
 
 
 def repeat_finding_board(session: Session, *, as_of: date, window_days: int = 365) -> Payload:
@@ -175,15 +175,15 @@ def repeat_finding_board(session: Session, *, as_of: date, window_days: int = 36
         repeat_finding_verdict = "watch"
     else:
         repeat_finding_verdict = "clear"
-    return {
-        "as_of": as_of.isoformat(),
-        "window_days": window,
-        "since": since,
-        "pairs": len(repeat_finding_entries),
-        "repeat_pairs": repeats,
-        "rows": repeat_finding_entries,
-        "verdict": repeat_finding_verdict,
-    }
+    return dated_payload(
+        as_of,
+        window_days=window,
+        since=since,
+        pairs=len(repeat_finding_entries),
+        repeat_pairs=repeats,
+        rows=repeat_finding_entries,
+        verdict=repeat_finding_verdict,
+    )
 
 
 def buyer_audit_profile(session: Session, buyer_id: int, *, as_of: date) -> Payload:

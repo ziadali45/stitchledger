@@ -16,7 +16,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.records import get_record
-from stitchledger.render import Payload
+from stitchledger.render import Payload, dated_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
@@ -56,14 +56,14 @@ def certificate_expiry(session: Session, *, as_of: date, warn_days: int = 90) ->
     certificate_expiry_verdict = (
         "expired_present" if expired else "expiring_soon" if expiring else "all_valid"
     )
-    return {
-        "as_of": as_of.isoformat(),
-        "warn_days": warn,
-        "certificates": certificates,
-        "expired": expired,
-        "expiring": expiring,
-        "verdict": certificate_expiry_verdict,
-    }
+    return dated_payload(
+        as_of,
+        warn_days=warn,
+        certificates=certificates,
+        expired=expired,
+        expiring=expiring,
+        verdict=certificate_expiry_verdict,
+    )
 
 
 def buyer_compliance(session: Session, buyer_id: int, *, as_of: date) -> Payload:
@@ -179,18 +179,18 @@ def cash_forecast(session: Session, *, as_of: date, weeks: int = 8) -> Payload:
                 "items": bucket["items"],
             }
         )
-    return {
-        "as_of": as_of.isoformat(),
-        "weeks": week_count,
-        "overdue_cents": overdue_cents,
-        "beyond_horizon_cents": beyond_cents,
-        "forecast_total_cents": cumulative,
-        "rows": cash_forecast_rows,
-        "verdict": "overdue_receivables" if overdue_cents else "scheduled",
-        "forecast_total_usd": v.format_money(cumulative),
-        "collection_share_pct": str(
+    return dated_payload(
+        as_of,
+        weeks=week_count,
+        overdue_cents=overdue_cents,
+        beyond_horizon_cents=beyond_cents,
+        forecast_total_cents=cumulative,
+        rows=cash_forecast_rows,
+        verdict="overdue_receivables" if overdue_cents else "scheduled",
+        forecast_total_usd=v.format_money(cumulative),
+        collection_share_pct=str(
             v.quantize(Decimal(cumulative * 100) / Decimal(cumulative + beyond_cents))
         )
         if cumulative + beyond_cents
         else "100.00",
-    }
+    )

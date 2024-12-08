@@ -27,7 +27,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.records import get_record
-from stitchledger.render import Payload
+from stitchledger.render import Payload, dated_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, require_row, row_int
 
@@ -119,14 +119,14 @@ def buyer_risk_board(session: Session, *, as_of: date) -> Payload:
         buyer_risk_verdict = "watch_present"
     else:
         buyer_risk_verdict = "calm"
-    return {
-        "as_of": as_of.isoformat(),
-        "buyers": len(scored),
-        "factory_open_value_cents": factory_open,
-        "by_band": bands,
-        "rows": scored,
-        "verdict": buyer_risk_verdict,
-    }
+    return dated_payload(
+        as_of,
+        buyers=len(scored),
+        factory_open_value_cents=factory_open,
+        by_band=bands,
+        rows=scored,
+        verdict=buyer_risk_verdict,
+    )
 
 
 def _bucket(days_overdue: int) -> str:

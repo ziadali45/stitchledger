@@ -20,7 +20,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.render import Payload
+from stitchledger.render import Payload, dated_payload
 from stitchledger.store import Session, row_int
 
 SKILLS = ("sewing", "overlock", "flatlock", "quality", "cutting", "pressing")
@@ -77,16 +77,16 @@ def skill_coverage_board(session: Session, *, as_of: date) -> Payload:
         skill_coverage_verdict = "thin_coverage"
     else:
         skill_coverage_verdict = "covered"
-    return {
-        "as_of": as_of.isoformat(),
-        "expiry_horizon_days": EXPIRY_HORIZON_DAYS,
-        "skills": len(skill_coverage_rows),
-        "single_point_skills": single_points,
-        "thin_skills": thin,
-        "expiring_soon": sum(int(str(row["expiring_soon"])) for row in skill_coverage_rows),
-        "rows": skill_coverage_rows,
-        "verdict": skill_coverage_verdict,
-    }
+    return dated_payload(
+        as_of,
+        expiry_horizon_days=EXPIRY_HORIZON_DAYS,
+        skills=len(skill_coverage_rows),
+        single_point_skills=single_points,
+        thin_skills=thin,
+        expiring_soon=sum(int(str(row["expiring_soon"])) for row in skill_coverage_rows),
+        rows=skill_coverage_rows,
+        verdict=skill_coverage_verdict,
+    )
 
 
 def cross_training_plan(session: Session, *, as_of: date, target_per_skill: int = 3) -> Payload:
@@ -145,15 +145,15 @@ def cross_training_plan(session: Session, *, as_of: date, target_per_skill: int 
         cross_training_verdict = "training_needed"
     else:
         cross_training_verdict = "depth_met"
-    return {
-        "as_of": as_of.isoformat(),
-        "target_per_skill": target,
-        "skills_below_target": len(cross_training_rows),
-        "total_deficit": total_deficit,
-        "unfillable": unfillable,
-        "rows": cross_training_rows,
-        "verdict": cross_training_verdict,
-    }
+    return dated_payload(
+        as_of,
+        target_per_skill=target,
+        skills_below_target=len(cross_training_rows),
+        total_deficit=total_deficit,
+        unfillable=unfillable,
+        rows=cross_training_rows,
+        verdict=cross_training_verdict,
+    )
 
 
 def absence_risk_board(session: Session, *, as_of: date, window_days: int = 30) -> Payload:
@@ -216,12 +216,12 @@ def absence_risk_board(session: Session, *, as_of: date, window_days: int = 30) 
         absence_risk_verdict = "staffed"
     else:
         absence_risk_verdict = "no_active_lines"
-    return {
-        "as_of": as_of.isoformat(),
-        "window_days": window,
-        "since": since,
-        "lines": len(absence_risk_entries),
-        "at_risk_lines": at_risk,
-        "rows": absence_risk_entries,
-        "verdict": absence_risk_verdict,
-    }
+    return dated_payload(
+        as_of,
+        window_days=window,
+        since=since,
+        lines=len(absence_risk_entries),
+        at_risk_lines=at_risk,
+        rows=absence_risk_entries,
+        verdict=absence_risk_verdict,
+    )
