@@ -17,7 +17,7 @@ from datetime import date
 from stitchledger import validate as v
 from stitchledger.errors import refused
 from stitchledger.records import create_record, get_record
-from stitchledger.render import Payload
+from stitchledger.render import Payload, dated_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
@@ -242,13 +242,13 @@ def sample_ageing(session: Session, *, as_of: date) -> Payload:
             }
         )
     overdue = sum(1 for row in ageing if row_int(row, "days_overdue") > 0)
-    return {
-        "as_of": as_of.isoformat(),
-        "rows": ageing,
-        "awaiting": len(ageing),
-        "overdue": overdue,
-        "verdict": "overdue" if overdue else "clear",
-    }
+    return dated_payload(
+        as_of,
+        rows=ageing,
+        awaiting=len(ageing),
+        overdue=overdue,
+        verdict="overdue" if overdue else "clear",
+    )
 
 
 def create_cut_plan(session: Session, raw: dict[str, object], *, actor: str) -> Payload:
