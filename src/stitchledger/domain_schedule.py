@@ -18,7 +18,7 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.dates import business_days_between
 from stitchledger.records import get_record
-from stitchledger.render import Payload
+from stitchledger.render import Payload, dated_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int
 
@@ -213,10 +213,10 @@ def order_board(session: Session, *, as_of: date, limit: int = 50) -> Payload:
                 ),
             }
         )
-    return {
-        "as_of": as_of.isoformat(),
-        "open_orders": len(board),
-        "overdue_orders": overdue,
-        "rows": board,
-        "verdict": "overdue_orders" if overdue else "on_schedule",
-    }
+    return dated_payload(
+        as_of,
+        open_orders=len(board),
+        overdue_orders=overdue,
+        rows=board,
+        verdict="overdue_orders" if overdue else "on_schedule",
+    )
