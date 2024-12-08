@@ -8,7 +8,7 @@ from stitchledger import validate as v
 from stitchledger.domain_quality import require_releasable
 from stitchledger.errors import refused, unusable
 from stitchledger.records import create_record, get_record, resolve_ref
-from stitchledger.render import Payload
+from stitchledger.render import Payload, dated_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
@@ -95,11 +95,9 @@ def invoice_ageing(session: Session, *, as_of: date) -> Payload:
         }
         for bucket in order
     ]
-    return {
-        "as_of": as_of.isoformat(),
-        "total_outstanding_cents": sum(row_int(r, "outstanding_cents") for r in out),
-        "rows": out,
-    }
+    return dated_payload(
+        as_of, total_outstanding_cents=sum(row_int(r, "outstanding_cents") for r in out), rows=out
+    )
 
 
 def buyer_exposure(session: Session, buyer_id: int) -> Payload:

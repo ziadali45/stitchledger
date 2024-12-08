@@ -18,7 +18,7 @@ from stitchledger import validate as v
 from stitchledger.domain_quality import shipment_release_check
 from stitchledger.errors import refused
 from stitchledger.records import create_record, get_record, transition_record
-from stitchledger.render import Payload
+from stitchledger.render import Payload, dated_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
@@ -177,12 +177,9 @@ def schedule_board(session: Session, *, as_of: date) -> Payload:
             }
         )
     attention = counts["cutoff_missed"] + counts["unbooked_late"] + counts["at_risk"]
-    return {
-        "as_of": as_of.isoformat(),
-        "rows": board,
-        "counts": counts,
-        "verdict": "attention" if attention else "clear",
-    }
+    return dated_payload(
+        as_of, rows=board, counts=counts, verdict="attention" if attention else "clear"
+    )
 
 
 def quote_comparison(session: Session, po_id: int, *, cbm: str, as_of: date) -> Payload:
@@ -267,9 +264,9 @@ def consolidation_plan(session: Session, *, as_of: date) -> Payload:
         }
         for row in consolidation_rows
     ]
-    return {
-        "as_of": as_of.isoformat(),
-        "groups": groups,
-        "consolidatable_groups": sum(1 for g in groups if g["consolidatable"]),
-        "verdict": "planned" if groups else "empty",
-    }
+    return dated_payload(
+        as_of,
+        groups=groups,
+        consolidatable_groups=sum(1 for g in groups if g["consolidatable"]),
+        verdict="planned" if groups else "empty",
+    )

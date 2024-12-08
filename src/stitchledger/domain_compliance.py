@@ -15,7 +15,7 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.errors import StitchError, refused
 from stitchledger.records import get_record
-from stitchledger.render import Payload
+from stitchledger.render import Payload, dated_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int
 
@@ -176,12 +176,9 @@ def capa_overdue(session: Session, *, as_of: date) -> Payload:
         {**row, "days_overdue": (as_of - v.parse_date(row["due_date"], "due_date")).days}
         for row in capa_overdue_rows
     ]
-    return {
-        "as_of": as_of.isoformat(),
-        "overdue": len(enriched),
-        "rows": enriched,
-        "verdict": "overdue" if enriched else "clear",
-    }
+    return dated_payload(
+        as_of, overdue=len(enriched), rows=enriched, verdict="overdue" if enriched else "clear"
+    )
 
 
 def close_finding(session: Session, key: object, *, actor: str) -> Payload:
