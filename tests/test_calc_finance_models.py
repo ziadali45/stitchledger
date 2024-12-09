@@ -86,3 +86,66 @@ def test_capex_depreciation_both_bases() -> None:
     assert old_outcome["straight_line_book_cents"] == 1200000
     assert old_outcome["declining_balance_book_cents"] == 1200000
     assert old_outcome["verdict"] == "asset_fully_depreciated"
+
+
+def test_lease_liability_present_value_discounts_payments() -> None:
+    lease_case = {
+        "payments_cents": "12000000,12000000,12600000,12600000,13230000",
+        "discount_bp": "800",
+    }
+    lease_outcome = run_calc("lease-liability-present-value", lease_case)
+    assert lease_outcome["years"] == 5
+    assert lease_outcome["total_payments_cents"] == 62430000
+    assert lease_outcome["present_value_cents"] == 49666956
+    assert lease_outcome["finance_charge_cents"] == 12763045
+    assert lease_outcome["first_year_interest_cents"] == 3973357
+    undiscounted = run_calc("lease-liability-present-value", {**lease_case, "discount_bp": "0"})
+    assert undiscounted["present_value_cents"] == 62430000
+    assert undiscounted["finance_charge_cents"] == 0
+
+
+def test_insurance_premium_allocation_sums_to_premium() -> None:
+    premium_case = {
+        "premium_cents": "1000001",
+        "insured_values_cents": "50000000,30000000,20000000",
+    }
+    premium_outcome = run_calc("insurance-premium-allocation", premium_case)
+    assert premium_outcome["sites"] == 3
+    assert premium_outcome["allocations_cents"] == "500001,300000,200000"
+    assert premium_outcome["allocated_total_cents"] == 1000001
+    assert str(premium_outcome["largest_site_share_pct"]) == "50.00"
+    equal_case = {"premium_cents": "100", "insured_values_cents": "1,1,1"}
+    equal_outcome = run_calc("insurance-premium-allocation", equal_case)
+    assert equal_outcome["allocations_cents"] == "34,33,33"
+    assert equal_outcome["allocated_total_cents"] == 100
+
+
+def test_duty_deferral_benefit_net_of_fee() -> None:
+    deferral_case = {
+        "duty_cents": "8000000",
+        "deferral_days": "45",
+        "cost_of_capital_bp": "1200",
+        "fee_cents": "5000",
+    }
+    deferral_outcome = run_calc("duty-deferral-benefit", deferral_case)
+    assert deferral_outcome["gross_benefit_cents"] == 120000
+    assert deferral_outcome["net_benefit_cents"] == 115000
+    assert str(deferral_outcome["benefit_bp_of_duty"]) == "143.75"
+    assert deferral_outcome["verdict"] == "deferral_pays"
+    costly_outcome = run_calc("duty-deferral-benefit", {**deferral_case, "fee_cents": "200000"})
+    assert costly_outcome["verdict"] == "deferral_costly"
+    assert_calc_refusal(
+        "duty-deferral-benefit", {**deferral_case, "deferral_days": "400"}, "out_of_range"
+    )
+
+
+def test_withholding_gross_up_uplift() -> None:
+    gross_case = {"net_cents": "1000000", "withholding_bp": "1500"}
+    gross_outcome = run_calc("withholding-gross-up", gross_case)
+    assert gross_outcome["gross_cents"] == 1176471
+    assert gross_outcome["withholding_tax_cents"] == 176471
+    assert str(gross_outcome["uplift_pct"]) == "17.65"
+    assert gross_outcome["verdict"] == "gross_up_material"
+    routine_outcome = run_calc("withholding-gross-up", {**gross_case, "withholding_bp": "500"})
+    assert routine_outcome["gross_cents"] == 1052632
+    assert routine_outcome["verdict"] == "gross_up_routine"
