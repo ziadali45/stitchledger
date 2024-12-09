@@ -16,9 +16,12 @@ from stitchledger.engine import (
     Values,
     bp_frac,
     ceil,
+    decimal_list,
+    floor,
     grouped,
     int_list,
     paired_lengths,
+    pct,
     positive_int,
 )
 from stitchledger.errors import unusable
@@ -159,6 +162,118 @@ def capex_depreciation_schedule(values: Values) -> dict[str, object]:
         "accumulated_straight_cents": ceil(cost - straight_book),
         "remaining_life_years": max(life - elapsed, 0),
         "verdict": "asset_fully_depreciated" if elapsed >= life else "asset_in_life",
+    }
+
+
+@C("payments_cents:t discount_bp:bp")
+def lease_liability_present_value(values: Values) -> dict[str, object]:
+    """Lease liability as present value of annual payments in arrears.
+
+    Rent for factory buildings is debt in substance: discounting
+    each annual payment at the incremental borrowing rate states
+    the liability, and the gap to undiscounted payments is the
+    finance charge still to unwind over the lease term.
+    """
+    payments = decimal_list(values, "payments_cents")
+    discount_rate = bp_frac(values, "discount_bp")
+    present_value = sum(
+        (payment / (1 + discount_rate) ** (slot + 1) for slot, payment in enumerate(payments)),
+        Decimal(0),
+    )
+    total_payments = sum(payments, Decimal(0))
+    return {
+        "years": len(payments),
+        "total_payments_cents": ceil(total_payments),
+        "present_value_cents": ceil(present_value),
+        "finance_charge_cents": ceil(total_payments - present_value),
+        "first_year_interest_cents": ceil(present_value * discount_rate),
+        "verdict": "lease_liability_recognised",
+    }
+
+
+@C("premium_cents:i insured_values_cents:t")
+def insurance_premium_allocation(values: Values) -> dict[str, object]:
+    """Allocate a blanket premium across sites by insured value, to the cent.
+
+    Proportional shares rarely land on whole cents; largest-remainder
+    rounding distributes the leftover cents to the sites whose exact
+    shares came closest to the next cent, so allocations always sum
+    back to the premium invoiced.
+    """
+    premium = positive_int(values, "premium_cents")
+    insured_values = decimal_list(values, "insured_values_cents")
+    if any(value <= 0 for value in insured_values):
+        raise unusable("out_of_range", "insured_values_cents entries must be positive")
+    total_value = sum(insured_values, Decimal(0))
+    exact_shares = [Decimal(premium) * value / total_value for value in insured_values]
+    allocations = [floor(share) for share in exact_shares]
+    leftover = premium - sum(allocations)
+    remainder_order = sorted(
+        range(len(insured_values)),
+        key=lambda slot: exact_shares[slot] - allocations[slot],
+        reverse=True,
+    )
+    for slot in remainder_order[:leftover]:
+        allocations[slot] += 1
+    return {
+        "sites": len(insured_values),
+        "premium_cents": premium,
+        "allocations_cents": ",".join(str(allocation) for allocation in allocations),
+        "allocated_total_cents": sum(allocations),
+        "largest_site_share_pct": pct(max(insured_values), total_value),
+        "verdict": "premium_allocated",
+    }
+
+
+@C("duty_cents:i deferral_days:i cost_of_capital_bp:bp fee_cents:i=0")
+def duty_deferral_benefit(values: Values) -> dict[str, object]:
+    """Working-capital benefit of deferring duty payment, net of fees.
+
+    Deferred duty is an interest-free loan from customs for the
+    deferral window; valued at the factory's cost of capital it
+    often exceeds the guarantee fee. Benefit is stated per entry so
+    it can be compared with broker charges directly.
+    """
+    duty = Decimal(positive_int(values, "duty_cents"))
+    deferral_days = positive_int(values, "deferral_days")
+    if deferral_days > 366:
+        raise unusable("out_of_range", "deferral_days cannot exceed a year")
+    capital_rate = bp_frac(values, "cost_of_capital_bp")
+    fee = Decimal(values["fee_cents"]) if isinstance(values["fee_cents"], int) else Decimal(0)
+    gross_benefit = duty * capital_rate * deferral_days / 360
+    net_benefit = gross_benefit - fee
+    return {
+        "duty_cents": ceil(duty),
+        "deferral_days": deferral_days,
+        "gross_benefit_cents": ceil(gross_benefit),
+        "fee_cents": ceil(fee),
+        "net_benefit_cents": ceil(net_benefit),
+        "benefit_bp_of_duty": v.quantize(net_benefit / duty * 10000),
+        "verdict": "deferral_pays" if net_benefit > 0 else "deferral_costly",
+    }
+
+
+@C("net_cents:i withholding_bp:bp")
+def withholding_gross_up(values: Values) -> dict[str, object]:
+    """Gross contract value when the factory bears withholding tax.
+
+    A consultant quoting net of withholding costs more than the
+    quoted fee: gross divides by one minus the tax rate, and the
+    uplift grows faster than the rate. Both tax and uplift share
+    are stated for contract approval.
+    """
+    net = Decimal(positive_int(values, "net_cents"))
+    withholding_rate = bp_frac(values, "withholding_bp")
+    if withholding_rate >= 1:
+        raise unusable("out_of_range", "withholding_bp must be below 10000")
+    gross = net / (1 - withholding_rate)
+    tax = gross - net
+    return {
+        "net_cents": ceil(net),
+        "gross_cents": ceil(gross),
+        "withholding_tax_cents": ceil(tax),
+        "uplift_pct": pct(tax, net),
+        "verdict": "gross_up_material" if withholding_rate > Decimal("0.1") else "gross_up_routine",
     }
 
 
