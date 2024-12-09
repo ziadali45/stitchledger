@@ -30,14 +30,14 @@ def demurrage_cost(values: Values) -> dict[str, object]:
     has sat beyond a threshold; the split is shown so the invoice can be
     checked line by line against the tariff.
     """
-    days = positive_int(values, "days_at_terminal")
+    demurrage_cost_days = positive_int(values, "days_at_terminal")
     free = i(values, "free_days")
     base = Decimal(positive_int(values, "base_rate_cents"))
     tier_after = positive_int(values, "tier_after_days")
     tier = Decimal(positive_int(values, "tier_rate_cents"))
     if free < 0:
         raise unusable("out_of_range", "free_days cannot be negative", field="free_days")
-    chargeable = max(days - free, 0)
+    chargeable = max(demurrage_cost_days - free, 0)
     base_days = min(chargeable, tier_after)
     tier_days = chargeable - base_days
     demurrage_cost_total = base * base_days + tier * tier_days
@@ -193,13 +193,13 @@ def rollover_cost(values: Values) -> dict[str, object]:
     """
     cartons = positive_int(values, "cartons")
     storage_per_day = Decimal(positive_int(values, "storage_cents_per_carton_day"))
-    days = positive_int(values, "days_to_next_sailing")
+    rollover_cost_days = positive_int(values, "days_to_next_sailing")
     rebooking = Decimal(i(values, "rebooking_cents"))
     order_value = Decimal(positive_int(values, "order_value_cents"))
     penalty_bp = bp_frac(values, "penalty_bp")
     if rebooking < 0:
         raise unusable("out_of_range", "rebooking cannot be negative")
-    storage = Decimal(cartons) * storage_per_day * days
+    storage = Decimal(cartons) * storage_per_day * rollover_cost_days
     penalty = order_value * penalty_bp
     return {
         "storage_cents": ceil(storage),

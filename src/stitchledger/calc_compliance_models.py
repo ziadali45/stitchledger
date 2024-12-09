@@ -210,7 +210,7 @@ def ergonomic_lift_index(values: Values) -> dict[str, object]:
     are declared inputs from the assessor's tables, never invented
     inside the calculator.
     """
-    load = positive(values, "load_kg")
+    ergonomic_lift_load = positive(values, "load_kg")
     horizontal = positive(values, "horizontal_cm")
     vertical = d(values, "vertical_cm")
     travel = positive(values, "travel_cm")
@@ -236,7 +236,7 @@ def ergonomic_lift_index(values: Values) -> dict[str, object]:
     )
     if recommended <= 0:
         raise unusable("out_of_range", "lift geometry drives recommended limit to zero")
-    lift_index = load / recommended
+    lift_index = ergonomic_lift_load / recommended
     return {
         "horizontal_factor": v.quantize(horizontal_factor, "0.0001"),
         "vertical_factor": v.quantize(vertical_factor, "0.0001"),

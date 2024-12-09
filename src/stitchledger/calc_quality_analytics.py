@@ -141,18 +141,18 @@ def defect_escape_probability(values: Values) -> dict[str, object]:
 )
 def rework_capacity_plan(values: Values) -> dict[str, object]:
     """Operator-days and headcount to clear a rework queue by a target."""
-    pieces = i(values, "open_pieces")
+    rework_capacity_pieces = i(values, "open_pieces")
     minutes = positive(values, "minutes_per_piece")
-    operators = positive_int(values, "operators")
+    rework_capacity_operators = positive_int(values, "operators")
     shift = positive_int(values, "shift_minutes")
     efficiency = bp_frac(values, "efficiency_bp")
     target_days = positive_int(values, "target_days")
     if efficiency == 0:
         raise unusable("bad_efficiency", "efficiency_bp must be above zero")
-    work_minutes = Decimal(pieces) * minutes
+    work_minutes = Decimal(rework_capacity_pieces) * minutes
     effective = Decimal(shift) * efficiency
-    capacity_per_day = Decimal(operators) * effective / minutes
-    days_to_clear = work_minutes / (Decimal(operators) * effective)
+    capacity_per_day = Decimal(rework_capacity_operators) * effective / minutes
+    days_to_clear = work_minutes / (Decimal(rework_capacity_operators) * effective)
     required = ceil(work_minutes / (Decimal(target_days) * effective))
     return {
         "work_minutes": v.quantize(work_minutes, "1"),
@@ -160,7 +160,7 @@ def rework_capacity_plan(values: Values) -> dict[str, object]:
         "capacity_pieces_per_day": v.quantize(capacity_per_day),
         "days_to_clear": v.quantize(days_to_clear),
         "operators_required_for_target": required,
-        "verdict": "capacity_short" if operators < required else "capacity_ok",
+        "verdict": "capacity_short" if rework_capacity_operators < required else "capacity_ok",
     }
 
 
@@ -178,12 +178,12 @@ def inspection_staffing(values: Values) -> dict[str, object]:
     available = i(values, "available_inspectors")
     if utilisation == 0:
         raise unusable("bad_utilisation", "utilisation_bp must be above zero")
-    pieces = lots * sample
-    inspection_minutes = Decimal(pieces) * minutes
+    inspection_staffing_pieces = lots * sample
+    inspection_minutes = Decimal(inspection_staffing_pieces) * minutes
     effective = Decimal(shift) * utilisation
     required = ceil(inspection_minutes / effective) if inspection_minutes else 0
     return {
-        "pieces_per_day": pieces,
+        "pieces_per_day": inspection_staffing_pieces,
         "inspection_minutes_per_day": v.quantize(inspection_minutes, "1"),
         "effective_minutes_per_inspector": v.quantize(effective, "1"),
         "inspectors_required": required,

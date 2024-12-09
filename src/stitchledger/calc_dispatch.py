@@ -80,15 +80,15 @@ def heijunka_mix(values: Values) -> dict[str, object]:
     share_b = i(values, "style_b_share_bp")
     if share_a + share_b > 10000:
         raise unusable("share_over_100", "style shares exceed 10000 basis points in total")
-    pieces = positive_int(values, "daily_pieces")
+    heijunka_mix_pieces = positive_int(values, "daily_pieces")
     shift = positive(values, "shift_minutes")
     exact = [
-        Decimal(pieces * heijunka_mix_share) / 10000
+        Decimal(heijunka_mix_pieces * heijunka_mix_share) / 10000
         for heijunka_mix_share in (share_a, share_b, 10000 - share_a - share_b)
     ]
     allocated = [int(part) for part in exact]
     for index in sorted(range(3), key=lambda k: exact[k] - allocated[k], reverse=True):
-        if sum(allocated) >= pieces:
+        if sum(allocated) >= heijunka_mix_pieces:
             break
         allocated[index] += 1
     a_pieces, b_pieces, other_pieces = allocated

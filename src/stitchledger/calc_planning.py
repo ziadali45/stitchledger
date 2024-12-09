@@ -40,11 +40,15 @@ def capacity_load(values: Values) -> dict[str, object]:
     """Booked standard minutes against available line minutes."""
     booked = d(values, "booked_minutes")
     available = positive(values, "available_minutes")
-    load = pct(booked, available)
+    capacity_load_value = pct(booked, available)
     return {
-        "load_pct": load,
+        "load_pct": capacity_load_value,
         "free_minutes": v.quantize(available - booked),
-        "verdict": "overloaded" if load > 100 else "tight" if load > 90 else "available",
+        "verdict": "overloaded"
+        if capacity_load_value > 100
+        else "tight"
+        if capacity_load_value > 90
+        else "available",
     }
 
 
@@ -53,17 +57,17 @@ def production_days(values: Values) -> dict[str, object]:
     """Working days to sew an order on one line at planned efficiency."""
     qty = Decimal(i(values, "quantity"))
     smv = positive(values, "smv_minutes")
-    operators = Decimal(i(values, "operators"))
+    production_days_operators = Decimal(i(values, "operators"))
     minutes = positive(values, "shift_minutes")
     efficiency = bp_frac(values, "efficiency_bp")
-    if operators <= 0 or efficiency <= 0:
+    if production_days_operators <= 0 or efficiency <= 0:
         raise unusable("out_of_range", "operators and efficiency must be positive")
-    daily = operators * minutes * efficiency / smv
-    days = qty / daily
+    daily = production_days_operators * minutes * efficiency / smv
+    production_days_value = qty / daily
     return {
         "daily_output": v.quantize(daily),
-        "production_days": v.quantize(days),
-        "whole_days": ceil(days),
+        "production_days": v.quantize(production_days_value),
+        "whole_days": ceil(production_days_value),
     }
 
 
@@ -230,8 +234,8 @@ def forecast(values: Values) -> dict[str, object]:
 def seasonality(values: Values) -> dict[str, object]:
     """Seasonal demand index."""
     month = d(values, "month_demand")
-    average = positive(values, "average_month_demand")
-    index = month / average
+    seasonality_average = positive(values, "average_month_demand")
+    index = month / seasonality_average
     return {
         "seasonality_index": v.quantize(index, "0.0001"),
         "verdict": "peak"
@@ -283,19 +287,19 @@ def operators_for_date(values: Values) -> dict[str, object]:
     """Operators needed to finish a quantity in the working days left."""
     operators_for_quantity = Decimal(i(values, "quantity"))
     smv = positive(values, "smv_minutes")
-    days = i(values, "working_days")
+    operators_for_days = i(values, "working_days")
     minutes = positive(values, "shift_minutes")
     efficiency = Decimal(i(values, "efficiency_bp")) / 10000
-    if days <= 0 or efficiency <= 0:
+    if operators_for_days <= 0 or efficiency <= 0:
         raise unusable("out_of_range", "working_days and efficiency must be positive")
     required_minutes = operators_for_quantity * smv / efficiency
-    per_operator = minutes * days
-    operators = math.ceil(required_minutes / per_operator)
+    per_operator = minutes * operators_for_days
+    operators_for_operators = math.ceil(required_minutes / per_operator)
     return {
         "required_minutes": v.quantize(required_minutes, "0.01"),
         "minutes_per_operator": v.quantize(per_operator, "0.01"),
-        "operators_required": operators,
-        "utilisation_pct": pct(required_minutes, per_operator * operators),
+        "operators_required": operators_for_operators,
+        "utilisation_pct": pct(required_minutes, per_operator * operators_for_operators),
     }
 
 

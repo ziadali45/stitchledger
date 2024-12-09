@@ -39,26 +39,26 @@ def lpt_balance(values: Values) -> dict[str, object]:
     as waiting at the bottleneck station.
     """
     tasks = sorted(decimal_list(values, "task_minutes"), reverse=True)
-    operators = positive_int(values, "operators")
+    lpt_balance_operators = positive_int(values, "operators")
     if any(task <= 0 for task in tasks):
         raise unusable("out_of_range", "task_minutes entries must be positive")
-    loads = [Decimal(0)] * operators
-    dealt = [0] * operators
+    loads = [Decimal(0)] * lpt_balance_operators
+    dealt = [0] * lpt_balance_operators
     for task in tasks:
-        lightest = min(range(operators), key=lambda slot: loads[slot])
+        lightest = min(range(lpt_balance_operators), key=lambda slot: loads[slot])
         loads[lightest] += task
         dealt[lightest] += 1
     makespan = max(loads)
     lpt_balance_total = sum(tasks, Decimal(0))
-    idle = makespan * operators - lpt_balance_total
+    idle = makespan * lpt_balance_operators - lpt_balance_total
     return {
-        "operators": operators,
+        "operators": lpt_balance_operators,
         "tasks": len(tasks),
-        "loads_minutes": ",".join(str(v.quantize(load)) for load in loads),
+        "loads_minutes": ",".join(str(v.quantize(lpt_balance_load)) for lpt_balance_load in loads),
         "tasks_per_operator": ",".join(str(count) for count in dealt),
         "makespan_minutes": v.quantize(makespan),
         "idle_minutes": v.quantize(idle),
-        "balance_efficiency_pct": pct(lpt_balance_total, makespan * operators),
+        "balance_efficiency_pct": pct(lpt_balance_total, makespan * lpt_balance_operators),
         "verdict": "balanced" if idle <= makespan / 10 else "rebalance",
     }
 
@@ -128,9 +128,9 @@ def first_fit_decreasing(values: Values) -> dict[str, object]:
     pallets: list[Decimal] = []
     counts: list[int] = []
     for carton in cartons:
-        for slot, load in enumerate(pallets):
-            if load + carton <= first_fit_capacity:
-                pallets[slot] = load + carton
+        for slot, first_fit_load in enumerate(pallets):
+            if first_fit_load + carton <= first_fit_capacity:
+                pallets[slot] = first_fit_load + carton
                 counts[slot] += 1
                 break
         else:
@@ -140,7 +140,7 @@ def first_fit_decreasing(values: Values) -> dict[str, object]:
     return {
         "cartons": len(cartons),
         "pallets": len(pallets),
-        "pallet_loads_kg": ",".join(str(v.quantize(load)) for load in pallets),
+        "pallet_loads_kg": ",".join(str(v.quantize(first_fit_load)) for first_fit_load in pallets),
         "cartons_per_pallet": ",".join(str(count) for count in counts),
         "fill_pct": pct(shipped, first_fit_capacity * len(pallets)),
         "lightest_pallet_kg": v.quantize(min(pallets)),

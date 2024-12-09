@@ -197,10 +197,10 @@ def working_capital(values: Values) -> dict[str, object]:
     terms = i(values, "buyer_terms_days")
     order_value = Decimal(i(values, "order_value_cents"))
     annual_bp = bp_frac(values, "annual_rate_bp")
-    days = fabric_days + terms
-    finance = order_value * annual_bp * Decimal(days) / 365
+    working_capital_days = fabric_days + terms
+    finance = order_value * annual_bp * Decimal(working_capital_days) / 365
     return {
-        "cash_cycle_days": days,
+        "cash_cycle_days": working_capital_days,
         "finance_cost_cents": ceil(finance),
         "finance_cost_pct": pct(finance, order_value) if order_value else Decimal(0),
     }
@@ -260,12 +260,12 @@ def quote_price(values: Values) -> dict[str, object]:
 def payment_terms_cost(values: Values) -> dict[str, object]:
     """Financing cost of buyer payment terms at an annual rate."""
     payment_terms_amount = Decimal(i(values, "amount_cents"))
-    days = i(values, "terms_days")
+    payment_terms_days = i(values, "terms_days")
     rate_bp = Decimal(i(values, "annual_rate_bp"))
-    cost = payment_terms_amount * rate_bp / 10000 * Decimal(days) / Decimal(365)
+    cost = payment_terms_amount * rate_bp / 10000 * Decimal(payment_terms_days) / Decimal(365)
     return {
         "amount_cents": int(payment_terms_amount),
-        "terms_days": days,
+        "terms_days": payment_terms_days,
         "financing_cost_cents": ceil(cost),
         "effective_price_cents": int(payment_terms_amount) - ceil(cost),
         "cost_pct": pct(cost, payment_terms_amount) if payment_terms_amount else Decimal(0),
