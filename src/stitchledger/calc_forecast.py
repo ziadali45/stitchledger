@@ -153,20 +153,20 @@ def seasonal_index(values: Values) -> dict[str, object]:
         raise unusable("out_of_range", "monthly_history average must be positive")
     years = len(history) // season
     indices = [sum(history[slot::season], Decimal(0)) / years / grand for slot in range(season)]
-    peak = max(range(season), key=lambda slot: indices[slot])
+    seasonal_index_peak = max(range(season), key=lambda slot: indices[slot])
     trough = min(range(season), key=lambda slot: indices[slot])
     return {
         "seasons": years,
         "season_length": season,
         "indices": ",".join(str(v.quantize(index, "0.0001")) for index in indices),
-        "peak_slot": peak + 1,
-        "peak_index": v.quantize(indices[peak], "0.0001"),
+        "peak_slot": seasonal_index_peak + 1,
+        "peak_index": v.quantize(indices[seasonal_index_peak], "0.0001"),
         "trough_slot": trough + 1,
         "trough_index": v.quantize(indices[trough], "0.0001"),
-        "peak_to_trough_ratio": v.quantize(indices[peak] / indices[trough], "0.0001")
+        "peak_to_trough_ratio": v.quantize(indices[seasonal_index_peak] / indices[trough], "0.0001")
         if indices[trough] > 0
         else None,
-        "verdict": "seasonal" if indices[peak] > Decimal("1.2") else "flat_year",
+        "verdict": "seasonal" if indices[seasonal_index_peak] > Decimal("1.2") else "flat_year",
     }
 
 

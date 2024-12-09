@@ -266,7 +266,7 @@ def energy_per_garment(values: Values) -> dict[str, object]:
     kwh = d(values, "electricity_kwh")
     energy_per_rate = Decimal(positive_int(values, "rate_cents_per_kwh"))
     other_cents = Decimal(i(values, "other_utility_cents"))
-    garments = positive_int(values, "garments")
+    energy_per_garments = positive_int(values, "garments")
     if kwh < 0 or other_cents < 0:
         raise unusable("out_of_range", "consumption and other cost cannot be negative")
     electricity_cents = kwh * energy_per_rate
@@ -274,8 +274,8 @@ def energy_per_garment(values: Values) -> dict[str, object]:
     return {
         "electricity_cost_cents": ceil(electricity_cents),
         "total_utility_cents": ceil(energy_per_total),
-        "kwh_per_garment": v.quantize(kwh / garments, "0.0001"),
-        "cost_per_garment_cents": v.quantize(energy_per_total / garments, "0.01"),
+        "kwh_per_garment": v.quantize(kwh / energy_per_garments, "0.0001"),
+        "cost_per_garment_cents": v.quantize(energy_per_total / energy_per_garments, "0.01"),
         "verdict": "costed",
     }
 
@@ -291,7 +291,7 @@ def carbon_footprint(values: Values) -> dict[str, object]:
     grid_factor = positive(values, "grid_kg_co2_per_kwh")
     diesel_litres = d(values, "diesel_litres")
     diesel_factor = positive(values, "diesel_kg_co2_per_litre")
-    garments = positive_int(values, "garments")
+    carbon_footprint_garments = positive_int(values, "garments")
     if kwh < 0 or diesel_litres < 0:
         raise unusable("out_of_range", "energy use cannot be negative")
     electricity_kg = kwh * grid_factor
@@ -301,7 +301,9 @@ def carbon_footprint(values: Values) -> dict[str, object]:
         "electricity_kg_co2": v.quantize(electricity_kg, "0.01"),
         "diesel_kg_co2": v.quantize(diesel_kg, "0.01"),
         "total_kg_co2": v.quantize(carbon_footprint_total, "0.01"),
-        "kg_co2_per_garment": v.quantize(carbon_footprint_total / garments, "0.0001"),
+        "kg_co2_per_garment": v.quantize(
+            carbon_footprint_total / carbon_footprint_garments, "0.0001"
+        ),
         "verdict": "reported",
     }
 

@@ -77,25 +77,27 @@ def shift_pattern_capacity(values: Values) -> dict[str, object]:
     and days, discounted by efficiency; dividing by garment SMV gives
     the honest weekly output a second shift or a sixth day buys.
     """
-    operators = positive_int(values, "operators")
+    shift_pattern_operators = positive_int(values, "operators")
     shift_minutes = positive_int(values, "shift_minutes")
     shifts = positive_int(values, "shifts")
-    days = positive_int(values, "days_per_week")
-    if shifts > 3 or days > 7:
+    shift_pattern_days = positive_int(values, "days_per_week")
+    if shifts > 3 or shift_pattern_days > 7:
         raise unusable("out_of_range", "shifts must be 1-3 and days_per_week 1-7")
     efficiency = bp_frac(values, "efficiency_bp")
     if efficiency <= 0 or efficiency > 1:
         raise unusable("out_of_range", "efficiency_bp must be between 1 and 10000")
     smv = positive(values, "smv_minutes")
-    attended = Decimal(operators * shift_minutes * shifts * days)
+    attended = Decimal(shift_pattern_operators * shift_minutes * shifts * shift_pattern_days)
     earned = attended * efficiency
-    pieces = earned / smv
+    shift_pattern_pieces = earned / smv
     return {
         "attended_minutes_week": int(attended),
         "earned_minutes_week": v.quantize(earned),
-        "pieces_per_week": v.quantize(pieces),
-        "pieces_per_day": v.quantize(pieces / days),
-        "pieces_per_operator_day": v.quantize(pieces / days / operators),
+        "pieces_per_week": v.quantize(shift_pattern_pieces),
+        "pieces_per_day": v.quantize(shift_pattern_pieces / shift_pattern_days),
+        "pieces_per_operator_day": v.quantize(
+            shift_pattern_pieces / shift_pattern_days / shift_pattern_operators
+        ),
         "verdict": "two_shift" if shifts >= 2 else "single_shift",
     }
 

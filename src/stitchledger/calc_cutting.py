@@ -36,12 +36,14 @@ def bundle_wip_days(values: Values) -> dict[str, object]:
 @C("overtime_hours hourly_rate_cents:i multiplier=1.5 operators:i")
 def overtime_cost(values: Values) -> dict[str, object]:
     """Overtime premium over base pay for a line and period."""
-    hours = d(values, "overtime_hours")
+    overtime_cost_hours = d(values, "overtime_hours")
     overtime_cost_rate = Decimal(i(values, "hourly_rate_cents"))
     multiplier = positive(values, "multiplier")
-    operators = Decimal(i(values, "operators"))
-    overtime_cost_total = hours * overtime_cost_rate * multiplier * operators
-    premium = hours * overtime_cost_rate * (multiplier - 1) * operators
+    overtime_cost_operators = Decimal(i(values, "operators"))
+    overtime_cost_total = (
+        overtime_cost_hours * overtime_cost_rate * multiplier * overtime_cost_operators
+    )
+    premium = overtime_cost_hours * overtime_cost_rate * (multiplier - 1) * overtime_cost_operators
     return {
         "overtime_cost_cents": ceil(overtime_cost_total),
         "premium_cents": ceil(premium),
@@ -72,10 +74,10 @@ def remnant_usable(values: Values) -> dict[str, object]:
     remnant = d(values, "remnant_m")
     consumption = positive(values, "consumption_m")
     min_piece = d(values, "min_piece_m")
-    garments = floor(remnant / consumption)
-    leftover = remnant - garments * consumption
+    remnant_usable_garments = floor(remnant / consumption)
+    leftover = remnant - remnant_usable_garments * consumption
     return {
-        "garments": garments,
+        "garments": remnant_usable_garments,
         "leftover_m": v.quantize(leftover),
         "leftover_usable": leftover >= min_piece,
     }
@@ -103,10 +105,10 @@ def bundle_throughput(values: Values) -> dict[str, object]:
     bundle_size = positive_int(values, "bundle_size")
     minutes = positive(values, "shift_minutes")
     efficiency = bp_frac(values, "efficiency_bp")
-    pieces = minutes / pitch * efficiency
+    bundle_throughput_pieces = minutes / pitch * efficiency
     return {
-        "pieces_per_shift": v.quantize(pieces, "0.01"),
-        "bundles_per_shift": v.quantize(pieces / bundle_size, "0.01"),
+        "pieces_per_shift": v.quantize(bundle_throughput_pieces, "0.01"),
+        "bundles_per_shift": v.quantize(bundle_throughput_pieces / bundle_size, "0.01"),
         "minutes_per_bundle": v.quantize(pitch * bundle_size, "0.01"),
     }
 
@@ -132,10 +134,10 @@ def cutting_waste(values: Values) -> dict[str, object]:
 def balance_loss(values: Values) -> dict[str, object]:
     """Output lost to line imbalance: theoretical versus bottleneck pitch."""
     total_smv = positive(values, "total_smv")
-    operators = positive_int(values, "operators")
+    balance_loss_operators = positive_int(values, "operators")
     pitch = positive(values, "pitch_minutes")
     minutes = positive(values, "shift_minutes")
-    theoretical = total_smv / operators
+    theoretical = total_smv / balance_loss_operators
     if pitch < theoretical:
         raise unusable("out_of_range", "pitch cannot beat the theoretical pitch")
     ideal = minutes / theoretical
@@ -153,13 +155,17 @@ def balance_loss(values: Values) -> dict[str, object]:
 def needle_break_rate(values: Values) -> dict[str, object]:
     """Needle breaks per thousand pieces and per operator hour."""
     breaks = i(values, "breaks")
-    pieces = positive_int(values, "pieces")
-    hours = positive(values, "operator_hours")
+    needle_break_pieces = positive_int(values, "pieces")
+    needle_break_hours = positive(values, "operator_hours")
     return {
-        "breaks_per_thousand_pieces": v.quantize(Decimal(breaks * 1000) / pieces, "0.0001"),
-        "breaks_per_operator_hour": v.quantize(Decimal(breaks) / hours, "0.0001"),
-        "pieces_between_breaks": v.quantize(Decimal(pieces) / breaks, "0.01") if breaks else None,
-        "verdict": "investigate" if breaks * 1000 > pieces else "normal",
+        "breaks_per_thousand_pieces": v.quantize(
+            Decimal(breaks * 1000) / needle_break_pieces, "0.0001"
+        ),
+        "breaks_per_operator_hour": v.quantize(Decimal(breaks) / needle_break_hours, "0.0001"),
+        "pieces_between_breaks": v.quantize(Decimal(needle_break_pieces) / breaks, "0.01")
+        if breaks
+        else None,
+        "verdict": "investigate" if breaks * 1000 > needle_break_pieces else "normal",
     }
 
 

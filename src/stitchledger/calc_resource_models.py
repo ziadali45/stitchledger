@@ -76,12 +76,12 @@ def motor_efficiency_upgrade(values: Values) -> dict[str, object]:
     new_efficiency = bp_frac(values, "new_efficiency_bp")
     if old_efficiency <= 0 or new_efficiency <= old_efficiency:
         raise unusable("out_of_range", "new_efficiency_bp must exceed a positive old_efficiency_bp")
-    hours = positive_int(values, "hours_per_year")
+    motor_efficiency_hours = positive_int(values, "hours_per_year")
     tariff = d(values, "tariff_cents_per_kwh")
     upgrade_cost = Decimal(positive_int(values, "upgrade_cost_cents"))
     old_input_kw = shaft_kw / old_efficiency
     new_input_kw = shaft_kw / new_efficiency
-    saved_kwh = (old_input_kw - new_input_kw) * hours
+    saved_kwh = (old_input_kw - new_input_kw) * motor_efficiency_hours
     annual_saving = saved_kwh * tariff
     if annual_saving <= 0:
         raise unusable("out_of_range", "tariff_cents_per_kwh must price the saved energy")
@@ -141,12 +141,12 @@ def generator_fuel_autonomy(values: Values) -> dict[str, object]:
     outage window the factory must survive without a fuel delivery.
     """
     tank = positive(values, "tank_litres")
-    load = bp_frac(values, "load_bp")
-    if load <= 0:
+    generator_fuel_load = bp_frac(values, "load_bp")
+    if generator_fuel_load <= 0:
         raise unusable("out_of_range", "load_bp must state a positive generator load")
     full_load_burn = positive(values, "full_load_litres_per_hour")
     outage_hours = positive(values, "outage_hours")
-    burn_per_hour = full_load_burn * (Decimal("0.3") + Decimal("0.7") * load)
+    burn_per_hour = full_load_burn * (Decimal("0.3") + Decimal("0.7") * generator_fuel_load)
     autonomy_hours = tank / burn_per_hour
     fuel_for_outage = burn_per_hour * outage_hours
     return {
@@ -250,15 +250,22 @@ def lighting_energy_audit(values: Values) -> dict[str, object]:
     new_watts = positive(values, "new_watts")
     if new_watts >= old_watts:
         raise unusable("out_of_range", "new_watts must be below old_watts for a retrofit")
-    hours = positive(values, "hours_per_day")
-    if hours > 24:
+    lighting_energy_hours = positive(values, "hours_per_day")
+    if lighting_energy_hours > 24:
         raise unusable("out_of_range", "hours_per_day cannot exceed 24")
-    days = positive_int(values, "days_per_year")
-    if days > 366:
+    lighting_energy_days = positive_int(values, "days_per_year")
+    if lighting_energy_days > 366:
         raise unusable("out_of_range", "days_per_year cannot exceed 366")
     occupancy_saving = bp_frac(values, "occupancy_saving_bp")
-    old_kwh = Decimal(fixtures) * old_watts * hours * days / 1000
-    new_kwh = Decimal(fixtures) * new_watts * hours * (1 - occupancy_saving) * days / 1000
+    old_kwh = Decimal(fixtures) * old_watts * lighting_energy_hours * lighting_energy_days / 1000
+    new_kwh = (
+        Decimal(fixtures)
+        * new_watts
+        * lighting_energy_hours
+        * (1 - occupancy_saving)
+        * lighting_energy_days
+        / 1000
+    )
     saved_kwh = old_kwh - new_kwh
     annual_saving = saved_kwh * d(values, "tariff_cents_per_kwh")
     if annual_saving <= 0:
@@ -291,11 +298,11 @@ def water_pumping_energy(values: Values) -> dict[str, object]:
     efficiency = bp_frac(values, "pump_efficiency_bp")
     if efficiency <= 0:
         raise unusable("out_of_range", "pump_efficiency_bp must be positive")
-    hours = positive_int(values, "hours")
+    water_pumping_hours = positive_int(values, "hours")
     hydraulic_kw = Decimal("9.81") * (flow / 3600) * head
     electrical_kw = hydraulic_kw / efficiency
-    energy_kwh = electrical_kw * hours
-    volume_m3 = flow * hours
+    energy_kwh = electrical_kw * water_pumping_hours
+    volume_m3 = flow * water_pumping_hours
     return {
         "hydraulic_kw": v.quantize(hydraulic_kw, "0.0001"),
         "electrical_kw": v.quantize(electrical_kw, "0.0001"),

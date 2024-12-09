@@ -199,8 +199,8 @@ def lc_utilisation_cost(values: Values) -> dict[str, object]:
     if utilised > face:
         raise unusable("out_of_range", "utilised_cents cannot exceed the LC face value")
     fee_rate = bp_frac(values, "fee_bp")
-    days = positive_int(values, "days")
-    fee = face * fee_rate * Decimal(days) / Decimal(360)
+    lc_utilisation_days = positive_int(values, "days")
+    fee = face * fee_rate * Decimal(lc_utilisation_days) / Decimal(360)
     effective_bp = fee / utilised * 10000
     return {
         "utilisation_pct": pct(utilised, face),

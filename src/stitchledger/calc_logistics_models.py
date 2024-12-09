@@ -43,12 +43,12 @@ def port_storage_tariff(values: Values) -> dict[str, object]:
     money only once chargeable days cross the tier boundary.
     """
     containers = positive_int(values, "containers")
-    days = positive_int(values, "days")
+    port_storage_days = positive_int(values, "days")
     free_days = values["free_days"]
     tier1_days = positive_int(values, "tier1_days")
     if not isinstance(free_days, int) or free_days < 0:
         raise unusable("out_of_range", "free_days cannot be negative")
-    chargeable_days = max(days - free_days, 0)
+    chargeable_days = max(port_storage_days - free_days, 0)
     tier1_used = min(chargeable_days, tier1_days)
     tier2_used = chargeable_days - tier1_used
     tier1_charge = containers * tier1_used * positive_int(values, "tier1_rate_cents_per_day")
@@ -190,14 +190,14 @@ def pallet_load_plan(values: Values) -> dict[str, object]:
     pallet_loads: list[Decimal] = []
     for weight in sorted(carton_weights, reverse=True):
         placed = False
-        for slot, load in enumerate(pallet_loads):
-            if load + weight <= usable_limit:
-                pallet_loads[slot] = load + weight
+        for slot, pallet_load_value in enumerate(pallet_loads):
+            if pallet_load_value + weight <= usable_limit:
+                pallet_loads[slot] = pallet_load_value + weight
                 placed = True
                 break
         if not placed:
             pallet_loads.append(weight)
-    gross_weights = [load + tare for load in pallet_loads]
+    gross_weights = [pallet_load_value + tare for pallet_load_value in pallet_loads]
     return {
         "cartons": len(carton_weights),
         "pallets": len(pallet_loads),
@@ -275,7 +275,7 @@ def air_freight_chargeable_weight(values: Values) -> dict[str, object]:
     chargeable weight is whichever basis is heavier. The basis is
     named because repacking only pays when volume is the basis.
     """
-    pieces = positive_int(values, "pieces")
+    air_freight_pieces = positive_int(values, "pieces")
     volume_cm3 = (
         positive(values, "length_cm") * positive(values, "width_cm") * positive(values, "height_cm")
     )
@@ -283,10 +283,10 @@ def air_freight_chargeable_weight(values: Values) -> dict[str, object]:
     volumetric_per_piece = volume_cm3 / divisor
     actual_per_piece = positive(values, "actual_kg_per_piece")
     chargeable_per_piece = max(volumetric_per_piece, actual_per_piece)
-    chargeable_total = chargeable_per_piece * pieces
+    chargeable_total = chargeable_per_piece * air_freight_pieces
     rate = Decimal(positive_int(values, "rate_cents_per_kg"))
     return {
-        "pieces": pieces,
+        "pieces": air_freight_pieces,
         "volumetric_kg_per_piece": v.quantize(volumetric_per_piece, "0.0001"),
         "actual_kg_per_piece": v.quantize(actual_per_piece, "0.0001"),
         "chargeable_kg_per_piece": v.quantize(chargeable_per_piece, "0.0001"),

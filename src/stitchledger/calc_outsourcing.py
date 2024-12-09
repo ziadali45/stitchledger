@@ -78,11 +78,11 @@ def capacity_reservation_cost(values: Values) -> dict[str, object]:
     Break-even utilisation is the fee over the premium.
     """
     per_day = positive_int(values, "reserved_pieces_per_day")
-    days = positive_int(values, "days")
+    capacity_reservation_days = positive_int(values, "days")
     fee = i(values, "reservation_fee_cents_per_piece")
     utilisation = bp_frac(values, "utilisation_bp")
     premium = positive_int(values, "spot_premium_cents_per_piece")
-    reserved = per_day * days
+    reserved = per_day * capacity_reservation_days
     used = Decimal(reserved) * utilisation
     reservation_cost = reserved * fee
     spot_cost = used * premium
@@ -114,13 +114,13 @@ def capacity_reservation_cost(values: Values) -> dict[str, object]:
 )
 def expedite_premium(values: Values) -> dict[str, object]:
     """Expedite premium against the late penalty and chargebacks avoided."""
-    pieces = positive_int(values, "pieces")
+    expedite_premium_pieces = positive_int(values, "pieces")
     expedite_premium_rate = i(values, "base_rate_cents_per_piece")
     premium_rate = bp_frac(values, "premium_bp")
     days_saved = positive_int(values, "days_saved")
     penalty_per_day = i(values, "late_penalty_cents_per_day")
     chargeback = i(values, "avoided_chargeback_cents")
-    base_cost = pieces * expedite_premium_rate
+    base_cost = expedite_premium_pieces * expedite_premium_rate
     premium = Decimal(base_cost) * premium_rate
     benefit = Decimal(days_saved * penalty_per_day + chargeback)
     net = benefit - premium
@@ -192,10 +192,10 @@ def retention_financing_cost(values: Values) -> dict[str, object]:
     """
     payable = positive_int(values, "payable_cents")
     retention_rate = bp_frac(values, "retention_bp")
-    days = i(values, "retention_days")
+    retention_financing_days = i(values, "retention_days")
     annual_rate = bp_frac(values, "annual_rate_bp")
     retained = Decimal(payable) * retention_rate
-    financing = retained * annual_rate * days / 365
+    financing = retained * annual_rate * retention_financing_days / 365
     effective_pct = pct(financing, Decimal(payable))
     if retention_rate == 0:
         retention_financing_verdict = "no_retention"

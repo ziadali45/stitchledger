@@ -53,13 +53,13 @@ def lay_fabric_cost(values: Values) -> dict[str, object]:
     price = Decimal(positive_int(values, "price_cents_per_m"))
     wastage = bp_frac(values, "wastage_bp")
     demand = marker * plies * (1 + wastage)
-    garments = garments_per_marker * plies
+    lay_fabric_garments = garments_per_marker * plies
     cost = demand * price
     return {
         "demand_m": v.quantize(demand),
-        "garments": int(garments),
+        "garments": int(lay_fabric_garments),
         "lay_cost_cents": int(v.quantize(cost, "1")),
-        "cost_per_garment_cents": v.quantize(cost / garments),
+        "cost_per_garment_cents": v.quantize(cost / lay_fabric_garments),
     }
 
 
@@ -146,17 +146,19 @@ def operator_rotation(values: Values) -> dict[str, object]:
     shift_minutes = positive_int(values, "shift_minutes")
     max_stretch = positive_int(values, "max_stretch_minutes")
     handover = d(values, "handover_minutes")
-    operators = positive_int(values, "operators")
+    operator_rotation_operators = positive_int(values, "operators")
     if handover < 0 or max_stretch > shift_minutes:
         raise unusable("out_of_range", "stretch must fit the shift, handover >= 0")
     rotations = ceil(Decimal(shift_minutes) / max_stretch)
     stretch = Decimal(shift_minutes) / rotations
-    lost = Decimal(rotations - 1) * handover * operators
+    lost = Decimal(rotations - 1) * handover * operator_rotation_operators
     return {
         "rotations_per_operator": rotations,
         "stretch_minutes": v.quantize(stretch, "0.01"),
         "handover_minutes_total": v.quantize(lost, "0.01"),
-        "productive_minutes": v.quantize(Decimal(shift_minutes * operators) - lost, "0.01"),
+        "productive_minutes": v.quantize(
+            Decimal(shift_minutes * operator_rotation_operators) - lost, "0.01"
+        ),
         "verdict": "planned",
     }
 

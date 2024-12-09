@@ -95,20 +95,20 @@ def operator_churn_cost(values: Values) -> dict[str, object]:
     period at partial output, valued here in pieces so production and
     finance see the same churn bill in their own units.
     """
-    operators = positive_int(values, "operators")
+    operator_churn_operators = positive_int(values, "operators")
     leavers = positive_int(values, "leavers_per_year")
     replacement = Decimal(positive_int(values, "replacement_cost_cents"))
     training_days = positive_int(values, "training_days")
     daily_output = positive_int(values, "daily_output")
-    churn_rate = Decimal(leavers) / operators
+    churn_rate = Decimal(leavers) / operator_churn_operators
     cash_cost = replacement * leavers
     # Trainees average half output across the training window.
     lost_pieces = Decimal(leavers * training_days * daily_output) / 2
     return {
-        "churn_pct": pct(Decimal(leavers), Decimal(operators)),
+        "churn_pct": pct(Decimal(leavers), Decimal(operator_churn_operators)),
         "replacement_cash_cents": ceil(cash_cost),
         "lost_pieces_training": v.quantize(lost_pieces),
-        "cost_per_operator_cents": ceil(cash_cost / operators),
+        "cost_per_operator_cents": ceil(cash_cost / operator_churn_operators),
         "verdict": "churn_high" if churn_rate > Decimal("0.25") else "churn_managed",
     }
 
@@ -122,15 +122,15 @@ def supervision_span(values: Values) -> dict[str, object]:
     because a shared supervisor across lines is not the same cover
     as one standing on the line.
     """
-    operators = positive_int(values, "operators")
+    supervision_span_operators = positive_int(values, "operators")
     supervisors = positive_int(values, "supervisors")
     lines = positive_int(values, "lines")
-    span = Decimal(operators) / supervisors
+    span = Decimal(supervision_span_operators) / supervisors
     per_line = Decimal(supervisors) / lines
     return {
         "operators_per_supervisor": v.quantize(span),
         "supervisors_per_line": v.quantize(per_line, "0.0001"),
-        "operators_per_line": v.quantize(Decimal(operators) / lines),
+        "operators_per_line": v.quantize(Decimal(supervision_span_operators) / lines),
         "verdict": "span_wide" if span > 30 else "span_ok",
     }
 
@@ -148,30 +148,32 @@ def overtime_output_curve(values: Values) -> dict[str, object]:
     number that decides whether overtime or subcontracting wins.
     """
     base_rate = positive(values, "base_pieces_per_hour")
-    hours = positive(values, "overtime_hours")
+    overtime_output_hours = positive(values, "overtime_hours")
     fatigue = bp_frac(values, "fatigue_bp_per_hour")
     premium = bp_frac(values, "premium_bp")
     wage = Decimal(positive_int(values, "wage_cents_per_hour"))
-    if hours > 8:
+    if overtime_output_hours > 8:
         raise unusable("out_of_range", "overtime_hours above 8 is not planned")
-    whole_hours = int(hours)
-    pieces = Decimal(0)
+    whole_hours = int(overtime_output_hours)
+    overtime_output_pieces = Decimal(0)
     for hour in range(whole_hours):
-        pieces += base_rate * (1 - fatigue * hour)
-    fraction = hours - whole_hours
+        overtime_output_pieces += base_rate * (1 - fatigue * hour)
+    fraction = overtime_output_hours - whole_hours
     if fraction:
-        pieces += base_rate * (1 - fatigue * whole_hours) * fraction
-    if pieces <= 0:
+        overtime_output_pieces += base_rate * (1 - fatigue * whole_hours) * fraction
+    if overtime_output_pieces <= 0:
         raise unusable("out_of_range", "fatigue rate drives overtime output to zero")
-    pay = wage * (1 + premium) * hours
+    pay = wage * (1 + premium) * overtime_output_hours
     last_rate = base_rate * (1 - fatigue * max(whole_hours - 1, 0))
     return {
-        "overtime_pieces": v.quantize(pieces),
+        "overtime_pieces": v.quantize(overtime_output_pieces),
         "overtime_pay_cents": ceil(pay),
-        "cost_per_piece_cents": v.quantize(pay / pieces),
+        "cost_per_piece_cents": v.quantize(pay / overtime_output_pieces),
         "last_hour_rate": v.quantize(last_rate),
         "straight_cost_per_piece_cents": v.quantize(wage / base_rate),
-        "verdict": "overtime_dear" if pay / pieces > wage / base_rate * 2 else "overtime_ok",
+        "verdict": "overtime_dear"
+        if pay / overtime_output_pieces > wage / base_rate * 2
+        else "overtime_ok",
     }
 
 
@@ -189,12 +191,12 @@ def trainee_ramp_output(values: Values) -> dict[str, object]:
     start = bp_frac(values, "start_bp")
     if not 0 < start < 1:
         raise unusable("out_of_range", "start_bp must be inside 1..9999", field="start_bp")
-    days = weeks * 5
+    trainee_ramp_days = weeks * 5
     average_share = (start + 1) / 2
-    produced = target * days * average_share
-    mature = target * days
+    produced = target * trainee_ramp_days * average_share
+    mature = target * trainee_ramp_days
     return {
-        "ramp_days": days,
+        "ramp_days": trainee_ramp_days,
         "average_efficiency_pct": pct(average_share, Decimal(1)),
         "trainee_pieces": v.quantize(produced),
         "mature_pieces": v.quantize(mature),
@@ -211,13 +213,13 @@ def absence_day_cost(values: Values) -> dict[str, object]:
     lost is valued in pieces and cover is priced per absentee-day,
     so a floater pool can be compared against doing nothing.
     """
-    operators = positive_int(values, "operators")
+    absence_day_operators = positive_int(values, "operators")
     absence = bp_frac(values, "absence_bp")
     if not 0 < absence < 1:
         raise unusable("out_of_range", "absence_bp must be inside 1..9999", field="absence_bp")
     output_each = positive(values, "daily_output_per_operator")
     cover_cost = Decimal(positive_int(values, "cover_cost_cents_per_day"))
-    expected_absent = Decimal(operators) * absence
+    expected_absent = Decimal(absence_day_operators) * absence
     lost = expected_absent * output_each
     return {
         "expected_absent": v.quantize(expected_absent),

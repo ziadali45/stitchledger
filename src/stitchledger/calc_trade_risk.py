@@ -27,14 +27,14 @@ def forfaiting_cost(values: Values) -> dict[str, object]:
     """
     receivable = positive_int(values, "receivable_cents")
     forfaiting_cost_rate = bp_frac(values, "discount_bp")
-    days = positive_int(values, "days_to_maturity")
+    forfaiting_cost_days = positive_int(values, "days_to_maturity")
     fees = i(values, "fees_cents")
-    discount = Decimal(receivable) * forfaiting_cost_rate * days / 360
+    discount = Decimal(receivable) * forfaiting_cost_rate * forfaiting_cost_days / 360
     total_cost = discount + fees
     if total_cost >= receivable:
         raise unusable("discount_exceeds_receivable", "discount and fees consume the receivable")
     proceeds = Decimal(receivable) - total_cost
-    effective = total_cost / proceeds * Decimal(360) / days * 100
+    effective = total_cost / proceeds * Decimal(360) / forfaiting_cost_days * 100
     return {
         "discount_cents": v.quantize(discount, "1"),
         "fees_cents": fees,
@@ -50,9 +50,9 @@ def packing_credit_interest(values: Values) -> dict[str, object]:
     """Packing-credit interest and advance cover against order value."""
     loan = positive_int(values, "loan_cents")
     packing_credit_rate = bp_frac(values, "annual_bp")
-    days = positive_int(values, "days")
+    packing_credit_days = positive_int(values, "days")
     order_value = positive_int(values, "order_value_cents")
-    interest = Decimal(loan) * packing_credit_rate * days / 365
+    interest = Decimal(loan) * packing_credit_rate * packing_credit_days / 365
     return {
         "interest_cents": v.quantize(interest, "1"),
         "advance_cover_pct": pct(Decimal(loan), Decimal(order_value)),

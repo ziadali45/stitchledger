@@ -121,14 +121,14 @@ def certification_coverage(values: Values) -> dict[str, object]:
     number of operators to certify before the audit, not a percentage
     to argue about.
     """
-    operators = positive_int(values, "operators")
+    certification_coverage_operators = positive_int(values, "operators")
     certified = i(values, "certified_current")
     required_bp = bp_frac(values, "required_bp")
-    if not 0 <= certified <= operators:
+    if not 0 <= certified <= certification_coverage_operators:
         raise unusable("out_of_range", "certified cannot exceed operators")
-    required = ceil(Decimal(operators) * required_bp)
+    required = ceil(Decimal(certification_coverage_operators) * required_bp)
     return {
-        "coverage_pct": pct(Decimal(certified), Decimal(operators)),
+        "coverage_pct": pct(Decimal(certified), Decimal(certification_coverage_operators)),
         "required_certified": required,
         "shortfall": max(required - certified, 0),
         "verdict": "covered" if certified >= required else "certify_more",

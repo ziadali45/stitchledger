@@ -63,9 +63,9 @@ def erlang_c_wait(values: Values) -> dict[str, object]:
         raise unusable(
             "queue_unstable", f"{inspectors} inspector(s) cannot clear {arrivals} arrivals/hour"
         )
-    load = float(offered)
-    terms = sum(load**k / math.factorial(k) for k in range(inspectors))
-    tail = load**inspectors / math.factorial(inspectors) / (1 - float(utilisation))
+    erlang_c_load = float(offered)
+    terms = sum(erlang_c_load**k / math.factorial(k) for k in range(inspectors))
+    tail = erlang_c_load**inspectors / math.factorial(inspectors) / (1 - float(utilisation))
     wait_probability = Decimal(str(tail / (terms + tail)))
     expected_wait = wait_probability * service / (inspectors - offered)
     return {
@@ -139,7 +139,7 @@ def size_curve_allocation(values: Values) -> dict[str, object]:
     )
     return {
         "sizes": len(ratios),
-        "allocated_pieces": ",".join(str(pieces) for pieces in allocated),
+        "allocated_pieces": ",".join(str(size_curve_pieces) for size_curve_pieces in allocated),
         "total_pieces": sum(allocated),
         "max_drift_pieces": v.quantize(drift, "0.0001"),
         "verdict": "exact_total" if sum(allocated) == total_pieces else "drift",
