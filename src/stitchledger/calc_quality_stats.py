@@ -224,14 +224,14 @@ def fit_iteration_cost(values: Values) -> dict[str, object]:
     Charged against the style development budget so a fourth fit round
     is a priced decision, not a free resubmission.
     """
-    pieces = positive_int(values, "sample_pieces")
+    fit_iteration_pieces = positive_int(values, "sample_pieces")
     making_cents = Decimal(positive_int(values, "making_cents_per_piece"))
     courier_cents = Decimal(i(values, "courier_cents"))
     pattern_hours = d(values, "pattern_hours")
     pattern_rate = Decimal(positive_int(values, "pattern_rate_cents_per_hour"))
     if courier_cents < 0 or pattern_hours < 0:
         raise unusable("out_of_range", "courier and pattern hours cannot be negative")
-    making = making_cents * pieces
+    making = making_cents * fit_iteration_pieces
     pattern = pattern_hours * pattern_rate
     fit_iteration_total = making + courier_cents + pattern
     return {

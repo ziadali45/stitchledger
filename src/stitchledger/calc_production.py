@@ -42,15 +42,15 @@ def smv_from_observed(values: Values) -> dict[str, object]:
 @C("operators:i shift_minutes smv_minutes efficiency_bp:bp")
 def line_capacity(values: Values) -> dict[str, object]:
     """Pieces per shift a line can sew at a target efficiency."""
-    operators = positive_int(values, "operators")
+    line_capacity_operators = positive_int(values, "operators")
     minutes = positive(values, "shift_minutes")
     smv = positive(values, "smv_minutes")
     efficiency = bp_frac(values, "efficiency_bp")
-    line_capacity_value = Decimal(operators) * minutes * efficiency / smv
+    line_capacity_value = Decimal(line_capacity_operators) * minutes * efficiency / smv
     return {
         "capacity_pieces": floor(line_capacity_value),
         "exact_pieces": v.quantize(line_capacity_value),
-        "earned_minutes": v.quantize(Decimal(operators) * minutes * efficiency),
+        "earned_minutes": v.quantize(Decimal(line_capacity_operators) * minutes * efficiency),
     }
 
 
@@ -79,8 +79,8 @@ def operators_required(values: Values) -> dict[str, object]:
 def pitch_time(values: Values) -> dict[str, object]:
     """Seconds between finished pieces when the line is balanced."""
     smv = positive(values, "smv_minutes")
-    operators = positive_int(values, "operators")
-    pitch = smv * 60 / operators
+    pitch_time_operators = positive_int(values, "operators")
+    pitch = smv * 60 / pitch_time_operators
     return {"pitch_seconds": v.quantize(pitch), "pieces_per_hour": v.quantize(3600 / pitch)}
 
 
@@ -206,20 +206,20 @@ def incentive_tier(values: Values) -> dict[str, object]:
     The premium applies only to pieces above the threshold count, so
     crossing the tier never reprices work already done.
     """
-    pieces = positive_int(values, "pieces")
+    incentive_tier_pieces = positive_int(values, "pieces")
     threshold = i(values, "threshold_pieces")
     base = Decimal(positive_int(values, "base_rate_cents"))
     premium = Decimal(positive_int(values, "premium_rate_cents"))
     if threshold < 0:
         raise unusable("out_of_range", "threshold cannot be negative")
-    base_pieces = min(pieces, threshold)
-    premium_pieces = pieces - base_pieces
+    base_pieces = min(incentive_tier_pieces, threshold)
+    premium_pieces = incentive_tier_pieces - base_pieces
     incentive_tier_total = base * base_pieces + premium * premium_pieces
     return {
         "base_pieces": base_pieces,
         "premium_pieces": premium_pieces,
         "total_cents": ceil(incentive_tier_total),
-        "average_rate_cents": v.quantize(incentive_tier_total / pieces, "0.01"),
+        "average_rate_cents": v.quantize(incentive_tier_total / incentive_tier_pieces, "0.01"),
         "verdict": "premium_reached" if premium_pieces else "base_only",
     }
 

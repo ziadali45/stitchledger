@@ -146,7 +146,7 @@ def wash_recipe_costing(values: Values) -> dict[str, object]:
     prices = decimal_list(values, "prices_cents_per_kg")
     chemicals = paired_lengths(doses, prices, "doses_g_per_litre/prices_cents_per_kg")
     liquor = positive(values, "liquor_litres")
-    garments = positive_int(values, "garments")
+    wash_recipe_garments = positive_int(values, "garments")
     masses_kg = [dose * liquor / 1000 for dose in doses]
     costs = [masses_kg[slot] * prices[slot] for slot in range(chemicals)]
     total_cost = sum(costs, Decimal(0))
@@ -155,8 +155,8 @@ def wash_recipe_costing(values: Values) -> dict[str, object]:
         "chemicals": chemicals,
         "total_chemical_kg": v.quantize(sum(masses_kg, Decimal(0)), "0.0001"),
         "total_cost_cents": ceil(total_cost),
-        "cost_per_garment_cents": v.quantize(total_cost / garments, "0.0001"),
-        "liquor_per_garment_litres": v.quantize(liquor / garments, "0.0001"),
+        "cost_per_garment_cents": v.quantize(total_cost / wash_recipe_garments, "0.0001"),
+        "liquor_per_garment_litres": v.quantize(liquor / wash_recipe_garments, "0.0001"),
         "dearest_chemical_index": dearest,
         "dearest_cost_share_pct": pct(costs[dearest], total_cost) if total_cost else None,
         "verdict": "recipe_costed",
@@ -178,14 +178,18 @@ def embroidery_stitch_costing(values: Values) -> dict[str, object]:
     stitches = positive_int(values, "stitches_per_garment")
     heads = positive_int(values, "heads")
     rpm = positive(values, "rpm")
-    garments = positive_int(values, "garments")
+    embroidery_stitch_garments = positive_int(values, "garments")
     efficiency = bp_frac(values, "efficiency_bp")
     if efficiency <= 0:
         raise unusable("out_of_range", "efficiency_bp must be positive")
-    batches = ceil(Decimal(garments) / heads)
+    batches = ceil(Decimal(embroidery_stitch_garments) / heads)
     minutes_per_batch = Decimal(stitches) / (rpm * efficiency)
     machine_hours = Decimal(batches) * minutes_per_batch / 60
-    thread_metres = Decimal(stitches * garments) * d(values, "thread_m_per_1000_stitches") / 1000
+    thread_metres = (
+        Decimal(stitches * embroidery_stitch_garments)
+        * d(values, "thread_m_per_1000_stitches")
+        / 1000
+    )
     thread_cost = thread_metres / 1000 * d(values, "thread_price_cents_per_km")
     machine_cost = machine_hours * positive_int(values, "machine_rate_cents_per_hour")
     total_cost = thread_cost + machine_cost
@@ -197,7 +201,7 @@ def embroidery_stitch_costing(values: Values) -> dict[str, object]:
         "thread_cost_cents": ceil(thread_cost),
         "machine_cost_cents": ceil(machine_cost),
         "total_cost_cents": ceil(total_cost),
-        "cost_per_garment_cents": v.quantize(total_cost / garments, "0.0001"),
+        "cost_per_garment_cents": v.quantize(total_cost / embroidery_stitch_garments, "0.0001"),
         "verdict": "embroidery_costed",
     }
 
@@ -242,7 +246,7 @@ def fabric_gsm_variance_cost(values: Values) -> dict[str, object]:
     actual = positive(values, "actual_gsm")
     area = positive(values, "area_m2")
     price = Decimal(positive_int(values, "price_cents_per_kg"))
-    garments = positive_int(values, "garments")
+    fabric_gsm_garments = positive_int(values, "garments")
     target_kg = target * area / 1000
     actual_kg = actual * area / 1000
     variance_kg = actual_kg - target_kg
@@ -254,7 +258,7 @@ def fabric_gsm_variance_cost(values: Values) -> dict[str, object]:
         "variance_kg": v.quantize(variance_kg, "0.0001"),
         "variance_pct": v.quantize(variance_pct),
         "variance_cost_cents": ceil(variance_cost),
-        "cost_per_garment_cents": v.quantize(variance_cost / garments, "0.0001"),
+        "cost_per_garment_cents": v.quantize(variance_cost / fabric_gsm_garments, "0.0001"),
         "verdict": "gsm_heavy"
         if variance_pct > 3
         else "gsm_light"
@@ -278,7 +282,7 @@ def interlining_fusing_yield(values: Values) -> dict[str, object]:
     defect = bp_frac(values, "defect_bp")
     if shrinkage >= 1 or defect >= 1:
         raise unusable("out_of_range", "shrinkage_bp and defect_bp must be below 10000")
-    pieces = positive_int(values, "pieces")
+    interlining_fusing_pieces = positive_int(values, "pieces")
     gross_required = required / ((1 - shrinkage) * (1 - defect))
     rolls = ceil(gross_required / roll_area)
     purchased = Decimal(rolls) * roll_area
@@ -290,7 +294,7 @@ def interlining_fusing_yield(values: Values) -> dict[str, object]:
         "purchased_area_m2": v.quantize(purchased, "0.0001"),
         "surplus_area_m2": v.quantize(purchased - gross_required, "0.0001"),
         "area_utilisation_pct": pct(gross_required, purchased),
-        "net_area_per_piece_m2": v.quantize(required / pieces, "0.0001"),
+        "net_area_per_piece_m2": v.quantize(required / interlining_fusing_pieces, "0.0001"),
         "verdict": "rolls_planned",
     }
 

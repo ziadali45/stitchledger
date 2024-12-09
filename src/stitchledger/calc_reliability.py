@@ -51,18 +51,18 @@ def oee_score(values: Values) -> dict[str, object]:
 )
 def downtime_cost(values: Values) -> dict[str, object]:
     """Lost contribution from bottleneck downtime plus the repair bill."""
-    hours = positive(values, "downtime_hours")
+    downtime_cost_hours = positive(values, "downtime_hours")
     downtime_cost_rate = positive_int(values, "bottleneck_pieces_per_hour")
     contribution = i(values, "contribution_cents_per_piece")
     repair = i(values, "repair_cost_cents")
-    lost_pieces = hours * downtime_cost_rate
+    lost_pieces = downtime_cost_hours * downtime_cost_rate
     lost_contribution = lost_pieces * contribution
     return {
         "lost_pieces": v.quantize(lost_pieces, "1"),
         "lost_contribution_cents": v.quantize(lost_contribution, "1"),
         "repair_cost_cents": repair,
         "total_downtime_cost_cents": v.quantize(lost_contribution + repair, "1"),
-        "cost_per_hour_cents": v.quantize((lost_contribution + repair) / hours, "1"),
+        "cost_per_hour_cents": v.quantize((lost_contribution + repair) / downtime_cost_hours, "1"),
         "verdict": "contribution_dominates" if lost_contribution > repair else "repair_dominates",
     }
 
@@ -113,10 +113,10 @@ def maintenance_backlog_weeks(values: Values) -> dict[str, object]:
 def replacement_payback(values: Values) -> dict[str, object]:
     """New machine cost against downtime and repair savings per year."""
     cost = positive_int(values, "new_machine_cost_cents")
-    hours = d(values, "annual_downtime_hours")
+    replacement_payback_hours = d(values, "annual_downtime_hours")
     hourly = i(values, "downtime_cost_cents_per_hour")
     repair = i(values, "annual_repair_cents")
-    annual_saving = hours * hourly + repair
+    annual_saving = replacement_payback_hours * hourly + repair
     if annual_saving <= 0:
         raise unusable("no_saving", "annual saving must be positive to price payback")
     payback = Decimal(cost) / annual_saving
