@@ -52,6 +52,16 @@ from stitchledger.domain_stock_boards import (
     trim_cover_days,
 )
 from stitchledger.domain_supplier import supplier_board, supplier_scorecard
+from stitchledger.domain_supply_boards import (
+    booking_cutoff_board,
+    freight_quote_board,
+    lc_milestone_board,
+    machine_downtime_pareto,
+    maintenance_overdue_board,
+    penalty_exposure_board,
+    subcontractor_performance_board,
+    utility_cost_board,
+)
 from stitchledger.domain_switching import buyer_switching, rectifying_plan, switching_board
 from stitchledger.domain_techpack import tech_pack_check
 from stitchledger.domain_trim import order_trim_position, trim_queue, trim_reorder
@@ -226,4 +236,34 @@ def analytics_commands() -> list[Command]:
             mutation=False,
         ),
         row(query, "planning sample-ageing", sample_ageing_board, negative=("samples_overdue",)),
+        row(
+            production,
+            "planning machine-downtime",
+            machine_downtime_pareto,
+            negative=("downtime_concentrated",),
+            mutation=False,
+        ),
+        row(
+            production,
+            "planning maintenance-overdue",
+            maintenance_overdue_board,
+            negative=("maintenance_backlogged",),
+            mutation=False,
+        ),
+        row(query, "planning utility-cost", utility_cost_board, negative=("no_meter_readings",)),
+        row(
+            query,
+            "planning subcontractor-performance",
+            subcontractor_performance_board,
+            negative=("subcontract_overdue",),
+        ),
+        row(finance, "finance freight-quotes", freight_quote_board, negative=("quotes_stale",)),
+        row(query, "planning booking-cutoffs", booking_cutoff_board, negative=("cutoff_missed",)),
+        row(finance, "finance lc-milestones", lc_milestone_board, negative=("lc_claims_overdue",)),
+        row(
+            finance,
+            "finance penalty-exposure",
+            penalty_exposure_board,
+            negative=("penalty_exposure_open",),
+        ),
     ]
