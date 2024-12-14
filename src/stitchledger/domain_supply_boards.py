@@ -290,7 +290,7 @@ def booking_cutoff_board(session: Session, *, as_of: date, horizon_days: int = 2
         " COUNT(DISTINCT po_id) AS orders,"
         " MIN(cutoff_date) AS nearest_cutoff,"
         " SUM(CASE WHEN cutoff_date < ? THEN 1 ELSE 0 END) AS cutoff_passed,"
-        " SUM(CASE WHEN cutoff_date >= ? AND cutoff_date <= date(?, 7) THEN 1 ELSE 0 END)"
+        " SUM(CASE WHEN cutoff_date >= ? AND cutoff_date <= date(?, '+7 days') THEN 1 ELSE 0 END)"
         "   AS cutoff_within_week"
         " FROM shipment_bookings"
         " WHERE status IN ('booked', 'confirmed')"
@@ -381,13 +381,14 @@ def penalty_exposure_board(session: Session, *, as_of: date) -> Payload:
 
     Accruals estimate exposure week by week; debit notes convert it
     into deductions buyers actually take. Outstanding exposure adds
-    unwaived accruals to unpaid debit-note balances, keeping waived
-    and settled amounts visible but out of the total.
+    still-accrued amounts to unpaid debit-note balances; invoiced
+    accruals are excluded because the debit note already carries
+    them, and waived amounts stay visible but out of the total.
     """
     exposure_rows = session.fetchall(
         "SELECT po.code AS po,"
         " COALESCE((SELECT SUM(a.amount_cents) FROM penalty_accruals a"
-        "   WHERE a.po_id = po.id AND a.status IN ('accrued', 'invoiced')), 0)"
+        "   WHERE a.po_id = po.id AND a.status = 'accrued'), 0)"
         "   AS accrued_cents,"
         " COALESCE((SELECT SUM(a.amount_cents) FROM penalty_accruals a"
         "   WHERE a.po_id = po.id AND a.status = 'waived'), 0) AS waived_cents,"
