@@ -53,17 +53,19 @@ from stitchledger.domain_stock_boards import (
 )
 from stitchledger.domain_supplier import supplier_board, supplier_scorecard
 from stitchledger.domain_supply_boards import (
-    booking_cutoff_board,
-    freight_quote_board,
-    lc_milestone_board,
     machine_downtime_pareto,
     maintenance_overdue_board,
-    penalty_exposure_board,
     subcontractor_performance_board,
     utility_cost_board,
 )
 from stitchledger.domain_switching import buyer_switching, rectifying_plan, switching_board
 from stitchledger.domain_techpack import tech_pack_check
+from stitchledger.domain_trade_boards import (
+    booking_cutoff_board,
+    freight_quote_board,
+    lc_milestone_board,
+    penalty_exposure_board,
+)
 from stitchledger.domain_trim import order_trim_position, trim_queue, trim_reorder
 from stitchledger.domain_wip import wip_board, wip_value
 
