@@ -168,23 +168,29 @@ def cost_variance(session: Session, po_id: int) -> Payload:
 def buyer_scorecard(session: Session, buyer_id: int, *, as_of: date) -> Payload:
     """Orders, shipment punctuality, payment behaviour and findings."""
     buyer = get_record(session, entity("buyer"), buyer_id)
-    orders = session.fetchall(
+    buyer_scorecard_orders = session.fetchall(
         "SELECT id, code, quantity, unit_price_cents, ship_date, status FROM purchase_orders"
         " WHERE buyer_id = ? ORDER BY ship_date",
         (buyer_id,),
     )
-    order_value = sum(po_value_cents(order) for order in orders)
-    open_orders = [o for o in orders if o["status"] in {"confirmed", "in_production"}]
+    order_value = sum(po_value_cents(order) for order in buyer_scorecard_orders)
+    open_orders = [
+        o for o in buyer_scorecard_orders if o["status"] in {"confirmed", "in_production"}
+    ]
     late_open = [o for o in open_orders if v.parse_date(o["ship_date"], "ship_date") < as_of]
-    invoices = session.fetchall(
+    buyer_scorecard_invoices = session.fetchall(
         "SELECT amount_cents, paid_cents, due_date, status FROM invoices WHERE buyer_id = ?",
         (buyer_id,),
     )
-    invoiced = sum(row_int(row, "amount_cents") for row in invoices if row["status"] != "void")
-    paid = sum(row_int(row, "paid_cents") for row in invoices if row["status"] != "void")
+    invoiced = sum(
+        row_int(row, "amount_cents") for row in buyer_scorecard_invoices if row["status"] != "void"
+    )
+    paid = sum(
+        row_int(row, "paid_cents") for row in buyer_scorecard_invoices if row["status"] != "void"
+    )
     overdue_invoices = [
         row
-        for row in invoices
+        for row in buyer_scorecard_invoices
         if row["status"] in {"issued", "part_paid", "overdue"}
         and v.parse_date(row["due_date"], "due_date") < as_of
         and row_int(row, "paid_cents") < row_int(row, "amount_cents")
@@ -197,7 +203,7 @@ def buyer_scorecard(session: Session, buyer_id: int, *, as_of: date) -> Payload:
     return {
         "buyer": buyer["code"],
         "status": buyer["status"],
-        "orders": len(orders),
+        "orders": len(buyer_scorecard_orders),
         "open_orders": len(open_orders),
         "late_open_orders": [o["code"] for o in late_open],
         "order_value_cents": order_value,

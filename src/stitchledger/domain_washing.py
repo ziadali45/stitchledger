@@ -127,7 +127,7 @@ def recipe_cost(
     energy_cents_per_kwh: int,
 ) -> Payload:
     """Price one wash batch: chemical, water and heating energy."""
-    pieces = v.positive_int(quantity, "quantity")
+    recipe_cost_pieces = v.positive_int(quantity, "quantity")
     weight = v.decimal_range(garment_weight_kg, "garment_weight_kg", "0.01", "100000")
     rates = (chemical_cents_per_kg, water_cents_per_1000l, energy_cents_per_kwh)
     if min(rates) < 0:
@@ -140,14 +140,14 @@ def recipe_cost(
     recipe_cost_total = chemical_cents + water_cents + energy_cents
     return {
         "recipe_code": recipe["code"],
-        "quantity": pieces,
+        "quantity": recipe_cost_pieces,
         **amounts,
         "chemical_cents": int(v.quantize(chemical_cents, "1")),
         "water_cents": int(v.quantize(water_cents, "1")),
         "energy_cents": int(v.quantize(energy_cents, "1")),
         "total_cents": int(v.quantize(recipe_cost_total, "1")),
         "total_usd": v.format_money(int(v.quantize(recipe_cost_total, "1"))),
-        "per_garment_cents": v.quantize(recipe_cost_total / pieces, "0.01"),
+        "per_garment_cents": v.quantize(recipe_cost_total / recipe_cost_pieces, "0.01"),
         "verdict": "priced",
     }
 

@@ -74,11 +74,11 @@ def remnant_stock(session: Session, *, colour: str | None = "") -> Payload:
     grouped: dict[tuple[str, str], tuple[int, Decimal]] = {}
     for row in remnant_stock_rows:
         key = (str(row["colour"]), str(row["shade_lot"]))
-        pieces, metres = grouped.get(key, (0, Decimal(0)))
-        grouped[key] = (pieces + 1, metres + row_decimal(row, "metres"))
+        remnant_stock_pieces, metres = grouped.get(key, (0, Decimal(0)))
+        grouped[key] = (remnant_stock_pieces + 1, metres + row_decimal(row, "metres"))
     result: list[Payload] = [
-        {"colour": colour, "shade_lot": lot, "pieces": pieces, "metres": str(metres)}
-        for (colour, lot), (pieces, metres) in grouped.items()
+        {"colour": colour, "shade_lot": lot, "pieces": remnant_stock_pieces, "metres": str(metres)}
+        for (colour, lot), (remnant_stock_pieces, metres) in grouped.items()
     ]
     remnant_stock_total = sum((metres for _, metres in grouped.values()), Decimal(0))
     return {"rows": result, "total_available_m": str(remnant_stock_total)}
