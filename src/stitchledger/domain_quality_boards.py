@@ -157,15 +157,15 @@ def rework_ageing_cost(session: Session, *, as_of: date, cost_cents_per_piece: i
     )
     ageing_entries: list[Payload] = []
     for ageing_row in ageing_rows:
-        pieces = row_int(ageing_row, "pieces")
+        rework_ageing_pieces = row_int(ageing_row, "pieces")
         ageing_entries.append(
             {
                 "defect_code": ageing_row["defect_code"],
                 "orders": row_int(ageing_row, "orders"),
-                "pieces": pieces,
+                "pieces": rework_ageing_pieces,
                 "oldest_opened": ageing_row["oldest_opened"],
                 "pieces_over_month": row_int(ageing_row, "pieces_over_month"),
-                "rework_cost_cents": pieces * cost_cents_per_piece,
+                "rework_cost_cents": rework_ageing_pieces * cost_cents_per_piece,
             }
         )
     total_pieces = sum(

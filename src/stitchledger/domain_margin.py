@@ -121,7 +121,7 @@ def buyer_profitability(session: Session, buyer_id: int) -> Payload:
     revenue = row_int(row, "revenue_cents")
     gross = revenue - row_int(row, "actual_cents") - row_int(row, "penalty_open_cents")
     factory_revenue = row_int(row, "factory_revenue_cents")
-    orders = session.fetchall(
+    buyer_profitability_orders = session.fetchall(
         "SELECT code, quantity, unit_price_cents, ship_date, status FROM purchase_orders"
         " WHERE buyer_id = ? AND status != 'cancelled' ORDER BY ship_date, code",
         (buyer_id,),
@@ -137,7 +137,7 @@ def buyer_profitability(session: Session, buyer_id: int) -> Payload:
         "gross_margin_usd": v.format_money(gross),
         "gross_margin_pct": v.percent_text(gross, revenue),
         "revenue_concentration_pct": v.percent_text(revenue, factory_revenue),
-        "order_codes": [str(order["code"]) for order in orders],
+        "order_codes": [str(order["code"]) for order in buyer_profitability_orders],
         "verdict": _margin_verdict(gross, revenue),
     }
 
