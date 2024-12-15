@@ -27,29 +27,37 @@ def shipment_documents(session: Session, shipment_id: int) -> Payload:
     shipment = get_record(session, entity("shipment"), shipment_id)
     po_id = row_int(shipment, "po_id")
     shipment_documents_quantity = row_int(shipment, "quantity")
-    cartons = session.fetchone(
+    shipment_documents_cartons = session.fetchone(
         "SELECT COUNT(*) AS cartons, COALESCE(SUM(c.quantity), 0) AS pieces,"
         " COALESCE(SUM(CAST(c.gross_weight_kg AS REAL)), 0) AS weight_kg"
         " FROM shipment_cartons sc JOIN cartons c ON c.id = sc.carton_id"
         " WHERE sc.shipment_id = ?",
         (shipment_id,),
     )
-    linked_pieces = row_int(cartons, "pieces") if cartons else 0
+    linked_pieces = (
+        row_int(shipment_documents_cartons, "pieces") if shipment_documents_cartons else 0
+    )
     final = session.fetchone(
         "SELECT result FROM inspections WHERE po_id = ? AND kind = 'final'"
         " AND status = 'closed' ORDER BY inspected_date DESC, id DESC LIMIT 1",
         (po_id,),
     )
     final_result = str(final["result"]) if final else "none"
-    invoices = session.fetchone(
+    shipment_documents_invoices = session.fetchone(
         "SELECT COUNT(*) AS invoices, COALESCE(SUM(amount_cents), 0) AS amount,"
         " COALESCE(SUM(paid_cents), 0) AS paid FROM invoices"
         " WHERE po_id = ? AND status != 'void'",
         (po_id,),
     )
-    invoice_count = row_int(invoices, "invoices") if invoices else 0
-    invoice_amount = row_int(invoices, "amount") if invoices else 0
-    invoice_paid = row_int(invoices, "paid") if invoices else 0
+    invoice_count = (
+        row_int(shipment_documents_invoices, "invoices") if shipment_documents_invoices else 0
+    )
+    invoice_amount = (
+        row_int(shipment_documents_invoices, "amount") if shipment_documents_invoices else 0
+    )
+    invoice_paid = (
+        row_int(shipment_documents_invoices, "paid") if shipment_documents_invoices else 0
+    )
     lc = session.fetchone(
         "SELECT COALESCE(SUM(amount_cents), 0) AS total,"
         " COALESCE(SUM(CASE WHEN status IN ('claimed', 'paid')"
@@ -76,10 +84,17 @@ def shipment_documents(session: Session, shipment_id: int) -> Payload:
         "shipment": shipment["code"],
         "po_id": po_id,
         "quantity": shipment_documents_quantity,
-        "linked_cartons": row_int(cartons, "cartons") if cartons else 0,
+        "linked_cartons": row_int(shipment_documents_cartons, "cartons")
+        if shipment_documents_cartons
+        else 0,
         "linked_pieces": linked_pieces,
         "linked_weight_kg": str(
-            v.quantize(Decimal(str(cartons["weight_kg"])) if cartons else Decimal(0), "0.01")
+            v.quantize(
+                Decimal(str(shipment_documents_cartons["weight_kg"]))
+                if shipment_documents_cartons
+                else Decimal(0),
+                "0.01",
+            )
         ),
         "final_inspection": final_result,
         "invoices": invoice_count,

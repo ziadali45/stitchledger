@@ -158,9 +158,9 @@ def reservation_continuity_board(session: Session, *, min_dominant_bp: int = 900
         " GROUP BY po.id, fr.shade_lot ORDER BY po.code, metres DESC",
         (),
     )
-    orders: dict[str, _OrderLots] = {}
+    reservation_continuity_orders: dict[str, _OrderLots] = {}
     for row in reservation_continuity_rows:
-        order = orders.setdefault(str(row["po"]), _OrderLots(str(row["po"])))
+        order = reservation_continuity_orders.setdefault(str(row["po"]), _OrderLots(str(row["po"])))
         metres = row_decimal(row, "metres")
         order.lots.append(
             {"shade_lot": row["shade_lot"], "metres": str(metres), "rolls": row["rolls"]}
@@ -169,23 +169,29 @@ def reservation_continuity_board(session: Session, *, min_dominant_bp: int = 900
         order.rolls += int(str(row["rolls"]))
     reservation_continuity_entries: list[Payload] = []
     multi_lot = 0
-    for order in orders.values():
-        lots = order.lots
+    for order in reservation_continuity_orders.values():
+        reservation_continuity_lots = order.lots
         held = order.held_m
-        dominant = Decimal(str(lots[0]["metres"])) if lots else Decimal(0)
+        dominant = (
+            Decimal(str(reservation_continuity_lots[0]["metres"]))
+            if reservation_continuity_lots
+            else Decimal(0)
+        )
         dominant_pct = v.quantize(dominant * 100 / held) if held else Decimal(0)
         flagged = dominant_pct * 100 < threshold
         multi_lot += 1 if flagged else 0
         reservation_continuity_entries.append(
             {
                 "po": order.po,
-                "shade_lots": len(lots),
+                "shade_lots": len(reservation_continuity_lots),
                 "rolls": order.rolls,
                 "held_m": str(held),
-                "dominant_lot": lots[0]["shade_lot"] if lots else None,
+                "dominant_lot": reservation_continuity_lots[0]["shade_lot"]
+                if reservation_continuity_lots
+                else None,
                 "dominant_share_pct": str(dominant_pct),
                 "multi_lot": flagged,
-                "lots": lots,
+                "lots": reservation_continuity_lots,
             }
         )
     reservation_continuity_entries.sort(

@@ -34,14 +34,16 @@ def capacity_by_week(
     start = v.parse_date(from_date, "from_date")
     week_count = v.require_range(v.parse_int(weeks, "weeks"), "weeks", 1, 52)
     efficiency = Decimal(v.bp_range(efficiency_bp, "efficiency_bp")) / Decimal(10000)
-    days = v.require_range(v.parse_int(working_days, "working_days"), "working_days", 1, 7)
+    capacity_by_days = v.require_range(
+        v.parse_int(working_days, "working_days"), "working_days", 1, 7
+    )
     lines = session.fetchall(
         "SELECT operators, shift_minutes FROM sewing_lines WHERE status = 'active'"
     )
     daily_minutes = sum(row_int(r, "operators") * row_int(r, "shift_minutes") for r in lines)
-    weekly_capacity = Decimal(daily_minutes * days) * efficiency
+    weekly_capacity = Decimal(daily_minutes * capacity_by_days) * efficiency
     monday = start - timedelta(days=start.weekday())
-    orders = session.fetchall(
+    capacity_by_orders = session.fetchall(
         "SELECT po.code, po.quantity, po.ship_date, s.smv_minutes FROM purchase_orders po"
         " JOIN styles s ON s.id = po.style_id"
         " WHERE po.status IN ('confirmed', 'in_production') ORDER BY po.ship_date"
@@ -57,7 +59,7 @@ def capacity_by_week(
     for offset in range(week_count):
         buckets[monday + timedelta(weeks=offset)] = Bucket()
     overdue: list[str] = []
-    for order in orders:
+    for order in capacity_by_orders:
         ship = v.parse_date(order["ship_date"], "ship_date")
         week_start = ship - timedelta(days=ship.weekday())
         if week_start < monday:

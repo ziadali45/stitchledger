@@ -60,11 +60,11 @@ def skill_coverage_board(session: Session, *, as_of: date) -> Payload:
     thin: list[str] = []
     for skill in SKILLS:
         skill_coverage_entry = depth[skill]
-        operators = int(str(skill_coverage_entry["operators"]))
-        if operators <= 1:
+        skill_coverage_operators = int(str(skill_coverage_entry["operators"]))
+        if skill_coverage_operators <= 1:
             skill_coverage_state = "single_point"
             single_points.append(skill)
-        elif operators == 2:
+        elif skill_coverage_operators == 2:
             skill_coverage_state = "thin"
             thin.append(skill)
         else:
@@ -99,7 +99,7 @@ def cross_training_plan(session: Session, *, as_of: date, target_per_skill: int 
     """
     target = v.require_range(target_per_skill, "target_per_skill", 1, 50)
     depth = _certified(session, as_of)
-    operators = session.fetchall(
+    cross_training_operators = session.fetchall(
         "SELECT operator_code, name, skill_grade FROM line_operators"
         " WHERE status = 'active' AND skill_grade IN ('A', 'B')"
         " ORDER BY skill_grade, operator_code",
@@ -123,7 +123,7 @@ def cross_training_plan(session: Session, *, as_of: date, target_per_skill: int 
             continue
         candidates = [
             str(operator["operator_code"])
-            for operator in operators
+            for operator in cross_training_operators
             if (str(operator["operator_code"]), skill) not in certified_pairs
         ][:deficit]
         total_deficit += deficit

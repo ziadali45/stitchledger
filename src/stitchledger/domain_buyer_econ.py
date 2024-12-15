@@ -144,7 +144,7 @@ def _bucket(days_overdue: int) -> str:
 def buyer_payment_profile(session: Session, buyer_id: int, *, as_of: date) -> Payload:
     """Invoice ageing, weighted days overdue and penalty recovery."""
     buyer = get_record(session, entity("buyer"), buyer_id)
-    invoices = session.fetchall(
+    buyer_payment_invoices = session.fetchall(
         "SELECT code, amount_cents, paid_cents, due_date, status FROM invoices"
         " WHERE buyer_id = :buyer_id AND status != 'void' ORDER BY due_date, code",
         {"buyer_id": buyer_id},
@@ -153,7 +153,7 @@ def buyer_payment_profile(session: Session, buyer_id: int, *, as_of: date) -> Pa
     invoiced = paid = outstanding = 0
     weighted_days = Decimal(0)
     oldest_overdue: str | None = None
-    for invoice in invoices:
+    for invoice in buyer_payment_invoices:
         buyer_payment_amount = row_int(invoice, "amount_cents")
         settled = row_int(invoice, "paid_cents")
         invoiced += buyer_payment_amount
@@ -209,7 +209,7 @@ def buyer_payment_profile(session: Session, buyer_id: int, *, as_of: date) -> Pa
         "buyer": buyer["code"],
         "as_of": as_of.isoformat(),
         "payment_terms_days": buyer["payment_terms_days"],
-        "invoices": len(invoices),
+        "invoices": len(buyer_payment_invoices),
         "invoiced_cents": invoiced,
         "paid_cents": paid,
         "outstanding_cents": outstanding,
