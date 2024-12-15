@@ -134,12 +134,12 @@ def skill_gaps(session: Session, line_id: int, *, style_id: object) -> Payload:
     line = get_record(session, entity("sewing-line"), line_id)
     style = get_record(session, entity("style"), style_id)
     operations = _operations(session, row_int(style, "id"))
-    operators = session.fetchall(
+    skill_gaps_operators = session.fetchall(
         "SELECT operator_code, skill_grade FROM line_operators"
         " WHERE line_id = ? AND status = 'active' ORDER BY operator_code",
         (line_id,),
     )
-    available = sorted(operators, key=lambda r: -GRADE_RANK[str(r["skill_grade"])])
+    available = sorted(skill_gaps_operators, key=lambda r: -GRADE_RANK[str(r["skill_grade"])])
     needed = sorted(operations, key=lambda r: -GRADE_RANK[str(r["grade"])])
     assignments: list[Payload] = []
     gaps: list[Payload] = []
@@ -174,7 +174,7 @@ def skill_gaps(session: Session, line_id: int, *, style_id: object) -> Payload:
         "line": line["code"],
         "style": style["code"],
         "operations": len(operations),
-        "active_operators": len(operators),
+        "active_operators": len(skill_gaps_operators),
         "staffed": len(assignments),
         "assignments": assignments,
         "gaps": gaps,

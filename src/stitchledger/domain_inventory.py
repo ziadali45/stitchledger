@@ -43,7 +43,7 @@ def _metres_value(metres: Decimal, price_cents: int) -> int:
 def inventory_value(session: Session) -> Payload:
     """Fabric, trim and remnant stock valued at declared cost."""
     prices = _fabric_prices(session)
-    rolls = session.fetchall(
+    inventory_value_rolls = session.fetchall(
         "SELECT fabric_code, status, length_m FROM fabric_rolls"
         " WHERE status != 'rejected' ORDER BY fabric_code, status"
     )
@@ -51,7 +51,7 @@ def inventory_value(session: Session) -> Payload:
     fabric_value = 0
     unpriced_metres = Decimal(0)
     unpriced_codes: set[str] = set()
-    for roll in rolls:
+    for roll in inventory_value_rolls:
         metres = row_decimal(roll, "length_m")
         status = str(roll["status"])
         bucket = by_status.setdefault(status, _StatusBucket())

@@ -32,11 +32,11 @@ def certificate_expiry(session: Session, *, as_of: date, warn_days: int = 90) ->
     expired = expiring = 0
     for row in certificate_expiry_rows:
         expiry = v.parse_date(row["expiry_date"], "expiry_date")
-        days = (expiry - as_of).days
-        if row["status"] == "expired" or days < 0:
+        certificate_expiry_days = (expiry - as_of).days
+        if row["status"] == "expired" or certificate_expiry_days < 0:
             certificate_expiry_state = "expired"
             expired += 1
-        elif days <= warn:
+        elif certificate_expiry_days <= warn:
             certificate_expiry_state = "expiring"
             expiring += 1
         else:
@@ -48,7 +48,7 @@ def certificate_expiry(session: Session, *, as_of: date, warn_days: int = 90) ->
                 "issuer": row["issuer"],
                 "scope": row["scope"],
                 "expiry_date": expiry.isoformat(),
-                "days_to_expiry": days,
+                "days_to_expiry": certificate_expiry_days,
                 "status": row["status"],
                 "state": certificate_expiry_state,
             }
@@ -148,12 +148,12 @@ def cash_forecast(session: Session, *, as_of: date, weeks: int = 8) -> Payload:
         buckets[week][key] += amount
         buckets[week]["items"] += 1
 
-    invoices = session.fetchall(
+    cash_forecast_invoices = session.fetchall(
         "SELECT due_date, amount_cents - paid_cents AS outstanding FROM invoices"
         " WHERE status IN ('issued', 'part_paid', 'overdue')"
         " AND amount_cents > paid_cents"
     )
-    for row in invoices:
+    for row in cash_forecast_invoices:
         place(
             v.parse_date(row["due_date"], "due_date"), row_int(row, "outstanding"), "invoices_cents"
         )

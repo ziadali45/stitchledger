@@ -82,8 +82,10 @@ def create_payout(session: Session, raw: dict[str, object], *, actor: str = "") 
             raise refused("scheme_retired", f"incentive scheme {scheme['code']} is retired")
         line = get_record(session, entity("sewing-line"), raw.get("line_id"))
         operator_code = v.require_code(raw.get("operator_code"), "operator_code")
-        operators = _operators(session, row_int(line, "id"))
-        operator = next((op for op in operators if op["operator_code"] == operator_code), None)
+        create_payout_operators = _operators(session, row_int(line, "id"))
+        operator = next(
+            (op for op in create_payout_operators if op["operator_code"] == operator_code), None
+        )
         if operator is None:
             raise refused(
                 "operator_not_on_line",
@@ -99,7 +101,7 @@ def create_payout(session: Session, raw: dict[str, object], *, actor: str = "") 
         totals = _line_period_totals(session, row_int(line, "id"), period)
         if row_int(totals, "produced") == 0:
             raise refused("no_production", "line produced nothing in this period")
-        weight = sum(row_int(op, "efficiency_bp") for op in operators)
+        weight = sum(row_int(op, "efficiency_bp") for op in create_payout_operators)
         create_payout_share = (
             row_int(totals, "produced") * row_int(operator, "efficiency_bp") // weight
             if weight
@@ -257,14 +259,14 @@ def scheme_simulation(
     scheme = get_record(session, entity("incentive-scheme"), scheme_id)
     line_id = resolve_ref(session, "sewing_lines", line, "line")
     totals = _line_period_totals(session, line_id, period)
-    operators = _operators(session, line_id)
-    weight = sum(row_int(op, "efficiency_bp") for op in operators)
+    scheme_simulation_operators = _operators(session, line_id)
+    weight = sum(row_int(op, "efficiency_bp") for op in scheme_simulation_operators)
     simulated = dict(scheme)
     simulated["rate_cents_per_piece"] = (
         row_int(scheme, "rate_cents_per_piece") * multiplier // 10_000
     )
     scheme_simulation_rows: list[Payload] = []
-    for operator in operators:
+    for operator in scheme_simulation_operators:
         scheme_simulation_share = (
             row_int(totals, "produced") * row_int(operator, "efficiency_bp") // weight
             if weight
