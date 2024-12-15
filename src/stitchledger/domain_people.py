@@ -48,7 +48,7 @@ def line_output(
         " GROUP BY entry_date ORDER BY entry_date",
         (line_id, start.isoformat(), end.isoformat()),
     )
-    days: list[Payload] = []
+    line_output_days: list[Payload] = []
     produced_total = defects_total = operator_days = 0
     best_day: str | None = None
     worst_day: str | None = None
@@ -66,7 +66,7 @@ def line_output(
         if worst_day is None or produced < worst_produced:
             worst_produced = produced
             worst_day = str(row["entry_date"])
-        days.append(
+        line_output_days.append(
             {
                 "entry_date": row["entry_date"],
                 "produced": produced,
@@ -83,7 +83,7 @@ def line_output(
         "sewing_line": line["code"],
         "from_date": start.isoformat(),
         "to_date": end.isoformat(),
-        "days_worked": len(days),
+        "days_worked": len(line_output_days),
         "produced": produced_total,
         "defects": defects_total,
         "defect_rate_pct": v.percent_text(defects_total, produced_total),
@@ -93,9 +93,9 @@ def line_output(
         else "0.00",
         "best_day": best_day,
         "worst_day": worst_day,
-        "days": days,
+        "days": line_output_days,
         "verdict": "no_entries"
-        if not days
+        if not line_output_days
         else "defects_over_limit"
         if defect_rate_bp > limit_bp
         else "within_limit",
@@ -155,31 +155,31 @@ def operator_roster(session: Session, line_id: int) -> Payload:
 def cover_plan(session: Session, line_id: int, *, absent: int) -> Payload:
     """Overtime needed to hold output when operators are absent."""
     line = get_record(session, entity("sewing-line"), line_id)
-    operators = row_int(line, "operators")
+    cover_plan_operators = row_int(line, "operators")
     shift = row_int(line, "shift_minutes")
     absent_count = v.nonnegative_int(absent, "absent")
-    if absent_count > operators:
+    if absent_count > cover_plan_operators:
         raise refused(
             "absent_exceeds_operators",
-            f"absent {absent_count} exceeds declared operators {operators}",
+            f"absent {absent_count} exceeds declared operators {cover_plan_operators}",
             absent=absent_count,
-            operators=operators,
+            operators=cover_plan_operators,
         )
-    remaining = operators - absent_count
-    planned_minutes = operators * shift
+    remaining = cover_plan_operators - absent_count
+    planned_minutes = cover_plan_operators * shift
     available_minutes = remaining * shift
     lost_minutes = planned_minutes - available_minutes
     overtime_each = math.ceil(lost_minutes / remaining) if remaining else 0
     return {
         "sewing_line": line["code"],
-        "operators": operators,
+        "operators": cover_plan_operators,
         "absent": absent_count,
         "remaining": remaining,
         "shift_minutes": shift,
         "planned_operator_minutes": planned_minutes,
         "available_operator_minutes": available_minutes,
         "lost_operator_minutes": lost_minutes,
-        "output_loss_pct": v.percent_text(absent_count, operators),
+        "output_loss_pct": v.percent_text(absent_count, cover_plan_operators),
         "floaters_needed": absent_count,
         "overtime_minutes_each": overtime_each,
         "verdict": "line_down" if remaining == 0 else "coverable" if absent_count else "full_crew",

@@ -231,9 +231,9 @@ def label_plan(session: Session, po_id: int, *, pieces_per_carton: int) -> Paylo
     per_carton = v.positive_int(pieces_per_carton, "pieces_per_carton")
     label_plan_order = get_record(session, entity("purchase-order"), po_id)
     label_plan_quantity = row_int(label_plan_order, "quantity")
-    cartons = math.ceil(label_plan_quantity / per_carton)
+    label_plan_cartons = math.ceil(label_plan_quantity / per_carton)
     needed = {
-        "carton": cartons,
+        "carton": label_plan_cartons,
         "piece": label_plan_quantity,
         "hangtag": label_plan_quantity,
         "poly_bag": label_plan_quantity,
@@ -257,7 +257,7 @@ def label_plan(session: Session, po_id: int, *, pieces_per_carton: int) -> Paylo
     return {
         "po_code": label_plan_order["code"],
         "quantity": label_plan_quantity,
-        "cartons": cartons,
+        "cartons": label_plan_cartons,
         "kinds": kinds,
         "short_kinds": short,
         "verdict": "short" if short else "covered",
