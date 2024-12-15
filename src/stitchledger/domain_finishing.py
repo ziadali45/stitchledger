@@ -97,8 +97,8 @@ def carton_ratio_plan(
     for line in matrix:
         size = str(line["size"])
         qty = row_int(line, "qty")
-        cartons = math.ceil(qty / per_carton)
-        total_cartons += cartons
+        carton_ratio_cartons = math.ceil(qty / per_carton)
+        total_cartons += carton_ratio_cartons
         expected = (
             Decimal(ordered_total * ratios.get(size, 0)) / Decimal(ratio_total)
             if ratio_total
@@ -111,8 +111,10 @@ def carton_ratio_plan(
                 "ratio": ratios.get(size, 0),
                 "ratio_expected": str(v.quantize(expected, "0.01")),
                 "variance": str(v.quantize(Decimal(qty) - expected, "0.01")),
-                "cartons": cartons,
-                "last_carton_pieces": qty - (cartons - 1) * per_carton if cartons else 0,
+                "cartons": carton_ratio_cartons,
+                "last_carton_pieces": qty - (carton_ratio_cartons - 1) * per_carton
+                if carton_ratio_cartons
+                else 0,
             }
         )
     unknown = sorted(set(ratios) - {str(row["size"]) for row in matrix})
@@ -170,7 +172,7 @@ def link_shipment_cartons(
             raise refused(
                 "bad_transition", f"shipment is {shipment['status']}; cartons link before delivery"
             )
-        cartons = []
+        link_shipment_cartons = []
         for code in codes:
             carton_id = resolve_ref(session, "cartons", code, "carton")
             carton = get_record(session, entity("carton"), carton_id)
@@ -199,16 +201,16 @@ def link_shipment_cartons(
                     carton=code,
                     shipment=existing["shipment"],
                 )
-            cartons.append(carton)
+            link_shipment_cartons.append(carton)
         current = shipment_cartons(session, row_int(shipment, "id"))
-        adding = sum(row_int(carton, "quantity") for carton in cartons)
+        adding = sum(row_int(carton, "quantity") for carton in link_shipment_cartons)
         if int(str(current["linked_pieces"])) + adding > row_int(shipment, "quantity"):
             raise refused(
                 "cartons_exceed_shipment",
                 f"linking {adding} pieces exceeds shipment quantity "
                 f"{shipment['quantity']} with {current['linked_pieces']} already linked",
             )
-        for carton in cartons:
+        for carton in link_shipment_cartons:
             create_record(
                 session,
                 entity("shipment-carton"),
