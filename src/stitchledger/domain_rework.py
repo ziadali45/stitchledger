@@ -96,13 +96,13 @@ def first_pass(session: Session, *, kind: object = "") -> Payload:
         (kind_text, kind_text),
     )
     by_kind: list[Payload] = []
-    lots = accepted = sampled = defects = 0
+    first_pass_lots = accepted = sampled = defects = 0
     for row in first_pass_rows:
         row_lots = row_int(row, "lots")
         row_accepted = row_int(row, "accepted")
         row_sampled = row_int(row, "sampled")
         row_defects = row_int(row, "defects")
-        lots += row_lots
+        first_pass_lots += row_lots
         accepted += row_accepted
         sampled += row_sampled
         defects += row_defects
@@ -120,14 +120,14 @@ def first_pass(session: Session, *, kind: object = "") -> Payload:
         )
     return {
         "kind_filter": kind_text,
-        "lots": lots,
+        "lots": first_pass_lots,
         "accepted": accepted,
         "sampled": sampled,
         "defects": defects,
-        "yield_pct": v.percent_text(accepted, lots),
+        "yield_pct": v.percent_text(accepted, first_pass_lots),
         "defects_per_hundred": v.percent_text(defects, sampled),
         "by_kind": by_kind,
-        "verdict": "no_closed_inspections" if lots == 0 else "measured",
+        "verdict": "no_closed_inspections" if first_pass_lots == 0 else "measured",
     }
 
 

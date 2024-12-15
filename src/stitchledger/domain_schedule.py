@@ -85,12 +85,12 @@ def order_readiness(session: Session, po_id: int, *, as_of: date) -> Payload:
     if final != "accept":
         blockers.append(f"final inspection {final}")
     ready = not blockers
-    days = business_days_between(as_of, ship)
+    order_readiness_days = business_days_between(as_of, ship)
     if ready:
         order_readiness_verdict = "ready"
     elif as_of > ship:
         order_readiness_verdict = "overdue"
-    elif days <= 5:
+    elif order_readiness_days <= 5:
         order_readiness_verdict = "at_risk"
     else:
         order_readiness_verdict = "on_track"
@@ -100,7 +100,7 @@ def order_readiness(session: Session, po_id: int, *, as_of: date) -> Payload:
         "quantity": order_readiness_quantity,
         "ship_date": ship.isoformat(),
         "as_of": as_of.isoformat(),
-        "business_days_to_ship": days,
+        "business_days_to_ship": order_readiness_days,
         "stages": stages,
         "final_inspection": final,
         "blockers": blockers,
@@ -191,8 +191,8 @@ def order_board(session: Session, *, as_of: date, limit: int = 50) -> Payload:
     for row in order_rows:
         order_board_quantity = row_int(row, "quantity")
         ship = v.parse_date(row["ship_date"], "ship_date")
-        days = business_days_between(as_of, ship)
-        if days < 0:
+        order_board_days = business_days_between(as_of, ship)
+        if order_board_days < 0:
             overdue += 1
         board.append(
             {
@@ -200,7 +200,7 @@ def order_board(session: Session, *, as_of: date, limit: int = 50) -> Payload:
                 "status": row["status"],
                 "quantity": order_board_quantity,
                 "ship_date": ship.isoformat(),
-                "business_days_to_ship": days,
+                "business_days_to_ship": order_board_days,
                 "cut_pct": v.percent_text(row_int(row, "cut"), order_board_quantity, zero="100.00"),
                 "sewn_pct": v.percent_text(
                     row_int(row, "sewn"), order_board_quantity, zero="100.00"

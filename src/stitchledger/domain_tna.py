@@ -110,19 +110,23 @@ def late_risk(session: Session, *, as_of: date) -> Payload:
     out = []
     for row in late_risk_rows:
         ship = v.parse_date(row["ship_date"], "ship_date")
-        days = (ship - as_of).days
+        late_risk_days = (ship - as_of).days
         remaining = row_int(row, "quantity") - row_int(row, "shipped")
-        if days <= 14 or (remaining > 0 and days < 0):
+        if late_risk_days <= 14 or (remaining > 0 and late_risk_days < 0):
             out.append(
                 {
                     "po": row["code"],
                     "ship_date": row["ship_date"],
-                    "days_to_ship": days,
+                    "days_to_ship": late_risk_days,
                     "ordered": row["quantity"],
                     "shipped": row["shipped"],
                     "remaining": remaining,
                     "matrix_balanced": row_int(row, "matrix_total") == row_int(row, "quantity"),
-                    "verdict": "overdue" if days < 0 else "due_soon" if days <= 7 else "watch",
+                    "verdict": "overdue"
+                    if late_risk_days < 0
+                    else "due_soon"
+                    if late_risk_days <= 7
+                    else "watch",
                 }
             )
     return {"as_of": as_of.isoformat(), "at_risk": len(out), "rows": out}
@@ -161,14 +165,14 @@ def close_order(
                 shipped=shipped,
                 short=ordered - shipped,
             )
-        invoices = session.fetchone(
+        close_order_invoices = session.fetchone(
             "SELECT COUNT(*) AS invoices,"
             " COALESCE(SUM(amount_cents - paid_cents), 0) AS outstanding"
             " FROM invoices WHERE po_id = ? AND status != 'void'",
             (po_id,),
         )
-        invoice_count = row_int(invoices, "invoices") if invoices else 0
-        outstanding = row_int(invoices, "outstanding") if invoices else 0
+        invoice_count = row_int(close_order_invoices, "invoices") if close_order_invoices else 0
+        outstanding = row_int(close_order_invoices, "outstanding") if close_order_invoices else 0
         if outstanding:
             raise refused(
                 "invoice_outstanding",
