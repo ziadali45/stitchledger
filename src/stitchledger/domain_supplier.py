@@ -44,7 +44,7 @@ def _supplier_rows(session: Session, supplier: str = "") -> list[Payload]:
     out: list[Payload] = []
     for row in _supplier_rows_rows:
         name = str(row["supplier"])
-        rolls = row_int(row, "rolls")
+        supplier_rows_rolls = row_int(row, "rolls")
         passed = row_int(row, "passed_rolls")
         rejected = row_int(row, "rejected_rolls")
         decided = passed + rejected
@@ -61,7 +61,7 @@ def _supplier_rows(session: Session, supplier: str = "") -> list[Payload]:
         out.append(
             {
                 "supplier": name or "unspecified",
-                "rolls": rolls,
+                "rolls": supplier_rows_rolls,
                 "metres": str(v.quantize(Decimal(str(row["metres"])), "0.01")),
                 "passed_rolls": passed,
                 "rejected_rolls": rejected,

@@ -150,18 +150,20 @@ def switching_board(session: Session, *, as_of: date) -> Payload:
     switching_board_rows: list[Payload] = []
     by_state = dict.fromkeys(STATES, 0)
     for buyer in sorted(grouped):
-        lots = [lot for lot in grouped[buyer] if lot.inspected_date <= as_of.isoformat()]
-        if not lots:
+        switching_board_lots = [
+            lot for lot in grouped[buyer] if lot.inspected_date <= as_of.isoformat()
+        ]
+        if not switching_board_lots:
             continue
-        replay = _replay(lots)
+        replay = _replay(switching_board_lots)
         by_state[replay.state] += 1
         switching_board_rows.append(
             {
                 "buyer": buyer,
                 "state": replay.state,
-                "lots_judged": len(lots),
-                "accepted": sum(1 for lot in lots if lot.result == "accept"),
-                "rejected": sum(1 for lot in lots if lot.result == "reject"),
+                "lots_judged": len(switching_board_lots),
+                "accepted": sum(1 for lot in switching_board_lots if lot.result == "accept"),
+                "rejected": sum(1 for lot in switching_board_lots if lot.result == "reject"),
                 "switches": replay.switches,
                 "last_switch_lot": replay.last_switch_code,
                 "last_trigger": replay.last_trigger,
@@ -187,14 +189,14 @@ def switching_board(session: Session, *, as_of: date) -> Payload:
 def buyer_switching(session: Session, buyer_id: int, *, as_of: date) -> Payload:
     """One buyer's switching replay, lot by lot with every trigger."""
     buyer = get_record(session, entity("buyer"), buyer_id)
-    lots = [
+    buyer_switching_lots = [
         lot
         for lot in _buyer_lots(session).get(str(buyer["code"]), [])
         if lot.inspected_date <= as_of.isoformat()
     ]
     replay = SwitchingReplay()
     trace: list[Payload] = []
-    for lot in lots:
+    for lot in buyer_switching_lots:
         before, after, trigger = replay.judge(lot)
         trace.append(
             {
@@ -211,7 +213,7 @@ def buyer_switching(session: Session, buyer_id: int, *, as_of: date) -> Payload:
         "buyer": buyer["code"],
         "as_of": as_of.isoformat(),
         "state": replay.state,
-        "lots_judged": len(lots),
+        "lots_judged": len(buyer_switching_lots),
         "switches": replay.switches,
         "last_switch_lot": replay.last_switch_code,
         "last_trigger": replay.last_trigger,
