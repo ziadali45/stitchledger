@@ -112,27 +112,27 @@ def supplier_roll_quality(session: Session, *, as_of: date) -> Payload:
     for supplier_row in supplier_rows:
         inspected = Decimal(str(supplier_row["inspected_m"] or 0))
         points = row_int(supplier_row, "points")
-        rolls = row_int(supplier_row, "rolls")
+        supplier_roll_rolls = row_int(supplier_row, "rolls")
         rejected = row_int(supplier_row, "rejected")
         supplier_roll_rate = Decimal(points) * 100 / inspected if inspected > 0 else None
         supplier_roll_state = (
             "review"
             if supplier_roll_rate is not None and supplier_roll_rate > 40
             else "watch"
-            if rejected and Decimal(rejected) / rolls > Decimal("0.1")
+            if rejected and Decimal(rejected) / supplier_roll_rolls > Decimal("0.1")
             else "clean"
         )
         quality_entries.append(
             {
                 "supplier": supplier_row["supplier"],
-                "rolls": rolls,
+                "rolls": supplier_roll_rolls,
                 "rejected": rejected,
                 "awaiting_inspection": row_int(supplier_row, "awaiting"),
                 "inspected_m": v.quantize(inspected, "0.001"),
                 "points_per_100m": v.quantize(supplier_roll_rate)
                 if supplier_roll_rate is not None
                 else None,
-                "rejected_pct": v.percent_text(rejected, rolls),
+                "rejected_pct": v.percent_text(rejected, supplier_roll_rolls),
                 "state": supplier_roll_state,
             }
         )
@@ -175,7 +175,7 @@ def carton_cube_board(session: Session, *, as_of: date) -> Payload:
     )
     cube_entries: list[Payload] = []
     for carton_row in carton_rows:
-        pieces = row_int(carton_row, "pieces")
+        carton_cube_pieces = row_int(carton_row, "pieces")
         gross = Decimal(str(carton_row["gross_kg"] or 0))
         overweight = row_int(carton_row, "overweight")
         unweighed = row_int(carton_row, "unweighed")
@@ -186,9 +186,11 @@ def carton_cube_board(session: Session, *, as_of: date) -> Payload:
             {
                 "po": carton_row["po"],
                 "cartons": row_int(carton_row, "cartons"),
-                "pieces": pieces,
+                "pieces": carton_cube_pieces,
                 "gross_kg": v.quantize(gross, "0.001"),
-                "kg_per_piece": v.quantize(gross / pieces, "0.0001") if pieces else None,
+                "kg_per_piece": v.quantize(gross / carton_cube_pieces, "0.0001")
+                if carton_cube_pieces
+                else None,
                 "heaviest_kg": v.quantize(Decimal(str(carton_row["heaviest_kg"] or 0)), "0.001"),
                 "overweight_cartons": overweight,
                 "unweighed_cartons": unweighed,

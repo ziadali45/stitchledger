@@ -88,8 +88,10 @@ def line_efficiency(session: Session, line_id: int, *, entry_date: date) -> Payl
         ),
         Decimal(0),
     )
-    operators = max((row_int(r, "operators") for r in line_efficiency_rows), default=0)
-    attended = Decimal(operators) * Decimal(row_int(line, "shift_minutes"))
+    line_efficiency_operators = max(
+        (row_int(r, "operators") for r in line_efficiency_rows), default=0
+    )
+    attended = Decimal(line_efficiency_operators) * Decimal(row_int(line, "shift_minutes"))
     return {
         "line": line["code"],
         "date": entry_date.isoformat(),

@@ -107,21 +107,23 @@ def shade_allocation(
     required = v.decimal_range(required_m, "required_m", "0", "1000000")
     if required <= 0:
         raise refused("bad_requirement", "required_m must be positive")
-    rolls = session.fetchall(
+    shade_allocation_rolls = session.fetchall(
         "SELECT id, code, shade_lot FROM fabric_rolls"
         " WHERE fabric_code = ? AND colour = ? AND status IN ('inspected', 'reserved')"
         " ORDER BY shade_lot, code",
         (fabric_code, colour),
     )
-    lots: dict[str, list[_Candidate]] = {}
-    for roll in rolls:
+    shade_allocation_lots: dict[str, list[_Candidate]] = {}
+    for roll in shade_allocation_rolls:
         position = roll_position(session, row_int(roll, "id"))
         free = row_decimal(position, "free_m")
         if free <= 0:
             continue
         lot = str(roll["shade_lot"])
-        lots.setdefault(lot, []).append(_Candidate(str(roll["code"]), lot, free))
-    lot_free = {lot: sum((r.free_m for r in rs), Decimal(0)) for lot, rs in lots.items()}
+        shade_allocation_lots.setdefault(lot, []).append(_Candidate(str(roll["code"]), lot, free))
+    lot_free = {
+        lot: sum((r.free_m for r in rs), Decimal(0)) for lot, rs in shade_allocation_lots.items()
+    }
     total_free = sum(lot_free.values(), Decimal(0))
 
     def plan_from(candidates: list[_Candidate]) -> list[Payload]:
@@ -140,7 +142,7 @@ def shade_allocation(
     covering = [lot for lot, free in lot_free.items() if free >= required]
     if covering:
         lot = min(covering, key=lambda name: (lot_free[name], name))
-        candidates = sorted(lots[lot], key=lambda r: -r.free_m)
+        candidates = sorted(shade_allocation_lots[lot], key=lambda r: -r.free_m)
         return {
             "fabric_code": fabric_code,
             "colour": colour,
@@ -152,7 +154,11 @@ def shade_allocation(
             "verdict": "covered",
         }
     if allow_mixed_shade and total_free >= required:
-        candidates = [r for lot in sorted(lots) for r in sorted(lots[lot], key=lambda r: -r.free_m)]
+        candidates = [
+            r
+            for lot in sorted(shade_allocation_lots)
+            for r in sorted(shade_allocation_lots[lot], key=lambda r: -r.free_m)
+        ]
         plan = plan_from(candidates)
         return {
             "fabric_code": fabric_code,
@@ -169,7 +175,7 @@ def shade_allocation(
         "fabric_code": fabric_code,
         "colour": colour,
         "required_m": str(required),
-        "shade_lots": sorted(lots),
+        "shade_lots": sorted(shade_allocation_lots),
         "mixed_shade": False,
         "plan": [],
         "total_free_m": str(total_free),

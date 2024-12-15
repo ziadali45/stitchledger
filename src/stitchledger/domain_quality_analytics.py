@@ -148,14 +148,18 @@ def inspector_calibration_board(
     pooled_dph = Decimal(total_defects * 100) / total_sampled if total_sampled else Decimal(0)
     inspector_calibration_entries: list[Payload] = []
     for row in inspector_calibration_rows:
-        lots = row_int(row, "lots")
+        inspector_calibration_lots = row_int(row, "lots")
         accepted = row_int(row, "accepted")
         sampled = row_int(row, "sampled")
         defects = row_int(row, "defects")
-        accept_rate = Decimal(accepted * 100) / lots if lots else Decimal(0)
+        accept_rate = (
+            Decimal(accepted * 100) / inspector_calibration_lots
+            if inspector_calibration_lots
+            else Decimal(0)
+        )
         dph = Decimal(defects * 100) / sampled if sampled else Decimal(0)
         ratio = dph / pooled_dph if pooled_dph else Decimal(0)
-        if lots < minimum:
+        if inspector_calibration_lots < minimum:
             inspector_calibration_state = "insufficient_data"
         elif accept_rate >= 90 and pooled_dph and ratio <= Decimal("0.5"):
             inspector_calibration_state = "lenient_suspect"
@@ -166,7 +170,7 @@ def inspector_calibration_board(
         inspector_calibration_entries.append(
             {
                 "inspector": row["inspector"],
-                "lots": lots,
+                "lots": inspector_calibration_lots,
                 "accepted": accepted,
                 "rejected": row_int(row, "rejected"),
                 "accept_rate_pct": str(v.quantize(accept_rate)),
@@ -245,21 +249,21 @@ def rework_economics_board(
     rework_economics_entries: list[Payload] = []
     cumulative = 0
     for row in rework_economics_rows:
-        pieces = row_int(row, "pieces")
-        cumulative += pieces
+        rework_economics_pieces = row_int(row, "pieces")
+        cumulative += rework_economics_pieces
         oldest = v.parse_date(row["oldest_opened"], "opened_date")
         clear_days = -(-cumulative // rework_economics_capacity)
         rework_economics_entries.append(
             {
                 "defect_code": row["defect_code"],
                 "orders": row_int(row, "orders"),
-                "pieces": pieces,
+                "pieces": rework_economics_pieces,
                 "oldest_opened": row["oldest_opened"],
                 "newest_opened": row["newest_opened"],
                 "oldest_age_days": max((as_of - oldest).days, 0),
-                "rework_cost_cents": pieces * rework_rate,
-                "scrap_cost_cents": pieces * scrap_rate,
-                "saving_vs_scrap_cents": pieces * (scrap_rate - rework_rate),
+                "rework_cost_cents": rework_economics_pieces * rework_rate,
+                "scrap_cost_cents": rework_economics_pieces * scrap_rate,
+                "saving_vs_scrap_cents": rework_economics_pieces * (scrap_rate - rework_rate),
                 "cumulative_pieces": cumulative,
                 "clear_by_day": clear_days,
                 "clear_by_date": (as_of + timedelta(days=clear_days)).isoformat(),

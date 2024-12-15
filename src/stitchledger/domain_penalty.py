@@ -91,7 +91,7 @@ def accrue_penalties(session: Session, *, as_of: date, actor: str) -> Payload:
     work; inserts then run in one transaction. Re-running the same date
     creates nothing, which is what makes it safe as a scheduled job.
     """
-    orders = session.fetchall(
+    accrue_penalties_orders = session.fetchall(
         "SELECT id, code, quantity, unit_price_cents, ship_date, penalty_bp_per_week"
         " FROM purchase_orders"
         " WHERE status IN ('confirmed', 'in_production', 'shipped')"
@@ -104,7 +104,7 @@ def accrue_penalties(session: Session, *, as_of: date, actor: str) -> Payload:
     }
     created: list[Payload] = []
     with session.transaction():
-        for accrue_penalties_order in orders:
+        for accrue_penalties_order in accrue_penalties_orders:
             days_late = (
                 as_of - v.parse_date(accrue_penalties_order["ship_date"], "ship_date")
             ).days

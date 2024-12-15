@@ -125,12 +125,12 @@ def carton_weight_plan(
         variance_tolerance_pct, "variance_tolerance_pct", "0", "100", allow_zero=True
     )
     carton_weight_order = get_record(session, entity("purchase-order"), po_id)
-    cartons = session.fetchall(
+    carton_weight_cartons = session.fetchall(
         "SELECT code, colour, quantity, gross_weight_kg, status FROM cartons"
         " WHERE po_id = :po_id AND status != 'held' ORDER BY code",
         {"po_id": po_id},
     )
-    if not cartons:
+    if not carton_weight_cartons:
         raise refused(
             "no_cartons", f"purchase order {carton_weight_order['code']} has no packed cartons"
         )
@@ -140,10 +140,10 @@ def carton_weight_plan(
     undeclared: list[str] = []
     total_pieces = 0
     total_declared = Decimal(0)
-    for carton in cartons:
-        pieces = row_int(carton, "quantity")
-        total_pieces += pieces
-        estimate = Decimal(pieces) * garment + tare
+    for carton in carton_weight_cartons:
+        carton_weight_pieces = row_int(carton, "quantity")
+        total_pieces += carton_weight_pieces
+        estimate = Decimal(carton_weight_pieces) * garment + tare
         declared = carton["gross_weight_kg"]
         # A packed carton cannot weigh nothing: 0 means undeclared,
         # whether the column stored NULL or its numeric default.
@@ -169,7 +169,7 @@ def carton_weight_plan(
             {
                 "carton": carton["code"],
                 "colour": carton["colour"],
-                "pieces": pieces,
+                "pieces": carton_weight_pieces,
                 "estimated_kg": str(v.quantize(estimate, "0.001")),
                 "declared_kg": declared_text,
                 "variance_pct": variance_pct,
@@ -184,7 +184,7 @@ def carton_weight_plan(
         carton_weight_verdict = "weights_ok"
     return {
         "po": carton_weight_order["code"],
-        "cartons": len(cartons),
+        "cartons": len(carton_weight_cartons),
         "pieces": total_pieces,
         "max_carton_kg": str(v.quantize(carton_weight_limit, "0.001")),
         "total_declared_kg": str(v.quantize(total_declared, "0.001")),
@@ -217,26 +217,26 @@ def container_load_plan(
         " FROM cartons WHERE po_id = :po_id AND status != 'held'",
         {"po_id": po_id},
     )
-    cartons = row_int(container_load_row, "cartons") if container_load_row else 0
-    if not cartons:
+    container_load_cartons = row_int(container_load_row, "cartons") if container_load_row else 0
+    if not container_load_cartons:
         raise refused(
             "no_cartons", f"purchase order {container_load_order['code']} has no packed cartons"
         )
     gross_kg = row_decimal(container_load_row, "gross_kg") if container_load_row else Decimal(0)
     unweighed = row_int(container_load_row, "unweighed") if container_load_row else 0
     by_volume = int(container_volume / carton_volume)
-    average_kg = gross_kg / cartons if gross_kg else Decimal(0)
+    average_kg = gross_kg / container_load_cartons if gross_kg else Decimal(0)
     by_weight = int(payload / average_kg) if average_kg else by_volume
     per_container = min(by_volume, by_weight)
     if per_container <= 0:
         raise refused(
             "carton_exceeds_container", "one carton exceeds the container volume or payload"
         )
-    containers = math.ceil(cartons / per_container)
-    last = cartons - (containers - 1) * per_container
+    containers = math.ceil(container_load_cartons / per_container)
+    last = container_load_cartons - (containers - 1) * per_container
     return {
         "po": container_load_order["code"],
-        "cartons": cartons,
+        "cartons": container_load_cartons,
         "pieces": row_int(container_load_row, "pieces") if container_load_row else 0,
         "gross_kg": str(v.quantize(gross_kg, "0.001")),
         "unweighed_cartons": unweighed,
@@ -247,6 +247,6 @@ def container_load_plan(
         "containers": containers,
         "last_container_cartons": last,
         "last_container_fill_pct": str(v.quantize(Decimal(last * 100) / per_container)),
-        "total_cbm": str(v.quantize(Decimal(cartons) * carton_volume, "0.001")),
+        "total_cbm": str(v.quantize(Decimal(container_load_cartons) * carton_volume, "0.001")),
         "verdict": "unweighed_present" if unweighed else "planned",
     }
