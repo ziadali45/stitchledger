@@ -7,6 +7,7 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.calc_cutting import CUTTING_CALCS
 from stitchledger.calc_material_models import MATERIAL_MODEL_CALCS
+from stitchledger.calc_operations_models import OPERATIONS_MODEL_CALCS
 from stitchledger.calc_people import PEOPLE_CALCS
 from stitchledger.calc_people_models import PEOPLE_MODEL_CALCS
 from stitchledger.calc_reliability import RELIABILITY_CALCS
@@ -296,4 +297,5 @@ PRODUCTION_CALCS: tuple[Calc, ...] = (
     + PEOPLE_CALCS
     + PEOPLE_MODEL_CALCS
     + RELIABILITY_CALCS
+    + OPERATIONS_MODEL_CALCS
 )
