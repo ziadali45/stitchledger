@@ -16,6 +16,7 @@ from stitchledger.engine import (
     Values,
     bp_frac,
     ceil,
+    d,
     decimal_list,
     grouped,
     paired_lengths,
@@ -166,6 +167,138 @@ def finishing_line_balance(values: Values) -> dict[str, object]:
         "overloaded_operations": ",".join(str(slot) for slot in overloaded),
         "pieces_per_hour_at_bottleneck": v.quantize(Decimal(60) / bottleneck_pitch),
         "verdict": "finishing_overloaded" if overloaded else "finishing_balanced",
+    }
+
+
+@C("cycle_minutes:t machines:i")
+def dye_machine_scheduling(values: Values) -> dict[str, object]:
+    """Dye batch makespan when batches assign to the earliest free machine.
+
+    Dye machines cannot preempt a batch, and long dark shades should
+    start first; greedy earliest-machine assignment in listed order
+    is the schedule the dyehouse runs. Average completion shows how
+    long fabric waits in process, not only when the last batch ends.
+    """
+    cycle_minutes = decimal_list(values, "cycle_minutes")
+    if any(cycle <= 0 for cycle in cycle_minutes):
+        raise unusable("out_of_range", "cycle_minutes entries must be positive")
+    machine_count = positive_int(values, "machines")
+    machine_free_at = [Decimal(0)] * machine_count
+    completion_times: list[Decimal] = []
+    for cycle in cycle_minutes:
+        earliest_machine = min(range(machine_count), key=lambda slot: machine_free_at[slot])
+        machine_free_at[earliest_machine] += cycle
+        completion_times.append(machine_free_at[earliest_machine])
+    makespan = max(machine_free_at)
+    total_cycle = sum(cycle_minutes, Decimal(0))
+    return {
+        "batches": len(cycle_minutes),
+        "machines": machine_count,
+        "makespan_minutes": v.quantize(makespan),
+        "makespan_hours": v.quantize(makespan / 60, "0.0001"),
+        "average_completion_minutes": v.quantize(
+            sum(completion_times, Decimal(0)) / len(completion_times)
+        ),
+        "machine_utilisation_pct": pct(total_cycle, makespan * machine_count),
+        "verdict": "dyehouse_balanced"
+        if total_cycle / (makespan * machine_count) >= Decimal("0.85")
+        else "dyehouse_imbalanced",
+    }
+
+
+@C("load_kg:t capacity_kg cycle_minutes:i")
+def wash_machine_load_factor(values: Values) -> dict[str, object]:
+    """Wash load factor and underloaded cycles against machine capacity.
+
+    Underloading a wash machine wastes water, chemical and cycle
+    time per garment; overloading ruins wash effect. Load factor
+    per cycle is averaged, and cycles under seventy percent are
+    counted as the consolidation opportunity.
+    """
+    load_weights = decimal_list(values, "load_kg")
+    capacity = positive(values, "capacity_kg")
+    cycle_minutes = positive_int(values, "cycle_minutes")
+    if any(load <= 0 or load > capacity for load in load_weights):
+        raise unusable("out_of_range", "each load_kg entry must fit machine capacity")
+    load_factors = [load / capacity for load in load_weights]
+    average_factor = sum(load_factors, Decimal(0)) / len(load_factors)
+    underloaded = sum(1 for factor in load_factors if factor < Decimal("0.7"))
+    total_kg = sum(load_weights, Decimal(0))
+    return {
+        "loads": len(load_weights),
+        "total_kg": v.quantize(total_kg),
+        "average_load_kg": v.quantize(total_kg / len(load_weights)),
+        "average_load_factor_pct": pct(average_factor, Decimal(1)),
+        "underloaded_loads": underloaded,
+        "machine_hours": v.quantize(Decimal(len(load_weights) * cycle_minutes) / 60, "0.0001"),
+        "kg_per_machine_hour": v.quantize(
+            total_kg / (Decimal(len(load_weights) * cycle_minutes) / 60)
+        ),
+        "verdict": "wash_underloaded" if underloaded else "wash_well_loaded",
+    }
+
+
+@C("pieces:i colours:i setup_minutes_per_colour speed_pieces_per_hour tables:i efficiency_bp:bp")
+def print_table_repeat(values: Values) -> dict[str, object]:
+    """Screen-print setup share against run time for a colour count.
+
+    Every colour adds a screen setup before the first repeat prints;
+    short runs of many colours spend more time setting than
+    printing. Setup share names when digital printing or colour
+    reduction beats the table.
+    """
+    piece_count = positive_int(values, "pieces")
+    colour_count = positive_int(values, "colours")
+    setup_minutes = positive(values, "setup_minutes_per_colour")
+    speed = positive(values, "speed_pieces_per_hour")
+    table_count = positive_int(values, "tables")
+    efficiency = bp_frac(values, "efficiency_bp")
+    if efficiency <= 0:
+        raise unusable("out_of_range", "efficiency_bp must be positive")
+    setup_hours = Decimal(colour_count) * setup_minutes / 60
+    run_hours = Decimal(piece_count) / (speed * table_count * efficiency)
+    total_hours = setup_hours + run_hours
+    return {
+        "pieces": piece_count,
+        "colours": colour_count,
+        "setup_hours": v.quantize(setup_hours, "0.0001"),
+        "run_hours": v.quantize(run_hours, "0.0001"),
+        "total_hours": v.quantize(total_hours, "0.0001"),
+        "setup_share_pct": pct(setup_hours, total_hours),
+        "effective_pieces_per_hour": v.quantize(Decimal(piece_count) / total_hours),
+        "verdict": "setup_dominated" if setup_hours > run_hours else "print_run_efficient",
+    }
+
+
+@C("metres speed_m_per_minute tables:i total_stop_minutes=0")
+def inspection_table_throughput(values: Values) -> dict[str, object]:
+    """Fabric inspection hours from table speed and defect stop time.
+
+    Inspection runs at table speed until defects stop the roll for
+    marking and cutting out; stop minutes are charged across tables
+    in parallel. Effective metres per hour is the rate planning
+    should use, not the table's nameplate speed.
+    """
+    fabric_metres = positive(values, "metres")
+    table_speed = positive(values, "speed_m_per_minute")
+    table_count = positive_int(values, "tables")
+    stop_minutes = d(values, "total_stop_minutes") if "total_stop_minutes" in values else Decimal(0)
+    running_minutes = fabric_metres / (table_speed * table_count)
+    elapsed_minutes = running_minutes + stop_minutes / table_count
+    elapsed_hours = elapsed_minutes / 60
+    return {
+        "metres": v.quantize(fabric_metres, "0.001"),
+        "tables": table_count,
+        "running_minutes": v.quantize(running_minutes),
+        "elapsed_minutes": v.quantize(elapsed_minutes),
+        "elapsed_hours": v.quantize(elapsed_hours, "0.0001"),
+        "effective_metres_per_hour": v.quantize(fabric_metres / elapsed_hours),
+        "stop_share_pct": pct(stop_minutes / table_count, elapsed_minutes)
+        if elapsed_minutes
+        else None,
+        "verdict": "inspection_stop_heavy"
+        if stop_minutes / table_count > running_minutes / 4
+        else "inspection_flowing",
     }
 
 
