@@ -76,3 +76,71 @@ def test_finishing_line_balance_overloaded_operations() -> None:
     staffed_outcome = run_calc("finishing-line-balance", {**balance_case, "operators": "2,2,4,1"})
     assert staffed_outcome["verdict"] == "finishing_balanced"
     assert staffed_outcome["overloaded_operations"] == ""
+
+
+def test_dye_machine_scheduling_makespan() -> None:
+    dye_case = {"cycle_minutes": "240,180,300,150,210", "machines": "2"}
+    dye_outcome = run_calc("dye-machine-scheduling", dye_case)
+    assert dye_outcome["batches"] == 5
+    assert str(dye_outcome["makespan_minutes"]) == "600.00"
+    assert str(dye_outcome["makespan_hours"]) == "10.0000"
+    assert str(dye_outcome["average_completion_minutes"]) == "378.00"
+    assert str(dye_outcome["machine_utilisation_pct"]) == "90.00"
+    assert dye_outcome["verdict"] == "dyehouse_balanced"
+    single_outcome = run_calc("dye-machine-scheduling", {**dye_case, "machines": "1"})
+    assert str(single_outcome["makespan_minutes"]) == "1080.00"
+    assert str(single_outcome["machine_utilisation_pct"]) == "100.00"
+
+
+def test_wash_machine_load_factor_underloaded() -> None:
+    wash_case = {"load_kg": "180,150,90,200", "capacity_kg": "200", "cycle_minutes": "75"}
+    wash_outcome = run_calc("wash-machine-load-factor", wash_case)
+    assert wash_outcome["loads"] == 4
+    assert str(wash_outcome["total_kg"]) == "620.00"
+    assert str(wash_outcome["average_load_kg"]) == "155.00"
+    assert str(wash_outcome["average_load_factor_pct"]) == "77.50"
+    assert wash_outcome["underloaded_loads"] == 1
+    assert str(wash_outcome["machine_hours"]) == "5.0000"
+    assert str(wash_outcome["kg_per_machine_hour"]) == "124.00"
+    assert wash_outcome["verdict"] == "wash_underloaded"
+    assert_calc_refusal("wash-machine-load-factor", {**wash_case, "load_kg": "250"}, "out_of_range")
+
+
+def test_print_table_repeat_setup_share() -> None:
+    print_case = {
+        "pieces": "6000",
+        "colours": "6",
+        "setup_minutes_per_colour": "45",
+        "speed_pieces_per_hour": "300",
+        "tables": "2",
+        "efficiency_bp": "8000",
+    }
+    print_outcome = run_calc("print-table-repeat", print_case)
+    assert str(print_outcome["setup_hours"]) == "4.5000"
+    assert str(print_outcome["run_hours"]) == "12.5000"
+    assert str(print_outcome["total_hours"]) == "17.0000"
+    assert str(print_outcome["setup_share_pct"]) == "26.47"
+    assert str(print_outcome["effective_pieces_per_hour"]) == "352.94"
+    assert print_outcome["verdict"] == "print_run_efficient"
+    short_outcome = run_calc("print-table-repeat", {**print_case, "pieces": "1000"})
+    assert short_outcome["verdict"] == "setup_dominated"
+
+
+def test_inspection_table_throughput_stop_time() -> None:
+    inspection_case = {
+        "metres": "12000",
+        "speed_m_per_minute": "20",
+        "tables": "3",
+        "total_stop_minutes": "180",
+    }
+    inspection_outcome = run_calc("inspection-table-throughput", inspection_case)
+    assert str(inspection_outcome["running_minutes"]) == "200.00"
+    assert str(inspection_outcome["elapsed_minutes"]) == "260.00"
+    assert str(inspection_outcome["elapsed_hours"]) == "4.3333"
+    assert str(inspection_outcome["effective_metres_per_hour"]) == "2769.23"
+    assert str(inspection_outcome["stop_share_pct"]) == "23.08"
+    assert inspection_outcome["verdict"] == "inspection_stop_heavy"
+    flowing_outcome = run_calc(
+        "inspection-table-throughput", {**inspection_case, "total_stop_minutes": "30"}
+    )
+    assert flowing_outcome["verdict"] == "inspection_flowing"
