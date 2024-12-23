@@ -105,8 +105,8 @@ def test_round3_order_flow(factory: Cli) -> None:
         downtime_minutes=30,
         cost="20.00",
     )
-    machines = factory.ok("machine board", as_of="2026-03-20")
-    assert machines["verdict"] == "covered"
+    round3_order_machines = factory.ok("machine board", as_of="2026-03-20")
+    assert round3_order_machines["verdict"] == "covered"
     factory.create("utility-meter", code="ELEC-1")
     factory.create("meter-reading", code="RD-1", value="10000")
     factory.create("meter-reading", code="RD-2", reading_date="2026-03-31", value="12100")
