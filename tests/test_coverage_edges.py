@@ -138,11 +138,11 @@ def test_shade_risk_continuity_and_ageing(factory: Cli) -> None:
     )
     inspect_roll_ok(factory, code="R-OLD", metres="2000")
     aged = factory.refused("fabric shade-risk", as_of="2026-03-20", required_m="100")
-    lots = {row["shade_lot"]: row for row in aged["rows"]}
-    assert lots["S1"]["flags"] == []
-    assert lots["S0"]["flags"] == ["aged"]
-    assert lots["S0"]["free_m"] == "2000.00"
-    assert lots["S0"]["age_days"] > 90
+    shade_risk_lots = {row["shade_lot"]: row for row in aged["rows"]}
+    assert shade_risk_lots["S1"]["flags"] == []
+    assert shade_risk_lots["S0"]["flags"] == ["aged"]
+    assert shade_risk_lots["S0"]["free_m"] == "2000.00"
+    assert shade_risk_lots["S0"]["age_days"] > 90
 
 
 def test_records_coerce_and_reference_edges(factory: Cli) -> None:

@@ -146,10 +146,12 @@ def test_label_reports(factory: Cli) -> None:
 
 
 def test_label_calculators() -> None:
-    rolls = run_calc("label-roll-usage", {"labels": 1000, "labels_per_roll": 500, "waste_bp": 200})
-    assert rolls["usable_per_roll"] == 490
-    assert rolls["rolls"] == 3
-    assert rolls["waste_labels"] == 500
+    label_calculators_rolls = run_calc(
+        "label-roll-usage", {"labels": 1000, "labels_per_roll": 500, "waste_bp": 200}
+    )
+    assert label_calculators_rolls["usable_per_roll"] == 490
+    assert label_calculators_rolls["rolls"] == 3
+    assert label_calculators_rolls["waste_labels"] == 500
     capacity = run_calc(
         "serial-capacity", {"start_serial": 1, "end_serial": 10000, "daily_labels": 250}
     )
