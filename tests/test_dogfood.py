@@ -85,8 +85,8 @@ def test_order_to_shipment_to_payment(factory: Cli, tmp_path: Path) -> None:
     assert exposure["outstanding_invoice_cents"] == 0
 
     # Reports and health agree with the story; bundle round-trips.
-    orders = factory.ok("report run", name="orders-by-status", as_of="2026-04-10")
-    assert orders["rows"][0]["value_cents"] == 625000
+    order_to_orders = factory.ok("report run", name="orders-by-status", as_of="2026-04-10")
+    assert order_to_orders["rows"][0]["value_cents"] == 625000
     health = factory.ok("health", actor=None)
     assert health["status"] == "ok"
     assert health["tables"]["shipments"] == 1

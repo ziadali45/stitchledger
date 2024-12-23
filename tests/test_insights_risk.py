@@ -98,12 +98,17 @@ def test_cartons_unweighed_and_invoices_overdue(factory: Cli) -> None:
         issued_date="2026-02-01",
         due_date="2026-03-01",
     )
-    cartons = factory.ok("report run", name="cartons-unweighed", as_of="2026-03-25")
-    assert [cartons_unweighed_entry["carton"] for cartons_unweighed_entry in cartons["rows"]] == [
-        "CTN-NOWEIGHT"
-    ]
-    invoices = factory.ok("report run", name="invoices-overdue-buyers", as_of="2026-03-25")
-    (invoice_row,) = invoices["rows"]
+    cartons_unweighed_cartons = factory.ok(
+        "report run", name="cartons-unweighed", as_of="2026-03-25"
+    )
+    assert [
+        cartons_unweighed_entry["carton"]
+        for cartons_unweighed_entry in cartons_unweighed_cartons["rows"]
+    ] == ["CTN-NOWEIGHT"]
+    cartons_unweighed_invoices = factory.ok(
+        "report run", name="invoices-overdue-buyers", as_of="2026-03-25"
+    )
+    (invoice_row,) = cartons_unweighed_invoices["rows"]
     assert invoice_row["buyer"] == "B-01"
     assert invoice_row["outstanding_cents"] == 100000
     assert invoice_row["oldest_due"] == "2026-03-01"
