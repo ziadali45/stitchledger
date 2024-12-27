@@ -36,10 +36,19 @@ def wash_batch_board(session: Session, *, as_of: date, days: int = 90) -> Payloa
         " ROUND(AVG(r.target_shrinkage_bp), 2) AS avg_target_bp,"
         " ROUND(SUM(CAST(b.garment_weight_kg AS REAL)), 2) AS garment_weight_kg"
         " FROM wash_batches b JOIN wash_recipes r ON r.id = b.recipe_id"
-        " WHERE b.completed_date != '' AND b.completed_date > date(?, ?)"
-        " AND b.completed_date <= ?"
+        " WHERE (b.completed_date != '' AND b.completed_date > date(?, ?)"
+        " AND b.completed_date <= ?)"
+        " OR (b.status = 'failed' AND substr(b.created_at, 1, 10) > date(?, ?)"
+        " AND substr(b.created_at, 1, 10) <= ?)"
         " GROUP BY r.process ORDER BY failed_batches DESC, r.process",
-        (as_of.isoformat(), f"-{days} days", as_of.isoformat()),
+        (
+            as_of.isoformat(),
+            f"-{days} days",
+            as_of.isoformat(),
+            as_of.isoformat(),
+            f"-{days} days",
+            as_of.isoformat(),
+        ),
     )
     wash_entries: list[Payload] = []
     for wash_row in wash_rows:
