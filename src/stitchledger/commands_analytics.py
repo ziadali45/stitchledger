@@ -26,6 +26,12 @@ from stitchledger.domain_operations_boards import (
     tna_float_board,
 )
 from stitchledger.domain_people import cover_plan, line_output, operator_roster
+from stitchledger.domain_planning_boards import (
+    amendment_ageing_board,
+    certificate_horizon_board,
+    certification_gap_board,
+    tna_slack_board,
+)
 from stitchledger.domain_quality_analytics import (
     defect_trend_board,
     inspector_calibration_board,
@@ -68,6 +74,12 @@ from stitchledger.domain_trade_boards import (
 )
 from stitchledger.domain_trim import order_trim_position, trim_queue, trim_reorder
 from stitchledger.domain_wip import wip_board, wip_value
+from stitchledger.domain_workshop_boards import (
+    fit_comment_board,
+    incentive_payout_board,
+    label_batch_board,
+    wash_batch_board,
+)
 
 PO = "purchase_orders"
 LINE = "sewing_lines"
@@ -268,4 +280,44 @@ def analytics_commands() -> list[Command]:
             penalty_exposure_board,
             negative=("penalty_exposure_open",),
         ),
+        row(query, "planning tna-slack", tna_slack_board, negative=("tna_at_risk",)),
+        row(
+            query,
+            "planning amendment-ageing",
+            amendment_ageing_board,
+            negative=("amendments_stale",),
+        ),
+        row(
+            quality,
+            "quality certificate-horizon",
+            certificate_horizon_board,
+            negative=("certificates_expired", "certificates_expiring"),
+        ),
+        row(
+            quality,
+            "quality certification-gap",
+            certification_gap_board,
+            negative=("certification_cliff",),
+        ),
+        row(
+            production,
+            "planning wash-batches",
+            wash_batch_board,
+            negative=("wash_failures",),
+            mutation=False,
+        ),
+        row(
+            production,
+            "planning label-batches",
+            label_batch_board,
+            negative=("label_voids_present",),
+            mutation=False,
+        ),
+        row(
+            finance,
+            "finance incentive-payouts",
+            incentive_payout_board,
+            negative=("incentive_zeroes_present",),
+        ),
+        row(quality, "quality fit-comments", fit_comment_board, negative=("fit_critical_open",)),
     ]
