@@ -80,7 +80,7 @@ def report(factory: Cli, name: str, as_of: str = "2026-04-10") -> dict:
 def test_every_report_runs_over_seeded_factory(factory: Cli) -> None:
     seed_rich(factory)
     listing = factory.ok("report list")
-    assert listing["total"] == 149
+    assert listing["total"] == 197
     assert [row["name"] for row in listing["rows"]] == [r.name for r in REPORTS]
     assert len({row["name"] for row in listing["rows"]}) == listing["total"]
     for declared in REPORTS:
@@ -192,8 +192,8 @@ def test_command_reference_is_pinned_to_live_table() -> None:
     spec.loader.exec_module(module)
     rendered = module.render()
     assert (ROOT / "docs" / "commands.md").read_text(encoding="utf-8") == rendered
-    assert "Leaf commands: 451" in rendered
-    assert len(all_commands()) == 451
+    assert "Leaf commands: 483" in rendered
+    assert len(all_commands()) == 483
     names = [command.name for command in all_commands()]
     assert len(names) == len(set(names))
 
