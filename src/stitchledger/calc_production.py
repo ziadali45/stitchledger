@@ -11,6 +11,7 @@ from stitchledger.calc_operations_models import OPERATIONS_MODEL_CALCS
 from stitchledger.calc_people import PEOPLE_CALCS
 from stitchledger.calc_people_models import PEOPLE_MODEL_CALCS
 from stitchledger.calc_reliability import RELIABILITY_CALCS
+from stitchledger.calc_sustainability_models import SUSTAINABILITY_MODEL_CALCS
 from stitchledger.engine import (
     Calc,
     Values,
@@ -298,4 +299,5 @@ PRODUCTION_CALCS: tuple[Calc, ...] = (
     + PEOPLE_MODEL_CALCS
     + RELIABILITY_CALCS
     + OPERATIONS_MODEL_CALCS
+    + SUSTAINABILITY_MODEL_CALCS
 )
