@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 451
+Leaf commands: 483
 
 ## actor
 
@@ -267,6 +267,8 @@ Leaf commands: 451
 
 - `stitchledger fabric ageing --as-of VALUE`
   Fabric rolls and value by receipt-age bucket. Permission: read.
+- `stitchledger fabric cover-horizon --as-of VALUE`
+  Inspected free metres against held demand, by fabric and colour. Permission: read.
 - `stitchledger fabric inventory-value `
   Fabric, trim and remnant stock valued at declared cost. Permission: read.
 - `stitchledger fabric relaxation-board --as-of VALUE --relaxation-days VALUE`
@@ -275,14 +277,20 @@ Leaf commands: 451
   Held reservations per order: does one shade lot dominate?. Permission: fabric.
 - `stitchledger fabric roll-end-plan --fabric-code VALUE* --colour VALUE* --shade-lot VALUE* --required-m VALUE*`
   Whole rolls from one shade lot covering a lay, least remnant left. Permission: fabric.
+- `stitchledger fabric shade-fragmentation --as-of VALUE`
+  Shade lots split across small inspected remainders, by fabric. Permission: read.
 - `stitchledger fabric shade-plan --fabric-code VALUE* --colour VALUE* --required-m VALUE* --allow-mixed-shade`
   Plan roll coverage for a fabric requirement, shade lot by lot. Permission: read.
 - `stitchledger fabric shade-risk --as-of VALUE --required-m VALUE`
   Shade lots whose free metres cannot cover a typical order lay. Permission: read.
 - `stitchledger fabric supplier-board `
   Every supplier ranked by roll rejection rate, worst first. Permission: read.
+- `stitchledger fabric supplier-quality --as-of VALUE`
+  Fabric supplier quality from roll inspection points and rejects. Permission: read.
 - `stitchledger fabric supplier-scorecard --supplier VALUE*`
   Inspection and lab-test record for one fabric supplier. Permission: read.
+- `stitchledger fabric trim-cover --as-of VALUE --daily-pieces VALUE`
+  Trim stock cover in days at a stated daily piece rate. Permission: read.
 - `stitchledger fabric trim-queue --item-code VALUE*`
   Allocate one trim item's stock to open orders by ship date. Permission: read.
 - `stitchledger fabric trim-reorder `
@@ -325,6 +333,16 @@ Leaf commands: 451
   Composite buyer risk scores, worst first, components stated. Permission: finance.
 - `stitchledger finance cash-forecast --as-of VALUE --weeks VALUE`
   Invoice balances and LC milestones due per ISO week. Permission: finance.
+- `stitchledger finance cash-gap --as-of VALUE --weeks VALUE`
+  Weekly cash in from due invoices against order value shipping. Permission: finance.
+- `stitchledger finance freight-quotes --as-of VALUE --expiring-days VALUE`
+  Active freight quotes by lane and method with rate spread. Permission: finance.
+- `stitchledger finance incentive-payouts --as-of VALUE`
+  Incentive payouts by period and scheme with zero-payout count. Permission: finance.
+- `stitchledger finance lc-milestones --as-of VALUE --horizon-days VALUE`
+  Unpaid letter-of-credit milestones due inside the horizon, by order. Permission: finance.
+- `stitchledger finance penalty-exposure --as-of VALUE`
+  Late-delivery penalty accruals and debit notes outstanding by order. Permission: finance.
 ## finishing-entry
 
 - `stitchledger finishing-entry create --code VALUE* --po-id VALUE* --process VALUE --quantity VALUE* --defects VALUE --entry-date VALUE*`
@@ -643,18 +661,46 @@ Leaf commands: 451
   run and record a pipeline check. Permission: write; mutation.
 ## planning
 
+- `stitchledger planning amendment-ageing --as-of VALUE`
+  Proposed order amendments ageing by kind before buyer decision. Permission: read.
+- `stitchledger planning booking-cutoffs --as-of VALUE --horizon-days VALUE`
+  Open bookings whose cargo cutoff falls inside the horizon. Permission: read.
+- `stitchledger planning bundle-ageing --as-of VALUE`
+  Open bundles by stage with pieces waiting over fourteen days. Permission: production.
 - `stitchledger planning buyer-concentration `
   Open order value share by buyer with a Herfindahl index. Permission: read.
 - `stitchledger planning capacity --from-date VALUE* --weeks VALUE --efficiency-bp VALUE --working-days VALUE`
   Booked SMV load per ISO ship week versus active line capacity. Permission: read.
+- `stitchledger planning carton-cube --as-of VALUE`
+  Packed carton weight discipline by open order. Permission: read.
 - `stitchledger planning dispatch-board --as-of VALUE --efficiency-bp VALUE`
   Open orders ranked by critical ratio, most urgent first. Permission: read.
 - `stitchledger planning dispatch-sequence --as-of VALUE --rule VALUE --efficiency-bp VALUE`
   Simulate pooled capacity running open work in dispatch order. Permission: read.
 - `stitchledger planning expedite-plan --as-of VALUE --efficiency-bp VALUE --overtime-bp VALUE`
   Capacity uplift each expedite order needs to still ship on time. Permission: read.
+- `stitchledger planning label-batches --as-of VALUE`
+  Label batches by kind and status with void share. Permission: production.
+- `stitchledger planning machine-downtime --as-of VALUE --days VALUE`
+  Completed maintenance downtime by machine kind, Pareto ordered. Permission: production.
+- `stitchledger planning maintenance-overdue --as-of VALUE`
+  Scheduled maintenance past its date, grouped by job kind. Permission: production.
 - `stitchledger planning order-board --as-of VALUE --limit VALUE`
   Every open order with stage percentages, soonest ship first. Permission: read.
+- `stitchledger planning order-risk --as-of VALUE`
+  Open orders scored by time, production, packing and TNA slippage. Permission: read.
+- `stitchledger planning sample-ageing --as-of VALUE`
+  Samples awaiting buyer decision, aged against their due dates. Permission: read.
+- `stitchledger planning subcontractor-performance --as-of VALUE`
+  Subcontract vendor yield, rejection and overdue open quantity. Permission: read.
+- `stitchledger planning tna-float --as-of VALUE`
+  Float left in each open order's time-and-action calendar. Permission: read.
+- `stitchledger planning tna-slack --as-of VALUE`
+  Open TNA tasks by order with overdue and blocked counts. Permission: read.
+- `stitchledger planning utility-cost --as-of VALUE --days VALUE`
+  Metered utility consumption and cost by kind over a window. Permission: read.
+- `stitchledger planning wash-batches --as-of VALUE --days VALUE`
+  Wash batch outcomes and shrinkage against recipe target. Permission: production.
 - `stitchledger planning wip-board --limit VALUE`
   Open orders with bundle pieces pivoted by stage. Permission: read.
 ## po-line
@@ -755,20 +801,36 @@ Leaf commands: 451
   Bundle pieces and earned value by stage for one order. Permission: read.
 ## quality
 
+- `stitchledger quality audit-readiness --as-of VALUE`
+  Open orders by final-inspection state ahead of shipment. Permission: quality.
+- `stitchledger quality certificate-horizon --as-of VALUE --horizon-days VALUE`
+  Certificates expiring inside the horizon, grouped by kind. Permission: quality.
+- `stitchledger quality certification-gap --as-of VALUE --horizon-days VALUE`
+  Operator certifications by skill with expiry exposure. Permission: quality.
 - `stitchledger quality cost --as-of VALUE --rework-cents-per-piece VALUE* --scrap-cents-per-piece VALUE* --inspection-cents-per-lot VALUE*`
   Total quality cost at stated rates, per produced piece. Permission: quality.
 - `stitchledger quality defect-cost --cost-cents-per-defect VALUE*`
   Defect cost by category, severity-weighted. Permission: quality.
+- `stitchledger quality defect-cusum --as-of VALUE --months VALUE`
+  Cumulative-sum drift per defect code over recent inspected months. Permission: quality.
 - `stitchledger quality defect-trend --as-of VALUE --window-days VALUE`
   Defect counts by category, current window against the prior one. Permission: quality.
 - `stitchledger quality first-pass --kind VALUE`
   Accepted-lot yield and defect rate per closed inspection kind. Permission: quality.
+- `stitchledger quality fit-comments --as-of VALUE`
+  Open fit comments by area and severity with oldest age. Permission: quality.
 - `stitchledger quality inspector-calibration --as-of VALUE --window-days VALUE --min-lots VALUE`
   Inspector accept rate and defect density against the pooled rate. Permission: quality.
+- `stitchledger quality inspector-workload --as-of VALUE --days VALUE`
+  Closed inspections and sample pieces per inspector, recent window. Permission: quality.
+- `stitchledger quality rework-ageing-cost --as-of VALUE --cost-cents-per-piece VALUE`
+  Open rework pieces aged and priced at a stated piece cost. Permission: quality.
 - `stitchledger quality rework-economics --as-of VALUE --rework-cents-per-piece VALUE* --scrap-cents-per-piece VALUE* --daily-capacity-pieces VALUE`
   Open rework queue by defect code: cost, scrap alternative, clearance. Permission: quality.
 - `stitchledger quality rework-summary --as-of VALUE`
   Open rework aged into buckets, with scrap share of closed work. Permission: quality.
+- `stitchledger quality severity-mix --as-of VALUE --days VALUE`
+  Defect counts weighted by severity over the recent window. Permission: quality.
 - `stitchledger quality switching-board --as-of VALUE`
   Current AQL switching state per buyer, replayed from lot history. Permission: quality.
 ## remnant
@@ -877,6 +939,8 @@ Leaf commands: 451
   create sewing-line record. Permission: production; mutation.
 - `stitchledger sewing-line efficiency --key VALUE* --as-of VALUE`
   One line-day: produced, DHU and efficiency against style SMV. Permission: read.
+- `stitchledger sewing-line efficiency-trend --as-of VALUE --window-days VALUE`
+  Sewing-line output trend: recent window against the one before. Permission: production.
 - `stitchledger sewing-line hourly --key VALUE* --as-of VALUE`
   sewing-line hourly. Permission: read.
 - `stitchledger sewing-line list --status VALUE --search VALUE --limit VALUE --offset VALUE`
