@@ -18,6 +18,7 @@ from stitchledger import validate as v
 from stitchledger.domain_quality import shipment_release_check
 from stitchledger.errors import refused
 from stitchledger.records import create_record, get_record, transition_record
+from stitchledger.render import Payload, dated_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
@@ -36,19 +37,20 @@ def _booking_dates(raw: dict[str, object]) -> tuple[date, date, date]:
     return etd, eta, cutoff
 
 
-def book_shipment(session: Session, raw: dict[str, object], *, actor: str) -> dict[str, object]:
+def book_shipment(session: Session, raw: dict[str, object], *, actor: str) -> Payload:
     """Book freight for an open order; one active booking per order."""
     _booking_dates(raw)
     with session.transaction():
-        po = get_record(session, entity("purchase-order"), raw.get("po_id"))
-        if po["status"] not in OPEN_PO:
+        book_shipment_order = get_record(session, entity("purchase-order"), raw.get("po_id"))
+        if book_shipment_order["status"] not in OPEN_PO:
             raise refused(
-                "order_not_open", f"purchase order is {po['status']}, not open for booking"
+                "order_not_open",
+                f"purchase order is {book_shipment_order['status']}, not open for booking",
             )
         active = session.scalar_int(
             "SELECT COUNT(*) AS n FROM shipment_bookings"
             " WHERE po_id = ? AND status IN ('booked', 'confirmed', 'loaded')",
-            (row_int(po, "id"),),
+            (row_int(book_shipment_order, "id"),),
         )
         if active:
             raise refused(
@@ -56,17 +58,16 @@ def book_shipment(session: Session, raw: dict[str, object], *, actor: str) -> di
                 "order already has an active booking; cancel or reschedule it first",
             )
         record = create_record(session, entity("shipment-booking"), raw)
-        record["po_code"] = po["code"]
-        record["ship_date"] = po["ship_date"]
+        record["po_code"] = book_shipment_order["code"]
+        record["ship_date"] = book_shipment_order["ship_date"]
         record["days_before_ship_date"] = (
-            v.parse_date(po["ship_date"], "ship_date") - v.parse_date(record["etd"], "etd")
+            v.parse_date(book_shipment_order["ship_date"], "ship_date")
+            - v.parse_date(record["etd"], "etd")
         ).days
         return record
 
 
-def advance_booking(
-    session: Session, booking_id: int, *, to_status: str, actor: str
-) -> dict[str, object]:
+def advance_booking(session: Session, booking_id: int, *, to_status: str, actor: str) -> Payload:
     """Move a booking forward; loading checks audit release and packing."""
     with session.transaction():
         booking = get_record(session, entity("shipment-booking"), booking_id)
@@ -95,7 +96,7 @@ def advance_booking(
 
 def reschedule_booking(
     session: Session, booking_id: int, *, etd: str, eta: str, cutoff_date: str, actor: str
-) -> dict[str, object]:
+) -> Payload:
     """Move an unloaded booking to new dates, keeping date order rules."""
     _booking_dates({"etd": etd, "eta": eta, "cutoff_date": cutoff_date})
     with session.transaction():
@@ -117,14 +118,14 @@ def reschedule_booking(
         return moved
 
 
-def schedule_board(session: Session, *, as_of: date) -> dict[str, object]:
+def schedule_board(session: Session, *, as_of: date) -> Payload:
     """Every open order with its booking, packing and cutoff risk.
 
     One set-based query joins the active booking, packed carton quantity
     and latest closed final-audit result per order; verdicts are then
     pure date arithmetic over those rows.
     """
-    rows = session.fetchall(
+    schedule_rows = session.fetchall(
         "SELECT po.id AS po_id, po.code AS po_code, po.quantity, po.ship_date,"
         " b.code AS booking_code, b.carrier, b.method, b.etd, b.cutoff_date,"
         " b.status AS booking_status,"
@@ -139,29 +140,29 @@ def schedule_board(session: Session, *, as_of: date) -> dict[str, object]:
         " WHERE po.status IN ('confirmed', 'in_production')"
         " ORDER BY po.ship_date, po.code"
     )
-    board: list[dict[str, object]] = []
+    board: list[Payload] = []
     counts = {"on_track": 0, "at_risk": 0, "cutoff_missed": 0, "unbooked": 0, "unbooked_late": 0}
-    for row in rows:
+    for row in schedule_rows:
         ship_date = v.parse_date(row["ship_date"], "ship_date")
         packed = row_int(row, "packed")
-        quantity = row_int(row, "quantity")
+        schedule_board_quantity = row_int(row, "quantity")
         if row["booking_code"] is None:
-            verdict = "unbooked_late" if ship_date < as_of else "unbooked"
+            schedule_board_verdict = "unbooked_late" if ship_date < as_of else "unbooked"
             days_to_cutoff = None
         else:
             cutoff = v.parse_date(row["cutoff_date"], "cutoff_date")
             days_to_cutoff = (cutoff - as_of).days
             if days_to_cutoff < 0 and row["booking_status"] != "sailed":
-                verdict = "cutoff_missed"
-            elif days_to_cutoff <= 3 and packed < quantity:
-                verdict = "at_risk"
+                schedule_board_verdict = "cutoff_missed"
+            elif days_to_cutoff <= 3 and packed < schedule_board_quantity:
+                schedule_board_verdict = "at_risk"
             else:
-                verdict = "on_track"
-        counts[verdict] += 1
+                schedule_board_verdict = "on_track"
+        counts[schedule_board_verdict] += 1
         board.append(
             {
                 "po_code": row["po_code"],
-                "quantity": quantity,
+                "quantity": schedule_board_quantity,
                 "packed": packed,
                 "ship_date": row["ship_date"],
                 "booking_code": row["booking_code"],
@@ -172,19 +173,16 @@ def schedule_board(session: Session, *, as_of: date) -> dict[str, object]:
                 "booking_status": row["booking_status"],
                 "final_result": row["final_result"] or "none",
                 "days_to_cutoff": days_to_cutoff,
-                "verdict": verdict,
+                "verdict": schedule_board_verdict,
             }
         )
     attention = counts["cutoff_missed"] + counts["unbooked_late"] + counts["at_risk"]
-    return {
-        "as_of": as_of.isoformat(),
-        "rows": board,
-        "counts": counts,
-        "verdict": "attention" if attention else "clear",
-    }
+    return dated_payload(
+        as_of, rows=board, counts=counts, verdict="attention" if attention else "clear"
+    )
 
 
-def quote_comparison(session: Session, po_id: int, *, cbm: str, as_of: date) -> dict[str, object]:
+def quote_comparison(session: Session, po_id: int, *, cbm: str, as_of: date) -> Payload:
     """Price every still-valid freight quote for an order's volume.
 
     Quotes are ranked by total cost; the cheapest that still arrives by
@@ -192,18 +190,20 @@ def quote_comparison(session: Session, po_id: int, *, cbm: str, as_of: date) -> 
     overall is useless if it lands after the buyer deadline.
     """
     volume = v.decimal_range(cbm, "cbm", low="0.001", high="100000")
-    po = get_record(session, entity("purchase-order"), po_id)
-    ship_date = v.parse_date(po["ship_date"], "ship_date")
-    rows = session.fetchall(
+    quote_comparison_order = get_record(session, entity("purchase-order"), po_id)
+    ship_date = v.parse_date(quote_comparison_order["ship_date"], "ship_date")
+    quote_comparison_rows = session.fetchall(
         "SELECT code, carrier, method, origin, destination, rate_cents_per_cbm,"
         " transit_days, valid_until FROM freight_quotes"
         " WHERE status = 'active' AND valid_until >= ?"
         " ORDER BY rate_cents_per_cbm, transit_days, code",
         (as_of.isoformat(),),
     )
-    quotes: list[dict[str, object]] = []
-    for row in rows:
-        total = (Decimal(row_int(row, "rate_cents_per_cbm")) * volume).quantize(Decimal("1"))
+    quotes: list[Payload] = []
+    for row in quote_comparison_rows:
+        quote_comparison_total = (Decimal(row_int(row, "rate_cents_per_cbm")) * volume).quantize(
+            Decimal("1")
+        )
         arrival = as_of + timedelta(days=row_int(row, "transit_days"))
         quotes.append(
             {
@@ -212,8 +212,8 @@ def quote_comparison(session: Session, po_id: int, *, cbm: str, as_of: date) -> 
                 "method": row["method"],
                 "lane": f"{row['origin']}->{row['destination']}",
                 "rate_cents_per_cbm": row_int(row, "rate_cents_per_cbm"),
-                "total_cents": int(total),
-                "total_usd": v.format_money(int(total)),
+                "total_cents": int(quote_comparison_total),
+                "total_usd": v.format_money(int(quote_comparison_total)),
                 "transit_days": row_int(row, "transit_days"),
                 "arrival_date": arrival.isoformat(),
                 "meets_ship_date": arrival <= ship_date,
@@ -222,8 +222,8 @@ def quote_comparison(session: Session, po_id: int, *, cbm: str, as_of: date) -> 
         )
     meeting = [q for q in quotes if q["meets_ship_date"]]
     return {
-        "po_code": po["code"],
-        "ship_date": po["ship_date"],
+        "po_code": quote_comparison_order["code"],
+        "ship_date": quote_comparison_order["ship_date"],
         "cbm": str(volume),
         "quotes": quotes,
         "cheapest": quotes[0]["code"] if quotes else None,
@@ -232,14 +232,14 @@ def quote_comparison(session: Session, po_id: int, *, cbm: str, as_of: date) -> 
     }
 
 
-def consolidation_plan(session: Session, *, as_of: date) -> dict[str, object]:
+def consolidation_plan(session: Session, *, as_of: date) -> Payload:
     """Open orders grouped by buyer and ship week for consolidation.
 
     Orders for one buyer leaving in the same ISO week are candidates for
     one container; the plan shows quantity, booked share and the earliest
     cutoff in each group so a forwarder call can cover the group.
     """
-    rows = session.fetchall(
+    consolidation_rows = session.fetchall(
         "SELECT b.code AS buyer_code, strftime('%Y-W%W', po.ship_date) AS ship_week,"
         " COUNT(*) AS orders, SUM(po.quantity) AS quantity,"
         " SUM(CASE WHEN bk.id IS NOT NULL THEN 1 ELSE 0 END) AS booked,"
@@ -262,11 +262,11 @@ def consolidation_plan(session: Session, *, as_of: date) -> dict[str, object]:
             "first_ship_date": row["first_ship_date"],
             "consolidatable": row_int(row, "orders") > 1,
         }
-        for row in rows
+        for row in consolidation_rows
     ]
-    return {
-        "as_of": as_of.isoformat(),
-        "groups": groups,
-        "consolidatable_groups": sum(1 for g in groups if g["consolidatable"]),
-        "verdict": "planned" if groups else "empty",
-    }
+    return dated_payload(
+        as_of,
+        groups=groups,
+        consolidatable_groups=sum(1 for g in groups if g["consolidatable"]),
+        verdict="planned" if groups else "empty",
+    )

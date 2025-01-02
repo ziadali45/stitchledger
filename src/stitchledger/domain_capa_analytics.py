@@ -21,6 +21,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.records import get_record
+from stitchledger.render import Payload, dated_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
@@ -55,9 +56,9 @@ def _exposure(severity: str, days_overdue: int) -> Decimal:
     return v.quantize(aged)
 
 
-def capa_ageing_board(session: Session, *, as_of: date) -> dict[str, object]:
+def capa_ageing_board(session: Session, *, as_of: date) -> Payload:
     """Open CAPA actions aged into buckets, exposure-weighted, worst first."""
-    rows = session.fetchall(
+    capa_ageing_rows = session.fetchall(
         "SELECT c.code, c.action, c.owner, c.due_date, c.status,"
         " f.code AS finding, f.category, f.severity, b.code AS buyer"
         " FROM capa_actions c"
@@ -69,12 +70,12 @@ def capa_ageing_board(session: Session, *, as_of: date) -> dict[str, object]:
     )
     buckets = dict.fromkeys(AGEING_BUCKETS, 0)
     owners: dict[str, _OwnerLoad] = {}
-    enriched: list[dict[str, object]] = []
+    capa_ageing_entries: list[Payload] = []
     total_exposure = Decimal(0)
     overdue = 0
     critical_overdue = 0
     due_within_7 = 0
-    for row in rows:
+    for row in capa_ageing_rows:
         due = v.parse_date(row["due_date"], "due_date")
         days_overdue = (as_of - due).days
         severity = str(row["severity"])
@@ -92,7 +93,7 @@ def capa_ageing_board(session: Session, *, as_of: date) -> dict[str, object]:
         load.open_actions += 1
         load.overdue += 1 if days_overdue > 0 else 0
         load.exposure += exposure
-        enriched.append(
+        capa_ageing_entries.append(
             {
                 **row,
                 "buyer": row["buyer"] or "factory",
@@ -102,7 +103,7 @@ def capa_ageing_board(session: Session, *, as_of: date) -> dict[str, object]:
                 "exposure": str(exposure),
             }
         )
-    enriched.sort(key=lambda item: (-Decimal(str(item["exposure"])), str(item["code"])))
+    capa_ageing_entries.sort(key=lambda item: (-Decimal(str(item["exposure"])), str(item["code"])))
     owner_rows = [
         {
             "owner": load.owner,
@@ -113,30 +114,28 @@ def capa_ageing_board(session: Session, *, as_of: date) -> dict[str, object]:
         for load in sorted(owners.values(), key=lambda load: (-load.exposure, load.owner))
     ]
     if critical_overdue:
-        verdict = "critical_overdue"
+        capa_ageing_verdict = "critical_overdue"
     elif overdue:
-        verdict = "overdue_present"
+        capa_ageing_verdict = "overdue_present"
     elif due_within_7:
-        verdict = "due_within_7"
+        capa_ageing_verdict = "due_within_7"
     else:
-        verdict = "clear"
-    return {
-        "as_of": as_of.isoformat(),
-        "open_actions": len(enriched),
-        "overdue": overdue,
-        "critical_overdue": critical_overdue,
-        "due_within_7": due_within_7,
-        "buckets": buckets,
-        "total_exposure": str(v.quantize(total_exposure)),
-        "owners": owner_rows,
-        "rows": enriched,
-        "verdict": verdict,
-    }
+        capa_ageing_verdict = "clear"
+    return dated_payload(
+        as_of,
+        open_actions=len(capa_ageing_entries),
+        overdue=overdue,
+        critical_overdue=critical_overdue,
+        due_within_7=due_within_7,
+        buckets=buckets,
+        total_exposure=str(v.quantize(total_exposure)),
+        owners=owner_rows,
+        rows=capa_ageing_entries,
+        verdict=capa_ageing_verdict,
+    )
 
 
-def repeat_finding_board(
-    session: Session, *, as_of: date, window_days: int = 365
-) -> dict[str, object]:
+def repeat_finding_board(session: Session, *, as_of: date, window_days: int = 365) -> Payload:
     """Buyer/category pairs with recurring findings inside the window.
 
     A pair is a repeat at three findings, or two criticals: either
@@ -146,7 +145,7 @@ def repeat_finding_board(
     """
     window = v.require_range(window_days, "window_days", 30, 1825)
     since = (as_of - timedelta(days=window)).isoformat()
-    rows = session.fetchall(
+    repeat_finding_rows = session.fetchall(
         "SELECT COALESCE(b.code, 'factory') AS buyer, f.category,"
         " COUNT(*) AS findings,"
         " SUM(CASE WHEN f.status != 'closed' THEN 1 ELSE 0 END) AS open_findings,"
@@ -158,36 +157,36 @@ def repeat_finding_board(
         " GROUP BY buyer, f.category ORDER BY findings DESC, buyer, f.category",
         (since, as_of.isoformat()),
     )
-    enriched: list[dict[str, object]] = []
+    repeat_finding_entries: list[Payload] = []
     repeats = 0
-    for row in rows:
+    for row in repeat_finding_rows:
         findings = row_int(row, "findings")
         critical = row_int(row, "critical")
         open_findings = row_int(row, "open_findings")
         repeat = findings >= 3 or critical >= 2
         repeats += 1 if repeat else 0
-        enriched.append(
+        repeat_finding_entries.append(
             {**row, "repeat": repeat, "score": findings * 2 + critical * 5 + open_findings * 3}
         )
-    enriched.sort(key=lambda item: (-int(str(item["score"])), str(item["buyer"])))
+    repeat_finding_entries.sort(key=lambda item: (-int(str(item["score"])), str(item["buyer"])))
     if repeats:
-        verdict = "repeat_present"
-    elif any(int(str(item["findings"])) >= 2 for item in enriched):
-        verdict = "watch"
+        repeat_finding_verdict = "repeat_present"
+    elif any(int(str(item["findings"])) >= 2 for item in repeat_finding_entries):
+        repeat_finding_verdict = "watch"
     else:
-        verdict = "clear"
-    return {
-        "as_of": as_of.isoformat(),
-        "window_days": window,
-        "since": since,
-        "pairs": len(enriched),
-        "repeat_pairs": repeats,
-        "rows": enriched,
-        "verdict": verdict,
-    }
+        repeat_finding_verdict = "clear"
+    return dated_payload(
+        as_of,
+        window_days=window,
+        since=since,
+        pairs=len(repeat_finding_entries),
+        repeat_pairs=repeats,
+        rows=repeat_finding_entries,
+        verdict=repeat_finding_verdict,
+    )
 
 
-def buyer_audit_profile(session: Session, buyer_id: int, *, as_of: date) -> dict[str, object]:
+def buyer_audit_profile(session: Session, buyer_id: int, *, as_of: date) -> Payload:
     """One buyer's audit position: findings, CAPA closure, overdue load."""
     buyer = get_record(session, entity("buyer"), buyer_id)
     findings = session.fetchall(
@@ -199,12 +198,12 @@ def buyer_audit_profile(session: Session, buyer_id: int, *, as_of: date) -> dict
     open_findings = 0
     closed_findings = 0
     for row in findings:
-        count = row_int(row, "n")
-        by_severity[str(row["severity"])] += count
+        buyer_audit_count = row_int(row, "n")
+        by_severity[str(row["severity"])] += buyer_audit_count
         if row["status"] == "closed":
-            closed_findings += count
+            closed_findings += buyer_audit_count
         else:
-            open_findings += count
+            open_findings += buyer_audit_count
     actions = session.fetchall(
         "SELECT c.status, c.due_date, f.severity FROM capa_actions c"
         " JOIN audit_findings f ON f.id = c.finding_id WHERE f.buyer_id = ?",
@@ -228,19 +227,19 @@ def buyer_audit_profile(session: Session, buyer_id: int, *, as_of: date) -> dict
     closure_rate = str(v.quantize(Decimal(verified) * 100 / len(actions))) if actions else "0.00"
     # Declared deduction score: open criticals hurt most, verified
     # closure earns back, overdue actions compound. Floored at zero.
-    score = Decimal(100)
-    score -= Decimal(by_severity["critical"] * 12 + by_severity["major"] * 5)
-    score -= Decimal(len(overdue_actions) * 4)
-    score += Decimal(verified * 2)
-    score = max(min(score, Decimal(100)), Decimal(0))
+    buyer_audit_score = Decimal(100)
+    buyer_audit_score -= Decimal(by_severity["critical"] * 12 + by_severity["major"] * 5)
+    buyer_audit_score -= Decimal(len(overdue_actions) * 4)
+    buyer_audit_score += Decimal(verified * 2)
+    buyer_audit_score = max(min(buyer_audit_score, Decimal(100)), Decimal(0))
     if any(row["severity"] == "critical" for row in overdue_actions):
-        verdict = "critical_overdue"
+        buyer_audit_verdict = "critical_overdue"
     elif overdue_actions:
-        verdict = "overdue_present"
+        buyer_audit_verdict = "overdue_present"
     elif open_findings:
-        verdict = "open_findings"
+        buyer_audit_verdict = "open_findings"
     else:
-        verdict = "clear"
+        buyer_audit_verdict = "clear"
     return {
         "buyer": buyer["code"],
         "as_of": as_of.isoformat(),
@@ -254,6 +253,6 @@ def buyer_audit_profile(session: Session, buyer_id: int, *, as_of: date) -> dict
         "overdue_actions": len(overdue_actions),
         "closure_rate_pct": closure_rate,
         "exposure": str(v.quantize(exposure)),
-        "audit_score": str(v.quantize(score)),
-        "verdict": verdict,
+        "audit_score": str(v.quantize(buyer_audit_score)),
+        "verdict": buyer_audit_verdict,
     }

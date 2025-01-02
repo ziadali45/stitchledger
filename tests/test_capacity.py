@@ -6,11 +6,11 @@ from tests.conftest import Cli, inspect_roll_ok, reserve, trim_stock
 
 
 def test_capacity_by_week_seeded(factory: Cli) -> None:
-    result = factory.ok("planning capacity", from_date="2026-03-30", weeks=2)
-    assert result["active_lines"] == 1
-    assert result["weekly_capacity_minutes"] == "48000.00"
-    assert result["verdict"] == "within_capacity"
-    first, second = result["rows"]
+    capacity_by_result = factory.ok("planning capacity", from_date="2026-03-30", weeks=2)
+    assert capacity_by_result["active_lines"] == 1
+    assert capacity_by_result["weekly_capacity_minutes"] == "48000.00"
+    assert capacity_by_result["verdict"] == "within_capacity"
+    first, second = capacity_by_result["rows"]
     assert first["week_start"] == "2026-03-30"
     assert first["orders"] == ["PO-1"]
     assert first["booked_minutes"] == "12500.00"
@@ -21,19 +21,21 @@ def test_capacity_by_week_seeded(factory: Cli) -> None:
 
 def test_capacity_overloaded_week(factory: Cli) -> None:
     factory.create("purchase-order", code="PO-BIG", quantity=5000, ship_date="2026-04-02")
-    payload = factory.negative("planning capacity", from_date="2026-03-30", weeks=1)
-    assert payload["verdict"] == "overloaded"
-    assert payload["overloaded_weeks"] == 1
-    row = payload["rows"][0]
-    assert row["booked_minutes"] == "75000.00"
-    assert row["load_pct"] == "156.25"
-    assert sorted(row["orders"]) == ["PO-1", "PO-BIG"]
+    capacity_overloaded_payload = factory.negative(
+        "planning capacity", from_date="2026-03-30", weeks=1
+    )
+    assert capacity_overloaded_payload["verdict"] == "overloaded"
+    assert capacity_overloaded_payload["overloaded_weeks"] == 1
+    capacity_overloaded_row = capacity_overloaded_payload["rows"][0]
+    assert capacity_overloaded_row["booked_minutes"] == "75000.00"
+    assert capacity_overloaded_row["load_pct"] == "156.25"
+    assert sorted(capacity_overloaded_row["orders"]) == ["PO-1", "PO-BIG"]
 
 
 def test_capacity_overdue_order_lands_in_first_week(factory: Cli) -> None:
-    result = factory.ok("planning capacity", from_date="2026-05-01", weeks=2)
-    assert result["overdue_orders"] == ["PO-1"]
-    assert result["rows"][0]["orders"] == ["PO-1"]
+    capacity_overdue_result = factory.ok("planning capacity", from_date="2026-05-01", weeks=2)
+    assert capacity_overdue_result["overdue_orders"] == ["PO-1"]
+    assert capacity_overdue_result["rows"][0]["orders"] == ["PO-1"]
 
 
 def test_tna_slack(factory: Cli) -> None:
@@ -45,22 +47,24 @@ def test_tna_slack(factory: Cli) -> None:
     assert slack["overdue"] == []
     assert slack["verdict"] == "on_track"
     assert slack["business_days_to_ship"] > 40
-    payload = factory.negative("purchase-order tna-slack", key="PO-1", as_of="2026-04-10")
-    assert payload["verdict"] == "late"
-    assert payload["business_days_to_ship"] < 0
-    assert "shipment" in payload["overdue"]
+    tna_slack_payload = factory.negative("purchase-order tna-slack", key="PO-1", as_of="2026-04-10")
+    assert tna_slack_payload["verdict"] == "late"
+    assert tna_slack_payload["business_days_to_ship"] < 0
+    assert "shipment" in tna_slack_payload["overdue"]
 
 
 def test_material_requirements_short_then_covered(factory: Cli) -> None:
-    payload = factory.negative("purchase-order material-requirements", key="PO-1")
-    assert payload["verdict"] == "short"
-    assert payload["shortages"] == 2
-    rows = {row["item_code"]: row for row in payload["rows"]}
+    material_requirements_payload = factory.negative(
+        "purchase-order material-requirements", key="PO-1"
+    )
+    assert material_requirements_payload["verdict"] == "short"
+    assert material_requirements_payload["shortages"] == 2
+    rows = {row["item_code"]: row for row in material_requirements_payload["rows"]}
     assert rows["FAB-1"]["required"] == "1236.0000"
     assert rows["FAB-1"]["shortage"] == "1236.0000"
     assert rows["LBL-1"]["required"] == "1000.0000"
-    assert payload["total_material_cost_cents"] == 257200
-    assert payload["material_cost_per_garment_cents"] == "257.20"
+    assert material_requirements_payload["total_material_cost_cents"] == 257200
+    assert material_requirements_payload["material_cost_per_garment_cents"] == "257.20"
     inspect_roll_ok(factory)
     reserve(factory, "RSV-1", "1236")
     trim_stock(factory, 1000)
@@ -86,9 +90,11 @@ def test_material_requirements_committed_is_per_fabric(factory: Cli) -> None:
         wastage_bp=0,
         unit_cost_cents="1.00",
     )
-    result = factory.refused("purchase-order material-requirements", key="PO-1")
-    assert result["verdict"] == "short"
-    by_code = {row["item_code"]: row for row in result["rows"]}
+    material_requirements_result = factory.refused(
+        "purchase-order material-requirements", key="PO-1"
+    )
+    assert material_requirements_result["verdict"] == "short"
+    by_code = {row["item_code"]: row for row in material_requirements_result["rows"]}
     assert by_code["FAB-1"]["committed"] == "1236.0000"
     assert by_code["FAB-1"]["shortage"] == "0.0000"
     # The FAB-1 reservation must not cover the lining fabric.

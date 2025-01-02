@@ -27,6 +27,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.records import get_record
+from stitchledger.render import Payload, dated_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, require_row, row_int
 
@@ -50,9 +51,9 @@ def _band(score: Decimal) -> str:
     return "low"
 
 
-def buyer_risk_board(session: Session, *, as_of: date) -> dict[str, object]:
+def buyer_risk_board(session: Session, *, as_of: date) -> Payload:
     """Composite buyer risk scores, worst first, components stated."""
-    rows = session.fetchall(
+    buyer_risk_rows = session.fetchall(
         "SELECT b.code AS buyer, b.status,"
         " COALESCE((SELECT SUM(quantity * unit_price_cents) FROM purchase_orders"
         "   WHERE buyer_id = b.id AND status IN ('confirmed','in_production')), 0)"
@@ -76,9 +77,9 @@ def buyer_risk_board(session: Session, *, as_of: date) -> dict[str, object]:
         " FROM buyers b WHERE b.status != 'closed' ORDER BY b.code",
         {"as_of": as_of.isoformat()},
     )
-    factory_open = sum(row_int(row, "open_value_cents") for row in rows)
-    scored: list[dict[str, object]] = []
-    for row in rows:
+    factory_open = sum(row_int(row, "open_value_cents") for row in buyer_risk_rows)
+    scored: list[Payload] = []
+    for row in buyer_risk_rows:
         invoiced = row_int(row, "invoiced_cents")
         outstanding = invoiced - row_int(row, "paid_cents")
         components = {
@@ -92,13 +93,13 @@ def buyer_risk_board(session: Session, *, as_of: date) -> dict[str, object]:
             ),
             "concentration_points": _share(row_int(row, "open_value_cents"), factory_open, 15),
         }
-        score = sum(components.values(), Decimal(0))
+        buyer_risk_score = sum(components.values(), Decimal(0))
         scored.append(
             {
                 "buyer": row["buyer"],
                 "status": row["status"],
-                "risk_score": str(v.quantize(score, "0.1")),
-                "band": _band(score),
+                "risk_score": str(v.quantize(buyer_risk_score, "0.1")),
+                "band": _band(buyer_risk_score),
                 **{name: str(v.quantize(points, "0.1")) for name, points in components.items()},
                 "open_value_cents": row_int(row, "open_value_cents"),
                 "outstanding_cents": outstanding,
@@ -111,21 +112,21 @@ def buyer_risk_board(session: Session, *, as_of: date) -> dict[str, object]:
         for band in ("low", "watch", "high", "critical")
     }
     if bands["critical"]:
-        verdict = "critical_present"
+        buyer_risk_verdict = "critical_present"
     elif bands["high"]:
-        verdict = "high_present"
+        buyer_risk_verdict = "high_present"
     elif bands["watch"]:
-        verdict = "watch_present"
+        buyer_risk_verdict = "watch_present"
     else:
-        verdict = "calm"
-    return {
-        "as_of": as_of.isoformat(),
-        "buyers": len(scored),
-        "factory_open_value_cents": factory_open,
-        "by_band": bands,
-        "rows": scored,
-        "verdict": verdict,
-    }
+        buyer_risk_verdict = "calm"
+    return dated_payload(
+        as_of,
+        buyers=len(scored),
+        factory_open_value_cents=factory_open,
+        by_band=bands,
+        rows=scored,
+        verdict=buyer_risk_verdict,
+    )
 
 
 def _bucket(days_overdue: int) -> str:
@@ -140,10 +141,10 @@ def _bucket(days_overdue: int) -> str:
     return "over_90"
 
 
-def buyer_payment_profile(session: Session, buyer_id: int, *, as_of: date) -> dict[str, object]:
+def buyer_payment_profile(session: Session, buyer_id: int, *, as_of: date) -> Payload:
     """Invoice ageing, weighted days overdue and penalty recovery."""
     buyer = get_record(session, entity("buyer"), buyer_id)
-    invoices = session.fetchall(
+    buyer_payment_invoices = session.fetchall(
         "SELECT code, amount_cents, paid_cents, due_date, status FROM invoices"
         " WHERE buyer_id = :buyer_id AND status != 'void' ORDER BY due_date, code",
         {"buyer_id": buyer_id},
@@ -152,15 +153,18 @@ def buyer_payment_profile(session: Session, buyer_id: int, *, as_of: date) -> di
     invoiced = paid = outstanding = 0
     weighted_days = Decimal(0)
     oldest_overdue: str | None = None
-    for invoice in invoices:
-        amount = row_int(invoice, "amount_cents")
+    for invoice in buyer_payment_invoices:
+        buyer_payment_amount = row_int(invoice, "amount_cents")
         settled = row_int(invoice, "paid_cents")
-        invoiced += amount
+        invoiced += buyer_payment_amount
         paid += settled
         due = v.parse_date(invoice["due_date"], "due_date")
         days_overdue = (as_of - due).days
-        if invoice["status"] in ("issued", "part_paid", "overdue") and amount > settled:
-            balance = amount - settled
+        if (
+            invoice["status"] in ("issued", "part_paid", "overdue")
+            and buyer_payment_amount > settled
+        ):
+            balance = buyer_payment_amount - settled
             outstanding += balance
             ageing[_bucket(days_overdue)] += balance
             if days_overdue > 0:
@@ -194,18 +198,18 @@ def buyer_payment_profile(session: Session, buyer_id: int, *, as_of: date) -> di
     issued_notes = row_int(notes, "issued_cents")
     recovered = row_int(notes, "recovered_cents")
     if ageing["over_90"]:
-        verdict = "severe_overdue"
+        buyer_payment_verdict = "severe_overdue"
     elif outstanding > ageing["current"]:
-        verdict = "overdue_present"
+        buyer_payment_verdict = "overdue_present"
     elif outstanding:
-        verdict = "current"
+        buyer_payment_verdict = "current"
     else:
-        verdict = "settled"
+        buyer_payment_verdict = "settled"
     return {
         "buyer": buyer["code"],
         "as_of": as_of.isoformat(),
         "payment_terms_days": buyer["payment_terms_days"],
-        "invoices": len(invoices),
+        "invoices": len(buyer_payment_invoices),
         "invoiced_cents": invoiced,
         "paid_cents": paid,
         "outstanding_cents": outstanding,
@@ -223,7 +227,7 @@ def buyer_payment_profile(session: Session, buyer_id: int, *, as_of: date) -> di
         ),
         "penalty_open_cents": row_int(notes, "penalty_open_cents"),
         "penalty_waived_cents": row_int(notes, "penalty_waived_cents"),
-        "verdict": verdict,
+        "verdict": buyer_payment_verdict,
     }
 
 
@@ -234,9 +238,9 @@ def credit_headroom(
     as_of: date,
     credit_limit_cents: int,
     proposed_order_cents: int = 0,
-) -> dict[str, object]:
+) -> Payload:
     """Exposure against a stated credit limit, with a proposed order."""
-    limit = v.positive_int(credit_limit_cents, "credit_limit_cents")
+    credit_headroom_limit = v.positive_int(credit_limit_cents, "credit_limit_cents")
     proposed = v.nonnegative_int(proposed_order_cents, "proposed_order_cents")
     buyer = get_record(session, entity("buyer"), buyer_id)
     row = session.fetchone(
@@ -258,20 +262,20 @@ def credit_headroom(
     outstanding = row_int(row, "outstanding_cents")
     debit_open = row_int(row, "debit_open_cents")
     exposure = open_orders + outstanding + debit_open
-    utilisation = Decimal(exposure * 100) / Decimal(limit)
-    headroom = limit - exposure
-    if exposure > limit:
-        verdict = "over_limit"
+    utilisation = Decimal(exposure * 100) / Decimal(credit_headroom_limit)
+    headroom = credit_headroom_limit - exposure
+    if exposure > credit_headroom_limit:
+        credit_headroom_verdict = "over_limit"
     elif proposed > headroom:
-        verdict = "proposed_exceeds"
+        credit_headroom_verdict = "proposed_exceeds"
     elif utilisation >= 80:
-        verdict = "tight"
+        credit_headroom_verdict = "tight"
     else:
-        verdict = "comfortable"
+        credit_headroom_verdict = "comfortable"
     return {
         "buyer": buyer["code"],
         "as_of": as_of.isoformat(),
-        "credit_limit_cents": limit,
+        "credit_limit_cents": credit_headroom_limit,
         "open_orders_cents": open_orders,
         "outstanding_invoices_cents": outstanding,
         "open_debit_notes_cents": debit_open,
@@ -281,5 +285,5 @@ def credit_headroom(
         "headroom_cents": headroom,
         "proposed_order_cents": proposed,
         "proposed_fits": proposed <= headroom,
-        "verdict": verdict,
+        "verdict": credit_headroom_verdict,
     }

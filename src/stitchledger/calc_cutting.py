@@ -6,6 +6,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.calc_operations import OPERATIONS_CALCS
+from stitchledger.calc_sewing import SEWING_CALCS
 from stitchledger.engine import (
     Calc,
     Values,
@@ -35,16 +36,18 @@ def bundle_wip_days(values: Values) -> dict[str, object]:
 @C("overtime_hours hourly_rate_cents:i multiplier=1.5 operators:i")
 def overtime_cost(values: Values) -> dict[str, object]:
     """Overtime premium over base pay for a line and period."""
-    hours = d(values, "overtime_hours")
-    rate = Decimal(i(values, "hourly_rate_cents"))
+    overtime_cost_hours = d(values, "overtime_hours")
+    overtime_cost_rate = Decimal(i(values, "hourly_rate_cents"))
     multiplier = positive(values, "multiplier")
-    operators = Decimal(i(values, "operators"))
-    total = hours * rate * multiplier * operators
-    premium = hours * rate * (multiplier - 1) * operators
+    overtime_cost_operators = Decimal(i(values, "operators"))
+    overtime_cost_total = (
+        overtime_cost_hours * overtime_cost_rate * multiplier * overtime_cost_operators
+    )
+    premium = overtime_cost_hours * overtime_cost_rate * (multiplier - 1) * overtime_cost_operators
     return {
-        "overtime_cost_cents": ceil(total),
+        "overtime_cost_cents": ceil(overtime_cost_total),
         "premium_cents": ceil(premium),
-        "overtime_cost_usd": v.format_money(ceil(total)),
+        "overtime_cost_usd": v.format_money(ceil(overtime_cost_total)),
     }
 
 
@@ -71,10 +74,10 @@ def remnant_usable(values: Values) -> dict[str, object]:
     remnant = d(values, "remnant_m")
     consumption = positive(values, "consumption_m")
     min_piece = d(values, "min_piece_m")
-    garments = floor(remnant / consumption)
-    leftover = remnant - garments * consumption
+    remnant_usable_garments = floor(remnant / consumption)
+    leftover = remnant - remnant_usable_garments * consumption
     return {
-        "garments": garments,
+        "garments": remnant_usable_garments,
         "leftover_m": v.quantize(leftover),
         "leftover_usable": leftover >= min_piece,
     }
@@ -102,10 +105,10 @@ def bundle_throughput(values: Values) -> dict[str, object]:
     bundle_size = positive_int(values, "bundle_size")
     minutes = positive(values, "shift_minutes")
     efficiency = bp_frac(values, "efficiency_bp")
-    pieces = minutes / pitch * efficiency
+    bundle_throughput_pieces = minutes / pitch * efficiency
     return {
-        "pieces_per_shift": v.quantize(pieces, "0.01"),
-        "bundles_per_shift": v.quantize(pieces / bundle_size, "0.01"),
+        "pieces_per_shift": v.quantize(bundle_throughput_pieces, "0.01"),
+        "bundles_per_shift": v.quantize(bundle_throughput_pieces / bundle_size, "0.01"),
         "minutes_per_bundle": v.quantize(pitch * bundle_size, "0.01"),
     }
 
@@ -131,10 +134,10 @@ def cutting_waste(values: Values) -> dict[str, object]:
 def balance_loss(values: Values) -> dict[str, object]:
     """Output lost to line imbalance: theoretical versus bottleneck pitch."""
     total_smv = positive(values, "total_smv")
-    operators = positive_int(values, "operators")
+    balance_loss_operators = positive_int(values, "operators")
     pitch = positive(values, "pitch_minutes")
     minutes = positive(values, "shift_minutes")
-    theoretical = total_smv / operators
+    theoretical = total_smv / balance_loss_operators
     if pitch < theoretical:
         raise unusable("out_of_range", "pitch cannot beat the theoretical pitch")
     ideal = minutes / theoretical
@@ -152,13 +155,17 @@ def balance_loss(values: Values) -> dict[str, object]:
 def needle_break_rate(values: Values) -> dict[str, object]:
     """Needle breaks per thousand pieces and per operator hour."""
     breaks = i(values, "breaks")
-    pieces = positive_int(values, "pieces")
-    hours = positive(values, "operator_hours")
+    needle_break_pieces = positive_int(values, "pieces")
+    needle_break_hours = positive(values, "operator_hours")
     return {
-        "breaks_per_thousand_pieces": v.quantize(Decimal(breaks * 1000) / pieces, "0.0001"),
-        "breaks_per_operator_hour": v.quantize(Decimal(breaks) / hours, "0.0001"),
-        "pieces_between_breaks": v.quantize(Decimal(pieces) / breaks, "0.01") if breaks else None,
-        "verdict": "investigate" if breaks * 1000 > pieces else "normal",
+        "breaks_per_thousand_pieces": v.quantize(
+            Decimal(breaks * 1000) / needle_break_pieces, "0.0001"
+        ),
+        "breaks_per_operator_hour": v.quantize(Decimal(breaks) / needle_break_hours, "0.0001"),
+        "pieces_between_breaks": v.quantize(Decimal(needle_break_pieces) / breaks, "0.01")
+        if breaks
+        else None,
+        "verdict": "investigate" if breaks * 1000 > needle_break_pieces else "normal",
     }
 
 
@@ -207,143 +214,4 @@ def changeover_loss(values: Values) -> dict[str, object]:
     }
 
 
-@C("seam_length_cm stitches_per_cm machine_spm handling_seconds")
-def sewing_speed(values: Values) -> dict[str, object]:
-    """Cycle time and hourly output for one sewn seam."""
-    seam_cm = positive(values, "seam_length_cm")
-    density = positive(values, "stitches_per_cm")
-    spm = positive(values, "machine_spm")
-    handling = d(values, "handling_seconds")
-    if handling < 0:
-        raise unusable(
-            "out_of_range", "handling_seconds cannot be negative", field="handling_seconds"
-        )
-    stitches = seam_cm * density
-    sewing_seconds = stitches / spm * 60
-    cycle = sewing_seconds + handling
-    return {
-        "stitches": v.quantize(stitches, "1"),
-        "sewing_seconds": v.quantize(sewing_seconds),
-        "cycle_seconds": v.quantize(cycle),
-        "pieces_per_hour": v.quantize(Decimal(3600) / cycle),
-    }
-
-
-@C("marker_length_m plies:i garments_per_marker:i price_cents_per_m:i wastage_bp:bp=0")
-def lay_fabric_cost(values: Values) -> dict[str, object]:
-    """Fabric cost of one lay and per garment, wastage included."""
-    marker = positive(values, "marker_length_m")
-    plies = Decimal(positive_int(values, "plies"))
-    garments_per_marker = Decimal(positive_int(values, "garments_per_marker"))
-    price = Decimal(positive_int(values, "price_cents_per_m"))
-    wastage = bp_frac(values, "wastage_bp")
-    demand = marker * plies * (1 + wastage)
-    garments = garments_per_marker * plies
-    cost = demand * price
-    return {
-        "demand_m": v.quantize(demand),
-        "garments": int(garments),
-        "lay_cost_cents": int(v.quantize(cost, "1")),
-        "cost_per_garment_cents": v.quantize(cost / garments),
-    }
-
-
-@C("consumption_m_per_garment garments_per_lay:i marker_efficiency_bp:bp end_loss_m=0.1")
-def marker_length(values: Values) -> dict[str, object]:
-    """Marker length from garment consumption and fabric width.
-
-    Consumption per garment at a stated marker efficiency converts to
-    marker metres for a lay of known plies; longer markers waste less
-    end loss but need a longer table.
-    """
-    consumption = positive(values, "consumption_m_per_garment")
-    garments_per_lay = positive_int(values, "garments_per_lay")
-    efficiency_bp = bp_frac(values, "marker_efficiency_bp")
-    end_loss_m = d(values, "end_loss_m")
-    if not 0 < efficiency_bp <= 1 or end_loss_m < 0:
-        raise unusable("out_of_range", "efficiency within 1..10000bp, end loss >= 0")
-    net = consumption * garments_per_lay
-    marker = net / efficiency_bp
-    return {
-        "net_fabric_m": v.quantize(net, "0.01"),
-        "marker_length_m": v.quantize(marker, "0.01"),
-        "total_with_end_loss_m": v.quantize(marker + end_loss_m, "0.01"),
-        "end_loss_pct": pct(end_loss_m, marker + end_loss_m),
-        "verdict": "planned",
-    }
-
-
-@C("colour_size_cells:i pieces_per_cell:i bundle_size:i")
-def bundle_ticket_count(values: Values) -> dict[str, object]:
-    """Bundle tickets needed for a colour/size matrix at a bundle size.
-
-    Tickets are per colour-size cell, so the count rounds up inside
-    every cell; a single division of the order total understates it.
-    """
-    cells = positive_int(values, "colour_size_cells")
-    pieces_per_cell = positive_int(values, "pieces_per_cell")
-    bundle_size = positive_int(values, "bundle_size")
-    per_cell = ceil(Decimal(pieces_per_cell) / bundle_size)
-    tickets = per_cell * cells
-    naive = ceil(Decimal(cells * pieces_per_cell) / bundle_size)
-    return {
-        "tickets_per_cell": per_cell,
-        "total_tickets": tickets,
-        "naive_tickets": naive,
-        "extra_tickets_from_cells": tickets - naive,
-        "verdict": "planned",
-    }
-
-
-@C("roll_length_m defect_bp:bp remnant_m=0 consumption_m_per_garment")
-def fabric_roll_yield(values: Values) -> dict[str, object]:
-    """Garments yielded by one fabric roll after defects and remnants.
-
-    Inspected metres lose the defective share and the end remnant
-    before a single garment is cut; yield per roll is what fabric
-    ordering should divide by, not nominal roll length.
-    """
-    roll_m = positive(values, "roll_length_m")
-    defect_bp = bp_frac(values, "defect_bp")
-    remnant_m = d(values, "remnant_m")
-    consumption = positive(values, "consumption_m_per_garment")
-    if remnant_m < 0 or remnant_m >= roll_m:
-        raise unusable("out_of_range", "remnant must be below roll length")
-    usable = roll_m * (1 - defect_bp) - remnant_m
-    if usable <= 0:
-        raise unusable("out_of_range", "defects and remnant consume the roll")
-    return {
-        "usable_m": v.quantize(usable, "0.01"),
-        "garments": floor(usable / consumption),
-        "yield_pct": pct(usable, roll_m),
-        "verdict": "yielded",
-    }
-
-
-@C("shift_minutes:i max_stretch_minutes:i handover_minutes=2 operators:i")
-def operator_rotation(values: Values) -> dict[str, object]:
-    """Rotation interval so no operator holds a bottleneck all shift.
-
-    Fatigue defects rise with continuous time on one operation; the
-    plan splits the shift into rotations at a stated maximum stretch
-    and counts handovers, which themselves cost minutes.
-    """
-    shift_minutes = positive_int(values, "shift_minutes")
-    max_stretch = positive_int(values, "max_stretch_minutes")
-    handover = d(values, "handover_minutes")
-    operators = positive_int(values, "operators")
-    if handover < 0 or max_stretch > shift_minutes:
-        raise unusable("out_of_range", "stretch must fit the shift, handover >= 0")
-    rotations = ceil(Decimal(shift_minutes) / max_stretch)
-    stretch = Decimal(shift_minutes) / rotations
-    lost = Decimal(rotations - 1) * handover * operators
-    return {
-        "rotations_per_operator": rotations,
-        "stretch_minutes": v.quantize(stretch, "0.01"),
-        "handover_minutes_total": v.quantize(lost, "0.01"),
-        "productive_minutes": v.quantize(Decimal(shift_minutes * operators) - lost, "0.01"),
-        "verdict": "planned",
-    }
-
-
-CUTTING_CALCS: tuple[Calc, ...] = C.calcs + OPERATIONS_CALCS
+CUTTING_CALCS: tuple[Calc, ...] = C.calcs + SEWING_CALCS + OPERATIONS_CALCS

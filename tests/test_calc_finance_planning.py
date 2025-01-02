@@ -220,32 +220,45 @@ CASES: list[tuple[str, dict[str, str], dict[str, object]]] = [
 def test_calculator_exact_outcomes(
     name: str, params: dict[str, str], expected: dict[str, object]
 ) -> None:
-    result = run_calc(name, params)
-    for key, value in expected.items():
-        actual = result[key]
-        assert (str(actual) if not isinstance(value, (int, bool)) else actual) == value, key
+    calculator_exact_result = run_calc(name, params)
+    for key, calculator_exact_value in expected.items():
+        actual = calculator_exact_result[key]
+        assert (
+            str(actual) if not isinstance(calculator_exact_value, (int, bool)) else actual
+        ) == calculator_exact_value, key
 
 
 def test_milestone_split_always_sums_to_order_value() -> None:
-    for total in (1, 99, 100, 625001, 999999):
-        result = run_calc(
+    for milestone_split_total in (1, 99, 100, 625001, 999999):
+        milestone_split_result = run_calc(
             "milestone-split",
-            {"order_value_cents": str(total), "deposit_bp": "3333", "production_bp": "3333"},
+            {
+                "order_value_cents": str(milestone_split_total),
+                "deposit_bp": "3333",
+                "production_bp": "3333",
+            },
         )
         parts = (
-            int(result["deposit_cents"])
-            + int(result["production_cents"])
-            + int(result["shipment_cents"])
+            int(milestone_split_result["deposit_cents"])
+            + int(milestone_split_result["production_cents"])
+            + int(milestone_split_result["shipment_cents"])
         )
-        assert parts == total
+        assert parts == milestone_split_total
 
 
 def test_ratio_allocation_largest_remainder_sums_exactly() -> None:
-    result = run_calc(
+    ratio_allocation_result = run_calc(
         "ratio-allocation", {"total": "100", "weight_a": "1", "weight_b": "1", "weight_c": "1"}
     )
-    assert int(result["a"]) + int(result["b"]) + int(result["c"]) == 100
-    assert sorted([result["a"], result["b"], result["c"]]) == [33, 33, 34]
+    assert (
+        int(ratio_allocation_result["a"])
+        + int(ratio_allocation_result["b"])
+        + int(ratio_allocation_result["c"])
+        == 100
+    )
+    assert sorted(
+        [ratio_allocation_result["a"], ratio_allocation_result["b"], ratio_allocation_result["c"]]
+    ) == [33, 33, 34]
     uneven = run_calc(
         "ratio-allocation", {"total": "7", "weight_a": "2", "weight_b": "3", "weight_c": "5"}
     )
@@ -253,7 +266,7 @@ def test_ratio_allocation_largest_remainder_sums_exactly() -> None:
 
 
 def test_late_penalty_cap_binds() -> None:
-    result = run_calc(
+    late_penalty_result = run_calc(
         "late-penalty",
         {
             "order_value_cents": "100000",
@@ -262,8 +275,8 @@ def test_late_penalty_cap_binds() -> None:
             "cap_bp": "500",
         },
     )
-    assert result["penalty_cents"] == 5000
-    assert result["capped"] is True
+    assert late_penalty_result["penalty_cents"] == 5000
+    assert late_penalty_result["capped"] is True
 
 
 def test_capacity_overload_and_negative_slack() -> None:
@@ -276,15 +289,17 @@ def test_capacity_overload_and_negative_slack() -> None:
 
 
 def test_container_fill_rounds_up() -> None:
-    result = run_calc("container-fill", {"total_cbm": "67.71", "container_cbm": "67.7"})
-    assert result["containers"] == 2
+    container_fill_result = run_calc(
+        "container-fill", {"total_cbm": "67.71", "container_cbm": "67.7"}
+    )
+    assert container_fill_result["containers"] == 2
     exact = run_calc("container-fill", {"total_cbm": "135.4", "container_cbm": "67.7"})
     assert exact["containers"] == 2
     assert str(exact["fill_pct"]) == "100.00"
 
 
 def test_size_curve_check_variances() -> None:
-    result = run_calc(
+    size_curve_result = run_calc(
         "size-curve-check",
         {
             "total_pieces": "1000",
@@ -296,7 +311,7 @@ def test_size_curve_check_variances() -> None:
             "planned_l_bp": "2500",
         },
     )
-    rows = {row["size"]: row for row in result["rows"]}
+    rows = {row["size"]: row for row in size_curve_result["rows"]}
     assert rows["S"]["variance_pieces"] == -50
     assert rows["M"]["variance_pieces"] == 0
     assert rows["L"]["variance_pieces"] == 50

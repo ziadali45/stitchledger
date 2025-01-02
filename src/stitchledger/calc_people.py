@@ -47,22 +47,24 @@ def fatigue_factor(values: Values) -> dict[str, object]:
     first; the average, not the final hour, prices overtime honestly
     against a fresh shift.
     """
-    hours = d(values, "shift_hours")
-    if hours <= 0 or hours > 24:
+    fatigue_factor_hours = d(values, "shift_hours")
+    if fatigue_factor_hours <= 0 or fatigue_factor_hours > 24:
         raise unusable("out_of_range", "shift_hours must be between 0 and 24")
     base = i(values, "base_efficiency_bp")
     fatigue = i(values, "fatigue_bp_per_hour")
-    whole_hours = int(hours)
+    whole_hours = int(fatigue_factor_hours)
     efficiencies = [max(base - fatigue * hour, 0) for hour in range(whole_hours)]
     if not efficiencies:
         efficiencies = [base]
-    average = Decimal(sum(efficiencies)) / len(efficiencies)
+    fatigue_factor_average = Decimal(sum(efficiencies)) / len(efficiencies)
     return {
         "starting_efficiency_bp": base,
         "final_hour_efficiency_bp": efficiencies[-1],
-        "average_efficiency_bp": v.quantize(average, "1"),
-        "output_loss_pct": pct(Decimal(base) - average, Decimal(base)) if base else "0.00",
-        "verdict": "fatigue_material" if base - average > 500 else "fatigue_minor",
+        "average_efficiency_bp": v.quantize(fatigue_factor_average, "1"),
+        "output_loss_pct": pct(Decimal(base) - fatigue_factor_average, Decimal(base))
+        if base
+        else "0.00",
+        "verdict": "fatigue_material" if base - fatigue_factor_average > 500 else "fatigue_minor",
     }
 
 
@@ -74,17 +76,17 @@ def piece_rate_guarantee(values: Values) -> dict[str, object]:
     the top-up share shows whether the rate or the floor is really
     setting pay.
     """
-    pieces = i(values, "pieces")
-    rate = positive_int(values, "rate_cents_per_piece")
+    piece_rate_pieces = i(values, "pieces")
+    piece_rate_value = positive_int(values, "rate_cents_per_piece")
     guaranteed = positive_int(values, "guaranteed_cents")
-    earned = pieces * rate
+    earned = piece_rate_pieces * piece_rate_value
     top_up = max(guaranteed - earned, 0)
     return {
         "piece_earnings_cents": earned,
         "guaranteed_cents": guaranteed,
         "top_up_cents": top_up,
         "paid_cents": earned + top_up,
-        "pieces_to_clear_guarantee": ceil(Decimal(guaranteed) / rate),
+        "pieces_to_clear_guarantee": ceil(Decimal(guaranteed) / piece_rate_value),
         "verdict": "floor_binds" if top_up else "rate_clears_floor",
     }
 
@@ -92,11 +94,11 @@ def piece_rate_guarantee(values: Values) -> dict[str, object]:
 @C("operators:i absence_bp:bp daily_output_cents:i cover_cost_cents_per_day:i=0")
 def absenteeism_cost(values: Values) -> dict[str, object]:
     """Daily output value lost to absence, net of cover cost."""
-    operators = positive_int(values, "operators")
+    absenteeism_cost_operators = positive_int(values, "operators")
     absence = bp_frac(values, "absence_bp")
     daily_output = i(values, "daily_output_cents")
     cover_cost = i(values, "cover_cost_cents_per_day")
-    absent = Decimal(operators) * absence
+    absent = Decimal(absenteeism_cost_operators) * absence
     lost = Decimal(daily_output) * absence
     cover_total = cover_cost * absent
     return {
@@ -112,9 +114,9 @@ def absenteeism_cost(values: Values) -> dict[str, object]:
 def cross_training_payback(values: Values) -> dict[str, object]:
     """Cross-training cost against cover savings on absence days."""
     cost = positive_int(values, "training_cost_cents")
-    days = i(values, "absence_days_covered")
+    cross_training_days = i(values, "absence_days_covered")
     saving = positive_int(values, "daily_cover_saving_cents")
-    total_saving = days * saving
+    total_saving = cross_training_days * saving
     return {
         "total_saving_cents": total_saving,
         "net_benefit_cents": total_saving - cost,
@@ -140,16 +142,16 @@ def skill_coverage_index(values: Values) -> dict[str, object]:
     depth = certified + advanced
     index = Decimal(depth) * 100 / required
     if certified <= 1:
-        verdict = "single_point"
+        skill_coverage_verdict = "single_point"
     elif index < 100:
-        verdict = "below_bench"
+        skill_coverage_verdict = "below_bench"
     else:
-        verdict = "covered"
+        skill_coverage_verdict = "covered"
     return {
         "weighted_depth": depth,
         "coverage_index_pct": v.quantize(index),
         "shortfall_operators": max(required - certified, 0),
-        "verdict": verdict,
+        "verdict": skill_coverage_verdict,
     }
 
 

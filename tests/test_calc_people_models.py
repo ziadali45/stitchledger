@@ -1,0 +1,128 @@
+"""Exact outcomes for people-model calculators."""
+
+from __future__ import annotations
+
+from tests.conftest import assert_calc_refusal
+
+from stitchledger.engine import run_calc
+
+
+def test_multi_skill_flexibility_fragile_coverage() -> None:
+    multi_skill_params = {"operators_per_operation": "3,1,2,1,4,2", "operations": "6"}
+    multi_skill_result = run_calc("multi-skill-flexibility", multi_skill_params)
+    assert str(multi_skill_result["mean_coverage_depth"]) == "2.1667"
+    assert multi_skill_result["single_covered"] == 2
+    assert str(multi_skill_result["single_covered_pct"]) == "33.33"
+    assert multi_skill_result["verdict"] == "fragile"
+    uncovered = run_calc(
+        "multi-skill-flexibility", {"operators_per_operation": "2,0,3", "operations": "3"}
+    )
+    assert uncovered["verdict"] == "uncovered_present"
+    mismatch = {"operators_per_operation": "2,3", "operations": "3"}
+    assert_calc_refusal("multi-skill-flexibility", mismatch, "length_mismatch")
+
+
+def test_wage_per_earned_minute_efficiency_tax() -> None:
+    # 30,000c over 12,480 attended minutes at 75% efficiency.
+    wage_per_params = {
+        "monthly_wage_cents": "30000",
+        "attended_minutes": "12480",
+        "efficiency_bp": "7500",
+    }
+    wage_per_result = run_calc("wage-per-earned-minute", wage_per_params)
+    assert str(wage_per_result["attended_rate_cents"]) == "2.4038"
+    assert str(wage_per_result["earned_rate_cents"]) == "3.2051"
+    assert str(wage_per_result["efficiency_tax_pct"]) == "33.33"
+    assert wage_per_result["verdict"] == "efficiency_ok"
+    low = run_calc("wage-per-earned-minute", {**wage_per_params, "efficiency_bp": "5000"})
+    assert low["verdict"] == "efficiency_costly"
+    assert_calc_refusal(
+        "wage-per-earned-minute", {**wage_per_params, "efficiency_bp": "0"}, "out_of_range"
+    )
+
+
+def test_operator_churn_cost_cash_and_lost_pieces() -> None:
+    operator_churn_params = {
+        "operators": "200",
+        "leavers_per_year": "60",
+        "replacement_cost_cents": "15000",
+        "training_days": "20",
+        "daily_output": "40",
+    }
+    operator_churn_result = run_calc("operator-churn-cost", operator_churn_params)
+    assert str(operator_churn_result["churn_pct"]) == "30.00"
+    assert operator_churn_result["replacement_cash_cents"] == 900000
+    assert str(operator_churn_result["lost_pieces_training"]) == "24000.00"
+    assert operator_churn_result["cost_per_operator_cents"] == 4500
+    assert operator_churn_result["verdict"] == "churn_high"
+    managed = run_calc("operator-churn-cost", {**operator_churn_params, "leavers_per_year": "20"})
+    assert managed["verdict"] == "churn_managed"
+
+
+def test_supervision_span_wide_and_ok() -> None:
+    wide = run_calc("supervision-span", {"operators": "240", "supervisors": "6", "lines": "8"})
+    assert str(wide["operators_per_supervisor"]) == "40.00"
+    assert str(wide["supervisors_per_line"]) == "0.7500"
+    assert wide["verdict"] == "span_wide"
+    ok = run_calc("supervision-span", {"operators": "200", "supervisors": "8", "lines": "8"})
+    assert str(ok["operators_per_supervisor"]) == "25.00"
+    assert ok["verdict"] == "span_ok"
+
+
+def test_overtime_output_curve_fatigue_and_premium() -> None:
+    # 40/hour decaying 4% per hour over 3 hours: 40 + 38.4 + 36.8.
+    overtime_output_params = {
+        "base_pieces_per_hour": "40",
+        "overtime_hours": "3",
+        "wage_cents_per_hour": "600",
+    }
+    overtime_output_result = run_calc("overtime-output-curve", overtime_output_params)
+    assert str(overtime_output_result["overtime_pieces"]) == "115.20"
+    assert overtime_output_result["overtime_pay_cents"] == 2700
+    assert str(overtime_output_result["cost_per_piece_cents"]) == "23.44"
+    assert str(overtime_output_result["last_hour_rate"]) == "36.80"
+    assert overtime_output_result["verdict"] == "overtime_ok"
+    assert_calc_refusal(
+        "overtime-output-curve", {**overtime_output_params, "overtime_hours": "9"}, "out_of_range"
+    )
+
+
+def test_trainee_ramp_output_shortfall() -> None:
+    trainee_ramp_result = run_calc(
+        "trainee-ramp-output", {"target_pieces_per_day": "80", "ramp_weeks": "4"}
+    )
+    assert trainee_ramp_result["ramp_days"] == 20
+    assert str(trainee_ramp_result["average_efficiency_pct"]) == "70.00"
+    assert str(trainee_ramp_result["trainee_pieces"]) == "1120.00"
+    assert str(trainee_ramp_result["shortfall_pieces"]) == "480.00"
+    assert trainee_ramp_result["verdict"] == "ramp_standard"
+    long_ramp = run_calc("trainee-ramp-output", {"target_pieces_per_day": "80", "ramp_weeks": "12"})
+    assert long_ramp["verdict"] == "ramp_long"
+
+
+def test_absence_day_cost_expected_values() -> None:
+    absence_day_params = {
+        "operators": "200",
+        "absence_bp": "600",
+        "daily_output_per_operator": "60",
+        "cover_cost_cents_per_day": "2500",
+    }
+    absence_day_result = run_calc("absence-day-cost", absence_day_params)
+    assert str(absence_day_result["expected_absent"]) == "12.00"
+    assert str(absence_day_result["lost_pieces_per_day"]) == "720.00"
+    assert absence_day_result["cover_spend_cents_per_day"] == 30000
+    assert absence_day_result["verdict"] == "absence_managed"
+    high = run_calc("absence-day-cost", {**absence_day_params, "absence_bp": "1200"})
+    assert high["verdict"] == "absence_high"
+
+
+def test_skill_premium_mix_blended_wage() -> None:
+    skill_premium_params = {"grade_counts": "100,60,40", "grade_wages_cents": "20000,26000,34000"}
+    skill_premium_result = run_calc("skill-premium-mix", skill_premium_params)
+    assert skill_premium_result["headcount"] == 200
+    assert skill_premium_result["wage_bill_cents"] == 4920000
+    assert skill_premium_result["blended_wage_cents"] == 24600
+    assert str(skill_premium_result["premium_share_pct"]) == "18.70"
+    assert skill_premium_result["verdict"] == "entry_heavy"
+    mismatch = {"grade_counts": "100,60", "grade_wages_cents": "20000"}
+    assert_calc_refusal("skill-premium-mix", mismatch, "length_mismatch")

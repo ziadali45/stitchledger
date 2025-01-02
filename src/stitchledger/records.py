@@ -11,133 +11,27 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.errors import duplicate, not_found, refused, unusable
-from stitchledger.spec_types import Entity, Field, role_can
-from stitchledger.specs import BY_TABLE
-from stitchledger.store import Session, Value, check_table, now_iso, row_decimal, row_int, row_text
+from stitchledger.errors import duplicate, refused, unusable
+from stitchledger.record_coerce import coerce, coerce_field, get_record, present, resolve_ref
+from stitchledger.render import Payload
+from stitchledger.spec_types import Entity, role_can
+from stitchledger.store import Session, Value, now_iso, row_decimal, row_int, row_text
 
 Row = dict[str, object]
 
-
-def coerce_field(session: Session, spec_field: Field, value: object) -> Value:
-    kind = spec_field.kind
-    name = spec_field.name
-    if value is None or value == "":
-        if spec_field.default not in (None, ""):
-            value = spec_field.default
-        elif not spec_field.required:
-            return None if kind == "ref" else ""
-        else:
-            raise unusable("blank_field", f"{name} is required", field=name)
-    if kind == "code":
-        return v.require_code(value, name)
-    if kind == "text":
-        return v.require_text(value, name, max_len=500)
-    if kind == "email":
-        return v.require_email(value, name) if value else ""
-    if kind == "int":
-        return v.require_range(v.parse_int(value, name), name, -10_000_000, 10_000_000)
-    if kind == "pos_int":
-        return v.positive_int(value, name)
-    if kind == "nonneg_int":
-        return v.nonnegative_int(value, name)
-    if kind == "bp":
-        return v.bp_range(value, name)
-    if kind == "cents":
-        # CLI input is a dollar string ("12.34"); bundle rows carry the
-        # stored integer cents. Both must land on the same exact value.
-        if isinstance(value, int) and not isinstance(value, bool):
-            return v.require_range(value, name, 0, 100_000_000_00)
-        return v.money_range(value, name, allow_zero=True)
-    if kind == "decimal":
-        return str(v.decimal_range(value, name, spec_field.low, spec_field.high, allow_zero=True))
-    if kind == "date":
-        return v.parse_date(value, name).isoformat()
-    if kind == "choice":
-        return v.require_choice(value, name, spec_field.choices)
-    if kind == "ref":
-        return resolve_ref(session, spec_field.ref, value, name)
-    raise unusable("bad_field_kind", f"unknown field kind {kind!r}", field=name)
-
-
-def resolve_ref(session: Session, table: str, value: object, field: str) -> int:
-    """Resolve a reference given as numeric id or business code."""
-    check_table(table)  # identifier allowlist; values below are bound
-    entity = BY_TABLE.get(table)
-    if isinstance(value, int) and not isinstance(value, bool):
-        row = session.fetchone(f"SELECT id FROM {table} WHERE id = ?", (value,))  # noqa: S608
-    elif isinstance(value, str) and value.strip().isdigit():
-        row = session.fetchone(
-            f"SELECT id FROM {table} WHERE id = ?",  # noqa: S608
-            (int(value.strip()),),
-        )
-    elif entity is not None and entity.has_code:
-        row = session.fetchone(
-            f"SELECT id FROM {table} WHERE code = ?",  # noqa: S608
-            (v.require_code(value, field),),
-        )
-    else:
-        raise unusable("bad_reference", f"{field} must be a numeric id", field=field)
-    if row is None:
-        raise refused(
-            "missing_reference", f"{field} {value!r} does not exist in {table}", field=field
-        )
-    return row_int(row, "id")
-
-
-def coerce(
-    session: Session, entity: Entity, raw: dict[str, object], *, partial: bool = False
-) -> dict[str, Value]:
-    unknown = sorted(set(raw) - set(entity.field_names))
-    if unknown:
-        raise unusable(
-            "unknown_field",
-            f"{entity.name} has no field(s): {', '.join(unknown)}",
-            entity=entity.name,
-        )
-    values: dict[str, Value] = {}
-    for spec_field in entity.declared_fields:
-        if spec_field.name not in raw:
-            if partial:
-                continue
-            if spec_field.default is None and spec_field.required:
-                raise unusable(
-                    "blank_field", f"{spec_field.name} is required", field=spec_field.name
-                )
-            if spec_field.default is None:
-                continue
-            raw = {**raw, spec_field.name: spec_field.default}
-        values[spec_field.name] = coerce_field(session, spec_field, raw[spec_field.name])
-    return values
-
-
-def present(entity: Entity, row: Row) -> Row:
-    """Add human money companions without hiding the stored cents value."""
-    out = dict(row)
-    for spec_field in entity.declared_fields:
-        if spec_field.kind == "cents" and isinstance(out.get(spec_field.name), int):
-            out[f"{spec_field.name.removesuffix('_cents')}_usd"] = v.format_money(
-                row_int(out, spec_field.name)
-            )
-    return out
-
-
-def get_record(session: Session, entity: Entity, key: object) -> Row:
-    if isinstance(key, int) or (isinstance(key, str) and key.strip().isdigit()):
-        row = session.fetchone(
-            f"SELECT * FROM {entity.table} WHERE id = ?",  # noqa: S608
-            (int(key),),
-        )
-    elif entity.has_code:
-        row = session.fetchone(
-            f"SELECT * FROM {entity.table} WHERE code = ?",  # noqa: S608
-            (v.require_code(key, "key"),),
-        )
-    else:
-        raise unusable("bad_key", f"{entity.name} is addressed by numeric id")
-    if row is None:
-        raise not_found(entity.name, key)
-    return present(entity, row)
+__all__ = [
+    "coerce",
+    "coerce_field",
+    "create_record",
+    "decimal_of",
+    "get_record",
+    "list_records",
+    "present",
+    "require_actor",
+    "resolve_ref",
+    "transition_record",
+    "update_record",
+]
 
 
 def create_record(
@@ -188,7 +82,7 @@ def list_records(
     search: str = "",
     limit: int = 50,
     offset: int = 0,
-) -> dict[str, object]:
+) -> Payload:
     limit = v.require_range(limit, "limit", 1, 500)
     offset = v.require_range(offset, "offset", 0, 1_000_000)
     if status and entity.status_field:
@@ -210,7 +104,7 @@ def list_records(
         f"SELECT COUNT(*) AS n FROM {entity.table} WHERE {where}",  # noqa: S608
         params,
     )
-    rows = session.fetchall(
+    list_records_rows = session.fetchall(
         f"SELECT * FROM {entity.table} WHERE {where} ORDER BY id LIMIT ? OFFSET ?",  # noqa: S608
         [*params, limit, offset],
     )
@@ -219,7 +113,7 @@ def list_records(
         "total": row_int(total_row, "n") if total_row else 0,
         "limit": limit,
         "offset": offset,
-        "rows": [present(entity, row) for row in rows],
+        "rows": [present(entity, row) for row in list_records_rows],
     }
 
 
@@ -306,19 +200,19 @@ def require_actor(session: Session, actor: str, permission: str) -> Row:
     outside their remit. See SECURITY.md for the trust model.
     """
     code = v.require_code(actor, "actor")
-    row = session.fetchone("SELECT * FROM actors WHERE code = ?", (code,))
-    if row is None:
+    require_actor_row = session.fetchone("SELECT * FROM actors WHERE code = ?", (code,))
+    if require_actor_row is None:
         raise refused("actor_unknown", f"actor {code!r} is not registered", actor=code)
-    if row["status"] != "active":
+    if require_actor_row["status"] != "active":
         raise refused("actor_suspended", f"actor {code!r} is suspended", actor=code)
-    if not role_can(row_text(row, "role"), permission):
+    if not role_can(row_text(require_actor_row, "role"), permission):
         raise refused(
             "permission_denied",
-            f"actor {code!r} with role {row['role']} lacks permission {permission!r}",
+            f"actor {code!r} with role {require_actor_row['role']} lacks permission {permission!r}",
             actor=code,
             permission=permission,
         )
-    return row
+    return require_actor_row
 
 
 def decimal_of(row: Row, field: str) -> Decimal:

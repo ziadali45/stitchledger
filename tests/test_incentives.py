@@ -40,9 +40,11 @@ def seeded(cli: Cli) -> None:
 
 def test_calculate_shares_and_threshold_gate(factory: Cli) -> None:
     seeded(factory)
-    result = factory.ok("incentive calculate", key="INC-STD", line="L-1", period="2026-03")
-    assert result["created_count"] == 2
-    first, second = result["created"]
+    calculate_shares_result = factory.ok(
+        "incentive calculate", key="INC-STD", line="L-1", period="2026-03"
+    )
+    assert calculate_shares_result["created_count"] == 2
+    first, second = calculate_shares_result["created"]
     # Shares: 1000 x 9000/16000 = 562 pieces; 1000 x 7000/16000 = 437.
     assert first["pieces"] == 562
     assert first["amount_cents"] == 562 * 5
@@ -50,7 +52,7 @@ def test_calculate_shares_and_threshold_gate(factory: Cli) -> None:
     assert second["pieces"] == 437
     assert second["amount_cents"] == 0
     assert second["reason"] == "below_efficiency_threshold"
-    assert result["total_cents"] == 2810
+    assert calculate_shares_result["total_cents"] == 2810
     again = factory.ok("incentive calculate", key="INC-STD", line="L-1", period="2026-03")
     assert again["created_count"] == 0
     assert again["skipped_existing"] == 2
@@ -61,10 +63,12 @@ def test_quality_gate_withholds_everyone(factory: Cli) -> None:
     scheme(factory)
     operator(factory, "OP-1", 9000)
     produce(factory, 1000, entry_date="2026-03-20", defects=30)  # DHU 3.0 > 2.0
-    result = factory.ok("incentive calculate", key="INC-STD", line="L-1", period="2026-03")
-    assert result["created"][0]["amount_cents"] == 0
-    assert result["created"][0]["reason"] == "quality_gate_failed"
-    assert result["total_cents"] == 0
+    quality_gate_result = factory.ok(
+        "incentive calculate", key="INC-STD", line="L-1", period="2026-03"
+    )
+    assert quality_gate_result["created"][0]["amount_cents"] == 0
+    assert quality_gate_result["created"][0]["reason"] == "quality_gate_failed"
+    assert quality_gate_result["total_cents"] == 0
 
 
 def test_cap_bounds_payout(factory: Cli) -> None:
@@ -101,18 +105,22 @@ def test_manual_payout_guards(factory: Cli) -> None:
 def test_approve_then_pay_flow(factory: Cli) -> None:
     seeded(factory)
     factory.ok("incentive calculate", key="INC-STD", line="L-1", period="2026-03")
-    code = "INC-L-1-2026-03-OP-1"
-    early_pay = factory.refused("incentive-payout pay", key=code)
+    approve_then_code = "INC-L-1-2026-03-OP-1"
+    early_pay = factory.refused("incentive-payout pay", key=approve_then_code)
     assert early_pay["error"] == "bad_transition"
     factory.create("actor", code="merch", name="Merch", role="merchandiser")
-    denied = factory.negative("incentive-payout", "approve", "--key", code, actor="merch")
+    denied = factory.negative(
+        "incentive-payout", "approve", "--key", approve_then_code, actor="merch"
+    )
     assert denied["error"] == "permission_denied"
-    approved = factory.ok("incentive-payout approve", key=code)
+    approved = factory.ok("incentive-payout approve", key=approve_then_code)
     assert approved["status"] == "approved"
-    paid = factory.ok("incentive-payout pay", key=code)
+    paid = factory.ok("incentive-payout pay", key=approve_then_code)
     assert paid["status"] == "paid"
     assert paid["amount_usd"] == "28.10"
-    factory.unusable("incentive-payout", "transition", "--key", code, "--to", "approved")
+    factory.unusable(
+        "incentive-payout", "transition", "--key", approve_then_code, "--to", "approved"
+    )
 
 
 def test_summary_and_simulation(factory: Cli) -> None:

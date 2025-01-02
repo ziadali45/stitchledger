@@ -13,11 +13,12 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.errors import refused
+from stitchledger.render import Payload
 from stitchledger.store import Session, row_int
 
 
-def _supplier_rows(session: Session, supplier: str = "") -> list[dict[str, object]]:
-    rows = session.fetchall(
+def _supplier_rows(session: Session, supplier: str = "") -> list[Payload]:
+    _supplier_rows_rows = session.fetchall(
         "SELECT supplier, COUNT(*) AS rolls,"
         " COALESCE(SUM(CAST(length_m AS REAL)), 0) AS metres,"
         " SUM(CASE WHEN status IN ('inspected','reserved','issued','exhausted')"
@@ -40,10 +41,10 @@ def _supplier_rows(session: Session, supplier: str = "") -> list[dict[str, objec
         (supplier, supplier),
     )
     tests_by_supplier = {str(row["supplier"]): row for row in tests}
-    out: list[dict[str, object]] = []
-    for row in rows:
+    out: list[Payload] = []
+    for row in _supplier_rows_rows:
         name = str(row["supplier"])
-        rolls = row_int(row, "rolls")
+        supplier_rows_rolls = row_int(row, "rolls")
         passed = row_int(row, "passed_rolls")
         rejected = row_int(row, "rejected_rolls")
         decided = passed + rejected
@@ -52,15 +53,15 @@ def _supplier_rows(session: Session, supplier: str = "") -> list[dict[str, objec
         tests_failed = row_int(test_row, "tests_failed") if test_row else 0
         rejection_rate = Decimal(rejected * 100) / Decimal(decided) if decided else Decimal(0)
         if rejection_rate >= 20 or (tests_failed and tests_failed > tests_passed):
-            verdict = "quality_risk"
+            supplier_rows_verdict = "quality_risk"
         elif rejected or tests_failed:
-            verdict = "watch"
+            supplier_rows_verdict = "watch"
         else:
-            verdict = "reliable"
+            supplier_rows_verdict = "reliable"
         out.append(
             {
                 "supplier": name or "unspecified",
-                "rolls": rolls,
+                "rolls": supplier_rows_rolls,
                 "metres": str(v.quantize(Decimal(str(row["metres"])), "0.01")),
                 "passed_rolls": passed,
                 "rejected_rolls": rejected,
@@ -73,29 +74,29 @@ def _supplier_rows(session: Session, supplier: str = "") -> list[dict[str, objec
                 else "0.00",
                 "tests_passed": tests_passed,
                 "tests_failed": tests_failed,
-                "verdict": verdict,
+                "verdict": supplier_rows_verdict,
             }
         )
     out.sort(key=lambda item: (-Decimal(str(item["rejection_rate_pct"])), str(item["supplier"])))
     return out
 
 
-def supplier_scorecard(session: Session, *, supplier: object) -> dict[str, object]:
+def supplier_scorecard(session: Session, *, supplier: object) -> Payload:
     """Inspection and lab-test record for one fabric supplier."""
     name = v.require_text(supplier, "supplier", max_len=200)
-    rows = _supplier_rows(session, name)
-    if not rows:
+    supplier_scorecard_rows = _supplier_rows(session, name)
+    if not supplier_scorecard_rows:
         raise refused("unknown_supplier", f"no fabric rolls from supplier {name!r}", supplier=name)
-    return {"supplier": name, **rows[0]}
+    return {"supplier": name, **supplier_scorecard_rows[0]}
 
 
-def supplier_board(session: Session) -> dict[str, object]:
+def supplier_board(session: Session) -> Payload:
     """Every supplier ranked by roll rejection rate, worst first."""
-    rows = _supplier_rows(session)
-    risks = [row["supplier"] for row in rows if row["verdict"] == "quality_risk"]
+    supplier_board_rows = _supplier_rows(session)
+    risks = [row["supplier"] for row in supplier_board_rows if row["verdict"] == "quality_risk"]
     return {
-        "suppliers": len(rows),
+        "suppliers": len(supplier_board_rows),
         "quality_risk_suppliers": risks,
-        "rows": rows,
+        "rows": supplier_board_rows,
         "verdict": "risk_present" if risks else "no_quality_risk",
     }

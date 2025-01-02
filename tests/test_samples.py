@@ -35,7 +35,7 @@ def approve_through_pp(cli: Cli) -> None:
 
 
 def test_stage_order_enforced(factory: Cli) -> None:
-    refused = factory.refused(
+    stage_order_refused = factory.refused(
         "sample create",
         code="SMP-PP",
         style_id="ST-100",
@@ -43,8 +43,8 @@ def test_stage_order_enforced(factory: Cli) -> None:
         sent_date="2026-02-01",
         due_date="2026-02-08",
     )
-    assert refused["error"] == "sample_stage_order"
-    assert refused["details"]["prerequisite"] == "fit"
+    assert stage_order_refused["error"] == "sample_stage_order"
+    assert stage_order_refused["details"]["prerequisite"] == "fit"
     submit(factory, "SMP-FIT", "fit")
     still = factory.refused(
         "sample create",
@@ -61,7 +61,7 @@ def test_stage_order_enforced(factory: Cli) -> None:
 
 
 def test_due_before_sent_refused(factory: Cli) -> None:
-    refused = factory.refused(
+    due_before_refused = factory.refused(
         "sample create",
         code="SMP-1",
         style_id="ST-100",
@@ -69,7 +69,7 @@ def test_due_before_sent_refused(factory: Cli) -> None:
         sent_date="2026-02-08",
         due_date="2026-02-01",
     )
-    assert refused["error"] == "due_before_sent"
+    assert due_before_refused["error"] == "due_before_sent"
 
 
 def test_decision_records_who_and_when(factory: Cli) -> None:
@@ -90,14 +90,14 @@ def test_decision_records_who_and_when(factory: Cli) -> None:
 
 def test_decision_before_sent_refused(factory: Cli) -> None:
     submit(factory, "SMP-FIT")
-    refused = factory.refused(
+    decision_before_refused = factory.refused(
         "sample decide",
         key="SMP-FIT",
         decision="approved",
         decided_by="Buyer QA",
         decision_date="2026-01-31",
     )
-    assert refused["error"] == "decision_before_sent"
+    assert decision_before_refused["error"] == "decision_before_sent"
 
 
 def test_critical_comment_blocks_approval_until_verified(factory: Cli) -> None:
@@ -139,10 +139,10 @@ def test_resubmit_increments_round_and_clears_decision(factory: Cli) -> None:
     assert resent["decided_by"] == ""
     approved = decide(factory, "SMP-FIT", date="2026-02-18")
     assert approved["round_no"] == 2
-    refused = factory.refused(
+    resubmit_increments_refused = factory.refused(
         "sample resubmit", key="SMP-FIT", sent_date="2026-02-20", due_date="2026-02-27"
     )
-    assert refused["error"] == "bad_transition"
+    assert resubmit_increments_refused["error"] == "bad_transition"
 
 
 def test_generic_transition_cannot_decide(factory: Cli) -> None:
@@ -174,10 +174,10 @@ def test_approval_gate_stages(factory: Cli) -> None:
 
 def test_cutting_gate_setting(factory: Cli) -> None:
     factory.ok("settings set", key="require_pp_approval", value="on")
-    refused = factory.refused_create(
+    cutting_gate_refused = factory.refused_create(
         "cut-plan", "CP-1", marker_length_m="6.5", plies=80, efficiency_bp=8200, planned_qty=1000
     )
-    assert refused["error"] == "pp_not_approved"
+    assert cutting_gate_refused["error"] == "pp_not_approved"
     approve_through_pp(factory)
     plan = factory.create(
         "cut-plan", "CP-1", marker_length_m="6.5", plies=80, efficiency_bp=8200, planned_qty=1000
@@ -196,8 +196,8 @@ def test_sample_ageing(factory: Cli) -> None:
     assert first["days_overdue"] == 2
     assert first["days_waiting"] == 9
     decide(factory, "SMP-FIT", date="2026-02-10")
-    code, ageing, _ = factory.run("sample", "ageing", "--as-of", "2026-02-10")
-    assert code == 0
+    sample_ageing_code, ageing, _ = factory.run("sample", "ageing", "--as-of", "2026-02-10")
+    assert sample_ageing_code == 0
     assert ageing["verdict"] == "clear"
 
 

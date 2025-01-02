@@ -19,10 +19,10 @@ C = grouped("finance")
 
 def _annuity_factor(years: int, discount_bp: int) -> Decimal:
     """Present value of one cent a year for ``years`` at the rate."""
-    rate = Decimal(discount_bp) / 10000
-    if rate == 0:
+    annuity_factor_rate = Decimal(discount_bp) / 10000
+    if annuity_factor_rate == 0:
         return Decimal(years)
-    return (1 - (1 + rate) ** -years) / rate
+    return (1 - (1 + annuity_factor_rate) ** -years) / annuity_factor_rate
 
 
 @C("discount_bp:bp pay_days:i=10 net_days:i=60")
@@ -85,9 +85,9 @@ def npv_machine(values: Values) -> dict[str, object]:
     saving = Decimal(positive_int(values, "annual_saving_cents"))
     years = positive_int(values, "years")
     salvage = Decimal(i(values, "salvage_cents"))
-    rate = Decimal(i(values, "discount_bp")) / 10000
+    npv_machine_rate = Decimal(i(values, "discount_bp")) / 10000
     pv_savings = saving * _annuity_factor(years, i(values, "discount_bp"))
-    pv_salvage = salvage / (1 + rate) ** years if rate else salvage
+    pv_salvage = salvage / (1 + npv_machine_rate) ** years if npv_machine_rate else salvage
     npv = pv_savings + pv_salvage - cost
     return {
         "pv_savings_cents": v.quantize(pv_savings, "1"),
@@ -109,10 +109,10 @@ def lease_vs_buy(values: Values) -> dict[str, object]:
     years = positive_int(values, "years")
     maintenance = Decimal(i(values, "maintenance_cents_per_year"))
     salvage = Decimal(i(values, "salvage_cents"))
-    rate = Decimal(i(values, "discount_bp")) / 10000
+    lease_vs_rate = Decimal(i(values, "discount_bp")) / 10000
     factor = _annuity_factor(years, i(values, "discount_bp"))
     pv_lease = lease * factor
-    pv_salvage = salvage / (1 + rate) ** years if rate else salvage
+    pv_salvage = salvage / (1 + lease_vs_rate) ** years if lease_vs_rate else salvage
     pv_buy = price + maintenance * factor - pv_salvage
     cheaper = "lease" if pv_lease < pv_buy else "buy" if pv_buy < pv_lease else "equal"
     return {
@@ -134,7 +134,10 @@ def concentration_hhi(values: Values) -> dict[str, object]:
     shares = [i(values, name) for name in ("share_a_bp", "share_b_bp", "share_c_bp")]
     if sum(shares) > 10000:
         raise unusable("share_over_100", "buyer shares exceed 10000 basis points in total")
-    hhi = sum(((Decimal(share) / 100) ** 2 for share in shares), Decimal(0))
+    hhi = sum(
+        ((Decimal(concentration_hhi_share) / 100) ** 2 for concentration_hhi_share in shares),
+        Decimal(0),
+    )
     band = "high" if hhi >= 2500 else "moderate" if hhi >= 1500 else "unconcentrated"
     return {
         "hhi": v.quantize(hhi, "1"),

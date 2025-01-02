@@ -16,15 +16,16 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.domain_incentives import validate_period
+from stitchledger.render import Payload, dated_payload
 from stitchledger.store import Session, row_decimal, row_int
 
 PEAK_RATIO_THRESHOLD = Decimal(2)
 
 
-def peak_demand_board(session: Session, *, period: str) -> dict[str, object]:
+def peak_demand_board(session: Session, *, period: str) -> Payload:
     """Largest reading interval per meter against its period average."""
     period = validate_period(period)
-    rows = session.fetchall(
+    peak_demand_rows = session.fetchall(
         "SELECT m.code AS meter, m.kind, m.unit, COUNT(r.id) AS readings,"
         " COALESCE(SUM(CAST(r.consumption AS REAL)), 0) AS consumption,"
         " COALESCE(MAX(CAST(r.consumption AS REAL)), 0) AS peak_interval,"
@@ -35,9 +36,9 @@ def peak_demand_board(session: Session, *, period: str) -> dict[str, object]:
         " GROUP BY m.id ORDER BY m.code",
         (period,),
     )
-    enriched: list[dict[str, object]] = []
+    peak_demand_entries: list[Payload] = []
     spikes: list[str] = []
-    for row in rows:
+    for row in peak_demand_rows:
         readings = row_int(row, "readings")
         consumption = row_decimal(row, "consumption")
         peak = row_decimal(row, "peak_interval")
@@ -46,7 +47,7 @@ def peak_demand_board(session: Session, *, period: str) -> dict[str, object]:
         spike = readings >= 3 and ratio >= PEAK_RATIO_THRESHOLD
         if spike:
             spikes.append(str(row["meter"]))
-        enriched.append(
+        peak_demand_entries.append(
             {
                 "meter": row["meter"],
                 "kind": row["kind"],
@@ -63,25 +64,27 @@ def peak_demand_board(session: Session, *, period: str) -> dict[str, object]:
                 "spike": spike,
             }
         )
-    enriched.sort(key=lambda item: (-Decimal(str(item["peak_ratio"])), str(item["meter"])))
+    peak_demand_entries.sort(
+        key=lambda item: (-Decimal(str(item["peak_ratio"])), str(item["meter"]))
+    )
     if spikes:
-        verdict = "peak_spike_present"
-    elif enriched:
-        verdict = "steady"
+        peak_demand_verdict = "peak_spike_present"
+    elif peak_demand_entries:
+        peak_demand_verdict = "steady"
     else:
-        verdict = "no_readings"
+        peak_demand_verdict = "no_readings"
     return {
         "period": period,
         "peak_ratio_threshold": str(PEAK_RATIO_THRESHOLD),
-        "meters": len(enriched),
+        "meters": len(peak_demand_entries),
         "spike_meters": spikes,
-        "total_cost_cents": sum(int(str(row["cost_cents"])) for row in enriched),
-        "rows": enriched,
-        "verdict": verdict,
+        "total_cost_cents": sum(row_int(row, "cost_cents") for row in peak_demand_entries),
+        "rows": peak_demand_entries,
+        "verdict": peak_demand_verdict,
     }
 
 
-def wash_process_board(session: Session) -> dict[str, object]:
+def wash_process_board(session: Session) -> Payload:
     """Liquor, chemical and shrinkage load per wash recipe.
 
     Liquor litres are garment kilograms times the recipe liquor
@@ -89,7 +92,7 @@ def wash_process_board(session: Session) -> dict[str, object]:
     against the recipe target, so a process drifting over target is
     visible before buyers measure it.
     """
-    rows = session.fetchall(
+    wash_process_rows = session.fetchall(
         "SELECT wr.code AS recipe, wr.process, wr.liquor_ratio, wr.dose_g_per_litre,"
         " wr.target_shrinkage_bp,"
         " COUNT(wb.id) AS batches,"
@@ -103,11 +106,11 @@ def wash_process_board(session: Session) -> dict[str, object]:
         " GROUP BY wr.id ORDER BY wr.code",
         (),
     )
-    enriched: list[dict[str, object]] = []
+    wash_process_entries: list[Payload] = []
     over_target: list[str] = []
     total_liquor = Decimal(0)
     total_chemical = Decimal(0)
-    for row in rows:
+    for row in wash_process_rows:
         garment_kg = row_decimal(row, "garment_kg")
         liquor = garment_kg * row_decimal(row, "liquor_ratio")
         chemical = liquor * row_decimal(row, "dose_g_per_litre") / 1000
@@ -122,7 +125,7 @@ def wash_process_board(session: Session) -> dict[str, object]:
             over_target.append(str(row["recipe"]))
         batches = row_int(row, "batches")
         failed = row_int(row, "failed_batches")
-        enriched.append(
+        wash_process_entries.append(
             {
                 "recipe": row["recipe"],
                 "process": row["process"],
@@ -144,27 +147,25 @@ def wash_process_board(session: Session) -> dict[str, object]:
             }
         )
     if over_target:
-        verdict = "shrinkage_over_target"
-    elif any(int(str(row["batches"])) for row in enriched):
-        verdict = "within_target"
+        wash_process_verdict = "shrinkage_over_target"
+    elif any(int(str(row["batches"])) for row in wash_process_entries):
+        wash_process_verdict = "within_target"
     else:
-        verdict = "no_batches"
+        wash_process_verdict = "no_batches"
     return {
-        "recipes": len(enriched),
+        "recipes": len(wash_process_entries),
         "over_target_recipes": over_target,
         "total_liquor_litres": str(v.quantize(total_liquor, "0.001")),
         "total_chemical_kg": str(v.quantize(total_chemical, "0.001")),
-        "rows": enriched,
-        "verdict": verdict,
+        "rows": wash_process_entries,
+        "verdict": wash_process_verdict,
     }
 
 
-def meter_freshness_board(
-    session: Session, *, as_of: date, stale_days: int = 35
-) -> dict[str, object]:
+def meter_freshness_board(session: Session, *, as_of: date, stale_days: int = 35) -> Payload:
     """Active meters by days since last reading; never-read is stale."""
     threshold = v.require_range(stale_days, "stale_days", 7, 365)
-    rows = session.fetchall(
+    meter_freshness_rows = session.fetchall(
         "SELECT m.code AS meter, m.kind, m.unit, COUNT(r.id) AS readings,"
         " MAX(r.reading_date) AS last_reading"
         " FROM utility_meters m"
@@ -172,15 +173,15 @@ def meter_freshness_board(
         " WHERE m.status = 'active' GROUP BY m.id ORDER BY m.code",
         (),
     )
-    enriched: list[dict[str, object]] = []
+    meter_freshness_entries: list[Payload] = []
     stale: list[str] = []
-    for row in rows:
+    for row in meter_freshness_rows:
         last = row["last_reading"]
         age = (as_of - v.parse_date(last, "reading_date")).days if last else None
         is_stale = age is None or age > threshold
         if is_stale:
             stale.append(str(row["meter"]))
-        enriched.append(
+        meter_freshness_entries.append(
             {
                 "meter": row["meter"],
                 "kind": row["kind"],
@@ -191,7 +192,7 @@ def meter_freshness_board(
                 "stale": is_stale,
             }
         )
-    enriched.sort(
+    meter_freshness_entries.sort(
         key=lambda item: (
             item["age_days"] is not None,
             -int(str(item["age_days"])) if item["age_days"] is not None else 0,
@@ -199,16 +200,16 @@ def meter_freshness_board(
         )
     )
     if stale:
-        verdict = "stale_meter_present"
-    elif enriched:
-        verdict = "fresh"
+        meter_freshness_verdict = "stale_meter_present"
+    elif meter_freshness_entries:
+        meter_freshness_verdict = "fresh"
     else:
-        verdict = "no_meters"
-    return {
-        "as_of": as_of.isoformat(),
-        "stale_days": threshold,
-        "meters": len(enriched),
-        "stale_meters": stale,
-        "rows": enriched,
-        "verdict": verdict,
-    }
+        meter_freshness_verdict = "no_meters"
+    return dated_payload(
+        as_of,
+        stale_days=threshold,
+        meters=len(meter_freshness_entries),
+        stale_meters=stale,
+        rows=meter_freshness_entries,
+        verdict=meter_freshness_verdict,
+    )

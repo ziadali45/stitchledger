@@ -14,23 +14,28 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.errors import refused
 from stitchledger.records import get_record
+from stitchledger.render import Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int
 
 
-def lay_check(session: Session, cut_plan_id: int) -> dict[str, object]:
+def lay_check(session: Session, cut_plan_id: int) -> Payload:
     """Fabric demand of one lay against fabric committed to its order."""
     plan = get_record(session, entity("cut-plan"), cut_plan_id)
     po_id = row_int(plan, "po_id")
     marker = row_decimal(plan, "marker_length_m")
     plies = row_int(plan, "plies")
     demand = marker * plies
-    rows = session.fetchall(
+    lay_check_rows = session.fetchall(
         "SELECT status, metres FROM reservations WHERE po_id = ? AND status IN ('held', 'issued')",
         (po_id,),
     )
-    held = sum((row_decimal(r, "metres") for r in rows if r["status"] == "held"), Decimal(0))
-    issued = sum((row_decimal(r, "metres") for r in rows if r["status"] == "issued"), Decimal(0))
+    held = sum(
+        (row_decimal(r, "metres") for r in lay_check_rows if r["status"] == "held"), Decimal(0)
+    )
+    issued = sum(
+        (row_decimal(r, "metres") for r in lay_check_rows if r["status"] == "issued"), Decimal(0)
+    )
     committed = held + issued
     planned_qty = row_int(plan, "planned_qty")
     garments_per_ply = Decimal(planned_qty) / Decimal(plies) if plies else Decimal(0)
@@ -60,7 +65,7 @@ def lay_check(session: Session, cut_plan_id: int) -> dict[str, object]:
     }
 
 
-def require_lay_covered(session: Session, cut_plan_id: int) -> dict[str, object]:
+def require_lay_covered(session: Session, cut_plan_id: int) -> Payload:
     check = lay_check(session, cut_plan_id)
     if check["verdict"] != "covered":
         raise refused(
@@ -72,20 +77,20 @@ def require_lay_covered(session: Session, cut_plan_id: int) -> dict[str, object]
     return check
 
 
-def bundle_tickets(session: Session, po_id: int) -> dict[str, object]:
+def bundle_tickets(session: Session, po_id: int) -> Payload:
     """Deterministic ticket list for every bundle cut for one order."""
-    po = get_record(session, entity("purchase-order"), po_id)
-    rows = session.fetchall(
+    bundle_tickets_order = get_record(session, entity("purchase-order"), po_id)
+    bundle_tickets_rows = session.fetchall(
         "SELECT b.code, b.colour, b.size, b.quantity, b.stage, b.status, c.code AS cut_plan"
         " FROM bundles b JOIN cut_plans c ON c.id = b.cut_plan_id"
         " WHERE c.po_id = ? ORDER BY b.colour, b.size, b.id",
         (po_id,),
     )
     tickets = []
-    for index, row in enumerate(rows, start=1):
+    for index, row in enumerate(bundle_tickets_rows, start=1):
         tickets.append(
             {
-                "ticket": f"{po['code']}-{index:04d}",
+                "ticket": f"{bundle_tickets_order['code']}-{index:04d}",
                 "bundle": row["code"],
                 "cut_plan": row["cut_plan"],
                 "colour": row["colour"],
@@ -96,16 +101,16 @@ def bundle_tickets(session: Session, po_id: int) -> dict[str, object]:
             }
         )
     return {
-        "po": po["code"],
+        "po": bundle_tickets_order["code"],
         "tickets": len(tickets),
-        "pieces": sum(row_int(row, "quantity") for row in rows),
+        "pieces": sum(row_int(row, "quantity") for row in bundle_tickets_rows),
         "rows": tickets,
     }
 
 
-def cut_shortage(session: Session, po_id: int) -> dict[str, object]:
+def cut_shortage(session: Session, po_id: int) -> Payload:
     """Matrix quantity versus planned, bundled and short pieces by size."""
-    po = get_record(session, entity("purchase-order"), po_id)
+    cut_shortage_order = get_record(session, entity("purchase-order"), po_id)
     matrix = session.fetchall(
         "SELECT colour, size, SUM(quantity) AS qty FROM po_lines WHERE po_id = ?"
         " GROUP BY colour, size ORDER BY colour, size",
@@ -119,7 +124,7 @@ def cut_shortage(session: Session, po_id: int) -> dict[str, object]:
         (po_id,),
     )
     by_key = {(str(r["colour"]), str(r["size"])): r for r in bundled}
-    rows: list[dict[str, object]] = []
+    cut_shortage_rows: list[Payload] = []
     total_short = 0
     for line in matrix:
         key = (str(line["colour"]), str(line["size"]))
@@ -127,17 +132,17 @@ def cut_shortage(session: Session, po_id: int) -> dict[str, object]:
         cut = row_int(bundle_row, "qty") if bundle_row else 0
         short = row_int(bundle_row, "short_qty") if bundle_row else 0
         ordered = row_int(line, "qty")
-        gap = ordered - cut
-        total_short += max(gap, 0)
-        rows.append(
+        cut_shortage_gap = ordered - cut
+        total_short += max(cut_shortage_gap, 0)
+        cut_shortage_rows.append(
             {
                 "colour": key[0],
                 "size": key[1],
                 "ordered": ordered,
                 "bundled": cut,
                 "short_bundles": short,
-                "gap": gap,
-                "verdict": "complete" if gap <= 0 else "short",
+                "gap": cut_shortage_gap,
+                "verdict": "complete" if cut_shortage_gap <= 0 else "short",
             }
         )
     planned = session.scalar_int(
@@ -146,16 +151,16 @@ def cut_shortage(session: Session, po_id: int) -> dict[str, object]:
         (po_id,),
     )
     return {
-        "po": po["code"],
-        "ordered": row_int(po, "quantity"),
+        "po": cut_shortage_order["code"],
+        "ordered": row_int(cut_shortage_order, "quantity"),
         "planned": planned,
         "total_gap": total_short,
-        "rows": rows,
+        "rows": cut_shortage_rows,
         "verdict": "complete" if total_short == 0 else "short",
     }
 
 
-def start_cutting(session: Session, key: object, *, actor: str) -> dict[str, object]:
+def start_cutting(session: Session, key: object, *, actor: str) -> Payload:
     """Start cutting only when reserved/issued fabric covers the lay."""
     with session.transaction():
         plan = get_record(session, entity("cut-plan"), key)

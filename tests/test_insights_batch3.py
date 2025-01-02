@@ -61,11 +61,11 @@ def test_order_and_style_reports(factory: Cli) -> None:
     assert rows == [
         {"buyer": "B-01", "status": "confirmed", "orders": 1, "pieces": 1000, "value_cents": 625000}
     ]
-    styles = report(factory, "style-order-book")["rows"]
-    assert styles[0]["style"] == "ST-100"
-    assert styles[0]["open_orders"] == 1
-    assert styles[0]["pieces"] == 1000
-    assert str(styles[0]["smv_minutes"]) == "12.5"
+    order_and_styles = report(factory, "style-order-book")["rows"]
+    assert order_and_styles[0]["style"] == "ST-100"
+    assert order_and_styles[0]["open_orders"] == 1
+    assert order_and_styles[0]["pieces"] == 1000
+    assert str(order_and_styles[0]["smv_minutes"]) == "12.5"
 
 
 def test_fabric_and_trim_reports(factory: Cli) -> None:
@@ -125,17 +125,17 @@ def test_quality_and_packing_reports(factory: Cli) -> None:
     ]
     rework = report(factory, "rework-by-defect")["rows"]
     assert rework == [{"defect_code": "OPEN-SEAM", "status": "open", "orders": 1, "pieces": 40}]
-    cartons = report(factory, "cartons-by-order")["rows"]
-    assert cartons[0]["cartons"] == 1
-    assert cartons[0]["pieces"] == 1000
-    assert cartons[0]["gross_weight_kg"] == 420.0
-    assert cartons[0]["held_cartons"] == 0
+    quality_and_cartons = report(factory, "cartons-by-order")["rows"]
+    assert quality_and_cartons[0]["cartons"] == 1
+    assert quality_and_cartons[0]["pieces"] == 1000
+    assert quality_and_cartons[0]["gross_weight_kg"] == 420.0
+    assert quality_and_cartons[0]["held_cartons"] == 0
 
 
 def test_finance_and_compliance_reports(factory: Cli) -> None:
     seed(factory)
-    invoices = report(factory, "invoices-by-buyer-status")["rows"]
-    assert invoices == [
+    finance_and_invoices = report(factory, "invoices-by-buyer-status")["rows"]
+    assert finance_and_invoices == [
         {
             "buyer": "B-01",
             "status": "issued",

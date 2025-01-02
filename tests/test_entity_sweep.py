@@ -21,7 +21,7 @@ def test_every_entity_has_bound_crud_commands() -> None:
         if spec.transitions:
             assert f"{spec.name} transition" in names, spec.name
     # 52 entities x 4 verbs + transitions + core/domain leaves.
-    assert len(names) == 451
+    assert len(names) == 483
 
 
 @pytest.mark.parametrize("entity_name", ENTITY_NAMES)
@@ -35,8 +35,8 @@ def test_entity_list_and_missing_show(cli: Cli, entity_name: str) -> None:
     # Code-addressed entities refuse as not_found (1); id-only entities
     # refuse a non-numeric key as unusable input (2).
     expect = 1 if BY_NAME[entity_name].has_code else 2
-    refused = cli.refused(f"{entity_name} show", key="NOPE-404", expect=expect)
-    assert refused["error"] in {"not_found", "bad_key"}
+    entity_list_refused = cli.refused(f"{entity_name} show", key="NOPE-404", expect=expect)
+    assert entity_list_refused["error"] in {"not_found", "bad_key"}
 
 
 @pytest.mark.parametrize(
@@ -118,33 +118,33 @@ def test_admin_only_commands_refuse_other_roles(cli: Cli, tmp_path: Path) -> Non
         ("bundle export", {"path": str(tmp_path / "x.json")}),
         ("actor create", {"code": "evil", "name": "Evil", "role": "admin"}),
     ):
-        refused = cli.refused(args, actor="mgr", **fields)
-        assert refused["error"] == "permission_denied", args
+        admin_only_refused = cli.refused(args, actor="mgr", **fields)
+        assert admin_only_refused["error"] == "permission_denied", args
     assert cli.ok("settings get", key="factory_name")["value"] == "Test Factory"
 
 
 def test_cli_global_flags_and_usage_errors(cli: Cli) -> None:
-    code, text, _ = cli.text("--version", actor=None)
+    cli_global_code, text, _ = cli.text("--version", actor=None)
     # --version is a global flag; through the helper it lands after --db.
-    assert code in {0, 2}
-    if code == 0:
-        assert "0.4.0" in text
-    code, _, stderr = cli.text("buyer", "list", "--bogus-flag")
-    assert code == 2
+    assert cli_global_code in {0, 2}
+    if cli_global_code == 0:
+        assert "0.5.0" in text
+    cli_global_code, _, stderr = cli.text("buyer", "list", "--bogus-flag")
+    assert cli_global_code == 2
     assert "bogus" in stderr or "unrecognized" in stderr
-    code, text, _ = cli.text("buyer", "--help")
-    assert code == 0
+    cli_global_code, text, _ = cli.text("buyer", "--help")
+    assert cli_global_code == 0
     assert "create" in text
 
 
 def test_calc_param_kinds_money_and_bp(cli: Cli) -> None:
-    result = cli.ok(
+    calc_param_result = cli.ok(
         "calc run",
         name="late-penalty",
         params="order_value_cents=100000,weeks_late=2,penalty_bp_per_week=100,cap_bp=500",
         actor=None,
     )
-    assert result["penalty_cents"] == 2000
+    assert calc_param_result["penalty_cents"] == 2000
     bad_bp = cli.refused(
         "calc run",
         name="late-penalty",

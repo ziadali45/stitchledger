@@ -15,21 +15,22 @@ from stitchledger import validate as v
 from stitchledger.domain_grading import allocate_ratio
 from stitchledger.errors import refused
 from stitchledger.records import get_record
+from stitchledger.render import Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int
 
 GRADE_RANK = {"A": 4, "B": 3, "C": 2, "D": 1}
 
 
-def _operations(session: Session, style_id: int) -> list[dict[str, object]]:
-    rows = session.fetchall(
+def _operations(session: Session, style_id: int) -> list[Payload]:
+    _operations_rows = session.fetchall(
         "SELECT seq, name, machine, smv_minutes, grade FROM operations"
         " WHERE style_id = ? ORDER BY seq",
         (style_id,),
     )
-    if not rows:
+    if not _operations_rows:
         raise refused("no_operations", "style has no operation bulletin to balance")
-    return rows
+    return _operations_rows
 
 
 def line_balance(
@@ -39,7 +40,7 @@ def line_balance(
     operators: int,
     shift_minutes: int = 480,
     efficiency_bp: int = 10000,
-) -> dict[str, object]:
+) -> Payload:
     """Allocate operators across operations and derive pitch/output."""
     style = get_record(session, entity("style"), style_id)
     headcount = v.positive_int(operators, "operators")
@@ -52,23 +53,25 @@ def line_balance(
         raise refused("bad_bulletin", "operation SMV total must be positive")
     weights = [int(smv * 10000) for smv in smvs]
     assigned = allocate_ratio(headcount, weights)
-    rows: list[dict[str, object]] = []
+    line_balance_rows: list[Payload] = []
     bottleneck: dict[str, object] | None = None
-    for row, smv, count in zip(operations, smvs, assigned, strict=True):
-        cycle = smv / count if count else Decimal(0)
-        entry = {
+    for row, smv, line_balance_count in zip(operations, smvs, assigned, strict=True):
+        cycle = smv / line_balance_count if line_balance_count else Decimal(0)
+        line_balance_entry = {
             "seq": row["seq"],
             "operation": row["name"],
             "machine": row["machine"],
             "grade": row["grade"],
             "smv_minutes": str(smv),
-            "operators": count,
+            "operators": line_balance_count,
             "cycle_minutes": str(v.quantize(cycle, "0.0001")),
-            "unmanned": count == 0,
+            "unmanned": line_balance_count == 0,
         }
-        rows.append(entry)
-        if count and (bottleneck is None or cycle > Decimal(str(bottleneck["_cycle"]))):
-            bottleneck = {**entry, "_cycle": cycle}
+        line_balance_rows.append(line_balance_entry)
+        if line_balance_count and (
+            bottleneck is None or cycle > Decimal(str(bottleneck["_cycle"]))
+        ):
+            bottleneck = {**line_balance_entry, "_cycle": cycle}
     if bottleneck is None:
         raise refused("bad_balance", "no operation received an operator")
     pitch = bottleneck["_cycle"]
@@ -89,21 +92,21 @@ def line_balance(
         "hourly_output": str(v.quantize(hourly, "0.01")),
         "daily_output": str(v.quantize(daily, "0.01")),
         "bottleneck": bottleneck,
-        "unmanned_operations": [row["operation"] for row in rows if row["unmanned"]],
-        "rows": rows,
+        "unmanned_operations": [row["operation"] for row in line_balance_rows if row["unmanned"]],
+        "rows": line_balance_rows,
     }
 
 
-def skill_matrix(session: Session, line_id: int) -> dict[str, object]:
+def skill_matrix(session: Session, line_id: int) -> Payload:
     """Operator headcount and average efficiency by skill grade."""
     line = get_record(session, entity("sewing-line"), line_id)
-    rows = session.fetchall(
+    skill_matrix_rows = session.fetchall(
         "SELECT skill_grade, efficiency_bp, status FROM line_operators WHERE line_id = ?",
         (line_id,),
     )
     grades: dict[str, dict[str, object]] = {}
     for grade in ("A", "B", "C", "D"):
-        members = [r for r in rows if r["skill_grade"] == grade]
+        members = [r for r in skill_matrix_rows if r["skill_grade"] == grade]
         active = [r for r in members if r["status"] == "active"]
         avg = sum(row_int(r, "efficiency_bp") for r in active) / len(active) if active else 0
         grades[grade] = {
@@ -114,13 +117,13 @@ def skill_matrix(session: Session, line_id: int) -> dict[str, object]:
     return {
         "line": line["code"],
         "declared_operators": line["operators"],
-        "registered": len(rows),
-        "active": sum(1 for r in rows if r["status"] == "active"),
+        "registered": len(skill_matrix_rows),
+        "active": sum(1 for r in skill_matrix_rows if r["status"] == "active"),
         "grades": grades,
     }
 
 
-def skill_gaps(session: Session, line_id: int, *, style_id: object) -> dict[str, object]:
+def skill_gaps(session: Session, line_id: int, *, style_id: object) -> Payload:
     """Can the line staff the style's graded operations?
 
     Operations are staffed hardest-first: an A operation needs an A
@@ -131,15 +134,15 @@ def skill_gaps(session: Session, line_id: int, *, style_id: object) -> dict[str,
     line = get_record(session, entity("sewing-line"), line_id)
     style = get_record(session, entity("style"), style_id)
     operations = _operations(session, row_int(style, "id"))
-    operators = session.fetchall(
+    skill_gaps_operators = session.fetchall(
         "SELECT operator_code, skill_grade FROM line_operators"
         " WHERE line_id = ? AND status = 'active' ORDER BY operator_code",
         (line_id,),
     )
-    available = sorted(operators, key=lambda r: -GRADE_RANK[str(r["skill_grade"])])
+    available = sorted(skill_gaps_operators, key=lambda r: -GRADE_RANK[str(r["skill_grade"])])
     needed = sorted(operations, key=lambda r: -GRADE_RANK[str(r["grade"])])
-    assignments: list[dict[str, object]] = []
-    gaps: list[dict[str, object]] = []
+    assignments: list[Payload] = []
+    gaps: list[Payload] = []
     pool = list(available)
     for operation in needed:
         rank = GRADE_RANK[str(operation["grade"])]
@@ -171,7 +174,7 @@ def skill_gaps(session: Session, line_id: int, *, style_id: object) -> dict[str,
         "line": line["code"],
         "style": style["code"],
         "operations": len(operations),
-        "active_operators": len(operators),
+        "active_operators": len(skill_gaps_operators),
         "staffed": len(assignments),
         "assignments": assignments,
         "gaps": gaps,
@@ -187,7 +190,7 @@ def overtime_plan(
     style_id: object,
     extra_minutes: int,
     efficiency_bp: int = 10000,
-) -> dict[str, object]:
+) -> Payload:
     """Extra pieces from overtime minutes at the balanced pitch."""
     line = get_record(session, entity("sewing-line"), line_id)
     extra = v.positive_int(extra_minutes, "extra_minutes")

@@ -21,6 +21,7 @@ from decimal import ROUND_CEILING, Decimal
 from stitchledger import validate as v
 from stitchledger.dates import add_business_days, business_days_between
 from stitchledger.errors import refused
+from stitchledger.render import Payload, dated_payload
 from stitchledger.store import Session, row_decimal, row_int
 
 DISPATCH_RULES = ("critical_ratio", "earliest_ship", "shortest_work", "largest_work")
@@ -63,7 +64,7 @@ class OpenWork:
 
 def _open_work(session: Session) -> list[OpenWork]:
     """Open orders with produced pieces, in one set-based query."""
-    rows = session.fetchall(
+    _open_work_rows = session.fetchall(
         "SELECT po.code AS po, b.code AS buyer, s.code AS style, po.ship_date,"
         " po.quantity, s.smv_minutes,"
         " COALESCE((SELECT SUM(pe.produced) FROM production_entries pe"
@@ -84,7 +85,7 @@ def _open_work(session: Session) -> list[OpenWork]:
             produced=row_int(row, "produced"),
             smv_minutes=row_decimal(row, "smv_minutes"),
         )
-        for row in rows
+        for row in _open_work_rows
     ]
 
 
@@ -106,9 +107,7 @@ def _ratio_text(ratio: Decimal | None) -> str | None:
     return None if ratio is None else str(v.quantize(ratio, "0.001"))
 
 
-def dispatch_board(
-    session: Session, *, as_of: date, efficiency_bp: int = 8000
-) -> dict[str, object]:
+def dispatch_board(session: Session, *, as_of: date, efficiency_bp: int = 8000) -> Payload:
     """Open orders ranked by critical ratio, most urgent first.
 
     Orders with no remaining work are reported separately as finished
@@ -125,13 +124,15 @@ def dispatch_board(
         else:
             ranked.append((ratio, order))
     ranked.sort(key=lambda pair: (pair[0], pair[1].ship_date, pair[1].po))
-    rows: list[dict[str, object]] = []
+    dispatch_board_rows: list[Payload] = []
     expedite: list[str] = []
     for ratio, order in ranked:
-        state = "expedite" if ratio < 1 else "tight" if ratio < Decimal("1.5") else "feasible"
-        if state == "expedite":
+        dispatch_board_state = (
+            "expedite" if ratio < 1 else "tight" if ratio < Decimal("1.5") else "feasible"
+        )
+        if dispatch_board_state == "expedite":
             expedite.append(order.po)
-        rows.append(
+        dispatch_board_rows.append(
             {
                 "po": order.po,
                 "buyer": order.buyer,
@@ -141,24 +142,28 @@ def dispatch_board(
                 "remaining_minutes": str(v.quantize(order.remaining_minutes, "0.01")),
                 "business_days_left": order.days_left(as_of),
                 "critical_ratio": _ratio_text(ratio),
-                "state": state,
+                "state": dispatch_board_state,
             }
         )
     total_minutes = sum((order.remaining_minutes for _, order in ranked), Decimal(0))
-    verdict = (
-        "expedite" if expedite else "tight" if rows and rows[0]["state"] == "tight" else "feasible"
+    dispatch_board_verdict = (
+        "expedite"
+        if expedite
+        else "tight"
+        if dispatch_board_rows and dispatch_board_rows[0]["state"] == "tight"
+        else "feasible"
     )
-    return {
-        "as_of": as_of.isoformat(),
-        "active_lines": line_count,
-        "daily_capacity_minutes": str(v.quantize(daily_capacity, "0.01")),
-        "open_orders": len(work),
-        "finished_orders": finished,
-        "expedite_orders": expedite,
-        "total_remaining_minutes": str(v.quantize(total_minutes, "0.01")),
-        "rows": rows,
-        "verdict": verdict if rows else "clear",
-    }
+    return dated_payload(
+        as_of,
+        active_lines=line_count,
+        daily_capacity_minutes=str(v.quantize(daily_capacity, "0.01")),
+        open_orders=len(work),
+        finished_orders=finished,
+        expedite_orders=expedite,
+        total_remaining_minutes=str(v.quantize(total_minutes, "0.01")),
+        rows=dispatch_board_rows,
+        verdict=dispatch_board_verdict if dispatch_board_rows else "clear",
+    )
 
 
 def _rule_key(
@@ -180,7 +185,7 @@ def _rule_key(
 
 def dispatch_sequence(
     session: Session, *, as_of: date, rule: str = "critical_ratio", efficiency_bp: int = 8000
-) -> dict[str, object]:
+) -> Payload:
     """Simulate pooled capacity running open work in dispatch order.
 
     Each order occupies the pooled capacity for its remaining minutes;
@@ -192,7 +197,7 @@ def dispatch_sequence(
     daily_capacity, line_count = _daily_capacity(session, efficiency_bp)
     pending = [order for order in _open_work(session) if order.remaining_minutes > 0]
     pending.sort(key=_rule_key(chosen, as_of, daily_capacity))
-    rows: list[dict[str, object]] = []
+    dispatch_sequence_rows: list[Payload] = []
     cumulative = Decimal(0)
     late: list[str] = []
     total_tardiness = 0
@@ -206,7 +211,7 @@ def dispatch_sequence(
             late.append(order.po)
             total_tardiness += tardiness
             worst_tardiness = max(worst_tardiness, tardiness)
-        rows.append(
+        dispatch_sequence_rows.append(
             {
                 "position": position,
                 "po": order.po,
@@ -219,23 +224,23 @@ def dispatch_sequence(
                 "state": "late" if tardiness else "on_time",
             }
         )
-    return {
-        "as_of": as_of.isoformat(),
-        "rule": chosen,
-        "active_lines": line_count,
-        "daily_capacity_minutes": str(v.quantize(daily_capacity, "0.01")),
-        "sequenced_orders": len(rows),
-        "late_orders": late,
-        "total_tardiness_business_days": total_tardiness,
-        "worst_tardiness_business_days": worst_tardiness,
-        "rows": rows,
-        "verdict": "late" if late else "on_time" if rows else "clear",
-    }
+    return dated_payload(
+        as_of,
+        rule=chosen,
+        active_lines=line_count,
+        daily_capacity_minutes=str(v.quantize(daily_capacity, "0.01")),
+        sequenced_orders=len(dispatch_sequence_rows),
+        late_orders=late,
+        total_tardiness_business_days=total_tardiness,
+        worst_tardiness_business_days=worst_tardiness,
+        rows=dispatch_sequence_rows,
+        verdict="late" if late else "on_time" if dispatch_sequence_rows else "clear",
+    )
 
 
 def expedite_plan(
     session: Session, *, as_of: date, efficiency_bp: int = 8000, overtime_bp: int = 0
-) -> dict[str, object]:
+) -> Payload:
     """Capacity uplift each expedite order needs to still ship on time.
 
     For an order whose critical ratio is below one, the shortfall is
@@ -248,7 +253,7 @@ def expedite_plan(
     """
     daily_capacity, line_count = _daily_capacity(session, efficiency_bp)
     overtime = v.bp_range(overtime_bp, "overtime_bp")
-    rows: list[dict[str, object]] = []
+    expedite_plan_rows: list[Payload] = []
     worst_uplift: Decimal | None = None
     overdue: list[str] = []
     for order in _open_work(session):
@@ -258,7 +263,7 @@ def expedite_plan(
         days_left = order.days_left(as_of)
         if days_left <= 0:
             overdue.append(order.po)
-            rows.append(
+            expedite_plan_rows.append(
                 {
                     "po": order.po,
                     "buyer": order.buyer,
@@ -277,7 +282,7 @@ def expedite_plan(
         uplift_bp = shortfall * 10000 / window_capacity
         if worst_uplift is None or uplift_bp > worst_uplift:
             worst_uplift = uplift_bp
-        rows.append(
+        expedite_plan_rows.append(
             {
                 "po": order.po,
                 "buyer": order.buyer,
@@ -290,25 +295,25 @@ def expedite_plan(
                 "state": "recoverable" if Decimal(overtime) >= uplift_bp else "short",
             }
         )
-    rows.sort(key=lambda row: (str(row["ship_date"]), str(row["po"])))
+    expedite_plan_rows.sort(key=lambda row: (str(row["ship_date"]), str(row["po"])))
     if overdue:
-        verdict = "overdue_present"
-    elif not rows:
-        verdict = "no_expedite"
+        expedite_plan_verdict = "overdue_present"
+    elif not expedite_plan_rows:
+        expedite_plan_verdict = "no_expedite"
     elif worst_uplift is not None and Decimal(overtime) >= worst_uplift:
-        verdict = "covered_by_overtime"
+        expedite_plan_verdict = "covered_by_overtime"
     else:
-        verdict = "overtime_short"
-    return {
-        "as_of": as_of.isoformat(),
-        "active_lines": line_count,
-        "daily_capacity_minutes": str(v.quantize(daily_capacity, "0.01")),
-        "overtime_bp": overtime,
-        "expedite_orders": len(rows),
-        "overdue_orders": overdue,
-        "worst_required_uplift_bp": (
+        expedite_plan_verdict = "overtime_short"
+    return dated_payload(
+        as_of,
+        active_lines=line_count,
+        daily_capacity_minutes=str(v.quantize(daily_capacity, "0.01")),
+        overtime_bp=overtime,
+        expedite_orders=len(expedite_plan_rows),
+        overdue_orders=overdue,
+        worst_required_uplift_bp=(
             None if worst_uplift is None else int(worst_uplift.to_integral_value(ROUND_CEILING))
         ),
-        "rows": rows,
-        "verdict": verdict,
-    }
+        rows=expedite_plan_rows,
+        verdict=expedite_plan_verdict,
+    )

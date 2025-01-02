@@ -16,11 +16,12 @@ from stitchledger import validate as v
 from stitchledger.domain_incentives import validate_period
 from stitchledger.errors import refused
 from stitchledger.records import create_record, get_record
+from stitchledger.render import Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, require_row, row_int
 
 
-def record_reading(session: Session, raw: dict[str, object], *, actor: str) -> dict[str, object]:
+def record_reading(session: Session, raw: dict[str, object], *, actor: str) -> Payload:
     """Record a meter reading, deriving consumption and cost.
 
     Readings must arrive in date order per meter: back-dating would
@@ -33,7 +34,9 @@ def record_reading(session: Session, raw: dict[str, object], *, actor: str) -> d
                 "meter_retired", f"meter {meter['code']} is retired", meter_code=meter["code"]
             )
         reading_date = v.parse_date(raw.get("reading_date"), "reading_date")
-        value = v.decimal_range(raw.get("value"), "value", "0", "100000000", allow_zero=True)
+        record_reading_value = v.decimal_range(
+            raw.get("value"), "value", "0", "100000000", allow_zero=True
+        )
         previous = session.fetchone(
             "SELECT reading_date, value FROM meter_readings"
             " WHERE meter_id = ? AND status = 'recorded'"
@@ -42,7 +45,7 @@ def record_reading(session: Session, raw: dict[str, object], *, actor: str) -> d
         )
         if previous is None:
             consumption = Decimal(0)
-            verdict = "baseline"
+            record_reading_verdict = "baseline"
         else:
             if reading_date.isoformat() <= str(previous["reading_date"]):
                 raise refused(
@@ -52,28 +55,38 @@ def record_reading(session: Session, raw: dict[str, object], *, actor: str) -> d
                     previous_date=previous["reading_date"],
                 )
             previous_value = Decimal(str(previous["value"]))
-            if value < previous_value:
+            if record_reading_value < previous_value:
                 raise refused(
                     "reading_rollback",
-                    f"meter {meter['code']} read {value} below previous"
+                    f"meter {meter['code']} read {record_reading_value} below previous"
                     f" {previous_value}; replace the meter record instead",
                     previous_value=str(previous_value),
                 )
-            consumption = value - previous_value
-            verdict = "recorded"
+            consumption = record_reading_value - previous_value
+            record_reading_verdict = "recorded"
         cost_cents = int(
             (consumption * row_int(meter, "rate_cents_per_unit")).quantize(Decimal("1"))
         )
         created = create_record(
             session,
             entity("meter-reading"),
-            {**raw, "value": str(value), "consumption": str(consumption), "cost_cents": cost_cents},
+            {
+                **raw,
+                "value": str(record_reading_value),
+                "consumption": str(consumption),
+                "cost_cents": cost_cents,
+            },
             internal=True,
         )
-    return {**created, "meter_code": meter["code"], "unit": meter["unit"], "verdict": verdict}
+    return {
+        **created,
+        "meter_code": meter["code"],
+        "unit": meter["unit"],
+        "verdict": record_reading_verdict,
+    }
 
 
-def energy_board(session: Session, *, period: str) -> dict[str, object]:
+def energy_board(session: Session, *, period: str) -> Payload:
     """Consumption and cost by utility kind for one month.
 
     Cost per produced piece joins the meter ledger to production
@@ -81,7 +94,7 @@ def energy_board(session: Session, *, period: str) -> dict[str, object]:
     figure is null rather than a division by zero dressed as zero.
     """
     period = validate_period(period)
-    rows = session.fetchall(
+    energy_rows = session.fetchall(
         "SELECT m.kind, m.unit, COUNT(r.id) AS readings,"
         " COALESCE(SUM(CAST(r.consumption AS REAL)), 0) AS consumption,"
         " COALESCE(SUM(r.cost_cents), 0) AS cost_cents"
@@ -98,7 +111,7 @@ def energy_board(session: Session, *, period: str) -> dict[str, object]:
             "consumption": v.quantize(Decimal(str(row["consumption"])), "0.01"),
             "cost_cents": row_int(row, "cost_cents"),
         }
-        for row in rows
+        for row in energy_rows
     ]
     produced_row = session.fetchone(
         "SELECT COALESCE(SUM(produced), 0) AS produced FROM production_entries"
@@ -120,15 +133,15 @@ def energy_board(session: Session, *, period: str) -> dict[str, object]:
     }
 
 
-def meter_history(session: Session, meter_id: int) -> dict[str, object]:
+def meter_history(session: Session, meter_id: int) -> Payload:
     """Reading history and lifetime consumption for one meter."""
     meter = get_record(session, entity("utility-meter"), meter_id)
-    rows = session.fetchall(
+    meter_history_rows = session.fetchall(
         "SELECT code, reading_date, value, consumption, cost_cents, status"
         " FROM meter_readings WHERE meter_id = ? ORDER BY reading_date, id",
         (meter_id,),
     )
-    readings = [dict(row) for row in rows]
+    readings = [dict(row) for row in meter_history_rows]
     recorded = [row for row in readings if row["status"] == "recorded"]
     consumption = sum((Decimal(str(row["consumption"])) for row in recorded), Decimal(0))
     return {

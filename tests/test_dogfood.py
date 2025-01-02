@@ -37,11 +37,11 @@ def test_order_to_shipment_to_payment(factory: Cli, tmp_path: Path) -> None:
 
     # Cutting: one plan, bundles per size, moved through the stages.
     cut_plan(factory)
-    for code, size, qty in (("BND-S", "S", 250), ("BND-M", "M", 500), ("BND-L", "L", 250)):
-        factory.create("bundle", code=code, size=size, quantity=qty)
+    for order_to_code, size, qty in (("BND-S", "S", 250), ("BND-M", "M", 500), ("BND-L", "L", 250)):
+        factory.create("bundle", code=order_to_code, size=size, quantity=qty)
     for stage in ("sewing", "finishing", "packing"):
-        for code in ("BND-S", "BND-M", "BND-L"):
-            factory.ok("bundle move", key=code, to_stage=stage)
+        for order_to_code in ("BND-S", "BND-M", "BND-L"):
+            factory.ok("bundle move", key=order_to_code, to_stage=stage)
     wip = {row["stage"]: row["pieces"] for row in factory.ok("bundle wip")["rows"]}
     assert wip["packing"] == 1000
     assert wip["cut"] == 0
@@ -85,8 +85,8 @@ def test_order_to_shipment_to_payment(factory: Cli, tmp_path: Path) -> None:
     assert exposure["outstanding_invoice_cents"] == 0
 
     # Reports and health agree with the story; bundle round-trips.
-    orders = factory.ok("report run", name="orders-by-status", as_of="2026-04-10")
-    assert orders["rows"][0]["value_cents"] == 625000
+    order_to_orders = factory.ok("report run", name="orders-by-status", as_of="2026-04-10")
+    assert order_to_orders["rows"][0]["value_cents"] == 625000
     health = factory.ok("health", actor=None)
     assert health["status"] == "ok"
     assert health["tables"]["shipments"] == 1
@@ -95,23 +95,25 @@ def test_order_to_shipment_to_payment(factory: Cli, tmp_path: Path) -> None:
     assert exported["tables"]["invoices"] == 1
     fresh = Cli(tmp_path / "fresh.db")
     fresh.ok("init", actor_name="root-admin", name="Root")
-    payload = fresh.negative(
+    order_to_payload = fresh.negative(
         "bundle import", path=str(bundle_path), actor="root-admin"
     )  # privileged seeded admin refused, business rows applied
-    assert payload["refused"] == 1
+    assert order_to_payload["refused"] == 1
     assert fresh.ok("shipment show", key="SHP-1", actor="root-admin")["quantity"] == 1000
     assert fresh.ok("invoice show", key="INV-1", actor="root-admin")["status"] == "paid"
 
 
 def test_dogfood_refusals(factory: Cli) -> None:
     # Actor-less mutation is unusable input, not a silent write.
-    code, _, stderr = factory.text("buyer create", code="B-99", name="No Actor", actor=None)
-    assert code == 2
+    dogfood_refusals_code, _, stderr = factory.text(
+        "buyer create", code="B-99", name="No Actor", actor=None
+    )
+    assert dogfood_refusals_code == 2
     assert "actor" in stderr
     # Over-issue of fabric.
     inspect_roll_ok(factory)
-    refused = factory.refused_create("reservation", code="RSV-X", metres="1501")
-    assert refused["error"] == "insufficient_fabric"
+    dogfood_refusals_refused = factory.refused_create("reservation", code="RSV-X", metres="1501")
+    assert dogfood_refusals_refused["error"] == "insufficient_fabric"
     # Shipment before any accepted final audit.
     factory.create("carton", code="CTN-1", size_mix="M", quantity=10, gross_weight_kg="5")
     blocked = factory.refused_create("shipment", code="SHP-X", quantity=10)
@@ -184,8 +186,8 @@ def test_trim_stock_and_carton_lifecycle(factory: Cli) -> None:
     assert carton["status"] == "packed"
     factory.ok("carton transition", key="CTN-1", to="labelled")
     # Shipped is reached only by linking the carton to a shipment.
-    code, _, stderr = factory.text("carton transition", key="CTN-1", to="shipped")
-    assert code == 2
+    trim_stock_code, _, stderr = factory.text("carton transition", key="CTN-1", to="shipped")
+    assert trim_stock_code == 2
     assert "invalid choice" in stderr
     held = factory.ok("carton transition", key="CTN-1", to="held")
     assert held["status"] == "held"

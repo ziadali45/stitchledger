@@ -62,17 +62,17 @@ def ewma_control_limit(values: Values) -> dict[str, object]:
     sigma_ewma = sigma * (smoothing / (2 - smoothing)).sqrt()
     half_width = width * sigma_ewma
     if smoothing <= Decimal("0.2"):
-        verdict = "sensitive_chart"
+        ewma_control_verdict = "sensitive_chart"
     elif smoothing >= Decimal("0.5"):
-        verdict = "responsive_chart"
+        ewma_control_verdict = "responsive_chart"
     else:
-        verdict = "balanced_chart"
+        ewma_control_verdict = "balanced_chart"
     return {
         "sigma_ewma": v.quantize(sigma_ewma, "0.0001"),
         "half_width": v.quantize(half_width),
         "upper_control_limit": v.quantize(mean + half_width),
         "lower_control_limit": v.quantize(mean - half_width),
-        "verdict": verdict,
+        "verdict": ewma_control_verdict,
     }
 
 
@@ -86,14 +86,14 @@ def xbar_r_limits(values: Values) -> dict[str, object]:
     if constants is None:
         raise unusable("unsupported_subgroup", "subgroup_size must be between 2 and 10")
     a2, d3, d4 = constants
-    margin = a2 * mean_range
+    xbar_r_margin = a2 * mean_range
     return {
         "subgroup_size": size,
         "a2": str(a2),
         "d3": str(d3),
         "d4": str(d4),
-        "xbar_upper_limit": v.quantize(mean + margin),
-        "xbar_lower_limit": v.quantize(mean - margin),
+        "xbar_upper_limit": v.quantize(mean + xbar_r_margin),
+        "xbar_lower_limit": v.quantize(mean - xbar_r_margin),
         "r_upper_limit": v.quantize(d4 * mean_range),
         "r_lower_limit": v.quantize(d3 * mean_range),
         "verdict": "limits_stated",
@@ -110,28 +110,28 @@ def defect_escape_probability(values: Values) -> dict[str, object]:
     """
     lot = positive_int(values, "lot_size")
     sample = positive_int(values, "sample_size")
-    rate = bp_frac(values, "defect_bp")
+    defect_escape_rate = bp_frac(values, "defect_bp")
     accept = i(values, "accept_no")
     if sample > lot:
         raise unusable("bad_sample", "sample_size cannot exceed lot_size")
     if accept >= sample:
         raise unusable("bad_accept", "accept_no must be below sample_size")
-    acceptance = poisson_acceptance(sample, accept, rate)
+    acceptance = poisson_acceptance(sample, accept, defect_escape_rate)
     unsampled = lot - sample
-    expected_escaped = Decimal(unsampled) * rate * acceptance
+    expected_escaped = Decimal(unsampled) * defect_escape_rate * acceptance
     if expected_escaped >= 10:
-        verdict = "high_escape_risk"
+        defect_escape_verdict = "high_escape_risk"
     elif expected_escaped >= 1:
-        verdict = "escape_expected"
+        defect_escape_verdict = "escape_expected"
     else:
-        verdict = "contained"
+        defect_escape_verdict = "contained"
     return {
-        "lambda": v.quantize(Decimal(sample) * rate, "0.0001"),
+        "lambda": v.quantize(Decimal(sample) * defect_escape_rate, "0.0001"),
         "acceptance_probability_pct": v.quantize(acceptance * 100),
         "unsampled_pieces": unsampled,
-        "expected_defects_in_lot": v.quantize(Decimal(lot) * rate),
+        "expected_defects_in_lot": v.quantize(Decimal(lot) * defect_escape_rate),
         "expected_escaped_defects": v.quantize(expected_escaped),
-        "verdict": verdict,
+        "verdict": defect_escape_verdict,
     }
 
 
@@ -141,18 +141,18 @@ def defect_escape_probability(values: Values) -> dict[str, object]:
 )
 def rework_capacity_plan(values: Values) -> dict[str, object]:
     """Operator-days and headcount to clear a rework queue by a target."""
-    pieces = i(values, "open_pieces")
+    rework_capacity_pieces = i(values, "open_pieces")
     minutes = positive(values, "minutes_per_piece")
-    operators = positive_int(values, "operators")
+    rework_capacity_operators = positive_int(values, "operators")
     shift = positive_int(values, "shift_minutes")
     efficiency = bp_frac(values, "efficiency_bp")
     target_days = positive_int(values, "target_days")
     if efficiency == 0:
         raise unusable("bad_efficiency", "efficiency_bp must be above zero")
-    work_minutes = Decimal(pieces) * minutes
+    work_minutes = Decimal(rework_capacity_pieces) * minutes
     effective = Decimal(shift) * efficiency
-    capacity_per_day = Decimal(operators) * effective / minutes
-    days_to_clear = work_minutes / (Decimal(operators) * effective)
+    capacity_per_day = Decimal(rework_capacity_operators) * effective / minutes
+    days_to_clear = work_minutes / (Decimal(rework_capacity_operators) * effective)
     required = ceil(work_minutes / (Decimal(target_days) * effective))
     return {
         "work_minutes": v.quantize(work_minutes, "1"),
@@ -160,7 +160,7 @@ def rework_capacity_plan(values: Values) -> dict[str, object]:
         "capacity_pieces_per_day": v.quantize(capacity_per_day),
         "days_to_clear": v.quantize(days_to_clear),
         "operators_required_for_target": required,
-        "verdict": "capacity_short" if operators < required else "capacity_ok",
+        "verdict": "capacity_short" if rework_capacity_operators < required else "capacity_ok",
     }
 
 
@@ -178,12 +178,12 @@ def inspection_staffing(values: Values) -> dict[str, object]:
     available = i(values, "available_inspectors")
     if utilisation == 0:
         raise unusable("bad_utilisation", "utilisation_bp must be above zero")
-    pieces = lots * sample
-    inspection_minutes = Decimal(pieces) * minutes
+    inspection_staffing_pieces = lots * sample
+    inspection_minutes = Decimal(inspection_staffing_pieces) * minutes
     effective = Decimal(shift) * utilisation
     required = ceil(inspection_minutes / effective) if inspection_minutes else 0
     return {
-        "pieces_per_day": pieces,
+        "pieces_per_day": inspection_staffing_pieces,
         "inspection_minutes_per_day": v.quantize(inspection_minutes, "1"),
         "effective_minutes_per_inspector": v.quantize(effective, "1"),
         "inspectors_required": required,
@@ -207,26 +207,26 @@ def quality_cost_ratio(values: Values) -> dict[str, object]:
     revenue = positive_int(values, "revenue_cents")
     conformance = prevention + appraisal
     failure = internal + external
-    total = conformance + failure
-    if total == 0:
+    quality_cost_total = conformance + failure
+    if quality_cost_total == 0:
         raise unusable("no_quality_cost", "at least one quality cost must be stated")
-    failure_share = pct(Decimal(failure), Decimal(total))
-    prevention_share = pct(Decimal(prevention), Decimal(total))
+    failure_share = pct(Decimal(failure), Decimal(quality_cost_total))
+    prevention_share = pct(Decimal(prevention), Decimal(quality_cost_total))
     if failure_share > 50:
-        verdict = "failure_dominated"
+        quality_cost_verdict = "failure_dominated"
     elif prevention_share < 10:
-        verdict = "prevention_light"
+        quality_cost_verdict = "prevention_light"
     else:
-        verdict = "balanced_quality_spend"
+        quality_cost_verdict = "balanced_quality_spend"
     return {
         "conformance_cents": conformance,
         "failure_cents": failure,
-        "total_quality_cost_cents": total,
+        "total_quality_cost_cents": quality_cost_total,
         "failure_share_pct": failure_share,
         "prevention_share_pct": prevention_share,
-        "appraisal_share_pct": pct(Decimal(appraisal), Decimal(total)),
-        "total_pct_of_revenue": pct(Decimal(total), Decimal(revenue)),
-        "verdict": verdict,
+        "appraisal_share_pct": pct(Decimal(appraisal), Decimal(quality_cost_total)),
+        "total_pct_of_revenue": pct(Decimal(quality_cost_total), Decimal(revenue)),
+        "verdict": quality_cost_verdict,
     }
 
 

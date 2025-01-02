@@ -8,11 +8,12 @@ from stitchledger import validate as v
 from stitchledger.domain_quality import require_releasable
 from stitchledger.errors import refused, unusable
 from stitchledger.records import create_record, get_record, resolve_ref
+from stitchledger.render import Payload, dated_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
 
-def pay_invoice(session: Session, key: object, *, amount: object, actor: str) -> dict[str, object]:
+def pay_invoice(session: Session, key: object, *, amount: object, actor: str) -> Payload:
     """Record a payment; overpayment and paying a void invoice refuse."""
     cents = v.money_range(amount, "amount")
     with session.transaction():
@@ -21,14 +22,14 @@ def pay_invoice(session: Session, key: object, *, amount: object, actor: str) ->
             raise refused("bad_transition", f"invoice is {invoice['status']} and cannot be paid")
         paid_before = row_int(invoice, "paid_cents")
         paid = paid_before + cents
-        total = row_int(invoice, "amount_cents")
-        if paid > total:
+        pay_invoice_total = row_int(invoice, "amount_cents")
+        if paid > pay_invoice_total:
             raise refused(
                 "overpayment",
-                f"payment exceeds outstanding {v.format_money(total - paid_before)}",
-                outstanding_cents=total - paid_before,
+                f"payment exceeds outstanding {v.format_money(pay_invoice_total - paid_before)}",
+                outstanding_cents=pay_invoice_total - paid_before,
             )
-        status = "paid" if paid == total else "part_paid"
+        status = "paid" if paid == pay_invoice_total else "part_paid"
         session.update(
             "invoices",
             row_int(invoice, "id"),
@@ -37,16 +38,16 @@ def pay_invoice(session: Session, key: object, *, amount: object, actor: str) ->
             expect={"paid_cents": paid_before},
         )
         result = get_record(session, entity("invoice"), row_int(invoice, "id"))
-        result["outstanding_cents"] = total - paid
+        result["outstanding_cents"] = pay_invoice_total - paid
         return result
 
 
-def create_shipment(session: Session, raw: dict[str, object], *, actor: str) -> dict[str, object]:
+def create_shipment(session: Session, raw: dict[str, object], *, actor: str) -> Payload:
     """Create a shipment only for an AQL-released PO with packed cartons."""
     with session.transaction():
         po_id = resolve_ref(session, "purchase_orders", raw.get("po_id"), "po_id")
         require_releasable(session, po_id)
-        quantity = v.positive_int(raw.get("quantity"), "quantity")
+        shipment_quantity = v.positive_int(raw.get("quantity"), "quantity")
         packed = session.scalar_int(
             "SELECT COALESCE(SUM(quantity), 0) AS n FROM cartons"
             " WHERE po_id = ? AND status IN ('packed', 'labelled')",
@@ -57,19 +58,19 @@ def create_shipment(session: Session, raw: dict[str, object], *, actor: str) -> 
             " WHERE po_id = ? AND status != 'cancelled'",
             (po_id,),
         )
-        if quantity > packed - already:
+        if shipment_quantity > packed - already:
             raise refused(
                 "insufficient_packed",
-                f"shipment of {quantity} exceeds packed and unshipped {packed - already}",
+                f"shipment of {shipment_quantity} exceeds packed and unshipped {packed - already}",
                 packed=packed,
                 already_shipped=already,
             )
         return create_record(session, entity("shipment"), raw, internal=True)
 
 
-def invoice_ageing(session: Session, *, as_of: date) -> dict[str, object]:
+def invoice_ageing(session: Session, *, as_of: date) -> Payload:
     """Outstanding receivables bucketed by days past due, set-based."""
-    rows = session.fetchall(
+    invoice_ageing_rows = session.fetchall(
         "SELECT CASE"
         " WHEN julianday(?) - julianday(due_date) <= 0 THEN 'current'"
         " WHEN julianday(?) - julianday(due_date) <= 30 THEN '1_30'"
@@ -83,7 +84,7 @@ def invoice_ageing(session: Session, *, as_of: date) -> dict[str, object]:
         (as_of.isoformat(),) * 4,
     )
     order = ("current", "1_30", "31_60", "61_90", "over_90")
-    by_bucket = {str(r["bucket"]): r for r in rows}
+    by_bucket = {str(r["bucket"]): r for r in invoice_ageing_rows}
     out = [
         {
             "bucket": bucket,
@@ -94,17 +95,15 @@ def invoice_ageing(session: Session, *, as_of: date) -> dict[str, object]:
         }
         for bucket in order
     ]
-    return {
-        "as_of": as_of.isoformat(),
-        "total_outstanding_cents": sum(row_int(r, "outstanding_cents") for r in out),
-        "rows": out,
-    }
+    return dated_payload(
+        as_of, total_outstanding_cents=sum(row_int(r, "outstanding_cents") for r in out), rows=out
+    )
 
 
-def buyer_exposure(session: Session, buyer_id: int) -> dict[str, object]:
+def buyer_exposure(session: Session, buyer_id: int) -> Payload:
     """Open order value plus outstanding invoices for one buyer."""
     buyer = get_record(session, entity("buyer"), buyer_id)
-    row = session.fetchone(
+    buyer_exposure_row = session.fetchone(
         "SELECT"
         " COALESCE((SELECT SUM(quantity * unit_price_cents) FROM purchase_orders"
         "   WHERE buyer_id = ? AND status IN ('confirmed','in_production')), 0) AS open_orders,"
@@ -112,10 +111,10 @@ def buyer_exposure(session: Session, buyer_id: int) -> dict[str, object]:
         "   WHERE buyer_id = ? AND status IN ('issued','part_paid','overdue')), 0) AS outstanding",
         (buyer_id, buyer_id),
     )
-    if row is None:  # aggregate SELECT always yields one row
+    if buyer_exposure_row is None:  # aggregate SELECT always yields one row
         raise unusable("db_corrupt", "aggregate query returned no row")
-    open_orders = row_int(row, "open_orders")
-    outstanding = row_int(row, "outstanding")
+    open_orders = row_int(buyer_exposure_row, "open_orders")
+    outstanding = row_int(buyer_exposure_row, "outstanding")
     return {
         "buyer": buyer["code"],
         "open_order_value_cents": open_orders,

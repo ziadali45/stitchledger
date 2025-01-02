@@ -16,29 +16,30 @@ from stitchledger import validate as v
 from stitchledger.domain_grading import parse_ratio_spec
 from stitchledger.errors import refused
 from stitchledger.records import create_record, get_record, resolve_ref
+from stitchledger.render import Payload
 from stitchledger.specs import entity
 from stitchledger.specs_more import PROCESSES
 from stitchledger.store import Session, row_int
 
 
-def finishing_progress(session: Session, po_id: int) -> dict[str, object]:
+def finishing_progress(session: Session, po_id: int) -> Payload:
     """Per-process finished quantities against the order quantity."""
-    po = get_record(session, entity("purchase-order"), po_id)
-    rows = session.fetchall(
+    finishing_progress_order = get_record(session, entity("purchase-order"), po_id)
+    finishing_progress_rows = session.fetchall(
         "SELECT process, status, SUM(quantity) AS qty, SUM(defects) AS defects"
         " FROM finishing_entries WHERE po_id = ? GROUP BY process, status",
         (po_id,),
     )
-    ordered = row_int(po, "quantity")
+    ordered = row_int(finishing_progress_order, "quantity")
     by_process: dict[str, dict[str, int]] = {}
-    for row in rows:
+    for row in finishing_progress_rows:
         bucket = by_process.setdefault(str(row["process"]), {"done": 0, "open": 0, "defects": 0})
         if row["status"] == "done":
             bucket["done"] += row_int(row, "qty")
         else:
             bucket["open"] += row_int(row, "qty")
         bucket["defects"] += row_int(row, "defects")
-    result: list[dict[str, object]] = []
+    result: list[Payload] = []
     for process in PROCESSES:
         bucket = by_process.get(process, {"done": 0, "open": 0, "defects": 0})
         done = bucket["done"]
@@ -61,7 +62,7 @@ def finishing_progress(session: Session, po_id: int) -> dict[str, object]:
         )
     pack = next(row for row in result if row["process"] == "pack")
     return {
-        "po": po["code"],
+        "po": finishing_progress_order["code"],
         "ordered": ordered,
         "rows": result,
         "verdict": "complete" if pack["verdict"] == "complete" else "in_progress",
@@ -70,14 +71,14 @@ def finishing_progress(session: Session, po_id: int) -> dict[str, object]:
 
 def carton_ratio_plan(
     session: Session, po_id: int, *, ratio_spec: str, pieces_per_carton: object
-) -> dict[str, object]:
+) -> Payload:
     """Cartons needed per size from the matrix and a size ratio check.
 
     The ratio spec is validated against the actual matrix proportions:
     a plan whose ratio disagrees with ordered sizes is reported with
     per-size variance instead of pretending the ratio packs the order.
     """
-    po = get_record(session, entity("purchase-order"), po_id)
+    carton_ratio_order = get_record(session, entity("purchase-order"), po_id)
     per_carton = v.positive_int(pieces_per_carton, "pieces_per_carton")
     ratios = dict(parse_ratio_spec(ratio_spec))
     matrix = session.fetchall(
@@ -86,69 +87,73 @@ def carton_ratio_plan(
         (po_id,),
     )
     if not matrix:
-        raise refused("no_matrix", f"purchase order {po['code']} has no size matrix")
+        raise refused(
+            "no_matrix", f"purchase order {carton_ratio_order['code']} has no size matrix"
+        )
     ordered_total = sum(row_int(row, "qty") for row in matrix)
     ratio_total = sum(ratios.values())
-    rows: list[dict[str, object]] = []
+    carton_ratio_rows: list[Payload] = []
     total_cartons = 0
     for line in matrix:
         size = str(line["size"])
         qty = row_int(line, "qty")
-        cartons = math.ceil(qty / per_carton)
-        total_cartons += cartons
+        carton_ratio_cartons = math.ceil(qty / per_carton)
+        total_cartons += carton_ratio_cartons
         expected = (
             Decimal(ordered_total * ratios.get(size, 0)) / Decimal(ratio_total)
             if ratio_total
             else Decimal(0)
         )
-        rows.append(
+        carton_ratio_rows.append(
             {
                 "size": size,
                 "ordered": qty,
                 "ratio": ratios.get(size, 0),
                 "ratio_expected": str(v.quantize(expected, "0.01")),
                 "variance": str(v.quantize(Decimal(qty) - expected, "0.01")),
-                "cartons": cartons,
-                "last_carton_pieces": qty - (cartons - 1) * per_carton if cartons else 0,
+                "cartons": carton_ratio_cartons,
+                "last_carton_pieces": qty - (carton_ratio_cartons - 1) * per_carton
+                if carton_ratio_cartons
+                else 0,
             }
         )
     unknown = sorted(set(ratios) - {str(row["size"]) for row in matrix})
     return {
-        "po": po["code"],
+        "po": carton_ratio_order["code"],
         "ordered": ordered_total,
         "pieces_per_carton": per_carton,
         "total_cartons": total_cartons,
         "unknown_ratio_sizes": unknown,
-        "rows": rows,
+        "rows": carton_ratio_rows,
         "verdict": "ratio_mismatch" if unknown else "planned",
     }
 
 
-def shipment_cartons(session: Session, shipment_id: int) -> dict[str, object]:
+def shipment_cartons(session: Session, shipment_id: int) -> Payload:
     """The packing list: cartons linked to one shipment."""
     shipment = get_record(session, entity("shipment"), shipment_id)
-    rows = session.fetchall(
+    shipment_cartons_rows = session.fetchall(
         "SELECT c.code, c.colour, c.size_mix, c.quantity, c.status"
         " FROM shipment_cartons sc JOIN cartons c ON c.id = sc.carton_id"
         " WHERE sc.shipment_id = ? ORDER BY c.code",
         (shipment_id,),
     )
-    linked = sum(row_int(row, "quantity") for row in rows)
+    linked = sum(row_int(row, "quantity") for row in shipment_cartons_rows)
     declared = row_int(shipment, "quantity")
     return {
         "shipment": shipment["code"],
         "declared_quantity": declared,
         "linked_pieces": linked,
         "unlinked_pieces": declared - linked,
-        "cartons": len(rows),
-        "rows": rows,
+        "cartons": len(shipment_cartons_rows),
+        "rows": shipment_cartons_rows,
         "verdict": "complete" if linked == declared else "partial" if linked else "empty",
     }
 
 
 def link_shipment_cartons(
     session: Session, shipment_key: object, *, carton_codes: str, actor: str
-) -> dict[str, object]:
+) -> Payload:
     """Link packed cartons to a shipment and mark them shipped.
 
     Every carton must belong to the shipment's purchase order, be packed
@@ -167,7 +172,7 @@ def link_shipment_cartons(
             raise refused(
                 "bad_transition", f"shipment is {shipment['status']}; cartons link before delivery"
             )
-        cartons = []
+        link_shipment_cartons = []
         for code in codes:
             carton_id = resolve_ref(session, "cartons", code, "carton")
             carton = get_record(session, entity("carton"), carton_id)
@@ -196,16 +201,16 @@ def link_shipment_cartons(
                     carton=code,
                     shipment=existing["shipment"],
                 )
-            cartons.append(carton)
+            link_shipment_cartons.append(carton)
         current = shipment_cartons(session, row_int(shipment, "id"))
-        adding = sum(row_int(carton, "quantity") for carton in cartons)
+        adding = sum(row_int(carton, "quantity") for carton in link_shipment_cartons)
         if int(str(current["linked_pieces"])) + adding > row_int(shipment, "quantity"):
             raise refused(
                 "cartons_exceed_shipment",
                 f"linking {adding} pieces exceeds shipment quantity "
                 f"{shipment['quantity']} with {current['linked_pieces']} already linked",
             )
-        for carton in cartons:
+        for carton in link_shipment_cartons:
             create_record(
                 session,
                 entity("shipment-carton"),

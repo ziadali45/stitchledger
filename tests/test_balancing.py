@@ -17,35 +17,37 @@ def add_operator(factory: Cli, code: str, grade: str, efficiency: int = 8000) ->
 
 def test_line_balance_exact_allocation(factory: Cli) -> None:
     # Seeded bulletin: 2.5 + 10 SMV. 25 operators split 5/20, pitch 0.5.
-    result = factory.ok("style line-balance", key="ST-100", operators=25)
-    assert result["total_smv"] == "12.5"
-    assert [row["operators"] for row in result["rows"]] == [5, 20]
-    assert result["pitch_minutes"] == "0.5000"
-    assert result["balance_efficiency_pct"] == "100.00"
-    assert result["hourly_output"] == "120.00"
-    assert result["daily_output"] == "960.00"
-    assert result["unmanned_operations"] == []
+    line_balance_result = factory.ok("style line-balance", key="ST-100", operators=25)
+    assert line_balance_result["total_smv"] == "12.5"
+    assert [row["operators"] for row in line_balance_result["rows"]] == [5, 20]
+    assert line_balance_result["pitch_minutes"] == "0.5000"
+    assert line_balance_result["balance_efficiency_pct"] == "100.00"
+    assert line_balance_result["hourly_output"] == "120.00"
+    assert line_balance_result["daily_output"] == "960.00"
+    assert line_balance_result["unmanned_operations"] == []
 
 
 def test_line_balance_efficiency_and_bottleneck(factory: Cli) -> None:
     factory.create(
         "operation", seq=3, name="Buttonhole", machine="buttonhole", smv_minutes="1.0", grade="A"
     )
-    result = factory.ok("style line-balance", key="ST-100", operators=10, efficiency_bp=8000)
-    assert sum(row["operators"] for row in result["rows"]) == 10
+    line_balance_result = factory.ok(
+        "style line-balance", key="ST-100", operators=10, efficiency_bp=8000
+    )
+    assert sum(row["operators"] for row in line_balance_result["rows"]) == 10
     # Weights 2.5/10/1 of 13.5: largest remainder gives 2/7/1.
-    assert [row["operators"] for row in result["rows"]] == [2, 7, 1]
-    assert result["bottleneck"]["operation"] == "Hem"
-    assert result["pitch_minutes"] == "1.4286"
-    assert result["hourly_output"] == "33.60"
-    assert result["daily_output"] == "268.80"
+    assert [row["operators"] for row in line_balance_result["rows"]] == [2, 7, 1]
+    assert line_balance_result["bottleneck"]["operation"] == "Hem"
+    assert line_balance_result["pitch_minutes"] == "1.4286"
+    assert line_balance_result["hourly_output"] == "33.60"
+    assert line_balance_result["daily_output"] == "268.80"
 
 
 def test_line_balance_unmanned_operation_named(factory: Cli) -> None:
-    result = factory.ok("style line-balance", key="ST-100", operators=1)
-    assert sum(row["operators"] for row in result["rows"]) == 1
-    assert result["unmanned_operations"] == ["Join shoulders"]
-    assert result["bottleneck"]["operation"] == "Hem"
+    line_balance_result = factory.ok("style line-balance", key="ST-100", operators=1)
+    assert sum(row["operators"] for row in line_balance_result["rows"]) == 1
+    assert line_balance_result["unmanned_operations"] == ["Join shoulders"]
+    assert line_balance_result["bottleneck"]["operation"] == "Hem"
 
 
 def test_skill_matrix_counts(factory: Cli) -> None:
@@ -66,13 +68,13 @@ def test_skill_matrix_counts(factory: Cli) -> None:
 def test_skill_gaps_staffed_and_gap(factory: Cli) -> None:
     # Seeded operations are both grade B.
     add_operator(factory, "OP-1", "A")
-    payload = factory.negative("sewing-line skill-gaps", key="L-1", style_id="ST-100")
-    assert payload["verdict"] == "gap"
-    assert payload["staffed"] == 1
-    assert len(payload["gaps"]) == 1
+    skill_gaps_payload = factory.negative("sewing-line skill-gaps", key="L-1", style_id="ST-100")
+    assert skill_gaps_payload["verdict"] == "gap"
+    assert skill_gaps_payload["staffed"] == 1
+    assert len(skill_gaps_payload["gaps"]) == 1
     add_operator(factory, "OP-2", "C")
     # A C operator cannot staff a B operation; the gap remains.
-    payload = factory.negative("sewing-line skill-gaps", key="L-1", style_id="ST-100")
+    skill_gaps_payload = factory.negative("sewing-line skill-gaps", key="L-1", style_id="ST-100")
     add_operator(factory, "OP-3", "B")
     staffed = factory.ok("sewing-line skill-gaps", key="L-1", style_id="ST-100")
     assert staffed["verdict"] == "staffed"
@@ -89,7 +91,7 @@ def test_overtime_plan(factory: Cli) -> None:
     assert plan["extra_pieces"] == "240.00"
     assert plan["operator_minutes"] == 3000
     assert plan["daily_output_with_overtime"] == "1200.00"
-    refused = factory.refused(
+    overtime_plan_refused = factory.refused(
         "sewing-line overtime-plan", key="L-1", style_id="ST-100", extra_minutes=0, expect=2
     )
-    assert refused["error"] == "out_of_range"
+    assert overtime_plan_refused["error"] == "out_of_range"

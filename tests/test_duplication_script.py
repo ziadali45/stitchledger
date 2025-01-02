@@ -60,14 +60,16 @@ def test_ceilings_ratchet_values() -> None:
 
 def test_measure_structure_and_arithmetic() -> None:
     script = load_script()
-    result = script.measure()
-    assert result["files"] > 100
-    assert result["extra"] >= 0
-    assert result["blocks"] >= 0
-    assert result["near_dup"] >= 0
-    assert result["ceilings"] == script.CEILINGS
-    expected_pct = round(result["extra"] * 100 / result["filtered_lines"], 2)
-    assert result["filtered_pct"] == expected_pct
+    measure_structure_result = script.measure()
+    assert measure_structure_result["files"] > 100
+    assert measure_structure_result["extra"] >= 0
+    assert measure_structure_result["blocks"] >= 0
+    assert measure_structure_result["near_dup"] >= 0
+    assert measure_structure_result["ceilings"] == script.CEILINGS
+    expected_pct = round(
+        measure_structure_result["extra"] * 100 / measure_structure_result["filtered_lines"], 2
+    )
+    assert measure_structure_result["filtered_pct"] == expected_pct
 
 
 def test_check_exit_codes(monkeypatch: pytest.MonkeyPatch) -> None:

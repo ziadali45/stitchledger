@@ -6,11 +6,11 @@ from tests.conftest import Cli, second_order, trim_stock
 
 
 def test_trim_queue_uncovered_without_stock(factory: Cli) -> None:
-    result = factory.refused("fabric trim-queue", item_code="LBL-1")
-    assert result["verdict"] == "shortage"
-    assert result["stock"] == 0
-    assert result["total_required"] == 1000
-    assert result["rows"] == [
+    trim_queue_result = factory.refused("fabric trim-queue", item_code="LBL-1")
+    assert trim_queue_result["verdict"] == "shortage"
+    assert trim_queue_result["stock"] == 0
+    assert trim_queue_result["total_required"] == 1000
+    assert trim_queue_result["rows"] == [
         {
             "purchase_order": "PO-1",
             "ship_date": "2026-04-01",
@@ -27,10 +27,10 @@ def test_trim_queue_uncovered_without_stock(factory: Cli) -> None:
 def test_trim_queue_allocates_by_ship_date(factory: Cli) -> None:
     trim_stock(factory, 600)
     second_order(factory)
-    result = factory.refused("fabric trim-queue", item_code="LBL-1")
-    assert result["total_required"] == 1500
-    assert result["total_shortfall"] == 900
-    first, second = result["rows"]
+    trim_queue_result = factory.refused("fabric trim-queue", item_code="LBL-1")
+    assert trim_queue_result["total_required"] == 1500
+    assert trim_queue_result["total_shortfall"] == 900
+    first, second = trim_queue_result["rows"]
     assert (first["purchase_order"], first["allocated"], first["state"]) == ("PO-1", 600, "partial")
     assert (second["purchase_order"], second["allocated"], second["state"]) == (
         "PO-2",
@@ -42,9 +42,9 @@ def test_trim_queue_allocates_by_ship_date(factory: Cli) -> None:
 def test_trim_queue_covered_and_unknown_item(factory: Cli) -> None:
     trim_stock(factory, 1500)
     second_order(factory)
-    result = factory.ok("fabric trim-queue", item_code="LBL-1")
-    assert result["verdict"] == "covered"
-    assert result["total_shortfall"] == 0
+    trim_queue_result = factory.ok("fabric trim-queue", item_code="LBL-1")
+    assert trim_queue_result["verdict"] == "covered"
+    assert trim_queue_result["total_shortfall"] == 0
     factory.refused("fabric trim-queue", item_code="NOPE-1", error="unknown_trim_item")
 
 
@@ -64,22 +64,22 @@ def test_order_trim_position(factory: Cli) -> None:
 def test_trim_reorder_priced(factory: Cli) -> None:
     trim_stock(factory, 600)
     second_order(factory)
-    result = factory.refused("fabric trim-reorder")
-    assert result["verdict"] == "reorder_needed"
-    assert result["items_to_reorder"] == 1
-    assert result["estimated_total_cents"] == 9000
-    row = result["rows"][0]
-    assert row["item_code"] == "LBL-1"
-    assert row["open_demand"] == 1500
-    assert row["suggested_order_qty"] == 900
-    assert row["orders_affected"] == 2
+    trim_reorder_result = factory.refused("fabric trim-reorder")
+    assert trim_reorder_result["verdict"] == "reorder_needed"
+    assert trim_reorder_result["items_to_reorder"] == 1
+    assert trim_reorder_result["estimated_total_cents"] == 9000
+    trim_reorder_row = trim_reorder_result["rows"][0]
+    assert trim_reorder_row["item_code"] == "LBL-1"
+    assert trim_reorder_row["open_demand"] == 1500
+    assert trim_reorder_row["suggested_order_qty"] == 900
+    assert trim_reorder_row["orders_affected"] == 2
 
 
 def test_trim_reorder_covered(factory: Cli) -> None:
     trim_stock(factory, 2000)
-    result = factory.ok("fabric trim-reorder")
-    assert result["verdict"] == "stock_covers_demand"
-    assert result["rows"] == []
+    trim_reorder_result = factory.ok("fabric trim-reorder")
+    assert trim_reorder_result["verdict"] == "stock_covers_demand"
+    assert trim_reorder_result["rows"] == []
 
 
 def test_trim_requirement_ceils_with_wastage(factory: Cli) -> None:
@@ -93,6 +93,6 @@ def test_trim_requirement_ceils_with_wastage(factory: Cli) -> None:
         wastage_bp=1000,
         unit_cost_cents="0.05",
     )
-    result = factory.refused("fabric trim-queue", item_code="BTN-1")
+    trim_requirement_result = factory.refused("fabric trim-queue", item_code="BTN-1")
     # ceil(1000 x 0.333 x 1.10) = ceil(366.3).
-    assert result["rows"][0]["required"] == 367
+    assert trim_requirement_result["rows"][0]["required"] == 367

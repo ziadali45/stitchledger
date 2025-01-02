@@ -15,10 +15,10 @@ def accrue(cli: Cli, as_of: str = "2026-04-20") -> dict:
 
 
 def test_accrual_run_creates_each_late_week_once(factory: Cli) -> None:
-    result = accrue(factory)
-    assert result["created_count"] == 3  # 19 days late -> weeks 1..3
-    assert result["created_cents"] == 18750
-    assert [row["code"] for row in result["created"]] == [
+    accrual_run_result = accrue(factory)
+    assert accrual_run_result["created_count"] == 3  # 19 days late -> weeks 1..3
+    assert accrual_run_result["created_cents"] == 18750
+    assert [row["code"] for row in accrual_run_result["created"]] == [
         "PEN-PO-1-W1",
         "PEN-PO-1-W2",
         "PEN-PO-1-W3",
@@ -32,8 +32,8 @@ def test_accrual_run_creates_each_late_week_once(factory: Cli) -> None:
 
 
 def test_accrual_before_ship_date_nothing_due(factory: Cli) -> None:
-    result = accrue(factory, "2026-03-31")
-    assert result["created_count"] == 0
+    accrual_before_result = accrue(factory, "2026-03-31")
+    assert accrual_before_result["created_count"] == 0
 
 
 def test_manual_accrual_exact_amount_and_guards(factory: Cli) -> None:
@@ -61,10 +61,10 @@ def test_accrual_without_penalty_clause_refused(factory: Cli) -> None:
     factory.create(
         "purchase-order", "PO-2", quantity="100", order_date="2026-01-06", ship_date="2026-04-02"
     )
-    refused = factory.refused_create(
+    accrual_without_refused = factory.refused_create(
         "penalty-accrual", "PEN-X", po_id="PO-2", week_no=1, days_late=3, accrued_date="2026-04-05"
     )
-    assert refused["error"] == "no_penalty_clause"
+    assert accrual_without_refused["error"] == "no_penalty_clause"
 
 
 def test_cap_setting_bounds_incremental_weeks(factory: Cli) -> None:
@@ -93,7 +93,7 @@ def test_generic_paths_cannot_waive_or_reprice(factory: Cli) -> None:
 def test_waive_needs_approver_and_reason(factory: Cli) -> None:
     accrue(factory, "2026-04-15")
     factory.create("actor", code="merch", name="Merch", role="merchandiser")
-    payload = factory.negative(
+    waive_needs_payload = factory.negative(
         "penalty-accrual",
         "waive",
         "--key",
@@ -102,7 +102,7 @@ def test_waive_needs_approver_and_reason(factory: Cli) -> None:
         "buyer agreed",
         actor="merch",
     )
-    assert payload["error"] == "permission_denied"
+    assert waive_needs_payload["error"] == "permission_denied"
     waived = factory.ok("penalty-accrual waive", key="PEN-PO-1-W1", reason="buyer agreed extension")
     assert waived["status"] == "waived"
     assert waived["waiver_reason"] == "buyer agreed extension"
@@ -138,17 +138,19 @@ def test_debit_note_without_accruals_refused(factory: Cli) -> None:
 
 
 def test_exposure_projection(factory: Cli) -> None:
-    code, payload, _ = factory.run("penalty", "exposure", "--as-of", "2026-03-20")
-    assert code == 0
-    assert payload["verdict"] == "clear"
+    exposure_projection_code, exposure_projection_payload, _ = factory.run(
+        "penalty", "exposure", "--as-of", "2026-03-20"
+    )
+    assert exposure_projection_code == 0
+    assert exposure_projection_payload["verdict"] == "clear"
     accrue(factory, "2026-04-15")
-    payload = factory.negative("penalty", "exposure", "--as-of", "2026-04-15")
-    row = payload["rows"][0]
-    assert row["weeks_accrued"] == 2
-    assert row["accrued_cents"] == 12500
-    assert row["next_week_cents"] == 6250
-    assert row["cap_cents"] == 62500
-    assert payload["total_open_usd"] == "125.00"
+    exposure_projection_payload = factory.negative("penalty", "exposure", "--as-of", "2026-04-15")
+    exposure_projection_row = exposure_projection_payload["rows"][0]
+    assert exposure_projection_row["weeks_accrued"] == 2
+    assert exposure_projection_row["accrued_cents"] == 12500
+    assert exposure_projection_row["next_week_cents"] == 6250
+    assert exposure_projection_row["cap_cents"] == 62500
+    assert exposure_projection_payload["total_open_usd"] == "125.00"
 
 
 def test_penalty_reports(factory: Cli) -> None:

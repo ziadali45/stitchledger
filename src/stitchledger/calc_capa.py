@@ -81,11 +81,11 @@ def audit_detection_sample(values: Values) -> dict[str, object]:
         raise unusable("out_of_range", "defect_rate_bp must be positive")
     if not 0 < confidence_bp < 10000:
         raise unusable("out_of_range", "confidence_bp must be between 1 and 9999")
-    rate = rate_bp / 10000
+    audit_detection_rate = rate_bp / 10000
     confidence = confidence_bp / 10000
-    needed = math.ceil(math.log(1 - confidence) / math.log(1 - rate))
+    needed = math.ceil(math.log(1 - confidence) / math.log(1 - audit_detection_rate))
     sample = min(needed, population)
-    detection = 1 - (1 - rate) ** sample
+    detection = 1 - (1 - audit_detection_rate) ** sample
     return {
         "sample_size": sample,
         "uncapped_sample": needed,
@@ -110,19 +110,19 @@ def audit_score_projection(values: Values) -> dict[str, object]:
     overdue = i(values, "overdue_actions")
     verified = i(values, "verified_actions")
     deduction = critical * 12 + major * 5 + minor + overdue * 4
-    score = max(min(100 - deduction + verified * 2, 100), 0)
-    if score >= 85:
+    audit_score_value = max(min(100 - deduction + verified * 2, 100), 0)
+    if audit_score_value >= 85:
         band = "pass"
-    elif score >= 70:
+    elif audit_score_value >= 70:
         band = "conditional"
     else:
         band = "fail"
     return {
         "deduction_points": deduction,
         "verified_credit": verified * 2,
-        "projected_score": score,
+        "projected_score": audit_score_value,
         "band": band,
-        "points_to_pass": max(85 - score, 0),
+        "points_to_pass": max(85 - audit_score_value, 0),
         "verdict": band,
     }
 
