@@ -47,13 +47,13 @@ def test_tna_slippage_by_owner(factory: Cli) -> None:
     tna_task(factory, "PP sample", "QA", "2026-04-05")
     tna_task(factory, "Fit approval", "QA", "2026-03-10", status="done", done_date="2026-03-15")
     tna_task(factory, "Size set", "QA", "2026-03-12", status="done", done_date="2026-03-12")
-    payload = factory.negative("schedule tna-slippage", as_of="2026-03-31")
-    assert payload["verdict"] == "blocked_present"
-    assert payload["tasks"] == 6
-    assert payload["blocked"] == 1
-    assert payload["overdue"] == 2
-    assert payload["due_7d"] == 1
-    merch, qa = payload["rows"]
+    tna_slippage_payload = factory.negative("schedule tna-slippage", as_of="2026-03-31")
+    assert tna_slippage_payload["verdict"] == "blocked_present"
+    assert tna_slippage_payload["tasks"] == 6
+    assert tna_slippage_payload["blocked"] == 1
+    assert tna_slippage_payload["overdue"] == 2
+    assert tna_slippage_payload["due_7d"] == 1
+    merch, qa = tna_slippage_payload["rows"]
     assert merch["owner"] == "Merch"
     assert merch["tasks"] == 3
     assert merch["pending"] == 1
@@ -70,22 +70,21 @@ def test_tna_slippage_by_owner(factory: Cli) -> None:
     assert qa["avg_late_days"] == "5.00"
     assert qa["completion_pct"] == "66.67"
     assert qa["state"] == "due_soon"
-    assert [(row["task"], row["status"], row["days_overdue"]) for row in payload["at_risk"]] == [
-        ("Fabric approval", "pending", 11),
-        ("Lab dip", "blocked", 6),
-    ]
-    assert payload["at_risk"][0]["po"] == "PO-1"
-    assert payload["at_risk"][0]["ship_date"] == "2026-04-01"
+    assert [
+        (row["task"], row["status"], row["days_overdue"]) for row in tna_slippage_payload["at_risk"]
+    ] == [("Fabric approval", "pending", 11), ("Lab dip", "blocked", 6)]
+    assert tna_slippage_payload["at_risk"][0]["po"] == "PO-1"
+    assert tna_slippage_payload["at_risk"][0]["ship_date"] == "2026-04-01"
 
 
 def test_tna_slippage_on_track_then_due_soon(factory: Cli) -> None:
     tna_task(factory, "Bulk approval", "Merch", "2026-05-01")
-    payload = factory.ok("schedule tna-slippage", as_of="2026-03-31")
-    assert payload["verdict"] == "tna_on_track"
+    tna_slippage_payload = factory.ok("schedule tna-slippage", as_of="2026-03-31")
+    assert tna_slippage_payload["verdict"] == "tna_on_track"
     tna_task(factory, "PP sample", "QA", "2026-04-05")
-    payload = factory.ok("schedule tna-slippage", as_of="2026-03-31")
-    assert payload["verdict"] == "due_soon"
-    assert payload["due_7d"] == 1
+    tna_slippage_payload = factory.ok("schedule tna-slippage", as_of="2026-03-31")
+    assert tna_slippage_payload["verdict"] == "due_soon"
+    assert tna_slippage_payload["due_7d"] == 1
 
 
 def test_amendment_queue_fresh_approved_and_stale(factory: Cli) -> None:
@@ -112,16 +111,18 @@ def test_amendment_queue_fresh_approved_and_stale(factory: Cli) -> None:
     assert approved["verdict"] == "approved_unapplied"
     assert approved["approved"] == 1
     stale_as_of = (date.fromisoformat(created_day) + timedelta(days=10)).isoformat()
-    payload = factory.negative("schedule amendment-queue", as_of=stale_as_of, stale_days=7)
-    assert payload["verdict"] == "stale_amendments"
-    assert payload["open_amendments"] == 3
-    assert payload["proposed"] == 2
-    assert payload["approved"] == 1
-    assert payload["stale"] == 2
+    amendment_queue_payload = factory.negative(
+        "schedule amendment-queue", as_of=stale_as_of, stale_days=7
+    )
+    assert amendment_queue_payload["verdict"] == "stale_amendments"
+    assert amendment_queue_payload["open_amendments"] == 3
+    assert amendment_queue_payload["proposed"] == 2
+    assert amendment_queue_payload["approved"] == 1
+    assert amendment_queue_payload["stale"] == 2
     # Quantity +200 x 625c and price +25c x 1,000 pieces.
-    assert payload["net_value_delta_cents"] == 150000
-    assert payload["gross_value_delta_cents"] == 150000
-    quantity, price, ship = payload["rows"]
+    assert amendment_queue_payload["net_value_delta_cents"] == 150000
+    assert amendment_queue_payload["gross_value_delta_cents"] == 150000
+    quantity, price, ship = amendment_queue_payload["rows"]
     assert quantity["code"] == "AMD-Q"
     assert quantity["age_days"] == 10
     assert quantity["value_delta_cents"] == 125000
@@ -147,13 +148,13 @@ def test_booking_cutoff_states(factory: Cli) -> None:
     factory.create("purchase-order", code="PO-4", quantity=600, ship_date="2026-05-01")
     factory.create("carton", code="CTN-4", po_id="PO-4", quantity=600)
     booking(factory, "BK-OK", "PO-4", "2026-04-25", "2026-04-28", "2026-05-20")
-    payload = factory.negative("schedule booking-cutoffs", as_of="2026-03-31")
-    assert payload["verdict"] == "cutoff_missed_present"
-    assert payload["active_bookings"] == 4
-    assert payload["cutoff_missed"] == 1
-    assert payload["cutoff_imminent"] == 1
-    assert payload["etd_after_ship"] == 1
-    missed, soon, late, ready = payload["rows"]
+    booking_cutoff_payload = factory.negative("schedule booking-cutoffs", as_of="2026-03-31")
+    assert booking_cutoff_payload["verdict"] == "cutoff_missed_present"
+    assert booking_cutoff_payload["active_bookings"] == 4
+    assert booking_cutoff_payload["cutoff_missed"] == 1
+    assert booking_cutoff_payload["cutoff_imminent"] == 1
+    assert booking_cutoff_payload["etd_after_ship"] == 1
+    missed, soon, late, ready = booking_cutoff_payload["rows"]
     assert missed["booking"] == "BK-MISS"
     assert missed["days_to_cutoff"] == -4
     assert missed["transit_days"] == 25
@@ -180,10 +181,10 @@ def test_booking_cutoff_loaded_past_cutoff_is_ready(factory: Cli) -> None:
     booking(factory, "BK-LOAD", "PO-1", "2026-03-27", "2026-03-30", "2026-04-24")
     factory.ok("shipment-booking transition", key="BK-LOAD", to="confirmed")
     factory.ok("shipment-booking advance", key="BK-LOAD", to_status="loaded")
-    payload = factory.ok("schedule booking-cutoffs", as_of="2026-03-31")
-    assert payload["verdict"] == "bookings_ready"
-    (row,) = payload["rows"]
-    assert row["status"] == "loaded"
-    assert row["days_to_cutoff"] == -4
-    assert row["packed_pct"] == "100.00"
-    assert row["state"] == "loaded"
+    booking_cutoff_payload = factory.ok("schedule booking-cutoffs", as_of="2026-03-31")
+    assert booking_cutoff_payload["verdict"] == "bookings_ready"
+    (booking_cutoff_row,) = booking_cutoff_payload["rows"]
+    assert booking_cutoff_row["status"] == "loaded"
+    assert booking_cutoff_row["days_to_cutoff"] == -4
+    assert booking_cutoff_row["packed_pct"] == "100.00"
+    assert booking_cutoff_row["state"] == "loaded"

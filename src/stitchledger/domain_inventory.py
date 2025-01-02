@@ -16,16 +16,17 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.records import get_record
+from stitchledger.render import Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int
 
 
 def _fabric_prices(session: Session) -> dict[str, int]:
-    rows = session.fetchall(
+    _fabric_prices_rows = session.fetchall(
         "SELECT item_code, MIN(unit_cost_cents) AS price FROM bom_lines"
         " WHERE item_kind = 'fabric' GROUP BY item_code"
     )
-    return {str(row["item_code"]): row_int(row, "price") for row in rows}
+    return {str(row["item_code"]): row_int(row, "price") for row in _fabric_prices_rows}
 
 
 @dataclass
@@ -39,10 +40,10 @@ def _metres_value(metres: Decimal, price_cents: int) -> int:
     return int(v.quantize(metres * Decimal(price_cents), "1"))
 
 
-def inventory_value(session: Session) -> dict[str, object]:
+def inventory_value(session: Session) -> Payload:
     """Fabric, trim and remnant stock valued at declared cost."""
     prices = _fabric_prices(session)
-    rolls = session.fetchall(
+    inventory_value_rolls = session.fetchall(
         "SELECT fabric_code, status, length_m FROM fabric_rolls"
         " WHERE status != 'rejected' ORDER BY fabric_code, status"
     )
@@ -50,7 +51,7 @@ def inventory_value(session: Session) -> dict[str, object]:
     fabric_value = 0
     unpriced_metres = Decimal(0)
     unpriced_codes: set[str] = set()
-    for roll in rolls:
+    for roll in inventory_value_rolls:
         metres = row_decimal(roll, "length_m")
         status = str(roll["status"])
         bucket = by_status.setdefault(status, _StatusBucket())
@@ -61,9 +62,9 @@ def inventory_value(session: Session) -> dict[str, object]:
             unpriced_metres += metres
             unpriced_codes.add(str(roll["fabric_code"]))
         else:
-            value = _metres_value(metres, price)
-            bucket.value_cents += value
-            fabric_value += value
+            inventory_value_value = _metres_value(metres, price)
+            bucket.value_cents += inventory_value_value
+            fabric_value += inventory_value_value
     trim_row = session.fetchone(
         "SELECT COALESCE(SUM(quantity * unit_cost_cents), 0) AS value,"
         " COALESCE(SUM(quantity), 0) AS pieces FROM trim_stock"
@@ -108,11 +109,11 @@ def inventory_value(session: Session) -> dict[str, object]:
     }
 
 
-def committed_value(session: Session, po_id: int) -> dict[str, object]:
+def committed_value(session: Session, po_id: int) -> Payload:
     """Fabric held or issued against one order, valued at BOM cost."""
-    po = get_record(session, entity("purchase-order"), po_id)
+    committed_value_order = get_record(session, entity("purchase-order"), po_id)
     prices = _fabric_prices(session)
-    rows = session.fetchall(
+    committed_value_rows = session.fetchall(
         "SELECT r.status AS status, r.metres AS metres, f.fabric_code AS fabric_code"
         " FROM reservations r JOIN fabric_rolls f ON f.id = r.roll_id"
         " WHERE r.po_id = ? AND r.status IN ('held', 'issued') ORDER BY r.id",
@@ -122,7 +123,7 @@ def committed_value(session: Session, po_id: int) -> dict[str, object]:
     issued_metres = Decimal(0)
     committed = 0
     unpriced_metres = Decimal(0)
-    for row in rows:
+    for row in committed_value_rows:
         metres = row_decimal(row, "metres")
         if row["status"] == "held":
             held_metres += metres
@@ -133,9 +134,11 @@ def committed_value(session: Session, po_id: int) -> dict[str, object]:
             unpriced_metres += metres
         else:
             committed += _metres_value(metres, price)
-    order_value = row_int(po, "quantity") * row_int(po, "unit_price_cents")
+    order_value = row_int(committed_value_order, "quantity") * row_int(
+        committed_value_order, "unit_price_cents"
+    )
     return {
-        "po": po["code"],
+        "po": committed_value_order["code"],
         "held_metres": str(v.quantize(held_metres, "0.01")),
         "issued_metres": str(v.quantize(issued_metres, "0.01")),
         "committed_value_cents": committed,

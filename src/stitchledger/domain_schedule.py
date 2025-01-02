@@ -18,6 +18,7 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.dates import business_days_between
 from stitchledger.records import get_record
+from stitchledger.render import Payload, dated_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int
 
@@ -49,71 +50,71 @@ _STAGE_SQL: tuple[tuple[str, str], ...] = (
 
 
 def _final_result(session: Session, po_id: int) -> str:
-    row = session.fetchone(
+    final_result_row = session.fetchone(
         "SELECT result FROM inspections WHERE po_id = ? AND kind = 'final'"
         " AND status = 'closed' ORDER BY inspected_date DESC, id DESC LIMIT 1",
         (po_id,),
     )
-    return str(row["result"]) if row else "none"
+    return str(final_result_row["result"]) if final_result_row else "none"
 
 
-def order_readiness(session: Session, po_id: int, *, as_of: date) -> dict[str, object]:
+def order_readiness(session: Session, po_id: int, *, as_of: date) -> Payload:
     """Stage-by-stage shipment readiness with named blockers."""
-    po = get_record(session, entity("purchase-order"), po_id)
-    quantity = row_int(po, "quantity")
-    ship = v.parse_date(po["ship_date"], "ship_date")
-    stages: list[dict[str, object]] = []
+    order_readiness_order = get_record(session, entity("purchase-order"), po_id)
+    order_readiness_quantity = row_int(order_readiness_order, "quantity")
+    ship = v.parse_date(order_readiness_order["ship_date"], "ship_date")
+    stages: list[Payload] = []
     blockers: list[str] = []
     done_by_stage: dict[str, int] = {}
     for stage, sql in _STAGE_SQL:
         done = session.scalar_int(sql, (po_id,))
         done_by_stage[stage] = done
-        complete = done >= quantity
+        complete = done >= order_readiness_quantity
         stages.append(
             {
                 "stage": stage,
                 "done": done,
-                "required": quantity,
-                "pct": v.percent_text(done, quantity, zero="100.00"),
+                "required": order_readiness_quantity,
+                "pct": v.percent_text(done, order_readiness_quantity, zero="100.00"),
                 "complete": complete,
             }
         )
         if stage != "shipped" and not complete:
-            blockers.append(f"{stage} short by {quantity - done}")
+            blockers.append(f"{stage} short by {order_readiness_quantity - done}")
     final = _final_result(session, po_id)
     if final != "accept":
         blockers.append(f"final inspection {final}")
     ready = not blockers
-    days = business_days_between(as_of, ship)
+    order_readiness_days = business_days_between(as_of, ship)
     if ready:
-        verdict = "ready"
+        order_readiness_verdict = "ready"
     elif as_of > ship:
-        verdict = "overdue"
-    elif days <= 5:
-        verdict = "at_risk"
+        order_readiness_verdict = "overdue"
+    elif order_readiness_days <= 5:
+        order_readiness_verdict = "at_risk"
     else:
-        verdict = "on_track"
+        order_readiness_verdict = "on_track"
     return {
-        "purchase_order": po["code"],
-        "status": po["status"],
-        "quantity": quantity,
+        "purchase_order": order_readiness_order["code"],
+        "status": order_readiness_order["status"],
+        "quantity": order_readiness_quantity,
         "ship_date": ship.isoformat(),
         "as_of": as_of.isoformat(),
-        "business_days_to_ship": days,
+        "business_days_to_ship": order_readiness_days,
         "stages": stages,
         "final_inspection": final,
         "blockers": blockers,
-        "verdict": verdict,
+        "verdict": order_readiness_verdict,
     }
 
 
 def required_output(
     session: Session, po_id: int, *, as_of: date, efficiency_bp: int = 8000
-) -> dict[str, object]:
+) -> Payload:
     """Pieces per business day still needed versus demonstrated rate."""
-    po = get_record(session, entity("purchase-order"), po_id)
-    quantity = row_int(po, "quantity")
-    ship = v.parse_date(po["ship_date"], "ship_date")
+    required_output_order = get_record(session, entity("purchase-order"), po_id)
+    required_output_quantity = row_int(required_output_order, "quantity")
+    ship = v.parse_date(required_output_order["ship_date"], "ship_date")
     efficiency = Decimal(v.bp_range(efficiency_bp, "efficiency_bp")) / Decimal(10000)
     produced_row = session.fetchone(
         "SELECT COALESCE(SUM(produced), 0) AS produced,"
@@ -123,32 +124,32 @@ def required_output(
     )
     produced = row_int(produced_row, "produced") if produced_row else 0
     entry_days = row_int(produced_row, "days") if produced_row else 0
-    remaining = max(quantity - produced, 0)
+    remaining = max(required_output_quantity - produced, 0)
     days_left = max(business_days_between(as_of, ship), 0)
     required_per_day = -(-remaining // days_left) if days_left else remaining
     demonstrated = Decimal(produced) / Decimal(entry_days) if entry_days else Decimal(0)
     style = session.fetchone(
-        "SELECT smv_minutes FROM styles WHERE id = ?", (row_int(po, "style_id"),)
+        "SELECT smv_minutes FROM styles WHERE id = ?", (row_int(required_output_order, "style_id"),)
     )
     smv = row_decimal(style, "smv_minutes") if style else Decimal(0)
     lines = session.fetchall(
         "SELECT operators, shift_minutes FROM sewing_lines WHERE status = 'active'"
     )
     daily_minutes = sum(row_int(r, "operators") * row_int(r, "shift_minutes") for r in lines)
-    capacity = Decimal(daily_minutes) * efficiency / smv if smv > 0 else Decimal(0)
+    required_output_capacity = Decimal(daily_minutes) * efficiency / smv if smv > 0 else Decimal(0)
     if remaining == 0:
-        verdict = "complete"
+        required_output_verdict = "complete"
     elif days_left == 0:
-        verdict = "overdue"
+        required_output_verdict = "overdue"
     elif Decimal(required_per_day) <= demonstrated:
-        verdict = "feasible"
-    elif Decimal(required_per_day) <= capacity:
-        verdict = "tight"
+        required_output_verdict = "feasible"
+    elif Decimal(required_per_day) <= required_output_capacity:
+        required_output_verdict = "tight"
     else:
-        verdict = "infeasible"
+        required_output_verdict = "infeasible"
     return {
-        "purchase_order": po["code"],
-        "quantity": quantity,
+        "purchase_order": required_output_order["code"],
+        "quantity": required_output_quantity,
         "produced": produced,
         "remaining": remaining,
         "ship_date": ship.isoformat(),
@@ -156,16 +157,16 @@ def required_output(
         "business_days_left": days_left,
         "required_per_day": required_per_day,
         "demonstrated_per_day": str(v.quantize(demonstrated)),
-        "capacity_per_day": str(v.quantize(capacity)),
+        "capacity_per_day": str(v.quantize(required_output_capacity)),
         "efficiency_bp": int(efficiency * 10000),
-        "verdict": verdict,
+        "verdict": required_output_verdict,
     }
 
 
-def order_board(session: Session, *, as_of: date, limit: int = 50) -> dict[str, object]:
+def order_board(session: Session, *, as_of: date, limit: int = 50) -> Payload:
     """Every open order with stage percentages, soonest ship first."""
     cap = v.require_range(v.parse_int(limit, "limit"), "limit", 1, 500)
-    rows = session.fetchall(
+    order_rows = session.fetchall(
         "SELECT po.code, po.quantity, po.ship_date, po.status,"
         " COALESCE(cut.n, 0) AS cut, COALESCE(sewn.n, 0) AS sewn,"
         " COALESCE(packed.n, 0) AS packed, COALESCE(cartoned.n, 0) AS cartoned"
@@ -185,31 +186,37 @@ def order_board(session: Session, *, as_of: date, limit: int = 50) -> dict[str, 
         " ORDER BY po.ship_date, po.code LIMIT ?",
         (cap,),
     )
-    board: list[dict[str, object]] = []
+    board: list[Payload] = []
     overdue = 0
-    for row in rows:
-        quantity = row_int(row, "quantity")
+    for row in order_rows:
+        order_board_quantity = row_int(row, "quantity")
         ship = v.parse_date(row["ship_date"], "ship_date")
-        days = business_days_between(as_of, ship)
-        if days < 0:
+        order_board_days = business_days_between(as_of, ship)
+        if order_board_days < 0:
             overdue += 1
         board.append(
             {
                 "purchase_order": row["code"],
                 "status": row["status"],
-                "quantity": quantity,
+                "quantity": order_board_quantity,
                 "ship_date": ship.isoformat(),
-                "business_days_to_ship": days,
-                "cut_pct": v.percent_text(row_int(row, "cut"), quantity, zero="100.00"),
-                "sewn_pct": v.percent_text(row_int(row, "sewn"), quantity, zero="100.00"),
-                "packed_pct": v.percent_text(row_int(row, "packed"), quantity, zero="100.00"),
-                "cartoned_pct": v.percent_text(row_int(row, "cartoned"), quantity, zero="100.00"),
+                "business_days_to_ship": order_board_days,
+                "cut_pct": v.percent_text(row_int(row, "cut"), order_board_quantity, zero="100.00"),
+                "sewn_pct": v.percent_text(
+                    row_int(row, "sewn"), order_board_quantity, zero="100.00"
+                ),
+                "packed_pct": v.percent_text(
+                    row_int(row, "packed"), order_board_quantity, zero="100.00"
+                ),
+                "cartoned_pct": v.percent_text(
+                    row_int(row, "cartoned"), order_board_quantity, zero="100.00"
+                ),
             }
         )
-    return {
-        "as_of": as_of.isoformat(),
-        "open_orders": len(board),
-        "overdue_orders": overdue,
-        "rows": board,
-        "verdict": "overdue_orders" if overdue else "on_schedule",
-    }
+    return dated_payload(
+        as_of,
+        open_orders=len(board),
+        overdue_orders=overdue,
+        rows=board,
+        verdict="overdue_orders" if overdue else "on_schedule",
+    )

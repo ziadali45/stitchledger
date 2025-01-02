@@ -15,17 +15,21 @@ C = grouped("finance")
 def freight_per_garment(values: Values) -> dict[str, object]:
     """Container freight spread over packed pieces, with fill check."""
     container = Decimal(i(values, "container_cost_cents"))
-    pieces = i(values, "pieces")
-    capacity = i(values, "capacity_pieces")
-    if pieces <= 0 or capacity <= 0 or pieces > capacity:
+    freight_per_pieces = i(values, "pieces")
+    freight_per_capacity = i(values, "capacity_pieces")
+    if (
+        freight_per_pieces <= 0
+        or freight_per_capacity <= 0
+        or freight_per_pieces > freight_per_capacity
+    ):
         raise unusable("out_of_range", "pieces must be positive and within container capacity")
-    per_piece = container / pieces
-    full = container / capacity
+    per_piece = container / freight_per_pieces
+    full = container / freight_per_capacity
     return {
         "freight_per_garment_cents": v.quantize(per_piece, "0.01"),
         "at_full_load_cents": v.quantize(full, "0.01"),
-        "fill_pct": pct(Decimal(pieces), Decimal(capacity)),
-        "wasted_freight_cents": ceil(container - full * pieces),
+        "fill_pct": pct(Decimal(freight_per_pieces), Decimal(freight_per_capacity)),
+        "wasted_freight_cents": ceil(container - full * freight_per_pieces),
     }
 
 
@@ -38,14 +42,14 @@ def factoring_cost(values: Values) -> dict[str, object]:
     buyer pays (360-day year). Net received now is what planning can
     spend; total cost is what the acceleration actually costs.
     """
-    amount = Decimal(positive_int(values, "invoice_cents"))
+    factoring_cost_amount = Decimal(positive_int(values, "invoice_cents"))
     advance_bp = Decimal(i(values, "advance_bp"))
     fee_bp = Decimal(i(values, "fee_bp"))
     rate_bp = Decimal(i(values, "annual_rate_bp"))
-    days = i(values, "days")
-    advance = amount * advance_bp / 10_000
-    fee = amount * fee_bp / 10_000
-    interest = advance * rate_bp / 10_000 * Decimal(days) / 360
+    factoring_cost_days = i(values, "days")
+    advance = factoring_cost_amount * advance_bp / 10_000
+    fee = factoring_cost_amount * fee_bp / 10_000
+    interest = advance * rate_bp / 10_000 * Decimal(factoring_cost_days) / 360
     total_cost = fee + interest
     return {
         "advance_cents": ceil(advance),
@@ -53,8 +57,8 @@ def factoring_cost(values: Values) -> dict[str, object]:
         "interest_cents": ceil(interest),
         "total_cost_cents": ceil(total_cost),
         "net_received_now_cents": ceil(advance - fee),
-        "reserve_released_later_cents": ceil(amount - advance - interest),
-        "cost_pct_of_invoice": pct(total_cost, amount),
+        "reserve_released_later_cents": ceil(factoring_cost_amount - advance - interest),
+        "cost_pct_of_invoice": pct(total_cost, factoring_cost_amount),
     }
 
 
@@ -68,14 +72,14 @@ def duty_drawback(values: Values) -> dict[str, object]:
     """
     duty_paid = Decimal(i(values, "duty_paid_cents"))
     drawback_bp = Decimal(i(values, "drawback_bp"))
-    pieces = positive_int(values, "pieces")
+    duty_drawback_pieces = positive_int(values, "pieces")
     refund = duty_paid * drawback_bp / 10_000
     retained = duty_paid - refund
     return {
         "refund_cents": ceil(refund),
         "retained_duty_cents": ceil(retained),
-        "refund_per_garment_cents": v.quantize(refund / pieces, "0.01"),
-        "retained_per_garment_cents": v.quantize(retained / pieces, "0.01"),
+        "refund_per_garment_cents": v.quantize(refund / duty_drawback_pieces, "0.01"),
+        "retained_per_garment_cents": v.quantize(retained / duty_drawback_pieces, "0.01"),
     }
 
 
@@ -112,14 +116,14 @@ def price_escalation(values: Values) -> dict[str, object]:
 @C("amount_cents:m days:i annual_rate_bp:bp fee_cents:m=0")
 def lc_discount(values: Values) -> dict[str, object]:
     """Proceeds from discounting a letter-of-credit amount early."""
-    amount = Decimal(positive_int(values, "amount_cents"))
-    days = Decimal(positive_int(values, "days"))
-    rate = bp_frac(values, "annual_rate_bp")
+    lc_discount_amount = Decimal(positive_int(values, "amount_cents"))
+    lc_discount_days = Decimal(positive_int(values, "days"))
+    lc_discount_rate = bp_frac(values, "annual_rate_bp")
     fee = Decimal(i(values, "fee_cents"))
-    if rate < 0 or fee < 0:
+    if lc_discount_rate < 0 or fee < 0:
         raise unusable("out_of_range", "rate and fee cannot be negative")
-    discount = amount * rate * days / 365
-    proceeds = amount - discount - fee
+    discount = lc_discount_amount * lc_discount_rate * lc_discount_days / 365
+    proceeds = lc_discount_amount - discount - fee
     if proceeds <= 0:
         raise unusable(
             "out_of_range", "discount and fee consume the LC amount", field="amount_cents"
@@ -128,7 +132,7 @@ def lc_discount(values: Values) -> dict[str, object]:
         "discount_cents": int(v.quantize(discount, "1")),
         "fee_cents": int(fee),
         "proceeds_cents": int(v.quantize(proceeds, "1")),
-        "effective_cost_pct": pct(discount + fee, amount),
+        "effective_cost_pct": pct(discount + fee, lc_discount_amount),
     }
 
 
@@ -138,7 +142,7 @@ def lc_discount(values: Values) -> dict[str, object]:
 )
 def freight_break_even(values: Values) -> dict[str, object]:
     """Air freight premium against late-delivery penalty exposure."""
-    pieces = Decimal(positive_int(values, "pieces"))
+    freight_break_pieces = Decimal(positive_int(values, "pieces"))
     air = Decimal(i(values, "air_cents_per_garment"))
     sea = Decimal(i(values, "sea_cents_per_garment"))
     delay_days = Decimal(i(values, "delay_days"))
@@ -146,7 +150,7 @@ def freight_break_even(values: Values) -> dict[str, object]:
     order_value = Decimal(positive_int(values, "order_value_cents"))
     if min(air, sea, delay_days, penalty_bp) < 0:
         raise unusable("out_of_range", "freight, delay and penalty cannot be negative")
-    premium = (air - sea) * pieces
+    premium = (air - sea) * freight_break_pieces
     penalty = order_value * penalty_bp * delay_days / 7
     return {
         "air_premium_cents": int(v.quantize(premium, "1")),

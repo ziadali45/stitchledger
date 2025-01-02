@@ -24,23 +24,25 @@ def peak_demand_charge(values: Values) -> dict[str, object]:
     Load factor (average over peak) shows how spiky the factory is;
     the demand share of the bill is what load shifting can attack.
     """
-    peak = positive(values, "peak_kw")
-    average = d(values, "average_kw")
-    if average > peak:
+    peak_demand_peak = positive(values, "peak_kw")
+    peak_demand_average = d(values, "average_kw")
+    if peak_demand_average > peak_demand_peak:
         raise unusable("bad_load", "average_kw cannot exceed peak_kw")
     demand_rate = i(values, "demand_rate_cents_per_kw")
     energy_kwh = i(values, "energy_kwh")
     energy_rate = i(values, "energy_rate_cents_per_kwh")
-    demand_charge = peak * demand_rate
+    demand_charge = peak_demand_peak * demand_rate
     energy_charge = Decimal(energy_kwh * energy_rate)
-    total = demand_charge + energy_charge
+    peak_demand_total = demand_charge + energy_charge
     return {
-        "load_factor_pct": pct(average, peak),
+        "load_factor_pct": pct(peak_demand_average, peak_demand_peak),
         "demand_charge_cents": v.quantize(demand_charge, "1"),
         "energy_charge_cents": v.quantize(energy_charge, "1"),
-        "total_cents": v.quantize(total, "1"),
-        "demand_share_pct": pct(demand_charge, total) if total else "0.00",
-        "verdict": "spiky_load" if average / peak < Decimal("0.5") else "flat_load",
+        "total_cents": v.quantize(peak_demand_total, "1"),
+        "demand_share_pct": pct(demand_charge, peak_demand_total) if peak_demand_total else "0.00",
+        "verdict": "spiky_load"
+        if peak_demand_average / peak_demand_peak < Decimal("0.5")
+        else "flat_load",
     }
 
 
@@ -83,13 +85,13 @@ def air_leak_cost(values: Values) -> dict[str, object]:
     what makes a hiss worth a fitter's visit.
     """
     leak = positive(values, "leak_litres_per_second")
-    hours = i(values, "hours_per_day")
-    if not 0 < hours <= 24:
+    air_leak_hours = i(values, "hours_per_day")
+    if not 0 < air_leak_hours <= 24:
         raise unusable("out_of_range", "hours_per_day must be between 1 and 24")
     cost_rate = i(values, "cost_cents_per_kwh")
     kw_per_unit = d(values, "kw_per_litre_second")
     power_kw = leak * kw_per_unit
-    daily_kwh = power_kw * hours
+    daily_kwh = power_kw * air_leak_hours
     annual_kwh = daily_kwh * 365
     return {
         "compressor_kw": v.quantize(power_kw),
@@ -106,9 +108,9 @@ def steam_trap_loss(values: Values) -> dict[str, object]:
     leak = i(values, "leak_kg_per_hour")
     if leak <= 0:
         raise unusable("out_of_range", "leak_kg_per_hour must be positive")
-    hours = i(values, "hours_per_year")
+    steam_trap_hours = i(values, "hours_per_year")
     cost_per_tonne = i(values, "steam_cost_cents_per_tonne")
-    tonnes = Decimal(leak * hours) / 1000
+    tonnes = Decimal(leak * steam_trap_hours) / 1000
     return {
         "steam_loss_tonnes": v.quantize(tonnes),
         "annual_cost_cents": v.quantize(tonnes * cost_per_tonne, "1"),
@@ -123,15 +125,15 @@ def water_reuse_ratio(values: Values) -> dict[str, object]:
     fresh = i(values, "fresh_litres")
     reused = i(values, "reused_litres")
     garment_kg = positive(values, "garment_kg")
-    total = fresh + reused
-    if total <= 0:
+    water_reuse_total = fresh + reused
+    if water_reuse_total <= 0:
         raise unusable("out_of_range", "total water must be positive")
     return {
-        "total_litres": total,
-        "reuse_share_pct": pct(Decimal(reused), Decimal(total)),
+        "total_litres": water_reuse_total,
+        "reuse_share_pct": pct(Decimal(reused), Decimal(water_reuse_total)),
         "fresh_litres_per_kg": v.quantize(Decimal(fresh) / garment_kg),
-        "total_litres_per_kg": v.quantize(Decimal(total) / garment_kg),
-        "verdict": "strong_reuse" if reused * 2 >= total else "reuse_headroom",
+        "total_litres_per_kg": v.quantize(Decimal(water_reuse_total) / garment_kg),
+        "verdict": "strong_reuse" if reused * 2 >= water_reuse_total else "reuse_headroom",
     }
 
 

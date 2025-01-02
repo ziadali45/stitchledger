@@ -6,7 +6,8 @@ amount) so generic create/update/transition cannot write them."""
 
 from __future__ import annotations
 
-from stitchledger.spec_types import Entity, entities
+from stitchledger.spec_parse import entities
+from stitchledger.spec_types import Entity
 
 # Finishing process order, shared with the finishing domain rules.
 PROCESSES = ("wash", "iron", "press", "fold", "tag", "pack")

@@ -121,14 +121,14 @@ def certification_coverage(values: Values) -> dict[str, object]:
     number of operators to certify before the audit, not a percentage
     to argue about.
     """
-    operators = positive_int(values, "operators")
+    certification_coverage_operators = positive_int(values, "operators")
     certified = i(values, "certified_current")
     required_bp = bp_frac(values, "required_bp")
-    if not 0 <= certified <= operators:
+    if not 0 <= certified <= certification_coverage_operators:
         raise unusable("out_of_range", "certified cannot exceed operators")
-    required = ceil(Decimal(operators) * required_bp)
+    required = ceil(Decimal(certification_coverage_operators) * required_bp)
     return {
-        "coverage_pct": pct(Decimal(certified), Decimal(operators)),
+        "coverage_pct": pct(Decimal(certified), Decimal(certification_coverage_operators)),
         "required_certified": required,
         "shortfall": max(required - certified, 0),
         "verdict": "covered" if certified >= required else "certify_more",
@@ -144,9 +144,9 @@ def inspection_throughput(values: Values) -> dict[str, object]:
     how lots ship unexamined.
     """
     sample = positive_int(values, "sample_size")
-    rate = positive(values, "pieces_per_hour")
+    inspection_throughput_rate = positive(values, "pieces_per_hour")
     window_hours = positive(values, "window_hours")
-    inspector_hours = Decimal(sample) / rate
+    inspector_hours = Decimal(sample) / inspection_throughput_rate
     inspectors = ceil(inspector_hours / window_hours)
     return {
         "inspector_hours": v.quantize(inspector_hours, "0.01"),

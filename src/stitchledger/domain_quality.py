@@ -8,11 +8,12 @@ from stitchledger import validate as v
 from stitchledger.calc_quality import aql_plan
 from stitchledger.errors import refused
 from stitchledger.records import create_record, get_record
+from stitchledger.render import Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
 
-def open_inspection(session: Session, raw: dict[str, object], *, actor: str) -> dict[str, object]:
+def open_inspection(session: Session, raw: dict[str, object], *, actor: str) -> Payload:
     """Open an inspection with sample/accept numbers from the AQL plan.
 
     Caller-supplied sample sizes are overridden by the declared plan so an
@@ -43,7 +44,7 @@ def record_result(
     inspector: str,
     inspected_date: object,
     actor: str,
-) -> dict[str, object]:
+) -> Payload:
     """Close an inspection: accept at or below Ac, reject at or above Re."""
     defects = v.nonnegative_int(defects_found, "defects_found")
     day = v.parse_date(inspected_date, "inspected_date").isoformat()
@@ -75,18 +76,26 @@ def record_result(
         return closed
 
 
-def shipment_release_check(session: Session, po_id: int) -> dict[str, object]:
+def shipment_release_check(session: Session, po_id: int) -> Payload:
     """A PO may ship only with a closed, accepted final/pre-shipment audit."""
-    rows = session.fetchall(
+    shipment_release_check_rows = session.fetchall(
         "SELECT code, kind, result, status FROM inspections"
         " WHERE po_id = ? AND kind IN ('final', 'pre_shipment') ORDER BY id",
         (po_id,),
     )
-    accepted = [r for r in rows if r["status"] == "closed" and r["result"] == "accept"]
-    rejected = [r for r in rows if r["status"] == "closed" and r["result"] == "reject"]
+    accepted = [
+        r
+        for r in shipment_release_check_rows
+        if r["status"] == "closed" and r["result"] == "accept"
+    ]
+    rejected = [
+        r
+        for r in shipment_release_check_rows
+        if r["status"] == "closed" and r["result"] == "reject"
+    ]
     # The latest closed audit decides: a re-inspection pass after a reject
     # releases the lot, a later reject blocks it again.
-    closed = [r for r in rows if r["status"] == "closed"]
+    closed = [r for r in shipment_release_check_rows if r["status"] == "closed"]
     latest = closed[-1] if closed else None
     releasable = bool(latest and latest["result"] == "accept")
     return {
@@ -99,7 +108,7 @@ def shipment_release_check(session: Session, po_id: int) -> dict[str, object]:
     }
 
 
-def require_releasable(session: Session, po_id: int) -> dict[str, object]:
+def require_releasable(session: Session, po_id: int) -> Payload:
     check = shipment_release_check(session, po_id)
     if not check["releasable"]:
         raise refused(
@@ -110,9 +119,9 @@ def require_releasable(session: Session, po_id: int) -> dict[str, object]:
     return check
 
 
-def defect_pareto(session: Session, po_id: int | None = None) -> dict[str, object]:
+def defect_pareto(session: Session, po_id: int | None = None) -> Payload:
     """Defect counts by code with cumulative share, set-based."""
-    rows = session.fetchall(
+    defect_pareto_rows = session.fetchall(
         "SELECT d.defect_code AS defect_code, d.category AS category,"
         " SUM(d.count) AS total FROM defect_records d"
         " JOIN inspections i ON i.id = d.inspection_id"
@@ -120,10 +129,10 @@ def defect_pareto(session: Session, po_id: int | None = None) -> dict[str, objec
         " GROUP BY d.defect_code, d.category ORDER BY total DESC, d.defect_code",
         (po_id, po_id),
     )
-    grand = sum(row_int(r, "total") for r in rows)
+    grand = sum(row_int(r, "total") for r in defect_pareto_rows)
     cumulative = 0
     out = []
-    for row in rows:
+    for row in defect_pareto_rows:
         cumulative += row_int(row, "total")
         out.append(
             {

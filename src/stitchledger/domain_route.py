@@ -15,6 +15,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.records import get_record
+from stitchledger.render import Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
@@ -31,14 +32,14 @@ ROUTES: dict[str, tuple[str, ...]] = {
 
 
 def _process_totals(session: Session, po_id: int) -> dict[str, dict[str, int]]:
-    rows = session.fetchall(
+    _process_totals_rows = session.fetchall(
         "SELECT process, status, COALESCE(SUM(quantity), 0) AS quantity,"
         " COALESCE(SUM(defects), 0) AS defects FROM finishing_entries"
         " WHERE po_id = ? GROUP BY process, status",
         (po_id,),
     )
     totals: dict[str, dict[str, int]] = {}
-    for row in rows:
+    for row in _process_totals_rows:
         process = totals.setdefault(
             str(row["process"]), {"done": 0, "open": 0, "rework": 0, "defects": 0}
         )
@@ -49,18 +50,19 @@ def _process_totals(session: Session, po_id: int) -> dict[str, dict[str, int]]:
     return totals
 
 
-def finishing_route(session: Session, po_id: int) -> dict[str, object]:
+def finishing_route(session: Session, po_id: int) -> Payload:
     """Route conformance: done quantities must not rise along the route."""
-    po = get_record(session, entity("purchase-order"), po_id)
+    finishing_route_order = get_record(session, entity("purchase-order"), po_id)
     style = session.fetchone(
-        "SELECT code, category FROM styles WHERE id = ?", (row_int(po, "style_id"),)
+        "SELECT code, category FROM styles WHERE id = ?",
+        (row_int(finishing_route_order, "style_id"),),
     )
     category = str(style["category"]) if style else ""
     route = ROUTES.get(category, ("wash", "iron", "fold", "tag", "pack"))
-    quantity = row_int(po, "quantity")
+    finishing_route_quantity = row_int(finishing_route_order, "quantity")
     totals = _process_totals(session, po_id)
-    steps: list[dict[str, object]] = []
-    violations: list[dict[str, object]] = []
+    steps: list[Payload] = []
+    violations: list[Payload] = []
     previous_process = ""
     previous_done: int | None = None
     for process in route:
@@ -72,8 +74,8 @@ def finishing_route(session: Session, po_id: int) -> dict[str, object]:
                 "open": totals.get(process, {}).get("open", 0),
                 "rework": totals.get(process, {}).get("rework", 0),
                 "defects": totals.get(process, {}).get("defects", 0),
-                "complete_pct": v.percent_text(done, quantity),
-                "complete": done >= quantity,
+                "complete_pct": v.percent_text(done, finishing_route_quantity),
+                "complete": done >= finishing_route_quantity,
             }
         )
         if previous_done is not None and done > previous_done:
@@ -92,54 +94,64 @@ def finishing_route(session: Session, po_id: int) -> dict[str, object]:
     started = any(step["done"] or step["open"] or step["rework"] for step in steps)
     complete = all(bool(step["complete"]) for step in steps)
     if violations:
-        verdict = "out_of_sequence"
+        finishing_route_verdict = "out_of_sequence"
     elif complete:
-        verdict = "route_complete"
+        finishing_route_verdict = "route_complete"
     elif started:
-        verdict = "in_progress"
+        finishing_route_verdict = "in_progress"
     else:
-        verdict = "not_started"
+        finishing_route_verdict = "not_started"
     return {
-        "purchase_order": po["code"],
+        "purchase_order": finishing_route_order["code"],
         "style": style["code"] if style else "",
         "category": category,
         "route": list(route),
-        "quantity": quantity,
+        "quantity": finishing_route_quantity,
         "steps": steps,
         "violations": violations,
         "off_route_processes": off_route,
-        "verdict": verdict,
+        "verdict": finishing_route_verdict,
     }
 
 
-def finishing_rework(session: Session, po_id: int) -> dict[str, object]:
+def finishing_rework(session: Session, po_id: int) -> Payload:
     """Share of finishing work looping back, per process and overall."""
-    po = get_record(session, entity("purchase-order"), po_id)
+    finishing_rework_order = get_record(session, entity("purchase-order"), po_id)
     totals = _process_totals(session, po_id)
-    rows: list[dict[str, object]] = []
+    finishing_rework_rows: list[Payload] = []
     total_work = total_rework = total_defects = 0
     for process in sorted(totals):
-        entry = totals[process]
-        work = entry["done"] + entry["open"] + entry["rework"]
+        finishing_rework_entry = totals[process]
+        work = (
+            finishing_rework_entry["done"]
+            + finishing_rework_entry["open"]
+            + finishing_rework_entry["rework"]
+        )
         total_work += work
-        total_rework += entry["rework"]
-        total_defects += entry["defects"]
-        rows.append(
+        total_rework += finishing_rework_entry["rework"]
+        total_defects += finishing_rework_entry["defects"]
+        finishing_rework_rows.append(
             {
                 "process": process,
                 "work_pieces": work,
-                "rework_pieces": entry["rework"],
-                "rework_rate_pct": v.percent_text(entry["rework"], work),
-                "defects": entry["defects"],
+                "rework_pieces": finishing_rework_entry["rework"],
+                "rework_rate_pct": v.percent_text(finishing_rework_entry["rework"], work),
+                "defects": finishing_rework_entry["defects"],
             }
         )
-    rate = Decimal(total_rework * 100) / Decimal(total_work) if total_work else Decimal(0)
+    finishing_rework_rate = (
+        Decimal(total_rework * 100) / Decimal(total_work) if total_work else Decimal(0)
+    )
     return {
-        "purchase_order": po["code"],
+        "purchase_order": finishing_rework_order["code"],
         "work_pieces": total_work,
         "rework_pieces": total_rework,
         "rework_rate_pct": v.percent_text(total_rework, total_work),
         "defects": total_defects,
-        "by_process": rows,
-        "verdict": "high_rework" if rate > 5 else "normal" if total_work else "no_finishing",
+        "by_process": finishing_rework_rows,
+        "verdict": "high_rework"
+        if finishing_rework_rate > 5
+        else "normal"
+        if total_work
+        else "no_finishing",
     }

@@ -26,15 +26,15 @@ def forfaiting_cost(values: Values) -> dict[str, object]:
     which is the number comparable with borrowing.
     """
     receivable = positive_int(values, "receivable_cents")
-    rate = bp_frac(values, "discount_bp")
-    days = positive_int(values, "days_to_maturity")
+    forfaiting_cost_rate = bp_frac(values, "discount_bp")
+    forfaiting_cost_days = positive_int(values, "days_to_maturity")
     fees = i(values, "fees_cents")
-    discount = Decimal(receivable) * rate * days / 360
+    discount = Decimal(receivable) * forfaiting_cost_rate * forfaiting_cost_days / 360
     total_cost = discount + fees
     if total_cost >= receivable:
         raise unusable("discount_exceeds_receivable", "discount and fees consume the receivable")
     proceeds = Decimal(receivable) - total_cost
-    effective = total_cost / proceeds * Decimal(360) / days * 100
+    effective = total_cost / proceeds * Decimal(360) / forfaiting_cost_days * 100
     return {
         "discount_cents": v.quantize(discount, "1"),
         "fees_cents": fees,
@@ -49,10 +49,10 @@ def forfaiting_cost(values: Values) -> dict[str, object]:
 def packing_credit_interest(values: Values) -> dict[str, object]:
     """Packing-credit interest and advance cover against order value."""
     loan = positive_int(values, "loan_cents")
-    rate = bp_frac(values, "annual_bp")
-    days = positive_int(values, "days")
+    packing_credit_rate = bp_frac(values, "annual_bp")
+    packing_credit_days = positive_int(values, "days")
     order_value = positive_int(values, "order_value_cents")
-    interest = Decimal(loan) * rate * days / 365
+    interest = Decimal(loan) * packing_credit_rate * packing_credit_days / 365
     return {
         "interest_cents": v.quantize(interest, "1"),
         "advance_cover_pct": pct(Decimal(loan), Decimal(order_value)),
@@ -73,20 +73,20 @@ def document_discrepancy_cost(values: Values) -> dict[str, object]:
     through the delay and storing the goods while paper is corrected
     is where a discrepancy actually bites.
     """
-    value = positive_int(values, "shipment_value_cents")
+    document_discrepancy_value = positive_int(values, "shipment_value_cents")
     fee = i(values, "discrepancy_fee_cents")
     delay = i(values, "delay_days")
-    rate = bp_frac(values, "annual_bp")
+    document_discrepancy_rate = bp_frac(values, "annual_bp")
     storage_per_day = i(values, "storage_cents_per_day")
-    financing = Decimal(value) * rate * delay / 365
+    financing = Decimal(document_discrepancy_value) * document_discrepancy_rate * delay / 365
     storage = delay * storage_per_day
-    total = Decimal(fee) + financing + storage
-    total_pct = pct(total, Decimal(value))
+    document_discrepancy_total = Decimal(fee) + financing + storage
+    total_pct = pct(document_discrepancy_total, Decimal(document_discrepancy_value))
     return {
         "discrepancy_fee_cents": fee,
         "financing_cost_cents": v.quantize(financing, "1"),
         "storage_cost_cents": storage,
-        "total_cost_cents": v.quantize(total, "1"),
+        "total_cost_cents": v.quantize(document_discrepancy_total, "1"),
         "total_pct_of_shipment": total_pct,
         "verdict": "discrepancy_costly" if total_pct > 1 else "discrepancy_absorbed",
     }
@@ -141,18 +141,18 @@ def certificate_renewal_plan(values: Values) -> dict[str, object]:
     cycle_cost = fee + prep_days * staff_cost
     annualised = Decimal(cycle_cost) * 12 / validity
     if months_left <= 3:
-        verdict = "renewal_urgent"
+        certificate_renewal_verdict = "renewal_urgent"
     elif months_left <= 6:
-        verdict = "plan_renewal"
+        certificate_renewal_verdict = "plan_renewal"
     else:
-        verdict = "certificate_current"
+        certificate_renewal_verdict = "certificate_current"
     return {
         "cycle_cost_cents": cycle_cost,
         "annualised_cost_cents": v.quantize(annualised, "1"),
         "monthly_accrual_cents": v.quantize(Decimal(cycle_cost) / validity, "1"),
         "cost_cents_per_order": v.quantize(annualised / orders, "1"),
         "months_until_expiry": months_left,
-        "verdict": verdict,
+        "verdict": certificate_renewal_verdict,
     }
 
 
@@ -177,21 +177,21 @@ def freight_rate_lock(values: Values) -> dict[str, object]:
     expected_cost = cbm * expected_rate
     lock_cost = cbm * locked + fee
     saving = expected_cost - lock_cost
-    margin = expected_rate - locked
-    breakeven = Decimal(fee) / margin if margin > 0 else None
+    freight_rate_margin = expected_rate - locked
+    breakeven = Decimal(fee) / freight_rate_margin if freight_rate_margin > 0 else None
     if saving > 0:
-        verdict = "lock_pays"
+        freight_rate_verdict = "lock_pays"
     elif saving < 0:
-        verdict = "stay_spot"
+        freight_rate_verdict = "stay_spot"
     else:
-        verdict = "break_even"
+        freight_rate_verdict = "break_even"
     return {
         "expected_spot_rate_cents_per_cbm": v.quantize(expected_rate),
         "expected_spot_cost_cents": v.quantize(expected_cost, "1"),
         "lock_cost_cents": v.quantize(lock_cost, "1"),
         "saving_cents": v.quantize(saving, "1"),
         "breakeven_cbm": v.quantize(breakeven) if breakeven is not None else None,
-        "verdict": verdict,
+        "verdict": freight_rate_verdict,
     }
 
 

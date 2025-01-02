@@ -6,8 +6,12 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.calc_cutting import CUTTING_CALCS
+from stitchledger.calc_material_models import MATERIAL_MODEL_CALCS
+from stitchledger.calc_operations_models import OPERATIONS_MODEL_CALCS
 from stitchledger.calc_people import PEOPLE_CALCS
+from stitchledger.calc_people_models import PEOPLE_MODEL_CALCS
 from stitchledger.calc_reliability import RELIABILITY_CALCS
+from stitchledger.calc_sustainability_models import SUSTAINABILITY_MODEL_CALCS
 from stitchledger.engine import (
     Calc,
     Values,
@@ -40,15 +44,15 @@ def smv_from_observed(values: Values) -> dict[str, object]:
 @C("operators:i shift_minutes smv_minutes efficiency_bp:bp")
 def line_capacity(values: Values) -> dict[str, object]:
     """Pieces per shift a line can sew at a target efficiency."""
-    operators = positive_int(values, "operators")
+    line_capacity_operators = positive_int(values, "operators")
     minutes = positive(values, "shift_minutes")
     smv = positive(values, "smv_minutes")
     efficiency = bp_frac(values, "efficiency_bp")
-    capacity = Decimal(operators) * minutes * efficiency / smv
+    line_capacity_value = Decimal(line_capacity_operators) * minutes * efficiency / smv
     return {
-        "capacity_pieces": floor(capacity),
-        "exact_pieces": v.quantize(capacity),
-        "earned_minutes": v.quantize(Decimal(operators) * minutes * efficiency),
+        "capacity_pieces": floor(line_capacity_value),
+        "exact_pieces": v.quantize(line_capacity_value),
+        "earned_minutes": v.quantize(Decimal(line_capacity_operators) * minutes * efficiency),
     }
 
 
@@ -77,8 +81,8 @@ def operators_required(values: Values) -> dict[str, object]:
 def pitch_time(values: Values) -> dict[str, object]:
     """Seconds between finished pieces when the line is balanced."""
     smv = positive(values, "smv_minutes")
-    operators = positive_int(values, "operators")
-    pitch = smv * 60 / operators
+    pitch_time_operators = positive_int(values, "operators")
+    pitch = smv * 60 / pitch_time_operators
     return {"pitch_seconds": v.quantize(pitch), "pieces_per_hour": v.quantize(3600 / pitch)}
 
 
@@ -158,12 +162,12 @@ def four_point(values: Values) -> dict[str, object]:
     points = Decimal(i(values, "points"))
     length_yd = positive(values, "length_yards")
     width_in = positive(values, "width_inches")
-    score = points * 3600 / (length_yd * width_in)
-    limit = d(values, "limit_points")
+    four_point_score = points * 3600 / (length_yd * width_in)
+    four_point_limit = d(values, "limit_points")
     return {
-        "points_per_100_sq_yd": v.quantize(score),
-        "verdict": "accept" if score <= limit else "reject",
-        "limit_points": limit,
+        "points_per_100_sq_yd": v.quantize(four_point_score),
+        "verdict": "accept" if four_point_score <= four_point_limit else "reject",
+        "limit_points": four_point_limit,
     }
 
 
@@ -204,20 +208,20 @@ def incentive_tier(values: Values) -> dict[str, object]:
     The premium applies only to pieces above the threshold count, so
     crossing the tier never reprices work already done.
     """
-    pieces = positive_int(values, "pieces")
+    incentive_tier_pieces = positive_int(values, "pieces")
     threshold = i(values, "threshold_pieces")
     base = Decimal(positive_int(values, "base_rate_cents"))
     premium = Decimal(positive_int(values, "premium_rate_cents"))
     if threshold < 0:
         raise unusable("out_of_range", "threshold cannot be negative")
-    base_pieces = min(pieces, threshold)
-    premium_pieces = pieces - base_pieces
-    total = base * base_pieces + premium * premium_pieces
+    base_pieces = min(incentive_tier_pieces, threshold)
+    premium_pieces = incentive_tier_pieces - base_pieces
+    incentive_tier_total = base * base_pieces + premium * premium_pieces
     return {
         "base_pieces": base_pieces,
         "premium_pieces": premium_pieces,
-        "total_cents": ceil(total),
-        "average_rate_cents": v.quantize(total / pieces, "0.01"),
+        "total_cents": ceil(incentive_tier_total),
+        "average_rate_cents": v.quantize(incentive_tier_total / incentive_tier_pieces, "0.01"),
         "verdict": "premium_reached" if premium_pieces else "base_only",
     }
 
@@ -253,15 +257,15 @@ def dhu_gate(values: Values) -> dict[str, object]:
     """
     produced = positive_int(values, "produced")
     defects = i(values, "defects")
-    limit = d(values, "dhu_limit")
-    if defects < 0 or limit < 0:
+    dhu_gate_limit = d(values, "dhu_limit")
+    if defects < 0 or dhu_gate_limit < 0:
         raise unusable("out_of_range", "defects and limit cannot be negative")
     dhu = Decimal(defects) * 100 / produced
     return {
         "dhu": v.quantize(dhu, "0.01"),
         "defect_rate_pct": pct(Decimal(defects), Decimal(produced)),
-        "headroom_defects": int(limit * produced / 100) - defects,
-        "verdict": "gate_passed" if dhu <= limit else "gate_failed",
+        "headroom_defects": int(dhu_gate_limit * produced / 100) - defects,
+        "verdict": "gate_passed" if dhu <= dhu_gate_limit else "gate_failed",
     }
 
 
@@ -275,16 +279,25 @@ def operator_share(values: Values) -> dict[str, object]:
     """
     produced = positive_int(values, "line_produced")
     own = i(values, "own_efficiency_bp")
-    total = positive_int(values, "total_efficiency_bp")
-    if own < 0 or own > total:
+    operator_share_total = positive_int(values, "total_efficiency_bp")
+    if own < 0 or own > operator_share_total:
         raise unusable("out_of_range", "own efficiency must be within total efficiency")
-    share = produced * own // total
+    operator_share_value = produced * own // operator_share_total
     return {
-        "share_pieces": share,
-        "share_pct": pct(Decimal(own), Decimal(total)),
-        "unallocated_pieces": produced - share,
+        "share_pieces": operator_share_value,
+        "share_pct": pct(Decimal(own), Decimal(operator_share_total)),
+        "unallocated_pieces": produced - operator_share_value,
         "verdict": "shared",
     }
 
 
-PRODUCTION_CALCS: tuple[Calc, ...] = C.calcs + CUTTING_CALCS + PEOPLE_CALCS + RELIABILITY_CALCS
+PRODUCTION_CALCS: tuple[Calc, ...] = (
+    C.calcs
+    + CUTTING_CALCS
+    + MATERIAL_MODEL_CALCS
+    + PEOPLE_CALCS
+    + PEOPLE_MODEL_CALCS
+    + RELIABILITY_CALCS
+    + OPERATIONS_MODEL_CALCS
+    + SUSTAINABILITY_MODEL_CALCS
+)

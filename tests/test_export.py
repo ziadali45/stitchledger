@@ -16,12 +16,12 @@ def read_csv(path: Path) -> list[dict[str, str]]:
 
 def test_report_export_exact_csv_and_mode(factory: Cli, tmp_path: Path) -> None:
     target = tmp_path / "orders.csv"
-    result = factory.ok(
+    report_export_result = factory.ok(
         "report export", name="orders-by-status", path=str(target), as_of="2026-03-20"
     )
-    assert result["report"] == "orders-by-status"
-    assert result["rows"] == 1
-    assert result["columns"] == ["status", "orders", "pieces", "value_cents"]
+    assert report_export_result["report"] == "orders-by-status"
+    assert report_export_result["rows"] == 1
+    assert report_export_result["columns"] == ["status", "orders", "pieces", "value_cents"]
     assert target.read_bytes() == (
         b"status,orders,pieces,value_cents\r\nconfirmed,1,1000,625000\r\n"
     )
@@ -32,21 +32,23 @@ def test_report_export_exact_csv_and_mode(factory: Cli, tmp_path: Path) -> None:
 
 
 def test_report_export_unknown_report_refused(factory: Cli, tmp_path: Path) -> None:
-    refused = factory.refused(
+    report_export_refused = factory.refused(
         "report export",
         name="no-such-report",
         path=str(tmp_path / "x.csv"),
         as_of="2026-03-20",
         expect=2,
     )
-    assert refused["error"] == "unknown_report"
+    assert report_export_refused["error"] == "unknown_report"
     assert not (tmp_path / "x.csv").exists()
 
 
 def test_audit_export_oldest_first_and_filtered(factory: Cli, tmp_path: Path) -> None:
     target = tmp_path / "audit.csv"
-    result = factory.ok("audit export", path=str(target), entity_filter="buyers", limit=50)
-    assert result["columns"] == [
+    audit_export_result = factory.ok(
+        "audit export", path=str(target), entity_filter="buyers", limit=50
+    )
+    assert audit_export_result["columns"] == [
         "id",
         "created_at",
         "actor",

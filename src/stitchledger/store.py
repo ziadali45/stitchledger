@@ -187,15 +187,15 @@ class Session:
     def fetchone(
         self, sql: str, params: Sequence[Value] | dict[str, Value] = ()
     ) -> dict[str, object] | None:
-        row = self.execute(sql, params).fetchone()
-        return dict(row) if row is not None else None
+        fetchone_row = self.execute(sql, params).fetchone()
+        return dict(fetchone_row) if fetchone_row is not None else None
 
     def scalar_int(
         self, sql: str, params: Sequence[Value] | dict[str, Value] = (), column: str = "n"
     ) -> int:
         """One integer aggregate (COUNT/SUM) without fetchone boilerplate."""
-        row = self.fetchone(sql, params)
-        return row_int(row, column) if row else 0
+        scalar_int_row = self.fetchone(sql, params)
+        return row_int(scalar_int_row, column) if scalar_int_row else 0
 
     def schema_version(self) -> int:
         return current_version(self._conn)
@@ -281,8 +281,8 @@ class Session:
             self.audit(actor, action, table, row_id, ",".join(sorted(values)))
 
     def get_setting(self, key: str, default: str = "") -> str:
-        row = self.fetchone("SELECT value FROM settings WHERE key = ?", (key,))
-        return str(row["value"]) if row else default
+        get_setting_row = self.fetchone("SELECT value FROM settings WHERE key = ?", (key,))
+        return str(get_setting_row["value"]) if get_setting_row else default
 
     def set_setting(self, key: str, value: str, *, actor: str = "") -> None:
         """Settings writes use the same audited path as every other write."""

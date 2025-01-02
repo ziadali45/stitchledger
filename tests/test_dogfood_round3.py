@@ -55,11 +55,11 @@ def test_round3_order_flow(factory: Cli) -> None:
     assert done["result"] == "pass"
 
     # Production, operators, incentive payout and attendance.
-    for code, grade, efficiency in (("OP-1", "A", 9000), ("OP-2", "B", 7000)):
+    for round3_order_code, grade, efficiency in (("OP-1", "A", 9000), ("OP-2", "B", 7000)):
         factory.create(
             "line-operator",
-            operator_code=code,
-            name=f"Operator {code}",
+            operator_code=round3_order_code,
+            name=f"Operator {round3_order_code}",
             skill_grade=grade,
             efficiency_bp=efficiency,
         )
@@ -105,8 +105,8 @@ def test_round3_order_flow(factory: Cli) -> None:
         downtime_minutes=30,
         cost="20.00",
     )
-    machines = factory.ok("machine board", as_of="2026-03-20")
-    assert machines["verdict"] == "covered"
+    round3_order_machines = factory.ok("machine board", as_of="2026-03-20")
+    assert round3_order_machines["verdict"] == "covered"
     factory.create("utility-meter", code="ELEC-1")
     factory.create("meter-reading", code="RD-1", value="10000")
     factory.create("meter-reading", code="RD-2", reading_date="2026-03-31", value="12100")

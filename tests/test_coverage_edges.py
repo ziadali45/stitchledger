@@ -25,14 +25,14 @@ from stitchledger.observability import get_logger, init_sentry
 
 
 def test_composition_label_problems_named(factory: Cli) -> None:
-    result = factory.refused(
+    composition_label_result = factory.refused(
         "style composition-label",
         key="ST-100",
         components="cotton:60,cotton:10,polyester:abc,elastane:0,:5",
         origin="EG",
     )
-    assert result["verdict"] == "fix_label"
-    problems = " ".join(result["problems"])
+    assert composition_label_result["verdict"] == "fix_label"
+    problems = " ".join(composition_label_result["problems"])
     assert "duplicate or blank fibre" in problems
     assert "share for polyester is not a number" in problems
     assert "share for elastane must be positive and at most 100" in problems
@@ -41,8 +41,10 @@ def test_composition_label_problems_named(factory: Cli) -> None:
 
 def test_verify_capa_requires_done_status(factory: Cli) -> None:
     finding_with_capa(factory)
-    refused = factory.refused("capa-action verify", key="CAPA-1", error="bad_transition")
-    assert refused["details"] == {"from": "open", "to": "verified"}
+    verify_capa_refused = factory.refused(
+        "capa-action verify", key="CAPA-1", error="bad_transition"
+    )
+    assert verify_capa_refused["details"] == {"from": "open", "to": "verified"}
 
 
 def test_line_balance_no_operations_and_unmanned(factory: Cli) -> None:
@@ -79,12 +81,12 @@ def test_shipment_documents_tracking_lc_and_final_gaps(factory: Cli) -> None:
 
 def test_buyer_concentration_no_open_orders(factory: Cli) -> None:
     factory.ok("purchase-order transition", key="PO-1", to="cancelled")
-    result = factory.ok("planning buyer-concentration")
-    assert result["verdict"] == "no_open_orders"
-    assert result["buyers"] == 0
-    assert result["open_value_cents"] == 0
-    assert result["top_buyer"] == ""
-    assert result["rows"] == []
+    buyer_concentration_result = factory.ok("planning buyer-concentration")
+    assert buyer_concentration_result["verdict"] == "no_open_orders"
+    assert buyer_concentration_result["buyers"] == 0
+    assert buyer_concentration_result["open_value_cents"] == 0
+    assert buyer_concentration_result["top_buyer"] == ""
+    assert buyer_concentration_result["rows"] == []
 
 
 def test_unpriced_remnant_and_committed_fabric(factory: Cli) -> None:
@@ -136,11 +138,11 @@ def test_shade_risk_continuity_and_ageing(factory: Cli) -> None:
     )
     inspect_roll_ok(factory, code="R-OLD", metres="2000")
     aged = factory.refused("fabric shade-risk", as_of="2026-03-20", required_m="100")
-    lots = {row["shade_lot"]: row for row in aged["rows"]}
-    assert lots["S1"]["flags"] == []
-    assert lots["S0"]["flags"] == ["aged"]
-    assert lots["S0"]["free_m"] == "2000.00"
-    assert lots["S0"]["age_days"] > 90
+    shade_risk_lots = {row["shade_lot"]: row for row in aged["rows"]}
+    assert shade_risk_lots["S1"]["flags"] == []
+    assert shade_risk_lots["S0"]["flags"] == ["aged"]
+    assert shade_risk_lots["S0"]["free_m"] == "2000.00"
+    assert shade_risk_lots["S0"]["age_days"] > 90
 
 
 def test_records_coerce_and_reference_edges(factory: Cli) -> None:

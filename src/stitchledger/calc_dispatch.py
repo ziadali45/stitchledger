@@ -31,15 +31,17 @@ C = grouped("planning")
 @C("days_left remaining_minutes daily_capacity_minutes")
 def critical_ratio(values: Values) -> dict[str, object]:
     """Business days left per working day of remaining work."""
-    capacity = positive(values, "daily_capacity_minutes")
+    critical_ratio_capacity = positive(values, "daily_capacity_minutes")
     remaining = positive(values, "remaining_minutes")
-    work_days = remaining / capacity
+    work_days = remaining / critical_ratio_capacity
     ratio = d(values, "days_left") / work_days
-    state = "expedite" if ratio < 1 else "tight" if ratio < Decimal("1.5") else "feasible"
+    critical_ratio_state = (
+        "expedite" if ratio < 1 else "tight" if ratio < Decimal("1.5") else "feasible"
+    )
     return {
         "work_days": v.quantize(work_days, "0.001"),
         "critical_ratio": v.quantize(ratio, "0.001"),
-        "state": state,
+        "state": critical_ratio_state,
     }
 
 
@@ -78,14 +80,15 @@ def heijunka_mix(values: Values) -> dict[str, object]:
     share_b = i(values, "style_b_share_bp")
     if share_a + share_b > 10000:
         raise unusable("share_over_100", "style shares exceed 10000 basis points in total")
-    pieces = positive_int(values, "daily_pieces")
+    heijunka_mix_pieces = positive_int(values, "daily_pieces")
     shift = positive(values, "shift_minutes")
     exact = [
-        Decimal(pieces * share) / 10000 for share in (share_a, share_b, 10000 - share_a - share_b)
+        Decimal(heijunka_mix_pieces * heijunka_mix_share) / 10000
+        for heijunka_mix_share in (share_a, share_b, 10000 - share_a - share_b)
     ]
     allocated = [int(part) for part in exact]
     for index in sorted(range(3), key=lambda k: exact[k] - allocated[k], reverse=True):
-        if sum(allocated) >= pieces:
+        if sum(allocated) >= heijunka_mix_pieces:
             break
         allocated[index] += 1
     a_pieces, b_pieces, other_pieces = allocated
@@ -120,7 +123,7 @@ def changeover_sequence(values: Values) -> dict[str, object]:
 @C("job_a_minutes job_a_due_days job_b_minutes job_b_due_days daily_capacity_minutes")
 def dispatch_tardiness(values: Values) -> dict[str, object]:
     """Total tardiness of two jobs in each order on pooled capacity."""
-    capacity = positive(values, "daily_capacity_minutes")
+    dispatch_tardiness_capacity = positive(values, "daily_capacity_minutes")
     minutes_a = positive(values, "job_a_minutes")
     minutes_b = positive(values, "job_b_minutes")
     due_a = d(values, "job_a_due_days")
@@ -129,8 +132,8 @@ def dispatch_tardiness(values: Values) -> dict[str, object]:
     def tardiness(
         first_minutes: Decimal, first_due: Decimal, second_minutes: Decimal, second_due: Decimal
     ) -> Decimal:
-        first_finish = first_minutes / capacity
-        second_finish = (first_minutes + second_minutes) / capacity
+        first_finish = first_minutes / dispatch_tardiness_capacity
+        second_finish = (first_minutes + second_minutes) / dispatch_tardiness_capacity
         return max(first_finish - first_due, Decimal(0)) + max(
             second_finish - second_due, Decimal(0)
         )

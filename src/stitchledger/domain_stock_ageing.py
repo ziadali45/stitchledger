@@ -15,23 +15,24 @@ from datetime import date
 from decimal import Decimal
 
 from stitchledger import validate as v
+from stitchledger.render import Payload, dated_payload
 from stitchledger.store import Session, row_decimal, row_int
 
 AGE_BUCKETS = ((30, "0_30_days"), (90, "31_90_days"), (180, "91_180_days"))
 
 
 def _fabric_prices(session: Session) -> dict[str, int]:
-    rows = session.fetchall(
+    _fabric_prices_rows = session.fetchall(
         "SELECT item_code, MAX(unit_cost_cents) AS price FROM bom_lines"
         " WHERE item_kind = 'fabric' GROUP BY item_code"
     )
-    return {str(row["item_code"]): row_int(row, "price") for row in rows}
+    return {str(row["item_code"]): row_int(row, "price") for row in _fabric_prices_rows}
 
 
-def fabric_ageing(session: Session, *, as_of: date) -> dict[str, object]:
+def fabric_ageing(session: Session, *, as_of: date) -> Payload:
     """Fabric rolls and value by receipt-age bucket."""
     prices = _fabric_prices(session)
-    rows = session.fetchall(
+    fabric_ageing_rows = session.fetchall(
         "SELECT code, fabric_code, colour, length_m, received_date, status"
         " FROM fabric_rolls WHERE status != 'exhausted' AND received_date != ''"
         " ORDER BY received_date, code"
@@ -46,16 +47,21 @@ def fabric_ageing(session: Session, *, as_of: date) -> dict[str, object]:
         "metres": Decimal(0),
         "value_cents": 0,
     }
-    oldest: list[dict[str, object]] = []
-    for row in rows:
+    oldest: list[Payload] = []
+    for row in fabric_ageing_rows:
         age = max((as_of - v.parse_date(row["received_date"], "received_date")).days, 0)
-        name = next((label for limit, label in AGE_BUCKETS if age <= limit), "over_180_days")
+        name = next(
+            (label for fabric_ageing_limit, label in AGE_BUCKETS if age <= fabric_ageing_limit),
+            "over_180_days",
+        )
         metres = row_decimal(row, "length_m")
-        value = int((metres * prices.get(str(row["fabric_code"]), 0)).quantize(Decimal("1")))
+        fabric_ageing_value = int(
+            (metres * prices.get(str(row["fabric_code"]), 0)).quantize(Decimal("1"))
+        )
         bucket = buckets[name]
         bucket["rolls"] = row_int(bucket, "rolls") + 1
         bucket["metres"] = Decimal(str(bucket["metres"])) + metres
-        bucket["value_cents"] = row_int(bucket, "value_cents") + value
+        bucket["value_cents"] = row_int(bucket, "value_cents") + fabric_ageing_value
         if age > 180 and len(oldest) < 10:
             oldest.append(
                 {
@@ -64,7 +70,7 @@ def fabric_ageing(session: Session, *, as_of: date) -> dict[str, object]:
                     "colour": row["colour"],
                     "age_days": age,
                     "metres": str(metres),
-                    "value_cents": value,
+                    "value_cents": fabric_ageing_value,
                 }
             )
     total_value = sum(row_int(bucket, "value_cents") for bucket in buckets.values())
@@ -73,25 +79,25 @@ def fabric_ageing(session: Session, *, as_of: date) -> dict[str, object]:
         {**bucket, "metres": str(v.quantize(Decimal(str(bucket["metres"])), "0.01"))}
         for bucket in buckets.values()
     ]
-    return {
-        "as_of": as_of.isoformat(),
-        "buckets": rendered,
-        "total_value_cents": total_value,
-        "aged_value_cents": aged_value,
-        "aged_share_pct": v.percent_text(aged_value, total_value),
-        "oldest": oldest,
-        "verdict": "aged" if total_value and aged_value * 10 > total_value else "current",
-    }
+    return dated_payload(
+        as_of,
+        buckets=rendered,
+        total_value_cents=total_value,
+        aged_value_cents=aged_value,
+        aged_share_pct=v.percent_text(aged_value, total_value),
+        oldest=oldest,
+        verdict="aged" if total_value and aged_value * 10 > total_value else "current",
+    )
 
 
-def trim_cover(session: Session) -> dict[str, object]:
+def trim_cover(session: Session) -> Payload:
     """Trim stock against open-order BOM demand, surplus and shortfall.
 
     Demand explodes BOM trim lines over open orders with wastage; the
     same item can be surplus for one buyer programme and short for the
     next, so both numbers are stated per item.
     """
-    rows = session.fetchall(
+    trim_cover_rows = session.fetchall(
         "SELECT b.item_code,"
         " SUM(po.quantity * CAST(b.consumption AS REAL)"
         "   * (1 + b.wastage_bp / 10000.0)) AS demand,"
@@ -103,8 +109,8 @@ def trim_cover(session: Session) -> dict[str, object]:
         " WHERE b.item_kind != 'fabric' AND po.status IN ('confirmed', 'in_production')"
         " GROUP BY b.item_code ORDER BY b.item_code"
     )
-    items: list[dict[str, object]] = []
-    for row in rows:
+    items: list[Payload] = []
+    for row in trim_cover_rows:
         demand = Decimal(str(row["demand"] or 0)).quantize(Decimal("0.01"))
         stock = row_int(row, "stock")
         shortfall = max(demand - stock, Decimal(0))
@@ -132,7 +138,7 @@ def trim_cover(session: Session) -> dict[str, object]:
     }
 
 
-def remnant_plan(session: Session, *, min_metres: str) -> dict[str, object]:
+def remnant_plan(session: Session, *, min_metres: str) -> Payload:
     """Available remnants grouped into usable lots above a minimum length.
 
     Remnants below the minimum are waste unless a small order takes
@@ -140,7 +146,7 @@ def remnant_plan(session: Session, *, min_metres: str) -> dict[str, object]:
     cutting knows what leftovers can actually cover.
     """
     minimum = v.decimal_range(min_metres, "min_metres", "0", "100000", allow_zero=True)
-    rows = session.fetchall(
+    remnant_rows = session.fetchall(
         "SELECT fr.fabric_code, r.colour, r.shade_lot, r.metres, r.code"
         " FROM remnants r JOIN fabric_rolls fr ON fr.id = r.roll_id"
         " WHERE r.status = 'available'"
@@ -149,7 +155,7 @@ def remnant_plan(session: Session, *, min_metres: str) -> dict[str, object]:
     groups: dict[tuple[str, str, str], dict[str, object]] = {}
     usable = Decimal(0)
     below = Decimal(0)
-    for row in rows:
+    for row in remnant_rows:
         metres = row_decimal(row, "metres")
         key = (str(row["fabric_code"]), str(row["colour"]), str(row["shade_lot"]))
         group = groups.setdefault(
@@ -179,14 +185,14 @@ def remnant_plan(session: Session, *, min_metres: str) -> dict[str, object]:
         }
         for group in groups.values()
     ]
-    total = usable + below
+    remnant_plan_total = usable + below
     return {
         "min_metres": str(minimum),
         "groups": rendered,
         "usable_metres": str(v.quantize(usable, "0.01")),
         "below_minimum_metres": str(v.quantize(below, "0.01")),
-        "below_minimum_pct": v.percent_text(int(below * 100), int(total * 100))
-        if total
+        "below_minimum_pct": v.percent_text(int(below * 100), int(remnant_plan_total * 100))
+        if remnant_plan_total
         else "0.00",
         "verdict": "usable" if usable > 0 else "none_usable",
     }

@@ -151,18 +151,22 @@ CASES = [
 def test_batch3_exact_outcomes(
     name: str, params: dict[str, str], expected: dict[str, object]
 ) -> None:
-    result = run_calc(name, params)
-    for key, value in expected.items():
-        assert str(result[key]) == str(value), (name, key, result[key])
+    batch3_exact_result = run_calc(name, params)
+    for key, batch3_exact_value in expected.items():
+        assert str(batch3_exact_result[key]) == str(batch3_exact_value), (
+            name,
+            key,
+            batch3_exact_result[key],
+        )
 
 
 def test_registry_surface() -> None:
     calcs = registry()
-    assert len(calcs) == 235
+    assert len(calcs) == 330
     groups: dict[str, int] = {}
     for calc in calcs.values():
         groups[calc.group] = groups.get(calc.group, 0) + 1
-    assert groups == {"production": 58, "quality": 53, "finance": 54, "planning": 70}
+    assert groups == {"production": 90, "quality": 61, "finance": 70, "planning": 109}
     assert all(calc.summary for calc in calcs.values())
 
 

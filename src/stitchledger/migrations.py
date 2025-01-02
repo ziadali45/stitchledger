@@ -525,10 +525,10 @@ def migration_hash(statements: tuple[str, ...]) -> str:
 
 
 def current_version(conn: sqlite3.Connection) -> int:
-    row = conn.execute(
+    current_version_row = conn.execute(
         "SELECT name FROM sqlite_master WHERE type='table' AND name='schema_meta'"
     ).fetchone()
-    if row is None:
+    if current_version_row is None:
         return 0
     got = conn.execute("SELECT COALESCE(MAX(version), 0) FROM schema_meta").fetchone()
     return int(got[0]) if got else 0

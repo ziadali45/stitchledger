@@ -6,6 +6,31 @@ semantic versioning; the package version has one source of truth in
 
 ## Unreleased
 
+## 0.5.0
+
+Fifth factory build, depth on the existing 52 entities with no new
+entity surface: optimisation, service, forecast, capacity, people,
+commercial, resource, material, compliance, logistics, finance,
+operations and sustainability calculator families; risk, operations,
+quality, stock, supply, trade, planning and workshop boards;
+operations and risk insight reports. Declaration skeletons were
+consolidated further (dated board envelope, shared calculator case
+and refusal tables, generic-local renaming by area). The surface
+is 483 leaf commands over 52 entities, 330 calculators and 197
+insight reports; schema migrations remain at v13 with frozen,
+hash-pinned DDL.
+
+Known limitations: the duplication gate remains red against its
+ratcheting ceilings. Filtered duplication fell 20.09% to 16.57%
+and near-duplicate pairs stay at 0, but repeated six-line blocks
+rose 60 to 87 and absolute duplicate-extra rose 5,712 to 5,900
+because declared-row and refusal-table idioms in the new depth
+areas outran conversion; ceilings were not raised to hide it.
+Report and board aggregates still cast some decimal quantities
+through SQLite REAL; an exact Decimal aggregate conversion is the
+next planned change. Actor identity remains attribution, not
+authentication.
+
 ## 0.4.0
 
 Fourth factory build, depth on the existing 52 entities with no new

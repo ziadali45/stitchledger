@@ -74,11 +74,11 @@ def test_buyer_profitability_and_concentration(factory: Cli) -> None:
         order_date="2026-01-06",
         ship_date="2026-04-02",
     )
-    result = factory.ok("buyer profitability", key="B-01")
-    assert result["orders"] == 1
-    assert result["gross_margin_cents"] == 175000
-    assert result["revenue_concentration_pct"] == "50.00"
-    assert result["order_codes"] == ["PO-1"]
+    buyer_profitability_result = factory.ok("buyer profitability", key="B-01")
+    assert buyer_profitability_result["orders"] == 1
+    assert buyer_profitability_result["gross_margin_cents"] == 175000
+    assert buyer_profitability_result["revenue_concentration_pct"] == "50.00"
+    assert buyer_profitability_result["order_codes"] == ["PO-1"]
 
 
 def test_margin_bridge_price_and_cost_gap(factory: Cli) -> None:

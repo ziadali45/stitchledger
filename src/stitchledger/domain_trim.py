@@ -18,6 +18,7 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.errors import refused
 from stitchledger.records import get_record
+from stitchledger.render import Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int
 
@@ -47,7 +48,7 @@ class Allocation:
             return "covered"
         return "partial" if self.allocated else "uncovered"
 
-    def public(self) -> dict[str, object]:
+    def public(self) -> Payload:
         return {
             "purchase_order": self.demand.purchase_order,
             "ship_date": self.demand.ship_date,
@@ -74,7 +75,7 @@ def _stock(session: Session, item_code: str) -> int:
 
 
 def _demand(session: Session, item_code: str) -> list[Demand]:
-    rows = session.fetchall(
+    _demand_rows = session.fetchall(
         "SELECT po.id AS po_id, po.code, po.quantity, po.ship_date,"
         " b.consumption, b.wastage_bp, b.unit, b.unit_cost_cents"
         " FROM purchase_orders po"
@@ -97,7 +98,7 @@ def _demand(session: Session, item_code: str) -> list[Demand]:
             unit=str(row["unit"]),
             unit_cost_cents=row_int(row, "unit_cost_cents"),
         )
-        for row in rows
+        for row in _demand_rows
     ]
 
 
@@ -112,7 +113,7 @@ def _allocate(session: Session, item_code: str) -> tuple[int, list[Allocation]]:
     return stock, allocations
 
 
-def trim_queue(session: Session, *, item_code: object) -> dict[str, object]:
+def trim_queue(session: Session, *, item_code: object) -> Payload:
     """Allocate one trim item's stock to open orders by ship date."""
     code = v.require_code(item_code, "item_code")
     stock, allocations = _allocate(session, code)
@@ -132,25 +133,30 @@ def trim_queue(session: Session, *, item_code: object) -> dict[str, object]:
     }
 
 
-def order_trim_position(session: Session, po_id: int) -> dict[str, object]:
+def order_trim_position(session: Session, po_id: int) -> Payload:
     """Where one order stands in every trim queue its style demands."""
-    po = get_record(session, entity("purchase-order"), po_id)
+    order_trim_order = get_record(session, entity("purchase-order"), po_id)
     items = session.fetchall(
         "SELECT item_code, item_kind, unit FROM bom_lines"
         " WHERE style_id = ? AND item_kind != 'fabric' ORDER BY item_code",
-        (row_int(po, "style_id"),),
+        (row_int(order_trim_order, "style_id"),),
     )
-    rows: list[dict[str, object]] = []
+    order_trim_rows: list[Payload] = []
     shortfall_total = 0
     for item in items:
         stock, queue = _allocate(session, str(item["item_code"]))
         position = next(
-            (index for index, entry in enumerate(queue) if entry.demand.po_id == po_id), None
+            (
+                index
+                for index, order_trim_entry in enumerate(queue)
+                if order_trim_entry.demand.po_id == po_id
+            ),
+            None,
         )
         mine = queue[position] if position is not None else None
         shortfall = mine.shortfall if mine else 0
         shortfall_total += shortfall
-        rows.append(
+        order_trim_rows.append(
             {
                 "item_code": item["item_code"],
                 "item_kind": item["item_kind"],
@@ -164,15 +170,15 @@ def order_trim_position(session: Session, po_id: int) -> dict[str, object]:
             }
         )
     return {
-        "purchase_order": po["code"],
-        "status": po["status"],
-        "items": rows,
+        "purchase_order": order_trim_order["code"],
+        "status": order_trim_order["status"],
+        "items": order_trim_rows,
         "total_shortfall": shortfall_total,
         "verdict": "shortage" if shortfall_total else "covered",
     }
 
 
-def trim_reorder(session: Session) -> dict[str, object]:
+def trim_reorder(session: Session) -> Payload:
     """Trim items whose open demand exceeds stock, priced to reorder."""
     items = session.fetchall(
         "SELECT DISTINCT b.item_code FROM bom_lines b"
@@ -180,19 +186,19 @@ def trim_reorder(session: Session) -> dict[str, object]:
         " WHERE b.item_kind != 'fabric'"
         " AND po.status IN ('confirmed', 'in_production') ORDER BY b.item_code"
     )
-    rows: list[dict[str, object]] = []
+    trim_reorder_rows: list[Payload] = []
     total_cost = 0
     for item in items:
         code = str(item["item_code"])
         stock, queue = _allocate(session, code)
-        total_required = sum(entry.demand.required for entry in queue)
+        total_required = sum(trim_reorder_entry.demand.required for trim_reorder_entry in queue)
         suggested = max(total_required - stock, 0)
         if suggested == 0 or not queue:
             continue
         unit_cost = queue[0].demand.unit_cost_cents
         estimated = suggested * unit_cost
         total_cost += estimated
-        rows.append(
+        trim_reorder_rows.append(
             {
                 "item_code": code,
                 "unit": queue[0].demand.unit,
@@ -201,12 +207,14 @@ def trim_reorder(session: Session) -> dict[str, object]:
                 "suggested_order_qty": suggested,
                 "unit_cost_cents": unit_cost,
                 "estimated_cost_cents": estimated,
-                "orders_affected": sum(1 for entry in queue if entry.shortfall > 0),
+                "orders_affected": sum(
+                    1 for trim_reorder_entry in queue if trim_reorder_entry.shortfall > 0
+                ),
             }
         )
     return {
-        "items_to_reorder": len(rows),
+        "items_to_reorder": len(trim_reorder_rows),
         "estimated_total_cents": total_cost,
-        "rows": rows,
-        "verdict": "reorder_needed" if rows else "stock_covers_demand",
+        "rows": trim_reorder_rows,
+        "verdict": "reorder_needed" if trim_reorder_rows else "stock_covers_demand",
     }

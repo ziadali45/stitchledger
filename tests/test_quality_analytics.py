@@ -43,14 +43,16 @@ def test_defect_trend_rising_falling_new_and_cleared(factory: Cli) -> None:
     defect(factory, "INS-PRIOR", "OPEN-SEAM", "stitching", "major", 20)
     defect(factory, "INS-PRIOR", "SIZE-OFF", "measurement", "minor", 20)
     defect(factory, "INS-PRIOR", "BUTTON-MISSING", "trim", "major", 10)
-    payload = factory.negative("quality defect-trend", as_of="2026-03-31", window_days=30)
-    assert payload["verdict"] == "rising_defects"
-    assert payload["current_window"] == ["2026-03-01", "2026-03-31"]
-    assert payload["prior_window"] == ["2026-01-30", "2026-03-01"]
-    assert payload["total_current"] == 45
-    assert payload["total_prior"] == 50
-    assert payload["rising_categories"] == ["stitching"]
-    by_category = {row["category"]: row for row in payload["rows"]}
+    defect_trend_payload = factory.negative(
+        "quality defect-trend", as_of="2026-03-31", window_days=30
+    )
+    assert defect_trend_payload["verdict"] == "rising_defects"
+    assert defect_trend_payload["current_window"] == ["2026-03-01", "2026-03-31"]
+    assert defect_trend_payload["prior_window"] == ["2026-01-30", "2026-03-01"]
+    assert defect_trend_payload["total_current"] == 45
+    assert defect_trend_payload["total_prior"] == 50
+    assert defect_trend_payload["rising_categories"] == ["stitching"]
+    by_category = {row["category"]: row for row in defect_trend_payload["rows"]}
     stitching = by_category["stitching"]
     assert stitching["current_defects"] == 30
     assert stitching["prior_defects"] == 20
@@ -75,16 +77,16 @@ def test_defect_trend_improving(factory: Cli) -> None:
     defect(factory, "INS-CUR", "OPEN-SEAM", "stitching", "major", 10)
     inspection(factory, "INS-PRIOR", "2026-02-15")
     defect(factory, "INS-PRIOR", "OPEN-SEAM", "stitching", "major", 40)
-    payload = factory.ok("quality defect-trend", as_of="2026-03-31", window_days=30)
-    assert payload["verdict"] == "improving"
-    assert payload["total_current"] == 10
-    assert payload["total_prior"] == 40
-    assert payload["rows"][0]["change_pct"] == "-75.00"
-    assert payload["rows"][0]["state"] == "falling"
-    refused = factory.unusable(
+    defect_trend_payload = factory.ok("quality defect-trend", as_of="2026-03-31", window_days=30)
+    assert defect_trend_payload["verdict"] == "improving"
+    assert defect_trend_payload["total_current"] == 10
+    assert defect_trend_payload["total_prior"] == 40
+    assert defect_trend_payload["rows"][0]["change_pct"] == "-75.00"
+    assert defect_trend_payload["rows"][0]["state"] == "falling"
+    defect_trend_refused = factory.unusable(
         "quality", "defect-trend", "--as-of", "2026-03-31", "--window-days", "0"
     )
-    assert refused["error"] == "out_of_range"
+    assert defect_trend_refused["error"] == "out_of_range"
 
 
 def test_inspector_calibration_flags_lenient_and_harsh(factory: Cli) -> None:
@@ -96,15 +98,17 @@ def test_inspector_calibration_flags_lenient_and_harsh(factory: Cli) -> None:
     for index, defects in enumerate((3, 3, 9, 9)):
         inspection(factory, f"INS-NADIA-{index}", "2026-03-20", defects, "Nadia")
     inspection(factory, "INS-SAM-0", "2026-03-20", 3, "Sam")
-    payload = factory.negative("quality inspector-calibration", as_of="2026-03-31")
-    assert payload["verdict"] == "calibration_review"
-    assert payload["lots"] == 13
-    assert payload["sampled"] == 1040
-    assert payload["defects"] == 79
+    inspector_calibration_payload = factory.negative(
+        "quality inspector-calibration", as_of="2026-03-31"
+    )
+    assert inspector_calibration_payload["verdict"] == "calibration_review"
+    assert inspector_calibration_payload["lots"] == 13
+    assert inspector_calibration_payload["sampled"] == 1040
+    assert inspector_calibration_payload["defects"] == 79
     # Pooled density 79 defects over 1,040 sampled = 7.60 per hundred.
-    assert payload["pooled_defects_per_hundred"] == "7.60"
-    assert payload["suspects"] == ["Hassan", "Lena"]
-    by_inspector = {row["inspector"]: row for row in payload["rows"]}
+    assert inspector_calibration_payload["pooled_defects_per_hundred"] == "7.60"
+    assert inspector_calibration_payload["suspects"] == ["Hassan", "Lena"]
+    by_inspector = {row["inspector"]: row for row in inspector_calibration_payload["rows"]}
     lena = by_inspector["Lena"]
     assert lena["accept_rate_pct"] == "100.00"
     assert lena["defects_per_hundred"] == "1.25"
@@ -135,7 +139,7 @@ def test_rework_economics_queue_cost_and_clearance(factory: Cli) -> None:
     assert empty["open_pieces"] == 0
     assert empty["days_to_clear"] == 0
     make_bundle(factory, "BND-1", 1000)
-    for code, defect_code, quantity, opened in (
+    for rework_economics_code, defect_code, quantity, opened in (
         ("RW-1", "OPEN-SEAM", 300, "2026-03-01"),
         ("RW-2", "OPEN-SEAM", 200, "2026-03-20"),
         ("RW-3", "STAIN", 100, "2026-03-10"),
@@ -143,27 +147,27 @@ def test_rework_economics_queue_cost_and_clearance(factory: Cli) -> None:
     ):
         factory.create(
             "rework-order",
-            code,
+            rework_economics_code,
             bundle_id="BND-1",
             defect_code=defect_code,
             quantity=quantity,
             opened_date=opened,
         )
     factory.ok("rework-order transition", key="RW-OLD", to="scrapped")
-    payload = factory.ok(
+    rework_economics_payload = factory.ok(
         "quality rework-economics",
         as_of="2026-03-31",
         rework_cents_per_piece=40,
         scrap_cents_per_piece=600,
         daily_capacity_pieces=100,
     )
-    assert payload["verdict"] == "rework_cheaper_than_scrap"
-    assert payload["open_pieces"] == 600
-    assert payload["total_rework_cost_cents"] == 24000
-    assert payload["total_scrap_cost_cents"] == 360000
-    assert payload["saving_vs_scrap_cents"] == 336000
-    assert payload["days_to_clear"] == 6
-    seam, stain = payload["rows"]
+    assert rework_economics_payload["verdict"] == "rework_cheaper_than_scrap"
+    assert rework_economics_payload["open_pieces"] == 600
+    assert rework_economics_payload["total_rework_cost_cents"] == 24000
+    assert rework_economics_payload["total_scrap_cost_cents"] == 360000
+    assert rework_economics_payload["saving_vs_scrap_cents"] == 336000
+    assert rework_economics_payload["days_to_clear"] == 6
+    seam, stain = rework_economics_payload["rows"]
     assert seam["defect_code"] == "OPEN-SEAM"
     assert seam["orders"] == 2
     assert seam["pieces"] == 500
@@ -229,14 +233,14 @@ def test_quality_analytics_reports(factory: Cli) -> None:
         for row in density["rows"]
     ] == [("Nadia", "2026-03", 1, 100.0, 3.75), ("Hassan", "2026-02", 1, 0.0, 11.25)]
     make_bundle(factory, "BND-1", 1000)
-    for code, defect_code, quantity, opened in (
+    for quality_analytics_code, defect_code, quantity, opened in (
         ("RW-1", "OPEN-SEAM", 300, "2026-03-01"),
         ("RW-2", "OPEN-SEAM", 200, "2026-03-20"),
         ("RW-3", "STAIN", 100, "2026-02-15"),
     ):
         factory.create(
             "rework-order",
-            code,
+            quality_analytics_code,
             bundle_id="BND-1",
             defect_code=defect_code,
             quantity=quantity,

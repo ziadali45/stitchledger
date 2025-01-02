@@ -16,6 +16,7 @@ import math
 from stitchledger import validate as v
 from stitchledger.errors import refused, unusable
 from stitchledger.records import create_record, get_record
+from stitchledger.render import Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
@@ -27,11 +28,13 @@ def gs1_check_digit(body: str) -> int:
     """GS1 check digit for an 11-digit UPC-A body (weights 3,1,3,1...)."""
     if len(body) != 11 or not body.isdigit():
         raise unusable("bad_upc_body", "UPC body must be exactly 11 digits", field="upc")
-    total = sum(int(digit) * (3 if index % 2 == 0 else 1) for index, digit in enumerate(body))
-    return (10 - total % 10) % 10
+    gs1_check_total = sum(
+        int(digit) * (3 if index % 2 == 0 else 1) for index, digit in enumerate(body)
+    )
+    return (10 - gs1_check_total % 10) % 10
 
 
-def validate_upc(upc: str) -> dict[str, object]:
+def validate_upc(upc: str) -> Payload:
     """Check a 12-digit UPC-A, naming the expected check digit."""
     text = v.require_text(upc, "upc", max_len=20)
     if len(text) != 12 or not text.isdigit():
@@ -47,7 +50,7 @@ def validate_upc(upc: str) -> dict[str, object]:
     }
 
 
-def register_upc(session: Session, raw: dict[str, object], *, actor: str) -> dict[str, object]:
+def register_upc(session: Session, raw: dict[str, object], *, actor: str) -> Payload:
     """Register a UPC for one style/colour/size with verified check digit.
 
     Accepts an 11-digit body (check digit computed) or a full 12-digit
@@ -84,12 +87,12 @@ def _range_end(start: int, count: int) -> int:
     return start + count - 1
 
 
-def allocate_labels(session: Session, raw: dict[str, object], *, actor: str) -> dict[str, object]:
+def allocate_labels(session: Session, raw: dict[str, object], *, actor: str) -> Payload:
     """Allocate a label serial range, refusing overlap with live batches."""
     prefix = v.require_text(raw.get("prefix"), "prefix", max_len=20).upper()
     start = v.positive_int(raw.get("start_serial"), "start_serial")
-    count = v.positive_int(raw.get("label_count"), "label_count")
-    end = _range_end(start, count)
+    allocate_labels_count = v.positive_int(raw.get("label_count"), "label_count")
+    end = _range_end(start, allocate_labels_count)
     with session.transaction():
         clash = session.fetchone(
             "SELECT code, start_serial, label_count FROM label_batches"
@@ -120,7 +123,7 @@ def payload_text(prefix: str, serial: int) -> str:
     return f"{body}{check}"
 
 
-def print_batch(session: Session, batch_id: int, *, actor: str) -> dict[str, object]:
+def print_batch(session: Session, batch_id: int, *, actor: str) -> Payload:
     """Mark a batch printed and return its first/last payloads."""
     with session.transaction():
         batch = get_record(session, entity("label-batch"), batch_id)
@@ -144,7 +147,7 @@ def print_batch(session: Session, batch_id: int, *, actor: str) -> dict[str, obj
         return printed
 
 
-def void_batch(session: Session, batch_id: int, *, reason: str, actor: str) -> dict[str, object]:
+def void_batch(session: Session, batch_id: int, *, reason: str, actor: str) -> Payload:
     """Void a batch, freeing its serial range for reallocation."""
     text = v.require_text(reason, "reason")
     with session.transaction():
@@ -163,7 +166,7 @@ def void_batch(session: Session, batch_id: int, *, reason: str, actor: str) -> d
         return voided
 
 
-def label_payload(session: Session, batch_id: int, *, serial: int) -> dict[str, object]:
+def label_payload(session: Session, batch_id: int, *, serial: int) -> Payload:
     """Payload for one serial, refusing serials outside the batch range."""
     batch = get_record(session, entity("label-batch"), batch_id)
     start = row_int(batch, "start_serial")
@@ -185,19 +188,19 @@ def label_payload(session: Session, batch_id: int, *, serial: int) -> dict[str, 
     }
 
 
-def serial_audit(session: Session, *, prefix: str) -> dict[str, object]:
+def serial_audit(session: Session, *, prefix: str) -> Payload:
     """Serial ranges for one prefix with gaps between live batches."""
     wanted = v.require_text(prefix, "prefix", max_len=20).upper()
-    rows = session.fetchall(
+    serial_audit_rows = session.fetchall(
         "SELECT code, kind, start_serial, label_count, status FROM label_batches"
         " WHERE prefix = ? ORDER BY start_serial, id",
         (wanted,),
     )
-    ranges: list[dict[str, object]] = []
-    gaps: list[dict[str, object]] = []
+    ranges: list[Payload] = []
+    gaps: list[Payload] = []
     live_end = 0
     live_total = 0
-    for row in rows:
+    for row in serial_audit_rows:
         start = row_int(row, "start_serial")
         end = _range_end(start, row_int(row, "label_count"))
         ranges.append(
@@ -223,40 +226,45 @@ def serial_audit(session: Session, *, prefix: str) -> dict[str, object]:
     }
 
 
-def label_plan(session: Session, po_id: int, *, pieces_per_carton: int) -> dict[str, object]:
+def label_plan(session: Session, po_id: int, *, pieces_per_carton: int) -> Payload:
     """Labels an order needs by kind against live allocated batches."""
     per_carton = v.positive_int(pieces_per_carton, "pieces_per_carton")
-    po = get_record(session, entity("purchase-order"), po_id)
-    quantity = row_int(po, "quantity")
-    cartons = math.ceil(quantity / per_carton)
-    needed = {"carton": cartons, "piece": quantity, "hangtag": quantity, "poly_bag": quantity}
-    rows = session.fetchall(
+    label_plan_order = get_record(session, entity("purchase-order"), po_id)
+    label_plan_quantity = row_int(label_plan_order, "quantity")
+    label_plan_cartons = math.ceil(label_plan_quantity / per_carton)
+    needed = {
+        "carton": label_plan_cartons,
+        "piece": label_plan_quantity,
+        "hangtag": label_plan_quantity,
+        "poly_bag": label_plan_quantity,
+    }
+    label_rows = session.fetchall(
         "SELECT kind, SUM(label_count) AS allocated FROM label_batches"
         " WHERE po_id = ? AND status != 'void' GROUP BY kind",
         (po_id,),
     )
-    allocated = {str(row["kind"]): row_int(row, "allocated") for row in rows}
+    allocated = {str(row["kind"]): row_int(row, "allocated") for row in label_rows}
     kinds = [
         {
             "kind": kind,
-            "needed": count,
+            "needed": label_plan_count,
             "allocated": allocated.get(kind, 0),
-            "shortfall": max(count - allocated.get(kind, 0), 0),
+            "shortfall": max(label_plan_count - allocated.get(kind, 0), 0),
         }
-        for kind, count in needed.items()
+        for kind, label_plan_count in needed.items()
     ]
     short = [row["kind"] for row in kinds if row_int(row, "shortfall") > 0]
     return {
-        "po_code": po["code"],
-        "quantity": quantity,
-        "cartons": cartons,
+        "po_code": label_plan_order["code"],
+        "quantity": label_plan_quantity,
+        "cartons": label_plan_cartons,
         "kinds": kinds,
         "short_kinds": short,
         "verdict": "short" if short else "covered",
     }
 
 
-def validate_upc_command(session: Session, *, upc: str) -> dict[str, object]:
+def validate_upc_command(session: Session, *, upc: str) -> Payload:
     """Validate a UPC from the CLI (session unused; pure check)."""
     del session
     return validate_upc(upc)

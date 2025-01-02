@@ -29,9 +29,9 @@ def test_receipts_accumulate_and_close(factory: Cli) -> None:
     assert first["outstanding_qty"] == 190
     assert first["payable_cents"] == 24000
     assert first["reject_rate_pct"] == "3.23"
-    refused = factory.refused("subcontract-order close", key="SUB-1")
-    assert refused["error"] == "subcontract_unaccounted"
-    assert refused["details"]["unaccounted"] == 190
+    receipts_accumulate_refused = factory.refused("subcontract-order close", key="SUB-1")
+    assert receipts_accumulate_refused["error"] == "subcontract_unaccounted"
+    assert receipts_accumulate_refused["details"]["unaccounted"] == 190
     second = factory.ok("subcontract-order receive", key="SUB-1", received=185, rejected=5)
     assert second["status"] == "received"
     assert second["outstanding_qty"] == 0
@@ -44,10 +44,12 @@ def test_receipts_accumulate_and_close(factory: Cli) -> None:
 
 def test_over_receipt_and_empty_refused(factory: Cli) -> None:
     subcontract(factory, quantity=100)
-    refused = factory.refused("subcontract-order receive", key="SUB-1", received=101)
-    assert refused["error"] == "receipt_exceeds_sent"
-    refused = factory.refused("subcontract-order receive", key="SUB-1", received=0, rejected=0)
-    assert refused["error"] == "empty_receipt"
+    over_receipt_refused = factory.refused("subcontract-order receive", key="SUB-1", received=101)
+    assert over_receipt_refused["error"] == "receipt_exceeds_sent"
+    over_receipt_refused = factory.refused(
+        "subcontract-order receive", key="SUB-1", received=0, rejected=0
+    )
+    assert over_receipt_refused["error"] == "empty_receipt"
     shown = factory.ok("subcontract-order show", key="SUB-1")
     assert shown["received_qty"] == 0
     assert shown["status"] == "sent"
@@ -74,7 +76,7 @@ def test_subcontract_board_overdue(factory: Cli) -> None:
 
 
 def test_subcontract_calculators() -> None:
-    result = run_calc(
+    subcontract_calculators_result = run_calc(
         "subcontract-vs-inhouse",
         {
             "vendor_rate_cents": 80,
@@ -84,9 +86,9 @@ def test_subcontract_calculators() -> None:
             "transport_cents_per_piece": 5,
         },
     )
-    assert result["inhouse_cents_per_piece"] == Decimal("100.00")
-    assert result["saving_cents_per_piece"] == Decimal("15.00")
-    assert result["verdict"] == "subcontract"
+    assert subcontract_calculators_result["inhouse_cents_per_piece"] == Decimal("100.00")
+    assert subcontract_calculators_result["saving_cents_per_piece"] == Decimal("15.00")
+    assert subcontract_calculators_result["verdict"] == "subcontract"
     rejects = run_calc(
         "vendor-reject-cost",
         {"sent": 1000, "rejected": 50, "rate_cents_per_piece": 80, "fabric_cents_per_piece": 200},

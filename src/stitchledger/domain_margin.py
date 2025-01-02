@@ -15,6 +15,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.records import get_record
+from stitchledger.render import Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, require_row, row_int
 
@@ -50,11 +51,13 @@ def _margin_verdict(margin_cents: int, revenue_cents: int) -> str:
     return "healthy"
 
 
-def order_margin(session: Session, po_id: int) -> dict[str, object]:
+def order_margin(session: Session, po_id: int) -> Payload:
     """Gross and cash margin for one order after penalty leakage."""
-    po = get_record(session, entity("purchase-order"), po_id)
+    order_margin_order = get_record(session, entity("purchase-order"), po_id)
     money = _order_financials(session, po_id)
-    revenue = row_int(po, "quantity") * row_int(po, "unit_price_cents")
+    revenue = row_int(order_margin_order, "quantity") * row_int(
+        order_margin_order, "unit_price_cents"
+    )
     gross = revenue - money["actual_cents"] - money["penalty_open_cents"]
     cash = money["collected_cents"] - money["actual_cents"] - money["debit_outstanding_cents"]
     categories = session.fetchall(
@@ -63,8 +66,8 @@ def order_margin(session: Session, po_id: int) -> dict[str, object]:
         (po_id,),
     )
     return {
-        "po_code": po["code"],
-        "quantity": row_int(po, "quantity"),
+        "po_code": order_margin_order["code"],
+        "quantity": row_int(order_margin_order, "quantity"),
         "revenue_cents": revenue,
         "revenue_usd": v.format_money(revenue),
         "invoiced_cents": money["invoiced_cents"],
@@ -90,7 +93,7 @@ def order_margin(session: Session, po_id: int) -> dict[str, object]:
     }
 
 
-def buyer_profitability(session: Session, buyer_id: int) -> dict[str, object]:
+def buyer_profitability(session: Session, buyer_id: int) -> Payload:
     """Margin across every order for a buyer, with revenue concentration.
 
     Aggregates are correlated subqueries over the buyer's orders in one
@@ -118,7 +121,7 @@ def buyer_profitability(session: Session, buyer_id: int) -> dict[str, object]:
     revenue = row_int(row, "revenue_cents")
     gross = revenue - row_int(row, "actual_cents") - row_int(row, "penalty_open_cents")
     factory_revenue = row_int(row, "factory_revenue_cents")
-    orders = session.fetchall(
+    buyer_profitability_orders = session.fetchall(
         "SELECT code, quantity, unit_price_cents, ship_date, status FROM purchase_orders"
         " WHERE buyer_id = ? AND status != 'cancelled' ORDER BY ship_date, code",
         (buyer_id,),
@@ -134,12 +137,12 @@ def buyer_profitability(session: Session, buyer_id: int) -> dict[str, object]:
         "gross_margin_usd": v.format_money(gross),
         "gross_margin_pct": v.percent_text(gross, revenue),
         "revenue_concentration_pct": v.percent_text(revenue, factory_revenue),
-        "order_codes": [str(order["code"]) for order in orders],
+        "order_codes": [str(order["code"]) for order in buyer_profitability_orders],
         "verdict": _margin_verdict(gross, revenue),
     }
 
 
-def margin_bridge(session: Session, po_id: int, *, target_margin_bp: int) -> dict[str, object]:
+def margin_bridge(session: Session, po_id: int, *, target_margin_bp: int) -> Payload:
     """Price or cost movement needed to reach a target gross margin.
 
     Required revenue is costs divided by (1 - target margin); the gap
@@ -149,10 +152,12 @@ def margin_bridge(session: Session, po_id: int, *, target_margin_bp: int) -> dic
     target_bp = v.require_range(
         v.parse_int(target_margin_bp, "target_margin_bp"), "target_margin_bp", 0, 9999
     )
-    margin = order_margin(session, po_id)
-    revenue = row_int(margin, "revenue_cents")
-    costs = row_int(margin, "actual_cents") + row_int(margin, "penalty_open_cents")
-    quantity = row_int(margin, "quantity")
+    margin_bridge_margin = order_margin(session, po_id)
+    revenue = row_int(margin_bridge_margin, "revenue_cents")
+    costs = row_int(margin_bridge_margin, "actual_cents") + row_int(
+        margin_bridge_margin, "penalty_open_cents"
+    )
+    margin_bridge_quantity = row_int(margin_bridge_margin, "quantity")
     required_revenue = int(
         (Decimal(costs) * 10_000 / Decimal(10_000 - target_bp)).quantize(Decimal("1"))
     )
@@ -160,15 +165,17 @@ def margin_bridge(session: Session, po_id: int, *, target_margin_bp: int) -> dic
     allowed_costs = revenue * (10_000 - target_bp) // 10_000
     cost_gap = costs - allowed_costs
     return {
-        "po_code": margin["po_code"],
+        "po_code": margin_bridge_margin["po_code"],
         "target_margin_bp": target_bp,
-        "current_margin_pct": margin["gross_margin_pct"],
+        "current_margin_pct": margin_bridge_margin["gross_margin_pct"],
         "revenue_cents": revenue,
         "costs_cents": costs,
         "required_revenue_cents": required_revenue,
         "price_gap_cents": price_gap,
-        "price_gap_per_garment_cents": v.quantize(Decimal(price_gap) / quantity, "0.01")
-        if quantity
+        "price_gap_per_garment_cents": v.quantize(
+            Decimal(price_gap) / margin_bridge_quantity, "0.01"
+        )
+        if margin_bridge_quantity
         else Decimal(0),
         "cost_reduction_needed_cents": max(cost_gap, 0),
         "verdict": "already_at_target" if price_gap <= 0 else "gap",

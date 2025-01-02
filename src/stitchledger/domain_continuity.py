@@ -18,6 +18,7 @@ from datetime import date
 from decimal import Decimal
 
 from stitchledger import validate as v
+from stitchledger.render import Payload, dated_payload
 from stitchledger.store import Session, row_decimal
 
 EXACT_ROLL_LIMIT = 24
@@ -26,7 +27,7 @@ EXACT_ROLL_LIMIT = 24
 @dataclass
 class _OrderLots:
     po: str
-    lots: list[dict[str, object]] = field(default_factory=list)
+    lots: list[Payload] = field(default_factory=list)
     held_m: Decimal = Decimal(0)
     rolls: int = 0
 
@@ -44,8 +45,8 @@ def choose_rolls(
     requirement returns every candidate.
     """
     ordered = sorted(candidates, key=lambda item: (-item[1], item[0]))
-    total = sum((metres for _, metres in ordered), Decimal(0))
-    if total < required:
+    choose_rolls_total = sum((metres for _, metres in ordered), Decimal(0))
+    if choose_rolls_total < required:
         return ordered, "all_available"
     if len(ordered) > EXACT_ROLL_LIMIT:
         chosen: list[tuple[str, Decimal]] = []
@@ -95,12 +96,12 @@ def _greedy_leftover(candidates: list[tuple[str, Decimal]], required: Decimal) -
 
 def roll_end_plan(
     session: Session, *, fabric_code: str, colour: str, shade_lot: str, required_m: str
-) -> dict[str, object]:
+) -> Payload:
     """Whole rolls from one shade lot covering a lay, least remnant left."""
     # decimal_range with a zero floor refuses zero itself (exit 2):
     # a lay of no metres is unusable input, not a shortfall answer.
     required = v.decimal_range(required_m, "required_m", "0", "1000000")
-    rows = session.fetchall(
+    roll_end_rows = session.fetchall(
         "SELECT fr.code,"
         " CAST(fr.inspected_m AS REAL) - COALESCE(SUM(CASE WHEN r.status IN ('held','issued')"
         "   THEN CAST(r.metres AS REAL) ELSE 0 END), 0) AS free_m"
@@ -112,7 +113,7 @@ def roll_end_plan(
     )
     candidates = [
         (str(row["code"]), row_decimal(row, "free_m"))
-        for row in rows
+        for row in roll_end_rows
         if row_decimal(row, "free_m") > 0
     ]
     chosen, method = choose_rolls(candidates, required)
@@ -138,9 +139,7 @@ def roll_end_plan(
     }
 
 
-def reservation_continuity_board(
-    session: Session, *, min_dominant_bp: int = 9000
-) -> dict[str, object]:
+def reservation_continuity_board(session: Session, *, min_dominant_bp: int = 9000) -> Payload:
     """Held reservations per order: does one shade lot dominate?
 
     Panels cut from two lots of the same colour read as two garments
@@ -149,7 +148,7 @@ def reservation_continuity_board(
     reservation can still be moved.
     """
     threshold = v.bp_range(min_dominant_bp, "min_dominant_bp")
-    rows = session.fetchall(
+    reservation_continuity_rows = session.fetchall(
         "SELECT po.code AS po, fr.shade_lot,"
         " SUM(CAST(r.metres AS REAL)) AS metres, COUNT(DISTINCT fr.id) AS rolls"
         " FROM reservations r"
@@ -159,55 +158,61 @@ def reservation_continuity_board(
         " GROUP BY po.id, fr.shade_lot ORDER BY po.code, metres DESC",
         (),
     )
-    orders: dict[str, _OrderLots] = {}
-    for row in rows:
-        order = orders.setdefault(str(row["po"]), _OrderLots(str(row["po"])))
+    reservation_continuity_orders: dict[str, _OrderLots] = {}
+    for row in reservation_continuity_rows:
+        order = reservation_continuity_orders.setdefault(str(row["po"]), _OrderLots(str(row["po"])))
         metres = row_decimal(row, "metres")
         order.lots.append(
             {"shade_lot": row["shade_lot"], "metres": str(metres), "rolls": row["rolls"]}
         )
         order.held_m += metres
         order.rolls += int(str(row["rolls"]))
-    enriched: list[dict[str, object]] = []
+    reservation_continuity_entries: list[Payload] = []
     multi_lot = 0
-    for order in orders.values():
-        lots = order.lots
+    for order in reservation_continuity_orders.values():
+        reservation_continuity_lots = order.lots
         held = order.held_m
-        dominant = Decimal(str(lots[0]["metres"])) if lots else Decimal(0)
+        dominant = (
+            Decimal(str(reservation_continuity_lots[0]["metres"]))
+            if reservation_continuity_lots
+            else Decimal(0)
+        )
         dominant_pct = v.quantize(dominant * 100 / held) if held else Decimal(0)
         flagged = dominant_pct * 100 < threshold
         multi_lot += 1 if flagged else 0
-        enriched.append(
+        reservation_continuity_entries.append(
             {
                 "po": order.po,
-                "shade_lots": len(lots),
+                "shade_lots": len(reservation_continuity_lots),
                 "rolls": order.rolls,
                 "held_m": str(held),
-                "dominant_lot": lots[0]["shade_lot"] if lots else None,
+                "dominant_lot": reservation_continuity_lots[0]["shade_lot"]
+                if reservation_continuity_lots
+                else None,
                 "dominant_share_pct": str(dominant_pct),
                 "multi_lot": flagged,
-                "lots": lots,
+                "lots": reservation_continuity_lots,
             }
         )
-    enriched.sort(key=lambda item: (Decimal(str(item["dominant_share_pct"])), str(item["po"])))
+    reservation_continuity_entries.sort(
+        key=lambda item: (Decimal(str(item["dominant_share_pct"])), str(item["po"]))
+    )
     if multi_lot:
-        verdict = "multi_lot_present"
-    elif enriched:
-        verdict = "single_lot_dominant"
+        reservation_continuity_verdict = "multi_lot_present"
+    elif reservation_continuity_entries:
+        reservation_continuity_verdict = "single_lot_dominant"
     else:
-        verdict = "no_reservations"
+        reservation_continuity_verdict = "no_reservations"
     return {
         "min_dominant_bp": threshold,
-        "orders": len(enriched),
+        "orders": len(reservation_continuity_entries),
         "multi_lot_orders": multi_lot,
-        "rows": enriched,
-        "verdict": verdict,
+        "rows": reservation_continuity_entries,
+        "verdict": reservation_continuity_verdict,
     }
 
 
-def relaxation_board(
-    session: Session, *, as_of: date, relaxation_days: int = 2
-) -> dict[str, object]:
+def relaxation_board(session: Session, *, as_of: date, relaxation_days: int = 2) -> Payload:
     """Received rolls still inside their relaxation window before cutting.
 
     Knit rolls are unrolled and left to settle; cutting inside the
@@ -215,43 +220,43 @@ def relaxation_board(
     are counted separately -- unknown age is not ready age.
     """
     window = v.require_range(relaxation_days, "relaxation_days", 0, 30)
-    rows = session.fetchall(
+    relaxation_rows = session.fetchall(
         "SELECT code, fabric_code, colour, shade_lot, length_m, received_date, status"
         " FROM fabric_rolls WHERE status IN ('received', 'inspected', 'reserved')"
         " ORDER BY received_date, code",
         (),
     )
-    ready: list[dict[str, object]] = []
-    relaxing: list[dict[str, object]] = []
-    undated: list[dict[str, object]] = []
-    for row in rows:
+    ready: list[Payload] = []
+    relaxing: list[Payload] = []
+    undated: list[Payload] = []
+    for row in relaxation_rows:
         if not row["received_date"]:
             undated.append({**row, "age_days": None})
             continue
         age = (as_of - v.parse_date(row["received_date"], "received_date")).days
-        entry = {**row, "age_days": age}
+        relaxation_board_entry = {**row, "age_days": age}
         if age >= window:
-            ready.append(entry)
+            ready.append(relaxation_board_entry)
         else:
-            relaxing.append(entry)
+            relaxing.append(relaxation_board_entry)
 
-    def metres(entries: list[dict[str, object]]) -> str:
+    def metres(entries: list[Payload]) -> str:
         return str(sum((row_decimal(e, "length_m") for e in entries), Decimal(0)))
 
     if relaxing:
-        verdict = "relaxing_present"
+        relaxation_board_verdict = "relaxing_present"
     elif ready:
-        verdict = "ready"
+        relaxation_board_verdict = "ready"
     else:
-        verdict = "no_stock"
-    return {
-        "as_of": as_of.isoformat(),
-        "relaxation_days": window,
-        "ready_rolls": len(ready),
-        "ready_m": metres(ready),
-        "relaxing_rolls": len(relaxing),
-        "relaxing_m": metres(relaxing),
-        "undated_rolls": len(undated),
-        "rows": relaxing + undated,
-        "verdict": verdict,
-    }
+        relaxation_board_verdict = "no_stock"
+    return dated_payload(
+        as_of,
+        relaxation_days=window,
+        ready_rolls=len(ready),
+        ready_m=metres(ready),
+        relaxing_rolls=len(relaxing),
+        relaxing_m=metres(relaxing),
+        undated_rolls=len(undated),
+        rows=relaxing + undated,
+        verdict=relaxation_board_verdict,
+    )

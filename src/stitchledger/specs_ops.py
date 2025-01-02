@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from stitchledger.spec_types import Entity, entities
+from stitchledger.spec_parse import entities
+from stitchledger.spec_types import Entity
 
 # Bundle stage order, shared with the production domain rules.
 STAGES = ("cut", "sewing", "finishing", "packing", "shipped")
