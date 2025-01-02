@@ -36,16 +36,18 @@ def seed_acme(factory: Cli) -> None:
 
 def test_supplier_scorecard_quality_risk(factory: Cli) -> None:
     seed_acme(factory)
-    result = factory.refused("fabric supplier-scorecard", supplier="Acme Textiles")
-    assert result["verdict"] == "quality_risk"
-    assert result["rolls"] == 4
-    assert result["metres"] == "6000.00"
-    assert result["passed_rolls"] == 3
-    assert result["rejected_rolls"] == 1
-    assert result["rejection_rate_pct"] == "25.00"
-    assert result["avg_points_per_passed_roll"] == "30.00"
-    assert result["tests_passed"] == 1
-    assert result["tests_failed"] == 1
+    supplier_scorecard_result = factory.refused(
+        "fabric supplier-scorecard", supplier="Acme Textiles"
+    )
+    assert supplier_scorecard_result["verdict"] == "quality_risk"
+    assert supplier_scorecard_result["rolls"] == 4
+    assert supplier_scorecard_result["metres"] == "6000.00"
+    assert supplier_scorecard_result["passed_rolls"] == 3
+    assert supplier_scorecard_result["rejected_rolls"] == 1
+    assert supplier_scorecard_result["rejection_rate_pct"] == "25.00"
+    assert supplier_scorecard_result["avg_points_per_passed_roll"] == "30.00"
+    assert supplier_scorecard_result["tests_passed"] == 1
+    assert supplier_scorecard_result["tests_failed"] == 1
 
 
 def test_supplier_board_ranks_worst_first(factory: Cli) -> None:
@@ -69,7 +71,7 @@ def test_supplier_unknown_and_watch(factory: Cli) -> None:
     inspect_roll_ok(factory, code="R-G1")
     lab_test(factory, "FT-1", "R-G1", "-2")
     lab_test(factory, "FT-2", "R-G1", "-9")
-    result = factory.ok("fabric supplier-scorecard", supplier="Gamma Weaving")
-    assert result["verdict"] == "watch"
-    assert result["tests_passed"] == 1
-    assert result["tests_failed"] == 1
+    supplier_unknown_result = factory.ok("fabric supplier-scorecard", supplier="Gamma Weaving")
+    assert supplier_unknown_result["verdict"] == "watch"
+    assert supplier_unknown_result["tests_passed"] == 1
+    assert supplier_unknown_result["tests_failed"] == 1

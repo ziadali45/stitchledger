@@ -20,6 +20,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 from stitchledger import validate as v
+from stitchledger.render import Payload, dated_payload
 from stitchledger.store import Session, row_int
 
 SKILLS = ("sewing", "overlock", "flatlock", "quality", "cutting", "pressing")
@@ -29,7 +30,7 @@ EXPIRY_HORIZON_DAYS = 90
 def _certified(session: Session, as_of: date) -> dict[str, dict[str, object]]:
     """Active, unexpired certification depth per declared skill."""
     horizon = (as_of + timedelta(days=EXPIRY_HORIZON_DAYS)).isoformat()
-    rows = session.fetchall(
+    _certified_rows = session.fetchall(
         "SELECT skill, COUNT(DISTINCT operator_code) AS operators,"
         " COUNT(DISTINCT CASE WHEN level = 'advanced' THEN operator_code END) AS advanced,"
         " SUM(CASE WHEN expiry_date <= ? THEN 1 ELSE 0 END) AS expiring_soon"
@@ -41,7 +42,7 @@ def _certified(session: Session, as_of: date) -> dict[str, dict[str, object]]:
         skill: {"skill": skill, "operators": 0, "advanced": 0, "expiring_soon": 0}
         for skill in SKILLS
     }
-    for row in rows:
+    for row in _certified_rows:
         depth[str(row["skill"])] = {
             "skill": row["skill"],
             "operators": row_int(row, "operators"),
@@ -51,46 +52,44 @@ def _certified(session: Session, as_of: date) -> dict[str, dict[str, object]]:
     return depth
 
 
-def skill_coverage_board(session: Session, *, as_of: date) -> dict[str, object]:
+def skill_coverage_board(session: Session, *, as_of: date) -> Payload:
     """Certified depth per skill; one operator is a single point of failure."""
     depth = _certified(session, as_of)
-    rows: list[dict[str, object]] = []
+    skill_coverage_rows: list[Payload] = []
     single_points: list[str] = []
     thin: list[str] = []
     for skill in SKILLS:
-        entry = depth[skill]
-        operators = int(str(entry["operators"]))
-        if operators <= 1:
-            state = "single_point"
+        skill_coverage_entry = depth[skill]
+        skill_coverage_operators = int(str(skill_coverage_entry["operators"]))
+        if skill_coverage_operators <= 1:
+            skill_coverage_state = "single_point"
             single_points.append(skill)
-        elif operators == 2:
-            state = "thin"
+        elif skill_coverage_operators == 2:
+            skill_coverage_state = "thin"
             thin.append(skill)
         else:
-            state = "covered"
-        rows.append({**entry, "state": state})
-    rows.sort(key=lambda item: (int(str(item["operators"])), str(item["skill"])))
+            skill_coverage_state = "covered"
+        skill_coverage_rows.append({**skill_coverage_entry, "state": skill_coverage_state})
+    skill_coverage_rows.sort(key=lambda item: (int(str(item["operators"])), str(item["skill"])))
     if single_points:
-        verdict = "single_point_present"
+        skill_coverage_verdict = "single_point_present"
     elif thin:
-        verdict = "thin_coverage"
+        skill_coverage_verdict = "thin_coverage"
     else:
-        verdict = "covered"
-    return {
-        "as_of": as_of.isoformat(),
-        "expiry_horizon_days": EXPIRY_HORIZON_DAYS,
-        "skills": len(rows),
-        "single_point_skills": single_points,
-        "thin_skills": thin,
-        "expiring_soon": sum(int(str(row["expiring_soon"])) for row in rows),
-        "rows": rows,
-        "verdict": verdict,
-    }
+        skill_coverage_verdict = "covered"
+    return dated_payload(
+        as_of,
+        expiry_horizon_days=EXPIRY_HORIZON_DAYS,
+        skills=len(skill_coverage_rows),
+        single_point_skills=single_points,
+        thin_skills=thin,
+        expiring_soon=sum(int(str(row["expiring_soon"])) for row in skill_coverage_rows),
+        rows=skill_coverage_rows,
+        verdict=skill_coverage_verdict,
+    )
 
 
-def cross_training_plan(
-    session: Session, *, as_of: date, target_per_skill: int = 3
-) -> dict[str, object]:
+def cross_training_plan(session: Session, *, as_of: date, target_per_skill: int = 3) -> Payload:
     """Deficit per skill against target depth, with named trainee candidates.
 
     Candidates are active grade A/B line operators not already
@@ -100,7 +99,7 @@ def cross_training_plan(
     """
     target = v.require_range(target_per_skill, "target_per_skill", 1, 50)
     depth = _certified(session, as_of)
-    operators = session.fetchall(
+    cross_training_operators = session.fetchall(
         "SELECT operator_code, name, skill_grade FROM line_operators"
         " WHERE status = 'active' AND skill_grade IN ('A', 'B')"
         " ORDER BY skill_grade, operator_code",
@@ -114,7 +113,7 @@ def cross_training_plan(
             (as_of.isoformat(),),
         )
     }
-    rows: list[dict[str, object]] = []
+    cross_training_rows: list[Payload] = []
     total_deficit = 0
     unfillable = 0
     for skill in SKILLS:
@@ -124,12 +123,12 @@ def cross_training_plan(
             continue
         candidates = [
             str(operator["operator_code"])
-            for operator in operators
+            for operator in cross_training_operators
             if (str(operator["operator_code"]), skill) not in certified_pairs
         ][:deficit]
         total_deficit += deficit
         unfillable += deficit - len(candidates)
-        rows.append(
+        cross_training_rows.append(
             {
                 "skill": skill,
                 "certified": current,
@@ -139,31 +138,29 @@ def cross_training_plan(
                 "unfillable": deficit - len(candidates),
             }
         )
-    rows.sort(key=lambda item: (-int(str(item["deficit"])), str(item["skill"])))
+    cross_training_rows.sort(key=lambda item: (-int(str(item["deficit"])), str(item["skill"])))
     if unfillable:
-        verdict = "roster_cannot_fill"
-    elif rows:
-        verdict = "training_needed"
+        cross_training_verdict = "roster_cannot_fill"
+    elif cross_training_rows:
+        cross_training_verdict = "training_needed"
     else:
-        verdict = "depth_met"
-    return {
-        "as_of": as_of.isoformat(),
-        "target_per_skill": target,
-        "skills_below_target": len(rows),
-        "total_deficit": total_deficit,
-        "unfillable": unfillable,
-        "rows": rows,
-        "verdict": verdict,
-    }
+        cross_training_verdict = "depth_met"
+    return dated_payload(
+        as_of,
+        target_per_skill=target,
+        skills_below_target=len(cross_training_rows),
+        total_deficit=total_deficit,
+        unfillable=unfillable,
+        rows=cross_training_rows,
+        verdict=cross_training_verdict,
+    )
 
 
-def absence_risk_board(
-    session: Session, *, as_of: date, window_days: int = 30
-) -> dict[str, object]:
+def absence_risk_board(session: Session, *, as_of: date, window_days: int = 30) -> Payload:
     """Attendance rate per line from recorded operator-hours, worst first."""
     window = v.require_range(window_days, "window_days", 7, 180)
     since = (as_of - timedelta(days=window)).isoformat()
-    rows = session.fetchall(
+    absence_risk_rows = session.fetchall(
         "SELECT l.code AS line, l.operators AS staffed, l.status,"
         " COUNT(pe.id) AS entry_hours,"
         " COALESCE(SUM(pe.operators_present), 0) AS present_hours,"
@@ -176,51 +173,55 @@ def absence_risk_board(
         " WHERE l.status = 'active' GROUP BY l.id ORDER BY l.code",
         (since, as_of.isoformat()),
     )
-    enriched: list[dict[str, object]] = []
+    absence_risk_entries: list[Payload] = []
     at_risk: list[str] = []
-    for row in rows:
+    for row in absence_risk_rows:
         staffed = row_int(row, "staffed")
         entry_hours = row_int(row, "entry_hours")
         present = row_int(row, "present_hours")
         expected = staffed * entry_hours
-        rate = v.quantize(Decimal(present) * 100 / expected) if expected else Decimal(100)
+        absence_risk_rate = (
+            v.quantize(Decimal(present) * 100 / expected) if expected else Decimal(100)
+        )
         if not entry_hours:
-            state = "no_entries"
-        elif rate < 85:
-            state = "high_absence"
+            absence_risk_state = "no_entries"
+        elif absence_risk_rate < 85:
+            absence_risk_state = "high_absence"
             at_risk.append(str(row["line"]))
-        elif rate < 95:
-            state = "watch"
+        elif absence_risk_rate < 95:
+            absence_risk_state = "watch"
         else:
-            state = "staffed"
-        enriched.append(
+            absence_risk_state = "staffed"
+        absence_risk_entries.append(
             {
                 "line": row["line"],
                 "staffed_operators": staffed,
                 "entry_hours": entry_hours,
                 "present_hours": present,
                 "expected_hours": expected,
-                "attendance_rate_pct": str(rate),
+                "attendance_rate_pct": str(absence_risk_rate),
                 "absent_operators": row_int(row, "absent_operators"),
                 "produced": row_int(row, "produced"),
-                "state": state,
+                "state": absence_risk_state,
             }
         )
-    enriched.sort(key=lambda item: (Decimal(str(item["attendance_rate_pct"])), str(item["line"])))
+    absence_risk_entries.sort(
+        key=lambda item: (Decimal(str(item["attendance_rate_pct"])), str(item["line"]))
+    )
     if at_risk:
-        verdict = "absence_risk_present"
-    elif any(row["state"] == "watch" for row in enriched):
-        verdict = "watch"
-    elif enriched:
-        verdict = "staffed"
+        absence_risk_verdict = "absence_risk_present"
+    elif any(row["state"] == "watch" for row in absence_risk_entries):
+        absence_risk_verdict = "watch"
+    elif absence_risk_entries:
+        absence_risk_verdict = "staffed"
     else:
-        verdict = "no_active_lines"
-    return {
-        "as_of": as_of.isoformat(),
-        "window_days": window,
-        "since": since,
-        "lines": len(enriched),
-        "at_risk_lines": at_risk,
-        "rows": enriched,
-        "verdict": verdict,
-    }
+        absence_risk_verdict = "no_active_lines"
+    return dated_payload(
+        as_of,
+        window_days=window,
+        since=since,
+        lines=len(absence_risk_entries),
+        at_risk_lines=at_risk,
+        rows=absence_risk_entries,
+        verdict=absence_risk_verdict,
+    )

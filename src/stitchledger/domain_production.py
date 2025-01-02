@@ -8,12 +8,13 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.errors import refused, unusable
 from stitchledger.records import get_record
+from stitchledger.render import Payload
 from stitchledger.specs import entity
 from stitchledger.specs_ops import STAGES
 from stitchledger.store import Session, row_decimal, row_int, row_text
 
 
-def move_bundle(session: Session, key: object, *, to_stage: str, actor: str) -> dict[str, object]:
+def move_bundle(session: Session, key: object, *, to_stage: str, actor: str) -> Payload:
     """Advance a bundle exactly one stage; skipping stages is refused."""
     v.require_choice(to_stage, "to_stage", STAGES)
     with session.transaction():
@@ -42,13 +43,13 @@ def move_bundle(session: Session, key: object, *, to_stage: str, actor: str) -> 
         return get_record(session, entity("bundle"), row_int(bundle, "id"))
 
 
-def wip_by_stage(session: Session) -> dict[str, object]:
-    rows = session.fetchall(
+def wip_by_stage(session: Session) -> Payload:
+    wip_by_stage_rows = session.fetchall(
         "SELECT stage, COUNT(*) AS bundles, COALESCE(SUM(quantity), 0) AS pieces"
         " FROM bundles WHERE status IN ('open', 'rework', 'complete')"
         " GROUP BY stage"
     )
-    by_stage = {str(r["stage"]): r for r in rows}
+    by_stage = {str(r["stage"]): r for r in wip_by_stage_rows}
     out = [
         {
             "stage": stage,
@@ -60,14 +61,14 @@ def wip_by_stage(session: Session) -> dict[str, object]:
     return {"total_pieces": sum(row_int(r, "pieces") for r in out), "rows": out}
 
 
-def line_efficiency(session: Session, line_id: int, *, entry_date: date) -> dict[str, object]:
+def line_efficiency(session: Session, line_id: int, *, entry_date: date) -> Payload:
     """One line-day: produced, DHU and efficiency against style SMV.
 
     Earned minutes use each PO's style SMV, aggregated in SQL by style so
     a mixed-style day is not credited at one blended rate.
     """
     line = get_record(session, entity("sewing-line"), line_id)
-    rows = session.fetchall(
+    line_efficiency_rows = session.fetchall(
         "SELECT pe.po_id, po.code AS po_code, st.smv_minutes,"
         " SUM(pe.produced) AS produced, SUM(pe.defects) AS defects,"
         " MAX(pe.operators_present) AS operators"
@@ -78,13 +79,19 @@ def line_efficiency(session: Session, line_id: int, *, entry_date: date) -> dict
         " GROUP BY pe.po_id, po.code, st.smv_minutes ORDER BY po.code",
         (line_id, entry_date.isoformat()),
     )
-    produced = sum(row_int(r, "produced") for r in rows)
-    defects = sum(row_int(r, "defects") for r in rows)
+    produced = sum(row_int(r, "produced") for r in line_efficiency_rows)
+    defects = sum(row_int(r, "defects") for r in line_efficiency_rows)
     earned = sum(
-        (Decimal(row_int(r, "produced")) * row_decimal(r, "smv_minutes") for r in rows), Decimal(0)
+        (
+            Decimal(row_int(r, "produced")) * row_decimal(r, "smv_minutes")
+            for r in line_efficiency_rows
+        ),
+        Decimal(0),
     )
-    operators = max((row_int(r, "operators") for r in rows), default=0)
-    attended = Decimal(operators) * Decimal(row_int(line, "shift_minutes"))
+    line_efficiency_operators = max(
+        (row_int(r, "operators") for r in line_efficiency_rows), default=0
+    )
+    attended = Decimal(line_efficiency_operators) * Decimal(row_int(line, "shift_minutes"))
     return {
         "line": line["code"],
         "date": entry_date.isoformat(),
@@ -94,31 +101,31 @@ def line_efficiency(session: Session, line_id: int, *, entry_date: date) -> dict
         "earned_minutes": str(v.quantize(earned)),
         "attended_minutes": str(attended),
         "efficiency_pct": str(v.quantize(earned * 100 / attended)) if attended else "0",
-        "rows": rows,
+        "rows": line_efficiency_rows,
     }
 
 
-def hourly_profile(session: Session, line_id: int, *, entry_date: date) -> dict[str, object]:
-    rows = session.fetchall(
+def hourly_profile(session: Session, line_id: int, *, entry_date: date) -> Payload:
+    hourly_rows = session.fetchall(
         "SELECT hour, SUM(produced) AS produced, SUM(defects) AS defects"
         " FROM production_entries WHERE line_id = ? AND entry_date = ?"
         " GROUP BY hour ORDER BY hour",
         (line_id, entry_date.isoformat()),
     )
-    peak = max(rows, key=lambda r: row_int(r, "produced"), default=None)
+    peak = max(hourly_rows, key=lambda r: row_int(r, "produced"), default=None)
     return {
         "line_id": line_id,
         "date": entry_date.isoformat(),
         "peak_hour": peak["hour"] if peak else None,
         "peak_produced": peak["produced"] if peak else 0,
-        "rows": rows,
+        "rows": hourly_rows,
     }
 
 
-def cut_reconciliation(session: Session, po_id: int) -> dict[str, object]:
+def cut_reconciliation(session: Session, po_id: int) -> Payload:
     """Ordered vs planned vs bundled vs packed vs shipped for one PO."""
-    po = get_record(session, entity("purchase-order"), po_id)
-    row = session.fetchone(
+    cut_reconciliation_order = get_record(session, entity("purchase-order"), po_id)
+    cut_reconciliation_row = session.fetchone(
         "SELECT"
         " COALESCE((SELECT SUM(planned_qty) FROM cut_plans WHERE po_id = ?"
         "   AND status != 'cancelled'), 0) AS planned,"
@@ -130,16 +137,16 @@ def cut_reconciliation(session: Session, po_id: int) -> dict[str, object]:
         "   AND status IN ('loaded','in_transit','delivered')), 0) AS shipped",
         (po_id, po_id, po_id, po_id),
     )
-    if row is None:  # aggregate SELECT always yields one row
+    if cut_reconciliation_row is None:  # aggregate SELECT always yields one row
         raise unusable("db_corrupt", "aggregate query returned no row")
-    ordered = row_int(po, "quantity")
+    ordered = row_int(cut_reconciliation_order, "quantity")
     return {
-        "po": po["code"],
+        "po": cut_reconciliation_order["code"],
         "ordered": ordered,
-        "planned": row_int(row, "planned"),
-        "bundled": row_int(row, "bundled"),
-        "packed": row_int(row, "packed"),
-        "shipped": row_int(row, "shipped"),
-        "cut_variance": row_int(row, "bundled") - ordered,
-        "ship_shortage": ordered - row_int(row, "shipped"),
+        "planned": row_int(cut_reconciliation_row, "planned"),
+        "bundled": row_int(cut_reconciliation_row, "bundled"),
+        "packed": row_int(cut_reconciliation_row, "packed"),
+        "shipped": row_int(cut_reconciliation_row, "shipped"),
+        "cut_variance": row_int(cut_reconciliation_row, "bundled") - ordered,
+        "ship_shortage": ordered - row_int(cut_reconciliation_row, "shipped"),
     }

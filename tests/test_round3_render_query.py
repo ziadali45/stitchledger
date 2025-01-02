@@ -14,22 +14,22 @@ from stitchledger.store import Session
 
 def test_boards_render_text(factory: Cli) -> None:
     factory.create("machine", code="M-1")
-    code, text, _ = factory.text("machine board", as_of="2026-03-20")
-    assert code == 0
+    boards_render_code, text, _ = factory.text("machine board", as_of="2026-03-20")
+    assert boards_render_code == 0
     assert "M-1" in text
     assert "covered" in text
-    code, text, _ = factory.text("schedule board", as_of="2026-04-05")
-    assert code == 1
+    boards_render_code, text, _ = factory.text("schedule board", as_of="2026-04-05")
+    assert boards_render_code == 1
     assert "PO-1" in text
     assert "unbooked_late" in text
-    code, text, _ = factory.text("certification board", as_of="2026-03-20")
-    assert code == 0
+    boards_render_code, text, _ = factory.text("certification board", as_of="2026-03-20")
+    assert boards_render_code == 0
     assert "covered" in text
-    code, text, _ = factory.text("health")
-    assert code == 0
+    boards_render_code, text, _ = factory.text("health")
+    assert boards_render_code == 0
     assert "schema_version" in text
-    code, text, _ = factory.text("metrics")
-    assert code == 0
+    boards_render_code, text, _ = factory.text("metrics")
+    assert boards_render_code == 0
     assert "stitchledger_schema_version" in text
 
 
@@ -55,3 +55,14 @@ def test_board_query_counts_do_not_grow_with_rows(factory: Cli) -> None:
     assert impact_queries <= 3
     board_queries = _count_queries(factory, lambda s: schedule_board(s, as_of=date(2026, 3, 20)))
     assert board_queries <= 3
+
+
+def test_dated_payload_envelope_puts_as_of_first() -> None:
+    from datetime import date
+
+    from stitchledger.render import dated_payload
+
+    envelope = dated_payload(date(2026, 3, 25), open_orders=3, verdict="audit_ready")
+    assert list(envelope) == ["as_of", "open_orders", "verdict"]
+    assert envelope["as_of"] == "2026-03-25"
+    assert envelope["open_orders"] == 3

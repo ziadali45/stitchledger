@@ -17,11 +17,15 @@ def test_quantity_amendment_lifecycle(factory: Cli) -> None:
     impact = factory.negative("purchase-order", "amendments", "--key", "PO-1")
     assert impact["open_amendments"][0]["value_delta_cents"] == 125000
     assert impact["total_value_delta_cents"] == 125000
-    refused = factory.refused("order-amendment apply", key="AMD-1", as_of="2026-03-20")
-    assert refused["error"] == "amendment_not_approved"
+    quantity_amendment_refused = factory.refused(
+        "order-amendment apply", key="AMD-1", as_of="2026-03-20"
+    )
+    assert quantity_amendment_refused["error"] == "amendment_not_approved"
     factory.create("actor", code="merch", name="Merch", role="merchandiser")
-    payload = factory.negative("order-amendment", "approve", "--key", "AMD-1", actor="merch")
-    assert payload["error"] == "permission_denied"
+    quantity_amendment_payload = factory.negative(
+        "order-amendment", "approve", "--key", "AMD-1", actor="merch"
+    )
+    assert quantity_amendment_payload["error"] == "permission_denied"
     approved = factory.ok("order-amendment approve", key="AMD-1")
     assert approved["status"] == "approved"
     applied = factory.ok("order-amendment apply", key="AMD-1", as_of="2026-03-20")
@@ -51,16 +55,20 @@ def test_quantity_floor_and_price_lock(factory: Cli) -> None:
     produce(factory, 800)
     propose(factory, "AMD-2", "quantity", new_quantity=700)
     factory.ok("order-amendment approve", key="AMD-2")
-    refused = factory.refused("order-amendment apply", key="AMD-2", as_of="2026-03-20")
-    assert refused["error"] == "quantity_below_produced"
-    assert refused["details"]["floor"] == 800
+    quantity_floor_refused = factory.refused(
+        "order-amendment apply", key="AMD-2", as_of="2026-03-20"
+    )
+    assert quantity_floor_refused["error"] == "quantity_below_produced"
+    assert quantity_floor_refused["details"]["floor"] == 800
     order = factory.ok("purchase-order show", key="PO-1")
     assert order["quantity"] == 1000
     propose(factory, "AMD-3", "price", new_price_cents="6.50")
     factory.ok("order-amendment approve", key="AMD-3")
     make_invoice(factory)
-    refused = factory.refused("order-amendment apply", key="AMD-3", as_of="2026-03-20")
-    assert refused["error"] == "price_locked_by_invoice"
+    quantity_floor_refused = factory.refused(
+        "order-amendment apply", key="AMD-3", as_of="2026-03-20"
+    )
+    assert quantity_floor_refused["error"] == "price_locked_by_invoice"
 
 
 def test_price_and_ship_date_apply(factory: Cli) -> None:
@@ -73,8 +81,8 @@ def test_price_and_ship_date_apply(factory: Cli) -> None:
     impact = factory.negative("purchase-order", "amendments", "--key", "PO-1")
     assert impact["open_amendments"][0]["ship_shift_days"] == 14
     factory.ok("order-amendment approve", key="AMD-5")
-    refused = factory.refused("order-amendment apply", key="AMD-5", as_of="2026-04-20")
-    assert refused["error"] == "ship_date_in_past"
+    price_and_refused = factory.refused("order-amendment apply", key="AMD-5", as_of="2026-04-20")
+    assert price_and_refused["error"] == "ship_date_in_past"
     applied = factory.ok("order-amendment apply", key="AMD-5", as_of="2026-03-20")
     assert applied["applied_value"] == "2026-04-15"
 

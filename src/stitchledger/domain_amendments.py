@@ -15,6 +15,7 @@ from datetime import date
 from stitchledger import validate as v
 from stitchledger.errors import refused
 from stitchledger.records import create_record, get_record, transition_record, update_record
+from stitchledger.render import Payload
 from stitchledger.specs import entity
 from stitchledger.store import Row, Session, require_row, row_int
 
@@ -35,7 +36,7 @@ def _open_order(session: Session, po_id: object) -> Row:
     return order
 
 
-def propose_amendment(session: Session, raw: dict[str, object], *, actor: str) -> dict[str, object]:
+def propose_amendment(session: Session, raw: dict[str, object], *, actor: str) -> Payload:
     """Propose one buyer change against an open purchase order.
 
     Exactly the field matching the amendment kind may be set, and the
@@ -80,7 +81,7 @@ def propose_amendment(session: Session, raw: dict[str, object], *, actor: str) -
     }
 
 
-def approve_amendment(session: Session, amendment_id: int, *, actor: str) -> dict[str, object]:
+def approve_amendment(session: Session, amendment_id: int, *, actor: str) -> Payload:
     """Approve a proposed amendment (approver only)."""
     amendment = get_record(session, entity("order-amendment"), amendment_id)
     if amendment["status"] != "proposed":
@@ -107,9 +108,7 @@ def _produced_floor(session: Session, po_id: int) -> int:
     return max(row_int(row, "produced"), row_int(row, "packed"))
 
 
-def apply_amendment(
-    session: Session, amendment_id: int, *, as_of: str, actor: str
-) -> dict[str, object]:
+def apply_amendment(session: Session, amendment_id: int, *, as_of: str, actor: str) -> Payload:
     """Apply an approved amendment to its purchase order atomically.
 
     The floor checks run inside the write transaction against the
@@ -183,31 +182,31 @@ def apply_amendment(
     }
 
 
-def amendment_impact(session: Session, po_id: int) -> dict[str, object]:
+def amendment_impact(session: Session, po_id: int) -> Payload:
     """Open amendments on an order with value or schedule impact.
 
     Impact is measured against the order as it stands, so a stack of
     proposals shows what approving each one would do today.
     """
     order = get_record(session, entity("purchase-order"), po_id)
-    rows = session.fetchall(
+    amendment_impact_rows = session.fetchall(
         "SELECT code, kind, new_quantity, new_price_cents, new_ship_date, status"
         " FROM order_amendments WHERE po_id = ?"
         " AND status IN ('proposed','approved') ORDER BY id",
         (po_id,),
     )
-    quantity = row_int(order, "quantity")
+    amendment_impact_quantity = row_int(order, "quantity")
     price = row_int(order, "unit_price_cents")
     ship = date.fromisoformat(str(order["ship_date"]))
-    impact: list[dict[str, object]] = []
+    impact: list[Payload] = []
     total_delta = 0
-    for row in rows:
+    for row in amendment_impact_rows:
         kind = str(row["kind"])
         if kind == "quantity":
-            delta = (row_int(row, "new_quantity") - quantity) * price
-            detail: dict[str, object] = {"value_delta_cents": delta}
+            delta = (row_int(row, "new_quantity") - amendment_impact_quantity) * price
+            detail: Payload = {"value_delta_cents": delta}
         elif kind == "price":
-            delta = (row_int(row, "new_price_cents") - price) * quantity
+            delta = (row_int(row, "new_price_cents") - price) * amendment_impact_quantity
             detail = {"value_delta_cents": delta}
         else:
             delta = 0
@@ -217,10 +216,10 @@ def amendment_impact(session: Session, po_id: int) -> dict[str, object]:
         impact.append({"code": row["code"], "kind": kind, "status": row["status"], **detail})
     return {
         "po_code": order["code"],
-        "quantity": quantity,
+        "quantity": amendment_impact_quantity,
         "unit_price_cents": price,
         "ship_date": order["ship_date"],
-        "order_value_cents": quantity * price,
+        "order_value_cents": amendment_impact_quantity * price,
         "open_amendments": impact,
         "total_value_delta_cents": total_delta,
         "verdict": "amendments_open" if impact else "no_open_amendments",

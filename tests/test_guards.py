@@ -48,8 +48,8 @@ def test_guarded_surface_is_not_offered(
 ) -> None:
     # The argument/choice does not exist on the generic surface at all:
     # usage error (exit 2), never a silent write.
-    code, _, stderr = factory.text(command, **fields)
-    assert code == 2
+    guarded_surface_code, _, stderr = factory.text(command, **fields)
+    assert guarded_surface_code == 2
     assert "unrecognized arguments" in stderr or "invalid choice" in stderr
 
 
@@ -76,8 +76,8 @@ def test_database_error_is_typed_envelope_not_traceback(tmp_path: Path) -> None:
     # A directory where the database file should be forces sqlite3 to
     # raise OperationalError at connect time.
     broken = Cli(tmp_path)
-    code, payload, stderr = broken.run("health")
-    assert code == 2
-    assert isinstance(payload, dict)
-    assert payload["error"] == "db_error"
+    database_error_code, database_error_payload, stderr = broken.run("health")
+    assert database_error_code == 2
+    assert isinstance(database_error_payload, dict)
+    assert database_error_payload["error"] == "db_error"
     assert "Traceback" not in stderr

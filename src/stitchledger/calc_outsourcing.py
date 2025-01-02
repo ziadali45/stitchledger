@@ -33,36 +33,36 @@ def make_or_buy_volume(values: Values) -> dict[str, object]:
     """
     fixed = i(values, "fixed_setup_cents")
     variable = i(values, "inhouse_variable_cents_per_piece")
-    rate = i(values, "vendor_rate_cents_per_piece")
+    make_or_rate = i(values, "vendor_rate_cents_per_piece")
     transport = i(values, "transport_cents_per_piece")
     reject_rate = bp_frac(values, "reject_bp")
     handling = i(values, "handling_cents_per_reject")
     planned = positive_int(values, "planned_pieces")
     if reject_rate >= 1:
         raise unusable("bad_reject_rate", "reject_bp must be below 10000")
-    vendor_per_accepted = Decimal(rate) + (Decimal(transport) + reject_rate * handling) / (
+    vendor_per_accepted = Decimal(make_or_rate) + (Decimal(transport) + reject_rate * handling) / (
         1 - reject_rate
     )
-    margin = vendor_per_accepted - variable
-    breakeven = ceil(Decimal(fixed) / margin) if margin > 0 else None
+    make_or_margin = vendor_per_accepted - variable
+    breakeven = ceil(Decimal(fixed) / make_or_margin) if make_or_margin > 0 else None
     inhouse_total = fixed + variable * planned
     vendor_total = v.quantize(vendor_per_accepted * planned, "1")
     if inhouse_total < vendor_total:
-        verdict = "inhouse_cheaper"
+        make_or_verdict = "inhouse_cheaper"
     elif vendor_total < inhouse_total:
-        verdict = "vendor_cheaper"
+        make_or_verdict = "vendor_cheaper"
     else:
-        verdict = "equal_cost"
+        make_or_verdict = "equal_cost"
     return {
         "vendor_cents_per_accepted": v.quantize(vendor_per_accepted),
         "inhouse_variable_cents_per_piece": variable,
-        "margin_cents_per_piece": v.quantize(margin),
+        "margin_cents_per_piece": v.quantize(make_or_margin),
         "breakeven_pieces": breakeven,
         "planned_pieces": planned,
         "inhouse_total_cents": inhouse_total,
         "vendor_total_cents": vendor_total,
         "saving_cents": abs(Decimal(inhouse_total) - vendor_total),
-        "verdict": verdict,
+        "verdict": make_or_verdict,
     }
 
 
@@ -78,21 +78,21 @@ def capacity_reservation_cost(values: Values) -> dict[str, object]:
     Break-even utilisation is the fee over the premium.
     """
     per_day = positive_int(values, "reserved_pieces_per_day")
-    days = positive_int(values, "days")
+    capacity_reservation_days = positive_int(values, "days")
     fee = i(values, "reservation_fee_cents_per_piece")
     utilisation = bp_frac(values, "utilisation_bp")
     premium = positive_int(values, "spot_premium_cents_per_piece")
-    reserved = per_day * days
+    reserved = per_day * capacity_reservation_days
     used = Decimal(reserved) * utilisation
     reservation_cost = reserved * fee
     spot_cost = used * premium
     saving = spot_cost - reservation_cost
     if saving > 0:
-        verdict = "reservation_pays"
+        capacity_reservation_verdict = "reservation_pays"
     elif saving < 0:
-        verdict = "spot_cheaper"
+        capacity_reservation_verdict = "spot_cheaper"
     else:
-        verdict = "break_even"
+        capacity_reservation_verdict = "break_even"
     return {
         "reserved_pieces": reserved,
         "used_pieces": v.quantize(used, "1"),
@@ -104,7 +104,7 @@ def capacity_reservation_cost(values: Values) -> dict[str, object]:
             v.quantize(Decimal(reservation_cost) / used) if used else None
         ),
         "breakeven_utilisation_pct": v.quantize(Decimal(fee) * 100 / premium),
-        "verdict": verdict,
+        "verdict": capacity_reservation_verdict,
     }
 
 
@@ -114,22 +114,22 @@ def capacity_reservation_cost(values: Values) -> dict[str, object]:
 )
 def expedite_premium(values: Values) -> dict[str, object]:
     """Expedite premium against the late penalty and chargebacks avoided."""
-    pieces = positive_int(values, "pieces")
-    rate = i(values, "base_rate_cents_per_piece")
+    expedite_premium_pieces = positive_int(values, "pieces")
+    expedite_premium_rate = i(values, "base_rate_cents_per_piece")
     premium_rate = bp_frac(values, "premium_bp")
     days_saved = positive_int(values, "days_saved")
     penalty_per_day = i(values, "late_penalty_cents_per_day")
     chargeback = i(values, "avoided_chargeback_cents")
-    base_cost = pieces * rate
+    base_cost = expedite_premium_pieces * expedite_premium_rate
     premium = Decimal(base_cost) * premium_rate
     benefit = Decimal(days_saved * penalty_per_day + chargeback)
     net = benefit - premium
     if net > 0:
-        verdict = "expedite"
+        expedite_premium_verdict = "expedite"
     elif net < 0:
-        verdict = "not_worth_it"
+        expedite_premium_verdict = "not_worth_it"
     else:
-        verdict = "break_even"
+        expedite_premium_verdict = "break_even"
     return {
         "base_cost_cents": base_cost,
         "premium_cents": v.quantize(premium, "1"),
@@ -137,7 +137,7 @@ def expedite_premium(values: Values) -> dict[str, object]:
         "benefit_cents": v.quantize(benefit, "1"),
         "net_benefit_cents": v.quantize(net, "1"),
         "premium_cents_per_day_saved": v.quantize(premium / days_saved, "1"),
-        "verdict": verdict,
+        "verdict": expedite_premium_verdict,
     }
 
 
@@ -154,29 +154,31 @@ def reject_chargeback(values: Values) -> dict[str, object]:
     two are not double-counted.
     """
     rejected = i(values, "rejected_pieces")
-    value = i(values, "garment_value_cents_per_piece")
-    rate = i(values, "vendor_rate_cents_per_piece")
+    reject_chargeback_value = i(values, "garment_value_cents_per_piece")
+    reject_chargeback_rate = i(values, "vendor_rate_cents_per_piece")
     chargeback_rate = bp_frac(values, "chargeback_bp")
     cap = i(values, "cap_cents")
-    gross_loss = rejected * value
-    uncapped = Decimal(rejected * value) * chargeback_rate
+    gross_loss = rejected * reject_chargeback_value
+    uncapped = Decimal(rejected * reject_chargeback_value) * chargeback_rate
     recoverable = min(uncapped, Decimal(cap)) if cap else uncapped
     capped = bool(cap) and uncapped > cap
     if chargeback_rate == 0 or rejected == 0:
-        verdict = "no_chargeback"
+        reject_chargeback_verdict = "no_chargeback"
     elif capped:
-        verdict = "capped"
+        reject_chargeback_verdict = "capped"
     else:
-        verdict = "recoverable"
+        reject_chargeback_verdict = "recoverable"
     return {
         "gross_value_loss_cents": gross_loss,
-        "chargeback_cents_per_piece": v.quantize(Decimal(value) * chargeback_rate),
+        "chargeback_cents_per_piece": v.quantize(
+            Decimal(reject_chargeback_value) * chargeback_rate
+        ),
         "uncapped_chargeback_cents": v.quantize(uncapped, "1"),
         "recoverable_cents": v.quantize(recoverable, "1"),
         "cap_applied": capped,
         "net_value_loss_cents": v.quantize(Decimal(gross_loss) - recoverable, "1"),
-        "unpaid_vendor_rate_cents": rejected * rate,
-        "verdict": verdict,
+        "unpaid_vendor_rate_cents": rejected * reject_chargeback_rate,
+        "verdict": reject_chargeback_verdict,
     }
 
 
@@ -190,23 +192,23 @@ def retention_financing_cost(values: Values) -> dict[str, object]:
     """
     payable = positive_int(values, "payable_cents")
     retention_rate = bp_frac(values, "retention_bp")
-    days = i(values, "retention_days")
+    retention_financing_days = i(values, "retention_days")
     annual_rate = bp_frac(values, "annual_rate_bp")
     retained = Decimal(payable) * retention_rate
-    financing = retained * annual_rate * days / 365
+    financing = retained * annual_rate * retention_financing_days / 365
     effective_pct = pct(financing, Decimal(payable))
     if retention_rate == 0:
-        verdict = "no_retention"
+        retention_financing_verdict = "no_retention"
     elif effective_pct > 1:
-        verdict = "retention_costly"
+        retention_financing_verdict = "retention_costly"
     else:
-        verdict = "retention_cheap"
+        retention_financing_verdict = "retention_cheap"
     return {
         "retained_cents": v.quantize(retained, "1"),
         "released_now_cents": v.quantize(Decimal(payable) - retained, "1"),
         "financing_cost_cents": v.quantize(financing, "1"),
         "effective_cost_pct_of_payable": effective_pct,
-        "verdict": verdict,
+        "verdict": retention_financing_verdict,
     }
 
 
@@ -221,7 +223,7 @@ def dual_sourcing_split(values: Values) -> dict[str, object]:
     and whatever the primary cannot hold. The premium over the
     all-primary rate is the price of keeping the second source warm.
     """
-    total = positive_int(values, "total_pieces")
+    dual_sourcing_total = positive_int(values, "total_pieces")
     primary_capacity = i(values, "primary_capacity")
     secondary_capacity = i(values, "secondary_capacity")
     primary_rate = i(values, "primary_rate_cents")
@@ -229,25 +231,25 @@ def dual_sourcing_split(values: Values) -> dict[str, object]:
     min_share = bp_frac(values, "min_secondary_bp")
     if secondary_rate < primary_rate:
         raise unusable("bad_rates", "secondary_rate_cents must not undercut the primary rate")
-    minimum_secondary = ceil(Decimal(total) * min_share)
+    minimum_secondary = ceil(Decimal(dual_sourcing_total) * min_share)
     if minimum_secondary > secondary_capacity:
         raise unusable(
             "min_share_unavailable", "secondary capacity cannot hold the minimum qualifying share"
         )
-    secondary = max(minimum_secondary, total - primary_capacity)
-    if secondary > secondary_capacity or secondary > total:
+    secondary = max(minimum_secondary, dual_sourcing_total - primary_capacity)
+    if secondary > secondary_capacity or secondary > dual_sourcing_total:
         raise unusable("insufficient_capacity", "combined capacity cannot hold total_pieces")
-    primary = total - secondary
+    primary = dual_sourcing_total - secondary
     total_cost = primary * primary_rate + secondary * secondary_rate
-    premium = total_cost - total * primary_rate
+    premium = total_cost - dual_sourcing_total * primary_rate
     return {
         "primary_pieces": primary,
         "secondary_pieces": secondary,
-        "secondary_share_pct": pct(Decimal(secondary), Decimal(total)),
+        "secondary_share_pct": pct(Decimal(secondary), Decimal(dual_sourcing_total)),
         "primary_cost_cents": primary * primary_rate,
         "secondary_cost_cents": secondary * secondary_rate,
         "total_cost_cents": total_cost,
-        "blended_cents_per_piece": v.quantize(Decimal(total_cost) / total),
+        "blended_cents_per_piece": v.quantize(Decimal(total_cost) / dual_sourcing_total),
         "qualification_premium_cents": premium,
         "verdict": "dual_sourced" if secondary else "single_sourced",
     }

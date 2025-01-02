@@ -29,21 +29,23 @@ def entry(cli: Cli, hour: int, produced: int, present: int) -> None:
 def test_attendance_impact_prices_absence(factory: Cli) -> None:
     entry(factory, 9, 800, 20)
     entry(factory, 10, 800, 20)
-    result = factory.negative("sewing-line", "attendance", "--key", "L-1", "--period", "2026-03")
-    assert result["roster_operators"] == 25
-    assert result["missing_operator_hours"] == 10
-    assert result["absenteeism_pct"] == "20.00"
-    assert result["pieces_per_operator_hour"] == "40.00"
-    assert result["estimated_lost_pieces"] == 400
-    assert result["verdict"] == "high_absence"
+    attendance_impact_result = factory.negative(
+        "sewing-line", "attendance", "--key", "L-1", "--period", "2026-03"
+    )
+    assert attendance_impact_result["roster_operators"] == 25
+    assert attendance_impact_result["missing_operator_hours"] == 10
+    assert attendance_impact_result["absenteeism_pct"] == "20.00"
+    assert attendance_impact_result["pieces_per_operator_hour"] == "40.00"
+    assert attendance_impact_result["estimated_lost_pieces"] == 400
+    assert attendance_impact_result["verdict"] == "high_absence"
 
 
 def test_attendance_full_crew_normal(factory: Cli) -> None:
     entry(factory, 9, 1000, 25)
-    result = factory.ok("sewing-line attendance", key="L-1", period="2026-03")
-    assert result["absenteeism_pct"] == "0.00"
-    assert result["estimated_lost_pieces"] == 0
-    assert result["verdict"] == "normal"
+    attendance_full_result = factory.ok("sewing-line attendance", key="L-1", period="2026-03")
+    assert attendance_full_result["absenteeism_pct"] == "0.00"
+    assert attendance_full_result["estimated_lost_pieces"] == 0
+    assert attendance_full_result["verdict"] == "normal"
     empty = factory.ok("sewing-line attendance", key="L-1", period="2026-02")
     assert empty["entry_hours"] == 0
     assert empty["verdict"] == "normal"

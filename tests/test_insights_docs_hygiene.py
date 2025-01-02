@@ -80,15 +80,15 @@ def report(factory: Cli, name: str, as_of: str = "2026-04-10") -> dict:
 def test_every_report_runs_over_seeded_factory(factory: Cli) -> None:
     seed_rich(factory)
     listing = factory.ok("report list")
-    assert listing["total"] == 149
+    assert listing["total"] == 197
     assert [row["name"] for row in listing["rows"]] == [r.name for r in REPORTS]
     assert len({row["name"] for row in listing["rows"]}) == listing["total"]
     for declared in REPORTS:
-        result = report(factory, declared.name)
-        assert result["report"] == declared.name
-        assert result["description"] == declared.description
-        assert result["total"] == len(result["rows"])
-        assert isinstance(result["rows"], list)
+        every_report_result = report(factory, declared.name)
+        assert every_report_result["report"] == declared.name
+        assert every_report_result["description"] == declared.description
+        assert every_report_result["total"] == len(every_report_result["rows"])
+        assert isinstance(every_report_result["rows"], list)
 
 
 def test_order_and_buyer_reports(factory: Cli) -> None:
@@ -172,8 +172,11 @@ def test_finance_compliance_and_planning_reports(factory: Cli) -> None:
 
 def test_reports_on_empty_factory_and_refusals(cli: Cli) -> None:
     for declared in REPORTS:
-        result = cli.ok("report run", name=declared.name, as_of="2026-04-10")
-        assert result["rows"] == [] or declared.name in {"wip-by-stage", "audit-activity"}
+        reports_on_result = cli.ok("report run", name=declared.name, as_of="2026-04-10")
+        assert reports_on_result["rows"] == [] or declared.name in {
+            "wip-by-stage",
+            "audit-activity",
+        }
     unknown = cli.refused("report run", name="nope", expect=2)
     assert unknown["error"] == "unknown_report"
     bad_limit = cli.refused("report run", name="orders-by-status", limit=9999, expect=2)
@@ -189,8 +192,8 @@ def test_command_reference_is_pinned_to_live_table() -> None:
     spec.loader.exec_module(module)
     rendered = module.render()
     assert (ROOT / "docs" / "commands.md").read_text(encoding="utf-8") == rendered
-    assert "Leaf commands: 451" in rendered
-    assert len(all_commands()) == 451
+    assert "Leaf commands: 483" in rendered
+    assert len(all_commands()) == 483
     names = [command.name for command in all_commands()]
     assert len(names) == len(set(names))
 
@@ -226,13 +229,13 @@ def tracked_files() -> list[str]:
 def test_tracked_tree_hygiene() -> None:
     forbidden_names = {"STATE.md", "TODO.md", "PLAN.md", "NOTES.md", "SCRATCH.md", ".env"}
     forbidden_suffixes = (".log", ".pyc", ".db", ".sqlite", ".coverage")
-    for name in tracked_files():
-        path = Path(name)
-        assert path.name not in forbidden_names, name
-        assert not name.endswith(forbidden_suffixes), name
-        assert "__pycache__" not in path.parts, name
-        assert ".venv" not in path.parts, name
-        assert "htmlcov" not in path.parts, name
+    for tracked_tree_name in tracked_files():
+        path = Path(tracked_tree_name)
+        assert path.name not in forbidden_names, tracked_tree_name
+        assert not tracked_tree_name.endswith(forbidden_suffixes), tracked_tree_name
+        assert "__pycache__" not in path.parts, tracked_tree_name
+        assert ".venv" not in path.parts, tracked_tree_name
+        assert "htmlcov" not in path.parts, tracked_tree_name
 
 
 def test_gitignore_covers_internal_and_secret_patterns() -> None:
@@ -265,8 +268,8 @@ def test_gitignore_covers_internal_and_secret_patterns() -> None:
 def test_version_single_source_and_changelog() -> None:
     import stitchledger
 
-    assert stitchledger.__version__ == "0.4.0"
+    assert stitchledger.__version__ == "0.5.0"
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-    assert "## 0.4.0" in changelog
+    assert "## 0.5.0" in changelog
     pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
     assert 'dynamic = ["version"]' in pyproject

@@ -14,6 +14,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 
 from stitchledger import validate as v
+from stitchledger.render import Payload
 from stitchledger.store import Session, row_int
 
 
@@ -22,9 +23,7 @@ def _horizon(as_of: date, horizon_days: int) -> date:
     return as_of + timedelta(days=days)
 
 
-def lc_exposure_board(
-    session: Session, *, as_of: date, horizon_days: int = 30
-) -> dict[str, object]:
+def lc_exposure_board(session: Session, *, as_of: date, horizon_days: int = 30) -> Payload:
     """LC scheduled, overdue and unscheduled value per open order.
 
     An order shipping inside the horizon whose milestone shares do
@@ -34,7 +33,7 @@ def lc_exposure_board(
     """
     horizon = _horizon(as_of, horizon_days)
     day = as_of.isoformat()
-    rows = session.fetchall(
+    lc_exposure_rows = session.fetchall(
         "SELECT po.code AS po, b.code AS buyer, po.ship_date, po.status AS po_status,"
         " po.quantity * po.unit_price_cents AS po_value_cents,"
         " COALESCE(m.milestones, 0) AS milestones,"
@@ -64,73 +63,75 @@ def lc_exposure_board(
         " ORDER BY po.ship_date, po.code",
         (day, day, horizon.isoformat()),
     )
-    enriched: list[dict[str, object]] = []
-    for row in rows:
-        value = row_int(row, "po_value_cents")
+    lc_exposure_entries: list[Payload] = []
+    for row in lc_exposure_rows:
+        lc_exposure_value = row_int(row, "po_value_cents")
         scheduled = row_int(row, "scheduled_cents")
         allocated = row_int(row, "allocated_bp")
         ship_date = v.parse_date(row["ship_date"], "ship_date")
         if row_int(row, "overdue_cents"):
-            state = "overdue"
+            lc_exposure_state = "overdue"
         elif allocated < 10000 and ship_date <= horizon:
-            state = "under_scheduled"
+            lc_exposure_state = "under_scheduled"
         elif row_int(row, "due_soon_cents"):
-            state = "due_soon"
+            lc_exposure_state = "due_soon"
         elif allocated < 10000:
-            state = "partial_future"
+            lc_exposure_state = "partial_future"
         else:
-            state = "covered"
-        enriched.append(
+            lc_exposure_state = "covered"
+        lc_exposure_entries.append(
             {
                 "po": row["po"],
                 "buyer": row["buyer"],
                 "ship_date": row["ship_date"],
                 "po_status": row["po_status"],
-                "po_value_cents": value,
+                "po_value_cents": lc_exposure_value,
                 "milestones": row_int(row, "milestones"),
                 "allocated_bp": allocated,
                 "scheduled_cents": scheduled,
-                "unscheduled_cents": value - scheduled,
-                "coverage_pct": v.percent_text(scheduled, value),
+                "unscheduled_cents": lc_exposure_value - scheduled,
+                "coverage_pct": v.percent_text(scheduled, lc_exposure_value),
                 "claimed_cents": row_int(row, "claimed_cents"),
                 "paid_cents": row_int(row, "paid_cents"),
                 "overdue_cents": row_int(row, "overdue_cents"),
                 "due_soon_cents": row_int(row, "due_soon_cents"),
                 "next_due": row["next_due"],
-                "state": state,
+                "state": lc_exposure_state,
             }
         )
-    states = {str(row["state"]) for row in enriched}
+    states = {str(row["state"]) for row in lc_exposure_entries}
     if "overdue" in states:
-        verdict = "lc_overdue"
+        lc_exposure_verdict = "lc_overdue"
     elif "under_scheduled" in states:
-        verdict = "under_scheduled_present"
+        lc_exposure_verdict = "under_scheduled_present"
     elif "due_soon" in states:
-        verdict = "due_soon_present"
+        lc_exposure_verdict = "due_soon_present"
     elif "partial_future" in states:
-        verdict = "partial_scheduled"
-    elif enriched:
-        verdict = "lc_covered"
+        lc_exposure_verdict = "partial_scheduled"
+    elif lc_exposure_entries:
+        lc_exposure_verdict = "lc_covered"
     else:
-        verdict = "no_open_orders"
+        lc_exposure_verdict = "no_open_orders"
     return {
         "as_of": day,
         "horizon_days": horizon_days,
-        "orders": len(enriched),
-        "total_po_value_cents": sum(int(str(row["po_value_cents"])) for row in enriched),
-        "total_scheduled_cents": sum(int(str(row["scheduled_cents"])) for row in enriched),
-        "total_unscheduled_cents": sum(int(str(row["unscheduled_cents"])) for row in enriched),
-        "total_overdue_cents": sum(int(str(row["overdue_cents"])) for row in enriched),
-        "total_due_soon_cents": sum(int(str(row["due_soon_cents"])) for row in enriched),
-        "total_paid_cents": sum(int(str(row["paid_cents"])) for row in enriched),
-        "rows": enriched,
-        "verdict": verdict,
+        "orders": len(lc_exposure_entries),
+        "total_po_value_cents": sum(int(str(row["po_value_cents"])) for row in lc_exposure_entries),
+        "total_scheduled_cents": sum(
+            int(str(row["scheduled_cents"])) for row in lc_exposure_entries
+        ),
+        "total_unscheduled_cents": sum(
+            int(str(row["unscheduled_cents"])) for row in lc_exposure_entries
+        ),
+        "total_overdue_cents": sum(int(str(row["overdue_cents"])) for row in lc_exposure_entries),
+        "total_due_soon_cents": sum(int(str(row["due_soon_cents"])) for row in lc_exposure_entries),
+        "total_paid_cents": sum(int(str(row["paid_cents"])) for row in lc_exposure_entries),
+        "rows": lc_exposure_entries,
+        "verdict": lc_exposure_verdict,
     }
 
 
-def certificate_risk_board(
-    session: Session, *, as_of: date, horizon_days: int = 90
-) -> dict[str, object]:
+def certificate_risk_board(session: Session, *, as_of: date, horizon_days: int = 90) -> Payload:
     """Certificates expired or expiring inside the horizon, by kind.
 
     Expiry derives from the expiry date: a certificate still marked
@@ -140,7 +141,7 @@ def certificate_risk_board(
     """
     horizon = _horizon(as_of, horizon_days)
     day = as_of.isoformat()
-    rows = session.fetchall(
+    certificate_risk_rows = session.fetchall(
         "SELECT kind, COUNT(*) AS certificates, COUNT(DISTINCT issuer) AS issuers,"
         " SUM(CASE WHEN status != 'revoked' AND expiry_date < ? THEN 1 ELSE 0 END)"
         "   AS expired,"
@@ -153,17 +154,17 @@ def certificate_risk_board(
         " FROM certificates GROUP BY kind ORDER BY kind",
         (day, day, horizon.isoformat(), horizon.isoformat()),
     )
-    enriched: list[dict[str, object]] = []
-    for row in rows:
+    certificate_risk_entries: list[Payload] = []
+    for row in certificate_risk_rows:
         if row_int(row, "expired"):
-            state = "expired_present"
+            certificate_risk_state = "expired_present"
         elif row_int(row, "expiring_soon"):
-            state = "expiring_soon"
+            certificate_risk_state = "expiring_soon"
         elif row_int(row, "current"):
-            state = "current"
+            certificate_risk_state = "current"
         else:
-            state = "revoked_only"
-        enriched.append(
+            certificate_risk_state = "revoked_only"
+        certificate_risk_entries.append(
             {
                 "kind": row["kind"],
                 "certificates": row_int(row, "certificates"),
@@ -173,7 +174,7 @@ def certificate_risk_board(
                 "current": row_int(row, "current"),
                 "revoked": row_int(row, "revoked"),
                 "earliest_expiry": row["earliest_expiry"],
-                "state": state,
+                "state": certificate_risk_state,
             }
         )
     at_risk_rows = session.fetchall(
@@ -182,7 +183,7 @@ def certificate_risk_board(
         " ORDER BY expiry_date, code",
         (horizon.isoformat(),),
     )
-    at_risk: list[dict[str, object]] = []
+    at_risk: list[Payload] = []
     for row in at_risk_rows:
         expiry = v.parse_date(row["expiry_date"], "expiry_date")
         at_risk.append(
@@ -197,30 +198,28 @@ def certificate_risk_board(
             }
         )
     if any(row["state"] == "expired" for row in at_risk):
-        verdict = "expired_present"
+        certificate_risk_verdict = "expired_present"
     elif at_risk:
-        verdict = "expiring_soon"
-    elif enriched:
-        verdict = "certificates_current"
+        certificate_risk_verdict = "expiring_soon"
+    elif certificate_risk_entries:
+        certificate_risk_verdict = "certificates_current"
     else:
-        verdict = "no_certificates"
+        certificate_risk_verdict = "no_certificates"
     return {
         "as_of": day,
         "horizon_days": horizon_days,
-        "kinds": len(enriched),
-        "expired": sum(int(str(row["expired"])) for row in enriched),
-        "expiring_soon": sum(int(str(row["expiring_soon"])) for row in enriched),
-        "current": sum(int(str(row["current"])) for row in enriched),
-        "revoked": sum(int(str(row["revoked"])) for row in enriched),
-        "rows": enriched,
+        "kinds": len(certificate_risk_entries),
+        "expired": sum(int(str(row["expired"])) for row in certificate_risk_entries),
+        "expiring_soon": sum(int(str(row["expiring_soon"])) for row in certificate_risk_entries),
+        "current": sum(int(str(row["current"])) for row in certificate_risk_entries),
+        "revoked": sum(int(str(row["revoked"])) for row in certificate_risk_entries),
+        "rows": certificate_risk_entries,
         "at_risk": at_risk,
-        "verdict": verdict,
+        "verdict": certificate_risk_verdict,
     }
 
 
-def freight_quote_board(
-    session: Session, *, as_of: date, horizon_days: int = 14
-) -> dict[str, object]:
+def freight_quote_board(session: Session, *, as_of: date, horizon_days: int = 14) -> Payload:
     """Freight quote freshness and rate spread by lane.
 
     A quote still marked active whose validity has passed is stale
@@ -230,7 +229,7 @@ def freight_quote_board(
     """
     horizon = _horizon(as_of, horizon_days)
     day = as_of.isoformat()
-    rows = session.fetchall(
+    freight_quote_rows = session.fetchall(
         "SELECT origin, destination, method, COUNT(*) AS quotes,"
         " COUNT(DISTINCT carrier) AS carriers,"
         " SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) AS active,"
@@ -250,17 +249,17 @@ def freight_quote_board(
         " ORDER BY origin, destination, method",
         (day, day, horizon.isoformat(), day, day, day),
     )
-    enriched: list[dict[str, object]] = []
-    for row in rows:
+    freight_quote_entries: list[Payload] = []
+    for row in freight_quote_rows:
         if row_int(row, "stale"):
-            state = "stale_present"
+            freight_quote_state = "stale_present"
         elif row_int(row, "expiring_soon"):
-            state = "expiring_soon"
+            freight_quote_state = "expiring_soon"
         elif row["min_live_rate_cents"] is not None:
-            state = "current"
+            freight_quote_state = "current"
         else:
-            state = "no_live_quote"
-        enriched.append(
+            freight_quote_state = "no_live_quote"
+        freight_quote_entries.append(
             {
                 "origin": row["origin"],
                 "destination": row["destination"],
@@ -274,7 +273,7 @@ def freight_quote_board(
                 "min_live_rate_cents": row["min_live_rate_cents"],
                 "max_live_rate_cents": row["max_live_rate_cents"],
                 "fastest_live_transit_days": row["fastest_live_transit_days"],
-                "state": state,
+                "state": freight_quote_state,
             }
         )
     stale_rows = session.fetchall(
@@ -283,22 +282,22 @@ def freight_quote_board(
         " ORDER BY valid_until, code",
         (day,),
     )
-    states = {str(row["state"]) for row in enriched}
+    states = {str(row["state"]) for row in freight_quote_entries}
     if "stale_present" in states:
-        verdict = "stale_quotes_present"
+        freight_quote_verdict = "stale_quotes_present"
     elif "no_live_quote" in states:
-        verdict = "lane_without_live_quote"
+        freight_quote_verdict = "lane_without_live_quote"
     elif "expiring_soon" in states:
-        verdict = "expiring_soon"
-    elif enriched:
-        verdict = "quotes_current"
+        freight_quote_verdict = "expiring_soon"
+    elif freight_quote_entries:
+        freight_quote_verdict = "quotes_current"
     else:
-        verdict = "no_quotes"
+        freight_quote_verdict = "no_quotes"
     return {
         "as_of": day,
         "horizon_days": horizon_days,
-        "lanes": len(enriched),
+        "lanes": len(freight_quote_entries),
         "stale_quotes": [dict(row) for row in stale_rows],
-        "rows": enriched,
-        "verdict": verdict,
+        "rows": freight_quote_entries,
+        "verdict": freight_quote_verdict,
     }

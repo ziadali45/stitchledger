@@ -80,14 +80,14 @@ def double_sampling_asn(values: Values) -> dict[str, object]:
     second = positive_int(values, "sample2")
     if reject1 <= accept1:
         raise unusable("bad_double_plan", "reject1 must exceed accept1 to leave a continue zone")
-    rate = (
+    double_sampling_rate = (
         v.decimal_range(
             d(values, "defect_rate_pct"), "defect_rate_pct", "0", "100", allow_zero=True
         )
         / 100
     )
-    accept_first = poisson_acceptance(first, accept1, rate)
-    reject_first = 1 - poisson_acceptance(first, reject1 - 1, rate)
+    accept_first = poisson_acceptance(first, accept1, double_sampling_rate)
+    reject_first = 1 - poisson_acceptance(first, reject1 - 1, double_sampling_rate)
     continue_prob = max(Decimal(1) - accept_first - reject_first, Decimal(0))
     asn = Decimal(first) + continue_prob * Decimal(second)
     return {

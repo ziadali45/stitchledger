@@ -39,7 +39,7 @@ def batch(cli: Cli, code: str = "WB-1", **overrides: object) -> dict:
 
 def run_batch(cli: Cli, code: str, shrinkage: int, date: str = "2026-03-10") -> tuple[int, dict]:
     cli.ok("wash-batch transition", key=code, to="running")
-    code_exit, payload, _ = cli.run(
+    code_exit, run_batch_payload, _ = cli.run(
         "wash-batch",
         "complete",
         "--key",
@@ -49,7 +49,7 @@ def run_batch(cli: Cli, code: str, shrinkage: int, date: str = "2026-03-10") -> 
         "--completed-date",
         date,
     )
-    return code_exit, payload
+    return code_exit, run_batch_payload
 
 
 def test_plan_computes_liquor_chemical_and_heat(factory: Cli) -> None:
@@ -78,13 +78,13 @@ def test_plan_refuses_retired_recipe_and_over_quantity(factory: Cli) -> None:
 def test_complete_pass_and_fail_verdicts(factory: Cli) -> None:
     recipe(factory)
     batch(factory, "WB-1", quantity=500, garment_weight_kg="125")
-    code, done = run_batch(factory, "WB-1", 320)
-    assert code == 0
+    complete_pass_code, done = run_batch(factory, "WB-1", 320)
+    assert complete_pass_code == 0
     assert done["result"] == "pass"
     assert done["deviation_bp"] == 20
     batch(factory, "WB-2", quantity=500, garment_weight_kg="125")
-    code, done = run_batch(factory, "WB-2", 600)
-    assert code == 1  # completed but failed tolerance: lot held
+    complete_pass_code, done = run_batch(factory, "WB-2", 600)
+    assert complete_pass_code == 1  # completed but failed tolerance: lot held
     assert done["status"] == "done"
     assert done["result"] == "fail"
     assert done["deviation_bp"] == 300
@@ -141,11 +141,11 @@ def test_board_and_shrinkage_trend(factory: Cli) -> None:
     run_batch(factory, "WB-1", 320)
     batch(factory, "WB-2", quantity=500, garment_weight_kg="125")
     board = factory.ok("wash board")
-    row = board["rows"][0]
-    assert row["process"] == "enzyme"
-    assert row["planned_pieces"] == 500
-    assert row["done_batches"] == 1
-    assert float(row["pass_rate_pct"]) == 100.0
+    board_and_row = board["rows"][0]
+    assert board_and_row["process"] == "enzyme"
+    assert board_and_row["planned_pieces"] == 500
+    assert board_and_row["done_batches"] == 1
+    assert float(board_and_row["pass_rate_pct"]) == 100.0
     trend = factory.ok("wash shrinkage")
     assert trend["verdict"] == "within"
     assert trend["rows"][0]["avg_shrinkage_bp"] == 320

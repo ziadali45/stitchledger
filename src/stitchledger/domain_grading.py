@@ -14,11 +14,12 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.errors import refused, unusable
 from stitchledger.records import create_record, get_record
+from stitchledger.render import Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int
 
 
-def grade_chart(session: Session, style_id: int, *, base_size: str) -> dict[str, object]:
+def grade_chart(session: Session, style_id: int, *, base_size: str) -> Payload:
     """Derive the full measurement chart from base-size grade rules.
 
     Each rule row names a size and its signed step count from the base is
@@ -29,17 +30,17 @@ def grade_chart(session: Session, style_id: int, *, base_size: str) -> dict[str,
     a hand-edited size is caught.
     """
     style = get_record(session, entity("style"), style_id)
-    rows = session.fetchall(
+    grade_chart_rows = session.fetchall(
         "SELECT size, measurement, base_value, grade_step, tolerance FROM grade_rules"
         " WHERE style_id = ? ORDER BY measurement, id",
         (style_id,),
     )
-    if not rows:
+    if not grade_chart_rows:
         raise refused("no_grade_rules", f"style {style['code']} has no grade rules")
-    by_measurement: dict[str, list[dict[str, object]]] = {}
-    for row in rows:
+    by_measurement: dict[str, list[Payload]] = {}
+    for row in grade_chart_rows:
         by_measurement.setdefault(str(row["measurement"]), []).append(row)
-    chart: list[dict[str, object]] = []
+    chart: list[Payload] = []
     drifted = 0
     for measurement, rules in sorted(by_measurement.items()):
         sizes = [str(rule["size"]) for rule in rules]
@@ -94,7 +95,7 @@ def allocate_ratio(total: int, ratios: list[int]) -> list[int]:
         raise unusable("bad_ratio", "ratios must be non-negative with a positive sum")
     weight = sum(ratios)
     exact = [Decimal(total * ratio) / Decimal(weight) for ratio in ratios]
-    allocated = [int(value) for value in exact]
+    allocated = [int(allocate_ratio_value) for allocate_ratio_value in exact]
     remainder = total - sum(allocated)
     order = sorted(range(len(ratios)), key=lambda i: (-(exact[i] - allocated[i]), i))
     for index in order[:remainder]:
@@ -120,7 +121,7 @@ def parse_ratio_spec(spec: str) -> list[tuple[str, int]]:
 
 def allocate_matrix(
     session: Session, po_id: int, *, colour: str, ratio_spec: str, actor: str, replace: bool = False
-) -> dict[str, object]:
+) -> Payload:
     """Create po-lines for one colour from a size ratio, summing exactly.
 
     Refuses when lines for the colour already exist unless ``replace``
@@ -130,7 +131,7 @@ def allocate_matrix(
     pairs = parse_ratio_spec(ratio_spec)
     colour = v.require_text(colour, "colour", max_len=100)
     with session.transaction():
-        po = get_record(session, entity("purchase-order"), po_id)
+        matrix_order = get_record(session, entity("purchase-order"), po_id)
         existing = session.fetchall(
             "SELECT id, size, quantity FROM po_lines WHERE po_id = ? AND colour = ? ORDER BY id",
             (po_id, colour),
@@ -139,11 +140,11 @@ def allocate_matrix(
             "SELECT COALESCE(SUM(quantity), 0) AS n FROM po_lines WHERE po_id = ? AND colour != ?",
             (po_id, colour),
         )
-        available = row_int(po, "quantity") - other_total
+        available = row_int(matrix_order, "quantity") - other_total
         if available < 0:
             raise refused(
                 "matrix_over_allocated",
-                f"other colours already allocate {other_total} of {row_int(po, 'quantity')}",
+                f"other colours allocate {other_total} of {row_int(matrix_order, 'quantity')}",
             )
         if existing and not replace:
             raise refused(
@@ -159,19 +160,24 @@ def allocate_matrix(
             )
         quantities = allocate_ratio(available, [ratio for _, ratio in pairs])
         created = []
-        for (size, ratio), quantity in zip(pairs, quantities, strict=True):
-            if quantity == 0:
+        for (size, ratio), allocate_matrix_quantity in zip(pairs, quantities, strict=True):
+            if allocate_matrix_quantity == 0:
                 continue
             created.append(
                 create_record(
                     session,
                     entity("po-line"),
-                    {"po_id": po_id, "colour": colour, "size": size, "quantity": quantity},
+                    {
+                        "po_id": po_id,
+                        "colour": colour,
+                        "size": size,
+                        "quantity": allocate_matrix_quantity,
+                    },
                 )
             )
             created[-1]["ratio"] = ratio
         return {
-            "po": po["code"],
+            "po": matrix_order["code"],
             "colour": colour,
             "allocated": sum(quantities),
             "available": available,
@@ -182,7 +188,7 @@ def allocate_matrix(
 
 def consumption_by_size(
     session: Session, style_id: int, *, base_size: str, base_consumption: object
-) -> dict[str, object]:
+) -> Payload:
     """Scale fabric consumption per size from chest grade steps.
 
     Consumption grows with the graded chest measurement relative to the
@@ -201,10 +207,10 @@ def consumption_by_size(
     base_chest = Decimal(str(base_row["value"]))
     if base_chest <= 0:
         raise refused("bad_grade_rule", "base chest measurement must be positive")
-    rows = []
+    consumption_by_rows = []
     for row in chest:
         factor = Decimal(str(row["value"])) / base_chest
-        rows.append(
+        consumption_by_rows.append(
             {
                 "size": row["size"],
                 "chest": row["value"],
@@ -212,4 +218,4 @@ def consumption_by_size(
                 "consumption": str(v.quantize(base * factor, "0.0001")),
             }
         )
-    return {"style": chart["style"], "base_size": base_size, "rows": rows}
+    return {"style": chart["style"], "base_size": base_size, "rows": consumption_by_rows}

@@ -30,23 +30,23 @@ def demurrage_cost(values: Values) -> dict[str, object]:
     has sat beyond a threshold; the split is shown so the invoice can be
     checked line by line against the tariff.
     """
-    days = positive_int(values, "days_at_terminal")
+    demurrage_cost_days = positive_int(values, "days_at_terminal")
     free = i(values, "free_days")
     base = Decimal(positive_int(values, "base_rate_cents"))
     tier_after = positive_int(values, "tier_after_days")
     tier = Decimal(positive_int(values, "tier_rate_cents"))
     if free < 0:
         raise unusable("out_of_range", "free_days cannot be negative", field="free_days")
-    chargeable = max(days - free, 0)
+    chargeable = max(demurrage_cost_days - free, 0)
     base_days = min(chargeable, tier_after)
     tier_days = chargeable - base_days
-    total = base * base_days + tier * tier_days
+    demurrage_cost_total = base * base_days + tier * tier_days
     return {
         "chargeable_days": chargeable,
         "base_days": base_days,
         "tier_days": tier_days,
-        "demurrage_cents": ceil(total),
-        "demurrage_usd": v.format_money(ceil(total)),
+        "demurrage_cents": ceil(demurrage_cost_total),
+        "demurrage_usd": v.format_money(ceil(demurrage_cost_total)),
         "verdict": "within_free_time" if chargeable == 0 else "chargeable",
     }
 
@@ -87,15 +87,15 @@ def container_fill(values: Values) -> dict[str, object]:
     empty space, which is the decision a booking actually makes.
     """
     volume = positive(values, "volume_cbm")
-    capacity = positive(values, "container_cbm")
+    container_fill_capacity = positive(values, "container_cbm")
     flat = Decimal(positive_int(values, "container_rate_cents"))
     per_cbm = Decimal(positive_int(values, "lcl_rate_cents_per_cbm"))
-    containers = ceil(volume / capacity)
+    containers = ceil(volume / container_fill_capacity)
     fcl_cost = flat * containers
     lcl_cost = per_cbm * volume
     return {
         "containers": containers,
-        "fill_pct": pct(volume, capacity * containers),
+        "fill_pct": pct(volume, container_fill_capacity * containers),
         "fcl_cents": ceil(fcl_cost),
         "lcl_cents": ceil(lcl_cost),
         "break_even_cbm": v.quantize(flat / per_cbm, "0.01"),
@@ -111,17 +111,17 @@ def cutoff_readiness(values: Values) -> dict[str, object]:
     a booking is only safe if the factory can pack the remainder at a
     rate it has actually sustained, not a hoped-for one.
     """
-    quantity = positive_int(values, "quantity")
+    cutoff_readiness_quantity = positive_int(values, "quantity")
     packed = i(values, "packed")
     days_left = i(values, "days_to_cutoff")
     demonstrated = positive(values, "demonstrated_daily_packing")
-    if packed < 0 or packed > quantity:
+    if packed < 0 or packed > cutoff_readiness_quantity:
         raise unusable("out_of_range", "packed must be within 0..quantity", field="packed")
-    remaining = quantity - packed
+    remaining = cutoff_readiness_quantity - packed
     required = Decimal(remaining) / days_left if days_left > 0 else Decimal(remaining)
     return {
         "remaining": remaining,
-        "packed_pct": pct(Decimal(packed), Decimal(quantity)),
+        "packed_pct": pct(Decimal(packed), Decimal(cutoff_readiness_quantity)),
         "required_daily_packing": v.quantize(required, "0.01"),
         "days_needed_at_demonstrated": ceil(Decimal(remaining) / demonstrated) if remaining else 0,
         "verdict": "ready"
@@ -193,13 +193,13 @@ def rollover_cost(values: Values) -> dict[str, object]:
     """
     cartons = positive_int(values, "cartons")
     storage_per_day = Decimal(positive_int(values, "storage_cents_per_carton_day"))
-    days = positive_int(values, "days_to_next_sailing")
+    rollover_cost_days = positive_int(values, "days_to_next_sailing")
     rebooking = Decimal(i(values, "rebooking_cents"))
     order_value = Decimal(positive_int(values, "order_value_cents"))
     penalty_bp = bp_frac(values, "penalty_bp")
     if rebooking < 0:
         raise unusable("out_of_range", "rebooking cannot be negative")
-    storage = Decimal(cartons) * storage_per_day * days
+    storage = Decimal(cartons) * storage_per_day * rollover_cost_days
     penalty = order_value * penalty_bp
     return {
         "storage_cents": ceil(storage),

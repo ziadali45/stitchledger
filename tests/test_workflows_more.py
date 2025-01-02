@@ -97,14 +97,18 @@ def test_shipment_and_carton_transition_guards(factory: Cli) -> None:
 def test_choice_fields_refuse_unknown_values(
     factory: Cli, command: str, fields: dict[str, object]
 ) -> None:
-    code, _, stderr = factory.text(command, **fields)
-    assert code == 2
+    choice_fields_code, _, stderr = factory.text(command, **fields)
+    assert choice_fields_code == 2
     assert "invalid choice" in stderr
 
 
 def test_production_entry_update_corrects_counts(factory: Cli) -> None:
-    entry = factory.create("production-entry", produced=100, defects=5, operators_present=25)
-    updated = factory.ok("production-entry update", key=str(entry["id"]), produced=120, defects=3)
+    production_entry_value = factory.create(
+        "production-entry", produced=100, defects=5, operators_present=25
+    )
+    updated = factory.ok(
+        "production-entry update", key=str(production_entry_value["id"]), produced=120, defects=3
+    )
     assert updated["produced"] == 120
     assert updated["defects"] == 3
     efficiency = factory.ok("sewing-line efficiency", key="L-1", as_of="2026-03-02")

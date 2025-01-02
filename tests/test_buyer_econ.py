@@ -11,9 +11,9 @@ from tests.conftest import Cli, make_invoice
 
 
 def risk_row(factory: Cli, as_of: str, buyer: str = "B-01") -> dict:
-    code, payload, _ = factory.run("finance buyer-risk-board", as_of=as_of)
-    assert code in (0, 1) and isinstance(payload, dict)
-    return next(row for row in payload["rows"] if row["buyer"] == buyer)
+    risk_row_code, risk_row_payload, _ = factory.run("finance buyer-risk-board", as_of=as_of)
+    assert risk_row_code in (0, 1) and isinstance(risk_row_payload, dict)
+    return next(row for row in risk_row_payload["rows"] if row["buyer"] == buyer)
 
 
 def issue_debit_note(factory: Cli) -> None:
@@ -30,34 +30,34 @@ def issue_debit_note(factory: Cli) -> None:
 
 
 def test_risk_board_seeded_buyer_is_low(factory: Cli) -> None:
-    payload = factory.ok("finance buyer-risk-board", as_of="2026-03-30")
-    assert payload["verdict"] == "calm"
-    assert payload["buyers"] == 1
-    assert payload["factory_open_value_cents"] == 625000
-    assert payload["by_band"] == {"low": 1, "watch": 0, "high": 0, "critical": 0}
-    (row,) = payload["rows"]
-    assert row["risk_score"] == "15.0"
-    assert row["band"] == "low"
-    assert row["concentration_points"] == "15.0"
-    assert row["overdue_points"] == "0.0"
-    assert row["unpaid_points"] == "0.0"
-    assert row["findings_points"] == "0.0"
-    assert row["late_points"] == "0.0"
-    assert row["open_value_cents"] == 625000
+    risk_board_payload = factory.ok("finance buyer-risk-board", as_of="2026-03-30")
+    assert risk_board_payload["verdict"] == "calm"
+    assert risk_board_payload["buyers"] == 1
+    assert risk_board_payload["factory_open_value_cents"] == 625000
+    assert risk_board_payload["by_band"] == {"low": 1, "watch": 0, "high": 0, "critical": 0}
+    (risk_board_row,) = risk_board_payload["rows"]
+    assert risk_board_row["risk_score"] == "15.0"
+    assert risk_board_row["band"] == "low"
+    assert risk_board_row["concentration_points"] == "15.0"
+    assert risk_board_row["overdue_points"] == "0.0"
+    assert risk_board_row["unpaid_points"] == "0.0"
+    assert risk_board_row["findings_points"] == "0.0"
+    assert risk_board_row["late_points"] == "0.0"
+    assert risk_board_row["open_value_cents"] == 625000
 
 
 def test_risk_board_unpaid_invoice_raises_watch(factory: Cli) -> None:
     make_invoice(factory)
     # Invoiced 625000, paid 0, not yet due and order not late on
     # 2026-03-30: unpaid share is the full 20 points; score 20 + 15.
-    payload = factory.negative("finance buyer-risk-board", as_of="2026-03-30")
-    assert payload["verdict"] == "watch_present"
-    (row,) = payload["rows"]
-    assert row["unpaid_points"] == "20.0"
-    assert row["overdue_points"] == "0.0"
-    assert row["risk_score"] == "35.0"
-    assert row["band"] == "watch"
-    assert row["outstanding_cents"] == 625000
+    risk_board_payload = factory.negative("finance buyer-risk-board", as_of="2026-03-30")
+    assert risk_board_payload["verdict"] == "watch_present"
+    (risk_board_row,) = risk_board_payload["rows"]
+    assert risk_board_row["unpaid_points"] == "20.0"
+    assert risk_board_row["overdue_points"] == "0.0"
+    assert risk_board_row["risk_score"] == "35.0"
+    assert risk_board_row["band"] == "watch"
+    assert risk_board_row["outstanding_cents"] == 625000
 
 
 def test_risk_board_overdue_and_late_is_critical(factory: Cli) -> None:
@@ -65,45 +65,49 @@ def test_risk_board_overdue_and_late_is_critical(factory: Cli) -> None:
     # By 2026-06-01 the invoice (due 2026-05-20) is fully overdue
     # (30), unpaid (20), the open order is late (15) and B-01 is
     # the whole factory book (15): 80.0, critical.
-    payload = factory.negative("finance buyer-risk-board", as_of="2026-06-01")
-    assert payload["verdict"] == "critical_present"
-    (row,) = payload["rows"]
-    assert row["overdue_points"] == "30.0"
-    assert row["late_points"] == "15.0"
-    assert row["risk_score"] == "80.0"
-    assert row["band"] == "critical"
-    assert row["overdue_cents"] == 625000
+    risk_board_payload = factory.negative("finance buyer-risk-board", as_of="2026-06-01")
+    assert risk_board_payload["verdict"] == "critical_present"
+    (risk_board_row,) = risk_board_payload["rows"]
+    assert risk_board_row["overdue_points"] == "30.0"
+    assert risk_board_row["late_points"] == "15.0"
+    assert risk_board_row["risk_score"] == "80.0"
+    assert risk_board_row["band"] == "critical"
+    assert risk_board_row["overdue_cents"] == 625000
 
 
 def test_risk_board_findings_points_capped(factory: Cli) -> None:
-    for code, severity in (("FND-1", "critical"), ("FND-2", "critical"), ("FND-3", "major")):
+    for risk_board_code, severity in (
+        ("FND-1", "critical"),
+        ("FND-2", "critical"),
+        ("FND-3", "major"),
+    ):
         factory.create(
             "audit-finding",
-            code,
+            risk_board_code,
             buyer_id="B-01",
             category="quality",
             severity=severity,
             description="open finding",
             due_date="2026-05-01",
         )
-    row = risk_row(factory, "2026-03-30")
+    risk_board_row = risk_row(factory, "2026-03-30")
     # 10 + 10 + 4 = 24, capped at the 20-point component ceiling.
-    assert row["findings_points"] == "20.0"
-    assert row["risk_score"] == "35.0"
+    assert risk_board_row["findings_points"] == "20.0"
+    assert risk_board_row["risk_score"] == "35.0"
 
 
 def test_risk_board_concentration_splits_across_buyers(factory: Cli) -> None:
     factory.create("buyer", code="B-02", name="Southwind", country="FR")
     factory.create("purchase-order", code="PO-2", buyer_id="B-02", quantity=500)
-    payload = factory.ok("finance buyer-risk-board", as_of="2026-03-30")
+    risk_board_payload = factory.ok("finance buyer-risk-board", as_of="2026-03-30")
     # Open book 625000 + 312500 = 937500; shares 2/3 and 1/3 of the
     # 15 concentration points.
-    assert payload["factory_open_value_cents"] == 937500
-    assert [row["buyer"] for row in payload["rows"]] == ["B-01", "B-02"]
-    assert payload["rows"][0]["concentration_points"] == "10.0"
-    assert payload["rows"][0]["risk_score"] == "10.0"
-    assert payload["rows"][1]["concentration_points"] == "5.0"
-    assert payload["rows"][1]["risk_score"] == "5.0"
+    assert risk_board_payload["factory_open_value_cents"] == 937500
+    assert [row["buyer"] for row in risk_board_payload["rows"]] == ["B-01", "B-02"]
+    assert risk_board_payload["rows"][0]["concentration_points"] == "10.0"
+    assert risk_board_payload["rows"][0]["risk_score"] == "10.0"
+    assert risk_board_payload["rows"][1]["concentration_points"] == "5.0"
+    assert risk_board_payload["rows"][1]["risk_score"] == "5.0"
 
 
 def test_payment_profile_ageing_buckets(factory: Cli) -> None:
@@ -115,15 +119,17 @@ def test_payment_profile_ageing_buckets(factory: Cli) -> None:
     factory.create(
         "invoice", "INV-3", amount_cents="500.00", issued_date="2025-11-01", due_date="2025-12-01"
     )
-    payload = factory.negative("buyer payment-profile", key="B-01", as_of="2026-04-10")
-    assert payload["verdict"] == "severe_overdue"
-    assert payload["invoices"] == 3
-    assert payload["invoiced_cents"] == 775000
-    assert payload["paid_cents"] == 40000
-    assert payload["outstanding_cents"] == 735000
-    assert payload["paid_ratio_pct"] == "5.16"
+    payment_profile_payload = factory.negative(
+        "buyer payment-profile", key="B-01", as_of="2026-04-10"
+    )
+    assert payment_profile_payload["verdict"] == "severe_overdue"
+    assert payment_profile_payload["invoices"] == 3
+    assert payment_profile_payload["invoiced_cents"] == 775000
+    assert payment_profile_payload["paid_cents"] == 40000
+    assert payment_profile_payload["outstanding_cents"] == 735000
+    assert payment_profile_payload["paid_ratio_pct"] == "5.16"
     # INV-2 balance 60000 is 40 days overdue; INV-3 50000 is 130.
-    assert payload["ageing_cents"] == {
+    assert payment_profile_payload["ageing_cents"] == {
         "current": 625000,
         "1_30": 0,
         "31_60": 60000,
@@ -131,32 +137,32 @@ def test_payment_profile_ageing_buckets(factory: Cli) -> None:
         "over_90": 50000,
     }
     # (60000*40 + 50000*130) / 735000 = 12.1 weighted days.
-    assert payload["weighted_days_overdue"] == "12.1"
-    assert payload["oldest_overdue_invoice"] == "INV-3"
-    assert payload["payment_terms_days"] == 30
+    assert payment_profile_payload["weighted_days_overdue"] == "12.1"
+    assert payment_profile_payload["oldest_overdue_invoice"] == "INV-3"
+    assert payment_profile_payload["payment_terms_days"] == 30
 
 
 def test_payment_profile_debit_note_recovery(factory: Cli) -> None:
     issue_debit_note(factory)
-    payload = factory.ok("buyer payment-profile", key="B-01", as_of="2026-04-20")
-    assert payload["verdict"] == "settled"
-    assert payload["debit_notes_issued_cents"] == 12500
-    assert payload["debit_notes_recovered_cents"] == 3125
-    assert payload["debit_notes_open_cents"] == 9375
-    assert payload["debit_recovery_pct"] == "25.00"
+    payment_profile_payload = factory.ok("buyer payment-profile", key="B-01", as_of="2026-04-20")
+    assert payment_profile_payload["verdict"] == "settled"
+    assert payment_profile_payload["debit_notes_issued_cents"] == 12500
+    assert payment_profile_payload["debit_notes_recovered_cents"] == 3125
+    assert payment_profile_payload["debit_notes_open_cents"] == 9375
+    assert payment_profile_payload["debit_recovery_pct"] == "25.00"
     # Accruals moved to invoiced when the note was issued.
-    assert payload["penalty_open_cents"] == 12500
-    assert payload["penalty_waived_cents"] == 0
-    assert payload["paid_ratio_pct"] is None
-    assert payload["weighted_days_overdue"] == "0.0"
+    assert payment_profile_payload["penalty_open_cents"] == 12500
+    assert payment_profile_payload["penalty_waived_cents"] == 0
+    assert payment_profile_payload["paid_ratio_pct"] is None
+    assert payment_profile_payload["weighted_days_overdue"] == "0.0"
 
 
 def test_payment_profile_current_only(factory: Cli) -> None:
     make_invoice(factory)
-    payload = factory.ok("buyer payment-profile", key="B-01", as_of="2026-04-10")
-    assert payload["verdict"] == "current"
-    assert payload["ageing_cents"]["current"] == 625000
-    assert payload["oldest_overdue_invoice"] is None
+    payment_profile_payload = factory.ok("buyer payment-profile", key="B-01", as_of="2026-04-10")
+    assert payment_profile_payload["verdict"] == "current"
+    assert payment_profile_payload["ageing_cents"]["current"] == 625000
+    assert payment_profile_payload["oldest_overdue_invoice"] is None
 
 
 def headroom(factory: Cli, limit: int, proposed: int = 0) -> dict:
@@ -170,28 +176,28 @@ def headroom(factory: Cli, limit: int, proposed: int = 0) -> dict:
 
 
 def test_credit_headroom_comfortable(factory: Cli) -> None:
-    payload = headroom(factory, 1000000, proposed=300000)
-    assert payload["exposure_cents"] == 625000
-    assert payload["open_orders_cents"] == 625000
-    assert payload["outstanding_invoices_cents"] == 0
-    assert payload["utilisation_pct"] == "62.50"
-    assert payload["headroom_cents"] == 375000
-    assert payload["proposed_fits"] is True
-    assert payload["verdict"] == "comfortable"
-    assert payload["exposure_usd"] == "6250.00"
+    credit_headroom_payload = headroom(factory, 1000000, proposed=300000)
+    assert credit_headroom_payload["exposure_cents"] == 625000
+    assert credit_headroom_payload["open_orders_cents"] == 625000
+    assert credit_headroom_payload["outstanding_invoices_cents"] == 0
+    assert credit_headroom_payload["utilisation_pct"] == "62.50"
+    assert credit_headroom_payload["headroom_cents"] == 375000
+    assert credit_headroom_payload["proposed_fits"] is True
+    assert credit_headroom_payload["verdict"] == "comfortable"
+    assert credit_headroom_payload["exposure_usd"] == "6250.00"
 
 
 def test_credit_headroom_proposed_exceeds(factory: Cli) -> None:
-    payload = factory.negative(
+    credit_headroom_payload = factory.negative(
         "buyer credit-headroom",
         key="B-01",
         as_of="2026-03-30",
         credit_limit_cents=1000000,
         proposed_order_cents=400000,
     )
-    assert payload["verdict"] == "proposed_exceeds"
-    assert payload["proposed_fits"] is False
-    assert payload["headroom_cents"] == 375000
+    assert credit_headroom_payload["verdict"] == "proposed_exceeds"
+    assert credit_headroom_payload["proposed_fits"] is False
+    assert credit_headroom_payload["headroom_cents"] == 375000
 
 
 def test_credit_headroom_tight_and_over_limit(factory: Cli) -> None:
@@ -209,30 +215,30 @@ def test_credit_headroom_tight_and_over_limit(factory: Cli) -> None:
 def test_credit_headroom_counts_invoices_and_debit_notes(factory: Cli) -> None:
     make_invoice(factory)
     issue_debit_note(factory)
-    payload = headroom(factory, 2000000)
+    credit_headroom_payload = headroom(factory, 2000000)
     # 625000 open orders + 625000 invoices + 9375 debit balance.
-    assert payload["exposure_cents"] == 1259375
-    assert payload["outstanding_invoices_cents"] == 625000
-    assert payload["open_debit_notes_cents"] == 9375
-    assert payload["utilisation_pct"] == "62.97"
+    assert credit_headroom_payload["exposure_cents"] == 1259375
+    assert credit_headroom_payload["outstanding_invoices_cents"] == 625000
+    assert credit_headroom_payload["open_debit_notes_cents"] == 9375
+    assert credit_headroom_payload["utilisation_pct"] == "62.97"
 
 
 def test_credit_headroom_zero_limit_unusable(factory: Cli) -> None:
-    payload = factory.unusable(
+    credit_headroom_payload = factory.unusable(
         "buyer credit-headroom", key="B-01", as_of="2026-03-30", credit_limit_cents=0
     )
-    assert isinstance(payload, dict)
-    assert payload["error"] == "out_of_range"
+    assert isinstance(credit_headroom_payload, dict)
+    assert credit_headroom_payload["error"] == "out_of_range"
 
 
 def test_buyer_economics_reports(factory: Cli) -> None:
     make_invoice(factory)
     issue_debit_note(factory)
     book = factory.ok("report run", name="buyer-exposure-book", as_of="2026-04-20")
-    (row,) = book["rows"]
-    assert row["buyer"] == "B-01"
-    assert row["open_orders_cents"] == 625000
-    assert row["outstanding_cents"] == 625000
+    (buyer_economics_row,) = book["rows"]
+    assert buyer_economics_row["buyer"] == "B-01"
+    assert buyer_economics_row["open_orders_cents"] == 625000
+    assert buyer_economics_row["outstanding_cents"] == 625000
     ageing = factory.ok("report run", name="invoice-ageing-by-buyer", as_of="2026-06-01")
     (aged,) = ageing["rows"]
     # INV-1 due 2026-05-20 is 12 days overdue on 2026-06-01.

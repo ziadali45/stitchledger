@@ -70,7 +70,7 @@ def test_context_without_session_refuses_db() -> None:
 
 def test_command_table_invariants() -> None:
     commands = all_commands()
-    assert len(commands) == 451
+    assert len(commands) == 483
     for command in commands:
         assert command.path
         assert command.help, command.name
@@ -98,27 +98,27 @@ def test_command_table_invariants() -> None:
     for command in commands:
         by_permission[command.permission] = by_permission.get(command.permission, 0) + 1
     assert by_permission == {
-        "read": 197,
+        "read": 210,
         "write": 53,
-        "production": 64,
-        "quality": 51,
+        "production": 70,
+        "quality": 59,
         "fabric": 23,
         "admin": 11,
-        "finance": 49,
+        "finance": 54,
         "approve": 3,
     }
 
 
 def test_dispatch_exit_code_contract(cli: Cli) -> None:
-    code, payload, _ = cli.run("version", actor=None)
-    assert code == 0
-    assert payload["version"] == "0.4.0"
+    dispatch_exit_code, dispatch_exit_payload, _ = cli.run("version", actor=None)
+    assert dispatch_exit_code == 0
+    assert dispatch_exit_payload["version"] == "0.5.0"
     cli.unusable("definitely-not-a-command", actor=None)
-    payload = cli.negative("buyer show", key="GHOST")
-    assert payload["error"] == "not_found"
-    code, payload, _ = cli.run("health", actor=None)
-    assert code == 0
-    assert payload["status"] == "ok"
+    dispatch_exit_payload = cli.negative("buyer show", key="GHOST")
+    assert dispatch_exit_payload["error"] == "not_found"
+    dispatch_exit_code, dispatch_exit_payload, _ = cli.run("health", actor=None)
+    assert dispatch_exit_code == 0
+    assert dispatch_exit_payload["status"] == "ok"
 
 
 def test_command_dataclass_defaults() -> None:

@@ -58,20 +58,20 @@ def kappa_agreement(values: Values) -> dict[str, object]:
         )
     kappa = (observed - expected) / (1 - expected)
     if kappa >= Decimal("0.80"):
-        verdict = "almost_perfect"
+        kappa_agreement_verdict = "almost_perfect"
     elif kappa >= Decimal("0.60"):
-        verdict = "substantial"
+        kappa_agreement_verdict = "substantial"
     elif kappa >= Decimal("0.40"):
-        verdict = "moderate"
+        kappa_agreement_verdict = "moderate"
     elif kappa >= 0:
-        verdict = "fair_or_slight"
+        kappa_agreement_verdict = "fair_or_slight"
     else:
-        verdict = "worse_than_chance"
+        kappa_agreement_verdict = "worse_than_chance"
     return {
         "kappa": v.quantize(kappa, "0.0001"),
         "observed_agreement_pct": pct(observed, Decimal(1)),
         "expected_agreement_pct": pct(expected, Decimal(1)),
-        "verdict": verdict,
+        "verdict": kappa_agreement_verdict,
     }
 
 
@@ -148,8 +148,8 @@ def defect_severity_score(values: Values) -> dict[str, object]:
     if min(critical, major, minor) < 0:
         raise unusable("out_of_range", "defect counts cannot be negative")
     weighted = Decimal(critical * 10 + major * 3 + minor)
-    score = weighted / inspected * 100
-    verdict = (
+    defect_severity_score = weighted / inspected * 100
+    defect_severity_verdict = (
         "critical_present"
         if critical
         else "major_only"
@@ -160,9 +160,9 @@ def defect_severity_score(values: Values) -> dict[str, object]:
     )
     return {
         "weighted_defects": int(weighted),
-        "score_per_hundred": v.quantize(score),
+        "score_per_hundred": v.quantize(defect_severity_score),
         "defects_per_hundred": v.quantize(Decimal(critical + major + minor) / inspected * 100),
-        "verdict": verdict,
+        "verdict": defect_severity_verdict,
     }
 
 
@@ -224,22 +224,22 @@ def fit_iteration_cost(values: Values) -> dict[str, object]:
     Charged against the style development budget so a fourth fit round
     is a priced decision, not a free resubmission.
     """
-    pieces = positive_int(values, "sample_pieces")
+    fit_iteration_pieces = positive_int(values, "sample_pieces")
     making_cents = Decimal(positive_int(values, "making_cents_per_piece"))
     courier_cents = Decimal(i(values, "courier_cents"))
     pattern_hours = d(values, "pattern_hours")
     pattern_rate = Decimal(positive_int(values, "pattern_rate_cents_per_hour"))
     if courier_cents < 0 or pattern_hours < 0:
         raise unusable("out_of_range", "courier and pattern hours cannot be negative")
-    making = making_cents * pieces
+    making = making_cents * fit_iteration_pieces
     pattern = pattern_hours * pattern_rate
-    total = making + courier_cents + pattern
+    fit_iteration_total = making + courier_cents + pattern
     return {
         "making_cents": ceil(making),
         "courier_cents": ceil(courier_cents),
         "pattern_cents": ceil(pattern),
-        "total_cents": ceil(total),
-        "total_usd": v.format_money(ceil(total)),
+        "total_cents": ceil(fit_iteration_total),
+        "total_usd": v.format_money(ceil(fit_iteration_total)),
         "verdict": "priced",
     }
 

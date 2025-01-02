@@ -36,19 +36,19 @@ def test_baseline_then_derived_consumption(factory: Cli) -> None:
 def test_rollback_and_out_of_order_refused(factory: Cli) -> None:
     meter(factory)
     reading(factory, "RD-1", "2026-02-28", "10000")
-    refused = factory.refused_create(
+    rollback_and_refused = factory.refused_create(
         "meter-reading", code="RD-2", reading_date="2026-03-31", value="9000"
     )
-    assert refused["error"] == "reading_rollback"
-    refused = factory.refused_create(
+    assert rollback_and_refused["error"] == "reading_rollback"
+    rollback_and_refused = factory.refused_create(
         "meter-reading", code="RD-3", reading_date="2026-02-01", value="11000"
     )
-    assert refused["error"] == "reading_out_of_order"
+    assert rollback_and_refused["error"] == "reading_out_of_order"
     factory.ok("utility-meter transition", key="ELEC-1", to="retired")
-    refused = factory.refused_create(
+    rollback_and_refused = factory.refused_create(
         "meter-reading", code="RD-4", reading_date="2026-03-31", value="11000"
     )
-    assert refused["error"] == "meter_retired"
+    assert rollback_and_refused["error"] == "meter_retired"
 
 
 def test_energy_board_cost_per_piece(factory: Cli) -> None:
@@ -73,7 +73,7 @@ def test_energy_board_cost_per_piece(factory: Cli) -> None:
 
 
 def test_energy_calculators() -> None:
-    result = run_calc(
+    energy_calculators_result = run_calc(
         "energy-per-garment",
         {
             "electricity_kwh": "5000",
@@ -82,9 +82,9 @@ def test_energy_calculators() -> None:
             "garments": 10000,
         },
     )
-    assert result["total_utility_cents"] == 70000
-    assert result["kwh_per_garment"] == Decimal("0.5000")
-    assert result["cost_per_garment_cents"] == Decimal("7.00")
+    assert energy_calculators_result["total_utility_cents"] == 70000
+    assert energy_calculators_result["kwh_per_garment"] == Decimal("0.5000")
+    assert energy_calculators_result["cost_per_garment_cents"] == Decimal("7.00")
     carbon = run_calc(
         "carbon-footprint",
         {

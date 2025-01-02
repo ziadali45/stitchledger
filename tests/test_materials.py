@@ -47,9 +47,9 @@ def test_fabric_test_close_derives_verdict(factory: Cli) -> None:
 def test_roll_test_summary_latest_per_kind(factory: Cli) -> None:
     make_test(factory, "FT-1", "shrinkage", "-5", "4")
     factory.ok("fabric-test verdict", key="FT-1")
-    payload = factory.negative("fabric-roll tests", key="R-1")
-    assert payload["verdict"] == "fail"
-    assert payload["failures"] == ["shrinkage"]
+    roll_test_payload = factory.negative("fabric-roll tests", key="R-1")
+    assert roll_test_payload["verdict"] == "fail"
+    assert roll_test_payload["failures"] == ["shrinkage"]
     # A passing retest supersedes the earlier failure for that kind.
     make_test(factory, "FT-2", "shrinkage", "-2", "4")
     factory.ok("fabric-test verdict", key="FT-2")
@@ -89,13 +89,13 @@ def test_shade_plan_prefers_single_covering_lot(factory: Cli) -> None:
 def test_shade_plan_short_without_mixing(factory: Cli) -> None:
     inspect_roll_ok(factory)
     add_roll(factory, "R-2", "S2", "400")
-    payload = factory.negative(
+    shade_plan_payload = factory.negative(
         "fabric shade-plan", fabric_code="FAB-1", colour="navy", required_m="1600"
     )
-    assert payload["verdict"] == "short"
-    assert payload["largest_lot_m"] == "1500"
-    assert payload["total_free_m"] == "1900"
-    assert payload["shortfall_m"] == "100"
+    assert shade_plan_payload["verdict"] == "short"
+    assert shade_plan_payload["largest_lot_m"] == "1500"
+    assert shade_plan_payload["total_free_m"] == "1900"
+    assert shade_plan_payload["shortfall_m"] == "100"
     mixed = factory.ok(
         "fabric shade-plan",
         fabric_code="FAB-1",
@@ -111,11 +111,11 @@ def test_shade_plan_short_without_mixing(factory: Cli) -> None:
 def test_shade_plan_respects_reservations(factory: Cli) -> None:
     inspect_roll_ok(factory)
     reserve(factory, "RSV-1", "1400")
-    payload = factory.negative(
+    shade_plan_payload = factory.negative(
         "fabric shade-plan", fabric_code="FAB-1", colour="navy", required_m="200"
     )
-    assert payload["total_free_m"] == "100"
-    assert payload["shortfall_m"] == "100"
+    assert shade_plan_payload["total_free_m"] == "100"
+    assert shade_plan_payload["shortfall_m"] == "100"
 
 
 def test_remnant_return_and_stock(factory: Cli) -> None:
@@ -127,9 +127,11 @@ def test_remnant_return_and_stock(factory: Cli) -> None:
     assert remnant["status"] == "available"
     assert remnant["colour"] == "navy"
     assert remnant["shade_lot"] == "S1"
-    refused = factory.refused("remnant return", key="R-1", code="REM-2", metres="900")
-    assert refused["error"] == "remnant_exceeds_issued"
-    assert refused["details"]["issued_m"] == "1000"
+    remnant_return_refused = factory.refused(
+        "remnant return", key="R-1", code="REM-2", metres="900"
+    )
+    assert remnant_return_refused["error"] == "remnant_exceeds_issued"
+    assert remnant_return_refused["details"]["issued_m"] == "1000"
     stock = factory.ok("remnant stock", colour="navy")
     assert stock["total_available_m"] == "120.5"
     assert stock["rows"][0]["pieces"] == 1

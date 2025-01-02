@@ -82,15 +82,15 @@ def seed_round3(factory: Cli) -> None:
 def test_bundle_round_trip_round3_tables(factory: Cli, tmp_path: Path) -> None:
     seed_round3(factory)
     path = tmp_path / "bundle.json"
-    result = factory.ok("bundle export", path=str(path))
+    bundle_round_result = factory.ok("bundle export", path=str(path))
     for table in NEW_TABLES:
-        assert result["tables"][table] >= 1, table
+        assert bundle_round_result["tables"][table] >= 1, table
     fresh = Cli(tmp_path / "fresh.db")
     fresh.ok("init", actor_name="root-admin", name="Root", factory_name="Fresh Factory")
-    payload = fresh.negative(
+    bundle_round_payload = fresh.negative(
         "bundle import", path=str(path), actor="root-admin"
     )  # privileged seeded actor refused, rest applied
-    assert payload["refused"] == 1
+    assert bundle_round_payload["refused"] == 1
     booking = fresh.ok("shipment-booking show", key="BK-1", actor="root-admin")
     assert booking["carrier"] == "Oceanic"
     amendment = fresh.ok("order-amendment show", key="AMD-1", actor="root-admin")

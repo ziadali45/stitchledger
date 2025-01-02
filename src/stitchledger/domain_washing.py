@@ -17,6 +17,7 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.errors import refused
 from stitchledger.records import create_record, get_record
+from stitchledger.render import Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int
 
@@ -39,19 +40,19 @@ def _batch_arithmetic(recipe: dict[str, object], weight_kg: Decimal) -> dict[str
     }
 
 
-def plan_wash(session: Session, raw: dict[str, object], *, actor: str) -> dict[str, object]:
+def plan_wash(session: Session, raw: dict[str, object], *, actor: str) -> Payload:
     """Plan a wash batch against an active recipe with computed inputs."""
     weight = v.decimal_range(raw.get("garment_weight_kg"), "garment_weight_kg", "0.01", "100000")
     with session.transaction():
         recipe = get_record(session, entity("wash-recipe"), raw.get("recipe_id"))
         if recipe["status"] != "active":
             raise refused("recipe_retired", f"wash recipe {recipe['code']} is retired")
-        po = get_record(session, entity("purchase-order"), raw.get("po_id"))
-        if row_int(raw, "quantity") > row_int(po, "quantity"):
+        plan_wash_order = get_record(session, entity("purchase-order"), raw.get("po_id"))
+        if row_int(raw, "quantity") > row_int(plan_wash_order, "quantity"):
             raise refused(
                 "quantity_exceeds_order",
                 "wash quantity cannot exceed the order quantity",
-                order_quantity=row_int(po, "quantity"),
+                order_quantity=row_int(plan_wash_order, "quantity"),
             )
         record = create_record(session, entity("wash-batch"), raw)
         record.update(_batch_arithmetic(recipe, weight))
@@ -63,7 +64,7 @@ def plan_wash(session: Session, raw: dict[str, object], *, actor: str) -> dict[s
 
 def complete_wash(
     session: Session, batch_id: int, *, shrinkage_bp: int, completed_date: str, actor: str
-) -> dict[str, object]:
+) -> Payload:
     """Complete a running batch with measured shrinkage verdict."""
     measured = v.bp_range(shrinkage_bp, "shrinkage_bp")
     day = v.parse_date(completed_date, "completed_date")
@@ -96,7 +97,7 @@ def complete_wash(
         return done
 
 
-def fail_wash(session: Session, batch_id: int, *, reason: str, actor: str) -> dict[str, object]:
+def fail_wash(session: Session, batch_id: int, *, reason: str, actor: str) -> Payload:
     """Fail a planned/running batch with a recorded reason."""
     text = v.require_text(reason, "reason")
     with session.transaction():
@@ -124,9 +125,9 @@ def recipe_cost(
     chemical_cents_per_kg: int,
     water_cents_per_1000l: int,
     energy_cents_per_kwh: int,
-) -> dict[str, object]:
+) -> Payload:
     """Price one wash batch: chemical, water and heating energy."""
-    pieces = v.positive_int(quantity, "quantity")
+    recipe_cost_pieces = v.positive_int(quantity, "quantity")
     weight = v.decimal_range(garment_weight_kg, "garment_weight_kg", "0.01", "100000")
     rates = (chemical_cents_per_kg, water_cents_per_1000l, energy_cents_per_kwh)
     if min(rates) < 0:
@@ -136,24 +137,24 @@ def recipe_cost(
     chemical_cents = amounts["chemical_kg"] * chemical_cents_per_kg
     water_cents = amounts["liquor_litres"] / 1000 * water_cents_per_1000l
     energy_cents = amounts["heat_kwh"] * energy_cents_per_kwh
-    total = chemical_cents + water_cents + energy_cents
+    recipe_cost_total = chemical_cents + water_cents + energy_cents
     return {
         "recipe_code": recipe["code"],
-        "quantity": pieces,
+        "quantity": recipe_cost_pieces,
         **amounts,
         "chemical_cents": int(v.quantize(chemical_cents, "1")),
         "water_cents": int(v.quantize(water_cents, "1")),
         "energy_cents": int(v.quantize(energy_cents, "1")),
-        "total_cents": int(v.quantize(total, "1")),
-        "total_usd": v.format_money(int(v.quantize(total, "1"))),
-        "per_garment_cents": v.quantize(total / pieces, "0.01"),
+        "total_cents": int(v.quantize(recipe_cost_total, "1")),
+        "total_usd": v.format_money(int(v.quantize(recipe_cost_total, "1"))),
+        "per_garment_cents": v.quantize(recipe_cost_total / recipe_cost_pieces, "0.01"),
         "verdict": "priced",
     }
 
 
-def wash_board(session: Session) -> dict[str, object]:
+def wash_board(session: Session) -> Payload:
     """Wash load by process with pass rate on completed batches."""
-    rows = session.fetchall(
+    wash_rows = session.fetchall(
         "SELECT r.process,"
         " SUM(CASE WHEN b.status = 'planned' THEN b.quantity ELSE 0 END) AS planned_pieces,"
         " SUM(CASE WHEN b.status = 'running' THEN b.quantity ELSE 0 END) AS running_pieces,"
@@ -163,8 +164,8 @@ def wash_board(session: Session) -> dict[str, object]:
         " FROM wash_batches b JOIN wash_recipes r ON r.id = b.recipe_id"
         " GROUP BY r.process ORDER BY r.process"
     )
-    board: list[dict[str, object]] = []
-    for row in rows:
+    board: list[Payload] = []
+    for row in wash_rows:
         done = row_int(row, "done_batches")
         passed = row_int(row, "passed")
         board.append(
@@ -187,9 +188,9 @@ def wash_board(session: Session) -> dict[str, object]:
     }
 
 
-def shrinkage_trend(session: Session) -> dict[str, object]:
+def shrinkage_trend(session: Session) -> Payload:
     """Measured shrinkage against target by recipe on completed batches."""
-    rows = session.fetchall(
+    shrinkage_trend_rows = session.fetchall(
         "SELECT r.code AS recipe_code, r.process, r.target_shrinkage_bp,"
         " COUNT(*) AS batches, ROUND(AVG(b.shrinkage_bp)) AS avg_shrinkage_bp,"
         " MIN(b.shrinkage_bp) AS min_shrinkage_bp, MAX(b.shrinkage_bp) AS max_shrinkage_bp,"
@@ -197,8 +198,8 @@ def shrinkage_trend(session: Session) -> dict[str, object]:
         " FROM wash_batches b JOIN wash_recipes r ON r.id = b.recipe_id"
         " WHERE b.status = 'done' GROUP BY r.id ORDER BY r.code"
     )
-    trend: list[dict[str, object]] = []
-    for row in rows:
+    trend: list[Payload] = []
+    for row in shrinkage_trend_rows:
         avg = int(Decimal(str(row["avg_shrinkage_bp"] or 0)))
         deviation = abs(avg - row_int(row, "target_shrinkage_bp"))
         trend.append(

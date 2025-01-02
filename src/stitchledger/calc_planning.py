@@ -6,10 +6,15 @@ import math
 from decimal import Decimal
 
 from stitchledger import validate as v
+from stitchledger.calc_capacity_models import CAPACITY_MODEL_CALCS
 from stitchledger.calc_continuity import CONTINUITY_CALCS
 from stitchledger.calc_dispatch import DISPATCH_CALCS
+from stitchledger.calc_forecast import FORECAST_CALCS
 from stitchledger.calc_logistics import LOGISTICS_CALCS
+from stitchledger.calc_logistics_models import LOGISTICS_MODEL_CALCS
+from stitchledger.calc_optimisation import OPTIMISATION_CALCS
 from stitchledger.calc_packing import PACKING_CALCS
+from stitchledger.calc_resource_models import RESOURCE_MODEL_CALCS
 from stitchledger.calc_schedule_risk import SCHEDULE_RISK_CALCS
 from stitchledger.calc_utilities import UTILITY_CALCS
 from stitchledger.engine import (
@@ -35,11 +40,15 @@ def capacity_load(values: Values) -> dict[str, object]:
     """Booked standard minutes against available line minutes."""
     booked = d(values, "booked_minutes")
     available = positive(values, "available_minutes")
-    load = pct(booked, available)
+    capacity_load_value = pct(booked, available)
     return {
-        "load_pct": load,
+        "load_pct": capacity_load_value,
         "free_minutes": v.quantize(available - booked),
-        "verdict": "overloaded" if load > 100 else "tight" if load > 90 else "available",
+        "verdict": "overloaded"
+        if capacity_load_value > 100
+        else "tight"
+        if capacity_load_value > 90
+        else "available",
     }
 
 
@@ -48,17 +57,17 @@ def production_days(values: Values) -> dict[str, object]:
     """Working days to sew an order on one line at planned efficiency."""
     qty = Decimal(i(values, "quantity"))
     smv = positive(values, "smv_minutes")
-    operators = Decimal(i(values, "operators"))
+    production_days_operators = Decimal(i(values, "operators"))
     minutes = positive(values, "shift_minutes")
     efficiency = bp_frac(values, "efficiency_bp")
-    if operators <= 0 or efficiency <= 0:
+    if production_days_operators <= 0 or efficiency <= 0:
         raise unusable("out_of_range", "operators and efficiency must be positive")
-    daily = operators * minutes * efficiency / smv
-    days = qty / daily
+    daily = production_days_operators * minutes * efficiency / smv
+    production_days_value = qty / daily
     return {
         "daily_output": v.quantize(daily),
-        "production_days": v.quantize(days),
-        "whole_days": ceil(days),
+        "production_days": v.quantize(production_days_value),
+        "whole_days": ceil(production_days_value),
     }
 
 
@@ -76,10 +85,10 @@ def lead_time(values: Values) -> dict[str, object]:
         )
     ]
     overlap = i(values, "overlap_days")
-    total = max(stages[0], stages[1]) + stages[2] + stages[3] + stages[4] - overlap
-    if total < 0:
+    lead_time_total = max(stages[0], stages[1]) + stages[2] + stages[3] + stages[4] - overlap
+    if lead_time_total < 0:
         raise unusable("out_of_range", "overlap exceeds the critical path")
-    return {"critical_path_days": total, "material_days": max(stages[0], stages[1])}
+    return {"critical_path_days": lead_time_total, "material_days": max(stages[0], stages[1])}
 
 
 @C("quantity:i pieces_per_carton:i carton_weight_kg=12")
@@ -118,25 +127,25 @@ def carton_volume(values: Values) -> dict[str, object]:
 def container_fill(values: Values) -> dict[str, object]:
     """Containers and fill rate."""
     cbm = d(values, "total_cbm")
-    capacity = positive(values, "container_cbm")
-    containers = ceil(cbm / capacity)
+    container_fill_capacity = positive(values, "container_cbm")
+    containers = ceil(cbm / container_fill_capacity)
     return {
         "containers": int(containers),
-        "fill_pct": pct(cbm, capacity * containers) if containers else Decimal(0),
-        "spare_cbm": v.quantize(capacity * containers - cbm),
+        "fill_pct": pct(cbm, container_fill_capacity * containers) if containers else Decimal(0),
+        "spare_cbm": v.quantize(container_fill_capacity * containers - cbm),
     }
 
 
 @C("total:i weight_a weight_b weight_c")
 def ratio_allocation(values: Values) -> dict[str, object]:
     """Split a quantity by three ratio weights, largest remainder wins."""
-    total = i(values, "total")
+    ratio_allocation_total = i(values, "total")
     weights = [d(values, name) for name in ("weight_a", "weight_b", "weight_c")]
     if sum(weights) <= 0:
         raise unusable("out_of_range", "ratio weights must sum above zero")
-    exact = [Decimal(total) * weight / sum(weights) for weight in weights]
+    exact = [Decimal(ratio_allocation_total) * weight / sum(weights) for weight in weights]
     floors = [floor(item) for item in exact]
-    remainder = total - sum(floors)
+    remainder = ratio_allocation_total - sum(floors)
     order = sorted(range(3), key=lambda idx: exact[idx] - floors[idx], reverse=True)
     for idx in order[:remainder]:
         floors[idx] += 1
@@ -182,10 +191,10 @@ def learning_curve(values: Values) -> dict[str, object]:
     """Unit time after cumulative output doubles at a learning rate."""
     first = positive(values, "first_unit_minutes")
     units = i(values, "cumulative_units")
-    rate = float(d(values, "learning_rate_pct")) / 100
-    if units <= 0 or not 0 < rate <= 1:
+    learning_curve_rate = float(d(values, "learning_rate_pct")) / 100
+    if units <= 0 or not 0 < learning_curve_rate <= 1:
         raise unusable("out_of_range", "units positive and learning rate in (0,100]")
-    exponent = math.log(rate) / math.log(2)
+    exponent = math.log(learning_curve_rate) / math.log(2)
     unit_time = float(first) * units**exponent
     return {
         "unit_minutes": v.quantize(Decimal(str(unit_time)), "0.0001"),
@@ -225,8 +234,8 @@ def forecast(values: Values) -> dict[str, object]:
 def seasonality(values: Values) -> dict[str, object]:
     """Seasonal demand index."""
     month = d(values, "month_demand")
-    average = positive(values, "average_month_demand")
-    index = month / average
+    seasonality_average = positive(values, "average_month_demand")
+    index = month / seasonality_average
     return {
         "seasonality_index": v.quantize(index, "0.0001"),
         "verdict": "peak"
@@ -256,41 +265,41 @@ def slack(values: Values) -> dict[str, object]:
 )
 def size_curve_check(values: Values) -> dict[str, object]:
     """Compare an ordered size mix against the planned curve shares."""
-    total = Decimal(positive_int(values, "total_pieces"))
-    rows = []
+    size_curve_total = Decimal(positive_int(values, "total_pieces"))
+    size_curve_rows = []
     for label in ("s", "m", "l"):
         ordered = Decimal(i(values, f"ordered_{label}"))
         planned_bp = Decimal(i(values, f"planned_{label}_bp")) / 10_000
-        rows.append(
+        size_curve_rows.append(
             {
                 "size": label.upper(),
                 "ordered": int(ordered),
-                "ordered_pct": pct(ordered, total),
+                "ordered_pct": pct(ordered, size_curve_total),
                 "planned_pct": v.quantize(planned_bp * 100),
-                "variance_pieces": int(ordered - total * planned_bp),
+                "variance_pieces": int(ordered - size_curve_total * planned_bp),
             }
         )
-    return {"rows": rows, "total_pieces": int(total)}
+    return {"rows": size_curve_rows, "total_pieces": int(size_curve_total)}
 
 
 @C("quantity:i smv_minutes working_days:i shift_minutes=480 efficiency_bp:bp=8000")
 def operators_for_date(values: Values) -> dict[str, object]:
     """Operators needed to finish a quantity in the working days left."""
-    quantity = Decimal(i(values, "quantity"))
+    operators_for_quantity = Decimal(i(values, "quantity"))
     smv = positive(values, "smv_minutes")
-    days = i(values, "working_days")
+    operators_for_days = i(values, "working_days")
     minutes = positive(values, "shift_minutes")
     efficiency = Decimal(i(values, "efficiency_bp")) / 10000
-    if days <= 0 or efficiency <= 0:
+    if operators_for_days <= 0 or efficiency <= 0:
         raise unusable("out_of_range", "working_days and efficiency must be positive")
-    required_minutes = quantity * smv / efficiency
-    per_operator = minutes * days
-    operators = math.ceil(required_minutes / per_operator)
+    required_minutes = operators_for_quantity * smv / efficiency
+    per_operator = minutes * operators_for_days
+    operators_for_operators = math.ceil(required_minutes / per_operator)
     return {
         "required_minutes": v.quantize(required_minutes, "0.01"),
         "minutes_per_operator": v.quantize(per_operator, "0.01"),
-        "operators_required": operators,
-        "utilisation_pct": pct(required_minutes, per_operator * operators),
+        "operators_required": operators_for_operators,
+        "utilisation_pct": pct(required_minutes, per_operator * operators_for_operators),
     }
 
 
@@ -302,4 +311,9 @@ PLANNING_CALCS: tuple[Calc, ...] = (
     + CONTINUITY_CALCS
     + UTILITY_CALCS
     + SCHEDULE_RISK_CALCS
+    + OPTIMISATION_CALCS
+    + FORECAST_CALCS
+    + CAPACITY_MODEL_CALCS
+    + RESOURCE_MODEL_CALCS
+    + LOGISTICS_MODEL_CALCS
 )

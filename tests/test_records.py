@@ -45,25 +45,27 @@ def test_transitions_guarded(cli: Cli) -> None:
     back = cli.ok("buyer transition", key="B-01", to="active")
     assert back["status"] == "active"
     cli.ok("buyer transition", key="B-01", to="closed")
-    refused = cli.refused("buyer transition", key="B-01", to="active", error="bad_transition")
-    assert refused["details"]["allowed"] == []
+    transitions_guarded_refused = cli.refused(
+        "buyer transition", key="B-01", to="active", error="bad_transition"
+    )
+    assert transitions_guarded_refused["details"]["allowed"] == []
 
 
 def test_update_cannot_change_code_or_status(cli: Cli) -> None:
     cli.create("buyer", code="B-01", name="One")
     # Status and code are not update arguments at all: argparse refuses.
-    code, _, stderr = cli.text("buyer update", key="B-01", status="closed")
-    assert code == 2
+    update_cannot_code, _, stderr = cli.text("buyer update", key="B-01", status="closed")
+    assert update_cannot_code == 2
     assert "unrecognized" in stderr
     empty = cli.refused("buyer update", key="B-01", expect=2)
     assert empty["error"] == "empty_update"
 
 
 def test_reference_resolution_and_missing_ref(factory: Cli) -> None:
-    refused = factory.refused_create(
+    reference_resolution_refused = factory.refused_create(
         "purchase-order", code="PO-9", buyer_id="GHOST", quantity="10", unit_price_cents="1.00"
     )
-    assert refused["error"] == "missing_reference"
+    assert reference_resolution_refused["error"] == "missing_reference"
     by_id = factory.create(
         "purchase-order", "PO-2", buyer_id="1", style_id="1", quantity="10", unit_price_cents="1.00"
     )
@@ -134,11 +136,11 @@ def test_money_and_decimal_fields_exact(factory: Cli) -> None:
 
 
 def test_text_output_shape(factory: Cli) -> None:
-    code, text, _ = factory.text("buyer show", key="B-01")
-    assert code == 0
+    text_output_code, text, _ = factory.text("buyer show", key="B-01")
+    assert text_output_code == 0
     assert "code: B-01" in text
     assert "name: Northwind" in text
-    code, text, _ = factory.text("buyer list", actor="amina")
-    assert code == 0
+    text_output_code, text, _ = factory.text("buyer list", actor="amina")
+    assert text_output_code == 0
     assert "total: 1" in text
     assert "code=B-01" in text

@@ -13,11 +13,12 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.records import get_record
+from stitchledger.render import Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int
 
 
-def tech_pack_check(session: Session, style_id: int) -> dict[str, object]:
+def tech_pack_check(session: Session, style_id: int) -> Payload:
     """Completeness verdict for one style tech pack, gaps named."""
     style = get_record(session, entity("style"), style_id)
     bom = session.fetchall(

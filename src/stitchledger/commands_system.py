@@ -165,13 +165,13 @@ def _audit_list(ctx: Context, values: dict[str, object]) -> Payload:
     )
     actor = str(values.get("actor_filter") or "")
     entity = str(values.get("entity") or "")
-    rows = ctx.db().fetchall(
+    _audit_list_rows = ctx.db().fetchall(
         "SELECT id, actor, action, entity, entity_id, detail, created_at FROM audit_log"
         " WHERE (? = '' OR actor = ?) AND (? = '' OR entity = ?)"
         " ORDER BY id DESC LIMIT ?",
         (actor, actor, entity, entity, limit),
     )
-    return {"total": len(rows), "rows": rows}
+    return {"total": len(_audit_list_rows), "rows": _audit_list_rows}
 
 
 def _pipeline_run(ctx: Context, values: dict[str, object]) -> Payload:
@@ -181,8 +181,12 @@ def _pipeline_run(ctx: Context, values: dict[str, object]) -> Payload:
     started = now_iso()
     summary_key, sql = PIPELINE_WATCHES[kind]
     warn_days = session.get_setting("certificate_warn_days", "90")
-    row = session.fetchone(sql, {"as_of": as_of.isoformat(), "warn_days": int(warn_days or "90")})
-    summary: dict[str, object] = {summary_key: row_int(row, "n") if row else 0}
+    pipeline_run_row = session.fetchone(
+        sql, {"as_of": as_of.isoformat(), "warn_days": int(warn_days or "90")}
+    )
+    summary: dict[str, object] = {
+        summary_key: row_int(pipeline_run_row, "n") if pipeline_run_row else 0
+    }
     summary["as_of"] = as_of.isoformat()
     run_id = session.insert(
         "pipeline_runs",
@@ -201,11 +205,11 @@ def _pipeline_run(ctx: Context, values: dict[str, object]) -> Payload:
 
 def _pipeline_health(ctx: Context, values: dict[str, object]) -> tuple[Payload, int]:
     session = ctx.db()
-    rows = session.fetchall(
+    _pipeline_health_rows = session.fetchall(
         "SELECT kind, MAX(id) AS last_run, MAX(finished_at) AS last_finished"
         " FROM pipeline_runs GROUP BY kind"
     )
-    seen = {str(r["kind"]): r for r in rows}
+    seen = {str(r["kind"]): r for r in _pipeline_health_rows}
     out = [
         {
             "kind": kind,

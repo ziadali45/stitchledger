@@ -37,23 +37,23 @@ def test_complete_job_records_downtime_and_cost(factory: Cli) -> None:
     assert done["downtime_minutes"] == 90
     assert done["cost_cents"] == 2500
     assert done["machine_code"] == "M-1"
-    refused = factory.refused(
+    complete_job_refused = factory.refused(
         "maintenance-job complete",
         key="JOB-1",
         completed_date="2026-03-03",
         downtime_minutes=10,
         cost="1.00",
     )
-    assert refused["error"] == "bad_transition"
+    assert complete_job_refused["error"] == "bad_transition"
     job(factory, "JOB-2", "preventive", "2026-03-10")
-    refused = factory.refused(
+    complete_job_refused = factory.refused(
         "maintenance-job complete",
         key="JOB-2",
         completed_date="2026-03-09",
         downtime_minutes=30,
         cost="10.00",
     )
-    assert refused["error"] == "completed_before_scheduled"
+    assert complete_job_refused["error"] == "completed_before_scheduled"
     _payload = factory.unusable("maintenance-job", "transition", "--key", "JOB-2", "--to", "done")
 
 
@@ -103,11 +103,13 @@ def test_machine_history_and_reports(factory: Cli) -> None:
 
 
 def test_maintenance_calculators() -> None:
-    result = run_calc("mtbf-mttr", {"operating_hours": "1000", "failures": 4, "repair_hours": "20"})
-    assert result["mtbf_hours"] == Decimal("250.00")
-    assert result["mttr_hours"] == Decimal("5.00")
-    assert result["availability_pct"] == Decimal("98.04")
-    assert result["verdict"] == "reliable"
+    maintenance_calculators_result = run_calc(
+        "mtbf-mttr", {"operating_hours": "1000", "failures": 4, "repair_hours": "20"}
+    )
+    assert maintenance_calculators_result["mtbf_hours"] == Decimal("250.00")
+    assert maintenance_calculators_result["mttr_hours"] == Decimal("5.00")
+    assert maintenance_calculators_result["availability_pct"] == Decimal("98.04")
+    assert maintenance_calculators_result["verdict"] == "reliable"
     plan = run_calc(
         "preventive-plan",
         {

@@ -46,7 +46,7 @@ def ratio_contents(ratio: dict[str, int], pieces_per_carton: int) -> dict[str, i
         size: Decimal(pieces_per_carton * weight) / Decimal(total_ratio)
         for size, weight in ratio.items()
     }
-    contents = {size: int(value) for size, value in exact.items()}
+    contents = {size: int(ratio_contents_value) for size, ratio_contents_value in exact.items()}
     remainder = pieces_per_carton - sum(contents.values())
     order = sorted(exact, key=lambda size: (-(exact[size] - contents[size]), size))
     for size in order[:remainder]:
@@ -83,16 +83,19 @@ def pack_sizes(sizes: dict[str, int], ratio: dict[str, int], pieces_per_carton: 
                 solid[size] = cartons
                 if left % pieces_per_carton:
                     part += 1
-        total = ratio_cartons + sum(solid.values())
+        pack_sizes_total = ratio_cartons + sum(solid.values())
         candidate = PackingPlan(
             ratio_cartons=ratio_cartons,
             solid_cartons=solid,
-            total_cartons=total,
+            total_cartons=pack_sizes_total,
             solid_only_cartons=solid_only,
             part_cartons=part,
             pieces=sum(sizes.values()),
         )
-        if best is None or (total, -ratio_cartons) < (best.total_cartons, -best.ratio_cartons):
+        if best is None or (pack_sizes_total, -ratio_cartons) < (
+            best.total_cartons,
+            -best.ratio_cartons,
+        ):
             best = candidate
     if best is None:  # max_ratio >= 0 always yields the solid-only plan
         raise unusable("no_plan", "no packing plan exists")
@@ -124,17 +127,17 @@ def mixed_carton_solver(values: Values) -> dict[str, object]:
 @C("pieces:i garment_weight_kg carton_tare_kg=0.5 max_carton_kg=25")
 def carton_weight_check(values: Values) -> dict[str, object]:
     """Gross carton weight against a handling limit, with headroom."""
-    pieces = positive_int(values, "pieces")
+    carton_weight_pieces = positive_int(values, "pieces")
     garment = positive(values, "garment_weight_kg")
     tare = d(values, "carton_tare_kg")
-    limit = positive(values, "max_carton_kg")
-    gross = Decimal(pieces) * garment + tare
-    max_pieces = int((limit - tare) / garment) if limit > tare else 0
+    carton_weight_limit = positive(values, "max_carton_kg")
+    gross = Decimal(carton_weight_pieces) * garment + tare
+    max_pieces = int((carton_weight_limit - tare) / garment) if carton_weight_limit > tare else 0
     return {
         "gross_weight_kg": v.quantize(gross, "0.001"),
-        "headroom_kg": v.quantize(limit - gross, "0.001"),
+        "headroom_kg": v.quantize(carton_weight_limit - gross, "0.001"),
         "max_pieces_at_limit": max_pieces,
-        "verdict": "overweight" if gross > limit else "within_limit",
+        "verdict": "overweight" if gross > carton_weight_limit else "within_limit",
     }
 
 
@@ -167,21 +170,21 @@ def container_stowage(values: Values) -> dict[str, object]:
 @C("pieces:i air_cents_per_piece:i sea_cents_per_piece:i air_share_bp:bp")
 def freight_mode_split(values: Values) -> dict[str, object]:
     """Blended air/sea freight cost at a stated air share."""
-    pieces = positive_int(values, "pieces")
+    freight_mode_pieces = positive_int(values, "pieces")
     air = Decimal(i(values, "air_cents_per_piece"))
     sea = Decimal(i(values, "sea_cents_per_piece"))
-    share = Decimal(i(values, "air_share_bp")) / 10000
-    air_pieces = ceil(Decimal(pieces) * share)
-    sea_pieces = pieces - air_pieces
+    freight_mode_share = Decimal(i(values, "air_share_bp")) / 10000
+    air_pieces = ceil(Decimal(freight_mode_pieces) * freight_mode_share)
+    sea_pieces = freight_mode_pieces - air_pieces
     blended = Decimal(air_pieces) * air + Decimal(sea_pieces) * sea
-    all_air = Decimal(pieces) * air
+    all_air = Decimal(freight_mode_pieces) * air
     return {
         "air_pieces": air_pieces,
         "sea_pieces": sea_pieces,
         "blended_cost_cents": v.quantize(blended, "1"),
         "all_air_cost_cents": v.quantize(all_air, "1"),
         "saving_vs_all_air_cents": v.quantize(all_air - blended, "1"),
-        "blended_cents_per_piece": v.quantize(blended / pieces),
+        "blended_cents_per_piece": v.quantize(blended / freight_mode_pieces),
     }
 
 
@@ -205,18 +208,18 @@ def packing_labour(values: Values) -> dict[str, object]:
 @C("pieces:i pieces_per_carton:i carton_cbm garment_weight_kg")
 def shipment_volume_weight(values: Values) -> dict[str, object]:
     """Cartons, volume and gross weight for a piece count in one step."""
-    pieces = positive_int(values, "pieces")
+    shipment_volume_pieces = positive_int(values, "pieces")
     per_carton = positive_int(values, "pieces_per_carton")
     carton_cbm = positive(values, "carton_cbm")
     garment = positive(values, "garment_weight_kg")
-    cartons = math.ceil(pieces / per_carton)
+    cartons = math.ceil(shipment_volume_pieces / per_carton)
     return {
         "cartons": cartons,
-        "last_carton_pieces": pieces - (cartons - 1) * per_carton,
+        "last_carton_pieces": shipment_volume_pieces - (cartons - 1) * per_carton,
         "total_cbm": v.quantize(Decimal(cartons) * carton_cbm, "0.001"),
-        "net_weight_kg": v.quantize(Decimal(pieces) * garment, "0.001"),
+        "net_weight_kg": v.quantize(Decimal(shipment_volume_pieces) * garment, "0.001"),
         "density_kg_per_cbm": v.quantize(
-            Decimal(pieces) * garment / (Decimal(cartons) * carton_cbm), "0.01"
+            Decimal(shipment_volume_pieces) * garment / (Decimal(cartons) * carton_cbm), "0.01"
         ),
     }
 

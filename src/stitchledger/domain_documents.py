@@ -17,38 +17,47 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.records import get_record
+from stitchledger.render import Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
 
-def shipment_documents(session: Session, shipment_id: int) -> dict[str, object]:
+def shipment_documents(session: Session, shipment_id: int) -> Payload:
     """Document completeness for one shipment, missing pieces named."""
     shipment = get_record(session, entity("shipment"), shipment_id)
     po_id = row_int(shipment, "po_id")
-    quantity = row_int(shipment, "quantity")
-    cartons = session.fetchone(
+    shipment_documents_quantity = row_int(shipment, "quantity")
+    shipment_documents_cartons = session.fetchone(
         "SELECT COUNT(*) AS cartons, COALESCE(SUM(c.quantity), 0) AS pieces,"
         " COALESCE(SUM(CAST(c.gross_weight_kg AS REAL)), 0) AS weight_kg"
         " FROM shipment_cartons sc JOIN cartons c ON c.id = sc.carton_id"
         " WHERE sc.shipment_id = ?",
         (shipment_id,),
     )
-    linked_pieces = row_int(cartons, "pieces") if cartons else 0
+    linked_pieces = (
+        row_int(shipment_documents_cartons, "pieces") if shipment_documents_cartons else 0
+    )
     final = session.fetchone(
         "SELECT result FROM inspections WHERE po_id = ? AND kind = 'final'"
         " AND status = 'closed' ORDER BY inspected_date DESC, id DESC LIMIT 1",
         (po_id,),
     )
     final_result = str(final["result"]) if final else "none"
-    invoices = session.fetchone(
+    shipment_documents_invoices = session.fetchone(
         "SELECT COUNT(*) AS invoices, COALESCE(SUM(amount_cents), 0) AS amount,"
         " COALESCE(SUM(paid_cents), 0) AS paid FROM invoices"
         " WHERE po_id = ? AND status != 'void'",
         (po_id,),
     )
-    invoice_count = row_int(invoices, "invoices") if invoices else 0
-    invoice_amount = row_int(invoices, "amount") if invoices else 0
-    invoice_paid = row_int(invoices, "paid") if invoices else 0
+    invoice_count = (
+        row_int(shipment_documents_invoices, "invoices") if shipment_documents_invoices else 0
+    )
+    invoice_amount = (
+        row_int(shipment_documents_invoices, "amount") if shipment_documents_invoices else 0
+    )
+    invoice_paid = (
+        row_int(shipment_documents_invoices, "paid") if shipment_documents_invoices else 0
+    )
     lc = session.fetchone(
         "SELECT COALESCE(SUM(amount_cents), 0) AS total,"
         " COALESCE(SUM(CASE WHEN status IN ('claimed', 'paid')"
@@ -61,7 +70,7 @@ def shipment_documents(session: Session, shipment_id: int) -> dict[str, object]:
     lc_claimed = row_int(lc, "claimed") if lc else 0
     tracking = str(shipment["tracking_ref"] or "")
     missing: list[str] = []
-    if linked_pieces < quantity:
+    if linked_pieces < shipment_documents_quantity:
         missing.append("cartons_not_linked")
     if final_result != "accept":
         missing.append("final_inspection_not_accepted")
@@ -74,11 +83,18 @@ def shipment_documents(session: Session, shipment_id: int) -> dict[str, object]:
     return {
         "shipment": shipment["code"],
         "po_id": po_id,
-        "quantity": quantity,
-        "linked_cartons": row_int(cartons, "cartons") if cartons else 0,
+        "quantity": shipment_documents_quantity,
+        "linked_cartons": row_int(shipment_documents_cartons, "cartons")
+        if shipment_documents_cartons
+        else 0,
         "linked_pieces": linked_pieces,
         "linked_weight_kg": str(
-            v.quantize(Decimal(str(cartons["weight_kg"])) if cartons else Decimal(0), "0.01")
+            v.quantize(
+                Decimal(str(shipment_documents_cartons["weight_kg"]))
+                if shipment_documents_cartons
+                else Decimal(0),
+                "0.01",
+            )
         ),
         "final_inspection": final_result,
         "invoices": invoice_count,
@@ -94,43 +110,47 @@ def shipment_documents(session: Session, shipment_id: int) -> dict[str, object]:
     }
 
 
-def buyer_concentration(session: Session) -> dict[str, object]:
+def buyer_concentration(session: Session) -> Payload:
     """Open order value share by buyer with a Herfindahl index."""
-    rows = session.fetchall(
+    buyer_concentration_rows = session.fetchall(
         "SELECT b.code AS buyer, COUNT(*) AS orders,"
         " COALESCE(SUM(p.quantity * p.unit_price_cents), 0) AS value_cents"
         " FROM purchase_orders p JOIN buyers b ON b.id = p.buyer_id"
         " WHERE p.status IN ('confirmed', 'in_production')"
         " GROUP BY b.code ORDER BY value_cents DESC, b.code"
     )
-    total = sum(row_int(row, "value_cents") for row in rows)
-    out: list[dict[str, object]] = []
+    buyer_concentration_total = sum(row_int(row, "value_cents") for row in buyer_concentration_rows)
+    out: list[Payload] = []
     herfindahl = Decimal(0)
-    for row in rows:
-        value = row_int(row, "value_cents")
-        share = Decimal(value * 100) / Decimal(total) if total else Decimal(0)
-        herfindahl += share * share
+    for row in buyer_concentration_rows:
+        buyer_concentration_value = row_int(row, "value_cents")
+        buyer_concentration_share = (
+            Decimal(buyer_concentration_value * 100) / Decimal(buyer_concentration_total)
+            if buyer_concentration_total
+            else Decimal(0)
+        )
+        herfindahl += buyer_concentration_share * buyer_concentration_share
         out.append(
             {
                 "buyer": row["buyer"],
                 "orders": row_int(row, "orders"),
-                "value_cents": value,
-                "share_pct": str(v.quantize(share, "0.01")),
+                "value_cents": buyer_concentration_value,
+                "share_pct": str(v.quantize(buyer_concentration_share, "0.01")),
             }
         )
     top_share = Decimal(str(out[0]["share_pct"])) if out else Decimal(0)
     if not out:
-        verdict = "no_open_orders"
+        buyer_concentration_verdict = "no_open_orders"
     elif top_share > 50:
-        verdict = "concentrated"
+        buyer_concentration_verdict = "concentrated"
     else:
-        verdict = "diversified"
+        buyer_concentration_verdict = "diversified"
     return {
         "buyers": len(out),
-        "open_value_cents": total,
+        "open_value_cents": buyer_concentration_total,
         "top_buyer": out[0]["buyer"] if out else "",
         "top_share_pct": str(v.quantize(top_share, "0.01")),
         "herfindahl": str(v.quantize(herfindahl, "1")),
         "rows": out,
-        "verdict": verdict,
+        "verdict": buyer_concentration_verdict,
     }

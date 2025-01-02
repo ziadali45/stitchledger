@@ -15,6 +15,7 @@ from datetime import date
 from stitchledger import validate as v
 from stitchledger.errors import refused
 from stitchledger.records import create_record, get_record
+from stitchledger.render import Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, require_row, row_int
 
@@ -34,9 +35,7 @@ def _window(issued: object, expiry: object) -> tuple[date, date]:
     return issued_date, expiry_date
 
 
-def issue_certification(
-    session: Session, raw: dict[str, object], *, actor: str
-) -> dict[str, object]:
+def issue_certification(session: Session, raw: dict[str, object], *, actor: str) -> Payload:
     """Issue a certification with a validated validity window."""
     issued_date, expiry_date = _window(raw.get("issued_date"), raw.get("expiry_date"))
     created = create_record(session, entity("operator-certification"), raw)
@@ -45,7 +44,7 @@ def issue_certification(
 
 def renew_certification(
     session: Session, certification_id: int, *, issued_date: str, expiry_date: str, actor: str
-) -> dict[str, object]:
+) -> Payload:
     """Renew a certification into a new validity window.
 
     Revoked certifications stay revoked: renewal is for lapsed
@@ -79,21 +78,21 @@ def renew_certification(
     return {**renewed, "valid_days": (expiry - issued).days, "verdict": "renewed"}
 
 
-def certification_board(session: Session, *, as_of: str) -> dict[str, object]:
+def certification_board(session: Session, *, as_of: str) -> Payload:
     """Certification currency and skill coverage as of a date."""
     as_of_date = v.parse_date(as_of, "as_of")
-    rows = session.fetchall(
+    certification_rows = session.fetchall(
         "SELECT code, operator_code, skill, level, issued_date, expiry_date"
         " FROM operator_certifications WHERE status = 'active'"
         " ORDER BY expiry_date, code"
     )
-    expired: list[dict[str, object]] = []
-    expiring: list[dict[str, object]] = []
+    expired: list[Payload] = []
+    expiring: list[Payload] = []
     current = 0
     coverage: dict[str, dict[str, object]] = {}
-    for row in rows:
+    for row in certification_rows:
         days_left = (date.fromisoformat(str(row["expiry_date"])) - as_of_date).days
-        entry = {
+        certification_board_entry = {
             "code": row["code"],
             "operator_code": row["operator_code"],
             "skill": row["skill"],
@@ -102,10 +101,10 @@ def certification_board(session: Session, *, as_of: str) -> dict[str, object]:
             "days_left": days_left,
         }
         if days_left < 0:
-            expired.append(entry)
+            expired.append(certification_board_entry)
             continue
         if days_left <= EXPIRING_SOON_DAYS:
-            expiring.append(entry)
+            expiring.append(certification_board_entry)
         else:
             current += 1
         skill = coverage.setdefault(

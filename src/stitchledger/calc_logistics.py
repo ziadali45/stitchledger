@@ -35,24 +35,26 @@ def critical_path(values: Values) -> dict[str, object]:
     finishing = i(values, "finishing_days")
     buffer_days = i(values, "buffer_days")
     material = max(fabric, trims)
-    total = material + cutting + sewing + finishing + buffer_days
+    critical_path_total = material + cutting + sewing + finishing + buffer_days
     return {
         "material_days": material,
         "critical_material": "fabric" if fabric >= trims else "trims",
         "production_days": cutting + sewing + finishing,
-        "total_lead_days": total,
-        "buffer_pct": pct(Decimal(buffer_days), Decimal(total)) if total else Decimal(0),
+        "total_lead_days": critical_path_total,
+        "buffer_pct": pct(Decimal(buffer_days), Decimal(critical_path_total))
+        if critical_path_total
+        else Decimal(0),
     }
 
 
 @C("pieces:i garment_weight_kg packaging_weight_kg limit_kg")
 def carton_weight(values: Values) -> dict[str, object]:
     """Gross carton weight against a buyer limit, pieces to remove if over."""
-    pieces = i(values, "pieces")
+    carton_weight_pieces = i(values, "pieces")
     garment_kg = positive(values, "garment_weight_kg")
     packaging_kg = d(values, "packaging_weight_kg")
     limit_kg = positive(values, "limit_kg")
-    gross = garment_kg * pieces + packaging_kg
+    gross = garment_kg * carton_weight_pieces + packaging_kg
     excess = gross - limit_kg
     remove = math.ceil(excess / garment_kg) if excess > 0 else 0
     return {
@@ -60,7 +62,7 @@ def carton_weight(values: Values) -> dict[str, object]:
         "limit_kg": v.quantize(limit_kg, "0.001"),
         "excess_kg": v.quantize(max(excess, Decimal(0)), "0.001"),
         "pieces_to_remove": remove,
-        "max_pieces": pieces - remove,
+        "max_pieces": carton_weight_pieces - remove,
         "verdict": "pass" if excess <= 0 else "overweight",
     }
 
@@ -76,8 +78,8 @@ def ramp_up_output(values: Values) -> dict[str, object]:
     """
     start = i(values, "start_daily_pieces")
     target = i(values, "target_daily_pieces")
-    days = i(values, "ramp_days")
-    if days <= 0 or target <= 0:
+    ramp_up_days = i(values, "ramp_days")
+    if ramp_up_days <= 0 or target <= 0:
         raise unusable("out_of_range", "ramp_days and target_daily_pieces must be positive")
     if start > target:
         raise unusable(
@@ -85,15 +87,15 @@ def ramp_up_output(values: Values) -> dict[str, object]:
             "start_daily_pieces cannot exceed target_daily_pieces",
             field="start_daily_pieces",
         )
-    total = Decimal(days) * (Decimal(start) + Decimal(target)) / 2
-    full = Decimal(days * target)
+    ramp_up_total = Decimal(ramp_up_days) * (Decimal(start) + Decimal(target)) / 2
+    full = Decimal(ramp_up_days * target)
     return {
-        "ramp_total_pieces": v.quantize(total, "0.01"),
-        "average_daily_pieces": v.quantize(total / days, "0.01"),
+        "ramp_total_pieces": v.quantize(ramp_up_total, "0.01"),
+        "average_daily_pieces": v.quantize(ramp_up_total / ramp_up_days, "0.01"),
         "full_rate_total_pieces": int(full),
-        "shortfall_pieces": v.quantize(full - total, "0.01"),
-        "daily_step_pieces": v.quantize(Decimal(target - start) / Decimal(days - 1), "0.01")
-        if days > 1
+        "shortfall_pieces": v.quantize(full - ramp_up_total, "0.01"),
+        "daily_step_pieces": v.quantize(Decimal(target - start) / Decimal(ramp_up_days - 1), "0.01")
+        if ramp_up_days > 1
         else Decimal(0),
     }
 

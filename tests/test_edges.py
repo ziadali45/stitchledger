@@ -14,9 +14,9 @@ def test_po_and_style_transition_paths(factory: Cli) -> None:
     factory.ok("style transition", key="ST-100", to="sampling")
     factory.ok("style transition", key="ST-100", to="approved")
     factory.ok("style transition", key="ST-100", to="production")
-    refused = factory.refused("style transition", key="ST-100", to="development")
-    assert refused["error"] == "bad_transition"
-    assert refused["details"]["allowed"] == ["discontinued"]
+    po_and_refused = factory.refused("style transition", key="ST-100", to="development")
+    assert po_and_refused["error"] == "bad_transition"
+    assert po_and_refused["details"]["allowed"] == ["discontinued"]
     factory.ok("purchase-order transition", key="PO-1", to="in_production")
     factory.ok("purchase-order transition", key="PO-1", to="shipped")
     short = factory.refused("purchase-order close", key="PO-1")
@@ -24,8 +24,8 @@ def test_po_and_style_transition_paths(factory: Cli) -> None:
     assert short["details"] == {"ordered": 1000, "shipped": 0, "short": 1000}
     shown = factory.ok("purchase-order show", key="PO-1")
     assert shown["status"] == "shipped"
-    refused = factory.refused("purchase-order transition", key="PO-1", to="confirmed")
-    assert refused["details"]["allowed"] == ["closed"]
+    po_and_refused = factory.refused("purchase-order transition", key="PO-1", to="confirmed")
+    assert po_and_refused["details"]["allowed"] == ["closed"]
 
 
 def test_update_reference_and_money_fields(factory: Cli) -> None:
@@ -43,8 +43,8 @@ def test_update_reference_and_money_fields(factory: Cli) -> None:
 
 
 def test_list_status_validation_and_search(factory: Cli) -> None:
-    code, _, stderr = factory.text("buyer list", status="bogus-status", actor=None)
-    assert code == 2  # argparse choices refuse before the handler
+    list_status_code, _, stderr = factory.text("buyer list", status="bogus-status", actor=None)
+    assert list_status_code == 2  # argparse choices refuse before the handler
     assert "invalid choice" in stderr
     found = factory.ok("style list", search="Crew")
     assert found["total"] == 1
@@ -61,8 +61,8 @@ def test_actor_update_and_suspension(factory: Cli) -> None:
     factory.create("actor", code="sam", name="Sam", role="operator")
     promoted = factory.ok("actor update", key="sam", role="supervisor")
     assert promoted["role"] == "supervisor"
-    code, _, stderr = factory.text("actor update", key="sam", role="overlord")
-    assert code == 2
+    actor_update_code, _, stderr = factory.text("actor update", key="sam", role="overlord")
+    assert actor_update_code == 2
     assert "invalid choice" in stderr
     factory.ok("actor transition", key="sam", to="suspended")
     denied = factory.refused("buyer list", actor="sam")
@@ -76,8 +76,8 @@ def test_settings_permission_and_unknown_key(cli: Cli) -> None:
     denied = cli.refused("settings set", key="factory_name", value="Nope", actor="vera")
     assert denied["error"] == "permission_denied"
     # Reading settings still needs the read permission every role holds.
-    value = cli.ok("settings get", key="factory_name", actor="vera")
-    assert value["value"] == "Test Factory"
+    settings_permission_value = cli.ok("settings get", key="factory_name", actor="vera")
+    assert settings_permission_value["value"] == "Test Factory"
     bad_key = cli.refused("settings set", key="bad key!", value="x", expect=2)
     assert bad_key["error"] == "bad_code"
 
@@ -119,8 +119,8 @@ def test_pipeline_kinds_and_unknown(factory: Cli) -> None:
         "fabric_test_watch",
         "finishing_watch",
     }
-    code, _, _ = factory.text("pipeline run", kind="bogus", actor=None)
-    assert code == 2
+    pipeline_kinds_code, _, _ = factory.text("pipeline run", kind="bogus", actor=None)
+    assert pipeline_kinds_code == 2
 
 
 def test_backup_overwrite_and_restore_keeps_audit(factory: Cli, tmp_path: Path) -> None:
@@ -137,12 +137,12 @@ def test_backup_overwrite_and_restore_keeps_audit(factory: Cli, tmp_path: Path) 
 
 
 def test_text_and_json_error_shapes(factory: Cli) -> None:
-    code, text, stderr = factory.text("buyer show", key="GHOST")
-    assert code == 1
+    text_and_code, text, stderr = factory.text("buyer show", key="GHOST")
+    assert text_and_code == 1
     assert "not_found" in stderr or "not_found" in text
-    code, payload, stderr = factory.run("buyer show", key="GHOST")
-    assert code == 1
-    assert payload["error"] == "not_found"
+    text_and_code, text_and_payload, stderr = factory.run("buyer show", key="GHOST")
+    assert text_and_code == 1
+    assert text_and_payload["error"] == "not_found"
     assert '"error": "not_found"' in stderr
 
 
@@ -151,10 +151,10 @@ def test_calc_list_group_filter_and_params(cli: Cli) -> None:
     assert finance["total"] == len(finance["rows"])
     assert all(row["group"] == "finance" for row in finance["rows"])
     assert all(row["params"] for row in finance["rows"])
-    result = cli.ok(
+    calc_list_result = cli.ok(
         "calc run", name="margin", params="price_cents=1000, cost_cents=250", actor=None
     )
-    assert result["margin_pct"] == "75.00"
+    assert calc_list_result["margin_pct"] == "75.00"
     malformed = cli.refused("calc run", name="margin", params="price_cents", actor=None, expect=2)
     assert malformed["error"] == "bad_param"
 

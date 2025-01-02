@@ -67,56 +67,60 @@ def test_solver_refusals() -> None:
 
 
 def test_mixed_carton_plan_derived_ratio(factory: Cli) -> None:
-    payload = factory.ok("purchase-order mixed-carton-plan", key="PO-1", pieces_per_carton=24)
-    assert payload["ratio_source"] == "derived_from_matrix"
-    assert payload["colours"] == 1
-    assert payload["pieces"] == 1000
-    assert payload["total_cartons"] == 42
-    assert payload["solid_only_cartons"] == 43
-    assert payload["cartons_saved"] == 1
-    assert payload["part_cartons"] == 3
+    mixed_carton_payload = factory.ok(
+        "purchase-order mixed-carton-plan", key="PO-1", pieces_per_carton=24
+    )
+    assert mixed_carton_payload["ratio_source"] == "derived_from_matrix"
+    assert mixed_carton_payload["colours"] == 1
+    assert mixed_carton_payload["pieces"] == 1000
+    assert mixed_carton_payload["total_cartons"] == 42
+    assert mixed_carton_payload["solid_only_cartons"] == 43
+    assert mixed_carton_payload["cartons_saved"] == 1
+    assert mixed_carton_payload["part_cartons"] == 3
     # 1000 pieces in 42 cartons of 24: 1000/1008 = 99.21 percent.
-    assert payload["fill_pct"] == "99.21"
-    assert payload["verdict"] == "saving"
-    (row,) = payload["rows"]
-    assert row["colour"] == "navy"
-    assert row["sizes"] == {"L": 250, "M": 500, "S": 250}
-    assert row["ratio"] == {"L": 1, "M": 2, "S": 1}
-    assert row["ratio_carton_contents"] == {"L": 6, "M": 12, "S": 6}
-    assert row["ratio_cartons"] == 38
-    assert row["solid_cartons"] == {"L": 1, "M": 2, "S": 1}
+    assert mixed_carton_payload["fill_pct"] == "99.21"
+    assert mixed_carton_payload["verdict"] == "saving"
+    (mixed_carton_row,) = mixed_carton_payload["rows"]
+    assert mixed_carton_row["colour"] == "navy"
+    assert mixed_carton_row["sizes"] == {"L": 250, "M": 500, "S": 250}
+    assert mixed_carton_row["ratio"] == {"L": 1, "M": 2, "S": 1}
+    assert mixed_carton_row["ratio_carton_contents"] == {"L": 6, "M": 12, "S": 6}
+    assert mixed_carton_row["ratio_cartons"] == 38
+    assert mixed_carton_row["solid_cartons"] == {"L": 1, "M": 2, "S": 1}
 
 
 def test_mixed_carton_plan_stated_ratio(factory: Cli) -> None:
-    payload = factory.ok(
+    mixed_carton_payload = factory.ok(
         "purchase-order mixed-carton-plan",
         key="PO-1",
         pieces_per_carton=24,
         ratio_spec="S:1,M:1,L:1",
     )
-    assert payload["ratio_source"] == "stated"
-    assert payload["total_cartons"] == 43
-    assert payload["cartons_saved"] == 0
-    assert payload["verdict"] == "solid_only_optimal"
+    assert mixed_carton_payload["ratio_source"] == "stated"
+    assert mixed_carton_payload["total_cartons"] == 43
+    assert mixed_carton_payload["cartons_saved"] == 0
+    assert mixed_carton_payload["verdict"] == "solid_only_optimal"
 
 
 def test_mixed_carton_plan_unknown_ratio_size_refused(factory: Cli) -> None:
-    payload = factory.refused(
+    mixed_carton_payload = factory.refused(
         "purchase-order mixed-carton-plan", key="PO-1", pieces_per_carton=24, ratio_spec="S:1,XL:1"
     )
-    assert payload["error"] == "ratio_size_unknown"
+    assert mixed_carton_payload["error"] == "ratio_size_unknown"
 
 
 def test_mixed_carton_plan_second_colour(factory: Cli) -> None:
     factory.create("po-line", colour="black", size="M", quantity=48)
-    payload = factory.ok("purchase-order mixed-carton-plan", key="PO-1", pieces_per_carton=24)
-    assert payload["colours"] == 2
+    mixed_carton_payload = factory.ok(
+        "purchase-order mixed-carton-plan", key="PO-1", pieces_per_carton=24
+    )
+    assert mixed_carton_payload["colours"] == 2
     # Black is 48 of one size: exactly two solid cartons, no saving.
-    black = next(row for row in payload["rows"] if row["colour"] == "black")
+    black = next(row for row in mixed_carton_payload["rows"] if row["colour"] == "black")
     assert black["total_cartons"] == 2
     assert black["cartons_saved"] == 0
-    assert payload["total_cartons"] == 44
-    assert payload["pieces"] == 1048
+    assert mixed_carton_payload["total_cartons"] == 44
+    assert mixed_carton_payload["pieces"] == 1048
 
 
 def make_cartons(factory: Cli, count: int, *, quantity: int = 24, gross: str = "10") -> None:
@@ -133,13 +137,15 @@ def make_cartons(factory: Cli, count: int, *, quantity: int = 24, gross: str = "
 
 def test_carton_weight_plan_ok(factory: Cli) -> None:
     make_cartons(factory, 3)
-    payload = factory.ok("purchase-order carton-weight-plan", key="PO-1", garment_weight_kg="0.4")
-    assert payload["verdict"] == "weights_ok"
-    assert payload["cartons"] == 3
-    assert payload["pieces"] == 72
-    assert payload["total_declared_kg"] == "30.000"
-    assert payload["overweight_cartons"] == []
-    (row, *_) = payload["rows"]
+    carton_weight_payload = factory.ok(
+        "purchase-order carton-weight-plan", key="PO-1", garment_weight_kg="0.4"
+    )
+    assert carton_weight_payload["verdict"] == "weights_ok"
+    assert carton_weight_payload["cartons"] == 3
+    assert carton_weight_payload["pieces"] == 72
+    assert carton_weight_payload["total_declared_kg"] == "30.000"
+    assert carton_weight_payload["overweight_cartons"] == []
+    (row, *_) = carton_weight_payload["rows"]
     # Estimate 24 * 0.4 + 0.5 tare = 10.1; declared 10 is 0.99% off.
     assert row["estimated_kg"] == "10.100"
     assert row["declared_kg"] == "10.000"
@@ -149,99 +155,105 @@ def test_carton_weight_plan_ok(factory: Cli) -> None:
 
 def test_carton_weight_plan_overweight(factory: Cli) -> None:
     pack(factory)  # CTN-1: 1000 pieces declared 420kg
-    payload = factory.negative(
+    carton_weight_payload = factory.negative(
         "purchase-order carton-weight-plan", key="PO-1", garment_weight_kg="0.4"
     )
-    assert payload["verdict"] == "overweight_present"
-    assert payload["overweight_cartons"] == ["CTN-1"]
-    (row,) = payload["rows"]
-    assert row["estimated_kg"] == "400.500"
-    assert row["state"] == "overweight"
+    assert carton_weight_payload["verdict"] == "overweight_present"
+    assert carton_weight_payload["overweight_cartons"] == ["CTN-1"]
+    (carton_weight_row,) = carton_weight_payload["rows"]
+    assert carton_weight_row["estimated_kg"] == "400.500"
+    assert carton_weight_row["state"] == "overweight"
 
 
 def test_carton_weight_plan_variance_and_undeclared(factory: Cli) -> None:
     make_cartons(factory, 1, gross="20")
     factory.create("carton", code="CTN-9", colour="navy", size_mix="M", quantity=24)
-    payload = factory.negative(
+    carton_weight_payload = factory.negative(
         "purchase-order carton-weight-plan", key="PO-1", garment_weight_kg="0.4"
     )
-    assert payload["verdict"] == "variance_present"
-    assert payload["variance_cartons"] == ["CTN-1"]
-    assert payload["undeclared_cartons"] == ["CTN-9"]
-    states = {row["carton"]: row["state"] for row in payload["rows"]}
+    assert carton_weight_payload["verdict"] == "variance_present"
+    assert carton_weight_payload["variance_cartons"] == ["CTN-1"]
+    assert carton_weight_payload["undeclared_cartons"] == ["CTN-9"]
+    states = {row["carton"]: row["state"] for row in carton_weight_payload["rows"]}
     assert states == {"CTN-1": "variance", "CTN-9": "undeclared"}
 
 
 def test_carton_weight_plan_no_cartons_refused(factory: Cli) -> None:
-    payload = factory.refused(
+    carton_weight_payload = factory.refused(
         "purchase-order carton-weight-plan", key="PO-1", garment_weight_kg="0.4"
     )
-    assert payload["error"] == "no_cartons"
+    assert carton_weight_payload["error"] == "no_cartons"
 
 
 def test_container_load_volume_bound(factory: Cli) -> None:
     make_cartons(factory, 10)
-    payload = factory.ok("purchase-order container-load-plan", key="PO-1", carton_cbm="10")
+    container_load_payload = factory.ok(
+        "purchase-order container-load-plan", key="PO-1", carton_cbm="10"
+    )
     # 67cbm container / 10cbm cartons = 6 per container by volume;
     # payload allows 2800, so volume binds: 10 cartons, 2 containers.
-    assert payload["cartons"] == 10
-    assert payload["pieces"] == 240
-    assert payload["gross_kg"] == "100.000"
-    assert payload["cartons_per_container_by_volume"] == 6
-    assert payload["cartons_per_container_by_weight"] == 2800
-    assert payload["limiting_factor"] == "volume"
-    assert payload["containers"] == 2
-    assert payload["last_container_cartons"] == 4
-    assert payload["last_container_fill_pct"] == "66.67"
-    assert payload["total_cbm"] == "100.000"
-    assert payload["verdict"] == "planned"
+    assert container_load_payload["cartons"] == 10
+    assert container_load_payload["pieces"] == 240
+    assert container_load_payload["gross_kg"] == "100.000"
+    assert container_load_payload["cartons_per_container_by_volume"] == 6
+    assert container_load_payload["cartons_per_container_by_weight"] == 2800
+    assert container_load_payload["limiting_factor"] == "volume"
+    assert container_load_payload["containers"] == 2
+    assert container_load_payload["last_container_cartons"] == 4
+    assert container_load_payload["last_container_fill_pct"] == "66.67"
+    assert container_load_payload["total_cbm"] == "100.000"
+    assert container_load_payload["verdict"] == "planned"
 
 
 def test_container_load_weight_bound(factory: Cli) -> None:
     make_cartons(factory, 10)
-    payload = factory.ok(
+    container_load_payload = factory.ok(
         "purchase-order container-load-plan", key="PO-1", carton_cbm="0.06", max_payload_kg="50"
     )
     # Average 10kg a carton against 50kg payload: 5 per container.
-    assert payload["cartons_per_container_by_weight"] == 5
-    assert payload["limiting_factor"] == "weight"
-    assert payload["containers"] == 2
-    assert payload["last_container_cartons"] == 5
-    assert payload["last_container_fill_pct"] == "100.00"
+    assert container_load_payload["cartons_per_container_by_weight"] == 5
+    assert container_load_payload["limiting_factor"] == "weight"
+    assert container_load_payload["containers"] == 2
+    assert container_load_payload["last_container_cartons"] == 5
+    assert container_load_payload["last_container_fill_pct"] == "100.00"
 
 
 def test_container_load_unweighed_negative(factory: Cli) -> None:
     factory.create("carton", code="CTN-1", colour="navy", size_mix="M", quantity=24)
-    payload = factory.negative("purchase-order container-load-plan", key="PO-1", carton_cbm="0.06")
-    assert payload["verdict"] == "unweighed_present"
-    assert payload["unweighed_cartons"] == 1
-    assert payload["containers"] == 1
+    container_load_payload = factory.negative(
+        "purchase-order container-load-plan", key="PO-1", carton_cbm="0.06"
+    )
+    assert container_load_payload["verdict"] == "unweighed_present"
+    assert container_load_payload["unweighed_cartons"] == 1
+    assert container_load_payload["containers"] == 1
 
 
 def test_container_load_no_cartons_refused(factory: Cli) -> None:
-    payload = factory.refused("purchase-order container-load-plan", key="PO-1", carton_cbm="0.06")
-    assert payload["error"] == "no_cartons"
+    container_load_payload = factory.refused(
+        "purchase-order container-load-plan", key="PO-1", carton_cbm="0.06"
+    )
+    assert container_load_payload["error"] == "no_cartons"
 
 
 @pytest.mark.parametrize("pieces_per_carton", [0, -1])
 def test_mixed_carton_plan_bad_capacity(factory: Cli, pieces_per_carton: int) -> None:
-    payload = factory.unusable(
+    mixed_carton_payload = factory.unusable(
         "purchase-order mixed-carton-plan", key="PO-1", pieces_per_carton=pieces_per_carton
     )
-    assert isinstance(payload, dict)
-    assert payload["error"] == "out_of_range"
+    assert isinstance(mixed_carton_payload, dict)
+    assert mixed_carton_payload["error"] == "out_of_range"
 
 
 def test_packing_reports(factory: Cli) -> None:
     make_cartons(factory, 10)
     factory.create("carton", code="CTN-99", colour="navy", size_mix="M", quantity=24)
     progress = factory.ok("report run", name="packing-progress-by-order", as_of="2026-04-01")
-    (row,) = progress["rows"]
-    assert row["po"] == "PO-1"
-    assert row["ordered"] == 1000
-    assert row["packed"] == 264
-    assert row["cartons"] == 11
-    assert row["packed_pct"] == 26.4
+    (packing_reports_row,) = progress["rows"]
+    assert packing_reports_row["po"] == "PO-1"
+    assert packing_reports_row["ordered"] == 1000
+    assert packing_reports_row["packed"] == 264
+    assert packing_reports_row["cartons"] == 11
+    assert packing_reports_row["packed_pct"] == 26.4
     outliers = factory.ok("report run", name="carton-weight-outliers", as_of="2026-04-01")
     assert [item["code"] for item in outliers["rows"]] == ["CTN-99"]
     fill = factory.ok("report run", name="carton-fill-by-colour", as_of="2026-04-01")
