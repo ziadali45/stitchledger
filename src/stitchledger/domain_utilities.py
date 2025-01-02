@@ -78,7 +78,7 @@ def peak_demand_board(session: Session, *, period: str) -> Payload:
         "peak_ratio_threshold": str(PEAK_RATIO_THRESHOLD),
         "meters": len(peak_demand_entries),
         "spike_meters": spikes,
-        "total_cost_cents": sum(int(str(row["cost_cents"])) for row in peak_demand_entries),
+        "total_cost_cents": sum(row_int(row, "cost_cents") for row in peak_demand_entries),
         "rows": peak_demand_entries,
         "verdict": peak_demand_verdict,
     }
