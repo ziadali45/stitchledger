@@ -22,14 +22,14 @@ _ORDER_ROWS: tuple[Report, ...] = reports(
     "days_to_ship FROM purchase_orders WHERE status IN ('confirmed','in_production') ORDER BY "
     "ship_date LIMIT :limit",
     "fabric-position | Inspected and free metres by fabric and colour | SELECT fabric_code, "
-    "colour, COUNT(*) AS rolls, SUM(CAST(inspected_m AS REAL)) AS inspected_m, "
-    "SUM(CAST(length_m AS REAL)) AS length_m FROM fabric_rolls WHERE status != 'rejected' GROUP "
+    "colour, COUNT(*) AS rolls, dec_sum(inspected_m) AS inspected_m, "
+    "dec_sum(length_m) AS length_m FROM fabric_rolls WHERE status != 'rejected' GROUP "
     "BY fabric_code, colour ORDER BY fabric_code, colour LIMIT :limit",
     "rolls-awaiting-inspection | Received rolls not yet inspected | SELECT code, fabric_code, "
     "colour, length_m, received_date FROM fabric_rolls WHERE status = 'received' ORDER BY "
     "received_date, code LIMIT :limit",
     "reservations-held | Held fabric reservations by order | SELECT po.code AS po, COUNT(*) AS "
-    "reservations, SUM(CAST(r.metres AS REAL)) AS held_m FROM reservations r JOIN "
+    "reservations, dec_sum(r.metres) AS held_m FROM reservations r JOIN "
     "purchase_orders po ON po.id = r.po_id WHERE r.status = 'held' GROUP BY po.code ORDER BY "
     "held_m DESC LIMIT :limit",
     "trim-low-stock | Trim lines at or below a quantity threshold | SELECT code, item_code, "
@@ -66,7 +66,7 @@ _ORDER_ROWS: tuple[Report, ...] = reports(
     "age_days FROM rework_orders WHERE status IN ('open','in_progress') ORDER BY opened_date "
     "LIMIT :limit",
     "packed-by-order | Packed carton pieces by order | SELECT po.code AS po, COUNT(*) AS "
-    "cartons, SUM(c.quantity) AS pieces, SUM(CAST(c.gross_weight_kg AS REAL)) AS gross_kg FROM "
+    "cartons, SUM(c.quantity) AS pieces, dec_sum(c.gross_weight_kg) AS gross_kg FROM "
     "cartons c JOIN purchase_orders po ON po.id = c.po_id WHERE c.status != 'held' GROUP BY "
     "po.code ORDER BY po.code LIMIT :limit",
     "shipment-schedule | Booked and moving shipments | SELECT s.code AS shipment, po.code AS "

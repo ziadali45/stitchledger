@@ -12,7 +12,7 @@ FINANCE_REPORTS: tuple[Report, ...] = reports(
     "style-smv | Styles by SMV with operation count | SELECT st.code AS style, st.category, "
     "st.smv_minutes, COUNT(op.id) AS operations FROM styles st LEFT JOIN operations op ON "
     "op.style_id = st.id GROUP BY st.code, st.category, st.smv_minutes ORDER BY "
-    "CAST(st.smv_minutes AS REAL) DESC LIMIT :limit",
+    "st.smv_minutes COLLATE DEC DESC LIMIT :limit",
     "audit-activity | Audit rows by actor and action (all time) | SELECT actor, action, "
     "COUNT(*) AS events FROM audit_log GROUP BY actor, action ORDER BY events DESC LIMIT :limit",
     "bundle-shortages | Bundles marked short by colour and size | SELECT colour, size, COUNT(*) "
@@ -22,8 +22,8 @@ FINANCE_REPORTS: tuple[Report, ...] = reports(
     "failures, COUNT(DISTINCT roll_id) AS rolls FROM fabric_tests WHERE status = 'closed' AND "
     "verdict = 'fail' GROUP BY kind ORDER BY failures DESC LIMIT :limit",
     "remnant-stock | Available remnant metres by colour and shade lot | SELECT colour, "
-    "shade_lot, COUNT(*) AS pieces, SUM(CAST(metres AS REAL)) AS metres FROM remnants WHERE "
-    "status = 'available' GROUP BY colour, shade_lot ORDER BY metres DESC LIMIT :limit",
+    "shade_lot, COUNT(*) AS pieces, dec_sum(metres) AS metres FROM remnants WHERE "
+    "status = 'available' GROUP BY colour, shade_lot ORDER BY metres COLLATE DEC DESC LIMIT :limit",
     "finishing-progress | Finished pieces by process across open orders | SELECT process, "
     "SUM(quantity) AS done_pieces, SUM(defects) AS defects FROM finishing_entries WHERE status "
     "= 'done' GROUP BY process ORDER BY process LIMIT :limit",
@@ -63,7 +63,7 @@ FINANCE_REPORTS: tuple[Report, ...] = reports(
     "cut_plans cp JOIN purchase_orders po ON po.id = cp.po_id ORDER BY cp.efficiency_bp DESC "
     "LIMIT :limit",
     "reservations-by-order | Held and issued fabric metres per purchase order | SELECT po.code "
-    "AS po, r.status, COUNT(*) AS reservations, SUM(CAST(r.metres AS REAL)) AS metres FROM "
+    "AS po, r.status, COUNT(*) AS reservations, dec_sum(r.metres) AS metres FROM "
     "reservations r JOIN purchase_orders po ON po.id = r.po_id WHERE r.status IN ('held', "
     "'issued') GROUP BY po.code, r.status ORDER BY po.code, r.status LIMIT :limit",
     "defects-by-category | Recorded defects by category and severity | SELECT category, "
@@ -79,12 +79,12 @@ FINANCE_REPORTS: tuple[Report, ...] = reports(
     "('confirmed','in_production') GROUP BY s.code, s.category, s.smv_minutes ORDER BY pieces "
     "DESC LIMIT :limit",
     "fabric-by-shade-lot | Rolls and metres by fabric, colour and shade lot | SELECT "
-    "fabric_code, colour, shade_lot, status, COUNT(*) AS rolls, SUM(CAST(length_m AS REAL)) AS "
+    "fabric_code, colour, shade_lot, status, COUNT(*) AS rolls, dec_sum(length_m) AS "
     "length_m FROM fabric_rolls GROUP BY fabric_code, colour, shade_lot, status ORDER BY "
     "fabric_code, colour, shade_lot LIMIT :limit",
     "roll-ageing | Oldest rolls still awaiting inspection or issue | SELECT code AS roll, "
     "fabric_code, colour, status, received_date, CAST(julianday(:as_of) - "
-    "julianday(received_date) AS INTEGER) AS age_days, CAST(length_m AS REAL) AS length_m FROM "
+    "julianday(received_date) AS INTEGER) AS age_days, length_m AS length_m FROM "
     "fabric_rolls WHERE status IN ('received','inspected') AND received_date != '' ORDER BY "
     "age_days DESC, code LIMIT :limit",
     "penalty-exposure-by-buyer | Accrued and invoiced late penalty by buyer | SELECT b.code AS "
@@ -146,7 +146,7 @@ FINANCE_REPORTS: tuple[Report, ...] = reports(
     "cost_cents, ROUND(AVG(downtime_minutes), 1) AS avg_downtime FROM maintenance_jobs WHERE "
     "status = 'done' GROUP BY kind ORDER BY cost_cents DESC LIMIT :limit",
     "energy-by-month | Utility consumption and cost by month and kind | SELECT "
-    "substr(r.reading_date, 1, 7) AS month, m.kind, SUM(CAST(r.consumption AS REAL)) AS "
+    "substr(r.reading_date, 1, 7) AS month, m.kind, dec_sum(r.consumption) AS "
     "consumption, SUM(r.cost_cents) AS cost_cents FROM meter_readings r JOIN utility_meters m "
     "ON m.id = r.meter_id WHERE r.status = 'recorded' GROUP BY month, m.kind ORDER BY month, "
     "m.kind LIMIT :limit",

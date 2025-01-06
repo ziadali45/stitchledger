@@ -12,7 +12,7 @@ PRODUCTION_REPORTS: tuple[Report, ...] = reports(
     "po.code AS po, b.code AS buyer, po.ship_date, po.quantity, "
     "COALESCE(SUM(pe.produced), 0) AS produced, "
     "po.quantity - COALESCE(SUM(pe.produced), 0) AS remaining_pieces, "
-    "ROUND((po.quantity - COALESCE(SUM(pe.produced), 0)) * CAST(s.smv_minutes AS REAL), 2) "
+    "dec_round(dec_mul(dec_sub(po.quantity, COALESCE(SUM(pe.produced), 0)), s.smv_minutes), 2) "
     "AS remaining_minutes, CAST(julianday(po.ship_date) - julianday(:as_of) AS INTEGER) AS "
     "days_to_ship FROM purchase_orders po JOIN buyers b ON b.id = po.buyer_id JOIN styles s "
     "ON s.id = po.style_id LEFT JOIN production_entries pe ON pe.po_id = po.id WHERE "
@@ -54,12 +54,12 @@ PRODUCTION_REPORTS: tuple[Report, ...] = reports(
     "carton-weight-outliers | Cartons over 25kg or with no declared weight | SELECT c.code, "
     "po.code AS po, c.quantity, c.gross_weight_kg, c.status FROM cartons c "
     "JOIN purchase_orders po ON po.id = c.po_id WHERE c.status != 'held' AND "
-    "(c.gross_weight_kg IS NULL OR CAST(c.gross_weight_kg AS REAL) = 0 "
-    "OR CAST(c.gross_weight_kg AS REAL) > 25) ORDER BY c.code LIMIT :limit",
+    "(c.gross_weight_kg IS NULL OR c.gross_weight_kg COLLATE DEC = '0' "
+    "OR c.gross_weight_kg COLLATE DEC > '25') ORDER BY c.code LIMIT :limit",
     "carton-fill-by-colour | Cartons and average pieces per carton by colour | SELECT colour, "
     "COUNT(*) AS cartons, SUM(quantity) AS pieces, "
     "ROUND(SUM(quantity) * 1.0 / COUNT(*), 2) AS pieces_per_carton, "
-    "ROUND(SUM(CAST(gross_weight_kg AS REAL)), 3) AS gross_kg FROM cartons "
+    "dec_round(dec_sum(gross_weight_kg), 3) AS gross_kg FROM cartons "
     "WHERE status != 'held' GROUP BY colour ORDER BY colour LIMIT :limit",
     "findings-by-category-severity | Audit findings by category and severity | SELECT "
     "category, severity, COUNT(*) AS findings, "
@@ -82,23 +82,23 @@ PRODUCTION_REPORTS: tuple[Report, ...] = reports(
     "ORDER BY open_critical DESC, findings DESC, buyer LIMIT :limit",
     "free-metres-by-lot | Inspected, held and free metres by shade lot | SELECT "
     "fr.fabric_code, fr.colour, fr.shade_lot, COUNT(*) AS rolls, "
-    "ROUND(SUM(CAST(fr.inspected_m AS REAL)), 3) AS inspected_m, "
-    "ROUND(COALESCE(SUM(held.metres), 0), 3) AS held_m, "
-    "ROUND(SUM(CAST(fr.inspected_m AS REAL)) - COALESCE(SUM(held.metres), 0), 3) AS free_m "
-    "FROM fabric_rolls fr LEFT JOIN (SELECT roll_id, SUM(CAST(metres AS REAL)) AS metres "
+    "dec_round(dec_sum(fr.inspected_m), 3) AS inspected_m, "
+    "dec_round(COALESCE(dec_sum(held.metres), '0'), 3) AS held_m, "
+    "dec_round(dec_sub(dec_sum(fr.inspected_m), COALESCE(dec_sum(held.metres), '0')), 3) AS free_m "
+    "FROM fabric_rolls fr LEFT JOIN (SELECT roll_id, dec_sum(metres) AS metres "
     "FROM reservations WHERE status IN ('held','issued') GROUP BY roll_id) held "
     "ON held.roll_id = fr.id WHERE fr.status IN ('inspected','reserved') "
     "GROUP BY fr.fabric_code, fr.colour, fr.shade_lot "
     "ORDER BY fr.fabric_code, fr.colour, fr.shade_lot LIMIT :limit",
     "held-metres-by-order-lot | Held reservation metres by order and shade lot | SELECT "
     "po.code AS po, fr.shade_lot, COUNT(*) AS reservations, "
-    "ROUND(SUM(CAST(r.metres AS REAL)), 3) AS held_m FROM reservations r "
+    "dec_round(dec_sum(r.metres), 3) AS held_m FROM reservations r "
     "JOIN purchase_orders po ON po.id = r.po_id "
     "JOIN fabric_rolls fr ON fr.id = r.roll_id WHERE r.status = 'held' "
-    "GROUP BY po.id, fr.shade_lot ORDER BY po.code, held_m DESC LIMIT :limit",
+    "GROUP BY po.id, fr.shade_lot ORDER BY po.code, held_m COLLATE DEC DESC LIMIT :limit",
     "rolls-received-recently | Rolls received in the last seven days by fabric | SELECT "
     "fabric_code, colour, COUNT(*) AS rolls, "
-    "ROUND(SUM(CAST(length_m AS REAL)), 3) AS metres, MAX(received_date) AS latest_received "
+    "dec_round(dec_sum(length_m), 3) AS metres, MAX(received_date) AS latest_received "
     "FROM fabric_rolls WHERE received_date > date(:as_of, '-7 days') "
     "AND received_date <= :as_of GROUP BY fabric_code, colour "
     "ORDER BY fabric_code, colour LIMIT :limit",
@@ -122,22 +122,22 @@ PRODUCTION_REPORTS: tuple[Report, ...] = reports(
     "GROUP BY skill ORDER BY operators, skill LIMIT :limit",
     "peak-interval-by-meter-month | Largest consumption interval by meter and month | SELECT "
     "m.code AS meter, m.kind, substr(r.reading_date, 1, 7) AS month, COUNT(*) AS readings, "
-    "ROUND(SUM(CAST(r.consumption AS REAL)), 3) AS consumption, "
-    "ROUND(MAX(CAST(r.consumption AS REAL)), 3) AS peak_interval, "
+    "dec_round(dec_sum(r.consumption), 3) AS consumption, "
+    "dec_round(dec_max(r.consumption), 3) AS peak_interval, "
     "SUM(r.cost_cents) AS cost_cents FROM meter_readings r "
     "JOIN utility_meters m ON m.id = r.meter_id "
-    "WHERE r.status = 'recorded' AND CAST(r.consumption AS REAL) > 0 "
-    "GROUP BY m.id, month ORDER BY month DESC, peak_interval DESC LIMIT :limit",
+    "WHERE r.status = 'recorded' AND r.consumption COLLATE DEC > '0' "
+    "GROUP BY m.id, month ORDER BY month DESC, peak_interval COLLATE DEC DESC LIMIT :limit",
     "wash-chemical-by-recipe | Liquor and chemical load by wash recipe | SELECT "
     "wr.code AS recipe, wr.process, COUNT(wb.id) AS batches, "
-    "ROUND(SUM(CAST(wb.garment_weight_kg AS REAL)), 3) AS garment_kg, "
-    "ROUND(SUM(CAST(wb.garment_weight_kg AS REAL) * CAST(wr.liquor_ratio AS REAL)), 3) "
+    "dec_round(dec_sum(wb.garment_weight_kg), 3) AS garment_kg, "
+    "dec_round(dec_sum(dec_mul(wb.garment_weight_kg, wr.liquor_ratio)), 3) "
     "AS liquor_litres, "
-    "ROUND(SUM(CAST(wb.garment_weight_kg AS REAL) * CAST(wr.liquor_ratio AS REAL) "
-    "* CAST(wr.dose_g_per_litre AS REAL)) / 1000, 3) AS chemical_kg "
+    "dec_round(dec_div(dec_sum(dec_mul(wb.garment_weight_kg, wr.liquor_ratio, "
+    "wr.dose_g_per_litre)), 1000), 3) AS chemical_kg "
     "FROM wash_batches wb JOIN wash_recipes wr ON wr.id = wb.recipe_id "
     "WHERE wb.status IN ('done','failed') GROUP BY wr.id "
-    "ORDER BY chemical_kg DESC, wr.code LIMIT :limit",
+    "ORDER BY chemical_kg COLLATE DEC DESC, wr.code LIMIT :limit",
     "wash-shrinkage-by-recipe | Average shrinkage against target by wash recipe | SELECT "
     "wr.code AS recipe, wr.target_shrinkage_bp, COUNT(wb.id) AS done_batches, "
     "ROUND(AVG(wb.shrinkage_bp), 0) AS avg_shrinkage_bp, "
