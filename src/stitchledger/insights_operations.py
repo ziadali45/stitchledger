@@ -18,11 +18,11 @@ OPERATIONS_REPORTS: tuple[Report, ...] = reports(
     "GROUP BY b.code, ship_month ORDER BY ship_month, value_cents DESC LIMIT :limit",
     "style-smv-load-open | Open standard-minute load by style | SELECT s.code AS style, "
     "s.category, COUNT(po.id) AS orders, SUM(po.quantity) AS pieces, "
-    "ROUND(SUM(po.quantity * CAST(s.smv_minutes AS REAL)), 2) AS smv_minutes, "
-    "ROUND(SUM(po.quantity * CAST(s.smv_minutes AS REAL)) / 60.0, 2) AS smv_hours "
+    "dec_round(dec_sum(dec_mul(po.quantity, s.smv_minutes)), 2) AS smv_minutes, "
+    "dec_round(dec_div(dec_sum(dec_mul(po.quantity, s.smv_minutes)), 60), 2) AS smv_hours "
     "FROM styles s JOIN purchase_orders po ON po.style_id = s.id "
     "WHERE po.status IN ('confirmed','in_production') "
-    "GROUP BY s.code, s.category ORDER BY smv_minutes DESC LIMIT :limit",
+    "GROUP BY s.code, s.category ORDER BY smv_minutes COLLATE DEC DESC LIMIT :limit",
     "colour-mix-open-orders | Open pieces by colour across the order book | SELECT "
     "pl.colour, COUNT(DISTINCT pl.po_id) AS orders, SUM(pl.quantity) AS pieces, "
     "ROUND(SUM(pl.quantity) * 100.0 / NULLIF((SELECT SUM(pl2.quantity) FROM po_lines pl2 "
@@ -33,27 +33,27 @@ OPERATIONS_REPORTS: tuple[Report, ...] = reports(
     "GROUP BY pl.colour ORDER BY pieces DESC LIMIT :limit",
     "bom-cost-by-style | Declared BOM material cost per piece by style | SELECT "
     "s.code AS style, COUNT(b.id) AS bom_lines, "
-    "ROUND(SUM(CAST(b.consumption AS REAL) * b.unit_cost_cents "
-    "* (1 + b.wastage_bp / 10000.0)), 2) AS material_cost_cents, "
+    "dec_round(dec_sum(dec_div(dec_mul(b.consumption, b.unit_cost_cents, "
+    "10000 + b.wastage_bp), 10000)), 2) AS material_cost_cents, "
     "s.target_cost_cents FROM styles s JOIN bom_lines b ON b.style_id = s.id "
-    "GROUP BY s.code, s.target_cost_cents ORDER BY material_cost_cents DESC LIMIT :limit",
+    "GROUP BY s.code, s.target_cost_cents ORDER BY material_cost_cents COLLATE DEC DESC LIMIT :limit",
     "supplier-roll-quality-age | Roll quality and stock age by supplier | SELECT "
-    "supplier, COUNT(*) AS rolls, ROUND(SUM(CAST(length_m AS REAL)), 2) AS length_m, "
-    "ROUND(SUM(points) * 100.0 / NULLIF(SUM(CAST(inspected_m AS REAL)), 0), 2) "
+    "supplier, COUNT(*) AS rolls, dec_round(dec_sum(length_m), 2) AS length_m, "
+    "dec_round(dec_div(dec_mul(SUM(points), 100), dec_sum(inspected_m)), 2) "
     "AS points_per_100m, MIN(received_date) AS oldest_received, "
     "SUM(CASE WHEN status = 'received' THEN 1 ELSE 0 END) AS uninspected_rolls "
     "FROM fabric_rolls WHERE supplier != '' GROUP BY supplier "
-    "ORDER BY points_per_100m DESC LIMIT :limit",
+    "ORDER BY points_per_100m COLLATE DEC DESC LIMIT :limit",
     "gsm-spread-by-fabric | GSM spread across rolls of each fabric | SELECT fabric_code, "
     "COUNT(*) AS rolls, MIN(gsm) AS min_gsm, MAX(gsm) AS max_gsm, "
     "ROUND(AVG(gsm), 2) AS avg_gsm, MAX(gsm) - MIN(gsm) AS gsm_spread, "
-    "ROUND(SUM(CAST(length_m AS REAL)), 2) AS length_m FROM fabric_rolls "
+    "dec_round(dec_sum(length_m), 2) AS length_m FROM fabric_rolls "
     "WHERE status NOT IN ('rejected','exhausted') GROUP BY fabric_code "
     "ORDER BY gsm_spread DESC, fabric_code LIMIT :limit",
     "reservation-cover-by-order | Held fabric metres per ordered piece | SELECT "
     "po.code AS po, po.quantity AS pieces, COUNT(r.id) AS reservations, "
-    "ROUND(SUM(CAST(r.metres AS REAL)), 2) AS held_metres, "
-    "ROUND(SUM(CAST(r.metres AS REAL)) / NULLIF(po.quantity, 0), 4) AS metres_per_piece, "
+    "dec_round(dec_sum(r.metres), 2) AS held_metres, "
+    "dec_round(dec_div(dec_sum(r.metres), po.quantity), 4) AS metres_per_piece, "
     "po.ship_date FROM purchase_orders po JOIN reservations r ON r.po_id = po.id "
     "WHERE r.status = 'held' AND po.status IN ('confirmed','in_production') "
     "GROUP BY po.code, po.quantity, po.ship_date "
@@ -134,7 +134,7 @@ OPERATIONS_REPORTS: tuple[Report, ...] = reports(
     "WHERE m.status = 'active' GROUP BY age_band ORDER BY downtime_minutes DESC LIMIT :limit",
     "utility-cost-by-kind-month | Utility consumption and cost by kind and month | SELECT "
     "substr(r.reading_date, 1, 7) AS month, m.kind AS utility_kind, m.unit, "
-    "COUNT(*) AS readings, ROUND(SUM(CAST(r.consumption AS REAL)), 4) AS consumption, "
+    "COUNT(*) AS readings, dec_round(dec_sum(r.consumption), 4) AS consumption, "
     "SUM(r.cost_cents) AS cost_cents FROM meter_readings r "
     "JOIN utility_meters m ON m.id = r.meter_id WHERE r.status = 'recorded' "
     "GROUP BY month, m.kind, m.unit ORDER BY month DESC, cost_cents DESC LIMIT :limit",

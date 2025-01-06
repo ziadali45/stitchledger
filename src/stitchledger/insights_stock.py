@@ -35,7 +35,7 @@ STOCK_REPORTS: tuple[Report, ...] = reports(
     "BY defect_code, status ORDER BY pieces DESC LIMIT :limit",
     "cartons-by-order | Cartons, pieces and gross weight by purchase order | SELECT po.code AS "
     "po, COUNT(c.id) AS cartons, COALESCE(SUM(c.quantity), 0) AS pieces, "
-    "COALESCE(SUM(CAST(c.gross_weight_kg AS REAL)), 0) AS gross_weight_kg, SUM(CASE WHEN "
+    "COALESCE(dec_sum(c.gross_weight_kg), '0') AS gross_weight_kg, SUM(CASE WHEN "
     "c.status = 'held' THEN 1 ELSE 0 END) AS held_cartons FROM purchase_orders po LEFT JOIN "
     "cartons c ON c.po_id = po.id GROUP BY po.code ORDER BY po.code LIMIT :limit",
     "invoices-by-buyer-status | Invoiced, paid and outstanding by buyer and status | SELECT "
@@ -58,10 +58,10 @@ STOCK_REPORTS: tuple[Report, ...] = reports(
     "AS rejected_rolls, COALESCE(SUM(points), 0) AS total_points FROM fabric_rolls GROUP BY "
     "supplier ORDER BY rejected_rolls DESC, supplier LIMIT :limit",
     "inventory-by-status | Fabric rolls and metres by status | SELECT status, COUNT(*) AS "
-    "rolls, COALESCE(SUM(CAST(length_m AS REAL)), 0) AS metres FROM fabric_rolls GROUP BY "
+    "rolls, COALESCE(dec_sum(length_m), '0') AS metres FROM fabric_rolls GROUP BY "
     "status ORDER BY status LIMIT :limit",
     "remnant-stock-by-colour | Remnants and metres by colour, shade lot and status | SELECT "
-    "colour, shade_lot, status, COUNT(*) AS remnants, COALESCE(SUM(CAST(metres AS REAL)), 0) AS "
+    "colour, shade_lot, status, COUNT(*) AS remnants, COALESCE(dec_sum(metres), '0') AS "
     "metres FROM remnants GROUP BY colour, shade_lot, status ORDER BY colour, shade_lot, status "
     "LIMIT :limit",
     "lc-by-status | Letter-of-credit milestones and amount by status | SELECT status, COUNT(*) "
@@ -87,8 +87,8 @@ STOCK_REPORTS: tuple[Report, ...] = reports(
     "g.size) AS sizes FROM styles s LEFT JOIN grade_rules g ON g.style_id = s.id GROUP BY "
     "s.code ORDER BY s.code LIMIT :limit",
     "shade-lots | Inspected shade lots with rolls, metres and oldest receipt | SELECT "
-    "fabric_code, colour, shade_lot, COUNT(*) AS rolls, COALESCE(SUM(CAST(inspected_m AS "
-    "REAL)), 0) AS inspected_m, MIN(received_date) AS oldest_received, CAST(julianday(:as_of) - "
+    "fabric_code, colour, shade_lot, COUNT(*) AS rolls, COALESCE(dec_sum(inspected_m), "
+    "'0') AS inspected_m, MIN(received_date) AS oldest_received, CAST(julianday(:as_of) - "
     "julianday(MIN(received_date)) AS INTEGER) AS age_days FROM fabric_rolls WHERE status IN "
     "('inspected', 'reserved') GROUP BY fabric_code, colour, shade_lot ORDER BY fabric_code, "
     "colour, shade_lot LIMIT :limit",
@@ -163,8 +163,8 @@ STOCK_REPORTS: tuple[Report, ...] = reports(
     "m.id = j.machine_id WHERE j.status IN ('scheduled','in_progress') ORDER BY "
     "j.scheduled_date LIMIT :limit",
     "utility-by-meter | Lifetime consumption and cost by utility meter | SELECT m.code AS "
-    "meter, m.kind, m.unit, COUNT(r.id) AS readings, COALESCE(SUM(CAST(r.consumption AS REAL)), "
-    "0) AS consumption, COALESCE(SUM(r.cost_cents), 0) AS cost_cents FROM utility_meters m LEFT "
+    "meter, m.kind, m.unit, COUNT(r.id) AS readings, COALESCE(dec_sum(r.consumption), "
+    "'0') AS consumption, COALESCE(SUM(r.cost_cents), 0) AS cost_cents FROM utility_meters m LEFT "
     "JOIN meter_readings r ON r.meter_id = m.id AND r.status = 'recorded' GROUP BY m.code, "
     "m.kind, m.unit ORDER BY cost_cents DESC LIMIT :limit",
     "meter-readings-recent | Latest recorded reading per meter | SELECT m.code AS meter, "

@@ -78,7 +78,7 @@ def test_fabric_and_trim_reports(factory: Cli) -> None:
             "shade_lot": "S1",
             "status": "received",
             "rolls": 1,
-            "length_m": 1500.0,
+            "length_m": "1500",
         }
     ]
     ageing = report(factory, "roll-ageing")["rows"]
