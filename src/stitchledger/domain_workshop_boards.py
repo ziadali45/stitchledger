@@ -34,7 +34,7 @@ def wash_batch_board(session: Session, *, as_of: date, days: int = 90) -> Payloa
         " ROUND(AVG(CASE WHEN b.status = 'done' THEN b.shrinkage_bp END), 2)"
         "   AS avg_shrinkage_bp,"
         " ROUND(AVG(r.target_shrinkage_bp), 2) AS avg_target_bp,"
-        " ROUND(SUM(CAST(b.garment_weight_kg AS REAL)), 2) AS garment_weight_kg"
+        " dec_round(dec_sum(b.garment_weight_kg), 2) AS garment_weight_kg"
         " FROM wash_batches b JOIN wash_recipes r ON r.id = b.recipe_id"
         " WHERE (b.completed_date != '' AND b.completed_date > date(?, ?)"
         " AND b.completed_date <= ?)"

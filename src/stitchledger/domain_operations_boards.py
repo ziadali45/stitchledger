@@ -102,9 +102,9 @@ def supplier_roll_quality(session: Session, *, as_of: date) -> Payload:
         " COUNT(*) AS rolls,"
         " SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) AS rejected,"
         " SUM(CASE WHEN status = 'received' THEN 1 ELSE 0 END) AS awaiting,"
-        " SUM(CAST(inspected_m AS REAL)) AS inspected_m,"
+        " dec_sum(inspected_m) AS inspected_m,"
         " SUM(points) AS points,"
-        " SUM(CAST(length_m AS REAL)) AS length_m"
+        " dec_sum(length_m) AS length_m"
         " FROM fabric_rolls GROUP BY supplier ORDER BY supplier",
         (),
     )
@@ -162,11 +162,11 @@ def carton_cube_board(session: Session, *, as_of: date) -> Payload:
     """
     carton_rows = session.fetchall(
         "SELECT po.code AS po, COUNT(*) AS cartons, SUM(c.quantity) AS pieces,"
-        " SUM(CAST(c.gross_weight_kg AS REAL)) AS gross_kg,"
-        " MAX(CAST(c.gross_weight_kg AS REAL)) AS heaviest_kg,"
-        " SUM(CASE WHEN CAST(c.gross_weight_kg AS REAL) > 25 THEN 1 ELSE 0 END)"
+        " dec_sum(c.gross_weight_kg) AS gross_kg,"
+        " dec_max(c.gross_weight_kg) AS heaviest_kg,"
+        " SUM(CASE WHEN c.gross_weight_kg COLLATE DEC > '25' THEN 1 ELSE 0 END)"
         "   AS overweight,"
-        " SUM(CASE WHEN CAST(c.gross_weight_kg AS REAL) <= 0 THEN 1 ELSE 0 END)"
+        " SUM(CASE WHEN c.gross_weight_kg COLLATE DEC <= '0' THEN 1 ELSE 0 END)"
         "   AS unweighed"
         " FROM cartons c JOIN purchase_orders po ON po.id = c.po_id"
         " WHERE po.status IN ('confirmed', 'in_production') AND c.status != 'held'"
