@@ -26,13 +26,13 @@ def shade_lot_fragmentation(session: Session, *, as_of: date) -> Payload:
     """
     fragmentation_rows = session.fetchall(
         "SELECT fabric_code, colour, COUNT(*) AS lots,"
-        " SUM(CAST(inspected_m AS REAL)) AS inspected_m,"
-        " SUM(CASE WHEN CAST(inspected_m AS REAL) < 100 THEN 1 ELSE 0 END) AS small_lots,"
-        " SUM(CASE WHEN CAST(inspected_m AS REAL) < 100"
-        "     THEN CAST(inspected_m AS REAL) ELSE 0 END) AS stranded_m,"
-        " MAX(CAST(inspected_m AS REAL)) AS largest_lot_m"
+        " dec_sum(inspected_m) AS inspected_m,"
+        " SUM(CASE WHEN inspected_m COLLATE DEC < '100' THEN 1 ELSE 0 END) AS small_lots,"
+        " dec_sum(CASE WHEN inspected_m COLLATE DEC < '100'"
+        "     THEN inspected_m ELSE '0' END) AS stranded_m,"
+        " dec_max(inspected_m) AS largest_lot_m"
         " FROM fabric_rolls WHERE status NOT IN ('rejected', 'exhausted')"
-        " AND CAST(inspected_m AS REAL) > 0"
+        " AND inspected_m COLLATE DEC > '0'"
         " GROUP BY fabric_code, colour, shade_lot"
         " ORDER BY fabric_code, colour, shade_lot",
         (),
@@ -93,7 +93,7 @@ def trim_cover_days(session: Session, *, as_of: date, daily_pieces: int = 1000) 
         raise unusable("out_of_range", "daily_pieces must be positive", field="daily_pieces")
     trim_rows = session.fetchall(
         "SELECT ts.item_code, SUM(ts.quantity) AS on_hand, ts.unit,"
-        " (SELECT MAX(CAST(b.consumption AS REAL)) FROM bom_lines b"
+        " (SELECT dec_max(b.consumption) FROM bom_lines b"
         "   WHERE b.item_code = ts.item_code AND b.item_kind = 'trim') AS per_piece"
         " FROM trim_stock ts WHERE ts.status != 'exhausted'"
         " GROUP BY ts.item_code, ts.unit ORDER BY ts.item_code",

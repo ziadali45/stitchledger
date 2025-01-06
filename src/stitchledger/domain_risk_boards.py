@@ -110,9 +110,9 @@ def fabric_cover_horizon(session: Session, *, as_of: date) -> Payload:
     """
     cover_rows = session.fetchall(
         "SELECT fr.fabric_code, fr.colour,"
-        " SUM(CAST(fr.inspected_m AS REAL)) AS inspected_m,"
-        " SUM(CASE WHEN fr.status = 'received' THEN CAST(fr.length_m AS REAL)"
-        "     ELSE 0 END) AS uninspected_m,"
+        " dec_sum(fr.inspected_m) AS inspected_m,"
+        " dec_sum(CASE WHEN fr.status = 'received' THEN fr.length_m"
+        "     ELSE '0' END) AS uninspected_m,"
         " COUNT(*) AS rolls"
         " FROM fabric_rolls fr WHERE fr.status != 'rejected'"
         " GROUP BY fr.fabric_code, fr.colour"
@@ -120,7 +120,7 @@ def fabric_cover_horizon(session: Session, *, as_of: date) -> Payload:
         (),
     )
     held_rows = session.fetchall(
-        "SELECT fr.fabric_code, fr.colour, SUM(CAST(r.metres AS REAL)) AS held_m,"
+        "SELECT fr.fabric_code, fr.colour, dec_sum(r.metres) AS held_m,"
         " COUNT(DISTINCT r.po_id) AS held_orders"
         " FROM reservations r JOIN fabric_rolls fr ON fr.id = r.roll_id"
         " JOIN purchase_orders po ON po.id = r.po_id"

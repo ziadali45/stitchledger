@@ -131,7 +131,7 @@ def utility_cost_board(session: Session, *, as_of: date, days: int = 30) -> Payl
     utility_rows = session.fetchall(
         "SELECT m.kind AS utility_kind, m.unit, COUNT(*) AS readings,"
         " COUNT(DISTINCT m.id) AS meters,"
-        " SUM(CAST(r.consumption AS REAL)) AS consumption,"
+        " dec_sum(r.consumption) AS consumption,"
         " SUM(r.cost_cents) AS cost_cents"
         " FROM meter_readings r JOIN utility_meters m ON m.id = r.meter_id"
         " WHERE r.status = 'recorded' AND r.reading_date > date(?, ?)"
