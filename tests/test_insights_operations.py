@@ -54,8 +54,8 @@ def test_buyer_ship_month_and_style_smv_load(factory: Cli) -> None:
     (smv_entry,) = smv_load["rows"]
     assert smv_entry["style"] == "ST-100"
     assert smv_entry["pieces"] == 1000
-    assert smv_entry["smv_minutes"] == 12500.0
-    assert smv_entry["smv_hours"] == 208.33
+    assert smv_entry["smv_minutes"] == "12500.00"
+    assert smv_entry["smv_hours"] == "208.33"
 
 
 def test_colour_mix_open_orders_share(factory: Cli) -> None:

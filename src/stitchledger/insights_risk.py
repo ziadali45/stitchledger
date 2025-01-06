@@ -40,10 +40,10 @@ RISK_REPORTS: tuple[Report, ...] = reports(
     "ORDER BY age_days DESC, code LIMIT :limit",
     "rolls-points-outliers | Inspected rolls over forty points per hundred metres | SELECT code, "
     "fabric_code, supplier, inspected_m, points, "
-    "ROUND(points * 100.0 / NULLIF(CAST(inspected_m AS REAL), 0), 2) AS points_per_100m "
-    "FROM fabric_rolls WHERE CAST(inspected_m AS REAL) > 0 "
-    "AND points * 100.0 / CAST(inspected_m AS REAL) > 40 "
-    "ORDER BY points_per_100m DESC LIMIT :limit",
+    "dec_round(dec_div(dec_mul(points, 100), inspected_m), 2) AS points_per_100m "
+    "FROM fabric_rolls WHERE inspected_m COLLATE DEC > '0' "
+    "AND dec_div(dec_mul(points, 100), inspected_m) COLLATE DEC > '40' "
+    "ORDER BY points_per_100m COLLATE DEC DESC LIMIT :limit",
     "reservations-stale-held | Held reservations on orders shipping within fourteen days | "
     "SELECT r.code AS reservation, po.code AS po, po.ship_date, r.metres, fr.code AS roll "
     "FROM reservations r JOIN purchase_orders po ON po.id = r.po_id "
@@ -75,7 +75,7 @@ RISK_REPORTS: tuple[Report, ...] = reports(
     "cartons-unweighed | Packed cartons with no declared gross weight | SELECT c.code AS carton, "
     "po.code AS po, c.quantity, c.colour FROM cartons c "
     "JOIN purchase_orders po ON po.id = c.po_id "
-    "WHERE CAST(c.gross_weight_kg AS REAL) <= 0 AND c.status != 'held' "
+    "WHERE c.gross_weight_kg COLLATE DEC <= '0' AND c.status != 'held' "
     "ORDER BY po.code, c.code LIMIT :limit",
     "shipments-late-booked | Booked shipments whose ship date has passed | SELECT s.code AS "
     "shipment, po.code AS po, s.ship_date, s.method, s.quantity, "

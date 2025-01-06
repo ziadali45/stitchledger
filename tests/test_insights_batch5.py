@@ -28,7 +28,7 @@ def test_shade_lots_report(factory: Cli) -> None:
             "colour": "navy",
             "shade_lot": "S1",
             "rolls": 1,
-            "inspected_m": 1500.0,
+            "inspected_m": "1500",
             "oldest_received": "2026-01-10",
             "age_days": 69,
         }
