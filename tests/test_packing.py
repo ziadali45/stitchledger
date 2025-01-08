@@ -262,4 +262,4 @@ def test_packing_reports(factory: Cli) -> None:
     assert colour["cartons"] == 11
     assert colour["pieces"] == 264
     assert colour["pieces_per_carton"] == 24.0
-    assert colour["gross_kg"] == 100.0
+    assert colour["gross_kg"] == "100.000"

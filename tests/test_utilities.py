@@ -176,16 +176,16 @@ def test_utility_reports(factory: Cli) -> None:
     assert row["meter"] == "ELEC-1"
     assert row["month"] == "2026-03"
     assert row["readings"] == 2
-    assert row["consumption"] == 600.0
-    assert row["peak_interval"] == 500.0
+    assert row["consumption"] == "600.000"
+    assert row["peak_interval"] == "500.000"
     assert row["cost_cents"] == 7200
     chemical = factory.ok("report run", name="wash-chemical-by-recipe", as_of="2026-03-31")
     (row,) = chemical["rows"]
     assert row["recipe"] == "WR-ENZ"
     assert row["batches"] == 2
-    assert row["garment_kg"] == 375.0
-    assert row["liquor_litres"] == 3000.0
-    assert row["chemical_kg"] == 7.5
+    assert row["garment_kg"] == "375.000"
+    assert row["liquor_litres"] == "3000.000"
+    assert row["chemical_kg"] == "7.500"
     shrinkage = factory.ok("report run", name="wash-shrinkage-by-recipe", as_of="2026-03-31")
     (row,) = shrinkage["rows"]
     assert row["target_shrinkage_bp"] == 300

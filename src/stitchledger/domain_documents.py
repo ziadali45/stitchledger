@@ -29,7 +29,7 @@ def shipment_documents(session: Session, shipment_id: int) -> Payload:
     shipment_documents_quantity = row_int(shipment, "quantity")
     shipment_documents_cartons = session.fetchone(
         "SELECT COUNT(*) AS cartons, COALESCE(SUM(c.quantity), 0) AS pieces,"
-        " COALESCE(SUM(CAST(c.gross_weight_kg AS REAL)), 0) AS weight_kg"
+        " COALESCE(dec_sum(c.gross_weight_kg), '0') AS weight_kg"
         " FROM shipment_cartons sc JOIN cartons c ON c.id = sc.carton_id"
         " WHERE sc.shipment_id = ?",
         (shipment_id,),

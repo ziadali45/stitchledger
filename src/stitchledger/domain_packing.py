@@ -211,9 +211,9 @@ def container_load_plan(
     container_load_order = get_record(session, entity("purchase-order"), po_id)
     container_load_row = session.fetchone(
         "SELECT COUNT(*) AS cartons, COALESCE(SUM(quantity), 0) AS pieces,"
-        " COALESCE(SUM(CAST(gross_weight_kg AS REAL)), 0) AS gross_kg,"
+        " COALESCE(dec_sum(gross_weight_kg), '0') AS gross_kg,"
         " SUM(CASE WHEN gross_weight_kg IS NULL"
-        "   OR CAST(gross_weight_kg AS REAL) = 0 THEN 1 ELSE 0 END) AS unweighed"
+        "   OR gross_weight_kg COLLATE DEC = '0' THEN 1 ELSE 0 END) AS unweighed"
         " FROM cartons WHERE po_id = :po_id AND status != 'held'",
         {"po_id": po_id},
     )

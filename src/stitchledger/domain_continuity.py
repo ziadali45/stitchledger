@@ -103,8 +103,8 @@ def roll_end_plan(
     required = v.decimal_range(required_m, "required_m", "0", "1000000")
     roll_end_rows = session.fetchall(
         "SELECT fr.code,"
-        " CAST(fr.inspected_m AS REAL) - COALESCE(SUM(CASE WHEN r.status IN ('held','issued')"
-        "   THEN CAST(r.metres AS REAL) ELSE 0 END), 0) AS free_m"
+        " dec_sub(fr.inspected_m, COALESCE(dec_sum(CASE WHEN r.status IN ('held','issued')"
+        "   THEN r.metres ELSE '0' END), '0')) AS free_m"
         " FROM fabric_rolls fr LEFT JOIN reservations r ON r.roll_id = fr.id"
         " WHERE fr.fabric_code = ? AND fr.colour = ? AND fr.shade_lot = ?"
         "   AND fr.status IN ('inspected', 'reserved')"
@@ -150,7 +150,7 @@ def reservation_continuity_board(session: Session, *, min_dominant_bp: int = 900
     threshold = v.bp_range(min_dominant_bp, "min_dominant_bp")
     reservation_continuity_rows = session.fetchall(
         "SELECT po.code AS po, fr.shade_lot,"
-        " SUM(CAST(r.metres AS REAL)) AS metres, COUNT(DISTINCT fr.id) AS rolls"
+        " dec_sum(r.metres) AS metres, COUNT(DISTINCT fr.id) AS rolls"
         " FROM reservations r"
         " JOIN purchase_orders po ON po.id = r.po_id"
         " JOIN fabric_rolls fr ON fr.id = r.roll_id"

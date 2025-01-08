@@ -99,8 +99,8 @@ def trim_cover(session: Session) -> Payload:
     """
     trim_cover_rows = session.fetchall(
         "SELECT b.item_code,"
-        " SUM(po.quantity * CAST(b.consumption AS REAL)"
-        "   * (1 + b.wastage_bp / 10000.0)) AS demand,"
+        " dec_sum(dec_div(dec_mul(po.quantity, b.consumption,"
+        "   10000 + b.wastage_bp), 10000)) AS demand,"
         " COALESCE((SELECT SUM(t.quantity) FROM trim_stock t"
         "   WHERE t.item_code = b.item_code AND t.status != 'depleted'), 0) AS stock,"
         " MAX(b.unit) AS unit, MAX(b.unit_cost_cents) AS unit_cost_cents"
@@ -150,7 +150,7 @@ def remnant_plan(session: Session, *, min_metres: str) -> Payload:
         "SELECT fr.fabric_code, r.colour, r.shade_lot, r.metres, r.code"
         " FROM remnants r JOIN fabric_rolls fr ON fr.id = r.roll_id"
         " WHERE r.status = 'available'"
-        " ORDER BY fr.fabric_code, r.colour, CAST(r.metres AS REAL) DESC"
+        " ORDER BY fr.fabric_code, r.colour, r.metres COLLATE DEC DESC"
     )
     groups: dict[tuple[str, str, str], dict[str, object]] = {}
     usable = Decimal(0)

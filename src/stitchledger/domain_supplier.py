@@ -20,7 +20,7 @@ from stitchledger.store import Session, row_int
 def _supplier_rows(session: Session, supplier: str = "") -> list[Payload]:
     _supplier_rows_rows = session.fetchall(
         "SELECT supplier, COUNT(*) AS rolls,"
-        " COALESCE(SUM(CAST(length_m AS REAL)), 0) AS metres,"
+        " COALESCE(dec_sum(length_m), '0') AS metres,"
         " SUM(CASE WHEN status IN ('inspected','reserved','issued','exhausted')"
         " THEN 1 ELSE 0 END) AS passed_rolls,"
         " SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) AS rejected_rolls,"
