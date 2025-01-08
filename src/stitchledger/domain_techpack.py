@@ -34,7 +34,7 @@ def tech_pack_check(session: Session, style_id: int) -> Payload:
         material_cost += consumption * (1 + wastage) * Decimal(row_int(row, "unit_cost_cents"))
     operations = session.fetchone(
         "SELECT COUNT(*) AS operations,"
-        " COALESCE(SUM(CAST(smv_minutes AS REAL)), 0) AS bulletin_smv"
+        " COALESCE(dec_sum(smv_minutes), '0') AS bulletin_smv"
         " FROM operations WHERE style_id = ?",
         (style_id,),
     )

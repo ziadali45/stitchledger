@@ -96,7 +96,7 @@ def energy_board(session: Session, *, period: str) -> Payload:
     period = validate_period(period)
     energy_rows = session.fetchall(
         "SELECT m.kind, m.unit, COUNT(r.id) AS readings,"
-        " COALESCE(SUM(CAST(r.consumption AS REAL)), 0) AS consumption,"
+        " COALESCE(dec_sum(r.consumption), '0') AS consumption,"
         " COALESCE(SUM(r.cost_cents), 0) AS cost_cents"
         " FROM meter_readings r JOIN utility_meters m ON m.id = r.meter_id"
         " WHERE r.status = 'recorded' AND substr(r.reading_date, 1, 7) = ?"
