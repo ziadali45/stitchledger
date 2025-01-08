@@ -27,12 +27,12 @@ def peak_demand_board(session: Session, *, period: str) -> Payload:
     period = validate_period(period)
     peak_demand_rows = session.fetchall(
         "SELECT m.code AS meter, m.kind, m.unit, COUNT(r.id) AS readings,"
-        " COALESCE(SUM(CAST(r.consumption AS REAL)), 0) AS consumption,"
-        " COALESCE(MAX(CAST(r.consumption AS REAL)), 0) AS peak_interval,"
+        " COALESCE(dec_sum(r.consumption), '0') AS consumption,"
+        " COALESCE(dec_max(r.consumption), '0') AS peak_interval,"
         " COALESCE(SUM(r.cost_cents), 0) AS cost_cents"
         " FROM utility_meters m JOIN meter_readings r ON r.meter_id = m.id"
         " WHERE r.status = 'recorded' AND substr(r.reading_date, 1, 7) = ?"
-        "   AND CAST(r.consumption AS REAL) > 0"
+        "   AND r.consumption COLLATE DEC > '0'"
         " GROUP BY m.id ORDER BY m.code",
         (period,),
     )
@@ -99,7 +99,7 @@ def wash_process_board(session: Session) -> Payload:
         " SUM(CASE WHEN wb.status = 'done' THEN 1 ELSE 0 END) AS done_batches,"
         " SUM(CASE WHEN wb.status = 'failed' THEN 1 ELSE 0 END) AS failed_batches,"
         " COALESCE(SUM(wb.quantity), 0) AS pieces,"
-        " COALESCE(SUM(CAST(wb.garment_weight_kg AS REAL)), 0) AS garment_kg,"
+        " COALESCE(dec_sum(wb.garment_weight_kg), '0') AS garment_kg,"
         " AVG(CASE WHEN wb.status = 'done' THEN wb.shrinkage_bp END) AS avg_shrinkage_bp"
         " FROM wash_recipes wr LEFT JOIN wash_batches wb ON wb.recipe_id = wr.id"
         "   AND wb.status IN ('done', 'failed')"

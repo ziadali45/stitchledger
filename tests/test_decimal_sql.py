@@ -93,3 +93,14 @@ def test_dec_sum_refuses_corrupt_text_loudly(session: Session) -> None:
     session.execute("INSERT INTO qty VALUES ('not-a-number')")
     with pytest.raises(sqlite3.OperationalError):
         session.fetchall("SELECT dec_sum(metres) AS total FROM qty")
+
+
+def test_no_cast_as_real_remains_in_source_sql() -> None:
+    """The exact-decimal invariant is pinned: REAL casts do not return."""
+    root = Path(__file__).resolve().parent.parent / "src" / "stitchledger"
+    offenders = [
+        path.name
+        for path in sorted(root.glob("*.py"))
+        if path.name != "store.py" and "AS REAL" in path.read_text(encoding="utf-8")
+    ]
+    assert offenders == []

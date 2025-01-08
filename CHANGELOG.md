@@ -6,6 +6,12 @@ semantic versioning; the package version has one source of truth in
 
 ## Unreleased
 
+Decimal quantities now aggregate exactly in SQL: the store registers
+`dec_sum`/`dec_max`/`dec_min`/`dec_mul`/`dec_div`/`dec_sub`/`dec_round`
+and a `DEC` collation, and every board/report `CAST(... AS REAL)` is
+converted, so metres, kilograms, minutes and consumption never pass
+through a binary float. Decimal report fields render as exact strings.
+
 ## 0.5.0
 
 Fifth factory build, depth on the existing 52 entities with no new
