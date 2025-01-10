@@ -21,6 +21,7 @@ from stitchledger.engine import (
     positive_int,
 )
 from stitchledger.errors import unusable
+from stitchledger.render import verdict_payload
 
 C = grouped("production")
 
@@ -59,13 +60,11 @@ def cut_to_ship(values: Values) -> dict[str, object]:
     allowed_bp = bp_frac(values, "allowed_short_bp")
     short = cut - shipped
     short_pct = pct(Decimal(short), Decimal(cut)) if cut else Decimal(0)
-    return {
-        "short_pieces": short,
-        "short_pct": short_pct,
-        "verdict": "within_allowance"
-        if Decimal(short) <= Decimal(cut) * allowed_bp
-        else "excess_shortage",
-    }
+    return verdict_payload(
+        "within_allowance" if Decimal(short) <= Decimal(cut) * allowed_bp else "excess_shortage",
+        short_pieces=short,
+        short_pct=short_pct,
+    )
 
 
 @C("remnant_m consumption_m min_piece_m=0.5")
@@ -157,16 +156,16 @@ def needle_break_rate(values: Values) -> dict[str, object]:
     breaks = i(values, "breaks")
     needle_break_pieces = positive_int(values, "pieces")
     needle_break_hours = positive(values, "operator_hours")
-    return {
-        "breaks_per_thousand_pieces": v.quantize(
+    return verdict_payload(
+        "investigate" if breaks * 1000 > needle_break_pieces else "normal",
+        breaks_per_thousand_pieces=v.quantize(
             Decimal(breaks * 1000) / needle_break_pieces, "0.0001"
         ),
-        "breaks_per_operator_hour": v.quantize(Decimal(breaks) / needle_break_hours, "0.0001"),
-        "pieces_between_breaks": v.quantize(Decimal(needle_break_pieces) / breaks, "0.01")
+        breaks_per_operator_hour=v.quantize(Decimal(breaks) / needle_break_hours, "0.0001"),
+        pieces_between_breaks=v.quantize(Decimal(needle_break_pieces) / breaks, "0.01")
         if breaks
         else None,
-        "verdict": "investigate" if breaks * 1000 > needle_break_pieces else "normal",
-    }
+    )
 
 
 @C("machines:i shift_minutes=480 downtime_minutes_per_machine")

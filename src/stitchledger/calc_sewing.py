@@ -18,6 +18,7 @@ from stitchledger.engine import (
     positive_int,
 )
 from stitchledger.errors import unusable
+from stitchledger.render import verdict_payload
 
 C = grouped("production")
 
@@ -79,13 +80,13 @@ def marker_length(values: Values) -> dict[str, object]:
         raise unusable("out_of_range", "efficiency within 1..10000bp, end loss >= 0")
     net = consumption * garments_per_lay
     marker = net / efficiency_bp
-    return {
-        "net_fabric_m": v.quantize(net, "0.01"),
-        "marker_length_m": v.quantize(marker, "0.01"),
-        "total_with_end_loss_m": v.quantize(marker + end_loss_m, "0.01"),
-        "end_loss_pct": pct(end_loss_m, marker + end_loss_m),
-        "verdict": "planned",
-    }
+    return verdict_payload(
+        "planned",
+        net_fabric_m=v.quantize(net, "0.01"),
+        marker_length_m=v.quantize(marker, "0.01"),
+        total_with_end_loss_m=v.quantize(marker + end_loss_m, "0.01"),
+        end_loss_pct=pct(end_loss_m, marker + end_loss_m),
+    )
 
 
 @C("colour_size_cells:i pieces_per_cell:i bundle_size:i")
@@ -101,13 +102,13 @@ def bundle_ticket_count(values: Values) -> dict[str, object]:
     per_cell = ceil(Decimal(pieces_per_cell) / bundle_size)
     tickets = per_cell * cells
     naive = ceil(Decimal(cells * pieces_per_cell) / bundle_size)
-    return {
-        "tickets_per_cell": per_cell,
-        "total_tickets": tickets,
-        "naive_tickets": naive,
-        "extra_tickets_from_cells": tickets - naive,
-        "verdict": "planned",
-    }
+    return verdict_payload(
+        "planned",
+        tickets_per_cell=per_cell,
+        total_tickets=tickets,
+        naive_tickets=naive,
+        extra_tickets_from_cells=tickets - naive,
+    )
 
 
 @C("roll_length_m defect_bp:bp remnant_m=0 consumption_m_per_garment")
@@ -127,12 +128,12 @@ def fabric_roll_yield(values: Values) -> dict[str, object]:
     usable = roll_m * (1 - defect_bp) - remnant_m
     if usable <= 0:
         raise unusable("out_of_range", "defects and remnant consume the roll")
-    return {
-        "usable_m": v.quantize(usable, "0.01"),
-        "garments": floor(usable / consumption),
-        "yield_pct": pct(usable, roll_m),
-        "verdict": "yielded",
-    }
+    return verdict_payload(
+        "yielded",
+        usable_m=v.quantize(usable, "0.01"),
+        garments=floor(usable / consumption),
+        yield_pct=pct(usable, roll_m),
+    )
 
 
 @C("shift_minutes:i max_stretch_minutes:i handover_minutes=2 operators:i")
@@ -152,15 +153,15 @@ def operator_rotation(values: Values) -> dict[str, object]:
     rotations = ceil(Decimal(shift_minutes) / max_stretch)
     stretch = Decimal(shift_minutes) / rotations
     lost = Decimal(rotations - 1) * handover * operator_rotation_operators
-    return {
-        "rotations_per_operator": rotations,
-        "stretch_minutes": v.quantize(stretch, "0.01"),
-        "handover_minutes_total": v.quantize(lost, "0.01"),
-        "productive_minutes": v.quantize(
+    return verdict_payload(
+        "planned",
+        rotations_per_operator=rotations,
+        stretch_minutes=v.quantize(stretch, "0.01"),
+        handover_minutes_total=v.quantize(lost, "0.01"),
+        productive_minutes=v.quantize(
             Decimal(shift_minutes * operator_rotation_operators) - lost, "0.01"
         ),
-        "verdict": "planned",
-    }
+    )
 
 
 SEWING_CALCS: tuple[Calc, ...] = C.calcs
