@@ -17,6 +17,7 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.engine import Calc, Values, ceil, d, grouped, i, pct, positive, positive_int
 from stitchledger.errors import unusable
+from stitchledger.render import verdict_payload
 
 C = grouped("planning")
 
@@ -133,12 +134,12 @@ def carton_weight_check(values: Values) -> dict[str, object]:
     carton_weight_limit = positive(values, "max_carton_kg")
     gross = Decimal(carton_weight_pieces) * garment + tare
     max_pieces = int((carton_weight_limit - tare) / garment) if carton_weight_limit > tare else 0
-    return {
-        "gross_weight_kg": v.quantize(gross, "0.001"),
-        "headroom_kg": v.quantize(carton_weight_limit - gross, "0.001"),
-        "max_pieces_at_limit": max_pieces,
-        "verdict": "overweight" if gross > carton_weight_limit else "within_limit",
-    }
+    return verdict_payload(
+        "overweight" if gross > carton_weight_limit else "within_limit",
+        gross_weight_kg=v.quantize(gross, "0.001"),
+        headroom_kg=v.quantize(carton_weight_limit - gross, "0.001"),
+        max_pieces_at_limit=max_pieces,
+    )
 
 
 @C("cartons:i carton_cbm container_cbm carton_kg max_payload_kg")

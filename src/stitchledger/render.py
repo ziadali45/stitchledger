@@ -27,6 +27,20 @@ def dated_payload(as_of: date, **fields: object) -> Payload:
     return {"as_of": as_of.isoformat(), **fields}
 
 
+def verdict_payload(verdict: str, **fields: object) -> Payload:
+    """Result envelope: declared fields plus the named verdict, last.
+
+    Calculators and domain boards answer with fields and one verdict
+    string the command row maps to an exit code. One constructor owns
+    that shape so a verdict can never be misspelled as a field name or
+    dropped from a result; an empty verdict is a programming error and
+    fails loudly instead of rendering a verdict-less answer.
+    """
+    if not verdict:
+        raise ValueError("verdict_payload needs a non-empty verdict")
+    return {**fields, "verdict": verdict}
+
+
 def render_text(payload: Payload) -> str:
     lines: list[str] = []
     render_text_rows = payload.get("rows")
