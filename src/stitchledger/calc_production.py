@@ -26,6 +26,7 @@ from stitchledger.engine import (
     positive_int,
 )
 from stitchledger.errors import unusable
+from stitchledger.render import verdict_payload
 
 C = grouped("production")
 
@@ -164,11 +165,11 @@ def four_point(values: Values) -> dict[str, object]:
     width_in = positive(values, "width_inches")
     four_point_score = points * 3600 / (length_yd * width_in)
     four_point_limit = d(values, "limit_points")
-    return {
-        "points_per_100_sq_yd": v.quantize(four_point_score),
-        "verdict": "accept" if four_point_score <= four_point_limit else "reject",
-        "limit_points": four_point_limit,
-    }
+    return verdict_payload(
+        "accept" if four_point_score <= four_point_limit else "reject",
+        points_per_100_sq_yd=v.quantize(four_point_score),
+        limit_points=four_point_limit,
+    )
 
 
 @C("before_length_cm after_length_cm before_width_cm after_width_cm")
@@ -193,12 +194,12 @@ def gsm_check(values: Values) -> dict[str, object]:
     tolerance = bp_frac(values, "tolerance_bp")
     gsm = grams * 10_000 / area_cm2
     low, high = spec * (1 - tolerance), spec * (1 + tolerance)
-    return {
-        "gsm": v.quantize(gsm),
-        "low_gsm": v.quantize(low),
-        "high_gsm": v.quantize(high),
-        "verdict": "within" if low <= gsm <= high else "outside",
-    }
+    return verdict_payload(
+        "within" if low <= gsm <= high else "outside",
+        gsm=v.quantize(gsm),
+        low_gsm=v.quantize(low),
+        high_gsm=v.quantize(high),
+    )
 
 
 @C("pieces:i threshold_pieces:i base_rate_cents:i premium_rate_cents:i")
@@ -217,13 +218,13 @@ def incentive_tier(values: Values) -> dict[str, object]:
     base_pieces = min(incentive_tier_pieces, threshold)
     premium_pieces = incentive_tier_pieces - base_pieces
     incentive_tier_total = base * base_pieces + premium * premium_pieces
-    return {
-        "base_pieces": base_pieces,
-        "premium_pieces": premium_pieces,
-        "total_cents": ceil(incentive_tier_total),
-        "average_rate_cents": v.quantize(incentive_tier_total / incentive_tier_pieces, "0.01"),
-        "verdict": "premium_reached" if premium_pieces else "base_only",
-    }
+    return verdict_payload(
+        "premium_reached" if premium_pieces else "base_only",
+        base_pieces=base_pieces,
+        premium_pieces=premium_pieces,
+        total_cents=ceil(incentive_tier_total),
+        average_rate_cents=v.quantize(incentive_tier_total / incentive_tier_pieces, "0.01"),
+    )
 
 
 @C("pool_cents:i weight_a:i weight_b:i weight_c:i")
@@ -239,12 +240,12 @@ def bonus_pool_split(values: Values) -> dict[str, object]:
         raise unusable("out_of_range", "weights cannot be negative or all zero")
     total_weight = sum(weights)
     shares = [pool * weight // total_weight for weight in weights]
-    return {
-        "shares_cents": shares,
-        "allocated_cents": sum(shares),
-        "remainder_cents": pool - sum(shares),
-        "verdict": "split",
-    }
+    return verdict_payload(
+        "split",
+        shares_cents=shares,
+        allocated_cents=sum(shares),
+        remainder_cents=pool - sum(shares),
+    )
 
 
 @C("produced:i defects:i dhu_limit")
@@ -261,12 +262,12 @@ def dhu_gate(values: Values) -> dict[str, object]:
     if defects < 0 or dhu_gate_limit < 0:
         raise unusable("out_of_range", "defects and limit cannot be negative")
     dhu = Decimal(defects) * 100 / produced
-    return {
-        "dhu": v.quantize(dhu, "0.01"),
-        "defect_rate_pct": pct(Decimal(defects), Decimal(produced)),
-        "headroom_defects": int(dhu_gate_limit * produced / 100) - defects,
-        "verdict": "gate_passed" if dhu <= dhu_gate_limit else "gate_failed",
-    }
+    return verdict_payload(
+        "gate_passed" if dhu <= dhu_gate_limit else "gate_failed",
+        dhu=v.quantize(dhu, "0.01"),
+        defect_rate_pct=pct(Decimal(defects), Decimal(produced)),
+        headroom_defects=int(dhu_gate_limit * produced / 100) - defects,
+    )
 
 
 @C("line_produced:i own_efficiency_bp:i total_efficiency_bp:i")
@@ -283,12 +284,12 @@ def operator_share(values: Values) -> dict[str, object]:
     if own < 0 or own > operator_share_total:
         raise unusable("out_of_range", "own efficiency must be within total efficiency")
     operator_share_value = produced * own // operator_share_total
-    return {
-        "share_pieces": operator_share_value,
-        "share_pct": pct(Decimal(own), Decimal(operator_share_total)),
-        "unallocated_pieces": produced - operator_share_value,
-        "verdict": "shared",
-    }
+    return verdict_payload(
+        "shared",
+        share_pieces=operator_share_value,
+        share_pct=pct(Decimal(own), Decimal(operator_share_total)),
+        unallocated_pieces=produced - operator_share_value,
+    )
 
 
 PRODUCTION_CALCS: tuple[Calc, ...] = (
