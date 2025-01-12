@@ -8,19 +8,9 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.calc_freight import FREIGHT_CALCS
 from stitchledger.calc_warehouse import WAREHOUSE_CALCS
-from stitchledger.engine import (
-    Calc,
-    Values,
-    bp_frac,
-    d,
-    floor,
-    grouped,
-    i,
-    pct,
-    positive,
-    positive_int,
-)
+from stitchledger.engine import Calc, Values, floor, grouped, pct
 from stitchledger.errors import unusable
+from stitchledger.render import verdict_payload
 
 C = grouped("planning")
 
@@ -28,12 +18,12 @@ C = grouped("planning")
 @C("fabric_days:i trim_days:i cutting_days:i sewing_days:i finishing_days:i buffer_days:i=0")
 def critical_path(values: Values) -> dict[str, object]:
     """Longest chain through fabric, cutting, sewing and finishing days."""
-    fabric = i(values, "fabric_days")
-    trims = i(values, "trim_days")
-    cutting = i(values, "cutting_days")
-    sewing = i(values, "sewing_days")
-    finishing = i(values, "finishing_days")
-    buffer_days = i(values, "buffer_days")
+    fabric = values.integer("fabric_days")
+    trims = values.integer("trim_days")
+    cutting = values.integer("cutting_days")
+    sewing = values.integer("sewing_days")
+    finishing = values.integer("finishing_days")
+    buffer_days = values.integer("buffer_days")
     material = max(fabric, trims)
     critical_path_total = material + cutting + sewing + finishing + buffer_days
     return {
@@ -50,21 +40,21 @@ def critical_path(values: Values) -> dict[str, object]:
 @C("pieces:i garment_weight_kg packaging_weight_kg limit_kg")
 def carton_weight(values: Values) -> dict[str, object]:
     """Gross carton weight against a buyer limit, pieces to remove if over."""
-    carton_weight_pieces = i(values, "pieces")
-    garment_kg = positive(values, "garment_weight_kg")
-    packaging_kg = d(values, "packaging_weight_kg")
-    limit_kg = positive(values, "limit_kg")
+    carton_weight_pieces = values.integer("pieces")
+    garment_kg = values.positive("garment_weight_kg")
+    packaging_kg = values.decimal("packaging_weight_kg")
+    limit_kg = values.positive("limit_kg")
     gross = garment_kg * carton_weight_pieces + packaging_kg
     excess = gross - limit_kg
     remove = math.ceil(excess / garment_kg) if excess > 0 else 0
-    return {
-        "gross_weight_kg": v.quantize(gross, "0.001"),
-        "limit_kg": v.quantize(limit_kg, "0.001"),
-        "excess_kg": v.quantize(max(excess, Decimal(0)), "0.001"),
-        "pieces_to_remove": remove,
-        "max_pieces": carton_weight_pieces - remove,
-        "verdict": "pass" if excess <= 0 else "overweight",
-    }
+    return verdict_payload(
+        "pass" if excess <= 0 else "overweight",
+        gross_weight_kg=v.quantize(gross, "0.001"),
+        limit_kg=v.quantize(limit_kg, "0.001"),
+        excess_kg=v.quantize(max(excess, Decimal(0)), "0.001"),
+        pieces_to_remove=remove,
+        max_pieces=carton_weight_pieces - remove,
+    )
 
 
 @C("start_daily_pieces:i target_daily_pieces:i ramp_days:i")
@@ -76,9 +66,9 @@ def ramp_up_output(values: Values) -> dict[str, object]:
     is the trapezoid under that line and the shortfall against
     target-from-day-one is what the ship date must absorb.
     """
-    start = i(values, "start_daily_pieces")
-    target = i(values, "target_daily_pieces")
-    ramp_up_days = i(values, "ramp_days")
+    start = values.integer("start_daily_pieces")
+    target = values.integer("target_daily_pieces")
+    ramp_up_days = values.integer("ramp_days")
     if ramp_up_days <= 0 or target <= 0:
         raise unusable("out_of_range", "ramp_days and target_daily_pieces must be positive")
     if start > target:
@@ -108,9 +98,9 @@ def bottleneck_relief(values: Values) -> dict[str, object]:
     only helps until the second-slowest station binds, so the gain
     is capped at that next cycle rather than promised in full.
     """
-    bottleneck = positive(values, "bottleneck_cycle_minutes")
-    next_cycle = positive(values, "next_cycle_minutes")
-    shift = positive(values, "shift_minutes")
+    bottleneck = values.positive("bottleneck_cycle_minutes")
+    next_cycle = values.positive("next_cycle_minutes")
+    shift = values.positive("shift_minutes")
     if next_cycle > bottleneck:
         raise unusable(
             "out_of_range",
@@ -137,10 +127,10 @@ def shipment_consolidation(values: Values) -> dict[str, object]:
     container. The saving is exact only if cartons truly pool, so
     container count rounds up on the pooled total.
     """
-    orders = i(values, "orders")
-    cartons_each = i(values, "cartons_per_order")
-    per_container = i(values, "cartons_per_container")
-    handling = Decimal(i(values, "handling_cents_per_shipment"))
+    orders = values.integer("orders")
+    cartons_each = values.integer("cartons_per_order")
+    per_container = values.integer("cartons_per_container")
+    handling = Decimal(values.integer("handling_cents_per_shipment"))
     if orders <= 0 or cartons_each <= 0 or per_container <= 0:
         raise unusable(
             "out_of_range", "orders, cartons_per_order and cartons_per_container must be positive"
@@ -165,9 +155,9 @@ def shipment_consolidation(values: Values) -> dict[str, object]:
 @C("carton_cbm container_cbm=67.7 utilisation_bp:bp=8500")
 def container_cartons(values: Values) -> dict[str, object]:
     """Whole cartons that fit a container at a usable-volume share."""
-    carton = positive(values, "carton_cbm")
-    container = positive(values, "container_cbm")
-    utilisation = bp_frac(values, "utilisation_bp")
+    carton = values.positive("carton_cbm")
+    container = values.positive("container_cbm")
+    utilisation = values.bp_frac("utilisation_bp")
     if not 0 < utilisation <= 1:
         raise unusable(
             "out_of_range", "utilisation_bp must be within 1..10000", field="utilisation_bp"
@@ -175,31 +165,31 @@ def container_cartons(values: Values) -> dict[str, object]:
     usable = container * utilisation
     cartons = floor(usable / carton)
     used = Decimal(cartons) * carton
-    return {
-        "usable_cbm": v.quantize(usable, "0.0001"),
-        "cartons_fit": cartons,
-        "used_cbm": v.quantize(used, "0.0001"),
-        "fill_pct": pct(used, container),
-        "verdict": "fits" if cartons else "carton_too_large",
-    }
+    return verdict_payload(
+        "fits" if cartons else "carton_too_large",
+        usable_cbm=v.quantize(usable, "0.0001"),
+        cartons_fit=cartons,
+        used_cbm=v.quantize(used, "0.0001"),
+        fill_pct=pct(used, container),
+    )
 
 
 @C("remaining_task_days:i available_days:i buffer_bp:bp=1000")
 def tna_buffer(values: Values) -> dict[str, object]:
     """Buffered TNA duration against the days actually available."""
-    remaining = Decimal(positive_int(values, "remaining_task_days"))
-    available = Decimal(i(values, "available_days"))
-    buffer_bp = bp_frac(values, "buffer_bp")
+    remaining = Decimal(values.positive_int("remaining_task_days"))
+    available = Decimal(values.integer("available_days"))
+    buffer_bp = values.bp_frac("buffer_bp")
     if available < 0 or buffer_bp < 0:
         raise unusable("out_of_range", "available days and buffer cannot be negative")
     buffered = remaining * (1 + buffer_bp)
     slack = available - buffered
-    return {
-        "buffered_days": v.quantize(buffered),
-        "slack_days": v.quantize(slack),
-        "buffer_days": v.quantize(buffered - remaining),
-        "verdict": "on_track" if slack >= 0 else "late",
-    }
+    return verdict_payload(
+        "on_track" if slack >= 0 else "late",
+        buffered_days=v.quantize(buffered),
+        slack_days=v.quantize(slack),
+        buffer_days=v.quantize(buffered - remaining),
+    )
 
 
 LOGISTICS_CALCS: tuple[Calc, ...] = C.calcs + FREIGHT_CALCS + WAREHOUSE_CALCS
