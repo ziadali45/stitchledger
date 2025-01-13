@@ -13,16 +13,16 @@ import math
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, Values, d, grouped, i, poisson_acceptance, positive_int
+from stitchledger.engine import Calc, Values, grouped, poisson_acceptance
 from stitchledger.errors import unusable
 
 C = grouped("quality")
 
 
 def _plan(values: Values) -> tuple[int, int, int]:
-    lot = positive_int(values, "lot_size")
-    sample = positive_int(values, "sample_size")
-    accept = i(values, "accept_no")
+    lot = values.positive_int("lot_size")
+    sample = values.positive_int("sample_size")
+    accept = values.integer("accept_no")
     if sample > lot:
         raise unusable("sample_exceeds_lot", "sample_size cannot exceed lot_size")
     if accept > sample:
@@ -40,7 +40,7 @@ def aoq(values: Values) -> dict[str, object]:
     """Average outgoing quality and total inspection under rectifying."""
     lot, sample, accept = _plan(values)
     rate_pct = v.decimal_range(
-        d(values, "defect_rate_pct"), "defect_rate_pct", "0", "100", allow_zero=True
+        values.decimal("defect_rate_pct"), "defect_rate_pct", "0", "100", allow_zero=True
     )
     pa = poisson_acceptance(sample, accept, rate_pct / 100)
     ati = Decimal(sample) + (1 - pa) * Decimal(lot - sample)
@@ -74,15 +74,15 @@ def aoql(values: Values) -> dict[str, object]:
 @C("sample1:i accept1:i reject1:i sample2:i defect_rate_pct")
 def double_sampling_asn(values: Values) -> dict[str, object]:
     """Average sample number of a double-sampling plan at a defect rate."""
-    first = positive_int(values, "sample1")
-    accept1 = i(values, "accept1")
-    reject1 = positive_int(values, "reject1")
-    second = positive_int(values, "sample2")
+    first = values.positive_int("sample1")
+    accept1 = values.integer("accept1")
+    reject1 = values.positive_int("reject1")
+    second = values.positive_int("sample2")
     if reject1 <= accept1:
         raise unusable("bad_double_plan", "reject1 must exceed accept1 to leave a continue zone")
     double_sampling_rate = (
         v.decimal_range(
-            d(values, "defect_rate_pct"), "defect_rate_pct", "0", "100", allow_zero=True
+            values.decimal("defect_rate_pct"), "defect_rate_pct", "0", "100", allow_zero=True
         )
         / 100
     )
@@ -101,12 +101,12 @@ def double_sampling_asn(values: Values) -> dict[str, object]:
 @C("aql_pct ltpd_pct alpha_bp:bp=500 beta_bp:bp=1000")
 def sprt_boundaries(values: Values) -> dict[str, object]:
     """Wald sequential accept/reject lines: defectives versus inspected."""
-    p1 = float(v.decimal_range(d(values, "aql_pct"), "aql_pct", "0.01", "50")) / 100
-    p2 = float(v.decimal_range(d(values, "ltpd_pct"), "ltpd_pct", "0.01", "50")) / 100
+    p1 = float(v.decimal_range(values.decimal("aql_pct"), "aql_pct", "0.01", "50")) / 100
+    p2 = float(v.decimal_range(values.decimal("ltpd_pct"), "ltpd_pct", "0.01", "50")) / 100
     if p2 <= p1:
         raise unusable("ltpd_not_above_aql", "ltpd_pct must exceed aql_pct")
-    alpha = i(values, "alpha_bp") / 10000
-    beta = i(values, "beta_bp") / 10000
+    alpha = values.integer("alpha_bp") / 10000
+    beta = values.integer("beta_bp") / 10000
     if alpha == 0 or beta == 0:
         raise unusable("zero_risk", "alpha_bp and beta_bp must be above zero")
     denom = math.log(p2 * (1 - p1) / (p1 * (1 - p2)))
@@ -125,10 +125,10 @@ def sprt_boundaries(values: Values) -> dict[str, object]:
 @C("sample_size:i accept_no:i aql_pct ltpd_pct")
 def producer_consumer_risk(values: Values) -> dict[str, object]:
     """Producer risk at the AQL and consumer risk at the LTPD."""
-    sample = positive_int(values, "sample_size")
-    accept = i(values, "accept_no")
-    aql_pct = v.decimal_range(d(values, "aql_pct"), "aql_pct", "0", "100", allow_zero=True)
-    ltpd_pct = v.decimal_range(d(values, "ltpd_pct"), "ltpd_pct", "0", "100", allow_zero=True)
+    sample = values.positive_int("sample_size")
+    accept = values.integer("accept_no")
+    aql_pct = v.decimal_range(values.decimal("aql_pct"), "aql_pct", "0", "100", allow_zero=True)
+    ltpd_pct = v.decimal_range(values.decimal("ltpd_pct"), "ltpd_pct", "0", "100", allow_zero=True)
     if ltpd_pct <= aql_pct:
         raise unusable("ltpd_not_above_aql", "ltpd_pct must exceed aql_pct")
     pa_aql = poisson_acceptance(sample, accept, aql_pct / 100)
@@ -146,10 +146,10 @@ def rectifying_cost(values: Values) -> dict[str, object]:
     """Expected inspection plus escaped-defective cost of rectifying."""
     lot, sample, accept = _plan(values)
     rate_pct = v.decimal_range(
-        d(values, "defect_rate_pct"), "defect_rate_pct", "0", "100", allow_zero=True
+        values.decimal("defect_rate_pct"), "defect_rate_pct", "0", "100", allow_zero=True
     )
-    inspect_cents = i(values, "inspect_cents")
-    escape_cents = i(values, "escape_cents")
+    inspect_cents = values.integer("inspect_cents")
+    escape_cents = values.integer("escape_cents")
     pa = poisson_acceptance(sample, accept, rate_pct / 100)
     ati = Decimal(sample) + (1 - pa) * Decimal(lot - sample)
     escaped = _aoq_pct(lot, sample, accept, rate_pct) * Decimal(lot) / 100
