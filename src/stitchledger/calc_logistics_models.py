@@ -12,20 +12,9 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import (
-    Calc,
-    Values,
-    bp_frac,
-    ceil,
-    d,
-    decimal_list,
-    grouped,
-    paired_lengths,
-    pct,
-    positive,
-    positive_int,
-)
+from stitchledger.engine import Calc, Values, ceil, grouped, paired_lengths, pct
 from stitchledger.errors import unusable
+from stitchledger.render import verdict_payload
 
 C = grouped("planning")
 
@@ -42,27 +31,27 @@ def port_storage_tariff(values: Values) -> dict[str, object]:
     split is shown because expediting customs is worth tier-two
     money only once chargeable days cross the tier boundary.
     """
-    containers = positive_int(values, "containers")
-    port_storage_days = positive_int(values, "days")
+    containers = values.positive_int("containers")
+    port_storage_days = values.positive_int("days")
     free_days = values["free_days"]
-    tier1_days = positive_int(values, "tier1_days")
+    tier1_days = values.positive_int("tier1_days")
     if not isinstance(free_days, int) or free_days < 0:
         raise unusable("out_of_range", "free_days cannot be negative")
     chargeable_days = max(port_storage_days - free_days, 0)
     tier1_used = min(chargeable_days, tier1_days)
     tier2_used = chargeable_days - tier1_used
-    tier1_charge = containers * tier1_used * positive_int(values, "tier1_rate_cents_per_day")
-    tier2_charge = containers * tier2_used * positive_int(values, "tier2_rate_cents_per_day")
-    return {
-        "containers": containers,
-        "chargeable_days": chargeable_days,
-        "tier1_days_used": tier1_used,
-        "tier2_days_used": tier2_used,
-        "tier1_charge_cents": tier1_charge,
-        "tier2_charge_cents": tier2_charge,
-        "total_charge_cents": tier1_charge + tier2_charge,
-        "verdict": "storage_penalty" if tier2_used else "storage_normal",
-    }
+    tier1_charge = containers * tier1_used * values.positive_int("tier1_rate_cents_per_day")
+    tier2_charge = containers * tier2_used * values.positive_int("tier2_rate_cents_per_day")
+    return verdict_payload(
+        "storage_penalty" if tier2_used else "storage_normal",
+        containers=containers,
+        chargeable_days=chargeable_days,
+        tier1_days_used=tier1_used,
+        tier2_days_used=tier2_used,
+        tier1_charge_cents=tier1_charge,
+        tier2_charge_cents=tier2_charge,
+        total_charge_cents=tier1_charge + tier2_charge,
+    )
 
 
 @C("bond_cents:i entry_values_cents:t duty_bp:bp released_bp:bp=0")
@@ -74,22 +63,22 @@ def customs_bond_utilisation(values: Values) -> dict[str, object]:
     vessel. Utilisation near the bond limit blocks entries however
     much warehouse space is waiting.
     """
-    bond = Decimal(positive_int(values, "bond_cents"))
-    entry_values = decimal_list(values, "entry_values_cents")
-    duty_rate = bp_frac(values, "duty_bp")
-    released_share = bp_frac(values, "released_bp")
+    bond = Decimal(values.positive_int("bond_cents"))
+    entry_values = values.decimal_list("entry_values_cents")
+    duty_rate = values.bp_frac("duty_bp")
+    released_share = values.bp_frac("released_bp")
     gross_exposure = sum(entry_values, Decimal(0)) * duty_rate
     open_exposure = gross_exposure * (1 - released_share)
-    return {
-        "entries": len(entry_values),
-        "entered_value_cents": ceil(sum(entry_values, Decimal(0))),
-        "gross_exposure_cents": ceil(gross_exposure),
-        "open_exposure_cents": ceil(open_exposure),
-        "bond_cents": ceil(bond),
-        "utilisation_pct": pct(open_exposure, bond),
-        "headroom_cents": ceil(bond - open_exposure),
-        "verdict": "bond_exceeded" if open_exposure > bond else "bond_adequate",
-    }
+    return verdict_payload(
+        "bond_exceeded" if open_exposure > bond else "bond_adequate",
+        entries=len(entry_values),
+        entered_value_cents=ceil(sum(entry_values, Decimal(0))),
+        gross_exposure_cents=ceil(gross_exposure),
+        open_exposure_cents=ceil(open_exposure),
+        bond_cents=ceil(bond),
+        utilisation_pct=pct(open_exposure, bond),
+        headroom_cents=ceil(bond - open_exposure),
+    )
 
 
 @C("picks:t cube_m3:t golden_zone_slots:i")
@@ -101,12 +90,12 @@ def warehouse_slotting_velocity(values: Values) -> dict[str, object]:
     ranks picks per cube. The share of picks captured by the golden
     slots prices the layout before racks move.
     """
-    sku_picks = decimal_list(values, "picks")
-    sku_cubes = decimal_list(values, "cube_m3")
+    sku_picks = values.decimal_list("picks")
+    sku_cubes = values.decimal_list("cube_m3")
     skus = paired_lengths(sku_picks, sku_cubes, "picks/cube_m3")
     if any(cube <= 0 for cube in sku_cubes):
         raise unusable("out_of_range", "cube_m3 entries must be positive")
-    golden_slots = positive_int(values, "golden_zone_slots")
+    golden_slots = values.positive_int("golden_zone_slots")
     if golden_slots > skus:
         raise unusable("out_of_range", "golden_zone_slots cannot exceed SKU count")
     ranked_slots = sorted(
@@ -117,20 +106,18 @@ def warehouse_slotting_velocity(values: Values) -> dict[str, object]:
     if total_picks <= 0:
         raise unusable("out_of_range", "picks must total a positive count")
     golden_cube = sum((sku_cubes[slot] for slot in ranked_slots[:golden_slots]), Decimal(0))
-    return {
-        "skus": skus,
-        "golden_zone_slots": golden_slots,
-        "golden_picks": ceil(golden_picks),
-        "golden_pick_share_pct": pct(golden_picks, total_picks),
-        "golden_cube_m3": v.quantize(golden_cube, "0.0001"),
-        "total_cube_m3": v.quantize(sum(sku_cubes, Decimal(0)), "0.0001"),
-        "best_velocity_density": v.quantize(
-            sku_picks[ranked_slots[0]] / sku_cubes[ranked_slots[0]]
-        ),
-        "verdict": "slotting_effective"
+    return verdict_payload(
+        "slotting_effective"
         if golden_picks / total_picks >= Decimal("0.7")
         else "slotting_diffuse",
-    }
+        skus=skus,
+        golden_zone_slots=golden_slots,
+        golden_picks=ceil(golden_picks),
+        golden_pick_share_pct=pct(golden_picks, total_picks),
+        golden_cube_m3=v.quantize(golden_cube, "0.0001"),
+        total_cube_m3=v.quantize(sum(sku_cubes, Decimal(0)), "0.0001"),
+        best_velocity_density=v.quantize(sku_picks[ranked_slots[0]] / sku_cubes[ranked_slots[0]]),
+    )
 
 
 @C("arrivals_minutes:t service_minutes:t doors:i")
@@ -142,12 +129,12 @@ def crossdock_door_schedule(values: Values) -> dict[str, object]:
     Average wait hides the worst truck; both are reported with the
     makespan that decides whether the shift clears.
     """
-    arrivals = decimal_list(values, "arrivals_minutes")
-    service_times = decimal_list(values, "service_minutes")
+    arrivals = values.decimal_list("arrivals_minutes")
+    service_times = values.decimal_list("service_minutes")
     trucks = paired_lengths(arrivals, service_times, "arrivals_minutes/service_minutes")
     if any(service <= 0 for service in service_times):
         raise unusable("out_of_range", "service_minutes entries must be positive")
-    doors = positive_int(values, "doors")
+    doors = values.positive_int("doors")
     door_free_at = [Decimal(0)] * doors
     waits: list[Decimal] = []
     for slot in range(trucks):
@@ -157,17 +144,17 @@ def crossdock_door_schedule(values: Values) -> dict[str, object]:
         door_free_at[earliest_door] = start + service_times[slot]
     makespan = max(door_free_at)
     average_wait = sum(waits, Decimal(0)) / trucks
-    return {
-        "trucks": trucks,
-        "doors": doors,
-        "average_wait_minutes": v.quantize(average_wait),
-        "max_wait_minutes": v.quantize(max(waits)),
-        "makespan_minutes": v.quantize(makespan),
-        "door_utilisation_pct": pct(sum(service_times, Decimal(0)), makespan * doors)
+    return verdict_payload(
+        "dock_congested" if max(waits) > 60 else "dock_flowing",
+        trucks=trucks,
+        doors=doors,
+        average_wait_minutes=v.quantize(average_wait),
+        max_wait_minutes=v.quantize(max(waits)),
+        makespan_minutes=v.quantize(makespan),
+        door_utilisation_pct=pct(sum(service_times, Decimal(0)), makespan * doors)
         if makespan
         else None,
-        "verdict": "dock_congested" if max(waits) > 60 else "dock_flowing",
-    }
+    )
 
 
 @C("carton_weights_kg:t pallet_limit_kg pallet_tare_kg=25")
@@ -179,9 +166,9 @@ def pallet_load_plan(values: Values) -> dict[str, object]:
     limit because the forklift and the airline both weigh it.
     Lightest and heaviest pallet loads show balance for stacking.
     """
-    carton_weights = decimal_list(values, "carton_weights_kg")
-    limit = positive(values, "pallet_limit_kg")
-    tare = d(values, "pallet_tare_kg")
+    carton_weights = values.decimal_list("carton_weights_kg")
+    limit = values.positive("pallet_limit_kg")
+    tare = values.decimal("pallet_tare_kg")
     usable_limit = limit - tare
     if usable_limit <= 0:
         raise unusable("out_of_range", "pallet_limit_kg must exceed pallet_tare_kg")
@@ -198,17 +185,17 @@ def pallet_load_plan(values: Values) -> dict[str, object]:
         if not placed:
             pallet_loads.append(weight)
     gross_weights = [pallet_load_value + tare for pallet_load_value in pallet_loads]
-    return {
-        "cartons": len(carton_weights),
-        "pallets": len(pallet_loads),
-        "total_carton_kg": v.quantize(sum(carton_weights, Decimal(0))),
-        "heaviest_pallet_kg": v.quantize(max(gross_weights)),
-        "lightest_pallet_kg": v.quantize(min(gross_weights)),
-        "average_pallet_kg": v.quantize(sum(gross_weights, Decimal(0)) / len(gross_weights)),
-        "verdict": "pallets_balanced"
+    return verdict_payload(
+        "pallets_balanced"
         if max(gross_weights) - min(gross_weights) <= limit / 4
         else "pallets_unbalanced",
-    }
+        cartons=len(carton_weights),
+        pallets=len(pallet_loads),
+        total_carton_kg=v.quantize(sum(carton_weights, Decimal(0))),
+        heaviest_pallet_kg=v.quantize(max(gross_weights)),
+        lightest_pallet_kg=v.quantize(min(gross_weights)),
+        average_pallet_kg=v.quantize(sum(gross_weights, Decimal(0)) / len(gross_weights)),
+    )
 
 
 @C("direct_distances_km:t loop_distance_km cost_cents_per_km:i stops:i")
@@ -220,25 +207,25 @@ def milk_run_savings(values: Values) -> dict[str, object]:
     per stop at a stated minute rate so a long chain of small
     pickups cannot look free.
     """
-    direct_distances = decimal_list(values, "direct_distances_km")
-    loop_distance = positive(values, "loop_distance_km")
-    cost_per_km = Decimal(positive_int(values, "cost_cents_per_km"))
-    stops = positive_int(values, "stops")
+    direct_distances = values.decimal_list("direct_distances_km")
+    loop_distance = values.positive("loop_distance_km")
+    cost_per_km = Decimal(values.positive_int("cost_cents_per_km"))
+    stops = values.positive_int("stops")
     if stops != len(direct_distances):
         raise unusable("length_mismatch", "stops must match direct_distances_km entries")
     direct_total_km = sum(direct_distances, Decimal(0)) * 2
     saved_km = direct_total_km - loop_distance
-    return {
-        "stops": stops,
-        "direct_total_km": v.quantize(direct_total_km),
-        "loop_distance_km": v.quantize(loop_distance),
-        "saved_km": v.quantize(saved_km),
-        "saved_pct": pct(saved_km, direct_total_km) if direct_total_km else None,
-        "direct_cost_cents": ceil(direct_total_km * cost_per_km),
-        "loop_cost_cents": ceil(loop_distance * cost_per_km),
-        "saving_cents": ceil(saved_km * cost_per_km),
-        "verdict": "milk_run_saves" if saved_km > 0 else "direct_trips_better",
-    }
+    return verdict_payload(
+        "milk_run_saves" if saved_km > 0 else "direct_trips_better",
+        stops=stops,
+        direct_total_km=v.quantize(direct_total_km),
+        loop_distance_km=v.quantize(loop_distance),
+        saved_km=v.quantize(saved_km),
+        saved_pct=pct(saved_km, direct_total_km) if direct_total_km else None,
+        direct_cost_cents=ceil(direct_total_km * cost_per_km),
+        loop_cost_cents=ceil(loop_distance * cost_per_km),
+        saving_cents=ceil(saved_km * cost_per_km),
+    )
 
 
 @C("readings_c:t threshold_c interval_minutes=60")
@@ -250,20 +237,20 @@ def cold_chain_excursion(values: Values) -> dict[str, object]:
     Readings at or below threshold contribute nothing, and the peak
     reading is reported beside the integral for the quality call.
     """
-    readings = decimal_list(values, "readings_c")
-    threshold = d(values, "threshold_c")
-    interval = positive(values, "interval_minutes")
+    readings = values.decimal_list("readings_c")
+    threshold = values.decimal("threshold_c")
+    interval = values.positive("interval_minutes")
     excesses = [max(reading - threshold, Decimal(0)) for reading in readings]
     degree_hours = sum(excesses, Decimal(0)) * interval / 60
     excursion_readings = sum(1 for excess in excesses if excess > 0)
-    return {
-        "readings": len(readings),
-        "excursion_readings": excursion_readings,
-        "excursion_hours": v.quantize(Decimal(excursion_readings) * interval / 60),
-        "peak_c": v.quantize(max(readings)),
-        "degree_hours": v.quantize(degree_hours, "0.0001"),
-        "verdict": "cold_chain_breached" if excursion_readings else "cold_chain_intact",
-    }
+    return verdict_payload(
+        "cold_chain_breached" if excursion_readings else "cold_chain_intact",
+        readings=len(readings),
+        excursion_readings=excursion_readings,
+        excursion_hours=v.quantize(Decimal(excursion_readings) * interval / 60),
+        peak_c=v.quantize(max(readings)),
+        degree_hours=v.quantize(degree_hours, "0.0001"),
+    )
 
 
 @C("pieces:i length_cm width_cm height_cm actual_kg_per_piece rate_cents_per_kg:i divisor=6000")
@@ -275,28 +262,28 @@ def air_freight_chargeable_weight(values: Values) -> dict[str, object]:
     chargeable weight is whichever basis is heavier. The basis is
     named because repacking only pays when volume is the basis.
     """
-    air_freight_pieces = positive_int(values, "pieces")
+    air_freight_pieces = values.positive_int("pieces")
     volume_cm3 = (
-        positive(values, "length_cm") * positive(values, "width_cm") * positive(values, "height_cm")
+        values.positive("length_cm") * values.positive("width_cm") * values.positive("height_cm")
     )
-    divisor = positive(values, "divisor")
+    divisor = values.positive("divisor")
     volumetric_per_piece = volume_cm3 / divisor
-    actual_per_piece = positive(values, "actual_kg_per_piece")
+    actual_per_piece = values.positive("actual_kg_per_piece")
     chargeable_per_piece = max(volumetric_per_piece, actual_per_piece)
     chargeable_total = chargeable_per_piece * air_freight_pieces
-    rate = Decimal(positive_int(values, "rate_cents_per_kg"))
-    return {
-        "pieces": air_freight_pieces,
-        "volumetric_kg_per_piece": v.quantize(volumetric_per_piece, "0.0001"),
-        "actual_kg_per_piece": v.quantize(actual_per_piece, "0.0001"),
-        "chargeable_kg_per_piece": v.quantize(chargeable_per_piece, "0.0001"),
-        "chargeable_total_kg": v.quantize(chargeable_total, "0.0001"),
-        "freight_charge_cents": ceil(chargeable_total * rate),
-        "basis": "volumetric" if volumetric_per_piece > actual_per_piece else "actual",
-        "verdict": "repack_worthwhile"
+    rate = Decimal(values.positive_int("rate_cents_per_kg"))
+    return verdict_payload(
+        "repack_worthwhile"
         if volumetric_per_piece > actual_per_piece * Decimal("1.25")
         else "packing_density_ok",
-    }
+        pieces=air_freight_pieces,
+        volumetric_kg_per_piece=v.quantize(volumetric_per_piece, "0.0001"),
+        actual_kg_per_piece=v.quantize(actual_per_piece, "0.0001"),
+        chargeable_kg_per_piece=v.quantize(chargeable_per_piece, "0.0001"),
+        chargeable_total_kg=v.quantize(chargeable_total, "0.0001"),
+        freight_charge_cents=ceil(chargeable_total * rate),
+        basis="volumetric" if volumetric_per_piece > actual_per_piece else "actual",
+    )
 
 
 LOGISTICS_MODEL_CALCS: tuple[Calc, ...] = C.calcs
