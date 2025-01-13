@@ -12,19 +12,9 @@ from decimal import Decimal
 from statistics import NormalDist
 
 from stitchledger import validate as v
-from stitchledger.engine import (
-    Calc,
-    Values,
-    bp_frac,
-    ceil,
-    d,
-    grouped,
-    i,
-    pct,
-    positive,
-    positive_int,
-)
+from stitchledger.engine import Calc, Values, ceil, grouped, pct
 from stitchledger.errors import unusable
+from stitchledger.render import verdict_payload
 
 C = grouped("planning")
 
@@ -35,11 +25,11 @@ C = grouped("planning")
 )
 def schedule_crashing_cost(values: Values) -> dict[str, object]:
     """Cost slope of crashing a schedule against late penalty avoided."""
-    normal_days = positive_int(values, "normal_duration_days")
-    crash_days = positive_int(values, "crash_duration_days")
-    normal_cost = i(values, "normal_cost_cents")
-    crash_cost = i(values, "crash_cost_cents")
-    penalty = i(values, "late_penalty_cents_per_day")
+    normal_days = values.positive_int("normal_duration_days")
+    crash_days = values.positive_int("crash_duration_days")
+    normal_cost = values.integer("normal_cost_cents")
+    crash_cost = values.integer("crash_cost_cents")
+    penalty = values.integer("late_penalty_cents_per_day")
     if crash_days >= normal_days:
         raise unusable("bad_duration", "crash_duration_days must be below normal_duration_days")
     days_saved = normal_days - crash_days
@@ -54,14 +44,14 @@ def schedule_crashing_cost(values: Values) -> dict[str, object]:
         schedule_crashing_verdict = "do_not_crash"
     else:
         schedule_crashing_verdict = "break_even"
-    return {
-        "days_saved": days_saved,
-        "crashing_premium_cents": premium,
-        "cost_slope_cents_per_day": v.quantize(Decimal(premium) / days_saved, "1"),
-        "penalty_avoided_cents": benefit,
-        "net_benefit_cents": net,
-        "verdict": schedule_crashing_verdict,
-    }
+    return verdict_payload(
+        schedule_crashing_verdict,
+        days_saved=days_saved,
+        crashing_premium_cents=premium,
+        cost_slope_cents_per_day=v.quantize(Decimal(premium) / days_saved, "1"),
+        penalty_avoided_cents=benefit,
+        net_benefit_cents=net,
+    )
 
 
 @C("total_buffer_days buffer_consumed_days chain_complete_bp:bp")
@@ -72,9 +62,9 @@ def buffer_consumption(values: Values) -> dict[str, object]:
     chart signal: the ratio projects total buffer required if the
     current burn rate continues to completion.
     """
-    buffer_consumption_total = positive(values, "total_buffer_days")
-    consumed = d(values, "buffer_consumed_days")
-    complete = bp_frac(values, "chain_complete_bp")
+    buffer_consumption_total = values.positive("total_buffer_days")
+    consumed = values.decimal("buffer_consumed_days")
+    complete = values.bp_frac("chain_complete_bp")
     if consumed > buffer_consumption_total:
         raise unusable("buffer_exhausted", "buffer_consumed_days exceeds total buffer")
     consumption_pct = pct(consumed, buffer_consumption_total)
@@ -89,15 +79,15 @@ def buffer_consumption(values: Values) -> dict[str, object]:
         buffer_consumption_verdict = "buffer_watch"
     else:
         buffer_consumption_verdict = "buffer_healthy"
-    return {
-        "buffer_consumption_pct": consumption_pct,
-        "chain_completion_pct": v.quantize(completion_pct),
-        "consumption_ratio": v.quantize(ratio, "0.0001"),
-        "remaining_buffer_days": v.quantize(buffer_consumption_total - consumed),
-        "projected_buffer_needed_days": v.quantize(projected),
-        "projected_overrun_days": v.quantize(max(projected - buffer_consumption_total, Decimal(0))),
-        "verdict": buffer_consumption_verdict,
-    }
+    return verdict_payload(
+        buffer_consumption_verdict,
+        buffer_consumption_pct=consumption_pct,
+        chain_completion_pct=v.quantize(completion_pct),
+        consumption_ratio=v.quantize(ratio, "0.0001"),
+        remaining_buffer_days=v.quantize(buffer_consumption_total - consumed),
+        projected_buffer_needed_days=v.quantize(projected),
+        projected_overrun_days=v.quantize(max(projected - buffer_consumption_total, Decimal(0))),
+    )
 
 
 @C("days_to_ship:i open_tasks:i overdue_tasks:i blocked_tasks:i packed_bp:bp")
@@ -109,11 +99,11 @@ def milestone_risk_score(values: Values) -> dict[str, object]:
     twenty, and ten for open tasks inside the final week. Components
     are stated so the score can be argued with.
     """
-    days_to_ship = i(values, "days_to_ship")
-    open_tasks = i(values, "open_tasks")
-    overdue = i(values, "overdue_tasks")
-    blocked = i(values, "blocked_tasks")
-    packed = bp_frac(values, "packed_bp")
+    days_to_ship = values.integer("days_to_ship")
+    open_tasks = values.integer("open_tasks")
+    overdue = values.integer("overdue_tasks")
+    blocked = values.integer("blocked_tasks")
+    packed = values.bp_frac("packed_bp")
     if overdue > open_tasks or blocked > open_tasks:
         raise unusable("bad_task_counts", "overdue and blocked tasks cannot exceed open tasks")
     components = {
@@ -131,14 +121,14 @@ def milestone_risk_score(values: Values) -> dict[str, object]:
         band = "at_risk"
     else:
         band = "critical"
-    return {
-        "components": {
+    return verdict_payload(
+        band,
+        components={
             key: str(milestone_risk_value) for key, milestone_risk_value in components.items()
         },
-        "score": str(v.quantize(milestone_risk_score)),
-        "band": band,
-        "verdict": band,
-    }
+        score=str(v.quantize(milestone_risk_score)),
+        band=band,
+    )
 
 
 @C(
@@ -151,11 +141,11 @@ def amendment_impact_cost(values: Values) -> dict[str, object]:
     Cutting quantity below pieces already produced strands those
     pieces at the stated cost; the value delta alone hides that.
     """
-    old = positive_int(values, "old_quantity")
-    new = positive_int(values, "new_quantity")
-    price = i(values, "unit_price_cents")
-    produced = i(values, "produced_pieces")
-    stranded_rate = i(values, "stranded_cost_cents_per_piece")
+    old = values.positive_int("old_quantity")
+    new = values.positive_int("new_quantity")
+    price = values.integer("unit_price_cents")
+    produced = values.integer("produced_pieces")
+    stranded_rate = values.integer("stranded_cost_cents_per_piece")
     delta_pieces = new - old
     value_delta = delta_pieces * price
     stranded = max(produced - new, 0)
@@ -168,22 +158,22 @@ def amendment_impact_cost(values: Values) -> dict[str, object]:
         amendment_impact_verdict = "quantity_reduction_absorbed"
     else:
         amendment_impact_verdict = "no_change"
-    return {
-        "delta_pieces": delta_pieces,
-        "value_delta_cents": value_delta,
-        "stranded_pieces": stranded,
-        "stranded_cost_cents": stranded_cost,
-        "net_impact_cents": value_delta - stranded_cost,
-        "verdict": amendment_impact_verdict,
-    }
+    return verdict_payload(
+        amendment_impact_verdict,
+        delta_pieces=delta_pieces,
+        value_delta_cents=value_delta,
+        stranded_pieces=stranded,
+        stranded_cost_cents=stranded_cost,
+        net_impact_cents=value_delta - stranded_cost,
+    )
 
 
 @C("days_to_cutoff:i remaining_pieces:i daily_packing_pieces:i")
 def booking_cutoff_risk(values: Values) -> dict[str, object]:
     """Packing days still needed against days left to booking cutoff."""
-    days_left = i(values, "days_to_cutoff")
-    remaining = i(values, "remaining_pieces")
-    daily = positive_int(values, "daily_packing_pieces")
+    days_left = values.integer("days_to_cutoff")
+    remaining = values.integer("remaining_pieces")
+    daily = values.positive_int("daily_packing_pieces")
     days_needed = ceil(Decimal(remaining) / daily) if remaining else 0
     slack = days_left - days_needed
     required_daily = ceil(Decimal(remaining) / days_left) if remaining and days_left else remaining
@@ -197,12 +187,12 @@ def booking_cutoff_risk(values: Values) -> dict[str, object]:
         booking_cutoff_verdict = "tight"
     else:
         booking_cutoff_verdict = "comfortable"
-    return {
-        "days_needed": days_needed,
-        "slack_days": slack,
-        "required_daily_packing_pieces": required_daily,
-        "verdict": booking_cutoff_verdict,
-    }
+    return verdict_payload(
+        booking_cutoff_verdict,
+        days_needed=days_needed,
+        slack_days=slack,
+        required_daily_packing_pieces=required_daily,
+    )
 
 
 @C("mean_lead_days sigma_lead_days service_bp:bp=9500")
@@ -213,9 +203,9 @@ def lead_time_variability(values: Values) -> dict[str, object]:
     times lead-time sigma; variability is judged by sigma over mean,
     so a long stable lead time is not confused with a risky one.
     """
-    mean = positive(values, "mean_lead_days")
-    sigma = d(values, "sigma_lead_days")
-    service = bp_frac(values, "service_bp")
+    mean = values.positive("mean_lead_days")
+    sigma = values.decimal("sigma_lead_days")
+    service = values.bp_frac("service_bp")
     if service <= Decimal("0.5") or service >= 1:
         raise unusable("bad_service_level", "service_bp must be between 5000 and 10000")
     z = Decimal(str(NormalDist().inv_cdf(float(service))))
@@ -227,14 +217,14 @@ def lead_time_variability(values: Values) -> dict[str, object]:
         lead_time_verdict = "moderate_variability"
     else:
         lead_time_verdict = "stable_lead_time"
-    return {
-        "service_level_pct": v.quantize(service * 100),
-        "z_value": v.quantize(z, "0.0001"),
-        "safety_lead_days": v.quantize(safety),
-        "planned_lead_days": v.quantize(mean + safety),
-        "variability_ratio": v.quantize(variability, "0.0001"),
-        "verdict": lead_time_verdict,
-    }
+    return verdict_payload(
+        lead_time_verdict,
+        service_level_pct=v.quantize(service * 100),
+        z_value=v.quantize(z, "0.0001"),
+        safety_lead_days=v.quantize(safety),
+        planned_lead_days=v.quantize(mean + safety),
+        variability_ratio=v.quantize(variability, "0.0001"),
+    )
 
 
 SCHEDULE_RISK_CALCS: tuple[Calc, ...] = C.calcs
