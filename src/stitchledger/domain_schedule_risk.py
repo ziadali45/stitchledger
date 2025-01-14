@@ -15,7 +15,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.domain_booking_risk import booking_cutoff_board
-from stitchledger.render import Payload, dated_payload
+from stitchledger.render import Payload, dated_payload, verdict_payload
 from stitchledger.store import Session, row_int
 
 
@@ -122,17 +122,17 @@ def tna_slippage_board(session: Session, *, as_of: date) -> Payload:
         tna_slippage_verdict = "tna_on_track"
     else:
         tna_slippage_verdict = "no_tasks"
-    return {
-        "as_of": day,
-        "owners": len(tna_slippage_entries),
-        "tasks": sum(int(str(row["tasks"])) for row in tna_slippage_entries),
-        "blocked": blocked,
-        "overdue": overdue,
-        "due_7d": due_soon,
-        "rows": tna_slippage_entries,
-        "at_risk": at_risk,
-        "verdict": tna_slippage_verdict,
-    }
+    return verdict_payload(
+        tna_slippage_verdict,
+        as_of=day,
+        owners=len(tna_slippage_entries),
+        tasks=sum(int(str(row["tasks"])) for row in tna_slippage_entries),
+        blocked=blocked,
+        overdue=overdue,
+        due_7d=due_soon,
+        rows=tna_slippage_entries,
+        at_risk=at_risk,
+    )
 
 
 def amendment_queue_board(session: Session, *, as_of: date, stale_days: int = 7) -> Payload:

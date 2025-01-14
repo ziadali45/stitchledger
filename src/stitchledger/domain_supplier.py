@@ -13,7 +13,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.errors import refused
-from stitchledger.render import Payload
+from stitchledger.render import Payload, verdict_payload
 from stitchledger.store import Session, row_int
 
 
@@ -94,9 +94,9 @@ def supplier_board(session: Session) -> Payload:
     """Every supplier ranked by roll rejection rate, worst first."""
     supplier_board_rows = _supplier_rows(session)
     risks = [row["supplier"] for row in supplier_board_rows if row["verdict"] == "quality_risk"]
-    return {
-        "suppliers": len(supplier_board_rows),
-        "quality_risk_suppliers": risks,
-        "rows": supplier_board_rows,
-        "verdict": "risk_present" if risks else "no_quality_risk",
-    }
+    return verdict_payload(
+        "risk_present" if risks else "no_quality_risk",
+        suppliers=len(supplier_board_rows),
+        quality_risk_suppliers=risks,
+        rows=supplier_board_rows,
+    )
