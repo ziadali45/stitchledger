@@ -14,7 +14,7 @@ from datetime import date
 from stitchledger import validate as v
 from stitchledger.errors import refused
 from stitchledger.records import get_record
-from stitchledger.render import Payload
+from stitchledger.render import Payload, verdict_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
@@ -148,11 +148,11 @@ def subcontract_board(session: Session, *, as_of: str) -> Payload:
                 "status": row["status"],
             }
         )
-    return {
-        "as_of": as_of_date.isoformat(),
-        "open_orders": board,
-        "overdue": overdue,
-        "total_outstanding": sum(int(str(row["outstanding_qty"])) for row in board),
-        "total_payable_cents": sum(int(str(row["payable_cents"])) for row in board),
-        "verdict": "overdue" if overdue else "on_track" if board else "none_open",
-    }
+    return verdict_payload(
+        "overdue" if overdue else "on_track" if board else "none_open",
+        as_of=as_of_date.isoformat(),
+        open_orders=board,
+        overdue=overdue,
+        total_outstanding=sum(int(str(row["outstanding_qty"])) for row in board),
+        total_payable_cents=sum(int(str(row["payable_cents"])) for row in board),
+    )

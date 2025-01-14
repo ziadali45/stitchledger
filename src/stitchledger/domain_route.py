@@ -15,7 +15,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.records import get_record
-from stitchledger.render import Payload
+from stitchledger.render import Payload, verdict_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
@@ -101,17 +101,17 @@ def finishing_route(session: Session, po_id: int) -> Payload:
         finishing_route_verdict = "in_progress"
     else:
         finishing_route_verdict = "not_started"
-    return {
-        "purchase_order": finishing_route_order["code"],
-        "style": style["code"] if style else "",
-        "category": category,
-        "route": list(route),
-        "quantity": finishing_route_quantity,
-        "steps": steps,
-        "violations": violations,
-        "off_route_processes": off_route,
-        "verdict": finishing_route_verdict,
-    }
+    return verdict_payload(
+        finishing_route_verdict,
+        purchase_order=finishing_route_order["code"],
+        style=style["code"] if style else "",
+        category=category,
+        route=list(route),
+        quantity=finishing_route_quantity,
+        steps=steps,
+        violations=violations,
+        off_route_processes=off_route,
+    )
 
 
 def finishing_rework(session: Session, po_id: int) -> Payload:
@@ -142,16 +142,12 @@ def finishing_rework(session: Session, po_id: int) -> Payload:
     finishing_rework_rate = (
         Decimal(total_rework * 100) / Decimal(total_work) if total_work else Decimal(0)
     )
-    return {
-        "purchase_order": finishing_rework_order["code"],
-        "work_pieces": total_work,
-        "rework_pieces": total_rework,
-        "rework_rate_pct": v.percent_text(total_rework, total_work),
-        "defects": total_defects,
-        "by_process": finishing_rework_rows,
-        "verdict": "high_rework"
-        if finishing_rework_rate > 5
-        else "normal"
-        if total_work
-        else "no_finishing",
-    }
+    return verdict_payload(
+        "high_rework" if finishing_rework_rate > 5 else "normal" if total_work else "no_finishing",
+        purchase_order=finishing_rework_order["code"],
+        work_pieces=total_work,
+        rework_pieces=total_rework,
+        rework_rate_pct=v.percent_text(total_rework, total_work),
+        defects=total_defects,
+        by_process=finishing_rework_rows,
+    )
