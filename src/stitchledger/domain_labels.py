@@ -16,7 +16,7 @@ import math
 from stitchledger import validate as v
 from stitchledger.errors import refused, unusable
 from stitchledger.records import create_record, get_record
-from stitchledger.render import Payload
+from stitchledger.render import Payload, verdict_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
@@ -38,16 +38,16 @@ def validate_upc(upc: str) -> Payload:
     """Check a 12-digit UPC-A, naming the expected check digit."""
     text = v.require_text(upc, "upc", max_len=20)
     if len(text) != 12 or not text.isdigit():
-        return {"upc": text, "valid": False, "reason": "not 12 digits", "verdict": "invalid"}
+        return verdict_payload("invalid", upc=text, valid=False, reason="not 12 digits")
     expected = gs1_check_digit(text[:11])
     valid = expected == int(text[11])
-    return {
-        "upc": text,
-        "valid": valid,
-        "expected_check_digit": expected,
-        "reason": "" if valid else f"check digit should be {expected}",
-        "verdict": "valid" if valid else "invalid",
-    }
+    return verdict_payload(
+        "valid" if valid else "invalid",
+        upc=text,
+        valid=valid,
+        expected_check_digit=expected,
+        reason="" if valid else f"check digit should be {expected}",
+    )
 
 
 def register_upc(session: Session, raw: dict[str, object], *, actor: str) -> Payload:
@@ -178,14 +178,14 @@ def label_payload(session: Session, batch_id: int, *, serial: int) -> Payload:
             start_serial=start,
             end_serial=end,
         )
-    return {
-        "batch_code": batch["code"],
-        "kind": batch["kind"],
-        "serial": serial,
-        "payload": payload_text(str(batch["prefix"]), serial),
-        "status": batch["status"],
-        "verdict": "in_range",
-    }
+    return verdict_payload(
+        "in_range",
+        batch_code=batch["code"],
+        kind=batch["kind"],
+        serial=serial,
+        payload=payload_text(str(batch["prefix"]), serial),
+        status=batch["status"],
+    )
 
 
 def serial_audit(session: Session, *, prefix: str) -> Payload:
@@ -217,13 +217,13 @@ def serial_audit(session: Session, *, prefix: str) -> Payload:
                 gaps.append({"from_serial": live_end + 1, "to_serial": start - 1})
             live_end = max(live_end, end)
             live_total += row_int(row, "label_count")
-    return {
-        "prefix": wanted,
-        "ranges": ranges,
-        "gaps": gaps,
-        "live_labels": live_total,
-        "verdict": "gaps" if gaps else "contiguous",
-    }
+    return verdict_payload(
+        "gaps" if gaps else "contiguous",
+        prefix=wanted,
+        ranges=ranges,
+        gaps=gaps,
+        live_labels=live_total,
+    )
 
 
 def label_plan(session: Session, po_id: int, *, pieces_per_carton: int) -> Payload:
@@ -254,14 +254,14 @@ def label_plan(session: Session, po_id: int, *, pieces_per_carton: int) -> Paylo
         for kind, label_plan_count in needed.items()
     ]
     short = [row["kind"] for row in kinds if row_int(row, "shortfall") > 0]
-    return {
-        "po_code": label_plan_order["code"],
-        "quantity": label_plan_quantity,
-        "cartons": label_plan_cartons,
-        "kinds": kinds,
-        "short_kinds": short,
-        "verdict": "short" if short else "covered",
-    }
+    return verdict_payload(
+        "short" if short else "covered",
+        po_code=label_plan_order["code"],
+        quantity=label_plan_quantity,
+        cartons=label_plan_cartons,
+        kinds=kinds,
+        short_kinds=short,
+    )
 
 
 def validate_upc_command(session: Session, *, upc: str) -> Payload:
