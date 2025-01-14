@@ -14,7 +14,7 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.errors import refused, unusable
 from stitchledger.records import create_record, get_record
-from stitchledger.render import Payload
+from stitchledger.render import Payload, verdict_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int
 
@@ -73,14 +73,14 @@ def grade_chart(session: Session, style_id: int, *, base_size: str) -> Payload:
                     "within_tolerance": within,
                 }
             )
-    return {
-        "style": style["code"],
-        "base_size": base_size,
-        "measurements": len(by_measurement),
-        "rows": chart,
-        "drifted": drifted,
-        "verdict": "drift" if drifted else "consistent",
-    }
+    return verdict_payload(
+        "drift" if drifted else "consistent",
+        style=style["code"],
+        base_size=base_size,
+        measurements=len(by_measurement),
+        rows=chart,
+        drifted=drifted,
+    )
 
 
 def allocate_ratio(total: int, ratios: list[int]) -> list[int]:

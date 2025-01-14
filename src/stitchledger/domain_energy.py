@@ -16,7 +16,7 @@ from stitchledger import validate as v
 from stitchledger.domain_incentives import validate_period
 from stitchledger.errors import refused
 from stitchledger.records import create_record, get_record
-from stitchledger.render import Payload
+from stitchledger.render import Payload, verdict_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, require_row, row_int
 
@@ -121,16 +121,16 @@ def energy_board(session: Session, *, period: str) -> Payload:
     produced_row = require_row(produced_row, "aggregate")
     produced = row_int(produced_row, "produced")
     total_cost = sum(int(str(row["cost_cents"])) for row in utilities)
-    return {
-        "period": period,
-        "utilities": utilities,
-        "total_cost_cents": total_cost,
-        "produced_pieces": produced,
-        "cost_per_piece_cents": (
-            v.quantize(Decimal(total_cost) / produced, "0.01") if produced else None
-        ),
-        "verdict": "recorded" if utilities else "empty",
-    }
+    return verdict_payload(
+        "recorded" if utilities else "empty",
+        period=period,
+        utilities=utilities,
+        total_cost_cents=total_cost,
+        produced_pieces=produced,
+        cost_per_piece_cents=v.quantize(Decimal(total_cost) / produced, "0.01")
+        if produced
+        else None,
+    )
 
 
 def meter_history(session: Session, meter_id: int) -> Payload:
@@ -144,13 +144,13 @@ def meter_history(session: Session, meter_id: int) -> Payload:
     readings = [dict(row) for row in meter_history_rows]
     recorded = [row for row in readings if row["status"] == "recorded"]
     consumption = sum((Decimal(str(row["consumption"])) for row in recorded), Decimal(0))
-    return {
-        "meter_code": meter["code"],
-        "kind": meter["kind"],
-        "unit": meter["unit"],
-        "rate_cents_per_unit": meter["rate_cents_per_unit"],
-        "readings": readings,
-        "total_consumption": v.quantize(consumption, "0.01"),
-        "total_cost_cents": sum(int(str(row["cost_cents"])) for row in recorded),
-        "verdict": "recorded" if readings else "no_readings",
-    }
+    return verdict_payload(
+        "recorded" if readings else "no_readings",
+        meter_code=meter["code"],
+        kind=meter["kind"],
+        unit=meter["unit"],
+        rate_cents_per_unit=meter["rate_cents_per_unit"],
+        readings=readings,
+        total_consumption=v.quantize(consumption, "0.01"),
+        total_cost_cents=sum(int(str(row["cost_cents"])) for row in recorded),
+    )
