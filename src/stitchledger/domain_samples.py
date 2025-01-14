@@ -17,7 +17,7 @@ from datetime import date
 from stitchledger import validate as v
 from stitchledger.errors import refused
 from stitchledger.records import create_record, get_record
-from stitchledger.render import Payload, dated_payload
+from stitchledger.render import Payload, dated_payload, verdict_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
@@ -205,14 +205,14 @@ def approval_gate(session: Session, style_id: int, *, as_of: date) -> Payload:
         )
     pp_approved = _approved(session, style_id, "pp")
     pending = [stage["kind"] for stage in stages if stage["status"] != "approved"]
-    return {
-        "style_code": style["code"],
-        "as_of": as_of.isoformat(),
-        "stages": stages,
-        "pending_stages": pending,
-        "cutting_allowed": pp_approved,
-        "verdict": "approved" if pp_approved else "blocked",
-    }
+    return verdict_payload(
+        "approved" if pp_approved else "blocked",
+        style_code=style["code"],
+        as_of=as_of.isoformat(),
+        stages=stages,
+        pending_stages=pending,
+        cutting_allowed=pp_approved,
+    )
 
 
 def sample_ageing(session: Session, *, as_of: date) -> Payload:

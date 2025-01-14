@@ -13,7 +13,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.errors import unusable
-from stitchledger.render import Payload, dated_payload
+from stitchledger.render import Payload, dated_payload, verdict_payload
 from stitchledger.store import Session, row_int, row_text
 
 
@@ -89,14 +89,14 @@ def order_risk_scoreboard(session: Session, *, as_of: date) -> Payload:
         )
     critical = sum(1 for order_risk_entry in risk_entries if order_risk_entry["band"] == "critical")
     watch = sum(1 for order_risk_entry in risk_entries if order_risk_entry["band"] == "watch")
-    return {
-        "as_of": day,
-        "open_orders": len(risk_entries),
-        "critical": critical,
-        "watch": watch,
-        "rows": risk_entries,
-        "verdict": "critical_present" if critical else "watch_present" if watch else "steady_book",
-    }
+    return verdict_payload(
+        "critical_present" if critical else "watch_present" if watch else "steady_book",
+        as_of=day,
+        open_orders=len(risk_entries),
+        critical=critical,
+        watch=watch,
+        rows=risk_entries,
+    )
 
 
 def fabric_cover_horizon(session: Session, *, as_of: date) -> Payload:

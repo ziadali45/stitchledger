@@ -18,7 +18,7 @@ from stitchledger import validate as v
 from stitchledger.domain_quality import shipment_release_check
 from stitchledger.errors import refused
 from stitchledger.records import create_record, get_record, transition_record
-from stitchledger.render import Payload, dated_payload
+from stitchledger.render import Payload, dated_payload, verdict_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
@@ -221,15 +221,15 @@ def quote_comparison(session: Session, po_id: int, *, cbm: str, as_of: date) -> 
             }
         )
     meeting = [q for q in quotes if q["meets_ship_date"]]
-    return {
-        "po_code": quote_comparison_order["code"],
-        "ship_date": quote_comparison_order["ship_date"],
-        "cbm": str(volume),
-        "quotes": quotes,
-        "cheapest": quotes[0]["code"] if quotes else None,
-        "cheapest_meeting_ship_date": meeting[0]["code"] if meeting else None,
-        "verdict": "quoted" if meeting else "no_quote",
-    }
+    return verdict_payload(
+        "quoted" if meeting else "no_quote",
+        po_code=quote_comparison_order["code"],
+        ship_date=quote_comparison_order["ship_date"],
+        cbm=str(volume),
+        quotes=quotes,
+        cheapest=quotes[0]["code"] if quotes else None,
+        cheapest_meeting_ship_date=meeting[0]["code"] if meeting else None,
+    )
 
 
 def consolidation_plan(session: Session, *, as_of: date) -> Payload:
