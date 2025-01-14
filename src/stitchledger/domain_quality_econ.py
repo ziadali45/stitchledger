@@ -16,7 +16,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.records import get_record
-from stitchledger.render import Payload
+from stitchledger.render import Payload, verdict_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, require_row, row_int
 
@@ -110,13 +110,13 @@ def defect_cost(session: Session, *, cost_cents_per_defect: int) -> Payload:
     defect_cost_total = sum(row_int(entry, "cost_cents") for entry in ranked)
     for entry in ranked:
         entry["share_pct"] = v.percent_text(row_int(entry, "cost_cents"), defect_cost_total)
-    return {
-        "rows": ranked,
-        "total_cents": defect_cost_total,
-        "total_usd": v.format_money(defect_cost_total),
-        "top_category": ranked[0]["category"] if ranked else None,
-        "verdict": "costed" if ranked else "no_defects",
-    }
+    return verdict_payload(
+        "costed" if ranked else "no_defects",
+        rows=ranked,
+        total_cents=defect_cost_total,
+        total_usd=v.format_money(defect_cost_total),
+        top_category=ranked[0]["category"] if ranked else None,
+    )
 
 
 def audit_readiness(session: Session, po_id: int) -> Payload:
@@ -165,18 +165,18 @@ def audit_readiness(session: Session, po_id: int) -> Payload:
         else 0,
     }
     audit_readiness_score = sum(components.values())
-    return {
-        "po_code": audit_readiness_order["code"],
-        "score": audit_readiness_score,
-        "components": components,
-        "final_result": row["final_result"] or "none",
-        "inline_lots": inline_lots,
-        "inline_accepted": row_int(row, "inline_accepted"),
-        "critical_open": row_int(row, "critical_open"),
-        "rework_open_pieces": rework_open,
-        "verdict": "ready"
+    return verdict_payload(
+        "ready"
         if audit_readiness_score >= 85
         else "at_risk"
         if audit_readiness_score >= 55
         else "not_ready",
-    }
+        po_code=audit_readiness_order["code"],
+        score=audit_readiness_score,
+        components=components,
+        final_result=row["final_result"] or "none",
+        inline_lots=inline_lots,
+        inline_accepted=row_int(row, "inline_accepted"),
+        critical_open=row_int(row, "critical_open"),
+        rework_open_pieces=rework_open,
+    )

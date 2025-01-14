@@ -15,7 +15,7 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.errors import refused
 from stitchledger.records import get_record
-from stitchledger.render import Payload
+from stitchledger.render import Payload, verdict_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, require_row, row_int
 
@@ -135,15 +135,15 @@ def machine_board(session: Session, *, as_of: str) -> Payload:
         (as_of_date.isoformat(),),
     )
     open_jobs = require_row(open_jobs, "aggregate")
-    return {
-        "as_of": as_of_date.isoformat(),
-        "preventive_interval_days": PREVENTIVE_INTERVAL_DAYS,
-        "machines": board,
-        "preventive_due": due,
-        "open_jobs": row_int(open_jobs, "open_jobs"),
-        "overdue_jobs": int(str(open_jobs["overdue"] or 0)),
-        "verdict": "maintenance_due" if due else "covered",
-    }
+    return verdict_payload(
+        "maintenance_due" if due else "covered",
+        as_of=as_of_date.isoformat(),
+        preventive_interval_days=PREVENTIVE_INTERVAL_DAYS,
+        machines=board,
+        preventive_due=due,
+        open_jobs=row_int(open_jobs, "open_jobs"),
+        overdue_jobs=int(str(open_jobs["overdue"] or 0)),
+    )
 
 
 def machine_history(session: Session, machine_id: int) -> Payload:
@@ -157,14 +157,14 @@ def machine_history(session: Session, machine_id: int) -> Payload:
     )
     jobs = [dict(row) for row in machine_history_rows]
     done = [job for job in jobs if job["status"] == "done"]
-    return {
-        "machine_code": machine["code"],
-        "kind": machine["kind"],
-        "installed_date": machine["installed_date"],
-        "jobs": jobs,
-        "jobs_done": len(done),
-        "breakdowns": sum(1 for job in done if job["kind"] == "breakdown"),
-        "downtime_minutes": sum(int(str(job["downtime_minutes"])) for job in done),
-        "maintenance_cost_cents": sum(int(str(job["cost_cents"])) for job in done),
-        "verdict": "recorded" if jobs else "no_history",
-    }
+    return verdict_payload(
+        "recorded" if jobs else "no_history",
+        machine_code=machine["code"],
+        kind=machine["kind"],
+        installed_date=machine["installed_date"],
+        jobs=jobs,
+        jobs_done=len(done),
+        breakdowns=sum(1 for job in done if job["kind"] == "breakdown"),
+        downtime_minutes=sum(int(str(job["downtime_minutes"])) for job in done),
+        maintenance_cost_cents=sum(int(str(job["cost_cents"])) for job in done),
+    )
