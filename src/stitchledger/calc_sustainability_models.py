@@ -12,7 +12,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, Values, d, grouped, pct
+from stitchledger.engine import Calc, Values, grouped, pct
 from stitchledger.errors import unusable
 from stitchledger.render import verdict_payload
 
@@ -34,7 +34,9 @@ def garment_carbon_footprint(values: Values) -> dict[str, object]:
     fixed overhead allocation is hidden inside the per-piece terms.
     """
     piece_count = values.positive_int("pieces")
-    fabric_term = values.positive("fabric_kg_per_piece") * d(values, "fabric_factor_kg_co2e_per_kg")
+    fabric_term = values.positive("fabric_kg_per_piece") * values.decimal(
+        "fabric_factor_kg_co2e_per_kg"
+    )
     energy_term = values.decimal("energy_kwh_per_piece") * values.decimal(
         "grid_factor_kg_co2e_per_kwh"
     )

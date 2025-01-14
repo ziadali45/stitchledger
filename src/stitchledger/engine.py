@@ -154,22 +154,6 @@ def grouped(group: str) -> CalcGroup:
     return CalcGroup(group)
 
 
-def d(values: Values, name: str) -> Decimal:
-    return values.decimal(name)
-
-
-def i(values: Values, name: str) -> int:
-    return values.integer(name)
-
-
-def positive(values: Values, name: str) -> Decimal:
-    return values.positive(name)
-
-
-def positive_int(values: Values, name: str) -> int:
-    return values.positive_int(name)
-
-
 def pct(part: Decimal, whole: Decimal) -> Decimal:
     if whole == 0:
         raise unusable("division_by_zero", "denominator must not be zero")
@@ -180,18 +164,6 @@ def ratio(part: Decimal, whole: Decimal, places: str = "0.0001") -> Decimal:
     if whole == 0:
         raise unusable("division_by_zero", "denominator must not be zero")
     return v.quantize(part / whole, places)
-
-
-def bp_frac(values: Values, name: str) -> Decimal:
-    return values.bp_frac(name)
-
-
-def decimal_list(values: Values, name: str) -> list[Decimal]:
-    return values.decimal_list(name)
-
-
-def int_list(values: Values, name: str) -> list[int]:
-    return values.int_list(name)
 
 
 def paired_lengths(
