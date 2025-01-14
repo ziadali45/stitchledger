@@ -16,7 +16,7 @@ from stitchledger import validate as v
 from stitchledger.domain_grading import parse_ratio_spec
 from stitchledger.errors import refused
 from stitchledger.records import create_record, get_record, resolve_ref
-from stitchledger.render import Payload
+from stitchledger.render import Payload, verdict_payload
 from stitchledger.specs import entity
 from stitchledger.specs_more import PROCESSES
 from stitchledger.store import Session, row_int
@@ -61,12 +61,12 @@ def finishing_progress(session: Session, po_id: int) -> Payload:
             }
         )
     pack = next(row for row in result if row["process"] == "pack")
-    return {
-        "po": finishing_progress_order["code"],
-        "ordered": ordered,
-        "rows": result,
-        "verdict": "complete" if pack["verdict"] == "complete" else "in_progress",
-    }
+    return verdict_payload(
+        "complete" if pack["verdict"] == "complete" else "in_progress",
+        po=finishing_progress_order["code"],
+        ordered=ordered,
+        rows=result,
+    )
 
 
 def carton_ratio_plan(
@@ -118,15 +118,15 @@ def carton_ratio_plan(
             }
         )
     unknown = sorted(set(ratios) - {str(row["size"]) for row in matrix})
-    return {
-        "po": carton_ratio_order["code"],
-        "ordered": ordered_total,
-        "pieces_per_carton": per_carton,
-        "total_cartons": total_cartons,
-        "unknown_ratio_sizes": unknown,
-        "rows": carton_ratio_rows,
-        "verdict": "ratio_mismatch" if unknown else "planned",
-    }
+    return verdict_payload(
+        "ratio_mismatch" if unknown else "planned",
+        po=carton_ratio_order["code"],
+        ordered=ordered_total,
+        pieces_per_carton=per_carton,
+        total_cartons=total_cartons,
+        unknown_ratio_sizes=unknown,
+        rows=carton_ratio_rows,
+    )
 
 
 def shipment_cartons(session: Session, shipment_id: int) -> Payload:
@@ -140,15 +140,15 @@ def shipment_cartons(session: Session, shipment_id: int) -> Payload:
     )
     linked = sum(row_int(row, "quantity") for row in shipment_cartons_rows)
     declared = row_int(shipment, "quantity")
-    return {
-        "shipment": shipment["code"],
-        "declared_quantity": declared,
-        "linked_pieces": linked,
-        "unlinked_pieces": declared - linked,
-        "cartons": len(shipment_cartons_rows),
-        "rows": shipment_cartons_rows,
-        "verdict": "complete" if linked == declared else "partial" if linked else "empty",
-    }
+    return verdict_payload(
+        "complete" if linked == declared else "partial" if linked else "empty",
+        shipment=shipment["code"],
+        declared_quantity=declared,
+        linked_pieces=linked,
+        unlinked_pieces=declared - linked,
+        cartons=len(shipment_cartons_rows),
+        rows=shipment_cartons_rows,
+    )
 
 
 def link_shipment_cartons(
