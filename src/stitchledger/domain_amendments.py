@@ -15,7 +15,7 @@ from datetime import date
 from stitchledger import validate as v
 from stitchledger.errors import refused
 from stitchledger.records import create_record, get_record, transition_record, update_record
-from stitchledger.render import Payload
+from stitchledger.render import Payload, verdict_payload
 from stitchledger.specs import entity
 from stitchledger.store import Row, Session, require_row, row_int
 
@@ -214,13 +214,13 @@ def amendment_impact(session: Session, po_id: int) -> Payload:
             detail = {"ship_shift_days": (moved - ship).days}
         total_delta += delta
         impact.append({"code": row["code"], "kind": kind, "status": row["status"], **detail})
-    return {
-        "po_code": order["code"],
-        "quantity": amendment_impact_quantity,
-        "unit_price_cents": price,
-        "ship_date": order["ship_date"],
-        "order_value_cents": amendment_impact_quantity * price,
-        "open_amendments": impact,
-        "total_value_delta_cents": total_delta,
-        "verdict": "amendments_open" if impact else "no_open_amendments",
-    }
+    return verdict_payload(
+        "amendments_open" if impact else "no_open_amendments",
+        po_code=order["code"],
+        quantity=amendment_impact_quantity,
+        unit_price_cents=price,
+        ship_date=order["ship_date"],
+        order_value_cents=amendment_impact_quantity * price,
+        open_amendments=impact,
+        total_value_delta_cents=total_delta,
+    )

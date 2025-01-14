@@ -15,7 +15,7 @@ from stitchledger import validate as v
 from stitchledger.domain_grading import allocate_ratio
 from stitchledger.errors import refused
 from stitchledger.records import get_record
-from stitchledger.render import Payload
+from stitchledger.render import Payload, verdict_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int
 
@@ -170,17 +170,17 @@ def skill_gaps(session: Session, line_id: int, *, style_id: object) -> Payload:
                 }
             )
     assignments.sort(key=lambda row: int(str(row["seq"])))
-    return {
-        "line": line["code"],
-        "style": style["code"],
-        "operations": len(operations),
-        "active_operators": len(skill_gaps_operators),
-        "staffed": len(assignments),
-        "assignments": assignments,
-        "gaps": gaps,
-        "spare_operators": [op["operator_code"] for op in pool],
-        "verdict": "staffed" if not gaps else "gap",
-    }
+    return verdict_payload(
+        "staffed" if not gaps else "gap",
+        line=line["code"],
+        style=style["code"],
+        operations=len(operations),
+        active_operators=len(skill_gaps_operators),
+        staffed=len(assignments),
+        assignments=assignments,
+        gaps=gaps,
+        spare_operators=[op["operator_code"] for op in pool],
+    )
 
 
 def overtime_plan(
