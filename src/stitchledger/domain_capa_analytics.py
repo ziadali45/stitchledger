@@ -21,7 +21,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.records import get_record
-from stitchledger.render import Payload, dated_payload
+from stitchledger.render import Payload, dated_payload, verdict_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
@@ -240,19 +240,19 @@ def buyer_audit_profile(session: Session, buyer_id: int, *, as_of: date) -> Payl
         buyer_audit_verdict = "open_findings"
     else:
         buyer_audit_verdict = "clear"
-    return {
-        "buyer": buyer["code"],
-        "as_of": as_of.isoformat(),
-        "findings": total_findings,
-        "open_findings": open_findings,
-        "closed_findings": closed_findings,
-        "by_severity": by_severity,
-        "capa_actions": len(actions),
-        "verified_actions": verified,
-        "open_actions": len(open_actions),
-        "overdue_actions": len(overdue_actions),
-        "closure_rate_pct": closure_rate,
-        "exposure": str(v.quantize(exposure)),
-        "audit_score": str(v.quantize(buyer_audit_score)),
-        "verdict": buyer_audit_verdict,
-    }
+    return verdict_payload(
+        buyer_audit_verdict,
+        buyer=buyer["code"],
+        as_of=as_of.isoformat(),
+        findings=total_findings,
+        open_findings=open_findings,
+        closed_findings=closed_findings,
+        by_severity=by_severity,
+        capa_actions=len(actions),
+        verified_actions=verified,
+        open_actions=len(open_actions),
+        overdue_actions=len(overdue_actions),
+        closure_rate_pct=closure_rate,
+        exposure=str(v.quantize(exposure)),
+        audit_score=str(v.quantize(buyer_audit_score)),
+    )
