@@ -46,7 +46,12 @@ def test_values_list_refuses_blank_and_fractional_entries() -> None:
 def test_run_calc_still_answers_through_values() -> None:
     result = run_calc(
         "carton-weight-check",
-        {"pieces": "10", "garment_weight_kg": "0.25", "carton_tare_kg": "0.5", "max_carton_kg": "25"},
+        {
+            "pieces": "10",
+            "garment_weight_kg": "0.25",
+            "carton_tare_kg": "0.5",
+            "max_carton_kg": "25",
+        },
     )
     assert result["verdict"] == "within_limit"
     assert str(result["gross_weight_kg"]) == "3.000"

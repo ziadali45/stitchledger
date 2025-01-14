@@ -36,7 +36,8 @@ OPERATIONS_REPORTS: tuple[Report, ...] = reports(
     "dec_round(dec_sum(dec_div(dec_mul(b.consumption, b.unit_cost_cents, "
     "10000 + b.wastage_bp), 10000)), 2) AS material_cost_cents, "
     "s.target_cost_cents FROM styles s JOIN bom_lines b ON b.style_id = s.id "
-    "GROUP BY s.code, s.target_cost_cents ORDER BY material_cost_cents COLLATE DEC DESC LIMIT :limit",
+    "GROUP BY s.code, s.target_cost_cents ORDER BY material_cost_cents COLLATE DEC DESC "
+    "LIMIT :limit",
     "supplier-roll-quality-age | Roll quality and stock age by supplier | SELECT "
     "supplier, COUNT(*) AS rolls, dec_round(dec_sum(length_m), 2) AS length_m, "
     "dec_round(dec_div(dec_mul(SUM(points), 100), dec_sum(inspected_m)), 2) "

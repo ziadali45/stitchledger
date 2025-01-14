@@ -12,19 +12,9 @@ from stitchledger.calc_finance_models import FINANCE_MODEL_CALCS
 from stitchledger.calc_outsourcing import OUTSOURCING_CALCS
 from stitchledger.calc_trade import TRADE_CALCS
 from stitchledger.calc_trade_risk import TRADE_RISK_CALCS
-from stitchledger.engine import (
-    Calc,
-    Values,
-    bp_frac,
-    ceil,
-    d,
-    grouped,
-    i,
-    pct,
-    positive,
-    positive_int,
-)
+from stitchledger.engine import Calc, Values, ceil, grouped, pct
 from stitchledger.errors import unusable
+from stitchledger.render import verdict_payload
 
 C = grouped("finance")
 
@@ -35,12 +25,12 @@ C = grouped("finance")
 )
 def garment_cost(values: Values) -> dict[str, object]:
     """Full FOB cost per garment from fabric, trims, labour and overhead."""
-    fabric = d(values, "consumption_m") * Decimal(i(values, "fabric_price_cents_per_m"))
-    fabric *= 1 + bp_frac(values, "wastage_bp")
-    trims = Decimal(i(values, "trims_cents"))
-    labour = d(values, "smv_minutes") * Decimal(i(values, "labour_rate_cents_per_minute"))
+    fabric = values.decimal("consumption_m") * Decimal(values.integer("fabric_price_cents_per_m"))
+    fabric *= 1 + values.bp_frac("wastage_bp")
+    trims = Decimal(values.integer("trims_cents"))
+    labour = values.decimal("smv_minutes") * Decimal(values.integer("labour_rate_cents_per_minute"))
     subtotal = fabric + trims + labour
-    overhead = subtotal * bp_frac(values, "overhead_bp")
+    overhead = subtotal * values.bp_frac("overhead_bp")
     garment_cost_total = subtotal + overhead
     return {
         "fabric_cents": ceil(fabric),
@@ -56,10 +46,10 @@ def garment_cost(values: Values) -> dict[str, object]:
 @C("quantity:i cmt_cents:i fob_price_cents:i fob_cost_cents:i")
 def cmt_vs_fob(values: Values) -> dict[str, object]:
     """Compare CMT charge against full-package margin on the same order."""
-    qty = Decimal(i(values, "quantity"))
-    cmt = Decimal(i(values, "cmt_cents")) * qty
-    fob_revenue = Decimal(i(values, "fob_price_cents")) * qty
-    fob_cost = Decimal(i(values, "fob_cost_cents")) * qty
+    qty = Decimal(values.integer("quantity"))
+    cmt = Decimal(values.integer("cmt_cents")) * qty
+    fob_revenue = Decimal(values.integer("fob_price_cents")) * qty
+    fob_cost = Decimal(values.integer("fob_cost_cents")) * qty
     return {
         "cmt_revenue_cents": int(cmt),
         "fob_revenue_cents": int(fob_revenue),
@@ -72,8 +62,8 @@ def cmt_vs_fob(values: Values) -> dict[str, object]:
 @C("price_cents:i cost_cents:i")
 def margin(values: Values) -> dict[str, object]:
     """Margin and markup percent."""
-    price = Decimal(positive_int(values, "price_cents"))
-    cost = Decimal(i(values, "cost_cents"))
+    price = Decimal(values.positive_int("price_cents"))
+    cost = Decimal(values.integer("cost_cents"))
     return {
         "margin_cents": int(price - cost),
         "margin_pct": pct(price - cost, price),
@@ -84,8 +74,8 @@ def margin(values: Values) -> dict[str, object]:
 @C("cost_cents:i target_margin_bp:bp")
 def target_price(values: Values) -> dict[str, object]:
     """Price needed for a target margin on known cost."""
-    cost = Decimal(i(values, "cost_cents"))
-    target_bp = Decimal(i(values, "target_margin_bp"))
+    cost = Decimal(values.integer("cost_cents"))
+    target_bp = Decimal(values.integer("target_margin_bp"))
     if target_bp >= 10_000:
         raise unusable("out_of_range", "target margin must be below 100 percent")
     price = cost / (1 - target_bp / 10_000)
@@ -95,8 +85,8 @@ def target_price(values: Values) -> dict[str, object]:
 @C("fixed_cost_cents:i price_cents:i variable_cost_cents:i")
 def break_even(values: Values) -> dict[str, object]:
     """Pieces to cover fixed cost."""
-    fixed = Decimal(i(values, "fixed_cost_cents"))
-    contribution = Decimal(i(values, "price_cents") - i(values, "variable_cost_cents"))
+    fixed = Decimal(values.integer("fixed_cost_cents"))
+    contribution = Decimal(values.integer("price_cents") - values.integer("variable_cost_cents"))
     if contribution <= 0:
         raise unusable("no_contribution", "price must exceed variable cost per garment")
     qty = fixed / contribution
@@ -106,8 +96,8 @@ def break_even(values: Values) -> dict[str, object]:
 @C("monthly_cost_cents:i earned_minutes_month")
 def cost_per_minute(values: Values) -> dict[str, object]:
     """Factory cost of one standard minute from monthly overhead and output."""
-    monthly = Decimal(i(values, "monthly_cost_cents"))
-    minutes = positive(values, "earned_minutes_month")
+    monthly = Decimal(values.integer("monthly_cost_cents"))
+    minutes = values.positive("earned_minutes_month")
     cost_per_rate = monthly / minutes
     return {
         "cents_per_minute": v.quantize(cost_per_rate, "0.0001"),
@@ -118,10 +108,10 @@ def cost_per_minute(values: Values) -> dict[str, object]:
 @C("order_value_cents:i weeks_late penalty_bp_per_week:bp cap_bp:bp=0")
 def late_penalty(values: Values) -> dict[str, object]:
     """Buyer late-delivery penalty: basis points of order value per week."""
-    order_value = Decimal(i(values, "order_value_cents"))
-    weeks = d(values, "weeks_late")
-    penalty = order_value * bp_frac(values, "penalty_bp_per_week") * weeks
-    cap = order_value * bp_frac(values, "cap_bp")
+    order_value = Decimal(values.integer("order_value_cents"))
+    weeks = values.decimal("weeks_late")
+    penalty = order_value * values.bp_frac("penalty_bp_per_week") * weeks
+    cap = order_value * values.bp_frac("cap_bp")
     charged = min(penalty, cap) if cap else penalty
     return {
         "penalty_cents": ceil(charged),
@@ -133,9 +123,9 @@ def late_penalty(values: Values) -> dict[str, object]:
 @C("amount_cents:i discount_bp:bp days_early:i")
 def invoice_discount(values: Values) -> dict[str, object]:
     """Early-payment discount versus waiting for full terms."""
-    invoice_discount_amount = Decimal(i(values, "amount_cents"))
-    discount = invoice_discount_amount * bp_frac(values, "discount_bp")
-    days_early = i(values, "days_early")
+    invoice_discount_amount = Decimal(values.integer("amount_cents"))
+    discount = invoice_discount_amount * values.bp_frac("discount_bp")
+    days_early = values.integer("days_early")
     annualised = (
         (discount / (invoice_discount_amount - discount) * 365 / days_early * 100)
         if days_early and invoice_discount_amount > discount
@@ -151,9 +141,9 @@ def invoice_discount(values: Values) -> dict[str, object]:
 @C("amount_cents:i charge_bp:bp fixed_fee_cents:i=0")
 def lc_charges(values: Values) -> dict[str, object]:
     """Letter-of-credit bank charges: percentage plus fixed fees."""
-    lc_charges_amount = Decimal(i(values, "amount_cents"))
-    pct_charge = lc_charges_amount * bp_frac(values, "charge_bp")
-    lc_charges_total = pct_charge + Decimal(i(values, "fixed_fee_cents"))
+    lc_charges_amount = Decimal(values.integer("amount_cents"))
+    pct_charge = lc_charges_amount * values.bp_frac("charge_bp")
+    lc_charges_total = pct_charge + Decimal(values.integer("fixed_fee_cents"))
     return {
         "percentage_charge_cents": ceil(pct_charge),
         "total_charges_cents": ceil(lc_charges_total),
@@ -164,8 +154,8 @@ def lc_charges(values: Values) -> dict[str, object]:
 @C("amount_cents:i rate")
 def currency_convert(values: Values) -> dict[str, object]:
     """Convert cents at an exact declared rate, refusing silent rounding loss."""
-    currency_convert_amount = Decimal(i(values, "amount_cents"))
-    currency_convert_rate = positive(values, "rate")
+    currency_convert_amount = Decimal(values.integer("amount_cents"))
+    currency_convert_rate = values.positive("rate")
     converted = currency_convert_amount * currency_convert_rate
     return {
         "converted_cents": ceil(converted),
@@ -177,26 +167,26 @@ def currency_convert(values: Values) -> dict[str, object]:
 @C("standard_qty actual_qty standard_price_cents:i actual_price_cents:i")
 def cost_variance(values: Values) -> dict[str, object]:
     """Actual versus standard cost split into price and usage variance."""
-    std_qty, act_qty = d(values, "standard_qty"), d(values, "actual_qty")
-    std_price = Decimal(i(values, "standard_price_cents"))
-    act_price = Decimal(i(values, "actual_price_cents"))
+    std_qty, act_qty = values.decimal("standard_qty"), values.decimal("actual_qty")
+    std_price = Decimal(values.integer("standard_price_cents"))
+    act_price = Decimal(values.integer("actual_price_cents"))
     price_var = (act_price - std_price) * act_qty
     usage_var = (act_qty - std_qty) * std_price
-    return {
-        "price_variance_cents": ceil(price_var),
-        "usage_variance_cents": ceil(usage_var),
-        "total_variance_cents": ceil(price_var + usage_var),
-        "verdict": "adverse" if price_var + usage_var > 0 else "favourable",
-    }
+    return verdict_payload(
+        "adverse" if price_var + usage_var > 0 else "favourable",
+        price_variance_cents=ceil(price_var),
+        usage_variance_cents=ceil(usage_var),
+        total_variance_cents=ceil(price_var + usage_var),
+    )
 
 
 @C("fabric_paid_days_before_shipment:i buyer_terms_days:i order_value_cents:i annual_rate_bp:bp")
 def working_capital(values: Values) -> dict[str, object]:
     """Cash tied up between paying for fabric and buyer payment."""
-    fabric_days = i(values, "fabric_paid_days_before_shipment")
-    terms = i(values, "buyer_terms_days")
-    order_value = Decimal(i(values, "order_value_cents"))
-    annual_bp = bp_frac(values, "annual_rate_bp")
+    fabric_days = values.integer("fabric_paid_days_before_shipment")
+    terms = values.integer("buyer_terms_days")
+    order_value = Decimal(values.integer("order_value_cents"))
+    annual_bp = values.bp_frac("annual_rate_bp")
     working_capital_days = fabric_days + terms
     finance = order_value * annual_bp * Decimal(working_capital_days) / 365
     return {
@@ -209,8 +199,8 @@ def working_capital(values: Values) -> dict[str, object]:
 @C("order_value_cents:i deposit_bp:bp production_bp:bp")
 def milestone_split(values: Values) -> dict[str, object]:
     """Split an order value into deposit/production/shipment milestones."""
-    milestone_split_total = i(values, "order_value_cents")
-    deposit_bp, production_bp = i(values, "deposit_bp"), i(values, "production_bp")
+    milestone_split_total = values.integer("order_value_cents")
+    deposit_bp, production_bp = values.integer("deposit_bp"), values.integer("production_bp")
     if deposit_bp + production_bp > 10_000:
         raise unusable("out_of_range", "milestone shares exceed 100 percent")
     deposit = milestone_split_total * deposit_bp // 10_000
@@ -225,9 +215,9 @@ def milestone_split(values: Values) -> dict[str, object]:
 @C("monthly_overhead_cents:i planned_pieces:i actual_pieces:i")
 def overhead_absorption(values: Values) -> dict[str, object]:
     """Overhead absorbed per garment at planned versus actual output."""
-    overhead = Decimal(i(values, "monthly_overhead_cents"))
-    planned = Decimal(i(values, "planned_pieces"))
-    actual = Decimal(i(values, "actual_pieces"))
+    overhead = Decimal(values.integer("monthly_overhead_cents"))
+    planned = Decimal(values.integer("planned_pieces"))
+    actual = Decimal(values.integer("actual_pieces"))
     if planned <= 0 or actual <= 0:
         raise unusable("out_of_range", "planned and actual pieces must be positive")
     return {
@@ -240,9 +230,9 @@ def overhead_absorption(values: Values) -> dict[str, object]:
 @C("cost_cents:i margin_bp:bp commission_bp:bp=0")
 def quote_price(values: Values) -> dict[str, object]:
     """Quote price from cost with margin on price and agent commission."""
-    cost = Decimal(i(values, "cost_cents"))
-    margin_bp = Decimal(i(values, "margin_bp"))
-    commission_bp = Decimal(i(values, "commission_bp"))
+    cost = Decimal(values.integer("cost_cents"))
+    margin_bp = Decimal(values.integer("margin_bp"))
+    commission_bp = Decimal(values.integer("commission_bp"))
     if margin_bp + commission_bp >= 10000:
         raise unusable("out_of_range", "margin plus commission must stay below 100%")
     price = cost / (1 - (margin_bp + commission_bp) / 10000)
@@ -259,9 +249,9 @@ def quote_price(values: Values) -> dict[str, object]:
 @C("amount_cents:i terms_days:i annual_rate_bp:bp")
 def payment_terms_cost(values: Values) -> dict[str, object]:
     """Financing cost of buyer payment terms at an annual rate."""
-    payment_terms_amount = Decimal(i(values, "amount_cents"))
-    payment_terms_days = i(values, "terms_days")
-    rate_bp = Decimal(i(values, "annual_rate_bp"))
+    payment_terms_amount = Decimal(values.integer("amount_cents"))
+    payment_terms_days = values.integer("terms_days")
+    rate_bp = Decimal(values.integer("annual_rate_bp"))
     cost = payment_terms_amount * rate_bp / 10000 * Decimal(payment_terms_days) / Decimal(365)
     return {
         "amount_cents": int(payment_terms_amount),
