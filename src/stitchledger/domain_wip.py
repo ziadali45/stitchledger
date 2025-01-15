@@ -15,7 +15,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.records import get_record
-from stitchledger.render import Payload
+from stitchledger.render import Payload, verdict_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
@@ -63,20 +63,20 @@ def wip_value(session: Session, po_id: int) -> Payload:
         wip_value_entry["pieces"] += wip_value_pieces
         wip_value_entry["value_cents"] += int(wip_value_value)
     order_value = wip_value_quantity * unit_price
-    return {
-        "purchase_order": wip_value_order["code"],
-        "quantity": wip_value_quantity,
-        "unit_price_cents": unit_price,
-        "order_value_cents": order_value,
-        "bundled_pieces": total_pieces,
-        "bundled_pct": v.percent_text(total_pieces, wip_value_quantity),
-        "wip_value_cents": int(total_value),
-        "wip_share_pct": v.percent_text(int(total_value), order_value),
-        "rework_pieces": rework_pieces,
-        "short_pieces": short_pieces,
-        "by_stage": [{"stage": stage, **by_stage[stage]} for stage in STAGE_FACTORS],
-        "verdict": "rework_present" if rework_pieces else "valued",
-    }
+    return verdict_payload(
+        "rework_present" if rework_pieces else "valued",
+        purchase_order=wip_value_order["code"],
+        quantity=wip_value_quantity,
+        unit_price_cents=unit_price,
+        order_value_cents=order_value,
+        bundled_pieces=total_pieces,
+        bundled_pct=v.percent_text(total_pieces, wip_value_quantity),
+        wip_value_cents=int(total_value),
+        wip_share_pct=v.percent_text(int(total_value), order_value),
+        rework_pieces=rework_pieces,
+        short_pieces=short_pieces,
+        by_stage=[{"stage": stage, **by_stage[stage]} for stage in STAGE_FACTORS],
+    )
 
 
 def wip_board(session: Session, *, limit: int = 50) -> Payload:
@@ -115,8 +115,6 @@ def wip_board(session: Session, *, limit: int = 50) -> Payload:
                 **{f"{stage}_pieces": stages.get(stage, 0) for stage in STAGE_FACTORS},
             }
         )
-    return {
-        "open_orders": len(board),
-        "rows": board,
-        "verdict": "board" if board else "no_open_orders",
-    }
+    return verdict_payload(
+        "board" if board else "no_open_orders", open_orders=len(board), rows=board
+    )
