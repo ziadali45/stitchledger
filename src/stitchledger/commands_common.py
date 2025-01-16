@@ -214,3 +214,67 @@ def domain_row(
         needs_db=needs_db,
         needs_actor=needs_actor,
     )
+
+
+# One declared domain-command table entry: path and function, the
+# negative-verdict tuple, and an options dict for the rare row that
+# declares args/table/unless/help/mutation explicitly.
+DomainRowEntry = (
+    tuple[str, Callable[..., Payload]]
+    | tuple[str, Callable[..., Payload], tuple[str, ...]]
+    | tuple[str, Callable[..., Payload], tuple[str, ...], dict[str, object]]
+)
+
+
+def domain_rows(binder: CommandRow, *entries: DomainRowEntry) -> list[Command]:
+    """A table of domain-command rows sharing one permission binder.
+
+    Command families declare boards in runs under one permission; the
+    table states the binder once and each entry carries only path,
+    function and verdict policy, instead of repeating the row shape
+    per command. Entries build through :func:`domain_row`, so derived
+    arguments, tables and help are identical to individual rows.
+    """
+    commands: list[Command] = []
+    for entry in entries:
+        name, fn = entry[0], entry[1]
+        negative = entry[2] if len(entry) > 2 else ()
+        options: dict[str, object] = entry[3] if len(entry) > 3 else {}
+        unknown = set(options) - {
+            "args",
+            "table",
+            "fields",
+            "date_field",
+            "actor",
+            "unless",
+            "help",
+            "mutation",
+            "needs_db",
+            "needs_actor",
+        }
+        if unknown:
+            raise ValueError(f"{name}: unknown domain row option(s) {sorted(unknown)}")
+        declared_args = options.get("args")
+        declared_fields = options.get("fields", ())
+        mutation_value = options.get("mutation")
+        commands.append(
+            domain_row(
+                binder,
+                name,
+                fn,
+                declared_args if isinstance(declared_args, tuple) else None,
+                table=str(options.get("table", "")),
+                fields=tuple(str(item) for item in declared_fields)
+                if isinstance(declared_fields, tuple)
+                else (),
+                date_field=str(options.get("date_field", "")),
+                actor=bool(options.get("actor", False)),
+                negative=negative,
+                unless=str(options.get("unless", "")),
+                help=str(options.get("help", "")),
+                mutation=mutation_value if isinstance(mutation_value, bool) else None,
+                needs_db=bool(options.get("needs_db", True)),
+                needs_actor=bool(options.get("needs_actor", True)),
+            )
+        )
+    return commands
