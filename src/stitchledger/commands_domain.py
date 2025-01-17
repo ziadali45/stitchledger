@@ -6,6 +6,7 @@ from stitchledger.command_types import Arg, Command, Context, num, opt, opt_num
 from stitchledger.commands_common import (
     KEY,
     adapt,
+    domain_rows,
     fabric,
     finance,
     production,
@@ -69,8 +70,11 @@ def domain_commands() -> list[Command]:
     return [
         row(fabric, "fabric-roll inspect", inspect_roll),
         row(query, "fabric-roll position", roll_position),
-        row(fabric, "reservation issue", issue_reservation),
-        row(fabric, "reservation release", release_reservation),
+        *domain_rows(
+            fabric,
+            ("reservation issue", issue_reservation),
+            ("reservation release", release_reservation),
+        ),
         row(quality, "inspection result", record_result),
         query(
             "purchase-order matrix-check",
@@ -86,18 +90,24 @@ def domain_commands() -> list[Command]:
         ),
         row(query, "style bulletin", operation_smv_total),
         row(write, "purchase-order tna-generate", generate_tna),
-        row(query, "purchase-order tna-status", tna_status, negative=("late",)),
-        row(query, "purchase-order late-risk", late_risk),
+        *domain_rows(
+            query,
+            ("purchase-order tna-status", tna_status, ("late",)),
+            ("purchase-order late-risk", late_risk),
+        ),
         row(
             production,
             "bundle move",
             move_bundle,
             (KEY, Arg("to_stage", required=True, choices=STAGES)),
         ),
-        row(query, "bundle wip", wip_by_stage),
-        row(query, "sewing-line efficiency", line_efficiency),
-        row(query, "sewing-line hourly", hourly_profile),
-        row(query, "purchase-order reconciliation", cut_reconciliation),
+        *domain_rows(
+            query,
+            ("bundle wip", wip_by_stage),
+            ("sewing-line efficiency", line_efficiency),
+            ("sewing-line hourly", hourly_profile),
+            ("purchase-order reconciliation", cut_reconciliation),
+        ),
         quality(
             "purchase-order release-check",
             adapt(
@@ -109,14 +119,19 @@ def domain_commands() -> list[Command]:
             help="AQL shipment release guard",
         ),
         quality("defect pareto", _defect_pareto, (opt("po"),), help="defect Pareto by code"),
-        row(
+        *domain_rows(
             finance,
-            "invoice pay",
-            pay_invoice,
-            (KEY, Arg("amount", required=True, help="USD amount, e.g. 120.50")),
-            mutation=True,
+            (
+                "invoice pay",
+                pay_invoice,
+                (),
+                {
+                    "args": (KEY, Arg("amount", required=True, help="USD amount, e.g. 120.50")),
+                    "mutation": True,
+                },
+            ),
+            ("invoice ageing", invoice_ageing),
+            ("buyer exposure", buyer_exposure),
         ),
-        row(finance, "invoice ageing", invoice_ageing),
-        row(finance, "buyer exposure", buyer_exposure),
         row(write, "purchase-order close", close_order),
     ]
