@@ -13,7 +13,7 @@ from datetime import date
 from decimal import ROUND_HALF_EVEN, Decimal
 
 from stitchledger import validate as v
-from stitchledger.errors import refused
+from stitchledger.errors import bad_transition, refused
 from stitchledger.records import create_record, get_record, resolve_ref
 from stitchledger.render import Payload, verdict_payload
 from stitchledger.specs import entity
@@ -103,13 +103,12 @@ def move_lc_milestone(session: Session, key: object, *, to_status: str, actor: s
     """Claim or pay a milestone through its guarded transitions."""
     allowed = {"claimed": {"due", "overdue"}, "paid": {"claimed"}}
     if to_status not in allowed:
-        raise refused("bad_transition", f"milestone cannot move to {to_status} here")
+        raise bad_transition(f"milestone cannot move to {to_status} here")
     with session.transaction():
         milestone = get_record(session, entity("lc-milestone"), key)
         if milestone["status"] not in allowed[to_status]:
-            raise refused(
-                "bad_transition",
-                f"lc-milestone is {milestone['status']}, cannot move to {to_status}",
+            raise bad_transition(
+                f"lc-milestone is {milestone['status']}, cannot move to {to_status}"
             )
         session.update(
             "lc_milestones",

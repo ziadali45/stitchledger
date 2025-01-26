@@ -12,7 +12,7 @@ from datetime import date
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.errors import unusable
+from stitchledger.errors import out_of_range
 from stitchledger.render import Payload, dated_payload
 from stitchledger.store import Session, row_int, row_text
 
@@ -26,7 +26,7 @@ def machine_downtime_pareto(session: Session, *, as_of: date, days: int = 90) ->
     first. Breakdown and preventive downtime stay separate columns.
     """
     if not 7 <= days <= 365:
-        raise unusable("out_of_range", "days must be between 7 and 365", field="days")
+        raise out_of_range("days must be between 7 and 365", field="days")
     downtime_rows = session.fetchall(
         "SELECT m.kind AS machine_kind, COUNT(*) AS jobs,"
         " SUM(j.downtime_minutes) AS downtime_minutes,"
@@ -127,7 +127,7 @@ def utility_cost_board(session: Session, *, as_of: date, days: int = 30) -> Payl
     window is absent rather than reported as zero use.
     """
     if not 1 <= days <= 366:
-        raise unusable("out_of_range", "days must be between 1 and 366", field="days")
+        raise out_of_range("days must be between 1 and 366", field="days")
     utility_rows = session.fetchall(
         "SELECT m.kind AS utility_kind, m.unit, COUNT(*) AS readings,"
         " COUNT(DISTINCT m.id) AS meters,"

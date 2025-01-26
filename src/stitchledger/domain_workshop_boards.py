@@ -11,7 +11,7 @@ from __future__ import annotations
 from datetime import date
 
 from stitchledger import validate as v
-from stitchledger.errors import unusable
+from stitchledger.errors import out_of_range
 from stitchledger.render import Payload, dated_payload
 from stitchledger.store import Session, row_int
 
@@ -25,7 +25,7 @@ def wash_batch_board(session: Session, *, as_of: date, days: int = 90) -> Payloa
     from done because rewash consumes the same machines twice.
     """
     if not 7 <= days <= 365:
-        raise unusable("out_of_range", "days must be between 7 and 365", field="days")
+        raise out_of_range("days must be between 7 and 365", field="days")
     wash_rows = session.fetchall(
         "SELECT r.process, COUNT(b.id) AS batches,"
         " SUM(CASE WHEN b.status = 'done' THEN 1 ELSE 0 END) AS done_batches,"

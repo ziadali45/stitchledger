@@ -11,7 +11,7 @@ from datetime import date
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.errors import unusable
+from stitchledger.errors import out_of_range
 from stitchledger.render import Payload, dated_payload
 from stitchledger.store import Session, row_int, row_text
 
@@ -24,7 +24,7 @@ def inspector_workload_board(session: Session, *, as_of: date, days: int = 30) -
     to nobody wait. Share of closed lots names the concentration.
     """
     if not 7 <= days <= 180:
-        raise unusable("out_of_range", "days must be between 7 and 180", field="days")
+        raise out_of_range("days must be between 7 and 180", field="days")
     workload_rows = session.fetchall(
         "SELECT CASE WHEN inspector = '' THEN 'unassigned' ELSE inspector END AS inspector,"
         " COUNT(*) AS closed_lots, SUM(sample_size) AS sample_pieces,"
@@ -84,7 +84,7 @@ def defect_severity_mix(session: Session, *, as_of: date, days: int = 90) -> Pay
     The weighted share by category names where prevention pays first.
     """
     if not 7 <= days <= 365:
-        raise unusable("out_of_range", "days must be between 7 and 365", field="days")
+        raise out_of_range("days must be between 7 and 365", field="days")
     severity_rows = session.fetchall(
         "SELECT dr.category, dr.severity, SUM(dr.count) AS defects"
         " FROM defect_records dr JOIN inspections i ON i.id = dr.inspection_id"
@@ -143,9 +143,7 @@ def rework_ageing_cost(session: Session, *, as_of: date, cost_cents_per_piece: i
     staff the rework table now or pay air freight later.
     """
     if cost_cents_per_piece <= 0:
-        raise unusable(
-            "out_of_range", "cost_cents_per_piece must be positive", field="cost_cents_per_piece"
-        )
+        raise out_of_range("cost_cents_per_piece must be positive", field="cost_cents_per_piece")
     ageing_rows = session.fetchall(
         "SELECT defect_code, COUNT(*) AS orders, SUM(quantity) AS pieces,"
         " MIN(opened_date) AS oldest_opened,"

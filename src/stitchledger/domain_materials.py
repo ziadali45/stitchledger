@@ -16,7 +16,7 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.domain_fabric import roll_position
 from stitchledger.domain_remnants import remnant_stock, return_remnant, shade_risk
-from stitchledger.errors import refused
+from stitchledger.errors import bad_transition, refused
 from stitchledger.records import get_record
 from stitchledger.render import Payload, verdict_payload
 from stitchledger.specs import entity
@@ -48,7 +48,7 @@ def close_fabric_test(session: Session, key: object, *, actor: str) -> Payload:
     with session.transaction():
         test = get_record(session, entity("fabric-test"), key)
         if test["status"] != "open":
-            raise refused("bad_transition", f"fabric-test is {test['status']}, only open closes")
+            raise bad_transition(f"fabric-test is {test['status']}, only open closes")
         close_fabric_verdict = test_verdict(
             str(test["kind"]), row_decimal(test, "result_value"), row_decimal(test, "limit_value")
         )

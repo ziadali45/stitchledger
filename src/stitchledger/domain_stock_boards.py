@@ -12,7 +12,7 @@ from datetime import date
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.errors import unusable
+from stitchledger.errors import out_of_range
 from stitchledger.render import Payload, dated_payload
 from stitchledger.store import Session, row_int, row_text
 
@@ -90,7 +90,7 @@ def trim_cover_days(session: Session, *, as_of: date, daily_pieces: int = 1000) 
     line mid-order.
     """
     if daily_pieces <= 0:
-        raise unusable("out_of_range", "daily_pieces must be positive", field="daily_pieces")
+        raise out_of_range("daily_pieces must be positive", field="daily_pieces")
     trim_rows = session.fetchall(
         "SELECT ts.item_code, SUM(ts.quantity) AS on_hand, ts.unit,"
         " (SELECT dec_max(b.consumption) FROM bom_lines b"

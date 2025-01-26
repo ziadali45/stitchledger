@@ -11,7 +11,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.errors import unusable
+from stitchledger.errors import out_of_range
 from stitchledger.render import Payload, dated_payload
 from stitchledger.store import Session, row_int, row_text
 
@@ -25,7 +25,7 @@ def cash_gap_board(session: Session, *, as_of: date, weeks: int = 8) -> Payload:
     due by more than the cumulative surplus is a funding gap week.
     """
     if not 1 <= weeks <= 26:
-        raise unusable("out_of_range", "weeks must be between 1 and 26", field="weeks")
+        raise out_of_range("weeks must be between 1 and 26", field="weeks")
     horizon_end = as_of + timedelta(days=7 * weeks)
     invoice_rows = session.fetchall(
         "SELECT due_date, SUM(amount_cents - paid_cents) AS outstanding_cents,"

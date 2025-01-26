@@ -12,7 +12,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.errors import unusable
+from stitchledger.errors import out_of_range
 from stitchledger.render import Payload, dated_payload, verdict_payload
 from stitchledger.store import Session, row_int, row_text
 
@@ -185,7 +185,7 @@ def line_efficiency_trend(session: Session, *, as_of: date, window_days: int = 1
     day alone never flags a line.
     """
     if not 3 <= window_days <= 60:
-        raise unusable("out_of_range", "window_days must be between 3 and 60", field="window_days")
+        raise out_of_range("window_days must be between 3 and 60", field="window_days")
     recent_start = as_of - timedelta(days=window_days - 1)
     prior_start = recent_start - timedelta(days=window_days)
     daily_rows = session.fetchall(
@@ -261,7 +261,7 @@ def defect_cusum_board(session: Session, *, as_of: date, months: int = 6) -> Pay
     of history are named but cannot drift against themselves.
     """
     if not 2 <= months <= 24:
-        raise unusable("out_of_range", "months must be between 2 and 24", field="months")
+        raise out_of_range("months must be between 2 and 24", field="months")
     since = (as_of.replace(day=1) - timedelta(days=31 * (months - 1))).replace(day=1)
     monthly_rows = session.fetchall(
         "SELECT dr.defect_code, substr(i.inspected_date, 1, 7) AS month,"

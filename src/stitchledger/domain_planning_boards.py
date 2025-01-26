@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from datetime import date
 
-from stitchledger.errors import unusable
+from stitchledger.errors import out_of_range
 from stitchledger.render import Payload, dated_payload
 from stitchledger.store import Session, row_int
 
@@ -124,9 +124,7 @@ def certificate_horizon_board(session: Session, *, as_of: date, horizon_days: in
     counted separately as the audit finding they would become.
     """
     if not 1 <= horizon_days <= 730:
-        raise unusable(
-            "out_of_range", "horizon_days must be between 1 and 730", field="horizon_days"
-        )
+        raise out_of_range("horizon_days must be between 1 and 730", field="horizon_days")
     certificate_rows = session.fetchall(
         "SELECT kind, COUNT(*) AS certificates,"
         " SUM(CASE WHEN expiry_date < ? THEN 1 ELSE 0 END) AS already_expired,"
@@ -176,9 +174,7 @@ def certification_gap_board(session: Session, *, as_of: date, horizon_days: int 
     training plans target the skill, not the individual.
     """
     if not 1 <= horizon_days <= 730:
-        raise unusable(
-            "out_of_range", "horizon_days must be between 1 and 730", field="horizon_days"
-        )
+        raise out_of_range("horizon_days must be between 1 and 730", field="horizon_days")
     gap_rows = session.fetchall(
         "SELECT skill, COUNT(*) AS certifications,"
         " COUNT(DISTINCT operator_code) AS operators,"

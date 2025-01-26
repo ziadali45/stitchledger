@@ -12,7 +12,7 @@ from __future__ import annotations
 from datetime import date
 
 from stitchledger import validate as v
-from stitchledger.errors import unusable
+from stitchledger.errors import out_of_range, unusable
 from stitchledger.insights_finance import FINANCE_REPORTS
 from stitchledger.insights_operations import OPERATIONS_REPORTS
 from stitchledger.insights_orders import ORDERS_REPORTS
@@ -45,7 +45,7 @@ def run_report(session: Session, name: str, *, as_of: date, limit: int = 50) -> 
     if report is None:
         raise unusable("unknown_report", f"unknown report {name!r}", report=name)
     if not 1 <= limit <= 500:
-        raise unusable("out_of_range", "limit must be between 1 and 500", field="limit")
+        raise out_of_range("limit must be between 1 and 500", field="limit")
     run_report_rows = session.fetchall(report.sql, {"as_of": as_of.isoformat(), "limit": limit})
     return {
         "report": name,
@@ -65,7 +65,7 @@ def search_records(session: Session, term: str, *, limit: int = 50) -> dict[str,
     """
     term = v.require_text(term, "term", max_len=100)
     if not 1 <= limit <= 500:
-        raise unusable("out_of_range", "limit must be between 1 and 500", field="limit")
+        raise out_of_range("limit must be between 1 and 500", field="limit")
     pattern = f"%{v.escape_like(term)}%"
     # One UNION ALL over every coded entity table: table and column
     # names come from the declared specs (a closed allowlist), the

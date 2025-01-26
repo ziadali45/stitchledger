@@ -12,7 +12,7 @@ from __future__ import annotations
 from datetime import date
 
 from stitchledger import validate as v
-from stitchledger.errors import refused
+from stitchledger.errors import bad_transition, refused
 from stitchledger.records import get_record
 from stitchledger.render import Payload, verdict_payload
 from stitchledger.specs import entity
@@ -41,8 +41,7 @@ def receive_subcontract(
     with session.transaction():
         order = get_record(session, entity("subcontract-order"), order_id)
         if order["status"] not in _OPEN:
-            raise refused(
-                "bad_transition",
+            raise bad_transition(
                 f"subcontract order is {order['status']}; receipts need an open order",
                 status=order["status"],
             )
