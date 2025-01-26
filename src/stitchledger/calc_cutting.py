@@ -8,7 +8,7 @@ from stitchledger import validate as v
 from stitchledger.calc_operations import OPERATIONS_CALCS
 from stitchledger.calc_sewing import SEWING_CALCS
 from stitchledger.engine import Calc, Values, ceil, floor, grouped, pct
-from stitchledger.errors import unusable
+from stitchledger.errors import out_of_range
 from stitchledger.render import verdict_payload
 
 C = grouped("production")
@@ -108,7 +108,7 @@ def cutting_waste(values: Values) -> dict[str, object]:
         values.integer("garments_in_marker")
     )
     if pattern_area > marker_area:
-        raise unusable("out_of_range", "pattern area exceeds marker area")
+        raise out_of_range("pattern area exceeds marker area")
     waste = marker_area - pattern_area
     return {
         "marker_area_m2": v.quantize(marker_area, "0.0001"),
@@ -128,7 +128,7 @@ def balance_loss(values: Values) -> dict[str, object]:
     minutes = values.positive("shift_minutes")
     theoretical = total_smv / balance_loss_operators
     if pitch < theoretical:
-        raise unusable("out_of_range", "pitch cannot beat the theoretical pitch")
+        raise out_of_range("pitch cannot beat the theoretical pitch")
     ideal = minutes / theoretical
     actual = minutes / pitch
     return {
@@ -165,9 +165,7 @@ def machine_utilisation(values: Values) -> dict[str, object]:
     shift = values.positive("shift_minutes")
     downtime = values.decimal("downtime_minutes_per_machine")
     if downtime > shift:
-        raise unusable(
-            "out_of_range", "downtime cannot exceed the shift", field="downtime_minutes_per_machine"
-        )
+        raise out_of_range("downtime cannot exceed the shift", field="downtime_minutes_per_machine")
     available = Decimal(machines) * shift
     lost = Decimal(machines) * downtime
     running = available - lost
@@ -193,7 +191,7 @@ def changeover_loss(values: Values) -> dict[str, object]:
     pitch = values.positive("pitch_minutes")
     lost = Decimal(changeovers) * minutes_each
     if lost > shift:
-        raise unusable("out_of_range", "changeover minutes exceed the shift", field="changeovers")
+        raise out_of_range("changeover minutes exceed the shift", field="changeovers")
     return {
         "lost_minutes": v.quantize(lost, "0.01"),
         "productive_minutes": v.quantize(shift - lost, "0.01"),

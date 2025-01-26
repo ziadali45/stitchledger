@@ -7,7 +7,7 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.calc_margin import MARGIN_CALCS
 from stitchledger.engine import Calc, Values, ceil, grouped
-from stitchledger.errors import unusable
+from stitchledger.errors import out_of_range
 from stitchledger.render import verdict_payload
 
 C = grouped("finance")
@@ -26,7 +26,7 @@ def penalty_cap_headroom(values: Values) -> dict[str, object]:
     cap = order_value * values.bp_frac("cap_bp")
     accrued = Decimal(values.integer("accrued_cents"))
     if accrued < 0 or weekly <= 0:
-        raise unusable("out_of_range", "accrued cannot be negative and penalty must be positive")
+        raise out_of_range("accrued cannot be negative and penalty must be positive")
     headroom = max(cap - accrued, Decimal(0))
     return verdict_payload(
         "cap_reached" if headroom == 0 else "headroom_left",
@@ -49,7 +49,7 @@ def early_ship_discount(values: Values) -> dict[str, object]:
     days_early = values.positive_int("days_early")
     holding_per_day = Decimal(values.integer("holding_cents_per_day"))
     if holding_per_day < 0:
-        raise unusable("out_of_range", "holding cost cannot be negative")
+        raise out_of_range("holding cost cannot be negative")
     holding_saved = holding_per_day * days_early
     net = holding_saved - discount
     return verdict_payload(
@@ -73,7 +73,7 @@ def debit_note_settlement(values: Values) -> dict[str, object]:
     invoice = values.positive_int("invoice_cents")
     deduct_bp = values.bp_frac("deduct_bp")
     if not 0 <= deduct_bp <= 1:
-        raise unusable("out_of_range", "deduct_bp must be within 0..10000", field="deduct_bp")
+        raise out_of_range("deduct_bp must be within 0..10000", field="deduct_bp")
     deduction = min(ceil(Decimal(note) * deduct_bp), invoice)
     return verdict_payload(
         "fully_deducted" if deduction == note else "part_cash",
@@ -95,7 +95,7 @@ def late_week_projection(values: Values) -> dict[str, object]:
     cap = order_value * values.bp_frac("cap_bp")
     weeks = values.positive_int("weeks")
     if weeks > 52:
-        raise unusable("out_of_range", "weeks cannot exceed 52", field="weeks")
+        raise out_of_range("weeks cannot exceed 52", field="weeks")
     schedule = [ceil(min(order_value * weekly_bp * week, cap)) for week in range(1, weeks + 1)]
     return verdict_payload(
         "capped" if Decimal(schedule[-1]) >= cap else "accruing",
@@ -126,7 +126,7 @@ def cash_conversion_cycle(values: Values) -> dict[str, object]:
     payable_days = values.integer("payable_days")
     daily_cost = Decimal(values.positive_int("daily_cost_cents"))
     if min(inventory_days, receivable_days, payable_days) < 0:
-        raise unusable("out_of_range", "cycle days cannot be negative")
+        raise out_of_range("cycle days cannot be negative")
     cycle = inventory_days + receivable_days - payable_days
     return verdict_payload(
         "negative_cycle" if cycle < 0 else "funded" if cycle <= 60 else "cash_hungry",
@@ -147,7 +147,7 @@ def price_volume_mix(values: Values) -> dict[str, object]:
     old_qty = values.positive_int("old_quantity")
     new_qty = values.integer("new_quantity")
     if new_qty < 0:
-        raise unusable("out_of_range", "new quantity cannot be negative")
+        raise out_of_range("new quantity cannot be negative")
     price_effect = (new_price - old_price) * old_qty
     volume_effect = Decimal(new_qty - old_qty) * old_price
     mix_effect = (new_price - old_price) * Decimal(new_qty - old_qty)
@@ -176,7 +176,7 @@ def rebate_tier(values: Values) -> dict[str, object]:
     next_tier_qty = values.positive_int("next_tier_quantity")
     next_rebate_bp = values.bp_frac("next_rebate_bp")
     if next_tier_qty <= tier_qty:
-        raise unusable("out_of_range", "next tier must exceed current tier quantity")
+        raise out_of_range("next tier must exceed current tier quantity")
     earned_bp = rebate_bp if rebate_tier_quantity >= tier_qty else Decimal(0)
     rebate = Decimal(rebate_tier_quantity) * price * earned_bp
     next_rebate = Decimal(next_tier_qty) * price * next_rebate_bp

@@ -13,7 +13,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.engine import Calc, Values, ceil, grouped, pct
-from stitchledger.errors import unusable
+from stitchledger.errors import out_of_range, unusable
 from stitchledger.render import verdict_payload
 
 C = grouped("quality")
@@ -25,7 +25,7 @@ def capa_closure_rate(values: Values) -> dict[str, object]:
     open_actions = values.positive_int("open_actions")
     velocity = values.decimal("closures_per_week")
     if velocity <= 0:
-        raise unusable("out_of_range", "closures_per_week must be positive")
+        raise out_of_range("closures_per_week must be positive")
     weeks_available = values.positive_int("weeks_available")
     weeks_needed = Decimal(open_actions) / velocity
     required = Decimal(open_actions) / weeks_available
@@ -79,9 +79,9 @@ def audit_detection_sample(values: Values) -> dict[str, object]:
     rate_bp = values.integer("defect_rate_bp")
     confidence_bp = values.integer("confidence_bp")
     if rate_bp <= 0:
-        raise unusable("out_of_range", "defect_rate_bp must be positive")
+        raise out_of_range("defect_rate_bp must be positive")
     if not 0 < confidence_bp < 10000:
-        raise unusable("out_of_range", "confidence_bp must be between 1 and 9999")
+        raise out_of_range("confidence_bp must be between 1 and 9999")
     audit_detection_rate = rate_bp / 10000
     confidence = confidence_bp / 10000
     needed = math.ceil(math.log(1 - confidence) / math.log(1 - audit_detection_rate))
@@ -154,7 +154,7 @@ def finding_ageing_index(values: Values) -> dict[str, object]:
     workers = values.positive_int("workers")
     hours_each = values.decimal("hours_per_finding")
     if hours_each <= 0:
-        raise unusable("out_of_range", "hours_per_finding must be positive")
+        raise out_of_range("hours_per_finding must be positive")
     total_hours = Decimal(findings) * hours_each
     per_thousand = total_hours * 1000 / workers
     return verdict_payload(

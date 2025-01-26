@@ -12,7 +12,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.engine import Calc, Values, ceil, floor, grouped, paired_lengths, pct
-from stitchledger.errors import unusable
+from stitchledger.errors import out_of_range
 from stitchledger.render import verdict_payload
 
 C = grouped("finance")
@@ -59,9 +59,9 @@ def buyer_rebate_accrual(values: Values) -> dict[str, object]:
     rates = values.int_list("rates_bp")
     paired_lengths(thresholds, rates, "thresholds_cents/rates_bp")
     if thresholds != sorted(thresholds) or any(threshold <= 0 for threshold in thresholds):
-        raise unusable("out_of_range", "thresholds_cents must be positive and ascending")
+        raise out_of_range("thresholds_cents must be positive and ascending")
     if any(rate < 0 or rate >= 10000 for rate in rates):
-        raise unusable("out_of_range", "rates_bp entries must be inside 0..9999")
+        raise out_of_range("rates_bp entries must be inside 0..9999")
     reached = [slot for slot, threshold in enumerate(thresholds) if purchases >= threshold]
     retroactive_rate = Decimal(rates[reached[-1]]) / 10000 if reached else Decimal(0)
     retroactive_rebate = purchases * retroactive_rate
@@ -136,7 +136,7 @@ def capex_depreciation_schedule(values: Values) -> dict[str, object]:
     life = values.positive_int("life_years")
     elapsed = values["elapsed_years"]
     if not isinstance(elapsed, int) or elapsed < 0:
-        raise unusable("out_of_range", "elapsed_years cannot be negative")
+        raise out_of_range("elapsed_years cannot be negative")
     declining_rate = values.bp_frac("declining_rate_bp")
     annual_straight = (cost - residual) / life
     straight_book = max(cost - annual_straight * elapsed, residual)
@@ -192,7 +192,7 @@ def insurance_premium_allocation(values: Values) -> dict[str, object]:
     premium = values.positive_int("premium_cents")
     insured_values = values.decimal_list("insured_values_cents")
     if any(value <= 0 for value in insured_values):
-        raise unusable("out_of_range", "insured_values_cents entries must be positive")
+        raise out_of_range("insured_values_cents entries must be positive")
     total_value = sum(insured_values, Decimal(0))
     exact_shares = [Decimal(premium) * value / total_value for value in insured_values]
     allocations = [floor(share) for share in exact_shares]
@@ -226,7 +226,7 @@ def duty_deferral_benefit(values: Values) -> dict[str, object]:
     duty = Decimal(values.positive_int("duty_cents"))
     deferral_days = values.positive_int("deferral_days")
     if deferral_days > 366:
-        raise unusable("out_of_range", "deferral_days cannot exceed a year")
+        raise out_of_range("deferral_days cannot exceed a year")
     capital_rate = values.bp_frac("cost_of_capital_bp")
     fee = Decimal(values["fee_cents"]) if isinstance(values["fee_cents"], int) else Decimal(0)
     gross_benefit = duty * capital_rate * deferral_days / 360
@@ -254,7 +254,7 @@ def withholding_gross_up(values: Values) -> dict[str, object]:
     net = Decimal(values.positive_int("net_cents"))
     withholding_rate = values.bp_frac("withholding_bp")
     if withholding_rate >= 1:
-        raise unusable("out_of_range", "withholding_bp must be below 10000")
+        raise out_of_range("withholding_bp must be below 10000")
     gross = net / (1 - withholding_rate)
     tax = gross - net
     return verdict_payload(
