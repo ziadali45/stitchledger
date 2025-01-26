@@ -6,7 +6,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.engine import Calc, Values, ceil, floor, grouped, pct
-from stitchledger.errors import unusable
+from stitchledger.errors import out_of_range
 from stitchledger.render import verdict_payload
 
 C = grouped("production")
@@ -24,7 +24,7 @@ def liquor_volume(values: Values) -> dict[str, object]:
     ratio = values.positive("liquor_ratio")
     dose = values.decimal("dose_g_per_litre")
     if dose < 0:
-        raise unusable("out_of_range", "dose cannot be negative", field="dose_g_per_litre")
+        raise out_of_range("dose cannot be negative", field="dose_g_per_litre")
     liquor = weight * ratio
     return verdict_payload(
         "planned",
@@ -45,7 +45,7 @@ def wash_energy(values: Values) -> dict[str, object]:
     temp = values.integer("temp_c")
     ambient = values.integer("ambient_c")
     if not 0 <= ambient <= temp <= 100:
-        raise unusable("out_of_range", "temperatures must satisfy 0 <= ambient <= temp <= 100")
+        raise out_of_range("temperatures must satisfy 0 <= ambient <= temp <= 100")
     kwh = liquor * Decimal(temp - ambient) * Decimal("4.186") / 3600
     return verdict_payload(
         "priced", heat_kwh=v.quantize(kwh, "0.01"), heat_mj=v.quantize(kwh * Decimal("3.6"), "0.01")
@@ -63,7 +63,7 @@ def shrinkage_compensation(values: Values) -> dict[str, object]:
     target = values.positive("target_cm")
     shrinkage = values.bp_frac("shrinkage_bp")
     if not 0 <= shrinkage < 1:
-        raise unusable("out_of_range", "shrinkage_bp must be within 0..9999")
+        raise out_of_range("shrinkage_bp must be within 0..9999")
     cut = target / (1 - shrinkage)
     return verdict_payload(
         "compensated",
@@ -86,7 +86,7 @@ def wash_cycle_capacity(values: Values) -> dict[str, object]:
     load_kg = values.positive("load_kg")
     garment_kg = values.positive("garment_weight_kg")
     if handling < 0:
-        raise unusable("out_of_range", "handling cannot be negative")
+        raise out_of_range("handling cannot be negative")
     batches = shift // (cycle + handling)
     pieces_per_batch = floor(load_kg / garment_kg)
     return verdict_payload(
@@ -114,9 +114,7 @@ def marker_loss_cost(values: Values) -> dict[str, object]:
     price = Decimal(values.positive_int("fabric_cents_per_m"))
     marker_loss_quantity = values.positive_int("quantity")
     if not 0 < actual_bp <= achievable_bp <= 1:
-        raise unusable(
-            "out_of_range", "efficiencies must satisfy 0 < actual <= achievable <= 10000"
-        )
+        raise out_of_range("efficiencies must satisfy 0 < actual <= achievable <= 10000")
     ideal = consumption * actual_bp / achievable_bp
     waste_m = consumption - ideal
     return verdict_payload(
@@ -163,7 +161,7 @@ def breakdown_impact(values: Values) -> dict[str, object]:
     bottleneck_per_hour = values.positive("bottleneck_pieces_per_hour")
     shift_minutes = values.positive_int("shift_minutes")
     if breakdowns < 0:
-        raise unusable("out_of_range", "breakdowns cannot be negative")
+        raise out_of_range("breakdowns cannot be negative")
     downtime = Decimal(breakdowns) * repair_minutes
     lost = downtime / 60 * bottleneck_per_hour
     return verdict_payload(
@@ -187,7 +185,7 @@ def learning_payback(values: Values) -> dict[str, object]:
     gain_bp = values.bp_frac("efficiency_gain_bp")
     contribution = Decimal(values.positive_int("contribution_cents_per_piece"))
     if gain_bp <= 0:
-        raise unusable("out_of_range", "efficiency_gain_bp must be positive")
+        raise out_of_range("efficiency_gain_bp must be positive")
     weekly_gain = Decimal(pieces_per_week) * gain_bp * contribution
     weeks = training_cents / weekly_gain
     return verdict_payload(
@@ -209,7 +207,7 @@ def mtbf_mttr(values: Values) -> dict[str, object]:
     failures = values.positive_int("failures")
     repair_hours = values.decimal("repair_hours")
     if repair_hours < 0:
-        raise unusable("out_of_range", "repair hours cannot be negative")
+        raise out_of_range("repair hours cannot be negative")
     mtbf = operating_hours / failures
     mttr = repair_hours / failures
     availability = mtbf / (mtbf + mttr) * 100 if mtbf + mttr else Decimal(100)
@@ -255,7 +253,7 @@ def energy_per_garment(values: Values) -> dict[str, object]:
     other_cents = Decimal(values.integer("other_utility_cents"))
     energy_per_garments = values.positive_int("garments")
     if kwh < 0 or other_cents < 0:
-        raise unusable("out_of_range", "consumption and other cost cannot be negative")
+        raise out_of_range("consumption and other cost cannot be negative")
     electricity_cents = kwh * energy_per_rate
     energy_per_total = electricity_cents + other_cents
     return verdict_payload(
@@ -280,7 +278,7 @@ def carbon_footprint(values: Values) -> dict[str, object]:
     diesel_factor = values.positive("diesel_kg_co2_per_litre")
     carbon_footprint_garments = values.positive_int("garments")
     if kwh < 0 or diesel_litres < 0:
-        raise unusable("out_of_range", "energy use cannot be negative")
+        raise out_of_range("energy use cannot be negative")
     electricity_kg = kwh * grid_factor
     diesel_kg = diesel_litres * diesel_factor
     carbon_footprint_total = electricity_kg + diesel_kg

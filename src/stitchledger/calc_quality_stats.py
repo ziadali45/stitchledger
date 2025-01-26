@@ -8,7 +8,7 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.calc_spc import SPC_CALCS
 from stitchledger.engine import Calc, Values, ceil, grouped, pct
-from stitchledger.errors import unusable
+from stitchledger.errors import out_of_range, unusable
 from stitchledger.render import verdict_payload
 
 C = grouped("quality")
@@ -26,11 +26,9 @@ def p_chart_limits(values: Values) -> dict[str, object]:
     defects = values.integer("total_defects")
     subgroup = values.integer("subgroup_size")
     if inspected <= 0 or subgroup <= 0:
-        raise unusable("out_of_range", "inspected and subgroup_size must be positive")
+        raise out_of_range("inspected and subgroup_size must be positive")
     if defects > inspected:
-        raise unusable(
-            "out_of_range", "total_defects cannot exceed total_inspected", field="total_defects"
-        )
+        raise out_of_range("total_defects cannot exceed total_inspected", field="total_defects")
     p_bar = defects / inspected
     spread = 3 * math.sqrt(p_bar * (1 - p_bar) / subgroup)
     return {
@@ -52,10 +50,8 @@ def kappa_agreement(values: Values) -> dict[str, object]:
     observed = Decimal(values.integer("observed_agreement_bp")) / 10000
     expected = Decimal(values.integer("expected_agreement_bp")) / 10000
     if expected >= 1:
-        raise unusable(
-            "out_of_range",
-            "expected_agreement_bp must be below 10000",
-            field="expected_agreement_bp",
+        raise out_of_range(
+            "expected_agreement_bp must be below 10000", field="expected_agreement_bp"
         )
     kappa = (observed - expected) / (1 - expected)
     if kappa >= Decimal("0.80"):
@@ -121,7 +117,7 @@ def aql_switching(values: Values) -> dict[str, object]:
     accepts = values.integer("consecutive_accepts")
     rejects = values.integer("rejects_in_last_five")
     if accepts < 0 or not 0 <= rejects <= 5:
-        raise unusable("out_of_range", "accepts cannot be negative; rejects are within five lots")
+        raise out_of_range("accepts cannot be negative; rejects are within five lots")
     if severity == "normal" and rejects >= 2:
         nxt, reason = "tightened", "two rejects in five lots"
     elif severity == "normal" and accepts >= 5:
@@ -147,7 +143,7 @@ def defect_severity_score(values: Values) -> dict[str, object]:
     major = values.integer("major")
     minor = values.integer("minor")
     if min(critical, major, minor) < 0:
-        raise unusable("out_of_range", "defect counts cannot be negative")
+        raise out_of_range("defect counts cannot be negative")
     weighted = Decimal(critical * 10 + major * 3 + minor)
     defect_severity_score = weighted / inspected * 100
     defect_severity_verdict = (
@@ -181,7 +177,7 @@ def sample_lead_time(values: Values) -> dict[str, object]:
     first_pass_bp = values.integer("first_pass_bp")
     available = values.integer("available_days")
     if courier < 0 or available < 0 or not 0 < first_pass_bp <= 10_000:
-        raise unusable("out_of_range", "days cannot be negative; first_pass_bp within 1..10000")
+        raise out_of_range("days cannot be negative; first_pass_bp within 1..10000")
     per_round = making + courier + review
     expected_rounds = Decimal(10_000) / Decimal(first_pass_bp)
     expected_days = Decimal(per_round) * expected_rounds
@@ -229,7 +225,7 @@ def fit_iteration_cost(values: Values) -> dict[str, object]:
     pattern_hours = values.decimal("pattern_hours")
     pattern_rate = Decimal(values.positive_int("pattern_rate_cents_per_hour"))
     if courier_cents < 0 or pattern_hours < 0:
-        raise unusable("out_of_range", "courier and pattern hours cannot be negative")
+        raise out_of_range("courier and pattern hours cannot be negative")
     making = making_cents * fit_iteration_pieces
     pattern = pattern_hours * pattern_rate
     fit_iteration_total = making + courier_cents + pattern
@@ -255,7 +251,7 @@ def size_set_coverage(values: Values) -> dict[str, object]:
     sampled = values.integer("sampled_sizes")
     extremes = values.integer("extremes_sampled")
     if sampled < 0 or sampled > ordered or not 0 <= extremes <= 2:
-        raise unusable("out_of_range", "sampled within ordered sizes; extremes within 0..2")
+        raise out_of_range("sampled within ordered sizes; extremes within 0..2")
     return verdict_payload(
         "full" if sampled == ordered and extremes == 2 else "partial",
         coverage_pct=pct(Decimal(sampled), Decimal(ordered)),

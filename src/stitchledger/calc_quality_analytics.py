@@ -13,7 +13,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.engine import Calc, Values, ceil, grouped, pct, poisson_acceptance
-from stitchledger.errors import unusable
+from stitchledger.errors import out_of_range, unusable
 from stitchledger.render import verdict_payload
 
 C = grouped("quality")
@@ -47,7 +47,7 @@ def ewma_control_limit(values: Values) -> dict[str, object]:
     if smoothing == 0:
         raise unusable("bad_lambda", "lambda_bp must be above zero")
     if width == 0:
-        raise unusable("out_of_range", "limit_width must be positive", field="limit_width")
+        raise out_of_range("limit_width must be positive", field="limit_width")
     sigma_ewma = sigma * (smoothing / (2 - smoothing)).sqrt()
     half_width = width * sigma_ewma
     if smoothing <= Decimal("0.2"):

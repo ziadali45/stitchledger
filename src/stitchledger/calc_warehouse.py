@@ -6,7 +6,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.engine import Calc, Values, ceil, floor, grouped, pct
-from stitchledger.errors import unusable
+from stitchledger.errors import out_of_range, unusable
 from stitchledger.render import verdict_payload
 
 C = grouped("planning")
@@ -24,10 +24,10 @@ def label_roll_usage(values: Values) -> dict[str, object]:
     per_roll = values.positive_int("labels_per_roll")
     waste_bp = values.bp_frac("waste_bp")
     if not 0 <= waste_bp < 1:
-        raise unusable("out_of_range", "waste_bp must be within 0..9999", field="waste_bp")
+        raise out_of_range("waste_bp must be within 0..9999", field="waste_bp")
     usable = floor(Decimal(per_roll) * (1 - waste_bp))
     if usable <= 0:
-        raise unusable("out_of_range", "waste leaves no usable labels per roll")
+        raise out_of_range("waste leaves no usable labels per roll")
     rolls = ceil(Decimal(labels) / Decimal(usable))
     return verdict_payload(
         "planned",
@@ -49,7 +49,7 @@ def serial_capacity(values: Values) -> dict[str, object]:
     end = values.positive_int("end_serial")
     daily = values.positive_int("daily_labels")
     if end < start:
-        raise unusable("out_of_range", "end_serial cannot precede start_serial")
+        raise out_of_range("end_serial cannot precede start_serial")
     serial_capacity_value = end - start + 1
     return verdict_payload(
         "ample" if serial_capacity_value >= daily * 30 else "register_new_prefix",
@@ -71,7 +71,7 @@ def print_waste(values: Values) -> dict[str, object]:
     misprints = values.integer("misprints")
     cost_each = Decimal(values.integer("cost_cents_per_label"))
     if misprints < 0 or misprints > printed or cost_each < 0:
-        raise unusable("out_of_range", "misprints within printed; cost cannot be negative")
+        raise out_of_range("misprints within printed; cost cannot be negative")
     return verdict_payload(
         "within_budget" if misprints * 50 <= printed else "excess_waste",
         good_labels=printed - misprints,
@@ -94,7 +94,7 @@ def hangtag_cost(values: Values) -> dict[str, object]:
     pin = Decimal(values.integer("pin_cents"))
     labour = Decimal(values.integer("labour_cents_per_garment"))
     if min(ticket, sticker, pin, labour) < 0:
-        raise unusable("out_of_range", "component costs cannot be negative")
+        raise out_of_range("component costs cannot be negative")
     per_garment = ticket + sticker + pin + labour
     return verdict_payload(
         "priced",
@@ -116,7 +116,7 @@ def warehouse_space(values: Values) -> dict[str, object]:
     stack_levels = values.positive_int("stack_levels")
     aisle_bp = values.bp_frac("aisle_bp")
     if not 0 <= aisle_bp < 1:
-        raise unusable("out_of_range", "aisle_bp must be within 0..9999")
+        raise out_of_range("aisle_bp must be within 0..9999")
     pallets = ceil(Decimal(cartons) / per_pallet)
     positions = ceil(Decimal(pallets) / stack_levels)
     gross_positions = ceil(Decimal(positions) / (1 - aisle_bp))

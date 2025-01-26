@@ -12,7 +12,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.engine import Calc, Values, grouped, pct
-from stitchledger.errors import unusable
+from stitchledger.errors import out_of_range, unusable
 from stitchledger.render import verdict_payload
 
 C = grouped("planning")
@@ -57,7 +57,7 @@ def power_factor_penalty(values: Values) -> dict[str, object]:
     pf = values.bp_frac("power_factor_bp")
     target = values.bp_frac("target_bp")
     if pf <= 0 or target <= 0:
-        raise unusable("out_of_range", "power factor must be positive")
+        raise out_of_range("power factor must be positive")
     real_kw = apparent * pf
     # kvar = kW * tan(acos(pf)); computed via sqrt(1-pf^2)/pf.
     reactive = real_kw * (1 - pf * pf).sqrt() / pf
@@ -86,7 +86,7 @@ def air_leak_cost(values: Values) -> dict[str, object]:
     leak = values.positive("leak_litres_per_second")
     air_leak_hours = values.integer("hours_per_day")
     if not 0 < air_leak_hours <= 24:
-        raise unusable("out_of_range", "hours_per_day must be between 1 and 24")
+        raise out_of_range("hours_per_day must be between 1 and 24")
     cost_rate = values.integer("cost_cents_per_kwh")
     kw_per_unit = values.decimal("kw_per_litre_second")
     power_kw = leak * kw_per_unit
@@ -106,7 +106,7 @@ def steam_trap_loss(values: Values) -> dict[str, object]:
     """Failed-open steam trap loss as tonnes and money per year."""
     leak = values.integer("leak_kg_per_hour")
     if leak <= 0:
-        raise unusable("out_of_range", "leak_kg_per_hour must be positive")
+        raise out_of_range("leak_kg_per_hour must be positive")
     steam_trap_hours = values.integer("hours_per_year")
     cost_per_tonne = values.integer("steam_cost_cents_per_tonne")
     tonnes = Decimal(leak * steam_trap_hours) / 1000
@@ -126,7 +126,7 @@ def water_reuse_ratio(values: Values) -> dict[str, object]:
     garment_kg = values.positive("garment_kg")
     water_reuse_total = fresh + reused
     if water_reuse_total <= 0:
-        raise unusable("out_of_range", "total water must be positive")
+        raise out_of_range("total water must be positive")
     return verdict_payload(
         "strong_reuse" if reused * 2 >= water_reuse_total else "reuse_headroom",
         total_litres=water_reuse_total,
@@ -143,7 +143,7 @@ def effluent_load(values: Values) -> dict[str, object]:
     effluent = values.integer("effluent_litres")
     garment_kg = values.positive("garment_kg")
     if effluent <= 0:
-        raise unusable("out_of_range", "effluent_litres must be positive")
+        raise out_of_range("effluent_litres must be positive")
     concentration_mg_l = chemical * 1000000 / effluent
     return verdict_payload(
         "concentrated" if concentration_mg_l > 5000 else "dilute",
