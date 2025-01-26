@@ -11,7 +11,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.engine import Calc, Values, ceil, grouped, pct
-from stitchledger.errors import unusable
+from stitchledger.errors import out_of_range, unusable
 from stitchledger.render import verdict_payload
 
 C = grouped("production")
@@ -50,7 +50,7 @@ def fatigue_factor(values: Values) -> dict[str, object]:
     """
     fatigue_factor_hours = values.decimal("shift_hours")
     if fatigue_factor_hours <= 0 or fatigue_factor_hours > 24:
-        raise unusable("out_of_range", "shift_hours must be between 0 and 24")
+        raise out_of_range("shift_hours must be between 0 and 24")
     base = values.integer("base_efficiency_bp")
     fatigue = values.integer("fatigue_bp_per_hour")
     whole_hours = int(fatigue_factor_hours)

@@ -16,7 +16,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.engine import Calc, Values, ceil, grouped, pct
-from stitchledger.errors import unusable
+from stitchledger.errors import out_of_range, unusable
 from stitchledger.render import verdict_payload
 
 C = grouped("planning")
@@ -64,9 +64,9 @@ def pack_sizes(sizes: dict[str, int], ratio: dict[str, int], pieces_per_carton: 
     part-filled solid cartons for the warehouse to handle.
     """
     if pieces_per_carton <= 0:
-        raise unusable("out_of_range", "pieces_per_carton must be positive")
+        raise out_of_range("pieces_per_carton must be positive")
     if any(qty < 0 for qty in sizes.values()):
-        raise unusable("out_of_range", "size quantities must not be negative")
+        raise out_of_range("size quantities must not be negative")
     contents = ratio_contents(ratio, pieces_per_carton)
     max_ratio = min(
         (sizes.get(size, 0) // per_carton for size, per_carton in contents.items() if per_carton),

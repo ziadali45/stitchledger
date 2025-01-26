@@ -13,7 +13,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.engine import Calc, Values, grouped, pct
-from stitchledger.errors import unusable
+from stitchledger.errors import out_of_range
 from stitchledger.render import verdict_payload
 
 C = grouped("production")
@@ -73,14 +73,14 @@ def water_recycling_payback(values: Values) -> dict[str, object]:
     daily_water = values.positive("daily_process_water_m3")
     reuse_fraction = values.bp_frac("reuse_bp")
     if reuse_fraction <= 0 or reuse_fraction > 1:
-        raise unusable("out_of_range", "reuse_bp must be inside 1..10000")
+        raise out_of_range("reuse_bp must be inside 1..10000")
     reused_daily = daily_water * reuse_fraction
     combined_rate = values.decimal("water_rate_cents_per_m3") + values.decimal(
         "discharge_rate_cents_per_m3"
     )
     operating_days = values.positive_int("operating_days_year")
     if operating_days > 366:
-        raise unusable("out_of_range", "operating_days_year must not exceed 366")
+        raise out_of_range("operating_days_year must not exceed 366")
     gross_annual_saving = reused_daily * combined_rate * operating_days
     net_annual_saving = gross_annual_saving - values.decimal("maintenance_cents_year")
     capex = values.decimal("capex_cents")
@@ -111,7 +111,7 @@ def waste_diversion_rate(values: Values) -> dict[str, object]:
     landfill = values.decimal("landfill_kg")
     accounted = recycled + reused + landfill
     if accounted > total_waste:
-        raise unusable("out_of_range", "recycled, reused and landfill must not exceed total waste")
+        raise out_of_range("recycled, reused and landfill must not exceed total waste")
     diverted = recycled + reused
     target_fraction = values.bp_frac("target_bp")
     diversion_fraction = diverted / total_waste
@@ -145,7 +145,7 @@ def packaging_plastic_reduction(values: Values) -> dict[str, object]:
     current_grams = values.positive("current_g_per_piece")
     proposed_grams = values.decimal("proposed_g_per_piece")
     if proposed_grams >= current_grams:
-        raise unusable("out_of_range", "proposed_g_per_piece must be below current_g_per_piece")
+        raise out_of_range("proposed_g_per_piece must be below current_g_per_piece")
     saved_kg = (current_grams - proposed_grams) * piece_count / 1000
     avoided_kg_co2e = saved_kg * values.decimal("resin_factor_kg_co2e_per_kg")
     saving_cents = saved_kg * values.decimal("resin_price_cents_per_kg")
@@ -179,7 +179,7 @@ def transport_mode_shift(values: Values) -> dict[str, object]:
     current_factor = values.positive("current_factor_g_per_tonne_km")
     proposed_factor = values.decimal("proposed_factor_g_per_tonne_km")
     if proposed_factor >= current_factor:
-        raise unusable("out_of_range", "proposed factor must be below the current factor")
+        raise out_of_range("proposed factor must be below the current factor")
     tonne_km = freight_tonnes * lane_distance
     current_kg = tonne_km * current_factor / 1000
     proposed_kg = tonne_km * proposed_factor / 1000
@@ -213,7 +213,7 @@ def renewable_electricity_share(values: Values) -> dict[str, object]:
     purchased_kwh = values.decimal("purchased_renewable_kwh")
     renewable_kwh = solar_kwh + purchased_kwh
     if renewable_kwh > total_kwh:
-        raise unusable("out_of_range", "solar plus purchased renewable must not exceed total kwh")
+        raise out_of_range("solar plus purchased renewable must not exceed total kwh")
     grid_factor = values.decimal("grid_factor_kg_co2e_per_kwh")
     residual_kwh = total_kwh - renewable_kwh
     return verdict_payload(
@@ -239,7 +239,7 @@ def effluent_reuse_balance(values: Values) -> dict[str, object]:
     inflow = values.positive("inflow_m3_day")
     loss_fraction = values.bp_frac("treatment_loss_bp")
     if loss_fraction >= 1:
-        raise unusable("out_of_range", "treatment_loss_bp must be below 10000")
+        raise out_of_range("treatment_loss_bp must be below 10000")
     treated = inflow * (1 - loss_fraction)
     reuse_demand = values.decimal("reuse_demand_m3_day")
     discharge_limit = values.decimal("discharge_limit_m3_day")
@@ -279,7 +279,7 @@ def deadstock_reuse_value(values: Values) -> dict[str, object]:
     fabric_metres = values.positive("fabric_metres")
     usable_fraction = values.bp_frac("usable_bp")
     if usable_fraction <= 0 or usable_fraction > 1:
-        raise unusable("out_of_range", "usable_bp must be inside 1..10000")
+        raise out_of_range("usable_bp must be inside 1..10000")
     usable_metres = fabric_metres * usable_fraction
     gross_value = usable_metres * values.decimal("replacement_rate_cents_per_m")
     storage_months = values.positive_int("storage_months")

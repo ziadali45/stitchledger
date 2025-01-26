@@ -12,7 +12,7 @@ from statistics import NormalDist
 
 from stitchledger import validate as v
 from stitchledger.engine import Calc, Values, grouped, pct
-from stitchledger.errors import unusable
+from stitchledger.errors import out_of_range, unusable
 from stitchledger.render import verdict_payload
 
 C = grouped("planning")
@@ -35,7 +35,7 @@ def newsvendor_quantity(values: Values) -> dict[str, object]:
     z_score = Decimal(str(NormalDist().inv_cdf(float(fractile))))
     newsvendor_quantity_value = mean + z_score * std
     if newsvendor_quantity_value < 0:
-        raise unusable("out_of_range", "critical fractile implies a negative order quantity")
+        raise out_of_range("critical fractile implies a negative order quantity")
     return verdict_payload(
         "order_above_mean" if z_score > 0 else "order_below_mean",
         critical_fractile=v.quantize(fractile, "0.0001"),
@@ -89,7 +89,7 @@ def shade_sequence(values: Values) -> dict[str, object]:
     """
     deltas = values.decimal_list("shade_delta_e")
     if len(deltas) < 2:
-        raise unusable("out_of_range", "shade_delta_e needs at least two lots")
+        raise out_of_range("shade_delta_e needs at least two lots")
     stated_jump = sum(
         (abs(deltas[lot + 1] - deltas[lot]) for lot in range(len(deltas) - 1)), Decimal(0)
     )
@@ -125,7 +125,7 @@ def size_curve_allocation(values: Values) -> dict[str, object]:
     total_pieces = values.positive_int("total_pieces")
     ratio_sum = sum(ratios, Decimal(0))
     if ratio_sum <= 0 or any(ratio < 0 for ratio in ratios):
-        raise unusable("out_of_range", "size_ratios must be non-negative with a positive sum")
+        raise out_of_range("size_ratios must be non-negative with a positive sum")
     exact = [ratio * total_pieces / ratio_sum for ratio in ratios]
     allocated = [int(size_curve_share) for size_curve_share in exact]
     leftover = total_pieces - sum(allocated)

@@ -6,7 +6,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.engine import Calc, Values, ceil, grouped, pct
-from stitchledger.errors import unusable
+from stitchledger.errors import out_of_range
 from stitchledger.render import verdict_payload
 
 C = grouped("finance")
@@ -23,7 +23,7 @@ def freight_per_garment(values: Values) -> dict[str, object]:
         or freight_per_capacity <= 0
         or freight_per_pieces > freight_per_capacity
     ):
-        raise unusable("out_of_range", "pieces must be positive and within container capacity")
+        raise out_of_range("pieces must be positive and within container capacity")
     per_piece = container / freight_per_pieces
     full = container / freight_per_capacity
     return {
@@ -101,9 +101,7 @@ def price_escalation(values: Values) -> dict[str, object]:
     labour_share = Decimal(values.integer("labour_share_bp"))
     labour_inflation = Decimal(values.integer("labour_inflation_bp"))
     if fabric_share + labour_share > 10_000:
-        raise unusable(
-            "out_of_range", "fabric and labour shares cannot exceed 100 percent of price"
-        )
+        raise out_of_range("fabric and labour shares cannot exceed 100 percent of price")
     increase_bp = (fabric_share * fabric_inflation + labour_share * labour_inflation) / 10_000
     new_price = base * (1 + increase_bp / 10_000)
     return {
@@ -122,13 +120,11 @@ def lc_discount(values: Values) -> dict[str, object]:
     lc_discount_rate = values.bp_frac("annual_rate_bp")
     fee = Decimal(values.integer("fee_cents"))
     if lc_discount_rate < 0 or fee < 0:
-        raise unusable("out_of_range", "rate and fee cannot be negative")
+        raise out_of_range("rate and fee cannot be negative")
     discount = lc_discount_amount * lc_discount_rate * lc_discount_days / 365
     proceeds = lc_discount_amount - discount - fee
     if proceeds <= 0:
-        raise unusable(
-            "out_of_range", "discount and fee consume the LC amount", field="amount_cents"
-        )
+        raise out_of_range("discount and fee consume the LC amount", field="amount_cents")
     return {
         "discount_cents": int(v.quantize(discount, "1")),
         "fee_cents": int(fee),
@@ -150,7 +146,7 @@ def freight_break_even(values: Values) -> dict[str, object]:
     penalty_bp = values.bp_frac("penalty_bp_per_week")
     order_value = Decimal(values.positive_int("order_value_cents"))
     if min(air, sea, delay_days, penalty_bp) < 0:
-        raise unusable("out_of_range", "freight, delay and penalty cannot be negative")
+        raise out_of_range("freight, delay and penalty cannot be negative")
     premium = (air - sea) * freight_break_pieces
     penalty = order_value * penalty_bp * delay_days / 7
     return verdict_payload(

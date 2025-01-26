@@ -13,7 +13,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.engine import Calc, Values, ceil, grouped, paired_lengths, pct
-from stitchledger.errors import unusable
+from stitchledger.errors import out_of_range, unusable
 from stitchledger.render import verdict_payload
 
 C = grouped("planning")
@@ -36,7 +36,7 @@ def port_storage_tariff(values: Values) -> dict[str, object]:
     free_days = values["free_days"]
     tier1_days = values.positive_int("tier1_days")
     if not isinstance(free_days, int) or free_days < 0:
-        raise unusable("out_of_range", "free_days cannot be negative")
+        raise out_of_range("free_days cannot be negative")
     chargeable_days = max(port_storage_days - free_days, 0)
     tier1_used = min(chargeable_days, tier1_days)
     tier2_used = chargeable_days - tier1_used
@@ -94,17 +94,17 @@ def warehouse_slotting_velocity(values: Values) -> dict[str, object]:
     sku_cubes = values.decimal_list("cube_m3")
     skus = paired_lengths(sku_picks, sku_cubes, "picks/cube_m3")
     if any(cube <= 0 for cube in sku_cubes):
-        raise unusable("out_of_range", "cube_m3 entries must be positive")
+        raise out_of_range("cube_m3 entries must be positive")
     golden_slots = values.positive_int("golden_zone_slots")
     if golden_slots > skus:
-        raise unusable("out_of_range", "golden_zone_slots cannot exceed SKU count")
+        raise out_of_range("golden_zone_slots cannot exceed SKU count")
     ranked_slots = sorted(
         range(skus), key=lambda slot: sku_picks[slot] / sku_cubes[slot], reverse=True
     )
     golden_picks = sum((sku_picks[slot] for slot in ranked_slots[:golden_slots]), Decimal(0))
     total_picks = sum(sku_picks, Decimal(0))
     if total_picks <= 0:
-        raise unusable("out_of_range", "picks must total a positive count")
+        raise out_of_range("picks must total a positive count")
     golden_cube = sum((sku_cubes[slot] for slot in ranked_slots[:golden_slots]), Decimal(0))
     return verdict_payload(
         "slotting_effective"
@@ -133,7 +133,7 @@ def crossdock_door_schedule(values: Values) -> dict[str, object]:
     service_times = values.decimal_list("service_minutes")
     trucks = paired_lengths(arrivals, service_times, "arrivals_minutes/service_minutes")
     if any(service <= 0 for service in service_times):
-        raise unusable("out_of_range", "service_minutes entries must be positive")
+        raise out_of_range("service_minutes entries must be positive")
     doors = values.positive_int("doors")
     door_free_at = [Decimal(0)] * doors
     waits: list[Decimal] = []
@@ -171,9 +171,9 @@ def pallet_load_plan(values: Values) -> dict[str, object]:
     tare = values.decimal("pallet_tare_kg")
     usable_limit = limit - tare
     if usable_limit <= 0:
-        raise unusable("out_of_range", "pallet_limit_kg must exceed pallet_tare_kg")
+        raise out_of_range("pallet_limit_kg must exceed pallet_tare_kg")
     if any(weight <= 0 or weight > usable_limit for weight in carton_weights):
-        raise unusable("out_of_range", "each carton must fit a pallet on its own")
+        raise out_of_range("each carton must fit a pallet on its own")
     pallet_loads: list[Decimal] = []
     for weight in sorted(carton_weights, reverse=True):
         placed = False

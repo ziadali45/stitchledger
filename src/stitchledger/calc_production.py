@@ -13,7 +13,7 @@ from stitchledger.calc_people_models import PEOPLE_MODEL_CALCS
 from stitchledger.calc_reliability import RELIABILITY_CALCS
 from stitchledger.calc_sustainability_models import SUSTAINABILITY_MODEL_CALCS
 from stitchledger.engine import Calc, Values, ceil, floor, grouped, pct
-from stitchledger.errors import unusable
+from stitchledger.errors import out_of_range
 from stitchledger.render import verdict_payload
 
 C = grouped("production")
@@ -125,7 +125,7 @@ def marker_efficiency(values: Values) -> dict[str, object]:
     pattern = values.positive("pattern_area_m2")
     marker = values.positive("marker_area_m2")
     if pattern > marker:
-        raise unusable("out_of_range", "pattern area cannot exceed marker area")
+        raise out_of_range("pattern area cannot exceed marker area")
     eff = pct(pattern, marker)
     return {"efficiency_pct": eff, "waste_pct": v.quantize(Decimal(100) - eff)}
 
@@ -202,7 +202,7 @@ def incentive_tier(values: Values) -> dict[str, object]:
     base = Decimal(values.positive_int("base_rate_cents"))
     premium = Decimal(values.positive_int("premium_rate_cents"))
     if threshold < 0:
-        raise unusable("out_of_range", "threshold cannot be negative")
+        raise out_of_range("threshold cannot be negative")
     base_pieces = min(incentive_tier_pieces, threshold)
     premium_pieces = incentive_tier_pieces - base_pieces
     incentive_tier_total = base * base_pieces + premium * premium_pieces
@@ -225,7 +225,7 @@ def bonus_pool_split(values: Values) -> dict[str, object]:
     pool = values.positive_int("pool_cents")
     weights = [values.integer(name) for name in ("weight_a", "weight_b", "weight_c")]
     if min(weights) < 0 or sum(weights) == 0:
-        raise unusable("out_of_range", "weights cannot be negative or all zero")
+        raise out_of_range("weights cannot be negative or all zero")
     total_weight = sum(weights)
     shares = [pool * weight // total_weight for weight in weights]
     return verdict_payload(
@@ -248,7 +248,7 @@ def dhu_gate(values: Values) -> dict[str, object]:
     defects = values.integer("defects")
     dhu_gate_limit = values.decimal("dhu_limit")
     if defects < 0 or dhu_gate_limit < 0:
-        raise unusable("out_of_range", "defects and limit cannot be negative")
+        raise out_of_range("defects and limit cannot be negative")
     dhu = Decimal(defects) * 100 / produced
     return verdict_payload(
         "gate_passed" if dhu <= dhu_gate_limit else "gate_failed",
@@ -270,7 +270,7 @@ def operator_share(values: Values) -> dict[str, object]:
     own = values.integer("own_efficiency_bp")
     operator_share_total = values.positive_int("total_efficiency_bp")
     if own < 0 or own > operator_share_total:
-        raise unusable("out_of_range", "own efficiency must be within total efficiency")
+        raise out_of_range("own efficiency must be within total efficiency")
     operator_share_value = produced * own // operator_share_total
     return verdict_payload(
         "shared",

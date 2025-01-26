@@ -14,7 +14,7 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.calc_service_models import SERVICE_MODEL_CALCS
 from stitchledger.engine import Calc, Values, grouped, paired_lengths, pct
-from stitchledger.errors import unusable
+from stitchledger.errors import out_of_range, unusable
 from stitchledger.render import verdict_payload
 
 C = grouped("planning")
@@ -32,7 +32,7 @@ def lpt_balance(values: Values) -> dict[str, object]:
     tasks = sorted(values.decimal_list("task_minutes"), reverse=True)
     lpt_balance_operators = values.positive_int("operators")
     if any(task <= 0 for task in tasks):
-        raise unusable("out_of_range", "task_minutes entries must be positive")
+        raise out_of_range("task_minutes entries must be positive")
     loads = [Decimal(0)] * lpt_balance_operators
     dealt = [0] * lpt_balance_operators
     for task in tasks:
@@ -67,7 +67,7 @@ def johnson_sequence(values: Values) -> dict[str, object]:
     sewing = values.decimal_list("sewing_minutes")
     lots = paired_lengths(cutting, sewing, "cutting_minutes/sewing_minutes")
     if any(minutes <= 0 for minutes in cutting + sewing):
-        raise unusable("out_of_range", "machine minutes must be positive")
+        raise out_of_range("machine minutes must be positive")
     front = sorted(
         (lot for lot in range(lots) if cutting[lot] <= sewing[lot]), key=lambda lot: cutting[lot]
     )
@@ -109,7 +109,7 @@ def first_fit_decreasing(values: Values) -> dict[str, object]:
     cartons = sorted(values.decimal_list("carton_kg"), reverse=True)
     first_fit_capacity = values.positive("capacity_kg")
     if any(carton <= 0 for carton in cartons):
-        raise unusable("out_of_range", "carton_kg entries must be positive")
+        raise out_of_range("carton_kg entries must be positive")
     overweight = [carton for carton in cartons if carton > first_fit_capacity]
     if overweight:
         raise unusable(
@@ -153,11 +153,11 @@ def knapsack_carton(values: Values) -> dict[str, object]:
     items = paired_lengths(weights, worth, "weights_g/values_cents")
     knapsack_carton_capacity = values.positive_int("capacity_g")
     if knapsack_carton_capacity > 200_000:
-        raise unusable("out_of_range", "capacity_g above 200000 is not planned exactly")
+        raise out_of_range("capacity_g above 200000 is not planned exactly")
     if any(weight <= 0 for weight in weights):
-        raise unusable("out_of_range", "weights_g entries must be positive")
+        raise out_of_range("weights_g entries must be positive")
     if items * (knapsack_carton_capacity + 1) > 2_000_000:
-        raise unusable("out_of_range", "exact knapsack table would exceed two million cells")
+        raise out_of_range("exact knapsack table would exceed two million cells")
     table: list[list[int]] = [[0] * (knapsack_carton_capacity + 1)]
     for item in range(items):
         previous = table[-1]

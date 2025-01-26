@@ -6,7 +6,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.engine import Calc, Values, ceil, grouped, pct
-from stitchledger.errors import unusable
+from stitchledger.errors import out_of_range
 from stitchledger.render import verdict_payload
 
 C = grouped("finance")
@@ -28,7 +28,7 @@ def subcontract_vs_inhouse(values: Values) -> dict[str, object]:
     efficiency_bp = values.bp_frac("efficiency_bp")
     transport = Decimal(values.integer("transport_cents_per_piece"))
     if not 0 < efficiency_bp <= 1 or transport < 0:
-        raise unusable("out_of_range", "efficiency must be within 1..10000bp")
+        raise out_of_range("efficiency must be within 1..10000bp")
     inhouse = smv * cpm / efficiency_bp
     vendor_total = vendor_rate + transport
     return verdict_payload(
@@ -51,7 +51,7 @@ def vendor_reject_cost(values: Values) -> dict[str, object]:
     vendor_reject_rate = Decimal(values.positive_int("rate_cents_per_piece"))
     fabric_cents = Decimal(values.integer("fabric_cents_per_piece"))
     if not 0 <= rejected < sent or fabric_cents < 0:
-        raise unusable("out_of_range", "rejected must be below sent quantity")
+        raise out_of_range("rejected must be below sent quantity")
     accepted = sent - rejected
     vendor_reject_total = Decimal(accepted) * vendor_reject_rate + Decimal(rejected) * fabric_cents
     return verdict_payload(
@@ -106,7 +106,7 @@ def profit_sensitivity(values: Values) -> dict[str, object]:
     fabric_rise_bp = values.bp_frac("fabric_rise_bp")
     efficiency_drop_bp = values.bp_frac("efficiency_drop_bp")
     if other < 0 or efficiency_drop_bp >= 1:
-        raise unusable("out_of_range", "other cost >= 0, efficiency drop < 10000bp")
+        raise out_of_range("other cost >= 0, efficiency drop < 10000bp")
     base_cost = fabric + labour + other
     fabric_cost = fabric * (1 + fabric_rise_bp) + labour + other
     labour_cost = fabric + labour / (1 - efficiency_drop_bp) + other
@@ -136,7 +136,7 @@ def contribution_per_minute(values: Values) -> dict[str, object]:
     smv = values.positive("smv_minutes")
     fixed_per_day = Decimal(values.integer("fixed_cost_cents_per_day"))
     if fixed_per_day < 0:
-        raise unusable("out_of_range", "fixed cost cannot be negative")
+        raise out_of_range("fixed cost cannot be negative")
     contribution = price - variable
     per_minute = contribution / smv
     break_even_minutes = ceil(fixed_per_day / per_minute) if per_minute > 0 else None
