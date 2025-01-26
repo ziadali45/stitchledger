@@ -12,7 +12,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.errors import refused, unusable
+from stitchledger.errors import out_of_range, refused, unusable
 from stitchledger.records import create_record, get_record
 from stitchledger.render import Payload, verdict_payload
 from stitchledger.specs import entity
@@ -90,7 +90,7 @@ def allocate_ratio(total: int, ratios: list[int]) -> list[int]:
     the result always sums to ``total`` exactly, never off by rounding.
     """
     if total < 0:
-        raise unusable("out_of_range", "total must not be negative", field="total")
+        raise out_of_range("total must not be negative", field="total")
     if not ratios or any(ratio < 0 for ratio in ratios) or sum(ratios) == 0:
         raise unusable("bad_ratio", "ratios must be non-negative with a positive sum")
     weight = sum(ratios)

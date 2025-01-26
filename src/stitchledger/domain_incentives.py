@@ -15,7 +15,7 @@ import re
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.errors import refused, unusable
+from stitchledger.errors import bad_transition, refused, unusable
 from stitchledger.records import create_record, get_record, resolve_ref
 from stitchledger.render import Payload, verdict_payload
 from stitchledger.specs import entity
@@ -189,9 +189,8 @@ def _move_payout(session: Session, payout_id: int, *, from_status: str, to_statu
     with session.transaction():
         payout = get_record(session, entity("incentive-payout"), payout_id)
         if payout["status"] != from_status:
-            raise refused(
-                "bad_transition",
-                f"payout is {payout['status']}; only {from_status} can move to {to_status}",
+            raise bad_transition(
+                f"payout is {payout['status']}; only {from_status} can move to {to_status}"
             )
         session.update(
             "incentive_payouts",

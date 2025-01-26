@@ -14,7 +14,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.domain_grading import parse_ratio_spec
-from stitchledger.errors import refused
+from stitchledger.errors import bad_transition, refused
 from stitchledger.records import create_record, get_record, resolve_ref
 from stitchledger.render import Payload, verdict_payload
 from stitchledger.specs import entity
@@ -169,9 +169,7 @@ def link_shipment_cartons(
     with session.transaction():
         shipment = get_record(session, entity("shipment"), shipment_key)
         if shipment["status"] in {"delivered", "cancelled"}:
-            raise refused(
-                "bad_transition", f"shipment is {shipment['status']}; cartons link before delivery"
-            )
+            raise bad_transition(f"shipment is {shipment['status']}; cartons link before delivery")
         link_shipment_cartons = []
         for code in codes:
             carton_id = resolve_ref(session, "cartons", code, "carton")

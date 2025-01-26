@@ -16,7 +16,7 @@ from datetime import date
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.errors import refused
+from stitchledger.errors import bad_transition, refused
 from stitchledger.records import create_record, get_record
 from stitchledger.render import Payload, dated_payload
 from stitchledger.specs import entity
@@ -146,9 +146,7 @@ def waive_accrual(session: Session, accrual_id: int, *, reason: str, actor: str)
     with session.transaction():
         accrual = get_record(session, entity("penalty-accrual"), accrual_id)
         if accrual["status"] != "accrued":
-            raise refused(
-                "bad_transition", f"accrual is {accrual['status']}; only accrued can waive"
-            )
+            raise bad_transition(f"accrual is {accrual['status']}; only accrued can waive")
         session.update(
             "penalty_accruals",
             accrual_id,
@@ -251,9 +249,7 @@ def settle_debit_note(session: Session, note_id: int, *, amount: str, actor: str
     with session.transaction():
         note = get_record(session, entity("debit-note"), note_id)
         if note["status"] != "accepted":
-            raise refused(
-                "bad_transition", f"debit note is {note['status']}; only accepted can settle"
-            )
+            raise bad_transition(f"debit note is {note['status']}; only accepted can settle")
         outstanding = row_int(note, "amount_cents") - row_int(note, "paid_cents")
         if cents > outstanding:
             raise refused(

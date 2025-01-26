@@ -13,7 +13,7 @@ from datetime import date
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.errors import refused
+from stitchledger.errors import bad_transition, refused
 from stitchledger.records import get_record
 from stitchledger.render import Payload, verdict_payload
 from stitchledger.specs import entity
@@ -40,10 +40,8 @@ def complete_job(
     with session.transaction():
         job = get_record(session, entity("maintenance-job"), job_id)
         if job["status"] not in ("scheduled", "in_progress"):
-            raise refused(
-                "bad_transition",
-                f"maintenance job is {job['status']}; only open jobs complete",
-                status=job["status"],
+            raise bad_transition(
+                f"maintenance job is {job['status']}; only open jobs complete", status=job["status"]
             )
         if day < date.fromisoformat(str(job["scheduled_date"])):
             raise refused(

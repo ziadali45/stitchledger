@@ -12,7 +12,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.errors import refused
+from stitchledger.errors import bad_transition, refused
 from stitchledger.records import get_record
 from stitchledger.render import Payload, verdict_payload
 from stitchledger.specs import entity
@@ -163,8 +163,7 @@ def start_cutting(session: Session, key: object, *, actor: str) -> Payload:
     with session.transaction():
         plan = get_record(session, entity("cut-plan"), key)
         if plan["status"] != "planned":
-            raise refused(
-                "bad_transition",
+            raise bad_transition(
                 f"cut-plan cannot move {plan['status']} -> cutting",
                 **{"from": str(plan["status"]), "to": "cutting"},
             )

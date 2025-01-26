@@ -6,7 +6,7 @@ from datetime import date
 
 from stitchledger import validate as v
 from stitchledger.domain_quality import require_releasable
-from stitchledger.errors import refused, unusable
+from stitchledger.errors import bad_transition, refused, unusable
 from stitchledger.records import create_record, get_record, resolve_ref
 from stitchledger.render import Payload, dated_payload
 from stitchledger.specs import entity
@@ -19,7 +19,7 @@ def pay_invoice(session: Session, key: object, *, amount: object, actor: str) ->
     with session.transaction():
         invoice = get_record(session, entity("invoice"), key)
         if invoice["status"] in {"paid", "void"}:
-            raise refused("bad_transition", f"invoice is {invoice['status']} and cannot be paid")
+            raise bad_transition(f"invoice is {invoice['status']} and cannot be paid")
         paid_before = row_int(invoice, "paid_cents")
         paid = paid_before + cents
         pay_invoice_total = row_int(invoice, "amount_cents")

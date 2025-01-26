@@ -13,7 +13,7 @@ from datetime import date
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.errors import StitchError, refused
+from stitchledger.errors import StitchError, bad_transition, refused
 from stitchledger.records import get_record
 from stitchledger.render import Payload, dated_payload, verdict_payload
 from stitchledger.specs import entity
@@ -184,7 +184,7 @@ def close_finding(session: Session, key: object, *, actor: str) -> Payload:
     with session.transaction():
         finding = get_record(session, entity("audit-finding"), key)
         if finding["status"] == "closed":
-            raise refused("bad_transition", "audit-finding is already closed")
+            raise bad_transition("audit-finding is already closed")
         close_finding_rows = session.fetchall(
             "SELECT status FROM capa_actions WHERE finding_id = ?", (row_int(finding, "id"),)
         )
@@ -212,8 +212,7 @@ def verify_capa(session: Session, key: object, *, actor: str) -> Payload:
     with session.transaction():
         action = get_record(session, entity("capa-action"), key)
         if action["status"] != "done":
-            raise refused(
-                "bad_transition",
+            raise bad_transition(
                 f"capa-action cannot move {action['status']} -> verified",
                 **{"from": str(action["status"]), "to": "verified"},
             )
