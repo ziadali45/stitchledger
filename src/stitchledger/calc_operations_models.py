@@ -12,7 +12,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.engine import Calc, Values, ceil, grouped, paired_lengths, pct
-from stitchledger.errors import unusable
+from stitchledger.errors import out_of_range
 from stitchledger.render import verdict_payload
 
 C = grouped("production")
@@ -33,7 +33,7 @@ def bundle_flow_time(values: Values) -> dict[str, object]:
     if any(minutes <= 0 for minutes in stage_minutes) or any(
         count <= 0 or count != count.to_integral_value() for count in station_counts
     ):
-        raise unusable("out_of_range", "stage minutes and station counts must be positive")
+        raise out_of_range("stage minutes and station counts must be positive")
     bundle_count = values.positive_int("bundles")
     effective_cycles = [stage_minutes[slot] / station_counts[slot] for slot in range(stages)]
     bottleneck_cycle = max(effective_cycles)
@@ -68,7 +68,7 @@ def sewing_line_ramp_plan(values: Values) -> dict[str, object]:
     daily_gain = values.bp_frac("daily_gain_bp")
     ramp_days = values.positive_int("days")
     if start_efficiency <= 0 or start_efficiency > 1:
-        raise unusable("out_of_range", "start_efficiency_bp must be inside 1..10000")
+        raise out_of_range("start_efficiency_bp must be inside 1..10000")
     cumulative_pieces = Decimal(0)
     efficiency = start_efficiency
     target_day = 0
@@ -106,7 +106,7 @@ def press_capacity_plan(values: Values) -> dict[str, object]:
     station_count = values.positive_int("stations")
     efficiency = values.bp_frac("efficiency_bp")
     if efficiency <= 0:
-        raise unusable("out_of_range", "efficiency_bp must be positive")
+        raise out_of_range("efficiency_bp must be positive")
     shift_minutes = values.positive("shift_minutes")
     pieces_per_hour = Decimal(station_count) * Decimal(3600) / cycle_seconds * efficiency
     required_hours = Decimal(piece_count) / pieces_per_hour
@@ -140,7 +140,7 @@ def finishing_line_balance(values: Values) -> dict[str, object]:
     if any(minutes <= 0 for minutes in operation_minutes) or any(
         count <= 0 or count != count.to_integral_value() for count in operator_counts
     ):
-        raise unusable("out_of_range", "operation minutes and operators must be positive")
+        raise out_of_range("operation minutes and operators must be positive")
     target_pitch = values.positive("target_pitch_minutes")
     effective_pitches = [
         operation_minutes[slot] / operator_counts[slot] for slot in range(operations)
@@ -170,7 +170,7 @@ def dye_machine_scheduling(values: Values) -> dict[str, object]:
     """
     cycle_minutes = values.decimal_list("cycle_minutes")
     if any(cycle <= 0 for cycle in cycle_minutes):
-        raise unusable("out_of_range", "cycle_minutes entries must be positive")
+        raise out_of_range("cycle_minutes entries must be positive")
     machine_count = values.positive_int("machines")
     machine_free_at = [Decimal(0)] * machine_count
     completion_times: list[Decimal] = []
@@ -208,7 +208,7 @@ def wash_machine_load_factor(values: Values) -> dict[str, object]:
     capacity = values.positive("capacity_kg")
     cycle_minutes = values.positive_int("cycle_minutes")
     if any(load <= 0 or load > capacity for load in load_weights):
-        raise unusable("out_of_range", "each load_kg entry must fit machine capacity")
+        raise out_of_range("each load_kg entry must fit machine capacity")
     load_factors = [load / capacity for load in load_weights]
     average_factor = sum(load_factors, Decimal(0)) / len(load_factors)
     underloaded = sum(1 for factor in load_factors if factor < Decimal("0.7"))
@@ -243,7 +243,7 @@ def print_table_repeat(values: Values) -> dict[str, object]:
     table_count = values.positive_int("tables")
     efficiency = values.bp_frac("efficiency_bp")
     if efficiency <= 0:
-        raise unusable("out_of_range", "efficiency_bp must be positive")
+        raise out_of_range("efficiency_bp must be positive")
     setup_hours = Decimal(colour_count) * setup_minutes / 60
     run_hours = Decimal(piece_count) / (speed * table_count * efficiency)
     total_hours = setup_hours + run_hours

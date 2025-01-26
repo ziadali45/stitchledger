@@ -18,7 +18,7 @@ from stitchledger.calc_resource_models import RESOURCE_MODEL_CALCS
 from stitchledger.calc_schedule_risk import SCHEDULE_RISK_CALCS
 from stitchledger.calc_utilities import UTILITY_CALCS
 from stitchledger.engine import Calc, Values, ceil, floor, grouped, pct
-from stitchledger.errors import unusable
+from stitchledger.errors import out_of_range
 from stitchledger.render import verdict_payload
 
 C = grouped("planning")
@@ -50,7 +50,7 @@ def production_days(values: Values) -> dict[str, object]:
     minutes = values.positive("shift_minutes")
     efficiency = values.bp_frac("efficiency_bp")
     if production_days_operators <= 0 or efficiency <= 0:
-        raise unusable("out_of_range", "operators and efficiency must be positive")
+        raise out_of_range("operators and efficiency must be positive")
     daily = production_days_operators * minutes * efficiency / smv
     production_days_value = qty / daily
     return {
@@ -76,7 +76,7 @@ def lead_time(values: Values) -> dict[str, object]:
     overlap = values.integer("overlap_days")
     lead_time_total = max(stages[0], stages[1]) + stages[2] + stages[3] + stages[4] - overlap
     if lead_time_total < 0:
-        raise unusable("out_of_range", "overlap exceeds the critical path")
+        raise out_of_range("overlap exceeds the critical path")
     return {"critical_path_days": lead_time_total, "material_days": max(stages[0], stages[1])}
 
 
@@ -131,7 +131,7 @@ def ratio_allocation(values: Values) -> dict[str, object]:
     ratio_allocation_total = values.integer("total")
     weights = [values.decimal(name) for name in ("weight_a", "weight_b", "weight_c")]
     if sum(weights) <= 0:
-        raise unusable("out_of_range", "ratio weights must sum above zero")
+        raise out_of_range("ratio weights must sum above zero")
     exact = [Decimal(ratio_allocation_total) * weight / sum(weights) for weight in weights]
     floors = [floor(item) for item in exact]
     remainder = ratio_allocation_total - sum(floors)
@@ -170,7 +170,7 @@ def eoq(values: Values) -> dict[str, object]:
     order_cost = float(values.integer("order_cost_cents"))
     holding = float(values.integer("holding_cost_cents_per_unit_year"))
     if annual <= 0 or holding <= 0:
-        raise unusable("out_of_range", "annual demand and holding cost must be positive")
+        raise out_of_range("annual demand and holding cost must be positive")
     qty = math.sqrt(2 * annual * order_cost / holding)
     return {"eoq_units": math.ceil(qty), "orders_per_year": v.quantize(Decimal(str(annual / qty)))}
 
@@ -182,7 +182,7 @@ def learning_curve(values: Values) -> dict[str, object]:
     units = values.integer("cumulative_units")
     learning_curve_rate = float(values.decimal("learning_rate_pct")) / 100
     if units <= 0 or not 0 < learning_curve_rate <= 1:
-        raise unusable("out_of_range", "units positive and learning rate in (0,100]")
+        raise out_of_range("units positive and learning rate in (0,100]")
     exponent = math.log(learning_curve_rate) / math.log(2)
     unit_time = float(first) * units**exponent
     return {
@@ -197,7 +197,7 @@ def absenteeism_cover(values: Values) -> dict[str, object]:
     required = Decimal(values.integer("operators_required"))
     absence_bp = values.bp_frac("absence_bp")
     if absence_bp >= 1:
-        raise unusable("out_of_range", "absence rate must be below 100 percent")
+        raise out_of_range("absence rate must be below 100 percent")
     roster = required / (1 - absence_bp)
     return {"roster_operators": ceil(roster), "floaters": ceil(roster) - int(required)}
 
@@ -276,7 +276,7 @@ def operators_for_date(values: Values) -> dict[str, object]:
     minutes = values.positive("shift_minutes")
     efficiency = Decimal(values.integer("efficiency_bp")) / 10000
     if operators_for_days <= 0 or efficiency <= 0:
-        raise unusable("out_of_range", "working_days and efficiency must be positive")
+        raise out_of_range("working_days and efficiency must be positive")
     required_minutes = operators_for_quantity * smv / efficiency
     per_operator = minutes * operators_for_days
     operators_for_operators = math.ceil(required_minutes / per_operator)

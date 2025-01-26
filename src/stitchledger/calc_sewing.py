@@ -6,7 +6,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.engine import Calc, Values, ceil, floor, grouped, pct
-from stitchledger.errors import unusable
+from stitchledger.errors import out_of_range
 from stitchledger.render import verdict_payload
 
 C = grouped("production")
@@ -20,9 +20,7 @@ def sewing_speed(values: Values) -> dict[str, object]:
     spm = values.positive("machine_spm")
     handling = values.decimal("handling_seconds")
     if handling < 0:
-        raise unusable(
-            "out_of_range", "handling_seconds cannot be negative", field="handling_seconds"
-        )
+        raise out_of_range("handling_seconds cannot be negative", field="handling_seconds")
     stitches = seam_cm * density
     sewing_seconds = stitches / spm * 60
     cycle = sewing_seconds + handling
@@ -66,7 +64,7 @@ def marker_length(values: Values) -> dict[str, object]:
     efficiency_bp = values.bp_frac("marker_efficiency_bp")
     end_loss_m = values.decimal("end_loss_m")
     if not 0 < efficiency_bp <= 1 or end_loss_m < 0:
-        raise unusable("out_of_range", "efficiency within 1..10000bp, end loss >= 0")
+        raise out_of_range("efficiency within 1..10000bp, end loss >= 0")
     net = consumption * garments_per_lay
     marker = net / efficiency_bp
     return verdict_payload(
@@ -113,10 +111,10 @@ def fabric_roll_yield(values: Values) -> dict[str, object]:
     remnant_m = values.decimal("remnant_m")
     consumption = values.positive("consumption_m_per_garment")
     if remnant_m < 0 or remnant_m >= roll_m:
-        raise unusable("out_of_range", "remnant must be below roll length")
+        raise out_of_range("remnant must be below roll length")
     usable = roll_m * (1 - defect_bp) - remnant_m
     if usable <= 0:
-        raise unusable("out_of_range", "defects and remnant consume the roll")
+        raise out_of_range("defects and remnant consume the roll")
     return verdict_payload(
         "yielded",
         usable_m=v.quantize(usable, "0.01"),
@@ -138,7 +136,7 @@ def operator_rotation(values: Values) -> dict[str, object]:
     handover = values.decimal("handover_minutes")
     operator_rotation_operators = values.positive_int("operators")
     if handover < 0 or max_stretch > shift_minutes:
-        raise unusable("out_of_range", "stretch must fit the shift, handover >= 0")
+        raise out_of_range("stretch must fit the shift, handover >= 0")
     rotations = ceil(Decimal(shift_minutes) / max_stretch)
     stretch = Decimal(shift_minutes) / rotations
     lost = Decimal(rotations - 1) * handover * operator_rotation_operators

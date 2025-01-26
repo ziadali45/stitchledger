@@ -6,7 +6,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.engine import Calc, Values, ceil, grouped, pct
-from stitchledger.errors import unusable
+from stitchledger.errors import out_of_range
 from stitchledger.render import verdict_payload
 
 C = grouped("quality")
@@ -23,7 +23,7 @@ def np_chart_limits(values: Values) -> dict[str, object]:
     defectives = values.integer("total_defectives")
     subgroups = values.positive_int("subgroups")
     if defectives < 0 or defectives > subgroup * subgroups:
-        raise unusable("out_of_range", "defectives cannot exceed inspected pieces")
+        raise out_of_range("defectives cannot exceed inspected pieces")
     p_bar = Decimal(defectives) / Decimal(subgroup * subgroups)
     centre = Decimal(subgroup) * p_bar
     spread = Decimal(3) * (centre * (1 - p_bar)).sqrt()
@@ -47,7 +47,7 @@ def u_chart_limits(values: Values) -> dict[str, object]:
     units = values.positive_int("total_units")
     sample_units = values.positive_int("sample_units")
     if defects < 0:
-        raise unusable("out_of_range", "defects cannot be negative")
+        raise out_of_range("defects cannot be negative")
     u_bar = Decimal(defects) / Decimal(units)
     spread = Decimal(3) * (u_bar / sample_units).sqrt()
     return verdict_payload(
@@ -71,7 +71,7 @@ def cusum_signal(values: Values) -> dict[str, object]:
     prior = values.decimal("prior_cusum")
     interval = values.positive("decision_interval")
     if min(observed, target, allowance, prior) < 0:
-        raise unusable("out_of_range", "rates, allowance and prior CUSUM cannot be negative")
+        raise out_of_range("rates, allowance and prior CUSUM cannot be negative")
     cusum = max(Decimal(0), prior + observed - target - allowance)
     return verdict_payload(
         "signal" if cusum >= interval else "in_control",
@@ -93,7 +93,7 @@ def measurement_bias(values: Values) -> dict[str, object]:
     range_reading = values.decimal("range_reading")
     tolerance = values.positive("tolerance")
     if range_reading < 0:
-        raise unusable("out_of_range", "range cannot be negative")
+        raise out_of_range("range cannot be negative")
     bias = mean_reading - reference
     return verdict_payload(
         "acceptable" if abs(bias) * 10 <= tolerance else "recalibrate",
@@ -115,7 +115,7 @@ def certification_coverage(values: Values) -> dict[str, object]:
     certified = values.integer("certified_current")
     required_bp = values.bp_frac("required_bp")
     if not 0 <= certified <= certification_coverage_operators:
-        raise unusable("out_of_range", "certified cannot exceed operators")
+        raise out_of_range("certified cannot exceed operators")
     required = ceil(Decimal(certification_coverage_operators) * required_bp)
     return verdict_payload(
         "covered" if certified >= required else "certify_more",
@@ -180,9 +180,9 @@ def process_drift(values: Values) -> dict[str, object]:
     late_defects = values.integer("late_defects")
     late_inspected = values.positive_int("late_inspected")
     if min(early_defects, late_defects) < 0:
-        raise unusable("out_of_range", "defects cannot be negative")
+        raise out_of_range("defects cannot be negative")
     if early_defects > early_inspected or late_defects > late_inspected:
-        raise unusable("out_of_range", "defects cannot exceed inspected")
+        raise out_of_range("defects cannot exceed inspected")
     early_rate = Decimal(early_defects) / early_inspected * 100
     late_rate = Decimal(late_defects) / late_inspected * 100
     drift = late_rate - early_rate
@@ -209,7 +209,7 @@ def defect_clustering(values: Values) -> dict[str, object]:
     worst_pieces = values.positive_int("worst_bundle_pieces")
     total_pieces = values.positive_int("total_pieces")
     if not 0 <= worst_defects <= total_defects or worst_pieces > total_pieces:
-        raise unusable("out_of_range", "worst bundle cannot exceed totals")
+        raise out_of_range("worst bundle cannot exceed totals")
     defect_share = Decimal(worst_defects) / total_defects
     piece_share = Decimal(worst_pieces) / total_pieces
     ratio = defect_share / piece_share if piece_share else Decimal(0)

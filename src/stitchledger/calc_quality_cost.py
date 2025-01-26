@@ -7,7 +7,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.engine import Calc, Values, ceil, grouped, pct
-from stitchledger.errors import unusable
+from stitchledger.errors import out_of_range
 from stitchledger.render import verdict_payload
 
 C = grouped("quality")
@@ -54,7 +54,7 @@ def sample_size_attribute(values: Values) -> dict[str, object]:
     sample_size_margin = float(values.decimal("margin_pct")) / 100
     z = float(values.decimal("z"))
     if not 0 < sample_size_rate < 1 or sample_size_margin <= 0:
-        raise unusable("out_of_range", "expected rate in (0,100) and margin positive")
+        raise out_of_range("expected rate in (0,100) and margin positive")
     n = (
         z
         * z
@@ -96,7 +96,7 @@ def first_pass_yield(values: Values) -> dict[str, object]:
     inspected = values.integer("inspected")
     passed_first = values.integer("passed_first_time")
     if inspected <= 0 or passed_first > inspected:
-        raise unusable("out_of_range", "passed_first_time must be within inspected")
+        raise out_of_range("passed_first_time must be within inspected")
     rework = inspected - passed_first
     return verdict_payload(
         "good"

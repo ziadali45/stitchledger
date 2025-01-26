@@ -14,7 +14,7 @@ from stitchledger.calc_quality_cost import QUALITY_COST_CALCS
 from stitchledger.calc_quality_stats import QUALITY_STATS_CALCS
 from stitchledger.calc_switching import SWITCHING_CALCS
 from stitchledger.engine import Calc, Values, grouped, pct, poisson_acceptance
-from stitchledger.errors import unusable
+from stitchledger.errors import out_of_range, unusable
 from stitchledger.render import verdict_payload
 from stitchledger.store import row_int
 
@@ -63,7 +63,7 @@ AQL_LEVELS = ("1.0", "1.5", "2.5", "4.0")
 
 def aql_plan(lot_size: int, aql: str) -> dict[str, object]:
     if lot_size <= 0:
-        raise unusable("out_of_range", "lot_size must be positive", field="lot_size")
+        raise out_of_range("lot_size must be positive", field="lot_size")
     if aql not in AQL_LEVELS:
         raise unusable("bad_choice", f"aql must be one of {AQL_LEVELS}", field="aql")
     for ceiling, letter, sample in AQL_LOTS:
@@ -79,7 +79,7 @@ def aql_plan(lot_size: int, aql: str) -> dict[str, object]:
                 "reject_no": accept + 1,
                 "aql": aql,
             }
-    raise unusable("out_of_range", "lot_size too large", field="lot_size")
+    raise out_of_range("lot_size too large", field="lot_size")
 
 
 @C("lot_size:i aql=2.5", name="aql-plan")
@@ -130,7 +130,7 @@ def defect_rate_ci(values: Values) -> dict[str, object]:
     inspected = values.integer("inspected")
     defective = values.integer("defective")
     if inspected <= 0 or defective > inspected:
-        raise unusable("out_of_range", "defective must be within inspected")
+        raise out_of_range("defective must be within inspected")
     z = float(values.decimal("z"))
     p = defective / inspected
     denom = 1 + z * z / inspected
@@ -149,7 +149,7 @@ def process_capability(values: Values) -> dict[str, object]:
     mean, sd = values.decimal("mean"), values.decimal("std_dev")
     lower, upper = values.decimal("lower_spec"), values.decimal("upper_spec")
     if sd <= 0 or upper <= lower:
-        raise unusable("out_of_range", "std_dev positive and upper_spec above lower_spec")
+        raise out_of_range("std_dev positive and upper_spec above lower_spec")
     cp = (upper - lower) / (6 * sd)
     cpk = min(upper - mean, mean - lower) / (3 * sd)
     return verdict_payload(
@@ -166,7 +166,7 @@ def gauge_rr(values: Values) -> dict[str, object]:
     total_sd = values.decimal("total_std_dev")
     tolerance = values.decimal("tolerance")
     if total_sd <= 0 or tolerance <= 0:
-        raise unusable("out_of_range", "total_std_dev and tolerance must be positive")
+        raise out_of_range("total_std_dev and tolerance must be positive")
     study = pct(gauge_sd, total_sd)
     return verdict_payload(
         "acceptable" if study < 10 else "marginal" if study <= 30 else "unacceptable",
@@ -194,7 +194,7 @@ def sigma_level(values: Values) -> dict[str, object]:
     defects = values.integer("defects")
     opportunities = values.integer("opportunities")
     if opportunities <= 0 or defects > opportunities:
-        raise unusable("out_of_range", "defects must be within opportunities")
+        raise out_of_range("defects must be within opportunities")
     dpmo = defects * 1_000_000 / opportunities
     yield_rate = 1 - defects / opportunities
     sigma = NormalDist().inv_cdf(min(max(yield_rate, 1e-9), 1 - 1e-9)) + 1.5

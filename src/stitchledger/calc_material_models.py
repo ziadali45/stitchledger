@@ -12,7 +12,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.engine import Calc, Values, ceil, grouped, paired_lengths, pct
-from stitchledger.errors import unusable
+from stitchledger.errors import out_of_range
 from stitchledger.render import verdict_payload
 
 C = grouped("production")
@@ -29,7 +29,7 @@ def roll_splice_plan(values: Values) -> dict[str, object]:
     """
     roll_lengths = values.decimal_list("roll_lengths_m")
     if any(length <= 0 for length in roll_lengths):
-        raise unusable("out_of_range", "roll_lengths_m entries must be positive")
+        raise out_of_range("roll_lengths_m entries must be positive")
     lay_length = values.positive("lay_length_m")
     splice_loss = values.decimal("splice_loss_m")
     usable = Decimal(0)
@@ -67,7 +67,7 @@ def shade_lot_allocation(values: Values) -> dict[str, object]:
     """
     lot_metres = values.decimal_list("lot_metres")
     if any(metres <= 0 for metres in lot_metres):
-        raise unusable("out_of_range", "lot_metres entries must be positive")
+        raise out_of_range("lot_metres entries must be positive")
     required = values.positive("required_m")
     ordered_lots = sorted(lot_metres, reverse=True)
     allocated = Decimal(0)
@@ -170,7 +170,7 @@ def embroidery_stitch_costing(values: Values) -> dict[str, object]:
     embroidery_stitch_garments = values.positive_int("garments")
     efficiency = values.bp_frac("efficiency_bp")
     if efficiency <= 0:
-        raise unusable("out_of_range", "efficiency_bp must be positive")
+        raise out_of_range("efficiency_bp must be positive")
     batches = ceil(Decimal(embroidery_stitch_garments) / heads)
     minutes_per_batch = Decimal(stitches) / (rpm * efficiency)
     machine_hours = Decimal(batches) * minutes_per_batch / 60
@@ -207,7 +207,7 @@ def dye_bath_exhaustion(values: Values) -> dict[str, object]:
     initial = values.positive("initial_conc_g_per_litre")
     final = values.decimal("final_conc_g_per_litre")
     if final > initial:
-        raise unusable("out_of_range", "final concentration cannot exceed initial")
+        raise out_of_range("final concentration cannot exceed initial")
     liquor = values.positive("liquor_litres")
     fabric = values.positive("fabric_kg")
     exhausted_g = (initial - final) * liquor
@@ -270,7 +270,7 @@ def interlining_fusing_yield(values: Values) -> dict[str, object]:
     shrinkage = values.bp_frac("shrinkage_bp")
     defect = values.bp_frac("defect_bp")
     if shrinkage >= 1 or defect >= 1:
-        raise unusable("out_of_range", "shrinkage_bp and defect_bp must be below 10000")
+        raise out_of_range("shrinkage_bp and defect_bp must be below 10000")
     interlining_fusing_pieces = values.positive_int("pieces")
     gross_required = required / ((1 - shrinkage) * (1 - defect))
     rolls = ceil(gross_required / roll_area)

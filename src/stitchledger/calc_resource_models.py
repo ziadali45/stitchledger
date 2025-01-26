@@ -12,7 +12,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.engine import Calc, Values, ceil, grouped, pct
-from stitchledger.errors import unusable
+from stitchledger.errors import out_of_range
 from stitchledger.render import verdict_payload
 
 C = grouped("planning")
@@ -28,10 +28,10 @@ def utility_load_profile(values: Values) -> dict[str, object]:
     """
     hourly_loads = values.decimal_list("hourly_kw")
     if len(hourly_loads) > 24:
-        raise unusable("out_of_range", "hourly_kw names at most 24 hourly averages")
+        raise out_of_range("hourly_kw names at most 24 hourly averages")
     peak_kw = max(hourly_loads)
     if peak_kw <= 0:
-        raise unusable("out_of_range", "hourly_kw must contain a positive load")
+        raise out_of_range("hourly_kw must contain a positive load")
     energy_kwh = sum(hourly_loads, Decimal(0))
     average_kw = energy_kwh / len(hourly_loads)
     load_factor = average_kw / peak_kw
@@ -65,7 +65,7 @@ def motor_efficiency_upgrade(values: Values) -> dict[str, object]:
     old_efficiency = values.bp_frac("old_efficiency_bp")
     new_efficiency = values.bp_frac("new_efficiency_bp")
     if old_efficiency <= 0 or new_efficiency <= old_efficiency:
-        raise unusable("out_of_range", "new_efficiency_bp must exceed a positive old_efficiency_bp")
+        raise out_of_range("new_efficiency_bp must exceed a positive old_efficiency_bp")
     motor_efficiency_hours = values.positive_int("hours_per_year")
     tariff = values.decimal("tariff_cents_per_kwh")
     upgrade_cost = Decimal(values.positive_int("upgrade_cost_cents"))
@@ -74,7 +74,7 @@ def motor_efficiency_upgrade(values: Values) -> dict[str, object]:
     saved_kwh = (old_input_kw - new_input_kw) * motor_efficiency_hours
     annual_saving = saved_kwh * tariff
     if annual_saving <= 0:
-        raise unusable("out_of_range", "tariff_cents_per_kwh must price the saved energy")
+        raise out_of_range("tariff_cents_per_kwh must price the saved energy")
     payback_years = upgrade_cost / annual_saving
     return verdict_payload(
         "upgrade_pays" if payback_years <= 3 else "upgrade_slow",
@@ -98,7 +98,7 @@ def boiler_steam_balance(values: Values) -> dict[str, object]:
     """
     hourly_demand = values.decimal_list("steam_demand_kg_h")
     if len(hourly_demand) > 24:
-        raise unusable("out_of_range", "steam_demand_kg_h names at most 24 hourly averages")
+        raise out_of_range("steam_demand_kg_h names at most 24 hourly averages")
     boiler_steam_capacity = values.positive("boiler_capacity_kg_h")
     blowdown = values.bp_frac("blowdown_bp")
     reserve = values.bp_frac("reserve_bp")
@@ -131,7 +131,7 @@ def generator_fuel_autonomy(values: Values) -> dict[str, object]:
     tank = values.positive("tank_litres")
     generator_fuel_load = values.bp_frac("load_bp")
     if generator_fuel_load <= 0:
-        raise unusable("out_of_range", "load_bp must state a positive generator load")
+        raise out_of_range("load_bp must state a positive generator load")
     full_load_burn = values.positive("full_load_litres_per_hour")
     outage_hours = values.positive("outage_hours")
     burn_per_hour = full_load_burn * (Decimal("0.3") + Decimal("0.7") * generator_fuel_load)
@@ -197,7 +197,7 @@ def solar_rooftop_yield(values: Values) -> dict[str, object]:
     solar_rooftop_capacity = values.positive("capacity_kwp")
     sun_hours = values.positive("sun_hours_per_day")
     if sun_hours > 24:
-        raise unusable("out_of_range", "sun_hours_per_day cannot exceed 24")
+        raise out_of_range("sun_hours_per_day cannot exceed 24")
     derate = values.bp_frac("derate_bp")
     self_share = values.bp_frac("self_consumption_bp")
     daily_kwh = solar_rooftop_capacity * sun_hours * (1 - derate)
@@ -207,7 +207,7 @@ def solar_rooftop_yield(values: Values) -> dict[str, object]:
         + (1 - self_share) * values.decimal("export_tariff_cents_per_kwh")
     )
     if annual_value <= 0:
-        raise unusable("out_of_range", "tariffs must price the generated energy")
+        raise out_of_range("tariffs must price the generated energy")
     install_cost = Decimal(values.positive_int("install_cost_cents"))
     payback_years = install_cost / annual_value
     return verdict_payload(
@@ -237,13 +237,13 @@ def lighting_energy_audit(values: Values) -> dict[str, object]:
     old_watts = values.positive("old_watts")
     new_watts = values.positive("new_watts")
     if new_watts >= old_watts:
-        raise unusable("out_of_range", "new_watts must be below old_watts for a retrofit")
+        raise out_of_range("new_watts must be below old_watts for a retrofit")
     lighting_energy_hours = values.positive("hours_per_day")
     if lighting_energy_hours > 24:
-        raise unusable("out_of_range", "hours_per_day cannot exceed 24")
+        raise out_of_range("hours_per_day cannot exceed 24")
     lighting_energy_days = values.positive_int("days_per_year")
     if lighting_energy_days > 366:
-        raise unusable("out_of_range", "days_per_year cannot exceed 366")
+        raise out_of_range("days_per_year cannot exceed 366")
     occupancy_saving = values.bp_frac("occupancy_saving_bp")
     old_kwh = Decimal(fixtures) * old_watts * lighting_energy_hours * lighting_energy_days / 1000
     new_kwh = (
@@ -257,7 +257,7 @@ def lighting_energy_audit(values: Values) -> dict[str, object]:
     saved_kwh = old_kwh - new_kwh
     annual_saving = saved_kwh * values.decimal("tariff_cents_per_kwh")
     if annual_saving <= 0:
-        raise unusable("out_of_range", "tariff_cents_per_kwh must price the saved energy")
+        raise out_of_range("tariff_cents_per_kwh must price the saved energy")
     retrofit_cost = Decimal(fixtures * values.positive_int("fixture_cost_cents"))
     payback_years = retrofit_cost / annual_saving
     return verdict_payload(
@@ -285,7 +285,7 @@ def water_pumping_energy(values: Values) -> dict[str, object]:
     head = values.positive("head_m")
     efficiency = values.bp_frac("pump_efficiency_bp")
     if efficiency <= 0:
-        raise unusable("out_of_range", "pump_efficiency_bp must be positive")
+        raise out_of_range("pump_efficiency_bp must be positive")
     water_pumping_hours = values.positive_int("hours")
     hydraulic_kw = Decimal("9.81") * (flow / 3600) * head
     electrical_kw = hydraulic_kw / efficiency

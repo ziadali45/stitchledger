@@ -12,7 +12,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.engine import Calc, Values, ceil, grouped, paired_lengths, pct
-from stitchledger.errors import unusable
+from stitchledger.errors import out_of_range, unusable
 from stitchledger.render import verdict_payload
 
 C = grouped("production")
@@ -35,7 +35,7 @@ def multi_skill_flexibility(values: Values) -> dict[str, object]:
             f"operators_per_operation has {len(coverage)} entries for {operations} operations",
         )
     if any(count < 0 for count in coverage):
-        raise unusable("out_of_range", "coverage counts cannot be negative")
+        raise out_of_range("coverage counts cannot be negative")
     single = sum(1 for count in coverage if count == 1)
     uncovered = sum(1 for count in coverage if count == 0)
     mean_depth = Decimal(sum(coverage)) / operations
@@ -61,7 +61,7 @@ def wage_per_earned_minute(values: Values) -> dict[str, object]:
     attended = Decimal(values.positive_int("attended_minutes"))
     efficiency = values.bp_frac("efficiency_bp")
     if not 0 < efficiency <= 1:
-        raise unusable("out_of_range", "efficiency_bp must be inside 1..10000")
+        raise out_of_range("efficiency_bp must be inside 1..10000")
     attended_rate = wage / attended
     earned_rate = wage / (attended * efficiency)
     return verdict_payload(
@@ -139,7 +139,7 @@ def overtime_output_curve(values: Values) -> dict[str, object]:
     premium = values.bp_frac("premium_bp")
     wage = Decimal(values.positive_int("wage_cents_per_hour"))
     if overtime_output_hours > 8:
-        raise unusable("out_of_range", "overtime_hours above 8 is not planned")
+        raise out_of_range("overtime_hours above 8 is not planned")
     whole_hours = int(overtime_output_hours)
     overtime_output_pieces = Decimal(0)
     for hour in range(whole_hours):
@@ -148,7 +148,7 @@ def overtime_output_curve(values: Values) -> dict[str, object]:
     if fraction:
         overtime_output_pieces += base_rate * (1 - fatigue * whole_hours) * fraction
     if overtime_output_pieces <= 0:
-        raise unusable("out_of_range", "fatigue rate drives overtime output to zero")
+        raise out_of_range("fatigue rate drives overtime output to zero")
     pay = wage * (1 + premium) * overtime_output_hours
     last_rate = base_rate * (1 - fatigue * max(whole_hours - 1, 0))
     return verdict_payload(
@@ -174,7 +174,7 @@ def trainee_ramp_output(values: Values) -> dict[str, object]:
     weeks = values.positive_int("ramp_weeks")
     start = values.bp_frac("start_bp")
     if not 0 < start < 1:
-        raise unusable("out_of_range", "start_bp must be inside 1..9999", field="start_bp")
+        raise out_of_range("start_bp must be inside 1..9999", field="start_bp")
     trainee_ramp_days = weeks * 5
     average_share = (start + 1) / 2
     produced = target * trainee_ramp_days * average_share
@@ -200,7 +200,7 @@ def absence_day_cost(values: Values) -> dict[str, object]:
     absence_day_operators = values.positive_int("operators")
     absence = values.bp_frac("absence_bp")
     if not 0 < absence < 1:
-        raise unusable("out_of_range", "absence_bp must be inside 1..9999", field="absence_bp")
+        raise out_of_range("absence_bp must be inside 1..9999", field="absence_bp")
     output_each = values.positive("daily_output_per_operator")
     cover_cost = Decimal(values.positive_int("cover_cost_cents_per_day"))
     expected_absent = Decimal(absence_day_operators) * absence
@@ -227,7 +227,7 @@ def skill_premium_mix(values: Values) -> dict[str, object]:
     grades = paired_lengths(counts, wages, "grade_counts/grade_wages_cents")
     headcount = sum(counts)
     if headcount <= 0 or any(count < 0 for count in counts) or any(wage <= 0 for wage in wages):
-        raise unusable("out_of_range", "grade counts must total positive with positive wages")
+        raise out_of_range("grade counts must total positive with positive wages")
     wage_bill = sum(counts[slot] * wages[slot] for slot in range(grades))
     blended = Decimal(wage_bill) / headcount
     entry_wage = Decimal(min(wages))
