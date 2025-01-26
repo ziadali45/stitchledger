@@ -27,6 +27,17 @@ def dated_payload(as_of: date, **fields: object) -> Payload:
     return {"as_of": as_of.isoformat(), **fields}
 
 
+def board_payload(as_of: date, rows: list[Payload], verdict: str, **counts: object) -> Payload:
+    """Dated board envelope: as-of, rows, verdict, then board counts.
+
+    Every dated board answers the same shape; stating rows and verdict
+    positionally keeps each board's declaration to its counts and its
+    verdict rule, and the envelope keys cannot drift between boards.
+    An empty verdict fails loudly through :func:`verdict_payload`.
+    """
+    return dated_payload(as_of, rows=rows, **verdict_payload(verdict, **counts))
+
+
 def verdict_payload(verdict: str, **fields: object) -> Payload:
     """Result envelope: declared fields plus the named verdict, last.
 

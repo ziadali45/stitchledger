@@ -16,7 +16,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.records import get_record
-from stitchledger.render import Payload, dated_payload, verdict_payload
+from stitchledger.render import Payload, board_payload, dated_payload, verdict_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
@@ -179,14 +179,14 @@ def cash_forecast(session: Session, *, as_of: date, weeks: int = 8) -> Payload:
                 "items": bucket["items"],
             }
         )
-    return dated_payload(
+    return board_payload(
         as_of,
+        cash_forecast_rows,
+        "overdue_receivables" if overdue_cents else "scheduled",
         weeks=week_count,
         overdue_cents=overdue_cents,
         beyond_horizon_cents=beyond_cents,
         forecast_total_cents=cumulative,
-        rows=cash_forecast_rows,
-        verdict="overdue_receivables" if overdue_cents else "scheduled",
         forecast_total_usd=v.format_money(cumulative),
         collection_share_pct=str(
             v.quantize(Decimal(cumulative * 100) / Decimal(cumulative + beyond_cents))
