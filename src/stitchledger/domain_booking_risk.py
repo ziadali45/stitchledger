@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import date
 
 from stitchledger import validate as v
-from stitchledger.render import Payload, dated_payload
+from stitchledger.render import Payload, board_payload
 from stitchledger.store import Session, row_int
 
 
@@ -85,8 +85,10 @@ def booking_cutoff_board(session: Session, *, as_of: date, horizon_days: int = 1
         booking_cutoff_verdict = "bookings_ready"
     else:
         booking_cutoff_verdict = "no_active_bookings"
-    return dated_payload(
+    return board_payload(
         as_of,
+        booking_cutoff_entries,
+        booking_cutoff_verdict,
         horizon_days=horizon_days,
         active_bookings=len(booking_cutoff_entries),
         cutoff_missed=sum(1 for row in booking_cutoff_entries if row["state"] == "cutoff_missed"),
@@ -94,6 +96,4 @@ def booking_cutoff_board(session: Session, *, as_of: date, horizon_days: int = 1
             1 for row in booking_cutoff_entries if row["state"] == "cutoff_imminent"
         ),
         etd_after_ship=sum(1 for row in booking_cutoff_entries if row["state"] == "etd_after_ship"),
-        rows=booking_cutoff_entries,
-        verdict=booking_cutoff_verdict,
     )
