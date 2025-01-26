@@ -6,7 +6,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.engine import Calc, Values, ceil, grouped, pct
-from stitchledger.errors import unusable
+from stitchledger.errors import out_of_range
 from stitchledger.render import verdict_payload
 
 C = grouped("planning")
@@ -26,7 +26,7 @@ def demurrage_cost(values: Values) -> dict[str, object]:
     tier_after = values.positive_int("tier_after_days")
     tier = Decimal(values.positive_int("tier_rate_cents"))
     if free < 0:
-        raise unusable("out_of_range", "free_days cannot be negative", field="free_days")
+        raise out_of_range("free_days cannot be negative", field="free_days")
     chargeable = max(demurrage_cost_days - free, 0)
     base_days = min(chargeable, tier_after)
     tier_days = chargeable - base_days
@@ -54,7 +54,7 @@ def transit_buffer(values: Values) -> dict[str, object]:
     buffer_days = values.integer("buffer_days")
     days_until_instore = values.integer("days_until_instore")
     if min(customs, buffer_days) < 0:
-        raise unusable("out_of_range", "customs and buffer days cannot be negative")
+        raise out_of_range("customs and buffer days cannot be negative")
     lead = transit + customs + buffer_days
     slack = days_until_instore - lead
     return verdict_payload(
@@ -106,7 +106,7 @@ def cutoff_readiness(values: Values) -> dict[str, object]:
     days_left = values.integer("days_to_cutoff")
     demonstrated = values.positive("demonstrated_daily_packing")
     if packed < 0 or packed > cutoff_readiness_quantity:
-        raise unusable("out_of_range", "packed must be within 0..quantity", field="packed")
+        raise out_of_range("packed must be within 0..quantity", field="packed")
     remaining = cutoff_readiness_quantity - packed
     required = Decimal(remaining) / days_left if days_left > 0 else Decimal(remaining)
     return verdict_payload(
@@ -157,7 +157,7 @@ def port_cutoff_slack(values: Values) -> dict[str, object]:
     cutoff_in_hours = values.decimal("cutoff_in_hours")
     sailing_interval_days = values.positive_int("sailing_interval_days")
     if min(ready_in_hours, buffer_hours, cutoff_in_hours) < 0:
-        raise unusable("out_of_range", "hours cannot be negative")
+        raise out_of_range("hours cannot be negative")
     arrival = ready_in_hours + transit_hours + buffer_hours
     slack = cutoff_in_hours - arrival
     return verdict_payload(
@@ -186,7 +186,7 @@ def rollover_cost(values: Values) -> dict[str, object]:
     order_value = Decimal(values.positive_int("order_value_cents"))
     penalty_bp = values.bp_frac("penalty_bp")
     if rebooking < 0:
-        raise unusable("out_of_range", "rebooking cannot be negative")
+        raise out_of_range("rebooking cannot be negative")
     storage = Decimal(cartons) * storage_per_day * rollover_cost_days
     penalty = order_value * penalty_bp
     return verdict_payload(
@@ -210,7 +210,7 @@ def shipment_window(values: Values) -> dict[str, object]:
     transit_min = values.positive_int("transit_min_days")
     transit_max = values.positive_int("transit_max_days")
     if window_end < window_start or transit_max < transit_min:
-        raise unusable("out_of_range", "window and transit ranges must be ordered")
+        raise out_of_range("window and transit ranges must be ordered")
     earliest_ship = window_start - transit_min
     latest_ship = window_end - transit_max
     return verdict_payload(
@@ -232,7 +232,7 @@ def material_lead_risk(values: Values) -> dict[str, object]:
     late_days = values.positive("late_days")
     slack_days = values.decimal("slack_days")
     if slack_days < 0:
-        raise unusable("out_of_range", "slack cannot be negative")
+        raise out_of_range("slack cannot be negative")
     expected = late_bp * late_days
     return verdict_payload(
         "covered" if slack_days >= expected else "exposed",

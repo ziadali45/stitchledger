@@ -45,3 +45,17 @@ def duplicate(entity: str, key: object) -> StitchError:
     return refused(
         "duplicate_code", f"{entity} {key!r} already exists", entity=entity, key=str(key)
     )
+
+
+def out_of_range(message: str, **details: object) -> StitchError:
+    """Exit-2 refusal for a value outside its stated range.
+
+    The most common calculator/domain refusal; naming it once keeps
+    the stable code in one home instead of repeated at every site.
+    """
+    return unusable("out_of_range", message, **details)
+
+
+def bad_transition(message: str, **details: object) -> StitchError:
+    """Exit-1 refusal for a status transition the ledger forbids."""
+    return refused("bad_transition", message, **details)
