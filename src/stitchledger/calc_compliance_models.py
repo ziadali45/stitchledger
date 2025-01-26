@@ -13,7 +13,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.engine import Calc, Values, grouped, paired_lengths, pct
-from stitchledger.errors import unusable
+from stitchledger.errors import out_of_range
 from stitchledger.render import verdict_payload
 
 C = grouped("quality")
@@ -36,7 +36,7 @@ def needle_control_reconciliation(values: Values) -> dict[str, object]:
     )
     accounted = intact + broken_complete + missing_fragment
     if accounted > issued:
-        raise unusable("out_of_range", "returned needles cannot exceed issued needles")
+        raise out_of_range("returned needles cannot exceed issued needles")
     unaccounted = issued - accounted
     return verdict_payload(
         "needle_control_failed" if unaccounted or missing_fragment else "needle_control_passed",
@@ -128,7 +128,7 @@ def noise_exposure_dose(values: Values) -> dict[str, object]:
     segments = paired_lengths(levels, segment_hours, "levels_dba/hours")
     total_hours = sum(segment_hours, Decimal(0))
     if total_hours <= 0 or total_hours > 24:
-        raise unusable("out_of_range", "hours must total a positive shift up to 24")
+        raise out_of_range("hours must total a positive shift up to 24")
     dose_pct = Decimal(0)
     for slot in range(segments):
         level = float(levels[slot])
@@ -160,7 +160,7 @@ def heat_stress_wbgt(values: Values) -> dict[str, object]:
     metabolic = values.positive("metabolic_watts")
     solar = values["solar"]
     if solar not in (0, 1):
-        raise unusable("out_of_range", "solar must be 0 indoors or 1 outdoors")
+        raise out_of_range("solar must be 0 indoors or 1 outdoors")
     if solar:
         wbgt = Decimal("0.7") * wet_bulb + Decimal("0.2") * globe + Decimal("0.1") * dry_bulb
     else:
@@ -207,9 +207,7 @@ def ergonomic_lift_index(values: Values) -> dict[str, object]:
     frequency = values.positive("frequency_multiplier")
     coupling = values.positive("coupling_multiplier")
     if frequency > 1 or coupling > 1 or asymmetry > 135:
-        raise unusable(
-            "out_of_range", "multipliers cannot exceed one and asymmetry cannot exceed 135"
-        )
+        raise out_of_range("multipliers cannot exceed one and asymmetry cannot exceed 135")
     horizontal_factor = min(Decimal(1), Decimal(25) / horizontal)
     vertical_factor = max(Decimal(0), 1 - Decimal("0.003") * abs(vertical - 75))
     distance_factor = min(Decimal(1), Decimal("0.82") + Decimal("4.5") / travel)
@@ -224,7 +222,7 @@ def ergonomic_lift_index(values: Values) -> dict[str, object]:
         * coupling
     )
     if recommended <= 0:
-        raise unusable("out_of_range", "lift geometry drives recommended limit to zero")
+        raise out_of_range("lift geometry drives recommended limit to zero")
     lift_index = ergonomic_lift_load / recommended
     return verdict_payload(
         "lift_unsafe" if lift_index > 1 else "lift_acceptable",
@@ -249,7 +247,7 @@ def fire_exit_capacity(values: Values) -> dict[str, object]:
     occupants = values.positive_int("occupants")
     exit_widths = values.decimal_list("exit_widths_m")
     if any(width <= 0 for width in exit_widths):
-        raise unusable("out_of_range", "exit_widths_m entries must be positive")
+        raise out_of_range("exit_widths_m entries must be positive")
     travel = values.decimal("travel_distance_m")
     max_travel = values.positive("max_travel_m")
     required_width = Decimal(occupants) * values.decimal("width_mm_per_person") / 1000
@@ -284,7 +282,7 @@ def chemical_storage_risk(values: Values) -> dict[str, object]:
     weights = values.decimal_list("hazard_weights")
     chemicals = paired_lengths(quantities, weights, "quantities_kg/hazard_weights")
     if any(weight <= 0 for weight in weights):
-        raise unusable("out_of_range", "hazard_weights entries must be positive")
+        raise out_of_range("hazard_weights entries must be positive")
     largest_container = values.positive("largest_container_litres")
     bund_capacity = values.decimal("bund_capacity_litres")
     risk_score = sum((quantities[slot] * weights[slot] for slot in range(chemicals)), Decimal(0))

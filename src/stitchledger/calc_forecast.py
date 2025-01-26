@@ -14,7 +14,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.engine import Calc, Values, grouped, paired_lengths, pct
-from stitchledger.errors import unusable
+from stitchledger.errors import out_of_range, unusable
 from stitchledger.render import verdict_payload
 
 C = grouped("planning")
@@ -30,10 +30,10 @@ def exponential_smoothing(values: Values) -> dict[str, object]:
     """
     history = values.decimal_list("history")
     if len(history) < 3:
-        raise unusable("out_of_range", "history needs at least three periods")
+        raise out_of_range("history needs at least three periods")
     alpha = values.bp_frac("alpha_bp")
     if not 0 < alpha < 1:
-        raise unusable("out_of_range", "alpha_bp must be between 1 and 9999", field="alpha_bp")
+        raise out_of_range("alpha_bp must be between 1 and 9999", field="alpha_bp")
     level = history[0]
     absolute_error = Decimal(0)
     percentage_error = Decimal(0)
@@ -67,11 +67,11 @@ def holt_trend_forecast(values: Values) -> dict[str, object]:
     """
     history = values.decimal_list("history")
     if len(history) < 3:
-        raise unusable("out_of_range", "history needs at least three periods")
+        raise out_of_range("history needs at least three periods")
     alpha = values.bp_frac("alpha_bp")
     beta = values.bp_frac("beta_bp")
     if not (0 < alpha < 1 and 0 < beta < 1):
-        raise unusable("out_of_range", "alpha_bp and beta_bp must be between 1 and 9999")
+        raise out_of_range("alpha_bp and beta_bp must be between 1 and 9999")
     level = history[0]
     trend = history[1] - history[0]
     for actual in history[1:]:
@@ -137,10 +137,10 @@ def seasonal_index(values: Values) -> dict[str, object]:
     history = values.decimal_list("monthly_history")
     season = values.positive_int("season_length")
     if season < 2 or len(history) % season or len(history) < season * 2:
-        raise unusable("out_of_range", "monthly_history must hold at least two whole seasons")
+        raise out_of_range("monthly_history must hold at least two whole seasons")
     grand = sum(history, Decimal(0)) / len(history)
     if grand <= 0:
-        raise unusable("out_of_range", "monthly_history average must be positive")
+        raise out_of_range("monthly_history average must be positive")
     years = len(history) // season
     indices = [sum(history[slot::season], Decimal(0)) / years / grand for slot in range(season)]
     seasonal_index_peak = max(range(season), key=lambda slot: indices[slot])
@@ -171,10 +171,10 @@ def croston_intermittent(values: Values) -> dict[str, object]:
     history = values.decimal_list("demand_history")
     alpha = values.bp_frac("alpha_bp")
     if not 0 < alpha < 1:
-        raise unusable("out_of_range", "alpha_bp must be between 1 and 9999", field="alpha_bp")
+        raise out_of_range("alpha_bp must be between 1 and 9999", field="alpha_bp")
     nonzero = [slot for slot, demand in enumerate(history) if demand > 0]
     if len(nonzero) < 2:
-        raise unusable("out_of_range", "demand_history needs at least two nonzero periods")
+        raise out_of_range("demand_history needs at least two nonzero periods")
     size = history[nonzero[0]]
     interval = Decimal(nonzero[1] - nonzero[0])
     previous = nonzero[0]
@@ -207,7 +207,7 @@ def prediction_interval(values: Values) -> dict[str, object]:
     spread = values.positive("error_std")
     z_score = values.decimal("z")
     if z_score <= 0:
-        raise unusable("out_of_range", "z must be positive", field="z")
+        raise out_of_range("z must be positive", field="z")
     half_width = z_score * spread
     lower = max(point - half_width, Decimal(0))
     upper = point + half_width

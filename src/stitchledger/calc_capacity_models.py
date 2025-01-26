@@ -13,7 +13,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.engine import Calc, Values, ceil, grouped, pct
-from stitchledger.errors import unusable
+from stitchledger.errors import out_of_range, unusable
 from stitchledger.render import verdict_payload
 
 C = grouped("planning")
@@ -83,10 +83,10 @@ def shift_pattern_capacity(values: Values) -> dict[str, object]:
     shifts = values.positive_int("shifts")
     shift_pattern_days = values.positive_int("days_per_week")
     if shifts > 3 or shift_pattern_days > 7:
-        raise unusable("out_of_range", "shifts must be 1-3 and days_per_week 1-7")
+        raise out_of_range("shifts must be 1-3 and days_per_week 1-7")
     efficiency = values.bp_frac("efficiency_bp")
     if efficiency <= 0 or efficiency > 1:
-        raise unusable("out_of_range", "efficiency_bp must be between 1 and 10000")
+        raise out_of_range("efficiency_bp must be between 1 and 10000")
     smv = values.positive("smv_minutes")
     attended = Decimal(shift_pattern_operators * shift_minutes * shifts * shift_pattern_days)
     earned = attended * efficiency
@@ -115,7 +115,7 @@ def learning_adjusted_output(values: Values) -> dict[str, object]:
     first = values.positive("first_unit_minutes")
     learning = values.bp_frac("learning_bp")
     if not 0 < learning <= 1:
-        raise unusable("out_of_range", "learning_bp must be between 1 and 10000")
+        raise out_of_range("learning_bp must be between 1 and 10000")
     units = values.positive_int("units")
     exponent = math.log(float(learning)) / math.log(2) if learning < 1 else 0.0
     if exponent == 0:
@@ -153,7 +153,7 @@ def absenteeism_staffing_buffer(values: Values) -> dict[str, object]:
     absence = values.bp_frac("absenteeism_bp")
     service = values.bp_frac("service_bp")
     if not 0 < absence < 1 or not 0 < service < 1:
-        raise unusable("out_of_range", "absenteeism_bp and service_bp must be inside 1..9999")
+        raise out_of_range("absenteeism_bp and service_bp must be inside 1..9999")
     attend_probability = 1 - float(absence)
 
     def coverage(roster: int) -> float:
@@ -168,7 +168,7 @@ def absenteeism_staffing_buffer(values: Values) -> dict[str, object]:
     while coverage(roster) < float(service):
         roster += 1
         if roster > needed * 3:
-            raise unusable("out_of_range", "service level unreachable within triple roster")
+            raise out_of_range("service level unreachable within triple roster")
     return verdict_payload(
         "buffer_needed" if roster > needed else "roster_exact",
         operators_needed=needed,
@@ -192,7 +192,7 @@ def poisson_spares(values: Values) -> dict[str, object]:
     lead = values.positive("lead_months")
     service = values.bp_frac("service_bp")
     if not 0 < service < 1:
-        raise unusable("out_of_range", "service_bp must be inside 1..9999", field="service_bp")
+        raise out_of_range("service_bp must be inside 1..9999", field="service_bp")
     mean_demand = float(poisson_spares_rate * lead)
     cumulative = math.exp(-mean_demand)
     stock = 0
@@ -202,7 +202,7 @@ def poisson_spares(values: Values) -> dict[str, object]:
         term *= mean_demand / stock
         cumulative += term
         if stock > 10000:
-            raise unusable("out_of_range", "service level unreachable within 10000 spares")
+            raise out_of_range("service level unreachable within 10000 spares")
     return verdict_payload(
         "stock_buffer" if stock > math.ceil(mean_demand) else "stock_mean",
         mean_lead_demand=v.quantize(poisson_spares_rate * lead, "0.0001"),
@@ -267,7 +267,7 @@ def replication_payback(values: Values) -> dict[str, object]:
     ramp_days = values.positive_int("ramp_days")
     ramp_efficiency = values.bp_frac("ramp_efficiency_bp")
     if not 0 < ramp_efficiency <= 1:
-        raise unusable("out_of_range", "ramp_efficiency_bp must be inside 1..10000")
+        raise out_of_range("ramp_efficiency_bp must be inside 1..10000")
     ramp_earnings = replication_payback_margin * ramp_efficiency * ramp_days
     if ramp_earnings >= cost:
         payback = cost / (replication_payback_margin * ramp_efficiency)

@@ -12,7 +12,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.engine import Calc, Values, ceil, grouped, paired_lengths, pct
-from stitchledger.errors import unusable
+from stitchledger.errors import out_of_range, unusable
 from stitchledger.render import verdict_payload
 
 C = grouped("finance")
@@ -33,7 +33,7 @@ def buyer_payment_behaviour(values: Values) -> dict[str, object]:
     terms = values.positive_int("terms_days")
     total_value = sum(amounts, Decimal(0))
     if total_value <= 0:
-        raise unusable("out_of_range", "invoice_cents must total a positive value")
+        raise out_of_range("invoice_cents must total a positive value")
     weighted_late = (
         sum((days_late[slot] * amounts[slot] for slot in range(invoices)), Decimal(0)) / total_value
     )
@@ -64,11 +64,11 @@ def discount_ladder_margin(values: Values) -> dict[str, object]:
     price = Decimal(values.positive_int("price_cents"))
     cost = Decimal(values.positive_int("cost_cents"))
     if tiers != sorted(tiers) or any(tier <= 0 for tier in tiers):
-        raise unusable("out_of_range", "tiers must be positive and ascending")
+        raise out_of_range("tiers must be positive and ascending")
     reached = [slot for slot, tier in enumerate(tiers) if discount_ladder_quantity >= tier]
     discount_bp = discounts[reached[-1]] if reached else 0
     if not 0 <= discount_bp < 10000:
-        raise unusable("out_of_range", "discounts_bp entries must be inside 0..9999")
+        raise out_of_range("discounts_bp entries must be inside 0..9999")
     realised = price * (1 - Decimal(discount_bp) / 10000)
     margin_each = realised - cost
     next_tier = next((tier for tier in tiers if tier > discount_ladder_quantity), None)
@@ -122,16 +122,16 @@ def price_elasticity_margin(values: Values) -> dict[str, object]:
     change = -values.bp_frac("price_cut_bp")
     elasticity = values.decimal("elasticity")
     if elasticity < 0:
-        raise unusable("out_of_range", "elasticity is stated as a positive magnitude")
+        raise out_of_range("elasticity is stated as a positive magnitude")
     price = Decimal(values.positive_int("price_cents"))
     cost = Decimal(values.positive_int("cost_cents"))
     price_elasticity_quantity = Decimal(values.positive_int("quantity"))
     new_price = price * (1 + change)
     if new_price <= 0:
-        raise unusable("out_of_range", "price change drives price to zero or below")
+        raise out_of_range("price change drives price to zero or below")
     new_quantity = price_elasticity_quantity * (1 - elasticity * change)
     if new_quantity < 0:
-        raise unusable("out_of_range", "elasticity response drives quantity below zero")
+        raise out_of_range("elasticity response drives quantity below zero")
     margin_before = (price - cost) * price_elasticity_quantity
     margin_after = (new_price - cost) * new_quantity
     return verdict_payload(
@@ -186,7 +186,7 @@ def lc_utilisation_cost(values: Values) -> dict[str, object]:
     face = Decimal(values.positive_int("lc_value_cents"))
     utilised = Decimal(values.positive_int("utilised_cents"))
     if utilised > face:
-        raise unusable("out_of_range", "utilised_cents cannot exceed the LC face value")
+        raise out_of_range("utilised_cents cannot exceed the LC face value")
     fee_rate = values.bp_frac("fee_bp")
     lc_utilisation_days = values.positive_int("days")
     fee = face * fee_rate * Decimal(lc_utilisation_days) / Decimal(360)

@@ -9,7 +9,7 @@ from stitchledger import validate as v
 from stitchledger.calc_freight import FREIGHT_CALCS
 from stitchledger.calc_warehouse import WAREHOUSE_CALCS
 from stitchledger.engine import Calc, Values, floor, grouped, pct
-from stitchledger.errors import unusable
+from stitchledger.errors import out_of_range
 from stitchledger.render import verdict_payload
 
 C = grouped("planning")
@@ -70,12 +70,10 @@ def ramp_up_output(values: Values) -> dict[str, object]:
     target = values.integer("target_daily_pieces")
     ramp_up_days = values.integer("ramp_days")
     if ramp_up_days <= 0 or target <= 0:
-        raise unusable("out_of_range", "ramp_days and target_daily_pieces must be positive")
+        raise out_of_range("ramp_days and target_daily_pieces must be positive")
     if start > target:
-        raise unusable(
-            "out_of_range",
-            "start_daily_pieces cannot exceed target_daily_pieces",
-            field="start_daily_pieces",
+        raise out_of_range(
+            "start_daily_pieces cannot exceed target_daily_pieces", field="start_daily_pieces"
         )
     ramp_up_total = Decimal(ramp_up_days) * (Decimal(start) + Decimal(target)) / 2
     full = Decimal(ramp_up_days * target)
@@ -102,10 +100,8 @@ def bottleneck_relief(values: Values) -> dict[str, object]:
     next_cycle = values.positive("next_cycle_minutes")
     shift = values.positive("shift_minutes")
     if next_cycle > bottleneck:
-        raise unusable(
-            "out_of_range",
-            "next_cycle_minutes cannot exceed the bottleneck cycle",
-            field="next_cycle_minutes",
+        raise out_of_range(
+            "next_cycle_minutes cannot exceed the bottleneck cycle", field="next_cycle_minutes"
         )
     current = shift / bottleneck
     relieved = shift / next_cycle
@@ -132,9 +128,7 @@ def shipment_consolidation(values: Values) -> dict[str, object]:
     per_container = values.integer("cartons_per_container")
     handling = Decimal(values.integer("handling_cents_per_shipment"))
     if orders <= 0 or cartons_each <= 0 or per_container <= 0:
-        raise unusable(
-            "out_of_range", "orders, cartons_per_order and cartons_per_container must be positive"
-        )
+        raise out_of_range("orders, cartons_per_order and cartons_per_container must be positive")
     total_cartons = orders * cartons_each
     containers = -(-total_cartons // per_container)
     separate_cost = Decimal(orders) * handling
@@ -159,9 +153,7 @@ def container_cartons(values: Values) -> dict[str, object]:
     container = values.positive("container_cbm")
     utilisation = values.bp_frac("utilisation_bp")
     if not 0 < utilisation <= 1:
-        raise unusable(
-            "out_of_range", "utilisation_bp must be within 1..10000", field="utilisation_bp"
-        )
+        raise out_of_range("utilisation_bp must be within 1..10000", field="utilisation_bp")
     usable = container * utilisation
     cartons = floor(usable / carton)
     used = Decimal(cartons) * carton
@@ -181,7 +173,7 @@ def tna_buffer(values: Values) -> dict[str, object]:
     available = Decimal(values.integer("available_days"))
     buffer_bp = values.bp_frac("buffer_bp")
     if available < 0 or buffer_bp < 0:
-        raise unusable("out_of_range", "available days and buffer cannot be negative")
+        raise out_of_range("available days and buffer cannot be negative")
     buffered = remaining * (1 + buffer_bp)
     slack = available - buffered
     return verdict_payload(

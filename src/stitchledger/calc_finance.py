@@ -13,7 +13,7 @@ from stitchledger.calc_outsourcing import OUTSOURCING_CALCS
 from stitchledger.calc_trade import TRADE_CALCS
 from stitchledger.calc_trade_risk import TRADE_RISK_CALCS
 from stitchledger.engine import Calc, Values, ceil, grouped, pct
-from stitchledger.errors import unusable
+from stitchledger.errors import out_of_range, unusable
 from stitchledger.render import verdict_payload
 
 C = grouped("finance")
@@ -77,7 +77,7 @@ def target_price(values: Values) -> dict[str, object]:
     cost = Decimal(values.integer("cost_cents"))
     target_bp = Decimal(values.integer("target_margin_bp"))
     if target_bp >= 10_000:
-        raise unusable("out_of_range", "target margin must be below 100 percent")
+        raise out_of_range("target margin must be below 100 percent")
     price = cost / (1 - target_bp / 10_000)
     return {"price_cents": ceil(price), "price_usd": v.format_money(ceil(price))}
 
@@ -202,7 +202,7 @@ def milestone_split(values: Values) -> dict[str, object]:
     milestone_split_total = values.integer("order_value_cents")
     deposit_bp, production_bp = values.integer("deposit_bp"), values.integer("production_bp")
     if deposit_bp + production_bp > 10_000:
-        raise unusable("out_of_range", "milestone shares exceed 100 percent")
+        raise out_of_range("milestone shares exceed 100 percent")
     deposit = milestone_split_total * deposit_bp // 10_000
     production = milestone_split_total * production_bp // 10_000
     return {
@@ -219,7 +219,7 @@ def overhead_absorption(values: Values) -> dict[str, object]:
     planned = Decimal(values.integer("planned_pieces"))
     actual = Decimal(values.integer("actual_pieces"))
     if planned <= 0 or actual <= 0:
-        raise unusable("out_of_range", "planned and actual pieces must be positive")
+        raise out_of_range("planned and actual pieces must be positive")
     return {
         "planned_cents_each": ceil(overhead / planned),
         "actual_cents_each": ceil(overhead / actual),
@@ -234,7 +234,7 @@ def quote_price(values: Values) -> dict[str, object]:
     margin_bp = Decimal(values.integer("margin_bp"))
     commission_bp = Decimal(values.integer("commission_bp"))
     if margin_bp + commission_bp >= 10000:
-        raise unusable("out_of_range", "margin plus commission must stay below 100%")
+        raise out_of_range("margin plus commission must stay below 100%")
     price = cost / (1 - (margin_bp + commission_bp) / 10000)
     price_cents = ceil(price)
     return {
