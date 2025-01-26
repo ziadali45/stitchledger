@@ -12,7 +12,7 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.calc_production import four_point
 from stitchledger.engine import Values
-from stitchledger.errors import refused
+from stitchledger.errors import bad_transition, refused
 from stitchledger.records import create_record, get_record, resolve_ref
 from stitchledger.render import Payload
 from stitchledger.specs import entity
@@ -68,9 +68,7 @@ def inspect_roll(
     with session.transaction():
         roll = get_record(session, entity("fabric-roll"), key)
         if roll["status"] not in {"received", "inspected"}:
-            raise refused(
-                "bad_transition", f"fabric-roll in status {roll['status']} cannot be inspected"
-            )
+            raise bad_transition(f"fabric-roll in status {roll['status']} cannot be inspected")
         if metres > row_decimal(roll, "length_m"):
             raise refused("inspected_exceeds_length", "inspected metres exceed roll length")
         new_status = "inspected" if inspect_roll_score["verdict"] == "accept" else "rejected"
@@ -151,9 +149,7 @@ def _move_reservation(session: Session, key: object, *, to_status: str, verb: st
     with session.transaction():
         reservation = get_record(session, entity("reservation"), key)
         if reservation["status"] != "held":
-            raise refused(
-                "bad_transition", f"reservation is {reservation['status']}, only held can {verb}"
-            )
+            raise bad_transition(f"reservation is {reservation['status']}, only held can {verb}")
         session.update(
             "reservations",
             row_int(reservation, "id"),

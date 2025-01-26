@@ -11,7 +11,7 @@ from __future__ import annotations
 from datetime import date
 
 from stitchledger import validate as v
-from stitchledger.errors import unusable
+from stitchledger.errors import out_of_range
 from stitchledger.render import Payload, dated_payload
 from stitchledger.store import Session, row_int
 
@@ -25,9 +25,7 @@ def freight_quote_board(session: Session, *, as_of: date, expiring_days: int = 1
     lane goes unpriced mid-booking.
     """
     if not 0 <= expiring_days <= 180:
-        raise unusable(
-            "out_of_range", "expiring_days must be between 0 and 180", field="expiring_days"
-        )
+        raise out_of_range("expiring_days must be between 0 and 180", field="expiring_days")
     quote_rows = session.fetchall(
         "SELECT origin, destination, method, COUNT(*) AS quotes,"
         " COUNT(DISTINCT carrier) AS carriers,"
@@ -81,9 +79,7 @@ def booking_cutoff_board(session: Session, *, as_of: date, horizon_days: int = 2
     and overdue cutoffs on unshipped bookings count separately.
     """
     if not 1 <= horizon_days <= 180:
-        raise unusable(
-            "out_of_range", "horizon_days must be between 1 and 180", field="horizon_days"
-        )
+        raise out_of_range("horizon_days must be between 1 and 180", field="horizon_days")
     booking_rows = session.fetchall(
         "SELECT carrier, method, COUNT(*) AS bookings,"
         " COUNT(DISTINCT po_id) AS orders,"
@@ -137,9 +133,7 @@ def lc_milestone_board(session: Session, *, as_of: date, horizon_days: int = 30)
     purchase order so merchandising chases the largest claim first.
     """
     if not 1 <= horizon_days <= 366:
-        raise unusable(
-            "out_of_range", "horizon_days must be between 1 and 366", field="horizon_days"
-        )
+        raise out_of_range("horizon_days must be between 1 and 366", field="horizon_days")
     milestone_rows = session.fetchall(
         "SELECT po.code AS po, COUNT(*) AS milestones,"
         " SUM(m.amount_cents) AS amount_cents,"

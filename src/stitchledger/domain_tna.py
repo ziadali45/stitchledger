@@ -6,7 +6,7 @@ from datetime import date
 
 from stitchledger import validate as v
 from stitchledger.dates import add_business_days, business_days_between, parse_weekend
-from stitchledger.errors import refused
+from stitchledger.errors import bad_transition, refused
 from stitchledger.records import create_record, get_record
 from stitchledger.render import Payload, verdict_payload
 from stitchledger.specs import entity
@@ -145,8 +145,7 @@ def close_order(
     with session.transaction():
         close_order_value = get_record(session, entity("purchase-order"), key)
         if close_order_value["status"] != "shipped":
-            raise refused(
-                "bad_transition",
+            raise bad_transition(
                 f"purchase-order cannot move {close_order_value['status']} -> closed",
                 **{"from": str(close_order_value["status"]), "to": "closed"},
             )

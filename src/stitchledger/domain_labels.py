@@ -14,7 +14,7 @@ from __future__ import annotations
 import math
 
 from stitchledger import validate as v
-from stitchledger.errors import refused, unusable
+from stitchledger.errors import bad_transition, refused, unusable
 from stitchledger.records import create_record, get_record
 from stitchledger.render import Payload, verdict_payload
 from stitchledger.specs import entity
@@ -128,9 +128,7 @@ def print_batch(session: Session, batch_id: int, *, actor: str) -> Payload:
     with session.transaction():
         batch = get_record(session, entity("label-batch"), batch_id)
         if batch["status"] != "issued":
-            raise refused(
-                "bad_transition", f"label batch is {batch['status']}; only issued can print"
-            )
+            raise bad_transition(f"label batch is {batch['status']}; only issued can print")
         session.update(
             "label_batches",
             batch_id,
@@ -153,7 +151,7 @@ def void_batch(session: Session, batch_id: int, *, reason: str, actor: str) -> P
     with session.transaction():
         batch = get_record(session, entity("label-batch"), batch_id)
         if batch["status"] not in ("issued", "printed"):
-            raise refused("bad_transition", f"label batch is {batch['status']}; cannot void")
+            raise bad_transition(f"label batch is {batch['status']}; cannot void")
         session.update(
             "label_batches",
             batch_id,

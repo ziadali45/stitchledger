@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
 
 from stitchledger import validate as v
-from stitchledger.errors import unusable
+from stitchledger.errors import out_of_range, unusable
 
 
 class Values(dict[str, Decimal | int | str]):
@@ -39,14 +39,14 @@ class Values(dict[str, Decimal | int | str]):
         """Decimal parameter that must be strictly positive."""
         value = self.decimal(name)
         if value <= 0:
-            raise unusable("out_of_range", f"{name} must be positive", field=name)
+            raise out_of_range(f"{name} must be positive", field=name)
         return value
 
     def positive_int(self, name: str) -> int:
         """Integer parameter that must be strictly positive."""
         value = self.integer(name)
         if value <= 0:
-            raise unusable("out_of_range", f"{name} must be positive", field=name)
+            raise out_of_range(f"{name} must be positive", field=name)
         return value
 
     def bp_frac(self, name: str) -> Decimal:
