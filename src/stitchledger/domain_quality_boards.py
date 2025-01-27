@@ -12,7 +12,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.errors import out_of_range
-from stitchledger.render import Payload, dated_payload
+from stitchledger.render import Payload, board_payload
 from stitchledger.store import Session, row_int, row_text
 
 
@@ -65,14 +65,14 @@ def inspector_workload_board(session: Session, *, as_of: date, days: int = 30) -
         if workload_rows and total_closed
         else Decimal(0)
     )
-    return dated_payload(
+    return board_payload(
         as_of,
+        workload_entries,
+        "inspector_concentrated" if top_share > Decimal("0.6") else "load_shared",
         days=days,
         inspectors=len(workload_entries),
         closed_lots=total_closed,
         open_lots=row_int(open_row, "open_lots") if open_row else 0,
-        rows=workload_entries,
-        verdict="inspector_concentrated" if top_share > Decimal("0.6") else "load_shared",
     )
 
 
@@ -124,14 +124,14 @@ def defect_severity_mix(session: Session, *, as_of: date, days: int = 90) -> Pay
         )
     mix_entries.sort(key=lambda entry: int(str(entry["weighted_score"])), reverse=True)
     critical_total = sum(int(str(entry["critical"])) for entry in mix_entries)
-    return dated_payload(
+    return board_payload(
         as_of,
+        mix_entries,
+        "critical_present" if critical_total else "no_critical",
         days=days,
         categories=len(mix_entries),
         critical_defects=critical_total,
         weighted_total=total_weighted,
-        rows=mix_entries,
-        verdict="critical_present" if critical_total else "no_critical",
     )
 
 
@@ -172,14 +172,14 @@ def rework_ageing_cost(session: Session, *, as_of: date, cost_cents_per_piece: i
     over_month = sum(
         int(str(rework_ageing_entry["pieces_over_month"])) for rework_ageing_entry in ageing_entries
     )
-    return dated_payload(
+    return board_payload(
         as_of,
+        ageing_entries,
+        "rework_aged" if over_month else "rework_current",
         defect_codes=len(ageing_entries),
         open_pieces=total_pieces,
         pieces_over_month=over_month,
         total_rework_cost_cents=total_pieces * cost_cents_per_piece,
-        rows=ageing_entries,
-        verdict="rework_aged" if over_month else "rework_current",
     )
 
 
@@ -235,13 +235,13 @@ def final_audit_readiness(session: Session, *, as_of: date) -> Payload:
         for final_audit_entry in readiness_entries
         if final_audit_entry["state"] in ("rejected_unresolved", "uninspected_urgent")
     )
-    return dated_payload(
+    return board_payload(
         as_of,
+        readiness_entries,
+        "audit_not_ready" if urgent else "audit_ready",
         open_orders=len(readiness_entries),
         urgent=urgent,
         ready=sum(
             1 for final_audit_entry in readiness_entries if final_audit_entry["state"] == "ready"
         ),
-        rows=readiness_entries,
-        verdict="audit_not_ready" if urgent else "audit_ready",
     )

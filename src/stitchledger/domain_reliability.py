@@ -15,7 +15,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.domain_incentives import validate_period
-from stitchledger.render import Payload, dated_payload, verdict_payload
+from stitchledger.render import Payload, board_payload, verdict_payload
 from stitchledger.store import Session, row_int
 
 PARETO_TARGET_PCT = Decimal(80)
@@ -120,8 +120,10 @@ def maintenance_backlog_board(session: Session, *, as_of: date) -> Payload:
         maintenance_backlog_verdict = "scheduled"
     else:
         maintenance_backlog_verdict = "clear"
-    return dated_payload(
+    return board_payload(
         as_of,
+        maintenance_backlog_entries,
+        maintenance_backlog_verdict,
         open_jobs=len(maintenance_backlog_entries),
         overdue_jobs=overdue,
         buckets=buckets,
@@ -130,8 +132,6 @@ def maintenance_backlog_board(session: Session, *, as_of: date) -> Payload:
         oldest_age_days=maintenance_backlog_entries[0]["age_days"]
         if maintenance_backlog_entries
         else None,
-        rows=maintenance_backlog_entries,
-        verdict=maintenance_backlog_verdict,
     )
 
 
@@ -203,14 +203,14 @@ def replacement_candidates(session: Session, *, as_of: date) -> Payload:
         replacement_candidates_verdict = "fleet_healthy"
     else:
         replacement_candidates_verdict = "no_machines"
-    return dated_payload(
+    return board_payload(
         as_of,
+        replacement_candidates_entries,
+        replacement_candidates_verdict,
         machines=len(replacement_candidates_entries),
         replace_soon=[
             row["machine"]
             for row in replacement_candidates_entries
             if row["state"] == "replace_soon"
         ],
-        rows=replacement_candidates_entries,
-        verdict=replacement_candidates_verdict,
     )
