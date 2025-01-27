@@ -12,7 +12,7 @@ from datetime import date
 
 from stitchledger import validate as v
 from stitchledger.errors import out_of_range
-from stitchledger.render import Payload, dated_payload
+from stitchledger.render import Payload, board_payload
 from stitchledger.store import Session, row_int
 
 
@@ -60,13 +60,13 @@ def freight_quote_board(session: Session, *, as_of: date, expiring_days: int = 1
             }
         )
     expired = sum(int(str(entry["already_expired"])) for entry in quote_entries)
-    return dated_payload(
+    return board_payload(
         as_of,
+        quote_entries,
+        "quotes_stale" if expired else "quotes_current",
         expiring_days=expiring_days,
         lanes=len(quote_entries),
         already_expired=expired,
-        rows=quote_entries,
-        verdict="quotes_stale" if expired else "quotes_current",
     )
 
 
@@ -114,14 +114,14 @@ def booking_cutoff_board(session: Session, *, as_of: date, horizon_days: int = 2
         )
     passed = sum(int(str(entry["cutoff_passed"])) for entry in booking_entries)
     within_week = sum(int(str(entry["cutoff_within_week"])) for entry in booking_entries)
-    return dated_payload(
+    return board_payload(
         as_of,
+        booking_entries,
+        "cutoff_missed" if passed else "cutoffs_ahead",
         horizon_days=horizon_days,
         carrier_methods=len(booking_entries),
         cutoff_passed=passed,
         cutoff_within_week=within_week,
-        rows=booking_entries,
-        verdict="cutoff_missed" if passed else "cutoffs_ahead",
     )
 
 
@@ -159,13 +159,13 @@ def lc_milestone_board(session: Session, *, as_of: date, horizon_days: int = 30)
             }
         )
     overdue_amount = sum(int(str(entry["overdue_cents"])) for entry in milestone_entries)
-    return dated_payload(
+    return board_payload(
         as_of,
+        milestone_entries,
+        "lc_claims_overdue" if overdue_amount else "lc_claims_current",
         horizon_days=horizon_days,
         orders=len(milestone_entries),
         overdue_cents=overdue_amount,
-        rows=milestone_entries,
-        verdict="lc_claims_overdue" if overdue_amount else "lc_claims_current",
     )
 
 
@@ -214,10 +214,10 @@ def penalty_exposure_board(session: Session, *, as_of: date) -> Payload:
             }
         )
     total_exposure = sum(int(str(entry["total_exposure_cents"])) for entry in exposure_entries)
-    return dated_payload(
+    return board_payload(
         as_of,
+        exposure_entries,
+        "penalty_exposure_open" if total_exposure else "penalty_exposure_clear",
         orders=len(exposure_entries),
         total_exposure_cents=total_exposure,
-        rows=exposure_entries,
-        verdict="penalty_exposure_open" if total_exposure else "penalty_exposure_clear",
     )

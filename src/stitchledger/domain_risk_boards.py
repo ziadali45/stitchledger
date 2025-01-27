@@ -13,7 +13,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.errors import out_of_range
-from stitchledger.render import Payload, dated_payload, verdict_payload
+from stitchledger.render import Payload, board_payload, verdict_payload
 from stitchledger.store import Session, row_int, row_text
 
 
@@ -165,13 +165,13 @@ def fabric_cover_horizon(session: Session, *, as_of: date) -> Payload:
         )
     short = sum(1 for fabric_cover_entry in cover_entries if fabric_cover_entry["state"] == "short")
     thin = sum(1 for fabric_cover_entry in cover_entries if fabric_cover_entry["state"] == "thin")
-    return dated_payload(
+    return board_payload(
         as_of,
+        cover_entries,
+        "cover_short" if short else "cover_thin" if thin else "cover_ok",
         fabric_colours=len(cover_entries),
         short=short,
         thin=thin,
-        rows=cover_entries,
-        verdict="cover_short" if short else "cover_thin" if thin else "cover_ok",
     )
 
 
@@ -241,13 +241,13 @@ def line_efficiency_trend(session: Session, *, as_of: date, window_days: int = 1
     falling_lines = sum(
         1 for line_efficiency_entry in trend_entries if line_efficiency_entry["state"] == "falling"
     )
-    return dated_payload(
+    return board_payload(
         as_of,
+        trend_entries,
+        "line_falling" if falling_lines else "lines_steady",
         window_days=window_days,
         lines=len(trend_entries),
         falling=falling_lines,
-        rows=trend_entries,
-        verdict="line_falling" if falling_lines else "lines_steady",
     )
 
 
@@ -305,11 +305,11 @@ def defect_cusum_board(session: Session, *, as_of: date, months: int = 6) -> Pay
     drifting_codes = sum(
         1 for defect_cusum_entry in cusum_entries if defect_cusum_entry["state"] == "drifting"
     )
-    return dated_payload(
+    return board_payload(
         as_of,
+        cusum_entries,
+        "defect_drift" if drifting_codes else "defects_stable",
         months=months,
         defect_codes=len(cusum_entries),
         drifting=drifting_codes,
-        rows=cusum_entries,
-        verdict="defect_drift" if drifting_codes else "defects_stable",
     )

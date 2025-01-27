@@ -15,7 +15,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.domain_booking_risk import booking_cutoff_board
-from stitchledger.render import Payload, dated_payload, verdict_payload
+from stitchledger.render import Payload, board_payload, verdict_payload
 from stitchledger.store import Session, row_int
 
 
@@ -213,8 +213,10 @@ def amendment_queue_board(session: Session, *, as_of: date, stale_days: int = 7)
         amendment_queue_verdict = "amendments_fresh"
     else:
         amendment_queue_verdict = "no_open_amendments"
-    return dated_payload(
+    return board_payload(
         as_of,
+        amendment_queue_entries,
+        amendment_queue_verdict,
         stale_days=stale_after,
         open_amendments=len(amendment_queue_entries),
         proposed=sum(1 for row in amendment_queue_entries if row["status"] == "proposed"),
@@ -226,8 +228,6 @@ def amendment_queue_board(session: Session, *, as_of: date, stale_days: int = 7)
         gross_value_delta_cents=sum(
             abs(int(str(row["value_delta_cents"]))) for row in amendment_queue_entries
         ),
-        rows=amendment_queue_entries,
-        verdict=amendment_queue_verdict,
     )
 
 

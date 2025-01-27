@@ -17,7 +17,7 @@ from datetime import date
 from stitchledger import validate as v
 from stitchledger.errors import bad_transition, refused
 from stitchledger.records import create_record, get_record
-from stitchledger.render import Payload, dated_payload, verdict_payload
+from stitchledger.render import Payload, board_payload, verdict_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
@@ -236,12 +236,8 @@ def sample_ageing(session: Session, *, as_of: date) -> Payload:
             }
         )
     overdue = sum(1 for row in ageing if row_int(row, "days_overdue") > 0)
-    return dated_payload(
-        as_of,
-        rows=ageing,
-        awaiting=len(ageing),
-        overdue=overdue,
-        verdict="overdue" if overdue else "clear",
+    return board_payload(
+        as_of, ageing, "overdue" if overdue else "clear", awaiting=len(ageing), overdue=overdue
     )
 
 
