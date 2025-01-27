@@ -18,7 +18,7 @@ from stitchledger import validate as v
 from stitchledger.domain_quality import shipment_release_check
 from stitchledger.errors import refused
 from stitchledger.records import create_record, get_record, transition_record
-from stitchledger.render import Payload, dated_payload, verdict_payload
+from stitchledger.render import Payload, board_payload, dated_payload, verdict_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
@@ -177,9 +177,7 @@ def schedule_board(session: Session, *, as_of: date) -> Payload:
             }
         )
     attention = counts["cutoff_missed"] + counts["unbooked_late"] + counts["at_risk"]
-    return dated_payload(
-        as_of, rows=board, counts=counts, verdict="attention" if attention else "clear"
-    )
+    return board_payload(as_of, board, "attention" if attention else "clear", counts=counts)
 
 
 def quote_comparison(session: Session, po_id: int, *, cbm: str, as_of: date) -> Payload:

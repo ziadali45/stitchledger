@@ -16,7 +16,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.domain_incentives import validate_period
-from stitchledger.render import Payload, dated_payload, verdict_payload
+from stitchledger.render import Payload, board_payload, verdict_payload
 from stitchledger.store import Session, row_decimal, row_int
 
 PEAK_RATIO_THRESHOLD = Decimal(2)
@@ -205,11 +205,11 @@ def meter_freshness_board(session: Session, *, as_of: date, stale_days: int = 35
         meter_freshness_verdict = "fresh"
     else:
         meter_freshness_verdict = "no_meters"
-    return dated_payload(
+    return board_payload(
         as_of,
+        meter_freshness_entries,
+        meter_freshness_verdict,
         stale_days=threshold,
         meters=len(meter_freshness_entries),
         stale_meters=stale,
-        rows=meter_freshness_entries,
-        verdict=meter_freshness_verdict,
     )

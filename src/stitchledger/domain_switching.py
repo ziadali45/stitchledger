@@ -32,7 +32,7 @@ from stitchledger import validate as v
 from stitchledger.engine import poisson_acceptance
 from stitchledger.errors import refused
 from stitchledger.records import get_record
-from stitchledger.render import Payload, dated_payload, verdict_payload
+from stitchledger.render import Payload, board_payload, verdict_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
@@ -177,12 +177,12 @@ def switching_board(session: Session, *, as_of: date) -> Payload:
         switching_board_verdict = "normal_or_reduced"
     else:
         switching_board_verdict = "no_history"
-    return dated_payload(
+    return board_payload(
         as_of,
+        switching_board_rows,
+        switching_board_verdict,
         buyers=len(switching_board_rows),
         by_state=by_state,
-        rows=switching_board_rows,
-        verdict=switching_board_verdict,
     )
 
 
