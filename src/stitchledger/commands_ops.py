@@ -7,12 +7,14 @@ from stitchledger.command_types import Arg, Command, Context, num, opt, req
 from stitchledger.commands_common import (
     AS_OF,
     KEY,
-    domain_rows,
     fabric,
+    fabric_rows,
     finance,
     production,
+    production_rows,
     quality,
     query,
+    query_rows,
     ref,
     write,
 )
@@ -71,8 +73,7 @@ def _matrix_allocate(ctx: Context, values: dict[str, object]) -> Payload:
 
 def ops_commands() -> list[Command]:
     return [
-        *domain_rows(
-            query,
+        *query_rows(
             ("style grade-chart", grade_chart, ("drift",), {"args": (KEY, opt("base_size", "M"))}),
             (
                 "style consumption-by-size",
@@ -87,8 +88,7 @@ def ops_commands() -> list[Command]:
             help="allocate PO quantity to sizes by ratio, exact total",
         ),
         row(fabric, "fabric-test verdict", close_fabric_test),
-        *domain_rows(
-            query,
+        *query_rows(
             ("fabric-roll tests", roll_test_summary, ("fail",)),
             (
                 "fabric shade-plan",
@@ -105,8 +105,7 @@ def ops_commands() -> list[Command]:
             ),
         ),
         row(fabric, "remnant return", return_remnant),
-        *domain_rows(
-            query,
+        *query_rows(
             ("remnant stock", remnant_stock),
             ("cut-plan lay-check", lay_check, {"unless": "covered"}),
             ("purchase-order bundle-tickets", bundle_tickets),
@@ -128,8 +127,7 @@ def ops_commands() -> list[Command]:
         ),
         row(write, "shipment link-cartons", link_shipment_cartons),
         row(query, "shipment cartons", shipment_cartons, unless="complete"),
-        *domain_rows(
-            production,
+        *production_rows(
             ("purchase-order mixed-carton-plan", mixed_carton_plan, {"mutation": False}),
             (
                 "purchase-order carton-weight-plan",
@@ -178,8 +176,7 @@ def ops_commands() -> list[Command]:
             mutation=True,
             help="mark a claimed LC milestone paid",
         ),
-        *domain_rows(
-            query,
+        *query_rows(
             ("purchase-order cost-variance", cost_variance, ("over_target",)),
             ("buyer scorecard", buyer_scorecard, {"unless": "healthy"}),
             (
@@ -199,8 +196,7 @@ def ops_commands() -> list[Command]:
             ("capa overdue", capa_overdue, {"unless": "clear"}),
         ),
         row(quality, "audit-finding close", close_finding),
-        *domain_rows(
-            query,
+        *query_rows(
             (
                 "planning capacity",
                 capacity_by_week,
@@ -226,8 +222,7 @@ def ops_commands() -> list[Command]:
             (AS_OF, opt("required_m", "1236")),
             negative=("risk_present",),
         ),
-        *domain_rows(
-            fabric,
+        *fabric_rows(
             ("fabric roll-end-plan", roll_end_plan, ("shortfall",), {"mutation": False}),
             (
                 "fabric reservation-continuity",

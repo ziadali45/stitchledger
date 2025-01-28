@@ -4,7 +4,16 @@ from __future__ import annotations
 
 from stitchledger.command_types import Arg, Command
 from stitchledger.commands_commercial import commercial_commands
-from stitchledger.commands_common import KEY, domain_rows, finance, production, query, write
+from stitchledger.commands_common import (
+    KEY,
+    domain_rows,
+    finance,
+    production,
+    production_rows,
+    query,
+    query_rows,
+    write_rows,
+)
 from stitchledger.commands_common import domain_row as row
 from stitchledger.domain_attendance import attendance_impact, skill_matrix, training_plan
 from stitchledger.domain_energy import energy_board, meter_history
@@ -51,8 +60,7 @@ from stitchledger.domain_washing import (
 
 def scheduling_commands() -> list[Command]:
     return [
-        *domain_rows(
-            write,
+        *write_rows(
             (
                 "shipment-booking advance",
                 advance_booking,
@@ -73,8 +81,7 @@ def scheduling_commands() -> list[Command]:
             table="purchase_orders",
             unless="quoted",
         ),
-        *domain_rows(
-            query,
+        *query_rows(
             ("schedule consolidation", consolidation_plan, {"unless": "planned"}),
             ("schedule tna-slippage", tna_slippage_board, ("blocked_present", "overdue_present")),
             ("schedule amendment-queue", amendment_queue_board, ("stale_amendments",)),
@@ -92,8 +99,7 @@ def label_commands() -> list[Command]:
         *domain_rows(
             production, ("label-batch print", print_batch), ("label-batch void", void_batch)
         ),
-        *domain_rows(
-            query,
+        *query_rows(
             ("label-batch payload", label_payload),
             ("label audit", serial_audit, {"unless": "contiguous"}),
             ("label plan", label_plan, {"table": "purchase_orders", "unless": "covered"}),
@@ -104,13 +110,11 @@ def label_commands() -> list[Command]:
 
 def washing_commands() -> list[Command]:
     return [
-        *domain_rows(
-            production,
+        *production_rows(
             ("wash-batch complete", complete_wash, {"unless": "pass"}),
             ("wash-batch fail", fail_wash),
         ),
-        *domain_rows(
-            query,
+        *query_rows(
             ("wash-recipe cost", recipe_cost),
             ("wash board", wash_board, {"unless": "clear"}),
             ("wash shrinkage", shrinkage_trend, {"unless": "within"}),
@@ -127,8 +131,7 @@ def washing_commands() -> list[Command]:
 
 def stock_ageing_commands() -> list[Command]:
     return [
-        *domain_rows(
-            query,
+        *query_rows(
             ("fabric ageing", fabric_ageing, {"unless": "current"}),
             ("trim cover", trim_cover, {"unless": "covered"}),
             ("remnant plan", remnant_plan, {"unless": "usable"}),
@@ -148,14 +151,12 @@ def people_commands() -> list[Command]:
 
 def maintenance_commands() -> list[Command]:
     return [
-        *domain_rows(
-            production,
+        *production_rows(
             ("maintenance-job complete", complete_job),
             ("machine board", machine_board, {"unless": "covered", "mutation": False}),
         ),
         row(query, "machine history", machine_history, unless="recorded"),
-        *domain_rows(
-            production,
+        *production_rows(
             (
                 "machine downtime-pareto",
                 downtime_pareto_board,
@@ -182,8 +183,7 @@ def energy_commands() -> list[Command]:
     return [
         row(production, "energy board", energy_board, unless="recorded", mutation=False),
         row(query, "utility-meter history", meter_history, unless="recorded"),
-        *domain_rows(
-            production,
+        *production_rows(
             ("energy peak-demand", peak_demand_board, ("peak_spike_present",), {"mutation": False}),
             (
                 "energy meter-freshness",

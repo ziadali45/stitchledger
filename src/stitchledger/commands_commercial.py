@@ -3,7 +3,18 @@
 from __future__ import annotations
 
 from stitchledger.command_types import Arg, Command, req
-from stitchledger.commands_common import KEY, approve, domain_rows, finance, quality, query, write
+from stitchledger.commands_common import (
+    KEY,
+    approve,
+    finance,
+    finance_rows,
+    quality,
+    quality_rows,
+    query,
+    query_rows,
+    write,
+    write_rows,
+)
 from stitchledger.commands_common import domain_row as row
 from stitchledger.domain_amendments import amendment_impact, apply_amendment, approve_amendment
 from stitchledger.domain_buyer_econ import buyer_payment_profile, buyer_risk_board, credit_headroom
@@ -44,8 +55,7 @@ from stitchledger.domain_subcontract import (
 
 def penalty_commands() -> list[Command]:
     return [
-        *domain_rows(
-            finance,
+        *finance_rows(
             ("penalty accrue", accrue_penalties, {"mutation": True}),
             ("penalty exposure", penalty_exposure, {"unless": "clear"}),
         ),
@@ -70,8 +80,7 @@ def sample_commands() -> list[Command]:
         ),
         row(write, "sample resubmit", resubmit_sample),
         row(quality, "fit-comment verify", verify_comment, mutation=True),
-        *domain_rows(
-            query,
+        *query_rows(
             ("sample gate", approval_gate, {"table": "styles", "unless": "approved"}),
             ("sample ageing", sample_ageing, {"unless": "clear"}),
         ),
@@ -80,8 +89,7 @@ def sample_commands() -> list[Command]:
 
 def incentive_commands() -> list[Command]:
     return [
-        *domain_rows(
-            finance,
+        *finance_rows(
             (
                 "incentive calculate",
                 calculate_payouts,
@@ -97,8 +105,7 @@ def incentive_commands() -> list[Command]:
 
 def margin_commands() -> list[Command]:
     return [
-        *domain_rows(
-            finance,
+        *finance_rows(
             ("purchase-order margin", order_margin, {"unless": "healthy"}),
             ("buyer profitability", buyer_profitability, {"unless": "healthy"}),
             ("finance buyer-risk-board", buyer_risk_board, {"unless": "calm"}),
@@ -111,8 +118,7 @@ def margin_commands() -> list[Command]:
 
 def quality_econ_commands() -> list[Command]:
     return [
-        *domain_rows(
-            quality,
+        *quality_rows(
             ("quality cost", cost_of_quality, {"unless": "within_budget"}),
             ("quality defect-cost", defect_cost, {"unless": "costed"}),
             ("purchase-order audit-readiness", audit_readiness, {"unless": "ready"}),
@@ -130,14 +136,12 @@ def amendment_commands() -> list[Command]:
 
 def subcontract_commands() -> list[Command]:
     return [
-        *domain_rows(
-            write,
+        *write_rows(
             ("subcontract-order receive", receive_subcontract),
             ("subcontract-order close", close_subcontract),
         ),
         row(query, "subcontract board", subcontract_board, unless="on_track"),
-        *domain_rows(
-            finance,
+        *finance_rows(
             ("subcontract vendor-scorecard", vendor_scorecard_board, ("probation_present",)),
             (
                 "subcontract exposure",
@@ -151,8 +155,7 @@ def subcontract_commands() -> list[Command]:
 
 def certification_commands() -> list[Command]:
     return [
-        *domain_rows(
-            quality,
+        *quality_rows(
             ("operator-certification renew", renew_certification, {"mutation": True}),
             ("certification board", certification_board, {"unless": "covered"}),
         )
