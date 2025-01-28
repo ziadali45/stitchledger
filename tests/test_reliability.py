@@ -70,9 +70,7 @@ def test_maintenance_backlog_ageing(factory: Cli) -> None:
         ("JOB-NEW", "inspection", "2026-03-29"),
         ("JOB-FUTURE", "preventive", "2026-04-05"),
     ):
-        factory.maintenance_job(
-            code=maintenance_backlog_code, machine_id="M-1", kind=kind, scheduled_date=scheduled
-        )
+        factory.maintenance_job(code=maintenance_backlog_code, kind=kind, scheduled_date=scheduled)
     maintenance_backlog_payload = factory.negative("maintenance backlog", as_of="2026-03-31")
     assert maintenance_backlog_payload["verdict"] == "backlog_stale"
     assert maintenance_backlog_payload["open_jobs"] == 4

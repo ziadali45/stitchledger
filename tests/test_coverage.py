@@ -26,9 +26,7 @@ def certify(
 
 
 def operator(factory: Cli, code: str, grade: str) -> dict:
-    return factory.line_operator(
-        line_id="L-1", operator_code=code, name=f"Operator {code}", skill_grade=grade
-    )
+    return factory.line_operator(operator_code=code, name=f"Operator {code}", skill_grade=grade)
 
 
 def seeded_coverage(factory: Cli) -> None:
@@ -124,14 +122,7 @@ def test_cross_training_depth_met(factory: Cli) -> None:
 
 
 def entry(factory: Cli, entry_date: str, present: int, produced: int = 500) -> None:
-    factory.production_entry(
-        line_id="L-1",
-        po_id="PO-1",
-        entry_date=entry_date,
-        hour=9,
-        produced=produced,
-        operators_present=present,
-    )
+    factory.production_entry(entry_date=entry_date, produced=produced, operators_present=present)
 
 
 def test_absence_risk_high(factory: Cli) -> None:

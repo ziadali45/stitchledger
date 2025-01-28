@@ -8,7 +8,7 @@ from tests.conftest import Cli, make_bundle
 def inspection(
     factory: Cli, code: str, inspected: str, defects_found: int = 0, inspector: str = "Nadia"
 ) -> None:
-    factory.create("inspection", code=code, po_id="PO-1", kind="final", lot_size=1000, aql="2.5")
+    factory.create("inspection", code=code, kind="final", lot_size=1000, aql="2.5")
     factory.ok(
         "inspection result",
         key=code,
@@ -145,11 +145,7 @@ def test_rework_economics_queue_cost_and_clearance(factory: Cli) -> None:
         ("RW-OLD", "BROKEN-NEEDLE", 50, "2026-02-01"),
     ):
         factory.rework_order(
-            rework_economics_code,
-            bundle_id="BND-1",
-            defect_code=defect_code,
-            quantity=quantity,
-            opened_date=opened,
+            rework_economics_code, defect_code=defect_code, quantity=quantity, opened_date=opened
         )
     factory.ok("rework-order transition", key="RW-OLD", to="scrapped")
     rework_economics_payload = factory.ok(
@@ -237,11 +233,7 @@ def test_quality_analytics_reports(factory: Cli) -> None:
         ("RW-3", "STAIN", 100, "2026-02-15"),
     ):
         factory.rework_order(
-            quality_analytics_code,
-            bundle_id="BND-1",
-            defect_code=defect_code,
-            quantity=quantity,
-            opened_date=opened,
+            quality_analytics_code, defect_code=defect_code, quantity=quantity, opened_date=opened
         )
     queue = factory.ok("report run", name="rework-queue-by-defect-age", as_of="2026-03-31")
     assert [

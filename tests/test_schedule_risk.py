@@ -16,7 +16,7 @@ def tna_task(
     status: str = "pending",
     done_date: str | None = None,
 ) -> None:
-    created = factory.create("tna-task", po_id="PO-1", name=name, owner=owner, planned_date=planned)
+    created = factory.create("tna-task", name=name, owner=owner, planned_date=planned)
     key = str(created["id"])
     if done_date is not None:
         factory.ok("tna-task update", key=key, done_date=done_date)
@@ -26,14 +26,7 @@ def tna_task(
 
 def booking(factory: Cli, code: str, po: str, cutoff: str, etd: str, eta: str) -> None:
     factory.create(
-        "shipment-booking",
-        code,
-        po_id=po,
-        carrier="Maersk",
-        method="sea",
-        etd=etd,
-        eta=eta,
-        cutoff_date=cutoff,
+        "shipment-booking", code, po_id=po, carrier="Maersk", etd=etd, eta=eta, cutoff_date=cutoff
     )
 
 
@@ -91,17 +84,15 @@ def test_amendment_queue_fresh_approved_and_stale(factory: Cli) -> None:
     empty = factory.ok("schedule amendment-queue", as_of="2026-03-31")
     assert empty["verdict"] == "no_open_amendments"
     assert empty["rows"] == []
-    factory.order_amendment(code="AMD-Q", po_id="PO-1", kind="quantity", new_quantity=1200)
-    factory.order_amendment(code="AMD-P", po_id="PO-1", kind="price", new_price_cents="6.50")
+    factory.order_amendment(code="AMD-Q", kind="quantity", new_quantity=1200)
+    factory.order_amendment(code="AMD-P", kind="price", new_price_cents="6.50")
     probe = factory.ok("schedule amendment-queue", as_of="2026-03-31", stale_days=365)
     created_day = probe["rows"][0]["created_day"]
     fresh = factory.ok("schedule amendment-queue", as_of=created_day, stale_days=7)
     assert fresh["verdict"] == "amendments_fresh"
     assert fresh["proposed"] == 2
     assert fresh["stale"] == 0
-    factory.order_amendment(
-        code="AMD-S", po_id="PO-1", kind="ship_date", new_ship_date="2026-04-15"
-    )
+    factory.order_amendment(code="AMD-S", kind="ship_date", new_ship_date="2026-04-15")
     factory.ok("order-amendment approve", key="AMD-S")
     approved = factory.ok("schedule amendment-queue", as_of=created_day, stale_days=7)
     assert approved["verdict"] == "approved_unapplied"

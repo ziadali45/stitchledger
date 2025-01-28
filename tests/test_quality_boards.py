@@ -6,7 +6,7 @@ from tests.conftest import Cli, accept_final, inspect_roll_ok, make_bundle, trim
 
 
 def _closed_inspection(factory: Cli, code: str, inspector: str, defects: int = 0) -> None:
-    factory.create("inspection", code=code, po_id="PO-1", kind="final", lot_size=1000, aql="2.5")
+    factory.create("inspection", code=code, kind="final", lot_size=1000, aql="2.5")
     factory.ok(
         "inspection result",
         key=code,
@@ -62,18 +62,10 @@ def test_defect_severity_mix_weighted_categories(factory: Cli) -> None:
 def test_rework_ageing_cost_prices_queue(factory: Cli) -> None:
     make_bundle(factory)
     factory.rework_order(
-        code="RW-OLD",
-        bundle_id="BND-1",
-        defect_code="OPEN-SEAM",
-        quantity=120,
-        opened_date="2026-02-01",
+        code="RW-OLD", defect_code="OPEN-SEAM", quantity=120, opened_date="2026-02-01"
     )
     factory.rework_order(
-        code="RW-NEW",
-        bundle_id="BND-1",
-        defect_code="OPEN-SEAM",
-        quantity=30,
-        opened_date="2026-03-20",
+        code="RW-NEW", defect_code="OPEN-SEAM", quantity=30, opened_date="2026-03-20"
     )
     rework_ageing_payload = factory.negative(
         "quality rework-ageing-cost", as_of="2026-03-25", cost_cents_per_piece=100
@@ -132,15 +124,7 @@ def test_bundle_ageing_and_sample_ageing_empty(factory: Cli) -> None:
 
 
 def test_sample_ageing_overdue_sent_sample(factory: Cli) -> None:
-    factory.create(
-        "sample",
-        code="SMP-1",
-        style_id="ST-100",
-        po_id="PO-1",
-        kind="fit",
-        sent_date="2026-03-01",
-        due_date="2026-03-15",
-    )
+    factory.create("sample", code="SMP-1", sent_date="2026-03-01", due_date="2026-03-15")
     sample_ageing_payload = factory.negative("planning sample-ageing", as_of="2026-03-25")
     assert sample_ageing_payload["verdict"] == "samples_overdue"
     assert sample_ageing_payload["overdue"] == 1
