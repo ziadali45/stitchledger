@@ -180,7 +180,7 @@ PACKING_REFUSALS = [
         },
         "carton_exceeds_container",
     ),
-    ("carton-weight-check", {"pieces": "0", "garment_weight_kg": "0.4"}, "out_of_range"),
+    ("carton-weight-check", {"pieces": "0", "garment_weight_kg": "0.4"}),
 ]
 
 

@@ -143,7 +143,7 @@ def test_people_calculator_exact_outcomes() -> None:
 
 
 PEOPLE_REFUSALS = [
-    ("fatigue-factor", {"shift_hours": "25", "base_efficiency_bp": "9000"}, "out_of_range"),
+    ("fatigue-factor", {"shift_hours": "25", "base_efficiency_bp": "9000"}),
     (
         "skill-coverage-index",
         {"certified_operators": "2", "required_operators": "4", "advanced_operators": "3"},

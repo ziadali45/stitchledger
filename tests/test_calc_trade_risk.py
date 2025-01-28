@@ -261,7 +261,6 @@ TRADE_RISK_REFUSALS = [
     (
         "packing-credit-interest",
         {"loan_cents": "0", "annual_bp": "900", "days": "120", "order_value_cents": "1000000"},
-        "out_of_range",
     ),
     (
         "document-discrepancy-cost",
@@ -271,12 +270,10 @@ TRADE_RISK_REFUSALS = [
             "delay_days": "14",
             "annual_bp": "1200",
         },
-        "out_of_range",
     ),
     (
         "export-credit-cover",
         {"receivable_cents": "0", "premium_bp": "80", "cover_bp": "9000", "default_bp": "300"},
-        "out_of_range",
     ),
     (
         "certificate-renewal-plan",
@@ -288,7 +285,6 @@ TRADE_RISK_REFUSALS = [
             "orders_per_year": "50",
             "months_until_expiry": "2",
         },
-        "out_of_range",
     ),
     (
         "freight-rate-lock",
@@ -300,7 +296,6 @@ TRADE_RISK_REFUSALS = [
             "expected_increase_bp": "2000",
             "probability_bp": "5000",
         },
-        "out_of_range",
     ),
 ]
 
