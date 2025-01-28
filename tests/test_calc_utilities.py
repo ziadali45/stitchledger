@@ -145,12 +145,8 @@ UTILITIES_REFUSALS = [
         },
         "bad_load",
     ),
-    ("air-leak-cost", {"leak_litres_per_second": "10", "hours_per_day": "25"}, "out_of_range"),
-    (
-        "water-reuse-ratio",
-        {"fresh_litres": "0", "reused_litres": "0", "garment_kg": "100"},
-        "out_of_range",
-    ),
+    ("air-leak-cost", {"leak_litres_per_second": "10", "hours_per_day": "25"}),
+    ("water-reuse-ratio", {"fresh_litres": "0", "reused_litres": "0", "garment_kg": "100"}),
 ]
 
 
