@@ -38,8 +38,12 @@ def assert_calc_case(
         assert str(assert_calc_result[key]) == str(value), (name, key, assert_calc_result[key])
 
 
-def assert_calc_refusal(name: str, params: dict[str, str], code: str) -> None:
-    """One calculator refusal: typed code, exit 2, never a bare crash."""
+def assert_calc_refusal(name: str, params: dict[str, str], code: str = "out_of_range") -> None:
+    """One calculator refusal: typed code, exit 2, never a bare crash.
+
+    The code defaults to ``out_of_range`` (parameter validation);
+    a refusal for another reason states its code explicitly.
+    """
     error = refused_call(run_calc, name, params)
     assert error.code == code
     assert error.exit_code == 2

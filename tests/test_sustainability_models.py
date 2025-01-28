@@ -172,7 +172,6 @@ def test_sustainability_model_cases() -> None:
                 "operating_days_year": "300",
                 "maintenance_cents_year": "0",
             },
-            "out_of_range",
         ),
         (
             "waste-diversion-rate",
@@ -183,7 +182,6 @@ def test_sustainability_model_cases() -> None:
                 "landfill_kg": "0",
                 "target_bp": "9000",
             },
-            "out_of_range",
         ),
         (
             "packaging-plastic-reduction",
@@ -194,7 +192,6 @@ def test_sustainability_model_cases() -> None:
                 "resin_factor_kg_co2e_per_kg": "2.5",
                 "resin_price_cents_per_kg": "180",
             },
-            "out_of_range",
         ),
         (
             "transport-mode-shift",
@@ -206,7 +203,6 @@ def test_sustainability_model_cases() -> None:
                 "current_rate_cents_per_tonne_km": "12",
                 "proposed_rate_cents_per_tonne_km": "9",
             },
-            "out_of_range",
         ),
         (
             "renewable-electricity-share",
@@ -216,7 +212,6 @@ def test_sustainability_model_cases() -> None:
                 "purchased_renewable_kwh": "30",
                 "grid_factor_kg_co2e_per_kwh": "0.5",
             },
-            "out_of_range",
         ),
         (
             "effluent-reuse-balance",
@@ -226,7 +221,6 @@ def test_sustainability_model_cases() -> None:
                 "reuse_demand_m3_day": "90",
                 "discharge_limit_m3_day": "25",
             },
-            "out_of_range",
         ),
         (
             "deadstock-reuse-value",
@@ -238,7 +232,6 @@ def test_sustainability_model_cases() -> None:
                 "storage_rate_cents_per_m_month": "2",
                 "testing_cost_cents": "40000",
             },
-            "out_of_range",
         ),
     ]
 )

@@ -49,7 +49,7 @@ def test_discount_ladder_margin_tier_reached() -> None:
     )
     assert below["verdict"] == "below_cost"
     unordered = {**discount_ladder_params, "tiers": "5000,1000,10000"}
-    assert_calc_refusal("discount-ladder-margin", unordered, "out_of_range")
+    assert_calc_refusal("discount-ladder-margin", unordered)
 
 
 def test_minimum_order_economics_break_even() -> None:
@@ -126,9 +126,7 @@ def test_lc_utilisation_cost_effective_fee() -> None:
     assert str(lc_utilisation_result["effective_fee_bp"]) == "62.50"
     assert lc_utilisation_result["verdict"] == "lc_underused"
     assert_calc_refusal(
-        "lc-utilisation-cost",
-        {**lc_utilisation_params, "utilised_cents": "1100000"},
-        "out_of_range",
+        "lc-utilisation-cost", {**lc_utilisation_params, "utilised_cents": "1100000"}
     )
 
 

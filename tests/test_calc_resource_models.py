@@ -25,9 +25,7 @@ def test_utility_load_profile_bill_split() -> None:
     spiky = run_calc("utility-load-profile", {**utility_load_params, "hourly_kw": "10,10,300,10"})
     assert spiky["verdict"] == "peak_dominated"
     assert_calc_refusal(
-        "utility-load-profile",
-        {**utility_load_params, "hourly_kw": ",".join(["1"] * 25)},
-        "out_of_range",
+        "utility-load-profile", {**utility_load_params, "hourly_kw": ",".join(["1"] * 25)}
     )
 
 
@@ -50,9 +48,7 @@ def test_motor_efficiency_upgrade_part_load_payback() -> None:
     assert str(motor_efficiency_result["payback_years"]) == "2.49"
     assert motor_efficiency_result["verdict"] == "upgrade_pays"
     assert_calc_refusal(
-        "motor-efficiency-upgrade",
-        {**motor_efficiency_params, "new_efficiency_bp": "8800"},
-        "out_of_range",
+        "motor-efficiency-upgrade", {**motor_efficiency_params, "new_efficiency_bp": "8800"}
     )
 
 
