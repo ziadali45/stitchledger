@@ -26,9 +26,9 @@ def test_lpt_balance_even_split_is_balanced() -> None:
 
 
 def test_lpt_balance_refuses_zero_task_and_blank_entry() -> None:
-    assert_calc_refusal("lpt-balance", {"task_minutes": "5,0", "operators": "2"}, "out_of_range")
+    assert_calc_refusal("lpt-balance", {"task_minutes": "5,0", "operators": "2"})
     assert_calc_refusal("lpt-balance", {"task_minutes": "5,,3", "operators": "2"}, "bad_list")
-    assert_calc_refusal("lpt-balance", {"task_minutes": "5,3", "operators": "0"}, "out_of_range")
+    assert_calc_refusal("lpt-balance", {"task_minutes": "5,3", "operators": "0"})
 
 
 def test_johnson_sequence_minimises_makespan() -> None:
@@ -48,7 +48,7 @@ def test_johnson_sequence_starved_sewing_and_mismatch() -> None:
     mismatch = {"cutting_minutes": "3,5", "sewing_minutes": "4"}
     assert_calc_refusal("johnson-sequence", mismatch, "length_mismatch")
     zero = {"cutting_minutes": "3,0", "sewing_minutes": "4,2"}
-    assert_calc_refusal("johnson-sequence", zero, "out_of_range")
+    assert_calc_refusal("johnson-sequence", zero)
 
 
 def test_first_fit_decreasing_packs_tight() -> None:
@@ -70,7 +70,7 @@ def test_first_fit_decreasing_loose_and_overweight_refusal() -> None:
     heavy = {"carton_kg": "16,2", "capacity_kg": "15"}
     assert_calc_refusal("first-fit-decreasing", heavy, "carton_over_capacity")
     zero = {"carton_kg": "0,2", "capacity_kg": "15"}
-    assert_calc_refusal("first-fit-decreasing", zero, "out_of_range")
+    assert_calc_refusal("first-fit-decreasing", zero)
 
 
 def test_knapsack_carton_picks_exact_best_subset() -> None:
@@ -97,7 +97,7 @@ def test_knapsack_carton_all_fit_and_refusals() -> None:
     fractional = {"weights_g": "100.5", "values_cents": "50", "capacity_g": "500"}
     assert_calc_refusal("knapsack-carton", fractional, "bad_list")
     huge = {"weights_g": "100", "values_cents": "50", "capacity_g": "200001"}
-    assert_calc_refusal("knapsack-carton", huge, "out_of_range")
+    assert_calc_refusal("knapsack-carton", huge)
     mismatch = {"weights_g": "100,200", "values_cents": "50", "capacity_g": "500"}
     assert_calc_refusal("knapsack-carton", mismatch, "length_mismatch")
 
@@ -149,7 +149,7 @@ def test_shade_sequence_chains_nearest_lots() -> None:
     assert shade_sequence_result["verdict"] == "resequence"
     already = run_calc("shade-sequence", {"shade_delta_e": "0.1,0.3,0.6"})
     assert already["verdict"] == "order_ok"
-    assert_calc_refusal("shade-sequence", {"shade_delta_e": "0.4"}, "out_of_range")
+    assert_calc_refusal("shade-sequence", {"shade_delta_e": "0.4"})
 
 
 def test_size_curve_allocation_largest_remainder() -> None:
@@ -162,4 +162,4 @@ def test_size_curve_allocation_largest_remainder() -> None:
     assert size_curve_result["total_pieces"] == 1000
     assert size_curve_result["verdict"] == "exact_total"
     zero_ratio = {"size_ratios": "0,0", "total_pieces": "100"}
-    assert_calc_refusal("size-curve-allocation", zero_ratio, "out_of_range")
+    assert_calc_refusal("size-curve-allocation", zero_ratio)

@@ -115,7 +115,7 @@ def test_new_calculator_exact_outcomes() -> None:
     ],
 )
 def test_new_calculator_refusals(name: str, params: dict[str, str]) -> None:
-    assert_calc_refusal(name, params, "out_of_range")
+    assert_calc_refusal(name, params)
 
 
 def test_calc_decorator_derives_name_and_param_kinds() -> None:

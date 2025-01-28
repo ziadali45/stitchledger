@@ -103,7 +103,7 @@ def test_wash_machine_load_factor_underloaded() -> None:
     assert str(wash_outcome["machine_hours"]) == "5.0000"
     assert str(wash_outcome["kg_per_machine_hour"]) == "124.00"
     assert wash_outcome["verdict"] == "wash_underloaded"
-    assert_calc_refusal("wash-machine-load-factor", {**wash_case, "load_kg": "250"}, "out_of_range")
+    assert_calc_refusal("wash-machine-load-factor", {**wash_case, "load_kg": "250"})
 
 
 def test_print_table_repeat_setup_share() -> None:
