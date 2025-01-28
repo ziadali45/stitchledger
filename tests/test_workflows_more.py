@@ -103,9 +103,7 @@ def test_choice_fields_refuse_unknown_values(
 
 
 def test_production_entry_update_corrects_counts(factory: Cli) -> None:
-    production_entry_value = factory.create(
-        "production-entry", produced=100, defects=5, operators_present=25
-    )
+    production_entry_value = factory.production_entry(produced=100, defects=5, operators_present=25)
     updated = factory.ok(
         "production-entry update", key=str(production_entry_value["id"]), produced=120, defects=3
     )

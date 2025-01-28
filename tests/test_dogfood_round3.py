@@ -31,7 +31,7 @@ def test_round3_order_flow(factory: Cli) -> None:
     assert gate["verdict"] == "approved"
 
     # Amendment: buyer lifts quantity before production starts.
-    factory.create("order-amendment", code="AMD-1", new_quantity=1100, reason="buyer uplift")
+    factory.order_amendment(code="AMD-1", new_quantity=1100, reason="buyer uplift")
     factory.ok("order-amendment approve", key="AMD-1")
     applied = factory.ok("order-amendment apply", key="AMD-1", as_of="2026-02-03")
     assert applied["value_delta_cents"] == 62500
@@ -70,8 +70,7 @@ def test_round3_order_flow(factory: Cli) -> None:
     assert summary["total_cents"] == 3090
 
     # Subcontract embroidery out and back with rejects.
-    factory.create(
-        "subcontract-order",
+    factory.subcontract_order(
         "SUB-1",
         vendor="EmbroideryCo",
         process="embroidery",

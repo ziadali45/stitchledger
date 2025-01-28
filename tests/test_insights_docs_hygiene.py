@@ -24,7 +24,7 @@ def seed_rich(factory: Cli) -> Cli:
     bundle = factory.create("bundle", code="BND-1", quantity=50)
     factory.ok("bundle move", key="BND-1", to_stage="sewing")
     factory.line_operator(operator_code="OP-01", name="Mona", skill_grade="A", efficiency_bp=9200)
-    factory.create("production-entry", produced=500, defects=10, operators_present=25)
+    factory.production_entry(produced=500, defects=10, operators_present=25)
     inspection = factory.create("inspection", code="INS-1")
     factory.defect_record(
         inspection_id=str(inspection["id"]),
@@ -49,8 +49,7 @@ def seed_rich(factory: Cli) -> Cli:
     )
     factory.create("carton", code="CTN-1", quantity=500, gross_weight_kg="210")
     factory.invoice(code="INV-1", amount_cents="3125.00")
-    factory.create(
-        "certificate",
+    factory.certificate(
         "CERT-1",
         kind="social_audit",
         issuer="Example Assurance",

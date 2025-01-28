@@ -175,8 +175,8 @@ def test_cutting_gate_setting(factory: Cli) -> None:
     )
     assert cutting_gate_refused["error"] == "pp_not_approved"
     approve_through_pp(factory)
-    plan = factory.create(
-        "cut-plan", "CP-1", marker_length_m="6.5", plies=80, efficiency_bp=8200, planned_qty=1000
+    plan = factory.cut_plan(
+        "CP-1", marker_length_m="6.5", plies=80, efficiency_bp=8200, planned_qty=1000
     )
     assert plan["code"] == "CP-1"
 

@@ -156,8 +156,8 @@ def test_wip_by_stage(factory: Cli) -> None:
 def seed_production(factory: Cli) -> None:
     entries = [(8, 120, 3), (9, 150, 2), (10, 150, 1), (11, 80, 4)]
     for hour, produced, defects in entries:
-        factory.create(
-            "production-entry", hour=hour, produced=produced, defects=defects, operators_present=25
+        factory.production_entry(
+            hour=hour, produced=produced, defects=defects, operators_present=25
         )
 
 

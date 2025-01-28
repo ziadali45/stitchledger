@@ -91,20 +91,16 @@ def test_amendment_queue_fresh_approved_and_stale(factory: Cli) -> None:
     empty = factory.ok("schedule amendment-queue", as_of="2026-03-31")
     assert empty["verdict"] == "no_open_amendments"
     assert empty["rows"] == []
-    factory.create(
-        "order-amendment", code="AMD-Q", po_id="PO-1", kind="quantity", new_quantity=1200
-    )
-    factory.create(
-        "order-amendment", code="AMD-P", po_id="PO-1", kind="price", new_price_cents="6.50"
-    )
+    factory.order_amendment(code="AMD-Q", po_id="PO-1", kind="quantity", new_quantity=1200)
+    factory.order_amendment(code="AMD-P", po_id="PO-1", kind="price", new_price_cents="6.50")
     probe = factory.ok("schedule amendment-queue", as_of="2026-03-31", stale_days=365)
     created_day = probe["rows"][0]["created_day"]
     fresh = factory.ok("schedule amendment-queue", as_of=created_day, stale_days=7)
     assert fresh["verdict"] == "amendments_fresh"
     assert fresh["proposed"] == 2
     assert fresh["stale"] == 0
-    factory.create(
-        "order-amendment", code="AMD-S", po_id="PO-1", kind="ship_date", new_ship_date="2026-04-15"
+    factory.order_amendment(
+        code="AMD-S", po_id="PO-1", kind="ship_date", new_ship_date="2026-04-15"
     )
     factory.ok("order-amendment approve", key="AMD-S")
     approved = factory.ok("schedule amendment-queue", as_of=created_day, stale_days=7)

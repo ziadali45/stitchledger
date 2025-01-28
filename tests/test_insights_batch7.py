@@ -28,7 +28,7 @@ def test_new_reports_run_and_list(factory: Cli) -> None:
 
 
 def test_seeded_service_reports(factory: Cli) -> None:
-    factory.create("order-amendment", code="AMD-1", new_quantity=1100)
+    factory.order_amendment(code="AMD-1", new_quantity=1100)
     rows = report(factory, "amendments-by-kind")["rows"]
     assert rows == [{"kind": "quantity", "status": "proposed", "amendments": 1}]
     factory.create("machine", code="M-1")
@@ -63,7 +63,7 @@ def test_seeded_service_reports(factory: Cli) -> None:
 
 
 def test_open_amendment_and_overdue_reports(factory: Cli) -> None:
-    factory.create("order-amendment", code="AMD-9", kind="price", new_price_cents="6.50")
+    factory.order_amendment(code="AMD-9", kind="price", new_price_cents="6.50")
     rows = report(factory, "amendments-open")["rows"]
     assert rows[0]["code"] == "AMD-9"
     assert rows[0]["new_price_cents"] == 650

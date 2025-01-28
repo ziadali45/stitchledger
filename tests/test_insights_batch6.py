@@ -54,9 +54,7 @@ def test_label_operator_absence_reports(factory: Cli) -> None:
     rows = report(factory, "operators-by-grade")["rows"]
     assert rows[0]["skill_grade"] == "A"
     assert rows[0]["avg_efficiency_bp"] == 9000.0
-    factory.create(
-        "production-entry", entry_date="2026-03-20", produced=800, defects=0, operators_present=20
-    )
+    factory.production_entry(entry_date="2026-03-20", produced=800, defects=0, operators_present=20)
     rows = report(factory, "absence-by-line")["rows"]
     assert rows[0]["roster"] == 25
     assert rows[0]["avg_present"] == 20.0

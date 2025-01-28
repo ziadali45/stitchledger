@@ -47,7 +47,7 @@ def test_order_to_shipment_to_payment(factory: Cli, tmp_path: Path) -> None:
     assert wip["cut"] == 0
 
     # Sewing output and efficiency for the line-day.
-    factory.create("production-entry", produced=1000, defects=15, operators_present=25)
+    factory.production_entry(produced=1000, defects=15, operators_present=25)
     efficiency = factory.ok("sewing-line efficiency", key="L-1", as_of="2026-03-02")
     assert efficiency["dhu"] == "1.50"
     assert efficiency["efficiency_pct"] == "104.17"
@@ -124,8 +124,7 @@ def test_dogfood_refusals(factory: Cli) -> None:
 
 
 def test_compliance_certificate_and_finding_lifecycle(factory: Cli) -> None:
-    certificate = factory.create(
-        "certificate",
+    certificate = factory.certificate(
         "CERT-1",
         kind="social_audit",
         issuer="Example Assurance",
