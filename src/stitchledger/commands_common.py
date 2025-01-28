@@ -222,6 +222,7 @@ def domain_row(
 DomainRowEntry = (
     tuple[str, Callable[..., Payload]]
     | tuple[str, Callable[..., Payload], tuple[str, ...]]
+    | tuple[str, Callable[..., Payload], dict[str, object]]
     | tuple[str, Callable[..., Payload], tuple[str, ...], dict[str, object]]
 )
 
@@ -238,8 +239,13 @@ def domain_rows(binder: CommandRow, *entries: DomainRowEntry) -> list[Command]:
     commands: list[Command] = []
     for entry in entries:
         name, fn = entry[0], entry[1]
-        negative = entry[2] if len(entry) > 2 else ()
-        options: dict[str, object] = entry[3] if len(entry) > 3 else {}
+        # Third element is the negative-verdict tuple, or the options
+        # dict directly when the row has no negative verdicts.
+        third = entry[2] if len(entry) > 2 else ()
+        negative: tuple[str, ...] = third if isinstance(third, tuple) else ()
+        options: dict[str, object] = (
+            third if isinstance(third, dict) else entry[3] if len(entry) > 3 else {}
+        )
         unknown = set(options) - {
             "args",
             "table",

@@ -46,8 +46,8 @@ def penalty_commands() -> list[Command]:
     return [
         *domain_rows(
             finance,
-            ("penalty accrue", accrue_penalties, (), {"mutation": True}),
-            ("penalty exposure", penalty_exposure, (), {"unless": "clear"}),
+            ("penalty accrue", accrue_penalties, {"mutation": True}),
+            ("penalty exposure", penalty_exposure, {"unless": "clear"}),
         ),
         row(approve, "penalty-accrual waive", waive_accrual),
         row(finance, "debit-note settle", settle_debit_note, mutation=True),
@@ -72,8 +72,8 @@ def sample_commands() -> list[Command]:
         row(quality, "fit-comment verify", verify_comment, mutation=True),
         *domain_rows(
             query,
-            ("sample gate", approval_gate, (), {"table": "styles", "unless": "approved"}),
-            ("sample ageing", sample_ageing, (), {"unless": "clear"}),
+            ("sample gate", approval_gate, {"table": "styles", "unless": "approved"}),
+            ("sample ageing", sample_ageing, {"unless": "clear"}),
         ),
     ]
 
@@ -85,11 +85,10 @@ def incentive_commands() -> list[Command]:
             (
                 "incentive calculate",
                 calculate_payouts,
-                (),
                 {"table": "incentive_schemes", "mutation": True},
             ),
-            ("incentive summary", payout_summary, (), {"unless": "summarised"}),
-            ("incentive simulate", scheme_simulation, (), {"table": "incentive_schemes"}),
+            ("incentive summary", payout_summary, {"unless": "summarised"}),
+            ("incentive simulate", scheme_simulation, {"table": "incentive_schemes"}),
         ),
         row(approve, "incentive-payout approve", approve_payout),
         row(finance, "incentive-payout pay", pay_payout, mutation=True),
@@ -100,12 +99,12 @@ def margin_commands() -> list[Command]:
     return [
         *domain_rows(
             finance,
-            ("purchase-order margin", order_margin, (), {"unless": "healthy"}),
-            ("buyer profitability", buyer_profitability, (), {"unless": "healthy"}),
-            ("finance buyer-risk-board", buyer_risk_board, (), {"unless": "calm"}),
+            ("purchase-order margin", order_margin, {"unless": "healthy"}),
+            ("buyer profitability", buyer_profitability, {"unless": "healthy"}),
+            ("finance buyer-risk-board", buyer_risk_board, {"unless": "calm"}),
             ("buyer payment-profile", buyer_payment_profile, ("severe_overdue", "overdue_present")),
             ("buyer credit-headroom", credit_headroom, ("over_limit", "proposed_exceeds")),
-            ("purchase-order margin-bridge", margin_bridge, (), {"unless": "already_at_target"}),
+            ("purchase-order margin-bridge", margin_bridge, {"unless": "already_at_target"}),
         )
     ]
 
@@ -114,9 +113,9 @@ def quality_econ_commands() -> list[Command]:
     return [
         *domain_rows(
             quality,
-            ("quality cost", cost_of_quality, (), {"unless": "within_budget"}),
-            ("quality defect-cost", defect_cost, (), {"unless": "costed"}),
-            ("purchase-order audit-readiness", audit_readiness, (), {"unless": "ready"}),
+            ("quality cost", cost_of_quality, {"unless": "within_budget"}),
+            ("quality defect-cost", defect_cost, {"unless": "costed"}),
+            ("purchase-order audit-readiness", audit_readiness, {"unless": "ready"}),
         )
     ]
 
@@ -154,8 +153,8 @@ def certification_commands() -> list[Command]:
     return [
         *domain_rows(
             quality,
-            ("operator-certification renew", renew_certification, (), {"mutation": True}),
-            ("certification board", certification_board, (), {"unless": "covered"}),
+            ("operator-certification renew", renew_certification, {"mutation": True}),
+            ("certification board", certification_board, {"unless": "covered"}),
         )
     ]
 

@@ -56,7 +56,6 @@ def scheduling_commands() -> list[Command]:
             (
                 "shipment-booking advance",
                 advance_booking,
-                (),
                 {
                     "args": (
                         KEY,
@@ -76,7 +75,7 @@ def scheduling_commands() -> list[Command]:
         ),
         *domain_rows(
             query,
-            ("schedule consolidation", consolidation_plan, (), {"unless": "planned"}),
+            ("schedule consolidation", consolidation_plan, {"unless": "planned"}),
             ("schedule tna-slippage", tna_slippage_board, ("blocked_present", "overdue_present")),
             ("schedule amendment-queue", amendment_queue_board, ("stale_amendments",)),
             (
@@ -96,9 +95,9 @@ def label_commands() -> list[Command]:
         *domain_rows(
             query,
             ("label-batch payload", label_payload),
-            ("label audit", serial_audit, (), {"unless": "contiguous"}),
-            ("label plan", label_plan, (), {"table": "purchase_orders", "unless": "covered"}),
-            ("barcode validate", validate_upc_command, (), {"unless": "valid"}),
+            ("label audit", serial_audit, {"unless": "contiguous"}),
+            ("label plan", label_plan, {"table": "purchase_orders", "unless": "covered"}),
+            ("barcode validate", validate_upc_command, {"unless": "valid"}),
         ),
     ]
 
@@ -107,14 +106,14 @@ def washing_commands() -> list[Command]:
     return [
         *domain_rows(
             production,
-            ("wash-batch complete", complete_wash, (), {"unless": "pass"}),
+            ("wash-batch complete", complete_wash, {"unless": "pass"}),
             ("wash-batch fail", fail_wash),
         ),
         *domain_rows(
             query,
             ("wash-recipe cost", recipe_cost),
-            ("wash board", wash_board, (), {"unless": "clear"}),
-            ("wash shrinkage", shrinkage_trend, (), {"unless": "within"}),
+            ("wash board", wash_board, {"unless": "clear"}),
+            ("wash shrinkage", shrinkage_trend, {"unless": "within"}),
         ),
         row(
             production,
@@ -130,9 +129,9 @@ def stock_ageing_commands() -> list[Command]:
     return [
         *domain_rows(
             query,
-            ("fabric ageing", fabric_ageing, (), {"unless": "current"}),
-            ("trim cover", trim_cover, (), {"unless": "covered"}),
-            ("remnant plan", remnant_plan, (), {"unless": "usable"}),
+            ("fabric ageing", fabric_ageing, {"unless": "current"}),
+            ("trim cover", trim_cover, {"unless": "covered"}),
+            ("remnant plan", remnant_plan, {"unless": "usable"}),
         )
     ]
 
@@ -152,7 +151,7 @@ def maintenance_commands() -> list[Command]:
         *domain_rows(
             production,
             ("maintenance-job complete", complete_job),
-            ("machine board", machine_board, (), {"unless": "covered", "mutation": False}),
+            ("machine board", machine_board, {"unless": "covered", "mutation": False}),
         ),
         row(query, "machine history", machine_history, unless="recorded"),
         *domain_rows(
