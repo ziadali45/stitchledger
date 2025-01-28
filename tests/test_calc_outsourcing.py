@@ -335,7 +335,6 @@ OUTSOURCING_REFUSALS = [
             "utilisation_bp": "7500",
             "spot_premium_cents_per_piece": "0",
         },
-        "out_of_range",
     ),
     (
         "expedite-premium",
@@ -346,7 +345,6 @@ OUTSOURCING_REFUSALS = [
             "days_saved": "0",
             "late_penalty_cents_per_day": "30000",
         },
-        "out_of_range",
     ),
     (
         "dual-sourcing-split",

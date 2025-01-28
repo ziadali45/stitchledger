@@ -319,12 +319,10 @@ SCHEDULE_RISK_REFUSALS = [
     (
         "amendment-impact-cost",
         {"old_quantity": "0", "new_quantity": "800", "unit_price_cents": "625"},
-        "out_of_range",
     ),
     (
         "booking-cutoff-risk",
         {"days_to_cutoff": "5", "remaining_pieces": "400", "daily_packing_pieces": "0"},
-        "out_of_range",
     ),
     (
         "lead-time-variability",

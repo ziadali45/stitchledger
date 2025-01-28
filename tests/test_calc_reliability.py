@@ -217,7 +217,6 @@ RELIABILITY_REFUSALS = [
             "bottleneck_pieces_per_hour": "120",
             "contribution_cents_per_piece": "85",
         },
-        "out_of_range",
     ),
     (
         "replacement-payback",

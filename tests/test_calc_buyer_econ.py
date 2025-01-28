@@ -141,7 +141,7 @@ BUYER_ECON_REFUSALS = [
         "bad_terms",
     ),
     ("concentration-hhi", {"share_a_bp": "6000", "share_b_bp": "5000"}, "share_over_100"),
-    ("npv-machine", {"cost_cents": "0", "annual_saving_cents": "10", "years": "5"}, "out_of_range"),
+    ("npv-machine", {"cost_cents": "0", "annual_saving_cents": "10", "years": "5"}),
 ]
 
 

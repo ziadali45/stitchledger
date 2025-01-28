@@ -142,21 +142,16 @@ def test_capa_calculator_exact_outcomes() -> None:
 
 
 CAPA_REFUSALS = [
-    (
-        "capa-closure-rate",
-        {"open_actions": "40", "closures_per_week": "0", "weeks_available": "6"},
-        "out_of_range",
-    ),
+    ("capa-closure-rate", {"open_actions": "40", "closures_per_week": "0", "weeks_available": "6"}),
     (
         "repeat-finding-risk",
         {"findings": "2", "audits": "1", "critical_findings": "3"},
         "bad_counts",
     ),
-    ("audit-detection-sample", {"population": "100", "defect_rate_bp": "0"}, "out_of_range"),
+    ("audit-detection-sample", {"population": "100", "defect_rate_bp": "0"}),
     (
         "audit-detection-sample",
         {"population": "100", "defect_rate_bp": "500", "confidence_bp": "10000"},
-        "out_of_range",
     ),
 ]
 

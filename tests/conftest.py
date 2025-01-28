@@ -63,12 +63,20 @@ def calc_cases(
 
 
 def calc_refusals(
-    cases: list[tuple[str, dict[str, str], str]],
+    cases: list[tuple[str, dict[str, str]] | tuple[str, dict[str, str], str]],
 ) -> Callable[[Callable[[], None]], Callable[..., None]]:
-    """Parametrise a family refusal table through assert_calc_refusal once."""
+    """Parametrise a family refusal table through assert_calc_refusal once.
+
+    A two-element row omits the refusal code: parameter validation
+    refuses as ``out_of_range`` unless a row states another code, so
+    only the exceptional codes are spelled out in the tables.
+    """
+    normalized: list[tuple[str, dict[str, str], str]] = [
+        (row[0], row[1], row[2] if len(row) > 2 else "out_of_range") for row in cases
+    ]
 
     def decorate(fn: Callable[[], None]) -> Callable[..., None]:
-        @pytest.mark.parametrize(("name", "params", "code"), cases)
+        @pytest.mark.parametrize(("name", "params", "code"), normalized)
         def run(name: str, params: dict[str, str], code: str) -> None:
             assert_calc_refusal(name, params, code)
 
