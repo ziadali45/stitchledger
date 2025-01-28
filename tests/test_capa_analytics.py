@@ -24,13 +24,8 @@ def finding(factory: Cli, code: str, category: str, severity: str, due: str = "2
 
 
 def action(factory: Cli, code: str, finding_code: str, due: str, owner: str) -> None:
-    factory.create(
-        "capa-action",
-        code,
-        finding_id=finding_code,
-        action=f"Correct {code}",
-        owner=owner,
-        due_date=due,
+    factory.capa_action(
+        code, finding_id=finding_code, action=f"Correct {code}", owner=owner, due_date=due
     )
 
 

@@ -21,14 +21,8 @@ def test_fabric_ageing_buckets_and_value(factory: Cli) -> None:
 
 
 def test_fabric_ageing_mixed_buckets(factory: Cli) -> None:
-    factory.create(
-        "fabric-roll",
-        "R-2",
-        shade_lot="S2",
-        width_cm=180,
-        gsm=180,
-        length_m="500",
-        received_date="2026-07-01",
+    factory.fabric_roll(
+        "R-2", shade_lot="S2", width_cm=180, gsm=180, length_m="500", received_date="2026-07-01"
     )
     ageing = factory.negative("fabric", "ageing", "--as-of", "2026-08-01")
     by_bucket = {row["bucket"]: row for row in ageing["buckets"]}

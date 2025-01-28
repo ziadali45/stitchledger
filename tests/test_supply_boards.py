@@ -72,8 +72,7 @@ def test_utility_cost_board_window(factory: Cli) -> None:
 
 
 def test_subcontractor_performance_overdue_open(factory: Cli) -> None:
-    factory.create(
-        "subcontract-order",
+    factory.subcontract_order(
         code="SUB-1",
         vendor="WashCo",
         process="washing",

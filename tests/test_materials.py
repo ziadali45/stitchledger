@@ -67,7 +67,7 @@ def test_roll_untested_summary(factory: Cli) -> None:
 
 
 def add_roll(factory: Cli, code: str, lot: str, metres: str) -> None:
-    factory.create("fabric-roll", code=code, shade_lot=lot, length_m=metres)
+    factory.fabric_roll(code=code, shade_lot=lot, length_m=metres)
     inspect_roll_ok(factory, code=code, metres=metres)
 
 

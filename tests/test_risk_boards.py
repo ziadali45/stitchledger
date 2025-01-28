@@ -150,8 +150,7 @@ def test_cash_gap_board_funded_by_due_invoice(factory: Cli) -> None:
 
 
 def test_supplier_roll_quality_review_rate(factory: Cli) -> None:
-    factory.create(
-        "fabric-roll",
+    factory.fabric_roll(
         code="R-BAD",
         fabric_code="FAB-1",
         colour="navy",

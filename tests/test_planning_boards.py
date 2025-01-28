@@ -24,8 +24,8 @@ def test_amendment_ageing_board_proposed_kinds(factory: Cli) -> None:
     empty_board = factory.ok("planning amendment-ageing", as_of="2026-03-25")
     assert empty_board["verdict"] == "amendments_current"
     assert empty_board["proposed"] == 0
-    factory.create(
-        "order-amendment", code="AMD-1", kind="quantity", new_quantity=1200, reason="buyer upsized"
+    factory.order_amendment(
+        code="AMD-1", kind="quantity", new_quantity=1200, reason="buyer upsized"
     )
     ageing_board = factory.negative("planning amendment-ageing", as_of="2030-01-01")
     assert ageing_board["verdict"] == "amendments_stale"
