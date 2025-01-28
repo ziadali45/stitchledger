@@ -12,12 +12,8 @@ def machine(factory: Cli, code: str, installed: str = "2025-01-01") -> None:
 def breakdown(
     factory: Cli, code: str, machine_code: str, downtime: int, cost: str = "100.00"
 ) -> None:
-    factory.create(
-        "maintenance-job",
-        code,
-        machine_id=machine_code,
-        kind="breakdown",
-        scheduled_date="2026-03-01",
+    factory.maintenance_job(
+        code, machine_id=machine_code, kind="breakdown", scheduled_date="2026-03-01"
     )
     factory.ok(
         "maintenance-job complete",
@@ -74,12 +70,8 @@ def test_maintenance_backlog_ageing(factory: Cli) -> None:
         ("JOB-NEW", "inspection", "2026-03-29"),
         ("JOB-FUTURE", "preventive", "2026-04-05"),
     ):
-        factory.create(
-            "maintenance-job",
-            code=maintenance_backlog_code,
-            machine_id="M-1",
-            kind=kind,
-            scheduled_date=scheduled,
+        factory.maintenance_job(
+            code=maintenance_backlog_code, machine_id="M-1", kind=kind, scheduled_date=scheduled
         )
     maintenance_backlog_payload = factory.negative("maintenance backlog", as_of="2026-03-31")
     assert maintenance_backlog_payload["verdict"] == "backlog_stale"
@@ -167,12 +159,8 @@ def test_reliability_reports(factory: Cli) -> None:
         ("JOB-PREV", "preventive", "2026-02-15"),
         ("JOB-BREAK", "breakdown", "2026-03-20"),
     ):
-        factory.create(
-            "maintenance-job",
-            code=reliability_reports_code,
-            machine_id="M-OLD",
-            kind=kind,
-            scheduled_date=scheduled,
+        factory.maintenance_job(
+            code=reliability_reports_code, machine_id="M-OLD", kind=kind, scheduled_date=scheduled
         )
     downtime = factory.ok("report run", name="downtime-by-machine-month", as_of="2026-03-31")
     (reliability_reports_row,) = downtime["rows"]

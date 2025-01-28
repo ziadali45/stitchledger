@@ -20,7 +20,7 @@ def test_capacity_by_week_seeded(factory: Cli) -> None:
 
 
 def test_capacity_overloaded_week(factory: Cli) -> None:
-    factory.create("purchase-order", code="PO-BIG", quantity=5000, ship_date="2026-04-02")
+    factory.purchase_order(code="PO-BIG", quantity=5000, ship_date="2026-04-02")
     capacity_overloaded_payload = factory.negative(
         "planning capacity", from_date="2026-03-30", weeks=1
     )

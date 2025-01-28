@@ -13,8 +13,7 @@ def _inspection(factory: Cli, code: str, inspected: str) -> None:
 
 
 def _defects(factory: Cli, inspection_code: str, code: str, count: int) -> None:
-    factory.create(
-        "defect-record",
+    factory.defect_record(
         inspection_id=inspection_code,
         defect_code=code,
         category="stitching",
@@ -141,12 +140,8 @@ def test_cash_gap_board_shipping_before_cash_due(factory: Cli) -> None:
 
 
 def test_cash_gap_board_funded_by_due_invoice(factory: Cli) -> None:
-    factory.create(
-        "invoice",
-        code="INV-1",
-        amount_cents="7000.00",
-        issued_date="2026-03-01",
-        due_date="2026-03-27",
+    factory.invoice(
+        code="INV-1", amount_cents="7000.00", issued_date="2026-03-01", due_date="2026-03-27"
     )
     cash_gap_result = factory.ok("finance cash-gap", as_of="2026-03-25", weeks=4)
     assert cash_gap_result["verdict"] == "funded_horizon"

@@ -61,12 +61,10 @@ def test_cost_of_quality_over_budget_with_penalty(factory: Cli) -> None:
 
 def test_defect_cost_severity_weighted(factory: Cli) -> None:
     open_final(factory, "INS-F")
-    factory.create(
-        "defect-record", defect_code="OPEN_SEAM", category="stitching", count=2, severity="critical"
+    factory.defect_record(
+        defect_code="OPEN_SEAM", category="stitching", count=2, severity="critical"
     )
-    factory.create(
-        "defect-record", defect_code="SHADE", category="fabric", count=10, severity="minor"
-    )
+    factory.defect_record(defect_code="SHADE", category="fabric", count=10, severity="minor")
     defect_cost_result = factory.ok("quality defect-cost", cost_cents_per_defect=100)
     assert defect_cost_result["total_cents"] == 2000
     by_category = {row["category"]: row for row in defect_cost_result["rows"]}
@@ -110,9 +108,7 @@ def test_audit_readiness_critical_comment_costs_points(factory: Cli) -> None:
         sent_date="2026-02-01",
         due_date="2026-02-08",
     )
-    factory.create(
-        "fit-comment", code="FC-1", area="neckline", comment="collar waves", severity="critical"
-    )
+    factory.fit_comment(code="FC-1", area="neckline", comment="collar waves", severity="critical")
     audit_readiness_result = factory.negative("purchase-order", "audit-readiness", "--key", "PO-1")
     assert audit_readiness_result["critical_open"] == 1
     assert audit_readiness_result["score"] == 70

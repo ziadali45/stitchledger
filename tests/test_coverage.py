@@ -15,8 +15,7 @@ def certify(
     expiry: str = "2027-01-01",
     issued: str = "2026-01-01",
 ) -> None:
-    factory.create(
-        "operator-certification",
+    factory.operator_certification(
         code,
         operator_code=operator,
         skill=skill,
@@ -27,12 +26,8 @@ def certify(
 
 
 def operator(factory: Cli, code: str, grade: str) -> dict:
-    return factory.create(
-        "line-operator",
-        line_id="L-1",
-        operator_code=code,
-        name=f"Operator {code}",
-        skill_grade=grade,
+    return factory.line_operator(
+        line_id="L-1", operator_code=code, name=f"Operator {code}", skill_grade=grade
     )
 
 

@@ -250,6 +250,40 @@ class Cli:
             fields["code"] = code
         return self.ok(f"{entity_name} create", actor=actor, **self._merged(entity_name, fields))
 
+    # Named seed rows for the entities setup code creates most: the
+    # entity name lives in the method, so a setup row states only its
+    # code and the fields that differ from the seeded defaults.
+    # Actor-specific creates still go through create() directly.
+    def line_operator(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("line-operator", code, **fields)
+
+    def maintenance_job(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("maintenance-job", code, **fields)
+
+    def invoice(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("invoice", code, **fields)
+
+    def defect_record(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("defect-record", code, **fields)
+
+    def audit_finding(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("audit-finding", code, **fields)
+
+    def fit_comment(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("fit-comment", code, **fields)
+
+    def rework_order(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("rework-order", code, **fields)
+
+    def freight_quote(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("freight-quote", code, **fields)
+
+    def operator_certification(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("operator-certification", code, **fields)
+
+    def purchase_order(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("purchase-order", code, **fields)
+
     def refused_create(
         self,
         entity_name: str,

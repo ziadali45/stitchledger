@@ -45,8 +45,8 @@ def test_void_invoice_cannot_be_paid(factory: Cli) -> None:
 
 def test_invoice_ageing_buckets(factory: Cli) -> None:
     make_invoice(factory, "INV-CUR", "100.00")
-    factory.create(
-        "invoice", "INV-OLD", amount_cents="200.00", issued_date="2026-01-01", due_date="2026-02-01"
+    factory.invoice(
+        "INV-OLD", amount_cents="200.00", issued_date="2026-01-01", due_date="2026-02-01"
     )
     factory.ok("invoice pay", key="INV-OLD", amount="50.00")
     ageing = factory.ok("invoice ageing", as_of="2026-05-01")

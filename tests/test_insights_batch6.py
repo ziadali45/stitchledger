@@ -28,8 +28,7 @@ def test_penalty_and_quote_reports(factory: Cli) -> None:
     factory.ok("penalty accrue", as_of="2026-04-20")
     rows = report(factory, "penalty-by-month")["rows"]
     assert rows == [{"month": "2026-04", "accruals": 3, "amount_cents": 18750, "open_cents": 18750}]
-    factory.create(
-        "freight-quote",
+    factory.freight_quote(
         "Q-1",
         carrier="Oceanic",
         method="sea",
@@ -51,7 +50,7 @@ def test_label_operator_absence_reports(factory: Cli) -> None:
     assert rows == [
         {"prefix": "CTN", "batches": 1, "labels": 100, "first_serial": 1, "last_serial": 100}
     ]
-    factory.create("line-operator", name="Operator One", skill_grade="A", efficiency_bp=9000)
+    factory.line_operator(name="Operator One", skill_grade="A", efficiency_bp=9000)
     rows = report(factory, "operators-by-grade")["rows"]
     assert rows[0]["skill_grade"] == "A"
     assert rows[0]["avg_efficiency_bp"] == 9000.0

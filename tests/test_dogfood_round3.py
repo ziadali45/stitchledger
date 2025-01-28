@@ -56,8 +56,7 @@ def test_round3_order_flow(factory: Cli) -> None:
 
     # Production, operators, incentive payout and attendance.
     for round3_order_code, grade, efficiency in (("OP-1", "A", 9000), ("OP-2", "B", 7000)):
-        factory.create(
-            "line-operator",
+        factory.line_operator(
             operator_code=round3_order_code,
             name=f"Operator {round3_order_code}",
             skill_grade=grade,
@@ -97,7 +96,7 @@ def test_round3_order_flow(factory: Cli) -> None:
 
     # Factory boards: maintenance, energy, certification, margin.
     factory.create("machine", code="M-1")
-    factory.create("maintenance-job", code="JOB-1", kind="preventive", scheduled_date="2026-03-15")
+    factory.maintenance_job(code="JOB-1", kind="preventive", scheduled_date="2026-03-15")
     factory.ok(
         "maintenance-job complete",
         key="JOB-1",
@@ -112,7 +111,7 @@ def test_round3_order_flow(factory: Cli) -> None:
     factory.create("meter-reading", code="RD-2", reading_date="2026-03-31", value="12100")
     energy = factory.ok("energy board", period="2026-03")
     assert energy["total_cost_cents"] == 25200
-    factory.create("operator-certification", code="CERT-1")
+    factory.operator_certification(code="CERT-1")
     certs = factory.ok("certification board", as_of="2026-03-20")
     assert certs["verdict"] == "covered"
     margin = factory.ok("purchase-order margin", key="PO-1")

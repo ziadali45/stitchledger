@@ -10,9 +10,7 @@ def _machine(factory: Cli, code: str, kind: str = "sewing") -> None:
 
 
 def _job(factory: Cli, code: str, machine_code: str, kind: str, scheduled: str) -> None:
-    factory.create(
-        "maintenance-job", code=code, machine_id=machine_code, kind=kind, scheduled_date=scheduled
-    )
+    factory.maintenance_job(code=code, machine_id=machine_code, kind=kind, scheduled_date=scheduled)
 
 
 def _complete(factory: Cli, code: str, day: str, downtime: int) -> None:
@@ -96,8 +94,7 @@ def test_subcontractor_performance_overdue_open(factory: Cli) -> None:
 
 
 def test_freight_quote_board_spread_and_stale(factory: Cli) -> None:
-    factory.create(
-        "freight-quote",
+    factory.freight_quote(
         code="FQ-1",
         carrier="Maersk",
         origin="Alexandria",
@@ -106,8 +103,7 @@ def test_freight_quote_board_spread_and_stale(factory: Cli) -> None:
         transit_days=18,
         valid_until="2026-04-30",
     )
-    factory.create(
-        "freight-quote",
+    factory.freight_quote(
         code="FQ-2",
         carrier="MSC",
         origin="Alexandria",

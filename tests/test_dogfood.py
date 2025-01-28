@@ -78,7 +78,7 @@ def test_order_to_shipment_to_payment(factory: Cli, tmp_path: Path) -> None:
     assert reconciliation["ship_shortage"] == 0
 
     # Invoice at PO value, paid in full; exposure falls to the open order.
-    factory.create("invoice", code="INV-1", amount_cents="6250.00")
+    factory.invoice(code="INV-1", amount_cents="6250.00")
     paid = factory.ok("invoice pay", key="INV-1", amount="6250.00")
     assert paid["status"] == "paid"
     exposure = factory.ok("buyer exposure", key="B-01")
@@ -144,12 +144,8 @@ def test_compliance_certificate_and_finding_lifecycle(factory: Cli) -> None:
     factory.ok("certificate transition", key="CERT-1", to="revoked")
     factory.refused("certificate transition", key="CERT-1", to="valid", error="bad_transition")
 
-    finding = factory.create(
-        "audit-finding",
-        "FND-1",
-        category="quality",
-        description="Needle control log gaps",
-        due_date="2026-04-15",
+    finding = factory.audit_finding(
+        "FND-1", category="quality", description="Needle control log gaps", due_date="2026-04-15"
     )
     assert finding["status"] == "open"
     factory.ok("audit-finding transition", key="FND-1", to="corrective_action")
