@@ -6,7 +6,7 @@ from tests.conftest import Cli, inspect_roll_ok, produce, reserve
 
 
 def _inspection(factory: Cli, code: str, inspected: str) -> None:
-    factory.create("inspection", code=code, po_id="PO-1", kind="final", lot_size=1000, aql="2.5")
+    factory.create("inspection", code=code, kind="final", lot_size=1000, aql="2.5")
     factory.ok(
         "inspection result", key=code, defects_found=0, inspector="Nadia", inspected_date=inspected
     )
@@ -152,12 +152,9 @@ def test_cash_gap_board_funded_by_due_invoice(factory: Cli) -> None:
 def test_supplier_roll_quality_review_rate(factory: Cli) -> None:
     factory.fabric_roll(
         code="R-BAD",
-        fabric_code="FAB-1",
-        colour="navy",
         shade_lot="S9",
         width_cm=180,
         gsm=180,
-        length_m="100",
         supplier="CheapTex",
         received_date="2026-02-01",
     )

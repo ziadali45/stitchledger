@@ -162,7 +162,7 @@ def test_penalty_exposure_board_outstanding(factory: Cli) -> None:
     clear_board = factory.ok("finance penalty-exposure", as_of="2026-03-25")
     assert clear_board["verdict"] == "penalty_exposure_clear"
     factory.ok("penalty accrue", as_of="2026-04-15")
-    factory.create("debit-note", code="DN-1", issued_date="2026-04-16")
+    factory.create("debit-note", code="DN-1")
     exposure_board = factory.negative("finance penalty-exposure", as_of="2026-04-20")
     assert exposure_board["verdict"] == "penalty_exposure_open"
     assert exposure_board["total_exposure_cents"] == 12500
