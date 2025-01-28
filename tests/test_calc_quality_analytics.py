@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from tests.conftest import calc_cases, calc_refusals
 
-CASES = [
+QUALITY_ANALYTICS_CASES = [
     (
         # Lambda 0.2: sigma_ewma = 10 x sqrt(0.2/1.8) = 3.3333,
         # half-width 10, limits 40 to 60 around mean 50.
@@ -236,12 +236,12 @@ CASES = [
 ]
 
 
-@calc_cases(CASES, "quality")
+@calc_cases(QUALITY_ANALYTICS_CASES, "quality")
 def test_quality_analytics_calculator_exact_outcomes() -> None:
     pass
 
 
-REFUSALS = [
+QUALITY_ANALYTICS_REFUSALS = [
     ("ewma-control-limit", {"mean": "50", "sigma": "10", "lambda_bp": "0"}, "bad_lambda"),
     (
         "xbar-r-limits",
@@ -294,6 +294,6 @@ REFUSALS = [
 ]
 
 
-@calc_refusals(REFUSALS)
+@calc_refusals(QUALITY_ANALYTICS_REFUSALS)
 def test_quality_analytics_calculator_refusals() -> None:
     pass

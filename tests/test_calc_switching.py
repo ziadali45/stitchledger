@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from tests.conftest import calc_cases, calc_refusals
 
-CASES = [
+SWITCHING_CASES = [
     (
         "aoq",
         {"lot_size": "1000", "sample_size": "80", "accept_no": "7", "defect_rate_pct": "2.5"},
@@ -122,12 +122,12 @@ CASES = [
 ]
 
 
-@calc_cases(CASES, "quality")
+@calc_cases(SWITCHING_CASES, "quality")
 def test_switching_calculator_exact_outcomes() -> None:
     pass
 
 
-REFUSALS = [
+SWITCHING_REFUSALS = [
     (
         "aoq",
         {"lot_size": "100", "sample_size": "200", "accept_no": "7", "defect_rate_pct": "2.5"},
@@ -159,6 +159,6 @@ REFUSALS = [
 ]
 
 
-@calc_refusals(REFUSALS)
+@calc_refusals(SWITCHING_REFUSALS)
 def test_switching_calculator_refusals() -> None:
     pass

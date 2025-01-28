@@ -7,7 +7,7 @@ from tests.conftest import refused_call
 
 from stitchledger.engine import registry, run_calc
 
-CASES = [
+BATCH3_CASES = [
     (
         "needle-break-rate",
         {"breaks": "12", "pieces": "8000", "operator_hours": "200"},
@@ -147,7 +147,7 @@ CASES = [
 ]
 
 
-@pytest.mark.parametrize(("name", "params", "expected"), CASES)
+@pytest.mark.parametrize(("name", "params", "expected"), BATCH3_CASES)
 def test_batch3_exact_outcomes(
     name: str, params: dict[str, str], expected: dict[str, object]
 ) -> None:
