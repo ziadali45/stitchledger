@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from tests.conftest import assert_calc_refusal, calc_cases, refused_call
 
-CASES = [
+MORE_CASES = [
     (
         "bundle-throughput",
         {"pitch_minutes": "0.5", "bundle_size": "50"},
@@ -86,7 +86,7 @@ CASES = [
 ]
 
 
-@calc_cases(CASES)
+@calc_cases(MORE_CASES)
 def test_new_calculator_exact_outcomes() -> None:
     pass
 

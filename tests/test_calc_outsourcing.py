@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from tests.conftest import calc_cases, calc_refusals
 
-CASES = [
+OUTSOURCING_CASES = [
     (
         # Vendor per accepted: 80 + (5 transport + 10% x 20 handling) / 90%
         # = 87.78c. Margin over 70c in-house variable is 17.78c, so the
@@ -309,12 +309,12 @@ CASES = [
 ]
 
 
-@calc_cases(CASES, "finance")
+@calc_cases(OUTSOURCING_CASES, "finance")
 def test_outsourcing_calculator_exact_outcomes() -> None:
     pass
 
 
-REFUSALS = [
+OUTSOURCING_REFUSALS = [
     (
         "make-or-buy-volume",
         {
@@ -385,6 +385,6 @@ REFUSALS = [
 ]
 
 
-@calc_refusals(REFUSALS)
+@calc_refusals(OUTSOURCING_REFUSALS)
 def test_outsourcing_calculator_refusals() -> None:
     pass
