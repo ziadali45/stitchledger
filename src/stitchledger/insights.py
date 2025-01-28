@@ -4,11 +4,14 @@ Report families live in :mod:`stitchledger.insights_orders`,
 :mod:`stitchledger.insights_finance` and
 :mod:`stitchledger.insights_stock`; this module owns the registry,
 the runner and cross-entity search. Queries aggregate in SQL with
-named ``:as_of`` / ``:limit`` parameters; Python only shapes rows.
+named ``:as_of`` parameter; the runner appends the bound
+``LIMIT :limit`` once, so a declared report states its ordering and
+never repeats the limit clause. Python only shapes rows.
 """
 
 from __future__ import annotations
 
+import re
 from datetime import date
 
 from stitchledger import validate as v
@@ -46,7 +49,13 @@ def run_report(session: Session, name: str, *, as_of: date, limit: int = 50) -> 
         raise unusable("unknown_report", f"unknown report {name!r}", report=name)
     if not 1 <= limit <= 500:
         raise out_of_range("limit must be between 1 and 500", field="limit")
-    run_report_rows = session.fetchall(report.sql, {"as_of": as_of.isoformat(), "limit": limit})
+    # One home for the limit clause: declared SQL ends at its ORDER BY
+    # (or aggregate), the runner binds the caller's limit here. A
+    # report that declares its own LIMIT keeps it untouched.
+    sql = report.sql
+    if not re.search(r"\bLIMIT\b", sql, re.IGNORECASE):
+        sql = f"{sql.rstrip()} LIMIT :limit"
+    run_report_rows = session.fetchall(sql, {"as_of": as_of.isoformat(), "limit": limit})
     return {
         "report": name,
         "description": report.description,
