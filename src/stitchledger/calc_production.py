@@ -12,6 +12,7 @@ from stitchledger.calc_people import PEOPLE_CALCS
 from stitchledger.calc_people_models import PEOPLE_MODEL_CALCS
 from stitchledger.calc_reliability import RELIABILITY_CALCS
 from stitchledger.calc_sustainability_models import SUSTAINABILITY_MODEL_CALCS
+from stitchledger.calc_textile_models import TEXTILE_MODEL_CALCS
 from stitchledger.engine import Calc, Values, ceil, floor, grouped, pct
 from stitchledger.errors import out_of_range
 from stitchledger.render import verdict_payload
@@ -289,4 +290,5 @@ PRODUCTION_CALCS: tuple[Calc, ...] = (
     + RELIABILITY_CALCS
     + OPERATIONS_MODEL_CALCS
     + SUSTAINABILITY_MODEL_CALCS
+    + TEXTILE_MODEL_CALCS
 )
