@@ -106,7 +106,7 @@ def analytics_commands() -> list[Command]:
             ("purchase-order trim-position", order_trim_position, ("shortage",)),
             ("fabric trim-reorder", trim_reorder, ("reorder_needed",)),
             ("sewing-line output", line_output, ("defects_over_limit",)),
-            ("sewing-line roster", operator_roster, (), {"unless": "staffed"}),
+            ("sewing-line roster", operator_roster, {"unless": "staffed"}),
             ("sewing-line cover-plan", cover_plan, ("line_down",)),
         ),
         *domain_rows(
@@ -135,13 +135,11 @@ def analytics_commands() -> list[Command]:
             (
                 "report export",
                 export_report_csv,
-                (),
                 {"help": "write a report's rows to a 0600 CSV file (audited)"},
             ),
             (
                 "audit export",
                 export_audit_csv,
-                (),
                 {"help": "write recent audit rows to a 0600 CSV file (audited)"},
             ),
         ),
@@ -149,7 +147,7 @@ def analytics_commands() -> list[Command]:
             query,
             ("purchase-order finishing-route", finishing_route, ("out_of_sequence",)),
             ("purchase-order finishing-rework", finishing_rework, ("high_rework",)),
-            ("certificate expiry", certificate_expiry, (), {"unless": "all_valid"}),
+            ("certificate expiry", certificate_expiry, {"unless": "all_valid"}),
             ("buyer compliance", buyer_compliance, ("blocked",)),
         ),
         row(finance, "finance cash-forecast", cash_forecast, negative=("overdue_receivables",)),
