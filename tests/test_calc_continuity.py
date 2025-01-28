@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from tests.conftest import calc_cases, calc_refusals
 
-CASES = [
+CONTINUITY_CASES = [
     (
         "roll-end-loss",
         {"required_m": "1000", "roll_length_m": "100", "end_loss_m": "1.5"},
@@ -121,12 +121,12 @@ CASES = [
 ]
 
 
-@calc_cases(CASES, "planning")
+@calc_cases(CONTINUITY_CASES, "planning")
 def test_continuity_calculator_exact_outcomes() -> None:
     pass
 
 
-REFUSALS = [
+CONTINUITY_REFUSALS = [
     ("roll-end-loss", {"required_m": "100", "roll_length_m": "10", "end_loss_m": "10"}, "bad_roll"),
     ("shade-blend-ratio", {"lot_a_m": "100", "lot_b_m": "100", "target_m": "500"}, "shortfall"),
     (
@@ -137,6 +137,6 @@ REFUSALS = [
 ]
 
 
-@calc_refusals(REFUSALS)
+@calc_refusals(CONTINUITY_REFUSALS)
 def test_continuity_calculator_refusals() -> None:
     pass

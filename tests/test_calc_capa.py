@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from tests.conftest import calc_cases, calc_refusals
 
-CASES = [
+CAPA_CASES = [
     (
         "capa-closure-rate",
         {"open_actions": "40", "closures_per_week": "5", "weeks_available": "6"},
@@ -136,12 +136,12 @@ CASES = [
 ]
 
 
-@calc_cases(CASES, "quality")
+@calc_cases(CAPA_CASES, "quality")
 def test_capa_calculator_exact_outcomes() -> None:
     pass
 
 
-REFUSALS = [
+CAPA_REFUSALS = [
     (
         "capa-closure-rate",
         {"open_actions": "40", "closures_per_week": "0", "weeks_available": "6"},
@@ -161,6 +161,6 @@ REFUSALS = [
 ]
 
 
-@calc_refusals(REFUSALS)
+@calc_refusals(CAPA_REFUSALS)
 def test_capa_calculator_refusals() -> None:
     pass

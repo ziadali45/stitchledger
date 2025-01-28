@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from tests.conftest import calc_cases, calc_refusals
 
-CASES = [
+RELIABILITY_CASES = [
     (
         # Availability 432/480, performance 810/1000, quality 783/810:
         # 0.90 x 0.81 x 0.9667 = 70.47, performance binds.
@@ -182,12 +182,12 @@ CASES = [
 ]
 
 
-@calc_cases(CASES, "production")
+@calc_cases(RELIABILITY_CASES, "production")
 def test_reliability_calculator_exact_outcomes() -> None:
     pass
 
 
-REFUSALS = [
+RELIABILITY_REFUSALS = [
     (
         "oee-score",
         {
@@ -231,6 +231,6 @@ REFUSALS = [
 ]
 
 
-@calc_refusals(REFUSALS)
+@calc_refusals(RELIABILITY_REFUSALS)
 def test_reliability_calculator_refusals() -> None:
     pass

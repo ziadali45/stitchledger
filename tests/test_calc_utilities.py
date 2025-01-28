@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from tests.conftest import calc_cases, calc_refusals
 
-CASES = [
+UTILITIES_CASES = [
     (
         "peak-demand-charge",
         {
@@ -128,12 +128,12 @@ CASES = [
 ]
 
 
-@calc_cases(CASES, "planning")
+@calc_cases(UTILITIES_CASES, "planning")
 def test_utility_calculator_exact_outcomes() -> None:
     pass
 
 
-REFUSALS = [
+UTILITIES_REFUSALS = [
     (
         "peak-demand-charge",
         {
@@ -154,6 +154,6 @@ REFUSALS = [
 ]
 
 
-@calc_refusals(REFUSALS)
+@calc_refusals(UTILITIES_REFUSALS)
 def test_utility_calculator_refusals() -> None:
     pass

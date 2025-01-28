@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from tests.conftest import calc_cases, calc_refusals
 
-CASES = [
+PACKING_CASES = [
     (
         "mixed-carton-solver",
         {
@@ -150,12 +150,12 @@ CASES = [
 ]
 
 
-@calc_cases(CASES, "planning")
+@calc_cases(PACKING_CASES, "planning")
 def test_packing_calculator_exact_outcomes() -> None:
     pass
 
 
-REFUSALS = [
+PACKING_REFUSALS = [
     (
         "mixed-carton-solver",
         {
@@ -184,6 +184,6 @@ REFUSALS = [
 ]
 
 
-@calc_refusals(REFUSALS)
+@calc_refusals(PACKING_REFUSALS)
 def test_packing_calculator_refusals() -> None:
     pass

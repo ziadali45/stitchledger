@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from tests.conftest import calc_cases, calc_refusals
 
-CASES = [
+PEOPLE_CASES = [
     (
         "turnover-cost",
         {
@@ -137,12 +137,12 @@ CASES = [
 ]
 
 
-@calc_cases(CASES, "production")
+@calc_cases(PEOPLE_CASES, "production")
 def test_people_calculator_exact_outcomes() -> None:
     pass
 
 
-REFUSALS = [
+PEOPLE_REFUSALS = [
     ("fatigue-factor", {"shift_hours": "25", "base_efficiency_bp": "9000"}, "out_of_range"),
     (
         "skill-coverage-index",
@@ -152,6 +152,6 @@ REFUSALS = [
 ]
 
 
-@calc_refusals(REFUSALS)
+@calc_refusals(PEOPLE_REFUSALS)
 def test_people_calculator_refusals() -> None:
     pass
