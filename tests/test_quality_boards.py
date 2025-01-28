@@ -33,16 +33,14 @@ def test_inspector_workload_concentration(factory: Cli) -> None:
 
 def test_defect_severity_mix_weighted_categories(factory: Cli) -> None:
     _closed_inspection(factory, "INS-A", "Nadia", defects=12)
-    factory.create(
-        "defect-record",
+    factory.defect_record(
         inspection_id="INS-A",
         defect_code="NEEDLE-FRAGMENT",
         category="fabric",
         severity="critical",
         count=2,
     )
-    factory.create(
-        "defect-record",
+    factory.defect_record(
         inspection_id="INS-A",
         defect_code="OPEN-SEAM",
         category="stitching",
@@ -63,16 +61,14 @@ def test_defect_severity_mix_weighted_categories(factory: Cli) -> None:
 
 def test_rework_ageing_cost_prices_queue(factory: Cli) -> None:
     make_bundle(factory)
-    factory.create(
-        "rework-order",
+    factory.rework_order(
         code="RW-OLD",
         bundle_id="BND-1",
         defect_code="OPEN-SEAM",
         quantity=120,
         opened_date="2026-02-01",
     )
-    factory.create(
-        "rework-order",
+    factory.rework_order(
         code="RW-NEW",
         bundle_id="BND-1",
         defect_code="OPEN-SEAM",

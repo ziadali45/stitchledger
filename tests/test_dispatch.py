@@ -100,7 +100,7 @@ def test_overproduction_never_negative_remaining(factory: Cli) -> None:
 def second_order(factory: Cli) -> None:
     # PO-2: 2000 pieces of the same style shipping 2026-04-08, so
     # 25000 remaining minutes and 7 business days from 2026-03-30.
-    factory.create("purchase-order", code="PO-2", quantity=2000, ship_date="2026-04-08")
+    factory.purchase_order(code="PO-2", quantity=2000, ship_date="2026-04-08")
 
 
 def test_board_ranks_most_urgent_first(factory: Cli) -> None:

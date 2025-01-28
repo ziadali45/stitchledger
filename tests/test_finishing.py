@@ -74,7 +74,7 @@ def test_link_cartons_packing_list(factory: Cli) -> None:
 
 def test_link_cartons_refusals_are_atomic(factory: Cli) -> None:
     ship_with_cartons(factory)
-    factory.create("purchase-order", code="PO-2", quantity=10, ship_date="2026-05-01")
+    factory.purchase_order(code="PO-2", quantity=10, ship_date="2026-05-01")
     factory.create("carton", code="CTN-9", po_id="PO-2", size_mix="M", quantity=10)
     link_cartons_refused = factory.refused(
         "shipment link-cartons", key="SHP-1", carton_codes="CTN-1,CTN-9"

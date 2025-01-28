@@ -54,19 +54,11 @@ def test_certificate_horizon_board_expired_and_expiring(factory: Cli) -> None:
 
 
 def test_certification_gap_board_cliff_skill(factory: Cli) -> None:
-    factory.create(
-        "operator-certification",
-        code="CERT-OP1",
-        operator_code="OP-1",
-        skill="sewing",
-        expiry_date="2026-04-15",
+    factory.operator_certification(
+        code="CERT-OP1", operator_code="OP-1", skill="sewing", expiry_date="2026-04-15"
     )
-    factory.create(
-        "operator-certification",
-        code="CERT-OP2",
-        operator_code="OP-2",
-        skill="quality",
-        expiry_date="2027-04-15",
+    factory.operator_certification(
+        code="CERT-OP2", operator_code="OP-2", skill="quality", expiry_date="2027-04-15"
     )
     gap_board = factory.negative("quality certification-gap", as_of="2026-03-25", horizon_days=60)
     assert gap_board["verdict"] == "certification_cliff"
@@ -115,19 +107,11 @@ def test_label_batch_board_void_share(factory: Cli) -> None:
 
 def test_incentive_payout_board_zero_share(factory: Cli) -> None:
     factory.create("incentive-scheme", code="INC-STD")
-    factory.create(
-        "line-operator",
-        operator_code="OP-1",
-        name="Operator OP-1",
-        skill_grade="A",
-        efficiency_bp=9000,
+    factory.line_operator(
+        operator_code="OP-1", name="Operator OP-1", skill_grade="A", efficiency_bp=9000
     )
-    factory.create(
-        "line-operator",
-        operator_code="OP-2",
-        name="Operator OP-2",
-        skill_grade="A",
-        efficiency_bp=7000,
+    factory.line_operator(
+        operator_code="OP-2", name="Operator OP-2", skill_grade="A", efficiency_bp=7000
     )
     produce(factory, 1000, entry_date="2026-03-20", defects=10)
     factory.ok("incentive calculate", key="INC-STD", line="L-1", period="2026-03")
@@ -144,21 +128,15 @@ def test_incentive_payout_board_zero_share(factory: Cli) -> None:
 
 def test_fit_comment_board_critical_open(factory: Cli) -> None:
     factory.create("sample", code="SMP-FIT")
-    factory.create(
-        "fit-comment",
+    factory.fit_comment(
         code="FC-1",
         sample_id="SMP-FIT",
         area="sleeve",
         comment="sleeve pitch twisted",
         severity="critical",
     )
-    factory.create(
-        "fit-comment",
-        code="FC-2",
-        sample_id="SMP-FIT",
-        area="hem",
-        comment="hem uneven",
-        severity="minor",
+    factory.fit_comment(
+        code="FC-2", sample_id="SMP-FIT", area="hem", comment="hem uneven", severity="minor"
     )
     comment_board = factory.negative("quality fit-comments", as_of="2030-01-01")
     assert comment_board["verdict"] == "fit_critical_open"

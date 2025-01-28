@@ -161,9 +161,7 @@ def test_reservation_expiry_transition(factory: Cli) -> None:
 
 
 def test_invoice_overdue_transition_and_ageing(factory: Cli) -> None:
-    factory.create(
-        "invoice", "INV-1", amount_cents="500.00", issued_date="2026-01-05", due_date="2026-02-19"
-    )
+    factory.invoice("INV-1", amount_cents="500.00", issued_date="2026-01-05", due_date="2026-02-19")
     factory.ok("invoice transition", key="INV-1", to="overdue")
     ageing = factory.ok("invoice ageing", as_of="2026-04-10")
     buckets = {row["bucket"]: row for row in ageing["rows"]}

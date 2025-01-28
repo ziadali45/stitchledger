@@ -100,8 +100,8 @@ def test_report_row_grammar_refuses_malformed_rows() -> None:
 
 def test_report_limit_is_bound_by_the_runner(factory: Cli) -> None:
     """Declared SQL ends at ORDER BY; the runner binds LIMIT once."""
-    factory.create("purchase-order", "PO-2", quantity=500)
-    factory.create("purchase-order", "PO-3", quantity=250)
+    factory.purchase_order("PO-2", quantity=500)
+    factory.purchase_order("PO-3", quantity=250)
     full = report(factory, "remaining-work-by-order")
     assert full["total"] == 3
     capped = factory.ok("report run", name="remaining-work-by-order", as_of="2026-03-20", limit=2)

@@ -34,7 +34,7 @@ def test_seeded_service_reports(factory: Cli) -> None:
     factory.create("machine", code="M-1")
     rows = report(factory, "machines-by-kind")["rows"]
     assert rows == [{"kind": "sewing", "line": "L-1", "machines": 1}]
-    factory.create("maintenance-job", code="JOB-1", kind="breakdown", scheduled_date="2026-03-01")
+    factory.maintenance_job(code="JOB-1", kind="breakdown", scheduled_date="2026-03-01")
     factory.ok(
         "maintenance-job complete",
         key="JOB-1",
@@ -53,8 +53,8 @@ def test_seeded_service_reports(factory: Cli) -> None:
     march = next(row for row in rows if row["month"] == "2026-03")
     assert march["consumption"] == 5000.0
     assert march["cost_cents"] == 60000
-    factory.create(
-        "operator-certification", code="CERT-1", issued_date="2025-04-01", expiry_date="2026-04-01"
+    factory.operator_certification(
+        code="CERT-1", issued_date="2025-04-01", expiry_date="2026-04-01"
     )
     rows = report(factory, "certifications-by-level")["rows"]
     assert rows[0]["level"] == "advanced"
@@ -70,8 +70,8 @@ def test_open_amendment_and_overdue_reports(factory: Cli) -> None:
     factory.ok(
         "machine create", code="M-9", name="Press", kind="pressing", installed_date="2026-01-01"
     )
-    factory.create(
-        "maintenance-job", "JOB-9", machine_id="M-9", kind="inspection", scheduled_date="2026-03-01"
+    factory.maintenance_job(
+        "JOB-9", machine_id="M-9", kind="inspection", scheduled_date="2026-03-01"
     )
     rows = report(factory, "maintenance-overdue")["rows"]
     assert rows[0]["code"] == "JOB-9"

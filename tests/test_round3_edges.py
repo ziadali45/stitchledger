@@ -60,9 +60,7 @@ def test_penalty_and_sample_edges(factory: Cli) -> None:
         "sample resubmit", key="SMP-1", sent_date="2026-02-02", due_date="2026-02-12"
     )
     assert penalty_and_refused["error"] == "bad_transition"
-    factory.create(
-        "fit-comment", "FC-1", sample_id="SMP-1", area="sleeve", comment="tight", severity="major"
-    )
+    factory.fit_comment("FC-1", sample_id="SMP-1", area="sleeve", comment="tight", severity="major")
     factory.refused("fit-comment verify", key="FC-1", error="bad_transition")
 
 
@@ -87,7 +85,7 @@ def test_label_and_washing_edges(factory: Cli) -> None:
 def test_incentive_margin_attendance_edges(factory: Cli) -> None:
     summary = factory.negative("incentive", "summary", "--period", "2026-03")
     assert summary["verdict"] == "empty"
-    factory.create("line-operator", name="Operator One", skill_grade="A", efficiency_bp=9000)
+    factory.line_operator(name="Operator One", skill_grade="A", efficiency_bp=9000)
     produce(factory, 1000, defects=10)
     factory.create("incentive-scheme", code="INC-1", cap_cents_per_operator="10.00")
     factory.ok("incentive calculate", key="INC-1", line="L-1", period="2026-03")

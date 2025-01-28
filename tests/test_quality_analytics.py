@@ -21,8 +21,7 @@ def inspection(
 def defect(
     factory: Cli, inspection_code: str, code: str, category: str, severity: str, count: int
 ) -> None:
-    factory.create(
-        "defect-record",
+    factory.defect_record(
         inspection_id=inspection_code,
         defect_code=code,
         category=category,
@@ -145,8 +144,7 @@ def test_rework_economics_queue_cost_and_clearance(factory: Cli) -> None:
         ("RW-3", "STAIN", 100, "2026-03-10"),
         ("RW-OLD", "BROKEN-NEEDLE", 50, "2026-02-01"),
     ):
-        factory.create(
-            "rework-order",
+        factory.rework_order(
             rework_economics_code,
             bundle_id="BND-1",
             defect_code=defect_code,
@@ -238,8 +236,7 @@ def test_quality_analytics_reports(factory: Cli) -> None:
         ("RW-2", "OPEN-SEAM", 200, "2026-03-20"),
         ("RW-3", "STAIN", 100, "2026-02-15"),
     ):
-        factory.create(
-            "rework-order",
+        factory.rework_order(
             quality_analytics_code,
             bundle_id="BND-1",
             defect_code=defect_code,

@@ -28,7 +28,7 @@ def test_lc_milestone_amount_derived_and_exact(factory: Cli) -> None:
 
 
 def test_lc_final_milestone_absorbs_rounding(factory: Cli) -> None:
-    factory.create("purchase-order", code="PO-9", quantity=3, unit_price_cents="3.33")
+    factory.purchase_order(code="PO-9", quantity=3, unit_price_cents="3.33")
     amounts = []
     for index, pct in enumerate((3333, 3333, 3334), start=1):
         created = factory.create(
@@ -98,8 +98,7 @@ def test_buyer_scorecard_attention_and_healthy(factory: Cli) -> None:
     assert healthy["orders"] == 1
     assert healthy["order_value_cents"] == 625000
     make_invoice(factory, amount="1000.00")
-    factory.create(
-        "audit-finding",
+    factory.audit_finding(
         "FND-1",
         category="safety",
         severity="critical",
