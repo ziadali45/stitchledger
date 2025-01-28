@@ -77,7 +77,6 @@ def ops_commands() -> list[Command]:
             (
                 "style consumption-by-size",
                 consumption_by_size,
-                (),
                 {"args": (KEY, opt("base_size", "M"), req("base_consumption"))},
             ),
         ),
@@ -94,7 +93,6 @@ def ops_commands() -> list[Command]:
             (
                 "fabric shade-plan",
                 shade_allocation,
-                (),
                 {
                     "args": (
                         req("fabric_code"),
@@ -110,15 +108,14 @@ def ops_commands() -> list[Command]:
         *domain_rows(
             query,
             ("remnant stock", remnant_stock),
-            ("cut-plan lay-check", lay_check, (), {"unless": "covered"}),
+            ("cut-plan lay-check", lay_check, {"unless": "covered"}),
             ("purchase-order bundle-tickets", bundle_tickets),
-            ("purchase-order cut-shortage", cut_shortage, (), {"unless": "complete"}),
+            ("purchase-order cut-shortage", cut_shortage, {"unless": "complete"}),
             ("style line-balance", line_balance),
             ("sewing-line skill-matrix", skill_matrix),
             (
                 "sewing-line skill-gaps",
                 skill_gaps,
-                (),
                 {"args": (KEY, req("style_id")), "unless": "staffed"},
             ),
             ("sewing-line overtime-plan", overtime_plan),
@@ -126,7 +123,6 @@ def ops_commands() -> list[Command]:
             (
                 "purchase-order carton-plan",
                 carton_ratio_plan,
-                (),
                 {"args": (KEY, req("ratio_spec"), num("pieces_per_carton")), "unless": "planned"},
             ),
         ),
@@ -134,7 +130,7 @@ def ops_commands() -> list[Command]:
         row(query, "shipment cartons", shipment_cartons, unless="complete"),
         *domain_rows(
             production,
-            ("purchase-order mixed-carton-plan", mixed_carton_plan, (), {"mutation": False}),
+            ("purchase-order mixed-carton-plan", mixed_carton_plan, {"mutation": False}),
             (
                 "purchase-order carton-weight-plan",
                 carton_weight_plan,
@@ -185,24 +181,22 @@ def ops_commands() -> list[Command]:
         *domain_rows(
             query,
             ("purchase-order cost-variance", cost_variance, ("over_target",)),
-            ("buyer scorecard", buyer_scorecard, (), {"unless": "healthy"}),
+            ("buyer scorecard", buyer_scorecard, {"unless": "healthy"}),
             (
                 "chemical check",
                 chemical_check,
-                (),
                 {"args": (req("substance"), req("result"), opt("unit", "mg/kg")), "unless": "pass"},
             ),
             (
                 "style composition-label",
                 composition_label,
-                (),
                 {
                     "args": (KEY, req("components"), req("origin"), opt("care")),
                     "unless": "printable",
                 },
             ),
             ("audit-finding capa-status", capa_status),
-            ("capa overdue", capa_overdue, (), {"unless": "clear"}),
+            ("capa overdue", capa_overdue, {"unless": "clear"}),
         ),
         row(quality, "audit-finding close", close_finding),
         *domain_rows(
@@ -210,7 +204,6 @@ def ops_commands() -> list[Command]:
             (
                 "planning capacity",
                 capacity_by_week,
-                (),
                 {
                     "args": (
                         req("from_date"),
@@ -222,12 +215,7 @@ def ops_commands() -> list[Command]:
                 },
             ),
             ("purchase-order tna-slack", tna_slack, ("late",)),
-            (
-                "purchase-order material-requirements",
-                material_requirements,
-                (),
-                {"unless": "covered"},
-            ),
+            ("purchase-order material-requirements", material_requirements, {"unless": "covered"}),
         ),
         row(production, "cut-plan start", start_cutting),
         row(quality, "capa-action verify", verify_capa, mutation=True),

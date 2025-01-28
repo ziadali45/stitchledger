@@ -124,7 +124,6 @@ def domain_commands() -> list[Command]:
             (
                 "invoice pay",
                 pay_invoice,
-                (),
                 {
                     "args": (KEY, Arg("amount", required=True, help="USD amount, e.g. 120.50")),
                     "mutation": True,
