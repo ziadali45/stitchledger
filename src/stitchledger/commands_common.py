@@ -284,3 +284,22 @@ def domain_rows(binder: CommandRow, *entries: DomainRowEntry) -> list[Command]:
             )
         )
     return commands
+
+
+def _bound_rows(binder: CommandRow) -> Callable[..., list[Command]]:
+    """Bind a permission once for a whole table of domain rows."""
+
+    def rows(*entries: DomainRowEntry) -> list[Command]:
+        return domain_rows(binder, *entries)
+
+    return rows
+
+
+# Permission-bound domain-row tables, mirroring the bound() row binders.
+fabric_rows = _bound_rows(fabric)
+finance_rows = _bound_rows(finance)
+production_rows = _bound_rows(production)
+quality_rows = _bound_rows(quality)
+query_rows = _bound_rows(query)
+write_rows = _bound_rows(write)
+approve_rows = _bound_rows(approve)

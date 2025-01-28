@@ -6,12 +6,14 @@ from stitchledger.command_types import Arg, Command, Context, num, opt, opt_num
 from stitchledger.commands_common import (
     KEY,
     adapt,
-    domain_rows,
     fabric,
+    fabric_rows,
     finance,
+    finance_rows,
     production,
     quality,
     query,
+    query_rows,
     ref,
     write,
 )
@@ -70,10 +72,8 @@ def domain_commands() -> list[Command]:
     return [
         row(fabric, "fabric-roll inspect", inspect_roll),
         row(query, "fabric-roll position", roll_position),
-        *domain_rows(
-            fabric,
-            ("reservation issue", issue_reservation),
-            ("reservation release", release_reservation),
+        *fabric_rows(
+            ("reservation issue", issue_reservation), ("reservation release", release_reservation)
         ),
         row(quality, "inspection result", record_result),
         query(
@@ -90,8 +90,7 @@ def domain_commands() -> list[Command]:
         ),
         row(query, "style bulletin", operation_smv_total),
         row(write, "purchase-order tna-generate", generate_tna),
-        *domain_rows(
-            query,
+        *query_rows(
             ("purchase-order tna-status", tna_status, ("late",)),
             ("purchase-order late-risk", late_risk),
         ),
@@ -101,8 +100,7 @@ def domain_commands() -> list[Command]:
             move_bundle,
             (KEY, Arg("to_stage", required=True, choices=STAGES)),
         ),
-        *domain_rows(
-            query,
+        *query_rows(
             ("bundle wip", wip_by_stage),
             ("sewing-line efficiency", line_efficiency),
             ("sewing-line hourly", hourly_profile),
@@ -119,8 +117,7 @@ def domain_commands() -> list[Command]:
             help="AQL shipment release guard",
         ),
         quality("defect pareto", _defect_pareto, (opt("po"),), help="defect Pareto by code"),
-        *domain_rows(
-            finance,
+        *finance_rows(
             (
                 "invoice pay",
                 pay_invoice,
