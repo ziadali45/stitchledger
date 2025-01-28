@@ -16,12 +16,8 @@ from stitchledger.observability import get_logger, init_sentry, record_command
 
 @calc_refusals(
     [
-        (
-            "np-chart-limits",
-            {"subgroup_size": "50", "total_defectives": "600", "subgroups": "10"},
-            "out_of_range",
-        ),
-        ("certification-coverage", {"operators": "10", "certified_current": "11"}, "out_of_range"),
+        ("np-chart-limits", {"subgroup_size": "50", "total_defectives": "600", "subgroups": "10"}),
+        ("certification-coverage", {"operators": "10", "certified_current": "11"}),
         (
             "process-drift",
             {
@@ -30,7 +26,6 @@ from stitchledger.observability import get_logger, init_sentry, record_command
                 "late_defects": "120",
                 "late_inspected": "100",
             },
-            "out_of_range",
         ),
         (
             "defect-clustering",
@@ -40,17 +35,11 @@ from stitchledger.observability import get_logger, init_sentry, record_command
                 "worst_bundle_pieces": "50",
                 "total_pieces": "500",
             },
-            "out_of_range",
         ),
-        (
-            "p-chart-limits",
-            {"total_inspected": "0", "total_defects": "0", "subgroup_size": "50"},
-            "out_of_range",
-        ),
+        ("p-chart-limits", {"total_inspected": "0", "total_defects": "0", "subgroup_size": "50"}),
         (
             "aql-switching",
             {"severity": "normal", "consecutive_accepts": "3", "rejects_in_last_five": "6"},
-            "out_of_range",
         ),
         (
             "sample-lead-time",
@@ -61,7 +50,6 @@ from stitchledger.observability import get_logger, init_sentry, record_command
                 "first_pass_bp": "0",
                 "available_days": "20",
             },
-            "out_of_range",
         ),
         (
             "utility-load-profile",
@@ -70,7 +58,6 @@ from stitchledger.observability import get_logger, init_sentry, record_command
                 "demand_rate_cents_per_kw": "500",
                 "energy_rate_cents_per_kwh": "12",
             },
-            "out_of_range",
         ),
         (
             "motor-efficiency-upgrade",
@@ -83,17 +70,14 @@ from stitchledger.observability import get_logger, init_sentry, record_command
                 "tariff_cents_per_kwh": "0",
                 "upgrade_cost_cents": "100000",
             },
-            "out_of_range",
         ),
         (
             "boiler-steam-balance",
             {"steam_demand_kg_h": ",".join(["100"] * 25), "boiler_capacity_kg_h": "2000"},
-            "out_of_range",
         ),
         (
             "generator-fuel-autonomy",
             {"tank_litres": "500", "load_bp": "0", "full_load_litres_per_hour": "40"},
-            "out_of_range",
         ),
         (
             "solar-rooftop-yield",
@@ -105,7 +89,6 @@ from stitchledger.observability import get_logger, init_sentry, record_command
                 "tariff_cents_per_kwh": "0",
                 "install_cost_cents": "1000000",
             },
-            "out_of_range",
         ),
         (
             "lighting-energy-audit",
@@ -118,7 +101,6 @@ from stitchledger.observability import get_logger, init_sentry, record_command
                 "tariff_cents_per_kwh": "15",
                 "fixture_cost_cents": "2000",
             },
-            "out_of_range",
         ),
         (
             "lighting-energy-audit",
@@ -131,7 +113,6 @@ from stitchledger.observability import get_logger, init_sentry, record_command
                 "tariff_cents_per_kwh": "15",
                 "fixture_cost_cents": "2000",
             },
-            "out_of_range",
         ),
         (
             "lighting-energy-audit",
@@ -144,7 +125,6 @@ from stitchledger.observability import get_logger, init_sentry, record_command
                 "tariff_cents_per_kwh": "0",
                 "fixture_cost_cents": "2000",
             },
-            "out_of_range",
         ),
         (
             "water-pumping-energy",
@@ -155,9 +135,8 @@ from stitchledger.observability import get_logger, init_sentry, record_command
                 "hours": "100",
                 "tariff_cents_per_kwh": "15",
             },
-            "out_of_range",
         ),
-        ("shrinkage-compensation", {"target_cm": "70", "shrinkage_bp": "10000"}, "out_of_range"),
+        ("shrinkage-compensation", {"target_cm": "70", "shrinkage_bp": "10000"}),
         (
             "learning-payback",
             {
@@ -166,7 +145,6 @@ from stitchledger.observability import get_logger, init_sentry, record_command
                 "efficiency_gain_bp": "0",
                 "contribution_cents_per_piece": "50",
             },
-            "out_of_range",
         ),
         (
             "marker-length",
@@ -175,7 +153,6 @@ from stitchledger.observability import get_logger, init_sentry, record_command
                 "garments_per_lay": "100",
                 "marker_efficiency_bp": "0",
             },
-            "out_of_range",
         ),
         (
             "fabric-roll-yield",
@@ -185,7 +162,6 @@ from stitchledger.observability import get_logger, init_sentry, record_command
                 "remnant_m": "100",
                 "consumption_m_per_garment": "1.2",
             },
-            "out_of_range",
         ),
         (
             "fabric-roll-yield",
@@ -195,28 +171,14 @@ from stitchledger.observability import get_logger, init_sentry, record_command
                 "remnant_m": "5",
                 "consumption_m_per_garment": "1.2",
             },
-            "out_of_range",
         ),
         (
             "operator-rotation",
             {"shift_minutes": "480", "max_stretch_minutes": "500", "operators": "20"},
-            "out_of_range",
         ),
-        (
-            "label-roll-usage",
-            {"labels": "10000", "labels_per_roll": "1000", "waste_bp": "10000"},
-            "out_of_range",
-        ),
-        (
-            "serial-capacity",
-            {"start_serial": "5000", "end_serial": "4000", "daily_labels": "500"},
-            "out_of_range",
-        ),
-        (
-            "print-waste",
-            {"printed": "1000", "misprints": "1001", "cost_cents_per_label": "3"},
-            "out_of_range",
-        ),
+        ("label-roll-usage", {"labels": "10000", "labels_per_roll": "1000", "waste_bp": "10000"}),
+        ("serial-capacity", {"start_serial": "5000", "end_serial": "4000", "daily_labels": "500"}),
+        ("print-waste", {"printed": "1000", "misprints": "1001", "cost_cents_per_label": "3"}),
         (
             "warehouse-space",
             {
@@ -225,12 +187,10 @@ from stitchledger.observability import get_logger, init_sentry, record_command
                 "stack_levels": "3",
                 "aisle_bp": "10000",
             },
-            "out_of_range",
         ),
         (
             "penalty-cap-headroom",
             {"order_value_cents": "1000000", "penalty_bp_per_week": "0", "accrued_cents": "0"},
-            "out_of_range",
         ),
         (
             "rebate-tier",
@@ -242,9 +202,8 @@ from stitchledger.observability import get_logger, init_sentry, record_command
                 "next_tier_quantity": "8000",
                 "next_rebate_bp": "300",
             },
-            "out_of_range",
         ),
-        ("sample-size", {"expected_rate_pct": "0", "margin_pct": "2"}, "out_of_range"),
+        ("sample-size", {"expected_rate_pct": "0", "margin_pct": "2"}),
         (
             "shipment-window",
             {
@@ -253,21 +212,15 @@ from stitchledger.observability import get_logger, init_sentry, record_command
                 "transit_min_days": "18",
                 "transit_max_days": "25",
             },
-            "out_of_range",
         ),
-        ("aql-plan", {"lot_size": "0"}, "out_of_range"),
-        ("defect-rate-ci", {"inspected": "100", "defective": "101"}, "out_of_range"),
+        ("aql-plan", {"lot_size": "0"}),
+        ("defect-rate-ci", {"inspected": "100", "defective": "101"}),
         (
             "process-capability",
             {"mean": "10", "std_dev": "0", "lower_spec": "9", "upper_spec": "11"},
-            "out_of_range",
         ),
-        (
-            "gauge-rr",
-            {"gauge_std_dev": "0.1", "total_std_dev": "0", "tolerance": "2"},
-            "out_of_range",
-        ),
-        ("sigma-level", {"defects": "11", "opportunities": "10"}, "out_of_range"),
+        ("gauge-rr", {"gauge_std_dev": "0.1", "total_std_dev": "0", "tolerance": "2"}),
+        ("sigma-level", {"defects": "11", "opportunities": "10"}),
         (
             "ergonomic-lift-index",
             {
@@ -279,12 +232,10 @@ from stitchledger.observability import get_logger, init_sentry, record_command
                 "frequency_multiplier": "0.9",
                 "coupling_multiplier": "0.95",
             },
-            "out_of_range",
         ),
         (
             "fire-exit-capacity",
             {"occupants": "200", "exit_widths_m": "0,1.2", "travel_distance_m": "30"},
-            "out_of_range",
         ),
         (
             "chemical-storage-risk",
@@ -294,13 +245,8 @@ from stitchledger.observability import get_logger, init_sentry, record_command
                 "largest_container_litres": "200",
                 "bund_capacity_litres": "250",
             },
-            "out_of_range",
         ),
-        (
-            "bundle-flow-time",
-            {"stage_minutes": "0,10", "stations": "2,1", "bundles": "10"},
-            "out_of_range",
-        ),
+        ("bundle-flow-time", {"stage_minutes": "0,10", "stations": "2,1", "bundles": "10"}),
         (
             "sewing-line-ramp-plan",
             {
@@ -309,19 +255,16 @@ from stitchledger.observability import get_logger, init_sentry, record_command
                 "daily_gain_bp": "500",
                 "days": "10",
             },
-            "out_of_range",
         ),
         (
             "press-capacity-plan",
             {"pieces": "1000", "cycle_seconds": "20", "stations": "4", "efficiency_bp": "0"},
-            "out_of_range",
         ),
         (
             "finishing-line-balance",
             {"operation_minutes": "0,2", "operators": "2,2", "target_pitch_minutes": "1"},
-            "out_of_range",
         ),
-        ("dye-machine-scheduling", {"cycle_minutes": "0,60", "machines": "2"}, "out_of_range"),
+        ("dye-machine-scheduling", {"cycle_minutes": "0,60", "machines": "2"}),
         (
             "print-table-repeat",
             {
@@ -332,7 +275,6 @@ from stitchledger.observability import get_logger, init_sentry, record_command
                 "tables": "2",
                 "efficiency_bp": "0",
             },
-            "out_of_range",
         ),
     ]
 )

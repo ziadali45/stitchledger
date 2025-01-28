@@ -86,9 +86,7 @@ def test_absenteeism_staffing_buffer_binomial_coverage() -> None:
     assert str(absenteeism_staffing_result["coverage_probability"]) == "0.9707"
     assert absenteeism_staffing_result["verdict"] == "buffer_needed"
     assert_calc_refusal(
-        "absenteeism-staffing-buffer",
-        {"operators_needed": "25", "absenteeism_bp": "0"},
-        "out_of_range",
+        "absenteeism-staffing-buffer", {"operators_needed": "25", "absenteeism_bp": "0"}
     )
 
 
@@ -102,9 +100,7 @@ def test_poisson_spares_service_level_stock() -> None:
     assert str(poisson_spares_result["coverage_probability"]) == "0.9665"
     assert poisson_spares_result["verdict"] == "stock_buffer"
     assert_calc_refusal(
-        "poisson-spares",
-        {"failures_per_month": "2", "lead_months": "1.5", "service_bp": "10000"},
-        "out_of_range",
+        "poisson-spares", {"failures_per_month": "2", "lead_months": "1.5", "service_bp": "10000"}
     )
 
 

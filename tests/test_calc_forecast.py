@@ -21,9 +21,9 @@ def test_exponential_smoothing_level_and_error() -> None:
     assert str(exponential_smoothing_result["mape_pct"]) == "10.68"
     assert exponential_smoothing_result["verdict"] == "stable"
     short = {"history": "100,120", "alpha_bp": "5000"}
-    assert_calc_refusal("exponential-smoothing", short, "out_of_range")
+    assert_calc_refusal("exponential-smoothing", short)
     bad_alpha = {"history": "100,120,110", "alpha_bp": "0"}
-    assert_calc_refusal("exponential-smoothing", bad_alpha, "out_of_range")
+    assert_calc_refusal("exponential-smoothing", bad_alpha)
 
 
 def test_holt_trend_forecast_follows_slope() -> None:
@@ -69,7 +69,7 @@ def test_seasonal_index_peak_and_trough() -> None:
     assert str(seasonal_index_result["peak_to_trough_ratio"]) == "2.0000"
     assert seasonal_index_result["verdict"] == "seasonal"
     partial = {"monthly_history": "100,200,100", "season_length": "4"}
-    assert_calc_refusal("seasonal-index", partial, "out_of_range")
+    assert_calc_refusal("seasonal-index", partial)
     flat = run_calc(
         "seasonal-index",
         {"monthly_history": "100,100,100,100,100,100,100,100", "season_length": "4"},
@@ -89,7 +89,7 @@ def test_croston_intermittent_size_over_interval() -> None:
     due = run_calc("croston-intermittent", {"demand_history": "50,0,60,0,0,0", "alpha_bp": "5000"})
     assert due["verdict"] == "due"
     sparse = {"demand_history": "0,0,50,0", "alpha_bp": "5000"}
-    assert_calc_refusal("croston-intermittent", sparse, "out_of_range")
+    assert_calc_refusal("croston-intermittent", sparse)
 
 
 def test_prediction_interval_bounds_and_verdict() -> None:
