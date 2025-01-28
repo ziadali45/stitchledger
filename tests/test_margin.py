@@ -66,13 +66,8 @@ def test_thin_and_loss_verdicts(factory: Cli) -> None:
 def test_buyer_profitability_and_concentration(factory: Cli) -> None:
     costs(factory)
     factory.create("buyer", code="B-02", name="Second Buyer")
-    factory.create(
-        "purchase-order",
-        "PO-9",
-        buyer_id="B-02",
-        quantity="1000",
-        order_date="2026-01-06",
-        ship_date="2026-04-02",
+    factory.purchase_order(
+        "PO-9", buyer_id="B-02", quantity="1000", order_date="2026-01-06", ship_date="2026-04-02"
     )
     buyer_profitability_result = factory.ok("buyer profitability", key="B-01")
     assert buyer_profitability_result["orders"] == 1

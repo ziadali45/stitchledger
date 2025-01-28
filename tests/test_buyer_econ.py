@@ -81,8 +81,7 @@ def test_risk_board_findings_points_capped(factory: Cli) -> None:
         ("FND-2", "critical"),
         ("FND-3", "major"),
     ):
-        factory.create(
-            "audit-finding",
+        factory.audit_finding(
             risk_board_code,
             buyer_id="B-01",
             category="quality",
@@ -98,7 +97,7 @@ def test_risk_board_findings_points_capped(factory: Cli) -> None:
 
 def test_risk_board_concentration_splits_across_buyers(factory: Cli) -> None:
     factory.create("buyer", code="B-02", name="Southwind", country="FR")
-    factory.create("purchase-order", code="PO-2", buyer_id="B-02", quantity=500)
+    factory.purchase_order(code="PO-2", buyer_id="B-02", quantity=500)
     risk_board_payload = factory.ok("finance buyer-risk-board", as_of="2026-03-30")
     # Open book 625000 + 312500 = 937500; shares 2/3 and 1/3 of the
     # 15 concentration points.
@@ -112,13 +111,11 @@ def test_risk_board_concentration_splits_across_buyers(factory: Cli) -> None:
 
 def test_payment_profile_ageing_buckets(factory: Cli) -> None:
     make_invoice(factory)  # INV-1 625000 due 2026-05-20: current
-    factory.create(
-        "invoice", "INV-2", amount_cents="1000.00", issued_date="2026-02-01", due_date="2026-03-01"
+    factory.invoice(
+        "INV-2", amount_cents="1000.00", issued_date="2026-02-01", due_date="2026-03-01"
     )
     factory.ok("invoice pay", key="INV-2", amount="400.00")
-    factory.create(
-        "invoice", "INV-3", amount_cents="500.00", issued_date="2025-11-01", due_date="2025-12-01"
-    )
+    factory.invoice("INV-3", amount_cents="500.00", issued_date="2025-11-01", due_date="2025-12-01")
     payment_profile_payload = factory.negative(
         "buyer payment-profile", key="B-01", as_of="2026-04-10"
     )

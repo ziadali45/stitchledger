@@ -6,12 +6,8 @@ from tests.conftest import Cli
 
 
 def add_operator(factory: Cli, code: str, grade: str, efficiency: int = 8000) -> None:
-    factory.create(
-        "line-operator",
-        operator_code=code,
-        name=f"Operator {code}",
-        skill_grade=grade,
-        efficiency_bp=efficiency,
+    factory.line_operator(
+        operator_code=code, name=f"Operator {code}", skill_grade=grade, efficiency_bp=efficiency
     )
 
 

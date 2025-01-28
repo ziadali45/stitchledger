@@ -7,13 +7,8 @@ from tests.conftest import Cli, accept_final, lc_milestone, make_invoice, pack, 
 
 def buyer_order(factory: Cli, buyer: str, code: str, quantity: int) -> None:
     factory.ok("buyer create", code=buyer, name=f"Buyer {buyer}", country="DE", currency="USD")
-    factory.create(
-        "purchase-order",
-        code,
-        buyer_id=buyer,
-        quantity=quantity,
-        order_date="2026-02-15",
-        ship_date="2026-04-15",
+    factory.purchase_order(
+        code, buyer_id=buyer, quantity=quantity, order_date="2026-02-15", ship_date="2026-04-15"
     )
 
 

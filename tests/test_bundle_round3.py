@@ -33,8 +33,7 @@ NEW_TABLES = [
 
 def seed_round3(factory: Cli) -> None:
     factory.create("shipment-booking", code="BK-1")
-    factory.create(
-        "freight-quote",
+    factory.freight_quote(
         "Q-1",
         carrier="Oceanic",
         method="sea",
@@ -57,13 +56,13 @@ def seed_round3(factory: Cli) -> None:
     factory.create("barcode-assignment", code="BC-1")
     factory.create("wash-recipe", code="WR-1")
     factory.create("wash-batch", code="WB-1", quantity=100, garment_weight_kg="25")
-    factory.create("line-operator", name="Operator One", skill_grade="A", efficiency_bp=9000)
+    factory.line_operator(name="Operator One", skill_grade="A", efficiency_bp=9000)
     produce(factory, 500, entry_date="2026-03-20")
     factory.create("incentive-scheme", code="INC-1")
     factory.ok("incentive calculate", key="INC-1", line="L-1", period="2026-03")
     factory.create("order-amendment", code="AMD-1", kind="ship_date", new_ship_date="2026-04-15")
     factory.create("machine", code="M-1")
-    factory.create("maintenance-job", code="JOB-1", kind="preventive", scheduled_date="2026-03-15")
+    factory.maintenance_job(code="JOB-1", kind="preventive", scheduled_date="2026-03-15")
     factory.create("utility-meter", code="ELEC-1")
     factory.create("meter-reading", code="RD-1", value="10000")
     factory.create(
@@ -76,7 +75,7 @@ def seed_round3(factory: Cli) -> None:
         sent_date="2026-03-01",
         due_date="2026-03-15",
     )
-    factory.create("operator-certification", code="CERT-1")
+    factory.operator_certification(code="CERT-1")
 
 
 def test_bundle_round_trip_round3_tables(factory: Cli, tmp_path: Path) -> None:

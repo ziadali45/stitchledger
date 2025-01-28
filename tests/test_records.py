@@ -66,8 +66,8 @@ def test_reference_resolution_and_missing_ref(factory: Cli) -> None:
         "purchase-order", code="PO-9", buyer_id="GHOST", quantity="10", unit_price_cents="1.00"
     )
     assert reference_resolution_refused["error"] == "missing_reference"
-    by_id = factory.create(
-        "purchase-order", "PO-2", buyer_id="1", style_id="1", quantity="10", unit_price_cents="1.00"
+    by_id = factory.purchase_order(
+        "PO-2", buyer_id="1", style_id="1", quantity="10", unit_price_cents="1.00"
     )
     assert by_id["buyer_id"] == 1
     assert by_id["unit_price_usd"] == "1.00"

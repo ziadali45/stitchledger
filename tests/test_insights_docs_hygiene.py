@@ -23,13 +23,10 @@ def seed_rich(factory: Cli) -> Cli:
     cut_plan(factory)
     bundle = factory.create("bundle", code="BND-1", quantity=50)
     factory.ok("bundle move", key="BND-1", to_stage="sewing")
-    factory.create(
-        "line-operator", operator_code="OP-01", name="Mona", skill_grade="A", efficiency_bp=9200
-    )
+    factory.line_operator(operator_code="OP-01", name="Mona", skill_grade="A", efficiency_bp=9200)
     factory.create("production-entry", produced=500, defects=10, operators_present=25)
     inspection = factory.create("inspection", code="INS-1")
-    factory.create(
-        "defect-record",
+    factory.defect_record(
         inspection_id=str(inspection["id"]),
         defect_code="open-seam",
         category="stitching",
@@ -43,8 +40,7 @@ def seed_rich(factory: Cli) -> Cli:
         inspector="Nadia",
         inspected_date="2026-03-28",
     )
-    factory.create(
-        "rework-order",
+    factory.rework_order(
         "RW-1",
         bundle_id=str(bundle["id"]),
         defect_code="open-seam",
@@ -52,7 +48,7 @@ def seed_rich(factory: Cli) -> Cli:
         opened_date="2026-03-10",
     )
     factory.create("carton", code="CTN-1", quantity=500, gross_weight_kg="210")
-    factory.create("invoice", code="INV-1", amount_cents="3125.00")
+    factory.invoice(code="INV-1", amount_cents="3125.00")
     factory.create(
         "certificate",
         "CERT-1",
@@ -62,12 +58,8 @@ def seed_rich(factory: Cli) -> Cli:
         issued_date="2025-06-01",
         expiry_date="2026-05-15",
     )
-    factory.create(
-        "audit-finding",
-        "FND-1",
-        category="quality",
-        description="Needle control log gaps",
-        due_date="2026-04-15",
+    factory.audit_finding(
+        "FND-1", category="quality", description="Needle control log gaps", due_date="2026-04-15"
     )
     factory.ok("purchase-order tna-generate", key="PO-1")
     return factory
