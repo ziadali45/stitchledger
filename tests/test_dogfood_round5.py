@@ -31,8 +31,7 @@ def _seed_workshop(factory: Cli) -> None:
     factory.create("utility-meter", code="ELEC-1")
     factory.create("meter-reading", code="RD-1", value="10000")
     factory.create("meter-reading", code="RD-2", reading_date="2026-03-25", value="11200")
-    factory.create(
-        "subcontract-order",
+    factory.subcontract_order(
         code="SUB-1",
         vendor="WashCo",
         process="washing",

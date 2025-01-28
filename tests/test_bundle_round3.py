@@ -60,13 +60,12 @@ def seed_round3(factory: Cli) -> None:
     produce(factory, 500, entry_date="2026-03-20")
     factory.create("incentive-scheme", code="INC-1")
     factory.ok("incentive calculate", key="INC-1", line="L-1", period="2026-03")
-    factory.create("order-amendment", code="AMD-1", kind="ship_date", new_ship_date="2026-04-15")
+    factory.order_amendment(code="AMD-1", kind="ship_date", new_ship_date="2026-04-15")
     factory.create("machine", code="M-1")
     factory.maintenance_job(code="JOB-1", kind="preventive", scheduled_date="2026-03-15")
     factory.create("utility-meter", code="ELEC-1")
     factory.create("meter-reading", code="RD-1", value="10000")
-    factory.create(
-        "subcontract-order",
+    factory.subcontract_order(
         "SUB-1",
         vendor="PrintCo",
         process="printing",

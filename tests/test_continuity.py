@@ -56,8 +56,8 @@ def test_choose_rolls_fractional_metres() -> None:
 def make_roll(
     factory: Cli, code: str, metres: str, shade: str = "S1", received: str = "2026-01-10"
 ) -> None:
-    factory.create(
-        "fabric-roll", code, colour="navy", shade_lot=shade, length_m=metres, received_date=received
+    factory.fabric_roll(
+        code, colour="navy", shade_lot=shade, length_m=metres, received_date=received
     )
     inspect_roll_ok(factory, code, metres)
 
@@ -160,15 +160,10 @@ def test_reservation_continuity_threshold_parameter(factory: Cli) -> None:
 
 def test_relaxation_board(factory: Cli) -> None:
     # Seeded R-1: received 2026-01-10, 1500m, still 'received' status.
-    factory.create(
-        "fabric-roll",
-        "R-NEW",
-        colour="navy",
-        shade_lot="S1",
-        length_m="100",
-        received_date="2026-03-30",
+    factory.fabric_roll(
+        "R-NEW", colour="navy", shade_lot="S1", length_m="100", received_date="2026-03-30"
     )
-    factory.create("fabric-roll", code="R-UNDATED", colour="navy", shade_lot="S1", length_m="50")
+    factory.fabric_roll(code="R-UNDATED", colour="navy", shade_lot="S1", length_m="50")
     relaxation_board_payload = factory.negative("fabric relaxation-board", as_of="2026-03-31")
     assert relaxation_board_payload["verdict"] == "relaxing_present"
     assert relaxation_board_payload["ready_rolls"] == 1

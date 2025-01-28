@@ -284,6 +284,33 @@ class Cli:
     def purchase_order(self, code: str | None = None, **fields: object) -> dict:
         return self.create("purchase-order", code, **fields)
 
+    def subcontract_order(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("subcontract-order", code, **fields)
+
+    def finishing_entry(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("finishing-entry", code, **fields)
+
+    def order_amendment(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("order-amendment", code, **fields)
+
+    def production_entry(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("production-entry", code, **fields)
+
+    def fabric_roll(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("fabric-roll", code, **fields)
+
+    def capa_action(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("capa-action", code, **fields)
+
+    def cut_plan(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("cut-plan", code, **fields)
+
+    def certificate(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("certificate", code, **fields)
+
+    def penalty_accrual(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("penalty-accrual", code, **fields)
+
     def refused_create(
         self,
         entity_name: str,

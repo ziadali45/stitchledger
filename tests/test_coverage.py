@@ -124,8 +124,7 @@ def test_cross_training_depth_met(factory: Cli) -> None:
 
 
 def entry(factory: Cli, entry_date: str, present: int, produced: int = 500) -> None:
-    factory.create(
-        "production-entry",
+    factory.production_entry(
         line_id="L-1",
         po_id="PO-1",
         entry_date=entry_date,

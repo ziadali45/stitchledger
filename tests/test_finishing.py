@@ -8,9 +8,7 @@ from tests.conftest import Cli, accept_final, finish, pack
 def test_finishing_progress_by_process(factory: Cli) -> None:
     finish(factory, "FIN-1", "wash", 1000, defects=12)
     finish(factory, "FIN-2", "iron", 600)
-    factory.create(
-        "finishing-entry", code="FIN-3", process="iron", quantity=400, entry_date="2026-03-26"
-    )
+    factory.finishing_entry(code="FIN-3", process="iron", quantity=400, entry_date="2026-03-26")
     progress = factory.ok("purchase-order finishing-progress", key="PO-1")
     rows = {row["process"]: row for row in progress["rows"]}
     assert rows["wash"]["verdict"] == "complete"
