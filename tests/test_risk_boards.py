@@ -6,7 +6,7 @@ from tests.conftest import Cli, inspect_roll_ok, produce, reserve
 
 
 def _inspection(factory: Cli, code: str, inspected: str) -> None:
-    factory.create("inspection", code=code, kind="final", lot_size=1000, aql="2.5")
+    factory.inspection(code=code, kind="final", lot_size=1000, aql="2.5")
     factory.ok(
         "inspection result", key=code, defects_found=0, inspector="Nadia", inspected_date=inspected
     )
@@ -37,7 +37,7 @@ def test_order_risk_scoreboard_critical_when_unproduced_near_ship(factory: Cli) 
 
 def test_order_risk_scoreboard_steady_when_produced_and_packed(factory: Cli) -> None:
     produce(factory, 1000)
-    factory.create("carton", code="CTN-1", quantity=1000, gross_weight_kg="210")
+    factory.carton(code="CTN-1", quantity=1000, gross_weight_kg="210")
     order_risk_result = factory.ok("planning order-risk", as_of="2026-02-01")
     assert order_risk_result["verdict"] == "steady_book"
     (order_risk_entry,) = order_risk_result["rows"]
@@ -178,8 +178,8 @@ def test_supplier_roll_quality_review_rate(factory: Cli) -> None:
 
 
 def test_carton_cube_board_overweight_and_unweighed(factory: Cli) -> None:
-    factory.create("carton", code="CTN-HEAVY", quantity=100, gross_weight_kg="30")
-    factory.create("carton", code="CTN-LIGHT", quantity=100, gross_weight_kg="20")
+    factory.carton(code="CTN-HEAVY", quantity=100, gross_weight_kg="30")
+    factory.carton(code="CTN-LIGHT", quantity=100, gross_weight_kg="20")
     carton_cube_payload = factory.negative("planning carton-cube", as_of="2026-03-25")
     assert carton_cube_payload["verdict"] == "carton_review"
     (carton_cube_entry,) = carton_cube_payload["rows"]
@@ -190,7 +190,7 @@ def test_carton_cube_board_overweight_and_unweighed(factory: Cli) -> None:
 
 
 def test_carton_cube_board_within_limits(factory: Cli) -> None:
-    factory.create("carton", code="CTN-OK", quantity=100, gross_weight_kg="20")
+    factory.carton(code="CTN-OK", quantity=100, gross_weight_kg="20")
     carton_cube_result = factory.ok("planning carton-cube", as_of="2026-03-25")
     assert carton_cube_result["verdict"] == "cartons_within_limits"
     (carton_cube_entry,) = carton_cube_result["rows"]

@@ -48,7 +48,7 @@ def test_verify_capa_requires_done_status(factory: Cli) -> None:
 
 
 def test_line_balance_no_operations_and_unmanned(factory: Cli) -> None:
-    factory.create("style", code="ST-200")
+    factory.style(code="ST-200")
     factory.refused("style line-balance", key="ST-200", operators=5, error="no_operations")
     balance = factory.ok("style line-balance", key="ST-100", operators=1)
     rows = {row["operation"]: row for row in balance["rows"]}
@@ -62,7 +62,7 @@ def test_line_balance_no_operations_and_unmanned(factory: Cli) -> None:
 def test_shipment_documents_tracking_lc_and_final_gaps(factory: Cli) -> None:
     pack(factory)
     accept_final(factory)
-    factory.create("shipment", code="SHP-1")
+    factory.shipment(code="SHP-1")
     factory.ok("shipment link-cartons", key="SHP-1", carton_codes="CTN-1")
     make_invoice(factory)
     lc_milestone(factory)
@@ -92,12 +92,12 @@ def test_buyer_concentration_no_open_orders(factory: Cli) -> None:
 def test_unpriced_remnant_and_committed_fabric(factory: Cli) -> None:
     fabric_roll(factory, "R-X1", supplier="Beta Mills", fabric_code="FAB-X", length_m="100")
     inspect_roll_ok(factory, code="R-X1", metres="100")
-    factory.create("reservation", code="RES-X", roll_id="R-X1", metres="100")
+    factory.reservation(code="RES-X", roll_id="R-X1", metres="100")
     committed = factory.refused("purchase-order committed-value", key="PO-1")
     assert committed["verdict"] == "unpriced_present"
     assert committed["unpriced_metres"] == "100.00"
     assert committed["committed_value_cents"] == 0
-    factory.create("remnant", code="REM-X", roll_id="R-X1", metres="50")
+    factory.remnant(code="REM-X", roll_id="R-X1", metres="50")
     inventory = factory.refused("fabric inventory-value")
     assert inventory["unpriced_metres"] == "150.00"
     assert inventory["unpriced_fabric_codes"] == ["FAB-X"]
@@ -122,7 +122,7 @@ def test_shade_risk_continuity_and_ageing(factory: Cli) -> None:
     assert ok["rows"][0]["free_m"] == "1500.00"
     assert ok["rows"][0]["age_days"] == 69
     assert ok["rows"][0]["flags"] == []
-    factory.create("reservation", code="RES-1", metres="1236")
+    factory.reservation(code="RES-1", metres="1236")
     risk = factory.refused("fabric shade-risk", as_of="2026-03-20")
     assert risk["verdict"] == "risk_present"
     assert risk["risk_lots"] == 1
@@ -220,7 +220,7 @@ def test_bundle_load_refusals(tmp_path: Path) -> None:
 def test_close_partial_shipment_and_bad_inputs(factory: Cli) -> None:
     pack(factory, quantity=500)
     accept_final(factory)
-    factory.create("shipment", code="SHP-1", quantity=500, tracking_ref="MSKU-9")
+    factory.shipment(code="SHP-1", quantity=500, tracking_ref="MSKU-9")
     factory.ok("purchase-order transition", key="PO-1", to="in_production")
     factory.ok("purchase-order transition", key="PO-1", to="shipped")
     short = factory.refused("purchase-order close", key="PO-1", allow_uninvoiced=True)

@@ -315,6 +315,87 @@ class Cli:
     def penalty_accrual(self, code: str | None = None, **fields: object) -> dict:
         return self.create("penalty-accrual", code, **fields)
 
+    def carton(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("carton", code, **fields)
+
+    def utility_meter(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("utility-meter", code, **fields)
+
+    def bundle(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("bundle", code, **fields)
+
+    def inspection(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("inspection", code, **fields)
+
+    def meter_reading(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("meter-reading", code, **fields)
+
+    def wash_recipe(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("wash-recipe", code, **fields)
+
+    def wash_batch(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("wash-batch", code, **fields)
+
+    def machine(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("machine", code, **fields)
+
+    def label_batch(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("label-batch", code, **fields)
+
+    def shipment(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("shipment", code, **fields)
+
+    def shipment_booking(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("shipment-booking", code, **fields)
+
+    def reservation(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("reservation", code, **fields)
+
+    def cost_actual(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("cost-actual", code, **fields)
+
+    def buyer(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("buyer", code, **fields)
+
+    def barcode_assignment(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("barcode-assignment", code, **fields)
+
+    def remnant(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("remnant", code, **fields)
+
+    def incentive_scheme(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("incentive-scheme", code, **fields)
+
+    def debit_note(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("debit-note", code, **fields)
+
+    def sample(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("sample", code, **fields)
+
+    def tna_task(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("tna-task", code, **fields)
+
+    def style(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("style", code, **fields)
+
+    def po_line(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("po-line", code, **fields)
+
+    def lc_milestone(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("lc-milestone", code, **fields)
+
+    def incentive_payout(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("incentive-payout", code, **fields)
+
+    def sewing_line(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("sewing-line", code, **fields)
+
+    def grade_rule(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("grade-rule", code, **fields)
+
+    def fabric_test(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("fabric-test", code, **fields)
+
     def refused_create(
         self,
         entity_name: str,

@@ -6,7 +6,7 @@ from tests.conftest import Cli, accept_final, inspect_roll_ok, make_bundle, trim
 
 
 def _closed_inspection(factory: Cli, code: str, inspector: str, defects: int = 0) -> None:
-    factory.create("inspection", code=code, kind="final", lot_size=1000, aql="2.5")
+    factory.inspection(code=code, kind="final", lot_size=1000, aql="2.5")
     factory.ok(
         "inspection result",
         key=code,
@@ -124,7 +124,7 @@ def test_bundle_ageing_and_sample_ageing_empty(factory: Cli) -> None:
 
 
 def test_sample_ageing_overdue_sent_sample(factory: Cli) -> None:
-    factory.create("sample", code="SMP-1", sent_date="2026-03-01", due_date="2026-03-15")
+    factory.sample(code="SMP-1", sent_date="2026-03-01", due_date="2026-03-15")
     sample_ageing_payload = factory.negative("planning sample-ageing", as_of="2026-03-25")
     assert sample_ageing_payload["verdict"] == "samples_overdue"
     assert sample_ageing_payload["overdue"] == 1

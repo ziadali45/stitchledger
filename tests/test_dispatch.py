@@ -239,7 +239,7 @@ def test_no_active_lines_refused(factory: Cli) -> None:
 
 
 def test_second_line_pools_capacity(factory: Cli) -> None:
-    factory.create("sewing-line", code="L-2", name="Line 2", operators=25, shift_minutes=480)
+    factory.sewing_line(code="L-2", name="Line 2", operators=25, shift_minutes=480)
     second_line_payload = board(factory, "2026-03-31")
     assert second_line_payload["active_lines"] == 2
     assert second_line_payload["daily_capacity_minutes"] == "19200.00"

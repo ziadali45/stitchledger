@@ -6,7 +6,7 @@ from tests.conftest import Cli
 
 
 def milestone(factory: Cli, code: str, pct_bp: int, due: str, po: str = "PO-1") -> None:
-    factory.create("lc-milestone", code=code, po_id=po, name=code, pct_bp=pct_bp, due_date=due)
+    factory.lc_milestone(code=code, po_id=po, name=code, pct_bp=pct_bp, due_date=due)
 
 
 def certificate(factory: Cli, code: str, kind: str, expiry: str) -> None:

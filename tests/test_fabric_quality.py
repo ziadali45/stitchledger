@@ -196,7 +196,7 @@ def test_release_check_needs_latest_closed_audit_accepted(factory: Cli) -> None:
 
 
 def test_inline_inspection_does_not_release_shipment(factory: Cli) -> None:
-    factory.create("inspection", code="INS-IN", kind="inline", lot_size="1000")
+    factory.inspection(code="INS-IN", kind="inline", lot_size="1000")
     close(factory, "INS-IN", 0)
     inline_inspection_payload = factory.negative("purchase-order release-check", key="PO-1")
     assert inline_inspection_payload["accepted_audits"] == 0
@@ -230,7 +230,7 @@ def test_defect_pareto_shares_and_cumulative(factory: Cli) -> None:
 
 def test_rework_order_lifecycle(factory: Cli) -> None:
     cut_plan(factory)
-    bundle = factory.create("bundle", code="BND-1", quantity="50")
+    bundle = factory.bundle(code="BND-1", quantity="50")
     rework = factory.rework_order(
         "RW-1",
         bundle_id=str(bundle["id"]),

@@ -21,7 +21,7 @@ def test_cut_plan_lifecycle_and_bundle_short(factory: Cli) -> None:
     assert started["status"] == "cutting"
     assert started["fabric_demand_m"] == "520.00"
     assert started["committed_m"] == "520"
-    factory.create("bundle", code="BND-1", quantity=40)
+    factory.bundle(code="BND-1", quantity=40)
     factory.ok("bundle transition", key="BND-1", to="short")
     shortages = factory.ok("report run", name="bundle-shortages", as_of="2026-04-10")
     assert shortages["rows"][0]["colour"] == "navy"
@@ -38,7 +38,7 @@ def test_shipment_and_carton_transition_guards(factory: Cli) -> None:
     assert blocked["error"] == "aql_reject"
     pack(factory, 10)
     accept_final(factory)
-    factory.create("shipment", code="SHP-1", method="air", quantity=10)
+    factory.shipment(code="SHP-1", method="air", quantity=10)
     skip = factory.refused("shipment transition", key="SHP-1", to="delivered")
     assert skip["error"] == "bad_transition"
     for target in ("loaded", "in_transit", "delivered"):
@@ -143,7 +143,7 @@ def test_export_overwrites_atomically(factory: Cli, tmp_path: Path) -> None:
 
 def test_reservation_expiry_transition(factory: Cli) -> None:
     inspect_roll_ok(factory)
-    factory.create("reservation", code="RSV-1", metres="100")
+    factory.reservation(code="RSV-1", metres="100")
     expired = factory.ok("reservation transition", key="RSV-1", to="expired")
     assert expired["status"] == "expired"
     factory.refused("reservation issue", key="RSV-1", error="bad_transition")
@@ -153,7 +153,7 @@ def test_reservation_expiry_transition(factory: Cli) -> None:
     assert position["status"] == "inspected"
     assert position["held_m"] == "0"
     assert position["free_m"] == "1500"
-    again = factory.create("reservation", code="RSV-2", metres="1500")
+    again = factory.reservation(code="RSV-2", metres="1500")
     assert again["status"] == "held"
     assert factory.ok("fabric-roll position", key="R-1")["status"] == "reserved"
 

@@ -6,13 +6,8 @@ from tests.conftest import Cli, fabric_roll, inspect_roll_ok
 
 
 def lab_test(factory: Cli, code: str, roll_code: str, result: str) -> None:
-    factory.create(
-        "fabric-test",
-        code,
-        roll_id=roll_code,
-        kind="shrinkage",
-        result_value=result,
-        limit_value="4",
+    factory.fabric_test(
+        code, roll_id=roll_code, kind="shrinkage", result_value=result, limit_value="4"
     )
     factory.ok("fabric-test verdict", key=code)
 

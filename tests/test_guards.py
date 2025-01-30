@@ -54,7 +54,7 @@ def test_guarded_surface_is_not_offered(
 
 
 def test_domain_paths_still_set_guarded_values(factory: Cli) -> None:
-    factory.create("inspection", code="INS-1")
+    factory.inspection(code="INS-1")
     closed = factory.ok(
         "inspection result",
         key="INS-1",

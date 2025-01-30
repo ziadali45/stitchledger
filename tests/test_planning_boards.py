@@ -6,7 +6,7 @@ from tests.conftest import Cli, certificate, produce
 
 
 def test_tna_slack_board_open_tasks_by_order(factory: Cli) -> None:
-    factory.create("tna-task", name="Fabric in house", owner="amina", planned_date="2026-03-01")
+    factory.tna_task(name="Fabric in house", owner="amina", planned_date="2026-03-01")
     slack_board = factory.negative("planning tna-slack", as_of="2026-03-25")
     assert slack_board["verdict"] == "tna_at_risk"
     assert slack_board["orders"] >= 1
@@ -65,11 +65,11 @@ def test_certification_gap_board_cliff_skill(factory: Cli) -> None:
 
 
 def test_wash_batch_board_done_and_failed(factory: Cli) -> None:
-    factory.create("wash-recipe", code="WR-1")
-    factory.create("wash-batch", code="WB-1", quantity=500)
+    factory.wash_recipe(code="WR-1")
+    factory.wash_batch(code="WB-1", quantity=500)
     factory.ok("wash-batch transition", key="WB-1", to="running")
     factory.ok("wash-batch complete", key="WB-1", shrinkage_bp=320, completed_date="2026-03-10")
-    factory.create("wash-batch", code="WB-2", quantity=300, garment_weight_kg="75")
+    factory.wash_batch(code="WB-2", quantity=300, garment_weight_kg="75")
     factory.ok("wash-batch transition", key="WB-2", to="running")
     factory.ok("wash-batch fail", key="WB-2", reason="machine fault")
     wash_board = factory.negative("planning wash-batches", as_of="2027-01-15", days=365)
@@ -85,8 +85,8 @@ def test_wash_batch_board_done_and_failed(factory: Cli) -> None:
 
 
 def test_label_batch_board_void_share(factory: Cli) -> None:
-    factory.create("label-batch", code="LB-1", label_count=100)
-    factory.create("label-batch", code="LB-2", kind="piece", prefix="PCE")
+    factory.label_batch(code="LB-1", label_count=100)
+    factory.label_batch(code="LB-2", kind="piece", prefix="PCE")
     factory.ok("label-batch void", key="LB-2", reason="printer jam")
     label_board = factory.negative("planning label-batches", as_of="2026-03-25")
     assert label_board["verdict"] == "label_voids_present"
@@ -100,7 +100,7 @@ def test_label_batch_board_void_share(factory: Cli) -> None:
 
 
 def test_incentive_payout_board_zero_share(factory: Cli) -> None:
-    factory.create("incentive-scheme", code="INC-STD")
+    factory.incentive_scheme(code="INC-STD")
     factory.line_operator(name="Operator OP-1", skill_grade="A", efficiency_bp=9000)
     factory.line_operator(
         operator_code="OP-2", name="Operator OP-2", skill_grade="A", efficiency_bp=7000
@@ -119,7 +119,7 @@ def test_incentive_payout_board_zero_share(factory: Cli) -> None:
 
 
 def test_fit_comment_board_critical_open(factory: Cli) -> None:
-    factory.create("sample", code="SMP-FIT")
+    factory.sample(code="SMP-FIT")
     factory.fit_comment(
         code="FC-1", area="sleeve", comment="sleeve pitch twisted", severity="critical"
     )

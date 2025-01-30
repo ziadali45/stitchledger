@@ -31,7 +31,7 @@ def test_seeded_service_reports(factory: Cli) -> None:
     factory.order_amendment(code="AMD-1", new_quantity=1100)
     rows = report(factory, "amendments-by-kind")["rows"]
     assert rows == [{"kind": "quantity", "status": "proposed", "amendments": 1}]
-    factory.create("machine", code="M-1")
+    factory.machine(code="M-1")
     rows = report(factory, "machines-by-kind")["rows"]
     assert rows == [{"kind": "sewing", "line": "L-1", "machines": 1}]
     factory.maintenance_job(code="JOB-1", kind="breakdown", scheduled_date="2026-03-01")
@@ -46,9 +46,9 @@ def test_seeded_service_reports(factory: Cli) -> None:
     assert rows[0]["kind"] == "breakdown"
     assert rows[0]["downtime_minutes"] == 90
     assert rows[0]["cost_cents"] == 2500
-    factory.create("utility-meter", code="ELEC-1")
-    factory.create("meter-reading", code="RD-1", value="10000")
-    factory.create("meter-reading", code="RD-2", reading_date="2026-03-31", value="15000")
+    factory.utility_meter(code="ELEC-1")
+    factory.meter_reading(code="RD-1", value="10000")
+    factory.meter_reading(code="RD-2", reading_date="2026-03-31", value="15000")
     rows = report(factory, "energy-by-month")["rows"]
     march = next(row for row in rows if row["month"] == "2026-03")
     assert march["consumption"] == 5000.0
