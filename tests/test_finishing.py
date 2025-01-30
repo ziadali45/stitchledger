@@ -46,9 +46,9 @@ def test_carton_ratio_plan(factory: Cli) -> None:
 
 def ship_with_cartons(factory: Cli) -> None:
     pack(factory, 600)
-    factory.create("carton", code="CTN-2", size_mix="M", quantity=400)
+    factory.carton(code="CTN-2", size_mix="M", quantity=400)
     accept_final(factory)
-    factory.create("shipment", code="SHP-1")
+    factory.shipment(code="SHP-1")
 
 
 def test_link_cartons_packing_list(factory: Cli) -> None:
@@ -73,7 +73,7 @@ def test_link_cartons_packing_list(factory: Cli) -> None:
 def test_link_cartons_refusals_are_atomic(factory: Cli) -> None:
     ship_with_cartons(factory)
     factory.purchase_order(code="PO-2", quantity=10, ship_date="2026-05-01")
-    factory.create("carton", code="CTN-9", po_id="PO-2", size_mix="M", quantity=10)
+    factory.carton(code="CTN-9", po_id="PO-2", size_mix="M", quantity=10)
     link_cartons_refused = factory.refused(
         "shipment link-cartons", key="SHP-1", carton_codes="CTN-1,CTN-9"
     )
@@ -91,9 +91,9 @@ def test_link_cartons_refusals_are_atomic(factory: Cli) -> None:
 
 def test_link_cartons_cannot_exceed_shipment(factory: Cli) -> None:
     pack(factory, 600)
-    factory.create("carton", code="CTN-2", size_mix="M", quantity=500)
+    factory.carton(code="CTN-2", size_mix="M", quantity=500)
     accept_final(factory)
-    factory.create("shipment", code="SHP-1")
+    factory.shipment(code="SHP-1")
     link_cartons_refused = factory.refused(
         "shipment link-cartons", key="SHP-1", carton_codes="CTN-1,CTN-2"
     )

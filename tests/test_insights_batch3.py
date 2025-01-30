@@ -47,7 +47,7 @@ def seed(factory: Cli) -> None:
     make_invoice(factory)
     certificate(factory, "CERT-1", "social_audit", "2026-08-01", issued="2025-08-01")
     certificate(factory, "CERT-2", "quality_system", "2026-04-15", issued="2025-04-15")
-    factory.create("tna-task", name="Fabric in house", owner="amina", planned_date="2026-03-01")
+    factory.tna_task(name="Fabric in house", owner="amina", planned_date="2026-03-01")
 
 
 def test_every_batch3_report_runs(factory: Cli) -> None:

@@ -45,7 +45,7 @@ def test_penalty_and_quote_reports(factory: Cli) -> None:
 
 
 def test_label_operator_absence_reports(factory: Cli) -> None:
-    factory.create("label-batch", code="LB-1", label_count=100)
+    factory.label_batch(code="LB-1", label_count=100)
     rows = report(factory, "labels-by-prefix")["rows"]
     assert rows == [
         {"prefix": "CTN", "batches": 1, "labels": 100, "first_serial": 1, "last_serial": 100}
@@ -79,6 +79,6 @@ def test_sample_and_booking_reports(factory: Cli) -> None:
     )
     rows = report(factory, "sample-decision-times")["rows"]
     assert rows == [{"kind": "proto", "decided": 1, "avg_days": 7.0, "slowest_days": 7}]
-    factory.create("shipment-booking", code="BK-1")
+    factory.shipment_booking(code="BK-1")
     rows = report(factory, "bookings-by-method")["rows"]
     assert rows == [{"method": "sea", "bookings": 1, "transit_days": 26}]

@@ -69,7 +69,7 @@ def test_backup_restore_round_trip(factory: Cli, tmp_path: Path) -> None:
     created = factory.ok("backup create", path=str(backup))
     assert created["bytes"] > 0
     assert stat.S_IMODE(os.stat(backup).st_mode) == 0o600
-    factory.create("buyer", code="B-99", name="Later")
+    factory.buyer(code="B-99", name="Later")
     assert factory.ok("buyer list", actor="amina")["total"] == 2
     restored = factory.ok("backup restore", path=str(backup))
     assert restored["schema_version"] == 13

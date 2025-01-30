@@ -16,7 +16,7 @@ def tna_task(
     status: str = "pending",
     done_date: str | None = None,
 ) -> None:
-    created = factory.create("tna-task", name=name, owner=owner, planned_date=planned)
+    created = factory.tna_task(name=name, owner=owner, planned_date=planned)
     key = str(created["id"])
     if done_date is not None:
         factory.ok("tna-task update", key=key, done_date=done_date)
@@ -25,9 +25,7 @@ def tna_task(
 
 
 def booking(factory: Cli, code: str, po: str, cutoff: str, etd: str, eta: str) -> None:
-    factory.create(
-        "shipment-booking", code, po_id=po, carrier="Maersk", etd=etd, eta=eta, cutoff_date=cutoff
-    )
+    factory.shipment_booking(code, po_id=po, carrier="Maersk", etd=etd, eta=eta, cutoff_date=cutoff)
 
 
 def test_tna_slippage_by_owner(factory: Cli) -> None:
@@ -130,10 +128,10 @@ def test_booking_cutoff_states(factory: Cli) -> None:
     factory.purchase_order(code="PO-2", quantity=500, ship_date="2026-04-10")
     booking(factory, "BK-LATE", "PO-2", "2026-04-05", "2026-04-12", "2026-05-01")
     factory.purchase_order(code="PO-3", quantity=800, ship_date="2026-04-20")
-    factory.create("carton", code="CTN-3", po_id="PO-3", quantity=400)
+    factory.carton(code="CTN-3", po_id="PO-3", quantity=400)
     booking(factory, "BK-SOON", "PO-3", "2026-04-02", "2026-04-05", "2026-04-30")
     factory.purchase_order(code="PO-4", quantity=600, ship_date="2026-05-01")
-    factory.create("carton", code="CTN-4", po_id="PO-4", quantity=600)
+    factory.carton(code="CTN-4", po_id="PO-4", quantity=600)
     booking(factory, "BK-OK", "PO-4", "2026-04-25", "2026-04-28", "2026-05-20")
     booking_cutoff_payload = factory.negative("schedule booking-cutoffs", as_of="2026-03-31")
     assert booking_cutoff_payload["verdict"] == "cutoff_missed_present"

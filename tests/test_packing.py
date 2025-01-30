@@ -110,7 +110,7 @@ def test_mixed_carton_plan_unknown_ratio_size_refused(factory: Cli) -> None:
 
 
 def test_mixed_carton_plan_second_colour(factory: Cli) -> None:
-    factory.create("po-line", colour="black", quantity=48)
+    factory.po_line(colour="black", quantity=48)
     mixed_carton_payload = factory.ok(
         "purchase-order mixed-carton-plan", key="PO-1", pieces_per_carton=24
     )
@@ -125,7 +125,7 @@ def test_mixed_carton_plan_second_colour(factory: Cli) -> None:
 
 def make_cartons(factory: Cli, count: int, *, quantity: int = 24, gross: str = "10") -> None:
     for index in range(count):
-        factory.create("carton", f"CTN-{index + 1}", quantity=quantity, gross_weight_kg=gross)
+        factory.carton(f"CTN-{index + 1}", quantity=quantity, gross_weight_kg=gross)
 
 
 def test_carton_weight_plan_ok(factory: Cli) -> None:
@@ -160,7 +160,7 @@ def test_carton_weight_plan_overweight(factory: Cli) -> None:
 
 def test_carton_weight_plan_variance_and_undeclared(factory: Cli) -> None:
     make_cartons(factory, 1, gross="20")
-    factory.create("carton", code="CTN-9", size_mix="M", quantity=24)
+    factory.carton(code="CTN-9", size_mix="M", quantity=24)
     carton_weight_payload = factory.negative(
         "purchase-order carton-weight-plan", key="PO-1", garment_weight_kg="0.4"
     )
@@ -212,7 +212,7 @@ def test_container_load_weight_bound(factory: Cli) -> None:
 
 
 def test_container_load_unweighed_negative(factory: Cli) -> None:
-    factory.create("carton", code="CTN-1", size_mix="M", quantity=24)
+    factory.carton(code="CTN-1", size_mix="M", quantity=24)
     container_load_payload = factory.negative(
         "purchase-order container-load-plan", key="PO-1", carton_cbm="0.06"
     )
@@ -239,7 +239,7 @@ def test_mixed_carton_plan_bad_capacity(factory: Cli, pieces_per_carton: int) ->
 
 def test_packing_reports(factory: Cli) -> None:
     make_cartons(factory, 10)
-    factory.create("carton", code="CTN-99", size_mix="M", quantity=24)
+    factory.carton(code="CTN-99", size_mix="M", quantity=24)
     progress = factory.ok("report run", name="packing-progress-by-order", as_of="2026-04-01")
     (packing_reports_row,) = progress["rows"]
     assert packing_reports_row["po"] == "PO-1"

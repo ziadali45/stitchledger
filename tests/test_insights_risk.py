@@ -90,7 +90,7 @@ def test_production_defect_days_report(factory: Cli) -> None:
 
 
 def test_cartons_unweighed_and_invoices_overdue(factory: Cli) -> None:
-    factory.create("carton", code="CTN-NOWEIGHT", quantity=50, gross_weight_kg="0")
+    factory.carton(code="CTN-NOWEIGHT", quantity=50, gross_weight_kg="0")
     factory.invoice(
         code="INV-OLD", amount_cents="1000.00", issued_date="2026-02-01", due_date="2026-03-01"
     )

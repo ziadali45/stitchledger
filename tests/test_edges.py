@@ -29,7 +29,7 @@ def test_po_and_style_transition_paths(factory: Cli) -> None:
 
 
 def test_update_reference_and_money_fields(factory: Cli) -> None:
-    factory.create("buyer", code="B-02", name="Second Buyer")
+    factory.buyer(code="B-02", name="Second Buyer")
     updated = factory.ok(
         "purchase-order update", key="PO-1", buyer_id="B-02", unit_price_cents="7.00"
     )
@@ -127,7 +127,7 @@ def test_backup_overwrite_and_restore_keeps_audit(factory: Cli, tmp_path: Path) 
     backup = tmp_path / "factory-backup.db"
     first = factory.ok("backup create", path=str(backup))
     assert first["bytes"] > 0
-    factory.create("buyer", code="B-77", name="After Backup")
+    factory.buyer(code="B-77", name="After Backup")
     second = factory.ok("backup create", path=str(backup))
     assert second["bytes"] >= first["bytes"]
     factory.ok("backup restore", path=str(backup))

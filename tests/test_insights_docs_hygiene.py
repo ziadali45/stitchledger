@@ -17,15 +17,15 @@ ROOT = Path(__file__).resolve().parent.parent
 
 def seed_rich(factory: Cli) -> Cli:
     inspect_roll_ok(factory)
-    factory.create("reservation", code="RSV-1", metres="1236")
+    factory.reservation(code="RSV-1", metres="1236")
     trim_stock(factory, 500)
     factory.ok("trim-stock transition", key="TRM-1", to="low")
     cut_plan(factory)
-    bundle = factory.create("bundle", code="BND-1", quantity=50)
+    bundle = factory.bundle(code="BND-1", quantity=50)
     factory.ok("bundle move", key="BND-1", to_stage="sewing")
     factory.line_operator(operator_code="OP-01", name="Mona", skill_grade="A", efficiency_bp=9200)
     factory.production_entry(produced=500, defects=10, operators_present=25)
-    inspection = factory.create("inspection", code="INS-1")
+    inspection = factory.inspection(code="INS-1")
     factory.defect_record(
         inspection_id=str(inspection["id"]),
         defect_code="open-seam",
@@ -47,7 +47,7 @@ def seed_rich(factory: Cli) -> Cli:
         quantity=5,
         opened_date="2026-03-10",
     )
-    factory.create("carton", code="CTN-1", quantity=500, gross_weight_kg="210")
+    factory.carton(code="CTN-1", quantity=500, gross_weight_kg="210")
     factory.invoice(code="INV-1", amount_cents="3125.00")
     factory.certificate(
         "CERT-1",
