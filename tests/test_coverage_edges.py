@@ -157,18 +157,15 @@ def test_records_coerce_and_reference_edges(factory: Cli) -> None:
         assert coerce_field(session, Field.cents("amount_cents"), 625000) == 625000
         assert coerce_field(session, Field.cents("amount_cents"), "6.25") == 625
         assert coerce_field(session, Field("contact_email", "email", required=False), "") == ""
-        with pytest.raises(StitchError) as caught:
-            coerce_field(session, Field.text("name"), "")
-        assert caught.value.code == "blank_field"
-        with pytest.raises(StitchError) as caught:
-            coerce_field(session, Field("mystery", "hologram"), "x")
-        assert caught.value.code == "bad_field_kind"
+        error = refused_call(coerce_field, session, Field.text("name"), "")
+        assert error.code == "blank_field"
+        error = refused_call(coerce_field, session, Field("mystery", "hologram"), "x")
+        assert error.code == "bad_field_kind"
         buyer_id = resolve_ref(session, "buyers", "B-01", "buyer_id")
         assert resolve_ref(session, "buyers", buyer_id, "buyer_id") == buyer_id
         assert resolve_ref(session, "buyers", str(buyer_id), "buyer_id") == buyer_id
-        with pytest.raises(StitchError) as caught:
-            resolve_ref(session, "buyers", "GHOST", "buyer_id")
-        assert caught.value.code == "missing_reference"
+        error = refused_call(resolve_ref, session, "buyers", "GHOST", "buyer_id")
+        assert error.code == "missing_reference"
         error = refused_call(resolve_ref, session, "po_lines", "not-a-number", "po_line_id")
         assert error.code == "bad_reference"
         assert str(decimal_of({"metres": "12.50"}, "metres")) == "12.50"
@@ -183,15 +180,16 @@ def test_records_update_and_transition_guards(factory: Cli) -> None:
 
     session = Session.connect(factory.db_path)
     try:
-        with pytest.raises(StitchError) as caught:
-            update_record(session, entity("buyer"), "B-01", {}, actor="amina")
-        assert caught.value.code == "empty_update"
-        with pytest.raises(StitchError) as caught:
-            update_record(session, entity("invoice"), "INV-1", {"paid_cents": 1}, actor="amina")
-        assert caught.value.code == "guarded_field"
-        with pytest.raises(StitchError) as caught:
-            update_record(session, entity("buyer"), "B-01", {"code": "B-99"}, actor="amina")
-        assert caught.value.code == "immutable_field"
+        error = refused_call(update_record, session, entity("buyer"), "B-01", {}, actor="amina")
+        assert error.code == "empty_update"
+        error = refused_call(
+            update_record, session, entity("invoice"), "INV-1", {"paid_cents": 1}, actor="amina"
+        )
+        assert error.code == "guarded_field"
+        error = refused_call(
+            update_record, session, entity("buyer"), "B-01", {"code": "B-99"}, actor="amina"
+        )
+        assert error.code == "immutable_field"
         error = refused_call(
             transition_record, session, entity("shipment-carton"), 1, "shipped", actor="amina"
         )

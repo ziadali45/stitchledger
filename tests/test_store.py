@@ -10,7 +10,6 @@ from pathlib import Path
 import pytest
 from tests.conftest import refused_call
 
-from stitchledger.errors import StitchError
 from stitchledger.migrations import (
     LATEST_VERSION,
     MIGRATIONS,
@@ -144,16 +143,16 @@ def test_update_expect_guard_and_identifiers(tmp_path: Path) -> None:
             action="buyer.transition",
             expect={"status": "active"},
         )
-        with pytest.raises(StitchError) as caught:
-            session.update(
-                "buyers",
-                row_id,
-                {"status": "closed"},
-                actor="a",
-                action="buyer.transition",
-                expect={"status": "active"},
-            )
-        assert caught.value.code == "stale_record"
+        error = refused_call(
+            session.update,
+            "buyers",
+            row_id,
+            {"status": "closed"},
+            actor="a",
+            action="buyer.transition",
+            expect={"status": "active"},
+        )
+        assert error.code == "stale_record"
         refused_call(session.update, "buyers", row_id, {}, actor="a", action="x")
         refused_call(check_table, "buyers; DROP TABLE buyers")
         refused_call(check_column, "name = 'x'")
