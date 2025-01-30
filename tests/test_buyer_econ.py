@@ -24,7 +24,7 @@ def issue_debit_note(factory: Cli) -> None:
     debit note amount is that sum, then 31.25 is settled (25%).
     """
     factory.ok("penalty accrue", as_of="2026-04-15")
-    factory.create("debit-note", code="DN-1")
+    factory.debit_note(code="DN-1")
     factory.ok("debit-note transition", key="DN-1", to="accepted")
     factory.ok("debit-note settle", key="DN-1", amount="31.25")
 
@@ -95,7 +95,7 @@ def test_risk_board_findings_points_capped(factory: Cli) -> None:
 
 
 def test_risk_board_concentration_splits_across_buyers(factory: Cli) -> None:
-    factory.create("buyer", code="B-02", name="Southwind", country="FR")
+    factory.buyer(code="B-02", name="Southwind", country="FR")
     factory.purchase_order(code="PO-2", buyer_id="B-02", quantity=500)
     risk_board_payload = factory.ok("finance buyer-risk-board", as_of="2026-03-30")
     # Open book 625000 + 312500 = 937500; shares 2/3 and 1/3 of the

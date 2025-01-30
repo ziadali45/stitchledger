@@ -31,14 +31,14 @@ def test_order_to_shipment_to_payment(factory: Cli, tmp_path: Path) -> None:
         actor=None,
     )
     assert required["gross_metres"] == "1236.00"
-    factory.create("reservation", code="RSV-1", metres="1236")
+    factory.reservation(code="RSV-1", metres="1236")
     issued = factory.ok("reservation issue", key="RSV-1")
     assert issued["position"]["free_m"] == "264"
 
     # Cutting: one plan, bundles per size, moved through the stages.
     cut_plan(factory)
     for order_to_code, size, qty in (("BND-S", "S", 250), ("BND-M", "M", 500), ("BND-L", "L", 250)):
-        factory.create("bundle", code=order_to_code, size=size, quantity=qty)
+        factory.bundle(code=order_to_code, size=size, quantity=qty)
     for stage in ("sewing", "finishing", "packing"):
         for order_to_code in ("BND-S", "BND-M", "BND-L"):
             factory.ok("bundle move", key=order_to_code, to_stage=stage)
@@ -53,7 +53,7 @@ def test_order_to_shipment_to_payment(factory: Cli, tmp_path: Path) -> None:
     assert efficiency["efficiency_pct"] == "104.17"
 
     # Quality: final audit accepts, shipment guard opens.
-    factory.create("inspection", code="INS-F")
+    factory.inspection(code="INS-F")
     verdict = factory.ok(
         "inspection result",
         key="INS-F",
@@ -66,8 +66,8 @@ def test_order_to_shipment_to_payment(factory: Cli, tmp_path: Path) -> None:
 
     # Packing in ratio cartons, then the guarded shipment.
     for index in range(1, 5):
-        factory.create("carton", code=f"CTN-{index}", quantity=250, gross_weight_kg="105")
-    shipment = factory.create("shipment", code="SHP-1", tracking_ref="MSKU-123")
+        factory.carton(code=f"CTN-{index}", quantity=250, gross_weight_kg="105")
+    shipment = factory.shipment(code="SHP-1", tracking_ref="MSKU-123")
     assert shipment["status"] == "booked"
     factory.ok("shipment transition", key="SHP-1", to="loaded")
     factory.ok("shipment transition", key="SHP-1", to="in_transit")
@@ -115,7 +115,7 @@ def test_dogfood_refusals(factory: Cli) -> None:
     dogfood_refusals_refused = factory.refused_create("reservation", code="RSV-X", metres="1501")
     assert dogfood_refusals_refused["error"] == "insufficient_fabric"
     # Shipment before any accepted final audit.
-    factory.create("carton", code="CTN-1", size_mix="M", quantity=10, gross_weight_kg="5")
+    factory.carton(code="CTN-1", size_mix="M", quantity=10, gross_weight_kg="5")
     blocked = factory.refused_create("shipment", code="SHP-X", quantity=10)
     assert blocked["error"] == "aql_reject"
     # Unknown actor and suspended actor cannot read.
@@ -177,7 +177,7 @@ def test_trim_stock_and_carton_lifecycle(factory: Cli) -> None:
     assert restocked["status"] == "available"
     assert restocked["quantity"] == 2000
 
-    carton = factory.create("carton", code="CTN-1", quantity=24, gross_weight_kg="12.5")
+    carton = factory.carton(code="CTN-1", quantity=24, gross_weight_kg="12.5")
     assert carton["status"] == "packed"
     factory.ok("carton transition", key="CTN-1", to="labelled")
     # Shipped is reached only by linking the carton to a shipment.

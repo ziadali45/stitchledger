@@ -28,9 +28,7 @@ def test_verdict_rules(kind: str, result: str, limit: str, expected: str) -> Non
 
 
 def make_test(factory: Cli, code: str, kind: str, result: str, limit: str) -> dict:
-    return factory.create(
-        "fabric-test", code=code, kind=kind, result_value=result, limit_value=limit
-    )
+    return factory.fabric_test(code=code, kind=kind, result_value=result, limit_value=limit)
 
 
 def test_fabric_test_close_derives_verdict(factory: Cli) -> None:

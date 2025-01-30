@@ -9,7 +9,7 @@ from tests.conftest import Cli, accept_final, pack, produce
 
 def test_round3_order_flow(factory: Cli) -> None:
     # Buyer approval chain: fit then PP, gate opens for cutting.
-    factory.create("sample", code="SMP-FIT")
+    factory.sample(code="SMP-FIT")
     factory.ok(
         "sample decide",
         key="SMP-FIT",
@@ -17,9 +17,7 @@ def test_round3_order_flow(factory: Cli) -> None:
         decided_by="Buyer QA",
         decision_date="2026-01-19",
     )
-    factory.create(
-        "sample", code="SMP-PP", kind="pp", sent_date="2026-01-26", due_date="2026-02-05"
-    )
+    factory.sample(code="SMP-PP", kind="pp", sent_date="2026-01-26", due_date="2026-02-05")
     factory.ok(
         "sample decide",
         key="SMP-PP",
@@ -37,16 +35,16 @@ def test_round3_order_flow(factory: Cli) -> None:
     assert applied["value_delta_cents"] == 62500
 
     # Labels and barcodes for the amended quantity.
-    factory.create("barcode-assignment", code="BC-1")
+    factory.barcode_assignment(code="BC-1")
     valid = factory.ok("barcode validate", upc="036000291452")
     assert valid["verdict"] == "valid"
-    factory.create("label-batch", code="LB-1", kind="piece", prefix="PCE", label_count=1100)
+    factory.label_batch(code="LB-1", kind="piece", prefix="PCE", label_count=1100)
     plan = factory.negative("label", "plan", "--key", "PO-1", "--pieces-per-carton", "50")
     assert plan["short_kinds"] == ["carton", "hangtag", "poly_bag"]
 
     # Washing recipe and batch pass within tolerance.
-    factory.create("wash-recipe", code="WR-1", target_shrinkage_bp=300)
-    batch = factory.create("wash-batch", code="WB-1", quantity=1100, garment_weight_kg="275")
+    factory.wash_recipe(code="WR-1", target_shrinkage_bp=300)
+    batch = factory.wash_batch(code="WB-1", quantity=1100, garment_weight_kg="275")
     assert batch["liquor_litres"] == "2200.0"
     factory.ok("wash-batch transition", key="WB-1", to="running")
     done = factory.ok(
@@ -63,7 +61,7 @@ def test_round3_order_flow(factory: Cli) -> None:
             efficiency_bp=efficiency,
         )
     produce(factory, 1100, entry_date="2026-03-20", defects=11)
-    factory.create("incentive-scheme", code="INC-1", threshold_bp=8000)
+    factory.incentive_scheme(code="INC-1", threshold_bp=8000)
     calculated = factory.ok("incentive calculate", key="INC-1", line="L-1", period="2026-03")
     assert calculated["created_count"] == 2
     summary = factory.ok("incentive summary", period="2026-03")
@@ -86,7 +84,7 @@ def test_round3_order_flow(factory: Cli) -> None:
     # Pack, final audit, booking and load.
     pack(factory, 1100)
     accept_final(factory)
-    factory.create("shipment-booking", code="BK-1")
+    factory.shipment_booking(code="BK-1")
     board = factory.ok("schedule board", as_of="2026-03-20")
     assert board["verdict"] == "clear"
     factory.ok("shipment-booking transition", key="BK-1", to="confirmed")
@@ -94,7 +92,7 @@ def test_round3_order_flow(factory: Cli) -> None:
     assert loaded["status"] == "loaded"
 
     # Factory boards: maintenance, energy, certification, margin.
-    factory.create("machine", code="M-1")
+    factory.machine(code="M-1")
     factory.maintenance_job(code="JOB-1", kind="preventive", scheduled_date="2026-03-15")
     factory.ok(
         "maintenance-job complete",
@@ -105,9 +103,9 @@ def test_round3_order_flow(factory: Cli) -> None:
     )
     round3_order_machines = factory.ok("machine board", as_of="2026-03-20")
     assert round3_order_machines["verdict"] == "covered"
-    factory.create("utility-meter", code="ELEC-1")
-    factory.create("meter-reading", code="RD-1", value="10000")
-    factory.create("meter-reading", code="RD-2", reading_date="2026-03-31", value="12100")
+    factory.utility_meter(code="ELEC-1")
+    factory.meter_reading(code="RD-1", value="10000")
+    factory.meter_reading(code="RD-2", reading_date="2026-03-31", value="12100")
     energy = factory.ok("energy board", period="2026-03")
     assert energy["total_cost_cents"] == 25200
     factory.operator_certification(code="CERT-1")

@@ -32,7 +32,7 @@ NEW_TABLES = [
 
 
 def seed_round3(factory: Cli) -> None:
-    factory.create("shipment-booking", code="BK-1")
+    factory.shipment_booking(code="BK-1")
     factory.freight_quote(
         "Q-1",
         carrier="Oceanic",
@@ -52,19 +52,19 @@ def seed_round3(factory: Cli) -> None:
         sent_date="2026-01-12",
         due_date="2026-01-22",
     )
-    factory.create("label-batch", code="LB-1", kind="piece", prefix="PCE", label_count=100)
-    factory.create("barcode-assignment", code="BC-1")
-    factory.create("wash-recipe", code="WR-1")
-    factory.create("wash-batch", code="WB-1", quantity=100, garment_weight_kg="25")
+    factory.label_batch(code="LB-1", kind="piece", prefix="PCE", label_count=100)
+    factory.barcode_assignment(code="BC-1")
+    factory.wash_recipe(code="WR-1")
+    factory.wash_batch(code="WB-1", quantity=100, garment_weight_kg="25")
     factory.line_operator(name="Operator One", skill_grade="A", efficiency_bp=9000)
     produce(factory, 500, entry_date="2026-03-20")
-    factory.create("incentive-scheme", code="INC-1")
+    factory.incentive_scheme(code="INC-1")
     factory.ok("incentive calculate", key="INC-1", line="L-1", period="2026-03")
     factory.order_amendment(code="AMD-1", kind="ship_date", new_ship_date="2026-04-15")
-    factory.create("machine", code="M-1")
+    factory.machine(code="M-1")
     factory.maintenance_job(code="JOB-1", kind="preventive", scheduled_date="2026-03-15")
-    factory.create("utility-meter", code="ELEC-1")
-    factory.create("meter-reading", code="RD-1", value="10000")
+    factory.utility_meter(code="ELEC-1")
+    factory.meter_reading(code="RD-1", value="10000")
     factory.subcontract_order(
         "SUB-1",
         vendor="PrintCo",

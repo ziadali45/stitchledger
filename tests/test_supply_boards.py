@@ -6,7 +6,7 @@ from tests.conftest import Cli, lc_milestone
 
 
 def _machine(factory: Cli, code: str, kind: str = "sewing") -> None:
-    factory.create("machine", code=code, name=f"Machine {code}", kind=kind)
+    factory.machine(code=code, name=f"Machine {code}", kind=kind)
 
 
 def _job(factory: Cli, code: str, machine_code: str, kind: str, scheduled: str) -> None:
@@ -58,9 +58,9 @@ def test_maintenance_overdue_board_ageing(factory: Cli) -> None:
 def test_utility_cost_board_window(factory: Cli) -> None:
     empty_board = factory.negative("planning utility-cost", as_of="2026-03-25", days=30)
     assert empty_board["verdict"] == "no_meter_readings"
-    factory.create("utility-meter", code="ELEC-1")
-    factory.create("meter-reading", code="RD-1", value="10000")
-    factory.create("meter-reading", code="RD-2", reading_date="2026-03-25", value="12100")
+    factory.utility_meter(code="ELEC-1")
+    factory.meter_reading(code="RD-1", value="10000")
+    factory.meter_reading(code="RD-2", reading_date="2026-03-25", value="12100")
     utility_board = factory.ok("planning utility-cost", as_of="2026-03-25", days=30)
     assert utility_board["verdict"] == "utility_cost_recorded"
     assert utility_board["total_cost_cents"] == 25200
@@ -124,7 +124,7 @@ def test_freight_quote_board_spread_and_stale(factory: Cli) -> None:
 
 
 def test_booking_cutoff_board_ahead_and_missed(factory: Cli) -> None:
-    factory.create("shipment-booking", code="BK-1")
+    factory.shipment_booking(code="BK-1")
     cutoff_board = factory.ok("planning booking-cutoffs", as_of="2026-03-25", horizon_days=21)
     assert cutoff_board["verdict"] == "cutoffs_ahead"
     assert cutoff_board["cutoff_within_week"] == 1
@@ -134,12 +134,8 @@ def test_booking_cutoff_board_ahead_and_missed(factory: Cli) -> None:
 
 
 def test_booking_cutoff_board_missed_cutoff(factory: Cli) -> None:
-    factory.create(
-        "shipment-booking",
-        code="BK-2",
-        etd="2026-03-22",
-        eta="2026-04-10",
-        cutoff_date="2026-03-20",
+    factory.shipment_booking(
+        code="BK-2", etd="2026-03-22", eta="2026-04-10", cutoff_date="2026-03-20"
     )
     missed_board = factory.negative("planning booking-cutoffs", as_of="2026-03-25")
     assert missed_board["verdict"] == "cutoff_missed"
@@ -162,7 +158,7 @@ def test_penalty_exposure_board_outstanding(factory: Cli) -> None:
     clear_board = factory.ok("finance penalty-exposure", as_of="2026-03-25")
     assert clear_board["verdict"] == "penalty_exposure_clear"
     factory.ok("penalty accrue", as_of="2026-04-15")
-    factory.create("debit-note", code="DN-1")
+    factory.debit_note(code="DN-1")
     exposure_board = factory.negative("finance penalty-exposure", as_of="2026-04-20")
     assert exposure_board["verdict"] == "penalty_exposure_open"
     assert exposure_board["total_exposure_cents"] == 12500

@@ -6,7 +6,7 @@ from tests.conftest import Cli
 
 
 def machine(factory: Cli, code: str, installed: str = "2025-01-01") -> None:
-    factory.create("machine", code=code, name=f"Machine {code}", installed_date=installed)
+    factory.machine(code=code, name=f"Machine {code}", installed_date=installed)
 
 
 def breakdown(
