@@ -35,6 +35,7 @@ from stitchledger.domain_continuity import (
     roll_end_plan,
 )
 from stitchledger.domain_cutting import bundle_tickets, cut_shortage, lay_check, start_cutting
+from stitchledger.domain_cutting_stock import cutting_stock_plan
 from stitchledger.domain_finishing import (
     carton_ratio_plan,
     finishing_progress,
@@ -224,6 +225,12 @@ def ops_commands() -> list[Command]:
         ),
         *fabric_rows(
             ("fabric roll-end-plan", roll_end_plan, ("shortfall",), {"mutation": False}),
+            (
+                "fabric cutting-stock-plan",
+                cutting_stock_plan,
+                ("shortfall", "fragmented_remnants"),
+                {"mutation": False},
+            ),
             (
                 "fabric reservation-continuity",
                 reservation_continuity_board,
