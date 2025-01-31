@@ -19,6 +19,7 @@ from stitchledger.domain_assurance import buyer_compliance, cash_forecast, certi
 from stitchledger.domain_capa_analytics import (
     buyer_audit_profile,
     capa_ageing_board,
+    capa_closure_forecast,
     repeat_finding_board,
 )
 from stitchledger.domain_coverage import (
@@ -177,6 +178,11 @@ def analytics_commands() -> list[Command]:
             ("purchase-order rectifying-plan", rectifying_plan, ("screening_heavy",)),
             ("capa ageing-board", capa_ageing_board, ("critical_overdue", "overdue_present")),
             ("capa repeat-findings", repeat_finding_board, ("repeat_present", "watch")),
+            (
+                "capa closure-forecast",
+                capa_closure_forecast,
+                ("closure_at_risk", "closure_beyond_capacity"),
+            ),
             ("buyer audit-profile", buyer_audit_profile, ("critical_overdue", "overdue_present")),
         ),
         *query_rows(
