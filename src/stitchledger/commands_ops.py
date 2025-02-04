@@ -51,7 +51,12 @@ from stitchledger.domain_materials import (
     shade_allocation,
     shade_risk,
 )
-from stitchledger.domain_packing import carton_weight_plan, container_load_plan, mixed_carton_plan
+from stitchledger.domain_packing import (
+    carton_weight_plan,
+    container_load_plan,
+    mixed_carton_plan,
+    packing_integrity_board,
+)
 from stitchledger.domain_trade import buyer_scorecard, cost_variance, lc_schedule, move_lc_milestone
 from stitchledger.domain_trade_risk import (
     certificate_risk_board,
@@ -140,6 +145,12 @@ def ops_commands() -> list[Command]:
                 "purchase-order container-load-plan",
                 container_load_plan,
                 ("unweighed_present",),
+                {"mutation": False},
+            ),
+            (
+                "planning packing-integrity",
+                packing_integrity_board,
+                ("integrity_issues",),
                 {"mutation": False},
             ),
         ),
