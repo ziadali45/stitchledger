@@ -13,6 +13,7 @@ from stitchledger.calc_quality_analytics import QUALITY_ANALYTICS_CALCS
 from stitchledger.calc_quality_cost import QUALITY_COST_CALCS
 from stitchledger.calc_quality_stats import QUALITY_STATS_CALCS
 from stitchledger.calc_switching import SWITCHING_CALCS
+from stitchledger.calc_textile_testing import TEXTILE_TESTING_CALCS
 from stitchledger.engine import Calc, Values, grouped, pct, poisson_acceptance
 from stitchledger.errors import out_of_range, unusable
 from stitchledger.render import verdict_payload
@@ -209,4 +210,5 @@ QUALITY_CALCS: tuple[Calc, ...] = (
     + CAPA_CALCS
     + QUALITY_ANALYTICS_CALCS
     + COMPLIANCE_MODEL_CALCS
+    + TEXTILE_TESTING_CALCS
 )
