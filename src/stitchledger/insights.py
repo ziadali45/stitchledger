@@ -20,6 +20,7 @@ from stitchledger.insights_finance import FINANCE_REPORTS
 from stitchledger.insights_operations import OPERATIONS_REPORTS
 from stitchledger.insights_orders import ORDERS_REPORTS
 from stitchledger.insights_risk import RISK_REPORTS
+from stitchledger.insights_round6 import ROUND6_REPORTS
 from stitchledger.insights_stock import STOCK_REPORTS
 from stitchledger.report_types import Report
 from stitchledger.specs import ENTITIES
@@ -28,7 +29,12 @@ from stitchledger.store import Session
 __all__ = ["REPORTS", "Report", "list_reports", "run_report", "search_records"]
 
 REPORTS: tuple[Report, ...] = (
-    ORDERS_REPORTS + FINANCE_REPORTS + STOCK_REPORTS + RISK_REPORTS + OPERATIONS_REPORTS
+    ORDERS_REPORTS
+    + FINANCE_REPORTS
+    + STOCK_REPORTS
+    + RISK_REPORTS
+    + OPERATIONS_REPORTS
+    + ROUND6_REPORTS
 )
 
 BY_NAME: dict[str, Report] = {report.name: report for report in REPORTS}
