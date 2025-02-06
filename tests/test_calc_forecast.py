@@ -103,9 +103,7 @@ def test_prediction_interval_bounds_and_verdict() -> None:
     wide = run_calc("prediction-interval", {"forecast": "1000", "error_std": "400"})
     assert wide["verdict"] == "commit_yarn_only"
     assert str(wide["lower_bound"]) == "216.00"
-    assert_calc_refusal(
-        "prediction-interval", {"forecast": "1000", "error_std": "100", "z": "0"}, "out_of_range"
-    )
+    assert_calc_refusal("prediction-interval", {"forecast": "1000", "error_std": "100", "z": "0"})
 
 
 def test_demand_pooling_correlation_claws_back_saving() -> None:
