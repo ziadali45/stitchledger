@@ -49,6 +49,7 @@ from stitchledger.domain_quality_analytics import (
     rework_economics_board,
 )
 from stitchledger.domain_quality_boards import (
+    defect_escape_board,
     defect_severity_mix,
     final_audit_readiness,
     inspector_workload_board,
@@ -212,6 +213,11 @@ def analytics_commands() -> list[Command]:
             ("quality severity-mix", defect_severity_mix, ("critical_present",)),
             ("quality rework-ageing-cost", rework_ageing_cost, ("rework_aged",)),
             ("quality audit-readiness", final_audit_readiness, ("audit_not_ready",)),
+            (
+                "quality defect-escapes",
+                defect_escape_board,
+                ("escape_risk_present", "uninspected_packed_present", "escape_watch_present"),
+            ),
         ),
         *query_rows(
             ("fabric shade-fragmentation", shade_lot_fragmentation, ("shade_fragmented",)),
