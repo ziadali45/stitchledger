@@ -62,8 +62,12 @@ class OpenWork:
         return Decimal(self.days_left(as_of)) / work_days
 
 
-def _open_work(session: Session) -> list[OpenWork]:
-    """Open orders with produced pieces, in one set-based query."""
+def open_work(session: Session) -> list[OpenWork]:
+    """Open orders with produced pieces, in one set-based query.
+
+    Shared by dispatch and the schedule capacity profile so remaining
+    work has one definition.
+    """
     _open_work_rows = session.fetchall(
         "SELECT po.code AS po, b.code AS buyer, s.code AS style, po.ship_date,"
         " po.quantity, s.smv_minutes,"
@@ -89,8 +93,12 @@ def _open_work(session: Session) -> list[OpenWork]:
     ]
 
 
-def _daily_capacity(session: Session, efficiency_bp: int) -> tuple[Decimal, int]:
-    """Pooled standard minutes per working day across active lines."""
+def daily_capacity(session: Session, efficiency_bp: int) -> tuple[Decimal, int]:
+    """Pooled standard minutes per working day across active lines.
+
+    Shared capacity definition for dispatch and schedule profiling;
+    zero efficiency and no active line refuse rather than plan on air.
+    """
     efficiency = Decimal(v.bp_range(efficiency_bp, "efficiency_bp")) / Decimal(10000)
     if efficiency == 0:
         raise refused("zero_efficiency", "efficiency_bp must be above zero to plan capacity")
@@ -113,12 +121,12 @@ def dispatch_board(session: Session, *, as_of: date, efficiency_bp: int = 8000) 
     Orders with no remaining work are reported separately as finished
     rather than ranked: they need shipment, not sewing capacity.
     """
-    daily_capacity, line_count = _daily_capacity(session, efficiency_bp)
-    work = _open_work(session)
+    capacity_per_day, line_count = daily_capacity(session, efficiency_bp)
+    work = open_work(session)
     ranked: list[tuple[Decimal, OpenWork]] = []
     finished: list[str] = []
     for order in work:
-        ratio = order.critical_ratio(as_of, daily_capacity)
+        ratio = order.critical_ratio(as_of, capacity_per_day)
         if ratio is None:
             finished.append(order.po)
         else:
@@ -158,7 +166,7 @@ def dispatch_board(session: Session, *, as_of: date, efficiency_bp: int = 8000) 
         dispatch_board_rows,
         dispatch_board_verdict if dispatch_board_rows else "clear",
         active_lines=line_count,
-        daily_capacity_minutes=str(v.quantize(daily_capacity, "0.01")),
+        daily_capacity_minutes=str(v.quantize(capacity_per_day, "0.01")),
         open_orders=len(work),
         finished_orders=finished,
         expedite_orders=expedite,
@@ -194,9 +202,9 @@ def dispatch_sequence(
     Finished orders are excluded: they consume no sewing capacity.
     """
     chosen = v.require_choice(rule, "rule", DISPATCH_RULES)
-    daily_capacity, line_count = _daily_capacity(session, efficiency_bp)
-    pending = [order for order in _open_work(session) if order.remaining_minutes > 0]
-    pending.sort(key=_rule_key(chosen, as_of, daily_capacity))
+    capacity_per_day, line_count = daily_capacity(session, efficiency_bp)
+    pending = [order for order in open_work(session) if order.remaining_minutes > 0]
+    pending.sort(key=_rule_key(chosen, as_of, capacity_per_day))
     dispatch_sequence_rows: list[Payload] = []
     cumulative = Decimal(0)
     late: list[str] = []
@@ -204,7 +212,7 @@ def dispatch_sequence(
     worst_tardiness = 0
     for position, order in enumerate(pending, start=1):
         cumulative += order.remaining_minutes
-        finish_offset = int((cumulative / daily_capacity).to_integral_value(ROUND_CEILING))
+        finish_offset = int((cumulative / capacity_per_day).to_integral_value(ROUND_CEILING))
         finish = add_business_days(as_of, finish_offset)
         tardiness = max(business_days_between(order.ship_date, finish), 0)
         if tardiness:
@@ -230,7 +238,7 @@ def dispatch_sequence(
         "late" if late else "on_time" if dispatch_sequence_rows else "clear",
         rule=chosen,
         active_lines=line_count,
-        daily_capacity_minutes=str(v.quantize(daily_capacity, "0.01")),
+        daily_capacity_minutes=str(v.quantize(capacity_per_day, "0.01")),
         sequenced_orders=len(dispatch_sequence_rows),
         late_orders=late,
         total_tardiness_business_days=total_tardiness,
@@ -251,13 +259,13 @@ def expedite_plan(
     An order already past its ship date has no window: it is reported
     as overdue with no uplift figure rather than a fictional one.
     """
-    daily_capacity, line_count = _daily_capacity(session, efficiency_bp)
+    capacity_per_day, line_count = daily_capacity(session, efficiency_bp)
     overtime = v.bp_range(overtime_bp, "overtime_bp")
     expedite_plan_rows: list[Payload] = []
     worst_uplift: Decimal | None = None
     overdue: list[str] = []
-    for order in _open_work(session):
-        ratio = order.critical_ratio(as_of, daily_capacity)
+    for order in open_work(session):
+        ratio = order.critical_ratio(as_of, capacity_per_day)
         if ratio is None or ratio >= 1:
             continue
         days_left = order.days_left(as_of)
@@ -277,7 +285,7 @@ def expedite_plan(
                 }
             )
             continue
-        window_capacity = daily_capacity * days_left
+        window_capacity = capacity_per_day * days_left
         shortfall = order.remaining_minutes - window_capacity
         uplift_bp = shortfall * 10000 / window_capacity
         if worst_uplift is None or uplift_bp > worst_uplift:
@@ -309,7 +317,7 @@ def expedite_plan(
         expedite_plan_rows,
         expedite_plan_verdict,
         active_lines=line_count,
-        daily_capacity_minutes=str(v.quantize(daily_capacity, "0.01")),
+        daily_capacity_minutes=str(v.quantize(capacity_per_day, "0.01")),
         overtime_bp=overtime,
         expedite_orders=len(expedite_plan_rows),
         overdue_orders=overdue,
