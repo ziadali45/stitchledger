@@ -17,6 +17,7 @@ from stitchledger.calc_packing import PACKING_CALCS
 from stitchledger.calc_resource_models import RESOURCE_MODEL_CALCS
 from stitchledger.calc_schedule_risk import SCHEDULE_RISK_CALCS
 from stitchledger.calc_utilities import UTILITY_CALCS
+from stitchledger.calc_warehouse_models import WAREHOUSE_MODEL_CALCS
 from stitchledger.engine import Calc, Values, ceil, floor, grouped, pct
 from stitchledger.errors import out_of_range
 from stitchledger.render import verdict_payload
@@ -301,4 +302,5 @@ PLANNING_CALCS: tuple[Calc, ...] = (
     + CAPACITY_MODEL_CALCS
     + RESOURCE_MODEL_CALCS
     + LOGISTICS_MODEL_CALCS
+    + WAREHOUSE_MODEL_CALCS
 )
