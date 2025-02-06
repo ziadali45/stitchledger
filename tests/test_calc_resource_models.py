@@ -129,9 +129,7 @@ def test_solar_rooftop_yield_self_consumption_value() -> None:
     assert solar_rooftop_result["annual_value_cents"] == 8873150
     assert str(solar_rooftop_result["payback_years"]) == "5.07"
     assert solar_rooftop_result["verdict"] == "solar_pays"
-    assert_calc_refusal(
-        "solar-rooftop-yield", {**solar_rooftop_params, "sun_hours_per_day": "25"}, "out_of_range"
-    )
+    assert_calc_refusal("solar-rooftop-yield", {**solar_rooftop_params, "sun_hours_per_day": "25"})
 
 
 def test_lighting_energy_audit_occupancy_saving() -> None:
@@ -154,9 +152,7 @@ def test_lighting_energy_audit_occupancy_saving() -> None:
     assert lighting_energy_result["retrofit_cost_cents"] == 1800000
     assert str(lighting_energy_result["payback_years"]) == "2.15"
     assert lighting_energy_result["verdict"] == "lighting_pays"
-    assert_calc_refusal(
-        "lighting-energy-audit", {**lighting_energy_params, "new_watts": "58"}, "out_of_range"
-    )
+    assert_calc_refusal("lighting-energy-audit", {**lighting_energy_params, "new_watts": "58"})
 
 
 def test_water_pumping_energy_specific_energy() -> None:

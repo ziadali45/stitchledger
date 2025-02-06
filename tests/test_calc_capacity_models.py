@@ -52,12 +52,8 @@ def test_shift_pattern_capacity_two_shifts() -> None:
     assert str(shift_pattern_result["pieces_per_week"]) == "9216.00"
     assert str(shift_pattern_result["pieces_per_day"]) == "1536.00"
     assert shift_pattern_result["verdict"] == "two_shift"
-    assert_calc_refusal(
-        "shift-pattern-capacity", {**shift_pattern_params, "shifts": "4"}, "out_of_range"
-    )
-    assert_calc_refusal(
-        "shift-pattern-capacity", {**shift_pattern_params, "efficiency_bp": "0"}, "out_of_range"
-    )
+    assert_calc_refusal("shift-pattern-capacity", {**shift_pattern_params, "shifts": "4"})
+    assert_calc_refusal("shift-pattern-capacity", {**shift_pattern_params, "efficiency_bp": "0"})
 
 
 def test_learning_adjusted_output_eighty_percent_curve() -> None:

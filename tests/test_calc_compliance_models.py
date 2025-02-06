@@ -83,9 +83,7 @@ def test_noise_exposure_dose_exchange_rate() -> None:
     quiet_outcome = run_calc("noise-exposure-dose", {"levels_dba": "85", "hours": "8"})
     assert str(quiet_outcome["dose_pct"]) == "50.00"
     assert quiet_outcome["verdict"] == "noise_within_limit"
-    assert_calc_refusal(
-        "noise-exposure-dose", {"levels_dba": "90,90", "hours": "20,20"}, "out_of_range"
-    )
+    assert_calc_refusal("noise-exposure-dose", {"levels_dba": "90,90", "hours": "20,20"})
 
 
 def test_heat_stress_wbgt_workload_limit() -> None:
@@ -129,9 +127,7 @@ def test_ergonomic_lift_index_geometry_factors() -> None:
     assert lift_outcome["verdict"] == "lift_unsafe"
     light_outcome = run_calc("ergonomic-lift-index", {**lift_case, "load_kg": "8"})
     assert light_outcome["verdict"] == "lift_acceptable"
-    assert_calc_refusal(
-        "ergonomic-lift-index", {**lift_case, "frequency_multiplier": "1.2"}, "out_of_range"
-    )
+    assert_calc_refusal("ergonomic-lift-index", {**lift_case, "frequency_multiplier": "1.2"})
 
 
 def test_fire_exit_capacity_width_and_travel() -> None:

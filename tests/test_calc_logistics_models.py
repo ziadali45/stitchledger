@@ -62,9 +62,7 @@ def test_warehouse_slotting_velocity_density_rank() -> None:
     wider = run_calc("warehouse-slotting-velocity", {**slotting_case, "golden_zone_slots": "3"})
     assert wider["golden_picks"] == 1800
     assert wider["verdict"] == "slotting_effective"
-    assert_calc_refusal(
-        "warehouse-slotting-velocity", {**slotting_case, "golden_zone_slots": "5"}, "out_of_range"
-    )
+    assert_calc_refusal("warehouse-slotting-velocity", {**slotting_case, "golden_zone_slots": "5"})
 
 
 def test_crossdock_door_schedule_waits() -> None:
@@ -92,9 +90,7 @@ def test_pallet_load_plan_first_fit_decreasing() -> None:
     assert str(pallet_outcome["lightest_pallet_kg"]) == "265.00"
     assert str(pallet_outcome["average_pallet_kg"]) == "675.00"
     assert pallet_outcome["verdict"] == "pallets_unbalanced"
-    assert_calc_refusal(
-        "pallet-load-plan", {**pallet_case, "carton_weights_kg": "1200"}, "out_of_range"
-    )
+    assert_calc_refusal("pallet-load-plan", {**pallet_case, "carton_weights_kg": "1200"})
 
 
 def test_milk_run_savings_against_direct_trips() -> None:

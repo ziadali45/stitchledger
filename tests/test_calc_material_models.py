@@ -25,9 +25,7 @@ def test_roll_splice_plan_charges_each_join() -> None:
     assert short["verdict"] == "fabric_short"
     assert str(short["shortfall_m"]) == "6.000"
     assert short["lay_utilisation_pct"] is None
-    assert_calc_refusal(
-        "roll-splice-plan", {**roll_splice_params, "roll_lengths_m": "120,0"}, "out_of_range"
-    )
+    assert_calc_refusal("roll-splice-plan", {**roll_splice_params, "roll_lengths_m": "120,0"})
 
 
 def test_shade_lot_allocation_prefers_fewest_lots() -> None:
@@ -131,9 +129,7 @@ def test_dye_bath_exhaustion_uptake_and_residual() -> None:
     assert dye_bath_result["verdict"] == "exhaustion_good"
     poor = run_calc("dye-bath-exhaustion", {**dye_bath_params, "final_conc_g_per_litre": "1.6"})
     assert poor["verdict"] == "exhaustion_poor"
-    assert_calc_refusal(
-        "dye-bath-exhaustion", {**dye_bath_params, "final_conc_g_per_litre": "4.5"}, "out_of_range"
-    )
+    assert_calc_refusal("dye-bath-exhaustion", {**dye_bath_params, "final_conc_g_per_litre": "4.5"})
 
 
 def test_fabric_gsm_variance_cost_signed() -> None:
