@@ -34,6 +34,7 @@ from stitchledger.domain_reliability import (
 from stitchledger.domain_schedule_risk import (
     amendment_queue_board,
     booking_cutoff_board,
+    schedule_capacity_profile,
     tna_slippage_board,
 )
 from stitchledger.domain_scheduling import (
@@ -85,6 +86,11 @@ def scheduling_commands() -> list[Command]:
             ("schedule consolidation", consolidation_plan, {"unless": "planned"}),
             ("schedule tna-slippage", tna_slippage_board, ("blocked_present", "overdue_present")),
             ("schedule amendment-queue", amendment_queue_board, ("stale_amendments",)),
+            (
+                "schedule capacity-profile",
+                schedule_capacity_profile,
+                ("infeasible_present", "tight_present"),
+            ),
             (
                 "schedule booking-cutoffs",
                 booking_cutoff_board,
