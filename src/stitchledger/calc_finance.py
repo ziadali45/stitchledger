@@ -9,6 +9,7 @@ from stitchledger.calc_buyer_econ import BUYER_ECON_CALCS
 from stitchledger.calc_cash import CASH_CALCS
 from stitchledger.calc_commercial_models import COMMERCIAL_MODEL_CALCS
 from stitchledger.calc_finance_models import FINANCE_MODEL_CALCS
+from stitchledger.calc_merchandising_models import MERCHANDISING_MODEL_CALCS
 from stitchledger.calc_outsourcing import OUTSOURCING_CALCS
 from stitchledger.calc_trade import TRADE_CALCS
 from stitchledger.calc_trade_risk import TRADE_RISK_CALCS
@@ -271,4 +272,5 @@ FINANCE_CALCS: tuple[Calc, ...] = (
     + OUTSOURCING_CALCS
     + TRADE_RISK_CALCS
     + FINANCE_MODEL_CALCS
+    + MERCHANDISING_MODEL_CALCS
 )
