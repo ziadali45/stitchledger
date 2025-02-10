@@ -12,6 +12,7 @@ from stitchledger.calc_dispatch import DISPATCH_CALCS
 from stitchledger.calc_forecast import FORECAST_CALCS
 from stitchledger.calc_logistics import LOGISTICS_CALCS
 from stitchledger.calc_logistics_models import LOGISTICS_MODEL_CALCS
+from stitchledger.calc_maintenance_models import MAINTENANCE_MODEL_CALCS
 from stitchledger.calc_optimisation import OPTIMISATION_CALCS
 from stitchledger.calc_packing import PACKING_CALCS
 from stitchledger.calc_resource_models import RESOURCE_MODEL_CALCS
@@ -303,4 +304,5 @@ PLANNING_CALCS: tuple[Calc, ...] = (
     + RESOURCE_MODEL_CALCS
     + LOGISTICS_MODEL_CALCS
     + WAREHOUSE_MODEL_CALCS
+    + MAINTENANCE_MODEL_CALCS
 )
