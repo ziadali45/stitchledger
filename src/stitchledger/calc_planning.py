@@ -10,6 +10,7 @@ from stitchledger.calc_capacity_models import CAPACITY_MODEL_CALCS
 from stitchledger.calc_continuity import CONTINUITY_CALCS
 from stitchledger.calc_dispatch import DISPATCH_CALCS
 from stitchledger.calc_energy_models import ENERGY_MODEL_CALCS
+from stitchledger.calc_flow_models import FLOW_MODEL_CALCS
 from stitchledger.calc_forecast import FORECAST_CALCS
 from stitchledger.calc_logistics import LOGISTICS_CALCS
 from stitchledger.calc_logistics_models import LOGISTICS_MODEL_CALCS
@@ -17,9 +18,9 @@ from stitchledger.calc_optimisation import OPTIMISATION_CALCS
 from stitchledger.calc_packing import PACKING_CALCS
 from stitchledger.calc_resource_models import RESOURCE_MODEL_CALCS
 from stitchledger.calc_schedule_risk import SCHEDULE_RISK_CALCS
+from stitchledger.calc_storage_models import STORAGE_MODEL_CALCS
 from stitchledger.calc_upkeep_models import UPKEEP_MODEL_CALCS
 from stitchledger.calc_utilities import UTILITY_CALCS
-from stitchledger.calc_warehouse_models import WAREHOUSE_MODEL_CALCS
 from stitchledger.engine import Calc, Values, ceil, floor, grouped, pct
 from stitchledger.errors import out_of_range
 from stitchledger.render import verdict_payload
@@ -304,7 +305,8 @@ PLANNING_CALCS: tuple[Calc, ...] = (
     + CAPACITY_MODEL_CALCS
     + RESOURCE_MODEL_CALCS
     + LOGISTICS_MODEL_CALCS
-    + WAREHOUSE_MODEL_CALCS
+    + STORAGE_MODEL_CALCS
+    + FLOW_MODEL_CALCS
     + UPKEEP_MODEL_CALCS
     + ENERGY_MODEL_CALCS
 )
