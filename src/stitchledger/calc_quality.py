@@ -9,12 +9,13 @@ from statistics import NormalDist
 from stitchledger import validate as v
 from stitchledger.calc_capa import CAPA_CALCS
 from stitchledger.calc_compliance_models import COMPLIANCE_MODEL_CALCS
+from stitchledger.calc_fabric_physical_models import FABRIC_PHYSICAL_CALCS
+from stitchledger.calc_fabric_surface_models import FABRIC_SURFACE_CALCS
 from stitchledger.calc_quality_analytics import QUALITY_ANALYTICS_CALCS
 from stitchledger.calc_quality_cost import QUALITY_COST_CALCS
 from stitchledger.calc_quality_stats import QUALITY_STATS_CALCS
 from stitchledger.calc_safety_models import SAFETY_MODEL_CALCS
 from stitchledger.calc_switching import SWITCHING_CALCS
-from stitchledger.calc_textile_testing import TEXTILE_TESTING_CALCS
 from stitchledger.calc_workplace_models import WORKPLACE_MODEL_CALCS
 from stitchledger.engine import Calc, Values, grouped, pct, poisson_acceptance
 from stitchledger.errors import out_of_range, unusable
@@ -212,7 +213,8 @@ QUALITY_CALCS: tuple[Calc, ...] = (
     + CAPA_CALCS
     + QUALITY_ANALYTICS_CALCS
     + COMPLIANCE_MODEL_CALCS
-    + TEXTILE_TESTING_CALCS
+    + FABRIC_PHYSICAL_CALCS
+    + FABRIC_SURFACE_CALCS
     + WORKPLACE_MODEL_CALCS
     + SAFETY_MODEL_CALCS
 )
