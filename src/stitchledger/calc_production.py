@@ -8,12 +8,13 @@ from stitchledger import validate as v
 from stitchledger.calc_cutting import CUTTING_CALCS
 from stitchledger.calc_dye_process_models import DYE_PROCESS_CALCS
 from stitchledger.calc_dye_recipe_models import DYE_RECIPE_CALCS
+from stitchledger.calc_finishing_models import FINISHING_MODEL_CALCS
 from stitchledger.calc_material_models import MATERIAL_MODEL_CALCS
 from stitchledger.calc_operations_models import OPERATIONS_MODEL_CALCS
 from stitchledger.calc_people import PEOPLE_CALCS
 from stitchledger.calc_people_models import PEOPLE_MODEL_CALCS
 from stitchledger.calc_reliability import RELIABILITY_CALCS
-from stitchledger.calc_sewing_finishing_models import SEWING_FINISHING_CALCS
+from stitchledger.calc_sewing_models import SEWING_MODEL_CALCS
 from stitchledger.calc_sustainability_models import SUSTAINABILITY_MODEL_CALCS
 from stitchledger.calc_textile_models import TEXTILE_MODEL_CALCS
 from stitchledger.engine import Calc, Values, ceil, floor, grouped, pct
@@ -296,5 +297,6 @@ PRODUCTION_CALCS: tuple[Calc, ...] = (
     + TEXTILE_MODEL_CALCS
     + DYE_RECIPE_CALCS
     + DYE_PROCESS_CALCS
-    + SEWING_FINISHING_CALCS
+    + SEWING_MODEL_CALCS
+    + FINISHING_MODEL_CALCS
 )
