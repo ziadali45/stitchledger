@@ -6,7 +6,8 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.calc_cutting import CUTTING_CALCS
-from stitchledger.calc_dyeing_models import DYEING_MODEL_CALCS
+from stitchledger.calc_dye_process_models import DYE_PROCESS_CALCS
+from stitchledger.calc_dye_recipe_models import DYE_RECIPE_CALCS
 from stitchledger.calc_material_models import MATERIAL_MODEL_CALCS
 from stitchledger.calc_operations_models import OPERATIONS_MODEL_CALCS
 from stitchledger.calc_people import PEOPLE_CALCS
@@ -293,6 +294,7 @@ PRODUCTION_CALCS: tuple[Calc, ...] = (
     + OPERATIONS_MODEL_CALCS
     + SUSTAINABILITY_MODEL_CALCS
     + TEXTILE_MODEL_CALCS
-    + DYEING_MODEL_CALCS
+    + DYE_RECIPE_CALCS
+    + DYE_PROCESS_CALCS
     + SEWING_FINISHING_CALCS
 )
