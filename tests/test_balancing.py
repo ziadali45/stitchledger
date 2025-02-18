@@ -91,3 +91,68 @@ def test_overtime_plan(factory: Cli) -> None:
         "sewing-line overtime-plan", key="L-1", style_id="ST-100", extra_minutes=0, expect=2
     )
     assert overtime_plan_refused["error"] == "out_of_range"
+
+
+def test_line_rebalance_staffed_at_current_output(factory: Cli) -> None:
+    # Seeded bulletin 2.5 + 10 SMV on 25 declared operators: pitch
+    # 0.5, output at 80% efficiency is 96/hour. Target 96 needs
+    # pitch 0.5, operators ceil(2.5/0.5)=5 and ceil(10/0.5)=20.
+    payload = factory.ok(
+        "style line-rebalance", key="ST-100", line_id="L-1", target_hourly_output=96
+    )
+    assert payload["verdict"] == "staffed_for_target"
+    assert payload["required_pitch_minutes"] == "0.5000"
+    assert payload["current_hourly_output"] == "96.00"
+    assert payload["declared_operators"] == 25
+    assert payload["total_required_operators"] == 25
+    assert payload["shortfall_operators"] == 0
+    assert [row["current_operators"] for row in payload["rows"]] == [5, 20]
+    assert [row["required_operators"] for row in payload["rows"]] == [5, 20]
+    assert [row["delta_operators"] for row in payload["rows"]] == [0, 0]
+
+
+def test_line_rebalance_shortfall_for_higher_target(factory: Cli) -> None:
+    # Target 120/hour at 80% needs pitch 0.4: ceil(2.5/0.4)=7 and
+    # ceil(10/0.4)=25, total 32 against 25 declared, shortfall 7.
+    payload = factory.negative(
+        "style line-rebalance", key="ST-100", line_id="L-1", target_hourly_output=120
+    )
+    assert payload["verdict"] == "rebalance_needed"
+    assert payload["required_pitch_minutes"] == "0.4000"
+    assert payload["total_required_operators"] == 32
+    assert payload["shortfall_operators"] == 7
+    assert payload["surplus_operators"] == 0
+    assert [row["required_operators"] for row in payload["rows"]] == [7, 25]
+    assert [row["delta_operators"] for row in payload["rows"]] == [2, 5]
+    assert payload["bottleneck_operation"] == "Hem"
+    assert payload["bottleneck_cycle_minutes"] == "0.4000"
+
+
+def test_line_rebalance_surplus_at_lower_target(factory: Cli) -> None:
+    # Target 48/hour needs pitch 1.0: ceil(2.5)=3 and ceil(10)=10.
+    payload = factory.ok(
+        "style line-rebalance", key="ST-100", line_id="L-1", target_hourly_output=48
+    )
+    assert payload["verdict"] == "staffed_for_target"
+    assert payload["total_required_operators"] == 13
+    assert payload["surplus_operators"] == 12
+    assert [row["delta_operators"] for row in payload["rows"]] == [-2, -10]
+
+
+def test_line_rebalance_refusals(factory: Cli) -> None:
+    factory.refused(
+        "style line-rebalance",
+        key="ST-100",
+        line_id="L-1",
+        target_hourly_output=0,
+        expect=2,
+        error="out_of_range",
+    )
+    factory.refused(
+        "style line-rebalance",
+        key="ST-100",
+        line_id="L-1",
+        target_hourly_output=96,
+        efficiency_bp=0,
+        error="zero_efficiency",
+    )

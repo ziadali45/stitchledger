@@ -19,7 +19,13 @@ from stitchledger.commands_common import (
     write,
 )
 from stitchledger.commands_common import domain_row as row
-from stitchledger.domain_balancing import line_balance, overtime_plan, skill_gaps, skill_matrix
+from stitchledger.domain_balancing import (
+    line_balance,
+    line_rebalance_plan,
+    overtime_plan,
+    skill_gaps,
+    skill_matrix,
+)
 from stitchledger.domain_capacity import capacity_by_week, material_requirements, tna_slack
 from stitchledger.domain_compliance import (
     capa_overdue,
@@ -117,6 +123,19 @@ def ops_commands() -> list[Command]:
             ("purchase-order bundle-tickets", bundle_tickets),
             ("purchase-order cut-shortage", cut_shortage, {"unless": "complete"}),
             ("style line-balance", line_balance),
+            (
+                "style line-rebalance",
+                line_rebalance_plan,
+                {
+                    "args": (
+                        KEY,
+                        req("line_id"),
+                        req("target_hourly_output"),
+                        num("efficiency_bp", 8000),
+                    ),
+                    "unless": "staffed_for_target",
+                },
+            ),
             ("sewing-line skill-matrix", skill_matrix),
             (
                 "sewing-line skill-gaps",
