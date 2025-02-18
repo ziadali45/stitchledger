@@ -14,6 +14,7 @@ from stitchledger.calc_material_models import MATERIAL_MODEL_CALCS
 from stitchledger.calc_operations_models import OPERATIONS_MODEL_CALCS
 from stitchledger.calc_people import PEOPLE_CALCS
 from stitchledger.calc_people_models import PEOPLE_MODEL_CALCS
+from stitchledger.calc_printing_models import PRINTING_MODEL_CALCS
 from stitchledger.calc_reliability import RELIABILITY_CALCS
 from stitchledger.calc_sewing_models import SEWING_MODEL_CALCS
 from stitchledger.calc_sustainability_models import SUSTAINABILITY_MODEL_CALCS
@@ -301,4 +302,5 @@ PRODUCTION_CALCS: tuple[Calc, ...] = (
     + DYE_PROCESS_CALCS
     + SEWING_MODEL_CALCS
     + FINISHING_MODEL_CALCS
+    + PRINTING_MODEL_CALCS
 )
