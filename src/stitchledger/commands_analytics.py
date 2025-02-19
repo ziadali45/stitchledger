@@ -19,9 +19,9 @@ from stitchledger.domain_assurance import buyer_compliance, cash_forecast, certi
 from stitchledger.domain_capa_analytics import (
     buyer_audit_profile,
     capa_ageing_board,
-    capa_closure_forecast,
     repeat_finding_board,
 )
+from stitchledger.domain_capa_forecast import capa_closure_forecast
 from stitchledger.domain_coverage import (
     absence_risk_board,
     cross_training_plan,
