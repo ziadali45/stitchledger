@@ -25,7 +25,7 @@ yield, coverage, recovery, lag and productivity. Large calculator
 modules were split at thematic seams (range/channel, upkeep/energy,
 storage/flow, workplace/safety, fabric physical/surface, dye
 recipe/process, sewing/finishing, yarn/fabric construction). The
-surface is 490 leaf commands over 52 entities, 464 calculators and
+surface is 490 leaf commands over 52 entities, 471 calculators and
 257 insight reports; schema migrations remain at v13 with frozen,
 hash-pinned DDL.
 
