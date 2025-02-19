@@ -87,7 +87,7 @@ CalcFn = Callable[[Values], dict[str, object]]
 @dataclass(frozen=True)
 class Param:
     name: str
-    kind: str = "decimal"  # decimal | int | bp | money | text
+    kind: str = "decimal"  # decimal | signed | int | bp | money | text
     required: bool = True
     default: str = ""
 
@@ -102,11 +102,12 @@ class Calc:
 
 
 # Declared parameter shorthand: one string of space-separated tokens,
-# "name" (decimal), "name:i" (int), "name:bp", "name:m" (money),
-# "name:t" (text), each optionally "name:kind=default" or "name=default".
+# "name" (decimal), "name:s" (signed decimal, e.g. CIELAB axes),
+# "name:i" (int), "name:bp", "name:m" (money), "name:t" (text),
+# each optionally "name:kind=default" or "name=default".
 ParamSpec = str
 
-_KINDS = {"": "decimal", "i": "int", "bp": "bp", "m": "money", "t": "text"}
+_KINDS = {"": "decimal", "s": "signed", "i": "int", "bp": "bp", "m": "money", "t": "text"}
 
 
 def _param(spec: ParamSpec) -> Param:
@@ -204,6 +205,8 @@ def poisson_acceptance(sample_size: int, accept_no: int, defect_rate: Decimal) -
 def _convert(param: Param, raw: object) -> Decimal | int | str:
     if param.kind == "decimal":
         return v.decimal_range(raw, param.name, "0", "100000000", allow_zero=True)
+    if param.kind == "signed":
+        return v.decimal_range(raw, param.name, "-100000000", "100000000", allow_zero=True)
     if param.kind == "int":
         return v.nonnegative_int(raw, param.name, high=100_000_000)
     if param.kind == "bp":
