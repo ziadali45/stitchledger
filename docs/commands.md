@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 483
+Leaf commands: 490
 
 ## actor
 
@@ -135,6 +135,8 @@ Leaf commands: 483
 
 - `stitchledger capa ageing-board --as-of VALUE`
   Open CAPA actions aged into buckets, exposure-weighted, worst first. Permission: quality.
+- `stitchledger capa closure-forecast --as-of VALUE --horizon-days VALUE --closures-per-week VALUE`
+  Forecast CAPA backlog clearance at a stated closure capacity. Permission: quality.
 - `stitchledger capa overdue --as-of VALUE`
   Every overdue CAPA action across findings, worst severity first. Permission: read.
 - `stitchledger capa repeat-findings --as-of VALUE --window-days VALUE`
@@ -269,6 +271,8 @@ Leaf commands: 483
   Fabric rolls and value by receipt-age bucket. Permission: read.
 - `stitchledger fabric cover-horizon --as-of VALUE`
   Inspected free metres against held demand, by fabric and colour. Permission: read.
+- `stitchledger fabric cutting-stock-plan --fabric-code VALUE* --colour VALUE* --lay-length-m VALUE* --lays-required VALUE* --end-loss-m VALUE`
+  Plan lays from free rolls of one fabric and colour. Permission: fabric.
 - `stitchledger fabric inventory-value `
   Fabric, trim and remnant stock valued at declared cost. Permission: read.
 - `stitchledger fabric relaxation-board --as-of VALUE --relaxation-days VALUE`
@@ -461,6 +465,8 @@ Leaf commands: 483
   Outstanding receivables bucketed by days past due, set-based. Permission: finance.
 - `stitchledger invoice create --code VALUE* --buyer-id VALUE* --po-id VALUE* --amount-cents VALUE* --issued-date VALUE* --due-date VALUE*`
   create invoice record. Permission: finance; mutation.
+- `stitchledger invoice dunning --as-of VALUE --escalation-days VALUE --hold-days VALUE`
+  Unpaid invoices as a dunning action queue, oldest debt first. Permission: finance.
 - `stitchledger invoice list --status VALUE --search VALUE --limit VALUE --offset VALUE`
   list invoice records. Permission: read.
 - `stitchledger invoice pay --key VALUE* --amount VALUE*`
@@ -689,6 +695,8 @@ Leaf commands: 483
   Every open order with stage percentages, soonest ship first. Permission: read.
 - `stitchledger planning order-risk --as-of VALUE`
   Open orders scored by time, production, packing and TNA slippage. Permission: read.
+- `stitchledger planning packing-integrity --as-of VALUE --max-carton-kg VALUE`
+  Packed cartons audited against open orders, colour matrix and weight cap. Permission: production.
 - `stitchledger planning sample-ageing --as-of VALUE`
   Samples awaiting buyer decision, aged against their due dates. Permission: read.
 - `stitchledger planning subcontractor-performance --as-of VALUE`
@@ -813,6 +821,8 @@ Leaf commands: 483
   Defect cost by category, severity-weighted. Permission: quality.
 - `stitchledger quality defect-cusum --as-of VALUE --months VALUE`
   Cumulative-sum drift per defect code over recent inspected months. Permission: quality.
+- `stitchledger quality defect-escapes --as-of VALUE --escape-threshold VALUE`
+  Expected defect escapes in packed quantity, per open order. Permission: quality.
 - `stitchledger quality defect-trend --as-of VALUE --window-days VALUE`
   Defect counts by category, current window against the prior one. Permission: quality.
 - `stitchledger quality first-pass --kind VALUE`
@@ -915,6 +925,8 @@ Leaf commands: 483
   Every open order with its booking, packing and cutoff risk. Permission: read.
 - `stitchledger schedule booking-cutoffs --as-of VALUE --horizon-days VALUE`
   Active bookings against cutoff, ship date and packed quantity. Permission: read.
+- `stitchledger schedule capacity-profile --as-of VALUE --efficiency-bp VALUE --horizon-weeks VALUE`
+  Cumulative remaining work by ship week against cumulative capacity. Permission: read.
 - `stitchledger schedule consolidation --as-of VALUE`
   Open orders grouped by buyer and ship week for consolidation. Permission: read.
 - `stitchledger schedule tna-slippage --as-of VALUE`
@@ -1021,6 +1033,8 @@ Leaf commands: 483
   Derive the full measurement chart from base-size grade rules. Permission: read.
 - `stitchledger style line-balance --key VALUE* --operators VALUE* --shift-minutes VALUE --efficiency-bp VALUE`
   Allocate operators across operations and derive pitch/output. Permission: read.
+- `stitchledger style line-rebalance --key VALUE* --line-id VALUE* --target-hourly-output VALUE* --efficiency-bp VALUE`
+  Operators per operation to hit a target hourly output. Permission: read.
 - `stitchledger style list --status VALUE --search VALUE --limit VALUE --offset VALUE`
   list style records. Permission: read.
 - `stitchledger style show --key VALUE*`
