@@ -10,7 +10,7 @@ from __future__ import annotations
 import pytest
 from tests.conftest import Cli
 
-from stitchledger.domain_capa_analytics import _bucket, _exposure
+from stitchledger.domain_capa_analytics import _bucket, severity_exposure
 
 
 def finding(factory: Cli, code: str, category: str, severity: str, due: str = "2026-04-15") -> None:
@@ -58,7 +58,7 @@ def test_ageing_bucket_boundaries(days: int, bucket: str) -> None:
     ],
 )
 def test_exposure_weights(severity: str, days: int, expected: str) -> None:
-    assert str(_exposure(severity, days)) == expected
+    assert str(severity_exposure(severity, days)) == expected
 
 
 def seeded_board(factory: Cli) -> None:
