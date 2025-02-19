@@ -24,7 +24,12 @@ from stitchledger.domain_fabric import (
     release_reservation,
     roll_position,
 )
-from stitchledger.domain_finance import buyer_exposure, invoice_ageing, pay_invoice
+from stitchledger.domain_finance import (
+    buyer_exposure,
+    invoice_ageing,
+    invoice_dunning_board,
+    pay_invoice,
+)
 from stitchledger.domain_orders import (
     close_order,
     generate_tna,
@@ -127,6 +132,11 @@ def domain_commands() -> list[Command]:
                 },
             ),
             ("invoice ageing", invoice_ageing),
+            (
+                "invoice dunning",
+                invoice_dunning_board,
+                ("shipment_hold_recommended", "escalation_present", "reminders_due"),
+            ),
             ("buyer exposure", buyer_exposure),
         ),
         row(write, "purchase-order close", close_order),
