@@ -12,6 +12,31 @@ and a `DEC` collation, and every board/report `CAST(... AS REAL)` is
 converted, so metres, kilograms, minutes and consumption never pass
 through a binary float. Decimal report fields render as exact strings.
 
+Depth on the existing 52 entities: cutting-stock roll planning with
+exact search, CAPA closure forecast, packing integrity audit,
+cumulative schedule capacity profile by ship week, defect escape
+exposure in packed quantity, line rebalance planning for a target
+output, and an invoice dunning action queue. Calculator families
+for textile construction and testing, dyeing, sewing and finishing,
+warehouse storage and flow, merchandising range and channel,
+workplace and safety compliance, upkeep and energy, printing and
+decoration, and garment laundry. Sixty insight reports on exposure,
+yield, coverage, recovery, lag and productivity. Large calculator
+modules were split at thematic seams (range/channel, upkeep/energy,
+storage/flow, workplace/safety, fabric physical/surface, dye
+recipe/process, sewing/finishing, yarn/fabric construction). The
+surface is 490 leaf commands over 52 entities, 457 calculators and
+257 insight reports; schema migrations remain at v13 with frozen,
+hash-pinned DDL.
+
+Known limitations: the duplication gate remains red against its
+ratcheting ceilings, which were not raised. Filtered duplication
+and near-duplicate pairs stay inside their ceilings, but absolute
+duplicate-extra and repeated six-line blocks rose with the new
+declared-row surface because conversion removed idiom more slowly
+than depth added it. Actor identity remains attribution, not
+authentication.
+
 ## 0.5.0
 
 Fifth factory build, depth on the existing 52 entities with no new
