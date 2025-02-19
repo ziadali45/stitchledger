@@ -12,12 +12,13 @@ from __future__ import annotations
 import os
 import re
 import sqlite3
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from pathlib import Path
 from types import TracebackType
+from typing import Protocol, cast
 
 from stitchledger.errors import refused, unusable
 from stitchledger.migrations import TABLES, apply_migrations, current_version
@@ -94,6 +95,20 @@ def _dec_text(value: Decimal) -> str:
     if value == 0:
         return "0"
     return format(value.normalize(), "f")
+
+
+class _DecimalAggregate(Protocol):
+    """SQLite aggregate returning exact decimal text (or NULL).
+
+    The typeshed aggregate protocol narrows ``finalize`` to ``int``;
+    SQLite itself accepts text, which is the whole point here --
+    exact decimals travel as text, never as binary floats. The cast
+    at registration states the runtime contract honestly.
+    """
+
+    def step(self, value: object) -> None: ...
+
+    def finalize(self) -> str | None: ...
 
 
 class _DecSum:
@@ -182,9 +197,12 @@ def register_decimal_sql(conn: sqlite3.Connection) -> None:
     ``COLLATE DEC``; ``CAST(... AS REAL)`` is banned because binary
     floats silently round the ledger's exact quantities.
     """
-    conn.create_aggregate("dec_sum", 1, _DecSum)
-    conn.create_aggregate("dec_max", 1, lambda: _DecExtreme(largest=True))
-    conn.create_aggregate("dec_min", 1, lambda: _DecExtreme(largest=False))
+    create_aggregate = cast(
+        Callable[[str, int, Callable[[], _DecimalAggregate]], None], conn.create_aggregate
+    )
+    create_aggregate("dec_sum", 1, _DecSum)
+    create_aggregate("dec_max", 1, lambda: _DecExtreme(largest=True))
+    create_aggregate("dec_min", 1, lambda: _DecExtreme(largest=False))
     conn.create_function("dec_mul", -1, _dec_mul)
     conn.create_function("dec_div", 2, _dec_div)
     conn.create_function("dec_sub", 2, _dec_sub)
