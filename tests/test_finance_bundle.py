@@ -240,3 +240,64 @@ def test_bundle_id_conflict_and_bad_id_are_per_row_refusals(factory: Cli, tmp_pa
     ]
     assert factory.refused("buyer show", key="B-99")["error"] == "not_found"
     assert factory.ok("buyer show", key="B-01")["code"] == "B-01"
+
+
+def test_invoice_dunning_stages_oldest_first(factory: Cli) -> None:
+    # INV-CUR due 2026-05-20 (seeded default) is current at 2026-05-01;
+    # INV-OLD due 2026-02-01 is 89 days overdue, part-paid 50 of 200.
+    make_invoice(factory, "INV-CUR", "100.00")
+    factory.invoice(
+        "INV-OLD", amount_cents="200.00", issued_date="2026-01-01", due_date="2026-02-01"
+    )
+    factory.ok("invoice pay", key="INV-OLD", amount="50.00")
+    payload = factory.negative("invoice dunning", as_of="2026-05-01")
+    assert payload["verdict"] == "shipment_hold_recommended"
+    assert payload["open_invoices"] == 2
+    assert payload["total_outstanding_cents"] == 25000
+    assert payload["overdue_outstanding_cents"] == 15000
+    assert payload["stage_counts"] == {
+        "current": 1,
+        "reminder": 0,
+        "escalation": 0,
+        "hold_shipment": 1,
+    }
+    assert payload["hold_buyers"] == ["B-01"]
+    oldest, current = payload["rows"]
+    assert oldest["invoice"] == "INV-OLD"
+    assert oldest["days_overdue"] == 89
+    assert oldest["outstanding_cents"] == 15000
+    assert oldest["outstanding_usd"] == "150.00"
+    assert oldest["stage"] == "hold_shipment"
+    assert current["invoice"] == "INV-CUR"
+    assert current["stage"] == "current"
+    assert current["days_overdue"] == -19
+
+
+def test_invoice_dunning_reminder_and_escalation_bands(factory: Cli) -> None:
+    factory.invoice(
+        "INV-REM", amount_cents="100.00", issued_date="2026-03-01", due_date="2026-04-20"
+    )
+    factory.invoice(
+        "INV-ESC", amount_cents="300.00", issued_date="2026-02-01", due_date="2026-03-15"
+    )
+    payload = factory.negative("invoice dunning", as_of="2026-05-01")
+    # 11 days overdue is a reminder; 47 days is escalation, not hold.
+    assert payload["verdict"] == "escalation_present"
+    stages = {row["invoice"]: row["stage"] for row in payload["rows"]}
+    assert stages == {"INV-ESC": "escalation", "INV-REM": "reminder"}
+    assert payload["rows"][0]["invoice"] == "INV-ESC"
+    assert payload["rows"][0]["days_overdue"] == 47
+
+
+def test_invoice_dunning_current_and_threshold_refusal(factory: Cli) -> None:
+    make_invoice(factory, "INV-CUR", "100.00")
+    payload = factory.ok("invoice dunning", as_of="2026-05-01")
+    assert payload["verdict"] == "collections_current"
+    assert payload["overdue_outstanding_cents"] == 0
+    factory.refused(
+        "invoice dunning",
+        as_of="2026-05-01",
+        escalation_days=60,
+        hold_days=30,
+        error="bad_thresholds",
+    )
