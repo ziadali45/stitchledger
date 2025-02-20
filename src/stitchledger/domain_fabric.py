@@ -22,7 +22,12 @@ FOUR_POINT_LIMIT = Decimal(40)
 
 
 def roll_position(session: Session, roll_id: int) -> Payload:
-    """Inspected, held, issued and free metres for one roll, set-based."""
+    """Inspected, held, issued and free metres for one roll.
+
+    Reservations for the single roll are summed as exact Decimals in
+    Python so the stored scale survives rendering; this is one
+    bounded fetch, not a query per row.
+    """
     roll = get_record(session, entity("fabric-roll"), roll_id)
     roll_rows = session.fetchall(
         "SELECT status, metres FROM reservations WHERE roll_id = ? AND status IN ('held','issued')",
