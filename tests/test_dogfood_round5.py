@@ -171,7 +171,7 @@ def test_operations_reports_answer_seeded_story(factory: Cli) -> None:
     ship_month = factory.ok("report run", name="buyer-ship-month-value", as_of="2026-03-25")
     assert ship_month["rows"][0]["value_cents"] == 625000
     smv_load = factory.ok("report run", name="style-smv-load-open", as_of="2026-03-25")
-    assert smv_load["rows"][0]["smv_minutes"] == 12500.0
+    assert smv_load["rows"][0]["smv_minutes"] == "12500.00"
     utility_month = factory.ok("report run", name="utility-cost-by-kind-month", as_of="2026-03-25")
     assert utility_month["total"] >= 1
     assert utility_month["rows"][0]["utility_kind"] == "electricity"

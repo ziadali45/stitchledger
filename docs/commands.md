@@ -308,7 +308,7 @@ Leaf commands: 490
 - `stitchledger fabric-roll list --status VALUE --search VALUE --limit VALUE --offset VALUE`
   list fabric-roll records. Permission: read.
 - `stitchledger fabric-roll position --key VALUE*`
-  Inspected, held, issued and free metres for one roll, set-based. Permission: read.
+  Inspected, held, issued and free metres for one roll. Permission: read.
 - `stitchledger fabric-roll show --key VALUE*`
   show one fabric-roll record. Permission: read.
 - `stitchledger fabric-roll tests --key VALUE*`

@@ -128,7 +128,7 @@ def test_quality_and_packing_reports(factory: Cli) -> None:
     quality_and_cartons = report(factory, "cartons-by-order")["rows"]
     assert quality_and_cartons[0]["cartons"] == 1
     assert quality_and_cartons[0]["pieces"] == 1000
-    assert quality_and_cartons[0]["gross_weight_kg"] == 420.0
+    assert quality_and_cartons[0]["gross_weight_kg"] == "420"
     assert quality_and_cartons[0]["held_cartons"] == 0
 
 
