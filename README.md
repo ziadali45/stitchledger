@@ -16,6 +16,22 @@ of spreadsheets that disagree with each other. It is operational planning
 and record software; it does not certify product safety or labour compliance,
 and local regulatory validation remains the factory's responsibility.
 
+## Scope and non-goals
+
+Stitchledger is a local, single-file command-line ledger, not a server,
+scheduler, orchestrator or streaming ingest pipeline. There is no DAG
+engine, backfill runner or message consumer by design: factory records
+are operational state entered and corrected through commands, not an
+event stream to replay. `pipeline run` and `pipeline health` record and
+report counts for declared watches (due work, certificate expiry, fabric
+position and similar) so an external scheduler such as cron can run them
+and alert on the exit code; scheduling itself stays outside the tool.
+Retry safety comes from idempotency keys on mutations and from bundle
+exchange, which validates every row against the declared schema, refuses
+privileged-actor and audit-history rows, applies rows under savepoints
+and reports partial application with exit code 1 instead of silently
+skipping bad data.
+
 ## Quick start
 
 Requires Python 3.10 or newer on Linux, macOS or Windows (CI tests
