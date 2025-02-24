@@ -5,8 +5,9 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, Values, bp_frac, ceil, grouped, i, pct, positive_int
-from stitchledger.errors import unusable
+from stitchledger.engine import Calc, Values, ceil, grouped, pct
+from stitchledger.errors import out_of_range
+from stitchledger.render import verdict_payload
 
 C = grouped("finance")
 
@@ -14,15 +15,15 @@ C = grouped("finance")
 @C("container_cost_cents:i pieces:i capacity_pieces:i")
 def freight_per_garment(values: Values) -> dict[str, object]:
     """Container freight spread over packed pieces, with fill check."""
-    container = Decimal(i(values, "container_cost_cents"))
-    freight_per_pieces = i(values, "pieces")
-    freight_per_capacity = i(values, "capacity_pieces")
+    container = Decimal(values.integer("container_cost_cents"))
+    freight_per_pieces = values.integer("pieces")
+    freight_per_capacity = values.integer("capacity_pieces")
     if (
         freight_per_pieces <= 0
         or freight_per_capacity <= 0
         or freight_per_pieces > freight_per_capacity
     ):
-        raise unusable("out_of_range", "pieces must be positive and within container capacity")
+        raise out_of_range("pieces must be positive and within container capacity")
     per_piece = container / freight_per_pieces
     full = container / freight_per_capacity
     return {
@@ -42,11 +43,11 @@ def factoring_cost(values: Values) -> dict[str, object]:
     buyer pays (360-day year). Net received now is what planning can
     spend; total cost is what the acceleration actually costs.
     """
-    factoring_cost_amount = Decimal(positive_int(values, "invoice_cents"))
-    advance_bp = Decimal(i(values, "advance_bp"))
-    fee_bp = Decimal(i(values, "fee_bp"))
-    rate_bp = Decimal(i(values, "annual_rate_bp"))
-    factoring_cost_days = i(values, "days")
+    factoring_cost_amount = Decimal(values.positive_int("invoice_cents"))
+    advance_bp = Decimal(values.integer("advance_bp"))
+    fee_bp = Decimal(values.integer("fee_bp"))
+    rate_bp = Decimal(values.integer("annual_rate_bp"))
+    factoring_cost_days = values.integer("days")
     advance = factoring_cost_amount * advance_bp / 10_000
     fee = factoring_cost_amount * fee_bp / 10_000
     interest = advance * rate_bp / 10_000 * Decimal(factoring_cost_days) / 360
@@ -70,9 +71,9 @@ def duty_drawback(values: Values) -> dict[str, object]:
     fabric once the garments ship; the retained share is a real cost
     per garment that belongs in the FOB price.
     """
-    duty_paid = Decimal(i(values, "duty_paid_cents"))
-    drawback_bp = Decimal(i(values, "drawback_bp"))
-    duty_drawback_pieces = positive_int(values, "pieces")
+    duty_paid = Decimal(values.integer("duty_paid_cents"))
+    drawback_bp = Decimal(values.integer("drawback_bp"))
+    duty_drawback_pieces = values.positive_int("pieces")
     refund = duty_paid * drawback_bp / 10_000
     retained = duty_paid - refund
     return {
@@ -94,15 +95,13 @@ def price_escalation(values: Values) -> dict[str, object]:
     at its own rate; the remainder (overhead, margin) stays put, so
     the blended increase is the share-weighted inflation.
     """
-    base = Decimal(positive_int(values, "base_price_cents"))
-    fabric_share = Decimal(i(values, "fabric_share_bp"))
-    fabric_inflation = Decimal(i(values, "fabric_inflation_bp"))
-    labour_share = Decimal(i(values, "labour_share_bp"))
-    labour_inflation = Decimal(i(values, "labour_inflation_bp"))
+    base = Decimal(values.positive_int("base_price_cents"))
+    fabric_share = Decimal(values.integer("fabric_share_bp"))
+    fabric_inflation = Decimal(values.integer("fabric_inflation_bp"))
+    labour_share = Decimal(values.integer("labour_share_bp"))
+    labour_inflation = Decimal(values.integer("labour_inflation_bp"))
     if fabric_share + labour_share > 10_000:
-        raise unusable(
-            "out_of_range", "fabric and labour shares cannot exceed 100 percent of price"
-        )
+        raise out_of_range("fabric and labour shares cannot exceed 100 percent of price")
     increase_bp = (fabric_share * fabric_inflation + labour_share * labour_inflation) / 10_000
     new_price = base * (1 + increase_bp / 10_000)
     return {
@@ -116,18 +115,16 @@ def price_escalation(values: Values) -> dict[str, object]:
 @C("amount_cents:m days:i annual_rate_bp:bp fee_cents:m=0")
 def lc_discount(values: Values) -> dict[str, object]:
     """Proceeds from discounting a letter-of-credit amount early."""
-    lc_discount_amount = Decimal(positive_int(values, "amount_cents"))
-    lc_discount_days = Decimal(positive_int(values, "days"))
-    lc_discount_rate = bp_frac(values, "annual_rate_bp")
-    fee = Decimal(i(values, "fee_cents"))
+    lc_discount_amount = Decimal(values.positive_int("amount_cents"))
+    lc_discount_days = Decimal(values.positive_int("days"))
+    lc_discount_rate = values.bp_frac("annual_rate_bp")
+    fee = Decimal(values.integer("fee_cents"))
     if lc_discount_rate < 0 or fee < 0:
-        raise unusable("out_of_range", "rate and fee cannot be negative")
+        raise out_of_range("rate and fee cannot be negative")
     discount = lc_discount_amount * lc_discount_rate * lc_discount_days / 365
     proceeds = lc_discount_amount - discount - fee
     if proceeds <= 0:
-        raise unusable(
-            "out_of_range", "discount and fee consume the LC amount", field="amount_cents"
-        )
+        raise out_of_range("discount and fee consume the LC amount", field="amount_cents")
     return {
         "discount_cents": int(v.quantize(discount, "1")),
         "fee_cents": int(fee),
@@ -142,22 +139,22 @@ def lc_discount(values: Values) -> dict[str, object]:
 )
 def freight_break_even(values: Values) -> dict[str, object]:
     """Air freight premium against late-delivery penalty exposure."""
-    freight_break_pieces = Decimal(positive_int(values, "pieces"))
-    air = Decimal(i(values, "air_cents_per_garment"))
-    sea = Decimal(i(values, "sea_cents_per_garment"))
-    delay_days = Decimal(i(values, "delay_days"))
-    penalty_bp = bp_frac(values, "penalty_bp_per_week")
-    order_value = Decimal(positive_int(values, "order_value_cents"))
+    freight_break_pieces = Decimal(values.positive_int("pieces"))
+    air = Decimal(values.integer("air_cents_per_garment"))
+    sea = Decimal(values.integer("sea_cents_per_garment"))
+    delay_days = Decimal(values.integer("delay_days"))
+    penalty_bp = values.bp_frac("penalty_bp_per_week")
+    order_value = Decimal(values.positive_int("order_value_cents"))
     if min(air, sea, delay_days, penalty_bp) < 0:
-        raise unusable("out_of_range", "freight, delay and penalty cannot be negative")
+        raise out_of_range("freight, delay and penalty cannot be negative")
     premium = (air - sea) * freight_break_pieces
     penalty = order_value * penalty_bp * delay_days / 7
-    return {
-        "air_premium_cents": int(v.quantize(premium, "1")),
-        "penalty_exposure_cents": int(v.quantize(penalty, "1")),
-        "saving_if_air_cents": int(v.quantize(penalty - premium, "1")),
-        "verdict": "air_cheaper" if premium < penalty else "sea_cheaper",
-    }
+    return verdict_payload(
+        "air_cheaper" if premium < penalty else "sea_cheaper",
+        air_premium_cents=int(v.quantize(premium, "1")),
+        penalty_exposure_cents=int(v.quantize(penalty, "1")),
+        saving_if_air_cents=int(v.quantize(penalty - premium, "1")),
+    )
 
 
 TRADE_CALCS: tuple[Calc, ...] = C.calcs

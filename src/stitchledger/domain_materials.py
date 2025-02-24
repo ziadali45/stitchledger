@@ -16,9 +16,9 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.domain_fabric import roll_position
 from stitchledger.domain_remnants import remnant_stock, return_remnant, shade_risk
-from stitchledger.errors import refused
+from stitchledger.errors import bad_transition, refused
 from stitchledger.records import get_record
-from stitchledger.render import Payload
+from stitchledger.render import Payload, verdict_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int
 
@@ -48,7 +48,7 @@ def close_fabric_test(session: Session, key: object, *, actor: str) -> Payload:
     with session.transaction():
         test = get_record(session, entity("fabric-test"), key)
         if test["status"] != "open":
-            raise refused("bad_transition", f"fabric-test is {test['status']}, only open closes")
+            raise bad_transition(f"fabric-test is {test['status']}, only open closes")
         close_fabric_verdict = test_verdict(
             str(test["kind"]), row_decimal(test, "result_value"), row_decimal(test, "limit_value")
         )
@@ -78,13 +78,13 @@ def roll_test_summary(session: Session, roll_id: int) -> Payload:
     for row in roll_test_rows:
         latest[str(row["kind"])] = row
     failures = sorted(kind for kind, row in latest.items() if row["verdict"] == "fail")
-    return {
-        "roll": roll["code"],
-        "kinds_tested": sorted(latest),
-        "latest": [latest[kind] for kind in sorted(latest)],
-        "failures": failures,
-        "verdict": "fail" if failures else "pass" if latest else "untested",
-    }
+    return verdict_payload(
+        "fail" if failures else "pass" if latest else "untested",
+        roll=roll["code"],
+        kinds_tested=sorted(latest),
+        latest=[latest[kind] for kind in sorted(latest)],
+        failures=failures,
+    )
 
 
 def shade_allocation(
@@ -143,16 +143,16 @@ def shade_allocation(
     if covering:
         lot = min(covering, key=lambda name: (lot_free[name], name))
         candidates = sorted(shade_allocation_lots[lot], key=lambda r: -r.free_m)
-        return {
-            "fabric_code": fabric_code,
-            "colour": colour,
-            "required_m": str(required),
-            "shade_lots": [lot],
-            "mixed_shade": False,
-            "plan": plan_from(candidates),
-            "shortfall_m": "0",
-            "verdict": "covered",
-        }
+        return verdict_payload(
+            "covered",
+            fabric_code=fabric_code,
+            colour=colour,
+            required_m=str(required),
+            shade_lots=[lot],
+            mixed_shade=False,
+            plan=plan_from(candidates),
+            shortfall_m="0",
+        )
     if allow_mixed_shade and total_free >= required:
         candidates = [
             r
@@ -160,29 +160,29 @@ def shade_allocation(
             for r in sorted(shade_allocation_lots[lot], key=lambda r: -r.free_m)
         ]
         plan = plan_from(candidates)
-        return {
-            "fabric_code": fabric_code,
-            "colour": colour,
-            "required_m": str(required),
-            "shade_lots": sorted({str(row["shade_lot"]) for row in plan}),
-            "mixed_shade": True,
-            "plan": plan,
-            "shortfall_m": "0",
-            "verdict": "covered",
-        }
+        return verdict_payload(
+            "covered",
+            fabric_code=fabric_code,
+            colour=colour,
+            required_m=str(required),
+            shade_lots=sorted({str(row["shade_lot"]) for row in plan}),
+            mixed_shade=True,
+            plan=plan,
+            shortfall_m="0",
+        )
     usable = total_free if allow_mixed_shade else max(lot_free.values(), default=Decimal(0))
-    return {
-        "fabric_code": fabric_code,
-        "colour": colour,
-        "required_m": str(required),
-        "shade_lots": sorted(shade_allocation_lots),
-        "mixed_shade": False,
-        "plan": [],
-        "total_free_m": str(total_free),
-        "largest_lot_m": str(max(lot_free.values(), default=Decimal(0))),
-        "shortfall_m": str(required - usable),
-        "verdict": "short",
-    }
+    return verdict_payload(
+        "short",
+        fabric_code=fabric_code,
+        colour=colour,
+        required_m=str(required),
+        shade_lots=sorted(shade_allocation_lots),
+        mixed_shade=False,
+        plan=[],
+        total_free_m=str(total_free),
+        largest_lot_m=str(max(lot_free.values(), default=Decimal(0))),
+        shortfall_m=str(required - usable),
+    )
 
 
 __all__ = [

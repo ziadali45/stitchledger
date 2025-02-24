@@ -10,12 +10,11 @@ from __future__ import annotations
 import pytest
 from tests.conftest import Cli
 
-from stitchledger.domain_capa_analytics import _bucket, _exposure
+from stitchledger.domain_capa_analytics import _bucket, severity_exposure
 
 
 def finding(factory: Cli, code: str, category: str, severity: str, due: str = "2026-04-15") -> None:
-    factory.create(
-        "audit-finding",
+    factory.audit_finding(
         code,
         category=category,
         severity=severity,
@@ -25,13 +24,8 @@ def finding(factory: Cli, code: str, category: str, severity: str, due: str = "2
 
 
 def action(factory: Cli, code: str, finding_code: str, due: str, owner: str) -> None:
-    factory.create(
-        "capa-action",
-        code,
-        finding_id=finding_code,
-        action=f"Correct {code}",
-        owner=owner,
-        due_date=due,
+    factory.capa_action(
+        code, finding_id=finding_code, action=f"Correct {code}", owner=owner, due_date=due
     )
 
 
@@ -64,7 +58,7 @@ def test_ageing_bucket_boundaries(days: int, bucket: str) -> None:
     ],
 )
 def test_exposure_weights(severity: str, days: int, expected: str) -> None:
-    assert str(_exposure(severity, days)) == expected
+    assert str(severity_exposure(severity, days)) == expected
 
 
 def seeded_board(factory: Cli) -> None:
@@ -268,3 +262,70 @@ def test_capa_reports(factory: Cli) -> None:
     assert capa_reports_row["open_critical"] == 1
     assert capa_reports_row["capa_actions"] == 5
     assert capa_reports_row["open_actions"] == 5
+
+
+def test_closure_forecast_critical_overdue_is_at_risk(factory: Cli) -> None:
+    seeded_board(factory)
+    payload = factory.negative("capa closure-forecast", as_of="2026-03-31")
+    assert payload["verdict"] == "closure_at_risk"
+    assert payload["open_actions"] == 4
+    assert payload["overdue"] == 2
+    assert payload["critical_overdue"] == 1
+    assert payload["due_in_horizon"] == 2
+    assert payload["must_close_in_horizon"] == 4
+    assert payload["required_per_week"] == "0.93"
+    assert payload["capacity_gap_per_week"] == "0.00"
+    assert payload["weeks_to_clear"] == "2.00"
+    assert payload["projected_clear_date"] == "2026-04-14"
+    assert payload["horizon_end"] == "2026-04-30"
+    owners = {row["owner"]: row for row in payload["rows"]}
+    assert owners["amina"]["open_actions"] == 2
+    assert owners["amina"]["overdue"] == 1
+    assert owners["amina"]["critical"] == 1
+    assert owners["amina"]["exposure"] == "24.00"
+    assert owners["rafi"]["exposure"] == "21.00"
+    assert payload["rows"][0]["owner"] == "amina"
+
+
+def test_closure_forecast_on_track(factory: Cli) -> None:
+    finding(factory, "FND-1", "quality", "major")
+    action(factory, "CAPA-1", "FND-1", "2026-04-20", "amina")
+    payload = factory.ok("capa closure-forecast", as_of="2026-03-31")
+    assert payload["verdict"] == "closure_on_track"
+    assert payload["open_actions"] == 1
+    assert payload["overdue"] == 0
+    assert payload["due_in_horizon"] == 1
+    assert payload["required_per_week"] == "0.23"
+    assert payload["weeks_to_clear"] == "0.50"
+    assert payload["projected_clear_date"] == "2026-04-03"
+
+
+def test_closure_forecast_beyond_capacity(factory: Cli) -> None:
+    finding(factory, "FND-1", "quality", "major")
+    for index in range(10):
+        action(factory, f"CAPA-{index}", "FND-1", "2026-04-05", "amina")
+    payload = factory.negative(
+        "capa closure-forecast", as_of="2026-03-31", horizon_days=7, closures_per_week=1
+    )
+    assert payload["verdict"] == "closure_beyond_capacity"
+    assert payload["must_close_in_horizon"] == 10
+    assert payload["required_per_week"] == "10.00"
+    assert payload["capacity_gap_per_week"] == "9.00"
+    assert payload["weeks_to_clear"] == "10.00"
+
+
+def test_closure_forecast_clear_book(factory: Cli) -> None:
+    payload = factory.ok("capa closure-forecast", as_of="2026-03-31")
+    assert payload["verdict"] == "clear"
+    assert payload["open_actions"] == 0
+    assert payload["projected_clear_date"] is None
+    assert payload["rows"] == []
+
+
+def test_closure_forecast_refuses_bad_capacity(factory: Cli) -> None:
+    payload = factory.unusable("capa closure-forecast", as_of="2026-03-31", closures_per_week=0)
+    assert isinstance(payload, dict)
+    assert payload["error"] == "out_of_range"
+    payload = factory.unusable("capa closure-forecast", as_of="2026-03-31", horizon_days=3)
+    assert isinstance(payload, dict)
+    assert payload["error"] == "out_of_range"

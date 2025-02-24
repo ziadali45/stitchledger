@@ -6,7 +6,7 @@ from datetime import date
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.errors import refused, unusable
+from stitchledger.errors import bad_transition, refused, unusable
 from stitchledger.records import get_record
 from stitchledger.render import Payload
 from stitchledger.specs import entity
@@ -20,7 +20,7 @@ def move_bundle(session: Session, key: object, *, to_stage: str, actor: str) -> 
     with session.transaction():
         bundle = get_record(session, entity("bundle"), key)
         if bundle["status"] in {"shipped", "short"}:
-            raise refused("bad_transition", f"bundle is {bundle['status']} and cannot move")
+            raise bad_transition(f"bundle is {bundle['status']} and cannot move")
         current = STAGES.index(str(bundle["stage"]))
         target = STAGES.index(to_stage)
         if target != current + 1:

@@ -15,7 +15,7 @@ from datetime import date
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.render import Payload, dated_payload
+from stitchledger.render import Payload, dated_payload, verdict_payload
 from stitchledger.store import Session, row_decimal, row_int
 
 AGE_BUCKETS = ((30, "0_30_days"), (90, "31_90_days"), (180, "91_180_days"))
@@ -99,8 +99,8 @@ def trim_cover(session: Session) -> Payload:
     """
     trim_cover_rows = session.fetchall(
         "SELECT b.item_code,"
-        " SUM(po.quantity * CAST(b.consumption AS REAL)"
-        "   * (1 + b.wastage_bp / 10000.0)) AS demand,"
+        " dec_sum(dec_div(dec_mul(po.quantity, b.consumption,"
+        "   10000 + b.wastage_bp), 10000)) AS demand,"
         " COALESCE((SELECT SUM(t.quantity) FROM trim_stock t"
         "   WHERE t.item_code = b.item_code AND t.status != 'depleted'), 0) AS stock,"
         " MAX(b.unit) AS unit, MAX(b.unit_cost_cents) AS unit_cost_cents"
@@ -130,12 +130,12 @@ def trim_cover(session: Session) -> Payload:
             }
         )
     short = [str(item["item_code"]) for item in items if item["verdict"] == "short"]
-    return {
-        "items": items,
-        "short_items": short,
-        "surplus_value_cents": sum(row_int(item, "surplus_value_cents") for item in items),
-        "verdict": "short" if short else "covered",
-    }
+    return verdict_payload(
+        "short" if short else "covered",
+        items=items,
+        short_items=short,
+        surplus_value_cents=sum(row_int(item, "surplus_value_cents") for item in items),
+    )
 
 
 def remnant_plan(session: Session, *, min_metres: str) -> Payload:
@@ -150,7 +150,7 @@ def remnant_plan(session: Session, *, min_metres: str) -> Payload:
         "SELECT fr.fabric_code, r.colour, r.shade_lot, r.metres, r.code"
         " FROM remnants r JOIN fabric_rolls fr ON fr.id = r.roll_id"
         " WHERE r.status = 'available'"
-        " ORDER BY fr.fabric_code, r.colour, CAST(r.metres AS REAL) DESC"
+        " ORDER BY fr.fabric_code, r.colour, r.metres COLLATE DEC DESC"
     )
     groups: dict[tuple[str, str, str], dict[str, object]] = {}
     usable = Decimal(0)
@@ -186,13 +186,13 @@ def remnant_plan(session: Session, *, min_metres: str) -> Payload:
         for group in groups.values()
     ]
     remnant_plan_total = usable + below
-    return {
-        "min_metres": str(minimum),
-        "groups": rendered,
-        "usable_metres": str(v.quantize(usable, "0.01")),
-        "below_minimum_metres": str(v.quantize(below, "0.01")),
-        "below_minimum_pct": v.percent_text(int(below * 100), int(remnant_plan_total * 100))
+    return verdict_payload(
+        "usable" if usable > 0 else "none_usable",
+        min_metres=str(minimum),
+        groups=rendered,
+        usable_metres=str(v.quantize(usable, "0.01")),
+        below_minimum_metres=str(v.quantize(below, "0.01")),
+        below_minimum_pct=v.percent_text(int(below * 100), int(remnant_plan_total * 100))
         if remnant_plan_total
         else "0.00",
-        "verdict": "usable" if usable > 0 else "none_usable",
-    }
+    )

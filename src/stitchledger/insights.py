@@ -4,19 +4,24 @@ Report families live in :mod:`stitchledger.insights_orders`,
 :mod:`stitchledger.insights_finance` and
 :mod:`stitchledger.insights_stock`; this module owns the registry,
 the runner and cross-entity search. Queries aggregate in SQL with
-named ``:as_of`` / ``:limit`` parameters; Python only shapes rows.
+named ``:as_of`` parameter; the runner appends the bound
+``LIMIT :limit`` once, so a declared report states its ordering and
+never repeats the limit clause. Python only shapes rows.
 """
 
 from __future__ import annotations
 
+import re
 from datetime import date
 
 from stitchledger import validate as v
-from stitchledger.errors import unusable
+from stitchledger.errors import out_of_range, unusable
 from stitchledger.insights_finance import FINANCE_REPORTS
 from stitchledger.insights_operations import OPERATIONS_REPORTS
 from stitchledger.insights_orders import ORDERS_REPORTS
 from stitchledger.insights_risk import RISK_REPORTS
+from stitchledger.insights_round6 import ROUND6_REPORTS
+from stitchledger.insights_round6_more import ROUND6_MORE_REPORTS
 from stitchledger.insights_stock import STOCK_REPORTS
 from stitchledger.report_types import Report
 from stitchledger.specs import ENTITIES
@@ -25,7 +30,13 @@ from stitchledger.store import Session
 __all__ = ["REPORTS", "Report", "list_reports", "run_report", "search_records"]
 
 REPORTS: tuple[Report, ...] = (
-    ORDERS_REPORTS + FINANCE_REPORTS + STOCK_REPORTS + RISK_REPORTS + OPERATIONS_REPORTS
+    ORDERS_REPORTS
+    + FINANCE_REPORTS
+    + STOCK_REPORTS
+    + RISK_REPORTS
+    + OPERATIONS_REPORTS
+    + ROUND6_REPORTS
+    + ROUND6_MORE_REPORTS
 )
 
 BY_NAME: dict[str, Report] = {report.name: report for report in REPORTS}
@@ -45,8 +56,14 @@ def run_report(session: Session, name: str, *, as_of: date, limit: int = 50) -> 
     if report is None:
         raise unusable("unknown_report", f"unknown report {name!r}", report=name)
     if not 1 <= limit <= 500:
-        raise unusable("out_of_range", "limit must be between 1 and 500", field="limit")
-    run_report_rows = session.fetchall(report.sql, {"as_of": as_of.isoformat(), "limit": limit})
+        raise out_of_range("limit must be between 1 and 500", field="limit")
+    # One home for the limit clause: declared SQL ends at its ORDER BY
+    # (or aggregate), the runner binds the caller's limit here. A
+    # report that declares its own LIMIT keeps it untouched.
+    sql = report.sql
+    if not re.search(r"\bLIMIT\b", sql, re.IGNORECASE):
+        sql = f"{sql.rstrip()} LIMIT :limit"
+    run_report_rows = session.fetchall(sql, {"as_of": as_of.isoformat(), "limit": limit})
     return {
         "report": name,
         "description": report.description,
@@ -65,7 +82,7 @@ def search_records(session: Session, term: str, *, limit: int = 50) -> dict[str,
     """
     term = v.require_text(term, "term", max_len=100)
     if not 1 <= limit <= 500:
-        raise unusable("out_of_range", "limit must be between 1 and 500", field="limit")
+        raise out_of_range("limit must be between 1 and 500", field="limit")
     pattern = f"%{v.escape_like(term)}%"
     # One UNION ALL over every coded entity table: table and column
     # names come from the declared specs (a closed allowlist), the

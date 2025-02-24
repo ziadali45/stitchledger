@@ -18,7 +18,7 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.errors import refused
 from stitchledger.records import get_record
-from stitchledger.render import Payload
+from stitchledger.render import Payload, verdict_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int
 
@@ -122,15 +122,15 @@ def trim_queue(session: Session, *, item_code: object) -> Payload:
             "unknown_trim_item", f"no open demand or stock for trim item {code}", item_code=code
         )
     total_shortfall = sum(item.shortfall for item in allocations)
-    return {
-        "item_code": code,
-        "stock": stock,
-        "open_orders": len(allocations),
-        "total_required": sum(item.demand.required for item in allocations),
-        "total_shortfall": total_shortfall,
-        "rows": [item.public() for item in allocations],
-        "verdict": "shortage" if total_shortfall else "covered",
-    }
+    return verdict_payload(
+        "shortage" if total_shortfall else "covered",
+        item_code=code,
+        stock=stock,
+        open_orders=len(allocations),
+        total_required=sum(item.demand.required for item in allocations),
+        total_shortfall=total_shortfall,
+        rows=[item.public() for item in allocations],
+    )
 
 
 def order_trim_position(session: Session, po_id: int) -> Payload:
@@ -169,13 +169,13 @@ def order_trim_position(session: Session, po_id: int) -> Payload:
                 "state": mine.state if mine else "not_open",
             }
         )
-    return {
-        "purchase_order": order_trim_order["code"],
-        "status": order_trim_order["status"],
-        "items": order_trim_rows,
-        "total_shortfall": shortfall_total,
-        "verdict": "shortage" if shortfall_total else "covered",
-    }
+    return verdict_payload(
+        "shortage" if shortfall_total else "covered",
+        purchase_order=order_trim_order["code"],
+        status=order_trim_order["status"],
+        items=order_trim_rows,
+        total_shortfall=shortfall_total,
+    )
 
 
 def trim_reorder(session: Session) -> Payload:
@@ -212,9 +212,9 @@ def trim_reorder(session: Session) -> Payload:
                 ),
             }
         )
-    return {
-        "items_to_reorder": len(trim_reorder_rows),
-        "estimated_total_cents": total_cost,
-        "rows": trim_reorder_rows,
-        "verdict": "reorder_needed" if trim_reorder_rows else "stock_covers_demand",
-    }
+    return verdict_payload(
+        "reorder_needed" if trim_reorder_rows else "stock_covers_demand",
+        items_to_reorder=len(trim_reorder_rows),
+        estimated_total_cents=total_cost,
+        rows=trim_reorder_rows,
+    )

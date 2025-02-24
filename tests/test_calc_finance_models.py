@@ -43,7 +43,7 @@ def test_buyer_rebate_accrual_retroactive_vs_marginal() -> None:
     assert below_outcome["verdict"] == "no_rebate_due"
     assert below_outcome["retroactive_rebate_cents"] == 0
     unordered_case = {**rebate_case, "thresholds_cents": "10000000,5000000,20000000"}
-    assert_calc_refusal("buyer-rebate-accrual", unordered_case, "out_of_range")
+    assert_calc_refusal("buyer-rebate-accrual", unordered_case)
 
 
 def test_returns_reserve_net_of_recovery() -> None:
@@ -134,9 +134,7 @@ def test_duty_deferral_benefit_net_of_fee() -> None:
     assert deferral_outcome["verdict"] == "deferral_pays"
     costly_outcome = run_calc("duty-deferral-benefit", {**deferral_case, "fee_cents": "200000"})
     assert costly_outcome["verdict"] == "deferral_costly"
-    assert_calc_refusal(
-        "duty-deferral-benefit", {**deferral_case, "deferral_days": "400"}, "out_of_range"
-    )
+    assert_calc_refusal("duty-deferral-benefit", {**deferral_case, "deferral_days": "400"})
 
 
 def test_withholding_gross_up_uplift() -> None:

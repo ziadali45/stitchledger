@@ -4,7 +4,42 @@ All notable changes to Stitchledger are recorded here. Versions follow
 semantic versioning; the package version has one source of truth in
 `src/stitchledger/__init__.py`.
 
-## Unreleased
+## 0.6.0
+
+Decimal quantities now aggregate exactly in SQL: the store registers
+`dec_sum`/`dec_max`/`dec_min`/`dec_mul`/`dec_div`/`dec_sub`/`dec_round`
+and a `DEC` collation, and every board/report `CAST(... AS REAL)` is
+converted, so metres, kilograms, minutes and consumption never pass
+through a binary float. Decimal report fields render as exact strings.
+
+Depth on the existing 52 entities: cutting-stock roll planning with
+exact search, CAPA closure forecast, packing integrity audit,
+cumulative schedule capacity profile by ship week, defect escape
+exposure in packed quantity, line rebalance planning for a target
+output, and an invoice dunning action queue. Calculator families
+for textile construction and testing, dyeing, sewing and finishing,
+warehouse storage and flow, merchandising range and channel,
+workplace and safety compliance, upkeep and energy, printing and
+decoration, garment laundry, packaging materials, and laboratory
+models (regain, evenness, seam and fastener strength, rub fastness,
+lab-dip delta-E; calculator parameters gain a signed decimal kind
+for CIELAB axes). Sixty insight reports on exposure,
+yield, coverage, recovery, lag and productivity. Large calculator
+modules were split at thematic seams (range/channel, upkeep/energy,
+storage/flow, workplace/safety, fabric physical/surface, dye
+recipe/process, sewing/finishing, yarn/fabric construction), as
+were the CAPA closure forecast and packing integrity boards. The
+surface is 490 leaf commands over 52 entities, 471 calculators and
+257 insight reports; schema migrations remain at v13 with frozen,
+hash-pinned DDL.
+
+Known limitations: the duplication gate remains red against its
+ratcheting ceilings, which were not raised: duplicate-extra 6,345
+against a ceiling of 800 and 60 repeated six-line blocks against 3,
+while filtered duplication (15.36% against 18.0) and near-duplicate
+pairs (0) stay inside theirs. Conversion removed idiom more slowly
+than depth added declared-row surface. Actor identity remains
+attribution, not authentication.
 
 ## 0.5.0
 

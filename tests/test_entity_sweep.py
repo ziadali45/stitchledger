@@ -21,7 +21,7 @@ def test_every_entity_has_bound_crud_commands() -> None:
         if spec.transitions:
             assert f"{spec.name} transition" in names, spec.name
     # 52 entities x 4 verbs + transitions + core/domain leaves.
-    assert len(names) == 483
+    assert len(names) == 490
 
 
 @pytest.mark.parametrize("entity_name", ENTITY_NAMES)
@@ -128,7 +128,7 @@ def test_cli_global_flags_and_usage_errors(cli: Cli) -> None:
     # --version is a global flag; through the helper it lands after --db.
     assert cli_global_code in {0, 2}
     if cli_global_code == 0:
-        assert "0.5.0" in text
+        assert "0.6.0" in text
     cli_global_code, _, stderr = cli.text("buyer", "list", "--bogus-flag")
     assert cli_global_code == 2
     assert "bogus" in stderr or "unrecognized" in stderr

@@ -6,9 +6,7 @@ from tests.conftest import Cli, certificate, produce
 
 
 def test_tna_slack_board_open_tasks_by_order(factory: Cli) -> None:
-    factory.create(
-        "tna-task", po_id="PO-1", name="Fabric in house", owner="amina", planned_date="2026-03-01"
-    )
+    factory.tna_task(name="Fabric in house", owner="amina", planned_date="2026-03-01")
     slack_board = factory.negative("planning tna-slack", as_of="2026-03-25")
     assert slack_board["verdict"] == "tna_at_risk"
     assert slack_board["orders"] >= 1
@@ -24,9 +22,7 @@ def test_amendment_ageing_board_proposed_kinds(factory: Cli) -> None:
     empty_board = factory.ok("planning amendment-ageing", as_of="2026-03-25")
     assert empty_board["verdict"] == "amendments_current"
     assert empty_board["proposed"] == 0
-    factory.create(
-        "order-amendment", code="AMD-1", kind="quantity", new_quantity=1200, reason="buyer upsized"
-    )
+    factory.order_amendment(code="AMD-1", new_quantity=1200, reason="buyer upsized")
     ageing_board = factory.negative("planning amendment-ageing", as_of="2030-01-01")
     assert ageing_board["verdict"] == "amendments_stale"
     assert ageing_board["proposed"] == 1
@@ -54,19 +50,9 @@ def test_certificate_horizon_board_expired_and_expiring(factory: Cli) -> None:
 
 
 def test_certification_gap_board_cliff_skill(factory: Cli) -> None:
-    factory.create(
-        "operator-certification",
-        code="CERT-OP1",
-        operator_code="OP-1",
-        skill="sewing",
-        expiry_date="2026-04-15",
-    )
-    factory.create(
-        "operator-certification",
-        code="CERT-OP2",
-        operator_code="OP-2",
-        skill="quality",
-        expiry_date="2027-04-15",
+    factory.operator_certification(code="CERT-OP1", skill="sewing", expiry_date="2026-04-15")
+    factory.operator_certification(
+        code="CERT-OP2", operator_code="OP-2", skill="quality", expiry_date="2027-04-15"
     )
     gap_board = factory.negative("quality certification-gap", as_of="2026-03-25", horizon_days=60)
     assert gap_board["verdict"] == "certification_cliff"
@@ -79,11 +65,11 @@ def test_certification_gap_board_cliff_skill(factory: Cli) -> None:
 
 
 def test_wash_batch_board_done_and_failed(factory: Cli) -> None:
-    factory.create("wash-recipe", code="WR-1")
-    factory.create("wash-batch", code="WB-1", quantity=500, garment_weight_kg="125")
+    factory.wash_recipe(code="WR-1")
+    factory.wash_batch(code="WB-1", quantity=500)
     factory.ok("wash-batch transition", key="WB-1", to="running")
     factory.ok("wash-batch complete", key="WB-1", shrinkage_bp=320, completed_date="2026-03-10")
-    factory.create("wash-batch", code="WB-2", quantity=300, garment_weight_kg="75")
+    factory.wash_batch(code="WB-2", quantity=300, garment_weight_kg="75")
     factory.ok("wash-batch transition", key="WB-2", to="running")
     factory.ok("wash-batch fail", key="WB-2", reason="machine fault")
     wash_board = factory.negative("planning wash-batches", as_of="2027-01-15", days=365)
@@ -99,8 +85,8 @@ def test_wash_batch_board_done_and_failed(factory: Cli) -> None:
 
 
 def test_label_batch_board_void_share(factory: Cli) -> None:
-    factory.create("label-batch", code="LB-1", label_count=100)
-    factory.create("label-batch", code="LB-2", kind="piece", prefix="PCE", label_count=50)
+    factory.label_batch(code="LB-1", label_count=100)
+    factory.label_batch(code="LB-2", kind="piece", prefix="PCE")
     factory.ok("label-batch void", key="LB-2", reason="printer jam")
     label_board = factory.negative("planning label-batches", as_of="2026-03-25")
     assert label_board["verdict"] == "label_voids_present"
@@ -114,20 +100,10 @@ def test_label_batch_board_void_share(factory: Cli) -> None:
 
 
 def test_incentive_payout_board_zero_share(factory: Cli) -> None:
-    factory.create("incentive-scheme", code="INC-STD")
-    factory.create(
-        "line-operator",
-        operator_code="OP-1",
-        name="Operator OP-1",
-        skill_grade="A",
-        efficiency_bp=9000,
-    )
-    factory.create(
-        "line-operator",
-        operator_code="OP-2",
-        name="Operator OP-2",
-        skill_grade="A",
-        efficiency_bp=7000,
+    factory.incentive_scheme(code="INC-STD")
+    factory.line_operator(name="Operator OP-1", skill_grade="A", efficiency_bp=9000)
+    factory.line_operator(
+        operator_code="OP-2", name="Operator OP-2", skill_grade="A", efficiency_bp=7000
     )
     produce(factory, 1000, entry_date="2026-03-20", defects=10)
     factory.ok("incentive calculate", key="INC-STD", line="L-1", period="2026-03")
@@ -143,23 +119,11 @@ def test_incentive_payout_board_zero_share(factory: Cli) -> None:
 
 
 def test_fit_comment_board_critical_open(factory: Cli) -> None:
-    factory.create("sample", code="SMP-FIT")
-    factory.create(
-        "fit-comment",
-        code="FC-1",
-        sample_id="SMP-FIT",
-        area="sleeve",
-        comment="sleeve pitch twisted",
-        severity="critical",
+    factory.sample(code="SMP-FIT")
+    factory.fit_comment(
+        code="FC-1", area="sleeve", comment="sleeve pitch twisted", severity="critical"
     )
-    factory.create(
-        "fit-comment",
-        code="FC-2",
-        sample_id="SMP-FIT",
-        area="hem",
-        comment="hem uneven",
-        severity="minor",
-    )
+    factory.fit_comment(code="FC-2", area="hem", comment="hem uneven", severity="minor")
     comment_board = factory.negative("quality fit-comments", as_of="2030-01-01")
     assert comment_board["verdict"] == "fit_critical_open"
     assert comment_board["critical_open"] == 1

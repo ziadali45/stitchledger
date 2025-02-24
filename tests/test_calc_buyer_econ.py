@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from tests.conftest import calc_cases, calc_refusals
 
-CASES = [
+BUYER_ECON_CASES = [
     (
         "dynamic-discount-apr",
         {"discount_bp": "200", "pay_days": "10", "net_days": "60"},
@@ -128,12 +128,12 @@ CASES = [
 ]
 
 
-@calc_cases(CASES, "finance")
+@calc_cases(BUYER_ECON_CASES, "finance")
 def test_buyer_econ_calculator_exact_outcomes() -> None:
     pass
 
 
-REFUSALS = [
+BUYER_ECON_REFUSALS = [
     ("dynamic-discount-apr", {"discount_bp": "0"}, "zero_discount"),
     (
         "dynamic-discount-apr",
@@ -141,10 +141,10 @@ REFUSALS = [
         "bad_terms",
     ),
     ("concentration-hhi", {"share_a_bp": "6000", "share_b_bp": "5000"}, "share_over_100"),
-    ("npv-machine", {"cost_cents": "0", "annual_saving_cents": "10", "years": "5"}, "out_of_range"),
+    ("npv-machine", {"cost_cents": "0", "annual_saving_cents": "10", "years": "5"}),
 ]
 
 
-@calc_refusals(REFUSALS)
+@calc_refusals(BUYER_ECON_REFUSALS)
 def test_buyer_econ_calculator_refusals() -> None:
     pass

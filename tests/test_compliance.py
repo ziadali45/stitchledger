@@ -75,20 +75,17 @@ def test_composition_label_problems_listed(factory: Cli) -> None:
 
 
 def finding_with_capa(factory: Cli) -> None:
-    factory.create(
-        "audit-finding",
+    factory.audit_finding(
         "FND-1",
         category="safety",
         severity="critical",
         description="Blocked fire exit",
         due_date="2026-03-15",
     )
-    factory.create(
-        "capa-action", "CAPA-1", action="Clear exit corridor", owner="Rahim", due_date="2026-03-10"
+    factory.capa_action(
+        "CAPA-1", action="Clear exit corridor", owner="Rahim", due_date="2026-03-10"
     )
-    factory.create(
-        "capa-action", "CAPA-2", action="Monthly exit drill", owner="Rahim", due_date="2026-04-10"
-    )
+    factory.capa_action("CAPA-2", action="Monthly exit drill", owner="Rahim", due_date="2026-04-10")
 
 
 def test_capa_status_and_closure_guard(factory: Cli) -> None:
@@ -127,12 +124,8 @@ def test_capa_overdue_worst_first(factory: Cli) -> None:
         description="Missing training record",
         due_date="2026-03-01",
     )
-    factory.create(
-        "capa-action",
-        "CAPA-9",
-        finding_id="FND-2",
-        action="File training records",
-        due_date="2026-02-01",
+    factory.capa_action(
+        "CAPA-9", finding_id="FND-2", action="File training records", due_date="2026-02-01"
     )
     capa_overdue_payload = factory.negative("capa overdue", as_of="2026-03-20")
     assert capa_overdue_payload["overdue"] == 2

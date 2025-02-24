@@ -65,9 +65,9 @@ def test_four_point_limit_setting_changes_verdict(factory: Cli) -> None:
 
 def test_aql_default_setting_applies(factory: Cli) -> None:
     factory.ok("settings set", key="aql_default", value="1.0")
-    created = factory.create("inspection", code="INS-1")
+    created = factory.inspection(code="INS-1")
     assert created["plan"]["aql"] == "1.0"
-    explicit = factory.create("inspection", code="INS-2", aql="4.0")
+    explicit = factory.inspection(code="INS-2", aql="4.0")
     assert explicit["plan"]["aql"] == "4.0"
     assert explicit["accept_no"] > created["accept_no"]
 
@@ -86,10 +86,8 @@ def test_overhead_default_setting_applies(factory: Cli) -> None:
 def test_pipeline_new_watches_count(factory: Cli) -> None:
     finding_with_capa(factory)
     milestone(factory, "LC-1", 5000, due="2026-03-01")
-    factory.create("fabric-test", code="FT-1", kind="shrinkage", result_value="-2", limit_value="4")
-    factory.create(
-        "finishing-entry", code="FIN-1", process="wash", quantity=100, entry_date="2026-03-20"
-    )
+    factory.fabric_test(code="FT-1", kind="shrinkage", result_value="-2", limit_value="4")
+    factory.finishing_entry(code="FIN-1", process="wash", quantity=100, entry_date="2026-03-20")
     capa = factory.ok("pipeline run", kind="capa_watch", as_of="2026-03-20")
     assert capa["summary"]["capa_actions_overdue"] == 1
     lc = factory.ok("pipeline run", kind="lc_watch", as_of="2026-03-20")

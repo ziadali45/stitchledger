@@ -15,7 +15,7 @@ from datetime import date
 
 from stitchledger import validate as v
 from stitchledger.records import get_record
-from stitchledger.render import Payload, dated_payload
+from stitchledger.render import Payload, dated_payload, verdict_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
@@ -118,17 +118,17 @@ def first_pass(session: Session, *, kind: object = "") -> Payload:
                 "defects_per_hundred": v.percent_text(row_defects, row_sampled),
             }
         )
-    return {
-        "kind_filter": kind_text,
-        "lots": first_pass_lots,
-        "accepted": accepted,
-        "sampled": sampled,
-        "defects": defects,
-        "yield_pct": v.percent_text(accepted, first_pass_lots),
-        "defects_per_hundred": v.percent_text(defects, sampled),
-        "by_kind": by_kind,
-        "verdict": "no_closed_inspections" if first_pass_lots == 0 else "measured",
-    }
+    return verdict_payload(
+        "no_closed_inspections" if first_pass_lots == 0 else "measured",
+        kind_filter=kind_text,
+        lots=first_pass_lots,
+        accepted=accepted,
+        sampled=sampled,
+        defects=defects,
+        yield_pct=v.percent_text(accepted, first_pass_lots),
+        defects_per_hundred=v.percent_text(defects, sampled),
+        by_kind=by_kind,
+    )
 
 
 def defect_profile(session: Session, po_id: int) -> Payload:
@@ -154,17 +154,18 @@ def defect_profile(session: Session, po_id: int) -> Payload:
         " ORDER BY defects DESC, d.defect_code LIMIT 10",
         (po_id,),
     )
-    return {
-        "purchase_order": defect_profile_order["code"],
-        "total_defects": defect_profile_total,
-        "critical_defects": critical,
-        "critical_share_pct": v.percent_text(critical, defect_profile_total),
-        "defects_per_thousand_pieces": v.percent_text(
+    return verdict_payload(
+        "critical_present" if critical else "no_critical",
+        purchase_order=defect_profile_order["code"],
+        total_defects=defect_profile_total,
+        critical_defects=critical,
+        critical_share_pct=v.percent_text(critical, defect_profile_total),
+        defects_per_thousand_pieces=v.percent_text(
             defect_profile_total, row_int(defect_profile_order, "quantity") // 10
         )
         if row_int(defect_profile_order, "quantity") >= 10
         else "0.00",
-        "by_category": [
+        by_category=[
             {
                 "category": name,
                 "defects": defect_profile_count,
@@ -172,7 +173,7 @@ def defect_profile(session: Session, po_id: int) -> Payload:
             }
             for name, defect_profile_count in sorted(by_category.items(), key=lambda item: -item[1])
         ],
-        "by_category_severity": [
+        by_category_severity=[
             {
                 "category": row["category"],
                 "severity": row["severity"],
@@ -180,8 +181,7 @@ def defect_profile(session: Session, po_id: int) -> Payload:
             }
             for row in defect_rows
         ],
-        "top_defect_codes": [
+        top_defect_codes=[
             {"defect_code": row["defect_code"], "defects": row_int(row, "defects")} for row in top
         ],
-        "verdict": "critical_present" if critical else "no_critical",
-    }
+    )

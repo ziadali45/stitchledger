@@ -11,19 +11,9 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import (
-    Calc,
-    Values,
-    bp_frac,
-    ceil,
-    d,
-    grouped,
-    i,
-    pct,
-    positive,
-    positive_int,
-)
+from stitchledger.engine import Calc, Values, ceil, grouped, pct
 from stitchledger.errors import unusable
+from stitchledger.render import verdict_payload
 
 C = grouped("planning")
 
@@ -31,10 +21,10 @@ C = grouped("planning")
 @C("days_left remaining_minutes daily_capacity_minutes")
 def critical_ratio(values: Values) -> dict[str, object]:
     """Business days left per working day of remaining work."""
-    critical_ratio_capacity = positive(values, "daily_capacity_minutes")
-    remaining = positive(values, "remaining_minutes")
+    critical_ratio_capacity = values.positive("daily_capacity_minutes")
+    remaining = values.positive("remaining_minutes")
     work_days = remaining / critical_ratio_capacity
-    ratio = d(values, "days_left") / work_days
+    ratio = values.decimal("days_left") / work_days
     critical_ratio_state = (
         "expedite" if ratio < 1 else "tight" if ratio < Decimal("1.5") else "feasible"
     )
@@ -48,10 +38,10 @@ def critical_ratio(values: Values) -> dict[str, object]:
 @C("daily_demand:i lead_days safety_bp:bp=1000 container_qty:i")
 def kanban_cards(values: Values) -> dict[str, object]:
     """Pull cards to cover lead-time demand plus safety, by container."""
-    demand = positive_int(values, "daily_demand")
-    lead = positive(values, "lead_days")
-    container = positive_int(values, "container_qty")
-    covered = Decimal(demand) * lead * (1 + bp_frac(values, "safety_bp"))
+    demand = values.positive_int("daily_demand")
+    lead = values.positive("lead_days")
+    container = values.positive_int("container_qty")
+    covered = Decimal(demand) * lead * (1 + values.bp_frac("safety_bp"))
     cards = ceil(covered / container)
     return {
         "demand_to_cover": v.quantize(covered, "0.01"),
@@ -63,9 +53,9 @@ def kanban_cards(values: Values) -> dict[str, object]:
 @C("throughput_per_day flow_days buffer_bp:bp=1000")
 def conwip_limit(values: Values) -> dict[str, object]:
     """Constant-WIP cap from Little's law at a stated flow time."""
-    throughput = positive(values, "throughput_per_day")
-    flow = positive(values, "flow_days")
-    exact = throughput * flow * (1 + bp_frac(values, "buffer_bp"))
+    throughput = values.positive("throughput_per_day")
+    flow = values.positive("flow_days")
+    exact = throughput * flow * (1 + values.bp_frac("buffer_bp"))
     return {
         "exact_wip": v.quantize(exact, "0.01"),
         "wip_cap_pieces": ceil(exact),
@@ -76,12 +66,12 @@ def conwip_limit(values: Values) -> dict[str, object]:
 @C("style_a_share_bp:bp style_b_share_bp:bp daily_pieces:i shift_minutes=480")
 def heijunka_mix(values: Values) -> dict[str, object]:
     """Levelled daily pieces per style, allocated by largest remainder."""
-    share_a = i(values, "style_a_share_bp")
-    share_b = i(values, "style_b_share_bp")
+    share_a = values.integer("style_a_share_bp")
+    share_b = values.integer("style_b_share_bp")
     if share_a + share_b > 10000:
         raise unusable("share_over_100", "style shares exceed 10000 basis points in total")
-    heijunka_mix_pieces = positive_int(values, "daily_pieces")
-    shift = positive(values, "shift_minutes")
+    heijunka_mix_pieces = values.positive_int("daily_pieces")
+    shift = values.positive("shift_minutes")
     exact = [
         Decimal(heijunka_mix_pieces * heijunka_mix_share) / 10000
         for heijunka_mix_share in (share_a, share_b, 10000 - share_a - share_b)
@@ -104,30 +94,30 @@ def heijunka_mix(values: Values) -> dict[str, object]:
 @C("styles:i changeover_minutes available_minutes runs_per_style:i=1")
 def changeover_sequence(values: Values) -> dict[str, object]:
     """Shift minutes lost to style changeovers at a stated run count."""
-    styles = positive_int(values, "styles")
-    runs = positive_int(values, "runs_per_style")
-    changeover = positive(values, "changeover_minutes")
-    available = positive(values, "available_minutes")
+    styles = values.positive_int("styles")
+    runs = values.positive_int("runs_per_style")
+    changeover = values.positive("changeover_minutes")
+    available = values.positive("available_minutes")
     switches = styles * runs - 1
     lost = Decimal(switches) * changeover
     sewing = available - lost
-    return {
-        "switches": switches,
-        "changeover_minutes_total": v.quantize(lost, "0.01"),
-        "sewing_minutes_left": v.quantize(sewing, "0.01"),
-        "changeover_share_pct": pct(lost, available),
-        "verdict": "feasible" if sewing > 0 else "infeasible",
-    }
+    return verdict_payload(
+        "feasible" if sewing > 0 else "infeasible",
+        switches=switches,
+        changeover_minutes_total=v.quantize(lost, "0.01"),
+        sewing_minutes_left=v.quantize(sewing, "0.01"),
+        changeover_share_pct=pct(lost, available),
+    )
 
 
 @C("job_a_minutes job_a_due_days job_b_minutes job_b_due_days daily_capacity_minutes")
 def dispatch_tardiness(values: Values) -> dict[str, object]:
     """Total tardiness of two jobs in each order on pooled capacity."""
-    dispatch_tardiness_capacity = positive(values, "daily_capacity_minutes")
-    minutes_a = positive(values, "job_a_minutes")
-    minutes_b = positive(values, "job_b_minutes")
-    due_a = d(values, "job_a_due_days")
-    due_b = d(values, "job_b_due_days")
+    dispatch_tardiness_capacity = values.positive("daily_capacity_minutes")
+    minutes_a = values.positive("job_a_minutes")
+    minutes_b = values.positive("job_b_minutes")
+    due_a = values.decimal("job_a_due_days")
+    due_b = values.decimal("job_b_due_days")
 
     def tardiness(
         first_minutes: Decimal, first_due: Decimal, second_minutes: Decimal, second_due: Decimal

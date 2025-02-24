@@ -12,8 +12,8 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.errors import unusable
-from stitchledger.render import Payload, dated_payload
+from stitchledger.errors import out_of_range
+from stitchledger.render import Payload, board_payload, verdict_payload
 from stitchledger.store import Session, row_int, row_text
 
 
@@ -89,14 +89,14 @@ def order_risk_scoreboard(session: Session, *, as_of: date) -> Payload:
         )
     critical = sum(1 for order_risk_entry in risk_entries if order_risk_entry["band"] == "critical")
     watch = sum(1 for order_risk_entry in risk_entries if order_risk_entry["band"] == "watch")
-    return {
-        "as_of": day,
-        "open_orders": len(risk_entries),
-        "critical": critical,
-        "watch": watch,
-        "rows": risk_entries,
-        "verdict": "critical_present" if critical else "watch_present" if watch else "steady_book",
-    }
+    return verdict_payload(
+        "critical_present" if critical else "watch_present" if watch else "steady_book",
+        as_of=day,
+        open_orders=len(risk_entries),
+        critical=critical,
+        watch=watch,
+        rows=risk_entries,
+    )
 
 
 def fabric_cover_horizon(session: Session, *, as_of: date) -> Payload:
@@ -110,9 +110,9 @@ def fabric_cover_horizon(session: Session, *, as_of: date) -> Payload:
     """
     cover_rows = session.fetchall(
         "SELECT fr.fabric_code, fr.colour,"
-        " SUM(CAST(fr.inspected_m AS REAL)) AS inspected_m,"
-        " SUM(CASE WHEN fr.status = 'received' THEN CAST(fr.length_m AS REAL)"
-        "     ELSE 0 END) AS uninspected_m,"
+        " dec_sum(fr.inspected_m) AS inspected_m,"
+        " dec_sum(CASE WHEN fr.status = 'received' THEN fr.length_m"
+        "     ELSE '0' END) AS uninspected_m,"
         " COUNT(*) AS rolls"
         " FROM fabric_rolls fr WHERE fr.status != 'rejected'"
         " GROUP BY fr.fabric_code, fr.colour"
@@ -120,7 +120,7 @@ def fabric_cover_horizon(session: Session, *, as_of: date) -> Payload:
         (),
     )
     held_rows = session.fetchall(
-        "SELECT fr.fabric_code, fr.colour, SUM(CAST(r.metres AS REAL)) AS held_m,"
+        "SELECT fr.fabric_code, fr.colour, dec_sum(r.metres) AS held_m,"
         " COUNT(DISTINCT r.po_id) AS held_orders"
         " FROM reservations r JOIN fabric_rolls fr ON fr.id = r.roll_id"
         " JOIN purchase_orders po ON po.id = r.po_id"
@@ -165,13 +165,13 @@ def fabric_cover_horizon(session: Session, *, as_of: date) -> Payload:
         )
     short = sum(1 for fabric_cover_entry in cover_entries if fabric_cover_entry["state"] == "short")
     thin = sum(1 for fabric_cover_entry in cover_entries if fabric_cover_entry["state"] == "thin")
-    return dated_payload(
+    return board_payload(
         as_of,
+        cover_entries,
+        "cover_short" if short else "cover_thin" if thin else "cover_ok",
         fabric_colours=len(cover_entries),
         short=short,
         thin=thin,
-        rows=cover_entries,
-        verdict="cover_short" if short else "cover_thin" if thin else "cover_ok",
     )
 
 
@@ -185,7 +185,7 @@ def line_efficiency_trend(session: Session, *, as_of: date, window_days: int = 1
     day alone never flags a line.
     """
     if not 3 <= window_days <= 60:
-        raise unusable("out_of_range", "window_days must be between 3 and 60", field="window_days")
+        raise out_of_range("window_days must be between 3 and 60", field="window_days")
     recent_start = as_of - timedelta(days=window_days - 1)
     prior_start = recent_start - timedelta(days=window_days)
     daily_rows = session.fetchall(
@@ -241,13 +241,13 @@ def line_efficiency_trend(session: Session, *, as_of: date, window_days: int = 1
     falling_lines = sum(
         1 for line_efficiency_entry in trend_entries if line_efficiency_entry["state"] == "falling"
     )
-    return dated_payload(
+    return board_payload(
         as_of,
+        trend_entries,
+        "line_falling" if falling_lines else "lines_steady",
         window_days=window_days,
         lines=len(trend_entries),
         falling=falling_lines,
-        rows=trend_entries,
-        verdict="line_falling" if falling_lines else "lines_steady",
     )
 
 
@@ -261,7 +261,7 @@ def defect_cusum_board(session: Session, *, as_of: date, months: int = 6) -> Pay
     of history are named but cannot drift against themselves.
     """
     if not 2 <= months <= 24:
-        raise unusable("out_of_range", "months must be between 2 and 24", field="months")
+        raise out_of_range("months must be between 2 and 24", field="months")
     since = (as_of.replace(day=1) - timedelta(days=31 * (months - 1))).replace(day=1)
     monthly_rows = session.fetchall(
         "SELECT dr.defect_code, substr(i.inspected_date, 1, 7) AS month,"
@@ -305,11 +305,11 @@ def defect_cusum_board(session: Session, *, as_of: date, months: int = 6) -> Pay
     drifting_codes = sum(
         1 for defect_cusum_entry in cusum_entries if defect_cusum_entry["state"] == "drifting"
     )
-    return dated_payload(
+    return board_payload(
         as_of,
+        cusum_entries,
+        "defect_drift" if drifting_codes else "defects_stable",
         months=months,
         defect_codes=len(cusum_entries),
         drifting=drifting_codes,
-        rows=cusum_entries,
-        verdict="defect_drift" if drifting_codes else "defects_stable",
     )

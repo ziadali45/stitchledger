@@ -17,19 +17,16 @@ ROOT = Path(__file__).resolve().parent.parent
 
 def seed_rich(factory: Cli) -> Cli:
     inspect_roll_ok(factory)
-    factory.create("reservation", code="RSV-1", metres="1236")
+    factory.reservation(code="RSV-1", metres="1236")
     trim_stock(factory, 500)
     factory.ok("trim-stock transition", key="TRM-1", to="low")
     cut_plan(factory)
-    bundle = factory.create("bundle", code="BND-1", quantity=50)
+    bundle = factory.bundle(code="BND-1", quantity=50)
     factory.ok("bundle move", key="BND-1", to_stage="sewing")
-    factory.create(
-        "line-operator", operator_code="OP-01", name="Mona", skill_grade="A", efficiency_bp=9200
-    )
-    factory.create("production-entry", produced=500, defects=10, operators_present=25)
-    inspection = factory.create("inspection", code="INS-1")
-    factory.create(
-        "defect-record",
+    factory.line_operator(operator_code="OP-01", name="Mona", skill_grade="A", efficiency_bp=9200)
+    factory.production_entry(produced=500, defects=10, operators_present=25)
+    inspection = factory.inspection(code="INS-1")
+    factory.defect_record(
         inspection_id=str(inspection["id"]),
         defect_code="open-seam",
         category="stitching",
@@ -43,18 +40,16 @@ def seed_rich(factory: Cli) -> Cli:
         inspector="Nadia",
         inspected_date="2026-03-28",
     )
-    factory.create(
-        "rework-order",
+    factory.rework_order(
         "RW-1",
         bundle_id=str(bundle["id"]),
         defect_code="open-seam",
         quantity=5,
         opened_date="2026-03-10",
     )
-    factory.create("carton", code="CTN-1", quantity=500, gross_weight_kg="210")
-    factory.create("invoice", code="INV-1", amount_cents="3125.00")
-    factory.create(
-        "certificate",
+    factory.carton(code="CTN-1", quantity=500, gross_weight_kg="210")
+    factory.invoice(code="INV-1", amount_cents="3125.00")
+    factory.certificate(
         "CERT-1",
         kind="social_audit",
         issuer="Example Assurance",
@@ -62,12 +57,8 @@ def seed_rich(factory: Cli) -> Cli:
         issued_date="2025-06-01",
         expiry_date="2026-05-15",
     )
-    factory.create(
-        "audit-finding",
-        "FND-1",
-        category="quality",
-        description="Needle control log gaps",
-        due_date="2026-04-15",
+    factory.audit_finding(
+        "FND-1", category="quality", description="Needle control log gaps", due_date="2026-04-15"
     )
     factory.ok("purchase-order tna-generate", key="PO-1")
     return factory
@@ -80,7 +71,7 @@ def report(factory: Cli, name: str, as_of: str = "2026-04-10") -> dict:
 def test_every_report_runs_over_seeded_factory(factory: Cli) -> None:
     seed_rich(factory)
     listing = factory.ok("report list")
-    assert listing["total"] == 197
+    assert listing["total"] == 257
     assert [row["name"] for row in listing["rows"]] == [r.name for r in REPORTS]
     assert len({row["name"] for row in listing["rows"]}) == listing["total"]
     for declared in REPORTS:
@@ -192,8 +183,8 @@ def test_command_reference_is_pinned_to_live_table() -> None:
     spec.loader.exec_module(module)
     rendered = module.render()
     assert (ROOT / "docs" / "commands.md").read_text(encoding="utf-8") == rendered
-    assert "Leaf commands: 483" in rendered
-    assert len(all_commands()) == 483
+    assert "Leaf commands: 490" in rendered
+    assert len(all_commands()) == 490
     names = [command.name for command in all_commands()]
     assert len(names) == len(set(names))
 
@@ -268,8 +259,8 @@ def test_gitignore_covers_internal_and_secret_patterns() -> None:
 def test_version_single_source_and_changelog() -> None:
     import stitchledger
 
-    assert stitchledger.__version__ == "0.5.0"
+    assert stitchledger.__version__ == "0.6.0"
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-    assert "## 0.5.0" in changelog
+    assert "## 0.6.0" in changelog
     pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
     assert 'dynamic = ["version"]' in pyproject

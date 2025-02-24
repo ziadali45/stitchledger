@@ -6,9 +6,9 @@ from datetime import date
 
 from stitchledger import validate as v
 from stitchledger.dates import add_business_days, business_days_between, parse_weekend
-from stitchledger.errors import refused
+from stitchledger.errors import bad_transition, refused
 from stitchledger.records import create_record, get_record
-from stitchledger.render import Payload
+from stitchledger.render import Payload, verdict_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
@@ -83,17 +83,17 @@ def tna_status(session: Session, po_id: int, *, as_of: date) -> Payload:
                 }
             )
     ship = v.parse_date(tna_status_order["ship_date"], "ship_date")
-    return {
-        "po": tna_status_order["code"],
-        "as_of": as_of.isoformat(),
-        "ship_date": ship.isoformat(),
-        "days_to_ship": (ship - as_of).days,
-        "tasks": len(tna_status_rows),
-        "done": sum(1 for r in tna_status_rows if r["status"] == "done"),
-        "overdue": len(overdue),
-        "verdict": "late" if overdue and ship <= as_of else "at_risk" if overdue else "on_track",
-        "rows": overdue,
-    }
+    return verdict_payload(
+        "late" if overdue and ship <= as_of else "at_risk" if overdue else "on_track",
+        po=tna_status_order["code"],
+        as_of=as_of.isoformat(),
+        ship_date=ship.isoformat(),
+        days_to_ship=(ship - as_of).days,
+        tasks=len(tna_status_rows),
+        done=sum(1 for r in tna_status_rows if r["status"] == "done"),
+        overdue=len(overdue),
+        rows=overdue,
+    )
 
 
 def late_risk(session: Session, *, as_of: date) -> Payload:
@@ -145,8 +145,7 @@ def close_order(
     with session.transaction():
         close_order_value = get_record(session, entity("purchase-order"), key)
         if close_order_value["status"] != "shipped":
-            raise refused(
-                "bad_transition",
+            raise bad_transition(
                 f"purchase-order cannot move {close_order_value['status']} -> closed",
                 **{"from": str(close_order_value["status"]), "to": "closed"},
             )

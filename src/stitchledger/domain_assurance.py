@@ -16,7 +16,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.records import get_record
-from stitchledger.render import Payload, dated_payload
+from stitchledger.render import Payload, board_payload, dated_payload, verdict_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
@@ -101,14 +101,15 @@ def buyer_compliance(session: Session, buyer_id: int, *, as_of: date) -> Payload
         buyer_compliance_verdict = "attention"
     else:
         buyer_compliance_verdict = "audit_ready"
-    return {
-        "buyer": buyer["code"],
-        "as_of": as_of.isoformat(),
-        "open_orders": open_orders,
-        "open_findings": open_findings,
-        "critical_open": critical_open,
-        "overdue_findings": overdue_findings,
-        "findings_by_severity": [
+    return verdict_payload(
+        buyer_compliance_verdict,
+        buyer=buyer["code"],
+        as_of=as_of.isoformat(),
+        open_orders=open_orders,
+        open_findings=open_findings,
+        critical_open=critical_open,
+        overdue_findings=overdue_findings,
+        findings_by_severity=[
             {
                 "severity": row["severity"],
                 "status": row["status"],
@@ -117,12 +118,11 @@ def buyer_compliance(session: Session, buyer_id: int, *, as_of: date) -> Payload
             }
             for row in findings
         ],
-        "capa_open_actions": row_int(capa, "open_actions") if capa else 0,
-        "capa_overdue_actions": row_int(capa, "overdue_actions") if capa else 0,
-        "certificates_expired": certificates["expired"],
-        "certificates_expiring": certificates["expiring"],
-        "verdict": buyer_compliance_verdict,
-    }
+        capa_open_actions=row_int(capa, "open_actions") if capa else 0,
+        capa_overdue_actions=row_int(capa, "overdue_actions") if capa else 0,
+        certificates_expired=certificates["expired"],
+        certificates_expiring=certificates["expiring"],
+    )
 
 
 def cash_forecast(session: Session, *, as_of: date, weeks: int = 8) -> Payload:
@@ -179,14 +179,14 @@ def cash_forecast(session: Session, *, as_of: date, weeks: int = 8) -> Payload:
                 "items": bucket["items"],
             }
         )
-    return dated_payload(
+    return board_payload(
         as_of,
+        cash_forecast_rows,
+        "overdue_receivables" if overdue_cents else "scheduled",
         weeks=week_count,
         overdue_cents=overdue_cents,
         beyond_horizon_cents=beyond_cents,
         forecast_total_cents=cumulative,
-        rows=cash_forecast_rows,
-        verdict="overdue_receivables" if overdue_cents else "scheduled",
         forecast_total_usd=v.format_money(cumulative),
         collection_share_pct=str(
             v.quantize(Decimal(cumulative * 100) / Decimal(cumulative + beyond_cents))

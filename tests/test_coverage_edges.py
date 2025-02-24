@@ -48,7 +48,7 @@ def test_verify_capa_requires_done_status(factory: Cli) -> None:
 
 
 def test_line_balance_no_operations_and_unmanned(factory: Cli) -> None:
-    factory.create("style", code="ST-200")
+    factory.style(code="ST-200")
     factory.refused("style line-balance", key="ST-200", operators=5, error="no_operations")
     balance = factory.ok("style line-balance", key="ST-100", operators=1)
     rows = {row["operation"]: row for row in balance["rows"]}
@@ -62,7 +62,7 @@ def test_line_balance_no_operations_and_unmanned(factory: Cli) -> None:
 def test_shipment_documents_tracking_lc_and_final_gaps(factory: Cli) -> None:
     pack(factory)
     accept_final(factory)
-    factory.create("shipment", code="SHP-1")
+    factory.shipment(code="SHP-1")
     factory.ok("shipment link-cartons", key="SHP-1", carton_codes="CTN-1")
     make_invoice(factory)
     lc_milestone(factory)
@@ -92,12 +92,12 @@ def test_buyer_concentration_no_open_orders(factory: Cli) -> None:
 def test_unpriced_remnant_and_committed_fabric(factory: Cli) -> None:
     fabric_roll(factory, "R-X1", supplier="Beta Mills", fabric_code="FAB-X", length_m="100")
     inspect_roll_ok(factory, code="R-X1", metres="100")
-    factory.create("reservation", code="RES-X", roll_id="R-X1", metres="100")
+    factory.reservation(code="RES-X", roll_id="R-X1", metres="100")
     committed = factory.refused("purchase-order committed-value", key="PO-1")
     assert committed["verdict"] == "unpriced_present"
     assert committed["unpriced_metres"] == "100.00"
     assert committed["committed_value_cents"] == 0
-    factory.create("remnant", code="REM-X", roll_id="R-X1", metres="50")
+    factory.remnant(code="REM-X", roll_id="R-X1", metres="50")
     inventory = factory.refused("fabric inventory-value")
     assert inventory["unpriced_metres"] == "150.00"
     assert inventory["unpriced_fabric_codes"] == ["FAB-X"]
@@ -122,7 +122,7 @@ def test_shade_risk_continuity_and_ageing(factory: Cli) -> None:
     assert ok["rows"][0]["free_m"] == "1500.00"
     assert ok["rows"][0]["age_days"] == 69
     assert ok["rows"][0]["flags"] == []
-    factory.create("reservation", code="RES-1", metres="1236")
+    factory.reservation(code="RES-1", metres="1236")
     risk = factory.refused("fabric shade-risk", as_of="2026-03-20")
     assert risk["verdict"] == "risk_present"
     assert risk["risk_lots"] == 1
@@ -157,18 +157,15 @@ def test_records_coerce_and_reference_edges(factory: Cli) -> None:
         assert coerce_field(session, Field.cents("amount_cents"), 625000) == 625000
         assert coerce_field(session, Field.cents("amount_cents"), "6.25") == 625
         assert coerce_field(session, Field("contact_email", "email", required=False), "") == ""
-        with pytest.raises(StitchError) as caught:
-            coerce_field(session, Field.text("name"), "")
-        assert caught.value.code == "blank_field"
-        with pytest.raises(StitchError) as caught:
-            coerce_field(session, Field("mystery", "hologram"), "x")
-        assert caught.value.code == "bad_field_kind"
+        error = refused_call(coerce_field, session, Field.text("name"), "")
+        assert error.code == "blank_field"
+        error = refused_call(coerce_field, session, Field("mystery", "hologram"), "x")
+        assert error.code == "bad_field_kind"
         buyer_id = resolve_ref(session, "buyers", "B-01", "buyer_id")
         assert resolve_ref(session, "buyers", buyer_id, "buyer_id") == buyer_id
         assert resolve_ref(session, "buyers", str(buyer_id), "buyer_id") == buyer_id
-        with pytest.raises(StitchError) as caught:
-            resolve_ref(session, "buyers", "GHOST", "buyer_id")
-        assert caught.value.code == "missing_reference"
+        error = refused_call(resolve_ref, session, "buyers", "GHOST", "buyer_id")
+        assert error.code == "missing_reference"
         error = refused_call(resolve_ref, session, "po_lines", "not-a-number", "po_line_id")
         assert error.code == "bad_reference"
         assert str(decimal_of({"metres": "12.50"}, "metres")) == "12.50"
@@ -183,15 +180,16 @@ def test_records_update_and_transition_guards(factory: Cli) -> None:
 
     session = Session.connect(factory.db_path)
     try:
-        with pytest.raises(StitchError) as caught:
-            update_record(session, entity("buyer"), "B-01", {}, actor="amina")
-        assert caught.value.code == "empty_update"
-        with pytest.raises(StitchError) as caught:
-            update_record(session, entity("invoice"), "INV-1", {"paid_cents": 1}, actor="amina")
-        assert caught.value.code == "guarded_field"
-        with pytest.raises(StitchError) as caught:
-            update_record(session, entity("buyer"), "B-01", {"code": "B-99"}, actor="amina")
-        assert caught.value.code == "immutable_field"
+        error = refused_call(update_record, session, entity("buyer"), "B-01", {}, actor="amina")
+        assert error.code == "empty_update"
+        error = refused_call(
+            update_record, session, entity("invoice"), "INV-1", {"paid_cents": 1}, actor="amina"
+        )
+        assert error.code == "guarded_field"
+        error = refused_call(
+            update_record, session, entity("buyer"), "B-01", {"code": "B-99"}, actor="amina"
+        )
+        assert error.code == "immutable_field"
         error = refused_call(
             transition_record, session, entity("shipment-carton"), 1, "shipped", actor="amina"
         )
@@ -220,7 +218,7 @@ def test_bundle_load_refusals(tmp_path: Path) -> None:
 def test_close_partial_shipment_and_bad_inputs(factory: Cli) -> None:
     pack(factory, quantity=500)
     accept_final(factory)
-    factory.create("shipment", code="SHP-1", quantity=500, tracking_ref="MSKU-9")
+    factory.shipment(code="SHP-1", quantity=500, tracking_ref="MSKU-9")
     factory.ok("purchase-order transition", key="PO-1", to="in_production")
     factory.ok("purchase-order transition", key="PO-1", to="shipped")
     short = factory.refused("purchase-order close", key="PO-1", allow_uninvoiced=True)

@@ -17,7 +17,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.records import get_record
-from stitchledger.render import Payload
+from stitchledger.render import Payload, verdict_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
@@ -29,7 +29,7 @@ def shipment_documents(session: Session, shipment_id: int) -> Payload:
     shipment_documents_quantity = row_int(shipment, "quantity")
     shipment_documents_cartons = session.fetchone(
         "SELECT COUNT(*) AS cartons, COALESCE(SUM(c.quantity), 0) AS pieces,"
-        " COALESCE(SUM(CAST(c.gross_weight_kg AS REAL)), 0) AS weight_kg"
+        " COALESCE(dec_sum(c.gross_weight_kg), '0') AS weight_kg"
         " FROM shipment_cartons sc JOIN cartons c ON c.id = sc.carton_id"
         " WHERE sc.shipment_id = ?",
         (shipment_id,),
@@ -80,15 +80,16 @@ def shipment_documents(session: Session, shipment_id: int) -> Payload:
         missing.append("tracking_missing")
     if lc_total and lc_claimed < lc_total:
         missing.append("lc_unclaimed")
-    return {
-        "shipment": shipment["code"],
-        "po_id": po_id,
-        "quantity": shipment_documents_quantity,
-        "linked_cartons": row_int(shipment_documents_cartons, "cartons")
+    return verdict_payload(
+        "complete" if not missing else "incomplete",
+        shipment=shipment["code"],
+        po_id=po_id,
+        quantity=shipment_documents_quantity,
+        linked_cartons=row_int(shipment_documents_cartons, "cartons")
         if shipment_documents_cartons
         else 0,
-        "linked_pieces": linked_pieces,
-        "linked_weight_kg": str(
+        linked_pieces=linked_pieces,
+        linked_weight_kg=str(
             v.quantize(
                 Decimal(str(shipment_documents_cartons["weight_kg"]))
                 if shipment_documents_cartons
@@ -96,18 +97,17 @@ def shipment_documents(session: Session, shipment_id: int) -> Payload:
                 "0.01",
             )
         ),
-        "final_inspection": final_result,
-        "invoices": invoice_count,
-        "invoice_amount_cents": invoice_amount,
-        "invoice_paid_cents": invoice_paid,
-        "invoice_balance_cents": invoice_amount - invoice_paid,
-        "lc_total_cents": lc_total,
-        "lc_claimed_cents": lc_claimed,
-        "lc_paid_cents": row_int(lc, "paid") if lc else 0,
-        "tracking_ref": tracking,
-        "missing": missing,
-        "verdict": "complete" if not missing else "incomplete",
-    }
+        final_inspection=final_result,
+        invoices=invoice_count,
+        invoice_amount_cents=invoice_amount,
+        invoice_paid_cents=invoice_paid,
+        invoice_balance_cents=invoice_amount - invoice_paid,
+        lc_total_cents=lc_total,
+        lc_claimed_cents=lc_claimed,
+        lc_paid_cents=row_int(lc, "paid") if lc else 0,
+        tracking_ref=tracking,
+        missing=missing,
+    )
 
 
 def buyer_concentration(session: Session) -> Payload:
@@ -145,12 +145,12 @@ def buyer_concentration(session: Session) -> Payload:
         buyer_concentration_verdict = "concentrated"
     else:
         buyer_concentration_verdict = "diversified"
-    return {
-        "buyers": len(out),
-        "open_value_cents": buyer_concentration_total,
-        "top_buyer": out[0]["buyer"] if out else "",
-        "top_share_pct": str(v.quantize(top_share, "0.01")),
-        "herfindahl": str(v.quantize(herfindahl, "1")),
-        "rows": out,
-        "verdict": buyer_concentration_verdict,
-    }
+    return verdict_payload(
+        buyer_concentration_verdict,
+        buyers=len(out),
+        open_value_cents=buyer_concentration_total,
+        top_buyer=out[0]["buyer"] if out else "",
+        top_share_pct=str(v.quantize(top_share, "0.01")),
+        herfindahl=str(v.quantize(herfindahl, "1")),
+        rows=out,
+    )
