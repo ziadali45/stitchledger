@@ -70,7 +70,7 @@ def test_context_without_session_refuses_db() -> None:
 
 def test_command_table_invariants() -> None:
     commands = all_commands()
-    assert len(commands) == 483
+    assert len(commands) == 490
     for command in commands:
         assert command.path
         assert command.help, command.name
@@ -98,13 +98,13 @@ def test_command_table_invariants() -> None:
     for command in commands:
         by_permission[command.permission] = by_permission.get(command.permission, 0) + 1
     assert by_permission == {
-        "read": 210,
+        "read": 212,
         "write": 53,
-        "production": 70,
-        "quality": 59,
-        "fabric": 23,
+        "production": 71,
+        "quality": 61,
+        "fabric": 24,
         "admin": 11,
-        "finance": 54,
+        "finance": 55,
         "approve": 3,
     }
 
@@ -112,7 +112,7 @@ def test_command_table_invariants() -> None:
 def test_dispatch_exit_code_contract(cli: Cli) -> None:
     dispatch_exit_code, dispatch_exit_payload, _ = cli.run("version", actor=None)
     assert dispatch_exit_code == 0
-    assert dispatch_exit_payload["version"] == "0.5.0"
+    assert dispatch_exit_payload["version"] == "0.6.0"
     cli.unusable("definitely-not-a-command", actor=None)
     dispatch_exit_payload = cli.negative("buyer show", key="GHOST")
     assert dispatch_exit_payload["error"] == "not_found"

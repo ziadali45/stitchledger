@@ -6,17 +6,12 @@ from tests.conftest import Cli
 
 
 def milestone(factory: Cli, code: str, pct_bp: int, due: str, po: str = "PO-1") -> None:
-    factory.create("lc-milestone", code=code, po_id=po, name=code, pct_bp=pct_bp, due_date=due)
+    factory.lc_milestone(code=code, po_id=po, name=code, pct_bp=pct_bp, due_date=due)
 
 
 def certificate(factory: Cli, code: str, kind: str, expiry: str) -> None:
-    factory.create(
-        "certificate",
-        code,
-        kind=kind,
-        issuer="Example Audits",
-        issued_date="2025-01-01",
-        expiry_date=expiry,
+    factory.certificate(
+        code, kind=kind, issuer="Example Audits", issued_date="2025-01-01", expiry_date=expiry
     )
 
 
@@ -29,8 +24,7 @@ def quote(
     transit: int,
     valid_until: str,
 ) -> None:
-    factory.create(
-        "freight-quote",
+    factory.freight_quote(
         code,
         carrier=carrier,
         method="sea",
@@ -70,7 +64,7 @@ def test_lc_exposure_under_scheduled_then_overdue_then_due_soon(factory: Cli) ->
     factory.ok("lc-milestone transition", key="LC-1", to="overdue")
     factory.ok("lc-milestone claim", key="LC-1")
     factory.ok("lc-milestone pay", key="LC-1")
-    factory.create("purchase-order", code="PO-2", quantity=500, ship_date="2026-08-01")
+    factory.purchase_order(code="PO-2", quantity=500, ship_date="2026-08-01")
     milestone(factory, "LC-3", 4000, "2026-07-01", po="PO-2")
     lc_exposure_payload = factory.ok("lc exposure", as_of="2026-03-31")
     assert lc_exposure_payload["verdict"] == "due_soon_present"
@@ -194,7 +188,7 @@ def test_freight_quote_board_current_and_expiring(factory: Cli) -> None:
 def test_trade_risk_reports(factory: Cli) -> None:
     milestone(factory, "LC-1", 3000, "2026-03-01")
     milestone(factory, "LC-2", 7000, "2026-04-15")
-    factory.create("purchase-order", code="PO-2", quantity=500, ship_date="2026-08-01")
+    factory.purchase_order(code="PO-2", quantity=500, ship_date="2026-08-01")
     milestone(factory, "LC-3", 4000, "2026-07-01", po="PO-2")
     coverage = factory.ok("report run", name="lc-coverage-by-buyer", as_of="2026-03-31")
     (row,) = coverage["rows"]

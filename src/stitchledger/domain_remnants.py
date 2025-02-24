@@ -9,7 +9,7 @@ from stitchledger import validate as v
 from stitchledger.domain_fabric import roll_position
 from stitchledger.errors import refused
 from stitchledger.records import create_record, get_record
-from stitchledger.render import Payload, dated_payload
+from stitchledger.render import Payload, board_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int
 
@@ -95,15 +95,15 @@ def shade_risk(session: Session, *, as_of: date, required_m: object = "1236") ->
     required = v.decimal_range(required_m, "required_m", "0", "1000000")
     shade_risk_rows = session.fetchall(
         "SELECT f.fabric_code, f.colour, f.shade_lot, COUNT(*) AS rolls,"
-        " COALESCE(SUM(CAST(f.inspected_m AS REAL)), 0) AS inspected_m,"
-        " COALESCE(SUM(held.metres), 0) AS held_m,"
-        " COALESCE(SUM(issued.metres), 0) AS issued_m,"
+        " COALESCE(dec_sum(f.inspected_m), '0') AS inspected_m,"
+        " COALESCE(dec_sum(held.metres), '0') AS held_m,"
+        " COALESCE(dec_sum(issued.metres), '0') AS issued_m,"
         " MIN(f.received_date) AS oldest_received"
         " FROM fabric_rolls f"
-        " LEFT JOIN (SELECT roll_id, SUM(CAST(metres AS REAL)) AS metres"
+        " LEFT JOIN (SELECT roll_id, dec_sum(metres) AS metres"
         "   FROM reservations WHERE status = 'held' GROUP BY roll_id) held"
         "   ON held.roll_id = f.id"
-        " LEFT JOIN (SELECT roll_id, SUM(CAST(metres AS REAL)) AS metres"
+        " LEFT JOIN (SELECT roll_id, dec_sum(metres) AS metres"
         "   FROM reservations WHERE status = 'issued' GROUP BY roll_id) issued"
         "   ON issued.roll_id = f.id"
         " WHERE f.status IN ('inspected', 'reserved')"
@@ -140,11 +140,11 @@ def shade_risk(session: Session, *, as_of: date, required_m: object = "1236") ->
                 "verdict": "risk" if flags else "ok",
             }
         )
-    return dated_payload(
+    return board_payload(
         as_of,
+        out,
+        "risk_present" if risks else "no_shade_risk",
         required_m=str(required),
         lots=len(out),
         risk_lots=risks,
-        rows=out,
-        verdict="risk_present" if risks else "no_shade_risk",
     )

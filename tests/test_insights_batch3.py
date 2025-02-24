@@ -40,14 +40,14 @@ def seed(factory: Cli) -> None:
     produce(factory, 400, entry_date="2026-03-19", hour=9, defects=4)
     produce(factory, 100, entry_date="2026-03-19", hour=10, defects=1)
     accept_final(factory)
-    factory.create(
-        "rework-order", code="RW-1", defect_code="OPEN-SEAM", quantity=40, opened_date="2026-03-18"
+    factory.rework_order(
+        code="RW-1", defect_code="OPEN-SEAM", quantity=40, opened_date="2026-03-18"
     )
     pack(factory)
     make_invoice(factory)
     certificate(factory, "CERT-1", "social_audit", "2026-08-01", issued="2025-08-01")
     certificate(factory, "CERT-2", "quality_system", "2026-04-15", issued="2025-04-15")
-    factory.create("tna-task", name="Fabric in house", owner="amina", planned_date="2026-03-01")
+    factory.tna_task(name="Fabric in house", owner="amina", planned_date="2026-03-01")
 
 
 def test_every_batch3_report_runs(factory: Cli) -> None:
@@ -78,7 +78,7 @@ def test_fabric_and_trim_reports(factory: Cli) -> None:
             "shade_lot": "S1",
             "status": "received",
             "rolls": 1,
-            "length_m": 1500.0,
+            "length_m": "1500",
         }
     ]
     ageing = report(factory, "roll-ageing")["rows"]
@@ -128,7 +128,7 @@ def test_quality_and_packing_reports(factory: Cli) -> None:
     quality_and_cartons = report(factory, "cartons-by-order")["rows"]
     assert quality_and_cartons[0]["cartons"] == 1
     assert quality_and_cartons[0]["pieces"] == 1000
-    assert quality_and_cartons[0]["gross_weight_kg"] == 420.0
+    assert quality_and_cartons[0]["gross_weight_kg"] == "420"
     assert quality_and_cartons[0]["held_cartons"] == 0
 
 

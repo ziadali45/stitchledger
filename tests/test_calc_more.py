@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from tests.conftest import assert_calc_refusal, calc_cases, refused_call
 
-CASES = [
+MORE_CASES = [
     (
         "bundle-throughput",
         {"pitch_minutes": "0.5", "bundle_size": "50"},
@@ -86,7 +86,7 @@ CASES = [
 ]
 
 
-@calc_cases(CASES)
+@calc_cases(MORE_CASES)
 def test_new_calculator_exact_outcomes() -> None:
     pass
 
@@ -115,7 +115,7 @@ def test_new_calculator_exact_outcomes() -> None:
     ],
 )
 def test_new_calculator_refusals(name: str, params: dict[str, str]) -> None:
-    assert_calc_refusal(name, params, "out_of_range")
+    assert_calc_refusal(name, params)
 
 
 def test_calc_decorator_derives_name_and_param_kinds() -> None:

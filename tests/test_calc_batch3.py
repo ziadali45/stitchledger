@@ -7,7 +7,7 @@ from tests.conftest import refused_call
 
 from stitchledger.engine import registry, run_calc
 
-CASES = [
+BATCH3_CASES = [
     (
         "needle-break-rate",
         {"breaks": "12", "pieces": "8000", "operator_hours": "200"},
@@ -147,7 +147,7 @@ CASES = [
 ]
 
 
-@pytest.mark.parametrize(("name", "params", "expected"), CASES)
+@pytest.mark.parametrize(("name", "params", "expected"), BATCH3_CASES)
 def test_batch3_exact_outcomes(
     name: str, params: dict[str, str], expected: dict[str, object]
 ) -> None:
@@ -162,11 +162,11 @@ def test_batch3_exact_outcomes(
 
 def test_registry_surface() -> None:
     calcs = registry()
-    assert len(calcs) == 330
+    assert len(calcs) == 471
     groups: dict[str, int] = {}
     for calc in calcs.values():
         groups[calc.group] = groups.get(calc.group, 0) + 1
-    assert groups == {"production": 90, "quality": 61, "finance": 70, "planning": 109}
+    assert groups == {"production": 146, "quality": 97, "finance": 84, "planning": 144}
     assert all(calc.summary for calc in calcs.values())
 
 

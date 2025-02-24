@@ -14,7 +14,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.render import Payload, dated_payload
+from stitchledger.render import Payload, board_payload
 from stitchledger.store import Session, row_int
 
 
@@ -102,8 +102,10 @@ def defect_trend_board(session: Session, *, as_of: date, window_days: int = 90) 
         defect_trend_verdict = "improving"
     else:
         defect_trend_verdict = "stable"
-    return dated_payload(
+    return board_payload(
         as_of,
+        defect_trend_entries,
+        defect_trend_verdict,
         window_days=window_days,
         current_window=[current_start.isoformat(), as_of.isoformat()],
         prior_window=[prior_start.isoformat(), current_start.isoformat()],
@@ -112,8 +114,6 @@ def defect_trend_board(session: Session, *, as_of: date, window_days: int = 90) 
         rising_categories=[
             row["category"] for row in defect_trend_entries if row["state"] == "rising"
         ],
-        rows=defect_trend_entries,
-        verdict=defect_trend_verdict,
     )
 
 
@@ -192,8 +192,10 @@ def inspector_calibration_board(
         inspector_calibration_verdict = "calibrated"
     else:
         inspector_calibration_verdict = "no_closed_inspections"
-    return dated_payload(
+    return board_payload(
         as_of,
+        inspector_calibration_entries,
+        inspector_calibration_verdict,
         window_days=window_days,
         min_lots=minimum,
         lots=total_lots,
@@ -201,8 +203,6 @@ def inspector_calibration_board(
         defects=total_defects,
         pooled_defects_per_hundred=str(v.quantize(pooled_dph)),
         suspects=suspects,
-        rows=inspector_calibration_entries,
-        verdict=inspector_calibration_verdict,
     )
 
 
@@ -281,8 +281,10 @@ def rework_economics_board(
         rework_economics_verdict = "scrap_cheaper"
     else:
         rework_economics_verdict = "rework_cheaper_than_scrap"
-    return dated_payload(
+    return board_payload(
         as_of,
+        rework_economics_entries,
+        rework_economics_verdict,
         rework_cents_per_piece=rework_rate,
         scrap_cents_per_piece=scrap_rate,
         daily_capacity_pieces=rework_economics_capacity,
@@ -291,6 +293,4 @@ def rework_economics_board(
         total_scrap_cost_cents=total_scrap,
         saving_vs_scrap_cents=total_scrap - total_rework,
         days_to_clear=clear_days,
-        rows=rework_economics_entries,
-        verdict=rework_economics_verdict,
     )

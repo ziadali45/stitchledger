@@ -18,7 +18,7 @@ def test_matrix_balanced_for_seeded_order(factory: Cli) -> None:
 
 
 def test_matrix_imbalance_reports_variance_and_exit_1(factory: Cli) -> None:
-    factory.create("po-line", colour="black", quantity=25)
+    factory.po_line(colour="black", quantity=25)
     matrix_imbalance_payload = factory.negative("purchase-order matrix-check", key="PO-1")
     assert matrix_imbalance_payload["balanced"] is False
     assert matrix_imbalance_payload["variance"] == 25
@@ -143,7 +143,7 @@ def test_bundle_moves_one_stage_at_a_time(factory: Cli) -> None:
 
 def test_wip_by_stage(factory: Cli) -> None:
     make_bundle(factory, "BND-1", 50)
-    factory.create("bundle", code="BND-2", size="L", quantity=30)
+    factory.bundle(code="BND-2", size="L", quantity=30)
     factory.ok("bundle move", key="BND-2", to_stage="sewing")
     wip = factory.ok("bundle wip")
     by_stage = {row["stage"]: row for row in wip["rows"]}
@@ -156,8 +156,8 @@ def test_wip_by_stage(factory: Cli) -> None:
 def seed_production(factory: Cli) -> None:
     entries = [(8, 120, 3), (9, 150, 2), (10, 150, 1), (11, 80, 4)]
     for hour, produced, defects in entries:
-        factory.create(
-            "production-entry", hour=hour, produced=produced, defects=defects, operators_present=25
+        factory.production_entry(
+            hour=hour, produced=produced, defects=defects, operators_present=25
         )
 
 
@@ -195,8 +195,8 @@ def test_hourly_profile_peak(factory: Cli) -> None:
 
 def test_cut_reconciliation_counts(factory: Cli) -> None:
     make_bundle(factory, "BND-1", 600)
-    factory.create("bundle", code="BND-2", size="L", quantity=380)
-    factory.create("carton", code="CTN-1", quantity=500, gross_weight_kg="42.5")
+    factory.bundle(code="BND-2", size="L", quantity=380)
+    factory.carton(code="CTN-1", quantity=500, gross_weight_kg="42.5")
     cut_reconciliation_result = factory.ok("purchase-order reconciliation", key="PO-1")
     assert cut_reconciliation_result["ordered"] == 1000
     assert cut_reconciliation_result["planned"] == 1000
@@ -208,8 +208,8 @@ def test_cut_reconciliation_counts(factory: Cli) -> None:
 
 
 def test_line_operator_skill_records(factory: Cli) -> None:
-    operator = factory.create(
-        "line-operator", operator_code="OP-01", name="Mona", skill_grade="A", efficiency_bp=9200
+    operator = factory.line_operator(
+        operator_code="OP-01", name="Mona", skill_grade="A", efficiency_bp=9200
     )
     assert operator["status"] == "active"
     assert operator["efficiency_bp"] == 9200

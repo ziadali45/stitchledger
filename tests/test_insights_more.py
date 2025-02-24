@@ -41,10 +41,10 @@ def test_reports_reflect_round2_data(factory: Cli) -> None:
     seed_rules(factory)
     milestone(factory, "LC-1", 5000, due="2026-03-01")
     finding_with_capa(factory)
-    factory.create("cost-actual", amount_cents="3000.00")
+    factory.cost_actual(amount_cents="3000.00")
     pack(factory, 1000)
     accept_final(factory)
-    factory.create("shipment", code="SHP-1")
+    factory.shipment(code="SHP-1")
     factory.ok("shipment link-cartons", key="SHP-1", carton_codes="CTN-1")
 
     failures = report(factory, "fabric-test-failures")
@@ -96,3 +96,14 @@ def test_report_row_grammar_refuses_malformed_rows() -> None:
         assert "duplicate" in str(error)
     else:  # pragma: no cover - duplicates must refuse
         raise AssertionError("duplicate report name accepted")
+
+
+def test_report_limit_is_bound_by_the_runner(factory: Cli) -> None:
+    """Declared SQL ends at ORDER BY; the runner binds LIMIT once."""
+    factory.purchase_order("PO-2", quantity=500)
+    factory.purchase_order("PO-3", quantity=250)
+    full = report(factory, "remaining-work-by-order")
+    assert full["total"] == 3
+    capped = factory.ok("report run", name="remaining-work-by-order", as_of="2026-03-20", limit=2)
+    assert capped["total"] == 2
+    assert [row["po"] for row in capped["rows"]] == [row["po"] for row in full["rows"][:2]]

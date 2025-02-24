@@ -6,7 +6,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.calc_quality import aql_plan
-from stitchledger.errors import refused
+from stitchledger.errors import bad_transition, refused
 from stitchledger.records import create_record, get_record
 from stitchledger.render import Payload
 from stitchledger.specs import entity
@@ -51,7 +51,7 @@ def record_result(
     with session.transaction():
         inspection = get_record(session, entity("inspection"), key)
         if inspection["status"] != "open":
-            raise refused("bad_transition", f"inspection is {inspection['status']}, not open")
+            raise bad_transition(f"inspection is {inspection['status']}, not open")
         if defects > row_int(inspection, "sample_size"):
             raise refused(
                 "defects_exceed_sample",

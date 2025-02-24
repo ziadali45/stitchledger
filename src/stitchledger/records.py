@@ -11,7 +11,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.errors import duplicate, refused, unusable
+from stitchledger.errors import bad_transition, duplicate, refused, unusable
 from stitchledger.record_coerce import coerce, coerce_field, get_record, present, resolve_ref
 from stitchledger.render import Payload
 from stitchledger.spec_types import Entity, role_can
@@ -176,8 +176,7 @@ def transition_record(
         current_status = row_text(current, entity.status_field)
         allowed = entity.transitions.get(current_status, ())
         if to_status not in allowed:
-            raise refused(
-                "bad_transition",
+            raise bad_transition(
                 f"{entity.name} cannot move {current_status} -> {to_status}",
                 **{"from": current_status, "to": to_status, "allowed": list(allowed)},
             )

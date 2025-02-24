@@ -4,13 +4,24 @@ from __future__ import annotations
 
 from stitchledger.command_types import Command
 from stitchledger.commands_common import domain_row as row
-from stitchledger.commands_common import finance, production, quality, query, write
+from stitchledger.commands_common import (
+    finance,
+    finance_rows,
+    production,
+    production_rows,
+    quality,
+    quality_rows,
+    query,
+    query_rows,
+    write_rows,
+)
 from stitchledger.domain_assurance import buyer_compliance, cash_forecast, certificate_expiry
 from stitchledger.domain_capa_analytics import (
     buyer_audit_profile,
     capa_ageing_board,
     repeat_finding_board,
 )
+from stitchledger.domain_capa_forecast import capa_closure_forecast
 from stitchledger.domain_coverage import (
     absence_risk_board,
     cross_training_plan,
@@ -38,6 +49,7 @@ from stitchledger.domain_quality_analytics import (
     rework_economics_board,
 )
 from stitchledger.domain_quality_boards import (
+    defect_escape_board,
     defect_severity_mix,
     final_audit_readiness,
     inspector_workload_board,
@@ -87,123 +99,96 @@ LINE = "sewing_lines"
 
 def analytics_commands() -> list[Command]:
     return [
-        row(quality, "quality rework-summary", rework_summary, negative=("aged_backlog",)),
-        row(quality, "quality first-pass", first_pass),
-        row(
-            quality, "purchase-order defect-profile", defect_profile, negative=("critical_present",)
+        *quality_rows(
+            ("quality rework-summary", rework_summary, ("aged_backlog",)),
+            ("quality first-pass", first_pass),
+            ("purchase-order defect-profile", defect_profile, ("critical_present",)),
+            ("quality defect-trend", defect_trend_board, ("rising_defects",)),
+            ("quality inspector-calibration", inspector_calibration_board, ("calibration_review",)),
+            (
+                "quality rework-economics",
+                rework_economics_board,
+                ("backlog_exceeds_week", "scrap_cheaper"),
+            ),
         ),
-        row(quality, "quality defect-trend", defect_trend_board, negative=("rising_defects",)),
-        row(
-            quality,
-            "quality inspector-calibration",
-            inspector_calibration_board,
-            negative=("calibration_review",),
+        *query_rows(
+            ("fabric trim-queue", trim_queue, ("shortage",)),
+            ("purchase-order trim-position", order_trim_position, ("shortage",)),
+            ("fabric trim-reorder", trim_reorder, ("reorder_needed",)),
+            ("sewing-line output", line_output, ("defects_over_limit",)),
+            ("sewing-line roster", operator_roster, {"unless": "staffed"}),
+            ("sewing-line cover-plan", cover_plan, ("line_down",)),
         ),
-        row(
-            quality,
-            "quality rework-economics",
-            rework_economics_board,
-            negative=("backlog_exceeds_week", "scrap_cheaper"),
+        *production_rows(
+            (
+                "people skill-coverage",
+                skill_coverage_board,
+                ("single_point_present", "thin_coverage"),
+                {"mutation": False},
+            ),
+            (
+                "people cross-training",
+                cross_training_plan,
+                ("roster_cannot_fill", "training_needed"),
+                {"mutation": False},
+            ),
+            (
+                "people absence-risk",
+                absence_risk_board,
+                ("absence_risk_present", "watch"),
+                {"mutation": False},
+            ),
         ),
-        row(query, "fabric trim-queue", trim_queue, negative=("shortage",)),
-        row(query, "purchase-order trim-position", order_trim_position, negative=("shortage",)),
-        row(query, "fabric trim-reorder", trim_reorder, negative=("reorder_needed",)),
-        row(query, "sewing-line output", line_output, negative=("defects_over_limit",)),
-        row(query, "sewing-line roster", operator_roster, unless="staffed"),
-        row(query, "sewing-line cover-plan", cover_plan, negative=("line_down",)),
-        row(
-            production,
-            "people skill-coverage",
-            skill_coverage_board,
-            negative=("single_point_present", "thin_coverage"),
-            mutation=False,
+        *write_rows(
+            (
+                "report export",
+                export_report_csv,
+                {"help": "write a report's rows to a 0600 CSV file (audited)"},
+            ),
+            (
+                "audit export",
+                export_audit_csv,
+                {"help": "write recent audit rows to a 0600 CSV file (audited)"},
+            ),
         ),
-        row(
-            production,
-            "people cross-training",
-            cross_training_plan,
-            negative=("roster_cannot_fill", "training_needed"),
-            mutation=False,
+        *query_rows(
+            ("purchase-order finishing-route", finishing_route, ("out_of_sequence",)),
+            ("purchase-order finishing-rework", finishing_rework, ("high_rework",)),
+            ("certificate expiry", certificate_expiry, {"unless": "all_valid"}),
+            ("buyer compliance", buyer_compliance, ("blocked",)),
         ),
-        row(
-            production,
-            "people absence-risk",
-            absence_risk_board,
-            negative=("absence_risk_present", "watch"),
-            mutation=False,
-        ),
-        row(
-            write,
-            "report export",
-            export_report_csv,
-            help="write a report's rows to a 0600 CSV file (audited)",
-        ),
-        row(
-            write,
-            "audit export",
-            export_audit_csv,
-            help="write recent audit rows to a 0600 CSV file (audited)",
-        ),
-        row(
-            query, "purchase-order finishing-route", finishing_route, negative=("out_of_sequence",)
-        ),
-        row(query, "purchase-order finishing-rework", finishing_rework, negative=("high_rework",)),
-        row(query, "certificate expiry", certificate_expiry, unless="all_valid"),
-        row(query, "buyer compliance", buyer_compliance, negative=("blocked",)),
         row(finance, "finance cash-forecast", cash_forecast, negative=("overdue_receivables",)),
-        row(query, "purchase-order wip-value", wip_value, negative=("rework_present",)),
-        row(query, "planning wip-board", wip_board),
-        row(query, "fabric supplier-scorecard", supplier_scorecard, negative=("quality_risk",)),
-        row(query, "fabric supplier-board", supplier_board, negative=("risk_present",)),
-        row(query, "fabric inventory-value", inventory_value, negative=("unpriced_present",)),
-        row(
-            query, "purchase-order committed-value", committed_value, negative=("unpriced_present",)
+        *query_rows(
+            ("purchase-order wip-value", wip_value, ("rework_present",)),
+            ("planning wip-board", wip_board),
+            ("fabric supplier-scorecard", supplier_scorecard, ("quality_risk",)),
+            ("fabric supplier-board", supplier_board, ("risk_present",)),
+            ("fabric inventory-value", inventory_value, ("unpriced_present",)),
+            ("purchase-order committed-value", committed_value, ("unpriced_present",)),
+            ("shipment documents", shipment_documents, ("incomplete",)),
+            ("planning buyer-concentration", buyer_concentration, ("concentrated",)),
+            ("style tech-pack-check", tech_pack_check, ("incomplete",)),
         ),
-        row(query, "shipment documents", shipment_documents, negative=("incomplete",)),
-        row(query, "planning buyer-concentration", buyer_concentration, negative=("concentrated",)),
-        row(query, "style tech-pack-check", tech_pack_check, negative=("incomplete",)),
-        row(
-            quality,
-            "quality switching-board",
-            switching_board,
-            negative=("discontinued_present", "tightened_present"),
+        *quality_rows(
+            (
+                "quality switching-board",
+                switching_board,
+                ("discontinued_present", "tightened_present"),
+            ),
+            ("buyer switching", buyer_switching, ("tightened", "discontinued")),
+            ("purchase-order rectifying-plan", rectifying_plan, ("screening_heavy",)),
+            ("capa ageing-board", capa_ageing_board, ("critical_overdue", "overdue_present")),
+            ("capa repeat-findings", repeat_finding_board, ("repeat_present", "watch")),
+            (
+                "capa closure-forecast",
+                capa_closure_forecast,
+                ("closure_at_risk", "closure_beyond_capacity"),
+            ),
+            ("buyer audit-profile", buyer_audit_profile, ("critical_overdue", "overdue_present")),
         ),
-        row(quality, "buyer switching", buyer_switching, negative=("tightened", "discontinued")),
-        row(
-            quality,
-            "purchase-order rectifying-plan",
-            rectifying_plan,
-            negative=("screening_heavy",),
-        ),
-        row(
-            quality,
-            "capa ageing-board",
-            capa_ageing_board,
-            negative=("critical_overdue", "overdue_present"),
-        ),
-        row(
-            quality,
-            "capa repeat-findings",
-            repeat_finding_board,
-            negative=("repeat_present", "watch"),
-        ),
-        row(
-            quality,
-            "buyer audit-profile",
-            buyer_audit_profile,
-            negative=("critical_overdue", "overdue_present"),
-        ),
-        row(
-            query,
-            "planning order-risk",
-            order_risk_scoreboard,
-            negative=("critical_present", "watch_present"),
-        ),
-        row(
-            query,
-            "fabric cover-horizon",
-            fabric_cover_horizon,
-            negative=("cover_short", "cover_thin"),
+        *query_rows(
+            ("planning order-risk", order_risk_scoreboard, ("critical_present", "watch_present")),
+            ("fabric cover-horizon", fabric_cover_horizon, ("cover_short", "cover_thin")),
         ),
         row(
             production,
@@ -214,34 +199,30 @@ def analytics_commands() -> list[Command]:
         ),
         row(quality, "quality defect-cusum", defect_cusum_board, negative=("defect_drift",)),
         row(finance, "finance cash-gap", cash_gap_board, negative=("funding_gap",)),
-        row(
-            query,
-            "fabric supplier-quality",
-            supplier_roll_quality,
-            negative=("supplier_review", "supplier_watch"),
+        *query_rows(
+            (
+                "fabric supplier-quality",
+                supplier_roll_quality,
+                ("supplier_review", "supplier_watch"),
+            ),
+            ("planning carton-cube", carton_cube_board, ("carton_review",)),
+            ("planning tna-float", tna_float_board, ("float_negative", "float_tight")),
         ),
-        row(query, "planning carton-cube", carton_cube_board, negative=("carton_review",)),
-        row(
-            query, "planning tna-float", tna_float_board, negative=("float_negative", "float_tight")
+        *quality_rows(
+            ("quality inspector-workload", inspector_workload_board, ("inspector_concentrated",)),
+            ("quality severity-mix", defect_severity_mix, ("critical_present",)),
+            ("quality rework-ageing-cost", rework_ageing_cost, ("rework_aged",)),
+            ("quality audit-readiness", final_audit_readiness, ("audit_not_ready",)),
+            (
+                "quality defect-escapes",
+                defect_escape_board,
+                ("escape_risk_present", "uninspected_packed_present", "escape_watch_present"),
+            ),
         ),
-        row(
-            quality,
-            "quality inspector-workload",
-            inspector_workload_board,
-            negative=("inspector_concentrated",),
+        *query_rows(
+            ("fabric shade-fragmentation", shade_lot_fragmentation, ("shade_fragmented",)),
+            ("fabric trim-cover", trim_cover_days, ("trim_cover_low",)),
         ),
-        row(quality, "quality severity-mix", defect_severity_mix, negative=("critical_present",)),
-        row(quality, "quality rework-ageing-cost", rework_ageing_cost, negative=("rework_aged",)),
-        row(
-            quality, "quality audit-readiness", final_audit_readiness, negative=("audit_not_ready",)
-        ),
-        row(
-            query,
-            "fabric shade-fragmentation",
-            shade_lot_fragmentation,
-            negative=("shade_fragmented",),
-        ),
-        row(query, "fabric trim-cover", trim_cover_days, negative=("trim_cover_low",)),
         row(
             production,
             "planning bundle-ageing",
@@ -250,68 +231,54 @@ def analytics_commands() -> list[Command]:
             mutation=False,
         ),
         row(query, "planning sample-ageing", sample_ageing_board, negative=("samples_overdue",)),
-        row(
-            production,
-            "planning machine-downtime",
-            machine_downtime_pareto,
-            negative=("downtime_concentrated",),
-            mutation=False,
+        *production_rows(
+            (
+                "planning machine-downtime",
+                machine_downtime_pareto,
+                ("downtime_concentrated",),
+                {"mutation": False},
+            ),
+            (
+                "planning maintenance-overdue",
+                maintenance_overdue_board,
+                ("maintenance_backlogged",),
+                {"mutation": False},
+            ),
         ),
-        row(
-            production,
-            "planning maintenance-overdue",
-            maintenance_overdue_board,
-            negative=("maintenance_backlogged",),
-            mutation=False,
-        ),
-        row(query, "planning utility-cost", utility_cost_board, negative=("no_meter_readings",)),
-        row(
-            query,
-            "planning subcontractor-performance",
-            subcontractor_performance_board,
-            negative=("subcontract_overdue",),
+        *query_rows(
+            ("planning utility-cost", utility_cost_board, ("no_meter_readings",)),
+            (
+                "planning subcontractor-performance",
+                subcontractor_performance_board,
+                ("subcontract_overdue",),
+            ),
         ),
         row(finance, "finance freight-quotes", freight_quote_board, negative=("quotes_stale",)),
         row(query, "planning booking-cutoffs", booking_cutoff_board, negative=("cutoff_missed",)),
-        row(finance, "finance lc-milestones", lc_milestone_board, negative=("lc_claims_overdue",)),
-        row(
-            finance,
-            "finance penalty-exposure",
-            penalty_exposure_board,
-            negative=("penalty_exposure_open",),
+        *finance_rows(
+            ("finance lc-milestones", lc_milestone_board, ("lc_claims_overdue",)),
+            ("finance penalty-exposure", penalty_exposure_board, ("penalty_exposure_open",)),
         ),
-        row(query, "planning tna-slack", tna_slack_board, negative=("tna_at_risk",)),
-        row(
-            query,
-            "planning amendment-ageing",
-            amendment_ageing_board,
-            negative=("amendments_stale",),
+        *query_rows(
+            ("planning tna-slack", tna_slack_board, ("tna_at_risk",)),
+            ("planning amendment-ageing", amendment_ageing_board, ("amendments_stale",)),
         ),
-        row(
-            quality,
-            "quality certificate-horizon",
-            certificate_horizon_board,
-            negative=("certificates_expired", "certificates_expiring"),
+        *quality_rows(
+            (
+                "quality certificate-horizon",
+                certificate_horizon_board,
+                ("certificates_expired", "certificates_expiring"),
+            ),
+            ("quality certification-gap", certification_gap_board, ("certification_cliff",)),
         ),
-        row(
-            quality,
-            "quality certification-gap",
-            certification_gap_board,
-            negative=("certification_cliff",),
-        ),
-        row(
-            production,
-            "planning wash-batches",
-            wash_batch_board,
-            negative=("wash_failures",),
-            mutation=False,
-        ),
-        row(
-            production,
-            "planning label-batches",
-            label_batch_board,
-            negative=("label_voids_present",),
-            mutation=False,
+        *production_rows(
+            ("planning wash-batches", wash_batch_board, ("wash_failures",), {"mutation": False}),
+            (
+                "planning label-batches",
+                label_batch_board,
+                ("label_voids_present",),
+                {"mutation": False},
+            ),
         ),
         row(
             finance,

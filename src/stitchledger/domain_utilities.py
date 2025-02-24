@@ -16,7 +16,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.domain_incentives import validate_period
-from stitchledger.render import Payload, dated_payload
+from stitchledger.render import Payload, board_payload, verdict_payload
 from stitchledger.store import Session, row_decimal, row_int
 
 PEAK_RATIO_THRESHOLD = Decimal(2)
@@ -27,12 +27,12 @@ def peak_demand_board(session: Session, *, period: str) -> Payload:
     period = validate_period(period)
     peak_demand_rows = session.fetchall(
         "SELECT m.code AS meter, m.kind, m.unit, COUNT(r.id) AS readings,"
-        " COALESCE(SUM(CAST(r.consumption AS REAL)), 0) AS consumption,"
-        " COALESCE(MAX(CAST(r.consumption AS REAL)), 0) AS peak_interval,"
+        " COALESCE(dec_sum(r.consumption), '0') AS consumption,"
+        " COALESCE(dec_max(r.consumption), '0') AS peak_interval,"
         " COALESCE(SUM(r.cost_cents), 0) AS cost_cents"
         " FROM utility_meters m JOIN meter_readings r ON r.meter_id = m.id"
         " WHERE r.status = 'recorded' AND substr(r.reading_date, 1, 7) = ?"
-        "   AND CAST(r.consumption AS REAL) > 0"
+        "   AND r.consumption COLLATE DEC > '0'"
         " GROUP BY m.id ORDER BY m.code",
         (period,),
     )
@@ -73,15 +73,15 @@ def peak_demand_board(session: Session, *, period: str) -> Payload:
         peak_demand_verdict = "steady"
     else:
         peak_demand_verdict = "no_readings"
-    return {
-        "period": period,
-        "peak_ratio_threshold": str(PEAK_RATIO_THRESHOLD),
-        "meters": len(peak_demand_entries),
-        "spike_meters": spikes,
-        "total_cost_cents": sum(row_int(row, "cost_cents") for row in peak_demand_entries),
-        "rows": peak_demand_entries,
-        "verdict": peak_demand_verdict,
-    }
+    return verdict_payload(
+        peak_demand_verdict,
+        period=period,
+        peak_ratio_threshold=str(PEAK_RATIO_THRESHOLD),
+        meters=len(peak_demand_entries),
+        spike_meters=spikes,
+        total_cost_cents=sum(row_int(row, "cost_cents") for row in peak_demand_entries),
+        rows=peak_demand_entries,
+    )
 
 
 def wash_process_board(session: Session) -> Payload:
@@ -99,7 +99,7 @@ def wash_process_board(session: Session) -> Payload:
         " SUM(CASE WHEN wb.status = 'done' THEN 1 ELSE 0 END) AS done_batches,"
         " SUM(CASE WHEN wb.status = 'failed' THEN 1 ELSE 0 END) AS failed_batches,"
         " COALESCE(SUM(wb.quantity), 0) AS pieces,"
-        " COALESCE(SUM(CAST(wb.garment_weight_kg AS REAL)), 0) AS garment_kg,"
+        " COALESCE(dec_sum(wb.garment_weight_kg), '0') AS garment_kg,"
         " AVG(CASE WHEN wb.status = 'done' THEN wb.shrinkage_bp END) AS avg_shrinkage_bp"
         " FROM wash_recipes wr LEFT JOIN wash_batches wb ON wb.recipe_id = wr.id"
         "   AND wb.status IN ('done', 'failed')"
@@ -152,14 +152,14 @@ def wash_process_board(session: Session) -> Payload:
         wash_process_verdict = "within_target"
     else:
         wash_process_verdict = "no_batches"
-    return {
-        "recipes": len(wash_process_entries),
-        "over_target_recipes": over_target,
-        "total_liquor_litres": str(v.quantize(total_liquor, "0.001")),
-        "total_chemical_kg": str(v.quantize(total_chemical, "0.001")),
-        "rows": wash_process_entries,
-        "verdict": wash_process_verdict,
-    }
+    return verdict_payload(
+        wash_process_verdict,
+        recipes=len(wash_process_entries),
+        over_target_recipes=over_target,
+        total_liquor_litres=str(v.quantize(total_liquor, "0.001")),
+        total_chemical_kg=str(v.quantize(total_chemical, "0.001")),
+        rows=wash_process_entries,
+    )
 
 
 def meter_freshness_board(session: Session, *, as_of: date, stale_days: int = 35) -> Payload:
@@ -205,11 +205,11 @@ def meter_freshness_board(session: Session, *, as_of: date, stale_days: int = 35
         meter_freshness_verdict = "fresh"
     else:
         meter_freshness_verdict = "no_meters"
-    return dated_payload(
+    return board_payload(
         as_of,
+        meter_freshness_entries,
+        meter_freshness_verdict,
         stale_days=threshold,
         meters=len(meter_freshness_entries),
         stale_meters=stale,
-        rows=meter_freshness_entries,
-        verdict=meter_freshness_verdict,
     )

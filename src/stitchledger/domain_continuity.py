@@ -18,7 +18,7 @@ from datetime import date
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.render import Payload, dated_payload
+from stitchledger.render import Payload, board_payload, verdict_payload
 from stitchledger.store import Session, row_decimal
 
 EXACT_ROLL_LIMIT = 24
@@ -103,8 +103,8 @@ def roll_end_plan(
     required = v.decimal_range(required_m, "required_m", "0", "1000000")
     roll_end_rows = session.fetchall(
         "SELECT fr.code,"
-        " CAST(fr.inspected_m AS REAL) - COALESCE(SUM(CASE WHEN r.status IN ('held','issued')"
-        "   THEN CAST(r.metres AS REAL) ELSE 0 END), 0) AS free_m"
+        " dec_sub(fr.inspected_m, COALESCE(dec_sum(CASE WHEN r.status IN ('held','issued')"
+        "   THEN r.metres ELSE '0' END), '0')) AS free_m"
         " FROM fabric_rolls fr LEFT JOIN reservations r ON r.roll_id = fr.id"
         " WHERE fr.fabric_code = ? AND fr.colour = ? AND fr.shade_lot = ?"
         "   AND fr.status IN ('inspected', 'reserved')"
@@ -121,22 +121,22 @@ def roll_end_plan(
     leftover = selected - required
     greedy = _greedy_leftover(candidates, required) if candidates else Decimal(0)
     covered = selected >= required
-    return {
-        "fabric_code": fabric_code,
-        "colour": colour,
-        "shade_lot": shade_lot,
-        "required_m": str(required),
-        "candidate_rolls": len(candidates),
-        "free_m": str(sum((m for _, m in candidates), Decimal(0))),
-        "method": method,
-        "rolls": [{"roll": code, "free_m": str(metres)} for code, metres in chosen],
-        "selected_m": str(selected),
-        "leftover_m": str(leftover) if covered else "0",
-        "shortfall_m": str(required - selected) if not covered else "0",
-        "greedy_leftover_m": str(greedy) if covered else "0",
-        "saving_vs_greedy_m": str(greedy - leftover) if covered else "0",
-        "verdict": "covered" if covered else "shortfall",
-    }
+    return verdict_payload(
+        "covered" if covered else "shortfall",
+        fabric_code=fabric_code,
+        colour=colour,
+        shade_lot=shade_lot,
+        required_m=str(required),
+        candidate_rolls=len(candidates),
+        free_m=str(sum((m for _, m in candidates), Decimal(0))),
+        method=method,
+        rolls=[{"roll": code, "free_m": str(metres)} for code, metres in chosen],
+        selected_m=str(selected),
+        leftover_m=str(leftover) if covered else "0",
+        shortfall_m=str(required - selected) if not covered else "0",
+        greedy_leftover_m=str(greedy) if covered else "0",
+        saving_vs_greedy_m=str(greedy - leftover) if covered else "0",
+    )
 
 
 def reservation_continuity_board(session: Session, *, min_dominant_bp: int = 9000) -> Payload:
@@ -150,7 +150,7 @@ def reservation_continuity_board(session: Session, *, min_dominant_bp: int = 900
     threshold = v.bp_range(min_dominant_bp, "min_dominant_bp")
     reservation_continuity_rows = session.fetchall(
         "SELECT po.code AS po, fr.shade_lot,"
-        " SUM(CAST(r.metres AS REAL)) AS metres, COUNT(DISTINCT fr.id) AS rolls"
+        " dec_sum(r.metres) AS metres, COUNT(DISTINCT fr.id) AS rolls"
         " FROM reservations r"
         " JOIN purchase_orders po ON po.id = r.po_id"
         " JOIN fabric_rolls fr ON fr.id = r.roll_id"
@@ -203,13 +203,13 @@ def reservation_continuity_board(session: Session, *, min_dominant_bp: int = 900
         reservation_continuity_verdict = "single_lot_dominant"
     else:
         reservation_continuity_verdict = "no_reservations"
-    return {
-        "min_dominant_bp": threshold,
-        "orders": len(reservation_continuity_entries),
-        "multi_lot_orders": multi_lot,
-        "rows": reservation_continuity_entries,
-        "verdict": reservation_continuity_verdict,
-    }
+    return verdict_payload(
+        reservation_continuity_verdict,
+        min_dominant_bp=threshold,
+        orders=len(reservation_continuity_entries),
+        multi_lot_orders=multi_lot,
+        rows=reservation_continuity_entries,
+    )
 
 
 def relaxation_board(session: Session, *, as_of: date, relaxation_days: int = 2) -> Payload:
@@ -249,14 +249,14 @@ def relaxation_board(session: Session, *, as_of: date, relaxation_days: int = 2)
         relaxation_board_verdict = "ready"
     else:
         relaxation_board_verdict = "no_stock"
-    return dated_payload(
+    return board_payload(
         as_of,
+        relaxing + undated,
+        relaxation_board_verdict,
         relaxation_days=window,
         ready_rolls=len(ready),
         ready_m=metres(ready),
         relaxing_rolls=len(relaxing),
         relaxing_m=metres(relaxing),
         undated_rolls=len(undated),
-        rows=relaxing + undated,
-        verdict=relaxation_board_verdict,
     )

@@ -102,12 +102,8 @@ def test_decision_before_sent_refused(factory: Cli) -> None:
 
 def test_critical_comment_blocks_approval_until_verified(factory: Cli) -> None:
     submit(factory, "SMP-FIT")
-    factory.create(
-        "fit-comment",
-        "FC-1",
-        area="neckline",
-        comment="rib collar waves after wash",
-        severity="critical",
+    factory.fit_comment(
+        "FC-1", area="neckline", comment="rib collar waves after wash", severity="critical"
     )
     blocked = factory.refused(
         "sample decide",
@@ -179,8 +175,8 @@ def test_cutting_gate_setting(factory: Cli) -> None:
     )
     assert cutting_gate_refused["error"] == "pp_not_approved"
     approve_through_pp(factory)
-    plan = factory.create(
-        "cut-plan", "CP-1", marker_length_m="6.5", plies=80, efficiency_bp=8200, planned_qty=1000
+    plan = factory.cut_plan(
+        "CP-1", marker_length_m="6.5", plies=80, efficiency_bp=8200, planned_qty=1000
     )
     assert plan["code"] == "CP-1"
 
@@ -203,9 +199,7 @@ def test_sample_ageing(factory: Cli) -> None:
 
 def test_sample_reports(factory: Cli) -> None:
     submit(factory, "SMP-FIT")
-    factory.create(
-        "fit-comment", code="FC-1", area="sleeve", comment="cuff opening tight", severity="major"
-    )
+    factory.fit_comment(code="FC-1", area="sleeve", comment="cuff opening tight", severity="major")
     by_stage = factory.ok("report run", name="samples-by-stage", as_of="2026-02-10")
     assert by_stage["rows"][0]["kind"] == "fit"
     assert by_stage["rows"][0]["samples"] == 1

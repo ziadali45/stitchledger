@@ -15,7 +15,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.records import get_record
-from stitchledger.render import Payload
+from stitchledger.render import Payload, verdict_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, require_row, row_int
 
@@ -65,22 +65,23 @@ def order_margin(session: Session, po_id: int) -> Payload:
         " FROM cost_actuals WHERE po_id = ? GROUP BY category ORDER BY total_cents DESC",
         (po_id,),
     )
-    return {
-        "po_code": order_margin_order["code"],
-        "quantity": row_int(order_margin_order, "quantity"),
-        "revenue_cents": revenue,
-        "revenue_usd": v.format_money(revenue),
-        "invoiced_cents": money["invoiced_cents"],
-        "collected_cents": money["collected_cents"],
-        "uninvoiced_cents": revenue - money["invoiced_cents"],
-        "actual_cents": money["actual_cents"],
-        "penalty_open_cents": money["penalty_open_cents"],
-        "debit_outstanding_cents": money["debit_outstanding_cents"],
-        "gross_margin_cents": gross,
-        "gross_margin_usd": v.format_money(gross),
-        "gross_margin_pct": v.percent_text(gross, revenue),
-        "cash_margin_cents": cash,
-        "cost_categories": [
+    return verdict_payload(
+        _margin_verdict(gross, revenue),
+        po_code=order_margin_order["code"],
+        quantity=row_int(order_margin_order, "quantity"),
+        revenue_cents=revenue,
+        revenue_usd=v.format_money(revenue),
+        invoiced_cents=money["invoiced_cents"],
+        collected_cents=money["collected_cents"],
+        uninvoiced_cents=revenue - money["invoiced_cents"],
+        actual_cents=money["actual_cents"],
+        penalty_open_cents=money["penalty_open_cents"],
+        debit_outstanding_cents=money["debit_outstanding_cents"],
+        gross_margin_cents=gross,
+        gross_margin_usd=v.format_money(gross),
+        gross_margin_pct=v.percent_text(gross, revenue),
+        cash_margin_cents=cash,
+        cost_categories=[
             {
                 "category": row["category"],
                 "total_cents": row_int(row, "total_cents"),
@@ -89,8 +90,7 @@ def order_margin(session: Session, po_id: int) -> Payload:
             }
             for row in categories
         ],
-        "verdict": _margin_verdict(gross, revenue),
-    }
+    )
 
 
 def buyer_profitability(session: Session, buyer_id: int) -> Payload:
@@ -126,20 +126,20 @@ def buyer_profitability(session: Session, buyer_id: int) -> Payload:
         " WHERE buyer_id = ? AND status != 'cancelled' ORDER BY ship_date, code",
         (buyer_id,),
     )
-    return {
-        "buyer_code": buyer["code"],
-        "orders": row_int(row, "orders"),
-        "revenue_cents": revenue,
-        "actual_cents": row_int(row, "actual_cents"),
-        "penalty_open_cents": row_int(row, "penalty_open_cents"),
-        "collected_cents": row_int(row, "collected_cents"),
-        "gross_margin_cents": gross,
-        "gross_margin_usd": v.format_money(gross),
-        "gross_margin_pct": v.percent_text(gross, revenue),
-        "revenue_concentration_pct": v.percent_text(revenue, factory_revenue),
-        "order_codes": [str(order["code"]) for order in buyer_profitability_orders],
-        "verdict": _margin_verdict(gross, revenue),
-    }
+    return verdict_payload(
+        _margin_verdict(gross, revenue),
+        buyer_code=buyer["code"],
+        orders=row_int(row, "orders"),
+        revenue_cents=revenue,
+        actual_cents=row_int(row, "actual_cents"),
+        penalty_open_cents=row_int(row, "penalty_open_cents"),
+        collected_cents=row_int(row, "collected_cents"),
+        gross_margin_cents=gross,
+        gross_margin_usd=v.format_money(gross),
+        gross_margin_pct=v.percent_text(gross, revenue),
+        revenue_concentration_pct=v.percent_text(revenue, factory_revenue),
+        order_codes=[str(order["code"]) for order in buyer_profitability_orders],
+    )
 
 
 def margin_bridge(session: Session, po_id: int, *, target_margin_bp: int) -> Payload:
@@ -164,19 +164,17 @@ def margin_bridge(session: Session, po_id: int, *, target_margin_bp: int) -> Pay
     price_gap = required_revenue - revenue
     allowed_costs = revenue * (10_000 - target_bp) // 10_000
     cost_gap = costs - allowed_costs
-    return {
-        "po_code": margin_bridge_margin["po_code"],
-        "target_margin_bp": target_bp,
-        "current_margin_pct": margin_bridge_margin["gross_margin_pct"],
-        "revenue_cents": revenue,
-        "costs_cents": costs,
-        "required_revenue_cents": required_revenue,
-        "price_gap_cents": price_gap,
-        "price_gap_per_garment_cents": v.quantize(
-            Decimal(price_gap) / margin_bridge_quantity, "0.01"
-        )
+    return verdict_payload(
+        "already_at_target" if price_gap <= 0 else "gap",
+        po_code=margin_bridge_margin["po_code"],
+        target_margin_bp=target_bp,
+        current_margin_pct=margin_bridge_margin["gross_margin_pct"],
+        revenue_cents=revenue,
+        costs_cents=costs,
+        required_revenue_cents=required_revenue,
+        price_gap_cents=price_gap,
+        price_gap_per_garment_cents=v.quantize(Decimal(price_gap) / margin_bridge_quantity, "0.01")
         if margin_bridge_quantity
         else Decimal(0),
-        "cost_reduction_needed_cents": max(cost_gap, 0),
-        "verdict": "already_at_target" if price_gap <= 0 else "gap",
-    }
+        cost_reduction_needed_cents=max(cost_gap, 0),
+    )

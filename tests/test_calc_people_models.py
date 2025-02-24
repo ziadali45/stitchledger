@@ -36,9 +36,7 @@ def test_wage_per_earned_minute_efficiency_tax() -> None:
     assert wage_per_result["verdict"] == "efficiency_ok"
     low = run_calc("wage-per-earned-minute", {**wage_per_params, "efficiency_bp": "5000"})
     assert low["verdict"] == "efficiency_costly"
-    assert_calc_refusal(
-        "wage-per-earned-minute", {**wage_per_params, "efficiency_bp": "0"}, "out_of_range"
-    )
+    assert_calc_refusal("wage-per-earned-minute", {**wage_per_params, "efficiency_bp": "0"})
 
 
 def test_operator_churn_cost_cash_and_lost_pieces() -> None:
@@ -82,9 +80,7 @@ def test_overtime_output_curve_fatigue_and_premium() -> None:
     assert str(overtime_output_result["cost_per_piece_cents"]) == "23.44"
     assert str(overtime_output_result["last_hour_rate"]) == "36.80"
     assert overtime_output_result["verdict"] == "overtime_ok"
-    assert_calc_refusal(
-        "overtime-output-curve", {**overtime_output_params, "overtime_hours": "9"}, "out_of_range"
-    )
+    assert_calc_refusal("overtime-output-curve", {**overtime_output_params, "overtime_hours": "9"})
 
 
 def test_trainee_ramp_output_shortfall() -> None:

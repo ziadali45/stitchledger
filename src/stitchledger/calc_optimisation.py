@@ -13,18 +13,9 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.calc_service_models import SERVICE_MODEL_CALCS
-from stitchledger.engine import (
-    Calc,
-    Values,
-    decimal_list,
-    grouped,
-    int_list,
-    paired_lengths,
-    pct,
-    positive,
-    positive_int,
-)
-from stitchledger.errors import unusable
+from stitchledger.engine import Calc, Values, grouped, paired_lengths, pct
+from stitchledger.errors import out_of_range, unusable
+from stitchledger.render import verdict_payload
 
 C = grouped("planning")
 
@@ -38,10 +29,10 @@ def lpt_balance(values: Values) -> dict[str, object]:
     optimal. The load spread is the balance loss the line will feel
     as waiting at the bottleneck station.
     """
-    tasks = sorted(decimal_list(values, "task_minutes"), reverse=True)
-    lpt_balance_operators = positive_int(values, "operators")
+    tasks = sorted(values.decimal_list("task_minutes"), reverse=True)
+    lpt_balance_operators = values.positive_int("operators")
     if any(task <= 0 for task in tasks):
-        raise unusable("out_of_range", "task_minutes entries must be positive")
+        raise out_of_range("task_minutes entries must be positive")
     loads = [Decimal(0)] * lpt_balance_operators
     dealt = [0] * lpt_balance_operators
     for task in tasks:
@@ -51,16 +42,16 @@ def lpt_balance(values: Values) -> dict[str, object]:
     makespan = max(loads)
     lpt_balance_total = sum(tasks, Decimal(0))
     idle = makespan * lpt_balance_operators - lpt_balance_total
-    return {
-        "operators": lpt_balance_operators,
-        "tasks": len(tasks),
-        "loads_minutes": ",".join(str(v.quantize(lpt_balance_load)) for lpt_balance_load in loads),
-        "tasks_per_operator": ",".join(str(count) for count in dealt),
-        "makespan_minutes": v.quantize(makespan),
-        "idle_minutes": v.quantize(idle),
-        "balance_efficiency_pct": pct(lpt_balance_total, makespan * lpt_balance_operators),
-        "verdict": "balanced" if idle <= makespan / 10 else "rebalance",
-    }
+    return verdict_payload(
+        "balanced" if idle <= makespan / 10 else "rebalance",
+        operators=lpt_balance_operators,
+        tasks=len(tasks),
+        loads_minutes=",".join(str(v.quantize(lpt_balance_load)) for lpt_balance_load in loads),
+        tasks_per_operator=",".join(str(count) for count in dealt),
+        makespan_minutes=v.quantize(makespan),
+        idle_minutes=v.quantize(idle),
+        balance_efficiency_pct=pct(lpt_balance_total, makespan * lpt_balance_operators),
+    )
 
 
 @C("cutting_minutes:t sewing_minutes:t")
@@ -72,11 +63,11 @@ def johnson_sequence(values: Values) -> dict[str, object]:
     the two-machine flow-shop makespan. The makespan is simulated
     exactly so a planner can price the idle sewing time it leaves.
     """
-    cutting = decimal_list(values, "cutting_minutes")
-    sewing = decimal_list(values, "sewing_minutes")
+    cutting = values.decimal_list("cutting_minutes")
+    sewing = values.decimal_list("sewing_minutes")
     lots = paired_lengths(cutting, sewing, "cutting_minutes/sewing_minutes")
     if any(minutes <= 0 for minutes in cutting + sewing):
-        raise unusable("out_of_range", "machine minutes must be positive")
+        raise out_of_range("machine minutes must be positive")
     front = sorted(
         (lot for lot in range(lots) if cutting[lot] <= sewing[lot]), key=lambda lot: cutting[lot]
     )
@@ -95,15 +86,15 @@ def johnson_sequence(values: Values) -> dict[str, object]:
             sewing_idle += cutter_free - sewer_free
             sewer_free = cutter_free
         sewer_free += sewing[lot]
-    return {
-        "lots": lots,
-        "sequence": ",".join(str(lot + 1) for lot in order),
-        "makespan_minutes": v.quantize(sewer_free),
-        "sewing_idle_minutes": v.quantize(sewing_idle),
-        "cutting_total_minutes": v.quantize(sum(cutting, Decimal(0))),
-        "sewing_total_minutes": v.quantize(sum(sewing, Decimal(0))),
-        "verdict": "sewing_starved" if sewing_idle > sewer_free / 5 else "flow_ok",
-    }
+    return verdict_payload(
+        "sewing_starved" if sewing_idle > sewer_free / 5 else "flow_ok",
+        lots=lots,
+        sequence=",".join(str(lot + 1) for lot in order),
+        makespan_minutes=v.quantize(sewer_free),
+        sewing_idle_minutes=v.quantize(sewing_idle),
+        cutting_total_minutes=v.quantize(sum(cutting, Decimal(0))),
+        sewing_total_minutes=v.quantize(sum(sewing, Decimal(0))),
+    )
 
 
 @C("carton_kg:t capacity_kg")
@@ -115,10 +106,10 @@ def first_fit_decreasing(values: Values) -> dict[str, object]:
     A carton heavier than capacity refuses instead of being silently
     split across pallets it cannot physically join.
     """
-    cartons = sorted(decimal_list(values, "carton_kg"), reverse=True)
-    first_fit_capacity = positive(values, "capacity_kg")
+    cartons = sorted(values.decimal_list("carton_kg"), reverse=True)
+    first_fit_capacity = values.positive("capacity_kg")
     if any(carton <= 0 for carton in cartons):
-        raise unusable("out_of_range", "carton_kg entries must be positive")
+        raise out_of_range("carton_kg entries must be positive")
     overweight = [carton for carton in cartons if carton > first_fit_capacity]
     if overweight:
         raise unusable(
@@ -137,17 +128,15 @@ def first_fit_decreasing(values: Values) -> dict[str, object]:
             pallets.append(carton)
             counts.append(1)
     shipped = sum(cartons, Decimal(0))
-    return {
-        "cartons": len(cartons),
-        "pallets": len(pallets),
-        "pallet_loads_kg": ",".join(str(v.quantize(first_fit_load)) for first_fit_load in pallets),
-        "cartons_per_pallet": ",".join(str(count) for count in counts),
-        "fill_pct": pct(shipped, first_fit_capacity * len(pallets)),
-        "lightest_pallet_kg": v.quantize(min(pallets)),
-        "verdict": "tight"
-        if shipped >= first_fit_capacity * len(pallets) * Decimal("0.85")
-        else "loose",
-    }
+    return verdict_payload(
+        "tight" if shipped >= first_fit_capacity * len(pallets) * Decimal("0.85") else "loose",
+        cartons=len(cartons),
+        pallets=len(pallets),
+        pallet_loads_kg=",".join(str(v.quantize(first_fit_load)) for first_fit_load in pallets),
+        cartons_per_pallet=",".join(str(count) for count in counts),
+        fill_pct=pct(shipped, first_fit_capacity * len(pallets)),
+        lightest_pallet_kg=v.quantize(min(pallets)),
+    )
 
 
 @C("weights_g:t values_cents:t capacity_g:i")
@@ -159,16 +148,16 @@ def knapsack_carton(values: Values) -> dict[str, object]:
     and courier parcels where one more piece must earn its weight.
     The chosen positions are named so the packer can follow the plan.
     """
-    weights = int_list(values, "weights_g")
-    worth = int_list(values, "values_cents")
+    weights = values.int_list("weights_g")
+    worth = values.int_list("values_cents")
     items = paired_lengths(weights, worth, "weights_g/values_cents")
-    knapsack_carton_capacity = positive_int(values, "capacity_g")
+    knapsack_carton_capacity = values.positive_int("capacity_g")
     if knapsack_carton_capacity > 200_000:
-        raise unusable("out_of_range", "capacity_g above 200000 is not planned exactly")
+        raise out_of_range("capacity_g above 200000 is not planned exactly")
     if any(weight <= 0 for weight in weights):
-        raise unusable("out_of_range", "weights_g entries must be positive")
+        raise out_of_range("weights_g entries must be positive")
     if items * (knapsack_carton_capacity + 1) > 2_000_000:
-        raise unusable("out_of_range", "exact knapsack table would exceed two million cells")
+        raise out_of_range("exact knapsack table would exceed two million cells")
     table: list[list[int]] = [[0] * (knapsack_carton_capacity + 1)]
     for item in range(items):
         previous = table[-1]
@@ -187,16 +176,16 @@ def knapsack_carton(values: Values) -> dict[str, object]:
     chosen.reverse()
     best = table[-1]
     packed_weight = sum(weights[item - 1] for item in chosen)
-    return {
-        "items": items,
-        "chosen": ",".join(str(item) for item in chosen),
-        "packed_items": len(chosen),
-        "packed_weight_g": packed_weight,
-        "spare_g": knapsack_carton_capacity - packed_weight,
-        "total_value_cents": best[knapsack_carton_capacity],
-        "fill_pct": pct(Decimal(packed_weight), Decimal(knapsack_carton_capacity)),
-        "verdict": "full_value" if len(chosen) == items else "subset_chosen",
-    }
+    return verdict_payload(
+        "full_value" if len(chosen) == items else "subset_chosen",
+        items=items,
+        chosen=",".join(str(item) for item in chosen),
+        packed_items=len(chosen),
+        packed_weight_g=packed_weight,
+        spare_g=knapsack_carton_capacity - packed_weight,
+        total_value_cents=best[knapsack_carton_capacity],
+        fill_pct=pct(Decimal(packed_weight), Decimal(knapsack_carton_capacity)),
+    )
 
 
 OPTIMISATION_CALCS: tuple[Calc, ...] = C.calcs + SERVICE_MODEL_CALCS

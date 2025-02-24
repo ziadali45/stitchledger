@@ -12,7 +12,7 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.calc_production import four_point
 from stitchledger.engine import Values
-from stitchledger.errors import refused
+from stitchledger.errors import bad_transition, refused
 from stitchledger.records import create_record, get_record, resolve_ref
 from stitchledger.render import Payload
 from stitchledger.specs import entity
@@ -22,7 +22,12 @@ FOUR_POINT_LIMIT = Decimal(40)
 
 
 def roll_position(session: Session, roll_id: int) -> Payload:
-    """Inspected, held, issued and free metres for one roll, set-based."""
+    """Inspected, held, issued and free metres for one roll.
+
+    Reservations for the single roll are summed as exact Decimals in
+    Python so the stored scale survives rendering; this is one
+    bounded fetch, not a query per row.
+    """
     roll = get_record(session, entity("fabric-roll"), roll_id)
     roll_rows = session.fetchall(
         "SELECT status, metres FROM reservations WHERE roll_id = ? AND status IN ('held','issued')",
@@ -57,20 +62,18 @@ def inspect_roll(
     actor: str,
 ) -> Payload:
     """Record inspection; a failing four-point score rejects the roll."""
-    values: Values = {
-        "points": v.nonnegative_int(points, "points"),
-        "length_yards": v.decimal_range(length_yards, "length_yards", "0", "100000"),
-        "width_inches": v.decimal_range(width_inches, "width_inches", "0", "500"),
-        "limit_points": Decimal(session.get_setting("four_point_limit") or FOUR_POINT_LIMIT),
-    }
+    values = Values(
+        points=v.nonnegative_int(points, "points"),
+        length_yards=v.decimal_range(length_yards, "length_yards", "0", "100000"),
+        width_inches=v.decimal_range(width_inches, "width_inches", "0", "500"),
+        limit_points=Decimal(session.get_setting("four_point_limit") or FOUR_POINT_LIMIT),
+    )
     inspect_roll_score = four_point(values)
     metres = v.decimal_range(inspected_m, "inspected_m", "0", "100000")
     with session.transaction():
         roll = get_record(session, entity("fabric-roll"), key)
         if roll["status"] not in {"received", "inspected"}:
-            raise refused(
-                "bad_transition", f"fabric-roll in status {roll['status']} cannot be inspected"
-            )
+            raise bad_transition(f"fabric-roll in status {roll['status']} cannot be inspected")
         if metres > row_decimal(roll, "length_m"):
             raise refused("inspected_exceeds_length", "inspected metres exceed roll length")
         new_status = "inspected" if inspect_roll_score["verdict"] == "accept" else "rejected"
@@ -151,9 +154,7 @@ def _move_reservation(session: Session, key: object, *, to_status: str, verb: st
     with session.transaction():
         reservation = get_record(session, entity("reservation"), key)
         if reservation["status"] != "held":
-            raise refused(
-                "bad_transition", f"reservation is {reservation['status']}, only held can {verb}"
-            )
+            raise bad_transition(f"reservation is {reservation['status']}, only held can {verb}")
         session.update(
             "reservations",
             row_int(reservation, "id"),
