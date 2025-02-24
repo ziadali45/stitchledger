@@ -14,14 +14,8 @@ from stitchledger.engine import run_calc
 
 
 def _seed_workshop(factory: Cli) -> None:
-    factory.create("machine", code="M-1", name="Sewing machine 1", kind="sewing")
-    factory.create(
-        "maintenance-job",
-        code="JOB-1",
-        machine_id="M-1",
-        kind="breakdown",
-        scheduled_date="2026-03-01",
-    )
+    factory.machine(code="M-1", kind="sewing")
+    factory.maintenance_job(code="JOB-1", kind="breakdown", scheduled_date="2026-03-01")
     factory.ok(
         "maintenance-job complete",
         key="JOB-1",
@@ -29,18 +23,11 @@ def _seed_workshop(factory: Cli) -> None:
         downtime_minutes=180,
         cost="40.00",
     )
-    factory.create(
-        "maintenance-job",
-        code="JOB-2",
-        machine_id="M-1",
-        kind="preventive",
-        scheduled_date="2026-02-01",
-    )
-    factory.create("utility-meter", code="ELEC-1")
-    factory.create("meter-reading", code="RD-1", value="10000")
-    factory.create("meter-reading", code="RD-2", reading_date="2026-03-25", value="11200")
-    factory.create(
-        "subcontract-order",
+    factory.maintenance_job(code="JOB-2", kind="preventive", scheduled_date="2026-02-01")
+    factory.utility_meter(code="ELEC-1")
+    factory.meter_reading(code="RD-1", value="10000")
+    factory.meter_reading(code="RD-2", reading_date="2026-03-25", value="11200")
+    factory.subcontract_order(
         code="SUB-1",
         vendor="WashCo",
         process="washing",
@@ -50,9 +37,8 @@ def _seed_workshop(factory: Cli) -> None:
         due_date="2026-03-15",
     )
     factory.ok("subcontract-order receive", key="SUB-1", received=900, rejected=20)
-    factory.create("shipment-booking", code="BK-1")
-    factory.create(
-        "freight-quote",
+    factory.shipment_booking(code="BK-1")
+    factory.freight_quote(
         code="FQ-1",
         carrier="Maersk",
         origin="Alexandria",
@@ -63,26 +49,15 @@ def _seed_workshop(factory: Cli) -> None:
     )
     lc_milestone(factory, "LC-1", pct_bp=3000, due_date="2026-03-01")
     certificate(factory, "CERT-1", "organic", "2026-05-01")
-    factory.create(
-        "operator-certification",
-        code="CERT-OP1",
-        operator_code="OP-1",
-        skill="sewing",
-        expiry_date="2026-04-15",
-    )
-    factory.create("wash-recipe", code="WR-1")
-    factory.create("wash-batch", code="WB-1", quantity=500, garment_weight_kg="125")
+    factory.operator_certification(code="CERT-OP1", skill="sewing", expiry_date="2026-04-15")
+    factory.wash_recipe(code="WR-1")
+    factory.wash_batch(code="WB-1", quantity=500)
     factory.ok("wash-batch transition", key="WB-1", to="running")
     factory.ok("wash-batch complete", key="WB-1", shrinkage_bp=310, completed_date="2026-03-10")
-    factory.create("label-batch", code="LB-1", label_count=100)
-    factory.create("sample", code="SMP-FIT")
-    factory.create(
-        "fit-comment",
-        code="FC-1",
-        sample_id="SMP-FIT",
-        area="sleeve",
-        comment="sleeve pitch twisted",
-        severity="critical",
+    factory.label_batch(code="LB-1", label_count=100)
+    factory.sample(code="SMP-FIT")
+    factory.fit_comment(
+        code="FC-1", area="sleeve", comment="sleeve pitch twisted", severity="critical"
     )
 
 
@@ -125,20 +100,10 @@ def test_planning_boards_agree_on_seeded_story(factory: Cli) -> None:
 
 
 def test_incentive_board_after_calculation(factory: Cli) -> None:
-    factory.create("incentive-scheme", code="INC-STD")
-    factory.create(
-        "line-operator",
-        operator_code="OP-1",
-        name="Operator OP-1",
-        skill_grade="A",
-        efficiency_bp=9000,
-    )
-    factory.create(
-        "line-operator",
-        operator_code="OP-2",
-        name="Operator OP-2",
-        skill_grade="A",
-        efficiency_bp=7000,
+    factory.incentive_scheme(code="INC-STD")
+    factory.line_operator(name="Operator OP-1", skill_grade="A", efficiency_bp=9000)
+    factory.line_operator(
+        operator_code="OP-2", name="Operator OP-2", skill_grade="A", efficiency_bp=7000
     )
     produce(factory, 1000, entry_date="2026-03-20", defects=10)
     calculated = factory.ok("incentive calculate", key="INC-STD", line="L-1", period="2026-03")
@@ -206,7 +171,7 @@ def test_operations_reports_answer_seeded_story(factory: Cli) -> None:
     ship_month = factory.ok("report run", name="buyer-ship-month-value", as_of="2026-03-25")
     assert ship_month["rows"][0]["value_cents"] == 625000
     smv_load = factory.ok("report run", name="style-smv-load-open", as_of="2026-03-25")
-    assert smv_load["rows"][0]["smv_minutes"] == 12500.0
+    assert smv_load["rows"][0]["smv_minutes"] == "12500.00"
     utility_month = factory.ok("report run", name="utility-cost-by-kind-month", as_of="2026-03-25")
     assert utility_month["total"] >= 1
     assert utility_month["rows"][0]["utility_kind"] == "electricity"

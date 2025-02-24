@@ -15,8 +15,9 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, Values, ceil, d, grouped, i, pct, positive, positive_int
-from stitchledger.errors import unusable
+from stitchledger.engine import Calc, Values, ceil, grouped, pct
+from stitchledger.errors import out_of_range, unusable
+from stitchledger.render import verdict_payload
 
 C = grouped("planning")
 
@@ -63,9 +64,9 @@ def pack_sizes(sizes: dict[str, int], ratio: dict[str, int], pieces_per_carton: 
     part-filled solid cartons for the warehouse to handle.
     """
     if pieces_per_carton <= 0:
-        raise unusable("out_of_range", "pieces_per_carton must be positive")
+        raise out_of_range("pieces_per_carton must be positive")
     if any(qty < 0 for qty in sizes.values()):
-        raise unusable("out_of_range", "size quantities must not be negative")
+        raise out_of_range("size quantities must not be negative")
     contents = ratio_contents(ratio, pieces_per_carton)
     max_ratio = min(
         (sizes.get(size, 0) // per_carton for size, per_carton in contents.items() if per_carton),
@@ -105,9 +106,17 @@ def pack_sizes(sizes: dict[str, int], ratio: dict[str, int], pieces_per_carton: 
 @C("size_a:i size_b:i size_c:i ratio_a:i ratio_b:i ratio_c:i pieces_per_carton:i")
 def mixed_carton_solver(values: Values) -> dict[str, object]:
     """Fewest ratio-plus-solid cartons for a three-size matrix."""
-    sizes = {"A": i(values, "size_a"), "B": i(values, "size_b"), "C": i(values, "size_c")}
-    ratio = {"A": i(values, "ratio_a"), "B": i(values, "ratio_b"), "C": i(values, "ratio_c")}
-    per_carton = positive_int(values, "pieces_per_carton")
+    sizes = {
+        "A": values.integer("size_a"),
+        "B": values.integer("size_b"),
+        "C": values.integer("size_c"),
+    }
+    ratio = {
+        "A": values.integer("ratio_a"),
+        "B": values.integer("ratio_b"),
+        "C": values.integer("ratio_c"),
+    }
+    per_carton = values.positive_int("pieces_per_carton")
     plan = pack_sizes(sizes, ratio, per_carton)
     contents = ratio_contents(ratio, per_carton)
     return {
@@ -127,28 +136,28 @@ def mixed_carton_solver(values: Values) -> dict[str, object]:
 @C("pieces:i garment_weight_kg carton_tare_kg=0.5 max_carton_kg=25")
 def carton_weight_check(values: Values) -> dict[str, object]:
     """Gross carton weight against a handling limit, with headroom."""
-    carton_weight_pieces = positive_int(values, "pieces")
-    garment = positive(values, "garment_weight_kg")
-    tare = d(values, "carton_tare_kg")
-    carton_weight_limit = positive(values, "max_carton_kg")
+    carton_weight_pieces = values.positive_int("pieces")
+    garment = values.positive("garment_weight_kg")
+    tare = values.decimal("carton_tare_kg")
+    carton_weight_limit = values.positive("max_carton_kg")
     gross = Decimal(carton_weight_pieces) * garment + tare
     max_pieces = int((carton_weight_limit - tare) / garment) if carton_weight_limit > tare else 0
-    return {
-        "gross_weight_kg": v.quantize(gross, "0.001"),
-        "headroom_kg": v.quantize(carton_weight_limit - gross, "0.001"),
-        "max_pieces_at_limit": max_pieces,
-        "verdict": "overweight" if gross > carton_weight_limit else "within_limit",
-    }
+    return verdict_payload(
+        "overweight" if gross > carton_weight_limit else "within_limit",
+        gross_weight_kg=v.quantize(gross, "0.001"),
+        headroom_kg=v.quantize(carton_weight_limit - gross, "0.001"),
+        max_pieces_at_limit=max_pieces,
+    )
 
 
 @C("cartons:i carton_cbm container_cbm carton_kg max_payload_kg")
 def container_stowage(values: Values) -> dict[str, object]:
     """Containers needed, limited by whichever of volume/weight binds."""
-    cartons = positive_int(values, "cartons")
-    carton_cbm = positive(values, "carton_cbm")
-    container_cbm = positive(values, "container_cbm")
-    carton_kg = positive(values, "carton_kg")
-    payload = positive(values, "max_payload_kg")
+    cartons = values.positive_int("cartons")
+    carton_cbm = values.positive("carton_cbm")
+    container_cbm = values.positive("container_cbm")
+    carton_kg = values.positive("carton_kg")
+    payload = values.positive("max_payload_kg")
     by_volume = int(container_cbm / carton_cbm)
     by_weight = int(payload / carton_kg)
     per_container = min(by_volume, by_weight)
@@ -170,10 +179,10 @@ def container_stowage(values: Values) -> dict[str, object]:
 @C("pieces:i air_cents_per_piece:i sea_cents_per_piece:i air_share_bp:bp")
 def freight_mode_split(values: Values) -> dict[str, object]:
     """Blended air/sea freight cost at a stated air share."""
-    freight_mode_pieces = positive_int(values, "pieces")
-    air = Decimal(i(values, "air_cents_per_piece"))
-    sea = Decimal(i(values, "sea_cents_per_piece"))
-    freight_mode_share = Decimal(i(values, "air_share_bp")) / 10000
+    freight_mode_pieces = values.positive_int("pieces")
+    air = Decimal(values.integer("air_cents_per_piece"))
+    sea = Decimal(values.integer("sea_cents_per_piece"))
+    freight_mode_share = Decimal(values.integer("air_share_bp")) / 10000
     air_pieces = ceil(Decimal(freight_mode_pieces) * freight_mode_share)
     sea_pieces = freight_mode_pieces - air_pieces
     blended = Decimal(air_pieces) * air + Decimal(sea_pieces) * sea
@@ -191,10 +200,10 @@ def freight_mode_split(values: Values) -> dict[str, object]:
 @C("cartons:i minutes_per_carton packers:i shift_minutes:i=480")
 def packing_labour(values: Values) -> dict[str, object]:
     """Packer-days to pack a carton count at a stated rate."""
-    cartons = positive_int(values, "cartons")
-    minutes_each = positive(values, "minutes_per_carton")
-    packers = positive_int(values, "packers")
-    shift = positive_int(values, "shift_minutes")
+    cartons = values.positive_int("cartons")
+    minutes_each = values.positive("minutes_per_carton")
+    packers = values.positive_int("packers")
+    shift = values.positive_int("shift_minutes")
     total_minutes = Decimal(cartons) * minutes_each
     per_day = Decimal(packers * shift)
     return {
@@ -208,10 +217,10 @@ def packing_labour(values: Values) -> dict[str, object]:
 @C("pieces:i pieces_per_carton:i carton_cbm garment_weight_kg")
 def shipment_volume_weight(values: Values) -> dict[str, object]:
     """Cartons, volume and gross weight for a piece count in one step."""
-    shipment_volume_pieces = positive_int(values, "pieces")
-    per_carton = positive_int(values, "pieces_per_carton")
-    carton_cbm = positive(values, "carton_cbm")
-    garment = positive(values, "garment_weight_kg")
+    shipment_volume_pieces = values.positive_int("pieces")
+    per_carton = values.positive_int("pieces_per_carton")
+    carton_cbm = values.positive("carton_cbm")
+    garment = values.positive("garment_weight_kg")
     cartons = math.ceil(shipment_volume_pieces / per_carton)
     return {
         "cartons": cartons,

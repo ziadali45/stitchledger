@@ -15,9 +15,9 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.errors import refused
+from stitchledger.errors import bad_transition, refused
 from stitchledger.records import create_record, get_record
-from stitchledger.render import Payload
+from stitchledger.render import Payload, verdict_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int
 
@@ -71,9 +71,7 @@ def complete_wash(
     with session.transaction():
         batch = get_record(session, entity("wash-batch"), batch_id)
         if batch["status"] != "running":
-            raise refused(
-                "bad_transition", f"wash batch is {batch['status']}; only running can complete"
-            )
+            raise bad_transition(f"wash batch is {batch['status']}; only running can complete")
         recipe = get_record(session, entity("wash-recipe"), row_int(batch, "recipe_id"))
         target = row_int(recipe, "target_shrinkage_bp")
         deviation = abs(measured - target)
@@ -103,7 +101,7 @@ def fail_wash(session: Session, batch_id: int, *, reason: str, actor: str) -> Pa
     with session.transaction():
         batch = get_record(session, entity("wash-batch"), batch_id)
         if batch["status"] not in ("planned", "running"):
-            raise refused("bad_transition", f"wash batch is {batch['status']}; cannot fail")
+            raise bad_transition(f"wash batch is {batch['status']}; cannot fail")
         session.update(
             "wash_batches",
             batch_id,
@@ -180,12 +178,12 @@ def wash_board(session: Session) -> Payload:
             }
         )
     failed = sum(row_int(row, "failed_batches") for row in board)
-    return {
-        "rows": board,
-        "planned_pieces": sum(row_int(row, "planned_pieces") for row in board),
-        "running_pieces": sum(row_int(row, "running_pieces") for row in board),
-        "verdict": "failures" if failed else "clear",
-    }
+    return verdict_payload(
+        "failures" if failed else "clear",
+        rows=board,
+        planned_pieces=sum(row_int(row, "planned_pieces") for row in board),
+        running_pieces=sum(row_int(row, "running_pieces") for row in board),
+    )
 
 
 def shrinkage_trend(session: Session) -> Payload:
@@ -217,4 +215,4 @@ def shrinkage_trend(session: Session) -> Payload:
             }
         )
     drift = [row["recipe_code"] for row in trend if row["verdict"] == "drift"]
-    return {"rows": trend, "drifting_recipes": drift, "verdict": "drift" if drift else "within"}
+    return verdict_payload("drift" if drift else "within", rows=trend, drifting_recipes=drift)

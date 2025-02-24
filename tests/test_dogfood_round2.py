@@ -59,8 +59,8 @@ def test_round2_order_flow_grading_to_finishing(factory: Cli) -> None:
     assert lay["verdict"] == "covered"
     started = factory.ok("cut-plan start", key="CP-1")
     assert started["status"] == "cutting"
-    factory.create("bundle", code="BND-1", quantity=400)
-    factory.create("bundle", code="BND-2", size="S", quantity=334)
+    factory.bundle(code="BND-1", quantity=400)
+    factory.bundle(code="BND-2", size="S", quantity=334)
     tickets = factory.ok("purchase-order bundle-tickets", key="PO-1")
     assert tickets["tickets"] == 2
     shortage = factory.refused("purchase-order cut-shortage", key="PO-1")
@@ -113,7 +113,7 @@ def test_round2_shipment_to_cash_and_refusals(factory: Cli, tmp_path: Path) -> N
     assert documents["verdict"] == "complete"
     assert documents["lc_claimed_cents"] == 187500
 
-    factory.create("cost-actual", amount_cents="4000.00")
+    factory.cost_actual(amount_cents="4000.00")
     variance = factory.ok("purchase-order cost-variance", key="PO-1")
     assert variance["verdict"] == "within_target"
     assert variance["variance_cents"] == -50000

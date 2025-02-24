@@ -192,9 +192,7 @@ def test_quote_comparison_no_valid_quote(factory: Cli) -> None:
 
 
 def test_consolidation_groups_by_buyer_week(factory: Cli) -> None:
-    factory.create(
-        "purchase-order", "PO-2", quantity="500", order_date="2026-01-06", ship_date="2026-04-02"
-    )
+    factory.purchase_order("PO-2", quantity="500", order_date="2026-01-06", ship_date="2026-04-02")
     book(factory)
     plan = factory.ok("schedule consolidation", as_of="2026-03-20")
     assert plan["consolidatable_groups"] == 1

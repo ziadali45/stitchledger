@@ -32,7 +32,7 @@ from stitchledger import validate as v
 from stitchledger.engine import poisson_acceptance
 from stitchledger.errors import refused
 from stitchledger.records import get_record
-from stitchledger.render import Payload, dated_payload
+from stitchledger.render import Payload, board_payload, verdict_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
@@ -177,12 +177,12 @@ def switching_board(session: Session, *, as_of: date) -> Payload:
         switching_board_verdict = "normal_or_reduced"
     else:
         switching_board_verdict = "no_history"
-    return dated_payload(
+    return board_payload(
         as_of,
+        switching_board_rows,
+        switching_board_verdict,
         buyers=len(switching_board_rows),
         by_state=by_state,
-        rows=switching_board_rows,
-        verdict=switching_board_verdict,
     )
 
 
@@ -209,17 +209,17 @@ def buyer_switching(session: Session, buyer_id: int, *, as_of: date) -> Payload:
                 "trigger": trigger,
             }
         )
-    return {
-        "buyer": buyer["code"],
-        "as_of": as_of.isoformat(),
-        "state": replay.state,
-        "lots_judged": len(buyer_switching_lots),
-        "switches": replay.switches,
-        "last_switch_lot": replay.last_switch_code,
-        "last_trigger": replay.last_trigger,
-        "rows": trace,
-        "verdict": replay.state,
-    }
+    return verdict_payload(
+        replay.state,
+        buyer=buyer["code"],
+        as_of=as_of.isoformat(),
+        state=replay.state,
+        lots_judged=len(buyer_switching_lots),
+        switches=replay.switches,
+        last_switch_lot=replay.last_switch_code,
+        last_trigger=replay.last_trigger,
+        rows=trace,
+    )
 
 
 def rectifying_plan(session: Session, po_id: int, *, defect_rate_pct: str = "2.5") -> Payload:
@@ -259,17 +259,17 @@ def rectifying_plan(session: Session, po_id: int, *, defect_rate_pct: str = "2.5
         rectifying_plan_verdict = "rectifying"
     else:
         rectifying_plan_verdict = "sampling_light"
-    return {
-        "po": plan_order["code"],
-        "inspection": rectifying_row["code"],
-        "kind": rectifying_row["kind"],
-        "lot_size": lot_size,
-        "sample_size": sample_size,
-        "accept_no": accept_no,
-        "defect_rate_pct": str(v.quantize(rate_pct)),
-        "acceptance_probability": str(v.quantize(pa, "0.0001")),
-        "average_total_inspection": str(v.quantize(ati, "0.01")),
-        "aoq_pct": str(v.quantize(aoq_pct, "0.0001")),
-        "expected_escaped_defectives": str(v.quantize(escaped, "0.01")),
-        "verdict": rectifying_plan_verdict,
-    }
+    return verdict_payload(
+        rectifying_plan_verdict,
+        po=plan_order["code"],
+        inspection=rectifying_row["code"],
+        kind=rectifying_row["kind"],
+        lot_size=lot_size,
+        sample_size=sample_size,
+        accept_no=accept_no,
+        defect_rate_pct=str(v.quantize(rate_pct)),
+        acceptance_probability=str(v.quantize(pa, "0.0001")),
+        average_total_inspection=str(v.quantize(ati, "0.01")),
+        aoq_pct=str(v.quantize(aoq_pct, "0.0001")),
+        expected_escaped_defectives=str(v.quantize(escaped, "0.01")),
+    )

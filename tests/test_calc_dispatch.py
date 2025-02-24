@@ -7,7 +7,7 @@ from tests.conftest import calc_cases, refused_call
 
 from stitchledger.engine import run_calc
 
-CASES = [
+DISPATCH_CASES = [
     (
         "critical-ratio",
         {"days_left": "2", "remaining_minutes": "12500", "daily_capacity_minutes": "9600"},
@@ -167,12 +167,12 @@ CASES = [
 ]
 
 
-@calc_cases(CASES, "planning")
+@calc_cases(DISPATCH_CASES, "planning")
 def test_dispatch_calculator_exact_outcomes() -> None:
     pass
 
 
-REFUSALS = [
+DISPATCH_REFUSALS = [
     (
         "critical-ratio",
         {"days_left": "2", "remaining_minutes": "0", "daily_capacity_minutes": "9600"},
@@ -205,7 +205,7 @@ REFUSALS = [
 ]
 
 
-@pytest.mark.parametrize(("name", "params"), REFUSALS)
+@pytest.mark.parametrize(("name", "params"), DISPATCH_REFUSALS)
 def test_dispatch_calculator_refusals(name: str, params: dict[str, str]) -> None:
     error = refused_call(run_calc, name, params)
     assert error.exit_code == 2

@@ -24,7 +24,7 @@ def test_needle_control_missing_fragment_fails() -> None:
     clean_outcome = run_calc("needle-control-reconciliation", clean_case)
     assert clean_outcome["verdict"] == "needle_control_passed"
     over_case = {**needle_case, "intact_returned": "120"}
-    assert_calc_refusal("needle-control-reconciliation", over_case, "out_of_range")
+    assert_calc_refusal("needle-control-reconciliation", over_case)
 
 
 def test_metal_detector_weakest_channel_named() -> None:
@@ -83,9 +83,7 @@ def test_noise_exposure_dose_exchange_rate() -> None:
     quiet_outcome = run_calc("noise-exposure-dose", {"levels_dba": "85", "hours": "8"})
     assert str(quiet_outcome["dose_pct"]) == "50.00"
     assert quiet_outcome["verdict"] == "noise_within_limit"
-    assert_calc_refusal(
-        "noise-exposure-dose", {"levels_dba": "90,90", "hours": "20,20"}, "out_of_range"
-    )
+    assert_calc_refusal("noise-exposure-dose", {"levels_dba": "90,90", "hours": "20,20"})
 
 
 def test_heat_stress_wbgt_workload_limit() -> None:
@@ -106,7 +104,7 @@ def test_heat_stress_wbgt_workload_limit() -> None:
     assert light_outcome["verdict"] == "heat_within_limit"
     solar_outcome = run_calc("heat-stress-wbgt", {**heat_case, "solar": "1"})
     assert str(solar_outcome["wbgt_c"]) == "28.30"
-    assert_calc_refusal("heat-stress-wbgt", {**heat_case, "solar": "2"}, "out_of_range")
+    assert_calc_refusal("heat-stress-wbgt", {**heat_case, "solar": "2"})
 
 
 def test_ergonomic_lift_index_geometry_factors() -> None:
@@ -129,9 +127,7 @@ def test_ergonomic_lift_index_geometry_factors() -> None:
     assert lift_outcome["verdict"] == "lift_unsafe"
     light_outcome = run_calc("ergonomic-lift-index", {**lift_case, "load_kg": "8"})
     assert light_outcome["verdict"] == "lift_acceptable"
-    assert_calc_refusal(
-        "ergonomic-lift-index", {**lift_case, "frequency_multiplier": "1.2"}, "out_of_range"
-    )
+    assert_calc_refusal("ergonomic-lift-index", {**lift_case, "frequency_multiplier": "1.2"})
 
 
 def test_fire_exit_capacity_width_and_travel() -> None:

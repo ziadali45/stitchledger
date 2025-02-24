@@ -29,7 +29,7 @@ NEW_REPORTS = [
 
 def seed(factory: Cli) -> None:
     inspect_roll_ok(factory)
-    factory.create("remnant", code="REM-1", metres="50")
+    factory.remnant(code="REM-1", metres="50")
     lc_milestone(factory)
     finding_with_capa(factory)
     finish(factory, "FIN-1", "wash", 1000)
@@ -51,10 +51,10 @@ def test_supplier_and_inventory_reports(factory: Cli) -> None:
         {"supplier": "", "rolls": 1, "passed_rolls": 1, "rejected_rolls": 0, "total_points": 30}
     ]
     inventory = report(factory, "inventory-by-status")["rows"]
-    assert inventory == [{"status": "inspected", "rolls": 1, "metres": 1500.0}]
+    assert inventory == [{"status": "inspected", "rolls": 1, "metres": "1500"}]
     remnants = report(factory, "remnant-stock-by-colour")["rows"]
     assert remnants == [
-        {"colour": "navy", "shade_lot": "S1", "status": "available", "remnants": 1, "metres": 50.0}
+        {"colour": "navy", "shade_lot": "S1", "status": "available", "remnants": 1, "metres": "50"}
     ]
 
 

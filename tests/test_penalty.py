@@ -37,8 +37,8 @@ def test_accrual_before_ship_date_nothing_due(factory: Cli) -> None:
 
 
 def test_manual_accrual_exact_amount_and_guards(factory: Cli) -> None:
-    record = factory.create(
-        "penalty-accrual", code="PEN-M1", week_no=1, days_late=5, accrued_date="2026-04-06"
+    record = factory.penalty_accrual(
+        code="PEN-M1", week_no=1, days_late=5, accrued_date="2026-04-06"
     )
     assert record["amount_cents"] == 6250
     assert record["cumulative_cents"] == 6250
@@ -58,9 +58,7 @@ def test_manual_accrual_exact_amount_and_guards(factory: Cli) -> None:
 
 
 def test_accrual_without_penalty_clause_refused(factory: Cli) -> None:
-    factory.create(
-        "purchase-order", "PO-2", quantity="100", order_date="2026-01-06", ship_date="2026-04-02"
-    )
+    factory.purchase_order("PO-2", quantity="100", order_date="2026-01-06", ship_date="2026-04-02")
     accrual_without_refused = factory.refused_create(
         "penalty-accrual", "PEN-X", po_id="PO-2", week_no=1, days_late=3, accrued_date="2026-04-05"
     )
@@ -69,12 +67,12 @@ def test_accrual_without_penalty_clause_refused(factory: Cli) -> None:
 
 def test_cap_setting_bounds_incremental_weeks(factory: Cli) -> None:
     factory.ok("settings set", key="penalty_cap_bp", value="150")
-    week1 = factory.create(
-        "penalty-accrual", code="PEN-C1", week_no=1, days_late=7, accrued_date="2026-04-08"
+    week1 = factory.penalty_accrual(
+        code="PEN-C1", week_no=1, days_late=7, accrued_date="2026-04-08"
     )
     assert week1["amount_cents"] == 6250
-    week2 = factory.create(
-        "penalty-accrual", code="PEN-C2", week_no=2, days_late=14, accrued_date="2026-04-15"
+    week2 = factory.penalty_accrual(
+        code="PEN-C2", week_no=2, days_late=14, accrued_date="2026-04-15"
     )
     # Cap is 1.5% of 625000 = 9375 cumulative; week 2 adds only 3125.
     assert week2["amount_cents"] == 3125
@@ -113,7 +111,7 @@ def test_waive_needs_approver_and_reason(factory: Cli) -> None:
 def test_debit_note_lifecycle_settles_accruals(factory: Cli) -> None:
     accrue(factory, "2026-04-15")
     factory.ok("penalty-accrual waive", key="PEN-PO-1-W1", reason="extension agreed")
-    note = factory.create("debit-note", code="DN-1")
+    note = factory.debit_note(code="DN-1")
     assert note["amount_cents"] == 6250  # only week 2 remained accrued
     assert note["accruals_invoiced"] == 1
     accrual = factory.ok("penalty-accrual show", key="PEN-PO-1-W2")
@@ -155,7 +153,7 @@ def test_exposure_projection(factory: Cli) -> None:
 
 def test_penalty_reports(factory: Cli) -> None:
     accrue(factory, "2026-04-15")
-    factory.create("debit-note", code="DN-1")
+    factory.debit_note(code="DN-1")
     by_buyer = factory.ok("report run", name="penalty-exposure-by-buyer", as_of="2026-04-16")
     assert by_buyer["rows"][0]["buyer"] == "B-01"
     assert by_buyer["rows"][0]["invoiced_cents"] == 12500

@@ -11,8 +11,8 @@ from __future__ import annotations
 from datetime import date
 
 from stitchledger import validate as v
-from stitchledger.errors import unusable
-from stitchledger.render import Payload, dated_payload
+from stitchledger.errors import out_of_range
+from stitchledger.render import Payload, board_payload
 from stitchledger.store import Session, row_int
 
 
@@ -25,7 +25,7 @@ def wash_batch_board(session: Session, *, as_of: date, days: int = 90) -> Payloa
     from done because rewash consumes the same machines twice.
     """
     if not 7 <= days <= 365:
-        raise unusable("out_of_range", "days must be between 7 and 365", field="days")
+        raise out_of_range("days must be between 7 and 365", field="days")
     wash_rows = session.fetchall(
         "SELECT r.process, COUNT(b.id) AS batches,"
         " SUM(CASE WHEN b.status = 'done' THEN 1 ELSE 0 END) AS done_batches,"
@@ -34,7 +34,7 @@ def wash_batch_board(session: Session, *, as_of: date, days: int = 90) -> Payloa
         " ROUND(AVG(CASE WHEN b.status = 'done' THEN b.shrinkage_bp END), 2)"
         "   AS avg_shrinkage_bp,"
         " ROUND(AVG(r.target_shrinkage_bp), 2) AS avg_target_bp,"
-        " ROUND(SUM(CAST(b.garment_weight_kg AS REAL)), 2) AS garment_weight_kg"
+        " dec_round(dec_sum(b.garment_weight_kg), 2) AS garment_weight_kg"
         " FROM wash_batches b JOIN wash_recipes r ON r.id = b.recipe_id"
         " WHERE (b.completed_date != '' AND b.completed_date > date(?, ?)"
         " AND b.completed_date <= ?)"
@@ -68,13 +68,13 @@ def wash_batch_board(session: Session, *, as_of: date, days: int = 90) -> Payloa
             }
         )
     failed_total = sum(int(str(entry["failed_batches"])) for entry in wash_entries)
-    return dated_payload(
+    return board_payload(
         as_of,
+        wash_entries,
+        "wash_failures" if failed_total else "wash_clean",
         days=days,
         processes=len(wash_entries),
         failed_batches=failed_total,
-        rows=wash_entries,
-        verdict="wash_failures" if failed_total else "wash_clean",
     )
 
 
@@ -117,12 +117,12 @@ def label_batch_board(session: Session, *, as_of: date) -> Payload:
             }
         )
     void_total = sum(int(str(entry["void_batches"])) for entry in label_entries)
-    return dated_payload(
+    return board_payload(
         as_of,
+        label_entries,
+        "label_voids_present" if void_total else "labels_clean",
         label_kinds=len(label_entries),
         void_batches=void_total,
-        rows=label_entries,
-        verdict="label_voids_present" if void_total else "labels_clean",
     )
 
 
@@ -164,12 +164,12 @@ def incentive_payout_board(session: Session, *, as_of: date) -> Payload:
             }
         )
     zero_total = sum(int(str(entry["zero_payouts"])) for entry in payout_entries)
-    return dated_payload(
+    return board_payload(
         as_of,
+        payout_entries,
+        "incentive_zeroes_present" if zero_total else "incentive_paying",
         period_schemes=len(payout_entries),
         zero_payouts=zero_total,
-        rows=payout_entries,
-        verdict="incentive_zeroes_present" if zero_total else "incentive_paying",
     )
 
 
@@ -214,10 +214,10 @@ def fit_comment_board(session: Session, *, as_of: date) -> Payload:
         for entry in comment_entries
         if entry["severity"] == "critical"
     )
-    return dated_payload(
+    return board_payload(
         as_of,
+        comment_entries,
+        "fit_critical_open" if critical_open else "fit_comments_managed",
         area_severities=len(comment_entries),
         critical_open=critical_open,
-        rows=comment_entries,
-        verdict="fit_critical_open" if critical_open else "fit_comments_managed",
     )

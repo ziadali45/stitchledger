@@ -21,7 +21,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.records import get_record
-from stitchledger.render import Payload, dated_payload
+from stitchledger.render import Payload, board_payload, verdict_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
@@ -49,7 +49,7 @@ def _bucket(days_overdue: int) -> str:
     return "over_90"
 
 
-def _exposure(severity: str, days_overdue: int) -> Decimal:
+def severity_exposure(severity: str, days_overdue: int) -> Decimal:
     """Severity weight aged by a thirtieth per overdue day."""
     weight = Decimal(SEVERITY_WEIGHT.get(severity, 1))
     aged = weight * (1 + Decimal(max(days_overdue, 0)) / 30)
@@ -79,7 +79,7 @@ def capa_ageing_board(session: Session, *, as_of: date) -> Payload:
         due = v.parse_date(row["due_date"], "due_date")
         days_overdue = (as_of - due).days
         severity = str(row["severity"])
-        exposure = _exposure(severity, days_overdue)
+        exposure = severity_exposure(severity, days_overdue)
         total_exposure += exposure
         buckets[_bucket(days_overdue)] += 1
         if days_overdue > 0:
@@ -121,8 +121,10 @@ def capa_ageing_board(session: Session, *, as_of: date) -> Payload:
         capa_ageing_verdict = "due_within_7"
     else:
         capa_ageing_verdict = "clear"
-    return dated_payload(
+    return board_payload(
         as_of,
+        capa_ageing_entries,
+        capa_ageing_verdict,
         open_actions=len(capa_ageing_entries),
         overdue=overdue,
         critical_overdue=critical_overdue,
@@ -130,8 +132,6 @@ def capa_ageing_board(session: Session, *, as_of: date) -> Payload:
         buckets=buckets,
         total_exposure=str(v.quantize(total_exposure)),
         owners=owner_rows,
-        rows=capa_ageing_entries,
-        verdict=capa_ageing_verdict,
     )
 
 
@@ -175,14 +175,14 @@ def repeat_finding_board(session: Session, *, as_of: date, window_days: int = 36
         repeat_finding_verdict = "watch"
     else:
         repeat_finding_verdict = "clear"
-    return dated_payload(
+    return board_payload(
         as_of,
+        repeat_finding_entries,
+        repeat_finding_verdict,
         window_days=window,
         since=since,
         pairs=len(repeat_finding_entries),
         repeat_pairs=repeats,
-        rows=repeat_finding_entries,
-        verdict=repeat_finding_verdict,
     )
 
 
@@ -216,7 +216,7 @@ def buyer_audit_profile(session: Session, buyer_id: int, *, as_of: date) -> Payl
     ]
     exposure = sum(
         (
-            _exposure(
+            severity_exposure(
                 str(row["severity"]), (as_of - v.parse_date(row["due_date"], "due_date")).days
             )
             for row in open_actions
@@ -240,19 +240,19 @@ def buyer_audit_profile(session: Session, buyer_id: int, *, as_of: date) -> Payl
         buyer_audit_verdict = "open_findings"
     else:
         buyer_audit_verdict = "clear"
-    return {
-        "buyer": buyer["code"],
-        "as_of": as_of.isoformat(),
-        "findings": total_findings,
-        "open_findings": open_findings,
-        "closed_findings": closed_findings,
-        "by_severity": by_severity,
-        "capa_actions": len(actions),
-        "verified_actions": verified,
-        "open_actions": len(open_actions),
-        "overdue_actions": len(overdue_actions),
-        "closure_rate_pct": closure_rate,
-        "exposure": str(v.quantize(exposure)),
-        "audit_score": str(v.quantize(buyer_audit_score)),
-        "verdict": buyer_audit_verdict,
-    }
+    return verdict_payload(
+        buyer_audit_verdict,
+        buyer=buyer["code"],
+        as_of=as_of.isoformat(),
+        findings=total_findings,
+        open_findings=open_findings,
+        closed_findings=closed_findings,
+        by_severity=by_severity,
+        capa_actions=len(actions),
+        verified_actions=verified,
+        open_actions=len(open_actions),
+        overdue_actions=len(overdue_actions),
+        closure_rate_pct=closure_rate,
+        exposure=str(v.quantize(exposure)),
+        audit_score=str(v.quantize(buyer_audit_score)),
+    )

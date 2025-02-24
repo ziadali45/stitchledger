@@ -7,8 +7,9 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.calc_spc import SPC_CALCS
-from stitchledger.engine import Calc, Values, ceil, d, grouped, i, pct, positive, positive_int
-from stitchledger.errors import unusable
+from stitchledger.engine import Calc, Values, ceil, grouped, pct
+from stitchledger.errors import out_of_range, unusable
+from stitchledger.render import verdict_payload
 
 C = grouped("quality")
 
@@ -21,15 +22,13 @@ def p_chart_limits(values: Values) -> dict[str, object]:
     subgroups, which is why a single bad hour in a small sample is not
     automatically a special cause. The lower limit floors at zero.
     """
-    inspected = i(values, "total_inspected")
-    defects = i(values, "total_defects")
-    subgroup = i(values, "subgroup_size")
+    inspected = values.integer("total_inspected")
+    defects = values.integer("total_defects")
+    subgroup = values.integer("subgroup_size")
     if inspected <= 0 or subgroup <= 0:
-        raise unusable("out_of_range", "inspected and subgroup_size must be positive")
+        raise out_of_range("inspected and subgroup_size must be positive")
     if defects > inspected:
-        raise unusable(
-            "out_of_range", "total_defects cannot exceed total_inspected", field="total_defects"
-        )
+        raise out_of_range("total_defects cannot exceed total_inspected", field="total_defects")
     p_bar = defects / inspected
     spread = 3 * math.sqrt(p_bar * (1 - p_bar) / subgroup)
     return {
@@ -48,13 +47,11 @@ def kappa_agreement(values: Values) -> dict[str, object]:
     agreement expected by chance from each inspector's pass rate, so
     0.60 is the usual floor for trusting inline grading calls.
     """
-    observed = Decimal(i(values, "observed_agreement_bp")) / 10000
-    expected = Decimal(i(values, "expected_agreement_bp")) / 10000
+    observed = Decimal(values.integer("observed_agreement_bp")) / 10000
+    expected = Decimal(values.integer("expected_agreement_bp")) / 10000
     if expected >= 1:
-        raise unusable(
-            "out_of_range",
-            "expected_agreement_bp must be below 10000",
-            field="expected_agreement_bp",
+        raise out_of_range(
+            "expected_agreement_bp must be below 10000", field="expected_agreement_bp"
         )
     kappa = (observed - expected) / (1 - expected)
     if kappa >= Decimal("0.80"):
@@ -67,12 +64,12 @@ def kappa_agreement(values: Values) -> dict[str, object]:
         kappa_agreement_verdict = "fair_or_slight"
     else:
         kappa_agreement_verdict = "worse_than_chance"
-    return {
-        "kappa": v.quantize(kappa, "0.0001"),
-        "observed_agreement_pct": pct(observed, Decimal(1)),
-        "expected_agreement_pct": pct(expected, Decimal(1)),
-        "verdict": kappa_agreement_verdict,
-    }
+    return verdict_payload(
+        kappa_agreement_verdict,
+        kappa=v.quantize(kappa, "0.0001"),
+        observed_agreement_pct=pct(observed, Decimal(1)),
+        expected_agreement_pct=pct(expected, Decimal(1)),
+    )
 
 
 @C("tolerance_each_mm components:i clearance_mm")
@@ -84,23 +81,23 @@ def tolerance_stack(values: Values) -> dict[str, object]:
     component count statistically; clearance must cover the basis
     the buyer actually inspects against.
     """
-    each = positive(values, "tolerance_each_mm")
-    components = positive_int(values, "components")
-    clearance = d(values, "clearance_mm")
+    each = values.positive("tolerance_each_mm")
+    components = values.positive_int("components")
+    clearance = values.decimal("clearance_mm")
     worst = each * components
     rss = each * Decimal(str(math.sqrt(components)))
-    return {
-        "worst_case_mm": v.quantize(worst, "0.0001"),
-        "rss_mm": v.quantize(rss, "0.0001"),
-        "clearance_mm": v.quantize(clearance, "0.0001"),
-        "worst_case_margin_mm": v.quantize(clearance - worst, "0.0001"),
-        "rss_margin_mm": v.quantize(clearance - rss, "0.0001"),
-        "verdict": "fits_worst_case"
+    return verdict_payload(
+        "fits_worst_case"
         if clearance >= worst
         else "fits_statistically"
         if clearance >= rss
         else "interference",
-    }
+        worst_case_mm=v.quantize(worst, "0.0001"),
+        rss_mm=v.quantize(rss, "0.0001"),
+        clearance_mm=v.quantize(clearance, "0.0001"),
+        worst_case_margin_mm=v.quantize(clearance - worst, "0.0001"),
+        rss_margin_mm=v.quantize(clearance - rss, "0.0001"),
+    )
 
 
 @C("severity:t=normal consecutive_accepts:i rejects_in_last_five:i")
@@ -117,10 +114,10 @@ def aql_switching(values: Values) -> dict[str, object]:
         raise unusable(
             "bad_choice", "severity must be normal, tightened or reduced", field="severity"
         )
-    accepts = i(values, "consecutive_accepts")
-    rejects = i(values, "rejects_in_last_five")
+    accepts = values.integer("consecutive_accepts")
+    rejects = values.integer("rejects_in_last_five")
     if accepts < 0 or not 0 <= rejects <= 5:
-        raise unusable("out_of_range", "accepts cannot be negative; rejects are within five lots")
+        raise out_of_range("accepts cannot be negative; rejects are within five lots")
     if severity == "normal" and rejects >= 2:
         nxt, reason = "tightened", "two rejects in five lots"
     elif severity == "normal" and accepts >= 5:
@@ -141,12 +138,12 @@ def defect_severity_score(values: Values) -> dict[str, object]:
     Critical defects weigh ten, major three, minor one, so a single
     critical defect cannot hide inside a low raw defect count.
     """
-    inspected = Decimal(positive_int(values, "inspected"))
-    critical = i(values, "critical")
-    major = i(values, "major")
-    minor = i(values, "minor")
+    inspected = Decimal(values.positive_int("inspected"))
+    critical = values.integer("critical")
+    major = values.integer("major")
+    minor = values.integer("minor")
     if min(critical, major, minor) < 0:
-        raise unusable("out_of_range", "defect counts cannot be negative")
+        raise out_of_range("defect counts cannot be negative")
     weighted = Decimal(critical * 10 + major * 3 + minor)
     defect_severity_score = weighted / inspected * 100
     defect_severity_verdict = (
@@ -158,12 +155,12 @@ def defect_severity_score(values: Values) -> dict[str, object]:
         if minor
         else "clean"
     )
-    return {
-        "weighted_defects": int(weighted),
-        "score_per_hundred": v.quantize(defect_severity_score),
-        "defects_per_hundred": v.quantize(Decimal(critical + major + minor) / inspected * 100),
-        "verdict": defect_severity_verdict,
-    }
+    return verdict_payload(
+        defect_severity_verdict,
+        weighted_defects=int(weighted),
+        score_per_hundred=v.quantize(defect_severity_score),
+        defects_per_hundred=v.quantize(Decimal(critical + major + minor) / inspected * 100),
+    )
 
 
 @C("making_days:i courier_days:i review_days:i first_pass_bp:bp available_days:i")
@@ -174,23 +171,23 @@ def sample_lead_time(values: Values) -> dict[str, object]:
     expected rounds (from the historical first-pass approval rate)
     decide whether sampling fits before the fabric booking deadline.
     """
-    making = positive_int(values, "making_days")
-    courier = i(values, "courier_days")
-    review = positive_int(values, "review_days")
-    first_pass_bp = i(values, "first_pass_bp")
-    available = i(values, "available_days")
+    making = values.positive_int("making_days")
+    courier = values.integer("courier_days")
+    review = values.positive_int("review_days")
+    first_pass_bp = values.integer("first_pass_bp")
+    available = values.integer("available_days")
     if courier < 0 or available < 0 or not 0 < first_pass_bp <= 10_000:
-        raise unusable("out_of_range", "days cannot be negative; first_pass_bp within 1..10000")
+        raise out_of_range("days cannot be negative; first_pass_bp within 1..10000")
     per_round = making + courier + review
     expected_rounds = Decimal(10_000) / Decimal(first_pass_bp)
     expected_days = Decimal(per_round) * expected_rounds
-    return {
-        "days_per_round": per_round,
-        "expected_rounds": v.quantize(expected_rounds, "0.01"),
-        "expected_days": ceil(expected_days),
-        "slack_days": available - ceil(expected_days),
-        "verdict": "fits" if ceil(expected_days) <= available else "overruns",
-    }
+    return verdict_payload(
+        "fits" if ceil(expected_days) <= available else "overruns",
+        days_per_round=per_round,
+        expected_rounds=v.quantize(expected_rounds, "0.01"),
+        expected_days=ceil(expected_days),
+        slack_days=available - ceil(expected_days),
+    )
 
 
 @C("days_to_cutting:i expected_approval_days:i production_window_days:i")
@@ -201,17 +198,15 @@ def approval_buffer(values: Values) -> dict[str, object]:
     and as a share of the remaining production window; a negative
     buffer means the order is already planned to cut unapproved.
     """
-    days_to_cutting = i(values, "days_to_cutting")
-    approval_days = positive_int(values, "expected_approval_days")
-    production_window = positive_int(values, "production_window_days")
+    days_to_cutting = values.integer("days_to_cutting")
+    approval_days = values.positive_int("expected_approval_days")
+    production_window = values.positive_int("production_window_days")
     buffer_days = days_to_cutting - approval_days
-    return {
-        "buffer_days": buffer_days,
-        "buffer_pct_of_window": pct(Decimal(buffer_days), Decimal(production_window)),
-        "verdict": "safe"
-        if buffer_days >= 3
-        else ("tight" if buffer_days >= 0 else "cutting_at_risk"),
-    }
+    return verdict_payload(
+        "safe" if buffer_days >= 3 else ("tight" if buffer_days >= 0 else "cutting_at_risk"),
+        buffer_days=buffer_days,
+        buffer_pct_of_window=pct(Decimal(buffer_days), Decimal(production_window)),
+    )
 
 
 @C(
@@ -224,24 +219,24 @@ def fit_iteration_cost(values: Values) -> dict[str, object]:
     Charged against the style development budget so a fourth fit round
     is a priced decision, not a free resubmission.
     """
-    fit_iteration_pieces = positive_int(values, "sample_pieces")
-    making_cents = Decimal(positive_int(values, "making_cents_per_piece"))
-    courier_cents = Decimal(i(values, "courier_cents"))
-    pattern_hours = d(values, "pattern_hours")
-    pattern_rate = Decimal(positive_int(values, "pattern_rate_cents_per_hour"))
+    fit_iteration_pieces = values.positive_int("sample_pieces")
+    making_cents = Decimal(values.positive_int("making_cents_per_piece"))
+    courier_cents = Decimal(values.integer("courier_cents"))
+    pattern_hours = values.decimal("pattern_hours")
+    pattern_rate = Decimal(values.positive_int("pattern_rate_cents_per_hour"))
     if courier_cents < 0 or pattern_hours < 0:
-        raise unusable("out_of_range", "courier and pattern hours cannot be negative")
+        raise out_of_range("courier and pattern hours cannot be negative")
     making = making_cents * fit_iteration_pieces
     pattern = pattern_hours * pattern_rate
     fit_iteration_total = making + courier_cents + pattern
-    return {
-        "making_cents": ceil(making),
-        "courier_cents": ceil(courier_cents),
-        "pattern_cents": ceil(pattern),
-        "total_cents": ceil(fit_iteration_total),
-        "total_usd": v.format_money(ceil(fit_iteration_total)),
-        "verdict": "priced",
-    }
+    return verdict_payload(
+        "priced",
+        making_cents=ceil(making),
+        courier_cents=ceil(courier_cents),
+        pattern_cents=ceil(pattern),
+        total_cents=ceil(fit_iteration_total),
+        total_usd=v.format_money(ceil(fit_iteration_total)),
+    )
 
 
 @C("ordered_sizes:i sampled_sizes:i extremes_sampled:i")
@@ -252,17 +247,17 @@ def size_set_coverage(values: Values) -> dict[str, object]:
     coverage counts sampled sizes and names whether both extremes of
     the ordered range were included.
     """
-    ordered = positive_int(values, "ordered_sizes")
-    sampled = i(values, "sampled_sizes")
-    extremes = i(values, "extremes_sampled")
+    ordered = values.positive_int("ordered_sizes")
+    sampled = values.integer("sampled_sizes")
+    extremes = values.integer("extremes_sampled")
     if sampled < 0 or sampled > ordered or not 0 <= extremes <= 2:
-        raise unusable("out_of_range", "sampled within ordered sizes; extremes within 0..2")
-    return {
-        "coverage_pct": pct(Decimal(sampled), Decimal(ordered)),
-        "missing_sizes": ordered - sampled,
-        "extremes_sampled": extremes,
-        "verdict": "full" if sampled == ordered and extremes == 2 else "partial",
-    }
+        raise out_of_range("sampled within ordered sizes; extremes within 0..2")
+    return verdict_payload(
+        "full" if sampled == ordered and extremes == 2 else "partial",
+        coverage_pct=pct(Decimal(sampled), Decimal(ordered)),
+        missing_sizes=ordered - sampled,
+        extremes_sampled=extremes,
+    )
 
 
 QUALITY_STATS_CALCS: tuple[Calc, ...] = C.calcs + SPC_CALCS

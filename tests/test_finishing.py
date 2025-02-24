@@ -8,9 +8,7 @@ from tests.conftest import Cli, accept_final, finish, pack
 def test_finishing_progress_by_process(factory: Cli) -> None:
     finish(factory, "FIN-1", "wash", 1000, defects=12)
     finish(factory, "FIN-2", "iron", 600)
-    factory.create(
-        "finishing-entry", code="FIN-3", process="iron", quantity=400, entry_date="2026-03-26"
-    )
+    factory.finishing_entry(code="FIN-3", process="iron", quantity=400, entry_date="2026-03-26")
     progress = factory.ok("purchase-order finishing-progress", key="PO-1")
     rows = {row["process"]: row for row in progress["rows"]}
     assert rows["wash"]["verdict"] == "complete"
@@ -48,9 +46,9 @@ def test_carton_ratio_plan(factory: Cli) -> None:
 
 def ship_with_cartons(factory: Cli) -> None:
     pack(factory, 600)
-    factory.create("carton", code="CTN-2", size_mix="M", quantity=400)
+    factory.carton(code="CTN-2", size_mix="M", quantity=400)
     accept_final(factory)
-    factory.create("shipment", code="SHP-1")
+    factory.shipment(code="SHP-1")
 
 
 def test_link_cartons_packing_list(factory: Cli) -> None:
@@ -74,8 +72,8 @@ def test_link_cartons_packing_list(factory: Cli) -> None:
 
 def test_link_cartons_refusals_are_atomic(factory: Cli) -> None:
     ship_with_cartons(factory)
-    factory.create("purchase-order", code="PO-2", quantity=10, ship_date="2026-05-01")
-    factory.create("carton", code="CTN-9", po_id="PO-2", size_mix="M", quantity=10)
+    factory.purchase_order(code="PO-2", quantity=10, ship_date="2026-05-01")
+    factory.carton(code="CTN-9", po_id="PO-2", size_mix="M", quantity=10)
     link_cartons_refused = factory.refused(
         "shipment link-cartons", key="SHP-1", carton_codes="CTN-1,CTN-9"
     )
@@ -93,9 +91,9 @@ def test_link_cartons_refusals_are_atomic(factory: Cli) -> None:
 
 def test_link_cartons_cannot_exceed_shipment(factory: Cli) -> None:
     pack(factory, 600)
-    factory.create("carton", code="CTN-2", size_mix="M", quantity=500)
+    factory.carton(code="CTN-2", size_mix="M", quantity=500)
     accept_final(factory)
-    factory.create("shipment", code="SHP-1")
+    factory.shipment(code="SHP-1")
     link_cartons_refused = factory.refused(
         "shipment link-cartons", key="SHP-1", carton_codes="CTN-1,CTN-2"
     )

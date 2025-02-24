@@ -13,7 +13,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.records import get_record
-from stitchledger.render import Payload
+from stitchledger.render import Payload, verdict_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int
 
@@ -34,7 +34,7 @@ def tech_pack_check(session: Session, style_id: int) -> Payload:
         material_cost += consumption * (1 + wastage) * Decimal(row_int(row, "unit_cost_cents"))
     operations = session.fetchone(
         "SELECT COUNT(*) AS operations,"
-        " COALESCE(SUM(CAST(smv_minutes AS REAL)), 0) AS bulletin_smv"
+        " COALESCE(dec_sum(smv_minutes), '0') AS bulletin_smv"
         " FROM operations WHERE style_id = ?",
         (style_id,),
     )
@@ -64,24 +64,24 @@ def tech_pack_check(session: Session, style_id: int) -> Payload:
         missing.append("target_cost_missing")
     elif material_cost > Decimal(target_cost):
         missing.append("material_over_target")
-    return {
-        "style": style["code"],
-        "category": style["category"],
-        "status": style["status"],
-        "bom_lines": len(bom),
-        "bom_kinds": sorted(kinds),
-        "material_cost_cents": str(v.quantize(material_cost)),
-        "target_cost_cents": target_cost,
-        "material_share_of_target_pct": v.percent_text(
+    return verdict_payload(
+        "ready" if not missing else "incomplete",
+        style=style["code"],
+        category=style["category"],
+        status=style["status"],
+        bom_lines=len(bom),
+        bom_kinds=sorted(kinds),
+        material_cost_cents=str(v.quantize(material_cost)),
+        target_cost_cents=target_cost,
+        material_share_of_target_pct=v.percent_text(
             int(v.quantize(material_cost, "1")), target_cost
         ),
-        "operations": operation_count,
-        "bulletin_smv": str(v.quantize(bulletin_smv, "0.0001")),
-        "header_smv": str(v.quantize(header_smv, "0.0001")),
-        "smv_difference": str(v.quantize(smv_difference, "0.0001")),
-        "grade_rules": grade_rules,
-        "grade_measurements": row_int(grade, "measurements") if grade else 0,
-        "grade_sizes": row_int(grade, "sizes") if grade else 0,
-        "missing": missing,
-        "verdict": "ready" if not missing else "incomplete",
-    }
+        operations=operation_count,
+        bulletin_smv=str(v.quantize(bulletin_smv, "0.0001")),
+        header_smv=str(v.quantize(header_smv, "0.0001")),
+        smv_difference=str(v.quantize(smv_difference, "0.0001")),
+        grade_rules=grade_rules,
+        grade_measurements=row_int(grade, "measurements") if grade else 0,
+        grade_sizes=row_int(grade, "sizes") if grade else 0,
+        missing=missing,
+    )

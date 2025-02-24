@@ -11,7 +11,7 @@ import re
 from datetime import date
 from decimal import Decimal, InvalidOperation
 
-from stitchledger.errors import unusable
+from stitchledger.errors import out_of_range, unusable
 
 _CODE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]{0,63}$")
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -62,9 +62,7 @@ def parse_int(value: object, field: str) -> int:
 
 def require_range(value: int, field: str, low: int, high: int) -> int:
     if not low <= value <= high:
-        raise unusable(
-            "out_of_range", f"{field} must be between {low} and {high}, got {value}", field=field
-        )
+        raise out_of_range(f"{field} must be between {low} and {high}, got {value}", field=field)
     return value
 
 
@@ -102,7 +100,7 @@ def decimal_range(
     low_d, high_d = Decimal(low), Decimal(high)
     if result < low_d or result > high_d or (result == 0 and not allow_zero and low_d == 0):
         bound = "positive" if low_d == 0 and not allow_zero else f"between {low} and {high}"
-        raise unusable("out_of_range", f"{field} must be {bound}, got {result}", field=field)
+        raise out_of_range(f"{field} must be {bound}, got {result}", field=field)
     return result
 
 
@@ -122,7 +120,7 @@ def money_range(value: object, field: str, *, allow_zero: bool = False) -> int:
     cents = parse_money_cents(value, field)
     low = 0 if allow_zero else 1
     if cents < low or cents > 100_000_000_00:
-        raise unusable("out_of_range", f"{field} is outside the supported money range", field=field)
+        raise out_of_range(f"{field} is outside the supported money range", field=field)
     return cents
 
 

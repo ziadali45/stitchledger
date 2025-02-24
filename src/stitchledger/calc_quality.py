@@ -9,12 +9,18 @@ from statistics import NormalDist
 from stitchledger import validate as v
 from stitchledger.calc_capa import CAPA_CALCS
 from stitchledger.calc_compliance_models import COMPLIANCE_MODEL_CALCS
+from stitchledger.calc_fabric_physical_models import FABRIC_PHYSICAL_CALCS
+from stitchledger.calc_fabric_surface_models import FABRIC_SURFACE_CALCS
+from stitchledger.calc_lab_models import LAB_MODEL_CALCS
 from stitchledger.calc_quality_analytics import QUALITY_ANALYTICS_CALCS
 from stitchledger.calc_quality_cost import QUALITY_COST_CALCS
 from stitchledger.calc_quality_stats import QUALITY_STATS_CALCS
+from stitchledger.calc_safety_models import SAFETY_MODEL_CALCS
 from stitchledger.calc_switching import SWITCHING_CALCS
-from stitchledger.engine import Calc, Values, d, grouped, i, pct, poisson_acceptance, positive_int
-from stitchledger.errors import unusable
+from stitchledger.calc_workplace_models import WORKPLACE_MODEL_CALCS
+from stitchledger.engine import Calc, Values, grouped, pct, poisson_acceptance
+from stitchledger.errors import out_of_range, unusable
+from stitchledger.render import verdict_payload
 from stitchledger.store import row_int
 
 C = grouped("quality")
@@ -62,7 +68,7 @@ AQL_LEVELS = ("1.0", "1.5", "2.5", "4.0")
 
 def aql_plan(lot_size: int, aql: str) -> dict[str, object]:
     if lot_size <= 0:
-        raise unusable("out_of_range", "lot_size must be positive", field="lot_size")
+        raise out_of_range("lot_size must be positive", field="lot_size")
     if aql not in AQL_LEVELS:
         raise unusable("bad_choice", f"aql must be one of {AQL_LEVELS}", field="aql")
     for ceiling, letter, sample in AQL_LOTS:
@@ -78,20 +84,20 @@ def aql_plan(lot_size: int, aql: str) -> dict[str, object]:
                 "reject_no": accept + 1,
                 "aql": aql,
             }
-    raise unusable("out_of_range", "lot_size too large", field="lot_size")
+    raise out_of_range("lot_size too large", field="lot_size")
 
 
 @C("lot_size:i aql=2.5", name="aql-plan")
 def aql(values: Values) -> dict[str, object]:
     """Aql sample and accept numbers."""
-    return aql_plan(i(values, "lot_size"), str(d(values, "aql")))
+    return aql_plan(values.integer("lot_size"), str(values.decimal("aql")))
 
 
 @C("lot_size:i aql=2.5 defects_found:i")
 def aql_verdict(values: Values) -> dict[str, object]:
     """Accept or reject a lot."""
-    plan = aql_plan(i(values, "lot_size"), str(d(values, "aql")))
-    defects = i(values, "defects_found")
+    plan = aql_plan(values.integer("lot_size"), str(values.decimal("aql")))
+    defects = values.integer("defects_found")
     plan["defects_found"] = defects
     plan["verdict"] = "accept" if defects <= row_int(plan, "accept_no") else "reject"
     return plan
@@ -100,9 +106,9 @@ def aql_verdict(values: Values) -> dict[str, object]:
 @C("sample_size:i accept_no:i defect_rate_pct")
 def acceptance_probability(values: Values) -> dict[str, object]:
     """Poisson approximation of lot acceptance at a true defect rate."""
-    sample = i(values, "sample_size")
-    accept = i(values, "accept_no")
-    acceptance_probability_rate = d(values, "defect_rate_pct") / 100
+    sample = values.integer("sample_size")
+    accept = values.integer("accept_no")
+    acceptance_probability_rate = values.decimal("defect_rate_pct") / 100
     lam = Decimal(sample) * acceptance_probability_rate
     prob = poisson_acceptance(sample, accept, acceptance_probability_rate)
     return {
@@ -115,8 +121,8 @@ def acceptance_probability(values: Values) -> dict[str, object]:
 @C("top_defects:i total_defects:i")
 def pareto_share(values: Values) -> dict[str, object]:
     """Top defect share of all defects."""
-    top = Decimal(i(values, "top_defects"))
-    pareto_share_total = Decimal(positive_int(values, "total_defects"))
+    top = Decimal(values.integer("top_defects"))
+    pareto_share_total = Decimal(values.positive_int("total_defects"))
     return {
         "top_share_pct": pct(top, pareto_share_total),
         "remaining": int(pareto_share_total - top),
@@ -126,11 +132,11 @@ def pareto_share(values: Values) -> dict[str, object]:
 @C("inspected:i defective:i z=1.96")
 def defect_rate_ci(values: Values) -> dict[str, object]:
     """Wilson score interval for an observed defect proportion."""
-    inspected = i(values, "inspected")
-    defective = i(values, "defective")
+    inspected = values.integer("inspected")
+    defective = values.integer("defective")
     if inspected <= 0 or defective > inspected:
-        raise unusable("out_of_range", "defective must be within inspected")
-    z = float(d(values, "z"))
+        raise out_of_range("defective must be within inspected")
+    z = float(values.decimal("z"))
     p = defective / inspected
     denom = 1 + z * z / inspected
     centre = (p + z * z / (2 * inspected)) / denom
@@ -145,43 +151,41 @@ def defect_rate_ci(values: Values) -> dict[str, object]:
 @C("mean std_dev lower_spec upper_spec")
 def process_capability(values: Values) -> dict[str, object]:
     """Cp and cpk against spec limits."""
-    mean, sd = d(values, "mean"), d(values, "std_dev")
-    lower, upper = d(values, "lower_spec"), d(values, "upper_spec")
+    mean, sd = values.decimal("mean"), values.decimal("std_dev")
+    lower, upper = values.decimal("lower_spec"), values.decimal("upper_spec")
     if sd <= 0 or upper <= lower:
-        raise unusable("out_of_range", "std_dev positive and upper_spec above lower_spec")
+        raise out_of_range("std_dev positive and upper_spec above lower_spec")
     cp = (upper - lower) / (6 * sd)
     cpk = min(upper - mean, mean - lower) / (3 * sd)
-    return {
-        "cp": v.quantize(cp, "0.0001"),
-        "cpk": v.quantize(cpk, "0.0001"),
-        "verdict": "capable"
-        if cpk >= Decimal("1.33")
-        else "marginal"
-        if cpk >= 1
-        else "not_capable",
-    }
+    return verdict_payload(
+        "capable" if cpk >= Decimal("1.33") else "marginal" if cpk >= 1 else "not_capable",
+        cp=v.quantize(cp, "0.0001"),
+        cpk=v.quantize(cpk, "0.0001"),
+    )
 
 
 @C("gauge_std_dev total_std_dev tolerance")
 def gauge_rr(values: Values) -> dict[str, object]:
     """Measurement variation as a share of tolerance and of study variation."""
-    gauge_sd = d(values, "gauge_std_dev")
-    total_sd = d(values, "total_std_dev")
-    tolerance = d(values, "tolerance")
+    gauge_sd = values.decimal("gauge_std_dev")
+    total_sd = values.decimal("total_std_dev")
+    tolerance = values.decimal("tolerance")
     if total_sd <= 0 or tolerance <= 0:
-        raise unusable("out_of_range", "total_std_dev and tolerance must be positive")
+        raise out_of_range("total_std_dev and tolerance must be positive")
     study = pct(gauge_sd, total_sd)
-    return {
-        "pct_study_variation": study,
-        "pct_tolerance": pct(6 * gauge_sd, tolerance),
-        "verdict": "acceptable" if study < 10 else "marginal" if study <= 30 else "unacceptable",
-    }
+    return verdict_payload(
+        "acceptable" if study < 10 else "marginal" if study <= 30 else "unacceptable",
+        pct_study_variation=study,
+        pct_tolerance=pct(6 * gauge_sd, tolerance),
+    )
 
 
 @C("stage1_bp:bp stage2_bp:bp stage3_bp:bp")
 def rolled_yield(values: Values) -> dict[str, object]:
     """Rolled throughput yield across stages given as basis-point yields."""
-    yields = [Decimal(i(values, name)) / 10_000 for name in ("stage1_bp", "stage2_bp", "stage3_bp")]
+    yields = [
+        Decimal(values.integer(name)) / 10_000 for name in ("stage1_bp", "stage2_bp", "stage3_bp")
+    ]
     rolled = yields[0] * yields[1] * yields[2]
     return {
         "rolled_yield_pct": v.quantize(rolled * 100),
@@ -192,10 +196,10 @@ def rolled_yield(values: Values) -> dict[str, object]:
 @C("defects:i opportunities:i")
 def sigma_level(values: Values) -> dict[str, object]:
     """Dpmo and sigma level."""
-    defects = i(values, "defects")
-    opportunities = i(values, "opportunities")
+    defects = values.integer("defects")
+    opportunities = values.integer("opportunities")
     if opportunities <= 0 or defects > opportunities:
-        raise unusable("out_of_range", "defects must be within opportunities")
+        raise out_of_range("defects must be within opportunities")
     dpmo = defects * 1_000_000 / opportunities
     yield_rate = 1 - defects / opportunities
     sigma = NormalDist().inv_cdf(min(max(yield_rate, 1e-9), 1 - 1e-9)) + 1.5
@@ -210,4 +214,9 @@ QUALITY_CALCS: tuple[Calc, ...] = (
     + CAPA_CALCS
     + QUALITY_ANALYTICS_CALCS
     + COMPLIANCE_MODEL_CALCS
+    + FABRIC_PHYSICAL_CALCS
+    + FABRIC_SURFACE_CALCS
+    + WORKPLACE_MODEL_CALCS
+    + SAFETY_MODEL_CALCS
+    + LAB_MODEL_CALCS
 )

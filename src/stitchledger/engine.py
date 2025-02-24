@@ -16,16 +16,78 @@ from dataclasses import dataclass
 from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
 
 from stitchledger import validate as v
-from stitchledger.errors import unusable
+from stitchledger.errors import out_of_range, unusable
 
-Values = dict[str, Decimal | int | str]
+
+class Values(dict[str, Decimal | int | str]):
+    """Validated calculator parameters with typed accessors.
+
+    The engine converts every declared parameter exactly once; the
+    accessors travel with the values so a calculator body states only
+    which parameter it reads and what shape it needs, never a copied
+    conversion. Refusals keep the stable ``out_of_range``/``bad_list``
+    codes with the parameter named.
+    """
+
+    def decimal(self, name: str) -> Decimal:
+        return Decimal(str(self[name]))
+
+    def integer(self, name: str) -> int:
+        return int(Decimal(str(self[name])))
+
+    def positive(self, name: str) -> Decimal:
+        """Decimal parameter that must be strictly positive."""
+        value = self.decimal(name)
+        if value <= 0:
+            raise out_of_range(f"{name} must be positive", field=name)
+        return value
+
+    def positive_int(self, name: str) -> int:
+        """Integer parameter that must be strictly positive."""
+        value = self.integer(name)
+        if value <= 0:
+            raise out_of_range(f"{name} must be positive", field=name)
+        return value
+
+    def bp_frac(self, name: str) -> Decimal:
+        """Basis-point parameter as an exact fraction of one."""
+        return Decimal(self.integer(name)) / 10_000
+
+    def decimal_list(self, name: str) -> list[Decimal]:
+        """Comma-separated decimal parameter, each entry exact.
+
+        Optimisation calculators take a stated list (roll lengths,
+        task minutes, shade deltas) instead of pretending one average
+        describes the set. Blank entries and non-numeric text refuse
+        loudly with the parameter named, never a silent skip.
+        """
+        entries: list[Decimal] = []
+        for piece in str(self[name]).split(","):
+            text = piece.strip()
+            if not text:
+                raise unusable("bad_list", f"{name} has a blank entry", field=name)
+            entries.append(v.decimal_range(text, name, "0", "100000000", allow_zero=True))
+        if not entries:
+            raise unusable("bad_list", f"{name} must name at least one value", field=name)
+        return entries
+
+    def int_list(self, name: str) -> list[int]:
+        """Comma-separated whole-number parameter for counts and minutes."""
+        counts: list[int] = []
+        for entry in self.decimal_list(name):
+            if entry != entry.to_integral_value():
+                raise unusable("bad_list", f"{name} entries must be whole numbers", field=name)
+            counts.append(int(entry))
+        return counts
+
+
 CalcFn = Callable[[Values], dict[str, object]]
 
 
 @dataclass(frozen=True)
 class Param:
     name: str
-    kind: str = "decimal"  # decimal | int | bp | money | text
+    kind: str = "decimal"  # decimal | signed | int | bp | money | text
     required: bool = True
     default: str = ""
 
@@ -40,11 +102,12 @@ class Calc:
 
 
 # Declared parameter shorthand: one string of space-separated tokens,
-# "name" (decimal), "name:i" (int), "name:bp", "name:m" (money),
-# "name:t" (text), each optionally "name:kind=default" or "name=default".
+# "name" (decimal), "name:s" (signed decimal, e.g. CIELAB axes),
+# "name:i" (int), "name:bp", "name:m" (money), "name:t" (text),
+# each optionally "name:kind=default" or "name=default".
 ParamSpec = str
 
-_KINDS = {"": "decimal", "i": "int", "bp": "bp", "m": "money", "t": "text"}
+_KINDS = {"": "decimal", "s": "signed", "i": "int", "bp": "bp", "m": "money", "t": "text"}
 
 
 def _param(spec: ParamSpec) -> Param:
@@ -92,30 +155,6 @@ def grouped(group: str) -> CalcGroup:
     return CalcGroup(group)
 
 
-def d(values: Values, name: str) -> Decimal:
-    return Decimal(str(values[name]))
-
-
-def i(values: Values, name: str) -> int:
-    return int(Decimal(str(values[name])))
-
-
-def positive(values: Values, name: str) -> Decimal:
-    """Decimal parameter that must be strictly positive."""
-    value = d(values, name)
-    if value <= 0:
-        raise unusable("out_of_range", f"{name} must be positive", field=name)
-    return value
-
-
-def positive_int(values: Values, name: str) -> int:
-    """Integer parameter that must be strictly positive."""
-    value = i(values, name)
-    if value <= 0:
-        raise unusable("out_of_range", f"{name} must be positive", field=name)
-    return value
-
-
 def pct(part: Decimal, whole: Decimal) -> Decimal:
     if whole == 0:
         raise unusable("division_by_zero", "denominator must not be zero")
@@ -126,41 +165,6 @@ def ratio(part: Decimal, whole: Decimal, places: str = "0.0001") -> Decimal:
     if whole == 0:
         raise unusable("division_by_zero", "denominator must not be zero")
     return v.quantize(part / whole, places)
-
-
-def bp_frac(values: Values, name: str) -> Decimal:
-    """Basis-point parameter as an exact fraction of one."""
-    return Decimal(i(values, name)) / 10_000
-
-
-def decimal_list(values: Values, name: str) -> list[Decimal]:
-    """Comma-separated decimal parameter, each entry exact and non-negative.
-
-    Optimisation calculators take a stated list (roll lengths, task
-    minutes, shade deltas) instead of pretending one average describes
-    the set. Blank entries and non-numeric text refuse loudly with the
-    parameter named, never a silent skip.
-    """
-    raw = str(values[name])
-    entries: list[Decimal] = []
-    for piece in raw.split(","):
-        text = piece.strip()
-        if not text:
-            raise unusable("bad_list", f"{name} has a blank entry", field=name)
-        entries.append(v.decimal_range(text, name, "0", "100000000", allow_zero=True))
-    if not entries:
-        raise unusable("bad_list", f"{name} must name at least one value", field=name)
-    return entries
-
-
-def int_list(values: Values, name: str) -> list[int]:
-    """Comma-separated whole-number parameter for counts and minutes."""
-    counts: list[int] = []
-    for entry in decimal_list(values, name):
-        if entry != entry.to_integral_value():
-            raise unusable("bad_list", f"{name} entries must be whole numbers", field=name)
-        counts.append(int(entry))
-    return counts
 
 
 def paired_lengths(
@@ -201,6 +205,8 @@ def poisson_acceptance(sample_size: int, accept_no: int, defect_rate: Decimal) -
 def _convert(param: Param, raw: object) -> Decimal | int | str:
     if param.kind == "decimal":
         return v.decimal_range(raw, param.name, "0", "100000000", allow_zero=True)
+    if param.kind == "signed":
+        return v.decimal_range(raw, param.name, "-100000000", "100000000", allow_zero=True)
     if param.kind == "int":
         return v.nonnegative_int(raw, param.name, high=100_000_000)
     if param.kind == "bp":
@@ -249,7 +255,7 @@ def run_calc(name: str, raw: dict[str, object]) -> dict[str, object]:
         raise unusable(
             "unknown_param", f"{name} has no parameter(s): {', '.join(unknown)}", calc=name
         )
-    values: Values = {}
+    values = Values()
     for param in calc.params:
         if param.name in raw and raw[param.name] not in (None, ""):
             values[param.name] = _convert(param, raw[param.name])

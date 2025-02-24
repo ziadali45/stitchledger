@@ -38,8 +38,12 @@ def assert_calc_case(
         assert str(assert_calc_result[key]) == str(value), (name, key, assert_calc_result[key])
 
 
-def assert_calc_refusal(name: str, params: dict[str, str], code: str) -> None:
-    """One calculator refusal: typed code, exit 2, never a bare crash."""
+def assert_calc_refusal(name: str, params: dict[str, str], code: str = "out_of_range") -> None:
+    """One calculator refusal: typed code, exit 2, never a bare crash.
+
+    The code defaults to ``out_of_range`` (parameter validation);
+    a refusal for another reason states its code explicitly.
+    """
     error = refused_call(run_calc, name, params)
     assert error.code == code
     assert error.exit_code == 2
@@ -63,12 +67,20 @@ def calc_cases(
 
 
 def calc_refusals(
-    cases: list[tuple[str, dict[str, str], str]],
+    cases: list[tuple[str, dict[str, str]] | tuple[str, dict[str, str], str]],
 ) -> Callable[[Callable[[], None]], Callable[..., None]]:
-    """Parametrise a family refusal table through assert_calc_refusal once."""
+    """Parametrise a family refusal table through assert_calc_refusal once.
+
+    A two-element row omits the refusal code: parameter validation
+    refuses as ``out_of_range`` unless a row states another code, so
+    only the exceptional codes are spelled out in the tables.
+    """
+    normalized: list[tuple[str, dict[str, str], str]] = [
+        (row[0], row[1], row[2] if len(row) > 2 else "out_of_range") for row in cases
+    ]
 
     def decorate(fn: Callable[[], None]) -> Callable[..., None]:
-        @pytest.mark.parametrize(("name", "params", "code"), cases)
+        @pytest.mark.parametrize(("name", "params", "code"), normalized)
         def run(name: str, params: dict[str, str], code: str) -> None:
             assert_calc_refusal(name, params, code)
 
@@ -241,6 +253,148 @@ class Cli:
             assert "code" not in fields, "code named twice"
             fields["code"] = code
         return self.ok(f"{entity_name} create", actor=actor, **self._merged(entity_name, fields))
+
+    # Named seed rows for the entities setup code creates most: the
+    # entity name lives in the method, so a setup row states only its
+    # code and the fields that differ from the seeded defaults.
+    # Actor-specific creates still go through create() directly.
+    def line_operator(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("line-operator", code, **fields)
+
+    def maintenance_job(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("maintenance-job", code, **fields)
+
+    def invoice(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("invoice", code, **fields)
+
+    def defect_record(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("defect-record", code, **fields)
+
+    def audit_finding(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("audit-finding", code, **fields)
+
+    def fit_comment(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("fit-comment", code, **fields)
+
+    def rework_order(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("rework-order", code, **fields)
+
+    def freight_quote(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("freight-quote", code, **fields)
+
+    def operator_certification(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("operator-certification", code, **fields)
+
+    def purchase_order(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("purchase-order", code, **fields)
+
+    def subcontract_order(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("subcontract-order", code, **fields)
+
+    def finishing_entry(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("finishing-entry", code, **fields)
+
+    def order_amendment(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("order-amendment", code, **fields)
+
+    def production_entry(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("production-entry", code, **fields)
+
+    def fabric_roll(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("fabric-roll", code, **fields)
+
+    def capa_action(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("capa-action", code, **fields)
+
+    def cut_plan(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("cut-plan", code, **fields)
+
+    def certificate(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("certificate", code, **fields)
+
+    def penalty_accrual(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("penalty-accrual", code, **fields)
+
+    def carton(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("carton", code, **fields)
+
+    def utility_meter(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("utility-meter", code, **fields)
+
+    def bundle(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("bundle", code, **fields)
+
+    def inspection(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("inspection", code, **fields)
+
+    def meter_reading(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("meter-reading", code, **fields)
+
+    def wash_recipe(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("wash-recipe", code, **fields)
+
+    def wash_batch(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("wash-batch", code, **fields)
+
+    def machine(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("machine", code, **fields)
+
+    def label_batch(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("label-batch", code, **fields)
+
+    def shipment(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("shipment", code, **fields)
+
+    def shipment_booking(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("shipment-booking", code, **fields)
+
+    def reservation(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("reservation", code, **fields)
+
+    def cost_actual(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("cost-actual", code, **fields)
+
+    def buyer(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("buyer", code, **fields)
+
+    def barcode_assignment(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("barcode-assignment", code, **fields)
+
+    def remnant(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("remnant", code, **fields)
+
+    def incentive_scheme(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("incentive-scheme", code, **fields)
+
+    def debit_note(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("debit-note", code, **fields)
+
+    def sample(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("sample", code, **fields)
+
+    def tna_task(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("tna-task", code, **fields)
+
+    def style(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("style", code, **fields)
+
+    def po_line(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("po-line", code, **fields)
+
+    def lc_milestone(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("lc-milestone", code, **fields)
+
+    def incentive_payout(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("incentive-payout", code, **fields)
+
+    def sewing_line(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("sewing-line", code, **fields)
+
+    def grade_rule(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("grade-rule", code, **fields)
+
+    def fabric_test(self, code: str | None = None, **fields: object) -> dict:
+        return self.create("fabric-test", code, **fields)
 
     def refused_create(
         self,

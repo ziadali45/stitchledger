@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from tests.conftest import calc_cases, calc_refusals
 
-CASES = [
+TRADE_RISK_CASES = [
     (
         # Discount 1,000,000 x 6% x 90/360 = 15,000c; with fees the
         # 20,000c cost on 980,000c proceeds annualises to 8.16%.
@@ -247,12 +247,12 @@ CASES = [
 ]
 
 
-@calc_cases(CASES, "finance")
+@calc_cases(TRADE_RISK_CASES, "finance")
 def test_trade_risk_calculator_exact_outcomes() -> None:
     pass
 
 
-REFUSALS = [
+TRADE_RISK_REFUSALS = [
     (
         "forfaiting-cost",
         {"receivable_cents": "100000", "discount_bp": "10000", "days_to_maturity": "360"},
@@ -261,7 +261,6 @@ REFUSALS = [
     (
         "packing-credit-interest",
         {"loan_cents": "0", "annual_bp": "900", "days": "120", "order_value_cents": "1000000"},
-        "out_of_range",
     ),
     (
         "document-discrepancy-cost",
@@ -271,12 +270,10 @@ REFUSALS = [
             "delay_days": "14",
             "annual_bp": "1200",
         },
-        "out_of_range",
     ),
     (
         "export-credit-cover",
         {"receivable_cents": "0", "premium_bp": "80", "cover_bp": "9000", "default_bp": "300"},
-        "out_of_range",
     ),
     (
         "certificate-renewal-plan",
@@ -288,7 +285,6 @@ REFUSALS = [
             "orders_per_year": "50",
             "months_until_expiry": "2",
         },
-        "out_of_range",
     ),
     (
         "freight-rate-lock",
@@ -300,11 +296,10 @@ REFUSALS = [
             "expected_increase_bp": "2000",
             "probability_bp": "5000",
         },
-        "out_of_range",
     ),
 ]
 
 
-@calc_refusals(REFUSALS)
+@calc_refusals(TRADE_RISK_REFUSALS)
 def test_trade_risk_calculator_refusals() -> None:
     pass

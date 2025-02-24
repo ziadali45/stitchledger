@@ -18,7 +18,7 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.dates import business_days_between
 from stitchledger.records import get_record
-from stitchledger.render import Payload, dated_payload
+from stitchledger.render import Payload, board_payload, verdict_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int
 
@@ -94,18 +94,18 @@ def order_readiness(session: Session, po_id: int, *, as_of: date) -> Payload:
         order_readiness_verdict = "at_risk"
     else:
         order_readiness_verdict = "on_track"
-    return {
-        "purchase_order": order_readiness_order["code"],
-        "status": order_readiness_order["status"],
-        "quantity": order_readiness_quantity,
-        "ship_date": ship.isoformat(),
-        "as_of": as_of.isoformat(),
-        "business_days_to_ship": order_readiness_days,
-        "stages": stages,
-        "final_inspection": final,
-        "blockers": blockers,
-        "verdict": order_readiness_verdict,
-    }
+    return verdict_payload(
+        order_readiness_verdict,
+        purchase_order=order_readiness_order["code"],
+        status=order_readiness_order["status"],
+        quantity=order_readiness_quantity,
+        ship_date=ship.isoformat(),
+        as_of=as_of.isoformat(),
+        business_days_to_ship=order_readiness_days,
+        stages=stages,
+        final_inspection=final,
+        blockers=blockers,
+    )
 
 
 def required_output(
@@ -147,20 +147,20 @@ def required_output(
         required_output_verdict = "tight"
     else:
         required_output_verdict = "infeasible"
-    return {
-        "purchase_order": required_output_order["code"],
-        "quantity": required_output_quantity,
-        "produced": produced,
-        "remaining": remaining,
-        "ship_date": ship.isoformat(),
-        "as_of": as_of.isoformat(),
-        "business_days_left": days_left,
-        "required_per_day": required_per_day,
-        "demonstrated_per_day": str(v.quantize(demonstrated)),
-        "capacity_per_day": str(v.quantize(required_output_capacity)),
-        "efficiency_bp": int(efficiency * 10000),
-        "verdict": required_output_verdict,
-    }
+    return verdict_payload(
+        required_output_verdict,
+        purchase_order=required_output_order["code"],
+        quantity=required_output_quantity,
+        produced=produced,
+        remaining=remaining,
+        ship_date=ship.isoformat(),
+        as_of=as_of.isoformat(),
+        business_days_left=days_left,
+        required_per_day=required_per_day,
+        demonstrated_per_day=str(v.quantize(demonstrated)),
+        capacity_per_day=str(v.quantize(required_output_capacity)),
+        efficiency_bp=int(efficiency * 10000),
+    )
 
 
 def order_board(session: Session, *, as_of: date, limit: int = 50) -> Payload:
@@ -213,10 +213,10 @@ def order_board(session: Session, *, as_of: date, limit: int = 50) -> Payload:
                 ),
             }
         )
-    return dated_payload(
+    return board_payload(
         as_of,
+        board,
+        "overdue_orders" if overdue else "on_schedule",
         open_orders=len(board),
         overdue_orders=overdue,
-        rows=board,
-        verdict="overdue_orders" if overdue else "on_schedule",
     )

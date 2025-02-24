@@ -56,9 +56,7 @@ def test_choose_rolls_fractional_metres() -> None:
 def make_roll(
     factory: Cli, code: str, metres: str, shade: str = "S1", received: str = "2026-01-10"
 ) -> None:
-    factory.create(
-        "fabric-roll", code, colour="navy", shade_lot=shade, length_m=metres, received_date=received
-    )
+    factory.fabric_roll(code, shade_lot=shade, length_m=metres, received_date=received)
     inspect_roll_ok(factory, code, metres)
 
 
@@ -73,12 +71,12 @@ def test_roll_end_plan_exact(factory: Cli) -> None:
     assert roll_end_payload["verdict"] == "covered"
     assert roll_end_payload["method"] == "exact_subset"
     assert roll_end_payload["candidate_rolls"] == 4
-    assert roll_end_payload["free_m"] == "202.0"
+    assert roll_end_payload["free_m"] == "202"
     assert [row["roll"] for row in roll_end_payload["rolls"]] == ["R-B", "R-C"]
-    assert roll_end_payload["selected_m"] == "100.0"
-    assert roll_end_payload["leftover_m"] == "0.0"
-    assert roll_end_payload["greedy_leftover_m"] == "17.0"
-    assert roll_end_payload["saving_vs_greedy_m"] == "17.0"
+    assert roll_end_payload["selected_m"] == "100"
+    assert roll_end_payload["leftover_m"] == "0"
+    assert roll_end_payload["greedy_leftover_m"] == "17"
+    assert roll_end_payload["saving_vs_greedy_m"] == "17"
     assert roll_end_payload["shortfall_m"] == "0"
 
 
@@ -92,8 +90,8 @@ def test_roll_end_plan_shortfall_and_lot_isolation(factory: Cli) -> None:
     # the point of the plan, so the shortfall is stated exactly.
     assert roll_end_payload["verdict"] == "shortfall"
     assert roll_end_payload["candidate_rolls"] == 1
-    assert roll_end_payload["selected_m"] == "60.0"
-    assert roll_end_payload["shortfall_m"] == "40.0"
+    assert roll_end_payload["selected_m"] == "60"
+    assert roll_end_payload["shortfall_m"] == "40"
 
 
 def test_roll_end_plan_held_metres_not_free(factory: Cli) -> None:
@@ -102,8 +100,8 @@ def test_roll_end_plan_held_metres_not_free(factory: Cli) -> None:
     roll_end_payload = factory.negative(
         "fabric roll-end-plan", fabric_code="FAB-1", colour="navy", shade_lot="S1", required_m="50"
     )
-    assert roll_end_payload["free_m"] == "30.0"
-    assert roll_end_payload["shortfall_m"] == "20.0"
+    assert roll_end_payload["free_m"] == "30"
+    assert roll_end_payload["shortfall_m"] == "20"
 
 
 def test_roll_end_plan_bad_requirement(factory: Cli) -> None:
@@ -128,7 +126,7 @@ def test_reservation_continuity_single_then_multi(factory: Cli) -> None:
     (row,) = reservation_continuity_payload["rows"]
     assert row["po"] == "PO-1"
     assert row["shade_lots"] == 2
-    assert row["held_m"] == "100.0"
+    assert row["held_m"] == "100"
     assert row["dominant_lot"] == "S1"
     assert row["dominant_share_pct"] == "90.00"
     assert row["multi_lot"] is False
@@ -141,8 +139,8 @@ def test_reservation_continuity_single_then_multi(factory: Cli) -> None:
     assert row["dominant_share_pct"] == "81.82"
     assert row["multi_lot"] is True
     assert [(lot["shade_lot"], lot["metres"]) for lot in row["lots"]] == [
-        ("S1", "90.0"),
-        ("S2", "20.0"),
+        ("S1", "90"),
+        ("S2", "20"),
     ]
 
 
@@ -160,15 +158,8 @@ def test_reservation_continuity_threshold_parameter(factory: Cli) -> None:
 
 def test_relaxation_board(factory: Cli) -> None:
     # Seeded R-1: received 2026-01-10, 1500m, still 'received' status.
-    factory.create(
-        "fabric-roll",
-        "R-NEW",
-        colour="navy",
-        shade_lot="S1",
-        length_m="100",
-        received_date="2026-03-30",
-    )
-    factory.create("fabric-roll", code="R-UNDATED", colour="navy", shade_lot="S1", length_m="50")
+    factory.fabric_roll("R-NEW", shade_lot="S1", length_m="100", received_date="2026-03-30")
+    factory.fabric_roll(code="R-UNDATED", shade_lot="S1", length_m="50")
     relaxation_board_payload = factory.negative("fabric relaxation-board", as_of="2026-03-31")
     assert relaxation_board_payload["verdict"] == "relaxing_present"
     assert relaxation_board_payload["ready_rolls"] == 1
@@ -210,7 +201,7 @@ def test_continuity_reports(factory: Cli) -> None:
             continuity_reports_row["free_m"],
         )
         for continuity_reports_row in free["rows"]
-    ] == [("S1", 1, 200.0, 90.0, 110.0), ("S2", 1, 100.0, 10.0, 90.0)]
+    ] == [("S1", 1, "200.000", "90.000", "110.000"), ("S2", 1, "100.000", "10.000", "90.000")]
     held = factory.ok("report run", name="held-metres-by-order-lot", as_of="2026-03-31")
     assert [
         (
@@ -219,10 +210,10 @@ def test_continuity_reports(factory: Cli) -> None:
             continuity_reports_row["held_m"],
         )
         for continuity_reports_row in held["rows"]
-    ] == [("PO-1", "S1", 90.0), ("PO-1", "S2", 10.0)]
+    ] == [("PO-1", "S1", "90.000"), ("PO-1", "S2", "10.000")]
     recent = factory.ok("report run", name="rolls-received-recently", as_of="2026-03-31")
     (continuity_reports_row,) = recent["rows"]
     assert continuity_reports_row["fabric_code"] == "FAB-1"
     assert continuity_reports_row["rolls"] == 2
-    assert continuity_reports_row["metres"] == 300.0
+    assert continuity_reports_row["metres"] == "300.000"
     assert continuity_reports_row["latest_received"] == "2026-03-28"

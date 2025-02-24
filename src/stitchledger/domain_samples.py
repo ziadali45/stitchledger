@@ -15,9 +15,9 @@ from __future__ import annotations
 from datetime import date
 
 from stitchledger import validate as v
-from stitchledger.errors import refused
+from stitchledger.errors import bad_transition, refused
 from stitchledger.records import create_record, get_record
-from stitchledger.render import Payload, dated_payload
+from stitchledger.render import Payload, board_payload, verdict_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
@@ -78,9 +78,7 @@ def decide_sample(
     with session.transaction():
         sample = get_record(session, entity("sample"), sample_id)
         if sample["status"] != "sent":
-            raise refused(
-                "bad_transition", f"sample is {sample['status']}; only sent can be decided"
-            )
+            raise bad_transition(f"sample is {sample['status']}; only sent can be decided")
         if day < v.parse_date(sample["sent_date"], "sent_date"):
             raise refused("decision_before_sent", "decision_date cannot precede sent_date")
         if decision == "approved":
@@ -123,9 +121,7 @@ def resubmit_sample(
     with session.transaction():
         sample = get_record(session, entity("sample"), sample_id)
         if sample["status"] not in ("revise", "rejected"):
-            raise refused(
-                "bad_transition", f"sample is {sample['status']}; only revise/rejected can resubmit"
-            )
+            raise bad_transition(f"sample is {sample['status']}; only revise/rejected can resubmit")
         session.update(
             "samples",
             sample_id,
@@ -150,9 +146,7 @@ def verify_comment(session: Session, comment_id: int, *, actor: str) -> Payload:
     with session.transaction():
         comment = get_record(session, entity("fit-comment"), comment_id)
         if comment["status"] != "addressed":
-            raise refused(
-                "bad_transition", f"fit comment is {comment['status']}; only addressed can verify"
-            )
+            raise bad_transition(f"fit comment is {comment['status']}; only addressed can verify")
         session.update(
             "fit_comments",
             comment_id,
@@ -205,14 +199,14 @@ def approval_gate(session: Session, style_id: int, *, as_of: date) -> Payload:
         )
     pp_approved = _approved(session, style_id, "pp")
     pending = [stage["kind"] for stage in stages if stage["status"] != "approved"]
-    return {
-        "style_code": style["code"],
-        "as_of": as_of.isoformat(),
-        "stages": stages,
-        "pending_stages": pending,
-        "cutting_allowed": pp_approved,
-        "verdict": "approved" if pp_approved else "blocked",
-    }
+    return verdict_payload(
+        "approved" if pp_approved else "blocked",
+        style_code=style["code"],
+        as_of=as_of.isoformat(),
+        stages=stages,
+        pending_stages=pending,
+        cutting_allowed=pp_approved,
+    )
 
 
 def sample_ageing(session: Session, *, as_of: date) -> Payload:
@@ -242,12 +236,8 @@ def sample_ageing(session: Session, *, as_of: date) -> Payload:
             }
         )
     overdue = sum(1 for row in ageing if row_int(row, "days_overdue") > 0)
-    return dated_payload(
-        as_of,
-        rows=ageing,
-        awaiting=len(ageing),
-        overdue=overdue,
-        verdict="overdue" if overdue else "clear",
+    return board_payload(
+        as_of, ageing, "overdue" if overdue else "clear", awaiting=len(ageing), overdue=overdue
     )
 
 

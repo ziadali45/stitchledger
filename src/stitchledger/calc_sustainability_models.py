@@ -12,8 +12,9 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, Values, bp_frac, d, grouped, pct, positive, positive_int
-from stitchledger.errors import unusable
+from stitchledger.engine import Calc, Values, grouped, pct
+from stitchledger.errors import out_of_range
+from stitchledger.render import verdict_payload
 
 C = grouped("production")
 
@@ -32,25 +33,27 @@ def garment_carbon_footprint(values: Values) -> dict[str, object]:
     actually pulls. Totals scale linearly with pieces because no
     fixed overhead allocation is hidden inside the per-piece terms.
     """
-    piece_count = positive_int(values, "pieces")
-    fabric_term = positive(values, "fabric_kg_per_piece") * d(
-        values, "fabric_factor_kg_co2e_per_kg"
+    piece_count = values.positive_int("pieces")
+    fabric_term = values.positive("fabric_kg_per_piece") * values.decimal(
+        "fabric_factor_kg_co2e_per_kg"
     )
-    energy_term = d(values, "energy_kwh_per_piece") * d(values, "grid_factor_kg_co2e_per_kwh")
-    packaging_term = d(values, "packaging_kg_co2e_per_piece")
+    energy_term = values.decimal("energy_kwh_per_piece") * values.decimal(
+        "grid_factor_kg_co2e_per_kwh"
+    )
+    packaging_term = values.decimal("packaging_kg_co2e_per_piece")
     per_piece_kg = fabric_term + energy_term + packaging_term
     total_kg = per_piece_kg * piece_count
-    return {
-        "pieces": piece_count,
-        "fabric_kg_co2e_per_piece": v.quantize(fabric_term, "0.0001"),
-        "energy_kg_co2e_per_piece": v.quantize(energy_term, "0.0001"),
-        "packaging_kg_co2e_per_piece": v.quantize(packaging_term, "0.0001"),
-        "kg_co2e_per_piece": v.quantize(per_piece_kg, "0.0001"),
-        "total_kg_co2e": v.quantize(total_kg),
-        "total_tonnes_co2e": v.quantize(total_kg / 1000, "0.0001"),
-        "fabric_share_pct": pct(fabric_term, per_piece_kg) if per_piece_kg else None,
-        "verdict": "fabric_dominated" if fabric_term > per_piece_kg / 2 else "balanced_footprint",
-    }
+    return verdict_payload(
+        "fabric_dominated" if fabric_term > per_piece_kg / 2 else "balanced_footprint",
+        pieces=piece_count,
+        fabric_kg_co2e_per_piece=v.quantize(fabric_term, "0.0001"),
+        energy_kg_co2e_per_piece=v.quantize(energy_term, "0.0001"),
+        packaging_kg_co2e_per_piece=v.quantize(packaging_term, "0.0001"),
+        kg_co2e_per_piece=v.quantize(per_piece_kg, "0.0001"),
+        total_kg_co2e=v.quantize(total_kg),
+        total_tonnes_co2e=v.quantize(total_kg / 1000, "0.0001"),
+        fabric_share_pct=pct(fabric_term, per_piece_kg) if per_piece_kg else None,
+    )
 
 
 @C(
@@ -67,28 +70,30 @@ def water_recycling_payback(values: Values) -> dict[str, object]:
     saving before payback, and a non-positive net saving reports no
     payback instead of a negative year count.
     """
-    daily_water = positive(values, "daily_process_water_m3")
-    reuse_fraction = bp_frac(values, "reuse_bp")
+    daily_water = values.positive("daily_process_water_m3")
+    reuse_fraction = values.bp_frac("reuse_bp")
     if reuse_fraction <= 0 or reuse_fraction > 1:
-        raise unusable("out_of_range", "reuse_bp must be inside 1..10000")
+        raise out_of_range("reuse_bp must be inside 1..10000")
     reused_daily = daily_water * reuse_fraction
-    combined_rate = d(values, "water_rate_cents_per_m3") + d(values, "discharge_rate_cents_per_m3")
-    operating_days = positive_int(values, "operating_days_year")
+    combined_rate = values.decimal("water_rate_cents_per_m3") + values.decimal(
+        "discharge_rate_cents_per_m3"
+    )
+    operating_days = values.positive_int("operating_days_year")
     if operating_days > 366:
-        raise unusable("out_of_range", "operating_days_year must not exceed 366")
+        raise out_of_range("operating_days_year must not exceed 366")
     gross_annual_saving = reused_daily * combined_rate * operating_days
-    net_annual_saving = gross_annual_saving - d(values, "maintenance_cents_year")
-    capex = d(values, "capex_cents")
+    net_annual_saving = gross_annual_saving - values.decimal("maintenance_cents_year")
+    capex = values.decimal("capex_cents")
     payback_years = capex / net_annual_saving if net_annual_saving > 0 else None
-    return {
-        "reused_m3_per_day": v.quantize(reused_daily, "0.0001"),
-        "fresh_water_m3_per_day": v.quantize(daily_water - reused_daily, "0.0001"),
-        "gross_annual_saving_cents": v.quantize(gross_annual_saving, "1"),
-        "net_annual_saving_cents": v.quantize(net_annual_saving, "1"),
-        "capex_cents": v.quantize(capex, "1"),
-        "payback_years": v.quantize(payback_years, "0.01") if payback_years is not None else None,
-        "verdict": "reuse_pays_back" if payback_years is not None else "no_payback",
-    }
+    return verdict_payload(
+        "reuse_pays_back" if payback_years is not None else "no_payback",
+        reused_m3_per_day=v.quantize(reused_daily, "0.0001"),
+        fresh_water_m3_per_day=v.quantize(daily_water - reused_daily, "0.0001"),
+        gross_annual_saving_cents=v.quantize(gross_annual_saving, "1"),
+        net_annual_saving_cents=v.quantize(net_annual_saving, "1"),
+        capex_cents=v.quantize(capex, "1"),
+        payback_years=v.quantize(payback_years, "0.01") if payback_years is not None else None,
+    )
 
 
 @C("total_waste_kg recycled_kg reused_kg landfill_kg target_bp:bp")
@@ -100,27 +105,27 @@ def waste_diversion_rate(values: Values) -> dict[str, object]:
     rate cannot be flattered by dropping a stream. Streams summing
     past the total are refused as a weighing error, not clamped.
     """
-    total_waste = positive(values, "total_waste_kg")
-    recycled = d(values, "recycled_kg")
-    reused = d(values, "reused_kg")
-    landfill = d(values, "landfill_kg")
+    total_waste = values.positive("total_waste_kg")
+    recycled = values.decimal("recycled_kg")
+    reused = values.decimal("reused_kg")
+    landfill = values.decimal("landfill_kg")
     accounted = recycled + reused + landfill
     if accounted > total_waste:
-        raise unusable("out_of_range", "recycled, reused and landfill must not exceed total waste")
+        raise out_of_range("recycled, reused and landfill must not exceed total waste")
     diverted = recycled + reused
-    target_fraction = bp_frac(values, "target_bp")
+    target_fraction = values.bp_frac("target_bp")
     diversion_fraction = diverted / total_waste
-    return {
-        "total_waste_kg": v.quantize(total_waste, "0.001"),
-        "diverted_kg": v.quantize(diverted, "0.001"),
-        "landfill_kg": v.quantize(landfill, "0.001"),
-        "unaccounted_kg": v.quantize(total_waste - accounted, "0.001"),
-        "diversion_rate_pct": pct(diverted, total_waste),
-        "target_pct": pct(target_fraction, Decimal(1)),
-        "verdict": "diversion_target_met"
+    return verdict_payload(
+        "diversion_target_met"
         if diversion_fraction >= target_fraction
         else "diversion_below_target",
-    }
+        total_waste_kg=v.quantize(total_waste, "0.001"),
+        diverted_kg=v.quantize(diverted, "0.001"),
+        landfill_kg=v.quantize(landfill, "0.001"),
+        unaccounted_kg=v.quantize(total_waste - accounted, "0.001"),
+        diversion_rate_pct=pct(diverted, total_waste),
+        target_pct=pct(target_fraction, Decimal(1)),
+    )
 
 
 @C(
@@ -136,23 +141,23 @@ def packaging_plastic_reduction(values: Values) -> dict[str, object]:
     argue from one number. A heavier proposal is refused here and
     belongs in a protection calculation instead.
     """
-    piece_count = positive_int(values, "pieces")
-    current_grams = positive(values, "current_g_per_piece")
-    proposed_grams = d(values, "proposed_g_per_piece")
+    piece_count = values.positive_int("pieces")
+    current_grams = values.positive("current_g_per_piece")
+    proposed_grams = values.decimal("proposed_g_per_piece")
     if proposed_grams >= current_grams:
-        raise unusable("out_of_range", "proposed_g_per_piece must be below current_g_per_piece")
+        raise out_of_range("proposed_g_per_piece must be below current_g_per_piece")
     saved_kg = (current_grams - proposed_grams) * piece_count / 1000
-    avoided_kg_co2e = saved_kg * d(values, "resin_factor_kg_co2e_per_kg")
-    saving_cents = saved_kg * d(values, "resin_price_cents_per_kg")
-    return {
-        "pieces": piece_count,
-        "saved_g_per_piece": v.quantize(current_grams - proposed_grams, "0.001"),
-        "saved_plastic_kg": v.quantize(saved_kg, "0.001"),
-        "avoided_kg_co2e": v.quantize(avoided_kg_co2e),
-        "resin_saving_cents": v.quantize(saving_cents, "1"),
-        "reduction_pct": pct(current_grams - proposed_grams, current_grams),
-        "verdict": "packaging_lightened",
-    }
+    avoided_kg_co2e = saved_kg * values.decimal("resin_factor_kg_co2e_per_kg")
+    saving_cents = saved_kg * values.decimal("resin_price_cents_per_kg")
+    return verdict_payload(
+        "packaging_lightened",
+        pieces=piece_count,
+        saved_g_per_piece=v.quantize(current_grams - proposed_grams, "0.001"),
+        saved_plastic_kg=v.quantize(saved_kg, "0.001"),
+        avoided_kg_co2e=v.quantize(avoided_kg_co2e),
+        resin_saving_cents=v.quantize(saving_cents, "1"),
+        reduction_pct=pct(current_grams - proposed_grams, current_grams),
+    )
 
 
 @C(
@@ -169,28 +174,28 @@ def transport_mode_shift(values: Values) -> dict[str, object]:
     shift that saves emissions but misses the delivery window shows
     up here as a rate change, not a surprise later.
     """
-    freight_tonnes = positive(values, "tonnes")
-    lane_distance = positive(values, "distance_km")
-    current_factor = positive(values, "current_factor_g_per_tonne_km")
-    proposed_factor = d(values, "proposed_factor_g_per_tonne_km")
+    freight_tonnes = values.positive("tonnes")
+    lane_distance = values.positive("distance_km")
+    current_factor = values.positive("current_factor_g_per_tonne_km")
+    proposed_factor = values.decimal("proposed_factor_g_per_tonne_km")
     if proposed_factor >= current_factor:
-        raise unusable("out_of_range", "proposed factor must be below the current factor")
+        raise out_of_range("proposed factor must be below the current factor")
     tonne_km = freight_tonnes * lane_distance
     current_kg = tonne_km * current_factor / 1000
     proposed_kg = tonne_km * proposed_factor / 1000
-    current_cost = tonne_km * d(values, "current_rate_cents_per_tonne_km")
-    proposed_cost = tonne_km * d(values, "proposed_rate_cents_per_tonne_km")
-    return {
-        "tonne_km": v.quantize(tonne_km),
-        "current_kg_co2e": v.quantize(current_kg),
-        "proposed_kg_co2e": v.quantize(proposed_kg),
-        "saved_kg_co2e": v.quantize(current_kg - proposed_kg),
-        "emission_reduction_pct": pct(current_kg - proposed_kg, current_kg),
-        "current_cost_cents": v.quantize(current_cost, "1"),
-        "proposed_cost_cents": v.quantize(proposed_cost, "1"),
-        "cost_delta_cents": v.quantize(proposed_cost - current_cost, "1"),
-        "verdict": "shift_saves_both" if proposed_cost <= current_cost else "shift_costs_more",
-    }
+    current_cost = tonne_km * values.decimal("current_rate_cents_per_tonne_km")
+    proposed_cost = tonne_km * values.decimal("proposed_rate_cents_per_tonne_km")
+    return verdict_payload(
+        "shift_saves_both" if proposed_cost <= current_cost else "shift_costs_more",
+        tonne_km=v.quantize(tonne_km),
+        current_kg_co2e=v.quantize(current_kg),
+        proposed_kg_co2e=v.quantize(proposed_kg),
+        saved_kg_co2e=v.quantize(current_kg - proposed_kg),
+        emission_reduction_pct=pct(current_kg - proposed_kg, current_kg),
+        current_cost_cents=v.quantize(current_cost, "1"),
+        proposed_cost_cents=v.quantize(proposed_cost, "1"),
+        cost_delta_cents=v.quantize(proposed_cost - current_cost, "1"),
+    )
 
 
 @C("total_kwh solar_kwh purchased_renewable_kwh grid_factor_kg_co2e_per_kwh")
@@ -203,23 +208,23 @@ def renewable_electricity_share(values: Values) -> dict[str, object]:
     Claiming more renewable energy than total consumption is a
     metering error and is refused, never capped at one hundred.
     """
-    total_kwh = positive(values, "total_kwh")
-    solar_kwh = d(values, "solar_kwh")
-    purchased_kwh = d(values, "purchased_renewable_kwh")
+    total_kwh = values.positive("total_kwh")
+    solar_kwh = values.decimal("solar_kwh")
+    purchased_kwh = values.decimal("purchased_renewable_kwh")
     renewable_kwh = solar_kwh + purchased_kwh
     if renewable_kwh > total_kwh:
-        raise unusable("out_of_range", "solar plus purchased renewable must not exceed total kwh")
-    grid_factor = d(values, "grid_factor_kg_co2e_per_kwh")
+        raise out_of_range("solar plus purchased renewable must not exceed total kwh")
+    grid_factor = values.decimal("grid_factor_kg_co2e_per_kwh")
     residual_kwh = total_kwh - renewable_kwh
-    return {
-        "total_kwh": v.quantize(total_kwh, "0.001"),
-        "renewable_kwh": v.quantize(renewable_kwh, "0.001"),
-        "residual_grid_kwh": v.quantize(residual_kwh, "0.001"),
-        "renewable_share_pct": pct(renewable_kwh, total_kwh),
-        "avoided_kg_co2e": v.quantize(renewable_kwh * grid_factor),
-        "residual_kg_co2e": v.quantize(residual_kwh * grid_factor),
-        "verdict": "majority_renewable" if renewable_kwh * 2 >= total_kwh else "grid_majority",
-    }
+    return verdict_payload(
+        "majority_renewable" if renewable_kwh * 2 >= total_kwh else "grid_majority",
+        total_kwh=v.quantize(total_kwh, "0.001"),
+        renewable_kwh=v.quantize(renewable_kwh, "0.001"),
+        residual_grid_kwh=v.quantize(residual_kwh, "0.001"),
+        renewable_share_pct=pct(renewable_kwh, total_kwh),
+        avoided_kg_co2e=v.quantize(renewable_kwh * grid_factor),
+        residual_kg_co2e=v.quantize(residual_kwh * grid_factor),
+    )
 
 
 @C("inflow_m3_day treatment_loss_bp:bp reuse_demand_m3_day discharge_limit_m3_day")
@@ -231,13 +236,13 @@ def effluent_reuse_balance(values: Values) -> dict[str, object]:
     named distinctly because an over-limit discharge is a permit
     breach while a reuse shortfall is a fresh-water purchase.
     """
-    inflow = positive(values, "inflow_m3_day")
-    loss_fraction = bp_frac(values, "treatment_loss_bp")
+    inflow = values.positive("inflow_m3_day")
+    loss_fraction = values.bp_frac("treatment_loss_bp")
     if loss_fraction >= 1:
-        raise unusable("out_of_range", "treatment_loss_bp must be below 10000")
+        raise out_of_range("treatment_loss_bp must be below 10000")
     treated = inflow * (1 - loss_fraction)
-    reuse_demand = d(values, "reuse_demand_m3_day")
-    discharge_limit = d(values, "discharge_limit_m3_day")
+    reuse_demand = values.decimal("reuse_demand_m3_day")
+    discharge_limit = values.decimal("discharge_limit_m3_day")
     reused = min(treated, reuse_demand)
     discharge = treated - reused
     shortfall = reuse_demand - reused
@@ -247,16 +252,16 @@ def effluent_reuse_balance(values: Values) -> dict[str, object]:
         balance_verdict = "reuse_shortfall"
     else:
         balance_verdict = "effluent_balanced"
-    return {
-        "inflow_m3_day": v.quantize(inflow, "0.0001"),
-        "treated_m3_day": v.quantize(treated, "0.0001"),
-        "reused_m3_day": v.quantize(reused, "0.0001"),
-        "discharge_m3_day": v.quantize(discharge, "0.0001"),
-        "discharge_limit_m3_day": v.quantize(discharge_limit, "0.0001"),
-        "reuse_shortfall_m3_day": v.quantize(shortfall, "0.0001"),
-        "reuse_share_of_treated_pct": pct(reused, treated) if treated else None,
-        "verdict": balance_verdict,
-    }
+    return verdict_payload(
+        balance_verdict,
+        inflow_m3_day=v.quantize(inflow, "0.0001"),
+        treated_m3_day=v.quantize(treated, "0.0001"),
+        reused_m3_day=v.quantize(reused, "0.0001"),
+        discharge_m3_day=v.quantize(discharge, "0.0001"),
+        discharge_limit_m3_day=v.quantize(discharge_limit, "0.0001"),
+        reuse_shortfall_m3_day=v.quantize(shortfall, "0.0001"),
+        reuse_share_of_treated_pct=pct(reused, treated) if treated else None,
+    )
 
 
 @C(
@@ -271,26 +276,26 @@ def deadstock_reuse_value(values: Values) -> dict[str, object]:
     retest bill are charged against that offset. A negative net
     says sell or donate the roll rather than design around it.
     """
-    fabric_metres = positive(values, "fabric_metres")
-    usable_fraction = bp_frac(values, "usable_bp")
+    fabric_metres = values.positive("fabric_metres")
+    usable_fraction = values.bp_frac("usable_bp")
     if usable_fraction <= 0 or usable_fraction > 1:
-        raise unusable("out_of_range", "usable_bp must be inside 1..10000")
+        raise out_of_range("usable_bp must be inside 1..10000")
     usable_metres = fabric_metres * usable_fraction
-    gross_value = usable_metres * d(values, "replacement_rate_cents_per_m")
-    storage_months = positive_int(values, "storage_months")
-    storage_cost = fabric_metres * storage_months * d(values, "storage_rate_cents_per_m_month")
-    testing_cost = d(values, "testing_cost_cents")
+    gross_value = usable_metres * values.decimal("replacement_rate_cents_per_m")
+    storage_months = values.positive_int("storage_months")
+    storage_cost = fabric_metres * storage_months * values.decimal("storage_rate_cents_per_m_month")
+    testing_cost = values.decimal("testing_cost_cents")
     net_value = gross_value - storage_cost - testing_cost
-    return {
-        "fabric_metres": v.quantize(fabric_metres, "0.001"),
-        "usable_metres": v.quantize(usable_metres, "0.001"),
-        "unusable_metres": v.quantize(fabric_metres - usable_metres, "0.001"),
-        "gross_replacement_value_cents": v.quantize(gross_value, "1"),
-        "storage_cost_cents": v.quantize(storage_cost, "1"),
-        "testing_cost_cents": v.quantize(testing_cost, "1"),
-        "net_reuse_value_cents": v.quantize(net_value, "1"),
-        "verdict": "reuse_worthwhile" if net_value > 0 else "reuse_not_worthwhile",
-    }
+    return verdict_payload(
+        "reuse_worthwhile" if net_value > 0 else "reuse_not_worthwhile",
+        fabric_metres=v.quantize(fabric_metres, "0.001"),
+        usable_metres=v.quantize(usable_metres, "0.001"),
+        unusable_metres=v.quantize(fabric_metres - usable_metres, "0.001"),
+        gross_replacement_value_cents=v.quantize(gross_value, "1"),
+        storage_cost_cents=v.quantize(storage_cost, "1"),
+        testing_cost_cents=v.quantize(testing_cost, "1"),
+        net_reuse_value_cents=v.quantize(net_value, "1"),
+    )
 
 
 SUSTAINABILITY_MODEL_CALCS: tuple[Calc, ...] = C.calcs

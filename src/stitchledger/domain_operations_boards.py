@@ -11,8 +11,8 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.errors import unusable
-from stitchledger.render import Payload, dated_payload
+from stitchledger.errors import out_of_range
+from stitchledger.render import Payload, board_payload
 from stitchledger.store import Session, row_int, row_text
 
 
@@ -25,7 +25,7 @@ def cash_gap_board(session: Session, *, as_of: date, weeks: int = 8) -> Payload:
     due by more than the cumulative surplus is a funding gap week.
     """
     if not 1 <= weeks <= 26:
-        raise unusable("out_of_range", "weeks must be between 1 and 26", field="weeks")
+        raise out_of_range("weeks must be between 1 and 26", field="weeks")
     horizon_end = as_of + timedelta(days=7 * weeks)
     invoice_rows = session.fetchall(
         "SELECT due_date, SUM(amount_cents - paid_cents) AS outstanding_cents,"
@@ -78,14 +78,14 @@ def cash_gap_board(session: Session, *, as_of: date, weeks: int = 8) -> Payload:
                 "state": "gap" if cash_gap_value else "funded",
             }
         )
-    return dated_payload(
+    return board_payload(
         as_of,
+        week_entries,
+        "funding_gap" if gap_weeks else "funded_horizon",
         weeks=weeks,
         total_cash_due_cents=sum(cash_due),
         total_shipping_value_cents=sum(shipping_value),
         gap_weeks=gap_weeks,
-        rows=week_entries,
-        verdict="funding_gap" if gap_weeks else "funded_horizon",
     )
 
 
@@ -102,9 +102,9 @@ def supplier_roll_quality(session: Session, *, as_of: date) -> Payload:
         " COUNT(*) AS rolls,"
         " SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) AS rejected,"
         " SUM(CASE WHEN status = 'received' THEN 1 ELSE 0 END) AS awaiting,"
-        " SUM(CAST(inspected_m AS REAL)) AS inspected_m,"
+        " dec_sum(inspected_m) AS inspected_m,"
         " SUM(points) AS points,"
-        " SUM(CAST(length_m AS REAL)) AS length_m"
+        " dec_sum(length_m) AS length_m"
         " FROM fabric_rolls GROUP BY supplier ORDER BY supplier",
         (),
     )
@@ -142,13 +142,13 @@ def supplier_roll_quality(session: Session, *, as_of: date) -> Payload:
     watch = sum(
         1 for supplier_roll_entry in quality_entries if supplier_roll_entry["state"] == "watch"
     )
-    return dated_payload(
+    return board_payload(
         as_of,
+        quality_entries,
+        "supplier_review" if review else "supplier_watch" if watch else "suppliers_clean",
         suppliers=len(quality_entries),
         review=review,
         watch=watch,
-        rows=quality_entries,
-        verdict="supplier_review" if review else "supplier_watch" if watch else "suppliers_clean",
     )
 
 
@@ -162,11 +162,11 @@ def carton_cube_board(session: Session, *, as_of: date) -> Payload:
     """
     carton_rows = session.fetchall(
         "SELECT po.code AS po, COUNT(*) AS cartons, SUM(c.quantity) AS pieces,"
-        " SUM(CAST(c.gross_weight_kg AS REAL)) AS gross_kg,"
-        " MAX(CAST(c.gross_weight_kg AS REAL)) AS heaviest_kg,"
-        " SUM(CASE WHEN CAST(c.gross_weight_kg AS REAL) > 25 THEN 1 ELSE 0 END)"
+        " dec_sum(c.gross_weight_kg) AS gross_kg,"
+        " dec_max(c.gross_weight_kg) AS heaviest_kg,"
+        " SUM(CASE WHEN c.gross_weight_kg COLLATE DEC > '25' THEN 1 ELSE 0 END)"
         "   AS overweight,"
-        " SUM(CASE WHEN CAST(c.gross_weight_kg AS REAL) <= 0 THEN 1 ELSE 0 END)"
+        " SUM(CASE WHEN c.gross_weight_kg COLLATE DEC <= '0' THEN 1 ELSE 0 END)"
         "   AS unweighed"
         " FROM cartons c JOIN purchase_orders po ON po.id = c.po_id"
         " WHERE po.status IN ('confirmed', 'in_production') AND c.status != 'held'"
@@ -200,15 +200,15 @@ def carton_cube_board(session: Session, *, as_of: date) -> Payload:
     flagged = sum(
         1 for carton_cube_entry in cube_entries if carton_cube_entry["state"] != "within_limits"
     )
-    return dated_payload(
+    return board_payload(
         as_of,
+        cube_entries,
+        "carton_review" if flagged else "cartons_within_limits",
         orders_packed=len(cube_entries),
         flagged=flagged,
         total_cartons=sum(
             int(str(carton_cube_entry["cartons"])) for carton_cube_entry in cube_entries
         ),
-        rows=cube_entries,
-        verdict="carton_review" if flagged else "cartons_within_limits",
     )
 
 
@@ -263,11 +263,11 @@ def tna_float_board(session: Session, *, as_of: date) -> Payload:
         1 for tna_float_entry in float_entries if tna_float_entry["state"] == "negative_float"
     )
     tight = sum(1 for tna_float_entry in float_entries if tna_float_entry["state"] == "tight_float")
-    return dated_payload(
+    return board_payload(
         as_of,
+        float_entries,
+        "float_negative" if negative else "float_tight" if tight else "float_ok",
         orders_with_pending_tna=len(float_entries),
         negative_float=negative,
         tight_float=tight,
-        rows=float_entries,
-        verdict="float_negative" if negative else "float_tight" if tight else "float_ok",
     )
