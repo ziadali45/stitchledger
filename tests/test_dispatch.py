@@ -286,13 +286,13 @@ def test_remaining_work_report(factory: Cli) -> None:
     assert row["quantity"] == 1000
     assert row["produced"] == 0
     assert row["remaining_pieces"] == 1000
-    assert row["remaining_minutes"] == 12500.0
+    assert row["remaining_minutes"] == "12500.00"
     assert row["days_to_ship"] == 2
     produce(factory, 500, entry_date="2026-03-30")
     (row,) = report(factory, "remaining-work-by-order")["rows"]
     assert row["produced"] == 500
     assert row["remaining_pieces"] == 500
-    assert row["remaining_minutes"] == 6250.0
+    assert row["remaining_minutes"] == "6250.00"
 
 
 def test_line_capacity_book_report(factory: Cli) -> None:

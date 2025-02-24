@@ -51,7 +51,7 @@ def test_seeded_service_reports(factory: Cli) -> None:
     factory.meter_reading(code="RD-2", reading_date="2026-03-31", value="15000")
     rows = report(factory, "energy-by-month")["rows"]
     march = next(row for row in rows if row["month"] == "2026-03")
-    assert march["consumption"] == 5000.0
+    assert march["consumption"] == "5000"
     assert march["cost_cents"] == 60000
     factory.operator_certification(
         code="CERT-1", issued_date="2025-04-01", expiry_date="2026-04-01"
