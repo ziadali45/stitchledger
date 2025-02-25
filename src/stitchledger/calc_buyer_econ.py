@@ -11,9 +11,8 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, Values, grouped
+from stitchledger.engine import Calc, CalcResult, Values, grouped
 from stitchledger.errors import unusable
-from stitchledger.render import verdict_payload
 
 C = grouped("finance")
 
@@ -27,7 +26,7 @@ def _annuity_factor(years: int, discount_bp: int) -> Decimal:
 
 
 @C("discount_bp:bp pay_days:i=10 net_days:i=60")
-def dynamic_discount_apr(values: Values) -> dict[str, object]:
+def dynamic_discount_apr(values: Values) -> CalcResult:
     """Annualised cost of forgoing an early-payment discount."""
     discount = values.bp_frac("discount_bp")
     pay_days = values.positive_int("pay_days")
@@ -37,16 +36,15 @@ def dynamic_discount_apr(values: Values) -> dict[str, object]:
     if net_days <= pay_days:
         raise unusable("bad_terms", "net_days must exceed pay_days")
     apr = discount / (1 - discount) * Decimal(365) / Decimal(net_days - pay_days) * 100
-    return verdict_payload(
-        "take_discount" if apr > 20 else "compare_with_borrowing_rate",
-        discount_pct=v.quantize(discount * 100),
-        days_accelerated=net_days - pay_days,
-        apr_pct=v.quantize(apr),
-    )
+    return "take_discount" if apr > 20 else "compare_with_borrowing_rate", {
+        "discount_pct": v.quantize(discount * 100),
+        "days_accelerated": net_days - pay_days,
+        "apr_pct": v.quantize(apr),
+    }
 
 
 @C("exposure_cents:i premium_bp:bp expected_loss_bp:bp deductible_bp:bp=0")
-def credit_insurance_cost(values: Values) -> dict[str, object]:
+def credit_insurance_cost(values: Values) -> CalcResult:
     """Credit insurance premium against expected loss net of deductible."""
     exposure = Decimal(values.positive_int("exposure_cents"))
     premium = exposure * values.bp_frac("premium_bp")
@@ -54,14 +52,13 @@ def credit_insurance_cost(values: Values) -> dict[str, object]:
     deductible = exposure * values.bp_frac("deductible_bp")
     recovery = max(expected_loss - deductible, Decimal(0))
     net_cost = premium - recovery
-    return verdict_payload(
-        "worth_it" if recovery > premium else "premium_exceeds_expected_recovery",
-        premium_cents=v.quantize(premium, "1"),
-        expected_loss_cents=v.quantize(expected_loss, "1"),
-        deductible_cents=v.quantize(deductible, "1"),
-        expected_recovery_cents=v.quantize(recovery, "1"),
-        net_cost_cents=v.quantize(net_cost, "1"),
-    )
+    return "worth_it" if recovery > premium else "premium_exceeds_expected_recovery", {
+        "premium_cents": v.quantize(premium, "1"),
+        "expected_loss_cents": v.quantize(expected_loss, "1"),
+        "deductible_cents": v.quantize(deductible, "1"),
+        "expected_recovery_cents": v.quantize(recovery, "1"),
+        "net_cost_cents": v.quantize(net_cost, "1"),
+    }
 
 
 @C("spot_rate forward_rate tenor_days:i=90")
@@ -80,7 +77,7 @@ def fx_forward_points(values: Values) -> dict[str, object]:
 
 
 @C("cost_cents:i annual_saving_cents:i years:i discount_bp:bp=1000 salvage_cents:i=0")
-def npv_machine(values: Values) -> dict[str, object]:
+def npv_machine(values: Values) -> CalcResult:
     """Machine investment NPV from annual savings and salvage."""
     cost = Decimal(values.positive_int("cost_cents"))
     saving = Decimal(values.positive_int("annual_saving_cents"))
@@ -90,13 +87,12 @@ def npv_machine(values: Values) -> dict[str, object]:
     pv_savings = saving * _annuity_factor(years, values.integer("discount_bp"))
     pv_salvage = salvage / (1 + npv_machine_rate) ** years if npv_machine_rate else salvage
     npv = pv_savings + pv_salvage - cost
-    return verdict_payload(
-        "invest" if npv > 0 else "reject",
-        pv_savings_cents=v.quantize(pv_savings, "1"),
-        pv_salvage_cents=v.quantize(pv_salvage, "1"),
-        npv_cents=v.quantize(npv, "1"),
-        payback_years=v.quantize(cost / saving, "0.01"),
-    )
+    return "invest" if npv > 0 else "reject", {
+        "pv_savings_cents": v.quantize(pv_savings, "1"),
+        "pv_salvage_cents": v.quantize(pv_salvage, "1"),
+        "npv_cents": v.quantize(npv, "1"),
+        "payback_years": v.quantize(cost / saving, "0.01"),
+    }
 
 
 @C(
