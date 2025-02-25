@@ -14,7 +14,7 @@ from stitchledger import validate as v
 from stitchledger.command_types import Arg, Command, Context, bound, num, opt, req
 from stitchledger.errors import unusable
 from stitchledger.migrations import LATEST_VERSION
-from stitchledger.observability import metrics_text
+from stitchledger.observability import health_check, metrics_text
 from stitchledger.records import require_actor
 from stitchledger.render import Payload
 from stitchledger.store import now_iso, row_int
@@ -111,16 +111,13 @@ def _init(ctx: Context, values: dict[str, object]) -> Payload:
 
 def _health(ctx: Context, values: dict[str, object]) -> Payload:
     session = ctx.db()
-    counts = session.table_counts()
-    return {
-        "status": "ok",
-        "version": __version__,
-        "schema_version": session.schema_version(),
-        "latest_schema": LATEST_VERSION,
-        "factory_name": session.get_setting("factory_name"),
-        "records": sum(counts.values()),
-        "tables": counts,
-    }
+    return health_check(
+        session.table_counts(),
+        session.schema_version(),
+        LATEST_VERSION,
+        __version__,
+        session.get_setting("factory_name"),
+    )
 
 
 def _metrics(ctx: Context, values: dict[str, object]) -> Payload:
