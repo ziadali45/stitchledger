@@ -55,3 +55,14 @@ def test_run_calc_still_answers_through_values() -> None:
     )
     assert result["verdict"] == "within_limit"
     assert str(result["gross_weight_kg"]) == "3.000"
+
+
+def test_run_calc_verdict_tuple_envelope() -> None:
+    # penalty-cap-headroom returns a (verdict, fields) pair; the
+    # engine appends the verdict key exactly once, last.
+    result = run_calc(
+        "penalty-cap-headroom",
+        {"order_value_cents": "100000", "penalty_bp_per_week": "100", "accrued_cents": "0"},
+    )
+    assert result["verdict"] == "headroom_left"
+    assert list(result)[-1] == "verdict"
