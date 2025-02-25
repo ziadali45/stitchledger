@@ -1,4 +1,4 @@
-"""Structured logging, opt-in error tracking and Prometheus metrics.
+"""Structured logging, health check, error tracking and metrics.
 
 Health and metrics expose aggregate counts only, never catalogue rows.
 Sentry is initialised only when a DSN is supplied through the environment.
@@ -71,3 +71,29 @@ def metrics_text(counts: dict[str, int], schema_version: int) -> str:
     version.set(schema_version)
     body = generate_latest(registry).decode("utf-8")
     return body + generate_latest(_registry).decode("utf-8")
+
+
+def health_check(
+    counts: dict[str, int],
+    schema_version: int,
+    latest_schema: int,
+    version: str,
+    factory_name: str | None,
+) -> dict[str, object]:
+    """Aggregate health payload for the ``health`` command and probes.
+
+    The container HEALTHCHECK and any external cron probe read this
+    one shape: database reachability is implied by the counts having
+    been read, schema drift is visible against the latest migration,
+    and only aggregate record counts are exposed, never catalogue
+    rows or actor details.
+    """
+    return {
+        "status": "ok" if schema_version == latest_schema else "schema_behind",
+        "version": version,
+        "schema_version": schema_version,
+        "latest_schema": latest_schema,
+        "factory_name": factory_name,
+        "records": sum(counts.values()),
+        "tables": counts,
+    }
