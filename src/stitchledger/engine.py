@@ -81,7 +81,12 @@ class Values(dict[str, Decimal | int | str]):
         return counts
 
 
-CalcFn = Callable[[Values], dict[str, object]]
+# A calculator answers either a plain field dict or a
+# ``(verdict, fields)`` pair; the engine owns the verdict envelope
+# so calculator bodies declare only their verdict rule and fields,
+# never a copied envelope constructor call.
+CalcResult = dict[str, object] | tuple[str, dict[str, object]]
+CalcFn = Callable[[Values], CalcResult]
 
 
 @dataclass(frozen=True)
@@ -264,4 +269,9 @@ def run_calc(name: str, raw: dict[str, object]) -> dict[str, object]:
         elif param.required:
             raise unusable("blank_field", f"{param.name} is required for {name}", field=param.name)
     result = calc.fn(values)
+    if isinstance(result, tuple):
+        verdict, fields = result
+        if not verdict:
+            raise unusable("empty_verdict", f"{name} returned an empty verdict", calc=name)
+        result = {**fields, "verdict": verdict}
     return {"calc": name, "group": calc.group, **result}
