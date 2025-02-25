@@ -13,6 +13,7 @@ from stitchledger.calc_finishing_models import FINISHING_MODEL_CALCS
 from stitchledger.calc_laundry_models import LAUNDRY_MODEL_CALCS
 from stitchledger.calc_material_models import MATERIAL_MODEL_CALCS
 from stitchledger.calc_operations_models import OPERATIONS_MODEL_CALCS
+from stitchledger.calc_pattern_models import PATTERN_MODEL_CALCS
 from stitchledger.calc_people import PEOPLE_CALCS
 from stitchledger.calc_people_models import PEOPLE_MODEL_CALCS
 from stitchledger.calc_printing_models import PRINTING_MODEL_CALCS
@@ -305,4 +306,5 @@ PRODUCTION_CALCS: tuple[Calc, ...] = (
     + FINISHING_MODEL_CALCS
     + PRINTING_MODEL_CALCS
     + LAUNDRY_MODEL_CALCS
+    + PATTERN_MODEL_CALCS
 )
