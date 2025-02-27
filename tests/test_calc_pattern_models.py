@@ -60,6 +60,41 @@ PATTERN_CASES = [
         {"body_cm": "100", "garment_cm": "108", "min_ease_cm": "2", "max_ease_cm": "6"},
         {"ease_cm": "8.00", "verdict": "oversized"},
     ),
+    (
+        "sleeve-cap-ease",
+        {"armhole_cm": "48", "sleeve_cap_cm": "51"},
+        {"cap_ease_cm": "3.00", "ease_over_target_cm": "0.50", "verdict": "set_in"},
+    ),
+    (
+        "sleeve-cap-ease",
+        {"armhole_cm": "48", "sleeve_cap_cm": "47"},
+        {"cap_ease_cm": "-1.00", "verdict": "cap_short"},
+    ),
+    (
+        "collar-roll-allowance",
+        {"neck_cm": "40", "collar_stand_cm": "3", "collar_fall_cm": "4.5"},
+        {"cut_length_cm": "48.00", "roll_allowance_cm": "6.00", "verdict": "fall_covers_stand"},
+    ),
+    (
+        "waistband-stretch-fit",
+        {"waist_cm": "80", "band_rest_cm": "64", "stretch_bp": "3000"},
+        {"working_stretch_pct": "25.00", "negative_ease_cm": "16.00", "verdict": "grips"},
+    ),
+    (
+        "waistband-stretch-fit",
+        {"waist_cm": "80", "band_rest_cm": "50", "stretch_bp": "3000"},
+        {"working_stretch_pct": "60.00", "verdict": "overstretched"},
+    ),
+    (
+        "hem-allowance-cost",
+        {
+            "hem_circumference_cm": "200",
+            "hem_depth_cm": "5",
+            "garments": "100",
+            "fabric_price_per_m": "3.00",
+        },
+        {"hem_cloth_m2_per_garment": "0.2000", "hem_cost_cents_per_garment": 60},
+    ),
 ]
 
 PATTERN_REFUSALS = [
@@ -69,6 +104,7 @@ PATTERN_REFUSALS = [
         "ease-allowance-check",
         {"body_cm": "100", "garment_cm": "104", "min_ease_cm": "6", "max_ease_cm": "2"},
     ),
+    ("waistband-stretch-fit", {"waist_cm": "80", "band_rest_cm": "82", "stretch_bp": "3000"}),
 ]
 
 

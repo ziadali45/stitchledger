@@ -10,7 +10,7 @@ and whether wearing ease sits inside the block's stated band.
 from __future__ import annotations
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped
+from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped
 from stitchledger.errors import out_of_range
 
 C = grouped("production")
@@ -100,6 +100,89 @@ def ease_allowance_check(values: Values) -> CalcResult:
         "ease_cm": v.quantize(ease),
         "ease_pct_of_body": v.quantize(ease * 100 / body),
         "band_width_cm": v.quantize(max_ease - min_ease),
+    }
+
+
+@C("armhole_cm sleeve_cap_cm ease_target_cm=2.5")
+def sleeve_cap_ease(values: Values) -> CalcResult:
+    """Sleeve-cap ease over the armhole against the stated target.
+
+    A set-in sleeve cap is cut longer than the armhole and eased in;
+    too little pulls the armhole, too much puckers the cap, so the
+    difference is checked against the block target before cutting.
+    """
+    armhole = values.positive("armhole_cm")
+    sleeve_cap = values.positive("sleeve_cap_cm")
+    ease_target = values.decimal("ease_target_cm")
+    cap_ease = sleeve_cap - armhole
+    verdict = (
+        "cap_short" if cap_ease < 0 else "cap_full" if cap_ease > ease_target * 2 else "set_in"
+    )
+    return verdict, {
+        "cap_ease_cm": v.quantize(cap_ease),
+        "ease_over_target_cm": v.quantize(cap_ease - ease_target),
+        "ease_pct_of_armhole": v.quantize(cap_ease * 100 / armhole),
+    }
+
+
+@C("neck_cm collar_stand_cm collar_fall_cm seam_allowance_cm=1")
+def collar_roll_allowance(values: Values) -> CalcResult:
+    """Collar cloth length with stand, fall and roll allowance.
+
+    The collar rolls over the stand, so its cut length is the neck
+    measure plus twice the stand height it folds over; understating
+    the roll is why collars stand away from the neck in wear.
+    """
+    neck = values.positive("neck_cm")
+    stand = values.positive("collar_stand_cm")
+    fall = values.positive("collar_fall_cm")
+    allowance = values.decimal("seam_allowance_cm")
+    cut_length = neck + 2 * stand + 2 * allowance
+    return "fall_covers_stand" if fall > stand else "stand_shows", {
+        "cut_length_cm": v.quantize(cut_length),
+        "roll_allowance_cm": v.quantize(2 * stand),
+        "fall_over_stand_cm": v.quantize(fall - stand),
+    }
+
+
+@C("waist_cm band_rest_cm stretch_bp:bp")
+def waistband_stretch_fit(values: Values) -> CalcResult:
+    """Elastic waistband rest length stretched to the waist measure.
+
+    The band is cut shorter than the waist and stretches to fit; the
+    working stretch must stay inside the elastic's stated recovery
+    range or the waistband grows loose within a few wears.
+    """
+    waist = values.positive("waist_cm")
+    band_rest = values.positive("band_rest_cm")
+    stretch_limit = values.bp_frac("stretch_bp")
+    if band_rest >= waist:
+        raise out_of_range("band_rest_cm must be below waist_cm to grip", field="band_rest_cm")
+    working_stretch = (waist - band_rest) / band_rest
+    return "overstretched" if working_stretch > stretch_limit else "grips", {
+        "working_stretch_pct": v.quantize(working_stretch * 100),
+        "stretch_headroom_pct": v.quantize((stretch_limit - working_stretch) * 100),
+        "negative_ease_cm": v.quantize(waist - band_rest),
+    }
+
+
+@C("hem_circumference_cm hem_depth_cm garments:i fabric_price_per_m:m")
+def hem_allowance_cost(values: Values) -> CalcResult:
+    """Cloth and cost turned up in hems across an order.
+
+    A deep hem on a wide skirt is real fabric: circumference times
+    twice the depth for the double turn, priced per garment so the
+    buyer sees what the hem specification costs the order.
+    """
+    circumference = values.positive("hem_circumference_cm")
+    hem_depth = values.positive("hem_depth_cm")
+    garment_count = values.positive_int("garments")
+    price_per_m = values.positive_int("fabric_price_per_m")
+    hem_area_m2 = circumference * 2 * hem_depth / 10_000
+    return "deep_hem" if hem_depth >= 5 else "standard_hem", {
+        "hem_cloth_m2_per_garment": v.quantize(hem_area_m2, "0.0001"),
+        "order_hem_cloth_m2": v.quantize(hem_area_m2 * garment_count),
+        "hem_cost_cents_per_garment": ceil(hem_area_m2 * price_per_m),
     }
 
 
