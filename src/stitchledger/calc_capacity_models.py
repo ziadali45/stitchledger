@@ -12,15 +12,14 @@ import math
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, Values, ceil, grouped, pct
+from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, pct
 from stitchledger.errors import out_of_range, unusable
-from stitchledger.render import verdict_payload
 
 C = grouped("planning")
 
 
 @C("arrivals_per_hour service_minutes")
-def mm1_queue(values: Values) -> dict[str, object]:
+def mm1_queue(values: Values) -> CalcResult:
     """Single-server queue at a bottleneck operation or inspection point.
 
     Mean waiting time grows with utilisation over one-minus-utilisation,
@@ -38,17 +37,16 @@ def mm1_queue(values: Values) -> dict[str, object]:
     mean_wait = utilisation / (1 - utilisation) * service
     mean_system = service / (1 - utilisation)
     mean_queue = arrivals * mean_wait / Decimal(60)
-    return verdict_payload(
-        "queue_risk" if utilisation > Decimal("0.85") else "queue_ok",
-        utilisation_pct=pct(utilisation, Decimal(1)),
-        mean_wait_minutes=v.quantize(mean_wait),
-        mean_time_in_system_minutes=v.quantize(mean_system),
-        mean_queue_length=v.quantize(mean_queue, "0.0001"),
-    )
+    return "queue_risk" if utilisation > Decimal("0.85") else "queue_ok", {
+        "utilisation_pct": pct(utilisation, Decimal(1)),
+        "mean_wait_minutes": v.quantize(mean_wait),
+        "mean_time_in_system_minutes": v.quantize(mean_system),
+        "mean_queue_length": v.quantize(mean_queue, "0.0001"),
+    }
 
 
 @C("wip_pieces throughput_per_day stated_lead_days")
-def littles_law_check(values: Values) -> dict[str, object]:
+def littles_law_check(values: Values) -> CalcResult:
     """Little's-law audit of a stated lead time against WIP and output.
 
     Work in progress divided by daily throughput is the lead time the
@@ -60,18 +58,17 @@ def littles_law_check(values: Values) -> dict[str, object]:
     stated = values.positive("stated_lead_days")
     implied = wip / throughput
     littles_law_gap = implied - stated
-    return verdict_payload(
-        "lead_time_understated" if littles_law_gap > stated / 10 else "lead_time_honest",
-        implied_lead_days=v.quantize(implied),
-        stated_lead_days=v.quantize(stated),
-        gap_days=v.quantize(littles_law_gap),
-        wip_for_stated_lead=v.quantize(throughput * stated),
-        wip_excess_pieces=v.quantize(wip - throughput * stated),
-    )
+    return "lead_time_understated" if littles_law_gap > stated / 10 else "lead_time_honest", {
+        "implied_lead_days": v.quantize(implied),
+        "stated_lead_days": v.quantize(stated),
+        "gap_days": v.quantize(littles_law_gap),
+        "wip_for_stated_lead": v.quantize(throughput * stated),
+        "wip_excess_pieces": v.quantize(wip - throughput * stated),
+    }
 
 
 @C("operators:i shift_minutes:i shifts:i days_per_week:i efficiency_bp:bp smv_minutes")
-def shift_pattern_capacity(values: Values) -> dict[str, object]:
+def shift_pattern_capacity(values: Values) -> CalcResult:
     """Weekly pieces from a shift pattern at stated efficiency and SMV.
 
     Available minutes are operators times shift length times shifts
@@ -91,20 +88,19 @@ def shift_pattern_capacity(values: Values) -> dict[str, object]:
     attended = Decimal(shift_pattern_operators * shift_minutes * shifts * shift_pattern_days)
     earned = attended * efficiency
     shift_pattern_pieces = earned / smv
-    return verdict_payload(
-        "two_shift" if shifts >= 2 else "single_shift",
-        attended_minutes_week=int(attended),
-        earned_minutes_week=v.quantize(earned),
-        pieces_per_week=v.quantize(shift_pattern_pieces),
-        pieces_per_day=v.quantize(shift_pattern_pieces / shift_pattern_days),
-        pieces_per_operator_day=v.quantize(
+    return "two_shift" if shifts >= 2 else "single_shift", {
+        "attended_minutes_week": int(attended),
+        "earned_minutes_week": v.quantize(earned),
+        "pieces_per_week": v.quantize(shift_pattern_pieces),
+        "pieces_per_day": v.quantize(shift_pattern_pieces / shift_pattern_days),
+        "pieces_per_operator_day": v.quantize(
             shift_pattern_pieces / shift_pattern_days / shift_pattern_operators
         ),
-    )
+    }
 
 
 @C("first_unit_minutes learning_bp:bp units:i")
-def learning_adjusted_output(values: Values) -> dict[str, object]:
+def learning_adjusted_output(values: Values) -> CalcResult:
     """Cumulative time for a run under a stated learning rate.
 
     Unit time falls by the learning rate at every doubling of
@@ -127,21 +123,22 @@ def learning_adjusted_output(values: Values) -> dict[str, object]:
         )
         last_unit = Decimal(str(float(first) * units**exponent))
     mature_total = last_unit * units
-    return verdict_payload(
+    return (
         "learning_costly"
         if learning_adjusted_total > mature_total * Decimal("1.1")
-        else "near_mature",
-        units=units,
-        learning_exponent=v.quantize(Decimal(str(exponent)), "0.0001"),
-        last_unit_minutes=v.quantize(last_unit, "0.0001"),
-        cumulative_minutes=v.quantize(learning_adjusted_total),
-        average_minutes=v.quantize(learning_adjusted_total / units, "0.0001"),
-        learning_premium_minutes=v.quantize(learning_adjusted_total - mature_total),
-    )
+        else "near_mature"
+    ), {
+        "units": units,
+        "learning_exponent": v.quantize(Decimal(str(exponent)), "0.0001"),
+        "last_unit_minutes": v.quantize(last_unit, "0.0001"),
+        "cumulative_minutes": v.quantize(learning_adjusted_total),
+        "average_minutes": v.quantize(learning_adjusted_total / units, "0.0001"),
+        "learning_premium_minutes": v.quantize(learning_adjusted_total - mature_total),
+    }
 
 
 @C("operators_needed:i absenteeism_bp:bp service_bp:bp=9500")
-def absenteeism_staffing_buffer(values: Values) -> dict[str, object]:
+def absenteeism_staffing_buffer(values: Values) -> CalcResult:
     """Operators to roster so attendance covers the line on most days.
 
     Attendance is binomial; the roster size is the smallest whose
@@ -169,18 +166,17 @@ def absenteeism_staffing_buffer(values: Values) -> dict[str, object]:
         roster += 1
         if roster > needed * 3:
             raise out_of_range("service level unreachable within triple roster")
-    return verdict_payload(
-        "buffer_needed" if roster > needed else "roster_exact",
-        operators_needed=needed,
-        roster_operators=roster,
-        buffer_operators=roster - needed,
-        coverage_probability=v.quantize(Decimal(str(coverage(roster))), "0.0001"),
-        expected_attending=v.quantize(Decimal(roster) * (1 - absence)),
-    )
+    return "buffer_needed" if roster > needed else "roster_exact", {
+        "operators_needed": needed,
+        "roster_operators": roster,
+        "buffer_operators": roster - needed,
+        "coverage_probability": v.quantize(Decimal(str(coverage(roster))), "0.0001"),
+        "expected_attending": v.quantize(Decimal(roster) * (1 - absence)),
+    }
 
 
 @C("failures_per_month lead_months service_bp:bp=9500")
-def poisson_spares(values: Values) -> dict[str, object]:
+def poisson_spares(values: Values) -> CalcResult:
     """Spare-parts stock for Poisson machine failures over lead time.
 
     Demand during replenishment lead time is Poisson with mean rate
@@ -203,12 +199,11 @@ def poisson_spares(values: Values) -> dict[str, object]:
         cumulative += term
         if stock > 10000:
             raise out_of_range("service level unreachable within 10000 spares")
-    return verdict_payload(
-        "stock_buffer" if stock > math.ceil(mean_demand) else "stock_mean",
-        mean_lead_demand=v.quantize(poisson_spares_rate * lead, "0.0001"),
-        stock_units=stock,
-        coverage_probability=v.quantize(Decimal(str(cumulative)), "0.0001"),
-        expected_shortage=v.quantize(
+    return "stock_buffer" if stock > math.ceil(mean_demand) else "stock_mean", {
+        "mean_lead_demand": v.quantize(poisson_spares_rate * lead, "0.0001"),
+        "stock_units": stock,
+        "coverage_probability": v.quantize(Decimal(str(cumulative)), "0.0001"),
+        "expected_shortage": v.quantize(
             Decimal(
                 str(
                     sum(
@@ -222,11 +217,11 @@ def poisson_spares(values: Values) -> dict[str, object]:
             ),
             "0.0001",
         ),
-    )
+    }
 
 
 @C("bottleneck_per_day upstream_per_day variability_bp:bp=2000")
-def bottleneck_buffer_days(values: Values) -> dict[str, object]:
+def bottleneck_buffer_days(values: Values) -> CalcResult:
     """Buffer stock ahead of the bottleneck, in days of its consumption.
 
     The bottleneck must never starve: buffer covers upstream output
@@ -245,16 +240,15 @@ def bottleneck_buffer_days(values: Values) -> dict[str, object]:
     surplus_ratio = (upstream - bottleneck) / bottleneck
     buffer_days = variability / surplus_ratio if surplus_ratio else Decimal(0)
     buffer_pieces = buffer_days * bottleneck
-    return verdict_payload(
-        "buffer_large" if buffer_days > 5 else "buffer_lean",
-        surplus_ratio=v.quantize(surplus_ratio, "0.0001"),
-        buffer_days=v.quantize(buffer_days),
-        buffer_pieces=ceil(buffer_pieces),
-    )
+    return "buffer_large" if buffer_days > 5 else "buffer_lean", {
+        "surplus_ratio": v.quantize(surplus_ratio, "0.0001"),
+        "buffer_days": v.quantize(buffer_days),
+        "buffer_pieces": ceil(buffer_pieces),
+    }
 
 
 @C("line_cost_cents:i daily_margin_cents:i ramp_days:i=30 ramp_efficiency_bp:bp=6000")
-def replication_payback(values: Values) -> dict[str, object]:
+def replication_payback(values: Values) -> CalcResult:
     """Payback for replicating a sewing line, including its ramp.
 
     A copied line earns ramp efficiency during its learning days and
@@ -274,13 +268,12 @@ def replication_payback(values: Values) -> dict[str, object]:
     else:
         payback = Decimal(ramp_days) + (cost - ramp_earnings) / replication_payback_margin
     naive = cost / replication_payback_margin
-    return verdict_payload(
-        "fast_payback" if payback <= 180 else "slow_payback",
-        ramp_earnings_cents=ceil(ramp_earnings),
-        payback_days=v.quantize(payback),
-        naive_payback_days=v.quantize(naive),
-        ramp_cost_days=v.quantize(payback - naive),
-    )
+    return "fast_payback" if payback <= 180 else "slow_payback", {
+        "ramp_earnings_cents": ceil(ramp_earnings),
+        "payback_days": v.quantize(payback),
+        "naive_payback_days": v.quantize(naive),
+        "ramp_cost_days": v.quantize(payback - naive),
+    }
 
 
 CAPACITY_MODEL_CALCS: tuple[Calc, ...] = C.calcs
