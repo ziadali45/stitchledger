@@ -50,6 +50,61 @@ SEWING_OPS_CASES = [
         {"speed_spm": "7000", "fabric_layers": "12", "needle_size_nm": "65"},
         {"heat_index": "12.9231", "verdict": "melt_risk"},
     ),
+    (
+        "thread-tension-balance",
+        {"needle_tension_cn": "120", "bobbin_tension_cn": "60"},
+        {"tension_ratio": "2.0000", "total_tension_cn": "180.00", "verdict": "balanced_lock"},
+    ),
+    (
+        "thread-tension-balance",
+        {"needle_tension_cn": "180", "bobbin_tension_cn": "60"},
+        {"tension_ratio": "3.0000", "verdict": "needle_tight"},
+    ),
+    (
+        "presser-foot-pressure",
+        {"spring_force_n": "30", "foot_area_cm2": "6", "fabric_layers": "2"},
+        {"foot_pressure_n_cm2": "5.0000", "pressure_per_layer": "2.5000", "verdict": "feeding"},
+    ),
+    (
+        "presser-foot-pressure",
+        {"spring_force_n": "6", "foot_area_cm2": "6", "fabric_layers": "2"},
+        {"foot_pressure_n_cm2": "1.0000", "verdict": "ply_creep"},
+    ),
+    (
+        "seam-pucker-index",
+        {"stitches_per_cm": "6", "thread_tension_cn": "150", "fabric_gsm": "100"},
+        {"pucker_index": "9.0000", "verdict": "pucker_risk"},
+    ),
+    (
+        "seam-pucker-index",
+        {"stitches_per_cm": "4", "thread_tension_cn": "80", "fabric_gsm": "250"},
+        {"pucker_index": "1.2800", "verdict": "flat_seam"},
+    ),
+    (
+        "bartack-density-strength",
+        {"bartack_stitches": "42", "thread_strength_n": "12", "bartack_length_mm": "10"},
+        {"holding_strength_n": "352.80", "stitches_per_mm": "4.20", "verdict": "anchor_strong"},
+    ),
+    (
+        "snap-pull-margin",
+        {"snap_pull_n": "90", "required_pull_n": "70", "snaps": "5"},
+        {"pull_margin_n": "20.00", "margin_pct": "28.57", "garment_pull_total_n": "450.00"},
+    ),
+    (
+        "snap-pull-margin",
+        {"snap_pull_n": "60", "required_pull_n": "70", "snaps": "5"},
+        {"pull_margin_n": "-10.00", "verdict": "snap_weak"},
+    ),
+    (
+        "eyelet-spacing-load",
+        {"eyelet_spacing_cm": "2.5", "load_per_eyelet_n": "40", "eyelets": "9"},
+        {"total_load_n": "360.00", "edge_length_cm": "20.00", "load_per_cm_n": "16.00"},
+    ),
+    (
+        "eyelet-spacing-load",
+        {"eyelet_spacing_cm": "1.5", "load_per_eyelet_n": "40", "eyelets": "9"},
+        {"load_per_cm_n": "26.67", "verdict": "tear_out_risk"},
+    ),
 ]
 
 SEWING_OPS_REFUSALS = [
