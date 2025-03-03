@@ -98,4 +98,124 @@ def needle_heat_risk(values: Values) -> CalcResult:
     }
 
 
+@C("needle_tension_cn bobbin_tension_cn")
+def thread_tension_balance(values: Values) -> CalcResult:
+    """Needle-to-bobbin tension balance for a lockstitch seam.
+
+    The stitch locks mid-cloth when needle tension runs about twice
+    bobbin tension; a ratio far from two pulls the lock to one face
+    and the seam shows loops on the other.
+    """
+    needle_tension = values.positive("needle_tension_cn")
+    bobbin_tension = values.positive("bobbin_tension_cn")
+    tension_ratio = needle_tension / bobbin_tension
+    verdict = (
+        "needle_tight"
+        if tension_ratio > Decimal("2.5")
+        else "bobbin_tight"
+        if tension_ratio < Decimal("1.5")
+        else "balanced_lock"
+    )
+    return verdict, {
+        "tension_ratio": v.quantize(tension_ratio, "0.0001"),
+        "total_tension_cn": v.quantize(needle_tension + bobbin_tension),
+        "ratio_over_two": v.quantize(tension_ratio - 2, "0.0001"),
+    }
+
+
+@C("spring_force_n foot_area_cm2 fabric_layers:i")
+def presser_foot_pressure(values: Values) -> CalcResult:
+    """Presser-foot pressure over the stated foot area and layers.
+
+    Too little pressure lets plies creep and the seam wanders; too
+    much marks the face cloth. Pressure per layer is the setting a
+    mechanic states when a new fabric reaches the line.
+    """
+    spring_force = values.positive("spring_force_n")
+    foot_area = values.positive("foot_area_cm2")
+    layer_count = values.positive_int("fabric_layers")
+    pressure = spring_force / foot_area
+    return "marking_risk" if pressure > 8 else "feeding" if pressure >= 2 else "ply_creep", {
+        "foot_pressure_n_cm2": v.quantize(pressure, "0.0001"),
+        "pressure_per_layer": v.quantize(pressure / layer_count, "0.0001"),
+        "force_per_layer_n": v.quantize(spring_force / layer_count),
+    }
+
+
+@C("stitches_per_cm thread_tension_cn fabric_gsm")
+def seam_pucker_index(values: Values) -> CalcResult:
+    """Seam pucker exposure from density, tension and cloth weight.
+
+    Pucker is the cloth gathering along a tight stitch line; light
+    cloth at high density and tension puckers first, and the index
+    ranks settings before a trial seam is sewn and washed.
+    """
+    pucker_density = values.positive("stitches_per_cm")
+    pucker_tension = values.positive("thread_tension_cn")
+    pucker_gsm = values.positive("fabric_gsm")
+    pucker_index = pucker_density * pucker_tension / pucker_gsm
+    return "pucker_risk" if pucker_index > 2 else "flat_seam", {
+        "pucker_index": v.quantize(pucker_index, "0.0001"),
+        "tension_per_gsm": v.quantize(pucker_tension / pucker_gsm, "0.0001"),
+        "density_over_gsm": v.quantize(pucker_density * 100 / pucker_gsm),
+    }
+
+
+@C("bartack_stitches:i thread_strength_n bartack_length_mm")
+def bartack_density_strength(values: Values) -> CalcResult:
+    """Bartack holding strength from stitch count and thread strength.
+
+    A bartack anchors pocket corners and belt loops; its strength is
+    the stitches sharing the pull, discounted because the end
+    stitches carry more than their share at failure.
+    """
+    stitch_count = values.positive_int("bartack_stitches")
+    thread_strength = values.positive("thread_strength_n")
+    bartack_length = values.positive("bartack_length_mm")
+    holding = Decimal(stitch_count) * thread_strength * Decimal("0.7")
+    return "anchor_strong" if holding >= 300 else "anchor_light", {
+        "holding_strength_n": v.quantize(holding),
+        "stitches_per_mm": v.quantize(Decimal(stitch_count) / bartack_length),
+        "strength_per_mm_n": v.quantize(holding / bartack_length),
+    }
+
+
+@C("snap_pull_n required_pull_n snaps:i")
+def snap_pull_margin(values: Values) -> CalcResult:
+    """Snap fastener pull margin against the buyer requirement.
+
+    Children's wear snaps must open under a stated force yet survive
+    wear; the margin states how far the tested pull sits above the
+    requirement across every snap on the garment.
+    """
+    snap_pull = values.positive("snap_pull_n")
+    required_pull = values.positive("required_pull_n")
+    snap_count = values.positive_int("snaps")
+    margin = snap_pull - required_pull
+    return "snap_weak" if margin < 0 else "snap_holds", {
+        "pull_margin_n": v.quantize(margin),
+        "margin_pct": v.quantize(margin * 100 / required_pull),
+        "garment_pull_total_n": v.quantize(snap_pull * snap_count),
+    }
+
+
+@C("eyelet_spacing_cm load_per_eyelet_n eyelets:i")
+def eyelet_spacing_load(values: Values) -> CalcResult:
+    """Lacing load shared across eyelets at the stated spacing.
+
+    Eyelets tear out when spacing crowds the load into little cloth;
+    total load and load per centimetre of edge state whether the
+    spacing or the eyelet size is the weak point.
+    """
+    eyelet_spacing = values.positive("eyelet_spacing_cm")
+    load_each = values.positive("load_per_eyelet_n")
+    eyelet_count = values.positive_int("eyelets")
+    edge_length = eyelet_spacing * (eyelet_count - 1) if eyelet_count > 1 else Decimal(0)
+    return "tear_out_risk" if eyelet_spacing < 2 else "load_spread", {
+        "total_load_n": v.quantize(load_each * eyelet_count),
+        "edge_length_cm": v.quantize(edge_length),
+        "load_per_cm_n": v.quantize(load_each / eyelet_spacing),
+    }
+
+
 SEWING_OPS_MODEL_CALCS: tuple[Calc, ...] = C.calcs
