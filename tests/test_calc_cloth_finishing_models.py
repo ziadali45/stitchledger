@@ -60,6 +60,51 @@ CLOTH_FINISHING_CASES = [
         {"caustic_kg": "200", "recovery_bp": "4000", "cloth_kg": "1000"},
         {"net_caustic_per_kg_cloth": "0.1200", "verdict": "caustic_lost"},
     ),
+    (
+        "compacting-overfeed",
+        {"input_length_m": "110", "overfeed_bp": "1000", "target_shrinkage_bp": "800"},
+        {"output_length_m": "100.00", "length_packed_m": "10.00", "verdict": "compacted"},
+    ),
+    (
+        "stentering-width-set",
+        {"grey_width_cm": "140", "finished_width_cm": "154", "stretch_bp": "1500"},
+        {"width_stretch_pct": "10.00", "width_gain_cm": "14.00", "verdict": "width_set"},
+    ),
+    (
+        "stentering-width-set",
+        {"grey_width_cm": "140", "finished_width_cm": "168", "stretch_bp": "1500"},
+        {"width_stretch_pct": "20.00", "verdict": "over_stretched"},
+    ),
+    (
+        "heat-setting-dwell",
+        {"oven_length_m": "30", "speed_m_per_minute": "20", "target_dwell_seconds": "60"},
+        {"dwell_seconds": "90.00", "max_speed_for_target": "30.00", "verdict": "heat_set"},
+    ),
+    (
+        "heat-setting-dwell",
+        {"oven_length_m": "30", "speed_m_per_minute": "40", "target_dwell_seconds": "60"},
+        {"dwell_seconds": "45.00", "verdict": "under_set"},
+    ),
+    (
+        "coating-add-on",
+        {"coating_gsm": "30", "fabric_gsm": "150", "solids_bp": "5000"},
+        {"wet_paste_gsm": "60.00", "water_to_dry_gsm": "30.00", "coated_gsm": "180.00"},
+    ),
+    (
+        "lamination-bond-strength",
+        {"bond_strength_n_per_cm": "12", "required_n_per_cm": "10", "width_cm": "150"},
+        {"bond_margin_n_per_cm": "2.00", "margin_pct": "20.00", "verdict": "bond_holds"},
+    ),
+    (
+        "crease-recovery-angle",
+        {"recovery_angle_degrees": "144"},
+        {"recovery_pct": "80.00", "unrecovered_degrees": "36.00", "verdict": "easy_care"},
+    ),
+    (
+        "crease-recovery-angle",
+        {"recovery_angle_degrees": "90"},
+        {"recovery_pct": "50.00", "verdict": "creases"},
+    ),
 ]
 
 CLOTH_FINISHING_REFUSALS = [
