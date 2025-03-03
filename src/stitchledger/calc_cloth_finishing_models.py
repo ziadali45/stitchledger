@@ -12,6 +12,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped
+from stitchledger.errors import out_of_range
 
 C = grouped("production")
 
@@ -128,6 +129,123 @@ def mercerize_caustic_recovery(values: Values) -> CalcResult:
         "recovered_caustic_kg": v.quantize(recovered),
         "net_caustic_kg": v.quantize(caustic_kg - recovered),
         "net_caustic_per_kg_cloth": v.quantize((caustic_kg - recovered) / cloth_kg, "0.0001"),
+    }
+
+
+@C("input_length_m overfeed_bp:bp target_shrinkage_bp:bp")
+def compacting_overfeed(values: Values) -> CalcResult:
+    """Compacted length from overfeed against the shrinkage target.
+
+    Compacting feeds cloth faster than it leaves, packing length
+    into the fabric; the overfeed that matches the residual
+    shrinkage target is the setting that survives the first wash.
+    """
+    input_length = values.positive("input_length_m")
+    overfeed = values.bp_frac("overfeed_bp")
+    target = values.bp_frac("target_shrinkage_bp")
+    output_length = input_length / (1 + overfeed)
+    return "over_compacted" if overfeed > target * 2 else "compacted", {
+        "output_length_m": v.quantize(output_length),
+        "length_packed_m": v.quantize(input_length - output_length),
+        "overfeed_over_target_bp": v.quantize((overfeed - target) * 10_000, "1"),
+    }
+
+
+@C("grey_width_cm finished_width_cm stretch_bp:bp")
+def stentering_width_set(values: Values) -> CalcResult:
+    """Stenter width setting stretch from grey to finished width.
+
+    The stenter pins cloth to its finished width under heat; stretch
+    beyond the stated limit thins the fabric and the GSM the buyer
+    measures falls with it.
+    """
+    grey_width = values.positive("grey_width_cm")
+    finished_width = values.positive("finished_width_cm")
+    stretch_limit = values.bp_frac("stretch_bp")
+    stretch = (finished_width - grey_width) / grey_width
+    return "over_stretched" if stretch > stretch_limit else "width_set", {
+        "width_stretch_pct": v.quantize(stretch * 100),
+        "width_gain_cm": v.quantize(finished_width - grey_width),
+        "gsm_thinning_pct": v.quantize(stretch * 100 / (1 + stretch)),
+    }
+
+
+@C("oven_length_m speed_m_per_minute target_dwell_seconds")
+def heat_setting_dwell(values: Values) -> CalcResult:
+    """Heat-setting dwell time from oven length and range speed.
+
+    Synthetic cloth sets its dimensions only if it dwells at
+    temperature long enough; dwell below target is shrinkage the
+    garment shows after pressing, not on the range.
+    """
+    oven_length = values.positive("oven_length_m")
+    range_speed = values.positive("speed_m_per_minute")
+    target_dwell = values.positive("target_dwell_seconds")
+    dwell = oven_length / range_speed * 60
+    return "under_set" if dwell < target_dwell else "heat_set", {
+        "dwell_seconds": v.quantize(dwell),
+        "dwell_margin_seconds": v.quantize(dwell - target_dwell),
+        "max_speed_for_target": v.quantize(oven_length * 60 / target_dwell),
+    }
+
+
+@C("coating_gsm fabric_gsm solids_bp:bp")
+def coating_add_on(values: Values) -> CalcResult:
+    """Dry coating add-on and wet paste needed at stated solids.
+
+    Coating weight is bought as paste but measured dry on cloth;
+    the solids share converts the recipe to the add-on the buyer
+    specification and the water load both depend on.
+    """
+    coating_gsm = values.positive("coating_gsm")
+    base_gsm = values.positive("fabric_gsm")
+    solids = values.bp_frac("solids_bp")
+    if solids <= 0:
+        raise out_of_range("solids_bp must be positive", field="solids_bp")
+    wet_paste = coating_gsm / solids
+    return "heavy_coating" if coating_gsm > base_gsm / 2 else "light_coating", {
+        "wet_paste_gsm": v.quantize(wet_paste),
+        "water_to_dry_gsm": v.quantize(wet_paste - coating_gsm),
+        "coated_gsm": v.quantize(base_gsm + coating_gsm),
+    }
+
+
+@C("bond_strength_n_per_cm required_n_per_cm width_cm")
+def lamination_bond_strength(values: Values) -> CalcResult:
+    """Lamination bond margin against the peel requirement.
+
+    A laminated fabric fails by peeling at the bond line; margin
+    over the requirement across the full width states whether the
+    adhesive choice survives washing or delaminates in wear.
+    """
+    bond_strength = values.positive("bond_strength_n_per_cm")
+    required_bond = values.positive("required_n_per_cm")
+    bond_width = values.positive("width_cm")
+    bond_margin = bond_strength - required_bond
+    return "delamination_risk" if bond_margin < 0 else "bond_holds", {
+        "bond_margin_n_per_cm": v.quantize(bond_margin),
+        "margin_pct": v.quantize(bond_margin * 100 / required_bond),
+        "total_peel_force_n": v.quantize(bond_strength * bond_width),
+    }
+
+
+@C("recovery_angle_degrees folded_angle_degrees=180")
+def crease_recovery_angle(values: Values) -> CalcResult:
+    """Crease recovery as the share of the fold angle recovered.
+
+    Wrinkle resistance is measured by how far a folded specimen
+    opens again; the recovered share of the fold is the grade the
+    easy-care claim on the care label rests on.
+    """
+    recovery_angle = values.positive("recovery_angle_degrees")
+    folded_angle = values.positive("folded_angle_degrees")
+    if recovery_angle > folded_angle:
+        raise out_of_range("recovery cannot exceed the fold angle", field="recovery_angle_degrees")
+    recovery_share = recovery_angle / folded_angle
+    return "easy_care" if recovery_share >= Decimal("0.75") else "creases", {
+        "recovery_pct": v.quantize(recovery_share * 100),
+        "unrecovered_degrees": v.quantize(folded_angle - recovery_angle),
+        "recovery_angle_degrees": v.quantize(recovery_angle),
     }
 
 
