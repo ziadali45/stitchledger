@@ -95,6 +95,46 @@ PATTERN_CASES = [
         },
         {"hem_cloth_m2_per_garment": "0.2000", "hem_cost_cents_per_garment": 60},
     ),
+    (
+        "pocket-bag-consumption",
+        {"pocket_width_cm": "16", "pocket_depth_cm": "20", "pockets": "2"},
+        {"cut_area_cm2_per_pocket": "792.00", "garment_pocketing_m2": "0.1584"},
+    ),
+    (
+        "placket-overlap-plan",
+        {"placket_length_cm": "60", "overlap_cm": "3", "buttons": "7", "button_diameter_mm": "15"},
+        {"button_spacing_cm": "10.00", "cover_margin_mm": "15.00", "verdict": "covered"},
+    ),
+    (
+        "placket-overlap-plan",
+        {
+            "placket_length_cm": "60",
+            "overlap_cm": "1.5",
+            "buttons": "7",
+            "button_diameter_mm": "15",
+        },
+        {"cover_margin_mm": "0.00", "verdict": "gapes"},
+    ),
+    (
+        "notch-spacing-plan",
+        {"seam_length_cm": "90", "notches": "8"},
+        {"notch_spacing_cm": "10.00", "segments": 9, "verdict": "guided"},
+    ),
+    (
+        "notch-spacing-plan",
+        {"seam_length_cm": "40", "notches": "8"},
+        {"notch_spacing_cm": "4.44", "verdict": "crowded"},
+    ),
+    (
+        "grade-rule-stack",
+        {"base_cm": "88", "grade_increment_cm": "4", "sizes": "6", "size_step": "2"},
+        {"graded_cm": "96.00", "largest_cm": "108.00", "total_spread_cm": "20.00"},
+    ),
+    (
+        "grade-rule-stack",
+        {"base_cm": "88", "grade_increment_cm": "4", "sizes": "6", "size_step": "5"},
+        {"graded_cm": "108.00", "verdict": "extreme_size"},
+    ),
 ]
 
 PATTERN_REFUSALS = [
@@ -105,6 +145,14 @@ PATTERN_REFUSALS = [
         {"body_cm": "100", "garment_cm": "104", "min_ease_cm": "6", "max_ease_cm": "2"},
     ),
     ("waistband-stretch-fit", {"waist_cm": "80", "band_rest_cm": "82", "stretch_bp": "3000"}),
+    (
+        "placket-overlap-plan",
+        {"placket_length_cm": "60", "overlap_cm": "3", "buttons": "1", "button_diameter_mm": "15"},
+    ),
+    (
+        "grade-rule-stack",
+        {"base_cm": "88", "grade_increment_cm": "4", "sizes": "6", "size_step": "6"},
+    ),
 ]
 
 

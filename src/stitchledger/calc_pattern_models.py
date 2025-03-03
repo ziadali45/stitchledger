@@ -9,6 +9,8 @@ and whether wearing ease sits inside the block's stated band.
 
 from __future__ import annotations
 
+from decimal import Decimal
+
 from stitchledger import validate as v
 from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped
 from stitchledger.errors import out_of_range
@@ -183,6 +185,91 @@ def hem_allowance_cost(values: Values) -> CalcResult:
         "hem_cloth_m2_per_garment": v.quantize(hem_area_m2, "0.0001"),
         "order_hem_cloth_m2": v.quantize(hem_area_m2 * garment_count),
         "hem_cost_cents_per_garment": ceil(hem_area_m2 * price_per_m),
+    }
+
+
+@C("pocket_width_cm pocket_depth_cm pockets:i seam_allowance_cm=1")
+def pocket_bag_consumption(values: Values) -> CalcResult:
+    """Pocket-bag cloth per garment from width, depth and allowance.
+
+    Pocketing is bought as its own cloth and costed by area; the bag
+    is two layers plus seam allowance on every edge, so the stated
+    pocket size understates the cut size by the allowance frame.
+    """
+    pocket_width = values.positive("pocket_width_cm")
+    pocket_depth = values.positive("pocket_depth_cm")
+    pocket_count = values.positive_int("pockets")
+    allowance = values.decimal("seam_allowance_cm")
+    cut_area = (pocket_width + 2 * allowance) * (pocket_depth + 2 * allowance) * 2
+    return "deep_pocket" if pocket_depth >= 18 else "standard_pocket", {
+        "cut_area_cm2_per_pocket": v.quantize(cut_area),
+        "garment_pocketing_m2": v.quantize(cut_area * pocket_count / 10_000, "0.0001"),
+        "allowance_area_cm2": v.quantize(cut_area - pocket_width * pocket_depth * 2),
+    }
+
+
+@C("placket_length_cm overlap_cm buttons:i button_diameter_mm")
+def placket_overlap_plan(values: Values) -> CalcResult:
+    """Button spacing and overlap cover along a placket.
+
+    Buttons share the placket length between first and last hole;
+    the overlap must cover the button diameter with cloth to spare
+    or the placket gapes between buttons under strain.
+    """
+    placket_length = values.positive("placket_length_cm")
+    overlap = values.positive("overlap_cm")
+    button_count = values.positive_int("buttons")
+    button_diameter = values.positive("button_diameter_mm")
+    if button_count < 2:
+        raise out_of_range("buttons must be at least 2 to space a placket", field="buttons")
+    spacing = placket_length / (button_count - 1)
+    cover_margin = overlap * 10 - button_diameter
+    return "gapes" if cover_margin < 5 else "covered", {
+        "button_spacing_cm": v.quantize(spacing),
+        "cover_margin_mm": v.quantize(cover_margin),
+        "holes_per_metre": v.quantize(Decimal(button_count) * 100 / placket_length),
+    }
+
+
+@C("seam_length_cm notches:i min_spacing_cm=8")
+def notch_spacing_plan(values: Values) -> CalcResult:
+    """Alignment notch spacing along a seam against the minimum.
+
+    Notches guide the machinist matching two plies; crowded notches
+    tear the allowance and sparse ones let the seam drift, so the
+    spacing is stated and checked against the pattern-room minimum.
+    """
+    seam_length = values.positive("seam_length_cm")
+    notch_count = values.positive_int("notches")
+    min_spacing = values.decimal("min_spacing_cm")
+    spacing = seam_length / (notch_count + 1)
+    return "crowded" if spacing < min_spacing else "guided", {
+        "notch_spacing_cm": v.quantize(spacing),
+        "segments": notch_count + 1,
+        "spacing_over_minimum_cm": v.quantize(spacing - min_spacing),
+    }
+
+
+@C("base_cm grade_increment_cm sizes:i size_step:i=1")
+def grade_rule_stack(values: Values) -> CalcResult:
+    """Measurement at a graded size from the base and increment.
+
+    Grading moves each point of measure by a stated increment per
+    size; the stack from the smallest to the largest size is where
+    a small increment error becomes a fit failure at the extremes.
+    """
+    base_measure = values.positive("base_cm")
+    increment = values.decimal("grade_increment_cm")
+    size_count = values.positive_int("sizes")
+    size_step = values.integer("size_step")
+    if size_step >= size_count:
+        raise out_of_range("size_step must land inside the size range", field="size_step")
+    graded = base_measure + increment * size_step
+    return "extreme_size" if size_step in (0, size_count - 1) else "core_size", {
+        "graded_cm": v.quantize(graded),
+        "smallest_cm": v.quantize(base_measure),
+        "largest_cm": v.quantize(base_measure + increment * (size_count - 1)),
+        "total_spread_cm": v.quantize(increment * (size_count - 1)),
     }
 
 
