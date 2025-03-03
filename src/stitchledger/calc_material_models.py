@@ -11,15 +11,14 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, Values, ceil, grouped, paired_lengths, pct
+from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, paired_lengths, pct
 from stitchledger.errors import out_of_range
-from stitchledger.render import verdict_payload
 
 C = grouped("production")
 
 
 @C("roll_lengths_m:t lay_length_m splice_loss_m=0.3")
-def roll_splice_plan(values: Values) -> dict[str, object]:
+def roll_splice_plan(values: Values) -> CalcResult:
     """Rolls consumed in stated order to build one lay, splice loss charged.
 
     Rolls are spliced in the order listed because shade sequence is
@@ -43,21 +42,20 @@ def roll_splice_plan(values: Values) -> dict[str, object]:
             break
     splices = max(rolls_used - 1, 0)
     sufficient = usable >= lay_length
-    return verdict_payload(
-        "lay_covered" if sufficient else "fabric_short",
-        rolls_available=len(roll_lengths),
-        rolls_used=rolls_used,
-        splices=splices,
-        usable_m=v.quantize(usable, "0.001"),
-        lay_length_m=v.quantize(lay_length, "0.001"),
-        remnant_m=v.quantize(max(usable - lay_length, Decimal(0)), "0.001"),
-        shortfall_m=v.quantize(max(lay_length - usable, Decimal(0)), "0.001"),
-        lay_utilisation_pct=pct(lay_length, usable) if sufficient else None,
-    )
+    return "lay_covered" if sufficient else "fabric_short", {
+        "rolls_available": len(roll_lengths),
+        "rolls_used": rolls_used,
+        "splices": splices,
+        "usable_m": v.quantize(usable, "0.001"),
+        "lay_length_m": v.quantize(lay_length, "0.001"),
+        "remnant_m": v.quantize(max(usable - lay_length, Decimal(0)), "0.001"),
+        "shortfall_m": v.quantize(max(lay_length - usable, Decimal(0)), "0.001"),
+        "lay_utilisation_pct": pct(lay_length, usable) if sufficient else None,
+    }
 
 
 @C("lot_metres:t required_m")
-def shade_lot_allocation(values: Values) -> dict[str, object]:
+def shade_lot_allocation(values: Values) -> CalcResult:
     """Fewest shade lots that cover a requirement, largest lots first.
 
     Every additional shade lot in one order risks a visible shade
@@ -80,20 +78,19 @@ def shade_lot_allocation(values: Values) -> dict[str, object]:
         if allocated >= required:
             break
     sufficient = allocated >= required
-    return verdict_payload(
-        "lots_cover" if sufficient else "lots_short",
-        lots_available=len(lot_metres),
-        total_available_m=v.quantize(sum(lot_metres, Decimal(0)), "0.001"),
-        lots_used=lots_used,
-        allocated_m=v.quantize(allocated, "0.001"),
-        surplus_m=v.quantize(max(allocated - required, Decimal(0)), "0.001"),
-        shortfall_m=v.quantize(max(required - allocated, Decimal(0)), "0.001"),
-        smallest_lot_used_m=v.quantize(smallest_used, "0.001") if smallest_used else None,
-    )
+    return "lots_cover" if sufficient else "lots_short", {
+        "lots_available": len(lot_metres),
+        "total_available_m": v.quantize(sum(lot_metres, Decimal(0)), "0.001"),
+        "lots_used": lots_used,
+        "allocated_m": v.quantize(allocated, "0.001"),
+        "surplus_m": v.quantize(max(allocated - required, Decimal(0)), "0.001"),
+        "shortfall_m": v.quantize(max(required - allocated, Decimal(0)), "0.001"),
+        "smallest_lot_used_m": v.quantize(smallest_used, "0.001") if smallest_used else None,
+    }
 
 
 @C("required_units:i pack_size:i pack_price_cents:i waste_bp:bp=0")
-def trim_pack_rounding(values: Values) -> dict[str, object]:
+def trim_pack_rounding(values: Values) -> CalcResult:
     """Trim packs to buy once waste allowance and pack rounding apply.
 
     Buttons and labels arrive in fixed packs; the waste allowance
@@ -109,21 +106,20 @@ def trim_pack_rounding(values: Values) -> dict[str, object]:
     packs = ceil(adjusted / pack_size)
     purchased = packs * pack_size
     total_cost = packs * pack_price
-    return verdict_payload(
-        "pack_surplus_high" if purchased > required * Decimal("1.1") else "pack_tight",
-        required_units=required,
-        waste_allowance_units=ceil(adjusted) - required,
-        adjusted_units=ceil(adjusted),
-        packs=packs,
-        purchased_units=purchased,
-        surplus_units=purchased - required,
-        total_cost_cents=total_cost,
-        effective_cost_per_required_cents=v.quantize(Decimal(total_cost) / required, "0.0001"),
-    )
+    return "pack_surplus_high" if purchased > required * Decimal("1.1") else "pack_tight", {
+        "required_units": required,
+        "waste_allowance_units": ceil(adjusted) - required,
+        "adjusted_units": ceil(adjusted),
+        "packs": packs,
+        "purchased_units": purchased,
+        "surplus_units": purchased - required,
+        "total_cost_cents": total_cost,
+        "effective_cost_per_required_cents": v.quantize(Decimal(total_cost) / required, "0.0001"),
+    }
 
 
 @C("doses_g_per_litre:t prices_cents_per_kg:t liquor_litres garments:i")
-def wash_recipe_costing(values: Values) -> dict[str, object]:
+def wash_recipe_costing(values: Values) -> CalcResult:
     """Chemical cost of a wash recipe from dose, liquor and garment count.
 
     Doses are grams per litre of liquor, so chemical mass follows
@@ -140,23 +136,22 @@ def wash_recipe_costing(values: Values) -> dict[str, object]:
     costs = [masses_kg[slot] * prices[slot] for slot in range(chemicals)]
     total_cost = sum(costs, Decimal(0))
     dearest = max(range(chemicals), key=lambda slot: costs[slot])
-    return verdict_payload(
-        "recipe_costed",
-        chemicals=chemicals,
-        total_chemical_kg=v.quantize(sum(masses_kg, Decimal(0)), "0.0001"),
-        total_cost_cents=ceil(total_cost),
-        cost_per_garment_cents=v.quantize(total_cost / wash_recipe_garments, "0.0001"),
-        liquor_per_garment_litres=v.quantize(liquor / wash_recipe_garments, "0.0001"),
-        dearest_chemical_index=dearest,
-        dearest_cost_share_pct=pct(costs[dearest], total_cost) if total_cost else None,
-    )
+    return "recipe_costed", {
+        "chemicals": chemicals,
+        "total_chemical_kg": v.quantize(sum(masses_kg, Decimal(0)), "0.0001"),
+        "total_cost_cents": ceil(total_cost),
+        "cost_per_garment_cents": v.quantize(total_cost / wash_recipe_garments, "0.0001"),
+        "liquor_per_garment_litres": v.quantize(liquor / wash_recipe_garments, "0.0001"),
+        "dearest_chemical_index": dearest,
+        "dearest_cost_share_pct": pct(costs[dearest], total_cost) if total_cost else None,
+    }
 
 
 @C(
     "stitches_per_garment:i heads:i rpm garments:i efficiency_bp:bp "
     "thread_m_per_1000_stitches thread_price_cents_per_km machine_rate_cents_per_hour:i"
 )
-def embroidery_stitch_costing(values: Values) -> dict[str, object]:
+def embroidery_stitch_costing(values: Values) -> CalcResult:
     """Embroidery time and thread cost from stitch count and head count.
 
     Multi-head machines sew a batch per cycle, so garment count
@@ -182,21 +177,20 @@ def embroidery_stitch_costing(values: Values) -> dict[str, object]:
     thread_cost = thread_metres / 1000 * values.decimal("thread_price_cents_per_km")
     machine_cost = machine_hours * values.positive_int("machine_rate_cents_per_hour")
     total_cost = thread_cost + machine_cost
-    return verdict_payload(
-        "embroidery_costed",
-        batches=batches,
-        minutes_per_batch=v.quantize(minutes_per_batch),
-        machine_hours=v.quantize(machine_hours, "0.0001"),
-        thread_metres=v.quantize(thread_metres),
-        thread_cost_cents=ceil(thread_cost),
-        machine_cost_cents=ceil(machine_cost),
-        total_cost_cents=ceil(total_cost),
-        cost_per_garment_cents=v.quantize(total_cost / embroidery_stitch_garments, "0.0001"),
-    )
+    return "embroidery_costed", {
+        "batches": batches,
+        "minutes_per_batch": v.quantize(minutes_per_batch),
+        "machine_hours": v.quantize(machine_hours, "0.0001"),
+        "thread_metres": v.quantize(thread_metres),
+        "thread_cost_cents": ceil(thread_cost),
+        "machine_cost_cents": ceil(machine_cost),
+        "total_cost_cents": ceil(total_cost),
+        "cost_per_garment_cents": v.quantize(total_cost / embroidery_stitch_garments, "0.0001"),
+    }
 
 
 @C("initial_conc_g_per_litre final_conc_g_per_litre liquor_litres fabric_kg salt_g_per_litre=0")
-def dye_bath_exhaustion(values: Values) -> dict[str, object]:
+def dye_bath_exhaustion(values: Values) -> CalcResult:
     """Dye exhaustion, uptake and residual dye left in the bath.
 
     Exhaustion compares bath concentration before and after dyeing;
@@ -212,18 +206,17 @@ def dye_bath_exhaustion(values: Values) -> dict[str, object]:
     fabric = values.positive("fabric_kg")
     exhausted_g = (initial - final) * liquor
     exhaustion = (initial - final) / initial
-    return verdict_payload(
-        "exhaustion_good" if exhaustion >= Decimal("0.8") else "exhaustion_poor",
-        exhaustion_pct=pct(initial - final, initial),
-        dye_uptake_g_per_kg=v.quantize(exhausted_g / fabric, "0.0001"),
-        residual_dye_kg=v.quantize(final * liquor / 1000, "0.0001"),
-        liquor_ratio_litres_per_kg=v.quantize(liquor / fabric, "0.0001"),
-        salt_kg=v.quantize(values.decimal("salt_g_per_litre") * liquor / 1000, "0.0001"),
-    )
+    return "exhaustion_good" if exhaustion >= Decimal("0.8") else "exhaustion_poor", {
+        "exhaustion_pct": pct(initial - final, initial),
+        "dye_uptake_g_per_kg": v.quantize(exhausted_g / fabric, "0.0001"),
+        "residual_dye_kg": v.quantize(final * liquor / 1000, "0.0001"),
+        "liquor_ratio_litres_per_kg": v.quantize(liquor / fabric, "0.0001"),
+        "salt_kg": v.quantize(values.decimal("salt_g_per_litre") * liquor / 1000, "0.0001"),
+    }
 
 
 @C("target_gsm actual_gsm area_m2 price_cents_per_kg:i garments:i")
-def fabric_gsm_variance_cost(values: Values) -> dict[str, object]:
+def fabric_gsm_variance_cost(values: Values) -> CalcResult:
     """Cost of fabric delivered heavier or lighter than specified GSM.
 
     Fabric bought by weight but consumed by area: every gram per
@@ -241,23 +234,24 @@ def fabric_gsm_variance_cost(values: Values) -> dict[str, object]:
     variance_kg = actual_kg - target_kg
     variance_cost = variance_kg * price
     variance_pct = (actual - target) * 100 / target
-    return verdict_payload(
+    return (
         "gsm_heavy"
         if variance_pct > 3
         else "gsm_light"
         if variance_pct < -3
-        else "gsm_within_tolerance",
-        target_kg=v.quantize(target_kg, "0.0001"),
-        actual_kg=v.quantize(actual_kg, "0.0001"),
-        variance_kg=v.quantize(variance_kg, "0.0001"),
-        variance_pct=v.quantize(variance_pct),
-        variance_cost_cents=ceil(variance_cost),
-        cost_per_garment_cents=v.quantize(variance_cost / fabric_gsm_garments, "0.0001"),
-    )
+        else "gsm_within_tolerance"
+    ), {
+        "target_kg": v.quantize(target_kg, "0.0001"),
+        "actual_kg": v.quantize(actual_kg, "0.0001"),
+        "variance_kg": v.quantize(variance_kg, "0.0001"),
+        "variance_pct": v.quantize(variance_pct),
+        "variance_cost_cents": ceil(variance_cost),
+        "cost_per_garment_cents": v.quantize(variance_cost / fabric_gsm_garments, "0.0001"),
+    }
 
 
 @C("required_area_m2 roll_width_m roll_length_m shrinkage_bp:bp=0 defect_bp:bp=0 pieces:i")
-def interlining_fusing_yield(values: Values) -> dict[str, object]:
+def interlining_fusing_yield(values: Values) -> CalcResult:
     """Interlining rolls to buy after shrinkage and defect allowances.
 
     Fusing shrinkage and inspection defects consume area before a
@@ -275,17 +269,16 @@ def interlining_fusing_yield(values: Values) -> dict[str, object]:
     gross_required = required / ((1 - shrinkage) * (1 - defect))
     rolls = ceil(gross_required / roll_area)
     purchased = Decimal(rolls) * roll_area
-    return verdict_payload(
-        "rolls_planned",
-        net_area_m2=v.quantize(required, "0.0001"),
-        gross_required_m2=v.quantize(gross_required, "0.0001"),
-        roll_area_m2=v.quantize(roll_area, "0.0001"),
-        rolls=rolls,
-        purchased_area_m2=v.quantize(purchased, "0.0001"),
-        surplus_area_m2=v.quantize(purchased - gross_required, "0.0001"),
-        area_utilisation_pct=pct(gross_required, purchased),
-        net_area_per_piece_m2=v.quantize(required / interlining_fusing_pieces, "0.0001"),
-    )
+    return "rolls_planned", {
+        "net_area_m2": v.quantize(required, "0.0001"),
+        "gross_required_m2": v.quantize(gross_required, "0.0001"),
+        "roll_area_m2": v.quantize(roll_area, "0.0001"),
+        "rolls": rolls,
+        "purchased_area_m2": v.quantize(purchased, "0.0001"),
+        "surplus_area_m2": v.quantize(purchased - gross_required, "0.0001"),
+        "area_utilisation_pct": pct(gross_required, purchased),
+        "net_area_per_piece_m2": v.quantize(required / interlining_fusing_pieces, "0.0001"),
+    }
 
 
 MATERIAL_MODEL_CALCS: tuple[Calc, ...] = C.calcs
