@@ -8,9 +8,8 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.calc_freight import FREIGHT_CALCS
 from stitchledger.calc_warehouse import WAREHOUSE_CALCS
-from stitchledger.engine import Calc, Values, floor, grouped, pct
+from stitchledger.engine import Calc, CalcResult, Values, floor, grouped, pct
 from stitchledger.errors import out_of_range
-from stitchledger.render import verdict_payload
 
 C = grouped("planning")
 
@@ -38,7 +37,7 @@ def critical_path(values: Values) -> dict[str, object]:
 
 
 @C("pieces:i garment_weight_kg packaging_weight_kg limit_kg")
-def carton_weight(values: Values) -> dict[str, object]:
+def carton_weight(values: Values) -> CalcResult:
     """Gross carton weight against a buyer limit, pieces to remove if over."""
     carton_weight_pieces = values.integer("pieces")
     garment_kg = values.positive("garment_weight_kg")
@@ -47,14 +46,13 @@ def carton_weight(values: Values) -> dict[str, object]:
     gross = garment_kg * carton_weight_pieces + packaging_kg
     excess = gross - limit_kg
     remove = math.ceil(excess / garment_kg) if excess > 0 else 0
-    return verdict_payload(
-        "pass" if excess <= 0 else "overweight",
-        gross_weight_kg=v.quantize(gross, "0.001"),
-        limit_kg=v.quantize(limit_kg, "0.001"),
-        excess_kg=v.quantize(max(excess, Decimal(0)), "0.001"),
-        pieces_to_remove=remove,
-        max_pieces=carton_weight_pieces - remove,
-    )
+    return "pass" if excess <= 0 else "overweight", {
+        "gross_weight_kg": v.quantize(gross, "0.001"),
+        "limit_kg": v.quantize(limit_kg, "0.001"),
+        "excess_kg": v.quantize(max(excess, Decimal(0)), "0.001"),
+        "pieces_to_remove": remove,
+        "max_pieces": carton_weight_pieces - remove,
+    }
 
 
 @C("start_daily_pieces:i target_daily_pieces:i ramp_days:i")
@@ -147,7 +145,7 @@ def shipment_consolidation(values: Values) -> dict[str, object]:
 
 
 @C("carton_cbm container_cbm=67.7 utilisation_bp:bp=8500")
-def container_cartons(values: Values) -> dict[str, object]:
+def container_cartons(values: Values) -> CalcResult:
     """Whole cartons that fit a container at a usable-volume share."""
     carton = values.positive("carton_cbm")
     container = values.positive("container_cbm")
@@ -157,17 +155,16 @@ def container_cartons(values: Values) -> dict[str, object]:
     usable = container * utilisation
     cartons = floor(usable / carton)
     used = Decimal(cartons) * carton
-    return verdict_payload(
-        "fits" if cartons else "carton_too_large",
-        usable_cbm=v.quantize(usable, "0.0001"),
-        cartons_fit=cartons,
-        used_cbm=v.quantize(used, "0.0001"),
-        fill_pct=pct(used, container),
-    )
+    return "fits" if cartons else "carton_too_large", {
+        "usable_cbm": v.quantize(usable, "0.0001"),
+        "cartons_fit": cartons,
+        "used_cbm": v.quantize(used, "0.0001"),
+        "fill_pct": pct(used, container),
+    }
 
 
 @C("remaining_task_days:i available_days:i buffer_bp:bp=1000")
-def tna_buffer(values: Values) -> dict[str, object]:
+def tna_buffer(values: Values) -> CalcResult:
     """Buffered TNA duration against the days actually available."""
     remaining = Decimal(values.positive_int("remaining_task_days"))
     available = Decimal(values.integer("available_days"))
@@ -176,12 +173,11 @@ def tna_buffer(values: Values) -> dict[str, object]:
         raise out_of_range("available days and buffer cannot be negative")
     buffered = remaining * (1 + buffer_bp)
     slack = available - buffered
-    return verdict_payload(
-        "on_track" if slack >= 0 else "late",
-        buffered_days=v.quantize(buffered),
-        slack_days=v.quantize(slack),
-        buffer_days=v.quantize(buffered - remaining),
-    )
+    return "on_track" if slack >= 0 else "late", {
+        "buffered_days": v.quantize(buffered),
+        "slack_days": v.quantize(slack),
+        "buffer_days": v.quantize(buffered - remaining),
+    }
 
 
 LOGISTICS_CALCS: tuple[Calc, ...] = C.calcs + FREIGHT_CALCS + WAREHOUSE_CALCS
