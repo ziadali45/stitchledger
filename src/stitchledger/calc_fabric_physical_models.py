@@ -7,9 +7,8 @@ import math
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, Values, grouped, pct
+from stitchledger.engine import Calc, CalcResult, Values, grouped, pct
 from stitchledger.errors import out_of_range
-from stitchledger.render import verdict_payload
 
 C = grouped("quality")
 
@@ -30,7 +29,7 @@ GREY_SCALE_DELTA_E = {
 
 
 @C("breaking_force_n specimen_width_cm min_n_per_cm=15")
-def tensile_strength_strip(values: Values) -> dict[str, object]:
+def tensile_strength_strip(values: Values) -> CalcResult:
     """Strip tensile strength per centimetre of specimen width.
 
     Buyers specify N/cm (or lbf/inch) so results compare across
@@ -41,17 +40,16 @@ def tensile_strength_strip(values: Values) -> dict[str, object]:
     width = values.positive("specimen_width_cm")
     minimum = values.positive("min_n_per_cm")
     per_cm = force / width
-    return verdict_payload(
-        "pass" if per_cm >= minimum else "fail",
-        strength_n_per_cm=v.quantize(per_cm),
-        strength_lbf_per_inch=v.quantize(per_cm * Decimal("2.54") / Decimal("4.448")),
-        margin_pct=pct(per_cm - minimum, minimum),
-        min_n_per_cm=v.quantize(minimum),
-    )
+    return "pass" if per_cm >= minimum else "fail", {
+        "strength_n_per_cm": v.quantize(per_cm),
+        "strength_lbf_per_inch": v.quantize(per_cm * Decimal("2.54") / Decimal("4.448")),
+        "margin_pct": pct(per_cm - minimum, minimum),
+        "min_n_per_cm": v.quantize(minimum),
+    }
 
 
 @C("scale_reading pendulum_capacity_n plies:i=1")
-def tear_strength_elmendorf(values: Values) -> dict[str, object]:
+def tear_strength_elmendorf(values: Values) -> CalcResult:
     """Elmendorf tear force from scale reading and pendulum capacity.
 
     The instrument reads percent of pendulum capacity; with multiple
@@ -65,16 +63,15 @@ def tear_strength_elmendorf(values: Values) -> dict[str, object]:
     if reading > 100:
         raise out_of_range("scale_reading is a percentage of capacity", field="scale_reading")
     force = reading / 100 * capacity / plies
-    return verdict_payload(
-        "in_range" if Decimal(15) <= reading <= Decimal(85) else "change_pendulum",
-        tear_force_n=v.quantize(force, "0.001"),
-        tear_force_gf=v.quantize(force * Decimal("101.97"), "0.1"),
-        reading_pct=v.quantize(reading, "0.1"),
-    )
+    return "in_range" if Decimal(15) <= reading <= Decimal(85) else "change_pendulum", {
+        "tear_force_n": v.quantize(force, "0.001"),
+        "tear_force_gf": v.quantize(force * Decimal("101.97"), "0.1"),
+        "reading_pct": v.quantize(reading, "0.1"),
+    }
 
 
 @C("load_at_opening_n min_load_n=60 opening_mm=6")
-def seam_slippage_load(values: Values) -> dict[str, object]:
+def seam_slippage_load(values: Values) -> CalcResult:
     """Seam slippage load at a stated seam opening against its minimum.
 
     The test pulls a seam until it opens the stated millimetres;
@@ -85,17 +82,16 @@ def seam_slippage_load(values: Values) -> dict[str, object]:
     load = values.positive("load_at_opening_n")
     minimum = values.positive("min_load_n")
     opening = values.positive("opening_mm")
-    return verdict_payload(
-        "pass" if load >= minimum else "fail",
-        load_n=v.quantize(load, "0.1"),
-        opening_mm=v.quantize(opening, "0.1"),
-        margin_n=v.quantize(load - minimum, "0.1"),
-        margin_pct=pct(load - minimum, minimum),
-    )
+    return "pass" if load >= minimum else "fail", {
+        "load_n": v.quantize(load, "0.1"),
+        "opening_mm": v.quantize(opening, "0.1"),
+        "margin_n": v.quantize(load - minimum, "0.1"),
+        "margin_pct": pct(load - minimum, minimum),
+    }
 
 
 @C("pilling_grade cycles:i min_grade=3")
-def pilling_grade_assess(values: Values) -> dict[str, object]:
+def pilling_grade_assess(values: Values) -> CalcResult:
     """Pilling grade after a stated Martindale cycle count.
 
     Grade 5 is no pilling, grade 1 severe surface change. The cycle
@@ -109,17 +105,18 @@ def pilling_grade_assess(values: Values) -> dict[str, object]:
     if not Decimal(1) <= grade <= Decimal(5) or (grade * 2) != (grade * 2).to_integral_value():
         raise out_of_range("pilling_grade must be 1 to 5 in half steps", field="pilling_grade")
     points_lost = Decimal(5) - grade
-    return verdict_payload(
-        "pass" if grade >= minimum else "fail",
-        pilling_grade=v.quantize(grade, "0.1"),
-        cycles=cycles,
-        cycles_per_grade_point=(v.quantize(Decimal(cycles) / points_lost) if points_lost else None),
-        grade_margin=v.quantize(grade - minimum, "0.1"),
-    )
+    return "pass" if grade >= minimum else "fail", {
+        "pilling_grade": v.quantize(grade, "0.1"),
+        "cycles": cycles,
+        "cycles_per_grade_point": v.quantize(Decimal(cycles) / points_lost)
+        if points_lost
+        else None,
+        "grade_margin": v.quantize(grade - minimum, "0.1"),
+    }
 
 
 @C("initial_mass_g final_mass_g cycles:i")
-def abrasion_mass_loss(values: Values) -> dict[str, object]:
+def abrasion_mass_loss(values: Values) -> CalcResult:
     """Abrasion mass loss percent and milligrams per thousand cycles."""
     initial = values.positive("initial_mass_g")
     final = values.decimal("final_mass_g")
@@ -128,17 +125,16 @@ def abrasion_mass_loss(values: Values) -> dict[str, object]:
         raise out_of_range("final_mass_g must be within initial_mass_g", field="final_mass_g")
     loss_g = initial - final
     loss_pct = pct(loss_g, initial)
-    return verdict_payload(
-        "low_loss" if loss_pct <= 2 else "moderate_loss" if loss_pct <= 5 else "high_loss",
-        mass_loss_g=v.quantize(loss_g, "0.001"),
-        mass_loss_pct=loss_pct,
-        mg_per_1000_cycles=v.quantize(loss_g * 1000 / cycles * 1000, "0.001"),
-        remaining_pct=pct(final, initial),
-    )
+    return "low_loss" if loss_pct <= 2 else "moderate_loss" if loss_pct <= 5 else "high_loss", {
+        "mass_loss_g": v.quantize(loss_g, "0.001"),
+        "mass_loss_pct": loss_pct,
+        "mg_per_1000_cycles": v.quantize(loss_g * 1000 / cycles * 1000, "0.001"),
+        "remaining_pct": pct(final, initial),
+    }
 
 
 @C("length_before_cm length_after_cm width_before_cm width_after_cm tolerance_pct=3")
-def dimensional_change(values: Values) -> dict[str, object]:
+def dimensional_change(values: Values) -> CalcResult:
     """Length and width dimensional change after washing, with area change.
 
     Negative is shrinkage, positive is growth; the sign is kept
@@ -156,18 +152,17 @@ def dimensional_change(values: Values) -> dict[str, object]:
     area_before = length_before * width_before
     area_after = length_after * width_after
     within = abs(length_pct) <= tolerance and abs(width_pct) <= tolerance
-    return verdict_payload(
-        "within_tolerance" if within else "outside_tolerance",
-        length_change_pct=length_pct,
-        width_change_pct=width_pct,
-        area_change_pct=pct(area_after - area_before, area_before),
-        tolerance_pct=v.quantize(tolerance),
-        worst_direction="length" if abs(length_pct) >= abs(width_pct) else "width",
-    )
+    return "within_tolerance" if within else "outside_tolerance", {
+        "length_change_pct": length_pct,
+        "width_change_pct": width_pct,
+        "area_change_pct": pct(area_after - area_before, area_before),
+        "tolerance_pct": v.quantize(tolerance),
+        "worst_direction": "length" if abs(length_pct) >= abs(width_pct) else "width",
+    }
 
 
 @C("skew_cm width_cm tolerance_pct=3 direction:t=right")
-def spirality_skew(values: Values) -> dict[str, object]:
+def spirality_skew(values: Values) -> CalcResult:
     """Garment twist (spirality) as skew percent and angle over width.
 
     Skew is the sideways displacement of a side seam after washing,
@@ -185,17 +180,16 @@ def spirality_skew(values: Values) -> dict[str, object]:
         direction = "none"
     skew_pct = pct(skew, width)
     angle = Decimal(str(math.degrees(math.atan(float(skew / width)))))
-    return verdict_payload(
-        "within_tolerance" if skew_pct <= tolerance else "outside_tolerance",
-        skew_cm=v.quantize(skew),
-        skew_pct=skew_pct,
-        twist_angle_degrees=v.quantize(angle, "0.001"),
-        direction=direction,
-    )
+    return "within_tolerance" if skew_pct <= tolerance else "outside_tolerance", {
+        "skew_cm": v.quantize(skew),
+        "skew_pct": skew_pct,
+        "twist_angle_degrees": v.quantize(angle, "0.001"),
+        "direction": direction,
+    }
 
 
 @C("bending_length_cm gsm")
-def fabric_bending_stiffness(values: Values) -> dict[str, object]:
+def fabric_bending_stiffness(values: Values) -> CalcResult:
     """Flexural rigidity from bending length and fabric weight.
 
     Shirley stiffness: rigidity G = 0.1 x GSM x bending length cubed
@@ -206,16 +200,15 @@ def fabric_bending_stiffness(values: Values) -> dict[str, object]:
     bending = values.positive("bending_length_cm")
     gsm = values.positive("gsm")
     rigidity = Decimal("0.1") * gsm * bending**3
-    return verdict_payload(
-        "limp" if rigidity < 100 else "standard" if rigidity <= 1000 else "boardy",
-        bending_length_cm=v.quantize(bending),
-        flexural_rigidity_mg_cm=v.quantize(rigidity, "0.1"),
-        drape_index=v.quantize(Decimal(1000) / (1000 + rigidity) * 100),
-    )
+    return "limp" if rigidity < 100 else "standard" if rigidity <= 1000 else "boardy", {
+        "bending_length_cm": v.quantize(bending),
+        "flexural_rigidity_mg_cm": v.quantize(rigidity, "0.1"),
+        "drape_index": v.quantize(Decimal(1000) / (1000 + rigidity) * 100),
+    }
 
 
 @C("cycles_to_endpoint spec_cycles:i")
-def martindale_endpoint_margin(values: Values) -> dict[str, object]:
+def martindale_endpoint_margin(values: Values) -> CalcResult:
     """Martindale abrasion cycles to endpoint against specification.
 
     Endpoint is two broken threads in woven cloth; the margin over
@@ -226,14 +219,13 @@ def martindale_endpoint_margin(values: Values) -> dict[str, object]:
     cycles = values.positive_int("cycles_to_endpoint")
     spec = values.positive_int("spec_cycles")
     margin_pct = pct(Decimal(cycles - spec), Decimal(spec))
-    return verdict_payload(
-        "pass" if cycles >= spec else "fail",
-        cycles_to_endpoint=cycles,
-        spec_cycles=spec,
-        margin_cycles=cycles - spec,
-        margin_pct=margin_pct,
-        grade="upholstery" if cycles >= 20000 else "apparel" if cycles >= 5000 else "light",
-    )
+    return "pass" if cycles >= spec else "fail", {
+        "cycles_to_endpoint": cycles,
+        "spec_cycles": spec,
+        "margin_cycles": cycles - spec,
+        "margin_pct": margin_pct,
+        "grade": "upholstery" if cycles >= 20000 else "apparel" if cycles >= 5000 else "light",
+    }
 
 
 FABRIC_PHYSICAL_CALCS: tuple[Calc, ...] = C.calcs

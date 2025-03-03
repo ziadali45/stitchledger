@@ -7,9 +7,8 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, Values, ceil, grouped, pct
+from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, pct
 from stitchledger.errors import out_of_range
-from stitchledger.render import verdict_payload
 
 C = grouped("production")
 
@@ -31,7 +30,7 @@ PI = Decimal("3.141592653589793")
 
 
 @C("epi ppi warp_ne weft_ne crimp_bp:bp=500")
-def fabric_gsm_construction(values: Values) -> dict[str, object]:
+def fabric_gsm_construction(values: Values) -> CalcResult:
     """Fabric GSM derived from ends/picks per inch and yarn counts.
 
     Each direction contributes density x tex grams per square metre
@@ -49,17 +48,16 @@ def fabric_gsm_construction(values: Values) -> dict[str, object]:
     warp_gsm = factor * epi / warp_ne
     weft_gsm = factor * ppi / weft_ne
     total = warp_gsm + weft_gsm
-    return verdict_payload(
-        "light" if total < 120 else "medium" if total <= 220 else "heavy",
-        gsm=v.quantize(total),
-        warp_gsm=v.quantize(warp_gsm),
-        weft_gsm=v.quantize(weft_gsm),
-        warp_share_pct=pct(warp_gsm, total),
-    )
+    return "light" if total < 120 else "medium" if total <= 220 else "heavy", {
+        "gsm": v.quantize(total),
+        "warp_gsm": v.quantize(warp_gsm),
+        "weft_gsm": v.quantize(weft_gsm),
+        "warp_share_pct": pct(warp_gsm, total),
+    }
 
 
 @C("epi ppi warp_ne weft_ne")
-def cover_factor(values: Values) -> dict[str, object]:
+def cover_factor(values: Values) -> CalcResult:
     """Peirce cover factor from thread density and yarn count.
 
     K1 = epi/sqrt(warp Ne) and K2 = ppi/sqrt(weft Ne); the fabric
@@ -75,13 +73,12 @@ def cover_factor(values: Values) -> dict[str, object]:
     warp_cover = epi / warp_ne.sqrt()
     weft_cover = ppi / weft_ne.sqrt()
     total = warp_cover + weft_cover - warp_cover * weft_cover / 28
-    return verdict_payload(
-        "open" if total < 18 else "balanced" if total <= 24 else "tight",
-        warp_cover=v.quantize(warp_cover),
-        weft_cover=v.quantize(weft_cover),
-        cover_factor=v.quantize(total),
-        cover_pct=pct(total, Decimal(28)),
-    )
+    return "open" if total < 18 else "balanced" if total <= 24 else "tight", {
+        "warp_cover": v.quantize(warp_cover),
+        "weft_cover": v.quantize(weft_cover),
+        "cover_factor": v.quantize(total),
+        "cover_pct": pct(total, Decimal(28)),
+    }
 
 
 @C("fabric_length_m crimp_bp:bp waste_bp:bp=200")
@@ -132,20 +129,19 @@ def weft_consumption(values: Values) -> dict[str, object]:
 
 
 @C("length_m width_cm gsm")
-def fabric_roll_weight(values: Values) -> dict[str, object]:
+def fabric_roll_weight(values: Values) -> CalcResult:
     """Roll weight from length, width and GSM, with metres per kg."""
     length = values.positive("length_m")
     width_cm = values.positive("width_cm")
     gsm = values.positive("gsm")
     kg_per_metre = gsm * (width_cm / 100) / 1000
     weight = length * kg_per_metre
-    return verdict_payload(
-        "light" if gsm < 120 else "medium" if gsm <= 220 else "heavy",
-        roll_weight_kg=v.quantize(weight, "0.001"),
-        kg_per_metre=v.quantize(kg_per_metre, "0.0001"),
-        metres_per_kg=v.quantize(Decimal(1) / kg_per_metre),
-        area_m2=v.quantize(length * width_cm / 100),
-    )
+    return "light" if gsm < 120 else "medium" if gsm <= 220 else "heavy", {
+        "roll_weight_kg": v.quantize(weight, "0.001"),
+        "kg_per_metre": v.quantize(kg_per_metre, "0.0001"),
+        "metres_per_kg": v.quantize(Decimal(1) / kg_per_metre),
+        "area_m2": v.quantize(length * width_cm / 100),
+    }
 
 
 @C("net_width_cm allowance_cm pieces:i length_m")
@@ -174,7 +170,7 @@ def seam_allowance_consumption(values: Values) -> dict[str, object]:
 
 
 @C("repeat_cm garment_length_cm garments:i")
-def stripe_repeat_waste(values: Values) -> dict[str, object]:
+def stripe_repeat_waste(values: Values) -> CalcResult:
     """Length lost matching a stripe or check repeat per garment.
 
     A matched garment consumes whole repeats: the cut length rounds
@@ -190,14 +186,13 @@ def stripe_repeat_waste(values: Values) -> dict[str, object]:
     cut_length = repeat * repeats
     waste_each = cut_length - garment
     waste_pct = pct(waste_each, cut_length)
-    return verdict_payload(
-        "matched" if waste_each == 0 else "minor" if waste_pct <= 5 else "costly",
-        repeats_per_garment=repeats,
-        cut_length_cm=v.quantize(cut_length),
-        waste_per_garment_cm=v.quantize(waste_each),
-        waste_pct=waste_pct,
-        run_waste_m=v.quantize(waste_each * garments / 100),
-    )
+    return "matched" if waste_each == 0 else "minor" if waste_pct <= 5 else "costly", {
+        "repeats_per_garment": repeats,
+        "cut_length_cm": v.quantize(cut_length),
+        "waste_per_garment_cm": v.quantize(waste_each),
+        "waste_pct": waste_pct,
+        "run_waste_m": v.quantize(waste_each * garments / 100),
+    }
 
 
 @C("gsm density=1.50 porosity_bp:bp=7000")
