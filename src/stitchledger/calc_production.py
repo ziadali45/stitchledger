@@ -19,6 +19,7 @@ from stitchledger.calc_people_models import PEOPLE_MODEL_CALCS
 from stitchledger.calc_printing_models import PRINTING_MODEL_CALCS
 from stitchledger.calc_reliability import RELIABILITY_CALCS
 from stitchledger.calc_sewing_models import SEWING_MODEL_CALCS
+from stitchledger.calc_sewing_ops_models import SEWING_OPS_MODEL_CALCS
 from stitchledger.calc_sustainability_models import SUSTAINABILITY_MODEL_CALCS
 from stitchledger.calc_yarn_models import YARN_MODEL_CALCS
 from stitchledger.engine import Calc, Values, ceil, floor, grouped, pct
@@ -307,4 +308,5 @@ PRODUCTION_CALCS: tuple[Calc, ...] = (
     + PRINTING_MODEL_CALCS
     + LAUNDRY_MODEL_CALCS
     + PATTERN_MODEL_CALCS
+    + SEWING_OPS_MODEL_CALCS
 )
