@@ -60,6 +60,46 @@ FASTNESS_CASES = [
         {"before_cm": "100", "after_cm": "95", "washes": "3"},
         {"change_pct": "-5.00", "verdict": "shrunk"},
     ),
+    (
+        "skew-bow-percent",
+        {"skew_cm": "3", "width_cm": "150", "bow_cm": "1.5"},
+        {"skew_pct": "2.00", "bow_pct": "1.00", "worst_pct": "2.00", "verdict": "grain_straight"},
+    ),
+    (
+        "skew-bow-percent",
+        {"skew_cm": "6", "width_cm": "150", "bow_cm": "1.5"},
+        {"skew_pct": "4.00", "verdict": "skew_bow_fail"},
+    ),
+    (
+        "bursting-strength-ball",
+        {"burst_pressure_kpa": "450", "required_kpa": "400", "specimen_area_cm2": "50"},
+        {"pressure_margin_kpa": "50.00", "margin_pct": "12.50", "burst_force_n": "2250.00"},
+    ),
+    (
+        "abrasion-endpoint-margin",
+        {"cycles_to_endpoint": "30000", "required_cycles": "20000", "mass_loss_bp": "250"},
+        {"cycle_margin": "10000", "life_multiple": "1.5000", "mass_loss_pct": "2.50"},
+    ),
+    (
+        "pilling-box-cycles",
+        {"pilling_grade": "4", "min_grade": "3.5", "box_cycles": "5000"},
+        {"grade_margin": "0.50", "verdict": "surface_clean"},
+    ),
+    (
+        "snagging-resistance",
+        {"snags_per_100cm2": "2", "max_snags_per_100cm2": "5"},
+        {"snag_margin_per_100cm2": "3.00", "density_share_of_max_pct": "40.00"},
+    ),
+    (
+        "snagging-resistance",
+        {"snags_per_100cm2": "7", "max_snags_per_100cm2": "5"},
+        {"snag_margin_per_100cm2": "-2.00", "verdict": "snags"},
+    ),
+    (
+        "button-impact-margin",
+        {"impact_energy_j": "0.8", "required_energy_j": "0.6", "buttons": "6"},
+        {"energy_margin_j": "0.2000", "margin_pct": "33.33", "verdict": "button_survives"},
+    ),
 ]
 
 FASTNESS_REFUSALS = [
@@ -68,6 +108,7 @@ FASTNESS_REFUSALS = [
         "elastic-recovery-cycles",
         {"stretched_cm": "10", "recovered_cm": "10", "original_cm": "10", "cycles": "10"},
     ),
+    ("pilling-box-cycles", {"pilling_grade": "5.5", "min_grade": "3.5", "box_cycles": "5000"}),
 ]
 
 
