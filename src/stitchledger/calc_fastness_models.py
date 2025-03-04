@@ -142,4 +142,121 @@ def dimensional_stability_cycles(values: Values) -> CalcResult:
     }
 
 
+@C("skew_cm width_cm bow_cm tolerance_bp:bp=300")
+def skew_bow_percent(values: Values) -> CalcResult:
+    """Skew and bow as shares of cloth width against tolerance.
+
+    Skewed weft twists garments after washing and bowed weft bends
+    stripes; both are measured as displacement over width and the
+    worse of the two governs the fabric acceptance.
+    """
+    skew = values.decimal("skew_cm")
+    cloth_width = values.positive("width_cm")
+    bow = values.decimal("bow_cm")
+    tolerance = values.bp_frac("tolerance_bp")
+    skew_share = abs(skew) / cloth_width
+    bow_share = abs(bow) / cloth_width
+    worst_share = max(skew_share, bow_share)
+    return "skew_bow_fail" if worst_share > tolerance else "grain_straight", {
+        "skew_pct": v.quantize(skew_share * 100),
+        "bow_pct": v.quantize(bow_share * 100),
+        "worst_pct": v.quantize(worst_share * 100),
+    }
+
+
+@C("burst_pressure_kpa required_kpa specimen_area_cm2")
+def bursting_strength_ball(values: Values) -> CalcResult:
+    """Ball-burst pressure margin over the buyer requirement.
+
+    Knitted cloth fails by bursting, not tearing; pressure margin
+    and the force over the specimen area state whether the fabric
+    weight or the yarn strength is the limiting choice.
+    """
+    burst_pressure = values.positive("burst_pressure_kpa")
+    required_pressure = values.positive("required_kpa")
+    specimen_area = values.positive("specimen_area_cm2")
+    pressure_margin = burst_pressure - required_pressure
+    return "burst_weak" if pressure_margin < 0 else "burst_holds", {
+        "pressure_margin_kpa": v.quantize(pressure_margin),
+        "margin_pct": v.quantize(pressure_margin * 100 / required_pressure),
+        "burst_force_n": v.quantize(burst_pressure * specimen_area / 10),
+    }
+
+
+@C("cycles_to_endpoint required_cycles:i mass_loss_bp:bp")
+def abrasion_endpoint_margin(values: Values) -> CalcResult:
+    """Abrasion cycles to endpoint against the required cycles.
+
+    Martindale abrasion runs to a stated endpoint of broken threads;
+    cycles beyond requirement with the mass lost on the way state
+    whether the cloth surface or its weight carries the result.
+    """
+    endpoint_cycles = values.positive("cycles_to_endpoint")
+    required_cycles = values.positive_int("required_cycles")
+    mass_loss = values.bp_frac("mass_loss_bp")
+    cycle_margin = endpoint_cycles - required_cycles
+    return "abrades_early" if cycle_margin < 0 else "abrasion_durable", {
+        "cycle_margin": v.quantize(cycle_margin, "1"),
+        "life_multiple": v.quantize(endpoint_cycles / required_cycles, "0.0001"),
+        "mass_loss_pct": v.quantize(mass_loss * 100),
+    }
+
+
+@C("pilling_grade min_grade box_cycles:i")
+def pilling_box_cycles(values: Values) -> CalcResult:
+    """Pilling grade after the stated box cycles against minimum.
+
+    Pilling is graded after tumbling in the pilling box; grade
+    margin at the stated cycles is the appearance the garment keeps
+    after the wear the box simulates.
+    """
+    pilling_grade = values.positive("pilling_grade")
+    min_grade = values.positive("min_grade")
+    box_cycles = values.positive_int("box_cycles")
+    if pilling_grade > 5:
+        raise out_of_range("pilling grades run to 5 at most", field="pilling_grade")
+    return "pills" if pilling_grade < min_grade else "surface_clean", {
+        "grade_margin": v.quantize(pilling_grade - min_grade),
+        "box_cycles": box_cycles,
+        "grade_per_1000_cycles": v.quantize(pilling_grade * 1000 / box_cycles),
+    }
+
+
+@C("snags_per_100cm2 max_snags_per_100cm2")
+def snagging_resistance(values: Values) -> CalcResult:
+    """Snag density against the buyer maximum per stated area.
+
+    Snagged loops show on filament fabrics after wear; density over
+    the inspected area against the maximum states whether the yarn
+    choice or the weave density needs to change.
+    """
+    snag_density = values.decimal("snags_per_100cm2")
+    max_snags = values.positive("max_snags_per_100cm2")
+    snag_margin = max_snags - snag_density
+    return "snags" if snag_margin < 0 else "snag_resistant", {
+        "snag_margin_per_100cm2": v.quantize(snag_margin),
+        "density_share_of_max_pct": v.quantize(snag_density * 100 / max_snags),
+        "snags_per_m2": v.quantize(snag_density * 100, "1"),
+    }
+
+
+@C("impact_energy_j required_energy_j buttons:i")
+def button_impact_margin(values: Values) -> CalcResult:
+    """Button impact energy margin against the breakage requirement.
+
+    Buttons crack under impact in laundering and pressing; energy
+    margin over the requirement across the garment's buttons states
+    whether the button material survives the wash plant.
+    """
+    impact_energy = values.positive("impact_energy_j")
+    required_energy = values.positive("required_energy_j")
+    button_count = values.positive_int("buttons")
+    energy_margin = impact_energy - required_energy
+    return "button_cracks" if energy_margin < 0 else "button_survives", {
+        "energy_margin_j": v.quantize(energy_margin, "0.0001"),
+        "margin_pct": v.quantize(energy_margin * 100 / required_energy),
+        "garment_buttons": button_count,
+    }
+
+
 FASTNESS_MODEL_CALCS: tuple[Calc, ...] = C.calcs
