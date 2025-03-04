@@ -14,9 +14,8 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, Values, ceil, grouped, pct
+from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, pct
 from stitchledger.errors import out_of_range
-from stitchledger.render import verdict_payload
 
 C = grouped("planning")
 
@@ -24,7 +23,7 @@ PI = Decimal("3.141592653589793")
 
 
 @C("board_gsm plies:i burst_factor=0.012 required_burst_kpa=800")
-def carton_board_burst_strength(values: Values) -> dict[str, object]:
+def carton_board_burst_strength(values: Values) -> CalcResult:
     """Estimated board burst strength from grammage, plies and factor.
 
     Burst strength scales with total board grammage on a stated
@@ -39,18 +38,17 @@ def carton_board_burst_strength(values: Values) -> dict[str, object]:
     required = values.positive("required_burst_kpa")
     total_gsm = gsm * plies
     burst = total_gsm * factor * 100
-    return verdict_payload(
-        "burst_adequate" if burst >= required else "burst_shortfall",
-        total_board_gsm=v.quantize(total_gsm, "0.1"),
-        estimated_burst_kpa=v.quantize(burst, "0.1"),
-        required_burst_kpa=v.quantize(required, "0.1"),
-        margin_pct=pct(burst - required, required),
-        gsm_needed_per_ply=v.quantize(required / (factor * 100 * plies), "0.1"),
-    )
+    return "burst_adequate" if burst >= required else "burst_shortfall", {
+        "total_board_gsm": v.quantize(total_gsm, "0.1"),
+        "estimated_burst_kpa": v.quantize(burst, "0.1"),
+        "required_burst_kpa": v.quantize(required, "0.1"),
+        "margin_pct": pct(burst - required, required),
+        "gsm_needed_per_ply": v.quantize(required / (factor * 100 * plies), "0.1"),
+    }
 
 
 @C("length_cm width_cm thickness_micron pieces:i density_g_cm3=0.92 film_cost_cents_per_kg:i")
-def polybag_film_weight(values: Values) -> dict[str, object]:
+def polybag_film_weight(values: Values) -> CalcResult:
     """Polybag film weight from bag area, gauge and polymer density.
 
     A bag is two film layers: area times gauge is volume, density
@@ -67,21 +65,20 @@ def polybag_film_weight(values: Values) -> dict[str, object]:
     area_m2 = length * width / 10000
     grams_each = 2 * area_m2 * thickness * density
     total_kg = grams_each * pieces / 1000
-    return verdict_payload(
-        "film_costed",
-        bag_area_m2=v.quantize(area_m2, "0.0001"),
-        grams_per_bag=v.quantize(grams_each),
-        total_film_kg=v.quantize(total_kg, "0.001"),
-        film_cost_cents=ceil(total_kg * cost_per_kg),
-        cost_per_bag_cents=v.quantize(total_kg * cost_per_kg / pieces),
-    )
+    return "film_costed", {
+        "bag_area_m2": v.quantize(area_m2, "0.0001"),
+        "grams_per_bag": v.quantize(grams_each),
+        "total_film_kg": v.quantize(total_kg, "0.001"),
+        "film_cost_cents": ceil(total_kg * cost_per_kg),
+        "cost_per_bag_cents": v.quantize(total_kg * cost_per_kg / pieces),
+    }
 
 
 @C(
     "pallet_length_m pallet_width_m pallet_height_m film_width_m "
     "overlap_bp:bp=5000 thickness_micron=20 density_g_cm3=0.92"
 )
-def stretch_wrap_usage(values: Values) -> dict[str, object]:
+def stretch_wrap_usage(values: Values) -> CalcResult:
     """Stretch-wrap length and weight to wrap a pallet load.
 
     Each pass covers the film width less stated overlap, so passes
@@ -104,21 +101,20 @@ def stretch_wrap_usage(values: Values) -> dict[str, object]:
     film_length = Decimal(passes) * perimeter
     film_area = film_length * film_width
     weight_kg = film_area * thickness * density / 1000
-    return verdict_payload(
-        "wrap_costed",
-        passes_needed=passes,
-        effective_coverage_m=v.quantize(effective_width, "0.001"),
-        film_length_m=v.quantize(film_length),
-        film_area_m2=v.quantize(film_area),
-        film_weight_kg=v.quantize(weight_kg, "0.001"),
-    )
+    return "wrap_costed", {
+        "passes_needed": passes,
+        "effective_coverage_m": v.quantize(effective_width, "0.001"),
+        "film_length_m": v.quantize(film_length),
+        "film_area_m2": v.quantize(film_area),
+        "film_weight_kg": v.quantize(weight_kg, "0.001"),
+    }
 
 
 @C(
     "garments:i sheets_per_garment:i sheet_length_cm sheet_width_cm "
     "tissue_gsm tissue_cost_cents_per_kg:i"
 )
-def tissue_paper_usage(values: Values) -> dict[str, object]:
+def tissue_paper_usage(values: Values) -> CalcResult:
     """Tissue paper area, weight and cost per garment programme.
 
     Tissue is bought by weight and consumed by area; grammage is
@@ -135,18 +131,17 @@ def tissue_paper_usage(values: Values) -> dict[str, object]:
     sheet_area = length * width / 10000
     total_area = Decimal(garments * sheets) * sheet_area
     total_kg = total_area * gsm / 1000
-    return verdict_payload(
-        "tissue_costed",
-        total_sheets=garments * sheets,
-        total_area_m2=v.quantize(total_area),
-        total_tissue_kg=v.quantize(total_kg, "0.001"),
-        grams_per_garment=v.quantize(total_kg * 1000 / garments),
-        tissue_cost_cents=ceil(total_kg * cost_per_kg),
-    )
+    return "tissue_costed", {
+        "total_sheets": garments * sheets,
+        "total_area_m2": v.quantize(total_area),
+        "total_tissue_kg": v.quantize(total_kg, "0.001"),
+        "grams_per_garment": v.quantize(total_kg * 1000 / garments),
+        "tissue_cost_cents": ceil(total_kg * cost_per_kg),
+    }
 
 
 @C("tags:i loop_cm knot_allowance_cm waste_bp:bp=500 string_cost_cents_per_metre")
-def hangtag_string_length(values: Values) -> dict[str, object]:
+def hangtag_string_length(values: Values) -> CalcResult:
     """Hangtag string metres from loop length, knot allowance, waste.
 
     String is cut per tag at loop plus knot allowance; stated waste
@@ -162,17 +157,16 @@ def hangtag_string_length(values: Values) -> dict[str, object]:
         raise out_of_range("knot allowance and waste must not be negative")
     cut_cm = loop + knot
     metres = Decimal(tags) * cut_cm / 100 * (1 + waste)
-    return verdict_payload(
-        "string_costed",
-        cut_length_cm=v.quantize(cut_cm, "0.1"),
-        total_string_metres=v.quantize(metres, "0.1"),
-        string_cost_cents=ceil(metres * cost_per_metre),
-        cost_per_tag_cents=v.quantize(metres * cost_per_metre / tags),
-    )
+    return "string_costed", {
+        "cut_length_cm": v.quantize(cut_cm, "0.1"),
+        "total_string_metres": v.quantize(metres, "0.1"),
+        "string_cost_cents": ceil(metres * cost_per_metre),
+        "cost_per_tag_cents": v.quantize(metres * cost_per_metre / tags),
+    }
 
 
 @C("labels:i label_pitch_mm core_diameter_mm outer_diameter_mm film_thickness_micron=60")
-def label_roll_yield(values: Values) -> dict[str, object]:
+def label_roll_yield(values: Values) -> CalcResult:
     """Labels per roll from annulus area, pitch and film thickness.
 
     Wound film length is the annulus area between core and outer
@@ -192,17 +186,16 @@ def label_roll_yield(values: Values) -> dict[str, object]:
     per_roll = int(film_length_mm / pitch)
     if per_roll <= 0:
         raise out_of_range("roll geometry yields no whole labels")
-    return verdict_payload(
-        "roll_yield_planned",
-        film_length_metres=v.quantize(film_length_mm / 1000, "0.1"),
-        labels_per_roll=per_roll,
-        rolls_needed=ceil(Decimal(labels) / per_roll),
-        leftover_labels=ceil(Decimal(labels) / per_roll) * per_roll - labels,
-    )
+    return "roll_yield_planned", {
+        "film_length_metres": v.quantize(film_length_mm / 1000, "0.1"),
+        "labels_per_roll": per_roll,
+        "rolls_needed": ceil(Decimal(labels) / per_roll),
+        "leftover_labels": ceil(Decimal(labels) / per_roll) * per_roll - labels,
+    }
 
 
 @C("carton_cbm garment_cbm_per_piece pieces:i fill_density_kg_m3=12")
-def carton_void_fill(values: Values) -> dict[str, object]:
+def carton_void_fill(values: Values) -> CalcResult:
     """Void volume and fill weight inside a packed carton.
 
     A carton ships its whole cube whether garments fill it or air
@@ -218,18 +211,19 @@ def carton_void_fill(values: Values) -> dict[str, object]:
     if garment_volume > carton:
         raise out_of_range("garment volume exceeds carton volume; pieces do not fit")
     void = carton - garment_volume
-    return verdict_payload(
+    return (
         "well_filled"
         if garment_volume / carton >= Decimal("0.85")
         else "void_heavy"
         if garment_volume / carton < Decimal("0.6")
-        else "fill_acceptable",
-        garment_volume_cbm=v.quantize(garment_volume, "0.001"),
-        void_cbm=v.quantize(void, "0.001"),
-        utilisation_pct=pct(garment_volume, carton),
-        fill_weight_kg=v.quantize(void * density, "0.001"),
-        pieces_at_full_carton=int(carton / garment),
-    )
+        else "fill_acceptable"
+    ), {
+        "garment_volume_cbm": v.quantize(garment_volume, "0.001"),
+        "void_cbm": v.quantize(void, "0.001"),
+        "utilisation_pct": pct(garment_volume, carton),
+        "fill_weight_kg": v.quantize(void * density, "0.001"),
+        "pieces_at_full_carton": int(carton / garment),
+    }
 
 
 PACKAGING_MATERIAL_CALCS: tuple[Calc, ...] = C.calcs

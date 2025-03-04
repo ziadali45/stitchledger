@@ -15,9 +15,8 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, Values, ceil, grouped, pct
+from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, pct
 from stitchledger.errors import out_of_range, unusable
-from stitchledger.render import verdict_payload
 
 C = grouped("planning")
 
@@ -134,7 +133,7 @@ def mixed_carton_solver(values: Values) -> dict[str, object]:
 
 
 @C("pieces:i garment_weight_kg carton_tare_kg=0.5 max_carton_kg=25")
-def carton_weight_check(values: Values) -> dict[str, object]:
+def carton_weight_check(values: Values) -> CalcResult:
     """Gross carton weight against a handling limit, with headroom."""
     carton_weight_pieces = values.positive_int("pieces")
     garment = values.positive("garment_weight_kg")
@@ -142,12 +141,11 @@ def carton_weight_check(values: Values) -> dict[str, object]:
     carton_weight_limit = values.positive("max_carton_kg")
     gross = Decimal(carton_weight_pieces) * garment + tare
     max_pieces = int((carton_weight_limit - tare) / garment) if carton_weight_limit > tare else 0
-    return verdict_payload(
-        "overweight" if gross > carton_weight_limit else "within_limit",
-        gross_weight_kg=v.quantize(gross, "0.001"),
-        headroom_kg=v.quantize(carton_weight_limit - gross, "0.001"),
-        max_pieces_at_limit=max_pieces,
-    )
+    return "overweight" if gross > carton_weight_limit else "within_limit", {
+        "gross_weight_kg": v.quantize(gross, "0.001"),
+        "headroom_kg": v.quantize(carton_weight_limit - gross, "0.001"),
+        "max_pieces_at_limit": max_pieces,
+    }
 
 
 @C("cartons:i carton_cbm container_cbm carton_kg max_payload_kg")
