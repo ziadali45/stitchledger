@@ -137,4 +137,125 @@ def wip_cap_check(values: Values) -> CalcResult:
     }
 
 
+@C("total_smv_minutes operators:i target_output:i shift_minutes=480")
+def yamazumi_balance(values: Values) -> CalcResult:
+    """Operator load against takt for a balanced sewing line.
+
+    Yamazumi stacking assigns operations so each operator's load
+    sits at takt; load over takt is the operator who starves the
+    line, load far under is paid idle time.
+    """
+    total_smv = values.positive("total_smv_minutes")
+    operator_count = values.positive_int("operators")
+    target_output = values.positive_int("target_output")
+    shift_minutes = values.positive("shift_minutes")
+    takt = shift_minutes / target_output
+    load_each = total_smv / operator_count
+    return "operator_overloaded" if load_each > takt else "line_balanced", {
+        "takt_minutes": v.quantize(takt, "0.0001"),
+        "load_per_operator_minutes": v.quantize(load_each, "0.0001"),
+        "balance_efficiency_pct": v.quantize(total_smv * 100 / (operator_count * takt)),
+    }
+
+
+@C("operators:i wage_per_hour:m shift_hours output_pieces:i")
+def operator_assignment_cost(values: Values) -> CalcResult:
+    """Labour cost per piece for the stated operator assignment.
+
+    Assigning an extra operator only pays if output rises with it;
+    cost per piece at the stated assignment is the figure compared
+    against the SMV cost the buyer price was built from.
+    """
+    operator_count = values.positive_int("operators")
+    wage_cents = values.positive_int("wage_per_hour")
+    shift_hours = values.positive("shift_hours")
+    output_pieces = values.positive_int("output_pieces")
+    labour_cents = Decimal(operator_count * wage_cents) * shift_hours
+    return "labour_heavy" if labour_cents / output_pieces > 200 else "labour_lean", {
+        "labour_cost_cents": ceil(labour_cents),
+        "cost_per_piece_cents": v.quantize(labour_cents / output_pieces),
+        "pieces_per_operator": v.quantize(Decimal(output_pieces) / operator_count),
+    }
+
+
+@C("order_pieces:i size_share_bp:bp marker_pieces:i")
+def size_ratio_fit(values: Values) -> CalcResult:
+    """Size quantity against the marker ratio that must cut it.
+
+    A size whose order share does not match the marker ratio leaves
+    overcut sizes or a short size at packing; the fit states pieces
+    of the size per marker against the share the order demands.
+    """
+    order_pieces = values.positive_int("order_pieces")
+    size_share = values.bp_frac("size_share_bp")
+    marker_pieces = values.positive_int("marker_pieces")
+    size_demand = Decimal(order_pieces) * size_share
+    markers_needed = size_demand / marker_pieces
+    return "ratio_mismatch" if markers_needed != int(markers_needed) else "ratio_fits", {
+        "size_demand_pieces": v.quantize(size_demand, "1"),
+        "markers_for_size": v.quantize(markers_needed),
+        "overcut_pieces": ceil(markers_needed) * marker_pieces - int(size_demand),
+    }
+
+
+@C("setup_cost:m margin_per_piece:m minimum_pieces:i")
+def colourway_break_even(values: Values) -> CalcResult:
+    """Pieces a colourway must sell to carry its setup cost.
+
+    Each colourway pays dye, lab-dip and trim setup before the
+    first garment; break-even pieces against the stated minimum
+    order is the decision to offer the colour at all.
+    """
+    setup_cents = values.positive_int("setup_cost")
+    margin_cents = values.positive_int("margin_per_piece")
+    minimum_pieces = values.positive_int("minimum_pieces")
+    break_even = ceil(Decimal(setup_cents) / margin_cents)
+    return "colourway_unviable" if break_even > minimum_pieces else "colourway_pays", {
+        "break_even_pieces": break_even,
+        "setup_per_minimum_piece_cents": v.quantize(Decimal(setup_cents) / minimum_pieces),
+        "margin_at_minimum_cents": minimum_pieces * margin_cents - setup_cents,
+    }
+
+
+@C("bundles_per_day:i bundle_pieces:i shift_minutes=480")
+def bundle_launch_rhythm(values: Values) -> CalcResult:
+    """Bundle launch interval that feeds the line evenly.
+
+    Bundles launched in bursts flood the first operations and starve
+    the last; the interval between launches at the stated bundle
+    size is the rhythm the cutting room should release work at.
+    """
+    bundles_day = values.positive_int("bundles_per_day")
+    bundle_pieces = values.positive_int("bundle_pieces")
+    shift_minutes = values.positive("shift_minutes")
+    interval = shift_minutes / bundles_day
+    return "launch_bursty" if interval < 5 else "launch_even", {
+        "launch_interval_minutes": v.quantize(interval),
+        "pieces_per_day": bundles_day * bundle_pieces,
+        "bundles_per_hour": v.quantize(Decimal(bundles_day) * 60 / shift_minutes),
+    }
+
+
+@C("changeover_minutes:i changeovers:i shift_minutes=480 output_pieces:i")
+def line_changeover_plan(values: Values) -> CalcResult:
+    """Capacity lost to style changeovers across a shift.
+
+    Every style change stops the line for rebalancing; minutes lost
+    and pieces forgone at the stated output rate price small-order
+    variety against the long runs the line prefers.
+    """
+    changeover_minutes = values.positive_int("changeover_minutes")
+    changeover_count = values.positive_int("changeovers")
+    shift_minutes = values.positive("shift_minutes")
+    output_pieces = values.positive_int("output_pieces")
+    lost_minutes = changeover_minutes * changeover_count
+    if lost_minutes >= shift_minutes:
+        raise out_of_range("changeovers consume the whole shift", field="changeovers")
+    return "changeover_heavy" if lost_minutes > shift_minutes / 10 else "changeover_light", {
+        "lost_minutes": lost_minutes,
+        "lost_share_pct": v.quantize(Decimal(lost_minutes) * 100 / shift_minutes),
+        "pieces_forgone": ceil(Decimal(output_pieces * lost_minutes) / shift_minutes),
+    }
+
+
 CUT_ORDER_MODEL_CALCS: tuple[Calc, ...] = C.calcs

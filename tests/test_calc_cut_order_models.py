@@ -50,6 +50,46 @@ CUT_ORDER_CASES = [
         {"wip_pieces": "3200", "throughput_pieces_per_day": "800", "max_lead_days": "5"},
         {"implied_lead_days": "4.00", "excess_pieces": "0", "verdict": "flow_capped"},
     ),
+    (
+        "yamazumi-balance",
+        {"total_smv_minutes": "12", "operators": "20", "target_output": "800"},
+        {"takt_minutes": "0.6000", "load_per_operator_minutes": "0.6000"},
+    ),
+    (
+        "yamazumi-balance",
+        {"total_smv_minutes": "15", "operators": "20", "target_output": "800"},
+        {"load_per_operator_minutes": "0.7500", "verdict": "operator_overloaded"},
+    ),
+    (
+        "operator-assignment-cost",
+        {
+            "operators": "20",
+            "wage_per_hour": "1.50",
+            "shift_hours": "8",
+            "output_pieces": "800",
+        },
+        {"labour_cost_cents": 24000, "cost_per_piece_cents": "30.00"},
+    ),
+    (
+        "size-ratio-fit",
+        {"order_pieces": "5000", "size_share_bp": "2000", "marker_pieces": "4"},
+        {"size_demand_pieces": "1000", "markers_for_size": "250.00", "verdict": "ratio_fits"},
+    ),
+    (
+        "colourway-break-even",
+        {"setup_cost": "500.00", "margin_per_piece": "0.50", "minimum_pieces": "800"},
+        {"break_even_pieces": 1000, "verdict": "colourway_unviable"},
+    ),
+    (
+        "bundle-launch-rhythm",
+        {"bundles_per_day": "48", "bundle_pieces": "20"},
+        {"launch_interval_minutes": "10.00", "pieces_per_day": 960, "verdict": "launch_even"},
+    ),
+    (
+        "line-changeover-plan",
+        {"changeover_minutes": "45", "changeovers": "2", "output_pieces": "800"},
+        {"lost_minutes": 90, "lost_share_pct": "18.75", "pieces_forgone": 150},
+    ),
 ]
 
 CUT_ORDER_REFUSALS = [
