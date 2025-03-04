@@ -11,15 +11,14 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, Values, grouped, pct
+from stitchledger.engine import Calc, CalcResult, Values, grouped, pct
 from stitchledger.errors import unusable
-from stitchledger.render import verdict_payload
 
 C = grouped("finance")
 
 
 @C("receivable_cents:i discount_bp:bp days_to_maturity:i fees_cents:i=0")
-def forfaiting_cost(values: Values) -> dict[str, object]:
+def forfaiting_cost(values: Values) -> CalcResult:
     """Proceeds and effective annual cost of selling a receivable.
 
     Bank discount is taken on the face value over a 360-day year;
@@ -36,38 +35,36 @@ def forfaiting_cost(values: Values) -> dict[str, object]:
         raise unusable("discount_exceeds_receivable", "discount and fees consume the receivable")
     proceeds = Decimal(receivable) - total_cost
     effective = total_cost / proceeds * Decimal(360) / forfaiting_cost_days * 100
-    return verdict_payload(
-        "expensive_forfaiting" if effective > 15 else "forfaiting_priced",
-        discount_cents=v.quantize(discount, "1"),
-        fees_cents=fees,
-        total_cost_cents=v.quantize(total_cost, "1"),
-        proceeds_cents=v.quantize(proceeds, "1"),
-        effective_annual_pct=v.quantize(effective),
-    )
+    return "expensive_forfaiting" if effective > 15 else "forfaiting_priced", {
+        "discount_cents": v.quantize(discount, "1"),
+        "fees_cents": fees,
+        "total_cost_cents": v.quantize(total_cost, "1"),
+        "proceeds_cents": v.quantize(proceeds, "1"),
+        "effective_annual_pct": v.quantize(effective),
+    }
 
 
 @C("loan_cents:i annual_bp:bp days:i order_value_cents:i")
-def packing_credit_interest(values: Values) -> dict[str, object]:
+def packing_credit_interest(values: Values) -> CalcResult:
     """Packing-credit interest and advance cover against order value."""
     loan = values.positive_int("loan_cents")
     packing_credit_rate = values.bp_frac("annual_bp")
     packing_credit_days = values.positive_int("days")
     order_value = values.positive_int("order_value_cents")
     interest = Decimal(loan) * packing_credit_rate * packing_credit_days / 365
-    return verdict_payload(
-        "over_advanced" if loan > order_value else "packing_credit_priced",
-        interest_cents=v.quantize(interest, "1"),
-        advance_cover_pct=pct(Decimal(loan), Decimal(order_value)),
-        interest_pct_of_order=pct(interest, Decimal(order_value)),
-        repayment_cents=v.quantize(Decimal(loan) + interest, "1"),
-    )
+    return "over_advanced" if loan > order_value else "packing_credit_priced", {
+        "interest_cents": v.quantize(interest, "1"),
+        "advance_cover_pct": pct(Decimal(loan), Decimal(order_value)),
+        "interest_pct_of_order": pct(interest, Decimal(order_value)),
+        "repayment_cents": v.quantize(Decimal(loan) + interest, "1"),
+    }
 
 
 @C(
     "shipment_value_cents:i discrepancy_fee_cents:i delay_days:i"
     " annual_bp:bp storage_cents_per_day:i=0"
 )
-def document_discrepancy_cost(values: Values) -> dict[str, object]:
+def document_discrepancy_cost(values: Values) -> CalcResult:
     """Full cost of an LC document discrepancy: fee, delay, storage.
 
     The bank fee is the smallest part; financing the shipment value
@@ -83,18 +80,17 @@ def document_discrepancy_cost(values: Values) -> dict[str, object]:
     storage = delay * storage_per_day
     document_discrepancy_total = Decimal(fee) + financing + storage
     total_pct = pct(document_discrepancy_total, Decimal(document_discrepancy_value))
-    return verdict_payload(
-        "discrepancy_costly" if total_pct > 1 else "discrepancy_absorbed",
-        discrepancy_fee_cents=fee,
-        financing_cost_cents=v.quantize(financing, "1"),
-        storage_cost_cents=storage,
-        total_cost_cents=v.quantize(document_discrepancy_total, "1"),
-        total_pct_of_shipment=total_pct,
-    )
+    return "discrepancy_costly" if total_pct > 1 else "discrepancy_absorbed", {
+        "discrepancy_fee_cents": fee,
+        "financing_cost_cents": v.quantize(financing, "1"),
+        "storage_cost_cents": storage,
+        "total_cost_cents": v.quantize(document_discrepancy_total, "1"),
+        "total_pct_of_shipment": total_pct,
+    }
 
 
 @C("receivable_cents:i premium_bp:bp cover_bp:bp default_bp:bp recovery_bp:bp=0")
-def export_credit_cover(values: Values) -> dict[str, object]:
+def export_credit_cover(values: Values) -> CalcResult:
     """Export credit premium against expected covered loss.
 
     Expected loss is the receivable times default probability times
@@ -111,22 +107,21 @@ def export_credit_cover(values: Values) -> dict[str, object]:
     expected_loss = Decimal(receivable) * default_rate * (1 - recovery_rate)
     expected_covered = expected_loss * cover_rate
     net = expected_covered - premium
-    return verdict_payload(
-        "cover_pays_expected" if net > 0 else "premium_exceeds_expected",
-        premium_cents=v.quantize(premium, "1"),
-        insured_cents=v.quantize(Decimal(receivable) * cover_rate, "1"),
-        expected_loss_cents=v.quantize(expected_loss, "1"),
-        expected_covered_cents=v.quantize(expected_covered, "1"),
-        retained_expected_loss_cents=v.quantize(expected_loss - expected_covered, "1"),
-        net_expected_benefit_cents=v.quantize(net, "1"),
-    )
+    return "cover_pays_expected" if net > 0 else "premium_exceeds_expected", {
+        "premium_cents": v.quantize(premium, "1"),
+        "insured_cents": v.quantize(Decimal(receivable) * cover_rate, "1"),
+        "expected_loss_cents": v.quantize(expected_loss, "1"),
+        "expected_covered_cents": v.quantize(expected_covered, "1"),
+        "retained_expected_loss_cents": v.quantize(expected_loss - expected_covered, "1"),
+        "net_expected_benefit_cents": v.quantize(net, "1"),
+    }
 
 
 @C(
     "audit_fee_cents:i validity_months:i prep_days:i"
     " staff_cost_cents_per_day:i orders_per_year:i months_until_expiry:i"
 )
-def certificate_renewal_plan(values: Values) -> dict[str, object]:
+def certificate_renewal_plan(values: Values) -> CalcResult:
     """Annualised certificate cost including preparation staff time.
 
     The audit fee alone understates renewal: preparation days at
@@ -147,21 +142,20 @@ def certificate_renewal_plan(values: Values) -> dict[str, object]:
         certificate_renewal_verdict = "plan_renewal"
     else:
         certificate_renewal_verdict = "certificate_current"
-    return verdict_payload(
-        certificate_renewal_verdict,
-        cycle_cost_cents=cycle_cost,
-        annualised_cost_cents=v.quantize(annualised, "1"),
-        monthly_accrual_cents=v.quantize(Decimal(cycle_cost) / validity, "1"),
-        cost_cents_per_order=v.quantize(annualised / orders, "1"),
-        months_until_expiry=months_left,
-    )
+    return certificate_renewal_verdict, {
+        "cycle_cost_cents": cycle_cost,
+        "annualised_cost_cents": v.quantize(annualised, "1"),
+        "monthly_accrual_cents": v.quantize(Decimal(cycle_cost) / validity, "1"),
+        "cost_cents_per_order": v.quantize(annualised / orders, "1"),
+        "months_until_expiry": months_left,
+    }
 
 
 @C(
     "cbm current_rate_cents_per_cbm:i locked_rate_cents_per_cbm:i"
     " lock_fee_cents:i expected_increase_bp:bp probability_bp:bp"
 )
-def freight_rate_lock(values: Values) -> dict[str, object]:
+def freight_rate_lock(values: Values) -> CalcResult:
     """Locked freight rate against the probability-weighted spot rate.
 
     The expected spot rate rises by the stated increase times its
@@ -186,14 +180,13 @@ def freight_rate_lock(values: Values) -> dict[str, object]:
         freight_rate_verdict = "stay_spot"
     else:
         freight_rate_verdict = "break_even"
-    return verdict_payload(
-        freight_rate_verdict,
-        expected_spot_rate_cents_per_cbm=v.quantize(expected_rate),
-        expected_spot_cost_cents=v.quantize(expected_cost, "1"),
-        lock_cost_cents=v.quantize(lock_cost, "1"),
-        saving_cents=v.quantize(saving, "1"),
-        breakeven_cbm=v.quantize(breakeven) if breakeven is not None else None,
-    )
+    return freight_rate_verdict, {
+        "expected_spot_rate_cents_per_cbm": v.quantize(expected_rate),
+        "expected_spot_cost_cents": v.quantize(expected_cost, "1"),
+        "lock_cost_cents": v.quantize(lock_cost, "1"),
+        "saving_cents": v.quantize(saving, "1"),
+        "breakeven_cbm": v.quantize(breakeven) if breakeven is not None else None,
+    }
 
 
 TRADE_RISK_CALCS: tuple[Calc, ...] = C.calcs
