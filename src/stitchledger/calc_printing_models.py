@@ -14,15 +14,14 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, Values, ceil, grouped, pct
+from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, pct
 from stitchledger.errors import out_of_range
-from stitchledger.render import verdict_payload
 
 C = grouped("production")
 
 
 @C("garments:i colours:i ink_grams_per_garment_colour waste_bp:bp=1000 ink_cost_cents_per_kg:i")
-def screen_print_ink_usage(values: Values) -> dict[str, object]:
+def screen_print_ink_usage(values: Values) -> CalcResult:
     """Screen-print ink by colour count, with make-ready waste stated.
 
     Ink is laid per colour pass, so a four-colour print is not a
@@ -40,21 +39,20 @@ def screen_print_ink_usage(values: Values) -> dict[str, object]:
     net_grams = Decimal(garments * colours) * grams
     total_grams = net_grams * (1 + waste)
     total_kg = total_grams / 1000
-    return verdict_payload(
-        "ink_costed",
-        net_ink_kg=v.quantize(net_grams / 1000, "0.001"),
-        total_ink_kg=v.quantize(total_kg, "0.001"),
-        ink_per_garment_grams=v.quantize(total_grams / garments),
-        ink_cost_cents=ceil(total_kg * cost_per_kg),
-        cost_per_garment_cents=v.quantize(total_kg * cost_per_kg / garments),
-    )
+    return "ink_costed", {
+        "net_ink_kg": v.quantize(net_grams / 1000, "0.001"),
+        "total_ink_kg": v.quantize(total_kg, "0.001"),
+        "ink_per_garment_grams": v.quantize(total_grams / garments),
+        "ink_cost_cents": ceil(total_kg * cost_per_kg),
+        "cost_per_garment_cents": v.quantize(total_kg * cost_per_kg / garments),
+    }
 
 
 @C(
     "pieces:i placements_per_piece:i seconds_per_placement operators:i "
     "shift_minutes:i=480 efficiency_bp:bp=8000"
 )
-def print_placement_capacity(values: Values) -> dict[str, object]:
+def print_placement_capacity(values: Values) -> CalcResult:
     """Placement capacity: operator-minutes against shift capacity.
 
     Each placement is handled, aligned and pulled; seconds per
@@ -74,19 +72,18 @@ def print_placement_capacity(values: Values) -> dict[str, object]:
     needed_minutes = Decimal(placements) * seconds / 60
     capacity_minutes = Decimal(operators * shift) * efficiency
     per_operator = Decimal(shift) * efficiency
-    return verdict_payload(
-        "capacity_sufficient" if needed_minutes <= capacity_minutes else "capacity_shortfall",
-        total_placements=placements,
-        operator_minutes_needed=v.quantize(needed_minutes, "0.1"),
-        capacity_minutes=v.quantize(capacity_minutes, "0.1"),
-        operators_needed=ceil(needed_minutes / per_operator),
-        shifts_needed=v.quantize(needed_minutes / capacity_minutes),
-        utilisation_pct=pct(needed_minutes, capacity_minutes),
-    )
+    return "capacity_sufficient" if needed_minutes <= capacity_minutes else "capacity_shortfall", {
+        "total_placements": placements,
+        "operator_minutes_needed": v.quantize(needed_minutes, "0.1"),
+        "capacity_minutes": v.quantize(capacity_minutes, "0.1"),
+        "operators_needed": ceil(needed_minutes / per_operator),
+        "shifts_needed": v.quantize(needed_minutes / capacity_minutes),
+        "utilisation_pct": pct(needed_minutes, capacity_minutes),
+    }
 
 
 @C("belt_length_m belt_speed_m_per_min pieces_per_metre cure_seconds_required")
-def curing_tunnel_throughput(values: Values) -> dict[str, object]:
+def curing_tunnel_throughput(values: Values) -> CalcResult:
     """Curing dwell the belt delivers against the dwell ink requires.
 
     Throughput is pieces per metre times belt speed; dwell is belt
@@ -100,22 +97,21 @@ def curing_tunnel_throughput(values: Values) -> dict[str, object]:
     required = values.positive("cure_seconds_required")
     dwell_seconds = length / speed * 60
     max_speed = length * 60 / required
-    return verdict_payload(
-        "cure_sufficient" if dwell_seconds >= required else "under_cured",
-        dwell_seconds=v.quantize(dwell_seconds, "0.1"),
-        cure_seconds_required=v.quantize(required, "0.1"),
-        dwell_margin_seconds=v.quantize(dwell_seconds - required, "0.1"),
-        throughput_pieces_per_hour=v.quantize(pieces_per_metre * speed * 60, "0.1"),
-        max_belt_speed_m_per_min=v.quantize(max_speed),
-        max_throughput_pieces_per_hour=v.quantize(pieces_per_metre * max_speed * 60, "0.1"),
-    )
+    return "cure_sufficient" if dwell_seconds >= required else "under_cured", {
+        "dwell_seconds": v.quantize(dwell_seconds, "0.1"),
+        "cure_seconds_required": v.quantize(required, "0.1"),
+        "dwell_margin_seconds": v.quantize(dwell_seconds - required, "0.1"),
+        "throughput_pieces_per_hour": v.quantize(pieces_per_metre * speed * 60, "0.1"),
+        "max_belt_speed_m_per_min": v.quantize(max_speed),
+        "max_throughput_pieces_per_hour": v.quantize(pieces_per_metre * max_speed * 60, "0.1"),
+    }
 
 
 @C(
     "stitches_per_piece:i pieces:i thread_metres_per_1000_stitches "
     "waste_bp:bp=800 cone_metres:i=5000"
 )
-def embroidery_thread_usage(values: Values) -> dict[str, object]:
+def embroidery_thread_usage(values: Values) -> CalcResult:
     """Embroidery thread metres and cones from stitch count.
 
     Thread consumption follows stitches, not garment size: a dense
@@ -132,18 +128,17 @@ def embroidery_thread_usage(values: Values) -> dict[str, object]:
         raise out_of_range("waste_bp must not be negative", field="waste_bp")
     net = Decimal(stitches * pieces) / 1000 * metres_per_1000
     total = net * (1 + waste)
-    return verdict_payload(
-        "thread_costed",
-        net_thread_metres=v.quantize(net, "0.1"),
-        total_thread_metres=v.quantize(total, "0.1"),
-        thread_per_piece_metres=v.quantize(total / pieces),
-        cones_needed=ceil(total / cone),
-        total_stitches=stitches * pieces,
-    )
+    return "thread_costed", {
+        "net_thread_metres": v.quantize(net, "0.1"),
+        "total_thread_metres": v.quantize(total, "0.1"),
+        "thread_per_piece_metres": v.quantize(total / pieces),
+        "cones_needed": ceil(total / cone),
+        "total_stitches": stitches * pieces,
+    }
 
 
 @C("pieces:i press_seconds load_unload_seconds presses:i shift_minutes:i=480 efficiency_bp:bp=8500")
-def heat_transfer_press_plan(values: Values) -> dict[str, object]:
+def heat_transfer_press_plan(values: Values) -> CalcResult:
     """Heat-transfer press capacity from full cycle time.
 
     The press cycle is dwell plus load and unload; quoting dwell
@@ -162,19 +157,18 @@ def heat_transfer_press_plan(values: Values) -> dict[str, object]:
     cycle = press_seconds + handling
     capacity_each = Decimal(shift * 60) * efficiency / cycle
     capacity = capacity_each * presses
-    return verdict_payload(
-        "capacity_sufficient" if Decimal(pieces) <= capacity else "capacity_shortfall",
-        cycle_seconds=v.quantize(cycle, "0.1"),
-        handling_share_pct=pct(handling, cycle),
-        capacity_per_press_shift=v.quantize(capacity_each, "0.1"),
-        total_capacity_shift=v.quantize(capacity, "0.1"),
-        presses_needed=ceil(Decimal(pieces) / capacity_each),
-        utilisation_pct=pct(Decimal(pieces), capacity),
-    )
+    return "capacity_sufficient" if Decimal(pieces) <= capacity else "capacity_shortfall", {
+        "cycle_seconds": v.quantize(cycle, "0.1"),
+        "handling_share_pct": pct(handling, cycle),
+        "capacity_per_press_shift": v.quantize(capacity_each, "0.1"),
+        "total_capacity_shift": v.quantize(capacity, "0.1"),
+        "presses_needed": ceil(Decimal(pieces) / capacity_each),
+        "utilisation_pct": pct(Decimal(pieces), capacity),
+    }
 
 
 @C("pieces:i applique_area_cm2 fabric_width_cm waste_bp:bp=1200 fabric_cost_cents_per_m:i")
-def applique_fabric_usage(values: Values) -> dict[str, object]:
+def applique_fabric_usage(values: Values) -> CalcResult:
     """Applique fabric metres from piece area across fabric width.
 
     Cut applique shapes nest imperfectly; stated waste covers the
@@ -190,20 +184,19 @@ def applique_fabric_usage(values: Values) -> dict[str, object]:
         raise out_of_range("waste_bp must not be negative", field="waste_bp")
     total_area_m2 = Decimal(pieces) * area_cm2 / 10000 * (1 + waste)
     metres = total_area_m2 / (width_cm / 100)
-    return verdict_payload(
-        "applique_costed",
-        total_area_m2=v.quantize(total_area_m2),
-        fabric_metres=v.quantize(metres),
-        metres_per_piece=v.quantize(metres / pieces, "0.0001"),
-        fabric_cost_cents=ceil(metres * cost_per_m),
-    )
+    return "applique_costed", {
+        "total_area_m2": v.quantize(total_area_m2),
+        "fabric_metres": v.quantize(metres),
+        "metres_per_piece": v.quantize(metres / pieces, "0.0001"),
+        "fabric_cost_cents": ceil(metres * cost_per_m),
+    }
 
 
 @C(
     "garments:i print_area_m2_per_garment paste_grams_per_m2 "
     "activator_bp:bp=600 paste_cost_cents_per_kg:i"
 )
-def discharge_print_chemical(values: Values) -> dict[str, object]:
+def discharge_print_chemical(values: Values) -> CalcResult:
     """Discharge paste and activator from printed area per garment.
 
     Discharge paste is mixed with activator shortly before printing
@@ -220,14 +213,13 @@ def discharge_print_chemical(values: Values) -> dict[str, object]:
         raise out_of_range("activator_bp must be inside 1..9999", field="activator_bp")
     paste_grams = Decimal(garments) * area * grams_per_m2
     paste_kg = paste_grams / 1000
-    return verdict_payload(
-        "discharge_costed",
-        total_print_area_m2=v.quantize(Decimal(garments) * area),
-        paste_kg=v.quantize(paste_kg, "0.001"),
-        activator_grams=v.quantize(paste_grams * activator, "0.1"),
-        paste_per_garment_grams=v.quantize(paste_grams / garments),
-        paste_cost_cents=ceil(paste_kg * cost_per_kg),
-    )
+    return "discharge_costed", {
+        "total_print_area_m2": v.quantize(Decimal(garments) * area),
+        "paste_kg": v.quantize(paste_kg, "0.001"),
+        "activator_grams": v.quantize(paste_grams * activator, "0.1"),
+        "paste_per_garment_grams": v.quantize(paste_grams / garments),
+        "paste_cost_cents": ceil(paste_kg * cost_per_kg),
+    }
 
 
 PRINTING_MODEL_CALCS: tuple[Calc, ...] = C.calcs
