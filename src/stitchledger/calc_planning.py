@@ -8,6 +8,7 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.calc_capacity_models import CAPACITY_MODEL_CALCS
 from stitchledger.calc_continuity import CONTINUITY_CALCS
+from stitchledger.calc_cut_order_models import CUT_ORDER_MODEL_CALCS
 from stitchledger.calc_dispatch import DISPATCH_CALCS
 from stitchledger.calc_energy_models import ENERGY_MODEL_CALCS
 from stitchledger.calc_flow_models import FLOW_MODEL_CALCS
@@ -311,4 +312,5 @@ PLANNING_CALCS: tuple[Calc, ...] = (
     + UPKEEP_MODEL_CALCS
     + ENERGY_MODEL_CALCS
     + PACKAGING_MATERIAL_CALCS
+    + CUT_ORDER_MODEL_CALCS
 )
