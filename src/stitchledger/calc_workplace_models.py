@@ -6,9 +6,8 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, Values, ceil, grouped, pct
+from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, pct
 from stitchledger.errors import out_of_range
-from stitchledger.render import verdict_payload
 
 C = grouped("quality")
 
@@ -22,7 +21,7 @@ def _count(values: Values, name: str) -> int:
 
 
 @C("monthly_wage_cents:i living_wage_cents:i workers:i")
-def living_wage_gap(values: Values) -> dict[str, object]:
+def living_wage_gap(values: Values) -> CalcResult:
     """Gap between paid wage and a living-wage benchmark.
 
     The per-worker gap prices the monthly payroll cost of closing
@@ -34,18 +33,17 @@ def living_wage_gap(values: Values) -> dict[str, object]:
     benchmark = values.positive_int("living_wage_cents")
     workers = values.positive_int("workers")
     gap = benchmark - wage
-    return verdict_payload(
-        "living_wage_met" if gap <= 0 else "below_living_wage",
-        gap_per_worker_cents=max(gap, 0),
-        headroom_per_worker_cents=max(-gap, 0),
-        wage_vs_benchmark_pct=pct(Decimal(wage), Decimal(benchmark)),
-        monthly_cost_to_close_cents=max(gap, 0) * workers,
-        annual_cost_to_close_cents=max(gap, 0) * workers * 12,
-    )
+    return "living_wage_met" if gap <= 0 else "below_living_wage", {
+        "gap_per_worker_cents": max(gap, 0),
+        "headroom_per_worker_cents": max(-gap, 0),
+        "wage_vs_benchmark_pct": pct(Decimal(wage), Decimal(benchmark)),
+        "monthly_cost_to_close_cents": max(gap, 0) * workers,
+        "annual_cost_to_close_cents": max(gap, 0) * workers * 12,
+    }
 
 
 @C("overtime_hours workers:i cap_hours_per_worker=12 period_weeks:i=4")
-def overtime_cap_compliance(values: Values) -> dict[str, object]:
+def overtime_cap_compliance(values: Values) -> CalcResult:
     """Average overtime per worker against a stated cap.
 
     Total overtime hides concentration: the average against cap is
@@ -61,19 +59,18 @@ def overtime_cap_compliance(values: Values) -> dict[str, object]:
     per_worker = overtime / workers
     allowed = cap * workers
     excess = max(overtime - allowed, Decimal(0))
-    return verdict_payload(
-        "within_cap" if per_worker <= cap else "cap_exceeded",
-        overtime_per_worker=v.quantize(per_worker),
-        cap_hours_per_worker=v.quantize(cap),
-        utilisation_of_cap_pct=pct(overtime, allowed),
-        excess_hours=v.quantize(excess),
-        extra_workers_at_cap=ceil(excess / cap) if excess else 0,
-        overtime_per_worker_week=v.quantize(per_worker / weeks),
-    )
+    return "within_cap" if per_worker <= cap else "cap_exceeded", {
+        "overtime_per_worker": v.quantize(per_worker),
+        "cap_hours_per_worker": v.quantize(cap),
+        "utilisation_of_cap_pct": pct(overtime, allowed),
+        "excess_hours": v.quantize(excess),
+        "extra_workers_at_cap": ceil(excess / cap) if excess else 0,
+        "overtime_per_worker_week": v.quantize(per_worker / weeks),
+    }
 
 
 @C("workers:i workers_without_rest_day:i period_days:i=28")
-def rest_day_compliance(values: Values) -> dict[str, object]:
+def rest_day_compliance(values: Values) -> CalcResult:
     """Share of workers who missed a weekly rest day in the period.
 
     One rest day in seven is the common code floor. Any worker
@@ -86,18 +83,17 @@ def rest_day_compliance(values: Values) -> dict[str, object]:
     if without > workers:
         raise out_of_range("workers_without_rest_day cannot exceed workers")
     share = pct(Decimal(without), Decimal(workers))
-    return verdict_payload(
-        "rest_days_met" if without == 0 else "rest_day_breach",
-        workers_without_rest_day=without,
-        share_without_rest_pct=share,
-        compliant_workers=workers - without,
-        expected_rest_days_per_worker=v.quantize(Decimal(period) / 7),
-        pattern="systemic" if share >= 10 else "exception" if without else "none",
-    )
+    return "rest_days_met" if without == 0 else "rest_day_breach", {
+        "workers_without_rest_day": without,
+        "share_without_rest_pct": share,
+        "compliant_workers": workers - without,
+        "expected_rest_days_per_worker": v.quantize(Decimal(period) / 7),
+        "pattern": "systemic" if share >= 10 else "exception" if without else "none",
+    }
 
 
 @C("total_hours workers:i weeks:i cap_hours_per_week=60")
-def weekly_hours_average(values: Values) -> dict[str, object]:
+def weekly_hours_average(values: Values) -> CalcResult:
     """Average weekly hours per worker against a stated ceiling.
 
     Codes cap total weekly hours including overtime. The average is
@@ -110,18 +106,17 @@ def weekly_hours_average(values: Values) -> dict[str, object]:
     weeks = values.positive_int("weeks")
     cap = values.positive("cap_hours_per_week")
     average = total / (workers * weeks)
-    return verdict_payload(
-        "within_ceiling" if average <= cap else "ceiling_exceeded",
-        average_weekly_hours=v.quantize(average),
-        cap_hours_per_week=v.quantize(cap),
-        utilisation_of_ceiling_pct=pct(average, cap),
-        excess_hours_per_worker_week=v.quantize(max(average - cap, Decimal(0))),
-        total_worker_weeks=workers * weeks,
-    )
+    return "within_ceiling" if average <= cap else "ceiling_exceeded", {
+        "average_weekly_hours": v.quantize(average),
+        "cap_hours_per_week": v.quantize(cap),
+        "utilisation_of_ceiling_pct": pct(average, cap),
+        "excess_hours_per_worker_week": v.quantize(max(average - cap, Decimal(0))),
+        "total_worker_weeks": workers * weeks,
+    }
 
 
 @C("raised:i resolved:i resolved_within_target:i target_days:i=14 avg_resolution_days")
-def grievance_resolution_rate(values: Values) -> dict[str, object]:
+def grievance_resolution_rate(values: Values) -> CalcResult:
     """Grievance closure rate and timeliness against target.
 
     A grievance mechanism workers trust resolves most cases and
@@ -140,23 +135,24 @@ def grievance_resolution_rate(values: Values) -> dict[str, object]:
         raise out_of_range("avg_resolution_days must not be negative")
     closure = pct(Decimal(resolved), Decimal(raised))
     timely = pct(Decimal(within), Decimal(resolved)) if resolved else Decimal(0)
-    return verdict_payload(
+    return (
         "mechanism_healthy"
         if closure >= 90 and timely >= 80
         else "backlog_present"
         if closure < 70
-        else "slow_resolution",
-        open_grievances=raised - resolved,
-        closure_rate_pct=closure,
-        within_target_pct=timely,
-        late_resolutions=resolved - within,
-        avg_resolution_days=v.quantize(average_days),
-        target_days=target,
-    )
+        else "slow_resolution"
+    ), {
+        "open_grievances": raised - resolved,
+        "closure_rate_pct": closure,
+        "within_target_pct": timely,
+        "late_resolutions": resolved - within,
+        "avg_resolution_days": v.quantize(average_days),
+        "target_days": target,
+    }
 
 
 @C("workers:i trained_workers:i training_hours")
-def training_coverage_gap(values: Values) -> dict[str, object]:
+def training_coverage_gap(values: Values) -> CalcResult:
     """Mandatory training coverage and hours per trained worker.
 
     Coverage is the auditable figure; hours per trained worker
@@ -171,17 +167,16 @@ def training_coverage_gap(values: Values) -> dict[str, object]:
     if hours < 0:
         raise out_of_range("training_hours must not be negative")
     coverage = pct(Decimal(trained), Decimal(workers))
-    return verdict_payload(
-        "full_coverage" if trained == workers else "coverage_gap",
-        coverage_pct=coverage,
-        untrained_workers=workers - trained,
-        hours_per_trained_worker=v.quantize(hours / trained) if trained else None,
-        hours_per_worker=v.quantize(hours / workers),
-    )
+    return "full_coverage" if trained == workers else "coverage_gap", {
+        "coverage_pct": coverage,
+        "untrained_workers": workers - trained,
+        "hours_per_trained_worker": v.quantize(hours / trained) if trained else None,
+        "hours_per_worker": v.quantize(hours / workers),
+    }
 
 
 @C("workers:i issued_ppe:i replacement_due:i")
-def ppe_issue_compliance(values: Values) -> dict[str, object]:
+def ppe_issue_compliance(values: Values) -> CalcResult:
     """PPE issued against headcount, with replacements overdue.
 
     Issue without replacement decays: gloves and masks past their
@@ -194,18 +189,17 @@ def ppe_issue_compliance(values: Values) -> dict[str, object]:
     if issued > workers or replacement > issued:
         raise out_of_range("issued_ppe within workers and replacement_due within issued")
     effective = issued - replacement
-    return verdict_payload(
-        "ppe_compliant" if effective == workers else "ppe_gap",
-        issued_pct=pct(Decimal(issued), Decimal(workers)),
-        effective_coverage_pct=pct(Decimal(effective), Decimal(workers)),
-        never_issued=workers - issued,
-        replacement_due=replacement,
-        workers_unprotected=workers - effective,
-    )
+    return "ppe_compliant" if effective == workers else "ppe_gap", {
+        "issued_pct": pct(Decimal(issued), Decimal(workers)),
+        "effective_coverage_pct": pct(Decimal(effective), Decimal(workers)),
+        "never_issued": workers - issued,
+        "replacement_due": replacement,
+        "workers_unprotected": workers - effective,
+    }
 
 
 @C("payrolls:i on_time_payrolls:i workers:i avg_delay_days")
-def wage_payment_timeliness(values: Values) -> dict[str, object]:
+def wage_payment_timeliness(values: Values) -> CalcResult:
     """Payroll timeliness: on-time share and worker-days of delay.
 
     Late wages are a code finding and a retention risk. Worker-days
@@ -222,17 +216,16 @@ def wage_payment_timeliness(values: Values) -> dict[str, object]:
     if delay < 0:
         raise out_of_range("avg_delay_days must not be negative")
     late = payrolls - on_time
-    return verdict_payload(
-        "paid_on_time" if late == 0 else "late_payment",
-        on_time_pct=pct(Decimal(on_time), Decimal(payrolls)),
-        late_payrolls=late,
-        worker_days_of_delay=v.quantize(Decimal(late * workers) * delay),
-        avg_delay_days=v.quantize(delay),
-    )
+    return "paid_on_time" if late == 0 else "late_payment", {
+        "on_time_pct": pct(Decimal(on_time), Decimal(payrolls)),
+        "late_payrolls": late,
+        "worker_days_of_delay": v.quantize(Decimal(late * workers) * delay),
+        "avg_delay_days": v.quantize(delay),
+    }
 
 
 @C("maternity_leavers:i returned:i retained_6_months:i")
-def maternity_return_rate(values: Values) -> dict[str, object]:
+def maternity_return_rate(values: Values) -> CalcResult:
     """Return from maternity leave and six-month retention after it.
 
     Return rate alone can hide exits in the months after return.
@@ -247,14 +240,13 @@ def maternity_return_rate(values: Values) -> dict[str, object]:
         raise out_of_range("returned within leavers and retained within returned")
     return_rate = pct(Decimal(returned), Decimal(leavers))
     retention = pct(Decimal(retained), Decimal(returned)) if returned else Decimal(0)
-    return verdict_payload(
-        "return_healthy" if return_rate >= 80 and retention >= 80 else "return_gap",
-        return_rate_pct=return_rate,
-        retention_6_month_pct=retention,
-        still_employed_pct=pct(Decimal(retained), Decimal(leavers)),
-        not_returned=leavers - returned,
-        left_within_6_months=returned - retained,
-    )
+    return "return_healthy" if return_rate >= 80 and retention >= 80 else "return_gap", {
+        "return_rate_pct": return_rate,
+        "retention_6_month_pct": retention,
+        "still_employed_pct": pct(Decimal(retained), Decimal(leavers)),
+        "not_returned": leavers - returned,
+        "left_within_6_months": returned - retained,
+    }
 
 
 WORKPLACE_MODEL_CALCS: tuple[Calc, ...] = C.calcs
