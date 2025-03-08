@@ -13,6 +13,7 @@ from stitchledger.calc_finance_models import FINANCE_MODEL_CALCS
 from stitchledger.calc_outsourcing import OUTSOURCING_CALCS
 from stitchledger.calc_range_models import RANGE_MODEL_CALCS
 from stitchledger.calc_trade import TRADE_CALCS
+from stitchledger.calc_trade_finance_models import TRADE_FINANCE_MODEL_CALCS
 from stitchledger.calc_trade_risk import TRADE_RISK_CALCS
 from stitchledger.engine import Calc, Values, ceil, grouped, pct
 from stitchledger.errors import out_of_range, unusable
@@ -275,4 +276,5 @@ FINANCE_CALCS: tuple[Calc, ...] = (
     + FINANCE_MODEL_CALCS
     + RANGE_MODEL_CALCS
     + CHANNEL_MODEL_CALCS
+    + TRADE_FINANCE_MODEL_CALCS
 )
