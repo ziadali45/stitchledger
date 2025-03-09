@@ -65,6 +65,36 @@ TRADE_FINANCE_CASES = [
         {"tooling_cost": "2000.00", "garments": "5000", "margin_per_garment": "0.50"},
         {"tooling_cents_per_garment": "40.00", "garments_to_recover": 4000},
     ),
+    (
+        "outlet-clearance-recovery",
+        {"stock_value": "10000.00", "clearance_bp": "4000", "holding_cost": "1000.00"},
+        {"recovered_cents": 400000, "net_recovery_cents": 300000, "verdict": "clear_now"},
+    ),
+    (
+        "royalty-advance-recoupment",
+        {"advance": "5000.00", "royalty_bp": "500", "sales_value": "80000.00"},
+        {"royalty_earned_cents": 400000, "sales_to_recoup_cents": 10000000},
+    ),
+    (
+        "sample-cost-sharing",
+        {"sample_cost": "2000.00", "buyer_share_bp": "5000", "samples": "10"},
+        {"buyer_share_cents": 100000, "factory_cost_per_sample_cents": "10000.00"},
+    ),
+    (
+        "chargeback-appeal-value",
+        {"chargeback": "3000.00", "appeal_cost": "500.00", "success_bp": "5000"},
+        {"expected_recovery_cents": 150000, "expected_net_cents": 100000},
+    ),
+    (
+        "credit-note-ageing-cost",
+        {"credit_note": "10000.00", "age_days": "100", "capital_rate_bp": "730"},
+        {"ageing_cost_cents": 20000, "verdict": "note_stale"},
+    ),
+    (
+        "fx-hedge-coverage",
+        {"exposure": "100000.00", "hedged": "90000.00", "hedge_cost_bp": "50"},
+        {"coverage_pct": "90.00", "unhedged_cents": 1000000, "hedge_cost_cents": 45000},
+    ),
 ]
 
 TRADE_FINANCE_REFUSALS = [
