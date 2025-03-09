@@ -12,6 +12,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped
+from stitchledger.errors import out_of_range
 
 C = grouped("finance")
 
@@ -132,6 +133,126 @@ def tooling_amortisation(values: Values) -> CalcResult:
         "tooling_cents_per_garment": v.quantize(per_garment),
         "garments_to_recover": ceil(Decimal(tooling_cents) / margin_cents),
         "margin_after_tooling_cents": v.quantize(Decimal(margin_cents) - per_garment),
+    }
+
+
+@C("stock_value:m clearance_bp:bp holding_cost:m")
+def outlet_clearance_recovery(values: Values) -> CalcResult:
+    """Cash recovered clearing dead stock through an outlet channel.
+
+    Dead stock recovers a share of its value at clearance prices;
+    net of holding cost already spent, recovery states whether
+    clearing now beats another season in the warehouse.
+    """
+    stock_cents = values.positive_int("stock_value")
+    clearance_share = values.bp_frac("clearance_bp")
+    holding_cents = values.integer("holding_cost")
+    recovered = Decimal(stock_cents) * clearance_share
+    return "clear_now" if recovered > holding_cents else "recovery_thin", {
+        "recovered_cents": ceil(recovered),
+        "net_recovery_cents": ceil(recovered) - holding_cents,
+        "written_off_cents": stock_cents - ceil(recovered),
+    }
+
+
+@C("advance:m royalty_bp:bp sales_value:m")
+def royalty_advance_recoupment(values: Values) -> CalcResult:
+    """Royalty advance recouped from sales at the stated royalty rate.
+
+    A licence advance is earned back royalty by royalty; sales
+    needed to recoup against actual sales state whether the licence
+    is an asset or a sunk cost at season end.
+    """
+    advance_cents = values.positive_int("advance")
+    royalty_rate = values.bp_frac("royalty_bp")
+    sales_cents = values.integer("sales_value")
+    if royalty_rate <= 0:
+        raise out_of_range("royalty_bp must be positive", field="royalty_bp")
+    earned = Decimal(sales_cents) * royalty_rate
+    return "advance_recouped" if earned >= advance_cents else "advance_outstanding", {
+        "royalty_earned_cents": ceil(earned),
+        "sales_to_recoup_cents": ceil(Decimal(advance_cents) / royalty_rate),
+        "unrecouped_cents": max(advance_cents - ceil(earned), 0),
+    }
+
+
+@C("sample_cost:m buyer_share_bp:bp samples:i")
+def sample_cost_sharing(values: Values) -> CalcResult:
+    """Sample cost split between factory and buyer at stated share.
+
+    Buyers share sample costs on committed programmes and not on
+    speculative ones; the factory share per sample is the
+    development cost the order margin must absorb.
+    """
+    sample_cents = values.positive_int("sample_cost")
+    buyer_share = values.bp_frac("buyer_share_bp")
+    sample_count = values.positive_int("samples")
+    buyer_pays = Decimal(sample_cents) * buyer_share
+    return "buyer_shares" if buyer_share > 0 else "factory_funds_samples", {
+        "buyer_share_cents": ceil(buyer_pays),
+        "factory_share_cents": sample_cents - ceil(buyer_pays),
+        "factory_cost_per_sample_cents": v.quantize(
+            Decimal(sample_cents - ceil(buyer_pays)) / sample_count
+        ),
+    }
+
+
+@C("chargeback:m appeal_cost:m success_bp:bp")
+def chargeback_appeal_value(values: Values) -> CalcResult:
+    """Expected value of appealing a buyer chargeback.
+
+    Appealing costs staff time and evidence gathering; expected
+    recovery at the stated success rate against appeal cost states
+    whether the deduction is worth contesting or absorbing.
+    """
+    chargeback_cents = values.positive_int("chargeback")
+    appeal_cents = values.integer("appeal_cost")
+    success_share = values.bp_frac("success_bp")
+    expected = Decimal(chargeback_cents) * success_share
+    return "appeal_worthwhile" if expected > appeal_cents else "absorb_chargeback", {
+        "expected_recovery_cents": ceil(expected),
+        "expected_net_cents": ceil(expected) - appeal_cents,
+        "break_even_success_bp": v.quantize(Decimal(appeal_cents) * 10_000 / chargeback_cents, "1"),
+    }
+
+
+@C("credit_note:m age_days:i capital_rate_bp:bp")
+def credit_note_ageing_cost(values: Values) -> CalcResult:
+    """Capital cost of a credit note ageing before it is used.
+
+    A credit note is cash owed back to the buyer; ageing it ties
+    up the same capital as a late invoice, priced here per day so
+    settlement timing is a stated decision.
+    """
+    note_cents = values.positive_int("credit_note")
+    age_days = values.positive_int("age_days")
+    capital_rate = values.bp_frac("capital_rate_bp")
+    ageing_cost = Decimal(note_cents) * capital_rate * age_days / 365
+    return "note_stale" if age_days > 90 else "note_current", {
+        "ageing_cost_cents": ceil(ageing_cost),
+        "cost_per_day_cents": v.quantize(ageing_cost / age_days),
+        "note_value_cents": note_cents,
+    }
+
+
+@C("exposure:m hedged:m hedge_cost_bp:bp")
+def fx_hedge_coverage(values: Values) -> CalcResult:
+    """Currency exposure covered by hedging and the cost of cover.
+
+    Orders priced in foreign currency carry exchange risk until
+    payment; hedged share and hedge cost state how much margin is
+    insured and how much still moves with the rate.
+    """
+    exposure_cents = values.positive_int("exposure")
+    hedged_cents = values.integer("hedged")
+    hedge_cost_rate = values.bp_frac("hedge_cost_bp")
+    if hedged_cents > exposure_cents:
+        raise out_of_range("hedged cannot exceed the exposure", field="hedged")
+    coverage = Decimal(hedged_cents) / exposure_cents
+    return "fully_hedged" if coverage >= Decimal("0.9") else "exposure_open", {
+        "coverage_pct": v.quantize(coverage * 100),
+        "unhedged_cents": exposure_cents - hedged_cents,
+        "hedge_cost_cents": ceil(Decimal(hedged_cents) * hedge_cost_rate),
     }
 
 
