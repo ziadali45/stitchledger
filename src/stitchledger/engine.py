@@ -250,6 +250,21 @@ def list_calcs(group: str = "") -> dict[str, object]:
     return {"total": len(list_calcs_rows), "rows": list_calcs_rows}
 
 
+def calc_payload(result: CalcResult, name: str = "calculator") -> dict[str, object]:
+    """Wrap a calculator result in its verdict envelope, once.
+
+    Direct callers of a calculator function (fabric inspection
+    scoring through four_point) share this home with run_calc so a
+    (verdict, fields) pair renders identically on both paths.
+    """
+    if isinstance(result, tuple):
+        verdict, fields = result
+        if not verdict:
+            raise unusable("empty_verdict", f"{name} returned an empty verdict", calc=name)
+        return {**fields, "verdict": verdict}
+    return result
+
+
 def run_calc(name: str, raw: dict[str, object]) -> dict[str, object]:
     calc = registry().get(name)
     if calc is None:
@@ -268,10 +283,4 @@ def run_calc(name: str, raw: dict[str, object]) -> dict[str, object]:
             values[param.name] = _convert(param, param.default)
         elif param.required:
             raise unusable("blank_field", f"{param.name} is required for {name}", field=param.name)
-    result = calc.fn(values)
-    if isinstance(result, tuple):
-        verdict, fields = result
-        if not verdict:
-            raise unusable("empty_verdict", f"{name} returned an empty verdict", calc=name)
-        result = {**fields, "verdict": verdict}
-    return {"calc": name, "group": calc.group, **result}
+    return {"calc": name, "group": calc.group, **calc_payload(calc.fn(values), name)}
