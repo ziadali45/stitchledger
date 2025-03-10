@@ -16,6 +16,7 @@ from stitchledger.commands_common import (
     write_rows,
 )
 from stitchledger.domain_assurance import buyer_compliance, cash_forecast, certificate_expiry
+from stitchledger.domain_audit_boards import defect_escape_board, final_audit_readiness
 from stitchledger.domain_capa_analytics import (
     buyer_audit_profile,
     capa_ageing_board,
@@ -49,9 +50,7 @@ from stitchledger.domain_quality_analytics import (
     rework_economics_board,
 )
 from stitchledger.domain_quality_boards import (
-    defect_escape_board,
     defect_severity_mix,
-    final_audit_readiness,
     inspector_workload_board,
     rework_ageing_cost,
 )
