@@ -6,15 +6,14 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, Values, ceil, grouped, pct
+from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, pct
 from stitchledger.errors import out_of_range
-from stitchledger.render import verdict_payload
 
 C = grouped("production")
 
 
 @C("pieces_per_cycle cycle_seconds temp_c pressure_bar dwell_seconds")
-def fusing_press_plan(values: Values) -> dict[str, object]:
+def fusing_press_plan(values: Values) -> CalcResult:
     """Fusing press throughput with temperature/pressure/dwell window.
 
     Interlining fusing bonds inside a window: roughly 140-160 C,
@@ -35,12 +34,11 @@ def fusing_press_plan(values: Values) -> dict[str, object]:
         verdict = "dwell_outside_window"
     else:
         verdict = "fusing_window"
-    return verdict_payload(
-        verdict,
-        pieces_per_hour=v.quantize(Decimal(pieces * 3600) / cycle),
-        pieces_per_shift=v.quantize(Decimal(pieces * 3600 * 8) / cycle),
-        dwell_share_pct=pct(dwell, cycle) if dwell <= cycle else Decimal("100.00"),
-    )
+    return verdict, {
+        "pieces_per_hour": v.quantize(Decimal(pieces * 3600) / cycle),
+        "pieces_per_shift": v.quantize(Decimal(pieces * 3600 * 8) / cycle),
+        "dwell_share_pct": pct(dwell, cycle) if dwell <= cycle else Decimal("100.00"),
+    }
 
 
 @C("garments:i steam_g_per_garment ironers:i efficiency_bp:bp=8500")
@@ -167,7 +165,7 @@ def carton_seal_tape(values: Values) -> dict[str, object]:
 
 
 @C("carton_cbm moisture_factor_g_per_cbm=120 sachet_g=10 cartons:i")
-def desiccant_quantity_plan(values: Values) -> dict[str, object]:
+def desiccant_quantity_plan(values: Values) -> CalcResult:
     """Desiccant sachets per carton from cube and moisture factor.
 
     The moisture factor is grams of desiccant per cubic metre for
@@ -181,13 +179,12 @@ def desiccant_quantity_plan(values: Values) -> dict[str, object]:
     cartons = values.positive_int("cartons")
     grams_each = cbm * factor
     sachets_each = ceil(grams_each / sachet)
-    return verdict_payload(
-        "humid_route" if factor > 150 else "standard_route",
-        grams_per_carton=v.quantize(grams_each, "0.1"),
-        sachets_per_carton=sachets_each,
-        total_sachets=sachets_each * cartons,
-        total_desiccant_kg=v.quantize(Decimal(sachets_each * cartons) * sachet / 1000, "0.001"),
-    )
+    return "humid_route" if factor > 150 else "standard_route", {
+        "grams_per_carton": v.quantize(grams_each, "0.1"),
+        "sachets_per_carton": sachets_each,
+        "total_sachets": sachets_each * cartons,
+        "total_desiccant_kg": v.quantize(Decimal(sachets_each * cartons) * sachet / 1000, "0.001"),
+    }
 
 
 FINISHING_MODEL_CALCS: tuple[Calc, ...] = C.calcs

@@ -11,9 +11,8 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, Values, ceil, grouped, pct
+from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, pct
 from stitchledger.errors import unusable
-from stitchledger.render import verdict_payload
 
 C = grouped("planning")
 
@@ -92,7 +91,7 @@ def heijunka_mix(values: Values) -> dict[str, object]:
 
 
 @C("styles:i changeover_minutes available_minutes runs_per_style:i=1")
-def changeover_sequence(values: Values) -> dict[str, object]:
+def changeover_sequence(values: Values) -> CalcResult:
     """Shift minutes lost to style changeovers at a stated run count."""
     styles = values.positive_int("styles")
     runs = values.positive_int("runs_per_style")
@@ -101,13 +100,12 @@ def changeover_sequence(values: Values) -> dict[str, object]:
     switches = styles * runs - 1
     lost = Decimal(switches) * changeover
     sewing = available - lost
-    return verdict_payload(
-        "feasible" if sewing > 0 else "infeasible",
-        switches=switches,
-        changeover_minutes_total=v.quantize(lost, "0.01"),
-        sewing_minutes_left=v.quantize(sewing, "0.01"),
-        changeover_share_pct=pct(lost, available),
-    )
+    return "feasible" if sewing > 0 else "infeasible", {
+        "switches": switches,
+        "changeover_minutes_total": v.quantize(lost, "0.01"),
+        "sewing_minutes_left": v.quantize(sewing, "0.01"),
+        "changeover_share_pct": pct(lost, available),
+    }
 
 
 @C("job_a_minutes job_a_due_days job_b_minutes job_b_due_days daily_capacity_minutes")

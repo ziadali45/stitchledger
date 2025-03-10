@@ -15,9 +15,8 @@ from stitchledger.calc_range_models import RANGE_MODEL_CALCS
 from stitchledger.calc_trade import TRADE_CALCS
 from stitchledger.calc_trade_finance_models import TRADE_FINANCE_MODEL_CALCS
 from stitchledger.calc_trade_risk import TRADE_RISK_CALCS
-from stitchledger.engine import Calc, Values, ceil, grouped, pct
+from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, pct
 from stitchledger.errors import out_of_range, unusable
-from stitchledger.render import verdict_payload
 
 C = grouped("finance")
 
@@ -168,19 +167,18 @@ def currency_convert(values: Values) -> dict[str, object]:
 
 
 @C("standard_qty actual_qty standard_price_cents:i actual_price_cents:i")
-def cost_variance(values: Values) -> dict[str, object]:
+def cost_variance(values: Values) -> CalcResult:
     """Actual versus standard cost split into price and usage variance."""
     std_qty, act_qty = values.decimal("standard_qty"), values.decimal("actual_qty")
     std_price = Decimal(values.integer("standard_price_cents"))
     act_price = Decimal(values.integer("actual_price_cents"))
     price_var = (act_price - std_price) * act_qty
     usage_var = (act_qty - std_qty) * std_price
-    return verdict_payload(
-        "adverse" if price_var + usage_var > 0 else "favourable",
-        price_variance_cents=ceil(price_var),
-        usage_variance_cents=ceil(usage_var),
-        total_variance_cents=ceil(price_var + usage_var),
-    )
+    return "adverse" if price_var + usage_var > 0 else "favourable", {
+        "price_variance_cents": ceil(price_var),
+        "usage_variance_cents": ceil(usage_var),
+        "total_variance_cents": ceil(price_var + usage_var),
+    }
 
 
 @C("fabric_paid_days_before_shipment:i buyer_terms_days:i order_value_cents:i annual_rate_bp:bp")
