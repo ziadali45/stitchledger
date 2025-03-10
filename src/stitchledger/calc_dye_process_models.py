@@ -6,9 +6,8 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, Values, grouped, pct
+from stitchledger.engine import Calc, CalcResult, Values, grouped, pct
 from stitchledger.errors import out_of_range
-from stitchledger.render import verdict_payload
 
 C = grouped("production")
 
@@ -25,7 +24,7 @@ def _bath_litres(fabric_kg: Decimal, liquor_ratio: Decimal) -> Decimal:
 
 
 @C("fabric_kg liquor_ratio rinses:i hot_wash_ratio=6")
-def wash_off_water(values: Values) -> dict[str, object]:
+def wash_off_water(values: Values) -> CalcResult:
     """Wash-off and rinse water for a dyed batch, per kg of fabric.
 
     Reactive dyeing wash-off is where the water goes: one hot wash
@@ -42,17 +41,18 @@ def wash_off_water(values: Values) -> dict[str, object]:
     hot_litres = fabric * hot_ratio
     rinse_litres = fabric * ratio * rinses
     total = hot_litres + rinse_litres
-    return verdict_payload(
+    return (
         "efficient"
         if total / fabric <= 40
         else "standard"
         if total / fabric <= 60
-        else "water_heavy",
-        hot_wash_litres=v.quantize(hot_litres, "0.1"),
-        rinse_litres=v.quantize(rinse_litres, "0.1"),
-        total_litres=v.quantize(total, "0.1"),
-        litres_per_kg=v.quantize(total / fabric),
-    )
+        else "water_heavy"
+    ), {
+        "hot_wash_litres": v.quantize(hot_litres, "0.1"),
+        "rinse_litres": v.quantize(rinse_litres, "0.1"),
+        "total_litres": v.quantize(total, "0.1"),
+        "litres_per_kg": v.quantize(total / fabric),
+    }
 
 
 @C("bath_litres reuse_cycles:i salt_g_per_litre heating_kwh_per_litre=0.07")
@@ -140,7 +140,7 @@ def steam_for_dye_bath(values: Values) -> dict[str, object]:
 
 
 @C("machine_capacity_kg fabric_kg liquor_ratio")
-def dye_machine_load_plan(values: Values) -> dict[str, object]:
+def dye_machine_load_plan(values: Values) -> CalcResult:
     """Machine load percentage and bath volume for a fabric batch.
 
     Jet and overflow machines dye level between roughly 70% and 95%
@@ -153,13 +153,12 @@ def dye_machine_load_plan(values: Values) -> dict[str, object]:
     ratio = values.positive("liquor_ratio")
     load_pct = pct(fabric, capacity)
     verdict = "overloaded" if load_pct > 100 else "optimal" if load_pct >= 70 else "underloaded"
-    return verdict_payload(
-        verdict,
-        load_pct=load_pct,
-        bath_litres=v.quantize(_bath_litres(fabric, ratio), "0.1"),
-        headroom_kg=v.quantize(capacity - fabric, "0.1"),
-        batches_for_1000kg=v.quantize(Decimal(1000) / fabric),
-    )
+    return verdict, {
+        "load_pct": load_pct,
+        "bath_litres": v.quantize(_bath_litres(fabric, ratio), "0.1"),
+        "headroom_kg": v.quantize(capacity - fabric, "0.1"),
+        "batches_for_1000kg": v.quantize(Decimal(1000) / fabric),
+    }
 
 
 DYE_PROCESS_CALCS: tuple[Calc, ...] = C.calcs

@@ -23,28 +23,25 @@ from stitchledger.calc_schedule_risk import SCHEDULE_RISK_CALCS
 from stitchledger.calc_storage_models import STORAGE_MODEL_CALCS
 from stitchledger.calc_upkeep_models import UPKEEP_MODEL_CALCS
 from stitchledger.calc_utilities import UTILITY_CALCS
-from stitchledger.engine import Calc, Values, ceil, floor, grouped, pct
+from stitchledger.engine import Calc, CalcResult, Values, ceil, floor, grouped, pct
 from stitchledger.errors import out_of_range
-from stitchledger.render import verdict_payload
 
 C = grouped("planning")
 
 
 @C("booked_minutes available_minutes")
-def capacity_load(values: Values) -> dict[str, object]:
+def capacity_load(values: Values) -> CalcResult:
     """Booked standard minutes against available line minutes."""
     booked = values.decimal("booked_minutes")
     available = values.positive("available_minutes")
     capacity_load_value = pct(booked, available)
-    return verdict_payload(
+    return (
         "overloaded"
         if capacity_load_value > 100
         else "tight"
         if capacity_load_value > 90
-        else "available",
-        load_pct=capacity_load_value,
-        free_minutes=v.quantize(available - booked),
-    )
+        else "available"
+    ), {"load_pct": capacity_load_value, "free_minutes": v.quantize(available - booked)}
 
 
 @C("quantity:i smv_minutes operators:i shift_minutes efficiency_bp:bp")
@@ -226,28 +223,26 @@ def forecast(values: Values) -> dict[str, object]:
 
 
 @C("month_demand average_month_demand")
-def seasonality(values: Values) -> dict[str, object]:
+def seasonality(values: Values) -> CalcResult:
     """Seasonal demand index."""
     month = values.decimal("month_demand")
     seasonality_average = values.positive("average_month_demand")
     index = month / seasonality_average
-    return verdict_payload(
-        "peak" if index > Decimal("1.15") else "trough" if index < Decimal("0.85") else "normal",
-        seasonality_index=v.quantize(index, "0.0001"),
-    )
+    return "peak" if index > Decimal("1.15") else "trough" if index < Decimal(
+        "0.85"
+    ) else "normal", {"seasonality_index": v.quantize(index, "0.0001")}
 
 
 @C("remaining_work_days:i available_days:i")
-def slack(values: Values) -> dict[str, object]:
+def slack(values: Values) -> CalcResult:
     """Schedule slack between earliest finish and the ship deadline."""
     remaining = values.integer("remaining_work_days")
     available = values.integer("available_days")
     slack_days = available - remaining
-    return verdict_payload(
-        "late" if slack_days < 0 else "at_risk" if slack_days <= 2 else "on_track",
-        slack_days=slack_days,
-        buffer_pct=pct(Decimal(slack_days), Decimal(available)) if available else Decimal(0),
-    )
+    return "late" if slack_days < 0 else "at_risk" if slack_days <= 2 else "on_track", {
+        "slack_days": slack_days,
+        "buffer_pct": pct(Decimal(slack_days), Decimal(available)) if available else Decimal(0),
+    }
 
 
 @C(
