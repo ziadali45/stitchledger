@@ -12,9 +12,8 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, Values, ceil, grouped, pct, poisson_acceptance
+from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, pct, poisson_acceptance
 from stitchledger.errors import out_of_range, unusable
-from stitchledger.render import verdict_payload
 
 C = grouped("quality")
 
@@ -33,7 +32,7 @@ XBAR_R_CONSTANTS: dict[int, tuple[Decimal, Decimal, Decimal]] = {
 
 
 @C("mean sigma lambda_bp:bp limit_width=3")
-def ewma_control_limit(values: Values) -> dict[str, object]:
+def ewma_control_limit(values: Values) -> CalcResult:
     """Steady-state EWMA control limits at a stated smoothing constant.
 
     Small lambda weights history heavily and detects small sustained
@@ -56,17 +55,16 @@ def ewma_control_limit(values: Values) -> dict[str, object]:
         ewma_control_verdict = "responsive_chart"
     else:
         ewma_control_verdict = "balanced_chart"
-    return verdict_payload(
-        ewma_control_verdict,
-        sigma_ewma=v.quantize(sigma_ewma, "0.0001"),
-        half_width=v.quantize(half_width),
-        upper_control_limit=v.quantize(mean + half_width),
-        lower_control_limit=v.quantize(mean - half_width),
-    )
+    return ewma_control_verdict, {
+        "sigma_ewma": v.quantize(sigma_ewma, "0.0001"),
+        "half_width": v.quantize(half_width),
+        "upper_control_limit": v.quantize(mean + half_width),
+        "lower_control_limit": v.quantize(mean - half_width),
+    }
 
 
 @C("subgroup_size:i grand_mean mean_range")
-def xbar_r_limits(values: Values) -> dict[str, object]:
+def xbar_r_limits(values: Values) -> CalcResult:
     """X-bar and R chart limits from declared subgroup constants."""
     size = values.integer("subgroup_size")
     mean = values.decimal("grand_mean")
@@ -76,17 +74,16 @@ def xbar_r_limits(values: Values) -> dict[str, object]:
         raise unusable("unsupported_subgroup", "subgroup_size must be between 2 and 10")
     a2, d3, d4 = constants
     xbar_r_margin = a2 * mean_range
-    return verdict_payload(
-        "limits_stated",
-        subgroup_size=size,
-        a2=str(a2),
-        d3=str(d3),
-        d4=str(d4),
-        xbar_upper_limit=v.quantize(mean + xbar_r_margin),
-        xbar_lower_limit=v.quantize(mean - xbar_r_margin),
-        r_upper_limit=v.quantize(d4 * mean_range),
-        r_lower_limit=v.quantize(d3 * mean_range),
-    )
+    return "limits_stated", {
+        "subgroup_size": size,
+        "a2": str(a2),
+        "d3": str(d3),
+        "d4": str(d4),
+        "xbar_upper_limit": v.quantize(mean + xbar_r_margin),
+        "xbar_lower_limit": v.quantize(mean - xbar_r_margin),
+        "r_upper_limit": v.quantize(d4 * mean_range),
+        "r_lower_limit": v.quantize(d3 * mean_range),
+    }
 
 
 @C("lot_size:i sample_size:i defect_bp:bp accept_no:i")
@@ -128,7 +125,7 @@ def defect_escape_probability(values: Values) -> dict[str, object]:
     "open_pieces:i minutes_per_piece operators:i shift_minutes:i=480"
     " efficiency_bp:bp=8000 target_days:i"
 )
-def rework_capacity_plan(values: Values) -> dict[str, object]:
+def rework_capacity_plan(values: Values) -> CalcResult:
     """Operator-days and headcount to clear a rework queue by a target."""
     rework_capacity_pieces = values.integer("open_pieces")
     minutes = values.positive("minutes_per_piece")
@@ -143,21 +140,20 @@ def rework_capacity_plan(values: Values) -> dict[str, object]:
     capacity_per_day = Decimal(rework_capacity_operators) * effective / minutes
     days_to_clear = work_minutes / (Decimal(rework_capacity_operators) * effective)
     required = ceil(work_minutes / (Decimal(target_days) * effective))
-    return verdict_payload(
-        "capacity_short" if rework_capacity_operators < required else "capacity_ok",
-        work_minutes=v.quantize(work_minutes, "1"),
-        effective_minutes_per_operator_day=v.quantize(effective, "1"),
-        capacity_pieces_per_day=v.quantize(capacity_per_day),
-        days_to_clear=v.quantize(days_to_clear),
-        operators_required_for_target=required,
-    )
+    return "capacity_short" if rework_capacity_operators < required else "capacity_ok", {
+        "work_minutes": v.quantize(work_minutes, "1"),
+        "effective_minutes_per_operator_day": v.quantize(effective, "1"),
+        "capacity_pieces_per_day": v.quantize(capacity_per_day),
+        "days_to_clear": v.quantize(days_to_clear),
+        "operators_required_for_target": required,
+    }
 
 
 @C(
     "lots_per_day:i sample_size:i minutes_per_piece shift_minutes:i=480"
     " utilisation_bp:bp=8000 available_inspectors:i"
 )
-def inspection_staffing(values: Values) -> dict[str, object]:
+def inspection_staffing(values: Values) -> CalcResult:
     """Inspectors required for the daily lot and sample load."""
     lots = values.integer("lots_per_day")
     sample = values.positive_int("sample_size")
@@ -171,23 +167,22 @@ def inspection_staffing(values: Values) -> dict[str, object]:
     inspection_minutes = Decimal(inspection_staffing_pieces) * minutes
     effective = Decimal(shift) * utilisation
     required = ceil(inspection_minutes / effective) if inspection_minutes else 0
-    return verdict_payload(
-        "staffing_short" if available < required else "staffed",
-        pieces_per_day=inspection_staffing_pieces,
-        inspection_minutes_per_day=v.quantize(inspection_minutes, "1"),
-        effective_minutes_per_inspector=v.quantize(effective, "1"),
-        inspectors_required=required,
-        minutes_per_available_inspector=v.quantize(inspection_minutes / available, "1")
+    return "staffing_short" if available < required else "staffed", {
+        "pieces_per_day": inspection_staffing_pieces,
+        "inspection_minutes_per_day": v.quantize(inspection_minutes, "1"),
+        "effective_minutes_per_inspector": v.quantize(effective, "1"),
+        "inspectors_required": required,
+        "minutes_per_available_inspector": v.quantize(inspection_minutes / available, "1")
         if available
         else None,
-    )
+    }
 
 
 @C(
     "prevention_cents:i appraisal_cents:i internal_failure_cents:i"
     " external_failure_cents:i revenue_cents:i"
 )
-def quality_cost_ratio(values: Values) -> dict[str, object]:
+def quality_cost_ratio(values: Values) -> CalcResult:
     """Cost of quality split: conformance spend against failure cost."""
     prevention = values.integer("prevention_cents")
     appraisal = values.integer("appraisal_cents")
@@ -207,16 +202,15 @@ def quality_cost_ratio(values: Values) -> dict[str, object]:
         quality_cost_verdict = "prevention_light"
     else:
         quality_cost_verdict = "balanced_quality_spend"
-    return verdict_payload(
-        quality_cost_verdict,
-        conformance_cents=conformance,
-        failure_cents=failure,
-        total_quality_cost_cents=quality_cost_total,
-        failure_share_pct=failure_share,
-        prevention_share_pct=prevention_share,
-        appraisal_share_pct=pct(Decimal(appraisal), Decimal(quality_cost_total)),
-        total_pct_of_revenue=pct(Decimal(quality_cost_total), Decimal(revenue)),
-    )
+    return quality_cost_verdict, {
+        "conformance_cents": conformance,
+        "failure_cents": failure,
+        "total_quality_cost_cents": quality_cost_total,
+        "failure_share_pct": failure_share,
+        "prevention_share_pct": prevention_share,
+        "appraisal_share_pct": pct(Decimal(appraisal), Decimal(quality_cost_total)),
+        "total_pct_of_revenue": pct(Decimal(quality_cost_total), Decimal(revenue)),
+    }
 
 
 QUALITY_ANALYTICS_CALCS: tuple[Calc, ...] = C.calcs
