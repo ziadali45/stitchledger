@@ -46,6 +46,36 @@ CIRCULAR_CASES = [
         {"packaging_kg": "200", "fee_per_kg": "0.50", "garments": "5000"},
         {"total_fee_cents": 10000, "packaging_grams_per_garment": "40.00"},
     ),
+    (
+        "repair-service-margin",
+        {"repair_price": "15.00", "repair_cost": "9.00", "garments": "200"},
+        {"margin_cents_per_repair": 600, "margin_pct": "40.00", "total_margin_cents": 120000},
+    ),
+    (
+        "resale-takeback-value",
+        {"resale_price": "40.00", "takeback_credit": "10.00", "refurb_cost": "8.00"},
+        {"net_value_cents": 2200, "recovery_pct_of_resale": "55.00", "verdict": "takeback_pays"},
+    ),
+    (
+        "rental-utilisation",
+        {"rental_days": "180", "available_days": "300", "rental_fee": "5.00"},
+        {"utilisation_pct": "60.00", "revenue_cents": 90000, "verdict": "pool_working"},
+    ),
+    (
+        "chemical-hazard-index",
+        {"chemical_kg": "200", "hazard_score": "8", "inventory_kg": "1000"},
+        {"hazard_index": "1.6000", "chemical_share_pct": "20.00", "verdict": "hazard_dilute"},
+    ),
+    (
+        "scope3-freight-cost",
+        {"freight_kg": "10000", "distance_km": "5000", "emission_g_per_tonne_km": "20"},
+        {"tonne_km": "50000.00", "emissions_kg_co2e": "1000.00"},
+    ),
+    (
+        "textile-landfill-cost",
+        {"waste_kg": "1000", "landfill_fee_per_kg": "0.30", "diversion_bp": "6000"},
+        {"landfilled_kg": "400.00", "landfill_cost_cents": 12000, "fee_avoided_cents": 18000},
+    ),
 ]
 
 CIRCULAR_REFUSALS = [
