@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from stitchledger.command_types import Command
 from stitchledger.commands_common import query_rows
-from stitchledger.domain_dispatch import dispatch_board, dispatch_sequence, expedite_plan
+from stitchledger.domain_dispatch import dispatch_board, dispatch_sequence
+from stitchledger.domain_expedite import expedite_plan
 from stitchledger.domain_schedule import order_board, order_readiness, required_output
 
 PO = "purchase_orders"
