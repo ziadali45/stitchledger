@@ -16,6 +16,7 @@ from stitchledger.commands_common import (
 )
 from stitchledger.commands_common import domain_row as row
 from stitchledger.domain_attendance import attendance_impact, skill_matrix, training_plan
+from stitchledger.domain_capacity_profile import schedule_capacity_profile
 from stitchledger.domain_energy import energy_board, meter_history
 from stitchledger.domain_labels import (
     label_payload,
@@ -34,7 +35,6 @@ from stitchledger.domain_reliability import (
 from stitchledger.domain_schedule_risk import (
     amendment_queue_board,
     booking_cutoff_board,
-    schedule_capacity_profile,
     tna_slippage_board,
 )
 from stitchledger.domain_scheduling import (
