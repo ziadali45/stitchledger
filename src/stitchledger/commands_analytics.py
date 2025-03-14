@@ -55,12 +55,7 @@ from stitchledger.domain_quality_boards import (
     rework_ageing_cost,
 )
 from stitchledger.domain_rework import defect_profile, first_pass, rework_summary
-from stitchledger.domain_risk_boards import (
-    defect_cusum_board,
-    fabric_cover_horizon,
-    line_efficiency_trend,
-    order_risk_scoreboard,
-)
+from stitchledger.domain_risk_boards import fabric_cover_horizon, order_risk_scoreboard
 from stitchledger.domain_route import finishing_rework, finishing_route
 from stitchledger.domain_stock_boards import (
     bundle_ageing_board,
@@ -83,6 +78,7 @@ from stitchledger.domain_trade_boards import (
     lc_milestone_board,
     penalty_exposure_board,
 )
+from stitchledger.domain_trend_boards import defect_cusum_board, line_efficiency_trend
 from stitchledger.domain_trim import order_trim_position, trim_queue, trim_reorder
 from stitchledger.domain_wip import wip_board, wip_value
 from stitchledger.domain_workshop_boards import (
