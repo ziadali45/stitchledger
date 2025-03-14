@@ -41,7 +41,7 @@ from stitchledger.domain_continuity import (
     roll_end_plan,
 )
 from stitchledger.domain_cutting import bundle_tickets, cut_shortage, lay_check, start_cutting
-from stitchledger.domain_cutting_stock import cutting_stock_plan
+from stitchledger.domain_cutting_stock_board import cutting_stock_plan
 from stitchledger.domain_finishing import (
     carton_ratio_plan,
     finishing_progress,
