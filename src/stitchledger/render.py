@@ -15,6 +15,9 @@ from decimal import Decimal
 from stitchledger.config import Settings
 
 Payload = dict[str, object]
+# A domain board may answer (verdict, fields); the adapter wraps the
+# pair through verdict_payload so the envelope lives in one home.
+BoardResult = Payload | tuple[str, Payload]
 
 
 def dated_payload(as_of: date, **fields: object) -> Payload:
@@ -50,6 +53,14 @@ def verdict_payload(verdict: str, **fields: object) -> Payload:
     if not verdict:
         raise ValueError("verdict_payload needs a non-empty verdict")
     return {**fields, "verdict": verdict}
+
+
+def wrap_board_result(result: BoardResult) -> Payload:
+    """Wrap a (verdict, fields) board answer into its payload envelope."""
+    if isinstance(result, tuple):
+        verdict, fields = result
+        return verdict_payload(verdict, **fields)
+    return result
 
 
 def render_text(payload: Payload) -> str:
