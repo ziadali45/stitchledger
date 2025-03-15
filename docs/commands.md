@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 490
+Leaf commands: 491
 
 ## actor
 
@@ -333,6 +333,8 @@ Leaf commands: 490
   Close an open fabric test with its derived verdict, atomically. Permission: fabric; mutation.
 ## finance
 
+- `stitchledger finance buyer-collections --as-of VALUE`
+  Billed, paid and overdue invoice value grouped by buyer. Permission: finance.
 - `stitchledger finance buyer-risk-board --as-of VALUE`
   Composite buyer risk scores, worst first, components stated. Permission: finance.
 - `stitchledger finance cash-forecast --as-of VALUE --weeks VALUE`
