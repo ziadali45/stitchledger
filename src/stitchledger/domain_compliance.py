@@ -15,7 +15,7 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.errors import StitchError, bad_transition, refused
 from stitchledger.records import get_record
-from stitchledger.render import Payload, board_payload, verdict_payload
+from stitchledger.render import BoardResult, Payload, board_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int
 
@@ -39,7 +39,7 @@ CARE_SYMBOLS = frozenset(
 
 def chemical_check(
     session: Session, *, substance: str, result: object, unit: str = "mg/kg"
-) -> Payload:
+) -> BoardResult:
     """Judge one lab result against the active restriction on file."""
     substance = v.require_text(substance, "substance", max_len=100)
     chemical_check_value = v.decimal_range(result, "result", "0", "1000000")
@@ -49,32 +49,32 @@ def chemical_check(
         (substance, unit),
     )
     if chemical_row is None:
-        return verdict_payload(
-            "no_restriction",
-            substance=substance,
-            result=str(chemical_check_value),
-            unit=unit,
-            restriction=None,
-        )
+        return "no_restriction", {
+            "substance": substance,
+            "result": str(chemical_check_value),
+            "unit": unit,
+            "restriction": None,
+        }
     chemical_check_limit = row_decimal(chemical_row, "limit_value")
-    return verdict_payload(
-        "pass" if chemical_check_value <= chemical_check_limit else "fail",
-        substance=substance,
-        result=str(chemical_check_value),
-        unit=unit,
-        restriction=chemical_row["code"],
-        limit=str(chemical_check_limit),
-        applies_to=chemical_row["applies_to"],
-        margin=str(v.quantize(chemical_check_limit - chemical_check_value, "0.0001")),
-        utilisation_pct=str(v.quantize(chemical_check_value * 100 / chemical_check_limit, "0.01"))
+    return ("pass" if chemical_check_value <= chemical_check_limit else "fail"), {
+        "substance": substance,
+        "result": str(chemical_check_value),
+        "unit": unit,
+        "restriction": chemical_row["code"],
+        "limit": str(chemical_check_limit),
+        "applies_to": chemical_row["applies_to"],
+        "margin": str(v.quantize(chemical_check_limit - chemical_check_value, "0.0001")),
+        "utilisation_pct": str(
+            v.quantize(chemical_check_value * 100 / chemical_check_limit, "0.01")
+        )
         if chemical_check_limit
         else "0",
-    )
+    }
 
 
 def composition_label(
     session: Session, style_id: int, *, components: str, origin: str, care: str = ""
-) -> Payload:
+) -> BoardResult:
     """Validate a fibre-composition label for one style.
 
     Components arrive as ``cotton:60,polyester:40``. The label is
@@ -120,18 +120,17 @@ def composition_label(
     label = ", ".join(
         f"{composition_label_share}% {name}" for name, composition_label_share in fibres
     )
-    return verdict_payload(
-        "printable" if not problems else "fix_label",
-        style=style["code"],
-        label=label,
-        origin=origin,
-        care=care_symbols,
-        total_pct=str(composition_label_total),
-        problems=problems,
-    )
+    return ("printable" if not problems else "fix_label"), {
+        "style": style["code"],
+        "label": label,
+        "origin": origin,
+        "care": care_symbols,
+        "total_pct": str(composition_label_total),
+        "problems": problems,
+    }
 
 
-def capa_status(session: Session, finding_id: int, *, as_of: date) -> Payload:
+def capa_status(session: Session, finding_id: int, *, as_of: date) -> BoardResult:
     """CAPA actions for one finding: progress, overdue, closability."""
     finding = get_record(session, entity("audit-finding"), finding_id)
     capa_status_rows = session.fetchall(
@@ -146,17 +145,16 @@ def capa_status(session: Session, finding_id: int, *, as_of: date) -> Payload:
         and v.parse_date(row["due_date"], "due_date") < as_of
     ]
     verified = sum(1 for row in capa_status_rows if row["status"] == "verified")
-    return verdict_payload(
-        "closable" if capa_status_rows and verified == len(capa_status_rows) else "open",
-        finding=finding["code"],
-        finding_status=finding["status"],
-        severity=finding["severity"],
-        actions=len(capa_status_rows),
-        verified=verified,
-        overdue=overdue,
-        rows=capa_status_rows,
-        closable=bool(capa_status_rows) and verified == len(capa_status_rows),
-    )
+    return ("closable" if capa_status_rows and verified == len(capa_status_rows) else "open"), {
+        "finding": finding["code"],
+        "finding_status": finding["status"],
+        "severity": finding["severity"],
+        "actions": len(capa_status_rows),
+        "verified": verified,
+        "overdue": overdue,
+        "rows": capa_status_rows,
+        "closable": bool(capa_status_rows) and verified == len(capa_status_rows),
+    }
 
 
 def capa_overdue(session: Session, *, as_of: date) -> Payload:

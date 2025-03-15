@@ -15,7 +15,7 @@ from stitchledger import validate as v
 from stitchledger.domain_grading import allocate_ratio
 from stitchledger.errors import refused
 from stitchledger.records import get_record
-from stitchledger.render import Payload, verdict_payload
+from stitchledger.render import BoardResult, Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int
 
@@ -123,7 +123,7 @@ def skill_matrix(session: Session, line_id: int) -> Payload:
     }
 
 
-def skill_gaps(session: Session, line_id: int, *, style_id: object) -> Payload:
+def skill_gaps(session: Session, line_id: int, *, style_id: object) -> BoardResult:
     """Can the line staff the style's graded operations?
 
     Operations are staffed hardest-first: an A operation needs an A
@@ -170,17 +170,16 @@ def skill_gaps(session: Session, line_id: int, *, style_id: object) -> Payload:
                 }
             )
     assignments.sort(key=lambda row: int(str(row["seq"])))
-    return verdict_payload(
-        "staffed" if not gaps else "gap",
-        line=line["code"],
-        style=style["code"],
-        operations=len(operations),
-        active_operators=len(skill_gaps_operators),
-        staffed=len(assignments),
-        assignments=assignments,
-        gaps=gaps,
-        spare_operators=[op["operator_code"] for op in pool],
-    )
+    return ("staffed" if not gaps else "gap"), {
+        "line": line["code"],
+        "style": style["code"],
+        "operations": len(operations),
+        "active_operators": len(skill_gaps_operators),
+        "staffed": len(assignments),
+        "assignments": assignments,
+        "gaps": gaps,
+        "spare_operators": [op["operator_code"] for op in pool],
+    }
 
 
 def overtime_plan(
@@ -226,7 +225,7 @@ def line_rebalance_plan(
     line_id: object,
     target_hourly_output: int,
     efficiency_bp: int = 8000,
-) -> Payload:
+) -> BoardResult:
     """Operators per operation to hit a target hourly output.
 
     Line balance allocates the crew the line has; this plan starts
@@ -283,20 +282,19 @@ def line_rebalance_plan(
     )
     current_output = Decimal(60) / current_pitch * efficiency if current_pitch else Decimal(0)
     shortfall = max(total_required - declared, 0)
-    return verdict_payload(
-        "rebalance_needed" if shortfall else "staffed_for_target",
-        style=style["code"],
-        line=line["code"],
-        target_hourly_output=target,
-        efficiency_bp=efficiency_bp,
-        total_smv=str(total_smv),
-        required_pitch_minutes=str(v.quantize(required_pitch, "0.0001")),
-        current_hourly_output=str(v.quantize(current_output, "0.01")),
-        declared_operators=declared,
-        total_required_operators=total_required,
-        shortfall_operators=shortfall,
-        surplus_operators=max(declared - total_required, 0),
-        bottleneck_operation=bottleneck_operation,
-        bottleneck_cycle_minutes=str(v.quantize(bottleneck_cycle, "0.0001")),
-        rows=rows,
-    )
+    return ("rebalance_needed" if shortfall else "staffed_for_target"), {
+        "style": style["code"],
+        "line": line["code"],
+        "target_hourly_output": target,
+        "efficiency_bp": efficiency_bp,
+        "total_smv": str(total_smv),
+        "required_pitch_minutes": str(v.quantize(required_pitch, "0.0001")),
+        "current_hourly_output": str(v.quantize(current_output, "0.01")),
+        "declared_operators": declared,
+        "total_required_operators": total_required,
+        "shortfall_operators": shortfall,
+        "surplus_operators": max(declared - total_required, 0),
+        "bottleneck_operation": bottleneck_operation,
+        "bottleneck_cycle_minutes": str(v.quantize(bottleneck_cycle, "0.0001")),
+        "rows": rows,
+    }
