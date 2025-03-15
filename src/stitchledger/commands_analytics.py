@@ -17,6 +17,7 @@ from stitchledger.commands_common import (
 )
 from stitchledger.domain_assurance import buyer_compliance, cash_forecast, certificate_expiry
 from stitchledger.domain_audit_boards import defect_escape_board, final_audit_readiness
+from stitchledger.domain_buyer_collections import buyer_collections_board
 from stitchledger.domain_capa_analytics import (
     buyer_audit_profile,
     capa_ageing_board,
@@ -194,6 +195,12 @@ def analytics_commands() -> list[Command]:
         ),
         row(quality, "quality defect-cusum", defect_cusum_board, negative=("defect_drift",)),
         row(finance, "finance cash-gap", cash_gap_board, negative=("funding_gap",)),
+        row(
+            finance,
+            "finance buyer-collections",
+            buyer_collections_board,
+            negative=("collections_overdue",),
+        ),
         *query_rows(
             (
                 "fabric supplier-quality",
