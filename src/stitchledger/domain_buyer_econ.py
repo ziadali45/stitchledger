@@ -27,7 +27,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.records import get_record
-from stitchledger.render import Payload, board_payload, verdict_payload
+from stitchledger.render import BoardResult, Payload, board_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, require_row, row_int
 
@@ -141,7 +141,7 @@ def _bucket(days_overdue: int) -> str:
     return "over_90"
 
 
-def buyer_payment_profile(session: Session, buyer_id: int, *, as_of: date) -> Payload:
+def buyer_payment_profile(session: Session, buyer_id: int, *, as_of: date) -> BoardResult:
     """Invoice ageing, weighted days overdue and penalty recovery."""
     buyer = get_record(session, entity("buyer"), buyer_id)
     buyer_payment_invoices = session.fetchall(
@@ -205,30 +205,29 @@ def buyer_payment_profile(session: Session, buyer_id: int, *, as_of: date) -> Pa
         buyer_payment_verdict = "current"
     else:
         buyer_payment_verdict = "settled"
-    return verdict_payload(
-        buyer_payment_verdict,
-        buyer=buyer["code"],
-        as_of=as_of.isoformat(),
-        payment_terms_days=buyer["payment_terms_days"],
-        invoices=len(buyer_payment_invoices),
-        invoiced_cents=invoiced,
-        paid_cents=paid,
-        outstanding_cents=outstanding,
-        paid_ratio_pct=str(v.quantize(Decimal(paid * 100) / invoiced)) if invoiced else None,
-        ageing_cents=ageing,
-        weighted_days_overdue=str(v.quantize(weighted_days / outstanding, "0.1"))
+    return buyer_payment_verdict, {
+        "buyer": buyer["code"],
+        "as_of": as_of.isoformat(),
+        "payment_terms_days": buyer["payment_terms_days"],
+        "invoices": len(buyer_payment_invoices),
+        "invoiced_cents": invoiced,
+        "paid_cents": paid,
+        "outstanding_cents": outstanding,
+        "paid_ratio_pct": str(v.quantize(Decimal(paid * 100) / invoiced)) if invoiced else None,
+        "ageing_cents": ageing,
+        "weighted_days_overdue": str(v.quantize(weighted_days / outstanding, "0.1"))
         if outstanding
         else "0.0",
-        oldest_overdue_invoice=oldest_overdue,
-        debit_notes_issued_cents=issued_notes,
-        debit_notes_recovered_cents=recovered,
-        debit_notes_open_cents=row_int(notes, "open_cents"),
-        debit_recovery_pct=str(v.quantize(Decimal(recovered * 100) / issued_notes))
+        "oldest_overdue_invoice": oldest_overdue,
+        "debit_notes_issued_cents": issued_notes,
+        "debit_notes_recovered_cents": recovered,
+        "debit_notes_open_cents": row_int(notes, "open_cents"),
+        "debit_recovery_pct": str(v.quantize(Decimal(recovered * 100) / issued_notes))
         if issued_notes
         else None,
-        penalty_open_cents=row_int(notes, "penalty_open_cents"),
-        penalty_waived_cents=row_int(notes, "penalty_waived_cents"),
-    )
+        "penalty_open_cents": row_int(notes, "penalty_open_cents"),
+        "penalty_waived_cents": row_int(notes, "penalty_waived_cents"),
+    }
 
 
 def credit_headroom(
@@ -238,7 +237,7 @@ def credit_headroom(
     as_of: date,
     credit_limit_cents: int,
     proposed_order_cents: int = 0,
-) -> Payload:
+) -> BoardResult:
     """Exposure against a stated credit limit, with a proposed order."""
     credit_headroom_limit = v.positive_int(credit_limit_cents, "credit_limit_cents")
     proposed = v.nonnegative_int(proposed_order_cents, "proposed_order_cents")
@@ -272,18 +271,17 @@ def credit_headroom(
         credit_headroom_verdict = "tight"
     else:
         credit_headroom_verdict = "comfortable"
-    return verdict_payload(
-        credit_headroom_verdict,
-        buyer=buyer["code"],
-        as_of=as_of.isoformat(),
-        credit_limit_cents=credit_headroom_limit,
-        open_orders_cents=open_orders,
-        outstanding_invoices_cents=outstanding,
-        open_debit_notes_cents=debit_open,
-        exposure_cents=exposure,
-        exposure_usd=v.format_money(exposure),
-        utilisation_pct=str(v.quantize(utilisation)),
-        headroom_cents=headroom,
-        proposed_order_cents=proposed,
-        proposed_fits=proposed <= headroom,
-    )
+    return credit_headroom_verdict, {
+        "buyer": buyer["code"],
+        "as_of": as_of.isoformat(),
+        "credit_limit_cents": credit_headroom_limit,
+        "open_orders_cents": open_orders,
+        "outstanding_invoices_cents": outstanding,
+        "open_debit_notes_cents": debit_open,
+        "exposure_cents": exposure,
+        "exposure_usd": v.format_money(exposure),
+        "utilisation_pct": str(v.quantize(utilisation)),
+        "headroom_cents": headroom,
+        "proposed_order_cents": proposed,
+        "proposed_fits": proposed <= headroom,
+    }
