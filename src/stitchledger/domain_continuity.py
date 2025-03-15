@@ -18,7 +18,7 @@ from datetime import date
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.render import Payload, board_payload, verdict_payload
+from stitchledger.render import BoardResult, Payload, board_payload
 from stitchledger.store import Session, row_decimal
 
 EXACT_ROLL_LIMIT = 24
@@ -96,7 +96,7 @@ def _greedy_leftover(candidates: list[tuple[str, Decimal]], required: Decimal) -
 
 def roll_end_plan(
     session: Session, *, fabric_code: str, colour: str, shade_lot: str, required_m: str
-) -> Payload:
+) -> BoardResult:
     """Whole rolls from one shade lot covering a lay, least remnant left."""
     # decimal_range with a zero floor refuses zero itself (exit 2):
     # a lay of no metres is unusable input, not a shortfall answer.
@@ -121,25 +121,24 @@ def roll_end_plan(
     leftover = selected - required
     greedy = _greedy_leftover(candidates, required) if candidates else Decimal(0)
     covered = selected >= required
-    return verdict_payload(
-        "covered" if covered else "shortfall",
-        fabric_code=fabric_code,
-        colour=colour,
-        shade_lot=shade_lot,
-        required_m=str(required),
-        candidate_rolls=len(candidates),
-        free_m=str(sum((m for _, m in candidates), Decimal(0))),
-        method=method,
-        rolls=[{"roll": code, "free_m": str(metres)} for code, metres in chosen],
-        selected_m=str(selected),
-        leftover_m=str(leftover) if covered else "0",
-        shortfall_m=str(required - selected) if not covered else "0",
-        greedy_leftover_m=str(greedy) if covered else "0",
-        saving_vs_greedy_m=str(greedy - leftover) if covered else "0",
-    )
+    return ("covered" if covered else "shortfall"), {
+        "fabric_code": fabric_code,
+        "colour": colour,
+        "shade_lot": shade_lot,
+        "required_m": str(required),
+        "candidate_rolls": len(candidates),
+        "free_m": str(sum((m for _, m in candidates), Decimal(0))),
+        "method": method,
+        "rolls": [{"roll": code, "free_m": str(metres)} for code, metres in chosen],
+        "selected_m": str(selected),
+        "leftover_m": str(leftover) if covered else "0",
+        "shortfall_m": str(required - selected) if not covered else "0",
+        "greedy_leftover_m": str(greedy) if covered else "0",
+        "saving_vs_greedy_m": str(greedy - leftover) if covered else "0",
+    }
 
 
-def reservation_continuity_board(session: Session, *, min_dominant_bp: int = 9000) -> Payload:
+def reservation_continuity_board(session: Session, *, min_dominant_bp: int = 9000) -> BoardResult:
     """Held reservations per order: does one shade lot dominate?
 
     Panels cut from two lots of the same colour read as two garments
@@ -203,13 +202,12 @@ def reservation_continuity_board(session: Session, *, min_dominant_bp: int = 900
         reservation_continuity_verdict = "single_lot_dominant"
     else:
         reservation_continuity_verdict = "no_reservations"
-    return verdict_payload(
-        reservation_continuity_verdict,
-        min_dominant_bp=threshold,
-        orders=len(reservation_continuity_entries),
-        multi_lot_orders=multi_lot,
-        rows=reservation_continuity_entries,
-    )
+    return reservation_continuity_verdict, {
+        "min_dominant_bp": threshold,
+        "orders": len(reservation_continuity_entries),
+        "multi_lot_orders": multi_lot,
+        "rows": reservation_continuity_entries,
+    }
 
 
 def relaxation_board(session: Session, *, as_of: date, relaxation_days: int = 2) -> Payload:

@@ -21,7 +21,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.records import get_record
-from stitchledger.render import Payload, board_payload, verdict_payload
+from stitchledger.render import BoardResult, Payload, board_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
@@ -186,7 +186,7 @@ def repeat_finding_board(session: Session, *, as_of: date, window_days: int = 36
     )
 
 
-def buyer_audit_profile(session: Session, buyer_id: int, *, as_of: date) -> Payload:
+def buyer_audit_profile(session: Session, buyer_id: int, *, as_of: date) -> BoardResult:
     """One buyer's audit position: findings, CAPA closure, overdue load."""
     buyer = get_record(session, entity("buyer"), buyer_id)
     findings = session.fetchall(
@@ -240,19 +240,18 @@ def buyer_audit_profile(session: Session, buyer_id: int, *, as_of: date) -> Payl
         buyer_audit_verdict = "open_findings"
     else:
         buyer_audit_verdict = "clear"
-    return verdict_payload(
-        buyer_audit_verdict,
-        buyer=buyer["code"],
-        as_of=as_of.isoformat(),
-        findings=total_findings,
-        open_findings=open_findings,
-        closed_findings=closed_findings,
-        by_severity=by_severity,
-        capa_actions=len(actions),
-        verified_actions=verified,
-        open_actions=len(open_actions),
-        overdue_actions=len(overdue_actions),
-        closure_rate_pct=closure_rate,
-        exposure=str(v.quantize(exposure)),
-        audit_score=str(v.quantize(buyer_audit_score)),
-    )
+    return buyer_audit_verdict, {
+        "buyer": buyer["code"],
+        "as_of": as_of.isoformat(),
+        "findings": total_findings,
+        "open_findings": open_findings,
+        "closed_findings": closed_findings,
+        "by_severity": by_severity,
+        "capa_actions": len(actions),
+        "verified_actions": verified,
+        "open_actions": len(open_actions),
+        "overdue_actions": len(overdue_actions),
+        "closure_rate_pct": closure_rate,
+        "exposure": str(v.quantize(exposure)),
+        "audit_score": str(v.quantize(buyer_audit_score)),
+    }

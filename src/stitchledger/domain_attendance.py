@@ -15,14 +15,14 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.domain_incentives import validate_period
 from stitchledger.records import get_record
-from stitchledger.render import Payload, verdict_payload
+from stitchledger.render import BoardResult, Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, require_row, row_int
 
 TRAINING_GAIN_BP_PER_SESSION = 500
 
 
-def attendance_impact(session: Session, line_id: int, *, period: str) -> Payload:
+def attendance_impact(session: Session, line_id: int, *, period: str) -> BoardResult:
     """Absenteeism and estimated lost pieces for a line in one month.
 
     Lost pieces apply the demonstrated pieces-per-operator-hour to the
@@ -47,22 +47,23 @@ def attendance_impact(session: Session, line_id: int, *, period: str) -> Payload
     attendance_impact_rate = Decimal(produced) / present_hours if present_hours else Decimal(0)
     lost = int((attendance_impact_rate * missing_hours).quantize(Decimal("1")))
     absenteeism = v.percent_text(missing_hours, expected_hours) if expected_hours else "0.00"
-    return verdict_payload(
-        "high_absence" if expected_hours and missing_hours * 10 > expected_hours else "normal",
-        line_code=line["code"],
-        period=period,
-        roster_operators=roster,
-        entry_hours=entry_hours,
-        present_operator_hours=present_hours,
-        missing_operator_hours=missing_hours,
-        absenteeism_pct=absenteeism,
-        produced=produced,
-        pieces_per_operator_hour=v.quantize(attendance_impact_rate, "0.01"),
-        estimated_lost_pieces=lost,
-    )
+    return (
+        "high_absence" if expected_hours and missing_hours * 10 > expected_hours else "normal"
+    ), {
+        "line_code": line["code"],
+        "period": period,
+        "roster_operators": roster,
+        "entry_hours": entry_hours,
+        "present_operator_hours": present_hours,
+        "missing_operator_hours": missing_hours,
+        "absenteeism_pct": absenteeism,
+        "produced": produced,
+        "pieces_per_operator_hour": v.quantize(attendance_impact_rate, "0.01"),
+        "estimated_lost_pieces": lost,
+    }
 
 
-def skill_matrix(session: Session) -> Payload:
+def skill_matrix(session: Session) -> BoardResult:
     """Active operators by line and skill grade with single-cover risk."""
     skill_matrix_rows = session.fetchall(
         "SELECT l.code AS line_code, o.skill_grade, COUNT(*) AS operators,"
@@ -84,12 +85,13 @@ def skill_matrix(session: Session) -> Payload:
         matrix.append(skill_matrix_entry)
         if skill_matrix_entry["single_cover"]:
             single_cover.append({"line_code": row["line_code"], "skill_grade": row["skill_grade"]})
-    return verdict_payload(
-        "single_cover_risk" if single_cover else "covered", rows=matrix, single_cover=single_cover
-    )
+    return ("single_cover_risk" if single_cover else "covered"), {
+        "rows": matrix,
+        "single_cover": single_cover,
+    }
 
 
-def training_plan(session: Session, *, target_efficiency_bp: int) -> Payload:
+def training_plan(session: Session, *, target_efficiency_bp: int) -> BoardResult:
     """Operators below a target efficiency with sessions to close the gap."""
     target = v.bp_range(target_efficiency_bp, "target_efficiency_bp")
     training_rows = session.fetchall(
@@ -115,11 +117,10 @@ def training_plan(session: Session, *, target_efficiency_bp: int) -> Payload:
                 "sessions_needed": sessions,
             }
         )
-    return verdict_payload(
-        "training_needed" if plan else "at_target",
-        target_efficiency_bp=target,
-        gain_bp_per_session=TRAINING_GAIN_BP_PER_SESSION,
-        rows=plan,
-        operators_below_target=len(plan),
-        total_sessions=sum(row_int(row, "sessions_needed") for row in plan),
-    )
+    return ("training_needed" if plan else "at_target"), {
+        "target_efficiency_bp": target,
+        "gain_bp_per_session": TRAINING_GAIN_BP_PER_SESSION,
+        "rows": plan,
+        "operators_below_target": len(plan),
+        "total_sessions": sum(row_int(row, "sessions_needed") for row in plan),
+    }
