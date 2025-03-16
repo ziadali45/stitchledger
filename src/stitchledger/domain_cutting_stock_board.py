@@ -12,7 +12,7 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.domain_cutting_stock import plan_cutting_stock
 from stitchledger.errors import out_of_range
-from stitchledger.render import Payload, verdict_payload
+from stitchledger.render import BoardResult
 from stitchledger.store import Session, row_decimal
 
 
@@ -24,7 +24,7 @@ def cutting_stock_plan(
     lay_length_m: str,
     lays_required: int,
     end_loss_m: str = "0",
-) -> Payload:
+) -> BoardResult:
     """Plan lays from free rolls of one fabric and colour.
 
     Shade lots are named per roll in the plan rather than filtered
@@ -59,24 +59,23 @@ def cutting_stock_plan(
         verdict = "fragmented_remnants"
     else:
         verdict = "covered"
-    return verdict_payload(
-        verdict,
-        fabric_code=fabric_code,
-        colour=colour,
-        lay_length_m=str(lay_length),
-        end_loss_m=str(end_loss),
-        effective_lay_m=str(plan.effective_lay_m),
-        lays_required=lays_required,
-        lays_planned=plan.lays_planned,
-        shortfall_lays=plan.shortfall_lays,
-        candidate_rolls=len(candidates),
-        rolls_opened=len(plan.cuts),
-        shade_lots=shade_lots,
-        multi_lot=len(shade_lots) > 1,
-        method=plan.method,
-        used_m=str(plan.used_m),
-        stranded_m=str(plan.stranded_m),
-        reusable_m=str(plan.reusable_m),
-        free_m=str(sum((free for _code, _shade, free in candidates), Decimal(0))),
-        rolls=[cut.payload(plan.effective_lay_m) for cut in plan.cuts],
-    )
+    return verdict, {
+        "fabric_code": fabric_code,
+        "colour": colour,
+        "lay_length_m": str(lay_length),
+        "end_loss_m": str(end_loss),
+        "effective_lay_m": str(plan.effective_lay_m),
+        "lays_required": lays_required,
+        "lays_planned": plan.lays_planned,
+        "shortfall_lays": plan.shortfall_lays,
+        "candidate_rolls": len(candidates),
+        "rolls_opened": len(plan.cuts),
+        "shade_lots": shade_lots,
+        "multi_lot": len(shade_lots) > 1,
+        "method": plan.method,
+        "used_m": str(plan.used_m),
+        "stranded_m": str(plan.stranded_m),
+        "reusable_m": str(plan.reusable_m),
+        "free_m": str(sum((free for _code, _shade, free in candidates), Decimal(0))),
+        "rolls": [cut.payload(plan.effective_lay_m) for cut in plan.cuts],
+    }

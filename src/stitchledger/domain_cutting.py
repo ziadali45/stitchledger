@@ -14,12 +14,12 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.errors import bad_transition, refused
 from stitchledger.records import get_record
-from stitchledger.render import Payload, verdict_payload
+from stitchledger.render import BoardResult, Payload, wrap_board_result
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int
 
 
-def lay_check(session: Session, cut_plan_id: int) -> Payload:
+def lay_check(session: Session, cut_plan_id: int) -> BoardResult:
     """Fabric demand of one lay against fabric committed to its order."""
     plan = get_record(session, entity("cut-plan"), cut_plan_id)
     po_id = row_int(plan, "po_id")
@@ -40,31 +40,32 @@ def lay_check(session: Session, cut_plan_id: int) -> Payload:
     planned_qty = row_int(plan, "planned_qty")
     garments_per_ply = Decimal(planned_qty) / Decimal(plies) if plies else Decimal(0)
     efficiency_bp = row_int(plan, "efficiency_bp")
-    return verdict_payload(
-        "covered" if committed >= demand else "short",
-        cut_plan=plan["code"],
-        po_id=po_id,
-        marker_length_m=str(marker),
-        plies=plies,
-        fabric_demand_m=str(v.quantize(demand, "0.01")),
-        held_m=str(held),
-        issued_m=str(issued),
-        committed_m=str(committed),
-        shortfall_m=str(v.quantize(max(demand - committed, Decimal(0)), "0.01")),
-        planned_qty=planned_qty,
-        garments_per_ply=str(v.quantize(garments_per_ply, "0.01")),
-        metres_per_garment=str(v.quantize(demand / planned_qty, "0.0001")) if planned_qty else "0",
-        efficiency_bp=efficiency_bp,
-        efficiency_verdict="good"
+    return ("covered" if committed >= demand else "short"), {
+        "cut_plan": plan["code"],
+        "po_id": po_id,
+        "marker_length_m": str(marker),
+        "plies": plies,
+        "fabric_demand_m": str(v.quantize(demand, "0.01")),
+        "held_m": str(held),
+        "issued_m": str(issued),
+        "committed_m": str(committed),
+        "shortfall_m": str(v.quantize(max(demand - committed, Decimal(0)), "0.01")),
+        "planned_qty": planned_qty,
+        "garments_per_ply": str(v.quantize(garments_per_ply, "0.01")),
+        "metres_per_garment": str(v.quantize(demand / planned_qty, "0.0001"))
+        if planned_qty
+        else "0",
+        "efficiency_bp": efficiency_bp,
+        "efficiency_verdict": "good"
         if efficiency_bp >= 8000
         else "fair"
         if efficiency_bp >= 7000
         else "poor",
-    )
+    }
 
 
 def require_lay_covered(session: Session, cut_plan_id: int) -> Payload:
-    check = lay_check(session, cut_plan_id)
+    check = wrap_board_result(lay_check(session, cut_plan_id))
     if check["verdict"] != "covered":
         raise refused(
             "lay_fabric_short",
@@ -106,7 +107,7 @@ def bundle_tickets(session: Session, po_id: int) -> Payload:
     }
 
 
-def cut_shortage(session: Session, po_id: int) -> Payload:
+def cut_shortage(session: Session, po_id: int) -> BoardResult:
     """Matrix quantity versus planned, bundled and short pieces by size."""
     cut_shortage_order = get_record(session, entity("purchase-order"), po_id)
     matrix = session.fetchall(
@@ -148,14 +149,13 @@ def cut_shortage(session: Session, po_id: int) -> Payload:
         " WHERE po_id = ? AND status != 'cancelled'",
         (po_id,),
     )
-    return verdict_payload(
-        "complete" if total_short == 0 else "short",
-        po=cut_shortage_order["code"],
-        ordered=row_int(cut_shortage_order, "quantity"),
-        planned=planned,
-        total_gap=total_short,
-        rows=cut_shortage_rows,
-    )
+    return ("complete" if total_short == 0 else "short"), {
+        "po": cut_shortage_order["code"],
+        "ordered": row_int(cut_shortage_order, "quantity"),
+        "planned": planned,
+        "total_gap": total_short,
+        "rows": cut_shortage_rows,
+    }
 
 
 def start_cutting(session: Session, key: object, *, actor: str) -> Payload:
