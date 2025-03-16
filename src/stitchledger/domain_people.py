@@ -18,7 +18,7 @@ from stitchledger import validate as v
 from stitchledger.dates import require_order
 from stitchledger.errors import refused
 from stitchledger.records import get_record
-from stitchledger.render import Payload, verdict_payload
+from stitchledger.render import BoardResult, Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
@@ -32,7 +32,7 @@ def line_output(
     from_date: object,
     to_date: object,
     defect_limit_bp: int = 500,
-) -> Payload:
+) -> BoardResult:
     """Daily produced/defects for one line over a bounded date range."""
     line = get_record(session, entity("sewing-line"), line_id)
     start = v.parse_date(from_date, "from_date")
@@ -79,30 +79,31 @@ def line_output(
     defect_rate_bp = (
         int(Decimal(defects_total * 10000) / Decimal(produced_total)) if produced_total else 0
     )
-    return verdict_payload(
+    return (
         "no_entries"
         if not line_output_days
         else "defects_over_limit"
         if defect_rate_bp > limit_bp
-        else "within_limit",
-        sewing_line=line["code"],
-        from_date=start.isoformat(),
-        to_date=end.isoformat(),
-        days_worked=len(line_output_days),
-        produced=produced_total,
-        defects=defects_total,
-        defect_rate_pct=v.percent_text(defects_total, produced_total),
-        defect_limit_bp=limit_bp,
-        pieces_per_operator_day=str(v.quantize(Decimal(produced_total) / Decimal(operator_days)))
+        else "within_limit"
+    ), {
+        "sewing_line": line["code"],
+        "from_date": start.isoformat(),
+        "to_date": end.isoformat(),
+        "days_worked": len(line_output_days),
+        "produced": produced_total,
+        "defects": defects_total,
+        "defect_rate_pct": v.percent_text(defects_total, produced_total),
+        "defect_limit_bp": limit_bp,
+        "pieces_per_operator_day": str(v.quantize(Decimal(produced_total) / Decimal(operator_days)))
         if operator_days
         else "0.00",
-        best_day=best_day,
-        worst_day=worst_day,
-        days=line_output_days,
-    )
+        "best_day": best_day,
+        "worst_day": worst_day,
+        "days": line_output_days,
+    }
 
 
-def operator_roster(session: Session, line_id: int) -> Payload:
+def operator_roster(session: Session, line_id: int) -> BoardResult:
     """Declared headcount versus active roster by grade and absence."""
     line = get_record(session, entity("sewing-line"), line_id)
     operator_roster_rows = session.fetchall(
@@ -138,21 +139,20 @@ def operator_roster(session: Session, line_id: int) -> Payload:
         operator_roster_verdict = "high_absence"
     else:
         operator_roster_verdict = "staffed"
-    return verdict_payload(
-        operator_roster_verdict,
-        sewing_line=line["code"],
-        declared_operators=declared,
-        active_operators=active,
-        absent_operators=absent,
-        left_operators=left,
-        shortfall=max(declared - active, 0),
-        absenteeism_pct=v.percent_text(absent, rostered),
-        avg_active_efficiency_bp=int(efficiency_weighted / active) if active else 0,
-        by_grade=[{"grade": grade, **counts} for grade, counts in by_grade.items()],
-    )
+    return operator_roster_verdict, {
+        "sewing_line": line["code"],
+        "declared_operators": declared,
+        "active_operators": active,
+        "absent_operators": absent,
+        "left_operators": left,
+        "shortfall": max(declared - active, 0),
+        "absenteeism_pct": v.percent_text(absent, rostered),
+        "avg_active_efficiency_bp": int(efficiency_weighted / active) if active else 0,
+        "by_grade": [{"grade": grade, **counts} for grade, counts in by_grade.items()],
+    }
 
 
-def cover_plan(session: Session, line_id: int, *, absent: int) -> Payload:
+def cover_plan(session: Session, line_id: int, *, absent: int) -> BoardResult:
     """Overtime needed to hold output when operators are absent."""
     line = get_record(session, entity("sewing-line"), line_id)
     cover_plan_operators = row_int(line, "operators")
@@ -170,17 +170,16 @@ def cover_plan(session: Session, line_id: int, *, absent: int) -> Payload:
     available_minutes = remaining * shift
     lost_minutes = planned_minutes - available_minutes
     overtime_each = math.ceil(lost_minutes / remaining) if remaining else 0
-    return verdict_payload(
-        "line_down" if remaining == 0 else "coverable" if absent_count else "full_crew",
-        sewing_line=line["code"],
-        operators=cover_plan_operators,
-        absent=absent_count,
-        remaining=remaining,
-        shift_minutes=shift,
-        planned_operator_minutes=planned_minutes,
-        available_operator_minutes=available_minutes,
-        lost_operator_minutes=lost_minutes,
-        output_loss_pct=v.percent_text(absent_count, cover_plan_operators),
-        floaters_needed=absent_count,
-        overtime_minutes_each=overtime_each,
-    )
+    return ("line_down" if remaining == 0 else "coverable" if absent_count else "full_crew"), {
+        "sewing_line": line["code"],
+        "operators": cover_plan_operators,
+        "absent": absent_count,
+        "remaining": remaining,
+        "shift_minutes": shift,
+        "planned_operator_minutes": planned_minutes,
+        "available_operator_minutes": available_minutes,
+        "lost_operator_minutes": lost_minutes,
+        "output_loss_pct": v.percent_text(absent_count, cover_plan_operators),
+        "floaters_needed": absent_count,
+        "overtime_minutes_each": overtime_each,
+    }
