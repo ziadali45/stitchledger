@@ -14,7 +14,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 
 from stitchledger import validate as v
-from stitchledger.render import Payload, verdict_payload
+from stitchledger.render import BoardResult, Payload
 from stitchledger.store import Session, row_int
 
 
@@ -23,7 +23,7 @@ def _horizon(as_of: date, horizon_days: int) -> date:
     return as_of + timedelta(days=days)
 
 
-def lc_exposure_board(session: Session, *, as_of: date, horizon_days: int = 30) -> Payload:
+def lc_exposure_board(session: Session, *, as_of: date, horizon_days: int = 30) -> BoardResult:
     """LC scheduled, overdue and unscheduled value per open order.
 
     An order shipping inside the horizon whose milestone shares do
@@ -112,24 +112,25 @@ def lc_exposure_board(session: Session, *, as_of: date, horizon_days: int = 30) 
         lc_exposure_verdict = "lc_covered"
     else:
         lc_exposure_verdict = "no_open_orders"
-    return verdict_payload(
-        lc_exposure_verdict,
-        as_of=day,
-        horizon_days=horizon_days,
-        orders=len(lc_exposure_entries),
-        total_po_value_cents=sum(int(str(row["po_value_cents"])) for row in lc_exposure_entries),
-        total_scheduled_cents=sum(int(str(row["scheduled_cents"])) for row in lc_exposure_entries),
-        total_unscheduled_cents=sum(
+    return lc_exposure_verdict, {
+        "as_of": day,
+        "horizon_days": horizon_days,
+        "orders": len(lc_exposure_entries),
+        "total_po_value_cents": sum(int(str(row["po_value_cents"])) for row in lc_exposure_entries),
+        "total_scheduled_cents": sum(
+            int(str(row["scheduled_cents"])) for row in lc_exposure_entries
+        ),
+        "total_unscheduled_cents": sum(
             int(str(row["unscheduled_cents"])) for row in lc_exposure_entries
         ),
-        total_overdue_cents=sum(int(str(row["overdue_cents"])) for row in lc_exposure_entries),
-        total_due_soon_cents=sum(int(str(row["due_soon_cents"])) for row in lc_exposure_entries),
-        total_paid_cents=sum(int(str(row["paid_cents"])) for row in lc_exposure_entries),
-        rows=lc_exposure_entries,
-    )
+        "total_overdue_cents": sum(int(str(row["overdue_cents"])) for row in lc_exposure_entries),
+        "total_due_soon_cents": sum(int(str(row["due_soon_cents"])) for row in lc_exposure_entries),
+        "total_paid_cents": sum(int(str(row["paid_cents"])) for row in lc_exposure_entries),
+        "rows": lc_exposure_entries,
+    }
 
 
-def certificate_risk_board(session: Session, *, as_of: date, horizon_days: int = 90) -> Payload:
+def certificate_risk_board(session: Session, *, as_of: date, horizon_days: int = 90) -> BoardResult:
     """Certificates expired or expiring inside the horizon, by kind.
 
     Expiry derives from the expiry date: a certificate still marked
@@ -203,21 +204,20 @@ def certificate_risk_board(session: Session, *, as_of: date, horizon_days: int =
         certificate_risk_verdict = "certificates_current"
     else:
         certificate_risk_verdict = "no_certificates"
-    return verdict_payload(
-        certificate_risk_verdict,
-        as_of=day,
-        horizon_days=horizon_days,
-        kinds=len(certificate_risk_entries),
-        expired=sum(int(str(row["expired"])) for row in certificate_risk_entries),
-        expiring_soon=sum(int(str(row["expiring_soon"])) for row in certificate_risk_entries),
-        current=sum(int(str(row["current"])) for row in certificate_risk_entries),
-        revoked=sum(int(str(row["revoked"])) for row in certificate_risk_entries),
-        rows=certificate_risk_entries,
-        at_risk=at_risk,
-    )
+    return certificate_risk_verdict, {
+        "as_of": day,
+        "horizon_days": horizon_days,
+        "kinds": len(certificate_risk_entries),
+        "expired": sum(int(str(row["expired"])) for row in certificate_risk_entries),
+        "expiring_soon": sum(int(str(row["expiring_soon"])) for row in certificate_risk_entries),
+        "current": sum(int(str(row["current"])) for row in certificate_risk_entries),
+        "revoked": sum(int(str(row["revoked"])) for row in certificate_risk_entries),
+        "rows": certificate_risk_entries,
+        "at_risk": at_risk,
+    }
 
 
-def freight_quote_board(session: Session, *, as_of: date, horizon_days: int = 14) -> Payload:
+def freight_quote_board(session: Session, *, as_of: date, horizon_days: int = 14) -> BoardResult:
     """Freight quote freshness and rate spread by lane.
 
     A quote still marked active whose validity has passed is stale
@@ -291,11 +291,10 @@ def freight_quote_board(session: Session, *, as_of: date, horizon_days: int = 14
         freight_quote_verdict = "quotes_current"
     else:
         freight_quote_verdict = "no_quotes"
-    return verdict_payload(
-        freight_quote_verdict,
-        as_of=day,
-        horizon_days=horizon_days,
-        lanes=len(freight_quote_entries),
-        stale_quotes=[dict(row) for row in stale_rows],
-        rows=freight_quote_entries,
-    )
+    return freight_quote_verdict, {
+        "as_of": day,
+        "horizon_days": horizon_days,
+        "lanes": len(freight_quote_entries),
+        "stale_quotes": [dict(row) for row in stale_rows],
+        "rows": freight_quote_entries,
+    }

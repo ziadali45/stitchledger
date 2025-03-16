@@ -15,7 +15,7 @@ from datetime import date
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.render import Payload, dated_payload, verdict_payload
+from stitchledger.render import BoardResult, Payload, dated_payload
 from stitchledger.store import Session, row_decimal, row_int
 
 AGE_BUCKETS = ((30, "0_30_days"), (90, "31_90_days"), (180, "91_180_days"))
@@ -90,7 +90,7 @@ def fabric_ageing(session: Session, *, as_of: date) -> Payload:
     )
 
 
-def trim_cover(session: Session) -> Payload:
+def trim_cover(session: Session) -> BoardResult:
     """Trim stock against open-order BOM demand, surplus and shortfall.
 
     Demand explodes BOM trim lines over open orders with wastage; the
@@ -130,15 +130,14 @@ def trim_cover(session: Session) -> Payload:
             }
         )
     short = [str(item["item_code"]) for item in items if item["verdict"] == "short"]
-    return verdict_payload(
-        "short" if short else "covered",
-        items=items,
-        short_items=short,
-        surplus_value_cents=sum(row_int(item, "surplus_value_cents") for item in items),
-    )
+    return ("short" if short else "covered"), {
+        "items": items,
+        "short_items": short,
+        "surplus_value_cents": sum(row_int(item, "surplus_value_cents") for item in items),
+    }
 
 
-def remnant_plan(session: Session, *, min_metres: str) -> Payload:
+def remnant_plan(session: Session, *, min_metres: str) -> BoardResult:
     """Available remnants grouped into usable lots above a minimum length.
 
     Remnants below the minimum are waste unless a small order takes
@@ -186,13 +185,12 @@ def remnant_plan(session: Session, *, min_metres: str) -> Payload:
         for group in groups.values()
     ]
     remnant_plan_total = usable + below
-    return verdict_payload(
-        "usable" if usable > 0 else "none_usable",
-        min_metres=str(minimum),
-        groups=rendered,
-        usable_metres=str(v.quantize(usable, "0.01")),
-        below_minimum_metres=str(v.quantize(below, "0.01")),
-        below_minimum_pct=v.percent_text(int(below * 100), int(remnant_plan_total * 100))
+    return ("usable" if usable > 0 else "none_usable"), {
+        "min_metres": str(minimum),
+        "groups": rendered,
+        "usable_metres": str(v.quantize(usable, "0.01")),
+        "below_minimum_metres": str(v.quantize(below, "0.01")),
+        "below_minimum_pct": v.percent_text(int(below * 100), int(remnant_plan_total * 100))
         if remnant_plan_total
         else "0.00",
-    )
+    }

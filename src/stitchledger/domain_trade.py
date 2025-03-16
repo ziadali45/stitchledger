@@ -15,7 +15,7 @@ from decimal import ROUND_HALF_EVEN, Decimal
 from stitchledger import validate as v
 from stitchledger.errors import bad_transition, refused
 from stitchledger.records import create_record, get_record, resolve_ref
-from stitchledger.render import Payload, verdict_payload
+from stitchledger.render import BoardResult, Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
@@ -68,7 +68,7 @@ def create_lc_milestone(session: Session, raw: dict[str, object], *, actor: str)
         return record
 
 
-def lc_schedule(session: Session, po_id: int, *, as_of: date) -> Payload:
+def lc_schedule(session: Session, po_id: int, *, as_of: date) -> BoardResult:
     """Milestone schedule with due/overdue derivation as of a date."""
     lc_schedule_order = get_record(session, entity("purchase-order"), po_id)
     lc_schedule_rows = _milestone_rows(session, po_id)
@@ -84,19 +84,18 @@ def lc_schedule(session: Session, po_id: int, *, as_of: date) -> Payload:
         if row["status"] in {"pending", "due", "overdue"}
         and v.parse_date(row["due_date"], "due_date") < as_of
     ]
-    return verdict_payload(
-        "overdue" if overdue else "scheduled" if lc_schedule_rows else "none",
-        po=lc_schedule_order["code"],
-        po_value_cents=lc_schedule_value,
-        scheduled_cents=scheduled,
-        unscheduled_cents=lc_schedule_value - scheduled,
-        allocated_bp=sum(row_int(row, "pct_bp") for row in lc_schedule_rows),
-        claimed_cents=claimed,
-        paid_cents=paid,
-        outstanding_cents=scheduled - paid,
-        overdue=[row["code"] for row in overdue],
-        rows=lc_schedule_rows,
-    )
+    return ("overdue" if overdue else "scheduled" if lc_schedule_rows else "none"), {
+        "po": lc_schedule_order["code"],
+        "po_value_cents": lc_schedule_value,
+        "scheduled_cents": scheduled,
+        "unscheduled_cents": lc_schedule_value - scheduled,
+        "allocated_bp": sum(row_int(row, "pct_bp") for row in lc_schedule_rows),
+        "claimed_cents": claimed,
+        "paid_cents": paid,
+        "outstanding_cents": scheduled - paid,
+        "overdue": [row["code"] for row in overdue],
+        "rows": lc_schedule_rows,
+    }
 
 
 def move_lc_milestone(session: Session, key: object, *, to_status: str, actor: str) -> Payload:
@@ -120,7 +119,7 @@ def move_lc_milestone(session: Session, key: object, *, to_status: str, actor: s
         return get_record(session, entity("lc-milestone"), row_int(milestone, "id"))
 
 
-def cost_variance(session: Session, po_id: int) -> Payload:
+def cost_variance(session: Session, po_id: int) -> BoardResult:
     """Actual cost by category versus target cost and order value."""
     cost_variance_order = get_record(session, entity("purchase-order"), po_id)
     style = get_record(session, entity("style"), row_int(cost_variance_order, "style_id"))
@@ -137,34 +136,33 @@ def cost_variance(session: Session, po_id: int) -> Payload:
     per_garment = (
         Decimal(actual) / Decimal(cost_variance_quantity) if cost_variance_quantity else Decimal(0)
     )
-    return verdict_payload(
-        "over_target" if target_total and actual > target_total else "within_target",
-        po=cost_variance_order["code"],
-        quantity=cost_variance_quantity,
-        po_value_cents=cost_variance_value,
-        target_cost_cents_per_garment=target_per_garment,
-        target_total_cents=target_total,
-        actual_total_cents=actual,
-        actual_per_garment_cents=str(v.quantize(per_garment, "0.01")),
-        variance_cents=actual - target_total,
-        variance_pct=str(
+    return ("over_target" if target_total and actual > target_total else "within_target"), {
+        "po": cost_variance_order["code"],
+        "quantity": cost_variance_quantity,
+        "po_value_cents": cost_variance_value,
+        "target_cost_cents_per_garment": target_per_garment,
+        "target_total_cents": target_total,
+        "actual_total_cents": actual,
+        "actual_per_garment_cents": str(v.quantize(per_garment, "0.01")),
+        "variance_cents": actual - target_total,
+        "variance_pct": str(
             v.quantize(Decimal(actual - target_total) * 100 / Decimal(target_total), "0.01")
         )
         if target_total
         else "0",
-        margin_cents=cost_variance_value - actual,
-        margin_pct=str(
+        "margin_cents": cost_variance_value - actual,
+        "margin_pct": str(
             v.quantize(
                 Decimal(cost_variance_value - actual) * 100 / Decimal(cost_variance_value), "0.01"
             )
         )
         if cost_variance_value
         else "0",
-        rows=cost_variance_rows,
-    )
+        "rows": cost_variance_rows,
+    }
 
 
-def buyer_scorecard(session: Session, buyer_id: int, *, as_of: date) -> Payload:
+def buyer_scorecard(session: Session, buyer_id: int, *, as_of: date) -> BoardResult:
     """Orders, shipment punctuality, payment behaviour and findings."""
     buyer = get_record(session, entity("buyer"), buyer_id)
     buyer_scorecard_orders = session.fetchall(
@@ -199,18 +197,17 @@ def buyer_scorecard(session: Session, buyer_id: int, *, as_of: date) -> Payload:
     )
     open_findings = [f for f in findings if f["status"] != "closed"]
     critical_open = [f for f in open_findings if f["severity"] == "critical"]
-    return verdict_payload(
-        "attention" if late_open or overdue_invoices or critical_open else "healthy",
-        buyer=buyer["code"],
-        status=buyer["status"],
-        orders=len(buyer_scorecard_orders),
-        open_orders=len(open_orders),
-        late_open_orders=[o["code"] for o in late_open],
-        order_value_cents=order_value,
-        invoiced_cents=invoiced,
-        paid_cents=paid,
-        outstanding_cents=invoiced - paid,
-        overdue_invoices=len(overdue_invoices),
-        open_findings=len(open_findings),
-        critical_open_findings=len(critical_open),
-    )
+    return ("attention" if late_open or overdue_invoices or critical_open else "healthy"), {
+        "buyer": buyer["code"],
+        "status": buyer["status"],
+        "orders": len(buyer_scorecard_orders),
+        "open_orders": len(open_orders),
+        "late_open_orders": [o["code"] for o in late_open],
+        "order_value_cents": order_value,
+        "invoiced_cents": invoiced,
+        "paid_cents": paid,
+        "outstanding_cents": invoiced - paid,
+        "overdue_invoices": len(overdue_invoices),
+        "open_findings": len(open_findings),
+        "critical_open_findings": len(critical_open),
+    }

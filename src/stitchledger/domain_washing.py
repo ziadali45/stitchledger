@@ -17,7 +17,7 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.errors import bad_transition, refused
 from stitchledger.records import create_record, get_record
-from stitchledger.render import Payload, verdict_payload
+from stitchledger.render import BoardResult, Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int
 
@@ -150,7 +150,7 @@ def recipe_cost(
     }
 
 
-def wash_board(session: Session) -> Payload:
+def wash_board(session: Session) -> BoardResult:
     """Wash load by process with pass rate on completed batches."""
     wash_rows = session.fetchall(
         "SELECT r.process,"
@@ -178,15 +178,14 @@ def wash_board(session: Session) -> Payload:
             }
         )
     failed = sum(row_int(row, "failed_batches") for row in board)
-    return verdict_payload(
-        "failures" if failed else "clear",
-        rows=board,
-        planned_pieces=sum(row_int(row, "planned_pieces") for row in board),
-        running_pieces=sum(row_int(row, "running_pieces") for row in board),
-    )
+    return ("failures" if failed else "clear"), {
+        "rows": board,
+        "planned_pieces": sum(row_int(row, "planned_pieces") for row in board),
+        "running_pieces": sum(row_int(row, "running_pieces") for row in board),
+    }
 
 
-def shrinkage_trend(session: Session) -> Payload:
+def shrinkage_trend(session: Session) -> BoardResult:
     """Measured shrinkage against target by recipe on completed batches."""
     shrinkage_trend_rows = session.fetchall(
         "SELECT r.code AS recipe_code, r.process, r.target_shrinkage_bp,"
@@ -215,4 +214,4 @@ def shrinkage_trend(session: Session) -> Payload:
             }
         )
     drift = [row["recipe_code"] for row in trend if row["verdict"] == "drift"]
-    return verdict_payload("drift" if drift else "within", rows=trend, drifting_recipes=drift)
+    return ("drift" if drift else "within"), {"rows": trend, "drifting_recipes": drift}
