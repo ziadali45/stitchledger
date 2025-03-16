@@ -16,11 +16,11 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.domain_incentives import validate_period
-from stitchledger.render import Payload, verdict_payload
+from stitchledger.render import BoardResult, Payload
 from stitchledger.store import Session, row_int
 
 
-def vendor_scorecard_board(session: Session, *, as_of: date) -> Payload:
+def vendor_scorecard_board(session: Session, *, as_of: date) -> BoardResult:
     """Per-vendor score from quality, delivery and due completion.
 
     Quality carries fifty points scaled by the accepted share of
@@ -108,17 +108,18 @@ def vendor_scorecard_board(session: Session, *, as_of: date) -> Payload:
         vendor_scorecard_verdict = "preferred_vendors"
     else:
         vendor_scorecard_verdict = "no_vendors"
-    return verdict_payload(
-        vendor_scorecard_verdict,
-        as_of=day,
-        weights={"quality": 50, "delivery": 30, "completion": 20},
-        vendors=len(vendor_scorecard_entries),
-        probation=[row["vendor"] for row in vendor_scorecard_entries if row["band"] == "probation"],
-        rows=vendor_scorecard_entries,
-    )
+    return vendor_scorecard_verdict, {
+        "as_of": day,
+        "weights": {"quality": 50, "delivery": 30, "completion": 20},
+        "vendors": len(vendor_scorecard_entries),
+        "probation": [
+            row["vendor"] for row in vendor_scorecard_entries if row["band"] == "probation"
+        ],
+        "rows": vendor_scorecard_entries,
+    }
 
 
-def subcontract_exposure_board(session: Session, *, as_of: date) -> Payload:
+def subcontract_exposure_board(session: Session, *, as_of: date) -> BoardResult:
     """Open pieces and value at risk by vendor, with concentration.
 
     Outstanding value prices unreturned pieces at the contracted
@@ -175,27 +176,26 @@ def subcontract_exposure_board(session: Session, *, as_of: date) -> Payload:
         subcontract_exposure_verdict = "concentrated_exposure"
     else:
         subcontract_exposure_verdict = "spread_exposure"
-    return verdict_payload(
-        subcontract_exposure_verdict,
-        as_of=day,
-        vendors=len(subcontract_exposure_entries),
-        total_outstanding=total_outstanding,
-        overdue_outstanding=overdue_outstanding,
-        total_payable_cents=sum(
+    return subcontract_exposure_verdict, {
+        "as_of": day,
+        "vendors": len(subcontract_exposure_entries),
+        "total_outstanding": total_outstanding,
+        "overdue_outstanding": overdue_outstanding,
+        "total_payable_cents": sum(
             int(str(row["payable_cents"])) for row in subcontract_exposure_entries
         ),
-        total_outstanding_value_cents=sum(
+        "total_outstanding_value_cents": sum(
             int(str(row["outstanding_value_cents"])) for row in subcontract_exposure_entries
         ),
-        top_vendor=top["vendor"] if top else None,
-        top_share_pct=top["share_pct"] if top else "0.00",
-        rows=subcontract_exposure_entries,
-    )
+        "top_vendor": top["vendor"] if top else None,
+        "top_share_pct": top["share_pct"] if top else "0.00",
+        "rows": subcontract_exposure_entries,
+    }
 
 
 def process_yield_board(
     session: Session, *, period: str, reject_handling_cents_per_piece: int = 0
-) -> Payload:
+) -> BoardResult:
     """Yield and effective cost per accepted piece by process.
 
     Orders are grouped by the month they were sent. The contracted
@@ -269,14 +269,13 @@ def process_yield_board(
         process_yield_verdict = "yield_ok"
     else:
         process_yield_verdict = "no_orders"
-    return verdict_payload(
-        process_yield_verdict,
-        period=period,
-        reject_handling_cents_per_piece=handling,
-        processes=len(process_yield_entries),
-        total_sent=sum(int(str(row["sent"])) for row in process_yield_entries),
-        total_received=sum(int(str(row["received"])) for row in process_yield_entries),
-        total_rejected=sum(int(str(row["rejected"])) for row in process_yield_entries),
-        total_payable_cents=sum(int(str(row["payable_cents"])) for row in process_yield_entries),
-        rows=process_yield_entries,
-    )
+    return process_yield_verdict, {
+        "period": period,
+        "reject_handling_cents_per_piece": handling,
+        "processes": len(process_yield_entries),
+        "total_sent": sum(int(str(row["sent"])) for row in process_yield_entries),
+        "total_received": sum(int(str(row["received"])) for row in process_yield_entries),
+        "total_rejected": sum(int(str(row["rejected"])) for row in process_yield_entries),
+        "total_payable_cents": sum(int(str(row["payable_cents"])) for row in process_yield_entries),
+        "rows": process_yield_entries,
+    }

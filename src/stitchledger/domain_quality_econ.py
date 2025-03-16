@@ -16,7 +16,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.records import get_record
-from stitchledger.render import Payload, verdict_payload
+from stitchledger.render import BoardResult, Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, require_row, row_int
 
@@ -83,7 +83,7 @@ def cost_of_quality(
     }
 
 
-def defect_cost(session: Session, *, cost_cents_per_defect: int) -> Payload:
+def defect_cost(session: Session, *, cost_cents_per_defect: int) -> BoardResult:
     """Defect cost by category, severity-weighted.
 
     A critical defect costs five minor ones in rework and buyer risk;
@@ -110,16 +110,15 @@ def defect_cost(session: Session, *, cost_cents_per_defect: int) -> Payload:
     defect_cost_total = sum(row_int(entry, "cost_cents") for entry in ranked)
     for entry in ranked:
         entry["share_pct"] = v.percent_text(row_int(entry, "cost_cents"), defect_cost_total)
-    return verdict_payload(
-        "costed" if ranked else "no_defects",
-        rows=ranked,
-        total_cents=defect_cost_total,
-        total_usd=v.format_money(defect_cost_total),
-        top_category=ranked[0]["category"] if ranked else None,
-    )
+    return ("costed" if ranked else "no_defects"), {
+        "rows": ranked,
+        "total_cents": defect_cost_total,
+        "total_usd": v.format_money(defect_cost_total),
+        "top_category": ranked[0]["category"] if ranked else None,
+    }
 
 
-def audit_readiness(session: Session, po_id: int) -> Payload:
+def audit_readiness(session: Session, po_id: int) -> BoardResult:
     """Buyer-audit readiness score for an order from live quality signals.
 
     Scoring is explicit: latest final audit accepted 40, inline/endline
@@ -165,18 +164,19 @@ def audit_readiness(session: Session, po_id: int) -> Payload:
         else 0,
     }
     audit_readiness_score = sum(components.values())
-    return verdict_payload(
+    return (
         "ready"
         if audit_readiness_score >= 85
         else "at_risk"
         if audit_readiness_score >= 55
-        else "not_ready",
-        po_code=audit_readiness_order["code"],
-        score=audit_readiness_score,
-        components=components,
-        final_result=row["final_result"] or "none",
-        inline_lots=inline_lots,
-        inline_accepted=row_int(row, "inline_accepted"),
-        critical_open=row_int(row, "critical_open"),
-        rework_open_pieces=rework_open,
-    )
+        else "not_ready"
+    ), {
+        "po_code": audit_readiness_order["code"],
+        "score": audit_readiness_score,
+        "components": components,
+        "final_result": row["final_result"] or "none",
+        "inline_lots": inline_lots,
+        "inline_accepted": row_int(row, "inline_accepted"),
+        "critical_open": row_int(row, "critical_open"),
+        "rework_open_pieces": rework_open,
+    }

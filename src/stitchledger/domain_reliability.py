@@ -15,13 +15,13 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.domain_incentives import validate_period
-from stitchledger.render import Payload, board_payload, verdict_payload
+from stitchledger.render import BoardResult, Payload, board_payload
 from stitchledger.store import Session, row_int
 
 PARETO_TARGET_PCT = Decimal(80)
 
 
-def downtime_pareto_board(session: Session, *, period: str) -> Payload:
+def downtime_pareto_board(session: Session, *, period: str) -> BoardResult:
     """Breakdown downtime by machine with cumulative Pareto share."""
     period = validate_period(period)
     downtime_pareto_rows = session.fetchall(
@@ -71,15 +71,14 @@ def downtime_pareto_board(session: Session, *, period: str) -> Payload:
         downtime_pareto_verdict = "concentrated_downtime"
     else:
         downtime_pareto_verdict = "spread_downtime"
-    return verdict_payload(
-        downtime_pareto_verdict,
-        period=period,
-        machines=len(downtime_pareto_entries),
-        total_downtime_minutes=downtime_pareto_total,
-        total_cost_cents=sum(int(str(row["cost_cents"])) for row in downtime_pareto_entries),
-        vital_few=vital_few,
-        rows=downtime_pareto_entries,
-    )
+    return downtime_pareto_verdict, {
+        "period": period,
+        "machines": len(downtime_pareto_entries),
+        "total_downtime_minutes": downtime_pareto_total,
+        "total_cost_cents": sum(int(str(row["cost_cents"])) for row in downtime_pareto_entries),
+        "vital_few": vital_few,
+        "rows": downtime_pareto_entries,
+    }
 
 
 def maintenance_backlog_board(session: Session, *, as_of: date) -> Payload:
