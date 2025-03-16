@@ -74,3 +74,13 @@ def test_wrap_board_result_wraps_verdict_pairs() -> None:
     assert wrapped == {"rows": [], "count": 2, "verdict": "overdue"}
     plain = {"verdict": "steady", "count": 0}
     assert wrap_board_result(plain) is plain
+
+
+def test_wrap_board_result_wraps_dated_boards() -> None:
+    wrapped = wrap_board_result((date(2026, 3, 20), [{"code": "A"}], "overdue", {"count": 1}))
+    assert wrapped == {
+        "as_of": "2026-03-20",
+        "rows": [{"code": "A"}],
+        "count": 1,
+        "verdict": "overdue",
+    }
