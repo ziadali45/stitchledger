@@ -16,7 +16,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.records import get_record
-from stitchledger.render import BoardResult, Payload, board_payload, dated_payload
+from stitchledger.render import BoardResult, Payload, dated_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
@@ -124,7 +124,7 @@ def buyer_compliance(session: Session, buyer_id: int, *, as_of: date) -> BoardRe
     }
 
 
-def cash_forecast(session: Session, *, as_of: date, weeks: int = 8) -> Payload:
+def cash_forecast(session: Session, *, as_of: date, weeks: int = 8) -> BoardResult:
     """Invoice balances and LC milestones due per ISO week."""
     week_count = v.require_range(v.parse_int(weeks, "weeks"), "weeks", 1, 52)
     monday = as_of - timedelta(days=as_of.weekday())
@@ -178,18 +178,15 @@ def cash_forecast(session: Session, *, as_of: date, weeks: int = 8) -> Payload:
                 "items": bucket["items"],
             }
         )
-    return board_payload(
-        as_of,
-        cash_forecast_rows,
-        "overdue_receivables" if overdue_cents else "scheduled",
-        weeks=week_count,
-        overdue_cents=overdue_cents,
-        beyond_horizon_cents=beyond_cents,
-        forecast_total_cents=cumulative,
-        forecast_total_usd=v.format_money(cumulative),
-        collection_share_pct=str(
+    return as_of, cash_forecast_rows, "overdue_receivables" if overdue_cents else "scheduled", {
+        "weeks": week_count,
+        "overdue_cents": overdue_cents,
+        "beyond_horizon_cents": beyond_cents,
+        "forecast_total_cents": cumulative,
+        "forecast_total_usd": v.format_money(cumulative),
+        "collection_share_pct": str(
             v.quantize(Decimal(cumulative * 100) / Decimal(cumulative + beyond_cents))
         )
         if cumulative + beyond_cents
         else "100.00",
-    )
+    }

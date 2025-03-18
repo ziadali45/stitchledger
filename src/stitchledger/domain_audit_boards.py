@@ -12,11 +12,11 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.errors import out_of_range
-from stitchledger.render import Payload, board_payload
+from stitchledger.render import BoardResult, Payload
 from stitchledger.store import Session, row_int
 
 
-def final_audit_readiness(session: Session, *, as_of: date) -> Payload:
+def final_audit_readiness(session: Session, *, as_of: date) -> BoardResult:
     """Open orders by final-inspection state ahead of shipment.
 
     An order shipping inside fourteen days with no closed final
@@ -68,19 +68,25 @@ def final_audit_readiness(session: Session, *, as_of: date) -> Payload:
         for final_audit_entry in readiness_entries
         if final_audit_entry["state"] in ("rejected_unresolved", "uninspected_urgent")
     )
-    return board_payload(
+    return (
         as_of,
         readiness_entries,
         "audit_not_ready" if urgent else "audit_ready",
-        open_orders=len(readiness_entries),
-        urgent=urgent,
-        ready=sum(
-            1 for final_audit_entry in readiness_entries if final_audit_entry["state"] == "ready"
-        ),
+        {
+            "open_orders": len(readiness_entries),
+            "urgent": urgent,
+            "ready": sum(
+                1
+                for final_audit_entry in readiness_entries
+                if final_audit_entry["state"] == "ready"
+            ),
+        },
     )
 
 
-def defect_escape_board(session: Session, *, as_of: date, escape_threshold: str = "5") -> Payload:
+def defect_escape_board(
+    session: Session, *, as_of: date, escape_threshold: str = "5"
+) -> BoardResult:
     """Expected defect escapes in packed quantity, per open order.
 
     A final inspection samples; the packed remainder ships unsampled.
@@ -174,14 +180,16 @@ def defect_escape_board(session: Session, *, as_of: date, escape_threshold: str 
         if any(entry["packed"] for entry in entries)
         else "clear"
     )
-    return board_payload(
+    return (
         as_of,
         entries,
         verdict,
-        escape_threshold=str(v.quantize(threshold)),
-        open_orders=len(entries),
-        escape_risk_orders=[entry["po"] for entry in risk],
-        uninspected_packed_orders=[entry["po"] for entry in uninspected],
-        total_expected_escapes=str(v.quantize(total_expected)),
-        critical_defects=sum(row_int(row, "critical_defects") for row in escape_rows),
+        {
+            "escape_threshold": str(v.quantize(threshold)),
+            "open_orders": len(entries),
+            "escape_risk_orders": [entry["po"] for entry in risk],
+            "uninspected_packed_orders": [entry["po"] for entry in uninspected],
+            "total_expected_escapes": str(v.quantize(total_expected)),
+            "critical_defects": sum(row_int(row, "critical_defects") for row in escape_rows),
+        },
     )

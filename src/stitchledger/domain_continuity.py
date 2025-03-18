@@ -18,7 +18,7 @@ from datetime import date
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.render import BoardResult, Payload, board_payload
+from stitchledger.render import BoardResult, Payload
 from stitchledger.store import Session, row_decimal
 
 EXACT_ROLL_LIMIT = 24
@@ -210,7 +210,7 @@ def reservation_continuity_board(session: Session, *, min_dominant_bp: int = 900
     }
 
 
-def relaxation_board(session: Session, *, as_of: date, relaxation_days: int = 2) -> Payload:
+def relaxation_board(session: Session, *, as_of: date, relaxation_days: int = 2) -> BoardResult:
     """Received rolls still inside their relaxation window before cutting.
 
     Knit rolls are unrolled and left to settle; cutting inside the
@@ -247,14 +247,11 @@ def relaxation_board(session: Session, *, as_of: date, relaxation_days: int = 2)
         relaxation_board_verdict = "ready"
     else:
         relaxation_board_verdict = "no_stock"
-    return board_payload(
-        as_of,
-        relaxing + undated,
-        relaxation_board_verdict,
-        relaxation_days=window,
-        ready_rolls=len(ready),
-        ready_m=metres(ready),
-        relaxing_rolls=len(relaxing),
-        relaxing_m=metres(relaxing),
-        undated_rolls=len(undated),
-    )
+    return as_of, relaxing + undated, relaxation_board_verdict, {
+        "relaxation_days": window,
+        "ready_rolls": len(ready),
+        "ready_m": metres(ready),
+        "relaxing_rolls": len(relaxing),
+        "relaxing_m": metres(relaxing),
+        "undated_rolls": len(undated),
+    }
