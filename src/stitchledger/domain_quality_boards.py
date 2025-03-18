@@ -12,11 +12,11 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.errors import out_of_range
-from stitchledger.render import Payload, board_payload
+from stitchledger.render import BoardResult, Payload
 from stitchledger.store import Session, row_int, row_text
 
 
-def inspector_workload_board(session: Session, *, as_of: date, days: int = 30) -> Payload:
+def inspector_workload_board(session: Session, *, as_of: date, days: int = 30) -> BoardResult:
     """Closed inspections and sample pieces per inspector, recent window.
 
     Workload imbalance hides in averages: one inspector closing most
@@ -65,18 +65,20 @@ def inspector_workload_board(session: Session, *, as_of: date, days: int = 30) -
         if workload_rows and total_closed
         else Decimal(0)
     )
-    return board_payload(
+    return (
         as_of,
         workload_entries,
-        "inspector_concentrated" if top_share > Decimal("0.6") else "load_shared",
-        days=days,
-        inspectors=len(workload_entries),
-        closed_lots=total_closed,
-        open_lots=row_int(open_row, "open_lots") if open_row else 0,
+        ("inspector_concentrated" if top_share > Decimal("0.6") else "load_shared"),
+        {
+            "days": days,
+            "inspectors": len(workload_entries),
+            "closed_lots": total_closed,
+            "open_lots": row_int(open_row, "open_lots") if open_row else 0,
+        },
     )
 
 
-def defect_severity_mix(session: Session, *, as_of: date, days: int = 90) -> Payload:
+def defect_severity_mix(session: Session, *, as_of: date, days: int = 90) -> BoardResult:
     """Defect counts weighted by severity over the recent window.
 
     Critical defects weigh ten, major three, minor one, so a month of
@@ -124,18 +126,22 @@ def defect_severity_mix(session: Session, *, as_of: date, days: int = 90) -> Pay
         )
     mix_entries.sort(key=lambda entry: int(str(entry["weighted_score"])), reverse=True)
     critical_total = sum(int(str(entry["critical"])) for entry in mix_entries)
-    return board_payload(
+    return (
         as_of,
         mix_entries,
-        "critical_present" if critical_total else "no_critical",
-        days=days,
-        categories=len(mix_entries),
-        critical_defects=critical_total,
-        weighted_total=total_weighted,
+        ("critical_present" if critical_total else "no_critical"),
+        {
+            "days": days,
+            "categories": len(mix_entries),
+            "critical_defects": critical_total,
+            "weighted_total": total_weighted,
+        },
     )
 
 
-def rework_ageing_cost(session: Session, *, as_of: date, cost_cents_per_piece: int = 85) -> Payload:
+def rework_ageing_cost(
+    session: Session, *, as_of: date, cost_cents_per_piece: int = 85
+) -> BoardResult:
     """Open rework pieces aged and priced at a stated piece cost.
 
     Rework queues age silently until shipment week; pricing the
@@ -172,12 +178,14 @@ def rework_ageing_cost(session: Session, *, as_of: date, cost_cents_per_piece: i
     over_month = sum(
         int(str(rework_ageing_entry["pieces_over_month"])) for rework_ageing_entry in ageing_entries
     )
-    return board_payload(
+    return (
         as_of,
         ageing_entries,
-        "rework_aged" if over_month else "rework_current",
-        defect_codes=len(ageing_entries),
-        open_pieces=total_pieces,
-        pieces_over_month=over_month,
-        total_rework_cost_cents=total_pieces * cost_cents_per_piece,
+        ("rework_aged" if over_month else "rework_current"),
+        {
+            "defect_codes": len(ageing_entries),
+            "open_pieces": total_pieces,
+            "pieces_over_month": over_month,
+            "total_rework_cost_cents": total_pieces * cost_cents_per_piece,
+        },
     )

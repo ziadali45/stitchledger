@@ -11,11 +11,11 @@ from __future__ import annotations
 from datetime import date
 
 from stitchledger.errors import out_of_range
-from stitchledger.render import Payload, board_payload
+from stitchledger.render import BoardResult, Payload
 from stitchledger.store import Session, row_int
 
 
-def tna_slack_board(session: Session, *, as_of: date) -> Payload:
+def tna_slack_board(session: Session, *, as_of: date) -> BoardResult:
     """Open TNA tasks by order with overdue and blocked counts.
 
     An order's critical path is only as healthy as its most overdue
@@ -62,17 +62,19 @@ def tna_slack_board(session: Session, *, as_of: date) -> Payload:
         )
     blocked_total = sum(int(str(entry["blocked_tasks"])) for entry in slack_entries)
     overdue_total = sum(int(str(entry["overdue_tasks"])) for entry in slack_entries)
-    return board_payload(
+    return (
         as_of,
         slack_entries,
-        "tna_at_risk" if blocked_total or overdue_total else "tna_on_plan",
-        orders=len(slack_entries),
-        overdue_tasks=overdue_total,
-        blocked_tasks=blocked_total,
+        ("tna_at_risk" if blocked_total or overdue_total else "tna_on_plan"),
+        {
+            "orders": len(slack_entries),
+            "overdue_tasks": overdue_total,
+            "blocked_tasks": blocked_total,
+        },
     )
 
 
-def amendment_ageing_board(session: Session, *, as_of: date) -> Payload:
+def amendment_ageing_board(session: Session, *, as_of: date) -> BoardResult:
     """Proposed order amendments ageing by kind before buyer decision.
 
     A proposed quantity, price or ship-date change freezes planning
@@ -105,17 +107,21 @@ def amendment_ageing_board(session: Session, *, as_of: date) -> Payload:
             }
         )
     aged_total = sum(int(str(entry["aged_over_fortnight"])) for entry in amendment_entries)
-    return board_payload(
+    return (
         as_of,
         amendment_entries,
-        "amendments_stale" if aged_total else "amendments_current",
-        amendment_kinds=len(amendment_entries),
-        proposed=sum(int(str(entry["proposed"])) for entry in amendment_entries),
-        aged_over_fortnight=aged_total,
+        ("amendments_stale" if aged_total else "amendments_current"),
+        {
+            "amendment_kinds": len(amendment_entries),
+            "proposed": sum(int(str(entry["proposed"])) for entry in amendment_entries),
+            "aged_over_fortnight": aged_total,
+        },
     )
 
 
-def certificate_horizon_board(session: Session, *, as_of: date, horizon_days: int = 90) -> Payload:
+def certificate_horizon_board(
+    session: Session, *, as_of: date, horizon_days: int = 90
+) -> BoardResult:
     """Certificates expiring inside the horizon, grouped by kind.
 
     Social, organic and chemical certificates gate buyer orders;
@@ -150,22 +156,28 @@ def certificate_horizon_board(session: Session, *, as_of: date, horizon_days: in
         )
     expired_total = sum(int(str(entry["already_expired"])) for entry in certificate_entries)
     expiring_total = sum(int(str(entry["expiring_in_horizon"])) for entry in certificate_entries)
-    return board_payload(
+    return (
         as_of,
         certificate_entries,
-        "certificates_expired"
-        if expired_total
-        else "certificates_expiring"
-        if expiring_total
-        else "certificates_current",
-        horizon_days=horizon_days,
-        certificate_kinds=len(certificate_entries),
-        already_expired=expired_total,
-        expiring_in_horizon=expiring_total,
+        (
+            "certificates_expired"
+            if expired_total
+            else "certificates_expiring"
+            if expiring_total
+            else "certificates_current"
+        ),
+        {
+            "horizon_days": horizon_days,
+            "certificate_kinds": len(certificate_entries),
+            "already_expired": expired_total,
+            "expiring_in_horizon": expiring_total,
+        },
     )
 
 
-def certification_gap_board(session: Session, *, as_of: date, horizon_days: int = 60) -> Payload:
+def certification_gap_board(
+    session: Session, *, as_of: date, horizon_days: int = 60
+) -> BoardResult:
     """Operator certifications by skill with expiry exposure.
 
     A skill with two certified operators and both expiring inside
@@ -220,11 +232,9 @@ def certification_gap_board(session: Session, *, as_of: date, horizon_days: int 
             }
         )
     cliff_skills = sum(1 for entry in gap_entries if entry["state"] == "cliff_risk")
-    return board_payload(
+    return (
         as_of,
         gap_entries,
-        "certification_cliff" if cliff_skills else "certification_covered",
-        horizon_days=horizon_days,
-        skills=len(gap_entries),
-        cliff_skills=cliff_skills,
+        ("certification_cliff" if cliff_skills else "certification_covered"),
+        {"horizon_days": horizon_days, "skills": len(gap_entries), "cliff_skills": cliff_skills},
     )

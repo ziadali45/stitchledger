@@ -13,11 +13,11 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.errors import out_of_range
-from stitchledger.render import Payload, board_payload
+from stitchledger.render import BoardResult, Payload
 from stitchledger.store import Session, row_int, row_text
 
 
-def shade_lot_fragmentation(session: Session, *, as_of: date) -> Payload:
+def shade_lot_fragmentation(session: Session, *, as_of: date) -> BoardResult:
     """Shade lots split across small inspected remainders, by fabric.
 
     Many small lots of one fabric cannot sew one order without shade
@@ -72,16 +72,15 @@ def shade_lot_fragmentation(session: Session, *, as_of: date) -> Payload:
     fragmented = sum(
         1 for shade_lot_entry in fragmentation_entries if shade_lot_entry["state"] == "fragmented"
     )
-    return board_payload(
+    return (
         as_of,
         fragmentation_entries,
-        "shade_fragmented" if fragmented else "shade_consolidated",
-        fabric_colours=len(fragmentation_entries),
-        fragmented=fragmented,
+        ("shade_fragmented" if fragmented else "shade_consolidated"),
+        {"fabric_colours": len(fragmentation_entries), "fragmented": fragmented},
     )
 
 
-def trim_cover_days(session: Session, *, as_of: date, daily_pieces: int = 1000) -> Payload:
+def trim_cover_days(session: Session, *, as_of: date, daily_pieces: int = 1000) -> BoardResult:
     """Trim stock cover in days at a stated daily piece rate.
 
     Labels, buttons and thread stop sewing as surely as fabric;
@@ -123,17 +122,15 @@ def trim_cover_days(session: Session, *, as_of: date, daily_pieces: int = 1000) 
             }
         )
     low = sum(1 for trim_cover_entry in trim_entries if trim_cover_entry["state"] == "cover_low")
-    return board_payload(
+    return (
         as_of,
         trim_entries,
-        "trim_cover_low" if low else "trim_cover_ok",
-        daily_pieces=daily_pieces,
-        trim_items=len(trim_entries),
-        cover_low=low,
+        ("trim_cover_low" if low else "trim_cover_ok"),
+        {"daily_pieces": daily_pieces, "trim_items": len(trim_entries), "cover_low": low},
     )
 
 
-def bundle_ageing_board(session: Session, *, as_of: date) -> Payload:
+def bundle_ageing_board(session: Session, *, as_of: date) -> BoardResult:
     """Open bundles by stage with pieces waiting over fourteen days.
 
     Bundle age is measured from creation because bundles carry no
@@ -165,16 +162,15 @@ def bundle_ageing_board(session: Session, *, as_of: date) -> Payload:
     aged_total = sum(
         int(str(bundle_ageing_entry["aged_pieces"])) for bundle_ageing_entry in bundle_entries
     )
-    return board_payload(
+    return (
         as_of,
         bundle_entries,
-        "bundles_aged" if aged_total else "bundles_moving",
-        stages=len(bundle_entries),
-        aged_pieces=aged_total,
+        ("bundles_aged" if aged_total else "bundles_moving"),
+        {"stages": len(bundle_entries), "aged_pieces": aged_total},
     )
 
 
-def sample_ageing_board(session: Session, *, as_of: date) -> Payload:
+def sample_ageing_board(session: Session, *, as_of: date) -> BoardResult:
     """Samples awaiting buyer decision, aged against their due dates.
 
     A sample past due blocks PP approval and therefore cutting; the
@@ -205,10 +201,9 @@ def sample_ageing_board(session: Session, *, as_of: date) -> Payload:
     overdue_total = sum(
         int(str(sample_ageing_entry["overdue"])) for sample_ageing_entry in sample_entries
     )
-    return board_payload(
+    return (
         as_of,
         sample_entries,
-        "samples_overdue" if overdue_total else "samples_current",
-        sample_kinds=len(sample_entries),
-        overdue=overdue_total,
+        ("samples_overdue" if overdue_total else "samples_current"),
+        {"sample_kinds": len(sample_entries), "overdue": overdue_total},
     )
