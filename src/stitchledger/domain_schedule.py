@@ -18,7 +18,7 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.dates import business_days_between
 from stitchledger.records import get_record
-from stitchledger.render import BoardResult, Payload, board_payload
+from stitchledger.render import BoardResult, Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int
 
@@ -161,7 +161,7 @@ def required_output(
     }
 
 
-def order_board(session: Session, *, as_of: date, limit: int = 50) -> Payload:
+def order_board(session: Session, *, as_of: date, limit: int = 50) -> BoardResult:
     """Every open order with stage percentages, soonest ship first."""
     cap = v.require_range(v.parse_int(limit, "limit"), "limit", 1, 500)
     order_rows = session.fetchall(
@@ -211,10 +211,9 @@ def order_board(session: Session, *, as_of: date, limit: int = 50) -> Payload:
                 ),
             }
         )
-    return board_payload(
+    return (
         as_of,
         board,
-        "overdue_orders" if overdue else "on_schedule",
-        open_orders=len(board),
-        overdue_orders=overdue,
+        ("overdue_orders" if overdue else "on_schedule"),
+        {"open_orders": len(board), "overdue_orders": overdue},
     )

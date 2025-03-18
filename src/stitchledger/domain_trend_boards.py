@@ -12,11 +12,11 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.errors import out_of_range
-from stitchledger.render import Payload, board_payload
+from stitchledger.render import BoardResult, Payload
 from stitchledger.store import Session, row_int, row_text
 
 
-def line_efficiency_trend(session: Session, *, as_of: date, window_days: int = 14) -> Payload:
+def line_efficiency_trend(session: Session, *, as_of: date, window_days: int = 14) -> BoardResult:
     """Sewing-line output trend: recent window against the one before.
 
     Daily produced totals per line feed a least-squares slope over
@@ -82,17 +82,15 @@ def line_efficiency_trend(session: Session, *, as_of: date, window_days: int = 1
     falling_lines = sum(
         1 for line_efficiency_entry in trend_entries if line_efficiency_entry["state"] == "falling"
     )
-    return board_payload(
+    return (
         as_of,
         trend_entries,
-        "line_falling" if falling_lines else "lines_steady",
-        window_days=window_days,
-        lines=len(trend_entries),
-        falling=falling_lines,
+        ("line_falling" if falling_lines else "lines_steady"),
+        {"window_days": window_days, "lines": len(trend_entries), "falling": falling_lines},
     )
 
 
-def defect_cusum_board(session: Session, *, as_of: date, months: int = 6) -> Payload:
+def defect_cusum_board(session: Session, *, as_of: date, months: int = 6) -> BoardResult:
     """Cumulative-sum drift per defect code over recent inspected months.
 
     The first half of the window sets each code's baseline monthly
@@ -146,11 +144,9 @@ def defect_cusum_board(session: Session, *, as_of: date, months: int = 6) -> Pay
     drifting_codes = sum(
         1 for defect_cusum_entry in cusum_entries if defect_cusum_entry["state"] == "drifting"
     )
-    return board_payload(
+    return (
         as_of,
         cusum_entries,
-        "defect_drift" if drifting_codes else "defects_stable",
-        months=months,
-        defect_codes=len(cusum_entries),
-        drifting=drifting_codes,
+        ("defect_drift" if drifting_codes else "defects_stable"),
+        {"months": months, "defect_codes": len(cusum_entries), "drifting": drifting_codes},
     )
