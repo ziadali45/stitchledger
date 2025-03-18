@@ -32,7 +32,7 @@ from stitchledger import validate as v
 from stitchledger.engine import poisson_acceptance
 from stitchledger.errors import refused
 from stitchledger.records import get_record
-from stitchledger.render import BoardResult, Payload, board_payload
+from stitchledger.render import BoardResult, Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
@@ -144,7 +144,7 @@ def _replay(lots: list[LotResult]) -> SwitchingReplay:
     return replay
 
 
-def switching_board(session: Session, *, as_of: date) -> Payload:
+def switching_board(session: Session, *, as_of: date) -> BoardResult:
     """Current AQL switching state per buyer, replayed from lot history."""
     grouped = _buyer_lots(session)
     switching_board_rows: list[Payload] = []
@@ -177,12 +177,11 @@ def switching_board(session: Session, *, as_of: date) -> Payload:
         switching_board_verdict = "normal_or_reduced"
     else:
         switching_board_verdict = "no_history"
-    return board_payload(
+    return (
         as_of,
         switching_board_rows,
         switching_board_verdict,
-        buyers=len(switching_board_rows),
-        by_state=by_state,
+        {"buyers": len(switching_board_rows), "by_state": by_state},
     )
 
 

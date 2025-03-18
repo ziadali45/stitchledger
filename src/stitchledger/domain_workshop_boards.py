@@ -12,11 +12,11 @@ from datetime import date
 
 from stitchledger import validate as v
 from stitchledger.errors import out_of_range
-from stitchledger.render import Payload, board_payload
+from stitchledger.render import BoardResult, Payload
 from stitchledger.store import Session, row_int
 
 
-def wash_batch_board(session: Session, *, as_of: date, days: int = 90) -> Payload:
+def wash_batch_board(session: Session, *, as_of: date, days: int = 90) -> BoardResult:
     """Wash batch outcomes and shrinkage against recipe target.
 
     Shrinkage drifting from target changes garment measurements
@@ -68,17 +68,15 @@ def wash_batch_board(session: Session, *, as_of: date, days: int = 90) -> Payloa
             }
         )
     failed_total = sum(int(str(entry["failed_batches"])) for entry in wash_entries)
-    return board_payload(
+    return (
         as_of,
         wash_entries,
-        "wash_failures" if failed_total else "wash_clean",
-        days=days,
-        processes=len(wash_entries),
-        failed_batches=failed_total,
+        ("wash_failures" if failed_total else "wash_clean"),
+        {"days": days, "processes": len(wash_entries), "failed_batches": failed_total},
     )
 
 
-def label_batch_board(session: Session, *, as_of: date) -> Payload:
+def label_batch_board(session: Session, *, as_of: date) -> BoardResult:
     """Label batches by kind and status with void share.
 
     Carton and piece labels are controlled stationery: void batches
@@ -117,16 +115,15 @@ def label_batch_board(session: Session, *, as_of: date) -> Payload:
             }
         )
     void_total = sum(int(str(entry["void_batches"])) for entry in label_entries)
-    return board_payload(
+    return (
         as_of,
         label_entries,
-        "label_voids_present" if void_total else "labels_clean",
-        label_kinds=len(label_entries),
-        void_batches=void_total,
+        ("label_voids_present" if void_total else "labels_clean"),
+        {"label_kinds": len(label_entries), "void_batches": void_total},
     )
 
 
-def incentive_payout_board(session: Session, *, as_of: date) -> Payload:
+def incentive_payout_board(session: Session, *, as_of: date) -> BoardResult:
     """Incentive payouts by period and scheme with zero-payout count.
 
     A scheme paying nobody is either miscalibrated or the line
@@ -164,16 +161,15 @@ def incentive_payout_board(session: Session, *, as_of: date) -> Payload:
             }
         )
     zero_total = sum(int(str(entry["zero_payouts"])) for entry in payout_entries)
-    return board_payload(
+    return (
         as_of,
         payout_entries,
-        "incentive_zeroes_present" if zero_total else "incentive_paying",
-        period_schemes=len(payout_entries),
-        zero_payouts=zero_total,
+        ("incentive_zeroes_present" if zero_total else "incentive_paying"),
+        {"period_schemes": len(payout_entries), "zero_payouts": zero_total},
     )
 
 
-def fit_comment_board(session: Session, *, as_of: date) -> Payload:
+def fit_comment_board(session: Session, *, as_of: date) -> BoardResult:
     """Open fit comments by area and severity with oldest age.
 
     A critical fit comment open past sample approval becomes a
@@ -214,10 +210,9 @@ def fit_comment_board(session: Session, *, as_of: date) -> Payload:
         for entry in comment_entries
         if entry["severity"] == "critical"
     )
-    return board_payload(
+    return (
         as_of,
         comment_entries,
-        "fit_critical_open" if critical_open else "fit_comments_managed",
-        area_severities=len(comment_entries),
-        critical_open=critical_open,
+        ("fit_critical_open" if critical_open else "fit_comments_managed"),
+        {"area_severities": len(comment_entries), "critical_open": critical_open},
     )

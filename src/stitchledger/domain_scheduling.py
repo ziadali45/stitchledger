@@ -18,7 +18,7 @@ from stitchledger import validate as v
 from stitchledger.domain_quality import shipment_release_check
 from stitchledger.errors import refused
 from stitchledger.records import create_record, get_record, transition_record
-from stitchledger.render import BoardResult, Payload, board_payload, dated_payload
+from stitchledger.render import BoardResult, Payload, dated_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
@@ -118,7 +118,7 @@ def reschedule_booking(
         return moved
 
 
-def schedule_board(session: Session, *, as_of: date) -> Payload:
+def schedule_board(session: Session, *, as_of: date) -> BoardResult:
     """Every open order with its booking, packing and cutoff risk.
 
     One set-based query joins the active booking, packed carton quantity
@@ -177,7 +177,7 @@ def schedule_board(session: Session, *, as_of: date) -> Payload:
             }
         )
     attention = counts["cutoff_missed"] + counts["unbooked_late"] + counts["at_risk"]
-    return board_payload(as_of, board, "attention" if attention else "clear", counts=counts)
+    return as_of, board, ("attention" if attention else "clear"), {"counts": counts}
 
 
 def quote_comparison(session: Session, po_id: int, *, cbm: str, as_of: date) -> BoardResult:

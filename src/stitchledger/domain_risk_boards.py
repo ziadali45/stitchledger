@@ -12,7 +12,7 @@ from datetime import date
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.render import BoardResult, Payload, board_payload
+from stitchledger.render import BoardResult, Payload
 from stitchledger.store import Session, row_int, row_text
 
 
@@ -97,7 +97,7 @@ def order_risk_scoreboard(session: Session, *, as_of: date) -> BoardResult:
     }
 
 
-def fabric_cover_horizon(session: Session, *, as_of: date) -> Payload:
+def fabric_cover_horizon(session: Session, *, as_of: date) -> BoardResult:
     """Inspected free metres against held demand, by fabric and colour.
 
     Cover is free inspected metres over metres already held in
@@ -163,11 +163,9 @@ def fabric_cover_horizon(session: Session, *, as_of: date) -> Payload:
         )
     short = sum(1 for fabric_cover_entry in cover_entries if fabric_cover_entry["state"] == "short")
     thin = sum(1 for fabric_cover_entry in cover_entries if fabric_cover_entry["state"] == "thin")
-    return board_payload(
+    return (
         as_of,
         cover_entries,
-        "cover_short" if short else "cover_thin" if thin else "cover_ok",
-        fabric_colours=len(cover_entries),
-        short=short,
-        thin=thin,
+        ("cover_short" if short else "cover_thin" if thin else "cover_ok"),
+        {"fabric_colours": len(cover_entries), "short": short, "thin": thin},
     )

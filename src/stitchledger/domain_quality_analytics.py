@@ -14,7 +14,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.render import Payload, board_payload
+from stitchledger.render import BoardResult, Payload
 from stitchledger.store import Session, row_int
 
 
@@ -23,7 +23,7 @@ def _window(as_of: date, window_days: int) -> tuple[date, date]:
     return as_of - timedelta(days=days), as_of - timedelta(days=2 * days)
 
 
-def defect_trend_board(session: Session, *, as_of: date, window_days: int = 90) -> Payload:
+def defect_trend_board(session: Session, *, as_of: date, window_days: int = 90) -> BoardResult:
     """Defect counts by category, current window against the prior one.
 
     A category is rising only with at least twenty current defects
@@ -102,24 +102,26 @@ def defect_trend_board(session: Session, *, as_of: date, window_days: int = 90) 
         defect_trend_verdict = "improving"
     else:
         defect_trend_verdict = "stable"
-    return board_payload(
+    return (
         as_of,
         defect_trend_entries,
         defect_trend_verdict,
-        window_days=window_days,
-        current_window=[current_start.isoformat(), as_of.isoformat()],
-        prior_window=[prior_start.isoformat(), current_start.isoformat()],
-        total_current=total_current,
-        total_prior=total_prior,
-        rising_categories=[
-            row["category"] for row in defect_trend_entries if row["state"] == "rising"
-        ],
+        {
+            "window_days": window_days,
+            "current_window": [current_start.isoformat(), as_of.isoformat()],
+            "prior_window": [prior_start.isoformat(), current_start.isoformat()],
+            "total_current": total_current,
+            "total_prior": total_prior,
+            "rising_categories": [
+                row["category"] for row in defect_trend_entries if row["state"] == "rising"
+            ],
+        },
     )
 
 
 def inspector_calibration_board(
     session: Session, *, as_of: date, window_days: int = 90, min_lots: int = 3
-) -> Payload:
+) -> BoardResult:
     """Inspector accept rate and defect density against the pooled rate.
 
     An inspector is flagged only with enough closed lots to judge:
@@ -192,17 +194,19 @@ def inspector_calibration_board(
         inspector_calibration_verdict = "calibrated"
     else:
         inspector_calibration_verdict = "no_closed_inspections"
-    return board_payload(
+    return (
         as_of,
         inspector_calibration_entries,
         inspector_calibration_verdict,
-        window_days=window_days,
-        min_lots=minimum,
-        lots=total_lots,
-        sampled=total_sampled,
-        defects=total_defects,
-        pooled_defects_per_hundred=str(v.quantize(pooled_dph)),
-        suspects=suspects,
+        {
+            "window_days": window_days,
+            "min_lots": minimum,
+            "lots": total_lots,
+            "sampled": total_sampled,
+            "defects": total_defects,
+            "pooled_defects_per_hundred": str(v.quantize(pooled_dph)),
+            "suspects": suspects,
+        },
     )
 
 
@@ -213,7 +217,7 @@ def rework_economics_board(
     rework_cents_per_piece: int,
     scrap_cents_per_piece: int,
     daily_capacity_pieces: int = 100,
-) -> Payload:
+) -> BoardResult:
     """Open rework queue by defect code: cost, scrap alternative, clearance.
 
     Codes clear oldest-first at the stated daily capacity, so each
@@ -281,16 +285,18 @@ def rework_economics_board(
         rework_economics_verdict = "scrap_cheaper"
     else:
         rework_economics_verdict = "rework_cheaper_than_scrap"
-    return board_payload(
+    return (
         as_of,
         rework_economics_entries,
         rework_economics_verdict,
-        rework_cents_per_piece=rework_rate,
-        scrap_cents_per_piece=scrap_rate,
-        daily_capacity_pieces=rework_economics_capacity,
-        open_pieces=total_pieces,
-        total_rework_cost_cents=total_rework,
-        total_scrap_cost_cents=total_scrap,
-        saving_vs_scrap_cents=total_scrap - total_rework,
-        days_to_clear=clear_days,
+        {
+            "rework_cents_per_piece": rework_rate,
+            "scrap_cents_per_piece": scrap_rate,
+            "daily_capacity_pieces": rework_economics_capacity,
+            "open_pieces": total_pieces,
+            "total_rework_cost_cents": total_rework,
+            "total_scrap_cost_cents": total_scrap,
+            "saving_vs_scrap_cents": total_scrap - total_rework,
+            "days_to_clear": clear_days,
+        },
     )

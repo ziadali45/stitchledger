@@ -16,7 +16,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.domain_incentives import validate_period
-from stitchledger.render import BoardResult, Payload, board_payload
+from stitchledger.render import BoardResult, Payload
 from stitchledger.store import Session, row_decimal, row_int
 
 PEAK_RATIO_THRESHOLD = Decimal(2)
@@ -160,7 +160,7 @@ def wash_process_board(session: Session) -> BoardResult:
     }
 
 
-def meter_freshness_board(session: Session, *, as_of: date, stale_days: int = 35) -> Payload:
+def meter_freshness_board(session: Session, *, as_of: date, stale_days: int = 35) -> BoardResult:
     """Active meters by days since last reading; never-read is stale."""
     threshold = v.require_range(stale_days, "stale_days", 7, 365)
     meter_freshness_rows = session.fetchall(
@@ -203,11 +203,9 @@ def meter_freshness_board(session: Session, *, as_of: date, stale_days: int = 35
         meter_freshness_verdict = "fresh"
     else:
         meter_freshness_verdict = "no_meters"
-    return board_payload(
+    return (
         as_of,
         meter_freshness_entries,
         meter_freshness_verdict,
-        stale_days=threshold,
-        meters=len(meter_freshness_entries),
-        stale_meters=stale,
+        {"stale_days": threshold, "meters": len(meter_freshness_entries), "stale_meters": stale},
     )
