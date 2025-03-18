@@ -13,7 +13,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.domain_capa_analytics import severity_exposure
-from stitchledger.render import Payload, board_payload
+from stitchledger.render import BoardResult, Payload
 from stitchledger.store import Session
 
 
@@ -30,7 +30,7 @@ class _OwnerForecast:
 
 def capa_closure_forecast(
     session: Session, *, as_of: date, horizon_days: int = 30, closures_per_week: int = 2
-) -> Payload:
+) -> BoardResult:
     """Forecast CAPA backlog clearance at a stated closure capacity.
 
     The ageing board says how bad the open book is today; this board
@@ -109,22 +109,19 @@ def capa_closure_forecast(
         forecast_verdict = "closure_beyond_capacity"
     else:
         forecast_verdict = "closure_on_track"
-    return board_payload(
-        as_of,
-        owner_entries,
-        forecast_verdict,
-        horizon_days=horizon,
-        horizon_end=horizon_end.isoformat(),
-        closures_per_week=capacity,
-        open_actions=open_actions,
-        overdue=overdue,
-        critical_overdue=critical_overdue,
-        due_in_horizon=due_in_horizon,
-        must_close_in_horizon=must_close,
-        required_per_week=str(v.quantize(required_per_week)),
-        capacity_gap_per_week=str(v.quantize(max(required_per_week - capacity, Decimal(0)))),
-        weeks_to_clear=str(v.quantize(weeks_to_clear)),
-        projected_clear_date=projected_clear.isoformat() if open_actions else None,
-        total_exposure=str(v.quantize(total_exposure)),
-        owners=len(owner_entries),
-    )
+    return as_of, owner_entries, forecast_verdict, {
+        "horizon_days": horizon,
+        "horizon_end": horizon_end.isoformat(),
+        "closures_per_week": capacity,
+        "open_actions": open_actions,
+        "overdue": overdue,
+        "critical_overdue": critical_overdue,
+        "due_in_horizon": due_in_horizon,
+        "must_close_in_horizon": must_close,
+        "required_per_week": str(v.quantize(required_per_week)),
+        "capacity_gap_per_week": str(v.quantize(max(required_per_week - capacity, Decimal(0)))),
+        "weeks_to_clear": str(v.quantize(weeks_to_clear)),
+        "projected_clear_date": projected_clear.isoformat() if open_actions else None,
+        "total_exposure": str(v.quantize(total_exposure)),
+        "owners": len(owner_entries),
+    }

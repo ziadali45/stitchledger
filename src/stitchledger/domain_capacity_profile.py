@@ -13,13 +13,13 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.dates import business_days_between
 from stitchledger.domain_dispatch import daily_capacity, open_work
-from stitchledger.render import Payload, board_payload
+from stitchledger.render import BoardResult, Payload
 from stitchledger.store import Session
 
 
 def schedule_capacity_profile(
     session: Session, *, as_of: date, efficiency_bp: int = 8000, horizon_weeks: int = 12
-) -> Payload:
+) -> BoardResult:
     """Cumulative remaining work by ship week against cumulative capacity.
 
     Weekly booked load can look fine while the book as a whole is
@@ -99,18 +99,15 @@ def schedule_capacity_profile(
         if cumulative_required
         else "clear"
     )
-    return board_payload(
-        as_of,
-        rows,
-        verdict,
-        active_lines=line_count,
-        daily_capacity_minutes=str(v.quantize(capacity)),
-        horizon_weeks=weeks,
-        total_remaining_minutes=str(v.quantize(cumulative_required)),
-        first_infeasible_week=first_infeasible,
-        max_shortfall_minutes=str(v.quantize(max_shortfall)),
-        extra_daily_minutes=str(v.quantize(extra_daily)),
-        overdue_orders=overdue,
-        beyond_horizon_orders=beyond,
-        finished_orders=finished,
-    )
+    return as_of, rows, verdict, {
+        "active_lines": line_count,
+        "daily_capacity_minutes": str(v.quantize(capacity)),
+        "horizon_weeks": weeks,
+        "total_remaining_minutes": str(v.quantize(cumulative_required)),
+        "first_infeasible_week": first_infeasible,
+        "max_shortfall_minutes": str(v.quantize(max_shortfall)),
+        "extra_daily_minutes": str(v.quantize(extra_daily)),
+        "overdue_orders": overdue,
+        "beyond_horizon_orders": beyond,
+        "finished_orders": finished,
+    }

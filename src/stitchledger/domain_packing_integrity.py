@@ -11,11 +11,13 @@ from __future__ import annotations
 from datetime import date
 
 from stitchledger import validate as v
-from stitchledger.render import Payload, board_payload
+from stitchledger.render import BoardResult, Payload
 from stitchledger.store import Session, row_decimal, row_int
 
 
-def packing_integrity_board(session: Session, *, as_of: date, max_carton_kg: str = "25") -> Payload:
+def packing_integrity_board(
+    session: Session, *, as_of: date, max_carton_kg: str = "25"
+) -> BoardResult:
     """Packed cartons audited against open orders, colour matrix and weight cap.
 
     Per-order plans judge one order at a time; this board judges the
@@ -108,15 +110,17 @@ def packing_integrity_board(session: Session, *, as_of: date, max_carton_kg: str
         board_verdict = "packing_incomplete"
     else:
         board_verdict = "packing_complete"
-    return board_payload(
+    return (
         as_of,
         entries,
         board_verdict,
-        max_carton_kg=str(weight_cap),
-        open_orders=len(entries),
-        orders_with_issues=issues,
-        orders_incomplete=incomplete,
-        ordered_pieces=total_ordered,
-        packed_pieces=total_packed,
-        packed_pct=v.percent_text(total_packed, total_ordered),
+        {
+            "max_carton_kg": str(weight_cap),
+            "open_orders": len(entries),
+            "orders_with_issues": issues,
+            "orders_incomplete": incomplete,
+            "ordered_pieces": total_ordered,
+            "packed_pieces": total_packed,
+            "packed_pct": v.percent_text(total_packed, total_ordered),
+        },
     )
