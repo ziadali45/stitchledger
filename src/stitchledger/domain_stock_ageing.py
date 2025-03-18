@@ -185,12 +185,14 @@ def remnant_plan(session: Session, *, min_metres: str) -> BoardResult:
         for group in groups.values()
     ]
     remnant_plan_total = usable + below
-    return ("usable" if usable > 0 else "none_usable"), {
-        "min_metres": str(minimum),
-        "groups": rendered,
-        "usable_metres": str(v.quantize(usable, "0.01")),
-        "below_minimum_metres": str(v.quantize(below, "0.01")),
-        "below_minimum_pct": v.percent_text(int(below * 100), int(remnant_plan_total * 100))
-        if remnant_plan_total
-        else "0.00",
-    }
+    return ("usable" if usable > 0 else "none_usable"), Payload(
+        {
+            "min_metres": str(minimum),
+            "groups": rendered,
+            "usable_metres": str(v.quantize(usable, "0.01")),
+            "below_minimum_metres": str(v.quantize(below, "0.01")),
+            "below_minimum_pct": v.percent_text(int(below * 100), int(remnant_plan_total * 100))
+            if remnant_plan_total
+            else "0.00",
+        }
+    )

@@ -27,7 +27,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.records import get_record
-from stitchledger.render import BoardResult, Payload, board_payload
+from stitchledger.render import BoardResult, Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, require_row, row_int
 
@@ -51,7 +51,7 @@ def _band(score: Decimal) -> str:
     return "low"
 
 
-def buyer_risk_board(session: Session, *, as_of: date) -> Payload:
+def buyer_risk_board(session: Session, *, as_of: date) -> BoardResult:
     """Composite buyer risk scores, worst first, components stated."""
     buyer_risk_rows = session.fetchall(
         "SELECT b.code AS buyer, b.status,"
@@ -119,14 +119,11 @@ def buyer_risk_board(session: Session, *, as_of: date) -> Payload:
         buyer_risk_verdict = "watch_present"
     else:
         buyer_risk_verdict = "calm"
-    return board_payload(
-        as_of,
-        scored,
-        buyer_risk_verdict,
-        buyers=len(scored),
-        factory_open_value_cents=factory_open,
-        by_band=bands,
-    )
+    return as_of, scored, buyer_risk_verdict, {
+        "buyers": len(scored),
+        "factory_open_value_cents": factory_open,
+        "by_band": bands,
+    }
 
 
 def _bucket(days_overdue: int) -> str:

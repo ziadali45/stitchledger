@@ -21,7 +21,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.records import get_record
-from stitchledger.render import BoardResult, Payload, board_payload
+from stitchledger.render import BoardResult, Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
@@ -56,7 +56,7 @@ def severity_exposure(severity: str, days_overdue: int) -> Decimal:
     return v.quantize(aged)
 
 
-def capa_ageing_board(session: Session, *, as_of: date) -> Payload:
+def capa_ageing_board(session: Session, *, as_of: date) -> BoardResult:
     """Open CAPA actions aged into buckets, exposure-weighted, worst first."""
     capa_ageing_rows = session.fetchall(
         "SELECT c.code, c.action, c.owner, c.due_date, c.status,"
@@ -121,21 +121,18 @@ def capa_ageing_board(session: Session, *, as_of: date) -> Payload:
         capa_ageing_verdict = "due_within_7"
     else:
         capa_ageing_verdict = "clear"
-    return board_payload(
-        as_of,
-        capa_ageing_entries,
-        capa_ageing_verdict,
-        open_actions=len(capa_ageing_entries),
-        overdue=overdue,
-        critical_overdue=critical_overdue,
-        due_within_7=due_within_7,
-        buckets=buckets,
-        total_exposure=str(v.quantize(total_exposure)),
-        owners=owner_rows,
-    )
+    return as_of, capa_ageing_entries, capa_ageing_verdict, {
+        "open_actions": len(capa_ageing_entries),
+        "overdue": overdue,
+        "critical_overdue": critical_overdue,
+        "due_within_7": due_within_7,
+        "buckets": buckets,
+        "total_exposure": str(v.quantize(total_exposure)),
+        "owners": owner_rows,
+    }
 
 
-def repeat_finding_board(session: Session, *, as_of: date, window_days: int = 365) -> Payload:
+def repeat_finding_board(session: Session, *, as_of: date, window_days: int = 365) -> BoardResult:
     """Buyer/category pairs with recurring findings inside the window.
 
     A pair is a repeat at three findings, or two criticals: either
@@ -175,15 +172,12 @@ def repeat_finding_board(session: Session, *, as_of: date, window_days: int = 36
         repeat_finding_verdict = "watch"
     else:
         repeat_finding_verdict = "clear"
-    return board_payload(
-        as_of,
-        repeat_finding_entries,
-        repeat_finding_verdict,
-        window_days=window,
-        since=since,
-        pairs=len(repeat_finding_entries),
-        repeat_pairs=repeats,
-    )
+    return as_of, repeat_finding_entries, repeat_finding_verdict, {
+        "window_days": window,
+        "since": since,
+        "pairs": len(repeat_finding_entries),
+        "repeat_pairs": repeats,
+    }
 
 
 def buyer_audit_profile(session: Session, buyer_id: int, *, as_of: date) -> BoardResult:

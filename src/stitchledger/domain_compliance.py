@@ -15,7 +15,7 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.errors import StitchError, bad_transition, refused
 from stitchledger.records import get_record
-from stitchledger.render import BoardResult, Payload, board_payload
+from stitchledger.render import BoardResult, Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int
 
@@ -49,12 +49,14 @@ def chemical_check(
         (substance, unit),
     )
     if chemical_row is None:
-        return "no_restriction", {
-            "substance": substance,
-            "result": str(chemical_check_value),
-            "unit": unit,
-            "restriction": None,
-        }
+        return "no_restriction", Payload(
+            {
+                "substance": substance,
+                "result": str(chemical_check_value),
+                "unit": unit,
+                "restriction": None,
+            }
+        )
     chemical_check_limit = row_decimal(chemical_row, "limit_value")
     return ("pass" if chemical_check_value <= chemical_check_limit else "fail"), {
         "substance": substance,
@@ -157,7 +159,7 @@ def capa_status(session: Session, finding_id: int, *, as_of: date) -> BoardResul
     }
 
 
-def capa_overdue(session: Session, *, as_of: date) -> Payload:
+def capa_overdue(session: Session, *, as_of: date) -> BoardResult:
     """Every overdue CAPA action across findings, worst severity first."""
     capa_overdue_rows = session.fetchall(
         "SELECT c.code, c.action, c.owner, c.due_date, c.status,"
@@ -172,7 +174,7 @@ def capa_overdue(session: Session, *, as_of: date) -> Payload:
         {**row, "days_overdue": (as_of - v.parse_date(row["due_date"], "due_date")).days}
         for row in capa_overdue_rows
     ]
-    return board_payload(as_of, enriched, "overdue" if enriched else "clear", overdue=len(enriched))
+    return as_of, enriched, "overdue" if enriched else "clear", {"overdue": len(enriched)}
 
 
 def close_finding(session: Session, key: object, *, actor: str) -> Payload:

@@ -85,10 +85,9 @@ def skill_matrix(session: Session) -> BoardResult:
         matrix.append(skill_matrix_entry)
         if skill_matrix_entry["single_cover"]:
             single_cover.append({"line_code": row["line_code"], "skill_grade": row["skill_grade"]})
-    return ("single_cover_risk" if single_cover else "covered"), {
-        "rows": matrix,
-        "single_cover": single_cover,
-    }
+    return ("single_cover_risk" if single_cover else "covered"), Payload(
+        {"rows": matrix, "single_cover": single_cover}
+    )
 
 
 def training_plan(session: Session, *, target_efficiency_bp: int) -> BoardResult:
