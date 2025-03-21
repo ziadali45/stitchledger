@@ -31,6 +31,7 @@ from stitchledger.domain_coverage import (
 )
 from stitchledger.domain_documents import buyer_concentration, shipment_documents
 from stitchledger.domain_export import export_audit_csv, export_report_csv
+from stitchledger.domain_inspection_backlog import inspection_backlog_board
 from stitchledger.domain_inventory import committed_value, inventory_value
 from stitchledger.domain_operations_boards import (
     carton_cube_board,
@@ -96,6 +97,7 @@ LINE = "sewing_lines"
 def analytics_commands() -> list[Command]:
     return [
         *quality_rows(
+            ("quality inspection-backlog", inspection_backlog_board, ("backlog_stale",)),
             ("quality rework-summary", rework_summary, ("aged_backlog",)),
             ("quality first-pass", first_pass),
             ("purchase-order defect-profile", defect_profile, ("critical_present",)),
