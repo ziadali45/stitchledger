@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 491
+Leaf commands: 492
 
 ## actor
 
@@ -831,6 +831,8 @@ Leaf commands: 491
   Accepted-lot yield and defect rate per closed inspection kind. Permission: quality.
 - `stitchledger quality fit-comments --as-of VALUE`
   Open fit comments by area and severity with oldest age. Permission: quality.
+- `stitchledger quality inspection-backlog --as-of VALUE`
+  Open inspections by kind with pending results and oldest age. Permission: quality.
 - `stitchledger quality inspector-calibration --as-of VALUE --window-days VALUE --min-lots VALUE`
   Inspector accept rate and defect density against the pooled rate. Permission: quality.
 - `stitchledger quality inspector-workload --as-of VALUE --days VALUE`
