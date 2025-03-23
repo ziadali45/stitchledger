@@ -12,6 +12,7 @@ from stitchledger.calc_compliance_models import COMPLIANCE_MODEL_CALCS
 from stitchledger.calc_fabric_physical_models import FABRIC_PHYSICAL_CALCS
 from stitchledger.calc_fabric_surface_models import FABRIC_SURFACE_CALCS
 from stitchledger.calc_fastness_models import FASTNESS_MODEL_CALCS
+from stitchledger.calc_fire_safety_models import FIRE_SAFETY_MODEL_CALCS
 from stitchledger.calc_lab_models import LAB_MODEL_CALCS
 from stitchledger.calc_quality_analytics import QUALITY_ANALYTICS_CALCS
 from stitchledger.calc_quality_cost import QUALITY_COST_CALCS
@@ -218,4 +219,5 @@ QUALITY_CALCS: tuple[Calc, ...] = (
     + SAFETY_MODEL_CALCS
     + LAB_MODEL_CALCS
     + FASTNESS_MODEL_CALCS
+    + FIRE_SAFETY_MODEL_CALCS
 )
