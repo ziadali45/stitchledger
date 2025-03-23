@@ -1,0 +1,47 @@
+"""Round-7 insight report outcomes over the seeded factory."""
+
+from __future__ import annotations
+
+from tests.conftest import Cli
+
+ROUND7_NAMES = [
+    "invoice-due-month-outstanding",
+    "inspection-defect-rate-by-kind",
+    "rework-repeat-bundles-by-defect",
+    "carton-density-by-colour",
+    "shipment-quantity-by-method-status",
+    "bundle-open-age-by-stage",
+    "cut-plan-planned-share-of-order",
+    "operator-grade-mix-by-line",
+    "style-category-sold-value",
+    "fabric-roll-gsm-spread-by-fabric",
+    "trim-zero-stock-items",
+    "sample-overdue-days-by-kind",
+]
+
+
+def _report(factory: Cli, name: str) -> dict:
+    return factory.ok("report run", name=name, as_of="2026-04-10")
+
+
+def test_round7_reports_run(factory: Cli) -> None:
+    for name in ROUND7_NAMES:
+        result = _report(factory, name)
+        assert result["report"] == name
+        assert result["total"] == len(result["rows"])
+
+
+def test_invoice_due_month_outstanding(factory: Cli) -> None:
+    factory.invoice(
+        "INV-1", amount_cents="1000.00", issued_date="2026-04-05", due_date="2026-05-20"
+    )
+    factory.ok("invoice pay", key="INV-1", amount="400.00")
+    (row,) = _report(factory, "invoice-due-month-outstanding")["rows"]
+    assert row["due_month"] == "2026-05"
+    assert row["outstanding_cents"] == 60000
+
+
+def test_style_category_sold_value(factory: Cli) -> None:
+    (row,) = _report(factory, "style-category-sold-value")["rows"]
+    assert row["pieces"] == 1000
+    assert row["value_cents"] == 625000
