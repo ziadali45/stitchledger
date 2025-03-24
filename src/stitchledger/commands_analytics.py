@@ -31,6 +31,7 @@ from stitchledger.domain_coverage import (
 )
 from stitchledger.domain_documents import buyer_concentration, shipment_documents
 from stitchledger.domain_export import export_audit_csv, export_report_csv
+from stitchledger.domain_gsm_variance import gsm_variance_board
 from stitchledger.domain_inspection_backlog import inspection_backlog_board
 from stitchledger.domain_inventory import committed_value, inventory_value
 from stitchledger.domain_operations_boards import (
@@ -110,6 +111,7 @@ def analytics_commands() -> list[Command]:
             ),
         ),
         *query_rows(
+            ("fabric gsm-variance", gsm_variance_board, ("gsm_wandering",)),
             ("fabric trim-queue", trim_queue, ("shortage",)),
             ("purchase-order trim-position", order_trim_position, ("shortage",)),
             ("fabric trim-reorder", trim_reorder, ("reorder_needed",)),
