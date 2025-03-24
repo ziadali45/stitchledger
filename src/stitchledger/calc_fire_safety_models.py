@@ -12,6 +12,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped
+from stitchledger.errors import out_of_range
 
 C = grouped("quality")
 
@@ -127,6 +128,123 @@ def emergency_light_duration(values: Values) -> CalcResult:
         "stored_wh": v.quantize(battery_ah * voltage),
         "duration_hours": v.quantize(duration_hours),
         "margin_hours": v.quantize(duration_hours - 3),
+    }
+
+
+@C("distance_m speed_m_min doors:i")
+def evacuation_travel_time(values: Values) -> CalcResult:
+    """Travel time to the nearest exit at walking speed, per door load.
+
+    Flow time queues at doors; travel time walks to them. The sum
+    is the evacuation estimate, and distance against a 45-metre
+    travel limit is the layout check behind it.
+    """
+    distance_m = values.positive("distance_m")
+    speed = values.positive("speed_m_min")
+    door_count = values.positive_int("doors")
+    travel_minutes = distance_m / speed
+    return "travel_long" if distance_m > 45 else "travel_within_limit", {
+        "travel_minutes": v.quantize(travel_minutes),
+        "travel_seconds": v.quantize(travel_minutes * 60),
+        "metres_per_door": v.quantize(distance_m / door_count),
+    }
+
+
+@C("tank_litres demand_l_min reserve_minutes:i")
+def sprinkler_tank_duration(values: Values) -> CalcResult:
+    """Sprinkler tank duration at design demand against reserve time.
+
+    Tank volume divided by demand is how long sprinklers run
+    before the tank empties; against the required reserve it
+    states whether storage or demand is the shortfall.
+    """
+    tank_litres = values.positive("tank_litres")
+    demand = values.positive("demand_l_min")
+    reserve_minutes = values.positive_int("reserve_minutes")
+    duration = tank_litres / demand
+    return "tank_short" if duration < reserve_minutes else "tank_held", {
+        "duration_minutes": v.quantize(duration),
+        "required_litres": v.quantize(demand * reserve_minutes),
+        "margin_litres": v.quantize(tank_litres - demand * reserve_minutes),
+    }
+
+
+@C("fabric_kg ignition_temp_c ambient_c")
+def fabric_ignition_margin(values: Values) -> CalcResult:
+    """Ignition temperature margin over the hottest ambient exposure.
+
+    Stored fabric near heat sources lives on the gap between
+    ambient peak and ignition; the margin in degrees, with the
+    mass at risk, ranks which store needs separation first.
+    """
+    fabric_kg = values.positive("fabric_kg")
+    ignition_temp = values.positive("ignition_temp_c")
+    ambient_temp = values.positive("ambient_c")
+    margin = ignition_temp - ambient_temp
+    return "ignition_close" if margin < 100 else "ignition_distant", {
+        "margin_c": v.quantize(margin),
+        "fabric_kg": v.quantize(fabric_kg),
+        "margin_pct_of_ignition": v.quantize(margin * 100 / ignition_temp),
+    }
+
+
+@C("workers:i trained:i drills_per_year:i")
+def fire_drill_coverage(values: Values) -> CalcResult:
+    """Trained-worker share and drill frequency against the roster.
+
+    Evacuation plans assume trained marshals on every shift;
+    trained share at the stated drill frequency states whether
+    coverage is a roster fact or a certificate on the wall.
+    """
+    worker_count = values.positive_int("workers")
+    trained_count = values.positive_int("trained")
+    drill_count = values.positive_int("drills_per_year")
+    if trained_count > worker_count:
+        raise out_of_range("trained cannot exceed workers", field="trained")
+    trained_share = Decimal(trained_count) / worker_count
+    return "coverage_thin" if trained_share < Decimal("0.1") else "coverage_held", {
+        "trained_pct": v.quantize(trained_share * 100),
+        "workers_per_trained": v.quantize(Decimal(worker_count) / trained_count),
+        "drills_per_year": drill_count,
+    }
+
+
+@C("hose_length_m pressure_bar nozzle_mm")
+def hose_reel_reach(values: Values) -> CalcResult:
+    """Hose-reel jet reach estimate from pressure and nozzle size.
+
+    Jet range grows with pressure and nozzle diameter; reach
+    against hose length states the radius one reel actually
+    protects before a second reel is the answer.
+    """
+    hose_length = values.positive("hose_length_m")
+    pressure = values.positive("pressure_bar")
+    nozzle_mm = values.positive("nozzle_mm")
+    jet_reach = pressure * nozzle_mm / 10
+    return "reach_short" if jet_reach < 10 else "reach_held", {
+        "jet_reach_m": v.quantize(jet_reach),
+        "protected_radius_m": v.quantize(hose_length + jet_reach),
+        "hose_length_m": v.quantize(hose_length),
+    }
+
+
+@C("detectors:i area_m2 spacing_m")
+def smoke_detector_density(values: Values) -> CalcResult:
+    """Smoke detector coverage area each against spacing provision.
+
+    Area per detector against the spacing square states whether
+    detection coverage is dense enough to catch a smouldering
+    bale before it is a compartment fire.
+    """
+    detector_count = values.positive_int("detectors")
+    area_m2 = values.positive("area_m2")
+    spacing_m = values.positive("spacing_m")
+    area_each = area_m2 / detector_count
+    spacing_area = spacing_m * spacing_m
+    return "detection_sparse" if area_each > spacing_area else "detection_dense", {
+        "area_per_detector_m2": v.quantize(area_each),
+        "spacing_area_m2": v.quantize(spacing_area),
+        "required_detectors": ceil(area_m2 / spacing_area),
     }
 
 
