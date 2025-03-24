@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 492
+Leaf commands: 493
 
 ## actor
 
@@ -273,6 +273,8 @@ Leaf commands: 492
   Inspected free metres against held demand, by fabric and colour. Permission: read.
 - `stitchledger fabric cutting-stock-plan --fabric-code VALUE* --colour VALUE* --lay-length-m VALUE* --lays-required VALUE* --end-loss-m VALUE`
   Plan lays from free rolls of one fabric and colour. Permission: fabric.
+- `stitchledger fabric gsm-variance --as-of VALUE`
+  GSM mean, spread and spread share by fabric and supplier. Permission: read.
 - `stitchledger fabric inventory-value `
   Fabric, trim and remnant stock valued at declared cost. Permission: read.
 - `stitchledger fabric relaxation-board --as-of VALUE --relaxation-days VALUE`
