@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 493
+Leaf commands: 494
 
 ## actor
 
@@ -703,6 +703,8 @@ Leaf commands: 493
   Packed cartons audited against open orders, colour matrix and weight cap. Permission: production.
 - `stitchledger planning sample-ageing --as-of VALUE`
   Samples awaiting buyer decision, aged against their due dates. Permission: read.
+- `stitchledger planning size-mix --as-of VALUE`
+  Open-order pieces and share by size, largest share flagged. Permission: read.
 - `stitchledger planning subcontractor-performance --as-of VALUE`
   Subcontract vendor yield, rejection and overdue open quantity. Permission: read.
 - `stitchledger planning tna-float --as-of VALUE`
