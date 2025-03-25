@@ -40,6 +40,7 @@ from stitchledger.domain_operations_boards import (
     supplier_roll_quality,
     tna_float_board,
 )
+from stitchledger.domain_operator_spread import operator_spread_board
 from stitchledger.domain_people import cover_plan, line_output, operator_roster
 from stitchledger.domain_planning_boards import (
     amendment_ageing_board,
@@ -122,6 +123,12 @@ def analytics_commands() -> list[Command]:
             ("sewing-line cover-plan", cover_plan, ("line_down",)),
         ),
         *production_rows(
+            (
+                "people efficiency-spread",
+                operator_spread_board,
+                ("spread_dispersed",),
+                {"mutation": False},
+            ),
             (
                 "people skill-coverage",
                 skill_coverage_board,
