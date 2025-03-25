@@ -45,3 +45,26 @@ def test_style_category_sold_value(factory: Cli) -> None:
     (row,) = _report(factory, "style-category-sold-value")["rows"]
     assert row["pieces"] == 1000
     assert row["value_cents"] == 625000
+
+
+ROUND7_MORE_NAMES = [
+    "production-hour-band-output",
+    "defect-count-by-inspector",
+    "maintenance-interval-by-kind",
+    "meter-reading-span-by-meter",
+    "wash-batch-weight-by-recipe",
+    "label-serial-span-by-kind-status",
+    "remnant-stock-by-fabric-status",
+    "reservation-held-age-by-order",
+    "certificate-matrix-by-kind-issuer",
+    "audit-finding-age-by-buyer-severity",
+    "capa-closure-rate-by-owner",
+    "fit-comment-backlog-by-round",
+]
+
+
+def test_round7_more_reports_run(factory: Cli) -> None:
+    for name in ROUND7_MORE_NAMES:
+        result = _report(factory, name)
+        assert result["report"] == name
+        assert result["total"] == len(result["rows"])
