@@ -59,6 +59,7 @@ from stitchledger.domain_quality_boards import (
     rework_ageing_cost,
 )
 from stitchledger.domain_rework import defect_profile, first_pass, rework_summary
+from stitchledger.domain_rework_repeat import rework_repeat_board
 from stitchledger.domain_risk_boards import fabric_cover_horizon, order_risk_scoreboard
 from stitchledger.domain_route import finishing_rework, finishing_route
 from stitchledger.domain_size_mix import size_mix_board
@@ -100,6 +101,7 @@ LINE = "sewing_lines"
 def analytics_commands() -> list[Command]:
     return [
         *quality_rows(
+            ("quality rework-repeat", rework_repeat_board, ("rework_systemic",)),
             ("quality inspection-backlog", inspection_backlog_board, ("backlog_stale",)),
             ("quality rework-summary", rework_summary, ("aged_backlog",)),
             ("quality first-pass", first_pass),
