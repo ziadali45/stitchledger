@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 495
+Leaf commands: 496
 
 ## actor
 
@@ -658,7 +658,7 @@ Leaf commands: 495
 - `stitchledger people cross-training --as-of VALUE --target-per-skill VALUE`
   Deficit per skill against target depth, with named trainee candidates. Permission: production.
 - `stitchledger people efficiency-spread --as-of VALUE`
-  Efficiency mean, range and spread share by sewing line. Permission: production; mutation.
+  Efficiency mean, range and spread share by sewing line. Permission: production.
 - `stitchledger people skill-coverage --as-of VALUE`
   Certified depth per skill; one operator is a single point of failure. Permission: production.
 - `stitchledger people skill-matrix `
@@ -847,6 +847,8 @@ Leaf commands: 495
   Open rework pieces aged and priced at a stated piece cost. Permission: quality.
 - `stitchledger quality rework-economics --as-of VALUE --rework-cents-per-piece VALUE* --scrap-cents-per-piece VALUE* --daily-capacity-pieces VALUE`
   Open rework queue by defect code: cost, scrap alternative, clearance. Permission: quality.
+- `stitchledger quality rework-repeat --as-of VALUE`
+  Rework orders, distinct bundles and repeat share by defect. Permission: quality.
 - `stitchledger quality rework-summary --as-of VALUE`
   Open rework aged into buckets, with scrap share of closed work. Permission: quality.
 - `stitchledger quality severity-mix --as-of VALUE --days VALUE`
