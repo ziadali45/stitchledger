@@ -12,6 +12,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped
+from stitchledger.errors import out_of_range
 
 C = grouped("planning")
 
@@ -131,6 +132,125 @@ def cross_dock_throughput(values: Values) -> CalcResult:
         "cartons_per_door_hour": v.quantize(rate),
         "cartons_per_hour": v.quantize(Decimal(carton_count) / window_hours),
         "minutes_per_carton_door": v.quantize(Decimal(60) / rate, "0.0001"),
+    }
+
+
+@C("cartons:i cartons_per_pallet:i pallets:i")
+def pallet_capacity_plan(values: Values) -> CalcResult:
+    """Pallets required for a carton count against pallets provided.
+
+    Cartons per pallet is set by footprint and stack height;
+    required pallets against provided states whether the loading
+    plan fits the pallet pool or rents more.
+    """
+    carton_count = values.positive_int("cartons")
+    per_pallet = values.positive_int("cartons_per_pallet")
+    pallet_count = values.positive_int("pallets")
+    required = ceil(Decimal(carton_count) / per_pallet)
+    return "pallets_short" if pallet_count < required else "pallets_held", {
+        "required_pallets": required,
+        "provided_pallets": pallet_count,
+        "cartons_on_last_pallet": carton_count - (required - 1) * per_pallet,
+    }
+
+
+@C("value:m duty_bp:bp freight:m")
+def landed_cost_buildup(values: Values) -> CalcResult:
+    """Landed cost from goods value, duty share and freight.
+
+    Duty applies to the customs value; freight adds after duty.
+    Landed total and uplift share state what the buyer-side cost
+    really is against the invoice price.
+    """
+    value_cents = values.positive_int("value")
+    duty_share = values.bp_frac("duty_bp")
+    freight_cents = values.integer("freight")
+    duty_cents = ceil(Decimal(value_cents) * duty_share)
+    landed_cents = value_cents + duty_cents + freight_cents
+    return "uplift_heavy" if landed_cents > value_cents * Decimal("1.25") else "uplift_standard", {
+        "duty_cents": duty_cents,
+        "landed_cents": landed_cents,
+        "uplift_pct": v.quantize(Decimal(landed_cents - value_cents) * 100 / value_cents),
+    }
+
+
+@C("distance_km speed_kmh handling_hours")
+def transit_time_estimate(values: Values) -> CalcResult:
+    """Transit days from distance, speed and handling time.
+
+    Driving or sailing time plus port handling is the lead time
+    the ship date must absorb; stated in days it feeds the TNA
+    rather than a carrier brochure.
+    """
+    distance_km = values.positive("distance_km")
+    speed_kmh = values.positive("speed_kmh")
+    handling_hours = values.positive("handling_hours")
+    transit_hours = distance_km / speed_kmh + handling_hours
+    return "transit_long" if transit_hours > 24 * 30 else "transit_standard", {
+        "transit_hours": v.quantize(transit_hours),
+        "transit_days": v.quantize(transit_hours / 24),
+        "handling_share_pct": v.quantize(handling_hours * 100 / transit_hours),
+    }
+
+
+@C("kg volume_m3 divisor")
+def volumetric_weight_check(values: Values) -> CalcResult:
+    """Volumetric weight against actual weight at a stated divisor.
+
+    Carriers charge the greater of actual and volumetric weight;
+    chargeable weight and the volumetric share state whether
+    carton cube or garment mass sets the freight bill.
+    """
+    actual_kg = values.positive("kg")
+    volume_m3 = values.positive("volume_m3")
+    divisor = values.positive("divisor")
+    volumetric_kg = volume_m3 * 1_000_000 / divisor
+    chargeable = max(actual_kg, volumetric_kg)
+    return "volumetric_charged" if volumetric_kg > actual_kg else "actual_charged", {
+        "volumetric_kg": v.quantize(volumetric_kg),
+        "chargeable_kg": v.quantize(chargeable),
+        "density_kg_m3": v.quantize(actual_kg / volume_m3),
+    }
+
+
+@C("shipments:i on_time:i late_days")
+def carrier_reliability_score(values: Values) -> CalcResult:
+    """Carrier on-time share with average late days when late.
+
+    On-time share alone hides how late the late shipments were;
+    both figures together rank carriers for the next booking
+    round instead of the cheapest quote winning by default.
+    """
+    shipment_count = values.positive_int("shipments")
+    on_time_count = values.positive_int("on_time")
+    late_days = values.positive("late_days")
+    if on_time_count > shipment_count:
+        raise out_of_range("on_time cannot exceed shipments", field="on_time")
+    on_time_share = Decimal(on_time_count) / shipment_count
+    return "carrier_unreliable" if on_time_share < Decimal("0.85") else "carrier_reliable", {
+        "on_time_pct": v.quantize(on_time_share * 100),
+        "late_shipments": shipment_count - on_time_count,
+        "avg_late_days": v.quantize(late_days),
+    }
+
+
+@C("cartons:i damage_bp:bp carton_value:m")
+def transit_damage_cost(values: Values) -> CalcResult:
+    """Expected transit damage cost at a stated damage rate.
+
+    Damage rate times cartons times carton value is the expected
+    loss the insurance and packaging decisions are priced
+    against, per shipment rather than per claim.
+    """
+    carton_count = values.positive_int("cartons")
+    damage_share = values.bp_frac("damage_bp")
+    carton_value = values.positive_int("carton_value")
+    damaged = Decimal(carton_count) * damage_share
+    expected_cents = ceil(damaged * carton_value)
+    return "damage_material" if damage_share > Decimal("0.01") else "damage_minor", {
+        "expected_damaged_cartons": v.quantize(damaged),
+        "expected_cost_cents": expected_cents,
+        "cost_per_carton_cents": v.quantize(Decimal(expected_cents) / carton_count),
     }
 
 
