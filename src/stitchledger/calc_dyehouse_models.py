@@ -11,7 +11,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped
+from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped
 from stitchledger.errors import out_of_range
 
 C = grouped("production")
@@ -135,6 +135,122 @@ def chemical_dosing_accuracy(values: Values) -> CalcResult:
         "error_g": v.quantize(error_g),
         "error_pct": v.quantize(error_share * 100),
         "tolerance_g": v.quantize(target_g * tolerance_share),
+    }
+
+
+@C("fabric_kg liquor_ratio dye_pct_bp:bp")
+def dye_recipe_bath_plan(values: Values) -> CalcResult:
+    """Dye bath volume and dye mass from liquor ratio and shade depth.
+
+    Liquor ratio times fabric mass is bath volume; dye percent on
+    weight of fabric is dye mass. Both together are the recipe
+    scaled to the machine load without a spreadsheet.
+    """
+    fabric_kg = values.positive("fabric_kg")
+    liquor_ratio = values.positive("liquor_ratio")
+    dye_share = values.bp_frac("dye_pct_bp")
+    bath_litres = fabric_kg * liquor_ratio
+    return "bath_large" if liquor_ratio > 10 else "bath_standard", {
+        "bath_litres": v.quantize(bath_litres),
+        "dye_kg": v.quantize(fabric_kg * dye_share, "0.0001"),
+        "dye_g_per_litre": v.quantize(fabric_kg * dye_share * 1000 / bath_litres, "0.0001"),
+    }
+
+
+@C("steam_kg fabric_kg steam_cost_per_kg:m")
+def dyehouse_steam_cost(values: Values) -> CalcResult:
+    """Steam consumption and cost per kilogram of dyed fabric.
+
+    Heating liquor is the dyehouse energy bill; steam per
+    kilogram and its cost compare machines and heat recovery
+    on the figure that reaches the garment cost.
+    """
+    steam_kg = values.positive("steam_kg")
+    fabric_kg = values.positive("fabric_kg")
+    steam_rate = values.positive_int("steam_cost_per_kg")
+    total_cents = ceil(steam_kg * steam_rate)
+    return "steam_heavy" if steam_kg / fabric_kg > 3 else "steam_standard", {
+        "steam_per_kg_fabric": v.quantize(steam_kg / fabric_kg),
+        "total_cents": total_cents,
+        "cents_per_kg_fabric": v.quantize(Decimal(total_cents) / fabric_kg),
+    }
+
+
+@C("shade_depth_bp:bp wash_cycles:i fastness_grade")
+def shade_fastness_risk(values: Values) -> CalcResult:
+    """Shade depth and wash exposure against held fastness grade.
+
+    Deep shades washed often are where fastness fails first;
+    exposure index against grade states which orders need the
+    extra fixation step before bulk dyeing commits.
+    """
+    depth_share = values.bp_frac("shade_depth_bp")
+    wash_count = values.positive_int("wash_cycles")
+    grade = values.positive("fastness_grade")
+    exposure = depth_share * wash_count
+    return "fastness_at_risk" if exposure > Decimal("0.5") and grade < 4 else "fastness_held", {
+        "exposure_index": v.quantize(exposure, "0.0001"),
+        "fastness_grade": v.quantize(grade),
+        "wash_cycles": wash_count,
+    }
+
+
+@C("machine_capacity_kg load_kg cycle_hours")
+def dye_machine_utilisation(values: Values) -> CalcResult:
+    """Dye machine load share and batches per day at cycle time.
+
+    Load against capacity is utilisation; cycle hours cap
+    batches per day. Together they state whether the dyehouse
+    bottleneck is machine size or cycle discipline.
+    """
+    capacity_kg = values.positive("machine_capacity_kg")
+    load_kg = values.positive("load_kg")
+    cycle_hours = values.positive("cycle_hours")
+    if load_kg > capacity_kg:
+        raise out_of_range("load_kg cannot exceed machine_capacity_kg", field="load_kg")
+    load_share = load_kg / capacity_kg
+    return "machine_underloaded" if load_share < Decimal("0.7") else "machine_loaded", {
+        "load_pct": v.quantize(load_share * 100),
+        "batches_per_day": v.quantize(Decimal(24) / cycle_hours),
+        "kg_per_day": v.quantize(load_kg * 24 / cycle_hours),
+    }
+
+
+@C("chemical_kg price_per_kg:m fabric_kg")
+def chemical_cost_per_kg(values: Values) -> CalcResult:
+    """Chemical cost per kilogram of fabric at stated consumption.
+
+    Auxiliaries and dyes priced per kilogram of fabric are the
+    wet-processing cost line; against fabric value it states
+    whether chemistry or cloth drives the garment cost.
+    """
+    chemical_kg = values.positive("chemical_kg")
+    price_cents = values.positive_int("price_per_kg")
+    fabric_kg = values.positive("fabric_kg")
+    total_cents = ceil(chemical_kg * price_cents)
+    return "chemical_dear" if total_cents / fabric_kg > 100 else "chemical_standard", {
+        "total_cents": total_cents,
+        "cents_per_kg_fabric": v.quantize(Decimal(total_cents) / fabric_kg),
+        "chemical_g_per_kg_fabric": v.quantize(chemical_kg * 1000 / fabric_kg),
+    }
+
+
+@C("rinse_litres fabric_kg rinse_stages:i")
+def rinse_water_plan(values: Values) -> CalcResult:
+    """Rinse water per kilogram and per stage after dyeing.
+
+    Rinsing is half the dyehouse water bill; litres per
+    kilogram split by stage states where counter-flow rinsing
+    would save before new machines are bought.
+    """
+    rinse_litres = values.positive("rinse_litres")
+    fabric_kg = values.positive("fabric_kg")
+    stage_count = values.positive_int("rinse_stages")
+    per_kg = rinse_litres / fabric_kg
+    return "rinse_heavy" if per_kg > 40 else "rinse_standard", {
+        "litres_per_kg": v.quantize(per_kg),
+        "litres_per_stage": v.quantize(rinse_litres / stage_count),
+        "litres_per_kg_stage": v.quantize(per_kg / stage_count),
     }
 
 
