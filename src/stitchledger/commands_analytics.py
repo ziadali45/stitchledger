@@ -15,6 +15,7 @@ from stitchledger.commands_common import (
     query_rows,
     write_rows,
 )
+from stitchledger.domain_aql_pass_rate import aql_pass_rate_board
 from stitchledger.domain_assurance import buyer_compliance, cash_forecast, certificate_expiry
 from stitchledger.domain_audit_boards import defect_escape_board, final_audit_readiness
 from stitchledger.domain_buyer_collections import buyer_collections_board
@@ -103,6 +104,7 @@ LINE = "sewing_lines"
 def analytics_commands() -> list[Command]:
     return [
         *quality_rows(
+            ("quality aql-pass-rate", aql_pass_rate_board, ("aql_failing",)),
             ("quality rework-repeat", rework_repeat_board, ("rework_systemic",)),
             ("quality inspection-backlog", inspection_backlog_board, ("backlog_stale",)),
             ("quality rework-summary", rework_summary, ("aged_backlog",)),
