@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 498
+Leaf commands: 499
 
 ## actor
 
@@ -821,6 +821,8 @@ Leaf commands: 498
   Bundle pieces and earned value by stage for one order. Permission: read.
 ## quality
 
+- `stitchledger quality aql-pass-rate --as-of VALUE`
+  Decided inspections, accept share and defects by kind. Permission: quality.
 - `stitchledger quality audit-readiness --as-of VALUE`
   Open orders by final-inspection state ahead of shipment. Permission: quality.
 - `stitchledger quality certificate-horizon --as-of VALUE --horizon-days VALUE`
