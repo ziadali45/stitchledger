@@ -29,6 +29,7 @@ from stitchledger.domain_coverage import (
     cross_training_plan,
     skill_coverage_board,
 )
+from stitchledger.domain_cut_efficiency import cut_efficiency_board
 from stitchledger.domain_documents import buyer_concentration, shipment_documents
 from stitchledger.domain_export import export_audit_csv, export_report_csv
 from stitchledger.domain_gsm_variance import gsm_variance_board
@@ -115,6 +116,7 @@ def analytics_commands() -> list[Command]:
             ),
         ),
         *query_rows(
+            ("planning cut-efficiency", cut_efficiency_board, ("markers_wasteful",)),
             ("planning size-mix", size_mix_board, ("mix_concentrated",)),
             ("fabric gsm-variance", gsm_variance_board, ("gsm_wandering",)),
             ("fabric trim-queue", trim_queue, ("shortage",)),
