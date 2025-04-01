@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 497
+Leaf commands: 498
 
 ## actor
 
@@ -281,6 +281,8 @@ Leaf commands: 497
   Received rolls still inside their relaxation window before cutting. Permission: fabric.
 - `stitchledger fabric reservation-continuity --min-dominant-bp VALUE`
   Held reservations per order: does one shade lot dominate?. Permission: fabric.
+- `stitchledger fabric reservation-expiry --as-of VALUE`
+  Held reservations by order with hold age and days to ship. Permission: read.
 - `stitchledger fabric roll-end-plan --fabric-code VALUE* --colour VALUE* --shade-lot VALUE* --required-m VALUE*`
   Whole rolls from one shade lot covering a lay, least remnant left. Permission: fabric.
 - `stitchledger fabric shade-fragmentation --as-of VALUE`

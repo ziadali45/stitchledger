@@ -59,6 +59,7 @@ from stitchledger.domain_quality_boards import (
     inspector_workload_board,
     rework_ageing_cost,
 )
+from stitchledger.domain_reservation_expiry import reservation_expiry_board
 from stitchledger.domain_rework import defect_profile, first_pass, rework_summary
 from stitchledger.domain_rework_repeat import rework_repeat_board
 from stitchledger.domain_risk_boards import fabric_cover_horizon, order_risk_scoreboard
@@ -116,6 +117,7 @@ def analytics_commands() -> list[Command]:
             ),
         ),
         *query_rows(
+            ("fabric reservation-expiry", reservation_expiry_board, ("holds_at_risk",)),
             ("planning cut-efficiency", cut_efficiency_board, ("markers_wasteful",)),
             ("planning size-mix", size_mix_board, ("mix_concentrated",)),
             ("fabric gsm-variance", gsm_variance_board, ("gsm_wandering",)),
