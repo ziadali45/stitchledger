@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 496
+Leaf commands: 497
 
 ## actor
 
@@ -685,6 +685,8 @@ Leaf commands: 496
   Booked SMV load per ISO ship week versus active line capacity. Permission: read.
 - `stitchledger planning carton-cube --as-of VALUE`
   Packed carton weight discipline by open order. Permission: read.
+- `stitchledger planning cut-efficiency --as-of VALUE`
+  Cut plans, planned pieces and efficiency spread by status. Permission: read.
 - `stitchledger planning dispatch-board --as-of VALUE --efficiency-bp VALUE`
   Open orders ranked by critical ratio, most urgent first. Permission: read.
 - `stitchledger planning dispatch-sequence --as-of VALUE --rule VALUE --efficiency-bp VALUE`
