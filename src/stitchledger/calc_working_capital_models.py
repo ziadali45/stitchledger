@@ -137,4 +137,128 @@ def credit_insurance_premium(values: Values) -> CalcResult:
     }
 
 
+@C("sales:m gross_margin_bp:bp working_capital_bp:bp")
+def growth_funding_need(values: Values) -> CalcResult:
+    """Working capital absorbed by sales growth at stated intensity.
+
+    Growth consumes cash in receivables and stock before margin
+    arrives; capital absorbed against gross margin states
+    whether growth funds itself or needs the overdraft.
+    """
+    sales_cents = values.positive_int("sales")
+    margin_share = values.bp_frac("gross_margin_bp")
+    capital_share = values.bp_frac("working_capital_bp")
+    margin_cents = ceil(Decimal(sales_cents) * margin_share)
+    capital_cents = ceil(Decimal(sales_cents) * capital_share)
+    return "growth_hungry" if capital_cents > margin_cents else "growth_funded", {
+        "gross_margin_cents": margin_cents,
+        "working_capital_cents": capital_cents,
+        "funding_gap_cents": capital_cents - margin_cents,
+    }
+
+
+@C("principal:m rate_bp:bp months:i")
+def term_loan_payment(values: Values) -> CalcResult:
+    """Level monthly payment on a term loan at a stated rate.
+
+    Annuity payment from principal, monthly rate and term is
+    the debt-service figure cash planning must carry; total
+    interest states the price of the machine money.
+    """
+    principal_cents = values.positive_int("principal")
+    annual_rate = values.bp_frac("rate_bp")
+    month_count = values.positive_int("months")
+    monthly_rate = annual_rate / 12
+    if monthly_rate == 0:
+        payment_cents = ceil(Decimal(principal_cents) / month_count)
+    else:
+        factor = (1 + monthly_rate) ** month_count
+        payment_cents = ceil(Decimal(principal_cents) * monthly_rate * factor / (factor - 1))
+    total_cents = payment_cents * month_count
+    return "debt_dear" if annual_rate > Decimal("0.15") else "debt_standard", {
+        "monthly_payment_cents": payment_cents,
+        "total_paid_cents": total_cents,
+        "total_interest_cents": total_cents - principal_cents,
+    }
+
+
+@C("cash:m monthly_burn:m")
+def cash_runway_months(values: Values) -> CalcResult:
+    """Cash runway in months at the stated monthly burn.
+
+    Cash over burn is how long the factory operates without new
+    money; under three months every decision becomes a treasury
+    decision, which the verdict names plainly.
+    """
+    cash_cents = values.positive_int("cash")
+    burn_cents = values.positive_int("monthly_burn")
+    runway = Decimal(cash_cents) / burn_cents
+    return "runway_short" if runway < 3 else "runway_held", {
+        "runway_months": v.quantize(runway),
+        "runway_weeks": v.quantize(runway * Decimal("4.33")),
+        "cash_cents": cash_cents,
+    }
+
+
+@C("receivables:m overdue:m provision_bp:bp")
+def bad_debt_provision(values: Values) -> CalcResult:
+    """Bad-debt provision on overdue receivables at a stated rate.
+
+    Provision rate on the overdue slice, not the whole ledger,
+    is the expected loss; against total receivables it states
+    how much of the book is already doubtful.
+    """
+    receivables_cents = values.positive_int("receivables")
+    overdue_cents = values.positive_int("overdue")
+    provision_share = values.bp_frac("provision_bp")
+    if overdue_cents > receivables_cents:
+        raise out_of_range("overdue cannot exceed receivables", field="overdue")
+    provision_cents = ceil(Decimal(overdue_cents) * provision_share)
+    return "provision_heavy" if provision_cents > receivables_cents // 20 else "provision_light", {
+        "provision_cents": provision_cents,
+        "overdue_share_pct": v.quantize(Decimal(overdue_cents) * 100 / receivables_cents),
+        "net_receivables_cents": receivables_cents - provision_cents,
+    }
+
+
+@C("stock_value:m obsolescence_bp:bp months:i")
+def stock_obsolescence_charge(values: Values) -> CalcResult:
+    """Obsolescence charge on stock held over stated months.
+
+    Slow fabric and trims lose value with age; charge rate over
+    the holding period states the write-down the accounts must
+    take before the stock is counted at hope value.
+    """
+    stock_cents = values.positive_int("stock_value")
+    charge_share = values.bp_frac("obsolescence_bp")
+    month_count = values.positive_int("months")
+    annual_charge = ceil(Decimal(stock_cents) * charge_share)
+    period_charge = ceil(Decimal(annual_charge) * month_count / 12)
+    return "write_down_heavy" if charge_share > Decimal("0.1") else "write_down_standard", {
+        "annual_charge_cents": annual_charge,
+        "period_charge_cents": period_charge,
+        "net_stock_cents": stock_cents - period_charge,
+    }
+
+
+@C("sales:m collection_days:i cost_of_capital_bp:bp")
+def receivables_funding_cost(values: Values) -> CalcResult:
+    """Funding cost of carrying receivables for collection days.
+
+    Sales carried for collection days at the cost of capital is
+    the price of buyer terms; per garment order it belongs in
+    the price negotiation, not in year-end interest surprise.
+    """
+    sales_cents = values.positive_int("sales")
+    collection_days = values.positive_int("collection_days")
+    capital_rate = values.bp_frac("cost_of_capital_bp")
+    carried_cents = ceil(Decimal(sales_cents) * collection_days / 365)
+    funding_cents = ceil(Decimal(carried_cents) * capital_rate)
+    return "terms_dear" if collection_days > 90 else "terms_standard", {
+        "carried_cents": carried_cents,
+        "funding_cost_cents": funding_cents,
+        "funding_pct_of_sales": v.quantize(Decimal(funding_cents) * 100 / sales_cents, "0.0001"),
+    }
+
+
 WORKING_CAPITAL_MODEL_CALCS: tuple[Calc, ...] = C.calcs
