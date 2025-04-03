@@ -65,6 +65,7 @@ from stitchledger.domain_rework import defect_profile, first_pass, rework_summar
 from stitchledger.domain_rework_repeat import rework_repeat_board
 from stitchledger.domain_risk_boards import fabric_cover_horizon, order_risk_scoreboard
 from stitchledger.domain_route import finishing_rework, finishing_route
+from stitchledger.domain_shipment_invoice import shipment_invoice_gap_board
 from stitchledger.domain_size_mix import size_mix_board
 from stitchledger.domain_stock_boards import (
     bundle_ageing_board,
@@ -216,6 +217,12 @@ def analytics_commands() -> list[Command]:
         ),
         row(quality, "quality defect-cusum", defect_cusum_board, negative=("defect_drift",)),
         row(finance, "finance cash-gap", cash_gap_board, negative=("funding_gap",)),
+        row(
+            finance,
+            "finance shipment-invoice-gap",
+            shipment_invoice_gap_board,
+            negative=("invoice_gap_present",),
+        ),
         row(
             finance,
             "finance buyer-collections",
