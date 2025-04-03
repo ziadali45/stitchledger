@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 499
+Leaf commands: 500
 
 ## actor
 
@@ -353,6 +353,8 @@ Leaf commands: 499
   Unpaid letter-of-credit milestones due inside the horizon, by order. Permission: finance.
 - `stitchledger finance penalty-exposure --as-of VALUE`
   Late-delivery penalty accruals and debit notes outstanding by order. Permission: finance.
+- `stitchledger finance shipment-invoice-gap --as-of VALUE`
+  Shipped pieces, invoiced value and implied gap by order. Permission: finance.
 ## finishing-entry
 
 - `stitchledger finishing-entry create --code VALUE* --po-id VALUE* --process VALUE --quantity VALUE* --defects VALUE --entry-date VALUE*`
