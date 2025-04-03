@@ -70,7 +70,7 @@ def test_context_without_session_refuses_db() -> None:
 
 def test_command_table_invariants() -> None:
     commands = all_commands()
-    assert len(commands) == 499
+    assert len(commands) == 500
     for command in commands:
         assert command.path
         assert command.help, command.name
@@ -104,7 +104,7 @@ def test_command_table_invariants() -> None:
         "quality": 64,
         "fabric": 24,
         "admin": 11,
-        "finance": 56,
+        "finance": 57,
         "approve": 3,
     }
 
