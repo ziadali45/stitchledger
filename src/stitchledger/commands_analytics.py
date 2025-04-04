@@ -73,6 +73,7 @@ from stitchledger.domain_stock_boards import (
     shade_lot_fragmentation,
     trim_cover_days,
 )
+from stitchledger.domain_style_mix import style_mix_board
 from stitchledger.domain_supplier import supplier_board, supplier_scorecard
 from stitchledger.domain_supply_boards import (
     machine_downtime_pareto,
@@ -120,6 +121,7 @@ def analytics_commands() -> list[Command]:
             ),
         ),
         *query_rows(
+            ("planning style-mix", style_mix_board, ("style_concentrated",)),
             ("fabric reservation-expiry", reservation_expiry_board, ("holds_at_risk",)),
             ("planning cut-efficiency", cut_efficiency_board, ("markers_wasteful",)),
             ("planning size-mix", size_mix_board, ("mix_concentrated",)),
