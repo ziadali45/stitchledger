@@ -83,6 +83,7 @@ from stitchledger.domain_supply_boards import (
 )
 from stitchledger.domain_switching import buyer_switching, rectifying_plan, switching_board
 from stitchledger.domain_techpack import tech_pack_check
+from stitchledger.domain_tna_owner_load import tna_owner_load_board
 from stitchledger.domain_trade_boards import (
     booking_cutoff_board,
     freight_quote_board,
@@ -121,6 +122,7 @@ def analytics_commands() -> list[Command]:
             ),
         ),
         *query_rows(
+            ("planning tna-owner-load", tna_owner_load_board, ("owners_loaded",)),
             ("planning style-mix", style_mix_board, ("style_concentrated",)),
             ("fabric reservation-expiry", reservation_expiry_board, ("holds_at_risk",)),
             ("planning cut-efficiency", cut_efficiency_board, ("markers_wasteful",)),
