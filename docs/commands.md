@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 501
+Leaf commands: 502
 
 ## actor
 
@@ -719,6 +719,8 @@ Leaf commands: 501
   Subcontract vendor yield, rejection and overdue open quantity. Permission: read.
 - `stitchledger planning tna-float --as-of VALUE`
   Float left in each open order's time-and-action calendar. Permission: read.
+- `stitchledger planning tna-owner-load --as-of VALUE`
+  Open TNA tasks, overdue and blocked counts by owner. Permission: read.
 - `stitchledger planning tna-slack --as-of VALUE`
   Open TNA tasks by order with overdue and blocked counts. Permission: read.
 - `stitchledger planning utility-cost --as-of VALUE --days VALUE`
