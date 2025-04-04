@@ -68,3 +68,26 @@ def test_round7_more_reports_run(factory: Cli) -> None:
         result = _report(factory, name)
         assert result["report"] == name
         assert result["total"] == len(result["rows"])
+
+
+ROUND7_THIRD_NAMES = [
+    "po-colour-mix-open",
+    "production-defect-rate-by-hour",
+    "bundle-quantity-band-by-stage",
+    "carton-size-mix-frequency",
+    "invoice-terms-band-by-buyer",
+    "style-smv-band-open-orders",
+    "fabric-width-band-stock",
+    "trim-unit-cost-band-stock",
+    "sample-decision-share-by-kind",
+    "certificate-expiry-year",
+    "maintenance-cost-share-by-machine",
+    "meter-reading-count-by-kind",
+]
+
+
+def test_round7_third_reports_run(factory: Cli) -> None:
+    for name in ROUND7_THIRD_NAMES:
+        result = _report(factory, name)
+        assert result["report"] == name
+        assert result["total"] == len(result["rows"])
