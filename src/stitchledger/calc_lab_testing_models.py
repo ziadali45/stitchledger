@@ -8,6 +8,8 @@ state margin against the limit, not just pass or fail.
 
 from __future__ import annotations
 
+from decimal import Decimal
+
 from stitchledger import validate as v
 from stitchledger.engine import Calc, CalcResult, Values, grouped
 from stitchledger.errors import out_of_range
@@ -126,6 +128,120 @@ def spirality_twist_percent(values: Values) -> CalcResult:
         "twist_pct": v.quantize(twist_share * 100),
         "twist_cm": v.quantize(twist_cm),
         "tolerance_pct": v.quantize(tolerance_share * 100),
+    }
+
+
+@C("measured_n min_n")
+def seam_strength_margin(values: Values) -> CalcResult:
+    """Seam strength margin over the buyer minimum in newtons.
+
+    Seam failure is the garment failure buyers test first;
+    margin over minimum, as a share, states how much stitch
+    density variation production can absorb.
+    """
+    measured_n = values.positive("measured_n")
+    min_n = values.positive("min_n")
+    margin_n = measured_n - min_n
+    return "seam_weak" if margin_n < 0 else "seam_held", {
+        "margin_n": v.quantize(margin_n),
+        "margin_pct_of_min": v.quantize(margin_n * 100 / min_n),
+        "measured_n": v.quantize(measured_n),
+    }
+
+
+@C("cycles:i min_cycles:i")
+def abrasion_cycle_margin(values: Values) -> CalcResult:
+    """Abrasion cycles survived against the buyer minimum.
+
+    Martindale cycles to endpoint decide whether fabric pills
+    and thins in wear; margin in cycles and share states the
+    durability headroom behind the claim.
+    """
+    cycle_count = values.positive_int("cycles")
+    min_cycles = values.positive_int("min_cycles")
+    margin_cycles = cycle_count - min_cycles
+    return "abrasion_weak" if margin_cycles < 0 else "abrasion_held", {
+        "margin_cycles": margin_cycles,
+        "margin_pct_of_min": v.quantize(Decimal(margin_cycles) * 100 / min_cycles),
+        "cycles": cycle_count,
+    }
+
+
+@C("grade min_grade")
+def pilling_grade_margin(values: Values) -> CalcResult:
+    """Pilling grade margin over the buyer minimum grade.
+
+    Pilling grades run one to five; margin in grade points is
+    what a retest dispute is settled with, stated before the
+    buyer laboratory states it instead.
+    """
+    grade = values.positive("grade")
+    min_grade = values.positive("min_grade")
+    margin = grade - min_grade
+    return "pilling_below" if margin < 0 else "pilling_held", {
+        "margin_grade": v.quantize(margin),
+        "grade": v.quantize(grade),
+        "min_grade": v.quantize(min_grade),
+    }
+
+
+@C("measured_mm min_mm")
+def water_repellency_margin(values: Values) -> CalcResult:
+    """Hydrostatic head margin over the repellency minimum.
+
+    Millimetres of water column held before penetration is the
+    rainwear claim; margin states whether coating variation
+    still leaves the garment waterproof as sold.
+    """
+    measured_mm = values.positive("measured_mm")
+    min_mm = values.positive("min_mm")
+    margin_mm = measured_mm - min_mm
+    return "repellency_weak" if margin_mm < 0 else "repellency_held", {
+        "margin_mm": v.quantize(margin_mm),
+        "margin_pct_of_min": v.quantize(margin_mm * 100 / min_mm),
+        "measured_mm": v.quantize(measured_mm),
+    }
+
+
+@C("stretched_cm original_cm recovery_bp:bp")
+def elastic_recovery_check(values: Values) -> CalcResult:
+    """Elastic recovery after stretch against the recovery floor.
+
+    Waistband elastic that does not recover changes the size;
+    recovered share of stretch against the floor states
+    whether the trim survives a season of wear.
+    """
+    stretched_cm = values.positive("stretched_cm")
+    original_cm = values.positive("original_cm")
+    recovery_floor = values.bp_frac("recovery_bp")
+    if stretched_cm <= original_cm:
+        raise out_of_range("stretched_cm must exceed original_cm", field="stretched_cm")
+    extension = stretched_cm - original_cm
+    return "recovery_floor_stated", {
+        "extension_cm": v.quantize(extension),
+        "extension_pct": v.quantize(extension * 100 / original_cm),
+        "max_residual_cm": v.quantize(extension * (1 - recovery_floor)),
+    }
+
+
+@C("tests:i passed:i retests:i")
+def lab_first_pass_rate(values: Values) -> CalcResult:
+    """Laboratory first-pass rate with retest load stated.
+
+    Tests passing first time over all tests, with retests
+    counted, is the laboratory version of right-first-time;
+    a low rate is production variation measured at the bench.
+    """
+    test_count = values.positive_int("tests")
+    passed_count = values.positive_int("passed")
+    retest_count = values.positive_int("retests")
+    if passed_count > test_count:
+        raise out_of_range("passed cannot exceed tests", field="passed")
+    pass_share = Decimal(passed_count) / test_count
+    return "lab_pass_low" if pass_share < Decimal("0.9") else "lab_pass_held", {
+        "first_pass_pct": v.quantize(pass_share * 100),
+        "failed_tests": test_count - passed_count,
+        "retests": retest_count,
     }
 
 
