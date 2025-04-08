@@ -103,6 +103,9 @@ def test_pipeline_kinds_and_unknown(factory: Cli) -> None:
         "lc_watch",
         "fabric_test_watch",
         "finishing_watch",
+        "dq_matrix",
+        "dq_cartons",
+        "dq_production",
     ):
         run = factory.ok("pipeline run", kind=kind, as_of="2026-02-01")
         assert run["kind"] == kind
@@ -118,6 +121,9 @@ def test_pipeline_kinds_and_unknown(factory: Cli) -> None:
         "lc_watch",
         "fabric_test_watch",
         "finishing_watch",
+        "dq_matrix",
+        "dq_cartons",
+        "dq_production",
     }
     pipeline_kinds_code, _, _ = factory.text("pipeline run", kind="bogus", actor=None)
     assert pipeline_kinds_code == 2
