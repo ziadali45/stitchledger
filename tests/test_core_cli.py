@@ -122,6 +122,9 @@ def test_pipeline_run_and_health(factory: Cli) -> None:
         "lc_watch",
         "fabric_test_watch",
         "finishing_watch",
+        "dq_matrix",
+        "dq_cartons",
+        "dq_production",
     }
     run = factory.ok("pipeline run", kind="due_work", as_of="2026-02-01")
     assert run["status"] == "completed"
@@ -134,6 +137,9 @@ def test_pipeline_run_and_health(factory: Cli) -> None:
         "lc_watch",
         "fabric_test_watch",
         "finishing_watch",
+        "dq_matrix",
+        "dq_cartons",
+        "dq_production",
     ):
         factory.ok("pipeline run", kind=kind, as_of="2026-02-01")
     health = factory.ok("pipeline health", actor="amina")
