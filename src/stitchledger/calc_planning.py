@@ -25,6 +25,7 @@ from stitchledger.calc_schedule_risk import SCHEDULE_RISK_CALCS
 from stitchledger.calc_storage_models import STORAGE_MODEL_CALCS
 from stitchledger.calc_upkeep_models import UPKEEP_MODEL_CALCS
 from stitchledger.calc_utilities import UTILITY_CALCS
+from stitchledger.calc_warehouse_models import WAREHOUSE_MODEL_CALCS
 from stitchledger.engine import Calc, CalcResult, Values, ceil, floor, grouped, pct
 from stitchledger.errors import out_of_range
 
@@ -312,4 +313,5 @@ PLANNING_CALCS: tuple[Calc, ...] = (
     + CUT_ORDER_MODEL_CALCS
     + CIRCULAR_MODEL_CALCS
     + FREIGHT_MODEL_CALCS
+    + WAREHOUSE_MODEL_CALCS
 )
