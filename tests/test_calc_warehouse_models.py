@@ -317,6 +317,36 @@ WAREHOUSE_MODEL_CASES = [
         {"cartons": "960", "labour_hours": "40", "workers": "5"},
         {"cartons_per_labour_hour": "24.00", "verdict": "productivity_held"},
     ),
+    (
+        "aisle-space-share",
+        {"aisle_m": "3", "bay_m": "2.7", "bays": "10"},
+        {"aisle_share_pct": "52.63", "verdict": "aisles_wide"},
+    ),
+    (
+        "order-picking-labour",
+        {"orders": "100", "lines_per_order": "5", "pick_minutes_per_line": "2"},
+        {"labour_minutes": "1000.00", "verdict": "wave_heavy"},
+    ),
+    (
+        "floor-stack-load",
+        {"pallets": "4", "stack_height_m": "4", "floor_load_kg_m2": "500", "pallet_kg": "600"},
+        {"load_kg_m2": "416.67", "verdict": "floor_held"},
+    ),
+    (
+        "returns-inspection-capacity",
+        {"returns": "300", "inspection_minutes": "5", "staff": "3"},
+        {"elapsed_minutes": "500.00", "verdict": "returns_backlog"},
+    ),
+    (
+        "cycle-count-coverage",
+        {"skus": "5000", "counts_per_day": "50"},
+        {"cycle_days": "100.00", "verdict": "count_cycle_long"},
+    ),
+    (
+        "warehouse-energy-cost",
+        {"energy_kwh": "10000", "area_m2": "2000", "rate_per_kwh": "0.15"},
+        {"total_cents": 150000, "cents_per_m2": "75.00", "verdict": "energy_dear"},
+    ),
 ]
 
 WAREHOUSE_MODEL_REFUSALS = [
@@ -325,7 +355,7 @@ WAREHOUSE_MODEL_REFUSALS = [
 ]
 
 
-@calc_cases(WAREHOUSE_CASES, "planning")
+@calc_cases(WAREHOUSE_MODEL_CASES, "planning")
 def test_warehouse_model_cases() -> None:
     pass
 
