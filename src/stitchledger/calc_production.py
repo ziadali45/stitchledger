@@ -10,6 +10,7 @@ from stitchledger.calc_cutting import CUTTING_CALCS
 from stitchledger.calc_dye_process_models import DYE_PROCESS_CALCS
 from stitchledger.calc_dye_recipe_models import DYE_RECIPE_CALCS
 from stitchledger.calc_dyehouse_models import DYEHOUSE_MODEL_CALCS
+from stitchledger.calc_embellishment_models import EMBELLISHMENT_MODEL_CALCS
 from stitchledger.calc_fabric_construction_models import FABRIC_CONSTRUCTION_CALCS
 from stitchledger.calc_finishing_models import FINISHING_MODEL_CALCS
 from stitchledger.calc_laundry_models import LAUNDRY_MODEL_CALCS
@@ -306,4 +307,5 @@ PRODUCTION_CALCS: tuple[Calc, ...] = (
     + SEWING_OPS_MODEL_CALCS
     + CLOTH_FINISHING_MODEL_CALCS
     + DYEHOUSE_MODEL_CALCS
+    + EMBELLISHMENT_MODEL_CALCS
 )
