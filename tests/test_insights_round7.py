@@ -91,3 +91,26 @@ def test_round7_third_reports_run(factory: Cli) -> None:
         result = _report(factory, name)
         assert result["report"] == name
         assert result["total"] == len(result["rows"])
+
+
+ROUND7_FOURTH_NAMES = [
+    "order-ageing-by-buyer",
+    "production-by-line-month",
+    "defect-share-by-severity-month",
+    "carton-status-ageing",
+    "invoice-paid-share-by-buyer",
+    "style-target-cost-gap",
+    "roll-points-band-stock",
+    "trim-cover-status-mix",
+    "sample-ageing-by-kind-status",
+    "certificate-issuer-horizon",
+    "machine-age-band-downtime",
+    "meter-consumption-share-by-kind",
+]
+
+
+def test_round7_fourth_reports_run(factory: Cli) -> None:
+    for name in ROUND7_FOURTH_NAMES:
+        result = _report(factory, name)
+        assert result["report"] == name
+        assert result["total"] == len(result["rows"])
