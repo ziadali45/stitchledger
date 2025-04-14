@@ -23,6 +23,7 @@ from stitchledger.insights_risk import RISK_REPORTS
 from stitchledger.insights_round6 import ROUND6_REPORTS
 from stitchledger.insights_round6_more import ROUND6_MORE_REPORTS
 from stitchledger.insights_round7 import ROUND7_REPORTS
+from stitchledger.insights_round7_fourth import ROUND7_FOURTH_REPORTS
 from stitchledger.insights_round7_more import ROUND7_MORE_REPORTS
 from stitchledger.insights_round7_third import ROUND7_THIRD_REPORTS
 from stitchledger.insights_stock import STOCK_REPORTS
@@ -43,6 +44,7 @@ REPORTS: tuple[Report, ...] = (
     + ROUND7_REPORTS
     + ROUND7_MORE_REPORTS
     + ROUND7_THIRD_REPORTS
+    + ROUND7_FOURTH_REPORTS
 )
 
 BY_NAME: dict[str, Report] = {report.name: report for report in REPORTS}
