@@ -114,3 +114,26 @@ def test_round7_fourth_reports_run(factory: Cli) -> None:
         result = _report(factory, name)
         assert result["report"] == name
         assert result["total"] == len(result["rows"])
+
+
+ROUND7_FIFTH_NAMES = [
+    "buyer-order-velocity-by-month",
+    "line-defect-velocity-by-week",
+    "inspection-velocity-by-kind-month",
+    "carton-value-density-by-colour",
+    "invoice-velocity-by-month",
+    "style-velocity-by-category-month",
+    "roll-receipt-velocity-by-month",
+    "trim-stock-velocity-by-unit",
+    "sample-velocity-by-kind-month",
+    "certificate-velocity-by-kind-year",
+    "machine-job-velocity-by-kind-month",
+    "meter-cost-velocity-by-kind-month",
+]
+
+
+def test_round7_fifth_reports_run(factory: Cli) -> None:
+    for name in ROUND7_FIFTH_NAMES:
+        result = _report(factory, name)
+        assert result["report"] == name
+        assert result["total"] == len(result["rows"])
