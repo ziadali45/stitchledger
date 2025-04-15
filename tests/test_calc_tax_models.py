@@ -35,6 +35,36 @@ TAX_CASES = [
         {"royalty": "10000.00", "withholding_bp": "2000"},
         {"tax_cents": 200000, "net_cents": 800000, "verdict": "withholding_heavy"},
     ),
+    (
+        "corporation-tax-estimate",
+        {"profit": "100000.00", "tax_rate_bp": "2500", "losses_carried": "40000.00"},
+        {"taxable_cents": 6000000, "tax_cents": 1500000, "effective_rate_pct": "15.00"},
+    ),
+    (
+        "employer-payroll-burden",
+        {"wages": "50000.00", "employer_rate_bp": "2000"},
+        {"burden_cents": 1000000, "total_cost_cents": 6000000},
+    ),
+    (
+        "inventory-write-down",
+        {"inventory": "80000.00", "write_down_bp": "1500"},
+        {"write_down_cents": 1200000, "carrying_cents": 6800000},
+    ),
+    (
+        "loan-interest-total",
+        {"loan": "100000.00", "rate_bp": "1000", "years": "5"},
+        {"interest_cents": 5000000, "monthly_cents": 250000},
+    ),
+    (
+        "capital-grant-net-cost",
+        {"capex": "200000.00", "grant_bp": "2500"},
+        {"grant_cents": 5000000, "net_cost_cents": 15000000},
+    ),
+    (
+        "audit-cost-per-finding",
+        {"audit_fee": "5000.00", "findings": "10"},
+        {"cents_per_finding": 50000, "verdict": "audit_standard"},
+    ),
 ]
 
 TAX_REFUSALS = [
