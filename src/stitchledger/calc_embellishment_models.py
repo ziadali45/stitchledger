@@ -12,6 +12,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped
+from stitchledger.errors import out_of_range
 
 C = grouped("production")
 
@@ -128,6 +129,126 @@ def garment_dye_variation(values: Values) -> CalcResult:
         "variation_pct": v.quantize(variation_share * 100),
         "excess_pct": v.quantize(excess_share * 100),
         "garments_at_risk": ceil(Decimal(garment_count) * excess_share),
+    }
+
+
+@C("thread_metres_per_garment garments:i cone_metres")
+def embroidery_thread_cones(values: Values) -> CalcResult:
+    """Embroidery thread cones required for a decorated run.
+
+    Thread per garment times run size over cone length is cones
+    to order; stated with metres it stops the embroidery room
+    stopping mid-order for a colour nobody stocked.
+    """
+    metres_each = values.positive("thread_metres_per_garment")
+    garment_count = values.positive_int("garments")
+    cone_metres = values.positive("cone_metres")
+    total_metres = metres_each * garment_count
+    return "thread_heavy" if metres_each > 100 else "thread_standard", {
+        "total_metres": v.quantize(total_metres),
+        "cones_required": ceil(total_metres / cone_metres),
+        "metres_per_garment": v.quantize(metres_each),
+    }
+
+
+@C("ink_kg coverage_bp:bp garments:i")
+def screen_ink_consumption(values: Values) -> CalcResult:
+    """Screen ink consumed per garment at stated coverage share.
+
+    Ink mass over garments, adjusted by coverage, is ink cost
+    driver per piece; heavy coverage stated plainly is what
+    makes discharge prints price differently from spot prints.
+    """
+    ink_kg = values.positive("ink_kg")
+    coverage_share = values.bp_frac("coverage_bp")
+    garment_count = values.positive_int("garments")
+    grams_each = ink_kg * 1000 / garment_count
+    return "ink_heavy" if coverage_share > Decimal("0.5") else "ink_standard", {
+        "grams_per_garment": v.quantize(grams_each, "0.0001"),
+        "coverage_pct": v.quantize(coverage_share * 100),
+        "ink_kg": v.quantize(ink_kg),
+    }
+
+
+@C("transfer_cost:m press_cost:m garments:i")
+def transfer_vs_print_cost(values: Values) -> CalcResult:
+    """Heat-transfer total cost against screen print for a run.
+
+    Transfer unit cost plus pressing against print run cost
+    states the crossover quantity where screens win; below it
+    transfers are cheaper however the artwork looks.
+    """
+    transfer_cents = values.positive_int("transfer_cost")
+    press_cents = values.positive_int("press_cost")
+    garment_count = values.positive_int("garments")
+    per_garment = transfer_cents + press_cents
+    return "transfer_dear" if per_garment > 100 else "transfer_standard", {
+        "cents_per_garment": per_garment,
+        "run_cost_cents": per_garment * garment_count,
+        "garments": garment_count,
+    }
+
+
+@C("beads_per_garment:i minutes_per_bead garments:i")
+def beadwork_labour_time(values: Values) -> CalcResult:
+    """Beadwork minutes per garment and run labour hours.
+
+    Hand beadwork is labour sold as decoration; minutes per
+    garment and run hours state whether the style is couture
+    pricing or a loss dressed as craft.
+    """
+    beads_each = values.positive_int("beads_per_garment")
+    minutes_each = values.positive("minutes_per_bead")
+    garment_count = values.positive_int("garments")
+    minutes_garment = Decimal(beads_each) * minutes_each
+    return "beadwork_slow" if minutes_garment > 30 else "beadwork_held", {
+        "minutes_per_garment": v.quantize(minutes_garment),
+        "run_hours": v.quantize(minutes_garment * garment_count / 60),
+        "total_beads": beads_each * garment_count,
+    }
+
+
+@C("applique_area_cm2 garment_area_cm2 fabric_cost_per_m2:m")
+def applique_fabric_cost(values: Values) -> CalcResult:
+    """Appliqué fabric cost per garment from motif area share.
+
+    Motif area over garment area with fabric price states
+    appliqué material cost; labour excluded and named, so the
+    figure is not mistaken for total decoration cost.
+    """
+    applique_area = values.positive("applique_area_cm2")
+    garment_area = values.positive("garment_area_cm2")
+    fabric_rate = values.positive_int("fabric_cost_per_m2")
+    if applique_area > garment_area:
+        raise out_of_range(
+            "applique_area_cm2 cannot exceed garment_area_cm2", field="applique_area_cm2"
+        )
+    cost_cents = ceil(applique_area / 10000 * fabric_rate)
+    return "applique_large" if applique_area / garment_area > Decimal(
+        "0.25"
+    ) else "applique_standard", {
+        "cost_cents_per_garment": cost_cents,
+        "area_share_pct": v.quantize(applique_area * 100 / garment_area),
+        "applique_area_cm2": v.quantize(applique_area),
+    }
+
+
+@C("wash_cycles:i fade_bp_per_cycle:bp tolerance_bp:bp")
+def print_fade_projection(values: Values) -> CalcResult:
+    """Projected print fade over wash cycles against tolerance.
+
+    Fade per cycle accumulated over stated washes states
+    whether the print still looks sold after a season; beyond
+    tolerance is a returns problem priced in advance.
+    """
+    cycle_count = values.positive_int("wash_cycles")
+    fade_share = values.bp_frac("fade_bp_per_cycle")
+    tolerance_share = values.bp_frac("tolerance_bp")
+    total_fade = fade_share * cycle_count
+    return "fade_over" if total_fade > tolerance_share else "fade_held", {
+        "total_fade_pct": v.quantize(total_fade * 100),
+        "tolerance_pct": v.quantize(tolerance_share * 100),
+        "cycles_to_tolerance": ceil(tolerance_share / fade_share) if fade_share else 0,
     }
 
 
