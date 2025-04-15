@@ -137,3 +137,26 @@ def test_round7_fifth_reports_run(factory: Cli) -> None:
         result = _report(factory, name)
         assert result["report"] == name
         assert result["total"] == len(result["rows"])
+
+
+ROUND7_SIXTH_NAMES = [
+    "buyer-value-share",
+    "defect-code-concentration",
+    "inspection-result-share",
+    "carton-size-concentration",
+    "invoice-status-concentration",
+    "style-order-concentration",
+    "roll-supplier-concentration",
+    "trim-value-concentration",
+    "sample-decision-share",
+    "certificate-kind-concentration",
+    "machine-kind-concentration",
+    "meter-kind-concentration",
+]
+
+
+def test_round7_sixth_reports_run(factory: Cli) -> None:
+    for name in ROUND7_SIXTH_NAMES:
+        result = _report(factory, name)
+        assert result["report"] == name
+        assert result["total"] == len(result["rows"])
