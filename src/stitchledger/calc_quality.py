@@ -15,6 +15,7 @@ from stitchledger.calc_fastness_models import FASTNESS_MODEL_CALCS
 from stitchledger.calc_fire_safety_models import FIRE_SAFETY_MODEL_CALCS
 from stitchledger.calc_lab_models import LAB_MODEL_CALCS
 from stitchledger.calc_lab_testing_models import LAB_TESTING_MODEL_CALCS
+from stitchledger.calc_metrology_models import METROLOGY_MODEL_CALCS
 from stitchledger.calc_quality_analytics import QUALITY_ANALYTICS_CALCS
 from stitchledger.calc_quality_cost import QUALITY_COST_CALCS
 from stitchledger.calc_quality_stats import QUALITY_STATS_CALCS
@@ -222,4 +223,5 @@ QUALITY_CALCS: tuple[Calc, ...] = (
     + FASTNESS_MODEL_CALCS
     + FIRE_SAFETY_MODEL_CALCS
     + LAB_TESTING_MODEL_CALCS
+    + METROLOGY_MODEL_CALCS
 )
