@@ -138,4 +138,118 @@ def royalty_withholding_cost(values: Values) -> CalcResult:
     }
 
 
+@C("profit:m tax_rate_bp:bp losses_carried:m")
+def corporation_tax_estimate(values: Values) -> CalcResult:
+    """Corporation tax estimate after losses carried forward.
+
+    Profit sheltered by carried losses is taxable profit; tax
+    at stated rate beside effective rate states what loss
+    relief is worth this year, in exact cents.
+    """
+    profit_cents = values.positive_int("profit")
+    tax_share = values.bp_frac("tax_rate_bp")
+    losses_cents = values.integer("losses_carried")
+    if losses_cents < 0:
+        raise out_of_range("losses_carried cannot be negative", field="losses_carried")
+    taxable_cents = max(profit_cents - losses_cents, 0)
+    tax_cents = ceil(Decimal(taxable_cents) * tax_share)
+    return "tax_sheltered" if taxable_cents == 0 else "tax_due", {
+        "taxable_cents": taxable_cents,
+        "tax_cents": tax_cents,
+        "effective_rate_pct": v.quantize(Decimal(tax_cents) * 100 / profit_cents),
+    }
+
+
+@C("wages:m employer_rate_bp:bp")
+def employer_payroll_burden(values: Values) -> CalcResult:
+    """Employer payroll burden on a wage bill at a stated rate.
+
+    Social contributions on wages are labour cost beyond the
+    payslip; burden beside total cost states the multiplier
+    costing must apply to every sewing minute.
+    """
+    wages_cents = values.positive_int("wages")
+    burden_share = values.bp_frac("employer_rate_bp")
+    burden_cents = ceil(Decimal(wages_cents) * burden_share)
+    return "burden_heavy" if burden_share > Decimal("0.25") else "burden_standard", {
+        "burden_cents": burden_cents,
+        "total_cost_cents": wages_cents + burden_cents,
+        "multiplier": v.quantize(Decimal(1) + burden_share, "0.0001"),
+    }
+
+
+@C("inventory:m write_down_bp:bp")
+def inventory_write_down(values: Values) -> CalcResult:
+    """Inventory write-down amount and carrying value after it.
+
+    Obsolete fabric and trims written down by stated share
+    states the profit charge and the honest stock value a
+    lender should see against the warehouse.
+    """
+    inventory_cents = values.positive_int("inventory")
+    write_share = values.bp_frac("write_down_bp")
+    write_cents = ceil(Decimal(inventory_cents) * write_share)
+    return "write_down_deep" if write_share > Decimal("0.2") else "write_down_standard", {
+        "write_down_cents": write_cents,
+        "carrying_cents": inventory_cents - write_cents,
+        "write_down_pct": v.quantize(write_share * 100),
+    }
+
+
+@C("loan:m rate_bp:bp years:i")
+def loan_interest_total(values: Values) -> CalcResult:
+    """Simple loan interest total and monthly payment estimate.
+
+    Principal at stated rate over years, simple interest,
+    states total repayment and monthly burden beside it; the
+    approximation is named, amortisation tables refine it.
+    """
+    loan_cents = values.positive_int("loan")
+    rate_share = values.bp_frac("rate_bp")
+    year_count = values.positive_int("years")
+    interest_cents = ceil(Decimal(loan_cents) * rate_share * year_count)
+    total_cents = loan_cents + interest_cents
+    return "interest_heavy" if interest_cents > loan_cents // 2 else "interest_standard", {
+        "interest_cents": interest_cents,
+        "total_repayment_cents": total_cents,
+        "monthly_cents": ceil(Decimal(total_cents) / (year_count * 12)),
+    }
+
+
+@C("capex:m grant_bp:bp")
+def capital_grant_net_cost(values: Values) -> CalcResult:
+    """Net capital cost after a percentage grant on equipment.
+
+    Grant share of capex stated beside net cost is the cash
+    the factory actually commits; depreciable base note keeps
+    grant accounting from inflating the asset.
+    """
+    capex_cents = values.positive_int("capex")
+    grant_share = values.bp_frac("grant_bp")
+    grant_cents = ceil(Decimal(capex_cents) * grant_share)
+    return "grant_generous" if grant_share > Decimal("0.3") else "grant_standard", {
+        "grant_cents": grant_cents,
+        "net_cost_cents": capex_cents - grant_cents,
+        "grant_pct": v.quantize(grant_share * 100),
+    }
+
+
+@C("audit_fee:m findings:i")
+def audit_cost_per_finding(values: Values) -> CalcResult:
+    """Audit fee per finding and per production day equivalent.
+
+    Compliance audit cost divided by findings states whether
+    audits buy improvement or paperwork; fee beside findings
+    keeps the conversation on closure, not ceremony.
+    """
+    fee_cents = values.positive_int("audit_fee")
+    finding_count = values.positive_int("findings")
+    per_finding = ceil(Decimal(fee_cents) / finding_count)
+    return "audit_dear" if per_finding > 50000 else "audit_standard", {
+        "cents_per_finding": per_finding,
+        "fee_cents": fee_cents,
+        "findings": finding_count,
+    }
+
+
 TAX_MODEL_CALCS: tuple[Calc, ...] = C.calcs
