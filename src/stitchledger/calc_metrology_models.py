@@ -11,7 +11,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped
+from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped
 from stitchledger.errors import out_of_range
 
 C = grouped("quality")
@@ -133,6 +133,126 @@ def instrument_resolution_adequacy(values: Values) -> CalcResult:
         "discrimination_ratio": v.quantize(ratio),
         "resolution": v.quantize(resolution, "0.0001"),
         "tolerance_width": v.quantize(tolerance, "0.0001"),
+    }
+
+
+@C("bias tolerance_width")
+def measurement_bias_share(values: Values) -> CalcResult:
+    """Systematic measurement bias as share of tolerance width.
+
+    Bias shifts every verdict one way; as share of tolerance
+    it states how much of the specification the instrument
+    consumes before any garment is measured.
+    """
+    bias = values.decimal("bias")
+    tolerance = values.positive("tolerance_width")
+    share = abs(bias) / tolerance
+    return "bias_large" if share > Decimal("0.1") else "bias_small", {
+        "bias_share_pct": v.quantize(share * 100),
+        "bias": v.quantize(bias, "0.0001"),
+        "tolerance_width": v.quantize(tolerance, "0.0001"),
+    }
+
+
+@C("operators:i parts:i trials:i minutes_per_measurement")
+def gauge_study_workload(values: Values) -> CalcResult:
+    """Gauge R&R study workload from operators, parts and trials.
+
+    Operators times parts times trials is measurements the
+    study consumes; labour hours stated plainly stop studies
+    being designed larger than the lab can run.
+    """
+    operator_count = values.positive_int("operators")
+    part_count = values.positive_int("parts")
+    trial_count = values.positive_int("trials")
+    minutes_each = values.positive("minutes_per_measurement")
+    measurements = operator_count * part_count * trial_count
+    return "study_large" if measurements > 200 else "study_standard", {
+        "measurements": measurements,
+        "labour_hours": v.quantize(Decimal(measurements) * minutes_each / 60),
+        "measurements_per_operator": part_count * trial_count,
+    }
+
+
+@C("drift_per_month tolerance_width months:i")
+def instrument_drift_projection(values: Values) -> CalcResult:
+    """Projected instrument drift over months against tolerance.
+
+    Drift accumulated to next calibration as share of
+    tolerance states whether the interval is safe or the
+    gauge spends its last month lying.
+    """
+    drift = values.positive("drift_per_month")
+    tolerance = values.positive("tolerance_width")
+    month_count = values.positive_int("months")
+    total_drift = drift * month_count
+    share = total_drift / tolerance
+    return "drift_over" if share > Decimal("0.25") else "drift_held", {
+        "total_drift": v.quantize(total_drift, "0.0001"),
+        "drift_share_pct": v.quantize(share * 100),
+        "months_to_quarter_tolerance": ceil(tolerance / 4 / drift),
+    }
+
+
+@C("spec_low spec_high process_mean process_sd")
+def process_capability_index(values: Values) -> CalcResult:
+    """Process capability Cpk from specification and process spread.
+
+    Distance from mean to nearest limit over three standard
+    deviations is Cpk; below 1.33 the process makes defects
+    by design, however hard inspection works.
+    """
+    low = values.decimal("spec_low")
+    high = values.decimal("spec_high")
+    mean = values.decimal("process_mean")
+    sd = values.positive("process_sd")
+    if high <= low:
+        raise out_of_range("spec_high must exceed spec_low", field="spec_high")
+    cpk = min((high - mean) / (3 * sd), (mean - low) / (3 * sd))
+    cp = (high - low) / (6 * sd)
+    return "capable" if cpk >= Decimal("1.33") else "not_capable", {
+        "cpk": v.quantize(cpk, "0.0001"),
+        "cp": v.quantize(cp, "0.0001"),
+        "centring_offset": v.quantize(mean - (low + high) / 2, "0.0001"),
+    }
+
+
+@C("defects:i units:i opportunities_per_unit:i")
+def defects_per_million_opportunities(values: Values) -> CalcResult:
+    """Defects per million opportunities from counts and chances.
+
+    Defects over units times opportunities, scaled to a
+    million, is DPMO; stated beside defects per unit it keeps
+    complex garments comparable with simple ones.
+    """
+    defect_count = values.positive_int("defects")
+    unit_count = values.positive_int("units")
+    opportunities = values.positive_int("opportunities_per_unit")
+    dpmo = Decimal(defect_count) * 1000000 / (unit_count * opportunities)
+    return "dpmo_high" if dpmo > 10000 else "dpmo_held", {
+        "dpmo": v.quantize(dpmo),
+        "defects_per_unit": v.quantize(Decimal(defect_count) / unit_count, "0.0001"),
+        "opportunities": unit_count * opportunities,
+    }
+
+
+@C("first_pass:i total:i")
+def first_pass_yield_rate(values: Values) -> CalcResult:
+    """First-pass yield share and rework load implied by it.
+
+    Units passing without rework over total states hidden
+    factory size; rework units beside it price the yield
+    gap in pieces, not percentages alone.
+    """
+    first_pass = values.positive_int("first_pass")
+    total = values.positive_int("total")
+    if first_pass > total:
+        raise out_of_range("first_pass cannot exceed total", field="first_pass")
+    share = Decimal(first_pass) / total
+    return "yield_low" if share < Decimal("0.9") else "yield_held", {
+        "first_pass_yield_pct": v.quantize(share * 100),
+        "rework_units": total - first_pass,
+        "total_units": total,
     }
 
 

@@ -35,11 +35,42 @@ METROLOGY_CASES = [
         {"resolution": "0.1", "tolerance_width": "2"},
         {"discrimination_ratio": "20.00", "verdict": "resolution_adequate"},
     ),
+    (
+        "measurement-bias-share",
+        {"bias": "0.15", "tolerance_width": "1.0"},
+        {"bias_share_pct": "15.00", "verdict": "bias_large"},
+    ),
+    (
+        "gauge-study-workload",
+        {"operators": "3", "parts": "10", "trials": "3", "minutes_per_measurement": "2"},
+        {"measurements": 90, "labour_hours": "3.00"},
+    ),
+    (
+        "instrument-drift-projection",
+        {"drift_per_month": "0.02", "tolerance_width": "1.0", "months": "6"},
+        {"total_drift": "0.1200", "drift_share_pct": "12.00", "verdict": "drift_held"},
+    ),
+    (
+        "process-capability-index",
+        {"spec_low": "9", "spec_high": "11", "process_mean": "10", "process_sd": "0.25"},
+        {"cpk": "1.3333", "verdict": "capable"},
+    ),
+    (
+        "defects-per-million-opportunities",
+        {"defects": "50", "units": "1000", "opportunities_per_unit": "20"},
+        {"dpmo": "2500.00", "verdict": "dpmo_held"},
+    ),
+    (
+        "first-pass-yield-rate",
+        {"first_pass": "920", "total": "1000"},
+        {"first_pass_yield_pct": "92.00", "rework_units": 80},
+    ),
 ]
 
 METROLOGY_REFUSALS = [
     ("tolerance-consumption", {"measured": "10", "tolerance_low": "11", "tolerance_high": "10"}),
     ("gauge-repeatability-share", {"repeatability_sd": "0", "process_sd": "0.4"}),
+    ("first-pass-yield-rate", {"first_pass": "1100", "total": "1000"}),
 ]
 
 
