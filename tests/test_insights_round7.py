@@ -160,3 +160,26 @@ def test_round7_sixth_reports_run(factory: Cli) -> None:
         result = _report(factory, name)
         assert result["report"] == name
         assert result["total"] == len(result["rows"])
+
+
+ROUND7_SEVENTH_NAMES = [
+    "largest-open-orders",
+    "worst-defect-inspections",
+    "slowest-sample-decisions",
+    "heaviest-cartons",
+    "largest-outstanding-invoices",
+    "highest-value-styles",
+    "longest-available-rolls",
+    "dearest-trim-stock",
+    "soonest-expiring-certificates",
+    "longest-downtime-jobs",
+    "largest-meter-readings",
+    "latest-shipments",
+]
+
+
+def test_round7_seventh_reports_run(factory: Cli) -> None:
+    for name in ROUND7_SEVENTH_NAMES:
+        result = _report(factory, name)
+        assert result["report"] == name
+        assert result["total"] == len(result["rows"])
