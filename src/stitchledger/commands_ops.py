@@ -48,6 +48,7 @@ from stitchledger.domain_finishing import (
     link_shipment_cartons,
     shipment_cartons,
 )
+from stitchledger.domain_freight_quotes import freight_quote_board
 from stitchledger.domain_grading import allocate_matrix, consumption_by_size, grade_chart
 from stitchledger.domain_materials import (
     close_fabric_test,
@@ -60,11 +61,7 @@ from stitchledger.domain_materials import (
 from stitchledger.domain_packing import carton_weight_plan, container_load_plan, mixed_carton_plan
 from stitchledger.domain_packing_integrity import packing_integrity_board
 from stitchledger.domain_trade import buyer_scorecard, cost_variance, lc_schedule, move_lc_milestone
-from stitchledger.domain_trade_risk import (
-    certificate_risk_board,
-    freight_quote_board,
-    lc_exposure_board,
-)
+from stitchledger.domain_trade_risk import certificate_risk_board, lc_exposure_board
 from stitchledger.render import Payload
 
 
