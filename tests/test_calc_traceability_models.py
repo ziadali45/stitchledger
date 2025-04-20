@@ -1,0 +1,53 @@
+"""Traceability calculator outcomes, hand-derived."""
+
+from __future__ import annotations
+
+from tests.conftest import calc_cases, calc_refusals
+
+TRACEABILITY_CASES = [
+    (
+        "label-print-capacity",
+        {"labels": "10000", "print_rate_per_minute": "50", "printers": "2"},
+        {"elapsed_minutes": "100.00", "labels_per_hour": 6000},
+    ),
+    (
+        "rfid-tag-cost-per-garment",
+        {"tags": "1000", "tag_cost": "0.08", "garments": "1000"},
+        {"cents_per_garment": 8, "run_cost_cents": 8000},
+    ),
+    (
+        "scan-accuracy-rate",
+        {"scans": "10000", "missed": "50"},
+        {"accuracy_pct": "99.50", "verdict": "scans_held"},
+    ),
+    (
+        "passport-data-completeness",
+        {"fields_present": "18", "fields_required": "20"},
+        {"completeness_pct": "90.00", "missing_fields": 2},
+    ),
+    (
+        "chain-of-custody-coverage",
+        {"lots_traced": "95", "lots_total": "100"},
+        {"coverage_pct": "95.00", "untraced_lots": 5},
+    ),
+    (
+        "data-correction-workload",
+        {"records": "10000", "error_rate_bp": "200", "correction_minutes": "5"},
+        {"expected_errors": 200, "correction_hours": "16.67"},
+    ),
+]
+
+TRACEABILITY_REFUSALS = [
+    ("scan-accuracy-rate", {"scans": "100", "missed": "150"}),
+    ("passport-data-completeness", {"fields_present": "25", "fields_required": "20"}),
+]
+
+
+@calc_cases(TRACEABILITY_CASES, "planning")
+def test_traceability_cases() -> None:
+    pass
+
+
+@calc_refusals(TRACEABILITY_REFUSALS)
+def test_traceability_refusals() -> None:
+    pass
