@@ -19,13 +19,7 @@ from stitchledger.commands_common import (
     write,
 )
 from stitchledger.commands_common import domain_row as row
-from stitchledger.domain_balancing import (
-    line_balance,
-    line_rebalance_plan,
-    overtime_plan,
-    skill_gaps,
-    skill_matrix,
-)
+from stitchledger.domain_balancing import line_balance, skill_gaps, skill_matrix
 from stitchledger.domain_capacity import capacity_by_week, material_requirements, tna_slack
 from stitchledger.domain_compliance import (
     capa_overdue,
@@ -50,6 +44,7 @@ from stitchledger.domain_finishing import (
 )
 from stitchledger.domain_freight_quotes import freight_quote_board
 from stitchledger.domain_grading import allocate_matrix, consumption_by_size, grade_chart
+from stitchledger.domain_line_plans import line_rebalance_plan, overtime_plan
 from stitchledger.domain_materials import (
     close_fabric_test,
     remnant_stock,
