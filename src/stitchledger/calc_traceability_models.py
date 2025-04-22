@@ -134,4 +134,119 @@ def data_correction_workload(values: Values) -> CalcResult:
     }
 
 
+@C("cartons:i scan_seconds cartons_per_hour_target:i")
+def carton_scan_throughput(values: Values) -> CalcResult:
+    """Carton scanning throughput against a stated hourly target.
+
+    Seconds per carton inverted is scans per hour; against
+    target it states whether despatch scanning keeps pace with
+    packing or becomes the dock bottleneck.
+    """
+    carton_count = values.positive_int("cartons")
+    scan_seconds = values.positive("scan_seconds")
+    target_rate = values.positive_int("cartons_per_hour_target")
+    per_hour = Decimal(3600) / scan_seconds
+    return "scanning_slow" if per_hour < target_rate else "scanning_held", {
+        "cartons_per_hour": v.quantize(per_hour),
+        "elapsed_hours": v.quantize(Decimal(carton_count) / per_hour),
+        "target_per_hour": target_rate,
+    }
+
+
+@C("suppliers:i audits_per_year:i audit_days")
+def supplier_audit_coverage(values: Values) -> CalcResult:
+    """Supplier audit days per year for a stated audit cadence.
+
+    Suppliers times audits times days is compliance travel
+    load; stated annually it budgets the audit programme
+    instead of compressing it into quarter-end panic.
+    """
+    supplier_count = values.positive_int("suppliers")
+    audits_each = values.positive_int("audits_per_year")
+    days_each = values.positive("audit_days")
+    total_days = Decimal(supplier_count * audits_each) * days_each
+    return "audit_load_heavy" if total_days > 120 else "audit_load_held", {
+        "audit_days_per_year": v.quantize(total_days),
+        "audits_per_year": supplier_count * audits_each,
+        "suppliers": supplier_count,
+    }
+
+
+@C("claims:i substantiated:i")
+def claim_substantiation_rate(values: Values) -> CalcResult:
+    """Marketing claim substantiation rate from evidence counts.
+
+    Substantiated over total claims states greenwash exposure;
+    unsubstantiated count beside it is the withdrawal list
+    before a regulator writes it instead.
+    """
+    claim_count = values.positive_int("claims")
+    substantiated_count = values.integer("substantiated")
+    if substantiated_count < 0 or substantiated_count > claim_count:
+        raise out_of_range("substantiated must be between zero and claims", field="substantiated")
+    share = Decimal(substantiated_count) / claim_count
+    return "claims_exposed" if share < Decimal("0.9") else "claims_held", {
+        "substantiation_pct": v.quantize(share * 100),
+        "unsubstantiated_claims": claim_count - substantiated_count,
+        "claims": claim_count,
+    }
+
+
+@C("documents:i pages_per_document:i review_minutes_per_page")
+def document_review_workload(values: Values) -> CalcResult:
+    """Compliance document review hours from volume and page rate.
+
+    Documents times pages times review minutes is paperwork
+    labour; hours stated plainly justify templates and
+    pre-approved evidence over bespoke packs per buyer.
+    """
+    document_count = values.positive_int("documents")
+    pages_each = values.positive_int("pages_per_document")
+    minutes_each = values.positive("review_minutes_per_page")
+    total_minutes = Decimal(document_count * pages_each) * minutes_each
+    return "review_heavy" if total_minutes > 2400 else "review_held", {
+        "review_hours": v.quantize(total_minutes / 60),
+        "total_pages": document_count * pages_each,
+        "documents": document_count,
+    }
+
+
+@C("styles:i data_points_per_style:i minutes_per_point")
+def style_data_entry_load(values: Values) -> CalcResult:
+    """Style master-data entry hours for a season range.
+
+    Styles times data points times minutes is range-setup
+    labour; hours beside style count states why late style
+    data delays every downstream board.
+    """
+    style_count = values.positive_int("styles")
+    points_each = values.positive_int("data_points_per_style")
+    minutes_each = values.positive("minutes_per_point")
+    total_minutes = Decimal(style_count * points_each) * minutes_each
+    return "data_load_heavy" if total_minutes > 2400 else "data_load_held", {
+        "entry_hours": v.quantize(total_minutes / 60),
+        "total_data_points": style_count * points_each,
+        "styles": style_count,
+    }
+
+
+@C("recalls:i garments_affected:i cost_per_garment:m")
+def recall_exposure_cost(values: Values) -> CalcResult:
+    """Recall exposure cost from affected garments and unit cost.
+
+    Affected garments times remedy cost is recall exposure;
+    per-recall figure beside it states whether quality
+    prevention is cheaper than the failure it prevents.
+    """
+    recall_count = values.positive_int("recalls")
+    affected_count = values.positive_int("garments_affected")
+    unit_cents = values.positive_int("cost_per_garment")
+    total_cents = affected_count * unit_cents
+    return "recall_dear" if total_cents > 1000000 else "recall_standard", {
+        "total_cost_cents": total_cents,
+        "cost_per_recall_cents": ceil(Decimal(total_cents) / recall_count),
+        "garments_affected": affected_count,
+    }
+
+
 TRACEABILITY_MODEL_CALCS: tuple[Calc, ...] = C.calcs
