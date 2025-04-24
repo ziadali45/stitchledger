@@ -5,6 +5,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
+from stitchledger.calc_automation_models import AUTOMATION_MODEL_CALCS
 from stitchledger.calc_cloth_finishing_models import CLOTH_FINISHING_MODEL_CALCS
 from stitchledger.calc_cutting import CUTTING_CALCS
 from stitchledger.calc_dye_process_models import DYE_PROCESS_CALCS
@@ -308,4 +309,5 @@ PRODUCTION_CALCS: tuple[Calc, ...] = (
     + CLOTH_FINISHING_MODEL_CALCS
     + DYEHOUSE_MODEL_CALCS
     + EMBELLISHMENT_MODEL_CALCS
+    + AUTOMATION_MODEL_CALCS
 )
