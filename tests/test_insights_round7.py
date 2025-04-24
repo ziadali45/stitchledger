@@ -183,3 +183,26 @@ def test_round7_seventh_reports_run(factory: Cli) -> None:
         result = _report(factory, name)
         assert result["report"] == name
         assert result["total"] == len(result["rows"])
+
+
+ROUND7_EIGHTH_NAMES = [
+    "buyer-style-matrix",
+    "line-style-output",
+    "inspection-order-defects",
+    "carton-shipment-cover",
+    "invoice-shipment-lag",
+    "style-fabric-usage",
+    "roll-order-allocation",
+    "trim-demand-by-unit-status",
+    "sample-order-lag",
+    "certificate-buyer-cover",
+    "machine-line-downtime",
+    "meter-reading-extremes-by-kind",
+]
+
+
+def test_round7_eighth_reports_run(factory: Cli) -> None:
+    for name in ROUND7_EIGHTH_NAMES:
+        result = _report(factory, name)
+        assert result["report"] == name
+        assert result["total"] == len(result["rows"])
