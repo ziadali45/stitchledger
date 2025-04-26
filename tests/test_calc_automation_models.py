@@ -40,6 +40,36 @@ AUTOMATION_CASES = [
         },
         {"productivity_gain_pct": "50.00", "operator_change": -5},
     ),
+    (
+        "sensor-alarm-workload",
+        {"sensors": "20", "false_alarms_per_day": "2", "minutes_per_alarm": "5"},
+        {"alarms_per_day": 40, "handling_hours_per_day": "3.33"},
+    ),
+    (
+        "vision-inspection-coverage",
+        {"cameras": "4", "defect_detection_bp": "9500", "defects": "200"},
+        {"defects_caught": 190, "defects_missed": 10},
+    ),
+    (
+        "robot-cell-output",
+        {"robots": "2", "cycle_seconds": "30", "hours_per_day": "16"},
+        {"units_per_hour": "240.00", "units_per_day": "3840.00"},
+    ),
+    (
+        "software-cost-per-user",
+        {"software_cost": "24000.00", "users": "50", "months": "12"},
+        {"cents_per_user_month": 4000, "verdict": "software_standard"},
+    ),
+    (
+        "downtime-cost-estimate",
+        {"downtime_hours": "8", "rate_per_hour": "500.00"},
+        {"cost_cents": 400000, "verdict": "downtime_dear"},
+    ),
+    (
+        "training-payback-estimate",
+        {"training_hours": "800", "workers": "40", "productivity_gain_bp": "1000"},
+        {"hours_per_worker": "20.00", "productivity_gain_pct": "10.00"},
+    ),
 ]
 
 AUTOMATION_REFUSALS = [
