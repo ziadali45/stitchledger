@@ -206,3 +206,26 @@ def test_round7_eighth_reports_run(factory: Cli) -> None:
         result = _report(factory, name)
         assert result["report"] == name
         assert result["total"] == len(result["rows"])
+
+
+ROUND7_NINTH_NAMES = [
+    "order-status-pipeline",
+    "production-line-status-mix",
+    "inspection-kind-result-flow",
+    "carton-status-flow",
+    "invoice-status-flow",
+    "style-category-status-mix",
+    "roll-status-flow",
+    "trim-status-flow",
+    "sample-status-flow",
+    "certificate-kind-status-mix",
+    "machine-status-flow",
+    "maintenance-status-flow",
+]
+
+
+def test_round7_ninth_reports_run(factory: Cli) -> None:
+    for name in ROUND7_NINTH_NAMES:
+        result = _report(factory, name)
+        assert result["report"] == name
+        assert result["total"] == len(result["rows"])
