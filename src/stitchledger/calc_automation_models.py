@@ -11,7 +11,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped
+from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped
 from stitchledger.errors import out_of_range
 
 C = grouped("production")
@@ -131,6 +131,119 @@ def automation_labour_effect(values: Values) -> CalcResult:
         "output_per_operator_after": v.quantize(after_rate),
         "productivity_gain_pct": v.quantize(gain_share * 100),
         "operator_change": after_ops - before_ops,
+    }
+
+
+@C("sensors:i false_alarms_per_day:i minutes_per_alarm")
+def sensor_alarm_workload(values: Values) -> CalcResult:
+    """False-alarm workload from a sensor fleet at a stated rate.
+
+    Sensors times false alarms times handling minutes is
+    attention tax; hours stated plainly separate monitoring
+    that helps from monitoring that cries wolf.
+    """
+    sensor_count = values.positive_int("sensors")
+    alarms_each = values.positive_int("false_alarms_per_day")
+    minutes_each = values.positive("minutes_per_alarm")
+    total_minutes = Decimal(sensor_count * alarms_each) * minutes_each
+    return "alarms_noisy" if total_minutes > 240 else "alarms_held", {
+        "alarms_per_day": sensor_count * alarms_each,
+        "handling_hours_per_day": v.quantize(total_minutes / 60),
+        "sensors": sensor_count,
+    }
+
+
+@C("cameras:i defect_detection_bp:bp defects:i")
+def vision_inspection_coverage(values: Values) -> CalcResult:
+    """Vision-inspection defect catch estimate at detection rate.
+
+    Defects times detection share states caught and missed;
+    missed count beside cameras keeps automated inspection
+    honest about the tail it does not see.
+    """
+    camera_count = values.positive_int("cameras")
+    detection_share = values.bp_frac("defect_detection_bp")
+    defect_count = values.positive_int("defects")
+    caught = Decimal(defect_count) * detection_share
+    return "vision_partial" if detection_share < Decimal("0.9") else "vision_held", {
+        "defects_caught": ceil(caught),
+        "defects_missed": defect_count - ceil(caught),
+        "detection_pct": v.quantize(detection_share * 100),
+        "cameras": camera_count,
+    }
+
+
+@C("robots:i cycle_seconds hours_per_day")
+def robot_cell_output(values: Values) -> CalcResult:
+    """Robot cell output per day from cycle time and run hours.
+
+    Robots over cycle seconds times run hours is cell output;
+    stated daily it compares against the manual station it
+    replaces on the same clock.
+    """
+    robot_count = values.positive_int("robots")
+    cycle_seconds = values.positive("cycle_seconds")
+    run_hours = values.positive("hours_per_day")
+    per_hour = Decimal(robot_count * 3600) / cycle_seconds
+    return "cell_slow" if per_hour < 100 else "cell_held", {
+        "units_per_hour": v.quantize(per_hour),
+        "units_per_day": v.quantize(per_hour * run_hours),
+        "robots": robot_count,
+    }
+
+
+@C("software_cost:m users:i months:i")
+def software_cost_per_user(values: Values) -> CalcResult:
+    """Software cost per user per month over a licence term.
+
+    Licence cost over users and months states seat economics;
+    total beside it stops per-seat pricing hiding the annual
+    commitment in the budget.
+    """
+    cost_cents = values.positive_int("software_cost")
+    user_count = values.positive_int("users")
+    month_count = values.positive_int("months")
+    per_user_month = ceil(Decimal(cost_cents) / (user_count * month_count))
+    return "software_dear" if per_user_month > 5000 else "software_standard", {
+        "cents_per_user_month": per_user_month,
+        "total_cost_cents": cost_cents,
+        "users": user_count,
+    }
+
+
+@C("downtime_hours rate_per_hour:m")
+def downtime_cost_estimate(values: Values) -> CalcResult:
+    """Downtime cost from lost hours at a stated hourly rate.
+
+    Hours times contribution rate is stoppage cost; stated
+    beside hours it prices maintenance windows against the
+    breakdowns they prevent.
+    """
+    downtime = values.positive("downtime_hours")
+    rate_cents = values.positive_int("rate_per_hour")
+    cost_cents = ceil(downtime * rate_cents)
+    return "downtime_dear" if cost_cents > 100000 else "downtime_standard", {
+        "cost_cents": cost_cents,
+        "downtime_hours": v.quantize(downtime),
+        "rate_cents_per_hour": rate_cents,
+    }
+
+
+@C("training_hours workers:i productivity_gain_bp:bp")
+def training_payback_estimate(values: Values) -> CalcResult:
+    """Training hours per worker against stated productivity gain.
+
+    Training hours over workers states investment per head;
+    gain share beside it frames payback discussion with the
+    assumption named, not buried.
+    """
+    training = values.positive("training_hours")
+    worker_count = values.positive_int("workers")
+    gain_share = values.bp_frac("productivity_gain_bp")
+    return "training_heavy" if training / worker_count > 40 else "training_standard", {
+        "hours_per_worker": v.quantize(training / worker_count),
+        "productivity_gain_pct": v.quantize(gain_share * 100),
+        "workers": worker_count,
     }
 
 
