@@ -12,6 +12,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped
+from stitchledger.errors import out_of_range
 
 C = grouped("finance")
 
@@ -125,6 +126,120 @@ def claim_recovery_net(values: Values) -> CalcResult:
         "recovered_cents": recovered_cents,
         "net_cents": recovered_cents - legal_cents,
         "legal_cost_cents": legal_cents,
+    }
+
+
+@C("building_value:m machinery_value:m stock_value:m cover_limit:m")
+def total_asset_cover_gap(values: Values) -> CalcResult:
+    """Total asset value against a single cover limit gap.
+
+    Building, machinery and stock summed against the policy
+    limit states the uninsured tail; component values beside
+    the gap show which asset class drives it.
+    """
+    building_cents = values.positive_int("building_value")
+    machinery_cents = values.positive_int("machinery_value")
+    stock_cents = values.positive_int("stock_value")
+    limit_cents = values.positive_int("cover_limit")
+    total_cents = building_cents + machinery_cents + stock_cents
+    return "cover_gap" if total_cents > limit_cents else "cover_full", {
+        "total_asset_cents": total_cents,
+        "gap_cents": max(total_cents - limit_cents, 0),
+        "cover_pct": v.quantize(Decimal(limit_cents) * 100 / total_cents),
+    }
+
+
+@C("premium:m revenue:m")
+def premium_to_revenue_share(values: Values) -> CalcResult:
+    """Insurance premium as share of revenue for budget comparison.
+
+    Premium over revenue states insurance burden in margin
+    terms; against prior years it separates rate hardening
+    from exposure growth in the same invoice.
+    """
+    premium_cents = values.positive_int("premium")
+    revenue_cents = values.positive_int("revenue")
+    share = Decimal(premium_cents) / revenue_cents
+    return "premium_burden_heavy" if share > Decimal("0.02") else "premium_burden_standard", {
+        "premium_share_pct": v.quantize(share * 100),
+        "premium_cents": premium_cents,
+        "revenue_cents": revenue_cents,
+    }
+
+
+@C("claims_paid:m premium:m")
+def loss_ratio_estimate(values: Values) -> CalcResult:
+    """Loss ratio of claims paid against premium earned.
+
+    Claims over premium is the insurer view of the account;
+    above seventy percent renewal pricing hardens, which the
+    verdict names before the broker meeting.
+    """
+    claims_cents = values.positive_int("claims_paid")
+    premium_cents = values.positive_int("premium")
+    ratio_share = Decimal(claims_cents) / premium_cents
+    return "loss_ratio_high" if ratio_share > Decimal("0.7") else "loss_ratio_held", {
+        "loss_ratio_pct": v.quantize(ratio_share * 100),
+        "claims_paid_cents": claims_cents,
+        "premium_cents": premium_cents,
+    }
+
+
+@C("interruption_days:i daily_contribution:m waiting_days:i")
+def business_interruption_exposure(values: Values) -> CalcResult:
+    """Business interruption exposure after a waiting period.
+
+    Interruption days beyond waiting period times daily
+    contribution states uninsured profit loss; waiting days
+    beside it price the deductible nobody reads.
+    """
+    interruption_days = values.positive_int("interruption_days")
+    daily_cents = values.positive_int("daily_contribution")
+    waiting_days = values.integer("waiting_days")
+    if waiting_days < 0:
+        raise out_of_range("waiting_days cannot be negative", field="waiting_days")
+    covered_days = max(interruption_days - waiting_days, 0)
+    return "interruption_severe" if covered_days > 30 else "interruption_standard", {
+        "covered_days": covered_days,
+        "exposure_cents": covered_days * daily_cents,
+        "waiting_period_loss_cents": min(interruption_days, waiting_days) * daily_cents,
+    }
+
+
+@C("goods_value:m transit_days:i rate_bp:bp")
+def transit_cover_cost(values: Values) -> CalcResult:
+    """Transit insurance cost for goods over a stated journey.
+
+    Goods value times rate states cover cost; per-day figure
+    beside it compares routing speed against insurance price
+    on the same shipment decision.
+    """
+    goods_cents = values.positive_int("goods_value")
+    transit_days = values.positive_int("transit_days")
+    rate_share = values.bp_frac("rate_bp")
+    cost_cents = ceil(Decimal(goods_cents) * rate_share)
+    return "transit_dear" if rate_share > Decimal("0.01") else "transit_standard", {
+        "cover_cost_cents": cost_cents,
+        "cost_per_day_cents": ceil(Decimal(cost_cents) / transit_days),
+        "goods_value_cents": goods_cents,
+    }
+
+
+@C("workers:i premium_per_worker:m")
+def worker_cover_premium_total(values: Values) -> CalcResult:
+    """Total worker insurance premium from headcount and rate.
+
+    Workers times per-worker premium states the annual bill;
+    monthly figure beside it matches payroll rhythm so cover
+    is budgeted with wages, not discovered annually.
+    """
+    worker_count = values.positive_int("workers")
+    per_worker_cents = values.positive_int("premium_per_worker")
+    total_cents = worker_count * per_worker_cents
+    return "worker_cover_dear" if per_worker_cents > 50000 else "worker_cover_standard", {
+        "total_premium_cents": total_cents,
+        "monthly_premium_cents": ceil(Decimal(total_cents) / 12),
+        "workers": worker_count,
     }
 
 
