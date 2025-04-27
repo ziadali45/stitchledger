@@ -10,6 +10,7 @@ from stitchledger.calc_cash import CASH_CALCS
 from stitchledger.calc_channel_models import CHANNEL_MODEL_CALCS
 from stitchledger.calc_commercial_models import COMMERCIAL_MODEL_CALCS
 from stitchledger.calc_finance_models import FINANCE_MODEL_CALCS
+from stitchledger.calc_insurance_models import INSURANCE_MODEL_CALCS
 from stitchledger.calc_outsourcing import OUTSOURCING_CALCS
 from stitchledger.calc_range_models import RANGE_MODEL_CALCS
 from stitchledger.calc_tax_models import TAX_MODEL_CALCS
@@ -279,4 +280,5 @@ FINANCE_CALCS: tuple[Calc, ...] = (
     + TRADE_FINANCE_MODEL_CALCS
     + WORKING_CAPITAL_MODEL_CALCS
     + TAX_MODEL_CALCS
+    + INSURANCE_MODEL_CALCS
 )
