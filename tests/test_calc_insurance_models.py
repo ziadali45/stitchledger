@@ -40,6 +40,41 @@ INSURANCE_CASES = [
         {"claim_value": "50000.00", "recovery_bp": "8000", "legal_cost": "5000.00"},
         {"recovered_cents": 4000000, "net_cents": 3500000},
     ),
+    (
+        "total-asset-cover-gap",
+        {
+            "building_value": "500000.00",
+            "machinery_value": "200000.00",
+            "stock_value": "100000.00",
+            "cover_limit": "700000.00",
+        },
+        {"total_asset_cents": 80000000, "gap_cents": 10000000, "verdict": "cover_gap"},
+    ),
+    (
+        "premium-to-revenue-share",
+        {"premium": "30000.00", "revenue": "2000000.00"},
+        {"premium_share_pct": "1.50", "verdict": "premium_burden_standard"},
+    ),
+    (
+        "loss-ratio-estimate",
+        {"claims_paid": "80000.00", "premium": "100000.00"},
+        {"loss_ratio_pct": "80.00", "verdict": "loss_ratio_high"},
+    ),
+    (
+        "business-interruption-exposure",
+        {"interruption_days": "45", "daily_contribution": "2000.00", "waiting_days": "7"},
+        {"covered_days": 38, "exposure_cents": 7600000},
+    ),
+    (
+        "transit-cover-cost",
+        {"goods_value": "100000.00", "transit_days": "30", "rate_bp": "50"},
+        {"cover_cost_cents": 50000, "cost_per_day_cents": 1667},
+    ),
+    (
+        "worker-cover-premium-total",
+        {"workers": "200", "premium_per_worker": "300.00"},
+        {"total_premium_cents": 6000000, "monthly_premium_cents": 500000},
+    ),
 ]
 
 INSURANCE_REFUSALS = [
