@@ -229,3 +229,26 @@ def test_round7_ninth_reports_run(factory: Cli) -> None:
         result = _report(factory, name)
         assert result["report"] == name
         assert result["total"] == len(result["rows"])
+
+
+ROUND7_TENTH_NAMES = [
+    "orders-by-ship-week",
+    "production-by-weekday",
+    "inspections-by-weekday",
+    "cartons-by-creation-month",
+    "invoices-by-due-month",
+    "orders-by-season-month",
+    "rolls-by-receipt-week",
+    "trims-by-creation-month",
+    "samples-by-due-month",
+    "certificates-by-expiry-year",
+    "maintenance-by-scheduled-week",
+    "meter-readings-by-weekday",
+]
+
+
+def test_round7_tenth_reports_run(factory: Cli) -> None:
+    for name in ROUND7_TENTH_NAMES:
+        result = _report(factory, name)
+        assert result["report"] == name
+        assert result["total"] == len(result["rows"])
