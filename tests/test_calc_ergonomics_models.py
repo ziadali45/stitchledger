@@ -35,6 +35,36 @@ ERGONOMICS_CASES = [
         {"load_kg": "15", "lifts_per_hour": "40"},
         {"kg_per_hour": "600.00", "tonnes_per_shift": "4.80"},
     ),
+    (
+        "noise-dose-share",
+        {"noise_db": "88", "exposure_hours": "4"},
+        {"dose_pct": "100.00", "allowed_hours": "4.00", "verdict": "noise_held"},
+    ),
+    (
+        "heat-stress-index",
+        {"temperature_c": "32", "humidity_bp": "8000"},
+        {"heat_index_c": "36.00", "verdict": "heat_high"},
+    ),
+    (
+        "bench-height-fit",
+        {"bench_height_cm": "95", "elbow_height_cm": "105"},
+        {"offset_cm": "-10.00", "verdict": "bench_misfit"},
+    ),
+    (
+        "pedal-cycle-load",
+        {"pedal_cycles_per_minute": "15", "shift_minutes": "480"},
+        {"cycles_per_shift": 7200, "verdict": "pedal_held"},
+    ),
+    (
+        "visual-distance-fit",
+        {"eye_distance_cm": "30", "target_distance_cm": "40"},
+        {"distance_share_pct": "75.00", "verdict": "distance_close"},
+    ),
+    (
+        "job-rotation-coverage",
+        {"rotation_stations": "4", "operators": "6", "shift_minutes": "480"},
+        {"minutes_per_station": "120.00", "verdict": "rotation_held"},
+    ),
 ]
 
 ERGONOMICS_REFUSALS = [
