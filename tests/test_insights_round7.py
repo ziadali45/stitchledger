@@ -252,3 +252,26 @@ def test_round7_tenth_reports_run(factory: Cli) -> None:
         result = _report(factory, name)
         assert result["report"] == name
         assert result["total"] == len(result["rows"])
+
+
+ROUND7_ELEVENTH_NAMES = [
+    "average-order-size-by-buyer",
+    "average-production-by-line",
+    "average-defects-by-kind",
+    "average-carton-weight-by-colour",
+    "average-invoice-by-buyer",
+    "average-price-by-category",
+    "average-roll-length-by-supplier",
+    "average-trim-cost-by-unit",
+    "average-sample-rounds-by-kind",
+    "average-certificate-life-by-kind",
+    "average-downtime-by-machine-kind",
+    "average-meter-cost-by-kind",
+]
+
+
+def test_round7_eleventh_reports_run(factory: Cli) -> None:
+    for name in ROUND7_ELEVENTH_NAMES:
+        result = _report(factory, name)
+        assert result["report"] == name
+        assert result["total"] == len(result["rows"])
