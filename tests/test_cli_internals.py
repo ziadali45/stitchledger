@@ -112,7 +112,7 @@ def test_command_table_invariants() -> None:
 def test_dispatch_exit_code_contract(cli: Cli) -> None:
     dispatch_exit_code, dispatch_exit_payload, _ = cli.run("version", actor=None)
     assert dispatch_exit_code == 0
-    assert dispatch_exit_payload["version"] == "0.6.0"
+    assert dispatch_exit_payload["version"] == "0.7.0"
     cli.unusable("definitely-not-a-command", actor=None)
     dispatch_exit_payload = cli.negative("buyer show", key="GHOST")
     assert dispatch_exit_payload["error"] == "not_found"
