@@ -12,14 +12,6 @@ from stitchledger.errors import out_of_range
 C = grouped("quality")
 
 
-def _count(values: Values, name: str) -> int:
-    """Non-negative count parameter; zero is a real answer here."""
-    value = values.integer(name)
-    if value < 0:
-        raise out_of_range(f"{name} must not be negative", field=name)
-    return value
-
-
 @C("lost_time_injuries:i hours_worked:i benchmark_rate=5")
 def injury_frequency_rate(values: Values) -> CalcResult:
     """Lost-time injury frequency rate per million hours worked.
@@ -28,7 +20,7 @@ def injury_frequency_rate(values: Values) -> CalcResult:
     different sizes compare honestly. The stated benchmark is a
     parameter because buyer codes and insurers set different bars.
     """
-    injuries = _count(values, "lost_time_injuries")
+    injuries = values.nonnegative_int("lost_time_injuries")
     hours = values.positive_int("hours_worked")
     benchmark = values.positive("benchmark_rate")
     rate = Decimal(injuries) * 1_000_000 / hours
@@ -52,9 +44,9 @@ def injury_severity_rate(values: Values) -> CalcResult:
     frequent minor injuries, and the average days per injury states
     which.
     """
-    days = _count(values, "days_lost")
+    days = values.nonnegative_int("days_lost")
     hours = values.positive_int("hours_worked")
-    injuries = _count(values, "lost_time_injuries")
+    injuries = values.nonnegative_int("lost_time_injuries")
     if injuries == 0 and days > 0:
         raise out_of_range("days_lost without lost-time injuries is inconsistent")
     rate = Decimal(days) * 1_000_000 / hours
@@ -75,8 +67,8 @@ def near_miss_reporting_ratio(values: Values) -> CalcResult:
     injury. A ratio near zero usually means silence, not safety, so
     under-reporting is named as its own verdict.
     """
-    near = _count(values, "near_misses")
-    injuries = _count(values, "lost_time_injuries")
+    near = values.nonnegative_int("near_misses")
+    injuries = values.nonnegative_int("lost_time_injuries")
     target = values.positive("target_ratio")
     ratio = Decimal(near) / injuries if injuries else None
     return (
@@ -124,9 +116,9 @@ def audit_finding_closure_rate(values: Values) -> CalcResult:
     critical fails the verdict however high closure runs.
     """
     findings = values.positive_int("findings")
-    closed = _count(values, "closed")
-    on_time = _count(values, "closed_on_time")
-    overdue_critical = _count(values, "overdue_critical")
+    closed = values.nonnegative_int("closed")
+    on_time = values.nonnegative_int("closed_on_time")
+    overdue_critical = values.nonnegative_int("overdue_critical")
     if closed > findings or on_time > closed or overdue_critical > findings - closed:
         raise out_of_range("closure counts must nest inside findings")
     closure = pct(Decimal(closed), Decimal(findings))

@@ -6,21 +6,10 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped, pct
+from stitchledger.engine import Calc, CalcResult, Values, bath_litres, grouped, pct
 from stitchledger.errors import out_of_range
 
 C = grouped("production")
-
-# Specific heat of water and latent heat of steam, stated once:
-# heating one litre by one degree takes 4.186 kJ; condensing one
-# kilogram of steam releases about 2.257 MJ at atmospheric pressure.
-WATER_KJ_PER_LITRE_DEGREE = Decimal("4.186")
-STEAM_MJ_PER_KG = Decimal("2.257")
-
-
-def _bath_litres(fabric_kg: Decimal, liquor_ratio: Decimal) -> Decimal:
-    """Bath volume for a fabric weight at a stated liquor ratio."""
-    return fabric_kg * liquor_ratio
 
 
 @C("fabric_kg dye_pct_owf salt_g_per_litre alkali_g_per_litre liquor_ratio")
@@ -38,7 +27,7 @@ def dye_recipe_scale(values: Values) -> dict[str, object]:
     salt_g = values.decimal("salt_g_per_litre")
     alkali_g = values.decimal("alkali_g_per_litre")
     ratio = values.positive("liquor_ratio")
-    bath = _bath_litres(fabric, ratio)
+    bath = bath_litres(fabric, ratio)
     return {
         "bath_litres": v.quantize(bath, "0.1"),
         "dye_kg": v.quantize(fabric * dye_pct / 100, "0.001"),
@@ -88,7 +77,7 @@ def alkali_fixation_plan(values: Values) -> CalcResult:
     soda_g = values.positive("soda_ash_g_per_litre")
     minutes = values.positive("fixation_minutes")
     temp = values.positive("temp_c")
-    bath = _bath_litres(fabric, ratio)
+    bath = bath_litres(fabric, ratio)
     soda_kg = bath * soda_g / 1000
     in_window = Decimal(55) <= temp <= Decimal(65)
     if in_window and minutes >= 45:

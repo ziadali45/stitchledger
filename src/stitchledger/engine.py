@@ -48,6 +48,13 @@ class Values(dict[str, Decimal | int | str]):
             raise out_of_range(f"{name} must be positive", field=name)
         return value
 
+    def nonnegative_int(self, name: str) -> int:
+        """Integer count parameter; zero is a real answer here."""
+        value = self.integer(name)
+        if value < 0:
+            raise out_of_range(f"{name} must not be negative", field=name)
+        return value
+
     def bp_frac(self, name: str) -> Decimal:
         """Basis-point parameter as an exact fraction of one."""
         return Decimal(self.integer(name)) / 10_000
@@ -196,8 +203,19 @@ def floor(value: Decimal) -> int:
 # Cotton-count conversion and inch/metre density factors, stated once
 # for every yarn and fabric-construction calculator.
 TEX_PER_NE = Decimal("590.54")
+# Specific heat of water and latent heat of steam: heating one litre
+# by one degree takes 4.186 kJ; condensing one kilogram of steam
+# releases about 2.257 MJ at atmospheric pressure.
+WATER_KJ_PER_LITRE_DEGREE = Decimal("4.186")
+STEAM_MJ_PER_KG = Decimal("2.257")
+KJ_PER_KWH = Decimal(3600)
 PER_METRE = Decimal("39.3701")
 PI = Decimal("3.141592653589793")
+
+
+def bath_litres(fabric_kg: Decimal, liquor_ratio: Decimal) -> Decimal:
+    """Bath volume for a fabric weight at a stated liquor ratio."""
+    return fabric_kg * liquor_ratio
 
 
 def tex_from_ne(ne: Decimal) -> Decimal:

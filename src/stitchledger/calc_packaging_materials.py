@@ -14,12 +14,10 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, pct
+from stitchledger.engine import PI, Calc, CalcResult, Values, ceil, grouped, pct
 from stitchledger.errors import out_of_range
 
 C = grouped("planning")
-
-PI = Decimal("3.141592653589793")
 
 
 @C("board_gsm plies:i burst_factor=0.012 required_burst_kpa=800")
