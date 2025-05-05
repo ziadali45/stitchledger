@@ -193,6 +193,18 @@ def floor(value: Decimal) -> int:
     return int(value.to_integral_value(rounding=ROUND_FLOOR))
 
 
+# Cotton-count conversion and inch/metre density factors, stated once
+# for every yarn and fabric-construction calculator.
+TEX_PER_NE = Decimal("590.54")
+PER_METRE = Decimal("39.3701")
+PI = Decimal("3.141592653589793")
+
+
+def tex_from_ne(ne: Decimal) -> Decimal:
+    """Direct count (grams per kilometre) for an English cotton count."""
+    return TEX_PER_NE / ne
+
+
 def poisson_acceptance(sample_size: int, accept_no: int, defect_rate: Decimal) -> Decimal:
     """Poisson probability of accepting a lot at a true defect rate.
 

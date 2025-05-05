@@ -12,21 +12,6 @@ from stitchledger.errors import out_of_range
 
 C = grouped("quality")
 
-# Grey-scale colourfastness grade to approximate delta-E, the
-# conventional paired-comparison equivalents used in lab reports.
-
-GREY_SCALE_DELTA_E = {
-    Decimal("5"): Decimal("0.0"),
-    Decimal("4.5"): Decimal("0.8"),
-    Decimal("4"): Decimal("1.7"),
-    Decimal("3.5"): Decimal("2.5"),
-    Decimal("3"): Decimal("3.4"),
-    Decimal("2.5"): Decimal("4.8"),
-    Decimal("2"): Decimal("6.8"),
-    Decimal("1.5"): Decimal("9.6"),
-    Decimal("1"): Decimal("13.6"),
-}
-
 
 @C("breaking_force_n specimen_width_cm min_n_per_cm=15")
 def tensile_strength_strip(values: Values) -> CalcResult:
