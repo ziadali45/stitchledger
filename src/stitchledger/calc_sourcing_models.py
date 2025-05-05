@@ -89,9 +89,7 @@ def sourcing_lead_time_cover(values: Values) -> CalcResult:
     the season writes it.
     """
     lead_days = values.positive_int("lead_days")
-    buffer_days = values.integer("buffer_days")
-    if buffer_days < 0:
-        raise out_of_range("buffer_days cannot be negative", field="buffer_days")
+    buffer_days = values.nonnegative_int("buffer_days")
     share = Decimal(buffer_days) / lead_days
     return "cover_thin" if share < Decimal("0.1") else "cover_held", {
         "cover_pct": v.quantize(share * 100),

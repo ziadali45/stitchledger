@@ -65,9 +65,7 @@ def straight_line_depreciation(values: Values) -> CalcResult:
     """
     cost_cents = values.positive_int("asset_cost")
     life_years = values.positive_int("life_years")
-    residual_cents = values.integer("residual")
-    if residual_cents < 0:
-        raise out_of_range("residual cannot be negative", field="residual")
+    residual_cents = values.nonnegative_int("residual")
     if residual_cents > cost_cents:
         raise out_of_range("residual cannot exceed asset_cost", field="residual")
     annual_cents = ceil(Decimal(cost_cents - residual_cents) / life_years)
@@ -107,9 +105,7 @@ def bad_debt_provision_cover(values: Values) -> CalcResult:
     """
     receivables_cents = values.positive_int("receivables")
     provision_share = values.bp_frac("provision_bp")
-    overdue_cents = values.integer("overdue")
-    if overdue_cents < 0:
-        raise out_of_range("overdue cannot be negative", field="overdue")
+    overdue_cents = values.nonnegative_int("overdue")
     provision_cents = ceil(Decimal(receivables_cents) * provision_share)
     return "provision_thin" if provision_cents < overdue_cents else "provision_covered", {
         "provision_cents": provision_cents,
@@ -148,9 +144,7 @@ def corporation_tax_estimate(values: Values) -> CalcResult:
     """
     profit_cents = values.positive_int("profit")
     tax_share = values.bp_frac("tax_rate_bp")
-    losses_cents = values.integer("losses_carried")
-    if losses_cents < 0:
-        raise out_of_range("losses_carried cannot be negative", field="losses_carried")
+    losses_cents = values.nonnegative_int("losses_carried")
     taxable_cents = max(profit_cents - losses_cents, 0)
     tax_cents = ceil(Decimal(taxable_cents) * tax_share)
     return "tax_sheltered" if taxable_cents == 0 else "tax_due", {
