@@ -77,13 +77,18 @@ def skill_coverage_board(session: Session, *, as_of: date) -> BoardResult:
         skill_coverage_verdict = "thin_coverage"
     else:
         skill_coverage_verdict = "covered"
-    return as_of, skill_coverage_rows, skill_coverage_verdict, {
-        "expiry_horizon_days": EXPIRY_HORIZON_DAYS,
-        "skills": len(skill_coverage_rows),
-        "single_point_skills": single_points,
-        "thin_skills": thin,
-        "expiring_soon": sum(int(str(row["expiring_soon"])) for row in skill_coverage_rows),
-    }
+    return (
+        as_of,
+        skill_coverage_rows,
+        skill_coverage_verdict,
+        {
+            "expiry_horizon_days": EXPIRY_HORIZON_DAYS,
+            "skills": len(skill_coverage_rows),
+            "single_point_skills": single_points,
+            "thin_skills": thin,
+            "expiring_soon": sum(int(str(row["expiring_soon"])) for row in skill_coverage_rows),
+        },
+    )
 
 
 def cross_training_plan(session: Session, *, as_of: date, target_per_skill: int = 3) -> BoardResult:
@@ -142,12 +147,17 @@ def cross_training_plan(session: Session, *, as_of: date, target_per_skill: int 
         cross_training_verdict = "training_needed"
     else:
         cross_training_verdict = "depth_met"
-    return as_of, cross_training_rows, cross_training_verdict, {
-        "target_per_skill": target,
-        "skills_below_target": len(cross_training_rows),
-        "total_deficit": total_deficit,
-        "unfillable": unfillable,
-    }
+    return (
+        as_of,
+        cross_training_rows,
+        cross_training_verdict,
+        {
+            "target_per_skill": target,
+            "skills_below_target": len(cross_training_rows),
+            "total_deficit": total_deficit,
+            "unfillable": unfillable,
+        },
+    )
 
 
 def absence_risk_board(session: Session, *, as_of: date, window_days: int = 30) -> BoardResult:
@@ -210,9 +220,14 @@ def absence_risk_board(session: Session, *, as_of: date, window_days: int = 30) 
         absence_risk_verdict = "staffed"
     else:
         absence_risk_verdict = "no_active_lines"
-    return as_of, absence_risk_entries, absence_risk_verdict, {
-        "window_days": window,
-        "since": since,
-        "lines": len(absence_risk_entries),
-        "at_risk_lines": at_risk,
-    }
+    return (
+        as_of,
+        absence_risk_entries,
+        absence_risk_verdict,
+        {
+            "window_days": window,
+            "since": since,
+            "lines": len(absence_risk_entries),
+            "at_risk_lines": at_risk,
+        },
+    )

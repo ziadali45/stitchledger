@@ -119,11 +119,12 @@ def buyer_risk_board(session: Session, *, as_of: date) -> BoardResult:
         buyer_risk_verdict = "watch_present"
     else:
         buyer_risk_verdict = "calm"
-    return as_of, scored, buyer_risk_verdict, {
-        "buyers": len(scored),
-        "factory_open_value_cents": factory_open,
-        "by_band": bands,
-    }
+    return (
+        as_of,
+        scored,
+        buyer_risk_verdict,
+        {"buyers": len(scored), "factory_open_value_cents": factory_open, "by_band": bands},
+    )
 
 
 def _bucket(days_overdue: int) -> str:

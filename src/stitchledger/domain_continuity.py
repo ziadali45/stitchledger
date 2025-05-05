@@ -247,11 +247,16 @@ def relaxation_board(session: Session, *, as_of: date, relaxation_days: int = 2)
         relaxation_board_verdict = "ready"
     else:
         relaxation_board_verdict = "no_stock"
-    return as_of, relaxing + undated, relaxation_board_verdict, {
-        "relaxation_days": window,
-        "ready_rolls": len(ready),
-        "ready_m": metres(ready),
-        "relaxing_rolls": len(relaxing),
-        "relaxing_m": metres(relaxing),
-        "undated_rolls": len(undated),
-    }
+    return (
+        as_of,
+        relaxing + undated,
+        relaxation_board_verdict,
+        {
+            "relaxation_days": window,
+            "ready_rolls": len(ready),
+            "ready_m": metres(ready),
+            "relaxing_rolls": len(relaxing),
+            "relaxing_m": metres(relaxing),
+            "undated_rolls": len(undated),
+        },
+    )
