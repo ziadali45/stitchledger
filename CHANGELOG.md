@@ -4,6 +4,44 @@ All notable changes to Stitchledger are recorded here. Versions follow
 semantic versioning; the package version has one source of truth in
 `src/stitchledger/__init__.py`.
 
+## 0.7.0
+
+Calculator and board envelopes are now declared once in the engine and
+renderer: calculators return a verdict with its fields, domain boards
+return a verdict pair or a dated row tuple, and one wrapping path owns
+the payload shape. The health check reports schema state honestly
+(`schema_behind` when the database lags the latest migration) through
+a named `health_check` helper. Large board modules were split at real
+seams (quality boards, schedule risk, dispatch, cutting stock, risk
+boards, quality analytics, trade risk, balancing).
+
+Depth on the existing 52 entities: twelve new boards (buyer
+collections, inspection backlog, GSM variance, size mix, efficiency
+spread, rework repeat, cut efficiency, reservation expiry, AQL pass
+rate, shipment-invoice gap, style mix, TNA owner load), calculator
+families for pattern and sewing operations, cloth finishing, dyehouse,
+fastness, fire safety, laboratory testing, cut order, circularity,
+freight, warehouse, trade finance, working capital, embellishment,
+tax, metrology, traceability, automation, insurance, ergonomics,
+season planning and sourcing, and 144 insight reports across ageing,
+velocity, concentration, extremes, joins, status pipelines, calendar
+buckets, averages and bands. Pipeline watches gain data-quality
+assertions (matrix sums, packed quantities, defect counts) that answer
+exit 1 on failure, with rerun and bundle re-import idempotency covered
+by outcome tests. The surface is 502 leaf commands over 52 entities,
+727 calculators and 401 insight reports; schema migrations remain at
+v13 with frozen, hash-pinned DDL, and decimal aggregates remain exact
+with no `CAST AS REAL` in source SQL.
+
+Known limitations: the duplication gate remains red against its
+ratcheting ceilings, which were not raised: duplicate-extra 6,651
+against a ceiling of 800 and 69 repeated six-line blocks against 3,
+while filtered duplication (14.26% against 18.0) and near-duplicate
+pairs (0) stay inside theirs. Envelope conversion removed idiom, but
+depth families added idiom faster; extra rose from 6,345 at 0.6.0
+despite conversion, and every checkpoint target for extra and blocks
+was missed. This is stated plainly rather than gamed.
+
 ## 0.6.0
 
 Decimal quantities now aggregate exactly in SQL: the store registers
