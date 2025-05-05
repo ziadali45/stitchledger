@@ -205,10 +205,12 @@ def penalty_exposure(session: Session, *, as_of: date) -> BoardResult:
             }
         )
     total_open = sum(row_int(row, "open_cents") for row in exposure)
-    return as_of, exposure, "exposure" if total_open else "clear", {
-        "total_open_cents": total_open,
-        "total_open_usd": v.format_money(total_open),
-    }
+    return (
+        as_of,
+        exposure,
+        "exposure" if total_open else "clear",
+        {"total_open_cents": total_open, "total_open_usd": v.format_money(total_open)},
+    )
 
 
 def issue_debit_note(session: Session, raw: dict[str, object], *, actor: str) -> Payload:

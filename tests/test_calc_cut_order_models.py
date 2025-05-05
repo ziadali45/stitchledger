@@ -62,12 +62,7 @@ CUT_ORDER_CASES = [
     ),
     (
         "operator-assignment-cost",
-        {
-            "operators": "20",
-            "wage_per_hour": "1.50",
-            "shift_hours": "8",
-            "output_pieces": "800",
-        },
+        {"operators": "20", "wage_per_hour": "1.50", "shift_hours": "8", "output_pieces": "800"},
         {"labour_cost_cents": 24000, "cost_per_piece_cents": "30.00"},
     ),
     (

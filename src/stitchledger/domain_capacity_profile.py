@@ -99,15 +99,20 @@ def schedule_capacity_profile(
         if cumulative_required
         else "clear"
     )
-    return as_of, rows, verdict, {
-        "active_lines": line_count,
-        "daily_capacity_minutes": str(v.quantize(capacity)),
-        "horizon_weeks": weeks,
-        "total_remaining_minutes": str(v.quantize(cumulative_required)),
-        "first_infeasible_week": first_infeasible,
-        "max_shortfall_minutes": str(v.quantize(max_shortfall)),
-        "extra_daily_minutes": str(v.quantize(extra_daily)),
-        "overdue_orders": overdue,
-        "beyond_horizon_orders": beyond,
-        "finished_orders": finished,
-    }
+    return (
+        as_of,
+        rows,
+        verdict,
+        {
+            "active_lines": line_count,
+            "daily_capacity_minutes": str(v.quantize(capacity)),
+            "horizon_weeks": weeks,
+            "total_remaining_minutes": str(v.quantize(cumulative_required)),
+            "first_infeasible_week": first_infeasible,
+            "max_shortfall_minutes": str(v.quantize(max_shortfall)),
+            "extra_daily_minutes": str(v.quantize(extra_daily)),
+            "overdue_orders": overdue,
+            "beyond_horizon_orders": beyond,
+            "finished_orders": finished,
+        },
+    )
