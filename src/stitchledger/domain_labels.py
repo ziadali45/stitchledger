@@ -16,7 +16,7 @@ import math
 from stitchledger import validate as v
 from stitchledger.errors import bad_transition, refused, unusable
 from stitchledger.records import create_record, get_record
-from stitchledger.render import Payload, verdict_payload
+from stitchledger.render import BoardResult, Payload, wrap_board_result
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
@@ -34,20 +34,19 @@ def gs1_check_digit(body: str) -> int:
     return (10 - gs1_check_total % 10) % 10
 
 
-def validate_upc(upc: str) -> Payload:
+def validate_upc(upc: str) -> BoardResult:
     """Check a 12-digit UPC-A, naming the expected check digit."""
     text = v.require_text(upc, "upc", max_len=20)
     if len(text) != 12 or not text.isdigit():
-        return verdict_payload("invalid", upc=text, valid=False, reason="not 12 digits")
+        return "invalid", {"upc": text, "valid": False, "reason": "not 12 digits"}
     expected = gs1_check_digit(text[:11])
     valid = expected == int(text[11])
-    return verdict_payload(
-        "valid" if valid else "invalid",
-        upc=text,
-        valid=valid,
-        expected_check_digit=expected,
-        reason="" if valid else f"check digit should be {expected}",
-    )
+    return ("valid" if valid else "invalid"), {
+        "upc": text,
+        "valid": valid,
+        "expected_check_digit": expected,
+        "reason": "" if valid else f"check digit should be {expected}",
+    }
 
 
 def register_upc(session: Session, raw: dict[str, object], *, actor: str) -> Payload:
@@ -60,7 +59,7 @@ def register_upc(session: Session, raw: dict[str, object], *, actor: str) -> Pay
     if len(supplied) == 11 and supplied.isdigit():
         upc = supplied + str(gs1_check_digit(supplied))
     elif len(supplied) == 12 and supplied.isdigit():
-        check = validate_upc(supplied)
+        check = wrap_board_result(validate_upc(supplied))
         if not check["valid"]:
             raise refused(
                 "bad_check_digit",
@@ -164,7 +163,7 @@ def void_batch(session: Session, batch_id: int, *, reason: str, actor: str) -> P
         return voided
 
 
-def label_payload(session: Session, batch_id: int, *, serial: int) -> Payload:
+def label_payload(session: Session, batch_id: int, *, serial: int) -> BoardResult:
     """Payload for one serial, refusing serials outside the batch range."""
     batch = get_record(session, entity("label-batch"), batch_id)
     start = row_int(batch, "start_serial")
@@ -176,17 +175,16 @@ def label_payload(session: Session, batch_id: int, *, serial: int) -> Payload:
             start_serial=start,
             end_serial=end,
         )
-    return verdict_payload(
-        "in_range",
-        batch_code=batch["code"],
-        kind=batch["kind"],
-        serial=serial,
-        payload=payload_text(str(batch["prefix"]), serial),
-        status=batch["status"],
-    )
+    return "in_range", {
+        "batch_code": batch["code"],
+        "kind": batch["kind"],
+        "serial": serial,
+        "payload": payload_text(str(batch["prefix"]), serial),
+        "status": batch["status"],
+    }
 
 
-def serial_audit(session: Session, *, prefix: str) -> Payload:
+def serial_audit(session: Session, *, prefix: str) -> BoardResult:
     """Serial ranges for one prefix with gaps between live batches."""
     wanted = v.require_text(prefix, "prefix", max_len=20).upper()
     serial_audit_rows = session.fetchall(
@@ -215,16 +213,15 @@ def serial_audit(session: Session, *, prefix: str) -> Payload:
                 gaps.append({"from_serial": live_end + 1, "to_serial": start - 1})
             live_end = max(live_end, end)
             live_total += row_int(row, "label_count")
-    return verdict_payload(
-        "gaps" if gaps else "contiguous",
-        prefix=wanted,
-        ranges=ranges,
-        gaps=gaps,
-        live_labels=live_total,
-    )
+    return ("gaps" if gaps else "contiguous"), {
+        "prefix": wanted,
+        "ranges": ranges,
+        "gaps": gaps,
+        "live_labels": live_total,
+    }
 
 
-def label_plan(session: Session, po_id: int, *, pieces_per_carton: int) -> Payload:
+def label_plan(session: Session, po_id: int, *, pieces_per_carton: int) -> BoardResult:
     """Labels an order needs by kind against live allocated batches."""
     per_carton = v.positive_int(pieces_per_carton, "pieces_per_carton")
     label_plan_order = get_record(session, entity("purchase-order"), po_id)
@@ -252,17 +249,16 @@ def label_plan(session: Session, po_id: int, *, pieces_per_carton: int) -> Paylo
         for kind, label_plan_count in needed.items()
     ]
     short = [row["kind"] for row in kinds if row_int(row, "shortfall") > 0]
-    return verdict_payload(
-        "short" if short else "covered",
-        po_code=label_plan_order["code"],
-        quantity=label_plan_quantity,
-        cartons=label_plan_cartons,
-        kinds=kinds,
-        short_kinds=short,
-    )
+    return ("short" if short else "covered"), {
+        "po_code": label_plan_order["code"],
+        "quantity": label_plan_quantity,
+        "cartons": label_plan_cartons,
+        "kinds": kinds,
+        "short_kinds": short,
+    }
 
 
 def validate_upc_command(session: Session, *, upc: str) -> Payload:
     """Validate a UPC from the CLI (session unused; pure check)."""
     del session
-    return validate_upc(upc)
+    return wrap_board_result(validate_upc(upc))

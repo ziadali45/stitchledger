@@ -17,7 +17,7 @@ from datetime import date
 from stitchledger import validate as v
 from stitchledger.errors import bad_transition, refused
 from stitchledger.records import create_record, get_record
-from stitchledger.render import Payload, board_payload, verdict_payload
+from stitchledger.render import BoardResult, Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
@@ -159,7 +159,7 @@ def verify_comment(session: Session, comment_id: int, *, actor: str) -> Payload:
         return verified
 
 
-def approval_gate(session: Session, style_id: int, *, as_of: date) -> Payload:
+def approval_gate(session: Session, style_id: int, *, as_of: date) -> BoardResult:
     """Per-stage approval state for a style and whether cutting may start.
 
     One query takes the latest sample per gate stage; a stage with no
@@ -199,17 +199,16 @@ def approval_gate(session: Session, style_id: int, *, as_of: date) -> Payload:
         )
     pp_approved = _approved(session, style_id, "pp")
     pending = [stage["kind"] for stage in stages if stage["status"] != "approved"]
-    return verdict_payload(
-        "approved" if pp_approved else "blocked",
-        style_code=style["code"],
-        as_of=as_of.isoformat(),
-        stages=stages,
-        pending_stages=pending,
-        cutting_allowed=pp_approved,
-    )
+    return ("approved" if pp_approved else "blocked"), {
+        "style_code": style["code"],
+        "as_of": as_of.isoformat(),
+        "stages": stages,
+        "pending_stages": pending,
+        "cutting_allowed": pp_approved,
+    }
 
 
-def sample_ageing(session: Session, *, as_of: date) -> Payload:
+def sample_ageing(session: Session, *, as_of: date) -> BoardResult:
     """Sent samples awaiting a buyer decision, oldest due date first."""
     sample_ageing_rows = session.fetchall(
         "SELECT s.code, s.kind, s.round_no, s.sent_date, s.due_date,"
@@ -236,8 +235,11 @@ def sample_ageing(session: Session, *, as_of: date) -> Payload:
             }
         )
     overdue = sum(1 for row in ageing if row_int(row, "days_overdue") > 0)
-    return board_payload(
-        as_of, ageing, "overdue" if overdue else "clear", awaiting=len(ageing), overdue=overdue
+    return (
+        as_of,
+        ageing,
+        ("overdue" if overdue else "clear"),
+        {"awaiting": len(ageing), "overdue": overdue},
     )
 
 

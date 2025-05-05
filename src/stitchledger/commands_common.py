@@ -14,7 +14,7 @@ from inspect import Parameter, signature
 from stitchledger import validate as v
 from stitchledger.command_types import Arg, Command, CommandRow, Context, bound
 from stitchledger.records import resolve_ref
-from stitchledger.render import Payload
+from stitchledger.render import BoardResult, Payload, wrap_board_result
 from stitchledger.specs import BY_NAME
 
 # Permission-bound command rows.
@@ -40,7 +40,7 @@ def as_of(values: dict[str, object]) -> date:
 
 
 def adapt(
-    fn: Callable[..., Payload],
+    fn: Callable[..., BoardResult],
     *,
     table: str = "",
     actor: bool = False,
@@ -75,7 +75,7 @@ def adapt(
             kwargs[derived_date] = as_of(values)
         if wants_actor:
             kwargs["actor"] = ctx.actor
-        result = fn(*args, **kwargs)
+        result = wrap_board_result(fn(*args, **kwargs))
         return (result, 1 if negative(result) else 0) if negative else result
 
     return handler
@@ -109,7 +109,7 @@ def _derived_arg(param: Parameter) -> Arg:
     return Arg(param.name, required=not has_default and not optional, default=default)
 
 
-def _key_param(fn: Callable[..., Payload]) -> Parameter | None:
+def _key_param(fn: Callable[..., BoardResult]) -> Parameter | None:
     """The key parameter: ``key``/``<thing>_key`` raw, or ``<entity>_id: int``."""
     params = [p for p in signature(fn).parameters.values() if p.name != "session"]
     if not params:
@@ -126,7 +126,7 @@ def _raw_key(param: Parameter) -> bool:
     return param.name == "key" or param.name.endswith("_key")
 
 
-def derive_args(fn: Callable[..., Payload]) -> tuple[Arg, ...]:
+def derive_args(fn: Callable[..., BoardResult]) -> tuple[Arg, ...]:
     """CLI arguments derived from the domain function's signature."""
     derived: list[Arg] = []
     key = _key_param(fn)
@@ -139,7 +139,7 @@ def derive_args(fn: Callable[..., Payload]) -> tuple[Arg, ...]:
     return tuple(derived)
 
 
-def derive_table(name: str, fn: Callable[..., Payload]) -> str:
+def derive_table(name: str, fn: Callable[..., BoardResult]) -> str:
     """Table for a resolved ``<entity>_id`` key, from the command head.
 
     ``fabric-roll position`` over ``roll_position(session, roll_id)``
@@ -157,7 +157,7 @@ def derive_table(name: str, fn: Callable[..., Payload]) -> str:
 def domain_row(
     binder: CommandRow,
     name: str,
-    fn: Callable[..., Payload],
+    fn: Callable[..., BoardResult],
     args: tuple[Arg, ...] | None = None,
     *,
     table: str = "",
@@ -220,10 +220,10 @@ def domain_row(
 # negative-verdict tuple, and an options dict for the rare row that
 # declares args/table/unless/help/mutation explicitly.
 DomainRowEntry = (
-    tuple[str, Callable[..., Payload]]
-    | tuple[str, Callable[..., Payload], tuple[str, ...]]
-    | tuple[str, Callable[..., Payload], dict[str, object]]
-    | tuple[str, Callable[..., Payload], tuple[str, ...], dict[str, object]]
+    tuple[str, Callable[..., BoardResult]]
+    | tuple[str, Callable[..., BoardResult], tuple[str, ...]]
+    | tuple[str, Callable[..., BoardResult], dict[str, object]]
+    | tuple[str, Callable[..., BoardResult], tuple[str, ...], dict[str, object]]
 )
 
 

@@ -11,15 +11,14 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, Values, ceil, grouped, pct
+from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, pct
 from stitchledger.errors import out_of_range
-from stitchledger.render import verdict_payload
 
 C = grouped("planning")
 
 
 @C("hourly_kw:t demand_rate_cents_per_kw:i energy_rate_cents_per_kwh")
-def utility_load_profile(values: Values) -> dict[str, object]:
+def utility_load_profile(values: Values) -> CalcResult:
     """Peak, load factor and bill split for an hourly demand profile.
 
     Demand charges follow the highest hour while energy charges
@@ -37,24 +36,23 @@ def utility_load_profile(values: Values) -> dict[str, object]:
     load_factor = average_kw / peak_kw
     demand_charge = peak_kw * values.positive_int("demand_rate_cents_per_kw")
     energy_charge = energy_kwh * values.decimal("energy_rate_cents_per_kwh")
-    return verdict_payload(
-        "peak_dominated" if load_factor < Decimal("0.5") else "load_levelled",
-        hours=len(hourly_loads),
-        peak_kw=v.quantize(peak_kw),
-        average_kw=v.quantize(average_kw),
-        energy_kwh=v.quantize(energy_kwh),
-        load_factor_pct=pct(average_kw, peak_kw),
-        demand_charge_cents=ceil(demand_charge),
-        energy_charge_cents=ceil(energy_charge),
-        total_charge_cents=ceil(demand_charge + energy_charge),
-    )
+    return "peak_dominated" if load_factor < Decimal("0.5") else "load_levelled", {
+        "hours": len(hourly_loads),
+        "peak_kw": v.quantize(peak_kw),
+        "average_kw": v.quantize(average_kw),
+        "energy_kwh": v.quantize(energy_kwh),
+        "load_factor_pct": pct(average_kw, peak_kw),
+        "demand_charge_cents": ceil(demand_charge),
+        "energy_charge_cents": ceil(energy_charge),
+        "total_charge_cents": ceil(demand_charge + energy_charge),
+    }
 
 
 @C(
     "motor_kw load_bp:bp old_efficiency_bp:bp new_efficiency_bp:bp "
     "hours_per_year:i tariff_cents_per_kwh upgrade_cost_cents:i"
 )
-def motor_efficiency_upgrade(values: Values) -> dict[str, object]:
+def motor_efficiency_upgrade(values: Values) -> CalcResult:
     """Payback for replacing a motor at its actual shaft load.
 
     Nameplate kilowatts overstate savings when a motor runs part
@@ -76,19 +74,18 @@ def motor_efficiency_upgrade(values: Values) -> dict[str, object]:
     if annual_saving <= 0:
         raise out_of_range("tariff_cents_per_kwh must price the saved energy")
     payback_years = upgrade_cost / annual_saving
-    return verdict_payload(
-        "upgrade_pays" if payback_years <= 3 else "upgrade_slow",
-        shaft_kw=v.quantize(shaft_kw, "0.0001"),
-        old_input_kw=v.quantize(old_input_kw, "0.0001"),
-        new_input_kw=v.quantize(new_input_kw, "0.0001"),
-        saved_kwh_per_year=v.quantize(saved_kwh),
-        annual_saving_cents=ceil(annual_saving),
-        payback_years=v.quantize(payback_years),
-    )
+    return "upgrade_pays" if payback_years <= 3 else "upgrade_slow", {
+        "shaft_kw": v.quantize(shaft_kw, "0.0001"),
+        "old_input_kw": v.quantize(old_input_kw, "0.0001"),
+        "new_input_kw": v.quantize(new_input_kw, "0.0001"),
+        "saved_kwh_per_year": v.quantize(saved_kwh),
+        "annual_saving_cents": ceil(annual_saving),
+        "payback_years": v.quantize(payback_years),
+    }
 
 
 @C("steam_demand_kg_h:t boiler_capacity_kg_h blowdown_bp:bp=300 reserve_bp:bp=1000")
-def boiler_steam_balance(values: Values) -> dict[str, object]:
+def boiler_steam_balance(values: Values) -> CalcResult:
     """Boiler headroom at peak steam demand including blowdown loss.
 
     Dyeing and finishing peaks coincide often enough that average
@@ -106,21 +103,20 @@ def boiler_steam_balance(values: Values) -> dict[str, object]:
     average_demand = sum(hourly_demand, Decimal(0)) / len(hourly_demand)
     gross_peak = peak_demand * (1 + blowdown)
     required_capacity = gross_peak * (1 + reserve)
-    return verdict_payload(
-        "boiler_short" if boiler_steam_capacity < required_capacity else "boiler_adequate",
-        hours=len(hourly_demand),
-        peak_demand_kg_h=v.quantize(peak_demand),
-        average_demand_kg_h=v.quantize(average_demand),
-        blowdown_at_peak_kg_h=v.quantize(peak_demand * blowdown),
-        gross_peak_kg_h=v.quantize(gross_peak),
-        peak_utilisation_pct=pct(gross_peak, boiler_steam_capacity),
-        required_capacity_kg_h=v.quantize(required_capacity),
-        headroom_kg_h=v.quantize(boiler_steam_capacity - gross_peak),
-    )
+    return "boiler_short" if boiler_steam_capacity < required_capacity else "boiler_adequate", {
+        "hours": len(hourly_demand),
+        "peak_demand_kg_h": v.quantize(peak_demand),
+        "average_demand_kg_h": v.quantize(average_demand),
+        "blowdown_at_peak_kg_h": v.quantize(peak_demand * blowdown),
+        "gross_peak_kg_h": v.quantize(gross_peak),
+        "peak_utilisation_pct": pct(gross_peak, boiler_steam_capacity),
+        "required_capacity_kg_h": v.quantize(required_capacity),
+        "headroom_kg_h": v.quantize(boiler_steam_capacity - gross_peak),
+    }
 
 
 @C("tank_litres load_bp:bp full_load_litres_per_hour outage_hours=24")
-def generator_fuel_autonomy(values: Values) -> dict[str, object]:
+def generator_fuel_autonomy(values: Values) -> CalcResult:
     """Generator running hours from tank size and part-load fuel use.
 
     Fuel burn does not fall to zero at light load: this model burns
@@ -137,21 +133,20 @@ def generator_fuel_autonomy(values: Values) -> dict[str, object]:
     burn_per_hour = full_load_burn * (Decimal("0.3") + Decimal("0.7") * generator_fuel_load)
     autonomy_hours = tank / burn_per_hour
     fuel_for_outage = burn_per_hour * outage_hours
-    return verdict_payload(
-        "fuel_short" if autonomy_hours < outage_hours else "fuel_adequate",
-        burn_litres_per_hour=v.quantize(burn_per_hour, "0.0001"),
-        autonomy_hours=v.quantize(autonomy_hours),
-        fuel_for_outage_litres=v.quantize(fuel_for_outage),
-        shortfall_litres=v.quantize(max(fuel_for_outage - tank, Decimal(0))),
-        tank_turns_for_outage=ceil(fuel_for_outage / tank),
-    )
+    return "fuel_short" if autonomy_hours < outage_hours else "fuel_adequate", {
+        "burn_litres_per_hour": v.quantize(burn_per_hour, "0.0001"),
+        "autonomy_hours": v.quantize(autonomy_hours),
+        "fuel_for_outage_litres": v.quantize(fuel_for_outage),
+        "shortfall_litres": v.quantize(max(fuel_for_outage - tank, Decimal(0))),
+        "tank_turns_for_outage": ceil(fuel_for_outage / tank),
+    }
 
 
 @C(
     "area_m2 envelope_w_per_m2=45 occupants:i machine_kw lighting_kw=0 "
     "solar_gain_kw=0 installed_tons margin_bp:bp=1000"
 )
-def hvac_heat_load(values: Values) -> dict[str, object]:
+def hvac_heat_load(values: Values) -> CalcResult:
     """Cooling load from envelope, people, machines, lights and sun.
 
     Sewing halls gain heat from motors and occupants as much as from
@@ -168,25 +163,24 @@ def hvac_heat_load(values: Values) -> dict[str, object]:
     required_kw = sensible_kw * (1 + values.bp_frac("margin_bp"))
     required_tons = required_kw / Decimal("3.517")
     installed_tons = values.positive("installed_tons")
-    return verdict_payload(
-        "cooling_short" if installed_tons < required_tons else "cooling_adequate",
-        envelope_kw=v.quantize(envelope_kw),
-        occupant_kw=v.quantize(occupant_kw),
-        internal_kw=v.quantize(internal_kw),
-        sensible_load_kw=v.quantize(sensible_kw),
-        required_kw=v.quantize(required_kw),
-        required_tons=v.quantize(required_tons),
-        installed_tons=v.quantize(installed_tons),
-        headroom_tons=v.quantize(installed_tons - required_tons),
-        indicative_airflow_cfm=ceil(required_tons * 400),
-    )
+    return "cooling_short" if installed_tons < required_tons else "cooling_adequate", {
+        "envelope_kw": v.quantize(envelope_kw),
+        "occupant_kw": v.quantize(occupant_kw),
+        "internal_kw": v.quantize(internal_kw),
+        "sensible_load_kw": v.quantize(sensible_kw),
+        "required_kw": v.quantize(required_kw),
+        "required_tons": v.quantize(required_tons),
+        "installed_tons": v.quantize(installed_tons),
+        "headroom_tons": v.quantize(installed_tons - required_tons),
+        "indicative_airflow_cfm": ceil(required_tons * 400),
+    }
 
 
 @C(
     "capacity_kwp sun_hours_per_day derate_bp:bp self_consumption_bp:bp "
     "tariff_cents_per_kwh export_tariff_cents_per_kwh=0 install_cost_cents:i"
 )
-def solar_rooftop_yield(values: Values) -> dict[str, object]:
+def solar_rooftop_yield(values: Values) -> CalcResult:
     """Rooftop solar yield and value split by self-consumption.
 
     A kilowatt-hour used behind the meter avoids the retail tariff
@@ -210,22 +204,21 @@ def solar_rooftop_yield(values: Values) -> dict[str, object]:
         raise out_of_range("tariffs must price the generated energy")
     install_cost = Decimal(values.positive_int("install_cost_cents"))
     payback_years = install_cost / annual_value
-    return verdict_payload(
-        "solar_pays" if payback_years <= 6 else "solar_slow",
-        daily_kwh=v.quantize(daily_kwh),
-        annual_kwh=v.quantize(annual_kwh),
-        self_consumed_kwh=v.quantize(annual_kwh * self_share),
-        exported_kwh=v.quantize(annual_kwh * (1 - self_share)),
-        annual_value_cents=ceil(annual_value),
-        payback_years=v.quantize(payback_years),
-    )
+    return "solar_pays" if payback_years <= 6 else "solar_slow", {
+        "daily_kwh": v.quantize(daily_kwh),
+        "annual_kwh": v.quantize(annual_kwh),
+        "self_consumed_kwh": v.quantize(annual_kwh * self_share),
+        "exported_kwh": v.quantize(annual_kwh * (1 - self_share)),
+        "annual_value_cents": ceil(annual_value),
+        "payback_years": v.quantize(payback_years),
+    }
 
 
 @C(
     "fixtures:i old_watts new_watts hours_per_day days_per_year:i "
     "tariff_cents_per_kwh fixture_cost_cents:i occupancy_saving_bp:bp=0"
 )
-def lighting_energy_audit(values: Values) -> dict[str, object]:
+def lighting_energy_audit(values: Values) -> CalcResult:
     """Lighting retrofit savings from wattage, hours and occupancy control.
 
     LED savings are often quoted at full burning hours; occupancy
@@ -260,20 +253,19 @@ def lighting_energy_audit(values: Values) -> dict[str, object]:
         raise out_of_range("tariff_cents_per_kwh must price the saved energy")
     retrofit_cost = Decimal(fixtures * values.positive_int("fixture_cost_cents"))
     payback_years = retrofit_cost / annual_saving
-    return verdict_payload(
-        "lighting_pays" if payback_years <= 3 else "lighting_slow",
-        old_kwh_per_year=v.quantize(old_kwh),
-        new_kwh_per_year=v.quantize(new_kwh),
-        saved_kwh_per_year=v.quantize(saved_kwh),
-        saved_pct=pct(saved_kwh, old_kwh),
-        annual_saving_cents=ceil(annual_saving),
-        retrofit_cost_cents=ceil(retrofit_cost),
-        payback_years=v.quantize(payback_years),
-    )
+    return "lighting_pays" if payback_years <= 3 else "lighting_slow", {
+        "old_kwh_per_year": v.quantize(old_kwh),
+        "new_kwh_per_year": v.quantize(new_kwh),
+        "saved_kwh_per_year": v.quantize(saved_kwh),
+        "saved_pct": pct(saved_kwh, old_kwh),
+        "annual_saving_cents": ceil(annual_saving),
+        "retrofit_cost_cents": ceil(retrofit_cost),
+        "payback_years": v.quantize(payback_years),
+    }
 
 
 @C("flow_m3_per_hour head_m pump_efficiency_bp:bp hours:i tariff_cents_per_kwh")
-def water_pumping_energy(values: Values) -> dict[str, object]:
+def water_pumping_energy(values: Values) -> CalcResult:
     """Pumping energy from flow, head and wire-to-water efficiency.
 
     Hydraulic power is density times gravity times flow times head;
@@ -291,15 +283,14 @@ def water_pumping_energy(values: Values) -> dict[str, object]:
     electrical_kw = hydraulic_kw / efficiency
     energy_kwh = electrical_kw * water_pumping_hours
     volume_m3 = flow * water_pumping_hours
-    return verdict_payload(
-        "pumping_efficient" if efficiency >= Decimal("0.65") else "pumping_wasteful",
-        hydraulic_kw=v.quantize(hydraulic_kw, "0.0001"),
-        electrical_kw=v.quantize(electrical_kw, "0.0001"),
-        volume_m3=v.quantize(volume_m3),
-        energy_kwh=v.quantize(energy_kwh),
-        specific_energy_kwh_per_m3=v.quantize(energy_kwh / volume_m3, "0.0001"),
-        energy_cost_cents=ceil(energy_kwh * values.decimal("tariff_cents_per_kwh")),
-    )
+    return "pumping_efficient" if efficiency >= Decimal("0.65") else "pumping_wasteful", {
+        "hydraulic_kw": v.quantize(hydraulic_kw, "0.0001"),
+        "electrical_kw": v.quantize(electrical_kw, "0.0001"),
+        "volume_m3": v.quantize(volume_m3),
+        "energy_kwh": v.quantize(energy_kwh),
+        "specific_energy_kwh_per_m3": v.quantize(energy_kwh / volume_m3, "0.0001"),
+        "energy_cost_cents": ceil(energy_kwh * values.decimal("tariff_cents_per_kwh")),
+    }
 
 
 RESOURCE_MODEL_CALCS: tuple[Calc, ...] = C.calcs

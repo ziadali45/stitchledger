@@ -11,7 +11,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.calc_production import four_point
-from stitchledger.engine import Values
+from stitchledger.engine import Values, calc_payload
 from stitchledger.errors import bad_transition, refused
 from stitchledger.records import create_record, get_record, resolve_ref
 from stitchledger.render import Payload
@@ -68,7 +68,7 @@ def inspect_roll(
         width_inches=v.decimal_range(width_inches, "width_inches", "0", "500"),
         limit_points=Decimal(session.get_setting("four_point_limit") or FOUR_POINT_LIMIT),
     )
-    inspect_roll_score = four_point(values)
+    inspect_roll_score = calc_payload(four_point(values), "four-point")
     metres = v.decimal_range(inspected_m, "inspected_m", "0", "100000")
     with session.transaction():
         roll = get_record(session, entity("fabric-roll"), key)

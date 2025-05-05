@@ -11,15 +11,14 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, Values, ceil, grouped, paired_lengths, pct
+from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, paired_lengths, pct
 from stitchledger.errors import out_of_range, unusable
-from stitchledger.render import verdict_payload
 
 C = grouped("finance")
 
 
 @C("invoice_days_late:t invoice_cents:t terms_days:i")
-def buyer_payment_behaviour(values: Values) -> dict[str, object]:
+def buyer_payment_behaviour(values: Values) -> CalcResult:
     """Value-weighted days late across a buyer's settled invoices.
 
     A small invoice paid on time must not hide a large one paid two
@@ -39,18 +38,17 @@ def buyer_payment_behaviour(values: Values) -> dict[str, object]:
     )
     late_value = sum((amounts[slot] for slot in range(invoices) if days_late[slot] > 0), Decimal(0))
     worst = max(days_late)
-    return verdict_payload(
-        "slow_payer" if weighted_late > 15 else "pays_to_terms",
-        invoices=invoices,
-        weighted_days_late=v.quantize(weighted_late),
-        late_value_pct=pct(late_value, total_value),
-        worst_days_late=v.quantize(worst),
-        effective_terms_days=v.quantize(Decimal(terms) + weighted_late),
-    )
+    return "slow_payer" if weighted_late > 15 else "pays_to_terms", {
+        "invoices": invoices,
+        "weighted_days_late": v.quantize(weighted_late),
+        "late_value_pct": pct(late_value, total_value),
+        "worst_days_late": v.quantize(worst),
+        "effective_terms_days": v.quantize(Decimal(terms) + weighted_late),
+    }
 
 
 @C("tiers:t discounts_bp:t quantity:i price_cents:i cost_cents:i")
-def discount_ladder_margin(values: Values) -> dict[str, object]:
+def discount_ladder_margin(values: Values) -> CalcResult:
     """Margin at the discount tier a stated quantity actually reaches.
 
     Buyers negotiate ladders by volume; the tier reached decides the
@@ -72,20 +70,19 @@ def discount_ladder_margin(values: Values) -> dict[str, object]:
     realised = price * (1 - Decimal(discount_bp) / 10000)
     margin_each = realised - cost
     next_tier = next((tier for tier in tiers if tier > discount_ladder_quantity), None)
-    return verdict_payload(
-        "below_cost" if margin_each < 0 else "margin_ok",
-        quantity=discount_ladder_quantity,
-        tier_reached=tiers[reached[-1]] if reached else 0,
-        discount_bp=discount_bp,
-        realised_price_cents=v.quantize(realised),
-        margin_per_piece_cents=v.quantize(margin_each),
-        total_margin_cents=ceil(margin_each * discount_ladder_quantity),
-        pieces_to_next_tier=next_tier - discount_ladder_quantity if next_tier else 0,
-    )
+    return "below_cost" if margin_each < 0 else "margin_ok", {
+        "quantity": discount_ladder_quantity,
+        "tier_reached": tiers[reached[-1]] if reached else 0,
+        "discount_bp": discount_bp,
+        "realised_price_cents": v.quantize(realised),
+        "margin_per_piece_cents": v.quantize(margin_each),
+        "total_margin_cents": ceil(margin_each * discount_ladder_quantity),
+        "pieces_to_next_tier": next_tier - discount_ladder_quantity if next_tier else 0,
+    }
 
 
 @C("setup_cost_cents:i price_cents:i variable_cost_cents:i quantity:i")
-def minimum_order_economics(values: Values) -> dict[str, object]:
+def minimum_order_economics(values: Values) -> CalcResult:
     """Break-even quantity once style setup cost is spread over the order.
 
     Sampling, pattern, marker and line setup are fixed per style; the
@@ -101,17 +98,16 @@ def minimum_order_economics(values: Values) -> dict[str, object]:
         raise unusable("below_variable_cost", "price does not cover variable cost per piece")
     break_even = setup / margin_each
     profit = margin_each * minimum_order_quantity - setup
-    return verdict_payload(
-        "below_minimum" if minimum_order_quantity < break_even else "economic",
-        margin_per_piece_cents=v.quantize(margin_each),
-        break_even_pieces=ceil(break_even),
-        setup_per_piece_cents=v.quantize(setup / minimum_order_quantity),
-        profit_at_quantity_cents=ceil(profit),
-    )
+    return "below_minimum" if minimum_order_quantity < break_even else "economic", {
+        "margin_per_piece_cents": v.quantize(margin_each),
+        "break_even_pieces": ceil(break_even),
+        "setup_per_piece_cents": v.quantize(setup / minimum_order_quantity),
+        "profit_at_quantity_cents": ceil(profit),
+    }
 
 
 @C("price_cut_bp:bp elasticity price_cents:i cost_cents:i quantity:i")
-def price_elasticity_margin(values: Values) -> dict[str, object]:
+def price_elasticity_margin(values: Values) -> CalcResult:
     """Margin effect of a price cut under stated demand elasticity.
 
     Quantity responds by elasticity times the price change; total
@@ -134,18 +130,17 @@ def price_elasticity_margin(values: Values) -> dict[str, object]:
         raise out_of_range("elasticity response drives quantity below zero")
     margin_before = (price - cost) * price_elasticity_quantity
     margin_after = (new_price - cost) * new_quantity
-    return verdict_payload(
-        "cut_pays" if margin_after > margin_before else "cut_loses",
-        new_price_cents=v.quantize(new_price),
-        new_quantity=v.quantize(new_quantity),
-        margin_before_cents=ceil(margin_before),
-        margin_after_cents=ceil(margin_after),
-        margin_change_cents=ceil(margin_after - margin_before),
-    )
+    return "cut_pays" if margin_after > margin_before else "cut_loses", {
+        "new_price_cents": v.quantize(new_price),
+        "new_quantity": v.quantize(new_quantity),
+        "margin_before_cents": ceil(margin_before),
+        "margin_after_cents": ceil(margin_after),
+        "margin_change_cents": ceil(margin_after - margin_before),
+    }
 
 
 @C("receivables_cents:t payables_cents:t hedge_bp:bp=0")
-def currency_exposure_netting(values: Values) -> dict[str, object]:
+def currency_exposure_netting(values: Values) -> CalcResult:
     """Net currency exposure after offsetting receivables and payables.
 
     Export receivables and import payables in one currency partly
@@ -164,19 +159,18 @@ def currency_exposure_netting(values: Values) -> dict[str, object]:
     residual = gross * (1 - hedge)
     long_total = sum((net for net in nets if net > 0), Decimal(0))
     short_total = sum((-net for net in nets if net < 0), Decimal(0))
-    return verdict_payload(
-        "exposed" if residual > 0 and hedge < 1 else "covered",
-        currencies=len(nets),
-        net_by_currency_cents=",".join(str(ceil(net)) for net in nets),
-        long_exposure_cents=ceil(long_total),
-        short_exposure_cents=ceil(short_total),
-        gross_net_exposure_cents=ceil(gross),
-        residual_after_hedge_cents=ceil(residual),
-    )
+    return "exposed" if residual > 0 and hedge < 1 else "covered", {
+        "currencies": len(nets),
+        "net_by_currency_cents": ",".join(str(ceil(net)) for net in nets),
+        "long_exposure_cents": ceil(long_total),
+        "short_exposure_cents": ceil(short_total),
+        "gross_net_exposure_cents": ceil(gross),
+        "residual_after_hedge_cents": ceil(residual),
+    }
 
 
 @C("lc_value_cents:i utilised_cents:i fee_bp:bp days:i")
-def lc_utilisation_cost(values: Values) -> dict[str, object]:
+def lc_utilisation_cost(values: Values) -> CalcResult:
     """Letter-of-credit fee cost against the share actually utilised.
 
     Banks charge on the LC face value; shipping under part of it
@@ -191,17 +185,16 @@ def lc_utilisation_cost(values: Values) -> dict[str, object]:
     lc_utilisation_days = values.positive_int("days")
     fee = face * fee_rate * Decimal(lc_utilisation_days) / Decimal(360)
     effective_bp = fee / utilised * 10000
-    return verdict_payload(
-        "lc_underused" if utilised * 5 < face * 4 else "lc_well_used",
-        utilisation_pct=pct(utilised, face),
-        fee_cents=ceil(fee),
-        effective_fee_bp=v.quantize(effective_bp),
-        unutilised_cents=ceil(face - utilised),
-    )
+    return "lc_underused" if utilised * 5 < face * 4 else "lc_well_used", {
+        "utilisation_pct": pct(utilised, face),
+        "fee_cents": ceil(fee),
+        "effective_fee_bp": v.quantize(effective_bp),
+        "unutilised_cents": ceil(face - utilised),
+    }
 
 
 @C("open_order_pieces:i monthly_capacity_pieces:i")
-def order_book_cover(values: Values) -> dict[str, object]:
+def order_book_cover(values: Values) -> CalcResult:
     """Months of line capacity already sold in the open order book.
 
     Cover under two months means selling must accelerate before
@@ -211,21 +204,18 @@ def order_book_cover(values: Values) -> dict[str, object]:
     open_pieces = values.positive_int("open_order_pieces")
     order_book_capacity = values.positive_int("monthly_capacity_pieces")
     cover_months = Decimal(open_pieces) / order_book_capacity
-    return verdict_payload(
-        "book_thin"
-        if cover_months < 2
-        else "book_overfull"
-        if cover_months > 6
-        else "book_healthy",
-        cover_months=v.quantize(cover_months),
-        cover_weeks=v.quantize(cover_months * Decimal("4.345")),
-        pieces_for_three_months=order_book_capacity * 3,
-        gap_to_three_months=order_book_capacity * 3 - open_pieces,
-    )
+    return (
+        "book_thin" if cover_months < 2 else "book_overfull" if cover_months > 6 else "book_healthy"
+    ), {
+        "cover_months": v.quantize(cover_months),
+        "cover_weeks": v.quantize(cover_months * Decimal("4.345")),
+        "pieces_for_three_months": order_book_capacity * 3,
+        "gap_to_three_months": order_book_capacity * 3 - open_pieces,
+    }
 
 
 @C("committed_fabric_cents:i open_order_value_cents:i deposit_bp:bp=0")
-def fabric_commitment_ratio(values: Values) -> dict[str, object]:
+def fabric_commitment_ratio(values: Values) -> CalcResult:
     """Fabric cash committed ahead of buyer deposits, against order value.
 
     Greige and dyed fabric are paid for months before shipment while
@@ -237,13 +227,12 @@ def fabric_commitment_ratio(values: Values) -> dict[str, object]:
     deposit = values.bp_frac("deposit_bp")
     deposit_cash = order_value * deposit
     uncovered = max(committed - deposit_cash, Decimal(0))
-    return verdict_payload(
-        "commitment_exposed" if uncovered > order_value / 4 else "commitment_covered",
-        commitment_pct_of_order_value=pct(committed, order_value),
-        deposit_cash_cents=ceil(deposit_cash),
-        uncovered_commitment_cents=ceil(uncovered),
-        uncovered_pct=pct(uncovered, order_value),
-    )
+    return "commitment_exposed" if uncovered > order_value / 4 else "commitment_covered", {
+        "commitment_pct_of_order_value": pct(committed, order_value),
+        "deposit_cash_cents": ceil(deposit_cash),
+        "uncovered_commitment_cents": ceil(uncovered),
+        "uncovered_pct": pct(uncovered, order_value),
+    }
 
 
 COMMERCIAL_MODEL_CALCS: tuple[Calc, ...] = C.calcs

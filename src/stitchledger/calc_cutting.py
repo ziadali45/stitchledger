@@ -7,9 +7,8 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.calc_operations import OPERATIONS_CALCS
 from stitchledger.calc_sewing import SEWING_CALCS
-from stitchledger.engine import Calc, Values, ceil, floor, grouped, pct
+from stitchledger.engine import Calc, CalcResult, Values, ceil, floor, grouped, pct
 from stitchledger.errors import out_of_range
-from stitchledger.render import verdict_payload
 
 C = grouped("production")
 
@@ -41,18 +40,16 @@ def overtime_cost(values: Values) -> dict[str, object]:
 
 
 @C("cut_pieces:i shipped_pieces:i allowed_short_bp:bp=100")
-def cut_to_ship(values: Values) -> dict[str, object]:
+def cut_to_ship(values: Values) -> CalcResult:
     """Shortage between pieces cut and pieces shipped, with verdict."""
     cut = values.integer("cut_pieces")
     shipped = values.integer("shipped_pieces")
     allowed_bp = values.bp_frac("allowed_short_bp")
     short = cut - shipped
     short_pct = pct(Decimal(short), Decimal(cut)) if cut else Decimal(0)
-    return verdict_payload(
-        "within_allowance" if Decimal(short) <= Decimal(cut) * allowed_bp else "excess_shortage",
-        short_pieces=short,
-        short_pct=short_pct,
-    )
+    return "within_allowance" if Decimal(short) <= Decimal(
+        cut
+    ) * allowed_bp else "excess_shortage", {"short_pieces": short, "short_pct": short_pct}
 
 
 @C("remnant_m consumption_m min_piece_m=0.5")
@@ -141,21 +138,20 @@ def balance_loss(values: Values) -> dict[str, object]:
 
 
 @C("breaks:i pieces:i operator_hours")
-def needle_break_rate(values: Values) -> dict[str, object]:
+def needle_break_rate(values: Values) -> CalcResult:
     """Needle breaks per thousand pieces and per operator hour."""
     breaks = values.integer("breaks")
     needle_break_pieces = values.positive_int("pieces")
     needle_break_hours = values.positive("operator_hours")
-    return verdict_payload(
-        "investigate" if breaks * 1000 > needle_break_pieces else "normal",
-        breaks_per_thousand_pieces=v.quantize(
+    return "investigate" if breaks * 1000 > needle_break_pieces else "normal", {
+        "breaks_per_thousand_pieces": v.quantize(
             Decimal(breaks * 1000) / needle_break_pieces, "0.0001"
         ),
-        breaks_per_operator_hour=v.quantize(Decimal(breaks) / needle_break_hours, "0.0001"),
-        pieces_between_breaks=v.quantize(Decimal(needle_break_pieces) / breaks, "0.01")
+        "breaks_per_operator_hour": v.quantize(Decimal(breaks) / needle_break_hours, "0.0001"),
+        "pieces_between_breaks": v.quantize(Decimal(needle_break_pieces) / breaks, "0.01")
         if breaks
         else None,
-    )
+    }
 
 
 @C("machines:i shift_minutes=480 downtime_minutes_per_machine")

@@ -17,7 +17,7 @@ from stitchledger import validate as v
 from stitchledger.dates import business_days_between
 from stitchledger.errors import refused
 from stitchledger.records import get_record
-from stitchledger.render import Payload, verdict_payload
+from stitchledger.render import BoardResult, Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int
 
@@ -29,7 +29,7 @@ def capacity_by_week(
     weeks: object = 8,
     efficiency_bp: object = 8000,
     working_days: object = 5,
-) -> Payload:
+) -> BoardResult:
     """Booked SMV load per ISO ship week versus active line capacity."""
     start = v.parse_date(from_date, "from_date")
     week_count = v.require_range(v.parse_int(weeks, "weeks"), "weeks", 1, 52)
@@ -94,19 +94,18 @@ def capacity_by_week(
                 "verdict": capacity_by_verdict,
             }
         )
-    return verdict_payload(
-        "overloaded" if overloaded else "within_capacity",
-        from_date=start.isoformat(),
-        weeks=week_count,
-        active_lines=len(lines),
-        weekly_capacity_minutes=str(v.quantize(weekly_capacity, "0.01")),
-        overdue_orders=overdue,
-        overloaded_weeks=overloaded,
-        rows=capacity_by_rows,
-    )
+    return ("overloaded" if overloaded else "within_capacity"), {
+        "from_date": start.isoformat(),
+        "weeks": week_count,
+        "active_lines": len(lines),
+        "weekly_capacity_minutes": str(v.quantize(weekly_capacity, "0.01")),
+        "overdue_orders": overdue,
+        "overloaded_weeks": overloaded,
+        "rows": capacity_by_rows,
+    }
 
 
-def tna_slack(session: Session, po_id: int, *, as_of: date) -> Payload:
+def tna_slack(session: Session, po_id: int, *, as_of: date) -> BoardResult:
     """Critical-path slack: pending TNA work versus business days to ship."""
     tna_slack_order = get_record(session, entity("purchase-order"), po_id)
     ship = v.parse_date(tna_slack_order["ship_date"], "ship_date")
@@ -127,21 +126,20 @@ def tna_slack(session: Session, po_id: int, *, as_of: date) -> Payload:
     slack = None
     if next_task is not None:
         slack = business_days_between(v.parse_date(next_task["planned_date"], "planned_date"), ship)
-    return verdict_payload(
-        "late" if overdue or days_to_ship < 0 else "at_risk" if blocked else "on_track",
-        po=tna_slack_order["code"],
-        ship_date=tna_slack_order["ship_date"],
-        as_of=as_of.isoformat(),
-        business_days_to_ship=days_to_ship,
-        tasks=len(tasks),
-        pending=len(pending),
-        done=sum(1 for t in tasks if t["status"] in {"done", "waived"}),
-        overdue=[t["name"] for t in overdue],
-        blocked=[t["name"] for t in blocked],
-        next_task=next_task["name"] if next_task else None,
-        next_planned_date=next_task["planned_date"] if next_task else None,
-        slack_business_days=slack,
-    )
+    return ("late" if overdue or days_to_ship < 0 else "at_risk" if blocked else "on_track"), {
+        "po": tna_slack_order["code"],
+        "ship_date": tna_slack_order["ship_date"],
+        "as_of": as_of.isoformat(),
+        "business_days_to_ship": days_to_ship,
+        "tasks": len(tasks),
+        "pending": len(pending),
+        "done": sum(1 for t in tasks if t["status"] in {"done", "waived"}),
+        "overdue": [t["name"] for t in overdue],
+        "blocked": [t["name"] for t in blocked],
+        "next_task": next_task["name"] if next_task else None,
+        "next_planned_date": next_task["planned_date"] if next_task else None,
+        "slack_business_days": slack,
+    }
 
 
 def _sum_by(session: Session, sql: str, params: tuple[str | int | None, ...]) -> dict[str, Decimal]:
@@ -153,7 +151,7 @@ def _sum_by(session: Session, sql: str, params: tuple[str | int | None, ...]) ->
     return totals
 
 
-def material_requirements(session: Session, po_id: int) -> Payload:
+def material_requirements(session: Session, po_id: int) -> BoardResult:
     """Explode the BOM for one order and net against committed stock."""
     material_requirements_order = get_record(session, entity("purchase-order"), po_id)
     style_id = row_int(material_requirements_order, "style_id")
@@ -221,16 +219,15 @@ def material_requirements(session: Session, po_id: int) -> Payload:
                 "verdict": "short" if shortage > 0 else "covered",
             }
         )
-    return verdict_payload(
-        "short" if shortages else "covered",
-        po=material_requirements_order["code"],
-        quantity=material_requirements_quantity,
-        total_material_cost_cents=total_cost,
-        material_cost_per_garment_cents=str(
+    return ("short" if shortages else "covered"), {
+        "po": material_requirements_order["code"],
+        "quantity": material_requirements_quantity,
+        "total_material_cost_cents": total_cost,
+        "material_cost_per_garment_cents": str(
             v.quantize(Decimal(total_cost) / Decimal(material_requirements_quantity), "0.01")
         )
         if material_requirements_quantity
         else "0",
-        shortages=shortages,
-        rows=material_requirements_rows,
-    )
+        "shortages": shortages,
+        "rows": material_requirements_rows,
+    }

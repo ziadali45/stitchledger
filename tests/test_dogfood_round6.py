@@ -80,7 +80,8 @@ def test_round6_reports_read_the_same_rows(factory: Cli) -> None:
     assert line_row["operator_hours"] > 0
 
     labels = factory.ok("report run", name="label-serial-span-by-order", as_of="2026-03-30")
-    assert labels["total"] >= 0  # no label batches seeded: empty, not an error
+    assert labels["total"] == 0  # no label batches seeded: empty, not an error
+    assert labels["rows"] == []
 
 
 def test_cutting_stock_board_on_inspected_rolls(factory: Cli) -> None:

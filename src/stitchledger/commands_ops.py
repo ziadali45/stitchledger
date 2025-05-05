@@ -19,13 +19,7 @@ from stitchledger.commands_common import (
     write,
 )
 from stitchledger.commands_common import domain_row as row
-from stitchledger.domain_balancing import (
-    line_balance,
-    line_rebalance_plan,
-    overtime_plan,
-    skill_gaps,
-    skill_matrix,
-)
+from stitchledger.domain_balancing import line_balance, skill_gaps, skill_matrix
 from stitchledger.domain_capacity import capacity_by_week, material_requirements, tna_slack
 from stitchledger.domain_compliance import (
     capa_overdue,
@@ -41,14 +35,16 @@ from stitchledger.domain_continuity import (
     roll_end_plan,
 )
 from stitchledger.domain_cutting import bundle_tickets, cut_shortage, lay_check, start_cutting
-from stitchledger.domain_cutting_stock import cutting_stock_plan
+from stitchledger.domain_cutting_stock_board import cutting_stock_plan
 from stitchledger.domain_finishing import (
     carton_ratio_plan,
     finishing_progress,
     link_shipment_cartons,
     shipment_cartons,
 )
+from stitchledger.domain_freight_quotes import freight_quote_board
 from stitchledger.domain_grading import allocate_matrix, consumption_by_size, grade_chart
+from stitchledger.domain_line_plans import line_rebalance_plan, overtime_plan
 from stitchledger.domain_materials import (
     close_fabric_test,
     remnant_stock,
@@ -60,11 +56,7 @@ from stitchledger.domain_materials import (
 from stitchledger.domain_packing import carton_weight_plan, container_load_plan, mixed_carton_plan
 from stitchledger.domain_packing_integrity import packing_integrity_board
 from stitchledger.domain_trade import buyer_scorecard, cost_variance, lc_schedule, move_lc_milestone
-from stitchledger.domain_trade_risk import (
-    certificate_risk_board,
-    freight_quote_board,
-    lc_exposure_board,
-)
+from stitchledger.domain_trade_risk import certificate_risk_board, lc_exposure_board
 from stitchledger.render import Payload
 
 

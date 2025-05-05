@@ -9,18 +9,22 @@ from statistics import NormalDist
 from stitchledger import validate as v
 from stitchledger.calc_capa import CAPA_CALCS
 from stitchledger.calc_compliance_models import COMPLIANCE_MODEL_CALCS
+from stitchledger.calc_ergonomics_models import ERGONOMICS_MODEL_CALCS
 from stitchledger.calc_fabric_physical_models import FABRIC_PHYSICAL_CALCS
 from stitchledger.calc_fabric_surface_models import FABRIC_SURFACE_CALCS
+from stitchledger.calc_fastness_models import FASTNESS_MODEL_CALCS
+from stitchledger.calc_fire_safety_models import FIRE_SAFETY_MODEL_CALCS
 from stitchledger.calc_lab_models import LAB_MODEL_CALCS
+from stitchledger.calc_lab_testing_models import LAB_TESTING_MODEL_CALCS
+from stitchledger.calc_metrology_models import METROLOGY_MODEL_CALCS
 from stitchledger.calc_quality_analytics import QUALITY_ANALYTICS_CALCS
 from stitchledger.calc_quality_cost import QUALITY_COST_CALCS
 from stitchledger.calc_quality_stats import QUALITY_STATS_CALCS
 from stitchledger.calc_safety_models import SAFETY_MODEL_CALCS
 from stitchledger.calc_switching import SWITCHING_CALCS
 from stitchledger.calc_workplace_models import WORKPLACE_MODEL_CALCS
-from stitchledger.engine import Calc, Values, grouped, pct, poisson_acceptance
+from stitchledger.engine import Calc, CalcResult, Values, grouped, pct, poisson_acceptance
 from stitchledger.errors import out_of_range, unusable
-from stitchledger.render import verdict_payload
 from stitchledger.store import row_int
 
 C = grouped("quality")
@@ -149,7 +153,7 @@ def defect_rate_ci(values: Values) -> dict[str, object]:
 
 
 @C("mean std_dev lower_spec upper_spec")
-def process_capability(values: Values) -> dict[str, object]:
+def process_capability(values: Values) -> CalcResult:
     """Cp and cpk against spec limits."""
     mean, sd = values.decimal("mean"), values.decimal("std_dev")
     lower, upper = values.decimal("lower_spec"), values.decimal("upper_spec")
@@ -157,15 +161,14 @@ def process_capability(values: Values) -> dict[str, object]:
         raise out_of_range("std_dev positive and upper_spec above lower_spec")
     cp = (upper - lower) / (6 * sd)
     cpk = min(upper - mean, mean - lower) / (3 * sd)
-    return verdict_payload(
-        "capable" if cpk >= Decimal("1.33") else "marginal" if cpk >= 1 else "not_capable",
-        cp=v.quantize(cp, "0.0001"),
-        cpk=v.quantize(cpk, "0.0001"),
-    )
+    return "capable" if cpk >= Decimal("1.33") else "marginal" if cpk >= 1 else "not_capable", {
+        "cp": v.quantize(cp, "0.0001"),
+        "cpk": v.quantize(cpk, "0.0001"),
+    }
 
 
 @C("gauge_std_dev total_std_dev tolerance")
-def gauge_rr(values: Values) -> dict[str, object]:
+def gauge_rr(values: Values) -> CalcResult:
     """Measurement variation as a share of tolerance and of study variation."""
     gauge_sd = values.decimal("gauge_std_dev")
     total_sd = values.decimal("total_std_dev")
@@ -173,11 +176,10 @@ def gauge_rr(values: Values) -> dict[str, object]:
     if total_sd <= 0 or tolerance <= 0:
         raise out_of_range("total_std_dev and tolerance must be positive")
     study = pct(gauge_sd, total_sd)
-    return verdict_payload(
-        "acceptable" if study < 10 else "marginal" if study <= 30 else "unacceptable",
-        pct_study_variation=study,
-        pct_tolerance=pct(6 * gauge_sd, tolerance),
-    )
+    return "acceptable" if study < 10 else "marginal" if study <= 30 else "unacceptable", {
+        "pct_study_variation": study,
+        "pct_tolerance": pct(6 * gauge_sd, tolerance),
+    }
 
 
 @C("stage1_bp:bp stage2_bp:bp stage3_bp:bp")
@@ -219,4 +221,9 @@ QUALITY_CALCS: tuple[Calc, ...] = (
     + WORKPLACE_MODEL_CALCS
     + SAFETY_MODEL_CALCS
     + LAB_MODEL_CALCS
+    + FASTNESS_MODEL_CALCS
+    + FIRE_SAFETY_MODEL_CALCS
+    + LAB_TESTING_MODEL_CALCS
+    + METROLOGY_MODEL_CALCS
+    + ERGONOMICS_MODEL_CALCS
 )

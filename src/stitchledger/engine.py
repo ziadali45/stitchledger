@@ -10,7 +10,6 @@ before the function runs; unknown or missing inputs fail loudly.
 
 from __future__ import annotations
 
-import math
 from collections.abc import Callable
 from dataclasses import dataclass
 from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
@@ -49,6 +48,13 @@ class Values(dict[str, Decimal | int | str]):
             raise out_of_range(f"{name} must be positive", field=name)
         return value
 
+    def nonnegative_int(self, name: str) -> int:
+        """Integer count parameter; zero is a real answer here."""
+        value = self.integer(name)
+        if value < 0:
+            raise out_of_range(f"{name} must not be negative", field=name)
+        return value
+
     def bp_frac(self, name: str) -> Decimal:
         """Basis-point parameter as an exact fraction of one."""
         return Decimal(self.integer(name)) / 10_000
@@ -81,7 +87,12 @@ class Values(dict[str, Decimal | int | str]):
         return counts
 
 
-CalcFn = Callable[[Values], dict[str, object]]
+# A calculator answers either a plain field dict or a
+# ``(verdict, fields)`` pair; the engine owns the verdict envelope
+# so calculator bodies declare only their verdict rule and fields,
+# never a copied envelope constructor call.
+CalcResult = dict[str, object] | tuple[str, dict[str, object]]
+CalcFn = Callable[[Values], CalcResult]
 
 
 @dataclass(frozen=True)
@@ -189,17 +200,44 @@ def floor(value: Decimal) -> int:
     return int(value.to_integral_value(rounding=ROUND_FLOOR))
 
 
+# Cotton-count conversion and inch/metre density factors, stated once
+# for every yarn and fabric-construction calculator.
+TEX_PER_NE = Decimal("590.54")
+# Specific heat of water and latent heat of steam: heating one litre
+# by one degree takes 4.186 kJ; condensing one kilogram of steam
+# releases about 2.257 MJ at atmospheric pressure.
+WATER_KJ_PER_LITRE_DEGREE = Decimal("4.186")
+STEAM_MJ_PER_KG = Decimal("2.257")
+KJ_PER_KWH = Decimal(3600)
+PER_METRE = Decimal("39.3701")
+PI = Decimal("3.141592653589793")
+
+
+def bath_litres(fabric_kg: Decimal, liquor_ratio: Decimal) -> Decimal:
+    """Bath volume for a fabric weight at a stated liquor ratio."""
+    return fabric_kg * liquor_ratio
+
+
+def tex_from_ne(ne: Decimal) -> Decimal:
+    """Direct count (grams per kilometre) for an English cotton count."""
+    return TEX_PER_NE / ne
+
+
 def poisson_acceptance(sample_size: int, accept_no: int, defect_rate: Decimal) -> Decimal:
     """Poisson probability of accepting a lot at a true defect rate.
 
     One home for the approximation the AQL, rectifying and switching
     arithmetic share; ``defect_rate`` is a fraction, not a percent.
     """
-    lam = float(sample_size) * float(defect_rate)
+    lam = Decimal(sample_size) * defect_rate
     if lam == 0:
         return Decimal(1)
-    prob = sum(math.exp(-lam) * lam**k / math.factorial(k) for k in range(accept_no + 1))
-    return Decimal(str(prob))
+    term = (-lam).exp()
+    prob = term
+    for k in range(1, accept_no + 1):
+        term = term * lam / k
+        prob += term
+    return prob
 
 
 def _convert(param: Param, raw: object) -> Decimal | int | str:
@@ -245,6 +283,21 @@ def list_calcs(group: str = "") -> dict[str, object]:
     return {"total": len(list_calcs_rows), "rows": list_calcs_rows}
 
 
+def calc_payload(result: CalcResult, name: str = "calculator") -> dict[str, object]:
+    """Wrap a calculator result in its verdict envelope, once.
+
+    Direct callers of a calculator function (fabric inspection
+    scoring through four_point) share this home with run_calc so a
+    (verdict, fields) pair renders identically on both paths.
+    """
+    if isinstance(result, tuple):
+        verdict, fields = result
+        if not verdict:
+            raise unusable("empty_verdict", f"{name} returned an empty verdict", calc=name)
+        return {**fields, "verdict": verdict}
+    return result
+
+
 def run_calc(name: str, raw: dict[str, object]) -> dict[str, object]:
     calc = registry().get(name)
     if calc is None:
@@ -263,5 +316,4 @@ def run_calc(name: str, raw: dict[str, object]) -> dict[str, object]:
             values[param.name] = _convert(param, param.default)
         elif param.required:
             raise unusable("blank_field", f"{param.name} is required for {name}", field=param.name)
-    result = calc.fn(values)
-    return {"calc": name, "group": calc.group, **result}
+    return {"calc": name, "group": calc.group, **calc_payload(calc.fn(values), name)}

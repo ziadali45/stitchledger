@@ -9,7 +9,7 @@ from stitchledger import validate as v
 from stitchledger.domain_fabric import roll_position
 from stitchledger.errors import refused
 from stitchledger.records import create_record, get_record
-from stitchledger.render import Payload, board_payload
+from stitchledger.render import BoardResult, Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int
 
@@ -84,7 +84,7 @@ def remnant_stock(session: Session, *, colour: str | None = "") -> Payload:
     return {"rows": result, "total_available_m": str(remnant_stock_total)}
 
 
-def shade_risk(session: Session, *, as_of: date, required_m: object = "1236") -> Payload:
+def shade_risk(session: Session, *, as_of: date, required_m: object = "1236") -> BoardResult:
     """Shade lots whose free metres cannot cover a typical order lay.
 
     Continuity risk is a lot with some free fabric but less than the
@@ -140,11 +140,9 @@ def shade_risk(session: Session, *, as_of: date, required_m: object = "1236") ->
                 "verdict": "risk" if flags else "ok",
             }
         )
-    return board_payload(
+    return (
         as_of,
         out,
-        "risk_present" if risks else "no_shade_risk",
-        required_m=str(required),
-        lots=len(out),
-        risk_lots=risks,
+        ("risk_present" if risks else "no_shade_risk"),
+        {"required_m": str(required), "lots": len(out), "risk_lots": risks},
     )

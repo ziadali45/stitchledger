@@ -16,7 +16,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.records import get_record
-from stitchledger.render import Payload, verdict_payload
+from stitchledger.render import BoardResult
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int
 
@@ -40,7 +40,7 @@ def _metres_value(metres: Decimal, price_cents: int) -> int:
     return int(v.quantize(metres * Decimal(price_cents), "1"))
 
 
-def inventory_value(session: Session) -> Payload:
+def inventory_value(session: Session) -> BoardResult:
     """Fabric, trim and remnant stock valued at declared cost."""
     prices = _fabric_prices(session)
     inventory_value_rolls = session.fetchall(
@@ -95,21 +95,20 @@ def inventory_value(session: Session) -> Payload:
         }
         for status, bucket in sorted(by_status.items())
     ]
-    return verdict_payload(
-        "unpriced_present" if unpriced_metres else "valued",
-        fabric_value_cents=fabric_value,
-        trim_value_cents=trim_value,
-        trim_pieces=row_int(trim_row, "pieces") if trim_row else 0,
-        remnant_metres=str(v.quantize(remnant_metres, "0.01")),
-        remnant_value_cents=remnant_value,
-        total_value_cents=fabric_value + trim_value + remnant_value,
-        unpriced_metres=str(v.quantize(unpriced_metres, "0.01")),
-        unpriced_fabric_codes=sorted(unpriced_codes),
-        rolls_by_status=status_rows,
-    )
+    return ("unpriced_present" if unpriced_metres else "valued"), {
+        "fabric_value_cents": fabric_value,
+        "trim_value_cents": trim_value,
+        "trim_pieces": row_int(trim_row, "pieces") if trim_row else 0,
+        "remnant_metres": str(v.quantize(remnant_metres, "0.01")),
+        "remnant_value_cents": remnant_value,
+        "total_value_cents": fabric_value + trim_value + remnant_value,
+        "unpriced_metres": str(v.quantize(unpriced_metres, "0.01")),
+        "unpriced_fabric_codes": sorted(unpriced_codes),
+        "rolls_by_status": status_rows,
+    }
 
 
-def committed_value(session: Session, po_id: int) -> Payload:
+def committed_value(session: Session, po_id: int) -> BoardResult:
     """Fabric held or issued against one order, valued at BOM cost."""
     committed_value_order = get_record(session, entity("purchase-order"), po_id)
     prices = _fabric_prices(session)
@@ -137,13 +136,12 @@ def committed_value(session: Session, po_id: int) -> Payload:
     order_value = row_int(committed_value_order, "quantity") * row_int(
         committed_value_order, "unit_price_cents"
     )
-    return verdict_payload(
-        "unpriced_present" if unpriced_metres else "valued",
-        po=committed_value_order["code"],
-        held_metres=str(v.quantize(held_metres, "0.01")),
-        issued_metres=str(v.quantize(issued_metres, "0.01")),
-        committed_value_cents=committed,
-        order_value_cents=order_value,
-        committed_share_pct=v.percent_text(committed, order_value),
-        unpriced_metres=str(v.quantize(unpriced_metres, "0.01")),
-    )
+    return ("unpriced_present" if unpriced_metres else "valued"), {
+        "po": committed_value_order["code"],
+        "held_metres": str(v.quantize(held_metres, "0.01")),
+        "issued_metres": str(v.quantize(issued_metres, "0.01")),
+        "committed_value_cents": committed,
+        "order_value_cents": order_value,
+        "committed_share_pct": v.percent_text(committed, order_value),
+        "unpriced_metres": str(v.quantize(unpriced_metres, "0.01")),
+    }

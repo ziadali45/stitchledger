@@ -5,9 +5,8 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, Values, ceil, grouped, pct
+from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, pct
 from stitchledger.errors import out_of_range
-from stitchledger.render import verdict_payload
 
 C = grouped("finance")
 
@@ -16,7 +15,7 @@ C = grouped("finance")
     "vendor_rate_cents:i smv_minutes cost_cents_per_minute:i efficiency_bp:bp "
     "transport_cents_per_piece:i=0"
 )
-def subcontract_vs_inhouse(values: Values) -> dict[str, object]:
+def subcontract_vs_inhouse(values: Values) -> CalcResult:
     """Subcontract rate against in-house minute cost for one process.
 
     In-house cost is SMV times cost per minute at stated efficiency;
@@ -31,16 +30,15 @@ def subcontract_vs_inhouse(values: Values) -> dict[str, object]:
         raise out_of_range("efficiency must be within 1..10000bp")
     inhouse = smv * cpm / efficiency_bp
     vendor_total = vendor_rate + transport
-    return verdict_payload(
-        "subcontract" if vendor_total < inhouse else "keep_inhouse",
-        inhouse_cents_per_piece=v.quantize(inhouse, "0.01"),
-        vendor_total_cents=ceil(vendor_total),
-        saving_cents_per_piece=v.quantize(inhouse - vendor_total, "0.01"),
-    )
+    return "subcontract" if vendor_total < inhouse else "keep_inhouse", {
+        "inhouse_cents_per_piece": v.quantize(inhouse, "0.01"),
+        "vendor_total_cents": ceil(vendor_total),
+        "saving_cents_per_piece": v.quantize(inhouse - vendor_total, "0.01"),
+    }
 
 
 @C("sent:i rejected:i rate_cents_per_piece:i fabric_cents_per_piece:i=0")
-def vendor_reject_cost(values: Values) -> dict[str, object]:
+def vendor_reject_cost(values: Values) -> CalcResult:
     """Effective vendor cost per accepted piece after rejects.
 
     Rejected pieces still consumed fabric and handling; spreading the
@@ -54,17 +52,16 @@ def vendor_reject_cost(values: Values) -> dict[str, object]:
         raise out_of_range("rejected must be below sent quantity")
     accepted = sent - rejected
     vendor_reject_total = Decimal(accepted) * vendor_reject_rate + Decimal(rejected) * fabric_cents
-    return verdict_payload(
-        "acceptable" if rejected * 20 <= sent else "rejects_high",
-        accepted=accepted,
-        reject_rate_pct=pct(Decimal(rejected), Decimal(sent)),
-        total_cents=ceil(vendor_reject_total),
-        effective_cents_per_accepted=v.quantize(vendor_reject_total / accepted, "0.01"),
-    )
+    return "acceptable" if rejected * 20 <= sent else "rejects_high", {
+        "accepted": accepted,
+        "reject_rate_pct": pct(Decimal(rejected), Decimal(sent)),
+        "total_cents": ceil(vendor_reject_total),
+        "effective_cents_per_accepted": v.quantize(vendor_reject_total / accepted, "0.01"),
+    }
 
 
 @C("avg_monthly_paid_cents:i open_order_cents:i late_payment_bp:bp limit_multiple=2")
-def buyer_credit_limit(values: Values) -> dict[str, object]:
+def buyer_credit_limit(values: Values) -> CalcResult:
     """Credit limit from buyer payment history and order exposure.
 
     The limit is the lower of a multiple of average monthly payments
@@ -79,20 +76,19 @@ def buyer_credit_limit(values: Values) -> dict[str, object]:
     book_cap = open_orders / 2
     base = min(history_cap, book_cap)
     buyer_credit_limit = base * (1 - late_bp)
-    return verdict_payload(
-        "limit_set",
-        history_cap_cents=ceil(history_cap),
-        book_cap_cents=ceil(book_cap),
-        credit_limit_cents=ceil(buyer_credit_limit),
-        binding="payment_history" if history_cap <= book_cap else "order_book",
-    )
+    return "limit_set", {
+        "history_cap_cents": ceil(history_cap),
+        "book_cap_cents": ceil(book_cap),
+        "credit_limit_cents": ceil(buyer_credit_limit),
+        "binding": "payment_history" if history_cap <= book_cap else "order_book",
+    }
 
 
 @C(
     "price_cents:i fabric_cents:i labour_cents:i other_cents:i=0 fabric_rise_bp:bp "
     "efficiency_drop_bp:bp"
 )
-def profit_sensitivity(values: Values) -> dict[str, object]:
+def profit_sensitivity(values: Values) -> CalcResult:
     """Margin sensitivity to fabric price and efficiency moves.
 
     Fabric and labour are the two costs that move after quoting; the
@@ -115,17 +111,16 @@ def profit_sensitivity(values: Values) -> dict[str, object]:
     def margin_pct(cost: Decimal) -> Decimal:
         return v.quantize((price - cost) / price * 100, "0.01")
 
-    return verdict_payload(
-        "resilient" if combined < price else "loss_under_stress",
-        base_margin_pct=margin_pct(base_cost),
-        fabric_rise_margin_pct=margin_pct(fabric_cost),
-        efficiency_drop_margin_pct=margin_pct(labour_cost),
-        combined_margin_pct=margin_pct(combined),
-    )
+    return "resilient" if combined < price else "loss_under_stress", {
+        "base_margin_pct": margin_pct(base_cost),
+        "fabric_rise_margin_pct": margin_pct(fabric_cost),
+        "efficiency_drop_margin_pct": margin_pct(labour_cost),
+        "combined_margin_pct": margin_pct(combined),
+    }
 
 
 @C("price_cents:i variable_cost_cents:i smv_minutes fixed_cost_cents_per_day:i=0")
-def contribution_per_minute(values: Values) -> dict[str, object]:
+def contribution_per_minute(values: Values) -> CalcResult:
     """Contribution per SMV minute: which orders deserve line time.
 
     Margin per garment misleads when SMV differs; contribution per
@@ -140,16 +135,15 @@ def contribution_per_minute(values: Values) -> dict[str, object]:
     contribution = price - variable
     per_minute = contribution / smv
     break_even_minutes = ceil(fixed_per_day / per_minute) if per_minute > 0 else None
-    return verdict_payload(
-        "contributing" if contribution > 0 else "loss_making",
-        contribution_cents=ceil(contribution),
-        contribution_per_minute_cents=v.quantize(per_minute, "0.01"),
-        break_even_minutes_per_day=break_even_minutes,
-    )
+    return "contributing" if contribution > 0 else "loss_making", {
+        "contribution_cents": ceil(contribution),
+        "contribution_per_minute_cents": v.quantize(per_minute, "0.01"),
+        "break_even_minutes_per_day": break_even_minutes,
+    }
 
 
 @C("actual_pieces:i break_even_pieces:i price_cents:i")
-def margin_of_safety(values: Values) -> dict[str, object]:
+def margin_of_safety(values: Values) -> CalcResult:
     """How far sales can fall before the factory breaks even.
 
     Margin of safety in pieces and percent turns break-even from a
@@ -159,12 +153,11 @@ def margin_of_safety(values: Values) -> dict[str, object]:
     break_even = values.positive_int("break_even_pieces")
     price = Decimal(values.positive_int("price_cents"))
     buffer = actual - break_even
-    return verdict_payload(
-        "safe" if buffer > 0 else "below_break_even",
-        buffer_pieces=buffer,
-        buffer_pct=pct(Decimal(buffer), Decimal(actual)),
-        buffer_revenue_cents=ceil(Decimal(buffer) * price),
-    )
+    return "safe" if buffer > 0 else "below_break_even", {
+        "buffer_pieces": buffer,
+        "buffer_pct": pct(Decimal(buffer), Decimal(actual)),
+        "buffer_revenue_cents": ceil(Decimal(buffer) * price),
+    }
 
 
 MARGIN_CALCS: tuple[Calc, ...] = C.calcs

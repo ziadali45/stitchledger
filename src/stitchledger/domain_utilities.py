@@ -16,13 +16,13 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.domain_incentives import validate_period
-from stitchledger.render import Payload, board_payload, verdict_payload
+from stitchledger.render import BoardResult, Payload
 from stitchledger.store import Session, row_decimal, row_int
 
 PEAK_RATIO_THRESHOLD = Decimal(2)
 
 
-def peak_demand_board(session: Session, *, period: str) -> Payload:
+def peak_demand_board(session: Session, *, period: str) -> BoardResult:
     """Largest reading interval per meter against its period average."""
     period = validate_period(period)
     peak_demand_rows = session.fetchall(
@@ -73,18 +73,17 @@ def peak_demand_board(session: Session, *, period: str) -> Payload:
         peak_demand_verdict = "steady"
     else:
         peak_demand_verdict = "no_readings"
-    return verdict_payload(
-        peak_demand_verdict,
-        period=period,
-        peak_ratio_threshold=str(PEAK_RATIO_THRESHOLD),
-        meters=len(peak_demand_entries),
-        spike_meters=spikes,
-        total_cost_cents=sum(row_int(row, "cost_cents") for row in peak_demand_entries),
-        rows=peak_demand_entries,
-    )
+    return peak_demand_verdict, {
+        "period": period,
+        "peak_ratio_threshold": str(PEAK_RATIO_THRESHOLD),
+        "meters": len(peak_demand_entries),
+        "spike_meters": spikes,
+        "total_cost_cents": sum(row_int(row, "cost_cents") for row in peak_demand_entries),
+        "rows": peak_demand_entries,
+    }
 
 
-def wash_process_board(session: Session) -> Payload:
+def wash_process_board(session: Session) -> BoardResult:
     """Liquor, chemical and shrinkage load per wash recipe.
 
     Liquor litres are garment kilograms times the recipe liquor
@@ -152,17 +151,16 @@ def wash_process_board(session: Session) -> Payload:
         wash_process_verdict = "within_target"
     else:
         wash_process_verdict = "no_batches"
-    return verdict_payload(
-        wash_process_verdict,
-        recipes=len(wash_process_entries),
-        over_target_recipes=over_target,
-        total_liquor_litres=str(v.quantize(total_liquor, "0.001")),
-        total_chemical_kg=str(v.quantize(total_chemical, "0.001")),
-        rows=wash_process_entries,
-    )
+    return wash_process_verdict, {
+        "recipes": len(wash_process_entries),
+        "over_target_recipes": over_target,
+        "total_liquor_litres": str(v.quantize(total_liquor, "0.001")),
+        "total_chemical_kg": str(v.quantize(total_chemical, "0.001")),
+        "rows": wash_process_entries,
+    }
 
 
-def meter_freshness_board(session: Session, *, as_of: date, stale_days: int = 35) -> Payload:
+def meter_freshness_board(session: Session, *, as_of: date, stale_days: int = 35) -> BoardResult:
     """Active meters by days since last reading; never-read is stale."""
     threshold = v.require_range(stale_days, "stale_days", 7, 365)
     meter_freshness_rows = session.fetchall(
@@ -205,11 +203,9 @@ def meter_freshness_board(session: Session, *, as_of: date, stale_days: int = 35
         meter_freshness_verdict = "fresh"
     else:
         meter_freshness_verdict = "no_meters"
-    return board_payload(
+    return (
         as_of,
         meter_freshness_entries,
         meter_freshness_verdict,
-        stale_days=threshold,
-        meters=len(meter_freshness_entries),
-        stale_meters=stale,
+        {"stale_days": threshold, "meters": len(meter_freshness_entries), "stale_meters": stale},
     )

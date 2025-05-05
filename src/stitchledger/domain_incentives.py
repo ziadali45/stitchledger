@@ -17,7 +17,7 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.errors import bad_transition, refused, unusable
 from stitchledger.records import create_record, get_record, resolve_ref
-from stitchledger.render import Payload, verdict_payload
+from stitchledger.render import BoardResult, Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, require_row, row_decimal, row_int
 
@@ -133,7 +133,7 @@ def create_payout(session: Session, raw: dict[str, object], *, actor: str = "") 
 
 def calculate_payouts(
     session: Session, scheme_id: int, *, line: str, period: str, actor: str
-) -> Payload:
+) -> BoardResult:
     """Calculate payouts for every active operator on a line, idempotently."""
     period = validate_period(period)
     with session.transaction():
@@ -172,17 +172,16 @@ def calculate_payouts(
                 }
             )
     calculate_payouts_total = sum(row_int(row, "amount_cents") for row in created)
-    return verdict_payload(
-        "calculated" if created else "nothing_new",
-        scheme_code=scheme["code"],
-        line_code=line_row["code"],
-        period=period,
-        created=created,
-        created_count=len(created),
-        skipped_existing=skipped,
-        total_cents=calculate_payouts_total,
-        total_usd=v.format_money(calculate_payouts_total),
-    )
+    return ("calculated" if created else "nothing_new"), {
+        "scheme_code": scheme["code"],
+        "line_code": line_row["code"],
+        "period": period,
+        "created": created,
+        "created_count": len(created),
+        "skipped_existing": skipped,
+        "total_cents": calculate_payouts_total,
+        "total_usd": v.format_money(calculate_payouts_total),
+    }
 
 
 def _move_payout(session: Session, payout_id: int, *, from_status: str, to_status: str) -> Payload:
@@ -215,7 +214,7 @@ def pay_payout(session: Session, payout_id: int, *, actor: str) -> Payload:
     return _move_payout(session, payout_id, from_status="approved", to_status="paid")
 
 
-def payout_summary(session: Session, *, period: str) -> Payload:
+def payout_summary(session: Session, *, period: str) -> BoardResult:
     """Payout totals by line and status for one payroll period."""
     period = validate_period(period)
     payout_rows = session.fetchall(
@@ -238,18 +237,17 @@ def payout_summary(session: Session, *, period: str) -> Payload:
         for row in payout_rows
     ]
     payout_summary_total = sum(row_int(row, "amount_cents") for row in summary)
-    return verdict_payload(
-        "summarised" if summary else "empty",
-        period=period,
-        rows=summary,
-        total_cents=payout_summary_total,
-        total_usd=v.format_money(payout_summary_total),
-    )
+    return ("summarised" if summary else "empty"), {
+        "period": period,
+        "rows": summary,
+        "total_cents": payout_summary_total,
+        "total_usd": v.format_money(payout_summary_total),
+    }
 
 
 def scheme_simulation(
     session: Session, scheme_id: int, *, line: str, period: str, rate_multiplier_bp: int
-) -> Payload:
+) -> BoardResult:
     """Project payout total at a different piece rate without persisting."""
     period = validate_period(period)
     multiplier = v.require_range(
@@ -283,13 +281,12 @@ def scheme_simulation(
             }
         )
     scheme_simulation_total = sum(row_int(row, "amount_cents") for row in scheme_simulation_rows)
-    return verdict_payload(
-        "simulated",
-        scheme_code=scheme["code"],
-        period=period,
-        rate_multiplier_bp=multiplier,
-        simulated_rate_cents=simulated["rate_cents_per_piece"],
-        rows=scheme_simulation_rows,
-        total_cents=scheme_simulation_total,
-        total_usd=v.format_money(scheme_simulation_total),
-    )
+    return "simulated", {
+        "scheme_code": scheme["code"],
+        "period": period,
+        "rate_multiplier_bp": multiplier,
+        "simulated_rate_cents": simulated["rate_cents_per_piece"],
+        "rows": scheme_simulation_rows,
+        "total_cents": scheme_simulation_total,
+        "total_usd": v.format_money(scheme_simulation_total),
+    }

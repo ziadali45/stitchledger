@@ -9,20 +9,20 @@ cycle, and hourly output follows from it exactly.
 
 from __future__ import annotations
 
-from decimal import ROUND_CEILING, Decimal
+from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.domain_grading import allocate_ratio
 from stitchledger.errors import refused
 from stitchledger.records import get_record
-from stitchledger.render import Payload, verdict_payload
+from stitchledger.render import BoardResult, Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int
 
 GRADE_RANK = {"A": 4, "B": 3, "C": 2, "D": 1}
 
 
-def _operations(session: Session, style_id: int) -> list[Payload]:
+def style_operations(session: Session, style_id: int) -> list[Payload]:
     _operations_rows = session.fetchall(
         "SELECT seq, name, machine, smv_minutes, grade FROM operations"
         " WHERE style_id = ? ORDER BY seq",
@@ -46,7 +46,7 @@ def line_balance(
     headcount = v.positive_int(operators, "operators")
     minutes = v.positive_int(shift_minutes, "shift_minutes")
     efficiency = Decimal(v.bp_range(efficiency_bp, "efficiency_bp")) / Decimal(10000)
-    operations = _operations(session, style_id)
+    operations = style_operations(session, style_id)
     smvs = [row_decimal(row, "smv_minutes") for row in operations]
     total_smv = sum(smvs, Decimal(0))
     if total_smv <= 0:
@@ -123,7 +123,7 @@ def skill_matrix(session: Session, line_id: int) -> Payload:
     }
 
 
-def skill_gaps(session: Session, line_id: int, *, style_id: object) -> Payload:
+def skill_gaps(session: Session, line_id: int, *, style_id: object) -> BoardResult:
     """Can the line staff the style's graded operations?
 
     Operations are staffed hardest-first: an A operation needs an A
@@ -133,7 +133,7 @@ def skill_gaps(session: Session, line_id: int, *, style_id: object) -> Payload:
     """
     line = get_record(session, entity("sewing-line"), line_id)
     style = get_record(session, entity("style"), style_id)
-    operations = _operations(session, row_int(style, "id"))
+    operations = style_operations(session, row_int(style, "id"))
     skill_gaps_operators = session.fetchall(
         "SELECT operator_code, skill_grade FROM line_operators"
         " WHERE line_id = ? AND status = 'active' ORDER BY operator_code",
@@ -170,133 +170,13 @@ def skill_gaps(session: Session, line_id: int, *, style_id: object) -> Payload:
                 }
             )
     assignments.sort(key=lambda row: int(str(row["seq"])))
-    return verdict_payload(
-        "staffed" if not gaps else "gap",
-        line=line["code"],
-        style=style["code"],
-        operations=len(operations),
-        active_operators=len(skill_gaps_operators),
-        staffed=len(assignments),
-        assignments=assignments,
-        gaps=gaps,
-        spare_operators=[op["operator_code"] for op in pool],
-    )
-
-
-def overtime_plan(
-    session: Session,
-    line_id: int,
-    *,
-    style_id: object,
-    extra_minutes: int,
-    efficiency_bp: int = 10000,
-) -> Payload:
-    """Extra pieces from overtime minutes at the balanced pitch."""
-    line = get_record(session, entity("sewing-line"), line_id)
-    extra = v.positive_int(extra_minutes, "extra_minutes")
-    style = get_record(session, entity("style"), style_id)
-    balance = line_balance(
-        session,
-        row_int(style, "id"),
-        operators=row_int(line, "operators"),
-        shift_minutes=row_int(line, "shift_minutes"),
-        efficiency_bp=efficiency_bp,
-    )
-    pitch = Decimal(str(balance["pitch_minutes"]))
-    efficiency = Decimal(v.bp_range(efficiency_bp, "efficiency_bp")) / Decimal(10000)
-    extra_pieces = Decimal(extra) / pitch * efficiency if pitch > 0 else Decimal(0)
-    operator_minutes = extra * row_int(line, "operators")
-    return {
+    return ("staffed" if not gaps else "gap"), {
         "line": line["code"],
-        "style": balance["style"],
-        "extra_minutes": extra,
-        "operator_minutes": operator_minutes,
-        "pitch_minutes": balance["pitch_minutes"],
-        "extra_pieces": str(v.quantize(extra_pieces, "0.01")),
-        "daily_output_with_overtime": str(
-            v.quantize(Decimal(str(balance["daily_output"])) + extra_pieces, "0.01")
-        ),
+        "style": style["code"],
+        "operations": len(operations),
+        "active_operators": len(skill_gaps_operators),
+        "staffed": len(assignments),
+        "assignments": assignments,
+        "gaps": gaps,
+        "spare_operators": [op["operator_code"] for op in pool],
     }
-
-
-def line_rebalance_plan(
-    session: Session,
-    style_id: int,
-    *,
-    line_id: object,
-    target_hourly_output: int,
-    efficiency_bp: int = 8000,
-) -> Payload:
-    """Operators per operation to hit a target hourly output.
-
-    Line balance allocates the crew the line has; this plan starts
-    from the output the order needs. Required pitch follows from
-    target output at stated efficiency, each operation needs the
-    ceiling of its SMV over that pitch, and the shortfall against
-    declared line operators is the rebalance decision: move people,
-    add a shift, or renegotiate the date. Current allocation at
-    declared headcount is stated beside required so the moves are
-    named per operation, not just totalled.
-    """
-    style = get_record(session, entity("style"), style_id)
-    line = get_record(session, entity("sewing-line"), line_id)
-    target = v.positive_int(target_hourly_output, "target_hourly_output")
-    efficiency = Decimal(v.bp_range(efficiency_bp, "efficiency_bp")) / Decimal(10000)
-    if efficiency == 0:
-        raise refused("zero_efficiency", "efficiency_bp must be above zero to plan output")
-    operations = _operations(session, row_int(style, "id"))
-    smvs = [row_decimal(row, "smv_minutes") for row in operations]
-    total_smv = sum(smvs, Decimal(0))
-    if total_smv <= 0:
-        raise refused("bad_bulletin", "operation SMV total must be positive")
-    declared = row_int(line, "operators")
-    weights = [int(smv * 10000) for smv in smvs]
-    current = allocate_ratio(declared, weights)
-    required_pitch = Decimal(60) * efficiency / target
-    rows: list[Payload] = []
-    total_required = 0
-    bottleneck_operation = ""
-    bottleneck_cycle = Decimal(0)
-    for row, smv, current_count in zip(operations, smvs, current, strict=True):
-        required = int((smv / required_pitch).to_integral_value(rounding=ROUND_CEILING))
-        required = max(required, 1)
-        total_required += required
-        cycle = smv / required
-        if cycle > bottleneck_cycle:
-            bottleneck_cycle = cycle
-            bottleneck_operation = str(row["name"])
-        rows.append(
-            {
-                "seq": row["seq"],
-                "operation": row["name"],
-                "machine": row["machine"],
-                "grade": row["grade"],
-                "smv_minutes": str(smv),
-                "current_operators": current_count,
-                "required_operators": required,
-                "delta_operators": required - current_count,
-                "cycle_at_required_minutes": str(v.quantize(cycle, "0.0001")),
-            }
-        )
-    current_pitch = max(
-        (smv / count for smv, count in zip(smvs, current, strict=True) if count), default=Decimal(0)
-    )
-    current_output = Decimal(60) / current_pitch * efficiency if current_pitch else Decimal(0)
-    shortfall = max(total_required - declared, 0)
-    return verdict_payload(
-        "rebalance_needed" if shortfall else "staffed_for_target",
-        style=style["code"],
-        line=line["code"],
-        target_hourly_output=target,
-        efficiency_bp=efficiency_bp,
-        total_smv=str(total_smv),
-        required_pitch_minutes=str(v.quantize(required_pitch, "0.0001")),
-        current_hourly_output=str(v.quantize(current_output, "0.01")),
-        declared_operators=declared,
-        total_required_operators=total_required,
-        shortfall_operators=shortfall,
-        surplus_operators=max(declared - total_required, 0),
-        bottleneck_operation=bottleneck_operation,
-        bottleneck_cycle_minutes=str(v.quantize(bottleneck_cycle, "0.0001")),
-        rows=rows,
-    )

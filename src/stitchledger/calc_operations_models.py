@@ -11,15 +11,14 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, Values, ceil, grouped, paired_lengths, pct
+from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, paired_lengths, pct
 from stitchledger.errors import out_of_range
-from stitchledger.render import verdict_payload
 
 C = grouped("production")
 
 
 @C("stage_minutes:t stations:t bundles:i")
-def bundle_flow_time(values: Values) -> dict[str, object]:
+def bundle_flow_time(values: Values) -> CalcResult:
     """Bundle flow time and line throughput from stage times and stations.
 
     Each stage's effective cycle is its bundle minutes divided by
@@ -40,22 +39,23 @@ def bundle_flow_time(values: Values) -> dict[str, object]:
     bottleneck_stage = effective_cycles.index(bottleneck_cycle)
     first_bundle_minutes = sum(stage_minutes, Decimal(0))
     makespan = first_bundle_minutes + bottleneck_cycle * (bundle_count - 1)
-    return verdict_payload(
+    return (
         "stage_imbalanced"
         if bottleneck_cycle > sum(effective_cycles, Decimal(0)) / stages * Decimal("1.5")
-        else "flow_balanced",
-        stages=stages,
-        bundles=bundle_count,
-        bottleneck_stage_index=bottleneck_stage,
-        bottleneck_cycle_minutes=v.quantize(bottleneck_cycle, "0.0001"),
-        first_bundle_minutes=v.quantize(first_bundle_minutes),
-        makespan_minutes=v.quantize(makespan),
-        throughput_bundles_per_hour=v.quantize(Decimal(60) / bottleneck_cycle),
-    )
+        else "flow_balanced"
+    ), {
+        "stages": stages,
+        "bundles": bundle_count,
+        "bottleneck_stage_index": bottleneck_stage,
+        "bottleneck_cycle_minutes": v.quantize(bottleneck_cycle, "0.0001"),
+        "first_bundle_minutes": v.quantize(first_bundle_minutes),
+        "makespan_minutes": v.quantize(makespan),
+        "throughput_bundles_per_hour": v.quantize(Decimal(60) / bottleneck_cycle),
+    }
 
 
 @C("target_daily_pieces:i start_efficiency_bp:bp daily_gain_bp:bp days:i")
-def sewing_line_ramp_plan(values: Values) -> dict[str, object]:
+def sewing_line_ramp_plan(values: Values) -> CalcResult:
     """Cumulative output while a line ramps efficiency toward target.
 
     Efficiency gains compound daily until the target rate; pieces
@@ -78,22 +78,21 @@ def sewing_line_ramp_plan(values: Values) -> dict[str, object]:
             target_day = day
         efficiency = min(efficiency * (1 + daily_gain), Decimal(1))
     steady_pieces = target_pieces * ramp_days
-    return verdict_payload(
-        "ramp_complete" if target_day else "still_ramping",
-        days=ramp_days,
-        cumulative_pieces=ceil(cumulative_pieces),
-        steady_target_pieces=ceil(steady_pieces),
-        ramp_loss_pieces=ceil(steady_pieces - cumulative_pieces),
-        average_efficiency_pct=pct(cumulative_pieces, steady_pieces),
-        final_efficiency_pct=pct(
+    return "ramp_complete" if target_day else "still_ramping", {
+        "days": ramp_days,
+        "cumulative_pieces": ceil(cumulative_pieces),
+        "steady_target_pieces": ceil(steady_pieces),
+        "ramp_loss_pieces": ceil(steady_pieces - cumulative_pieces),
+        "average_efficiency_pct": pct(cumulative_pieces, steady_pieces),
+        "final_efficiency_pct": pct(
             min(start_efficiency * (1 + daily_gain) ** (ramp_days - 1), Decimal(1)), Decimal(1)
         ),
-        target_reached_day=target_day,
-    )
+        "target_reached_day": target_day,
+    }
 
 
 @C("pieces:i cycle_seconds stations:i efficiency_bp:bp shift_minutes=480")
-def press_capacity_plan(values: Values) -> dict[str, object]:
+def press_capacity_plan(values: Values) -> CalcResult:
     """Pressing stations and shifts needed for a finishing quantity.
 
     Press cycle time per piece divided across stations at stated
@@ -113,20 +112,19 @@ def press_capacity_plan(values: Values) -> dict[str, object]:
     shift_hours = shift_minutes / 60
     shifts = ceil(required_hours / shift_hours)
     capacity_pieces = pieces_per_hour * shift_hours * shifts
-    return verdict_payload(
-        "press_overtime" if shifts > 1 else "press_within_shift",
-        pieces=piece_count,
-        stations=station_count,
-        pieces_per_hour=v.quantize(pieces_per_hour),
-        required_hours=v.quantize(required_hours, "0.0001"),
-        shifts=shifts,
-        capacity_pieces=ceil(capacity_pieces),
-        shift_utilisation_pct=pct(Decimal(piece_count), capacity_pieces),
-    )
+    return "press_overtime" if shifts > 1 else "press_within_shift", {
+        "pieces": piece_count,
+        "stations": station_count,
+        "pieces_per_hour": v.quantize(pieces_per_hour),
+        "required_hours": v.quantize(required_hours, "0.0001"),
+        "shifts": shifts,
+        "capacity_pieces": ceil(capacity_pieces),
+        "shift_utilisation_pct": pct(Decimal(piece_count), capacity_pieces),
+    }
 
 
 @C("operation_minutes:t operators:t target_pitch_minutes")
-def finishing_line_balance(values: Values) -> dict[str, object]:
+def finishing_line_balance(values: Values) -> CalcResult:
     """Finishing operation load against target pitch, station by station.
 
     Each operation's effective pitch is minutes per piece divided
@@ -147,20 +145,19 @@ def finishing_line_balance(values: Values) -> dict[str, object]:
     ]
     overloaded = [slot for slot, pitch in enumerate(effective_pitches) if pitch > target_pitch]
     bottleneck_pitch = max(effective_pitches)
-    return verdict_payload(
-        "finishing_overloaded" if overloaded else "finishing_balanced",
-        operations=operations,
-        total_operators=ceil(sum(operator_counts, Decimal(0))),
-        labour_minutes_per_piece=v.quantize(sum(operation_minutes, Decimal(0)), "0.0001"),
-        bottleneck_operation_index=effective_pitches.index(bottleneck_pitch),
-        bottleneck_pitch_minutes=v.quantize(bottleneck_pitch, "0.0001"),
-        overloaded_operations=",".join(str(slot) for slot in overloaded),
-        pieces_per_hour_at_bottleneck=v.quantize(Decimal(60) / bottleneck_pitch),
-    )
+    return "finishing_overloaded" if overloaded else "finishing_balanced", {
+        "operations": operations,
+        "total_operators": ceil(sum(operator_counts, Decimal(0))),
+        "labour_minutes_per_piece": v.quantize(sum(operation_minutes, Decimal(0)), "0.0001"),
+        "bottleneck_operation_index": effective_pitches.index(bottleneck_pitch),
+        "bottleneck_pitch_minutes": v.quantize(bottleneck_pitch, "0.0001"),
+        "overloaded_operations": ",".join(str(slot) for slot in overloaded),
+        "pieces_per_hour_at_bottleneck": v.quantize(Decimal(60) / bottleneck_pitch),
+    }
 
 
 @C("cycle_minutes:t machines:i")
-def dye_machine_scheduling(values: Values) -> dict[str, object]:
+def dye_machine_scheduling(values: Values) -> CalcResult:
     """Dye batch makespan when batches assign to the earliest free machine.
 
     Dye machines cannot preempt a batch, and long dark shades should
@@ -180,23 +177,24 @@ def dye_machine_scheduling(values: Values) -> dict[str, object]:
         completion_times.append(machine_free_at[earliest_machine])
     makespan = max(machine_free_at)
     total_cycle = sum(cycle_minutes, Decimal(0))
-    return verdict_payload(
+    return (
         "dyehouse_balanced"
         if total_cycle / (makespan * machine_count) >= Decimal("0.85")
-        else "dyehouse_imbalanced",
-        batches=len(cycle_minutes),
-        machines=machine_count,
-        makespan_minutes=v.quantize(makespan),
-        makespan_hours=v.quantize(makespan / 60, "0.0001"),
-        average_completion_minutes=v.quantize(
+        else "dyehouse_imbalanced"
+    ), {
+        "batches": len(cycle_minutes),
+        "machines": machine_count,
+        "makespan_minutes": v.quantize(makespan),
+        "makespan_hours": v.quantize(makespan / 60, "0.0001"),
+        "average_completion_minutes": v.quantize(
             sum(completion_times, Decimal(0)) / len(completion_times)
         ),
-        machine_utilisation_pct=pct(total_cycle, makespan * machine_count),
-    )
+        "machine_utilisation_pct": pct(total_cycle, makespan * machine_count),
+    }
 
 
 @C("load_kg:t capacity_kg cycle_minutes:i")
-def wash_machine_load_factor(values: Values) -> dict[str, object]:
+def wash_machine_load_factor(values: Values) -> CalcResult:
     """Wash load factor and underloaded cycles against machine capacity.
 
     Underloading a wash machine wastes water, chemical and cycle
@@ -213,22 +211,21 @@ def wash_machine_load_factor(values: Values) -> dict[str, object]:
     average_factor = sum(load_factors, Decimal(0)) / len(load_factors)
     underloaded = sum(1 for factor in load_factors if factor < Decimal("0.7"))
     total_kg = sum(load_weights, Decimal(0))
-    return verdict_payload(
-        "wash_underloaded" if underloaded else "wash_well_loaded",
-        loads=len(load_weights),
-        total_kg=v.quantize(total_kg),
-        average_load_kg=v.quantize(total_kg / len(load_weights)),
-        average_load_factor_pct=pct(average_factor, Decimal(1)),
-        underloaded_loads=underloaded,
-        machine_hours=v.quantize(Decimal(len(load_weights) * cycle_minutes) / 60, "0.0001"),
-        kg_per_machine_hour=v.quantize(
+    return "wash_underloaded" if underloaded else "wash_well_loaded", {
+        "loads": len(load_weights),
+        "total_kg": v.quantize(total_kg),
+        "average_load_kg": v.quantize(total_kg / len(load_weights)),
+        "average_load_factor_pct": pct(average_factor, Decimal(1)),
+        "underloaded_loads": underloaded,
+        "machine_hours": v.quantize(Decimal(len(load_weights) * cycle_minutes) / 60, "0.0001"),
+        "kg_per_machine_hour": v.quantize(
             total_kg / (Decimal(len(load_weights) * cycle_minutes) / 60)
         ),
-    )
+    }
 
 
 @C("pieces:i colours:i setup_minutes_per_colour speed_pieces_per_hour tables:i efficiency_bp:bp")
-def print_table_repeat(values: Values) -> dict[str, object]:
+def print_table_repeat(values: Values) -> CalcResult:
     """Screen-print setup share against run time for a colour count.
 
     Every colour adds a screen setup before the first repeat prints;
@@ -247,20 +244,19 @@ def print_table_repeat(values: Values) -> dict[str, object]:
     setup_hours = Decimal(colour_count) * setup_minutes / 60
     run_hours = Decimal(piece_count) / (speed * table_count * efficiency)
     total_hours = setup_hours + run_hours
-    return verdict_payload(
-        "setup_dominated" if setup_hours > run_hours else "print_run_efficient",
-        pieces=piece_count,
-        colours=colour_count,
-        setup_hours=v.quantize(setup_hours, "0.0001"),
-        run_hours=v.quantize(run_hours, "0.0001"),
-        total_hours=v.quantize(total_hours, "0.0001"),
-        setup_share_pct=pct(setup_hours, total_hours),
-        effective_pieces_per_hour=v.quantize(Decimal(piece_count) / total_hours),
-    )
+    return "setup_dominated" if setup_hours > run_hours else "print_run_efficient", {
+        "pieces": piece_count,
+        "colours": colour_count,
+        "setup_hours": v.quantize(setup_hours, "0.0001"),
+        "run_hours": v.quantize(run_hours, "0.0001"),
+        "total_hours": v.quantize(total_hours, "0.0001"),
+        "setup_share_pct": pct(setup_hours, total_hours),
+        "effective_pieces_per_hour": v.quantize(Decimal(piece_count) / total_hours),
+    }
 
 
 @C("metres speed_m_per_minute tables:i total_stop_minutes=0")
-def inspection_table_throughput(values: Values) -> dict[str, object]:
+def inspection_table_throughput(values: Values) -> CalcResult:
     """Fabric inspection hours from table speed and defect stop time.
 
     Inspection runs at table speed until defects stop the roll for
@@ -277,20 +273,21 @@ def inspection_table_throughput(values: Values) -> dict[str, object]:
     running_minutes = fabric_metres / (table_speed * table_count)
     elapsed_minutes = running_minutes + stop_minutes / table_count
     elapsed_hours = elapsed_minutes / 60
-    return verdict_payload(
+    return (
         "inspection_stop_heavy"
         if stop_minutes / table_count > running_minutes / 4
-        else "inspection_flowing",
-        metres=v.quantize(fabric_metres, "0.001"),
-        tables=table_count,
-        running_minutes=v.quantize(running_minutes),
-        elapsed_minutes=v.quantize(elapsed_minutes),
-        elapsed_hours=v.quantize(elapsed_hours, "0.0001"),
-        effective_metres_per_hour=v.quantize(fabric_metres / elapsed_hours),
-        stop_share_pct=pct(stop_minutes / table_count, elapsed_minutes)
+        else "inspection_flowing"
+    ), {
+        "metres": v.quantize(fabric_metres, "0.001"),
+        "tables": table_count,
+        "running_minutes": v.quantize(running_minutes),
+        "elapsed_minutes": v.quantize(elapsed_minutes),
+        "elapsed_hours": v.quantize(elapsed_hours, "0.0001"),
+        "effective_metres_per_hour": v.quantize(fabric_metres / elapsed_hours),
+        "stop_share_pct": pct(stop_minutes / table_count, elapsed_minutes)
         if elapsed_minutes
         else None,
-    )
+    }
 
 
 OPERATIONS_MODEL_CALCS: tuple[Calc, ...] = C.calcs
