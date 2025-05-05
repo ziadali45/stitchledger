@@ -6,17 +6,19 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, pct
+from stitchledger.engine import (
+    KJ_PER_KWH,
+    WATER_KJ_PER_LITRE_DEGREE,
+    Calc,
+    CalcResult,
+    Values,
+    ceil,
+    grouped,
+    pct,
+)
 from stitchledger.errors import out_of_range
 
 C = grouped("planning")
-
-# Sensible heat of water, kJ per kg per degree C.
-
-WATER_KJ_PER_KG_C = Decimal("4.186")
-
-
-KJ_PER_KWH = Decimal(3600)
 
 
 @C("leak_litres_per_second hours_per_day days_per_year:i cost_cents_per_m3")
@@ -86,7 +88,7 @@ def boiler_blowdown_loss(values: Values) -> CalcResult:
     if blowdown <= 0 or blowdown >= 1 or makeup < 0 or makeup >= 100:
         raise out_of_range("blowdown_bp inside 1..9999, makeup_temp_c inside 0..99")
     blowdown_kg = steam * blowdown * hours
-    kwh = blowdown_kg * WATER_KJ_PER_KG_C * (100 - makeup) / KJ_PER_KWH
+    kwh = blowdown_kg * WATER_KJ_PER_LITRE_DEGREE * (100 - makeup) / KJ_PER_KWH
     return "blowdown_high" if blowdown > Decimal("0.08") else "blowdown_controlled", {
         "blowdown_kg": v.quantize(blowdown_kg, "0.1"),
         "heat_loss_kwh": v.quantize(kwh, "0.1"),
@@ -118,7 +120,7 @@ def condensate_return_saving(values: Values) -> CalcResult:
     if condensate <= feedwater:
         raise out_of_range("condensate_temp_c must exceed feedwater_temp_c")
     returned_kg = steam * returned_share * hours
-    kwh = returned_kg * WATER_KJ_PER_KG_C * (condensate - feedwater) / KJ_PER_KWH
+    kwh = returned_kg * WATER_KJ_PER_LITRE_DEGREE * (condensate - feedwater) / KJ_PER_KWH
     return "return_strong" if returned_share >= Decimal("0.7") else "return_weak", {
         "returned_kg": v.quantize(returned_kg, "0.1"),
         "makeup_kg": v.quantize(steam * hours - returned_kg, "0.1"),

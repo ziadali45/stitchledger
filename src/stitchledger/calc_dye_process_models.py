@@ -6,21 +6,19 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped, pct
+from stitchledger.engine import (
+    STEAM_MJ_PER_KG,
+    WATER_KJ_PER_LITRE_DEGREE,
+    Calc,
+    CalcResult,
+    Values,
+    bath_litres,
+    grouped,
+    pct,
+)
 from stitchledger.errors import out_of_range
 
 C = grouped("production")
-
-# Specific heat of water and latent heat of steam, stated once:
-# heating one litre by one degree takes 4.186 kJ; condensing one
-# kilogram of steam releases about 2.257 MJ at atmospheric pressure.
-WATER_KJ_PER_LITRE_DEGREE = Decimal("4.186")
-STEAM_MJ_PER_KG = Decimal("2.257")
-
-
-def _bath_litres(fabric_kg: Decimal, liquor_ratio: Decimal) -> Decimal:
-    """Bath volume for a fabric weight at a stated liquor ratio."""
-    return fabric_kg * liquor_ratio
 
 
 @C("fabric_kg liquor_ratio rinses:i hot_wash_ratio=6")
@@ -155,7 +153,7 @@ def dye_machine_load_plan(values: Values) -> CalcResult:
     verdict = "overloaded" if load_pct > 100 else "optimal" if load_pct >= 70 else "underloaded"
     return verdict, {
         "load_pct": load_pct,
-        "bath_litres": v.quantize(_bath_litres(fabric, ratio), "0.1"),
+        "bath_litres": v.quantize(bath_litres(fabric, ratio), "0.1"),
         "headroom_kg": v.quantize(capacity - fabric, "0.1"),
         "batches_for_1000kg": v.quantize(Decimal(1000) / fabric),
     }
