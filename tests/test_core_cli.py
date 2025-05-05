@@ -9,7 +9,7 @@ import stat
 from pathlib import Path
 
 import pytest
-from tests.conftest import Cli
+from tests.conftest import PIPELINE_KINDS, Cli
 
 from stitchledger import commands_data
 from stitchledger.command_types import Context
@@ -114,33 +114,15 @@ def test_backup_restore_refuses_garbage(factory: Cli, tmp_path: Path) -> None:
 
 def test_pipeline_run_and_health(factory: Cli) -> None:
     health = factory.refused("pipeline health", actor="amina")
-    assert set(health["never_run"]) == {
-        "due_work",
-        "certificate_watch",
-        "fabric_position",
-        "capa_watch",
-        "lc_watch",
-        "fabric_test_watch",
-        "finishing_watch",
-        "dq_matrix",
-        "dq_cartons",
-        "dq_production",
-    }
+    assert set(health["never_run"]) == set(PIPELINE_KINDS)
     run = factory.ok("pipeline run", kind="due_work", as_of="2026-02-01")
     assert run["status"] == "completed"
     assert run["summary"]["overdue_tna_tasks"] == 0
     fabric = factory.ok("pipeline run", kind="fabric_position", as_of="2026-02-01")
     assert fabric["summary"]["rolls_awaiting_inspection"] == 1
-    for kind in (
-        "certificate_watch",
-        "capa_watch",
-        "lc_watch",
-        "fabric_test_watch",
-        "finishing_watch",
-        "dq_matrix",
-        "dq_cartons",
-        "dq_production",
-    ):
+    for kind in PIPELINE_KINDS:
+        if kind in ("due_work", "fabric_position"):
+            continue
         factory.ok("pipeline run", kind=kind, as_of="2026-02-01")
     health = factory.ok("pipeline health", actor="amina")
     assert health["never_run"] == []
