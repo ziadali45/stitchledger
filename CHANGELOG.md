@@ -34,9 +34,9 @@ v13 with frozen, hash-pinned DDL, and decimal aggregates remain exact
 with no `CAST AS REAL` in source SQL.
 
 Known limitations: the duplication gate remains red against its
-ratcheting ceilings, which were not raised: duplicate-extra 6,651
-against a ceiling of 800 and 69 repeated six-line blocks against 3,
-while filtered duplication (14.26% against 18.0) and near-duplicate
+ratcheting ceilings, which were not raised: duplicate-extra 6,618
+against a ceiling of 800 and 52 repeated six-line blocks against 3,
+while filtered duplication (14.20% against 18.0) and near-duplicate
 pairs (0) stay inside theirs. Envelope conversion removed idiom, but
 depth families added idiom faster; extra rose from 6,345 at 0.6.0
 despite conversion, and every checkpoint target for extra and blocks
