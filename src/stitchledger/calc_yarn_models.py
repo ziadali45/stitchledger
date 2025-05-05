@@ -6,33 +6,17 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped
+from stitchledger.engine import PER_METRE, PI, Calc, CalcResult, Values, grouped, tex_from_ne
 from stitchledger.errors import out_of_range
 
 C = grouped("production")
-
-# Cotton-count conversion and inch/metre density factors, stated once.
-
-
-def _tex(ne: Decimal) -> Decimal:
-    """Direct count (grams per kilometre) for an English cotton count."""
-    return TEX_PER_NE / ne
-
-
-TEX_PER_NE = Decimal("590.54")
-
-
-PER_METRE = Decimal("39.3701")
-
-
-PI = Decimal("3.141592653589793")
 
 
 @C("ne")
 def yarn_count_convert(values: Values) -> CalcResult:
     """Convert English cotton count to tex, denier, dtex and Nm."""
     ne = values.positive("ne")
-    tex = _tex(ne)
+    tex = tex_from_ne(ne)
     return "fine" if ne >= 40 else "medium" if ne >= 20 else "coarse", {
         "ne": v.quantize(ne),
         "tex": v.quantize(tex),
@@ -81,7 +65,7 @@ def yarn_diameter(values: Values) -> dict[str, object]:
     packing = values.bp_frac("packing_bp")
     if packing <= 0 or packing > 1:
         raise out_of_range("packing_bp must be within 1..10000", field="packing_bp")
-    tex = _tex(ne)
+    tex = tex_from_ne(ne)
     area_mm2 = tex / (1000 * density * packing)
     diameter = 2 * (area_mm2 / PI).sqrt()
     return {
@@ -103,7 +87,7 @@ def yarn_breaking_force(values: Values) -> CalcResult:
     """
     ne = values.positive("ne")
     tenacity = values.positive("tenacity_cn_per_tex")
-    tex = _tex(ne)
+    tex = tex_from_ne(ne)
     force_cn = tenacity * tex
     return "weak" if tenacity < 12 else "standard" if tenacity <= 18 else "strong", {
         "tex": v.quantize(tex),

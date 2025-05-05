@@ -7,26 +7,10 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, pct
+from stitchledger.engine import PER_METRE, Calc, CalcResult, Values, ceil, grouped, pct, tex_from_ne
 from stitchledger.errors import out_of_range
 
 C = grouped("production")
-
-# Cotton-count conversion and inch/metre density factors, stated once.
-
-
-def _tex(ne: Decimal) -> Decimal:
-    """Direct count (grams per kilometre) for an English cotton count."""
-    return TEX_PER_NE / ne
-
-
-TEX_PER_NE = Decimal("590.54")
-
-
-PER_METRE = Decimal("39.3701")
-
-
-PI = Decimal("3.141592653589793")
 
 
 @C("epi ppi warp_ne weft_ne crimp_bp:bp=500")
@@ -119,7 +103,7 @@ def weft_consumption(values: Values) -> dict[str, object]:
     weft_ne = values.positive("weft_ne")
     picks = ppi * PER_METRE * length
     weft_km = picks * (width_cm / 100) / 1000
-    weft_kg = weft_km * _tex(weft_ne) / 1000
+    weft_kg = weft_km * tex_from_ne(weft_ne) / 1000
     return {
         "picks_total": ceil(picks),
         "weft_km": v.quantize(weft_km, "0.001"),
