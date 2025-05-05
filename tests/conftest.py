@@ -15,6 +15,19 @@ from stitchledger.engine import run_calc
 from stitchledger.errors import StitchError
 from stitchledger.specs import entity
 
+PIPELINE_KINDS = (
+    "due_work",
+    "certificate_watch",
+    "fabric_position",
+    "capa_watch",
+    "lc_watch",
+    "fabric_test_watch",
+    "finishing_watch",
+    "dq_matrix",
+    "dq_cartons",
+    "dq_production",
+)
+
 
 def refused_call(fn: Callable[..., object], *args: object, **kwargs: object) -> StitchError:
     """Call fn expecting a typed refusal; return the error for assertions."""

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from tests.conftest import Cli, refused_call
+from tests.conftest import PIPELINE_KINDS, Cli, refused_call
 
 from stitchledger import dates as dt
 from stitchledger import validate as v
@@ -95,36 +95,14 @@ def test_audit_filters_and_limit(factory: Cli) -> None:
 
 
 def test_pipeline_kinds_and_unknown(factory: Cli) -> None:
-    for kind in (
-        "due_work",
-        "certificate_watch",
-        "fabric_position",
-        "capa_watch",
-        "lc_watch",
-        "fabric_test_watch",
-        "finishing_watch",
-        "dq_matrix",
-        "dq_cartons",
-        "dq_production",
-    ):
+    for kind in PIPELINE_KINDS:
         run = factory.ok("pipeline run", kind=kind, as_of="2026-02-01")
         assert run["kind"] == kind
         assert run["status"] == "completed"
         assert run["summary"]["as_of"] == "2026-02-01"
     health = factory.ok("pipeline health")
     assert health["never_run"] == []
-    assert {row["kind"] for row in health["kinds"]} == {
-        "due_work",
-        "certificate_watch",
-        "fabric_position",
-        "capa_watch",
-        "lc_watch",
-        "fabric_test_watch",
-        "finishing_watch",
-        "dq_matrix",
-        "dq_cartons",
-        "dq_production",
-    }
+    assert {row["kind"] for row in health["kinds"]} == set(PIPELINE_KINDS)
     pipeline_kinds_code, _, _ = factory.text("pipeline run", kind="bogus", actor=None)
     assert pipeline_kinds_code == 2
 
