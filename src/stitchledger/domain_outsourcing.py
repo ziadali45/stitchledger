@@ -84,7 +84,9 @@ def vendor_scorecard_board(session: Session, *, as_of: date) -> BoardResult:
                 "reject_rate_pct": v.percent_text(rejected, accounted),
                 "overdue_orders": overdue,
                 "max_days_late": (
-                    int(float(str(row["max_days_late"]))) if row["max_days_late"] is not None else 0
+                    int(Decimal(str(row["max_days_late"])))
+                    if row["max_days_late"] is not None
+                    else 0
                 ),
                 "due_completion_pct": (
                     v.percent_text(due_accounted, due_sent) if due_sent else "100.00"

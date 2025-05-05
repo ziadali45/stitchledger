@@ -178,7 +178,8 @@ def _exact_plan(
                 chosen.pop()
 
     search(0, 0)
-    assert best is not None  # the empty plan is always evaluated
+    if best is None:  # the empty plan is always evaluated
+        raise RuntimeError("cutting-stock search evaluated no plan")
     return best
 
 
