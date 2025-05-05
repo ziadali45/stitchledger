@@ -16,25 +16,17 @@ from datetime import date
 
 from stitchledger import validate as v
 from stitchledger.errors import out_of_range, unusable
+from stitchledger.insights_ageing import AGEING_REPORTS
 from stitchledger.insights_finance import FINANCE_REPORTS
 from stitchledger.insights_operations import OPERATIONS_REPORTS
 from stitchledger.insights_orders import ORDERS_REPORTS
 from stitchledger.insights_risk import RISK_REPORTS
 from stitchledger.insights_round6 import ROUND6_REPORTS
 from stitchledger.insights_round6_more import ROUND6_MORE_REPORTS
-from stitchledger.insights_round7 import ROUND7_REPORTS
-from stitchledger.insights_round7_eighth import ROUND7_EIGHTH_REPORTS
-from stitchledger.insights_round7_eleventh import ROUND7_ELEVENTH_REPORTS
-from stitchledger.insights_round7_fifth import ROUND7_FIFTH_REPORTS
-from stitchledger.insights_round7_fourth import ROUND7_FOURTH_REPORTS
-from stitchledger.insights_round7_more import ROUND7_MORE_REPORTS
-from stitchledger.insights_round7_ninth import ROUND7_NINTH_REPORTS
-from stitchledger.insights_round7_seventh import ROUND7_SEVENTH_REPORTS
-from stitchledger.insights_round7_sixth import ROUND7_SIXTH_REPORTS
-from stitchledger.insights_round7_tenth import ROUND7_TENTH_REPORTS
-from stitchledger.insights_round7_third import ROUND7_THIRD_REPORTS
-from stitchledger.insights_round7_twelfth import ROUND7_TWELFTH_REPORTS
 from stitchledger.insights_stock import STOCK_REPORTS
+from stitchledger.insights_structure import STRUCTURE_REPORTS
+from stitchledger.insights_timing import TIMING_REPORTS
+from stitchledger.insights_velocity import VELOCITY_REPORTS
 from stitchledger.report_types import Report
 from stitchledger.specs import ENTITIES
 from stitchledger.store import Session
@@ -49,18 +41,10 @@ REPORTS: tuple[Report, ...] = (
     + OPERATIONS_REPORTS
     + ROUND6_REPORTS
     + ROUND6_MORE_REPORTS
-    + ROUND7_REPORTS
-    + ROUND7_MORE_REPORTS
-    + ROUND7_THIRD_REPORTS
-    + ROUND7_FOURTH_REPORTS
-    + ROUND7_FIFTH_REPORTS
-    + ROUND7_SIXTH_REPORTS
-    + ROUND7_SEVENTH_REPORTS
-    + ROUND7_EIGHTH_REPORTS
-    + ROUND7_NINTH_REPORTS
-    + ROUND7_TENTH_REPORTS
-    + ROUND7_ELEVENTH_REPORTS
-    + ROUND7_TWELFTH_REPORTS
+    + TIMING_REPORTS
+    + AGEING_REPORTS
+    + VELOCITY_REPORTS
+    + STRUCTURE_REPORTS
 )
 
 BY_NAME: dict[str, Report] = {report.name: report for report in REPORTS}
