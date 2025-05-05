@@ -12,15 +12,14 @@ import math
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, Values, grouped, paired_lengths, pct
+from stitchledger.engine import Calc, CalcResult, Values, grouped, paired_lengths, pct
 from stitchledger.errors import out_of_range
-from stitchledger.render import verdict_payload
 
 C = grouped("quality")
 
 
 @C("issued:i intact_returned:i broken_complete:i broken_missing_fragment:i")
-def needle_control_reconciliation(values: Values) -> dict[str, object]:
+def needle_control_reconciliation(values: Values) -> CalcResult:
     """Reconcile issued sewing needles against every return state.
 
     A broken needle is only controlled when all fragments are
@@ -38,18 +37,20 @@ def needle_control_reconciliation(values: Values) -> dict[str, object]:
     if accounted > issued:
         raise out_of_range("returned needles cannot exceed issued needles")
     unaccounted = issued - accounted
-    return verdict_payload(
+    return (
         "needle_control_failed" if unaccounted or missing_fragment else "needle_control_passed",
-        issued=issued,
-        accounted=accounted,
-        unaccounted=unaccounted,
-        missing_fragments=missing_fragment,
-        reconciled_pct=pct(Decimal(accounted), Decimal(issued)),
+        {
+            "issued": issued,
+            "accounted": accounted,
+            "unaccounted": unaccounted,
+            "missing_fragments": missing_fragment,
+            "reconciled_pct": pct(Decimal(accounted), Decimal(issued)),
+        },
     )
 
 
 @C("ferrous_mm ferrous_limit_mm nonferrous_mm nonferrous_limit_mm stainless_mm stainless_limit_mm")
-def metal_detector_sensitivity(values: Values) -> dict[str, object]:
+def metal_detector_sensitivity(values: Values) -> CalcResult:
     """Test-piece sensitivity against ferrous, non-ferrous and stainless limits.
 
     Stainless steel is hardest to detect, so its limit is loosest;
@@ -68,20 +69,19 @@ def metal_detector_sensitivity(values: Values) -> dict[str, object]:
         metal_detector_limit = values.positive(limit_name)
         margins[channel] = metal_detector_limit - detected
     weakest = min(margins, key=lambda channel: margins[channel])
-    return verdict_payload(
-        "detector_passed" if margins[weakest] >= 0 else "detector_failed",
-        ferrous_margin_mm=v.quantize(margins["ferrous"], "0.01"),
-        nonferrous_margin_mm=v.quantize(margins["nonferrous"], "0.01"),
-        stainless_margin_mm=v.quantize(margins["stainless"], "0.01"),
-        weakest_channel=weakest,
-    )
+    return "detector_passed" if margins[weakest] >= 0 else "detector_failed", {
+        "ferrous_margin_mm": v.quantize(margins["ferrous"], "0.01"),
+        "nonferrous_margin_mm": v.quantize(margins["nonferrous"], "0.01"),
+        "stainless_margin_mm": v.quantize(margins["stainless"], "0.01"),
+        "weakest_channel": weakest,
+    }
 
 
 @C(
     "flow_m3_per_day cod_mg_per_litre bod_mg_per_litre tss_mg_per_litre "
     "cod_limit_mg_per_litre bod_limit_mg_per_litre tss_limit_mg_per_litre"
 )
-def wastewater_discharge_load(values: Values) -> dict[str, object]:
+def wastewater_discharge_load(values: Values) -> CalcResult:
     """Effluent pollutant loads and consent-limit exceedances.
 
     Concentration limits govern compliance while kilogram loads size
@@ -103,19 +103,18 @@ def wastewater_discharge_load(values: Values) -> dict[str, object]:
         loads[pollutant] = flow * concentration / 1000
         if concentration > wastewater_discharge_limit:
             exceedances.append(pollutant)
-    return verdict_payload(
-        "discharge_breach" if exceedances else "discharge_compliant",
-        flow_m3_per_day=v.quantize(flow),
-        cod_kg_per_day=v.quantize(loads["cod"], "0.0001"),
-        bod_kg_per_day=v.quantize(loads["bod"], "0.0001"),
-        tss_kg_per_day=v.quantize(loads["tss"], "0.0001"),
-        total_load_kg_per_day=v.quantize(sum(loads.values(), Decimal(0)), "0.0001"),
-        exceedances=",".join(exceedances),
-    )
+    return "discharge_breach" if exceedances else "discharge_compliant", {
+        "flow_m3_per_day": v.quantize(flow),
+        "cod_kg_per_day": v.quantize(loads["cod"], "0.0001"),
+        "bod_kg_per_day": v.quantize(loads["bod"], "0.0001"),
+        "tss_kg_per_day": v.quantize(loads["tss"], "0.0001"),
+        "total_load_kg_per_day": v.quantize(sum(loads.values(), Decimal(0)), "0.0001"),
+        "exceedances": ",".join(exceedances),
+    }
 
 
 @C("levels_dba:t hours:t")
-def noise_exposure_dose(values: Values) -> dict[str, object]:
+def noise_exposure_dose(values: Values) -> CalcResult:
     """Shift noise dose and time-weighted average from level segments.
 
     Dose uses the five-decibel exchange rate: allowable hours halve
@@ -135,18 +134,17 @@ def noise_exposure_dose(values: Values) -> dict[str, object]:
         allowable_hours = 8 / (2 ** ((level - 90) / 5))
         dose_pct += segment_hours[slot] / Decimal(str(allowable_hours)) * 100
     twa_dba = 90 + 16.61 * math.log10(float(dose_pct) / 100) if dose_pct > 0 else Decimal(0)
-    return verdict_payload(
-        "noise_over_limit" if dose_pct > 100 else "noise_within_limit",
-        segments=segments,
-        total_hours=v.quantize(total_hours),
-        dose_pct=v.quantize(dose_pct),
-        twa_dba=v.quantize(Decimal(str(twa_dba))),
-        loudest_dba=v.quantize(max(levels)),
-    )
+    return "noise_over_limit" if dose_pct > 100 else "noise_within_limit", {
+        "segments": segments,
+        "total_hours": v.quantize(total_hours),
+        "dose_pct": v.quantize(dose_pct),
+        "twa_dba": v.quantize(Decimal(str(twa_dba))),
+        "loudest_dba": v.quantize(max(levels)),
+    }
 
 
 @C("natural_wet_bulb_c globe_c dry_bulb_c metabolic_watts solar:i=0")
-def heat_stress_wbgt(values: Values) -> dict[str, object]:
+def heat_stress_wbgt(values: Values) -> CalcResult:
     """Wet-bulb globe temperature against a workload heat limit.
 
     Indoor WBGT weights natural wet bulb at seventy percent; solar
@@ -177,20 +175,19 @@ def heat_stress_wbgt(values: Values) -> dict[str, object]:
     else:
         heat_stress_limit = Decimal(25)
         workload = "very_heavy"
-    return verdict_payload(
-        "heat_stress_risk" if wbgt > heat_stress_limit else "heat_within_limit",
-        wbgt_c=v.quantize(wbgt),
-        workload=workload,
-        limit_c=v.quantize(heat_stress_limit),
-        margin_c=v.quantize(heat_stress_limit - wbgt),
-    )
+    return "heat_stress_risk" if wbgt > heat_stress_limit else "heat_within_limit", {
+        "wbgt_c": v.quantize(wbgt),
+        "workload": workload,
+        "limit_c": v.quantize(heat_stress_limit),
+        "margin_c": v.quantize(heat_stress_limit - wbgt),
+    }
 
 
 @C(
     "load_kg horizontal_cm vertical_cm travel_cm asymmetry_deg "
     "frequency_multiplier coupling_multiplier"
 )
-def ergonomic_lift_index(values: Values) -> dict[str, object]:
+def ergonomic_lift_index(values: Values) -> CalcResult:
     """NIOSH lifting index from geometry and declared multipliers.
 
     Recommended weight limit starts at twenty-three kilograms and
@@ -224,19 +221,18 @@ def ergonomic_lift_index(values: Values) -> dict[str, object]:
     if recommended <= 0:
         raise out_of_range("lift geometry drives recommended limit to zero")
     lift_index = ergonomic_lift_load / recommended
-    return verdict_payload(
-        "lift_unsafe" if lift_index > 1 else "lift_acceptable",
-        horizontal_factor=v.quantize(horizontal_factor, "0.0001"),
-        vertical_factor=v.quantize(vertical_factor, "0.0001"),
-        distance_factor=v.quantize(distance_factor, "0.0001"),
-        asymmetry_factor=v.quantize(asymmetry_factor, "0.0001"),
-        recommended_limit_kg=v.quantize(recommended, "0.0001"),
-        lift_index=v.quantize(lift_index, "0.0001"),
-    )
+    return "lift_unsafe" if lift_index > 1 else "lift_acceptable", {
+        "horizontal_factor": v.quantize(horizontal_factor, "0.0001"),
+        "vertical_factor": v.quantize(vertical_factor, "0.0001"),
+        "distance_factor": v.quantize(distance_factor, "0.0001"),
+        "asymmetry_factor": v.quantize(asymmetry_factor, "0.0001"),
+        "recommended_limit_kg": v.quantize(recommended, "0.0001"),
+        "lift_index": v.quantize(lift_index, "0.0001"),
+    }
 
 
 @C("occupants:i exit_widths_m:t travel_distance_m max_travel_m=45 width_mm_per_person=5")
-def fire_exit_capacity(values: Values) -> dict[str, object]:
+def fire_exit_capacity(values: Values) -> CalcResult:
     """Exit width capacity and travel distance for an occupied floor.
 
     Required clear width scales with occupant count at a stated
@@ -255,22 +251,23 @@ def fire_exit_capacity(values: Values) -> dict[str, object]:
     widest_share = max(exit_widths) / provided_width
     capacity_ok = provided_width >= required_width
     travel_ok = travel <= max_travel
-    return verdict_payload(
+    return (
         "egress_adequate"
         if capacity_ok and travel_ok and widest_share <= Decimal("0.7")
-        else "egress_inadequate",
-        occupants=occupants,
-        exits=len(exit_widths),
-        required_width_m=v.quantize(required_width, "0.0001"),
-        provided_width_m=v.quantize(provided_width, "0.0001"),
-        width_margin_m=v.quantize(provided_width - required_width, "0.0001"),
-        widest_exit_share_pct=pct(max(exit_widths), provided_width),
-        travel_distance_m=v.quantize(travel),
-    )
+        else "egress_inadequate"
+    ), {
+        "occupants": occupants,
+        "exits": len(exit_widths),
+        "required_width_m": v.quantize(required_width, "0.0001"),
+        "provided_width_m": v.quantize(provided_width, "0.0001"),
+        "width_margin_m": v.quantize(provided_width - required_width, "0.0001"),
+        "widest_exit_share_pct": pct(max(exit_widths), provided_width),
+        "travel_distance_m": v.quantize(travel),
+    }
 
 
 @C("quantities_kg:t hazard_weights:t largest_container_litres bund_capacity_litres")
-def chemical_storage_risk(values: Values) -> dict[str, object]:
+def chemical_storage_risk(values: Values) -> CalcResult:
     """Hazard-weighted chemical inventory against bund containment.
 
     Inventory risk weights each chemical quantity by its declared
@@ -288,15 +285,14 @@ def chemical_storage_risk(values: Values) -> dict[str, object]:
     risk_score = sum((quantities[slot] * weights[slot] for slot in range(chemicals)), Decimal(0))
     required_bund = largest_container * Decimal("1.1")
     bund_ok = bund_capacity >= required_bund
-    return verdict_payload(
-        "storage_contained" if bund_ok else "bund_undersized",
-        chemicals=chemicals,
-        total_quantity_kg=v.quantize(sum(quantities, Decimal(0))),
-        hazard_weighted_score=v.quantize(risk_score),
-        largest_container_litres=v.quantize(largest_container),
-        required_bund_litres=v.quantize(required_bund),
-        bund_margin_litres=v.quantize(bund_capacity - required_bund),
-    )
+    return "storage_contained" if bund_ok else "bund_undersized", {
+        "chemicals": chemicals,
+        "total_quantity_kg": v.quantize(sum(quantities, Decimal(0))),
+        "hazard_weighted_score": v.quantize(risk_score),
+        "largest_container_litres": v.quantize(largest_container),
+        "required_bund_litres": v.quantize(required_bund),
+        "bund_margin_litres": v.quantize(bund_capacity - required_bund),
+    }
 
 
 COMPLIANCE_MODEL_CALCS: tuple[Calc, ...] = C.calcs

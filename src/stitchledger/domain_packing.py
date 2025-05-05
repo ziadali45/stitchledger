@@ -21,7 +21,7 @@ from stitchledger.calc_packing import pack_sizes, ratio_contents
 from stitchledger.domain_grading import parse_ratio_spec
 from stitchledger.errors import refused
 from stitchledger.records import get_record
-from stitchledger.render import Payload, verdict_payload
+from stitchledger.render import BoardResult, Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int
 
@@ -38,7 +38,7 @@ def _derived_ratio(sizes: dict[str, int]) -> dict[str, int]:
 
 def mixed_carton_plan(
     session: Session, po_id: int, *, pieces_per_carton: int = 24, ratio_spec: str = ""
-) -> Payload:
+) -> BoardResult:
     """Fewest ratio-plus-solid cartons per colour for one order."""
     per_carton = v.positive_int(pieces_per_carton, "pieces_per_carton")
     mixed_carton_order = get_record(session, entity("purchase-order"), po_id)
@@ -92,20 +92,19 @@ def mixed_carton_plan(
         if total_cartons
         else Decimal(0)
     )
-    return verdict_payload(
-        "saving" if total_cartons < solid_only else "solid_only_optimal",
-        po=mixed_carton_order["code"],
-        pieces_per_carton=per_carton,
-        ratio_source="stated" if stated_ratio is not None else "derived_from_matrix",
-        colours=len(mixed_carton_rows),
-        pieces=total_pieces,
-        total_cartons=total_cartons,
-        solid_only_cartons=solid_only,
-        cartons_saved=solid_only - total_cartons,
-        part_cartons=part_cartons,
-        fill_pct=str(v.quantize(fill)),
-        rows=mixed_carton_rows,
-    )
+    return ("saving" if total_cartons < solid_only else "solid_only_optimal"), {
+        "po": mixed_carton_order["code"],
+        "pieces_per_carton": per_carton,
+        "ratio_source": "stated" if stated_ratio is not None else "derived_from_matrix",
+        "colours": len(mixed_carton_rows),
+        "pieces": total_pieces,
+        "total_cartons": total_cartons,
+        "solid_only_cartons": solid_only,
+        "cartons_saved": solid_only - total_cartons,
+        "part_cartons": part_cartons,
+        "fill_pct": str(v.quantize(fill)),
+        "rows": mixed_carton_rows,
+    }
 
 
 def carton_weight_plan(
@@ -116,7 +115,7 @@ def carton_weight_plan(
     carton_tare_kg: str = "0.5",
     max_carton_kg: str = "25",
     variance_tolerance_pct: str = "5",
-) -> Payload:
+) -> BoardResult:
     """Declared carton weights audited against garment-weight estimates."""
     garment = v.decimal_range(garment_weight_kg, "garment_weight_kg", "0.001", "10")
     tare = v.decimal_range(carton_tare_kg, "carton_tare_kg", "0", "10", allow_zero=True)
@@ -182,18 +181,17 @@ def carton_weight_plan(
         carton_weight_verdict = "variance_present"
     else:
         carton_weight_verdict = "weights_ok"
-    return verdict_payload(
-        carton_weight_verdict,
-        po=carton_weight_order["code"],
-        cartons=len(carton_weight_cartons),
-        pieces=total_pieces,
-        max_carton_kg=str(v.quantize(carton_weight_limit, "0.001")),
-        total_declared_kg=str(v.quantize(total_declared, "0.001")),
-        overweight_cartons=overweight,
-        variance_cartons=variance_flags,
-        undeclared_cartons=undeclared,
-        rows=carton_weight_rows,
-    )
+    return carton_weight_verdict, {
+        "po": carton_weight_order["code"],
+        "cartons": len(carton_weight_cartons),
+        "pieces": total_pieces,
+        "max_carton_kg": str(v.quantize(carton_weight_limit, "0.001")),
+        "total_declared_kg": str(v.quantize(total_declared, "0.001")),
+        "overweight_cartons": overweight,
+        "variance_cartons": variance_flags,
+        "undeclared_cartons": undeclared,
+        "rows": carton_weight_rows,
+    }
 
 
 def container_load_plan(
@@ -203,7 +201,7 @@ def container_load_plan(
     carton_cbm: str,
     container_cbm: str = "67",
     max_payload_kg: str = "28000",
-) -> Payload:
+) -> BoardResult:
     """Containers for an order's packed cartons, volume or payload bound."""
     carton_volume = v.decimal_range(carton_cbm, "carton_cbm", "0.001", "10")
     container_volume = v.decimal_range(container_cbm, "container_cbm", "1", "200")
@@ -234,19 +232,18 @@ def container_load_plan(
         )
     containers = math.ceil(container_load_cartons / per_container)
     last = container_load_cartons - (containers - 1) * per_container
-    return verdict_payload(
-        "unweighed_present" if unweighed else "planned",
-        po=container_load_order["code"],
-        cartons=container_load_cartons,
-        pieces=row_int(container_load_row, "pieces") if container_load_row else 0,
-        gross_kg=str(v.quantize(gross_kg, "0.001")),
-        unweighed_cartons=unweighed,
-        cartons_per_container_by_volume=by_volume,
-        cartons_per_container_by_weight=by_weight,
-        cartons_per_container=per_container,
-        limiting_factor="volume" if by_volume <= by_weight else "weight",
-        containers=containers,
-        last_container_cartons=last,
-        last_container_fill_pct=str(v.quantize(Decimal(last * 100) / per_container)),
-        total_cbm=str(v.quantize(Decimal(container_load_cartons) * carton_volume, "0.001")),
-    )
+    return ("unweighed_present" if unweighed else "planned"), {
+        "po": container_load_order["code"],
+        "cartons": container_load_cartons,
+        "pieces": row_int(container_load_row, "pieces") if container_load_row else 0,
+        "gross_kg": str(v.quantize(gross_kg, "0.001")),
+        "unweighed_cartons": unweighed,
+        "cartons_per_container_by_volume": by_volume,
+        "cartons_per_container_by_weight": by_weight,
+        "cartons_per_container": per_container,
+        "limiting_factor": "volume" if by_volume <= by_weight else "weight",
+        "containers": containers,
+        "last_container_cartons": last,
+        "last_container_fill_pct": str(v.quantize(Decimal(last * 100) / per_container)),
+        "total_cbm": str(v.quantize(Decimal(container_load_cartons) * carton_volume, "0.001")),
+    }

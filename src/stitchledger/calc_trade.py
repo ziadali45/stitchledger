@@ -5,9 +5,8 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, Values, ceil, grouped, pct
+from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, pct
 from stitchledger.errors import out_of_range
-from stitchledger.render import verdict_payload
 
 C = grouped("finance")
 
@@ -137,7 +136,7 @@ def lc_discount(values: Values) -> dict[str, object]:
     "pieces:i air_cents_per_garment:i sea_cents_per_garment:i delay_days:i "
     "penalty_bp_per_week:bp order_value_cents:m"
 )
-def freight_break_even(values: Values) -> dict[str, object]:
+def freight_break_even(values: Values) -> CalcResult:
     """Air freight premium against late-delivery penalty exposure."""
     freight_break_pieces = Decimal(values.positive_int("pieces"))
     air = Decimal(values.integer("air_cents_per_garment"))
@@ -149,12 +148,11 @@ def freight_break_even(values: Values) -> dict[str, object]:
         raise out_of_range("freight, delay and penalty cannot be negative")
     premium = (air - sea) * freight_break_pieces
     penalty = order_value * penalty_bp * delay_days / 7
-    return verdict_payload(
-        "air_cheaper" if premium < penalty else "sea_cheaper",
-        air_premium_cents=int(v.quantize(premium, "1")),
-        penalty_exposure_cents=int(v.quantize(penalty, "1")),
-        saving_if_air_cents=int(v.quantize(penalty - premium, "1")),
-    )
+    return "air_cheaper" if premium < penalty else "sea_cheaper", {
+        "air_premium_cents": int(v.quantize(premium, "1")),
+        "penalty_exposure_cents": int(v.quantize(penalty, "1")),
+        "saving_if_air_cents": int(v.quantize(penalty - premium, "1")),
+    }
 
 
 TRADE_CALCS: tuple[Calc, ...] = C.calcs

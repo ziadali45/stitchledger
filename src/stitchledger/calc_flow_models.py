@@ -6,9 +6,8 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, Values, ceil, grouped, pct
+from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, pct
 from stitchledger.errors import out_of_range
-from stitchledger.render import verdict_payload
 
 C = grouped("planning")
 
@@ -62,7 +61,7 @@ def order_picking_wave(values: Values) -> dict[str, object]:
 
 
 @C("length_cm width_cm height_cm actual_kg divisor_a=5000 divisor_b=6000")
-def carton_dim_weight_compare(values: Values) -> dict[str, object]:
+def carton_dim_weight_compare(values: Values) -> CalcResult:
     """Dimensional weight under two carrier divisors, chargeable each.
 
     Air carriers divide cubic centimetres by 5000 or 6000 depending
@@ -81,19 +80,18 @@ def carton_dim_weight_compare(values: Values) -> dict[str, object]:
     dim_b = volume / divisor_b
     chargeable_a = max(actual, dim_a)
     chargeable_b = max(actual, dim_b)
-    return verdict_payload(
-        "dimensional" if dim_a > actual else "actual_weight",
-        volume_cm3=v.quantize(volume, "0.1"),
-        dim_weight_a_kg=v.quantize(dim_a, "0.001"),
-        dim_weight_b_kg=v.quantize(dim_b, "0.001"),
-        chargeable_a_kg=v.quantize(chargeable_a, "0.001"),
-        chargeable_b_kg=v.quantize(chargeable_b, "0.001"),
-        saving_kg_per_carton=v.quantize(chargeable_a - chargeable_b, "0.001"),
-    )
+    return "dimensional" if dim_a > actual else "actual_weight", {
+        "volume_cm3": v.quantize(volume, "0.1"),
+        "dim_weight_a_kg": v.quantize(dim_a, "0.001"),
+        "dim_weight_b_kg": v.quantize(dim_b, "0.001"),
+        "chargeable_a_kg": v.quantize(chargeable_a, "0.001"),
+        "chargeable_b_kg": v.quantize(chargeable_b, "0.001"),
+        "saving_kg_per_carton": v.quantize(chargeable_a - chargeable_b, "0.001"),
+    }
 
 
 @C("pallet_length_cm pallet_width_cm carton_length_cm carton_width_cm")
-def pallet_layer_orientation(values: Values) -> dict[str, object]:
+def pallet_layer_orientation(values: Values) -> CalcResult:
     """Cartons per pallet layer in each orientation, best first.
 
     Rotating the carton ninety degrees changes how the layer tiles;
@@ -112,18 +110,17 @@ def pallet_layer_orientation(values: Values) -> dict[str, object]:
     best = max(straight, rotated)
     pallet_area = pallet_length * pallet_width
     used_area = carton_length * carton_width * best
-    return verdict_payload(
-        "rotated" if rotated > straight else "straight",
-        straight_per_layer=straight,
-        rotated_per_layer=rotated,
-        best_per_layer=best,
-        area_utilisation_pct=pct(used_area, pallet_area),
-        overhang_free=True,
-    )
+    return "rotated" if rotated > straight else "straight", {
+        "straight_per_layer": straight,
+        "rotated_per_layer": rotated,
+        "best_per_layer": best,
+        "area_utilisation_pct": pct(used_area, pallet_area),
+        "overhang_free": True,
+    }
 
 
 @C("trailer_cbm carton_cbm cartons:i carton_kg payload_kg")
-def trailer_cube_utilisation(values: Values) -> dict[str, object]:
+def trailer_cube_utilisation(values: Values) -> CalcResult:
     """Trailer cube and payload utilisation, naming the binding limit.
 
     Light garment cartons cube out long before they weigh out; dense
@@ -141,19 +138,21 @@ def trailer_cube_utilisation(values: Values) -> dict[str, object]:
     cube_pct = pct(load_cbm, trailer_cbm)
     weight_pct = pct(load_kg, payload)
     over = cube_pct > 100 or weight_pct > 100
-    return verdict_payload(
+    return (
         "overloaded" if over else "cube_limited" if cube_pct >= weight_pct else "weight_limited",
-        load_cbm=v.quantize(load_cbm, "0.001"),
-        cube_utilisation_pct=cube_pct,
-        load_kg=v.quantize(load_kg, "0.1"),
-        weight_utilisation_pct=weight_pct,
-        cartons_by_cube=int(trailer_cbm / carton_cbm),
-        cartons_by_weight=int(payload / carton_kg),
+        {
+            "load_cbm": v.quantize(load_cbm, "0.001"),
+            "cube_utilisation_pct": cube_pct,
+            "load_kg": v.quantize(load_kg, "0.1"),
+            "weight_utilisation_pct": weight_pct,
+            "cartons_by_cube": int(trailer_cbm / carton_cbm),
+            "cartons_by_weight": int(payload / carton_kg),
+        },
     )
 
 
 @C("returns_per_day:i inspection_minutes staff:i shift_minutes=480 resellable_bp:bp=7000")
-def returns_processing_capacity(values: Values) -> dict[str, object]:
+def returns_processing_capacity(values: Values) -> CalcResult:
     """Returns inspection capacity, daily backlog and resellable units.
 
     Returns arrive whether or not the bench is staffed; capacity is
@@ -172,14 +171,13 @@ def returns_processing_capacity(values: Values) -> dict[str, object]:
     capacity = int(Decimal(staff) * shift / minutes_each)
     backlog = max(returns - capacity, 0)
     processed = min(returns, capacity)
-    return verdict_payload(
-        "backlog_growing" if backlog else "capacity_sufficient",
-        capacity_per_day=capacity,
-        backlog_per_day=backlog,
-        staff_required=ceil(Decimal(returns) * minutes_each / shift),
-        resellable_units_per_day=v.quantize(Decimal(processed) * resellable, "0.1"),
-        utilisation_pct=pct(Decimal(returns), Decimal(capacity)) if capacity else None,
-    )
+    return "backlog_growing" if backlog else "capacity_sufficient", {
+        "capacity_per_day": capacity,
+        "backlog_per_day": backlog,
+        "staff_required": ceil(Decimal(returns) * minutes_each / shift),
+        "resellable_units_per_day": v.quantize(Decimal(processed) * resellable, "0.1"),
+        "utilisation_pct": pct(Decimal(returns), Decimal(capacity)) if capacity else None,
+    }
 
 
 FLOW_MODEL_CALCS: tuple[Calc, ...] = C.calcs

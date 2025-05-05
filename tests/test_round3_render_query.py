@@ -9,6 +9,7 @@ from tests.conftest import Cli
 from stitchledger.domain_amendments import amendment_impact
 from stitchledger.domain_maintenance import machine_board
 from stitchledger.domain_scheduling import schedule_board
+from stitchledger.render import wrap_board_result
 from stitchledger.store import Session
 
 
@@ -66,3 +67,20 @@ def test_dated_payload_envelope_puts_as_of_first() -> None:
     assert list(envelope) == ["as_of", "open_orders", "verdict"]
     assert envelope["as_of"] == "2026-03-25"
     assert envelope["open_orders"] == 3
+
+
+def test_wrap_board_result_wraps_verdict_pairs() -> None:
+    wrapped = wrap_board_result(("overdue", {"rows": [], "count": 2}))
+    assert wrapped == {"rows": [], "count": 2, "verdict": "overdue"}
+    plain = {"verdict": "steady", "count": 0}
+    assert wrap_board_result(plain) is plain
+
+
+def test_wrap_board_result_wraps_dated_boards() -> None:
+    wrapped = wrap_board_result((date(2026, 3, 20), [{"code": "A"}], "overdue", {"count": 1}))
+    assert wrapped == {
+        "as_of": "2026-03-20",
+        "rows": [{"code": "A"}],
+        "count": 1,
+        "verdict": "overdue",
+    }

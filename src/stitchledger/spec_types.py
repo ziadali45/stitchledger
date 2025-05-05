@@ -194,7 +194,8 @@ class Entity:
 
     @property
     def declared_fields(self) -> tuple[Field, ...]:
-        assert isinstance(self.fields, tuple)
+        if not isinstance(self.fields, tuple):
+            raise TypeError("entity fields were not parsed")
         return self.fields
 
     @property

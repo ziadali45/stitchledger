@@ -15,7 +15,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.records import get_record
-from stitchledger.render import Payload, verdict_payload
+from stitchledger.render import BoardResult, Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
@@ -29,7 +29,7 @@ STAGE_FACTORS: dict[str, Decimal] = {
 }
 
 
-def wip_value(session: Session, po_id: int) -> Payload:
+def wip_value(session: Session, po_id: int) -> BoardResult:
     """Bundle pieces and earned value by stage for one order."""
     wip_value_order = get_record(session, entity("purchase-order"), po_id)
     unit_price = row_int(wip_value_order, "unit_price_cents")
@@ -63,23 +63,22 @@ def wip_value(session: Session, po_id: int) -> Payload:
         wip_value_entry["pieces"] += wip_value_pieces
         wip_value_entry["value_cents"] += int(wip_value_value)
     order_value = wip_value_quantity * unit_price
-    return verdict_payload(
-        "rework_present" if rework_pieces else "valued",
-        purchase_order=wip_value_order["code"],
-        quantity=wip_value_quantity,
-        unit_price_cents=unit_price,
-        order_value_cents=order_value,
-        bundled_pieces=total_pieces,
-        bundled_pct=v.percent_text(total_pieces, wip_value_quantity),
-        wip_value_cents=int(total_value),
-        wip_share_pct=v.percent_text(int(total_value), order_value),
-        rework_pieces=rework_pieces,
-        short_pieces=short_pieces,
-        by_stage=[{"stage": stage, **by_stage[stage]} for stage in STAGE_FACTORS],
-    )
+    return ("rework_present" if rework_pieces else "valued"), {
+        "purchase_order": wip_value_order["code"],
+        "quantity": wip_value_quantity,
+        "unit_price_cents": unit_price,
+        "order_value_cents": order_value,
+        "bundled_pieces": total_pieces,
+        "bundled_pct": v.percent_text(total_pieces, wip_value_quantity),
+        "wip_value_cents": int(total_value),
+        "wip_share_pct": v.percent_text(int(total_value), order_value),
+        "rework_pieces": rework_pieces,
+        "short_pieces": short_pieces,
+        "by_stage": [{"stage": stage, **by_stage[stage]} for stage in STAGE_FACTORS],
+    }
 
 
-def wip_board(session: Session, *, limit: int = 50) -> Payload:
+def wip_board(session: Session, *, limit: int = 50) -> BoardResult:
     """Open orders with bundle pieces pivoted by stage."""
     cap = v.require_range(v.parse_int(limit, "limit"), "limit", 1, 500)
     wip_board_orders = session.fetchall(
@@ -115,6 +114,4 @@ def wip_board(session: Session, *, limit: int = 50) -> Payload:
                 **{f"{stage}_pieces": stages.get(stage, 0) for stage in STAGE_FACTORS},
             }
         )
-    return verdict_payload(
-        "board" if board else "no_open_orders", open_orders=len(board), rows=board
-    )
+    return ("board" if board else "no_open_orders"), {"open_orders": len(board), "rows": board}

@@ -23,10 +23,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal
 
-from stitchledger import validate as v
 from stitchledger.errors import out_of_range
-from stitchledger.render import Payload, verdict_payload
-from stitchledger.store import Session, row_decimal
+from stitchledger.render import Payload
 
 EXACT_ROLL_LIMIT = 20
 
@@ -180,7 +178,8 @@ def _exact_plan(
                 chosen.pop()
 
     search(0, 0)
-    assert best is not None  # the empty plan is always evaluated
+    if best is None:  # the empty plan is always evaluated
+        raise RuntimeError("cutting-stock search evaluated no plan")
     return best
 
 
@@ -249,69 +248,3 @@ def plan_cutting_stock(
     if len(usable) <= EXACT_ROLL_LIMIT:
         return _exact_plan(usable, effective, lays_required)
     return _greedy_plan(usable, effective, lays_required)
-
-
-def cutting_stock_plan(
-    session: Session,
-    *,
-    fabric_code: str,
-    colour: str,
-    lay_length_m: str,
-    lays_required: int,
-    end_loss_m: str = "0",
-) -> Payload:
-    """Plan lays from free rolls of one fabric and colour.
-
-    Shade lots are named per roll in the plan rather than filtered
-    away: a plan spanning lots is visible as such, and the verdict
-    flags stranded remnants above one lay length in total, which is
-    fabric bought for this order that no further lay can use.
-    """
-    lay_length = v.decimal_range(lay_length_m, "lay_length_m", "0", "100000")
-    end_loss = v.decimal_range(end_loss_m, "end_loss_m", "0", "1000", allow_zero=True)
-    if lays_required <= 0:
-        raise out_of_range("lays_required must be positive", field="lays_required")
-    roll_rows = session.fetchall(
-        "SELECT fr.code, fr.shade_lot,"
-        " dec_sub(fr.inspected_m, COALESCE(dec_sum(CASE WHEN r.status IN ('held','issued')"
-        "   THEN r.metres ELSE '0' END), '0')) AS free_m"
-        " FROM fabric_rolls fr LEFT JOIN reservations r ON r.roll_id = fr.id"
-        " WHERE fr.fabric_code = ? AND fr.colour = ?"
-        "   AND fr.status IN ('inspected', 'reserved')"
-        " GROUP BY fr.id ORDER BY fr.code",
-        (fabric_code, colour),
-    )
-    candidates = [
-        (str(row["code"]), str(row["shade_lot"]), row_decimal(row, "free_m"))
-        for row in roll_rows
-        if row_decimal(row, "free_m") > 0
-    ]
-    plan = plan_cutting_stock(candidates, lay_length, lays_required, end_loss)
-    shade_lots = sorted({cut.shade_lot for cut in plan.cuts})
-    if plan.shortfall_lays:
-        verdict = "shortfall"
-    elif plan.stranded_m > plan.effective_lay_m:
-        verdict = "fragmented_remnants"
-    else:
-        verdict = "covered"
-    return verdict_payload(
-        verdict,
-        fabric_code=fabric_code,
-        colour=colour,
-        lay_length_m=str(lay_length),
-        end_loss_m=str(end_loss),
-        effective_lay_m=str(plan.effective_lay_m),
-        lays_required=lays_required,
-        lays_planned=plan.lays_planned,
-        shortfall_lays=plan.shortfall_lays,
-        candidate_rolls=len(candidates),
-        rolls_opened=len(plan.cuts),
-        shade_lots=shade_lots,
-        multi_lot=len(shade_lots) > 1,
-        method=plan.method,
-        used_m=str(plan.used_m),
-        stranded_m=str(plan.stranded_m),
-        reusable_m=str(plan.reusable_m),
-        free_m=str(sum((free for _code, _shade, free in candidates), Decimal(0))),
-        rolls=[cut.payload(plan.effective_lay_m) for cut in plan.cuts],
-    )

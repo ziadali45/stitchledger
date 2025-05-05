@@ -6,22 +6,10 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, Values, grouped, pct
+from stitchledger.engine import Calc, CalcResult, Values, bath_litres, grouped, pct
 from stitchledger.errors import out_of_range
-from stitchledger.render import verdict_payload
 
 C = grouped("production")
-
-# Specific heat of water and latent heat of steam, stated once:
-# heating one litre by one degree takes 4.186 kJ; condensing one
-# kilogram of steam releases about 2.257 MJ at atmospheric pressure.
-WATER_KJ_PER_LITRE_DEGREE = Decimal("4.186")
-STEAM_MJ_PER_KG = Decimal("2.257")
-
-
-def _bath_litres(fabric_kg: Decimal, liquor_ratio: Decimal) -> Decimal:
-    """Bath volume for a fabric weight at a stated liquor ratio."""
-    return fabric_kg * liquor_ratio
 
 
 @C("fabric_kg dye_pct_owf salt_g_per_litre alkali_g_per_litre liquor_ratio")
@@ -39,7 +27,7 @@ def dye_recipe_scale(values: Values) -> dict[str, object]:
     salt_g = values.decimal("salt_g_per_litre")
     alkali_g = values.decimal("alkali_g_per_litre")
     ratio = values.positive("liquor_ratio")
-    bath = _bath_litres(fabric, ratio)
+    bath = bath_litres(fabric, ratio)
     return {
         "bath_litres": v.quantize(bath, "0.1"),
         "dye_kg": v.quantize(fabric * dye_pct / 100, "0.001"),
@@ -52,7 +40,7 @@ def dye_recipe_scale(values: Values) -> dict[str, object]:
 
 
 @C("bath_litres target_g_per_litre additions:i interval_minutes=10")
-def salt_dosing_plan(values: Values) -> dict[str, object]:
+def salt_dosing_plan(values: Values) -> CalcResult:
     """Split salt into timed additions for level exhaustion.
 
     Salt drives dye onto cotton; adding it all at once strikes the
@@ -67,17 +55,16 @@ def salt_dosing_plan(values: Values) -> dict[str, object]:
     interval = values.positive("interval_minutes")
     total_kg = bath * target / 1000
     per_addition = total_kg / additions
-    return verdict_payload(
-        "gradual" if additions >= 3 else "strike_risk",
-        total_salt_kg=v.quantize(total_kg, "0.001"),
-        per_addition_kg=v.quantize(per_addition, "0.001"),
-        dosing_span_minutes=v.quantize(interval * (additions - 1), "0.1"),
-        dosing_rate_kg_per_minute=v.quantize(per_addition / interval, "0.0001"),
-    )
+    return "gradual" if additions >= 3 else "strike_risk", {
+        "total_salt_kg": v.quantize(total_kg, "0.001"),
+        "per_addition_kg": v.quantize(per_addition, "0.001"),
+        "dosing_span_minutes": v.quantize(interval * (additions - 1), "0.1"),
+        "dosing_rate_kg_per_minute": v.quantize(per_addition / interval, "0.0001"),
+    }
 
 
 @C("fabric_kg liquor_ratio soda_ash_g_per_litre fixation_minutes temp_c")
-def alkali_fixation_plan(values: Values) -> dict[str, object]:
+def alkali_fixation_plan(values: Values) -> CalcResult:
     """Soda ash quantity and fixation window for reactive dyeing.
 
     Fixation needs alkali, time and temperature together: 45 minutes
@@ -90,7 +77,7 @@ def alkali_fixation_plan(values: Values) -> dict[str, object]:
     soda_g = values.positive("soda_ash_g_per_litre")
     minutes = values.positive("fixation_minutes")
     temp = values.positive("temp_c")
-    bath = _bath_litres(fabric, ratio)
+    bath = bath_litres(fabric, ratio)
     soda_kg = bath * soda_g / 1000
     in_window = Decimal(55) <= temp <= Decimal(65)
     if in_window and minutes >= 45:
@@ -99,17 +86,16 @@ def alkali_fixation_plan(values: Values) -> dict[str, object]:
         verdict = "temperature_outside_window"
     else:
         verdict = "fixation_too_short"
-    return verdict_payload(
-        verdict,
-        bath_litres=v.quantize(bath, "0.1"),
-        soda_ash_kg=v.quantize(soda_kg, "0.001"),
-        soda_ash_g_per_kg_fabric=v.quantize(soda_kg * 1000 / fabric, "0.1"),
-        fixation_minutes=v.quantize(minutes, "0.1"),
-    )
+    return verdict, {
+        "bath_litres": v.quantize(bath, "0.1"),
+        "soda_ash_kg": v.quantize(soda_kg, "0.001"),
+        "soda_ash_g_per_kg_fabric": v.quantize(soda_kg * 1000 / fabric, "0.1"),
+        "fixation_minutes": v.quantize(minutes, "0.1"),
+    }
 
 
 @C("standard_strength_bp:bp batch_strength_bp:bp recipe_dye_kg")
-def colour_strength_adjust(values: Values) -> dict[str, object]:
+def colour_strength_adjust(values: Values) -> CalcResult:
     """Adjust dye weight for measured batch colour strength.
 
     A batch at 9500 bp strength carries 95% of standard colour, so
@@ -124,17 +110,18 @@ def colour_strength_adjust(values: Values) -> dict[str, object]:
         raise out_of_range("strength must be positive")
     adjusted = recipe * standard / batch
     change_pct = pct(adjusted - recipe, recipe)
-    return verdict_payload(
-        "matched" if abs(change_pct) <= 2 else "increase_dye" if change_pct > 0 else "reduce_dye",
-        adjusted_dye_kg=v.quantize(adjusted, "0.001"),
-        change_kg=v.quantize(adjusted - recipe, "0.001"),
-        change_pct=change_pct,
-        batch_strength_pct=pct(batch, standard),
-    )
+    return "matched" if abs(
+        change_pct
+    ) <= 2 else "increase_dye" if change_pct > 0 else "reduce_dye", {
+        "adjusted_dye_kg": v.quantize(adjusted, "0.001"),
+        "change_kg": v.quantize(adjusted - recipe, "0.001"),
+        "change_pct": change_pct,
+        "batch_strength_pct": pct(batch, standard),
+    }
 
 
 @C("delta_e tolerance=1 sensitivity_pct_per_unit dye_kg")
-def shade_correction_addition(values: Values) -> dict[str, object]:
+def shade_correction_addition(values: Values) -> CalcResult:
     """Dye addition to correct an off-shade batch toward tolerance.
 
     The lab states a sensitivity: percent extra dye per unit of
@@ -154,17 +141,16 @@ def shade_correction_addition(values: Values) -> dict[str, object]:
     else:
         verdict = "addition_needed"
     addition_pct = max(excess, Decimal(0)) * sensitivity
-    return verdict_payload(
-        verdict,
-        excess_delta_e=v.quantize(max(excess, Decimal(0)), "0.001"),
-        addition_pct=v.quantize(addition_pct),
-        addition_kg=v.quantize(dye * addition_pct / 100, "0.001"),
-        corrected_dye_kg=v.quantize(dye * (1 + addition_pct / 100), "0.001"),
-    )
+    return verdict, {
+        "excess_delta_e": v.quantize(max(excess, Decimal(0)), "0.001"),
+        "addition_pct": v.quantize(addition_pct),
+        "addition_kg": v.quantize(dye * addition_pct / 100, "0.001"),
+        "corrected_dye_kg": v.quantize(dye * (1 + addition_pct / 100), "0.001"),
+    }
 
 
 @C("dye_kg exhaustion_bp:bp fixation_bp:bp")
-def fixation_yield(values: Values) -> dict[str, object]:
+def fixation_yield(values: Values) -> CalcResult:
     """Overall dye yield from exhaustion and fixation fractions.
 
     Exhaustion is dye leaving the bath onto fabric; fixation is the
@@ -180,14 +166,13 @@ def fixation_yield(values: Values) -> dict[str, object]:
     fixed = dye * exhaustion * fixation
     unfixed = dye - fixed
     yield_pct = pct(fixed, dye)
-    return verdict_payload(
-        "high_yield" if yield_pct >= 75 else "standard" if yield_pct >= 60 else "low_yield",
-        fixed_dye_kg=v.quantize(fixed, "0.001"),
-        unfixed_dye_kg=v.quantize(unfixed, "0.001"),
-        yield_pct=yield_pct,
-        hydrolysed_kg=v.quantize(dye * exhaustion * (1 - fixation), "0.001"),
-        bath_residual_kg=v.quantize(dye * (1 - exhaustion), "0.001"),
-    )
+    return "high_yield" if yield_pct >= 75 else "standard" if yield_pct >= 60 else "low_yield", {
+        "fixed_dye_kg": v.quantize(fixed, "0.001"),
+        "unfixed_dye_kg": v.quantize(unfixed, "0.001"),
+        "yield_pct": yield_pct,
+        "hydrolysed_kg": v.quantize(dye * exhaustion * (1 - fixation), "0.001"),
+        "bath_residual_kg": v.quantize(dye * (1 - exhaustion), "0.001"),
+    }
 
 
 @C(
@@ -226,7 +211,7 @@ def chemical_cost_per_kg_fabric(values: Values) -> dict[str, object]:
 
 
 @C("bath_litres current_ph target_ph dose_ml_per_litre_per_ph=0.5")
-def ph_adjustment_dose(values: Values) -> dict[str, object]:
+def ph_adjustment_dose(values: Values) -> CalcResult:
     """Acid or alkali dose to move bath pH by a stated lab factor.
 
     pH is logarithmic, so this is not chemistry from first
@@ -246,16 +231,15 @@ def ph_adjustment_dose(values: Values) -> dict[str, object]:
     verdict = (
         "no_dose" if abs(delta) <= Decimal("0.1") else "add_alkali" if delta > 0 else "add_acid"
     )
-    return verdict_payload(
-        verdict,
-        ph_delta=v.quantize(delta, "0.01"),
-        dose_ml=v.quantize(dose_ml, "0.1"),
-        dose_litres=v.quantize(dose_ml / 1000, "0.001"),
-    )
+    return verdict, {
+        "ph_delta": v.quantize(delta, "0.01"),
+        "dose_ml": v.quantize(dose_ml, "0.1"),
+        "dose_litres": v.quantize(dose_ml / 1000, "0.001"),
+    }
 
 
 @C("bath_litres hardness_mg_per_litre sequestrant_mg_per_mg=0.5")
-def water_hardness_softening(values: Values) -> dict[str, object]:
+def water_hardness_softening(values: Values) -> CalcResult:
     """Sequestrant dose to bind hardness in a dye bath fill.
 
     Hardness is milligrams per litre as calcium carbonate; the
@@ -268,12 +252,11 @@ def water_hardness_softening(values: Values) -> dict[str, object]:
     hardness = values.decimal("hardness_mg_per_litre")
     factor = values.positive("sequestrant_mg_per_mg")
     dose_kg = bath * hardness * factor / 1_000_000
-    return verdict_payload(
-        "soft" if hardness < 60 else "moderate" if hardness <= 150 else "hard",
-        hardness_load_kg=v.quantize(bath * hardness / 1_000_000, "0.001"),
-        sequestrant_kg=v.quantize(dose_kg, "0.001"),
-        sequestrant_g_per_litre=v.quantize(dose_kg * 1000 / bath, "0.0001"),
-    )
+    return "soft" if hardness < 60 else "moderate" if hardness <= 150 else "hard", {
+        "hardness_load_kg": v.quantize(bath * hardness / 1_000_000, "0.001"),
+        "sequestrant_kg": v.quantize(dose_kg, "0.001"),
+        "sequestrant_g_per_litre": v.quantize(dose_kg * 1000 / bath, "0.0001"),
+    }
 
 
 DYE_RECIPE_CALCS: tuple[Calc, ...] = C.calcs

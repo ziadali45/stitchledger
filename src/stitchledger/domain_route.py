@@ -15,7 +15,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.records import get_record
-from stitchledger.render import Payload, verdict_payload
+from stitchledger.render import BoardResult, Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
@@ -50,7 +50,7 @@ def _process_totals(session: Session, po_id: int) -> dict[str, dict[str, int]]:
     return totals
 
 
-def finishing_route(session: Session, po_id: int) -> Payload:
+def finishing_route(session: Session, po_id: int) -> BoardResult:
     """Route conformance: done quantities must not rise along the route."""
     finishing_route_order = get_record(session, entity("purchase-order"), po_id)
     style = session.fetchone(
@@ -101,20 +101,19 @@ def finishing_route(session: Session, po_id: int) -> Payload:
         finishing_route_verdict = "in_progress"
     else:
         finishing_route_verdict = "not_started"
-    return verdict_payload(
-        finishing_route_verdict,
-        purchase_order=finishing_route_order["code"],
-        style=style["code"] if style else "",
-        category=category,
-        route=list(route),
-        quantity=finishing_route_quantity,
-        steps=steps,
-        violations=violations,
-        off_route_processes=off_route,
-    )
+    return finishing_route_verdict, {
+        "purchase_order": finishing_route_order["code"],
+        "style": style["code"] if style else "",
+        "category": category,
+        "route": list(route),
+        "quantity": finishing_route_quantity,
+        "steps": steps,
+        "violations": violations,
+        "off_route_processes": off_route,
+    }
 
 
-def finishing_rework(session: Session, po_id: int) -> Payload:
+def finishing_rework(session: Session, po_id: int) -> BoardResult:
     """Share of finishing work looping back, per process and overall."""
     finishing_rework_order = get_record(session, entity("purchase-order"), po_id)
     totals = _process_totals(session, po_id)
@@ -142,12 +141,13 @@ def finishing_rework(session: Session, po_id: int) -> Payload:
     finishing_rework_rate = (
         Decimal(total_rework * 100) / Decimal(total_work) if total_work else Decimal(0)
     )
-    return verdict_payload(
-        "high_rework" if finishing_rework_rate > 5 else "normal" if total_work else "no_finishing",
-        purchase_order=finishing_rework_order["code"],
-        work_pieces=total_work,
-        rework_pieces=total_rework,
-        rework_rate_pct=v.percent_text(total_rework, total_work),
-        defects=total_defects,
-        by_process=finishing_rework_rows,
-    )
+    return (
+        "high_rework" if finishing_rework_rate > 5 else "normal" if total_work else "no_finishing"
+    ), {
+        "purchase_order": finishing_rework_order["code"],
+        "work_pieces": total_work,
+        "rework_pieces": total_rework,
+        "rework_rate_pct": v.percent_text(total_rework, total_work),
+        "defects": total_defects,
+        "by_process": finishing_rework_rows,
+    }

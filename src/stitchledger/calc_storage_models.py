@@ -6,15 +6,14 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, Values, ceil, grouped, pct
+from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, pct
 from stitchledger.errors import out_of_range
-from stitchledger.render import verdict_payload
 
 C = grouped("planning")
 
 
 @C("bays:i levels:i positions_per_level:i utilisation_bp:bp=8500")
-def rack_slot_capacity(values: Values) -> dict[str, object]:
+def rack_slot_capacity(values: Values) -> CalcResult:
     """Pallet positions in a rack run and the usable share at utilisation.
 
     A warehouse run at 100% slot utilisation cannot put away: the
@@ -30,17 +29,18 @@ def rack_slot_capacity(values: Values) -> dict[str, object]:
         raise out_of_range("utilisation_bp must be within 1..10000", field="utilisation_bp")
     nominal = bays * levels * positions
     usable = int(Decimal(nominal) * utilisation)
-    return verdict_payload(
+    return (
         "congested"
         if utilisation > Decimal("0.92")
         else "workable"
         if utilisation >= Decimal("0.75")
-        else "underused",
-        nominal_slots=nominal,
-        usable_slots=usable,
-        honeycomb_loss_slots=nominal - usable,
-        slots_per_bay=levels * positions,
-    )
+        else "underused"
+    ), {
+        "nominal_slots": nominal,
+        "usable_slots": usable,
+        "honeycomb_loss_slots": nominal - usable,
+        "slots_per_bay": levels * positions,
+    }
 
 
 @C("daily_picks:i pick_face_capacity:i lead_hours replenishment_minutes=15")
@@ -125,7 +125,7 @@ def forklift_fleet_size(values: Values) -> dict[str, object]:
 
 
 @C("carton_gross_kg crush_strength_kg safety_factor=3")
-def carton_stack_crush(values: Values) -> dict[str, object]:
+def carton_stack_crush(values: Values) -> CalcResult:
     """Maximum carton stack layers from crush strength and safety factor.
 
     Box compression strength is measured dry and new; humidity,
@@ -139,18 +139,19 @@ def carton_stack_crush(values: Values) -> dict[str, object]:
     factor = values.positive("safety_factor")
     derated = strength / factor
     layers_above = int(derated / gross)
-    return verdict_payload(
+    return (
         "stackable"
         if layers_above >= 2
         else "single_layer_only"
         if layers_above == 1
-        else "do_not_stack",
-        derated_strength_kg=v.quantize(derated),
-        layers_above_bottom=layers_above,
-        max_stack_layers=layers_above + 1,
-        bottom_load_kg=v.quantize(gross * layers_above),
-        load_share_of_strength_pct=pct(gross * layers_above, strength),
-    )
+        else "do_not_stack"
+    ), {
+        "derated_strength_kg": v.quantize(derated),
+        "layers_above_bottom": layers_above,
+        "max_stack_layers": layers_above + 1,
+        "bottom_load_kg": v.quantize(gross * layers_above),
+        "load_share_of_strength_pct": pct(gross * layers_above, strength),
+    }
 
 
 @C("area_m2 rent_cents_per_m2_month:m pallet_positions:i cartons_per_month:i")
@@ -177,7 +178,7 @@ def warehouse_space_cost(values: Values) -> dict[str, object]:
 
 
 @C("book_quantity:i counted_quantity:i unit_cost_cents:m tolerance_bp:bp=100")
-def inventory_accuracy_adjustment(values: Values) -> dict[str, object]:
+def inventory_accuracy_adjustment(values: Values) -> CalcResult:
     """Cycle-count variance quantity, percent and exact cent value.
 
     Variance is counted minus book; the value leg is integer cents
@@ -195,13 +196,12 @@ def inventory_accuracy_adjustment(values: Values) -> dict[str, object]:
     variance = counted - book
     variance_pct = pct(Decimal(abs(variance)), Decimal(book))
     within = Decimal(abs(variance)) <= Decimal(book) * tolerance
-    return verdict_payload(
-        "within_tolerance" if within else "shrinkage" if variance < 0 else "overage",
-        variance_units=variance,
-        variance_pct=variance_pct,
-        adjustment_cents=variance * unit_cost,
-        accuracy_pct=pct(Decimal(book - abs(variance)), Decimal(book)),
-    )
+    return "within_tolerance" if within else "shrinkage" if variance < 0 else "overage", {
+        "variance_units": variance,
+        "variance_pct": variance_pct,
+        "adjustment_cents": variance * unit_cost,
+        "accuracy_pct": pct(Decimal(book - abs(variance)), Decimal(book)),
+    }
 
 
 @C("skus:i counts_per_day:i a_share_bp:bp=2000 counts_per_year_a:i=4")

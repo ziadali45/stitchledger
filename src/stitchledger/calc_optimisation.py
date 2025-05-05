@@ -13,15 +13,14 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.calc_service_models import SERVICE_MODEL_CALCS
-from stitchledger.engine import Calc, Values, grouped, paired_lengths, pct
+from stitchledger.engine import Calc, CalcResult, Values, grouped, paired_lengths, pct
 from stitchledger.errors import out_of_range, unusable
-from stitchledger.render import verdict_payload
 
 C = grouped("planning")
 
 
 @C("task_minutes:t operators:i")
-def lpt_balance(values: Values) -> dict[str, object]:
+def lpt_balance(values: Values) -> CalcResult:
     """Longest-processing-time assignment of operations to operators.
 
     Operations are dealt largest first onto the currently lightest
@@ -42,20 +41,19 @@ def lpt_balance(values: Values) -> dict[str, object]:
     makespan = max(loads)
     lpt_balance_total = sum(tasks, Decimal(0))
     idle = makespan * lpt_balance_operators - lpt_balance_total
-    return verdict_payload(
-        "balanced" if idle <= makespan / 10 else "rebalance",
-        operators=lpt_balance_operators,
-        tasks=len(tasks),
-        loads_minutes=",".join(str(v.quantize(lpt_balance_load)) for lpt_balance_load in loads),
-        tasks_per_operator=",".join(str(count) for count in dealt),
-        makespan_minutes=v.quantize(makespan),
-        idle_minutes=v.quantize(idle),
-        balance_efficiency_pct=pct(lpt_balance_total, makespan * lpt_balance_operators),
-    )
+    return "balanced" if idle <= makespan / 10 else "rebalance", {
+        "operators": lpt_balance_operators,
+        "tasks": len(tasks),
+        "loads_minutes": ",".join(str(v.quantize(lpt_balance_load)) for lpt_balance_load in loads),
+        "tasks_per_operator": ",".join(str(count) for count in dealt),
+        "makespan_minutes": v.quantize(makespan),
+        "idle_minutes": v.quantize(idle),
+        "balance_efficiency_pct": pct(lpt_balance_total, makespan * lpt_balance_operators),
+    }
 
 
 @C("cutting_minutes:t sewing_minutes:t")
-def johnson_sequence(values: Values) -> dict[str, object]:
+def johnson_sequence(values: Values) -> CalcResult:
     """Johnson-rule order for lots through cutting then sewing.
 
     Lots whose cutting time is the shorter go first in cutting order,
@@ -86,19 +84,18 @@ def johnson_sequence(values: Values) -> dict[str, object]:
             sewing_idle += cutter_free - sewer_free
             sewer_free = cutter_free
         sewer_free += sewing[lot]
-    return verdict_payload(
-        "sewing_starved" if sewing_idle > sewer_free / 5 else "flow_ok",
-        lots=lots,
-        sequence=",".join(str(lot + 1) for lot in order),
-        makespan_minutes=v.quantize(sewer_free),
-        sewing_idle_minutes=v.quantize(sewing_idle),
-        cutting_total_minutes=v.quantize(sum(cutting, Decimal(0))),
-        sewing_total_minutes=v.quantize(sum(sewing, Decimal(0))),
-    )
+    return "sewing_starved" if sewing_idle > sewer_free / 5 else "flow_ok", {
+        "lots": lots,
+        "sequence": ",".join(str(lot + 1) for lot in order),
+        "makespan_minutes": v.quantize(sewer_free),
+        "sewing_idle_minutes": v.quantize(sewing_idle),
+        "cutting_total_minutes": v.quantize(sum(cutting, Decimal(0))),
+        "sewing_total_minutes": v.quantize(sum(sewing, Decimal(0))),
+    }
 
 
 @C("carton_kg:t capacity_kg")
-def first_fit_decreasing(values: Values) -> dict[str, object]:
+def first_fit_decreasing(values: Values) -> CalcResult:
     """First-fit-decreasing pallet or container loading by weight.
 
     Cartons are placed heaviest first into the first pallet with room,
@@ -128,19 +125,18 @@ def first_fit_decreasing(values: Values) -> dict[str, object]:
             pallets.append(carton)
             counts.append(1)
     shipped = sum(cartons, Decimal(0))
-    return verdict_payload(
-        "tight" if shipped >= first_fit_capacity * len(pallets) * Decimal("0.85") else "loose",
-        cartons=len(cartons),
-        pallets=len(pallets),
-        pallet_loads_kg=",".join(str(v.quantize(first_fit_load)) for first_fit_load in pallets),
-        cartons_per_pallet=",".join(str(count) for count in counts),
-        fill_pct=pct(shipped, first_fit_capacity * len(pallets)),
-        lightest_pallet_kg=v.quantize(min(pallets)),
-    )
+    return "tight" if shipped >= first_fit_capacity * len(pallets) * Decimal("0.85") else "loose", {
+        "cartons": len(cartons),
+        "pallets": len(pallets),
+        "pallet_loads_kg": ",".join(str(v.quantize(first_fit_load)) for first_fit_load in pallets),
+        "cartons_per_pallet": ",".join(str(count) for count in counts),
+        "fill_pct": pct(shipped, first_fit_capacity * len(pallets)),
+        "lightest_pallet_kg": v.quantize(min(pallets)),
+    }
 
 
 @C("weights_g:t values_cents:t capacity_g:i")
-def knapsack_carton(values: Values) -> dict[str, object]:
+def knapsack_carton(values: Values) -> CalcResult:
     """Exact best-value carton fill under a gram capacity.
 
     Dynamic programming over whole grams picks the subset of candidate
@@ -176,16 +172,15 @@ def knapsack_carton(values: Values) -> dict[str, object]:
     chosen.reverse()
     best = table[-1]
     packed_weight = sum(weights[item - 1] for item in chosen)
-    return verdict_payload(
-        "full_value" if len(chosen) == items else "subset_chosen",
-        items=items,
-        chosen=",".join(str(item) for item in chosen),
-        packed_items=len(chosen),
-        packed_weight_g=packed_weight,
-        spare_g=knapsack_carton_capacity - packed_weight,
-        total_value_cents=best[knapsack_carton_capacity],
-        fill_pct=pct(Decimal(packed_weight), Decimal(knapsack_carton_capacity)),
-    )
+    return "full_value" if len(chosen) == items else "subset_chosen", {
+        "items": items,
+        "chosen": ",".join(str(item) for item in chosen),
+        "packed_items": len(chosen),
+        "packed_weight_g": packed_weight,
+        "spare_g": knapsack_carton_capacity - packed_weight,
+        "total_value_cents": best[knapsack_carton_capacity],
+        "fill_pct": pct(Decimal(packed_weight), Decimal(knapsack_carton_capacity)),
+    }
 
 
 OPTIMISATION_CALCS: tuple[Calc, ...] = C.calcs + SERVICE_MODEL_CALCS

@@ -15,13 +15,13 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.domain_incentives import validate_period
-from stitchledger.render import Payload, board_payload, verdict_payload
+from stitchledger.render import BoardResult, Payload
 from stitchledger.store import Session, row_int
 
 PARETO_TARGET_PCT = Decimal(80)
 
 
-def downtime_pareto_board(session: Session, *, period: str) -> Payload:
+def downtime_pareto_board(session: Session, *, period: str) -> BoardResult:
     """Breakdown downtime by machine with cumulative Pareto share."""
     period = validate_period(period)
     downtime_pareto_rows = session.fetchall(
@@ -71,18 +71,17 @@ def downtime_pareto_board(session: Session, *, period: str) -> Payload:
         downtime_pareto_verdict = "concentrated_downtime"
     else:
         downtime_pareto_verdict = "spread_downtime"
-    return verdict_payload(
-        downtime_pareto_verdict,
-        period=period,
-        machines=len(downtime_pareto_entries),
-        total_downtime_minutes=downtime_pareto_total,
-        total_cost_cents=sum(int(str(row["cost_cents"])) for row in downtime_pareto_entries),
-        vital_few=vital_few,
-        rows=downtime_pareto_entries,
-    )
+    return downtime_pareto_verdict, {
+        "period": period,
+        "machines": len(downtime_pareto_entries),
+        "total_downtime_minutes": downtime_pareto_total,
+        "total_cost_cents": sum(int(str(row["cost_cents"])) for row in downtime_pareto_entries),
+        "vital_few": vital_few,
+        "rows": downtime_pareto_entries,
+    }
 
 
-def maintenance_backlog_board(session: Session, *, as_of: date) -> Payload:
+def maintenance_backlog_board(session: Session, *, as_of: date) -> BoardResult:
     """Open maintenance jobs aged from scheduled date, by kind and bucket."""
     maintenance_backlog_rows = session.fetchall(
         "SELECT j.code, j.kind, j.scheduled_date, j.status, m.code AS machine"
@@ -120,22 +119,26 @@ def maintenance_backlog_board(session: Session, *, as_of: date) -> Payload:
         maintenance_backlog_verdict = "scheduled"
     else:
         maintenance_backlog_verdict = "clear"
-    return board_payload(
+    return (
         as_of,
         maintenance_backlog_entries,
         maintenance_backlog_verdict,
-        open_jobs=len(maintenance_backlog_entries),
-        overdue_jobs=overdue,
-        buckets=buckets,
-        by_kind=by_kind,
-        oldest_job=maintenance_backlog_entries[0]["code"] if maintenance_backlog_entries else None,
-        oldest_age_days=maintenance_backlog_entries[0]["age_days"]
-        if maintenance_backlog_entries
-        else None,
+        {
+            "open_jobs": len(maintenance_backlog_entries),
+            "overdue_jobs": overdue,
+            "buckets": buckets,
+            "by_kind": by_kind,
+            "oldest_job": maintenance_backlog_entries[0]["code"]
+            if maintenance_backlog_entries
+            else None,
+            "oldest_age_days": maintenance_backlog_entries[0]["age_days"]
+            if maintenance_backlog_entries
+            else None,
+        },
     )
 
 
-def replacement_candidates(session: Session, *, as_of: date) -> Payload:
+def replacement_candidates(session: Session, *, as_of: date) -> BoardResult:
     """Machines scored for replacement: age, breakdowns, downtime, cost.
 
     Declared weights: two points per year of age, five per completed
@@ -203,14 +206,16 @@ def replacement_candidates(session: Session, *, as_of: date) -> Payload:
         replacement_candidates_verdict = "fleet_healthy"
     else:
         replacement_candidates_verdict = "no_machines"
-    return board_payload(
+    return (
         as_of,
         replacement_candidates_entries,
         replacement_candidates_verdict,
-        machines=len(replacement_candidates_entries),
-        replace_soon=[
-            row["machine"]
-            for row in replacement_candidates_entries
-            if row["state"] == "replace_soon"
-        ],
+        {
+            "machines": len(replacement_candidates_entries),
+            "replace_soon": [
+                row["machine"]
+                for row in replacement_candidates_entries
+                if row["state"] == "replace_soon"
+            ],
+        },
     )

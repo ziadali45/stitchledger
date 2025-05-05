@@ -15,7 +15,7 @@ from datetime import date
 from stitchledger import validate as v
 from stitchledger.errors import refused
 from stitchledger.records import create_record, get_record
-from stitchledger.render import Payload, verdict_payload
+from stitchledger.render import BoardResult, Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, require_row, row_int
 
@@ -78,7 +78,7 @@ def renew_certification(
     return {**renewed, "valid_days": (expiry - issued).days, "verdict": "renewed"}
 
 
-def certification_board(session: Session, *, as_of: str) -> Payload:
+def certification_board(session: Session, *, as_of: str) -> BoardResult:
     """Certification currency and skill coverage as of a date."""
     as_of_date = v.parse_date(as_of, "as_of")
     certification_rows = session.fetchall(
@@ -117,12 +117,11 @@ def certification_board(session: Session, *, as_of: str) -> Payload:
         "SELECT COUNT(*) AS total FROM operator_certifications WHERE status != 'revoked'"
     )
     total_row = require_row(total_row, "aggregate")
-    return verdict_payload(
-        "action_needed" if expired or expiring else "covered",
-        as_of=as_of_date.isoformat(),
-        total_certifications=row_int(total_row, "total"),
-        current=current,
-        expiring_soon=expiring,
-        expired=expired,
-        coverage=[coverage[skill] for skill in sorted(coverage)],
-    )
+    return ("action_needed" if expired or expiring else "covered"), {
+        "as_of": as_of_date.isoformat(),
+        "total_certifications": row_int(total_row, "total"),
+        "current": current,
+        "expiring_soon": expiring,
+        "expired": expired,
+        "coverage": [coverage[skill] for skill in sorted(coverage)],
+    }

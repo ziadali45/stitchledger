@@ -1,0 +1,252 @@
+"""Cloth-finishing arithmetic: shrinkage, calender, pile and shear.
+
+Finishing decides the hand and dimensions the buyer measures. The
+settings stated here -- residual shrinkage after sanforizing,
+calender pressure, pile density after raising, blade life on the
+shearing machine -- are the numbers a finishing range is set by.
+"""
+
+from __future__ import annotations
+
+from decimal import Decimal
+
+from stitchledger import validate as v
+from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped
+from stitchledger.errors import out_of_range
+
+C = grouped("production")
+
+
+@C("initial_shrinkage_bp:bp sanforize_reduction_bp:bp tolerance_bp:bp=300")
+def sanforize_residual_shrinkage(values: Values) -> CalcResult:
+    """Residual shrinkage left after compressive sanforizing.
+
+    Sanforizing pre-shrinks cloth so the garment does not; what
+    remains against the buyer tolerance is the claim risk, stated
+    in basis points the lab report already uses.
+    """
+    initial = values.bp_frac("initial_shrinkage_bp")
+    reduction = values.bp_frac("sanforize_reduction_bp")
+    tolerance = values.bp_frac("tolerance_bp")
+    residual = initial * (1 - reduction)
+    return "shrinkage_claim_risk" if residual > tolerance else "within_tolerance", {
+        "residual_shrinkage_bp": v.quantize(residual * 10_000, "1"),
+        "residual_shrinkage_pct": v.quantize(residual * 100),
+        "tolerance_headroom_bp": v.quantize((tolerance - residual) * 10_000, "1"),
+    }
+
+
+@C("nip_force_kn roll_width_m gloss_target_gu")
+def calender_pressure_gloss(values: Values) -> CalcResult:
+    """Calender nip pressure per metre of roll width for gloss.
+
+    Gloss comes from pressure at the nip spread over the cloth
+    width; stating force per metre lets a narrow cloth run the
+    same finish as a wide one without re-trialing the range.
+    """
+    nip_force = values.positive("nip_force_kn")
+    roll_width = values.positive("roll_width_m")
+    gloss_target = values.positive("gloss_target_gu")
+    pressure = nip_force / roll_width
+    return "high_gloss" if gloss_target >= 60 else "matte_finish", {
+        "nip_pressure_kn_per_m": v.quantize(pressure),
+        "force_per_cm_n": v.quantize(nip_force * 10 / roll_width),
+        "gloss_target_gu": v.quantize(gloss_target),
+    }
+
+
+@C("pile_height_mm fibres_per_cm2 fabric_gsm")
+def raising_pile_density(values: Values) -> CalcResult:
+    """Raised pile mass from height, fibre count and cloth weight.
+
+    Raising lifts fibre ends into a pile; its mass share of the
+    cloth states whether the finish is a light brush or a fleece
+    surface the dye recipe must then colour evenly.
+    """
+    pile_height = values.positive("pile_height_mm")
+    fibres = values.positive("fibres_per_cm2")
+    cloth_gsm = values.positive("fabric_gsm")
+    pile_gsm = pile_height * fibres / 100
+    return "fleece_pile" if pile_gsm > cloth_gsm / 4 else "brushed_surface", {
+        "pile_gsm": v.quantize(pile_gsm),
+        "pile_share_pct": v.quantize(pile_gsm * 100 / cloth_gsm),
+        "total_gsm": v.quantize(cloth_gsm + pile_gsm),
+    }
+
+
+@C("blade_hours cloth_metres_per_hour regrind_cost_cents:m")
+def shearing_blade_life(values: Values) -> CalcResult:
+    """Cloth metres per shearing blade life and regrind cost rate.
+
+    The shearing blade levels raised pile and dulls by metres run;
+    cost per thousand metres is the finishing charge the style
+    costing should carry for a sheared surface.
+    """
+    blade_hours = values.positive("blade_hours")
+    metres_hour = values.positive("cloth_metres_per_hour")
+    regrind_cost = values.positive_int("regrind_cost_cents")
+    metres_per_blade = blade_hours * metres_hour
+    return "short_blade_life" if blade_hours < 40 else "blade_life_ok", {
+        "metres_per_blade": v.quantize(metres_per_blade, "1"),
+        "regrind_cents_per_1000m": ceil(Decimal(regrind_cost) * 1000 / metres_per_blade),
+        "blades_per_100km": v.quantize(Decimal(100_000) / metres_per_blade),
+    }
+
+
+@C("cloth_kg gas_mj_per_kg fabric_width_m speed_m_per_minute")
+def singeing_gas_use(values: Values) -> CalcResult:
+    """Singeing gas per kilogram and per metre of cloth run.
+
+    Singeing burns surface fibre with a gas flame; energy per
+    kilogram at the stated range speed is the utility figure the
+    finishing cost and the carbon account both consume.
+    """
+    cloth_kg = values.positive("cloth_kg")
+    gas_per_kg = values.positive("gas_mj_per_kg")
+    cloth_width = values.positive("fabric_width_m")
+    range_speed = values.positive("speed_m_per_minute")
+    total_gas = cloth_kg * gas_per_kg
+    return "gas_heavy" if gas_per_kg > 3 else "gas_lean", {
+        "total_gas_mj": v.quantize(total_gas),
+        "gas_mj_per_metre": v.quantize(total_gas / (range_speed * 60) * cloth_width),
+        "run_minutes_at_speed": v.quantize(cloth_kg / cloth_width / range_speed * 10),
+    }
+
+
+@C("caustic_kg recovery_bp:bp cloth_kg")
+def mercerize_caustic_recovery(values: Values) -> CalcResult:
+    """Caustic recovered from mercerizing wash water for reuse.
+
+    Mercerizing strength comes from caustic the wash then dilutes;
+    the recovered share is bought once and reused, so net caustic
+    per kilogram of cloth is the chemical cost that remains.
+    """
+    caustic_kg = values.positive("caustic_kg")
+    recovery = values.bp_frac("recovery_bp")
+    cloth_kg = values.positive("cloth_kg")
+    recovered = caustic_kg * recovery
+    return "recovery_strong" if recovery >= Decimal("0.7") else "caustic_lost", {
+        "recovered_caustic_kg": v.quantize(recovered),
+        "net_caustic_kg": v.quantize(caustic_kg - recovered),
+        "net_caustic_per_kg_cloth": v.quantize((caustic_kg - recovered) / cloth_kg, "0.0001"),
+    }
+
+
+@C("input_length_m overfeed_bp:bp target_shrinkage_bp:bp")
+def compacting_overfeed(values: Values) -> CalcResult:
+    """Compacted length from overfeed against the shrinkage target.
+
+    Compacting feeds cloth faster than it leaves, packing length
+    into the fabric; the overfeed that matches the residual
+    shrinkage target is the setting that survives the first wash.
+    """
+    input_length = values.positive("input_length_m")
+    overfeed = values.bp_frac("overfeed_bp")
+    target = values.bp_frac("target_shrinkage_bp")
+    output_length = input_length / (1 + overfeed)
+    return "over_compacted" if overfeed > target * 2 else "compacted", {
+        "output_length_m": v.quantize(output_length),
+        "length_packed_m": v.quantize(input_length - output_length),
+        "overfeed_over_target_bp": v.quantize((overfeed - target) * 10_000, "1"),
+    }
+
+
+@C("grey_width_cm finished_width_cm stretch_bp:bp")
+def stentering_width_set(values: Values) -> CalcResult:
+    """Stenter width setting stretch from grey to finished width.
+
+    The stenter pins cloth to its finished width under heat; stretch
+    beyond the stated limit thins the fabric and the GSM the buyer
+    measures falls with it.
+    """
+    grey_width = values.positive("grey_width_cm")
+    finished_width = values.positive("finished_width_cm")
+    stretch_limit = values.bp_frac("stretch_bp")
+    stretch = (finished_width - grey_width) / grey_width
+    return "over_stretched" if stretch > stretch_limit else "width_set", {
+        "width_stretch_pct": v.quantize(stretch * 100),
+        "width_gain_cm": v.quantize(finished_width - grey_width),
+        "gsm_thinning_pct": v.quantize(stretch * 100 / (1 + stretch)),
+    }
+
+
+@C("oven_length_m speed_m_per_minute target_dwell_seconds")
+def heat_setting_dwell(values: Values) -> CalcResult:
+    """Heat-setting dwell time from oven length and range speed.
+
+    Synthetic cloth sets its dimensions only if it dwells at
+    temperature long enough; dwell below target is shrinkage the
+    garment shows after pressing, not on the range.
+    """
+    oven_length = values.positive("oven_length_m")
+    range_speed = values.positive("speed_m_per_minute")
+    target_dwell = values.positive("target_dwell_seconds")
+    dwell = oven_length / range_speed * 60
+    return "under_set" if dwell < target_dwell else "heat_set", {
+        "dwell_seconds": v.quantize(dwell),
+        "dwell_margin_seconds": v.quantize(dwell - target_dwell),
+        "max_speed_for_target": v.quantize(oven_length * 60 / target_dwell),
+    }
+
+
+@C("coating_gsm fabric_gsm solids_bp:bp")
+def coating_add_on(values: Values) -> CalcResult:
+    """Dry coating add-on and wet paste needed at stated solids.
+
+    Coating weight is bought as paste but measured dry on cloth;
+    the solids share converts the recipe to the add-on the buyer
+    specification and the water load both depend on.
+    """
+    coating_gsm = values.positive("coating_gsm")
+    base_gsm = values.positive("fabric_gsm")
+    solids = values.bp_frac("solids_bp")
+    if solids <= 0:
+        raise out_of_range("solids_bp must be positive", field="solids_bp")
+    wet_paste = coating_gsm / solids
+    return "heavy_coating" if coating_gsm > base_gsm / 2 else "light_coating", {
+        "wet_paste_gsm": v.quantize(wet_paste),
+        "water_to_dry_gsm": v.quantize(wet_paste - coating_gsm),
+        "coated_gsm": v.quantize(base_gsm + coating_gsm),
+    }
+
+
+@C("bond_strength_n_per_cm required_n_per_cm width_cm")
+def lamination_bond_strength(values: Values) -> CalcResult:
+    """Lamination bond margin against the peel requirement.
+
+    A laminated fabric fails by peeling at the bond line; margin
+    over the requirement across the full width states whether the
+    adhesive choice survives washing or delaminates in wear.
+    """
+    bond_strength = values.positive("bond_strength_n_per_cm")
+    required_bond = values.positive("required_n_per_cm")
+    bond_width = values.positive("width_cm")
+    bond_margin = bond_strength - required_bond
+    return "delamination_risk" if bond_margin < 0 else "bond_holds", {
+        "bond_margin_n_per_cm": v.quantize(bond_margin),
+        "margin_pct": v.quantize(bond_margin * 100 / required_bond),
+        "total_peel_force_n": v.quantize(bond_strength * bond_width),
+    }
+
+
+@C("recovery_angle_degrees folded_angle_degrees=180")
+def crease_recovery_angle(values: Values) -> CalcResult:
+    """Crease recovery as the share of the fold angle recovered.
+
+    Wrinkle resistance is measured by how far a folded specimen
+    opens again; the recovered share of the fold is the grade the
+    easy-care claim on the care label rests on.
+    """
+    recovery_angle = values.positive("recovery_angle_degrees")
+    folded_angle = values.positive("folded_angle_degrees")
+    if recovery_angle > folded_angle:
+        raise out_of_range("recovery cannot exceed the fold angle", field="recovery_angle_degrees")
+    recovery_share = recovery_angle / folded_angle
+    return "easy_care" if recovery_share >= Decimal("0.75") else "creases", {
+        "recovery_pct": v.quantize(recovery_share * 100),
+        "unrecovered_degrees": v.quantize(folded_angle - recovery_angle),
+        "recovery_angle_degrees": v.quantize(recovery_angle),
+    }
+
+
+CLOTH_FINISHING_MODEL_CALCS: tuple[Calc, ...] = C.calcs

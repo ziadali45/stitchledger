@@ -6,9 +6,8 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, Values, ceil, grouped, pct
+from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, pct
 from stitchledger.errors import out_of_range
-from stitchledger.render import verdict_payload
 
 C = grouped("production")
 
@@ -28,7 +27,7 @@ THREAD_SPLIT = {
 
 
 @C("spi")
-def stitch_density_convert(values: Values) -> dict[str, object]:
+def stitch_density_convert(values: Values) -> CalcResult:
     """Convert stitches per inch to per centimetre and stitch length.
 
     Buyer specifications state SPI, machine dials state stitch
@@ -39,13 +38,12 @@ def stitch_density_convert(values: Values) -> dict[str, object]:
     spi = values.positive("spi")
     per_cm = spi / CM_PER_INCH
     length_mm = Decimal(10) / per_cm
-    return verdict_payload(
-        "fine" if spi >= 12 else "standard" if spi >= 8 else "coarse",
-        spi=v.quantize(spi),
-        stitches_per_cm=v.quantize(per_cm, "0.001"),
-        stitch_length_mm=v.quantize(length_mm, "0.001"),
-        stitches_per_metre=ceil(per_cm * 100),
-    )
+    return "fine" if spi >= 12 else "standard" if spi >= 8 else "coarse", {
+        "spi": v.quantize(spi),
+        "stitches_per_cm": v.quantize(per_cm, "0.001"),
+        "stitch_length_mm": v.quantize(length_mm, "0.001"),
+        "stitches_per_metre": ceil(per_cm * 100),
+    }
 
 
 @C("seam_metres_per_garment garments:i stitch_class:t=lockstitch waste_bp:bp=500")
@@ -83,7 +81,7 @@ def seam_thread_split(values: Values) -> dict[str, object]:
 
 
 @C("relaxed_cm stretched_cm recovery_bp:bp=9500")
-def elastic_stretch_ratio(values: Values) -> dict[str, object]:
+def elastic_stretch_ratio(values: Values) -> CalcResult:
     """Elastic stretch percentage and recovered length after release.
 
     Stretch is extension over relaxed length; recovery is how much
@@ -102,17 +100,18 @@ def elastic_stretch_ratio(values: Values) -> dict[str, object]:
     extension = stretched - relaxed
     stretch_pct = pct(extension, relaxed)
     recovered = relaxed + extension * (1 - recovery)
-    return verdict_payload(
+    return (
         "over_stretched"
         if stretch_pct > 80
         else "working_stretch"
         if stretch_pct >= 25
-        else "light_stretch",
-        extension_cm=v.quantize(extension),
-        stretch_pct=stretch_pct,
-        recovered_length_cm=v.quantize(recovered),
-        permanent_growth_cm=v.quantize(recovered - relaxed),
-    )
+        else "light_stretch"
+    ), {
+        "extension_cm": v.quantize(extension),
+        "stretch_pct": stretch_pct,
+        "recovered_length_cm": v.quantize(recovered),
+        "permanent_growth_cm": v.quantize(recovered - relaxed),
+    }
 
 
 @C("buttonholes_per_garment cycle_seconds handling_seconds garments:i")
@@ -166,7 +165,7 @@ def bartack_capacity_plan(values: Values) -> dict[str, object]:
 
 
 @C("fabric_gsm plies:i")
-def needle_size_select(values: Values) -> dict[str, object]:
+def needle_size_select(values: Values) -> CalcResult:
     """Recommended needle size (Nm) from fabric weight and ply count.
 
     Stated table over total sewn weight (gsm x plies): under 200 is
@@ -186,18 +185,17 @@ def needle_size_select(values: Values) -> dict[str, object]:
         low, high, verdict = 90, 110, "heavy"
     else:
         low, high, verdict = 110, 130, "extra_heavy"
-    return verdict_payload(
-        verdict,
-        sewn_weight_gsm=v.quantize(total, "0.1"),
-        needle_nm_low=low,
-        needle_nm_high=high,
-        needle_nm_start=(low + high) // 2,
-        needle_singer_start=(low + high) // 2 * 10 // 16,
-    )
+    return verdict, {
+        "sewn_weight_gsm": v.quantize(total, "0.1"),
+        "needle_nm_low": low,
+        "needle_nm_high": high,
+        "needle_nm_start": (low + high) // 2,
+        "needle_singer_start": (low + high) // 2 * 10 // 16,
+    }
 
 
 @C("thread_tenacity_cn stitches_per_cm seam_efficiency_bp:bp=8500")
-def seam_strength_estimate(values: Values) -> dict[str, object]:
+def seam_strength_estimate(values: Values) -> CalcResult:
     """Seam breaking strength per centimetre from thread and density.
 
     Each stitch carries two thread legs in a lockstitch; seam
@@ -212,13 +210,12 @@ def seam_strength_estimate(values: Values) -> dict[str, object]:
     if efficiency <= 0 or efficiency > 1:
         raise out_of_range("seam_efficiency_bp must be within 1..10000", field="seam_efficiency_bp")
     strength_cn = 2 * density * tenacity * efficiency
-    return verdict_payload(
-        "strong" if strength_cn >= 2000 else "standard" if strength_cn >= 1000 else "weak",
-        strength_cn_per_cm=v.quantize(strength_cn, "0.1"),
-        strength_n_per_cm=v.quantize(strength_cn / 100, "0.01"),
-        strength_kgf_per_cm=v.quantize(strength_cn / Decimal("980.665"), "0.001"),
-        theoretical_cn_per_cm=v.quantize(2 * density * tenacity, "0.1"),
-    )
+    return "strong" if strength_cn >= 2000 else "standard" if strength_cn >= 1000 else "weak", {
+        "strength_cn_per_cm": v.quantize(strength_cn, "0.1"),
+        "strength_n_per_cm": v.quantize(strength_cn / 100, "0.01"),
+        "strength_kgf_per_cm": v.quantize(strength_cn / Decimal("980.665"), "0.001"),
+        "theoretical_cn_per_cm": v.quantize(2 * density * tenacity, "0.1"),
+    }
 
 
 SEWING_MODEL_CALCS: tuple[Calc, ...] = C.calcs

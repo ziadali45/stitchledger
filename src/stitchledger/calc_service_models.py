@@ -11,15 +11,14 @@ from decimal import Decimal
 from statistics import NormalDist
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, Values, grouped, pct
+from stitchledger.engine import Calc, CalcResult, Values, grouped, pct
 from stitchledger.errors import out_of_range, unusable
-from stitchledger.render import verdict_payload
 
 C = grouped("planning")
 
 
 @C("demand_mean demand_std margin_cents:i markdown_loss_cents:i")
-def newsvendor_quantity(values: Values) -> dict[str, object]:
+def newsvendor_quantity(values: Values) -> CalcResult:
     """Order quantity for a one-shot style under uncertain demand.
 
     The critical fractile balances margin on a sold garment against
@@ -36,18 +35,17 @@ def newsvendor_quantity(values: Values) -> dict[str, object]:
     newsvendor_quantity_value = mean + z_score * std
     if newsvendor_quantity_value < 0:
         raise out_of_range("critical fractile implies a negative order quantity")
-    return verdict_payload(
-        "order_above_mean" if z_score > 0 else "order_below_mean",
-        critical_fractile=v.quantize(fractile, "0.0001"),
-        service_level_pct=pct(newsvendor_quantity_margin, newsvendor_quantity_margin + loss),
-        z_score=v.quantize(z_score, "0.0001"),
-        buffer_pieces=v.quantize(z_score * std),
-        order_quantity=v.quantize(newsvendor_quantity_value),
-    )
+    return "order_above_mean" if z_score > 0 else "order_below_mean", {
+        "critical_fractile": v.quantize(fractile, "0.0001"),
+        "service_level_pct": pct(newsvendor_quantity_margin, newsvendor_quantity_margin + loss),
+        "z_score": v.quantize(z_score, "0.0001"),
+        "buffer_pieces": v.quantize(z_score * std),
+        "order_quantity": v.quantize(newsvendor_quantity_value),
+    }
 
 
 @C("arrivals_per_hour service_minutes inspectors:i")
-def erlang_c_wait(values: Values) -> dict[str, object]:
+def erlang_c_wait(values: Values) -> CalcResult:
     """Erlang-C waiting risk for final-inspection stations.
 
     Lots arrive for inspection and queue when every inspector is busy;
@@ -69,17 +67,16 @@ def erlang_c_wait(values: Values) -> dict[str, object]:
     tail = erlang_c_load**inspectors / math.factorial(inspectors) / (1 - float(utilisation))
     wait_probability = Decimal(str(tail / (terms + tail)))
     expected_wait = wait_probability * service / (inspectors - offered)
-    return verdict_payload(
-        "add_inspector" if wait_probability > Decimal("0.5") else "staffing_ok",
-        offered_load_erlangs=v.quantize(offered, "0.0001"),
-        utilisation_pct=pct(offered, Decimal(inspectors)),
-        wait_probability=v.quantize(wait_probability, "0.0001"),
-        expected_wait_minutes=v.quantize(expected_wait),
-    )
+    return "add_inspector" if wait_probability > Decimal("0.5") else "staffing_ok", {
+        "offered_load_erlangs": v.quantize(offered, "0.0001"),
+        "utilisation_pct": pct(offered, Decimal(inspectors)),
+        "wait_probability": v.quantize(wait_probability, "0.0001"),
+        "expected_wait_minutes": v.quantize(expected_wait),
+    }
 
 
 @C("shade_delta_e:t")
-def shade_sequence(values: Values) -> dict[str, object]:
+def shade_sequence(values: Values) -> CalcResult:
     """Shade-lot sewing order minimising visible shade jumps.
 
     Lots are chained nearest-neighbour by delta-E from the first lot,
@@ -102,18 +99,17 @@ def shade_sequence(values: Values) -> dict[str, object]:
         chained_jump += abs(deltas[nearest] - current)
         chained.append(nearest)
         remaining.remove(nearest)
-    return verdict_payload(
-        "resequence" if chained_jump < stated_jump else "order_ok",
-        lots=len(deltas),
-        stated_order_jump=v.quantize(stated_jump),
-        chained_order=",".join(str(lot + 1) for lot in chained),
-        chained_jump=v.quantize(chained_jump),
-        jump_saved=v.quantize(stated_jump - chained_jump),
-    )
+    return "resequence" if chained_jump < stated_jump else "order_ok", {
+        "lots": len(deltas),
+        "stated_order_jump": v.quantize(stated_jump),
+        "chained_order": ",".join(str(lot + 1) for lot in chained),
+        "chained_jump": v.quantize(chained_jump),
+        "jump_saved": v.quantize(stated_jump - chained_jump),
+    }
 
 
 @C("size_ratios:t total_pieces:i")
-def size_curve_allocation(values: Values) -> dict[str, object]:
+def size_curve_allocation(values: Values) -> CalcResult:
     """Largest-remainder split of an order quantity across sizes.
 
     Exact shares rarely land on whole garments; flooring every size
@@ -138,13 +134,12 @@ def size_curve_allocation(values: Values) -> dict[str, object]:
         (abs(Decimal(allocated[slot]) - exact[slot]) for slot in range(len(ratios))),
         default=Decimal(0),
     )
-    return verdict_payload(
-        "exact_total" if sum(allocated) == total_pieces else "drift",
-        sizes=len(ratios),
-        allocated_pieces=",".join(str(size_curve_pieces) for size_curve_pieces in allocated),
-        total_pieces=sum(allocated),
-        max_drift_pieces=v.quantize(drift, "0.0001"),
-    )
+    return "exact_total" if sum(allocated) == total_pieces else "drift", {
+        "sizes": len(ratios),
+        "allocated_pieces": ",".join(str(size_curve_pieces) for size_curve_pieces in allocated),
+        "total_pieces": sum(allocated),
+        "max_drift_pieces": v.quantize(drift, "0.0001"),
+    }
 
 
 SERVICE_MODEL_CALCS: tuple[Calc, ...] = C.calcs
