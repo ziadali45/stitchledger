@@ -12,7 +12,6 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped
-from stitchledger.errors import out_of_range
 
 C = grouped("finance")
 
@@ -195,9 +194,7 @@ def business_interruption_exposure(values: Values) -> CalcResult:
     """
     interruption_days = values.positive_int("interruption_days")
     daily_cents = values.positive_int("daily_contribution")
-    waiting_days = values.integer("waiting_days")
-    if waiting_days < 0:
-        raise out_of_range("waiting_days cannot be negative", field="waiting_days")
+    waiting_days = values.nonnegative_int("waiting_days")
     covered_days = max(interruption_days - waiting_days, 0)
     return "interruption_severe" if covered_days > 30 else "interruption_standard", {
         "covered_days": covered_days,
