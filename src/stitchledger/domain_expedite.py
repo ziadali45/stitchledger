@@ -81,13 +81,18 @@ def expedite_plan(
         expedite_plan_verdict = "covered_by_overtime"
     else:
         expedite_plan_verdict = "overtime_short"
-    return as_of, expedite_plan_rows, expedite_plan_verdict, {
-        "active_lines": line_count,
-        "daily_capacity_minutes": str(v.quantize(capacity_per_day, "0.01")),
-        "overtime_bp": overtime,
-        "expedite_orders": len(expedite_plan_rows),
-        "overdue_orders": overdue,
-        "worst_required_uplift_bp": None
-        if worst_uplift is None
-        else int(worst_uplift.to_integral_value(ROUND_CEILING)),
-    }
+    return (
+        as_of,
+        expedite_plan_rows,
+        expedite_plan_verdict,
+        {
+            "active_lines": line_count,
+            "daily_capacity_minutes": str(v.quantize(capacity_per_day, "0.01")),
+            "overtime_bp": overtime,
+            "expedite_orders": len(expedite_plan_rows),
+            "overdue_orders": overdue,
+            "worst_required_uplift_bp": None
+            if worst_uplift is None
+            else int(worst_uplift.to_integral_value(ROUND_CEILING)),
+        },
+    )

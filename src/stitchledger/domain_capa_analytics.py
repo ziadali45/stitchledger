@@ -121,15 +121,20 @@ def capa_ageing_board(session: Session, *, as_of: date) -> BoardResult:
         capa_ageing_verdict = "due_within_7"
     else:
         capa_ageing_verdict = "clear"
-    return as_of, capa_ageing_entries, capa_ageing_verdict, {
-        "open_actions": len(capa_ageing_entries),
-        "overdue": overdue,
-        "critical_overdue": critical_overdue,
-        "due_within_7": due_within_7,
-        "buckets": buckets,
-        "total_exposure": str(v.quantize(total_exposure)),
-        "owners": owner_rows,
-    }
+    return (
+        as_of,
+        capa_ageing_entries,
+        capa_ageing_verdict,
+        {
+            "open_actions": len(capa_ageing_entries),
+            "overdue": overdue,
+            "critical_overdue": critical_overdue,
+            "due_within_7": due_within_7,
+            "buckets": buckets,
+            "total_exposure": str(v.quantize(total_exposure)),
+            "owners": owner_rows,
+        },
+    )
 
 
 def repeat_finding_board(session: Session, *, as_of: date, window_days: int = 365) -> BoardResult:
@@ -172,12 +177,17 @@ def repeat_finding_board(session: Session, *, as_of: date, window_days: int = 36
         repeat_finding_verdict = "watch"
     else:
         repeat_finding_verdict = "clear"
-    return as_of, repeat_finding_entries, repeat_finding_verdict, {
-        "window_days": window,
-        "since": since,
-        "pairs": len(repeat_finding_entries),
-        "repeat_pairs": repeats,
-    }
+    return (
+        as_of,
+        repeat_finding_entries,
+        repeat_finding_verdict,
+        {
+            "window_days": window,
+            "since": since,
+            "pairs": len(repeat_finding_entries),
+            "repeat_pairs": repeats,
+        },
+    )
 
 
 def buyer_audit_profile(session: Session, buyer_id: int, *, as_of: date) -> BoardResult:
