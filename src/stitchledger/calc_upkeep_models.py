@@ -14,19 +14,6 @@ C = grouped("planning")
 # Sensible heat of water, kJ per kg per degree C.
 
 
-def _count(values: Values, name: str) -> int:
-    value = values.integer(name)
-    if value < 0:
-        raise out_of_range(f"{name} must not be negative", field=name)
-    return value
-
-
-WATER_KJ_PER_KG_C = Decimal("4.186")
-
-
-KJ_PER_KWH = Decimal(3600)
-
-
 @C("scheduled:i completed:i overdue:i")
 def preventive_maintenance_compliance(values: Values) -> CalcResult:
     """Preventive jobs completed against schedule, with overdue named.
@@ -36,8 +23,8 @@ def preventive_maintenance_compliance(values: Values) -> CalcResult:
     separately from the rate.
     """
     scheduled = values.positive_int("scheduled")
-    completed = _count(values, "completed")
-    overdue = _count(values, "overdue")
+    completed = values.nonnegative_int("completed")
+    overdue = values.nonnegative_int("overdue")
     if completed > scheduled or overdue > scheduled - completed:
         raise out_of_range("completed and overdue must nest inside scheduled")
     rate = pct(Decimal(completed), Decimal(scheduled))
@@ -83,8 +70,8 @@ def machine_availability(values: Values) -> CalcResult:
     Mixing them flatters a line that stops often by plan.
     """
     planned = values.positive_int("planned_minutes")
-    unplanned = _count(values, "unplanned_stop_minutes")
-    planned_stops = _count(values, "planned_stop_minutes")
+    unplanned = values.nonnegative_int("unplanned_stop_minutes")
+    planned_stops = values.nonnegative_int("planned_stop_minutes")
     loading = planned - planned_stops
     if loading <= 0 or unplanned > loading:
         raise out_of_range("stops must leave positive loading time")
@@ -141,8 +128,8 @@ def lubrication_compliance(values: Values) -> CalcResult:
     the consumable is rarely the reason to skip it.
     """
     points = values.positive_int("points")
-    serviced = _count(values, "serviced_on_time")
-    overdue = _count(values, "overdue")
+    serviced = values.nonnegative_int("serviced_on_time")
+    overdue = values.nonnegative_int("overdue")
     ml_each = values.positive("lubricant_ml_per_point")
     cost_per_litre = values.positive_int("cost_cents_per_litre")
     if serviced > points or overdue > points - serviced:

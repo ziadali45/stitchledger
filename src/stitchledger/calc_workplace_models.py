@@ -12,14 +12,6 @@ from stitchledger.errors import out_of_range
 C = grouped("quality")
 
 
-def _count(values: Values, name: str) -> int:
-    """Non-negative count parameter; zero is a real answer here."""
-    value = values.integer(name)
-    if value < 0:
-        raise out_of_range(f"{name} must not be negative", field=name)
-    return value
-
-
 @C("monthly_wage_cents:i living_wage_cents:i workers:i")
 def living_wage_gap(values: Values) -> CalcResult:
     """Gap between paid wage and a living-wage benchmark.
@@ -78,7 +70,7 @@ def rest_day_compliance(values: Values) -> CalcResult:
     it is an exception or a roster pattern.
     """
     workers = values.positive_int("workers")
-    without = _count(values, "workers_without_rest_day")
+    without = values.nonnegative_int("workers_without_rest_day")
     period = values.positive_int("period_days")
     if without > workers:
         raise out_of_range("workers_without_rest_day cannot exceed workers")
@@ -125,8 +117,8 @@ def grievance_resolution_rate(values: Values) -> CalcResult:
     different failure from closing nothing.
     """
     raised = values.positive_int("raised")
-    resolved = _count(values, "resolved")
-    within = _count(values, "resolved_within_target")
+    resolved = values.nonnegative_int("resolved")
+    within = values.nonnegative_int("resolved_within_target")
     target = values.positive_int("target_days")
     average_days = values.decimal("avg_resolution_days")
     if resolved > raised or within > resolved:
@@ -160,7 +152,7 @@ def training_coverage_gap(values: Values) -> CalcResult:
     counted, not averaged away.
     """
     workers = values.positive_int("workers")
-    trained = _count(values, "trained_workers")
+    trained = values.nonnegative_int("trained_workers")
     hours = values.decimal("training_hours")
     if trained > workers:
         raise out_of_range("trained_workers cannot exceed workers")
@@ -184,8 +176,8 @@ def ppe_issue_compliance(values: Values) -> CalcResult:
     the fixes differ.
     """
     workers = values.positive_int("workers")
-    issued = _count(values, "issued_ppe")
-    replacement = _count(values, "replacement_due")
+    issued = values.nonnegative_int("issued_ppe")
+    replacement = values.nonnegative_int("replacement_due")
     if issued > workers or replacement > issued:
         raise out_of_range("issued_ppe within workers and replacement_due within issued")
     effective = issued - replacement
@@ -208,7 +200,7 @@ def wage_payment_timeliness(values: Values) -> CalcResult:
     every month.
     """
     payrolls = values.positive_int("payrolls")
-    on_time = _count(values, "on_time_payrolls")
+    on_time = values.nonnegative_int("on_time_payrolls")
     workers = values.positive_int("workers")
     delay = values.decimal("avg_delay_days")
     if on_time > payrolls:
@@ -234,8 +226,8 @@ def maternity_return_rate(values: Values) -> CalcResult:
     code audit should ask for.
     """
     leavers = values.positive_int("maternity_leavers")
-    returned = _count(values, "returned")
-    retained = _count(values, "retained_6_months")
+    returned = values.nonnegative_int("returned")
+    retained = values.nonnegative_int("retained_6_months")
     if returned > leavers or retained > returned:
         raise out_of_range("returned within leavers and retained within returned")
     return_rate = pct(Decimal(returned), Decimal(leavers))
