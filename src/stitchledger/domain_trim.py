@@ -18,7 +18,7 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.errors import refused
 from stitchledger.records import get_record
-from stitchledger.render import Payload, verdict_payload
+from stitchledger.render import BoardResult, Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int
 
@@ -113,7 +113,7 @@ def _allocate(session: Session, item_code: str) -> tuple[int, list[Allocation]]:
     return stock, allocations
 
 
-def trim_queue(session: Session, *, item_code: object) -> Payload:
+def trim_queue(session: Session, *, item_code: object) -> BoardResult:
     """Allocate one trim item's stock to open orders by ship date."""
     code = v.require_code(item_code, "item_code")
     stock, allocations = _allocate(session, code)
@@ -122,18 +122,17 @@ def trim_queue(session: Session, *, item_code: object) -> Payload:
             "unknown_trim_item", f"no open demand or stock for trim item {code}", item_code=code
         )
     total_shortfall = sum(item.shortfall for item in allocations)
-    return verdict_payload(
-        "shortage" if total_shortfall else "covered",
-        item_code=code,
-        stock=stock,
-        open_orders=len(allocations),
-        total_required=sum(item.demand.required for item in allocations),
-        total_shortfall=total_shortfall,
-        rows=[item.public() for item in allocations],
-    )
+    return ("shortage" if total_shortfall else "covered"), {
+        "item_code": code,
+        "stock": stock,
+        "open_orders": len(allocations),
+        "total_required": sum(item.demand.required for item in allocations),
+        "total_shortfall": total_shortfall,
+        "rows": [item.public() for item in allocations],
+    }
 
 
-def order_trim_position(session: Session, po_id: int) -> Payload:
+def order_trim_position(session: Session, po_id: int) -> BoardResult:
     """Where one order stands in every trim queue its style demands."""
     order_trim_order = get_record(session, entity("purchase-order"), po_id)
     items = session.fetchall(
@@ -169,16 +168,15 @@ def order_trim_position(session: Session, po_id: int) -> Payload:
                 "state": mine.state if mine else "not_open",
             }
         )
-    return verdict_payload(
-        "shortage" if shortfall_total else "covered",
-        purchase_order=order_trim_order["code"],
-        status=order_trim_order["status"],
-        items=order_trim_rows,
-        total_shortfall=shortfall_total,
-    )
+    return ("shortage" if shortfall_total else "covered"), {
+        "purchase_order": order_trim_order["code"],
+        "status": order_trim_order["status"],
+        "items": order_trim_rows,
+        "total_shortfall": shortfall_total,
+    }
 
 
-def trim_reorder(session: Session) -> Payload:
+def trim_reorder(session: Session) -> BoardResult:
     """Trim items whose open demand exceeds stock, priced to reorder."""
     items = session.fetchall(
         "SELECT DISTINCT b.item_code FROM bom_lines b"
@@ -212,9 +210,8 @@ def trim_reorder(session: Session) -> Payload:
                 ),
             }
         )
-    return verdict_payload(
-        "reorder_needed" if trim_reorder_rows else "stock_covers_demand",
-        items_to_reorder=len(trim_reorder_rows),
-        estimated_total_cents=total_cost,
-        rows=trim_reorder_rows,
-    )
+    return ("reorder_needed" if trim_reorder_rows else "stock_covers_demand"), {
+        "items_to_reorder": len(trim_reorder_rows),
+        "estimated_total_cents": total_cost,
+        "rows": trim_reorder_rows,
+    }

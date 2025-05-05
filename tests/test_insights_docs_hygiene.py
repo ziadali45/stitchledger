@@ -71,7 +71,7 @@ def report(factory: Cli, name: str, as_of: str = "2026-04-10") -> dict:
 def test_every_report_runs_over_seeded_factory(factory: Cli) -> None:
     seed_rich(factory)
     listing = factory.ok("report list")
-    assert listing["total"] == 257
+    assert listing["total"] == 401
     assert [row["name"] for row in listing["rows"]] == [r.name for r in REPORTS]
     assert len({row["name"] for row in listing["rows"]}) == listing["total"]
     for declared in REPORTS:
@@ -183,8 +183,8 @@ def test_command_reference_is_pinned_to_live_table() -> None:
     spec.loader.exec_module(module)
     rendered = module.render()
     assert (ROOT / "docs" / "commands.md").read_text(encoding="utf-8") == rendered
-    assert "Leaf commands: 490" in rendered
-    assert len(all_commands()) == 490
+    assert "Leaf commands: 502" in rendered
+    assert len(all_commands()) == 502
     names = [command.name for command in all_commands()]
     assert len(names) == len(set(names))
 
@@ -259,8 +259,8 @@ def test_gitignore_covers_internal_and_secret_patterns() -> None:
 def test_version_single_source_and_changelog() -> None:
     import stitchledger
 
-    assert stitchledger.__version__ == "0.6.0"
+    assert stitchledger.__version__ == "0.7.0"
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-    assert "## 0.6.0" in changelog
+    assert "## 0.7.0" in changelog
     pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
     assert 'dynamic = ["version"]' in pyproject

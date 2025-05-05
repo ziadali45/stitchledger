@@ -12,9 +12,8 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, Values, ceil, grouped, pct
+from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, pct
 from stitchledger.errors import unusable
-from stitchledger.render import verdict_payload
 
 C = grouped("finance")
 
@@ -24,7 +23,7 @@ C = grouped("finance")
     " vendor_rate_cents_per_piece:i transport_cents_per_piece:i=0"
     " reject_bp:bp=0 handling_cents_per_reject:i=0 planned_pieces:i"
 )
-def make_or_buy_volume(values: Values) -> dict[str, object]:
+def make_or_buy_volume(values: Values) -> CalcResult:
     """Break-even volume for in-house setup against the vendor rate.
 
     The vendor cost per accepted piece adds transport per sent piece
@@ -54,24 +53,23 @@ def make_or_buy_volume(values: Values) -> dict[str, object]:
         make_or_verdict = "vendor_cheaper"
     else:
         make_or_verdict = "equal_cost"
-    return verdict_payload(
-        make_or_verdict,
-        vendor_cents_per_accepted=v.quantize(vendor_per_accepted),
-        inhouse_variable_cents_per_piece=variable,
-        margin_cents_per_piece=v.quantize(make_or_margin),
-        breakeven_pieces=breakeven,
-        planned_pieces=planned,
-        inhouse_total_cents=inhouse_total,
-        vendor_total_cents=vendor_total,
-        saving_cents=abs(Decimal(inhouse_total) - vendor_total),
-    )
+    return make_or_verdict, {
+        "vendor_cents_per_accepted": v.quantize(vendor_per_accepted),
+        "inhouse_variable_cents_per_piece": variable,
+        "margin_cents_per_piece": v.quantize(make_or_margin),
+        "breakeven_pieces": breakeven,
+        "planned_pieces": planned,
+        "inhouse_total_cents": inhouse_total,
+        "vendor_total_cents": vendor_total,
+        "saving_cents": abs(Decimal(inhouse_total) - vendor_total),
+    }
 
 
 @C(
     "reserved_pieces_per_day:i days:i reservation_fee_cents_per_piece:i"
     " utilisation_bp:bp spot_premium_cents_per_piece:i"
 )
-def capacity_reservation_cost(values: Values) -> dict[str, object]:
+def capacity_reservation_cost(values: Values) -> CalcResult:
     """Reserved vendor capacity against paying the spot premium.
 
     The reservation fee is paid on every reserved piece whether used
@@ -94,26 +92,25 @@ def capacity_reservation_cost(values: Values) -> dict[str, object]:
         capacity_reservation_verdict = "spot_cheaper"
     else:
         capacity_reservation_verdict = "break_even"
-    return verdict_payload(
-        capacity_reservation_verdict,
-        reserved_pieces=reserved,
-        used_pieces=v.quantize(used, "1"),
-        idle_pieces=v.quantize(Decimal(reserved) - used, "1"),
-        reservation_cost_cents=reservation_cost,
-        spot_premium_cost_cents=v.quantize(spot_cost, "1"),
-        saving_cents=v.quantize(saving, "1"),
-        effective_fee_cents_per_used_piece=v.quantize(Decimal(reservation_cost) / used)
+    return capacity_reservation_verdict, {
+        "reserved_pieces": reserved,
+        "used_pieces": v.quantize(used, "1"),
+        "idle_pieces": v.quantize(Decimal(reserved) - used, "1"),
+        "reservation_cost_cents": reservation_cost,
+        "spot_premium_cost_cents": v.quantize(spot_cost, "1"),
+        "saving_cents": v.quantize(saving, "1"),
+        "effective_fee_cents_per_used_piece": v.quantize(Decimal(reservation_cost) / used)
         if used
         else None,
-        breakeven_utilisation_pct=v.quantize(Decimal(fee) * 100 / premium),
-    )
+        "breakeven_utilisation_pct": v.quantize(Decimal(fee) * 100 / premium),
+    }
 
 
 @C(
     "pieces:i base_rate_cents_per_piece:i premium_bp:bp days_saved:i"
     " late_penalty_cents_per_day:i avoided_chargeback_cents:i=0"
 )
-def expedite_premium(values: Values) -> dict[str, object]:
+def expedite_premium(values: Values) -> CalcResult:
     """Expedite premium against the late penalty and chargebacks avoided."""
     expedite_premium_pieces = values.positive_int("pieces")
     expedite_premium_rate = values.integer("base_rate_cents_per_piece")
@@ -131,22 +128,21 @@ def expedite_premium(values: Values) -> dict[str, object]:
         expedite_premium_verdict = "not_worth_it"
     else:
         expedite_premium_verdict = "break_even"
-    return verdict_payload(
-        expedite_premium_verdict,
-        base_cost_cents=base_cost,
-        premium_cents=v.quantize(premium, "1"),
-        penalty_avoided_cents=days_saved * penalty_per_day,
-        benefit_cents=v.quantize(benefit, "1"),
-        net_benefit_cents=v.quantize(net, "1"),
-        premium_cents_per_day_saved=v.quantize(premium / days_saved, "1"),
-    )
+    return expedite_premium_verdict, {
+        "base_cost_cents": base_cost,
+        "premium_cents": v.quantize(premium, "1"),
+        "penalty_avoided_cents": days_saved * penalty_per_day,
+        "benefit_cents": v.quantize(benefit, "1"),
+        "net_benefit_cents": v.quantize(net, "1"),
+        "premium_cents_per_day_saved": v.quantize(premium / days_saved, "1"),
+    }
 
 
 @C(
     "rejected_pieces:i garment_value_cents_per_piece:i"
     " vendor_rate_cents_per_piece:i chargeback_bp:bp cap_cents:i=0"
 )
-def reject_chargeback(values: Values) -> dict[str, object]:
+def reject_chargeback(values: Values) -> CalcResult:
     """Chargeback recoverable from a vendor for rejected pieces.
 
     The chargeback is a stated share of garment value per rejected
@@ -169,20 +165,21 @@ def reject_chargeback(values: Values) -> dict[str, object]:
         reject_chargeback_verdict = "capped"
     else:
         reject_chargeback_verdict = "recoverable"
-    return verdict_payload(
-        reject_chargeback_verdict,
-        gross_value_loss_cents=gross_loss,
-        chargeback_cents_per_piece=v.quantize(Decimal(reject_chargeback_value) * chargeback_rate),
-        uncapped_chargeback_cents=v.quantize(uncapped, "1"),
-        recoverable_cents=v.quantize(recoverable, "1"),
-        cap_applied=capped,
-        net_value_loss_cents=v.quantize(Decimal(gross_loss) - recoverable, "1"),
-        unpaid_vendor_rate_cents=rejected * reject_chargeback_rate,
-    )
+    return reject_chargeback_verdict, {
+        "gross_value_loss_cents": gross_loss,
+        "chargeback_cents_per_piece": v.quantize(
+            Decimal(reject_chargeback_value) * chargeback_rate
+        ),
+        "uncapped_chargeback_cents": v.quantize(uncapped, "1"),
+        "recoverable_cents": v.quantize(recoverable, "1"),
+        "cap_applied": capped,
+        "net_value_loss_cents": v.quantize(Decimal(gross_loss) - recoverable, "1"),
+        "unpaid_vendor_rate_cents": rejected * reject_chargeback_rate,
+    }
 
 
 @C("payable_cents:i retention_bp:bp retention_days:i annual_rate_bp:bp")
-def retention_financing_cost(values: Values) -> dict[str, object]:
+def retention_financing_cost(values: Values) -> CalcResult:
     """Financing cost of holding a retention from a vendor payable.
 
     Retention protects against late defects but the vendor prices the
@@ -202,20 +199,19 @@ def retention_financing_cost(values: Values) -> dict[str, object]:
         retention_financing_verdict = "retention_costly"
     else:
         retention_financing_verdict = "retention_cheap"
-    return verdict_payload(
-        retention_financing_verdict,
-        retained_cents=v.quantize(retained, "1"),
-        released_now_cents=v.quantize(Decimal(payable) - retained, "1"),
-        financing_cost_cents=v.quantize(financing, "1"),
-        effective_cost_pct_of_payable=effective_pct,
-    )
+    return retention_financing_verdict, {
+        "retained_cents": v.quantize(retained, "1"),
+        "released_now_cents": v.quantize(Decimal(payable) - retained, "1"),
+        "financing_cost_cents": v.quantize(financing, "1"),
+        "effective_cost_pct_of_payable": effective_pct,
+    }
 
 
 @C(
     "total_pieces:i primary_capacity:i secondary_capacity:i"
     " primary_rate_cents:i secondary_rate_cents:i min_secondary_bp:bp=0"
 )
-def dual_sourcing_split(values: Values) -> dict[str, object]:
+def dual_sourcing_split(values: Values) -> CalcResult:
     """Split volume between a cheaper primary and a qualified secondary.
 
     The secondary takes the larger of its minimum qualifying share
@@ -241,17 +237,16 @@ def dual_sourcing_split(values: Values) -> dict[str, object]:
     primary = dual_sourcing_total - secondary
     total_cost = primary * primary_rate + secondary * secondary_rate
     premium = total_cost - dual_sourcing_total * primary_rate
-    return verdict_payload(
-        "dual_sourced" if secondary else "single_sourced",
-        primary_pieces=primary,
-        secondary_pieces=secondary,
-        secondary_share_pct=pct(Decimal(secondary), Decimal(dual_sourcing_total)),
-        primary_cost_cents=primary * primary_rate,
-        secondary_cost_cents=secondary * secondary_rate,
-        total_cost_cents=total_cost,
-        blended_cents_per_piece=v.quantize(Decimal(total_cost) / dual_sourcing_total),
-        qualification_premium_cents=premium,
-    )
+    return "dual_sourced" if secondary else "single_sourced", {
+        "primary_pieces": primary,
+        "secondary_pieces": secondary,
+        "secondary_share_pct": pct(Decimal(secondary), Decimal(dual_sourcing_total)),
+        "primary_cost_cents": primary * primary_rate,
+        "secondary_cost_cents": secondary * secondary_rate,
+        "total_cost_cents": total_cost,
+        "blended_cents_per_piece": v.quantize(Decimal(total_cost) / dual_sourcing_total),
+        "qualification_premium_cents": premium,
+    }
 
 
 OUTSOURCING_CALCS: tuple[Calc, ...] = C.calcs

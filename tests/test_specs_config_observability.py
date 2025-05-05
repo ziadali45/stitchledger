@@ -15,6 +15,7 @@ from stitchledger.migrations import TABLES
 from stitchledger.observability import (
     configure_logging,
     get_logger,
+    health_check,
     init_sentry,
     metrics_text,
     record_command,
@@ -185,3 +186,15 @@ def test_health_payload_has_no_catalogue_rows(cli: Cli) -> None:
     assert health["tables"]["buyers"] == 0
     rendered = json.dumps(health)
     assert "amina" not in rendered
+
+
+def test_health_check_reports_schema_drift() -> None:
+    current = health_check({"buyers": 2, "actors": 1}, 13, 13, "0.7.0", "Factory")
+    assert current["status"] == "ok"
+    assert current["records"] == 3
+    assert current["tables"] == {"buyers": 2, "actors": 1}
+    behind = health_check({"buyers": 0}, 12, 13, "0.7.0", None)
+    assert behind["status"] == "schema_behind"
+    assert behind["schema_version"] == 12
+    assert behind["latest_schema"] == 13
+    assert behind["factory_name"] is None

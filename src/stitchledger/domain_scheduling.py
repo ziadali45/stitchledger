@@ -18,7 +18,7 @@ from stitchledger import validate as v
 from stitchledger.domain_quality import shipment_release_check
 from stitchledger.errors import refused
 from stitchledger.records import create_record, get_record, transition_record
-from stitchledger.render import Payload, board_payload, dated_payload, verdict_payload
+from stitchledger.render import BoardResult, Payload, dated_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
@@ -118,7 +118,7 @@ def reschedule_booking(
         return moved
 
 
-def schedule_board(session: Session, *, as_of: date) -> Payload:
+def schedule_board(session: Session, *, as_of: date) -> BoardResult:
     """Every open order with its booking, packing and cutoff risk.
 
     One set-based query joins the active booking, packed carton quantity
@@ -177,10 +177,10 @@ def schedule_board(session: Session, *, as_of: date) -> Payload:
             }
         )
     attention = counts["cutoff_missed"] + counts["unbooked_late"] + counts["at_risk"]
-    return board_payload(as_of, board, "attention" if attention else "clear", counts=counts)
+    return as_of, board, ("attention" if attention else "clear"), {"counts": counts}
 
 
-def quote_comparison(session: Session, po_id: int, *, cbm: str, as_of: date) -> Payload:
+def quote_comparison(session: Session, po_id: int, *, cbm: str, as_of: date) -> BoardResult:
     """Price every still-valid freight quote for an order's volume.
 
     Quotes are ranked by total cost; the cheapest that still arrives by
@@ -219,15 +219,14 @@ def quote_comparison(session: Session, po_id: int, *, cbm: str, as_of: date) -> 
             }
         )
     meeting = [q for q in quotes if q["meets_ship_date"]]
-    return verdict_payload(
-        "quoted" if meeting else "no_quote",
-        po_code=quote_comparison_order["code"],
-        ship_date=quote_comparison_order["ship_date"],
-        cbm=str(volume),
-        quotes=quotes,
-        cheapest=quotes[0]["code"] if quotes else None,
-        cheapest_meeting_ship_date=meeting[0]["code"] if meeting else None,
-    )
+    return ("quoted" if meeting else "no_quote"), {
+        "po_code": quote_comparison_order["code"],
+        "ship_date": quote_comparison_order["ship_date"],
+        "cbm": str(volume),
+        "quotes": quotes,
+        "cheapest": quotes[0]["code"] if quotes else None,
+        "cheapest_meeting_ship_date": meeting[0]["code"] if meeting else None,
+    }
 
 
 def consolidation_plan(session: Session, *, as_of: date) -> Payload:

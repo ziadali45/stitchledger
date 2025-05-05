@@ -16,13 +16,13 @@ from stitchledger import validate as v
 from stitchledger.domain_grading import parse_ratio_spec
 from stitchledger.errors import bad_transition, refused
 from stitchledger.records import create_record, get_record, resolve_ref
-from stitchledger.render import Payload, verdict_payload
+from stitchledger.render import BoardResult, Payload, wrap_board_result
 from stitchledger.specs import entity
 from stitchledger.specs_more import PROCESSES
 from stitchledger.store import Session, row_int
 
 
-def finishing_progress(session: Session, po_id: int) -> Payload:
+def finishing_progress(session: Session, po_id: int) -> BoardResult:
     """Per-process finished quantities against the order quantity."""
     finishing_progress_order = get_record(session, entity("purchase-order"), po_id)
     finishing_progress_rows = session.fetchall(
@@ -61,17 +61,16 @@ def finishing_progress(session: Session, po_id: int) -> Payload:
             }
         )
     pack = next(row for row in result if row["process"] == "pack")
-    return verdict_payload(
-        "complete" if pack["verdict"] == "complete" else "in_progress",
-        po=finishing_progress_order["code"],
-        ordered=ordered,
-        rows=result,
-    )
+    return ("complete" if pack["verdict"] == "complete" else "in_progress"), {
+        "po": finishing_progress_order["code"],
+        "ordered": ordered,
+        "rows": result,
+    }
 
 
 def carton_ratio_plan(
     session: Session, po_id: int, *, ratio_spec: str, pieces_per_carton: object
-) -> Payload:
+) -> BoardResult:
     """Cartons needed per size from the matrix and a size ratio check.
 
     The ratio spec is validated against the actual matrix proportions:
@@ -118,18 +117,17 @@ def carton_ratio_plan(
             }
         )
     unknown = sorted(set(ratios) - {str(row["size"]) for row in matrix})
-    return verdict_payload(
-        "ratio_mismatch" if unknown else "planned",
-        po=carton_ratio_order["code"],
-        ordered=ordered_total,
-        pieces_per_carton=per_carton,
-        total_cartons=total_cartons,
-        unknown_ratio_sizes=unknown,
-        rows=carton_ratio_rows,
-    )
+    return ("ratio_mismatch" if unknown else "planned"), {
+        "po": carton_ratio_order["code"],
+        "ordered": ordered_total,
+        "pieces_per_carton": per_carton,
+        "total_cartons": total_cartons,
+        "unknown_ratio_sizes": unknown,
+        "rows": carton_ratio_rows,
+    }
 
 
-def shipment_cartons(session: Session, shipment_id: int) -> Payload:
+def shipment_cartons(session: Session, shipment_id: int) -> BoardResult:
     """The packing list: cartons linked to one shipment."""
     shipment = get_record(session, entity("shipment"), shipment_id)
     shipment_cartons_rows = session.fetchall(
@@ -140,15 +138,14 @@ def shipment_cartons(session: Session, shipment_id: int) -> Payload:
     )
     linked = sum(row_int(row, "quantity") for row in shipment_cartons_rows)
     declared = row_int(shipment, "quantity")
-    return verdict_payload(
-        "complete" if linked == declared else "partial" if linked else "empty",
-        shipment=shipment["code"],
-        declared_quantity=declared,
-        linked_pieces=linked,
-        unlinked_pieces=declared - linked,
-        cartons=len(shipment_cartons_rows),
-        rows=shipment_cartons_rows,
-    )
+    return ("complete" if linked == declared else "partial" if linked else "empty"), {
+        "shipment": shipment["code"],
+        "declared_quantity": declared,
+        "linked_pieces": linked,
+        "unlinked_pieces": declared - linked,
+        "cartons": len(shipment_cartons_rows),
+        "rows": shipment_cartons_rows,
+    }
 
 
 def link_shipment_cartons(
@@ -200,7 +197,7 @@ def link_shipment_cartons(
                     shipment=existing["shipment"],
                 )
             link_shipment_cartons.append(carton)
-        current = shipment_cartons(session, row_int(shipment, "id"))
+        current = wrap_board_result(shipment_cartons(session, row_int(shipment, "id")))
         adding = sum(row_int(carton, "quantity") for carton in link_shipment_cartons)
         if int(str(current["linked_pieces"])) + adding > row_int(shipment, "quantity"):
             raise refused(
@@ -221,4 +218,4 @@ def link_shipment_cartons(
                 action="carton.ship",
                 expect={"status": str(carton["status"])},
             )
-        return shipment_cartons(session, row_int(shipment, "id"))
+        return wrap_board_result(shipment_cartons(session, row_int(shipment, "id")))

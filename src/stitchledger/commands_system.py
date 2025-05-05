@@ -14,7 +14,7 @@ from stitchledger import validate as v
 from stitchledger.command_types import Arg, Command, Context, bound, num, opt, req
 from stitchledger.errors import unusable
 from stitchledger.migrations import LATEST_VERSION
-from stitchledger.observability import metrics_text
+from stitchledger.observability import health_check, metrics_text
 from stitchledger.records import require_actor
 from stitchledger.render import Payload
 from stitchledger.store import now_iso, row_int
@@ -54,7 +54,27 @@ PIPELINE_WATCHES: dict[str, tuple[str, str]] = {
         "finishing_entries_open",
         "SELECT COUNT(*) AS n FROM finishing_entries WHERE status IN ('open','rework')",
     ),
+    # Data-quality assertions: a non-zero count is a failed assertion,
+    # recorded in the run summary and answered with exit 1.
+    "dq_matrix": (
+        "orders_matrix_mismatch",
+        "SELECT COUNT(*) AS n FROM purchase_orders po"
+        " WHERE EXISTS (SELECT 1 FROM po_lines pl WHERE pl.po_id = po.id)"
+        " AND (SELECT SUM(pl.quantity) FROM po_lines pl WHERE pl.po_id = po.id)"
+        "     != po.quantity",
+    ),
+    "dq_cartons": (
+        "orders_overpacked",
+        "SELECT COUNT(*) AS n FROM purchase_orders po"
+        " WHERE (SELECT COALESCE(SUM(c.quantity), 0) FROM cartons c"
+        "        WHERE c.po_id = po.id) > po.quantity",
+    ),
+    "dq_production": (
+        "entries_defects_over_produced",
+        "SELECT COUNT(*) AS n FROM production_entries WHERE defects > produced",
+    ),
 }
+DQ_KINDS = frozenset({"dq_matrix", "dq_cartons", "dq_production"})
 PIPELINE_KINDS = tuple(PIPELINE_WATCHES)
 # Settings the factory may tune; values validate on write so a bad
 # threshold never reaches the domain rule that reads it.
@@ -111,16 +131,13 @@ def _init(ctx: Context, values: dict[str, object]) -> Payload:
 
 def _health(ctx: Context, values: dict[str, object]) -> Payload:
     session = ctx.db()
-    counts = session.table_counts()
-    return {
-        "status": "ok",
-        "version": __version__,
-        "schema_version": session.schema_version(),
-        "latest_schema": LATEST_VERSION,
-        "factory_name": session.get_setting("factory_name"),
-        "records": sum(counts.values()),
-        "tables": counts,
-    }
+    return health_check(
+        session.table_counts(),
+        session.schema_version(),
+        LATEST_VERSION,
+        __version__,
+        session.get_setting("factory_name"),
+    )
 
 
 def _metrics(ctx: Context, values: dict[str, object]) -> Payload:
@@ -174,7 +191,7 @@ def _audit_list(ctx: Context, values: dict[str, object]) -> Payload:
     return {"total": len(_audit_list_rows), "rows": _audit_list_rows}
 
 
-def _pipeline_run(ctx: Context, values: dict[str, object]) -> Payload:
+def _pipeline_run(ctx: Context, values: dict[str, object]) -> tuple[Payload, int]:
     session = ctx.db()
     kind = v.require_choice(values["kind"], "kind", PIPELINE_KINDS)
     as_of = v.parse_date(values.get("as_of") or date.today().isoformat(), "as_of")
@@ -188,6 +205,9 @@ def _pipeline_run(ctx: Context, values: dict[str, object]) -> Payload:
         summary_key: row_int(pipeline_run_row, "n") if pipeline_run_row else 0
     }
     summary["as_of"] = as_of.isoformat()
+    failed = kind in DQ_KINDS and summary[summary_key] != 0
+    if kind in DQ_KINDS:
+        summary["assertion"] = "fail" if failed else "pass"
     run_id = session.insert(
         "pipeline_runs",
         {
@@ -200,7 +220,8 @@ def _pipeline_run(ctx: Context, values: dict[str, object]) -> Payload:
         actor=ctx.actor,
         action="pipeline.run",
     )
-    return {"run_id": run_id, "kind": kind, "status": "completed", "summary": summary}
+    payload = {"run_id": run_id, "kind": kind, "status": "completed", "summary": summary}
+    return payload, 1 if failed else 0
 
 
 def _pipeline_health(ctx: Context, values: dict[str, object]) -> tuple[Payload, int]:

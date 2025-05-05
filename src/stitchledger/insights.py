@@ -16,6 +16,7 @@ from datetime import date
 
 from stitchledger import validate as v
 from stitchledger.errors import out_of_range, unusable
+from stitchledger.insights_ageing import AGEING_REPORTS
 from stitchledger.insights_finance import FINANCE_REPORTS
 from stitchledger.insights_operations import OPERATIONS_REPORTS
 from stitchledger.insights_orders import ORDERS_REPORTS
@@ -23,6 +24,9 @@ from stitchledger.insights_risk import RISK_REPORTS
 from stitchledger.insights_round6 import ROUND6_REPORTS
 from stitchledger.insights_round6_more import ROUND6_MORE_REPORTS
 from stitchledger.insights_stock import STOCK_REPORTS
+from stitchledger.insights_structure import STRUCTURE_REPORTS
+from stitchledger.insights_timing import TIMING_REPORTS
+from stitchledger.insights_velocity import VELOCITY_REPORTS
 from stitchledger.report_types import Report
 from stitchledger.specs import ENTITIES
 from stitchledger.store import Session
@@ -37,6 +41,10 @@ REPORTS: tuple[Report, ...] = (
     + OPERATIONS_REPORTS
     + ROUND6_REPORTS
     + ROUND6_MORE_REPORTS
+    + TIMING_REPORTS
+    + AGEING_REPORTS
+    + VELOCITY_REPORTS
+    + STRUCTURE_REPORTS
 )
 
 BY_NAME: dict[str, Report] = {report.name: report for report in REPORTS}

@@ -18,7 +18,7 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.errors import bad_transition, refused
 from stitchledger.records import create_record, get_record
-from stitchledger.render import Payload, board_payload, dated_payload
+from stitchledger.render import BoardResult, Payload, dated_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
@@ -159,7 +159,7 @@ def waive_accrual(session: Session, accrual_id: int, *, reason: str, actor: str)
         return waived
 
 
-def penalty_exposure(session: Session, *, as_of: date) -> Payload:
+def penalty_exposure(session: Session, *, as_of: date) -> BoardResult:
     """Open penalty exposure by order with next-week projection."""
     penalty_exposure_rows = session.fetchall(
         "SELECT po.code AS po_code, b.code AS buyer_code, po.ship_date,"
@@ -205,12 +205,11 @@ def penalty_exposure(session: Session, *, as_of: date) -> Payload:
             }
         )
     total_open = sum(row_int(row, "open_cents") for row in exposure)
-    return board_payload(
+    return (
         as_of,
         exposure,
         "exposure" if total_open else "clear",
-        total_open_cents=total_open,
-        total_open_usd=v.format_money(total_open),
+        {"total_open_cents": total_open, "total_open_usd": v.format_money(total_open)},
     )
 
 

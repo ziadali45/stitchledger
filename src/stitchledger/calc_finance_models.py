@@ -11,15 +11,14 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, Values, ceil, floor, grouped, paired_lengths, pct
+from stitchledger.engine import Calc, CalcResult, Values, ceil, floor, grouped, paired_lengths, pct
 from stitchledger.errors import out_of_range
-from stitchledger.render import verdict_payload
 
 C = grouped("finance")
 
 
 @C("shipments:i claim_rate_bp:bp avg_chargeback_cents:i dispute_success_bp:bp=0")
-def chargeback_reserve(values: Values) -> dict[str, object]:
+def chargeback_reserve(values: Values) -> CalcResult:
     """Expected chargeback reserve from claim rate and dispute recovery.
 
     Buyers deduct chargebacks for late or defective shipments;
@@ -34,19 +33,18 @@ def chargeback_reserve(values: Values) -> dict[str, object]:
     expected_claims = Decimal(shipments) * claim_rate
     gross_reserve = expected_claims * average_chargeback
     net_reserve = gross_reserve * (1 - dispute_success)
-    return verdict_payload(
-        "reserve_material" if claim_rate > Decimal("0.05") else "reserve_routine",
-        shipments=shipments,
-        expected_claims=v.quantize(expected_claims, "0.0001"),
-        gross_reserve_cents=ceil(gross_reserve),
-        dispute_recovery_cents=ceil(gross_reserve - net_reserve),
-        net_reserve_cents=ceil(net_reserve),
-        reserve_per_shipment_cents=v.quantize(net_reserve / shipments, "0.0001"),
-    )
+    return "reserve_material" if claim_rate > Decimal("0.05") else "reserve_routine", {
+        "shipments": shipments,
+        "expected_claims": v.quantize(expected_claims, "0.0001"),
+        "gross_reserve_cents": ceil(gross_reserve),
+        "dispute_recovery_cents": ceil(gross_reserve - net_reserve),
+        "net_reserve_cents": ceil(net_reserve),
+        "reserve_per_shipment_cents": v.quantize(net_reserve / shipments, "0.0001"),
+    }
 
 
 @C("purchases_cents:i thresholds_cents:t rates_bp:t")
-def buyer_rebate_accrual(values: Values) -> dict[str, object]:
+def buyer_rebate_accrual(values: Values) -> CalcResult:
     """Retroactive volume rebate at the tier purchases actually reach.
 
     Retroactive rebates reprice every unit once a threshold crosses,
@@ -75,20 +73,19 @@ def buyer_rebate_accrual(values: Values) -> dict[str, object]:
             band_amount = min(band_amount, Decimal(band_top - threshold))
         marginal_rebate += band_amount * Decimal(rates[slot]) / 10000
     next_threshold = next((threshold for threshold in thresholds if purchases < threshold), None)
-    return verdict_payload(
-        "rebate_accrue" if retroactive_rebate > 0 else "no_rebate_due",
-        purchases_cents=ceil(purchases),
-        tier_reached_cents=thresholds[reached[-1]] if reached else 0,
-        retroactive_rate_bp=int(retroactive_rate * 10000),
-        retroactive_rebate_cents=ceil(retroactive_rebate),
-        marginal_rebate_cents=ceil(marginal_rebate),
-        retroactive_premium_cents=ceil(retroactive_rebate - marginal_rebate),
-        gap_to_next_threshold_cents=ceil(next_threshold - purchases) if next_threshold else 0,
-    )
+    return "rebate_accrue" if retroactive_rebate > 0 else "no_rebate_due", {
+        "purchases_cents": ceil(purchases),
+        "tier_reached_cents": thresholds[reached[-1]] if reached else 0,
+        "retroactive_rate_bp": int(retroactive_rate * 10000),
+        "retroactive_rebate_cents": ceil(retroactive_rebate),
+        "marginal_rebate_cents": ceil(marginal_rebate),
+        "retroactive_premium_cents": ceil(retroactive_rebate - marginal_rebate),
+        "gap_to_next_threshold_cents": ceil(next_threshold - purchases) if next_threshold else 0,
+    }
 
 
 @C("units_sold:i return_rate_bp:bp avg_refund_cents:i recovery_bp:bp=0 handling_cents:i=0")
-def returns_reserve(values: Values) -> dict[str, object]:
+def returns_reserve(values: Values) -> CalcResult:
     """Expected returns reserve net of resale recovery and handling.
 
     Returned garments refund at selling price but recover part of
@@ -110,20 +107,19 @@ def returns_reserve(values: Values) -> dict[str, object]:
     recovery_value = gross_refunds * recovery_share
     handling_cost = expected_returns * handling
     net_reserve = gross_refunds - recovery_value + handling_cost
-    return verdict_payload(
-        "returns_material" if return_rate > Decimal("0.03") else "returns_routine",
-        units_sold=units_sold,
-        expected_returns=v.quantize(expected_returns, "0.0001"),
-        gross_refunds_cents=ceil(gross_refunds),
-        recovery_value_cents=ceil(recovery_value),
-        handling_cost_cents=ceil(handling_cost),
-        net_reserve_cents=ceil(net_reserve),
-        reserve_per_unit_sold_cents=v.quantize(net_reserve / units_sold, "0.0001"),
-    )
+    return "returns_material" if return_rate > Decimal("0.03") else "returns_routine", {
+        "units_sold": units_sold,
+        "expected_returns": v.quantize(expected_returns, "0.0001"),
+        "gross_refunds_cents": ceil(gross_refunds),
+        "recovery_value_cents": ceil(recovery_value),
+        "handling_cost_cents": ceil(handling_cost),
+        "net_reserve_cents": ceil(net_reserve),
+        "reserve_per_unit_sold_cents": v.quantize(net_reserve / units_sold, "0.0001"),
+    }
 
 
 @C("cost_cents:i residual_bp:bp life_years:i elapsed_years:i declining_rate_bp:bp=0")
-def capex_depreciation_schedule(values: Values) -> dict[str, object]:
+def capex_depreciation_schedule(values: Values) -> CalcResult:
     """Straight-line and declining-balance book values for a machine.
 
     Straight-line spreads depreciable cost evenly over useful life;
@@ -142,20 +138,19 @@ def capex_depreciation_schedule(values: Values) -> dict[str, object]:
     straight_book = max(cost - annual_straight * elapsed, residual)
     declining_book = cost * (1 - declining_rate) ** elapsed if declining_rate else straight_book
     declining_book = max(declining_book, residual)
-    return verdict_payload(
-        "asset_fully_depreciated" if elapsed >= life else "asset_in_life",
-        cost_cents=ceil(cost),
-        residual_cents=ceil(residual),
-        annual_straight_line_cents=ceil(annual_straight),
-        straight_line_book_cents=ceil(straight_book),
-        declining_balance_book_cents=ceil(declining_book),
-        accumulated_straight_cents=ceil(cost - straight_book),
-        remaining_life_years=max(life - elapsed, 0),
-    )
+    return "asset_fully_depreciated" if elapsed >= life else "asset_in_life", {
+        "cost_cents": ceil(cost),
+        "residual_cents": ceil(residual),
+        "annual_straight_line_cents": ceil(annual_straight),
+        "straight_line_book_cents": ceil(straight_book),
+        "declining_balance_book_cents": ceil(declining_book),
+        "accumulated_straight_cents": ceil(cost - straight_book),
+        "remaining_life_years": max(life - elapsed, 0),
+    }
 
 
 @C("payments_cents:t discount_bp:bp")
-def lease_liability_present_value(values: Values) -> dict[str, object]:
+def lease_liability_present_value(values: Values) -> CalcResult:
     """Lease liability as present value of annual payments in arrears.
 
     Rent for factory buildings is debt in substance: discounting
@@ -170,18 +165,17 @@ def lease_liability_present_value(values: Values) -> dict[str, object]:
         Decimal(0),
     )
     total_payments = sum(payments, Decimal(0))
-    return verdict_payload(
-        "lease_liability_recognised",
-        years=len(payments),
-        total_payments_cents=ceil(total_payments),
-        present_value_cents=ceil(present_value),
-        finance_charge_cents=ceil(total_payments - present_value),
-        first_year_interest_cents=ceil(present_value * discount_rate),
-    )
+    return "lease_liability_recognised", {
+        "years": len(payments),
+        "total_payments_cents": ceil(total_payments),
+        "present_value_cents": ceil(present_value),
+        "finance_charge_cents": ceil(total_payments - present_value),
+        "first_year_interest_cents": ceil(present_value * discount_rate),
+    }
 
 
 @C("premium_cents:i insured_values_cents:t")
-def insurance_premium_allocation(values: Values) -> dict[str, object]:
+def insurance_premium_allocation(values: Values) -> CalcResult:
     """Allocate a blanket premium across sites by insured value, to the cent.
 
     Proportional shares rarely land on whole cents; largest-remainder
@@ -204,18 +198,17 @@ def insurance_premium_allocation(values: Values) -> dict[str, object]:
     )
     for slot in remainder_order[:leftover]:
         allocations[slot] += 1
-    return verdict_payload(
-        "premium_allocated",
-        sites=len(insured_values),
-        premium_cents=premium,
-        allocations_cents=",".join(str(allocation) for allocation in allocations),
-        allocated_total_cents=sum(allocations),
-        largest_site_share_pct=pct(max(insured_values), total_value),
-    )
+    return "premium_allocated", {
+        "sites": len(insured_values),
+        "premium_cents": premium,
+        "allocations_cents": ",".join(str(allocation) for allocation in allocations),
+        "allocated_total_cents": sum(allocations),
+        "largest_site_share_pct": pct(max(insured_values), total_value),
+    }
 
 
 @C("duty_cents:i deferral_days:i cost_of_capital_bp:bp fee_cents:i=0")
-def duty_deferral_benefit(values: Values) -> dict[str, object]:
+def duty_deferral_benefit(values: Values) -> CalcResult:
     """Working-capital benefit of deferring duty payment, net of fees.
 
     Deferred duty is an interest-free loan from customs for the
@@ -231,19 +224,18 @@ def duty_deferral_benefit(values: Values) -> dict[str, object]:
     fee = Decimal(values["fee_cents"]) if isinstance(values["fee_cents"], int) else Decimal(0)
     gross_benefit = duty * capital_rate * deferral_days / 360
     net_benefit = gross_benefit - fee
-    return verdict_payload(
-        "deferral_pays" if net_benefit > 0 else "deferral_costly",
-        duty_cents=ceil(duty),
-        deferral_days=deferral_days,
-        gross_benefit_cents=ceil(gross_benefit),
-        fee_cents=ceil(fee),
-        net_benefit_cents=ceil(net_benefit),
-        benefit_bp_of_duty=v.quantize(net_benefit / duty * 10000),
-    )
+    return "deferral_pays" if net_benefit > 0 else "deferral_costly", {
+        "duty_cents": ceil(duty),
+        "deferral_days": deferral_days,
+        "gross_benefit_cents": ceil(gross_benefit),
+        "fee_cents": ceil(fee),
+        "net_benefit_cents": ceil(net_benefit),
+        "benefit_bp_of_duty": v.quantize(net_benefit / duty * 10000),
+    }
 
 
 @C("net_cents:i withholding_bp:bp")
-def withholding_gross_up(values: Values) -> dict[str, object]:
+def withholding_gross_up(values: Values) -> CalcResult:
     """Gross contract value when the factory bears withholding tax.
 
     A consultant quoting net of withholding costs more than the
@@ -257,13 +249,12 @@ def withholding_gross_up(values: Values) -> dict[str, object]:
         raise out_of_range("withholding_bp must be below 10000")
     gross = net / (1 - withholding_rate)
     tax = gross - net
-    return verdict_payload(
-        "gross_up_material" if withholding_rate > Decimal("0.1") else "gross_up_routine",
-        net_cents=ceil(net),
-        gross_cents=ceil(gross),
-        withholding_tax_cents=ceil(tax),
-        uplift_pct=pct(tax, net),
-    )
+    return "gross_up_material" if withholding_rate > Decimal("0.1") else "gross_up_routine", {
+        "net_cents": ceil(net),
+        "gross_cents": ceil(gross),
+        "withholding_tax_cents": ceil(tax),
+        "uplift_pct": pct(tax, net),
+    }
 
 
 FINANCE_MODEL_CALCS: tuple[Calc, ...] = C.calcs

@@ -18,7 +18,7 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.dates import business_days_between
 from stitchledger.records import get_record
-from stitchledger.render import Payload, board_payload, verdict_payload
+from stitchledger.render import BoardResult, Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int
 
@@ -58,7 +58,7 @@ def _final_result(session: Session, po_id: int) -> str:
     return str(final_result_row["result"]) if final_result_row else "none"
 
 
-def order_readiness(session: Session, po_id: int, *, as_of: date) -> Payload:
+def order_readiness(session: Session, po_id: int, *, as_of: date) -> BoardResult:
     """Stage-by-stage shipment readiness with named blockers."""
     order_readiness_order = get_record(session, entity("purchase-order"), po_id)
     order_readiness_quantity = row_int(order_readiness_order, "quantity")
@@ -94,23 +94,22 @@ def order_readiness(session: Session, po_id: int, *, as_of: date) -> Payload:
         order_readiness_verdict = "at_risk"
     else:
         order_readiness_verdict = "on_track"
-    return verdict_payload(
-        order_readiness_verdict,
-        purchase_order=order_readiness_order["code"],
-        status=order_readiness_order["status"],
-        quantity=order_readiness_quantity,
-        ship_date=ship.isoformat(),
-        as_of=as_of.isoformat(),
-        business_days_to_ship=order_readiness_days,
-        stages=stages,
-        final_inspection=final,
-        blockers=blockers,
-    )
+    return order_readiness_verdict, {
+        "purchase_order": order_readiness_order["code"],
+        "status": order_readiness_order["status"],
+        "quantity": order_readiness_quantity,
+        "ship_date": ship.isoformat(),
+        "as_of": as_of.isoformat(),
+        "business_days_to_ship": order_readiness_days,
+        "stages": stages,
+        "final_inspection": final,
+        "blockers": blockers,
+    }
 
 
 def required_output(
     session: Session, po_id: int, *, as_of: date, efficiency_bp: int = 8000
-) -> Payload:
+) -> BoardResult:
     """Pieces per business day still needed versus demonstrated rate."""
     required_output_order = get_record(session, entity("purchase-order"), po_id)
     required_output_quantity = row_int(required_output_order, "quantity")
@@ -147,23 +146,22 @@ def required_output(
         required_output_verdict = "tight"
     else:
         required_output_verdict = "infeasible"
-    return verdict_payload(
-        required_output_verdict,
-        purchase_order=required_output_order["code"],
-        quantity=required_output_quantity,
-        produced=produced,
-        remaining=remaining,
-        ship_date=ship.isoformat(),
-        as_of=as_of.isoformat(),
-        business_days_left=days_left,
-        required_per_day=required_per_day,
-        demonstrated_per_day=str(v.quantize(demonstrated)),
-        capacity_per_day=str(v.quantize(required_output_capacity)),
-        efficiency_bp=int(efficiency * 10000),
-    )
+    return required_output_verdict, {
+        "purchase_order": required_output_order["code"],
+        "quantity": required_output_quantity,
+        "produced": produced,
+        "remaining": remaining,
+        "ship_date": ship.isoformat(),
+        "as_of": as_of.isoformat(),
+        "business_days_left": days_left,
+        "required_per_day": required_per_day,
+        "demonstrated_per_day": str(v.quantize(demonstrated)),
+        "capacity_per_day": str(v.quantize(required_output_capacity)),
+        "efficiency_bp": int(efficiency * 10000),
+    }
 
 
-def order_board(session: Session, *, as_of: date, limit: int = 50) -> Payload:
+def order_board(session: Session, *, as_of: date, limit: int = 50) -> BoardResult:
     """Every open order with stage percentages, soonest ship first."""
     cap = v.require_range(v.parse_int(limit, "limit"), "limit", 1, 500)
     order_rows = session.fetchall(
@@ -213,10 +211,9 @@ def order_board(session: Session, *, as_of: date, limit: int = 50) -> Payload:
                 ),
             }
         )
-    return board_payload(
+    return (
         as_of,
         board,
-        "overdue_orders" if overdue else "on_schedule",
-        open_orders=len(board),
-        overdue_orders=overdue,
+        ("overdue_orders" if overdue else "on_schedule"),
+        {"open_orders": len(board), "overdue_orders": overdue},
     )

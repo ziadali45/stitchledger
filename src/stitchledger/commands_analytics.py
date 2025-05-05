@@ -15,7 +15,10 @@ from stitchledger.commands_common import (
     query_rows,
     write_rows,
 )
+from stitchledger.domain_aql_pass_rate import aql_pass_rate_board
 from stitchledger.domain_assurance import buyer_compliance, cash_forecast, certificate_expiry
+from stitchledger.domain_audit_boards import defect_escape_board, final_audit_readiness
+from stitchledger.domain_buyer_collections import buyer_collections_board
 from stitchledger.domain_capa_analytics import (
     buyer_audit_profile,
     capa_ageing_board,
@@ -27,8 +30,11 @@ from stitchledger.domain_coverage import (
     cross_training_plan,
     skill_coverage_board,
 )
+from stitchledger.domain_cut_efficiency import cut_efficiency_board
 from stitchledger.domain_documents import buyer_concentration, shipment_documents
 from stitchledger.domain_export import export_audit_csv, export_report_csv
+from stitchledger.domain_gsm_variance import gsm_variance_board
+from stitchledger.domain_inspection_backlog import inspection_backlog_board
 from stitchledger.domain_inventory import committed_value, inventory_value
 from stitchledger.domain_operations_boards import (
     carton_cube_board,
@@ -36,6 +42,7 @@ from stitchledger.domain_operations_boards import (
     supplier_roll_quality,
     tna_float_board,
 )
+from stitchledger.domain_operator_spread import operator_spread_board
 from stitchledger.domain_people import cover_plan, line_output, operator_roster
 from stitchledger.domain_planning_boards import (
     amendment_ageing_board,
@@ -43,32 +50,27 @@ from stitchledger.domain_planning_boards import (
     certification_gap_board,
     tna_slack_board,
 )
-from stitchledger.domain_quality_analytics import (
-    defect_trend_board,
-    inspector_calibration_board,
-    rework_economics_board,
-)
+from stitchledger.domain_quality_analytics import defect_trend_board, inspector_calibration_board
 from stitchledger.domain_quality_boards import (
-    defect_escape_board,
     defect_severity_mix,
-    final_audit_readiness,
     inspector_workload_board,
     rework_ageing_cost,
 )
+from stitchledger.domain_reservation_expiry import reservation_expiry_board
 from stitchledger.domain_rework import defect_profile, first_pass, rework_summary
-from stitchledger.domain_risk_boards import (
-    defect_cusum_board,
-    fabric_cover_horizon,
-    line_efficiency_trend,
-    order_risk_scoreboard,
-)
+from stitchledger.domain_rework_economics import rework_economics_board
+from stitchledger.domain_rework_repeat import rework_repeat_board
+from stitchledger.domain_risk_boards import fabric_cover_horizon, order_risk_scoreboard
 from stitchledger.domain_route import finishing_rework, finishing_route
+from stitchledger.domain_shipment_invoice import shipment_invoice_gap_board
+from stitchledger.domain_size_mix import size_mix_board
 from stitchledger.domain_stock_boards import (
     bundle_ageing_board,
     sample_ageing_board,
     shade_lot_fragmentation,
     trim_cover_days,
 )
+from stitchledger.domain_style_mix import style_mix_board
 from stitchledger.domain_supplier import supplier_board, supplier_scorecard
 from stitchledger.domain_supply_boards import (
     machine_downtime_pareto,
@@ -78,12 +80,14 @@ from stitchledger.domain_supply_boards import (
 )
 from stitchledger.domain_switching import buyer_switching, rectifying_plan, switching_board
 from stitchledger.domain_techpack import tech_pack_check
+from stitchledger.domain_tna_owner_load import tna_owner_load_board
 from stitchledger.domain_trade_boards import (
     booking_cutoff_board,
     freight_quote_board,
     lc_milestone_board,
     penalty_exposure_board,
 )
+from stitchledger.domain_trend_boards import defect_cusum_board, line_efficiency_trend
 from stitchledger.domain_trim import order_trim_position, trim_queue, trim_reorder
 from stitchledger.domain_wip import wip_board, wip_value
 from stitchledger.domain_workshop_boards import (
@@ -100,6 +104,9 @@ LINE = "sewing_lines"
 def analytics_commands() -> list[Command]:
     return [
         *quality_rows(
+            ("quality aql-pass-rate", aql_pass_rate_board, ("aql_failing",)),
+            ("quality rework-repeat", rework_repeat_board, ("rework_systemic",)),
+            ("quality inspection-backlog", inspection_backlog_board, ("backlog_stale",)),
             ("quality rework-summary", rework_summary, ("aged_backlog",)),
             ("quality first-pass", first_pass),
             ("purchase-order defect-profile", defect_profile, ("critical_present",)),
@@ -112,6 +119,12 @@ def analytics_commands() -> list[Command]:
             ),
         ),
         *query_rows(
+            ("planning tna-owner-load", tna_owner_load_board, ("owners_loaded",)),
+            ("planning style-mix", style_mix_board, ("style_concentrated",)),
+            ("fabric reservation-expiry", reservation_expiry_board, ("holds_at_risk",)),
+            ("planning cut-efficiency", cut_efficiency_board, ("markers_wasteful",)),
+            ("planning size-mix", size_mix_board, ("mix_concentrated",)),
+            ("fabric gsm-variance", gsm_variance_board, ("gsm_wandering",)),
             ("fabric trim-queue", trim_queue, ("shortage",)),
             ("purchase-order trim-position", order_trim_position, ("shortage",)),
             ("fabric trim-reorder", trim_reorder, ("reorder_needed",)),
@@ -120,6 +133,12 @@ def analytics_commands() -> list[Command]:
             ("sewing-line cover-plan", cover_plan, ("line_down",)),
         ),
         *production_rows(
+            (
+                "people efficiency-spread",
+                operator_spread_board,
+                ("spread_dispersed",),
+                {"mutation": False},
+            ),
             (
                 "people skill-coverage",
                 skill_coverage_board,
@@ -199,6 +218,18 @@ def analytics_commands() -> list[Command]:
         ),
         row(quality, "quality defect-cusum", defect_cusum_board, negative=("defect_drift",)),
         row(finance, "finance cash-gap", cash_gap_board, negative=("funding_gap",)),
+        row(
+            finance,
+            "finance shipment-invoice-gap",
+            shipment_invoice_gap_board,
+            negative=("invoice_gap_present",),
+        ),
+        row(
+            finance,
+            "finance buyer-collections",
+            buyer_collections_board,
+            negative=("collections_overdue",),
+        ),
         *query_rows(
             (
                 "fabric supplier-quality",

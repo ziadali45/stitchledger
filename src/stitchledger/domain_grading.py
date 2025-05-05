@@ -14,12 +14,12 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.errors import out_of_range, refused, unusable
 from stitchledger.records import create_record, get_record
-from stitchledger.render import Payload, verdict_payload
+from stitchledger.render import BoardResult, Payload, wrap_board_result
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int
 
 
-def grade_chart(session: Session, style_id: int, *, base_size: str) -> Payload:
+def grade_chart(session: Session, style_id: int, *, base_size: str) -> BoardResult:
     """Derive the full measurement chart from base-size grade rules.
 
     Each rule row names a size and its signed step count from the base is
@@ -73,14 +73,13 @@ def grade_chart(session: Session, style_id: int, *, base_size: str) -> Payload:
                     "within_tolerance": within,
                 }
             )
-    return verdict_payload(
-        "drift" if drifted else "consistent",
-        style=style["code"],
-        base_size=base_size,
-        measurements=len(by_measurement),
-        rows=chart,
-        drifted=drifted,
-    )
+    return ("drift" if drifted else "consistent"), {
+        "style": style["code"],
+        "base_size": base_size,
+        "measurements": len(by_measurement),
+        "rows": chart,
+        "drifted": drifted,
+    }
 
 
 def allocate_ratio(total: int, ratios: list[int]) -> list[int]:
@@ -196,7 +195,7 @@ def consumption_by_size(
     instead of a silently flat consumption for every size.
     """
     base = v.decimal_range(base_consumption, "base_consumption", "0", "1000")
-    chart = grade_chart(session, style_id, base_size=base_size)
+    chart = wrap_board_result(grade_chart(session, style_id, base_size=base_size))
     all_rows = chart["rows"]
     if not isinstance(all_rows, list):  # grade_chart builds the row list itself
         raise refused("db_corrupt", "grade chart rows are malformed")
