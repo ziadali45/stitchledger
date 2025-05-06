@@ -11,7 +11,7 @@ from decimal import ROUND_CEILING, Decimal
 
 from stitchledger import validate as v
 from stitchledger.domain_dispatch import daily_capacity, open_work, ratio_text
-from stitchledger.render import BoardResult, Payload
+from stitchledger.render import BoardResult, Payload, board_payload
 from stitchledger.store import Session
 
 
@@ -81,18 +81,16 @@ def expedite_plan(
         expedite_plan_verdict = "covered_by_overtime"
     else:
         expedite_plan_verdict = "overtime_short"
-    return (
+    return board_payload(
         as_of,
         expedite_plan_rows,
         expedite_plan_verdict,
-        {
-            "active_lines": line_count,
-            "daily_capacity_minutes": str(v.quantize(capacity_per_day, "0.01")),
-            "overtime_bp": overtime,
-            "expedite_orders": len(expedite_plan_rows),
-            "overdue_orders": overdue,
-            "worst_required_uplift_bp": None
-            if worst_uplift is None
-            else int(worst_uplift.to_integral_value(ROUND_CEILING)),
-        },
+        active_lines=line_count,
+        daily_capacity_minutes=str(v.quantize(capacity_per_day, "0.01")),
+        overtime_bp=overtime,
+        expedite_orders=len(expedite_plan_rows),
+        overdue_orders=overdue,
+        worst_required_uplift_bp=None
+        if worst_uplift is None
+        else int(worst_uplift.to_integral_value(ROUND_CEILING)),
     )

@@ -12,7 +12,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.errors import out_of_range
-from stitchledger.render import BoardResult, Payload
+from stitchledger.render import BoardResult, Payload, board_payload
 from stitchledger.store import Session, row_int
 
 
@@ -68,19 +68,15 @@ def final_audit_readiness(session: Session, *, as_of: date) -> BoardResult:
         for final_audit_entry in readiness_entries
         if final_audit_entry["state"] in ("rejected_unresolved", "uninspected_urgent")
     )
-    return (
+    return board_payload(
         as_of,
         readiness_entries,
         "audit_not_ready" if urgent else "audit_ready",
-        {
-            "open_orders": len(readiness_entries),
-            "urgent": urgent,
-            "ready": sum(
-                1
-                for final_audit_entry in readiness_entries
-                if final_audit_entry["state"] == "ready"
-            ),
-        },
+        open_orders=len(readiness_entries),
+        urgent=urgent,
+        ready=sum(
+            1 for final_audit_entry in readiness_entries if final_audit_entry["state"] == "ready"
+        ),
     )
 
 
@@ -180,16 +176,14 @@ def defect_escape_board(
         if any(entry["packed"] for entry in entries)
         else "clear"
     )
-    return (
+    return board_payload(
         as_of,
         entries,
         verdict,
-        {
-            "escape_threshold": str(v.quantize(threshold)),
-            "open_orders": len(entries),
-            "escape_risk_orders": [entry["po"] for entry in risk],
-            "uninspected_packed_orders": [entry["po"] for entry in uninspected],
-            "total_expected_escapes": str(v.quantize(total_expected)),
-            "critical_defects": sum(row_int(row, "critical_defects") for row in escape_rows),
-        },
+        escape_threshold=str(v.quantize(threshold)),
+        open_orders=len(entries),
+        escape_risk_orders=[entry["po"] for entry in risk],
+        uninspected_packed_orders=[entry["po"] for entry in uninspected],
+        total_expected_escapes=str(v.quantize(total_expected)),
+        critical_defects=sum(row_int(row, "critical_defects") for row in escape_rows),
     )

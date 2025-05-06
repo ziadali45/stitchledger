@@ -21,7 +21,7 @@ from decimal import ROUND_CEILING, Decimal
 from stitchledger import validate as v
 from stitchledger.dates import add_business_days, business_days_between
 from stitchledger.errors import refused
-from stitchledger.render import BoardResult, Payload
+from stitchledger.render import BoardResult, Payload, board_payload
 from stitchledger.store import Session, row_decimal, row_int
 
 DISPATCH_RULES = ("critical_ratio", "earliest_ship", "shortest_work", "largest_work")
@@ -161,18 +161,16 @@ def dispatch_board(session: Session, *, as_of: date, efficiency_bp: int = 8000) 
         if dispatch_board_rows and dispatch_board_rows[0]["state"] == "tight"
         else "feasible"
     )
-    return (
+    return board_payload(
         as_of,
         dispatch_board_rows,
         dispatch_board_verdict if dispatch_board_rows else "clear",
-        {
-            "active_lines": line_count,
-            "daily_capacity_minutes": str(v.quantize(capacity_per_day, "0.01")),
-            "open_orders": len(work),
-            "finished_orders": finished,
-            "expedite_orders": expedite,
-            "total_remaining_minutes": str(v.quantize(total_minutes, "0.01")),
-        },
+        active_lines=line_count,
+        daily_capacity_minutes=str(v.quantize(capacity_per_day, "0.01")),
+        open_orders=len(work),
+        finished_orders=finished,
+        expedite_orders=expedite,
+        total_remaining_minutes=str(v.quantize(total_minutes, "0.01")),
     )
 
 
@@ -234,17 +232,15 @@ def dispatch_sequence(
                 "state": "late" if tardiness else "on_time",
             }
         )
-    return (
+    return board_payload(
         as_of,
         dispatch_sequence_rows,
-        ("late" if late else "on_time" if dispatch_sequence_rows else "clear"),
-        {
-            "rule": chosen,
-            "active_lines": line_count,
-            "daily_capacity_minutes": str(v.quantize(capacity_per_day, "0.01")),
-            "sequenced_orders": len(dispatch_sequence_rows),
-            "late_orders": late,
-            "total_tardiness_business_days": total_tardiness,
-            "worst_tardiness_business_days": worst_tardiness,
-        },
+        "late" if late else "on_time" if dispatch_sequence_rows else "clear",
+        rule=chosen,
+        active_lines=line_count,
+        daily_capacity_minutes=str(v.quantize(capacity_per_day, "0.01")),
+        sequenced_orders=len(dispatch_sequence_rows),
+        late_orders=late,
+        total_tardiness_business_days=total_tardiness,
+        worst_tardiness_business_days=worst_tardiness,
     )

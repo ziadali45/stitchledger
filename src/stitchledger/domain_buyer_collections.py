@@ -11,7 +11,7 @@ from datetime import date
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.render import BoardResult, Payload
+from stitchledger.render import BoardResult, Payload, board_payload
 from stitchledger.store import Session, row_int, row_text
 
 
@@ -61,15 +61,13 @@ def buyer_collections_board(session: Session, *, as_of: date) -> BoardResult:
                 "state": "overdue" if overdue_cents else "collecting",
             }
         )
-    return (
+    return board_payload(
         as_of,
         collection_entries,
-        ("collections_overdue" if total_overdue else "collections_current"),
-        {
-            "buyers": len(collection_entries),
-            "billed_cents": total_billed,
-            "paid_cents": total_paid,
-            "outstanding_cents": total_billed - total_paid,
-            "overdue_cents": total_overdue,
-        },
+        "collections_overdue" if total_overdue else "collections_current",
+        buyers=len(collection_entries),
+        billed_cents=total_billed,
+        paid_cents=total_paid,
+        outstanding_cents=total_billed - total_paid,
+        overdue_cents=total_overdue,
     )
