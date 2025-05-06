@@ -12,7 +12,7 @@ from datetime import date
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.render import BoardResult, Payload
+from stitchledger.render import BoardResult, Payload, board_payload
 from stitchledger.store import Session, row_int, row_text
 
 
@@ -55,9 +55,11 @@ def tna_owner_load_board(session: Session, *, as_of: date) -> BoardResult:
                 "state": state,
             }
         )
-    return (
+    return board_payload(
         as_of,
         load_entries,
-        ("owners_loaded" if loaded else "owners_balanced"),
-        {"owners": len(load_entries), "open_tasks": total_open, "loaded_owners": loaded},
+        "owners_loaded" if loaded else "owners_balanced",
+        owners=len(load_entries),
+        open_tasks=total_open,
+        loaded_owners=loaded,
     )

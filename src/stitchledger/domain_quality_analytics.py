@@ -14,7 +14,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.render import BoardResult, Payload
+from stitchledger.render import BoardResult, Payload, board_payload
 from stitchledger.store import Session, row_int
 
 
@@ -102,20 +102,18 @@ def defect_trend_board(session: Session, *, as_of: date, window_days: int = 90) 
         defect_trend_verdict = "improving"
     else:
         defect_trend_verdict = "stable"
-    return (
+    return board_payload(
         as_of,
         defect_trend_entries,
         defect_trend_verdict,
-        {
-            "window_days": window_days,
-            "current_window": [current_start.isoformat(), as_of.isoformat()],
-            "prior_window": [prior_start.isoformat(), current_start.isoformat()],
-            "total_current": total_current,
-            "total_prior": total_prior,
-            "rising_categories": [
-                row["category"] for row in defect_trend_entries if row["state"] == "rising"
-            ],
-        },
+        window_days=window_days,
+        current_window=[current_start.isoformat(), as_of.isoformat()],
+        prior_window=[prior_start.isoformat(), current_start.isoformat()],
+        total_current=total_current,
+        total_prior=total_prior,
+        rising_categories=[
+            row["category"] for row in defect_trend_entries if row["state"] == "rising"
+        ],
     )
 
 
@@ -194,17 +192,15 @@ def inspector_calibration_board(
         inspector_calibration_verdict = "calibrated"
     else:
         inspector_calibration_verdict = "no_closed_inspections"
-    return (
+    return board_payload(
         as_of,
         inspector_calibration_entries,
         inspector_calibration_verdict,
-        {
-            "window_days": window_days,
-            "min_lots": minimum,
-            "lots": total_lots,
-            "sampled": total_sampled,
-            "defects": total_defects,
-            "pooled_defects_per_hundred": str(v.quantize(pooled_dph)),
-            "suspects": suspects,
-        },
+        window_days=window_days,
+        min_lots=minimum,
+        lots=total_lots,
+        sampled=total_sampled,
+        defects=total_defects,
+        pooled_defects_per_hundred=str(v.quantize(pooled_dph)),
+        suspects=suspects,
     )

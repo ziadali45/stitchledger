@@ -12,7 +12,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.errors import out_of_range
-from stitchledger.render import BoardResult, Payload
+from stitchledger.render import BoardResult, Payload, board_payload
 from stitchledger.store import Session, row_int, row_text
 
 
@@ -78,16 +78,14 @@ def cash_gap_board(session: Session, *, as_of: date, weeks: int = 8) -> BoardRes
                 "state": "gap" if cash_gap_value else "funded",
             }
         )
-    return (
+    return board_payload(
         as_of,
         week_entries,
         "funding_gap" if gap_weeks else "funded_horizon",
-        {
-            "weeks": weeks,
-            "total_cash_due_cents": sum(cash_due),
-            "total_shipping_value_cents": sum(shipping_value),
-            "gap_weeks": gap_weeks,
-        },
+        weeks=weeks,
+        total_cash_due_cents=sum(cash_due),
+        total_shipping_value_cents=sum(shipping_value),
+        gap_weeks=gap_weeks,
     )
 
 
@@ -144,11 +142,13 @@ def supplier_roll_quality(session: Session, *, as_of: date) -> BoardResult:
     watch = sum(
         1 for supplier_roll_entry in quality_entries if supplier_roll_entry["state"] == "watch"
     )
-    return (
+    return board_payload(
         as_of,
         quality_entries,
-        ("supplier_review" if review else "supplier_watch" if watch else "suppliers_clean"),
-        {"suppliers": len(quality_entries), "review": review, "watch": watch},
+        "supplier_review" if review else "supplier_watch" if watch else "suppliers_clean",
+        suppliers=len(quality_entries),
+        review=review,
+        watch=watch,
     )
 
 
@@ -200,17 +200,15 @@ def carton_cube_board(session: Session, *, as_of: date) -> BoardResult:
     flagged = sum(
         1 for carton_cube_entry in cube_entries if carton_cube_entry["state"] != "within_limits"
     )
-    return (
+    return board_payload(
         as_of,
         cube_entries,
         "carton_review" if flagged else "cartons_within_limits",
-        {
-            "orders_packed": len(cube_entries),
-            "flagged": flagged,
-            "total_cartons": sum(
-                int(str(carton_cube_entry["cartons"])) for carton_cube_entry in cube_entries
-            ),
-        },
+        orders_packed=len(cube_entries),
+        flagged=flagged,
+        total_cartons=sum(
+            int(str(carton_cube_entry["cartons"])) for carton_cube_entry in cube_entries
+        ),
     )
 
 
@@ -265,13 +263,11 @@ def tna_float_board(session: Session, *, as_of: date) -> BoardResult:
         1 for tna_float_entry in float_entries if tna_float_entry["state"] == "negative_float"
     )
     tight = sum(1 for tna_float_entry in float_entries if tna_float_entry["state"] == "tight_float")
-    return (
+    return board_payload(
         as_of,
         float_entries,
-        ("float_negative" if negative else "float_tight" if tight else "float_ok"),
-        {
-            "orders_with_pending_tna": len(float_entries),
-            "negative_float": negative,
-            "tight_float": tight,
-        },
+        "float_negative" if negative else "float_tight" if tight else "float_ok",
+        orders_with_pending_tna=len(float_entries),
+        negative_float=negative,
+        tight_float=tight,
     )

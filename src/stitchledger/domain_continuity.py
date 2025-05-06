@@ -18,7 +18,7 @@ from datetime import date
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.render import BoardResult, Payload
+from stitchledger.render import BoardResult, Payload, board_payload
 from stitchledger.store import Session, row_decimal
 
 EXACT_ROLL_LIMIT = 24
@@ -247,16 +247,14 @@ def relaxation_board(session: Session, *, as_of: date, relaxation_days: int = 2)
         relaxation_board_verdict = "ready"
     else:
         relaxation_board_verdict = "no_stock"
-    return (
+    return board_payload(
         as_of,
         relaxing + undated,
         relaxation_board_verdict,
-        {
-            "relaxation_days": window,
-            "ready_rolls": len(ready),
-            "ready_m": metres(ready),
-            "relaxing_rolls": len(relaxing),
-            "relaxing_m": metres(relaxing),
-            "undated_rolls": len(undated),
-        },
+        relaxation_days=window,
+        ready_rolls=len(ready),
+        ready_m=metres(ready),
+        relaxing_rolls=len(relaxing),
+        relaxing_m=metres(relaxing),
+        undated_rolls=len(undated),
     )
