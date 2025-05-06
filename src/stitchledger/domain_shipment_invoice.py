@@ -11,7 +11,7 @@ from datetime import date
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.render import BoardResult, Payload
+from stitchledger.render import BoardResult, Payload, board_payload
 from stitchledger.store import Session, row_int, row_text
 
 
@@ -58,9 +58,10 @@ def shipment_invoice_gap_board(session: Session, *, as_of: date) -> BoardResult:
                 "state": state,
             }
         )
-    return (
+    return board_payload(
         as_of,
         gap_entries,
-        ("invoice_gap_present" if leakage else "invoice_matched"),
-        {"orders": len(gap_entries), "gap_orders": leakage},
+        "invoice_gap_present" if leakage else "invoice_matched",
+        orders=len(gap_entries),
+        gap_orders=leakage,
     )

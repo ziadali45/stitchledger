@@ -12,7 +12,7 @@ from datetime import date
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.render import BoardResult, Payload
+from stitchledger.render import BoardResult, Payload, board_payload
 from stitchledger.store import Session, row_decimal, row_int, row_text
 
 
@@ -54,13 +54,11 @@ def reservation_expiry_board(session: Session, *, as_of: date) -> BoardResult:
                 "state": state,
             }
         )
-    return (
+    return board_payload(
         as_of,
         expiry_entries,
-        ("holds_at_risk" if at_risk else "holds_current"),
-        {
-            "orders": len(expiry_entries),
-            "at_risk_orders": at_risk,
-            "held_m": v.quantize(total_held, "0.001"),
-        },
+        "holds_at_risk" if at_risk else "holds_current",
+        orders=len(expiry_entries),
+        at_risk_orders=at_risk,
+        held_m=v.quantize(total_held, "0.001"),
     )

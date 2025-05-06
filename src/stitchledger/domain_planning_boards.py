@@ -11,7 +11,7 @@ from __future__ import annotations
 from datetime import date
 
 from stitchledger.errors import out_of_range
-from stitchledger.render import BoardResult, Payload
+from stitchledger.render import BoardResult, Payload, board_payload
 from stitchledger.store import Session, row_int
 
 
@@ -62,15 +62,13 @@ def tna_slack_board(session: Session, *, as_of: date) -> BoardResult:
         )
     blocked_total = sum(int(str(entry["blocked_tasks"])) for entry in slack_entries)
     overdue_total = sum(int(str(entry["overdue_tasks"])) for entry in slack_entries)
-    return (
+    return board_payload(
         as_of,
         slack_entries,
-        ("tna_at_risk" if blocked_total or overdue_total else "tna_on_plan"),
-        {
-            "orders": len(slack_entries),
-            "overdue_tasks": overdue_total,
-            "blocked_tasks": blocked_total,
-        },
+        "tna_at_risk" if blocked_total or overdue_total else "tna_on_plan",
+        orders=len(slack_entries),
+        overdue_tasks=overdue_total,
+        blocked_tasks=blocked_total,
     )
 
 
@@ -107,15 +105,13 @@ def amendment_ageing_board(session: Session, *, as_of: date) -> BoardResult:
             }
         )
     aged_total = sum(int(str(entry["aged_over_fortnight"])) for entry in amendment_entries)
-    return (
+    return board_payload(
         as_of,
         amendment_entries,
-        ("amendments_stale" if aged_total else "amendments_current"),
-        {
-            "amendment_kinds": len(amendment_entries),
-            "proposed": sum(int(str(entry["proposed"])) for entry in amendment_entries),
-            "aged_over_fortnight": aged_total,
-        },
+        "amendments_stale" if aged_total else "amendments_current",
+        amendment_kinds=len(amendment_entries),
+        proposed=sum(int(str(entry["proposed"])) for entry in amendment_entries),
+        aged_over_fortnight=aged_total,
     )
 
 
@@ -156,22 +152,18 @@ def certificate_horizon_board(
         )
     expired_total = sum(int(str(entry["already_expired"])) for entry in certificate_entries)
     expiring_total = sum(int(str(entry["expiring_in_horizon"])) for entry in certificate_entries)
-    return (
+    return board_payload(
         as_of,
         certificate_entries,
-        (
-            "certificates_expired"
-            if expired_total
-            else "certificates_expiring"
-            if expiring_total
-            else "certificates_current"
-        ),
-        {
-            "horizon_days": horizon_days,
-            "certificate_kinds": len(certificate_entries),
-            "already_expired": expired_total,
-            "expiring_in_horizon": expiring_total,
-        },
+        "certificates_expired"
+        if expired_total
+        else "certificates_expiring"
+        if expiring_total
+        else "certificates_current",
+        horizon_days=horizon_days,
+        certificate_kinds=len(certificate_entries),
+        already_expired=expired_total,
+        expiring_in_horizon=expiring_total,
     )
 
 
@@ -232,9 +224,11 @@ def certification_gap_board(
             }
         )
     cliff_skills = sum(1 for entry in gap_entries if entry["state"] == "cliff_risk")
-    return (
+    return board_payload(
         as_of,
         gap_entries,
-        ("certification_cliff" if cliff_skills else "certification_covered"),
-        {"horizon_days": horizon_days, "skills": len(gap_entries), "cliff_skills": cliff_skills},
+        "certification_cliff" if cliff_skills else "certification_covered",
+        horizon_days=horizon_days,
+        skills=len(gap_entries),
+        cliff_skills=cliff_skills,
     )

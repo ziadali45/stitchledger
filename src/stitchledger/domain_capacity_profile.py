@@ -13,7 +13,7 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.dates import business_days_between
 from stitchledger.domain_dispatch import daily_capacity, open_work
-from stitchledger.render import BoardResult, Payload
+from stitchledger.render import BoardResult, Payload, board_payload
 from stitchledger.store import Session
 
 
@@ -99,20 +99,18 @@ def schedule_capacity_profile(
         if cumulative_required
         else "clear"
     )
-    return (
+    return board_payload(
         as_of,
         rows,
         verdict,
-        {
-            "active_lines": line_count,
-            "daily_capacity_minutes": str(v.quantize(capacity)),
-            "horizon_weeks": weeks,
-            "total_remaining_minutes": str(v.quantize(cumulative_required)),
-            "first_infeasible_week": first_infeasible,
-            "max_shortfall_minutes": str(v.quantize(max_shortfall)),
-            "extra_daily_minutes": str(v.quantize(extra_daily)),
-            "overdue_orders": overdue,
-            "beyond_horizon_orders": beyond,
-            "finished_orders": finished,
-        },
+        active_lines=line_count,
+        daily_capacity_minutes=str(v.quantize(capacity)),
+        horizon_weeks=weeks,
+        total_remaining_minutes=str(v.quantize(cumulative_required)),
+        first_infeasible_week=first_infeasible,
+        max_shortfall_minutes=str(v.quantize(max_shortfall)),
+        extra_daily_minutes=str(v.quantize(extra_daily)),
+        overdue_orders=overdue,
+        beyond_horizon_orders=beyond,
+        finished_orders=finished,
     )

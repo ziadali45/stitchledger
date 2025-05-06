@@ -12,7 +12,7 @@ from datetime import date
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.render import BoardResult, Payload
+from stitchledger.render import BoardResult, Payload, board_payload
 from stitchledger.store import Session, row_int, row_text
 
 
@@ -56,9 +56,11 @@ def aql_pass_rate_board(session: Session, *, as_of: date) -> BoardResult:
                 "state": state,
             }
         )
-    return (
+    return board_payload(
         as_of,
         pass_entries,
-        ("aql_failing" if failing else "aql_passing"),
-        {"kinds": len(pass_entries), "decided": total_decided, "failing_kinds": failing},
+        "aql_failing" if failing else "aql_passing",
+        kinds=len(pass_entries),
+        decided=total_decided,
+        failing_kinds=failing,
     )

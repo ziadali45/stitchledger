@@ -12,7 +12,7 @@ from datetime import date
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.render import BoardResult, Payload
+from stitchledger.render import BoardResult, Payload, board_payload
 from stitchledger.store import Session, row_int, row_text
 
 
@@ -54,9 +54,10 @@ def gsm_variance_board(session: Session, *, as_of: date) -> BoardResult:
                 "state": state,
             }
         )
-    return (
+    return board_payload(
         as_of,
         gsm_entries,
-        ("gsm_wandering" if wandering else "gsm_steady"),
-        {"fabric_suppliers": len(gsm_entries), "wandering": wandering},
+        "gsm_wandering" if wandering else "gsm_steady",
+        fabric_suppliers=len(gsm_entries),
+        wandering=wandering,
     )

@@ -11,7 +11,7 @@ from __future__ import annotations
 from datetime import date
 
 from stitchledger import validate as v
-from stitchledger.render import BoardResult, Payload
+from stitchledger.render import BoardResult, Payload, board_payload
 from stitchledger.store import Session, row_decimal, row_int
 
 
@@ -110,17 +110,15 @@ def packing_integrity_board(
         board_verdict = "packing_incomplete"
     else:
         board_verdict = "packing_complete"
-    return (
+    return board_payload(
         as_of,
         entries,
         board_verdict,
-        {
-            "max_carton_kg": str(weight_cap),
-            "open_orders": len(entries),
-            "orders_with_issues": issues,
-            "orders_incomplete": incomplete,
-            "ordered_pieces": total_ordered,
-            "packed_pieces": total_packed,
-            "packed_pct": v.percent_text(total_packed, total_ordered),
-        },
+        max_carton_kg=str(weight_cap),
+        open_orders=len(entries),
+        orders_with_issues=issues,
+        orders_incomplete=incomplete,
+        ordered_pieces=total_ordered,
+        packed_pieces=total_packed,
+        packed_pct=v.percent_text(total_packed, total_ordered),
     )
