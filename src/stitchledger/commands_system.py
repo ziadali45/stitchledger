@@ -73,8 +73,36 @@ PIPELINE_WATCHES: dict[str, tuple[str, str]] = {
         "entries_defects_over_produced",
         "SELECT COUNT(*) AS n FROM production_entries WHERE defects > produced",
     ),
+    "dq_ship_window": (
+        "orders_ship_before_order",
+        "SELECT COUNT(*) AS n FROM purchase_orders WHERE ship_date < order_date",
+    ),
+    "dq_shipment_quantity": (
+        "orders_overshipped",
+        "SELECT COUNT(*) AS n FROM purchase_orders po"
+        " WHERE (SELECT COALESCE(SUM(s.quantity), 0) FROM shipments s"
+        "        WHERE s.po_id = po.id AND s.status != 'cancelled') > po.quantity",
+    ),
+    "dq_carton_double_shipped": (
+        "cartons_in_two_shipments",
+        "SELECT COUNT(*) AS n FROM (SELECT carton_id FROM shipment_cartons"
+        " GROUP BY carton_id HAVING COUNT(DISTINCT shipment_id) > 1)",
+    ),
+    "dq_lc_share": (
+        "orders_lc_over_subscribed",
+        "SELECT COUNT(*) AS n FROM (SELECT po_id FROM lc_milestones"
+        " WHERE status != 'cancelled' GROUP BY po_id HAVING SUM(pct_bp) > 10000)",
+    ),
+    "dq_booking_window": (
+        "bookings_eta_or_cutoff_inverted",
+        "SELECT COUNT(*) AS n FROM shipment_bookings WHERE eta < etd OR cutoff_date > etd",
+    ),
+    "dq_penalty_week": (
+        "penalties_days_beyond_week",
+        "SELECT COUNT(*) AS n FROM penalty_accruals WHERE days_late > week_no * 7",
+    ),
 }
-DQ_KINDS = frozenset({"dq_matrix", "dq_cartons", "dq_production"})
+DQ_KINDS = frozenset(kind for kind in PIPELINE_WATCHES if kind.startswith("dq_"))
 PIPELINE_KINDS = tuple(PIPELINE_WATCHES)
 # Settings the factory may tune; values validate on write so a bad
 # threshold never reaches the domain rule that reads it.
