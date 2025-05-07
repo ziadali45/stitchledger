@@ -26,6 +26,12 @@ PIPELINE_KINDS = (
     "dq_matrix",
     "dq_cartons",
     "dq_production",
+    "dq_ship_window",
+    "dq_shipment_quantity",
+    "dq_carton_double_shipped",
+    "dq_lc_share",
+    "dq_booking_window",
+    "dq_penalty_week",
 )
 
 

@@ -2,7 +2,20 @@
 
 from __future__ import annotations
 
-from tests.conftest import Cli
+import sqlite3
+
+from tests.conftest import Cli, accept_final
+
+
+def legacy_row(factory: Cli, sql: str, params: tuple[object, ...] = ()) -> None:
+    """Write a row the domain guards would refuse today.
+
+    Assertions exist for data that arrived without those guards
+    (legacy imports, hand-edited bundles), so the violating row is
+    seeded directly and the assertion must still catch it.
+    """
+    with sqlite3.connect(factory.db_path) as conn:
+        conn.execute(sql, params)
 
 
 def test_dq_matrix_passes_without_lines(factory: Cli) -> None:
@@ -32,3 +45,69 @@ def test_dq_production_passes_clean(factory: Cli) -> None:
 def test_watch_kinds_still_answer_zero(factory: Cli) -> None:
     run = factory.ok("pipeline run", kind="due_work", as_of="2026-03-20")
     assert "assertion" not in run["summary"]
+
+
+def test_dq_ship_window_fails_when_ship_precedes_order(factory: Cli) -> None:
+    factory.purchase_order(
+        "PO-EARLY", quantity=100, order_date="2026-03-10", ship_date="2026-04-01"
+    )
+    legacy_row(
+        factory,
+        "UPDATE purchase_orders SET ship_date = ? WHERE code = ?",
+        ("2026-03-01", "PO-EARLY"),
+    )
+    run = factory.negative("pipeline run", kind="dq_ship_window", as_of="2026-03-20")
+    assert run["summary"]["orders_ship_before_order"] == 1
+
+
+def test_dq_shipment_quantity_fails_when_overshipped(factory: Cli) -> None:
+    accept_final(factory)
+    factory.carton("CTN-SHIP", quantity=1000)
+    factory.shipment("SH-1", quantity=700)
+    legacy_row(factory, "UPDATE shipments SET quantity = 1100 WHERE code = ?", ("SH-1",))
+    run = factory.negative("pipeline run", kind="dq_shipment_quantity", as_of="2026-03-20")
+    assert run["summary"]["orders_overshipped"] == 1
+
+
+def test_dq_carton_double_shipped_fails(factory: Cli) -> None:
+    accept_final(factory)
+    factory.carton("CTN-DQ", quantity=10)
+    factory.shipment("SH-A", quantity=10)
+    factory.ok("shipment link-cartons", key="SH-A", carton_codes="CTN-DQ")
+    legacy_row(
+        factory,
+        "INSERT INTO shipments (code, po_id, ship_date, quantity, created_at)"
+        " SELECT 'SH-B', po_id, ship_date, 10, created_at FROM shipments WHERE code = 'SH-A'",
+    )
+    legacy_row(
+        factory,
+        "INSERT INTO shipment_cartons (shipment_id, carton_id)"
+        " SELECT s.id, c.id FROM shipments s, cartons c"
+        " WHERE s.code = 'SH-B' AND c.code = 'CTN-DQ'",
+    )
+    run = factory.negative("pipeline run", kind="dq_carton_double_shipped", as_of="2026-03-20")
+    assert run["summary"]["cartons_in_two_shipments"] == 1
+
+
+def test_dq_lc_share_fails_when_over_subscribed(factory: Cli) -> None:
+    factory.lc_milestone("LC-A", pct_bp=7000, name="advance", due_date="2026-03-01")
+    factory.lc_milestone("LC-B", pct_bp=3000, name="balance", due_date="2026-04-01")
+    legacy_row(factory, "UPDATE lc_milestones SET pct_bp = 4000 WHERE code = ?", ("LC-B",))
+    run = factory.negative("pipeline run", kind="dq_lc_share", as_of="2026-03-20")
+    assert run["summary"]["orders_lc_over_subscribed"] == 1
+
+
+def test_dq_booking_window_fails_when_eta_precedes_etd(factory: Cli) -> None:
+    factory.shipment_booking("BK-DQ", etd="2026-03-30", eta="2026-04-25")
+    legacy_row(
+        factory, "UPDATE shipment_bookings SET eta = ? WHERE code = ?", ("2026-03-01", "BK-DQ")
+    )
+    run = factory.negative("pipeline run", kind="dq_booking_window", as_of="2026-03-20")
+    assert run["summary"]["bookings_eta_or_cutoff_inverted"] == 1
+
+
+def test_dq_penalty_week_fails_when_days_beyond_week(factory: Cli) -> None:
+    factory.penalty_accrual("PEN-DQ", week_no=2, days_late=9, accrued_date="2026-04-10")
+    legacy_row(factory, "UPDATE penalty_accruals SET week_no = 1 WHERE code = ?", ("PEN-DQ",))
+    run = factory.negative("pipeline run", kind="dq_penalty_week", as_of="2026-04-12")
+    assert run["summary"]["penalties_days_beyond_week"] == 1
