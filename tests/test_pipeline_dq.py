@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from tests.conftest import Cli, accept_final
+from tests.conftest import Cli, accept_final, cut_plan, inspect_roll_ok
 
 
 def legacy_row(factory: Cli, sql: str, params: tuple[object, ...] = ()) -> None:
@@ -111,3 +111,48 @@ def test_dq_penalty_week_fails_when_days_beyond_week(factory: Cli) -> None:
     legacy_row(factory, "UPDATE penalty_accruals SET week_no = 1 WHERE code = ?", ("PEN-DQ",))
     run = factory.negative("pipeline run", kind="dq_penalty_week", as_of="2026-04-12")
     assert run["summary"]["penalties_days_beyond_week"] == 1
+
+
+def test_dq_roll_inspected_fails_beyond_length(factory: Cli) -> None:
+    legacy_row(factory, "UPDATE fabric_rolls SET inspected_m = '1600' WHERE code = 'R-1'")
+    run = factory.negative("pipeline run", kind="dq_roll_inspected", as_of="2026-03-20")
+    assert run["summary"]["rolls_inspected_beyond_length"] == 1
+
+
+def test_dq_reservation_roll_fails_beyond_length(factory: Cli) -> None:
+    inspect_roll_ok(factory)
+    factory.reservation("RSV-DQ", metres="100")
+    legacy_row(factory, "UPDATE reservations SET metres = '1600' WHERE code = 'RSV-DQ'")
+    run = factory.negative("pipeline run", kind="dq_reservation_roll", as_of="2026-03-20")
+    assert run["summary"]["rolls_reserved_beyond_length"] == 1
+
+
+def test_dq_remnant_roll_fails_beyond_length(factory: Cli) -> None:
+    factory.remnant("REM-DQ", metres="10")
+    legacy_row(factory, "UPDATE remnants SET metres = '1601' WHERE code = 'REM-DQ'")
+    run = factory.negative("pipeline run", kind="dq_remnant_roll", as_of="2026-03-20")
+    assert run["summary"]["remnants_beyond_roll_length"] == 1
+
+
+def test_dq_bundle_cutplan_fails_beyond_plan(factory: Cli) -> None:
+    cut_plan(factory, "CP-DQ", planned_qty=100)
+    factory.bundle("BND-DQ", cut_plan_id="CP-DQ", quantity=60)
+    legacy_row(factory, "UPDATE bundles SET quantity = 140 WHERE code = 'BND-DQ'")
+    run = factory.negative("pipeline run", kind="dq_bundle_cutplan", as_of="2026-03-20")
+    assert run["summary"]["cut_plans_bundled_beyond_plan"] == 1
+
+
+def test_dq_cutplan_order_fails_beyond_order(factory: Cli) -> None:
+    cut_plan(factory, "CP-OVER", planned_qty=900)
+    legacy_row(factory, "UPDATE cut_plans SET planned_qty = 1100 WHERE code = 'CP-OVER'")
+    run = factory.negative("pipeline run", kind="dq_cutplan_order", as_of="2026-03-20")
+    assert run["summary"]["cut_plans_beyond_order_quantity"] == 1
+
+
+def test_dq_finishing_defects_fails_beyond_quantity(factory: Cli) -> None:
+    factory.finishing_entry(
+        "FIN-DQ", process="press", quantity=100, defects=2, entry_date="2026-03-25"
+    )
+    legacy_row(factory, "UPDATE finishing_entries SET defects = 140 WHERE code = 'FIN-DQ'")
+    run = factory.negative("pipeline run", kind="dq_finishing_defects", as_of="2026-03-20")
+    assert run["summary"]["finishing_defects_beyond_quantity"] == 1
