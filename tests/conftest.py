@@ -44,6 +44,12 @@ PIPELINE_KINDS = (
     "dq_defect_total",
     "dq_rework_bundle",
     "dq_subcontract_received",
+    "dq_certificate_window",
+    "dq_capa_evidence",
+    "dq_sample_window",
+    "dq_tna_done",
+    "dq_operator_efficiency",
+    "dq_incentive_cap",
 )
 
 
