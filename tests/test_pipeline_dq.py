@@ -168,7 +168,10 @@ def test_dq_invoice_overpaid_fails(factory: Cli) -> None:
 def test_dq_debit_overpaid_fails(factory: Cli) -> None:
     factory.penalty_accrual("PEN-DN", week_no=1, days_late=3, accrued_date="2026-04-05")
     factory.debit_note("DN-DQ")
-    legacy_row(factory, "UPDATE debit_notes SET amount_cents = 5000, paid_cents = 5005 WHERE code = 'DN-DQ'")
+    legacy_row(
+        factory,
+        "UPDATE debit_notes SET amount_cents = 5000, paid_cents = 5005 WHERE code = 'DN-DQ'",
+    )
     run = factory.negative("pipeline run", kind="dq_debit_overpaid", as_of="2026-03-20")
     assert run["summary"]["debit_notes_paid_beyond_amount"] == 1
 
@@ -217,3 +220,64 @@ def test_dq_subcontract_received_fails_beyond_sent(factory: Cli) -> None:
     )
     run = factory.negative("pipeline run", kind="dq_subcontract_received", as_of="2026-03-20")
     assert run["summary"]["subcontract_received_beyond_sent"] == 1
+
+
+def test_dq_certificate_window_fails(factory: Cli) -> None:
+    factory.certificate(
+        "CERT-DQ",
+        kind="organic",
+        issuer="Example Audits",
+        issued_date="2026-01-01",
+        expiry_date="2027-01-01",
+    )
+    legacy_row(factory, "UPDATE certificates SET expiry_date = '2025-12-31' WHERE code = 'CERT-DQ'")
+    run = factory.negative("pipeline run", kind="dq_certificate_window", as_of="2026-03-20")
+    assert run["summary"]["certificates_expiry_not_after_issue"] == 1
+
+
+def test_dq_capa_evidence_fails(factory: Cli) -> None:
+    factory.audit_finding(
+        "FND-DQ", category="quality", description="Needle policy", due_date="2026-04-01"
+    )
+    factory.capa_action("CAPA-DQ", finding_id="FND-DQ", action="Retrain", due_date="2026-03-25")
+    legacy_row(factory, "UPDATE capa_actions SET status = 'verified' WHERE code = 'CAPA-DQ'")
+    run = factory.negative("pipeline run", kind="dq_capa_evidence", as_of="2026-03-20")
+    assert run["summary"]["capa_verified_without_evidence"] == 1
+
+
+def test_dq_sample_window_fails(factory: Cli) -> None:
+    factory.sample("SMP-DQ", sent_date="2026-02-01", due_date="2026-02-10")
+    legacy_row(factory, "UPDATE samples SET due_date = '2026-01-20' WHERE code = 'SMP-DQ'")
+    run = factory.negative("pipeline run", kind="dq_sample_window", as_of="2026-03-20")
+    assert run["summary"]["samples_due_before_sent"] == 1
+
+
+def test_dq_tna_done_fails_without_date(factory: Cli) -> None:
+    factory.tna_task(name="fabric-booking", planned_date="2026-02-01")
+    legacy_row(
+        factory,
+        "UPDATE tna_tasks SET status = 'done', done_date = '' WHERE name = 'fabric-booking'",
+    )
+    run = factory.negative("pipeline run", kind="dq_tna_done", as_of="2026-03-20")
+    assert run["summary"]["tna_done_without_date"] == 1
+
+
+def test_dq_operator_efficiency_fails_beyond_full(factory: Cli) -> None:
+    factory.line_operator(operator_code="OP-DQ", name="Dana", efficiency_bp=9000)
+    legacy_row(
+        factory, "UPDATE line_operators SET efficiency_bp = 10400 WHERE operator_code = 'OP-DQ'"
+    )
+    run = factory.negative("pipeline run", kind="dq_operator_efficiency", as_of="2026-03-20")
+    assert run["summary"]["operators_efficiency_beyond_full"] == 1
+
+
+def test_dq_incentive_cap_fails(factory: Cli) -> None:
+    factory.incentive_scheme("INC-DQ", cap_cents_per_operator="20.00")
+    factory.line_operator(operator_code="OP-1", name="Omar", efficiency_bp=9000)
+    factory.production_entry(
+        entry_date="2026-03-10", hour=9, produced=500, defects=2, operators_present=25
+    )
+    factory.incentive_payout("PAY-DQ", scheme_id="INC-DQ", operator_code="OP-1", period="2026-03")
+    legacy_row(factory, "UPDATE incentive_payouts SET amount_cents = 2500 WHERE code = 'PAY-DQ'")
+    run = factory.negative("pipeline run", kind="dq_incentive_cap", as_of="2026-03-20")
+    assert run["summary"]["incentive_payouts_beyond_cap"] == 1
