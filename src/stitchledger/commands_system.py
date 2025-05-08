@@ -159,6 +159,34 @@ PIPELINE_WATCHES: dict[str, tuple[str, str]] = {
         "subcontract_received_beyond_sent",
         "SELECT COUNT(*) AS n FROM subcontract_orders WHERE received_qty + rejected_qty > quantity",
     ),
+    "dq_certificate_window": (
+        "certificates_expiry_not_after_issue",
+        "SELECT COUNT(*) AS n FROM certificates WHERE expiry_date <= issued_date",
+    ),
+    "dq_capa_evidence": (
+        "capa_verified_without_evidence",
+        "SELECT COUNT(*) AS n FROM capa_actions WHERE status = 'verified' AND evidence = ''",
+    ),
+    "dq_sample_window": (
+        "samples_due_before_sent",
+        "SELECT COUNT(*) AS n FROM samples WHERE due_date < sent_date",
+    ),
+    "dq_tna_done": (
+        "tna_done_without_date",
+        "SELECT COUNT(*) AS n FROM tna_tasks WHERE status = 'done' AND done_date = ''",
+    ),
+    "dq_operator_efficiency": (
+        "operators_efficiency_beyond_full",
+        "SELECT COUNT(*) AS n FROM line_operators"
+        " WHERE status = 'active' AND efficiency_bp > 10000",
+    ),
+    "dq_incentive_cap": (
+        "incentive_payouts_beyond_cap",
+        "SELECT COUNT(*) AS n FROM incentive_payouts p"
+        " JOIN incentive_schemes s ON s.id = p.scheme_id"
+        " WHERE s.cap_cents_per_operator > 0"
+        " AND p.amount_cents > s.cap_cents_per_operator",
+    ),
 }
 DQ_KINDS = frozenset(kind for kind in PIPELINE_WATCHES if kind.startswith("dq_"))
 PIPELINE_KINDS = tuple(PIPELINE_WATCHES)
