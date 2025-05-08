@@ -166,6 +166,7 @@ def test_dq_invoice_overpaid_fails(factory: Cli) -> None:
 
 
 def test_dq_debit_overpaid_fails(factory: Cli) -> None:
+    factory.penalty_accrual("PEN-DN", week_no=1, days_late=3, accrued_date="2026-04-05")
     factory.debit_note("DN-DQ")
     legacy_row(factory, "UPDATE debit_notes SET amount_cents = 5000, paid_cents = 5005 WHERE code = 'DN-DQ'")
     run = factory.negative("pipeline run", kind="dq_debit_overpaid", as_of="2026-03-20")
