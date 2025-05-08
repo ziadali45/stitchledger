@@ -32,6 +32,12 @@ PIPELINE_KINDS = (
     "dq_lc_share",
     "dq_booking_window",
     "dq_penalty_week",
+    "dq_roll_inspected",
+    "dq_reservation_roll",
+    "dq_remnant_roll",
+    "dq_bundle_cutplan",
+    "dq_cutplan_order",
+    "dq_finishing_defects",
 )
 
 
