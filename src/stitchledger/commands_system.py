@@ -132,6 +132,33 @@ PIPELINE_WATCHES: dict[str, tuple[str, str]] = {
         "finishing_defects_beyond_quantity",
         "SELECT COUNT(*) AS n FROM finishing_entries WHERE defects > quantity",
     ),
+    "dq_invoice_overpaid": (
+        "invoices_paid_beyond_amount",
+        "SELECT COUNT(*) AS n FROM invoices WHERE paid_cents > amount_cents",
+    ),
+    "dq_debit_overpaid": (
+        "debit_notes_paid_beyond_amount",
+        "SELECT COUNT(*) AS n FROM debit_notes WHERE paid_cents > amount_cents",
+    ),
+    "dq_inspection_sample": (
+        "inspections_sample_beyond_lot",
+        "SELECT COUNT(*) AS n FROM inspections WHERE sample_size > lot_size",
+    ),
+    "dq_defect_total": (
+        "inspections_defect_total_mismatch",
+        "SELECT COUNT(*) AS n FROM inspections i WHERE i.defects_found > 0"
+        " AND (SELECT COALESCE(SUM(d.count), 0) FROM defect_records d"
+        "      WHERE d.inspection_id = i.id) != i.defects_found",
+    ),
+    "dq_rework_bundle": (
+        "rework_beyond_bundle_quantity",
+        "SELECT COUNT(*) AS n FROM rework_orders r JOIN bundles b ON b.id = r.bundle_id"
+        " WHERE r.quantity > b.quantity",
+    ),
+    "dq_subcontract_received": (
+        "subcontract_received_beyond_sent",
+        "SELECT COUNT(*) AS n FROM subcontract_orders WHERE received_qty + rejected_qty > quantity",
+    ),
 }
 DQ_KINDS = frozenset(kind for kind in PIPELINE_WATCHES if kind.startswith("dq_"))
 PIPELINE_KINDS = tuple(PIPELINE_WATCHES)

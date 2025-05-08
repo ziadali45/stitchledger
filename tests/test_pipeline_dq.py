@@ -156,3 +156,63 @@ def test_dq_finishing_defects_fails_beyond_quantity(factory: Cli) -> None:
     legacy_row(factory, "UPDATE finishing_entries SET defects = 140 WHERE code = 'FIN-DQ'")
     run = factory.negative("pipeline run", kind="dq_finishing_defects", as_of="2026-03-20")
     assert run["summary"]["finishing_defects_beyond_quantity"] == 1
+
+
+def test_dq_invoice_overpaid_fails(factory: Cli) -> None:
+    factory.invoice("INV-DQ", amount_cents="100.00")
+    legacy_row(factory, "UPDATE invoices SET paid_cents = amount_cents + 1 WHERE code = 'INV-DQ'")
+    run = factory.negative("pipeline run", kind="dq_invoice_overpaid", as_of="2026-03-20")
+    assert run["summary"]["invoices_paid_beyond_amount"] == 1
+
+
+def test_dq_debit_overpaid_fails(factory: Cli) -> None:
+    factory.debit_note("DN-DQ")
+    legacy_row(factory, "UPDATE debit_notes SET amount_cents = 5000, paid_cents = 5005 WHERE code = 'DN-DQ'")
+    run = factory.negative("pipeline run", kind="dq_debit_overpaid", as_of="2026-03-20")
+    assert run["summary"]["debit_notes_paid_beyond_amount"] == 1
+
+
+def test_dq_inspection_sample_fails_beyond_lot(factory: Cli) -> None:
+    factory.inspection("INS-DQ", lot_size=100)
+    legacy_row(factory, "UPDATE inspections SET sample_size = 140 WHERE code = 'INS-DQ'")
+    run = factory.negative("pipeline run", kind="dq_inspection_sample", as_of="2026-03-20")
+    assert run["summary"]["inspections_sample_beyond_lot"] == 1
+
+
+def test_dq_defect_total_fails_on_mismatch(factory: Cli) -> None:
+    factory.inspection("INS-DT", lot_size=1000)
+    factory.defect_record(
+        inspection_id="INS-DT", defect_code="OPEN-SEAM", category="stitching", count=3
+    )
+    legacy_row(factory, "UPDATE inspections SET defects_found = 7 WHERE code = 'INS-DT'")
+    run = factory.negative("pipeline run", kind="dq_defect_total", as_of="2026-03-20")
+    assert run["summary"]["inspections_defect_total_mismatch"] == 1
+
+
+def test_dq_rework_bundle_fails_beyond_quantity(factory: Cli) -> None:
+    cut_plan(factory, "CP-RW", planned_qty=100)
+    factory.bundle("BND-RW", cut_plan_id="CP-RW", quantity=40)
+    factory.rework_order(
+        "RW-DQ", bundle_id="BND-RW", defect_code="OPEN-SEAM", quantity=10, opened_date="2026-03-22"
+    )
+    legacy_row(factory, "UPDATE rework_orders SET quantity = 55 WHERE code = 'RW-DQ'")
+    run = factory.negative("pipeline run", kind="dq_rework_bundle", as_of="2026-03-25")
+    assert run["summary"]["rework_beyond_bundle_quantity"] == 1
+
+
+def test_dq_subcontract_received_fails_beyond_sent(factory: Cli) -> None:
+    factory.subcontract_order(
+        "SUB-DQ",
+        vendor="Wash Co",
+        process="washing",
+        quantity=100,
+        rate_cents_per_piece="0.30",
+        sent_date="2026-03-01",
+        due_date="2026-03-15",
+    )
+    legacy_row(
+        factory,
+        "UPDATE subcontract_orders SET received_qty = 90, rejected_qty = 20 WHERE code = 'SUB-DQ'",
+    )
+    run = factory.negative("pipeline run", kind="dq_subcontract_received", as_of="2026-03-20")
+    assert run["summary"]["subcontract_received_beyond_sent"] == 1

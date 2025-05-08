@@ -38,6 +38,12 @@ PIPELINE_KINDS = (
     "dq_bundle_cutplan",
     "dq_cutplan_order",
     "dq_finishing_defects",
+    "dq_invoice_overpaid",
+    "dq_debit_overpaid",
+    "dq_inspection_sample",
+    "dq_defect_total",
+    "dq_rework_bundle",
+    "dq_subcontract_received",
 )
 
 
