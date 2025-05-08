@@ -101,6 +101,37 @@ PIPELINE_WATCHES: dict[str, tuple[str, str]] = {
         "penalties_days_beyond_week",
         "SELECT COUNT(*) AS n FROM penalty_accruals WHERE days_late > week_no * 7",
     ),
+    "dq_roll_inspected": (
+        "rolls_inspected_beyond_length",
+        "SELECT COUNT(*) AS n FROM fabric_rolls WHERE inspected_m COLLATE DEC > length_m",
+    ),
+    "dq_reservation_roll": (
+        "rolls_reserved_beyond_length",
+        "SELECT COUNT(*) AS n FROM fabric_rolls fr WHERE"
+        " (SELECT dec_sum(r.metres) FROM reservations r WHERE r.roll_id = fr.id"
+        "  AND r.status IN ('held', 'issued')) COLLATE DEC > fr.length_m",
+    ),
+    "dq_remnant_roll": (
+        "remnants_beyond_roll_length",
+        "SELECT COUNT(*) AS n FROM remnants rm JOIN fabric_rolls fr ON fr.id = rm.roll_id"
+        " WHERE rm.metres COLLATE DEC > fr.length_m",
+    ),
+    "dq_bundle_cutplan": (
+        "cut_plans_bundled_beyond_plan",
+        "SELECT COUNT(*) AS n FROM cut_plans cp WHERE"
+        " (SELECT COALESCE(SUM(b.quantity), 0) FROM bundles b"
+        "  WHERE b.cut_plan_id = cp.id) > cp.planned_qty",
+    ),
+    "dq_cutplan_order": (
+        "cut_plans_beyond_order_quantity",
+        "SELECT COUNT(*) AS n FROM cut_plans cp"
+        " JOIN purchase_orders po ON po.id = cp.po_id"
+        " WHERE cp.planned_qty > po.quantity",
+    ),
+    "dq_finishing_defects": (
+        "finishing_defects_beyond_quantity",
+        "SELECT COUNT(*) AS n FROM finishing_entries WHERE defects > quantity",
+    ),
 }
 DQ_KINDS = frozenset(kind for kind in PIPELINE_WATCHES if kind.startswith("dq_"))
 PIPELINE_KINDS = tuple(PIPELINE_WATCHES)
