@@ -439,6 +439,19 @@ _V13: tuple[str, ...] = (
     """CREATE INDEX idx_certs_operator ON operator_certifications(operator_code)""",
 )
 
+_V14: tuple[str, ...] = (
+    """ALTER TABLE pipeline_runs ADD COLUMN actor TEXT NOT NULL DEFAULT ''""",
+    """ALTER TABLE pipeline_runs ADD COLUMN assertion TEXT NOT NULL DEFAULT ''""",
+    """ALTER TABLE pipeline_runs ADD COLUMN violations INTEGER NOT NULL DEFAULT 0""",
+    """CREATE TABLE bundle_imports (
+        id INTEGER PRIMARY KEY, actor TEXT NOT NULL, path TEXT NOT NULL,
+        applied INTEGER NOT NULL DEFAULT 0, refused INTEGER NOT NULL DEFAULT 0,
+        refusal_rate_bp INTEGER NOT NULL DEFAULT 0,
+        stamp TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL)""",
+    """CREATE INDEX idx_bundle_imports_created ON bundle_imports(created_at)""",
+    """CREATE INDEX idx_pipeline_runs_kind ON pipeline_runs(kind, id)""",
+)
+
 MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (1, _V1),
     (2, _V2),
@@ -453,6 +466,7 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (11, _V11),
     (12, _V12),
     (13, _V13),
+    (14, _V14),
 )
 
 TABLES: frozenset[str] = frozenset(
@@ -512,6 +526,7 @@ TABLES: frozenset[str] = frozenset(
         "audit_log",
         "idempotency_keys",
         "pipeline_runs",
+        "bundle_imports",
         "settings",
         "schema_meta",
     }

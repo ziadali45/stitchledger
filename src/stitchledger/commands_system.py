@@ -330,6 +330,9 @@ def _pipeline_run(ctx: Context, values: dict[str, object]) -> tuple[Payload, int
             "started_at": started,
             "finished_at": now_iso(),
             "summary": json.dumps(summary, sort_keys=True),
+            "actor": ctx.actor,
+            "assertion": str(summary.get("assertion", "")),
+            "violations": int(summary[summary_key]) if kind in DQ_KINDS else 0,
         },
         actor=ctx.actor,
         action="pipeline.run",
@@ -341,8 +344,10 @@ def _pipeline_run(ctx: Context, values: dict[str, object]) -> tuple[Payload, int
 def _pipeline_health(ctx: Context, values: dict[str, object]) -> tuple[Payload, int]:
     session = ctx.db()
     _pipeline_health_rows = session.fetchall(
-        "SELECT kind, MAX(id) AS last_run, MAX(finished_at) AS last_finished"
-        " FROM pipeline_runs GROUP BY kind"
+        "SELECT kind, finished_at AS last_finished, actor AS last_actor,"
+        " assertion AS last_assertion, violations AS last_violations"
+        " FROM pipeline_runs WHERE id IN"
+        " (SELECT MAX(id) FROM pipeline_runs GROUP BY kind)"
     )
     seen = {str(r["kind"]): r for r in _pipeline_health_rows}
     out = [
@@ -350,6 +355,9 @@ def _pipeline_health(ctx: Context, values: dict[str, object]) -> tuple[Payload, 
             "kind": kind,
             "state": "completed" if kind in seen else "never_run",
             "last_finished": seen[kind]["last_finished"] if kind in seen else None,
+            "last_actor": seen[kind]["last_actor"] if kind in seen else None,
+            "last_assertion": seen[kind]["last_assertion"] if kind in seen else None,
+            "last_violations": seen[kind]["last_violations"] if kind in seen else None,
         }
         for kind in PIPELINE_KINDS
     ]
