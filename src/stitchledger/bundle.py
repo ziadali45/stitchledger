@@ -222,14 +222,33 @@ def import_bundle(session: Session, path: Path, *, actor: str) -> tuple[dict[str
             refusals.append(
                 {"table": table, "code": "bundle_unknown_table", "rows": len(tables[table])}
             )
+    total_rows = applied + len(refusals)
+    refusal_rate_bp = (len(refusals) * 10000 // total_rows) if total_rows else 0
     with session.transaction():
+        import_id = session.insert(
+            "bundle_imports",
+            {
+                "actor": actor,
+                "path": str(path),
+                "applied": applied,
+                "refused": len(refusals),
+                "refusal_rate_bp": refusal_rate_bp,
+                "stamp": str(check["stamp"]),
+                "created_at": now_iso(),
+            },
+            actor=actor,
+            action="bundle.import",
+            audit=False,
+        )
         session.audit(
             actor, "bundle.import", "bundle", 0, f"applied={applied} refused={len(refusals)}"
         )
     payload: dict[str, object] = {
         "path": str(path),
+        "import_id": import_id,
         "applied": applied,
         "refused": len(refusals),
+        "refusal_rate_bp": refusal_rate_bp,
         "refusals": refusals,
         "stamp": check["stamp"],
         "partial": bool(refusals),
