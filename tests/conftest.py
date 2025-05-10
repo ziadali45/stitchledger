@@ -86,6 +86,26 @@ def assert_calc_refusal(name: str, params: dict[str, str], code: str = "out_of_r
     assert error.exit_code == 2
 
 
+def calc_table(
+    name: str, params: tuple[str, ...], rows: list[tuple[tuple[object, ...], dict[str, object]]]
+) -> list[tuple[str, dict[str, str], dict[str, object]]]:
+    """Case rows for one calculator with parameter names stated once.
+
+    Each row is the parameter values in declared order (``None`` omits
+    an optional parameter) beside the exact expected outcomes, so a
+    family table states its parameter names once instead of repeating
+    the same dict keys in every case.
+    """
+    return [
+        (
+            name,
+            {key: str(value) for key, value in zip(params, values) if value is not None},
+            expected,
+        )
+        for values, expected in rows
+    ]
+
+
 def calc_cases(
     cases: list[tuple[str, dict[str, str], dict[str, object]]], group: str | None = None
 ) -> Callable[[Callable[[], None]], Callable[..., None]]:
