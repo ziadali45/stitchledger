@@ -218,4 +218,173 @@ def eyelet_spacing_load(values: Values) -> CalcResult:
     }
 
 
+@C("courses_per_cm wales_per_cm panel_width_cm panel_length_cm")
+def knit_panel_stitch_count(values: Values) -> CalcResult:
+    """Total loops in a knitted panel from course and wale density.
+
+    Course density times panel length is the row count and wale
+    density times width the needle count; their product is the loop
+    count every yarn and time estimate for the panel starts from.
+    """
+    courses = values.positive("courses_per_cm")
+    wales = values.positive("wales_per_cm")
+    width_cm = values.positive("panel_width_cm")
+    length_cm = values.positive("panel_length_cm")
+    rows = courses * length_cm
+    needles = wales * width_cm
+    loops = rows * needles
+    return "panel_large" if loops > 200000 else "panel_standard", {
+        "course_rows": v.quantize(rows, "1"),
+        "needle_wales": v.quantize(needles, "1"),
+        "total_loops": v.quantize(loops, "1"),
+        "loops_per_cm2": v.quantize(courses * wales),
+    }
+
+
+@C("total_loops:i loop_length_mm yarn_tex")
+def knit_yarn_consumption(values: Values) -> CalcResult:
+    """Yarn metres and grams for a loop count at a stated loop length.
+
+    Loop length is the yarn in one stitch; times the loop count it
+    is the panel's yarn length, and tex (grams per kilometre) turns
+    length into the weight the store issues against.
+    """
+    loops = values.positive_int("total_loops")
+    loop_mm = values.positive("loop_length_mm")
+    tex = values.positive("yarn_tex")
+    metres = Decimal(loops) * loop_mm / 1000
+    grams = metres * tex / 1000
+    return "yarn_heavy" if grams > 500 else "yarn_standard", {
+        "yarn_metres": v.quantize(metres, "0.1"),
+        "yarn_grams": v.quantize(grams, "0.1"),
+        "grams_per_thousand_loops": v.quantize(grams * 1000 / loops, "0.001"),
+    }
+
+
+@C("finished_length_cm shrinkage_bp:bp")
+def knit_shrinkage_allowance(values: Values) -> CalcResult:
+    """Knit length to produce so the washed panel meets finished size.
+
+    Shrinkage is stated on the knitted length, so the allowance
+    divides by the retained share rather than adding the same
+    percentage to the finished length, which would undershoot.
+    """
+    finished = values.positive("finished_length_cm")
+    shrink = values.bp_frac("shrinkage_bp")
+    if shrink >= 1:
+        raise out_of_range("shrinkage cannot reach the whole panel", field="shrinkage_bp")
+    knit_length = finished / (1 - shrink)
+    return "shrinkage_high" if shrink > Decimal("0.08") else "shrinkage_held", {
+        "knit_length_cm": v.quantize(knit_length),
+        "allowance_cm": v.quantize(knit_length - finished),
+        "retained_pct": v.quantize((1 - shrink) * 100),
+    }
+
+
+@C("original_cm stretched_cm recovered_cm")
+def knit_rib_recovery(values: Values) -> CalcResult:
+    """Rib recovery share after a stated stretch and release.
+
+    Recovery is the regained extension over the imposed extension;
+    a rib that keeps most of its stretch bags at cuffs and hems
+    however good the panel body looks off the machine.
+    """
+    original = values.positive("original_cm")
+    stretched = values.positive("stretched_cm")
+    recovered = values.positive("recovered_cm")
+    if stretched <= original:
+        raise out_of_range("stretched length must exceed original", field="stretched_cm")
+    if recovered < original:
+        raise out_of_range("recovered length cannot shrink below original", field="recovered_cm")
+    imposed = stretched - original
+    regained = stretched - recovered
+    recovery = regained / imposed
+    return "rib_baggy" if recovery < Decimal("0.85") else "rib_recovers", {
+        "recovery_pct": v.quantize(recovery * 100),
+        "residual_growth_cm": v.quantize(recovered - original),
+        "stretch_pct": v.quantize(imposed * 100 / original),
+    }
+
+
+@C("panel_width_cm panel_length_cm gsm")
+def knit_panel_weight(values: Values) -> CalcResult:
+    """Panel weight from dimensions and fabric grams per square metre.
+
+    Area times GSM is the panel weight the linking and packing
+    stages handle; stated per panel it checks the yarn issue
+    against what actually came off the machine.
+    """
+    width_cm = values.positive("panel_width_cm")
+    length_cm = values.positive("panel_length_cm")
+    gsm = values.positive("gsm")
+    area_m2 = width_cm * length_cm / 10000
+    grams = area_m2 * gsm
+    return "panel_heavy" if grams > 400 else "panel_light", {
+        "area_m2": v.quantize(area_m2, "0.0001"),
+        "panel_grams": v.quantize(grams, "0.1"),
+        "grams_per_metre_width": v.quantize(grams / (width_cm / 100), "0.1"),
+    }
+
+
+@C("gauge:i bed_width_inches")
+def knit_machine_needle_count(values: Values) -> CalcResult:
+    """Needle pitch and count for a flat-bed gauge and bed width.
+
+    Gauge is needles per inch, so pitch is the inch divided by
+    gauge; bed width times gauge is the needle count that caps
+    panel width before fashioning marks are even considered.
+    """
+    gauge = values.positive_int("gauge")
+    bed_inches = values.positive("bed_width_inches")
+    pitch_mm = Decimal("25.4") / gauge
+    needles = Decimal(gauge) * bed_inches
+    return "fine_gauge" if gauge >= 14 else "coarse_gauge", {
+        "pitch_mm": v.quantize(pitch_mm, "0.001"),
+        "needle_count": v.quantize(needles, "1"),
+        "max_panel_cm": v.quantize(bed_inches * Decimal("2.54"), "0.1"),
+    }
+
+
+@C("total_loops:i machine_speed_spm:i efficiency_bp:bp")
+def knit_stitch_time(values: Values) -> CalcResult:
+    """Machine minutes for a loop count at speed and efficiency.
+
+    Nameplate stitches per minute overstates a shift; dividing by
+    the efficiency share states the minutes the panel really
+    occupies the bed, which is what capacity planning consumes.
+    """
+    loops = values.positive_int("total_loops")
+    speed = values.positive_int("machine_speed_spm")
+    efficiency = values.bp_frac("efficiency_bp")
+    if efficiency <= 0:
+        raise out_of_range("efficiency must be positive", field="efficiency_bp")
+    raw_minutes = Decimal(loops) / speed
+    planned = raw_minutes / efficiency
+    return "panel_slow" if planned > 60 else "panel_quick", {
+        "raw_minutes": v.quantize(raw_minutes),
+        "planned_minutes": v.quantize(planned),
+        "panels_per_shift": v.quantize(Decimal(480) / planned),
+    }
+
+
+@C("panels:i linking_minutes_each operators:i")
+def knit_linking_capacity(values: Values) -> CalcResult:
+    """Linking hours and elapsed shift share for a panel batch.
+
+    Linking is hand-paced work after the machine; total minutes
+    over operators is elapsed time, and against a shift it states
+    whether linking or knitting gates the order.
+    """
+    panels = values.positive_int("panels")
+    minutes_each = values.positive("linking_minutes_each")
+    operators = values.positive_int("operators")
+    total_minutes = Decimal(panels) * minutes_each
+    elapsed = total_minutes / operators
+    return "linking_bottleneck" if elapsed > 480 else "linking_held", {
+        "total_linking_minutes": v.quantize(total_minutes, "0.1"),
+        "elapsed_minutes": v.quantize(elapsed, "0.1"),
+        "panels_per_operator": v.quantize(Decimal(panels) / operators),
+    }
+
+
 SEWING_OPS_MODEL_CALCS: tuple[Calc, ...] = C.calcs
