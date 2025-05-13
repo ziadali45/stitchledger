@@ -7,105 +7,136 @@ runs 28 garments; heat index 5000*4/(80*100) = 2.50.
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals
+from tests.conftest import calc_cases, calc_refusals, calc_table
 
-SEWING_OPS_CASES = [
-    (
+SEWING_OPS_CASES = (
+    calc_table(
         "stitch-length-strength",
-        {"stitches_per_cm": "5", "thread_strength_n": "12", "seam_length_cm": "40"},
-        {"stitches_in_seam": 200, "thread_load_capacity_n": "60.00", "stitch_length_mm": "2.00"},
-    ),
-    (
-        "stitch-length-strength",
-        {"stitches_per_cm": "7", "thread_strength_n": "10", "seam_length_cm": "30"},
-        {"stitches_in_seam": 210, "verdict": "dense_stitch"},
-    ),
-    (
+        ("stitches_per_cm", "thread_strength_n", "seam_length_cm"),
+        [
+            (
+                ("5", "12", "40"),
+                {
+                    "stitches_in_seam": 200,
+                    "thread_load_capacity_n": "60.00",
+                    "stitch_length_mm": "2.00",
+                },
+            ),
+            (("7", "10", "30"), {"stitches_in_seam": 210, "verdict": "dense_stitch"}),
+        ],
+    )
+    + calc_table(
         "seam-grin-risk",
-        {"seam_allowance_cm": "1", "fabric_weight_gsm": "300", "tension_bp": "8000"},
-        {"grin_index": "2.4000", "allowance_mm": "10.00", "verdict": "grin_risk"},
-    ),
-    (
-        "seam-grin-risk",
-        {"seam_allowance_cm": "1.5", "fabric_weight_gsm": "150", "tension_bp": "5000"},
-        {"grin_index": "0.5000", "verdict": "seam_closed"},
-    ),
-    (
+        ("seam_allowance_cm", "fabric_weight_gsm", "tension_bp"),
+        [
+            (
+                ("1", "300", "8000"),
+                {"grin_index": "2.4000", "allowance_mm": "10.00", "verdict": "grin_risk"},
+            ),
+            (("1.5", "150", "5000"), {"grin_index": "0.5000", "verdict": "seam_closed"}),
+        ],
+    )
+    + calc_table(
         "bobbin-capacity-plan",
-        {"bobbin_thread_m": "90", "seam_length_m": "3", "garments": "500"},
-        {"garments_per_bobbin": 28, "bobbins_for_order": 18, "thread_per_garment_m": "3.15"},
-    ),
-    (
-        "bobbin-capacity-plan",
-        {"bobbin_thread_m": "30", "seam_length_m": "4", "garments": "100", "waste_bp": "0"},
-        {"garments_per_bobbin": 7, "verdict": "frequent_changes"},
-    ),
-    (
+        ("bobbin_thread_m", "seam_length_m", "garments", "waste_bp"),
+        [
+            (
+                ("90", "3", "500", None),
+                {
+                    "garments_per_bobbin": 28,
+                    "bobbins_for_order": 18,
+                    "thread_per_garment_m": "3.15",
+                },
+            ),
+            (("30", "4", "100", "0"), {"garments_per_bobbin": 7, "verdict": "frequent_changes"}),
+        ],
+    )
+    + calc_table(
         "needle-heat-risk",
-        {"speed_spm": "5000", "fabric_layers": "4", "needle_size_nm": "80"},
-        {"heat_index": "2.5000", "stitches_per_second": "83.33", "verdict": "cool_running"},
-    ),
-    (
-        "needle-heat-risk",
-        {"speed_spm": "7000", "fabric_layers": "12", "needle_size_nm": "65"},
-        {"heat_index": "12.9231", "verdict": "melt_risk"},
-    ),
-    (
+        ("speed_spm", "fabric_layers", "needle_size_nm"),
+        [
+            (
+                ("5000", "4", "80"),
+                {"heat_index": "2.5000", "stitches_per_second": "83.33", "verdict": "cool_running"},
+            ),
+            (("7000", "12", "65"), {"heat_index": "12.9231", "verdict": "melt_risk"}),
+        ],
+    )
+    + calc_table(
         "thread-tension-balance",
-        {"needle_tension_cn": "120", "bobbin_tension_cn": "60"},
-        {"tension_ratio": "2.0000", "total_tension_cn": "180.00", "verdict": "balanced_lock"},
-    ),
-    (
-        "thread-tension-balance",
-        {"needle_tension_cn": "180", "bobbin_tension_cn": "60"},
-        {"tension_ratio": "3.0000", "verdict": "needle_tight"},
-    ),
-    (
+        ("needle_tension_cn", "bobbin_tension_cn"),
+        [
+            (
+                ("120", "60"),
+                {
+                    "tension_ratio": "2.0000",
+                    "total_tension_cn": "180.00",
+                    "verdict": "balanced_lock",
+                },
+            ),
+            (("180", "60"), {"tension_ratio": "3.0000", "verdict": "needle_tight"}),
+        ],
+    )
+    + calc_table(
         "presser-foot-pressure",
-        {"spring_force_n": "30", "foot_area_cm2": "6", "fabric_layers": "2"},
-        {"foot_pressure_n_cm2": "5.0000", "pressure_per_layer": "2.5000", "verdict": "feeding"},
-    ),
-    (
-        "presser-foot-pressure",
-        {"spring_force_n": "6", "foot_area_cm2": "6", "fabric_layers": "2"},
-        {"foot_pressure_n_cm2": "1.0000", "verdict": "ply_creep"},
-    ),
-    (
+        ("spring_force_n", "foot_area_cm2", "fabric_layers"),
+        [
+            (
+                ("30", "6", "2"),
+                {
+                    "foot_pressure_n_cm2": "5.0000",
+                    "pressure_per_layer": "2.5000",
+                    "verdict": "feeding",
+                },
+            ),
+            (("6", "6", "2"), {"foot_pressure_n_cm2": "1.0000", "verdict": "ply_creep"}),
+        ],
+    )
+    + calc_table(
         "seam-pucker-index",
-        {"stitches_per_cm": "6", "thread_tension_cn": "150", "fabric_gsm": "100"},
-        {"pucker_index": "9.0000", "verdict": "pucker_risk"},
-    ),
-    (
-        "seam-pucker-index",
-        {"stitches_per_cm": "4", "thread_tension_cn": "80", "fabric_gsm": "250"},
-        {"pucker_index": "1.2800", "verdict": "flat_seam"},
-    ),
-    (
+        ("stitches_per_cm", "thread_tension_cn", "fabric_gsm"),
+        [
+            (("6", "150", "100"), {"pucker_index": "9.0000", "verdict": "pucker_risk"}),
+            (("4", "80", "250"), {"pucker_index": "1.2800", "verdict": "flat_seam"}),
+        ],
+    )
+    + calc_table(
         "bartack-density-strength",
-        {"bartack_stitches": "42", "thread_strength_n": "12", "bartack_length_mm": "10"},
-        {"holding_strength_n": "352.80", "stitches_per_mm": "4.20", "verdict": "anchor_strong"},
-    ),
-    (
+        ("bartack_stitches", "thread_strength_n", "bartack_length_mm"),
+        [
+            (
+                ("42", "12", "10"),
+                {
+                    "holding_strength_n": "352.80",
+                    "stitches_per_mm": "4.20",
+                    "verdict": "anchor_strong",
+                },
+            )
+        ],
+    )
+    + calc_table(
         "snap-pull-margin",
-        {"snap_pull_n": "90", "required_pull_n": "70", "snaps": "5"},
-        {"pull_margin_n": "20.00", "margin_pct": "28.57", "garment_pull_total_n": "450.00"},
-    ),
-    (
-        "snap-pull-margin",
-        {"snap_pull_n": "60", "required_pull_n": "70", "snaps": "5"},
-        {"pull_margin_n": "-10.00", "verdict": "snap_weak"},
-    ),
-    (
+        ("snap_pull_n", "required_pull_n", "snaps"),
+        [
+            (
+                ("90", "70", "5"),
+                {"pull_margin_n": "20.00", "margin_pct": "28.57", "garment_pull_total_n": "450.00"},
+            ),
+            (("60", "70", "5"), {"pull_margin_n": "-10.00", "verdict": "snap_weak"}),
+        ],
+    )
+    + calc_table(
         "eyelet-spacing-load",
-        {"eyelet_spacing_cm": "2.5", "load_per_eyelet_n": "40", "eyelets": "9"},
-        {"total_load_n": "360.00", "edge_length_cm": "20.00", "load_per_cm_n": "16.00"},
-    ),
-    (
-        "eyelet-spacing-load",
-        {"eyelet_spacing_cm": "1.5", "load_per_eyelet_n": "40", "eyelets": "9"},
-        {"load_per_cm_n": "26.67", "verdict": "tear_out_risk"},
-    ),
-]
+        ("eyelet_spacing_cm", "load_per_eyelet_n", "eyelets"),
+        [
+            (
+                ("2.5", "40", "9"),
+                {"total_load_n": "360.00", "edge_length_cm": "20.00", "load_per_cm_n": "16.00"},
+            ),
+            (("1.5", "40", "9"), {"load_per_cm_n": "26.67", "verdict": "tear_out_risk"}),
+        ],
+    )
+)
 
 SEWING_OPS_REFUSALS = [
     ("bobbin-capacity-plan", {"bobbin_thread_m": "2", "seam_length_m": "3", "garments": "10"})
