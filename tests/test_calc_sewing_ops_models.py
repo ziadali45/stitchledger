@@ -136,10 +136,105 @@ SEWING_OPS_CASES = (
             (("1.5", "40", "9"), {"load_per_cm_n": "26.67", "verdict": "tear_out_risk"}),
         ],
     )
+    + calc_table(
+        "knit-panel-stitch-count",
+        ("courses_per_cm", "wales_per_cm", "panel_width_cm", "panel_length_cm"),
+        [
+            (
+                ("4", "3", "50", "60"),
+                {
+                    "course_rows": "240",
+                    "needle_wales": "150",
+                    "total_loops": "36000",
+                    "verdict": "panel_standard",
+                },
+            ),
+            (
+                ("6", "5", "60", "80"),
+                {"total_loops": "144000", "loops_per_cm2": "30.00", "verdict": "panel_standard"},
+            ),
+        ],
+    )
+    + calc_table(
+        "knit-yarn-consumption",
+        ("total_loops", "loop_length_mm", "yarn_tex"),
+        [
+            (
+                ("108000", "5", "30"),
+                {"yarn_metres": "540.0", "yarn_grams": "16.2", "verdict": "yarn_standard"},
+            ),
+            (
+                ("900000", "6", "120"),
+                {"yarn_metres": "5400.0", "yarn_grams": "648.0", "verdict": "yarn_heavy"},
+            ),
+        ],
+    )
+    + calc_table(
+        "knit-shrinkage-allowance",
+        ("finished_length_cm", "shrinkage_bp"),
+        [
+            (
+                ("60", "500"),
+                {"knit_length_cm": "63.16", "allowance_cm": "3.16", "verdict": "shrinkage_held"},
+            ),
+            (("60", "1200"), {"knit_length_cm": "68.18", "verdict": "shrinkage_high"}),
+        ],
+    )
+    + calc_table(
+        "knit-rib-recovery",
+        ("original_cm", "stretched_cm", "recovered_cm"),
+        [
+            (
+                ("10", "15", "10.5"),
+                {"recovery_pct": "90.00", "residual_growth_cm": "0.50", "verdict": "rib_recovers"},
+            ),
+            (("10", "15", "12"), {"recovery_pct": "60.00", "verdict": "rib_baggy"}),
+        ],
+    )
+    + calc_table(
+        "knit-panel-weight",
+        ("panel_width_cm", "panel_length_cm", "gsm"),
+        [
+            (
+                ("50", "60", "220"),
+                {"area_m2": "0.3000", "panel_grams": "66.0", "verdict": "panel_light"},
+            ),
+            (("80", "100", "600"), {"panel_grams": "480.0", "verdict": "panel_heavy"}),
+        ],
+    )
+    + calc_table(
+        "knit-machine-needle-count",
+        ("gauge", "bed_width_inches"),
+        [
+            (("14", "52"), {"pitch_mm": "1.814", "needle_count": "728", "verdict": "fine_gauge"}),
+            (("7", "48"), {"pitch_mm": "3.629", "needle_count": "336", "verdict": "coarse_gauge"}),
+        ],
+    )
+    + calc_table(
+        "knit-stitch-time",
+        ("total_loops", "machine_speed_spm", "efficiency_bp"),
+        [
+            (("108000", "1200", "8000"), {"planned_minutes": "112.50", "verdict": "panel_slow"}),
+            (
+                ("36000", "1500", "9000"),
+                {"raw_minutes": "24.00", "planned_minutes": "26.67", "verdict": "panel_quick"},
+            ),
+        ],
+    )
+    + calc_table(
+        "knit-linking-capacity",
+        ("panels", "linking_minutes_each", "operators"),
+        [
+            (("240", "6", "4"), {"elapsed_minutes": "360.0", "verdict": "linking_held"}),
+            (("480", "8", "4"), {"elapsed_minutes": "960.0", "verdict": "linking_bottleneck"}),
+        ],
+    )
 )
 
 SEWING_OPS_REFUSALS = [
-    ("bobbin-capacity-plan", {"bobbin_thread_m": "2", "seam_length_m": "3", "garments": "10"})
+    ("bobbin-capacity-plan", {"bobbin_thread_m": "2", "seam_length_m": "3", "garments": "10"}),
+    ("knit-rib-recovery", {"original_cm": "10", "stretched_cm": "9", "recovered_cm": "10"}),
+    ("knit-shrinkage-allowance", {"finished_length_cm": "60", "shrinkage_bp": "10000"}),
 ]
 
 
