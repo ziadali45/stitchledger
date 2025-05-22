@@ -249,4 +249,161 @@ def crease_recovery_angle(values: Values) -> CalcResult:
     }
 
 
+@C("fill_power:i garment_volume_litres")
+def down_fill_weight(values: Values) -> CalcResult:
+    """Down grams to fill a garment volume at a stated fill power.
+
+    Fill power is cubic inches lofted by one ounce, so volume in
+    cubic inches over fill power is ounces; converted to grams it
+    is the fill weight the baffle stations weigh out per garment.
+    """
+    fill_power = values.positive_int("fill_power")
+    volume_litres = values.positive("garment_volume_litres")
+    cubic_inches = volume_litres * Decimal("61.024")
+    ounces = cubic_inches / fill_power
+    grams = ounces * Decimal("28.35")
+    return "fill_heavy" if grams > 400 else "fill_standard", {
+        "cubic_inches": v.quantize(cubic_inches, "0.1"),
+        "fill_ounces": v.quantize(ounces),
+        "fill_grams": v.quantize(grams, "0.1"),
+    }
+
+
+@C("thickness_mm conductivity_w_mk")
+def insulation_clo_value(values: Values) -> CalcResult:
+    """Clo insulation value from layer thickness and conductivity.
+
+    Thermal resistance is thickness over conductivity; one clo is
+    0.155 of resistance, so the quotient states warmth on the
+    scale buyers specify for winter outerwear.
+    """
+    thickness_mm = values.positive("thickness_mm")
+    conductivity = values.positive("conductivity_w_mk")
+    resistance = (thickness_mm / 1000) / conductivity
+    clo = resistance / Decimal("0.155")
+    return "insulation_warm" if clo >= 2 else "insulation_light", {
+        "thermal_resistance": v.quantize(resistance, "0.001"),
+        "clo": v.quantize(clo),
+        "thickness_cm": v.quantize(thickness_mm / 10),
+    }
+
+
+@C("chambers:i fill_grams_total tolerance_bp:bp")
+def baffle_chamber_fill(values: Values) -> CalcResult:
+    """Fill grams per baffle chamber and the weighing tolerance band.
+
+    Total fill over chambers is the station target; the tolerance
+    band around it states how far a chamber may drift before cold
+    spots show on the thermal image.
+    """
+    chambers = values.positive_int("chambers")
+    total_grams = values.positive("fill_grams_total")
+    tolerance = values.bp_frac("tolerance_bp")
+    per_chamber = total_grams / chambers
+    band = per_chamber * tolerance
+    return "chambers_many" if chambers > 24 else "chambers_standard", {
+        "grams_per_chamber": v.quantize(per_chamber, "0.1"),
+        "tolerance_grams": v.quantize(band, "0.1"),
+        "low_grams": v.quantize(per_chamber - band, "0.1"),
+        "high_grams": v.quantize(per_chamber + band, "0.1"),
+    }
+
+
+@C("shell_area_m2 shell_gsm waste_bp:bp")
+def shell_fabric_weight(values: Values) -> CalcResult:
+    """Shell fabric grams per garment including cutting waste.
+
+    Area times GSM is net shell weight; grossing up by the waste
+    share states what the cutting room actually consumes, which
+    is the figure fabric purchasing must cover.
+    """
+    area = values.positive("shell_area_m2")
+    gsm = values.positive("shell_gsm")
+    waste = values.bp_frac("waste_bp")
+    net_grams = area * gsm
+    gross_grams = net_grams * (1 + waste)
+    return "shell_heavy" if gross_grams > 300 else "shell_light", {
+        "net_grams": v.quantize(net_grams, "0.1"),
+        "gross_grams": v.quantize(gross_grams, "0.1"),
+        "waste_grams": v.quantize(gross_grams - net_grams, "0.1"),
+    }
+
+
+@C("seam_metres_per_garment garments:i waste_bp:bp roll_length_m")
+def seam_tape_requirement(values: Values) -> CalcResult:
+    """Seam-sealing tape metres and rolls for a waterproof order.
+
+    Tape follows every sealed seam, so per-garment metres times
+    garments grossed for waste over roll length states the rolls
+    to order; a part roll still has to be bought whole.
+    """
+    seam_metres = values.positive("seam_metres_per_garment")
+    garments = values.positive_int("garments")
+    waste = values.bp_frac("waste_bp")
+    roll_length = values.positive("roll_length_m")
+    net_metres = seam_metres * Decimal(garments)
+    gross_metres = net_metres * (1 + waste)
+    rolls = ceil(gross_metres / roll_length)
+    return "tape_large_order" if rolls > 50 else "tape_standard", {
+        "net_metres": v.quantize(net_metres, "0.1"),
+        "gross_metres": v.quantize(gross_metres, "0.1"),
+        "rolls": rolls,
+    }
+
+
+@C("hydrostatic_head_mm:i required_head_mm:i")
+def waterproof_head_grade(values: Values) -> CalcResult:
+    """Hydrostatic head margin over the buyer's waterproof requirement.
+
+    Head in millimetres is the water column the shell resists;
+    margin over requirement states whether seam sealing or the
+    membrane itself is the weak point in rain testing.
+    """
+    head = values.positive_int("hydrostatic_head_mm")
+    required = values.positive_int("required_head_mm")
+    margin = head - required
+    return "waterproof_held" if margin >= 0 else "waterproof_short", {
+        "margin_mm": margin,
+        "margin_pct": v.quantize(Decimal(margin) * 100 / required),
+        "head_metres": v.quantize(Decimal(head) / 1000),
+    }
+
+
+@C("mvtr_g_m2_day:i required_mvtr:i")
+def breathability_mvtr_grade(values: Values) -> CalcResult:
+    """Moisture vapour transmission against the breathability requirement.
+
+    MVTR states grams of vapour escaping per square metre a day;
+    the ratio to requirement separates a rain shell that breathes
+    from one that merely keeps rain out and sweat in.
+    """
+    mvtr = values.positive_int("mvtr_g_m2_day")
+    required = values.positive_int("required_mvtr")
+    ratio = Decimal(mvtr) / required
+    return "breathable" if ratio >= 1 else "clammy", {
+        "mvtr_ratio": v.quantize(ratio, "0.001"),
+        "surplus_g_m2_day": mvtr - required,
+        "surplus_pct": v.quantize((ratio - 1) * 100),
+    }
+
+
+@C("zip_length_cm rate_cents_per_cm:m garments:i")
+def waterproof_zip_cost(values: Values) -> CalcResult:
+    """Waterproof zip cost per garment and across the order.
+
+    Coated zips price by length, so centimetres times the rate is
+    the per-garment trim cost buyers challenge first; across the
+    order it states the purchase commitment.
+    """
+    zip_cm = values.positive("zip_length_cm")
+    rate_cents = values.positive_int("rate_cents_per_cm")
+    garments = values.positive_int("garments")
+    per_garment = ceil(zip_cm * rate_cents)
+    return "zip_dear" if per_garment > 300 else "zip_standard", {
+        "cents_per_garment": per_garment,
+        "order_cost_cents": per_garment * garments,
+        "zip_metres_total": v.quantize(zip_cm * garments / 100, "0.1"),
+    }
+
+
 CLOTH_FINISHING_MODEL_CALCS: tuple[Calc, ...] = C.calcs
