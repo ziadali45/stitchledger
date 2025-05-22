@@ -105,6 +105,91 @@ CLOTH_FINISHING_CASES = [
         {"recovery_angle_degrees": "90"},
         {"recovery_pct": "50.00", "verdict": "creases"},
     ),
+    (
+        "down-fill-weight",
+        {"fill_power": "700", "garment_volume_litres": "60"},
+        {"cubic_inches": "3661.4", "fill_grams": "148.3", "verdict": "fill_standard"},
+    ),
+    (
+        "down-fill-weight",
+        {"fill_power": "550", "garment_volume_litres": "120"},
+        {"fill_grams": "377.5", "verdict": "fill_standard"},
+    ),
+    (
+        "insulation-clo-value",
+        {"thickness_mm": "25", "conductivity_w_mk": "0.04"},
+        {"thermal_resistance": "0.625", "clo": "4.03", "verdict": "insulation_warm"},
+    ),
+    (
+        "insulation-clo-value",
+        {"thickness_mm": "8", "conductivity_w_mk": "0.04"},
+        {"clo": "1.29", "verdict": "insulation_light"},
+    ),
+    (
+        "baffle-chamber-fill",
+        {"chambers": "20", "fill_grams_total": "300", "tolerance_bp": "500"},
+        {"grams_per_chamber": "15.0", "low_grams": "14.2", "high_grams": "15.8"},
+    ),
+    (
+        "baffle-chamber-fill",
+        {"chambers": "30", "fill_grams_total": "300", "tolerance_bp": "1000"},
+        {"grams_per_chamber": "10.0", "verdict": "chambers_many"},
+    ),
+    (
+        "shell-fabric-weight",
+        {"shell_area_m2": "1.8", "shell_gsm": "90", "waste_bp": "1000"},
+        {"net_grams": "162.0", "gross_grams": "178.2", "verdict": "shell_light"},
+    ),
+    (
+        "shell-fabric-weight",
+        {"shell_area_m2": "2.5", "shell_gsm": "140", "waste_bp": "1000"},
+        {"gross_grams": "385.0", "verdict": "shell_heavy"},
+    ),
+    (
+        "seam-tape-requirement",
+        {
+            "seam_metres_per_garment": "6",
+            "garments": "1000",
+            "waste_bp": "500",
+            "roll_length_m": "50",
+        },
+        {"gross_metres": "6300.0", "rolls": 126, "verdict": "tape_large_order"},
+    ),
+    (
+        "seam-tape-requirement",
+        {"seam_metres_per_garment": "4", "garments": "200", "waste_bp": "0", "roll_length_m": "50"},
+        {"rolls": 16, "verdict": "tape_standard"},
+    ),
+    (
+        "waterproof-head-grade",
+        {"hydrostatic_head_mm": "15000", "required_head_mm": "10000"},
+        {"margin_mm": 5000, "margin_pct": "50.00", "verdict": "waterproof_held"},
+    ),
+    (
+        "waterproof-head-grade",
+        {"hydrostatic_head_mm": "8000", "required_head_mm": "10000"},
+        {"margin_mm": -2000, "verdict": "waterproof_short"},
+    ),
+    (
+        "breathability-mvtr-grade",
+        {"mvtr_g_m2_day": "12000", "required_mvtr": "10000"},
+        {"mvtr_ratio": "1.200", "surplus_pct": "20.00", "verdict": "breathable"},
+    ),
+    (
+        "breathability-mvtr-grade",
+        {"mvtr_g_m2_day": "6000", "required_mvtr": "10000"},
+        {"mvtr_ratio": "0.600", "verdict": "clammy"},
+    ),
+    (
+        "waterproof-zip-cost",
+        {"zip_length_cm": "70", "rate_cents_per_cm": "0.04", "garments": "1000"},
+        {"cents_per_garment": 280, "order_cost_cents": 280000, "verdict": "zip_standard"},
+    ),
+    (
+        "waterproof-zip-cost",
+        {"zip_length_cm": "90", "rate_cents_per_cm": "0.05", "garments": "500"},
+        {"cents_per_garment": 450, "verdict": "zip_dear"},
+    ),
 ]
 
 CLOTH_FINISHING_REFUSALS = [
