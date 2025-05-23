@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import assert_calc_refusal
+from tests.conftest import assert_calc_refusal, calc_cases, calc_table
 
 from stitchledger.engine import run_calc
 
@@ -172,3 +172,85 @@ def test_interlining_fusing_yield_grosses_up_area() -> None:
     assert str(interlining_fusing_result["surplus_area_m2"]) == "74.0164"
     assert str(interlining_fusing_result["area_utilisation_pct"]) == "87.66"
     assert str(interlining_fusing_result["net_area_per_piece_m2"]) == "0.0500"
+
+
+SWIM_CASES = (
+    calc_table(
+        "swim-elastic-recovery",
+        ("stretched_length_cm", "recovered_length_cm", "original_length_cm"),
+        [
+            (
+                ("15", "10.1", "10"),
+                {"growth_pct": "1.00", "recovery_pct": "98.00", "verdict": "elastic_recovered"},
+            ),
+            (("15", "10.5", "10"), {"growth_pct": "5.00", "verdict": "elastic_grown"}),
+        ],
+    )
+    + calc_table(
+        "swim-chlorine-resistance",
+        ("strength_before_n", "strength_after_n", "exposure_hours"),
+        [
+            (("200", "170", "100"), {"retained_pct": "85.00", "verdict": "chlorine_resistant"}),
+            (("200", "120", "100"), {"retained_pct": "60.00", "verdict": "chlorine_degraded"}),
+        ],
+    )
+    + calc_table(
+        "swim-upf-rating",
+        ("uv_transmittance_bp", "transmittance_variance_bp"),
+        [
+            (("200", None), {"upf": "50.0", "verdict": "upf_excellent"}),
+            (("500", "100"), {"upf": "16.7", "verdict": "upf_limited"}),
+        ],
+    )
+    + calc_table(
+        "swim-lining-consumption",
+        ("shell_area_m2", "lining_share_bp", "garments", "waste_bp"),
+        [
+            (
+                ("0.4", "10000", "1000", "500"),
+                {"order_lining_m2": "420.0", "verdict": "lining_full"},
+            ),
+            (
+                ("0.4", "5000", "1000", "0"),
+                {"order_lining_m2": "200.0", "verdict": "lining_partial"},
+            ),
+        ],
+    )
+    + calc_table(
+        "swim-cup-grading",
+        ("base_cup_volume_ml", "grade_step_ml", "sizes"),
+        [
+            (("300", "50", "6"), {"largest_ml": "550.0", "verdict": "cup_range_standard"}),
+            (("200", "60", "6"), {"largest_ml": "500.0", "verdict": "cup_range_wide"}),
+        ],
+    )
+    + calc_table(
+        "swim-strap-load",
+        ("body_mass_kg", "straps", "safety_factor"),
+        [
+            (("60", "2", "3"), {"load_per_strap_n": "294.3", "verdict": "strap_heavy_load"}),
+            (("40", "4", "2"), {"load_per_strap_n": "98.1", "verdict": "strap_standard"}),
+        ],
+    )
+    + calc_table(
+        "swim-print-placement",
+        ("panel_width_cm", "motif_width_cm", "repeats"),
+        [
+            (("40", "8", "4"), {"coverage_pct": "80.00", "verdict": "print_fits"}),
+            (("40", "8", "6"), {"margin_cm": "-8.0", "verdict": "print_overflows"}),
+        ],
+    )
+    + calc_table(
+        "swim-saltwater-fade",
+        ("colour_change_grade", "exposure_cycles", "required_grade"),
+        [
+            (("4.5", "20", "4"), {"grade_margin": "0.50", "verdict": "fade_held"}),
+            (("3.5", "20", "4"), {"grade_margin": "-0.50", "verdict": "fade_failed"}),
+        ],
+    )
+)
+
+
+@calc_cases(SWIM_CASES, group="production")
+def test_swimwear_exact_outcomes() -> None:
+    """Swimwear case table above carries the exact assertions."""
