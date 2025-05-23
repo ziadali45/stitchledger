@@ -283,6 +283,7 @@ def interlining_fusing_yield(values: Values) -> CalcResult:
 
 @C("stretched_length_cm recovered_length_cm original_length_cm")
 def swim_elastic_recovery(values: Values) -> CalcResult:
+    """Elastic growth and recovery after stretch, against the original length."""
     stretched = values.decimal("stretched_length_cm")
     recovered = values.decimal("recovered_length_cm")
     original = values.decimal("original_length_cm")
@@ -299,6 +300,7 @@ def swim_elastic_recovery(values: Values) -> CalcResult:
 
 @C("strength_before_n strength_after_n exposure_hours")
 def swim_chlorine_resistance(values: Values) -> CalcResult:
+    """Strength retained after chlorinated-water exposure, per hour of loss."""
     before = values.decimal("strength_before_n")
     after = values.decimal("strength_after_n")
     hours = values.decimal("exposure_hours")
@@ -312,6 +314,7 @@ def swim_chlorine_resistance(values: Values) -> CalcResult:
 
 @C("uv_transmittance_bp:bp transmittance_variance_bp:bp=0")
 def swim_upf_rating(values: Values) -> CalcResult:
+    """Ultraviolet protection factor from measured transmittance plus variance."""
     transmittance = values.integer("uv_transmittance_bp")
     variance = values.integer("transmittance_variance_bp")
     effective = transmittance + variance
@@ -325,6 +328,7 @@ def swim_upf_rating(values: Values) -> CalcResult:
 
 @C("shell_area_m2 lining_share_bp:bp garments:i waste_bp:bp=0")
 def swim_lining_consumption(values: Values) -> CalcResult:
+    """Lining area per garment and order from shell area and lined share."""
     shell = values.decimal("shell_area_m2")
     share = values.integer("lining_share_bp")
     garments = values.positive_int("garments")
@@ -341,6 +345,7 @@ def swim_lining_consumption(values: Values) -> CalcResult:
 
 @C("base_cup_volume_ml grade_step_ml sizes:i")
 def swim_cup_grading(values: Values) -> CalcResult:
+    """Cup volume range across the graded size set from base and step."""
     base = values.decimal("base_cup_volume_ml")
     step = values.decimal("grade_step_ml")
     sizes = values.positive_int("sizes")
@@ -355,6 +360,7 @@ def swim_cup_grading(values: Values) -> CalcResult:
 
 @C("body_mass_kg straps:i safety_factor")
 def swim_strap_load(values: Values) -> CalcResult:
+    """Load per strap and required strength at the stated safety factor."""
     mass = values.decimal("body_mass_kg")
     straps = values.positive_int("straps")
     factor = values.decimal("safety_factor")
@@ -368,6 +374,7 @@ def swim_strap_load(values: Values) -> CalcResult:
 
 @C("panel_width_cm motif_width_cm repeats:i")
 def swim_print_placement(values: Values) -> CalcResult:
+    """Motif repeats against panel width: coverage, margin and fit."""
     panel = values.decimal("panel_width_cm")
     motif = values.decimal("motif_width_cm")
     repeats = values.positive_int("repeats")
@@ -382,6 +389,7 @@ def swim_print_placement(values: Values) -> CalcResult:
 
 @C("colour_change_grade exposure_cycles:i required_grade")
 def swim_saltwater_fade(values: Values) -> CalcResult:
+    """Colour-change grade margin after saltwater exposure cycles."""
     grade = values.decimal("colour_change_grade")
     cycles = values.positive_int("exposure_cycles")
     required = values.decimal("required_grade")
