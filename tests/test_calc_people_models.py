@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import assert_calc_refusal
+from tests.conftest import assert_calc_refusal, calc_cases, calc_table
 
 from stitchledger.engine import run_calc
 
@@ -122,3 +122,85 @@ def test_skill_premium_mix_blended_wage() -> None:
     assert skill_premium_result["verdict"] == "entry_heavy"
     mismatch = {"grade_counts": "100,60", "grade_wages_cents": "20000"}
     assert_calc_refusal("skill-premium-mix", mismatch, "length_mismatch")
+
+
+UNIFORM_CASES = (
+    calc_table(
+        "uniform-issue-plan",
+        ("wearers", "sets_per_wearer", "spare_bp"),
+        [
+            (
+                ("120", "3", "500"),
+                {"issued_sets": 360, "total_sets": 378, "verdict": "issue_with_spares"},
+            ),
+            (("50", "2", None), {"total_sets": 100, "verdict": "issue_exact"}),
+        ],
+    )
+    + calc_table(
+        "uniform-service-life",
+        ("laundry_cycles", "rated_cycles", "garments"),
+        [
+            (("40", "50", "360"), {"life_used_pct": "80.00", "verdict": "uniform_in_service"}),
+            (("55", "50", "360"), {"cycles_remaining": -5, "verdict": "uniform_end_of_life"}),
+        ],
+    )
+    + calc_table(
+        "uniform-size-curve",
+        ("size_counts", "total_wearers"),
+        [
+            (("10,30,50,30", "120"), {"largest_share_pct": "41.67", "verdict": "curve_balanced"}),
+            (("10,30,50", "120"), {"counted_wearers": 90, "verdict": "curve_unreconciled"}),
+        ],
+    )
+    + calc_table(
+        "logo-embroidery-time",
+        ("embroidery_stitches", "machines", "stitches_per_minute"),
+        [
+            (
+                ("8000", "4", "800"),
+                {"minutes_per_logo": "10.00", "logos_per_hour": "24.0", "verdict": "logo_standard"},
+            ),
+            (("20000", "2", "800"), {"minutes_per_logo": "25.00", "verdict": "logo_dense"}),
+        ],
+    )
+    + calc_table(
+        "name-tape-requirement",
+        ("name_tape_metres", "garments", "waste_bp"),
+        [
+            (("0.15", "360", "1000"), {"gross_metres": "59.4", "verdict": "tape_standard"}),
+            (("0.15", "4000", "0"), {"gross_metres": "600.0", "verdict": "tape_bulk"}),
+        ],
+    )
+    + calc_table(
+        "uniform-replacement-budget",
+        ("replacement_bp", "fleet_sets", "unit_cost"),
+        [
+            (
+                ("2000", "360", "45.00"),
+                {"replacement_sets": 72, "budget_cents": 324000, "verdict": "replacement_standard"},
+            ),
+            (("4000", "360", "45.00"), {"replacement_sets": 144, "verdict": "replacement_heavy"}),
+        ],
+    )
+    + calc_table(
+        "uniform-fitting-capacity",
+        ("fit_sessions", "wearers", "minutes_per_session"),
+        [
+            (("6", "120", "30"), {"wearers_per_session": "20.0", "verdict": "fitting_planned"}),
+            (("4", "120", "30"), {"wearers_per_session": "30.0", "verdict": "fitting_tight"}),
+        ],
+    )
+    + calc_table(
+        "uniform-returns-recovery",
+        ("returned_sets", "issued_sets", "reusable_bp"),
+        [
+            (("200", "360", "7500"), {"recovered_sets": 150, "verdict": "returns_strong"}),
+            (("100", "360", "7500"), {"recovered_sets": 75, "verdict": "returns_weak"}),
+        ],
+    )
+)
+
+
+@calc_cases(UNIFORM_CASES, group="production")
+def test_uniform_exact_outcomes() -> None:
+    """Uniform case table above carries the exact assertions."""
