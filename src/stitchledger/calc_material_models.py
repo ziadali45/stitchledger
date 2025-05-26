@@ -288,13 +288,13 @@ def swim_elastic_recovery(values: Values) -> CalcResult:
     recovered = values.decimal("recovered_length_cm")
     original = values.decimal("original_length_cm")
     growth = recovered - original
-    return {
+
+    return "elastic_recovered" if growth <= original * Decimal("0.02") else "elastic_grown", {
         "growth_cm": v.quantize(growth, "0.01"),
         "growth_pct": pct(growth, original),
         "recovery_pct": pct(stretched - recovered, stretched - original)
         if stretched > original
         else Decimal(0),
-        "verdict": "elastic_recovered" if growth <= original * Decimal("0.02") else "elastic_grown",
     }
 
 
@@ -305,10 +305,10 @@ def swim_chlorine_resistance(values: Values) -> CalcResult:
     after = values.decimal("strength_after_n")
     hours = values.decimal("exposure_hours")
     retained = pct(after, before)
-    return {
+
+    return "chlorine_resistant" if retained >= 80 else "chlorine_degraded", {
         "retained_pct": retained,
         "loss_per_hour_pct": v.quantize((Decimal(100) - retained) / hours, "0.0001"),
-        "verdict": "chlorine_resistant" if retained >= 80 else "chlorine_degraded",
     }
 
 
@@ -319,10 +319,10 @@ def swim_upf_rating(values: Values) -> CalcResult:
     variance = values.integer("transmittance_variance_bp")
     effective = transmittance + variance
     upf = Decimal(10000) / effective if effective else Decimal(999)
-    return {
+
+    return "upf_excellent" if upf >= 50 else "upf_limited", {
         "effective_transmittance_bp": effective,
         "upf": v.quantize(min(upf, Decimal(999)), "0.1"),
-        "verdict": "upf_excellent" if upf >= 50 else "upf_limited",
     }
 
 
@@ -335,11 +335,11 @@ def swim_lining_consumption(values: Values) -> CalcResult:
     waste = values.integer("waste_bp")
     net = shell * Decimal(share) / 10000
     gross = net * (1 + Decimal(waste) / 10000)
-    return {
+
+    return "lining_full" if share >= 9000 else "lining_partial", {
         "net_m2_per_garment": v.quantize(net, "0.0001"),
         "gross_m2_per_garment": v.quantize(gross, "0.0001"),
         "order_lining_m2": v.quantize(gross * garments, "0.1"),
-        "verdict": "lining_full" if share >= 9000 else "lining_partial",
     }
 
 
@@ -350,11 +350,11 @@ def swim_cup_grading(values: Values) -> CalcResult:
     step = values.decimal("grade_step_ml")
     sizes = values.positive_int("sizes")
     largest = base + step * (sizes - 1)
-    return {
+
+    return "cup_range_wide" if largest >= base * 2 else "cup_range_standard", {
         "smallest_ml": v.quantize(base, "0.1"),
         "largest_ml": v.quantize(largest, "0.1"),
         "range_ml": v.quantize(largest - base, "0.1"),
-        "verdict": "cup_range_wide" if largest >= base * 2 else "cup_range_standard",
     }
 
 
@@ -365,10 +365,10 @@ def swim_strap_load(values: Values) -> CalcResult:
     straps = values.positive_int("straps")
     factor = values.decimal("safety_factor")
     load_n = mass * Decimal("9.81") / straps
-    return {
+
+    return "strap_heavy_load" if load_n > 150 else "strap_standard", {
         "load_per_strap_n": v.quantize(load_n, "0.1"),
         "required_strength_n": v.quantize(load_n * factor, "0.1"),
-        "verdict": "strap_heavy_load" if load_n > 150 else "strap_standard",
     }
 
 
@@ -379,11 +379,11 @@ def swim_print_placement(values: Values) -> CalcResult:
     motif = values.decimal("motif_width_cm")
     repeats = values.positive_int("repeats")
     used = motif * repeats
-    return {
+
+    return "print_fits" if used <= panel else "print_overflows", {
         "used_width_cm": v.quantize(used, "0.1"),
         "margin_cm": v.quantize(panel - used, "0.1"),
         "coverage_pct": pct(used, panel),
-        "verdict": "print_fits" if used <= panel else "print_overflows",
     }
 
 
@@ -393,10 +393,10 @@ def swim_saltwater_fade(values: Values) -> CalcResult:
     grade = values.decimal("colour_change_grade")
     cycles = values.positive_int("exposure_cycles")
     required = values.decimal("required_grade")
-    return {
+
+    return "fade_held" if grade >= required else "fade_failed", {
         "grade_margin": v.quantize(grade - required, "0.01"),
         "cycles_tested": cycles,
-        "verdict": "fade_held" if grade >= required else "fade_failed",
     }
 
 
