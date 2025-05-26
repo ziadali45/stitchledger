@@ -143,10 +143,10 @@ def hivis_reflective_coverage(values: Values) -> CalcResult:
     reflective = values.positive("reflective_area_m2")
     background = values.positive("background_area_m2")
     required = values.positive("required_reflective_m2")
-    return {
+
+    return "hivis_covered" if reflective >= required else "hivis_short", {
         "reflective_margin_m2": v.quantize(reflective - required, "0.01"),
         "reflective_share_pct": pct(reflective, reflective + background),
-        "verdict": "hivis_covered" if reflective >= required else "hivis_short",
     }
 
 
@@ -155,10 +155,10 @@ def arc_flash_margin(values: Values) -> CalcResult:
     """Garment arc rating against calculated incident energy at working distance."""
     rating = values.positive("arc_rating_cal_cm2")
     incident = values.positive("incident_energy_cal_cm2")
-    return {
+
+    return "arc_protected" if rating >= incident else "arc_underrated", {
         "margin_cal_cm2": v.quantize(rating - incident, "0.1"),
         "headroom_pct": pct(rating - incident, incident),
-        "verdict": "arc_protected" if rating >= incident else "arc_underrated",
     }
 
 
@@ -168,10 +168,10 @@ def flame_char_assessment(values: Values) -> CalcResult:
     char = values.decimal("char_length_mm")
     limit = values.positive("limit_mm")
     afterflame = values.nonnegative_int("afterflame_seconds")
-    return {
+
+    return "flame_held" if char <= limit and afterflame <= 2 else "flame_failed", {
         "char_margin_mm": v.quantize(limit - char, "0.1"),
         "afterflame_seconds": afterflame,
-        "verdict": "flame_held" if char <= limit and afterflame <= 2 else "flame_failed",
     }
 
 
@@ -181,10 +181,10 @@ def abrasion_endurance(values: Values) -> CalcResult:
     cycles = values.positive_int("abrasion_cycles")
     required = values.positive_int("required_cycles")
     loss = values.decimal("mass_loss_mg")
-    return {
+
+    return "abrasion_held" if cycles >= required else "abrasion_worn", {
         "cycle_margin": cycles - required,
         "loss_per_1000_cycles_mg": v.quantize(loss * 1000 / cycles, "0.01"),
-        "verdict": "abrasion_held" if cycles >= required else "abrasion_worn",
     }
 
 
@@ -194,10 +194,10 @@ def tear_strength_margin(values: Values) -> CalcResult:
     force = values.positive("tear_force_n")
     required = values.positive("required_force_n")
     width = values.positive("specimen_width_mm")
-    return {
+
+    return "tear_held" if force >= required else "tear_weak", {
         "margin_n": v.quantize(force - required, "0.1"),
         "force_per_mm": v.quantize(force / width, "0.01"),
-        "verdict": "tear_held" if force >= required else "tear_weak",
     }
 
 
@@ -207,10 +207,10 @@ def chemical_breakthrough(values: Values) -> CalcResult:
     breakthrough = values.positive_int("breakthrough_minutes")
     required = values.positive_int("required_minutes")
     rate = values.decimal("permeation_rate")
-    return {
+
+    return "chemical_held" if breakthrough >= required else "chemical_breached", {
         "margin_minutes": breakthrough - required,
         "permeation_rate": v.quantize(rate, "0.001"),
-        "verdict": "chemical_held" if breakthrough >= required else "chemical_breached",
     }
 
 
@@ -219,10 +219,10 @@ def cut_resistance_level(values: Values) -> CalcResult:
     """Cut force against the next protection-level threshold."""
     force = values.positive("cut_force_n")
     threshold = values.positive("level_threshold_n")
-    return {
+
+    return "cut_level_held" if force >= threshold else "cut_level_short", {
         "margin_n": v.quantize(force - threshold, "0.1"),
         "level_ratio": v.quantize(force / threshold, "0.001"),
-        "verdict": "cut_level_held" if force >= threshold else "cut_level_short",
     }
 
 
@@ -231,9 +231,9 @@ def antistatic_resistivity(values: Values) -> CalcResult:
     """Surface resistivity against the electrostatic-dissipative limit."""
     resistivity = values.positive("resistivity_log10_ohm")
     limit = values.positive("limit_log10_ohm")
-    return {
-        "decades_below_limit": v.quantize(limit - resistivity, "0.01"),
-        "verdict": "antistatic_held" if resistivity <= limit else "antistatic_failed",
+
+    return "antistatic_held" if resistivity <= limit else "antistatic_failed", {
+        "decades_below_limit": v.quantize(limit - resistivity, "0.01")
     }
 
 
