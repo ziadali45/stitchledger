@@ -295,4 +295,97 @@ def chemical_storage_risk(values: Values) -> CalcResult:
     }
 
 
+@C("cord_length_cm age_years:i limit_cm")
+def child_cord_length(values: Values) -> CalcResult:
+    """Drawstring cord length against the age-band limit."""
+    cord = values.decimal("cord_length_cm")
+    age = values.nonnegative_int("age_years")
+    limit = values.positive("limit_cm")
+    return "cord_held" if cord <= limit else "cord_too_long", {
+        "age_years": age,
+        "margin_cm": v.quantize(limit - cord, "0.1"),
+    }
+
+
+@C("part_diameter_mm cylinder_diameter_mm part_length_mm")
+def small_parts_assessment(values: Values) -> CalcResult:
+    """Small-part diameter against the choke-test cylinder bore."""
+    part = values.positive("part_diameter_mm")
+    cylinder = values.positive("cylinder_diameter_mm")
+    length = values.positive("part_length_mm")
+    return "part_safe" if part > cylinder else "part_choke_risk", {
+        "diameter_margin_mm": v.quantize(part - cylinder, "0.01"),
+        "part_length_mm": v.quantize(length, "0.1"),
+    }
+
+
+@C("pull_force_n required_force_n hold_seconds:i")
+def child_button_pull(values: Values) -> CalcResult:
+    """Button attachment pull force held for the stated seconds."""
+    force = values.positive("pull_force_n")
+    required = values.positive("required_force_n")
+    hold = values.positive_int("hold_seconds")
+    return "button_held" if force >= required and hold >= 10 else "button_weak", {
+        "margin_n": v.quantize(force - required, "0.1"),
+        "hold_seconds": hold,
+    }
+
+
+@C("lead_ppm limit_ppm sample_mass_g")
+def lead_content_assessment(values: Values) -> CalcResult:
+    """Total lead content against the children's product limit."""
+    lead = values.decimal("lead_ppm")
+    limit = values.positive("limit_ppm")
+    mass = values.positive("sample_mass_g")
+    return "lead_held" if lead <= limit else "lead_over", {
+        "margin_ppm": v.quantize(limit - lead, "0.1"),
+        "lead_micrograms": v.quantize(lead * mass, "0.1"),
+    }
+
+
+@C("phthalate_bp:bp limit_bp:bp")
+def phthalate_content(values: Values) -> CalcResult:
+    """Phthalate share of plasticised material against the limit."""
+    content = values.integer("phthalate_bp")
+    limit = values.integer("limit_bp")
+    return "phthalate_held" if content <= limit else "phthalate_over", {
+        "margin_bp": limit - content,
+        "content_pct": v.quantize(Decimal(content) / 100, "0.01"),
+    }
+
+
+@C("flame_spread_seconds:i specimen_length_cm required_seconds:i")
+def child_sleepwear_flame(values: Values) -> CalcResult:
+    """Flame spread time over the specimen against the sleepwear rule."""
+    seconds = values.positive_int("flame_spread_seconds")
+    length = values.positive("specimen_length_cm")
+    required = values.positive_int("required_seconds")
+    return "sleepwear_held" if seconds >= required else "sleepwear_burns_fast", {
+        "spread_cm_per_second": v.quantize(length / seconds, "0.01"),
+        "margin_seconds": seconds - required,
+    }
+
+
+@C("toggle_diameter_mm cord_diameter_mm")
+def drawstring_toggle_fit(values: Values) -> CalcResult:
+    """Toggle bore against cord diameter for a secure grip."""
+    toggle = values.positive("toggle_diameter_mm")
+    cord = values.positive("cord_diameter_mm")
+    return "toggle_grips" if toggle <= cord * Decimal("1.5") else "toggle_slips", {
+        "bore_ratio": v.quantize(toggle / cord, "0.001")
+    }
+
+
+@C("seam_force_n required_force_n stitches_per_cm")
+def child_seam_strength(values: Values) -> CalcResult:
+    """Seam breaking force at the stated stitch density."""
+    force = values.positive("seam_force_n")
+    required = values.positive("required_force_n")
+    density = values.positive("stitches_per_cm")
+    return "seam_held" if force >= required else "seam_weak", {
+        "margin_n": v.quantize(force - required, "0.1"),
+        "force_per_stitch_n": v.quantize(force / density, "0.01"),
+    }
+
+
 COMPLIANCE_MODEL_CALCS: tuple[Calc, ...] = C.calcs
