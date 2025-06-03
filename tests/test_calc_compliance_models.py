@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import assert_calc_refusal
+from tests.conftest import assert_calc_refusal, calc_cases, calc_table
 
 from stitchledger.engine import run_calc
 
@@ -165,3 +165,76 @@ def test_chemical_storage_risk_bund_sizing() -> None:
     assert contained_outcome["verdict"] == "storage_contained"
     mismatch_case = {**storage_case, "hazard_weights": "2,5"}
     assert_calc_refusal("chemical-storage-risk", mismatch_case, "length_mismatch")
+
+
+CHILD_CASES = (
+    calc_table(
+        "child-cord-length",
+        ("cord_length_cm", "age_years", "limit_cm"),
+        [
+            (("7.5", "5", "7.5"), {"margin_cm": "0.0", "verdict": "cord_held"}),
+            (("12", "5", "7.5"), {"margin_cm": "-4.5", "verdict": "cord_too_long"}),
+        ],
+    )
+    + calc_table(
+        "small-parts-assessment",
+        ("part_diameter_mm", "cylinder_diameter_mm", "part_length_mm"),
+        [
+            (("35", "31.7", "40"), {"diameter_margin_mm": "3.30", "verdict": "part_safe"}),
+            (("20", "31.7", "40"), {"diameter_margin_mm": "-11.70", "verdict": "part_choke_risk"}),
+        ],
+    )
+    + calc_table(
+        "child-button-pull",
+        ("pull_force_n", "required_force_n", "hold_seconds"),
+        [
+            (("90", "70", "10"), {"margin_n": "20.0", "verdict": "button_held"}),
+            (("90", "70", "5"), {"verdict": "button_weak"}),
+        ],
+    )
+    + calc_table(
+        "lead-content-assessment",
+        ("lead_ppm", "limit_ppm", "sample_mass_g"),
+        [
+            (("60", "90", "2"), {"lead_micrograms": "120.0", "verdict": "lead_held"}),
+            (("120", "90", "2"), {"margin_ppm": "-30.0", "verdict": "lead_over"}),
+        ],
+    )
+    + calc_table(
+        "phthalate-content",
+        ("phthalate_bp", "limit_bp"),
+        [
+            (("500", "1000"), {"content_pct": "5.00", "verdict": "phthalate_held"}),
+            (("1500", "1000"), {"margin_bp": -500, "verdict": "phthalate_over"}),
+        ],
+    )
+    + calc_table(
+        "child-sleepwear-flame",
+        ("flame_spread_seconds", "specimen_length_cm", "required_seconds"),
+        [
+            (("12", "25", "10"), {"spread_cm_per_second": "2.08", "verdict": "sleepwear_held"}),
+            (("6", "25", "10"), {"margin_seconds": -4, "verdict": "sleepwear_burns_fast"}),
+        ],
+    )
+    + calc_table(
+        "drawstring-toggle-fit",
+        ("toggle_diameter_mm", "cord_diameter_mm"),
+        [
+            (("6", "5"), {"bore_ratio": "1.200", "verdict": "toggle_grips"}),
+            (("10", "5"), {"bore_ratio": "2.000", "verdict": "toggle_slips"}),
+        ],
+    )
+    + calc_table(
+        "child-seam-strength",
+        ("seam_force_n", "required_force_n", "stitches_per_cm"),
+        [
+            (("120", "100", "5"), {"force_per_stitch_n": "24.00", "verdict": "seam_held"}),
+            (("80", "100", "5"), {"margin_n": "-20.0", "verdict": "seam_weak"}),
+        ],
+    )
+)
+
+
+@calc_cases(CHILD_CASES, group="quality")
+def test_childrenswear_exact_outcomes() -> None:
+    """Childrenswear case table above carries the exact assertions."""
