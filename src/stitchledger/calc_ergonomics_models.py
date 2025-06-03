@@ -11,7 +11,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped
+from stitchledger.engine import Calc, CalcResult, Values, grouped, pct
 from stitchledger.errors import out_of_range
 
 C = grouped("quality")
@@ -236,6 +236,99 @@ def job_rotation_coverage(values: Values) -> CalcResult:
         "minutes_per_station": v.quantize(minutes_each),
         "stations": station_count,
         "operators": operator_count,
+    }
+
+
+@C("limb_circumference_cm garment_circumference_cm")
+def compression_garment_grade(values: Values) -> CalcResult:
+    """Compression from garment circumference below the limb measurement."""
+    limb = values.positive("limb_circumference_cm")
+    garment = values.positive("garment_circumference_cm")
+    reduction = pct(limb - garment, limb)
+    return "compression_firm" if reduction >= 20 else "compression_light", {
+        "reduction_pct": reduction,
+        "negative_ease_cm": v.quantize(limb - garment, "0.1"),
+    }
+
+
+@C("pressure_mmhg required_mmhg")
+def compression_pressure_margin(values: Values) -> CalcResult:
+    """Measured interface pressure against the prescribed grade."""
+    pressure = values.decimal("pressure_mmhg")
+    required = values.positive("required_mmhg")
+    return "pressure_held" if pressure >= required else "pressure_low", {
+        "margin_mmhg": v.quantize(pressure - required, "0.1")
+    }
+
+
+@C("sweat_rate_ml_hour duration_hours absorbency_ml")
+def sweat_management_capacity(values: Values) -> CalcResult:
+    """Sweat produced over the session against fabric absorbency."""
+    rate = values.positive("sweat_rate_ml_hour")
+    duration = values.positive("duration_hours")
+    absorbency = values.positive("absorbency_ml")
+    produced = rate * duration
+    return "sweat_managed" if absorbency >= produced else "sweat_saturated", {
+        "produced_ml": v.quantize(produced, "0.1"),
+        "headroom_ml": v.quantize(absorbency - produced, "0.1"),
+    }
+
+
+@C("stride_length_m cadence_spm:i")
+def running_gait_pace(values: Values) -> CalcResult:
+    """Running speed from stride length and cadence."""
+    stride = values.positive("stride_length_m")
+    cadence = values.positive_int("cadence_spm")
+    speed = stride * cadence * 60 / 1000
+    return "pace_fast" if speed >= 15 else "pace_steady", {
+        "speed_kmh": v.quantize(speed, "0.01"),
+        "pace_min_per_km": v.quantize(Decimal(60) / speed, "0.01"),
+    }
+
+
+@C("joint_angle_degrees fabric_strain_bp:bp limit_bp:bp")
+def joint_flexion_strain(values: Values) -> CalcResult:
+    """Fabric strain at joint flexion against the comfort limit."""
+    angle = values.decimal("joint_angle_degrees")
+    strain = values.integer("fabric_strain_bp")
+    limit = values.integer("limit_bp")
+    return "flexion_free" if strain <= limit else "flexion_restricted", {
+        "joint_angle_degrees": v.quantize(angle, "0.1"),
+        "strain_margin_bp": limit - strain,
+    }
+
+
+@C("thermal_resistance clo_required")
+def thermal_layering_need(values: Values) -> CalcResult:
+    """Insulation provided against the activity-and-weather requirement."""
+    provided = values.decimal("thermal_resistance")
+    required = values.positive("clo_required")
+    return "thermal_covered" if provided >= required else "thermal_short", {
+        "clo_margin": v.quantize(provided - required, "0.01")
+    }
+
+
+@C("chafe_cycles:i required_cycles:i friction_coefficient")
+def chafe_resistance_cycles(values: Values) -> CalcResult:
+    """Skin-contact abrasion cycles against requirement at the friction level."""
+    cycles = values.positive_int("chafe_cycles")
+    required = values.positive_int("required_cycles")
+    friction = values.decimal("friction_coefficient")
+    return "chafe_held" if cycles >= required else "chafe_risk", {
+        "cycle_margin": cycles - required,
+        "friction_coefficient": v.quantize(friction, "0.001"),
+    }
+
+
+@C("reflective_strip_m visibility_required_m strip_width_cm")
+def night_visibility_strip(values: Values) -> CalcResult:
+    """Reflective strip length against the night-visibility requirement."""
+    strip = values.decimal("reflective_strip_m")
+    required = values.positive("visibility_required_m")
+    width = values.positive("strip_width_cm")
+    return "visible_held" if strip >= required else "visible_short", {
+        "margin_m": v.quantize(strip - required, "0.01"),
+        "reflective_area_cm2": v.quantize(strip * 100 * width, "0.1"),
     }
 
 
