@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals
+from tests.conftest import calc_cases, calc_refusals, calc_table
 
 ERGONOMICS_CASES = [
     (
@@ -81,3 +81,76 @@ def test_ergonomics_cases() -> None:
 @calc_refusals(ERGONOMICS_REFUSALS)
 def test_ergonomics_refusals() -> None:
     pass
+
+
+SPORT_CASES = (
+    calc_table(
+        "compression-garment-grade",
+        ("limb_circumference_cm", "garment_circumference_cm"),
+        [
+            (("40", "32"), {"reduction_pct": "20.00", "verdict": "compression_firm"}),
+            (("40", "36"), {"reduction_pct": "10.00", "verdict": "compression_light"}),
+        ],
+    )
+    + calc_table(
+        "compression-pressure-margin",
+        ("pressure_mmhg", "required_mmhg"),
+        [
+            (("22", "20"), {"margin_mmhg": "2.0", "verdict": "pressure_held"}),
+            (("15", "20"), {"margin_mmhg": "-5.0", "verdict": "pressure_low"}),
+        ],
+    )
+    + calc_table(
+        "sweat-management-capacity",
+        ("sweat_rate_ml_hour", "duration_hours", "absorbency_ml"),
+        [
+            (("800", "2", "2000"), {"produced_ml": "1600.0", "verdict": "sweat_managed"}),
+            (("800", "3", "2000"), {"headroom_ml": "-400.0", "verdict": "sweat_saturated"}),
+        ],
+    )
+    + calc_table(
+        "running-gait-pace",
+        ("stride_length_m", "cadence_spm"),
+        [
+            (("1.4", "180"), {"speed_kmh": "15.12", "verdict": "pace_fast"}),
+            (("1.0", "160"), {"speed_kmh": "9.60", "verdict": "pace_steady"}),
+        ],
+    )
+    + calc_table(
+        "joint-flexion-strain",
+        ("joint_angle_degrees", "fabric_strain_bp", "limit_bp"),
+        [
+            (("120", "1500", "2000"), {"strain_margin_bp": 500, "verdict": "flexion_free"}),
+            (("120", "2500", "2000"), {"strain_margin_bp": -500, "verdict": "flexion_restricted"}),
+        ],
+    )
+    + calc_table(
+        "thermal-layering-need",
+        ("thermal_resistance", "clo_required"),
+        [
+            (("1.5", "1.2"), {"clo_margin": "0.30", "verdict": "thermal_covered"}),
+            (("0.8", "1.2"), {"clo_margin": "-0.40", "verdict": "thermal_short"}),
+        ],
+    )
+    + calc_table(
+        "chafe-resistance-cycles",
+        ("chafe_cycles", "required_cycles", "friction_coefficient"),
+        [
+            (("50000", "40000", "0.3"), {"cycle_margin": 10000, "verdict": "chafe_held"}),
+            (("30000", "40000", "0.3"), {"cycle_margin": -10000, "verdict": "chafe_risk"}),
+        ],
+    )
+    + calc_table(
+        "night-visibility-strip",
+        ("reflective_strip_m", "visibility_required_m", "strip_width_cm"),
+        [
+            (("2.5", "2", "5"), {"reflective_area_cm2": "1250.0", "verdict": "visible_held"}),
+            (("1.5", "2", "5"), {"margin_m": "-0.50", "verdict": "visible_short"}),
+        ],
+    )
+)
+
+
+@calc_cases(SPORT_CASES, group="quality")
+def test_sportswear_exact_outcomes() -> None:
+    """Sportswear case table above carries the exact assertions."""
