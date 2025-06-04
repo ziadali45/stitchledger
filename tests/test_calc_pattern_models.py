@@ -176,3 +176,79 @@ def test_pattern_exact_outcomes() -> None:
 @calc_refusals(PATTERN_REFUSALS)
 def test_pattern_refusals() -> None:
     """Pattern refusal table above carries the typed codes."""
+
+
+LINGERIE_CASES = (
+    calc_table(
+        "bra-cup-difference",
+        ("bust_cm", "underbust_cm"),
+        [
+            (("95", "80"), {"difference_cm": "15.0", "cup_steps": 6, "verdict": "cup_full"}),
+            (("90", "80"), {"cup_steps": 4, "verdict": "cup_standard"}),
+        ],
+    )
+    + calc_table(
+        "bra-band-stretch",
+        ("band_length_cm", "underbust_cm", "stretch_bp"),
+        [
+            (("70", "80", "2000"), {"stretched_cm": "84.0", "verdict": "band_fits"}),
+            (("70", "80", "1000"), {"stretched_cm": "77.0", "verdict": "band_tight"}),
+        ],
+    )
+    + calc_table(
+        "bra-strap-pressure",
+        ("strap_width_mm", "load_n"),
+        [
+            (("15", "6"), {"pressure_n_per_mm": "0.400", "verdict": "strap_comfortable"}),
+            (("10", "8"), {"pressure_n_per_mm": "0.800", "verdict": "strap_digs"}),
+        ],
+    )
+    + calc_table(
+        "underwire-fit",
+        ("wire_length_cm", "cup_width_cm"),
+        [
+            (("27", "14"), {"length_ratio": "1.929", "verdict": "wire_encases"}),
+            (("22", "14"), {"length_ratio": "1.571", "verdict": "wire_short"}),
+        ],
+    )
+    + calc_table(
+        "lace-panel-consumption",
+        ("lace_width_cm", "panel_width_cm", "repeats"),
+        [
+            (("9", "40", "4"), {"used_cm": "36.0", "verdict": "lace_fits"}),
+            (("9", "40", "5"), {"margin_cm": "-5.0", "verdict": "lace_overflows"}),
+        ],
+    )
+    + calc_table(
+        "brief-elastic-tension",
+        ("elastic_length_cm", "waist_cm", "recovery_bp"),
+        [
+            (
+                ("60", "72", "3000"),
+                {"extended_cm": "78.0", "extension_pct": "20.00", "verdict": "elastic_holds"},
+            ),
+            (("60", "72", "1000"), {"extended_cm": "66.0", "verdict": "elastic_slips"}),
+        ],
+    )
+    + calc_table(
+        "hook-eye-adjustment",
+        ("hook_rows", "adjustment_cm"),
+        [
+            (("3", "2"), {"range_cm": "4.0", "verdict": "adjustment_wide"}),
+            (("3", "1.5"), {"range_cm": "3.0", "verdict": "adjustment_standard"}),
+        ],
+    )
+    + calc_table(
+        "moulded-cup-depth",
+        ("mould_depth_cm", "cup_depth_cm"),
+        [
+            (("9.2", "9"), {"depth_margin_cm": "0.20", "verdict": "mould_matches"}),
+            (("10", "9"), {"depth_margin_cm": "1.00", "verdict": "mould_off"}),
+        ],
+    )
+)
+
+
+@calc_cases(LINGERIE_CASES, group="production")
+def test_lingerie_exact_outcomes() -> None:
+    """Lingerie case table above carries the exact assertions."""
