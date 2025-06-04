@@ -48,7 +48,7 @@ PRODUCTION_DEEP_REPORTS: tuple[Report, ...] = reports(
     "JOIN purchase_orders po ON po.id = s.po_id JOIN buyers b ON b.id = po.buyer_id "
     "WHERE s.status IN ('shipped', 'delivered') "
     "GROUP BY b.code ORDER BY on_time, buyer",
-    "order-lead-time-by-buyer | Average order-to-ship lead days by buyer | SELECT "
+    "buyer-lead-time-profile | Average order-to-ship lead days by buyer | SELECT "
     "b.code AS buyer, COUNT(po.id) AS orders, "
     "CAST(AVG(julianday(po.ship_date) - julianday(po.order_date)) AS INTEGER) AS avg_lead_days, "
     "MIN(CAST(julianday(po.ship_date) - julianday(po.order_date) AS INTEGER)) AS shortest_days "
