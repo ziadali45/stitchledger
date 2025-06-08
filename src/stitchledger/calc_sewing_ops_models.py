@@ -387,4 +387,95 @@ def knit_linking_capacity(values: Values) -> CalcResult:
     }
 
 
+@C("denier:i filaments:i")
+def hosiery_denier_per_filament(values: Values) -> CalcResult:
+    """Denier per filament from yarn denier and filament count."""
+    denier = values.positive_int("denier")
+    filaments = values.positive_int("filaments")
+    dpf = Decimal(denier) / filaments
+    return "microfibre" if dpf < 1 else "standard_filament", {
+        "denier_per_filament": v.quantize(dpf, "0.001")
+    }
+
+
+@C("courses:i machine_speed_rpm:i feeders:i")
+def hosiery_knit_time(values: Values) -> CalcResult:
+    """Knitting minutes from courses, machine speed and feeder count."""
+    courses = values.positive_int("courses")
+    speed = values.positive_int("machine_speed_rpm")
+    feeders = values.positive_int("feeders")
+    minutes = Decimal(courses) / (speed * feeders)
+    return "knit_fast" if minutes <= 3 else "knit_slow", {
+        "minutes_per_sock": v.quantize(minutes, "0.01"),
+        "pairs_per_hour": v.quantize(Decimal(30) / minutes, "0.1"),
+    }
+
+
+@C("leg_length_cm foot_length_cm size_step_cm")
+def hosiery_size_grading(values: Values) -> CalcResult:
+    """Leg-to-foot proportion against the grading step."""
+    leg = values.positive("leg_length_cm")
+    foot = values.positive("foot_length_cm")
+    step = values.positive("size_step_cm")
+    return "proportion_standard" if leg >= foot else "proportion_short_leg", {
+        "leg_foot_ratio": v.quantize(leg / foot, "0.001"),
+        "size_step_cm": v.quantize(step, "0.1"),
+    }
+
+
+@C("elastic_power_cn required_cn")
+def hosiery_welt_grip(values: Values) -> CalcResult:
+    """Welt elastic power against the stay-up requirement."""
+    power = values.positive("elastic_power_cn")
+    required = values.positive("required_cn")
+    return "welt_holds" if power >= required else "welt_slips", {
+        "margin_cn": v.quantize(power - required, "0.1")
+    }
+
+
+@C("toe_seam_mm thickness_limit_mm")
+def hosiery_toe_seam(values: Values) -> CalcResult:
+    """Toe seam thickness against the comfort limit."""
+    seam = values.positive("toe_seam_mm")
+    limit = values.positive("thickness_limit_mm")
+    return "toe_flat" if seam <= limit else "toe_ridge", {
+        "margin_mm": v.quantize(limit - seam, "0.01")
+    }
+
+
+@C("boarded_length_cm spec_length_cm tolerance_cm")
+def hosiery_boarding_length(values: Values) -> CalcResult:
+    """Boarded leg length against specification within tolerance."""
+    boarded = values.positive("boarded_length_cm")
+    spec = values.positive("spec_length_cm")
+    tolerance = values.positive("tolerance_cm")
+    return "boarding_held" if abs(boarded - spec) <= tolerance else "boarding_off", {
+        "deviation_cm": v.quantize(boarded - spec, "0.1")
+    }
+
+
+@C("pairs:i dye_liquor_litres_per_pair")
+def hosiery_dye_liquor(values: Values) -> CalcResult:
+    """Dye liquor volume for the pair count at the stated ratio."""
+    pairs = values.positive_int("pairs")
+    per_pair = values.positive("dye_liquor_litres_per_pair")
+    total = per_pair * pairs
+    return "dye_bulk" if total > 1000 else "dye_standard", {
+        "total_litres": v.quantize(total, "0.1")
+    }
+
+
+@C("defects:i inspected_pairs:i limit_bp:bp")
+def hosiery_defect_rate(values: Values) -> CalcResult:
+    """Knitting defect rate against the hosiery quality limit."""
+    defects = values.nonnegative_int("defects")
+    inspected = values.positive_int("inspected_pairs")
+    limit = values.integer("limit_bp")
+    rate_bp = defects * 10000 // inspected
+    return "hosiery_held" if rate_bp <= limit else "hosiery_rejected", {
+        "defect_rate_bp": rate_bp,
+        "margin_bp": limit - rate_bp,
+    }
+
+
 SEWING_OPS_MODEL_CALCS: tuple[Calc, ...] = C.calcs
