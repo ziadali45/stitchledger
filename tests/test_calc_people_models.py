@@ -204,3 +204,76 @@ UNIFORM_CASES = (
 @calc_cases(UNIFORM_CASES, group="production")
 def test_uniform_exact_outcomes() -> None:
     """Uniform case table above carries the exact assertions."""
+
+
+SCRUBS_CASES = (
+    calc_table(
+        "scrubs-hygiene-wash",
+        ("wash_temp_c", "required_temp_c", "cycles"),
+        [
+            (("71", "65", "50"), {"margin_c": "6.0", "verdict": "hygiene_held"}),
+            (("60", "65", "50"), {"margin_c": "-5.0", "verdict": "hygiene_short"}),
+        ],
+    )
+    + calc_table(
+        "scrubs-fluid-resistance",
+        ("fluid_ml", "strike_through_ml"),
+        [
+            (("100", "0"), {"penetration_pct": "0.00", "verdict": "fluid_blocked"}),
+            (("100", "5"), {"penetration_pct": "5.00", "verdict": "fluid_penetrates"}),
+        ],
+    )
+    + calc_table(
+        "scrubs-pocket-provision",
+        ("pocket_count", "required_pockets"),
+        [
+            (("5", "4"), {"margin": 1, "verdict": "pockets_covered"}),
+            (("2", "4"), {"margin": -2, "verdict": "pockets_short"}),
+        ],
+    )
+    + calc_table(
+        "scrubs-colour-coding",
+        ("colour_code", "departments"),
+        [
+            (("teal", "teal,navy,burgundy"), {"departments_coded": 3, "verdict": "colour_coded"}),
+            (("pink", "teal,navy"), {"departments_coded": 2, "verdict": "colour_uncoded"}),
+        ],
+    )
+    + calc_table(
+        "chef-hat-height",
+        ("hat_height_cm", "required_height_cm"),
+        [
+            (("25", "23"), {"margin_cm": "2.0", "verdict": "hat_standard"}),
+            (("20", "23"), {"margin_cm": "-3.0", "verdict": "hat_short"}),
+        ],
+    )
+    + calc_table(
+        "chef-apron-coverage",
+        ("apron_length_cm", "knee_height_cm"),
+        [
+            (("90", "85"), {"margin_cm": "5.0", "verdict": "apron_covers"}),
+            (("80", "85"), {"margin_cm": "-5.0", "verdict": "apron_short"}),
+        ],
+    )
+    + calc_table(
+        "chef-jacket-ventilation",
+        ("jacket_layers", "kitchen_temp_c"),
+        [
+            (("2", "32"), {"verdict": "ventilation_needed"}),
+            (("1", "32"), {"verdict": "ventilation_ok"}),
+        ],
+    )
+    + calc_table(
+        "kitchen-shoe-grip",
+        ("shoe_grip_coefficient", "required_coefficient"),
+        [
+            (("0.6", "0.5"), {"margin": "0.100", "verdict": "grip_held"}),
+            (("0.4", "0.5"), {"margin": "-0.100", "verdict": "grip_slips"}),
+        ],
+    )
+)
+
+
+@calc_cases(SCRUBS_CASES, group="production")
+def test_scrubs_chef_exact_outcomes() -> None:
+    """Scrubs and chef case table above carries the exact assertions."""
