@@ -252,3 +252,83 @@ LINGERIE_CASES = (
 @calc_cases(LINGERIE_CASES, group="production")
 def test_lingerie_exact_outcomes() -> None:
     """Lingerie case table above carries the exact assertions."""
+
+
+MATERNITY_CASES = (
+    calc_table(
+        "maternity-waistband-stretch",
+        ("bump_circumference_cm", "waistband_cm", "stretch_bp"),
+        [
+            (("110", "80", "5000"), {"capacity_cm": "120.0", "verdict": "waistband_accommodates"}),
+            (("110", "80", "2500"), {"capacity_cm": "100.0", "verdict": "waistband_tight"}),
+        ],
+    )
+    + calc_table(
+        "maternity-panel-growth",
+        ("panel_length_cm", "growth_allowance_cm"),
+        [
+            (
+                ("70", "14"),
+                {
+                    "extended_length_cm": "84.0",
+                    "growth_share_pct": "20.00",
+                    "verdict": "growth_covered",
+                },
+            ),
+            (("70", "7"), {"growth_share_pct": "10.00", "verdict": "growth_short"}),
+        ],
+    )
+    + calc_table(
+        "nursing-access-opening",
+        ("opening_cm", "required_opening_cm"),
+        [
+            (("18", "15"), {"margin_cm": "3.0", "verdict": "access_held"}),
+            (("12", "15"), {"margin_cm": "-3.0", "verdict": "access_tight"}),
+        ],
+    )
+    + calc_table(
+        "maternity-support-band",
+        ("support_band_cm", "bust_cm"),
+        [
+            (("6", "100"), {"band_share_pct": "6.00", "verdict": "support_wide"}),
+            (("3", "100"), {"band_share_pct": "3.00", "verdict": "support_narrow"}),
+        ],
+    )
+    + calc_table(
+        "adaptive-magnetic-closure",
+        ("magnet_count", "closure_force_n", "required_force_n"),
+        [
+            (("6", "3", "15"), {"total_force_n": "18.0", "verdict": "closure_secure"}),
+            (("4", "3", "15"), {"total_force_n": "12.0", "verdict": "closure_weak"}),
+        ],
+    )
+    + calc_table(
+        "adaptive-seated-fit",
+        ("seated_waist_cm", "standing_waist_cm"),
+        [
+            (("88", "82"), {"expansion_pct": "7.32", "verdict": "seated_ease_needed"}),
+            (("83", "82"), {"expansion_cm": "1.0", "verdict": "seated_ease_standard"}),
+        ],
+    )
+    + calc_table(
+        "adaptive-back-opening",
+        ("back_opening_cm", "garment_length_cm"),
+        [
+            (("60", "90"), {"opening_share_pct": "66.67", "verdict": "opening_full"}),
+            (("40", "90"), {"opening_share_pct": "44.44", "verdict": "opening_partial"}),
+        ],
+    )
+    + calc_table(
+        "tactile-label-size",
+        ("label_height_mm", "required_height_mm"),
+        [
+            (("12", "10"), {"margin_mm": "2.00", "verdict": "label_legible"}),
+            (("8", "10"), {"margin_mm": "-2.00", "verdict": "label_small"}),
+        ],
+    )
+)
+
+
+@calc_cases(MATERNITY_CASES, group="production")
+def test_maternity_adaptive_exact_outcomes() -> None:
+    """Maternity and adaptive case table above carries the exact assertions."""
