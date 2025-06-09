@@ -367,4 +367,89 @@ def moulded_cup_depth(values: Values) -> CalcResult:
     }
 
 
+@C("bump_circumference_cm waistband_cm stretch_bp:bp")
+def maternity_waistband_stretch(values: Values) -> CalcResult:
+    """Waistband stretch capacity against bump circumference."""
+    bump = values.positive("bump_circumference_cm")
+    band = values.positive("waistband_cm")
+    stretch = values.integer("stretch_bp")
+    capacity = band * (1 + Decimal(stretch) / 10000)
+    return "waistband_accommodates" if capacity >= bump else "waistband_tight", {
+        "capacity_cm": v.quantize(capacity, "0.1"),
+        "margin_cm": v.quantize(capacity - bump, "0.1"),
+    }
+
+
+@C("panel_length_cm growth_allowance_cm")
+def maternity_panel_growth(values: Values) -> CalcResult:
+    """Front panel length with growth allowance over the term."""
+    panel = values.positive("panel_length_cm")
+    growth = values.decimal("growth_allowance_cm")
+    return "growth_covered" if growth >= 10 else "growth_short", {
+        "extended_length_cm": v.quantize(panel + growth, "0.1"),
+        "growth_share_pct": pct(growth, panel),
+    }
+
+
+@C("opening_cm required_opening_cm")
+def nursing_access_opening(values: Values) -> CalcResult:
+    """Nursing access opening against the functional requirement."""
+    opening = values.decimal("opening_cm")
+    required = values.positive("required_opening_cm")
+    return "access_held" if opening >= required else "access_tight", {
+        "margin_cm": v.quantize(opening - required, "0.1")
+    }
+
+
+@C("support_band_cm bust_cm")
+def maternity_support_band(values: Values) -> CalcResult:
+    """Under-bust support band width relative to bust measurement."""
+    band = values.positive("support_band_cm")
+    bust = values.positive("bust_cm")
+    return "support_wide" if band >= 5 else "support_narrow", {"band_share_pct": pct(band, bust)}
+
+
+@C("magnet_count:i closure_force_n required_force_n")
+def adaptive_magnetic_closure(values: Values) -> CalcResult:
+    """Magnetic closure holding force against the security requirement."""
+    magnets = values.positive_int("magnet_count")
+    force = values.positive("closure_force_n")
+    required = values.positive("required_force_n")
+    total = force * magnets
+    return "closure_secure" if total >= required else "closure_weak", {
+        "total_force_n": v.quantize(total, "0.1"),
+        "margin_n": v.quantize(total - required, "0.1"),
+    }
+
+
+@C("seated_waist_cm standing_waist_cm")
+def adaptive_seated_fit(values: Values) -> CalcResult:
+    """Seated waist expansion the pattern must accommodate."""
+    seated = values.positive("seated_waist_cm")
+    standing = values.positive("standing_waist_cm")
+    return "seated_ease_needed" if seated > standing + 2 else "seated_ease_standard", {
+        "expansion_cm": v.quantize(seated - standing, "0.1"),
+        "expansion_pct": pct(seated - standing, standing),
+    }
+
+
+@C("back_opening_cm garment_length_cm")
+def adaptive_back_opening(values: Values) -> CalcResult:
+    """Back opening share of garment length for assisted dressing."""
+    opening = values.decimal("back_opening_cm")
+    length = values.positive("garment_length_cm")
+    share = pct(opening, length)
+    return "opening_full" if share >= 60 else "opening_partial", {"opening_share_pct": share}
+
+
+@C("label_height_mm required_height_mm")
+def tactile_label_size(values: Values) -> CalcResult:
+    """Tactile label height against the legibility requirement."""
+    height = values.positive("label_height_mm")
+    required = values.positive("required_height_mm")
+    return "label_legible" if height >= required else "label_small", {
+        "margin_mm": v.quantize(height - required, "0.01")
+    }
+
+
 PATTERN_MODEL_CALCS: tuple[Calc, ...] = C.calcs
