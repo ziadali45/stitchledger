@@ -246,3 +246,79 @@ def test_sewing_ops_exact_outcomes() -> None:
 @calc_refusals(SEWING_OPS_REFUSALS)
 def test_sewing_ops_refusals() -> None:
     """Sewing-operation refusal table above carries the typed codes."""
+
+
+HOSIERY_CASES = (
+    calc_table(
+        "hosiery-denier-per-filament",
+        ("denier", "filaments"),
+        [
+            (("20", "34"), {"denier_per_filament": "0.588", "verdict": "microfibre"}),
+            (("70", "34"), {"denier_per_filament": "2.059", "verdict": "standard_filament"}),
+        ],
+    )
+    + calc_table(
+        "hosiery-knit-time",
+        ("courses", "machine_speed_rpm", "feeders"),
+        [
+            (
+                ("1200", "400", "2"),
+                {"minutes_per_sock": "1.50", "pairs_per_hour": "20.0", "verdict": "knit_fast"},
+            ),
+            (("2400", "300", "1"), {"minutes_per_sock": "8.00", "verdict": "knit_slow"}),
+        ],
+    )
+    + calc_table(
+        "hosiery-size-grading",
+        ("leg_length_cm", "foot_length_cm", "size_step_cm"),
+        [
+            (("42", "25", "2"), {"leg_foot_ratio": "1.680", "verdict": "proportion_standard"}),
+            (("20", "25", "2"), {"leg_foot_ratio": "0.800", "verdict": "proportion_short_leg"}),
+        ],
+    )
+    + calc_table(
+        "hosiery-welt-grip",
+        ("elastic_power_cn", "required_cn"),
+        [
+            (("180", "150"), {"margin_cn": "30.0", "verdict": "welt_holds"}),
+            (("120", "150"), {"margin_cn": "-30.0", "verdict": "welt_slips"}),
+        ],
+    )
+    + calc_table(
+        "hosiery-toe-seam",
+        ("toe_seam_mm", "thickness_limit_mm"),
+        [
+            (("1.2", "1.5"), {"margin_mm": "0.30", "verdict": "toe_flat"}),
+            (("2", "1.5"), {"margin_mm": "-0.50", "verdict": "toe_ridge"}),
+        ],
+    )
+    + calc_table(
+        "hosiery-boarding-length",
+        ("boarded_length_cm", "spec_length_cm", "tolerance_cm"),
+        [
+            (("42.5", "42", "1"), {"deviation_cm": "0.5", "verdict": "boarding_held"}),
+            (("44", "42", "1"), {"deviation_cm": "2.0", "verdict": "boarding_off"}),
+        ],
+    )
+    + calc_table(
+        "hosiery-dye-liquor",
+        ("pairs", "dye_liquor_litres_per_pair"),
+        [
+            (("5000", "0.4"), {"total_litres": "2000.0", "verdict": "dye_bulk"}),
+            (("1000", "0.4"), {"total_litres": "400.0", "verdict": "dye_standard"}),
+        ],
+    )
+    + calc_table(
+        "hosiery-defect-rate",
+        ("defects", "inspected_pairs", "limit_bp"),
+        [
+            (("15", "1000", "200"), {"defect_rate_bp": 150, "verdict": "hosiery_held"}),
+            (("30", "1000", "200"), {"defect_rate_bp": 300, "verdict": "hosiery_rejected"}),
+        ],
+    )
+)
+
+
+@calc_cases(HOSIERY_CASES, group="production")
+def test_hosiery_exact_outcomes() -> None:
+    """Hosiery case table above carries the exact assertions."""
