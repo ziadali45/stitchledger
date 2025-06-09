@@ -353,4 +353,86 @@ def uniform_returns_recovery(values: Values) -> CalcResult:
     }
 
 
+@C("wash_temp_c required_temp_c cycles:i")
+def scrubs_hygiene_wash(values: Values) -> CalcResult:
+    """Healthcare laundry temperature against the hygiene requirement."""
+    temp = values.decimal("wash_temp_c")
+    required = values.positive("required_temp_c")
+    cycles = values.positive_int("cycles")
+    return "hygiene_held" if temp >= required else "hygiene_short", {
+        "margin_c": v.quantize(temp - required, "0.1"),
+        "cycles": cycles,
+    }
+
+
+@C("fluid_ml strike_through_ml")
+def scrubs_fluid_resistance(values: Values) -> CalcResult:
+    """Fluid strike-through against the applied challenge volume."""
+    fluid = values.positive("fluid_ml")
+    through = values.decimal("strike_through_ml")
+    return "fluid_blocked" if through == 0 else "fluid_penetrates", {
+        "penetration_pct": pct(through, fluid)
+    }
+
+
+@C("pocket_count:i required_pockets:i")
+def scrubs_pocket_provision(values: Values) -> CalcResult:
+    """Pocket provision against the clinical role requirement."""
+    pockets = values.nonnegative_int("pocket_count")
+    required = values.positive_int("required_pockets")
+    return "pockets_covered" if pockets >= required else "pockets_short", {
+        "margin": pockets - required
+    }
+
+
+@C("colour_code:t departments:t")
+def scrubs_colour_coding(values: Values) -> CalcResult:
+    """Department colour code present in the stated coding list."""
+    code = str(values["colour_code"])
+    departments = str(values["departments"])
+    coded = [part.strip() for part in departments.split(",") if part.strip()]
+    return "colour_coded" if code in coded else "colour_uncoded", {"departments_coded": len(coded)}
+
+
+@C("hat_height_cm required_height_cm")
+def chef_hat_height(values: Values) -> CalcResult:
+    """Chef hat height against the house standard."""
+    height = values.positive("hat_height_cm")
+    required = values.positive("required_height_cm")
+    return "hat_standard" if height >= required else "hat_short", {
+        "margin_cm": v.quantize(height - required, "0.1")
+    }
+
+
+@C("apron_length_cm knee_height_cm")
+def chef_apron_coverage(values: Values) -> CalcResult:
+    """Apron length against knee height for splash coverage."""
+    apron = values.positive("apron_length_cm")
+    knee = values.positive("knee_height_cm")
+    return "apron_covers" if apron >= knee else "apron_short", {
+        "margin_cm": v.quantize(apron - knee, "0.1")
+    }
+
+
+@C("jacket_layers:i kitchen_temp_c")
+def chef_jacket_ventilation(values: Values) -> CalcResult:
+    """Jacket layering against kitchen working temperature."""
+    layers = values.positive_int("jacket_layers")
+    temp = values.decimal("kitchen_temp_c")
+    return "ventilation_needed" if temp >= 30 and layers > 1 else "ventilation_ok", {
+        "layers": layers,
+        "kitchen_temp_c": v.quantize(temp, "0.1"),
+    }
+
+
+@C("shoe_grip_coefficient required_coefficient")
+def kitchen_shoe_grip(values: Values) -> CalcResult:
+    """Kitchen shoe grip coefficient against the slip requirement."""
+    grip = values.decimal("shoe_grip_coefficient")
+    required = values.positive("required_coefficient")
+    return "grip_held" if grip >= required else "grip_slips", {
+        "margin": v.quantize(grip - required, "0.001")
+    }
+
+
 PEOPLE_MODEL_CALCS: tuple[Calc, ...] = C.calcs
