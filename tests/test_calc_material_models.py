@@ -254,3 +254,76 @@ SWIM_CASES = (
 @calc_cases(SWIM_CASES, group="production")
 def test_swimwear_exact_outcomes() -> None:
     """Swimwear case table above carries the exact assertions."""
+
+
+THERMAL_CASES = (
+    calc_table(
+        "thermal-tog-per-weight",
+        ("fabric_gsm", "tog_rating"),
+        [
+            (("200", "2.5"), {"tog_per_100gsm": "1.25", "verdict": "thermal_efficient"}),
+            (("300", "2"), {"tog_per_100gsm": "0.67", "verdict": "thermal_heavy"}),
+        ],
+    )
+    + calc_table(
+        "thermal-merino-share",
+        ("merino_share_bp", "required_bp"),
+        [
+            (("8000", "7000"), {"share_pct": "80.00", "verdict": "merino_held"}),
+            (("5000", "7000"), {"margin_bp": -2000, "verdict": "merino_low"}),
+        ],
+    )
+    + calc_table(
+        "thermal-wicking-rate",
+        ("wicking_height_cm", "minutes"),
+        [
+            (("15", "20"), {"cm_per_minute": "0.750", "verdict": "wicking_fast"}),
+            (("6", "20"), {"cm_per_minute": "0.300", "verdict": "wicking_slow"}),
+        ],
+    )
+    + calc_table(
+        "thermal-drying-time",
+        ("drying_minutes", "required_minutes"),
+        [
+            (("90", "120"), {"margin_minutes": 30, "verdict": "dries_fast"}),
+            (("180", "120"), {"margin_minutes": -60, "verdict": "dries_slow"}),
+        ],
+    )
+    + calc_table(
+        "thermal-seam-comfort",
+        ("seam_count", "flatlock_share_bp"),
+        [
+            (("10", "9000"), {"flatlock_seams": 9, "verdict": "seams_flat"}),
+            (("10", "5000"), {"flatlock_seams": 5, "verdict": "seams_raised"}),
+        ],
+    )
+    + calc_table(
+        "thermal-cuff-length",
+        ("cuff_length_cm", "wrist_cm"),
+        [
+            (("20", "18"), {"margin_cm": "2.0", "verdict": "cuff_covers"}),
+            (("16", "18"), {"margin_cm": "-2.0", "verdict": "cuff_short"}),
+        ],
+    )
+    + calc_table(
+        "thermal-odour-retention",
+        ("odour_grade", "required_grade", "wears"),
+        [
+            (("4", "3", "5"), {"margin": 1, "verdict": "odour_held"}),
+            (("2", "3", "5"), {"margin": -1, "verdict": "odour_retained"}),
+        ],
+    )
+    + calc_table(
+        "thermal-layer-share",
+        ("layer_weight_g", "total_outfit_g"),
+        [
+            (("250", "2000"), {"share_pct": "12.50", "verdict": "layer_light"}),
+            (("400", "2000"), {"share_pct": "20.00", "verdict": "layer_heavy"}),
+        ],
+    )
+)
+
+
+@calc_cases(THERMAL_CASES, group="production")
+def test_thermal_exact_outcomes() -> None:
+    """Thermal case table above carries the exact assertions."""
