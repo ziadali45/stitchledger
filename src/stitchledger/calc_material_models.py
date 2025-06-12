@@ -400,4 +400,88 @@ def swim_saltwater_fade(values: Values) -> CalcResult:
     }
 
 
+@C("fabric_gsm:i tog_rating")
+def thermal_tog_per_weight(values: Values) -> CalcResult:
+    """Insulation tog per fabric weight for base-layer comparison."""
+    gsm = values.positive_int("fabric_gsm")
+    tog = values.decimal("tog_rating")
+    return "thermal_efficient" if tog * 100 >= gsm else "thermal_heavy", {
+        "tog_per_100gsm": v.quantize(tog * 100 / gsm, "0.01")
+    }
+
+
+@C("merino_share_bp:bp required_bp:bp")
+def thermal_merino_share(values: Values) -> CalcResult:
+    """Merino share of the blend against the odour-control requirement."""
+    share = values.integer("merino_share_bp")
+    required = values.integer("required_bp")
+    return "merino_held" if share >= required else "merino_low", {
+        "margin_bp": share - required,
+        "share_pct": v.quantize(Decimal(share) / 100, "0.01"),
+    }
+
+
+@C("wicking_height_cm minutes:i")
+def thermal_wicking_rate(values: Values) -> CalcResult:
+    """Capillary wicking height per minute in the strip test."""
+    height = values.positive("wicking_height_cm")
+    minutes = values.positive_int("minutes")
+    rate = height / minutes
+    return "wicking_fast" if rate >= Decimal("0.5") else "wicking_slow", {
+        "cm_per_minute": v.quantize(rate, "0.001")
+    }
+
+
+@C("drying_minutes:i required_minutes:i")
+def thermal_drying_time(values: Values) -> CalcResult:
+    """Drying time after saturation against the requirement."""
+    drying = values.positive_int("drying_minutes")
+    required = values.positive_int("required_minutes")
+    return "dries_fast" if drying <= required else "dries_slow", {
+        "margin_minutes": required - drying
+    }
+
+
+@C("seam_count:i flatlock_share_bp:bp")
+def thermal_seam_comfort(values: Values) -> CalcResult:
+    """Flatlock share of seams against skin-contact comfort."""
+    seams = values.positive_int("seam_count")
+    share = values.integer("flatlock_share_bp")
+    return "seams_flat" if share >= 8000 else "seams_raised", {
+        "flatlock_seams": seams * share // 10000,
+        "share_pct": v.quantize(Decimal(share) / 100, "0.01"),
+    }
+
+
+@C("cuff_length_cm wrist_cm")
+def thermal_cuff_length(values: Values) -> CalcResult:
+    """Thumbhole cuff length beyond the wrist measurement."""
+    cuff = values.positive("cuff_length_cm")
+    wrist = values.positive("wrist_cm")
+    return "cuff_covers" if cuff >= wrist else "cuff_short", {
+        "margin_cm": v.quantize(cuff - wrist, "0.1")
+    }
+
+
+@C("odour_grade:i required_grade:i wears:i")
+def thermal_odour_retention(values: Values) -> CalcResult:
+    """Odour grade after repeated wears against the requirement."""
+    grade = values.nonnegative_int("odour_grade")
+    required = values.positive_int("required_grade")
+    wears = values.positive_int("wears")
+    return "odour_held" if grade >= required else "odour_retained", {
+        "margin": grade - required,
+        "wears": wears,
+    }
+
+
+@C("layer_weight_g total_outfit_g")
+def thermal_layer_share(values: Values) -> CalcResult:
+    """Base layer share of total outfit weight."""
+    layer = values.positive("layer_weight_g")
+    total = values.positive("total_outfit_g")
+    share = pct(layer, total)
+    return "layer_light" if share <= 15 else "layer_heavy", {"share_pct": share}
+
+
 MATERIAL_MODEL_CALCS: tuple[Calc, ...] = C.calcs
