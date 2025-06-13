@@ -388,4 +388,85 @@ def child_seam_strength(values: Values) -> CalcResult:
     }
 
 
+@C("particles:i limit:i particle_size_um")
+def cleanroom_particle_count(values: Values) -> CalcResult:
+    """Particle count at the stated size against the class limit."""
+    particles = values.nonnegative_int("particles")
+    limit = values.positive_int("limit")
+    size = values.positive("particle_size_um")
+    return "class_held" if particles <= limit else "class_breached", {
+        "margin": limit - particles,
+        "particle_size_um": v.quantize(size, "0.1"),
+    }
+
+
+@C("lint_particles:i limit:i")
+def cleanroom_lint_shedding(values: Values) -> CalcResult:
+    """Lint shedding count against the garment class limit."""
+    lint = values.nonnegative_int("lint_particles")
+    limit = values.positive_int("limit")
+    return "lint_held" if lint <= limit else "lint_sheds", {
+        "margin": limit - lint,
+        "share_of_limit_pct": pct(Decimal(lint), Decimal(limit)),
+    }
+
+
+@C("wash_cycles:i rated_cycles:i")
+def cleanroom_garment_life(values: Values) -> CalcResult:
+    """Cleanroom garment wash cycles against rated service life."""
+    cycles = values.nonnegative_int("wash_cycles")
+    rated = values.positive_int("rated_cycles")
+    return "garment_in_life" if cycles <= rated else "garment_expired", {
+        "cycles_remaining": rated - cycles,
+        "life_used_pct": pct(Decimal(cycles), Decimal(rated)),
+    }
+
+
+@C("sterilisation_cycles:i required_cycles:i")
+def cleanroom_sterilisation(values: Values) -> CalcResult:
+    """Sterilisation cycles survived against the requirement."""
+    cycles = values.nonnegative_int("sterilisation_cycles")
+    required = values.positive_int("required_cycles")
+    return "sterile_held" if cycles >= required else "sterile_short", {"margin": cycles - required}
+
+
+@C("hood_coverage_bp:bp required_bp:bp")
+def cleanroom_hood_coverage(values: Values) -> CalcResult:
+    """Hood and mask coverage share against the gowning requirement."""
+    coverage = values.integer("hood_coverage_bp")
+    required = values.integer("required_bp")
+    return "coverage_held" if coverage >= required else "coverage_gap", {
+        "margin_bp": coverage - required
+    }
+
+
+@C("seam_tape_share_bp:bp required_bp:bp")
+def cleanroom_seam_sealing(values: Values) -> CalcResult:
+    """Sealed seam share against the particle-barrier requirement."""
+    share = values.integer("seam_tape_share_bp")
+    required = values.integer("required_bp")
+    return "seams_sealed" if share >= required else "seams_open", {
+        "margin_bp": share - required,
+        "share_pct": v.quantize(Decimal(share) / 100, "0.01"),
+    }
+
+
+@C("gowning_minutes:i allowed_minutes:i")
+def cleanroom_gowning_time(values: Values) -> CalcResult:
+    """Gowning time against the allowed entry procedure time."""
+    minutes = values.positive_int("gowning_minutes")
+    allowed = values.positive_int("allowed_minutes")
+    return "gowning_on_time" if minutes <= allowed else "gowning_slow", {
+        "margin_minutes": allowed - minutes
+    }
+
+
+@C("bioburden_cfu:i limit_cfu:i")
+def cleanroom_bioburden(values: Values) -> CalcResult:
+    """Bioburden colony count against the garment limit."""
+    cfu = values.nonnegative_int("bioburden_cfu")
+    limit = values.positive_int("limit_cfu")
+    return "bioburden_held" if cfu <= limit else "bioburden_over", {"margin_cfu": limit - cfu}
+
+
 COMPLIANCE_MODEL_CALCS: tuple[Calc, ...] = C.calcs
