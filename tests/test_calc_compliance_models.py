@@ -238,3 +238,76 @@ CHILD_CASES = (
 @calc_cases(CHILD_CASES, group="quality")
 def test_childrenswear_exact_outcomes() -> None:
     """Childrenswear case table above carries the exact assertions."""
+
+
+CLEANROOM_CASES = (
+    calc_table(
+        "cleanroom-particle-count",
+        ("particles", "limit", "particle_size_um"),
+        [
+            (("3000", "3520", "0.5"), {"margin": 520, "verdict": "class_held"}),
+            (("5000", "3520", "0.5"), {"margin": -1480, "verdict": "class_breached"}),
+        ],
+    )
+    + calc_table(
+        "cleanroom-lint-shedding",
+        ("lint_particles", "limit"),
+        [
+            (("800", "1000"), {"share_of_limit_pct": "80.00", "verdict": "lint_held"}),
+            (("1500", "1000"), {"margin": -500, "verdict": "lint_sheds"}),
+        ],
+    )
+    + calc_table(
+        "cleanroom-garment-life",
+        ("wash_cycles", "rated_cycles"),
+        [
+            (("40", "50"), {"life_used_pct": "80.00", "verdict": "garment_in_life"}),
+            (("60", "50"), {"cycles_remaining": -10, "verdict": "garment_expired"}),
+        ],
+    )
+    + calc_table(
+        "cleanroom-sterilisation",
+        ("sterilisation_cycles", "required_cycles"),
+        [
+            (("30", "25"), {"margin": 5, "verdict": "sterile_held"}),
+            (("20", "25"), {"margin": -5, "verdict": "sterile_short"}),
+        ],
+    )
+    + calc_table(
+        "cleanroom-hood-coverage",
+        ("hood_coverage_bp", "required_bp"),
+        [
+            (("9800", "9500"), {"margin_bp": 300, "verdict": "coverage_held"}),
+            (("9000", "9500"), {"margin_bp": -500, "verdict": "coverage_gap"}),
+        ],
+    )
+    + calc_table(
+        "cleanroom-seam-sealing",
+        ("seam_tape_share_bp", "required_bp"),
+        [
+            (("10000", "9000"), {"share_pct": "100.00", "verdict": "seams_sealed"}),
+            (("7000", "9000"), {"margin_bp": -2000, "verdict": "seams_open"}),
+        ],
+    )
+    + calc_table(
+        "cleanroom-gowning-time",
+        ("gowning_minutes", "allowed_minutes"),
+        [
+            (("12", "15"), {"margin_minutes": 3, "verdict": "gowning_on_time"}),
+            (("20", "15"), {"margin_minutes": -5, "verdict": "gowning_slow"}),
+        ],
+    )
+    + calc_table(
+        "cleanroom-bioburden",
+        ("bioburden_cfu", "limit_cfu"),
+        [
+            (("40", "100"), {"margin_cfu": 60, "verdict": "bioburden_held"}),
+            (("150", "100"), {"margin_cfu": -50, "verdict": "bioburden_over"}),
+        ],
+    )
+)
+
+
+@calc_cases(CLEANROOM_CASES, group="quality")
+def test_cleanroom_exact_outcomes() -> None:
+    """Cleanroom case table above carries the exact assertions."""

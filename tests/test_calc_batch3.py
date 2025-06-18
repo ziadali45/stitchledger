@@ -162,11 +162,11 @@ def test_batch3_exact_outcomes(
 
 def test_registry_surface() -> None:
     calcs = registry()
-    assert len(calcs) == 839
+    assert len(calcs) == 847
     groups: dict[str, int] = {}
     for calc in calcs.values():
         groups[calc.group] = groups.get(calc.group, 0) + 1
-    assert groups == {"production": 296, "quality": 189, "finance": 132, "planning": 222}
+    assert groups == {"production": 296, "quality": 197, "finance": 132, "planning": 222}
     assert all(calc.summary for calc in calcs.values())
 
 
