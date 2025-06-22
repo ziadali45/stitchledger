@@ -50,6 +50,18 @@ PIPELINE_KINDS = (
     "dq_tna_done",
     "dq_operator_efficiency",
     "dq_incentive_cap",
+    "dq_bom_consumption",
+    "dq_operation_smv",
+    "dq_roll_length",
+    "dq_trim_negative",
+    "dq_carton_weight",
+    "dq_invoice_dates",
+    "dq_sample_decision",
+    "dq_maintenance_window",
+    "dq_meter_cost",
+    "dq_label_serial",
+    "dq_wash_result",
+    "dq_amendment_change",
 )
 
 
