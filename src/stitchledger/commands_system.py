@@ -187,6 +187,59 @@ PIPELINE_WATCHES: dict[str, tuple[str, str]] = {
         " WHERE s.cap_cents_per_operator > 0"
         " AND p.amount_cents > s.cap_cents_per_operator",
     ),
+    "dq_bom_consumption": (
+        "bom_lines_nonpositive_consumption",
+        "SELECT COUNT(*) AS n FROM bom_lines WHERE consumption COLLATE DEC <= '0'",
+    ),
+    "dq_operation_smv": (
+        "operations_nonpositive_smv",
+        "SELECT COUNT(*) AS n FROM operations WHERE smv_minutes COLLATE DEC <= '0'",
+    ),
+    "dq_roll_length": (
+        "rolls_inspected_beyond_length",
+        "SELECT COUNT(*) AS n FROM fabric_rolls"
+        " WHERE inspected_m COLLATE DEC > length_m COLLATE DEC",
+    ),
+    "dq_trim_negative": (
+        "trim_stock_negative_quantity",
+        "SELECT COUNT(*) AS n FROM trim_stock WHERE quantity < 0",
+    ),
+    "dq_carton_weight": (
+        "packed_cartons_without_weight",
+        "SELECT COUNT(*) AS n FROM cartons"
+        " WHERE status = 'packed' AND gross_weight_kg COLLATE DEC <= '0'",
+    ),
+    "dq_invoice_dates": (
+        "invoices_due_before_issued",
+        "SELECT COUNT(*) AS n FROM invoices WHERE due_date < issued_date",
+    ),
+    "dq_sample_decision": (
+        "samples_decided_before_sent",
+        "SELECT COUNT(*) AS n FROM samples WHERE decision_date != '' AND decision_date < sent_date",
+    ),
+    "dq_maintenance_window": (
+        "maintenance_completed_before_scheduled",
+        "SELECT COUNT(*) AS n FROM maintenance_jobs"
+        " WHERE completed_date != '' AND completed_date < scheduled_date",
+    ),
+    "dq_meter_cost": (
+        "meter_readings_negative_cost",
+        "SELECT COUNT(*) AS n FROM meter_readings WHERE cost_cents < 0",
+    ),
+    "dq_label_serial": (
+        "label_batches_nonpositive_count",
+        "SELECT COUNT(*) AS n FROM label_batches WHERE label_count <= 0",
+    ),
+    "dq_wash_result": (
+        "wash_batches_done_without_result",
+        "SELECT COUNT(*) AS n FROM wash_batches WHERE status = 'done' AND result = ''",
+    ),
+    "dq_amendment_change": (
+        "amendments_applied_without_change",
+        "SELECT COUNT(*) AS n FROM order_amendments WHERE status = 'applied'"
+        " AND new_quantity IS NULL AND new_price_cents IS NULL"
+        " AND new_ship_date IS NULL",
+    ),
 }
 DQ_KINDS = frozenset(kind for kind in PIPELINE_WATCHES if kind.startswith("dq_"))
 PIPELINE_KINDS = tuple(PIPELINE_WATCHES)
