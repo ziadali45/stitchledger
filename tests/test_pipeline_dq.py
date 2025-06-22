@@ -281,3 +281,104 @@ def test_dq_incentive_cap_fails(factory: Cli) -> None:
     legacy_row(factory, "UPDATE incentive_payouts SET amount_cents = 2500 WHERE code = 'PAY-DQ'")
     run = factory.negative("pipeline run", kind="dq_incentive_cap", as_of="2026-03-20")
     assert run["summary"]["incentive_payouts_beyond_cap"] == 1
+
+
+def test_dq_bom_consumption_fails_on_zero(factory: Cli) -> None:
+    legacy_row(factory, "UPDATE bom_lines SET consumption = '0'")
+    run = factory.negative("pipeline run", kind="dq_bom_consumption", as_of="2026-03-20")
+    assert run["summary"]["bom_lines_nonpositive_consumption"] >= 1
+
+
+def test_dq_operation_smv_fails_on_zero(factory: Cli) -> None:
+    legacy_row(factory, "UPDATE operations SET smv_minutes = '0'")
+    run = factory.negative("pipeline run", kind="dq_operation_smv", as_of="2026-03-20")
+    assert run["summary"]["operations_nonpositive_smv"] >= 1
+
+
+def test_dq_roll_length_fails_when_inspected_beyond(factory: Cli) -> None:
+    legacy_row(factory, "UPDATE fabric_rolls SET inspected_m = '99999' WHERE code = 'R-1'")
+    run = factory.negative("pipeline run", kind="dq_roll_length", as_of="2026-03-20")
+    assert run["summary"]["rolls_inspected_beyond_length"] == 1
+
+
+def test_dq_trim_negative_fails(factory: Cli) -> None:
+    factory.create(
+        "trim-stock",
+        "TRM-NEG",
+        item_code="BTN-1",
+        description="Buttons",
+        quantity=10,
+        unit="piece",
+        unit_cost_cents="0.05",
+    )
+    legacy_row(factory, "UPDATE trim_stock SET quantity = -5 WHERE code = 'TRM-NEG'")
+    run = factory.negative("pipeline run", kind="dq_trim_negative", as_of="2026-03-20")
+    assert run["summary"]["trim_stock_negative_quantity"] == 1
+
+
+def test_dq_carton_weight_fails_without_weight(factory: Cli) -> None:
+    factory.carton(code="CTN-W", quantity=50, gross_weight_kg="10")
+    legacy_row(factory, "UPDATE cartons SET gross_weight_kg = '0' WHERE code = 'CTN-W'")
+    run = factory.negative("pipeline run", kind="dq_carton_weight", as_of="2026-03-20")
+    assert run["summary"]["packed_cartons_without_weight"] == 1
+
+
+def test_dq_invoice_dates_fails(factory: Cli) -> None:
+    factory.invoice("INV-DQ", amount_cents="10.00", issued_date="2026-03-01", due_date="2026-04-01")
+    legacy_row(factory, "UPDATE invoices SET due_date = '2026-02-01' WHERE code = 'INV-DQ'")
+    run = factory.negative("pipeline run", kind="dq_invoice_dates", as_of="2026-03-20")
+    assert run["summary"]["invoices_due_before_issued"] == 1
+
+
+def test_dq_sample_decision_fails(factory: Cli) -> None:
+    factory.sample("SMP-DQ", kind="fit", sent_date="2026-03-01", due_date="2026-03-15")
+    legacy_row(factory, "UPDATE samples SET decision_date = '2026-02-01' WHERE code = 'SMP-DQ'")
+    run = factory.negative("pipeline run", kind="dq_sample_decision", as_of="2026-03-20")
+    assert run["summary"]["samples_decided_before_sent"] == 1
+
+
+def test_dq_maintenance_window_fails(factory: Cli) -> None:
+    factory.machine("M-DQ2", name="Lockstitch", kind="sewing", installed_date="2026-01-01")
+    factory.maintenance_job(
+        "MJ-DQ", machine_id="M-DQ2", kind="preventive", scheduled_date="2026-03-10"
+    )
+    legacy_row(
+        factory, "UPDATE maintenance_jobs SET completed_date = '2026-03-01' WHERE code = 'MJ-DQ'"
+    )
+    run = factory.negative("pipeline run", kind="dq_maintenance_window", as_of="2026-03-20")
+    assert run["summary"]["maintenance_completed_before_scheduled"] == 1
+
+
+def test_dq_meter_cost_fails(factory: Cli) -> None:
+    factory.utility_meter(
+        "EL-1", name="Electric", kind="electricity", unit="kwh", rate_cents_per_unit="0.20"
+    )
+    factory.meter_reading("MR-DQ", meter_id="EL-1", reading_date="2026-03-01", value="1000")
+    legacy_row(factory, "UPDATE meter_readings SET cost_cents = -1 WHERE code = 'MR-DQ'")
+    run = factory.negative("pipeline run", kind="dq_meter_cost", as_of="2026-03-20")
+    assert run["summary"]["meter_readings_negative_cost"] == 1
+
+
+def test_dq_label_serial_fails(factory: Cli) -> None:
+    factory.label_batch("LB-DQ", kind="carton", prefix="CTN", start_serial=1, label_count=100)
+    legacy_row(factory, "UPDATE label_batches SET label_count = 0 WHERE code = 'LB-DQ'")
+    run = factory.negative("pipeline run", kind="dq_label_serial", as_of="2026-03-20")
+    assert run["summary"]["label_batches_nonpositive_count"] == 1
+
+
+def test_dq_wash_result_fails(factory: Cli) -> None:
+    factory.wash_recipe("WR-DQ", name="Enzyme", process="enzyme")
+    factory.wash_batch("WB-DQ", recipe_id="WR-DQ", quantity=100, garment_weight_kg="30")
+    legacy_row(factory, "UPDATE wash_batches SET status = 'done', result = '' WHERE code = 'WB-DQ'")
+    run = factory.negative("pipeline run", kind="dq_wash_result", as_of="2026-03-20")
+    assert run["summary"]["wash_batches_done_without_result"] == 1
+
+
+def test_dq_amendment_change_fails(factory: Cli) -> None:
+    factory.order_amendment("AMD-DQ", kind="quantity", new_quantity=1100)
+    legacy_row(
+        factory,
+        "UPDATE order_amendments SET status = 'applied', new_quantity = NULL, new_price_cents = NULL, new_ship_date = NULL WHERE code = 'AMD-DQ'",
+    )
+    run = factory.negative("pipeline run", kind="dq_amendment_change", as_of="2026-03-20")
+    assert run["summary"]["amendments_applied_without_change"] == 1
