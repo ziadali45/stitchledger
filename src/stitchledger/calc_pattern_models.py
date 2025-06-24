@@ -452,4 +452,96 @@ def tactile_label_size(values: Values) -> CalcResult:
     }
 
 
+@C("base_bust_cm grade_step_cm sizes:i")
+def plus_size_bust_grading(values: Values) -> CalcResult:
+    """Bust measurement range across the plus-size grade."""
+    base = values.positive("base_bust_cm")
+    step = values.positive("grade_step_cm")
+    sizes = values.positive_int("sizes")
+    largest = base + step * (sizes - 1)
+    return "grade_wide" if largest - base >= 30 else "grade_standard", {
+        "largest_bust_cm": v.quantize(largest, "0.1"),
+        "range_cm": v.quantize(largest - base, "0.1"),
+    }
+
+
+@C("armhole_depth_cm bust_cm")
+def plus_size_armhole(values: Values) -> CalcResult:
+    """Armhole depth proportion of bust for plus sizes."""
+    armhole = values.positive("armhole_depth_cm")
+    bust = values.positive("bust_cm")
+    return "armhole_deep" if armhole >= bust / 4 else "armhole_standard", {
+        "armhole_share_pct": pct(armhole, bust)
+    }
+
+
+@C("dart_intake_cm waist_hip_difference_cm")
+def plus_size_dart_distribution(values: Values) -> CalcResult:
+    """Dart intake share of the waist-to-hip difference."""
+    dart = values.decimal("dart_intake_cm")
+    difference = values.positive("waist_hip_difference_cm")
+    share = pct(dart, difference)
+    return "dart_heavy" if share > 60 else "dart_balanced", {
+        "dart_share_pct": share,
+        "remaining_ease_cm": v.quantize(difference - dart, "0.1"),
+    }
+
+
+@C("rise_cm inseam_cm")
+def plus_size_rise_proportion(values: Values) -> CalcResult:
+    """Front rise proportion of inseam for seated comfort."""
+    rise = values.positive("rise_cm")
+    inseam = values.positive("inseam_cm")
+    return "rise_high" if rise >= inseam / 3 else "rise_standard", {
+        "rise_share_pct": pct(rise, inseam)
+    }
+
+
+@C("neck_width_cm shoulder_cm")
+def plus_size_neckline(values: Values) -> CalcResult:
+    """Neck width proportion of shoulder for plus-size grading."""
+    neck = values.positive("neck_width_cm")
+    shoulder = values.positive("shoulder_cm")
+    return "neck_wide" if neck > shoulder / 3 else "neck_standard", {
+        "neck_share_pct": pct(neck, shoulder)
+    }
+
+
+@C("sleeve_bicep_cm arm_circumference_cm ease_cm")
+def plus_size_sleeve_ease(values: Values) -> CalcResult:
+    """Sleeve bicep ease over arm circumference."""
+    sleeve = values.positive("sleeve_bicep_cm")
+    arm = values.positive("arm_circumference_cm")
+    ease = values.decimal("ease_cm")
+    actual = sleeve - arm
+    return "sleeve_ease_held" if actual >= ease else "sleeve_tight", {
+        "actual_ease_cm": v.quantize(actual, "0.1"),
+        "margin_cm": v.quantize(actual - ease, "0.1"),
+    }
+
+
+@C("hem_sweep_cm hip_cm")
+def plus_size_hem_sweep(values: Values) -> CalcResult:
+    """Hem sweep flare beyond hip circumference."""
+    hem = values.positive("hem_sweep_cm")
+    hip = values.positive("hip_cm")
+    return "hem_flared" if hem > hip else "hem_straight", {
+        "flare_cm": v.quantize(hem - hip, "0.1"),
+        "flare_pct": pct(hem - hip, hip),
+    }
+
+
+@C("fabric_width_cm panel_width_cm panels:i")
+def plus_size_panel_layout(values: Values) -> CalcResult:
+    """Pattern panels across fabric width for plus-size cutting."""
+    fabric = values.positive("fabric_width_cm")
+    panel = values.positive("panel_width_cm")
+    panels = values.positive_int("panels")
+    used = panel * panels
+    return "layout_fits" if used <= fabric else "layout_overflows", {
+        "used_cm": v.quantize(used, "0.1"),
+        "waste_cm": v.quantize(fabric - used, "0.1"),
+    }
+
+
 PATTERN_MODEL_CALCS: tuple[Calc, ...] = C.calcs
