@@ -277,3 +277,89 @@ SCRUBS_CASES = (
 @calc_cases(SCRUBS_CASES, group="production")
 def test_scrubs_chef_exact_outcomes() -> None:
     """Scrubs and chef case table above carries the exact assertions."""
+
+
+SCHOOL_CASES = (
+    calc_table(
+        "school-blazer-demand",
+        ("pupils", "blazer_share_bp"),
+        [
+            (("900", "8000"), {"blazers": 720, "verdict": "blazer_bulk"}),
+            (("400", "8000"), {"blazers": 320, "verdict": "blazer_standard"}),
+        ],
+    )
+    + calc_table(
+        "school-tie-length",
+        ("tie_length_cm", "pupil_height_cm"),
+        [
+            (("45", "150"), {"tie_share_pct": "30.00", "verdict": "tie_proportioned"}),
+            (("60", "150"), {"tie_share_pct": "40.00", "verdict": "tie_long"}),
+        ],
+    )
+    + calc_table(
+        "school-skirt-length",
+        ("skirt_length_cm", "knee_height_cm"),
+        [
+            (("55", "52"), {"margin_cm": "3.0", "verdict": "skirt_compliant"}),
+            (("48", "52"), {"margin_cm": "-4.0", "verdict": "skirt_short"}),
+        ],
+    )
+    + calc_table(
+        "school-growth-allowance",
+        ("growth_cm", "term_months"),
+        [
+            (("6", "4"), {"cm_per_month": "1.50", "verdict": "growth_fast"}),
+            (("3", "4"), {"cm_per_month": "0.75", "verdict": "growth_steady"}),
+        ],
+    )
+    + calc_table(
+        "school-pe-kit-rotation",
+        ("pe_kit_sets", "pupils", "wash_days"),
+        [
+            (("1800", "900", "3"), {"sets_per_pupil": "2.00", "verdict": "rotation_covered"}),
+            (("900", "900", "3"), {"sets_per_pupil": "1.00", "verdict": "rotation_tight"}),
+        ],
+    )
+    + calc_table(
+        "school-shoe-size-curve",
+        ("shoe_size_step", "sizes", "pupils"),
+        [
+            (
+                ("0.5", "9", "900"),
+                {"range_sizes": "4.0", "pupils_per_size": "100.0", "verdict": "curve_wide"},
+            ),
+            (("0.5", "6", "900"), {"range_sizes": "2.5", "verdict": "curve_standard"}),
+        ],
+    )
+    + calc_table(
+        "school-lost-property",
+        ("lost_items", "pupils", "term_weeks"),
+        [
+            (("300", "900", "12"), {"items_per_pupil_week": "0.028", "verdict": "loss_standard"}),
+            (("900", "900", "12"), {"items_per_pupil_week": "0.083", "verdict": "loss_high"}),
+        ],
+    )
+    + calc_table(
+        "school-uniform-grant",
+        ("grant_cents", "uniform_cost", "pupils"),
+        [
+            (
+                ("120.00", "150.00", "200"),
+                {
+                    "shortfall_per_pupil_cents": 3000,
+                    "total_shortfall_cents": 600000,
+                    "verdict": "grant_partial",
+                },
+            ),
+            (
+                ("160.00", "150.00", "200"),
+                {"shortfall_per_pupil_cents": -1000, "verdict": "grant_covers"},
+            ),
+        ],
+    )
+)
+
+
+@calc_cases(SCHOOL_CASES, group="production")
+def test_school_uniform_exact_outcomes() -> None:
+    """School uniform case table above carries the exact assertions."""
