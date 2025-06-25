@@ -332,3 +332,76 @@ MATERNITY_CASES = (
 @calc_cases(MATERNITY_CASES, group="production")
 def test_maternity_adaptive_exact_outcomes() -> None:
     """Maternity and adaptive case table above carries the exact assertions."""
+
+
+PLUS_SIZE_CASES = (
+    calc_table(
+        "plus-size-bust-grading",
+        ("base_bust_cm", "grade_step_cm", "sizes"),
+        [
+            (("110", "6", "6"), {"largest_bust_cm": "140.0", "verdict": "grade_wide"}),
+            (("110", "5", "4"), {"range_cm": "15.0", "verdict": "grade_standard"}),
+        ],
+    )
+    + calc_table(
+        "plus-size-armhole",
+        ("armhole_depth_cm", "bust_cm"),
+        [
+            (("32", "120"), {"armhole_share_pct": "26.67", "verdict": "armhole_deep"}),
+            (("26", "120"), {"armhole_share_pct": "21.67", "verdict": "armhole_standard"}),
+        ],
+    )
+    + calc_table(
+        "plus-size-dart-distribution",
+        ("dart_intake_cm", "waist_hip_difference_cm"),
+        [
+            (("12", "25"), {"dart_share_pct": "48.00", "verdict": "dart_balanced"}),
+            (("18", "25"), {"dart_share_pct": "72.00", "verdict": "dart_heavy"}),
+        ],
+    )
+    + calc_table(
+        "plus-size-rise-proportion",
+        ("rise_cm", "inseam_cm"),
+        [
+            (("32", "76"), {"rise_share_pct": "42.11", "verdict": "rise_high"}),
+            (("24", "76"), {"rise_share_pct": "31.58", "verdict": "rise_standard"}),
+        ],
+    )
+    + calc_table(
+        "plus-size-neckline",
+        ("neck_width_cm", "shoulder_cm"),
+        [
+            (("16", "44"), {"neck_share_pct": "36.36", "verdict": "neck_wide"}),
+            (("14", "44"), {"neck_share_pct": "31.82", "verdict": "neck_standard"}),
+        ],
+    )
+    + calc_table(
+        "plus-size-sleeve-ease",
+        ("sleeve_bicep_cm", "arm_circumference_cm", "ease_cm"),
+        [
+            (("48", "42", "5"), {"actual_ease_cm": "6.0", "verdict": "sleeve_ease_held"}),
+            (("45", "42", "5"), {"actual_ease_cm": "3.0", "verdict": "sleeve_tight"}),
+        ],
+    )
+    + calc_table(
+        "plus-size-hem-sweep",
+        ("hem_sweep_cm", "hip_cm"),
+        [
+            (("150", "130"), {"flare_pct": "15.38", "verdict": "hem_flared"}),
+            (("128", "130"), {"flare_cm": "-2.0", "verdict": "hem_straight"}),
+        ],
+    )
+    + calc_table(
+        "plus-size-panel-layout",
+        ("fabric_width_cm", "panel_width_cm", "panels"),
+        [
+            (("150", "70", "2"), {"waste_cm": "10.0", "verdict": "layout_fits"}),
+            (("150", "80", "2"), {"used_cm": "160.0", "verdict": "layout_overflows"}),
+        ],
+    )
+)
+
+
+@calc_cases(PLUS_SIZE_CASES, group="production")
+def test_plus_size_exact_outcomes() -> None:
+    """Plus-size case table above carries the exact assertions."""
