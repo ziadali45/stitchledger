@@ -435,4 +435,91 @@ def kitchen_shoe_grip(values: Values) -> CalcResult:
     }
 
 
+@C("pupils:i blazer_share_bp:bp")
+def school_blazer_demand(values: Values) -> CalcResult:
+    """Blazer demand from pupil count and blazer-wearing share."""
+    pupils = values.positive_int("pupils")
+    share = values.integer("blazer_share_bp")
+    blazers = ceil(Decimal(pupils) * share / 10000)
+    return "blazer_bulk" if blazers > 500 else "blazer_standard", {"blazers": blazers}
+
+
+@C("tie_length_cm pupil_height_cm")
+def school_tie_length(values: Values) -> CalcResult:
+    """Tie length proportion of pupil height."""
+    tie = values.positive("tie_length_cm")
+    height = values.positive("pupil_height_cm")
+    return "tie_proportioned" if tie <= height / 3 else "tie_long", {
+        "tie_share_pct": pct(tie, height)
+    }
+
+
+@C("skirt_length_cm knee_height_cm")
+def school_skirt_length(values: Values) -> CalcResult:
+    """Skirt length against the school knee rule."""
+    skirt = values.positive("skirt_length_cm")
+    knee = values.positive("knee_height_cm")
+    return "skirt_compliant" if skirt >= knee else "skirt_short", {
+        "margin_cm": v.quantize(skirt - knee, "0.1")
+    }
+
+
+@C("growth_cm term_months:i")
+def school_growth_allowance(values: Values) -> CalcResult:
+    """Growth allowance per term month for uniform sizing."""
+    growth = values.decimal("growth_cm")
+    months = values.positive_int("term_months")
+    return "growth_fast" if growth / months >= 1 else "growth_steady", {
+        "cm_per_month": v.quantize(growth / months, "0.01")
+    }
+
+
+@C("pe_kit_sets:i pupils:i wash_days:i")
+def school_pe_kit_rotation(values: Values) -> CalcResult:
+    """PE kit sets per pupil against the wash rotation."""
+    sets = values.positive_int("pe_kit_sets")
+    pupils = values.positive_int("pupils")
+    wash = values.positive_int("wash_days")
+    return "rotation_covered" if sets >= pupils * 2 else "rotation_tight", {
+        "sets_per_pupil": v.quantize(Decimal(sets) / pupils, "0.01"),
+        "wash_days": wash,
+    }
+
+
+@C("shoe_size_step sizes:i pupils:i")
+def school_shoe_size_curve(values: Values) -> CalcResult:
+    """Shoe size range and average pupils per size."""
+    step = values.positive("shoe_size_step")
+    sizes = values.positive_int("sizes")
+    pupils = values.positive_int("pupils")
+    return "curve_wide" if sizes >= 8 else "curve_standard", {
+        "range_sizes": v.quantize(step * (sizes - 1), "0.1"),
+        "pupils_per_size": v.quantize(Decimal(pupils) / sizes, "0.1"),
+    }
+
+
+@C("lost_items:i pupils:i term_weeks:i")
+def school_lost_property(values: Values) -> CalcResult:
+    """Lost uniform items per pupil per term week."""
+    lost = values.nonnegative_int("lost_items")
+    pupils = values.positive_int("pupils")
+    weeks = values.positive_int("term_weeks")
+    rate = Decimal(lost) / (pupils * weeks)
+    return "loss_high" if rate > Decimal("0.05") else "loss_standard", {
+        "items_per_pupil_week": v.quantize(rate, "0.001")
+    }
+
+
+@C("grant_cents:m uniform_cost:m pupils:i")
+def school_uniform_grant(values: Values) -> CalcResult:
+    """Uniform grant coverage of the full uniform cost."""
+    grant = values.integer("grant_cents")
+    cost = values.integer("uniform_cost")
+    pupils = values.positive_int("pupils")
+    return "grant_covers" if grant >= cost else "grant_partial", {
+        "shortfall_per_pupil_cents": cost - grant,
+        "total_shortfall_cents": (cost - grant) * pupils,
+    }
+
+
 PEOPLE_MODEL_CALCS: tuple[Calc, ...] = C.calcs
