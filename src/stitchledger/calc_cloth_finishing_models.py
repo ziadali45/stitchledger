@@ -11,7 +11,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped
+from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, pct
 from stitchledger.errors import out_of_range
 
 C = grouped("production")
@@ -404,6 +404,90 @@ def waterproof_zip_cost(values: Values) -> CalcResult:
         "order_cost_cents": per_garment * garments,
         "zip_metres_total": v.quantize(zip_cm * garments / 100, "0.1"),
     }
+
+
+@C("train_length_m skirt_length_m")
+def bridal_train_proportion(values: Values) -> CalcResult:
+    """Train length proportion of skirt length by style class."""
+    train = values.decimal("train_length_m")
+    skirt = values.positive("skirt_length_m")
+    return "train_cathedral" if train >= skirt else "train_chapel", {
+        "train_ratio": v.quantize(train / skirt, "0.001")
+    }
+
+
+@C("veil_length_cm bride_height_cm")
+def bridal_veil_length(values: Values) -> CalcResult:
+    """Veil length against bride height for fingertip or floor class."""
+    veil = values.positive("veil_length_cm")
+    height = values.positive("bride_height_cm")
+    return "veil_floor" if veil >= height else "veil_fingertip", {
+        "veil_share_pct": pct(veil, height)
+    }
+
+
+@C("beading_hours bead_count:i")
+def bridal_beading_rate(values: Values) -> CalcResult:
+    """Hand-beading rate from hours worked and beads applied."""
+    hours = values.positive("beading_hours")
+    beads = values.positive_int("bead_count")
+    rate = Decimal(beads) / hours
+    return "beading_dense" if rate >= 500 else "beading_standard", {
+        "beads_per_hour": v.quantize(rate, "0.1")
+    }
+
+
+@C("lace_metres applique_count:i motif_length_cm")
+def bridal_lace_applique(values: Values) -> CalcResult:
+    """Lace applique motifs cut from the stated lace length."""
+    lace = values.positive("lace_metres")
+    count = values.positive_int("applique_count")
+    motif = values.positive("motif_length_cm")
+    needed = motif * count / 100
+    return "lace_sufficient" if lace >= needed else "lace_short", {
+        "needed_metres": v.quantize(needed, "0.01"),
+        "margin_metres": v.quantize(lace - needed, "0.01"),
+    }
+
+
+@C("corsetry_bones:i bone_length_cm")
+def bridal_corsetry_boning(values: Values) -> CalcResult:
+    """Total boning length across the corsetry channels."""
+    bones = values.positive_int("corsetry_bones")
+    length = values.positive("bone_length_cm")
+    total = length * bones
+    return "corsetry_structured" if bones >= 12 else "corsetry_light", {
+        "total_boning_cm": v.quantize(total, "0.1")
+    }
+
+
+@C("bustle_points:i train_weight_kg")
+def bridal_bustle_load(values: Values) -> CalcResult:
+    """Train weight carried per bustle point."""
+    points = values.positive_int("bustle_points")
+    weight = values.positive("train_weight_kg")
+    per_point = weight / points
+    return "bustle_secure" if per_point <= Decimal("0.5") else "bustle_strained", {
+        "kg_per_point": v.quantize(per_point, "0.001")
+    }
+
+
+@C("fitting_count:i alteration_hours")
+def bridal_fitting_schedule(values: Values) -> CalcResult:
+    """Alteration hours per fitting across the schedule."""
+    fittings = values.positive_int("fitting_count")
+    hours = values.positive("alteration_hours")
+    return "fittings_intensive" if fittings >= 4 else "fittings_standard", {
+        "hours_per_fitting": v.quantize(hours / fittings, "0.01")
+    }
+
+
+@C("satin_gsm:i required_gsm:i")
+def bridal_satin_weight(values: Values) -> CalcResult:
+    """Satin weight against the gown structure requirement."""
+    gsm = values.positive_int("satin_gsm")
+    required = values.positive_int("required_gsm")
+    return "satin_structured" if gsm >= required else "satin_fluid", {"margin_gsm": gsm - required}
 
 
 CLOTH_FINISHING_MODEL_CALCS: tuple[Calc, ...] = C.calcs
