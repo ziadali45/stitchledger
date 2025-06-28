@@ -7,7 +7,7 @@ Hand-derived: 8% shrinkage reduced 75% leaves 2.00% (200 bp);
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals
+from tests.conftest import calc_cases, calc_refusals, calc_table
 
 CLOTH_FINISHING_CASES = [
     (
@@ -208,3 +208,76 @@ def test_cloth_finishing_exact_outcomes() -> None:
 @calc_refusals(CLOTH_FINISHING_REFUSALS)
 def test_cloth_finishing_refusals() -> None:
     """Cloth-finishing refusal table above carries the typed codes."""
+
+
+BRIDAL_CASES = (
+    calc_table(
+        "bridal-train-proportion",
+        ("train_length_m", "skirt_length_m"),
+        [
+            (("2.5", "1.2"), {"train_ratio": "2.083", "verdict": "train_cathedral"}),
+            (("0.8", "1.2"), {"train_ratio": "0.667", "verdict": "train_chapel"}),
+        ],
+    )
+    + calc_table(
+        "bridal-veil-length",
+        ("veil_length_cm", "bride_height_cm"),
+        [
+            (("300", "170"), {"veil_share_pct": "176.47", "verdict": "veil_floor"}),
+            (("110", "170"), {"veil_share_pct": "64.71", "verdict": "veil_fingertip"}),
+        ],
+    )
+    + calc_table(
+        "bridal-beading-rate",
+        ("beading_hours", "bead_count"),
+        [
+            (("40", "30000"), {"beads_per_hour": "750.0", "verdict": "beading_dense"}),
+            (("40", "12000"), {"beads_per_hour": "300.0", "verdict": "beading_standard"}),
+        ],
+    )
+    + calc_table(
+        "bridal-lace-applique",
+        ("lace_metres", "applique_count", "motif_length_cm"),
+        [
+            (("5", "40", "10"), {"needed_metres": "4.00", "verdict": "lace_sufficient"}),
+            (("3", "40", "10"), {"margin_metres": "-1.00", "verdict": "lace_short"}),
+        ],
+    )
+    + calc_table(
+        "bridal-corsetry-boning",
+        ("corsetry_bones", "bone_length_cm"),
+        [
+            (("16", "30"), {"total_boning_cm": "480.0", "verdict": "corsetry_structured"}),
+            (("8", "30"), {"total_boning_cm": "240.0", "verdict": "corsetry_light"}),
+        ],
+    )
+    + calc_table(
+        "bridal-bustle-load",
+        ("bustle_points", "train_weight_kg"),
+        [
+            (("5", "2"), {"kg_per_point": "0.400", "verdict": "bustle_secure"}),
+            (("3", "2"), {"kg_per_point": "0.667", "verdict": "bustle_strained"}),
+        ],
+    )
+    + calc_table(
+        "bridal-fitting-schedule",
+        ("fitting_count", "alteration_hours"),
+        [
+            (("4", "12"), {"hours_per_fitting": "3.00", "verdict": "fittings_intensive"}),
+            (("2", "12"), {"hours_per_fitting": "6.00", "verdict": "fittings_standard"}),
+        ],
+    )
+    + calc_table(
+        "bridal-satin-weight",
+        ("satin_gsm", "required_gsm"),
+        [
+            (("220", "200"), {"margin_gsm": 20, "verdict": "satin_structured"}),
+            (("180", "200"), {"margin_gsm": -20, "verdict": "satin_fluid"}),
+        ],
+    )
+)
+
+
+@calc_cases(BRIDAL_CASES, group="production")
+def test_bridal_exact_outcomes() -> None:
+    """Bridal case table above carries the exact assertions."""
