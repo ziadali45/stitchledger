@@ -12,7 +12,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, ceil, floor, grouped
+from stitchledger.engine import Calc, CalcResult, Values, ceil, floor, grouped, pct
 from stitchledger.errors import out_of_range
 
 C = grouped("production")
@@ -475,6 +475,85 @@ def hosiery_defect_rate(values: Values) -> CalcResult:
     return "hosiery_held" if rate_bp <= limit else "hosiery_rejected", {
         "defect_rate_bp": rate_bp,
         "margin_bp": limit - rate_bp,
+    }
+
+
+@C("fabric_gsm:i tog_rating")
+def sleepwear_warmth_weight(values: Values) -> CalcResult:
+    """Sleepwear warmth tog per fabric weight."""
+    gsm = values.positive_int("fabric_gsm")
+    tog = values.decimal("tog_rating")
+    return "sleep_warm" if tog >= 2 else "sleep_light", {
+        "tog_per_100gsm": v.quantize(tog * 100 / gsm, "0.01")
+    }
+
+
+@C("waistband_pressure_cn limit_cn")
+def sleepwear_waistband_pressure(values: Values) -> CalcResult:
+    """Pyjama waistband pressure against the comfort limit."""
+    pressure = values.positive("waistband_pressure_cn")
+    limit = values.positive("limit_cn")
+    return "waistband_comfortable" if pressure <= limit else "waistband_tight", {
+        "margin_cn": v.quantize(limit - pressure, "0.1")
+    }
+
+
+@C("button_spacing_cm placket_length_cm")
+def sleepwear_button_spacing(values: Values) -> CalcResult:
+    """Buttons required along the pyjama placket at stated spacing."""
+    spacing = values.positive("button_spacing_cm")
+    placket = values.positive("placket_length_cm")
+    buttons = int(placket / spacing) + 1
+    return "buttons_dense" if spacing < 8 else "buttons_standard", {"buttons": buttons}
+
+
+@C("piping_metres garment_metres")
+def sleepwear_piping_share(values: Values) -> CalcResult:
+    """Piping metres as a share of garment fabric metres."""
+    piping = values.decimal("piping_metres")
+    garment = values.positive("garment_metres")
+    return "piping_trimmed" if piping > 0 else "piping_plain", {
+        "piping_share_pct": pct(piping, garment)
+    }
+
+
+@C("cuff_rib_cm sleeve_length_cm")
+def sleepwear_cuff_rib(values: Values) -> CalcResult:
+    """Rib cuff share of sleeve length."""
+    rib = values.positive("cuff_rib_cm")
+    sleeve = values.positive("sleeve_length_cm")
+    return "cuff_long" if rib >= 8 else "cuff_standard", {"rib_share_pct": pct(rib, sleeve)}
+
+
+@C("drawcord_length_cm waist_cm")
+def sleepwear_drawcord(values: Values) -> CalcResult:
+    """Drawcord tails beyond waist circumference, per side."""
+    cord = values.positive("drawcord_length_cm")
+    waist = values.positive("waist_cm")
+    tail = (cord - waist) / 2
+    return "cord_tails_long" if tail >= 15 else "cord_tails_short", {
+        "tail_cm": v.quantize(tail, "0.1")
+    }
+
+
+@C("flame_spread_seconds:i required_seconds:i")
+def sleepwear_flame_spread(values: Values) -> CalcResult:
+    """Flame spread time against the sleepwear requirement."""
+    seconds = values.positive_int("flame_spread_seconds")
+    required = values.positive_int("required_seconds")
+    return "flame_held" if seconds >= required else "flame_fast", {
+        "margin_seconds": seconds - required
+    }
+
+
+@C("set_pieces:i garments:i")
+def sleepwear_set_completeness(values: Values) -> CalcResult:
+    """Pieces per sleepwear set across the garment count."""
+    pieces = values.positive_int("set_pieces")
+    garments = values.positive_int("garments")
+    return "set_complete" if garments % pieces == 0 else "set_incomplete", {
+        "sets": garments // pieces,
+        "remainder": garments % pieces,
     }
 
 
