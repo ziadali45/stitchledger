@@ -332,4 +332,85 @@ def night_visibility_strip(values: Values) -> CalcResult:
     }
 
 
+@C("squat_depth_cm fabric_strain_bp:bp limit_bp:bp")
+def athleisure_squat_strain(values: Values) -> CalcResult:
+    """Legging fabric strain at squat depth against opacity limit."""
+    depth = values.positive("squat_depth_cm")
+    strain = values.integer("fabric_strain_bp")
+    limit = values.integer("limit_bp")
+    return "squat_opaque" if strain <= limit else "squat_sheer", {
+        "squat_depth_cm": v.quantize(depth, "0.1"),
+        "strain_margin_bp": limit - strain,
+    }
+
+
+@C("waistband_height_cm waist_cm")
+def athleisure_waistband_height(values: Values) -> CalcResult:
+    """High-rise waistband height proportion of waist."""
+    band = values.positive("waistband_height_cm")
+    waist = values.positive("waist_cm")
+    return "rise_high" if band >= 10 else "rise_mid", {"band_share_pct": pct(band, waist)}
+
+
+@C("pocket_depth_cm phone_length_cm")
+def athleisure_phone_pocket(values: Values) -> CalcResult:
+    """Side pocket depth against phone length."""
+    pocket = values.positive("pocket_depth_cm")
+    phone = values.positive("phone_length_cm")
+    return "phone_fits" if pocket >= phone else "phone_protrudes", {
+        "margin_cm": v.quantize(pocket - phone, "0.1")
+    }
+
+
+@C("compression_bp:bp required_bp:bp")
+def athleisure_compression_level(values: Values) -> CalcResult:
+    """Compression share against the support requirement."""
+    compression = values.integer("compression_bp")
+    required = values.integer("required_bp")
+    return "compression_held" if compression >= required else "compression_light", {
+        "margin_bp": compression - required
+    }
+
+
+@C("seam_offset_cm chafe_zone_cm")
+def athleisure_seam_placement(values: Values) -> CalcResult:
+    """Seam offset from the chafe zone centre."""
+    offset = values.decimal("seam_offset_cm")
+    zone = values.positive("chafe_zone_cm")
+    return "seam_clear" if offset >= zone else "seam_in_zone", {
+        "margin_cm": v.quantize(offset - zone, "0.1")
+    }
+
+
+@C("mesh_share_bp:bp ventilation_required_bp:bp")
+def athleisure_mesh_ventilation(values: Values) -> CalcResult:
+    """Mesh panel share against the ventilation requirement."""
+    mesh = values.integer("mesh_share_bp")
+    required = values.integer("ventilation_required_bp")
+    return "ventilation_held" if mesh >= required else "ventilation_low", {
+        "margin_bp": mesh - required,
+        "mesh_pct": v.quantize(Decimal(mesh) / 100, "0.01"),
+    }
+
+
+@C("hem_grip_cn required_cn")
+def athleisure_hem_grip(values: Values) -> CalcResult:
+    """Silicone hem grip force against the stay-put requirement."""
+    grip = values.positive("hem_grip_cn")
+    required = values.positive("required_cn")
+    return "hem_stays" if grip >= required else "hem_rides", {
+        "margin_cn": v.quantize(grip - required, "0.1")
+    }
+
+
+@C("size_range_count:i base_sizes:i")
+def athleisure_size_inclusivity(values: Values) -> CalcResult:
+    """Size range count against the base range for inclusivity."""
+    count = values.positive_int("size_range_count")
+    base = values.positive_int("base_sizes")
+    return "range_inclusive" if count >= base + 4 else "range_standard", {
+        "extra_sizes": count - base
+    }
+
+
 ERGONOMICS_MODEL_CALCS: tuple[Calc, ...] = C.calcs
