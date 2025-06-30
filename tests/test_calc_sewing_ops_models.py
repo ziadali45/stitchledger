@@ -322,3 +322,76 @@ HOSIERY_CASES = (
 @calc_cases(HOSIERY_CASES, group="production")
 def test_hosiery_exact_outcomes() -> None:
     """Hosiery case table above carries the exact assertions."""
+
+
+SLEEPWEAR_CASES = (
+    calc_table(
+        "sleepwear-warmth-weight",
+        ("fabric_gsm", "tog_rating"),
+        [
+            (("180", "2.2"), {"tog_per_100gsm": "1.22", "verdict": "sleep_warm"}),
+            (("140", "1.2"), {"tog_per_100gsm": "0.86", "verdict": "sleep_light"}),
+        ],
+    )
+    + calc_table(
+        "sleepwear-waistband-pressure",
+        ("waistband_pressure_cn", "limit_cn"),
+        [
+            (("120", "150"), {"margin_cn": "30.0", "verdict": "waistband_comfortable"}),
+            (("180", "150"), {"margin_cn": "-30.0", "verdict": "waistband_tight"}),
+        ],
+    )
+    + calc_table(
+        "sleepwear-button-spacing",
+        ("button_spacing_cm", "placket_length_cm"),
+        [
+            (("9", "63"), {"buttons": 8, "verdict": "buttons_standard"}),
+            (("7", "63"), {"buttons": 10, "verdict": "buttons_dense"}),
+        ],
+    )
+    + calc_table(
+        "sleepwear-piping-share",
+        ("piping_metres", "garment_metres"),
+        [
+            (("3", "2.5"), {"piping_share_pct": "120.00", "verdict": "piping_trimmed"}),
+            (("0", "2.5"), {"piping_share_pct": "0.00", "verdict": "piping_plain"}),
+        ],
+    )
+    + calc_table(
+        "sleepwear-cuff-rib",
+        ("cuff_rib_cm", "sleeve_length_cm"),
+        [
+            (("9", "60"), {"rib_share_pct": "15.00", "verdict": "cuff_long"}),
+            (("6", "60"), {"rib_share_pct": "10.00", "verdict": "cuff_standard"}),
+        ],
+    )
+    + calc_table(
+        "sleepwear-drawcord",
+        ("drawcord_length_cm", "waist_cm"),
+        [
+            (("120", "84"), {"tail_cm": "18.0", "verdict": "cord_tails_long"}),
+            (("100", "84"), {"tail_cm": "8.0", "verdict": "cord_tails_short"}),
+        ],
+    )
+    + calc_table(
+        "sleepwear-flame-spread",
+        ("flame_spread_seconds", "required_seconds"),
+        [
+            (("14", "10"), {"margin_seconds": 4, "verdict": "flame_held"}),
+            (("7", "10"), {"margin_seconds": -3, "verdict": "flame_fast"}),
+        ],
+    )
+    + calc_table(
+        "sleepwear-set-completeness",
+        ("set_pieces", "garments"),
+        [
+            (("2", "500"), {"sets": 250, "remainder": 0, "verdict": "set_complete"}),
+            (("3", "500"), {"sets": 166, "remainder": 2, "verdict": "set_incomplete"}),
+        ],
+    )
+)
+
+
+@calc_cases(SLEEPWEAR_CASES, group="production")
+def test_sleepwear_exact_outcomes() -> None:
+    """Sleepwear case table above carries the exact assertions."""
