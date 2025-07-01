@@ -281,3 +281,76 @@ BRIDAL_CASES = (
 @calc_cases(BRIDAL_CASES, group="production")
 def test_bridal_exact_outcomes() -> None:
     """Bridal case table above carries the exact assertions."""
+
+
+TAILORING_CASES = (
+    calc_table(
+        "tailoring-chest-ease",
+        ("chest_cm", "jacket_chest_cm", "ease_cm"),
+        [
+            (("100", "108", "6"), {"actual_ease_cm": "8.0", "verdict": "chest_ease_held"}),
+            (("100", "104", "6"), {"actual_ease_cm": "4.0", "verdict": "chest_tight"}),
+        ],
+    )
+    + calc_table(
+        "tailoring-shoulder-line",
+        ("shoulder_cm", "jacket_shoulder_cm"),
+        [
+            (("46", "48"), {"extension_cm": "2.0", "verdict": "shoulder_extended"}),
+            (("46", "46"), {"extension_cm": "0.0", "verdict": "shoulder_natural"}),
+        ],
+    )
+    + calc_table(
+        "tailoring-cuff-show",
+        ("sleeve_length_cm", "shirt_cuff_cm"),
+        [
+            (("64", "65.5"), {"show_cm": "1.5", "verdict": "cuff_shows"}),
+            (("64", "64"), {"show_cm": "0.0", "verdict": "cuff_hidden"}),
+        ],
+    )
+    + calc_table(
+        "tailoring-lapel-proportion",
+        ("lapel_width_cm", "chest_cm"),
+        [
+            (("9.5", "100"), {"lapel_share_pct": "9.50", "verdict": "lapel_wide"}),
+            (("8", "100"), {"lapel_share_pct": "8.00", "verdict": "lapel_standard"}),
+        ],
+    )
+    + calc_table(
+        "tailoring-button-stance",
+        ("button_stance_cm", "torso_cm"),
+        [
+            (("28", "62"), {"stance_share_pct": "45.16", "verdict": "stance_high"}),
+            (("34", "62"), {"stance_share_pct": "54.84", "verdict": "stance_low"}),
+        ],
+    )
+    + calc_table(
+        "tailoring-trouser-break",
+        ("trouser_break_cm", "shoe_height_cm"),
+        [
+            (("4", "8"), {"break_ratio": "0.500", "verdict": "break_full"}),
+            (("2", "8"), {"break_ratio": "0.250", "verdict": "break_no_break"}),
+        ],
+    )
+    + calc_table(
+        "tailoring-canvas-structure",
+        ("canvas_layers", "chest_cm"),
+        [
+            (("3", "100"), {"layers": 3, "verdict": "canvas_full"}),
+            (("2", "100"), {"layers": 2, "verdict": "canvas_half"}),
+        ],
+    )
+    + calc_table(
+        "tailoring-vent-length",
+        ("vent_length_cm", "jacket_length_cm"),
+        [
+            (("20", "74"), {"vent_share_pct": "27.03", "verdict": "vent_long"}),
+            (("15", "74"), {"vent_share_pct": "20.27", "verdict": "vent_short"}),
+        ],
+    )
+)
+
+
+@calc_cases(TAILORING_CASES, group="production")
+def test_tailoring_exact_outcomes() -> None:
+    """Tailoring case table above carries the exact assertions."""
