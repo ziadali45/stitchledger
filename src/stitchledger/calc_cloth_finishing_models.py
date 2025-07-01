@@ -490,4 +490,87 @@ def bridal_satin_weight(values: Values) -> CalcResult:
     return "satin_structured" if gsm >= required else "satin_fluid", {"margin_gsm": gsm - required}
 
 
+@C("chest_cm jacket_chest_cm ease_cm")
+def tailoring_chest_ease(values: Values) -> CalcResult:
+    """Jacket chest ease over body chest against the house ease."""
+    chest = values.positive("chest_cm")
+    jacket = values.positive("jacket_chest_cm")
+    ease = values.decimal("ease_cm")
+    actual = jacket - chest
+    return "chest_ease_held" if actual >= ease else "chest_tight", {
+        "actual_ease_cm": v.quantize(actual, "0.1"),
+        "margin_cm": v.quantize(actual - ease, "0.1"),
+    }
+
+
+@C("shoulder_cm jacket_shoulder_cm")
+def tailoring_shoulder_line(values: Values) -> CalcResult:
+    """Jacket shoulder extension beyond the natural shoulder."""
+    shoulder = values.positive("shoulder_cm")
+    jacket = values.positive("jacket_shoulder_cm")
+    return "shoulder_extended" if jacket > shoulder else "shoulder_natural", {
+        "extension_cm": v.quantize(jacket - shoulder, "0.1")
+    }
+
+
+@C("sleeve_length_cm shirt_cuff_cm")
+def tailoring_cuff_show(values: Values) -> CalcResult:
+    """Shirt cuff showing beyond the jacket sleeve."""
+    sleeve = values.positive("sleeve_length_cm")
+    cuff = values.positive("shirt_cuff_cm")
+    show = cuff - sleeve
+    return "cuff_shows" if Decimal(1) <= show <= 2 else "cuff_hidden", {
+        "show_cm": v.quantize(show, "0.1")
+    }
+
+
+@C("lapel_width_cm chest_cm")
+def tailoring_lapel_proportion(values: Values) -> CalcResult:
+    """Lapel width proportion of chest measurement."""
+    lapel = values.positive("lapel_width_cm")
+    chest = values.positive("chest_cm")
+    return "lapel_wide" if lapel >= 9 else "lapel_standard", {"lapel_share_pct": pct(lapel, chest)}
+
+
+@C("button_stance_cm torso_cm")
+def tailoring_button_stance(values: Values) -> CalcResult:
+    """Button stance position as a share of torso length."""
+    stance = values.positive("button_stance_cm")
+    torso = values.positive("torso_cm")
+    return "stance_high" if stance < torso / 2 else "stance_low", {
+        "stance_share_pct": pct(stance, torso)
+    }
+
+
+@C("trouser_break_cm shoe_height_cm")
+def tailoring_trouser_break(values: Values) -> CalcResult:
+    """Trouser hem break over the shoe."""
+    break_cm = values.decimal("trouser_break_cm")
+    shoe = values.positive("shoe_height_cm")
+    return "break_full" if break_cm >= shoe / 2 else "break_no_break", {
+        "break_ratio": v.quantize(break_cm / shoe, "0.001")
+    }
+
+
+@C("canvas_layers:i chest_cm")
+def tailoring_canvas_structure(values: Values) -> CalcResult:
+    """Canvas layers against chest size for structure class."""
+    layers = values.positive_int("canvas_layers")
+    chest = values.positive("chest_cm")
+    return "canvas_full" if layers >= 3 else "canvas_half", {
+        "layers": layers,
+        "chest_cm": v.quantize(chest, "0.1"),
+    }
+
+
+@C("vent_length_cm jacket_length_cm")
+def tailoring_vent_length(values: Values) -> CalcResult:
+    """Side vent length share of jacket length."""
+    vent = values.positive("vent_length_cm")
+    jacket = values.positive("jacket_length_cm")
+    return "vent_long" if vent >= jacket / 4 else "vent_short", {
+        "vent_share_pct": pct(vent, jacket)
+    }
+
+
 CLOTH_FINISHING_MODEL_CALCS: tuple[Calc, ...] = C.calcs
