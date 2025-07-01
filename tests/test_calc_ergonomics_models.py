@@ -154,3 +154,76 @@ SPORT_CASES = (
 @calc_cases(SPORT_CASES, group="quality")
 def test_sportswear_exact_outcomes() -> None:
     """Sportswear case table above carries the exact assertions."""
+
+
+ATHLEISURE_CASES = (
+    calc_table(
+        "athleisure-squat-strain",
+        ("squat_depth_cm", "fabric_strain_bp", "limit_bp"),
+        [
+            (("45", "2500", "3000"), {"strain_margin_bp": 500, "verdict": "squat_opaque"}),
+            (("45", "3500", "3000"), {"strain_margin_bp": -500, "verdict": "squat_sheer"}),
+        ],
+    )
+    + calc_table(
+        "athleisure-waistband-height",
+        ("waistband_height_cm", "waist_cm"),
+        [
+            (("12", "72"), {"band_share_pct": "16.67", "verdict": "rise_high"}),
+            (("7", "72"), {"band_share_pct": "9.72", "verdict": "rise_mid"}),
+        ],
+    )
+    + calc_table(
+        "athleisure-phone-pocket",
+        ("pocket_depth_cm", "phone_length_cm"),
+        [
+            (("18", "16"), {"margin_cm": "2.0", "verdict": "phone_fits"}),
+            (("14", "16"), {"margin_cm": "-2.0", "verdict": "phone_protrudes"}),
+        ],
+    )
+    + calc_table(
+        "athleisure-compression-level",
+        ("compression_bp", "required_bp"),
+        [
+            (("2000", "1500"), {"margin_bp": 500, "verdict": "compression_held"}),
+            (("1000", "1500"), {"margin_bp": -500, "verdict": "compression_light"}),
+        ],
+    )
+    + calc_table(
+        "athleisure-seam-placement",
+        ("seam_offset_cm", "chafe_zone_cm"),
+        [
+            (("4", "3"), {"margin_cm": "1.0", "verdict": "seam_clear"}),
+            (("2", "3"), {"margin_cm": "-1.0", "verdict": "seam_in_zone"}),
+        ],
+    )
+    + calc_table(
+        "athleisure-mesh-ventilation",
+        ("mesh_share_bp", "ventilation_required_bp"),
+        [
+            (("1500", "1000"), {"mesh_pct": "15.00", "verdict": "ventilation_held"}),
+            (("500", "1000"), {"margin_bp": -500, "verdict": "ventilation_low"}),
+        ],
+    )
+    + calc_table(
+        "athleisure-hem-grip",
+        ("hem_grip_cn", "required_cn"),
+        [
+            (("80", "60"), {"margin_cn": "20.0", "verdict": "hem_stays"}),
+            (("40", "60"), {"margin_cn": "-20.0", "verdict": "hem_rides"}),
+        ],
+    )
+    + calc_table(
+        "athleisure-size-inclusivity",
+        ("size_range_count", "base_sizes"),
+        [
+            (("12", "6"), {"extra_sizes": 6, "verdict": "range_inclusive"}),
+            (("8", "6"), {"extra_sizes": 2, "verdict": "range_standard"}),
+        ],
+    )
+)
+
+
+@calc_cases(ATHLEISURE_CASES, group="quality")
+def test_athleisure_exact_outcomes() -> None:
+    """Athleisure case table above carries the exact assertions."""
