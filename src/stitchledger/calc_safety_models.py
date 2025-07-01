@@ -237,4 +237,86 @@ def antistatic_resistivity(values: Values) -> CalcResult:
     }
 
 
+@C("cut_force_n required_force_n")
+def glove_cut_resistance(values: Values) -> CalcResult:
+    """Glove cut resistance force against the protection level."""
+    force = values.positive("cut_force_n")
+    required = values.positive("required_force_n")
+    return "glove_cut_held" if force >= required else "glove_cut_short", {
+        "margin_n": v.quantize(force - required, "0.1"),
+        "level_ratio": v.quantize(force / required, "0.001"),
+    }
+
+
+@C("dexterity_pin_mm required_pin_mm")
+def glove_dexterity(values: Values) -> CalcResult:
+    """Smallest pin picked up against the dexterity requirement."""
+    pin = values.positive("dexterity_pin_mm")
+    required = values.positive("required_pin_mm")
+    return "dexterity_held" if pin <= required else "dexterity_clumsy", {
+        "margin_mm": v.quantize(required - pin, "0.01")
+    }
+
+
+@C("grip_force_n dry_force_n")
+def glove_wet_grip(values: Values) -> CalcResult:
+    """Wet grip force retained against dry grip."""
+    wet = values.decimal("grip_force_n")
+    dry = values.positive("dry_force_n")
+    retained = pct(wet, dry)
+    return "grip_retained" if retained >= 70 else "grip_slips_wet", {"retained_pct": retained}
+
+
+@C("cuff_length_cm wrist_to_elbow_cm")
+def glove_cuff_coverage(values: Values) -> CalcResult:
+    """Gauntlet cuff coverage of the forearm."""
+    cuff = values.positive("cuff_length_cm")
+    forearm = values.positive("wrist_to_elbow_cm")
+    return "cuff_gauntlet" if cuff >= forearm / 2 else "cuff_wrist", {
+        "coverage_pct": pct(cuff, forearm)
+    }
+
+
+@C("toe_cap_force_kn required_kn")
+def footwear_toe_cap(values: Values) -> CalcResult:
+    """Safety toe cap impact resistance against the requirement."""
+    force = values.positive("toe_cap_force_kn")
+    required = values.positive("required_kn")
+    return "toe_cap_held" if force >= required else "toe_cap_weak", {
+        "margin_kn": v.quantize(force - required, "0.1")
+    }
+
+
+@C("sole_thickness_mm puncture_force_n required_force_n")
+def footwear_puncture_resistance(values: Values) -> CalcResult:
+    """Midsole puncture force at the stated sole thickness."""
+    thickness = values.positive("sole_thickness_mm")
+    force = values.positive("puncture_force_n")
+    required = values.positive("required_force_n")
+    return "puncture_held" if force >= required else "puncture_risk", {
+        "margin_n": v.quantize(force - required, "0.1"),
+        "force_per_mm": v.quantize(force / thickness, "0.1"),
+    }
+
+
+@C("slip_coefficient required_coefficient")
+def footwear_slip_resistance(values: Values) -> CalcResult:
+    """Sole slip coefficient against the flooring requirement."""
+    slip = values.decimal("slip_coefficient")
+    required = values.positive("required_coefficient")
+    return "slip_held" if slip >= required else "slip_risk", {
+        "margin": v.quantize(slip - required, "0.001")
+    }
+
+
+@C("boot_height_cm ankle_height_cm")
+def footwear_ankle_support(values: Values) -> CalcResult:
+    """Boot shaft height above the ankle bone."""
+    boot = values.positive("boot_height_cm")
+    ankle = values.positive("ankle_height_cm")
+    return "ankle_supported" if boot > ankle else "ankle_exposed", {
+        "margin_cm": v.quantize(boot - ankle, "0.1")
+    }
+
+
 SAFETY_MODEL_CALCS: tuple[Calc, ...] = C.calcs
