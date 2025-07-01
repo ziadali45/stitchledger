@@ -484,4 +484,90 @@ def thermal_layer_share(values: Values) -> CalcResult:
     return "layer_light" if share <= 15 else "layer_heavy", {"share_pct": share}
 
 
+@C("head_circumference_cm cap_circumference_cm")
+def cap_size_fit(values: Values) -> CalcResult:
+    """Cap circumference ease over head measurement."""
+    head = values.positive("head_circumference_cm")
+    cap = values.positive("cap_circumference_cm")
+    ease = cap - head
+    return "cap_fits" if Decimal(0) <= ease <= 2 else "cap_off_size", {
+        "ease_cm": v.quantize(ease, "0.1")
+    }
+
+
+@C("brim_width_cm face_width_cm")
+def hat_brim_shade(values: Values) -> CalcResult:
+    """Hat brim width against face width for shade coverage."""
+    brim = values.positive("brim_width_cm")
+    face = values.positive("face_width_cm")
+    return "brim_shades" if brim >= face / 2 else "brim_narrow", {
+        "brim_ratio": v.quantize(brim / face, "0.001")
+    }
+
+
+@C("scarf_length_cm neck_circumference_cm wraps:i")
+def scarf_wrap_length(values: Values) -> CalcResult:
+    """Scarf tails remaining after the stated neck wraps."""
+    scarf = values.positive("scarf_length_cm")
+    neck = values.positive("neck_circumference_cm")
+    wraps = values.positive_int("wraps")
+    tail = (scarf - neck * wraps) / 2
+    return "scarf_tails_long" if tail >= 20 else "scarf_tails_short", {
+        "tail_cm": v.quantize(tail, "0.1")
+    }
+
+
+@C("belt_length_cm waist_cm hole_spacing_cm")
+def belt_hole_position(values: Values) -> CalcResult:
+    """Belt hole index for the waist measurement."""
+    belt = values.positive("belt_length_cm")
+    waist = values.positive("waist_cm")
+    spacing = values.positive("hole_spacing_cm")
+    overhang = belt - waist
+    return "belt_fits" if overhang >= 10 else "belt_short", {
+        "overhang_cm": v.quantize(overhang, "0.1"),
+        "holes_beyond_waist": int(overhang / spacing),
+    }
+
+
+@C("bag_volume_litres load_kg")
+def tote_load_density(values: Values) -> CalcResult:
+    """Tote load density against comfortable carry."""
+    volume = values.positive("bag_volume_litres")
+    load = values.positive("load_kg")
+    density = load / volume
+    return "carry_heavy" if load > 8 else "carry_standard", {
+        "kg_per_litre": v.quantize(density, "0.001")
+    }
+
+
+@C("strap_length_cm torso_cm")
+def crossbody_strap_drop(values: Values) -> CalcResult:
+    """Crossbody strap drop below the shoulder point."""
+    strap = values.positive("strap_length_cm")
+    torso = values.positive("torso_cm")
+    drop = strap / 2
+    return "drop_hip" if drop >= torso else "drop_waist", {"drop_cm": v.quantize(drop, "0.1")}
+
+
+@C("glove_length_cm hand_length_cm")
+def glove_length_fit(values: Values) -> CalcResult:
+    """Glove length ease over hand length."""
+    glove = values.positive("glove_length_cm")
+    hand = values.positive("hand_length_cm")
+    return "glove_fits" if glove >= hand else "glove_short", {
+        "ease_cm": v.quantize(glove - hand, "0.1")
+    }
+
+
+@C("sock_cuff_cm ankle_cm")
+def sock_cuff_grip(values: Values) -> CalcResult:
+    """Sock cuff circumference against ankle for stay-up grip."""
+    cuff = values.positive("sock_cuff_cm")
+    ankle = values.positive("ankle_cm")
+    return "sock_stays" if cuff <= ankle else "sock_slips", {
+        "margin_cm": v.quantize(ankle - cuff, "0.1")
+    }
+
+
 MATERIAL_MODEL_CALCS: tuple[Calc, ...] = C.calcs
