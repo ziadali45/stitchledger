@@ -327,3 +327,79 @@ THERMAL_CASES = (
 @calc_cases(THERMAL_CASES, group="production")
 def test_thermal_exact_outcomes() -> None:
     """Thermal case table above carries the exact assertions."""
+
+
+ACCESSORY_CASES = (
+    calc_table(
+        "cap-size-fit",
+        ("head_circumference_cm", "cap_circumference_cm"),
+        [
+            (("58", "59"), {"ease_cm": "1.0", "verdict": "cap_fits"}),
+            (("58", "62"), {"ease_cm": "4.0", "verdict": "cap_off_size"}),
+        ],
+    )
+    + calc_table(
+        "hat-brim-shade",
+        ("brim_width_cm", "face_width_cm"),
+        [
+            (("9", "16"), {"brim_ratio": "0.562", "verdict": "brim_shades"}),
+            (("6", "16"), {"brim_ratio": "0.375", "verdict": "brim_narrow"}),
+        ],
+    )
+    + calc_table(
+        "scarf-wrap-length",
+        ("scarf_length_cm", "neck_circumference_cm", "wraps"),
+        [
+            (("180", "40", "2"), {"tail_cm": "50.0", "verdict": "scarf_tails_long"}),
+            (("120", "40", "2"), {"tail_cm": "20.0", "verdict": "scarf_tails_long"}),
+        ],
+    )
+    + calc_table(
+        "belt-hole-position",
+        ("belt_length_cm", "waist_cm", "hole_spacing_cm"),
+        [
+            (
+                ("105", "86", "2.5"),
+                {"overhang_cm": "19.0", "holes_beyond_waist": 7, "verdict": "belt_fits"},
+            ),
+            (("92", "86", "2.5"), {"overhang_cm": "6.0", "verdict": "belt_short"}),
+        ],
+    )
+    + calc_table(
+        "tote-load-density",
+        ("bag_volume_litres", "load_kg"),
+        [
+            (("20", "6"), {"kg_per_litre": "0.300", "verdict": "carry_standard"}),
+            (("20", "10"), {"kg_per_litre": "0.500", "verdict": "carry_heavy"}),
+        ],
+    )
+    + calc_table(
+        "crossbody-strap-drop",
+        ("strap_length_cm", "torso_cm"),
+        [
+            (("130", "60"), {"drop_cm": "65.0", "verdict": "drop_hip"}),
+            (("110", "60"), {"drop_cm": "55.0", "verdict": "drop_waist"}),
+        ],
+    )
+    + calc_table(
+        "glove-length-fit",
+        ("glove_length_cm", "hand_length_cm"),
+        [
+            (("24", "19"), {"ease_cm": "5.0", "verdict": "glove_fits"}),
+            (("18", "19"), {"ease_cm": "-1.0", "verdict": "glove_short"}),
+        ],
+    )
+    + calc_table(
+        "sock-cuff-grip",
+        ("sock_cuff_cm", "ankle_cm"),
+        [
+            (("22", "24"), {"margin_cm": "2.0", "verdict": "sock_stays"}),
+            (("26", "24"), {"margin_cm": "-2.0", "verdict": "sock_slips"}),
+        ],
+    )
+)
+
+
+@calc_cases(ACCESSORY_CASES, group="production")
+def test_accessory_exact_outcomes() -> None:
+    """Accessory case table above carries the exact assertions."""
