@@ -92,3 +92,76 @@ WORKWEAR_CASES = (
 @calc_cases(WORKWEAR_CASES, group="quality")
 def test_workwear_exact_outcomes() -> None:
     """Workwear case table above carries the exact assertions."""
+
+
+GLOVE_CASES = (
+    calc_table(
+        "glove-cut-resistance",
+        ("cut_force_n", "required_force_n"),
+        [
+            (("22", "15"), {"level_ratio": "1.467", "verdict": "glove_cut_held"}),
+            (("10", "15"), {"margin_n": "-5.0", "verdict": "glove_cut_short"}),
+        ],
+    )
+    + calc_table(
+        "glove-dexterity",
+        ("dexterity_pin_mm", "required_pin_mm"),
+        [
+            (("6.5", "8"), {"margin_mm": "1.50", "verdict": "dexterity_held"}),
+            (("11", "8"), {"margin_mm": "-3.00", "verdict": "dexterity_clumsy"}),
+        ],
+    )
+    + calc_table(
+        "glove-wet-grip",
+        ("grip_force_n", "dry_force_n"),
+        [
+            (("35", "50"), {"retained_pct": "70.00", "verdict": "grip_retained"}),
+            (("25", "50"), {"retained_pct": "50.00", "verdict": "grip_slips_wet"}),
+        ],
+    )
+    + calc_table(
+        "glove-cuff-coverage",
+        ("cuff_length_cm", "wrist_to_elbow_cm"),
+        [
+            (("15", "28"), {"coverage_pct": "53.57", "verdict": "cuff_gauntlet"}),
+            (("8", "28"), {"coverage_pct": "28.57", "verdict": "cuff_wrist"}),
+        ],
+    )
+    + calc_table(
+        "footwear-toe-cap",
+        ("toe_cap_force_kn", "required_kn"),
+        [
+            (("20", "15"), {"margin_kn": "5.0", "verdict": "toe_cap_held"}),
+            (("12", "15"), {"margin_kn": "-3.0", "verdict": "toe_cap_weak"}),
+        ],
+    )
+    + calc_table(
+        "footwear-puncture-resistance",
+        ("sole_thickness_mm", "puncture_force_n", "required_force_n"),
+        [
+            (("6", "1400", "1100"), {"force_per_mm": "233.3", "verdict": "puncture_held"}),
+            (("6", "900", "1100"), {"margin_n": "-200.0", "verdict": "puncture_risk"}),
+        ],
+    )
+    + calc_table(
+        "footwear-slip-resistance",
+        ("slip_coefficient", "required_coefficient"),
+        [
+            (("0.45", "0.36"), {"margin": "0.090", "verdict": "slip_held"}),
+            (("0.3", "0.36"), {"margin": "-0.060", "verdict": "slip_risk"}),
+        ],
+    )
+    + calc_table(
+        "footwear-ankle-support",
+        ("boot_height_cm", "ankle_height_cm"),
+        [
+            (("18", "12"), {"margin_cm": "6.0", "verdict": "ankle_supported"}),
+            (("10", "12"), {"margin_cm": "-2.0", "verdict": "ankle_exposed"}),
+        ],
+    )
+)
+
+
+@calc_cases(GLOVE_CASES, group="quality")
+def test_glove_footwear_exact_outcomes() -> None:
+    """Glove and footwear case table above carries the exact assertions."""
