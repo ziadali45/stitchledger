@@ -522,4 +522,84 @@ def school_uniform_grant(values: Values) -> CalcResult:
     }
 
 
+@C("knee_patch_cm thigh_cm")
+def equestrian_knee_patch(values: Values) -> CalcResult:
+    """Knee patch coverage of the thigh for saddle grip."""
+    patch = values.positive("knee_patch_cm")
+    thigh = values.positive("thigh_cm")
+    return "patch_full" if patch >= thigh / 2 else "patch_partial", {
+        "patch_share_pct": pct(patch, thigh)
+    }
+
+
+@C("seat_grip_bp:bp required_bp:bp")
+def equestrian_seat_grip(values: Values) -> CalcResult:
+    """Full-seat grip share against the stability requirement."""
+    grip = values.integer("seat_grip_bp")
+    required = values.integer("required_bp")
+    return "seat_secure" if grip >= required else "seat_slips", {"margin_bp": grip - required}
+
+
+@C("boot_height_cm calf_cm")
+def equestrian_boot_height(values: Values) -> CalcResult:
+    """Riding boot height against calf measurement."""
+    boot = values.positive("boot_height_cm")
+    calf = values.positive("calf_cm")
+    return "boot_tall" if boot >= calf else "boot_short", {
+        "margin_cm": v.quantize(boot - calf, "0.1")
+    }
+
+
+@C("jacket_length_cm torso_cm")
+def equestrian_show_jacket(values: Values) -> CalcResult:
+    """Show jacket length share of torso."""
+    jacket = values.positive("jacket_length_cm")
+    torso = values.positive("torso_cm")
+    return "jacket_classic" if jacket >= torso else "jacket_short", {
+        "jacket_share_pct": pct(jacket, torso)
+    }
+
+
+@C("glove_grip_cn rein_tension_cn")
+def equestrian_rein_grip(values: Values) -> CalcResult:
+    """Glove grip force against rein tension."""
+    grip = values.positive("glove_grip_cn")
+    tension = values.positive("rein_tension_cn")
+    return "rein_held" if grip >= tension else "rein_slips", {
+        "margin_cn": v.quantize(grip - tension, "0.1")
+    }
+
+
+@C("helmet_circumference_cm head_circumference_cm")
+def equestrian_helmet_fit(values: Values) -> CalcResult:
+    """Riding helmet circumference ease over the head."""
+    helmet = values.positive("helmet_circumference_cm")
+    head = values.positive("head_circumference_cm")
+    ease = helmet - head
+    return "helmet_fits" if Decimal(0) <= ease <= 2 else "helmet_off", {
+        "ease_cm": v.quantize(ease, "0.1")
+    }
+
+
+@C("breeches_waist_cm waist_cm rise_cm")
+def equestrian_breeches_rise(values: Values) -> CalcResult:
+    """Breeches waist ease and rise class."""
+    breeches = values.positive("breeches_waist_cm")
+    waist = values.positive("waist_cm")
+    rise = values.positive("rise_cm")
+    return "rise_high" if rise >= 28 else "rise_mid", {
+        "waist_ease_cm": v.quantize(breeches - waist, "0.1")
+    }
+
+
+@C("stock_tie_length_cm neck_cm")
+def equestrian_stock_tie(values: Values) -> CalcResult:
+    """Stock tie length against neck circumference wraps."""
+    tie = values.positive("stock_tie_length_cm")
+    neck = values.positive("neck_cm")
+    return "stock_wraps" if tie >= neck * 2 else "stock_short", {
+        "wraps": v.quantize(tie / neck, "0.01")
+    }
+
+
 PEOPLE_MODEL_CALCS: tuple[Calc, ...] = C.calcs
