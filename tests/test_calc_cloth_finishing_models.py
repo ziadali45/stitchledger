@@ -354,3 +354,76 @@ TAILORING_CASES = (
 @calc_cases(TAILORING_CASES, group="production")
 def test_tailoring_exact_outcomes() -> None:
     """Tailoring case table above carries the exact assertions."""
+
+
+SKI_CASES = (
+    calc_table(
+        "ski-insulation-rating",
+        ("insulation_gsm", "temperature_c"),
+        [
+            (("120", "-15"), {"gsm_per_degree": "8.00", "verdict": "ski_warm"}),
+            (("60", "-5"), {"gsm_per_degree": "12.00", "verdict": "ski_standard"}),
+        ],
+    )
+    + calc_table(
+        "ski-powder-skirt",
+        ("powder_skirt_cm", "waist_cm"),
+        [
+            (("92", "86"), {"ease_cm": "6.0", "verdict": "powder_sealed"}),
+            (("82", "86"), {"ease_cm": "-4.0", "verdict": "powder_open"}),
+        ],
+    )
+    + calc_table(
+        "ski-pit-zip-ventilation",
+        ("pit_zip_cm", "torso_cm"),
+        [
+            (("35", "62"), {"zip_share_pct": "56.45", "verdict": "vent_ample"}),
+            (("20", "62"), {"zip_share_pct": "32.26", "verdict": "vent_limited"}),
+        ],
+    )
+    + calc_table(
+        "ski-helmet-hood-fit",
+        ("helmet_circumference_cm", "hood_circumference_cm"),
+        [
+            (("62", "68"), {"clearance_cm": "6.0", "verdict": "hood_fits_helmet"}),
+            (("62", "60"), {"clearance_cm": "-2.0", "verdict": "hood_tight"}),
+        ],
+    )
+    + calc_table(
+        "ski-boot-gaiter",
+        ("gaiter_height_cm", "boot_height_cm"),
+        [
+            (("22", "20"), {"margin_cm": "2.0", "verdict": "gaiter_seals"}),
+            (("16", "20"), {"margin_cm": "-4.0", "verdict": "gaiter_short"}),
+        ],
+    )
+    + calc_table(
+        "ski-pass-pocket",
+        ("pocket_count", "pass_pocket_cm"),
+        [
+            (("6", "10"), {"margin_cm": "1.0", "verdict": "pass_ready"}),
+            (("4", "8"), {"margin_cm": "-1.0", "verdict": "pass_tight"}),
+        ],
+    )
+    + calc_table(
+        "ski-cuff-adjustment",
+        ("cuff_adjustment_cm", "wrist_cm"),
+        [
+            (("8", "24"), {"adjustment_share_pct": "33.33", "verdict": "cuff_adjusts"}),
+            (("4", "24"), {"adjustment_share_pct": "16.67", "verdict": "cuff_fixed"}),
+        ],
+    )
+    + calc_table(
+        "ski-bib-height",
+        ("bib_height_cm", "torso_cm"),
+        [
+            (("34", "62"), {"bib_share_pct": "54.84", "verdict": "bib_high"}),
+            (("26", "62"), {"bib_share_pct": "41.94", "verdict": "bib_low"}),
+        ],
+    )
+)
+
+
+@calc_cases(SKI_CASES, group="production")
+def test_ski_exact_outcomes() -> None:
+    """Ski case table above carries the exact assertions."""
