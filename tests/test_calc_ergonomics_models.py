@@ -227,3 +227,76 @@ ATHLEISURE_CASES = (
 @calc_cases(ATHLEISURE_CASES, group="quality")
 def test_athleisure_exact_outcomes() -> None:
     """Athleisure case table above carries the exact assertions."""
+
+
+CYCLING_CASES = (
+    calc_table(
+        "cycling-chamois-comfort",
+        ("chamois_thickness_mm", "ride_hours"),
+        [
+            (("14", "5"), {"mm_per_hour": "2.80", "verdict": "chamois_endurance"}),
+            (("8", "2"), {"mm_per_hour": "4.00", "verdict": "chamois_standard"}),
+        ],
+    )
+    + calc_table(
+        "cycling-jersey-pockets",
+        ("jersey_pocket_count", "pocket_depth_cm"),
+        [
+            (("3", "15"), {"total_depth_cm": "45.0", "verdict": "pockets_ample"}),
+            (("2", "12"), {"total_depth_cm": "24.0", "verdict": "pockets_limited"}),
+        ],
+    )
+    + calc_table(
+        "cycling-bib-strap",
+        ("bib_strap_width_cm", "torso_cm"),
+        [
+            (("6", "60"), {"strap_share_pct": "10.00", "verdict": "strap_wide"}),
+            (("4", "60"), {"strap_share_pct": "6.67", "verdict": "strap_narrow"}),
+        ],
+    )
+    + calc_table(
+        "cycling-leg-gripper",
+        ("leg_gripper_cn", "required_cn"),
+        [
+            (("90", "70"), {"margin_cn": "20.0", "verdict": "gripper_holds"}),
+            (("50", "70"), {"margin_cn": "-20.0", "verdict": "gripper_slips"}),
+        ],
+    )
+    + calc_table(
+        "cycling-reflective-area",
+        ("reflective_area_cm2", "required_cm2"),
+        [
+            (("120", "100"), {"margin_cm2": "20.0", "verdict": "visible_held"}),
+            (("80", "100"), {"margin_cm2": "-20.0", "verdict": "visible_low"}),
+        ],
+    )
+    + calc_table(
+        "cycling-sleeve-length",
+        ("sleeve_length_cm", "arm_length_cm"),
+        [
+            (("52", "62"), {"sleeve_share_pct": "83.87", "verdict": "sleeve_aero"}),
+            (("40", "62"), {"sleeve_share_pct": "64.52", "verdict": "sleeve_short"}),
+        ],
+    )
+    + calc_table(
+        "cycling-jersey-zip",
+        ("zip_length_cm", "torso_cm"),
+        [
+            (("58", "62"), {"zip_share_pct": "93.55", "verdict": "zip_full"}),
+            (("40", "62"), {"zip_share_pct": "64.52", "verdict": "zip_partial"}),
+        ],
+    )
+    + calc_table(
+        "cycling-shorts-inseam",
+        ("shorts_inseam_cm", "thigh_cm"),
+        [
+            (("24", "32"), {"inseam_share_pct": "75.00", "verdict": "inseam_long"}),
+            (("18", "32"), {"inseam_share_pct": "56.25", "verdict": "inseam_short"}),
+        ],
+    )
+)
+
+
+@calc_cases(CYCLING_CASES, group="quality")
+def test_cycling_exact_outcomes() -> None:
+    """Cycling case table above carries the exact assertions."""
