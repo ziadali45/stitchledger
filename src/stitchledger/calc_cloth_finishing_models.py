@@ -573,4 +573,81 @@ def tailoring_vent_length(values: Values) -> CalcResult:
     }
 
 
+@C("insulation_gsm:i temperature_c:s")
+def ski_insulation_rating(values: Values) -> CalcResult:
+    """Insulation weight against the rated temperature class."""
+    gsm = values.positive_int("insulation_gsm")
+    temp = values.decimal("temperature_c")
+    return "ski_warm" if gsm >= 100 and temp <= -10 else "ski_standard", {
+        "gsm_per_degree": v.quantize(Decimal(gsm) / max(abs(temp), Decimal(1)), "0.01")
+    }
+
+
+@C("powder_skirt_cm waist_cm")
+def ski_powder_skirt(values: Values) -> CalcResult:
+    """Powder skirt circumference ease over the waist."""
+    skirt = values.positive("powder_skirt_cm")
+    waist = values.positive("waist_cm")
+    return "powder_sealed" if skirt >= waist else "powder_open", {
+        "ease_cm": v.quantize(skirt - waist, "0.1")
+    }
+
+
+@C("pit_zip_cm torso_cm")
+def ski_pit_zip_ventilation(values: Values) -> CalcResult:
+    """Underarm vent zip share of torso length."""
+    zip_cm = values.positive("pit_zip_cm")
+    torso = values.positive("torso_cm")
+    return "vent_ample" if zip_cm >= 30 else "vent_limited", {"zip_share_pct": pct(zip_cm, torso)}
+
+
+@C("helmet_circumference_cm hood_circumference_cm")
+def ski_helmet_hood_fit(values: Values) -> CalcResult:
+    """Hood circumference clearance over the helmet."""
+    helmet = values.positive("helmet_circumference_cm")
+    hood = values.positive("hood_circumference_cm")
+    return "hood_fits_helmet" if hood >= helmet else "hood_tight", {
+        "clearance_cm": v.quantize(hood - helmet, "0.1")
+    }
+
+
+@C("gaiter_height_cm boot_height_cm")
+def ski_boot_gaiter(values: Values) -> CalcResult:
+    """Internal gaiter height against boot shaft height."""
+    gaiter = values.positive("gaiter_height_cm")
+    boot = values.positive("boot_height_cm")
+    return "gaiter_seals" if gaiter >= boot else "gaiter_short", {
+        "margin_cm": v.quantize(gaiter - boot, "0.1")
+    }
+
+
+@C("pocket_count:i pass_pocket_cm")
+def ski_pass_pocket(values: Values) -> CalcResult:
+    """Ski pass pocket provision and card fit."""
+    pockets = values.positive_int("pocket_count")
+    pass_pocket = values.positive("pass_pocket_cm")
+    return "pass_ready" if pass_pocket >= 9 else "pass_tight", {
+        "pockets": pockets,
+        "margin_cm": v.quantize(pass_pocket - 9, "0.1"),
+    }
+
+
+@C("cuff_adjustment_cm wrist_cm")
+def ski_cuff_adjustment(values: Values) -> CalcResult:
+    """Cuff adjustment range over glove wrist circumference."""
+    adjustment = values.positive("cuff_adjustment_cm")
+    wrist = values.positive("wrist_cm")
+    return "cuff_adjusts" if adjustment >= wrist / 4 else "cuff_fixed", {
+        "adjustment_share_pct": pct(adjustment, wrist)
+    }
+
+
+@C("bib_height_cm torso_cm")
+def ski_bib_height(values: Values) -> CalcResult:
+    """Bib trouser height share of torso for powder protection."""
+    bib = values.positive("bib_height_cm")
+    torso = values.positive("torso_cm")
+    return "bib_high" if bib >= torso / 2 else "bib_low", {"bib_share_pct": pct(bib, torso)}
+
+
 CLOTH_FINISHING_MODEL_CALCS: tuple[Calc, ...] = C.calcs
