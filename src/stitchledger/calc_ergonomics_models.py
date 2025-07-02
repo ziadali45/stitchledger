@@ -413,4 +413,82 @@ def athleisure_size_inclusivity(values: Values) -> CalcResult:
     }
 
 
+@C("chamois_thickness_mm ride_hours")
+def cycling_chamois_comfort(values: Values) -> CalcResult:
+    """Chamois pad thickness against ride duration comfort."""
+    thickness = values.positive("chamois_thickness_mm")
+    hours = values.positive("ride_hours")
+    return "chamois_endurance" if thickness >= 12 and hours >= 4 else "chamois_standard", {
+        "mm_per_hour": v.quantize(thickness / hours, "0.01")
+    }
+
+
+@C("jersey_pocket_count:i pocket_depth_cm")
+def cycling_jersey_pockets(values: Values) -> CalcResult:
+    """Rear jersey pocket provision and depth."""
+    pockets = values.positive_int("jersey_pocket_count")
+    depth = values.positive("pocket_depth_cm")
+    return "pockets_ample" if pockets >= 3 and depth >= 14 else "pockets_limited", {
+        "total_depth_cm": v.quantize(depth * pockets, "0.1")
+    }
+
+
+@C("bib_strap_width_cm torso_cm")
+def cycling_bib_strap(values: Values) -> CalcResult:
+    """Bib strap width proportion for shoulder comfort."""
+    strap = values.positive("bib_strap_width_cm")
+    torso = values.positive("torso_cm")
+    return "strap_wide" if strap >= 5 else "strap_narrow", {"strap_share_pct": pct(strap, torso)}
+
+
+@C("leg_gripper_cn required_cn")
+def cycling_leg_gripper(values: Values) -> CalcResult:
+    """Leg gripper force against ride-up resistance."""
+    grip = values.positive("leg_gripper_cn")
+    required = values.positive("required_cn")
+    return "gripper_holds" if grip >= required else "gripper_slips", {
+        "margin_cn": v.quantize(grip - required, "0.1")
+    }
+
+
+@C("reflective_area_cm2 required_cm2")
+def cycling_reflective_area(values: Values) -> CalcResult:
+    """Reflective area on the kit against night visibility."""
+    area = values.decimal("reflective_area_cm2")
+    required = values.positive("required_cm2")
+    return "visible_held" if area >= required else "visible_low", {
+        "margin_cm2": v.quantize(area - required, "0.1")
+    }
+
+
+@C("sleeve_length_cm arm_length_cm")
+def cycling_sleeve_length(values: Values) -> CalcResult:
+    """Aero sleeve length against arm length."""
+    sleeve = values.positive("sleeve_length_cm")
+    arm = values.positive("arm_length_cm")
+    return "sleeve_aero" if sleeve >= arm * Decimal("0.8") else "sleeve_short", {
+        "sleeve_share_pct": pct(sleeve, arm)
+    }
+
+
+@C("zip_length_cm torso_cm")
+def cycling_jersey_zip(values: Values) -> CalcResult:
+    """Full-length zip share of torso for ventilation."""
+    zip_cm = values.positive("zip_length_cm")
+    torso = values.positive("torso_cm")
+    return "zip_full" if zip_cm >= torso * Decimal("0.9") else "zip_partial", {
+        "zip_share_pct": pct(zip_cm, torso)
+    }
+
+
+@C("shorts_inseam_cm thigh_cm")
+def cycling_shorts_inseam(values: Values) -> CalcResult:
+    """Shorts inseam proportion of thigh length."""
+    inseam = values.positive("shorts_inseam_cm")
+    thigh = values.positive("thigh_cm")
+    return "inseam_long" if inseam >= thigh * Decimal("0.7") else "inseam_short", {
+        "inseam_share_pct": pct(inseam, thigh)
+    }
+
+
 ERGONOMICS_MODEL_CALCS: tuple[Calc, ...] = C.calcs
