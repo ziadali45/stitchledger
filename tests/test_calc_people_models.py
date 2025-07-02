@@ -363,3 +363,76 @@ SCHOOL_CASES = (
 @calc_cases(SCHOOL_CASES, group="production")
 def test_school_uniform_exact_outcomes() -> None:
     """School uniform case table above carries the exact assertions."""
+
+
+EQUESTRIAN_CASES = (
+    calc_table(
+        "equestrian-knee-patch",
+        ("knee_patch_cm", "thigh_cm"),
+        [
+            (("20", "38"), {"patch_share_pct": "52.63", "verdict": "patch_full"}),
+            (("14", "38"), {"patch_share_pct": "36.84", "verdict": "patch_partial"}),
+        ],
+    )
+    + calc_table(
+        "equestrian-seat-grip",
+        ("seat_grip_bp", "required_bp"),
+        [
+            (("8000", "6000"), {"margin_bp": 2000, "verdict": "seat_secure"}),
+            (("4000", "6000"), {"margin_bp": -2000, "verdict": "seat_slips"}),
+        ],
+    )
+    + calc_table(
+        "equestrian-boot-height",
+        ("boot_height_cm", "calf_cm"),
+        [
+            (("46", "42"), {"margin_cm": "4.0", "verdict": "boot_tall"}),
+            (("38", "42"), {"margin_cm": "-4.0", "verdict": "boot_short"}),
+        ],
+    )
+    + calc_table(
+        "equestrian-show-jacket",
+        ("jacket_length_cm", "torso_cm"),
+        [
+            (("68", "62"), {"jacket_share_pct": "109.68", "verdict": "jacket_classic"}),
+            (("58", "62"), {"jacket_share_pct": "93.55", "verdict": "jacket_short"}),
+        ],
+    )
+    + calc_table(
+        "equestrian-rein-grip",
+        ("glove_grip_cn", "rein_tension_cn"),
+        [
+            (("60", "45"), {"margin_cn": "15.0", "verdict": "rein_held"}),
+            (("35", "45"), {"margin_cn": "-10.0", "verdict": "rein_slips"}),
+        ],
+    )
+    + calc_table(
+        "equestrian-helmet-fit",
+        ("helmet_circumference_cm", "head_circumference_cm"),
+        [
+            (("58", "57"), {"ease_cm": "1.0", "verdict": "helmet_fits"}),
+            (("61", "57"), {"ease_cm": "4.0", "verdict": "helmet_off"}),
+        ],
+    )
+    + calc_table(
+        "equestrian-breeches-rise",
+        ("breeches_waist_cm", "waist_cm", "rise_cm"),
+        [
+            (("74", "72", "30"), {"waist_ease_cm": "2.0", "verdict": "rise_high"}),
+            (("74", "72", "24"), {"waist_ease_cm": "2.0", "verdict": "rise_mid"}),
+        ],
+    )
+    + calc_table(
+        "equestrian-stock-tie",
+        ("stock_tie_length_cm", "neck_cm"),
+        [
+            (("110", "40"), {"wraps": "2.75", "verdict": "stock_wraps"}),
+            (("70", "40"), {"wraps": "1.75", "verdict": "stock_short"}),
+        ],
+    )
+)
+
+
+@calc_cases(EQUESTRIAN_CASES, group="production")
+def test_equestrian_exact_outcomes() -> None:
+    """Equestrian case table above carries the exact assertions."""
