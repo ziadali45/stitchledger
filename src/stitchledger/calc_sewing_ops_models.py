@@ -557,4 +557,83 @@ def sleepwear_set_completeness(values: Values) -> CalcResult:
     }
 
 
+@C("tutu_layers:i layer_length_cm")
+def dance_tutu_layers(values: Values) -> CalcResult:
+    """Tutu layer count and total tulle length."""
+    layers = values.positive_int("tutu_layers")
+    length = values.positive("layer_length_cm")
+    return "tutu_full" if layers >= 8 else "tutu_light", {
+        "total_tulle_cm": v.quantize(length * layers, "0.1")
+    }
+
+
+@C("leotard_stretch_bp:bp required_bp:bp")
+def dance_leotard_stretch(values: Values) -> CalcResult:
+    """Leotard fabric stretch against movement requirement."""
+    stretch = values.integer("leotard_stretch_bp")
+    required = values.integer("required_bp")
+    return "stretch_held" if stretch >= required else "stretch_restricts", {
+        "margin_bp": stretch - required
+    }
+
+
+@C("pointe_ribbon_cm ankle_cm wraps:i")
+def dance_pointe_ribbon(values: Values) -> CalcResult:
+    """Pointe shoe ribbon tails after ankle wraps."""
+    ribbon = values.positive("pointe_ribbon_cm")
+    ankle = values.positive("ankle_cm")
+    wraps = values.positive_int("wraps")
+    tail = (ribbon - ankle * wraps) / 2
+    return "ribbon_tails_long" if tail >= 10 else "ribbon_tails_short", {
+        "tail_cm": v.quantize(tail, "0.1")
+    }
+
+
+@C("skirt_sweep_cm waist_cm")
+def dance_skirt_sweep(values: Values) -> CalcResult:
+    """Dance skirt hem sweep flare beyond waist."""
+    sweep = values.positive("skirt_sweep_cm")
+    waist = values.positive("waist_cm")
+    return "skirt_flared" if sweep >= waist * 3 else "skirt_straight", {
+        "sweep_ratio": v.quantize(sweep / waist, "0.001")
+    }
+
+
+@C("warmup_weight_g body_weight_kg")
+def dance_warmup_weight(values: Values) -> CalcResult:
+    """Warm-up garment weight share of body weight."""
+    garment = values.positive("warmup_weight_g")
+    body = values.positive("body_weight_kg")
+    share = pct(garment, body * 1000)
+    return "warmup_heavy" if share > 2 else "warmup_light", {"share_pct": share}
+
+
+@C("tights_denier:i required_denier:i")
+def dance_tights_denier(values: Values) -> CalcResult:
+    """Dance tights denier against durability requirement."""
+    denier = values.positive_int("tights_denier")
+    required = values.positive_int("required_denier")
+    return "tights_durable" if denier >= required else "tights_fragile", {
+        "margin_denier": denier - required
+    }
+
+
+@C("costume_change_seconds:i allowed_seconds:i")
+def dance_quick_change(values: Values) -> CalcResult:
+    """Quick-change time against the allowed interval."""
+    seconds = values.positive_int("costume_change_seconds")
+    allowed = values.positive_int("allowed_seconds")
+    return "change_made" if seconds <= allowed else "change_missed", {
+        "margin_seconds": allowed - seconds
+    }
+
+
+@C("seam_strain_bp:bp limit_bp:bp")
+def dance_seam_strain(values: Values) -> CalcResult:
+    """Costume seam strain at full extension against limit."""
+    strain = values.integer("seam_strain_bp")
+    limit = values.integer("limit_bp")
+    return "seam_holds" if strain <= limit else "seam_strains", {"margin_bp": limit - strain}
+
+
 SEWING_OPS_MODEL_CALCS: tuple[Calc, ...] = C.calcs
