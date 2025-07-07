@@ -395,3 +395,76 @@ SLEEPWEAR_CASES = (
 @calc_cases(SLEEPWEAR_CASES, group="production")
 def test_sleepwear_exact_outcomes() -> None:
     """Sleepwear case table above carries the exact assertions."""
+
+
+DANCE_CASES = (
+    calc_table(
+        "dance-tutu-layers",
+        ("tutu_layers", "layer_length_cm"),
+        [
+            (("10", "35"), {"total_tulle_cm": "350.0", "verdict": "tutu_full"}),
+            (("5", "35"), {"total_tulle_cm": "175.0", "verdict": "tutu_light"}),
+        ],
+    )
+    + calc_table(
+        "dance-leotard-stretch",
+        ("leotard_stretch_bp", "required_bp"),
+        [
+            (("6000", "5000"), {"margin_bp": 1000, "verdict": "stretch_held"}),
+            (("4000", "5000"), {"margin_bp": -1000, "verdict": "stretch_restricts"}),
+        ],
+    )
+    + calc_table(
+        "dance-pointe-ribbon",
+        ("pointe_ribbon_cm", "ankle_cm", "wraps"),
+        [
+            (("200", "24", "4"), {"tail_cm": "52.0", "verdict": "ribbon_tails_long"}),
+            (("110", "24", "4"), {"tail_cm": "7.0", "verdict": "ribbon_tails_short"}),
+        ],
+    )
+    + calc_table(
+        "dance-skirt-sweep",
+        ("skirt_sweep_cm", "waist_cm"),
+        [
+            (("280", "68"), {"sweep_ratio": "4.118", "verdict": "skirt_flared"}),
+            (("150", "68"), {"sweep_ratio": "2.206", "verdict": "skirt_straight"}),
+        ],
+    )
+    + calc_table(
+        "dance-warmup-weight",
+        ("warmup_weight_g", "body_weight_kg"),
+        [
+            (("600", "55"), {"share_pct": "1.09", "verdict": "warmup_light"}),
+            (("1500", "55"), {"share_pct": "2.73", "verdict": "warmup_heavy"}),
+        ],
+    )
+    + calc_table(
+        "dance-tights-denier",
+        ("tights_denier", "required_denier"),
+        [
+            (("70", "60"), {"margin_denier": 10, "verdict": "tights_durable"}),
+            (("40", "60"), {"margin_denier": -20, "verdict": "tights_fragile"}),
+        ],
+    )
+    + calc_table(
+        "dance-quick-change",
+        ("costume_change_seconds", "allowed_seconds"),
+        [
+            (("45", "60"), {"margin_seconds": 15, "verdict": "change_made"}),
+            (("75", "60"), {"margin_seconds": -15, "verdict": "change_missed"}),
+        ],
+    )
+    + calc_table(
+        "dance-seam-strain",
+        ("seam_strain_bp", "limit_bp"),
+        [
+            (("3000", "4000"), {"margin_bp": 1000, "verdict": "seam_holds"}),
+            (("5000", "4000"), {"margin_bp": -1000, "verdict": "seam_strains"}),
+        ],
+    )
+)
+
+
+@calc_cases(DANCE_CASES, group="production")
+def test_dance_exact_outcomes() -> None:
+    """Dance case table above carries the exact assertions."""
