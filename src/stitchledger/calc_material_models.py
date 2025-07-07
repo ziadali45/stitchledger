@@ -570,4 +570,83 @@ def sock_cuff_grip(values: Values) -> CalcResult:
     }
 
 
+@C("wader_height_cm water_depth_cm")
+def fishing_wader_height(values: Values) -> CalcResult:
+    """Wader height clearance above wading depth."""
+    wader = values.positive("wader_height_cm")
+    depth = values.positive("water_depth_cm")
+    return "wader_dry" if wader > depth else "wader_floods", {
+        "clearance_cm": v.quantize(wader - depth, "0.1")
+    }
+
+
+@C("vest_pockets:i tackle_items:i")
+def fishing_vest_pockets(values: Values) -> CalcResult:
+    """Fishing vest pocket provision against tackle items."""
+    pockets = values.positive_int("vest_pockets")
+    items = values.positive_int("tackle_items")
+    return "pockets_ample" if pockets >= items else "pockets_short", {
+        "items_per_pocket": v.quantize(Decimal(items) / pockets, "0.01")
+    }
+
+
+@C("sun_protection_bp:bp required_bp:bp")
+def fishing_sun_protection(values: Values) -> CalcResult:
+    """Sun protection share against the exposure requirement."""
+    protection = values.integer("sun_protection_bp")
+    required = values.integer("required_bp")
+    return "sun_held" if protection >= required else "sun_exposed", {
+        "margin_bp": protection - required
+    }
+
+
+@C("boot_sole_lugs:i lug_depth_mm")
+def fishing_wading_grip(values: Values) -> CalcResult:
+    """Wading boot lug count and depth for river grip."""
+    lugs = values.positive_int("boot_sole_lugs")
+    depth = values.positive("lug_depth_mm")
+    return "grip_held" if lugs >= 20 and depth >= 5 else "grip_slips", {
+        "total_lug_mm": v.quantize(depth * lugs, "0.1")
+    }
+
+
+@C("jacket_pocket_depth_cm fly_box_cm")
+def fishing_fly_box_pocket(values: Values) -> CalcResult:
+    """Jacket pocket depth against fly box size."""
+    pocket = values.positive("jacket_pocket_depth_cm")
+    box = values.positive("fly_box_cm")
+    return "box_fits" if pocket >= box else "box_protrudes", {
+        "margin_cm": v.quantize(pocket - box, "0.1")
+    }
+
+
+@C("thermal_layer_gsm:i water_temp_c")
+def fishing_thermal_layer(values: Values) -> CalcResult:
+    """Thermal layer weight against water temperature class."""
+    gsm = values.positive_int("thermal_layer_gsm")
+    temp = values.decimal("water_temp_c")
+    return "thermal_held" if gsm >= 200 or temp >= 15 else "thermal_cold", {
+        "gsm": gsm,
+        "water_temp_c": v.quantize(temp, "0.1"),
+    }
+
+
+@C("rain_jacket_head_mm:i required_mm:i")
+def fishing_rain_shell(values: Values) -> CalcResult:
+    """Rain shell hydrostatic head against the requirement."""
+    head = values.positive_int("rain_jacket_head_mm")
+    required = values.positive_int("required_mm")
+    return "shell_held" if head >= required else "shell_leaks", {"margin_mm": head - required}
+
+
+@C("glove_finger_openings:i dexterity_required:i")
+def fishing_glove_dexterity(values: Values) -> CalcResult:
+    """Fingerless glove openings against dexterity need."""
+    openings = values.nonnegative_int("glove_finger_openings")
+    required = values.positive_int("dexterity_required")
+    return "dexterity_held" if openings >= required else "dexterity_limited", {
+        "margin": openings - required
+    }
+
+
 MATERIAL_MODEL_CALCS: tuple[Calc, ...] = C.calcs
