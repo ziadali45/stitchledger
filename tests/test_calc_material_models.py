@@ -403,3 +403,76 @@ ACCESSORY_CASES = (
 @calc_cases(ACCESSORY_CASES, group="production")
 def test_accessory_exact_outcomes() -> None:
     """Accessory case table above carries the exact assertions."""
+
+
+FISHING_CASES = (
+    calc_table(
+        "fishing-wader-height",
+        ("wader_height_cm", "water_depth_cm"),
+        [
+            (("140", "110"), {"clearance_cm": "30.0", "verdict": "wader_dry"}),
+            (("100", "110"), {"clearance_cm": "-10.0", "verdict": "wader_floods"}),
+        ],
+    )
+    + calc_table(
+        "fishing-vest-pockets",
+        ("vest_pockets", "tackle_items"),
+        [
+            (("12", "10"), {"items_per_pocket": "0.83", "verdict": "pockets_ample"}),
+            (("6", "10"), {"items_per_pocket": "1.67", "verdict": "pockets_short"}),
+        ],
+    )
+    + calc_table(
+        "fishing-sun-protection",
+        ("sun_protection_bp", "required_bp"),
+        [
+            (("9800", "9500"), {"margin_bp": 300, "verdict": "sun_held"}),
+            (("9000", "9500"), {"margin_bp": -500, "verdict": "sun_exposed"}),
+        ],
+    )
+    + calc_table(
+        "fishing-wading-grip",
+        ("boot_sole_lugs", "lug_depth_mm"),
+        [
+            (("24", "6"), {"total_lug_mm": "144.0", "verdict": "grip_held"}),
+            (("12", "4"), {"total_lug_mm": "48.0", "verdict": "grip_slips"}),
+        ],
+    )
+    + calc_table(
+        "fishing-fly-box-pocket",
+        ("jacket_pocket_depth_cm", "fly_box_cm"),
+        [
+            (("16", "14"), {"margin_cm": "2.0", "verdict": "box_fits"}),
+            (("12", "14"), {"margin_cm": "-2.0", "verdict": "box_protrudes"}),
+        ],
+    )
+    + calc_table(
+        "fishing-thermal-layer",
+        ("thermal_layer_gsm", "water_temp_c"),
+        [
+            (("220", "10"), {"verdict": "thermal_held"}),
+            (("150", "10"), {"verdict": "thermal_cold"}),
+        ],
+    )
+    + calc_table(
+        "fishing-rain-shell",
+        ("rain_jacket_head_mm", "required_mm"),
+        [
+            (("15000", "10000"), {"margin_mm": 5000, "verdict": "shell_held"}),
+            (("8000", "10000"), {"margin_mm": -2000, "verdict": "shell_leaks"}),
+        ],
+    )
+    + calc_table(
+        "fishing-glove-dexterity",
+        ("glove_finger_openings", "dexterity_required"),
+        [
+            (("3", "2"), {"margin": 1, "verdict": "dexterity_held"}),
+            (("1", "2"), {"margin": -1, "verdict": "dexterity_limited"}),
+        ],
+    )
+)
+
+
+@calc_cases(FISHING_CASES, group="production")
+def test_fishing_exact_outcomes() -> None:
+    """Fishing case table above carries the exact assertions."""
