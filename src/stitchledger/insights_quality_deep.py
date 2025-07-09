@@ -98,7 +98,7 @@ QUALITY_DEEP_REPORTS: tuple[Report, ...] = reports(
     "ELSE 0 END AS defect_rate_bp FROM finishing_entries fe "
     "JOIN purchase_orders po ON po.id = fe.po_id "
     "GROUP BY po.code ORDER BY defect_rate_bp DESC, po",
-    "wash-shrinkage-vs-target | Wash shrinkage against recipe target by batch status | SELECT "
+    "wash-shrinkage-target-gap | Wash shrinkage against recipe target by batch status | SELECT "
     "wb.status, COUNT(wb.id) AS batches, AVG(wb.shrinkage_bp) AS avg_shrinkage_bp, "
     "AVG(wr.target_shrinkage_bp) AS avg_target_bp FROM wash_batches wb "
     "JOIN wash_recipes wr ON wr.id = wb.recipe_id "
