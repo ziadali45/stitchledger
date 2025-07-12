@@ -491,4 +491,81 @@ def cycling_shorts_inseam(values: Values) -> CalcResult:
     }
 
 
+@C("mat_thickness_mm joint_load_kg")
+def yoga_mat_cushioning(values: Values) -> CalcResult:
+    """Mat thickness cushioning against joint load."""
+    thickness = values.positive("mat_thickness_mm")
+    load = values.positive("joint_load_kg")
+    return "mat_cushioned" if thickness >= 6 else "mat_thin", {
+        "mm_per_kg": v.quantize(thickness / load, "0.001")
+    }
+
+
+@C("legging_stretch_bp:bp required_bp:bp")
+def yoga_legging_stretch(values: Values) -> CalcResult:
+    """Legging four-way stretch against pose requirement."""
+    stretch = values.integer("legging_stretch_bp")
+    required = values.integer("required_bp")
+    return "stretch_held" if stretch >= required else "stretch_restricts", {
+        "margin_bp": stretch - required
+    }
+
+
+@C("strap_length_cm reach_cm")
+def yoga_strap_reach(values: Values) -> CalcResult:
+    """Yoga strap length against reach extension need."""
+    strap = values.positive("strap_length_cm")
+    reach = values.positive("reach_cm")
+    return "strap_reaches" if strap >= reach else "strap_short", {
+        "margin_cm": v.quantize(strap - reach, "0.1")
+    }
+
+
+@C("block_height_cm flexibility_cm")
+def yoga_block_support(values: Values) -> CalcResult:
+    """Block height compensating flexibility shortfall."""
+    block = values.positive("block_height_cm")
+    flexibility = values.decimal("flexibility_cm")
+    return "block_supports" if block + flexibility >= 20 else "block_low", {
+        "combined_cm": v.quantize(block + flexibility, "0.1")
+    }
+
+
+@C("top_stay_bp:bp required_bp:bp")
+def yoga_top_stay(values: Values) -> CalcResult:
+    """Top stay-put share in inversions against requirement."""
+    stay = values.integer("top_stay_bp")
+    required = values.integer("required_bp")
+    return "top_stays" if stay >= required else "top_slides", {"margin_bp": stay - required}
+
+
+@C("grip_socks_bp:bp required_bp:bp")
+def yoga_grip_socks(values: Values) -> CalcResult:
+    """Grip sock traction share against studio requirement."""
+    grip = values.integer("grip_socks_bp")
+    required = values.integer("required_bp")
+    return "grip_held" if grip >= required else "grip_slips", {"margin_bp": grip - required}
+
+
+@C("bolster_length_cm spine_cm")
+def yoga_bolster_support(values: Values) -> CalcResult:
+    """Bolster length against spine support length."""
+    bolster = values.positive("bolster_length_cm")
+    spine = values.positive("spine_cm")
+    return "bolster_supports" if bolster >= spine else "bolster_short", {
+        "margin_cm": v.quantize(bolster - spine, "0.1")
+    }
+
+
+@C("class_minutes:i poses:i")
+def yoga_pose_pace(values: Values) -> CalcResult:
+    """Minutes per pose across the class sequence."""
+    minutes = values.positive_int("class_minutes")
+    poses = values.positive_int("poses")
+    pace = Decimal(minutes) / poses
+    return "pace_flowing" if pace <= 2 else "pace_held", {
+        "minutes_per_pose": v.quantize(pace, "0.01")
+    }
+
+
 ERGONOMICS_MODEL_CALCS: tuple[Calc, ...] = C.calcs
