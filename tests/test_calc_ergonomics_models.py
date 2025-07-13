@@ -300,3 +300,76 @@ CYCLING_CASES = (
 @calc_cases(CYCLING_CASES, group="quality")
 def test_cycling_exact_outcomes() -> None:
     """Cycling case table above carries the exact assertions."""
+
+
+YOGA_CASES = (
+    calc_table(
+        "yoga-mat-cushioning",
+        ("mat_thickness_mm", "joint_load_kg"),
+        [
+            (("8", "40"), {"mm_per_kg": "0.200", "verdict": "mat_cushioned"}),
+            (("4", "40"), {"mm_per_kg": "0.100", "verdict": "mat_thin"}),
+        ],
+    )
+    + calc_table(
+        "yoga-legging-stretch",
+        ("legging_stretch_bp", "required_bp"),
+        [
+            (("7000", "6000"), {"margin_bp": 1000, "verdict": "stretch_held"}),
+            (("5000", "6000"), {"margin_bp": -1000, "verdict": "stretch_restricts"}),
+        ],
+    )
+    + calc_table(
+        "yoga-strap-reach",
+        ("strap_length_cm", "reach_cm"),
+        [
+            (("240", "180"), {"margin_cm": "60.0", "verdict": "strap_reaches"}),
+            (("150", "180"), {"margin_cm": "-30.0", "verdict": "strap_short"}),
+        ],
+    )
+    + calc_table(
+        "yoga-block-support",
+        ("block_height_cm", "flexibility_cm"),
+        [
+            (("15", "8"), {"combined_cm": "23.0", "verdict": "block_supports"}),
+            (("10", "5"), {"combined_cm": "15.0", "verdict": "block_low"}),
+        ],
+    )
+    + calc_table(
+        "yoga-top-stay",
+        ("top_stay_bp", "required_bp"),
+        [
+            (("9000", "8000"), {"margin_bp": 1000, "verdict": "top_stays"}),
+            (("7000", "8000"), {"margin_bp": -1000, "verdict": "top_slides"}),
+        ],
+    )
+    + calc_table(
+        "yoga-grip-socks",
+        ("grip_socks_bp", "required_bp"),
+        [
+            (("8500", "8000"), {"margin_bp": 500, "verdict": "grip_held"}),
+            (("7000", "8000"), {"margin_bp": -1000, "verdict": "grip_slips"}),
+        ],
+    )
+    + calc_table(
+        "yoga-bolster-support",
+        ("bolster_length_cm", "spine_cm"),
+        [
+            (("70", "65"), {"margin_cm": "5.0", "verdict": "bolster_supports"}),
+            (("55", "65"), {"margin_cm": "-10.0", "verdict": "bolster_short"}),
+        ],
+    )
+    + calc_table(
+        "yoga-pose-pace",
+        ("class_minutes", "poses"),
+        [
+            (("60", "40"), {"minutes_per_pose": "1.50", "verdict": "pace_flowing"}),
+            (("60", "20"), {"minutes_per_pose": "3.00", "verdict": "pace_held"}),
+        ],
+    )
+)
+
+
+@calc_cases(YOGA_CASES, group="quality")
+def test_yoga_exact_outcomes() -> None:
+    """Yoga case table above carries the exact assertions."""
