@@ -602,4 +602,82 @@ def equestrian_stock_tie(values: Values) -> CalcResult:
     }
 
 
+@C("skirt_length_cm thigh_cm")
+def tennis_skirt_length(values: Values) -> CalcResult:
+    """Tennis skirt length proportion of thigh."""
+    skirt = values.positive("skirt_length_cm")
+    thigh = values.positive("thigh_cm")
+    return "skirt_match" if skirt >= thigh * Decimal("0.8") else "skirt_short", {
+        "skirt_share_pct": pct(skirt, thigh)
+    }
+
+
+@C("ball_pocket_count:i balls:i")
+def tennis_ball_pocket(values: Values) -> CalcResult:
+    """Ball pocket provision against balls carried."""
+    pockets = values.positive_int("ball_pocket_count")
+    balls = values.positive_int("balls")
+    return "balls_carried" if pockets >= balls else "balls_short", {"margin": pockets - balls}
+
+
+@C("visor_brim_cm face_width_cm")
+def tennis_visor_shade(values: Values) -> CalcResult:
+    """Visor brim shade proportion of face width."""
+    brim = values.positive("visor_brim_cm")
+    face = values.positive("face_width_cm")
+    return "visor_shades" if brim >= face / 2 else "visor_narrow", {
+        "brim_ratio": v.quantize(brim / face, "0.001")
+    }
+
+
+@C("sweatband_absorbency_ml sweat_ml")
+def tennis_sweatband_capacity(values: Values) -> CalcResult:
+    """Sweatband absorbency against match sweat volume."""
+    absorbency = values.positive("sweatband_absorbency_ml")
+    sweat = values.positive("sweat_ml")
+    return "sweatband_holds" if absorbency >= sweat else "sweatband_saturated", {
+        "margin_ml": v.quantize(absorbency - sweat, "0.1")
+    }
+
+
+@C("shoe_lateral_support_n required_n")
+def tennis_shoe_lateral(values: Values) -> CalcResult:
+    """Court shoe lateral support against change-of-direction load."""
+    support = values.positive("shoe_lateral_support_n")
+    required = values.positive("required_n")
+    return "lateral_held" if support >= required else "lateral_rolls", {
+        "margin_n": v.quantize(support - required, "0.1")
+    }
+
+
+@C("dress_stretch_bp:bp required_bp:bp")
+def tennis_dress_stretch(values: Values) -> CalcResult:
+    """Tennis dress stretch against serve movement requirement."""
+    stretch = values.integer("dress_stretch_bp")
+    required = values.integer("required_bp")
+    return "stretch_held" if stretch >= required else "stretch_restricts", {
+        "margin_bp": stretch - required
+    }
+
+
+@C("shorts_inseam_cm thigh_cm")
+def tennis_shorts_inseam(values: Values) -> CalcResult:
+    """Tennis shorts inseam proportion of thigh."""
+    inseam = values.positive("shorts_inseam_cm")
+    thigh = values.positive("thigh_cm")
+    return "inseam_match" if inseam >= thigh / 2 else "inseam_short", {
+        "inseam_share_pct": pct(inseam, thigh)
+    }
+
+
+@C("warmup_minutes:i match_minutes:i")
+def tennis_warmup_ratio(values: Values) -> CalcResult:
+    """Warm-up minutes as a share of match duration."""
+    warmup = values.positive_int("warmup_minutes")
+    match = values.positive_int("match_minutes")
+    return "warmup_ample" if warmup >= 15 else "warmup_brief", {
+        "warmup_share_pct": pct(Decimal(warmup), Decimal(match))
+    }
+
+
 PEOPLE_MODEL_CALCS: tuple[Calc, ...] = C.calcs
