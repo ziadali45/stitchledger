@@ -436,3 +436,76 @@ EQUESTRIAN_CASES = (
 @calc_cases(EQUESTRIAN_CASES, group="production")
 def test_equestrian_exact_outcomes() -> None:
     """Equestrian case table above carries the exact assertions."""
+
+
+TENNIS_CASES = (
+    calc_table(
+        "tennis-skirt-length",
+        ("skirt_length_cm", "thigh_cm"),
+        [
+            (("34", "40"), {"skirt_share_pct": "85.00", "verdict": "skirt_match"}),
+            (("28", "40"), {"skirt_share_pct": "70.00", "verdict": "skirt_short"}),
+        ],
+    )
+    + calc_table(
+        "tennis-ball-pocket",
+        ("ball_pocket_count", "balls"),
+        [
+            (("2", "2"), {"margin": 0, "verdict": "balls_carried"}),
+            (("1", "2"), {"margin": -1, "verdict": "balls_short"}),
+        ],
+    )
+    + calc_table(
+        "tennis-visor-shade",
+        ("visor_brim_cm", "face_width_cm"),
+        [
+            (("9", "16"), {"brim_ratio": "0.562", "verdict": "visor_shades"}),
+            (("6", "16"), {"brim_ratio": "0.375", "verdict": "visor_narrow"}),
+        ],
+    )
+    + calc_table(
+        "tennis-sweatband-capacity",
+        ("sweatband_absorbency_ml", "sweat_ml"),
+        [
+            (("60", "45"), {"margin_ml": "15.0", "verdict": "sweatband_holds"}),
+            (("30", "45"), {"margin_ml": "-15.0", "verdict": "sweatband_saturated"}),
+        ],
+    )
+    + calc_table(
+        "tennis-shoe-lateral",
+        ("shoe_lateral_support_n", "required_n"),
+        [
+            (("300", "250"), {"margin_n": "50.0", "verdict": "lateral_held"}),
+            (("200", "250"), {"margin_n": "-50.0", "verdict": "lateral_rolls"}),
+        ],
+    )
+    + calc_table(
+        "tennis-dress-stretch",
+        ("dress_stretch_bp", "required_bp"),
+        [
+            (("5000", "4000"), {"margin_bp": 1000, "verdict": "stretch_held"}),
+            (("3000", "4000"), {"margin_bp": -1000, "verdict": "stretch_restricts"}),
+        ],
+    )
+    + calc_table(
+        "tennis-shorts-inseam",
+        ("shorts_inseam_cm", "thigh_cm"),
+        [
+            (("18", "32"), {"inseam_share_pct": "56.25", "verdict": "inseam_match"}),
+            (("13", "32"), {"inseam_share_pct": "40.62", "verdict": "inseam_short"}),
+        ],
+    )
+    + calc_table(
+        "tennis-warmup-ratio",
+        ("warmup_minutes", "match_minutes"),
+        [
+            (("20", "120"), {"warmup_share_pct": "16.67", "verdict": "warmup_ample"}),
+            (("10", "120"), {"warmup_share_pct": "8.33", "verdict": "warmup_brief"}),
+        ],
+    )
+)
+
+
+@calc_cases(TENNIS_CASES, group="production")
+def test_tennis_exact_outcomes() -> None:
+    """Tennis case table above carries the exact assertions."""
