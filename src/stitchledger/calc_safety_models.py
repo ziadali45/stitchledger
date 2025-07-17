@@ -319,4 +319,82 @@ def footwear_ankle_support(values: Values) -> CalcResult:
     }
 
 
+@C("gi_weight_gsm:i required_gsm:i")
+def martial_gi_weight(values: Values) -> CalcResult:
+    """Gi fabric weight against the competition requirement."""
+    gsm = values.positive_int("gi_weight_gsm")
+    required = values.positive_int("required_gsm")
+    return "gi_competition" if gsm >= required else "gi_training", {"margin_gsm": gsm - required}
+
+
+@C("belt_length_cm waist_cm wraps:i")
+def martial_belt_length(values: Values) -> CalcResult:
+    """Belt tails after waist wraps."""
+    belt = values.positive("belt_length_cm")
+    waist = values.positive("waist_cm")
+    wraps = values.positive_int("wraps")
+    tail = (belt - waist * wraps) / 2
+    return "belt_tails_long" if tail >= 25 else "belt_tails_short", {
+        "tail_cm": v.quantize(tail, "0.1")
+    }
+
+
+@C("glove_weight_oz required_oz")
+def martial_glove_weight(values: Values) -> CalcResult:
+    """Sparring glove weight against the class requirement."""
+    weight = values.positive("glove_weight_oz")
+    required = values.positive("required_oz")
+    return "glove_class_held" if weight >= required else "glove_light", {
+        "margin_oz": v.quantize(weight - required, "0.1")
+    }
+
+
+@C("shin_guard_length_cm shin_cm")
+def martial_shin_guard(values: Values) -> CalcResult:
+    """Shin guard coverage of the shin bone."""
+    guard = values.positive("shin_guard_length_cm")
+    shin = values.positive("shin_cm")
+    return "shin_covered" if guard >= shin else "shin_exposed", {"coverage_pct": pct(guard, shin)}
+
+
+@C("mouthguard_thickness_mm required_mm")
+def martial_mouthguard(values: Values) -> CalcResult:
+    """Mouthguard thickness against impact requirement."""
+    thickness = values.positive("mouthguard_thickness_mm")
+    required = values.positive("required_mm")
+    return "mouthguard_held" if thickness >= required else "mouthguard_thin", {
+        "margin_mm": v.quantize(thickness - required, "0.01")
+    }
+
+
+@C("headguard_coverage_bp:bp required_bp:bp")
+def martial_headguard(values: Values) -> CalcResult:
+    """Headguard coverage share against the requirement."""
+    coverage = values.integer("headguard_coverage_bp")
+    required = values.integer("required_bp")
+    return "headguard_held" if coverage >= required else "headguard_gap", {
+        "margin_bp": coverage - required
+    }
+
+
+@C("trouser_stretch_bp:bp required_bp:bp")
+def martial_trouser_stretch(values: Values) -> CalcResult:
+    """Martial trouser stretch against high-kick requirement."""
+    stretch = values.integer("trouser_stretch_bp")
+    required = values.integer("required_bp")
+    return "kick_free" if stretch >= required else "kick_restricted", {
+        "margin_bp": stretch - required
+    }
+
+
+@C("rashguard_compression_bp:bp required_bp:bp")
+def martial_rashguard(values: Values) -> CalcResult:
+    """Rashguard compression against grappling requirement."""
+    compression = values.integer("rashguard_compression_bp")
+    required = values.integer("required_bp")
+    return "rashguard_held" if compression >= required else "rashguard_loose", {
+        "margin_bp": compression - required
+    }
+
+
 SAFETY_MODEL_CALCS: tuple[Calc, ...] = C.calcs
