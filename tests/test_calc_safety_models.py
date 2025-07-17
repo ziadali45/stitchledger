@@ -165,3 +165,76 @@ GLOVE_CASES = (
 @calc_cases(GLOVE_CASES, group="quality")
 def test_glove_footwear_exact_outcomes() -> None:
     """Glove and footwear case table above carries the exact assertions."""
+
+
+MARTIAL_CASES = (
+    calc_table(
+        "martial-gi-weight",
+        ("gi_weight_gsm", "required_gsm"),
+        [
+            (("550", "450"), {"margin_gsm": 100, "verdict": "gi_competition"}),
+            (("350", "450"), {"margin_gsm": -100, "verdict": "gi_training"}),
+        ],
+    )
+    + calc_table(
+        "martial-belt-length",
+        ("belt_length_cm", "waist_cm", "wraps"),
+        [
+            (("300", "86", "2"), {"tail_cm": "64.0", "verdict": "belt_tails_long"}),
+            (("220", "86", "2"), {"tail_cm": "24.0", "verdict": "belt_tails_short"}),
+        ],
+    )
+    + calc_table(
+        "martial-glove-weight",
+        ("glove_weight_oz", "required_oz"),
+        [
+            (("16", "14"), {"margin_oz": "2.0", "verdict": "glove_class_held"}),
+            (("12", "14"), {"margin_oz": "-2.0", "verdict": "glove_light"}),
+        ],
+    )
+    + calc_table(
+        "martial-shin-guard",
+        ("shin_guard_length_cm", "shin_cm"),
+        [
+            (("40", "38"), {"coverage_pct": "105.26", "verdict": "shin_covered"}),
+            (("32", "38"), {"coverage_pct": "84.21", "verdict": "shin_exposed"}),
+        ],
+    )
+    + calc_table(
+        "martial-mouthguard",
+        ("mouthguard_thickness_mm", "required_mm"),
+        [
+            (("4", "3"), {"margin_mm": "1.00", "verdict": "mouthguard_held"}),
+            (("2", "3"), {"margin_mm": "-1.00", "verdict": "mouthguard_thin"}),
+        ],
+    )
+    + calc_table(
+        "martial-headguard",
+        ("headguard_coverage_bp", "required_bp"),
+        [
+            (("8500", "8000"), {"margin_bp": 500, "verdict": "headguard_held"}),
+            (("7000", "8000"), {"margin_bp": -1000, "verdict": "headguard_gap"}),
+        ],
+    )
+    + calc_table(
+        "martial-trouser-stretch",
+        ("trouser_stretch_bp", "required_bp"),
+        [
+            (("4000", "3000"), {"margin_bp": 1000, "verdict": "kick_free"}),
+            (("2000", "3000"), {"margin_bp": -1000, "verdict": "kick_restricted"}),
+        ],
+    )
+    + calc_table(
+        "martial-rashguard",
+        ("rashguard_compression_bp", "required_bp"),
+        [
+            (("2500", "2000"), {"margin_bp": 500, "verdict": "rashguard_held"}),
+            (("1500", "2000"), {"margin_bp": -500, "verdict": "rashguard_loose"}),
+        ],
+    )
+)
+
+
+@calc_cases(MARTIAL_CASES, group="quality")
+def test_martial_exact_outcomes() -> None:
+    """Martial arts case table above carries the exact assertions."""
