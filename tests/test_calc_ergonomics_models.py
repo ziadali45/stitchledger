@@ -373,3 +373,73 @@ YOGA_CASES = (
 @calc_cases(YOGA_CASES, group="quality")
 def test_yoga_exact_outcomes() -> None:
     """Yoga case table above carries the exact assertions."""
+
+
+ROWING_CASES = (
+    calc_table(
+        "rowing-unisuit-stretch",
+        ("unisuit_stretch_bp", "required_bp"),
+        [
+            (("6000", "5000"), {"margin_bp": 1000, "verdict": "stroke_free"}),
+            (("4000", "5000"), {"margin_bp": -1000, "verdict": "stroke_restricted"}),
+        ],
+    )
+    + calc_table(
+        "rowing-seat-pad",
+        ("seat_pad_thickness_mm", "rowing_minutes"),
+        [
+            (("12", "90"), {"mm_per_hour": "8.00", "verdict": "seat_cushioned"}),
+            (("6", "90"), {"mm_per_hour": "4.00", "verdict": "seat_hard"}),
+        ],
+    )
+    + calc_table(
+        "rowing-splash-top",
+        ("splash_top_head_mm", "required_mm"),
+        [
+            (("10000", "8000"), {"margin_mm": 2000, "verdict": "splash_held"}),
+            (("6000", "8000"), {"margin_mm": -2000, "verdict": "splash_leaks"}),
+        ],
+    )
+    + calc_table(
+        "rowing-oar-grip",
+        ("glove_grip_cn", "oar_tension_cn"),
+        [
+            (("70", "55"), {"margin_cn": "15.0", "verdict": "oar_held"}),
+            (("40", "55"), {"margin_cn": "-15.0", "verdict": "oar_slips"}),
+        ],
+    )
+    + calc_table(
+        "rowing-visor-shade",
+        ("visor_brim_cm", "face_width_cm"),
+        [
+            (("9", "16"), {"brim_ratio": "0.562", "verdict": "visor_shades"}),
+            (("6", "16"), {"brim_ratio": "0.375", "verdict": "visor_narrow"}),
+        ],
+    )
+    + calc_table(
+        "rowing-thermal-top",
+        ("thermal_top_gsm", "air_temp_c"),
+        [(("220", "8"), {"verdict": "thermal_held"}), (("150", "8"), {"verdict": "thermal_cold"})],
+    )
+    + calc_table(
+        "rowing-shorts-inseam",
+        ("shorts_inseam_cm", "thigh_cm"),
+        [
+            (("24", "32"), {"inseam_share_pct": "75.00", "verdict": "inseam_long"}),
+            (("18", "32"), {"inseam_share_pct": "56.25", "verdict": "inseam_short"}),
+        ],
+    )
+    + calc_table(
+        "rowing-stroke-volume",
+        ("stroke_rate_spm", "outing_minutes"),
+        [
+            (("28", "90"), {"total_strokes": 2520, "verdict": "volume_high"}),
+            (("24", "60"), {"total_strokes": 1440, "verdict": "volume_standard"}),
+        ],
+    )
+)
+
+
+@calc_cases(ROWING_CASES, group="quality")
+def test_rowing_exact_outcomes() -> None:
+    """Rowing case table above carries the exact assertions."""
