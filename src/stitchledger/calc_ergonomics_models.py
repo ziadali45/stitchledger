@@ -568,4 +568,82 @@ def yoga_pose_pace(values: Values) -> CalcResult:
     }
 
 
+@C("unisuit_stretch_bp:bp required_bp:bp")
+def rowing_unisuit_stretch(values: Values) -> CalcResult:
+    """Unisuit stretch against stroke movement requirement."""
+    stretch = values.integer("unisuit_stretch_bp")
+    required = values.integer("required_bp")
+    return "stroke_free" if stretch >= required else "stroke_restricted", {
+        "margin_bp": stretch - required
+    }
+
+
+@C("seat_pad_thickness_mm rowing_minutes:i")
+def rowing_seat_pad(values: Values) -> CalcResult:
+    """Seat pad thickness against outing duration comfort."""
+    thickness = values.positive("seat_pad_thickness_mm")
+    minutes = values.positive_int("rowing_minutes")
+    return "seat_cushioned" if thickness >= 10 else "seat_hard", {
+        "mm_per_hour": v.quantize(thickness * 60 / minutes, "0.01")
+    }
+
+
+@C("splash_top_head_mm:i required_mm:i")
+def rowing_splash_top(values: Values) -> CalcResult:
+    """Splash top water resistance against requirement."""
+    head = values.positive_int("splash_top_head_mm")
+    required = values.positive_int("required_mm")
+    return "splash_held" if head >= required else "splash_leaks", {"margin_mm": head - required}
+
+
+@C("glove_grip_cn oar_tension_cn")
+def rowing_oar_grip(values: Values) -> CalcResult:
+    """Glove grip against oar handle tension."""
+    grip = values.positive("glove_grip_cn")
+    tension = values.positive("oar_tension_cn")
+    return "oar_held" if grip >= tension else "oar_slips", {
+        "margin_cn": v.quantize(grip - tension, "0.1")
+    }
+
+
+@C("visor_brim_cm face_width_cm")
+def rowing_visor_shade(values: Values) -> CalcResult:
+    """Rowing visor brim shade proportion."""
+    brim = values.positive("visor_brim_cm")
+    face = values.positive("face_width_cm")
+    return "visor_shades" if brim >= face / 2 else "visor_narrow", {
+        "brim_ratio": v.quantize(brim / face, "0.001")
+    }
+
+
+@C("thermal_top_gsm:i air_temp_c:s")
+def rowing_thermal_top(values: Values) -> CalcResult:
+    """Thermal top weight against air temperature class."""
+    gsm = values.positive_int("thermal_top_gsm")
+    temp = values.decimal("air_temp_c")
+    return "thermal_held" if gsm >= 200 or temp >= 15 else "thermal_cold", {
+        "gsm": gsm,
+        "air_temp_c": v.quantize(temp, "0.1"),
+    }
+
+
+@C("shorts_inseam_cm thigh_cm")
+def rowing_shorts_inseam(values: Values) -> CalcResult:
+    """Rowing shorts inseam proportion of thigh."""
+    inseam = values.positive("shorts_inseam_cm")
+    thigh = values.positive("thigh_cm")
+    return "inseam_long" if inseam >= thigh * Decimal("0.7") else "inseam_short", {
+        "inseam_share_pct": pct(inseam, thigh)
+    }
+
+
+@C("stroke_rate_spm:i outing_minutes:i")
+def rowing_stroke_volume(values: Values) -> CalcResult:
+    """Total strokes across the outing at stated rate."""
+    rate = values.positive_int("stroke_rate_spm")
+    minutes = values.positive_int("outing_minutes")
+    total = rate * minutes
+    return "volume_high" if total >= 2000 else "volume_standard", {"total_strokes": total}
+
+
 ERGONOMICS_MODEL_CALCS: tuple[Calc, ...] = C.calcs
