@@ -649,4 +649,86 @@ def fishing_glove_dexterity(values: Values) -> CalcResult:
     }
 
 
+@C("harness_waist_cm waist_cm")
+def climbing_harness_fit(values: Values) -> CalcResult:
+    """Harness waist belt ease over waist measurement."""
+    harness = values.positive("harness_waist_cm")
+    waist = values.positive("waist_cm")
+    ease = harness - waist
+    return "harness_fits" if Decimal(0) <= ease <= 10 else "harness_off", {
+        "ease_cm": v.quantize(ease, "0.1")
+    }
+
+
+@C("shoe_downturn_mm required_mm")
+def climbing_shoe_downturn(values: Values) -> CalcResult:
+    """Climbing shoe downturn against route requirement."""
+    downturn = values.decimal("shoe_downturn_mm")
+    required = values.positive("required_mm")
+    return "downturn_aggressive" if downturn >= required else "downturn_flat", {
+        "margin_mm": v.quantize(downturn - required, "0.01")
+    }
+
+
+@C("chalk_bag_volume_ml chalk_g")
+def climbing_chalk_bag(values: Values) -> CalcResult:
+    """Chalk bag volume against chalk carried."""
+    volume = values.positive("chalk_bag_volume_ml")
+    chalk = values.positive("chalk_g")
+    return "chalk_ample" if volume >= chalk * 4 else "chalk_tight", {
+        "ml_per_gram": v.quantize(volume / chalk, "0.01")
+    }
+
+
+@C("trouser_stretch_bp:bp required_bp:bp")
+def climbing_trouser_stretch(values: Values) -> CalcResult:
+    """Climbing trouser stretch against high-step requirement."""
+    stretch = values.integer("trouser_stretch_bp")
+    required = values.integer("required_bp")
+    return "step_free" if stretch >= required else "step_restricted", {
+        "margin_bp": stretch - required
+    }
+
+
+@C("rope_diameter_mm device_min_mm device_max_mm")
+def climbing_rope_device(values: Values) -> CalcResult:
+    """Rope diameter within the belay device range."""
+    rope = values.positive("rope_diameter_mm")
+    low = values.positive("device_min_mm")
+    high = values.positive("device_max_mm")
+    return "rope_compatible" if low <= rope <= high else "rope_incompatible", {
+        "margin_low_mm": v.quantize(rope - low, "0.01"),
+        "margin_high_mm": v.quantize(high - rope, "0.01"),
+    }
+
+
+@C("quickdraw_count:i route_bolts:i")
+def climbing_quickdraw_count(values: Values) -> CalcResult:
+    """Quickdraws carried against route bolt count."""
+    draws = values.positive_int("quickdraw_count")
+    bolts = values.positive_int("route_bolts")
+    return "draws_ample" if draws >= bolts + 2 else "draws_short", {"margin": draws - bolts}
+
+
+@C("helmet_circumference_cm head_circumference_cm")
+def climbing_helmet_fit(values: Values) -> CalcResult:
+    """Climbing helmet circumference ease over the head."""
+    helmet = values.positive("helmet_circumference_cm")
+    head = values.positive("head_circumference_cm")
+    ease = helmet - head
+    return "helmet_fits" if Decimal(0) <= ease <= 3 else "helmet_off", {
+        "ease_cm": v.quantize(ease, "0.1")
+    }
+
+
+@C("approach_shoe_grip required_grip")
+def climbing_approach_grip(values: Values) -> CalcResult:
+    """Approach shoe grip coefficient against scramble requirement."""
+    grip = values.decimal("approach_shoe_grip")
+    required = values.positive("required_grip")
+    return "grip_held" if grip >= required else "grip_slips", {
+        "margin": v.quantize(grip - required, "0.001")
+    }
+
+
 MATERIAL_MODEL_CALCS: tuple[Calc, ...] = C.calcs
