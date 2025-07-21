@@ -476,3 +476,76 @@ FISHING_CASES = (
 @calc_cases(FISHING_CASES, group="production")
 def test_fishing_exact_outcomes() -> None:
     """Fishing case table above carries the exact assertions."""
+
+
+CLIMBING_CASES = (
+    calc_table(
+        "climbing-harness-fit",
+        ("harness_waist_cm", "waist_cm"),
+        [
+            (("92", "86"), {"ease_cm": "6.0", "verdict": "harness_fits"}),
+            (("100", "86"), {"ease_cm": "14.0", "verdict": "harness_off"}),
+        ],
+    )
+    + calc_table(
+        "climbing-shoe-downturn",
+        ("shoe_downturn_mm", "required_mm"),
+        [
+            (("12", "10"), {"margin_mm": "2.00", "verdict": "downturn_aggressive"}),
+            (("6", "10"), {"margin_mm": "-4.00", "verdict": "downturn_flat"}),
+        ],
+    )
+    + calc_table(
+        "climbing-chalk-bag",
+        ("chalk_bag_volume_ml", "chalk_g"),
+        [
+            (("500", "80"), {"ml_per_gram": "6.25", "verdict": "chalk_ample"}),
+            (("250", "80"), {"ml_per_gram": "3.12", "verdict": "chalk_tight"}),
+        ],
+    )
+    + calc_table(
+        "climbing-trouser-stretch",
+        ("trouser_stretch_bp", "required_bp"),
+        [
+            (("4000", "3000"), {"margin_bp": 1000, "verdict": "step_free"}),
+            (("2000", "3000"), {"margin_bp": -1000, "verdict": "step_restricted"}),
+        ],
+    )
+    + calc_table(
+        "climbing-rope-device",
+        ("rope_diameter_mm", "device_min_mm", "device_max_mm"),
+        [
+            (("9.8", "8.5", "11"), {"margin_low_mm": "1.30", "verdict": "rope_compatible"}),
+            (("8", "8.5", "11"), {"margin_low_mm": "-0.50", "verdict": "rope_incompatible"}),
+        ],
+    )
+    + calc_table(
+        "climbing-quickdraw-count",
+        ("quickdraw_count", "route_bolts"),
+        [
+            (("14", "11"), {"margin": 3, "verdict": "draws_ample"}),
+            (("12", "11"), {"margin": 1, "verdict": "draws_short"}),
+        ],
+    )
+    + calc_table(
+        "climbing-helmet-fit",
+        ("helmet_circumference_cm", "head_circumference_cm"),
+        [
+            (("59", "57"), {"ease_cm": "2.0", "verdict": "helmet_fits"}),
+            (("62", "57"), {"ease_cm": "5.0", "verdict": "helmet_off"}),
+        ],
+    )
+    + calc_table(
+        "climbing-approach-grip",
+        ("approach_shoe_grip", "required_grip"),
+        [
+            (("0.7", "0.6"), {"margin": "0.100", "verdict": "grip_held"}),
+            (("0.5", "0.6"), {"margin": "-0.100", "verdict": "grip_slips"}),
+        ],
+    )
+)
+
+
+@calc_cases(CLIMBING_CASES, group="production")
+def test_climbing_exact_outcomes() -> None:
+    """Climbing case table above carries the exact assertions."""
