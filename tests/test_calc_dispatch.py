@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import pytest
-from tests.conftest import calc_cases, refused_call
+from tests.conftest import calc_cases, calc_table, refused_call
 
 from stitchledger.engine import run_calc
 
