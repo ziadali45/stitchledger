@@ -731,4 +731,82 @@ def climbing_approach_grip(values: Values) -> CalcResult:
     }
 
 
+@C("wetsuit_thickness_mm water_temp_c")
+def surfing_wetsuit_thickness(values: Values) -> CalcResult:
+    """Wetsuit thickness against water temperature class."""
+    thickness = values.positive("wetsuit_thickness_mm")
+    temp = values.decimal("water_temp_c")
+    return "wetsuit_warm" if thickness >= 4 or temp >= 18 else "wetsuit_cold", {
+        "mm_per_degree": v.quantize(thickness / max(temp, Decimal(1)), "0.001")
+    }
+
+
+@C("board_volume_litres surfer_weight_kg")
+def surfing_board_volume(values: Values) -> CalcResult:
+    """Board volume per kilogram of surfer weight."""
+    volume = values.positive("board_volume_litres")
+    weight = values.positive("surfer_weight_kg")
+    ratio = volume / weight
+    return "board_buoyant" if ratio >= Decimal("0.4") else "board_sink", {
+        "litres_per_kg": v.quantize(ratio, "0.001")
+    }
+
+
+@C("leash_length_m board_length_m")
+def surfing_leash_length(values: Values) -> CalcResult:
+    """Leash length against board length."""
+    leash = values.positive("leash_length_m")
+    board = values.positive("board_length_m")
+    return "leash_matched" if leash >= board else "leash_short", {
+        "margin_m": v.quantize(leash - board, "0.01")
+    }
+
+
+@C("rashguard_upf:i required_upf:i")
+def surfing_rashguard_upf(values: Values) -> CalcResult:
+    """Rashguard UPF rating against sun requirement."""
+    upf = values.positive_int("rashguard_upf")
+    required = values.positive_int("required_upf")
+    return "upf_held" if upf >= required else "upf_low", {"margin": upf - required}
+
+
+@C("bootie_thickness_mm reef_sharpness:i")
+def surfing_reef_booties(values: Values) -> CalcResult:
+    """Reef bootie sole thickness against reef sharpness."""
+    thickness = values.positive("bootie_thickness_mm")
+    sharpness = values.positive_int("reef_sharpness")
+    return "booties_held" if thickness >= sharpness else "booties_cut", {
+        "margin_mm": v.quantize(thickness - sharpness, "0.01")
+    }
+
+
+@C("wax_tropical_bp:bp water_temp_c")
+def surfing_wax_grade(values: Values) -> CalcResult:
+    """Wax grade tropical share against water temperature."""
+    share = values.integer("wax_tropical_bp")
+    temp = values.decimal("water_temp_c")
+    return "wax_matched" if (share >= 5000) == (temp >= 24) else "wax_mismatched", {
+        "tropical_pct": v.quantize(Decimal(share) / 100, "0.01")
+    }
+
+
+@C("fin_count:i board_type:t")
+def surfing_fin_setup(values: Values) -> CalcResult:
+    """Fin count against board type setup."""
+    fins = values.positive_int("fin_count")
+    board = str(values["board_type"])
+    expected = {"thruster": 3, "quad": 4, "single": 1}.get(board, 3)
+    return "fin_setup_matched" if fins == expected else "fin_setup_off", {"expected_fins": expected}
+
+
+@C("hood_thickness_mm water_temp_c")
+def surfing_hood_thickness(values: Values) -> CalcResult:
+    """Wetsuit hood thickness against cold water class."""
+    thickness = values.decimal("hood_thickness_mm")
+    temp = values.decimal("water_temp_c")
+    return "hood_warm" if thickness >= 3 or temp >= 14 else "hood_cold", {
+        "thickness_mm": v.quantize(thickness, "0.1")
+    }
+
+
 MATERIAL_MODEL_CALCS: tuple[Calc, ...] = C.calcs
