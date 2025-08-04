@@ -549,3 +549,73 @@ CLIMBING_CASES = (
 @calc_cases(CLIMBING_CASES, group="production")
 def test_climbing_exact_outcomes() -> None:
     """Climbing case table above carries the exact assertions."""
+
+
+SURFING_CASES = (
+    calc_table(
+        "surfing-wetsuit-thickness",
+        ("wetsuit_thickness_mm", "water_temp_c"),
+        [
+            (("5", "12"), {"mm_per_degree": "0.417", "verdict": "wetsuit_warm"}),
+            (("3", "12"), {"mm_per_degree": "0.250", "verdict": "wetsuit_cold"}),
+        ],
+    )
+    + calc_table(
+        "surfing-board-volume",
+        ("board_volume_litres", "surfer_weight_kg"),
+        [
+            (("32", "75"), {"litres_per_kg": "0.427", "verdict": "board_buoyant"}),
+            (("26", "75"), {"litres_per_kg": "0.347", "verdict": "board_sink"}),
+        ],
+    )
+    + calc_table(
+        "surfing-leash-length",
+        ("leash_length_m", "board_length_m"),
+        [
+            (("2.1", "1.9"), {"margin_m": "0.20", "verdict": "leash_matched"}),
+            (("1.8", "1.9"), {"margin_m": "-0.10", "verdict": "leash_short"}),
+        ],
+    )
+    + calc_table(
+        "surfing-rashguard-upf",
+        ("rashguard_upf", "required_upf"),
+        [
+            (("50", "40"), {"margin": 10, "verdict": "upf_held"}),
+            (("30", "40"), {"margin": -10, "verdict": "upf_low"}),
+        ],
+    )
+    + calc_table(
+        "surfing-reef-booties",
+        ("bootie_thickness_mm", "reef_sharpness"),
+        [
+            (("5", "4"), {"margin_mm": "1.00", "verdict": "booties_held"}),
+            (("3", "4"), {"margin_mm": "-1.00", "verdict": "booties_cut"}),
+        ],
+    )
+    + calc_table(
+        "surfing-wax-grade",
+        ("wax_tropical_bp", "water_temp_c"),
+        [
+            (("8000", "27"), {"tropical_pct": "80.00", "verdict": "wax_matched"}),
+            (("8000", "18"), {"verdict": "wax_mismatched"}),
+        ],
+    )
+    + calc_table(
+        "surfing-fin-setup",
+        ("fin_count", "board_type"),
+        [
+            (("3", "thruster"), {"expected_fins": 3, "verdict": "fin_setup_matched"}),
+            (("4", "thruster"), {"expected_fins": 3, "verdict": "fin_setup_off"}),
+        ],
+    )
+    + calc_table(
+        "surfing-hood-thickness",
+        ("hood_thickness_mm", "water_temp_c"),
+        [(("3", "10"), {"verdict": "hood_warm"}), (("2", "10"), {"verdict": "hood_cold"})],
+    )
+)
+
+
+@calc_cases(SURFING_CASES, group="production")
+def test_surfing_exact_outcomes() -> None:
+    """Surfing case table above carries the exact assertions."""
