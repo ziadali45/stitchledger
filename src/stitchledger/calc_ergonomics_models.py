@@ -646,4 +646,79 @@ def rowing_stroke_volume(values: Values) -> CalcResult:
     return "volume_high" if total >= 2000 else "volume_standard", {"total_strokes": total}
 
 
+@C("wetsuit_thickness_mm water_temp_c")
+def triathlon_wetsuit_thickness(values: Values) -> CalcResult:
+    """Triathlon wetsuit thickness against water temperature."""
+    thickness = values.positive("wetsuit_thickness_mm")
+    temp = values.decimal("water_temp_c")
+    return "wetsuit_warm" if thickness >= 4 or temp >= 18 else "wetsuit_cold", {
+        "thickness_mm": v.quantize(thickness, "0.1")
+    }
+
+
+@C("trisuit_pocket_count:i gels:i")
+def triathlon_gel_pockets(values: Values) -> CalcResult:
+    """Trisuit gel pocket provision against gels carried."""
+    pockets = values.positive_int("trisuit_pocket_count")
+    gels = values.positive_int("gels")
+    return "gels_carried" if pockets >= gels else "gels_short", {"margin": pockets - gels}
+
+
+@C("transition_seconds:i allowed_seconds:i")
+def triathlon_transition_time(values: Values) -> CalcResult:
+    """Transition time against the target allowance."""
+    seconds = values.positive_int("transition_seconds")
+    allowed = values.positive_int("allowed_seconds")
+    return "transition_fast" if seconds <= allowed else "transition_slow", {
+        "margin_seconds": allowed - seconds
+    }
+
+
+@C("race_belt_length_cm waist_cm")
+def triathlon_race_belt(values: Values) -> CalcResult:
+    """Race belt length ease over waist."""
+    belt = values.positive("race_belt_length_cm")
+    waist = values.positive("waist_cm")
+    return "belt_fits" if belt >= waist else "belt_tight", {
+        "ease_cm": v.quantize(belt - waist, "0.1")
+    }
+
+
+@C("shoe_elastic_laces:i transition_saving_seconds:i")
+def triathlon_elastic_laces(values: Values) -> CalcResult:
+    """Elastic lace provision and transition saving."""
+    laces = values.nonnegative_int("shoe_elastic_laces")
+    saving = values.nonnegative_int("transition_saving_seconds")
+    return "laces_fitted" if laces >= 2 else "laces_standard", {"saving_seconds": saving}
+
+
+@C("swim_cap_circumference_cm head_circumference_cm")
+def triathlon_swim_cap(values: Values) -> CalcResult:
+    """Swim cap circumference grip over the head."""
+    cap = values.positive("swim_cap_circumference_cm")
+    head = values.positive("head_circumference_cm")
+    return "cap_grips" if cap <= head else "cap_slips", {"margin_cm": v.quantize(head - cap, "0.1")}
+
+
+@C("aero_helmet_tail_cm head_length_cm")
+def triathlon_aero_helmet(values: Values) -> CalcResult:
+    """Aero helmet tail length against head length."""
+    tail = values.positive("aero_helmet_tail_cm")
+    head = values.positive("head_length_cm")
+    return "helmet_aero" if tail >= head else "helmet_standard", {
+        "tail_ratio": v.quantize(tail / head, "0.001")
+    }
+
+
+@C("nutrition_gels:i race_hours")
+def triathlon_nutrition_rate(values: Values) -> CalcResult:
+    """Gel intake rate per race hour."""
+    gels = values.positive_int("nutrition_gels")
+    hours = values.positive("race_hours")
+    rate = Decimal(gels) / hours
+    return "nutrition_ample" if rate >= 2 else "nutrition_light", {
+        "gels_per_hour": v.quantize(rate, "0.01")
+    }
+
+
 ERGONOMICS_MODEL_CALCS: tuple[Calc, ...] = C.calcs
