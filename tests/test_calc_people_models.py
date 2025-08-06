@@ -509,3 +509,70 @@ TENNIS_CASES = (
 @calc_cases(TENNIS_CASES, group="production")
 def test_tennis_exact_outcomes() -> None:
     """Tennis case table above carries the exact assertions."""
+
+
+WINTER_CASES = (
+    calc_table(
+        "winter-coat-length",
+        ("coat_length_cm", "torso_cm"),
+        [
+            (("105", "62"), {"coat_share_pct": "169.35", "verdict": "coat_long"}),
+            (("80", "62"), {"coat_share_pct": "129.03", "verdict": "coat_short"}),
+        ],
+    )
+    + calc_table(
+        "winter-glove-insulation",
+        ("glove_insulation_gsm", "temperature_c"),
+        [(("120", "-8"), {"verdict": "gloves_warm"}), (("60", "-8"), {"verdict": "gloves_cold"})],
+    )
+    + calc_table(
+        "winter-scarf-wraps",
+        ("scarf_length_cm", "neck_cm", "wraps"),
+        [
+            (("200", "40", "2"), {"tail_cm": "60.0", "verdict": "scarf_tails_long"}),
+            (("130", "40", "2"), {"tail_cm": "25.0", "verdict": "scarf_tails_long"}),
+        ],
+    )
+    + calc_table(
+        "winter-boot-insulation",
+        ("boot_insulation_gsm", "temperature_c"),
+        [(("250", "-12"), {"verdict": "boots_warm"}), (("120", "-12"), {"verdict": "boots_cold"})],
+    )
+    + calc_table(
+        "winter-hat-coverage",
+        ("hat_coverage_bp", "required_bp"),
+        [
+            (("9500", "9000"), {"margin_bp": 500, "verdict": "ears_covered"}),
+            (("8000", "9000"), {"margin_bp": -1000, "verdict": "ears_exposed"}),
+        ],
+    )
+    + calc_table(
+        "winter-layer-count",
+        ("thermal_layers", "temperature_c"),
+        [
+            (("3", "-15"), {"needed_layers": 3, "verdict": "layers_held"}),
+            (("2", "-15"), {"needed_layers": 3, "margin": -1, "verdict": "layers_short"}),
+        ],
+    )
+    + calc_table(
+        "winter-hand-warmer",
+        ("hand_warmer_hours", "required_hours"),
+        [
+            (("8", "6"), {"margin_hours": "2.0", "verdict": "warmer_held"}),
+            (("4", "6"), {"margin_hours": "-2.0", "verdict": "warmer_fades"}),
+        ],
+    )
+    + calc_table(
+        "winter-coat-fill",
+        ("coat_fill_grams", "garment_area_m2"),
+        [
+            (("300", "2.2"), {"grams_per_m2": "136.4", "verdict": "fill_warm"}),
+            (("180", "2.2"), {"grams_per_m2": "81.8", "verdict": "fill_light"}),
+        ],
+    )
+)
+
+
+@calc_cases(WINTER_CASES, group="production")
+def test_winter_exact_outcomes() -> None:
+    """Winter case table above carries the exact assertions."""
