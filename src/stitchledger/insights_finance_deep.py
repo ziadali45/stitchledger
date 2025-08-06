@@ -38,7 +38,7 @@ FINANCE_DEEP_REPORTS: tuple[Report, ...] = reports(
     "status, COUNT(*) AS accruals, SUM(amount_cents) AS amount_cents, "
     "SUM(CASE WHEN waiver_reason != '' THEN 1 ELSE 0 END) AS waived "
     "FROM penalty_accruals GROUP BY status ORDER BY amount_cents DESC, status",
-    "invoice-ageing-by-buyer | Overdue invoice count and value by buyer | SELECT "
+    "buyer-overdue-invoices | Overdue invoice count and value by buyer | SELECT "
     "b.code AS buyer, COUNT(i.id) AS overdue_invoices, "
     "SUM(i.amount_cents - i.paid_cents) AS outstanding_cents, "
     "MAX(CAST(julianday(:as_of) - julianday(i.due_date) AS INTEGER)) AS worst_days_overdue "
@@ -64,7 +64,7 @@ FINANCE_DEEP_REPORTS: tuple[Report, ...] = reports(
     "SUM(p.amount_cents) AS amount_cents FROM incentive_payouts p "
     "JOIN incentive_schemes s ON s.id = p.scheme_id "
     "GROUP BY s.code ORDER BY amount_cents DESC, scheme",
-    "maintenance-cost-by-kind | Maintenance job cost and downtime by kind | SELECT "
+    "maintenance-kind-cost | Maintenance job cost and downtime by kind | SELECT "
     "kind, status, COUNT(*) AS jobs, SUM(downtime_minutes) AS downtime_minutes, "
     "SUM(cost_cents) AS cost_cents FROM maintenance_jobs "
     "GROUP BY kind, status ORDER BY cost_cents DESC, kind",
@@ -87,7 +87,7 @@ FINANCE_DEEP_REPORTS: tuple[Report, ...] = reports(
     "shipment-value-by-method | Shipped pieces by method and status | SELECT "
     "method, status, COUNT(*) AS shipments, SUM(quantity) AS pieces "
     "FROM shipments GROUP BY method, status ORDER BY pieces DESC, method",
-    "booking-container-mix | Shipment bookings by container type and method | SELECT "
+    "container-booking-mix | Shipment bookings by container type and method | SELECT "
     "container_type, method, status, COUNT(*) AS bookings FROM shipment_bookings "
     "GROUP BY container_type, method, status ORDER BY bookings DESC, container_type",
     "amendment-value-impact | Amendment quantity and price changes by kind | SELECT "
@@ -98,7 +98,7 @@ FINANCE_DEEP_REPORTS: tuple[Report, ...] = reports(
     "kind, COUNT(*) AS samples, MAX(round_no) AS max_round, "
     "SUM(CASE WHEN decision_date != '' THEN 1 ELSE 0 END) AS decided "
     "FROM samples GROUP BY kind ORDER BY samples DESC, kind",
-    "bom-cost-by-style | Bill of materials unit cost by style | SELECT "
+    "style-bom-unit-cost | Bill of materials unit cost by style | SELECT "
     "st.code AS style, COUNT(bl.id) AS lines, SUM(bl.unit_cost_cents) AS unit_cost_cents "
     "FROM bom_lines bl JOIN styles st ON st.id = bl.style_id "
     "GROUP BY st.code ORDER BY unit_cost_cents DESC, style",
