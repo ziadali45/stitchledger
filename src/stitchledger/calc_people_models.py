@@ -680,4 +680,88 @@ def tennis_warmup_ratio(values: Values) -> CalcResult:
     }
 
 
+@C("coat_length_cm torso_cm")
+def winter_coat_length(values: Values) -> CalcResult:
+    """Winter coat length share of torso for coverage class."""
+    coat = values.positive("coat_length_cm")
+    torso = values.positive("torso_cm")
+    return "coat_long" if coat >= torso * Decimal("1.5") else "coat_short", {
+        "coat_share_pct": pct(coat, torso)
+    }
+
+
+@C("glove_insulation_gsm:i temperature_c:s")
+def winter_glove_insulation(values: Values) -> CalcResult:
+    """Glove insulation weight against temperature class."""
+    gsm = values.positive_int("glove_insulation_gsm")
+    temp = values.decimal("temperature_c")
+    return "gloves_warm" if gsm >= 100 or temp >= 0 else "gloves_cold", {
+        "gsm": gsm,
+        "temperature_c": v.quantize(temp, "0.1"),
+    }
+
+
+@C("scarf_length_cm neck_cm wraps:i")
+def winter_scarf_wraps(values: Values) -> CalcResult:
+    """Scarf tails after neck wraps in winter styling."""
+    scarf = values.positive("scarf_length_cm")
+    neck = values.positive("neck_cm")
+    wraps = values.positive_int("wraps")
+    tail = (scarf - neck * wraps) / 2
+    return "scarf_tails_long" if tail >= 25 else "scarf_tails_short", {
+        "tail_cm": v.quantize(tail, "0.1")
+    }
+
+
+@C("boot_insulation_gsm:i temperature_c:s")
+def winter_boot_insulation(values: Values) -> CalcResult:
+    """Boot insulation weight against temperature class."""
+    gsm = values.positive_int("boot_insulation_gsm")
+    temp = values.decimal("temperature_c")
+    return "boots_warm" if gsm >= 200 or temp >= 0 else "boots_cold", {"gsm": gsm}
+
+
+@C("hat_coverage_bp:bp required_bp:bp")
+def winter_hat_coverage(values: Values) -> CalcResult:
+    """Hat ear coverage share against cold requirement."""
+    coverage = values.integer("hat_coverage_bp")
+    required = values.integer("required_bp")
+    return "ears_covered" if coverage >= required else "ears_exposed", {
+        "margin_bp": coverage - required
+    }
+
+
+@C("thermal_layers:i temperature_c:s")
+def winter_layer_count(values: Values) -> CalcResult:
+    """Thermal layer count against temperature class."""
+    layers = values.positive_int("thermal_layers")
+    temp = values.decimal("temperature_c")
+    needed = 3 if temp < -10 else 2 if temp < 0 else 1
+    return "layers_held" if layers >= needed else "layers_short", {
+        "needed_layers": needed,
+        "margin": layers - needed,
+    }
+
+
+@C("hand_warmer_hours required_hours")
+def winter_hand_warmer(values: Values) -> CalcResult:
+    """Hand warmer duration against outing requirement."""
+    hours = values.positive("hand_warmer_hours")
+    required = values.positive("required_hours")
+    return "warmer_held" if hours >= required else "warmer_fades", {
+        "margin_hours": v.quantize(hours - required, "0.1")
+    }
+
+
+@C("coat_fill_grams garment_area_m2")
+def winter_coat_fill(values: Values) -> CalcResult:
+    """Coat insulation fill weight per garment area."""
+    fill = values.positive("coat_fill_grams")
+    area = values.positive("garment_area_m2")
+    density = fill / area
+    return "fill_warm" if density >= 100 else "fill_light", {
+        "grams_per_m2": v.quantize(density, "0.1")
+    }
+
+
 PEOPLE_MODEL_CALCS: tuple[Calc, ...] = C.calcs
