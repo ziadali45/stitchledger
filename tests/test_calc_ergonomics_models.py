@@ -443,3 +443,73 @@ ROWING_CASES = (
 @calc_cases(ROWING_CASES, group="quality")
 def test_rowing_exact_outcomes() -> None:
     """Rowing case table above carries the exact assertions."""
+
+
+TRIATHLON_CASES = (
+    calc_table(
+        "triathlon-wetsuit-thickness",
+        ("wetsuit_thickness_mm", "water_temp_c"),
+        [(("5", "16"), {"verdict": "wetsuit_warm"}), (("3", "16"), {"verdict": "wetsuit_cold"})],
+    )
+    + calc_table(
+        "triathlon-gel-pockets",
+        ("trisuit_pocket_count", "gels"),
+        [
+            (("4", "3"), {"margin": 1, "verdict": "gels_carried"}),
+            (("2", "3"), {"margin": -1, "verdict": "gels_short"}),
+        ],
+    )
+    + calc_table(
+        "triathlon-transition-time",
+        ("transition_seconds", "allowed_seconds"),
+        [
+            (("90", "120"), {"margin_seconds": 30, "verdict": "transition_fast"}),
+            (("150", "120"), {"margin_seconds": -30, "verdict": "transition_slow"}),
+        ],
+    )
+    + calc_table(
+        "triathlon-race-belt",
+        ("race_belt_length_cm", "waist_cm"),
+        [
+            (("95", "86"), {"ease_cm": "9.0", "verdict": "belt_fits"}),
+            (("82", "86"), {"ease_cm": "-4.0", "verdict": "belt_tight"}),
+        ],
+    )
+    + calc_table(
+        "triathlon-elastic-laces",
+        ("shoe_elastic_laces", "transition_saving_seconds"),
+        [
+            (("2", "20"), {"saving_seconds": 20, "verdict": "laces_fitted"}),
+            (("0", "0"), {"saving_seconds": 0, "verdict": "laces_standard"}),
+        ],
+    )
+    + calc_table(
+        "triathlon-swim-cap",
+        ("swim_cap_circumference_cm", "head_circumference_cm"),
+        [
+            (("54", "57"), {"margin_cm": "3.0", "verdict": "cap_grips"}),
+            (("59", "57"), {"margin_cm": "-2.0", "verdict": "cap_slips"}),
+        ],
+    )
+    + calc_table(
+        "triathlon-aero-helmet",
+        ("aero_helmet_tail_cm", "head_length_cm"),
+        [
+            (("28", "24"), {"tail_ratio": "1.167", "verdict": "helmet_aero"}),
+            (("20", "24"), {"tail_ratio": "0.833", "verdict": "helmet_standard"}),
+        ],
+    )
+    + calc_table(
+        "triathlon-nutrition-rate",
+        ("nutrition_gels", "race_hours"),
+        [
+            (("10", "4"), {"gels_per_hour": "2.50", "verdict": "nutrition_ample"}),
+            (("6", "4"), {"gels_per_hour": "1.50", "verdict": "nutrition_light"}),
+        ],
+    )
+)
+
+
+@calc_cases(TRIATHLON_CASES, group="quality")
+def test_triathlon_exact_outcomes() -> None:
+    """Triathlon case table above carries the exact assertions."""
