@@ -397,4 +397,82 @@ def martial_rashguard(values: Values) -> CalcResult:
     }
 
 
+@C("blaze_orange_bp:bp required_bp:bp")
+def hunting_blaze_orange(values: Values) -> CalcResult:
+    """Blaze orange coverage share against visibility requirement."""
+    coverage = values.integer("blaze_orange_bp")
+    required = values.integer("required_bp")
+    return "visible_held" if coverage >= required else "visible_low", {
+        "margin_bp": coverage - required
+    }
+
+
+@C("camo_pattern_scale_cm distance_m")
+def hunting_camo_scale(values: Values) -> CalcResult:
+    """Camouflage pattern scale against engagement distance."""
+    scale = values.positive("camo_pattern_scale_cm")
+    distance = values.positive("distance_m")
+    return "camo_macro" if scale >= 10 else "camo_micro", {
+        "scale_per_metre": v.quantize(scale / distance, "0.001")
+    }
+
+
+@C("boot_insulation_gsm:i temperature_c:s")
+def hunting_boot_insulation(values: Values) -> CalcResult:
+    """Hunting boot insulation against temperature class."""
+    gsm = values.positive_int("boot_insulation_gsm")
+    temp = values.decimal("temperature_c")
+    return "boots_warm" if gsm >= 400 or temp >= 0 else "boots_cold", {"gsm": gsm}
+
+
+@C("jacket_pocket_count:i shells:i")
+def hunting_shell_pockets(values: Values) -> CalcResult:
+    """Shell pocket provision against shells carried."""
+    pockets = values.positive_int("jacket_pocket_count")
+    shells = values.positive_int("shells")
+    return "shells_carried" if pockets * 10 >= shells else "shells_short", {
+        "shells_per_pocket": v.quantize(Decimal(shells) / pockets, "0.01")
+    }
+
+
+@C("scent_control_bp:bp required_bp:bp")
+def hunting_scent_control(values: Values) -> CalcResult:
+    """Scent control treatment share against requirement."""
+    control = values.integer("scent_control_bp")
+    required = values.integer("required_bp")
+    return "scent_held" if control >= required else "scent_detectable", {
+        "margin_bp": control - required
+    }
+
+
+@C("glove_trigger_finger_mm required_mm")
+def hunting_trigger_glove(values: Values) -> CalcResult:
+    """Trigger finger glove thickness against feel requirement."""
+    thickness = values.positive("glove_trigger_finger_mm")
+    required = values.positive("required_mm")
+    return "trigger_feel_held" if thickness <= required else "trigger_numb", {
+        "margin_mm": v.quantize(required - thickness, "0.01")
+    }
+
+
+@C("pack_volume_litres load_kg")
+def hunting_pack_load(values: Values) -> CalcResult:
+    """Hunting pack load density against carry comfort."""
+    volume = values.positive("pack_volume_litres")
+    load = values.positive("load_kg")
+    return "pack_heavy" if load > 15 else "pack_standard", {
+        "kg_per_litre": v.quantize(load / volume, "0.001")
+    }
+
+
+@C("quiet_fabric_db limit_db")
+def hunting_quiet_fabric(values: Values) -> CalcResult:
+    """Fabric noise level against quiet requirement."""
+    noise = values.decimal("quiet_fabric_db")
+    limit = values.positive("limit_db")
+    return "fabric_quiet" if noise <= limit else "fabric_noisy", {
+        "margin_db": v.quantize(limit - noise, "0.1")
+    }
+
+
 SAFETY_MODEL_CALCS: tuple[Calc, ...] = C.calcs
