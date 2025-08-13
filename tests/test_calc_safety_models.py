@@ -238,3 +238,73 @@ MARTIAL_CASES = (
 @calc_cases(MARTIAL_CASES, group="quality")
 def test_martial_exact_outcomes() -> None:
     """Martial arts case table above carries the exact assertions."""
+
+
+HUNTING_CASES = (
+    calc_table(
+        "hunting-blaze-orange",
+        ("blaze_orange_bp", "required_bp"),
+        [
+            (("6000", "5000"), {"margin_bp": 1000, "verdict": "visible_held"}),
+            (("4000", "5000"), {"margin_bp": -1000, "verdict": "visible_low"}),
+        ],
+    )
+    + calc_table(
+        "hunting-camo-scale",
+        ("camo_pattern_scale_cm", "distance_m"),
+        [
+            (("15", "100"), {"scale_per_metre": "0.150", "verdict": "camo_macro"}),
+            (("5", "100"), {"scale_per_metre": "0.050", "verdict": "camo_micro"}),
+        ],
+    )
+    + calc_table(
+        "hunting-boot-insulation",
+        ("boot_insulation_gsm", "temperature_c"),
+        [(("600", "-10"), {"verdict": "boots_warm"}), (("200", "-10"), {"verdict": "boots_cold"})],
+    )
+    + calc_table(
+        "hunting-shell-pockets",
+        ("jacket_pocket_count", "shells"),
+        [
+            (("4", "25"), {"shells_per_pocket": "6.25", "verdict": "shells_carried"}),
+            (("2", "25"), {"shells_per_pocket": "12.50", "verdict": "shells_short"}),
+        ],
+    )
+    + calc_table(
+        "hunting-scent-control",
+        ("scent_control_bp", "required_bp"),
+        [
+            (("9000", "8000"), {"margin_bp": 1000, "verdict": "scent_held"}),
+            (("7000", "8000"), {"margin_bp": -1000, "verdict": "scent_detectable"}),
+        ],
+    )
+    + calc_table(
+        "hunting-trigger-glove",
+        ("glove_trigger_finger_mm", "required_mm"),
+        [
+            (("2", "3"), {"margin_mm": "1.00", "verdict": "trigger_feel_held"}),
+            (("5", "3"), {"margin_mm": "-2.00", "verdict": "trigger_numb"}),
+        ],
+    )
+    + calc_table(
+        "hunting-pack-load",
+        ("pack_volume_litres", "load_kg"),
+        [
+            (("45", "12"), {"kg_per_litre": "0.267", "verdict": "pack_standard"}),
+            (("45", "20"), {"kg_per_litre": "0.444", "verdict": "pack_heavy"}),
+        ],
+    )
+    + calc_table(
+        "hunting-quiet-fabric",
+        ("quiet_fabric_db", "limit_db"),
+        [
+            (("35", "40"), {"margin_db": "5.0", "verdict": "fabric_quiet"}),
+            (("48", "40"), {"margin_db": "-8.0", "verdict": "fabric_noisy"}),
+        ],
+    )
+)
+
+
+@calc_cases(HUNTING_CASES, group="quality")
+def test_hunting_exact_outcomes() -> None:
+    """Hunting case table above carries the exact assertions."""
