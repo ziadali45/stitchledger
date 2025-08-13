@@ -619,3 +619,76 @@ SURFING_CASES = (
 @calc_cases(SURFING_CASES, group="production")
 def test_surfing_exact_outcomes() -> None:
     """Surfing case table above carries the exact assertions."""
+
+
+SAILING_CASES = (
+    calc_table(
+        "sailing-foul-weather",
+        ("foul_weather_head_mm", "required_mm"),
+        [
+            (("20000", "15000"), {"margin_mm": 5000, "verdict": "foulies_held"}),
+            (("10000", "15000"), {"margin_mm": -5000, "verdict": "foulies_leak"}),
+        ],
+    )
+    + calc_table(
+        "sailing-lifejacket-buoyancy",
+        ("lifejacket_buoyancy_n", "required_n"),
+        [
+            (("275", "150"), {"margin_n": "125.0", "verdict": "buoyancy_held"}),
+            (("100", "150"), {"margin_n": "-50.0", "verdict": "buoyancy_low"}),
+        ],
+    )
+    + calc_table(
+        "sailing-deck-shoe-grip",
+        ("deck_shoe_grip", "required_grip"),
+        [
+            (("0.6", "0.5"), {"margin": "0.100", "verdict": "grip_held"}),
+            (("0.4", "0.5"), {"margin": "-0.100", "verdict": "grip_slips"}),
+        ],
+    )
+    + calc_table(
+        "sailing-salopette-height",
+        ("salopette_height_cm", "torso_cm"),
+        [
+            (("36", "62"), {"bib_share_pct": "58.06", "verdict": "bib_high"}),
+            (("26", "62"), {"bib_share_pct": "41.94", "verdict": "bib_low"}),
+        ],
+    )
+    + calc_table(
+        "sailing-rope-glove",
+        ("glove_grip_cn", "rope_tension_cn"),
+        [
+            (("80", "65"), {"margin_cn": "15.0", "verdict": "rope_held"}),
+            (("50", "65"), {"margin_cn": "-15.0", "verdict": "rope_slips"}),
+        ],
+    )
+    + calc_table(
+        "sailing-dry-bag",
+        ("dry_bag_volume_litres", "gear_volume_litres"),
+        [
+            (("30", "24"), {"margin_litres": "6.0", "verdict": "gear_fits"}),
+            (("20", "24"), {"margin_litres": "-4.0", "verdict": "gear_overflows"}),
+        ],
+    )
+    + calc_table(
+        "sailing-thermal-layer",
+        ("thermal_layer_gsm", "sea_temp_c"),
+        [
+            (("220", "12"), {"verdict": "thermal_held"}),
+            (("150", "12"), {"verdict": "thermal_cold"}),
+        ],
+    )
+    + calc_table(
+        "sailing-hat-retainer",
+        ("hat_retainer_cm", "head_circumference_cm"),
+        [
+            (("70", "58"), {"margin_cm": "12.0", "verdict": "hat_retained"}),
+            (("50", "58"), {"margin_cm": "-8.0", "verdict": "hat_lost"}),
+        ],
+    )
+)
+
+
+@calc_cases(SAILING_CASES, group="production")
+def test_sailing_exact_outcomes() -> None:
+    """Sailing case table above carries the exact assertions."""
