@@ -809,4 +809,78 @@ def surfing_hood_thickness(values: Values) -> CalcResult:
     }
 
 
+@C("foul_weather_head_mm:i required_mm:i")
+def sailing_foul_weather(values: Values) -> CalcResult:
+    """Foul weather gear hydrostatic head against requirement."""
+    head = values.positive_int("foul_weather_head_mm")
+    required = values.positive_int("required_mm")
+    return "foulies_held" if head >= required else "foulies_leak", {"margin_mm": head - required}
+
+
+@C("lifejacket_buoyancy_n required_n")
+def sailing_lifejacket_buoyancy(values: Values) -> CalcResult:
+    """Lifejacket buoyancy against offshore requirement."""
+    buoyancy = values.positive("lifejacket_buoyancy_n")
+    required = values.positive("required_n")
+    return "buoyancy_held" if buoyancy >= required else "buoyancy_low", {
+        "margin_n": v.quantize(buoyancy - required, "0.1")
+    }
+
+
+@C("deck_shoe_grip required_grip")
+def sailing_deck_shoe_grip(values: Values) -> CalcResult:
+    """Deck shoe wet grip coefficient against requirement."""
+    grip = values.decimal("deck_shoe_grip")
+    required = values.positive("required_grip")
+    return "grip_held" if grip >= required else "grip_slips", {
+        "margin": v.quantize(grip - required, "0.001")
+    }
+
+
+@C("salopette_height_cm torso_cm")
+def sailing_salopette_height(values: Values) -> CalcResult:
+    """Salopette bib height share of torso."""
+    bib = values.positive("salopette_height_cm")
+    torso = values.positive("torso_cm")
+    return "bib_high" if bib >= torso / 2 else "bib_low", {"bib_share_pct": pct(bib, torso)}
+
+
+@C("glove_grip_cn rope_tension_cn")
+def sailing_rope_glove(values: Values) -> CalcResult:
+    """Sailing glove grip against rope tension."""
+    grip = values.positive("glove_grip_cn")
+    tension = values.positive("rope_tension_cn")
+    return "rope_held" if grip >= tension else "rope_slips", {
+        "margin_cn": v.quantize(grip - tension, "0.1")
+    }
+
+
+@C("dry_bag_volume_litres gear_volume_litres")
+def sailing_dry_bag(values: Values) -> CalcResult:
+    """Dry bag volume against gear volume."""
+    bag = values.positive("dry_bag_volume_litres")
+    gear = values.positive("gear_volume_litres")
+    return "gear_fits" if bag >= gear else "gear_overflows", {
+        "margin_litres": v.quantize(bag - gear, "0.1")
+    }
+
+
+@C("thermal_layer_gsm:i sea_temp_c")
+def sailing_thermal_layer(values: Values) -> CalcResult:
+    """Thermal layer weight against sea temperature class."""
+    gsm = values.positive_int("thermal_layer_gsm")
+    temp = values.decimal("sea_temp_c")
+    return "thermal_held" if gsm >= 200 or temp >= 18 else "thermal_cold", {"gsm": gsm}
+
+
+@C("hat_retainer_cm head_circumference_cm")
+def sailing_hat_retainer(values: Values) -> CalcResult:
+    """Hat retainer cord length against head circumference."""
+    cord = values.positive("hat_retainer_cm")
+    head = values.positive("head_circumference_cm")
+    return "hat_retained" if cord >= head else "hat_lost", {
+        "margin_cm": v.quantize(cord - head, "0.1")
+    }
+
+
 MATERIAL_MODEL_CALCS: tuple[Calc, ...] = C.calcs
