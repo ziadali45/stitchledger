@@ -764,4 +764,82 @@ def winter_coat_fill(values: Values) -> CalcResult:
     }
 
 
+@C("arm_guard_length_cm forearm_cm")
+def archery_arm_guard(values: Values) -> CalcResult:
+    """Arm guard coverage of the forearm against string slap."""
+    guard = values.positive("arm_guard_length_cm")
+    forearm = values.positive("forearm_cm")
+    return "forearm_covered" if guard >= forearm * Decimal("0.7") else "forearm_exposed", {
+        "coverage_pct": pct(guard, forearm)
+    }
+
+
+@C("chest_guard_coverage_bp:bp required_bp:bp")
+def archery_chest_guard(values: Values) -> CalcResult:
+    """Chest guard coverage share against string clearance."""
+    coverage = values.integer("chest_guard_coverage_bp")
+    required = values.integer("required_bp")
+    return "chest_covered" if coverage >= required else "chest_exposed", {
+        "margin_bp": coverage - required
+    }
+
+
+@C("finger_tab_thickness_mm draw_weight_kg")
+def archery_finger_tab(values: Values) -> CalcResult:
+    """Finger tab thickness against draw weight protection."""
+    thickness = values.positive("finger_tab_thickness_mm")
+    draw = values.positive("draw_weight_kg")
+    return "tab_protects" if thickness * 10 >= draw else "tab_thin", {
+        "mm_per_kg": v.quantize(thickness / draw, "0.001")
+    }
+
+
+@C("quiver_capacity:i arrows:i")
+def archery_quiver_capacity(values: Values) -> CalcResult:
+    """Quiver capacity against arrows carried."""
+    capacity = values.positive_int("quiver_capacity")
+    arrows = values.positive_int("arrows")
+    return "arrows_carried" if capacity >= arrows else "arrows_short", {"margin": capacity - arrows}
+
+
+@C("sleeve_tightness_bp:bp required_bp:bp")
+def archery_sleeve_clearance(values: Values) -> CalcResult:
+    """Bow arm sleeve tightness for string clearance."""
+    tightness = values.integer("sleeve_tightness_bp")
+    required = values.integer("required_bp")
+    return "sleeve_clear" if tightness >= required else "sleeve_catches", {
+        "margin_bp": tightness - required
+    }
+
+
+@C("hat_brim_cm face_width_cm")
+def archery_hat_brim(values: Values) -> CalcResult:
+    """Archery hat brim shade without string interference."""
+    brim = values.positive("hat_brim_cm")
+    face = values.positive("face_width_cm")
+    return "brim_shades" if brim >= face / 2 else "brim_narrow", {
+        "brim_ratio": v.quantize(brim / face, "0.001")
+    }
+
+
+@C("shoe_grip required_grip")
+def archery_stance_grip(values: Values) -> CalcResult:
+    """Stance shoe grip coefficient against requirement."""
+    grip = values.decimal("shoe_grip")
+    required = values.positive("required_grip")
+    return "stance_held" if grip >= required else "stance_slips", {
+        "margin": v.quantize(grip - required, "0.001")
+    }
+
+
+@C("bow_sling_length_cm wrist_cm")
+def archery_bow_sling(values: Values) -> CalcResult:
+    """Bow sling length against wrist circumference."""
+    sling = values.positive("bow_sling_length_cm")
+    wrist = values.positive("wrist_cm")
+    return "sling_retains" if sling >= wrist else "sling_tight", {
+        "margin_cm": v.quantize(sling - wrist, "0.1")
+    }
+
+
 PEOPLE_MODEL_CALCS: tuple[Calc, ...] = C.calcs
