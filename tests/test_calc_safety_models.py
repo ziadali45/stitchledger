@@ -308,3 +308,76 @@ HUNTING_CASES = (
 @calc_cases(HUNTING_CASES, group="quality")
 def test_hunting_exact_outcomes() -> None:
     """Hunting case table above carries the exact assertions."""
+
+
+BOXING_CASES = (
+    calc_table(
+        "boxing-glove-weight",
+        ("glove_weight_oz", "required_oz"),
+        [
+            (("16", "14"), {"margin_oz": "2.0", "verdict": "glove_class_held"}),
+            (("12", "14"), {"margin_oz": "-2.0", "verdict": "glove_light"}),
+        ],
+    )
+    + calc_table(
+        "boxing-hand-wrap",
+        ("hand_wrap_length_m", "hand_circumference_cm"),
+        [
+            (("4.5", "20"), {"wraps": "22.5", "verdict": "wrap_ample"}),
+            (("2.5", "20"), {"wraps": "12.5", "verdict": "wrap_short"}),
+        ],
+    )
+    + calc_table(
+        "boxing-headguard",
+        ("headguard_coverage_bp", "required_bp"),
+        [
+            (("8500", "8000"), {"margin_bp": 500, "verdict": "headguard_held"}),
+            (("7000", "8000"), {"margin_bp": -1000, "verdict": "headguard_gap"}),
+        ],
+    )
+    + calc_table(
+        "boxing-mouthguard",
+        ("mouthguard_thickness_mm", "required_mm"),
+        [
+            (("4", "3"), {"margin_mm": "1.00", "verdict": "mouthguard_held"}),
+            (("2", "3"), {"margin_mm": "-1.00", "verdict": "mouthguard_thin"}),
+        ],
+    )
+    + calc_table(
+        "boxing-shorts-length",
+        ("shorts_length_cm", "thigh_cm"),
+        [
+            (("42", "40"), {"shorts_share_pct": "105.00", "verdict": "shorts_classic"}),
+            (("34", "40"), {"shorts_share_pct": "85.00", "verdict": "shorts_short"}),
+        ],
+    )
+    + calc_table(
+        "boxing-boot-height",
+        ("boot_height_cm", "ankle_cm"),
+        [
+            (("18", "12"), {"margin_cm": "6.0", "verdict": "ankle_supported"}),
+            (("10", "12"), {"margin_cm": "-2.0", "verdict": "ankle_exposed"}),
+        ],
+    )
+    + calc_table(
+        "boxing-robe-length",
+        ("robe_length_cm", "torso_cm"),
+        [
+            (("105", "62"), {"robe_share_pct": "169.35", "verdict": "robe_long"}),
+            (("80", "62"), {"robe_share_pct": "129.03", "verdict": "robe_short"}),
+        ],
+    )
+    + calc_table(
+        "boxing-groin-guard",
+        ("groin_guard_coverage_bp", "required_bp"),
+        [
+            (("9500", "9000"), {"margin_bp": 500, "verdict": "guard_held"}),
+            (("8000", "9000"), {"margin_bp": -1000, "verdict": "guard_gap"}),
+        ],
+    )
+)
+
+
+@calc_cases(BOXING_CASES, group="quality")
+def test_boxing_exact_outcomes() -> None:
+    """Boxing case table above carries the exact assertions."""
