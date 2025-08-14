@@ -475,4 +475,81 @@ def hunting_quiet_fabric(values: Values) -> CalcResult:
     }
 
 
+@C("glove_weight_oz required_oz")
+def boxing_glove_weight(values: Values) -> CalcResult:
+    """Boxing glove weight against the bout requirement."""
+    weight = values.positive("glove_weight_oz")
+    required = values.positive("required_oz")
+    return "glove_class_held" if weight >= required else "glove_light", {
+        "margin_oz": v.quantize(weight - required, "0.1")
+    }
+
+
+@C("hand_wrap_length_m hand_circumference_cm")
+def boxing_hand_wrap(values: Values) -> CalcResult:
+    """Hand wrap length in wraps around the hand."""
+    wrap = values.positive("hand_wrap_length_m")
+    hand = values.positive("hand_circumference_cm")
+    wraps = wrap * 100 / hand
+    return "wrap_ample" if wraps >= 20 else "wrap_short", {"wraps": v.quantize(wraps, "0.1")}
+
+
+@C("headguard_coverage_bp:bp required_bp:bp")
+def boxing_headguard(values: Values) -> CalcResult:
+    """Headguard coverage share against sparring requirement."""
+    coverage = values.integer("headguard_coverage_bp")
+    required = values.integer("required_bp")
+    return "headguard_held" if coverage >= required else "headguard_gap", {
+        "margin_bp": coverage - required
+    }
+
+
+@C("mouthguard_thickness_mm required_mm")
+def boxing_mouthguard(values: Values) -> CalcResult:
+    """Mouthguard thickness against impact requirement."""
+    thickness = values.positive("mouthguard_thickness_mm")
+    required = values.positive("required_mm")
+    return "mouthguard_held" if thickness >= required else "mouthguard_thin", {
+        "margin_mm": v.quantize(thickness - required, "0.01")
+    }
+
+
+@C("shorts_length_cm thigh_cm")
+def boxing_shorts_length(values: Values) -> CalcResult:
+    """Boxing shorts length proportion of thigh."""
+    shorts = values.positive("shorts_length_cm")
+    thigh = values.positive("thigh_cm")
+    return "shorts_classic" if shorts >= thigh else "shorts_short", {
+        "shorts_share_pct": pct(shorts, thigh)
+    }
+
+
+@C("boot_height_cm ankle_cm")
+def boxing_boot_height(values: Values) -> CalcResult:
+    """Boxing boot height above the ankle."""
+    boot = values.positive("boot_height_cm")
+    ankle = values.positive("ankle_cm")
+    return "ankle_supported" if boot > ankle else "ankle_exposed", {
+        "margin_cm": v.quantize(boot - ankle, "0.1")
+    }
+
+
+@C("robe_length_cm torso_cm")
+def boxing_robe_length(values: Values) -> CalcResult:
+    """Ring robe length share of torso."""
+    robe = values.positive("robe_length_cm")
+    torso = values.positive("torso_cm")
+    return "robe_long" if robe >= torso * Decimal("1.5") else "robe_short", {
+        "robe_share_pct": pct(robe, torso)
+    }
+
+
+@C("groin_guard_coverage_bp:bp required_bp:bp")
+def boxing_groin_guard(values: Values) -> CalcResult:
+    """Groin guard coverage share against requirement."""
+    coverage = values.integer("groin_guard_coverage_bp")
+    required = values.integer("required_bp")
+    return "guard_held" if coverage >= required else "guard_gap", {"margin_bp": coverage - required}
+
+
 SAFETY_MODEL_CALCS: tuple[Calc, ...] = C.calcs
