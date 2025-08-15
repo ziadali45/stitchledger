@@ -576,3 +576,76 @@ WINTER_CASES = (
 @calc_cases(WINTER_CASES, group="production")
 def test_winter_exact_outcomes() -> None:
     """Winter case table above carries the exact assertions."""
+
+
+ARCHERY_CASES = (
+    calc_table(
+        "archery-arm-guard",
+        ("arm_guard_length_cm", "forearm_cm"),
+        [
+            (("22", "28"), {"coverage_pct": "78.57", "verdict": "forearm_covered"}),
+            (("16", "28"), {"coverage_pct": "57.14", "verdict": "forearm_exposed"}),
+        ],
+    )
+    + calc_table(
+        "archery-chest-guard",
+        ("chest_guard_coverage_bp", "required_bp"),
+        [
+            (("8000", "7000"), {"margin_bp": 1000, "verdict": "chest_covered"}),
+            (("6000", "7000"), {"margin_bp": -1000, "verdict": "chest_exposed"}),
+        ],
+    )
+    + calc_table(
+        "archery-finger-tab",
+        ("finger_tab_thickness_mm", "draw_weight_kg"),
+        [
+            (("3", "20"), {"mm_per_kg": "0.150", "verdict": "tab_protects"}),
+            (("1.5", "20"), {"mm_per_kg": "0.075", "verdict": "tab_thin"}),
+        ],
+    )
+    + calc_table(
+        "archery-quiver-capacity",
+        ("quiver_capacity", "arrows"),
+        [
+            (("12", "9"), {"margin": 3, "verdict": "arrows_carried"}),
+            (("6", "9"), {"margin": -3, "verdict": "arrows_short"}),
+        ],
+    )
+    + calc_table(
+        "archery-sleeve-clearance",
+        ("sleeve_tightness_bp", "required_bp"),
+        [
+            (("8500", "8000"), {"margin_bp": 500, "verdict": "sleeve_clear"}),
+            (("7000", "8000"), {"margin_bp": -1000, "verdict": "sleeve_catches"}),
+        ],
+    )
+    + calc_table(
+        "archery-hat-brim",
+        ("hat_brim_cm", "face_width_cm"),
+        [
+            (("9", "16"), {"brim_ratio": "0.562", "verdict": "brim_shades"}),
+            (("6", "16"), {"brim_ratio": "0.375", "verdict": "brim_narrow"}),
+        ],
+    )
+    + calc_table(
+        "archery-stance-grip",
+        ("shoe_grip", "required_grip"),
+        [
+            (("0.6", "0.5"), {"margin": "0.100", "verdict": "stance_held"}),
+            (("0.4", "0.5"), {"margin": "-0.100", "verdict": "stance_slips"}),
+        ],
+    )
+    + calc_table(
+        "archery-bow-sling",
+        ("bow_sling_length_cm", "wrist_cm"),
+        [
+            (("24", "18"), {"margin_cm": "6.0", "verdict": "sling_retains"}),
+            (("15", "18"), {"margin_cm": "-3.0", "verdict": "sling_tight"}),
+        ],
+    )
+)
+
+
+@calc_cases(ARCHERY_CASES, group="production")
+def test_archery_exact_outcomes() -> None:
+    """Archery case table above carries the exact assertions."""
