@@ -721,4 +721,79 @@ def triathlon_nutrition_rate(values: Values) -> CalcResult:
     }
 
 
+@C("shoe_drop_mm required_drop_mm")
+def running_shoe_drop(values: Values) -> CalcResult:
+    """Shoe heel-to-toe drop against runner requirement."""
+    drop = values.decimal("shoe_drop_mm")
+    required = values.positive("required_drop_mm")
+    return "drop_matched" if abs(drop - required) <= 2 else "drop_off", {
+        "margin_mm": v.quantize(drop - required, "0.01")
+    }
+
+
+@C("shorts_split_cm thigh_cm")
+def running_shorts_split(values: Values) -> CalcResult:
+    """Shorts side split length proportion of thigh."""
+    split = values.decimal("shorts_split_cm")
+    thigh = values.positive("thigh_cm")
+    return "split_ample" if split >= 8 else "split_limited", {"split_share_pct": pct(split, thigh)}
+
+
+@C("singlet_weight_g body_weight_kg")
+def running_singlet_weight(values: Values) -> CalcResult:
+    """Singlet weight share of body weight."""
+    garment = values.positive("singlet_weight_g")
+    body = values.positive("body_weight_kg")
+    share = pct(garment, body * 1000)
+    return "singlet_light" if share <= Decimal("0.2") else "singlet_heavy", {"share_pct": share}
+
+
+@C("sock_cushion_mm distance_km")
+def running_sock_cushion(values: Values) -> CalcResult:
+    """Sock cushioning thickness against race distance."""
+    cushion = values.positive("sock_cushion_mm")
+    distance = values.positive("distance_km")
+    return "cushion_held" if cushion >= 3 or distance <= 10 else "cushion_thin", {
+        "mm_per_10km": v.quantize(cushion * 10 / distance, "0.01")
+    }
+
+
+@C("cap_brim_cm face_width_cm")
+def running_cap_brim(values: Values) -> CalcResult:
+    """Running cap brim shade proportion."""
+    brim = values.positive("cap_brim_cm")
+    face = values.positive("face_width_cm")
+    return "brim_shades" if brim >= face / 2 else "brim_narrow", {
+        "brim_ratio": v.quantize(brim / face, "0.001")
+    }
+
+
+@C("arm_sleeve_compression_bp:bp required_bp:bp")
+def running_arm_sleeve(values: Values) -> CalcResult:
+    """Arm sleeve compression against requirement."""
+    compression = values.integer("arm_sleeve_compression_bp")
+    required = values.integer("required_bp")
+    return "compression_held" if compression >= required else "compression_light", {
+        "margin_bp": compression - required
+    }
+
+
+@C("belt_pocket_count:i gels:i")
+def running_gel_belt(values: Values) -> CalcResult:
+    """Gel belt pocket provision against gels carried."""
+    pockets = values.positive_int("belt_pocket_count")
+    gels = values.positive_int("gels")
+    return "gels_carried" if pockets >= gels else "gels_short", {"margin": pockets - gels}
+
+
+@C("reflective_area_cm2 required_cm2")
+def running_reflective_area(values: Values) -> CalcResult:
+    """Reflective area against night visibility requirement."""
+    area = values.decimal("reflective_area_cm2")
+    required = values.positive("required_cm2")
+    return "visible_held" if area >= required else "visible_low", {
+        "margin_cm2": v.quantize(area - required, "0.1")
+    }
+
+
 ERGONOMICS_MODEL_CALCS: tuple[Calc, ...] = C.calcs
