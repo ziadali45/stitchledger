@@ -513,3 +513,76 @@ TRIATHLON_CASES = (
 @calc_cases(TRIATHLON_CASES, group="quality")
 def test_triathlon_exact_outcomes() -> None:
     """Triathlon case table above carries the exact assertions."""
+
+
+RUNNING_CASES = (
+    calc_table(
+        "running-shoe-drop",
+        ("shoe_drop_mm", "required_drop_mm"),
+        [
+            (("8", "8"), {"margin_mm": "0.00", "verdict": "drop_matched"}),
+            (("4", "10"), {"margin_mm": "-6.00", "verdict": "drop_off"}),
+        ],
+    )
+    + calc_table(
+        "running-shorts-split",
+        ("shorts_split_cm", "thigh_cm"),
+        [
+            (("10", "40"), {"split_share_pct": "25.00", "verdict": "split_ample"}),
+            (("5", "40"), {"split_share_pct": "12.50", "verdict": "split_limited"}),
+        ],
+    )
+    + calc_table(
+        "running-singlet-weight",
+        ("singlet_weight_g", "body_weight_kg"),
+        [
+            (("90", "70"), {"share_pct": "0.13", "verdict": "singlet_light"}),
+            (("200", "70"), {"share_pct": "0.29", "verdict": "singlet_heavy"}),
+        ],
+    )
+    + calc_table(
+        "running-sock-cushion",
+        ("sock_cushion_mm", "distance_km"),
+        [
+            (("4", "42"), {"mm_per_10km": "0.95", "verdict": "cushion_held"}),
+            (("2", "42"), {"mm_per_10km": "0.48", "verdict": "cushion_thin"}),
+        ],
+    )
+    + calc_table(
+        "running-cap-brim",
+        ("cap_brim_cm", "face_width_cm"),
+        [
+            (("9", "16"), {"brim_ratio": "0.562", "verdict": "brim_shades"}),
+            (("6", "16"), {"brim_ratio": "0.375", "verdict": "brim_narrow"}),
+        ],
+    )
+    + calc_table(
+        "running-arm-sleeve",
+        ("arm_sleeve_compression_bp", "required_bp"),
+        [
+            (("2000", "1500"), {"margin_bp": 500, "verdict": "compression_held"}),
+            (("1000", "1500"), {"margin_bp": -500, "verdict": "compression_light"}),
+        ],
+    )
+    + calc_table(
+        "running-gel-belt",
+        ("belt_pocket_count", "gels"),
+        [
+            (("6", "5"), {"margin": 1, "verdict": "gels_carried"}),
+            (("4", "5"), {"margin": -1, "verdict": "gels_short"}),
+        ],
+    )
+    + calc_table(
+        "running-reflective-area",
+        ("reflective_area_cm2", "required_cm2"),
+        [
+            (("150", "100"), {"margin_cm2": "50.0", "verdict": "visible_held"}),
+            (("80", "100"), {"margin_cm2": "-20.0", "verdict": "visible_low"}),
+        ],
+    )
+)
+
+
+@calc_cases(RUNNING_CASES, group="quality")
+def test_running_exact_outcomes() -> None:
+    """Running case table above carries the exact assertions."""
