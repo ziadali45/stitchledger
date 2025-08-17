@@ -842,4 +842,79 @@ def archery_bow_sling(values: Values) -> CalcResult:
     }
 
 
+@C("shirt_number_height_cm required_cm")
+def football_number_height(values: Values) -> CalcResult:
+    """Shirt number height against visibility requirement."""
+    height = values.positive("shirt_number_height_cm")
+    required = values.positive("required_cm")
+    return "number_visible" if height >= required else "number_small", {
+        "margin_cm": v.quantize(height - required, "0.1")
+    }
+
+
+@C("shorts_length_cm thigh_cm")
+def football_shorts_length(values: Values) -> CalcResult:
+    """Football shorts length proportion of thigh."""
+    shorts = values.positive("shorts_length_cm")
+    thigh = values.positive("thigh_cm")
+    return "shorts_classic" if shorts >= thigh * Decimal("0.8") else "shorts_short", {
+        "shorts_share_pct": pct(shorts, thigh)
+    }
+
+
+@C("sock_height_cm shin_cm")
+def football_sock_height(values: Values) -> CalcResult:
+    """Football sock height coverage of the shin."""
+    sock = values.positive("sock_height_cm")
+    shin = values.positive("shin_cm")
+    return "shin_covered" if sock >= shin else "shin_exposed", {"coverage_pct": pct(sock, shin)}
+
+
+@C("shin_pad_length_cm shin_cm")
+def football_shin_pad(values: Values) -> CalcResult:
+    """Shin pad length coverage of the shin bone."""
+    pad = values.positive("shin_pad_length_cm")
+    shin = values.positive("shin_cm")
+    return "pad_covered" if pad >= shin * Decimal("0.7") else "pad_short", {
+        "coverage_pct": pct(pad, shin)
+    }
+
+
+@C("boot_stud_length_mm pitch_hardness:i")
+def football_stud_length(values: Values) -> CalcResult:
+    """Boot stud length against pitch hardness class."""
+    stud = values.positive("boot_stud_length_mm")
+    hardness = values.positive_int("pitch_hardness")
+    return "studs_matched" if (stud >= 15) == (hardness <= 5) else "studs_mismatched", {
+        "stud_mm": v.quantize(stud, "0.1")
+    }
+
+
+@C("goalkeeper_glove_size_cm hand_cm")
+def football_goalkeeper_glove(values: Values) -> CalcResult:
+    """Goalkeeper glove length ease over the hand."""
+    glove = values.positive("goalkeeper_glove_size_cm")
+    hand = values.positive("hand_cm")
+    return "glove_fits" if glove >= hand else "glove_tight", {
+        "ease_cm": v.quantize(glove - hand, "0.1")
+    }
+
+
+@C("kit_weight_g body_weight_kg")
+def football_kit_weight(values: Values) -> CalcResult:
+    """Full kit weight share of body weight."""
+    kit = values.positive("kit_weight_g")
+    body = values.positive("body_weight_kg")
+    share = pct(kit, body * 1000)
+    return "kit_light" if share <= 1 else "kit_heavy", {"share_pct": share}
+
+
+@C("training_bib_count:i squad_size:i")
+def football_training_bibs(values: Values) -> CalcResult:
+    """Training bib provision against squad size."""
+    bibs = values.positive_int("training_bib_count")
+    squad = values.positive_int("squad_size")
+    return "bibs_ample" if bibs >= squad else "bibs_short", {"margin": bibs - squad}
+
+
 PEOPLE_MODEL_CALCS: tuple[Calc, ...] = C.calcs
