@@ -917,4 +917,81 @@ def football_training_bibs(values: Values) -> CalcResult:
     return "bibs_ample" if bibs >= squad else "bibs_short", {"margin": bibs - squad}
 
 
+@C("jersey_length_cm torso_cm")
+def basketball_jersey_length(values: Values) -> CalcResult:
+    """Basketball jersey length share of torso."""
+    jersey = values.positive("jersey_length_cm")
+    torso = values.positive("torso_cm")
+    return "jersey_long" if jersey >= torso else "jersey_short", {
+        "jersey_share_pct": pct(jersey, torso)
+    }
+
+
+@C("shorts_length_cm thigh_cm")
+def basketball_shorts_length(values: Values) -> CalcResult:
+    """Basketball shorts length proportion of thigh."""
+    shorts = values.positive("shorts_length_cm")
+    thigh = values.positive("thigh_cm")
+    return "shorts_classic" if shorts >= thigh else "shorts_short", {
+        "shorts_share_pct": pct(shorts, thigh)
+    }
+
+
+@C("shoe_ankle_height_cm ankle_cm")
+def basketball_shoe_ankle(values: Values) -> CalcResult:
+    """High-top shoe height above the ankle."""
+    shoe = values.positive("shoe_ankle_height_cm")
+    ankle = values.positive("ankle_cm")
+    return "ankle_supported" if shoe > ankle else "ankle_low", {
+        "margin_cm": v.quantize(shoe - ankle, "0.1")
+    }
+
+
+@C("compression_tights_bp:bp required_bp:bp")
+def basketball_compression_tights(values: Values) -> CalcResult:
+    """Compression tights level against requirement."""
+    compression = values.integer("compression_tights_bp")
+    required = values.integer("required_bp")
+    return "compression_held" if compression >= required else "compression_light", {
+        "margin_bp": compression - required
+    }
+
+
+@C("headband_absorbency_ml sweat_ml")
+def basketball_headband(values: Values) -> CalcResult:
+    """Headband absorbency against game sweat volume."""
+    absorbency = values.positive("headband_absorbency_ml")
+    sweat = values.positive("sweat_ml")
+    return "headband_holds" if absorbency >= sweat else "headband_saturated", {
+        "margin_ml": v.quantize(absorbency - sweat, "0.1")
+    }
+
+
+@C("warmup_pants_length_cm leg_cm")
+def basketball_warmup_pants(values: Values) -> CalcResult:
+    """Warm-up pants length coverage of the leg."""
+    pants = values.positive("warmup_pants_length_cm")
+    leg = values.positive("leg_cm")
+    return "pants_full" if pants >= leg else "pants_short", {"coverage_pct": pct(pants, leg)}
+
+
+@C("shooting_sleeve_compression_bp:bp required_bp:bp")
+def basketball_shooting_sleeve(values: Values) -> CalcResult:
+    """Shooting sleeve compression against requirement."""
+    compression = values.integer("shooting_sleeve_compression_bp")
+    required = values.integer("required_bp")
+    return "sleeve_held" if compression >= required else "sleeve_light", {
+        "margin_bp": compression - required
+    }
+
+
+@C("kit_weight_g body_weight_kg")
+def basketball_kit_weight(values: Values) -> CalcResult:
+    """Basketball kit weight share of body weight."""
+    kit = values.positive("kit_weight_g")
+    body = values.positive("body_weight_kg")
+    share = pct(kit, body * 1000)
+    return "kit_light" if share <= 1 else "kit_heavy", {"share_pct": share}
+
+
 PEOPLE_MODEL_CALCS: tuple[Calc, ...] = C.calcs
