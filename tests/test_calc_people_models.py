@@ -649,3 +649,76 @@ ARCHERY_CASES = (
 @calc_cases(ARCHERY_CASES, group="production")
 def test_archery_exact_outcomes() -> None:
     """Archery case table above carries the exact assertions."""
+
+
+FOOTBALL_CASES = (
+    calc_table(
+        "football-number-height",
+        ("shirt_number_height_cm", "required_cm"),
+        [
+            (("25", "20"), {"margin_cm": "5.0", "verdict": "number_visible"}),
+            (("16", "20"), {"margin_cm": "-4.0", "verdict": "number_small"}),
+        ],
+    )
+    + calc_table(
+        "football-shorts-length",
+        ("shorts_length_cm", "thigh_cm"),
+        [
+            (("36", "40"), {"shorts_share_pct": "90.00", "verdict": "shorts_classic"}),
+            (("28", "40"), {"shorts_share_pct": "70.00", "verdict": "shorts_short"}),
+        ],
+    )
+    + calc_table(
+        "football-sock-height",
+        ("sock_height_cm", "shin_cm"),
+        [
+            (("42", "40"), {"coverage_pct": "105.00", "verdict": "shin_covered"}),
+            (("34", "40"), {"coverage_pct": "85.00", "verdict": "shin_exposed"}),
+        ],
+    )
+    + calc_table(
+        "football-shin-pad",
+        ("shin_pad_length_cm", "shin_cm"),
+        [
+            (("32", "40"), {"coverage_pct": "80.00", "verdict": "pad_covered"}),
+            (("24", "40"), {"coverage_pct": "60.00", "verdict": "pad_short"}),
+        ],
+    )
+    + calc_table(
+        "football-stud-length",
+        ("boot_stud_length_mm", "pitch_hardness"),
+        [
+            (("16", "4"), {"verdict": "studs_matched"}),
+            (("16", "8"), {"verdict": "studs_mismatched"}),
+        ],
+    )
+    + calc_table(
+        "football-goalkeeper-glove",
+        ("goalkeeper_glove_size_cm", "hand_cm"),
+        [
+            (("24", "20"), {"ease_cm": "4.0", "verdict": "glove_fits"}),
+            (("19", "20"), {"ease_cm": "-1.0", "verdict": "glove_tight"}),
+        ],
+    )
+    + calc_table(
+        "football-kit-weight",
+        ("kit_weight_g", "body_weight_kg"),
+        [
+            (("600", "75"), {"share_pct": "0.80", "verdict": "kit_light"}),
+            (("900", "75"), {"share_pct": "1.20", "verdict": "kit_heavy"}),
+        ],
+    )
+    + calc_table(
+        "football-training-bibs",
+        ("training_bib_count", "squad_size"),
+        [
+            (("24", "22"), {"margin": 2, "verdict": "bibs_ample"}),
+            (("18", "22"), {"margin": -4, "verdict": "bibs_short"}),
+        ],
+    )
+)
+
+
+@calc_cases(FOOTBALL_CASES, group="production")
+def test_football_exact_outcomes() -> None:
+    """Football case table above carries the exact assertions."""
