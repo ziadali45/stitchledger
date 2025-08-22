@@ -722,3 +722,76 @@ FOOTBALL_CASES = (
 @calc_cases(FOOTBALL_CASES, group="production")
 def test_football_exact_outcomes() -> None:
     """Football case table above carries the exact assertions."""
+
+
+BASKETBALL_CASES = (
+    calc_table(
+        "basketball-jersey-length",
+        ("jersey_length_cm", "torso_cm"),
+        [
+            (("78", "62"), {"jersey_share_pct": "125.81", "verdict": "jersey_long"}),
+            (("58", "62"), {"jersey_share_pct": "93.55", "verdict": "jersey_short"}),
+        ],
+    )
+    + calc_table(
+        "basketball-shorts-length",
+        ("shorts_length_cm", "thigh_cm"),
+        [
+            (("44", "42"), {"shorts_share_pct": "104.76", "verdict": "shorts_classic"}),
+            (("36", "42"), {"shorts_share_pct": "85.71", "verdict": "shorts_short"}),
+        ],
+    )
+    + calc_table(
+        "basketball-shoe-ankle",
+        ("shoe_ankle_height_cm", "ankle_cm"),
+        [
+            (("16", "12"), {"margin_cm": "4.0", "verdict": "ankle_supported"}),
+            (("10", "12"), {"margin_cm": "-2.0", "verdict": "ankle_low"}),
+        ],
+    )
+    + calc_table(
+        "basketball-compression-tights",
+        ("compression_tights_bp", "required_bp"),
+        [
+            (("2000", "1500"), {"margin_bp": 500, "verdict": "compression_held"}),
+            (("1000", "1500"), {"margin_bp": -500, "verdict": "compression_light"}),
+        ],
+    )
+    + calc_table(
+        "basketball-headband",
+        ("headband_absorbency_ml", "sweat_ml"),
+        [
+            (("50", "40"), {"margin_ml": "10.0", "verdict": "headband_holds"}),
+            (("30", "40"), {"margin_ml": "-10.0", "verdict": "headband_saturated"}),
+        ],
+    )
+    + calc_table(
+        "basketball-warmup-pants",
+        ("warmup_pants_length_cm", "leg_cm"),
+        [
+            (("105", "100"), {"coverage_pct": "105.00", "verdict": "pants_full"}),
+            (("92", "100"), {"coverage_pct": "92.00", "verdict": "pants_short"}),
+        ],
+    )
+    + calc_table(
+        "basketball-shooting-sleeve",
+        ("shooting_sleeve_compression_bp", "required_bp"),
+        [
+            (("1800", "1500"), {"margin_bp": 300, "verdict": "sleeve_held"}),
+            (("1200", "1500"), {"margin_bp": -300, "verdict": "sleeve_light"}),
+        ],
+    )
+    + calc_table(
+        "basketball-kit-weight",
+        ("kit_weight_g", "body_weight_kg"),
+        [
+            (("550", "85"), {"share_pct": "0.65", "verdict": "kit_light"}),
+            (("1000", "85"), {"share_pct": "1.18", "verdict": "kit_heavy"}),
+        ],
+    )
+)
+
+
+@calc_cases(BASKETBALL_CASES, group="production")
+def test_basketball_exact_outcomes() -> None:
+    """Basketball case table above carries the exact assertions."""
