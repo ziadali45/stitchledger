@@ -994,4 +994,79 @@ def basketball_kit_weight(values: Values) -> CalcResult:
     return "kit_light" if share <= 1 else "kit_heavy", {"share_pct": share}
 
 
+@C("jersey_tightness_bp:bp required_bp:bp")
+def rugby_jersey_tightness(values: Values) -> CalcResult:
+    """Rugby jersey tightness against tackle-grab resistance."""
+    tightness = values.integer("jersey_tightness_bp")
+    required = values.integer("required_bp")
+    return "jersey_held" if tightness >= required else "jersey_grabbed", {
+        "margin_bp": tightness - required
+    }
+
+
+@C("shorts_length_cm thigh_cm")
+def rugby_shorts_length(values: Values) -> CalcResult:
+    """Rugby shorts length proportion of thigh."""
+    shorts = values.positive("shorts_length_cm")
+    thigh = values.positive("thigh_cm")
+    return "shorts_classic" if shorts >= thigh * Decimal("0.8") else "shorts_short", {
+        "shorts_share_pct": pct(shorts, thigh)
+    }
+
+
+@C("scrum_cap_coverage_bp:bp required_bp:bp")
+def rugby_scrum_cap(values: Values) -> CalcResult:
+    """Scrum cap coverage share against requirement."""
+    coverage = values.integer("scrum_cap_coverage_bp")
+    required = values.integer("required_bp")
+    return "cap_held" if coverage >= required else "cap_gap", {"margin_bp": coverage - required}
+
+
+@C("shoulder_pad_thickness_mm required_mm")
+def rugby_shoulder_pad(values: Values) -> CalcResult:
+    """Shoulder pad thickness against impact requirement."""
+    thickness = values.positive("shoulder_pad_thickness_mm")
+    required = values.positive("required_mm")
+    return "pad_held" if thickness >= required else "pad_thin", {
+        "margin_mm": v.quantize(thickness - required, "0.01")
+    }
+
+
+@C("boot_stud_length_mm pitch_hardness:i")
+def rugby_stud_length(values: Values) -> CalcResult:
+    """Rugby boot stud length against pitch hardness."""
+    stud = values.positive("boot_stud_length_mm")
+    hardness = values.positive_int("pitch_hardness")
+    return "studs_matched" if (stud >= 15) == (hardness <= 5) else "studs_mismatched", {
+        "stud_mm": v.quantize(stud, "0.1")
+    }
+
+
+@C("sock_height_cm shin_cm")
+def rugby_sock_height(values: Values) -> CalcResult:
+    """Rugby sock height coverage of the shin."""
+    sock = values.positive("sock_height_cm")
+    shin = values.positive("shin_cm")
+    return "shin_covered" if sock >= shin else "shin_exposed", {"coverage_pct": pct(sock, shin)}
+
+
+@C("mouthguard_thickness_mm required_mm")
+def rugby_mouthguard(values: Values) -> CalcResult:
+    """Rugby mouthguard thickness against requirement."""
+    thickness = values.positive("mouthguard_thickness_mm")
+    required = values.positive("required_mm")
+    return "mouthguard_held" if thickness >= required else "mouthguard_thin", {
+        "margin_mm": v.quantize(thickness - required, "0.01")
+    }
+
+
+@C("kit_weight_g body_weight_kg")
+def rugby_kit_weight(values: Values) -> CalcResult:
+    """Rugby kit weight share of body weight."""
+    kit = values.positive("kit_weight_g")
+    body = values.positive("body_weight_kg")
+    share = pct(kit, body * 1000)
+    return "kit_light" if share <= 1 else "kit_heavy", {"share_pct": share}
+
+
 PEOPLE_MODEL_CALCS: tuple[Calc, ...] = C.calcs
