@@ -795,3 +795,76 @@ BASKETBALL_CASES = (
 @calc_cases(BASKETBALL_CASES, group="production")
 def test_basketball_exact_outcomes() -> None:
     """Basketball case table above carries the exact assertions."""
+
+
+RUGBY_CASES = (
+    calc_table(
+        "rugby-jersey-tightness",
+        ("jersey_tightness_bp", "required_bp"),
+        [
+            (("8500", "8000"), {"margin_bp": 500, "verdict": "jersey_held"}),
+            (("7000", "8000"), {"margin_bp": -1000, "verdict": "jersey_grabbed"}),
+        ],
+    )
+    + calc_table(
+        "rugby-shorts-length",
+        ("shorts_length_cm", "thigh_cm"),
+        [
+            (("36", "42"), {"shorts_share_pct": "85.71", "verdict": "shorts_classic"}),
+            (("30", "42"), {"shorts_share_pct": "71.43", "verdict": "shorts_short"}),
+        ],
+    )
+    + calc_table(
+        "rugby-scrum-cap",
+        ("scrum_cap_coverage_bp", "required_bp"),
+        [
+            (("9000", "8500"), {"margin_bp": 500, "verdict": "cap_held"}),
+            (("8000", "8500"), {"margin_bp": -500, "verdict": "cap_gap"}),
+        ],
+    )
+    + calc_table(
+        "rugby-shoulder-pad",
+        ("shoulder_pad_thickness_mm", "required_mm"),
+        [
+            (("10", "8"), {"margin_mm": "2.00", "verdict": "pad_held"}),
+            (("6", "8"), {"margin_mm": "-2.00", "verdict": "pad_thin"}),
+        ],
+    )
+    + calc_table(
+        "rugby-stud-length",
+        ("boot_stud_length_mm", "pitch_hardness"),
+        [
+            (("18", "4"), {"verdict": "studs_matched"}),
+            (("18", "8"), {"verdict": "studs_mismatched"}),
+        ],
+    )
+    + calc_table(
+        "rugby-sock-height",
+        ("sock_height_cm", "shin_cm"),
+        [
+            (("42", "40"), {"coverage_pct": "105.00", "verdict": "shin_covered"}),
+            (("36", "40"), {"coverage_pct": "90.00", "verdict": "shin_exposed"}),
+        ],
+    )
+    + calc_table(
+        "rugby-mouthguard",
+        ("mouthguard_thickness_mm", "required_mm"),
+        [
+            (("4", "3"), {"margin_mm": "1.00", "verdict": "mouthguard_held"}),
+            (("2", "3"), {"margin_mm": "-1.00", "verdict": "mouthguard_thin"}),
+        ],
+    )
+    + calc_table(
+        "rugby-kit-weight",
+        ("kit_weight_g", "body_weight_kg"),
+        [
+            (("700", "95"), {"share_pct": "0.74", "verdict": "kit_light"}),
+            (("1100", "95"), {"share_pct": "1.16", "verdict": "kit_heavy"}),
+        ],
+    )
+)
+
+
+@calc_cases(RUGBY_CASES, group="production")
+def test_rugby_exact_outcomes() -> None:
+    """Rugby case table above carries the exact assertions."""
