@@ -987,11 +987,11 @@ def basketball_shooting_sleeve(values: Values) -> CalcResult:
 
 @C("kit_weight_g body_weight_kg")
 def basketball_kit_weight(values: Values) -> CalcResult:
-    """Basketball kit weight share of body weight."""
+    """Basketball kit weight in grams per kilogram of body weight."""
     kit = values.positive("kit_weight_g")
     body = values.positive("body_weight_kg")
-    share = pct(kit, body * 1000)
-    return "kit_light" if share <= 1 else "kit_heavy", {"share_pct": share}
+    per_kg = kit / body
+    return "kit_light" if per_kg <= 10 else "kit_heavy", {"g_per_kg": v.quantize(per_kg, "0.01")}
 
 
 @C("jersey_tightness_bp:bp required_bp:bp")
@@ -1034,11 +1034,12 @@ def rugby_shoulder_pad(values: Values) -> CalcResult:
 
 @C("boot_stud_length_mm pitch_hardness:i")
 def rugby_stud_length(values: Values) -> CalcResult:
-    """Rugby boot stud length against pitch hardness."""
+    """Rugby boot stud length against pitch hardness and scrum load."""
     stud = values.positive("boot_stud_length_mm")
     hardness = values.positive_int("pitch_hardness")
-    return "studs_matched" if (stud >= 15) == (hardness <= 5) else "studs_mismatched", {
-        "stud_mm": v.quantize(stud, "0.1")
+    grip_index = stud * 10 - hardness * 5
+    return "studs_matched" if grip_index >= 100 else "studs_mismatched", {
+        "grip_index": v.quantize(grip_index, "0.1")
     }
 
 
@@ -1052,21 +1053,22 @@ def rugby_sock_height(values: Values) -> CalcResult:
 
 @C("mouthguard_thickness_mm required_mm")
 def rugby_mouthguard(values: Values) -> CalcResult:
-    """Rugby mouthguard thickness against requirement."""
+    """Rugby mouthguard double-layer thickness against requirement."""
     thickness = values.positive("mouthguard_thickness_mm")
     required = values.positive("required_mm")
-    return "mouthguard_held" if thickness >= required else "mouthguard_thin", {
-        "margin_mm": v.quantize(thickness - required, "0.01")
+    layers = thickness / required
+    return "mouthguard_held" if layers >= Decimal("1.2") else "mouthguard_thin", {
+        "layer_ratio": v.quantize(layers, "0.001")
     }
 
 
 @C("kit_weight_g body_weight_kg")
 def rugby_kit_weight(values: Values) -> CalcResult:
-    """Rugby kit weight share of body weight."""
+    """Rugby kit weight including pads as share of body weight."""
     kit = values.positive("kit_weight_g")
     body = values.positive("body_weight_kg")
     share = pct(kit, body * 1000)
-    return "kit_light" if share <= 1 else "kit_heavy", {"share_pct": share}
+    return "kit_light" if share <= Decimal("1.2") else "kit_heavy", {"kit_share_pct": share}
 
 
 PEOPLE_MODEL_CALCS: tuple[Calc, ...] = C.calcs

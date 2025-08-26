@@ -785,8 +785,8 @@ BASKETBALL_CASES = (
         "basketball-kit-weight",
         ("kit_weight_g", "body_weight_kg"),
         [
-            (("550", "85"), {"share_pct": "0.65", "verdict": "kit_light"}),
-            (("1000", "85"), {"share_pct": "1.18", "verdict": "kit_heavy"}),
+            (("550", "85"), {"g_per_kg": "6.47", "verdict": "kit_light"}),
+            (("1000", "85"), {"g_per_kg": "11.76", "verdict": "kit_heavy"}),
         ],
     )
 )
@@ -834,8 +834,8 @@ RUGBY_CASES = (
         "rugby-stud-length",
         ("boot_stud_length_mm", "pitch_hardness"),
         [
-            (("18", "4"), {"verdict": "studs_matched"}),
-            (("18", "8"), {"verdict": "studs_mismatched"}),
+            (("18", "4"), {"grip_index": "160.0", "verdict": "studs_matched"}),
+            (("12", "8"), {"grip_index": "80.0", "verdict": "studs_mismatched"}),
         ],
     )
     + calc_table(
@@ -850,16 +850,16 @@ RUGBY_CASES = (
         "rugby-mouthguard",
         ("mouthguard_thickness_mm", "required_mm"),
         [
-            (("4", "3"), {"margin_mm": "1.00", "verdict": "mouthguard_held"}),
-            (("2", "3"), {"margin_mm": "-1.00", "verdict": "mouthguard_thin"}),
+            (("4", "3"), {"layer_ratio": "1.333", "verdict": "mouthguard_held"}),
+            (("2", "3"), {"layer_ratio": "0.667", "verdict": "mouthguard_thin"}),
         ],
     )
     + calc_table(
         "rugby-kit-weight",
         ("kit_weight_g", "body_weight_kg"),
         [
-            (("700", "95"), {"share_pct": "0.74", "verdict": "kit_light"}),
-            (("1100", "95"), {"share_pct": "1.16", "verdict": "kit_heavy"}),
+            (("700", "95"), {"kit_share_pct": "0.74", "verdict": "kit_light"}),
+            (("1300", "95"), {"kit_share_pct": "1.37", "verdict": "kit_heavy"}),
         ],
     )
 )
