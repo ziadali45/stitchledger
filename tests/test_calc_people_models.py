@@ -868,3 +868,76 @@ RUGBY_CASES = (
 @calc_cases(RUGBY_CASES, group="production")
 def test_rugby_exact_outcomes() -> None:
     """Rugby case table above carries the exact assertions."""
+
+
+GOLF_CASES = (
+    calc_table(
+        "golf-polo-length",
+        ("polo_shirt_length_cm", "torso_cm"),
+        [
+            (("72", "62"), {"polo_share_pct": "116.13", "verdict": "polo_tucked"}),
+            (("58", "62"), {"polo_share_pct": "93.55", "verdict": "polo_rides_up"}),
+        ],
+    )
+    + calc_table(
+        "golf-trouser-break",
+        ("trouser_break_cm", "inseam_cm"),
+        [
+            (("3", "80"), {"break_share_pct": "3.75", "verdict": "break_classic"}),
+            (("1", "80"), {"break_share_pct": "1.25", "verdict": "break_short"}),
+        ],
+    )
+    + calc_table(
+        "golf-spike-density",
+        ("spike_count", "sole_area_cm2"),
+        [
+            (("14", "150"), {"spikes_per_100cm2": "9.33", "verdict": "traction_held"}),
+            (("9", "150"), {"spikes_per_100cm2": "6.00", "verdict": "traction_sparse"}),
+        ],
+    )
+    + calc_table(
+        "golf-glove-thickness",
+        ("glove_thickness_mm", "grip_diameter_mm"),
+        [
+            (("0.5", "27"), {"thickness_share_pct": "1.85", "verdict": "feel_held"}),
+            (("0.9", "27"), {"thickness_share_pct": "3.33", "verdict": "feel_dulled"}),
+        ],
+    )
+    + calc_table(
+        "golf-cap-brim",
+        ("cap_brim_cm", "face_width_cm"),
+        [
+            (("9", "16"), {"brim_ratio": "0.562", "verdict": "brim_shades"}),
+            (("6", "16"), {"brim_ratio": "0.375", "verdict": "brim_narrow"}),
+        ],
+    )
+    + calc_table(
+        "golf-rain-jacket",
+        ("rain_jacket_head_mm", "required_mm"),
+        [
+            (("15000", "10000"), {"margin_mm": "5000", "verdict": "rain_held"}),
+            (("8000", "10000"), {"margin_mm": "-2000", "verdict": "rain_leaks"}),
+        ],
+    )
+    + calc_table(
+        "golf-sweater-weight",
+        ("sweater_weight_g", "body_weight_kg"),
+        [
+            (("450", "80"), {"g_per_kg": "5.62", "verdict": "sweater_light"}),
+            (("800", "80"), {"g_per_kg": "10.00", "verdict": "sweater_heavy"}),
+        ],
+    )
+    + calc_table(
+        "golf-shorts-length",
+        ("shorts_length_cm", "thigh_cm"),
+        [
+            (("40", "42"), {"shorts_share_pct": "95.24", "verdict": "shorts_classic"}),
+            (("34", "42"), {"shorts_share_pct": "80.95", "verdict": "shorts_short"}),
+        ],
+    )
+)
+
+
+@calc_cases(GOLF_CASES, group="production")
+def test_golf_exact_outcomes() -> None:
+    """Golf case table above carries the exact assertions."""
