@@ -1071,4 +1071,84 @@ def rugby_kit_weight(values: Values) -> CalcResult:
     return "kit_light" if share <= Decimal("1.2") else "kit_heavy", {"kit_share_pct": share}
 
 
+@C("polo_shirt_length_cm torso_cm")
+def golf_polo_length(values: Values) -> CalcResult:
+    """Golf polo length share of torso for tuck retention."""
+    polo = values.positive("polo_shirt_length_cm")
+    torso = values.positive("torso_cm")
+    return "polo_tucked" if polo >= torso else "polo_rides_up", {"polo_share_pct": pct(polo, torso)}
+
+
+@C("trouser_break_cm inseam_cm")
+def golf_trouser_break(values: Values) -> CalcResult:
+    """Golf trouser break over the shoe as inseam share."""
+    break_cm = values.decimal("trouser_break_cm")
+    inseam = values.positive("inseam_cm")
+    return "break_classic" if break_cm >= 2 else "break_short", {
+        "break_share_pct": pct(break_cm, inseam)
+    }
+
+
+@C("spike_count:i sole_area_cm2")
+def golf_spike_density(values: Values) -> CalcResult:
+    """Golf shoe spike density over the sole."""
+    spikes = values.positive_int("spike_count")
+    sole = values.positive("sole_area_cm2")
+    density = spikes * 100 / sole
+    return "traction_held" if density >= 8 else "traction_sparse", {
+        "spikes_per_100cm2": v.quantize(density, "0.01")
+    }
+
+
+@C("glove_thickness_mm grip_diameter_mm")
+def golf_glove_thickness(values: Values) -> CalcResult:
+    """Golf glove thickness against grip diameter feel."""
+    thickness = values.positive("glove_thickness_mm")
+    grip = values.positive("grip_diameter_mm")
+    return "feel_held" if thickness <= Decimal("0.6") else "feel_dulled", {
+        "thickness_share_pct": pct(thickness, grip)
+    }
+
+
+@C("cap_brim_cm face_width_cm")
+def golf_cap_brim(values: Values) -> CalcResult:
+    """Golf cap brim shade proportion."""
+    brim = values.positive("cap_brim_cm")
+    face = values.positive("face_width_cm")
+    return "brim_shades" if brim >= face / 2 else "brim_narrow", {
+        "brim_ratio": v.quantize(brim / face, "0.001")
+    }
+
+
+@C("rain_jacket_head_mm required_mm")
+def golf_rain_jacket(values: Values) -> CalcResult:
+    """Golf rain jacket waterproof head against requirement."""
+    head = values.positive("rain_jacket_head_mm")
+    required = values.positive("required_mm")
+    return "rain_held" if head >= required else "rain_leaks", {
+        "margin_mm": v.quantize(head - required, "1")
+    }
+
+
+@C("sweater_weight_g body_weight_kg")
+def golf_sweater_weight(values: Values) -> CalcResult:
+    """Golf sweater weight in grams per kilogram of body weight."""
+    sweater = values.positive("sweater_weight_g")
+    body = values.positive("body_weight_kg")
+    per_kg = sweater / body
+    return "sweater_light" if per_kg <= 8 else "sweater_heavy", {
+        "g_per_kg": v.quantize(per_kg, "0.01")
+    }
+
+
+@C("shorts_length_cm thigh_cm")
+def golf_shorts_length(values: Values) -> CalcResult:
+    """Golf shorts length proportion of thigh."""
+    shorts = values.positive("shorts_length_cm")
+    thigh = values.positive("thigh_cm")
+    return "shorts_classic" if shorts >= thigh * Decimal("0.9") else "shorts_short", {
+        "shorts_share_pct": pct(shorts, thigh)
+    }
+
+
 PEOPLE_MODEL_CALCS: tuple[Calc, ...] = C.calcs
