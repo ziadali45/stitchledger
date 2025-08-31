@@ -552,4 +552,80 @@ def boxing_groin_guard(values: Values) -> CalcResult:
     return "guard_held" if coverage >= required else "guard_gap", {"margin_bp": coverage - required}
 
 
+@C("helmet_grille_gap_mm ball_diameter_mm")
+def cricket_helmet_grille(values: Values) -> CalcResult:
+    """Helmet grille gap against ball diameter exclusion."""
+    gap = values.positive("helmet_grille_gap_mm")
+    ball = values.positive("ball_diameter_mm")
+    return "ball_excluded" if gap < ball else "ball_enters", {"gap_share_pct": pct(gap, ball)}
+
+
+@C("pad_length_cm shin_cm")
+def cricket_pad_length(values: Values) -> CalcResult:
+    """Batting pad length coverage of the shin."""
+    pad = values.positive("pad_length_cm")
+    shin = values.positive("shin_cm")
+    return "shin_covered" if pad >= shin else "shin_exposed", {"coverage_pct": pct(pad, shin)}
+
+
+@C("glove_padding_mm required_mm")
+def cricket_glove_padding(values: Values) -> CalcResult:
+    """Batting glove padding against impact requirement."""
+    padding = values.positive("glove_padding_mm")
+    required = values.positive("required_mm")
+    return "padding_held" if padding >= required else "padding_thin", {
+        "margin_mm": v.quantize(padding - required, "0.01")
+    }
+
+
+@C("box_coverage_bp:bp required_bp:bp")
+def cricket_abdominal_guard(values: Values) -> CalcResult:
+    """Abdominal guard coverage share against requirement."""
+    coverage = values.integer("box_coverage_bp")
+    required = values.integer("required_bp")
+    return "guard_held" if coverage >= required else "guard_gap", {"margin_bp": coverage - required}
+
+
+@C("thigh_pad_coverage_bp:bp required_bp:bp")
+def cricket_thigh_pad(values: Values) -> CalcResult:
+    """Thigh pad coverage share against requirement."""
+    coverage = values.integer("thigh_pad_coverage_bp")
+    required = values.integer("required_bp")
+    return "thigh_covered" if coverage >= required else "thigh_exposed", {
+        "margin_bp": coverage - required
+    }
+
+
+@C("spike_count:i sole_area_cm2")
+def cricket_spike_density(values: Values) -> CalcResult:
+    """Cricket shoe spike density over the sole."""
+    spikes = values.positive_int("spike_count")
+    sole = values.positive("sole_area_cm2")
+    density = spikes * 100 / sole
+    return "traction_held" if density >= 6 else "traction_sparse", {
+        "spikes_per_100cm2": v.quantize(density, "0.01")
+    }
+
+
+@C("sweater_weight_g body_weight_kg")
+def cricket_sweater_weight(values: Values) -> CalcResult:
+    """Cricket sweater weight in grams per kilogram of body weight."""
+    sweater = values.positive("sweater_weight_g")
+    body = values.positive("body_weight_kg")
+    per_kg = sweater / body
+    return "sweater_light" if per_kg <= 9 else "sweater_heavy", {
+        "g_per_kg": v.quantize(per_kg, "0.01")
+    }
+
+
+@C("trouser_length_cm leg_cm")
+def cricket_trouser_length(values: Values) -> CalcResult:
+    """Cricket trouser length coverage of the leg."""
+    trouser = values.positive("trouser_length_cm")
+    leg = values.positive("leg_cm")
+    return "trouser_full" if trouser >= leg else "trouser_short", {
+        "coverage_pct": pct(trouser, leg)
+    }
+
+
 SAFETY_MODEL_CALCS: tuple[Calc, ...] = C.calcs
