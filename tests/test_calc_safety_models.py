@@ -381,3 +381,76 @@ BOXING_CASES = (
 @calc_cases(BOXING_CASES, group="quality")
 def test_boxing_exact_outcomes() -> None:
     """Boxing case table above carries the exact assertions."""
+
+
+CRICKET_CASES = (
+    calc_table(
+        "cricket-helmet-grille",
+        ("helmet_grille_gap_mm", "ball_diameter_mm"),
+        [
+            (("40", "72"), {"gap_share_pct": "55.56", "verdict": "ball_excluded"}),
+            (("80", "72"), {"gap_share_pct": "111.11", "verdict": "ball_enters"}),
+        ],
+    )
+    + calc_table(
+        "cricket-pad-length",
+        ("pad_length_cm", "shin_cm"),
+        [
+            (("55", "42"), {"coverage_pct": "130.95", "verdict": "shin_covered"}),
+            (("38", "42"), {"coverage_pct": "90.48", "verdict": "shin_exposed"}),
+        ],
+    )
+    + calc_table(
+        "cricket-glove-padding",
+        ("glove_padding_mm", "required_mm"),
+        [
+            (("18", "15"), {"margin_mm": "3.00", "verdict": "padding_held"}),
+            (("12", "15"), {"margin_mm": "-3.00", "verdict": "padding_thin"}),
+        ],
+    )
+    + calc_table(
+        "cricket-abdominal-guard",
+        ("box_coverage_bp", "required_bp"),
+        [
+            (("9500", "9000"), {"margin_bp": 500, "verdict": "guard_held"}),
+            (("8500", "9000"), {"margin_bp": -500, "verdict": "guard_gap"}),
+        ],
+    )
+    + calc_table(
+        "cricket-thigh-pad",
+        ("thigh_pad_coverage_bp", "required_bp"),
+        [
+            (("8000", "7500"), {"margin_bp": 500, "verdict": "thigh_covered"}),
+            (("7000", "7500"), {"margin_bp": -500, "verdict": "thigh_exposed"}),
+        ],
+    )
+    + calc_table(
+        "cricket-spike-density",
+        ("spike_count", "sole_area_cm2"),
+        [
+            (("11", "150"), {"spikes_per_100cm2": "7.33", "verdict": "traction_held"}),
+            (("7", "150"), {"spikes_per_100cm2": "4.67", "verdict": "traction_sparse"}),
+        ],
+    )
+    + calc_table(
+        "cricket-sweater-weight",
+        ("sweater_weight_g", "body_weight_kg"),
+        [
+            (("600", "80"), {"g_per_kg": "7.50", "verdict": "sweater_light"}),
+            (("900", "80"), {"g_per_kg": "11.25", "verdict": "sweater_heavy"}),
+        ],
+    )
+    + calc_table(
+        "cricket-trouser-length",
+        ("trouser_length_cm", "leg_cm"),
+        [
+            (("105", "100"), {"coverage_pct": "105.00", "verdict": "trouser_full"}),
+            (("95", "100"), {"coverage_pct": "95.00", "verdict": "trouser_short"}),
+        ],
+    )
+)
+
+
+@calc_cases(CRICKET_CASES, group="quality")
+def test_cricket_exact_outcomes() -> None:
+    """Cricket case table above carries the exact assertions."""
