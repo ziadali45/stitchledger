@@ -941,3 +941,76 @@ GOLF_CASES = (
 @calc_cases(GOLF_CASES, group="production")
 def test_golf_exact_outcomes() -> None:
     """Golf case table above carries the exact assertions."""
+
+
+BASEBALL_CASES = (
+    calc_table(
+        "baseball-jersey-length",
+        ("jersey_length_cm", "torso_cm"),
+        [
+            (("76", "62"), {"jersey_share_pct": "122.58", "verdict": "jersey_tucked"}),
+            (("58", "62"), {"jersey_share_pct": "93.55", "verdict": "jersey_short"}),
+        ],
+    )
+    + calc_table(
+        "baseball-pants-length",
+        ("pants_length_cm", "leg_cm"),
+        [
+            (("104", "100"), {"coverage_pct": "104.00", "verdict": "pants_full"}),
+            (("88", "100"), {"coverage_pct": "88.00", "verdict": "pants_knicker"}),
+        ],
+    )
+    + calc_table(
+        "baseball-cap-brim",
+        ("cap_brim_cm", "face_width_cm"),
+        [
+            (("9", "16"), {"brim_ratio": "0.562", "verdict": "brim_shades"}),
+            (("6", "16"), {"brim_ratio": "0.375", "verdict": "brim_narrow"}),
+        ],
+    )
+    + calc_table(
+        "baseball-batting-glove",
+        ("batting_glove_thickness_mm", "required_mm"),
+        [
+            (("0.8", "0.6"), {"margin_mm": "0.20", "verdict": "grip_held"}),
+            (("0.4", "0.6"), {"margin_mm": "-0.20", "verdict": "grip_thin"}),
+        ],
+    )
+    + calc_table(
+        "baseball-cleat-density",
+        ("cleat_count", "sole_area_cm2"),
+        [
+            (("12", "150"), {"cleats_per_100cm2": "8.00", "verdict": "traction_held"}),
+            (("9", "150"), {"cleats_per_100cm2": "6.00", "verdict": "traction_sparse"}),
+        ],
+    )
+    + calc_table(
+        "baseball-sliding-short",
+        ("sliding_short_padding_mm", "required_mm"),
+        [
+            (("6", "5"), {"margin_mm": "1.00", "verdict": "slide_protected"}),
+            (("4", "5"), {"margin_mm": "-1.00", "verdict": "slide_exposed"}),
+        ],
+    )
+    + calc_table(
+        "baseball-undershirt-weight",
+        ("undershirt_weight_g", "body_weight_kg"),
+        [
+            (("180", "85"), {"g_per_kg": "2.12", "verdict": "shirt_light"}),
+            (("320", "85"), {"g_per_kg": "3.76", "verdict": "shirt_heavy"}),
+        ],
+    )
+    + calc_table(
+        "baseball-belt-length",
+        ("belt_length_cm", "waist_cm"),
+        [
+            (("105", "90"), {"ease_cm": "15.0", "verdict": "belt_fits"}),
+            (("95", "90"), {"ease_cm": "5.0", "verdict": "belt_short"}),
+        ],
+    )
+)
+
+
+@calc_cases(BASEBALL_CASES, group="production")
+def test_baseball_exact_outcomes() -> None:
+    """Baseball case table above carries the exact assertions."""
