@@ -1229,4 +1229,83 @@ def baseball_belt_length(values: Values) -> CalcResult:
     }
 
 
+@C("jersey_length_cm torso_cm")
+def volleyball_jersey_length(values: Values) -> CalcResult:
+    """Volleyball jersey length share of torso."""
+    jersey = values.positive("jersey_length_cm")
+    torso = values.positive("torso_cm")
+    return "jersey_long" if jersey >= torso else "jersey_short", {
+        "jersey_share_pct": pct(jersey, torso)
+    }
+
+
+@C("shorts_length_cm thigh_cm")
+def volleyball_shorts_length(values: Values) -> CalcResult:
+    """Volleyball shorts length proportion of thigh."""
+    shorts = values.positive("shorts_length_cm")
+    thigh = values.positive("thigh_cm")
+    return "shorts_classic" if shorts >= thigh * Decimal("0.7") else "shorts_short", {
+        "shorts_share_pct": pct(shorts, thigh)
+    }
+
+
+@C("knee_pad_coverage_bp:bp required_bp:bp")
+def volleyball_knee_pad(values: Values) -> CalcResult:
+    """Knee pad coverage share against dive requirement."""
+    coverage = values.integer("knee_pad_coverage_bp")
+    required = values.integer("required_bp")
+    return "knee_covered" if coverage >= required else "knee_exposed", {
+        "margin_bp": coverage - required
+    }
+
+
+@C("shoe_grip required_grip")
+def volleyball_shoe_grip(values: Values) -> CalcResult:
+    """Court shoe grip coefficient against requirement."""
+    grip = values.decimal("shoe_grip")
+    required = values.positive("required_grip")
+    return "grip_held" if grip >= required else "grip_slips", {
+        "margin": v.quantize(grip - required, "0.001")
+    }
+
+
+@C("arm_sleeve_compression_bp:bp required_bp:bp")
+def volleyball_arm_sleeve(values: Values) -> CalcResult:
+    """Arm sleeve compression against requirement."""
+    compression = values.integer("arm_sleeve_compression_bp")
+    required = values.integer("required_bp")
+    return "compression_held" if compression >= required else "compression_light", {
+        "margin_bp": compression - required
+    }
+
+
+@C("sock_height_cm ankle_cm")
+def volleyball_sock_height(values: Values) -> CalcResult:
+    """Volleyball sock height above the ankle."""
+    sock = values.positive("sock_height_cm")
+    ankle = values.positive("ankle_cm")
+    return "ankle_covered" if sock > ankle else "ankle_exposed", {
+        "margin_cm": v.quantize(sock - ankle, "0.1")
+    }
+
+
+@C("kit_weight_g body_weight_kg")
+def volleyball_kit_weight(values: Values) -> CalcResult:
+    """Volleyball kit weight in grams per kilogram of body weight."""
+    kit = values.positive("kit_weight_g")
+    body = values.positive("body_weight_kg")
+    per_kg = kit / body
+    return "kit_light" if per_kg <= 8 else "kit_heavy", {"g_per_kg": v.quantize(per_kg, "0.01")}
+
+
+@C("warmup_jacket_length_cm torso_cm")
+def volleyball_warmup_jacket(values: Values) -> CalcResult:
+    """Warm-up jacket length share of torso."""
+    jacket = values.positive("warmup_jacket_length_cm")
+    torso = values.positive("torso_cm")
+    return "jacket_long" if jacket >= torso else "jacket_short", {
+        "jacket_share_pct": pct(jacket, torso)
+    }
+
+
 PEOPLE_MODEL_CALCS: tuple[Calc, ...] = C.calcs
