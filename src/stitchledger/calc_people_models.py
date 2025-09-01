@@ -1151,4 +1151,82 @@ def golf_shorts_length(values: Values) -> CalcResult:
     }
 
 
+@C("jersey_length_cm torso_cm")
+def baseball_jersey_length(values: Values) -> CalcResult:
+    """Baseball jersey length share of torso."""
+    jersey = values.positive("jersey_length_cm")
+    torso = values.positive("torso_cm")
+    return "jersey_tucked" if jersey >= torso else "jersey_short", {
+        "jersey_share_pct": pct(jersey, torso)
+    }
+
+
+@C("pants_length_cm leg_cm")
+def baseball_pants_length(values: Values) -> CalcResult:
+    """Baseball pants length coverage of the leg."""
+    pants = values.positive("pants_length_cm")
+    leg = values.positive("leg_cm")
+    return "pants_full" if pants >= leg else "pants_knicker", {"coverage_pct": pct(pants, leg)}
+
+
+@C("cap_brim_cm face_width_cm")
+def baseball_cap_brim(values: Values) -> CalcResult:
+    """Baseball cap brim shade proportion."""
+    brim = values.positive("cap_brim_cm")
+    face = values.positive("face_width_cm")
+    return "brim_shades" if brim >= face / 2 else "brim_narrow", {
+        "brim_ratio": v.quantize(brim / face, "0.001")
+    }
+
+
+@C("batting_glove_thickness_mm required_mm")
+def baseball_batting_glove(values: Values) -> CalcResult:
+    """Batting glove thickness against grip requirement."""
+    thickness = values.positive("batting_glove_thickness_mm")
+    required = values.positive("required_mm")
+    return "grip_held" if thickness >= required else "grip_thin", {
+        "margin_mm": v.quantize(thickness - required, "0.01")
+    }
+
+
+@C("cleat_count:i sole_area_cm2")
+def baseball_cleat_density(values: Values) -> CalcResult:
+    """Baseball cleat density over the sole."""
+    cleats = values.positive_int("cleat_count")
+    sole = values.positive("sole_area_cm2")
+    density = cleats * 100 / sole
+    return "traction_held" if density >= 7 else "traction_sparse", {
+        "cleats_per_100cm2": v.quantize(density, "0.01")
+    }
+
+
+@C("sliding_short_padding_mm required_mm")
+def baseball_sliding_short(values: Values) -> CalcResult:
+    """Sliding short padding against abrasion requirement."""
+    padding = values.positive("sliding_short_padding_mm")
+    required = values.positive("required_mm")
+    return "slide_protected" if padding >= required else "slide_exposed", {
+        "margin_mm": v.quantize(padding - required, "0.01")
+    }
+
+
+@C("undershirt_weight_g body_weight_kg")
+def baseball_undershirt_weight(values: Values) -> CalcResult:
+    """Undershirt weight in grams per kilogram of body weight."""
+    shirt = values.positive("undershirt_weight_g")
+    body = values.positive("body_weight_kg")
+    per_kg = shirt / body
+    return "shirt_light" if per_kg <= 3 else "shirt_heavy", {"g_per_kg": v.quantize(per_kg, "0.01")}
+
+
+@C("belt_length_cm waist_cm")
+def baseball_belt_length(values: Values) -> CalcResult:
+    """Baseball belt length ease over the waist."""
+    belt = values.positive("belt_length_cm")
+    waist = values.positive("waist_cm")
+    return "belt_fits" if belt >= waist + 10 else "belt_short", {
+        "ease_cm": v.quantize(belt - waist, "0.1")
+    }
+
+
 PEOPLE_MODEL_CALCS: tuple[Calc, ...] = C.calcs
