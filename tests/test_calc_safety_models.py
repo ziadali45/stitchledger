@@ -454,3 +454,76 @@ CRICKET_CASES = (
 @calc_cases(CRICKET_CASES, group="quality")
 def test_cricket_exact_outcomes() -> None:
     """Cricket case table above carries the exact assertions."""
+
+
+HOCKEY_CASES = (
+    calc_table(
+        "hockey-shin-guard",
+        ("shin_guard_length_cm", "shin_cm"),
+        [
+            (("42", "40"), {"coverage_pct": "105.00", "verdict": "shin_covered"}),
+            (("38", "40"), {"coverage_pct": "95.00", "verdict": "shin_exposed"}),
+        ],
+    )
+    + calc_table(
+        "hockey-glove-padding",
+        ("glove_padding_mm", "required_mm"),
+        [
+            (("12", "10"), {"margin_mm": "2.00", "verdict": "padding_held"}),
+            (("8", "10"), {"margin_mm": "-2.00", "verdict": "padding_thin"}),
+        ],
+    )
+    + calc_table(
+        "hockey-mouthguard",
+        ("mouthguard_thickness_mm", "required_mm"),
+        [
+            (("4", "3"), {"margin_mm": "1.00", "verdict": "mouthguard_held"}),
+            (("2", "3"), {"margin_mm": "-1.00", "verdict": "mouthguard_thin"}),
+        ],
+    )
+    + calc_table(
+        "hockey-skirt-length",
+        ("skirt_length_cm", "thigh_cm"),
+        [
+            (("36", "40"), {"skirt_share_pct": "90.00", "verdict": "skirt_classic"}),
+            (("28", "40"), {"skirt_share_pct": "70.00", "verdict": "skirt_short"}),
+        ],
+    )
+    + calc_table(
+        "hockey-stud-density",
+        ("shoe_stud_count", "sole_area_cm2"),
+        [
+            (("14", "150"), {"studs_per_100cm2": "9.33", "verdict": "traction_held"}),
+            (("9", "150"), {"studs_per_100cm2": "6.00", "verdict": "traction_sparse"}),
+        ],
+    )
+    + calc_table(
+        "hockey-sock-height",
+        ("sock_height_cm", "shin_cm"),
+        [
+            (("42", "40"), {"coverage_pct": "105.00", "verdict": "shin_covered"}),
+            (("36", "40"), {"coverage_pct": "90.00", "verdict": "shin_exposed"}),
+        ],
+    )
+    + calc_table(
+        "hockey-face-mask",
+        ("face_mask_gap_mm", "ball_diameter_mm"),
+        [
+            (("30", "73"), {"gap_share_pct": "41.10", "verdict": "ball_excluded"}),
+            (("80", "73"), {"gap_share_pct": "109.59", "verdict": "ball_enters"}),
+        ],
+    )
+    + calc_table(
+        "hockey-kit-weight",
+        ("kit_weight_g", "body_weight_kg"),
+        [
+            (("800", "75"), {"g_per_kg": "10.67", "verdict": "kit_light"}),
+            (("1100", "75"), {"g_per_kg": "14.67", "verdict": "kit_heavy"}),
+        ],
+    )
+)
+
+
+@calc_cases(HOCKEY_CASES, group="quality")
+def test_hockey_exact_outcomes() -> None:
+    """Hockey case table above carries the exact assertions."""
