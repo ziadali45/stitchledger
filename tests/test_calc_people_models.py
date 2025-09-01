@@ -1014,3 +1014,76 @@ BASEBALL_CASES = (
 @calc_cases(BASEBALL_CASES, group="production")
 def test_baseball_exact_outcomes() -> None:
     """Baseball case table above carries the exact assertions."""
+
+
+VOLLEYBALL_CASES = (
+    calc_table(
+        "volleyball-jersey-length",
+        ("jersey_length_cm", "torso_cm"),
+        [
+            (("70", "60"), {"jersey_share_pct": "116.67", "verdict": "jersey_long"}),
+            (("55", "60"), {"jersey_share_pct": "91.67", "verdict": "jersey_short"}),
+        ],
+    )
+    + calc_table(
+        "volleyball-shorts-length",
+        ("shorts_length_cm", "thigh_cm"),
+        [
+            (("32", "40"), {"shorts_share_pct": "80.00", "verdict": "shorts_classic"}),
+            (("24", "40"), {"shorts_share_pct": "60.00", "verdict": "shorts_short"}),
+        ],
+    )
+    + calc_table(
+        "volleyball-knee-pad",
+        ("knee_pad_coverage_bp", "required_bp"),
+        [
+            (("9000", "8500"), {"margin_bp": 500, "verdict": "knee_covered"}),
+            (("8000", "8500"), {"margin_bp": -500, "verdict": "knee_exposed"}),
+        ],
+    )
+    + calc_table(
+        "volleyball-shoe-grip",
+        ("shoe_grip", "required_grip"),
+        [
+            (("0.7", "0.6"), {"margin": "0.100", "verdict": "grip_held"}),
+            (("0.5", "0.6"), {"margin": "-0.100", "verdict": "grip_slips"}),
+        ],
+    )
+    + calc_table(
+        "volleyball-arm-sleeve",
+        ("arm_sleeve_compression_bp", "required_bp"),
+        [
+            (("1800", "1500"), {"margin_bp": 300, "verdict": "compression_held"}),
+            (("1200", "1500"), {"margin_bp": -300, "verdict": "compression_light"}),
+        ],
+    )
+    + calc_table(
+        "volleyball-sock-height",
+        ("sock_height_cm", "ankle_cm"),
+        [
+            (("16", "12"), {"margin_cm": "4.0", "verdict": "ankle_covered"}),
+            (("10", "12"), {"margin_cm": "-2.0", "verdict": "ankle_exposed"}),
+        ],
+    )
+    + calc_table(
+        "volleyball-kit-weight",
+        ("kit_weight_g", "body_weight_kg"),
+        [
+            (("450", "75"), {"g_per_kg": "6.00", "verdict": "kit_light"}),
+            (("750", "75"), {"g_per_kg": "10.00", "verdict": "kit_heavy"}),
+        ],
+    )
+    + calc_table(
+        "volleyball-warmup-jacket",
+        ("warmup_jacket_length_cm", "torso_cm"),
+        [
+            (("72", "60"), {"jacket_share_pct": "120.00", "verdict": "jacket_long"}),
+            (("54", "60"), {"jacket_share_pct": "90.00", "verdict": "jacket_short"}),
+        ],
+    )
+)
+
+
+@calc_cases(VOLLEYBALL_CASES, group="production")
+def test_volleyball_exact_outcomes() -> None:
+    """Volleyball case table above carries the exact assertions."""
