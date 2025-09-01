@@ -628,4 +628,78 @@ def cricket_trouser_length(values: Values) -> CalcResult:
     }
 
 
+@C("shin_guard_length_cm shin_cm")
+def hockey_shin_guard(values: Values) -> CalcResult:
+    """Shin guard length coverage of the shin."""
+    guard = values.positive("shin_guard_length_cm")
+    shin = values.positive("shin_cm")
+    return "shin_covered" if guard >= shin else "shin_exposed", {"coverage_pct": pct(guard, shin)}
+
+
+@C("glove_padding_mm required_mm")
+def hockey_glove_padding(values: Values) -> CalcResult:
+    """Hockey glove padding against stick impact requirement."""
+    padding = values.positive("glove_padding_mm")
+    required = values.positive("required_mm")
+    return "padding_held" if padding >= required else "padding_thin", {
+        "margin_mm": v.quantize(padding - required, "0.01")
+    }
+
+
+@C("mouthguard_thickness_mm required_mm")
+def hockey_mouthguard(values: Values) -> CalcResult:
+    """Hockey mouthguard thickness against requirement."""
+    thickness = values.positive("mouthguard_thickness_mm")
+    required = values.positive("required_mm")
+    return "mouthguard_held" if thickness >= required else "mouthguard_thin", {
+        "margin_mm": v.quantize(thickness - required, "0.01")
+    }
+
+
+@C("skirt_length_cm thigh_cm")
+def hockey_skirt_length(values: Values) -> CalcResult:
+    """Hockey skirt length proportion of thigh."""
+    skirt = values.positive("skirt_length_cm")
+    thigh = values.positive("thigh_cm")
+    return "skirt_classic" if skirt >= thigh * Decimal("0.8") else "skirt_short", {
+        "skirt_share_pct": pct(skirt, thigh)
+    }
+
+
+@C("shoe_stud_count:i sole_area_cm2")
+def hockey_stud_density(values: Values) -> CalcResult:
+    """Hockey shoe stud density over the sole."""
+    studs = values.positive_int("shoe_stud_count")
+    sole = values.positive("sole_area_cm2")
+    density = studs * 100 / sole
+    return "traction_held" if density >= 8 else "traction_sparse", {
+        "studs_per_100cm2": v.quantize(density, "0.01")
+    }
+
+
+@C("sock_height_cm shin_cm")
+def hockey_sock_height(values: Values) -> CalcResult:
+    """Hockey sock height coverage of the shin."""
+    sock = values.positive("sock_height_cm")
+    shin = values.positive("shin_cm")
+    return "shin_covered" if sock >= shin else "shin_exposed", {"coverage_pct": pct(sock, shin)}
+
+
+@C("face_mask_gap_mm ball_diameter_mm")
+def hockey_face_mask(values: Values) -> CalcResult:
+    """Face mask gap against ball diameter exclusion."""
+    gap = values.positive("face_mask_gap_mm")
+    ball = values.positive("ball_diameter_mm")
+    return "ball_excluded" if gap < ball else "ball_enters", {"gap_share_pct": pct(gap, ball)}
+
+
+@C("kit_weight_g body_weight_kg")
+def hockey_kit_weight(values: Values) -> CalcResult:
+    """Hockey kit weight in grams per kilogram of body weight."""
+    kit = values.positive("kit_weight_g")
+    body = values.positive("body_weight_kg")
+    per_kg = kit / body
+    return "kit_light" if per_kg <= 12 else "kit_heavy", {"g_per_kg": v.quantize(per_kg, "0.01")}
+
+
 SAFETY_MODEL_CALCS: tuple[Calc, ...] = C.calcs
