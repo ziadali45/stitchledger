@@ -586,3 +586,76 @@ RUNNING_CASES = (
 @calc_cases(RUNNING_CASES, group="quality")
 def test_running_exact_outcomes() -> None:
     """Running case table above carries the exact assertions."""
+
+
+BADMINTON_CASES = (
+    calc_table(
+        "badminton-shoe-grip",
+        ("shoe_grip", "required_grip"),
+        [
+            (("0.7", "0.6"), {"margin": "0.100", "verdict": "grip_held"}),
+            (("0.5", "0.6"), {"margin": "-0.100", "verdict": "grip_slips"}),
+        ],
+    )
+    + calc_table(
+        "badminton-shirt-weight",
+        ("shirt_weight_g", "body_weight_kg"),
+        [
+            (("110", "70"), {"g_per_kg": "1.57", "verdict": "shirt_light"}),
+            (("180", "70"), {"g_per_kg": "2.57", "verdict": "shirt_heavy"}),
+        ],
+    )
+    + calc_table(
+        "badminton-shorts-length",
+        ("shorts_length_cm", "thigh_cm"),
+        [
+            (("36", "40"), {"shorts_share_pct": "90.00", "verdict": "shorts_classic"}),
+            (("28", "40"), {"shorts_share_pct": "70.00", "verdict": "shorts_short"}),
+        ],
+    )
+    + calc_table(
+        "badminton-wristband",
+        ("wristband_absorbency_ml", "sweat_ml"),
+        [
+            (("30", "25"), {"margin_ml": "5.0", "verdict": "wristband_holds"}),
+            (("20", "25"), {"margin_ml": "-5.0", "verdict": "wristband_saturated"}),
+        ],
+    )
+    + calc_table(
+        "badminton-sock-cushion",
+        ("sock_cushion_mm", "court_hours"),
+        [
+            (("4", "3"), {"mm_per_hour": "1.33", "verdict": "cushion_held"}),
+            (("2", "3"), {"mm_per_hour": "0.67", "verdict": "cushion_thin"}),
+        ],
+    )
+    + calc_table(
+        "badminton-skirt-length",
+        ("skirt_length_cm", "thigh_cm"),
+        [
+            (("34", "40"), {"skirt_share_pct": "85.00", "verdict": "skirt_classic"}),
+            (("28", "40"), {"skirt_share_pct": "70.00", "verdict": "skirt_short"}),
+        ],
+    )
+    + calc_table(
+        "badminton-headband",
+        ("headband_absorbency_ml", "sweat_ml"),
+        [
+            (("40", "35"), {"margin_ml": "5.0", "verdict": "headband_holds"}),
+            (("28", "35"), {"margin_ml": "-7.0", "verdict": "headband_saturated"}),
+        ],
+    )
+    + calc_table(
+        "badminton-kit-weight",
+        ("kit_weight_g", "body_weight_kg"),
+        [
+            (("350", "70"), {"g_per_kg": "5.00", "verdict": "kit_light"}),
+            (("560", "70"), {"g_per_kg": "8.00", "verdict": "kit_heavy"}),
+        ],
+    )
+)
+
+
+@calc_cases(BADMINTON_CASES, group="quality")
+def test_badminton_exact_outcomes() -> None:
+    """Badminton case table above carries the exact assertions."""
