@@ -1308,4 +1308,82 @@ def volleyball_warmup_jacket(values: Values) -> CalcResult:
     }
 
 
+@C("shoe_grip required_grip")
+def squash_shoe_grip(values: Values) -> CalcResult:
+    """Court shoe grip coefficient against requirement."""
+    grip = values.decimal("shoe_grip")
+    required = values.positive("required_grip")
+    return "grip_held" if grip >= required else "grip_slips", {
+        "margin": v.quantize(grip - required, "0.001")
+    }
+
+
+@C("eye_guard_coverage_bp:bp required_bp:bp")
+def squash_eye_guard(values: Values) -> CalcResult:
+    """Eye guard coverage share against requirement."""
+    coverage = values.integer("eye_guard_coverage_bp")
+    required = values.integer("required_bp")
+    return "eyes_covered" if coverage >= required else "eyes_exposed", {
+        "margin_bp": coverage - required
+    }
+
+
+@C("shirt_weight_g body_weight_kg")
+def squash_shirt_weight(values: Values) -> CalcResult:
+    """Squash shirt weight in grams per kilogram of body weight."""
+    shirt = values.positive("shirt_weight_g")
+    body = values.positive("body_weight_kg")
+    per_kg = shirt / body
+    return "shirt_light" if per_kg <= 2 else "shirt_heavy", {"g_per_kg": v.quantize(per_kg, "0.01")}
+
+
+@C("shorts_length_cm thigh_cm")
+def squash_shorts_length(values: Values) -> CalcResult:
+    """Squash shorts length proportion of thigh."""
+    shorts = values.positive("shorts_length_cm")
+    thigh = values.positive("thigh_cm")
+    return "shorts_classic" if shorts >= thigh * Decimal("0.8") else "shorts_short", {
+        "shorts_share_pct": pct(shorts, thigh)
+    }
+
+
+@C("wristband_absorbency_ml sweat_ml")
+def squash_wristband(values: Values) -> CalcResult:
+    """Wristband absorbency against match sweat volume."""
+    absorbency = values.positive("wristband_absorbency_ml")
+    sweat = values.positive("sweat_ml")
+    return "wristband_holds" if absorbency >= sweat else "wristband_saturated", {
+        "margin_ml": v.quantize(absorbency - sweat, "0.1")
+    }
+
+
+@C("sock_cushion_mm court_hours")
+def squash_sock_cushion(values: Values) -> CalcResult:
+    """Sock cushioning thickness against court hours."""
+    cushion = values.positive("sock_cushion_mm")
+    hours = values.positive("court_hours")
+    return "cushion_held" if cushion >= 3 or hours <= 2 else "cushion_thin", {
+        "mm_per_hour": v.quantize(cushion / hours, "0.01")
+    }
+
+
+@C("headband_absorbency_ml sweat_ml")
+def squash_headband(values: Values) -> CalcResult:
+    """Headband absorbency against match sweat volume."""
+    absorbency = values.positive("headband_absorbency_ml")
+    sweat = values.positive("sweat_ml")
+    return "headband_holds" if absorbency >= sweat else "headband_saturated", {
+        "margin_ml": v.quantize(absorbency - sweat, "0.1")
+    }
+
+
+@C("kit_weight_g body_weight_kg")
+def squash_kit_weight(values: Values) -> CalcResult:
+    """Squash kit weight in grams per kilogram of body weight."""
+    kit = values.positive("kit_weight_g")
+    body = values.positive("body_weight_kg")
+    per_kg = kit / body
+    return "kit_light" if per_kg <= 6 else "kit_heavy", {"g_per_kg": v.quantize(per_kg, "0.01")}
+
+
 PEOPLE_MODEL_CALCS: tuple[Calc, ...] = C.calcs
