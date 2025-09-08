@@ -1087,3 +1087,76 @@ VOLLEYBALL_CASES = (
 @calc_cases(VOLLEYBALL_CASES, group="production")
 def test_volleyball_exact_outcomes() -> None:
     """Volleyball case table above carries the exact assertions."""
+
+
+SQUASH_CASES = (
+    calc_table(
+        "squash-shoe-grip",
+        ("shoe_grip", "required_grip"),
+        [
+            (("0.7", "0.6"), {"margin": "0.100", "verdict": "grip_held"}),
+            (("0.5", "0.6"), {"margin": "-0.100", "verdict": "grip_slips"}),
+        ],
+    )
+    + calc_table(
+        "squash-eye-guard",
+        ("eye_guard_coverage_bp", "required_bp"),
+        [
+            (("9500", "9000"), {"margin_bp": 500, "verdict": "eyes_covered"}),
+            (("8500", "9000"), {"margin_bp": -500, "verdict": "eyes_exposed"}),
+        ],
+    )
+    + calc_table(
+        "squash-shirt-weight",
+        ("shirt_weight_g", "body_weight_kg"),
+        [
+            (("110", "75"), {"g_per_kg": "1.47", "verdict": "shirt_light"}),
+            (("190", "75"), {"g_per_kg": "2.53", "verdict": "shirt_heavy"}),
+        ],
+    )
+    + calc_table(
+        "squash-shorts-length",
+        ("shorts_length_cm", "thigh_cm"),
+        [
+            (("36", "42"), {"shorts_share_pct": "85.71", "verdict": "shorts_classic"}),
+            (("30", "42"), {"shorts_share_pct": "71.43", "verdict": "shorts_short"}),
+        ],
+    )
+    + calc_table(
+        "squash-wristband",
+        ("wristband_absorbency_ml", "sweat_ml"),
+        [
+            (("30", "25"), {"margin_ml": "5.0", "verdict": "wristband_holds"}),
+            (("20", "25"), {"margin_ml": "-5.0", "verdict": "wristband_saturated"}),
+        ],
+    )
+    + calc_table(
+        "squash-sock-cushion",
+        ("sock_cushion_mm", "court_hours"),
+        [
+            (("4", "2"), {"mm_per_hour": "2.00", "verdict": "cushion_held"}),
+            (("2", "3"), {"mm_per_hour": "0.67", "verdict": "cushion_thin"}),
+        ],
+    )
+    + calc_table(
+        "squash-headband",
+        ("headband_absorbency_ml", "sweat_ml"),
+        [
+            (("40", "35"), {"margin_ml": "5.0", "verdict": "headband_holds"}),
+            (("28", "35"), {"margin_ml": "-7.0", "verdict": "headband_saturated"}),
+        ],
+    )
+    + calc_table(
+        "squash-kit-weight",
+        ("kit_weight_g", "body_weight_kg"),
+        [
+            (("380", "75"), {"g_per_kg": "5.07", "verdict": "kit_light"}),
+            (("600", "75"), {"g_per_kg": "8.00", "verdict": "kit_heavy"}),
+        ],
+    )
+)
+
+
+@calc_cases(SQUASH_CASES, group="production")
+def test_squash_exact_outcomes() -> None:
+    """Squash case table above carries the exact assertions."""
