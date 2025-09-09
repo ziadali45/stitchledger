@@ -7,6 +7,7 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.calc_automation_models import AUTOMATION_MODEL_CALCS
 from stitchledger.calc_cloth_finishing_models import CLOTH_FINISHING_MODEL_CALCS
+from stitchledger.calc_court_kit_models import COURT_KIT_CALCS
 from stitchledger.calc_cutting import CUTTING_CALCS
 from stitchledger.calc_dye_process_models import DYE_PROCESS_CALCS
 from stitchledger.calc_dye_recipe_models import DYE_RECIPE_CALCS
@@ -24,6 +25,7 @@ from stitchledger.calc_printing_models import PRINTING_MODEL_CALCS
 from stitchledger.calc_reliability import RELIABILITY_CALCS
 from stitchledger.calc_sewing_models import SEWING_MODEL_CALCS
 from stitchledger.calc_sewing_ops_models import SEWING_OPS_MODEL_CALCS
+from stitchledger.calc_sport_kit_models import SPORT_KIT_CALCS
 from stitchledger.calc_sustainability_models import SUSTAINABILITY_MODEL_CALCS
 from stitchledger.calc_yarn_models import YARN_MODEL_CALCS
 from stitchledger.engine import Calc, CalcResult, Values, ceil, floor, grouped, pct
@@ -293,6 +295,8 @@ PRODUCTION_CALCS: tuple[Calc, ...] = (
     + MATERIAL_MODEL_CALCS
     + PEOPLE_CALCS
     + PEOPLE_MODEL_CALCS
+    + SPORT_KIT_CALCS
+    + COURT_KIT_CALCS
     + RELIABILITY_CALCS
     + OPERATIONS_MODEL_CALCS
     + SUSTAINABILITY_MODEL_CALCS
