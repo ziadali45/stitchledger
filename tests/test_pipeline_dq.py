@@ -378,7 +378,8 @@ def test_dq_amendment_change_fails(factory: Cli) -> None:
     factory.order_amendment("AMD-DQ", kind="quantity", new_quantity=1100)
     legacy_row(
         factory,
-        "UPDATE order_amendments SET status = 'applied', new_quantity = NULL, new_price_cents = NULL, new_ship_date = NULL WHERE code = 'AMD-DQ'",
+        "UPDATE order_amendments SET status = 'applied', new_quantity = NULL, "
+        "new_price_cents = NULL, new_ship_date = NULL WHERE code = 'AMD-DQ'",
     )
     run = factory.negative("pipeline run", kind="dq_amendment_change", as_of="2026-03-20")
     assert run["summary"]["amendments_applied_without_change"] == 1

@@ -111,7 +111,11 @@ def calc_table(
     return [
         (
             name,
-            {key: str(value) for key, value in zip(params, values) if value is not None},
+            {
+                key: str(value)
+                for key, value in zip(params, values, strict=True)
+                if value is not None
+            },
             expected,
         )
         for values, expected in rows
