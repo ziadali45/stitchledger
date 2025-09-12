@@ -122,6 +122,18 @@ def calc_table(
     ]
 
 
+def calc_tables(
+    *specs: tuple[str, tuple[str, ...], list[tuple[tuple[object, ...], dict[str, object]]]],
+) -> list[tuple[str, dict[str, str], dict[str, object]]]:
+    """Flatten per-calculator case specs into one family table.
+
+    Each spec states a calculator name, its parameter names once and
+    its exact rows; the family file declares specs instead of
+    concatenating one calc_table call per calculator.
+    """
+    return [case for name, params, rows in specs for case in calc_table(name, params, rows)]
+
+
 def calc_cases(
     cases: list[tuple[str, dict[str, str], dict[str, object]]], group: str | None = None
 ) -> Callable[[Callable[[], None]], Callable[..., None]]:
