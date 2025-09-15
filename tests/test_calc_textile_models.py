@@ -8,10 +8,10 @@ Peirce cover K = K1 + K2 - K1*K2/28, picks per metre = ppi x
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals, calc_table
+from tests.conftest import calc_cases, calc_refusals, calc_tables
 
-TEXTILE_CASES = (
-    calc_table(
+TEXTILE_CASES = calc_tables(
+    (
         "yarn-count-convert",
         ("ne",),
         [
@@ -28,8 +28,8 @@ TEXTILE_CASES = (
             (("60",), {"tex": "9.84", "denier": "88.58", "nm": "101.60", "verdict": "fine"}),
             (("10",), {"tex": "59.05", "verdict": "coarse"}),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "fabric-gsm-construction",
         ("epi", "ppi", "warp_ne", "weft_ne", "crimp_bp"),
         [
@@ -45,8 +45,8 @@ TEXTILE_CASES = (
             ),
             (("60", "50", "40", "40", "0"), {"gsm": "63.94", "verdict": "light"}),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "cover-factor",
         ("epi", "ppi", "warp_ne", "weft_ne"),
         [
@@ -62,8 +62,8 @@ TEXTILE_CASES = (
             ),
             (("50", "40", "30", "30"), {"cover_factor": "14.05", "verdict": "open"}),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "twist-multiplier",
         ("tpi", "ne"),
         [
@@ -78,8 +78,8 @@ TEXTILE_CASES = (
             ),
             (("12", "30"), {"twist_multiplier": "2.191", "verdict": "soft"}),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "yarn-diameter",
         ("ne", "packing_bp"),
         [
@@ -94,8 +94,8 @@ TEXTILE_CASES = (
             ),
             (("30", "4000"), {"diameter_mm": "0.203"}),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "warp-length-required",
         ("fabric_length_m", "crimp_bp"),
         [
@@ -109,8 +109,8 @@ TEXTILE_CASES = (
                 },
             )
         ],
-    )
-    + calc_table(
+    ),
+    (
         "weft-consumption",
         ("ppi", "width_cm", "length_m", "weft_ne"),
         [
@@ -124,8 +124,8 @@ TEXTILE_CASES = (
                 },
             )
         ],
-    )
-    + calc_table(
+    ),
+    (
         "fabric-roll-weight",
         ("length_m", "width_cm", "gsm"),
         [
@@ -140,8 +140,8 @@ TEXTILE_CASES = (
                 },
             )
         ],
-    )
-    + calc_table(
+    ),
+    (
         "seam-allowance-consumption",
         ("net_width_cm", "allowance_cm", "pieces", "length_m"),
         [
@@ -155,8 +155,8 @@ TEXTILE_CASES = (
                 },
             )
         ],
-    )
-    + calc_table(
+    ),
+    (
         "stripe-repeat-waste",
         ("repeat_cm", "garment_length_cm", "garments"),
         [
@@ -180,8 +180,8 @@ TEXTILE_CASES = (
                 {"repeats_per_garment": 5, "waste_pct": "12.50", "verdict": "costly"},
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "fabric-thickness",
         ("gsm",),
         [
@@ -190,8 +190,8 @@ TEXTILE_CASES = (
                 {"solid_thickness_mm": "0.120", "thickness_mm": "0.400", "bulk_cm3_per_g": "2.222"},
             )
         ],
-    )
-    + calc_table(
+    ),
+    (
         "yarn-breaking-force",
         ("ne", "tenacity_cn_per_tex"),
         [
@@ -206,8 +206,8 @@ TEXTILE_CASES = (
             ),
             (("20", "10"), {"breaking_force_cn": "295.3", "verdict": "weak"}),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "loom-production",
         ("rpm", "ppi", "efficiency_bp"),
         [
@@ -222,8 +222,8 @@ TEXTILE_CASES = (
                 },
             )
         ],
-    )
-    + calc_table(
+    ),
+    (
         "knitting-production",
         ("feeders", "rpm", "courses_per_cm", "efficiency_bp"),
         [
@@ -237,7 +237,7 @@ TEXTILE_CASES = (
                 },
             )
         ],
-    )
+    ),
 )
 
 

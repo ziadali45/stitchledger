@@ -8,10 +8,10 @@ maintenance factors, and usable tank volume before autonomy.
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals, calc_table
+from tests.conftest import calc_cases, calc_refusals, calc_tables
 
-MAINTENANCE_CASES = (
-    calc_table(
+MAINTENANCE_CASES = calc_tables(
+    (
         "preventive-maintenance-compliance",
         ("scheduled", "completed", "overdue"),
         [
@@ -24,8 +24,8 @@ MAINTENANCE_CASES = (
                 {"completion_rate_pct": "91.67", "overdue_jobs": 4, "verdict": "overdue_present"},
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "breakdown-response-time",
         ("breakdowns", "total_response_minutes", "total_repair_minutes"),
         [
@@ -41,8 +41,8 @@ MAINTENANCE_CASES = (
             ),
             (("20", "900", "1800"), {"mean_response_minutes": "45.00", "verdict": "response_slow"}),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "machine-availability",
         ("planned_minutes", "unplanned_stop_minutes", "planned_stop_minutes"),
         [
@@ -57,8 +57,8 @@ MAINTENANCE_CASES = (
                 },
             )
         ],
-    )
-    + calc_table(
+    ),
+    (
         "compressed-air-leak-cost",
         ("leak_litres_per_second", "hours_per_day", "days_per_year", "cost_cents_per_m3"),
         [
@@ -73,8 +73,8 @@ MAINTENANCE_CASES = (
                 },
             )
         ],
-    )
-    + calc_table(
+    ),
+    (
         "sewing-machine-energy",
         ("machines", "motor_kw", "hours_per_day", "days", "tariff_cents_per_kwh"),
         [
@@ -90,8 +90,8 @@ MAINTENANCE_CASES = (
                 },
             )
         ],
-    )
-    + calc_table(
+    ),
+    (
         "boiler-blowdown-loss",
         ("steam_kg_per_hour", "blowdown_bp", "operating_hours", "energy_cost_cents_per_kwh"),
         [
@@ -106,8 +106,8 @@ MAINTENANCE_CASES = (
                 },
             )
         ],
-    )
-    + calc_table(
+    ),
+    (
         "condensate-return-saving",
         ("steam_kg_per_hour", "return_bp", "operating_hours", "energy_cost_cents_per_kwh"),
         [
@@ -122,8 +122,8 @@ MAINTENANCE_CASES = (
                 },
             )
         ],
-    )
-    + calc_table(
+    ),
+    (
         "lighting-lux-adequacy",
         ("fixtures", "lumens_per_fixture", "area_m2"),
         [
@@ -141,8 +141,8 @@ MAINTENANCE_CASES = (
                 {"maintained_lux": "448.0", "extra_fixtures": 135, "verdict": "lux_shortfall"},
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "ventilation-air-changes",
         ("room_volume_m3", "fan_airflow_m3_per_hour", "fans"),
         [
@@ -164,8 +164,8 @@ MAINTENANCE_CASES = (
                 },
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "dust-extraction-airflow",
         ("hoods", "face_velocity_m_s", "hood_area_m2"),
         [
@@ -180,8 +180,8 @@ MAINTENANCE_CASES = (
                 },
             )
         ],
-    )
-    + calc_table(
+    ),
+    (
         "needle-change-cost",
         (
             "machines",
@@ -203,8 +203,8 @@ MAINTENANCE_CASES = (
                 },
             )
         ],
-    )
-    + calc_table(
+    ),
+    (
         "generator-load-factor",
         ("rated_kw", "avg_load_kw", "peak_load_kw", "hours", "fuel_litres_per_kwh"),
         [
@@ -227,8 +227,8 @@ MAINTENANCE_CASES = (
                 {"peak_share_pct": "110.00", "headroom_kw": "-50.0", "verdict": "overloaded"},
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "diesel-storage-autonomy",
         ("tank_litres", "consumption_litres_per_hour"),
         [
@@ -247,8 +247,8 @@ MAINTENANCE_CASES = (
                 {"autonomy_hours": "112.5", "autonomy_days": "4.69", "verdict": "autonomy_met"},
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "lubrication-compliance",
         ("points", "serviced_on_time", "overdue", "lubricant_ml_per_point", "cost_cents_per_litre"),
         [
@@ -266,7 +266,7 @@ MAINTENANCE_CASES = (
                 {"coverage_pct": "87.50", "overdue_points": 20, "verdict": "lubrication_overdue"},
             ),
         ],
-    )
+    ),
 )
 
 
