@@ -9,10 +9,10 @@ is the greater of earned royalty and guarantee.
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals, calc_table
+from tests.conftest import calc_cases, calc_refusals, calc_tables
 
-MERCHANDISING_CASES = (
-    calc_table(
+MERCHANDISING_CASES = calc_tables(
+    (
         "open-to-buy",
         (
             "beginning_inventory_cents",
@@ -36,8 +36,8 @@ MERCHANDISING_CASES = (
                 {"open_to_buy_cents": -500000, "committed_pct": "109.09", "verdict": "overbought"},
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "sell-through-forecast",
         ("received", "sold", "weeks_elapsed", "weeks_total"),
         [
@@ -62,8 +62,8 @@ MERCHANDISING_CASES = (
                 },
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "markdown-margin",
         ("cost_cents", "original_price_cents", "markdown_bp", "units"),
         [
@@ -82,8 +82,8 @@ MERCHANDISING_CASES = (
                 {"marked_price_cents": 600, "margin_per_unit_cents": -200, "verdict": "below_cost"},
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "assortment-width-depth",
         (
             "styles",
@@ -108,8 +108,8 @@ MERCHANDISING_CASES = (
                 {"total_units": 12000, "depth_vs_minimum_pct": "50.00", "verdict": "fragmented"},
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "ratio-pack-allocation",
         ("ratio", "packs", "unit_cost_cents"),
         [
@@ -128,8 +128,8 @@ MERCHANDISING_CASES = (
                 {"total_units": 2000, "smallest_size_share_pct": "5.00", "verdict": "tail_heavy"},
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "colourway-minimum",
         ("fabric_minimum_m", "consumption_m", "order_quantity", "colourways"),
         [
@@ -153,8 +153,8 @@ MERCHANDISING_CASES = (
                 },
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "sample-cost-recovery",
         ("samples", "sample_cost_cents", "order_quantity"),
         [
@@ -171,8 +171,8 @@ MERCHANDISING_CASES = (
                 {"uplift_per_garment_cents": "180.00", "verdict": "sample_heavy"},
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "development-amortisation",
         ("development_cents", "expected_units", "styles", "contribution_cents"),
         [
@@ -190,8 +190,8 @@ MERCHANDISING_CASES = (
                 {"shortfall_units": 1500, "coverage_pct": "40.00", "verdict": "shortfall"},
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "tech-pack-change-cost",
         (
             "changes",
@@ -213,8 +213,8 @@ MERCHANDISING_CASES = (
                 },
             )
         ],
-    )
-    + calc_table(
+    ),
+    (
         "price-point-ladder",
         ("cost_cents", "target_margin_bp", "price_step_cents", "max_price_cents"),
         [
@@ -233,8 +233,8 @@ MERCHANDISING_CASES = (
                 {"ladder_price_cents": 2000, "verdict": "above_price_ceiling"},
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "promotional-lift-margin",
         ("price_cents", "cost_cents", "discount_bp", "base_units", "lift_bp"),
         [
@@ -263,8 +263,8 @@ MERCHANDISING_CASES = (
                 {"promo_price_cents": "800.00", "required_lift_pct": None, "verdict": "below_cost"},
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "return-rate-margin",
         ("units", "price_cents", "cost_cents", "return_bp", "return_handling_cents", "resale_bp"),
         [
@@ -288,8 +288,8 @@ MERCHANDISING_CASES = (
                 },
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "channel-margin-compare",
         (
             "price_cents",
@@ -313,8 +313,8 @@ MERCHANDISING_CASES = (
                 {"direct_margin_cents": "200.00", "verdict": "wholesale_better"},
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "licence-royalty-cost",
         ("units", "price_cents", "royalty_bp", "minimum_guarantee_cents", "advance_cents"),
         [
@@ -338,7 +338,7 @@ MERCHANDISING_CASES = (
                 },
             ),
         ],
-    )
+    ),
 )
 
 

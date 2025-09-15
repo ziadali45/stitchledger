@@ -8,10 +8,10 @@ per-fibre label tolerance rather than a total check.
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals, calc_table
+from tests.conftest import calc_cases, calc_refusals, calc_tables
 
-TEXTILE_TESTING_CASES = (
-    calc_table(
+TEXTILE_TESTING_CASES = calc_tables(
+    (
         "tensile-strength-strip",
         ("breaking_force_n", "specimen_width_cm"),
         [
@@ -29,8 +29,8 @@ TEXTILE_TESTING_CASES = (
                 {"strength_n_per_cm": "12.00", "margin_pct": "-20.00", "verdict": "fail"},
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "tear-strength-elmendorf",
         ("scale_reading", "pendulum_capacity_n", "plies"),
         [
@@ -41,24 +41,24 @@ TEXTILE_TESTING_CASES = (
             (("95", "32", None), {"tear_force_n": "30.400", "verdict": "change_pendulum"}),
             (("40", "32", "2"), {"tear_force_n": "6.400", "verdict": "in_range"}),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "seam-slippage-load",
         ("load_at_opening_n",),
         [
             (("85",), {"margin_n": "25.0", "margin_pct": "41.67", "verdict": "pass"}),
             (("45",), {"margin_n": "-15.0", "verdict": "fail"}),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "colourfastness-grade-convert",
         ("grey_scale_grade",),
         [
             (("4.5",), {"approx_delta_e": "0.8", "grade_margin": "0.5", "verdict": "pass"}),
             (("3",), {"approx_delta_e": "3.4", "grade_margin": "-1.0", "verdict": "fail"}),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "pilling-grade-assess",
         ("pilling_grade", "cycles"),
         [
@@ -68,8 +68,8 @@ TEXTILE_TESTING_CASES = (
             ),
             (("2.5", "2000"), {"cycles_per_grade_point": "800.00", "verdict": "fail"}),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "abrasion-mass-loss",
         ("initial_mass_g", "final_mass_g", "cycles"),
         [
@@ -84,8 +84,8 @@ TEXTILE_TESTING_CASES = (
                 },
             )
         ],
-    )
-    + calc_table(
+    ),
+    (
         "dimensional-change",
         ("length_before_cm", "length_after_cm", "width_before_cm", "width_after_cm"),
         [
@@ -104,8 +104,8 @@ TEXTILE_TESTING_CASES = (
                 {"length_change_pct": "-6.00", "verdict": "outside_tolerance"},
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "spirality-skew",
         ("skew_cm", "width_cm", "direction"),
         [
@@ -123,8 +123,8 @@ TEXTILE_TESTING_CASES = (
                 {"skew_pct": "2.00", "direction": "left", "verdict": "within_tolerance"},
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "fabric-bending-stiffness",
         ("bending_length_cm", "gsm"),
         [
@@ -134,8 +134,8 @@ TEXTILE_TESTING_CASES = (
             ),
             (("5", "300"), {"flexural_rigidity_mg_cm": "3750.0", "verdict": "boardy"}),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "air-permeability-convert",
         ("air_permeability_cm3_cm2_s",),
         [
@@ -145,8 +145,8 @@ TEXTILE_TESTING_CASES = (
             ),
             (("1",), {"mm_per_second": "10.00", "verdict": "windproof"}),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "water-repellency-spray",
         ("spray_rating",),
         [
@@ -154,8 +154,8 @@ TEXTILE_TESTING_CASES = (
             (("70",), {"iso_grade": "ISO 3", "verdict": "light_shower"}),
             (("30",), {"iso_grade": "ISO 1", "verdict": "not_repellent"}),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "hydrostatic-head-convert",
         ("hydrostatic_head_mm",),
         [
@@ -170,8 +170,8 @@ TEXTILE_TESTING_CASES = (
             ),
             (("800",), {"pressure_kpa": "7.845", "margin_pct": "-20.00", "verdict": "fail"}),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "flammability-burn-rate",
         ("burn_length_mm", "burn_time_s"),
         [
@@ -186,8 +186,8 @@ TEXTILE_TESTING_CASES = (
             ),
             (("100", "2"), {"burn_rate_mm_s": "50.000", "verdict": "fail"}),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "fibre-composition-check",
         (
             "label_cotton_pct",
@@ -215,8 +215,8 @@ TEXTILE_TESTING_CASES = (
                 },
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "martindale-endpoint-margin",
         ("cycles_to_endpoint", "spec_cycles"),
         [
@@ -231,7 +231,7 @@ TEXTILE_TESTING_CASES = (
             ),
             (("4000", "5000"), {"margin_cycles": -1000, "grade": "light", "verdict": "fail"}),
         ],
-    )
+    ),
 )
 
 

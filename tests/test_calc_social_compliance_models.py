@@ -8,10 +8,10 @@ margin signed against target.
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals, calc_table
+from tests.conftest import calc_cases, calc_refusals, calc_tables
 
-SOCIAL_CASES = (
-    calc_table(
+SOCIAL_CASES = calc_tables(
+    (
         "living-wage-gap",
         ("monthly_wage_cents", "living_wage_cents", "workers"),
         [
@@ -34,8 +34,8 @@ SOCIAL_CASES = (
                 },
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "overtime-cap-compliance",
         ("overtime_hours", "workers"),
         [
@@ -54,8 +54,8 @@ SOCIAL_CASES = (
                 {"overtime_per_worker": "8.00", "excess_hours": "0.00", "verdict": "within_cap"},
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "rest-day-compliance",
         ("workers", "workers_without_rest_day"),
         [
@@ -74,8 +74,8 @@ SOCIAL_CASES = (
                 {"share_without_rest_pct": "0.00", "pattern": "none", "verdict": "rest_days_met"},
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "weekly-hours-average",
         ("total_hours", "workers", "weeks"),
         [
@@ -93,8 +93,8 @@ SOCIAL_CASES = (
                 {"average_weekly_hours": "50.00", "verdict": "within_ceiling"},
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "grievance-resolution-rate",
         ("raised", "resolved", "resolved_within_target", "avg_resolution_days"),
         [
@@ -113,8 +113,8 @@ SOCIAL_CASES = (
                 {"open_grievances": 60, "closure_rate_pct": "50.00", "verdict": "backlog_present"},
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "injury-frequency-rate",
         ("lost_time_injuries", "hours_worked"),
         [
@@ -130,8 +130,8 @@ SOCIAL_CASES = (
             ),
             (("2", "1000000"), {"ltifr_per_million_hours": "2.00", "verdict": "within_benchmark"}),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "injury-severity-rate",
         ("days_lost", "hours_worked", "lost_time_injuries"),
         [
@@ -145,8 +145,8 @@ SOCIAL_CASES = (
             ),
             (("12", "1000000", "6"), {"avg_days_per_injury": "2.00", "verdict": "minor"}),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "near-miss-reporting-ratio",
         ("near_misses", "lost_time_injuries"),
         [
@@ -160,8 +160,8 @@ SOCIAL_CASES = (
                 },
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "training-coverage-gap",
         ("workers", "trained_workers", "training_hours"),
         [
@@ -175,8 +175,8 @@ SOCIAL_CASES = (
                 },
             )
         ],
-    )
-    + calc_table(
+    ),
+    (
         "ppe-issue-compliance",
         ("workers", "issued_ppe", "replacement_due"),
         [
@@ -191,8 +191,8 @@ SOCIAL_CASES = (
                 },
             )
         ],
-    )
-    + calc_table(
+    ),
+    (
         "fire-drill-evacuation-margin",
         ("occupants", "evacuation_minutes", "exit_width_m"),
         [
@@ -208,8 +208,8 @@ SOCIAL_CASES = (
             ),
             (("800", "2.5", "8"), {"margin_minutes": "0.50", "verdict": "within_target"}),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "audit-finding-closure-rate",
         ("findings", "closed", "closed_on_time", "overdue_critical"),
         [
@@ -227,8 +227,8 @@ SOCIAL_CASES = (
                 {"closure_rate_pct": "95.00", "overdue_critical": 1, "verdict": "critical_overdue"},
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "wage-payment-timeliness",
         ("payrolls", "on_time_payrolls", "workers", "avg_delay_days"),
         [
@@ -242,8 +242,8 @@ SOCIAL_CASES = (
                 },
             )
         ],
-    )
-    + calc_table(
+    ),
+    (
         "maternity-return-rate",
         ("maternity_leavers", "returned", "retained_6_months"),
         [
@@ -266,7 +266,7 @@ SOCIAL_CASES = (
                 },
             ),
         ],
-    )
+    ),
 )
 
 
