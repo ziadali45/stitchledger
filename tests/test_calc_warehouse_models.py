@@ -8,10 +8,10 @@ against payload as the binding limit.
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals, calc_table
+from tests.conftest import calc_cases, calc_refusals, calc_tables
 
-WAREHOUSE_CASES = (
-    calc_table(
+WAREHOUSE_CASES = calc_tables(
+    (
         "rack-slot-capacity",
         ("bays", "levels", "positions_per_level", "utilisation_bp"),
         [
@@ -27,8 +27,8 @@ WAREHOUSE_CASES = (
             ),
             (("20", "5", "3", "9500"), {"usable_slots": 285, "verdict": "congested"}),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "pick-face-replenishment",
         ("daily_picks", "pick_face_capacity", "lead_hours"),
         [
@@ -43,8 +43,8 @@ WAREHOUSE_CASES = (
                 },
             )
         ],
-    )
-    + calc_table(
+    ),
+    (
         "dock-door-throughput",
         ("doors", "unload_minutes"),
         [
@@ -58,8 +58,8 @@ WAREHOUSE_CASES = (
                 },
             )
         ],
-    )
-    + calc_table(
+    ),
+    (
         "forklift-fleet-size",
         ("moves_per_hour", "cycle_minutes"),
         [
@@ -74,8 +74,8 @@ WAREHOUSE_CASES = (
                 },
             )
         ],
-    )
-    + calc_table(
+    ),
+    (
         "carton-stack-crush",
         ("carton_gross_kg", "crush_strength_kg"),
         [
@@ -91,8 +91,8 @@ WAREHOUSE_CASES = (
             ),
             (("25", "60"), {"max_stack_layers": 1, "verdict": "do_not_stack"}),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "warehouse-space-cost",
         ("area_m2", "rent_cents_per_m2_month", "pallet_positions", "cartons_per_month"),
         [
@@ -107,8 +107,8 @@ WAREHOUSE_CASES = (
                 },
             )
         ],
-    )
-    + calc_table(
+    ),
+    (
         "inventory-accuracy-adjustment",
         ("book_quantity", "counted_quantity", "unit_cost_cents"),
         [
@@ -131,8 +131,8 @@ WAREHOUSE_CASES = (
                 {"variance_units": 200, "adjustment_cents": 50000, "verdict": "overage"},
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "cycle-count-plan",
         ("skus", "counts_per_day"),
         [
@@ -148,8 +148,8 @@ WAREHOUSE_CASES = (
                 },
             )
         ],
-    )
-    + calc_table(
+    ),
+    (
         "putaway-travel-distance",
         ("avg_travel_m", "putaways_per_day"),
         [
@@ -164,8 +164,8 @@ WAREHOUSE_CASES = (
                 },
             )
         ],
-    )
-    + calc_table(
+    ),
+    (
         "order-picking-wave",
         ("orders", "lines_per_order", "picks_per_hour_per_picker", "pickers"),
         [
@@ -180,8 +180,8 @@ WAREHOUSE_CASES = (
                 },
             )
         ],
-    )
-    + calc_table(
+    ),
+    (
         "carton-dim-weight-compare",
         ("length_cm", "width_cm", "height_cm", "actual_kg"),
         [
@@ -205,8 +205,8 @@ WAREHOUSE_CASES = (
                 },
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "pallet-layer-orientation",
         ("pallet_length_cm", "pallet_width_cm", "carton_length_cm", "carton_width_cm"),
         [
@@ -230,8 +230,8 @@ WAREHOUSE_CASES = (
                 },
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "trailer-cube-utilisation",
         ("trailer_cbm", "carton_cbm", "cartons", "carton_kg", "payload_kg"),
         [
@@ -251,8 +251,8 @@ WAREHOUSE_CASES = (
                 {"cube_utilisation_pct": "113.44", "verdict": "overloaded"},
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "returns-processing-capacity",
         ("returns_per_day", "inspection_minutes", "staff"),
         [
@@ -276,7 +276,7 @@ WAREHOUSE_CASES = (
                 },
             ),
         ],
-    )
+    ),
 )
 
 

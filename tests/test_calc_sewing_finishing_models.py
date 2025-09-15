@@ -7,10 +7,10 @@ weight, film weight at polyethylene density 0.92 g/cm3.
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals, calc_table
+from tests.conftest import calc_cases, calc_refusals, calc_tables
 
-SEWING_FINISHING_CASES = (
-    calc_table(
+SEWING_FINISHING_CASES = calc_tables(
+    (
         "stitch-density-convert",
         ("spi",),
         [
@@ -25,8 +25,8 @@ SEWING_FINISHING_CASES = (
             ),
             (("14",), {"stitches_per_cm": "5.512", "stitch_length_mm": "1.814", "verdict": "fine"}),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "seam-thread-split",
         ("seam_metres_per_garment", "garments", "stitch_class"),
         [
@@ -51,8 +51,8 @@ SEWING_FINISHING_CASES = (
                 },
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "elastic-stretch-ratio",
         ("relaxed_cm", "stretched_cm"),
         [
@@ -75,8 +75,8 @@ SEWING_FINISHING_CASES = (
                 },
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "buttonhole-cycle-plan",
         ("buttonholes_per_garment", "cycle_seconds", "handling_seconds", "garments"),
         [
@@ -91,8 +91,8 @@ SEWING_FINISHING_CASES = (
                 },
             )
         ],
-    )
-    + calc_table(
+    ),
+    (
         "bartack-capacity-plan",
         (
             "bartacks_per_garment",
@@ -113,8 +113,8 @@ SEWING_FINISHING_CASES = (
                 },
             )
         ],
-    )
-    + calc_table(
+    ),
+    (
         "fusing-press-plan",
         ("pieces_per_cycle", "cycle_seconds", "temp_c", "pressure_bar", "dwell_seconds"),
         [
@@ -129,8 +129,8 @@ SEWING_FINISHING_CASES = (
             (("4", "20", "170", "3", "15"), {"verdict": "temperature_outside_window"}),
             (("4", "20", "150", "6", "15"), {"verdict": "pressure_outside_window"}),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "ironing-steam-use",
         ("garments", "steam_g_per_garment", "ironers"),
         [
@@ -143,8 +143,8 @@ SEWING_FINISHING_CASES = (
                 },
             )
         ],
-    )
-    + calc_table(
+    ),
+    (
         "folding-throughput-plan",
         ("folders", "seconds_per_garment", "efficiency_bp", "garments"),
         [
@@ -153,8 +153,8 @@ SEWING_FINISHING_CASES = (
                 {"garments_per_hour": "408.00", "hours_to_clear": "12.25", "folder_hours": "73.53"},
             )
         ],
-    )
-    + calc_table(
+    ),
+    (
         "polybag-size-plan",
         ("folded_length_cm", "folded_width_cm", "folded_thickness_cm"),
         [
@@ -169,8 +169,8 @@ SEWING_FINISHING_CASES = (
                 },
             )
         ],
-    )
-    + calc_table(
+    ),
+    (
         "hanger-pack-cube",
         ("garments", "garment_thickness_cm", "rail_length_cm", "carton_cbm"),
         [
@@ -186,8 +186,8 @@ SEWING_FINISHING_CASES = (
             ),
             (("520", "2", "100", "0.18"), {"rails_required": 11, "last_rail_garments": 20}),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "carton-seal-tape",
         ("carton_length_cm", "carton_width_cm", "carton_height_cm", "cartons"),
         [
@@ -201,8 +201,8 @@ SEWING_FINISHING_CASES = (
                 },
             )
         ],
-    )
-    + calc_table(
+    ),
+    (
         "desiccant-quantity-plan",
         ("carton_cbm", "cartons", "moisture_factor_g_per_cbm"),
         [
@@ -218,8 +218,8 @@ SEWING_FINISHING_CASES = (
             ),
             (("0.096", "100", "200"), {"sachets_per_carton": 2, "verdict": "humid_route"}),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "needle-size-select",
         ("fabric_gsm", "plies"),
         [
@@ -239,8 +239,8 @@ SEWING_FINISHING_CASES = (
                 {"sewn_weight_gsm": "1200.0", "needle_nm_start": 120, "verdict": "extra_heavy"},
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "seam-strength-estimate",
         ("thread_tenacity_cn", "stitches_per_cm"),
         [
@@ -255,7 +255,7 @@ SEWING_FINISHING_CASES = (
             ),
             (("300", "5"), {"strength_cn_per_cm": "2550.0", "verdict": "strong"}),
         ],
-    )
+    ),
 )
 
 

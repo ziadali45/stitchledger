@@ -7,10 +7,10 @@ steam from 4.186 kJ per litre-degree over 2.257 MJ/kg latent heat.
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals, calc_table
+from tests.conftest import calc_cases, calc_refusals, calc_tables
 
-DYEING_CASES = (
-    calc_table(
+DYEING_CASES = calc_tables(
+    (
         "dye-recipe-scale",
         ("fabric_kg", "dye_pct_owf", "salt_g_per_litre", "alkali_g_per_litre", "liquor_ratio"),
         [
@@ -25,8 +25,8 @@ DYEING_CASES = (
                 },
             )
         ],
-    )
-    + calc_table(
+    ),
+    (
         "salt-dosing-plan",
         ("bath_litres", "target_g_per_litre", "additions"),
         [
@@ -48,8 +48,8 @@ DYEING_CASES = (
                 },
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "alkali-fixation-plan",
         ("fabric_kg", "liquor_ratio", "soda_ash_g_per_litre", "fixation_minutes", "temp_c"),
         [
@@ -64,8 +64,8 @@ DYEING_CASES = (
             (("500", "8", "15", "30", "60"), {"verdict": "fixation_too_short"}),
             (("500", "8", "15", "60", "80"), {"verdict": "temperature_outside_window"}),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "colour-strength-adjust",
         ("standard_strength_bp", "batch_strength_bp", "recipe_dye_kg"),
         [
@@ -83,8 +83,8 @@ DYEING_CASES = (
                 {"adjusted_dye_kg": "10.101", "change_pct": "1.01", "verdict": "matched"},
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "shade-correction-addition",
         ("delta_e", "sensitivity_pct_per_unit", "dye_kg"),
         [
@@ -100,8 +100,8 @@ DYEING_CASES = (
             (("0.8", "10", "10"), {"addition_kg": "0.000", "verdict": "within_tolerance"}),
             (("3.5", "10", "10"), {"verdict": "strip_and_redye"}),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "wash-off-water",
         ("fabric_kg", "liquor_ratio", "rinses"),
         [
@@ -117,8 +117,8 @@ DYEING_CASES = (
             ),
             (("500", "12", "6"), {"litres_per_kg": "78.00", "verdict": "water_heavy"}),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "fixation-yield",
         ("dye_kg", "exhaustion_bp", "fixation_bp"),
         [
@@ -134,8 +134,8 @@ DYEING_CASES = (
                 },
             )
         ],
-    )
-    + calc_table(
+    ),
+    (
         "bath-reuse-saving",
         ("bath_litres", "reuse_cycles", "salt_g_per_litre"),
         [
@@ -149,8 +149,8 @@ DYEING_CASES = (
                 },
             )
         ],
-    )
-    + calc_table(
+    ),
+    (
         "dyeing-cycle-time",
         (
             "start_temp_c",
@@ -170,8 +170,8 @@ DYEING_CASES = (
                 },
             )
         ],
-    )
-    + calc_table(
+    ),
+    (
         "steam-for-dye-bath",
         ("bath_litres", "start_temp_c", "target_temp_c"),
         [
@@ -185,8 +185,8 @@ DYEING_CASES = (
                 },
             )
         ],
-    )
-    + calc_table(
+    ),
+    (
         "chemical-cost-per-kg-fabric",
         (
             "fabric_kg",
@@ -210,8 +210,8 @@ DYEING_CASES = (
                 },
             )
         ],
-    )
-    + calc_table(
+    ),
+    (
         "ph-adjustment-dose",
         ("bath_litres", "current_ph", "target_ph"),
         [
@@ -230,8 +230,8 @@ DYEING_CASES = (
             ),
             (("4000", "10.4", "10.5"), {"verdict": "no_dose"}),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "water-hardness-softening",
         ("bath_litres", "hardness_mg_per_litre"),
         [
@@ -241,8 +241,8 @@ DYEING_CASES = (
             ),
             (("4000", "40"), {"sequestrant_kg": "0.080", "verdict": "soft"}),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "dye-machine-load-plan",
         ("machine_capacity_kg", "fabric_kg", "liquor_ratio"),
         [
@@ -261,7 +261,7 @@ DYEING_CASES = (
                 {"load_pct": "110.00", "headroom_kg": "-60.0", "verdict": "overloaded"},
             ),
         ],
-    )
+    ),
 )
 
 
