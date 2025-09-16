@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals, calc_table
+from tests.conftest import calc_cases, calc_refusals, calc_tables
 
-CONTINUITY_CASES = (
-    calc_table(
+CONTINUITY_CASES = calc_tables(
+    (
         "roll-end-loss",
         ("required_m", "roll_length_m", "end_loss_m"),
         [
@@ -26,8 +26,8 @@ CONTINUITY_CASES = (
                 {"rolls_needed": 36, "loss_share_pct": "6.67", "verdict": "heavy_end_loss"},
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "splice-allowance",
         ("lay_length_m", "plies", "splice_overlap_m", "rolls_per_lay"),
         [
@@ -47,8 +47,8 @@ CONTINUITY_CASES = (
                 {"splices_per_lay": 0, "allowance_m": "0.000", "verdict": "normal"},
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "shade-blend-ratio",
         ("lot_a_m", "lot_b_m", "target_m"),
         [
@@ -68,8 +68,8 @@ CONTINUITY_CASES = (
                 {"use_lot_a_m": "500.000", "plies_lot_a_per_10": 10, "verdict": "single_lot"},
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "fabric-relaxation",
         ("required_m", "shrinkage_bp", "growth_bp"),
         [
@@ -91,8 +91,8 @@ CONTINUITY_CASES = (
                 },
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "lay-length-optimiser",
         ("marker_length_m", "table_length_m", "plies"),
         [
@@ -115,8 +115,8 @@ CONTINUITY_CASES = (
                 {"lays_per_table": 4, "table_tail_m": "1.000", "table_utilisation_pct": "96.00"},
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "roll-width-utilisation",
         ("fabric_width_cm", "marker_width_cm", "selvedge_cm"),
         [
@@ -138,7 +138,7 @@ CONTINUITY_CASES = (
                 {"waste_width_cm": "26.00", "utilisation_pct": "85.23", "verdict": "width_waste"},
             ),
         ],
-    )
+    ),
 )
 
 

@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import pytest
-from tests.conftest import calc_cases, calc_table, refused_call
+from tests.conftest import calc_cases, calc_tables, refused_call
 
 from stitchledger.engine import run_calc
 
-DISPATCH_CASES = (
-    calc_table(
+DISPATCH_CASES = calc_tables(
+    (
         "critical-ratio",
         ("days_left", "remaining_minutes", "daily_capacity_minutes"),
         [
@@ -26,8 +26,8 @@ DISPATCH_CASES = (
             ),
             (("0", "9600", "9600"), {"critical_ratio": "0.000", "state": "expedite"}),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "kanban-cards",
         ("daily_demand", "lead_days", "container_qty", "safety_bp"),
         [
@@ -40,8 +40,8 @@ DISPATCH_CASES = (
                 {"demand_to_cover": "540.00", "cards": 14, "max_inventory": 560},
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "conwip-limit",
         ("throughput_per_day", "flow_days", "buffer_bp"),
         [
@@ -52,8 +52,8 @@ DISPATCH_CASES = (
             (("333", "2", "0"), {"exact_wip": "666.00", "wip_cap_pieces": 666}),
             (("100", "1.005", "0"), {"exact_wip": "100.50", "wip_cap_pieces": 101}),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "heijunka-mix",
         ("style_a_share_bp", "style_b_share_bp", "daily_pieces"),
         [
@@ -82,8 +82,8 @@ DISPATCH_CASES = (
                 },
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "changeover-sequence",
         ("styles", "changeover_minutes", "available_minutes", "runs_per_style"),
         [
@@ -116,8 +116,8 @@ DISPATCH_CASES = (
                 },
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "dispatch-tardiness",
         (
             "job_a_minutes",
@@ -152,7 +152,7 @@ DISPATCH_CASES = (
                 },
             ),
         ],
-    )
+    ),
 )
 
 

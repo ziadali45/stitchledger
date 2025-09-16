@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals, calc_table
+from tests.conftest import calc_cases, calc_refusals, calc_tables
 
-SCHEDULE_RISK_CASES = (
-    calc_table(
+SCHEDULE_RISK_CASES = calc_tables(
+    (
         "schedule-crashing-cost",
         (
             "normal_duration_days",
@@ -43,8 +43,8 @@ SCHEDULE_RISK_CASES = (
                 },
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "buffer-consumption",
         ("total_buffer_days", "buffer_consumed_days", "chain_complete_bp"),
         [
@@ -79,8 +79,8 @@ SCHEDULE_RISK_CASES = (
             ),
             (("10", "1", "0"), {"chain_completion_pct": "0.00", "verdict": "chain_not_started"}),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "milestone-risk-score",
         ("days_to_ship", "open_tasks", "overdue_tasks", "blocked_tasks", "packed_bp"),
         [
@@ -92,8 +92,8 @@ SCHEDULE_RISK_CASES = (
             (("14", "5", "2", "1", "5000"), {"score": "55.00", "band": "at_risk"}),
             (("5", "6", "2", "1", "5000"), {"score": "45.00", "band": "critical"}),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "amendment-impact-cost",
         (
             "old_quantity",
@@ -136,8 +136,8 @@ SCHEDULE_RISK_CASES = (
                 {"delta_pieces": 0, "net_impact_cents": 0, "verdict": "no_change"},
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "booking-cutoff-risk",
         ("days_to_cutoff", "remaining_pieces", "daily_packing_pieces"),
         [
@@ -169,8 +169,8 @@ SCHEDULE_RISK_CASES = (
                 {"days_needed": 0, "required_daily_packing_pieces": 0, "verdict": "ready_to_load"},
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "lead-time-variability",
         ("mean_lead_days", "sigma_lead_days", "service_bp"),
         [
@@ -209,7 +209,7 @@ SCHEDULE_RISK_CASES = (
                 {"z_value": "1.2816", "safety_lead_days": "3.84", "planned_lead_days": "33.84"},
             ),
         ],
-    )
+    ),
 )
 
 

@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals, calc_table
+from tests.conftest import calc_cases, calc_refusals, calc_tables
 
-QUALITY_ANALYTICS_CASES = (
-    calc_table(
+QUALITY_ANALYTICS_CASES = calc_tables(
+    (
         "ewma-control-limit",
         ("mean", "sigma", "lambda_bp"),
         [
@@ -38,8 +38,8 @@ QUALITY_ANALYTICS_CASES = (
                 },
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "xbar-r-limits",
         ("subgroup_size", "grand_mean", "mean_range"),
         [
@@ -75,8 +75,8 @@ QUALITY_ANALYTICS_CASES = (
                 },
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "defect-escape-probability",
         ("lot_size", "sample_size", "defect_bp", "accept_no"),
         [
@@ -118,8 +118,8 @@ QUALITY_ANALYTICS_CASES = (
                 },
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "rework-capacity-plan",
         ("open_pieces", "minutes_per_piece", "operators", "target_days"),
         [
@@ -144,8 +144,8 @@ QUALITY_ANALYTICS_CASES = (
                 },
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "inspection-staffing",
         ("lots_per_day", "sample_size", "minutes_per_piece", "available_inspectors"),
         [
@@ -178,8 +178,8 @@ QUALITY_ANALYTICS_CASES = (
                 },
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "quality-cost-ratio",
         (
             "prevention_cents",
@@ -219,7 +219,7 @@ QUALITY_ANALYTICS_CASES = (
                 },
             ),
         ],
-    )
+    ),
 )
 
 

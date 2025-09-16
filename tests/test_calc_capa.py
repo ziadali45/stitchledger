@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals, calc_table
+from tests.conftest import calc_cases, calc_refusals, calc_tables
 
-CAPA_CASES = (
-    calc_table(
+CAPA_CASES = calc_tables(
+    (
         "capa-closure-rate",
         ("open_actions", "closures_per_week", "weeks_available"),
         [
@@ -28,8 +28,8 @@ CAPA_CASES = (
                 },
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "repeat-finding-risk",
         ("findings", "audits", "critical_findings", "repeat_pairs"),
         [
@@ -57,8 +57,8 @@ CAPA_CASES = (
                 {"findings_per_audit": "0.00", "critical_share_pct": "0.00", "risk_score": "0.00"},
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "audit-detection-sample",
         ("population", "defect_rate_bp", "confidence_bp"),
         [
@@ -82,8 +82,8 @@ CAPA_CASES = (
                 },
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "audit-score-projection",
         ("open_critical", "open_major", "open_minor", "overdue_actions", "verified_actions"),
         [
@@ -111,8 +111,8 @@ CAPA_CASES = (
                 },
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "corrective-action-payback",
         ("action_cost_cents", "recurrence_bp", "incident_cost_cents", "horizon_years"),
         [
@@ -139,8 +139,8 @@ CAPA_CASES = (
                 {"annual_expected_loss_cents": "0", "payback_years": "never"},
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "finding-ageing-index",
         ("findings", "workers", "hours_per_finding"),
         [
@@ -155,7 +155,7 @@ CAPA_CASES = (
             ),
             (("5", "1000", "4"), {"total_remediation_hours": "20.00", "verdict": "absorbable"}),
         ],
-    )
+    ),
 )
 
 
