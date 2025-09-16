@@ -7,7 +7,7 @@ stretched 15, recovered 10.5 from 10 original recovers 90.00%.
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals, calc_table
+from tests.conftest import calc_cases, calc_refusals, calc_tables
 
 FASTNESS_CASES = [
     (
@@ -122,71 +122,71 @@ def test_fastness_refusals() -> None:
     """Fastness refusal table above carries the typed codes."""
 
 
-RAIN_CASES = (
-    calc_table(
+RAIN_CASES = calc_tables(
+    (
         "rain-spray-rating",
         ("spray_rating", "required_rating", "washes"),
         [
             (("90", "80", "5"), {"rating_margin": 10, "verdict": "spray_held"}),
             (("70", "80", "5"), {"rating_margin": -10, "verdict": "spray_wet_out"}),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "rain-head-retention",
         ("head_before_mm", "head_after_mm"),
         [
             (("15000", "13000"), {"retained_pct": "86.67", "verdict": "head_retained"}),
             (("15000", "9000"), {"retained_pct": "60.00", "verdict": "head_degraded"}),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "rain-seam-leak",
         ("seam_leak_minutes", "required_minutes", "pressure_mm"),
         [
             (("30", "20", "1000"), {"margin_minutes": 10, "verdict": "seam_sealed"}),
             (("10", "20", "1000"), {"margin_minutes": -10, "verdict": "seam_leaks"}),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "dwr-repellency-decay",
         ("dwr_grade", "initial_grade"),
         [
             (("4", "5"), {"grade_loss": 1, "verdict": "dwr_held"}),
             (("2", "5"), {"grade_loss": 3, "verdict": "dwr_decayed"}),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "rain-membrane-breathability",
         ("membrane_mvtr", "required_mvtr"),
         [
             (("15000", "10000"), {"ratio": "1.500", "verdict": "membrane_breathes"}),
             (("8000", "10000"), {"surplus": -2000, "verdict": "membrane_clammy"}),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "rain-hood-coverage",
         ("hood_brim_cm", "face_width_cm"),
         [
             (("9", "16"), {"coverage_ratio": "0.562", "verdict": "hood_sheds"}),
             (("6", "16"), {"coverage_ratio": "0.375", "verdict": "hood_short"}),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "rain-cuff-seal",
         ("cuff_circumference_cm", "wrist_circumference_cm"),
         [
             (("20", "18"), {"ease_cm": "2.0", "verdict": "cuff_sealed"}),
             (("24", "18"), {"ease_cm": "6.0", "verdict": "cuff_open"}),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "rain-weight-gain",
         ("garment_weight_g", "rain_uptake_g"),
         [
             (("400", "30"), {"gain_pct": "7.50", "verdict": "shell_sheds"}),
             (("400", "80"), {"gain_pct": "20.00", "verdict": "shell_soaks"}),
         ],
-    )
+    ),
 )
 
 

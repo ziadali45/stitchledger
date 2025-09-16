@@ -9,10 +9,10 @@ activator as a share of paste.
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals, calc_table
+from tests.conftest import calc_cases, calc_refusals, calc_tables
 
-PRINTING_CASES = (
-    calc_table(
+PRINTING_CASES = calc_tables(
+    (
         "screen-print-ink-usage",
         ("garments", "colours", "ink_grams_per_garment_colour", "ink_cost_cents_per_kg"),
         [
@@ -28,8 +28,8 @@ PRINTING_CASES = (
                 },
             )
         ],
-    )
-    + calc_table(
+    ),
+    (
         "print-placement-capacity",
         ("pieces", "placements_per_piece", "seconds_per_placement", "operators"),
         [
@@ -54,8 +54,8 @@ PRINTING_CASES = (
                 },
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "curing-tunnel-throughput",
         ("belt_length_m", "belt_speed_m_per_min", "pieces_per_metre", "cure_seconds_required"),
         [
@@ -80,8 +80,8 @@ PRINTING_CASES = (
                 },
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "embroidery-thread-usage",
         ("stitches_per_piece", "pieces", "thread_metres_per_1000_stitches"),
         [
@@ -97,8 +97,8 @@ PRINTING_CASES = (
                 },
             )
         ],
-    )
-    + calc_table(
+    ),
+    (
         "heat-transfer-press-plan",
         ("pieces", "press_seconds", "load_unload_seconds", "presses"),
         [
@@ -124,8 +124,8 @@ PRINTING_CASES = (
                 },
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "applique-fabric-usage",
         ("pieces", "applique_area_cm2", "fabric_width_cm", "fabric_cost_cents_per_m"),
         [
@@ -140,8 +140,8 @@ PRINTING_CASES = (
                 },
             )
         ],
-    )
-    + calc_table(
+    ),
+    (
         "discharge-print-chemical",
         ("garments", "print_area_m2_per_garment", "paste_grams_per_m2", "paste_cost_cents_per_kg"),
         [
@@ -157,7 +157,7 @@ PRINTING_CASES = (
                 },
             )
         ],
-    )
+    ),
 )
 
 

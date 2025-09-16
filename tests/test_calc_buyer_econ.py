@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals, calc_table
+from tests.conftest import calc_cases, calc_refusals, calc_tables
 
-BUYER_ECON_CASES = (
-    calc_table(
+BUYER_ECON_CASES = calc_tables(
+    (
         "dynamic-discount-apr",
         ("discount_bp", "pay_days", "net_days"),
         [
@@ -15,8 +15,8 @@ BUYER_ECON_CASES = (
             ),
             (("300", "10", "30"), {"apr_pct": "56.44", "verdict": "take_discount"}),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "credit-insurance-cost",
         ("exposure_cents", "premium_bp", "expected_loss_bp", "deductible_bp"),
         [
@@ -41,8 +41,8 @@ BUYER_ECON_CASES = (
                 },
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "fx-forward-points",
         ("spot_rate", "forward_rate", "tenor_days"),
         [
@@ -67,8 +67,8 @@ BUYER_ECON_CASES = (
                 {"forward_points": "0.00", "annualised_premium_pct": "0.0000", "direction": "flat"},
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "npv-machine",
         ("cost_cents", "annual_saving_cents", "years", "discount_bp", "salvage_cents"),
         [
@@ -87,8 +87,8 @@ BUYER_ECON_CASES = (
                 {"pv_savings_cents": "400000", "npv_cents": "-100000", "verdict": "reject"},
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "lease-vs-buy",
         (
             "price_cents",
@@ -113,8 +113,8 @@ BUYER_ECON_CASES = (
                 {"pv_lease_cents": "650000", "pv_buy_cents": "300000", "cheaper": "buy"},
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "concentration-hhi",
         ("share_a_bp", "share_b_bp", "share_c_bp"),
         [
@@ -128,7 +128,7 @@ BUYER_ECON_CASES = (
                 {"hhi": "2000", "residual_share_bp": 4000, "band": "moderate"},
             ),
         ],
-    )
+    ),
 )
 
 

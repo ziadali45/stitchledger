@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals, calc_table
+from tests.conftest import calc_cases, calc_refusals, calc_tables
 
-OUTSOURCING_CASES = (
-    calc_table(
+OUTSOURCING_CASES = calc_tables(
+    (
         "make-or-buy-volume",
         (
             "fixed_setup_cents",
@@ -45,8 +45,8 @@ OUTSOURCING_CASES = (
                 {"breakeven_pieces": None, "saving_cents": "0", "verdict": "equal_cost"},
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "capacity-reservation-cost",
         (
             "reserved_pieces_per_day",
@@ -83,8 +83,8 @@ OUTSOURCING_CASES = (
                 },
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "expedite-premium",
         (
             "pieces",
@@ -119,8 +119,8 @@ OUTSOURCING_CASES = (
                 {"benefit_cents": "110000", "net_benefit_cents": "10000", "verdict": "expedite"},
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "reject-chargeback",
         (
             "rejected_pieces",
@@ -161,8 +161,8 @@ OUTSOURCING_CASES = (
                 },
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "retention-financing-cost",
         ("payable_cents", "retention_bp", "retention_days", "annual_rate_bp"),
         [
@@ -190,8 +190,8 @@ OUTSOURCING_CASES = (
                 {"retained_cents": "0", "financing_cost_cents": "0", "verdict": "no_retention"},
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "dual-sourcing-split",
         (
             "total_pieces",
@@ -243,7 +243,7 @@ OUTSOURCING_CASES = (
                 },
             ),
         ],
-    )
+    ),
 )
 
 
