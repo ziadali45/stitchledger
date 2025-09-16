@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals, calc_table
+from tests.conftest import calc_cases, calc_refusals, calc_tables
 
-TRADE_RISK_CASES = (
-    calc_table(
+TRADE_RISK_CASES = calc_tables(
+    (
         "forfaiting-cost",
         ("receivable_cents", "discount_bp", "days_to_maturity", "fees_cents"),
         [
@@ -29,8 +29,8 @@ TRADE_RISK_CASES = (
                 },
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "packing-credit-interest",
         ("loan_cents", "annual_bp", "days", "order_value_cents"),
         [
@@ -55,8 +55,8 @@ TRADE_RISK_CASES = (
                 },
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "document-discrepancy-cost",
         (
             "shipment_value_cents",
@@ -86,8 +86,8 @@ TRADE_RISK_CASES = (
                 },
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "export-credit-cover",
         ("receivable_cents", "premium_bp", "cover_bp", "default_bp", "recovery_bp"),
         [
@@ -113,8 +113,8 @@ TRADE_RISK_CASES = (
                 },
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "certificate-renewal-plan",
         (
             "audit_fee_cents",
@@ -150,8 +150,8 @@ TRADE_RISK_CASES = (
                 },
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "freight-rate-lock",
         (
             "cbm",
@@ -190,7 +190,7 @@ TRADE_RISK_CASES = (
                 },
             ),
         ],
-    )
+    ),
 )
 
 

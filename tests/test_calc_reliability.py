@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals, calc_table
+from tests.conftest import calc_cases, calc_refusals, calc_tables
 
-RELIABILITY_CASES = (
-    calc_table(
+RELIABILITY_CASES = calc_tables(
+    (
         "oee-score",
         ("planned_minutes", "downtime_minutes", "ideal_pieces", "actual_pieces", "good_pieces"),
         [
@@ -33,8 +33,8 @@ RELIABILITY_CASES = (
             ),
             (("480", "480", "1000", "0", "0"), {"oee_pct": "0.00", "binding_loss": "availability"}),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "downtime-cost",
         (
             "downtime_hours",
@@ -62,8 +62,8 @@ RELIABILITY_CASES = (
                 },
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "spare-parts-stock",
         ("usage_per_month", "lead_time_months", "safety_stock", "unit_cost_cents"),
         [
@@ -88,8 +88,8 @@ RELIABILITY_CASES = (
                 },
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "maintenance-backlog-weeks",
         ("backlog_hours", "crew_hours_per_week", "target_weeks"),
         [
@@ -112,8 +112,8 @@ RELIABILITY_CASES = (
                 },
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "replacement-payback",
         (
             "new_machine_cost_cents",
@@ -136,8 +136,8 @@ RELIABILITY_CASES = (
                 {"payback_years": "2.00", "five_year_net_cents": "900000", "verdict": "replace"},
             ),
         ],
-    )
-    + calc_table(
+    ),
+    (
         "criticality-score",
         ("breakdowns_per_year", "downtime_hours_per_breakdown", "line_stop_bp"),
         [
@@ -160,7 +160,7 @@ RELIABILITY_CASES = (
                 },
             ),
         ],
-    )
+    ),
 )
 
 
