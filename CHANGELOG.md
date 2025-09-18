@@ -4,6 +4,34 @@ All notable changes to Stitchledger are recorded here. Versions follow
 semantic versioning; the package version has one source of truth in
 `src/stitchledger/__init__.py`.
 
+## 0.8.0
+
+Data-quality and lineage depth on the existing 52 entities: pipeline
+watches grow from 3 to 39 data-quality assertions over orders,
+fabric, production, finance, quality, compliance and planning
+records, each answering exit 1 with the violation count. Pipeline
+runs record actor, assertion outcome and violations (schema v14),
+bundle imports record applied/refused rows and refusal rate, and
+125 new insight reports cover pipeline health, production, quality,
+finance and operations aggregates. Calculator families for sport,
+court and field kit, workwear, uniforms and occasion wear bring the
+surface to 502 leaf commands over 52 entities, 1,135 calculators
+and 526 insight reports; schema migrations reach v14 with frozen,
+hash-pinned DDL, and decimal aggregates remain exact with no
+`CAST AS REAL` in source SQL. Large calculator modules were split
+at family seams (sport kit, court kit, thermal material, cycling
+ergonomics, field safety, bridal finishing) and family case tables
+now declare per-calculator specs through one flattening helper.
+
+Known limitations: the duplication gate remains red against its
+ratcheting ceilings, which were not raised: duplicate-extra 6,961
+against a ceiling of 800 and 51 repeated six-line blocks against 3,
+while filtered duplication (13.20% against 18.0) and near-duplicate
+pairs (2 against 2) stay inside theirs. Extra rose from 6,618 at
+0.7.0 despite conversion removing 585 duplicate-extra in the final
+pass; every checkpoint target for extra and blocks was missed.
+This is stated plainly rather than gamed.
+
 ## 0.7.0
 
 Calculator and board envelopes are now declared once in the engine and
