@@ -196,9 +196,8 @@ PIPELINE_WATCHES: dict[str, tuple[str, str]] = {
         "SELECT COUNT(*) AS n FROM operations WHERE smv_minutes COLLATE DEC <= '0'",
     ),
     "dq_roll_length": (
-        "rolls_inspected_beyond_length",
-        "SELECT COUNT(*) AS n FROM fabric_rolls"
-        " WHERE inspected_m COLLATE DEC > length_m COLLATE DEC",
+        "rolls_nonpositive_length",
+        "SELECT COUNT(*) AS n FROM fabric_rolls WHERE length_m COLLATE DEC <= '0'",
     ),
     "dq_trim_negative": (
         "trim_stock_negative_quantity",
