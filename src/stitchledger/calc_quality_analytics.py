@@ -87,7 +87,7 @@ def xbar_r_limits(values: Values) -> CalcResult:
 
 
 @C("lot_size:i sample_size:i defect_bp:bp accept_no:i")
-def defect_escape_probability(values: Values) -> dict[str, object]:
+def defect_escape_probability(values: Values) -> CalcResult:
     """Expected defects escaping in the unsampled part of an accepted lot.
 
     Acceptance probability is Poisson at the stated true defect
