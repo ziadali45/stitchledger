@@ -368,9 +368,8 @@ def _pipeline_run(ctx: Context, values: dict[str, object]) -> tuple[Payload, int
     pipeline_run_row = session.fetchone(
         sql, {"as_of": as_of.isoformat(), "warn_days": int(warn_days or "90")}
     )
-    summary: dict[str, object] = {
-        summary_key: row_int(pipeline_run_row, "n") if pipeline_run_row else 0
-    }
+    violations = row_int(pipeline_run_row, "n") if pipeline_run_row else 0
+    summary: dict[str, object] = {summary_key: violations}
     summary["as_of"] = as_of.isoformat()
     failed = kind in DQ_KINDS and summary[summary_key] != 0
     if kind in DQ_KINDS:
@@ -385,7 +384,7 @@ def _pipeline_run(ctx: Context, values: dict[str, object]) -> tuple[Payload, int
             "summary": json.dumps(summary, sort_keys=True),
             "actor": ctx.actor,
             "assertion": str(summary.get("assertion", "")),
-            "violations": int(summary[summary_key]) if kind in DQ_KINDS else 0,
+            "violations": violations if kind in DQ_KINDS else 0,
         },
         actor=ctx.actor,
         action="pipeline.run",
