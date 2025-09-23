@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 from tests.conftest import PIPELINE_KINDS, Cli
 
-from stitchledger import commands_data
+from stitchledger import __version__, commands_data
 from stitchledger.command_types import Context
 from stitchledger.config import Settings
 from stitchledger.store import Session
@@ -27,7 +27,7 @@ def test_init_idempotent_and_health(cli: Cli) -> None:
     assert health["tables"]["actors"] == 1
     assert health["records"] >= 3
     version = cli.ok("version")
-    assert version["version"] == "0.7.0"
+    assert version["version"] == __version__
 
 
 def test_health_before_init_refused(tmp_path: Path) -> None:
