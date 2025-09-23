@@ -295,10 +295,10 @@ def test_dq_operation_smv_fails_on_zero(factory: Cli) -> None:
     assert run["summary"]["operations_nonpositive_smv"] >= 1
 
 
-def test_dq_roll_length_fails_when_inspected_beyond(factory: Cli) -> None:
-    legacy_row(factory, "UPDATE fabric_rolls SET inspected_m = '99999' WHERE code = 'R-1'")
+def test_dq_roll_length_fails_when_nonpositive(factory: Cli) -> None:
+    legacy_row(factory, "UPDATE fabric_rolls SET length_m = '0' WHERE code = 'R-1'")
     run = factory.negative("pipeline run", kind="dq_roll_length", as_of="2026-03-20")
-    assert run["summary"]["rolls_inspected_beyond_length"] == 1
+    assert run["summary"]["rolls_nonpositive_length"] == 1
 
 
 def test_dq_trim_negative_fails(factory: Cli) -> None:
