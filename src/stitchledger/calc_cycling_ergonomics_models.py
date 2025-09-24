@@ -38,16 +38,6 @@ def cycling_bib_strap(values: Values) -> CalcResult:
     return "strap_wide" if strap >= 5 else "strap_narrow", {"strap_share_pct": pct(strap, torso)}
 
 
-@C("leg_gripper_cn required_cn")
-def cycling_leg_gripper(values: Values) -> CalcResult:
-    """Leg gripper force against ride-up resistance."""
-    grip = values.positive("leg_gripper_cn")
-    required = values.positive("required_cn")
-    return "gripper_holds" if grip >= required else "gripper_slips", {
-        "margin_cn": v.quantize(grip - required, "0.1")
-    }
-
-
 @C("reflective_area_cm2 required_cm2")
 def cycling_reflective_area(values: Values) -> CalcResult:
     """Reflective area on the kit against night visibility."""
@@ -55,36 +45,6 @@ def cycling_reflective_area(values: Values) -> CalcResult:
     required = values.positive("required_cm2")
     return "visible_held" if area >= required else "visible_low", {
         "margin_cm2": v.quantize(area - required, "0.1")
-    }
-
-
-@C("sleeve_length_cm arm_length_cm")
-def cycling_sleeve_length(values: Values) -> CalcResult:
-    """Aero sleeve length against arm length."""
-    sleeve = values.positive("sleeve_length_cm")
-    arm = values.positive("arm_length_cm")
-    return "sleeve_aero" if sleeve >= arm * Decimal("0.8") else "sleeve_short", {
-        "sleeve_share_pct": pct(sleeve, arm)
-    }
-
-
-@C("zip_length_cm torso_cm")
-def cycling_jersey_zip(values: Values) -> CalcResult:
-    """Full-length zip share of torso for ventilation."""
-    zip_cm = values.positive("zip_length_cm")
-    torso = values.positive("torso_cm")
-    return "zip_full" if zip_cm >= torso * Decimal("0.9") else "zip_partial", {
-        "zip_share_pct": pct(zip_cm, torso)
-    }
-
-
-@C("shorts_inseam_cm thigh_cm")
-def cycling_shorts_inseam(values: Values) -> CalcResult:
-    """Shorts inseam proportion of thigh length."""
-    inseam = values.positive("shorts_inseam_cm")
-    thigh = values.positive("thigh_cm")
-    return "inseam_long" if inseam >= thigh * Decimal("0.7") else "inseam_short", {
-        "inseam_share_pct": pct(inseam, thigh)
     }
 
 
@@ -98,26 +58,6 @@ def yoga_mat_cushioning(values: Values) -> CalcResult:
     }
 
 
-@C("legging_stretch_bp:bp required_bp:bp")
-def yoga_legging_stretch(values: Values) -> CalcResult:
-    """Legging four-way stretch against pose requirement."""
-    stretch = values.integer("legging_stretch_bp")
-    required = values.integer("required_bp")
-    return "stretch_held" if stretch >= required else "stretch_restricts", {
-        "margin_bp": stretch - required
-    }
-
-
-@C("strap_length_cm reach_cm")
-def yoga_strap_reach(values: Values) -> CalcResult:
-    """Yoga strap length against reach extension need."""
-    strap = values.positive("strap_length_cm")
-    reach = values.positive("reach_cm")
-    return "strap_reaches" if strap >= reach else "strap_short", {
-        "margin_cm": v.quantize(strap - reach, "0.1")
-    }
-
-
 @C("block_height_cm flexibility_cm")
 def yoga_block_support(values: Values) -> CalcResult:
     """Block height compensating flexibility shortfall."""
@@ -125,32 +65,6 @@ def yoga_block_support(values: Values) -> CalcResult:
     flexibility = values.decimal("flexibility_cm")
     return "block_supports" if block + flexibility >= 20 else "block_low", {
         "combined_cm": v.quantize(block + flexibility, "0.1")
-    }
-
-
-@C("top_stay_bp:bp required_bp:bp")
-def yoga_top_stay(values: Values) -> CalcResult:
-    """Top stay-put share in inversions against requirement."""
-    stay = values.integer("top_stay_bp")
-    required = values.integer("required_bp")
-    return "top_stays" if stay >= required else "top_slides", {"margin_bp": stay - required}
-
-
-@C("grip_socks_bp:bp required_bp:bp")
-def yoga_grip_socks(values: Values) -> CalcResult:
-    """Grip sock traction share against studio requirement."""
-    grip = values.integer("grip_socks_bp")
-    required = values.integer("required_bp")
-    return "grip_held" if grip >= required else "grip_slips", {"margin_bp": grip - required}
-
-
-@C("bolster_length_cm spine_cm")
-def yoga_bolster_support(values: Values) -> CalcResult:
-    """Bolster length against spine support length."""
-    bolster = values.positive("bolster_length_cm")
-    spine = values.positive("spine_cm")
-    return "bolster_supports" if bolster >= spine else "bolster_short", {
-        "margin_cm": v.quantize(bolster - spine, "0.1")
     }
 
 
@@ -162,16 +76,6 @@ def yoga_pose_pace(values: Values) -> CalcResult:
     pace = Decimal(minutes) / poses
     return "pace_flowing" if pace <= 2 else "pace_held", {
         "minutes_per_pose": v.quantize(pace, "0.01")
-    }
-
-
-@C("unisuit_stretch_bp:bp required_bp:bp")
-def rowing_unisuit_stretch(values: Values) -> CalcResult:
-    """Unisuit stretch against stroke movement requirement."""
-    stretch = values.integer("unisuit_stretch_bp")
-    required = values.integer("required_bp")
-    return "stroke_free" if stretch >= required else "stroke_restricted", {
-        "margin_bp": stretch - required
     }
 
 
@@ -193,16 +97,6 @@ def rowing_splash_top(values: Values) -> CalcResult:
     return "splash_held" if head >= required else "splash_leaks", {"margin_mm": head - required}
 
 
-@C("glove_grip_cn oar_tension_cn")
-def rowing_oar_grip(values: Values) -> CalcResult:
-    """Glove grip against oar handle tension."""
-    grip = values.positive("glove_grip_cn")
-    tension = values.positive("oar_tension_cn")
-    return "oar_held" if grip >= tension else "oar_slips", {
-        "margin_cn": v.quantize(grip - tension, "0.1")
-    }
-
-
 @C("visor_brim_cm face_width_cm")
 def rowing_visor_shade(values: Values) -> CalcResult:
     """Rowing visor brim shade proportion."""
@@ -221,16 +115,6 @@ def rowing_thermal_top(values: Values) -> CalcResult:
     return "thermal_held" if gsm >= 200 or temp >= 15 else "thermal_cold", {
         "gsm": gsm,
         "air_temp_c": v.quantize(temp, "0.1"),
-    }
-
-
-@C("shorts_inseam_cm thigh_cm")
-def rowing_shorts_inseam(values: Values) -> CalcResult:
-    """Rowing shorts inseam proportion of thigh."""
-    inseam = values.positive("shorts_inseam_cm")
-    thigh = values.positive("thigh_cm")
-    return "inseam_long" if inseam >= thigh * Decimal("0.7") else "inseam_short", {
-        "inseam_share_pct": pct(inseam, thigh)
     }
 
 
@@ -268,16 +152,6 @@ def triathlon_transition_time(values: Values) -> CalcResult:
     allowed = values.positive_int("allowed_seconds")
     return "transition_fast" if seconds <= allowed else "transition_slow", {
         "margin_seconds": allowed - seconds
-    }
-
-
-@C("race_belt_length_cm waist_cm")
-def triathlon_race_belt(values: Values) -> CalcResult:
-    """Race belt length ease over waist."""
-    belt = values.positive("race_belt_length_cm")
-    waist = values.positive("waist_cm")
-    return "belt_fits" if belt >= waist else "belt_tight", {
-        "ease_cm": v.quantize(belt - waist, "0.1")
     }
 
 
@@ -365,16 +239,6 @@ def running_cap_brim(values: Values) -> CalcResult:
     }
 
 
-@C("arm_sleeve_compression_bp:bp required_bp:bp")
-def running_arm_sleeve(values: Values) -> CalcResult:
-    """Arm sleeve compression against requirement."""
-    compression = values.integer("arm_sleeve_compression_bp")
-    required = values.integer("required_bp")
-    return "compression_held" if compression >= required else "compression_light", {
-        "margin_bp": compression - required
-    }
-
-
 @C("belt_pocket_count:i gels:i")
 def running_gel_belt(values: Values) -> CalcResult:
     """Gel belt pocket provision against gels carried."""
@@ -403,35 +267,6 @@ def badminton_shoe_grip(values: Values) -> CalcResult:
     }
 
 
-@C("shirt_weight_g body_weight_kg")
-def badminton_shirt_weight(values: Values) -> CalcResult:
-    """Badminton shirt weight in grams per kilogram of body weight."""
-    shirt = values.positive("shirt_weight_g")
-    body = values.positive("body_weight_kg")
-    per_kg = shirt / body
-    return "shirt_light" if per_kg <= 2 else "shirt_heavy", {"g_per_kg": v.quantize(per_kg, "0.01")}
-
-
-@C("shorts_length_cm thigh_cm")
-def badminton_shorts_length(values: Values) -> CalcResult:
-    """Badminton shorts length proportion of thigh."""
-    shorts = values.positive("shorts_length_cm")
-    thigh = values.positive("thigh_cm")
-    return "shorts_classic" if shorts >= thigh * Decimal("0.8") else "shorts_short", {
-        "shorts_share_pct": pct(shorts, thigh)
-    }
-
-
-@C("wristband_absorbency_ml sweat_ml")
-def badminton_wristband(values: Values) -> CalcResult:
-    """Wristband absorbency against match sweat volume."""
-    absorbency = values.positive("wristband_absorbency_ml")
-    sweat = values.positive("sweat_ml")
-    return "wristband_holds" if absorbency >= sweat else "wristband_saturated", {
-        "margin_ml": v.quantize(absorbency - sweat, "0.1")
-    }
-
-
 @C("sock_cushion_mm court_hours")
 def badminton_sock_cushion(values: Values) -> CalcResult:
     """Sock cushioning thickness against court hours."""
@@ -442,33 +277,80 @@ def badminton_sock_cushion(values: Values) -> CalcResult:
     }
 
 
-@C("skirt_length_cm thigh_cm")
-def badminton_skirt_length(values: Values) -> CalcResult:
-    """Badminton skirt length proportion of thigh."""
-    skirt = values.positive("skirt_length_cm")
-    thigh = values.positive("thigh_cm")
-    return "skirt_classic" if skirt >= thigh * Decimal("0.8") else "skirt_short", {
-        "skirt_share_pct": pct(skirt, thigh)
-    }
+C.margins(
+    "cycling-leg-gripper|leg_gripper_cn required_cn|"
+    "gripper_holds|gripper_slips|margin_cn|0.1|"
+    "Leg gripper force against ride-up resistance.",
+    "yoga-strap-reach|strap_length_cm reach_cm|"
+    "strap_reaches|strap_short|margin_cm|0.1|"
+    "Yoga strap length against reach extension need.",
+    "yoga-bolster-support|bolster_length_cm spine_cm|"
+    "bolster_supports|bolster_short|margin_cm|0.1|"
+    "Bolster length against spine support length.",
+    "rowing-oar-grip|glove_grip_cn oar_tension_cn|"
+    "oar_held|oar_slips|margin_cn|0.1|"
+    "Glove grip against oar handle tension.",
+    "triathlon-race-belt|race_belt_length_cm waist_cm|"
+    "belt_fits|belt_tight|ease_cm|0.1|"
+    "Race belt length ease over waist.",
+    "badminton-wristband|wristband_absorbency_ml sweat_ml|"
+    "wristband_holds|wristband_saturated|margin_ml|0.1|"
+    "Wristband absorbency against match sweat volume.",
+    "badminton-headband|headband_absorbency_ml sweat_ml|"
+    "headband_holds|headband_saturated|margin_ml|0.1|"
+    "Headband absorbency against match sweat volume.",
+)
 
 
-@C("headband_absorbency_ml sweat_ml")
-def badminton_headband(values: Values) -> CalcResult:
-    """Headband absorbency against match sweat volume."""
-    absorbency = values.positive("headband_absorbency_ml")
-    sweat = values.positive("sweat_ml")
-    return "headband_holds" if absorbency >= sweat else "headband_saturated", {
-        "margin_ml": v.quantize(absorbency - sweat, "0.1")
-    }
+C.shares(
+    "cycling-sleeve-length|sleeve_length_cm arm_length_cm|"
+    "0.8|sleeve_aero|sleeve_short|sleeve_share_pct|"
+    "Aero sleeve length against arm length.",
+    "cycling-jersey-zip|zip_length_cm torso_cm|"
+    "0.9|zip_full|zip_partial|zip_share_pct|"
+    "Full-length zip share of torso for ventilation.",
+    "cycling-shorts-inseam|shorts_inseam_cm thigh_cm|"
+    "0.7|inseam_long|inseam_short|inseam_share_pct|"
+    "Shorts inseam proportion of thigh length.",
+    "rowing-shorts-inseam|shorts_inseam_cm thigh_cm|"
+    "0.7|inseam_long|inseam_short|inseam_share_pct|"
+    "Rowing shorts inseam proportion of thigh.",
+    "badminton-shorts-length|shorts_length_cm thigh_cm|"
+    "0.8|shorts_classic|shorts_short|shorts_share_pct|"
+    "Badminton shorts length proportion of thigh.",
+    "badminton-skirt-length|skirt_length_cm thigh_cm|"
+    "0.8|skirt_classic|skirt_short|skirt_share_pct|"
+    "Badminton skirt length proportion of thigh.",
+)
 
 
-@C("kit_weight_g body_weight_kg")
-def badminton_kit_weight(values: Values) -> CalcResult:
-    """Badminton kit weight in grams per kilogram of body weight."""
-    kit = values.positive("kit_weight_g")
-    body = values.positive("body_weight_kg")
-    per_kg = kit / body
-    return "kit_light" if per_kg <= 6 else "kit_heavy", {"g_per_kg": v.quantize(per_kg, "0.01")}
+C.bps(
+    "yoga-legging-stretch|legging_stretch_bp:bp required_bp:bp|"
+    "stretch_held|stretch_restricts|"
+    "Legging four-way stretch against pose requirement.",
+    "yoga-top-stay|top_stay_bp:bp required_bp:bp|"
+    "top_stays|top_slides|"
+    "Top stay-put share in inversions against requirement.",
+    "yoga-grip-socks|grip_socks_bp:bp required_bp:bp|"
+    "grip_held|grip_slips|"
+    "Grip sock traction share against studio requirement.",
+    "rowing-unisuit-stretch|unisuit_stretch_bp:bp required_bp:bp|"
+    "stroke_free|stroke_restricted|"
+    "Unisuit stretch against stroke movement requirement.",
+    "running-arm-sleeve|arm_sleeve_compression_bp:bp required_bp:bp|"
+    "compression_held|compression_light|"
+    "Arm sleeve compression against requirement.",
+)
+
+
+C.per_kgs(
+    "badminton-shirt-weight|shirt_weight_g body_weight_kg|"
+    "2|shirt_light|shirt_heavy|"
+    "Badminton shirt weight in grams per kilogram of body weight.",
+    "badminton-kit-weight|kit_weight_g body_weight_kg|"
+    "6|kit_light|kit_heavy|"
+    "Badminton kit weight in grams per kilogram of body weight.",
+)
 
 
 CYCLING_ERGONOMICS_CALCS: tuple[Calc, ...] = C.calcs

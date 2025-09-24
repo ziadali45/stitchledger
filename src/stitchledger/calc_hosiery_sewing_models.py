@@ -46,16 +46,6 @@ def hosiery_size_grading(values: Values) -> CalcResult:
     }
 
 
-@C("elastic_power_cn required_cn")
-def hosiery_welt_grip(values: Values) -> CalcResult:
-    """Welt elastic power against the stay-up requirement."""
-    power = values.positive("elastic_power_cn")
-    required = values.positive("required_cn")
-    return "welt_holds" if power >= required else "welt_slips", {
-        "margin_cn": v.quantize(power - required, "0.1")
-    }
-
-
 @C("toe_seam_mm thickness_limit_mm")
 def hosiery_toe_seam(values: Values) -> CalcResult:
     """Toe seam thickness against the comfort limit."""
@@ -190,16 +180,6 @@ def dance_tutu_layers(values: Values) -> CalcResult:
     }
 
 
-@C("leotard_stretch_bp:bp required_bp:bp")
-def dance_leotard_stretch(values: Values) -> CalcResult:
-    """Leotard fabric stretch against movement requirement."""
-    stretch = values.integer("leotard_stretch_bp")
-    required = values.integer("required_bp")
-    return "stretch_held" if stretch >= required else "stretch_restricts", {
-        "margin_bp": stretch - required
-    }
-
-
 @C("pointe_ribbon_cm ankle_cm wraps:i")
 def dance_pointe_ribbon(values: Values) -> CalcResult:
     """Pointe shoe ribbon tails after ankle wraps."""
@@ -257,6 +237,20 @@ def dance_seam_strain(values: Values) -> CalcResult:
     strain = values.integer("seam_strain_bp")
     limit = values.integer("limit_bp")
     return "seam_holds" if strain <= limit else "seam_strains", {"margin_bp": limit - strain}
+
+
+C.margins(
+    "hosiery-welt-grip|elastic_power_cn required_cn|"
+    "welt_holds|welt_slips|margin_cn|0.1|"
+    "Welt elastic power against the stay-up requirement."
+)
+
+
+C.bps(
+    "dance-leotard-stretch|leotard_stretch_bp:bp required_bp:bp|"
+    "stretch_held|stretch_restricts|"
+    "Leotard fabric stretch against movement requirement."
+)
 
 
 HOSIERY_SEWING_CALCS: tuple[Calc, ...] = C.calcs
