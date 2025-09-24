@@ -16,8 +16,10 @@ from stitchledger.calc_dyehouse_models import DYEHOUSE_MODEL_CALCS
 from stitchledger.calc_embellishment_models import EMBELLISHMENT_MODEL_CALCS
 from stitchledger.calc_fabric_construction_models import FABRIC_CONSTRUCTION_CALCS
 from stitchledger.calc_finishing_models import FINISHING_MODEL_CALCS
+from stitchledger.calc_hosiery_sewing_models import HOSIERY_SEWING_CALCS
 from stitchledger.calc_laundry_models import LAUNDRY_MODEL_CALCS
 from stitchledger.calc_material_models import MATERIAL_MODEL_CALCS
+from stitchledger.calc_maternity_pattern_models import MATERNITY_PATTERN_CALCS
 from stitchledger.calc_operations_models import OPERATIONS_MODEL_CALCS
 from stitchledger.calc_pattern_models import PATTERN_MODEL_CALCS
 from stitchledger.calc_people import PEOPLE_CALCS
@@ -29,6 +31,7 @@ from stitchledger.calc_sewing_ops_models import SEWING_OPS_MODEL_CALCS
 from stitchledger.calc_sport_kit_models import SPORT_KIT_CALCS
 from stitchledger.calc_sustainability_models import SUSTAINABILITY_MODEL_CALCS
 from stitchledger.calc_thermal_material_models import THERMAL_MATERIAL_CALCS
+from stitchledger.calc_uniform_people_models import UNIFORM_PEOPLE_CALCS
 from stitchledger.calc_yarn_models import YARN_MODEL_CALCS
 from stitchledger.engine import Calc, CalcResult, Values, ceil, floor, grouped, pct
 from stitchledger.errors import out_of_range
@@ -298,6 +301,7 @@ PRODUCTION_CALCS: tuple[Calc, ...] = (
     + THERMAL_MATERIAL_CALCS
     + PEOPLE_CALCS
     + PEOPLE_MODEL_CALCS
+    + UNIFORM_PEOPLE_CALCS
     + SPORT_KIT_CALCS
     + COURT_KIT_CALCS
     + RELIABILITY_CALCS
@@ -312,7 +316,9 @@ PRODUCTION_CALCS: tuple[Calc, ...] = (
     + PRINTING_MODEL_CALCS
     + LAUNDRY_MODEL_CALCS
     + PATTERN_MODEL_CALCS
+    + MATERNITY_PATTERN_CALCS
     + SEWING_OPS_MODEL_CALCS
+    + HOSIERY_SEWING_CALCS
     + CLOTH_FINISHING_MODEL_CALCS
     + BRIDAL_FINISHING_CALCS
     + DYEHOUSE_MODEL_CALCS
