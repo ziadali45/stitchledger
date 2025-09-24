@@ -12,7 +12,7 @@ from datetime import date
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.render import BoardResult, Payload
+from stitchledger.render import BoardResult, Payload, board_payload
 from stitchledger.store import Session, row_int, row_text
 
 
@@ -52,9 +52,10 @@ def rework_repeat_board(session: Session, *, as_of: date) -> BoardResult:
                 "state": state,
             }
         )
-    return (
+    return board_payload(
         as_of,
         repeat_entries,
-        ("rework_systemic" if systemic else "rework_isolated"),
-        {"defect_codes": len(repeat_entries), "systemic_defects": systemic},
+        "rework_systemic" if systemic else "rework_isolated",
+        defect_codes=len(repeat_entries),
+        systemic_defects=systemic,
     )

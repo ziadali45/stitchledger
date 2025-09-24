@@ -281,4 +281,123 @@ def interlining_fusing_yield(values: Values) -> CalcResult:
     }
 
 
+@C("stretched_length_cm recovered_length_cm original_length_cm")
+def swim_elastic_recovery(values: Values) -> CalcResult:
+    """Elastic growth and recovery after stretch, against the original length."""
+    stretched = values.decimal("stretched_length_cm")
+    recovered = values.decimal("recovered_length_cm")
+    original = values.decimal("original_length_cm")
+    growth = recovered - original
+
+    return "elastic_recovered" if growth <= original * Decimal("0.02") else "elastic_grown", {
+        "growth_cm": v.quantize(growth, "0.01"),
+        "growth_pct": pct(growth, original),
+        "recovery_pct": pct(stretched - recovered, stretched - original)
+        if stretched > original
+        else Decimal(0),
+    }
+
+
+@C("strength_before_n strength_after_n exposure_hours")
+def swim_chlorine_resistance(values: Values) -> CalcResult:
+    """Strength retained after chlorinated-water exposure, per hour of loss."""
+    before = values.decimal("strength_before_n")
+    after = values.decimal("strength_after_n")
+    hours = values.decimal("exposure_hours")
+    retained = pct(after, before)
+
+    return "chlorine_resistant" if retained >= 80 else "chlorine_degraded", {
+        "retained_pct": retained,
+        "loss_per_hour_pct": v.quantize((Decimal(100) - retained) / hours, "0.0001"),
+    }
+
+
+@C("uv_transmittance_bp:bp transmittance_variance_bp:bp=0")
+def swim_upf_rating(values: Values) -> CalcResult:
+    """Ultraviolet protection factor from measured transmittance plus variance."""
+    transmittance = values.integer("uv_transmittance_bp")
+    variance = values.integer("transmittance_variance_bp")
+    effective = transmittance + variance
+    upf = Decimal(10000) / effective if effective else Decimal(999)
+
+    return "upf_excellent" if upf >= 50 else "upf_limited", {
+        "effective_transmittance_bp": effective,
+        "upf": v.quantize(min(upf, Decimal(999)), "0.1"),
+    }
+
+
+@C("shell_area_m2 lining_share_bp:bp garments:i waste_bp:bp=0")
+def swim_lining_consumption(values: Values) -> CalcResult:
+    """Lining area per garment and order from shell area and lined share."""
+    shell = values.decimal("shell_area_m2")
+    share = values.integer("lining_share_bp")
+    garments = values.positive_int("garments")
+    waste = values.integer("waste_bp")
+    net = shell * Decimal(share) / 10000
+    gross = net * (1 + Decimal(waste) / 10000)
+
+    return "lining_full" if share >= 9000 else "lining_partial", {
+        "net_m2_per_garment": v.quantize(net, "0.0001"),
+        "gross_m2_per_garment": v.quantize(gross, "0.0001"),
+        "order_lining_m2": v.quantize(gross * garments, "0.1"),
+    }
+
+
+@C("base_cup_volume_ml grade_step_ml sizes:i")
+def swim_cup_grading(values: Values) -> CalcResult:
+    """Cup volume range across the graded size set from base and step."""
+    base = values.decimal("base_cup_volume_ml")
+    step = values.decimal("grade_step_ml")
+    sizes = values.positive_int("sizes")
+    largest = base + step * (sizes - 1)
+
+    return "cup_range_wide" if largest >= base * 2 else "cup_range_standard", {
+        "smallest_ml": v.quantize(base, "0.1"),
+        "largest_ml": v.quantize(largest, "0.1"),
+        "range_ml": v.quantize(largest - base, "0.1"),
+    }
+
+
+@C("body_mass_kg straps:i safety_factor")
+def swim_strap_load(values: Values) -> CalcResult:
+    """Load per strap and required strength at the stated safety factor."""
+    mass = values.decimal("body_mass_kg")
+    straps = values.positive_int("straps")
+    factor = values.decimal("safety_factor")
+    load_n = mass * Decimal("9.81") / straps
+
+    return "strap_heavy_load" if load_n > 150 else "strap_standard", {
+        "load_per_strap_n": v.quantize(load_n, "0.1"),
+        "required_strength_n": v.quantize(load_n * factor, "0.1"),
+    }
+
+
+@C("panel_width_cm motif_width_cm repeats:i")
+def swim_print_placement(values: Values) -> CalcResult:
+    """Motif repeats against panel width: coverage, margin and fit."""
+    panel = values.decimal("panel_width_cm")
+    motif = values.decimal("motif_width_cm")
+    repeats = values.positive_int("repeats")
+    used = motif * repeats
+
+    return "print_fits" if used <= panel else "print_overflows", {
+        "used_width_cm": v.quantize(used, "0.1"),
+        "margin_cm": v.quantize(panel - used, "0.1"),
+        "coverage_pct": pct(used, panel),
+    }
+
+
+@C("colour_change_grade exposure_cycles:i required_grade")
+def swim_saltwater_fade(values: Values) -> CalcResult:
+    """Colour-change grade margin after saltwater exposure cycles."""
+    grade = values.decimal("colour_change_grade")
+    cycles = values.positive_int("exposure_cycles")
+    required = values.decimal("required_grade")
+
+    return "fade_held" if grade >= required else "fade_failed", {
+        "grade_margin": v.quantize(grade - required, "0.01"),
+        "cycles_tested": cycles,
+    }
+
+
 MATERIAL_MODEL_CALCS: tuple[Calc, ...] = C.calcs

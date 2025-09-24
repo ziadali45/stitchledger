@@ -13,7 +13,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.errors import out_of_range
-from stitchledger.render import BoardResult, Payload
+from stitchledger.render import BoardResult, Payload, board_payload
 from stitchledger.store import Session, row_int, row_text
 
 
@@ -72,11 +72,12 @@ def shade_lot_fragmentation(session: Session, *, as_of: date) -> BoardResult:
     fragmented = sum(
         1 for shade_lot_entry in fragmentation_entries if shade_lot_entry["state"] == "fragmented"
     )
-    return (
+    return board_payload(
         as_of,
         fragmentation_entries,
-        ("shade_fragmented" if fragmented else "shade_consolidated"),
-        {"fabric_colours": len(fragmentation_entries), "fragmented": fragmented},
+        "shade_fragmented" if fragmented else "shade_consolidated",
+        fabric_colours=len(fragmentation_entries),
+        fragmented=fragmented,
     )
 
 
@@ -122,11 +123,13 @@ def trim_cover_days(session: Session, *, as_of: date, daily_pieces: int = 1000) 
             }
         )
     low = sum(1 for trim_cover_entry in trim_entries if trim_cover_entry["state"] == "cover_low")
-    return (
+    return board_payload(
         as_of,
         trim_entries,
-        ("trim_cover_low" if low else "trim_cover_ok"),
-        {"daily_pieces": daily_pieces, "trim_items": len(trim_entries), "cover_low": low},
+        "trim_cover_low" if low else "trim_cover_ok",
+        daily_pieces=daily_pieces,
+        trim_items=len(trim_entries),
+        cover_low=low,
     )
 
 
@@ -162,11 +165,12 @@ def bundle_ageing_board(session: Session, *, as_of: date) -> BoardResult:
     aged_total = sum(
         int(str(bundle_ageing_entry["aged_pieces"])) for bundle_ageing_entry in bundle_entries
     )
-    return (
+    return board_payload(
         as_of,
         bundle_entries,
-        ("bundles_aged" if aged_total else "bundles_moving"),
-        {"stages": len(bundle_entries), "aged_pieces": aged_total},
+        "bundles_aged" if aged_total else "bundles_moving",
+        stages=len(bundle_entries),
+        aged_pieces=aged_total,
     )
 
 
@@ -201,9 +205,10 @@ def sample_ageing_board(session: Session, *, as_of: date) -> BoardResult:
     overdue_total = sum(
         int(str(sample_ageing_entry["overdue"])) for sample_ageing_entry in sample_entries
     )
-    return (
+    return board_payload(
         as_of,
         sample_entries,
-        ("samples_overdue" if overdue_total else "samples_current"),
-        {"sample_kinds": len(sample_entries), "overdue": overdue_total},
+        "samples_overdue" if overdue_total else "samples_current",
+        sample_kinds=len(sample_entries),
+        overdue=overdue_total,
     )

@@ -87,7 +87,7 @@ def xbar_r_limits(values: Values) -> CalcResult:
 
 
 @C("lot_size:i sample_size:i defect_bp:bp accept_no:i")
-def defect_escape_probability(values: Values) -> dict[str, object]:
+def defect_escape_probability(values: Values) -> CalcResult:
     """Expected defects escaping in the unsampled part of an accepted lot.
 
     Acceptance probability is Poisson at the stated true defect
@@ -111,13 +111,12 @@ def defect_escape_probability(values: Values) -> dict[str, object]:
         defect_escape_verdict = "escape_expected"
     else:
         defect_escape_verdict = "contained"
-    return {
+    return defect_escape_verdict, {
         "lambda": v.quantize(Decimal(sample) * defect_escape_rate, "0.0001"),
         "acceptance_probability_pct": v.quantize(acceptance * 100),
         "unsampled_pieces": unsampled,
         "expected_defects_in_lot": v.quantize(Decimal(lot) * defect_escape_rate),
         "expected_escaped_defects": v.quantize(expected_escaped),
-        "verdict": defect_escape_verdict,
     }
 
 

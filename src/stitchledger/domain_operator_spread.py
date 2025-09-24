@@ -12,7 +12,7 @@ from datetime import date
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.render import BoardResult, Payload
+from stitchledger.render import BoardResult, Payload, board_payload
 from stitchledger.store import Session, row_int, row_text
 
 
@@ -57,9 +57,10 @@ def operator_spread_board(session: Session, *, as_of: date) -> BoardResult:
                 "state": state,
             }
         )
-    return (
+    return board_payload(
         as_of,
         spread_entries,
-        ("spread_dispersed" if dispersed else "spread_tight"),
-        {"lines": len(spread_entries), "dispersed_lines": dispersed},
+        "spread_dispersed" if dispersed else "spread_tight",
+        lines=len(spread_entries),
+        dispersed_lines=dispersed,
     )

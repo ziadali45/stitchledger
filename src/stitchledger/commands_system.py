@@ -73,8 +73,174 @@ PIPELINE_WATCHES: dict[str, tuple[str, str]] = {
         "entries_defects_over_produced",
         "SELECT COUNT(*) AS n FROM production_entries WHERE defects > produced",
     ),
+    "dq_ship_window": (
+        "orders_ship_before_order",
+        "SELECT COUNT(*) AS n FROM purchase_orders WHERE ship_date < order_date",
+    ),
+    "dq_shipment_quantity": (
+        "orders_overshipped",
+        "SELECT COUNT(*) AS n FROM purchase_orders po"
+        " WHERE (SELECT COALESCE(SUM(s.quantity), 0) FROM shipments s"
+        "        WHERE s.po_id = po.id AND s.status != 'cancelled') > po.quantity",
+    ),
+    "dq_carton_double_shipped": (
+        "cartons_in_two_shipments",
+        "SELECT COUNT(*) AS n FROM (SELECT carton_id FROM shipment_cartons"
+        " GROUP BY carton_id HAVING COUNT(DISTINCT shipment_id) > 1)",
+    ),
+    "dq_lc_share": (
+        "orders_lc_over_subscribed",
+        "SELECT COUNT(*) AS n FROM (SELECT po_id FROM lc_milestones"
+        " WHERE status != 'cancelled' GROUP BY po_id HAVING SUM(pct_bp) > 10000)",
+    ),
+    "dq_booking_window": (
+        "bookings_eta_or_cutoff_inverted",
+        "SELECT COUNT(*) AS n FROM shipment_bookings WHERE eta < etd OR cutoff_date > etd",
+    ),
+    "dq_penalty_week": (
+        "penalties_days_beyond_week",
+        "SELECT COUNT(*) AS n FROM penalty_accruals WHERE days_late > week_no * 7",
+    ),
+    "dq_roll_inspected": (
+        "rolls_inspected_beyond_length",
+        "SELECT COUNT(*) AS n FROM fabric_rolls WHERE inspected_m COLLATE DEC > length_m",
+    ),
+    "dq_reservation_roll": (
+        "rolls_reserved_beyond_length",
+        "SELECT COUNT(*) AS n FROM fabric_rolls fr WHERE"
+        " (SELECT dec_sum(r.metres) FROM reservations r WHERE r.roll_id = fr.id"
+        "  AND r.status IN ('held', 'issued')) COLLATE DEC > fr.length_m",
+    ),
+    "dq_remnant_roll": (
+        "remnants_beyond_roll_length",
+        "SELECT COUNT(*) AS n FROM remnants rm JOIN fabric_rolls fr ON fr.id = rm.roll_id"
+        " WHERE rm.metres COLLATE DEC > fr.length_m",
+    ),
+    "dq_bundle_cutplan": (
+        "cut_plans_bundled_beyond_plan",
+        "SELECT COUNT(*) AS n FROM cut_plans cp WHERE"
+        " (SELECT COALESCE(SUM(b.quantity), 0) FROM bundles b"
+        "  WHERE b.cut_plan_id = cp.id) > cp.planned_qty",
+    ),
+    "dq_cutplan_order": (
+        "cut_plans_beyond_order_quantity",
+        "SELECT COUNT(*) AS n FROM cut_plans cp"
+        " JOIN purchase_orders po ON po.id = cp.po_id"
+        " WHERE cp.planned_qty > po.quantity",
+    ),
+    "dq_finishing_defects": (
+        "finishing_defects_beyond_quantity",
+        "SELECT COUNT(*) AS n FROM finishing_entries WHERE defects > quantity",
+    ),
+    "dq_invoice_overpaid": (
+        "invoices_paid_beyond_amount",
+        "SELECT COUNT(*) AS n FROM invoices WHERE paid_cents > amount_cents",
+    ),
+    "dq_debit_overpaid": (
+        "debit_notes_paid_beyond_amount",
+        "SELECT COUNT(*) AS n FROM debit_notes WHERE paid_cents > amount_cents",
+    ),
+    "dq_inspection_sample": (
+        "inspections_sample_beyond_lot",
+        "SELECT COUNT(*) AS n FROM inspections WHERE sample_size > lot_size",
+    ),
+    "dq_defect_total": (
+        "inspections_defect_total_mismatch",
+        "SELECT COUNT(*) AS n FROM inspections i WHERE i.defects_found > 0"
+        " AND (SELECT COALESCE(SUM(d.count), 0) FROM defect_records d"
+        "      WHERE d.inspection_id = i.id) != i.defects_found",
+    ),
+    "dq_rework_bundle": (
+        "rework_beyond_bundle_quantity",
+        "SELECT COUNT(*) AS n FROM rework_orders r JOIN bundles b ON b.id = r.bundle_id"
+        " WHERE r.quantity > b.quantity",
+    ),
+    "dq_subcontract_received": (
+        "subcontract_received_beyond_sent",
+        "SELECT COUNT(*) AS n FROM subcontract_orders WHERE received_qty + rejected_qty > quantity",
+    ),
+    "dq_certificate_window": (
+        "certificates_expiry_not_after_issue",
+        "SELECT COUNT(*) AS n FROM certificates WHERE expiry_date <= issued_date",
+    ),
+    "dq_capa_evidence": (
+        "capa_verified_without_evidence",
+        "SELECT COUNT(*) AS n FROM capa_actions WHERE status = 'verified' AND evidence = ''",
+    ),
+    "dq_sample_window": (
+        "samples_due_before_sent",
+        "SELECT COUNT(*) AS n FROM samples WHERE due_date < sent_date",
+    ),
+    "dq_tna_done": (
+        "tna_done_without_date",
+        "SELECT COUNT(*) AS n FROM tna_tasks WHERE status = 'done' AND done_date = ''",
+    ),
+    "dq_operator_efficiency": (
+        "operators_efficiency_beyond_full",
+        "SELECT COUNT(*) AS n FROM line_operators"
+        " WHERE status = 'active' AND efficiency_bp > 10000",
+    ),
+    "dq_incentive_cap": (
+        "incentive_payouts_beyond_cap",
+        "SELECT COUNT(*) AS n FROM incentive_payouts p"
+        " JOIN incentive_schemes s ON s.id = p.scheme_id"
+        " WHERE s.cap_cents_per_operator > 0"
+        " AND p.amount_cents > s.cap_cents_per_operator",
+    ),
+    "dq_bom_consumption": (
+        "bom_lines_nonpositive_consumption",
+        "SELECT COUNT(*) AS n FROM bom_lines WHERE consumption COLLATE DEC <= '0'",
+    ),
+    "dq_operation_smv": (
+        "operations_nonpositive_smv",
+        "SELECT COUNT(*) AS n FROM operations WHERE smv_minutes COLLATE DEC <= '0'",
+    ),
+    "dq_roll_length": (
+        "rolls_nonpositive_length",
+        "SELECT COUNT(*) AS n FROM fabric_rolls WHERE length_m COLLATE DEC <= '0'",
+    ),
+    "dq_trim_negative": (
+        "trim_stock_negative_quantity",
+        "SELECT COUNT(*) AS n FROM trim_stock WHERE quantity < 0",
+    ),
+    "dq_carton_weight": (
+        "packed_cartons_without_weight",
+        "SELECT COUNT(*) AS n FROM cartons"
+        " WHERE status = 'packed' AND gross_weight_kg COLLATE DEC <= '0'",
+    ),
+    "dq_invoice_dates": (
+        "invoices_due_before_issued",
+        "SELECT COUNT(*) AS n FROM invoices WHERE due_date < issued_date",
+    ),
+    "dq_sample_decision": (
+        "samples_decided_before_sent",
+        "SELECT COUNT(*) AS n FROM samples WHERE decision_date != '' AND decision_date < sent_date",
+    ),
+    "dq_maintenance_window": (
+        "maintenance_completed_before_scheduled",
+        "SELECT COUNT(*) AS n FROM maintenance_jobs"
+        " WHERE completed_date != '' AND completed_date < scheduled_date",
+    ),
+    "dq_meter_cost": (
+        "meter_readings_negative_cost",
+        "SELECT COUNT(*) AS n FROM meter_readings WHERE cost_cents < 0",
+    ),
+    "dq_label_serial": (
+        "label_batches_nonpositive_count",
+        "SELECT COUNT(*) AS n FROM label_batches WHERE label_count <= 0",
+    ),
+    "dq_wash_result": (
+        "wash_batches_done_without_result",
+        "SELECT COUNT(*) AS n FROM wash_batches WHERE status = 'done' AND result = ''",
+    ),
+    "dq_amendment_change": (
+        "amendments_applied_without_change",
+        "SELECT COUNT(*) AS n FROM order_amendments WHERE status = 'applied'"
+        " AND new_quantity IS NULL AND new_price_cents IS NULL"
+        " AND new_ship_date IS NULL",
+    ),
 }
-DQ_KINDS = frozenset({"dq_matrix", "dq_cartons", "dq_production"})
+DQ_KINDS = frozenset(kind for kind in PIPELINE_WATCHES if kind.startswith("dq_"))
 PIPELINE_KINDS = tuple(PIPELINE_WATCHES)
 # Settings the factory may tune; values validate on write so a bad
 # threshold never reaches the domain rule that reads it.
@@ -201,9 +367,8 @@ def _pipeline_run(ctx: Context, values: dict[str, object]) -> tuple[Payload, int
     pipeline_run_row = session.fetchone(
         sql, {"as_of": as_of.isoformat(), "warn_days": int(warn_days or "90")}
     )
-    summary: dict[str, object] = {
-        summary_key: row_int(pipeline_run_row, "n") if pipeline_run_row else 0
-    }
+    violations = row_int(pipeline_run_row, "n") if pipeline_run_row else 0
+    summary: dict[str, object] = {summary_key: violations}
     summary["as_of"] = as_of.isoformat()
     failed = kind in DQ_KINDS and summary[summary_key] != 0
     if kind in DQ_KINDS:
@@ -216,6 +381,9 @@ def _pipeline_run(ctx: Context, values: dict[str, object]) -> tuple[Payload, int
             "started_at": started,
             "finished_at": now_iso(),
             "summary": json.dumps(summary, sort_keys=True),
+            "actor": ctx.actor,
+            "assertion": str(summary.get("assertion", "")),
+            "violations": violations if kind in DQ_KINDS else 0,
         },
         actor=ctx.actor,
         action="pipeline.run",
@@ -227,8 +395,10 @@ def _pipeline_run(ctx: Context, values: dict[str, object]) -> tuple[Payload, int
 def _pipeline_health(ctx: Context, values: dict[str, object]) -> tuple[Payload, int]:
     session = ctx.db()
     _pipeline_health_rows = session.fetchall(
-        "SELECT kind, MAX(id) AS last_run, MAX(finished_at) AS last_finished"
-        " FROM pipeline_runs GROUP BY kind"
+        "SELECT kind, finished_at AS last_finished, actor AS last_actor,"
+        " assertion AS last_assertion, violations AS last_violations"
+        " FROM pipeline_runs WHERE id IN"
+        " (SELECT MAX(id) FROM pipeline_runs GROUP BY kind)"
     )
     seen = {str(r["kind"]): r for r in _pipeline_health_rows}
     out = [
@@ -236,6 +406,9 @@ def _pipeline_health(ctx: Context, values: dict[str, object]) -> tuple[Payload, 
             "kind": kind,
             "state": "completed" if kind in seen else "never_run",
             "last_finished": seen[kind]["last_finished"] if kind in seen else None,
+            "last_actor": seen[kind]["last_actor"] if kind in seen else None,
+            "last_assertion": seen[kind]["last_assertion"] if kind in seen else None,
+            "last_violations": seen[kind]["last_violations"] if kind in seen else None,
         }
         for kind in PIPELINE_KINDS
     ]

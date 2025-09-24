@@ -13,7 +13,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.errors import out_of_range
-from stitchledger.render import BoardResult, Payload
+from stitchledger.render import BoardResult, Payload, board_payload
 from stitchledger.store import Session, row_int, row_text
 
 
@@ -64,15 +64,13 @@ def machine_downtime_pareto(session: Session, *, as_of: date, days: int = 90) ->
         if downtime_rows and total_downtime
         else Decimal(0)
     )
-    return (
+    return board_payload(
         as_of,
         pareto_entries,
-        ("downtime_concentrated" if top_share > Decimal("0.5") else "downtime_spread"),
-        {
-            "days": days,
-            "machine_kinds": len(pareto_entries),
-            "total_downtime_minutes": total_downtime,
-        },
+        "downtime_concentrated" if top_share > Decimal("0.5") else "downtime_spread",
+        days=days,
+        machine_kinds=len(pareto_entries),
+        total_downtime_minutes=total_downtime,
     )
 
 
@@ -110,15 +108,13 @@ def maintenance_overdue_board(session: Session, *, as_of: date) -> BoardResult:
         )
     total_overdue = sum(int(str(entry["overdue_jobs"])) for entry in overdue_entries)
     over_month = sum(int(str(entry["jobs_over_month"])) for entry in overdue_entries)
-    return (
+    return board_payload(
         as_of,
         overdue_entries,
-        ("maintenance_backlogged" if over_month else "maintenance_current"),
-        {
-            "job_kinds": len(overdue_entries),
-            "overdue_jobs": total_overdue,
-            "jobs_over_month": over_month,
-        },
+        "maintenance_backlogged" if over_month else "maintenance_current",
+        job_kinds=len(overdue_entries),
+        overdue_jobs=total_overdue,
+        jobs_over_month=over_month,
     )
 
 
@@ -160,11 +156,13 @@ def utility_cost_board(session: Session, *, as_of: date, days: int = 30) -> Boar
                 "cost_per_day_cents": v.quantize(Decimal(kind_cost) / days),
             }
         )
-    return (
+    return board_payload(
         as_of,
         utility_entries,
-        ("utility_cost_recorded" if utility_entries else "no_meter_readings"),
-        {"days": days, "utility_kinds": len(utility_entries), "total_cost_cents": total_cost},
+        "utility_cost_recorded" if utility_entries else "no_meter_readings",
+        days=days,
+        utility_kinds=len(utility_entries),
+        total_cost_cents=total_cost,
     )
 
 
@@ -210,9 +208,10 @@ def subcontractor_performance_board(session: Session, *, as_of: date) -> BoardRe
             }
         )
     overdue_qty = sum(int(str(entry["overdue_open_qty"])) for entry in vendor_entries)
-    return (
+    return board_payload(
         as_of,
         vendor_entries,
-        ("subcontract_overdue" if overdue_qty else "subcontract_current"),
-        {"vendors": len(vendor_entries), "overdue_open_qty": overdue_qty},
+        "subcontract_overdue" if overdue_qty else "subcontract_current",
+        vendors=len(vendor_entries),
+        overdue_open_qty=overdue_qty,
     )

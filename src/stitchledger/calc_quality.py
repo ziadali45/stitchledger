@@ -9,10 +9,12 @@ from statistics import NormalDist
 from stitchledger import validate as v
 from stitchledger.calc_capa import CAPA_CALCS
 from stitchledger.calc_compliance_models import COMPLIANCE_MODEL_CALCS
+from stitchledger.calc_cycling_ergonomics_models import CYCLING_ERGONOMICS_CALCS
 from stitchledger.calc_ergonomics_models import ERGONOMICS_MODEL_CALCS
 from stitchledger.calc_fabric_physical_models import FABRIC_PHYSICAL_CALCS
 from stitchledger.calc_fabric_surface_models import FABRIC_SURFACE_CALCS
 from stitchledger.calc_fastness_models import FASTNESS_MODEL_CALCS
+from stitchledger.calc_field_safety_models import FIELD_SAFETY_CALCS
 from stitchledger.calc_fire_safety_models import FIRE_SAFETY_MODEL_CALCS
 from stitchledger.calc_lab_models import LAB_MODEL_CALCS
 from stitchledger.calc_lab_testing_models import LAB_TESTING_MODEL_CALCS
@@ -220,10 +222,12 @@ QUALITY_CALCS: tuple[Calc, ...] = (
     + FABRIC_SURFACE_CALCS
     + WORKPLACE_MODEL_CALCS
     + SAFETY_MODEL_CALCS
+    + FIELD_SAFETY_CALCS
     + LAB_MODEL_CALCS
     + FASTNESS_MODEL_CALCS
     + FIRE_SAFETY_MODEL_CALCS
     + LAB_TESTING_MODEL_CALCS
     + METROLOGY_MODEL_CALCS
     + ERGONOMICS_MODEL_CALCS
+    + CYCLING_ERGONOMICS_CALCS
 )
