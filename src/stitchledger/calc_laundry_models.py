@@ -188,4 +188,165 @@ def bleach_strength_dilution(values: Values) -> CalcResult:
     }
 
 
+@C("garments:i garment_weight_kg machine_capacity_kg")
+def denim_stone_wash_load(values: Values) -> CalcResult:
+    """Stone-wash batches and load share for a denim order.
+
+    Denim washes by weight, not pieces: garment count times unit
+    weight over rated machine capacity states the batch count, and
+    a part batch still occupies a full cycle of water and time.
+    """
+    garments = values.positive_int("garments")
+    unit_kg = values.positive("garment_weight_kg")
+    capacity_kg = values.positive("machine_capacity_kg")
+    total_kg = Decimal(garments) * unit_kg
+    batches = ceil(total_kg / capacity_kg)
+    return "wash_overloaded" if total_kg > capacity_kg * batches else "wash_planned", {
+        "total_kg": v.quantize(total_kg, "0.1"),
+        "batches": batches,
+        "kg_per_batch": v.quantize(total_kg / batches, "0.1"),
+        "load_pct": v.quantize(total_kg * 100 / (capacity_kg * batches)),
+    }
+
+
+@C("fabric_kg dose_g_per_kg enzyme_rate_cents_per_kg:m")
+def denim_enzyme_dose(values: Values) -> CalcResult:
+    """Cellulase dose and cost for a denim enzyme wash.
+
+    Dose is stated on weight of fabric, so grams scale with the
+    load; cost at the enzyme rate states whether the bio-stone
+    route really undercuts pumice on this order.
+    """
+    fabric_kg = values.positive("fabric_kg")
+    dose_g = values.positive("dose_g_per_kg")
+    rate_cents = values.positive_int("enzyme_rate_cents_per_kg")
+    enzyme_g = fabric_kg * dose_g
+    cost_cents = ceil(enzyme_g * rate_cents / 1000)
+    return "enzyme_dear" if cost_cents > 50000 else "enzyme_standard", {
+        "enzyme_grams": v.quantize(enzyme_g, "0.1"),
+        "enzyme_cost_cents": cost_cents,
+        "cents_per_kg_fabric": v.quantize(Decimal(cost_cents) / fabric_kg),
+    }
+
+
+@C("bleach_litres neutraliser_g_per_litre")
+def denim_bleach_neutraliser(values: Values) -> CalcResult:
+    """Neutraliser grams to quench a bleach bath before discharge.
+
+    Residual hypochlorite keeps eating fibre after the wash stops;
+    neutraliser dosed per litre of bleach states the quench the
+    operator weighs out before the bath drains.
+    """
+    bleach = values.positive("bleach_litres")
+    grams_per_litre = values.positive("neutraliser_g_per_litre")
+    total_g = bleach * grams_per_litre
+    return "quench_large" if total_g > 5000 else "quench_standard", {
+        "neutraliser_grams": v.quantize(total_g, "0.1"),
+        "neutraliser_kg": v.quantize(total_g / 1000, "0.001"),
+    }
+
+
+@C("before_cm after_cm tolerance_bp:bp")
+def denim_shrinkage_grade(values: Values) -> CalcResult:
+    """Wash shrinkage share against the buyer's tolerance.
+
+    Shrinkage is lost length over the pre-wash length; against
+    tolerance it decides whether the size spec survives the wash
+    recipe or the pattern allowance has to grow.
+    """
+    before = values.positive("before_cm")
+    after = values.positive("after_cm")
+    tolerance = values.bp_frac("tolerance_bp")
+    if after > before:
+        raise out_of_range("after length cannot exceed before length", field="after_cm")
+    shrink = (before - after) / before
+    return "shrinkage_beyond_tolerance" if shrink > tolerance else "shrinkage_within", {
+        "shrinkage_pct": v.quantize(shrink * 100),
+        "lost_cm": v.quantize(before - after),
+        "tolerance_pct": v.quantize(tolerance * 100),
+    }
+
+
+@C("garments:i minutes_each operators:i")
+def denim_whisker_time(values: Values) -> CalcResult:
+    """Hand-sanding elapsed hours for whisker and fading work.
+
+    Whiskers are operator-paced, so total minutes over operators
+    is elapsed time; against a shift it states whether the dry
+    process gates the wash schedule.
+    """
+    garments = values.positive_int("garments")
+    minutes_each = values.positive("minutes_each")
+    operators = values.positive_int("operators")
+    total_minutes = Decimal(garments) * minutes_each
+    elapsed = total_minutes / operators
+    return "dry_process_gate" if elapsed > 480 else "dry_process_held", {
+        "total_minutes": v.quantize(total_minutes, "0.1"),
+        "elapsed_hours": v.quantize(elapsed / 60),
+        "garments_per_operator_hour": v.quantize(Decimal(60) / minutes_each),
+    }
+
+
+@C("bath_litres rinses:i garments:i")
+def denim_water_per_garment(values: Values) -> CalcResult:
+    """Wash and rinse water litres charged to each garment.
+
+    Bath volume times fills (wash plus rinses) over garments is
+    the water footprint buyers audit; stated per garment it
+    compares recipes without hiding behind batch size.
+    """
+    bath = values.positive("bath_litres")
+    rinses = values.nonnegative_int("rinses")
+    garments = values.positive_int("garments")
+    total_litres = bath * (1 + rinses)
+    per_garment = total_litres / garments
+    return "water_heavy" if per_garment > 70 else "water_held", {
+        "total_litres": v.quantize(total_litres, "0.1"),
+        "litres_per_garment": v.quantize(per_garment, "0.1"),
+        "fills": 1 + rinses,
+    }
+
+
+@C("pumice_kg loss_bp:bp cycles:i")
+def denim_pumice_reuse(values: Values) -> CalcResult:
+    """Pumice remaining after repeated stone-wash cycles.
+
+    Stones lose a share of their mass each cycle to abrasion and
+    screening; compounding the retained share states when the
+    charge must be topped up to keep the wash effect.
+    """
+    pumice_kg = values.positive("pumice_kg")
+    loss = values.bp_frac("loss_bp")
+    cycles = values.positive_int("cycles")
+    if loss >= 1:
+        raise out_of_range("loss cannot reach the whole charge", field="loss_bp")
+    remaining = pumice_kg * (1 - loss) ** cycles
+    return "pumice_spent" if remaining < pumice_kg / 2 else "pumice_serviceable", {
+        "remaining_kg": v.quantize(remaining, "0.1"),
+        "lost_kg": v.quantize(pumice_kg - remaining, "0.1"),
+        "retained_pct": v.quantize(remaining * 100 / pumice_kg),
+    }
+
+
+@C("initial_lightness after_lightness target_delta")
+def denim_colour_loss(values: Values) -> CalcResult:
+    """Lightness gain from washing against the target fade.
+
+    Washing lifts lightness as indigo leaves; the gain against
+    the buyer's target delta states whether the recipe under- or
+    over-fades before bulk approval is signed.
+    """
+    initial = values.positive("initial_lightness")
+    after = values.positive("after_lightness")
+    target = values.positive("target_delta")
+    if after < initial:
+        raise out_of_range("after lightness cannot fall below initial", field="after_lightness")
+    delta = after - initial
+    return "fade_beyond_target" if delta > target else "fade_within_target", {
+        "lightness_delta": v.quantize(delta),
+        "delta_vs_target": v.quantize(delta - target),
+        "fade_share_pct": v.quantize(delta * 100 / target),
+    }
+
+
 LAUNDRY_MODEL_CALCS: tuple[Calc, ...] = C.calcs

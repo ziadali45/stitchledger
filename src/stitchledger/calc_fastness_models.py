@@ -11,7 +11,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped
+from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, pct
 from stitchledger.errors import out_of_range
 
 C = grouped("quality")
@@ -256,6 +256,94 @@ def button_impact_margin(values: Values) -> CalcResult:
         "energy_margin_j": v.quantize(energy_margin, "0.0001"),
         "margin_pct": v.quantize(energy_margin * 100 / required_energy),
         "garment_buttons": button_count,
+    }
+
+
+@C("spray_rating:i required_rating:i washes:i")
+def rain_spray_rating(values: Values) -> CalcResult:
+    """Spray-test rating after washing against the rainwear requirement."""
+    rating = values.positive_int("spray_rating")
+    required = values.positive_int("required_rating")
+    washes = values.nonnegative_int("washes")
+    return "spray_held" if rating >= required else "spray_wet_out", {
+        "rating_margin": rating - required,
+        "washes": washes,
+    }
+
+
+@C("head_before_mm:i head_after_mm:i")
+def rain_head_retention(values: Values) -> CalcResult:
+    """Hydrostatic head retained after washing and abrasion."""
+    before = values.positive_int("head_before_mm")
+    after = values.nonnegative_int("head_after_mm")
+    retained = pct(Decimal(after), Decimal(before))
+    return "head_retained" if retained >= 80 else "head_degraded", {
+        "retained_pct": retained,
+        "loss_mm": before - after,
+    }
+
+
+@C("seam_leak_minutes:i required_minutes:i pressure_mm:i")
+def rain_seam_leak(values: Values) -> CalcResult:
+    """Minutes to first seam leak under the stated water pressure."""
+    minutes = values.nonnegative_int("seam_leak_minutes")
+    required = values.positive_int("required_minutes")
+    pressure = values.positive_int("pressure_mm")
+    return "seam_sealed" if minutes >= required else "seam_leaks", {
+        "margin_minutes": minutes - required,
+        "pressure_mm": pressure,
+    }
+
+
+@C("dwr_grade:i initial_grade:i")
+def dwr_repellency_decay(values: Values) -> CalcResult:
+    """Durable water repellency grade decay from the initial finish."""
+    grade = values.nonnegative_int("dwr_grade")
+    initial = values.positive_int("initial_grade")
+    return "dwr_held" if grade >= initial - 1 else "dwr_decayed", {"grade_loss": initial - grade}
+
+
+@C("membrane_mvtr:i required_mvtr:i")
+def rain_membrane_breathability(values: Values) -> CalcResult:
+    """Membrane vapour transmission against the activity requirement."""
+    mvtr = values.positive_int("membrane_mvtr")
+    required = values.positive_int("required_mvtr")
+    return "membrane_breathes" if mvtr >= required else "membrane_clammy", {
+        "surplus": mvtr - required,
+        "ratio": v.quantize(Decimal(mvtr) / required, "0.001"),
+    }
+
+
+@C("hood_brim_cm face_width_cm")
+def rain_hood_coverage(values: Values) -> CalcResult:
+    """Hood brim projection against face width for rain shedding."""
+    brim = values.positive("hood_brim_cm")
+    face = values.positive("face_width_cm")
+    return "hood_sheds" if brim >= face / 2 else "hood_short", {
+        "coverage_ratio": v.quantize(brim / face, "0.001")
+    }
+
+
+@C("cuff_circumference_cm wrist_circumference_cm")
+def rain_cuff_seal(values: Values) -> CalcResult:
+    """Cuff circumference against wrist for a rain seal without binding."""
+    cuff = values.positive("cuff_circumference_cm")
+    wrist = values.positive("wrist_circumference_cm")
+    ease = cuff - wrist
+    return "cuff_sealed" if Decimal(0) <= ease <= 3 else "cuff_open", {
+        "ease_cm": v.quantize(ease, "0.1")
+    }
+
+
+@C("garment_weight_g rain_uptake_g")
+def rain_weight_gain(values: Values) -> CalcResult:
+    """Wet weight gain of the shell after rain exposure."""
+    weight = values.positive("garment_weight_g")
+    uptake = values.decimal("rain_uptake_g")
+    gain = pct(uptake, weight)
+    return "shell_sheds" if gain <= 10 else "shell_soaks", {
+        "gain_pct": gain,
+        "wet_weight_g": v.quantize(weight + uptake, "0.1"),
     }
 
 

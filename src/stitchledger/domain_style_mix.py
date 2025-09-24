@@ -12,7 +12,7 @@ from datetime import date
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.render import BoardResult, Payload
+from stitchledger.render import BoardResult, Payload, board_payload
 from stitchledger.store import Session, row_int, row_text
 
 
@@ -50,13 +50,11 @@ def style_mix_board(session: Session, *, as_of: date) -> BoardResult:
                 "state": "concentrated" if share > 50 else "balanced",
             }
         )
-    return (
+    return board_payload(
         as_of,
         mix_entries,
-        ("style_concentrated" if largest_share > 50 else "style_balanced"),
-        {
-            "categories": len(mix_entries),
-            "open_pieces": total_pieces,
-            "largest_share_pct": v.quantize(largest_share),
-        },
+        "style_concentrated" if largest_share > 50 else "style_balanced",
+        categories=len(mix_entries),
+        open_pieces=total_pieces,
+        largest_share_pct=v.quantize(largest_share),
     )

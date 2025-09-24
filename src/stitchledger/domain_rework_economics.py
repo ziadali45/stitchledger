@@ -10,7 +10,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 
 from stitchledger import validate as v
-from stitchledger.render import BoardResult, Payload
+from stitchledger.render import BoardResult, Payload, board_payload
 from stitchledger.store import Session, row_int
 
 
@@ -89,18 +89,16 @@ def rework_economics_board(
         rework_economics_verdict = "scrap_cheaper"
     else:
         rework_economics_verdict = "rework_cheaper_than_scrap"
-    return (
+    return board_payload(
         as_of,
         rework_economics_entries,
         rework_economics_verdict,
-        {
-            "rework_cents_per_piece": rework_rate,
-            "scrap_cents_per_piece": scrap_rate,
-            "daily_capacity_pieces": rework_economics_capacity,
-            "open_pieces": total_pieces,
-            "total_rework_cost_cents": total_rework,
-            "total_scrap_cost_cents": total_scrap,
-            "saving_vs_scrap_cents": total_scrap - total_rework,
-            "days_to_clear": clear_days,
-        },
+        rework_cents_per_piece=rework_rate,
+        scrap_cents_per_piece=scrap_rate,
+        daily_capacity_pieces=rework_economics_capacity,
+        open_pieces=total_pieces,
+        total_rework_cost_cents=total_rework,
+        total_scrap_cost_cents=total_scrap,
+        saving_vs_scrap_cents=total_scrap - total_rework,
+        days_to_clear=clear_days,
     )

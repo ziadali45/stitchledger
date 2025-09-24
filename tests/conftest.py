@@ -26,6 +26,42 @@ PIPELINE_KINDS = (
     "dq_matrix",
     "dq_cartons",
     "dq_production",
+    "dq_ship_window",
+    "dq_shipment_quantity",
+    "dq_carton_double_shipped",
+    "dq_lc_share",
+    "dq_booking_window",
+    "dq_penalty_week",
+    "dq_roll_inspected",
+    "dq_reservation_roll",
+    "dq_remnant_roll",
+    "dq_bundle_cutplan",
+    "dq_cutplan_order",
+    "dq_finishing_defects",
+    "dq_invoice_overpaid",
+    "dq_debit_overpaid",
+    "dq_inspection_sample",
+    "dq_defect_total",
+    "dq_rework_bundle",
+    "dq_subcontract_received",
+    "dq_certificate_window",
+    "dq_capa_evidence",
+    "dq_sample_window",
+    "dq_tna_done",
+    "dq_operator_efficiency",
+    "dq_incentive_cap",
+    "dq_bom_consumption",
+    "dq_operation_smv",
+    "dq_roll_length",
+    "dq_trim_negative",
+    "dq_carton_weight",
+    "dq_invoice_dates",
+    "dq_sample_decision",
+    "dq_maintenance_window",
+    "dq_meter_cost",
+    "dq_label_serial",
+    "dq_wash_result",
+    "dq_amendment_change",
 )
 
 
@@ -60,6 +96,42 @@ def assert_calc_refusal(name: str, params: dict[str, str], code: str = "out_of_r
     error = refused_call(run_calc, name, params)
     assert error.code == code
     assert error.exit_code == 2
+
+
+def calc_table(
+    name: str, params: tuple[str, ...], rows: list[tuple[tuple[object, ...], dict[str, object]]]
+) -> list[tuple[str, dict[str, str], dict[str, object]]]:
+    """Case rows for one calculator with parameter names stated once.
+
+    Each row is the parameter values in declared order (``None`` omits
+    an optional parameter) beside the exact expected outcomes, so a
+    family table states its parameter names once instead of repeating
+    the same dict keys in every case.
+    """
+    return [
+        (
+            name,
+            {
+                key: str(value)
+                for key, value in zip(params, values, strict=True)
+                if value is not None
+            },
+            expected,
+        )
+        for values, expected in rows
+    ]
+
+
+def calc_tables(
+    *specs: tuple[str, tuple[str, ...], list[tuple[tuple[object, ...], dict[str, object]]]],
+) -> list[tuple[str, dict[str, str], dict[str, object]]]:
+    """Flatten per-calculator case specs into one family table.
+
+    Each spec states a calculator name, its parameter names once and
+    its exact rows; the family file declares specs instead of
+    concatenating one calc_table call per calculator.
+    """
+    return [case for name, params, rows in specs for case in calc_table(name, params, rows)]
 
 
 def calc_cases(

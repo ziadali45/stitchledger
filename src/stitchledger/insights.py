@@ -18,8 +18,13 @@ from stitchledger import validate as v
 from stitchledger.errors import out_of_range, unusable
 from stitchledger.insights_ageing import AGEING_REPORTS
 from stitchledger.insights_finance import FINANCE_REPORTS
+from stitchledger.insights_finance_deep import FINANCE_DEEP_REPORTS
 from stitchledger.insights_operations import OPERATIONS_REPORTS
+from stitchledger.insights_operations_deep import OPERATIONS_DEEP_REPORTS
 from stitchledger.insights_orders import ORDERS_REPORTS
+from stitchledger.insights_pipeline import PIPELINE_REPORTS
+from stitchledger.insights_production_deep import PRODUCTION_DEEP_REPORTS
+from stitchledger.insights_quality_deep import QUALITY_DEEP_REPORTS
 from stitchledger.insights_risk import RISK_REPORTS
 from stitchledger.insights_round6 import ROUND6_REPORTS
 from stitchledger.insights_round6_more import ROUND6_MORE_REPORTS
@@ -45,6 +50,11 @@ REPORTS: tuple[Report, ...] = (
     + AGEING_REPORTS
     + VELOCITY_REPORTS
     + STRUCTURE_REPORTS
+    + PIPELINE_REPORTS
+    + PRODUCTION_DEEP_REPORTS
+    + QUALITY_DEEP_REPORTS
+    + FINANCE_DEEP_REPORTS
+    + OPERATIONS_DEEP_REPORTS
 )
 
 BY_NAME: dict[str, Report] = {report.name: report for report in REPORTS}

@@ -12,7 +12,7 @@ from datetime import date
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.render import BoardResult, Payload
+from stitchledger.render import BoardResult, Payload, board_payload
 from stitchledger.store import Session, row_int, row_text
 
 
@@ -163,9 +163,11 @@ def fabric_cover_horizon(session: Session, *, as_of: date) -> BoardResult:
         )
     short = sum(1 for fabric_cover_entry in cover_entries if fabric_cover_entry["state"] == "short")
     thin = sum(1 for fabric_cover_entry in cover_entries if fabric_cover_entry["state"] == "thin")
-    return (
+    return board_payload(
         as_of,
         cover_entries,
-        ("cover_short" if short else "cover_thin" if thin else "cover_ok"),
-        {"fabric_colours": len(cover_entries), "short": short, "thin": thin},
+        "cover_short" if short else "cover_thin" if thin else "cover_ok",
+        fabric_colours=len(cover_entries),
+        short=short,
+        thin=thin,
     )
