@@ -6,8 +6,6 @@ and field garments from measured garment and body dimensions.
 
 from __future__ import annotations
 
-from decimal import Decimal
-
 from stitchledger import validate as v
 from stitchledger.engine import Calc, CalcResult, Values, grouped, pct
 
@@ -24,14 +22,6 @@ def baseball_jersey_length(values: Values) -> CalcResult:
     }
 
 
-@C("pants_length_cm leg_cm")
-def baseball_pants_length(values: Values) -> CalcResult:
-    """Baseball pants length coverage of the leg."""
-    pants = values.positive("pants_length_cm")
-    leg = values.positive("leg_cm")
-    return "pants_full" if pants >= leg else "pants_knicker", {"coverage_pct": pct(pants, leg)}
-
-
 @C("cap_brim_cm face_width_cm")
 def baseball_cap_brim(values: Values) -> CalcResult:
     """Baseball cap brim shade proportion."""
@@ -39,16 +29,6 @@ def baseball_cap_brim(values: Values) -> CalcResult:
     face = values.positive("face_width_cm")
     return "brim_shades" if brim >= face / 2 else "brim_narrow", {
         "brim_ratio": v.quantize(brim / face, "0.001")
-    }
-
-
-@C("batting_glove_thickness_mm required_mm")
-def baseball_batting_glove(values: Values) -> CalcResult:
-    """Batting glove thickness against grip requirement."""
-    thickness = values.positive("batting_glove_thickness_mm")
-    required = values.positive("required_mm")
-    return "grip_held" if thickness >= required else "grip_thin", {
-        "margin_mm": v.quantize(thickness - required, "0.01")
     }
 
 
@@ -61,25 +41,6 @@ def baseball_cleat_density(values: Values) -> CalcResult:
     return "traction_held" if density >= 7 else "traction_sparse", {
         "cleats_per_100cm2": v.quantize(density, "0.01")
     }
-
-
-@C("sliding_short_padding_mm required_mm")
-def baseball_sliding_short(values: Values) -> CalcResult:
-    """Sliding short padding against abrasion requirement."""
-    padding = values.positive("sliding_short_padding_mm")
-    required = values.positive("required_mm")
-    return "slide_protected" if padding >= required else "slide_exposed", {
-        "margin_mm": v.quantize(padding - required, "0.01")
-    }
-
-
-@C("undershirt_weight_g body_weight_kg")
-def baseball_undershirt_weight(values: Values) -> CalcResult:
-    """Undershirt weight in grams per kilogram of body weight."""
-    shirt = values.positive("undershirt_weight_g")
-    body = values.positive("body_weight_kg")
-    per_kg = shirt / body
-    return "shirt_light" if per_kg <= 3 else "shirt_heavy", {"g_per_kg": v.quantize(per_kg, "0.01")}
 
 
 @C("belt_length_cm waist_cm")
@@ -102,26 +63,6 @@ def volleyball_jersey_length(values: Values) -> CalcResult:
     }
 
 
-@C("shorts_length_cm thigh_cm")
-def volleyball_shorts_length(values: Values) -> CalcResult:
-    """Volleyball shorts length proportion of thigh."""
-    shorts = values.positive("shorts_length_cm")
-    thigh = values.positive("thigh_cm")
-    return "shorts_classic" if shorts >= thigh * Decimal("0.7") else "shorts_short", {
-        "shorts_share_pct": pct(shorts, thigh)
-    }
-
-
-@C("knee_pad_coverage_bp:bp required_bp:bp")
-def volleyball_knee_pad(values: Values) -> CalcResult:
-    """Knee pad coverage share against dive requirement."""
-    coverage = values.integer("knee_pad_coverage_bp")
-    required = values.integer("required_bp")
-    return "knee_covered" if coverage >= required else "knee_exposed", {
-        "margin_bp": coverage - required
-    }
-
-
 @C("shoe_grip required_grip")
 def volleyball_shoe_grip(values: Values) -> CalcResult:
     """Court shoe grip coefficient against requirement."""
@@ -129,16 +70,6 @@ def volleyball_shoe_grip(values: Values) -> CalcResult:
     required = values.positive("required_grip")
     return "grip_held" if grip >= required else "grip_slips", {
         "margin": v.quantize(grip - required, "0.001")
-    }
-
-
-@C("arm_sleeve_compression_bp:bp required_bp:bp")
-def volleyball_arm_sleeve(values: Values) -> CalcResult:
-    """Arm sleeve compression against requirement."""
-    compression = values.integer("arm_sleeve_compression_bp")
-    required = values.integer("required_bp")
-    return "compression_held" if compression >= required else "compression_light", {
-        "margin_bp": compression - required
     }
 
 
@@ -150,15 +81,6 @@ def volleyball_sock_height(values: Values) -> CalcResult:
     return "ankle_covered" if sock > ankle else "ankle_exposed", {
         "margin_cm": v.quantize(sock - ankle, "0.1")
     }
-
-
-@C("kit_weight_g body_weight_kg")
-def volleyball_kit_weight(values: Values) -> CalcResult:
-    """Volleyball kit weight in grams per kilogram of body weight."""
-    kit = values.positive("kit_weight_g")
-    body = values.positive("body_weight_kg")
-    per_kg = kit / body
-    return "kit_light" if per_kg <= 8 else "kit_heavy", {"g_per_kg": v.quantize(per_kg, "0.01")}
 
 
 @C("warmup_jacket_length_cm torso_cm")
@@ -181,45 +103,6 @@ def squash_shoe_grip(values: Values) -> CalcResult:
     }
 
 
-@C("eye_guard_coverage_bp:bp required_bp:bp")
-def squash_eye_guard(values: Values) -> CalcResult:
-    """Eye guard coverage share against requirement."""
-    coverage = values.integer("eye_guard_coverage_bp")
-    required = values.integer("required_bp")
-    return "eyes_covered" if coverage >= required else "eyes_exposed", {
-        "margin_bp": coverage - required
-    }
-
-
-@C("shirt_weight_g body_weight_kg")
-def squash_shirt_weight(values: Values) -> CalcResult:
-    """Squash shirt weight in grams per kilogram of body weight."""
-    shirt = values.positive("shirt_weight_g")
-    body = values.positive("body_weight_kg")
-    per_kg = shirt / body
-    return "shirt_light" if per_kg <= 2 else "shirt_heavy", {"g_per_kg": v.quantize(per_kg, "0.01")}
-
-
-@C("shorts_length_cm thigh_cm")
-def squash_shorts_length(values: Values) -> CalcResult:
-    """Squash shorts length proportion of thigh."""
-    shorts = values.positive("shorts_length_cm")
-    thigh = values.positive("thigh_cm")
-    return "shorts_classic" if shorts >= thigh * Decimal("0.8") else "shorts_short", {
-        "shorts_share_pct": pct(shorts, thigh)
-    }
-
-
-@C("wristband_absorbency_ml sweat_ml")
-def squash_wristband(values: Values) -> CalcResult:
-    """Wristband absorbency against match sweat volume."""
-    absorbency = values.positive("wristband_absorbency_ml")
-    sweat = values.positive("sweat_ml")
-    return "wristband_holds" if absorbency >= sweat else "wristband_saturated", {
-        "margin_ml": v.quantize(absorbency - sweat, "0.1")
-    }
-
-
 @C("sock_cushion_mm court_hours")
 def squash_sock_cushion(values: Values) -> CalcResult:
     """Sock cushioning thickness against court hours."""
@@ -230,23 +113,62 @@ def squash_sock_cushion(values: Values) -> CalcResult:
     }
 
 
-@C("headband_absorbency_ml sweat_ml")
-def squash_headband(values: Values) -> CalcResult:
-    """Headband absorbency against match sweat volume."""
-    absorbency = values.positive("headband_absorbency_ml")
-    sweat = values.positive("sweat_ml")
-    return "headband_holds" if absorbency >= sweat else "headband_saturated", {
-        "margin_ml": v.quantize(absorbency - sweat, "0.1")
-    }
+C.shares(
+    "baseball-pants-length|pants_length_cm leg_cm|"
+    "1|pants_full|pants_knicker|coverage_pct|"
+    "Baseball pants length coverage of the leg.",
+    "volleyball-shorts-length|shorts_length_cm thigh_cm|"
+    "0.7|shorts_classic|shorts_short|shorts_share_pct|"
+    "Volleyball shorts length proportion of thigh.",
+    "squash-shorts-length|shorts_length_cm thigh_cm|"
+    "0.8|shorts_classic|shorts_short|shorts_share_pct|"
+    "Squash shorts length proportion of thigh.",
+)
 
 
-@C("kit_weight_g body_weight_kg")
-def squash_kit_weight(values: Values) -> CalcResult:
-    """Squash kit weight in grams per kilogram of body weight."""
-    kit = values.positive("kit_weight_g")
-    body = values.positive("body_weight_kg")
-    per_kg = kit / body
-    return "kit_light" if per_kg <= 6 else "kit_heavy", {"g_per_kg": v.quantize(per_kg, "0.01")}
+C.margins(
+    "baseball-batting-glove|batting_glove_thickness_mm required_mm|"
+    "grip_held|grip_thin|margin_mm|0.01|"
+    "Batting glove thickness against grip requirement.",
+    "baseball-sliding-short|sliding_short_padding_mm required_mm|"
+    "slide_protected|slide_exposed|margin_mm|0.01|"
+    "Sliding short padding against abrasion requirement.",
+    "squash-wristband|wristband_absorbency_ml sweat_ml|"
+    "wristband_holds|wristband_saturated|margin_ml|0.1|"
+    "Wristband absorbency against match sweat volume.",
+    "squash-headband|headband_absorbency_ml sweat_ml|"
+    "headband_holds|headband_saturated|margin_ml|0.1|"
+    "Headband absorbency against match sweat volume.",
+)
+
+
+C.per_kgs(
+    "baseball-undershirt-weight|undershirt_weight_g body_weight_kg|"
+    "3|shirt_light|shirt_heavy|"
+    "Undershirt weight in grams per kilogram of body weight.",
+    "volleyball-kit-weight|kit_weight_g body_weight_kg|"
+    "8|kit_light|kit_heavy|"
+    "Volleyball kit weight in grams per kilogram of body weight.",
+    "squash-shirt-weight|shirt_weight_g body_weight_kg|"
+    "2|shirt_light|shirt_heavy|"
+    "Squash shirt weight in grams per kilogram of body weight.",
+    "squash-kit-weight|kit_weight_g body_weight_kg|"
+    "6|kit_light|kit_heavy|"
+    "Squash kit weight in grams per kilogram of body weight.",
+)
+
+
+C.bps(
+    "volleyball-knee-pad|knee_pad_coverage_bp:bp required_bp:bp|"
+    "knee_covered|knee_exposed|"
+    "Knee pad coverage share against dive requirement.",
+    "volleyball-arm-sleeve|arm_sleeve_compression_bp:bp required_bp:bp|"
+    "compression_held|compression_light|"
+    "Arm sleeve compression against requirement.",
+    "squash-eye-guard|eye_guard_coverage_bp:bp required_bp:bp|"
+    "eyes_covered|eyes_exposed|"
+    "Eye guard coverage share against requirement.",
+)
 
 
 COURT_KIT_CALCS: tuple[Calc, ...] = C.calcs
