@@ -63,16 +63,6 @@ def thermal_seam_comfort(values: Values) -> CalcResult:
     }
 
 
-@C("cuff_length_cm wrist_cm")
-def thermal_cuff_length(values: Values) -> CalcResult:
-    """Thumbhole cuff length beyond the wrist measurement."""
-    cuff = values.positive("cuff_length_cm")
-    wrist = values.positive("wrist_cm")
-    return "cuff_covers" if cuff >= wrist else "cuff_short", {
-        "margin_cm": v.quantize(cuff - wrist, "0.1")
-    }
-
-
 @C("odour_grade:i required_grade:i wears:i")
 def thermal_odour_retention(values: Values) -> CalcResult:
     """Odour grade after repeated wears against the requirement."""
@@ -160,16 +150,6 @@ def crossbody_strap_drop(values: Values) -> CalcResult:
     return "drop_hip" if drop >= torso else "drop_waist", {"drop_cm": v.quantize(drop, "0.1")}
 
 
-@C("glove_length_cm hand_length_cm")
-def glove_length_fit(values: Values) -> CalcResult:
-    """Glove length ease over hand length."""
-    glove = values.positive("glove_length_cm")
-    hand = values.positive("hand_length_cm")
-    return "glove_fits" if glove >= hand else "glove_short", {
-        "ease_cm": v.quantize(glove - hand, "0.1")
-    }
-
-
 @C("sock_cuff_cm ankle_cm")
 def sock_cuff_grip(values: Values) -> CalcResult:
     """Sock cuff circumference against ankle for stay-up grip."""
@@ -200,16 +180,6 @@ def fishing_vest_pockets(values: Values) -> CalcResult:
     }
 
 
-@C("sun_protection_bp:bp required_bp:bp")
-def fishing_sun_protection(values: Values) -> CalcResult:
-    """Sun protection share against the exposure requirement."""
-    protection = values.integer("sun_protection_bp")
-    required = values.integer("required_bp")
-    return "sun_held" if protection >= required else "sun_exposed", {
-        "margin_bp": protection - required
-    }
-
-
 @C("boot_sole_lugs:i lug_depth_mm")
 def fishing_wading_grip(values: Values) -> CalcResult:
     """Wading boot lug count and depth for river grip."""
@@ -217,16 +187,6 @@ def fishing_wading_grip(values: Values) -> CalcResult:
     depth = values.positive("lug_depth_mm")
     return "grip_held" if lugs >= 20 and depth >= 5 else "grip_slips", {
         "total_lug_mm": v.quantize(depth * lugs, "0.1")
-    }
-
-
-@C("jacket_pocket_depth_cm fly_box_cm")
-def fishing_fly_box_pocket(values: Values) -> CalcResult:
-    """Jacket pocket depth against fly box size."""
-    pocket = values.positive("jacket_pocket_depth_cm")
-    box = values.positive("fly_box_cm")
-    return "box_fits" if pocket >= box else "box_protrudes", {
-        "margin_cm": v.quantize(pocket - box, "0.1")
     }
 
 
@@ -287,16 +247,6 @@ def climbing_chalk_bag(values: Values) -> CalcResult:
     chalk = values.positive("chalk_g")
     return "chalk_ample" if volume >= chalk * 4 else "chalk_tight", {
         "ml_per_gram": v.quantize(volume / chalk, "0.01")
-    }
-
-
-@C("trouser_stretch_bp:bp required_bp:bp")
-def climbing_trouser_stretch(values: Values) -> CalcResult:
-    """Climbing trouser stretch against high-step requirement."""
-    stretch = values.integer("trouser_stretch_bp")
-    required = values.integer("required_bp")
-    return "step_free" if stretch >= required else "step_restricted", {
-        "margin_bp": stretch - required
     }
 
 
@@ -362,16 +312,6 @@ def surfing_board_volume(values: Values) -> CalcResult:
     }
 
 
-@C("leash_length_m board_length_m")
-def surfing_leash_length(values: Values) -> CalcResult:
-    """Leash length against board length."""
-    leash = values.positive("leash_length_m")
-    board = values.positive("board_length_m")
-    return "leash_matched" if leash >= board else "leash_short", {
-        "margin_m": v.quantize(leash - board, "0.01")
-    }
-
-
 @C("rashguard_upf:i required_upf:i")
 def surfing_rashguard_upf(values: Values) -> CalcResult:
     """Rashguard UPF rating against sun requirement."""
@@ -427,16 +367,6 @@ def sailing_foul_weather(values: Values) -> CalcResult:
     return "foulies_held" if head >= required else "foulies_leak", {"margin_mm": head - required}
 
 
-@C("lifejacket_buoyancy_n required_n")
-def sailing_lifejacket_buoyancy(values: Values) -> CalcResult:
-    """Lifejacket buoyancy against offshore requirement."""
-    buoyancy = values.positive("lifejacket_buoyancy_n")
-    required = values.positive("required_n")
-    return "buoyancy_held" if buoyancy >= required else "buoyancy_low", {
-        "margin_n": v.quantize(buoyancy - required, "0.1")
-    }
-
-
 @C("deck_shoe_grip required_grip")
 def sailing_deck_shoe_grip(values: Values) -> CalcResult:
     """Deck shoe wet grip coefficient against requirement."""
@@ -455,26 +385,6 @@ def sailing_salopette_height(values: Values) -> CalcResult:
     return "bib_high" if bib >= torso / 2 else "bib_low", {"bib_share_pct": pct(bib, torso)}
 
 
-@C("glove_grip_cn rope_tension_cn")
-def sailing_rope_glove(values: Values) -> CalcResult:
-    """Sailing glove grip against rope tension."""
-    grip = values.positive("glove_grip_cn")
-    tension = values.positive("rope_tension_cn")
-    return "rope_held" if grip >= tension else "rope_slips", {
-        "margin_cn": v.quantize(grip - tension, "0.1")
-    }
-
-
-@C("dry_bag_volume_litres gear_volume_litres")
-def sailing_dry_bag(values: Values) -> CalcResult:
-    """Dry bag volume against gear volume."""
-    bag = values.positive("dry_bag_volume_litres")
-    gear = values.positive("gear_volume_litres")
-    return "gear_fits" if bag >= gear else "gear_overflows", {
-        "margin_litres": v.quantize(bag - gear, "0.1")
-    }
-
-
 @C("thermal_layer_gsm:i sea_temp_c")
 def sailing_thermal_layer(values: Values) -> CalcResult:
     """Thermal layer weight against sea temperature class."""
@@ -483,14 +393,42 @@ def sailing_thermal_layer(values: Values) -> CalcResult:
     return "thermal_held" if gsm >= 200 or temp >= 18 else "thermal_cold", {"gsm": gsm}
 
 
-@C("hat_retainer_cm head_circumference_cm")
-def sailing_hat_retainer(values: Values) -> CalcResult:
-    """Hat retainer cord length against head circumference."""
-    cord = values.positive("hat_retainer_cm")
-    head = values.positive("head_circumference_cm")
-    return "hat_retained" if cord >= head else "hat_lost", {
-        "margin_cm": v.quantize(cord - head, "0.1")
-    }
+C.margins(
+    "thermal-cuff-length|cuff_length_cm wrist_cm|"
+    "cuff_covers|cuff_short|margin_cm|0.1|"
+    "Thumbhole cuff length beyond the wrist measurement.",
+    "glove-length-fit|glove_length_cm hand_length_cm|"
+    "glove_fits|glove_short|ease_cm|0.1|"
+    "Glove length ease over hand length.",
+    "fishing-fly-box-pocket|jacket_pocket_depth_cm fly_box_cm|"
+    "box_fits|box_protrudes|margin_cm|0.1|"
+    "Jacket pocket depth against fly box size.",
+    "surfing-leash-length|leash_length_m board_length_m|"
+    "leash_matched|leash_short|margin_m|0.01|"
+    "Leash length against board length.",
+    "sailing-lifejacket-buoyancy|lifejacket_buoyancy_n required_n|"
+    "buoyancy_held|buoyancy_low|margin_n|0.1|"
+    "Lifejacket buoyancy against offshore requirement.",
+    "sailing-rope-glove|glove_grip_cn rope_tension_cn|"
+    "rope_held|rope_slips|margin_cn|0.1|"
+    "Sailing glove grip against rope tension.",
+    "sailing-dry-bag|dry_bag_volume_litres gear_volume_litres|"
+    "gear_fits|gear_overflows|margin_litres|0.1|"
+    "Dry bag volume against gear volume.",
+    "sailing-hat-retainer|hat_retainer_cm head_circumference_cm|"
+    "hat_retained|hat_lost|margin_cm|0.1|"
+    "Hat retainer cord length against head circumference.",
+)
+
+
+C.bps(
+    "fishing-sun-protection|sun_protection_bp:bp required_bp:bp|"
+    "sun_held|sun_exposed|"
+    "Sun protection share against the exposure requirement.",
+    "climbing-trouser-stretch|trouser_stretch_bp:bp required_bp:bp|"
+    "step_free|step_restricted|"
+    "Climbing trouser stretch against high-step requirement.",
+)
 
 
 THERMAL_MATERIAL_CALCS: tuple[Calc, ...] = C.calcs

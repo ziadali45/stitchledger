@@ -187,16 +187,6 @@ def ski_insulation_rating(values: Values) -> CalcResult:
     }
 
 
-@C("powder_skirt_cm waist_cm")
-def ski_powder_skirt(values: Values) -> CalcResult:
-    """Powder skirt circumference ease over the waist."""
-    skirt = values.positive("powder_skirt_cm")
-    waist = values.positive("waist_cm")
-    return "powder_sealed" if skirt >= waist else "powder_open", {
-        "ease_cm": v.quantize(skirt - waist, "0.1")
-    }
-
-
 @C("pit_zip_cm torso_cm")
 def ski_pit_zip_ventilation(values: Values) -> CalcResult:
     """Underarm vent zip share of torso length."""
@@ -212,16 +202,6 @@ def ski_helmet_hood_fit(values: Values) -> CalcResult:
     hood = values.positive("hood_circumference_cm")
     return "hood_fits_helmet" if hood >= helmet else "hood_tight", {
         "clearance_cm": v.quantize(hood - helmet, "0.1")
-    }
-
-
-@C("gaiter_height_cm boot_height_cm")
-def ski_boot_gaiter(values: Values) -> CalcResult:
-    """Internal gaiter height against boot shaft height."""
-    gaiter = values.positive("gaiter_height_cm")
-    boot = values.positive("boot_height_cm")
-    return "gaiter_seals" if gaiter >= boot else "gaiter_short", {
-        "margin_cm": v.quantize(gaiter - boot, "0.1")
     }
 
 
@@ -252,6 +232,16 @@ def ski_bib_height(values: Values) -> CalcResult:
     bib = values.positive("bib_height_cm")
     torso = values.positive("torso_cm")
     return "bib_high" if bib >= torso / 2 else "bib_low", {"bib_share_pct": pct(bib, torso)}
+
+
+C.margins(
+    "ski-powder-skirt|powder_skirt_cm waist_cm|"
+    "powder_sealed|powder_open|ease_cm|0.1|"
+    "Powder skirt circumference ease over the waist.",
+    "ski-boot-gaiter|gaiter_height_cm boot_height_cm|"
+    "gaiter_seals|gaiter_short|margin_cm|0.1|"
+    "Internal gaiter height against boot shaft height.",
+)
 
 
 BRIDAL_FINISHING_CALCS: tuple[Calc, ...] = C.calcs

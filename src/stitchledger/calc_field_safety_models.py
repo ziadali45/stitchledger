@@ -10,16 +10,6 @@ from stitchledger.engine import Calc, CalcResult, Values, grouped, pct
 C = grouped("quality")
 
 
-@C("blaze_orange_bp:bp required_bp:bp")
-def hunting_blaze_orange(values: Values) -> CalcResult:
-    """Blaze orange coverage share against visibility requirement."""
-    coverage = values.integer("blaze_orange_bp")
-    required = values.integer("required_bp")
-    return "visible_held" if coverage >= required else "visible_low", {
-        "margin_bp": coverage - required
-    }
-
-
 @C("camo_pattern_scale_cm distance_m")
 def hunting_camo_scale(values: Values) -> CalcResult:
     """Camouflage pattern scale against engagement distance."""
@@ -45,16 +35,6 @@ def hunting_shell_pockets(values: Values) -> CalcResult:
     shells = values.positive_int("shells")
     return "shells_carried" if pockets * 10 >= shells else "shells_short", {
         "shells_per_pocket": v.quantize(Decimal(shells) / pockets, "0.01")
-    }
-
-
-@C("scent_control_bp:bp required_bp:bp")
-def hunting_scent_control(values: Values) -> CalcResult:
-    """Scent control treatment share against requirement."""
-    control = values.integer("scent_control_bp")
-    required = values.integer("required_bp")
-    return "scent_held" if control >= required else "scent_detectable", {
-        "margin_bp": control - required
     }
 
 
@@ -88,16 +68,6 @@ def hunting_quiet_fabric(values: Values) -> CalcResult:
     }
 
 
-@C("glove_weight_oz required_oz")
-def boxing_glove_weight(values: Values) -> CalcResult:
-    """Boxing glove weight against the bout requirement."""
-    weight = values.positive("glove_weight_oz")
-    required = values.positive("required_oz")
-    return "glove_class_held" if weight >= required else "glove_light", {
-        "margin_oz": v.quantize(weight - required, "0.1")
-    }
-
-
 @C("hand_wrap_length_m hand_circumference_cm")
 def boxing_hand_wrap(values: Values) -> CalcResult:
     """Hand wrap length in wraps around the hand."""
@@ -105,26 +75,6 @@ def boxing_hand_wrap(values: Values) -> CalcResult:
     hand = values.positive("hand_circumference_cm")
     wraps = wrap * 100 / hand
     return "wrap_ample" if wraps >= 20 else "wrap_short", {"wraps": v.quantize(wraps, "0.1")}
-
-
-@C("headguard_coverage_bp:bp required_bp:bp")
-def boxing_headguard(values: Values) -> CalcResult:
-    """Headguard coverage share against sparring requirement."""
-    coverage = values.integer("headguard_coverage_bp")
-    required = values.integer("required_bp")
-    return "headguard_held" if coverage >= required else "headguard_gap", {
-        "margin_bp": coverage - required
-    }
-
-
-@C("mouthguard_thickness_mm required_mm")
-def boxing_mouthguard(values: Values) -> CalcResult:
-    """Mouthguard thickness against impact requirement."""
-    thickness = values.positive("mouthguard_thickness_mm")
-    required = values.positive("required_mm")
-    return "mouthguard_held" if thickness >= required else "mouthguard_thin", {
-        "margin_mm": v.quantize(thickness - required, "0.01")
-    }
 
 
 @C("shorts_length_cm thigh_cm")
@@ -147,66 +97,12 @@ def boxing_boot_height(values: Values) -> CalcResult:
     }
 
 
-@C("robe_length_cm torso_cm")
-def boxing_robe_length(values: Values) -> CalcResult:
-    """Ring robe length share of torso."""
-    robe = values.positive("robe_length_cm")
-    torso = values.positive("torso_cm")
-    return "robe_long" if robe >= torso * Decimal("1.5") else "robe_short", {
-        "robe_share_pct": pct(robe, torso)
-    }
-
-
-@C("groin_guard_coverage_bp:bp required_bp:bp")
-def boxing_groin_guard(values: Values) -> CalcResult:
-    """Groin guard coverage share against requirement."""
-    coverage = values.integer("groin_guard_coverage_bp")
-    required = values.integer("required_bp")
-    return "guard_held" if coverage >= required else "guard_gap", {"margin_bp": coverage - required}
-
-
 @C("helmet_grille_gap_mm ball_diameter_mm")
 def cricket_helmet_grille(values: Values) -> CalcResult:
     """Helmet grille gap against ball diameter exclusion."""
     gap = values.positive("helmet_grille_gap_mm")
     ball = values.positive("ball_diameter_mm")
     return "ball_excluded" if gap < ball else "ball_enters", {"gap_share_pct": pct(gap, ball)}
-
-
-@C("pad_length_cm shin_cm")
-def cricket_pad_length(values: Values) -> CalcResult:
-    """Batting pad length coverage of the shin."""
-    pad = values.positive("pad_length_cm")
-    shin = values.positive("shin_cm")
-    return "shin_covered" if pad >= shin else "shin_exposed", {"coverage_pct": pct(pad, shin)}
-
-
-@C("glove_padding_mm required_mm")
-def cricket_glove_padding(values: Values) -> CalcResult:
-    """Batting glove padding against impact requirement."""
-    padding = values.positive("glove_padding_mm")
-    required = values.positive("required_mm")
-    return "padding_held" if padding >= required else "padding_thin", {
-        "margin_mm": v.quantize(padding - required, "0.01")
-    }
-
-
-@C("box_coverage_bp:bp required_bp:bp")
-def cricket_abdominal_guard(values: Values) -> CalcResult:
-    """Abdominal guard coverage share against requirement."""
-    coverage = values.integer("box_coverage_bp")
-    required = values.integer("required_bp")
-    return "guard_held" if coverage >= required else "guard_gap", {"margin_bp": coverage - required}
-
-
-@C("thigh_pad_coverage_bp:bp required_bp:bp")
-def cricket_thigh_pad(values: Values) -> CalcResult:
-    """Thigh pad coverage share against requirement."""
-    coverage = values.integer("thigh_pad_coverage_bp")
-    required = values.integer("required_bp")
-    return "thigh_covered" if coverage >= required else "thigh_exposed", {
-        "margin_bp": coverage - required
-    }
 
 
 @C("spike_count:i sole_area_cm2")
@@ -220,17 +116,6 @@ def cricket_spike_density(values: Values) -> CalcResult:
     }
 
 
-@C("sweater_weight_g body_weight_kg")
-def cricket_sweater_weight(values: Values) -> CalcResult:
-    """Cricket sweater weight in grams per kilogram of body weight."""
-    sweater = values.positive("sweater_weight_g")
-    body = values.positive("body_weight_kg")
-    per_kg = sweater / body
-    return "sweater_light" if per_kg <= 9 else "sweater_heavy", {
-        "g_per_kg": v.quantize(per_kg, "0.01")
-    }
-
-
 @C("trouser_length_cm leg_cm")
 def cricket_trouser_length(values: Values) -> CalcResult:
     """Cricket trouser length coverage of the leg."""
@@ -238,44 +123,6 @@ def cricket_trouser_length(values: Values) -> CalcResult:
     leg = values.positive("leg_cm")
     return "trouser_full" if trouser >= leg else "trouser_short", {
         "coverage_pct": pct(trouser, leg)
-    }
-
-
-@C("shin_guard_length_cm shin_cm")
-def hockey_shin_guard(values: Values) -> CalcResult:
-    """Shin guard length coverage of the shin."""
-    guard = values.positive("shin_guard_length_cm")
-    shin = values.positive("shin_cm")
-    return "shin_covered" if guard >= shin else "shin_exposed", {"coverage_pct": pct(guard, shin)}
-
-
-@C("glove_padding_mm required_mm")
-def hockey_glove_padding(values: Values) -> CalcResult:
-    """Hockey glove padding against stick impact requirement."""
-    padding = values.positive("glove_padding_mm")
-    required = values.positive("required_mm")
-    return "padding_held" if padding >= required else "padding_thin", {
-        "margin_mm": v.quantize(padding - required, "0.01")
-    }
-
-
-@C("mouthguard_thickness_mm required_mm")
-def hockey_mouthguard(values: Values) -> CalcResult:
-    """Hockey mouthguard thickness against requirement."""
-    thickness = values.positive("mouthguard_thickness_mm")
-    required = values.positive("required_mm")
-    return "mouthguard_held" if thickness >= required else "mouthguard_thin", {
-        "margin_mm": v.quantize(thickness - required, "0.01")
-    }
-
-
-@C("skirt_length_cm thigh_cm")
-def hockey_skirt_length(values: Values) -> CalcResult:
-    """Hockey skirt length proportion of thigh."""
-    skirt = values.positive("skirt_length_cm")
-    thigh = values.positive("thigh_cm")
-    return "skirt_classic" if skirt >= thigh * Decimal("0.8") else "skirt_short", {
-        "skirt_share_pct": pct(skirt, thigh)
     }
 
 
@@ -290,14 +137,6 @@ def hockey_stud_density(values: Values) -> CalcResult:
     }
 
 
-@C("sock_height_cm shin_cm")
-def hockey_sock_height(values: Values) -> CalcResult:
-    """Hockey sock height coverage of the shin."""
-    sock = values.positive("sock_height_cm")
-    shin = values.positive("shin_cm")
-    return "shin_covered" if sock >= shin else "shin_exposed", {"coverage_pct": pct(sock, shin)}
-
-
 @C("face_mask_gap_mm ball_diameter_mm")
 def hockey_face_mask(values: Values) -> CalcResult:
     """Face mask gap against ball diameter exclusion."""
@@ -306,13 +145,74 @@ def hockey_face_mask(values: Values) -> CalcResult:
     return "ball_excluded" if gap < ball else "ball_enters", {"gap_share_pct": pct(gap, ball)}
 
 
-@C("kit_weight_g body_weight_kg")
-def hockey_kit_weight(values: Values) -> CalcResult:
-    """Hockey kit weight in grams per kilogram of body weight."""
-    kit = values.positive("kit_weight_g")
-    body = values.positive("body_weight_kg")
-    per_kg = kit / body
-    return "kit_light" if per_kg <= 12 else "kit_heavy", {"g_per_kg": v.quantize(per_kg, "0.01")}
+C.bps(
+    "hunting-blaze-orange|blaze_orange_bp:bp required_bp:bp|"
+    "visible_held|visible_low|"
+    "Blaze orange coverage share against visibility requirement.",
+    "hunting-scent-control|scent_control_bp:bp required_bp:bp|"
+    "scent_held|scent_detectable|"
+    "Scent control treatment share against requirement.",
+    "boxing-headguard|headguard_coverage_bp:bp required_bp:bp|"
+    "headguard_held|headguard_gap|"
+    "Headguard coverage share against sparring requirement.",
+    "boxing-groin-guard|groin_guard_coverage_bp:bp required_bp:bp|"
+    "guard_held|guard_gap|"
+    "Groin guard coverage share against requirement.",
+    "cricket-abdominal-guard|box_coverage_bp:bp required_bp:bp|"
+    "guard_held|guard_gap|"
+    "Abdominal guard coverage share against requirement.",
+    "cricket-thigh-pad|thigh_pad_coverage_bp:bp required_bp:bp|"
+    "thigh_covered|thigh_exposed|"
+    "Thigh pad coverage share against requirement.",
+)
+
+
+C.margins(
+    "boxing-glove-weight|glove_weight_oz required_oz|"
+    "glove_class_held|glove_light|margin_oz|0.1|"
+    "Boxing glove weight against the bout requirement.",
+    "boxing-mouthguard|mouthguard_thickness_mm required_mm|"
+    "mouthguard_held|mouthguard_thin|margin_mm|0.01|"
+    "Mouthguard thickness against impact requirement.",
+    "cricket-glove-padding|glove_padding_mm required_mm|"
+    "padding_held|padding_thin|margin_mm|0.01|"
+    "Batting glove padding against impact requirement.",
+    "hockey-glove-padding|glove_padding_mm required_mm|"
+    "padding_held|padding_thin|margin_mm|0.01|"
+    "Hockey glove padding against stick impact requirement.",
+    "hockey-mouthguard|mouthguard_thickness_mm required_mm|"
+    "mouthguard_held|mouthguard_thin|margin_mm|0.01|"
+    "Hockey mouthguard thickness against requirement.",
+)
+
+
+C.shares(
+    "boxing-robe-length|robe_length_cm torso_cm|"
+    "1.5|robe_long|robe_short|robe_share_pct|"
+    "Ring robe length share of torso.",
+    "cricket-pad-length|pad_length_cm shin_cm|"
+    "1|shin_covered|shin_exposed|coverage_pct|"
+    "Batting pad length coverage of the shin.",
+    "hockey-shin-guard|shin_guard_length_cm shin_cm|"
+    "1|shin_covered|shin_exposed|coverage_pct|"
+    "Shin guard length coverage of the shin.",
+    "hockey-skirt-length|skirt_length_cm thigh_cm|"
+    "0.8|skirt_classic|skirt_short|skirt_share_pct|"
+    "Hockey skirt length proportion of thigh.",
+    "hockey-sock-height|sock_height_cm shin_cm|"
+    "1|shin_covered|shin_exposed|coverage_pct|"
+    "Hockey sock height coverage of the shin.",
+)
+
+
+C.per_kgs(
+    "cricket-sweater-weight|sweater_weight_g body_weight_kg|"
+    "9|sweater_light|sweater_heavy|"
+    "Cricket sweater weight in grams per kilogram of body weight.",
+    "hockey-kit-weight|kit_weight_g body_weight_kg|"
+    "12|kit_light|kit_heavy|"
+    "Hockey kit weight in grams per kilogram of body weight.",
+)
 
 
 FIELD_SAFETY_CALCS: tuple[Calc, ...] = C.calcs

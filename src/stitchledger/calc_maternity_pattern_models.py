@@ -85,16 +85,6 @@ def adaptive_back_opening(values: Values) -> CalcResult:
     return "opening_full" if share >= 60 else "opening_partial", {"opening_share_pct": share}
 
 
-@C("label_height_mm required_height_mm")
-def tactile_label_size(values: Values) -> CalcResult:
-    """Tactile label height against the legibility requirement."""
-    height = values.positive("label_height_mm")
-    required = values.positive("required_height_mm")
-    return "label_legible" if height >= required else "label_small", {
-        "margin_mm": v.quantize(height - required, "0.01")
-    }
-
-
 @C("base_bust_cm grade_step_cm sizes:i")
 def plus_size_bust_grading(values: Values) -> CalcResult:
     """Bust measurement range across the plus-size grade."""
@@ -185,6 +175,13 @@ def plus_size_panel_layout(values: Values) -> CalcResult:
         "used_cm": v.quantize(used, "0.1"),
         "waste_cm": v.quantize(fabric - used, "0.1"),
     }
+
+
+C.margins(
+    "tactile-label-size|label_height_mm required_height_mm|"
+    "label_legible|label_small|margin_mm|0.01|"
+    "Tactile label height against the legibility requirement."
+)
 
 
 MATERNITY_PATTERN_CALCS: tuple[Calc, ...] = C.calcs

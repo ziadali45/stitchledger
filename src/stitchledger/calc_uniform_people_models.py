@@ -51,26 +51,6 @@ def scrubs_colour_coding(values: Values) -> CalcResult:
     return "colour_coded" if code in coded else "colour_uncoded", {"departments_coded": len(coded)}
 
 
-@C("hat_height_cm required_height_cm")
-def chef_hat_height(values: Values) -> CalcResult:
-    """Chef hat height against the house standard."""
-    height = values.positive("hat_height_cm")
-    required = values.positive("required_height_cm")
-    return "hat_standard" if height >= required else "hat_short", {
-        "margin_cm": v.quantize(height - required, "0.1")
-    }
-
-
-@C("apron_length_cm knee_height_cm")
-def chef_apron_coverage(values: Values) -> CalcResult:
-    """Apron length against knee height for splash coverage."""
-    apron = values.positive("apron_length_cm")
-    knee = values.positive("knee_height_cm")
-    return "apron_covers" if apron >= knee else "apron_short", {
-        "margin_cm": v.quantize(apron - knee, "0.1")
-    }
-
-
 @C("jacket_layers:i kitchen_temp_c")
 def chef_jacket_ventilation(values: Values) -> CalcResult:
     """Jacket layering against kitchen working temperature."""
@@ -108,16 +88,6 @@ def school_tie_length(values: Values) -> CalcResult:
     height = values.positive("pupil_height_cm")
     return "tie_proportioned" if tie <= height / 3 else "tie_long", {
         "tie_share_pct": pct(tie, height)
-    }
-
-
-@C("skirt_length_cm knee_height_cm")
-def school_skirt_length(values: Values) -> CalcResult:
-    """Skirt length against the school knee rule."""
-    skirt = values.positive("skirt_length_cm")
-    knee = values.positive("knee_height_cm")
-    return "skirt_compliant" if skirt >= knee else "skirt_short", {
-        "margin_cm": v.quantize(skirt - knee, "0.1")
     }
 
 
@@ -189,24 +159,6 @@ def equestrian_knee_patch(values: Values) -> CalcResult:
     }
 
 
-@C("seat_grip_bp:bp required_bp:bp")
-def equestrian_seat_grip(values: Values) -> CalcResult:
-    """Full-seat grip share against the stability requirement."""
-    grip = values.integer("seat_grip_bp")
-    required = values.integer("required_bp")
-    return "seat_secure" if grip >= required else "seat_slips", {"margin_bp": grip - required}
-
-
-@C("boot_height_cm calf_cm")
-def equestrian_boot_height(values: Values) -> CalcResult:
-    """Riding boot height against calf measurement."""
-    boot = values.positive("boot_height_cm")
-    calf = values.positive("calf_cm")
-    return "boot_tall" if boot >= calf else "boot_short", {
-        "margin_cm": v.quantize(boot - calf, "0.1")
-    }
-
-
 @C("jacket_length_cm torso_cm")
 def equestrian_show_jacket(values: Values) -> CalcResult:
     """Show jacket length share of torso."""
@@ -214,16 +166,6 @@ def equestrian_show_jacket(values: Values) -> CalcResult:
     torso = values.positive("torso_cm")
     return "jacket_classic" if jacket >= torso else "jacket_short", {
         "jacket_share_pct": pct(jacket, torso)
-    }
-
-
-@C("glove_grip_cn rein_tension_cn")
-def equestrian_rein_grip(values: Values) -> CalcResult:
-    """Glove grip force against rein tension."""
-    grip = values.positive("glove_grip_cn")
-    tension = values.positive("rein_tension_cn")
-    return "rein_held" if grip >= tension else "rein_slips", {
-        "margin_cn": v.quantize(grip - tension, "0.1")
     }
 
 
@@ -259,16 +201,6 @@ def equestrian_stock_tie(values: Values) -> CalcResult:
     }
 
 
-@C("skirt_length_cm thigh_cm")
-def tennis_skirt_length(values: Values) -> CalcResult:
-    """Tennis skirt length proportion of thigh."""
-    skirt = values.positive("skirt_length_cm")
-    thigh = values.positive("thigh_cm")
-    return "skirt_match" if skirt >= thigh * Decimal("0.8") else "skirt_short", {
-        "skirt_share_pct": pct(skirt, thigh)
-    }
-
-
 @C("ball_pocket_count:i balls:i")
 def tennis_ball_pocket(values: Values) -> CalcResult:
     """Ball pocket provision against balls carried."""
@@ -284,36 +216,6 @@ def tennis_visor_shade(values: Values) -> CalcResult:
     face = values.positive("face_width_cm")
     return "visor_shades" if brim >= face / 2 else "visor_narrow", {
         "brim_ratio": v.quantize(brim / face, "0.001")
-    }
-
-
-@C("sweatband_absorbency_ml sweat_ml")
-def tennis_sweatband_capacity(values: Values) -> CalcResult:
-    """Sweatband absorbency against match sweat volume."""
-    absorbency = values.positive("sweatband_absorbency_ml")
-    sweat = values.positive("sweat_ml")
-    return "sweatband_holds" if absorbency >= sweat else "sweatband_saturated", {
-        "margin_ml": v.quantize(absorbency - sweat, "0.1")
-    }
-
-
-@C("shoe_lateral_support_n required_n")
-def tennis_shoe_lateral(values: Values) -> CalcResult:
-    """Court shoe lateral support against change-of-direction load."""
-    support = values.positive("shoe_lateral_support_n")
-    required = values.positive("required_n")
-    return "lateral_held" if support >= required else "lateral_rolls", {
-        "margin_n": v.quantize(support - required, "0.1")
-    }
-
-
-@C("dress_stretch_bp:bp required_bp:bp")
-def tennis_dress_stretch(values: Values) -> CalcResult:
-    """Tennis dress stretch against serve movement requirement."""
-    stretch = values.integer("dress_stretch_bp")
-    required = values.integer("required_bp")
-    return "stretch_held" if stretch >= required else "stretch_restricts", {
-        "margin_bp": stretch - required
     }
 
 
@@ -334,16 +236,6 @@ def tennis_warmup_ratio(values: Values) -> CalcResult:
     match = values.positive_int("match_minutes")
     return "warmup_ample" if warmup >= 15 else "warmup_brief", {
         "warmup_share_pct": pct(Decimal(warmup), Decimal(match))
-    }
-
-
-@C("coat_length_cm torso_cm")
-def winter_coat_length(values: Values) -> CalcResult:
-    """Winter coat length share of torso for coverage class."""
-    coat = values.positive("coat_length_cm")
-    torso = values.positive("torso_cm")
-    return "coat_long" if coat >= torso * Decimal("1.5") else "coat_short", {
-        "coat_share_pct": pct(coat, torso)
     }
 
 
@@ -378,16 +270,6 @@ def winter_boot_insulation(values: Values) -> CalcResult:
     return "boots_warm" if gsm >= 200 or temp >= 0 else "boots_cold", {"gsm": gsm}
 
 
-@C("hat_coverage_bp:bp required_bp:bp")
-def winter_hat_coverage(values: Values) -> CalcResult:
-    """Hat ear coverage share against cold requirement."""
-    coverage = values.integer("hat_coverage_bp")
-    required = values.integer("required_bp")
-    return "ears_covered" if coverage >= required else "ears_exposed", {
-        "margin_bp": coverage - required
-    }
-
-
 @C("thermal_layers:i temperature_c:s")
 def winter_layer_count(values: Values) -> CalcResult:
     """Thermal layer count against temperature class."""
@@ -400,16 +282,6 @@ def winter_layer_count(values: Values) -> CalcResult:
     }
 
 
-@C("hand_warmer_hours required_hours")
-def winter_hand_warmer(values: Values) -> CalcResult:
-    """Hand warmer duration against outing requirement."""
-    hours = values.positive("hand_warmer_hours")
-    required = values.positive("required_hours")
-    return "warmer_held" if hours >= required else "warmer_fades", {
-        "margin_hours": v.quantize(hours - required, "0.1")
-    }
-
-
 @C("coat_fill_grams garment_area_m2")
 def winter_coat_fill(values: Values) -> CalcResult:
     """Coat insulation fill weight per garment area."""
@@ -419,6 +291,57 @@ def winter_coat_fill(values: Values) -> CalcResult:
     return "fill_warm" if density >= 100 else "fill_light", {
         "grams_per_m2": v.quantize(density, "0.1")
     }
+
+
+C.margins(
+    "chef-hat-height|hat_height_cm required_height_cm|"
+    "hat_standard|hat_short|margin_cm|0.1|"
+    "Chef hat height against the house standard.",
+    "chef-apron-coverage|apron_length_cm knee_height_cm|"
+    "apron_covers|apron_short|margin_cm|0.1|"
+    "Apron length against knee height for splash coverage.",
+    "school-skirt-length|skirt_length_cm knee_height_cm|"
+    "skirt_compliant|skirt_short|margin_cm|0.1|"
+    "Skirt length against the school knee rule.",
+    "equestrian-boot-height|boot_height_cm calf_cm|"
+    "boot_tall|boot_short|margin_cm|0.1|"
+    "Riding boot height against calf measurement.",
+    "equestrian-rein-grip|glove_grip_cn rein_tension_cn|"
+    "rein_held|rein_slips|margin_cn|0.1|"
+    "Glove grip force against rein tension.",
+    "tennis-sweatband-capacity|sweatband_absorbency_ml sweat_ml|"
+    "sweatband_holds|sweatband_saturated|margin_ml|0.1|"
+    "Sweatband absorbency against match sweat volume.",
+    "tennis-shoe-lateral|shoe_lateral_support_n required_n|"
+    "lateral_held|lateral_rolls|margin_n|0.1|"
+    "Court shoe lateral support against change-of-direction load.",
+    "winter-hand-warmer|hand_warmer_hours required_hours|"
+    "warmer_held|warmer_fades|margin_hours|0.1|"
+    "Hand warmer duration against outing requirement.",
+)
+
+
+C.bps(
+    "equestrian-seat-grip|seat_grip_bp:bp required_bp:bp|"
+    "seat_secure|seat_slips|"
+    "Full-seat grip share against the stability requirement.",
+    "tennis-dress-stretch|dress_stretch_bp:bp required_bp:bp|"
+    "stretch_held|stretch_restricts|"
+    "Tennis dress stretch against serve movement requirement.",
+    "winter-hat-coverage|hat_coverage_bp:bp required_bp:bp|"
+    "ears_covered|ears_exposed|"
+    "Hat ear coverage share against cold requirement.",
+)
+
+
+C.shares(
+    "tennis-skirt-length|skirt_length_cm thigh_cm|"
+    "0.8|skirt_match|skirt_short|skirt_share_pct|"
+    "Tennis skirt length proportion of thigh.",
+    "winter-coat-length|coat_length_cm torso_cm|"
+    "1.5|coat_long|coat_short|coat_share_pct|"
+    "Winter coat length share of torso for coverage class.",
+)
 
 
 UNIFORM_PEOPLE_CALCS: tuple[Calc, ...] = C.calcs
