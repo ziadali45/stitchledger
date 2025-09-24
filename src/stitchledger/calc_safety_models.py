@@ -277,16 +277,6 @@ def glove_cuff_coverage(values: Values) -> CalcResult:
     }
 
 
-@C("toe_cap_force_kn required_kn")
-def footwear_toe_cap(values: Values) -> CalcResult:
-    """Safety toe cap impact resistance against the requirement."""
-    force = values.positive("toe_cap_force_kn")
-    required = values.positive("required_kn")
-    return "toe_cap_held" if force >= required else "toe_cap_weak", {
-        "margin_kn": v.quantize(force - required, "0.1")
-    }
-
-
 @C("sole_thickness_mm puncture_force_n required_force_n")
 def footwear_puncture_resistance(values: Values) -> CalcResult:
     """Midsole puncture force at the stated sole thickness."""
@@ -339,62 +329,37 @@ def martial_belt_length(values: Values) -> CalcResult:
     }
 
 
-@C("glove_weight_oz required_oz")
-def martial_glove_weight(values: Values) -> CalcResult:
-    """Sparring glove weight against the class requirement."""
-    weight = values.positive("glove_weight_oz")
-    required = values.positive("required_oz")
-    return "glove_class_held" if weight >= required else "glove_light", {
-        "margin_oz": v.quantize(weight - required, "0.1")
-    }
+C.margins(
+    "footwear-toe-cap|toe_cap_force_kn required_kn|"
+    "toe_cap_held|toe_cap_weak|margin_kn|0.1|"
+    "Safety toe cap impact resistance against the requirement.",
+    "martial-glove-weight|glove_weight_oz required_oz|"
+    "glove_class_held|glove_light|margin_oz|0.1|"
+    "Sparring glove weight against the class requirement.",
+    "martial-mouthguard|mouthguard_thickness_mm required_mm|"
+    "mouthguard_held|mouthguard_thin|margin_mm|0.01|"
+    "Mouthguard thickness against impact requirement.",
+)
 
 
-@C("shin_guard_length_cm shin_cm")
-def martial_shin_guard(values: Values) -> CalcResult:
-    """Shin guard coverage of the shin bone."""
-    guard = values.positive("shin_guard_length_cm")
-    shin = values.positive("shin_cm")
-    return "shin_covered" if guard >= shin else "shin_exposed", {"coverage_pct": pct(guard, shin)}
+C.shares(
+    "martial-shin-guard|shin_guard_length_cm shin_cm|"
+    "1|shin_covered|shin_exposed|coverage_pct|"
+    "Shin guard coverage of the shin bone."
+)
 
 
-@C("mouthguard_thickness_mm required_mm")
-def martial_mouthguard(values: Values) -> CalcResult:
-    """Mouthguard thickness against impact requirement."""
-    thickness = values.positive("mouthguard_thickness_mm")
-    required = values.positive("required_mm")
-    return "mouthguard_held" if thickness >= required else "mouthguard_thin", {
-        "margin_mm": v.quantize(thickness - required, "0.01")
-    }
-
-
-@C("headguard_coverage_bp:bp required_bp:bp")
-def martial_headguard(values: Values) -> CalcResult:
-    """Headguard coverage share against the requirement."""
-    coverage = values.integer("headguard_coverage_bp")
-    required = values.integer("required_bp")
-    return "headguard_held" if coverage >= required else "headguard_gap", {
-        "margin_bp": coverage - required
-    }
-
-
-@C("trouser_stretch_bp:bp required_bp:bp")
-def martial_trouser_stretch(values: Values) -> CalcResult:
-    """Martial trouser stretch against high-kick requirement."""
-    stretch = values.integer("trouser_stretch_bp")
-    required = values.integer("required_bp")
-    return "kick_free" if stretch >= required else "kick_restricted", {
-        "margin_bp": stretch - required
-    }
-
-
-@C("rashguard_compression_bp:bp required_bp:bp")
-def martial_rashguard(values: Values) -> CalcResult:
-    """Rashguard compression against grappling requirement."""
-    compression = values.integer("rashguard_compression_bp")
-    required = values.integer("required_bp")
-    return "rashguard_held" if compression >= required else "rashguard_loose", {
-        "margin_bp": compression - required
-    }
+C.bps(
+    "martial-headguard|headguard_coverage_bp:bp required_bp:bp|"
+    "headguard_held|headguard_gap|"
+    "Headguard coverage share against the requirement.",
+    "martial-trouser-stretch|trouser_stretch_bp:bp required_bp:bp|"
+    "kick_free|kick_restricted|"
+    "Martial trouser stretch against high-kick requirement.",
+    "martial-rashguard|rashguard_compression_bp:bp required_bp:bp|"
+    "rashguard_held|rashguard_loose|"
+    "Rashguard compression against grappling requirement.",
+)
 
 
 SAFETY_MODEL_CALCS: tuple[Calc, ...] = C.calcs

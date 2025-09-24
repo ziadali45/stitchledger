@@ -352,26 +352,6 @@ def athleisure_waistband_height(values: Values) -> CalcResult:
     return "rise_high" if band >= 10 else "rise_mid", {"band_share_pct": pct(band, waist)}
 
 
-@C("pocket_depth_cm phone_length_cm")
-def athleisure_phone_pocket(values: Values) -> CalcResult:
-    """Side pocket depth against phone length."""
-    pocket = values.positive("pocket_depth_cm")
-    phone = values.positive("phone_length_cm")
-    return "phone_fits" if pocket >= phone else "phone_protrudes", {
-        "margin_cm": v.quantize(pocket - phone, "0.1")
-    }
-
-
-@C("compression_bp:bp required_bp:bp")
-def athleisure_compression_level(values: Values) -> CalcResult:
-    """Compression share against the support requirement."""
-    compression = values.integer("compression_bp")
-    required = values.integer("required_bp")
-    return "compression_held" if compression >= required else "compression_light", {
-        "margin_bp": compression - required
-    }
-
-
 @C("seam_offset_cm chafe_zone_cm")
 def athleisure_seam_placement(values: Values) -> CalcResult:
     """Seam offset from the chafe zone centre."""
@@ -393,16 +373,6 @@ def athleisure_mesh_ventilation(values: Values) -> CalcResult:
     }
 
 
-@C("hem_grip_cn required_cn")
-def athleisure_hem_grip(values: Values) -> CalcResult:
-    """Silicone hem grip force against the stay-put requirement."""
-    grip = values.positive("hem_grip_cn")
-    required = values.positive("required_cn")
-    return "hem_stays" if grip >= required else "hem_rides", {
-        "margin_cn": v.quantize(grip - required, "0.1")
-    }
-
-
 @C("size_range_count:i base_sizes:i")
 def athleisure_size_inclusivity(values: Values) -> CalcResult:
     """Size range count against the base range for inclusivity."""
@@ -411,6 +381,23 @@ def athleisure_size_inclusivity(values: Values) -> CalcResult:
     return "range_inclusive" if count >= base + 4 else "range_standard", {
         "extra_sizes": count - base
     }
+
+
+C.margins(
+    "athleisure-phone-pocket|pocket_depth_cm phone_length_cm|"
+    "phone_fits|phone_protrudes|margin_cm|0.1|"
+    "Side pocket depth against phone length.",
+    "athleisure-hem-grip|hem_grip_cn required_cn|"
+    "hem_stays|hem_rides|margin_cn|0.1|"
+    "Silicone hem grip force against the stay-put requirement.",
+)
+
+
+C.bps(
+    "athleisure-compression-level|compression_bp:bp required_bp:bp|"
+    "compression_held|compression_light|"
+    "Compression share against the support requirement."
+)
 
 
 ERGONOMICS_MODEL_CALCS: tuple[Calc, ...] = C.calcs

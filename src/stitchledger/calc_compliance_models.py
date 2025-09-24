@@ -430,16 +430,6 @@ def cleanroom_sterilisation(values: Values) -> CalcResult:
     return "sterile_held" if cycles >= required else "sterile_short", {"margin": cycles - required}
 
 
-@C("hood_coverage_bp:bp required_bp:bp")
-def cleanroom_hood_coverage(values: Values) -> CalcResult:
-    """Hood and mask coverage share against the gowning requirement."""
-    coverage = values.integer("hood_coverage_bp")
-    required = values.integer("required_bp")
-    return "coverage_held" if coverage >= required else "coverage_gap", {
-        "margin_bp": coverage - required
-    }
-
-
 @C("seam_tape_share_bp:bp required_bp:bp")
 def cleanroom_seam_sealing(values: Values) -> CalcResult:
     """Sealed seam share against the particle-barrier requirement."""
@@ -467,6 +457,13 @@ def cleanroom_bioburden(values: Values) -> CalcResult:
     cfu = values.nonnegative_int("bioburden_cfu")
     limit = values.positive_int("limit_cfu")
     return "bioburden_held" if cfu <= limit else "bioburden_over", {"margin_cfu": limit - cfu}
+
+
+C.bps(
+    "cleanroom-hood-coverage|hood_coverage_bp:bp required_bp:bp|"
+    "coverage_held|coverage_gap|"
+    "Hood and mask coverage share against the gowning requirement."
+)
 
 
 COMPLIANCE_MODEL_CALCS: tuple[Calc, ...] = C.calcs
