@@ -12,7 +12,7 @@ from datetime import date
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.render import BoardResult, Payload
+from stitchledger.render import BoardResult, Payload, board_payload
 from stitchledger.store import Session, row_int, row_text
 
 
@@ -54,13 +54,11 @@ def cut_efficiency_board(session: Session, *, as_of: date) -> BoardResult:
                 "state": state,
             }
         )
-    return (
+    return board_payload(
         as_of,
         efficiency_entries,
-        ("markers_wasteful" if wasteful else "markers_efficient"),
-        {
-            "status_groups": len(efficiency_entries),
-            "plans": total_plans,
-            "wasteful_groups": wasteful,
-        },
+        "markers_wasteful" if wasteful else "markers_efficient",
+        status_groups=len(efficiency_entries),
+        plans=total_plans,
+        wasteful_groups=wasteful,
     )

@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 from tests.conftest import PIPELINE_KINDS, Cli
 
-from stitchledger import commands_data
+from stitchledger import __version__, commands_data
 from stitchledger.command_types import Context
 from stitchledger.config import Settings
 from stitchledger.store import Session
@@ -20,14 +20,14 @@ from stitchledger.store import Session
 def test_init_idempotent_and_health(cli: Cli) -> None:
     again = cli.ok("init", actor_name="amina")
     assert again["actor_created"] is False
-    assert again["schema_version"] == 13
+    assert again["schema_version"] == 14
     health = cli.ok("health")
     assert health["status"] == "ok"
     assert health["factory_name"] == "Test Factory"
     assert health["tables"]["actors"] == 1
     assert health["records"] >= 3
     version = cli.ok("version")
-    assert version["version"] == "0.7.0"
+    assert version["version"] == __version__
 
 
 def test_health_before_init_refused(tmp_path: Path) -> None:
@@ -40,7 +40,7 @@ def test_metrics_prometheus_text(factory: Cli) -> None:
     assert metrics_prometheus_code == 0
     assert "stitchledger_records" in text
     assert 'table="buyers"' in text
-    assert "stitchledger_schema_version 13.0" in text
+    assert "stitchledger_schema_version 14.0" in text
     assert "stitchledger_commands_total" in text
 
 
@@ -72,7 +72,7 @@ def test_backup_restore_round_trip(factory: Cli, tmp_path: Path) -> None:
     factory.buyer(code="B-99", name="Later")
     assert factory.ok("buyer list", actor="amina")["total"] == 2
     restored = factory.ok("backup restore", path=str(backup))
-    assert restored["schema_version"] == 13
+    assert restored["schema_version"] == 14
     assert factory.ok("buyer list", actor="amina")["total"] == 1
     assert stat.S_IMODE(os.stat(factory.db_path).st_mode) == 0o600
 

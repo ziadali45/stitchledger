@@ -12,7 +12,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped
+from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, pct
 from stitchledger.errors import out_of_range
 
 C = grouped("production")
@@ -270,6 +270,100 @@ def grade_rule_stack(values: Values) -> CalcResult:
         "smallest_cm": v.quantize(base_measure),
         "largest_cm": v.quantize(base_measure + increment * (size_count - 1)),
         "total_spread_cm": v.quantize(increment * (size_count - 1)),
+    }
+
+
+@C("bust_cm underbust_cm")
+def bra_cup_difference(values: Values) -> CalcResult:
+    """Cup size from bust minus underbust circumference."""
+    bust = values.positive("bust_cm")
+    underbust = values.positive("underbust_cm")
+    diff = bust - underbust
+    return "cup_full" if diff >= 15 else "cup_standard", {
+        "difference_cm": v.quantize(diff, "0.1"),
+        "cup_steps": int(diff // Decimal("2.5")),
+    }
+
+
+@C("band_length_cm underbust_cm stretch_bp:bp")
+def bra_band_stretch(values: Values) -> CalcResult:
+    """Band length at stated stretch against underbust measurement."""
+    band = values.positive("band_length_cm")
+    underbust = values.positive("underbust_cm")
+    stretch = values.integer("stretch_bp")
+    stretched = band * (1 + Decimal(stretch) / 10000)
+    return "band_fits" if stretched >= underbust else "band_tight", {
+        "stretched_cm": v.quantize(stretched, "0.1"),
+        "margin_cm": v.quantize(stretched - underbust, "0.1"),
+    }
+
+
+@C("strap_width_mm load_n")
+def bra_strap_pressure(values: Values) -> CalcResult:
+    """Shoulder strap pressure from load over strap width."""
+    width = values.positive("strap_width_mm")
+    load = values.positive("load_n")
+    pressure = load / width
+    return "strap_comfortable" if pressure <= Decimal("0.5") else "strap_digs", {
+        "pressure_n_per_mm": v.quantize(pressure, "0.001")
+    }
+
+
+@C("wire_length_cm cup_width_cm")
+def underwire_fit(values: Values) -> CalcResult:
+    """Underwire length against cup width for encasement."""
+    wire = values.positive("wire_length_cm")
+    cup = values.positive("cup_width_cm")
+    return "wire_encases" if wire >= cup * Decimal("1.8") else "wire_short", {
+        "length_ratio": v.quantize(wire / cup, "0.001")
+    }
+
+
+@C("lace_width_cm panel_width_cm repeats:i")
+def lace_panel_consumption(values: Values) -> CalcResult:
+    """Lace repeats across the panel width with margin stated."""
+    lace = values.positive("lace_width_cm")
+    panel = values.positive("panel_width_cm")
+    repeats = values.positive_int("repeats")
+    used = lace * repeats
+    return "lace_fits" if used <= panel else "lace_overflows", {
+        "used_cm": v.quantize(used, "0.1"),
+        "margin_cm": v.quantize(panel - used, "0.1"),
+    }
+
+
+@C("elastic_length_cm waist_cm recovery_bp:bp")
+def brief_elastic_tension(values: Values) -> CalcResult:
+    """Waist elastic extension at recovery against waist measurement."""
+    elastic = values.positive("elastic_length_cm")
+    waist = values.positive("waist_cm")
+    recovery = values.integer("recovery_bp")
+    extended = elastic * (1 + Decimal(recovery) / 10000)
+    return "elastic_holds" if extended >= waist else "elastic_slips", {
+        "extended_cm": v.quantize(extended, "0.1"),
+        "extension_pct": pct(waist - elastic, elastic),
+    }
+
+
+@C("hook_rows:i adjustment_cm")
+def hook_eye_adjustment(values: Values) -> CalcResult:
+    """Band adjustment range from hook rows and step size."""
+    rows = values.positive_int("hook_rows")
+    step = values.positive("adjustment_cm")
+    total = step * (rows - 1)
+    return "adjustment_wide" if total >= 4 else "adjustment_standard", {
+        "range_cm": v.quantize(total, "0.1"),
+        "positions": rows,
+    }
+
+
+@C("mould_depth_cm cup_depth_cm")
+def moulded_cup_depth(values: Values) -> CalcResult:
+    """Moulded cup depth against the graded cup depth."""
+    mould = values.positive("mould_depth_cm")
+    cup = values.positive("cup_depth_cm")
+    return "mould_matches" if abs(mould - cup) <= Decimal("0.5") else "mould_off", {
+        "depth_margin_cm": v.quantize(mould - cup, "0.01")
     }
 
 

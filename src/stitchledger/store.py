@@ -137,9 +137,7 @@ class _DecExtreme:
         number = _dec(value)
         if number is None:
             return
-        better = number > self.best if self.best is not None and self.largest else False
-        smaller = number < self.best if self.best is not None and not self.largest else False
-        if self.best is None or better or smaller:
+        if self.best is None or (number > self.best if self.largest else number < self.best):
             self.best = number
 
     def finalize(self) -> str | None:

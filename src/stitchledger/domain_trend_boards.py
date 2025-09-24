@@ -12,7 +12,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.errors import out_of_range
-from stitchledger.render import BoardResult, Payload
+from stitchledger.render import BoardResult, Payload, board_payload
 from stitchledger.store import Session, row_int, row_text
 
 
@@ -82,11 +82,13 @@ def line_efficiency_trend(session: Session, *, as_of: date, window_days: int = 1
     falling_lines = sum(
         1 for line_efficiency_entry in trend_entries if line_efficiency_entry["state"] == "falling"
     )
-    return (
+    return board_payload(
         as_of,
         trend_entries,
-        ("line_falling" if falling_lines else "lines_steady"),
-        {"window_days": window_days, "lines": len(trend_entries), "falling": falling_lines},
+        "line_falling" if falling_lines else "lines_steady",
+        window_days=window_days,
+        lines=len(trend_entries),
+        falling=falling_lines,
     )
 
 
@@ -144,9 +146,11 @@ def defect_cusum_board(session: Session, *, as_of: date, months: int = 6) -> Boa
     drifting_codes = sum(
         1 for defect_cusum_entry in cusum_entries if defect_cusum_entry["state"] == "drifting"
     )
-    return (
+    return board_payload(
         as_of,
         cusum_entries,
-        ("defect_drift" if drifting_codes else "defects_stable"),
-        {"months": months, "defect_codes": len(cusum_entries), "drifting": drifting_codes},
+        "defect_drift" if drifting_codes else "defects_stable",
+        months=months,
+        defect_codes=len(cusum_entries),
+        drifting=drifting_codes,
     )

@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 from tests.conftest import Cli
 
+from stitchledger import __version__
 from stitchledger.cli import all_commands
 from stitchledger.specs import BY_NAME, ENTITIES
 
@@ -128,7 +129,7 @@ def test_cli_global_flags_and_usage_errors(cli: Cli) -> None:
     # --version is a global flag; through the helper it lands after --db.
     assert cli_global_code in {0, 2}
     if cli_global_code == 0:
-        assert "0.7.0" in text
+        assert __version__ in text
     cli_global_code, _, stderr = cli.text("buyer", "list", "--bogus-flag")
     assert cli_global_code == 2
     assert "bogus" in stderr or "unrecognized" in stderr

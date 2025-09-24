@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from datetime import date
 
-from stitchledger.render import BoardResult, Payload
+from stitchledger.render import BoardResult, Payload, board_payload
 from stitchledger.store import Session, row_int, row_text
 
 
@@ -50,13 +50,11 @@ def inspection_backlog_board(session: Session, *, as_of: date) -> BoardResult:
                 "state": "stale" if stale_count else "moving",
             }
         )
-    return (
+    return board_payload(
         as_of,
         backlog_entries,
-        ("backlog_stale" if total_stale else "backlog_moving"),
-        {
-            "kinds": len(backlog_entries),
-            "open_inspections": total_open,
-            "stale_inspections": total_stale,
-        },
+        "backlog_stale" if total_stale else "backlog_moving",
+        kinds=len(backlog_entries),
+        open_inspections=total_open,
+        stale_inspections=total_stale,
     )

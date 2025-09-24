@@ -9,7 +9,7 @@ from stitchledger import validate as v
 from stitchledger.domain_fabric import roll_position
 from stitchledger.errors import refused
 from stitchledger.records import create_record, get_record
-from stitchledger.render import BoardResult, Payload
+from stitchledger.render import BoardResult, Payload, board_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int
 
@@ -140,9 +140,11 @@ def shade_risk(session: Session, *, as_of: date, required_m: object = "1236") ->
                 "verdict": "risk" if flags else "ok",
             }
         )
-    return (
+    return board_payload(
         as_of,
         out,
-        ("risk_present" if risks else "no_shade_risk"),
-        {"required_m": str(required), "lots": len(out), "risk_lots": risks},
+        "risk_present" if risks else "no_shade_risk",
+        required_m=str(required),
+        lots=len(out),
+        risk_lots=risks,
     )

@@ -239,4 +239,118 @@ def skill_premium_mix(values: Values) -> CalcResult:
     }
 
 
+@C("wearers:i sets_per_wearer:i spare_bp:bp=0")
+def uniform_issue_plan(values: Values) -> CalcResult:
+    """Uniform sets to issue from wearer count, sets each and spare cover."""
+    wearers = values.positive_int("wearers")
+    sets = values.positive_int("sets_per_wearer")
+    spare = values.integer("spare_bp")
+    issued = wearers * sets
+    spares = ceil(Decimal(issued) * spare / 10000)
+
+    return "issue_with_spares" if spares else "issue_exact", {
+        "issued_sets": issued,
+        "spare_sets": spares,
+        "total_sets": issued + spares,
+    }
+
+
+@C("laundry_cycles:i rated_cycles:i garments:i")
+def uniform_service_life(values: Values) -> CalcResult:
+    """Laundry cycles consumed against rated life across the issued fleet."""
+    cycles = values.positive_int("laundry_cycles")
+    rated = values.positive_int("rated_cycles")
+    garments = values.positive_int("garments")
+
+    return "uniform_end_of_life" if cycles >= rated else "uniform_in_service", {
+        "life_used_pct": pct(Decimal(cycles), Decimal(rated)),
+        "cycles_remaining": rated - cycles,
+        "fleet_cycles": cycles * garments,
+    }
+
+
+@C("size_counts:t total_wearers:i")
+def uniform_size_curve(values: Values) -> CalcResult:
+    """Largest size share of the wearer population from the size curve."""
+    counts = values.int_list("size_counts")
+    wearers = values.positive_int("total_wearers")
+    if any(count < 0 for count in counts) or not counts:
+        raise out_of_range("size_counts entries must be non-negative")
+
+    return "curve_balanced" if sum(counts) == wearers else "curve_unreconciled", {
+        "sizes_offered": len(counts),
+        "counted_wearers": sum(counts),
+        "largest_share_pct": pct(Decimal(max(counts)), Decimal(wearers)),
+    }
+
+
+@C("embroidery_stitches:i machines:i stitches_per_minute:i")
+def logo_embroidery_time(values: Values) -> CalcResult:
+    """Embroidery minutes per logo and per machine-hour of output."""
+    stitches = values.positive_int("embroidery_stitches")
+    machines = values.positive_int("machines")
+    speed = values.positive_int("stitches_per_minute")
+    minutes = Decimal(stitches) / speed
+
+    return "logo_dense" if stitches > 10000 else "logo_standard", {
+        "minutes_per_logo": v.quantize(minutes, "0.01"),
+        "logos_per_hour": v.quantize(Decimal(60) * machines / minutes, "0.1"),
+    }
+
+
+@C("name_tape_metres garments:i waste_bp:bp=0")
+def name_tape_requirement(values: Values) -> CalcResult:
+    """Name-tape metres for the issue, waste included."""
+    metres = values.positive("name_tape_metres")
+    garments = values.positive_int("garments")
+    waste = values.integer("waste_bp")
+    gross = metres * garments * (1 + Decimal(waste) / 10000)
+
+    return "tape_bulk" if gross > 500 else "tape_standard", {
+        "net_metres": v.quantize(metres * garments, "0.1"),
+        "gross_metres": v.quantize(gross, "0.1"),
+    }
+
+
+@C("replacement_bp:bp fleet_sets:i unit_cost:m")
+def uniform_replacement_budget(values: Values) -> CalcResult:
+    """Annual replacement sets and budget from fleet size and wear rate."""
+    rate = values.integer("replacement_bp")
+    fleet = values.positive_int("fleet_sets")
+    unit = values.integer("unit_cost")
+    replacements = ceil(Decimal(fleet) * rate / 10000)
+
+    return "replacement_heavy" if rate > 3000 else "replacement_standard", {
+        "replacement_sets": replacements,
+        "budget_cents": replacements * unit,
+    }
+
+
+@C("fit_sessions:i wearers:i minutes_per_session")
+def uniform_fitting_capacity(values: Values) -> CalcResult:
+    """Fitting-session capacity against the wearer population."""
+    sessions = values.positive_int("fit_sessions")
+    wearers = values.positive_int("wearers")
+    minutes = values.positive("minutes_per_session")
+
+    return "fitting_tight" if wearers > sessions * 20 else "fitting_planned", {
+        "wearers_per_session": v.quantize(Decimal(wearers) / sessions, "0.1"),
+        "total_minutes": v.quantize(minutes * sessions, "0.1"),
+    }
+
+
+@C("returned_sets:i issued_sets:i reusable_bp:bp")
+def uniform_returns_recovery(values: Values) -> CalcResult:
+    """Returned uniform sets recovered for reissue at the reusable share."""
+    returned = values.nonnegative_int("returned_sets")
+    issued = values.positive_int("issued_sets")
+    reusable = values.integer("reusable_bp")
+    recovered = returned * reusable // 10000
+
+    return "returns_strong" if returned * 2 >= issued else "returns_weak", {
+        "return_rate_pct": pct(Decimal(returned), Decimal(issued)),
+        "recovered_sets": recovered,
+    }
+
+
 PEOPLE_MODEL_CALCS: tuple[Calc, ...] = C.calcs

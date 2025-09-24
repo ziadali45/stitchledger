@@ -137,4 +137,229 @@ def audit_finding_closure_rate(values: Values) -> CalcResult:
     }
 
 
+@C("reflective_area_m2 background_area_m2 required_reflective_m2")
+def hivis_reflective_coverage(values: Values) -> CalcResult:
+    """Reflective and background material areas against the class requirement."""
+    reflective = values.positive("reflective_area_m2")
+    background = values.positive("background_area_m2")
+    required = values.positive("required_reflective_m2")
+
+    return "hivis_covered" if reflective >= required else "hivis_short", {
+        "reflective_margin_m2": v.quantize(reflective - required, "0.01"),
+        "reflective_share_pct": pct(reflective, reflective + background),
+    }
+
+
+@C("arc_rating_cal_cm2 incident_energy_cal_cm2")
+def arc_flash_margin(values: Values) -> CalcResult:
+    """Garment arc rating against calculated incident energy at working distance."""
+    rating = values.positive("arc_rating_cal_cm2")
+    incident = values.positive("incident_energy_cal_cm2")
+
+    return "arc_protected" if rating >= incident else "arc_underrated", {
+        "margin_cal_cm2": v.quantize(rating - incident, "0.1"),
+        "headroom_pct": pct(rating - incident, incident),
+    }
+
+
+@C("char_length_mm limit_mm afterflame_seconds:i")
+def flame_char_assessment(values: Values) -> CalcResult:
+    """Char length and afterflame against the flame-spread limit."""
+    char = values.decimal("char_length_mm")
+    limit = values.positive("limit_mm")
+    afterflame = values.nonnegative_int("afterflame_seconds")
+
+    return "flame_held" if char <= limit and afterflame <= 2 else "flame_failed", {
+        "char_margin_mm": v.quantize(limit - char, "0.1"),
+        "afterflame_seconds": afterflame,
+    }
+
+
+@C("abrasion_cycles:i required_cycles:i mass_loss_mg")
+def abrasion_endurance(values: Values) -> CalcResult:
+    """Abrasion cycles survived against requirement, with mass loss rate."""
+    cycles = values.positive_int("abrasion_cycles")
+    required = values.positive_int("required_cycles")
+    loss = values.decimal("mass_loss_mg")
+
+    return "abrasion_held" if cycles >= required else "abrasion_worn", {
+        "cycle_margin": cycles - required,
+        "loss_per_1000_cycles_mg": v.quantize(loss * 1000 / cycles, "0.01"),
+    }
+
+
+@C("tear_force_n required_force_n specimen_width_mm")
+def tear_strength_margin(values: Values) -> CalcResult:
+    """Tear force against requirement, normalised per specimen width."""
+    force = values.positive("tear_force_n")
+    required = values.positive("required_force_n")
+    width = values.positive("specimen_width_mm")
+
+    return "tear_held" if force >= required else "tear_weak", {
+        "margin_n": v.quantize(force - required, "0.1"),
+        "force_per_mm": v.quantize(force / width, "0.01"),
+    }
+
+
+@C("breakthrough_minutes:i required_minutes:i permeation_rate")
+def chemical_breakthrough(values: Values) -> CalcResult:
+    """Chemical breakthrough time against requirement at the permeation rate."""
+    breakthrough = values.positive_int("breakthrough_minutes")
+    required = values.positive_int("required_minutes")
+    rate = values.decimal("permeation_rate")
+
+    return "chemical_held" if breakthrough >= required else "chemical_breached", {
+        "margin_minutes": breakthrough - required,
+        "permeation_rate": v.quantize(rate, "0.001"),
+    }
+
+
+@C("cut_force_n level_threshold_n")
+def cut_resistance_level(values: Values) -> CalcResult:
+    """Cut force against the next protection-level threshold."""
+    force = values.positive("cut_force_n")
+    threshold = values.positive("level_threshold_n")
+
+    return "cut_level_held" if force >= threshold else "cut_level_short", {
+        "margin_n": v.quantize(force - threshold, "0.1"),
+        "level_ratio": v.quantize(force / threshold, "0.001"),
+    }
+
+
+@C("resistivity_log10_ohm limit_log10_ohm")
+def antistatic_resistivity(values: Values) -> CalcResult:
+    """Surface resistivity against the electrostatic-dissipative limit."""
+    resistivity = values.positive("resistivity_log10_ohm")
+    limit = values.positive("limit_log10_ohm")
+
+    return "antistatic_held" if resistivity <= limit else "antistatic_failed", {
+        "decades_below_limit": v.quantize(limit - resistivity, "0.01")
+    }
+
+
+@C("cut_force_n required_force_n")
+def glove_cut_resistance(values: Values) -> CalcResult:
+    """Glove cut resistance force against the protection level."""
+    force = values.positive("cut_force_n")
+    required = values.positive("required_force_n")
+    return "glove_cut_held" if force >= required else "glove_cut_short", {
+        "margin_n": v.quantize(force - required, "0.1"),
+        "level_ratio": v.quantize(force / required, "0.001"),
+    }
+
+
+@C("dexterity_pin_mm required_pin_mm")
+def glove_dexterity(values: Values) -> CalcResult:
+    """Smallest pin picked up against the dexterity requirement."""
+    pin = values.positive("dexterity_pin_mm")
+    required = values.positive("required_pin_mm")
+    return "dexterity_held" if pin <= required else "dexterity_clumsy", {
+        "margin_mm": v.quantize(required - pin, "0.01")
+    }
+
+
+@C("grip_force_n dry_force_n")
+def glove_wet_grip(values: Values) -> CalcResult:
+    """Wet grip force retained against dry grip."""
+    wet = values.decimal("grip_force_n")
+    dry = values.positive("dry_force_n")
+    retained = pct(wet, dry)
+    return "grip_retained" if retained >= 70 else "grip_slips_wet", {"retained_pct": retained}
+
+
+@C("cuff_length_cm wrist_to_elbow_cm")
+def glove_cuff_coverage(values: Values) -> CalcResult:
+    """Gauntlet cuff coverage of the forearm."""
+    cuff = values.positive("cuff_length_cm")
+    forearm = values.positive("wrist_to_elbow_cm")
+    return "cuff_gauntlet" if cuff >= forearm / 2 else "cuff_wrist", {
+        "coverage_pct": pct(cuff, forearm)
+    }
+
+
+@C("sole_thickness_mm puncture_force_n required_force_n")
+def footwear_puncture_resistance(values: Values) -> CalcResult:
+    """Midsole puncture force at the stated sole thickness."""
+    thickness = values.positive("sole_thickness_mm")
+    force = values.positive("puncture_force_n")
+    required = values.positive("required_force_n")
+    return "puncture_held" if force >= required else "puncture_risk", {
+        "margin_n": v.quantize(force - required, "0.1"),
+        "force_per_mm": v.quantize(force / thickness, "0.1"),
+    }
+
+
+@C("slip_coefficient required_coefficient")
+def footwear_slip_resistance(values: Values) -> CalcResult:
+    """Sole slip coefficient against the flooring requirement."""
+    slip = values.decimal("slip_coefficient")
+    required = values.positive("required_coefficient")
+    return "slip_held" if slip >= required else "slip_risk", {
+        "margin": v.quantize(slip - required, "0.001")
+    }
+
+
+@C("boot_height_cm ankle_height_cm")
+def footwear_ankle_support(values: Values) -> CalcResult:
+    """Boot shaft height above the ankle bone."""
+    boot = values.positive("boot_height_cm")
+    ankle = values.positive("ankle_height_cm")
+    return "ankle_supported" if boot > ankle else "ankle_exposed", {
+        "margin_cm": v.quantize(boot - ankle, "0.1")
+    }
+
+
+@C("gi_weight_gsm:i required_gsm:i")
+def martial_gi_weight(values: Values) -> CalcResult:
+    """Gi fabric weight against the competition requirement."""
+    gsm = values.positive_int("gi_weight_gsm")
+    required = values.positive_int("required_gsm")
+    return "gi_competition" if gsm >= required else "gi_training", {"margin_gsm": gsm - required}
+
+
+@C("belt_length_cm waist_cm wraps:i")
+def martial_belt_length(values: Values) -> CalcResult:
+    """Belt tails after waist wraps."""
+    belt = values.positive("belt_length_cm")
+    waist = values.positive("waist_cm")
+    wraps = values.positive_int("wraps")
+    tail = (belt - waist * wraps) / 2
+    return "belt_tails_long" if tail >= 25 else "belt_tails_short", {
+        "tail_cm": v.quantize(tail, "0.1")
+    }
+
+
+C.margins(
+    "footwear-toe-cap|toe_cap_force_kn required_kn|"
+    "toe_cap_held|toe_cap_weak|margin_kn|0.1|"
+    "Safety toe cap impact resistance against the requirement.",
+    "martial-glove-weight|glove_weight_oz required_oz|"
+    "glove_class_held|glove_light|margin_oz|0.1|"
+    "Sparring glove weight against the class requirement.",
+    "martial-mouthguard|mouthguard_thickness_mm required_mm|"
+    "mouthguard_held|mouthguard_thin|margin_mm|0.01|"
+    "Mouthguard thickness against impact requirement.",
+)
+
+
+C.shares(
+    "martial-shin-guard|shin_guard_length_cm shin_cm|"
+    "1|shin_covered|shin_exposed|coverage_pct|"
+    "Shin guard coverage of the shin bone."
+)
+
+
+C.bps(
+    "martial-headguard|headguard_coverage_bp:bp required_bp:bp|"
+    "headguard_held|headguard_gap|"
+    "Headguard coverage share against the requirement.",
+    "martial-trouser-stretch|trouser_stretch_bp:bp required_bp:bp|"
+    "kick_free|kick_restricted|"
+    "Martial trouser stretch against high-kick requirement.",
+    "martial-rashguard|rashguard_compression_bp:bp required_bp:bp|"
+    "rashguard_held|rashguard_loose|"
+    "Rashguard compression against grappling requirement.",
+)
+
+
 SAFETY_MODEL_CALCS: tuple[Calc, ...] = C.calcs

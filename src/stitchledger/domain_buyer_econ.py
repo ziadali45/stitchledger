@@ -27,7 +27,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.records import get_record
-from stitchledger.render import BoardResult, Payload
+from stitchledger.render import BoardResult, Payload, board_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, require_row, row_int
 
@@ -119,11 +119,13 @@ def buyer_risk_board(session: Session, *, as_of: date) -> BoardResult:
         buyer_risk_verdict = "watch_present"
     else:
         buyer_risk_verdict = "calm"
-    return (
+    return board_payload(
         as_of,
         scored,
         buyer_risk_verdict,
-        {"buyers": len(scored), "factory_open_value_cents": factory_open, "by_band": bands},
+        buyers=len(scored),
+        factory_open_value_cents=factory_open,
+        by_band=bands,
     )
 
 
