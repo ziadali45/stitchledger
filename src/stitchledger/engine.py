@@ -245,10 +245,99 @@ class CalcGroup:
 
             self._spec(name, params, summary, fn)
 
+    def pairs(self, *rows: str) -> None:
+        """Declare two-parameter verdict calculators from data rows.
+
+        Row grammar: ``name|params|acc_a,acc_b|held low test|field
+        mode quantum|summary`` where the test compares ``a``/``b``
+        (optionally scaled by a stated factor) and the mode is one of
+        pct, ratio, diff, sum, prod, first or second. The shape lives
+        here once; each family states only its distinct rule as data.
+        """
+        accessors = {"decimal", "integer", "positive", "positive_int", "nonnegative_int", "bp_frac"}
+        modes = {"pct", "ratio", "diff", "sum", "prod", "first", "second"}
+        for row in rows:
+            name, params, accs, rule, field_spec, summary = row.split("|")
+            first, second = (spec.partition(":")[0] for spec in params.split())
+            acc_a, acc_b = accs.split(",")
+            held, low, test = rule.split()
+            field, mode, quantum = field_spec.split()
+            if acc_a not in accessors or acc_b not in accessors or mode not in modes:
+                raise unusable("bad_pair_spec", f"cannot parse pair row {row!r}")
+            _pair_test(test, Decimal(1), Decimal(1))
+
+            def fn(
+                values: Values,
+                first: str = first,
+                second: str = second,
+                acc_a: str = acc_a,
+                acc_b: str = acc_b,
+                held: str = held,
+                low: str = low,
+                test: str = test,
+                field: str = field,
+                mode: str = mode,
+                quantum: str = quantum,
+            ) -> CalcResult:
+                a = Decimal(getattr(values, acc_a)(first))
+                b = Decimal(getattr(values, acc_b)(second))
+                verdict = held if _pair_test(test, a, b) else low
+                return verdict, {field: _pair_value(mode, quantum, a, b)}
+
+            self._spec(name, params, summary, fn)
+
     @property
     def calcs(self) -> tuple[Calc, ...]:
         """Registered calculators in declaration order."""
         return tuple(self._rows)
+
+
+def _pair_operand(token: str, a: Decimal, b: Decimal) -> Decimal:
+    """One side of a pair verdict test: a, b, a number, or a scaled a/b."""
+    if token[0] in "ab" and (len(token) == 1 or token[1] in "*/+-"):
+        base = a if token[0] == "a" else b
+        if len(token) == 1:
+            return base
+        factor = Decimal(token[2:])
+        if token[1] == "*":
+            return base * factor
+        if token[1] == "/":
+            return base / factor
+        if token[1] == "+":
+            return base + factor
+        return base - factor
+    return Decimal(token)
+
+
+def _pair_test(test: str, a: Decimal, b: Decimal) -> bool:
+    """Evaluate a declared pair verdict test such as ``a>=b/2``."""
+    for op in (">=", "<=", "==", "!=", ">", "<"):
+        if op in test:
+            left, right = test.split(op)
+            lhs = _pair_operand(left, a, b)
+            rhs = _pair_operand(right, a, b)
+            if op == ">=":
+                return lhs >= rhs
+            if op == "<=":
+                return lhs <= rhs
+            if op == "==":
+                return lhs == rhs
+            if op == "!=":
+                return lhs != rhs
+            if op == ">":
+                return lhs > rhs
+            return lhs < rhs
+    raise unusable("bad_pair_spec", f"cannot parse pair test {test!r}")
+
+
+def _pair_value(mode: str, quantum: str, a: Decimal, b: Decimal) -> Decimal:
+    """The single stated field of a pair calculator, exact Decimal."""
+    if mode == "pct":
+        return pct(a, b)
+    raw = {"ratio": a / b, "diff": a - b, "sum": a + b, "prod": a * b, "first": a, "second": b}[
+        mode
+    ]
+    return raw if quantum == "-" else v.quantize(raw, quantum)
 
 
 def grouped(group: str) -> CalcGroup:
