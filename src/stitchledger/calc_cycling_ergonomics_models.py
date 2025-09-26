@@ -30,34 +30,6 @@ def cycling_jersey_pockets(values: Values) -> CalcResult:
     }
 
 
-@C("bib_strap_width_cm torso_cm")
-def cycling_bib_strap(values: Values) -> CalcResult:
-    """Bib strap width proportion for shoulder comfort."""
-    strap = values.positive("bib_strap_width_cm")
-    torso = values.positive("torso_cm")
-    return "strap_wide" if strap >= 5 else "strap_narrow", {"strap_share_pct": pct(strap, torso)}
-
-
-@C("reflective_area_cm2 required_cm2")
-def cycling_reflective_area(values: Values) -> CalcResult:
-    """Reflective area on the kit against night visibility."""
-    area = values.decimal("reflective_area_cm2")
-    required = values.positive("required_cm2")
-    return "visible_held" if area >= required else "visible_low", {
-        "margin_cm2": v.quantize(area - required, "0.1")
-    }
-
-
-@C("mat_thickness_mm joint_load_kg")
-def yoga_mat_cushioning(values: Values) -> CalcResult:
-    """Mat thickness cushioning against joint load."""
-    thickness = values.positive("mat_thickness_mm")
-    load = values.positive("joint_load_kg")
-    return "mat_cushioned" if thickness >= 6 else "mat_thin", {
-        "mm_per_kg": v.quantize(thickness / load, "0.001")
-    }
-
-
 @C("block_height_cm flexibility_cm")
 def yoga_block_support(values: Values) -> CalcResult:
     """Block height compensating flexibility shortfall."""
@@ -86,24 +58,6 @@ def rowing_seat_pad(values: Values) -> CalcResult:
     minutes = values.positive_int("rowing_minutes")
     return "seat_cushioned" if thickness >= 10 else "seat_hard", {
         "mm_per_hour": v.quantize(thickness * 60 / minutes, "0.01")
-    }
-
-
-@C("splash_top_head_mm:i required_mm:i")
-def rowing_splash_top(values: Values) -> CalcResult:
-    """Splash top water resistance against requirement."""
-    head = values.positive_int("splash_top_head_mm")
-    required = values.positive_int("required_mm")
-    return "splash_held" if head >= required else "splash_leaks", {"margin_mm": head - required}
-
-
-@C("visor_brim_cm face_width_cm")
-def rowing_visor_shade(values: Values) -> CalcResult:
-    """Rowing visor brim shade proportion."""
-    brim = values.positive("visor_brim_cm")
-    face = values.positive("face_width_cm")
-    return "visor_shades" if brim >= face / 2 else "visor_narrow", {
-        "brim_ratio": v.quantize(brim / face, "0.001")
     }
 
 
@@ -137,14 +91,6 @@ def triathlon_wetsuit_thickness(values: Values) -> CalcResult:
     }
 
 
-@C("trisuit_pocket_count:i gels:i")
-def triathlon_gel_pockets(values: Values) -> CalcResult:
-    """Trisuit gel pocket provision against gels carried."""
-    pockets = values.positive_int("trisuit_pocket_count")
-    gels = values.positive_int("gels")
-    return "gels_carried" if pockets >= gels else "gels_short", {"margin": pockets - gels}
-
-
 @C("transition_seconds:i allowed_seconds:i")
 def triathlon_transition_time(values: Values) -> CalcResult:
     """Transition time against the target allowance."""
@@ -155,30 +101,12 @@ def triathlon_transition_time(values: Values) -> CalcResult:
     }
 
 
-@C("shoe_elastic_laces:i transition_saving_seconds:i")
-def triathlon_elastic_laces(values: Values) -> CalcResult:
-    """Elastic lace provision and transition saving."""
-    laces = values.nonnegative_int("shoe_elastic_laces")
-    saving = values.nonnegative_int("transition_saving_seconds")
-    return "laces_fitted" if laces >= 2 else "laces_standard", {"saving_seconds": saving}
-
-
 @C("swim_cap_circumference_cm head_circumference_cm")
 def triathlon_swim_cap(values: Values) -> CalcResult:
     """Swim cap circumference grip over the head."""
     cap = values.positive("swim_cap_circumference_cm")
     head = values.positive("head_circumference_cm")
     return "cap_grips" if cap <= head else "cap_slips", {"margin_cm": v.quantize(head - cap, "0.1")}
-
-
-@C("aero_helmet_tail_cm head_length_cm")
-def triathlon_aero_helmet(values: Values) -> CalcResult:
-    """Aero helmet tail length against head length."""
-    tail = values.positive("aero_helmet_tail_cm")
-    head = values.positive("head_length_cm")
-    return "helmet_aero" if tail >= head else "helmet_standard", {
-        "tail_ratio": v.quantize(tail / head, "0.001")
-    }
 
 
 @C("nutrition_gels:i race_hours")
@@ -202,14 +130,6 @@ def running_shoe_drop(values: Values) -> CalcResult:
     }
 
 
-@C("shorts_split_cm thigh_cm")
-def running_shorts_split(values: Values) -> CalcResult:
-    """Shorts side split length proportion of thigh."""
-    split = values.decimal("shorts_split_cm")
-    thigh = values.positive("thigh_cm")
-    return "split_ample" if split >= 8 else "split_limited", {"split_share_pct": pct(split, thigh)}
-
-
 @C("singlet_weight_g body_weight_kg")
 def running_singlet_weight(values: Values) -> CalcResult:
     """Singlet weight share of body weight."""
@@ -226,44 +146,6 @@ def running_sock_cushion(values: Values) -> CalcResult:
     distance = values.positive("distance_km")
     return "cushion_held" if cushion >= 3 or distance <= 10 else "cushion_thin", {
         "mm_per_10km": v.quantize(cushion * 10 / distance, "0.01")
-    }
-
-
-@C("cap_brim_cm face_width_cm")
-def running_cap_brim(values: Values) -> CalcResult:
-    """Running cap brim shade proportion."""
-    brim = values.positive("cap_brim_cm")
-    face = values.positive("face_width_cm")
-    return "brim_shades" if brim >= face / 2 else "brim_narrow", {
-        "brim_ratio": v.quantize(brim / face, "0.001")
-    }
-
-
-@C("belt_pocket_count:i gels:i")
-def running_gel_belt(values: Values) -> CalcResult:
-    """Gel belt pocket provision against gels carried."""
-    pockets = values.positive_int("belt_pocket_count")
-    gels = values.positive_int("gels")
-    return "gels_carried" if pockets >= gels else "gels_short", {"margin": pockets - gels}
-
-
-@C("reflective_area_cm2 required_cm2")
-def running_reflective_area(values: Values) -> CalcResult:
-    """Reflective area against night visibility requirement."""
-    area = values.decimal("reflective_area_cm2")
-    required = values.positive("required_cm2")
-    return "visible_held" if area >= required else "visible_low", {
-        "margin_cm2": v.quantize(area - required, "0.1")
-    }
-
-
-@C("shoe_grip required_grip")
-def badminton_shoe_grip(values: Values) -> CalcResult:
-    """Court shoe grip coefficient against requirement."""
-    grip = values.decimal("shoe_grip")
-    required = values.positive("required_grip")
-    return "grip_held" if grip >= required else "grip_slips", {
-        "margin": v.quantize(grip - required, "0.001")
     }
 
 
@@ -352,5 +234,48 @@ C.per_kgs(
     "Badminton kit weight in grams per kilogram of body weight.",
 )
 
+
+C.pairs(
+    "cycling-bib-strap|bib_strap_width_cm torso_cm|positive,positive|"
+    "strap_wide strap_narrow a>=5|strap_share_pct pct -|"
+    "Bib strap width proportion for shoulder comfort.",
+    "cycling-reflective-area|reflective_area_cm2 required_cm2|decimal,positive|"
+    "visible_held visible_low a>=b|margin_cm2 diff 0.1|"
+    "Reflective area on the kit against night visibility.",
+    "yoga-mat-cushioning|mat_thickness_mm joint_load_kg|positive,positive|"
+    "mat_cushioned mat_thin a>=6|mm_per_kg ratio 0.001|"
+    "Mat thickness cushioning against joint load.",
+    "rowing-splash-top|splash_top_head_mm:i required_mm:i|positive_int,positive_int|"
+    "splash_held splash_leaks a>=b|margin_mm diff -|"
+    "Splash top water resistance against requirement.",
+    "rowing-visor-shade|visor_brim_cm face_width_cm|positive,positive|"
+    "visor_shades visor_narrow a>=b/2|brim_ratio ratio 0.001|"
+    "Rowing visor brim shade proportion.",
+    "triathlon-gel-pockets|trisuit_pocket_count:i gels:i|positive_int,positive_int|"
+    "gels_carried gels_short a>=b|margin diff -|"
+    "Trisuit gel pocket provision against gels carried.",
+    "triathlon-elastic-laces|shoe_elastic_laces:i transition_saving_seconds:i|"
+    "nonnegative_int,nonnegative_int|laces_fitted laces_standard a>=2|"
+    "saving_seconds second -|"
+    "Elastic lace provision and transition saving.",
+    "triathlon-aero-helmet|aero_helmet_tail_cm head_length_cm|positive,positive|"
+    "helmet_aero helmet_standard a>=b|tail_ratio ratio 0.001|"
+    "Aero helmet tail length against head length.",
+    "running-shorts-split|shorts_split_cm thigh_cm|decimal,positive|"
+    "split_ample split_limited a>=8|split_share_pct pct -|"
+    "Shorts side split length proportion of thigh.",
+    "running-cap-brim|cap_brim_cm face_width_cm|positive,positive|"
+    "brim_shades brim_narrow a>=b/2|brim_ratio ratio 0.001|"
+    "Running cap brim shade proportion.",
+    "running-gel-belt|belt_pocket_count:i gels:i|positive_int,positive_int|"
+    "gels_carried gels_short a>=b|margin diff -|"
+    "Gel belt pocket provision against gels carried.",
+    "running-reflective-area|reflective_area_cm2 required_cm2|decimal,positive|"
+    "visible_held visible_low a>=b|margin_cm2 diff 0.1|"
+    "Reflective area against night visibility requirement.",
+    "badminton-shoe-grip|shoe_grip required_grip|decimal,positive|grip_held grip_slips a>=b|"
+    "margin diff 0.001|"
+    "Court shoe grip coefficient against requirement.",
+)
 
 CYCLING_ERGONOMICS_CALCS: tuple[Calc, ...] = C.calcs
