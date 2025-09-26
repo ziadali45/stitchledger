@@ -32,16 +32,6 @@ def scrubs_fluid_resistance(values: Values) -> CalcResult:
     }
 
 
-@C("pocket_count:i required_pockets:i")
-def scrubs_pocket_provision(values: Values) -> CalcResult:
-    """Pocket provision against the clinical role requirement."""
-    pockets = values.nonnegative_int("pocket_count")
-    required = values.positive_int("required_pockets")
-    return "pockets_covered" if pockets >= required else "pockets_short", {
-        "margin": pockets - required
-    }
-
-
 @C("colour_code:t departments:t")
 def scrubs_colour_coding(values: Values) -> CalcResult:
     """Department colour code present in the stated coding list."""
@@ -62,16 +52,6 @@ def chef_jacket_ventilation(values: Values) -> CalcResult:
     }
 
 
-@C("shoe_grip_coefficient required_coefficient")
-def kitchen_shoe_grip(values: Values) -> CalcResult:
-    """Kitchen shoe grip coefficient against the slip requirement."""
-    grip = values.decimal("shoe_grip_coefficient")
-    required = values.positive("required_coefficient")
-    return "grip_held" if grip >= required else "grip_slips", {
-        "margin": v.quantize(grip - required, "0.001")
-    }
-
-
 @C("pupils:i blazer_share_bp:bp")
 def school_blazer_demand(values: Values) -> CalcResult:
     """Blazer demand from pupil count and blazer-wearing share."""
@@ -79,16 +59,6 @@ def school_blazer_demand(values: Values) -> CalcResult:
     share = values.integer("blazer_share_bp")
     blazers = ceil(Decimal(pupils) * share / 10000)
     return "blazer_bulk" if blazers > 500 else "blazer_standard", {"blazers": blazers}
-
-
-@C("tie_length_cm pupil_height_cm")
-def school_tie_length(values: Values) -> CalcResult:
-    """Tie length proportion of pupil height."""
-    tie = values.positive("tie_length_cm")
-    height = values.positive("pupil_height_cm")
-    return "tie_proportioned" if tie <= height / 3 else "tie_long", {
-        "tie_share_pct": pct(tie, height)
-    }
 
 
 @C("growth_cm term_months:i")
@@ -149,26 +119,6 @@ def school_uniform_grant(values: Values) -> CalcResult:
     }
 
 
-@C("knee_patch_cm thigh_cm")
-def equestrian_knee_patch(values: Values) -> CalcResult:
-    """Knee patch coverage of the thigh for saddle grip."""
-    patch = values.positive("knee_patch_cm")
-    thigh = values.positive("thigh_cm")
-    return "patch_full" if patch >= thigh / 2 else "patch_partial", {
-        "patch_share_pct": pct(patch, thigh)
-    }
-
-
-@C("jacket_length_cm torso_cm")
-def equestrian_show_jacket(values: Values) -> CalcResult:
-    """Show jacket length share of torso."""
-    jacket = values.positive("jacket_length_cm")
-    torso = values.positive("torso_cm")
-    return "jacket_classic" if jacket >= torso else "jacket_short", {
-        "jacket_share_pct": pct(jacket, torso)
-    }
-
-
 @C("helmet_circumference_cm head_circumference_cm")
 def equestrian_helmet_fit(values: Values) -> CalcResult:
     """Riding helmet circumference ease over the head."""
@@ -188,44 +138,6 @@ def equestrian_breeches_rise(values: Values) -> CalcResult:
     rise = values.positive("rise_cm")
     return "rise_high" if rise >= 28 else "rise_mid", {
         "waist_ease_cm": v.quantize(breeches - waist, "0.1")
-    }
-
-
-@C("stock_tie_length_cm neck_cm")
-def equestrian_stock_tie(values: Values) -> CalcResult:
-    """Stock tie length against neck circumference wraps."""
-    tie = values.positive("stock_tie_length_cm")
-    neck = values.positive("neck_cm")
-    return "stock_wraps" if tie >= neck * 2 else "stock_short", {
-        "wraps": v.quantize(tie / neck, "0.01")
-    }
-
-
-@C("ball_pocket_count:i balls:i")
-def tennis_ball_pocket(values: Values) -> CalcResult:
-    """Ball pocket provision against balls carried."""
-    pockets = values.positive_int("ball_pocket_count")
-    balls = values.positive_int("balls")
-    return "balls_carried" if pockets >= balls else "balls_short", {"margin": pockets - balls}
-
-
-@C("visor_brim_cm face_width_cm")
-def tennis_visor_shade(values: Values) -> CalcResult:
-    """Visor brim shade proportion of face width."""
-    brim = values.positive("visor_brim_cm")
-    face = values.positive("face_width_cm")
-    return "visor_shades" if brim >= face / 2 else "visor_narrow", {
-        "brim_ratio": v.quantize(brim / face, "0.001")
-    }
-
-
-@C("shorts_inseam_cm thigh_cm")
-def tennis_shorts_inseam(values: Values) -> CalcResult:
-    """Tennis shorts inseam proportion of thigh."""
-    inseam = values.positive("shorts_inseam_cm")
-    thigh = values.positive("thigh_cm")
-    return "inseam_match" if inseam >= thigh / 2 else "inseam_short", {
-        "inseam_share_pct": pct(inseam, thigh)
     }
 
 
@@ -343,5 +255,35 @@ C.shares(
     "Winter coat length share of torso for coverage class.",
 )
 
+
+C.pairs(
+    "scrubs-pocket-provision|pocket_count:i required_pockets:i|nonnegative_int,positive_int|"
+    "pockets_covered pockets_short a>=b|margin diff -|"
+    "Pocket provision against the clinical role requirement.",
+    "kitchen-shoe-grip|shoe_grip_coefficient required_coefficient|decimal,positive|"
+    "grip_held grip_slips a>=b|margin diff 0.001|"
+    "Kitchen shoe grip coefficient against the slip requirement.",
+    "school-tie-length|tie_length_cm pupil_height_cm|positive,positive|"
+    "tie_proportioned tie_long a<=b/3|tie_share_pct pct -|"
+    "Tie length proportion of pupil height.",
+    "equestrian-knee-patch|knee_patch_cm thigh_cm|positive,positive|"
+    "patch_full patch_partial a>=b/2|patch_share_pct pct -|"
+    "Knee patch coverage of the thigh for saddle grip.",
+    "equestrian-show-jacket|jacket_length_cm torso_cm|positive,positive|"
+    "jacket_classic jacket_short a>=b|jacket_share_pct pct -|"
+    "Show jacket length share of torso.",
+    "equestrian-stock-tie|stock_tie_length_cm neck_cm|positive,positive|"
+    "stock_wraps stock_short a>=b*2|wraps ratio 0.01|"
+    "Stock tie length against neck circumference wraps.",
+    "tennis-ball-pocket|ball_pocket_count:i balls:i|positive_int,positive_int|"
+    "balls_carried balls_short a>=b|margin diff -|"
+    "Ball pocket provision against balls carried.",
+    "tennis-visor-shade|visor_brim_cm face_width_cm|positive,positive|"
+    "visor_shades visor_narrow a>=b/2|brim_ratio ratio 0.001|"
+    "Visor brim shade proportion of face width.",
+    "tennis-shorts-inseam|shorts_inseam_cm thigh_cm|positive,positive|"
+    "inseam_match inseam_short a>=b/2|inseam_share_pct pct -|"
+    "Tennis shorts inseam proportion of thigh.",
+)
 
 UNIFORM_PEOPLE_CALCS: tuple[Calc, ...] = C.calcs

@@ -5,19 +5,9 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped, pct
+from stitchledger.engine import Calc, CalcResult, Values, grouped
 
 C = grouped("quality")
-
-
-@C("camo_pattern_scale_cm distance_m")
-def hunting_camo_scale(values: Values) -> CalcResult:
-    """Camouflage pattern scale against engagement distance."""
-    scale = values.positive("camo_pattern_scale_cm")
-    distance = values.positive("distance_m")
-    return "camo_macro" if scale >= 10 else "camo_micro", {
-        "scale_per_metre": v.quantize(scale / distance, "0.001")
-    }
 
 
 @C("boot_insulation_gsm:i temperature_c:s")
@@ -77,34 +67,6 @@ def boxing_hand_wrap(values: Values) -> CalcResult:
     return "wrap_ample" if wraps >= 20 else "wrap_short", {"wraps": v.quantize(wraps, "0.1")}
 
 
-@C("shorts_length_cm thigh_cm")
-def boxing_shorts_length(values: Values) -> CalcResult:
-    """Boxing shorts length proportion of thigh."""
-    shorts = values.positive("shorts_length_cm")
-    thigh = values.positive("thigh_cm")
-    return "shorts_classic" if shorts >= thigh else "shorts_short", {
-        "shorts_share_pct": pct(shorts, thigh)
-    }
-
-
-@C("boot_height_cm ankle_cm")
-def boxing_boot_height(values: Values) -> CalcResult:
-    """Boxing boot height above the ankle."""
-    boot = values.positive("boot_height_cm")
-    ankle = values.positive("ankle_cm")
-    return "ankle_supported" if boot > ankle else "ankle_exposed", {
-        "margin_cm": v.quantize(boot - ankle, "0.1")
-    }
-
-
-@C("helmet_grille_gap_mm ball_diameter_mm")
-def cricket_helmet_grille(values: Values) -> CalcResult:
-    """Helmet grille gap against ball diameter exclusion."""
-    gap = values.positive("helmet_grille_gap_mm")
-    ball = values.positive("ball_diameter_mm")
-    return "ball_excluded" if gap < ball else "ball_enters", {"gap_share_pct": pct(gap, ball)}
-
-
 @C("spike_count:i sole_area_cm2")
 def cricket_spike_density(values: Values) -> CalcResult:
     """Cricket shoe spike density over the sole."""
@@ -113,16 +75,6 @@ def cricket_spike_density(values: Values) -> CalcResult:
     density = spikes * 100 / sole
     return "traction_held" if density >= 6 else "traction_sparse", {
         "spikes_per_100cm2": v.quantize(density, "0.01")
-    }
-
-
-@C("trouser_length_cm leg_cm")
-def cricket_trouser_length(values: Values) -> CalcResult:
-    """Cricket trouser length coverage of the leg."""
-    trouser = values.positive("trouser_length_cm")
-    leg = values.positive("leg_cm")
-    return "trouser_full" if trouser >= leg else "trouser_short", {
-        "coverage_pct": pct(trouser, leg)
     }
 
 
@@ -135,14 +87,6 @@ def hockey_stud_density(values: Values) -> CalcResult:
     return "traction_held" if density >= 8 else "traction_sparse", {
         "studs_per_100cm2": v.quantize(density, "0.01")
     }
-
-
-@C("face_mask_gap_mm ball_diameter_mm")
-def hockey_face_mask(values: Values) -> CalcResult:
-    """Face mask gap against ball diameter exclusion."""
-    gap = values.positive("face_mask_gap_mm")
-    ball = values.positive("ball_diameter_mm")
-    return "ball_excluded" if gap < ball else "ball_enters", {"gap_share_pct": pct(gap, ball)}
 
 
 C.bps(
@@ -214,5 +158,26 @@ C.per_kgs(
     "Hockey kit weight in grams per kilogram of body weight.",
 )
 
+
+C.pairs(
+    "hunting-camo-scale|camo_pattern_scale_cm distance_m|positive,positive|"
+    "camo_macro camo_micro a>=10|scale_per_metre ratio 0.001|"
+    "Camouflage pattern scale against engagement distance.",
+    "boxing-shorts-length|shorts_length_cm thigh_cm|positive,positive|"
+    "shorts_classic shorts_short a>=b|shorts_share_pct pct -|"
+    "Boxing shorts length proportion of thigh.",
+    "boxing-boot-height|boot_height_cm ankle_cm|positive,positive|"
+    "ankle_supported ankle_exposed a>b|margin_cm diff 0.1|"
+    "Boxing boot height above the ankle.",
+    "cricket-helmet-grille|helmet_grille_gap_mm ball_diameter_mm|positive,positive|"
+    "ball_excluded ball_enters a<b|gap_share_pct pct -|"
+    "Helmet grille gap against ball diameter exclusion.",
+    "cricket-trouser-length|trouser_length_cm leg_cm|positive,positive|"
+    "trouser_full trouser_short a>=b|coverage_pct pct -|"
+    "Cricket trouser length coverage of the leg.",
+    "hockey-face-mask|face_mask_gap_mm ball_diameter_mm|positive,positive|"
+    "ball_excluded ball_enters a<b|gap_share_pct pct -|"
+    "Face mask gap against ball diameter exclusion.",
+)
 
 FIELD_SAFETY_CALCS: tuple[Calc, ...] = C.calcs
