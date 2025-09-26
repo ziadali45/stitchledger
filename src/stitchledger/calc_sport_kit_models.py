@@ -15,44 +15,6 @@ from stitchledger.engine import Calc, CalcResult, Values, grouped, pct
 C = grouped("production")
 
 
-@C("finger_tab_thickness_mm draw_weight_kg")
-def archery_finger_tab(values: Values) -> CalcResult:
-    """Finger tab thickness against draw weight protection."""
-    thickness = values.positive("finger_tab_thickness_mm")
-    draw = values.positive("draw_weight_kg")
-    return "tab_protects" if thickness * 10 >= draw else "tab_thin", {
-        "mm_per_kg": v.quantize(thickness / draw, "0.001")
-    }
-
-
-@C("quiver_capacity:i arrows:i")
-def archery_quiver_capacity(values: Values) -> CalcResult:
-    """Quiver capacity against arrows carried."""
-    capacity = values.positive_int("quiver_capacity")
-    arrows = values.positive_int("arrows")
-    return "arrows_carried" if capacity >= arrows else "arrows_short", {"margin": capacity - arrows}
-
-
-@C("hat_brim_cm face_width_cm")
-def archery_hat_brim(values: Values) -> CalcResult:
-    """Archery hat brim shade without string interference."""
-    brim = values.positive("hat_brim_cm")
-    face = values.positive("face_width_cm")
-    return "brim_shades" if brim >= face / 2 else "brim_narrow", {
-        "brim_ratio": v.quantize(brim / face, "0.001")
-    }
-
-
-@C("shoe_grip required_grip")
-def archery_stance_grip(values: Values) -> CalcResult:
-    """Stance shoe grip coefficient against requirement."""
-    grip = values.decimal("shoe_grip")
-    required = values.positive("required_grip")
-    return "stance_held" if grip >= required else "stance_slips", {
-        "margin": v.quantize(grip - required, "0.001")
-    }
-
-
 @C("boot_stud_length_mm pitch_hardness:i")
 def football_stud_length(values: Values) -> CalcResult:
     """Boot stud length against pitch hardness class."""
@@ -70,44 +32,6 @@ def football_kit_weight(values: Values) -> CalcResult:
     body = values.positive("body_weight_kg")
     share = pct(kit, body * 1000)
     return "kit_light" if share <= 1 else "kit_heavy", {"share_pct": share}
-
-
-@C("training_bib_count:i squad_size:i")
-def football_training_bibs(values: Values) -> CalcResult:
-    """Training bib provision against squad size."""
-    bibs = values.positive_int("training_bib_count")
-    squad = values.positive_int("squad_size")
-    return "bibs_ample" if bibs >= squad else "bibs_short", {"margin": bibs - squad}
-
-
-@C("jersey_length_cm torso_cm")
-def basketball_jersey_length(values: Values) -> CalcResult:
-    """Basketball jersey length share of torso."""
-    jersey = values.positive("jersey_length_cm")
-    torso = values.positive("torso_cm")
-    return "jersey_long" if jersey >= torso else "jersey_short", {
-        "jersey_share_pct": pct(jersey, torso)
-    }
-
-
-@C("shorts_length_cm thigh_cm")
-def basketball_shorts_length(values: Values) -> CalcResult:
-    """Basketball shorts length proportion of thigh."""
-    shorts = values.positive("shorts_length_cm")
-    thigh = values.positive("thigh_cm")
-    return "shorts_classic" if shorts >= thigh else "shorts_short", {
-        "shorts_share_pct": pct(shorts, thigh)
-    }
-
-
-@C("shoe_ankle_height_cm ankle_cm")
-def basketball_shoe_ankle(values: Values) -> CalcResult:
-    """High-top shoe height above the ankle."""
-    shoe = values.positive("shoe_ankle_height_cm")
-    ankle = values.positive("ankle_cm")
-    return "ankle_supported" if shoe > ankle else "ankle_low", {
-        "margin_cm": v.quantize(shoe - ankle, "0.1")
-    }
 
 
 @C("boot_stud_length_mm pitch_hardness:i")
@@ -141,16 +65,6 @@ def rugby_kit_weight(values: Values) -> CalcResult:
     return "kit_light" if share <= Decimal("1.2") else "kit_heavy", {"kit_share_pct": share}
 
 
-@C("trouser_break_cm inseam_cm")
-def golf_trouser_break(values: Values) -> CalcResult:
-    """Golf trouser break over the shoe as inseam share."""
-    break_cm = values.decimal("trouser_break_cm")
-    inseam = values.positive("inseam_cm")
-    return "break_classic" if break_cm >= 2 else "break_short", {
-        "break_share_pct": pct(break_cm, inseam)
-    }
-
-
 @C("spike_count:i sole_area_cm2")
 def golf_spike_density(values: Values) -> CalcResult:
     """Golf shoe spike density over the sole."""
@@ -169,16 +83,6 @@ def golf_glove_thickness(values: Values) -> CalcResult:
     grip = values.positive("grip_diameter_mm")
     return "feel_held" if thickness <= Decimal("0.6") else "feel_dulled", {
         "thickness_share_pct": pct(thickness, grip)
-    }
-
-
-@C("cap_brim_cm face_width_cm")
-def golf_cap_brim(values: Values) -> CalcResult:
-    """Golf cap brim shade proportion."""
-    brim = values.positive("cap_brim_cm")
-    face = values.positive("face_width_cm")
-    return "brim_shades" if brim >= face / 2 else "brim_narrow", {
-        "brim_ratio": v.quantize(brim / face, "0.001")
     }
 
 
@@ -266,5 +170,38 @@ C.per_kgs(
     "Golf sweater weight in grams per kilogram of body weight.",
 )
 
+
+C.pairs(
+    "archery-finger-tab|finger_tab_thickness_mm draw_weight_kg|positive,positive|"
+    "tab_protects tab_thin a*10>=b|mm_per_kg ratio 0.001|"
+    "Finger tab thickness against draw weight protection.",
+    "archery-quiver-capacity|quiver_capacity:i arrows:i|positive_int,positive_int|"
+    "arrows_carried arrows_short a>=b|margin diff -|"
+    "Quiver capacity against arrows carried.",
+    "archery-hat-brim|hat_brim_cm face_width_cm|positive,positive|"
+    "brim_shades brim_narrow a>=b/2|brim_ratio ratio 0.001|"
+    "Archery hat brim shade without string interference.",
+    "archery-stance-grip|shoe_grip required_grip|decimal,positive|"
+    "stance_held stance_slips a>=b|margin diff 0.001|"
+    "Stance shoe grip coefficient against requirement.",
+    "football-training-bibs|training_bib_count:i squad_size:i|positive_int,positive_int|"
+    "bibs_ample bibs_short a>=b|margin diff -|"
+    "Training bib provision against squad size.",
+    "basketball-jersey-length|jersey_length_cm torso_cm|positive,positive|"
+    "jersey_long jersey_short a>=b|jersey_share_pct pct -|"
+    "Basketball jersey length share of torso.",
+    "basketball-shorts-length|shorts_length_cm thigh_cm|positive,positive|"
+    "shorts_classic shorts_short a>=b|shorts_share_pct pct -|"
+    "Basketball shorts length proportion of thigh.",
+    "basketball-shoe-ankle|shoe_ankle_height_cm ankle_cm|positive,positive|"
+    "ankle_supported ankle_low a>b|margin_cm diff 0.1|"
+    "High-top shoe height above the ankle.",
+    "golf-trouser-break|trouser_break_cm inseam_cm|decimal,positive|"
+    "break_classic break_short a>=2|break_share_pct pct -|"
+    "Golf trouser break over the shoe as inseam share.",
+    "golf-cap-brim|cap_brim_cm face_width_cm|positive,positive|"
+    "brim_shades brim_narrow a>=b/2|brim_ratio ratio 0.001|"
+    "Golf cap brim shade proportion.",
+)
 
 SPORT_KIT_CALCS: tuple[Calc, ...] = C.calcs
