@@ -7,29 +7,9 @@ and field garments from measured garment and body dimensions.
 from __future__ import annotations
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped, pct
+from stitchledger.engine import Calc, CalcResult, Values, grouped
 
 C = grouped("production")
-
-
-@C("jersey_length_cm torso_cm")
-def baseball_jersey_length(values: Values) -> CalcResult:
-    """Baseball jersey length share of torso."""
-    jersey = values.positive("jersey_length_cm")
-    torso = values.positive("torso_cm")
-    return "jersey_tucked" if jersey >= torso else "jersey_short", {
-        "jersey_share_pct": pct(jersey, torso)
-    }
-
-
-@C("cap_brim_cm face_width_cm")
-def baseball_cap_brim(values: Values) -> CalcResult:
-    """Baseball cap brim shade proportion."""
-    brim = values.positive("cap_brim_cm")
-    face = values.positive("face_width_cm")
-    return "brim_shades" if brim >= face / 2 else "brim_narrow", {
-        "brim_ratio": v.quantize(brim / face, "0.001")
-    }
 
 
 @C("cleat_count:i sole_area_cm2")
@@ -40,66 +20,6 @@ def baseball_cleat_density(values: Values) -> CalcResult:
     density = cleats * 100 / sole
     return "traction_held" if density >= 7 else "traction_sparse", {
         "cleats_per_100cm2": v.quantize(density, "0.01")
-    }
-
-
-@C("belt_length_cm waist_cm")
-def baseball_belt_length(values: Values) -> CalcResult:
-    """Baseball belt length ease over the waist."""
-    belt = values.positive("belt_length_cm")
-    waist = values.positive("waist_cm")
-    return "belt_fits" if belt >= waist + 10 else "belt_short", {
-        "ease_cm": v.quantize(belt - waist, "0.1")
-    }
-
-
-@C("jersey_length_cm torso_cm")
-def volleyball_jersey_length(values: Values) -> CalcResult:
-    """Volleyball jersey length share of torso."""
-    jersey = values.positive("jersey_length_cm")
-    torso = values.positive("torso_cm")
-    return "jersey_long" if jersey >= torso else "jersey_short", {
-        "jersey_share_pct": pct(jersey, torso)
-    }
-
-
-@C("shoe_grip required_grip")
-def volleyball_shoe_grip(values: Values) -> CalcResult:
-    """Court shoe grip coefficient against requirement."""
-    grip = values.decimal("shoe_grip")
-    required = values.positive("required_grip")
-    return "grip_held" if grip >= required else "grip_slips", {
-        "margin": v.quantize(grip - required, "0.001")
-    }
-
-
-@C("sock_height_cm ankle_cm")
-def volleyball_sock_height(values: Values) -> CalcResult:
-    """Volleyball sock height above the ankle."""
-    sock = values.positive("sock_height_cm")
-    ankle = values.positive("ankle_cm")
-    return "ankle_covered" if sock > ankle else "ankle_exposed", {
-        "margin_cm": v.quantize(sock - ankle, "0.1")
-    }
-
-
-@C("warmup_jacket_length_cm torso_cm")
-def volleyball_warmup_jacket(values: Values) -> CalcResult:
-    """Warm-up jacket length share of torso."""
-    jacket = values.positive("warmup_jacket_length_cm")
-    torso = values.positive("torso_cm")
-    return "jacket_long" if jacket >= torso else "jacket_short", {
-        "jacket_share_pct": pct(jacket, torso)
-    }
-
-
-@C("shoe_grip required_grip")
-def squash_shoe_grip(values: Values) -> CalcResult:
-    """Court shoe grip coefficient against requirement."""
-    grip = values.decimal("shoe_grip")
-    required = values.positive("required_grip")
-    return "grip_held" if grip >= required else "grip_slips", {
-        "margin": v.quantize(grip - required, "0.001")
     }
 
 
@@ -170,5 +90,32 @@ C.bps(
     "Eye guard coverage share against requirement.",
 )
 
+
+C.pairs(
+    "baseball-jersey-length|jersey_length_cm torso_cm|positive,positive|"
+    "jersey_tucked jersey_short a>=b|jersey_share_pct pct -|"
+    "Baseball jersey length share of torso.",
+    "baseball-cap-brim|cap_brim_cm face_width_cm|positive,positive|"
+    "brim_shades brim_narrow a>=b/2|brim_ratio ratio 0.001|"
+    "Baseball cap brim shade proportion.",
+    "baseball-belt-length|belt_length_cm waist_cm|positive,positive|"
+    "belt_fits belt_short a>=b+10|ease_cm diff 0.1|"
+    "Baseball belt length ease over the waist.",
+    "volleyball-jersey-length|jersey_length_cm torso_cm|positive,positive|"
+    "jersey_long jersey_short a>=b|jersey_share_pct pct -|"
+    "Volleyball jersey length share of torso.",
+    "volleyball-shoe-grip|shoe_grip required_grip|decimal,positive|grip_held grip_slips a>=b|"
+    "margin diff 0.001|"
+    "Court shoe grip coefficient against requirement.",
+    "volleyball-sock-height|sock_height_cm ankle_cm|positive,positive|"
+    "ankle_covered ankle_exposed a>b|margin_cm diff 0.1|"
+    "Volleyball sock height above the ankle.",
+    "volleyball-warmup-jacket|warmup_jacket_length_cm torso_cm|positive,positive|"
+    "jacket_long jacket_short a>=b|jacket_share_pct pct -|"
+    "Warm-up jacket length share of torso.",
+    "squash-shoe-grip|shoe_grip required_grip|decimal,positive|grip_held grip_slips a>=b|"
+    "margin diff 0.001|"
+    "Court shoe grip coefficient against requirement.",
+)
 
 COURT_KIT_CALCS: tuple[Calc, ...] = C.calcs
