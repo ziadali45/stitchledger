@@ -5,29 +5,9 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped, pct
+from stitchledger.engine import Calc, CalcResult, Values, grouped
 
 C = grouped("production")
-
-
-@C("train_length_m skirt_length_m")
-def bridal_train_proportion(values: Values) -> CalcResult:
-    """Train length proportion of skirt length by style class."""
-    train = values.decimal("train_length_m")
-    skirt = values.positive("skirt_length_m")
-    return "train_cathedral" if train >= skirt else "train_chapel", {
-        "train_ratio": v.quantize(train / skirt, "0.001")
-    }
-
-
-@C("veil_length_cm bride_height_cm")
-def bridal_veil_length(values: Values) -> CalcResult:
-    """Veil length against bride height for fingertip or floor class."""
-    veil = values.positive("veil_length_cm")
-    height = values.positive("bride_height_cm")
-    return "veil_floor" if veil >= height else "veil_fingertip", {
-        "veil_share_pct": pct(veil, height)
-    }
 
 
 @C("beading_hours bead_count:i")
@@ -86,14 +66,6 @@ def bridal_fitting_schedule(values: Values) -> CalcResult:
     }
 
 
-@C("satin_gsm:i required_gsm:i")
-def bridal_satin_weight(values: Values) -> CalcResult:
-    """Satin weight against the gown structure requirement."""
-    gsm = values.positive_int("satin_gsm")
-    required = values.positive_int("required_gsm")
-    return "satin_structured" if gsm >= required else "satin_fluid", {"margin_gsm": gsm - required}
-
-
 @C("chest_cm jacket_chest_cm ease_cm")
 def tailoring_chest_ease(values: Values) -> CalcResult:
     """Jacket chest ease over body chest against the house ease."""
@@ -128,34 +100,6 @@ def tailoring_cuff_show(values: Values) -> CalcResult:
     }
 
 
-@C("lapel_width_cm chest_cm")
-def tailoring_lapel_proportion(values: Values) -> CalcResult:
-    """Lapel width proportion of chest measurement."""
-    lapel = values.positive("lapel_width_cm")
-    chest = values.positive("chest_cm")
-    return "lapel_wide" if lapel >= 9 else "lapel_standard", {"lapel_share_pct": pct(lapel, chest)}
-
-
-@C("button_stance_cm torso_cm")
-def tailoring_button_stance(values: Values) -> CalcResult:
-    """Button stance position as a share of torso length."""
-    stance = values.positive("button_stance_cm")
-    torso = values.positive("torso_cm")
-    return "stance_high" if stance < torso / 2 else "stance_low", {
-        "stance_share_pct": pct(stance, torso)
-    }
-
-
-@C("trouser_break_cm shoe_height_cm")
-def tailoring_trouser_break(values: Values) -> CalcResult:
-    """Trouser hem break over the shoe."""
-    break_cm = values.decimal("trouser_break_cm")
-    shoe = values.positive("shoe_height_cm")
-    return "break_full" if break_cm >= shoe / 2 else "break_no_break", {
-        "break_ratio": v.quantize(break_cm / shoe, "0.001")
-    }
-
-
 @C("canvas_layers:i chest_cm")
 def tailoring_canvas_structure(values: Values) -> CalcResult:
     """Canvas layers against chest size for structure class."""
@@ -167,16 +111,6 @@ def tailoring_canvas_structure(values: Values) -> CalcResult:
     }
 
 
-@C("vent_length_cm jacket_length_cm")
-def tailoring_vent_length(values: Values) -> CalcResult:
-    """Side vent length share of jacket length."""
-    vent = values.positive("vent_length_cm")
-    jacket = values.positive("jacket_length_cm")
-    return "vent_long" if vent >= jacket / 4 else "vent_short", {
-        "vent_share_pct": pct(vent, jacket)
-    }
-
-
 @C("insulation_gsm:i temperature_c:s")
 def ski_insulation_rating(values: Values) -> CalcResult:
     """Insulation weight against the rated temperature class."""
@@ -185,14 +119,6 @@ def ski_insulation_rating(values: Values) -> CalcResult:
     return "ski_warm" if gsm >= 100 and temp <= -10 else "ski_standard", {
         "gsm_per_degree": v.quantize(Decimal(gsm) / max(abs(temp), Decimal(1)), "0.01")
     }
-
-
-@C("pit_zip_cm torso_cm")
-def ski_pit_zip_ventilation(values: Values) -> CalcResult:
-    """Underarm vent zip share of torso length."""
-    zip_cm = values.positive("pit_zip_cm")
-    torso = values.positive("torso_cm")
-    return "vent_ample" if zip_cm >= 30 else "vent_limited", {"zip_share_pct": pct(zip_cm, torso)}
 
 
 @C("helmet_circumference_cm hood_circumference_cm")
@@ -216,24 +142,6 @@ def ski_pass_pocket(values: Values) -> CalcResult:
     }
 
 
-@C("cuff_adjustment_cm wrist_cm")
-def ski_cuff_adjustment(values: Values) -> CalcResult:
-    """Cuff adjustment range over glove wrist circumference."""
-    adjustment = values.positive("cuff_adjustment_cm")
-    wrist = values.positive("wrist_cm")
-    return "cuff_adjusts" if adjustment >= wrist / 4 else "cuff_fixed", {
-        "adjustment_share_pct": pct(adjustment, wrist)
-    }
-
-
-@C("bib_height_cm torso_cm")
-def ski_bib_height(values: Values) -> CalcResult:
-    """Bib trouser height share of torso for powder protection."""
-    bib = values.positive("bib_height_cm")
-    torso = values.positive("torso_cm")
-    return "bib_high" if bib >= torso / 2 else "bib_low", {"bib_share_pct": pct(bib, torso)}
-
-
 C.margins(
     "ski-powder-skirt|powder_skirt_cm waist_cm|"
     "powder_sealed|powder_open|ease_cm|0.1|"
@@ -243,5 +151,38 @@ C.margins(
     "Internal gaiter height against boot shaft height.",
 )
 
+
+C.pairs(
+    "bridal-train-proportion|train_length_m skirt_length_m|decimal,positive|"
+    "train_cathedral train_chapel a>=b|train_ratio ratio 0.001|"
+    "Train length proportion of skirt length by style class.",
+    "bridal-veil-length|veil_length_cm bride_height_cm|positive,positive|"
+    "veil_floor veil_fingertip a>=b|veil_share_pct pct -|"
+    "Veil length against bride height for fingertip or floor class.",
+    "bridal-satin-weight|satin_gsm:i required_gsm:i|positive_int,positive_int|"
+    "satin_structured satin_fluid a>=b|margin_gsm diff -|"
+    "Satin weight against the gown structure requirement.",
+    "tailoring-lapel-proportion|lapel_width_cm chest_cm|positive,positive|"
+    "lapel_wide lapel_standard a>=9|lapel_share_pct pct -|"
+    "Lapel width proportion of chest measurement.",
+    "tailoring-button-stance|button_stance_cm torso_cm|positive,positive|"
+    "stance_high stance_low a<b/2|stance_share_pct pct -|"
+    "Button stance position as a share of torso length.",
+    "tailoring-trouser-break|trouser_break_cm shoe_height_cm|decimal,positive|"
+    "break_full break_no_break a>=b/2|break_ratio ratio 0.001|"
+    "Trouser hem break over the shoe.",
+    "tailoring-vent-length|vent_length_cm jacket_length_cm|positive,positive|"
+    "vent_long vent_short a>=b/4|vent_share_pct pct -|"
+    "Side vent length share of jacket length.",
+    "ski-pit-zip-ventilation|pit_zip_cm torso_cm|positive,positive|"
+    "vent_ample vent_limited a>=30|zip_share_pct pct -|"
+    "Underarm vent zip share of torso length.",
+    "ski-cuff-adjustment|cuff_adjustment_cm wrist_cm|positive,positive|"
+    "cuff_adjusts cuff_fixed a>=b/4|adjustment_share_pct pct -|"
+    "Cuff adjustment range over glove wrist circumference.",
+    "ski-bib-height|bib_height_cm torso_cm|positive,positive|bib_high bib_low a>=b/2|"
+    "bib_share_pct pct -|"
+    "Bib trouser height share of torso for powder protection.",
+)
 
 BRIDAL_FINISHING_CALCS: tuple[Calc, ...] = C.calcs
