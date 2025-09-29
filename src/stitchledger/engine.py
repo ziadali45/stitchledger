@@ -334,9 +334,18 @@ def _pair_value(mode: str, quantum: str, a: Decimal, b: Decimal) -> Decimal:
     """The single stated field of a pair calculator, exact Decimal."""
     if mode == "pct":
         return pct(a, b)
-    raw = {"ratio": a / b, "diff": a - b, "sum": a + b, "prod": a * b, "first": a, "second": b}[
-        mode
-    ]
+    if mode == "ratio":
+        raw = a / b
+    elif mode == "diff":
+        raw = a - b
+    elif mode == "sum":
+        raw = a + b
+    elif mode == "prod":
+        raw = a * b
+    elif mode == "first":
+        raw = a
+    else:
+        raw = b
     return raw if quantum == "-" else v.quantize(raw, quantum)
 
 
