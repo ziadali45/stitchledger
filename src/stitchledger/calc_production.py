@@ -10,6 +10,7 @@ from stitchledger.calc_bridal_finishing_models import BRIDAL_FINISHING_CALCS
 from stitchledger.calc_cloth_finishing_models import CLOTH_FINISHING_MODEL_CALCS
 from stitchledger.calc_court_kit_models import COURT_KIT_CALCS
 from stitchledger.calc_cutting import CUTTING_CALCS
+from stitchledger.calc_denim_finishing_models import DENIM_FINISHING_MODELS_CALCS
 from stitchledger.calc_dye_process_models import DYE_PROCESS_CALCS
 from stitchledger.calc_dye_recipe_models import DYE_RECIPE_CALCS
 from stitchledger.calc_dyehouse_models import DYEHOUSE_MODEL_CALCS
@@ -17,6 +18,7 @@ from stitchledger.calc_embellishment_models import EMBELLISHMENT_MODEL_CALCS
 from stitchledger.calc_fabric_construction_models import FABRIC_CONSTRUCTION_CALCS
 from stitchledger.calc_finishing_models import FINISHING_MODEL_CALCS
 from stitchledger.calc_hosiery_sewing_models import HOSIERY_SEWING_CALCS
+from stitchledger.calc_knitwear_models import KNITWEAR_MODELS_CALCS
 from stitchledger.calc_laundry_models import LAUNDRY_MODEL_CALCS
 from stitchledger.calc_material_models import MATERIAL_MODEL_CALCS
 from stitchledger.calc_maternity_pattern_models import MATERNITY_PATTERN_CALCS
@@ -324,4 +326,6 @@ PRODUCTION_CALCS: tuple[Calc, ...] = (
     + DYEHOUSE_MODEL_CALCS
     + EMBELLISHMENT_MODEL_CALCS
     + AUTOMATION_MODEL_CALCS
+    + DENIM_FINISHING_MODELS_CALCS
+    + KNITWEAR_MODELS_CALCS
 )
