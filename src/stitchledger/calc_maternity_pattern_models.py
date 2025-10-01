@@ -34,24 +34,6 @@ def maternity_panel_growth(values: Values) -> CalcResult:
     }
 
 
-@C("opening_cm required_opening_cm")
-def nursing_access_opening(values: Values) -> CalcResult:
-    """Nursing access opening against the functional requirement."""
-    opening = values.decimal("opening_cm")
-    required = values.positive("required_opening_cm")
-    return "access_held" if opening >= required else "access_tight", {
-        "margin_cm": v.quantize(opening - required, "0.1")
-    }
-
-
-@C("support_band_cm bust_cm")
-def maternity_support_band(values: Values) -> CalcResult:
-    """Under-bust support band width relative to bust measurement."""
-    band = values.positive("support_band_cm")
-    bust = values.positive("bust_cm")
-    return "support_wide" if band >= 5 else "support_narrow", {"band_share_pct": pct(band, bust)}
-
-
 @C("magnet_count:i closure_force_n required_force_n")
 def adaptive_magnetic_closure(values: Values) -> CalcResult:
     """Magnetic closure holding force against the security requirement."""
@@ -98,16 +80,6 @@ def plus_size_bust_grading(values: Values) -> CalcResult:
     }
 
 
-@C("armhole_depth_cm bust_cm")
-def plus_size_armhole(values: Values) -> CalcResult:
-    """Armhole depth proportion of bust for plus sizes."""
-    armhole = values.positive("armhole_depth_cm")
-    bust = values.positive("bust_cm")
-    return "armhole_deep" if armhole >= bust / 4 else "armhole_standard", {
-        "armhole_share_pct": pct(armhole, bust)
-    }
-
-
 @C("dart_intake_cm waist_hip_difference_cm")
 def plus_size_dart_distribution(values: Values) -> CalcResult:
     """Dart intake share of the waist-to-hip difference."""
@@ -117,26 +89,6 @@ def plus_size_dart_distribution(values: Values) -> CalcResult:
     return "dart_heavy" if share > 60 else "dart_balanced", {
         "dart_share_pct": share,
         "remaining_ease_cm": v.quantize(difference - dart, "0.1"),
-    }
-
-
-@C("rise_cm inseam_cm")
-def plus_size_rise_proportion(values: Values) -> CalcResult:
-    """Front rise proportion of inseam for seated comfort."""
-    rise = values.positive("rise_cm")
-    inseam = values.positive("inseam_cm")
-    return "rise_high" if rise >= inseam / 3 else "rise_standard", {
-        "rise_share_pct": pct(rise, inseam)
-    }
-
-
-@C("neck_width_cm shoulder_cm")
-def plus_size_neckline(values: Values) -> CalcResult:
-    """Neck width proportion of shoulder for plus-size grading."""
-    neck = values.positive("neck_width_cm")
-    shoulder = values.positive("shoulder_cm")
-    return "neck_wide" if neck > shoulder / 3 else "neck_standard", {
-        "neck_share_pct": pct(neck, shoulder)
     }
 
 
@@ -183,5 +135,23 @@ C.margins(
     "Tactile label height against the legibility requirement."
 )
 
+
+C.pairs(
+    "nursing-access-opening|opening_cm required_opening_cm|decimal,positive|"
+    "access_held access_tight a>=b|margin_cm diff 0.1|"
+    "Nursing access opening against the functional requirement.",
+    "maternity-support-band|support_band_cm bust_cm|positive,positive|"
+    "support_wide support_narrow a>=5|band_share_pct pct -|"
+    "Under-bust support band width relative to bust measurement.",
+    "plus-size-armhole|armhole_depth_cm bust_cm|positive,positive|"
+    "armhole_deep armhole_standard a>=b/4|armhole_share_pct pct -|"
+    "Armhole depth proportion of bust for plus sizes.",
+    "plus-size-rise-proportion|rise_cm inseam_cm|positive,positive|"
+    "rise_high rise_standard a>=b/3|rise_share_pct pct -|"
+    "Front rise proportion of inseam for seated comfort.",
+    "plus-size-neckline|neck_width_cm shoulder_cm|positive,positive|"
+    "neck_wide neck_standard a>b/3|neck_share_pct pct -|"
+    "Neck width proportion of shoulder for plus-size grading.",
+)
 
 MATERNITY_PATTERN_CALCS: tuple[Calc, ...] = C.calcs

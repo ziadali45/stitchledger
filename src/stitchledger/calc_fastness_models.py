@@ -314,16 +314,6 @@ def rain_membrane_breathability(values: Values) -> CalcResult:
     }
 
 
-@C("hood_brim_cm face_width_cm")
-def rain_hood_coverage(values: Values) -> CalcResult:
-    """Hood brim projection against face width for rain shedding."""
-    brim = values.positive("hood_brim_cm")
-    face = values.positive("face_width_cm")
-    return "hood_sheds" if brim >= face / 2 else "hood_short", {
-        "coverage_ratio": v.quantize(brim / face, "0.001")
-    }
-
-
 @C("cuff_circumference_cm wrist_circumference_cm")
 def rain_cuff_seal(values: Values) -> CalcResult:
     """Cuff circumference against wrist for a rain seal without binding."""
@@ -346,5 +336,11 @@ def rain_weight_gain(values: Values) -> CalcResult:
         "wet_weight_g": v.quantize(weight + uptake, "0.1"),
     }
 
+
+C.pairs(
+    "rain-hood-coverage|hood_brim_cm face_width_cm|positive,positive|"
+    "hood_sheds hood_short a>=b/2|coverage_ratio ratio 0.001|"
+    "Hood brim projection against face width for rain shedding."
+)
 
 FASTNESS_MODEL_CALCS: tuple[Calc, ...] = C.calcs

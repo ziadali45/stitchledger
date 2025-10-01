@@ -120,24 +120,6 @@ def sleepwear_button_spacing(values: Values) -> CalcResult:
     return "buttons_dense" if spacing < 8 else "buttons_standard", {"buttons": buttons}
 
 
-@C("piping_metres garment_metres")
-def sleepwear_piping_share(values: Values) -> CalcResult:
-    """Piping metres as a share of garment fabric metres."""
-    piping = values.decimal("piping_metres")
-    garment = values.positive("garment_metres")
-    return "piping_trimmed" if piping > 0 else "piping_plain", {
-        "piping_share_pct": pct(piping, garment)
-    }
-
-
-@C("cuff_rib_cm sleeve_length_cm")
-def sleepwear_cuff_rib(values: Values) -> CalcResult:
-    """Rib cuff share of sleeve length."""
-    rib = values.positive("cuff_rib_cm")
-    sleeve = values.positive("sleeve_length_cm")
-    return "cuff_long" if rib >= 8 else "cuff_standard", {"rib_share_pct": pct(rib, sleeve)}
-
-
 @C("drawcord_length_cm waist_cm")
 def sleepwear_drawcord(values: Values) -> CalcResult:
     """Drawcord tails beyond waist circumference, per side."""
@@ -146,16 +128,6 @@ def sleepwear_drawcord(values: Values) -> CalcResult:
     tail = (cord - waist) / 2
     return "cord_tails_long" if tail >= 15 else "cord_tails_short", {
         "tail_cm": v.quantize(tail, "0.1")
-    }
-
-
-@C("flame_spread_seconds:i required_seconds:i")
-def sleepwear_flame_spread(values: Values) -> CalcResult:
-    """Flame spread time against the sleepwear requirement."""
-    seconds = values.positive_int("flame_spread_seconds")
-    required = values.positive_int("required_seconds")
-    return "flame_held" if seconds >= required else "flame_fast", {
-        "margin_seconds": seconds - required
     }
 
 
@@ -192,16 +164,6 @@ def dance_pointe_ribbon(values: Values) -> CalcResult:
     }
 
 
-@C("skirt_sweep_cm waist_cm")
-def dance_skirt_sweep(values: Values) -> CalcResult:
-    """Dance skirt hem sweep flare beyond waist."""
-    sweep = values.positive("skirt_sweep_cm")
-    waist = values.positive("waist_cm")
-    return "skirt_flared" if sweep >= waist * 3 else "skirt_straight", {
-        "sweep_ratio": v.quantize(sweep / waist, "0.001")
-    }
-
-
 @C("warmup_weight_g body_weight_kg")
 def dance_warmup_weight(values: Values) -> CalcResult:
     """Warm-up garment weight share of body weight."""
@@ -209,16 +171,6 @@ def dance_warmup_weight(values: Values) -> CalcResult:
     body = values.positive("body_weight_kg")
     share = pct(garment, body * 1000)
     return "warmup_heavy" if share > 2 else "warmup_light", {"share_pct": share}
-
-
-@C("tights_denier:i required_denier:i")
-def dance_tights_denier(values: Values) -> CalcResult:
-    """Dance tights denier against durability requirement."""
-    denier = values.positive_int("tights_denier")
-    required = values.positive_int("required_denier")
-    return "tights_durable" if denier >= required else "tights_fragile", {
-        "margin_denier": denier - required
-    }
 
 
 @C("costume_change_seconds:i allowed_seconds:i")
@@ -252,5 +204,23 @@ C.bps(
     "Leotard fabric stretch against movement requirement."
 )
 
+
+C.pairs(
+    "sleepwear-piping-share|piping_metres garment_metres|decimal,positive|"
+    "piping_trimmed piping_plain a>0|piping_share_pct pct -|"
+    "Piping metres as a share of garment fabric metres.",
+    "sleepwear-cuff-rib|cuff_rib_cm sleeve_length_cm|positive,positive|"
+    "cuff_long cuff_standard a>=8|rib_share_pct pct -|"
+    "Rib cuff share of sleeve length.",
+    "sleepwear-flame-spread|flame_spread_seconds:i required_seconds:i|"
+    "positive_int,positive_int|flame_held flame_fast a>=b|margin_seconds diff -|"
+    "Flame spread time against the sleepwear requirement.",
+    "dance-skirt-sweep|skirt_sweep_cm waist_cm|positive,positive|"
+    "skirt_flared skirt_straight a>=b*3|sweep_ratio ratio 0.001|"
+    "Dance skirt hem sweep flare beyond waist.",
+    "dance-tights-denier|tights_denier:i required_denier:i|positive_int,positive_int|"
+    "tights_durable tights_fragile a>=b|margin_denier diff -|"
+    "Dance tights denier against durability requirement.",
+)
 
 HOSIERY_SEWING_CALCS: tuple[Calc, ...] = C.calcs
