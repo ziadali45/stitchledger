@@ -267,16 +267,6 @@ def glove_wet_grip(values: Values) -> CalcResult:
     return "grip_retained" if retained >= 70 else "grip_slips_wet", {"retained_pct": retained}
 
 
-@C("cuff_length_cm wrist_to_elbow_cm")
-def glove_cuff_coverage(values: Values) -> CalcResult:
-    """Gauntlet cuff coverage of the forearm."""
-    cuff = values.positive("cuff_length_cm")
-    forearm = values.positive("wrist_to_elbow_cm")
-    return "cuff_gauntlet" if cuff >= forearm / 2 else "cuff_wrist", {
-        "coverage_pct": pct(cuff, forearm)
-    }
-
-
 @C("sole_thickness_mm puncture_force_n required_force_n")
 def footwear_puncture_resistance(values: Values) -> CalcResult:
     """Midsole puncture force at the stated sole thickness."""
@@ -287,34 +277,6 @@ def footwear_puncture_resistance(values: Values) -> CalcResult:
         "margin_n": v.quantize(force - required, "0.1"),
         "force_per_mm": v.quantize(force / thickness, "0.1"),
     }
-
-
-@C("slip_coefficient required_coefficient")
-def footwear_slip_resistance(values: Values) -> CalcResult:
-    """Sole slip coefficient against the flooring requirement."""
-    slip = values.decimal("slip_coefficient")
-    required = values.positive("required_coefficient")
-    return "slip_held" if slip >= required else "slip_risk", {
-        "margin": v.quantize(slip - required, "0.001")
-    }
-
-
-@C("boot_height_cm ankle_height_cm")
-def footwear_ankle_support(values: Values) -> CalcResult:
-    """Boot shaft height above the ankle bone."""
-    boot = values.positive("boot_height_cm")
-    ankle = values.positive("ankle_height_cm")
-    return "ankle_supported" if boot > ankle else "ankle_exposed", {
-        "margin_cm": v.quantize(boot - ankle, "0.1")
-    }
-
-
-@C("gi_weight_gsm:i required_gsm:i")
-def martial_gi_weight(values: Values) -> CalcResult:
-    """Gi fabric weight against the competition requirement."""
-    gsm = values.positive_int("gi_weight_gsm")
-    required = values.positive_int("required_gsm")
-    return "gi_competition" if gsm >= required else "gi_training", {"margin_gsm": gsm - required}
 
 
 @C("belt_length_cm waist_cm wraps:i")
@@ -361,5 +323,20 @@ C.bps(
     "Rashguard compression against grappling requirement.",
 )
 
+
+C.pairs(
+    "glove-cuff-coverage|cuff_length_cm wrist_to_elbow_cm|positive,positive|"
+    "cuff_gauntlet cuff_wrist a>=b/2|coverage_pct pct -|"
+    "Gauntlet cuff coverage of the forearm.",
+    "footwear-slip-resistance|slip_coefficient required_coefficient|decimal,positive|"
+    "slip_held slip_risk a>=b|margin diff 0.001|"
+    "Sole slip coefficient against the flooring requirement.",
+    "footwear-ankle-support|boot_height_cm ankle_height_cm|positive,positive|"
+    "ankle_supported ankle_exposed a>b|margin_cm diff 0.1|"
+    "Boot shaft height above the ankle bone.",
+    "martial-gi-weight|gi_weight_gsm:i required_gsm:i|positive_int,positive_int|"
+    "gi_competition gi_training a>=b|margin_gsm diff -|"
+    "Gi fabric weight against the competition requirement.",
+)
 
 SAFETY_MODEL_CALCS: tuple[Calc, ...] = C.calcs

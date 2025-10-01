@@ -251,16 +251,6 @@ def compression_garment_grade(values: Values) -> CalcResult:
     }
 
 
-@C("pressure_mmhg required_mmhg")
-def compression_pressure_margin(values: Values) -> CalcResult:
-    """Measured interface pressure against the prescribed grade."""
-    pressure = values.decimal("pressure_mmhg")
-    required = values.positive("required_mmhg")
-    return "pressure_held" if pressure >= required else "pressure_low", {
-        "margin_mmhg": v.quantize(pressure - required, "0.1")
-    }
-
-
 @C("sweat_rate_ml_hour duration_hours absorbency_ml")
 def sweat_management_capacity(values: Values) -> CalcResult:
     """Sweat produced over the session against fabric absorbency."""
@@ -295,16 +285,6 @@ def joint_flexion_strain(values: Values) -> CalcResult:
     return "flexion_free" if strain <= limit else "flexion_restricted", {
         "joint_angle_degrees": v.quantize(angle, "0.1"),
         "strain_margin_bp": limit - strain,
-    }
-
-
-@C("thermal_resistance clo_required")
-def thermal_layering_need(values: Values) -> CalcResult:
-    """Insulation provided against the activity-and-weather requirement."""
-    provided = values.decimal("thermal_resistance")
-    required = values.positive("clo_required")
-    return "thermal_covered" if provided >= required else "thermal_short", {
-        "clo_margin": v.quantize(provided - required, "0.01")
     }
 
 
@@ -344,24 +324,6 @@ def athleisure_squat_strain(values: Values) -> CalcResult:
     }
 
 
-@C("waistband_height_cm waist_cm")
-def athleisure_waistband_height(values: Values) -> CalcResult:
-    """High-rise waistband height proportion of waist."""
-    band = values.positive("waistband_height_cm")
-    waist = values.positive("waist_cm")
-    return "rise_high" if band >= 10 else "rise_mid", {"band_share_pct": pct(band, waist)}
-
-
-@C("seam_offset_cm chafe_zone_cm")
-def athleisure_seam_placement(values: Values) -> CalcResult:
-    """Seam offset from the chafe zone centre."""
-    offset = values.decimal("seam_offset_cm")
-    zone = values.positive("chafe_zone_cm")
-    return "seam_clear" if offset >= zone else "seam_in_zone", {
-        "margin_cm": v.quantize(offset - zone, "0.1")
-    }
-
-
 @C("mesh_share_bp:bp ventilation_required_bp:bp")
 def athleisure_mesh_ventilation(values: Values) -> CalcResult:
     """Mesh panel share against the ventilation requirement."""
@@ -370,16 +332,6 @@ def athleisure_mesh_ventilation(values: Values) -> CalcResult:
     return "ventilation_held" if mesh >= required else "ventilation_low", {
         "margin_bp": mesh - required,
         "mesh_pct": v.quantize(Decimal(mesh) / 100, "0.01"),
-    }
-
-
-@C("size_range_count:i base_sizes:i")
-def athleisure_size_inclusivity(values: Values) -> CalcResult:
-    """Size range count against the base range for inclusivity."""
-    count = values.positive_int("size_range_count")
-    base = values.positive_int("base_sizes")
-    return "range_inclusive" if count >= base + 4 else "range_standard", {
-        "extra_sizes": count - base
     }
 
 
@@ -399,5 +351,23 @@ C.bps(
     "Compression share against the support requirement."
 )
 
+
+C.pairs(
+    "compression-pressure-margin|pressure_mmhg required_mmhg|decimal,positive|"
+    "pressure_held pressure_low a>=b|margin_mmhg diff 0.1|"
+    "Measured interface pressure against the prescribed grade.",
+    "thermal-layering-need|thermal_resistance clo_required|decimal,positive|"
+    "thermal_covered thermal_short a>=b|clo_margin diff 0.01|"
+    "Insulation provided against the activity-and-weather requirement.",
+    "athleisure-waistband-height|waistband_height_cm waist_cm|positive,positive|"
+    "rise_high rise_mid a>=10|band_share_pct pct -|"
+    "High-rise waistband height proportion of waist.",
+    "athleisure-seam-placement|seam_offset_cm chafe_zone_cm|decimal,positive|"
+    "seam_clear seam_in_zone a>=b|margin_cm diff 0.1|"
+    "Seam offset from the chafe zone centre.",
+    "athleisure-size-inclusivity|size_range_count:i base_sizes:i|positive_int,positive_int|"
+    "range_inclusive range_standard a>=b+4|extra_sizes diff -|"
+    "Size range count against the base range for inclusivity.",
+)
 
 ERGONOMICS_MODEL_CALCS: tuple[Calc, ...] = C.calcs

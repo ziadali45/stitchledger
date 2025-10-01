@@ -422,14 +422,6 @@ def cleanroom_garment_life(values: Values) -> CalcResult:
     }
 
 
-@C("sterilisation_cycles:i required_cycles:i")
-def cleanroom_sterilisation(values: Values) -> CalcResult:
-    """Sterilisation cycles survived against the requirement."""
-    cycles = values.nonnegative_int("sterilisation_cycles")
-    required = values.positive_int("required_cycles")
-    return "sterile_held" if cycles >= required else "sterile_short", {"margin": cycles - required}
-
-
 @C("seam_tape_share_bp:bp required_bp:bp")
 def cleanroom_seam_sealing(values: Values) -> CalcResult:
     """Sealed seam share against the particle-barrier requirement."""
@@ -465,5 +457,11 @@ C.bps(
     "Hood and mask coverage share against the gowning requirement."
 )
 
+
+C.pairs(
+    "cleanroom-sterilisation|sterilisation_cycles:i required_cycles:i|"
+    "nonnegative_int,positive_int|sterile_held sterile_short a>=b|margin diff -|"
+    "Sterilisation cycles survived against the requirement."
+)
 
 COMPLIANCE_MODEL_CALCS: tuple[Calc, ...] = C.calcs
