@@ -20,6 +20,7 @@ from stitchledger.calc_finishing_models import FINISHING_MODEL_CALCS
 from stitchledger.calc_hosiery_sewing_models import HOSIERY_SEWING_CALCS
 from stitchledger.calc_knitwear_models import KNITWEAR_MODELS_CALCS
 from stitchledger.calc_laundry_models import LAUNDRY_MODEL_CALCS
+from stitchledger.calc_lingerie_models import LINGERIE_MODELS_CALCS
 from stitchledger.calc_material_models import MATERIAL_MODEL_CALCS
 from stitchledger.calc_maternity_pattern_models import MATERNITY_PATTERN_CALCS
 from stitchledger.calc_operations_models import OPERATIONS_MODEL_CALCS
@@ -328,4 +329,5 @@ PRODUCTION_CALCS: tuple[Calc, ...] = (
     + AUTOMATION_MODEL_CALCS
     + DENIM_FINISHING_MODELS_CALCS
     + KNITWEAR_MODELS_CALCS
+    + LINGERIE_MODELS_CALCS
 )

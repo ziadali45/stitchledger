@@ -16,6 +16,7 @@ from stitchledger.calc_fabric_surface_models import FABRIC_SURFACE_CALCS
 from stitchledger.calc_fastness_models import FASTNESS_MODEL_CALCS
 from stitchledger.calc_field_safety_models import FIELD_SAFETY_CALCS
 from stitchledger.calc_fire_safety_models import FIRE_SAFETY_MODEL_CALCS
+from stitchledger.calc_hivis_models import HIVIS_MODELS_CALCS
 from stitchledger.calc_lab_models import LAB_MODEL_CALCS
 from stitchledger.calc_lab_testing_models import LAB_TESTING_MODEL_CALCS
 from stitchledger.calc_metrology_models import METROLOGY_MODEL_CALCS
@@ -230,4 +231,5 @@ QUALITY_CALCS: tuple[Calc, ...] = (
     + METROLOGY_MODEL_CALCS
     + ERGONOMICS_MODEL_CALCS
     + CYCLING_ERGONOMICS_CALCS
+    + HIVIS_MODELS_CALCS
 )
