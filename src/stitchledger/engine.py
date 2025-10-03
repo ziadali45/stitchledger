@@ -11,6 +11,7 @@ before the function runs; unknown or missing inputs fail loudly.
 from __future__ import annotations
 
 from collections.abc import Callable
+from typing import Any, cast
 from dataclasses import dataclass
 from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
 
@@ -286,6 +287,52 @@ class CalcGroup:
 
             self._spec(name, params, summary, fn)
 
+    def models(self, *rows: str) -> None:
+        """Declare pure-arithmetic calculators from expression rows.
+
+        Row grammar: ``name|params|reads|derived|verdict|fields|
+        summary`` where reads are ``var:accessor:param`` entries,
+        derived and fields are ``name=expr`` entries separated by
+        semicolons, and verdict is ``held low test`` or ``-``.
+        Expressions are evaluated by the safe Decimal evaluator
+        below, never ``eval``; the arithmetic shape lives here once
+        and each family states only its distinct model as data.
+        """
+        for row in rows:
+            name, params, reads, derived, verdict, fields, summary = row.split("|", 6)
+            read_specs = []
+            for token in reads.split(","):
+                var, accessor, param = token.split(":")
+                read_specs.append((var, accessor, param))
+            derived_specs = _model_assignments(derived)
+            field_specs = _model_assignments(fields)
+            if verdict == "-":
+                held = low = test = ""
+            else:
+                held, low, test = verdict.split(" ", 2)
+            first_line = summary.split("~")[0].strip()
+
+            def fn(
+                values: Values,
+                read_specs: list[tuple[str, str, str]] = read_specs,
+                derived_specs: list[tuple[str, str]] = derived_specs,
+                field_specs: list[tuple[str, str]] = field_specs,
+                held: str = held,
+                low: str = low,
+                test: str = test,
+            ) -> CalcResult:
+                env: dict[str, object] = {}
+                for var, accessor, param in read_specs:
+                    env[var] = getattr(values, accessor)(param)
+                for var, expr in derived_specs:
+                    env[var] = _model_expr(expr, env)
+                result = {field: _model_expr(expr, env) for field, expr in field_specs}
+                if not held:
+                    return result
+                return (held if _model_expr(test, env) else low), result
+
+            self._spec(name, params, first_line, fn)
+
     @property
     def calcs(self) -> tuple[Calc, ...]:
         """Registered calculators in declaration order."""
@@ -347,6 +394,104 @@ def _pair_value(mode: str, quantum: str, a: Decimal, b: Decimal) -> Decimal:
     else:
         raw = b
     return raw if quantum == "-" else v.quantize(raw, quantum)
+
+
+def _model_assignments(spec: str) -> list[tuple[str, str]]:
+    """Parse ``name=expr;name=expr`` declared model assignments."""
+    if spec == "-":
+        return []
+    pairs = []
+    for chunk in spec.split(";"):
+        name, _, expr = chunk.partition("=")
+        pairs.append((name.strip(), expr.strip()))
+    return pairs
+
+
+_MODEL_CALLS = {"pct", "ceil", "floor", "ratio", "abs", "min", "max", "len", "sum", "str", "int"}
+
+
+def _model_expr(expr: str, env: dict[str, object]) -> object:
+    """Evaluate one declared model expression over Decimal values.
+
+    Only arithmetic, comparisons, boolean logic, conditional
+    expressions and the named exact helpers are allowed; anything
+    else refuses loudly instead of evaluating arbitrary code.
+    """
+    import ast
+    import operator
+
+    tree = ast.parse(expr, mode="eval").body
+    ops = {
+        ast.Add: operator.add,
+        ast.Sub: operator.sub,
+        ast.Mult: operator.mul,
+        ast.Div: operator.truediv,
+        ast.Mod: operator.mod,
+        ast.Pow: operator.pow,
+        ast.Gt: operator.gt,
+        ast.Lt: operator.lt,
+        ast.GtE: operator.ge,
+        ast.LtE: operator.le,
+        ast.Eq: operator.eq,
+        ast.NotEq: operator.ne,
+    }
+
+    def visit(node: ast.expr) -> object:
+        if isinstance(node, ast.Constant):
+            if isinstance(node.value, (int, float)):
+                return Decimal(str(node.value))
+            return node.value
+        if isinstance(node, ast.Name):
+            if node.id in env:
+                return env[node.id]
+            raise unusable("bad_model_expr", f"unknown model name {node.id!r}")
+        if isinstance(node, ast.BinOp) and type(node.op) in ops:
+            return ops[type(node.op)](visit(node.left), visit(node.right))
+        if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.USub, ast.UAdd, ast.Not)):
+            value = visit(node.operand)
+            if isinstance(node.op, ast.Not):
+                return not value
+            number = cast(Decimal, value)
+            return -number if isinstance(node.op, ast.USub) else +number
+        if isinstance(node, ast.BoolOp):
+            values = [visit(item) for item in node.values]
+            return all(values) if isinstance(node.op, ast.And) else any(values)
+        if isinstance(node, ast.Compare):
+            left = visit(node.left)
+            for op, comparator in zip(node.ops, node.comparators, strict=True):
+                right = visit(comparator)
+                if not ops[type(op)](left, right):
+                    return False
+                left = right
+            return True
+        if isinstance(node, ast.IfExp):
+            return visit(node.body if visit(node.test) else node.orelse)
+        if isinstance(node, ast.Call):
+            args = [visit(arg) for arg in node.args]
+            if isinstance(node.func, ast.Attribute) and node.func.attr == "quantize":
+                return v.quantize(
+                    cast(Decimal, args[0]), cast(str, args[1]) if len(args) > 1 else "0.01"
+                )
+            if isinstance(node.func, ast.Name) and node.func.id in _MODEL_CALLS:
+                helpers = {
+                    "pct": pct,
+                    "ceil": ceil,
+                    "floor": floor,
+                    "ratio": ratio,
+                    "abs": abs,
+                    "min": min,
+                    "max": max,
+                    "len": len,
+                    "sum": sum,
+                    "str": str,
+                    "int": int,
+                }
+                return cast(Callable[..., object], helpers[node.func.id])(*args)
+            if isinstance(node.func, ast.Name) and node.func.id == "Decimal":
+                return Decimal(str(args[0]))
+        raise unusable("bad_model_expr", f"unsupported model expression {expr!r}")
+
+    return visit(tree)
 
 
 def grouped(group: str) -> CalcGroup:
