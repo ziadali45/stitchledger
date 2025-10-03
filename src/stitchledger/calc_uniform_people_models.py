@@ -2,34 +2,9 @@
 
 from __future__ import annotations
 
-from decimal import Decimal
-
-from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, pct
+from stitchledger.engine import Calc, CalcResult, Values, grouped
 
 C = grouped("production")
-
-
-@C("wash_temp_c required_temp_c cycles:i")
-def scrubs_hygiene_wash(values: Values) -> CalcResult:
-    """Healthcare laundry temperature against the hygiene requirement."""
-    temp = values.decimal("wash_temp_c")
-    required = values.positive("required_temp_c")
-    cycles = values.positive_int("cycles")
-    return "hygiene_held" if temp >= required else "hygiene_short", {
-        "margin_c": v.quantize(temp - required, "0.1"),
-        "cycles": cycles,
-    }
-
-
-@C("fluid_ml strike_through_ml")
-def scrubs_fluid_resistance(values: Values) -> CalcResult:
-    """Fluid strike-through against the applied challenge volume."""
-    fluid = values.positive("fluid_ml")
-    through = values.decimal("strike_through_ml")
-    return "fluid_blocked" if through == 0 else "fluid_penetrates", {
-        "penetration_pct": pct(through, fluid)
-    }
 
 
 @C("colour_code:t departments:t")
@@ -39,170 +14,6 @@ def scrubs_colour_coding(values: Values) -> CalcResult:
     departments = str(values["departments"])
     coded = [part.strip() for part in departments.split(",") if part.strip()]
     return "colour_coded" if code in coded else "colour_uncoded", {"departments_coded": len(coded)}
-
-
-@C("jacket_layers:i kitchen_temp_c")
-def chef_jacket_ventilation(values: Values) -> CalcResult:
-    """Jacket layering against kitchen working temperature."""
-    layers = values.positive_int("jacket_layers")
-    temp = values.decimal("kitchen_temp_c")
-    return "ventilation_needed" if temp >= 30 and layers > 1 else "ventilation_ok", {
-        "layers": layers,
-        "kitchen_temp_c": v.quantize(temp, "0.1"),
-    }
-
-
-@C("pupils:i blazer_share_bp:bp")
-def school_blazer_demand(values: Values) -> CalcResult:
-    """Blazer demand from pupil count and blazer-wearing share."""
-    pupils = values.positive_int("pupils")
-    share = values.integer("blazer_share_bp")
-    blazers = ceil(Decimal(pupils) * share / 10000)
-    return "blazer_bulk" if blazers > 500 else "blazer_standard", {"blazers": blazers}
-
-
-@C("growth_cm term_months:i")
-def school_growth_allowance(values: Values) -> CalcResult:
-    """Growth allowance per term month for uniform sizing."""
-    growth = values.decimal("growth_cm")
-    months = values.positive_int("term_months")
-    return "growth_fast" if growth / months >= 1 else "growth_steady", {
-        "cm_per_month": v.quantize(growth / months, "0.01")
-    }
-
-
-@C("pe_kit_sets:i pupils:i wash_days:i")
-def school_pe_kit_rotation(values: Values) -> CalcResult:
-    """PE kit sets per pupil against the wash rotation."""
-    sets = values.positive_int("pe_kit_sets")
-    pupils = values.positive_int("pupils")
-    wash = values.positive_int("wash_days")
-    return "rotation_covered" if sets >= pupils * 2 else "rotation_tight", {
-        "sets_per_pupil": v.quantize(Decimal(sets) / pupils, "0.01"),
-        "wash_days": wash,
-    }
-
-
-@C("shoe_size_step sizes:i pupils:i")
-def school_shoe_size_curve(values: Values) -> CalcResult:
-    """Shoe size range and average pupils per size."""
-    step = values.positive("shoe_size_step")
-    sizes = values.positive_int("sizes")
-    pupils = values.positive_int("pupils")
-    return "curve_wide" if sizes >= 8 else "curve_standard", {
-        "range_sizes": v.quantize(step * (sizes - 1), "0.1"),
-        "pupils_per_size": v.quantize(Decimal(pupils) / sizes, "0.1"),
-    }
-
-
-@C("lost_items:i pupils:i term_weeks:i")
-def school_lost_property(values: Values) -> CalcResult:
-    """Lost uniform items per pupil per term week."""
-    lost = values.nonnegative_int("lost_items")
-    pupils = values.positive_int("pupils")
-    weeks = values.positive_int("term_weeks")
-    rate = Decimal(lost) / (pupils * weeks)
-    return "loss_high" if rate > Decimal("0.05") else "loss_standard", {
-        "items_per_pupil_week": v.quantize(rate, "0.001")
-    }
-
-
-@C("grant_cents:m uniform_cost:m pupils:i")
-def school_uniform_grant(values: Values) -> CalcResult:
-    """Uniform grant coverage of the full uniform cost."""
-    grant = values.integer("grant_cents")
-    cost = values.integer("uniform_cost")
-    pupils = values.positive_int("pupils")
-    return "grant_covers" if grant >= cost else "grant_partial", {
-        "shortfall_per_pupil_cents": cost - grant,
-        "total_shortfall_cents": (cost - grant) * pupils,
-    }
-
-
-@C("helmet_circumference_cm head_circumference_cm")
-def equestrian_helmet_fit(values: Values) -> CalcResult:
-    """Riding helmet circumference ease over the head."""
-    helmet = values.positive("helmet_circumference_cm")
-    head = values.positive("head_circumference_cm")
-    ease = helmet - head
-    return "helmet_fits" if Decimal(0) <= ease <= 2 else "helmet_off", {
-        "ease_cm": v.quantize(ease, "0.1")
-    }
-
-
-@C("breeches_waist_cm waist_cm rise_cm")
-def equestrian_breeches_rise(values: Values) -> CalcResult:
-    """Breeches waist ease and rise class."""
-    breeches = values.positive("breeches_waist_cm")
-    waist = values.positive("waist_cm")
-    rise = values.positive("rise_cm")
-    return "rise_high" if rise >= 28 else "rise_mid", {
-        "waist_ease_cm": v.quantize(breeches - waist, "0.1")
-    }
-
-
-@C("warmup_minutes:i match_minutes:i")
-def tennis_warmup_ratio(values: Values) -> CalcResult:
-    """Warm-up minutes as a share of match duration."""
-    warmup = values.positive_int("warmup_minutes")
-    match = values.positive_int("match_minutes")
-    return "warmup_ample" if warmup >= 15 else "warmup_brief", {
-        "warmup_share_pct": pct(Decimal(warmup), Decimal(match))
-    }
-
-
-@C("glove_insulation_gsm:i temperature_c:s")
-def winter_glove_insulation(values: Values) -> CalcResult:
-    """Glove insulation weight against temperature class."""
-    gsm = values.positive_int("glove_insulation_gsm")
-    temp = values.decimal("temperature_c")
-    return "gloves_warm" if gsm >= 100 or temp >= 0 else "gloves_cold", {
-        "gsm": gsm,
-        "temperature_c": v.quantize(temp, "0.1"),
-    }
-
-
-@C("scarf_length_cm neck_cm wraps:i")
-def winter_scarf_wraps(values: Values) -> CalcResult:
-    """Scarf tails after neck wraps in winter styling."""
-    scarf = values.positive("scarf_length_cm")
-    neck = values.positive("neck_cm")
-    wraps = values.positive_int("wraps")
-    tail = (scarf - neck * wraps) / 2
-    return "scarf_tails_long" if tail >= 25 else "scarf_tails_short", {
-        "tail_cm": v.quantize(tail, "0.1")
-    }
-
-
-@C("boot_insulation_gsm:i temperature_c:s")
-def winter_boot_insulation(values: Values) -> CalcResult:
-    """Boot insulation weight against temperature class."""
-    gsm = values.positive_int("boot_insulation_gsm")
-    temp = values.decimal("temperature_c")
-    return "boots_warm" if gsm >= 200 or temp >= 0 else "boots_cold", {"gsm": gsm}
-
-
-@C("thermal_layers:i temperature_c:s")
-def winter_layer_count(values: Values) -> CalcResult:
-    """Thermal layer count against temperature class."""
-    layers = values.positive_int("thermal_layers")
-    temp = values.decimal("temperature_c")
-    needed = 3 if temp < -10 else 2 if temp < 0 else 1
-    return "layers_held" if layers >= needed else "layers_short", {
-        "needed_layers": needed,
-        "margin": layers - needed,
-    }
-
-
-@C("coat_fill_grams garment_area_m2")
-def winter_coat_fill(values: Values) -> CalcResult:
-    """Coat insulation fill weight per garment area."""
-    fill = values.positive("coat_fill_grams")
-    area = values.positive("garment_area_m2")
-    density = fill / area
-    return "fill_warm" if density >= 100 else "fill_light", {
-        "grams_per_m2": v.quantize(density, "0.1")
-    }
 
 
 C.margins(
@@ -284,6 +95,78 @@ C.pairs(
     "tennis-shorts-inseam|shorts_inseam_cm thigh_cm|positive,positive|"
     "inseam_match inseam_short a>=b/2|inseam_share_pct pct -|"
     "Tennis shorts inseam proportion of thigh.",
+)
+
+
+C.models(
+    "scrubs-hygiene-wash|wash_temp_c required_temp_c cycles:i|temp:decimal:wash_temp_c,"
+    "required:positive:required_temp_c,cycles:positive_int:cycles|-|hygiene_held hygiene_short "
+    "temp >= required|margin_c=v.quantize(temp - required, '0.1');cycles=cycles|Healthcare "
+    "laundry temperature against the hygiene requirement..",
+    "scrubs-fluid-resistance|fluid_ml strike_through_ml|fluid:positive:fluid_ml,"
+    "through:decimal:strike_through_ml|-|fluid_blocked fluid_penetrates through == 0|"
+    "penetration_pct=pct(through, fluid)|Fluid strike-through against the applied challenge "
+    "volume..",
+    "chef-jacket-ventilation|jacket_layers:i kitchen_temp_c|layers:positive_int:jacket_layers,"
+    "temp:decimal:kitchen_temp_c|-|ventilation_needed ventilation_ok temp >= 30 and layers > 1|"
+    "layers=layers;kitchen_temp_c=v.quantize(temp, '0.1')|Jacket layering against kitchen "
+    "working temperature..",
+    "school-blazer-demand|pupils:i blazer_share_bp:bp|pupils:positive_int:pupils,"
+    "share:integer:blazer_share_bp|blazers=ceil(Decimal(pupils) * share / 10000)|blazer_bulk "
+    "blazer_standard blazers > 500|blazers=blazers|Blazer demand from pupil count and "
+    "blazer-wearing share..",
+    "school-growth-allowance|growth_cm term_months:i|growth:decimal:growth_cm,"
+    "months:positive_int:term_months|-|growth_fast growth_steady growth / months >= 1|"
+    "cm_per_month=v.quantize(growth / months, '0.01')|Growth allowance per term month for "
+    "uniform sizing..",
+    "school-pe-kit-rotation|pe_kit_sets:i pupils:i wash_days:i|sets:positive_int:pe_kit_sets,"
+    "pupils:positive_int:pupils,wash:positive_int:wash_days|-|rotation_covered rotation_tight "
+    "sets >= pupils * 2|sets_per_pupil=v.quantize(Decimal(sets) / pupils, '0.01');"
+    "wash_days=wash|PE kit sets per pupil against the wash rotation..",
+    "school-shoe-size-curve|shoe_size_step sizes:i pupils:i|step:positive:shoe_size_step,"
+    "sizes:positive_int:sizes,pupils:positive_int:pupils|-|curve_wide curve_standard sizes >= "
+    "8|range_sizes=v.quantize(step * (sizes - 1), '0.1');"
+    "pupils_per_size=v.quantize(Decimal(pupils) / sizes, '0.1')|Shoe size range and average "
+    "pupils per size..",
+    "school-lost-property|lost_items:i pupils:i term_weeks:i|lost:nonnegative_int:lost_items,"
+    "pupils:positive_int:pupils,weeks:positive_int:term_weeks|rate=Decimal(lost) / (pupils * "
+    "weeks)|loss_high loss_standard rate > Decimal('0.05')|"
+    "items_per_pupil_week=v.quantize(rate, '0.001')|Lost uniform items per pupil per term "
+    "week..",
+    "school-uniform-grant|grant_cents:m uniform_cost:m pupils:i|grant:integer:grant_cents,"
+    "cost:integer:uniform_cost,pupils:positive_int:pupils|-|grant_covers grant_partial grant "
+    ">= cost|shortfall_per_pupil_cents=cost - grant;total_shortfall_cents=(cost - grant) * "
+    "pupils|Uniform grant coverage of the full uniform cost..",
+    "equestrian-helmet-fit|helmet_circumference_cm head_circumference_cm|"
+    "helmet:positive:helmet_circumference_cm,head:positive:head_circumference_cm|ease=helmet - "
+    "head|helmet_fits helmet_off Decimal(0) <= ease <= 2|ease_cm=v.quantize(ease, '0.1')|"
+    "Riding helmet circumference ease over the head..",
+    "equestrian-breeches-rise|breeches_waist_cm waist_cm rise_cm|"
+    "breeches:positive:breeches_waist_cm,waist:positive:waist_cm,rise:positive:rise_cm|-|"
+    "rise_high rise_mid rise >= 28|waist_ease_cm=v.quantize(breeches - waist, '0.1')|Breeches "
+    "waist ease and rise class..",
+    "tennis-warmup-ratio|warmup_minutes:i match_minutes:i|warmup:positive_int:warmup_minutes,"
+    "match:positive_int:match_minutes|-|warmup_ample warmup_brief warmup >= 15|"
+    "warmup_share_pct=pct(Decimal(warmup), Decimal(match))|Warm-up minutes as a share of match "
+    "duration..",
+    "winter-glove-insulation|glove_insulation_gsm:i temperature_c:s|"
+    "gsm:positive_int:glove_insulation_gsm,temp:decimal:temperature_c|-|gloves_warm "
+    "gloves_cold gsm >= 100 or temp >= 0|gsm=gsm;temperature_c=v.quantize(temp, '0.1')|Glove "
+    "insulation weight against temperature class..",
+    "winter-scarf-wraps|scarf_length_cm neck_cm wraps:i|scarf:positive:scarf_length_cm,"
+    "neck:positive:neck_cm,wraps:positive_int:wraps|tail=(scarf - neck * wraps) / 2|"
+    "scarf_tails_long scarf_tails_short tail >= 25|tail_cm=v.quantize(tail, '0.1')|Scarf tails "
+    "after neck wraps in winter styling..",
+    "winter-boot-insulation|boot_insulation_gsm:i temperature_c:s|"
+    "gsm:positive_int:boot_insulation_gsm,temp:decimal:temperature_c|-|boots_warm boots_cold "
+    "gsm >= 200 or temp >= 0|gsm=gsm|Boot insulation weight against temperature class..",
+    "winter-layer-count|thermal_layers:i temperature_c:s|layers:positive_int:thermal_layers,"
+    "temp:decimal:temperature_c|needed=3 if temp < -10 else 2 if temp < 0 else 1|layers_held "
+    "layers_short layers >= needed|needed_layers=needed;margin=layers - needed|Thermal layer "
+    "count against temperature class..",
+    "winter-coat-fill|coat_fill_grams garment_area_m2|fill:positive:coat_fill_grams,"
+    "area:positive:garment_area_m2|density=fill / area|fill_warm fill_light density >= 100|"
+    "grams_per_m2=v.quantize(density, '0.1')|Coat insulation fill weight per garment area..",
 )
 
 UNIFORM_PEOPLE_CALCS: tuple[Calc, ...] = C.calcs
