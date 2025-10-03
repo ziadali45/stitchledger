@@ -295,162 +295,6 @@ def chemical_storage_risk(values: Values) -> CalcResult:
     }
 
 
-@C("cord_length_cm age_years:i limit_cm")
-def child_cord_length(values: Values) -> CalcResult:
-    """Drawstring cord length against the age-band limit."""
-    cord = values.decimal("cord_length_cm")
-    age = values.nonnegative_int("age_years")
-    limit = values.positive("limit_cm")
-    return "cord_held" if cord <= limit else "cord_too_long", {
-        "age_years": age,
-        "margin_cm": v.quantize(limit - cord, "0.1"),
-    }
-
-
-@C("part_diameter_mm cylinder_diameter_mm part_length_mm")
-def small_parts_assessment(values: Values) -> CalcResult:
-    """Small-part diameter against the choke-test cylinder bore."""
-    part = values.positive("part_diameter_mm")
-    cylinder = values.positive("cylinder_diameter_mm")
-    length = values.positive("part_length_mm")
-    return "part_safe" if part > cylinder else "part_choke_risk", {
-        "diameter_margin_mm": v.quantize(part - cylinder, "0.01"),
-        "part_length_mm": v.quantize(length, "0.1"),
-    }
-
-
-@C("pull_force_n required_force_n hold_seconds:i")
-def child_button_pull(values: Values) -> CalcResult:
-    """Button attachment pull force held for the stated seconds."""
-    force = values.positive("pull_force_n")
-    required = values.positive("required_force_n")
-    hold = values.positive_int("hold_seconds")
-    return "button_held" if force >= required and hold >= 10 else "button_weak", {
-        "margin_n": v.quantize(force - required, "0.1"),
-        "hold_seconds": hold,
-    }
-
-
-@C("lead_ppm limit_ppm sample_mass_g")
-def lead_content_assessment(values: Values) -> CalcResult:
-    """Total lead content against the children's product limit."""
-    lead = values.decimal("lead_ppm")
-    limit = values.positive("limit_ppm")
-    mass = values.positive("sample_mass_g")
-    return "lead_held" if lead <= limit else "lead_over", {
-        "margin_ppm": v.quantize(limit - lead, "0.1"),
-        "lead_micrograms": v.quantize(lead * mass, "0.1"),
-    }
-
-
-@C("phthalate_bp:bp limit_bp:bp")
-def phthalate_content(values: Values) -> CalcResult:
-    """Phthalate share of plasticised material against the limit."""
-    content = values.integer("phthalate_bp")
-    limit = values.integer("limit_bp")
-    return "phthalate_held" if content <= limit else "phthalate_over", {
-        "margin_bp": limit - content,
-        "content_pct": v.quantize(Decimal(content) / 100, "0.01"),
-    }
-
-
-@C("flame_spread_seconds:i specimen_length_cm required_seconds:i")
-def child_sleepwear_flame(values: Values) -> CalcResult:
-    """Flame spread time over the specimen against the sleepwear rule."""
-    seconds = values.positive_int("flame_spread_seconds")
-    length = values.positive("specimen_length_cm")
-    required = values.positive_int("required_seconds")
-    return "sleepwear_held" if seconds >= required else "sleepwear_burns_fast", {
-        "spread_cm_per_second": v.quantize(length / seconds, "0.01"),
-        "margin_seconds": seconds - required,
-    }
-
-
-@C("toggle_diameter_mm cord_diameter_mm")
-def drawstring_toggle_fit(values: Values) -> CalcResult:
-    """Toggle bore against cord diameter for a secure grip."""
-    toggle = values.positive("toggle_diameter_mm")
-    cord = values.positive("cord_diameter_mm")
-    return "toggle_grips" if toggle <= cord * Decimal("1.5") else "toggle_slips", {
-        "bore_ratio": v.quantize(toggle / cord, "0.001")
-    }
-
-
-@C("seam_force_n required_force_n stitches_per_cm")
-def child_seam_strength(values: Values) -> CalcResult:
-    """Seam breaking force at the stated stitch density."""
-    force = values.positive("seam_force_n")
-    required = values.positive("required_force_n")
-    density = values.positive("stitches_per_cm")
-    return "seam_held" if force >= required else "seam_weak", {
-        "margin_n": v.quantize(force - required, "0.1"),
-        "force_per_stitch_n": v.quantize(force / density, "0.01"),
-    }
-
-
-@C("particles:i limit:i particle_size_um")
-def cleanroom_particle_count(values: Values) -> CalcResult:
-    """Particle count at the stated size against the class limit."""
-    particles = values.nonnegative_int("particles")
-    limit = values.positive_int("limit")
-    size = values.positive("particle_size_um")
-    return "class_held" if particles <= limit else "class_breached", {
-        "margin": limit - particles,
-        "particle_size_um": v.quantize(size, "0.1"),
-    }
-
-
-@C("lint_particles:i limit:i")
-def cleanroom_lint_shedding(values: Values) -> CalcResult:
-    """Lint shedding count against the garment class limit."""
-    lint = values.nonnegative_int("lint_particles")
-    limit = values.positive_int("limit")
-    return "lint_held" if lint <= limit else "lint_sheds", {
-        "margin": limit - lint,
-        "share_of_limit_pct": pct(Decimal(lint), Decimal(limit)),
-    }
-
-
-@C("wash_cycles:i rated_cycles:i")
-def cleanroom_garment_life(values: Values) -> CalcResult:
-    """Cleanroom garment wash cycles against rated service life."""
-    cycles = values.nonnegative_int("wash_cycles")
-    rated = values.positive_int("rated_cycles")
-    return "garment_in_life" if cycles <= rated else "garment_expired", {
-        "cycles_remaining": rated - cycles,
-        "life_used_pct": pct(Decimal(cycles), Decimal(rated)),
-    }
-
-
-@C("seam_tape_share_bp:bp required_bp:bp")
-def cleanroom_seam_sealing(values: Values) -> CalcResult:
-    """Sealed seam share against the particle-barrier requirement."""
-    share = values.integer("seam_tape_share_bp")
-    required = values.integer("required_bp")
-    return "seams_sealed" if share >= required else "seams_open", {
-        "margin_bp": share - required,
-        "share_pct": v.quantize(Decimal(share) / 100, "0.01"),
-    }
-
-
-@C("gowning_minutes:i allowed_minutes:i")
-def cleanroom_gowning_time(values: Values) -> CalcResult:
-    """Gowning time against the allowed entry procedure time."""
-    minutes = values.positive_int("gowning_minutes")
-    allowed = values.positive_int("allowed_minutes")
-    return "gowning_on_time" if minutes <= allowed else "gowning_slow", {
-        "margin_minutes": allowed - minutes
-    }
-
-
-@C("bioburden_cfu:i limit_cfu:i")
-def cleanroom_bioburden(values: Values) -> CalcResult:
-    """Bioburden colony count against the garment limit."""
-    cfu = values.nonnegative_int("bioburden_cfu")
-    limit = values.positive_int("limit_cfu")
-    return "bioburden_held" if cfu <= limit else "bioburden_over", {"margin_cfu": limit - cfu}
-
-
 C.bps(
     "cleanroom-hood-coverage|hood_coverage_bp:bp required_bp:bp|"
     "coverage_held|coverage_gap|"
@@ -462,6 +306,70 @@ C.pairs(
     "cleanroom-sterilisation|sterilisation_cycles:i required_cycles:i|"
     "nonnegative_int,positive_int|sterile_held sterile_short a>=b|margin diff -|"
     "Sterilisation cycles survived against the requirement."
+)
+
+
+C.models(
+    "child-cord-length|cord_length_cm age_years:i limit_cm|cord:decimal:cord_length_cm,"
+    "age:nonnegative_int:age_years,limit:positive:limit_cm|-|cord_held cord_too_long cord <= "
+    "limit|age_years=age;margin_cm=v.quantize(limit - cord, '0.1')|Drawstring cord length "
+    "against the age-band limit..",
+    "small-parts-assessment|part_diameter_mm cylinder_diameter_mm part_length_mm|"
+    "part:positive:part_diameter_mm,cylinder:positive:cylinder_diameter_mm,"
+    "length:positive:part_length_mm|-|part_safe part_choke_risk part > cylinder|"
+    "diameter_margin_mm=v.quantize(part - cylinder, '0.01');part_length_mm=v.quantize(length, "
+    "'0.1')|Small-part diameter against the choke-test cylinder bore..",
+    "child-button-pull|pull_force_n required_force_n hold_seconds:i|"
+    "force:positive:pull_force_n,required:positive:required_force_n,"
+    "hold:positive_int:hold_seconds|-|button_held button_weak force >= required and hold >= 10|"
+    "margin_n=v.quantize(force - required, '0.1');hold_seconds=hold|Button attachment pull "
+    "force held for the stated seconds..",
+    "lead-content-assessment|lead_ppm limit_ppm sample_mass_g|lead:decimal:lead_ppm,"
+    "limit:positive:limit_ppm,mass:positive:sample_mass_g|-|lead_held lead_over lead <= limit|"
+    "margin_ppm=v.quantize(limit - lead, '0.1');lead_micrograms=v.quantize(lead * mass, '0.1')|"
+    "Total lead content against the children's product limit..",
+    "phthalate-content|phthalate_bp:bp limit_bp:bp|content:integer:phthalate_bp,"
+    "limit:integer:limit_bp|-|phthalate_held phthalate_over content <= limit|margin_bp=limit - "
+    "content;content_pct=v.quantize(Decimal(content) / 100, '0.01')|Phthalate share of "
+    "plasticised material against the limit..",
+    "child-sleepwear-flame|flame_spread_seconds:i specimen_length_cm required_seconds:i|"
+    "seconds:positive_int:flame_spread_seconds,length:positive:specimen_length_cm,"
+    "required:positive_int:required_seconds|-|sleepwear_held sleepwear_burns_fast seconds >= "
+    "required|spread_cm_per_second=v.quantize(length / seconds, '0.01');margin_seconds=seconds "
+    "- required|Flame spread time over the specimen against the sleepwear rule..",
+    "drawstring-toggle-fit|toggle_diameter_mm cord_diameter_mm|"
+    "toggle:positive:toggle_diameter_mm,cord:positive:cord_diameter_mm|-|toggle_grips "
+    "toggle_slips toggle <= cord * Decimal('1.5')|bore_ratio=v.quantize(toggle / cord, "
+    "'0.001')|Toggle bore against cord diameter for a secure grip..",
+    "child-seam-strength|seam_force_n required_force_n stitches_per_cm|"
+    "force:positive:seam_force_n,required:positive:required_force_n,"
+    "density:positive:stitches_per_cm|-|seam_held seam_weak force >= required|"
+    "margin_n=v.quantize(force - required, '0.1');force_per_stitch_n=v.quantize(force / "
+    "density, '0.01')|Seam breaking force at the stated stitch density..",
+    "cleanroom-particle-count|particles:i limit:i particle_size_um|"
+    "particles:nonnegative_int:particles,limit:positive_int:limit,"
+    "size:positive:particle_size_um|-|class_held class_breached particles <= limit|"
+    "margin=limit - particles;particle_size_um=v.quantize(size, '0.1')|Particle count at the "
+    "stated size against the class limit..",
+    "cleanroom-lint-shedding|lint_particles:i limit:i|lint:nonnegative_int:lint_particles,"
+    "limit:positive_int:limit|-|lint_held lint_sheds lint <= limit|margin=limit - lint;"
+    "share_of_limit_pct=pct(Decimal(lint), Decimal(limit))|Lint shedding count against the "
+    "garment class limit..",
+    "cleanroom-garment-life|wash_cycles:i rated_cycles:i|cycles:nonnegative_int:wash_cycles,"
+    "rated:positive_int:rated_cycles|-|garment_in_life garment_expired cycles <= rated|"
+    "cycles_remaining=rated - cycles;life_used_pct=pct(Decimal(cycles), Decimal(rated))|"
+    "Cleanroom garment wash cycles against rated service life..",
+    "cleanroom-seam-sealing|seam_tape_share_bp:bp required_bp:bp|"
+    "share:integer:seam_tape_share_bp,required:integer:required_bp|-|seams_sealed seams_open "
+    "share >= required|margin_bp=share - required;share_pct=v.quantize(Decimal(share) / 100, "
+    "'0.01')|Sealed seam share against the particle-barrier requirement..",
+    "cleanroom-gowning-time|gowning_minutes:i allowed_minutes:i|"
+    "minutes:positive_int:gowning_minutes,allowed:positive_int:allowed_minutes|-|"
+    "gowning_on_time gowning_slow minutes <= allowed|margin_minutes=allowed - minutes|Gowning "
+    "time against the allowed entry procedure time..",
+    "cleanroom-bioburden|bioburden_cfu:i limit_cfu:i|cfu:nonnegative_int:bioburden_cfu,"
+    "limit:positive_int:limit_cfu|-|bioburden_held bioburden_over cfu <= limit|"
+    "margin_cfu=limit - cfu|Bioburden colony count against the garment limit..",
 )
 
 COMPLIANCE_MODEL_CALCS: tuple[Calc, ...] = C.calcs
