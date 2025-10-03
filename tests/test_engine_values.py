@@ -97,3 +97,31 @@ def test_pair_declared_shape_answers_and_refuses() -> None:
             "pair-bad-test|x y|positive,positive|held low a?b|field diff -|Bad test row."
         )
     assert bad_test.value.code == "bad_pair_spec"
+
+
+def test_model_declared_shape_answers_and_refuses() -> None:
+    from stitchledger.engine import grouped
+
+    group = grouped("production")
+    group.models(
+        "model-check|speed spacing|speed:positive:speed,spacing:positive:spacing|"
+        "per_hour=speed * 60 / spacing|model_held model_low per_hour >= 300|"
+        "units_per_hour=v.quantize(per_hour);spacing_m=v.quantize(spacing)|"
+        "Model shape check.~Units passing a point per hour.",
+        "model-plain|part whole|part:positive:part,whole:positive:whole|-|-|"
+        "share_pct=pct(part, whole)|Plain model without a verdict.",
+    )
+    model_calc, plain_calc = group.calcs
+    assert model_calc.summary == "Model shape check."
+    held = model_calc.fn(Values(speed=Decimal("12"), spacing=Decimal("2")))
+    assert held == (
+        "model_held",
+        {"units_per_hour": Decimal("360.00"), "spacing_m": Decimal("2.00")},
+    )
+    plain = plain_calc.fn(Values(part=Decimal("1"), whole=Decimal("4")))
+    assert plain == {"share_pct": Decimal("25.00")}
+    bad_group = grouped("production")
+    bad_group.models("model-bad|x y|x:positive:x,y:positive:y|z=__import__('os')|-|out=z|Bad row.")
+    with pytest.raises(StitchError) as bad_expr:
+        bad_group.calcs[0].fn(Values(x=Decimal(1), y=Decimal(2)))
+    assert bad_expr.value.code == "bad_model_expr"
