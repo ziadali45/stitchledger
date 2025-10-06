@@ -12,29 +12,6 @@ from stitchledger.errors import out_of_range
 C = grouped("quality")
 
 
-@C("lost_time_injuries:i hours_worked:i benchmark_rate=5")
-def injury_frequency_rate(values: Values) -> CalcResult:
-    """Lost-time injury frequency rate per million hours worked.
-
-    LTIFR normalises injuries by exposure hours so factories of
-    different sizes compare honestly. The stated benchmark is a
-    parameter because buyer codes and insurers set different bars.
-    """
-    injuries = values.nonnegative_int("lost_time_injuries")
-    hours = values.positive_int("hours_worked")
-    benchmark = values.positive("benchmark_rate")
-    rate = Decimal(injuries) * 1_000_000 / hours
-    return "within_benchmark" if rate <= benchmark else "above_benchmark", {
-        "ltifr_per_million_hours": v.quantize(rate),
-        "benchmark_rate": v.quantize(benchmark),
-        "injuries_at_benchmark": v.quantize(benchmark * hours / 1_000_000),
-        "excess_injuries": v.quantize(
-            max(Decimal(injuries) - benchmark * hours / 1_000_000, Decimal(0))
-        ),
-        "hours_per_injury": v.quantize(Decimal(hours) / injuries) if injuries else None,
-    }
-
-
 @C("days_lost:i hours_worked:i lost_time_injuries:i")
 def injury_severity_rate(values: Values) -> CalcResult:
     """Days lost per million hours and average days per injury.
@@ -84,29 +61,6 @@ def near_miss_reporting_ratio(values: Values) -> CalcResult:
     }
 
 
-@C("occupants:i evacuation_minutes target_minutes=3 exit_width_m")
-def fire_drill_evacuation_margin(values: Values) -> CalcResult:
-    """Evacuation time against target, with flow per metre of exit.
-
-    Drill time is the outcome; occupants per metre of exit width
-    states whether a slow drill is a behaviour problem or a building
-    problem. Margin is signed so an overrun is never rounded away.
-    """
-    occupants = values.positive_int("occupants")
-    minutes = values.positive("evacuation_minutes")
-    target = values.positive("target_minutes")
-    width = values.positive("exit_width_m")
-    margin = target - minutes
-    return "within_target" if minutes <= target else "evacuation_overrun", {
-        "evacuation_minutes": v.quantize(minutes),
-        "target_minutes": v.quantize(target),
-        "margin_minutes": v.quantize(margin),
-        "occupants_per_exit_metre": v.quantize(Decimal(occupants) / width),
-        "flow_occupants_per_minute": v.quantize(Decimal(occupants) / minutes),
-        "required_flow_per_minute": v.quantize(Decimal(occupants) / target),
-    }
-
-
 @C("findings:i closed:i closed_on_time:i overdue_critical:i")
 def audit_finding_closure_rate(values: Values) -> CalcResult:
     """Audit finding closure, on-time share and critical overdues.
@@ -134,160 +88,6 @@ def audit_finding_closure_rate(values: Values) -> CalcResult:
         "on_time_pct": pct(Decimal(on_time), Decimal(closed)) if closed else Decimal(0),
         "late_closures": closed - on_time,
         "overdue_critical": overdue_critical,
-    }
-
-
-@C("reflective_area_m2 background_area_m2 required_reflective_m2")
-def hivis_reflective_coverage(values: Values) -> CalcResult:
-    """Reflective and background material areas against the class requirement."""
-    reflective = values.positive("reflective_area_m2")
-    background = values.positive("background_area_m2")
-    required = values.positive("required_reflective_m2")
-
-    return "hivis_covered" if reflective >= required else "hivis_short", {
-        "reflective_margin_m2": v.quantize(reflective - required, "0.01"),
-        "reflective_share_pct": pct(reflective, reflective + background),
-    }
-
-
-@C("arc_rating_cal_cm2 incident_energy_cal_cm2")
-def arc_flash_margin(values: Values) -> CalcResult:
-    """Garment arc rating against calculated incident energy at working distance."""
-    rating = values.positive("arc_rating_cal_cm2")
-    incident = values.positive("incident_energy_cal_cm2")
-
-    return "arc_protected" if rating >= incident else "arc_underrated", {
-        "margin_cal_cm2": v.quantize(rating - incident, "0.1"),
-        "headroom_pct": pct(rating - incident, incident),
-    }
-
-
-@C("char_length_mm limit_mm afterflame_seconds:i")
-def flame_char_assessment(values: Values) -> CalcResult:
-    """Char length and afterflame against the flame-spread limit."""
-    char = values.decimal("char_length_mm")
-    limit = values.positive("limit_mm")
-    afterflame = values.nonnegative_int("afterflame_seconds")
-
-    return "flame_held" if char <= limit and afterflame <= 2 else "flame_failed", {
-        "char_margin_mm": v.quantize(limit - char, "0.1"),
-        "afterflame_seconds": afterflame,
-    }
-
-
-@C("abrasion_cycles:i required_cycles:i mass_loss_mg")
-def abrasion_endurance(values: Values) -> CalcResult:
-    """Abrasion cycles survived against requirement, with mass loss rate."""
-    cycles = values.positive_int("abrasion_cycles")
-    required = values.positive_int("required_cycles")
-    loss = values.decimal("mass_loss_mg")
-
-    return "abrasion_held" if cycles >= required else "abrasion_worn", {
-        "cycle_margin": cycles - required,
-        "loss_per_1000_cycles_mg": v.quantize(loss * 1000 / cycles, "0.01"),
-    }
-
-
-@C("tear_force_n required_force_n specimen_width_mm")
-def tear_strength_margin(values: Values) -> CalcResult:
-    """Tear force against requirement, normalised per specimen width."""
-    force = values.positive("tear_force_n")
-    required = values.positive("required_force_n")
-    width = values.positive("specimen_width_mm")
-
-    return "tear_held" if force >= required else "tear_weak", {
-        "margin_n": v.quantize(force - required, "0.1"),
-        "force_per_mm": v.quantize(force / width, "0.01"),
-    }
-
-
-@C("breakthrough_minutes:i required_minutes:i permeation_rate")
-def chemical_breakthrough(values: Values) -> CalcResult:
-    """Chemical breakthrough time against requirement at the permeation rate."""
-    breakthrough = values.positive_int("breakthrough_minutes")
-    required = values.positive_int("required_minutes")
-    rate = values.decimal("permeation_rate")
-
-    return "chemical_held" if breakthrough >= required else "chemical_breached", {
-        "margin_minutes": breakthrough - required,
-        "permeation_rate": v.quantize(rate, "0.001"),
-    }
-
-
-@C("cut_force_n level_threshold_n")
-def cut_resistance_level(values: Values) -> CalcResult:
-    """Cut force against the next protection-level threshold."""
-    force = values.positive("cut_force_n")
-    threshold = values.positive("level_threshold_n")
-
-    return "cut_level_held" if force >= threshold else "cut_level_short", {
-        "margin_n": v.quantize(force - threshold, "0.1"),
-        "level_ratio": v.quantize(force / threshold, "0.001"),
-    }
-
-
-@C("resistivity_log10_ohm limit_log10_ohm")
-def antistatic_resistivity(values: Values) -> CalcResult:
-    """Surface resistivity against the electrostatic-dissipative limit."""
-    resistivity = values.positive("resistivity_log10_ohm")
-    limit = values.positive("limit_log10_ohm")
-
-    return "antistatic_held" if resistivity <= limit else "antistatic_failed", {
-        "decades_below_limit": v.quantize(limit - resistivity, "0.01")
-    }
-
-
-@C("cut_force_n required_force_n")
-def glove_cut_resistance(values: Values) -> CalcResult:
-    """Glove cut resistance force against the protection level."""
-    force = values.positive("cut_force_n")
-    required = values.positive("required_force_n")
-    return "glove_cut_held" if force >= required else "glove_cut_short", {
-        "margin_n": v.quantize(force - required, "0.1"),
-        "level_ratio": v.quantize(force / required, "0.001"),
-    }
-
-
-@C("dexterity_pin_mm required_pin_mm")
-def glove_dexterity(values: Values) -> CalcResult:
-    """Smallest pin picked up against the dexterity requirement."""
-    pin = values.positive("dexterity_pin_mm")
-    required = values.positive("required_pin_mm")
-    return "dexterity_held" if pin <= required else "dexterity_clumsy", {
-        "margin_mm": v.quantize(required - pin, "0.01")
-    }
-
-
-@C("grip_force_n dry_force_n")
-def glove_wet_grip(values: Values) -> CalcResult:
-    """Wet grip force retained against dry grip."""
-    wet = values.decimal("grip_force_n")
-    dry = values.positive("dry_force_n")
-    retained = pct(wet, dry)
-    return "grip_retained" if retained >= 70 else "grip_slips_wet", {"retained_pct": retained}
-
-
-@C("sole_thickness_mm puncture_force_n required_force_n")
-def footwear_puncture_resistance(values: Values) -> CalcResult:
-    """Midsole puncture force at the stated sole thickness."""
-    thickness = values.positive("sole_thickness_mm")
-    force = values.positive("puncture_force_n")
-    required = values.positive("required_force_n")
-    return "puncture_held" if force >= required else "puncture_risk", {
-        "margin_n": v.quantize(force - required, "0.1"),
-        "force_per_mm": v.quantize(force / thickness, "0.1"),
-    }
-
-
-@C("belt_length_cm waist_cm wraps:i")
-def martial_belt_length(values: Values) -> CalcResult:
-    """Belt tails after waist wraps."""
-    belt = values.positive("belt_length_cm")
-    waist = values.positive("waist_cm")
-    wraps = values.positive_int("wraps")
-    tail = (belt - waist * wraps) / 2
-    return "belt_tails_long" if tail >= 25 else "belt_tails_short", {
-        "tail_cm": v.quantize(tail, "0.1")
     }
 
 
@@ -337,6 +137,92 @@ C.pairs(
     "martial-gi-weight|gi_weight_gsm:i required_gsm:i|positive_int,positive_int|"
     "gi_competition gi_training a>=b|margin_gsm diff -|"
     "Gi fabric weight against the competition requirement.",
+)
+
+
+C.models(
+    "injury-frequency-rate|lost_time_injuries:i hours_worked:i benchmark_rate=5|"
+    "injuries:nonnegative_int:lost_time_injuries,hours:positive_int:hours_worked,"
+    "benchmark:positive:benchmark_rate|rate=Decimal(injuries) * 1000000 / hours|"
+    "within_benchmark above_benchmark rate <= benchmark|"
+    "ltifr_per_million_hours=v.quantize(rate);benchmark_rate=v.quantize(benchmark);"
+    "injuries_at_benchmark=v.quantize(benchmark * hours / 1000000);"
+    "excess_injuries=v.quantize(max(Decimal(injuries) - benchmark * hours / 1000000, "
+    "Decimal(0)));hours_per_injury=v.quantize(Decimal(hours) / injuries) if injuries else None|"
+    "Lost-time injury frequency rate per million hours worked.~LTIFR normalises injuries by "
+    "exposure hours so factories of different sizes compare honestly. The stated benchmark is "
+    "a parameter because buyer codes and insurers set different bars.",
+    "fire-drill-evacuation-margin|occupants:i evacuation_minutes target_minutes=3 exit_width_m|"
+    "occupants:positive_int:occupants,minutes:positive:evacuation_minutes,"
+    "target:positive:target_minutes,width:positive:exit_width_m|margin=target - minutes|"
+    "within_target evacuation_overrun minutes <= target|evacuation_minutes=v.quantize(minutes);"
+    "target_minutes=v.quantize(target);margin_minutes=v.quantize(margin);"
+    "occupants_per_exit_metre=v.quantize(Decimal(occupants) / width);"
+    "flow_occupants_per_minute=v.quantize(Decimal(occupants) / minutes);"
+    "required_flow_per_minute=v.quantize(Decimal(occupants) / target)|Evacuation time against "
+    "target, with flow per metre of exit.~Drill time is the outcome, occupants per metre of "
+    "exit width states whether a slow drill is a behaviour problem or a building problem. "
+    "Margin is signed so an overrun is never rounded away.",
+    "hivis-reflective-coverage|reflective_area_m2 background_area_m2 required_reflective_m2|"
+    "reflective:positive:reflective_area_m2,background:positive:background_area_m2,"
+    "required:positive:required_reflective_m2|-|hivis_covered hivis_short reflective >= "
+    "required|reflective_margin_m2=v.quantize(reflective - required, '0.01');"
+    "reflective_share_pct=pct(reflective, reflective + background)|Reflective and background "
+    "material areas against the class requirement..",
+    "arc-flash-margin|arc_rating_cal_cm2 incident_energy_cal_cm2|"
+    "rating:positive:arc_rating_cal_cm2,incident:positive:incident_energy_cal_cm2|-|"
+    "arc_protected arc_underrated rating >= incident|margin_cal_cm2=v.quantize(rating - "
+    "incident, '0.1');headroom_pct=pct(rating - incident, incident)|Garment arc rating against "
+    "calculated incident energy at working distance..",
+    "flame-char-assessment|char_length_mm limit_mm afterflame_seconds:i|"
+    "char:decimal:char_length_mm,limit:positive:limit_mm,"
+    "afterflame:nonnegative_int:afterflame_seconds|-|flame_held flame_failed char <= limit and "
+    "afterflame <= 2|char_margin_mm=v.quantize(limit - char, '0.1');"
+    "afterflame_seconds=afterflame|Char length and afterflame against the flame-spread limit..",
+    "abrasion-endurance|abrasion_cycles:i required_cycles:i mass_loss_mg|"
+    "cycles:positive_int:abrasion_cycles,required:positive_int:required_cycles,"
+    "loss:decimal:mass_loss_mg|-|abrasion_held abrasion_worn cycles >= required|"
+    "cycle_margin=cycles - required;loss_per_1000_cycles_mg=v.quantize(loss * 1000 / cycles, "
+    "'0.01')|Abrasion cycles survived against requirement, with mass loss rate..",
+    "tear-strength-margin|tear_force_n required_force_n specimen_width_mm|"
+    "force:positive:tear_force_n,required:positive:required_force_n,"
+    "width:positive:specimen_width_mm|-|tear_held tear_weak force >= required|"
+    "margin_n=v.quantize(force - required, '0.1');force_per_mm=v.quantize(force / width, "
+    "'0.01')|Tear force against requirement, normalised per specimen width..",
+    "chemical-breakthrough|breakthrough_minutes:i required_minutes:i permeation_rate|"
+    "breakthrough:positive_int:breakthrough_minutes,required:positive_int:required_minutes,"
+    "rate:decimal:permeation_rate|-|chemical_held chemical_breached breakthrough >= required|"
+    "margin_minutes=breakthrough - required;permeation_rate=v.quantize(rate, '0.001')|Chemical "
+    "breakthrough time against requirement at the permeation rate..",
+    "cut-resistance-level|cut_force_n level_threshold_n|force:positive:cut_force_n,"
+    "threshold:positive:level_threshold_n|-|cut_level_held cut_level_short force >= threshold|"
+    "margin_n=v.quantize(force - threshold, '0.1');level_ratio=v.quantize(force / threshold, "
+    "'0.001')|Cut force against the next protection-level threshold..",
+    "antistatic-resistivity|resistivity_log10_ohm limit_log10_ohm|"
+    "resistivity:positive:resistivity_log10_ohm,limit:positive:limit_log10_ohm|-|"
+    "antistatic_held antistatic_failed resistivity <= limit|"
+    "decades_below_limit=v.quantize(limit - resistivity, '0.01')|Surface resistivity against "
+    "the electrostatic-dissipative limit..",
+    "glove-cut-resistance|cut_force_n required_force_n|force:positive:cut_force_n,"
+    "required:positive:required_force_n|-|glove_cut_held glove_cut_short force >= required|"
+    "margin_n=v.quantize(force - required, '0.1');level_ratio=v.quantize(force / required, "
+    "'0.001')|Glove cut resistance force against the protection level..",
+    "glove-dexterity|dexterity_pin_mm required_pin_mm|pin:positive:dexterity_pin_mm,"
+    "required:positive:required_pin_mm|-|dexterity_held dexterity_clumsy pin <= required|"
+    "margin_mm=v.quantize(required - pin, '0.01')|Smallest pin picked up against the dexterity "
+    "requirement..",
+    "glove-wet-grip|grip_force_n dry_force_n|wet:decimal:grip_force_n,dry:positive:dry_force_n|"
+    "retained=pct(wet, dry)|grip_retained grip_slips_wet retained >= 70|retained_pct=retained|"
+    "Wet grip force retained against dry grip..",
+    "footwear-puncture-resistance|sole_thickness_mm puncture_force_n required_force_n|"
+    "thickness:positive:sole_thickness_mm,force:positive:puncture_force_n,"
+    "required:positive:required_force_n|-|puncture_held puncture_risk force >= required|"
+    "margin_n=v.quantize(force - required, '0.1');force_per_mm=v.quantize(force / thickness, "
+    "'0.1')|Midsole puncture force at the stated sole thickness..",
+    "martial-belt-length|belt_length_cm waist_cm wraps:i|belt:positive:belt_length_cm,"
+    "waist:positive:waist_cm,wraps:positive_int:wraps|tail=(belt - waist * wraps) / 2|"
+    "belt_tails_long belt_tails_short tail >= 25|tail_cm=v.quantize(tail, '0.1')|Belt tails "
+    "after waist wraps..",
 )
 
 SAFETY_MODEL_CALCS: tuple[Calc, ...] = C.calcs

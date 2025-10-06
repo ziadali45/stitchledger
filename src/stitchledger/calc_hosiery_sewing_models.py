@@ -2,80 +2,9 @@
 
 from __future__ import annotations
 
-from decimal import Decimal
-
-from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped, pct
+from stitchledger.engine import Calc, CalcResult, Values, grouped
 
 C = grouped("production")
-
-
-@C("denier:i filaments:i")
-def hosiery_denier_per_filament(values: Values) -> CalcResult:
-    """Denier per filament from yarn denier and filament count."""
-    denier = values.positive_int("denier")
-    filaments = values.positive_int("filaments")
-    dpf = Decimal(denier) / filaments
-    return "microfibre" if dpf < 1 else "standard_filament", {
-        "denier_per_filament": v.quantize(dpf, "0.001")
-    }
-
-
-@C("courses:i machine_speed_rpm:i feeders:i")
-def hosiery_knit_time(values: Values) -> CalcResult:
-    """Knitting minutes from courses, machine speed and feeder count."""
-    courses = values.positive_int("courses")
-    speed = values.positive_int("machine_speed_rpm")
-    feeders = values.positive_int("feeders")
-    minutes = Decimal(courses) / (speed * feeders)
-    return "knit_fast" if minutes <= 3 else "knit_slow", {
-        "minutes_per_sock": v.quantize(minutes, "0.01"),
-        "pairs_per_hour": v.quantize(Decimal(30) / minutes, "0.1"),
-    }
-
-
-@C("leg_length_cm foot_length_cm size_step_cm")
-def hosiery_size_grading(values: Values) -> CalcResult:
-    """Leg-to-foot proportion against the grading step."""
-    leg = values.positive("leg_length_cm")
-    foot = values.positive("foot_length_cm")
-    step = values.positive("size_step_cm")
-    return "proportion_standard" if leg >= foot else "proportion_short_leg", {
-        "leg_foot_ratio": v.quantize(leg / foot, "0.001"),
-        "size_step_cm": v.quantize(step, "0.1"),
-    }
-
-
-@C("toe_seam_mm thickness_limit_mm")
-def hosiery_toe_seam(values: Values) -> CalcResult:
-    """Toe seam thickness against the comfort limit."""
-    seam = values.positive("toe_seam_mm")
-    limit = values.positive("thickness_limit_mm")
-    return "toe_flat" if seam <= limit else "toe_ridge", {
-        "margin_mm": v.quantize(limit - seam, "0.01")
-    }
-
-
-@C("boarded_length_cm spec_length_cm tolerance_cm")
-def hosiery_boarding_length(values: Values) -> CalcResult:
-    """Boarded leg length against specification within tolerance."""
-    boarded = values.positive("boarded_length_cm")
-    spec = values.positive("spec_length_cm")
-    tolerance = values.positive("tolerance_cm")
-    return "boarding_held" if abs(boarded - spec) <= tolerance else "boarding_off", {
-        "deviation_cm": v.quantize(boarded - spec, "0.1")
-    }
-
-
-@C("pairs:i dye_liquor_litres_per_pair")
-def hosiery_dye_liquor(values: Values) -> CalcResult:
-    """Dye liquor volume for the pair count at the stated ratio."""
-    pairs = values.positive_int("pairs")
-    per_pair = values.positive("dye_liquor_litres_per_pair")
-    total = per_pair * pairs
-    return "dye_bulk" if total > 1000 else "dye_standard", {
-        "total_litres": v.quantize(total, "0.1")
-    }
 
 
 @C("defects:i inspected_pairs:i limit_bp:bp")
@@ -91,46 +20,6 @@ def hosiery_defect_rate(values: Values) -> CalcResult:
     }
 
 
-@C("fabric_gsm:i tog_rating")
-def sleepwear_warmth_weight(values: Values) -> CalcResult:
-    """Sleepwear warmth tog per fabric weight."""
-    gsm = values.positive_int("fabric_gsm")
-    tog = values.decimal("tog_rating")
-    return "sleep_warm" if tog >= 2 else "sleep_light", {
-        "tog_per_100gsm": v.quantize(tog * 100 / gsm, "0.01")
-    }
-
-
-@C("waistband_pressure_cn limit_cn")
-def sleepwear_waistband_pressure(values: Values) -> CalcResult:
-    """Pyjama waistband pressure against the comfort limit."""
-    pressure = values.positive("waistband_pressure_cn")
-    limit = values.positive("limit_cn")
-    return "waistband_comfortable" if pressure <= limit else "waistband_tight", {
-        "margin_cn": v.quantize(limit - pressure, "0.1")
-    }
-
-
-@C("button_spacing_cm placket_length_cm")
-def sleepwear_button_spacing(values: Values) -> CalcResult:
-    """Buttons required along the pyjama placket at stated spacing."""
-    spacing = values.positive("button_spacing_cm")
-    placket = values.positive("placket_length_cm")
-    buttons = int(placket / spacing) + 1
-    return "buttons_dense" if spacing < 8 else "buttons_standard", {"buttons": buttons}
-
-
-@C("drawcord_length_cm waist_cm")
-def sleepwear_drawcord(values: Values) -> CalcResult:
-    """Drawcord tails beyond waist circumference, per side."""
-    cord = values.positive("drawcord_length_cm")
-    waist = values.positive("waist_cm")
-    tail = (cord - waist) / 2
-    return "cord_tails_long" if tail >= 15 else "cord_tails_short", {
-        "tail_cm": v.quantize(tail, "0.1")
-    }
-
-
 @C("set_pieces:i garments:i")
 def sleepwear_set_completeness(values: Values) -> CalcResult:
     """Pieces per sleepwear set across the garment count."""
@@ -140,55 +29,6 @@ def sleepwear_set_completeness(values: Values) -> CalcResult:
         "sets": garments // pieces,
         "remainder": garments % pieces,
     }
-
-
-@C("tutu_layers:i layer_length_cm")
-def dance_tutu_layers(values: Values) -> CalcResult:
-    """Tutu layer count and total tulle length."""
-    layers = values.positive_int("tutu_layers")
-    length = values.positive("layer_length_cm")
-    return "tutu_full" if layers >= 8 else "tutu_light", {
-        "total_tulle_cm": v.quantize(length * layers, "0.1")
-    }
-
-
-@C("pointe_ribbon_cm ankle_cm wraps:i")
-def dance_pointe_ribbon(values: Values) -> CalcResult:
-    """Pointe shoe ribbon tails after ankle wraps."""
-    ribbon = values.positive("pointe_ribbon_cm")
-    ankle = values.positive("ankle_cm")
-    wraps = values.positive_int("wraps")
-    tail = (ribbon - ankle * wraps) / 2
-    return "ribbon_tails_long" if tail >= 10 else "ribbon_tails_short", {
-        "tail_cm": v.quantize(tail, "0.1")
-    }
-
-
-@C("warmup_weight_g body_weight_kg")
-def dance_warmup_weight(values: Values) -> CalcResult:
-    """Warm-up garment weight share of body weight."""
-    garment = values.positive("warmup_weight_g")
-    body = values.positive("body_weight_kg")
-    share = pct(garment, body * 1000)
-    return "warmup_heavy" if share > 2 else "warmup_light", {"share_pct": share}
-
-
-@C("costume_change_seconds:i allowed_seconds:i")
-def dance_quick_change(values: Values) -> CalcResult:
-    """Quick-change time against the allowed interval."""
-    seconds = values.positive_int("costume_change_seconds")
-    allowed = values.positive_int("allowed_seconds")
-    return "change_made" if seconds <= allowed else "change_missed", {
-        "margin_seconds": allowed - seconds
-    }
-
-
-@C("seam_strain_bp:bp limit_bp:bp")
-def dance_seam_strain(values: Values) -> CalcResult:
-    """Costume seam strain at full extension against limit."""
-    strain = values.integer("seam_strain_bp")
-    limit = values.integer("limit_bp")
-    return "seam_holds" if strain <= limit else "seam_strains", {"margin_bp": limit - strain}
 
 
 C.margins(
@@ -221,6 +61,67 @@ C.pairs(
     "dance-tights-denier|tights_denier:i required_denier:i|positive_int,positive_int|"
     "tights_durable tights_fragile a>=b|margin_denier diff -|"
     "Dance tights denier against durability requirement.",
+)
+
+
+C.models(
+    "hosiery-denier-per-filament|denier:i filaments:i|denier:positive_int:denier,"
+    "filaments:positive_int:filaments|dpf=Decimal(denier) / filaments|microfibre "
+    "standard_filament dpf < 1|denier_per_filament=v.quantize(dpf, '0.001')|Denier per "
+    "filament from yarn denier and filament count..",
+    "hosiery-knit-time|courses:i machine_speed_rpm:i feeders:i|courses:positive_int:courses,"
+    "speed:positive_int:machine_speed_rpm,feeders:positive_int:feeders|"
+    "minutes=Decimal(courses) / (speed * feeders)|knit_fast knit_slow minutes <= 3|"
+    "minutes_per_sock=v.quantize(minutes, '0.01');pairs_per_hour=v.quantize(Decimal(30) / "
+    "minutes, '0.1')|Knitting minutes from courses, machine speed and feeder count..",
+    "hosiery-size-grading|leg_length_cm foot_length_cm size_step_cm|leg:positive:leg_length_cm,"
+    "foot:positive:foot_length_cm,step:positive:size_step_cm|-|proportion_standard "
+    "proportion_short_leg leg >= foot|leg_foot_ratio=v.quantize(leg / foot, '0.001');"
+    "size_step_cm=v.quantize(step, '0.1')|Leg-to-foot proportion against the grading step..",
+    "hosiery-toe-seam|toe_seam_mm thickness_limit_mm|seam:positive:toe_seam_mm,"
+    "limit:positive:thickness_limit_mm|-|toe_flat toe_ridge seam <= limit|"
+    "margin_mm=v.quantize(limit - seam, '0.01')|Toe seam thickness against the comfort limit..",
+    "hosiery-boarding-length|boarded_length_cm spec_length_cm tolerance_cm|"
+    "boarded:positive:boarded_length_cm,spec:positive:spec_length_cm,"
+    "tolerance:positive:tolerance_cm|-|boarding_held boarding_off abs(boarded - spec) <= "
+    "tolerance|deviation_cm=v.quantize(boarded - spec, '0.1')|Boarded leg length against "
+    "specification within tolerance..",
+    "hosiery-dye-liquor|pairs:i dye_liquor_litres_per_pair|pairs:positive_int:pairs,"
+    "per_pair:positive:dye_liquor_litres_per_pair|total=per_pair * pairs|dye_bulk dye_standard "
+    "total > 1000|total_litres=v.quantize(total, '0.1')|Dye liquor volume for the pair count "
+    "at the stated ratio..",
+    "sleepwear-warmth-weight|fabric_gsm:i tog_rating|gsm:positive_int:fabric_gsm,"
+    "tog:decimal:tog_rating|-|sleep_warm sleep_light tog >= 2|tog_per_100gsm=v.quantize(tog * "
+    "100 / gsm, '0.01')|Sleepwear warmth tog per fabric weight..",
+    "sleepwear-waistband-pressure|waistband_pressure_cn limit_cn|"
+    "pressure:positive:waistband_pressure_cn,limit:positive:limit_cn|-|waistband_comfortable "
+    "waistband_tight pressure <= limit|margin_cn=v.quantize(limit - pressure, '0.1')|Pyjama "
+    "waistband pressure against the comfort limit..",
+    "sleepwear-button-spacing|button_spacing_cm placket_length_cm|"
+    "spacing:positive:button_spacing_cm,placket:positive:placket_length_cm|buttons=int(placket "
+    "/ spacing) + 1|buttons_dense buttons_standard spacing < 8|buttons=buttons|Buttons "
+    "required along the pyjama placket at stated spacing..",
+    "sleepwear-drawcord|drawcord_length_cm waist_cm|cord:positive:drawcord_length_cm,"
+    "waist:positive:waist_cm|tail=(cord - waist) / 2|cord_tails_long cord_tails_short tail >= "
+    "15|tail_cm=v.quantize(tail, '0.1')|Drawcord tails beyond waist circumference, per side..",
+    "dance-tutu-layers|tutu_layers:i layer_length_cm|layers:positive_int:tutu_layers,"
+    "length:positive:layer_length_cm|-|tutu_full tutu_light layers >= 8|"
+    "total_tulle_cm=v.quantize(length * layers, '0.1')|Tutu layer count and total tulle "
+    "length..",
+    "dance-pointe-ribbon|pointe_ribbon_cm ankle_cm wraps:i|ribbon:positive:pointe_ribbon_cm,"
+    "ankle:positive:ankle_cm,wraps:positive_int:wraps|tail=(ribbon - ankle * wraps) / 2|"
+    "ribbon_tails_long ribbon_tails_short tail >= 10|tail_cm=v.quantize(tail, '0.1')|Pointe "
+    "shoe ribbon tails after ankle wraps..",
+    "dance-warmup-weight|warmup_weight_g body_weight_kg|garment:positive:warmup_weight_g,"
+    "body:positive:body_weight_kg|share=pct(garment, body * 1000)|warmup_heavy warmup_light "
+    "share > 2|share_pct=share|Warm-up garment weight share of body weight..",
+    "dance-quick-change|costume_change_seconds:i allowed_seconds:i|"
+    "seconds:positive_int:costume_change_seconds,allowed:positive_int:allowed_seconds|-|"
+    "change_made change_missed seconds <= allowed|margin_seconds=allowed - seconds|"
+    "Quick-change time against the allowed interval..",
+    "dance-seam-strain|seam_strain_bp:bp limit_bp:bp|strain:integer:seam_strain_bp,"
+    "limit:integer:limit_bp|-|seam_holds seam_strains strain <= limit|margin_bp=limit - strain|"
+    "Costume seam strain at full extension against limit..",
 )
 
 HOSIERY_SEWING_CALCS: tuple[Calc, ...] = C.calcs
