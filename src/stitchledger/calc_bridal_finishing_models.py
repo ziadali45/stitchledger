@@ -2,144 +2,9 @@
 
 from __future__ import annotations
 
-from decimal import Decimal
-
-from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped
+from stitchledger.engine import Calc, grouped
 
 C = grouped("production")
-
-
-@C("beading_hours bead_count:i")
-def bridal_beading_rate(values: Values) -> CalcResult:
-    """Hand-beading rate from hours worked and beads applied."""
-    hours = values.positive("beading_hours")
-    beads = values.positive_int("bead_count")
-    rate = Decimal(beads) / hours
-    return "beading_dense" if rate >= 500 else "beading_standard", {
-        "beads_per_hour": v.quantize(rate, "0.1")
-    }
-
-
-@C("lace_metres applique_count:i motif_length_cm")
-def bridal_lace_applique(values: Values) -> CalcResult:
-    """Lace applique motifs cut from the stated lace length."""
-    lace = values.positive("lace_metres")
-    count = values.positive_int("applique_count")
-    motif = values.positive("motif_length_cm")
-    needed = motif * count / 100
-    return "lace_sufficient" if lace >= needed else "lace_short", {
-        "needed_metres": v.quantize(needed, "0.01"),
-        "margin_metres": v.quantize(lace - needed, "0.01"),
-    }
-
-
-@C("corsetry_bones:i bone_length_cm")
-def bridal_corsetry_boning(values: Values) -> CalcResult:
-    """Total boning length across the corsetry channels."""
-    bones = values.positive_int("corsetry_bones")
-    length = values.positive("bone_length_cm")
-    total = length * bones
-    return "corsetry_structured" if bones >= 12 else "corsetry_light", {
-        "total_boning_cm": v.quantize(total, "0.1")
-    }
-
-
-@C("bustle_points:i train_weight_kg")
-def bridal_bustle_load(values: Values) -> CalcResult:
-    """Train weight carried per bustle point."""
-    points = values.positive_int("bustle_points")
-    weight = values.positive("train_weight_kg")
-    per_point = weight / points
-    return "bustle_secure" if per_point <= Decimal("0.5") else "bustle_strained", {
-        "kg_per_point": v.quantize(per_point, "0.001")
-    }
-
-
-@C("fitting_count:i alteration_hours")
-def bridal_fitting_schedule(values: Values) -> CalcResult:
-    """Alteration hours per fitting across the schedule."""
-    fittings = values.positive_int("fitting_count")
-    hours = values.positive("alteration_hours")
-    return "fittings_intensive" if fittings >= 4 else "fittings_standard", {
-        "hours_per_fitting": v.quantize(hours / fittings, "0.01")
-    }
-
-
-@C("chest_cm jacket_chest_cm ease_cm")
-def tailoring_chest_ease(values: Values) -> CalcResult:
-    """Jacket chest ease over body chest against the house ease."""
-    chest = values.positive("chest_cm")
-    jacket = values.positive("jacket_chest_cm")
-    ease = values.decimal("ease_cm")
-    actual = jacket - chest
-    return "chest_ease_held" if actual >= ease else "chest_tight", {
-        "actual_ease_cm": v.quantize(actual, "0.1"),
-        "margin_cm": v.quantize(actual - ease, "0.1"),
-    }
-
-
-@C("shoulder_cm jacket_shoulder_cm")
-def tailoring_shoulder_line(values: Values) -> CalcResult:
-    """Jacket shoulder extension beyond the natural shoulder."""
-    shoulder = values.positive("shoulder_cm")
-    jacket = values.positive("jacket_shoulder_cm")
-    return "shoulder_extended" if jacket > shoulder else "shoulder_natural", {
-        "extension_cm": v.quantize(jacket - shoulder, "0.1")
-    }
-
-
-@C("sleeve_length_cm shirt_cuff_cm")
-def tailoring_cuff_show(values: Values) -> CalcResult:
-    """Shirt cuff showing beyond the jacket sleeve."""
-    sleeve = values.positive("sleeve_length_cm")
-    cuff = values.positive("shirt_cuff_cm")
-    show = cuff - sleeve
-    return "cuff_shows" if Decimal(1) <= show <= 2 else "cuff_hidden", {
-        "show_cm": v.quantize(show, "0.1")
-    }
-
-
-@C("canvas_layers:i chest_cm")
-def tailoring_canvas_structure(values: Values) -> CalcResult:
-    """Canvas layers against chest size for structure class."""
-    layers = values.positive_int("canvas_layers")
-    chest = values.positive("chest_cm")
-    return "canvas_full" if layers >= 3 else "canvas_half", {
-        "layers": layers,
-        "chest_cm": v.quantize(chest, "0.1"),
-    }
-
-
-@C("insulation_gsm:i temperature_c:s")
-def ski_insulation_rating(values: Values) -> CalcResult:
-    """Insulation weight against the rated temperature class."""
-    gsm = values.positive_int("insulation_gsm")
-    temp = values.decimal("temperature_c")
-    return "ski_warm" if gsm >= 100 and temp <= -10 else "ski_standard", {
-        "gsm_per_degree": v.quantize(Decimal(gsm) / max(abs(temp), Decimal(1)), "0.01")
-    }
-
-
-@C("helmet_circumference_cm hood_circumference_cm")
-def ski_helmet_hood_fit(values: Values) -> CalcResult:
-    """Hood circumference clearance over the helmet."""
-    helmet = values.positive("helmet_circumference_cm")
-    hood = values.positive("hood_circumference_cm")
-    return "hood_fits_helmet" if hood >= helmet else "hood_tight", {
-        "clearance_cm": v.quantize(hood - helmet, "0.1")
-    }
-
-
-@C("pocket_count:i pass_pocket_cm")
-def ski_pass_pocket(values: Values) -> CalcResult:
-    """Ski pass pocket provision and card fit."""
-    pockets = values.positive_int("pocket_count")
-    pass_pocket = values.positive("pass_pocket_cm")
-    return "pass_ready" if pass_pocket >= 9 else "pass_tight", {
-        "pockets": pockets,
-        "margin_cm": v.quantize(pass_pocket - 9, "0.1"),
-    }
 
 
 C.margins(
@@ -183,6 +48,58 @@ C.pairs(
     "ski-bib-height|bib_height_cm torso_cm|positive,positive|bib_high bib_low a>=b/2|"
     "bib_share_pct pct -|"
     "Bib trouser height share of torso for powder protection.",
+)
+
+
+C.models(
+    "bridal-beading-rate|beading_hours bead_count:i|hours:positive:beading_hours,"
+    "beads:positive_int:bead_count|rate=Decimal(beads) / hours|beading_dense beading_standard "
+    "rate >= 500|beads_per_hour=v.quantize(rate, '0.1')|Hand-beading rate from hours worked "
+    "and beads applied..",
+    "bridal-lace-applique|lace_metres applique_count:i motif_length_cm|"
+    "lace:positive:lace_metres,count:positive_int:applique_count,"
+    "motif:positive:motif_length_cm|needed=motif * count / 100|lace_sufficient lace_short lace "
+    ">= needed|needed_metres=v.quantize(needed, '0.01');margin_metres=v.quantize(lace - needed,"
+    " '0.01')|Lace applique motifs cut from the stated lace length..",
+    "bridal-corsetry-boning|corsetry_bones:i bone_length_cm|bones:positive_int:corsetry_bones,"
+    "length:positive:bone_length_cm|total=length * bones|corsetry_structured corsetry_light "
+    "bones >= 12|total_boning_cm=v.quantize(total, '0.1')|Total boning length across the "
+    "corsetry channels..",
+    "bridal-bustle-load|bustle_points:i train_weight_kg|points:positive_int:bustle_points,"
+    "weight:positive:train_weight_kg|per_point=weight / points|bustle_secure bustle_strained "
+    "per_point <= Decimal('0.5')|kg_per_point=v.quantize(per_point, '0.001')|Train weight "
+    "carried per bustle point..",
+    "bridal-fitting-schedule|fitting_count:i alteration_hours|"
+    "fittings:positive_int:fitting_count,hours:positive:alteration_hours|-|fittings_intensive "
+    "fittings_standard fittings >= 4|hours_per_fitting=v.quantize(hours / fittings, '0.01')|"
+    "Alteration hours per fitting across the schedule..",
+    "tailoring-chest-ease|chest_cm jacket_chest_cm ease_cm|chest:positive:chest_cm,"
+    "jacket:positive:jacket_chest_cm,ease:decimal:ease_cm|actual=jacket - chest|"
+    "chest_ease_held chest_tight actual >= ease|actual_ease_cm=v.quantize(actual, '0.1');"
+    "margin_cm=v.quantize(actual - ease, '0.1')|Jacket chest ease over body chest against the "
+    "house ease..",
+    "tailoring-shoulder-line|shoulder_cm jacket_shoulder_cm|shoulder:positive:shoulder_cm,"
+    "jacket:positive:jacket_shoulder_cm|-|shoulder_extended shoulder_natural jacket > shoulder|"
+    "extension_cm=v.quantize(jacket - shoulder, '0.1')|Jacket shoulder extension beyond the "
+    "natural shoulder..",
+    "tailoring-cuff-show|sleeve_length_cm shirt_cuff_cm|sleeve:positive:sleeve_length_cm,"
+    "cuff:positive:shirt_cuff_cm|show=cuff - sleeve|cuff_shows cuff_hidden Decimal(1) <= show "
+    "<= 2|show_cm=v.quantize(show, '0.1')|Shirt cuff showing beyond the jacket sleeve..",
+    "tailoring-canvas-structure|canvas_layers:i chest_cm|layers:positive_int:canvas_layers,"
+    "chest:positive:chest_cm|-|canvas_full canvas_half layers >= 3|layers=layers;"
+    "chest_cm=v.quantize(chest, '0.1')|Canvas layers against chest size for structure class..",
+    "ski-insulation-rating|insulation_gsm:i temperature_c:s|gsm:positive_int:insulation_gsm,"
+    "temp:decimal:temperature_c|-|ski_warm ski_standard gsm >= 100 and temp <= -10|"
+    "gsm_per_degree=v.quantize(Decimal(gsm) / max(abs(temp), Decimal(1)), '0.01')|Insulation "
+    "weight against the rated temperature class..",
+    "ski-helmet-hood-fit|helmet_circumference_cm hood_circumference_cm|"
+    "helmet:positive:helmet_circumference_cm,hood:positive:hood_circumference_cm|-|"
+    "hood_fits_helmet hood_tight hood >= helmet|clearance_cm=v.quantize(hood - helmet, '0.1')|"
+    "Hood circumference clearance over the helmet..",
+    "ski-pass-pocket|pocket_count:i pass_pocket_cm|pockets:positive_int:pocket_count,"
+    "pass_pocket:positive:pass_pocket_cm|-|pass_ready pass_tight pass_pocket >= 9|"
+    "pockets=pockets;margin_cm=v.quantize(pass_pocket - 9, '0.1')|Ski pass pocket provision "
+    "and card fit..",
 )
 
 BRIDAL_FINISHING_CALCS: tuple[Calc, ...] = C.calcs
