@@ -18,44 +18,6 @@ from stitchledger.errors import out_of_range
 C = grouped("production")
 
 
-@C("stitches_per_cm thread_strength_n seam_length_cm")
-def stitch_length_strength(values: Values) -> CalcResult:
-    """Seam strength from stitch density and single-thread strength.
-
-    More stitches share the load until needle holes weaken the cloth
-    itself; the estimate counts thread breaks only, so it is the
-    ceiling the fabric strength then has to survive.
-    """
-    density = values.positive("stitches_per_cm")
-    thread_strength = values.positive("thread_strength_n")
-    seam_length = values.positive("seam_length_cm")
-    stitches = density * seam_length
-    return "dense_stitch" if density > 6 else "standard_stitch", {
-        "stitches_in_seam": ceil(stitches),
-        "thread_load_capacity_n": v.quantize(density * thread_strength),
-        "stitch_length_mm": v.quantize(Decimal(10) / density),
-    }
-
-
-@C("seam_allowance_cm fabric_weight_gsm tension_bp:bp")
-def seam_grin_risk(values: Values) -> CalcResult:
-    """Seam grin exposure from allowance, cloth weight and tension.
-
-    Grin shows thread when the seam opens under load; narrow
-    allowances on heavy cloth with high thread tension grin first,
-    scored here as the allowance the seam can afford to lose.
-    """
-    allowance = values.positive("seam_allowance_cm")
-    fabric_gsm = values.positive("fabric_weight_gsm")
-    tension = values.bp_frac("tension_bp")
-    grin_index = fabric_gsm / 100 * tension / allowance
-    return "grin_risk" if grin_index > 2 else "seam_closed", {
-        "grin_index": v.quantize(grin_index, "0.0001"),
-        "allowance_mm": v.quantize(allowance * 10),
-        "tension_pct": v.quantize(tension * 100),
-    }
-
-
 @C("bobbin_thread_m seam_length_m garments:i waste_bp:bp=500")
 def bobbin_capacity_plan(values: Values) -> CalcResult:
     """Garments per bobbin and bobbin changes across an order.
@@ -76,25 +38,6 @@ def bobbin_capacity_plan(values: Values) -> CalcResult:
         "garments_per_bobbin": per_bobbin,
         "bobbins_for_order": ceil(Decimal(garment_count) / per_bobbin),
         "thread_per_garment_m": v.quantize(thread_per_garment),
-    }
-
-
-@C("speed_spm fabric_layers:i needle_size_nm")
-def needle_heat_risk(values: Values) -> CalcResult:
-    """Needle heating exposure from speed, layers and needle size.
-
-    Friction heat rises with speed and ply count and falls with a
-    heavier needle's mass; synthetic cloth melts at the needle hole
-    long before the thread breaks, so the index gates the speed.
-    """
-    speed = values.positive("speed_spm")
-    layer_count = values.positive_int("fabric_layers")
-    needle_nm = values.positive("needle_size_nm")
-    heat_index = speed * layer_count / (needle_nm * 100)
-    return "melt_risk" if heat_index > 12 else "cool_running", {
-        "heat_index": v.quantize(heat_index, "0.0001"),
-        "stitches_per_second": v.quantize(speed / 60),
-        "layer_speed_product": v.quantize(speed * layer_count, "1"),
     }
 
 
@@ -139,125 +82,6 @@ def presser_foot_pressure(values: Values) -> CalcResult:
         "foot_pressure_n_cm2": v.quantize(pressure, "0.0001"),
         "pressure_per_layer": v.quantize(pressure / layer_count, "0.0001"),
         "force_per_layer_n": v.quantize(spring_force / layer_count),
-    }
-
-
-@C("stitches_per_cm thread_tension_cn fabric_gsm")
-def seam_pucker_index(values: Values) -> CalcResult:
-    """Seam pucker exposure from density, tension and cloth weight.
-
-    Pucker is the cloth gathering along a tight stitch line; light
-    cloth at high density and tension puckers first, and the index
-    ranks settings before a trial seam is sewn and washed.
-    """
-    pucker_density = values.positive("stitches_per_cm")
-    pucker_tension = values.positive("thread_tension_cn")
-    pucker_gsm = values.positive("fabric_gsm")
-    pucker_index = pucker_density * pucker_tension / pucker_gsm
-    return "pucker_risk" if pucker_index > 2 else "flat_seam", {
-        "pucker_index": v.quantize(pucker_index, "0.0001"),
-        "tension_per_gsm": v.quantize(pucker_tension / pucker_gsm, "0.0001"),
-        "density_over_gsm": v.quantize(pucker_density * 100 / pucker_gsm),
-    }
-
-
-@C("bartack_stitches:i thread_strength_n bartack_length_mm")
-def bartack_density_strength(values: Values) -> CalcResult:
-    """Bartack holding strength from stitch count and thread strength.
-
-    A bartack anchors pocket corners and belt loops; its strength is
-    the stitches sharing the pull, discounted because the end
-    stitches carry more than their share at failure.
-    """
-    stitch_count = values.positive_int("bartack_stitches")
-    thread_strength = values.positive("thread_strength_n")
-    bartack_length = values.positive("bartack_length_mm")
-    holding = Decimal(stitch_count) * thread_strength * Decimal("0.7")
-    return "anchor_strong" if holding >= 300 else "anchor_light", {
-        "holding_strength_n": v.quantize(holding),
-        "stitches_per_mm": v.quantize(Decimal(stitch_count) / bartack_length),
-        "strength_per_mm_n": v.quantize(holding / bartack_length),
-    }
-
-
-@C("snap_pull_n required_pull_n snaps:i")
-def snap_pull_margin(values: Values) -> CalcResult:
-    """Snap fastener pull margin against the buyer requirement.
-
-    Children's wear snaps must open under a stated force yet survive
-    wear; the margin states how far the tested pull sits above the
-    requirement across every snap on the garment.
-    """
-    snap_pull = values.positive("snap_pull_n")
-    required_pull = values.positive("required_pull_n")
-    snap_count = values.positive_int("snaps")
-    margin = snap_pull - required_pull
-    return "snap_weak" if margin < 0 else "snap_holds", {
-        "pull_margin_n": v.quantize(margin),
-        "margin_pct": v.quantize(margin * 100 / required_pull),
-        "garment_pull_total_n": v.quantize(snap_pull * snap_count),
-    }
-
-
-@C("eyelet_spacing_cm load_per_eyelet_n eyelets:i")
-def eyelet_spacing_load(values: Values) -> CalcResult:
-    """Lacing load shared across eyelets at the stated spacing.
-
-    Eyelets tear out when spacing crowds the load into little cloth;
-    total load and load per centimetre of edge state whether the
-    spacing or the eyelet size is the weak point.
-    """
-    eyelet_spacing = values.positive("eyelet_spacing_cm")
-    load_each = values.positive("load_per_eyelet_n")
-    eyelet_count = values.positive_int("eyelets")
-    edge_length = eyelet_spacing * (eyelet_count - 1) if eyelet_count > 1 else Decimal(0)
-    return "tear_out_risk" if eyelet_spacing < 2 else "load_spread", {
-        "total_load_n": v.quantize(load_each * eyelet_count),
-        "edge_length_cm": v.quantize(edge_length),
-        "load_per_cm_n": v.quantize(load_each / eyelet_spacing),
-    }
-
-
-@C("courses_per_cm wales_per_cm panel_width_cm panel_length_cm")
-def knit_panel_stitch_count(values: Values) -> CalcResult:
-    """Total loops in a knitted panel from course and wale density.
-
-    Course density times panel length is the row count and wale
-    density times width the needle count; their product is the loop
-    count every yarn and time estimate for the panel starts from.
-    """
-    courses = values.positive("courses_per_cm")
-    wales = values.positive("wales_per_cm")
-    width_cm = values.positive("panel_width_cm")
-    length_cm = values.positive("panel_length_cm")
-    rows = courses * length_cm
-    needles = wales * width_cm
-    loops = rows * needles
-    return "panel_large" if loops > 200000 else "panel_standard", {
-        "course_rows": v.quantize(rows, "1"),
-        "needle_wales": v.quantize(needles, "1"),
-        "total_loops": v.quantize(loops, "1"),
-        "loops_per_cm2": v.quantize(courses * wales),
-    }
-
-
-@C("total_loops:i loop_length_mm yarn_tex")
-def knit_yarn_consumption(values: Values) -> CalcResult:
-    """Yarn metres and grams for a loop count at a stated loop length.
-
-    Loop length is the yarn in one stitch; times the loop count it
-    is the panel's yarn length, and tex (grams per kilometre) turns
-    length into the weight the store issues against.
-    """
-    loops = values.positive_int("total_loops")
-    loop_mm = values.positive("loop_length_mm")
-    tex = values.positive("yarn_tex")
-    metres = Decimal(loops) * loop_mm / 1000
-    grams = metres * tex / 1000
-    return "yarn_heavy" if grams > 500 else "yarn_standard", {
-        "yarn_metres": v.quantize(metres, "0.1"),
-        "yarn_grams": v.quantize(grams, "0.1"),
-        "grams_per_thousand_loops": v.quantize(grams * 1000 / loops, "0.001"),
     }
 
 
@@ -306,45 +130,6 @@ def knit_rib_recovery(values: Values) -> CalcResult:
     }
 
 
-@C("panel_width_cm panel_length_cm gsm")
-def knit_panel_weight(values: Values) -> CalcResult:
-    """Panel weight from dimensions and fabric grams per square metre.
-
-    Area times GSM is the panel weight the linking and packing
-    stages handle; stated per panel it checks the yarn issue
-    against what actually came off the machine.
-    """
-    width_cm = values.positive("panel_width_cm")
-    length_cm = values.positive("panel_length_cm")
-    gsm = values.positive("gsm")
-    area_m2 = width_cm * length_cm / 10000
-    grams = area_m2 * gsm
-    return "panel_heavy" if grams > 400 else "panel_light", {
-        "area_m2": v.quantize(area_m2, "0.0001"),
-        "panel_grams": v.quantize(grams, "0.1"),
-        "grams_per_metre_width": v.quantize(grams / (width_cm / 100), "0.1"),
-    }
-
-
-@C("gauge:i bed_width_inches")
-def knit_machine_needle_count(values: Values) -> CalcResult:
-    """Needle pitch and count for a flat-bed gauge and bed width.
-
-    Gauge is needles per inch, so pitch is the inch divided by
-    gauge; bed width times gauge is the needle count that caps
-    panel width before fashioning marks are even considered.
-    """
-    gauge = values.positive_int("gauge")
-    bed_inches = values.positive("bed_width_inches")
-    pitch_mm = Decimal("25.4") / gauge
-    needles = Decimal(gauge) * bed_inches
-    return "fine_gauge" if gauge >= 14 else "coarse_gauge", {
-        "pitch_mm": v.quantize(pitch_mm, "0.001"),
-        "needle_count": v.quantize(needles, "1"),
-        "max_panel_cm": v.quantize(bed_inches * Decimal("2.54"), "0.1"),
-    }
-
-
 @C("total_loops:i machine_speed_spm:i efficiency_bp:bp")
 def knit_stitch_time(values: Values) -> CalcResult:
     """Machine minutes for a loop count at speed and efficiency.
@@ -367,24 +152,108 @@ def knit_stitch_time(values: Values) -> CalcResult:
     }
 
 
-@C("panels:i linking_minutes_each operators:i")
-def knit_linking_capacity(values: Values) -> CalcResult:
-    """Linking hours and elapsed shift share for a panel batch.
-
-    Linking is hand-paced work after the machine; total minutes
-    over operators is elapsed time, and against a shift it states
-    whether linking or knitting gates the order.
-    """
-    panels = values.positive_int("panels")
-    minutes_each = values.positive("linking_minutes_each")
-    operators = values.positive_int("operators")
-    total_minutes = Decimal(panels) * minutes_each
-    elapsed = total_minutes / operators
-    return "linking_bottleneck" if elapsed > 480 else "linking_held", {
-        "total_linking_minutes": v.quantize(total_minutes, "0.1"),
-        "elapsed_minutes": v.quantize(elapsed, "0.1"),
-        "panels_per_operator": v.quantize(Decimal(panels) / operators),
-    }
-
+C.models(
+    "stitch-length-strength|stitches_per_cm thread_strength_n seam_length_cm|"
+    "density:positive:stitches_per_cm,thread_strength:positive:thread_strength_n,"
+    "seam_length:positive:seam_length_cm|stitches=density * seam_length|dense_stitch "
+    "standard_stitch density > 6|stitches_in_seam=ceil(stitches);"
+    "thread_load_capacity_n=v.quantize(density * thread_strength);"
+    "stitch_length_mm=v.quantize(Decimal(10) / density)|Seam strength from stitch density and "
+    "single-thread strength.~More stitches share the load until needle holes weaken the cloth "
+    "itself, the estimate counts thread breaks only, so it is the ceiling the fabric strength "
+    "then has to survive.",
+    "seam-grin-risk|seam_allowance_cm fabric_weight_gsm tension_bp:bp|"
+    "allowance:positive:seam_allowance_cm,fabric_gsm:positive:fabric_weight_gsm,"
+    "tension:bp_frac:tension_bp|grin_index=fabric_gsm / 100 * tension / allowance|grin_risk "
+    "seam_closed grin_index > 2|grin_index=v.quantize(grin_index, '0.0001');"
+    "allowance_mm=v.quantize(allowance * 10);tension_pct=v.quantize(tension * 100)|Seam grin "
+    "exposure from allowance, cloth weight and tension.~Grin shows thread when the seam opens "
+    "under load, narrow allowances on heavy cloth with high thread tension grin first, scored "
+    "here as the allowance the seam can afford to lose.",
+    "needle-heat-risk|speed_spm fabric_layers:i needle_size_nm|speed:positive:speed_spm,"
+    "layer_count:positive_int:fabric_layers,needle_nm:positive:needle_size_nm|heat_index=speed "
+    "* layer_count / (needle_nm * 100)|melt_risk cool_running heat_index > 12|"
+    "heat_index=v.quantize(heat_index, '0.0001');stitches_per_second=v.quantize(speed / 60);"
+    "layer_speed_product=v.quantize(speed * layer_count, '1')|Needle heating exposure from "
+    "speed, layers and needle size.~Friction heat rises with speed and ply count and falls "
+    "with a heavier needle's mass, synthetic cloth melts at the needle hole long before the "
+    "thread breaks, so the index gates the speed.",
+    "seam-pucker-index|stitches_per_cm thread_tension_cn fabric_gsm|"
+    "pucker_density:positive:stitches_per_cm,pucker_tension:positive:thread_tension_cn,"
+    "pucker_gsm:positive:fabric_gsm|pucker_index=pucker_density * pucker_tension / pucker_gsm|"
+    "pucker_risk flat_seam pucker_index > 2|pucker_index=v.quantize(pucker_index, '0.0001');"
+    "tension_per_gsm=v.quantize(pucker_tension / pucker_gsm, '0.0001');"
+    "density_over_gsm=v.quantize(pucker_density * 100 / pucker_gsm)|Seam pucker exposure from "
+    "density, tension and cloth weight.~Pucker is the cloth gathering along a tight stitch "
+    "line, light cloth at high density and tension puckers first, and the index ranks settings "
+    "before a trial seam is sewn and washed.",
+    "bartack-density-strength|bartack_stitches:i thread_strength_n bartack_length_mm|"
+    "stitch_count:positive_int:bartack_stitches,thread_strength:positive:thread_strength_n,"
+    "bartack_length:positive:bartack_length_mm|holding=Decimal(stitch_count) * thread_strength "
+    "* Decimal('0.7')|anchor_strong anchor_light holding >= 300|"
+    "holding_strength_n=v.quantize(holding);stitches_per_mm=v.quantize(Decimal(stitch_count) / "
+    "bartack_length);strength_per_mm_n=v.quantize(holding / bartack_length)|Bartack holding "
+    "strength from stitch count and thread strength.~A bartack anchors pocket corners and belt "
+    "loops, its strength is the stitches sharing the pull, discounted because the end stitches "
+    "carry more than their share at failure.",
+    "snap-pull-margin|snap_pull_n required_pull_n snaps:i|snap_pull:positive:snap_pull_n,"
+    "required_pull:positive:required_pull_n,snap_count:positive_int:snaps|margin=snap_pull - "
+    "required_pull|snap_weak snap_holds margin < 0|pull_margin_n=v.quantize(margin);"
+    "margin_pct=v.quantize(margin * 100 / required_pull);"
+    "garment_pull_total_n=v.quantize(snap_pull * snap_count)|Snap fastener pull margin against "
+    "the buyer requirement.~Children's wear snaps must open under a stated force yet survive "
+    "wear, the margin states how far the tested pull sits above the requirement across every "
+    "snap on the garment.",
+    "eyelet-spacing-load|eyelet_spacing_cm load_per_eyelet_n eyelets:i|"
+    "eyelet_spacing:positive:eyelet_spacing_cm,load_each:positive:load_per_eyelet_n,"
+    "eyelet_count:positive_int:eyelets|edge_length=eyelet_spacing * (eyelet_count - 1) if "
+    "eyelet_count > 1 else Decimal(0)|tear_out_risk load_spread eyelet_spacing < 2|"
+    "total_load_n=v.quantize(load_each * eyelet_count);edge_length_cm=v.quantize(edge_length);"
+    "load_per_cm_n=v.quantize(load_each / eyelet_spacing)|Lacing load shared across eyelets at "
+    "the stated spacing.~Eyelets tear out when spacing crowds the load into little cloth, "
+    "total load and load per centimetre of edge state whether the spacing or the eyelet size "
+    "is the weak point.",
+    "knit-panel-stitch-count|courses_per_cm wales_per_cm panel_width_cm panel_length_cm|"
+    "courses:positive:courses_per_cm,wales:positive:wales_per_cm,"
+    "width_cm:positive:panel_width_cm,length_cm:positive:panel_length_cm|rows=courses * "
+    "length_cm;needles=wales * width_cm;loops=rows * needles|panel_large panel_standard loops "
+    "> 200000|course_rows=v.quantize(rows, '1');needle_wales=v.quantize(needles, '1');"
+    "total_loops=v.quantize(loops, '1');loops_per_cm2=v.quantize(courses * wales)|Total loops "
+    "in a knitted panel from course and wale density.~Course density times panel length is the "
+    "row count and wale density times width the needle count, their product is the loop count "
+    "every yarn and time estimate for the panel starts from.",
+    "knit-yarn-consumption|total_loops:i loop_length_mm yarn_tex|"
+    "loops:positive_int:total_loops,loop_mm:positive:loop_length_mm,tex:positive:yarn_tex|"
+    "metres=Decimal(loops) * loop_mm / 1000;grams=metres * tex / 1000|yarn_heavy yarn_standard "
+    "grams > 500|yarn_metres=v.quantize(metres, '0.1');yarn_grams=v.quantize(grams, '0.1');"
+    "grams_per_thousand_loops=v.quantize(grams * 1000 / loops, '0.001')|Yarn metres and grams "
+    "for a loop count at a stated loop length.~Loop length is the yarn in one stitch, times "
+    "the loop count it is the panel's yarn length, and tex (grams per kilometre) turns length "
+    "into the weight the store issues against.",
+    "knit-panel-weight|panel_width_cm panel_length_cm gsm|width_cm:positive:panel_width_cm,"
+    "length_cm:positive:panel_length_cm,gsm:positive:gsm|area_m2=width_cm * length_cm / 10000;"
+    "grams=area_m2 * gsm|panel_heavy panel_light grams > 400|area_m2=v.quantize(area_m2, "
+    "'0.0001');panel_grams=v.quantize(grams, '0.1');grams_per_metre_width=v.quantize(grams / "
+    "(width_cm / 100), '0.1')|Panel weight from dimensions and fabric grams per square "
+    "metre.~Area times GSM is the panel weight the linking and packing stages handle, stated "
+    "per panel it checks the yarn issue against what actually came off the machine.",
+    "knit-machine-needle-count|gauge:i bed_width_inches|gauge:positive_int:gauge,"
+    "bed_inches:positive:bed_width_inches|pitch_mm=Decimal('25.4') / gauge;"
+    "needles=Decimal(gauge) * bed_inches|fine_gauge coarse_gauge gauge >= 14|"
+    "pitch_mm=v.quantize(pitch_mm, '0.001');needle_count=v.quantize(needles, '1');"
+    "max_panel_cm=v.quantize(bed_inches * Decimal('2.54'), '0.1')|Needle pitch and count for a "
+    "flat-bed gauge and bed width.~Gauge is needles per inch, so pitch is the inch divided by "
+    "gauge, bed width times gauge is the needle count that caps panel width before fashioning "
+    "marks are even considered.",
+    "knit-linking-capacity|panels:i linking_minutes_each operators:i|"
+    "panels:positive_int:panels,minutes_each:positive:linking_minutes_each,"
+    "operators:positive_int:operators|total_minutes=Decimal(panels) * minutes_each;"
+    "elapsed=total_minutes / operators|linking_bottleneck linking_held elapsed > 480|"
+    "total_linking_minutes=v.quantize(total_minutes, '0.1');elapsed_minutes=v.quantize(elapsed,"
+    " '0.1');panels_per_operator=v.quantize(Decimal(panels) / operators)|Linking hours and "
+    "elapsed shift share for a panel batch.~Linking is hand-paced work after the machine, "
+    "total minutes over operators is elapsed time, and against a shift it states whether "
+    "linking or knitting gates the order.",
+)
 
 SEWING_OPS_MODEL_CALCS: tuple[Calc, ...] = C.calcs
