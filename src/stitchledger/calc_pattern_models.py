@@ -12,7 +12,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, pct
+from stitchledger.engine import Calc, CalcResult, Values, grouped
 from stitchledger.errors import out_of_range
 
 C = grouped("production")
@@ -37,26 +37,6 @@ def dart_intake_distribution(values: Values) -> CalcResult:
         "intake_cm": v.quantize(intake),
         "per_dart_cm": v.quantize(per_dart),
         "dart_point_allowance_cm": v.quantize(per_dart / 2),
-    }
-
-
-@C("finished_width_cm pleats:i pleat_depth_cm fabric_width_cm")
-def pleat_fabric_allowance(values: Values) -> CalcResult:
-    """Cloth width a pleated panel consumes against the fabric width.
-
-    Each pleat folds twice its depth of cloth under the face, so a
-    panel that finishes narrow can still need a full fabric width;
-    the verdict names whether one width carries the panel at all.
-    """
-    panel_finished = values.positive("finished_width_cm")
-    pleat_count = values.positive_int("pleats")
-    pleat_depth = values.positive("pleat_depth_cm")
-    fabric_width = values.positive("fabric_width_cm")
-    consumed = panel_finished + 2 * pleat_depth * pleat_count
-    return "exceeds_width" if consumed > fabric_width else "within_width", {
-        "consumed_width_cm": v.quantize(consumed),
-        "fold_cloth_cm": v.quantize(consumed - panel_finished),
-        "width_use_pct": v.quantize(consumed * 100 / fabric_width),
     }
 
 
@@ -127,26 +107,6 @@ def sleeve_cap_ease(values: Values) -> CalcResult:
     }
 
 
-@C("neck_cm collar_stand_cm collar_fall_cm seam_allowance_cm=1")
-def collar_roll_allowance(values: Values) -> CalcResult:
-    """Collar cloth length with stand, fall and roll allowance.
-
-    The collar rolls over the stand, so its cut length is the neck
-    measure plus twice the stand height it folds over; understating
-    the roll is why collars stand away from the neck in wear.
-    """
-    neck = values.positive("neck_cm")
-    stand = values.positive("collar_stand_cm")
-    fall = values.positive("collar_fall_cm")
-    allowance = values.decimal("seam_allowance_cm")
-    cut_length = neck + 2 * stand + 2 * allowance
-    return "fall_covers_stand" if fall > stand else "stand_shows", {
-        "cut_length_cm": v.quantize(cut_length),
-        "roll_allowance_cm": v.quantize(2 * stand),
-        "fall_over_stand_cm": v.quantize(fall - stand),
-    }
-
-
 @C("waist_cm band_rest_cm stretch_bp:bp")
 def waistband_stretch_fit(values: Values) -> CalcResult:
     """Elastic waistband rest length stretched to the waist measure.
@@ -165,46 +125,6 @@ def waistband_stretch_fit(values: Values) -> CalcResult:
         "working_stretch_pct": v.quantize(working_stretch * 100),
         "stretch_headroom_pct": v.quantize((stretch_limit - working_stretch) * 100),
         "negative_ease_cm": v.quantize(waist - band_rest),
-    }
-
-
-@C("hem_circumference_cm hem_depth_cm garments:i fabric_price_per_m:m")
-def hem_allowance_cost(values: Values) -> CalcResult:
-    """Cloth and cost turned up in hems across an order.
-
-    A deep hem on a wide skirt is real fabric: circumference times
-    twice the depth for the double turn, priced per garment so the
-    buyer sees what the hem specification costs the order.
-    """
-    circumference = values.positive("hem_circumference_cm")
-    hem_depth = values.positive("hem_depth_cm")
-    garment_count = values.positive_int("garments")
-    price_per_m = values.positive_int("fabric_price_per_m")
-    hem_area_m2 = circumference * 2 * hem_depth / 10_000
-    return "deep_hem" if hem_depth >= 5 else "standard_hem", {
-        "hem_cloth_m2_per_garment": v.quantize(hem_area_m2, "0.0001"),
-        "order_hem_cloth_m2": v.quantize(hem_area_m2 * garment_count),
-        "hem_cost_cents_per_garment": ceil(hem_area_m2 * price_per_m),
-    }
-
-
-@C("pocket_width_cm pocket_depth_cm pockets:i seam_allowance_cm=1")
-def pocket_bag_consumption(values: Values) -> CalcResult:
-    """Pocket-bag cloth per garment from width, depth and allowance.
-
-    Pocketing is bought as its own cloth and costed by area; the bag
-    is two layers plus seam allowance on every edge, so the stated
-    pocket size understates the cut size by the allowance frame.
-    """
-    pocket_width = values.positive("pocket_width_cm")
-    pocket_depth = values.positive("pocket_depth_cm")
-    pocket_count = values.positive_int("pockets")
-    allowance = values.decimal("seam_allowance_cm")
-    cut_area = (pocket_width + 2 * allowance) * (pocket_depth + 2 * allowance) * 2
-    return "deep_pocket" if pocket_depth >= 18 else "standard_pocket", {
-        "cut_area_cm2_per_pocket": v.quantize(cut_area),
-        "garment_pocketing_m2": v.quantize(cut_area * pocket_count / 10_000, "0.0001"),
-        "allowance_area_cm2": v.quantize(cut_area - pocket_width * pocket_depth * 2),
     }
 
 
@@ -228,25 +148,6 @@ def placket_overlap_plan(values: Values) -> CalcResult:
         "button_spacing_cm": v.quantize(spacing),
         "cover_margin_mm": v.quantize(cover_margin),
         "holes_per_metre": v.quantize(Decimal(button_count) * 100 / placket_length),
-    }
-
-
-@C("seam_length_cm notches:i min_spacing_cm=8")
-def notch_spacing_plan(values: Values) -> CalcResult:
-    """Alignment notch spacing along a seam against the minimum.
-
-    Notches guide the machinist matching two plies; crowded notches
-    tear the allowance and sparse ones let the seam drift, so the
-    spacing is stated and checked against the pattern-room minimum.
-    """
-    seam_length = values.positive("seam_length_cm")
-    notch_count = values.positive_int("notches")
-    min_spacing = values.decimal("min_spacing_cm")
-    spacing = seam_length / (notch_count + 1)
-    return "crowded" if spacing < min_spacing else "guided", {
-        "notch_spacing_cm": v.quantize(spacing),
-        "segments": notch_count + 1,
-        "spacing_over_minimum_cm": v.quantize(spacing - min_spacing),
     }
 
 
@@ -285,86 +186,83 @@ def bra_cup_difference(values: Values) -> CalcResult:
     }
 
 
-@C("band_length_cm underbust_cm stretch_bp:bp")
-def bra_band_stretch(values: Values) -> CalcResult:
-    """Band length at stated stretch against underbust measurement."""
-    band = values.positive("band_length_cm")
-    underbust = values.positive("underbust_cm")
-    stretch = values.integer("stretch_bp")
-    stretched = band * (1 + Decimal(stretch) / 10000)
-    return "band_fits" if stretched >= underbust else "band_tight", {
-        "stretched_cm": v.quantize(stretched, "0.1"),
-        "margin_cm": v.quantize(stretched - underbust, "0.1"),
-    }
-
-
-@C("strap_width_mm load_n")
-def bra_strap_pressure(values: Values) -> CalcResult:
-    """Shoulder strap pressure from load over strap width."""
-    width = values.positive("strap_width_mm")
-    load = values.positive("load_n")
-    pressure = load / width
-    return "strap_comfortable" if pressure <= Decimal("0.5") else "strap_digs", {
-        "pressure_n_per_mm": v.quantize(pressure, "0.001")
-    }
-
-
-@C("wire_length_cm cup_width_cm")
-def underwire_fit(values: Values) -> CalcResult:
-    """Underwire length against cup width for encasement."""
-    wire = values.positive("wire_length_cm")
-    cup = values.positive("cup_width_cm")
-    return "wire_encases" if wire >= cup * Decimal("1.8") else "wire_short", {
-        "length_ratio": v.quantize(wire / cup, "0.001")
-    }
-
-
-@C("lace_width_cm panel_width_cm repeats:i")
-def lace_panel_consumption(values: Values) -> CalcResult:
-    """Lace repeats across the panel width with margin stated."""
-    lace = values.positive("lace_width_cm")
-    panel = values.positive("panel_width_cm")
-    repeats = values.positive_int("repeats")
-    used = lace * repeats
-    return "lace_fits" if used <= panel else "lace_overflows", {
-        "used_cm": v.quantize(used, "0.1"),
-        "margin_cm": v.quantize(panel - used, "0.1"),
-    }
-
-
-@C("elastic_length_cm waist_cm recovery_bp:bp")
-def brief_elastic_tension(values: Values) -> CalcResult:
-    """Waist elastic extension at recovery against waist measurement."""
-    elastic = values.positive("elastic_length_cm")
-    waist = values.positive("waist_cm")
-    recovery = values.integer("recovery_bp")
-    extended = elastic * (1 + Decimal(recovery) / 10000)
-    return "elastic_holds" if extended >= waist else "elastic_slips", {
-        "extended_cm": v.quantize(extended, "0.1"),
-        "extension_pct": pct(waist - elastic, elastic),
-    }
-
-
-@C("hook_rows:i adjustment_cm")
-def hook_eye_adjustment(values: Values) -> CalcResult:
-    """Band adjustment range from hook rows and step size."""
-    rows = values.positive_int("hook_rows")
-    step = values.positive("adjustment_cm")
-    total = step * (rows - 1)
-    return "adjustment_wide" if total >= 4 else "adjustment_standard", {
-        "range_cm": v.quantize(total, "0.1"),
-        "positions": rows,
-    }
-
-
-@C("mould_depth_cm cup_depth_cm")
-def moulded_cup_depth(values: Values) -> CalcResult:
-    """Moulded cup depth against the graded cup depth."""
-    mould = values.positive("mould_depth_cm")
-    cup = values.positive("cup_depth_cm")
-    return "mould_matches" if abs(mould - cup) <= Decimal("0.5") else "mould_off", {
-        "depth_margin_cm": v.quantize(mould - cup, "0.01")
-    }
-
+C.models(
+    "pleat-fabric-allowance|finished_width_cm pleats:i pleat_depth_cm fabric_width_cm|"
+    "panel_finished:positive:finished_width_cm,pleat_count:positive_int:pleats,"
+    "pleat_depth:positive:pleat_depth_cm,fabric_width:positive:fabric_width_cm|"
+    "consumed=panel_finished + 2 * pleat_depth * pleat_count|exceeds_width within_width "
+    "consumed > fabric_width|consumed_width_cm=v.quantize(consumed);"
+    "fold_cloth_cm=v.quantize(consumed - panel_finished);width_use_pct=v.quantize(consumed * "
+    "100 / fabric_width)|Cloth width a pleated panel consumes against the fabric width.~Each "
+    "pleat folds twice its depth of cloth under the face, so a panel that finishes narrow can "
+    "still need a full fabric width, the verdict names whether one width carries the panel at "
+    "all.",
+    "collar-roll-allowance|neck_cm collar_stand_cm collar_fall_cm seam_allowance_cm=1|"
+    "neck:positive:neck_cm,stand:positive:collar_stand_cm,fall:positive:collar_fall_cm,"
+    "allowance:decimal:seam_allowance_cm|cut_length=neck + 2 * stand + 2 * allowance|"
+    "fall_covers_stand stand_shows fall > stand|cut_length_cm=v.quantize(cut_length);"
+    "roll_allowance_cm=v.quantize(2 * stand);fall_over_stand_cm=v.quantize(fall - stand)|"
+    "Collar cloth length with stand, fall and roll allowance.~The collar rolls over the stand, "
+    "so its cut length is the neck measure plus twice the stand height it folds over, "
+    "understating the roll is why collars stand away from the neck in wear.",
+    "hem-allowance-cost|hem_circumference_cm hem_depth_cm garments:i fabric_price_per_m:m|"
+    "circumference:positive:hem_circumference_cm,hem_depth:positive:hem_depth_cm,"
+    "garment_count:positive_int:garments,price_per_m:positive_int:fabric_price_per_m|"
+    "hem_area_m2=circumference * 2 * hem_depth / 10000|deep_hem standard_hem hem_depth >= 5|"
+    "hem_cloth_m2_per_garment=v.quantize(hem_area_m2, '0.0001');"
+    "order_hem_cloth_m2=v.quantize(hem_area_m2 * garment_count);"
+    "hem_cost_cents_per_garment=ceil(hem_area_m2 * price_per_m)|Cloth and cost turned up in "
+    "hems across an order.~A deep hem on a wide skirt is real fabric: circumference times "
+    "twice the depth for the double turn, priced per garment so the buyer sees what the hem "
+    "specification costs the order.",
+    "pocket-bag-consumption|pocket_width_cm pocket_depth_cm pockets:i seam_allowance_cm=1|"
+    "pocket_width:positive:pocket_width_cm,pocket_depth:positive:pocket_depth_cm,"
+    "pocket_count:positive_int:pockets,allowance:decimal:seam_allowance_cm|"
+    "cut_area=(pocket_width + 2 * allowance) * (pocket_depth + 2 * allowance) * 2|deep_pocket "
+    "standard_pocket pocket_depth >= 18|cut_area_cm2_per_pocket=v.quantize(cut_area);"
+    "garment_pocketing_m2=v.quantize(cut_area * pocket_count / 10000, '0.0001');"
+    "allowance_area_cm2=v.quantize(cut_area - pocket_width * pocket_depth * 2)|Pocket-bag "
+    "cloth per garment from width, depth and allowance.~Pocketing is bought as its own cloth "
+    "and costed by area, the bag is two layers plus seam allowance on every edge, so the "
+    "stated pocket size understates the cut size by the allowance frame.",
+    "notch-spacing-plan|seam_length_cm notches:i min_spacing_cm=8|"
+    "seam_length:positive:seam_length_cm,notch_count:positive_int:notches,"
+    "min_spacing:decimal:min_spacing_cm|spacing=seam_length / (notch_count + 1)|crowded guided "
+    "spacing < min_spacing|notch_spacing_cm=v.quantize(spacing);segments=notch_count + 1;"
+    "spacing_over_minimum_cm=v.quantize(spacing - min_spacing)|Alignment notch spacing along a "
+    "seam against the minimum.~Notches guide the machinist matching two plies, crowded notches "
+    "tear the allowance and sparse ones let the seam drift, so the spacing is stated and "
+    "checked against the pattern-room minimum.",
+    "bra-band-stretch|band_length_cm underbust_cm stretch_bp:bp|band:positive:band_length_cm,"
+    "underbust:positive:underbust_cm,stretch:integer:stretch_bp|stretched=band * (1 + "
+    "Decimal(stretch) / 10000)|band_fits band_tight stretched >= underbust|"
+    "stretched_cm=v.quantize(stretched, '0.1');margin_cm=v.quantize(stretched - underbust, "
+    "'0.1')|Band length at stated stretch against underbust measurement..",
+    "bra-strap-pressure|strap_width_mm load_n|width:positive:strap_width_mm,"
+    "load:positive:load_n|pressure=load / width|strap_comfortable strap_digs pressure <= "
+    "Decimal('0.5')|pressure_n_per_mm=v.quantize(pressure, '0.001')|Shoulder strap pressure "
+    "from load over strap width..",
+    "underwire-fit|wire_length_cm cup_width_cm|wire:positive:wire_length_cm,"
+    "cup:positive:cup_width_cm|-|wire_encases wire_short wire >= cup * Decimal('1.8')|"
+    "length_ratio=v.quantize(wire / cup, '0.001')|Underwire length against cup width for "
+    "encasement..",
+    "lace-panel-consumption|lace_width_cm panel_width_cm repeats:i|lace:positive:lace_width_cm,"
+    "panel:positive:panel_width_cm,repeats:positive_int:repeats|used=lace * repeats|lace_fits "
+    "lace_overflows used <= panel|used_cm=v.quantize(used, '0.1');margin_cm=v.quantize(panel - "
+    "used, '0.1')|Lace repeats across the panel width with margin stated..",
+    "brief-elastic-tension|elastic_length_cm waist_cm recovery_bp:bp|"
+    "elastic:positive:elastic_length_cm,waist:positive:waist_cm,recovery:integer:recovery_bp|"
+    "extended=elastic * (1 + Decimal(recovery) / 10000)|elastic_holds elastic_slips extended "
+    ">= waist|extended_cm=v.quantize(extended, '0.1');extension_pct=pct(waist - elastic, "
+    "elastic)|Waist elastic extension at recovery against waist measurement..",
+    "hook-eye-adjustment|hook_rows:i adjustment_cm|rows:positive_int:hook_rows,"
+    "step:positive:adjustment_cm|total=step * (rows - 1)|adjustment_wide adjustment_standard "
+    "total >= 4|range_cm=v.quantize(total, '0.1');positions=rows|Band adjustment range from "
+    "hook rows and step size..",
+    "moulded-cup-depth|mould_depth_cm cup_depth_cm|mould:positive:mould_depth_cm,"
+    "cup:positive:cup_depth_cm|-|mould_matches mould_off abs(mould - cup) <= Decimal('0.5')|"
+    "depth_margin_cm=v.quantize(mould - cup, '0.01')|Moulded cup depth against the graded cup "
+    "depth..",
+)
 
 PATTERN_MODEL_CALCS: tuple[Calc, ...] = C.calcs
