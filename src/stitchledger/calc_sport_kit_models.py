@@ -7,83 +7,9 @@ can be checked against the wearer before bulk cutting.
 
 from __future__ import annotations
 
-from decimal import Decimal
-
-from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped, pct
+from stitchledger.engine import Calc, grouped
 
 C = grouped("production")
-
-
-@C("boot_stud_length_mm pitch_hardness:i")
-def football_stud_length(values: Values) -> CalcResult:
-    """Boot stud length against pitch hardness class."""
-    stud = values.positive("boot_stud_length_mm")
-    hardness = values.positive_int("pitch_hardness")
-    return "studs_matched" if (stud >= 15) == (hardness <= 5) else "studs_mismatched", {
-        "stud_mm": v.quantize(stud, "0.1")
-    }
-
-
-@C("kit_weight_g body_weight_kg")
-def football_kit_weight(values: Values) -> CalcResult:
-    """Full kit weight share of body weight."""
-    kit = values.positive("kit_weight_g")
-    body = values.positive("body_weight_kg")
-    share = pct(kit, body * 1000)
-    return "kit_light" if share <= 1 else "kit_heavy", {"share_pct": share}
-
-
-@C("boot_stud_length_mm pitch_hardness:i")
-def rugby_stud_length(values: Values) -> CalcResult:
-    """Rugby boot stud length against pitch hardness and scrum load."""
-    stud = values.positive("boot_stud_length_mm")
-    hardness = values.positive_int("pitch_hardness")
-    grip_index = stud * 10 - hardness * 5
-    return "studs_matched" if grip_index >= 100 else "studs_mismatched", {
-        "grip_index": v.quantize(grip_index, "0.1")
-    }
-
-
-@C("mouthguard_thickness_mm required_mm")
-def rugby_mouthguard(values: Values) -> CalcResult:
-    """Rugby mouthguard double-layer thickness against requirement."""
-    thickness = values.positive("mouthguard_thickness_mm")
-    required = values.positive("required_mm")
-    layers = thickness / required
-    return "mouthguard_held" if layers >= Decimal("1.2") else "mouthguard_thin", {
-        "layer_ratio": v.quantize(layers, "0.001")
-    }
-
-
-@C("kit_weight_g body_weight_kg")
-def rugby_kit_weight(values: Values) -> CalcResult:
-    """Rugby kit weight including pads as share of body weight."""
-    kit = values.positive("kit_weight_g")
-    body = values.positive("body_weight_kg")
-    share = pct(kit, body * 1000)
-    return "kit_light" if share <= Decimal("1.2") else "kit_heavy", {"kit_share_pct": share}
-
-
-@C("spike_count:i sole_area_cm2")
-def golf_spike_density(values: Values) -> CalcResult:
-    """Golf shoe spike density over the sole."""
-    spikes = values.positive_int("spike_count")
-    sole = values.positive("sole_area_cm2")
-    density = spikes * 100 / sole
-    return "traction_held" if density >= 8 else "traction_sparse", {
-        "spikes_per_100cm2": v.quantize(density, "0.01")
-    }
-
-
-@C("glove_thickness_mm grip_diameter_mm")
-def golf_glove_thickness(values: Values) -> CalcResult:
-    """Golf glove thickness against grip diameter feel."""
-    thickness = values.positive("glove_thickness_mm")
-    grip = values.positive("grip_diameter_mm")
-    return "feel_held" if thickness <= Decimal("0.6") else "feel_dulled", {
-        "thickness_share_pct": pct(thickness, grip)
-    }
 
 
 C.shares(
@@ -202,6 +128,38 @@ C.pairs(
     "golf-cap-brim|cap_brim_cm face_width_cm|positive,positive|"
     "brim_shades brim_narrow a>=b/2|brim_ratio ratio 0.001|"
     "Golf cap brim shade proportion.",
+)
+
+
+C.models(
+    "football-stud-length|boot_stud_length_mm pitch_hardness:i|"
+    "stud:positive:boot_stud_length_mm,hardness:positive_int:pitch_hardness|-|studs_matched "
+    "studs_mismatched (stud >= 15) == (hardness <= 5)|stud_mm=v.quantize(stud, '0.1')|Boot "
+    "stud length against pitch hardness class..",
+    "football-kit-weight|kit_weight_g body_weight_kg|kit:positive:kit_weight_g,"
+    "body:positive:body_weight_kg|share=pct(kit, body * 1000)|kit_light kit_heavy share <= 1|"
+    "share_pct=share|Full kit weight share of body weight..",
+    "rugby-stud-length|boot_stud_length_mm pitch_hardness:i|stud:positive:boot_stud_length_mm,"
+    "hardness:positive_int:pitch_hardness|grip_index=stud * 10 - hardness * 5|studs_matched "
+    "studs_mismatched grip_index >= 100|grip_index=v.quantize(grip_index, '0.1')|Rugby boot "
+    "stud length against pitch hardness and scrum load..",
+    "rugby-mouthguard|mouthguard_thickness_mm required_mm|"
+    "thickness:positive:mouthguard_thickness_mm,required:positive:required_mm|layers=thickness "
+    "/ required|mouthguard_held mouthguard_thin layers >= Decimal('1.2')|"
+    "layer_ratio=v.quantize(layers, '0.001')|Rugby mouthguard double-layer thickness against "
+    "requirement..",
+    "rugby-kit-weight|kit_weight_g body_weight_kg|kit:positive:kit_weight_g,"
+    "body:positive:body_weight_kg|share=pct(kit, body * 1000)|kit_light kit_heavy share <= "
+    "Decimal('1.2')|kit_share_pct=share|Rugby kit weight including pads as share of body "
+    "weight..",
+    "golf-spike-density|spike_count:i sole_area_cm2|spikes:positive_int:spike_count,"
+    "sole:positive:sole_area_cm2|density=spikes * 100 / sole|traction_held traction_sparse "
+    "density >= 8|spikes_per_100cm2=v.quantize(density, '0.01')|Golf shoe spike density over "
+    "the sole..",
+    "golf-glove-thickness|glove_thickness_mm grip_diameter_mm|"
+    "thickness:positive:glove_thickness_mm,grip:positive:grip_diameter_mm|-|feel_held "
+    "feel_dulled thickness <= Decimal('0.6')|thickness_share_pct=pct(thickness, grip)|Golf "
+    "glove thickness against grip diameter feel..",
 )
 
 SPORT_KIT_CALCS: tuple[Calc, ...] = C.calcs

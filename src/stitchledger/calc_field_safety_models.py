@@ -2,91 +2,9 @@
 
 from __future__ import annotations
 
-from decimal import Decimal
-
-from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped
+from stitchledger.engine import Calc, grouped
 
 C = grouped("quality")
-
-
-@C("boot_insulation_gsm:i temperature_c:s")
-def hunting_boot_insulation(values: Values) -> CalcResult:
-    """Hunting boot insulation against temperature class."""
-    gsm = values.positive_int("boot_insulation_gsm")
-    temp = values.decimal("temperature_c")
-    return "boots_warm" if gsm >= 400 or temp >= 0 else "boots_cold", {"gsm": gsm}
-
-
-@C("jacket_pocket_count:i shells:i")
-def hunting_shell_pockets(values: Values) -> CalcResult:
-    """Shell pocket provision against shells carried."""
-    pockets = values.positive_int("jacket_pocket_count")
-    shells = values.positive_int("shells")
-    return "shells_carried" if pockets * 10 >= shells else "shells_short", {
-        "shells_per_pocket": v.quantize(Decimal(shells) / pockets, "0.01")
-    }
-
-
-@C("glove_trigger_finger_mm required_mm")
-def hunting_trigger_glove(values: Values) -> CalcResult:
-    """Trigger finger glove thickness against feel requirement."""
-    thickness = values.positive("glove_trigger_finger_mm")
-    required = values.positive("required_mm")
-    return "trigger_feel_held" if thickness <= required else "trigger_numb", {
-        "margin_mm": v.quantize(required - thickness, "0.01")
-    }
-
-
-@C("pack_volume_litres load_kg")
-def hunting_pack_load(values: Values) -> CalcResult:
-    """Hunting pack load density against carry comfort."""
-    volume = values.positive("pack_volume_litres")
-    load = values.positive("load_kg")
-    return "pack_heavy" if load > 15 else "pack_standard", {
-        "kg_per_litre": v.quantize(load / volume, "0.001")
-    }
-
-
-@C("quiet_fabric_db limit_db")
-def hunting_quiet_fabric(values: Values) -> CalcResult:
-    """Fabric noise level against quiet requirement."""
-    noise = values.decimal("quiet_fabric_db")
-    limit = values.positive("limit_db")
-    return "fabric_quiet" if noise <= limit else "fabric_noisy", {
-        "margin_db": v.quantize(limit - noise, "0.1")
-    }
-
-
-@C("hand_wrap_length_m hand_circumference_cm")
-def boxing_hand_wrap(values: Values) -> CalcResult:
-    """Hand wrap length in wraps around the hand."""
-    wrap = values.positive("hand_wrap_length_m")
-    hand = values.positive("hand_circumference_cm")
-    wraps = wrap * 100 / hand
-    return "wrap_ample" if wraps >= 20 else "wrap_short", {"wraps": v.quantize(wraps, "0.1")}
-
-
-@C("spike_count:i sole_area_cm2")
-def cricket_spike_density(values: Values) -> CalcResult:
-    """Cricket shoe spike density over the sole."""
-    spikes = values.positive_int("spike_count")
-    sole = values.positive("sole_area_cm2")
-    density = spikes * 100 / sole
-    return "traction_held" if density >= 6 else "traction_sparse", {
-        "spikes_per_100cm2": v.quantize(density, "0.01")
-    }
-
-
-@C("shoe_stud_count:i sole_area_cm2")
-def hockey_stud_density(values: Values) -> CalcResult:
-    """Hockey shoe stud density over the sole."""
-    studs = values.positive_int("shoe_stud_count")
-    sole = values.positive("sole_area_cm2")
-    density = studs * 100 / sole
-    return "traction_held" if density >= 8 else "traction_sparse", {
-        "studs_per_100cm2": v.quantize(density, "0.01")
-    }
 
 
 C.bps(
@@ -178,6 +96,39 @@ C.pairs(
     "hockey-face-mask|face_mask_gap_mm ball_diameter_mm|positive,positive|"
     "ball_excluded ball_enters a<b|gap_share_pct pct -|"
     "Face mask gap against ball diameter exclusion.",
+)
+
+
+C.models(
+    "hunting-boot-insulation|boot_insulation_gsm:i temperature_c:s|"
+    "gsm:positive_int:boot_insulation_gsm,temp:decimal:temperature_c|-|boots_warm boots_cold "
+    "gsm >= 400 or temp >= 0|gsm=gsm|Hunting boot insulation against temperature class..",
+    "hunting-shell-pockets|jacket_pocket_count:i shells:i|"
+    "pockets:positive_int:jacket_pocket_count,shells:positive_int:shells|-|shells_carried "
+    "shells_short pockets * 10 >= shells|shells_per_pocket=v.quantize(Decimal(shells) / "
+    "pockets, '0.01')|Shell pocket provision against shells carried..",
+    "hunting-trigger-glove|glove_trigger_finger_mm required_mm|"
+    "thickness:positive:glove_trigger_finger_mm,required:positive:required_mm|-|"
+    "trigger_feel_held trigger_numb thickness <= required|margin_mm=v.quantize(required - "
+    "thickness, '0.01')|Trigger finger glove thickness against feel requirement..",
+    "hunting-pack-load|pack_volume_litres load_kg|volume:positive:pack_volume_litres,"
+    "load:positive:load_kg|-|pack_heavy pack_standard load > 15|kg_per_litre=v.quantize(load / "
+    "volume, '0.001')|Hunting pack load density against carry comfort..",
+    "hunting-quiet-fabric|quiet_fabric_db limit_db|noise:decimal:quiet_fabric_db,"
+    "limit:positive:limit_db|-|fabric_quiet fabric_noisy noise <= limit|"
+    "margin_db=v.quantize(limit - noise, '0.1')|Fabric noise level against quiet requirement..",
+    "boxing-hand-wrap|hand_wrap_length_m hand_circumference_cm|"
+    "wrap:positive:hand_wrap_length_m,hand:positive:hand_circumference_cm|wraps=wrap * 100 / "
+    "hand|wrap_ample wrap_short wraps >= 20|wraps=v.quantize(wraps, '0.1')|Hand wrap length in "
+    "wraps around the hand..",
+    "cricket-spike-density|spike_count:i sole_area_cm2|spikes:positive_int:spike_count,"
+    "sole:positive:sole_area_cm2|density=spikes * 100 / sole|traction_held traction_sparse "
+    "density >= 6|spikes_per_100cm2=v.quantize(density, '0.01')|Cricket shoe spike density "
+    "over the sole..",
+    "hockey-stud-density|shoe_stud_count:i sole_area_cm2|studs:positive_int:shoe_stud_count,"
+    "sole:positive:sole_area_cm2|density=studs * 100 / sole|traction_held traction_sparse "
+    "density >= 8|studs_per_100cm2=v.quantize(density, '0.01')|Hockey shoe stud density over "
+    "the sole..",
 )
 
 FIELD_SAFETY_CALCS: tuple[Calc, ...] = C.calcs

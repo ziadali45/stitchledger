@@ -98,27 +98,6 @@ def operator_churn_cost(values: Values) -> CalcResult:
     }
 
 
-@C("operators:i supervisors:i lines:i")
-def supervision_span(values: Values) -> CalcResult:
-    """Operators per supervisor against the span a line can absorb.
-
-    Beyond roughly thirty operators a supervisor stops coaching and
-    starts firefighting; the board also names supervisors per line,
-    because a shared supervisor across lines is not the same cover
-    as one standing on the line.
-    """
-    supervision_span_operators = values.positive_int("operators")
-    supervisors = values.positive_int("supervisors")
-    lines = values.positive_int("lines")
-    span = Decimal(supervision_span_operators) / supervisors
-    per_line = Decimal(supervisors) / lines
-    return "span_wide" if span > 30 else "span_ok", {
-        "operators_per_supervisor": v.quantize(span),
-        "supervisors_per_line": v.quantize(per_line, "0.0001"),
-        "operators_per_line": v.quantize(Decimal(supervision_span_operators) / lines),
-    }
-
-
 @C(
     "base_pieces_per_hour overtime_hours fatigue_bp_per_hour:bp=400 "
     "premium_bp:bp=5000 wage_cents_per_hour:i"
@@ -239,36 +218,6 @@ def skill_premium_mix(values: Values) -> CalcResult:
     }
 
 
-@C("wearers:i sets_per_wearer:i spare_bp:bp=0")
-def uniform_issue_plan(values: Values) -> CalcResult:
-    """Uniform sets to issue from wearer count, sets each and spare cover."""
-    wearers = values.positive_int("wearers")
-    sets = values.positive_int("sets_per_wearer")
-    spare = values.integer("spare_bp")
-    issued = wearers * sets
-    spares = ceil(Decimal(issued) * spare / 10000)
-
-    return "issue_with_spares" if spares else "issue_exact", {
-        "issued_sets": issued,
-        "spare_sets": spares,
-        "total_sets": issued + spares,
-    }
-
-
-@C("laundry_cycles:i rated_cycles:i garments:i")
-def uniform_service_life(values: Values) -> CalcResult:
-    """Laundry cycles consumed against rated life across the issued fleet."""
-    cycles = values.positive_int("laundry_cycles")
-    rated = values.positive_int("rated_cycles")
-    garments = values.positive_int("garments")
-
-    return "uniform_end_of_life" if cycles >= rated else "uniform_in_service", {
-        "life_used_pct": pct(Decimal(cycles), Decimal(rated)),
-        "cycles_remaining": rated - cycles,
-        "fleet_cycles": cycles * garments,
-    }
-
-
 @C("size_counts:t total_wearers:i")
 def uniform_size_curve(values: Values) -> CalcResult:
     """Largest size share of the wearer population from the size curve."""
@@ -281,61 +230,6 @@ def uniform_size_curve(values: Values) -> CalcResult:
         "sizes_offered": len(counts),
         "counted_wearers": sum(counts),
         "largest_share_pct": pct(Decimal(max(counts)), Decimal(wearers)),
-    }
-
-
-@C("embroidery_stitches:i machines:i stitches_per_minute:i")
-def logo_embroidery_time(values: Values) -> CalcResult:
-    """Embroidery minutes per logo and per machine-hour of output."""
-    stitches = values.positive_int("embroidery_stitches")
-    machines = values.positive_int("machines")
-    speed = values.positive_int("stitches_per_minute")
-    minutes = Decimal(stitches) / speed
-
-    return "logo_dense" if stitches > 10000 else "logo_standard", {
-        "minutes_per_logo": v.quantize(minutes, "0.01"),
-        "logos_per_hour": v.quantize(Decimal(60) * machines / minutes, "0.1"),
-    }
-
-
-@C("name_tape_metres garments:i waste_bp:bp=0")
-def name_tape_requirement(values: Values) -> CalcResult:
-    """Name-tape metres for the issue, waste included."""
-    metres = values.positive("name_tape_metres")
-    garments = values.positive_int("garments")
-    waste = values.integer("waste_bp")
-    gross = metres * garments * (1 + Decimal(waste) / 10000)
-
-    return "tape_bulk" if gross > 500 else "tape_standard", {
-        "net_metres": v.quantize(metres * garments, "0.1"),
-        "gross_metres": v.quantize(gross, "0.1"),
-    }
-
-
-@C("replacement_bp:bp fleet_sets:i unit_cost:m")
-def uniform_replacement_budget(values: Values) -> CalcResult:
-    """Annual replacement sets and budget from fleet size and wear rate."""
-    rate = values.integer("replacement_bp")
-    fleet = values.positive_int("fleet_sets")
-    unit = values.integer("unit_cost")
-    replacements = ceil(Decimal(fleet) * rate / 10000)
-
-    return "replacement_heavy" if rate > 3000 else "replacement_standard", {
-        "replacement_sets": replacements,
-        "budget_cents": replacements * unit,
-    }
-
-
-@C("fit_sessions:i wearers:i minutes_per_session")
-def uniform_fitting_capacity(values: Values) -> CalcResult:
-    """Fitting-session capacity against the wearer population."""
-    sessions = values.positive_int("fit_sessions")
-    wearers = values.positive_int("wearers")
-    minutes = values.positive("minutes_per_session")
-
-    return "fitting_tight" if wearers > sessions * 20 else "fitting_planned", {
-        "wearers_per_session": v.quantize(Decimal(wearers) / sessions, "0.1"),
-        "total_minutes": v.quantize(minutes * sessions, "0.1"),
     }
 
 
@@ -352,5 +246,51 @@ def uniform_returns_recovery(values: Values) -> CalcResult:
         "recovered_sets": recovered,
     }
 
+
+C.models(
+    "supervision-span|operators:i supervisors:i lines:i|"
+    "supervision_span_operators:positive_int:operators,supervisors:positive_int:supervisors,"
+    "lines:positive_int:lines|span=Decimal(supervision_span_operators) / supervisors;"
+    "per_line=Decimal(supervisors) / lines|span_wide span_ok span > 30|"
+    "operators_per_supervisor=v.quantize(span);supervisors_per_line=v.quantize(per_line, "
+    "'0.0001');operators_per_line=v.quantize(Decimal(supervision_span_operators) / lines)|"
+    "Operators per supervisor against the span a line can absorb.~Beyond roughly thirty "
+    "operators a supervisor stops coaching and starts firefighting, the board also names "
+    "supervisors per line, because a shared supervisor across lines is not the same cover as "
+    "one standing on the line.",
+    "uniform-issue-plan|wearers:i sets_per_wearer:i spare_bp:bp=0|wearers:positive_int:wearers,"
+    "sets:positive_int:sets_per_wearer,spare:integer:spare_bp|issued=wearers * sets;"
+    "spares=ceil(Decimal(issued) * spare / 10000)|issue_with_spares issue_exact spares|"
+    "issued_sets=issued;spare_sets=spares;total_sets=issued + spares|Uniform sets to issue "
+    "from wearer count, sets each and spare cover..",
+    "uniform-service-life|laundry_cycles:i rated_cycles:i garments:i|"
+    "cycles:positive_int:laundry_cycles,rated:positive_int:rated_cycles,"
+    "garments:positive_int:garments|-|uniform_end_of_life uniform_in_service cycles >= rated|"
+    "life_used_pct=pct(Decimal(cycles), Decimal(rated));cycles_remaining=rated - cycles;"
+    "fleet_cycles=cycles * garments|Laundry cycles consumed against rated life across the "
+    "issued fleet..",
+    "logo-embroidery-time|embroidery_stitches:i machines:i stitches_per_minute:i|"
+    "stitches:positive_int:embroidery_stitches,machines:positive_int:machines,"
+    "speed:positive_int:stitches_per_minute|minutes=Decimal(stitches) / speed|logo_dense "
+    "logo_standard stitches > 10000|minutes_per_logo=v.quantize(minutes, '0.01');"
+    "logos_per_hour=v.quantize(Decimal(60) * machines / minutes, '0.1')|Embroidery minutes per "
+    "logo and per machine-hour of output..",
+    "name-tape-requirement|name_tape_metres garments:i waste_bp:bp=0|"
+    "metres:positive:name_tape_metres,garments:positive_int:garments,waste:integer:waste_bp|"
+    "gross=metres * garments * (1 + Decimal(waste) / 10000)|tape_bulk tape_standard gross > "
+    "500|net_metres=v.quantize(metres * garments, '0.1');gross_metres=v.quantize(gross, '0.1')|"
+    "Name-tape metres for the issue, waste included..",
+    "uniform-replacement-budget|replacement_bp:bp fleet_sets:i unit_cost:m|"
+    "rate:integer:replacement_bp,fleet:positive_int:fleet_sets,unit:integer:unit_cost|"
+    "replacements=ceil(Decimal(fleet) * rate / 10000)|replacement_heavy replacement_standard "
+    "rate > 3000|replacement_sets=replacements;budget_cents=replacements * unit|Annual "
+    "replacement sets and budget from fleet size and wear rate..",
+    "uniform-fitting-capacity|fit_sessions:i wearers:i minutes_per_session|"
+    "sessions:positive_int:fit_sessions,wearers:positive_int:wearers,"
+    "minutes:positive:minutes_per_session|-|fitting_tight fitting_planned wearers > sessions * "
+    "20|wearers_per_session=v.quantize(Decimal(wearers) / sessions, '0.1');"
+    "total_minutes=v.quantize(minutes * sessions, '0.1')|Fitting-session capacity against the "
+    "wearer population..",
+)
 
 PEOPLE_MODEL_CALCS: tuple[Calc, ...] = C.calcs
