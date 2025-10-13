@@ -11,7 +11,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped
+from stitchledger.engine import Calc, CalcResult, Values, grouped
 from stitchledger.errors import out_of_range
 
 C = grouped("quality")
@@ -33,44 +33,6 @@ def gauge_repeatability_share(values: Values) -> CalcResult:
         "gauge_share_pct": v.quantize(share * 100),
         "total_sd": v.quantize(total_var.sqrt(), "0.0001"),
         "repeatability_sd": v.quantize(repeat_sd, "0.0001"),
-    }
-
-
-@C("uncertainty tolerance_width")
-def measurement_uncertainty_budget(values: Values) -> CalcResult:
-    """Measurement uncertainty as share of tolerance width.
-
-    Uncertainty over tolerance width is the guard band a
-    verdict needs; above a quarter, borderline garments are
-    decided by the instrument, not the specification.
-    """
-    uncertainty = values.positive("uncertainty")
-    tolerance = values.positive("tolerance_width")
-    share = uncertainty / tolerance
-    return "uncertainty_wide" if share > Decimal("0.25") else "uncertainty_held", {
-        "uncertainty_share_pct": v.quantize(share * 100),
-        "guard_band": v.quantize(uncertainty, "0.0001"),
-        "usable_tolerance": v.quantize(tolerance - 2 * uncertainty, "0.0001"),
-    }
-
-
-@C("instruments:i interval_days:i calibration_minutes")
-def calibration_workload(values: Values) -> CalcResult:
-    """Calibration workload hours per year for an instrument fleet.
-
-    Instruments times calibrations per year times minutes is
-    metrology labour; stated annually it budgets the lab
-    instead of discovering overdue gauges at audit.
-    """
-    instrument_count = values.positive_int("instruments")
-    interval_days = values.positive_int("interval_days")
-    minutes_each = values.positive("calibration_minutes")
-    per_year = Decimal(365) / interval_days
-    total_minutes = Decimal(instrument_count) * per_year * minutes_each
-    return "calibration_heavy" if total_minutes > 6000 else "calibration_held", {
-        "calibrations_per_year": v.quantize(per_year * instrument_count),
-        "labour_hours_per_year": v.quantize(total_minutes / 60),
-        "instruments": instrument_count,
     }
 
 
@@ -118,82 +80,6 @@ def mean_measurement_error(values: Values) -> CalcResult:
     }
 
 
-@C("resolution tolerance_width")
-def instrument_resolution_adequacy(values: Values) -> CalcResult:
-    """Instrument resolution against tolerance width, ten-to-one rule.
-
-    Tolerance over resolution states discrimination ratio;
-    below ten, the instrument rounds garments across the
-    limit, and no inspection plan repairs that.
-    """
-    resolution = values.positive("resolution")
-    tolerance = values.positive("tolerance_width")
-    ratio = tolerance / resolution
-    return "resolution_coarse" if ratio < 10 else "resolution_adequate", {
-        "discrimination_ratio": v.quantize(ratio),
-        "resolution": v.quantize(resolution, "0.0001"),
-        "tolerance_width": v.quantize(tolerance, "0.0001"),
-    }
-
-
-@C("bias tolerance_width")
-def measurement_bias_share(values: Values) -> CalcResult:
-    """Systematic measurement bias as share of tolerance width.
-
-    Bias shifts every verdict one way; as share of tolerance
-    it states how much of the specification the instrument
-    consumes before any garment is measured.
-    """
-    bias = values.decimal("bias")
-    tolerance = values.positive("tolerance_width")
-    share = abs(bias) / tolerance
-    return "bias_large" if share > Decimal("0.1") else "bias_small", {
-        "bias_share_pct": v.quantize(share * 100),
-        "bias": v.quantize(bias, "0.0001"),
-        "tolerance_width": v.quantize(tolerance, "0.0001"),
-    }
-
-
-@C("operators:i parts:i trials:i minutes_per_measurement")
-def gauge_study_workload(values: Values) -> CalcResult:
-    """Gauge R&R study workload from operators, parts and trials.
-
-    Operators times parts times trials is measurements the
-    study consumes; labour hours stated plainly stop studies
-    being designed larger than the lab can run.
-    """
-    operator_count = values.positive_int("operators")
-    part_count = values.positive_int("parts")
-    trial_count = values.positive_int("trials")
-    minutes_each = values.positive("minutes_per_measurement")
-    measurements = operator_count * part_count * trial_count
-    return "study_large" if measurements > 200 else "study_standard", {
-        "measurements": measurements,
-        "labour_hours": v.quantize(Decimal(measurements) * minutes_each / 60),
-        "measurements_per_operator": part_count * trial_count,
-    }
-
-
-@C("drift_per_month tolerance_width months:i")
-def instrument_drift_projection(values: Values) -> CalcResult:
-    """Projected instrument drift over months against tolerance.
-
-    Drift accumulated to next calibration as share of
-    tolerance states whether the interval is safe or the
-    gauge spends its last month lying.
-    """
-    drift = values.positive("drift_per_month")
-    tolerance = values.positive("tolerance_width")
-    month_count = values.positive_int("months")
-    total_drift = drift * month_count
-    share = total_drift / tolerance
-    return "drift_over" if share > Decimal("0.25") else "drift_held", {
-        "total_drift": v.quantize(total_drift, "0.0001"),
-        "drift_share_pct": v.quantize(share * 100),
-        "months_to_quarter_tolerance": ceil(tolerance / 4 / drift),
-    }
-
-
 @C("spec_low spec_high process_mean process_sd")
 def process_capability_index(values: Values) -> CalcResult:
     """Process capability Cpk from specification and process spread.
@@ -217,25 +103,6 @@ def process_capability_index(values: Values) -> CalcResult:
     }
 
 
-@C("defects:i units:i opportunities_per_unit:i")
-def defects_per_million_opportunities(values: Values) -> CalcResult:
-    """Defects per million opportunities from counts and chances.
-
-    Defects over units times opportunities, scaled to a
-    million, is DPMO; stated beside defects per unit it keeps
-    complex garments comparable with simple ones.
-    """
-    defect_count = values.positive_int("defects")
-    unit_count = values.positive_int("units")
-    opportunities = values.positive_int("opportunities_per_unit")
-    dpmo = Decimal(defect_count) * 1000000 / (unit_count * opportunities)
-    return "dpmo_high" if dpmo > 10000 else "dpmo_held", {
-        "dpmo": v.quantize(dpmo),
-        "defects_per_unit": v.quantize(Decimal(defect_count) / unit_count, "0.0001"),
-        "opportunities": unit_count * opportunities,
-    }
-
-
 @C("first_pass:i total:i")
 def first_pass_yield_rate(values: Values) -> CalcResult:
     """First-pass yield share and rework load implied by it.
@@ -255,5 +122,65 @@ def first_pass_yield_rate(values: Values) -> CalcResult:
         "total_units": total,
     }
 
+
+C.models(
+    "measurement-uncertainty-budget|uncertainty tolerance_width|"
+    "uncertainty:positive:uncertainty,tolerance:positive:tolerance_width|share=uncertainty / "
+    "tolerance|uncertainty_wide uncertainty_held share > Decimal('0.25')|"
+    "uncertainty_share_pct=v.quantize(share * 100);guard_band=v.quantize(uncertainty, "
+    "'0.0001');usable_tolerance=v.quantize(tolerance - 2 * uncertainty, '0.0001')|Measurement "
+    "uncertainty as share of tolerance width.~Uncertainty over tolerance width is the guard "
+    "band a verdict needs, above a quarter, borderline garments are decided by the instrument, "
+    "not the specification.",
+    "calibration-workload|instruments:i interval_days:i calibration_minutes|"
+    "instrument_count:positive_int:instruments,interval_days:positive_int:interval_days,"
+    "minutes_each:positive:calibration_minutes|per_year=Decimal(365) / interval_days;"
+    "total_minutes=Decimal(instrument_count) * per_year * minutes_each|calibration_heavy "
+    "calibration_held total_minutes > 6000|calibrations_per_year=v.quantize(per_year * "
+    "instrument_count);labour_hours_per_year=v.quantize(total_minutes / 60);"
+    "instruments=instrument_count|Calibration workload hours per year for an instrument "
+    "fleet.~Instruments times calibrations per year times minutes is metrology labour, stated "
+    "annually it budgets the lab instead of discovering overdue gauges at audit.",
+    "instrument-resolution-adequacy|resolution tolerance_width|resolution:positive:resolution,"
+    "tolerance:positive:tolerance_width|ratio=tolerance / resolution|resolution_coarse "
+    "resolution_adequate ratio < 10|discrimination_ratio=v.quantize(ratio);"
+    "resolution=v.quantize(resolution, '0.0001');tolerance_width=v.quantize(tolerance, "
+    "'0.0001')|Instrument resolution against tolerance width, ten-to-one rule.~Tolerance over "
+    "resolution states discrimination ratio, below ten, the instrument rounds garments across "
+    "the limit, and no inspection plan repairs that.",
+    "measurement-bias-share|bias tolerance_width|bias:decimal:bias,"
+    "tolerance:positive:tolerance_width|share=abs(bias) / tolerance|bias_large bias_small "
+    "share > Decimal('0.1')|bias_share_pct=v.quantize(share * 100);bias=v.quantize(bias, "
+    "'0.0001');tolerance_width=v.quantize(tolerance, '0.0001')|Systematic measurement bias as "
+    "share of tolerance width.~Bias shifts every verdict one way, as share of tolerance it "
+    "states how much of the specification the instrument consumes before any garment is "
+    "measured.",
+    "gauge-study-workload|operators:i parts:i trials:i minutes_per_measurement|"
+    "operator_count:positive_int:operators,part_count:positive_int:parts,"
+    "trial_count:positive_int:trials,minutes_each:positive:minutes_per_measurement|"
+    "measurements=operator_count * part_count * trial_count|study_large study_standard "
+    "measurements > 200|measurements=measurements;"
+    "labour_hours=v.quantize(Decimal(measurements) * minutes_each / 60);"
+    "measurements_per_operator=part_count * trial_count|Gauge R&R study workload from "
+    "operators, parts and trials.~Operators times parts times trials is measurements the study "
+    "consumes, labour hours stated plainly stop studies being designed larger than the lab can "
+    "run.",
+    "instrument-drift-projection|drift_per_month tolerance_width months:i|"
+    "drift:positive:drift_per_month,tolerance:positive:tolerance_width,"
+    "month_count:positive_int:months|total_drift=drift * month_count;share=total_drift / "
+    "tolerance|drift_over drift_held share > Decimal('0.25')|"
+    "total_drift=v.quantize(total_drift, '0.0001');drift_share_pct=v.quantize(share * 100);"
+    "months_to_quarter_tolerance=ceil(tolerance / 4 / drift)|Projected instrument drift over "
+    "months against tolerance.~Drift accumulated to next calibration as share of tolerance "
+    "states whether the interval is safe or the gauge spends its last month lying.",
+    "defects-per-million-opportunities|defects:i units:i opportunities_per_unit:i|"
+    "defect_count:positive_int:defects,unit_count:positive_int:units,"
+    "opportunities:positive_int:opportunities_per_unit|dpmo=Decimal(defect_count) * 1000000 / "
+    "(unit_count * opportunities)|dpmo_high dpmo_held dpmo > 10000|dpmo=v.quantize(dpmo);"
+    "defects_per_unit=v.quantize(Decimal(defect_count) / unit_count, '0.0001');"
+    "opportunities=unit_count * opportunities|Defects per million opportunities from counts "
+    "and chances.~Defects over units times opportunities, scaled to a million, is DPMO, stated "
+    "beside defects per unit it keeps complex garments comparable with simple ones.",
+)
 
 METROLOGY_MODEL_CALCS: tuple[Calc, ...] = C.calcs
