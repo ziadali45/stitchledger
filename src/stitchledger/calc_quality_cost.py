@@ -130,19 +130,13 @@ def shade_band(values: Values) -> CalcResult:
     }
 
 
-@C("spec_cm actual_cm tolerance_cm")
-def measurement_tolerance(values: Values) -> CalcResult:
-    """One measurement against spec plus/minus tolerance, exact deviation."""
-    spec = values.positive("spec_cm")
-    actual = values.decimal("actual_cm")
-    tolerance = values.positive("tolerance_cm")
-    deviation = actual - spec
-    return "pass" if abs(deviation) <= tolerance else "fail", {
-        "deviation_cm": v.quantize(deviation, "0.01"),
-        "deviation_pct": pct(deviation, spec),
-        "within_tolerance": abs(deviation) <= tolerance,
-        "margin_cm": v.quantize(tolerance - abs(deviation), "0.01"),
-    }
-
+C.models(
+    "measurement-tolerance|spec_cm actual_cm tolerance_cm|spec:positive:spec_cm,"
+    "actual:decimal:actual_cm,tolerance:positive:tolerance_cm|deviation=actual - spec|pass "
+    "fail abs(deviation) <= tolerance|deviation_cm=v.quantize(deviation, '0.01');"
+    "deviation_pct=pct(deviation, spec);within_tolerance=abs(deviation) <= tolerance;"
+    "margin_cm=v.quantize(tolerance - abs(deviation), '0.01')|One measurement against spec "
+    "plus/minus tolerance, exact deviation.."
+)
 
 QUALITY_COST_CALCS: tuple[Calc, ...] = C.calcs

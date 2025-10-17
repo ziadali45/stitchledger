@@ -12,28 +12,6 @@ from stitchledger.errors import out_of_range
 C = grouped("quality")
 
 
-@C("monthly_wage_cents:i living_wage_cents:i workers:i")
-def living_wage_gap(values: Values) -> CalcResult:
-    """Gap between paid wage and a living-wage benchmark.
-
-    The per-worker gap prices the monthly payroll cost of closing
-    it across the stated workforce, so a wage commitment is a budget
-    line rather than an aspiration. Pay at or above benchmark is
-    named met, with the headroom stated.
-    """
-    wage = values.positive_int("monthly_wage_cents")
-    benchmark = values.positive_int("living_wage_cents")
-    workers = values.positive_int("workers")
-    gap = benchmark - wage
-    return "living_wage_met" if gap <= 0 else "below_living_wage", {
-        "gap_per_worker_cents": max(gap, 0),
-        "headroom_per_worker_cents": max(-gap, 0),
-        "wage_vs_benchmark_pct": pct(Decimal(wage), Decimal(benchmark)),
-        "monthly_cost_to_close_cents": max(gap, 0) * workers,
-        "annual_cost_to_close_cents": max(gap, 0) * workers * 12,
-    }
-
-
 @C("overtime_hours workers:i cap_hours_per_worker=12 period_weeks:i=4")
 def overtime_cap_compliance(values: Values) -> CalcResult:
     """Average overtime per worker against a stated cap.
@@ -81,29 +59,6 @@ def rest_day_compliance(values: Values) -> CalcResult:
         "compliant_workers": workers - without,
         "expected_rest_days_per_worker": v.quantize(Decimal(period) / 7),
         "pattern": "systemic" if share >= 10 else "exception" if without else "none",
-    }
-
-
-@C("total_hours workers:i weeks:i cap_hours_per_week=60")
-def weekly_hours_average(values: Values) -> CalcResult:
-    """Average weekly hours per worker against a stated ceiling.
-
-    Codes cap total weekly hours including overtime. The average is
-    computed from paid hours over the whole workforce and period, so
-    a compliant average built on a few extreme rosters still shows
-    its utilisation of the ceiling.
-    """
-    total = values.positive("total_hours")
-    workers = values.positive_int("workers")
-    weeks = values.positive_int("weeks")
-    cap = values.positive("cap_hours_per_week")
-    average = total / (workers * weeks)
-    return "within_ceiling" if average <= cap else "ceiling_exceeded", {
-        "average_weekly_hours": v.quantize(average),
-        "cap_hours_per_week": v.quantize(cap),
-        "utilisation_of_ceiling_pct": pct(average, cap),
-        "excess_hours_per_worker_week": v.quantize(max(average - cap, Decimal(0))),
-        "total_worker_weeks": workers * weeks,
     }
 
 
@@ -240,5 +195,28 @@ def maternity_return_rate(values: Values) -> CalcResult:
         "left_within_6_months": returned - retained,
     }
 
+
+C.models(
+    "living-wage-gap|monthly_wage_cents:i living_wage_cents:i workers:i|"
+    "wage:positive_int:monthly_wage_cents,benchmark:positive_int:living_wage_cents,"
+    "workers:positive_int:workers|gap=benchmark - wage|living_wage_met below_living_wage gap "
+    "<= 0|gap_per_worker_cents=max(gap, 0);headroom_per_worker_cents=max(-gap, 0);"
+    "wage_vs_benchmark_pct=pct(Decimal(wage), Decimal(benchmark));"
+    "monthly_cost_to_close_cents=max(gap, 0) * workers;annual_cost_to_close_cents=max(gap, 0) "
+    "* workers * 12|Gap between paid wage and a living-wage benchmark.~The per-worker gap "
+    "prices the monthly payroll cost of closing it across the stated workforce, so a wage "
+    "commitment is a budget line rather than an aspiration. Pay at or above benchmark is named "
+    "met, with the headroom stated.",
+    "weekly-hours-average|total_hours workers:i weeks:i cap_hours_per_week=60|"
+    "total:positive:total_hours,workers:positive_int:workers,weeks:positive_int:weeks,"
+    "cap:positive:cap_hours_per_week|average=total / (workers * weeks)|within_ceiling "
+    "ceiling_exceeded average <= cap|average_weekly_hours=v.quantize(average);"
+    "cap_hours_per_week=v.quantize(cap);utilisation_of_ceiling_pct=pct(average, cap);"
+    "excess_hours_per_worker_week=v.quantize(max(average - cap, Decimal(0)));"
+    "total_worker_weeks=workers * weeks|Average weekly hours per worker against a stated "
+    "ceiling.~Codes cap total weekly hours including overtime. The average is computed from "
+    "paid hours over the whole workforce and period, so a compliant average built on a few "
+    "extreme rosters still shows its utilisation of the ceiling.",
+)
 
 WORKPLACE_MODEL_CALCS: tuple[Calc, ...] = C.calcs

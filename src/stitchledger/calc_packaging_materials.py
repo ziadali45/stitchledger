@@ -20,31 +20,6 @@ from stitchledger.errors import out_of_range
 C = grouped("planning")
 
 
-@C("board_gsm plies:i burst_factor=0.012 required_burst_kpa=800")
-def carton_board_burst_strength(values: Values) -> CalcResult:
-    """Estimated board burst strength from grammage, plies and factor.
-
-    Burst strength scales with total board grammage on a stated
-    factor (kPa per gsm for the board grade in use), so a heavier
-    board or an extra ply is priced against the buyer's required
-    burst figure before cartons are ordered, not after a transit
-    failure. The factor is a parameter because grades differ.
-    """
-    gsm = values.positive("board_gsm")
-    plies = values.positive_int("plies")
-    factor = values.positive("burst_factor")
-    required = values.positive("required_burst_kpa")
-    total_gsm = gsm * plies
-    burst = total_gsm * factor * 100
-    return "burst_adequate" if burst >= required else "burst_shortfall", {
-        "total_board_gsm": v.quantize(total_gsm, "0.1"),
-        "estimated_burst_kpa": v.quantize(burst, "0.1"),
-        "required_burst_kpa": v.quantize(required, "0.1"),
-        "margin_pct": pct(burst - required, required),
-        "gsm_needed_per_ply": v.quantize(required / (factor * 100 * plies), "0.1"),
-    }
-
-
 @C("length_cm width_cm thickness_micron pieces:i density_g_cm3=0.92 film_cost_cents_per_kg:i")
 def polybag_film_weight(values: Values) -> CalcResult:
     """Polybag film weight from bag area, gauge and polymer density.
@@ -223,5 +198,19 @@ def carton_void_fill(values: Values) -> CalcResult:
         "pieces_at_full_carton": int(carton / garment),
     }
 
+
+C.models(
+    "carton-board-burst-strength|board_gsm plies:i burst_factor=0.012 required_burst_kpa=800|"
+    "gsm:positive:board_gsm,plies:positive_int:plies,factor:positive:burst_factor,"
+    "required:positive:required_burst_kpa|total_gsm=gsm * plies;burst=total_gsm * factor * 100|"
+    "burst_adequate burst_shortfall burst >= required|total_board_gsm=v.quantize(total_gsm, "
+    "'0.1');estimated_burst_kpa=v.quantize(burst, '0.1');"
+    "required_burst_kpa=v.quantize(required, '0.1');margin_pct=pct(burst - required, required);"
+    "gsm_needed_per_ply=v.quantize(required / (factor * 100 * plies), '0.1')|Estimated board "
+    "burst strength from grammage, plies and factor.~Burst strength scales with total board "
+    "grammage on a stated factor (kPa per gsm for the board grade in use), so a heavier board "
+    "or an extra ply is priced against the buyer's required burst figure before cartons are "
+    "ordered, not after a transit failure. The factor is a parameter because grades differ."
+)
 
 PACKAGING_MATERIAL_CALCS: tuple[Calc, ...] = C.calcs
