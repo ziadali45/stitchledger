@@ -36,6 +36,7 @@ from stitchledger.domain_export import export_audit_csv, export_report_csv
 from stitchledger.domain_gsm_variance import gsm_variance_board
 from stitchledger.domain_inspection_backlog import inspection_backlog_board
 from stitchledger.domain_inventory import committed_value, inventory_value
+from stitchledger.domain_mix_boards import size_mix_board, style_mix_board
 from stitchledger.domain_operations_boards import (
     carton_cube_board,
     cash_gap_board,
@@ -63,14 +64,12 @@ from stitchledger.domain_rework_repeat import rework_repeat_board
 from stitchledger.domain_risk_boards import fabric_cover_horizon, order_risk_scoreboard
 from stitchledger.domain_route import finishing_rework, finishing_route
 from stitchledger.domain_shipment_invoice import shipment_invoice_gap_board
-from stitchledger.domain_size_mix import size_mix_board
 from stitchledger.domain_stock_boards import (
     bundle_ageing_board,
     sample_ageing_board,
     shade_lot_fragmentation,
     trim_cover_days,
 )
-from stitchledger.domain_style_mix import style_mix_board
 from stitchledger.domain_supplier import supplier_board, supplier_scorecard
 from stitchledger.domain_supply_boards import (
     machine_downtime_pareto,
