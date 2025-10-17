@@ -43,33 +43,6 @@ def rack_slot_capacity(values: Values) -> CalcResult:
     }
 
 
-@C("daily_picks:i pick_face_capacity:i lead_hours replenishment_minutes=15")
-def pick_face_replenishment(values: Values) -> dict[str, object]:
-    """Pick-face replenishments per day and safety stock for lead time.
-
-    The pick face empties at the daily pick rate; replenishment
-    count is picks over face capacity, and safety stock covers
-    demand during the replenishment lead time so pickers never wait
-    at an empty face. Labour minutes make the replenishment workload
-    a roster number, not an interruption.
-    """
-    daily_picks = values.positive_int("daily_picks")
-    capacity = values.positive_int("pick_face_capacity")
-    lead_hours = values.positive("lead_hours")
-    minutes_each = values.positive("replenishment_minutes")
-    replenishments = ceil(Decimal(daily_picks) / capacity)
-    hourly_rate = Decimal(daily_picks) / 8
-    safety = ceil(hourly_rate * lead_hours)
-    return {
-        "replenishments_per_day": replenishments,
-        "picks_per_hour": v.quantize(hourly_rate),
-        "safety_stock_units": safety,
-        "reorder_point_units": safety,
-        "replenishment_labour_minutes": v.quantize(replenishments * minutes_each, "0.1"),
-        "face_cover_hours": v.quantize(Decimal(capacity) / hourly_rate),
-    }
-
-
 @C("doors:i unload_minutes shift_minutes=480 utilisation_bp:bp=8500")
 def dock_door_throughput(values: Values) -> dict[str, object]:
     """Trailers per day across dock doors at planned utilisation.
@@ -230,5 +203,21 @@ def cycle_count_plan(values: Values) -> dict[str, object]:
         "counts_per_working_day": v.quantize(Decimal(annual_counts) / 250),
     }
 
+
+C.models(
+    "pick-face-replenishment|daily_picks:i pick_face_capacity:i lead_hours "
+    "replenishment_minutes=15|daily_picks:positive_int:daily_picks,"
+    "capacity:positive_int:pick_face_capacity,lead_hours:positive:lead_hours,"
+    "minutes_each:positive:replenishment_minutes|replenishments=ceil(Decimal(daily_picks) / "
+    "capacity);hourly_rate=Decimal(daily_picks) / 8;safety=ceil(hourly_rate * lead_hours)|-|"
+    "replenishments_per_day=replenishments;picks_per_hour=v.quantize(hourly_rate);"
+    "safety_stock_units=safety;reorder_point_units=safety;"
+    "replenishment_labour_minutes=v.quantize(replenishments * minutes_each, '0.1');"
+    "face_cover_hours=v.quantize(Decimal(capacity) / hourly_rate)|Pick-face replenishments per "
+    "day and safety stock for lead time.~The pick face empties at the daily pick rate, "
+    "replenishment count is picks over face capacity, and safety stock covers demand during "
+    "the replenishment lead time so pickers never wait at an empty face. Labour minutes make "
+    "the replenishment workload a roster number, not an interruption."
+)
 
 STORAGE_MODEL_CALCS: tuple[Calc, ...] = C.calcs

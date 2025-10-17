@@ -12,54 +12,6 @@ from stitchledger.errors import out_of_range
 C = grouped("planning")
 
 
-@C("avg_travel_m putaways_per_day:i forklift_speed_m_per_minute=120 handling_minutes=1")
-def putaway_travel_distance(values: Values) -> dict[str, object]:
-    """Daily putaway travel kilometres and forklift minutes.
-
-    Travel is round-trip distance per putaway; handling minutes per
-    pallet (pick, place, scan) usually exceed driving time at short
-    distances, so the split shows whether slotting (shorter travel)
-    or handling discipline is the lever worth pulling.
-    """
-    travel = values.positive("avg_travel_m")
-    putaways = values.positive_int("putaways_per_day")
-    speed = values.positive("forklift_speed_m_per_minute")
-    handling = values.decimal("handling_minutes")
-    round_trip_m = travel * 2 * putaways
-    driving_minutes = round_trip_m / speed
-    handling_minutes = handling * putaways
-    return {
-        "travel_km_per_day": v.quantize(round_trip_m / 1000, "0.001"),
-        "driving_minutes": v.quantize(driving_minutes, "0.1"),
-        "handling_minutes": v.quantize(handling_minutes, "0.1"),
-        "total_minutes": v.quantize(driving_minutes + handling_minutes, "0.1"),
-        "driving_share_pct": pct(driving_minutes, driving_minutes + handling_minutes),
-    }
-
-
-@C("orders:i lines_per_order picks_per_hour_per_picker:i pickers:i")
-def order_picking_wave(values: Values) -> dict[str, object]:
-    """Picking wave hours from order lines, picker rate and headcount.
-
-    Lines are the work unit, not orders: a wave of multi-line orders
-    takes proportionally longer. Picker-hours state the labour the
-    wave consumes even when headcount compresses the clock time.
-    """
-    orders = values.positive_int("orders")
-    lines_per_order = values.positive("lines_per_order")
-    rate = values.positive_int("picks_per_hour_per_picker")
-    pickers = values.positive_int("pickers")
-    total_lines = Decimal(orders) * lines_per_order
-    picker_hours = total_lines / rate
-    return {
-        "total_lines": v.quantize(total_lines, "0.1"),
-        "picker_hours": v.quantize(picker_hours),
-        "wave_hours": v.quantize(picker_hours / pickers),
-        "lines_per_hour_team": rate * pickers,
-        "orders_per_picker_hour": v.quantize(Decimal(rate) / lines_per_order),
-    }
-
-
 @C("length_cm width_cm height_cm actual_kg divisor_a=5000 divisor_b=6000")
 def carton_dim_weight_compare(values: Values) -> CalcResult:
     """Dimensional weight under two carrier divisors, chargeable each.
@@ -179,5 +131,31 @@ def returns_processing_capacity(values: Values) -> CalcResult:
         "utilisation_pct": pct(Decimal(returns), Decimal(capacity)) if capacity else None,
     }
 
+
+C.models(
+    "putaway-travel-distance|avg_travel_m putaways_per_day:i forklift_speed_m_per_minute=120 "
+    "handling_minutes=1|travel:positive:avg_travel_m,putaways:positive_int:putaways_per_day,"
+    "speed:positive:forklift_speed_m_per_minute,handling:decimal:handling_minutes|"
+    "round_trip_m=travel * 2 * putaways;driving_minutes=round_trip_m / speed;"
+    "handling_minutes=handling * putaways|-|travel_km_per_day=v.quantize(round_trip_m / 1000, "
+    "'0.001');driving_minutes=v.quantize(driving_minutes, '0.1');"
+    "handling_minutes=v.quantize(handling_minutes, '0.1');"
+    "total_minutes=v.quantize(driving_minutes + handling_minutes, '0.1');"
+    "driving_share_pct=pct(driving_minutes, driving_minutes + handling_minutes)|Daily putaway "
+    "travel kilometres and forklift minutes.~Travel is round-trip distance per putaway, "
+    "handling minutes per pallet (pick, place, scan) usually exceed driving time at short "
+    "distances, so the split shows whether slotting (shorter travel) or handling discipline is "
+    "the lever worth pulling.",
+    "order-picking-wave|orders:i lines_per_order picks_per_hour_per_picker:i pickers:i|"
+    "orders:positive_int:orders,lines_per_order:positive:lines_per_order,"
+    "rate:positive_int:picks_per_hour_per_picker,pickers:positive_int:pickers|"
+    "total_lines=Decimal(orders) * lines_per_order;picker_hours=total_lines / rate|-|"
+    "total_lines=v.quantize(total_lines, '0.1');picker_hours=v.quantize(picker_hours);"
+    "wave_hours=v.quantize(picker_hours / pickers);lines_per_hour_team=rate * pickers;"
+    "orders_per_picker_hour=v.quantize(Decimal(rate) / lines_per_order)|Picking wave hours "
+    "from order lines, picker rate and headcount.~Lines are the work unit, not orders: a wave "
+    "of multi-line orders takes proportionally longer. Picker-hours state the labour the wave "
+    "consumes even when headcount compresses the clock time.",
+)
 
 FLOW_MODEL_CALCS: tuple[Calc, ...] = C.calcs

@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, pct
+from stitchledger.engine import Calc, Values, ceil, grouped, pct
 from stitchledger.errors import out_of_range, unusable
 
 C = grouped("planning")
@@ -132,22 +132,6 @@ def mixed_carton_solver(values: Values) -> dict[str, object]:
     }
 
 
-@C("pieces:i garment_weight_kg carton_tare_kg=0.5 max_carton_kg=25")
-def carton_weight_check(values: Values) -> CalcResult:
-    """Gross carton weight against a handling limit, with headroom."""
-    carton_weight_pieces = values.positive_int("pieces")
-    garment = values.positive("garment_weight_kg")
-    tare = values.decimal("carton_tare_kg")
-    carton_weight_limit = values.positive("max_carton_kg")
-    gross = Decimal(carton_weight_pieces) * garment + tare
-    max_pieces = int((carton_weight_limit - tare) / garment) if carton_weight_limit > tare else 0
-    return "overweight" if gross > carton_weight_limit else "within_limit", {
-        "gross_weight_kg": v.quantize(gross, "0.001"),
-        "headroom_kg": v.quantize(carton_weight_limit - gross, "0.001"),
-        "max_pieces_at_limit": max_pieces,
-    }
-
-
 @C("cartons:i carton_cbm container_cbm carton_kg max_payload_kg")
 def container_stowage(values: Values) -> dict[str, object]:
     """Containers needed, limited by whichever of volume/weight binds."""
@@ -195,23 +179,6 @@ def freight_mode_split(values: Values) -> dict[str, object]:
     }
 
 
-@C("cartons:i minutes_per_carton packers:i shift_minutes:i=480")
-def packing_labour(values: Values) -> dict[str, object]:
-    """Packer-days to pack a carton count at a stated rate."""
-    cartons = values.positive_int("cartons")
-    minutes_each = values.positive("minutes_per_carton")
-    packers = values.positive_int("packers")
-    shift = values.positive_int("shift_minutes")
-    total_minutes = Decimal(cartons) * minutes_each
-    per_day = Decimal(packers * shift)
-    return {
-        "total_packing_minutes": v.quantize(total_minutes, "0.01"),
-        "cartons_per_packer_day": v.quantize(Decimal(shift) / minutes_each, "0.01"),
-        "elapsed_days": v.quantize(total_minutes / per_day, "0.01"),
-        "whole_days": ceil(total_minutes / per_day),
-    }
-
-
 @C("pieces:i pieces_per_carton:i carton_cbm garment_weight_kg")
 def shipment_volume_weight(values: Values) -> dict[str, object]:
     """Cartons, volume and gross weight for a piece count in one step."""
@@ -230,5 +197,25 @@ def shipment_volume_weight(values: Values) -> dict[str, object]:
         ),
     }
 
+
+C.models(
+    "carton-weight-check|pieces:i garment_weight_kg carton_tare_kg=0.5 max_carton_kg=25|"
+    "carton_weight_pieces:positive_int:pieces,garment:positive:garment_weight_kg,"
+    "tare:decimal:carton_tare_kg,carton_weight_limit:positive:max_carton_kg|"
+    "gross=Decimal(carton_weight_pieces) * garment + tare;max_pieces=int((carton_weight_limit "
+    "- tare) / garment) if carton_weight_limit > tare else 0|overweight within_limit gross > "
+    "carton_weight_limit|gross_weight_kg=v.quantize(gross, '0.001');"
+    "headroom_kg=v.quantize(carton_weight_limit - gross, '0.001');"
+    "max_pieces_at_limit=max_pieces|Gross carton weight against a handling limit, with "
+    "headroom..",
+    "packing-labour|cartons:i minutes_per_carton packers:i shift_minutes:i=480|"
+    "cartons:positive_int:cartons,minutes_each:positive:minutes_per_carton,"
+    "packers:positive_int:packers,shift:positive_int:shift_minutes|"
+    "total_minutes=Decimal(cartons) * minutes_each;per_day=Decimal(packers * shift)|-|"
+    "total_packing_minutes=v.quantize(total_minutes, '0.01');"
+    "cartons_per_packer_day=v.quantize(Decimal(shift) / minutes_each, '0.01');"
+    "elapsed_days=v.quantize(total_minutes / per_day, '0.01');whole_days=ceil(total_minutes / "
+    "per_day)|Packer-days to pack a carton count at a stated rate..",
+)
 
 PACKING_CALCS: tuple[Calc, ...] = C.calcs
