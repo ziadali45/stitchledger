@@ -65,29 +65,6 @@ def cover_factor(values: Values) -> CalcResult:
     }
 
 
-@C("fabric_length_m crimp_bp:bp waste_bp:bp=200")
-def warp_length_required(values: Values) -> dict[str, object]:
-    """Warp beam length for a fabric length, with crimp and waste.
-
-    Warp yarn travels the crimped path, so beam length is fabric
-    length scaled by crimp, then by weaving waste (beam ends, knots
-    and loom stops). The extra metres are stated because they are
-    bought and sized but never leave in the cloth.
-    """
-    length = values.positive("fabric_length_m")
-    crimp = values.bp_frac("crimp_bp")
-    waste = values.bp_frac("waste_bp")
-    crimped = length * (1 + crimp)
-    beam = crimped * (1 + waste)
-    return {
-        "fabric_length_m": v.quantize(length),
-        "crimped_length_m": v.quantize(crimped),
-        "beam_length_m": v.quantize(beam),
-        "extra_m": v.quantize(beam - length),
-        "extra_pct": pct(beam - length, length),
-    }
-
-
 @C("ppi width_cm length_m weft_ne")
 def weft_consumption(values: Values) -> dict[str, object]:
     """Weft yarn length and weight woven into a fabric length.
@@ -125,31 +102,6 @@ def fabric_roll_weight(values: Values) -> CalcResult:
         "kg_per_metre": v.quantize(kg_per_metre, "0.0001"),
         "metres_per_kg": v.quantize(Decimal(1) / kg_per_metre),
         "area_m2": v.quantize(length * width_cm / 100),
-    }
-
-
-@C("net_width_cm allowance_cm pieces:i length_m")
-def seam_allowance_consumption(values: Values) -> dict[str, object]:
-    """Extra fabric bought for seam allowances across a piece count.
-
-    ``allowance_cm`` is the allowance on one side; the cut width
-    carries it twice. The extra area over the run is what pattern
-    engineering can win back by narrowing allowances where the seam
-    construction allows it, stated in square metres and percent.
-    """
-    net_width = values.positive("net_width_cm")
-    allowance = values.decimal("allowance_cm")
-    pieces = values.positive_int("pieces")
-    length = values.positive("length_m")
-    gross_width = net_width + 2 * allowance
-    net_area = net_width / 100 * length * pieces
-    gross_area = gross_width / 100 * length * pieces
-    return {
-        "gross_width_cm": v.quantize(gross_width),
-        "net_area_m2": v.quantize(net_area),
-        "gross_area_m2": v.quantize(gross_area),
-        "extra_area_m2": v.quantize(gross_area - net_area),
-        "extra_pct": pct(gross_area - net_area, net_area),
     }
 
 
@@ -256,5 +208,28 @@ def knitting_production(values: Values) -> dict[str, object]:
         "kg_per_shift": v.quantize(metres_per_hour * hours * width_m * gsm / 1000, "0.1"),
     }
 
+
+C.models(
+    "warp-length-required|fabric_length_m crimp_bp:bp waste_bp:bp=200|"
+    "length:positive:fabric_length_m,crimp:bp_frac:crimp_bp,waste:bp_frac:waste_bp|"
+    "crimped=length * (1 + crimp);beam=crimped * (1 + waste)|-|"
+    "fabric_length_m=v.quantize(length);crimped_length_m=v.quantize(crimped);"
+    "beam_length_m=v.quantize(beam);extra_m=v.quantize(beam - length);extra_pct=pct(beam - "
+    "length, length)|Warp beam length for a fabric length, with crimp and waste.~Warp yarn "
+    "travels the crimped path, so beam length is fabric length scaled by crimp, then by "
+    "weaving waste (beam ends, knots and loom stops). The extra metres are stated because they "
+    "are bought and sized but never leave in the cloth.",
+    "seam-allowance-consumption|net_width_cm allowance_cm pieces:i length_m|"
+    "net_width:positive:net_width_cm,allowance:decimal:allowance_cm,pieces:positive_int:pieces,"
+    "length:positive:length_m|gross_width=net_width + 2 * allowance;net_area=net_width / 100 * "
+    "length * pieces;gross_area=gross_width / 100 * length * pieces|-|"
+    "gross_width_cm=v.quantize(gross_width);net_area_m2=v.quantize(net_area);"
+    "gross_area_m2=v.quantize(gross_area);extra_area_m2=v.quantize(gross_area - net_area);"
+    "extra_pct=pct(gross_area - net_area, net_area)|Extra fabric bought for seam allowances "
+    "across a piece count.~``allowance_cm`` is the allowance on one side, the cut width "
+    "carries it twice. The extra area over the run is what pattern engineering can win back by "
+    "narrowing allowances where the seam construction allows it, stated in square metres and "
+    "percent.",
+)
 
 FABRIC_CONSTRUCTION_CALCS: tuple[Calc, ...] = C.calcs

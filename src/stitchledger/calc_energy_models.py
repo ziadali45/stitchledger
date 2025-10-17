@@ -161,29 +161,6 @@ def lighting_lux_adequacy(values: Values) -> CalcResult:
     }
 
 
-@C("room_volume_m3 fan_airflow_m3_per_hour fans:i target_ach=6")
-def ventilation_air_changes(values: Values) -> CalcResult:
-    """Air changes per hour against target, fans needed to reach it.
-
-    ACH is total fan airflow over room volume. The fan count that
-    reaches target at the same unit airflow states whether the gap
-    is one fan or a redesign.
-    """
-    volume = values.positive("room_volume_m3")
-    airflow = values.positive("fan_airflow_m3_per_hour")
-    fans = values.positive_int("fans")
-    target = values.positive("target_ach")
-    ach = Decimal(fans) * airflow / volume
-    needed = ceil(target * volume / airflow)
-    return "ventilation_adequate" if ach >= target else "ventilation_shortfall", {
-        "air_changes_per_hour": v.quantize(ach),
-        "target_ach": v.quantize(target),
-        "total_airflow_m3_per_hour": v.quantize(Decimal(fans) * airflow, "0.1"),
-        "fans_needed": needed,
-        "extra_fans": max(needed - fans, 0),
-    }
-
-
 @C("hoods:i face_velocity_m_s hood_area_m2 duct_velocity_m_s=18")
 def dust_extraction_airflow(values: Values) -> CalcResult:
     """Extraction airflow from hood face velocity, and duct diameter.
@@ -266,5 +243,17 @@ def diesel_storage_autonomy(values: Values) -> CalcResult:
         "tank_litres_needed": v.quantize((required * consumption) / usable_share, "0.1"),
     }
 
+
+C.models(
+    "ventilation-air-changes|room_volume_m3 fan_airflow_m3_per_hour fans:i target_ach=6|"
+    "volume:positive:room_volume_m3,airflow:positive:fan_airflow_m3_per_hour,"
+    "fans:positive_int:fans,target:positive:target_ach|ach=Decimal(fans) * airflow / volume;"
+    "needed=ceil(target * volume / airflow)|ventilation_adequate ventilation_shortfall ach >= "
+    "target|air_changes_per_hour=v.quantize(ach);target_ach=v.quantize(target);"
+    "total_airflow_m3_per_hour=v.quantize(Decimal(fans) * airflow, '0.1');fans_needed=needed;"
+    "extra_fans=max(needed - fans, 0)|Air changes per hour against target, fans needed to "
+    "reach it.~ACH is total fan airflow over room volume. The fan count that reaches target at "
+    "the same unit airflow states whether the gap is one fan or a redesign."
+)
 
 ENERGY_MODEL_CALCS: tuple[Calc, ...] = C.calcs

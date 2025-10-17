@@ -13,51 +13,6 @@ from stitchledger.errors import out_of_range
 C = grouped("finance")
 
 
-@C("samples:i sample_cost_cents:i order_quantity:i max_uplift_cents:i=50")
-def sample_cost_recovery(values: Values) -> CalcResult:
-    """Sample cost spread over the order it was made to win.
-
-    Samples are development the buyer rarely pays for directly. The
-    per-garment uplift needed to recover them is small on a bulk
-    order and punitive on a trial quantity; the stated ceiling
-    names which.
-    """
-    samples = values.positive_int("samples")
-    sample_cost = values.positive_int("sample_cost_cents")
-    quantity = values.positive_int("order_quantity")
-    ceiling = values.positive_int("max_uplift_cents")
-    total = samples * sample_cost
-    uplift = Decimal(total) / quantity
-    return "recoverable" if uplift <= ceiling else "sample_heavy", {
-        "total_sample_cents": total,
-        "uplift_per_garment_cents": v.quantize(uplift),
-        "uplift_ceiled_cents": ceil(uplift),
-        "samples_per_thousand_units": v.quantize(Decimal(samples * 1000) / quantity),
-    }
-
-
-@C("development_cents:i expected_units:i styles:i contribution_cents:i")
-def development_amortisation(values: Values) -> CalcResult:
-    """Development cost per unit and the volume that earns it back.
-
-    Pattern, grading, fit rounds and tech packs are spent before the
-    first bulk unit. Break-even units at the stated contribution
-    say whether expected volume carries the spend or subsidises it.
-    """
-    development = values.positive_int("development_cents")
-    expected = values.positive_int("expected_units")
-    styles = values.positive_int("styles")
-    contribution = values.positive_int("contribution_cents")
-    break_even = ceil(Decimal(development) / contribution)
-    return "covered" if expected >= break_even else "shortfall", {
-        "development_per_unit_cents": v.quantize(Decimal(development) / expected),
-        "development_per_style_cents": v.quantize(Decimal(development) / styles),
-        "break_even_units": break_even,
-        "shortfall_units": max(break_even - expected, 0),
-        "coverage_pct": pct(Decimal(expected), Decimal(break_even)),
-    }
-
-
 @C(
     "changes:i hours_per_change rate_cents_per_hour:i delay_days:i "
     "daily_overhead_cents:i order_value_cents:i"
@@ -260,5 +215,30 @@ def licence_royalty_cost(values: Values) -> CalcResult:
         "royalty_per_unit_cents": v.quantize(payable / units),
     }
 
+
+C.models(
+    "sample-cost-recovery|samples:i sample_cost_cents:i order_quantity:i max_uplift_cents:i=50|"
+    "samples:positive_int:samples,sample_cost:positive_int:sample_cost_cents,"
+    "quantity:positive_int:order_quantity,ceiling:positive_int:max_uplift_cents|total=samples "
+    "* sample_cost;uplift=Decimal(total) / quantity|recoverable sample_heavy uplift <= ceiling|"
+    "total_sample_cents=total;uplift_per_garment_cents=v.quantize(uplift);"
+    "uplift_ceiled_cents=ceil(uplift);samples_per_thousand_units=v.quantize(Decimal(samples * "
+    "1000) / quantity)|Sample cost spread over the order it was made to win.~Samples are "
+    "development the buyer rarely pays for directly. The per-garment uplift needed to recover "
+    "them is small on a bulk order and punitive on a trial quantity, the stated ceiling names "
+    "which.",
+    "development-amortisation|development_cents:i expected_units:i styles:i "
+    "contribution_cents:i|development:positive_int:development_cents,"
+    "expected:positive_int:expected_units,styles:positive_int:styles,"
+    "contribution:positive_int:contribution_cents|break_even=ceil(Decimal(development) / "
+    "contribution)|covered shortfall expected >= break_even|"
+    "development_per_unit_cents=v.quantize(Decimal(development) / expected);"
+    "development_per_style_cents=v.quantize(Decimal(development) / styles);"
+    "break_even_units=break_even;shortfall_units=max(break_even - expected, 0);"
+    "coverage_pct=pct(Decimal(expected), Decimal(break_even))|Development cost per unit and "
+    "the volume that earns it back.~Pattern, grading, fit rounds and tech packs are spent "
+    "before the first bulk unit. Break-even units at the stated contribution say whether "
+    "expected volume carries the spend or subsidises it.",
+)
 
 CHANNEL_MODEL_CALCS: tuple[Calc, ...] = C.calcs

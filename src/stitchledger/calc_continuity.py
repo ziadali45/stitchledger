@@ -37,30 +37,6 @@ def roll_end_loss(values: Values) -> CalcResult:
     }
 
 
-@C("lay_length_m plies:i splice_overlap_m=0.3 rolls_per_lay:i=2")
-def splice_allowance(values: Values) -> CalcResult:
-    """Extra fabric splices consume when a lay spans several rolls.
-
-    Each roll change inside a lay overlaps the marker by the splice
-    allowance on every ply it touches; the allowance is stated per
-    lay and as a share of lay fabric so cutting can price short rolls.
-    """
-    lay_length = values.positive("lay_length_m")
-    plies = values.positive_int("plies")
-    overlap = values.decimal("splice_overlap_m")
-    rolls = values.positive_int("rolls_per_lay")
-    splices = rolls - 1
-    allowance = overlap * splices * plies
-    lay_fabric = lay_length * plies
-    return "splice_heavy" if allowance / lay_fabric > Decimal("0.02") else "normal", {
-        "splices_per_lay": splices,
-        "allowance_m": v.quantize(allowance, "0.001"),
-        "lay_fabric_m": v.quantize(lay_fabric, "0.001"),
-        "total_with_splices_m": v.quantize(lay_fabric + allowance, "0.001"),
-        "allowance_share_pct": pct(allowance, lay_fabric) if allowance else "0.00",
-    }
-
-
 @C("lot_a_m lot_b_m target_m")
 def shade_blend_ratio(values: Values) -> CalcResult:
     """Blend two shade lots pro-rata when neither covers the lay alone.
@@ -162,5 +138,19 @@ def roll_width_utilisation(values: Values) -> CalcResult:
         "utilisation_pct": pct(marker, usable),
     }
 
+
+C.models(
+    "splice-allowance|lay_length_m plies:i splice_overlap_m=0.3 rolls_per_lay:i=2|"
+    "lay_length:positive:lay_length_m,plies:positive_int:plies,"
+    "overlap:decimal:splice_overlap_m,rolls:positive_int:rolls_per_lay|splices=rolls - 1;"
+    "allowance=overlap * splices * plies;lay_fabric=lay_length * plies|splice_heavy normal "
+    "allowance / lay_fabric > Decimal('0.02')|splices_per_lay=splices;"
+    "allowance_m=v.quantize(allowance, '0.001');lay_fabric_m=v.quantize(lay_fabric, '0.001');"
+    "total_with_splices_m=v.quantize(lay_fabric + allowance, '0.001');"
+    "allowance_share_pct=pct(allowance, lay_fabric) if allowance else '0.00'|Extra fabric "
+    "splices consume when a lay spans several rolls.~Each roll change inside a lay overlaps "
+    "the marker by the splice allowance on every ply it touches, the allowance is stated per "
+    "lay and as a share of lay fabric so cutting can price short rolls."
+)
 
 CONTINUITY_CALCS: tuple[Calc, ...] = C.calcs

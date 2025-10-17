@@ -45,28 +45,6 @@ def mm1_queue(values: Values) -> CalcResult:
     }
 
 
-@C("wip_pieces throughput_per_day stated_lead_days")
-def littles_law_check(values: Values) -> CalcResult:
-    """Little's-law audit of a stated lead time against WIP and output.
-
-    Work in progress divided by daily throughput is the lead time the
-    floor is actually delivering; a stated lead time far below it
-    means the plan promises flow the current WIP cannot support.
-    """
-    wip = values.positive("wip_pieces")
-    throughput = values.positive("throughput_per_day")
-    stated = values.positive("stated_lead_days")
-    implied = wip / throughput
-    littles_law_gap = implied - stated
-    return "lead_time_understated" if littles_law_gap > stated / 10 else "lead_time_honest", {
-        "implied_lead_days": v.quantize(implied),
-        "stated_lead_days": v.quantize(stated),
-        "gap_days": v.quantize(littles_law_gap),
-        "wip_for_stated_lead": v.quantize(throughput * stated),
-        "wip_excess_pieces": v.quantize(wip - throughput * stated),
-    }
-
-
 @C("operators:i shift_minutes:i shifts:i days_per_week:i efficiency_bp:bp smv_minutes")
 def shift_pattern_capacity(values: Values) -> CalcResult:
     """Weekly pieces from a shift pattern at stated efficiency and SMV.
@@ -275,5 +253,18 @@ def replication_payback(values: Values) -> CalcResult:
         "ramp_cost_days": v.quantize(payback - naive),
     }
 
+
+C.models(
+    "littles-law-check|wip_pieces throughput_per_day stated_lead_days|wip:positive:wip_pieces,"
+    "throughput:positive:throughput_per_day,stated:positive:stated_lead_days|implied=wip / "
+    "throughput;littles_law_gap=implied - stated|lead_time_understated lead_time_honest "
+    "littles_law_gap > stated / 10|implied_lead_days=v.quantize(implied);"
+    "stated_lead_days=v.quantize(stated);gap_days=v.quantize(littles_law_gap);"
+    "wip_for_stated_lead=v.quantize(throughput * stated);wip_excess_pieces=v.quantize(wip - "
+    "throughput * stated)|Little's-law audit of a stated lead time against WIP and "
+    "output.~Work in progress divided by daily throughput is the lead time the floor is "
+    "actually delivering, a stated lead time far below it means the plan promises flow the "
+    "current WIP cannot support."
+)
 
 CAPACITY_MODEL_CALCS: tuple[Calc, ...] = C.calcs
