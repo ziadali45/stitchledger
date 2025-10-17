@@ -17,24 +17,6 @@ from stitchledger.errors import out_of_range
 C = grouped("planning")
 
 
-@C("styles:i drops:i season_weeks:i")
-def drop_cadence_plan(values: Values) -> CalcResult:
-    """Styles per drop and weeks between drops for a season.
-
-    Styles over drops and weeks over drops state launch
-    cadence; against factory capacity it separates a range
-    plan from a wish list with dates.
-    """
-    style_count = values.positive_int("styles")
-    drop_count = values.positive_int("drops")
-    season_weeks = values.positive_int("season_weeks")
-    return "drops_crowded" if Decimal(season_weeks) / drop_count < 2 else "drops_spaced", {
-        "styles_per_drop": v.quantize(Decimal(style_count) / drop_count),
-        "weeks_between_drops": v.quantize(Decimal(season_weeks) / drop_count),
-        "styles": style_count,
-    }
-
-
 @C("full_price_weeks:i season_weeks:i")
 def markdown_timing_share(values: Values) -> CalcResult:
     """Full-price share of season before markdown begins.
@@ -80,25 +62,6 @@ def carryover_range_share(values: Values) -> CalcResult:
     }
 
 
-@C("units:i sizes:i stores:i")
-def size_curve_depth(values: Values) -> CalcResult:
-    """Units per size per store for a stated buy quantity.
-
-    Units over sizes and stores states depth where customers
-    meet it; below a handful, size availability is luck, not
-    planning, whatever the total buy looks like.
-    """
-    unit_count = values.positive_int("units")
-    size_count = values.positive_int("sizes")
-    store_count = values.positive_int("stores")
-    depth = Decimal(unit_count) / (size_count * store_count)
-    return "depth_thin" if depth < 3 else "depth_held", {
-        "units_per_size_store": v.quantize(depth),
-        "units_per_store": v.quantize(Decimal(unit_count) / store_count),
-        "units": unit_count,
-    }
-
-
 @C("budget:m styles:i average_cost:m")
 def range_budget_fit(values: Values) -> CalcResult:
     """Range cost against season budget at average style cost.
@@ -141,25 +104,6 @@ def sell_through_pace(values: Values) -> CalcResult:
     }
 
 
-@C("options:i colours:i sizes:i")
-def sku_count_estimate(values: Values) -> CalcResult:
-    """SKU count from options, colours and sizes in a range.
-
-    Options times colours times sizes is the SKU explosion
-    behind every range; stated plainly it prices complexity
-    before sampling and stock commitments follow it.
-    """
-    option_count = values.positive_int("options")
-    colour_count = values.positive_int("colours")
-    size_count = values.positive_int("sizes")
-    sku_total = option_count * colour_count * size_count
-    return "skus_many" if sku_total > 5000 else "skus_held", {
-        "skus": sku_total,
-        "skus_per_option": colour_count * size_count,
-        "options": option_count,
-    }
-
-
 @C("units_bought:i units_sold:i")
 def terminal_stock_share(values: Values) -> CalcResult:
     """Terminal stock share left unsold at season end.
@@ -178,25 +122,6 @@ def terminal_stock_share(values: Values) -> CalcResult:
         "terminal_share_pct": v.quantize(share * 100),
         "leftover_units": leftover,
         "units_bought": bought_count,
-    }
-
-
-@C("price:m markdown_bp:bp units:i")
-def markdown_value_loss(values: Values) -> CalcResult:
-    """Markdown value loss on units at a stated markdown share.
-
-    Price times markdown share times units is margin given
-    back; per-unit loss beside total separates pricing
-    mistakes from volume mistakes.
-    """
-    price_cents = values.positive_int("price")
-    markdown_share = values.bp_frac("markdown_bp")
-    unit_count = values.positive_int("units")
-    per_unit = ceil(Decimal(price_cents) * markdown_share)
-    return "markdown_deep" if markdown_share > Decimal("0.4") else "markdown_standard", {
-        "loss_per_unit_cents": per_unit,
-        "total_loss_cents": per_unit * unit_count,
-        "markdown_pct": v.quantize(markdown_share * 100),
     }
 
 
@@ -241,23 +166,44 @@ def sampling_cost_per_style(values: Values) -> CalcResult:
     }
 
 
-@C("forecast_units:i actual_units:i")
-def forecast_accuracy_share(values: Values) -> CalcResult:
-    """Forecast accuracy from forecast against actual units.
-
-    Error over actual states forecast quality symmetrically;
-    signed error beside it shows bias direction, which is
-    what planning can actually correct next season.
-    """
-    forecast_count = values.positive_int("forecast_units")
-    actual_count = values.positive_int("actual_units")
-    error = forecast_count - actual_count
-    error_share = Decimal(abs(error)) / actual_count
-    return "forecast_off" if error_share > Decimal("0.2") else "forecast_held", {
-        "error_pct": v.quantize(error_share * 100),
-        "signed_error_units": error,
-        "accuracy_pct": v.quantize(max(Decimal(1) - error_share, Decimal(0)) * 100),
-    }
-
+C.models(
+    "drop-cadence-plan|styles:i drops:i season_weeks:i|style_count:positive_int:styles,"
+    "drop_count:positive_int:drops,season_weeks:positive_int:season_weeks|-|drops_crowded "
+    "drops_spaced Decimal(season_weeks) / drop_count < 2|"
+    "styles_per_drop=v.quantize(Decimal(style_count) / drop_count);"
+    "weeks_between_drops=v.quantize(Decimal(season_weeks) / drop_count);styles=style_count|"
+    "Styles per drop and weeks between drops for a season.~Styles over drops and weeks over "
+    "drops state launch cadence, against factory capacity it separates a range plan from a "
+    "wish list with dates.",
+    "size-curve-depth|units:i sizes:i stores:i|unit_count:positive_int:units,"
+    "size_count:positive_int:sizes,store_count:positive_int:stores|depth=Decimal(unit_count) / "
+    "(size_count * store_count)|depth_thin depth_held depth < 3|"
+    "units_per_size_store=v.quantize(depth);units_per_store=v.quantize(Decimal(unit_count) / "
+    "store_count);units=unit_count|Units per size per store for a stated buy quantity.~Units "
+    "over sizes and stores states depth where customers meet it, below a handful, size "
+    "availability is luck, not planning, whatever the total buy looks like.",
+    "sku-count-estimate|options:i colours:i sizes:i|option_count:positive_int:options,"
+    "colour_count:positive_int:colours,size_count:positive_int:sizes|sku_total=option_count * "
+    "colour_count * size_count|skus_many skus_held sku_total > 5000|skus=sku_total;"
+    "skus_per_option=colour_count * size_count;options=option_count|SKU count from options, "
+    "colours and sizes in a range.~Options times colours times sizes is the SKU explosion "
+    "behind every range, stated plainly it prices complexity before sampling and stock "
+    "commitments follow it.",
+    "markdown-value-loss|price:m markdown_bp:bp units:i|price_cents:positive_int:price,"
+    "markdown_share:bp_frac:markdown_bp,unit_count:positive_int:units|"
+    "per_unit=ceil(Decimal(price_cents) * markdown_share)|markdown_deep markdown_standard "
+    "markdown_share > Decimal('0.4')|loss_per_unit_cents=per_unit;total_loss_cents=per_unit * "
+    "unit_count;markdown_pct=v.quantize(markdown_share * 100)|Markdown value loss on units at "
+    "a stated markdown share.~Price times markdown share times units is margin given back, "
+    "per-unit loss beside total separates pricing mistakes from volume mistakes.",
+    "forecast-accuracy-share|forecast_units:i actual_units:i|"
+    "forecast_count:positive_int:forecast_units,actual_count:positive_int:actual_units|"
+    "error=forecast_count - actual_count;error_share=Decimal(abs(error)) / actual_count|"
+    "forecast_off forecast_held error_share > Decimal('0.2')|error_pct=v.quantize(error_share "
+    "* 100);signed_error_units=error;accuracy_pct=v.quantize(max(Decimal(1) - error_share, "
+    "Decimal(0)) * 100)|Forecast accuracy from forecast against actual units.~Error over "
+    "actual states forecast quality symmetrically, signed error beside it shows bias direction,"
+    " which is what planning can actually correct next season.",
+)
 
 SEASON_MODEL_CALCS: tuple[Calc, ...] = C.calcs

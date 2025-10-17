@@ -11,7 +11,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped, pct
+from stitchledger.engine import Calc, CalcResult, Values, grouped
 from stitchledger.errors import unusable
 
 C = grouped("finance")
@@ -41,79 +41,6 @@ def forfaiting_cost(values: Values) -> CalcResult:
         "total_cost_cents": v.quantize(total_cost, "1"),
         "proceeds_cents": v.quantize(proceeds, "1"),
         "effective_annual_pct": v.quantize(effective),
-    }
-
-
-@C("loan_cents:i annual_bp:bp days:i order_value_cents:i")
-def packing_credit_interest(values: Values) -> CalcResult:
-    """Packing-credit interest and advance cover against order value."""
-    loan = values.positive_int("loan_cents")
-    packing_credit_rate = values.bp_frac("annual_bp")
-    packing_credit_days = values.positive_int("days")
-    order_value = values.positive_int("order_value_cents")
-    interest = Decimal(loan) * packing_credit_rate * packing_credit_days / 365
-    return "over_advanced" if loan > order_value else "packing_credit_priced", {
-        "interest_cents": v.quantize(interest, "1"),
-        "advance_cover_pct": pct(Decimal(loan), Decimal(order_value)),
-        "interest_pct_of_order": pct(interest, Decimal(order_value)),
-        "repayment_cents": v.quantize(Decimal(loan) + interest, "1"),
-    }
-
-
-@C(
-    "shipment_value_cents:i discrepancy_fee_cents:i delay_days:i"
-    " annual_bp:bp storage_cents_per_day:i=0"
-)
-def document_discrepancy_cost(values: Values) -> CalcResult:
-    """Full cost of an LC document discrepancy: fee, delay, storage.
-
-    The bank fee is the smallest part; financing the shipment value
-    through the delay and storing the goods while paper is corrected
-    is where a discrepancy actually bites.
-    """
-    document_discrepancy_value = values.positive_int("shipment_value_cents")
-    fee = values.integer("discrepancy_fee_cents")
-    delay = values.integer("delay_days")
-    document_discrepancy_rate = values.bp_frac("annual_bp")
-    storage_per_day = values.integer("storage_cents_per_day")
-    financing = Decimal(document_discrepancy_value) * document_discrepancy_rate * delay / 365
-    storage = delay * storage_per_day
-    document_discrepancy_total = Decimal(fee) + financing + storage
-    total_pct = pct(document_discrepancy_total, Decimal(document_discrepancy_value))
-    return "discrepancy_costly" if total_pct > 1 else "discrepancy_absorbed", {
-        "discrepancy_fee_cents": fee,
-        "financing_cost_cents": v.quantize(financing, "1"),
-        "storage_cost_cents": storage,
-        "total_cost_cents": v.quantize(document_discrepancy_total, "1"),
-        "total_pct_of_shipment": total_pct,
-    }
-
-
-@C("receivable_cents:i premium_bp:bp cover_bp:bp default_bp:bp recovery_bp:bp=0")
-def export_credit_cover(values: Values) -> CalcResult:
-    """Export credit premium against expected covered loss.
-
-    Expected loss is the receivable times default probability times
-    the unrecovered share; cover pays its stated share of that loss.
-    When the premium exceeds the expected covered loss the cover is
-    bought for variance reduction, and the verdict says so.
-    """
-    receivable = values.positive_int("receivable_cents")
-    premium_rate = values.bp_frac("premium_bp")
-    cover_rate = values.bp_frac("cover_bp")
-    default_rate = values.bp_frac("default_bp")
-    recovery_rate = values.bp_frac("recovery_bp")
-    premium = Decimal(receivable) * premium_rate
-    expected_loss = Decimal(receivable) * default_rate * (1 - recovery_rate)
-    expected_covered = expected_loss * cover_rate
-    net = expected_covered - premium
-    return "cover_pays_expected" if net > 0 else "premium_exceeds_expected", {
-        "premium_cents": v.quantize(premium, "1"),
-        "insured_cents": v.quantize(Decimal(receivable) * cover_rate, "1"),
-        "expected_loss_cents": v.quantize(expected_loss, "1"),
-        "expected_covered_cents": v.quantize(expected_covered, "1"),
-        "retained_expected_loss_cents": v.quantize(expected_loss - expected_covered, "1"),
-        "net_expected_benefit_cents": v.quantize(net, "1"),
     }
 
 
@@ -188,5 +115,47 @@ def freight_rate_lock(values: Values) -> CalcResult:
         "breakeven_cbm": v.quantize(breakeven) if breakeven is not None else None,
     }
 
+
+C.models(
+    "packing-credit-interest|loan_cents:i annual_bp:bp days:i order_value_cents:i|"
+    "loan:positive_int:loan_cents,packing_credit_rate:bp_frac:annual_bp,"
+    "packing_credit_days:positive_int:days,order_value:positive_int:order_value_cents|"
+    "interest=Decimal(loan) * packing_credit_rate * packing_credit_days / 365|over_advanced "
+    "packing_credit_priced loan > order_value|interest_cents=v.quantize(interest, '1');"
+    "advance_cover_pct=pct(Decimal(loan), Decimal(order_value));"
+    "interest_pct_of_order=pct(interest, Decimal(order_value));"
+    "repayment_cents=v.quantize(Decimal(loan) + interest, '1')|Packing-credit interest and "
+    "advance cover against order value..",
+    "document-discrepancy-cost|shipment_value_cents:i discrepancy_fee_cents:i delay_days:i "
+    "annual_bp:bp storage_cents_per_day:i=0|"
+    "document_discrepancy_value:positive_int:shipment_value_cents,"
+    "fee:integer:discrepancy_fee_cents,delay:integer:delay_days,"
+    "document_discrepancy_rate:bp_frac:annual_bp,storage_per_day:integer:storage_cents_per_day|"
+    "financing=Decimal(document_discrepancy_value) * document_discrepancy_rate * delay / 365;"
+    "storage=delay * storage_per_day;document_discrepancy_total=Decimal(fee) + financing + "
+    "storage;total_pct=pct(document_discrepancy_total, Decimal(document_discrepancy_value))|"
+    "discrepancy_costly discrepancy_absorbed total_pct > 1|discrepancy_fee_cents=fee;"
+    "financing_cost_cents=v.quantize(financing, '1');storage_cost_cents=storage;"
+    "total_cost_cents=v.quantize(document_discrepancy_total, '1');"
+    "total_pct_of_shipment=total_pct|Full cost of an LC document discrepancy: fee, delay, "
+    "storage.~The bank fee is the smallest part, financing the shipment value through the "
+    "delay and storing the goods while paper is corrected is where a discrepancy actually "
+    "bites.",
+    "export-credit-cover|receivable_cents:i premium_bp:bp cover_bp:bp default_bp:bp "
+    "recovery_bp:bp=0|receivable:positive_int:receivable_cents,premium_rate:bp_frac:premium_bp,"
+    "cover_rate:bp_frac:cover_bp,default_rate:bp_frac:default_bp,"
+    "recovery_rate:bp_frac:recovery_bp|premium=Decimal(receivable) * premium_rate;"
+    "expected_loss=Decimal(receivable) * default_rate * (1 - recovery_rate);"
+    "expected_covered=expected_loss * cover_rate;net=expected_covered - premium|"
+    "cover_pays_expected premium_exceeds_expected net > 0|premium_cents=v.quantize(premium, "
+    "'1');insured_cents=v.quantize(Decimal(receivable) * cover_rate, '1');"
+    "expected_loss_cents=v.quantize(expected_loss, '1');"
+    "expected_covered_cents=v.quantize(expected_covered, '1');"
+    "retained_expected_loss_cents=v.quantize(expected_loss - expected_covered, '1');"
+    "net_expected_benefit_cents=v.quantize(net, '1')|Export credit premium against expected "
+    "covered loss.~Expected loss is the receivable times default probability times the "
+    "unrecovered share, cover pays its stated share of that loss. When the premium exceeds the "
+    "expected covered loss the cover is bought for variance reduction, and the verdict says so.",
+)
 
 TRADE_RISK_CALCS: tuple[Calc, ...] = C.calcs
