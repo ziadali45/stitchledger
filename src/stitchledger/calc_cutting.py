@@ -7,7 +7,7 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.calc_operations import OPERATIONS_CALCS
 from stitchledger.calc_sewing import SEWING_CALCS
-from stitchledger.engine import Calc, CalcResult, Values, ceil, floor, grouped, pct
+from stitchledger.engine import Calc, Values, ceil, grouped, pct
 from stitchledger.errors import out_of_range
 
 C = grouped("production")
@@ -39,34 +39,6 @@ def overtime_cost(values: Values) -> dict[str, object]:
     }
 
 
-@C("cut_pieces:i shipped_pieces:i allowed_short_bp:bp=100")
-def cut_to_ship(values: Values) -> CalcResult:
-    """Shortage between pieces cut and pieces shipped, with verdict."""
-    cut = values.integer("cut_pieces")
-    shipped = values.integer("shipped_pieces")
-    allowed_bp = values.bp_frac("allowed_short_bp")
-    short = cut - shipped
-    short_pct = pct(Decimal(short), Decimal(cut)) if cut else Decimal(0)
-    return "within_allowance" if Decimal(short) <= Decimal(
-        cut
-    ) * allowed_bp else "excess_shortage", {"short_pieces": short, "short_pct": short_pct}
-
-
-@C("remnant_m consumption_m min_piece_m=0.5")
-def remnant_usable(values: Values) -> dict[str, object]:
-    """Whether a fabric remnant can still cut whole garments."""
-    remnant = values.decimal("remnant_m")
-    consumption = values.positive("consumption_m")
-    min_piece = values.decimal("min_piece_m")
-    remnant_usable_garments = floor(remnant / consumption)
-    leftover = remnant - remnant_usable_garments * consumption
-    return {
-        "garments": remnant_usable_garments,
-        "leftover_m": v.quantize(leftover),
-        "leftover_usable": leftover >= min_piece,
-    }
-
-
 @C("seam_length_m thread_ratio quantity:i cone_metres")
 def thread_consumption(values: Values) -> dict[str, object]:
     """Thread metres per garment from seam length and stitch density."""
@@ -79,21 +51,6 @@ def thread_consumption(values: Values) -> dict[str, object]:
         "thread_per_garment_m": v.quantize(per_garment),
         "total_thread_m": v.quantize(per_garment * qty),
         "cones_required": cones,
-    }
-
-
-@C("pitch_minutes bundle_size:i shift_minutes=480 efficiency_bp:bp=10000")
-def bundle_throughput(values: Values) -> dict[str, object]:
-    """Bundles and pieces a line clears per shift at a given pitch."""
-    pitch = values.positive("pitch_minutes")
-    bundle_size = values.positive_int("bundle_size")
-    minutes = values.positive("shift_minutes")
-    efficiency = values.bp_frac("efficiency_bp")
-    bundle_throughput_pieces = minutes / pitch * efficiency
-    return {
-        "pieces_per_shift": v.quantize(bundle_throughput_pieces, "0.01"),
-        "bundles_per_shift": v.quantize(bundle_throughput_pieces / bundle_size, "0.01"),
-        "minutes_per_bundle": v.quantize(pitch * bundle_size, "0.01"),
     }
 
 
@@ -134,23 +91,6 @@ def balance_loss(values: Values) -> dict[str, object]:
         "actual_pieces": v.quantize(actual, "0.01"),
         "lost_pieces": v.quantize(ideal - actual, "0.01"),
         "balance_efficiency_pct": pct(theoretical, pitch),
-    }
-
-
-@C("breaks:i pieces:i operator_hours")
-def needle_break_rate(values: Values) -> CalcResult:
-    """Needle breaks per thousand pieces and per operator hour."""
-    breaks = values.integer("breaks")
-    needle_break_pieces = values.positive_int("pieces")
-    needle_break_hours = values.positive("operator_hours")
-    return "investigate" if breaks * 1000 > needle_break_pieces else "normal", {
-        "breaks_per_thousand_pieces": v.quantize(
-            Decimal(breaks * 1000) / needle_break_pieces, "0.0001"
-        ),
-        "breaks_per_operator_hour": v.quantize(Decimal(breaks) / needle_break_hours, "0.0001"),
-        "pieces_between_breaks": v.quantize(Decimal(needle_break_pieces) / breaks, "0.01")
-        if breaks
-        else None,
     }
 
 
@@ -196,5 +136,34 @@ def changeover_loss(values: Values) -> dict[str, object]:
         "loss_pct": pct(lost, shift),
     }
 
+
+C.models(
+    "cut-to-ship|cut_pieces:i shipped_pieces:i allowed_short_bp:bp=100|cut:integer:cut_pieces,"
+    "shipped:integer:shipped_pieces,allowed_bp:bp_frac:allowed_short_bp|short=cut - shipped;"
+    "short_pct=pct(Decimal(short), Decimal(cut)) if cut else Decimal(0)|within_allowance "
+    "excess_shortage Decimal(short) <= Decimal(cut) * allowed_bp|short_pieces=short;"
+    "short_pct=short_pct|Shortage between pieces cut and pieces shipped, with verdict..",
+    "remnant-usable|remnant_m consumption_m min_piece_m=0.5|remnant:decimal:remnant_m,"
+    "consumption:positive:consumption_m,min_piece:decimal:min_piece_m|"
+    "remnant_usable_garments=floor(remnant / consumption);leftover=remnant - "
+    "remnant_usable_garments * consumption|-|garments=remnant_usable_garments;"
+    "leftover_m=v.quantize(leftover);leftover_usable=leftover >= min_piece|Whether a fabric "
+    "remnant can still cut whole garments..",
+    "bundle-throughput|pitch_minutes bundle_size:i shift_minutes=480 efficiency_bp:bp=10000|"
+    "pitch:positive:pitch_minutes,bundle_size:positive_int:bundle_size,"
+    "minutes:positive:shift_minutes,efficiency:bp_frac:efficiency_bp|"
+    "bundle_throughput_pieces=minutes / pitch * efficiency|-|"
+    "pieces_per_shift=v.quantize(bundle_throughput_pieces, '0.01');"
+    "bundles_per_shift=v.quantize(bundle_throughput_pieces / bundle_size, '0.01');"
+    "minutes_per_bundle=v.quantize(pitch * bundle_size, '0.01')|Bundles and pieces a line "
+    "clears per shift at a given pitch..",
+    "needle-break-rate|breaks:i pieces:i operator_hours|breaks:integer:breaks,"
+    "needle_break_pieces:positive_int:pieces,needle_break_hours:positive:operator_hours|-|"
+    "investigate normal breaks * 1000 > needle_break_pieces|"
+    "breaks_per_thousand_pieces=v.quantize(Decimal(breaks * 1000) / needle_break_pieces, "
+    "'0.0001');breaks_per_operator_hour=v.quantize(Decimal(breaks) / needle_break_hours, "
+    "'0.0001');pieces_between_breaks=v.quantize(Decimal(needle_break_pieces) / breaks, '0.01') "
+    "if breaks else None|Needle breaks per thousand pieces and per operator hour..",
+)
 
 CUTTING_CALCS: tuple[Calc, ...] = C.calcs + SEWING_CALCS + OPERATIONS_CALCS

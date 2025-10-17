@@ -11,7 +11,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped
+from stitchledger.engine import Calc, CalcResult, Values, grouped
 from stitchledger.errors import unusable
 
 C = grouped("production")
@@ -41,64 +41,6 @@ def oee_score(values: Values) -> CalcResult:
         "quality_pct": v.quantize(quality * 100),
         "oee_pct": v.quantize(oee * 100),
         "binding_loss": binding,
-    }
-
-
-@C(
-    "downtime_hours bottleneck_pieces_per_hour:i"
-    " contribution_cents_per_piece:i repair_cost_cents:i=0"
-)
-def downtime_cost(values: Values) -> CalcResult:
-    """Lost contribution from bottleneck downtime plus the repair bill."""
-    downtime_cost_hours = values.positive("downtime_hours")
-    downtime_cost_rate = values.positive_int("bottleneck_pieces_per_hour")
-    contribution = values.integer("contribution_cents_per_piece")
-    repair = values.integer("repair_cost_cents")
-    lost_pieces = downtime_cost_hours * downtime_cost_rate
-    lost_contribution = lost_pieces * contribution
-    return "contribution_dominates" if lost_contribution > repair else "repair_dominates", {
-        "lost_pieces": v.quantize(lost_pieces, "1"),
-        "lost_contribution_cents": v.quantize(lost_contribution, "1"),
-        "repair_cost_cents": repair,
-        "total_downtime_cost_cents": v.quantize(lost_contribution + repair, "1"),
-        "cost_per_hour_cents": v.quantize((lost_contribution + repair) / downtime_cost_hours, "1"),
-    }
-
-
-@C("usage_per_month lead_time_months safety_stock:i=0 unit_cost_cents:i=0")
-def spare_parts_stock(values: Values) -> CalcResult:
-    """Reorder point and stock value for a spare part.
-
-    Reorder when stock covers lead-time usage plus safety stock;
-    the capital tied in the bin is stated so slow spares are chosen
-    deliberately, not accumulated.
-    """
-    usage = values.positive("usage_per_month")
-    lead = values.positive("lead_time_months")
-    safety = values.integer("safety_stock")
-    unit_cost = values.integer("unit_cost_cents")
-    reorder = usage * lead + safety
-    max_stock = reorder + usage
-    return "lean_bin" if safety == 0 else "buffered_bin", {
-        "reorder_point_units": ceil(reorder),
-        "max_stock_units": ceil(max_stock),
-        "stock_value_cents": ceil(max_stock) * unit_cost,
-        "months_of_cover_at_max": v.quantize(max_stock / usage),
-    }
-
-
-@C("backlog_hours crew_hours_per_week:i=40 target_weeks:i=2")
-def maintenance_backlog_weeks(values: Values) -> CalcResult:
-    """Weeks of crew time the open backlog represents against target."""
-    backlog = values.decimal("backlog_hours")
-    crew = values.positive_int("crew_hours_per_week")
-    target = values.positive_int("target_weeks")
-    weeks = backlog / crew
-    required_crew = backlog / target
-    return "backlog_exceeds_target" if weeks > target else "backlog_controlled", {
-        "backlog_weeks": v.quantize(weeks),
-        "required_crew_hours_per_week": v.quantize(required_crew),
-        "extra_crew_hours_per_week": v.quantize(max(required_crew - crew, Decimal(0))),
     }
 
 
@@ -148,5 +90,34 @@ def criticality_score(values: Values) -> CalcResult:
         "band": band,
     }
 
+
+C.models(
+    "downtime-cost|downtime_hours bottleneck_pieces_per_hour:i contribution_cents_per_piece:i "
+    "repair_cost_cents:i=0|downtime_cost_hours:positive:downtime_hours,"
+    "downtime_cost_rate:positive_int:bottleneck_pieces_per_hour,"
+    "contribution:integer:contribution_cents_per_piece,repair:integer:repair_cost_cents|"
+    "lost_pieces=downtime_cost_hours * downtime_cost_rate;lost_contribution=lost_pieces * "
+    "contribution|contribution_dominates repair_dominates lost_contribution > repair|"
+    "lost_pieces=v.quantize(lost_pieces, '1');"
+    "lost_contribution_cents=v.quantize(lost_contribution, '1');repair_cost_cents=repair;"
+    "total_downtime_cost_cents=v.quantize(lost_contribution + repair, '1');"
+    "cost_per_hour_cents=v.quantize((lost_contribution + repair) / downtime_cost_hours, '1')|"
+    "Lost contribution from bottleneck downtime plus the repair bill..",
+    "spare-parts-stock|usage_per_month lead_time_months safety_stock:i=0 unit_cost_cents:i=0|"
+    "usage:positive:usage_per_month,lead:positive:lead_time_months,safety:integer:safety_stock,"
+    "unit_cost:integer:unit_cost_cents|reorder=usage * lead + safety;max_stock=reorder + usage|"
+    "lean_bin buffered_bin safety == 0|reorder_point_units=ceil(reorder);"
+    "max_stock_units=ceil(max_stock);stock_value_cents=ceil(max_stock) * unit_cost;"
+    "months_of_cover_at_max=v.quantize(max_stock / usage)|Reorder point and stock value for a "
+    "spare part.~Reorder when stock covers lead-time usage plus safety stock, the capital tied "
+    "in the bin is stated so slow spares are chosen deliberately, not accumulated.",
+    "maintenance-backlog-weeks|backlog_hours crew_hours_per_week:i=40 target_weeks:i=2|"
+    "backlog:decimal:backlog_hours,crew:positive_int:crew_hours_per_week,"
+    "target:positive_int:target_weeks|weeks=backlog / crew;required_crew=backlog / target|"
+    "backlog_exceeds_target backlog_controlled weeks > target|backlog_weeks=v.quantize(weeks);"
+    "required_crew_hours_per_week=v.quantize(required_crew);"
+    "extra_crew_hours_per_week=v.quantize(max(required_crew - crew, Decimal(0)))|Weeks of crew "
+    "time the open backlog represents against target..",
+)
 
 RELIABILITY_CALCS: tuple[Calc, ...] = C.calcs

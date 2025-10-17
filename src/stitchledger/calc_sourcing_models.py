@@ -11,34 +11,10 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped
+from stitchledger.engine import Calc, CalcResult, Values, grouped
 from stitchledger.errors import out_of_range
 
 C = grouped("planning")
-
-
-@C("quality_bp:bp delivery_bp:bp cost_bp:bp")
-def supplier_scorecard_weighted(values: Values) -> CalcResult:
-    """Weighted supplier score from quality, delivery and cost.
-
-    Quality and delivery weighted above cost states the buying
-    policy in one number; component shares beside it stop a
-    cheap late supplier hiding inside an average.
-    """
-    quality_share = values.bp_frac("quality_bp")
-    delivery_share = values.bp_frac("delivery_bp")
-    cost_share = values.bp_frac("cost_bp")
-    score = (
-        quality_share * Decimal("0.4")
-        + delivery_share * Decimal("0.4")
-        + cost_share * Decimal("0.2")
-    )
-    return "supplier_strong" if score >= Decimal("0.8") else "supplier_weak", {
-        "weighted_score_pct": v.quantize(score * 100),
-        "quality_pct": v.quantize(quality_share * 100),
-        "delivery_pct": v.quantize(delivery_share * 100),
-        "cost_pct": v.quantize(cost_share * 100),
-    }
 
 
 @C("supplier_units:i total_units:i")
@@ -61,62 +37,6 @@ def supplier_concentration_share(values: Values) -> CalcResult:
     }
 
 
-@C("switching_cost:m saving_per_unit:m units:i")
-def supplier_switching_payback(values: Values) -> CalcResult:
-    """Supplier switching payback units from cost and unit saving.
-
-    Switching cost over saving per unit states volume needed
-    to repay the move; against order size it separates
-    sourcing strategy from churn.
-    """
-    switching_cents = values.positive_int("switching_cost")
-    saving_cents = values.positive_int("saving_per_unit")
-    unit_count = values.positive_int("units")
-    payback_units = ceil(Decimal(switching_cents) / saving_cents)
-    return "switch_pays" if unit_count >= payback_units else "switch_thin", {
-        "payback_units": payback_units,
-        "net_saving_cents": unit_count * saving_cents - switching_cents,
-        "units": unit_count,
-    }
-
-
-@C("lead_days:i buffer_days:i")
-def sourcing_lead_time_cover(values: Values) -> CalcResult:
-    """Lead-time cover share from buffer against supplier lead time.
-
-    Buffer over lead days states schedule protection; thin
-    cover beside long lead names the expediting bill before
-    the season writes it.
-    """
-    lead_days = values.positive_int("lead_days")
-    buffer_days = values.nonnegative_int("buffer_days")
-    share = Decimal(buffer_days) / lead_days
-    return "cover_thin" if share < Decimal("0.1") else "cover_held", {
-        "cover_pct": v.quantize(share * 100),
-        "total_days": lead_days + buffer_days,
-        "lead_days": lead_days,
-    }
-
-
-@C("defect_rate_bp:bp units:i rework_cost:m")
-def supplier_quality_cost(values: Values) -> CalcResult:
-    """Supplier quality cost from defect rate and rework price.
-
-    Units times defect rate times rework cost states hidden
-    price of a cheap supplier; defects beside cost keep the
-    conversation on pieces, not percentages alone.
-    """
-    defect_share = values.bp_frac("defect_rate_bp")
-    unit_count = values.positive_int("units")
-    rework_cents = values.positive_int("rework_cost")
-    defects = ceil(Decimal(unit_count) * defect_share)
-    return "quality_dear" if defect_share > Decimal("0.03") else "quality_held", {
-        "expected_defects": defects,
-        "quality_cost_cents": defects * rework_cents,
-        "defect_rate_pct": v.quantize(defect_share * 100),
-    }
-
-
 @C("on_time:i deliveries:i")
 def supplier_delivery_reliability(values: Values) -> CalcResult:
     """Supplier on-time delivery share from delivery counts.
@@ -136,5 +56,39 @@ def supplier_delivery_reliability(values: Values) -> CalcResult:
         "deliveries": delivery_count,
     }
 
+
+C.models(
+    "supplier-scorecard-weighted|quality_bp:bp delivery_bp:bp cost_bp:bp|"
+    "quality_share:bp_frac:quality_bp,delivery_share:bp_frac:delivery_bp,"
+    "cost_share:bp_frac:cost_bp|score=quality_share * Decimal('0.4') + delivery_share * "
+    "Decimal('0.4') + cost_share * Decimal('0.2')|supplier_strong supplier_weak score >= "
+    "Decimal('0.8')|weighted_score_pct=v.quantize(score * 100);"
+    "quality_pct=v.quantize(quality_share * 100);delivery_pct=v.quantize(delivery_share * 100);"
+    "cost_pct=v.quantize(cost_share * 100)|Weighted supplier score from quality, delivery and "
+    "cost.~Quality and delivery weighted above cost states the buying policy in one number, "
+    "component shares beside it stop a cheap late supplier hiding inside an average.",
+    "supplier-switching-payback|switching_cost:m saving_per_unit:m units:i|"
+    "switching_cents:positive_int:switching_cost,saving_cents:positive_int:saving_per_unit,"
+    "unit_count:positive_int:units|payback_units=ceil(Decimal(switching_cents) / saving_cents)|"
+    "switch_pays switch_thin unit_count >= payback_units|payback_units=payback_units;"
+    "net_saving_cents=unit_count * saving_cents - switching_cents;units=unit_count|Supplier "
+    "switching payback units from cost and unit saving.~Switching cost over saving per unit "
+    "states volume needed to repay the move, against order size it separates sourcing strategy "
+    "from churn.",
+    "sourcing-lead-time-cover|lead_days:i buffer_days:i|lead_days:positive_int:lead_days,"
+    "buffer_days:nonnegative_int:buffer_days|share=Decimal(buffer_days) / lead_days|cover_thin "
+    "cover_held share < Decimal('0.1')|cover_pct=v.quantize(share * 100);total_days=lead_days "
+    "+ buffer_days;lead_days=lead_days|Lead-time cover share from buffer against supplier lead "
+    "time.~Buffer over lead days states schedule protection, thin cover beside long lead names "
+    "the expediting bill before the season writes it.",
+    "supplier-quality-cost|defect_rate_bp:bp units:i rework_cost:m|"
+    "defect_share:bp_frac:defect_rate_bp,unit_count:positive_int:units,"
+    "rework_cents:positive_int:rework_cost|defects=ceil(Decimal(unit_count) * defect_share)|"
+    "quality_dear quality_held defect_share > Decimal('0.03')|expected_defects=defects;"
+    "quality_cost_cents=defects * rework_cents;defect_rate_pct=v.quantize(defect_share * 100)|"
+    "Supplier quality cost from defect rate and rework price.~Units times defect rate times "
+    "rework cost states hidden price of a cheap supplier, defects beside cost keep the "
+    "conversation on pieces, not percentages alone.",
+)
 
 SOURCING_MODEL_CALCS: tuple[Calc, ...] = C.calcs

@@ -13,26 +13,6 @@ from stitchledger.errors import out_of_range
 C = grouped("quality")
 
 
-@C("breaking_force_n specimen_width_cm min_n_per_cm=15")
-def tensile_strength_strip(values: Values) -> CalcResult:
-    """Strip tensile strength per centimetre of specimen width.
-
-    Buyers specify N/cm (or lbf/inch) so results compare across
-    specimen widths; the margin against the stated minimum is the
-    pass/fail quantity, stated beside the converted units.
-    """
-    force = values.positive("breaking_force_n")
-    width = values.positive("specimen_width_cm")
-    minimum = values.positive("min_n_per_cm")
-    per_cm = force / width
-    return "pass" if per_cm >= minimum else "fail", {
-        "strength_n_per_cm": v.quantize(per_cm),
-        "strength_lbf_per_inch": v.quantize(per_cm * Decimal("2.54") / Decimal("4.448")),
-        "margin_pct": pct(per_cm - minimum, minimum),
-        "min_n_per_cm": v.quantize(minimum),
-    }
-
-
 @C("scale_reading pendulum_capacity_n plies:i=1")
 def tear_strength_elmendorf(values: Values) -> CalcResult:
     """Elmendorf tear force from scale reading and pendulum capacity.
@@ -52,26 +32,6 @@ def tear_strength_elmendorf(values: Values) -> CalcResult:
         "tear_force_n": v.quantize(force, "0.001"),
         "tear_force_gf": v.quantize(force * Decimal("101.97"), "0.1"),
         "reading_pct": v.quantize(reading, "0.1"),
-    }
-
-
-@C("load_at_opening_n min_load_n=60 opening_mm=6")
-def seam_slippage_load(values: Values) -> CalcResult:
-    """Seam slippage load at a stated seam opening against its minimum.
-
-    The test pulls a seam until it opens the stated millimetres;
-    the load at that opening, not the breaking load, is what a
-    wearer feels as a grin-through seam. Margin is stated so a
-    borderline pass is visible before bulk fabric is cut.
-    """
-    load = values.positive("load_at_opening_n")
-    minimum = values.positive("min_load_n")
-    opening = values.positive("opening_mm")
-    return "pass" if load >= minimum else "fail", {
-        "load_n": v.quantize(load, "0.1"),
-        "opening_mm": v.quantize(opening, "0.1"),
-        "margin_n": v.quantize(load - minimum, "0.1"),
-        "margin_pct": pct(load - minimum, minimum),
     }
 
 
@@ -115,34 +75,6 @@ def abrasion_mass_loss(values: Values) -> CalcResult:
         "mass_loss_pct": loss_pct,
         "mg_per_1000_cycles": v.quantize(loss_g * 1000 / cycles * 1000, "0.001"),
         "remaining_pct": pct(final, initial),
-    }
-
-
-@C("length_before_cm length_after_cm width_before_cm width_after_cm tolerance_pct=3")
-def dimensional_change(values: Values) -> CalcResult:
-    """Length and width dimensional change after washing, with area change.
-
-    Negative is shrinkage, positive is growth; the sign is kept
-    because a fabric that grows in width and shrinks in length
-    twists garments even when both numbers look small. Area change
-    compounds the two directions exactly, not by adding percents.
-    """
-    length_before = values.positive("length_before_cm")
-    length_after = values.positive("length_after_cm")
-    width_before = values.positive("width_before_cm")
-    width_after = values.positive("width_after_cm")
-    tolerance = values.positive("tolerance_pct")
-    length_pct = pct(length_after - length_before, length_before)
-    width_pct = pct(width_after - width_before, width_before)
-    area_before = length_before * width_before
-    area_after = length_after * width_after
-    within = abs(length_pct) <= tolerance and abs(width_pct) <= tolerance
-    return "within_tolerance" if within else "outside_tolerance", {
-        "length_change_pct": length_pct,
-        "width_change_pct": width_pct,
-        "area_change_pct": pct(area_after - area_before, area_before),
-        "tolerance_pct": v.quantize(tolerance),
-        "worst_direction": "length" if abs(length_pct) >= abs(width_pct) else "width",
     }
 
 
@@ -192,25 +124,48 @@ def fabric_bending_stiffness(values: Values) -> CalcResult:
     }
 
 
-@C("cycles_to_endpoint spec_cycles:i")
-def martindale_endpoint_margin(values: Values) -> CalcResult:
-    """Martindale abrasion cycles to endpoint against specification.
-
-    Endpoint is two broken threads in woven cloth; the margin over
-    spec separates upholstery-grade cloth (tens of thousands of
-    cycles) from apparel that merely passes. Cycles are counted,
-    never estimated from mass loss.
-    """
-    cycles = values.positive_int("cycles_to_endpoint")
-    spec = values.positive_int("spec_cycles")
-    margin_pct = pct(Decimal(cycles - spec), Decimal(spec))
-    return "pass" if cycles >= spec else "fail", {
-        "cycles_to_endpoint": cycles,
-        "spec_cycles": spec,
-        "margin_cycles": cycles - spec,
-        "margin_pct": margin_pct,
-        "grade": "upholstery" if cycles >= 20000 else "apparel" if cycles >= 5000 else "light",
-    }
-
+C.models(
+    "tensile-strength-strip|breaking_force_n specimen_width_cm min_n_per_cm=15|"
+    "force:positive:breaking_force_n,width:positive:specimen_width_cm,"
+    "minimum:positive:min_n_per_cm|per_cm=force / width|pass fail per_cm >= minimum|"
+    "strength_n_per_cm=v.quantize(per_cm);strength_lbf_per_inch=v.quantize(per_cm * "
+    "Decimal('2.54') / Decimal('4.448'));margin_pct=pct(per_cm - minimum, minimum);"
+    "min_n_per_cm=v.quantize(minimum)|Strip tensile strength per centimetre of specimen "
+    "width.~Buyers specify N/cm (or lbf/inch) so results compare across specimen widths, the "
+    "margin against the stated minimum is the pass/fail quantity, stated beside the converted "
+    "units.",
+    "seam-slippage-load|load_at_opening_n min_load_n=60 opening_mm=6|"
+    "load:positive:load_at_opening_n,minimum:positive:min_load_n,opening:positive:opening_mm|-|"
+    "pass fail load >= minimum|load_n=v.quantize(load, '0.1');opening_mm=v.quantize(opening, "
+    "'0.1');margin_n=v.quantize(load - minimum, '0.1');margin_pct=pct(load - minimum, minimum)|"
+    "Seam slippage load at a stated seam opening against its minimum.~The test pulls a seam "
+    "until it opens the stated millimetres, the load at that opening, not the breaking load, "
+    "is what a wearer feels as a grin-through seam. Margin is stated so a borderline pass is "
+    "visible before bulk fabric is cut.",
+    "dimensional-change|length_before_cm length_after_cm width_before_cm width_after_cm "
+    "tolerance_pct=3|length_before:positive:length_before_cm,"
+    "length_after:positive:length_after_cm,width_before:positive:width_before_cm,"
+    "width_after:positive:width_after_cm,tolerance:positive:tolerance_pct|"
+    "length_pct=pct(length_after - length_before, length_before);width_pct=pct(width_after - "
+    "width_before, width_before);area_before=length_before * width_before;"
+    "area_after=length_after * width_after;within=abs(length_pct) <= tolerance and "
+    "abs(width_pct) <= tolerance|within_tolerance outside_tolerance within|"
+    "length_change_pct=length_pct;width_change_pct=width_pct;area_change_pct=pct(area_after - "
+    "area_before, area_before);tolerance_pct=v.quantize(tolerance);worst_direction='length' if "
+    "abs(length_pct) >= abs(width_pct) else 'width'|Length and width dimensional change after "
+    "washing, with area change.~Negative is shrinkage, positive is growth, the sign is kept "
+    "because a fabric that grows in width and shrinks in length twists garments even when both "
+    "numbers look small. Area change compounds the two directions exactly, not by adding "
+    "percents.",
+    "martindale-endpoint-margin|cycles_to_endpoint spec_cycles:i|"
+    "cycles:positive_int:cycles_to_endpoint,spec:positive_int:spec_cycles|"
+    "margin_pct=pct(Decimal(cycles - spec), Decimal(spec))|pass fail cycles >= spec|"
+    "cycles_to_endpoint=cycles;spec_cycles=spec;margin_cycles=cycles - spec;"
+    "margin_pct=margin_pct;grade='upholstery' if cycles >= 20000 else 'apparel' if cycles >= "
+    "5000 else 'light'|Martindale abrasion cycles to endpoint against specification.~Endpoint "
+    "is two broken threads in woven cloth, the margin over spec separates upholstery-grade "
+    "cloth (tens of thousands of cycles) from apparel that merely passes. Cycles are counted, "
+    "never estimated from mass loss.",
+)
 
 FABRIC_PHYSICAL_CALCS: tuple[Calc, ...] = C.calcs

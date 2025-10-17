@@ -44,32 +44,6 @@ from stitchledger.errors import out_of_range
 C = grouped("production")
 
 
-@C("observed_minutes rating_pct allowance_pct=15", name="smv")
-def smv_from_observed(values: Values) -> dict[str, object]:
-    """Standard minute value from observed time, rating and allowances."""
-    observed = values.positive("observed_minutes")
-    rating = values.positive("rating_pct")
-    allowance = values.decimal("allowance_pct")
-    basic = observed * rating / 100
-    smv = basic * (1 + allowance / 100)
-    return {"basic_minutes": v.quantize(basic, "0.0001"), "smv_minutes": v.quantize(smv, "0.0001")}
-
-
-@C("operators:i shift_minutes smv_minutes efficiency_bp:bp")
-def line_capacity(values: Values) -> dict[str, object]:
-    """Pieces per shift a line can sew at a target efficiency."""
-    line_capacity_operators = values.positive_int("operators")
-    minutes = values.positive("shift_minutes")
-    smv = values.positive("smv_minutes")
-    efficiency = values.bp_frac("efficiency_bp")
-    line_capacity_value = Decimal(line_capacity_operators) * minutes * efficiency / smv
-    return {
-        "capacity_pieces": floor(line_capacity_value),
-        "exact_pieces": v.quantize(line_capacity_value),
-        "earned_minutes": v.quantize(Decimal(line_capacity_operators) * minutes * efficiency),
-    }
-
-
 @C("produced:i smv_minutes attended_minutes")
 def efficiency(values: Values) -> dict[str, object]:
     """Earned minutes over attended minutes, as a percentage."""
@@ -89,28 +63,6 @@ def operators_required(values: Values) -> dict[str, object]:
     efficiency = Decimal(values.positive_int("efficiency_bp")) / 10_000
     exact = target * smv / (minutes * efficiency)
     return {"operators_exact": v.quantize(exact, "0.0001"), "operators_required": ceil(exact)}
-
-
-@C("smv_minutes operators:i")
-def pitch_time(values: Values) -> dict[str, object]:
-    """Seconds between finished pieces when the line is balanced."""
-    smv = values.positive("smv_minutes")
-    pitch_time_operators = values.positive_int("operators")
-    pitch = smv * 60 / pitch_time_operators
-    return {"pitch_seconds": v.quantize(pitch), "pieces_per_hour": v.quantize(3600 / pitch)}
-
-
-@C("operation_smv pitch_seconds")
-def bottleneck(values: Values) -> dict[str, object]:
-    """Slowest operation pace versus pitch: how many operators it needs."""
-    op_smv = values.positive("operation_smv")
-    pitch = values.positive("pitch_seconds")
-    needed = op_smv * 60 / pitch
-    return {
-        "operators_exact": v.quantize(needed, "0.0001"),
-        "operators_assigned": ceil(needed),
-        "utilisation_pct": pct(needed, Decimal(ceil(needed))),
-    }
 
 
 @C("inspected:i defects:i defective_pieces:i")
@@ -181,19 +133,6 @@ def four_point(values: Values) -> CalcResult:
     return "accept" if four_point_score <= four_point_limit else "reject", {
         "points_per_100_sq_yd": v.quantize(four_point_score),
         "limit_points": four_point_limit,
-    }
-
-
-@C("before_length_cm after_length_cm before_width_cm after_width_cm")
-def shrinkage(values: Values) -> dict[str, object]:
-    """Dimensional change after washing, signed percent per direction."""
-    before_l = values.positive("before_length_cm")
-    after_l = values.decimal("after_length_cm")
-    before_w = values.positive("before_width_cm")
-    after_w = values.decimal("after_width_cm")
-    return {
-        "length_change_pct": v.quantize((after_l - before_l) * 100 / before_l),
-        "width_change_pct": v.quantize((after_w - before_w) * 100 / before_w),
     }
 
 
@@ -298,6 +237,36 @@ def operator_share(values: Values) -> CalcResult:
         "unallocated_pieces": produced - operator_share_value,
     }
 
+
+C.models(
+    "smv|observed_minutes rating_pct allowance_pct=15|observed:positive:observed_minutes,"
+    "rating:positive:rating_pct,allowance:decimal:allowance_pct|basic=observed * rating / 100;"
+    "smv=basic * (1 + allowance / 100)|-|basic_minutes=v.quantize(basic, '0.0001');"
+    "smv_minutes=v.quantize(smv, '0.0001')|Standard minute value from observed time, rating "
+    "and allowances..",
+    "line-capacity|operators:i shift_minutes smv_minutes efficiency_bp:bp|"
+    "line_capacity_operators:positive_int:operators,minutes:positive:shift_minutes,"
+    "smv:positive:smv_minutes,efficiency:bp_frac:efficiency_bp|"
+    "line_capacity_value=Decimal(line_capacity_operators) * minutes * efficiency / smv|-|"
+    "capacity_pieces=floor(line_capacity_value);exact_pieces=v.quantize(line_capacity_value);"
+    "earned_minutes=v.quantize(Decimal(line_capacity_operators) * minutes * efficiency)|Pieces "
+    "per shift a line can sew at a target efficiency..",
+    "pitch-time|smv_minutes operators:i|smv:positive:smv_minutes,"
+    "pitch_time_operators:positive_int:operators|pitch=smv * 60 / pitch_time_operators|-|"
+    "pitch_seconds=v.quantize(pitch);pieces_per_hour=v.quantize(3600 / pitch)|Seconds between "
+    "finished pieces when the line is balanced..",
+    "bottleneck|operation_smv pitch_seconds|op_smv:positive:operation_smv,"
+    "pitch:positive:pitch_seconds|needed=op_smv * 60 / pitch|-|"
+    "operators_exact=v.quantize(needed, '0.0001');operators_assigned=ceil(needed);"
+    "utilisation_pct=pct(needed, Decimal(ceil(needed)))|Slowest operation pace versus pitch: "
+    "how many operators it needs..",
+    "shrinkage|before_length_cm after_length_cm before_width_cm after_width_cm|"
+    "before_l:positive:before_length_cm,after_l:decimal:after_length_cm,"
+    "before_w:positive:before_width_cm,after_w:decimal:after_width_cm|-|-|"
+    "length_change_pct=v.quantize((after_l - before_l) * 100 / before_l);"
+    "width_change_pct=v.quantize((after_w - before_w) * 100 / before_w)|Dimensional change "
+    "after washing, signed percent per direction..",
+)
 
 PRODUCTION_CALCS: tuple[Calc, ...] = (
     C.calcs
