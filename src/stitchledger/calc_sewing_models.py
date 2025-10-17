@@ -114,56 +114,6 @@ def elastic_stretch_ratio(values: Values) -> CalcResult:
     }
 
 
-@C("buttonholes_per_garment cycle_seconds handling_seconds garments:i")
-def buttonhole_cycle_plan(values: Values) -> dict[str, object]:
-    """Buttonhole machine output and run time for a garment quantity.
-
-    Cycle time is sewing plus handling per buttonhole; handling
-    usually exceeds sewing, which is why a second operator loading
-    while the machine sews is priced by the utilisation split here.
-    """
-    per_garment = values.positive_int("buttonholes_per_garment")
-    cycle = values.positive("cycle_seconds")
-    handling = values.decimal("handling_seconds")
-    garments = values.positive_int("garments")
-    seconds_each = cycle + handling
-    total_seconds = seconds_each * per_garment * garments
-    return {
-        "seconds_per_buttonhole": v.quantize(seconds_each, "0.1"),
-        "buttonholes_total": per_garment * garments,
-        "garments_per_hour": v.quantize(Decimal(3600) / (seconds_each * per_garment)),
-        "run_hours": v.quantize(total_seconds / 3600),
-        "sewing_share_pct": pct(cycle, seconds_each),
-    }
-
-
-@C("bartacks_per_garment stitches_per_bartack:i machine_rpm:i handling_seconds garments:i")
-def bartack_capacity_plan(values: Values) -> dict[str, object]:
-    """Bartack output from stitch count, machine speed and handling.
-
-    Sewing seconds are stitches over revolutions per second; at
-    typical bartack counts that is under two seconds, so handling
-    sets capacity and the sewing share shows how little a faster
-    machine would buy.
-    """
-    per_garment = values.positive_int("bartacks_per_garment")
-    stitches = values.positive_int("stitches_per_bartack")
-    rpm = values.positive_int("machine_rpm")
-    handling = values.decimal("handling_seconds")
-    garments = values.positive_int("garments")
-    sewing_seconds = Decimal(stitches * 60) / Decimal(rpm)
-    seconds_each = sewing_seconds + handling
-    total_seconds = seconds_each * per_garment * garments
-    return {
-        "sewing_seconds_each": v.quantize(sewing_seconds, "0.001"),
-        "seconds_per_bartack": v.quantize(seconds_each, "0.001"),
-        "bartacks_total": per_garment * garments,
-        "garments_per_hour": v.quantize(Decimal(3600) / (seconds_each * per_garment)),
-        "run_hours": v.quantize(total_seconds / 3600),
-        "sewing_share_pct": pct(sewing_seconds, seconds_each),
-    }
-
-
 @C("fabric_gsm plies:i")
 def needle_size_select(values: Values) -> CalcResult:
     """Recommended needle size (Nm) from fabric weight and ply count.
@@ -217,5 +167,32 @@ def seam_strength_estimate(values: Values) -> CalcResult:
         "theoretical_cn_per_cm": v.quantize(2 * density * tenacity, "0.1"),
     }
 
+
+C.models(
+    "buttonhole-cycle-plan|buttonholes_per_garment cycle_seconds handling_seconds garments:i|"
+    "per_garment:positive_int:buttonholes_per_garment,cycle:positive:cycle_seconds,"
+    "handling:decimal:handling_seconds,garments:positive_int:garments|seconds_each=cycle + "
+    "handling;total_seconds=seconds_each * per_garment * garments|-|"
+    "seconds_per_buttonhole=v.quantize(seconds_each, '0.1');buttonholes_total=per_garment * "
+    "garments;garments_per_hour=v.quantize(Decimal(3600) / (seconds_each * per_garment));"
+    "run_hours=v.quantize(total_seconds / 3600);sewing_share_pct=pct(cycle, seconds_each)|"
+    "Buttonhole machine output and run time for a garment quantity.~Cycle time is sewing plus "
+    "handling per buttonhole, handling usually exceeds sewing, which is why a second operator "
+    "loading while the machine sews is priced by the utilisation split here.",
+    "bartack-capacity-plan|bartacks_per_garment stitches_per_bartack:i machine_rpm:i "
+    "handling_seconds garments:i|per_garment:positive_int:bartacks_per_garment,"
+    "stitches:positive_int:stitches_per_bartack,rpm:positive_int:machine_rpm,"
+    "handling:decimal:handling_seconds,garments:positive_int:garments|"
+    "sewing_seconds=Decimal(stitches * 60) / Decimal(rpm);seconds_each=sewing_seconds + "
+    "handling;total_seconds=seconds_each * per_garment * garments|-|"
+    "sewing_seconds_each=v.quantize(sewing_seconds, '0.001');"
+    "seconds_per_bartack=v.quantize(seconds_each, '0.001');bartacks_total=per_garment * "
+    "garments;garments_per_hour=v.quantize(Decimal(3600) / (seconds_each * per_garment));"
+    "run_hours=v.quantize(total_seconds / 3600);sewing_share_pct=pct(sewing_seconds, "
+    "seconds_each)|Bartack output from stitch count, machine speed and handling.~Sewing "
+    "seconds are stitches over revolutions per second, at typical bartack counts that is under "
+    "two seconds, so handling sets capacity and the sewing share shows how little a faster "
+    "machine would buy.",
+)
 
 SEWING_MODEL_CALCS: tuple[Calc, ...] = C.calcs

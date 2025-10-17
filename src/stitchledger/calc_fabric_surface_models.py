@@ -123,27 +123,6 @@ def hydrostatic_head_convert(values: Values) -> CalcResult:
     }
 
 
-@C("burn_length_mm burn_time_s max_rate_mm_s=40")
-def flammability_burn_rate(values: Values) -> CalcResult:
-    """Flame spread rate from burn length and time against a maximum.
-
-    General wearing-apparel rules cap flame spread (16 CFR 1610
-    class 1 is at most about 88 mm/s for plain fabrics, raised
-    fibre surfaces stricter); the caller states the applicable
-    maximum, the model states rate and margin on one basis.
-    """
-    length = values.positive("burn_length_mm")
-    seconds = values.positive("burn_time_s")
-    maximum = values.positive("max_rate_mm_s")
-    rate = length / seconds
-    return "pass" if rate <= maximum else "fail", {
-        "burn_rate_mm_s": v.quantize(rate, "0.001"),
-        "burn_rate_inch_s": v.quantize(rate / Decimal("25.4"), "0.001"),
-        "margin_pct": pct(maximum - rate, maximum),
-        "seconds_per_100mm": v.quantize(Decimal(100) / rate, "0.001"),
-    }
-
-
 @C(
     "label_cotton_pct measured_cotton_pct label_polyester_pct measured_polyester_pct "
     "label_elastane_pct=0 measured_elastane_pct=0 tolerance_pct=3"
@@ -185,5 +164,17 @@ def fibre_composition_check(values: Values) -> CalcResult:
         "tolerance_pct": v.quantize(tolerance, "0.1"),
     }
 
+
+C.models(
+    "flammability-burn-rate|burn_length_mm burn_time_s max_rate_mm_s=40|"
+    "length:positive:burn_length_mm,seconds:positive:burn_time_s,"
+    "maximum:positive:max_rate_mm_s|rate=length / seconds|pass fail rate <= maximum|"
+    "burn_rate_mm_s=v.quantize(rate, '0.001');burn_rate_inch_s=v.quantize(rate / "
+    "Decimal('25.4'), '0.001');margin_pct=pct(maximum - rate, maximum);"
+    "seconds_per_100mm=v.quantize(Decimal(100) / rate, '0.001')|Flame spread rate from burn "
+    "length and time against a maximum.~General wearing-apparel rules cap flame spread (16 CFR "
+    "1610 class 1 is at most about 88 mm/s for plain fabrics, raised fibre surfaces stricter), "
+    "the caller states the applicable maximum, the model states rate and margin on one basis."
+)
 
 FABRIC_SURFACE_CALCS: tuple[Calc, ...] = C.calcs

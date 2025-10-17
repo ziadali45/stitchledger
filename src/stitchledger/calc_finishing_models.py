@@ -82,33 +82,6 @@ def folding_throughput_plan(values: Values) -> dict[str, object]:
     }
 
 
-@C("folded_length_cm folded_width_cm folded_thickness_cm clearance_cm=2 film_microns=40")
-def polybag_size_plan(values: Values) -> dict[str, object]:
-    """Polybag dimensions and film weight for a folded garment.
-
-    Bag width wraps the folded width plus thickness; bag length is
-    folded length plus flap clearance. Film weight from area times
-    gauge at polyethylene density 0.92 g/cm3 gives bags per kilogram
-    of film, the unit film is bought in.
-    """
-    length = values.positive("folded_length_cm")
-    width = values.positive("folded_width_cm")
-    thickness = values.positive("folded_thickness_cm")
-    clearance = values.decimal("clearance_cm")
-    microns = values.positive("film_microns")
-    bag_width = width + thickness + clearance
-    bag_length = length + clearance * 2
-    area_cm2 = bag_width * bag_length * 2
-    film_g = area_cm2 * (microns / 10000) * Decimal("0.92")
-    return {
-        "bag_width_cm": v.quantize(bag_width, "0.1"),
-        "bag_length_cm": v.quantize(bag_length, "0.1"),
-        "film_area_cm2": v.quantize(area_cm2, "0.1"),
-        "film_g_per_bag": v.quantize(film_g, "0.001"),
-        "bags_per_kg_film": v.quantize(Decimal(1000) / film_g),
-    }
-
-
 @C("garments:i garment_thickness_cm rail_length_cm carton_cbm")
 def hanger_pack_cube(values: Values) -> dict[str, object]:
     """Hanger-packed garments per rail and carton cube per garment.
@@ -164,27 +137,29 @@ def carton_seal_tape(values: Values) -> dict[str, object]:
     }
 
 
-@C("carton_cbm moisture_factor_g_per_cbm=120 sachet_g=10 cartons:i")
-def desiccant_quantity_plan(values: Values) -> CalcResult:
-    """Desiccant sachets per carton from cube and moisture factor.
-
-    The moisture factor is grams of desiccant per cubic metre for
-    the route and season, stated by the packaging supplier; sachets
-    round up per carton because a part sachet cannot be shared
-    between cartons once they are sealed.
-    """
-    cbm = values.positive("carton_cbm")
-    factor = values.positive("moisture_factor_g_per_cbm")
-    sachet = values.positive("sachet_g")
-    cartons = values.positive_int("cartons")
-    grams_each = cbm * factor
-    sachets_each = ceil(grams_each / sachet)
-    return "humid_route" if factor > 150 else "standard_route", {
-        "grams_per_carton": v.quantize(grams_each, "0.1"),
-        "sachets_per_carton": sachets_each,
-        "total_sachets": sachets_each * cartons,
-        "total_desiccant_kg": v.quantize(Decimal(sachets_each * cartons) * sachet / 1000, "0.001"),
-    }
-
+C.models(
+    "polybag-size-plan|folded_length_cm folded_width_cm folded_thickness_cm clearance_cm=2 "
+    "film_microns=40|length:positive:folded_length_cm,width:positive:folded_width_cm,"
+    "thickness:positive:folded_thickness_cm,clearance:decimal:clearance_cm,"
+    "microns:positive:film_microns|bag_width=width + thickness + clearance;bag_length=length + "
+    "clearance * 2;area_cm2=bag_width * bag_length * 2;film_g=area_cm2 * (microns / 10000) * "
+    "Decimal('0.92')|-|bag_width_cm=v.quantize(bag_width, '0.1');"
+    "bag_length_cm=v.quantize(bag_length, '0.1');film_area_cm2=v.quantize(area_cm2, '0.1');"
+    "film_g_per_bag=v.quantize(film_g, '0.001');bags_per_kg_film=v.quantize(Decimal(1000) / "
+    "film_g)|Polybag dimensions and film weight for a folded garment.~Bag width wraps the "
+    "folded width plus thickness, bag length is folded length plus flap clearance. Film weight "
+    "from area times gauge at polyethylene density 0.92 g/cm3 gives bags per kilogram of film, "
+    "the unit film is bought in.",
+    "desiccant-quantity-plan|carton_cbm moisture_factor_g_per_cbm=120 sachet_g=10 cartons:i|"
+    "cbm:positive:carton_cbm,factor:positive:moisture_factor_g_per_cbm,"
+    "sachet:positive:sachet_g,cartons:positive_int:cartons|grams_each=cbm * factor;"
+    "sachets_each=ceil(grams_each / sachet)|humid_route standard_route factor > 150|"
+    "grams_per_carton=v.quantize(grams_each, '0.1');sachets_per_carton=sachets_each;"
+    "total_sachets=sachets_each * cartons;total_desiccant_kg=v.quantize(Decimal(sachets_each * "
+    "cartons) * sachet / 1000, '0.001')|Desiccant sachets per carton from cube and moisture "
+    "factor.~The moisture factor is grams of desiccant per cubic metre for the route and "
+    "season, stated by the packaging supplier, sachets round up per carton because a part "
+    "sachet cannot be shared between cartons once they are sealed.",
+)
 
 FINISHING_MODEL_CALCS: tuple[Calc, ...] = C.calcs

@@ -82,31 +82,6 @@ def print_placement_capacity(values: Values) -> CalcResult:
     }
 
 
-@C("belt_length_m belt_speed_m_per_min pieces_per_metre cure_seconds_required")
-def curing_tunnel_throughput(values: Values) -> CalcResult:
-    """Curing dwell the belt delivers against the dwell ink requires.
-
-    Throughput is pieces per metre times belt speed; dwell is belt
-    length over speed. Speeding the belt raises output and cuts
-    cure in the same motion, so an under-cured verdict names the
-    trade instead of letting wash-fastness find it later.
-    """
-    length = values.positive("belt_length_m")
-    speed = values.positive("belt_speed_m_per_min")
-    pieces_per_metre = values.positive("pieces_per_metre")
-    required = values.positive("cure_seconds_required")
-    dwell_seconds = length / speed * 60
-    max_speed = length * 60 / required
-    return "cure_sufficient" if dwell_seconds >= required else "under_cured", {
-        "dwell_seconds": v.quantize(dwell_seconds, "0.1"),
-        "cure_seconds_required": v.quantize(required, "0.1"),
-        "dwell_margin_seconds": v.quantize(dwell_seconds - required, "0.1"),
-        "throughput_pieces_per_hour": v.quantize(pieces_per_metre * speed * 60, "0.1"),
-        "max_belt_speed_m_per_min": v.quantize(max_speed),
-        "max_throughput_pieces_per_hour": v.quantize(pieces_per_metre * max_speed * 60, "0.1"),
-    }
-
-
 @C(
     "stitches_per_piece:i pieces:i thread_metres_per_1000_stitches "
     "waste_bp:bp=800 cone_metres:i=5000"
@@ -221,5 +196,22 @@ def discharge_print_chemical(values: Values) -> CalcResult:
         "paste_cost_cents": ceil(paste_kg * cost_per_kg),
     }
 
+
+C.models(
+    "curing-tunnel-throughput|belt_length_m belt_speed_m_per_min pieces_per_metre "
+    "cure_seconds_required|length:positive:belt_length_m,speed:positive:belt_speed_m_per_min,"
+    "pieces_per_metre:positive:pieces_per_metre,required:positive:cure_seconds_required|"
+    "dwell_seconds=length / speed * 60;max_speed=length * 60 / required|cure_sufficient "
+    "under_cured dwell_seconds >= required|dwell_seconds=v.quantize(dwell_seconds, '0.1');"
+    "cure_seconds_required=v.quantize(required, '0.1');"
+    "dwell_margin_seconds=v.quantize(dwell_seconds - required, '0.1');"
+    "throughput_pieces_per_hour=v.quantize(pieces_per_metre * speed * 60, '0.1');"
+    "max_belt_speed_m_per_min=v.quantize(max_speed);"
+    "max_throughput_pieces_per_hour=v.quantize(pieces_per_metre * max_speed * 60, '0.1')|"
+    "Curing dwell the belt delivers against the dwell ink requires.~Throughput is pieces per "
+    "metre times belt speed, dwell is belt length over speed. Speeding the belt raises output "
+    "and cuts cure in the same motion, so an under-cured verdict names the trade instead of "
+    "letting wash-fastness find it later."
+)
 
 PRINTING_MODEL_CALCS: tuple[Calc, ...] = C.calcs

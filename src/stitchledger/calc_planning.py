@@ -121,19 +121,6 @@ def carton_volume(values: Values) -> dict[str, object]:
     }
 
 
-@C("total_cbm container_cbm=67.7")
-def container_fill(values: Values) -> dict[str, object]:
-    """Containers and fill rate."""
-    cbm = values.decimal("total_cbm")
-    container_fill_capacity = values.positive("container_cbm")
-    containers = ceil(cbm / container_fill_capacity)
-    return {
-        "containers": int(containers),
-        "fill_pct": pct(cbm, container_fill_capacity * containers) if containers else Decimal(0),
-        "spare_cbm": v.quantize(container_fill_capacity * containers - cbm),
-    }
-
-
 @C("total:i weight_a weight_b weight_c")
 def ratio_allocation(values: Values) -> dict[str, object]:
     """Split a quantity by three ratio weights, largest remainder wins."""
@@ -294,6 +281,15 @@ def operators_for_date(values: Values) -> dict[str, object]:
         "utilisation_pct": pct(required_minutes, per_operator * operators_for_operators),
     }
 
+
+C.models(
+    "container-fill|total_cbm container_cbm=67.7|cbm:decimal:total_cbm,"
+    "container_fill_capacity:positive:container_cbm|containers=ceil(cbm / "
+    "container_fill_capacity)|-|containers=int(containers);fill_pct=pct(cbm, "
+    "container_fill_capacity * containers) if containers else Decimal(0);"
+    "spare_cbm=v.quantize(container_fill_capacity * containers - cbm)|Containers and fill "
+    "rate.."
+)
 
 PLANNING_CALCS: tuple[Calc, ...] = (
     C.calcs
