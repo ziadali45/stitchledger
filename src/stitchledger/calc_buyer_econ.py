@@ -61,21 +61,6 @@ def credit_insurance_cost(values: Values) -> CalcResult:
     }
 
 
-@C("spot_rate forward_rate tenor_days:i=90")
-def fx_forward_points(values: Values) -> dict[str, object]:
-    """Forward premium or discount annualised over the tenor."""
-    spot = values.positive("spot_rate")
-    forward = values.positive("forward_rate")
-    tenor = values.positive_int("tenor_days")
-    premium_pct = (forward / spot - 1) * Decimal(365) / Decimal(tenor) * 100
-    direction = "premium" if forward > spot else "discount" if forward < spot else "flat"
-    return {
-        "forward_points": v.quantize((forward - spot) * 10000, "0.01"),
-        "annualised_premium_pct": v.quantize(premium_pct, "0.0001"),
-        "direction": direction,
-    }
-
-
 @C("cost_cents:i annual_saving_cents:i years:i discount_bp:bp=1000 salvage_cents:i=0")
 def npv_machine(values: Values) -> CalcResult:
     """Machine investment NPV from annual savings and salvage."""
@@ -143,5 +128,14 @@ def concentration_hhi(values: Values) -> dict[str, object]:
         "basis": "top_three_shares_residual_fragmented",
     }
 
+
+C.models(
+    "fx-forward-points|spot_rate forward_rate tenor_days:i=90|spot:positive:spot_rate,"
+    "forward:positive:forward_rate,tenor:positive_int:tenor_days|premium_pct=(forward / spot - "
+    "1) * Decimal(365) / Decimal(tenor) * 100;direction='premium' if forward > spot else "
+    "'discount' if forward < spot else 'flat'|-|forward_points=v.quantize((forward - spot) * "
+    "10000, '0.01');annualised_premium_pct=v.quantize(premium_pct, '0.0001');"
+    "direction=direction|Forward premium or discount annualised over the tenor.."
+)
 
 BUYER_ECON_CALCS: tuple[Calc, ...] = C.calcs

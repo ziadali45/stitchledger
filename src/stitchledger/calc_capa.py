@@ -123,24 +123,6 @@ def audit_score_projection(values: Values) -> CalcResult:
     }
 
 
-@C("action_cost_cents:i recurrence_bp:bp incident_cost_cents:i horizon_years:i=3")
-def corrective_action_payback(values: Values) -> CalcResult:
-    """Corrective action cost against expected recurrence loss avoided."""
-    action_cost = values.positive_int("action_cost_cents")
-    recurrence_bp = values.integer("recurrence_bp")
-    incident_cost = values.positive_int("incident_cost_cents")
-    years = values.positive_int("horizon_years")
-    annual_expected = Decimal(incident_cost) * recurrence_bp / 10000
-    horizon_expected = annual_expected * years
-    payback_years = Decimal(action_cost) / annual_expected if annual_expected else Decimal(0)
-    return "pays_back" if horizon_expected > action_cost else "insurance_only", {
-        "annual_expected_loss_cents": v.quantize(annual_expected, "1"),
-        "horizon_expected_loss_cents": v.quantize(horizon_expected, "1"),
-        "net_benefit_cents": v.quantize(horizon_expected - action_cost, "1"),
-        "payback_years": v.quantize(payback_years) if annual_expected else "never",
-    }
-
-
 @C("findings:i workers:i=1000 hours_per_finding")
 def finding_ageing_index(values: Values) -> CalcResult:
     """Remediation effort load per thousand workers from open findings."""
@@ -157,5 +139,19 @@ def finding_ageing_index(values: Values) -> CalcResult:
         "findings_per_thousand_workers": v.quantize(Decimal(findings) * 1000 / workers),
     }
 
+
+C.models(
+    "corrective-action-payback|action_cost_cents:i recurrence_bp:bp incident_cost_cents:i "
+    "horizon_years:i=3|action_cost:positive_int:action_cost_cents,"
+    "recurrence_bp:integer:recurrence_bp,incident_cost:positive_int:incident_cost_cents,"
+    "years:positive_int:horizon_years|annual_expected=Decimal(incident_cost) * recurrence_bp / "
+    "10000;horizon_expected=annual_expected * years;payback_years=Decimal(action_cost) / "
+    "annual_expected if annual_expected else Decimal(0)|pays_back insurance_only "
+    "horizon_expected > action_cost|annual_expected_loss_cents=v.quantize(annual_expected, "
+    "'1');horizon_expected_loss_cents=v.quantize(horizon_expected, '1');"
+    "net_benefit_cents=v.quantize(horizon_expected - action_cost, '1');"
+    "payback_years=v.quantize(payback_years) if annual_expected else 'never'|Corrective action "
+    "cost against expected recurrence loss avoided.."
+)
 
 CAPA_CALCS: tuple[Calc, ...] = C.calcs

@@ -39,30 +39,6 @@ def dye_recipe_scale(values: Values) -> dict[str, object]:
     }
 
 
-@C("bath_litres target_g_per_litre additions:i interval_minutes=10")
-def salt_dosing_plan(values: Values) -> CalcResult:
-    """Split salt into timed additions for level exhaustion.
-
-    Salt drives dye onto cotton; adding it all at once strikes the
-    shade unlevel. Three or more additions at a stated interval is
-    the gradual profile; fewer is a strike risk the verdict names.
-    The dosing span runs from first to last addition, so the cycle
-    plan can place fixation after the final addition lands.
-    """
-    bath = values.positive("bath_litres")
-    target = values.positive("target_g_per_litre")
-    additions = values.positive_int("additions")
-    interval = values.positive("interval_minutes")
-    total_kg = bath * target / 1000
-    per_addition = total_kg / additions
-    return "gradual" if additions >= 3 else "strike_risk", {
-        "total_salt_kg": v.quantize(total_kg, "0.001"),
-        "per_addition_kg": v.quantize(per_addition, "0.001"),
-        "dosing_span_minutes": v.quantize(interval * (additions - 1), "0.1"),
-        "dosing_rate_kg_per_minute": v.quantize(per_addition / interval, "0.0001"),
-    }
-
-
 @C("fabric_kg liquor_ratio soda_ash_g_per_litre fixation_minutes temp_c")
 def alkali_fixation_plan(values: Values) -> CalcResult:
     """Soda ash quantity and fixation window for reactive dyeing.
@@ -258,5 +234,19 @@ def water_hardness_softening(values: Values) -> CalcResult:
         "sequestrant_g_per_litre": v.quantize(dose_kg * 1000 / bath, "0.0001"),
     }
 
+
+C.models(
+    "salt-dosing-plan|bath_litres target_g_per_litre additions:i interval_minutes=10|"
+    "bath:positive:bath_litres,target:positive:target_g_per_litre,"
+    "additions:positive_int:additions,interval:positive:interval_minutes|total_kg=bath * "
+    "target / 1000;per_addition=total_kg / additions|gradual strike_risk additions >= 3|"
+    "total_salt_kg=v.quantize(total_kg, '0.001');per_addition_kg=v.quantize(per_addition, "
+    "'0.001');dosing_span_minutes=v.quantize(interval * (additions - 1), '0.1');"
+    "dosing_rate_kg_per_minute=v.quantize(per_addition / interval, '0.0001')|Split salt into "
+    "timed additions for level exhaustion.~Salt drives dye onto cotton, adding it all at once "
+    "strikes the shade unlevel. Three or more additions at a stated interval is the gradual "
+    "profile, fewer is a strike risk the verdict names. The dosing span runs from first to "
+    "last addition, so the cycle plan can place fixation after the final addition lands."
+)
 
 DYE_RECIPE_CALCS: tuple[Calc, ...] = C.calcs
