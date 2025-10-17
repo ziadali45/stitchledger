@@ -6,31 +6,9 @@ and field garments from measured garment and body dimensions.
 
 from __future__ import annotations
 
-from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped
+from stitchledger.engine import Calc, grouped
 
 C = grouped("production")
-
-
-@C("cleat_count:i sole_area_cm2")
-def baseball_cleat_density(values: Values) -> CalcResult:
-    """Baseball cleat density over the sole."""
-    cleats = values.positive_int("cleat_count")
-    sole = values.positive("sole_area_cm2")
-    density = cleats * 100 / sole
-    return "traction_held" if density >= 7 else "traction_sparse", {
-        "cleats_per_100cm2": v.quantize(density, "0.01")
-    }
-
-
-@C("sock_cushion_mm court_hours")
-def squash_sock_cushion(values: Values) -> CalcResult:
-    """Sock cushioning thickness against court hours."""
-    cushion = values.positive("sock_cushion_mm")
-    hours = values.positive("court_hours")
-    return "cushion_held" if cushion >= 3 or hours <= 2 else "cushion_thin", {
-        "mm_per_hour": v.quantize(cushion / hours, "0.01")
-    }
 
 
 C.shares(
@@ -116,6 +94,18 @@ C.pairs(
     "squash-shoe-grip|shoe_grip required_grip|decimal,positive|grip_held grip_slips a>=b|"
     "margin diff 0.001|"
     "Court shoe grip coefficient against requirement.",
+)
+
+
+C.models(
+    "baseball-cleat-density|cleat_count:i sole_area_cm2|cleats:positive_int:cleat_count,"
+    "sole:positive:sole_area_cm2|density=cleats * 100 / sole|traction_held traction_sparse "
+    "density >= 7|cleats_per_100cm2=v.quantize(density, '0.01')|Baseball cleat density over "
+    "the sole..",
+    "squash-sock-cushion|sock_cushion_mm court_hours|cushion:positive:sock_cushion_mm,"
+    "hours:positive:court_hours|-|cushion_held cushion_thin cushion >= 3 or hours <= 2|"
+    "mm_per_hour=v.quantize(cushion / hours, '0.01')|Sock cushioning thickness against court "
+    "hours..",
 )
 
 COURT_KIT_CALCS: tuple[Calc, ...] = C.calcs

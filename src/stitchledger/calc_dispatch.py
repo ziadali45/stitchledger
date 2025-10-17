@@ -11,7 +11,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, pct
+from stitchledger.engine import Calc, Values, ceil, grouped
 from stitchledger.errors import unusable
 
 C = grouped("planning")
@@ -90,24 +90,6 @@ def heijunka_mix(values: Values) -> dict[str, object]:
     }
 
 
-@C("styles:i changeover_minutes available_minutes runs_per_style:i=1")
-def changeover_sequence(values: Values) -> CalcResult:
-    """Shift minutes lost to style changeovers at a stated run count."""
-    styles = values.positive_int("styles")
-    runs = values.positive_int("runs_per_style")
-    changeover = values.positive("changeover_minutes")
-    available = values.positive("available_minutes")
-    switches = styles * runs - 1
-    lost = Decimal(switches) * changeover
-    sewing = available - lost
-    return "feasible" if sewing > 0 else "infeasible", {
-        "switches": switches,
-        "changeover_minutes_total": v.quantize(lost, "0.01"),
-        "sewing_minutes_left": v.quantize(sewing, "0.01"),
-        "changeover_share_pct": pct(lost, available),
-    }
-
-
 @C("job_a_minutes job_a_due_days job_b_minutes job_b_due_days daily_capacity_minutes")
 def dispatch_tardiness(values: Values) -> dict[str, object]:
     """Total tardiness of two jobs in each order on pooled capacity."""
@@ -135,5 +117,15 @@ def dispatch_tardiness(values: Values) -> dict[str, object]:
         "better_sequence": better,
     }
 
+
+C.models(
+    "changeover-sequence|styles:i changeover_minutes available_minutes runs_per_style:i=1|"
+    "styles:positive_int:styles,runs:positive_int:runs_per_style,"
+    "changeover:positive:changeover_minutes,available:positive:available_minutes|"
+    "switches=styles * runs - 1;lost=Decimal(switches) * changeover;sewing=available - lost|"
+    "feasible infeasible sewing > 0|switches=switches;changeover_minutes_total=v.quantize(lost,"
+    " '0.01');sewing_minutes_left=v.quantize(sewing, '0.01');changeover_share_pct=pct(lost, "
+    "available)|Shift minutes lost to style changeovers at a stated run count.."
+)
 
 DISPATCH_CALCS: tuple[Calc, ...] = C.calcs

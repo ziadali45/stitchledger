@@ -53,27 +53,6 @@ def wash_off_water(values: Values) -> CalcResult:
     }
 
 
-@C("bath_litres reuse_cycles:i salt_g_per_litre heating_kwh_per_litre=0.07")
-def bath_reuse_saving(values: Values) -> dict[str, object]:
-    """Water, salt and heating saved by reusing a standing bath.
-
-    Each reuse cycle saves one bath fill, the salt already dissolved
-    in it, and the energy to heat fresh water to dyeing temperature.
-    The saving is stated per batch run so it can be weighed against
-    the shade-continuity risk a reused bath carries.
-    """
-    bath = values.positive("bath_litres")
-    cycles = values.positive_int("reuse_cycles")
-    salt_g = values.decimal("salt_g_per_litre")
-    heating = values.decimal("heating_kwh_per_litre")
-    return {
-        "water_saved_litres": v.quantize(bath * cycles, "0.1"),
-        "salt_saved_kg": v.quantize(bath * cycles * salt_g / 1000, "0.001"),
-        "heating_saved_kwh": v.quantize(bath * cycles * heating, "0.1"),
-        "fills_avoided": cycles,
-    }
-
-
 @C(
     "start_temp_c target_temp_c heat_rate_c_per_minute hold_minutes "
     "cool_rate_c_per_minute drain_minutes=10"
@@ -158,5 +137,17 @@ def dye_machine_load_plan(values: Values) -> CalcResult:
         "batches_for_1000kg": v.quantize(Decimal(1000) / fabric),
     }
 
+
+C.models(
+    "bath-reuse-saving|bath_litres reuse_cycles:i salt_g_per_litre heating_kwh_per_litre=0.07|"
+    "bath:positive:bath_litres,cycles:positive_int:reuse_cycles,"
+    "salt_g:decimal:salt_g_per_litre,heating:decimal:heating_kwh_per_litre|-|-|"
+    "water_saved_litres=v.quantize(bath * cycles, '0.1');salt_saved_kg=v.quantize(bath * "
+    "cycles * salt_g / 1000, '0.001');heating_saved_kwh=v.quantize(bath * cycles * heating, "
+    "'0.1');fills_avoided=cycles|Water, salt and heating saved by reusing a standing "
+    "bath.~Each reuse cycle saves one bath fill, the salt already dissolved in it, and the "
+    "energy to heat fresh water to dyeing temperature. The saving is stated per batch run so "
+    "it can be weighed against the shade-continuity risk a reused bath carries."
+)
 
 DYE_PROCESS_CALCS: tuple[Calc, ...] = C.calcs
