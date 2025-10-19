@@ -15,7 +15,7 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.errors import bad_transition, refused
 from stitchledger.records import get_record
-from stitchledger.render import BoardResult, Payload
+from stitchledger.render import BoardResult, Payload, verdict_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, require_row, row_int
 
@@ -63,7 +63,7 @@ def complete_job(
         )
         done = get_record(session, entity("maintenance-job"), job_id)
         machine = get_record(session, entity("machine"), row_int(job, "machine_id"))
-    return {**done, "machine_code": machine["code"], "verdict": "done"}
+    return verdict_payload("done", **done, machine_code=machine["code"])
 
 
 def _machine_rows(session: Session) -> list[Payload]:

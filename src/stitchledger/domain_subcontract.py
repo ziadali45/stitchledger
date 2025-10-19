@@ -14,7 +14,7 @@ from datetime import date
 from stitchledger import validate as v
 from stitchledger.errors import bad_transition, refused
 from stitchledger.records import get_record
-from stitchledger.render import BoardResult, Payload
+from stitchledger.render import BoardResult, Payload, verdict_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
@@ -76,16 +76,16 @@ def receive_subcontract(
         - row_int(updated, "received_qty")
         - row_int(updated, "rejected_qty")
     )
-    return {
+    return verdict_payload(
+        status,
         **updated,
-        "outstanding_qty": outstanding,
-        "payable_cents": _payable(updated),
-        "reject_rate_pct": v.percent_text(
+        outstanding_qty=outstanding,
+        payable_cents=_payable(updated),
+        reject_rate_pct=v.percent_text(
             row_int(updated, "rejected_qty"),
             row_int(updated, "received_qty") + row_int(updated, "rejected_qty"),
         ),
-        "verdict": status,
-    }
+    )
 
 
 def close_subcontract(session: Session, order_id: int, *, actor: str) -> Payload:
@@ -108,7 +108,7 @@ def close_subcontract(session: Session, order_id: int, *, actor: str) -> Payload
             expect={"status": "received"},
         )
         closed = get_record(session, entity("subcontract-order"), order_id)
-    return {**closed, "payable_cents": _payable(closed), "verdict": "closed"}
+    return verdict_payload("closed", **closed, payable_cents=_payable(closed))
 
 
 def subcontract_board(session: Session, *, as_of: str) -> BoardResult:

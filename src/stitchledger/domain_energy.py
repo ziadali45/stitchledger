@@ -16,7 +16,7 @@ from stitchledger import validate as v
 from stitchledger.domain_incentives import validate_period
 from stitchledger.errors import refused
 from stitchledger.records import create_record, get_record
-from stitchledger.render import BoardResult, Payload
+from stitchledger.render import BoardResult, Payload, verdict_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, require_row, row_int
 
@@ -78,12 +78,9 @@ def record_reading(session: Session, raw: dict[str, object], *, actor: str) -> P
             },
             internal=True,
         )
-    return {
-        **created,
-        "meter_code": meter["code"],
-        "unit": meter["unit"],
-        "verdict": record_reading_verdict,
-    }
+    return verdict_payload(
+        record_reading_verdict, **created, meter_code=meter["code"], unit=meter["unit"]
+    )
 
 
 def energy_board(session: Session, *, period: str) -> BoardResult:
