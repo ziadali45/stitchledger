@@ -15,7 +15,7 @@ from datetime import date
 from stitchledger import validate as v
 from stitchledger.errors import refused
 from stitchledger.records import create_record, get_record, transition_record, update_record
-from stitchledger.render import BoardResult, Payload
+from stitchledger.render import BoardResult, Payload, verdict_payload
 from stitchledger.specs import entity
 from stitchledger.store import Row, Session, require_row, row_int
 
@@ -72,13 +72,9 @@ def propose_amendment(session: Session, raw: dict[str, object], *, actor: str) -
                 current=current,
             )
         created = create_record(session, entity("order-amendment"), raw)
-    return {
-        **created,
-        "po_code": order["code"],
-        "current_value": current,
-        "proposed_value": proposed,
-        "verdict": "proposed",
-    }
+    return verdict_payload(
+        "proposed", **created, po_code=order["code"], current_value=current, proposed_value=proposed
+    )
 
 
 def approve_amendment(session: Session, amendment_id: int, *, actor: str) -> Payload:
@@ -93,7 +89,7 @@ def approve_amendment(session: Session, amendment_id: int, *, actor: str) -> Pay
     moved = transition_record(
         session, entity("order-amendment"), amendment_id, "approved", internal=True
     )
-    return {**moved, "verdict": "approved"}
+    return verdict_payload("approved", **moved)
 
 
 def _produced_floor(session: Session, po_id: int) -> int:
@@ -170,16 +166,16 @@ def apply_amendment(session: Session, amendment_id: int, *, as_of: str, actor: s
         )
     value_before = row_int(order, "quantity") * row_int(order, "unit_price_cents")
     value_after = row_int(updated, "quantity") * row_int(updated, "unit_price_cents")
-    return {
+    return verdict_payload(
+        "applied",
         **moved,
-        "po_code": order["code"],
-        "previous_value": current,
-        "applied_value": proposed,
-        "order_value_before_cents": value_before,
-        "order_value_after_cents": value_after,
-        "value_delta_cents": value_after - value_before,
-        "verdict": "applied",
-    }
+        po_code=order["code"],
+        previous_value=current,
+        applied_value=proposed,
+        order_value_before_cents=value_before,
+        order_value_after_cents=value_after,
+        value_delta_cents=value_after - value_before,
+    )
 
 
 def amendment_impact(session: Session, po_id: int) -> BoardResult:
