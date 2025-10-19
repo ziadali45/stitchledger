@@ -10,9 +10,31 @@ from datetime import date
 from decimal import ROUND_CEILING, Decimal
 
 from stitchledger import validate as v
-from stitchledger.domain_dispatch import daily_capacity, open_work, ratio_text
+from stitchledger.domain_dispatch import OpenWork, daily_capacity, open_work, ratio_text
 from stitchledger.render import BoardResult, Payload, board_payload
 from stitchledger.store import Session
+
+
+def _expedite_row(
+    order: OpenWork,
+    days_left: int,
+    ratio: Decimal,
+    shortfall: Decimal,
+    uplift_bp: int | None,
+    state: str,
+) -> Payload:
+    """One expedite-plan row; overdue and recoverable share the shape."""
+    return {
+        "po": order.po,
+        "buyer": order.buyer,
+        "ship_date": order.ship_date.isoformat(),
+        "remaining_minutes": str(v.quantize(order.remaining_minutes, "0.01")),
+        "business_days_left": days_left,
+        "critical_ratio": ratio_text(ratio),
+        "shortfall_minutes": str(v.quantize(shortfall, "0.01")),
+        "required_uplift_bp": uplift_bp,
+        "state": state,
+    }
 
 
 def expedite_plan(
@@ -41,17 +63,7 @@ def expedite_plan(
         if days_left <= 0:
             overdue.append(order.po)
             expedite_plan_rows.append(
-                {
-                    "po": order.po,
-                    "buyer": order.buyer,
-                    "ship_date": order.ship_date.isoformat(),
-                    "remaining_minutes": str(v.quantize(order.remaining_minutes, "0.01")),
-                    "business_days_left": days_left,
-                    "critical_ratio": ratio_text(ratio),
-                    "shortfall_minutes": str(v.quantize(order.remaining_minutes, "0.01")),
-                    "required_uplift_bp": None,
-                    "state": "overdue",
-                }
+                _expedite_row(order, days_left, ratio, order.remaining_minutes, None, "overdue")
             )
             continue
         window_capacity = capacity_per_day * days_left
@@ -60,17 +72,14 @@ def expedite_plan(
         if worst_uplift is None or uplift_bp > worst_uplift:
             worst_uplift = uplift_bp
         expedite_plan_rows.append(
-            {
-                "po": order.po,
-                "buyer": order.buyer,
-                "ship_date": order.ship_date.isoformat(),
-                "remaining_minutes": str(v.quantize(order.remaining_minutes, "0.01")),
-                "business_days_left": days_left,
-                "critical_ratio": ratio_text(ratio),
-                "shortfall_minutes": str(v.quantize(shortfall, "0.01")),
-                "required_uplift_bp": int(uplift_bp.to_integral_value(ROUND_CEILING)),
-                "state": "recoverable" if Decimal(overtime) >= uplift_bp else "short",
-            }
+            _expedite_row(
+                order,
+                days_left,
+                ratio,
+                shortfall,
+                int(uplift_bp.to_integral_value(ROUND_CEILING)),
+                "recoverable" if Decimal(overtime) >= uplift_bp else "short",
+            )
         )
     expedite_plan_rows.sort(key=lambda row: (str(row["ship_date"]), str(row["po"])))
     if overdue:

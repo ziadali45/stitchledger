@@ -79,12 +79,7 @@ def mixed_carton_plan(
                 "sizes": sizes,
                 "ratio": ratio,
                 "ratio_carton_contents": ratio_contents(ratio, per_carton),
-                "ratio_cartons": plan.ratio_cartons,
-                "solid_cartons": plan.solid_cartons,
-                "total_cartons": plan.total_cartons,
-                "solid_only_cartons": plan.solid_only_cartons,
-                "cartons_saved": plan.saving,
-                "part_cartons": plan.part_cartons,
+                **plan.payload(),
             }
         )
     fill = (
