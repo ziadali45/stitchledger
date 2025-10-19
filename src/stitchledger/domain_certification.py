@@ -15,7 +15,7 @@ from datetime import date
 from stitchledger import validate as v
 from stitchledger.errors import refused
 from stitchledger.records import create_record, get_record
-from stitchledger.render import BoardResult, Payload
+from stitchledger.render import BoardResult, Payload, verdict_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, require_row, row_int
 
@@ -39,7 +39,7 @@ def issue_certification(session: Session, raw: dict[str, object], *, actor: str)
     """Issue a certification with a validated validity window."""
     issued_date, expiry_date = _window(raw.get("issued_date"), raw.get("expiry_date"))
     created = create_record(session, entity("operator-certification"), raw)
-    return {**created, "valid_days": (expiry_date - issued_date).days, "verdict": "issued"}
+    return verdict_payload("issued", **created, valid_days=(expiry_date - issued_date).days)
 
 
 def renew_certification(
@@ -75,7 +75,7 @@ def renew_certification(
             expect={"status": str(cert["status"])},
         )
         renewed = get_record(session, entity("operator-certification"), certification_id)
-    return {**renewed, "valid_days": (expiry - issued).days, "verdict": "renewed"}
+    return verdict_payload("renewed", **renewed, valid_days=(expiry - issued).days)
 
 
 def certification_board(session: Session, *, as_of: str) -> BoardResult:

@@ -17,7 +17,7 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.errors import bad_transition, refused
 from stitchledger.records import create_record, get_record
-from stitchledger.render import BoardResult, Payload
+from stitchledger.render import BoardResult, Payload, verdict_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int
 
@@ -136,18 +136,18 @@ def recipe_cost(
     water_cents = amounts["liquor_litres"] / 1000 * water_cents_per_1000l
     energy_cents = amounts["heat_kwh"] * energy_cents_per_kwh
     recipe_cost_total = chemical_cents + water_cents + energy_cents
-    return {
-        "recipe_code": recipe["code"],
-        "quantity": recipe_cost_pieces,
+    return verdict_payload(
+        "priced",
+        recipe_code=recipe["code"],
+        quantity=recipe_cost_pieces,
         **amounts,
-        "chemical_cents": int(v.quantize(chemical_cents, "1")),
-        "water_cents": int(v.quantize(water_cents, "1")),
-        "energy_cents": int(v.quantize(energy_cents, "1")),
-        "total_cents": int(v.quantize(recipe_cost_total, "1")),
-        "total_usd": v.format_money(int(v.quantize(recipe_cost_total, "1"))),
-        "per_garment_cents": v.quantize(recipe_cost_total / recipe_cost_pieces, "0.01"),
-        "verdict": "priced",
-    }
+        chemical_cents=int(v.quantize(chemical_cents, "1")),
+        water_cents=int(v.quantize(water_cents, "1")),
+        energy_cents=int(v.quantize(energy_cents, "1")),
+        total_cents=int(v.quantize(recipe_cost_total, "1")),
+        total_usd=v.format_money(int(v.quantize(recipe_cost_total, "1"))),
+        per_garment_cents=v.quantize(recipe_cost_total / recipe_cost_pieces, "0.01"),
+    )
 
 
 def wash_board(session: Session) -> BoardResult:
