@@ -36,6 +36,17 @@ class PackingPlan:
     def saving(self) -> int:
         return self.solid_only_cartons - self.total_cartons
 
+    def payload(self) -> dict[str, object]:
+        """The plan's reported fields, one home for calc and board."""
+        return {
+            "ratio_cartons": self.ratio_cartons,
+            "solid_cartons": self.solid_cartons,
+            "total_cartons": self.total_cartons,
+            "solid_only_cartons": self.solid_only_cartons,
+            "cartons_saved": self.saving,
+            "part_cartons": self.part_cartons,
+        }
+
 
 def ratio_contents(ratio: dict[str, int], pieces_per_carton: int) -> dict[str, int]:
     """Pieces of each size in one ratio carton, largest-remainder exact."""
@@ -120,12 +131,7 @@ def mixed_carton_solver(values: Values) -> dict[str, object]:
     contents = ratio_contents(ratio, per_carton)
     return {
         "ratio_carton_contents": contents,
-        "ratio_cartons": plan.ratio_cartons,
-        "solid_cartons": plan.solid_cartons,
-        "total_cartons": plan.total_cartons,
-        "solid_only_cartons": plan.solid_only_cartons,
-        "cartons_saved": plan.saving,
-        "part_cartons": plan.part_cartons,
+        **plan.payload(),
         "fill_pct": pct(Decimal(plan.pieces), Decimal(plan.total_cartons * per_carton))
         if plan.total_cartons
         else Decimal(0),
