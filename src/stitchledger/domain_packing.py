@@ -17,7 +17,7 @@ import math
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.calc_packing import pack_sizes, ratio_contents
+from stitchledger.calc_packing import pack_sizes, ratio_contents, stowage_fields
 from stitchledger.domain_grading import parse_ratio_spec
 from stitchledger.errors import refused
 from stitchledger.records import get_record
@@ -220,25 +220,18 @@ def container_load_plan(
     by_volume = int(container_volume / carton_volume)
     average_kg = gross_kg / container_load_cartons if gross_kg else Decimal(0)
     by_weight = int(payload / average_kg) if average_kg else by_volume
-    per_container = min(by_volume, by_weight)
-    if per_container <= 0:
+    fields = stowage_fields(container_load_cartons, by_volume, by_weight)
+    if fields is None:
         raise refused(
             "carton_exceeds_container", "one carton exceeds the container volume or payload"
         )
-    containers = math.ceil(container_load_cartons / per_container)
-    last = container_load_cartons - (containers - 1) * per_container
+    fields["last_container_fill_pct"] = str(fields["last_container_fill_pct"])
     return ("unweighed_present" if unweighed else "planned"), {
         "po": container_load_order["code"],
         "cartons": container_load_cartons,
         "pieces": row_int(container_load_row, "pieces") if container_load_row else 0,
         "gross_kg": str(v.quantize(gross_kg, "0.001")),
         "unweighed_cartons": unweighed,
-        "cartons_per_container_by_volume": by_volume,
-        "cartons_per_container_by_weight": by_weight,
-        "cartons_per_container": per_container,
-        "limiting_factor": "volume" if by_volume <= by_weight else "weight",
-        "containers": containers,
-        "last_container_cartons": last,
-        "last_container_fill_pct": str(v.quantize(Decimal(last * 100) / per_container)),
+        **fields,
         "total_cbm": str(v.quantize(Decimal(container_load_cartons) * carton_volume, "0.001")),
     }
