@@ -138,19 +138,15 @@ def mixed_carton_solver(values: Values) -> dict[str, object]:
     }
 
 
-@C("cartons:i carton_cbm container_cbm carton_kg max_payload_kg")
-def container_stowage(values: Values) -> dict[str, object]:
-    """Containers needed, limited by whichever of volume/weight binds."""
-    cartons = values.positive_int("cartons")
-    carton_cbm = values.positive("carton_cbm")
-    container_cbm = values.positive("container_cbm")
-    carton_kg = values.positive("carton_kg")
-    payload = values.positive("max_payload_kg")
-    by_volume = int(container_cbm / carton_cbm)
-    by_weight = int(payload / carton_kg)
+def stowage_fields(cartons: int, by_volume: int, by_weight: int) -> dict[str, object] | None:
+    """Container stowage fields, or None when one carton cannot fit.
+
+    Whichever of volume or payload binds sets cartons per container;
+    the caller owns the refusal wording for its own surface.
+    """
     per_container = min(by_volume, by_weight)
     if per_container <= 0:
-        raise unusable("carton_exceeds_container", "one carton exceeds the container")
+        return None
     containers = math.ceil(cartons / per_container)
     last = cartons - (containers - 1) * per_container
     return {
@@ -162,6 +158,20 @@ def container_stowage(values: Values) -> dict[str, object]:
         "last_container_cartons": last,
         "last_container_fill_pct": pct(Decimal(last), Decimal(per_container)),
     }
+
+
+@C("cartons:i carton_cbm container_cbm carton_kg max_payload_kg")
+def container_stowage(values: Values) -> dict[str, object]:
+    """Containers needed, limited by whichever of volume/weight binds."""
+    cartons = values.positive_int("cartons")
+    carton_cbm = values.positive("carton_cbm")
+    container_cbm = values.positive("container_cbm")
+    carton_kg = values.positive("carton_kg")
+    payload = values.positive("max_payload_kg")
+    fields = stowage_fields(cartons, int(container_cbm / carton_cbm), int(payload / carton_kg))
+    if fields is None:
+        raise unusable("carton_exceeds_container", "one carton exceeds the container")
+    return fields
 
 
 @C("pieces:i air_cents_per_piece:i sea_cents_per_piece:i air_share_bp:bp")
