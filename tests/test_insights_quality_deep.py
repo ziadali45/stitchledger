@@ -38,7 +38,7 @@ def test_quality_deep_reports_listed_and_run(factory: Cli) -> None:
 
 
 def test_inspection_pass_by_buyer(factory: Cli) -> None:
-    factory.inspection("INS-Q", kind="final", lot_size=1000, aql="2.5")
+    factory.inspection("INS-Q", aql="2.5")
     result = report(factory, "inspection-pass-by-buyer")
     (row,) = result["rows"]
     assert row["buyer"] == "B-01"
@@ -61,7 +61,7 @@ def test_trim_stock_status_value(factory: Cli) -> None:
 
 
 def test_label_serial_ranges(factory: Cli) -> None:
-    factory.label_batch("LB-Q", kind="carton", prefix="CTN", start_serial=101, label_count=50)
+    factory.label_batch("LB-Q", start_serial=101)
     result = report(factory, "label-serial-ranges")
     (row,) = result["rows"]
     assert row["first_serial"] == 101

@@ -88,7 +88,7 @@ def test_bundle_stage_ageing(factory: Cli) -> None:
     factory.cut_plan(
         "CP-AGE", marker_length_m="6.5", plies=100, efficiency_bp=8500, planned_qty=650
     )
-    factory.bundle("BND-AGE", cut_plan_id="CP-AGE", colour="navy", size="M", quantity=50)
+    factory.bundle("BND-AGE", cut_plan_id="CP-AGE", quantity=50)
     result = report(factory, "bundle-stage-ageing")
     stages = {row["stage"]: row for row in result["rows"]}
     assert stages["cut"]["pieces"] == 50

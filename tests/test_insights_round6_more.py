@@ -41,7 +41,7 @@ def test_every_round6_more_report_runs_on_seeded_factory(factory: Cli) -> None:
 
 
 def test_cost_actual_per_piece_exact_cents(factory: Cli) -> None:
-    factory.cost_actual(category="fabric", amount_cents="4500.00", recorded_date="2026-03-10")
+    factory.cost_actual(amount_cents="4500.00", recorded_date="2026-03-10")
     factory.cost_actual(category="labour", amount_cents="1500.00", recorded_date="2026-03-11")
     payload = report(factory, "cost-actual-per-piece-by-order")
     row = next(item for item in payload["rows"] if item["po"] == "PO-1")

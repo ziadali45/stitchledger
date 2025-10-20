@@ -6,7 +6,7 @@ from tests.conftest import Cli, accept_final, inspect_roll_ok, make_bundle, pack
 
 
 def _closed_inspection(factory: Cli, code: str, inspector: str, defects: int = 0) -> None:
-    factory.inspection(code=code, kind="final", lot_size=1000, aql="2.5")
+    factory.inspection(code=code, aql="2.5")
     factory.ok(
         "inspection result",
         key=code,

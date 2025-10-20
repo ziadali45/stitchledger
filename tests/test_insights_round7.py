@@ -32,9 +32,7 @@ def test_round7_reports_run(factory: Cli) -> None:
 
 
 def test_invoice_due_month_outstanding(factory: Cli) -> None:
-    factory.invoice(
-        "INV-1", amount_cents="1000.00", issued_date="2026-04-05", due_date="2026-05-20"
-    )
+    factory.invoice("INV-1", amount_cents="1000.00")
     factory.ok("invoice pay", key="INV-1", amount="400.00")
     (row,) = _report(factory, "invoice-due-month-outstanding")["rows"]
     assert row["due_month"] == "2026-05"

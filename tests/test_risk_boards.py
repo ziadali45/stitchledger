@@ -6,7 +6,7 @@ from tests.conftest import Cli, inspect_roll_ok, produce, reserve
 
 
 def _inspection(factory: Cli, code: str, inspected: str) -> None:
-    factory.inspection(code=code, kind="final", lot_size=1000, aql="2.5")
+    factory.inspection(code=code, aql="2.5")
     factory.ok(
         "inspection result", key=code, defects_found=0, inspector="Nadia", inspected_date=inspected
     )
