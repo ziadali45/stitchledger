@@ -6,7 +6,7 @@ from tests.conftest import Cli
 
 
 def test_operator_spread_seeded_line(factory: Cli) -> None:
-    factory.line_operator(operator_code="OP-1", name="Amina", efficiency_bp=8000)
+    factory.line_operator(name="Amina", efficiency_bp=8000)
     board = factory.ok("people efficiency-spread", as_of="2026-03-20")
     assert board["lines"] >= 1
     (row,) = board["rows"]

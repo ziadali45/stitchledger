@@ -14,7 +14,7 @@ from stitchledger.engine import run_calc
 
 
 def _seed_workshop(factory: Cli) -> None:
-    factory.machine(code="M-1", kind="sewing")
+    factory.machine(code="M-1")
     factory.maintenance_job(code="JOB-1", kind="breakdown", scheduled_date="2026-03-01")
     factory.ok(
         "maintenance-job complete",
@@ -49,7 +49,7 @@ def _seed_workshop(factory: Cli) -> None:
     )
     lc_milestone(factory, "LC-1", pct_bp=3000, due_date="2026-03-01")
     certificate(factory, "CERT-1", "organic", "2026-05-01")
-    factory.operator_certification(code="CERT-OP1", skill="sewing", expiry_date="2026-04-15")
+    factory.operator_certification(code="CERT-OP1", expiry_date="2026-04-15")
     factory.wash_recipe(code="WR-1")
     factory.wash_batch(code="WB-1", quantity=500)
     factory.ok("wash-batch transition", key="WB-1", to="running")

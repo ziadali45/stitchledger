@@ -82,7 +82,7 @@ def test_amendment_queue_fresh_approved_and_stale(factory: Cli) -> None:
     empty = factory.ok("schedule amendment-queue", as_of="2026-03-31")
     assert empty["verdict"] == "no_open_amendments"
     assert empty["rows"] == []
-    factory.order_amendment(code="AMD-Q", kind="quantity", new_quantity=1200)
+    factory.order_amendment(code="AMD-Q", new_quantity=1200)
     factory.order_amendment(code="AMD-P", kind="price", new_price_cents="6.50")
     probe = factory.ok("schedule amendment-queue", as_of="2026-03-31", stale_days=365)
     created_day = probe["rows"][0]["created_day"]

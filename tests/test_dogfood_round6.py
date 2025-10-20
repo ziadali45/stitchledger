@@ -64,7 +64,7 @@ def test_round6_boards_agree_on_half_produced_order(factory: Cli) -> None:
 
 def test_round6_reports_read_the_same_rows(factory: Cli) -> None:
     _half_produced_order(factory)
-    factory.cost_actual(category="fabric", amount_cents="4500.00", recorded_date="2026-03-10")
+    factory.cost_actual(amount_cents="4500.00", recorded_date="2026-03-10")
     factory.cost_actual(category="labour", amount_cents="1500.00", recorded_date="2026-03-11")
 
     cost = factory.ok("report run", name="cost-actual-per-piece-by-order", as_of="2026-03-30")
@@ -86,7 +86,7 @@ def test_round6_reports_read_the_same_rows(factory: Cli) -> None:
 
 def test_cutting_stock_board_on_inspected_rolls(factory: Cli) -> None:
     for code, metres in (("R-A", "62"), ("R-B", "55"), ("R-C", "45"), ("R-D", "40")):
-        factory.fabric_roll(code, shade_lot="S1", length_m=metres, received_date="2026-01-10")
+        factory.fabric_roll(code, length_m=metres, received_date="2026-01-10")
         inspect_roll_ok(factory, code, metres)
     payload = factory.ok(
         "fabric cutting-stock-plan",

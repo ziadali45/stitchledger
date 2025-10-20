@@ -84,7 +84,7 @@ def test_orders_without_matrix_lines(factory: Cli) -> None:
 
 
 def test_styles_without_bom_and_operations(factory: Cli) -> None:
-    factory.style("ST-BARE", name="Bare style", category="dress", smv_minutes="15")
+    factory.style("ST-BARE", name="Bare style", smv_minutes="15")
     bom = report(factory, "styles-without-bom")
     assert [row["style"] for row in bom["rows"]] == ["ST-BARE"]
     operations = report(factory, "styles-without-operations")
@@ -166,7 +166,7 @@ def test_trim_low_stock_value(factory: Cli) -> None:
 
 
 def test_amendments_pending_age(factory: Cli) -> None:
-    factory.order_amendment("AMD-GAP", kind="quantity", new_quantity=1100)
+    factory.order_amendment("AMD-GAP", new_quantity=1100)
     legacy_row(
         factory,
         "UPDATE order_amendments SET created_at = '2026-03-01T00:00:00' WHERE code = 'AMD-GAP'",

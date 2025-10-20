@@ -8,7 +8,7 @@ from tests.conftest import Cli, make_bundle
 def inspection(
     factory: Cli, code: str, inspected: str, defects_found: int = 0, inspector: str = "Nadia"
 ) -> None:
-    factory.inspection(code=code, kind="final", lot_size=1000, aql="2.5")
+    factory.inspection(code=code, aql="2.5")
     factory.ok(
         "inspection result",
         key=code,
