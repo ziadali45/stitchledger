@@ -12,7 +12,7 @@ from datetime import date
 from inspect import Parameter, signature
 
 from stitchledger import validate as v
-from stitchledger.command_types import Arg, Command, CommandRow, Context, bound
+from stitchledger.command_types import Arg, Command, CommandOptions, CommandRow, Context, bound
 from stitchledger.records import resolve_ref
 from stitchledger.render import BoardResult, Payload, wrap_board_result
 from stitchledger.specs import BY_NAME
@@ -205,15 +205,10 @@ def domain_row(
         date_field=date_field,
         negative=predicate if (unless or negative) else None,
     )
-    return binder(
-        name,
-        handler,
-        args,
-        help=help,
-        mutation=mutation,
-        needs_db=needs_db,
-        needs_actor=needs_actor,
-    )
+    options: CommandOptions = {"help": help, "needs_db": needs_db, "needs_actor": needs_actor}
+    if mutation is not None:
+        options["mutation"] = mutation
+    return binder(name, handler, args, **options)
 
 
 # One declared domain-command table entry: path and function, the
