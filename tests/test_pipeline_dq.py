@@ -48,9 +48,7 @@ def test_watch_kinds_still_answer_zero(factory: Cli) -> None:
 
 
 def test_dq_ship_window_fails_when_ship_precedes_order(factory: Cli) -> None:
-    factory.purchase_order(
-        "PO-EARLY", quantity=100, order_date="2026-03-10", ship_date="2026-04-01"
-    )
+    factory.purchase_order("PO-EARLY", quantity=100, order_date="2026-03-10")
     legacy_row(
         factory,
         "UPDATE purchase_orders SET ship_date = ? WHERE code = ?",
@@ -98,7 +96,7 @@ def test_dq_lc_share_fails_when_over_subscribed(factory: Cli) -> None:
 
 
 def test_dq_booking_window_fails_when_eta_precedes_etd(factory: Cli) -> None:
-    factory.shipment_booking("BK-DQ", etd="2026-03-30", eta="2026-04-25")
+    factory.shipment_booking("BK-DQ")
     legacy_row(
         factory, "UPDATE shipment_bookings SET eta = ? WHERE code = ?", ("2026-03-01", "BK-DQ")
     )
@@ -184,7 +182,7 @@ def test_dq_inspection_sample_fails_beyond_lot(factory: Cli) -> None:
 
 
 def test_dq_defect_total_fails_on_mismatch(factory: Cli) -> None:
-    factory.inspection("INS-DT", lot_size=1000)
+    factory.inspection("INS-DT")
     factory.defect_record(
         inspection_id="INS-DT", defect_code="OPEN-SEAM", category="stitching", count=3
     )
@@ -273,11 +271,9 @@ def test_dq_operator_efficiency_fails_beyond_full(factory: Cli) -> None:
 
 def test_dq_incentive_cap_fails(factory: Cli) -> None:
     factory.incentive_scheme("INC-DQ", cap_cents_per_operator="20.00")
-    factory.line_operator(operator_code="OP-1", name="Omar", efficiency_bp=9000)
-    factory.production_entry(
-        entry_date="2026-03-10", hour=9, produced=500, defects=2, operators_present=25
-    )
-    factory.incentive_payout("PAY-DQ", scheme_id="INC-DQ", operator_code="OP-1", period="2026-03")
+    factory.line_operator(name="Omar", efficiency_bp=9000)
+    factory.production_entry(entry_date="2026-03-10", produced=500, defects=2, operators_present=25)
+    factory.incentive_payout("PAY-DQ", scheme_id="INC-DQ", period="2026-03")
     legacy_row(factory, "UPDATE incentive_payouts SET amount_cents = 2500 WHERE code = 'PAY-DQ'")
     run = factory.negative("pipeline run", kind="dq_incentive_cap", as_of="2026-03-20")
     assert run["summary"]["incentive_payouts_beyond_cap"] == 1
@@ -331,14 +327,14 @@ def test_dq_invoice_dates_fails(factory: Cli) -> None:
 
 
 def test_dq_sample_decision_fails(factory: Cli) -> None:
-    factory.sample("SMP-DQ", kind="fit", sent_date="2026-03-01", due_date="2026-03-15")
+    factory.sample("SMP-DQ", sent_date="2026-03-01", due_date="2026-03-15")
     legacy_row(factory, "UPDATE samples SET decision_date = '2026-02-01' WHERE code = 'SMP-DQ'")
     run = factory.negative("pipeline run", kind="dq_sample_decision", as_of="2026-03-20")
     assert run["summary"]["samples_decided_before_sent"] == 1
 
 
 def test_dq_maintenance_window_fails(factory: Cli) -> None:
-    factory.machine("M-DQ2", name="Lockstitch", kind="sewing", installed_date="2026-01-01")
+    factory.machine("M-DQ2", name="Lockstitch")
     factory.maintenance_job(
         "MJ-DQ", machine_id="M-DQ2", kind="preventive", scheduled_date="2026-03-10"
     )
@@ -350,9 +346,7 @@ def test_dq_maintenance_window_fails(factory: Cli) -> None:
 
 
 def test_dq_meter_cost_fails(factory: Cli) -> None:
-    factory.utility_meter(
-        "EL-1", name="Electric", kind="electricity", unit="kwh", rate_cents_per_unit="0.20"
-    )
+    factory.utility_meter("EL-1", name="Electric", unit="kwh", rate_cents_per_unit="0.20")
     factory.meter_reading("MR-DQ", meter_id="EL-1", reading_date="2026-03-01", value="1000")
     legacy_row(factory, "UPDATE meter_readings SET cost_cents = -1 WHERE code = 'MR-DQ'")
     run = factory.negative("pipeline run", kind="dq_meter_cost", as_of="2026-03-20")
@@ -360,14 +354,14 @@ def test_dq_meter_cost_fails(factory: Cli) -> None:
 
 
 def test_dq_label_serial_fails(factory: Cli) -> None:
-    factory.label_batch("LB-DQ", kind="carton", prefix="CTN", start_serial=1, label_count=100)
+    factory.label_batch("LB-DQ", label_count=100)
     legacy_row(factory, "UPDATE label_batches SET label_count = 0 WHERE code = 'LB-DQ'")
     run = factory.negative("pipeline run", kind="dq_label_serial", as_of="2026-03-20")
     assert run["summary"]["label_batches_nonpositive_count"] == 1
 
 
 def test_dq_wash_result_fails(factory: Cli) -> None:
-    factory.wash_recipe("WR-DQ", name="Enzyme", process="enzyme")
+    factory.wash_recipe("WR-DQ", name="Enzyme")
     factory.wash_batch("WB-DQ", recipe_id="WR-DQ", quantity=100, garment_weight_kg="30")
     legacy_row(factory, "UPDATE wash_batches SET status = 'done', result = '' WHERE code = 'WB-DQ'")
     run = factory.negative("pipeline run", kind="dq_wash_result", as_of="2026-03-20")
@@ -375,7 +369,7 @@ def test_dq_wash_result_fails(factory: Cli) -> None:
 
 
 def test_dq_amendment_change_fails(factory: Cli) -> None:
-    factory.order_amendment("AMD-DQ", kind="quantity", new_quantity=1100)
+    factory.order_amendment("AMD-DQ", new_quantity=1100)
     legacy_row(
         factory,
         "UPDATE order_amendments SET status = 'applied', new_quantity = NULL, "

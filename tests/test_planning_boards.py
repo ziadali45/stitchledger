@@ -50,7 +50,7 @@ def test_certificate_horizon_board_expired_and_expiring(factory: Cli) -> None:
 
 
 def test_certification_gap_board_cliff_skill(factory: Cli) -> None:
-    factory.operator_certification(code="CERT-OP1", skill="sewing", expiry_date="2026-04-15")
+    factory.operator_certification(code="CERT-OP1", expiry_date="2026-04-15")
     factory.operator_certification(
         code="CERT-OP2", operator_code="OP-2", skill="quality", expiry_date="2027-04-15"
     )
