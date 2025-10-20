@@ -197,7 +197,7 @@ def model_expr(expr: str, env: dict[str, object]) -> object:
         if isinstance(node, ast.Name):
             if node.id in env:
                 return env[node.id]
-            raise unusable("badmodel_expr", f"unknown model name {node.id!r}")
+            raise unusable("bad_model_expr", f"unknown model name {node.id!r}")
         if isinstance(node, ast.BinOp) and type(node.op) in ops:
             return ops[type(node.op)](visit(node.left), visit(node.right))
         if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.USub, ast.UAdd, ast.Not)):
@@ -242,6 +242,6 @@ def model_expr(expr: str, env: dict[str, object]) -> object:
                 return cast(Callable[..., object], helpers[node.func.id])(*args)
             if isinstance(node.func, ast.Name) and node.func.id == "Decimal":
                 return Decimal(str(args[0]))
-        raise unusable("badmodel_expr", f"unsupported model expression {expr!r}")
+        raise unusable("bad_model_expr", f"unsupported model expression {expr!r}")
 
     return visit(tree)
