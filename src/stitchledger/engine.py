@@ -11,12 +11,50 @@ before the function runs; unknown or missing inputs fail loudly.
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import Any, cast
 from dataclasses import dataclass
-from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
+from decimal import Decimal
 
 from stitchledger import validate as v
+from stitchledger.calc_expr import (
+    KJ_PER_KWH,
+    PER_METRE,
+    PI,
+    STEAM_MJ_PER_KG,
+    TEX_PER_NE,
+    WATER_KJ_PER_LITRE_DEGREE,
+    bath_litres,
+    ceil,
+    floor,
+    model_assignments,
+    model_expr,
+    pair_test,
+    pair_value,
+    paired_lengths,
+    pct,
+    poisson_acceptance,
+    ratio,
+    tex_from_ne,
+)
 from stitchledger.errors import out_of_range, unusable
+
+# Declared calculator arithmetic lives in calc_expr and is
+# re-exported here: calculator modules import one engine home.
+__all__ = [
+    "KJ_PER_KWH",
+    "PER_METRE",
+    "PI",
+    "STEAM_MJ_PER_KG",
+    "TEX_PER_NE",
+    "WATER_KJ_PER_LITRE_DEGREE",
+    "bath_litres",
+    "ceil",
+    "floor",
+    "paired_lengths",
+    "pct",
+    "poisson_acceptance",
+    "ratio",
+    "tex_from_ne",
+]
 
 
 class Values(dict[str, Decimal | int | str]):
@@ -265,7 +303,7 @@ class CalcGroup:
             field, mode, quantum = field_spec.split()
             if acc_a not in accessors or acc_b not in accessors or mode not in modes:
                 raise unusable("bad_pair_spec", f"cannot parse pair row {row!r}")
-            _pair_test(test, Decimal(1), Decimal(1))
+            pair_test(test, Decimal(1), Decimal(1))
 
             def fn(
                 values: Values,
@@ -282,8 +320,8 @@ class CalcGroup:
             ) -> CalcResult:
                 a = Decimal(getattr(values, acc_a)(first))
                 b = Decimal(getattr(values, acc_b)(second))
-                verdict = held if _pair_test(test, a, b) else low
-                return verdict, {field: _pair_value(mode, quantum, a, b)}
+                verdict = held if pair_test(test, a, b) else low
+                return verdict, {field: pair_value(mode, quantum, a, b)}
 
             self._spec(name, params, summary, fn)
 
@@ -304,8 +342,8 @@ class CalcGroup:
             for token in reads.split(","):
                 var, accessor, param = token.split(":")
                 read_specs.append((var, accessor, param))
-            derived_specs = _model_assignments(derived)
-            field_specs = _model_assignments(fields)
+            derived_specs = model_assignments(derived)
+            field_specs = model_assignments(fields)
             if verdict == "-":
                 held = low = test = ""
             else:
@@ -325,11 +363,11 @@ class CalcGroup:
                 for var, accessor, param in read_specs:
                     env[var] = getattr(values, accessor)(param)
                 for var, expr in derived_specs:
-                    env[var] = _model_expr(expr, env)
-                result = {field: _model_expr(expr, env) for field, expr in field_specs}
+                    env[var] = model_expr(expr, env)
+                result = {field: model_expr(expr, env) for field, expr in field_specs}
                 if not held:
                     return result
-                return (held if _model_expr(test, env) else low), result
+                return (held if model_expr(test, env) else low), result
 
             self._spec(name, params, first_line, fn)
 
@@ -339,238 +377,9 @@ class CalcGroup:
         return tuple(self._rows)
 
 
-def _pair_operand(token: str, a: Decimal, b: Decimal) -> Decimal:
-    """One side of a pair verdict test: a, b, a number, or a scaled a/b."""
-    if token[0] in "ab" and (len(token) == 1 or token[1] in "*/+-"):
-        base = a if token[0] == "a" else b
-        if len(token) == 1:
-            return base
-        factor = Decimal(token[2:])
-        if token[1] == "*":
-            return base * factor
-        if token[1] == "/":
-            return base / factor
-        if token[1] == "+":
-            return base + factor
-        return base - factor
-    return Decimal(token)
-
-
-def _pair_test(test: str, a: Decimal, b: Decimal) -> bool:
-    """Evaluate a declared pair verdict test such as ``a>=b/2``."""
-    for op in (">=", "<=", "==", "!=", ">", "<"):
-        if op in test:
-            left, right = test.split(op)
-            lhs = _pair_operand(left, a, b)
-            rhs = _pair_operand(right, a, b)
-            if op == ">=":
-                return lhs >= rhs
-            if op == "<=":
-                return lhs <= rhs
-            if op == "==":
-                return lhs == rhs
-            if op == "!=":
-                return lhs != rhs
-            if op == ">":
-                return lhs > rhs
-            return lhs < rhs
-    raise unusable("bad_pair_spec", f"cannot parse pair test {test!r}")
-
-
-def _pair_value(mode: str, quantum: str, a: Decimal, b: Decimal) -> Decimal:
-    """The single stated field of a pair calculator, exact Decimal."""
-    if mode == "pct":
-        return pct(a, b)
-    if mode == "ratio":
-        raw = a / b
-    elif mode == "diff":
-        raw = a - b
-    elif mode == "sum":
-        raw = a + b
-    elif mode == "prod":
-        raw = a * b
-    elif mode == "first":
-        raw = a
-    else:
-        raw = b
-    return raw if quantum == "-" else v.quantize(raw, quantum)
-
-
-def _model_assignments(spec: str) -> list[tuple[str, str]]:
-    """Parse ``name=expr;name=expr`` declared model assignments."""
-    if spec == "-":
-        return []
-    pairs = []
-    for chunk in spec.split(";"):
-        name, _, expr = chunk.partition("=")
-        pairs.append((name.strip(), expr.strip()))
-    return pairs
-
-
-_MODEL_CALLS = {"pct", "ceil", "floor", "ratio", "abs", "min", "max", "len", "sum", "str", "int"}
-
-
-def _model_expr(expr: str, env: dict[str, object]) -> object:
-    """Evaluate one declared model expression over Decimal values.
-
-    Only arithmetic, comparisons, boolean logic, conditional
-    expressions and the named exact helpers are allowed; anything
-    else refuses loudly instead of evaluating arbitrary code.
-    """
-    import ast
-    import operator
-
-    tree = ast.parse(expr, mode="eval").body
-    ops = {
-        ast.Add: operator.add,
-        ast.Sub: operator.sub,
-        ast.Mult: operator.mul,
-        ast.Div: operator.truediv,
-        ast.Mod: operator.mod,
-        ast.Pow: operator.pow,
-        ast.Gt: operator.gt,
-        ast.Lt: operator.lt,
-        ast.GtE: operator.ge,
-        ast.LtE: operator.le,
-        ast.Eq: operator.eq,
-        ast.NotEq: operator.ne,
-    }
-
-    def visit(node: ast.expr) -> object:
-        if isinstance(node, ast.Constant):
-            if isinstance(node.value, (int, float)):
-                return Decimal(str(node.value))
-            return node.value
-        if isinstance(node, ast.Name):
-            if node.id in env:
-                return env[node.id]
-            raise unusable("bad_model_expr", f"unknown model name {node.id!r}")
-        if isinstance(node, ast.BinOp) and type(node.op) in ops:
-            return ops[type(node.op)](visit(node.left), visit(node.right))
-        if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.USub, ast.UAdd, ast.Not)):
-            value = visit(node.operand)
-            if isinstance(node.op, ast.Not):
-                return not value
-            number = cast(Decimal, value)
-            return -number if isinstance(node.op, ast.USub) else +number
-        if isinstance(node, ast.BoolOp):
-            values = [visit(item) for item in node.values]
-            return all(values) if isinstance(node.op, ast.And) else any(values)
-        if isinstance(node, ast.Compare):
-            left = visit(node.left)
-            for op, comparator in zip(node.ops, node.comparators, strict=True):
-                right = visit(comparator)
-                if not ops[type(op)](left, right):
-                    return False
-                left = right
-            return True
-        if isinstance(node, ast.IfExp):
-            return visit(node.body if visit(node.test) else node.orelse)
-        if isinstance(node, ast.Call):
-            args = [visit(arg) for arg in node.args]
-            if isinstance(node.func, ast.Attribute) and node.func.attr == "quantize":
-                return v.quantize(
-                    cast(Decimal, args[0]), cast(str, args[1]) if len(args) > 1 else "0.01"
-                )
-            if isinstance(node.func, ast.Name) and node.func.id in _MODEL_CALLS:
-                helpers = {
-                    "pct": pct,
-                    "ceil": ceil,
-                    "floor": floor,
-                    "ratio": ratio,
-                    "abs": abs,
-                    "min": min,
-                    "max": max,
-                    "len": len,
-                    "sum": sum,
-                    "str": str,
-                    "int": int,
-                }
-                return cast(Callable[..., object], helpers[node.func.id])(*args)
-            if isinstance(node.func, ast.Name) and node.func.id == "Decimal":
-                return Decimal(str(args[0]))
-        raise unusable("bad_model_expr", f"unsupported model expression {expr!r}")
-
-    return visit(tree)
-
-
 def grouped(group: str) -> CalcGroup:
     """Bind a calculator group once so declared rows carry no repetition."""
     return CalcGroup(group)
-
-
-def pct(part: Decimal, whole: Decimal) -> Decimal:
-    if whole == 0:
-        raise unusable("division_by_zero", "denominator must not be zero")
-    return v.quantize(part * 100 / whole)
-
-
-def ratio(part: Decimal, whole: Decimal, places: str = "0.0001") -> Decimal:
-    if whole == 0:
-        raise unusable("division_by_zero", "denominator must not be zero")
-    return v.quantize(part / whole, places)
-
-
-def paired_lengths(
-    left: list[Decimal] | list[int], right: list[Decimal] | list[int], names: str
-) -> int:
-    """Refuse paired lists of different lengths; return the common length."""
-    if len(left) != len(right):
-        raise unusable(
-            "length_mismatch",
-            f"{names} must have the same number of entries ({len(left)} != {len(right)})",
-        )
-    return len(left)
-
-
-def ceil(value: Decimal) -> int:
-    """Smallest whole unit at or above ``value`` (pieces, cents, people)."""
-    return int(value.to_integral_value(rounding=ROUND_CEILING))
-
-
-def floor(value: Decimal) -> int:
-    """Largest whole unit at or below ``value``."""
-    return int(value.to_integral_value(rounding=ROUND_FLOOR))
-
-
-# Cotton-count conversion and inch/metre density factors, stated once
-# for every yarn and fabric-construction calculator.
-TEX_PER_NE = Decimal("590.54")
-# Specific heat of water and latent heat of steam: heating one litre
-# by one degree takes 4.186 kJ; condensing one kilogram of steam
-# releases about 2.257 MJ at atmospheric pressure.
-WATER_KJ_PER_LITRE_DEGREE = Decimal("4.186")
-STEAM_MJ_PER_KG = Decimal("2.257")
-KJ_PER_KWH = Decimal(3600)
-PER_METRE = Decimal("39.3701")
-PI = Decimal("3.141592653589793")
-
-
-def bath_litres(fabric_kg: Decimal, liquor_ratio: Decimal) -> Decimal:
-    """Bath volume for a fabric weight at a stated liquor ratio."""
-    return fabric_kg * liquor_ratio
-
-
-def tex_from_ne(ne: Decimal) -> Decimal:
-    """Direct count (grams per kilometre) for an English cotton count."""
-    return TEX_PER_NE / ne
-
-
-def poisson_acceptance(sample_size: int, accept_no: int, defect_rate: Decimal) -> Decimal:
-    """Poisson probability of accepting a lot at a true defect rate.
-
-    One home for the approximation the AQL, rectifying and switching
-    arithmetic share; ``defect_rate`` is a fraction, not a percent.
-    """
-    lam = Decimal(sample_size) * defect_rate
-    if lam == 0:
-        return Decimal(1)
-    term = (-lam).exp()
-    prob = term
-    for k in range(1, accept_no + 1):
-        term = term * lam / k
-        prob += term
-    return prob
 
 
 def _convert(param: Param, raw: object) -> Decimal | int | str:
