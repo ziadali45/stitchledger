@@ -176,7 +176,9 @@ python3 scripts/duplication.py --check
 
 Tests assert outcomes through the real CLI (text, JSON and exit codes).
 Coverage floor, duplication ceilings and the command reference are gated in
-CI and ratchet in one direction only: coverage up, duplication down.
+CI and ratchet in one direction only: coverage up, duplication down. The
+duplication gate is currently red against its ceilings (see the changelog
+known limitations); the ceilings were not raised to hide it.
 
 ## Licence
 

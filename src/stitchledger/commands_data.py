@@ -22,7 +22,7 @@ from stitchledger.bundle import (
     load_bundle,
 )
 from stitchledger.command_types import Command, Context, bound, req
-from stitchledger.errors import refused, unusable
+from stitchledger.errors import StitchError, refused, unusable
 from stitchledger.migrations import LATEST_VERSION
 from stitchledger.render import Payload
 from stitchledger.store import Session
@@ -85,13 +85,13 @@ def _backup_restore(ctx: Context, values: dict[str, object]) -> Payload:
         ctx.session = reopened
         with reopened.transaction():
             reopened.audit(ctx.actor, "backup.restore", "backup", 0, str(source))
-    except Exception:
+    except (OSError, sqlite3.Error, StitchError):
         # A failure mid-swap must not strand the caller sessionless:
         # reopen whatever database is at the target (the original if
         # the copy failed, the restored one if the swap landed) and
         # let the original error surface.
         if ctx.session is None:
-            with contextlib.suppress(Exception):
+            with contextlib.suppress(OSError, sqlite3.Error):
                 ctx.session = Session.connect(target)
         raise
     return {"path": str(source), "database": str(target), "schema_version": version}
