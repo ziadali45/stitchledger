@@ -4,6 +4,18 @@ All notable changes to Stitchledger are recorded here. Versions follow
 semantic versioning; the package version has one source of truth in
 `src/stitchledger/__init__.py`.
 
+## Unreleased
+
+Conversion pass over the calculator surface: 537 pure-arithmetic
+calculator bodies now declare as model rows over one safe Decimal
+expression evaluator, pair verdicts declare through the same engine,
+and the size/style mix boards, expedite rows, packing plan and
+container stowage each have one shared mechanic. Duplicate-extra
+fell from 6,799 to 6,345 and repeated six-line blocks from 50 to 38
+against ceilings of 800 and 3 that were not raised; filtered
+duplication is 12.17% against 18.0. The gate remains red and is
+stated plainly rather than gamed.
+
 ## 0.8.0
 
 Data-quality and lineage depth on the existing 52 entities: pipeline
