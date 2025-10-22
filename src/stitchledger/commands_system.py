@@ -12,7 +12,7 @@ from datetime import date
 from stitchledger import __version__
 from stitchledger import validate as v
 from stitchledger.command_types import Arg, Command, Context, bound, num, opt, req
-from stitchledger.errors import unusable
+from stitchledger.errors import fail
 from stitchledger.migrations import LATEST_VERSION
 from stitchledger.observability import health_check, metrics_text
 from stitchledger.records import require_actor
@@ -320,7 +320,7 @@ def _settings_set(ctx: Context, values: dict[str, object]) -> Payload:
     key = v.require_code(values["key"], "key")
     value = v.require_text(values["value"], "value", max_len=500)
     if key not in SETTING_RULES:
-        raise unusable(
+        fail(
             "unknown_setting",
             f"setting {key!r} is not tunable; known: {', '.join(SETTING_RULES)}",
             key=key,

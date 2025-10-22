@@ -11,7 +11,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.errors import bad_transition, duplicate, refused, unusable
+from stitchledger.errors import bad_transition, duplicate, fail, refuse
 from stitchledger.record_coerce import coerce, coerce_field, get_record, present, resolve_ref
 from stitchledger.render import Payload
 from stitchledger.spec_types import Entity, role_can
@@ -47,14 +47,14 @@ def create_record(
     if not internal:
         for name in entity.guarded_fields:
             if name in raw:
-                raise unusable(
+                fail(
                     "guarded_field",
                     f"{entity.name} {name} is set by its domain command, not create",
                     field=name,
                 )
         status = entity.field(entity.status_field) if entity.status_field else None
         if status is not None and raw.get(entity.status_field, status.default) != status.default:
-            raise unusable(
+            fail(
                 "guarded_field",
                 f"{entity.name} starts as {status.default}; use transition or its domain command",
                 field=entity.status_field,
@@ -121,17 +121,17 @@ def update_record(
     session: Session, entity: Entity, key: object, raw: dict[str, object], *, actor: str = ""
 ) -> Row:
     if not raw:
-        raise unusable("empty_update", "no fields to update")
+        fail("empty_update", "no fields to update")
     for name in entity.guarded_fields:
         if name in raw:
-            raise unusable(
+            fail(
                 "guarded_field",
                 f"{entity.name} {name} is set by its domain command, not update",
                 field=name,
             )
     for forbidden in ("code", entity.status_field):
         if forbidden and forbidden in raw:
-            raise unusable(
+            fail(
                 "immutable_field",
                 f"{forbidden} cannot change through update"
                 + ("; use transition" if forbidden == entity.status_field else ""),
@@ -163,10 +163,10 @@ def transition_record(
     the domain command that owns a guarded target and has already run
     its checks (loading, approval, payment)."""
     if not entity.status_field or not entity.transitions:
-        raise unusable("no_transitions", f"{entity.name} has no status transitions")
+        fail("no_transitions", f"{entity.name} has no status transitions")
     v.require_choice(to_status, "to", entity.statuses)
     if to_status in entity.guarded_transitions and not internal:
-        raise refused(
+        refuse(
             "guarded_transition",
             f"{entity.name} reaches {to_status} through its domain command, not transition",
             to=to_status,
@@ -201,11 +201,11 @@ def require_actor(session: Session, actor: str, permission: str) -> Row:
     code = v.require_code(actor, "actor")
     require_actor_row = session.fetchone("SELECT * FROM actors WHERE code = ?", (code,))
     if require_actor_row is None:
-        raise refused("actor_unknown", f"actor {code!r} is not registered", actor=code)
+        refuse("actor_unknown", f"actor {code!r} is not registered", actor=code)
     if require_actor_row["status"] != "active":
-        raise refused("actor_suspended", f"actor {code!r} is suspended", actor=code)
+        refuse("actor_suspended", f"actor {code!r} is suspended", actor=code)
     if not role_can(row_text(require_actor_row, "role"), permission):
-        raise refused(
+        refuse(
             "permission_denied",
             f"actor {code!r} with role {require_actor_row['role']} lacks permission {permission!r}",
             actor=code,

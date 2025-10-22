@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from stitchledger.errors import unusable
+from stitchledger.errors import fail
 from stitchledger.spec_types import Entity
 from stitchledger.specs_commercial import COMMERCIAL_ENTITIES
 from stitchledger.specs_core import CORE_ENTITIES
@@ -20,7 +20,7 @@ BY_TABLE: dict[str, Entity] = {entity.table: entity for entity in ENTITIES}
 def entity(name: str) -> Entity:
     found = BY_NAME.get(name)
     if found is None:
-        raise unusable("unknown_entity", f"unknown entity {name!r}", entity=name)
+        fail("unknown_entity", f"unknown entity {name!r}", entity=name)
     return found
 
 

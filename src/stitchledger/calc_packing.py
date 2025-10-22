@@ -16,7 +16,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.engine import Calc, Values, ceil, grouped, pct
-from stitchledger.errors import out_of_range, unusable
+from stitchledger.errors import fail, out_of_range
 
 C = grouped("planning")
 
@@ -52,7 +52,7 @@ def ratio_contents(ratio: dict[str, int], pieces_per_carton: int) -> dict[str, i
     """Pieces of each size in one ratio carton, largest-remainder exact."""
     total_ratio = sum(ratio.values())
     if total_ratio <= 0:
-        raise unusable("bad_ratio", "ratio must sum above zero")
+        fail("bad_ratio", "ratio must sum above zero")
     exact = {
         size: Decimal(pieces_per_carton * weight) / Decimal(total_ratio)
         for size, weight in ratio.items()
@@ -109,7 +109,7 @@ def pack_sizes(sizes: dict[str, int], ratio: dict[str, int], pieces_per_carton: 
         ):
             best = candidate
     if best is None:  # max_ratio >= 0 always yields the solid-only plan
-        raise unusable("no_plan", "no packing plan exists")
+        fail("no_plan", "no packing plan exists")
     return best
 
 
@@ -170,7 +170,7 @@ def container_stowage(values: Values) -> dict[str, object]:
     payload = values.positive("max_payload_kg")
     fields = stowage_fields(cartons, int(container_cbm / carton_cbm), int(payload / carton_kg))
     if fields is None:
-        raise unusable("carton_exceeds_container", "one carton exceeds the container")
+        fail("carton_exceeds_container", "one carton exceeds the container")
     return fields
 
 

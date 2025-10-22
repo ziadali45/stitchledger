@@ -15,7 +15,7 @@ from decimal import ROUND_HALF_EVEN, Decimal
 
 from stitchledger import validate as v
 from stitchledger.dates import business_days_between
-from stitchledger.errors import refused
+from stitchledger.errors import refuse
 from stitchledger.records import get_record
 from stitchledger.render import BoardResult, Payload
 from stitchledger.specs import entity
@@ -115,7 +115,7 @@ def tna_slack(session: Session, po_id: int, *, as_of: date) -> BoardResult:
         (po_id,),
     )
     if not tasks:
-        raise refused(
+        refuse(
             "no_tna", f"purchase order {tna_slack_order['code']} has no TNA calendar; generate one"
         )
     pending = [t for t in tasks if t["status"] in {"pending", "blocked"}]
@@ -162,7 +162,7 @@ def material_requirements(session: Session, po_id: int) -> BoardResult:
         (style_id,),
     )
     if not bom:
-        raise refused("no_bom", "style has no bill of material to explode")
+        refuse("no_bom", "style has no bill of material to explode")
     # Prefetch committed/available totals for every BOM item in three
     # queries total; the loop below is arithmetic only, no per-line SQL.
     committed_fabric = _sum_by(

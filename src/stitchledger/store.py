@@ -20,7 +20,7 @@ from pathlib import Path
 from types import TracebackType
 from typing import Protocol, cast
 
-from stitchledger.errors import refused, unusable
+from stitchledger.errors import fail, refuse, refused, unusable
 from stitchledger.migrations import TABLES, apply_migrations, current_version
 
 _IDENT = re.compile(r"^[a-z][a-z0-9_]*$")
@@ -33,7 +33,7 @@ def now_iso() -> str:
 
 def check_table(table: str) -> str:
     if table not in TABLES:
-        raise unusable("bad_table", f"unknown table {table!r}")
+        fail("bad_table", f"unknown table {table!r}")
     return table
 
 
@@ -48,7 +48,7 @@ def require_row(row: Row | None, what: str) -> Row:
     (exit 2) instead of an assert that vanishes under ``python -O``.
     """
     if row is None:
-        raise unusable("internal_error", f"expected one {what} row, found none")
+        fail("internal_error", f"expected one {what} row, found none")
     return row
 
 
@@ -56,7 +56,7 @@ def row_int(row: Row, key: str) -> int:
     """Typed integer column access; a wrong stored type fails loudly."""
     value = row[key]
     if isinstance(value, bool) or not isinstance(value, int):
-        raise unusable("bad_row_value", f"column {key} is not an integer", column=key)
+        fail("bad_row_value", f"column {key} is not an integer", column=key)
     return value
 
 
@@ -72,7 +72,7 @@ def row_decimal(row: Row, key: str) -> Decimal:
 def row_text(row: Row, key: str) -> str:
     value = row[key]
     if not isinstance(value, str):
-        raise unusable("bad_row_value", f"column {key} is not text", column=key)
+        fail("bad_row_value", f"column {key} is not text", column=key)
     return value
 
 
@@ -210,7 +210,7 @@ def register_decimal_sql(conn: sqlite3.Connection) -> None:
 
 def check_column(column: str) -> str:
     if not _IDENT.match(column):
-        raise unusable("bad_column", f"unknown column {column!r}")
+        fail("bad_column", f"unknown column {column!r}")
     return column
 
 
@@ -231,9 +231,7 @@ class Session:
     @classmethod
     def connect(cls, path: Path, *, create: bool = False) -> Session:
         if path != Path(":memory:") and not path.exists() and not create:
-            raise unusable(
-                "db_missing", f"database {path} does not exist; run init first", path=str(path)
-            )
+            fail("db_missing", f"database {path} does not exist; run init first", path=str(path))
         if path != Path(":memory:"):
             path.parent.mkdir(parents=True, exist_ok=True)
         existed = path.exists()
@@ -277,7 +275,7 @@ class Session:
 
     def _require_open(self) -> None:
         if self._closed:
-            raise refused("session_closed", "database session is closed")
+            refuse("session_closed", "database session is closed")
 
     @contextmanager
     def transaction(self) -> Iterator[Session]:
@@ -341,7 +339,7 @@ class Session:
     def _resolve_actor(self, actor: str) -> str:
         resolved = actor or self.actor
         if not resolved:
-            raise refused("actor_required", "audited writes need an actor bound to the session")
+            refuse("actor_required", "audited writes need an actor bound to the session")
         return resolved
 
     def audit(
@@ -391,7 +389,7 @@ class Session:
         """Update one row, optionally guarded by expected current values."""
         check_table(table)
         if not values:
-            raise unusable("empty_update", "no fields to update")
+            fail("empty_update", "no fields to update")
         assignments = ", ".join(f"{check_column(name)} = ?" for name in values)
         params: list[Value] = list(values.values())
         where = "id = ?"
@@ -406,7 +404,7 @@ class Session:
             except sqlite3.IntegrityError as exc:
                 raise refused("integrity_error", f"{table}: {exc}") from exc
             if cursor.rowcount == 0:
-                raise refused(
+                refuse(
                     "stale_record",
                     f"{table} {row_id} changed underneath this operation",
                     entity=table,

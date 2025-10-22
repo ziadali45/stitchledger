@@ -12,7 +12,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, paired_lengths, pct
-from stitchledger.errors import out_of_range, unusable
+from stitchledger.errors import fail, out_of_range
 
 C = grouped("production")
 
@@ -29,7 +29,7 @@ def multi_skill_flexibility(values: Values) -> CalcResult:
     coverage = values.int_list("operators_per_operation")
     operations = values.positive_int("operations")
     if len(coverage) != operations:
-        raise unusable(
+        fail(
             "length_mismatch",
             f"operators_per_operation has {len(coverage)} entries for {operations} operations",
         )

@@ -6,7 +6,7 @@ from datetime import date
 
 from stitchledger import validate as v
 from stitchledger.dates import add_business_days, business_days_between, parse_weekend
-from stitchledger.errors import bad_transition, refused
+from stitchledger.errors import bad_transition, refuse
 from stitchledger.records import create_record, get_record
 from stitchledger.render import BoardResult, Payload
 from stitchledger.specs import entity
@@ -156,7 +156,7 @@ def close_order(
             (po_id,),
         )
         if shipped < ordered:
-            raise refused(
+            refuse(
                 "shipment_short",
                 f"shipped {shipped} of {ordered} pieces; order stays open",
                 ordered=ordered,
@@ -172,13 +172,13 @@ def close_order(
         invoice_count = row_int(close_order_invoices, "invoices") if close_order_invoices else 0
         outstanding = row_int(close_order_invoices, "outstanding") if close_order_invoices else 0
         if outstanding:
-            raise refused(
+            refuse(
                 "invoice_outstanding",
                 f"invoice balance {outstanding} cents is still outstanding",
                 outstanding_cents=outstanding,
             )
         if not invoice_count and not allow_uninvoiced:
-            raise refused(
+            refuse(
                 "invoice_missing",
                 "order has no invoice; pass --allow-uninvoiced to close anyway",
                 po=str(close_order_value["code"]),

@@ -27,7 +27,7 @@ from stitchledger.calc_safety_models import SAFETY_MODEL_CALCS
 from stitchledger.calc_switching import SWITCHING_CALCS
 from stitchledger.calc_workplace_models import WORKPLACE_MODEL_CALCS
 from stitchledger.engine import Calc, CalcResult, Values, grouped, pct, poisson_acceptance
-from stitchledger.errors import out_of_range, unusable
+from stitchledger.errors import fail, out_of_range
 from stitchledger.store import row_int
 
 C = grouped("quality")
@@ -77,7 +77,7 @@ def aql_plan(lot_size: int, aql: str) -> dict[str, object]:
     if lot_size <= 0:
         raise out_of_range("lot_size must be positive", field="lot_size")
     if aql not in AQL_LEVELS:
-        raise unusable("bad_choice", f"aql must be one of {AQL_LEVELS}", field="aql")
+        fail("bad_choice", f"aql must be one of {AQL_LEVELS}", field="aql")
     for ceiling, letter, sample in AQL_LOTS:
         if lot_size <= ceiling:
             sample = min(sample, lot_size)

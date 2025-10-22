@@ -22,7 +22,7 @@ from stitchledger.bundle import (
     load_bundle,
 )
 from stitchledger.command_types import Command, Context, bound, req
-from stitchledger.errors import StitchError, refused, unusable
+from stitchledger.errors import StitchError, fail, refuse, refused
 from stitchledger.migrations import LATEST_VERSION
 from stitchledger.render import Payload
 from stitchledger.store import Session
@@ -53,12 +53,12 @@ def _backup_create(ctx: Context, values: dict[str, object]) -> Payload:
 def _backup_restore(ctx: Context, values: dict[str, object]) -> Payload:
     source = Path(v.require_text(values["path"], "path", max_len=500))
     if not source.exists():
-        raise unusable("backup_missing", f"backup {source} does not exist")
+        fail("backup_missing", f"backup {source} does not exist")
     probe = sqlite3.connect(f"file:{source}?mode=ro", uri=True)
     try:
         integrity = probe.execute("PRAGMA integrity_check").fetchone()
         if not integrity or integrity[0] != "ok":
-            raise refused("backup_corrupt", "backup failed integrity check")
+            refuse("backup_corrupt", "backup failed integrity check")
         backup_restore_row = probe.execute("SELECT MAX(version) FROM schema_meta").fetchone()
         version = int(backup_restore_row[0]) if backup_restore_row and backup_restore_row[0] else 0
     except sqlite3.DatabaseError as exc:
@@ -66,7 +66,7 @@ def _backup_restore(ctx: Context, values: dict[str, object]) -> Payload:
     finally:
         probe.close()
     if version == 0 or version > LATEST_VERSION:
-        raise refused("backup_version", f"backup schema version {version} is not supported")
+        refuse("backup_version", f"backup schema version {version} is not supported")
     session = ctx.db()
     target = ctx.settings.db_path
     session.close()

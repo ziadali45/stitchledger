@@ -13,7 +13,7 @@ from datetime import date
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.errors import StitchError, bad_transition, refused
+from stitchledger.errors import StitchError, bad_transition, refuse
 from stitchledger.records import get_record
 from stitchledger.render import BoardResult, Payload, board_payload
 from stitchledger.specs import entity
@@ -188,7 +188,7 @@ def close_finding(session: Session, key: object, *, actor: str) -> Payload:
         )
         if close_finding_rows and any(row["status"] != "verified" for row in close_finding_rows):
             open_actions = sum(1 for row in close_finding_rows if row["status"] != "verified")
-            raise refused(
+            refuse(
                 "capa_incomplete",
                 f"{open_actions} CAPA action(s) are not verified; finding stays open",
                 open_actions=open_actions,
@@ -215,7 +215,7 @@ def verify_capa(session: Session, key: object, *, actor: str) -> Payload:
                 **{"from": str(action["status"]), "to": "verified"},
             )
         if not str(action["evidence"] or "").strip():
-            raise refused(
+            refuse(
                 "evidence_required",
                 "CAPA verification needs recorded evidence; update evidence first",
                 capa_action=str(action["code"]),

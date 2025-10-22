@@ -20,7 +20,7 @@ from decimal import ROUND_CEILING, Decimal
 
 from stitchledger import validate as v
 from stitchledger.dates import add_business_days, business_days_between
-from stitchledger.errors import refused
+from stitchledger.errors import refuse
 from stitchledger.render import BoardResult, Payload, board_payload
 from stitchledger.store import Session, row_decimal, row_int
 
@@ -101,12 +101,12 @@ def daily_capacity(session: Session, efficiency_bp: int) -> tuple[Decimal, int]:
     """
     efficiency = Decimal(v.bp_range(efficiency_bp, "efficiency_bp")) / Decimal(10000)
     if efficiency == 0:
-        raise refused("zero_efficiency", "efficiency_bp must be above zero to plan capacity")
+        refuse("zero_efficiency", "efficiency_bp must be above zero to plan capacity")
     lines = session.fetchall(
         "SELECT operators, shift_minutes FROM sewing_lines WHERE status = 'active'"
     )
     if not lines:
-        raise refused("no_active_lines", "no active sewing line: dispatch has no capacity")
+        refuse("no_active_lines", "no active sewing line: dispatch has no capacity")
     staffed = sum(row_int(r, "operators") * row_int(r, "shift_minutes") for r in lines)
     return Decimal(staffed) * efficiency, len(lines)
 

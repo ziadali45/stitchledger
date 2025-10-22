@@ -12,7 +12,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.errors import out_of_range, refused, unusable
+from stitchledger.errors import fail, out_of_range, refuse
 from stitchledger.records import create_record, get_record
 from stitchledger.render import BoardResult, Payload, wrap_board_result
 from stitchledger.specs import entity
@@ -36,7 +36,7 @@ def grade_chart(session: Session, style_id: int, *, base_size: str) -> BoardResu
         (style_id,),
     )
     if not grade_chart_rows:
-        raise refused("no_grade_rules", f"style {style['code']} has no grade rules")
+        refuse("no_grade_rules", f"style {style['code']} has no grade rules")
     by_measurement: dict[str, list[Payload]] = {}
     for row in grade_chart_rows:
         by_measurement.setdefault(str(row["measurement"]), []).append(row)
@@ -45,7 +45,7 @@ def grade_chart(session: Session, style_id: int, *, base_size: str) -> BoardResu
     for measurement, rules in sorted(by_measurement.items()):
         sizes = [str(rule["size"]) for rule in rules]
         if base_size not in sizes:
-            raise refused(
+            refuse(
                 "base_size_missing",
                 f"measurement {measurement} has no rule for base size {base_size!r}",
                 measurement=measurement,
@@ -91,7 +91,7 @@ def allocate_ratio(total: int, ratios: list[int]) -> list[int]:
     if total < 0:
         raise out_of_range("total must not be negative", field="total")
     if not ratios or any(ratio < 0 for ratio in ratios) or sum(ratios) == 0:
-        raise unusable("bad_ratio", "ratios must be non-negative with a positive sum")
+        fail("bad_ratio", "ratios must be non-negative with a positive sum")
     weight = sum(ratios)
     exact = [Decimal(total * ratio) / Decimal(weight) for ratio in ratios]
     allocated = [int(allocate_ratio_value) for allocate_ratio_value in exact]
@@ -110,11 +110,11 @@ def parse_ratio_spec(spec: str) -> list[tuple[str, int]]:
         label, _, ratio = part.partition(":")
         label = label.strip()
         if not label or label in seen:
-            raise unusable("bad_ratio", f"duplicate or blank label in ratio spec {spec!r}")
+            fail("bad_ratio", f"duplicate or blank label in ratio spec {spec!r}")
         seen.add(label)
         pairs.append((label, v.nonnegative_int(ratio.strip(), "ratio")))
     if not pairs:
-        raise unusable("bad_ratio", "ratio spec is empty")
+        fail("bad_ratio", "ratio spec is empty")
     return pairs
 
 
@@ -141,12 +141,12 @@ def allocate_matrix(
         )
         available = row_int(matrix_order, "quantity") - other_total
         if available < 0:
-            raise refused(
+            refuse(
                 "matrix_over_allocated",
                 f"other colours allocate {other_total} of {row_int(matrix_order, 'quantity')}",
             )
         if existing and not replace:
-            raise refused(
+            refuse(
                 "matrix_exists",
                 f"colour {colour} already has {len(existing)} matrix lines; pass replace",
                 lines=len(existing),
@@ -198,14 +198,14 @@ def consumption_by_size(
     chart = wrap_board_result(grade_chart(session, style_id, base_size=base_size))
     all_rows = chart["rows"]
     if not isinstance(all_rows, list):  # grade_chart builds the row list itself
-        raise refused("db_corrupt", "grade chart rows are malformed")
+        refuse("db_corrupt", "grade chart rows are malformed")
     chest = [row for row in all_rows if isinstance(row, dict) and row["measurement"] == "chest"]
     if not chest:
-        raise refused("no_chest_rule", "consumption scaling needs a chest grade rule")
+        refuse("no_chest_rule", "consumption scaling needs a chest grade rule")
     base_row = next(row for row in chest if row["size"] == base_size)
     base_chest = Decimal(str(base_row["value"]))
     if base_chest <= 0:
-        raise refused("bad_grade_rule", "base chest measurement must be positive")
+        refuse("bad_grade_rule", "base chest measurement must be positive")
     consumption_by_rows = []
     for row in chest:
         factor = Decimal(str(row["value"])) / base_chest

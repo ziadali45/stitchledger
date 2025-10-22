@@ -18,18 +18,18 @@ from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
 from typing import cast
 
 from stitchledger import validate as v
-from stitchledger.errors import unusable
+from stitchledger.errors import fail
 
 
 def pct(part: Decimal, whole: Decimal) -> Decimal:
     if whole == 0:
-        raise unusable("division_by_zero", "denominator must not be zero")
+        fail("division_by_zero", "denominator must not be zero")
     return v.quantize(part * 100 / whole)
 
 
 def ratio(part: Decimal, whole: Decimal, places: str = "0.0001") -> Decimal:
     if whole == 0:
-        raise unusable("division_by_zero", "denominator must not be zero")
+        fail("division_by_zero", "denominator must not be zero")
     return v.quantize(part / whole, places)
 
 
@@ -38,7 +38,7 @@ def paired_lengths(
 ) -> int:
     """Refuse paired lists of different lengths; return the common length."""
     if len(left) != len(right):
-        raise unusable(
+        fail(
             "length_mismatch",
             f"{names} must have the same number of entries ({len(left)} != {len(right)})",
         )
@@ -130,7 +130,7 @@ def pair_test(test: str, a: Decimal, b: Decimal) -> bool:
             if op == ">":
                 return lhs > rhs
             return lhs < rhs
-    raise unusable("bad_pair_spec", f"cannot parse pair test {test!r}")
+    fail("bad_pair_spec", f"cannot parse pair test {test!r}")
 
 
 def pair_value(mode: str, quantum: str, a: Decimal, b: Decimal) -> Decimal:
@@ -197,7 +197,7 @@ def model_expr(expr: str, env: dict[str, object]) -> object:
         if isinstance(node, ast.Name):
             if node.id in env:
                 return env[node.id]
-            raise unusable("bad_model_expr", f"unknown model name {node.id!r}")
+            fail("bad_model_expr", f"unknown model name {node.id!r}")
         if isinstance(node, ast.BinOp) and type(node.op) in ops:
             return ops[type(node.op)](visit(node.left), visit(node.right))
         if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.USub, ast.UAdd, ast.Not)):
@@ -242,6 +242,6 @@ def model_expr(expr: str, env: dict[str, object]) -> object:
                 return cast(Callable[..., object], helpers[node.func.id])(*args)
             if isinstance(node.func, ast.Name) and node.func.id == "Decimal":
                 return Decimal(str(args[0]))
-        raise unusable("bad_model_expr", f"unsupported model expression {expr!r}")
+        fail("bad_model_expr", f"unsupported model expression {expr!r}")
 
     return visit(tree)

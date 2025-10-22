@@ -19,7 +19,7 @@ from pathlib import Path
 
 import jsonschema
 
-from stitchledger.errors import StitchError, refused, unusable
+from stitchledger.errors import StitchError, fail, refuse, refused, unusable
 from stitchledger.records import coerce
 from stitchledger.spec_types import PRIVILEGED_ROLES
 from stitchledger.specs import BY_TABLE, ENTITIES
@@ -90,7 +90,7 @@ def export_bundle(session: Session, path: Path, *, actor: str) -> dict[str, obje
     write_atomic_0600(path, json.dumps(bundle, indent=2, sort_keys=True, default=str) + "\n")
     tables = bundle["tables"]
     if not isinstance(tables, dict):
-        raise unusable("bundle_shape", "bundle tables must be an object")
+        fail("bundle_shape", "bundle tables must be an object")
     counts = {
         name: len(export_bundle_rows) if isinstance(export_bundle_rows, list) else 0
         for name, export_bundle_rows in tables.items()
@@ -109,13 +109,13 @@ def export_bundle(session: Session, path: Path, *, actor: str) -> dict[str, obje
 
 def load_bundle(path: Path) -> dict[str, object]:
     if not path.exists():
-        raise unusable("bundle_missing", f"bundle {path} does not exist", path=str(path))
+        fail("bundle_missing", f"bundle {path} does not exist", path=str(path))
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
         raise unusable("bundle_unreadable", f"bundle is not valid JSON: {exc}") from exc
     if not isinstance(data, dict):
-        raise unusable("bundle_contract_mismatch", "bundle root must be an object")
+        fail("bundle_contract_mismatch", "bundle root must be an object")
     return data
 
 
@@ -129,9 +129,9 @@ def check_bundle(data: dict[str, object]) -> dict[str, object]:
         ) from exc
     tables = data["tables"]
     if not isinstance(tables, dict):
-        raise refused("bundle_contract_mismatch", "bundle tables must be an object")
+        refuse("bundle_contract_mismatch", "bundle tables must be an object")
     if _stamp(tables) != data["stamp"]:
-        raise refused("bundle_contract_mismatch", "bundle stamp does not match tables payload")
+        refuse("bundle_contract_mismatch", "bundle stamp does not match tables payload")
     refusals: list[dict[str, object]] = []
     for table, check_bundle_rows in tables.items():
         if table == "audit_log":
@@ -163,7 +163,7 @@ def import_bundle(session: Session, path: Path, *, actor: str) -> tuple[dict[str
     check = check_bundle(data)
     tables = data["tables"]
     if not isinstance(tables, dict):
-        raise refused("bundle_contract_mismatch", "bundle tables must be an object")
+        refuse("bundle_contract_mismatch", "bundle tables must be an object")
     applied = 0
     refusals: list[dict[str, object]] = []
     for entity in ENTITIES:
@@ -196,9 +196,7 @@ def import_bundle(session: Session, path: Path, *, actor: str) -> tuple[dict[str
                     row_id = raw_row.get("id")
                     if row_id is not None:
                         if isinstance(row_id, bool) or not isinstance(row_id, int) or row_id < 1:
-                            raise refused(
-                                "bundle_bad_id", f"row id {row_id!r} is not a positive integer"
-                            )
+                            refuse("bundle_bad_id", f"row id {row_id!r} is not a positive integer")
                         values = {"id": row_id, **values}
                     if entity.has_created_at:
                         values["created_at"] = str(raw_row.get("created_at") or now_iso())

@@ -6,7 +6,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.domain_tna import close_order, generate_tna, late_risk, tna_status
-from stitchledger.errors import refused
+from stitchledger.errors import refuse
 from stitchledger.records import get_record
 from stitchledger.render import Payload
 from stitchledger.specs import entity
@@ -36,7 +36,7 @@ def po_matrix_check(session: Session, po_id: int) -> Payload:
 def require_matrix_balanced(session: Session, po_id: int) -> Payload:
     check = po_matrix_check(session, po_id)
     if not check["balanced"]:
-        raise refused(
+        refuse(
             "matrix_unbalanced",
             f"size matrix totals {check['matrix_total']} but PO quantity is {check['ordered']}",
             variance=check["variance"],

@@ -8,7 +8,7 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.calc_spc import SPC_CALCS
 from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, pct
-from stitchledger.errors import out_of_range, unusable
+from stitchledger.errors import fail, out_of_range
 
 C = grouped("quality")
 
@@ -110,9 +110,7 @@ def aql_switching(values: Values) -> dict[str, object]:
     """
     severity = str(values.get("severity", "normal"))
     if severity not in {"normal", "tightened", "reduced"}:
-        raise unusable(
-            "bad_choice", "severity must be normal, tightened or reduced", field="severity"
-        )
+        fail("bad_choice", "severity must be normal, tightened or reduced", field="severity")
     accepts = values.integer("consecutive_accepts")
     rejects = values.integer("rejects_in_last_five")
     if accepts < 0 or not 0 <= rejects <= 5:

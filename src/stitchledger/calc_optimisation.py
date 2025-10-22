@@ -14,7 +14,7 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.calc_service_models import SERVICE_MODEL_CALCS
 from stitchledger.engine import Calc, CalcResult, Values, grouped, paired_lengths, pct
-from stitchledger.errors import out_of_range, unusable
+from stitchledger.errors import fail, out_of_range
 
 C = grouped("planning")
 
@@ -109,7 +109,7 @@ def first_fit_decreasing(values: Values) -> CalcResult:
         raise out_of_range("carton_kg entries must be positive")
     overweight = [carton for carton in cartons if carton > first_fit_capacity]
     if overweight:
-        raise unusable(
+        fail(
             "carton_over_capacity",
             f"{len(overweight)} carton(s) exceed the {first_fit_capacity} kg capacity",
         )

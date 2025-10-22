@@ -11,7 +11,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.engine import Calc, CalcResult, Values, grouped, pct
-from stitchledger.errors import out_of_range, unusable
+from stitchledger.errors import fail, out_of_range
 
 C = grouped("production")
 
@@ -56,7 +56,7 @@ def skill_coverage_index(values: Values) -> CalcResult:
     required = values.positive_int("required_operators")
     advanced = values.integer("advanced_operators")
     if advanced > certified:
-        raise unusable("bad_counts", "advanced_operators cannot exceed certified_operators")
+        fail("bad_counts", "advanced_operators cannot exceed certified_operators")
     depth = certified + advanced
     index = Decimal(depth) * 100 / required
     if certified <= 1:

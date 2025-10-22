@@ -6,7 +6,7 @@ from datetime import date
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.errors import bad_transition, refused, unusable
+from stitchledger.errors import bad_transition, fail, refuse
 from stitchledger.records import get_record
 from stitchledger.render import Payload
 from stitchledger.specs import entity
@@ -25,7 +25,7 @@ def move_bundle(session: Session, key: object, *, to_stage: str, actor: str) -> 
         target = STAGES.index(to_stage)
         if target != current + 1:
             next_stage = STAGES[current + 1] if current + 1 < len(STAGES) else "none"
-            raise refused(
+            refuse(
                 "stage_skip",
                 f"bundle moves one stage at a time: {bundle['stage']} -> {next_stage}",
                 **{"from": bundle["stage"], "to": to_stage},
@@ -138,7 +138,7 @@ def cut_reconciliation(session: Session, po_id: int) -> Payload:
         (po_id, po_id, po_id, po_id),
     )
     if cut_reconciliation_row is None:  # aggregate SELECT always yields one row
-        raise unusable("db_corrupt", "aggregate query returned no row")
+        fail("db_corrupt", "aggregate query returned no row")
     ordered = row_int(cut_reconciliation_order, "quantity")
     return {
         "po": cut_reconciliation_order["code"],

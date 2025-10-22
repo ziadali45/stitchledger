@@ -13,7 +13,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, pct
-from stitchledger.errors import out_of_range, unusable
+from stitchledger.errors import fail, out_of_range
 
 C = grouped("planning")
 
@@ -30,7 +30,7 @@ def mm1_queue(values: Values) -> CalcResult:
     service = values.positive("service_minutes")
     utilisation = arrivals * service / Decimal(60)
     if utilisation >= 1:
-        raise unusable(
+        fail(
             "queue_unstable",
             f"arrivals {arrivals}/hour exceed one server at {service} minutes each",
         )
@@ -211,7 +211,7 @@ def bottleneck_buffer_days(values: Values) -> CalcResult:
     upstream = values.positive("upstream_per_day")
     variability = values.bp_frac("variability_bp")
     if upstream <= bottleneck:
-        raise unusable(
+        fail(
             "upstream_starves_bottleneck",
             f"upstream {upstream}/day cannot feed bottleneck {bottleneck}/day",
         )

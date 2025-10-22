@@ -16,7 +16,7 @@ from datetime import date
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.errors import bad_transition, refused
+from stitchledger.errors import bad_transition, refuse
 from stitchledger.records import create_record, get_record
 from stitchledger.render import BoardResult, Payload, board_payload, dated_payload
 from stitchledger.specs import entity
@@ -45,10 +45,10 @@ def create_accrual(session: Session, raw: dict[str, object], *, actor: str = "")
     """Accrue one late week for an order from its penalty clause."""
     days_late = v.nonnegative_int(raw.get("days_late"), "days_late")
     if days_late == 0:
-        raise refused("not_late", "days_late is zero; nothing to accrue")
+        refuse("not_late", "days_late is zero; nothing to accrue")
     week_no = v.positive_int(raw.get("week_no"), "week_no")
     if week_no != math.ceil(days_late / 7):
-        raise refused(
+        refuse(
             "week_mismatch",
             f"week_no {week_no} does not match {days_late} late days",
             expected_week=math.ceil(days_late / 7),
@@ -57,13 +57,13 @@ def create_accrual(session: Session, raw: dict[str, object], *, actor: str = "")
         create_accrual_order = get_record(session, entity("purchase-order"), raw.get("po_id"))
         penalty_bp = row_int(create_accrual_order, "penalty_bp_per_week")
         if penalty_bp == 0:
-            raise refused("no_penalty_clause", "order carries no late-penalty clause")
+            refuse("no_penalty_clause", "order carries no late-penalty clause")
         existing = session.fetchone(
             "SELECT code FROM penalty_accruals WHERE po_id = ? AND week_no = ?",
             (row_int(create_accrual_order, "id"), week_no),
         )
         if existing:
-            raise refused("accrual_exists", f"week {week_no} already accrued as {existing['code']}")
+            refuse("accrual_exists", f"week {week_no} already accrued as {existing['code']}")
         create_accrual_amount = accrual_amount(
             _order_value(create_accrual_order), penalty_bp, week_no, _cap_bp(session)
         )
@@ -224,7 +224,7 @@ def issue_debit_note(session: Session, raw: dict[str, object], *, actor: str) ->
             (row_int(issue_debit_order, "id"),),
         )
         if not accrued:
-            raise refused("nothing_accrued", "order has no accrued penalty weeks to invoice")
+            refuse("nothing_accrued", "order has no accrued penalty weeks to invoice")
         issue_debit_total = sum(row_int(row, "amount_cents") for row in accrued)
         note = create_record(
             session, entity("debit-note"), {**raw, "amount_cents": issue_debit_total}, internal=True
@@ -252,7 +252,7 @@ def settle_debit_note(session: Session, note_id: int, *, amount: str, actor: str
             raise bad_transition(f"debit note is {note['status']}; only accepted can settle")
         outstanding = row_int(note, "amount_cents") - row_int(note, "paid_cents")
         if cents > outstanding:
-            raise refused(
+            refuse(
                 "overpayment",
                 f"payment exceeds outstanding {v.format_money(outstanding)}",
                 outstanding_cents=outstanding,

@@ -6,7 +6,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.calc_quality import aql_plan
-from stitchledger.errors import bad_transition, refused
+from stitchledger.errors import bad_transition, refuse
 from stitchledger.records import create_record, get_record
 from stitchledger.render import Payload
 from stitchledger.specs import entity
@@ -53,7 +53,7 @@ def record_result(
         if inspection["status"] != "open":
             raise bad_transition(f"inspection is {inspection['status']}, not open")
         if defects > row_int(inspection, "sample_size"):
-            raise refused(
+            refuse(
                 "defects_exceed_sample",
                 "defects_found cannot exceed the inspected sample for piece defects",
             )
@@ -111,7 +111,7 @@ def shipment_release_check(session: Session, po_id: int) -> Payload:
 def require_releasable(session: Session, po_id: int) -> Payload:
     check = shipment_release_check(session, po_id)
     if not check["releasable"]:
-        raise refused(
+        refuse(
             "aql_reject",
             "shipment blocked: no accepted final audit is the latest closed inspection",
             **{k: val for k, val in check.items() if k != "po_id"},

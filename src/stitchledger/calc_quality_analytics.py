@@ -13,7 +13,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, pct, poisson_acceptance
-from stitchledger.errors import out_of_range, unusable
+from stitchledger.errors import fail, out_of_range
 
 C = grouped("quality")
 
@@ -44,7 +44,7 @@ def ewma_control_limit(values: Values) -> CalcResult:
     smoothing = values.bp_frac("lambda_bp")
     width = values.decimal("limit_width")
     if smoothing == 0:
-        raise unusable("bad_lambda", "lambda_bp must be above zero")
+        fail("bad_lambda", "lambda_bp must be above zero")
     if width == 0:
         raise out_of_range("limit_width must be positive", field="limit_width")
     sigma_ewma = sigma * (smoothing / (2 - smoothing)).sqrt()
@@ -71,7 +71,7 @@ def xbar_r_limits(values: Values) -> CalcResult:
     mean_range = values.positive("mean_range")
     constants = XBAR_R_CONSTANTS.get(size)
     if constants is None:
-        raise unusable("unsupported_subgroup", "subgroup_size must be between 2 and 10")
+        fail("unsupported_subgroup", "subgroup_size must be between 2 and 10")
     a2, d3, d4 = constants
     xbar_r_margin = a2 * mean_range
     return "limits_stated", {
@@ -99,9 +99,9 @@ def defect_escape_probability(values: Values) -> CalcResult:
     defect_escape_rate = values.bp_frac("defect_bp")
     accept = values.integer("accept_no")
     if sample > lot:
-        raise unusable("bad_sample", "sample_size cannot exceed lot_size")
+        fail("bad_sample", "sample_size cannot exceed lot_size")
     if accept >= sample:
-        raise unusable("bad_accept", "accept_no must be below sample_size")
+        fail("bad_accept", "accept_no must be below sample_size")
     acceptance = poisson_acceptance(sample, accept, defect_escape_rate)
     unsampled = lot - sample
     expected_escaped = Decimal(unsampled) * defect_escape_rate * acceptance
@@ -133,7 +133,7 @@ def rework_capacity_plan(values: Values) -> CalcResult:
     efficiency = values.bp_frac("efficiency_bp")
     target_days = values.positive_int("target_days")
     if efficiency == 0:
-        raise unusable("bad_efficiency", "efficiency_bp must be above zero")
+        fail("bad_efficiency", "efficiency_bp must be above zero")
     work_minutes = Decimal(rework_capacity_pieces) * minutes
     effective = Decimal(shift) * efficiency
     capacity_per_day = Decimal(rework_capacity_operators) * effective / minutes
@@ -161,7 +161,7 @@ def inspection_staffing(values: Values) -> CalcResult:
     utilisation = values.bp_frac("utilisation_bp")
     available = values.integer("available_inspectors")
     if utilisation == 0:
-        raise unusable("bad_utilisation", "utilisation_bp must be above zero")
+        fail("bad_utilisation", "utilisation_bp must be above zero")
     inspection_staffing_pieces = lots * sample
     inspection_minutes = Decimal(inspection_staffing_pieces) * minutes
     effective = Decimal(shift) * utilisation
@@ -192,7 +192,7 @@ def quality_cost_ratio(values: Values) -> CalcResult:
     failure = internal + external
     quality_cost_total = conformance + failure
     if quality_cost_total == 0:
-        raise unusable("no_quality_cost", "at least one quality cost must be stated")
+        fail("no_quality_cost", "at least one quality cost must be stated")
     failure_share = pct(Decimal(failure), Decimal(quality_cost_total))
     prevention_share = pct(Decimal(prevention), Decimal(quality_cost_total))
     if failure_share > 50:
