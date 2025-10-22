@@ -13,7 +13,7 @@ from datetime import date
 from decimal import ROUND_HALF_EVEN, Decimal
 
 from stitchledger import validate as v
-from stitchledger.errors import bad_transition, refused
+from stitchledger.errors import bad_transition, refuse
 from stitchledger.records import create_record, get_record, resolve_ref
 from stitchledger.render import BoardResult, Payload
 from stitchledger.specs import entity
@@ -41,7 +41,7 @@ def create_lc_milestone(session: Session, raw: dict[str, object], *, actor: str)
         existing = _milestone_rows(session, po_id)
         allocated_bp = sum(row_int(row, "pct_bp") for row in existing)
         if allocated_bp + pct_bp > 10000:
-            raise refused(
+            refuse(
                 "lc_over_allocated",
                 f"milestone shares would total {allocated_bp + pct_bp} bp, over 10000",
                 allocated_bp=allocated_bp,

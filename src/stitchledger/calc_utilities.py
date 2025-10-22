@@ -12,7 +12,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.engine import Calc, CalcResult, Values, grouped, pct
-from stitchledger.errors import out_of_range, unusable
+from stitchledger.errors import fail, out_of_range
 
 C = grouped("planning")
 
@@ -27,7 +27,7 @@ def peak_demand_charge(values: Values) -> CalcResult:
     peak_demand_peak = values.positive("peak_kw")
     peak_demand_average = values.decimal("average_kw")
     if peak_demand_average > peak_demand_peak:
-        raise unusable("bad_load", "average_kw cannot exceed peak_kw")
+        fail("bad_load", "average_kw cannot exceed peak_kw")
     demand_rate = values.integer("demand_rate_cents_per_kw")
     energy_kwh = values.integer("energy_kwh")
     energy_rate = values.integer("energy_rate_cents_per_kwh")

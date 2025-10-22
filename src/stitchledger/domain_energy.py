@@ -14,7 +14,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.domain_incentives import validate_period
-from stitchledger.errors import refused
+from stitchledger.errors import refuse
 from stitchledger.records import create_record, get_record
 from stitchledger.render import BoardResult, Payload, verdict_payload
 from stitchledger.specs import entity
@@ -30,9 +30,7 @@ def record_reading(session: Session, raw: dict[str, object], *, actor: str) -> P
     with session.transaction():
         meter = get_record(session, entity("utility-meter"), raw.get("meter_id"))
         if meter["status"] != "active":
-            raise refused(
-                "meter_retired", f"meter {meter['code']} is retired", meter_code=meter["code"]
-            )
+            refuse("meter_retired", f"meter {meter['code']} is retired", meter_code=meter["code"])
         reading_date = v.parse_date(raw.get("reading_date"), "reading_date")
         record_reading_value = v.decimal_range(
             raw.get("value"), "value", "0", "100000000", allow_zero=True
@@ -48,7 +46,7 @@ def record_reading(session: Session, raw: dict[str, object], *, actor: str) -> P
             record_reading_verdict = "baseline"
         else:
             if reading_date.isoformat() <= str(previous["reading_date"]):
-                raise refused(
+                refuse(
                     "reading_out_of_order",
                     f"reading date {reading_date.isoformat()} is not after"
                     f" previous {previous['reading_date']}",
@@ -56,7 +54,7 @@ def record_reading(session: Session, raw: dict[str, object], *, actor: str) -> P
                 )
             previous_value = Decimal(str(previous["value"]))
             if record_reading_value < previous_value:
-                raise refused(
+                refuse(
                     "reading_rollback",
                     f"meter {meter['code']} read {record_reading_value} below previous"
                     f" {previous_value}; replace the meter record instead",

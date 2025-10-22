@@ -15,7 +15,7 @@ import re
 from datetime import date
 
 from stitchledger import validate as v
-from stitchledger.errors import out_of_range, unusable
+from stitchledger.errors import fail, out_of_range
 from stitchledger.insights_ageing import AGEING_REPORTS
 from stitchledger.insights_finance import FINANCE_REPORTS
 from stitchledger.insights_finance_deep import FINANCE_DEEP_REPORTS
@@ -72,7 +72,7 @@ def list_reports() -> dict[str, object]:
 def run_report(session: Session, name: str, *, as_of: date, limit: int = 50) -> dict[str, object]:
     report = BY_NAME.get(name)
     if report is None:
-        raise unusable("unknown_report", f"unknown report {name!r}", report=name)
+        fail("unknown_report", f"unknown report {name!r}", report=name)
     if not 1 <= limit <= 500:
         raise out_of_range("limit must be between 1 and 500", field="limit")
     # One home for the limit clause: declared SQL ends at its ORDER BY

@@ -12,7 +12,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.engine import Calc, CalcResult, Values, grouped
-from stitchledger.errors import unusable
+from stitchledger.errors import fail
 
 C = grouped("finance")
 
@@ -32,9 +32,9 @@ def dynamic_discount_apr(values: Values) -> CalcResult:
     pay_days = values.positive_int("pay_days")
     net_days = values.positive_int("net_days")
     if discount == 0:
-        raise unusable("zero_discount", "discount_bp must be above zero")
+        fail("zero_discount", "discount_bp must be above zero")
     if net_days <= pay_days:
-        raise unusable("bad_terms", "net_days must exceed pay_days")
+        fail("bad_terms", "net_days must exceed pay_days")
     apr = discount / (1 - discount) * Decimal(365) / Decimal(net_days - pay_days) * 100
     return "take_discount" if apr > 20 else "compare_with_borrowing_rate", {
         "discount_pct": v.quantize(discount * 100),
@@ -115,7 +115,7 @@ def concentration_hhi(values: Values) -> dict[str, object]:
     """
     shares = [values.integer(name) for name in ("share_a_bp", "share_b_bp", "share_c_bp")]
     if sum(shares) > 10000:
-        raise unusable("share_over_100", "buyer shares exceed 10000 basis points in total")
+        fail("share_over_100", "buyer shares exceed 10000 basis points in total")
     hhi = sum(
         ((Decimal(concentration_hhi_share) / 100) ** 2 for concentration_hhi_share in shares),
         Decimal(0),

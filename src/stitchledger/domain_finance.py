@@ -6,7 +6,7 @@ from datetime import date
 
 from stitchledger import validate as v
 from stitchledger.domain_quality import require_releasable
-from stitchledger.errors import bad_transition, refused, unusable
+from stitchledger.errors import bad_transition, fail, refuse
 from stitchledger.records import create_record, get_record, resolve_ref
 from stitchledger.render import Payload, dated_payload
 from stitchledger.specs import entity
@@ -24,7 +24,7 @@ def pay_invoice(session: Session, key: object, *, amount: object, actor: str) ->
         paid = paid_before + cents
         pay_invoice_total = row_int(invoice, "amount_cents")
         if paid > pay_invoice_total:
-            raise refused(
+            refuse(
                 "overpayment",
                 f"payment exceeds outstanding {v.format_money(pay_invoice_total - paid_before)}",
                 outstanding_cents=pay_invoice_total - paid_before,
@@ -59,7 +59,7 @@ def create_shipment(session: Session, raw: dict[str, object], *, actor: str) -> 
             (po_id,),
         )
         if shipment_quantity > packed - already:
-            raise refused(
+            refuse(
                 "insufficient_packed",
                 f"shipment of {shipment_quantity} exceeds packed and unshipped {packed - already}",
                 packed=packed,
@@ -112,7 +112,7 @@ def buyer_exposure(session: Session, buyer_id: int) -> Payload:
         (buyer_id, buyer_id),
     )
     if buyer_exposure_row is None:  # aggregate SELECT always yields one row
-        raise unusable("db_corrupt", "aggregate query returned no row")
+        fail("db_corrupt", "aggregate query returned no row")
     open_orders = row_int(buyer_exposure_row, "open_orders")
     outstanding = row_int(buyer_exposure_row, "outstanding")
     return {
@@ -142,9 +142,7 @@ def invoice_dunning_board(
     )
     hold = v.require_range(v.parse_int(hold_days, "hold_days"), "hold_days", 2, 730)
     if hold <= escalation:
-        raise refused(
-            "bad_thresholds", "hold_days must exceed escalation_days so stages stay ordered"
-        )
+        refuse("bad_thresholds", "hold_days must exceed escalation_days so stages stay ordered")
     dunning_rows = session.fetchall(
         "SELECT i.code AS invoice, b.code AS buyer, po.code AS po,"
         " i.due_date, i.status, i.amount_cents, i.paid_cents,"

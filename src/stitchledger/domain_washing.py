@@ -15,7 +15,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.errors import bad_transition, refused
+from stitchledger.errors import bad_transition, refuse
 from stitchledger.records import create_record, get_record
 from stitchledger.render import BoardResult, Payload, verdict_payload
 from stitchledger.specs import entity
@@ -46,10 +46,10 @@ def plan_wash(session: Session, raw: dict[str, object], *, actor: str) -> Payloa
     with session.transaction():
         recipe = get_record(session, entity("wash-recipe"), raw.get("recipe_id"))
         if recipe["status"] != "active":
-            raise refused("recipe_retired", f"wash recipe {recipe['code']} is retired")
+            refuse("recipe_retired", f"wash recipe {recipe['code']} is retired")
         plan_wash_order = get_record(session, entity("purchase-order"), raw.get("po_id"))
         if row_int(raw, "quantity") > row_int(plan_wash_order, "quantity"):
-            raise refused(
+            refuse(
                 "quantity_exceeds_order",
                 "wash quantity cannot exceed the order quantity",
                 order_quantity=row_int(plan_wash_order, "quantity"),
@@ -129,7 +129,7 @@ def recipe_cost(
     weight = v.decimal_range(garment_weight_kg, "garment_weight_kg", "0.01", "100000")
     rates = (chemical_cents_per_kg, water_cents_per_1000l, energy_cents_per_kwh)
     if min(rates) < 0:
-        raise refused("negative_rate", "cost rates cannot be negative")
+        refuse("negative_rate", "cost rates cannot be negative")
     recipe = get_record(session, entity("wash-recipe"), recipe_id)
     amounts = _batch_arithmetic(recipe, weight)
     chemical_cents = amounts["chemical_kg"] * chemical_cents_per_kg

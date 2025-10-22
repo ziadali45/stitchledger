@@ -16,7 +16,7 @@ from stitchledger.command_types import Command, Context, bound, num, opt, req
 from stitchledger.commands_data import data_commands
 from stitchledger.commands_system import system_commands
 from stitchledger.engine import list_calcs, run_calc
-from stitchledger.errors import unusable
+from stitchledger.errors import fail
 from stitchledger.insights import list_reports, run_report, search_records
 from stitchledger.render import Payload
 
@@ -48,7 +48,7 @@ def _calc_run(ctx: Context, values: dict[str, object]) -> Payload:
         if not pair.strip():
             continue
         if "=" not in pair:
-            raise unusable("bad_param", f"parameter {pair!r} must be name=value")
+            fail("bad_param", f"parameter {pair!r} must be name=value")
         name, _, raw = pair.partition("=")
         params[name.strip()] = raw.strip()
     return run_calc(v.require_text(values["name"], "name"), params)

@@ -14,7 +14,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.engine import Calc, Values, grouped, poisson_acceptance
-from stitchledger.errors import unusable
+from stitchledger.errors import fail
 
 C = grouped("quality")
 
@@ -24,9 +24,9 @@ def _plan(values: Values) -> tuple[int, int, int]:
     sample = values.positive_int("sample_size")
     accept = values.integer("accept_no")
     if sample > lot:
-        raise unusable("sample_exceeds_lot", "sample_size cannot exceed lot_size")
+        fail("sample_exceeds_lot", "sample_size cannot exceed lot_size")
     if accept > sample:
-        raise unusable("accept_exceeds_sample", "accept_no cannot exceed sample_size")
+        fail("accept_exceeds_sample", "accept_no cannot exceed sample_size")
     return lot, sample, accept
 
 
@@ -79,7 +79,7 @@ def double_sampling_asn(values: Values) -> dict[str, object]:
     reject1 = values.positive_int("reject1")
     second = values.positive_int("sample2")
     if reject1 <= accept1:
-        raise unusable("bad_double_plan", "reject1 must exceed accept1 to leave a continue zone")
+        fail("bad_double_plan", "reject1 must exceed accept1 to leave a continue zone")
     double_sampling_rate = (
         v.decimal_range(
             values.decimal("defect_rate_pct"), "defect_rate_pct", "0", "100", allow_zero=True
@@ -104,11 +104,11 @@ def sprt_boundaries(values: Values) -> dict[str, object]:
     p1 = float(v.decimal_range(values.decimal("aql_pct"), "aql_pct", "0.01", "50")) / 100
     p2 = float(v.decimal_range(values.decimal("ltpd_pct"), "ltpd_pct", "0.01", "50")) / 100
     if p2 <= p1:
-        raise unusable("ltpd_not_above_aql", "ltpd_pct must exceed aql_pct")
+        fail("ltpd_not_above_aql", "ltpd_pct must exceed aql_pct")
     alpha = values.integer("alpha_bp") / 10000
     beta = values.integer("beta_bp") / 10000
     if alpha == 0 or beta == 0:
-        raise unusable("zero_risk", "alpha_bp and beta_bp must be above zero")
+        fail("zero_risk", "alpha_bp and beta_bp must be above zero")
     denom = math.log(p2 * (1 - p1) / (p1 * (1 - p2)))
     slope = math.log((1 - p1) / (1 - p2)) / denom
     accept_intercept = -math.log((1 - beta) / alpha) / denom
@@ -130,7 +130,7 @@ def producer_consumer_risk(values: Values) -> dict[str, object]:
     aql_pct = v.decimal_range(values.decimal("aql_pct"), "aql_pct", "0", "100", allow_zero=True)
     ltpd_pct = v.decimal_range(values.decimal("ltpd_pct"), "ltpd_pct", "0", "100", allow_zero=True)
     if ltpd_pct <= aql_pct:
-        raise unusable("ltpd_not_above_aql", "ltpd_pct must exceed aql_pct")
+        fail("ltpd_not_above_aql", "ltpd_pct must exceed aql_pct")
     pa_aql = poisson_acceptance(sample, accept, aql_pct / 100)
     pa_ltpd = poisson_acceptance(sample, accept, ltpd_pct / 100)
     return {

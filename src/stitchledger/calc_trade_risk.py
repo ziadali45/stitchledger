@@ -12,7 +12,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.engine import Calc, CalcResult, Values, grouped
-from stitchledger.errors import unusable
+from stitchledger.errors import fail
 
 C = grouped("finance")
 
@@ -32,7 +32,7 @@ def forfaiting_cost(values: Values) -> CalcResult:
     discount = Decimal(receivable) * forfaiting_cost_rate * forfaiting_cost_days / 360
     total_cost = discount + fees
     if total_cost >= receivable:
-        raise unusable("discount_exceeds_receivable", "discount and fees consume the receivable")
+        fail("discount_exceeds_receivable", "discount and fees consume the receivable")
     proceeds = Decimal(receivable) - total_cost
     effective = total_cost / proceeds * Decimal(360) / forfaiting_cost_days * 100
     return "expensive_forfaiting" if effective > 15 else "forfaiting_priced", {

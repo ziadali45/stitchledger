@@ -13,7 +13,7 @@ from datetime import date
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.errors import bad_transition, refused
+from stitchledger.errors import bad_transition, refuse
 from stitchledger.records import get_record
 from stitchledger.render import BoardResult, Payload, verdict_payload
 from stitchledger.specs import entity
@@ -44,7 +44,7 @@ def complete_job(
                 f"maintenance job is {job['status']}; only open jobs complete", status=job["status"]
             )
         if day < date.fromisoformat(str(job["scheduled_date"])):
-            raise refused(
+            refuse(
                 "completed_before_scheduled",
                 f"completed {day.isoformat()} before scheduled {job['scheduled_date']}",
                 scheduled_date=job["scheduled_date"],

@@ -13,7 +13,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, paired_lengths, pct
-from stitchledger.errors import out_of_range, unusable
+from stitchledger.errors import fail, out_of_range
 
 C = grouped("planning")
 
@@ -210,7 +210,7 @@ def milk_run_savings(values: Values) -> CalcResult:
     cost_per_km = Decimal(values.positive_int("cost_cents_per_km"))
     stops = values.positive_int("stops")
     if stops != len(direct_distances):
-        raise unusable("length_mismatch", "stops must match direct_distances_km entries")
+        fail("length_mismatch", "stops must match direct_distances_km entries")
     direct_total_km = sum(direct_distances, Decimal(0)) * 2
     saved_km = direct_total_km - loop_distance
     return "milk_run_saves" if saved_km > 0 else "direct_trips_better", {

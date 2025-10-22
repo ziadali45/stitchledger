@@ -16,7 +16,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.domain_quality import shipment_release_check
-from stitchledger.errors import refused
+from stitchledger.errors import refuse
 from stitchledger.records import create_record, get_record, transition_record
 from stitchledger.render import BoardResult, Payload, board_payload, dated_payload
 from stitchledger.specs import entity
@@ -31,9 +31,9 @@ def _booking_dates(raw: dict[str, object]) -> tuple[date, date, date]:
     eta = v.parse_date(raw.get("eta"), "eta")
     cutoff = v.parse_date(raw.get("cutoff_date"), "cutoff_date")
     if cutoff > etd:
-        raise refused("cutoff_after_etd", "cutoff_date cannot be after etd")
+        refuse("cutoff_after_etd", "cutoff_date cannot be after etd")
     if eta < etd:
-        raise refused("eta_before_etd", "eta cannot be before etd")
+        refuse("eta_before_etd", "eta cannot be before etd")
     return etd, eta, cutoff
 
 
@@ -43,7 +43,7 @@ def book_shipment(session: Session, raw: dict[str, object], *, actor: str) -> Pa
     with session.transaction():
         book_shipment_order = get_record(session, entity("purchase-order"), raw.get("po_id"))
         if book_shipment_order["status"] not in OPEN_PO:
-            raise refused(
+            refuse(
                 "order_not_open",
                 f"purchase order is {book_shipment_order['status']}, not open for booking",
             )
@@ -53,7 +53,7 @@ def book_shipment(session: Session, raw: dict[str, object], *, actor: str) -> Pa
             (row_int(book_shipment_order, "id"),),
         )
         if active:
-            raise refused(
+            refuse(
                 "booking_exists",
                 "order already has an active booking; cancel or reschedule it first",
             )
@@ -75,7 +75,7 @@ def advance_booking(session: Session, booking_id: int, *, to_status: str, actor:
             po_id = row_int(booking, "po_id")
             release = shipment_release_check(session, po_id)
             if not release["releasable"]:
-                raise refused(
+                refuse(
                     "shipment_not_released",
                     "final audit has not accepted this order; it cannot load",
                     details={"release": release},
@@ -86,7 +86,7 @@ def advance_booking(session: Session, booking_id: int, *, to_status: str, actor:
                 (po_id,),
             )
             if packed <= 0:
-                raise refused("nothing_packed", "no packed cartons to load for this order")
+                refuse("nothing_packed", "no packed cartons to load for this order")
         moved = transition_record(
             session, entity("shipment-booking"), booking_id, to_status, internal=True
         )
@@ -102,7 +102,7 @@ def reschedule_booking(
     with session.transaction():
         booking = get_record(session, entity("shipment-booking"), booking_id)
         if booking["status"] not in ("booked", "confirmed"):
-            raise refused(
+            refuse(
                 "booking_locked",
                 f"booking is {booking['status']}; only booked/confirmed can reschedule",
             )

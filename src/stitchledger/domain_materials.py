@@ -16,7 +16,7 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.domain_fabric import roll_position
 from stitchledger.domain_remnants import remnant_stock, return_remnant, shade_risk
-from stitchledger.errors import bad_transition, refused
+from stitchledger.errors import bad_transition, refuse
 from stitchledger.records import get_record
 from stitchledger.render import BoardResult, Payload
 from stitchledger.specs import entity
@@ -105,7 +105,7 @@ def shade_allocation(
     """
     required = v.decimal_range(required_m, "required_m", "0", "1000000")
     if required <= 0:
-        raise refused("bad_requirement", "required_m must be positive")
+        refuse("bad_requirement", "required_m must be positive")
     shade_allocation_rolls = session.fetchall(
         "SELECT id, code, shade_lot FROM fabric_rolls"
         " WHERE fabric_code = ? AND colour = ? AND status IN ('inspected', 'reserved')"

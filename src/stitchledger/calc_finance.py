@@ -19,7 +19,7 @@ from stitchledger.calc_trade_finance_models import TRADE_FINANCE_MODEL_CALCS
 from stitchledger.calc_trade_risk import TRADE_RISK_CALCS
 from stitchledger.calc_working_capital_models import WORKING_CAPITAL_MODEL_CALCS
 from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, pct
-from stitchledger.errors import out_of_range, unusable
+from stitchledger.errors import fail, out_of_range
 
 C = grouped("finance")
 
@@ -93,7 +93,7 @@ def break_even(values: Values) -> dict[str, object]:
     fixed = Decimal(values.integer("fixed_cost_cents"))
     contribution = Decimal(values.integer("price_cents") - values.integer("variable_cost_cents"))
     if contribution <= 0:
-        raise unusable("no_contribution", "price must exceed variable cost per garment")
+        fail("no_contribution", "price must exceed variable cost per garment")
     qty = fixed / contribution
     return {"break_even_pieces": ceil(qty), "contribution_cents": int(contribution)}
 

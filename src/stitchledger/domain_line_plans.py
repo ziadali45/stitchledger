@@ -11,7 +11,7 @@ from decimal import ROUND_CEILING, Decimal
 from stitchledger import validate as v
 from stitchledger.domain_balancing import line_balance, style_operations
 from stitchledger.domain_grading import allocate_ratio
-from stitchledger.errors import refused
+from stitchledger.errors import refuse
 from stitchledger.records import get_record
 from stitchledger.render import BoardResult, Payload
 from stitchledger.specs import entity
@@ -78,12 +78,12 @@ def line_rebalance_plan(
     target = v.positive_int(target_hourly_output, "target_hourly_output")
     efficiency = Decimal(v.bp_range(efficiency_bp, "efficiency_bp")) / Decimal(10000)
     if efficiency == 0:
-        raise refused("zero_efficiency", "efficiency_bp must be above zero to plan output")
+        refuse("zero_efficiency", "efficiency_bp must be above zero to plan output")
     operations = style_operations(session, row_int(style, "id"))
     smvs = [row_decimal(row, "smv_minutes") for row in operations]
     total_smv = sum(smvs, Decimal(0))
     if total_smv <= 0:
-        raise refused("bad_bulletin", "operation SMV total must be positive")
+        refuse("bad_bulletin", "operation SMV total must be positive")
     declared = row_int(line, "operators")
     weights = [int(smv * 10000) for smv in smvs]
     current = allocate_ratio(declared, weights)
