@@ -13,7 +13,7 @@ from __future__ import annotations
 from datetime import date
 
 from stitchledger import validate as v
-from stitchledger.errors import refused
+from stitchledger.errors import refuse
 from stitchledger.records import create_record, get_record
 from stitchledger.render import BoardResult, Payload, verdict_payload
 from stitchledger.specs import entity
@@ -26,7 +26,7 @@ def _window(issued: object, expiry: object) -> tuple[date, date]:
     issued_date = v.parse_date(issued, "issued_date")
     expiry_date = v.parse_date(expiry, "expiry_date")
     if expiry_date <= issued_date:
-        raise refused(
+        refuse(
             "certification_window",
             f"expiry {expiry_date.isoformat()} must be after issue {issued_date.isoformat()}",
             issued_date=issued_date.isoformat(),
@@ -54,11 +54,11 @@ def renew_certification(
     with session.transaction():
         cert = get_record(session, entity("operator-certification"), certification_id)
         if cert["status"] == "revoked":
-            raise refused(
+            refuse(
                 "certification_revoked", f"certification {cert['code']} is revoked and cannot renew"
             )
         if issued.isoformat() < str(cert["issued_date"]):
-            raise refused(
+            refuse(
                 "renewal_backdated",
                 f"renewal issue {issued.isoformat()} predates current issue {cert['issued_date']}",
                 current_issued=cert["issued_date"],

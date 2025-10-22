@@ -12,7 +12,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, paired_lengths, pct
-from stitchledger.errors import out_of_range, unusable
+from stitchledger.errors import fail, out_of_range
 
 C = grouped("finance")
 
@@ -95,7 +95,7 @@ def minimum_order_economics(values: Values) -> CalcResult:
     minimum_order_quantity = values.positive_int("quantity")
     margin_each = price - variable
     if margin_each <= 0:
-        raise unusable("below_variable_cost", "price does not cover variable cost per piece")
+        fail("below_variable_cost", "price does not cover variable cost per piece")
     break_even = setup / margin_each
     profit = margin_each * minimum_order_quantity - setup
     return "below_minimum" if minimum_order_quantity < break_even else "economic", {
@@ -150,7 +150,7 @@ def currency_exposure_netting(values: Values) -> CalcResult:
     receivables = values.decimal_list("receivables_cents")
     payables = values.decimal_list("payables_cents")
     if len(receivables) != len(payables):
-        raise unusable(
+        fail(
             "length_mismatch", "receivables_cents and payables_cents must name the same currencies"
         )
     hedge = values.bp_frac("hedge_bp")

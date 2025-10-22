@@ -7,7 +7,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.domain_fabric import roll_position
-from stitchledger.errors import refused
+from stitchledger.errors import refuse
 from stitchledger.records import create_record, get_record
 from stitchledger.render import BoardResult, Payload, board_payload
 from stitchledger.specs import entity
@@ -25,7 +25,7 @@ def return_remnant(
     """
     remnant_amount = v.decimal_range(metres, "metres", "0", "100000")
     if remnant_amount <= 0:
-        raise refused("bad_remnant", "remnant metres must be positive")
+        refuse("bad_remnant", "remnant metres must be positive")
     with session.transaction():
         roll = get_record(session, entity("fabric-roll"), roll_key)
         position = roll_position(session, row_int(roll, "id"))
@@ -33,7 +33,7 @@ def return_remnant(
         if issued <= 0:
             # Eligibility is issued metres, not current status: a partial
             # issue returns the roll to inspected while cutting holds fabric.
-            raise refused(
+            refuse(
                 "roll_not_issued",
                 f"fabric-roll {roll['code']} has no issued metres; remnants come from cutting",
             )
@@ -43,7 +43,7 @@ def return_remnant(
         )
         returned = sum((row_decimal(r, "metres") for r in existing), Decimal(0))
         if returned + remnant_amount > issued:
-            raise refused(
+            refuse(
                 "remnant_exceeds_issued",
                 f"remnants {returned + remnant_amount} m exceed issued {issued} m "
                 f"for roll {roll['code']}",

@@ -24,7 +24,7 @@ from stitchledger.domain_samples import create_cut_plan, submit_sample
 from stitchledger.domain_scheduling import book_shipment
 from stitchledger.domain_trade import create_lc_milestone
 from stitchledger.domain_washing import plan_wash
-from stitchledger.errors import unusable
+from stitchledger.errors import fail
 from stitchledger.records import (
     create_record,
     get_record,
@@ -62,7 +62,7 @@ _CREATE_HANDLERS: dict[str, Callable[..., Payload]] = {
 def _field_arg(entity: Entity, name: str, *, for_update: bool = False) -> Arg:
     spec_field = entity.field(name)
     if spec_field is None:
-        raise unusable("unknown_field", f"{entity.name} has no field {name!r}", field=name)
+        fail("unknown_field", f"{entity.name} has no field {name!r}", field=name)
     kind = "int" if spec_field.kind in {"int", "pos_int", "nonneg_int", "bp"} else "text"
     return Arg(
         name,

@@ -12,7 +12,7 @@ from statistics import NormalDist
 
 from stitchledger import validate as v
 from stitchledger.engine import Calc, CalcResult, Values, grouped, pct
-from stitchledger.errors import out_of_range, unusable
+from stitchledger.errors import fail, out_of_range
 
 C = grouped("planning")
 
@@ -59,9 +59,7 @@ def erlang_c_wait(values: Values) -> CalcResult:
     offered = arrivals * service / Decimal(60)
     utilisation = offered / inspectors
     if utilisation >= 1:
-        raise unusable(
-            "queue_unstable", f"{inspectors} inspector(s) cannot clear {arrivals} arrivals/hour"
-        )
+        fail("queue_unstable", f"{inspectors} inspector(s) cannot clear {arrivals} arrivals/hour")
     erlang_c_load = float(offered)
     terms = sum(erlang_c_load**k / math.factorial(k) for k in range(inspectors))
     tail = erlang_c_load**inspectors / math.factorial(inspectors) / (1 - float(utilisation))

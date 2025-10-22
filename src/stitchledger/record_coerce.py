@@ -9,7 +9,7 @@ create/list/update/transition operations on these primitives.
 from __future__ import annotations
 
 from stitchledger import validate as v
-from stitchledger.errors import not_found, refused, unusable
+from stitchledger.errors import fail, not_found, refuse
 from stitchledger.spec_types import Entity, Field
 from stitchledger.specs import BY_TABLE
 from stitchledger.store import Session, Value, check_table, row_int
@@ -26,7 +26,7 @@ def coerce_field(session: Session, spec_field: Field, value: object) -> Value:
         elif not spec_field.required:
             return None if kind == "ref" else ""
         else:
-            raise unusable("blank_field", f"{name} is required", field=name)
+            fail("blank_field", f"{name} is required", field=name)
     if kind == "code":
         return v.require_code(value, name)
     if kind == "text":
@@ -55,7 +55,7 @@ def coerce_field(session: Session, spec_field: Field, value: object) -> Value:
         return v.require_choice(value, name, spec_field.choices)
     if kind == "ref":
         return resolve_ref(session, spec_field.ref, value, name)
-    raise unusable("bad_field_kind", f"unknown field kind {kind!r}", field=name)
+    fail("bad_field_kind", f"unknown field kind {kind!r}", field=name)
 
 
 def resolve_ref(session: Session, table: str, value: object, field: str) -> int:
@@ -75,11 +75,9 @@ def resolve_ref(session: Session, table: str, value: object, field: str) -> int:
             (v.require_code(value, field),),
         )
     else:
-        raise unusable("bad_reference", f"{field} must be a numeric id", field=field)
+        fail("bad_reference", f"{field} must be a numeric id", field=field)
     if row is None:
-        raise refused(
-            "missing_reference", f"{field} {value!r} does not exist in {table}", field=field
-        )
+        refuse("missing_reference", f"{field} {value!r} does not exist in {table}", field=field)
     return row_int(row, "id")
 
 
@@ -88,7 +86,7 @@ def coerce(
 ) -> dict[str, Value]:
     unknown = sorted(set(raw) - set(entity.field_names))
     if unknown:
-        raise unusable(
+        fail(
             "unknown_field",
             f"{entity.name} has no field(s): {', '.join(unknown)}",
             entity=entity.name,
@@ -99,9 +97,7 @@ def coerce(
             if partial:
                 continue
             if spec_field.default is None and spec_field.required:
-                raise unusable(
-                    "blank_field", f"{spec_field.name} is required", field=spec_field.name
-                )
+                fail("blank_field", f"{spec_field.name} is required", field=spec_field.name)
             if spec_field.default is None:
                 continue
             raw = {**raw, spec_field.name: spec_field.default}
@@ -132,7 +128,7 @@ def get_record(session: Session, entity: Entity, key: object) -> Row:
             (v.require_code(key, "key"),),
         )
     else:
-        raise unusable("bad_key", f"{entity.name} is addressed by numeric id")
+        fail("bad_key", f"{entity.name} is addressed by numeric id")
     if row is None:
         raise not_found(entity.name, key)
     return present(entity, row)

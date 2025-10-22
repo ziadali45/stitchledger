@@ -12,7 +12,7 @@ from __future__ import annotations
 from datetime import date
 
 from stitchledger import validate as v
-from stitchledger.errors import bad_transition, refused
+from stitchledger.errors import bad_transition, refuse
 from stitchledger.records import get_record
 from stitchledger.render import BoardResult, Payload, verdict_payload
 from stitchledger.specs import entity
@@ -37,7 +37,7 @@ def receive_subcontract(
     received_qty = v.require_range(v.parse_int(received, "received"), "received", 0, 10_000_000)
     rejected_qty = v.require_range(v.parse_int(rejected, "rejected"), "rejected", 0, 10_000_000)
     if received_qty + rejected_qty == 0:
-        raise refused("empty_receipt", "a receipt must account for at least one piece")
+        refuse("empty_receipt", "a receipt must account for at least one piece")
     with session.transaction():
         order = get_record(session, entity("subcontract-order"), order_id)
         if order["status"] not in _OPEN:
@@ -52,7 +52,7 @@ def receive_subcontract(
             + rejected_qty
         )
         if accounted > row_int(order, "quantity"):
-            raise refused(
+            refuse(
                 "receipt_exceeds_sent",
                 f"receipt would account {accounted} of {order['quantity']} sent",
                 quantity=order["quantity"],
@@ -94,7 +94,7 @@ def close_subcontract(session: Session, order_id: int, *, actor: str) -> Payload
         order = get_record(session, entity("subcontract-order"), order_id)
         accounted = row_int(order, "received_qty") + row_int(order, "rejected_qty")
         if order["status"] != "received" or accounted != row_int(order, "quantity"):
-            raise refused(
+            refuse(
                 "subcontract_unaccounted",
                 f"{row_int(order, 'quantity') - accounted} pieces unaccounted on {order['code']}",
                 unaccounted=row_int(order, "quantity") - accounted,

@@ -15,7 +15,7 @@ from __future__ import annotations
 from datetime import date
 
 from stitchledger import validate as v
-from stitchledger.errors import bad_transition, refused
+from stitchledger.errors import bad_transition, refuse
 from stitchledger.records import create_record, get_record
 from stitchledger.render import BoardResult, Payload, board_payload
 from stitchledger.specs import entity
@@ -41,13 +41,13 @@ def submit_sample(session: Session, raw: dict[str, object], *, actor: str) -> Pa
     sent = v.parse_date(raw.get("sent_date"), "sent_date")
     due = v.parse_date(raw.get("due_date"), "due_date")
     if due < sent:
-        raise refused("due_before_sent", "due_date cannot be before sent_date")
+        refuse("due_before_sent", "due_date cannot be before sent_date")
     kind = str(raw.get("kind") or "fit")
     with session.transaction():
         style = get_record(session, entity("style"), raw.get("style_id"))
         prerequisite = PREREQUISITE.get(kind)
         if prerequisite and not _approved(session, row_int(style, "id"), prerequisite):
-            raise refused(
+            refuse(
                 "sample_stage_order",
                 f"{kind} sample needs an approved {prerequisite} sample first",
                 prerequisite=prerequisite,
@@ -80,7 +80,7 @@ def decide_sample(
         if sample["status"] != "sent":
             raise bad_transition(f"sample is {sample['status']}; only sent can be decided")
         if day < v.parse_date(sample["sent_date"], "sent_date"):
-            raise refused("decision_before_sent", "decision_date cannot precede sent_date")
+            refuse("decision_before_sent", "decision_date cannot precede sent_date")
         if decision == "approved":
             critical = session.scalar_int(
                 "SELECT COUNT(*) AS n FROM fit_comments"
@@ -88,7 +88,7 @@ def decide_sample(
                 (sample_id,),
             )
             if critical:
-                raise refused(
+                refuse(
                     "critical_comments_open",
                     f"{critical} critical fit comment(s) not verified; cannot approve",
                     critical_open=critical,
@@ -117,7 +117,7 @@ def resubmit_sample(
     sent = v.parse_date(sent_date, "sent_date")
     due = v.parse_date(due_date, "due_date")
     if due < sent:
-        raise refused("due_before_sent", "due_date cannot be before sent_date")
+        refuse("due_before_sent", "due_date cannot be before sent_date")
     with session.transaction():
         sample = get_record(session, entity("sample"), sample_id)
         if sample["status"] not in ("revise", "rejected"):
@@ -245,7 +245,7 @@ def create_cut_plan(session: Session, raw: dict[str, object], *, actor: str) -> 
     if session.get_setting("require_pp_approval") == "on":
         create_cut_order = get_record(session, entity("purchase-order"), raw.get("po_id"))
         if not _approved(session, row_int(create_cut_order, "style_id"), "pp"):
-            raise refused(
+            refuse(
                 "pp_not_approved",
                 "PP sample is not approved for this style; cutting is gated",
                 po_code=str(create_cut_order["code"]),

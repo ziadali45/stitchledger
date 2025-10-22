@@ -13,7 +13,7 @@ from __future__ import annotations
 from datetime import date
 
 from stitchledger import validate as v
-from stitchledger.errors import refused
+from stitchledger.errors import refuse
 from stitchledger.records import create_record, get_record, transition_record, update_record
 from stitchledger.render import BoardResult, Payload, verdict_payload
 from stitchledger.specs import entity
@@ -27,7 +27,7 @@ _OPEN = ("confirmed", "in_production")
 def _open_order(session: Session, po_id: object) -> Row:
     order = get_record(session, entity("purchase-order"), po_id)
     if order["status"] not in _OPEN:
-        raise refused(
+        refuse(
             "order_not_open",
             f"order {order['code']} is {order['status']}; amendments need an open order",
             po_code=order["code"],
@@ -46,10 +46,10 @@ def propose_amendment(session: Session, raw: dict[str, object], *, actor: str) -
     kind = str(raw.get("kind") or "")
     field = _KIND_FIELD.get(kind)
     if field is None:
-        raise refused("amendment_kind", f"unknown amendment kind {kind!r}", kind=kind)
+        refuse("amendment_kind", f"unknown amendment kind {kind!r}", kind=kind)
     supplied = [name for name in _KIND_FIELD.values() if raw.get(name) is not None]
     if supplied != [field]:
-        raise refused(
+        refuse(
             "amendment_field_mismatch",
             f"a {kind} amendment sets exactly {field}",
             kind=kind,
@@ -65,7 +65,7 @@ def propose_amendment(session: Session, raw: dict[str, object], *, actor: str) -
         else:
             proposed = v.parse_date(raw[field], field).isoformat()
         if str(proposed) == str(current):
-            raise refused(
+            refuse(
                 "amendment_no_change",
                 f"{kind} is already {current} on {order['code']}",
                 po_code=order["code"],
@@ -81,7 +81,7 @@ def approve_amendment(session: Session, amendment_id: int, *, actor: str) -> Pay
     """Approve a proposed amendment (approver only)."""
     amendment = get_record(session, entity("order-amendment"), amendment_id)
     if amendment["status"] != "proposed":
-        raise refused(
+        refuse(
             "amendment_not_proposed",
             f"amendment {amendment['code']} is {amendment['status']}, not proposed",
             status=amendment["status"],
@@ -115,7 +115,7 @@ def apply_amendment(session: Session, amendment_id: int, *, as_of: str, actor: s
     with session.transaction():
         amendment = get_record(session, entity("order-amendment"), amendment_id)
         if amendment["status"] != "approved":
-            raise refused(
+            refuse(
                 "amendment_not_approved",
                 f"amendment {amendment['code']} is {amendment['status']}, not approved",
                 status=amendment["status"],
@@ -125,14 +125,14 @@ def apply_amendment(session: Session, amendment_id: int, *, as_of: str, actor: s
         field = _KIND_FIELD[kind]
         proposed = amendment[field]
         if proposed is None:
-            raise refused(
+            refuse(
                 "amendment_field_mismatch", f"a {kind} amendment sets exactly {field}", kind=kind
             )
         current = order[_KIND_CURRENT[kind]]
         if kind == "quantity":
             floor = _produced_floor(session, row_int(order, "id"))
             if int(str(proposed)) < floor:
-                raise refused(
+                refuse(
                     "quantity_below_produced",
                     f"cannot amend {order['code']} to {proposed}: {floor} pieces"
                     " already produced or packed",
@@ -146,14 +146,14 @@ def apply_amendment(session: Session, amendment_id: int, *, as_of: str, actor: s
             )
             billed = require_row(billed, "aggregate")
             if row_int(billed, "invoices"):
-                raise refused(
+                refuse(
                     "price_locked_by_invoice",
                     f"{order['code']} already has invoices; price is billed",
                     invoices=row_int(billed, "invoices"),
                 )
         else:
             if v.parse_date(proposed, "new_ship_date") < as_of_date:
-                raise refused(
+                refuse(
                     "ship_date_in_past",
                     f"new ship date {proposed} is before {as_of_date.isoformat()}",
                     new_ship_date=proposed,

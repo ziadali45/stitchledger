@@ -13,7 +13,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, pct
-from stitchledger.errors import out_of_range, unusable
+from stitchledger.errors import fail, out_of_range
 
 C = grouped("quality")
 
@@ -44,7 +44,7 @@ def repeat_finding_risk(values: Values) -> CalcResult:
     critical = values.integer("critical_findings")
     repeats = values.integer("repeat_pairs")
     if critical > findings:
-        raise unusable("bad_counts", "critical_findings cannot exceed findings")
+        fail("bad_counts", "critical_findings cannot exceed findings")
     per_audit = Decimal(findings) / audits
     # Declared risk points: density dominates, criticals and repeats
     # compound. Capped at 100 so the scale stays readable.

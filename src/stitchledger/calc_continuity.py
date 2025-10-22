@@ -11,7 +11,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, pct
-from stitchledger.errors import unusable
+from stitchledger.errors import fail
 
 C = grouped("planning")
 
@@ -23,7 +23,7 @@ def roll_end_loss(values: Values) -> CalcResult:
     roll_length = values.positive("roll_length_m")
     end_loss = values.decimal("end_loss_m")
     if end_loss >= roll_length:
-        raise unusable("bad_roll", "end_loss_m must be below roll_length_m")
+        fail("bad_roll", "end_loss_m must be below roll_length_m")
     usable = roll_length - end_loss
     rolls = ceil(required / usable)
     supplied = usable * rolls
@@ -50,7 +50,7 @@ def shade_blend_ratio(values: Values) -> CalcResult:
     lot_b = values.decimal("lot_b_m")
     target = values.positive("target_m")
     if lot_a + lot_b < target:
-        raise unusable("shortfall", "combined lots cannot cover target_m")
+        fail("shortfall", "combined lots cannot cover target_m")
     use_a = min(lot_a, target * lot_a / (lot_a + lot_b)) if lot_a + lot_b else Decimal(0)
     use_b = target - use_a
     share_a = use_a * 100 / target
@@ -78,7 +78,7 @@ def fabric_relaxation(values: Values) -> CalcResult:
     growth = values.bp_frac("growth_bp")
     net = shrinkage - growth
     if net >= 1:
-        raise unusable("bad_shrinkage", "net shrinkage must be below 100%")
+        fail("bad_shrinkage", "net shrinkage must be below 100%")
     order = required / (1 - net)
     return "compensate" if net > 0 else "growth_covers_shrinkage", {
         "net_compensation_pct": v.quantize(net * 100),
@@ -125,7 +125,7 @@ def roll_width_utilisation(values: Values) -> CalcResult:
     selvedge = values.decimal("selvedge_cm")
     usable = fabric - selvedge * 2
     if usable <= 0:
-        raise unusable("bad_width", "selvedge consumes the whole fabric width")
+        fail("bad_width", "selvedge consumes the whole fabric width")
     if marker > usable:
         return "marker_too_wide", {
             "usable_width_cm": v.quantize(usable, "0.01"),

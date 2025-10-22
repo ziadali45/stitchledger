@@ -12,7 +12,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.errors import refused
+from stitchledger.errors import refuse
 from stitchledger.render import BoardResult, Payload
 from stitchledger.store import Session, row_int
 
@@ -86,7 +86,7 @@ def supplier_scorecard(session: Session, *, supplier: object) -> Payload:
     name = v.require_text(supplier, "supplier", max_len=200)
     supplier_scorecard_rows = _supplier_rows(session, name)
     if not supplier_scorecard_rows:
-        raise refused("unknown_supplier", f"no fabric rolls from supplier {name!r}", supplier=name)
+        refuse("unknown_supplier", f"no fabric rolls from supplier {name!r}", supplier=name)
     return {"supplier": name, **supplier_scorecard_rows[0]}
 
 

@@ -14,7 +14,7 @@ from __future__ import annotations
 import math
 
 from stitchledger import validate as v
-from stitchledger.errors import bad_transition, refused, unusable
+from stitchledger.errors import bad_transition, fail, refuse
 from stitchledger.records import create_record, get_record
 from stitchledger.render import BoardResult, Payload, wrap_board_result
 from stitchledger.specs import entity
@@ -27,7 +27,7 @@ CODE39 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-. $/+%"
 def gs1_check_digit(body: str) -> int:
     """GS1 check digit for an 11-digit UPC-A body (weights 3,1,3,1...)."""
     if len(body) != 11 or not body.isdigit():
-        raise unusable("bad_upc_body", "UPC body must be exactly 11 digits", field="upc")
+        fail("bad_upc_body", "UPC body must be exactly 11 digits", field="upc")
     gs1_check_total = sum(
         int(digit) * (3 if index % 2 == 0 else 1) for index, digit in enumerate(body)
     )
@@ -61,20 +61,20 @@ def register_upc(session: Session, raw: dict[str, object], *, actor: str) -> Pay
     elif len(supplied) == 12 and supplied.isdigit():
         check = wrap_board_result(validate_upc(supplied))
         if not check["valid"]:
-            raise refused(
+            refuse(
                 "bad_check_digit",
                 f"UPC check digit should be {check['expected_check_digit']}",
                 expected_check_digit=check["expected_check_digit"],
             )
         upc = supplied
     else:
-        raise unusable("bad_upc", "supply an 11-digit UPC body or full 12-digit UPC", field="upc")
+        fail("bad_upc", "supply an 11-digit UPC body or full 12-digit UPC", field="upc")
     with session.transaction():
         clash = session.fetchone(
             "SELECT code FROM barcode_assignments WHERE upc = ? AND status = 'active'", (upc,)
         )
         if clash:
-            raise refused("upc_in_use", f"UPC already assigned as {clash['code']}")
+            refuse("upc_in_use", f"UPC already assigned as {clash['code']}")
         record = create_record(
             session, entity("barcode-assignment"), {**raw, "upc": upc}, internal=True
         )
@@ -102,7 +102,7 @@ def allocate_labels(session: Session, raw: dict[str, object], *, actor: str) -> 
         )
         if clash:
             clash_end = _range_end(row_int(clash, "start_serial"), row_int(clash, "label_count"))
-            raise refused(
+            refuse(
                 "serial_overlap",
                 f"range {start}-{end} overlaps batch {clash['code']}"
                 f" ({clash['start_serial']}-{clash_end})",
@@ -169,7 +169,7 @@ def label_payload(session: Session, batch_id: int, *, serial: int) -> BoardResul
     start = row_int(batch, "start_serial")
     end = _range_end(start, row_int(batch, "label_count"))
     if not start <= serial <= end:
-        raise refused(
+        refuse(
             "serial_out_of_range",
             f"serial {serial} outside batch range {start}-{end}",
             start_serial=start,

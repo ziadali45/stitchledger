@@ -13,7 +13,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.domain_grading import allocate_ratio
-from stitchledger.errors import refused
+from stitchledger.errors import refuse
 from stitchledger.records import get_record
 from stitchledger.render import BoardResult, Payload
 from stitchledger.specs import entity
@@ -29,7 +29,7 @@ def style_operations(session: Session, style_id: int) -> list[Payload]:
         (style_id,),
     )
     if not _operations_rows:
-        raise refused("no_operations", "style has no operation bulletin to balance")
+        refuse("no_operations", "style has no operation bulletin to balance")
     return _operations_rows
 
 
@@ -50,7 +50,7 @@ def line_balance(
     smvs = [row_decimal(row, "smv_minutes") for row in operations]
     total_smv = sum(smvs, Decimal(0))
     if total_smv <= 0:
-        raise refused("bad_bulletin", "operation SMV total must be positive")
+        refuse("bad_bulletin", "operation SMV total must be positive")
     weights = [int(smv * 10000) for smv in smvs]
     assigned = allocate_ratio(headcount, weights)
     line_balance_rows: list[Payload] = []
@@ -73,10 +73,10 @@ def line_balance(
         ):
             bottleneck = {**line_balance_entry, "_cycle": cycle}
     if bottleneck is None:
-        raise refused("bad_balance", "no operation received an operator")
+        refuse("bad_balance", "no operation received an operator")
     pitch = bottleneck["_cycle"]
     if not isinstance(pitch, Decimal):  # built above from Decimal cycle times
-        raise refused("bad_balance", "bottleneck cycle is malformed")
+        refuse("bad_balance", "bottleneck cycle is malformed")
     hourly = Decimal(60) / pitch * efficiency if pitch > 0 else Decimal(0)
     daily = hourly * Decimal(minutes) / Decimal(60)
     theoretical_pitch = total_smv / headcount

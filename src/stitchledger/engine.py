@@ -35,7 +35,7 @@ from stitchledger.calc_expr import (
     ratio,
     tex_from_ne,
 )
-from stitchledger.errors import out_of_range, unusable
+from stitchledger.errors import fail, out_of_range
 
 # Declared calculator arithmetic lives in calc_expr and is
 # re-exported here: calculator modules import one engine home.
@@ -110,10 +110,10 @@ class Values(dict[str, Decimal | int | str]):
         for piece in str(self[name]).split(","):
             text = piece.strip()
             if not text:
-                raise unusable("bad_list", f"{name} has a blank entry", field=name)
+                fail("bad_list", f"{name} has a blank entry", field=name)
             entries.append(v.decimal_range(text, name, "0", "100000000", allow_zero=True))
         if not entries:
-            raise unusable("bad_list", f"{name} must name at least one value", field=name)
+            fail("bad_list", f"{name} must name at least one value", field=name)
         return entries
 
     def int_list(self, name: str) -> list[int]:
@@ -121,7 +121,7 @@ class Values(dict[str, Decimal | int | str]):
         counts: list[int] = []
         for entry in self.decimal_list(name):
             if entry != entry.to_integral_value():
-                raise unusable("bad_list", f"{name} entries must be whole numbers", field=name)
+                fail("bad_list", f"{name} entries must be whole numbers", field=name)
             counts.append(int(entry))
         return counts
 
@@ -164,7 +164,7 @@ def _param(spec: ParamSpec) -> Param:
     head, _, default = spec.partition("=")
     name, _, kind = head.partition(":")
     if not name or kind not in _KINDS:
-        raise unusable("bad_param_spec", f"cannot parse calculator parameter {spec!r}")
+        fail("bad_param_spec", f"cannot parse calculator parameter {spec!r}")
     return Param(name, _KINDS[kind], required=not default, default=default)
 
 
@@ -302,7 +302,7 @@ class CalcGroup:
             held, low, test = rule.split()
             field, mode, quantum = field_spec.split()
             if acc_a not in accessors or acc_b not in accessors or mode not in modes:
-                raise unusable("bad_pair_spec", f"cannot parse pair row {row!r}")
+                fail("bad_pair_spec", f"cannot parse pair row {row!r}")
             pair_test(test, Decimal(1), Decimal(1))
 
             def fn(
@@ -395,7 +395,7 @@ def _convert(param: Param, raw: object) -> Decimal | int | str:
         return v.money_range(raw, param.name, allow_zero=True)
     if param.kind == "text":
         return v.require_text(raw, param.name, max_len=100)
-    raise unusable("bad_param_kind", f"unknown parameter kind {param.kind!r}")
+    fail("bad_param_kind", f"unknown parameter kind {param.kind!r}")
 
 
 def registry() -> dict[str, Calc]:
@@ -407,7 +407,7 @@ def registry() -> dict[str, Calc]:
     calcs = PRODUCTION_CALCS + QUALITY_CALCS + FINANCE_CALCS + PLANNING_CALCS
     by_name = {calc.name: calc for calc in calcs}
     if len(by_name) != len(calcs):
-        raise unusable("duplicate_calc", "calculator registry has duplicate names")
+        fail("duplicate_calc", "calculator registry has duplicate names")
     return by_name
 
 
@@ -435,7 +435,7 @@ def calc_payload(result: CalcResult, name: str = "calculator") -> dict[str, obje
     if isinstance(result, tuple):
         verdict, fields = result
         if not verdict:
-            raise unusable("empty_verdict", f"{name} returned an empty verdict", calc=name)
+            fail("empty_verdict", f"{name} returned an empty verdict", calc=name)
         return {**fields, "verdict": verdict}
     return result
 
@@ -443,13 +443,11 @@ def calc_payload(result: CalcResult, name: str = "calculator") -> dict[str, obje
 def run_calc(name: str, raw: dict[str, object]) -> dict[str, object]:
     calc = registry().get(name)
     if calc is None:
-        raise unusable("unknown_calc", f"unknown calculator {name!r}", calc=name)
+        fail("unknown_calc", f"unknown calculator {name!r}", calc=name)
     declared = {param.name for param in calc.params}
     unknown = sorted(set(raw) - declared)
     if unknown:
-        raise unusable(
-            "unknown_param", f"{name} has no parameter(s): {', '.join(unknown)}", calc=name
-        )
+        fail("unknown_param", f"{name} has no parameter(s): {', '.join(unknown)}", calc=name)
     values = Values()
     for param in calc.params:
         if param.name in raw and raw[param.name] not in (None, ""):
@@ -457,5 +455,5 @@ def run_calc(name: str, raw: dict[str, object]) -> dict[str, object]:
         elif param.default:
             values[param.name] = _convert(param, param.default)
         elif param.required:
-            raise unusable("blank_field", f"{param.name} is required for {name}", field=param.name)
+            fail("blank_field", f"{param.name} is required for {name}", field=param.name)
     return {"calc": name, "group": calc.group, **calc_payload(calc.fn(values), name)}

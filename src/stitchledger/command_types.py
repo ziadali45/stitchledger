@@ -16,7 +16,7 @@ if TYPE_CHECKING:
     from typing_extensions import Unpack
 
 from stitchledger.config import Settings
-from stitchledger.errors import unusable
+from stitchledger.errors import fail
 from stitchledger.render import Payload
 from stitchledger.store import Session
 
@@ -125,7 +125,7 @@ class Context:
 
     def db(self) -> Session:
         if self.session is None:
-            raise unusable("db_missing", "command requires a database")
+            fail("db_missing", "command requires a database")
         return self.session
 
 

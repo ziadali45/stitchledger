@@ -6,7 +6,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.engine import Calc, CalcResult, Values, ceil, floor, grouped, pct
-from stitchledger.errors import out_of_range, unusable
+from stitchledger.errors import fail, out_of_range
 
 C = grouped("planning")
 
@@ -159,7 +159,7 @@ def pallet_pattern(values: Values) -> CalcResult:
     rotated = floor(pallet_l / carton_w) * floor(pallet_w / carton_l)
     per_layer = max(straight, rotated)
     if per_layer == 0:
-        raise unusable("carton_exceeds_pallet", "carton does not fit the pallet")
+        fail("carton_exceeds_pallet", "carton does not fit the pallet")
     utilisation = Decimal(per_layer) * carton_l * carton_w / (pallet_l * pallet_w) * 100
     return "planned", {
         "cartons_per_layer": per_layer,

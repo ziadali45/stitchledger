@@ -49,7 +49,7 @@ __all__ = [
     "req",
 ]
 from stitchledger.config import Settings
-from stitchledger.errors import StitchError, refused, unusable
+from stitchledger.errors import StitchError, fail, refuse, unusable
 from stitchledger.observability import configure_logging, get_logger, init_sentry, record_command
 from stitchledger.records import require_actor
 from stitchledger.render import Payload, emit, jsonable
@@ -139,12 +139,12 @@ def _idempotent(
         )
         if idempotent_row is not None:
             if idempotent_row["request_hash"] != digest:
-                raise refused(
+                refuse(
                     "idempotency_conflict",
                     f"idempotency key {key!r} was used for a different request",
                 )
             if not idempotent_row["outcome_json"]:
-                raise refused(
+                refuse(
                     "idempotency_pending",
                     f"idempotency key {key!r} has a pending reservation; reconcile first",
                 )
@@ -208,7 +208,7 @@ def dispatch(commands: Sequence[Command], argv: Sequence[str]) -> int:
             creating = command.path == ("init",)
             ctx.session = Session.connect(settings.db_path, create=creating)
             if not creating and ctx.session.schema_version() == 0:
-                raise unusable("db_not_initialised", "database has no schema; run init first")
+                fail("db_not_initialised", "database has no schema; run init first")
         if command.needs_actor and command.path != ("init",):
             require_actor(ctx.db(), ctx.actor, command.permission)
             ctx.db().actor = ctx.actor
@@ -281,7 +281,7 @@ def all_commands() -> list[Command]:
     registry.extend(round3_commands())
     names = [command.name for command in registry.commands]
     if len(names) != len(set(names)):
-        raise unusable("duplicate_command", "command table has duplicate paths")
+        fail("duplicate_command", "command table has duplicate paths")
     _ALL_COMMANDS = registry.commands
     return _ALL_COMMANDS
 

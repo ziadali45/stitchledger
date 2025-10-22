@@ -13,7 +13,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, pct
-from stitchledger.errors import unusable
+from stitchledger.errors import fail
 
 C = grouped("finance")
 
@@ -39,7 +39,7 @@ def make_or_buy_volume(values: Values) -> CalcResult:
     handling = values.integer("handling_cents_per_reject")
     planned = values.positive_int("planned_pieces")
     if reject_rate >= 1:
-        raise unusable("bad_reject_rate", "reject_bp must be below 10000")
+        fail("bad_reject_rate", "reject_bp must be below 10000")
     vendor_per_accepted = Decimal(make_or_rate) + (Decimal(transport) + reject_rate * handling) / (
         1 - reject_rate
     )
@@ -225,15 +225,13 @@ def dual_sourcing_split(values: Values) -> CalcResult:
     secondary_rate = values.integer("secondary_rate_cents")
     min_share = values.bp_frac("min_secondary_bp")
     if secondary_rate < primary_rate:
-        raise unusable("bad_rates", "secondary_rate_cents must not undercut the primary rate")
+        fail("bad_rates", "secondary_rate_cents must not undercut the primary rate")
     minimum_secondary = ceil(Decimal(dual_sourcing_total) * min_share)
     if minimum_secondary > secondary_capacity:
-        raise unusable(
-            "min_share_unavailable", "secondary capacity cannot hold the minimum qualifying share"
-        )
+        fail("min_share_unavailable", "secondary capacity cannot hold the minimum qualifying share")
     secondary = max(minimum_secondary, dual_sourcing_total - primary_capacity)
     if secondary > secondary_capacity or secondary > dual_sourcing_total:
-        raise unusable("insufficient_capacity", "combined capacity cannot hold total_pieces")
+        fail("insufficient_capacity", "combined capacity cannot hold total_pieces")
     primary = dual_sourcing_total - secondary
     total_cost = primary * primary_rate + secondary * secondary_rate
     premium = total_cost - dual_sourcing_total * primary_rate

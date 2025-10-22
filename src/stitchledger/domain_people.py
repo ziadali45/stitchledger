@@ -16,7 +16,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.dates import require_order
-from stitchledger.errors import refused
+from stitchledger.errors import refuse
 from stitchledger.records import get_record
 from stitchledger.render import BoardResult, Payload
 from stitchledger.specs import entity
@@ -39,7 +39,7 @@ def line_output(
     end = v.parse_date(to_date, "to_date")
     require_order(start, end, "from_date", "to_date")
     if (end - start).days > 366:
-        raise refused("range_too_wide", "output range may span at most 366 days")
+        refuse("range_too_wide", "output range may span at most 366 days")
     limit_bp = v.bp_range(defect_limit_bp, "defect_limit_bp")
     line_output_rows = session.fetchall(
         "SELECT entry_date, SUM(produced) AS produced, SUM(defects) AS defects,"
@@ -159,7 +159,7 @@ def cover_plan(session: Session, line_id: int, *, absent: int) -> BoardResult:
     shift = row_int(line, "shift_minutes")
     absent_count = v.nonnegative_int(absent, "absent")
     if absent_count > cover_plan_operators:
-        raise refused(
+        refuse(
             "absent_exceeds_operators",
             f"absent {absent_count} exceeds declared operators {cover_plan_operators}",
             absent=absent_count,

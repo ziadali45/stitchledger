@@ -12,7 +12,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.errors import bad_transition, refused
+from stitchledger.errors import bad_transition, refuse
 from stitchledger.records import get_record
 from stitchledger.render import BoardResult, Payload, wrap_board_result
 from stitchledger.specs import entity
@@ -67,7 +67,7 @@ def lay_check(session: Session, cut_plan_id: int) -> BoardResult:
 def require_lay_covered(session: Session, cut_plan_id: int) -> Payload:
     check = wrap_board_result(lay_check(session, cut_plan_id))
     if check["verdict"] != "covered":
-        raise refused(
+        refuse(
             "lay_fabric_short",
             f"lay needs {check['fabric_demand_m']} m but only {check['committed_m']} m "
             "is reserved or issued to the order",

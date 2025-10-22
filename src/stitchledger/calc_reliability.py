@@ -12,7 +12,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.engine import Calc, CalcResult, Values, grouped
-from stitchledger.errors import unusable
+from stitchledger.errors import fail
 
 C = grouped("production")
 
@@ -26,9 +26,9 @@ def oee_score(values: Values) -> CalcResult:
     actual = values.integer("actual_pieces")
     good = values.integer("good_pieces")
     if downtime > planned:
-        raise unusable("bad_downtime", "downtime_minutes cannot exceed planned_minutes")
+        fail("bad_downtime", "downtime_minutes cannot exceed planned_minutes")
     if good > actual:
-        raise unusable("bad_counts", "good_pieces cannot exceed actual_pieces")
+        fail("bad_counts", "good_pieces cannot exceed actual_pieces")
     availability = Decimal(planned - downtime) / planned
     performance = Decimal(actual) / ideal
     quality = Decimal(good) / actual if actual else Decimal(0)
@@ -56,7 +56,7 @@ def replacement_payback(values: Values) -> CalcResult:
     repair = values.integer("annual_repair_cents")
     annual_saving = replacement_payback_hours * hourly + repair
     if annual_saving <= 0:
-        raise unusable("no_saving", "annual saving must be positive to price payback")
+        fail("no_saving", "annual saving must be positive to price payback")
     payback = Decimal(cost) / annual_saving
     return "replace" if payback <= 3 else "keep_repairing", {
         "annual_saving_cents": v.quantize(annual_saving, "1"),

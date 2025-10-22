@@ -15,7 +15,7 @@ import re
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.errors import bad_transition, refused, unusable
+from stitchledger.errors import bad_transition, fail, refuse
 from stitchledger.records import create_record, get_record, resolve_ref
 from stitchledger.render import BoardResult, Payload
 from stitchledger.specs import entity
@@ -27,7 +27,7 @@ PERIOD_RE = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
 def validate_period(value: object) -> str:
     text = v.require_text(value, "period", max_len=7)
     if not PERIOD_RE.match(text):
-        raise unusable("bad_period", "period must be YYYY-MM", field="period")
+        fail("bad_period", "period must be YYYY-MM", field="period")
     return text
 
 
@@ -79,7 +79,7 @@ def create_payout(session: Session, raw: dict[str, object], *, actor: str = "") 
     with session.transaction():
         scheme = get_record(session, entity("incentive-scheme"), raw.get("scheme_id"))
         if scheme["status"] != "active":
-            raise refused("scheme_retired", f"incentive scheme {scheme['code']} is retired")
+            refuse("scheme_retired", f"incentive scheme {scheme['code']} is retired")
         line = get_record(session, entity("sewing-line"), raw.get("line_id"))
         operator_code = v.require_code(raw.get("operator_code"), "operator_code")
         create_payout_operators = _operators(session, row_int(line, "id"))
@@ -87,7 +87,7 @@ def create_payout(session: Session, raw: dict[str, object], *, actor: str = "") 
             (op for op in create_payout_operators if op["operator_code"] == operator_code), None
         )
         if operator is None:
-            raise refused(
+            refuse(
                 "operator_not_on_line",
                 f"operator {operator_code} is not active on line {line['code']}",
             )
@@ -97,10 +97,10 @@ def create_payout(session: Session, raw: dict[str, object], *, actor: str = "") 
             (row_int(scheme, "id"), row_int(line, "id"), operator_code, period),
         )
         if existing:
-            raise refused("payout_exists", f"payout already calculated as {existing['code']}")
+            refuse("payout_exists", f"payout already calculated as {existing['code']}")
         totals = _line_period_totals(session, row_int(line, "id"), period)
         if row_int(totals, "produced") == 0:
-            raise refused("no_production", "line produced nothing in this period")
+            refuse("no_production", "line produced nothing in this period")
         weight = sum(row_int(op, "efficiency_bp") for op in create_payout_operators)
         create_payout_share = (
             row_int(totals, "produced") * row_int(operator, "efficiency_bp") // weight

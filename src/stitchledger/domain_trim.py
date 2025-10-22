@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.errors import refused
+from stitchledger.errors import refuse
 from stitchledger.records import get_record
 from stitchledger.render import BoardResult, Payload
 from stitchledger.specs import entity
@@ -118,9 +118,7 @@ def trim_queue(session: Session, *, item_code: object) -> BoardResult:
     code = v.require_code(item_code, "item_code")
     stock, allocations = _allocate(session, code)
     if not allocations and stock == 0:
-        raise refused(
-            "unknown_trim_item", f"no open demand or stock for trim item {code}", item_code=code
-        )
+        refuse("unknown_trim_item", f"no open demand or stock for trim item {code}", item_code=code)
     total_shortfall = sum(item.shortfall for item in allocations)
     return ("shortage" if total_shortfall else "covered"), {
         "item_code": code,

@@ -14,7 +14,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.domain_grading import parse_ratio_spec
-from stitchledger.errors import bad_transition, refused
+from stitchledger.errors import bad_transition, refuse
 from stitchledger.records import create_record, get_record, resolve_ref
 from stitchledger.render import BoardResult, Payload, wrap_board_result
 from stitchledger.specs import entity
@@ -86,9 +86,7 @@ def carton_ratio_plan(
         (po_id,),
     )
     if not matrix:
-        raise refused(
-            "no_matrix", f"purchase order {carton_ratio_order['code']} has no size matrix"
-        )
+        refuse("no_matrix", f"purchase order {carton_ratio_order['code']} has no size matrix")
     ordered_total = sum(row_int(row, "qty") for row in matrix)
     ratio_total = sum(ratios.values())
     carton_ratio_rows: list[Payload] = []
@@ -160,9 +158,9 @@ def link_shipment_cartons(
     """
     codes = [code.strip() for code in carton_codes.split(",") if code.strip()]
     if not codes:
-        raise refused("no_cartons", "name at least one carton code to link")
+        refuse("no_cartons", "name at least one carton code to link")
     if len(set(codes)) != len(codes):
-        raise refused("duplicate_carton", "carton list contains duplicates")
+        refuse("duplicate_carton", "carton list contains duplicates")
     with session.transaction():
         shipment = get_record(session, entity("shipment"), shipment_key)
         if shipment["status"] in {"delivered", "cancelled"}:
@@ -172,13 +170,13 @@ def link_shipment_cartons(
             carton_id = resolve_ref(session, "cartons", code, "carton")
             carton = get_record(session, entity("carton"), carton_id)
             if row_int(carton, "po_id") != row_int(shipment, "po_id"):
-                raise refused(
+                refuse(
                     "carton_wrong_po",
                     f"carton {code} belongs to a different purchase order",
                     carton=code,
                 )
             if carton["status"] not in {"packed", "labelled"}:
-                raise refused(
+                refuse(
                     "carton_not_packed",
                     f"carton {code} is {carton['status']}; only packed or labelled cartons ship",
                     carton=code,
@@ -190,7 +188,7 @@ def link_shipment_cartons(
                 (carton_id,),
             )
             if existing is not None:
-                raise refused(
+                refuse(
                     "carton_already_linked",
                     f"carton {code} is already on shipment {existing['shipment']}",
                     carton=code,
@@ -200,7 +198,7 @@ def link_shipment_cartons(
         current = wrap_board_result(shipment_cartons(session, row_int(shipment, "id")))
         adding = sum(row_int(carton, "quantity") for carton in link_shipment_cartons)
         if int(str(current["linked_pieces"])) + adding > row_int(shipment, "quantity"):
-            raise refused(
+            refuse(
                 "cartons_exceed_shipment",
                 f"linking {adding} pieces exceeds shipment quantity "
                 f"{shipment['quantity']} with {current['linked_pieces']} already linked",

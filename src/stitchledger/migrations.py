@@ -11,7 +11,7 @@ from __future__ import annotations
 import hashlib
 import sqlite3
 
-from stitchledger.errors import unusable
+from stitchledger.errors import fail
 
 _V1: tuple[str, ...] = (
     """CREATE TABLE schema_meta (version INTEGER PRIMARY KEY)""",
@@ -552,7 +552,7 @@ def current_version(conn: sqlite3.Connection) -> int:
 def check_contiguous() -> None:
     versions = [version for version, _ in MIGRATIONS]
     if versions != list(range(1, len(versions) + 1)):
-        raise unusable("migration_gap", f"migration versions are not contiguous: {versions}")
+        fail("migration_gap", f"migration versions are not contiguous: {versions}")
 
 
 def apply_migrations(conn: sqlite3.Connection) -> int:

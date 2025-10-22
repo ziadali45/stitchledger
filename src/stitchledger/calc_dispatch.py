@@ -12,7 +12,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.engine import Calc, Values, ceil, grouped
-from stitchledger.errors import unusable
+from stitchledger.errors import fail
 
 C = grouped("planning")
 
@@ -68,7 +68,7 @@ def heijunka_mix(values: Values) -> dict[str, object]:
     share_a = values.integer("style_a_share_bp")
     share_b = values.integer("style_b_share_bp")
     if share_a + share_b > 10000:
-        raise unusable("share_over_100", "style shares exceed 10000 basis points in total")
+        fail("share_over_100", "style shares exceed 10000 basis points in total")
     heijunka_mix_pieces = values.positive_int("daily_pieces")
     shift = values.positive("shift_minutes")
     exact = [

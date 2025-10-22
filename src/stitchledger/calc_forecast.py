@@ -14,7 +14,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.engine import Calc, CalcResult, Values, grouped, paired_lengths, pct
-from stitchledger.errors import out_of_range, unusable
+from stitchledger.errors import fail, out_of_range
 
 C = grouped("planning")
 
@@ -79,7 +79,7 @@ def holt_trend_forecast(values: Values) -> CalcResult:
     horizon = values.positive_int("horizon")
     forecast = level + trend * horizon
     if forecast < 0:
-        raise unusable(
+        fail(
             "forecast_below_zero",
             f"trend {v.quantize(trend)} per period drives the forecast below zero",
         )

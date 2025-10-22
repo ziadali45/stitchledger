@@ -12,7 +12,7 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.calc_production import four_point
 from stitchledger.engine import Values, calc_payload
-from stitchledger.errors import bad_transition, refused
+from stitchledger.errors import bad_transition, refuse
 from stitchledger.records import create_record, get_record, resolve_ref
 from stitchledger.render import Payload
 from stitchledger.specs import entity
@@ -75,7 +75,7 @@ def inspect_roll(
         if roll["status"] not in {"received", "inspected"}:
             raise bad_transition(f"fabric-roll in status {roll['status']} cannot be inspected")
         if metres > row_decimal(roll, "length_m"):
-            raise refused("inspected_exceeds_length", "inspected metres exceed roll length")
+            refuse("inspected_exceeds_length", "inspected metres exceed roll length")
         new_status = "inspected" if inspect_roll_score["verdict"] == "accept" else "rejected"
         session.update(
             "fabric_rolls",
@@ -97,7 +97,7 @@ def reserve_fabric(session: Session, raw: dict[str, object], *, actor: str) -> P
         roll_id = resolve_ref(session, "fabric_rolls", raw.get("roll_id"), "roll_id")
         roll = get_record(session, entity("fabric-roll"), roll_id)
         if roll["status"] not in {"inspected", "reserved"}:
-            raise refused(
+            refuse(
                 "roll_not_inspected",
                 f"fabric-roll {roll['code']} is {roll['status']}; inspect it before reserving",
             )
@@ -105,7 +105,7 @@ def reserve_fabric(session: Session, raw: dict[str, object], *, actor: str) -> P
         position = roll_position(session, roll_id)
         free = row_decimal(position, "free_m")
         if metres > free:
-            raise refused(
+            refuse(
                 "insufficient_fabric",
                 f"requested {metres} m but only {free} m inspected and free",
                 free_m=str(free),

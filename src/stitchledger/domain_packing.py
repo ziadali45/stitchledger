@@ -19,7 +19,7 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.calc_packing import pack_sizes, ratio_contents, stowage_fields
 from stitchledger.domain_grading import parse_ratio_spec
-from stitchledger.errors import refused
+from stitchledger.errors import refuse
 from stitchledger.records import get_record
 from stitchledger.render import BoardResult, Payload
 from stitchledger.specs import entity
@@ -48,9 +48,7 @@ def mixed_carton_plan(
         {"po_id": po_id},
     )
     if not matrix:
-        raise refused(
-            "no_matrix", f"purchase order {mixed_carton_order['code']} has no size matrix"
-        )
+        refuse("no_matrix", f"purchase order {mixed_carton_order['code']} has no size matrix")
     stated_ratio = dict(parse_ratio_spec(ratio_spec)) if ratio_spec.strip() else None
     by_colour: dict[str, dict[str, int]] = {}
     for line in matrix:
@@ -62,7 +60,7 @@ def mixed_carton_plan(
         ratio = stated_ratio if stated_ratio is not None else _derived_ratio(sizes)
         unknown = sorted(set(ratio) - set(sizes))
         if unknown:
-            raise refused(
+            refuse(
                 "ratio_size_unknown",
                 f"ratio names sizes {unknown} absent from colour {colour}",
                 colour=colour,
@@ -125,9 +123,7 @@ def carton_weight_plan(
         {"po_id": po_id},
     )
     if not carton_weight_cartons:
-        raise refused(
-            "no_cartons", f"purchase order {carton_weight_order['code']} has no packed cartons"
-        )
+        refuse("no_cartons", f"purchase order {carton_weight_order['code']} has no packed cartons")
     carton_weight_rows: list[Payload] = []
     overweight: list[str] = []
     variance_flags: list[str] = []
@@ -212,9 +208,7 @@ def container_load_plan(
     )
     container_load_cartons = row_int(container_load_row, "cartons") if container_load_row else 0
     if not container_load_cartons:
-        raise refused(
-            "no_cartons", f"purchase order {container_load_order['code']} has no packed cartons"
-        )
+        refuse("no_cartons", f"purchase order {container_load_order['code']} has no packed cartons")
     gross_kg = row_decimal(container_load_row, "gross_kg") if container_load_row else Decimal(0)
     unweighed = row_int(container_load_row, "unweighed") if container_load_row else 0
     by_volume = int(container_volume / carton_volume)
@@ -222,9 +216,7 @@ def container_load_plan(
     by_weight = int(payload / average_kg) if average_kg else by_volume
     fields = stowage_fields(container_load_cartons, by_volume, by_weight)
     if fields is None:
-        raise refused(
-            "carton_exceeds_container", "one carton exceeds the container volume or payload"
-        )
+        refuse("carton_exceeds_container", "one carton exceeds the container volume or payload")
     fields["last_container_fill_pct"] = str(fields["last_container_fill_pct"])
     return ("unweighed_present" if unweighed else "planned"), {
         "po": container_load_order["code"],
