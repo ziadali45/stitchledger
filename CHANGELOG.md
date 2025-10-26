@@ -13,8 +13,11 @@ and the size/style mix boards, expedite rows, packing plan and
 container stowage each have one shared mechanic. Duplicate-extra
 fell from 6,799 to 6,345 and repeated six-line blocks from 50 to 38
 against ceilings of 800 and 3 that were not raised; filtered
-duplication is 12.17% against 18.0. The gate remains red and is
-stated plainly rather than gamed.
+duplication is 12.13% against 18.0. The gate remains red and is
+stated plainly rather than gamed. Calculator families added since
+0.8.0 (denim finishing, flatbed knitwear, lingerie, high-visibility,
+DTG and sublimation printing) bring the surface to 1,231 calculators
+over the same 502 leaf commands and 52 entities.
 
 ## 0.8.0
 
