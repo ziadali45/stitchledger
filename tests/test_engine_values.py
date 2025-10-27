@@ -125,3 +125,22 @@ def test_model_declared_shape_answers_and_refuses() -> None:
     with pytest.raises(StitchError) as bad_expr:
         bad_group.calcs[0].fn(Values(x=Decimal(1), y=Decimal(2)))
     assert bad_expr.value.code == "bad_model_expr"
+
+
+def test_model_guard_refuses_with_declared_code() -> None:
+    from stitchledger.engine import grouped
+
+    group = grouped("production")
+    group.models(
+        "model-guard|used capacity|used:positive:used,capacity:positive:capacity|"
+        "share=used / capacity;!2:queue_unstable:utilisation at or above one:share >= 1|"
+        "guard_held guard_low share < 0.8|share_pct=pct(used, capacity)|Guarded model."
+    )
+    calc = group.calcs[0]
+    assert calc.fn(Values(used=Decimal(1), capacity=Decimal(2))) == (
+        "guard_held",
+        {"share_pct": Decimal("50.00")},
+    )
+    with pytest.raises(StitchError) as refused:
+        calc.fn(Values(used=Decimal(2), capacity=Decimal(2)))
+    assert refused.value.code == "queue_unstable"

@@ -331,7 +331,9 @@ class CalcGroup:
         Row grammar: ``name|params|reads|derived|verdict|fields|
         summary`` where reads are ``var:accessor:param`` entries,
         derived and fields are ``name=expr`` entries separated by
-        semicolons, and verdict is ``held low test`` or ``-``.
+        semicolons (a derived entry ``!exit:code:message:test`` is a guard
+        refusing with that code when its test holds), and verdict is
+        ``held low test`` or ``-``.
         Expressions are evaluated by the safe Decimal evaluator
         below, never ``eval``; the arithmetic shape lives here once
         and each family states only its distinct model as data.
@@ -342,7 +344,10 @@ class CalcGroup:
             for token in reads.split(","):
                 var, accessor, param = token.split(":")
                 read_specs.append((var, accessor, param))
-            derived_specs = model_assignments(derived)
+            derived_specs = [
+                ("guard", chunk[1:]) if chunk.startswith("!") else ("assign", chunk)
+                for chunk in ([] if derived == "-" else derived.split(";"))
+            ]
             field_specs = model_assignments(fields)
             if verdict == "-":
                 held = low = test = ""
@@ -362,8 +367,16 @@ class CalcGroup:
                 env: dict[str, object] = {}
                 for var, accessor, param in read_specs:
                     env[var] = getattr(values, accessor)(param)
-                for var, expr in derived_specs:
-                    env[var] = model_expr(expr, env)
+                for kind, chunk in derived_specs:
+                    if kind == "guard":
+                        exit_code, code, message, guard_test = chunk.split(":", 3)
+                        if model_expr(guard_test, env):
+                            if exit_code == "1":
+                                refuse(code, message)
+                            fail(code, message)
+                    else:
+                        var, _, expr = chunk.partition("=")
+                        env[var.strip()] = model_expr(expr.strip(), env)
                 result = {field: model_expr(expr, env) for field, expr in field_specs}
                 if not held:
                     return result
