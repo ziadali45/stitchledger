@@ -163,7 +163,22 @@ def model_assignments(spec: str) -> list[tuple[str, str]]:
     return pairs
 
 
-MODEL_CALLS = {"pct", "ceil", "floor", "ratio", "abs", "min", "max", "len", "sum", "str", "int"}
+MODEL_CALLS = {
+    "pct",
+    "ceil",
+    "floor",
+    "ratio",
+    "abs",
+    "min",
+    "max",
+    "len",
+    "sum",
+    "str",
+    "int",
+    "poisson_acceptance",
+    "bath_litres",
+    "tex_from_ne",
+}
 
 
 def model_expr(expr: str, env: dict[str, object]) -> object:
@@ -232,6 +247,9 @@ def model_expr(expr: str, env: dict[str, object]) -> object:
                     "floor": floor,
                     "ratio": ratio,
                     "abs": abs,
+                    "poisson_acceptance": poisson_acceptance,
+                    "bath_litres": bath_litres,
+                    "tex_from_ne": tex_from_ne,
                     "min": min,
                     "max": max,
                     "len": len,
