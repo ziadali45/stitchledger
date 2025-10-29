@@ -73,27 +73,6 @@ def cutting_waste(values: Values) -> dict[str, object]:
     }
 
 
-@C("total_smv operators:i pitch_minutes shift_minutes=480")
-def balance_loss(values: Values) -> dict[str, object]:
-    """Output lost to line imbalance: theoretical versus bottleneck pitch."""
-    total_smv = values.positive("total_smv")
-    balance_loss_operators = values.positive_int("operators")
-    pitch = values.positive("pitch_minutes")
-    minutes = values.positive("shift_minutes")
-    theoretical = total_smv / balance_loss_operators
-    if pitch < theoretical:
-        raise out_of_range("pitch cannot beat the theoretical pitch")
-    ideal = minutes / theoretical
-    actual = minutes / pitch
-    return {
-        "theoretical_pitch_minutes": v.quantize(theoretical, "0.0001"),
-        "ideal_pieces": v.quantize(ideal, "0.01"),
-        "actual_pieces": v.quantize(actual, "0.01"),
-        "lost_pieces": v.quantize(ideal - actual, "0.01"),
-        "balance_efficiency_pct": pct(theoretical, pitch),
-    }
-
-
 @C("machines:i shift_minutes=480 downtime_minutes_per_machine")
 def machine_utilisation(values: Values) -> dict[str, object]:
     """Running share of available machine-minutes after downtime."""
@@ -164,6 +143,19 @@ C.models(
     "'0.0001');breaks_per_operator_hour=v.quantize(Decimal(breaks) / needle_break_hours, "
     "'0.0001');pieces_between_breaks=v.quantize(Decimal(needle_break_pieces) / breaks, '0.01') "
     "if breaks else None|Needle breaks per thousand pieces and per operator hour..",
+)
+
+
+C.models(
+    "balance-loss|total_smv operators:i pitch_minutes shift_minutes=480|"
+    "total_smv:positive:total_smv,balance_loss_operators:positive_int:operators,"
+    "pitch:positive:pitch_minutes,minutes:positive:shift_minutes|theoretical=total_smv / "
+    "balance_loss_operators;!2:out_of_range:pitch cannot beat the theoretical pitch:pitch < "
+    "theoretical;ideal=minutes / theoretical;actual=minutes / pitch|-|"
+    "theoretical_pitch_minutes=v.quantize(theoretical, '0.0001');ideal_pieces=v.quantize(ideal,"
+    " '0.01');actual_pieces=v.quantize(actual, '0.01');lost_pieces=v.quantize(ideal - actual, "
+    "'0.01');balance_efficiency_pct=pct(theoretical, pitch)|Output lost to line imbalance: "
+    "theoretical versus bottleneck pitch.."
 )
 
 CUTTING_CALCS: tuple[Calc, ...] = C.calcs + SEWING_CALCS + OPERATIONS_CALCS

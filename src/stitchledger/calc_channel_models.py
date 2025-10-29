@@ -156,66 +156,6 @@ def return_rate_margin(values: Values) -> CalcResult:
     }
 
 
-@C("price_cents:i cost_cents:i wholesale_discount_bp:bp direct_fees_bp:bp fulfilment_cents:i")
-def channel_margin_compare(values: Values) -> CalcResult:
-    """Wholesale margin against direct margin on the same garment.
-
-    Wholesale gives the retailer a discount and ships cartons;
-    direct keeps the ticket price and pays platform fees plus
-    per-order fulfilment. Break-even fulfilment is the per-unit
-    spend at which the channels tie.
-    """
-    price = values.positive_int("price_cents")
-    cost = values.positive_int("cost_cents")
-    wholesale_discount = values.bp_frac("wholesale_discount_bp")
-    direct_fees = values.bp_frac("direct_fees_bp")
-    fulfilment = values.integer("fulfilment_cents")
-    if wholesale_discount < 0 or wholesale_discount >= 1:
-        raise out_of_range("wholesale_discount_bp must be inside 0..9999")
-    if direct_fees < 0 or direct_fees >= 1 or fulfilment < 0:
-        raise out_of_range("direct_fees_bp inside 0..9999, fulfilment not negative")
-    wholesale_price = Decimal(price) * (1 - wholesale_discount)
-    wholesale_margin = wholesale_price - cost
-    direct_net = Decimal(price) * (1 - direct_fees) - fulfilment
-    direct_margin = direct_net - cost
-    break_even_fulfilment = Decimal(price) * (1 - direct_fees) - wholesale_price
-    return "direct_better" if direct_margin > wholesale_margin else "wholesale_better", {
-        "wholesale_price_cents": v.quantize(wholesale_price),
-        "wholesale_margin_cents": v.quantize(wholesale_margin),
-        "direct_net_cents": v.quantize(direct_net),
-        "direct_margin_cents": v.quantize(direct_margin),
-        "margin_difference_cents": v.quantize(direct_margin - wholesale_margin),
-        "break_even_fulfilment_cents": v.quantize(break_even_fulfilment),
-    }
-
-
-@C("units:i price_cents:i royalty_bp:bp minimum_guarantee_cents:i advance_cents:i=0")
-def licence_royalty_cost(values: Values) -> CalcResult:
-    """Licence royalty earned against the minimum guarantee.
-
-    A licence pays the greater of earned royalty and the guarantee;
-    an advance is recovered against that payable, not added to it.
-    When the guarantee binds, the shortfall is the cost of volume
-    that did not arrive.
-    """
-    units = values.positive_int("units")
-    price = values.positive_int("price_cents")
-    royalty_rate = values.bp_frac("royalty_bp")
-    guarantee = values.integer("minimum_guarantee_cents")
-    advance = values.integer("advance_cents")
-    if royalty_rate < 0 or royalty_rate > 1 or guarantee < 0 or advance < 0:
-        raise out_of_range("royalty_bp inside 0..10000, guarantee and advance not negative")
-    earned = Decimal(units * price) * royalty_rate
-    payable = max(earned, Decimal(guarantee))
-    return "guarantee_binds" if earned < guarantee else "royalty_earns_out", {
-        "earned_royalty_cents": v.quantize(earned),
-        "payable_cents": v.quantize(payable),
-        "guarantee_shortfall_cents": v.quantize(max(Decimal(guarantee) - earned, Decimal(0))),
-        "net_after_advance_cents": v.quantize(max(payable - advance, Decimal(0))),
-        "royalty_per_unit_cents": v.quantize(payable / units),
-    }
-
-
 C.models(
     "sample-cost-recovery|samples:i sample_cost_cents:i order_quantity:i max_uplift_cents:i=50|"
     "samples:positive_int:samples,sample_cost:positive_int:sample_cost_cents,"
@@ -239,6 +179,43 @@ C.models(
     "the volume that earns it back.~Pattern, grading, fit rounds and tech packs are spent "
     "before the first bulk unit. Break-even units at the stated contribution say whether "
     "expected volume carries the spend or subsidises it.",
+)
+
+
+C.models(
+    "channel-margin-compare|price_cents:i cost_cents:i wholesale_discount_bp:bp "
+    "direct_fees_bp:bp fulfilment_cents:i|price:positive_int:price_cents,"
+    "cost:positive_int:cost_cents,wholesale_discount:bp_frac:wholesale_discount_bp,"
+    "direct_fees:bp_frac:direct_fees_bp,fulfilment:integer:fulfilment_cents|"
+    "!2:out_of_range:wholesale_discount_bp must be inside 0..9999:wholesale_discount < 0 or "
+    "wholesale_discount >= 1;!2:out_of_range:direct_fees_bp inside 0..9999, fulfilment not "
+    "negative:direct_fees < 0 or direct_fees >= 1 or fulfilment < 0;"
+    "wholesale_price=Decimal(price) * (1 - wholesale_discount);"
+    "wholesale_margin=wholesale_price - cost;direct_net=Decimal(price) * (1 - direct_fees) - "
+    "fulfilment;direct_margin=direct_net - cost;break_even_fulfilment=Decimal(price) * (1 - "
+    "direct_fees) - wholesale_price|direct_better wholesale_better direct_margin > "
+    "wholesale_margin|wholesale_price_cents=v.quantize(wholesale_price);"
+    "wholesale_margin_cents=v.quantize(wholesale_margin);"
+    "direct_net_cents=v.quantize(direct_net);direct_margin_cents=v.quantize(direct_margin);"
+    "margin_difference_cents=v.quantize(direct_margin - wholesale_margin);"
+    "break_even_fulfilment_cents=v.quantize(break_even_fulfilment)|Wholesale margin against "
+    "direct margin on the same garment.~Wholesale gives the retailer a discount and ships "
+    "cartons, direct keeps the ticket price and pays platform fees plus per-order fulfilment. "
+    "Break-even fulfilment is the per-unit spend at which the channels tie.",
+    "licence-royalty-cost|units:i price_cents:i royalty_bp:bp minimum_guarantee_cents:i "
+    "advance_cents:i=0|units:positive_int:units,price:positive_int:price_cents,"
+    "royalty_rate:bp_frac:royalty_bp,guarantee:integer:minimum_guarantee_cents,"
+    "advance:integer:advance_cents|!2:out_of_range:royalty_bp inside 0..10000, guarantee and "
+    "advance not negative:royalty_rate < 0 or royalty_rate > 1 or guarantee < 0 or (advance < "
+    "0);earned=Decimal(units * price) * royalty_rate;payable=max(earned, Decimal(guarantee))|"
+    "guarantee_binds royalty_earns_out earned < guarantee|"
+    "earned_royalty_cents=v.quantize(earned);payable_cents=v.quantize(payable);"
+    "guarantee_shortfall_cents=v.quantize(max(Decimal(guarantee) - earned, Decimal(0)));"
+    "net_after_advance_cents=v.quantize(max(payable - advance, Decimal(0)));"
+    "royalty_per_unit_cents=v.quantize(payable / units)|Licence royalty earned against the "
+    "minimum guarantee.~A licence pays the greater of earned royalty and the guarantee, an "
+    "advance is recovered against that payable, not added to it. When the guarantee binds, the "
+    "shortfall is the cost of volume that did not arrive.",
 )
 
 CHANNEL_MODEL_CALCS: tuple[Calc, ...] = C.calcs

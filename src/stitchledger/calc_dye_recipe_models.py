@@ -12,33 +12,6 @@ from stitchledger.errors import out_of_range
 C = grouped("production")
 
 
-@C("fabric_kg dye_pct_owf salt_g_per_litre alkali_g_per_litre liquor_ratio")
-def dye_recipe_scale(values: Values) -> dict[str, object]:
-    """Scale a lab recipe to batch kilograms of dye, salt and alkali.
-
-    Dye is percent on weight of fabric; salt and alkali are grams
-    per litre of bath, so they scale with bath volume, not fabric
-    weight. Confusing the two bases is the classic recipe error:
-    doubling fabric at the same liquor ratio doubles both, but
-    tightening the ratio cuts salt and alkali while dye is unchanged.
-    """
-    fabric = values.positive("fabric_kg")
-    dye_pct = values.positive("dye_pct_owf")
-    salt_g = values.decimal("salt_g_per_litre")
-    alkali_g = values.decimal("alkali_g_per_litre")
-    ratio = values.positive("liquor_ratio")
-    bath = bath_litres(fabric, ratio)
-    return {
-        "bath_litres": v.quantize(bath, "0.1"),
-        "dye_kg": v.quantize(fabric * dye_pct / 100, "0.001"),
-        "salt_kg": v.quantize(bath * salt_g / 1000, "0.001"),
-        "alkali_kg": v.quantize(bath * alkali_g / 1000, "0.001"),
-        "chemical_kg_per_kg_fabric": v.quantize(
-            (fabric * dye_pct / 100 + bath * (salt_g + alkali_g) / 1000) / fabric, "0.0001"
-        ),
-    }
-
-
 @C("fabric_kg liquor_ratio soda_ash_g_per_litre fixation_minutes temp_c")
 def alkali_fixation_plan(values: Values) -> CalcResult:
     """Soda ash quantity and fixation window for reactive dyeing.
@@ -247,6 +220,21 @@ C.models(
     "strikes the shade unlevel. Three or more additions at a stated interval is the gradual "
     "profile, fewer is a strike risk the verdict names. The dosing span runs from first to "
     "last addition, so the cycle plan can place fixation after the final addition lands."
+)
+
+
+C.models(
+    "dye-recipe-scale|fabric_kg dye_pct_owf salt_g_per_litre alkali_g_per_litre liquor_ratio|"
+    "fabric:positive:fabric_kg,dye_pct:positive:dye_pct_owf,salt_g:decimal:salt_g_per_litre,"
+    "alkali_g:decimal:alkali_g_per_litre,ratio:positive:liquor_ratio|bath=bath_litres(fabric, "
+    "ratio)|-|bath_litres=v.quantize(bath, '0.1');dye_kg=v.quantize(fabric * dye_pct / 100, "
+    "'0.001');salt_kg=v.quantize(bath * salt_g / 1000, '0.001');alkali_kg=v.quantize(bath * "
+    "alkali_g / 1000, '0.001');chemical_kg_per_kg_fabric=v.quantize((fabric * dye_pct / 100 + "
+    "bath * (salt_g + alkali_g) / 1000) / fabric, '0.0001')|Scale a lab recipe to batch "
+    "kilograms of dye, salt and alkali.~Dye is percent on weight of fabric, salt and alkali "
+    "are grams per litre of bath, so they scale with bath volume, not fabric weight. Confusing "
+    "the two bases is the classic recipe error: doubling fabric at the same liquor ratio "
+    "doubles both, but tightening the ratio cuts salt and alkali while dye is unchanged."
 )
 
 DYE_RECIPE_CALCS: tuple[Calc, ...] = C.calcs

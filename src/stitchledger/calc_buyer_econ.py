@@ -25,24 +25,6 @@ def _annuity_factor(years: int, discount_bp: int) -> Decimal:
     return (1 - (1 + annuity_factor_rate) ** -years) / annuity_factor_rate
 
 
-@C("discount_bp:bp pay_days:i=10 net_days:i=60")
-def dynamic_discount_apr(values: Values) -> CalcResult:
-    """Annualised cost of forgoing an early-payment discount."""
-    discount = values.bp_frac("discount_bp")
-    pay_days = values.positive_int("pay_days")
-    net_days = values.positive_int("net_days")
-    if discount == 0:
-        fail("zero_discount", "discount_bp must be above zero")
-    if net_days <= pay_days:
-        fail("bad_terms", "net_days must exceed pay_days")
-    apr = discount / (1 - discount) * Decimal(365) / Decimal(net_days - pay_days) * 100
-    return "take_discount" if apr > 20 else "compare_with_borrowing_rate", {
-        "discount_pct": v.quantize(discount * 100),
-        "days_accelerated": net_days - pay_days,
-        "apr_pct": v.quantize(apr),
-    }
-
-
 @C("exposure_cents:i premium_bp:bp expected_loss_bp:bp deductible_bp:bp=0")
 def credit_insurance_cost(values: Values) -> CalcResult:
     """Credit insurance premium against expected loss net of deductible."""
@@ -136,6 +118,18 @@ C.models(
     "'discount' if forward < spot else 'flat'|-|forward_points=v.quantize((forward - spot) * "
     "10000, '0.01');annualised_premium_pct=v.quantize(premium_pct, '0.0001');"
     "direction=direction|Forward premium or discount annualised over the tenor.."
+)
+
+
+C.models(
+    "dynamic-discount-apr|discount_bp:bp pay_days:i=10 net_days:i=60|"
+    "discount:bp_frac:discount_bp,pay_days:positive_int:pay_days,"
+    "net_days:positive_int:net_days|!2:zero_discount:discount_bp must be above zero:discount "
+    "== 0;!2:bad_terms:net_days must exceed pay_days:net_days <= pay_days;apr=discount / (1 - "
+    "discount) * Decimal(365) / Decimal(net_days - pay_days) * 100|take_discount "
+    "compare_with_borrowing_rate apr > 20|discount_pct=v.quantize(discount * 100);"
+    "days_accelerated=net_days - pay_days;apr_pct=v.quantize(apr)|Annualised cost of forgoing "
+    "an early-payment discount.."
 )
 
 BUYER_ECON_CALCS: tuple[Calc, ...] = C.calcs

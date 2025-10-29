@@ -7,7 +7,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import PER_METRE, Calc, CalcResult, Values, ceil, grouped, pct, tex_from_ne
+from stitchledger.engine import PER_METRE, Calc, CalcResult, Values, ceil, grouped, pct
 from stitchledger.errors import out_of_range
 
 C = grouped("production")
@@ -62,30 +62,6 @@ def cover_factor(values: Values) -> CalcResult:
         "weft_cover": v.quantize(weft_cover),
         "cover_factor": v.quantize(total),
         "cover_pct": pct(total, Decimal(28)),
-    }
-
-
-@C("ppi width_cm length_m weft_ne")
-def weft_consumption(values: Values) -> dict[str, object]:
-    """Weft yarn length and weight woven into a fabric length.
-
-    Picks per metre is ppi x 39.3701; each pick spans the fabric
-    width, so total weft kilometres times tex gives kilograms. The
-    per-metre figure is the costing input: weft cost per fabric
-    metre is weft_kg_per_m times the yarn price per kilogram.
-    """
-    ppi = values.positive("ppi")
-    width_cm = values.positive("width_cm")
-    length = values.positive("length_m")
-    weft_ne = values.positive("weft_ne")
-    picks = ppi * PER_METRE * length
-    weft_km = picks * (width_cm / 100) / 1000
-    weft_kg = weft_km * tex_from_ne(weft_ne) / 1000
-    return {
-        "picks_total": ceil(picks),
-        "weft_km": v.quantize(weft_km, "0.001"),
-        "weft_kg": v.quantize(weft_kg, "0.001"),
-        "weft_kg_per_m": v.quantize(weft_kg / length, "0.0001"),
     }
 
 
@@ -230,6 +206,19 @@ C.models(
     "carries it twice. The extra area over the run is what pattern engineering can win back by "
     "narrowing allowances where the seam construction allows it, stated in square metres and "
     "percent.",
+)
+
+
+C.models(
+    "weft-consumption|ppi width_cm length_m weft_ne|ppi:positive:ppi,"
+    "width_cm:positive:width_cm,length:positive:length_m,weft_ne:positive:weft_ne|picks=ppi * "
+    "PER_METRE * length;weft_km=picks * (width_cm / 100) / 1000;weft_kg=weft_km * "
+    "tex_from_ne(weft_ne) / 1000|-|picks_total=ceil(picks);weft_km=v.quantize(weft_km, "
+    "'0.001');weft_kg=v.quantize(weft_kg, '0.001');weft_kg_per_m=v.quantize(weft_kg / length, "
+    "'0.0001')|Weft yarn length and weight woven into a fabric length.~Picks per metre is ppi "
+    "x 39.3701, each pick spans the fabric width, so total weft kilometres times tex gives "
+    "kilograms. The per-metre figure is the costing input: weft cost per fabric metre is "
+    "weft_kg_per_m times the yarn price per kilogram."
 )
 
 FABRIC_CONSTRUCTION_CALCS: tuple[Calc, ...] = C.calcs

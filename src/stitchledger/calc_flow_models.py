@@ -42,35 +42,6 @@ def carton_dim_weight_compare(values: Values) -> CalcResult:
     }
 
 
-@C("pallet_length_cm pallet_width_cm carton_length_cm carton_width_cm")
-def pallet_layer_orientation(values: Values) -> CalcResult:
-    """Cartons per pallet layer in each orientation, best first.
-
-    Rotating the carton ninety degrees changes how the layer tiles;
-    the better orientation and its area utilisation are stated, with
-    overhang refused by construction -- a carton larger than the
-    pallet in both orientations is unusable input, not zero layers.
-    """
-    pallet_length = values.positive("pallet_length_cm")
-    pallet_width = values.positive("pallet_width_cm")
-    carton_length = values.positive("carton_length_cm")
-    carton_width = values.positive("carton_width_cm")
-    straight = int(pallet_length / carton_length) * int(pallet_width / carton_width)
-    rotated = int(pallet_length / carton_width) * int(pallet_width / carton_length)
-    if straight == 0 and rotated == 0:
-        raise out_of_range("carton exceeds pallet footprint in both orientations")
-    best = max(straight, rotated)
-    pallet_area = pallet_length * pallet_width
-    used_area = carton_length * carton_width * best
-    return "rotated" if rotated > straight else "straight", {
-        "straight_per_layer": straight,
-        "rotated_per_layer": rotated,
-        "best_per_layer": best,
-        "area_utilisation_pct": pct(used_area, pallet_area),
-        "overhang_free": True,
-    }
-
-
 @C("trailer_cbm carton_cbm cartons:i carton_kg payload_kg")
 def trailer_cube_utilisation(values: Values) -> CalcResult:
     """Trailer cube and payload utilisation, naming the binding limit.
@@ -156,6 +127,24 @@ C.models(
     "from order lines, picker rate and headcount.~Lines are the work unit, not orders: a wave "
     "of multi-line orders takes proportionally longer. Picker-hours state the labour the wave "
     "consumes even when headcount compresses the clock time.",
+)
+
+
+C.models(
+    "pallet-layer-orientation|pallet_length_cm pallet_width_cm carton_length_cm "
+    "carton_width_cm|pallet_length:positive:pallet_length_cm,"
+    "pallet_width:positive:pallet_width_cm,carton_length:positive:carton_length_cm,"
+    "carton_width:positive:carton_width_cm|straight=int(pallet_length / carton_length) * "
+    "int(pallet_width / carton_width);rotated=int(pallet_length / carton_width) * "
+    "int(pallet_width / carton_length);!2:out_of_range:carton exceeds pallet footprint in both "
+    "orientations:straight == 0 and rotated == 0;best=max(straight, rotated);"
+    "pallet_area=pallet_length * pallet_width;used_area=carton_length * carton_width * best|"
+    "rotated straight rotated > straight|straight_per_layer=straight;rotated_per_layer=rotated;"
+    "best_per_layer=best;area_utilisation_pct=pct(used_area, pallet_area);overhang_free=True|"
+    "Cartons per pallet layer in each orientation, best first.~Rotating the carton ninety "
+    "degrees changes how the layer tiles, the better orientation and its area utilisation are "
+    "stated, with overhang refused by construction -- a carton larger than the pallet in both "
+    "orientations is unusable input, not zero layers."
 )
 
 FLOW_MODEL_CALCS: tuple[Calc, ...] = C.calcs

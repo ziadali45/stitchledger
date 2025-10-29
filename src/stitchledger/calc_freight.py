@@ -39,29 +39,6 @@ def demurrage_cost(values: Values) -> CalcResult:
     }
 
 
-@C("transit_days:i customs_days:i=3 buffer_days:i=2 days_until_instore:i")
-def transit_buffer(values: Values) -> CalcResult:
-    """Latest safe departure against a buyer in-store date.
-
-    Works backwards from the in-store date through transit, customs and
-    a safety buffer; the slack against the planned ETD decides whether
-    the booking protects the date or already misses it.
-    """
-    transit = values.positive_int("transit_days")
-    customs = values.integer("customs_days")
-    buffer_days = values.integer("buffer_days")
-    days_until_instore = values.integer("days_until_instore")
-    if min(customs, buffer_days) < 0:
-        raise out_of_range("customs and buffer days cannot be negative")
-    lead = transit + customs + buffer_days
-    slack = days_until_instore - lead
-    return "safe" if slack >= 0 else "misses_instore", {
-        "required_lead_days": lead,
-        "slack_days": slack,
-        "latest_departure_in_days": slack,
-    }
-
-
 @C(
     "volume_cbm container_cbm=67.7 container_rate_cents:m lcl_rate_cents_per_cbm:m",
     name="fcl-lcl-break-even",
@@ -137,30 +114,6 @@ def truck_fill(values: Values) -> CalcResult:
     }
 
 
-@C("ready_in_hours transit_hours buffer_hours cutoff_in_hours sailing_interval_days:i=7")
-def port_cutoff_slack(values: Values) -> CalcResult:
-    """Slack between factory ready time and port cutoff with transit.
-
-    Ready time plus road transit plus documentation buffer must land
-    before cutoff; negative slack is a missed vessel, priced in days
-    of rollover to the next sailing.
-    """
-    ready_in_hours = values.decimal("ready_in_hours")
-    transit_hours = values.positive("transit_hours")
-    buffer_hours = values.decimal("buffer_hours")
-    cutoff_in_hours = values.decimal("cutoff_in_hours")
-    sailing_interval_days = values.positive_int("sailing_interval_days")
-    if min(ready_in_hours, buffer_hours, cutoff_in_hours) < 0:
-        raise out_of_range("hours cannot be negative")
-    arrival = ready_in_hours + transit_hours + buffer_hours
-    slack = cutoff_in_hours - arrival
-    return "makes_vessel" if slack >= 0 else "misses_cutoff", {
-        "arrival_in_hours": v.quantize(arrival, "0.01"),
-        "slack_hours": v.quantize(slack, "0.01"),
-        "rollover_days": 0 if slack >= 0 else sailing_interval_days,
-    }
-
-
 @C(
     "cartons:i storage_cents_per_carton_day:i days_to_next_sailing:i rebooking_cents:i=0 "
     "order_value_cents:i penalty_bp:bp=0"
@@ -189,47 +142,47 @@ def rollover_cost(values: Values) -> CalcResult:
     }
 
 
-@C("window_start_day:i window_end_day:i transit_min_days:i transit_max_days:i")
-def shipment_window(values: Values) -> CalcResult:
-    """Earliest and latest ship dates inside a buyer delivery window.
-
-    Transit variability eats the window from both ends: ship too
-    early and goods wait at destination, too late and the window
-    closes before arrival.
-    """
-    window_start = values.integer("window_start_day")
-    window_end = values.integer("window_end_day")
-    transit_min = values.positive_int("transit_min_days")
-    transit_max = values.positive_int("transit_max_days")
-    if window_end < window_start or transit_max < transit_min:
-        raise out_of_range("window and transit ranges must be ordered")
-    earliest_ship = window_start - transit_min
-    latest_ship = window_end - transit_max
-    return "feasible" if latest_ship >= earliest_ship else "infeasible", {
-        "earliest_ship_day": earliest_ship,
-        "latest_ship_day": latest_ship,
-        "ship_window_days": latest_ship - earliest_ship,
-    }
-
-
-@C("late_probability_bp:bp late_days slack_days")
-def material_lead_risk(values: Values) -> CalcResult:
-    """Probability-weighted delay from material lead-time variability.
-
-    Expected delay is late probability times late days; the buffer
-    that covers it is stated against the TNA slack actually held.
-    """
-    late_bp = values.bp_frac("late_probability_bp")
-    late_days = values.positive("late_days")
-    slack_days = values.decimal("slack_days")
-    if slack_days < 0:
-        raise out_of_range("slack cannot be negative")
-    expected = late_bp * late_days
-    return "covered" if slack_days >= expected else "exposed", {
-        "expected_delay_days": v.quantize(expected, "0.01"),
-        "slack_days": v.quantize(slack_days, "0.01"),
-        "buffer_shortfall_days": v.quantize(max(expected - slack_days, Decimal(0)), "0.01"),
-    }
-
+C.models(
+    "transit-buffer|transit_days:i customs_days:i=3 buffer_days:i=2 days_until_instore:i|"
+    "transit:positive_int:transit_days,customs:integer:customs_days,"
+    "buffer_days:integer:buffer_days,days_until_instore:integer:days_until_instore|"
+    "!2:out_of_range:customs and buffer days cannot be negative:min(customs, buffer_days) < 0;"
+    "lead=transit + customs + buffer_days;slack=days_until_instore - lead|safe misses_instore "
+    "slack >= 0|required_lead_days=lead;slack_days=slack;latest_departure_in_days=slack|Latest "
+    "safe departure against a buyer in-store date.~Works backwards from the in-store date "
+    "through transit, customs and a safety buffer, the slack against the planned ETD decides "
+    "whether the booking protects the date or already misses it.",
+    "port-cutoff-slack|ready_in_hours transit_hours buffer_hours cutoff_in_hours "
+    "sailing_interval_days:i=7|ready_in_hours:decimal:ready_in_hours,"
+    "transit_hours:positive:transit_hours,buffer_hours:decimal:buffer_hours,"
+    "cutoff_in_hours:decimal:cutoff_in_hours,"
+    "sailing_interval_days:positive_int:sailing_interval_days|!2:out_of_range:hours cannot be "
+    "negative:min(ready_in_hours, buffer_hours, cutoff_in_hours) < 0;arrival=ready_in_hours + "
+    "transit_hours + buffer_hours;slack=cutoff_in_hours - arrival|makes_vessel misses_cutoff "
+    "slack >= 0|arrival_in_hours=v.quantize(arrival, '0.01');slack_hours=v.quantize(slack, "
+    "'0.01');rollover_days=0 if slack >= 0 else sailing_interval_days|Slack between factory "
+    "ready time and port cutoff with transit.~Ready time plus road transit plus documentation "
+    "buffer must land before cutoff, negative slack is a missed vessel, priced in days of "
+    "rollover to the next sailing.",
+    "shipment-window|window_start_day:i window_end_day:i transit_min_days:i transit_max_days:i|"
+    "window_start:integer:window_start_day,window_end:integer:window_end_day,"
+    "transit_min:positive_int:transit_min_days,transit_max:positive_int:transit_max_days|"
+    "!2:out_of_range:window and transit ranges must be ordered:window_end < window_start or "
+    "transit_max < transit_min;earliest_ship=window_start - transit_min;latest_ship=window_end "
+    "- transit_max|feasible infeasible latest_ship >= earliest_ship|"
+    "earliest_ship_day=earliest_ship;latest_ship_day=latest_ship;ship_window_days=latest_ship "
+    "- earliest_ship|Earliest and latest ship dates inside a buyer delivery window.~Transit "
+    "variability eats the window from both ends: ship too early and goods wait at destination, "
+    "too late and the window closes before arrival.",
+    "material-lead-risk|late_probability_bp:bp late_days slack_days|"
+    "late_bp:bp_frac:late_probability_bp,late_days:positive:late_days,"
+    "slack_days:decimal:slack_days|!2:out_of_range:slack cannot be negative:slack_days < 0;"
+    "expected=late_bp * late_days|covered exposed slack_days >= expected|"
+    "expected_delay_days=v.quantize(expected, '0.01');slack_days=v.quantize(slack_days, "
+    "'0.01');buffer_shortfall_days=v.quantize(max(expected - slack_days, Decimal(0)), '0.01')|"
+    "Probability-weighted delay from material lead-time variability.~Expected delay is late "
+    "probability times late days, the buffer that covers it is stated against the TNA slack "
+    "actually held.",
+)
 
 FREIGHT_CALCS: tuple[Calc, ...] = C.calcs
