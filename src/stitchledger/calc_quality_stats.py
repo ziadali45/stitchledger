@@ -159,32 +159,6 @@ def defect_severity_score(values: Values) -> CalcResult:
     }
 
 
-@C("making_days:i courier_days:i review_days:i first_pass_bp:bp available_days:i")
-def sample_lead_time(values: Values) -> CalcResult:
-    """Approval lead time across expected sample rounds.
-
-    Each round costs making days plus courier plus buyer review; the
-    expected rounds (from the historical first-pass approval rate)
-    decide whether sampling fits before the fabric booking deadline.
-    """
-    making = values.positive_int("making_days")
-    courier = values.integer("courier_days")
-    review = values.positive_int("review_days")
-    first_pass_bp = values.integer("first_pass_bp")
-    available = values.integer("available_days")
-    if courier < 0 or available < 0 or not 0 < first_pass_bp <= 10_000:
-        raise out_of_range("days cannot be negative; first_pass_bp within 1..10000")
-    per_round = making + courier + review
-    expected_rounds = Decimal(10_000) / Decimal(first_pass_bp)
-    expected_days = Decimal(per_round) * expected_rounds
-    return "fits" if ceil(expected_days) <= available else "overruns", {
-        "days_per_round": per_round,
-        "expected_rounds": v.quantize(expected_rounds, "0.01"),
-        "expected_days": ceil(expected_days),
-        "slack_days": available - ceil(expected_days),
-    }
-
-
 @C("days_to_cutting:i expected_approval_days:i production_window_days:i")
 def approval_buffer(values: Values) -> CalcResult:
     """Buffer between PP approval and the cutting start date.
@@ -232,24 +206,29 @@ def fit_iteration_cost(values: Values) -> CalcResult:
     }
 
 
-@C("ordered_sizes:i sampled_sizes:i extremes_sampled:i")
-def size_set_coverage(values: Values) -> CalcResult:
-    """Size-set sample coverage against the order size matrix.
-
-    A size set that misses the extreme sizes hides grading problems;
-    coverage counts sampled sizes and names whether both extremes of
-    the ordered range were included.
-    """
-    ordered = values.positive_int("ordered_sizes")
-    sampled = values.integer("sampled_sizes")
-    extremes = values.integer("extremes_sampled")
-    if sampled < 0 or sampled > ordered or not 0 <= extremes <= 2:
-        raise out_of_range("sampled within ordered sizes; extremes within 0..2")
-    return "full" if sampled == ordered and extremes == 2 else "partial", {
-        "coverage_pct": pct(Decimal(sampled), Decimal(ordered)),
-        "missing_sizes": ordered - sampled,
-        "extremes_sampled": extremes,
-    }
-
+C.models(
+    "sample-lead-time|making_days:i courier_days:i review_days:i first_pass_bp:bp "
+    "available_days:i|making:positive_int:making_days,courier:integer:courier_days,"
+    "review:positive_int:review_days,first_pass_bp:integer:first_pass_bp,"
+    "available:integer:available_days|!2:out_of_range:days cannot be negative, first_pass_bp "
+    "within 1..10000:courier < 0 or available < 0 or (not 0 < first_pass_bp <= 10000);"
+    "per_round=making + courier + review;expected_rounds=Decimal(10000) / "
+    "Decimal(first_pass_bp);expected_days=Decimal(per_round) * expected_rounds|fits overruns "
+    "ceil(expected_days) <= available|days_per_round=per_round;"
+    "expected_rounds=v.quantize(expected_rounds, '0.01');expected_days=ceil(expected_days);"
+    "slack_days=available - ceil(expected_days)|Approval lead time across expected sample "
+    "rounds.~Each round costs making days plus courier plus buyer review, the expected rounds "
+    "(from the historical first-pass approval rate) decide whether sampling fits before the "
+    "fabric booking deadline.",
+    "size-set-coverage|ordered_sizes:i sampled_sizes:i extremes_sampled:i|"
+    "ordered:positive_int:ordered_sizes,sampled:integer:sampled_sizes,"
+    "extremes:integer:extremes_sampled|!2:out_of_range:sampled within ordered sizes, extremes "
+    "within 0..2:sampled < 0 or sampled > ordered or (not 0 <= extremes <= 2)|full partial "
+    "sampled == ordered and extremes == 2|coverage_pct=pct(Decimal(sampled), Decimal(ordered));"
+    "missing_sizes=ordered - sampled;extremes_sampled=extremes|Size-set sample coverage "
+    "against the order size matrix.~A size set that misses the extreme sizes hides grading "
+    "problems, coverage counts sampled sizes and names whether both extremes of the ordered "
+    "range were included.",
+)
 
 QUALITY_STATS_CALCS: tuple[Calc, ...] = C.calcs + SPC_CALCS
