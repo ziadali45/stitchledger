@@ -35,7 +35,7 @@ from stitchledger.calc_expr import (
     ratio,
     tex_from_ne,
 )
-from stitchledger.errors import fail, out_of_range
+from stitchledger.errors import fail, out_of_range, refuse
 
 # Declared calculator arithmetic lives in calc_expr and is
 # re-exported here: calculator modules import one engine home.
