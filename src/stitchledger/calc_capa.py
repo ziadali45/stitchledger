@@ -123,23 +123,6 @@ def audit_score_projection(values: Values) -> CalcResult:
     }
 
 
-@C("findings:i workers:i=1000 hours_per_finding")
-def finding_ageing_index(values: Values) -> CalcResult:
-    """Remediation effort load per thousand workers from open findings."""
-    findings = values.positive_int("findings")
-    workers = values.positive_int("workers")
-    hours_each = values.decimal("hours_per_finding")
-    if hours_each <= 0:
-        raise out_of_range("hours_per_finding must be positive")
-    total_hours = Decimal(findings) * hours_each
-    per_thousand = total_hours * 1000 / workers
-    return "heavy_load" if per_thousand > 40 else "absorbable", {
-        "total_remediation_hours": v.quantize(total_hours),
-        "hours_per_thousand_workers": v.quantize(per_thousand),
-        "findings_per_thousand_workers": v.quantize(Decimal(findings) * 1000 / workers),
-    }
-
-
 C.models(
     "corrective-action-payback|action_cost_cents:i recurrence_bp:bp incident_cost_cents:i "
     "horizon_years:i=3|action_cost:positive_int:action_cost_cents,"
@@ -152,6 +135,19 @@ C.models(
     "net_benefit_cents=v.quantize(horizon_expected - action_cost, '1');"
     "payback_years=v.quantize(payback_years) if annual_expected else 'never'|Corrective action "
     "cost against expected recurrence loss avoided.."
+)
+
+
+C.models(
+    "finding-ageing-index|findings:i workers:i=1000 hours_per_finding|"
+    "findings:positive_int:findings,workers:positive_int:workers,"
+    "hours_each:decimal:hours_per_finding|!2:out_of_range:hours_per_finding must be "
+    "positive:hours_each <= 0;total_hours=Decimal(findings) * hours_each;"
+    "per_thousand=total_hours * 1000 / workers|heavy_load absorbable per_thousand > 40|"
+    "total_remediation_hours=v.quantize(total_hours);"
+    "hours_per_thousand_workers=v.quantize(per_thousand);"
+    "findings_per_thousand_workers=v.quantize(Decimal(findings) * 1000 / workers)|Remediation "
+    "effort load per thousand workers from open findings.."
 )
 
 CAPA_CALCS: tuple[Calc, ...] = C.calcs

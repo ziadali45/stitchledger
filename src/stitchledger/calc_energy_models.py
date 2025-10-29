@@ -21,30 +21,6 @@ from stitchledger.errors import out_of_range
 C = grouped("planning")
 
 
-@C("leak_litres_per_second hours_per_day days_per_year:i cost_cents_per_m3")
-def compressed_air_leak_cost(values: Values) -> CalcResult:
-    """Annual volume and cost of a compressed-air leak.
-
-    A leak runs whenever the header is pressurised, not only when
-    machines sew. Volume is leak rate over pressurised hours; cost
-    applies the stated delivered-air price per cubic metre.
-    """
-    leak = values.positive("leak_litres_per_second")
-    hours = values.positive("hours_per_day")
-    days = values.positive_int("days_per_year")
-    cost_per_m3 = values.positive("cost_cents_per_m3")
-    if hours > 24 or days > 366:
-        raise out_of_range("hours_per_day within 24 and days_per_year within 366")
-    volume_m3 = leak * 3600 * hours * days / 1000
-    annual_cost = ceil(volume_m3 * cost_per_m3)
-    return "material_leak" if volume_m3 >= 10000 else "minor_leak", {
-        "annual_volume_m3": v.quantize(volume_m3, "0.1"),
-        "daily_volume_m3": v.quantize(volume_m3 / days, "0.1"),
-        "annual_cost_cents": annual_cost,
-        "monthly_cost_cents": ceil(Decimal(annual_cost) / 12),
-    }
-
-
 @C("machines:i motor_kw load_bp:bp=6000 hours_per_day days:i tariff_cents_per_kwh")
 def sewing_machine_energy(values: Values) -> CalcResult:
     """Sewing-motor energy over a period at stated load factor.
@@ -68,32 +44,6 @@ def sewing_machine_energy(values: Values) -> CalcResult:
         "connected_kw": v.quantize(Decimal(machines) * motor_kw, "0.1"),
         "average_draw_kw": v.quantize(Decimal(machines) * motor_kw * load, "0.1"),
         "energy_cost_cents": ceil(kwh * tariff),
-    }
-
-
-@C("steam_kg_per_hour blowdown_bp:bp operating_hours:i makeup_temp_c=25 energy_cost_cents_per_kwh")
-def boiler_blowdown_loss(values: Values) -> CalcResult:
-    """Heat thrown away in boiler blowdown, on sensible-heat basis.
-
-    Blowdown water leaves near boiling; makeup replaces it cold. The
-    loss is blowdown mass times 4.186 kJ/kg/C times the rise from
-    makeup temperature to 100 C, converted at 3600 kJ per kWh.
-    Latent heat is not claimed: this is the floor of the loss.
-    """
-    steam = values.positive("steam_kg_per_hour")
-    blowdown = values.bp_frac("blowdown_bp")
-    hours = values.positive_int("operating_hours")
-    makeup = values.decimal("makeup_temp_c")
-    cost = values.positive("energy_cost_cents_per_kwh")
-    if blowdown <= 0 or blowdown >= 1 or makeup < 0 or makeup >= 100:
-        raise out_of_range("blowdown_bp inside 1..9999, makeup_temp_c inside 0..99")
-    blowdown_kg = steam * blowdown * hours
-    kwh = blowdown_kg * WATER_KJ_PER_LITRE_DEGREE * (100 - makeup) / KJ_PER_KWH
-    return "blowdown_high" if blowdown > Decimal("0.08") else "blowdown_controlled", {
-        "blowdown_kg": v.quantize(blowdown_kg, "0.1"),
-        "heat_loss_kwh": v.quantize(kwh, "0.1"),
-        "heat_loss_cost_cents": ceil(kwh * cost),
-        "blowdown_pct": v.quantize(blowdown * 100),
     }
 
 
@@ -254,6 +204,34 @@ C.models(
     "extra_fans=max(needed - fans, 0)|Air changes per hour against target, fans needed to "
     "reach it.~ACH is total fan airflow over room volume. The fan count that reaches target at "
     "the same unit airflow states whether the gap is one fan or a redesign."
+)
+
+
+C.models(
+    "compressed-air-leak-cost|leak_litres_per_second hours_per_day days_per_year:i "
+    "cost_cents_per_m3|leak:positive:leak_litres_per_second,hours:positive:hours_per_day,"
+    "days:positive_int:days_per_year,cost_per_m3:positive:cost_cents_per_m3|"
+    "!2:out_of_range:hours_per_day within 24 and days_per_year within 366:hours > 24 or days > "
+    "366;volume_m3=leak * 3600 * hours * days / 1000;annual_cost=ceil(volume_m3 * cost_per_m3)|"
+    "material_leak minor_leak volume_m3 >= 10000|annual_volume_m3=v.quantize(volume_m3, '0.1');"
+    "daily_volume_m3=v.quantize(volume_m3 / days, '0.1');annual_cost_cents=annual_cost;"
+    "monthly_cost_cents=ceil(Decimal(annual_cost) / 12)|Annual volume and cost of a "
+    "compressed-air leak.~A leak runs whenever the header is pressurised, not only when "
+    "machines sew. Volume is leak rate over pressurised hours, cost applies the stated "
+    "delivered-air price per cubic metre.",
+    "boiler-blowdown-loss|steam_kg_per_hour blowdown_bp:bp operating_hours:i makeup_temp_c=25 "
+    "energy_cost_cents_per_kwh|steam:positive:steam_kg_per_hour,blowdown:bp_frac:blowdown_bp,"
+    "hours:positive_int:operating_hours,makeup:decimal:makeup_temp_c,"
+    "cost:positive:energy_cost_cents_per_kwh|!2:out_of_range:blowdown_bp inside 1..9999, "
+    "makeup_temp_c inside 0..99:blowdown <= 0 or blowdown >= 1 or makeup < 0 or (makeup >= "
+    "100);blowdown_kg=steam * blowdown * hours;kwh=blowdown_kg * WATER_KJ_PER_LITRE_DEGREE * "
+    "(100 - makeup) / KJ_PER_KWH|blowdown_high blowdown_controlled blowdown > Decimal('0.08')|"
+    "blowdown_kg=v.quantize(blowdown_kg, '0.1');heat_loss_kwh=v.quantize(kwh, '0.1');"
+    "heat_loss_cost_cents=ceil(kwh * cost);blowdown_pct=v.quantize(blowdown * 100)|Heat thrown "
+    "away in boiler blowdown, on sensible-heat basis.~Blowdown water leaves near boiling, "
+    "makeup replaces it cold. The loss is blowdown mass times 4.186 kJ/kg/C times the rise "
+    "from makeup temperature to 100 C, converted at 3600 kJ per kWh. Latent heat is not "
+    "claimed: this is the floor of the loss.",
 )
 
 ENERGY_MODEL_CALCS: tuple[Calc, ...] = C.calcs
