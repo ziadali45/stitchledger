@@ -39,29 +39,6 @@ def overtime_cap_compliance(values: Values) -> CalcResult:
     }
 
 
-@C("workers:i workers_without_rest_day:i period_days:i=28")
-def rest_day_compliance(values: Values) -> CalcResult:
-    """Share of workers who missed a weekly rest day in the period.
-
-    One rest day in seven is the common code floor. Any worker
-    without one in the period is a finding; the share states whether
-    it is an exception or a roster pattern.
-    """
-    workers = values.positive_int("workers")
-    without = values.nonnegative_int("workers_without_rest_day")
-    period = values.positive_int("period_days")
-    if without > workers:
-        raise out_of_range("workers_without_rest_day cannot exceed workers")
-    share = pct(Decimal(without), Decimal(workers))
-    return "rest_days_met" if without == 0 else "rest_day_breach", {
-        "workers_without_rest_day": without,
-        "share_without_rest_pct": share,
-        "compliant_workers": workers - without,
-        "expected_rest_days_per_worker": v.quantize(Decimal(period) / 7),
-        "pattern": "systemic" if share >= 10 else "exception" if without else "none",
-    }
-
-
 @C("raised:i resolved:i resolved_within_target:i target_days:i=14 avg_resolution_days")
 def grievance_resolution_rate(values: Values) -> CalcResult:
     """Grievance closure rate and timeliness against target.
@@ -98,104 +75,6 @@ def grievance_resolution_rate(values: Values) -> CalcResult:
     }
 
 
-@C("workers:i trained_workers:i training_hours")
-def training_coverage_gap(values: Values) -> CalcResult:
-    """Mandatory training coverage and hours per trained worker.
-
-    Coverage is the auditable figure; hours per trained worker
-    separates a toolbox talk from a programme. Untrained workers are
-    counted, not averaged away.
-    """
-    workers = values.positive_int("workers")
-    trained = values.nonnegative_int("trained_workers")
-    hours = values.decimal("training_hours")
-    if trained > workers:
-        raise out_of_range("trained_workers cannot exceed workers")
-    if hours < 0:
-        raise out_of_range("training_hours must not be negative")
-    coverage = pct(Decimal(trained), Decimal(workers))
-    return "full_coverage" if trained == workers else "coverage_gap", {
-        "coverage_pct": coverage,
-        "untrained_workers": workers - trained,
-        "hours_per_trained_worker": v.quantize(hours / trained) if trained else None,
-        "hours_per_worker": v.quantize(hours / workers),
-    }
-
-
-@C("workers:i issued_ppe:i replacement_due:i")
-def ppe_issue_compliance(values: Values) -> CalcResult:
-    """PPE issued against headcount, with replacements overdue.
-
-    Issue without replacement decays: gloves and masks past their
-    service life are counted separately from never-issued, because
-    the fixes differ.
-    """
-    workers = values.positive_int("workers")
-    issued = values.nonnegative_int("issued_ppe")
-    replacement = values.nonnegative_int("replacement_due")
-    if issued > workers or replacement > issued:
-        raise out_of_range("issued_ppe within workers and replacement_due within issued")
-    effective = issued - replacement
-    return "ppe_compliant" if effective == workers else "ppe_gap", {
-        "issued_pct": pct(Decimal(issued), Decimal(workers)),
-        "effective_coverage_pct": pct(Decimal(effective), Decimal(workers)),
-        "never_issued": workers - issued,
-        "replacement_due": replacement,
-        "workers_unprotected": workers - effective,
-    }
-
-
-@C("payrolls:i on_time_payrolls:i workers:i avg_delay_days")
-def wage_payment_timeliness(values: Values) -> CalcResult:
-    """Payroll timeliness: on-time share and worker-days of delay.
-
-    Late wages are a code finding and a retention risk. Worker-days
-    of delay weights a late payroll by the headcount waiting on it,
-    so a small factory late once does not read like a large one late
-    every month.
-    """
-    payrolls = values.positive_int("payrolls")
-    on_time = values.nonnegative_int("on_time_payrolls")
-    workers = values.positive_int("workers")
-    delay = values.decimal("avg_delay_days")
-    if on_time > payrolls:
-        raise out_of_range("on_time_payrolls cannot exceed payrolls")
-    if delay < 0:
-        raise out_of_range("avg_delay_days must not be negative")
-    late = payrolls - on_time
-    return "paid_on_time" if late == 0 else "late_payment", {
-        "on_time_pct": pct(Decimal(on_time), Decimal(payrolls)),
-        "late_payrolls": late,
-        "worker_days_of_delay": v.quantize(Decimal(late * workers) * delay),
-        "avg_delay_days": v.quantize(delay),
-    }
-
-
-@C("maternity_leavers:i returned:i retained_6_months:i")
-def maternity_return_rate(values: Values) -> CalcResult:
-    """Return from maternity leave and six-month retention after it.
-
-    Return rate alone can hide exits in the months after return.
-    Retention among returners is stated beside it, and the combined
-    share of leavers still employed at six months is the figure a
-    code audit should ask for.
-    """
-    leavers = values.positive_int("maternity_leavers")
-    returned = values.nonnegative_int("returned")
-    retained = values.nonnegative_int("retained_6_months")
-    if returned > leavers or retained > returned:
-        raise out_of_range("returned within leavers and retained within returned")
-    return_rate = pct(Decimal(returned), Decimal(leavers))
-    retention = pct(Decimal(retained), Decimal(returned)) if returned else Decimal(0)
-    return "return_healthy" if return_rate >= 80 and retention >= 80 else "return_gap", {
-        "return_rate_pct": return_rate,
-        "retention_6_month_pct": retention,
-        "still_employed_pct": pct(Decimal(retained), Decimal(leavers)),
-        "not_returned": leavers - returned,
-        "left_within_6_months": returned - retained,
-    }
-
-
 C.models(
     "living-wage-gap|monthly_wage_cents:i living_wage_cents:i workers:i|"
     "wage:positive_int:monthly_wage_cents,benchmark:positive_int:living_wage_cents,"
@@ -217,6 +96,64 @@ C.models(
     "ceiling.~Codes cap total weekly hours including overtime. The average is computed from "
     "paid hours over the whole workforce and period, so a compliant average built on a few "
     "extreme rosters still shows its utilisation of the ceiling.",
+)
+
+
+C.models(
+    "rest-day-compliance|workers:i workers_without_rest_day:i period_days:i=28|"
+    "workers:positive_int:workers,without:nonnegative_int:workers_without_rest_day,"
+    "period:positive_int:period_days|!2:out_of_range:workers_without_rest_day cannot exceed "
+    "workers:without > workers;share=pct(Decimal(without), Decimal(workers))|rest_days_met "
+    "rest_day_breach without == 0|workers_without_rest_day=without;"
+    "share_without_rest_pct=share;compliant_workers=workers - without;"
+    "expected_rest_days_per_worker=v.quantize(Decimal(period) / 7);pattern='systemic' if share "
+    ">= 10 else 'exception' if without else 'none'|Share of workers who missed a weekly rest "
+    "day in the period.~One rest day in seven is the common code floor. Any worker without one "
+    "in the period is a finding, the share states whether it is an exception or a roster "
+    "pattern.",
+    "training-coverage-gap|workers:i trained_workers:i training_hours|"
+    "workers:positive_int:workers,trained:nonnegative_int:trained_workers,"
+    "hours:decimal:training_hours|!2:out_of_range:trained_workers cannot exceed "
+    "workers:trained > workers;!2:out_of_range:training_hours must not be negative:hours < 0;"
+    "coverage=pct(Decimal(trained), Decimal(workers))|full_coverage coverage_gap trained == "
+    "workers|coverage_pct=coverage;untrained_workers=workers - trained;"
+    "hours_per_trained_worker=v.quantize(hours / trained) if trained else None;"
+    "hours_per_worker=v.quantize(hours / workers)|Mandatory training coverage and hours per "
+    "trained worker.~Coverage is the auditable figure, hours per trained worker separates a "
+    "toolbox talk from a programme. Untrained workers are counted, not averaged away.",
+    "ppe-issue-compliance|workers:i issued_ppe:i replacement_due:i|"
+    "workers:positive_int:workers,issued:nonnegative_int:issued_ppe,"
+    "replacement:nonnegative_int:replacement_due|!2:out_of_range:issued_ppe within workers and "
+    "replacement_due within issued:issued > workers or replacement > issued;effective=issued - "
+    "replacement|ppe_compliant ppe_gap effective == workers|issued_pct=pct(Decimal(issued), "
+    "Decimal(workers));effective_coverage_pct=pct(Decimal(effective), Decimal(workers));"
+    "never_issued=workers - issued;replacement_due=replacement;workers_unprotected=workers - "
+    "effective|PPE issued against headcount, with replacements overdue.~Issue without "
+    "replacement decays: gloves and masks past their service life are counted separately from "
+    "never-issued, because the fixes differ.",
+    "wage-payment-timeliness|payrolls:i on_time_payrolls:i workers:i avg_delay_days|"
+    "payrolls:positive_int:payrolls,on_time:nonnegative_int:on_time_payrolls,"
+    "workers:positive_int:workers,delay:decimal:avg_delay_days|"
+    "!2:out_of_range:on_time_payrolls cannot exceed payrolls:on_time > payrolls;"
+    "!2:out_of_range:avg_delay_days must not be negative:delay < 0;late=payrolls - on_time|"
+    "paid_on_time late_payment late == 0|on_time_pct=pct(Decimal(on_time), Decimal(payrolls));"
+    "late_payrolls=late;worker_days_of_delay=v.quantize(Decimal(late * workers) * delay);"
+    "avg_delay_days=v.quantize(delay)|Payroll timeliness: on-time share and worker-days of "
+    "delay.~Late wages are a code finding and a retention risk. Worker-days of delay weights a "
+    "late payroll by the headcount waiting on it, so a small factory late once does not read "
+    "like a large one late every month.",
+    "maternity-return-rate|maternity_leavers:i returned:i retained_6_months:i|"
+    "leavers:positive_int:maternity_leavers,returned:nonnegative_int:returned,"
+    "retained:nonnegative_int:retained_6_months|!2:out_of_range:returned within leavers and "
+    "retained within returned:returned > leavers or retained > returned;"
+    "return_rate=pct(Decimal(returned), Decimal(leavers));retention=pct(Decimal(retained), "
+    "Decimal(returned)) if returned else Decimal(0)|return_healthy return_gap return_rate >= "
+    "80 and retention >= 80|return_rate_pct=return_rate;retention_6_month_pct=retention;"
+    "still_employed_pct=pct(Decimal(retained), Decimal(leavers));not_returned=leavers - "
+    "returned;left_within_6_months=returned - retained|Return from maternity leave and "
+    "six-month retention after it.~Return rate alone can hide exits in the months after "
+    "return. Retention among returners is stated beside it, and the combined share of leavers "
+    "still employed at six months is the figure a code audit should ask for.",
 )
 
 WORKPLACE_MODEL_CALCS: tuple[Calc, ...] = C.calcs

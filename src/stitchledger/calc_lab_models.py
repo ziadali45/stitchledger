@@ -20,82 +20,6 @@ from stitchledger.errors import out_of_range
 C = grouped("quality")
 
 
-@C("conditioned_mass_g oven_dry_mass_g target_regain_bp:bp=850")
-def moisture_regain(values: Values) -> CalcResult:
-    """Moisture regain and content, with mass corrected to target regain.
-
-    Regain is water over oven-dry mass; moisture content is water
-    over conditioned mass. Commercial weight answers to regain, so
-    the corrected mass at target regain is the figure an invoice
-    quantity should be checked against.
-    """
-    conditioned = values.positive("conditioned_mass_g")
-    dry = values.positive("oven_dry_mass_g")
-    target = values.bp_frac("target_regain_bp")
-    if conditioned < dry:
-        raise out_of_range("conditioned_mass_g must be at least oven_dry_mass_g")
-    if target < 0 or target > 1:
-        raise out_of_range("target_regain_bp must be inside 0..10000")
-    regain = (conditioned - dry) / dry
-    content = (conditioned - dry) / conditioned
-    corrected = dry * (1 + target)
-    return "regain_at_target" if abs(regain - target) <= Decimal(
-        "0.005"
-    ) else "regain_off_target", {
-        "regain_pct": v.quantize(regain * 100),
-        "moisture_content_pct": v.quantize(content * 100),
-        "target_regain_pct": v.quantize(target * 100),
-        "corrected_mass_g": v.quantize(corrected),
-        "mass_difference_g": v.quantize(conditioned - corrected),
-    }
-
-
-@C("mean_tex std_dev_tex limit_cv_bp:bp=1400")
-def yarn_evenness_cv(values: Values) -> CalcResult:
-    """Yarn evenness as coefficient of variation against a stated limit.
-
-    CV percent is standard deviation over mean count; it is the
-    figure that predicts barré and weak places. The limit is a
-    parameter because carded and combed yarns are judged differently.
-    """
-    mean = values.positive("mean_tex")
-    std_dev = values.decimal("std_dev_tex")
-    limit = values.bp_frac("limit_cv_bp")
-    if std_dev < 0 or limit <= 0 or limit > 1:
-        raise out_of_range("std_dev_tex not negative, limit_cv_bp inside 1..10000")
-    cv = std_dev / mean
-    return "evenness_within_limit" if cv <= limit else "evenness_over_limit", {
-        "cv_pct": v.quantize(cv * 100),
-        "limit_cv_pct": v.quantize(limit * 100),
-        "margin_pct_points": v.quantize((limit - cv) * 100),
-        "mean_tex": v.quantize(mean),
-        "std_dev_tex": v.quantize(std_dev),
-    }
-
-
-@C("seam_strength_n fabric_strength_n min_efficiency_bp:bp=8000")
-def seam_efficiency(values: Values) -> CalcResult:
-    """Seam strength as a share of the fabric it joins.
-
-    A seam stronger than the fabric is wasted thread and needle
-    damage; a seam far weaker is the failure point. Efficiency
-    against a stated minimum names which side of the trade a seam
-    specification sits on.
-    """
-    seam = values.positive("seam_strength_n")
-    fabric = values.positive("fabric_strength_n")
-    minimum = values.bp_frac("min_efficiency_bp")
-    if minimum <= 0 or minimum > 1:
-        raise out_of_range("min_efficiency_bp must be inside 1..10000")
-    efficiency = seam / fabric
-    return "seam_efficient" if efficiency >= minimum else "seam_weak", {
-        "efficiency_pct": v.quantize(efficiency * 100),
-        "min_efficiency_pct": v.quantize(minimum * 100),
-        "margin_n": v.quantize(seam - fabric * minimum, "0.1"),
-        "fabric_margin_n": v.quantize(fabric - seam, "0.1"),
-    }
-
-
 @C("min_pull_force_n required_n=90 samples:i failures:i")
 def button_pull_strength(values: Values) -> CalcResult:
     """Button attachment pull strength: weakest sample against requirement.
@@ -222,5 +146,40 @@ def lab_dip_delta_e(values: Values) -> CalcResult:
         "yellow_blue_direction": "yellower" if delta_b > 0 else "bluer" if delta_b < 0 else "level",
     }
 
+
+C.models(
+    "moisture-regain|conditioned_mass_g oven_dry_mass_g target_regain_bp:bp=850|"
+    "conditioned:positive:conditioned_mass_g,dry:positive:oven_dry_mass_g,"
+    "target:bp_frac:target_regain_bp|!2:out_of_range:conditioned_mass_g must be at least "
+    "oven_dry_mass_g:conditioned < dry;!2:out_of_range:target_regain_bp must be inside "
+    "0..10000:target < 0 or target > 1;regain=(conditioned - dry) / dry;content=(conditioned - "
+    "dry) / conditioned;corrected=dry * (1 + target)|regain_at_target regain_off_target "
+    "abs(regain - target) <= Decimal('0.005')|regain_pct=v.quantize(regain * 100);"
+    "moisture_content_pct=v.quantize(content * 100);target_regain_pct=v.quantize(target * 100);"
+    "corrected_mass_g=v.quantize(corrected);mass_difference_g=v.quantize(conditioned - "
+    "corrected)|Moisture regain and content, with mass corrected to target regain.~Regain is "
+    "water over oven-dry mass, moisture content is water over conditioned mass. Commercial "
+    "weight answers to regain, so the corrected mass at target regain is the figure an invoice "
+    "quantity should be checked against.",
+    "yarn-evenness-cv|mean_tex std_dev_tex limit_cv_bp:bp=1400|mean:positive:mean_tex,"
+    "std_dev:decimal:std_dev_tex,limit:bp_frac:limit_cv_bp|!2:out_of_range:std_dev_tex not "
+    "negative, limit_cv_bp inside 1..10000:std_dev < 0 or limit <= 0 or limit > 1;cv=std_dev / "
+    "mean|evenness_within_limit evenness_over_limit cv <= limit|cv_pct=v.quantize(cv * 100);"
+    "limit_cv_pct=v.quantize(limit * 100);margin_pct_points=v.quantize((limit - cv) * 100);"
+    "mean_tex=v.quantize(mean);std_dev_tex=v.quantize(std_dev)|Yarn evenness as coefficient of "
+    "variation against a stated limit.~CV percent is standard deviation over mean count, it is "
+    "the figure that predicts barré and weak places. The limit is a parameter because carded "
+    "and combed yarns are judged differently.",
+    "seam-efficiency|seam_strength_n fabric_strength_n min_efficiency_bp:bp=8000|"
+    "seam:positive:seam_strength_n,fabric:positive:fabric_strength_n,"
+    "minimum:bp_frac:min_efficiency_bp|!2:out_of_range:min_efficiency_bp must be inside "
+    "1..10000:minimum <= 0 or minimum > 1;efficiency=seam / fabric|seam_efficient seam_weak "
+    "efficiency >= minimum|efficiency_pct=v.quantize(efficiency * 100);"
+    "min_efficiency_pct=v.quantize(minimum * 100);margin_n=v.quantize(seam - fabric * minimum, "
+    "'0.1');fabric_margin_n=v.quantize(fabric - seam, '0.1')|Seam strength as a share of the "
+    "fabric it joins.~A seam stronger than the fabric is wasted thread and needle damage, a "
+    "seam far weaker is the failure point. Efficiency against a stated minimum names which "
+    "side of the trade a seam specification sits on.",
+)
 
 LAB_MODEL_CALCS: tuple[Calc, ...] = C.calcs

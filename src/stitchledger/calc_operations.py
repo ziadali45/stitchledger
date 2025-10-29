@@ -144,28 +144,6 @@ def bundle_size_tradeoff(values: Values) -> CalcResult:
     }
 
 
-@C("breakdowns:i mean_repair_minutes bottleneck_pieces_per_hour shift_minutes:i=480")
-def breakdown_impact(values: Values) -> CalcResult:
-    """Pieces lost to machine breakdowns at line bottleneck rate.
-
-    A stopped bottleneck starves every downstream operation, so lost
-    pieces use bottleneck output, not the broken machine's own rate.
-    """
-    breakdowns = values.integer("breakdowns")
-    repair_minutes = values.positive("mean_repair_minutes")
-    bottleneck_per_hour = values.positive("bottleneck_pieces_per_hour")
-    shift_minutes = values.positive_int("shift_minutes")
-    if breakdowns < 0:
-        raise out_of_range("breakdowns cannot be negative")
-    downtime = Decimal(breakdowns) * repair_minutes
-    lost = downtime / 60 * bottleneck_per_hour
-    return "critical" if downtime * 10 > shift_minutes else "manageable", {
-        "downtime_minutes": v.quantize(downtime, "0.01"),
-        "lost_pieces": ceil(lost),
-        "availability_pct": pct(Decimal(shift_minutes) - downtime, Decimal(shift_minutes)),
-    }
-
-
 @C("training_cost_cents:i pieces_per_week:i efficiency_gain_bp:bp contribution_cents_per_piece:i")
 def learning_payback(values: Values) -> CalcResult:
     """Weeks for operator training to pay back through efficiency gain.
@@ -186,28 +164,6 @@ def learning_payback(values: Values) -> CalcResult:
         "extra_pieces_per_week": ceil(Decimal(pieces_per_week) * gain_bp),
         "weekly_gain_cents": ceil(weekly_gain),
         "payback_weeks": v.quantize(weeks, "0.01"),
-    }
-
-
-@C("operating_hours failures:i repair_hours")
-def mtbf_mttr(values: Values) -> CalcResult:
-    """Mean time between failures and mean repair time from job totals.
-
-    Availability is MTBF over MTBF plus MTTR; below 95 percent the
-    machine, not the operators, is the line constraint.
-    """
-    operating_hours = values.positive("operating_hours")
-    failures = values.positive_int("failures")
-    repair_hours = values.decimal("repair_hours")
-    if repair_hours < 0:
-        raise out_of_range("repair hours cannot be negative")
-    mtbf = operating_hours / failures
-    mttr = repair_hours / failures
-    availability = mtbf / (mtbf + mttr) * 100 if mtbf + mttr else Decimal(100)
-    return "reliable" if availability >= 95 else "unreliable", {
-        "mtbf_hours": v.quantize(mtbf, "0.01"),
-        "mttr_hours": v.quantize(mttr, "0.01"),
-        "availability_pct": v.quantize(availability, "0.01"),
     }
 
 
@@ -281,5 +237,30 @@ def carbon_footprint(values: Values) -> CalcResult:
         ),
     }
 
+
+C.models(
+    "breakdown-impact|breakdowns:i mean_repair_minutes bottleneck_pieces_per_hour "
+    "shift_minutes:i=480|breakdowns:integer:breakdowns,"
+    "repair_minutes:positive:mean_repair_minutes,"
+    "bottleneck_per_hour:positive:bottleneck_pieces_per_hour,"
+    "shift_minutes:positive_int:shift_minutes|!2:out_of_range:breakdowns cannot be "
+    "negative:breakdowns < 0;downtime=Decimal(breakdowns) * repair_minutes;lost=downtime / 60 "
+    "* bottleneck_per_hour|critical manageable downtime * 10 > shift_minutes|"
+    "downtime_minutes=v.quantize(downtime, '0.01');lost_pieces=ceil(lost);"
+    "availability_pct=pct(Decimal(shift_minutes) - downtime, Decimal(shift_minutes))|Pieces "
+    "lost to machine breakdowns at line bottleneck rate.~A stopped bottleneck starves every "
+    "downstream operation, so lost pieces use bottleneck output, not the broken machine's own "
+    "rate.",
+    "mtbf-mttr|operating_hours failures:i repair_hours|"
+    "operating_hours:positive:operating_hours,failures:positive_int:failures,"
+    "repair_hours:decimal:repair_hours|!2:out_of_range:repair hours cannot be "
+    "negative:repair_hours < 0;mtbf=operating_hours / failures;mttr=repair_hours / failures;"
+    "availability=mtbf / (mtbf + mttr) * 100 if mtbf + mttr else Decimal(100)|reliable "
+    "unreliable availability >= 95|mtbf_hours=v.quantize(mtbf, '0.01');"
+    "mttr_hours=v.quantize(mttr, '0.01');availability_pct=v.quantize(availability, '0.01')|"
+    "Mean time between failures and mean repair time from job totals.~Availability is MTBF "
+    "over MTBF plus MTTR, below 95 percent the machine, not the operators, is the line "
+    "constraint.",
+)
 
 OPERATIONS_CALCS: tuple[Calc, ...] = C.calcs

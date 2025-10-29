@@ -12,36 +12,8 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.engine import Calc, CalcResult, Values, grouped
-from stitchledger.errors import fail
 
 C = grouped("finance")
-
-
-@C("receivable_cents:i discount_bp:bp days_to_maturity:i fees_cents:i=0")
-def forfaiting_cost(values: Values) -> CalcResult:
-    """Proceeds and effective annual cost of selling a receivable.
-
-    Bank discount is taken on the face value over a 360-day year;
-    the effective cost is measured on the proceeds actually received,
-    which is the number comparable with borrowing.
-    """
-    receivable = values.positive_int("receivable_cents")
-    forfaiting_cost_rate = values.bp_frac("discount_bp")
-    forfaiting_cost_days = values.positive_int("days_to_maturity")
-    fees = values.integer("fees_cents")
-    discount = Decimal(receivable) * forfaiting_cost_rate * forfaiting_cost_days / 360
-    total_cost = discount + fees
-    if total_cost >= receivable:
-        fail("discount_exceeds_receivable", "discount and fees consume the receivable")
-    proceeds = Decimal(receivable) - total_cost
-    effective = total_cost / proceeds * Decimal(360) / forfaiting_cost_days * 100
-    return "expensive_forfaiting" if effective > 15 else "forfaiting_priced", {
-        "discount_cents": v.quantize(discount, "1"),
-        "fees_cents": fees,
-        "total_cost_cents": v.quantize(total_cost, "1"),
-        "proceeds_cents": v.quantize(proceeds, "1"),
-        "effective_annual_pct": v.quantize(effective),
-    }
 
 
 @C(
@@ -156,6 +128,23 @@ C.models(
     "covered loss.~Expected loss is the receivable times default probability times the "
     "unrecovered share, cover pays its stated share of that loss. When the premium exceeds the "
     "expected covered loss the cover is bought for variance reduction, and the verdict says so.",
+)
+
+
+C.models(
+    "forfaiting-cost|receivable_cents:i discount_bp:bp days_to_maturity:i fees_cents:i=0|"
+    "receivable:positive_int:receivable_cents,forfaiting_cost_rate:bp_frac:discount_bp,"
+    "forfaiting_cost_days:positive_int:days_to_maturity,fees:integer:fees_cents|"
+    "discount=Decimal(receivable) * forfaiting_cost_rate * forfaiting_cost_days / 360;"
+    "total_cost=discount + fees;!2:discount_exceeds_receivable:discount and fees consume the "
+    "receivable:total_cost >= receivable;proceeds=Decimal(receivable) - total_cost;"
+    "effective=total_cost / proceeds * Decimal(360) / forfaiting_cost_days * 100|"
+    "expensive_forfaiting forfaiting_priced effective > 15|discount_cents=v.quantize(discount, "
+    "'1');fees_cents=fees;total_cost_cents=v.quantize(total_cost, '1');"
+    "proceeds_cents=v.quantize(proceeds, '1');effective_annual_pct=v.quantize(effective)|"
+    "Proceeds and effective annual cost of selling a receivable.~Bank discount is taken on the "
+    "face value over a 360-day year, the effective cost is measured on the proceeds actually "
+    "received, which is the number comparable with borrowing."
 )
 
 TRADE_RISK_CALCS: tuple[Calc, ...] = C.calcs

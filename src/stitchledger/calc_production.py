@@ -96,17 +96,6 @@ def fabric_required(values: Values) -> dict[str, object]:
     }
 
 
-@C("pattern_area_m2 marker_area_m2")
-def marker_efficiency(values: Values) -> dict[str, object]:
-    """Pattern area over marker area; waste is the complement."""
-    pattern = values.positive("pattern_area_m2")
-    marker = values.positive("marker_area_m2")
-    if pattern > marker:
-        raise out_of_range("pattern area cannot exceed marker area")
-    eff = pct(pattern, marker)
-    return {"efficiency_pct": eff, "waste_pct": v.quantize(Decimal(100) - eff)}
-
-
 @C("garments_per_marker:i plies:i marker_length_m defect_bp:bp=0")
 def lay_quantity(values: Values) -> dict[str, object]:
     """Pieces from a lay: garments per marker times plies, less defects."""
@@ -196,27 +185,6 @@ def bonus_pool_split(values: Values) -> CalcResult:
     }
 
 
-@C("produced:i defects:i dhu_limit")
-def dhu_gate(values: Values) -> CalcResult:
-    """Defects per hundred units against an incentive quality gate.
-
-    The gate is binary by design: above the DHU limit the bonus is
-    withheld entirely, which is what makes operators stop the line
-    for quality instead of sewing through defects.
-    """
-    produced = values.positive_int("produced")
-    defects = values.integer("defects")
-    dhu_gate_limit = values.decimal("dhu_limit")
-    if defects < 0 or dhu_gate_limit < 0:
-        raise out_of_range("defects and limit cannot be negative")
-    dhu = Decimal(defects) * 100 / produced
-    return "gate_passed" if dhu <= dhu_gate_limit else "gate_failed", {
-        "dhu": v.quantize(dhu, "0.01"),
-        "defect_rate_pct": pct(Decimal(defects), Decimal(produced)),
-        "headroom_defects": int(dhu_gate_limit * produced / 100) - defects,
-    }
-
-
 @C("line_produced:i own_efficiency_bp:i total_efficiency_bp:i")
 def operator_share(values: Values) -> CalcResult:
     """One operator's efficiency-weighted share of line output.
@@ -266,6 +234,24 @@ C.models(
     "length_change_pct=v.quantize((after_l - before_l) * 100 / before_l);"
     "width_change_pct=v.quantize((after_w - before_w) * 100 / before_w)|Dimensional change "
     "after washing, signed percent per direction..",
+)
+
+
+C.models(
+    "marker-efficiency|pattern_area_m2 marker_area_m2|pattern:positive:pattern_area_m2,"
+    "marker:positive:marker_area_m2|!2:out_of_range:pattern area cannot exceed marker "
+    "area:pattern > marker;eff=pct(pattern, marker)|-|efficiency_pct=eff;"
+    "waste_pct=v.quantize(Decimal(100) - eff)|Pattern area over marker area, waste is the "
+    "complement..",
+    "dhu-gate|produced:i defects:i dhu_limit|produced:positive_int:produced,"
+    "defects:integer:defects,dhu_gate_limit:decimal:dhu_limit|!2:out_of_range:defects and "
+    "limit cannot be negative:defects < 0 or dhu_gate_limit < 0;dhu=Decimal(defects) * 100 / "
+    "produced|gate_passed gate_failed dhu <= dhu_gate_limit|dhu=v.quantize(dhu, '0.01');"
+    "defect_rate_pct=pct(Decimal(defects), Decimal(produced));"
+    "headroom_defects=int(dhu_gate_limit * produced / 100) - defects|Defects per hundred units "
+    "against an incentive quality gate.~The gate is binary by design: above the DHU limit the "
+    "bonus is withheld entirely, which is what makes operators stop the line for quality "
+    "instead of sewing through defects.",
 )
 
 PRODUCTION_CALCS: tuple[Calc, ...] = (
