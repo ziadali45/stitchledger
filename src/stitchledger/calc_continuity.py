@@ -16,27 +16,6 @@ from stitchledger.errors import fail
 C = grouped("planning")
 
 
-@C("required_m roll_length_m end_loss_m=1.5")
-def roll_end_loss(values: Values) -> CalcResult:
-    """Rolls needed when each roll loses its end to threading and tails."""
-    required = values.positive("required_m")
-    roll_length = values.positive("roll_length_m")
-    end_loss = values.decimal("end_loss_m")
-    if end_loss >= roll_length:
-        fail("bad_roll", "end_loss_m must be below roll_length_m")
-    usable = roll_length - end_loss
-    rolls = ceil(required / usable)
-    supplied = usable * rolls
-    return "heavy_end_loss" if end_loss / roll_length > Decimal("0.05") else "normal", {
-        "usable_per_roll_m": v.quantize(usable, "0.001"),
-        "rolls_needed": rolls,
-        "supplied_usable_m": v.quantize(supplied, "0.001"),
-        "leftover_m": v.quantize(supplied - required, "0.001"),
-        "end_loss_total_m": v.quantize(end_loss * rolls, "0.001"),
-        "loss_share_pct": pct(end_loss * rolls, roll_length * rolls),
-    }
-
-
 @C("lot_a_m lot_b_m target_m")
 def shade_blend_ratio(values: Values) -> CalcResult:
     """Blend two shade lots pro-rata when neither covers the lay alone.
@@ -62,28 +41,6 @@ def shade_blend_ratio(values: Values) -> CalcResult:
         "lot_a_share_pct": v.quantize(share_a),
         "plies_lot_a_per_10": plies_a,
         "plies_lot_b_per_10": 10 - plies_a,
-    }
-
-
-@C("required_m shrinkage_bp:bp growth_bp:bp=0")
-def fabric_relaxation(values: Values) -> CalcResult:
-    """Order metres so panels still measure after shrinkage and growth.
-
-    Cut length must survive wash shrinkage; knit growth after
-    relaxation works the other way. Net compensation is stated so a
-    buyer-approved shrinkage figure is never silently absorbed.
-    """
-    required = values.positive("required_m")
-    shrinkage = values.bp_frac("shrinkage_bp")
-    growth = values.bp_frac("growth_bp")
-    net = shrinkage - growth
-    if net >= 1:
-        fail("bad_shrinkage", "net shrinkage must be below 100%")
-    order = required / (1 - net)
-    return "compensate" if net > 0 else "growth_covers_shrinkage", {
-        "net_compensation_pct": v.quantize(net * 100),
-        "order_m": v.quantize(order, "0.001"),
-        "extra_m": v.quantize(order - required, "0.001"),
     }
 
 
@@ -151,6 +108,27 @@ C.models(
     "splices consume when a lay spans several rolls.~Each roll change inside a lay overlaps "
     "the marker by the splice allowance on every ply it touches, the allowance is stated per "
     "lay and as a share of lay fabric so cutting can price short rolls."
+)
+
+
+C.models(
+    "roll-end-loss|required_m roll_length_m end_loss_m=1.5|required:positive:required_m,"
+    "roll_length:positive:roll_length_m,end_loss:decimal:end_loss_m|!2:bad_roll:end_loss_m "
+    "must be below roll_length_m:end_loss >= roll_length;usable=roll_length - end_loss;"
+    "rolls=ceil(required / usable);supplied=usable * rolls|heavy_end_loss normal end_loss / "
+    "roll_length > Decimal('0.05')|usable_per_roll_m=v.quantize(usable, '0.001');"
+    "rolls_needed=rolls;supplied_usable_m=v.quantize(supplied, '0.001');"
+    "leftover_m=v.quantize(supplied - required, '0.001');end_loss_total_m=v.quantize(end_loss "
+    "* rolls, '0.001');loss_share_pct=pct(end_loss * rolls, roll_length * rolls)|Rolls needed "
+    "when each roll loses its end to threading and tails..",
+    "fabric-relaxation|required_m shrinkage_bp:bp growth_bp:bp=0|required:positive:required_m,"
+    "shrinkage:bp_frac:shrinkage_bp,growth:bp_frac:growth_bp|net=shrinkage - growth;"
+    "!2:bad_shrinkage:net shrinkage must be below 100%:net >= 1;order=required / (1 - net)|"
+    "compensate growth_covers_shrinkage net > 0|net_compensation_pct=v.quantize(net * 100);"
+    "order_m=v.quantize(order, '0.001');extra_m=v.quantize(order - required, '0.001')|Order "
+    "metres so panels still measure after shrinkage and growth.~Cut length must survive wash "
+    "shrinkage, knit growth after relaxation works the other way. Net compensation is stated "
+    "so a buyer-approved shrinkage figure is never silently absorbed.",
 )
 
 CONTINUITY_CALCS: tuple[Calc, ...] = C.calcs
