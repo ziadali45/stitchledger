@@ -115,37 +115,23 @@ def steam_trap_loss(values: Values) -> CalcResult:
     }
 
 
-@C("fresh_litres:i reused_litres:i garment_kg")
-def water_reuse_ratio(values: Values) -> CalcResult:
-    """Wash water reuse share and fresh litres per kilogram of garments."""
-    fresh = values.integer("fresh_litres")
-    reused = values.integer("reused_litres")
-    garment_kg = values.positive("garment_kg")
-    water_reuse_total = fresh + reused
-    if water_reuse_total <= 0:
-        raise out_of_range("total water must be positive")
-    return "strong_reuse" if reused * 2 >= water_reuse_total else "reuse_headroom", {
-        "total_litres": water_reuse_total,
-        "reuse_share_pct": pct(Decimal(reused), Decimal(water_reuse_total)),
-        "fresh_litres_per_kg": v.quantize(Decimal(fresh) / garment_kg),
-        "total_litres_per_kg": v.quantize(Decimal(water_reuse_total) / garment_kg),
-    }
-
-
-@C("chemical_kg effluent_litres:i garment_kg")
-def effluent_load(values: Values) -> CalcResult:
-    """Chemical load concentration and per kilogram of washed garments."""
-    chemical = values.decimal("chemical_kg")
-    effluent = values.integer("effluent_litres")
-    garment_kg = values.positive("garment_kg")
-    if effluent <= 0:
-        raise out_of_range("effluent_litres must be positive")
-    concentration_mg_l = chemical * 1000000 / effluent
-    return "concentrated" if concentration_mg_l > 5000 else "dilute", {
-        "concentration_mg_per_litre": v.quantize(concentration_mg_l, "1"),
-        "chemical_g_per_kg_garment": v.quantize(chemical * 1000 / garment_kg),
-        "effluent_litres_per_kg": v.quantize(Decimal(effluent) / garment_kg),
-    }
-
+C.models(
+    "water-reuse-ratio|fresh_litres:i reused_litres:i garment_kg|fresh:integer:fresh_litres,"
+    "reused:integer:reused_litres,garment_kg:positive:garment_kg|water_reuse_total=fresh + "
+    "reused;!2:out_of_range:total water must be positive:water_reuse_total <= 0|strong_reuse "
+    "reuse_headroom reused * 2 >= water_reuse_total|total_litres=water_reuse_total;"
+    "reuse_share_pct=pct(Decimal(reused), Decimal(water_reuse_total));"
+    "fresh_litres_per_kg=v.quantize(Decimal(fresh) / garment_kg);"
+    "total_litres_per_kg=v.quantize(Decimal(water_reuse_total) / garment_kg)|Wash water reuse "
+    "share and fresh litres per kilogram of garments..",
+    "effluent-load|chemical_kg effluent_litres:i garment_kg|chemical:decimal:chemical_kg,"
+    "effluent:integer:effluent_litres,garment_kg:positive:garment_kg|"
+    "!2:out_of_range:effluent_litres must be positive:effluent <= 0;"
+    "concentration_mg_l=chemical * 1000000 / effluent|concentrated dilute concentration_mg_l > "
+    "5000|concentration_mg_per_litre=v.quantize(concentration_mg_l, '1');"
+    "chemical_g_per_kg_garment=v.quantize(chemical * 1000 / garment_kg);"
+    "effluent_litres_per_kg=v.quantize(Decimal(effluent) / garment_kg)|Chemical load "
+    "concentration and per kilogram of washed garments..",
+)
 
 UTILITY_CALCS: tuple[Calc, ...] = C.calcs

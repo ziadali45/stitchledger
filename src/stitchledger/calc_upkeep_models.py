@@ -36,31 +36,6 @@ def preventive_maintenance_compliance(values: Values) -> CalcResult:
     }
 
 
-@C("breakdowns:i total_response_minutes total_repair_minutes target_response_minutes=30")
-def breakdown_response_time(values: Values) -> CalcResult:
-    """Mean breakdown response and repair time against response target.
-
-    Response is time to a mechanic at the machine; repair is time to
-    running again. Averaging them together hides whether downtime is
-    a staffing problem or a spares problem.
-    """
-    breakdowns = values.positive_int("breakdowns")
-    response = values.decimal("total_response_minutes")
-    repair = values.decimal("total_repair_minutes")
-    target = values.positive("target_response_minutes")
-    if response < 0 or repair < 0:
-        raise out_of_range("response and repair minutes must not be negative")
-    mean_response = response / breakdowns
-    mean_repair = repair / breakdowns
-    return "response_within_target" if mean_response <= target else "response_slow", {
-        "mean_response_minutes": v.quantize(mean_response),
-        "mean_repair_minutes": v.quantize(mean_repair),
-        "mean_total_downtime_minutes": v.quantize(mean_response + mean_repair),
-        "response_share_pct": pct(response, response + repair) if response + repair else Decimal(0),
-        "target_response_minutes": v.quantize(target),
-    }
-
-
 @C("planned_minutes:i unplanned_stop_minutes:i planned_stop_minutes:i=0")
 def machine_availability(values: Values) -> CalcResult:
     """Availability on loading time: operating over planned-minus-planned-stops.
@@ -150,5 +125,22 @@ def lubrication_compliance(values: Values) -> CalcResult:
         "cost_cents_per_round": ceil(volume_litres * cost_per_litre),
     }
 
+
+C.models(
+    "breakdown-response-time|breakdowns:i total_response_minutes total_repair_minutes "
+    "target_response_minutes=30|breakdowns:positive_int:breakdowns,"
+    "response:decimal:total_response_minutes,repair:decimal:total_repair_minutes,"
+    "target:positive:target_response_minutes|!2:out_of_range:response and repair minutes must "
+    "not be negative:response < 0 or repair < 0;mean_response=response / breakdowns;"
+    "mean_repair=repair / breakdowns|response_within_target response_slow mean_response <= "
+    "target|mean_response_minutes=v.quantize(mean_response);"
+    "mean_repair_minutes=v.quantize(mean_repair);"
+    "mean_total_downtime_minutes=v.quantize(mean_response + mean_repair);"
+    "response_share_pct=pct(response, response + repair) if response + repair else Decimal(0);"
+    "target_response_minutes=v.quantize(target)|Mean breakdown response and repair time "
+    "against response target.~Response is time to a mechanic at the machine, repair is time to "
+    "running again. Averaging them together hides whether downtime is a staffing problem or a "
+    "spares problem."
+)
 
 UPKEEP_MODEL_CALCS: tuple[Calc, ...] = C.calcs

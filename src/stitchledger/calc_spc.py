@@ -55,70 +55,6 @@ def u_chart_limits(values: Values) -> CalcResult:
     }
 
 
-@C("observed_rate_pct target_rate_pct allowance_pct prior_cusum decision_interval")
-def cusum_signal(values: Values) -> CalcResult:
-    """One-sided CUSUM signal for a sustained defect-rate shift.
-
-    CUSUM accumulates small deviations a Shewhart chart misses; the
-    signal fires when the cumulative sum crosses the decision interval.
-    """
-    observed = values.decimal("observed_rate_pct")
-    target = values.decimal("target_rate_pct")
-    allowance = values.decimal("allowance_pct")
-    prior = values.decimal("prior_cusum")
-    interval = values.positive("decision_interval")
-    if min(observed, target, allowance, prior) < 0:
-        raise out_of_range("rates, allowance and prior CUSUM cannot be negative")
-    cusum = max(Decimal(0), prior + observed - target - allowance)
-    return "signal" if cusum >= interval else "in_control", {
-        "cusum": v.quantize(cusum, "0.01"),
-        "decision_interval": v.quantize(interval, "0.01"),
-    }
-
-
-@C("reference_value mean_reading range_reading tolerance")
-def measurement_bias(values: Values) -> CalcResult:
-    """Measurement bias and repeatability from repeated gauge readings.
-
-    Bias is mean reading minus the reference value; spread is the range
-    as a share of tolerance, the quick gauge check before a capability
-    study is worth running.
-    """
-    reference = values.positive("reference_value")
-    mean_reading = values.decimal("mean_reading")
-    range_reading = values.decimal("range_reading")
-    tolerance = values.positive("tolerance")
-    if range_reading < 0:
-        raise out_of_range("range cannot be negative")
-    bias = mean_reading - reference
-    return "acceptable" if abs(bias) * 10 <= tolerance else "recalibrate", {
-        "bias": v.quantize(bias, "0.0001"),
-        "bias_pct_of_tolerance": pct(abs(bias), tolerance),
-        "range_pct_of_tolerance": pct(range_reading, tolerance),
-    }
-
-
-@C("operators:i certified_current:i required_bp:bp=8000")
-def certification_coverage(values: Values) -> CalcResult:
-    """Certified share of a skill pool against a buyer requirement.
-
-    Coverage counts current certificates only; the shortfall is the
-    number of operators to certify before the audit, not a percentage
-    to argue about.
-    """
-    certification_coverage_operators = values.positive_int("operators")
-    certified = values.integer("certified_current")
-    required_bp = values.bp_frac("required_bp")
-    if not 0 <= certified <= certification_coverage_operators:
-        raise out_of_range("certified cannot exceed operators")
-    required = ceil(Decimal(certification_coverage_operators) * required_bp)
-    return "covered" if certified >= required else "certify_more", {
-        "coverage_pct": pct(Decimal(certified), Decimal(certification_coverage_operators)),
-        "required_certified": required,
-        "shortfall": max(required - certified, 0),
-    }
-
-
 @C("sample_size:i pieces_per_hour window_hours")
 def inspection_throughput(values: Values) -> CalcResult:
     """Inspectors needed for a lot at a stated inspection rate.
@@ -159,56 +95,64 @@ def escape_cost(values: Values) -> CalcResult:
     }
 
 
-@C("early_defects:i early_inspected:i late_defects:i late_inspected:i")
-def process_drift(values: Values) -> CalcResult:
-    """Drift between early and late defect rates in one production run.
-
-    A rising late rate signals tool wear or fatigue before the lot
-    fails; the verdict needs both a relative and absolute move so a
-    tiny base rate cannot alarm on noise.
-    """
-    early_defects = values.integer("early_defects")
-    early_inspected = values.positive_int("early_inspected")
-    late_defects = values.integer("late_defects")
-    late_inspected = values.positive_int("late_inspected")
-    if min(early_defects, late_defects) < 0:
-        raise out_of_range("defects cannot be negative")
-    if early_defects > early_inspected or late_defects > late_inspected:
-        raise out_of_range("defects cannot exceed inspected")
-    early_rate = Decimal(early_defects) / early_inspected * 100
-    late_rate = Decimal(late_defects) / late_inspected * 100
-    drift = late_rate - early_rate
-    relative = v.quantize(drift / early_rate * 100, "0.01") if early_rate else None
-    return "drifting" if drift >= 1 and (relative is None or relative >= 50) else "stable", {
-        "early_rate_pct": v.quantize(early_rate, "0.01"),
-        "late_rate_pct": v.quantize(late_rate, "0.01"),
-        "drift_points": v.quantize(drift, "0.01"),
-        "relative_drift_pct": relative,
-    }
-
-
-@C("total_defects:i worst_bundle_defects:i worst_bundle_pieces:i total_pieces:i")
-def defect_clustering(values: Values) -> CalcResult:
-    """Whether defects cluster in a few bundles or spread evenly.
-
-    Clustered defects point at one operator, machine or fabric lot;
-    the share in the worst bundles against their piece share is the
-    signal, stated as a concentration ratio.
-    """
-    total_defects = values.positive_int("total_defects")
-    worst_defects = values.integer("worst_bundle_defects")
-    worst_pieces = values.positive_int("worst_bundle_pieces")
-    total_pieces = values.positive_int("total_pieces")
-    if not 0 <= worst_defects <= total_defects or worst_pieces > total_pieces:
-        raise out_of_range("worst bundle cannot exceed totals")
-    defect_share = Decimal(worst_defects) / total_defects
-    piece_share = Decimal(worst_pieces) / total_pieces
-    ratio = defect_share / piece_share if piece_share else Decimal(0)
-    return "clustered" if ratio >= 2 else "spread", {
-        "defect_share_pct": pct(Decimal(worst_defects), Decimal(total_defects)),
-        "piece_share_pct": pct(Decimal(worst_pieces), Decimal(total_pieces)),
-        "concentration_ratio": v.quantize(ratio, "0.01"),
-    }
-
+C.models(
+    "cusum-signal|observed_rate_pct target_rate_pct allowance_pct prior_cusum "
+    "decision_interval|observed:decimal:observed_rate_pct,target:decimal:target_rate_pct,"
+    "allowance:decimal:allowance_pct,prior:decimal:prior_cusum,"
+    "interval:positive:decision_interval|!2:out_of_range:rates, allowance and prior CUSUM "
+    "cannot be negative:min(observed, target, allowance, prior) < 0;cusum=max(Decimal(0), "
+    "prior + observed - target - allowance)|signal in_control cusum >= interval|"
+    "cusum=v.quantize(cusum, '0.01');decision_interval=v.quantize(interval, '0.01')|One-sided "
+    "CUSUM signal for a sustained defect-rate shift.~CUSUM accumulates small deviations a "
+    "Shewhart chart misses, the signal fires when the cumulative sum crosses the decision "
+    "interval.",
+    "measurement-bias|reference_value mean_reading range_reading tolerance|"
+    "reference:positive:reference_value,mean_reading:decimal:mean_reading,"
+    "range_reading:decimal:range_reading,tolerance:positive:tolerance|!2:out_of_range:range "
+    "cannot be negative:range_reading < 0;bias=mean_reading - reference|acceptable recalibrate "
+    "abs(bias) * 10 <= tolerance|bias=v.quantize(bias, '0.0001');"
+    "bias_pct_of_tolerance=pct(abs(bias), tolerance);range_pct_of_tolerance=pct(range_reading, "
+    "tolerance)|Measurement bias and repeatability from repeated gauge readings.~Bias is mean "
+    "reading minus the reference value, spread is the range as a share of tolerance, the quick "
+    "gauge check before a capability study is worth running.",
+    "certification-coverage|operators:i certified_current:i required_bp:bp=8000|"
+    "certification_coverage_operators:positive_int:operators,"
+    "certified:integer:certified_current,required_bp:bp_frac:required_bp|"
+    "!2:out_of_range:certified cannot exceed operators:not 0 <= certified <= "
+    "certification_coverage_operators;required=ceil(Decimal(certification_coverage_operators) "
+    "* required_bp)|covered certify_more certified >= required|"
+    "coverage_pct=pct(Decimal(certified), Decimal(certification_coverage_operators));"
+    "required_certified=required;shortfall=max(required - certified, 0)|Certified share of a "
+    "skill pool against a buyer requirement.~Coverage counts current certificates only, the "
+    "shortfall is the number of operators to certify before the audit, not a percentage to "
+    "argue about.",
+    "process-drift|early_defects:i early_inspected:i late_defects:i late_inspected:i|"
+    "early_defects:integer:early_defects,early_inspected:positive_int:early_inspected,"
+    "late_defects:integer:late_defects,late_inspected:positive_int:late_inspected|"
+    "!2:out_of_range:defects cannot be negative:min(early_defects, late_defects) < 0;"
+    "!2:out_of_range:defects cannot exceed inspected:early_defects > early_inspected or "
+    "late_defects > late_inspected;early_rate=Decimal(early_defects) / early_inspected * 100;"
+    "late_rate=Decimal(late_defects) / late_inspected * 100;drift=late_rate - early_rate;"
+    "relative=v.quantize(drift / early_rate * 100, '0.01') if early_rate else None|drifting "
+    "stable drift >= 1 and (relative is None or relative >= 50)|"
+    "early_rate_pct=v.quantize(early_rate, '0.01');late_rate_pct=v.quantize(late_rate, '0.01');"
+    "drift_points=v.quantize(drift, '0.01');relative_drift_pct=relative|Drift between early "
+    "and late defect rates in one production run.~A rising late rate signals tool wear or "
+    "fatigue before the lot fails, the verdict needs both a relative and absolute move so a "
+    "tiny base rate cannot alarm on noise.",
+    "defect-clustering|total_defects:i worst_bundle_defects:i worst_bundle_pieces:i "
+    "total_pieces:i|total_defects:positive_int:total_defects,"
+    "worst_defects:integer:worst_bundle_defects,worst_pieces:positive_int:worst_bundle_pieces,"
+    "total_pieces:positive_int:total_pieces|!2:out_of_range:worst bundle cannot exceed "
+    "totals:not 0 <= worst_defects <= total_defects or worst_pieces > total_pieces;"
+    "defect_share=Decimal(worst_defects) / total_defects;piece_share=Decimal(worst_pieces) / "
+    "total_pieces;ratio=defect_share / piece_share if piece_share else Decimal(0)|clustered "
+    "spread ratio >= 2|defect_share_pct=pct(Decimal(worst_defects), Decimal(total_defects));"
+    "piece_share_pct=pct(Decimal(worst_pieces), Decimal(total_pieces));"
+    "concentration_ratio=v.quantize(ratio, '0.01')|Whether defects cluster in a few bundles or "
+    "spread evenly.~Clustered defects point at one operator, machine or fabric lot, the share "
+    "in the worst bundles against their piece share is the signal, stated as a concentration "
+    "ratio.",
+)
 
 SPC_CALCS: tuple[Calc, ...] = C.calcs

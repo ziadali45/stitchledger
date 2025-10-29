@@ -44,27 +44,6 @@ def oee_score(values: Values) -> CalcResult:
     }
 
 
-@C(
-    "new_machine_cost_cents:i annual_downtime_hours"
-    " downtime_cost_cents_per_hour:i annual_repair_cents:i=0"
-)
-def replacement_payback(values: Values) -> CalcResult:
-    """New machine cost against downtime and repair savings per year."""
-    cost = values.positive_int("new_machine_cost_cents")
-    replacement_payback_hours = values.decimal("annual_downtime_hours")
-    hourly = values.integer("downtime_cost_cents_per_hour")
-    repair = values.integer("annual_repair_cents")
-    annual_saving = replacement_payback_hours * hourly + repair
-    if annual_saving <= 0:
-        fail("no_saving", "annual saving must be positive to price payback")
-    payback = Decimal(cost) / annual_saving
-    return "replace" if payback <= 3 else "keep_repairing", {
-        "annual_saving_cents": v.quantize(annual_saving, "1"),
-        "payback_years": v.quantize(payback),
-        "five_year_net_cents": v.quantize(annual_saving * 5 - cost, "1"),
-    }
-
-
 @C("breakdowns_per_year:i downtime_hours_per_breakdown line_stop_bp:bp=10000")
 def criticality_score(values: Values) -> CalcResult:
     """Expected annual line-stop hours from a machine's failure pattern.
@@ -118,6 +97,20 @@ C.models(
     "required_crew_hours_per_week=v.quantize(required_crew);"
     "extra_crew_hours_per_week=v.quantize(max(required_crew - crew, Decimal(0)))|Weeks of crew "
     "time the open backlog represents against target..",
+)
+
+
+C.models(
+    "replacement-payback|new_machine_cost_cents:i annual_downtime_hours "
+    "downtime_cost_cents_per_hour:i annual_repair_cents:i=0|"
+    "cost:positive_int:new_machine_cost_cents,"
+    "replacement_payback_hours:decimal:annual_downtime_hours,"
+    "hourly:integer:downtime_cost_cents_per_hour,repair:integer:annual_repair_cents|"
+    "annual_saving=replacement_payback_hours * hourly + repair;!2:no_saving:annual saving must "
+    "be positive to price payback:annual_saving <= 0;payback=Decimal(cost) / annual_saving|"
+    "replace keep_repairing payback <= 3|annual_saving_cents=v.quantize(annual_saving, '1');"
+    "payback_years=v.quantize(payback);five_year_net_cents=v.quantize(annual_saving * 5 - cost,"
+    " '1')|New machine cost against downtime and repair savings per year.."
 )
 
 RELIABILITY_CALCS: tuple[Calc, ...] = C.calcs
