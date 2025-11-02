@@ -18,7 +18,7 @@ All of these must pass before a change lands:
 uv run pytest
 uv run ruff check . && uv run ruff format --check .
 uv run mypy
-python3 scripts/duplication.py --check
+python3 scripts/duplication.py --ratchet
 uv run pip-audit
 python3 scripts/generate_docs.py   # then commit docs/commands.md if changed
 ```

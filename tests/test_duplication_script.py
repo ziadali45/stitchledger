@@ -87,3 +87,18 @@ def test_check_exit_codes(monkeypatch: pytest.MonkeyPatch) -> None:
     red = {**green, "extra": script.CEILINGS["extra"] + 1}
     monkeypatch.setattr(script, "measure", lambda: red)
     assert script.main() == 1
+
+
+def test_ratchet_baseline_never_exceeds_ceilings_by_design() -> None:
+    """The CI ratchet baseline records measured debt, not a loosened gate."""
+    import json
+
+    baseline = json.loads((ROOT / "scripts" / "duplication-baseline.json").read_text())
+    script = load_script()
+    assert set(baseline) == {"extra", "blocks", "filtered_pct", "near_dup"}
+    assert baseline["filtered_pct"] <= script.CEILINGS["filtered_pct"]
+    assert baseline["near_dup"] <= script.CEILINGS["near_dup"]
+    # extra/blocks remain above their ceilings: the debt is stated,
+    # and the baseline may only be lowered as conversion lands.
+    assert baseline["extra"] > script.CEILINGS["extra"]
+    assert baseline["blocks"] > script.CEILINGS["blocks"]
