@@ -122,28 +122,6 @@ def marker_loss_cost(values: Values) -> CalcResult:
     }
 
 
-@C("handling_minutes_per_bundle minutes_per_piece bundle_size:i")
-def bundle_size_tradeoff(values: Values) -> CalcResult:
-    """Bundle size balancing handling time against WIP waiting.
-
-    Small bundles cut waiting but multiply ticket handling; total
-    minutes per piece is handling spread over the bundle plus half the
-    bundle cycle time as average wait.
-    """
-    handling = values.positive("handling_minutes_per_bundle")
-    cycle = values.positive("minutes_per_piece")
-    bundle = values.positive_int("bundle_size")
-    handling_per_piece = handling / bundle
-    wait = cycle * bundle / 2
-    optimal = (2 * handling / cycle).sqrt() if cycle else Decimal(0)
-    return "near_optimal" if abs(bundle - ceil(optimal)) <= 5 else "resize_bundle", {
-        "handling_minutes_per_piece": v.quantize(handling_per_piece, "0.01"),
-        "average_wait_minutes": v.quantize(wait, "0.01"),
-        "total_minutes_per_piece": v.quantize(handling_per_piece + wait, "0.01"),
-        "optimal_bundle_size": ceil(optimal),
-    }
-
-
 @C("training_cost_cents:i pieces_per_week:i efficiency_gain_bp:bp contribution_cents_per_piece:i")
 def learning_payback(values: Values) -> CalcResult:
     """Weeks for operator training to pay back through efficiency gain.
@@ -261,6 +239,21 @@ C.models(
     "Mean time between failures and mean repair time from job totals.~Availability is MTBF "
     "over MTBF plus MTTR, below 95 percent the machine, not the operators, is the line "
     "constraint.",
+)
+
+
+C.models(
+    "bundle-size-tradeoff|handling_minutes_per_bundle minutes_per_piece bundle_size:i|"
+    "handling:positive:handling_minutes_per_bundle,cycle:positive:minutes_per_piece,"
+    "bundle:positive_int:bundle_size|handling_per_piece=handling / bundle;wait=cycle * bundle "
+    "/ 2;optimal=(2 * handling / cycle).sqrt() if cycle else Decimal(0)|near_optimal "
+    "resize_bundle abs(bundle - ceil(optimal)) <= 5|"
+    "handling_minutes_per_piece=v.quantize(handling_per_piece, '0.01');"
+    "average_wait_minutes=v.quantize(wait, '0.01');"
+    "total_minutes_per_piece=v.quantize(handling_per_piece + wait, '0.01');"
+    "optimal_bundle_size=ceil(optimal)|Bundle size balancing handling time against WIP "
+    "waiting.~Small bundles cut waiting but multiply ticket handling, total minutes per piece "
+    "is handling spread over the bundle plus half the bundle cycle time as average wait."
 )
 
 OPERATIONS_CALCS: tuple[Calc, ...] = C.calcs
