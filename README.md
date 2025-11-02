@@ -171,14 +171,15 @@ uv sync --locked
 uv run pytest
 uv run ruff check . && uv run ruff format --check .
 uv run mypy
-python3 scripts/duplication.py --check
+python3 scripts/duplication.py --ratchet
 ```
 
 Tests assert outcomes through the real CLI (text, JSON and exit codes).
 Coverage floor, duplication ceilings and the command reference are gated in
 CI and ratchet in one direction only: coverage up, duplication down. The
-duplication gate is currently red against its ceilings (see the changelog
-known limitations); the ceilings were not raised to hide it.
+duplication ceilings are not yet met (see the changelog known
+limitations); CI ratchets the measured baseline down only, and the
+ceilings were not raised to hide the debt.
 
 ## Licence
 
