@@ -234,12 +234,39 @@ def model_expr(expr: str, env: dict[str, object]) -> object:
             return True
         if isinstance(node, ast.IfExp):
             return visit(node.body if visit(node.test) else node.orelse)
+        if isinstance(node, ast.Subscript):
+            container = cast("list[object] | tuple[object, ...] | str", visit(node.value))
+            index = visit(node.slice)
+            return container[cast(int, index)]
+        if isinstance(node, (ast.ListComp, ast.GeneratorExp)) and len(node.generators) == 1:
+            generator = node.generators[0]
+            if isinstance(generator.target, ast.Name) and not generator.ifs:
+                items = cast("list[object]", visit(generator.iter))
+                collected: list[object] = []
+                for item in items:
+                    env[generator.target.id] = item
+                    collected.append(visit(node.elt))
+                env.pop(generator.target.id, None)
+                return collected
         if isinstance(node, ast.Call):
             args = [visit(arg) for arg in node.args]
             if isinstance(node.func, ast.Attribute) and node.func.attr == "quantize":
-                return v.quantize(
-                    cast(Decimal, args[0]), cast(str, args[1]) if len(args) > 1 else "0.01"
-                )
+                if getattr(node.func.value, "id", "") == "v":
+                    return v.quantize(
+                        cast(Decimal, args[0]), cast(str, args[1]) if len(args) > 1 else "0.01"
+                    )
+                quantum = Decimal(str(args[0])) if args else Decimal("0.01")
+                return cast(Decimal, visit(node.func.value)).quantize(quantum)
+            if isinstance(node.func, ast.Attribute) and node.func.attr in (
+                "sqrt",
+                "exp",
+                "log",
+                "format_money",
+            ):
+                target = visit(node.func.value)
+                if node.func.attr == "format_money":
+                    return v.format_money(cast(int, args[0]))
+                return getattr(cast(Decimal, target), node.func.attr)()
             if isinstance(node.func, ast.Name) and node.func.id in MODEL_CALLS:
                 helpers = {
                     "pct": pct,
