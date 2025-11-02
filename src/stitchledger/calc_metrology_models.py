@@ -17,25 +17,6 @@ from stitchledger.errors import out_of_range
 C = grouped("quality")
 
 
-@C("repeatability_sd process_sd")
-def gauge_repeatability_share(values: Values) -> CalcResult:
-    """Gauge repeatability as share of total process variation.
-
-    Repeatability variance over total variance states how much
-    observed spread is the gauge, not the garment; above a
-    tenth, measurement improvement beats process work.
-    """
-    repeat_sd = values.positive("repeatability_sd")
-    process_sd = values.positive("process_sd")
-    total_var = repeat_sd**2 + process_sd**2
-    share = repeat_sd**2 / total_var
-    return "gauge_noisy" if share > Decimal("0.1") else "gauge_quiet", {
-        "gauge_share_pct": v.quantize(share * 100),
-        "total_sd": v.quantize(total_var.sqrt(), "0.0001"),
-        "repeatability_sd": v.quantize(repeat_sd, "0.0001"),
-    }
-
-
 @C("measured tolerance_low tolerance_high")
 def tolerance_consumption(values: Values) -> CalcResult:
     """Where a measurement sits inside its tolerance band.
@@ -59,24 +40,6 @@ def tolerance_consumption(values: Values) -> CalcResult:
         "position_pct": v.quantize(position * 100),
         "margin_to_low": v.quantize(measured - low, "0.0001"),
         "margin_to_high": v.quantize(high - measured, "0.0001"),
-    }
-
-
-@C("sample_sd sample_size:i")
-def mean_measurement_error(values: Values) -> CalcResult:
-    """Standard error of a measurement mean at stated sample size.
-
-    Sample standard deviation over root sample size states how
-    far the reported mean may sit from truth; it prices larger
-    samples against tighter decisions in one figure.
-    """
-    sample_sd = values.positive("sample_sd")
-    sample_size = values.positive_int("sample_size")
-    standard_error = sample_sd / Decimal(sample_size).sqrt()
-    return "error_wide" if standard_error > sample_sd / 2 else "error_held", {
-        "standard_error": v.quantize(standard_error, "0.0001"),
-        "margin_95": v.quantize(standard_error * 2, "0.0001"),
-        "sample_size": sample_size,
     }
 
 
@@ -181,6 +144,25 @@ C.models(
     "opportunities=unit_count * opportunities|Defects per million opportunities from counts "
     "and chances.~Defects over units times opportunities, scaled to a million, is DPMO, stated "
     "beside defects per unit it keeps complex garments comparable with simple ones.",
+)
+
+
+C.models(
+    "gauge-repeatability-share|repeatability_sd process_sd|repeat_sd:positive:repeatability_sd,"
+    "process_sd:positive:process_sd|total_var=repeat_sd ** 2 + process_sd ** 2;share=repeat_sd "
+    "** 2 / total_var|gauge_noisy gauge_quiet share > Decimal('0.1')|"
+    "gauge_share_pct=v.quantize(share * 100);total_sd=v.quantize(total_var.sqrt(), '0.0001');"
+    "repeatability_sd=v.quantize(repeat_sd, '0.0001')|Gauge repeatability as share of total "
+    "process variation.~Repeatability variance over total variance states how much observed "
+    "spread is the gauge, not the garment, above a tenth, measurement improvement beats "
+    "process work.",
+    "mean-measurement-error|sample_sd sample_size:i|sample_sd:positive:sample_sd,"
+    "sample_size:positive_int:sample_size|standard_error=sample_sd / "
+    "Decimal(sample_size).sqrt()|error_wide error_held standard_error > sample_sd / 2|"
+    "standard_error=v.quantize(standard_error, '0.0001');margin_95=v.quantize(standard_error * "
+    "2, '0.0001');sample_size=sample_size|Standard error of a measurement mean at stated "
+    "sample size.~Sample standard deviation over root sample size states how far the reported "
+    "mean may sit from truth, it prices larger samples against tighter decisions in one figure.",
 )
 
 METROLOGY_MODEL_CALCS: tuple[Calc, ...] = C.calcs

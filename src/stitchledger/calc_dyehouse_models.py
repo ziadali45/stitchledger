@@ -17,26 +17,6 @@ from stitchledger.errors import out_of_range
 C = grouped("production")
 
 
-@C("delta_l delta_a delta_b tolerance")
-def colour_match_delta_e(values: Values) -> CalcResult:
-    """Colour difference from Lab deltas against buyer tolerance.
-
-    Delta E is the root-sum-square of lightness and chromatic
-    differences; against tolerance it states pass or re-dye
-    without an argument under the light box.
-    """
-    delta_l = values.decimal("delta_l")
-    delta_a = values.decimal("delta_a")
-    delta_b = values.decimal("delta_b")
-    tolerance = values.positive("tolerance")
-    delta_e = (delta_l * delta_l + delta_a * delta_a + delta_b * delta_b).sqrt()
-    return "shade_off" if delta_e > tolerance else "shade_matched", {
-        "delta_e": v.quantize(delta_e, "0.0001"),
-        "tolerance": v.quantize(tolerance, "0.0001"),
-        "margin": v.quantize(tolerance - delta_e, "0.0001"),
-    }
-
-
 @C("dips:i approved:i rounds:i")
 def lab_dip_approval_rate(values: Values) -> CalcResult:
     """Lab-dip approval share and dips per approval round.
@@ -165,6 +145,18 @@ C.models(
     "litres_per_kg_stage=v.quantize(per_kg / stage_count)|Rinse water per kilogram and per "
     "stage after dyeing.~Rinsing is half the dyehouse water bill, litres per kilogram split by "
     "stage states where counter-flow rinsing would save before new machines are bought.",
+)
+
+
+C.models(
+    "colour-match-delta-e|delta_l delta_a delta_b tolerance|delta_l:decimal:delta_l,"
+    "delta_a:decimal:delta_a,delta_b:decimal:delta_b,tolerance:positive:tolerance|"
+    "delta_e=(delta_l * delta_l + delta_a * delta_a + delta_b * delta_b).sqrt()|shade_off "
+    "shade_matched delta_e > tolerance|delta_e=v.quantize(delta_e, '0.0001');"
+    "tolerance=v.quantize(tolerance, '0.0001');margin=v.quantize(tolerance - delta_e, "
+    "'0.0001')|Colour difference from Lab deltas against buyer tolerance.~Delta E is the "
+    "root-sum-square of lightness and chromatic differences, against tolerance it states pass "
+    "or re-dye without an argument under the light box."
 )
 
 DYEHOUSE_MODEL_CALCS: tuple[Calc, ...] = C.calcs
