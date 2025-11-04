@@ -133,7 +133,7 @@ def test_model_guard_refuses_with_declared_code() -> None:
     group = grouped("production")
     group.models(
         "model-guard|used capacity|used:positive:used,capacity:positive:capacity|"
-        "share=used / capacity;!2:queue_unstable:utilisation at or above one:share >= 1|"
+        "share=used / capacity;!2:queue_unstable:utilisation at or above one::share >= 1|"
         "guard_held guard_low share < 0.8|share_pct=pct(used, capacity)|Guarded model."
     )
     calc = group.calcs[0]
