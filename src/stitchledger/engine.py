@@ -331,7 +331,7 @@ class CalcGroup:
         Row grammar: ``name|params|reads|derived|verdict|fields|
         summary`` where reads are ``var:accessor:param`` entries,
         derived and fields are ``name=expr`` entries separated by
-        semicolons (a derived entry ``!exit:code:message:test`` is a guard
+        semicolons (a derived entry ``!exit:code:message:field:test`` is a guard
         refusing with that code when its test holds), and verdict is
         ``held low test`` or ``-``.
         Expressions are evaluated by the safe Decimal evaluator
@@ -369,11 +369,12 @@ class CalcGroup:
                     env[var] = getattr(values, accessor)(param)
                 for kind, chunk in derived_specs:
                     if kind == "guard":
-                        exit_code, code, message, guard_test = chunk.split(":", 3)
+                        exit_code, code, message, field, guard_test = chunk.split(":", 4)
                         if model_expr(guard_test, env):
+                            details = {"field": field} if field else {}
                             if exit_code == "1":
-                                refuse(code, message)
-                            fail(code, message)
+                                refuse(code, message, **details)
+                            fail(code, message, **details)
                     else:
                         var, _, expr = chunk.partition("=")
                         env[var.strip()] = model_expr(expr.strip(), env)
