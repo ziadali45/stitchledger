@@ -202,6 +202,11 @@ def model_expr(expr: str, env: dict[str, object]) -> object:
         ast.LtE: operator.le,
         ast.Eq: operator.eq,
         ast.NotEq: operator.ne,
+        ast.Is: operator.is_,
+        ast.IsNot: operator.is_not,
+        ast.In: lambda left, right: left in right,
+        ast.NotIn: lambda left, right: left not in right,
+        ast.FloorDiv: operator.floordiv,
     }
 
     def visit(node: ast.expr) -> object:
