@@ -8,53 +8,9 @@ design carries numbers beside SMV.
 
 from __future__ import annotations
 
-from decimal import Decimal
-
-from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped
-from stitchledger.errors import out_of_range
+from stitchledger.engine import Calc, grouped
 
 C = grouped("quality")
-
-
-@C("break_minutes:i shift_minutes:i")
-def rest_break_ratio(values: Values) -> CalcResult:
-    """Rest-break share of shift minutes against a floor.
-
-    Break over shift minutes states recovery provision; below
-    a tenth, fatigue curves in hourly output have a cause
-    that supervision cannot shout away.
-    """
-    break_minutes = values.positive_int("break_minutes")
-    shift_minutes = values.positive_int("shift_minutes")
-    if break_minutes > shift_minutes:
-        raise out_of_range("break_minutes cannot exceed shift_minutes", field="break_minutes")
-    share = Decimal(break_minutes) / shift_minutes
-    return "breaks_thin" if share < Decimal("0.1") else "breaks_held", {
-        "break_share_pct": v.quantize(share * 100),
-        "work_minutes": shift_minutes - break_minutes,
-        "break_minutes": break_minutes,
-    }
-
-
-@C("seated_hours shift_hours")
-def seated_posture_share(values: Values) -> CalcResult:
-    """Seated share of shift hours for posture rotation planning.
-
-    Seated over shift hours states static-posture load; near
-    a full shift seated, standing rotation or sit-stand
-    benches are the intervention, not exhortation.
-    """
-    seated = values.positive("seated_hours")
-    shift = values.positive("shift_hours")
-    if seated > shift:
-        raise out_of_range("seated_hours cannot exceed shift_hours", field="seated_hours")
-    share = seated / shift
-    return "seated_long" if share > Decimal("0.85") else "seated_held", {
-        "seated_share_pct": v.quantize(share * 100),
-        "standing_hours": v.quantize(shift - seated),
-        "seated_hours": v.quantize(seated),
-    }
 
 
 C.margins(
@@ -201,6 +157,26 @@ C.models(
     "ventilation_low mesh >= required|margin_bp=mesh - required;"
     "mesh_pct=v.quantize(Decimal(mesh) / 100, '0.01')|Mesh panel share against the ventilation "
     "requirement..",
+)
+
+
+C.models(
+    "rest-break-ratio|break_minutes:i shift_minutes:i|break_minutes:positive_int:break_minutes,"
+    "shift_minutes:positive_int:shift_minutes|!2:out_of_range:break_minutes cannot exceed "
+    "shift_minutes:break_minutes:break_minutes > shift_minutes;share=Decimal(break_minutes) / "
+    "shift_minutes|breaks_thin breaks_held share < Decimal('0.1')|"
+    "break_share_pct=v.quantize(share * 100);work_minutes=shift_minutes - break_minutes;"
+    "break_minutes=break_minutes|Rest-break share of shift minutes against a floor.~Break over "
+    "shift minutes states recovery provision, below a tenth, fatigue curves in hourly output "
+    "have a cause that supervision cannot shout away.",
+    "seated-posture-share|seated_hours shift_hours|seated:positive:seated_hours,"
+    "shift:positive:shift_hours|!2:out_of_range:seated_hours cannot exceed "
+    "shift_hours:seated_hours:seated > shift;share=seated / shift|seated_long seated_held "
+    "share > Decimal('0.85')|seated_share_pct=v.quantize(share * 100);"
+    "standing_hours=v.quantize(shift - seated);seated_hours=v.quantize(seated)|Seated share of "
+    "shift hours for posture rotation planning.~Seated over shift hours states static-posture "
+    "load, near a full shift seated, standing rotation or sit-stand benches are the "
+    "intervention, not exhortation.",
 )
 
 ERGONOMICS_MODEL_CALCS: tuple[Calc, ...] = C.calcs
