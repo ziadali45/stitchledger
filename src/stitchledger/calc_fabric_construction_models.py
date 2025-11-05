@@ -7,7 +7,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import PER_METRE, Calc, CalcResult, Values, ceil, grouped, pct
+from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, pct
 from stitchledger.errors import out_of_range
 
 C = grouped("production")
@@ -107,56 +107,6 @@ def stripe_repeat_waste(values: Values) -> CalcResult:
     }
 
 
-@C("gsm density=1.50 porosity_bp:bp=7000")
-def fabric_thickness(values: Values) -> dict[str, object]:
-    """Fabric thickness from GSM, fibre density and porosity.
-
-    Solid fibre thickness is gsm/(1000 x density) mm; the cloth is
-    mostly air, so dividing by the solid fraction (one minus
-    porosity) gives the measured thickness a press or fusing line
-    sees. Porosity near 0.70 is typical for woven cotton.
-    """
-    gsm = values.positive("gsm")
-    density = values.positive("density")
-    porosity = values.bp_frac("porosity_bp")
-    if porosity >= 1:
-        raise out_of_range("porosity_bp must be below 10000", field="porosity_bp")
-    solid_mm = gsm / (1000 * density)
-    thickness = solid_mm / (1 - porosity)
-    return {
-        "solid_thickness_mm": v.quantize(solid_mm, "0.001"),
-        "thickness_mm": v.quantize(thickness, "0.001"),
-        "bulk_cm3_per_g": v.quantize(thickness * 1000 / gsm, "0.001"),
-    }
-
-
-@C("rpm:i ppi efficiency_bp:bp hours=8")
-def loom_production(values: Values) -> dict[str, object]:
-    """Loom output in metres from speed, pick density and efficiency.
-
-    Picks inserted per hour is rpm x 60 x efficiency; dividing by
-    picks per metre (ppi x 39.3701) gives metres per hour. The
-    theoretical figure at full efficiency is stated beside the
-    planned one so the efficiency loss is a number, not a footnote.
-    """
-    rpm = values.positive_int("rpm")
-    ppi = values.positive("ppi")
-    efficiency = values.bp_frac("efficiency_bp")
-    hours = values.positive("hours")
-    if efficiency <= 0:
-        raise out_of_range("efficiency_bp must be positive", field="efficiency_bp")
-    picks_per_metre = ppi * PER_METRE
-    theoretical = Decimal(rpm * 60) / picks_per_metre
-    planned = theoretical * efficiency
-    return {
-        "picks_per_hour": ceil(Decimal(rpm * 60) * efficiency),
-        "theoretical_m_per_hour": v.quantize(theoretical),
-        "metres_per_hour": v.quantize(planned),
-        "metres_per_shift": v.quantize(planned * hours),
-        "efficiency_loss_m": v.quantize((theoretical - planned) * hours),
-    }
-
-
 @C("feeders:i rpm:i courses_per_cm efficiency_bp:bp hours=8 width_m=1.8 gsm=180")
 def knitting_production(values: Values) -> dict[str, object]:
     """Circular knitting output from feeders, speed and course density.
@@ -219,6 +169,30 @@ C.models(
     "x 39.3701, each pick spans the fabric width, so total weft kilometres times tex gives "
     "kilograms. The per-metre figure is the costing input: weft cost per fabric metre is "
     "weft_kg_per_m times the yarn price per kilogram."
+)
+
+
+C.models(
+    "fabric-thickness|gsm density=1.50 porosity_bp:bp=7000|gsm:positive:gsm,"
+    "density:positive:density,porosity:bp_frac:porosity_bp|!2:out_of_range:porosity_bp must be "
+    "below 10000:porosity_bp:porosity >= 1;solid_mm=gsm / (1000 * density);thickness=solid_mm "
+    "/ (1 - porosity)|-|solid_thickness_mm=v.quantize(solid_mm, '0.001');"
+    "thickness_mm=v.quantize(thickness, '0.001');bulk_cm3_per_g=v.quantize(thickness * 1000 / "
+    "gsm, '0.001')|Fabric thickness from GSM, fibre density and porosity.~Solid fibre "
+    "thickness is gsm/(1000 x density) mm, the cloth is mostly air, so dividing by the solid "
+    "fraction (one minus porosity) gives the measured thickness a press or fusing line sees. "
+    "Porosity near 0.70 is typical for woven cotton.",
+    "loom-production|rpm:i ppi efficiency_bp:bp hours=8|rpm:positive_int:rpm,ppi:positive:ppi,"
+    "efficiency:bp_frac:efficiency_bp,hours:positive:hours|!2:out_of_range:efficiency_bp must "
+    "be positive:efficiency_bp:efficiency <= 0;picks_per_metre=ppi * PER_METRE;"
+    "theoretical=Decimal(rpm * 60) / picks_per_metre;planned=theoretical * efficiency|-|"
+    "picks_per_hour=ceil(Decimal(rpm * 60) * efficiency);"
+    "theoretical_m_per_hour=v.quantize(theoretical);metres_per_hour=v.quantize(planned);"
+    "metres_per_shift=v.quantize(planned * hours);efficiency_loss_m=v.quantize((theoretical - "
+    "planned) * hours)|Loom output in metres from speed, pick density and efficiency.~Picks "
+    "inserted per hour is rpm x 60 x efficiency, dividing by picks per metre (ppi x 39.3701) "
+    "gives metres per hour. The theoretical figure at full efficiency is stated beside the "
+    "planned one so the efficiency loss is a number, not a footnote.",
 )
 
 FABRIC_CONSTRUCTION_CALCS: tuple[Calc, ...] = C.calcs

@@ -3,11 +3,8 @@ layers, trailer cube, returns capacity."""
 
 from __future__ import annotations
 
-from decimal import Decimal
-
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, pct
-from stitchledger.errors import out_of_range
+from stitchledger.engine import Calc, CalcResult, Values, grouped, pct
 
 C = grouped("planning")
 
@@ -74,35 +71,6 @@ def trailer_cube_utilisation(values: Values) -> CalcResult:
     )
 
 
-@C("returns_per_day:i inspection_minutes staff:i shift_minutes=480 resellable_bp:bp=7000")
-def returns_processing_capacity(values: Values) -> CalcResult:
-    """Returns inspection capacity, daily backlog and resellable units.
-
-    Returns arrive whether or not the bench is staffed; capacity is
-    staff shift minutes over inspection minutes per return. A daily
-    backlog compounds into the returns area, so the verdict names
-    the shortfall in units per day, and resellable share states how
-    much of the processed flow returns to stock.
-    """
-    returns = values.positive_int("returns_per_day")
-    minutes_each = values.positive("inspection_minutes")
-    staff = values.positive_int("staff")
-    shift = values.positive("shift_minutes")
-    resellable = values.bp_frac("resellable_bp")
-    if resellable > 1:
-        raise out_of_range("resellable_bp must be within 10000", field="resellable_bp")
-    capacity = int(Decimal(staff) * shift / minutes_each)
-    backlog = max(returns - capacity, 0)
-    processed = min(returns, capacity)
-    return "backlog_growing" if backlog else "capacity_sufficient", {
-        "capacity_per_day": capacity,
-        "backlog_per_day": backlog,
-        "staff_required": ceil(Decimal(returns) * minutes_each / shift),
-        "resellable_units_per_day": v.quantize(Decimal(processed) * resellable, "0.1"),
-        "utilisation_pct": pct(Decimal(returns), Decimal(capacity)) if capacity else None,
-    }
-
-
 C.models(
     "putaway-travel-distance|avg_travel_m putaways_per_day:i forklift_speed_m_per_minute=120 "
     "handling_minutes=1|travel:positive:avg_travel_m,putaways:positive_int:putaways_per_day,"
@@ -145,6 +113,25 @@ C.models(
     "degrees changes how the layer tiles, the better orientation and its area utilisation are "
     "stated, with overhang refused by construction -- a carton larger than the pallet in both "
     "orientations is unusable input, not zero layers."
+)
+
+
+C.models(
+    "returns-processing-capacity|returns_per_day:i inspection_minutes staff:i "
+    "shift_minutes=480 resellable_bp:bp=7000|returns:positive_int:returns_per_day,"
+    "minutes_each:positive:inspection_minutes,staff:positive_int:staff,"
+    "shift:positive:shift_minutes,resellable:bp_frac:resellable_bp|"
+    "!2:out_of_range:resellable_bp must be within 10000:resellable_bp:resellable > 1;"
+    "capacity=int(Decimal(staff) * shift / minutes_each);backlog=max(returns - capacity, 0);"
+    "processed=min(returns, capacity)|backlog_growing capacity_sufficient backlog|"
+    "capacity_per_day=capacity;backlog_per_day=backlog;staff_required=ceil(Decimal(returns) * "
+    "minutes_each / shift);resellable_units_per_day=v.quantize(Decimal(processed) * resellable,"
+    " '0.1');utilisation_pct=pct(Decimal(returns), Decimal(capacity)) if capacity else None|"
+    "Returns inspection capacity, daily backlog and resellable units.~Returns arrive whether "
+    "or not the bench is staffed, capacity is staff shift minutes over inspection minutes per "
+    "return. A daily backlog compounds into the returns area, so the verdict names the "
+    "shortfall in units per day, and resellable share states how much of the processed flow "
+    "returns to stock."
 )
 
 FLOW_MODEL_CALCS: tuple[Calc, ...] = C.calcs

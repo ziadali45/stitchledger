@@ -167,33 +167,6 @@ def generator_load_factor(values: Values) -> CalcResult:
     }
 
 
-@C("tank_litres usable_bp:bp=9000 consumption_litres_per_hour required_hours=72")
-def diesel_storage_autonomy(values: Values) -> CalcResult:
-    """Generator diesel autonomy from usable tank volume.
-
-    Nameplate tank volume overstates usable fuel: the unusable heel
-    and expansion space come off first. Shortfall litres price the
-    additional storage a stated autonomy requirement needs.
-    """
-    tank = values.positive("tank_litres")
-    usable_share = values.bp_frac("usable_bp")
-    consumption = values.positive("consumption_litres_per_hour")
-    required = values.positive("required_hours")
-    if usable_share <= 0 or usable_share > 1:
-        raise out_of_range("usable_bp must be inside 1..10000", field="usable_bp")
-    usable = tank * usable_share
-    autonomy = usable / consumption
-    shortfall = max(required * consumption - usable, Decimal(0))
-    return "autonomy_met" if autonomy >= required else "autonomy_shortfall", {
-        "usable_litres": v.quantize(usable, "0.1"),
-        "autonomy_hours": v.quantize(autonomy, "0.1"),
-        "autonomy_days": v.quantize(autonomy / 24),
-        "required_hours": v.quantize(required, "0.1"),
-        "shortfall_litres": v.quantize(shortfall, "0.1"),
-        "tank_litres_needed": v.quantize((required * consumption) / usable_share, "0.1"),
-    }
-
-
 C.models(
     "ventilation-air-changes|room_volume_m3 fan_airflow_m3_per_hour fans:i target_ach=6|"
     "volume:positive:room_volume_m3,airflow:positive:fan_airflow_m3_per_hour,"
@@ -232,6 +205,23 @@ C.models(
     "makeup replaces it cold. The loss is blowdown mass times 4.186 kJ/kg/C times the rise "
     "from makeup temperature to 100 C, converted at 3600 kJ per kWh. Latent heat is not "
     "claimed: this is the floor of the loss.",
+)
+
+
+C.models(
+    "diesel-storage-autonomy|tank_litres usable_bp:bp=9000 consumption_litres_per_hour "
+    "required_hours=72|tank:positive:tank_litres,usable_share:bp_frac:usable_bp,"
+    "consumption:positive:consumption_litres_per_hour,required:positive:required_hours|"
+    "!2:out_of_range:usable_bp must be inside 1..10000:usable_bp:usable_share <= 0 or "
+    "usable_share > 1;usable=tank * usable_share;autonomy=usable / consumption;"
+    "shortfall=max(required * consumption - usable, Decimal(0))|autonomy_met "
+    "autonomy_shortfall autonomy >= required|usable_litres=v.quantize(usable, '0.1');"
+    "autonomy_hours=v.quantize(autonomy, '0.1');autonomy_days=v.quantize(autonomy / 24);"
+    "required_hours=v.quantize(required, '0.1');shortfall_litres=v.quantize(shortfall, '0.1');"
+    "tank_litres_needed=v.quantize(required * consumption / usable_share, '0.1')|Generator "
+    "diesel autonomy from usable tank volume.~Nameplate tank volume overstates usable fuel: "
+    "the unusable heel and expansion space come off first. Shortfall litres price the "
+    "additional storage a stated autonomy requirement needs."
 )
 
 ENERGY_MODEL_CALCS: tuple[Calc, ...] = C.calcs

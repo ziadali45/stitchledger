@@ -189,31 +189,6 @@ def croston_intermittent(values: Values) -> CalcResult:
     }
 
 
-@C("forecast error_std z=1.96")
-def prediction_interval(values: Values) -> CalcResult:
-    """Prediction interval around a point forecast from its error spread.
-
-    Fabric booked at the upper bound covers the stated service level;
-    the width against the forecast itself says whether the forecast
-    is precise enough to commit greige fabric or only yarn.
-    """
-    point = values.decimal("forecast")
-    spread = values.positive("error_std")
-    z_score = values.decimal("z")
-    if z_score <= 0:
-        raise out_of_range("z must be positive", field="z")
-    half_width = z_score * spread
-    lower = max(point - half_width, Decimal(0))
-    upper = point + half_width
-    return "commit_fabric" if point > 0 and half_width <= point / 4 else "commit_yarn_only", {
-        "forecast": v.quantize(point),
-        "lower_bound": v.quantize(lower),
-        "upper_bound": v.quantize(upper),
-        "half_width": v.quantize(half_width),
-        "width_pct_of_forecast": pct(upper - lower, point) if point > 0 else None,
-    }
-
-
 @C("buyer_means:t buyer_stds:t correlation_bp:bp=0")
 def demand_pooling(values: Values) -> CalcResult:
     """Pooled safety stock across buyers sharing one fabric.
@@ -245,5 +220,18 @@ def demand_pooling(values: Values) -> CalcResult:
         else None,
     }
 
+
+C.models(
+    "prediction-interval|forecast error_std z=1.96|point:decimal:forecast,"
+    "spread:positive:error_std,z_score:decimal:z|!2:out_of_range:z must be positive:z:z_score "
+    "<= 0;half_width=z_score * spread;lower=max(point - half_width, Decimal(0));upper=point + "
+    "half_width|commit_fabric commit_yarn_only point > 0 and half_width <= point / 4|"
+    "forecast=v.quantize(point);lower_bound=v.quantize(lower);upper_bound=v.quantize(upper);"
+    "half_width=v.quantize(half_width);width_pct_of_forecast=pct(upper - lower, point) if "
+    "point > 0 else None|Prediction interval around a point forecast from its error "
+    "spread.~Fabric booked at the upper bound covers the stated service level, the width "
+    "against the forecast itself says whether the forecast is precise enough to commit greige "
+    "fabric or only yarn."
+)
 
 FORECAST_CALCS: tuple[Calc, ...] = C.calcs
