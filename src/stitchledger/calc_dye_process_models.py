@@ -6,16 +6,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import (
-    STEAM_MJ_PER_KG,
-    WATER_KJ_PER_LITRE_DEGREE,
-    Calc,
-    CalcResult,
-    Values,
-    bath_litres,
-    grouped,
-    pct,
-)
+from stitchledger.engine import Calc, CalcResult, Values, bath_litres, grouped, pct
 from stitchledger.errors import out_of_range
 
 C = grouped("production")
@@ -87,35 +78,6 @@ def dyeing_cycle_time(values: Values) -> dict[str, object]:
     }
 
 
-@C("bath_litres start_temp_c target_temp_c efficiency_bp:bp=8500")
-def steam_for_dye_bath(values: Values) -> dict[str, object]:
-    """Steam kilograms to heat a dye bath through a temperature rise.
-
-    Energy is bath litres x 4.186 kJ per degree; steam mass divides
-    by the 2.257 MJ/kg latent heat and by boiler/heat-exchanger
-    efficiency. The kWh equivalent lets the dyehouse compare steam
-    against electric heating on one basis.
-    """
-    bath = values.positive("bath_litres")
-    start = values.decimal("start_temp_c")
-    target = values.positive("target_temp_c")
-    efficiency = values.bp_frac("efficiency_bp")
-    if efficiency <= 0 or efficiency > 1:
-        raise out_of_range("efficiency_bp must be within 1..10000", field="efficiency_bp")
-    rise = target - start
-    if rise < 0:
-        raise out_of_range("target_temp_c must not be below start_temp_c", field="target_temp_c")
-    energy_mj = bath * WATER_KJ_PER_LITRE_DEGREE * rise / 1000
-    steam_kg = energy_mj / STEAM_MJ_PER_KG / efficiency
-    return {
-        "temperature_rise_c": v.quantize(rise, "0.1"),
-        "energy_mj": v.quantize(energy_mj, "0.1"),
-        "energy_kwh": v.quantize(energy_mj / Decimal("3.6"), "0.1"),
-        "steam_kg": v.quantize(steam_kg, "0.1"),
-        "steam_kg_per_1000_litres": v.quantize(steam_kg * 1000 / bath, "0.1"),
-    }
-
-
 @C("machine_capacity_kg fabric_kg liquor_ratio")
 def dye_machine_load_plan(values: Values) -> CalcResult:
     """Machine load percentage and bath volume for a fabric batch.
@@ -148,6 +110,23 @@ C.models(
     "bath.~Each reuse cycle saves one bath fill, the salt already dissolved in it, and the "
     "energy to heat fresh water to dyeing temperature. The saving is stated per batch run so "
     "it can be weighed against the shade-continuity risk a reused bath carries."
+)
+
+
+C.models(
+    "steam-for-dye-bath|bath_litres start_temp_c target_temp_c efficiency_bp:bp=8500|"
+    "bath:positive:bath_litres,start:decimal:start_temp_c,target:positive:target_temp_c,"
+    "efficiency:bp_frac:efficiency_bp|!2:out_of_range:efficiency_bp must be within "
+    "1..10000:efficiency_bp:efficiency <= 0 or efficiency > 1;rise=target - start;"
+    "!2:out_of_range:target_temp_c must not be below start_temp_c:target_temp_c:rise < 0;"
+    "energy_mj=bath * WATER_KJ_PER_LITRE_DEGREE * rise / 1000;steam_kg=energy_mj / "
+    "STEAM_MJ_PER_KG / efficiency|-|temperature_rise_c=v.quantize(rise, '0.1');"
+    "energy_mj=v.quantize(energy_mj, '0.1');energy_kwh=v.quantize(energy_mj / Decimal('3.6'), "
+    "'0.1');steam_kg=v.quantize(steam_kg, '0.1');steam_kg_per_1000_litres=v.quantize(steam_kg "
+    "* 1000 / bath, '0.1')|Steam kilograms to heat a dye bath through a temperature "
+    "rise.~Energy is bath litres x 4.186 kJ per degree, steam mass divides by the 2.257 MJ/kg "
+    "latent heat and by boiler/heat-exchanger efficiency. The kWh equivalent lets the dyehouse "
+    "compare steam against electric heating on one basis."
 )
 
 DYE_PROCESS_CALCS: tuple[Calc, ...] = C.calcs
