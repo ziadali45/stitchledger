@@ -8,34 +8,9 @@ requirement so a compliance walk measures instead of eyeballing.
 
 from __future__ import annotations
 
-from decimal import Decimal
-
-from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped
-from stitchledger.errors import out_of_range
+from stitchledger.engine import Calc, grouped
 
 C = grouped("quality")
-
-
-@C("workers:i trained:i drills_per_year:i")
-def fire_drill_coverage(values: Values) -> CalcResult:
-    """Trained-worker share and drill frequency against the roster.
-
-    Evacuation plans assume trained marshals on every shift;
-    trained share at the stated drill frequency states whether
-    coverage is a roster fact or a certificate on the wall.
-    """
-    worker_count = values.positive_int("workers")
-    trained_count = values.positive_int("trained")
-    drill_count = values.positive_int("drills_per_year")
-    if trained_count > worker_count:
-        raise out_of_range("trained cannot exceed workers", field="trained")
-    trained_share = Decimal(trained_count) / worker_count
-    return "coverage_thin" if trained_share < Decimal("0.1") else "coverage_held", {
-        "trained_pct": v.quantize(trained_share * 100),
-        "workers_per_trained": v.quantize(Decimal(worker_count) / trained_count),
-        "drills_per_year": drill_count,
-    }
 
 
 C.models(
@@ -124,6 +99,21 @@ C.models(
     "required_detectors=ceil(area_m2 / spacing_area)|Smoke detector coverage area each against "
     "spacing provision.~Area per detector against the spacing square states whether detection "
     "coverage is dense enough to catch a smouldering bale before it is a compartment fire.",
+)
+
+
+C.models(
+    "fire-drill-coverage|workers:i trained:i drills_per_year:i|"
+    "worker_count:positive_int:workers,trained_count:positive_int:trained,"
+    "drill_count:positive_int:drills_per_year|!2:out_of_range:trained cannot exceed "
+    "workers:trained:trained_count > worker_count;trained_share=Decimal(trained_count) / "
+    "worker_count|coverage_thin coverage_held trained_share < Decimal('0.1')|"
+    "trained_pct=v.quantize(trained_share * 100);"
+    "workers_per_trained=v.quantize(Decimal(worker_count) / trained_count);"
+    "drills_per_year=drill_count|Trained-worker share and drill frequency against the "
+    "roster.~Evacuation plans assume trained marshals on every shift, trained share at the "
+    "stated drill frequency states whether coverage is a roster fact or a certificate on the "
+    "wall."
 )
 
 FIRE_SAFETY_MODEL_CALCS: tuple[Calc, ...] = C.calcs

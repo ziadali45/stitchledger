@@ -13,28 +13,6 @@ from stitchledger.errors import out_of_range
 C = grouped("quality")
 
 
-@C("scale_reading pendulum_capacity_n plies:i=1")
-def tear_strength_elmendorf(values: Values) -> CalcResult:
-    """Elmendorf tear force from scale reading and pendulum capacity.
-
-    The instrument reads percent of pendulum capacity; with multiple
-    plies torn together the force divides by ply count. Reading
-    outside 15-85% of capacity is outside the accurate range and
-    the verdict says to change pendulum rather than trust the number.
-    """
-    reading = values.positive("scale_reading")
-    capacity = values.positive("pendulum_capacity_n")
-    plies = values.positive_int("plies")
-    if reading > 100:
-        raise out_of_range("scale_reading is a percentage of capacity", field="scale_reading")
-    force = reading / 100 * capacity / plies
-    return "in_range" if Decimal(15) <= reading <= Decimal(85) else "change_pendulum", {
-        "tear_force_n": v.quantize(force, "0.001"),
-        "tear_force_gf": v.quantize(force * Decimal("101.97"), "0.1"),
-        "reading_pct": v.quantize(reading, "0.1"),
-    }
-
-
 @C("pilling_grade cycles:i min_grade=3")
 def pilling_grade_assess(values: Values) -> CalcResult:
     """Pilling grade after a stated Martindale cycle count.
@@ -166,6 +144,21 @@ C.models(
     "is two broken threads in woven cloth, the margin over spec separates upholstery-grade "
     "cloth (tens of thousands of cycles) from apparel that merely passes. Cycles are counted, "
     "never estimated from mass loss.",
+)
+
+
+C.models(
+    "tear-strength-elmendorf|scale_reading pendulum_capacity_n plies:i=1|"
+    "reading:positive:scale_reading,capacity:positive:pendulum_capacity_n,"
+    "plies:positive_int:plies|!2:out_of_range:scale_reading is a percentage of "
+    "capacity:scale_reading:reading > 100;force=reading / 100 * capacity / plies|in_range "
+    "change_pendulum Decimal(15) <= reading <= Decimal(85)|tear_force_n=v.quantize(force, "
+    "'0.001');tear_force_gf=v.quantize(force * Decimal('101.97'), '0.1');"
+    "reading_pct=v.quantize(reading, '0.1')|Elmendorf tear force from scale reading and "
+    "pendulum capacity.~The instrument reads percent of pendulum capacity, with multiple plies "
+    "torn together the force divides by ply count. Reading outside 15-85% of capacity is "
+    "outside the accurate range and the verdict says to change pendulum rather than trust the "
+    "number."
 )
 
 FABRIC_PHYSICAL_CALCS: tuple[Calc, ...] = C.calcs

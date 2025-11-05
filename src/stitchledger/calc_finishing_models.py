@@ -41,74 +41,6 @@ def fusing_press_plan(values: Values) -> CalcResult:
     }
 
 
-@C("garments:i steam_g_per_garment ironers:i efficiency_bp:bp=8500")
-def ironing_steam_use(values: Values) -> dict[str, object]:
-    """Finishing steam kilograms and boiler load for a garment run.
-
-    Steam per garment times quantity is the batch load; spread over
-    the ironers at planned efficiency it becomes the hourly boiler
-    demand finishing adds to dyehouse and laundry peaks.
-    """
-    garments = values.positive_int("garments")
-    steam_g = values.positive("steam_g_per_garment")
-    ironers = values.positive_int("ironers")
-    efficiency = values.bp_frac("efficiency_bp")
-    if efficiency <= 0:
-        raise out_of_range("efficiency_bp must be positive", field="efficiency_bp")
-    total_kg = Decimal(garments) * steam_g / 1000
-    return {
-        "total_steam_kg": v.quantize(total_kg, "0.1"),
-        "steam_kg_per_ironer": v.quantize(total_kg / ironers, "0.1"),
-        "effective_ironers": v.quantize(Decimal(ironers) * efficiency),
-        "kg_per_1000_garments": v.quantize(steam_g, "0.1"),
-    }
-
-
-@C("folders:i seconds_per_garment efficiency_bp:bp garments:i")
-def folding_throughput_plan(values: Values) -> dict[str, object]:
-    """Folding-table output and hours to clear a garment quantity."""
-    folders = values.positive_int("folders")
-    seconds = values.positive("seconds_per_garment")
-    efficiency = values.bp_frac("efficiency_bp")
-    garments = values.positive_int("garments")
-    if efficiency <= 0:
-        raise out_of_range("efficiency_bp must be positive", field="efficiency_bp")
-    per_hour = Decimal(folders * 3600) * efficiency / seconds
-    return {
-        "garments_per_hour": v.quantize(per_hour),
-        "garments_per_shift": v.quantize(per_hour * 8),
-        "hours_to_clear": v.quantize(Decimal(garments) / per_hour),
-        "folder_hours": v.quantize(Decimal(garments) * seconds / 3600 / efficiency),
-    }
-
-
-@C("garments:i garment_thickness_cm rail_length_cm carton_cbm")
-def hanger_pack_cube(values: Values) -> dict[str, object]:
-    """Hanger-packed garments per rail and carton cube per garment.
-
-    Garments on hangers pack by thickness along the rail; the cube
-    figure compares hanger pack against flat pack for freight, where
-    hanger garments usually cost two to three times the volume.
-    """
-    garments = values.positive_int("garments")
-    thickness = values.positive("garment_thickness_cm")
-    rail = values.positive("rail_length_cm")
-    carton_cbm = values.positive("carton_cbm")
-    per_rail = int(rail / thickness)
-    if per_rail <= 0:
-        raise out_of_range(
-            "garment_thickness_cm exceeds rail_length_cm", field="garment_thickness_cm"
-        )
-    rails = ceil(Decimal(garments) / per_rail)
-    return {
-        "garments_per_rail": per_rail,
-        "rails_required": rails,
-        "last_rail_garments": garments - (rails - 1) * per_rail,
-        "cbm_per_garment": v.quantize(carton_cbm / per_rail, "0.0001"),
-        "total_cbm": v.quantize(carton_cbm * rails, "0.001"),
-    }
-
-
 @C("carton_length_cm carton_width_cm carton_height_cm overlap_cm=10 cartons:i roll_metres=100")
 def carton_seal_tape(values: Values) -> dict[str, object]:
     """Sealing-tape metres and rolls for a carton quantity.
@@ -160,6 +92,41 @@ C.models(
     "factor.~The moisture factor is grams of desiccant per cubic metre for the route and "
     "season, stated by the packaging supplier, sachets round up per carton because a part "
     "sachet cannot be shared between cartons once they are sealed.",
+)
+
+
+C.models(
+    "ironing-steam-use|garments:i steam_g_per_garment ironers:i efficiency_bp:bp=8500|"
+    "garments:positive_int:garments,steam_g:positive:steam_g_per_garment,"
+    "ironers:positive_int:ironers,efficiency:bp_frac:efficiency_bp|"
+    "!2:out_of_range:efficiency_bp must be positive:efficiency_bp:efficiency <= 0;"
+    "total_kg=Decimal(garments) * steam_g / 1000|-|total_steam_kg=v.quantize(total_kg, '0.1');"
+    "steam_kg_per_ironer=v.quantize(total_kg / ironers, '0.1');"
+    "effective_ironers=v.quantize(Decimal(ironers) * efficiency);"
+    "kg_per_1000_garments=v.quantize(steam_g, '0.1')|Finishing steam kilograms and boiler load "
+    "for a garment run.~Steam per garment times quantity is the batch load, spread over the "
+    "ironers at planned efficiency it becomes the hourly boiler demand finishing adds to "
+    "dyehouse and laundry peaks.",
+    "folding-throughput-plan|folders:i seconds_per_garment efficiency_bp:bp garments:i|"
+    "folders:positive_int:folders,seconds:positive:seconds_per_garment,"
+    "efficiency:bp_frac:efficiency_bp,garments:positive_int:garments|"
+    "!2:out_of_range:efficiency_bp must be positive:efficiency_bp:efficiency <= 0;"
+    "per_hour=Decimal(folders * 3600) * efficiency / seconds|-|"
+    "garments_per_hour=v.quantize(per_hour);garments_per_shift=v.quantize(per_hour * 8);"
+    "hours_to_clear=v.quantize(Decimal(garments) / per_hour);"
+    "folder_hours=v.quantize(Decimal(garments) * seconds / 3600 / efficiency)|Folding-table "
+    "output and hours to clear a garment quantity..",
+    "hanger-pack-cube|garments:i garment_thickness_cm rail_length_cm carton_cbm|"
+    "garments:positive_int:garments,thickness:positive:garment_thickness_cm,"
+    "rail:positive:rail_length_cm,carton_cbm:positive:carton_cbm|per_rail=int(rail / "
+    "thickness);!2:out_of_range:garment_thickness_cm exceeds "
+    "rail_length_cm:garment_thickness_cm:per_rail <= 0;rails=ceil(Decimal(garments) / "
+    "per_rail)|-|garments_per_rail=per_rail;rails_required=rails;last_rail_garments=garments - "
+    "(rails - 1) * per_rail;cbm_per_garment=v.quantize(carton_cbm / per_rail, '0.0001');"
+    "total_cbm=v.quantize(carton_cbm * rails, '0.001')|Hanger-packed garments per rail and "
+    "carton cube per garment.~Garments on hangers pack by thickness along the rail, the cube "
+    "figure compares hanger pack against flat pack for freight, where hanger garments usually "
+    "cost two to three times the volume.",
 )
 
 FINISHING_MODEL_CALCS: tuple[Calc, ...] = C.calcs

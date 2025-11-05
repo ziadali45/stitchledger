@@ -27,29 +27,6 @@ GREY_SCALE_DELTA_E = {
 }
 
 
-@C("grey_scale_grade min_grade=4")
-def colourfastness_grade_convert(values: Values) -> CalcResult:
-    """Grey-scale fastness grade to approximate delta-E, with pass grade.
-
-    Grades run 1 (severe change) to 5 (none) in half steps. The
-    delta-E equivalents are the conventional approximations from
-    paired grey-scale assessment; they compare grades across labs,
-    they do not turn an ordinal judgement into a measurement.
-    """
-    grade = values.decimal("grey_scale_grade")
-    minimum = values.decimal("min_grade")
-    if grade not in GREY_SCALE_DELTA_E:
-        raise out_of_range(
-            "grey_scale_grade must be 1 to 5 in half steps", field="grey_scale_grade"
-        )
-    return "pass" if grade >= minimum else "fail", {
-        "grey_scale_grade": v.quantize(grade, "0.1"),
-        "approx_delta_e": v.quantize(GREY_SCALE_DELTA_E[grade], "0.1"),
-        "min_grade": v.quantize(minimum, "0.1"),
-        "grade_margin": v.quantize(grade - minimum, "0.1"),
-    }
-
-
 @C("air_permeability_cm3_cm2_s")
 def air_permeability_convert(values: Values) -> CalcResult:
     """Air permeability between metric and imperial test units.
@@ -175,6 +152,20 @@ C.models(
     "length and time against a maximum.~General wearing-apparel rules cap flame spread (16 CFR "
     "1610 class 1 is at most about 88 mm/s for plain fabrics, raised fibre surfaces stricter), "
     "the caller states the applicable maximum, the model states rate and margin on one basis."
+)
+
+
+C.models(
+    "colourfastness-grade-convert|grey_scale_grade min_grade=4|grade:decimal:grey_scale_grade,"
+    "minimum:decimal:min_grade|!2:out_of_range:grey_scale_grade must be 1 to 5 in half "
+    "steps:grey_scale_grade:grade not in GREY_SCALE_DELTA_E|pass fail grade >= minimum|"
+    "grey_scale_grade=v.quantize(grade, '0.1');"
+    "approx_delta_e=v.quantize(GREY_SCALE_DELTA_E[grade], '0.1');min_grade=v.quantize(minimum, "
+    "'0.1');grade_margin=v.quantize(grade - minimum, '0.1')|Grey-scale fastness grade to "
+    "approximate delta-E, with pass grade.~Grades run 1 (severe change) to 5 (none) in half "
+    "steps. The delta-E equivalents are the conventional approximations from paired grey-scale "
+    "assessment, they compare grades across labs, they do not turn an ordinal judgement into a "
+    "measurement."
 )
 
 FABRIC_SURFACE_CALCS: tuple[Calc, ...] = C.calcs

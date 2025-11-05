@@ -8,56 +8,10 @@ survives, so a borderline result is a number before it is a claim.
 
 from __future__ import annotations
 
-from decimal import Decimal
-
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped
-from stitchledger.errors import out_of_range
+from stitchledger.engine import Calc, CalcResult, Values, grouped
 
 C = grouped("quality")
-
-
-@C("grade min_grade washes:i")
-def wash_fastness_margin(values: Values) -> CalcResult:
-    """Colour-change grade margin over the buyer minimum after washing.
-
-    Fastness grades run one to five in half steps; the margin in
-    grade points over the minimum, held over the stated wash count,
-    is what a retest dispute is settled with.
-    """
-    grade = values.positive("grade")
-    min_grade = values.positive("min_grade")
-    wash_count = values.positive_int("washes")
-    if grade > 5 or min_grade > 5:
-        raise out_of_range("fastness grades run to 5 at most", field="grade")
-    grade_margin = grade - min_grade
-    return "fastness_fail" if grade_margin < 0 else "fastness_pass", {
-        "grade_margin": v.quantize(grade_margin),
-        "half_steps_over_minimum": ceil(grade_margin * 2),
-        "washes_tested": wash_count,
-    }
-
-
-@C("stretched_cm recovered_cm original_cm cycles:i")
-def elastic_recovery_cycles(values: Values) -> CalcResult:
-    """Elastic recovery share after the stated stretch cycles.
-
-    Elastic that does not recover leaves waistbands loose; recovery
-    is the regained length over the stretch applied, measured after
-    cycling rather than on the first pull.
-    """
-    stretched = values.positive("stretched_cm")
-    recovered = values.positive("recovered_cm")
-    original = values.positive("original_cm")
-    cycle_count = values.positive_int("cycles")
-    if stretched <= original:
-        raise out_of_range("stretched_cm must exceed original_cm", field="stretched_cm")
-    recovery_share = (stretched - recovered) / (stretched - original)
-    return "elastic_tired" if recovery_share < Decimal("0.9") else "elastic_recovers", {
-        "recovery_pct": v.quantize(recovery_share * 100),
-        "permanent_growth_cm": v.quantize(recovered - original),
-        "cycles_tested": cycle_count,
-    }
 
 
 @C("before_cm after_cm washes:i tolerance_bp:bp=300")
@@ -80,26 +34,6 @@ def dimensional_stability_cycles(values: Values) -> CalcResult:
         "change_pct": v.quantize(change_share * 100),
         "change_cm": v.quantize(after - before),
         "change_per_wash_pct": v.quantize(change_share * 100 / wash_count, "0.0001"),
-    }
-
-
-@C("pilling_grade min_grade box_cycles:i")
-def pilling_box_cycles(values: Values) -> CalcResult:
-    """Pilling grade after the stated box cycles against minimum.
-
-    Pilling is graded after tumbling in the pilling box; grade
-    margin at the stated cycles is the appearance the garment keeps
-    after the wear the box simulates.
-    """
-    pilling_grade = values.positive("pilling_grade")
-    min_grade = values.positive("min_grade")
-    box_cycles = values.positive_int("box_cycles")
-    if pilling_grade > 5:
-        raise out_of_range("pilling grades run to 5 at most", field="pilling_grade")
-    return "pills" if pilling_grade < min_grade else "surface_clean", {
-        "grade_margin": v.quantize(pilling_grade - min_grade),
-        "box_cycles": box_cycles,
-        "grade_per_1000_cycles": v.quantize(pilling_grade * 1000 / box_cycles),
     }
 
 
@@ -213,6 +147,37 @@ C.models(
     "uptake:decimal:rain_uptake_g|gain=pct(uptake, weight)|shell_sheds shell_soaks gain <= 10|"
     "gain_pct=gain;wet_weight_g=v.quantize(weight + uptake, '0.1')|Wet weight gain of the "
     "shell after rain exposure..",
+)
+
+
+C.models(
+    "wash-fastness-margin|grade min_grade washes:i|grade:positive:grade,"
+    "min_grade:positive:min_grade,wash_count:positive_int:washes|!2:out_of_range:fastness "
+    "grades run to 5 at most:grade:grade > 5 or min_grade > 5;grade_margin=grade - min_grade|"
+    "fastness_fail fastness_pass grade_margin < 0|grade_margin=v.quantize(grade_margin);"
+    "half_steps_over_minimum=ceil(grade_margin * 2);washes_tested=wash_count|Colour-change "
+    "grade margin over the buyer minimum after washing.~Fastness grades run one to five in "
+    "half steps, the margin in grade points over the minimum, held over the stated wash count, "
+    "is what a retest dispute is settled with.",
+    "elastic-recovery-cycles|stretched_cm recovered_cm original_cm cycles:i|"
+    "stretched:positive:stretched_cm,recovered:positive:recovered_cm,"
+    "original:positive:original_cm,cycle_count:positive_int:cycles|"
+    "!2:out_of_range:stretched_cm must exceed original_cm:stretched_cm:stretched <= original;"
+    "recovery_share=(stretched - recovered) / (stretched - original)|elastic_tired "
+    "elastic_recovers recovery_share < Decimal('0.9')|recovery_pct=v.quantize(recovery_share * "
+    "100);permanent_growth_cm=v.quantize(recovered - original);cycles_tested=cycle_count|"
+    "Elastic recovery share after the stated stretch cycles.~Elastic that does not recover "
+    "leaves waistbands loose, recovery is the regained length over the stretch applied, "
+    "measured after cycling rather than on the first pull.",
+    "pilling-box-cycles|pilling_grade min_grade box_cycles:i|"
+    "pilling_grade:positive:pilling_grade,min_grade:positive:min_grade,"
+    "box_cycles:positive_int:box_cycles|!2:out_of_range:pilling grades run to 5 at "
+    "most:pilling_grade:pilling_grade > 5|pills surface_clean pilling_grade < min_grade|"
+    "grade_margin=v.quantize(pilling_grade - min_grade);box_cycles=box_cycles;"
+    "grade_per_1000_cycles=v.quantize(pilling_grade * 1000 / box_cycles)|Pilling grade after "
+    "the stated box cycles against minimum.~Pilling is graded after tumbling in the pilling "
+    "box, grade margin at the stated cycles is the appearance the garment keeps after the wear "
+    "the box simulates.",
 )
 
 FASTNESS_MODEL_CALCS: tuple[Calc, ...] = C.calcs
