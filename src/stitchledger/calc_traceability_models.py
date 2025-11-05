@@ -8,93 +8,9 @@ coverage so traceability is priced, not promised.
 
 from __future__ import annotations
 
-from decimal import Decimal
-
-from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped
-from stitchledger.errors import out_of_range
+from stitchledger.engine import Calc, grouped
 
 C = grouped("planning")
-
-
-@C("scans:i missed:i")
-def scan_accuracy_rate(values: Values) -> CalcResult:
-    """Barcode scan accuracy and missed-scan rate from counts.
-
-    Missed scans over total states data-trail leakage; accuracy
-    beside it is the figure a traceability audit actually
-    samples, not the scanner specification sheet.
-    """
-    scan_count = values.positive_int("scans")
-    missed_count = values.integer("missed")
-    if missed_count < 0 or missed_count > scan_count:
-        raise out_of_range("missed must be between zero and scans", field="missed")
-    accuracy = Decimal(scan_count - missed_count) / scan_count
-    return "scans_leaky" if accuracy < Decimal("0.99") else "scans_held", {
-        "accuracy_pct": v.quantize(accuracy * 100),
-        "missed_rate_pct": v.quantize(Decimal(missed_count) * 100 / scan_count),
-        "missed": missed_count,
-    }
-
-
-@C("fields_present:i fields_required:i")
-def passport_data_completeness(values: Values) -> CalcResult:
-    """Product passport data completeness against required fields.
-
-    Present over required fields states passport readiness;
-    missing count beside it is the data collection work list,
-    priced before a regulation deadline prices it for you.
-    """
-    present_count = values.positive_int("fields_present")
-    required_count = values.positive_int("fields_required")
-    if present_count > required_count:
-        raise out_of_range("fields_present cannot exceed fields_required", field="fields_present")
-    share = Decimal(present_count) / required_count
-    return "passport_incomplete" if share < Decimal("0.9") else "passport_ready", {
-        "completeness_pct": v.quantize(share * 100),
-        "missing_fields": required_count - present_count,
-        "fields_required": required_count,
-    }
-
-
-@C("lots_traced:i lots_total:i")
-def chain_of_custody_coverage(values: Values) -> CalcResult:
-    """Chain-of-custody coverage share of lots traced to source.
-
-    Traced over total lots states claim substantiation; untraced
-    lots beside it bound what marketing may honestly say about
-    the same shipment.
-    """
-    traced_count = values.positive_int("lots_traced")
-    total_count = values.positive_int("lots_total")
-    if traced_count > total_count:
-        raise out_of_range("lots_traced cannot exceed lots_total", field="lots_traced")
-    share = Decimal(traced_count) / total_count
-    return "custody_partial" if share < Decimal("0.95") else "custody_full", {
-        "coverage_pct": v.quantize(share * 100),
-        "untraced_lots": total_count - traced_count,
-        "lots_total": total_count,
-    }
-
-
-@C("claims:i substantiated:i")
-def claim_substantiation_rate(values: Values) -> CalcResult:
-    """Marketing claim substantiation rate from evidence counts.
-
-    Substantiated over total claims states greenwash exposure;
-    unsubstantiated count beside it is the withdrawal list
-    before a regulator writes it instead.
-    """
-    claim_count = values.positive_int("claims")
-    substantiated_count = values.integer("substantiated")
-    if substantiated_count < 0 or substantiated_count > claim_count:
-        raise out_of_range("substantiated must be between zero and claims", field="substantiated")
-    share = Decimal(substantiated_count) / claim_count
-    return "claims_exposed" if share < Decimal("0.9") else "claims_held", {
-        "substantiation_pct": v.quantize(share * 100),
-        "unsubstantiated_claims": claim_count - substantiated_count,
-        "claims": claim_count,
-    }
 
 
 C.models(
@@ -162,6 +78,44 @@ C.models(
     "garments_affected=affected_count|Recall exposure cost from affected garments and unit "
     "cost.~Affected garments times remedy cost is recall exposure, per-recall figure beside it "
     "states whether quality prevention is cheaper than the failure it prevents.",
+)
+
+
+C.models(
+    "scan-accuracy-rate|scans:i missed:i|scan_count:positive_int:scans,"
+    "missed_count:integer:missed|!2:out_of_range:missed must be between zero and "
+    "scans:missed:missed_count < 0 or missed_count > scan_count;accuracy=Decimal(scan_count - "
+    "missed_count) / scan_count|scans_leaky scans_held accuracy < Decimal('0.99')|"
+    "accuracy_pct=v.quantize(accuracy * 100);missed_rate_pct=v.quantize(Decimal(missed_count) "
+    "* 100 / scan_count);missed=missed_count|Barcode scan accuracy and missed-scan rate from "
+    "counts.~Missed scans over total states data-trail leakage, accuracy beside it is the "
+    "figure a traceability audit actually samples, not the scanner specification sheet.",
+    "passport-data-completeness|fields_present:i fields_required:i|"
+    "present_count:positive_int:fields_present,required_count:positive_int:fields_required|"
+    "!2:out_of_range:fields_present cannot exceed fields_required:fields_present:present_count "
+    "> required_count;share=Decimal(present_count) / required_count|passport_incomplete "
+    "passport_ready share < Decimal('0.9')|completeness_pct=v.quantize(share * 100);"
+    "missing_fields=required_count - present_count;fields_required=required_count|Product "
+    "passport data completeness against required fields.~Present over required fields states "
+    "passport readiness, missing count beside it is the data collection work list, priced "
+    "before a regulation deadline prices it for you.",
+    "chain-of-custody-coverage|lots_traced:i lots_total:i|"
+    "traced_count:positive_int:lots_traced,total_count:positive_int:lots_total|"
+    "!2:out_of_range:lots_traced cannot exceed lots_total:lots_traced:traced_count > "
+    "total_count;share=Decimal(traced_count) / total_count|custody_partial custody_full share "
+    "< Decimal('0.95')|coverage_pct=v.quantize(share * 100);untraced_lots=total_count - "
+    "traced_count;lots_total=total_count|Chain-of-custody coverage share of lots traced to "
+    "source.~Traced over total lots states claim substantiation, untraced lots beside it bound "
+    "what marketing may honestly say about the same shipment.",
+    "claim-substantiation-rate|claims:i substantiated:i|claim_count:positive_int:claims,"
+    "substantiated_count:integer:substantiated|!2:out_of_range:substantiated must be between "
+    "zero and claims:substantiated:substantiated_count < 0 or substantiated_count > "
+    "claim_count;share=Decimal(substantiated_count) / claim_count|claims_exposed claims_held "
+    "share < Decimal('0.9')|substantiation_pct=v.quantize(share * 100);"
+    "unsubstantiated_claims=claim_count - substantiated_count;claims=claim_count|Marketing "
+    "claim substantiation rate from evidence counts.~Substantiated over total claims states "
+    "greenwash exposure, unsubstantiated count beside it is the withdrawal list before a "
+    "regulator writes it instead.",
 )
 
 TRACEABILITY_MODEL_CALCS: tuple[Calc, ...] = C.calcs

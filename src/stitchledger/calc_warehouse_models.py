@@ -8,33 +8,9 @@ labour productivity so the store is run on measured throughput.
 
 from __future__ import annotations
 
-from decimal import Decimal
-
-from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped
-from stitchledger.errors import out_of_range
+from stitchledger.engine import Calc, grouped
 
 C = grouped("planning")
-
-
-@C("picks:i errors:i")
-def picking_accuracy_rate(values: Values) -> CalcResult:
-    """Picking accuracy share and errors per thousand picks.
-
-    Mispicks become wrong cartons and buyer claims; accuracy
-    with errors per thousand states warehouse quality on the
-    scale supervisors can act on.
-    """
-    pick_count = values.positive_int("picks")
-    error_count = values.positive_int("errors")
-    if error_count > pick_count:
-        raise out_of_range("errors cannot exceed picks", field="errors")
-    accuracy = Decimal(pick_count - error_count) / pick_count
-    return "picking_sloppy" if accuracy < Decimal("0.995") else "picking_held", {
-        "accuracy_pct": v.quantize(accuracy * 100, "0.0001"),
-        "errors_per_thousand": v.quantize(Decimal(error_count) * 1000 / pick_count),
-        "errors": error_count,
-    }
 
 
 C.models(
@@ -126,6 +102,19 @@ C.models(
     "kwh_per_m2=v.quantize(energy_kwh / area_m2, '0.0001')|Warehouse energy cost per square "
     "metre at a stated rate.~Energy over floor area is the occupancy cost nobody budgets, per "
     "square metre it compares lighting and HVAC choices across sites on one figure.",
+)
+
+
+C.models(
+    "picking-accuracy-rate|picks:i errors:i|pick_count:positive_int:picks,"
+    "error_count:positive_int:errors|!2:out_of_range:errors cannot exceed "
+    "picks:errors:error_count > pick_count;accuracy=Decimal(pick_count - error_count) / "
+    "pick_count|picking_sloppy picking_held accuracy < Decimal('0.995')|"
+    "accuracy_pct=v.quantize(accuracy * 100, '0.0001');"
+    "errors_per_thousand=v.quantize(Decimal(error_count) * 1000 / pick_count);"
+    "errors=error_count|Picking accuracy share and errors per thousand picks.~Mispicks become "
+    "wrong cartons and buyer claims, accuracy with errors per thousand states warehouse "
+    "quality on the scale supervisors can act on."
 )
 
 WAREHOUSE_MODEL_CALCS: tuple[Calc, ...] = C.calcs

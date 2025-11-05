@@ -211,6 +211,8 @@ def model_expr(expr: str, env: dict[str, object]) -> object:
 
     def visit(node: ast.expr) -> object:
         if isinstance(node, ast.Constant):
+            if isinstance(node.value, bool):
+                return node.value
             if isinstance(node.value, (int, float)):
                 return Decimal(str(node.value))
             return node.value

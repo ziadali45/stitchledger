@@ -369,7 +369,10 @@ class CalcGroup:
                     env[var] = getattr(values, accessor)(param)
                 for kind, chunk in derived_specs:
                     if kind == "guard":
-                        exit_code, code, message, field, guard_test = chunk.split(":", 4)
+                        parts = chunk.split(":", 4)
+                        if len(parts) == 4:  # guard rows declared before the field segment
+                            parts.insert(3, "")
+                        exit_code, code, message, field, guard_test = parts
                         if model_expr(guard_test, env):
                             details = {"field": field} if field else {}
                             if exit_code == "1":

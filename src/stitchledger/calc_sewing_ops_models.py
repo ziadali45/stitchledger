@@ -12,33 +12,9 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, ceil, floor, grouped
-from stitchledger.errors import out_of_range
+from stitchledger.engine import Calc, CalcResult, Values, grouped
 
 C = grouped("production")
-
-
-@C("bobbin_thread_m seam_length_m garments:i waste_bp:bp=500")
-def bobbin_capacity_plan(values: Values) -> CalcResult:
-    """Garments per bobbin and bobbin changes across an order.
-
-    A bobbin change mid-seam is a join the buyer can see; planning
-    garments per bobbin against the order size states how many
-    changes the line will make and where to schedule them.
-    """
-    bobbin_thread = values.positive("bobbin_thread_m")
-    seam_length = values.positive("seam_length_m")
-    garment_count = values.positive_int("garments")
-    waste = values.bp_frac("waste_bp")
-    thread_per_garment = seam_length * (1 + waste)
-    per_bobbin = floor(bobbin_thread / thread_per_garment)
-    if per_bobbin < 1:
-        raise out_of_range("one garment seam exceeds a full bobbin", field="seam_length_m")
-    return "frequent_changes" if per_bobbin < 10 else "long_run", {
-        "garments_per_bobbin": per_bobbin,
-        "bobbins_for_order": ceil(Decimal(garment_count) / per_bobbin),
-        "thread_per_garment_m": v.quantize(thread_per_garment),
-    }
 
 
 @C("needle_tension_cn bobbin_tension_cn")
@@ -82,73 +58,6 @@ def presser_foot_pressure(values: Values) -> CalcResult:
         "foot_pressure_n_cm2": v.quantize(pressure, "0.0001"),
         "pressure_per_layer": v.quantize(pressure / layer_count, "0.0001"),
         "force_per_layer_n": v.quantize(spring_force / layer_count),
-    }
-
-
-@C("finished_length_cm shrinkage_bp:bp")
-def knit_shrinkage_allowance(values: Values) -> CalcResult:
-    """Knit length to produce so the washed panel meets finished size.
-
-    Shrinkage is stated on the knitted length, so the allowance
-    divides by the retained share rather than adding the same
-    percentage to the finished length, which would undershoot.
-    """
-    finished = values.positive("finished_length_cm")
-    shrink = values.bp_frac("shrinkage_bp")
-    if shrink >= 1:
-        raise out_of_range("shrinkage cannot reach the whole panel", field="shrinkage_bp")
-    knit_length = finished / (1 - shrink)
-    return "shrinkage_high" if shrink > Decimal("0.08") else "shrinkage_held", {
-        "knit_length_cm": v.quantize(knit_length),
-        "allowance_cm": v.quantize(knit_length - finished),
-        "retained_pct": v.quantize((1 - shrink) * 100),
-    }
-
-
-@C("original_cm stretched_cm recovered_cm")
-def knit_rib_recovery(values: Values) -> CalcResult:
-    """Rib recovery share after a stated stretch and release.
-
-    Recovery is the regained extension over the imposed extension;
-    a rib that keeps most of its stretch bags at cuffs and hems
-    however good the panel body looks off the machine.
-    """
-    original = values.positive("original_cm")
-    stretched = values.positive("stretched_cm")
-    recovered = values.positive("recovered_cm")
-    if stretched <= original:
-        raise out_of_range("stretched length must exceed original", field="stretched_cm")
-    if recovered < original:
-        raise out_of_range("recovered length cannot shrink below original", field="recovered_cm")
-    imposed = stretched - original
-    regained = stretched - recovered
-    recovery = regained / imposed
-    return "rib_baggy" if recovery < Decimal("0.85") else "rib_recovers", {
-        "recovery_pct": v.quantize(recovery * 100),
-        "residual_growth_cm": v.quantize(recovered - original),
-        "stretch_pct": v.quantize(imposed * 100 / original),
-    }
-
-
-@C("total_loops:i machine_speed_spm:i efficiency_bp:bp")
-def knit_stitch_time(values: Values) -> CalcResult:
-    """Machine minutes for a loop count at speed and efficiency.
-
-    Nameplate stitches per minute overstates a shift; dividing by
-    the efficiency share states the minutes the panel really
-    occupies the bed, which is what capacity planning consumes.
-    """
-    loops = values.positive_int("total_loops")
-    speed = values.positive_int("machine_speed_spm")
-    efficiency = values.bp_frac("efficiency_bp")
-    if efficiency <= 0:
-        raise out_of_range("efficiency must be positive", field="efficiency_bp")
-    raw_minutes = Decimal(loops) / speed
-    planned = raw_minutes / efficiency
-    return "panel_slow" if planned > 60 else "panel_quick", {
-        "raw_minutes": v.quantize(raw_minutes),
-        "planned_minutes": v.quantize(planned),
-        "panels_per_shift": v.quantize(Decimal(480) / planned),
     }
 
 
@@ -254,6 +163,50 @@ C.models(
     "elapsed shift share for a panel batch.~Linking is hand-paced work after the machine, "
     "total minutes over operators is elapsed time, and against a shift it states whether "
     "linking or knitting gates the order.",
+)
+
+
+C.models(
+    "bobbin-capacity-plan|bobbin_thread_m seam_length_m garments:i waste_bp:bp=500|"
+    "bobbin_thread:positive:bobbin_thread_m,seam_length:positive:seam_length_m,"
+    "garment_count:positive_int:garments,waste:bp_frac:waste_bp|thread_per_garment=seam_length "
+    "* (1 + waste);per_bobbin=floor(bobbin_thread / thread_per_garment);!2:out_of_range:one "
+    "garment seam exceeds a full bobbin:seam_length_m:per_bobbin < 1|frequent_changes long_run "
+    "per_bobbin < 10|garments_per_bobbin=per_bobbin;"
+    "bobbins_for_order=ceil(Decimal(garment_count) / per_bobbin);"
+    "thread_per_garment_m=v.quantize(thread_per_garment)|Garments per bobbin and bobbin "
+    "changes across an order.~A bobbin change mid-seam is a join the buyer can see, planning "
+    "garments per bobbin against the order size states how many changes the line will make and "
+    "where to schedule them.",
+    "knit-shrinkage-allowance|finished_length_cm shrinkage_bp:bp|"
+    "finished:positive:finished_length_cm,shrink:bp_frac:shrinkage_bp|"
+    "!2:out_of_range:shrinkage cannot reach the whole panel:shrinkage_bp:shrink >= 1;"
+    "knit_length=finished / (1 - shrink)|shrinkage_high shrinkage_held shrink > "
+    "Decimal('0.08')|knit_length_cm=v.quantize(knit_length);"
+    "allowance_cm=v.quantize(knit_length - finished);retained_pct=v.quantize((1 - shrink) * "
+    "100)|Knit length to produce so the washed panel meets finished size.~Shrinkage is stated "
+    "on the knitted length, so the allowance divides by the retained share rather than adding "
+    "the same percentage to the finished length, which would undershoot.",
+    "knit-rib-recovery|original_cm stretched_cm recovered_cm|original:positive:original_cm,"
+    "stretched:positive:stretched_cm,recovered:positive:recovered_cm|!2:out_of_range:stretched "
+    "length must exceed original:stretched_cm:stretched <= original;!2:out_of_range:recovered "
+    "length cannot shrink below original:recovered_cm:recovered < original;imposed=stretched - "
+    "original;regained=stretched - recovered;recovery=regained / imposed|rib_baggy "
+    "rib_recovers recovery < Decimal('0.85')|recovery_pct=v.quantize(recovery * 100);"
+    "residual_growth_cm=v.quantize(recovered - original);stretch_pct=v.quantize(imposed * 100 "
+    "/ original)|Rib recovery share after a stated stretch and release.~Recovery is the "
+    "regained extension over the imposed extension, a rib that keeps most of its stretch bags "
+    "at cuffs and hems however good the panel body looks off the machine.",
+    "knit-stitch-time|total_loops:i machine_speed_spm:i efficiency_bp:bp|"
+    "loops:positive_int:total_loops,speed:positive_int:machine_speed_spm,"
+    "efficiency:bp_frac:efficiency_bp|!2:out_of_range:efficiency must be "
+    "positive:efficiency_bp:efficiency <= 0;raw_minutes=Decimal(loops) / speed;"
+    "planned=raw_minutes / efficiency|panel_slow panel_quick planned > 60|"
+    "raw_minutes=v.quantize(raw_minutes);planned_minutes=v.quantize(planned);"
+    "panels_per_shift=v.quantize(Decimal(480) / planned)|Machine minutes for a loop count at "
+    "speed and efficiency.~Nameplate stitches per minute overstates a shift, dividing by the "
+    "efficiency share states the minutes the panel really occupies the bed, which is what "
+    "capacity planning consumes.",
 )
 
 SEWING_OPS_MODEL_CALCS: tuple[Calc, ...] = C.calcs
