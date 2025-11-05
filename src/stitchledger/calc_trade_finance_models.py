@@ -8,55 +8,9 @@ bonded-warehouse duty deferral and the cash trapped in VAT timing.
 
 from __future__ import annotations
 
-from decimal import Decimal
-
-from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped
-from stitchledger.errors import out_of_range
+from stitchledger.engine import Calc, grouped
 
 C = grouped("finance")
-
-
-@C("advance:m royalty_bp:bp sales_value:m")
-def royalty_advance_recoupment(values: Values) -> CalcResult:
-    """Royalty advance recouped from sales at the stated royalty rate.
-
-    A licence advance is earned back royalty by royalty; sales
-    needed to recoup against actual sales state whether the licence
-    is an asset or a sunk cost at season end.
-    """
-    advance_cents = values.positive_int("advance")
-    royalty_rate = values.bp_frac("royalty_bp")
-    sales_cents = values.integer("sales_value")
-    if royalty_rate <= 0:
-        raise out_of_range("royalty_bp must be positive", field="royalty_bp")
-    earned = Decimal(sales_cents) * royalty_rate
-    return "advance_recouped" if earned >= advance_cents else "advance_outstanding", {
-        "royalty_earned_cents": ceil(earned),
-        "sales_to_recoup_cents": ceil(Decimal(advance_cents) / royalty_rate),
-        "unrecouped_cents": max(advance_cents - ceil(earned), 0),
-    }
-
-
-@C("exposure:m hedged:m hedge_cost_bp:bp")
-def fx_hedge_coverage(values: Values) -> CalcResult:
-    """Currency exposure covered by hedging and the cost of cover.
-
-    Orders priced in foreign currency carry exchange risk until
-    payment; hedged share and hedge cost state how much margin is
-    insured and how much still moves with the rate.
-    """
-    exposure_cents = values.positive_int("exposure")
-    hedged_cents = values.integer("hedged")
-    hedge_cost_rate = values.bp_frac("hedge_cost_bp")
-    if hedged_cents > exposure_cents:
-        raise out_of_range("hedged cannot exceed the exposure", field="hedged")
-    coverage = Decimal(hedged_cents) / exposure_cents
-    return "fully_hedged" if coverage >= Decimal("0.9") else "exposure_open", {
-        "coverage_pct": v.quantize(coverage * 100),
-        "unhedged_cents": exposure_cents - hedged_cents,
-        "hedge_cost_cents": ceil(Decimal(hedged_cents) * hedge_cost_rate),
-    }
 
 
 C.models(
@@ -152,6 +106,30 @@ C.models(
     "cost of a credit note ageing before it is used.~A credit note is cash owed back to the "
     "buyer, ageing it ties up the same capital as a late invoice, priced here per day so "
     "settlement timing is a stated decision.",
+)
+
+
+C.models(
+    "royalty-advance-recoupment|advance:m royalty_bp:bp sales_value:m|"
+    "advance_cents:positive_int:advance,royalty_rate:bp_frac:royalty_bp,"
+    "sales_cents:integer:sales_value|!2:out_of_range:royalty_bp must be "
+    "positive:royalty_bp:royalty_rate <= 0;earned=Decimal(sales_cents) * royalty_rate|"
+    "advance_recouped advance_outstanding earned >= advance_cents|"
+    "royalty_earned_cents=ceil(earned);sales_to_recoup_cents=ceil(Decimal(advance_cents) / "
+    "royalty_rate);unrecouped_cents=max(advance_cents - ceil(earned), 0)|Royalty advance "
+    "recouped from sales at the stated royalty rate.~A licence advance is earned back royalty "
+    "by royalty, sales needed to recoup against actual sales state whether the licence is an "
+    "asset or a sunk cost at season end.",
+    "fx-hedge-coverage|exposure:m hedged:m hedge_cost_bp:bp|"
+    "exposure_cents:positive_int:exposure,hedged_cents:integer:hedged,"
+    "hedge_cost_rate:bp_frac:hedge_cost_bp|!2:out_of_range:hedged cannot exceed the "
+    "exposure:hedged:hedged_cents > exposure_cents;coverage=Decimal(hedged_cents) / "
+    "exposure_cents|fully_hedged exposure_open coverage >= Decimal('0.9')|"
+    "coverage_pct=v.quantize(coverage * 100);unhedged_cents=exposure_cents - hedged_cents;"
+    "hedge_cost_cents=ceil(Decimal(hedged_cents) * hedge_cost_rate)|Currency exposure covered "
+    "by hedging and the cost of cover.~Orders priced in foreign currency carry exchange risk "
+    "until payment, hedged share and hedge cost state how much margin is insured and how much "
+    "still moves with the rate.",
 )
 
 TRADE_FINANCE_MODEL_CALCS: tuple[Calc, ...] = C.calcs

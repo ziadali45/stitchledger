@@ -6,37 +6,10 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, pct
+from stitchledger.engine import Calc, CalcResult, Values, grouped, pct
 from stitchledger.errors import out_of_range
 
 C = grouped("quality")
-
-
-@C("overtime_hours workers:i cap_hours_per_worker=12 period_weeks:i=4")
-def overtime_cap_compliance(values: Values) -> CalcResult:
-    """Average overtime per worker against a stated cap.
-
-    Total overtime hides concentration: the average against cap is
-    the auditable figure, and excess hours price the additional
-    headcount at cap that would have absorbed them.
-    """
-    overtime = values.decimal("overtime_hours")
-    workers = values.positive_int("workers")
-    cap = values.positive("cap_hours_per_worker")
-    weeks = values.positive_int("period_weeks")
-    if overtime < 0:
-        raise out_of_range("overtime_hours must not be negative", field="overtime_hours")
-    per_worker = overtime / workers
-    allowed = cap * workers
-    excess = max(overtime - allowed, Decimal(0))
-    return "within_cap" if per_worker <= cap else "cap_exceeded", {
-        "overtime_per_worker": v.quantize(per_worker),
-        "cap_hours_per_worker": v.quantize(cap),
-        "utilisation_of_cap_pct": pct(overtime, allowed),
-        "excess_hours": v.quantize(excess),
-        "extra_workers_at_cap": ceil(excess / cap) if excess else 0,
-        "overtime_per_worker_week": v.quantize(per_worker / weeks),
-    }
 
 
 @C("raised:i resolved:i resolved_within_target:i target_days:i=14 avg_resolution_days")
@@ -154,6 +127,23 @@ C.models(
     "six-month retention after it.~Return rate alone can hide exits in the months after "
     "return. Retention among returners is stated beside it, and the combined share of leavers "
     "still employed at six months is the figure a code audit should ask for.",
+)
+
+
+C.models(
+    "overtime-cap-compliance|overtime_hours workers:i cap_hours_per_worker=12 period_weeks:i=4|"
+    "overtime:decimal:overtime_hours,workers:positive_int:workers,"
+    "cap:positive:cap_hours_per_worker,weeks:positive_int:period_weeks|"
+    "!2:out_of_range:overtime_hours must not be negative:overtime_hours:overtime < 0;"
+    "per_worker=overtime / workers;allowed=cap * workers;excess=max(overtime - allowed, "
+    "Decimal(0))|within_cap cap_exceeded per_worker <= cap|"
+    "overtime_per_worker=v.quantize(per_worker);cap_hours_per_worker=v.quantize(cap);"
+    "utilisation_of_cap_pct=pct(overtime, allowed);excess_hours=v.quantize(excess);"
+    "extra_workers_at_cap=ceil(excess / cap) if excess else 0;"
+    "overtime_per_worker_week=v.quantize(per_worker / weeks)|Average overtime per worker "
+    "against a stated cap.~Total overtime hides concentration: the average against cap is the "
+    "auditable figure, and excess hours price the additional headcount at cap that would have "
+    "absorbed them."
 )
 
 WORKPLACE_MODEL_CALCS: tuple[Calc, ...] = C.calcs

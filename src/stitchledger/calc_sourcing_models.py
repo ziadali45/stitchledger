@@ -8,53 +8,9 @@ carry arithmetic beside relationship.
 
 from __future__ import annotations
 
-from decimal import Decimal
-
-from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped
-from stitchledger.errors import out_of_range
+from stitchledger.engine import Calc, grouped
 
 C = grouped("planning")
-
-
-@C("supplier_units:i total_units:i")
-def supplier_concentration_share(values: Values) -> CalcResult:
-    """Single-supplier concentration share of total units.
-
-    Supplier over total units states dependency; above half,
-    one factory's problem becomes the buyer's season problem,
-    which the verdict names before allocation repeats it.
-    """
-    supplier_units = values.positive_int("supplier_units")
-    total_units = values.positive_int("total_units")
-    if supplier_units > total_units:
-        raise out_of_range("supplier_units cannot exceed total_units", field="supplier_units")
-    share = Decimal(supplier_units) / total_units
-    return "concentration_high" if share > Decimal("0.5") else "concentration_held", {
-        "concentration_pct": v.quantize(share * 100),
-        "other_supplier_units": total_units - supplier_units,
-        "total_units": total_units,
-    }
-
-
-@C("on_time:i deliveries:i")
-def supplier_delivery_reliability(values: Values) -> CalcResult:
-    """Supplier on-time delivery share from delivery counts.
-
-    On-time over total deliveries states reliability plainly;
-    late count beside share is the expediting workload the
-    buyer actually staffed for.
-    """
-    on_time_count = values.integer("on_time")
-    delivery_count = values.positive_int("deliveries")
-    if on_time_count < 0 or on_time_count > delivery_count:
-        raise out_of_range("on_time must be between zero and deliveries", field="on_time")
-    share = Decimal(on_time_count) / delivery_count
-    return "delivery_unreliable" if share < Decimal("0.9") else "delivery_held", {
-        "on_time_pct": v.quantize(share * 100),
-        "late_deliveries": delivery_count - on_time_count,
-        "deliveries": delivery_count,
-    }
 
 
 C.models(
@@ -89,6 +45,27 @@ C.models(
     "Supplier quality cost from defect rate and rework price.~Units times defect rate times "
     "rework cost states hidden price of a cheap supplier, defects beside cost keep the "
     "conversation on pieces, not percentages alone.",
+)
+
+
+C.models(
+    "supplier-concentration-share|supplier_units:i total_units:i|"
+    "supplier_units:positive_int:supplier_units,total_units:positive_int:total_units|"
+    "!2:out_of_range:supplier_units cannot exceed total_units:supplier_units:supplier_units > "
+    "total_units;share=Decimal(supplier_units) / total_units|concentration_high "
+    "concentration_held share > Decimal('0.5')|concentration_pct=v.quantize(share * 100);"
+    "other_supplier_units=total_units - supplier_units;total_units=total_units|Single-supplier "
+    "concentration share of total units.~Supplier over total units states dependency, above "
+    "half, one factory's problem becomes the buyer's season problem, which the verdict names "
+    "before allocation repeats it.",
+    "supplier-delivery-reliability|on_time:i deliveries:i|on_time_count:integer:on_time,"
+    "delivery_count:positive_int:deliveries|!2:out_of_range:on_time must be between zero and "
+    "deliveries:on_time:on_time_count < 0 or on_time_count > delivery_count;"
+    "share=Decimal(on_time_count) / delivery_count|delivery_unreliable delivery_held share < "
+    "Decimal('0.9')|on_time_pct=v.quantize(share * 100);late_deliveries=delivery_count - "
+    "on_time_count;deliveries=delivery_count|Supplier on-time delivery share from delivery "
+    "counts.~On-time over total deliveries states reliability plainly, late count beside share "
+    "is the expediting workload the buyer actually staffed for.",
 )
 
 SOURCING_MODEL_CALCS: tuple[Calc, ...] = C.calcs

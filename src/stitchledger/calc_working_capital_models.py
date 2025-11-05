@@ -17,29 +17,6 @@ from stitchledger.errors import out_of_range
 C = grouped("finance")
 
 
-@C("limit:m drawn:m rate_bp:bp days:i")
-def overdraft_utilisation_cost(values: Values) -> CalcResult:
-    """Overdraft utilisation share and interest for stated days.
-
-    Drawn against limit is headroom; interest for the days
-    drawn is the price of the funding gap, stated before the
-    bank statement explains it.
-    """
-    limit_cents = values.positive_int("limit")
-    drawn_cents = values.positive_int("drawn")
-    rate_share = values.bp_frac("rate_bp")
-    day_count = values.positive_int("days")
-    if drawn_cents > limit_cents:
-        raise out_of_range("drawn cannot exceed limit", field="drawn")
-    interest_cents = ceil(Decimal(drawn_cents) * rate_share * day_count / 365)
-    utilisation = Decimal(drawn_cents) / limit_cents
-    return "headroom_thin" if utilisation > Decimal("0.85") else "headroom_held", {
-        "utilisation_pct": v.quantize(utilisation * 100),
-        "interest_cents": interest_cents,
-        "headroom_cents": limit_cents - drawn_cents,
-    }
-
-
 @C("principal:m rate_bp:bp months:i")
 def term_loan_payment(values: Values) -> CalcResult:
     """Level monthly payment on a term loan at a stated rate.
@@ -164,6 +141,20 @@ C.models(
     "days.~Sales carried for collection days at the cost of capital is the price of buyer "
     "terms, per garment order it belongs in the price negotiation, not in year-end interest "
     "surprise.",
+)
+
+
+C.models(
+    "overdraft-utilisation-cost|limit:m drawn:m rate_bp:bp days:i|"
+    "limit_cents:positive_int:limit,drawn_cents:positive_int:drawn,rate_share:bp_frac:rate_bp,"
+    "day_count:positive_int:days|!2:out_of_range:drawn cannot exceed limit:drawn:drawn_cents > "
+    "limit_cents;interest_cents=ceil(Decimal(drawn_cents) * rate_share * day_count / 365);"
+    "utilisation=Decimal(drawn_cents) / limit_cents|headroom_thin headroom_held utilisation > "
+    "Decimal('0.85')|utilisation_pct=v.quantize(utilisation * 100);"
+    "interest_cents=interest_cents;headroom_cents=limit_cents - drawn_cents|Overdraft "
+    "utilisation share and interest for stated days.~Drawn against limit is headroom, interest "
+    "for the days drawn is the price of the funding gap, stated before the bank statement "
+    "explains it."
 )
 
 WORKING_CAPITAL_MODEL_CALCS: tuple[Calc, ...] = C.calcs
