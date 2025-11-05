@@ -11,30 +11,8 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped
-from stitchledger.errors import out_of_range
 
 C = grouped("finance")
-
-
-@C("asset_cost:m life_years:i residual:m")
-def straight_line_depreciation(values: Values) -> CalcResult:
-    """Straight-line depreciation per year and per month.
-
-    Cost less residual over life is the annual charge; monthly
-    figure states what each production month must carry for the
-    machine, beside maintenance and energy.
-    """
-    cost_cents = values.positive_int("asset_cost")
-    life_years = values.positive_int("life_years")
-    residual_cents = values.nonnegative_int("residual")
-    if residual_cents > cost_cents:
-        raise out_of_range("residual cannot exceed asset_cost", field="residual")
-    annual_cents = ceil(Decimal(cost_cents - residual_cents) / life_years)
-    return "life_short" if life_years < 5 else "life_standard", {
-        "annual_charge_cents": annual_cents,
-        "monthly_charge_cents": ceil(Decimal(annual_cents) / 12),
-        "depreciable_cents": cost_cents - residual_cents,
-    }
 
 
 @C("loan:m rate_bp:bp years:i")
@@ -137,6 +115,19 @@ C.models(
     "equivalent.~Compliance audit cost divided by findings states whether audits buy "
     "improvement or paperwork, fee beside findings keeps the conversation on closure, not "
     "ceremony.",
+)
+
+
+C.models(
+    "straight-line-depreciation|asset_cost:m life_years:i residual:m|"
+    "cost_cents:positive_int:asset_cost,life_years:positive_int:life_years,"
+    "residual_cents:nonnegative_int:residual|!2:out_of_range:residual cannot exceed "
+    "asset_cost:residual:residual_cents > cost_cents;annual_cents=ceil(Decimal(cost_cents - "
+    "residual_cents) / life_years)|life_short life_standard life_years < 5|"
+    "annual_charge_cents=annual_cents;monthly_charge_cents=ceil(Decimal(annual_cents) / 12);"
+    "depreciable_cents=cost_cents - residual_cents|Straight-line depreciation per year and per "
+    "month.~Cost less residual over life is the annual charge, monthly figure states what each "
+    "production month must carry for the machine, beside maintenance and energy."
 )
 
 TAX_MODEL_CALCS: tuple[Calc, ...] = C.calcs

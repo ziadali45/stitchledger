@@ -6,7 +6,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, pct
+from stitchledger.engine import Calc, CalcResult, Values, grouped, pct
 from stitchledger.errors import out_of_range
 
 C = grouped("planning")
@@ -40,60 +40,6 @@ def rack_slot_capacity(values: Values) -> CalcResult:
         "usable_slots": usable,
         "honeycomb_loss_slots": nominal - usable,
         "slots_per_bay": levels * positions,
-    }
-
-
-@C("doors:i unload_minutes shift_minutes=480 utilisation_bp:bp=8500")
-def dock_door_throughput(values: Values) -> dict[str, object]:
-    """Trailers per day across dock doors at planned utilisation.
-
-    Door capacity is shift minutes over unload minutes per trailer;
-    planned utilisation leaves room for late arrivals and paperwork.
-    The gap between theoretical and planned trailers is the buffer
-    a carrier appointment schedule can actually promise against.
-    """
-    doors = values.positive_int("doors")
-    unload = values.positive("unload_minutes")
-    shift = values.positive("shift_minutes")
-    utilisation = values.bp_frac("utilisation_bp")
-    if utilisation <= 0 or utilisation > 1:
-        raise out_of_range("utilisation_bp must be within 1..10000", field="utilisation_bp")
-    theoretical = Decimal(doors) * shift / unload
-    planned = theoretical * utilisation
-    return {
-        "theoretical_trailers_per_day": v.quantize(theoretical),
-        "planned_trailers_per_day": v.quantize(planned),
-        "whole_trailers_per_day": int(planned),
-        "door_minutes_per_day": v.quantize(Decimal(doors) * shift, "0.1"),
-        "buffer_trailers": v.quantize(theoretical - planned),
-    }
-
-
-@C("moves_per_hour cycle_minutes utilisation_bp:bp=8000 shift_hours=8")
-def forklift_fleet_size(values: Values) -> dict[str, object]:
-    """Forklifts required for a move rate at a stated cycle time.
-
-    One truck completes sixty over cycle-minutes moves per hour;
-    utilisation discounts charging, breaks and waiting. The fleet
-    rounds up -- a fractional truck is a queue -- and the spare
-    capacity at the rounded fleet is stated so the rounding cost
-    is visible before purchase or hire.
-    """
-    moves = values.positive("moves_per_hour")
-    cycle = values.positive("cycle_minutes")
-    utilisation = values.bp_frac("utilisation_bp")
-    shift_hours = values.positive("shift_hours")
-    if utilisation <= 0 or utilisation > 1:
-        raise out_of_range("utilisation_bp must be within 1..10000", field="utilisation_bp")
-    per_truck = Decimal(60) / cycle * utilisation
-    exact = moves / per_truck
-    fleet = ceil(exact)
-    return {
-        "moves_per_truck_hour": v.quantize(per_truck),
-        "exact_trucks": v.quantize(exact, "0.001"),
-        "fleet_trucks": fleet,
-        "spare_moves_per_hour": v.quantize(Decimal(fleet) * per_truck - moves),
-        "moves_per_shift": v.quantize(moves * shift_hours, "0.1"),
     }
 
 
@@ -177,33 +123,6 @@ def inventory_accuracy_adjustment(values: Values) -> CalcResult:
     }
 
 
-@C("skus:i counts_per_day:i a_share_bp:bp=2000 counts_per_year_a:i=4")
-def cycle_count_plan(values: Values) -> dict[str, object]:
-    """Cycle-count cadence: days to count all SKUs and A-item load.
-
-    A-items (the stated share of SKUs) count the stated times per
-    year; the rest count once. Daily count capacity turns that
-    annual workload into counter-days, which is the roster cost of
-    inventory accuracy stated before the programme is promised.
-    """
-    skus = values.positive_int("skus")
-    per_day = values.positive_int("counts_per_day")
-    a_share = values.bp_frac("a_share_bp")
-    a_counts = values.positive_int("counts_per_year_a")
-    if a_share > 1:
-        raise out_of_range("a_share_bp must be within 10000", field="a_share_bp")
-    a_skus = ceil(Decimal(skus) * a_share)
-    annual_counts = a_skus * a_counts + (skus - a_skus)
-    return {
-        "a_skus": a_skus,
-        "other_skus": skus - a_skus,
-        "annual_counts": annual_counts,
-        "counter_days_per_year": v.quantize(Decimal(annual_counts) / per_day),
-        "days_to_count_all_once": v.quantize(Decimal(skus) / per_day),
-        "counts_per_working_day": v.quantize(Decimal(annual_counts) / 250),
-    }
-
-
 C.models(
     "pick-face-replenishment|daily_picks:i pick_face_capacity:i lead_hours "
     "replenishment_minutes=15|daily_picks:positive_int:daily_picks,"
@@ -218,6 +137,48 @@ C.models(
     "replenishment count is picks over face capacity, and safety stock covers demand during "
     "the replenishment lead time so pickers never wait at an empty face. Labour minutes make "
     "the replenishment workload a roster number, not an interruption."
+)
+
+
+C.models(
+    "dock-door-throughput|doors:i unload_minutes shift_minutes=480 utilisation_bp:bp=8500|"
+    "doors:positive_int:doors,unload:positive:unload_minutes,shift:positive:shift_minutes,"
+    "utilisation:bp_frac:utilisation_bp|!2:out_of_range:utilisation_bp must be within "
+    "1..10000:utilisation_bp:utilisation <= 0 or utilisation > 1;theoretical=Decimal(doors) * "
+    "shift / unload;planned=theoretical * utilisation|-|"
+    "theoretical_trailers_per_day=v.quantize(theoretical);"
+    "planned_trailers_per_day=v.quantize(planned);whole_trailers_per_day=int(planned);"
+    "door_minutes_per_day=v.quantize(Decimal(doors) * shift, '0.1');"
+    "buffer_trailers=v.quantize(theoretical - planned)|Trailers per day across dock doors at "
+    "planned utilisation.~Door capacity is shift minutes over unload minutes per trailer, "
+    "planned utilisation leaves room for late arrivals and paperwork. The gap between "
+    "theoretical and planned trailers is the buffer a carrier appointment schedule can "
+    "actually promise against.",
+    "forklift-fleet-size|moves_per_hour cycle_minutes utilisation_bp:bp=8000 shift_hours=8|"
+    "moves:positive:moves_per_hour,cycle:positive:cycle_minutes,"
+    "utilisation:bp_frac:utilisation_bp,shift_hours:positive:shift_hours|"
+    "!2:out_of_range:utilisation_bp must be within 1..10000:utilisation_bp:utilisation <= 0 or "
+    "utilisation > 1;per_truck=Decimal(60) / cycle * utilisation;exact=moves / per_truck;"
+    "fleet=ceil(exact)|-|moves_per_truck_hour=v.quantize(per_truck);"
+    "exact_trucks=v.quantize(exact, '0.001');fleet_trucks=fleet;"
+    "spare_moves_per_hour=v.quantize(Decimal(fleet) * per_truck - moves);"
+    "moves_per_shift=v.quantize(moves * shift_hours, '0.1')|Forklifts required for a move rate "
+    "at a stated cycle time.~One truck completes sixty over cycle-minutes moves per hour, "
+    "utilisation discounts charging, breaks and waiting. The fleet rounds up -- a fractional "
+    "truck is a queue -- and the spare capacity at the rounded fleet is stated so the rounding "
+    "cost is visible before purchase or hire.",
+    "cycle-count-plan|skus:i counts_per_day:i a_share_bp:bp=2000 counts_per_year_a:i=4|"
+    "skus:positive_int:skus,per_day:positive_int:counts_per_day,a_share:bp_frac:a_share_bp,"
+    "a_counts:positive_int:counts_per_year_a|!2:out_of_range:a_share_bp must be within "
+    "10000:a_share_bp:a_share > 1;a_skus=ceil(Decimal(skus) * a_share);annual_counts=a_skus * "
+    "a_counts + (skus - a_skus)|-|a_skus=a_skus;other_skus=skus - a_skus;"
+    "annual_counts=annual_counts;counter_days_per_year=v.quantize(Decimal(annual_counts) / "
+    "per_day);days_to_count_all_once=v.quantize(Decimal(skus) / per_day);"
+    "counts_per_working_day=v.quantize(Decimal(annual_counts) / 250)|Cycle-count cadence: days "
+    "to count all SKUs and A-item load.~A-items (the stated share of SKUs) count the stated "
+    "times per year, the rest count once. Daily count capacity turns that annual workload into "
+    "counter-days, which is the roster cost of inventory accuracy stated before the programme "
+    "is promised.",
 )
 
 STORAGE_MODEL_CALCS: tuple[Calc, ...] = C.calcs

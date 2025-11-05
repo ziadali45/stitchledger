@@ -6,8 +6,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import PER_METRE, PI, Calc, CalcResult, Values, grouped, tex_from_ne
-from stitchledger.errors import out_of_range
+from stitchledger.engine import PER_METRE, Calc, CalcResult, Values, grouped, tex_from_ne
 
 C = grouped("production")
 
@@ -50,32 +49,6 @@ def twist_multiplier(values: Values) -> CalcResult:
     }
 
 
-@C("ne density=1.52 packing_bp:bp=6000")
-def yarn_diameter(values: Values) -> dict[str, object]:
-    """Yarn diameter from count, fibre density and packing fraction.
-
-    The yarn cross-section is tex/(1000 x density x packing) mm2:
-    linear density over the effective density of the packed fibres.
-    Cotton packs near 0.60 at density 1.52 g/cm3; a loftier yarn
-    states a lower packing fraction and reads thicker at the same
-    count, which is what reed and dent calculations need.
-    """
-    ne = values.positive("ne")
-    density = values.positive("density")
-    packing = values.bp_frac("packing_bp")
-    if packing <= 0 or packing > 1:
-        raise out_of_range("packing_bp must be within 1..10000", field="packing_bp")
-    tex = tex_from_ne(ne)
-    area_mm2 = tex / (1000 * density * packing)
-    diameter = 2 * (area_mm2 / PI).sqrt()
-    return {
-        "tex": v.quantize(tex),
-        "area_mm2": v.quantize(area_mm2, "0.0001"),
-        "diameter_mm": v.quantize(diameter, "0.001"),
-        "diameter_inch": v.quantize(diameter / Decimal("25.4"), "0.0001"),
-    }
-
-
 @C("ne tenacity_cn_per_tex")
 def yarn_breaking_force(values: Values) -> CalcResult:
     """Single-yarn breaking force from count and tenacity.
@@ -96,5 +69,18 @@ def yarn_breaking_force(values: Values) -> CalcResult:
         "quality_length_km": v.quantize(tenacity, "0.1"),
     }
 
+
+C.models(
+    "yarn-diameter|ne density=1.52 packing_bp:bp=6000|ne:positive:ne,density:positive:density,"
+    "packing:bp_frac:packing_bp|!2:out_of_range:packing_bp must be within "
+    "1..10000:packing_bp:packing <= 0 or packing > 1;tex=tex_from_ne(ne);area_mm2=tex / (1000 "
+    "* density * packing);diameter=2 * (area_mm2 / PI).sqrt()|-|tex=v.quantize(tex);"
+    "area_mm2=v.quantize(area_mm2, '0.0001');diameter_mm=v.quantize(diameter, '0.001');"
+    "diameter_inch=v.quantize(diameter / Decimal('25.4'), '0.0001')|Yarn diameter from count, "
+    "fibre density and packing fraction.~The yarn cross-section is tex/(1000 x density x "
+    "packing) mm2: linear density over the effective density of the packed fibres. Cotton "
+    "packs near 0.60 at density 1.52 g/cm3, a loftier yarn states a lower packing fraction and "
+    "reads thicker at the same count, which is what reed and dent calculations need."
+)
 
 YARN_MODEL_CALCS: tuple[Calc, ...] = C.calcs
