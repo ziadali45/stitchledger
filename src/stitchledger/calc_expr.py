@@ -219,7 +219,12 @@ def model_expr(expr: str, env: dict[str, object]) -> object:
                 return env[node.id]
             fail("bad_model_expr", f"unknown model name {node.id!r}")
         if isinstance(node, ast.BinOp) and type(node.op) in ops:
-            return ops[type(node.op)](visit(node.left), visit(node.right))
+            left, right = visit(node.left), visit(node.right)
+            if isinstance(left, float) or isinstance(right, float):
+                # A float operand came from int/int division or a float
+                # helper in the original body; keep that arithmetic.
+                left, right = float(cast(Decimal, left)), float(cast(Decimal, right))
+            return ops[type(node.op)](left, right)
         if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.USub, ast.UAdd, ast.Not)):
             value = visit(node.operand)
             if isinstance(node.op, ast.Not):
@@ -233,12 +238,19 @@ def model_expr(expr: str, env: dict[str, object]) -> object:
             left = visit(node.left)
             for op, comparator in zip(node.ops, node.comparators, strict=True):
                 right = visit(comparator)
+                if isinstance(left, float) or isinstance(right, float):
+                    if isinstance(left, Decimal):
+                        left = float(left)
+                    if isinstance(right, Decimal):
+                        right = float(right)
                 if not ops[type(op)](left, right):
                     return False
                 left = right
             return True
         if isinstance(node, ast.IfExp):
             return visit(node.body if visit(node.test) else node.orelse)
+        if isinstance(node, (ast.Tuple, ast.List)):
+            return tuple(visit(item) for item in node.elts)
         if isinstance(node, ast.Subscript):
             container = cast("list[object] | tuple[object, ...] | str", visit(node.value))
             index = visit(node.slice)
@@ -262,6 +274,13 @@ def model_expr(expr: str, env: dict[str, object]) -> object:
                     )
                 quantum = Decimal(str(args[0])) if args else Decimal("0.01")
                 return cast(Decimal, visit(node.func.value)).quantize(quantum)
+            if (
+                isinstance(node.func, ast.Attribute)
+                and getattr(node.func.value, "id", "") == "math"
+            ):
+                import math
+
+                return getattr(math, node.func.attr)(*args)
             if isinstance(node.func, ast.Attribute) and node.func.attr in (
                 "sqrt",
                 "exp",

@@ -12,7 +12,6 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped
-from stitchledger.errors import out_of_range
 
 C = grouped("planning")
 
@@ -33,27 +32,6 @@ def last_mile_cost(values: Values) -> CalcResult:
         "total_cents": total_cents,
         "cents_per_carton": v.quantize(Decimal(total_cents) / carton_count),
         "km_per_carton": v.quantize(route_km / carton_count, "0.0001"),
-    }
-
-
-@C("shipments:i on_time:i late_days")
-def carrier_reliability_score(values: Values) -> CalcResult:
-    """Carrier on-time share with average late days when late.
-
-    On-time share alone hides how late the late shipments were;
-    both figures together rank carriers for the next booking
-    round instead of the cheapest quote winning by default.
-    """
-    shipment_count = values.positive_int("shipments")
-    on_time_count = values.positive_int("on_time")
-    late_days = values.positive("late_days")
-    if on_time_count > shipment_count:
-        raise out_of_range("on_time cannot exceed shipments", field="on_time")
-    on_time_share = Decimal(on_time_count) / shipment_count
-    return "carrier_unreliable" if on_time_share < Decimal("0.85") else "carrier_reliable", {
-        "on_time_pct": v.quantize(on_time_share * 100),
-        "late_shipments": shipment_count - on_time_count,
-        "avg_late_days": v.quantize(late_days),
     }
 
 
@@ -142,6 +120,19 @@ C.models(
     "damage cost at a stated damage rate.~Damage rate times cartons times carton value is the "
     "expected loss the insurance and packaging decisions are priced against, per shipment "
     "rather than per claim.",
+)
+
+
+C.models(
+    "carrier-reliability-score|shipments:i on_time:i late_days|"
+    "shipment_count:positive_int:shipments,on_time_count:positive_int:on_time,"
+    "late_days:positive:late_days|!2:out_of_range:on_time cannot exceed "
+    "shipments:on_time:on_time_count > shipment_count;on_time_share=Decimal(on_time_count) / "
+    "shipment_count|carrier_unreliable carrier_reliable on_time_share < Decimal('0.85')|"
+    "on_time_pct=v.quantize(on_time_share * 100);late_shipments=shipment_count - on_time_count;"
+    "avg_late_days=v.quantize(late_days)|Carrier on-time share with average late days when "
+    "late.~On-time share alone hides how late the late shipments were, both figures together "
+    "rank carriers for the next booking round instead of the cheapest quote winning by default."
 )
 
 FREIGHT_MODEL_CALCS: tuple[Calc, ...] = C.calcs

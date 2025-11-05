@@ -13,31 +13,6 @@ from stitchledger.errors import fail, out_of_range
 C = grouped("quality")
 
 
-@C("total_inspected:i total_defects:i subgroup_size:i")
-def p_chart_limits(values: Values) -> dict[str, object]:
-    """Three-sigma control limits for a defect proportion p-chart.
-
-    The centre line is the pooled defect rate; limits widen for small
-    subgroups, which is why a single bad hour in a small sample is not
-    automatically a special cause. The lower limit floors at zero.
-    """
-    inspected = values.integer("total_inspected")
-    defects = values.integer("total_defects")
-    subgroup = values.integer("subgroup_size")
-    if inspected <= 0 or subgroup <= 0:
-        raise out_of_range("inspected and subgroup_size must be positive")
-    if defects > inspected:
-        raise out_of_range("total_defects cannot exceed total_inspected", field="total_defects")
-    p_bar = defects / inspected
-    spread = 3 * math.sqrt(p_bar * (1 - p_bar) / subgroup)
-    return {
-        "centre_line_pct": v.quantize(Decimal(str(p_bar * 100)), "0.0001"),
-        "upper_limit_pct": v.quantize(Decimal(str(min(p_bar + spread, 1) * 100)), "0.0001"),
-        "lower_limit_pct": v.quantize(Decimal(str(max(p_bar - spread, 0) * 100)), "0.0001"),
-        "subgroup_size": subgroup,
-    }
-
-
 @C("observed_agreement_bp:bp expected_agreement_bp:bp")
 def kappa_agreement(values: Values) -> CalcResult:
     """Cohen's kappa for two inspectors grading the same pieces.
@@ -229,6 +204,22 @@ C.models(
     "against the order size matrix.~A size set that misses the extreme sizes hides grading "
     "problems, coverage counts sampled sizes and names whether both extremes of the ordered "
     "range were included.",
+)
+
+
+C.models(
+    "p-chart-limits|total_inspected:i total_defects:i subgroup_size:i|"
+    "inspected:integer:total_inspected,defects:integer:total_defects,"
+    "subgroup:integer:subgroup_size|!2:out_of_range:inspected and subgroup_size must be "
+    "positive::inspected <= 0 or subgroup <= 0;!2:out_of_range:total_defects cannot exceed "
+    "total_inspected:total_defects:defects > inspected;p_bar=defects / inspected;spread=3 * "
+    "math.sqrt(p_bar * (1 - p_bar) / subgroup)|-|centre_line_pct=v.quantize(Decimal(str(p_bar "
+    "* 100)), '0.0001');upper_limit_pct=v.quantize(Decimal(str(min(p_bar + spread, 1) * 100)), "
+    "'0.0001');lower_limit_pct=v.quantize(Decimal(str(max(p_bar - spread, 0) * 100)), "
+    "'0.0001');subgroup_size=subgroup|Three-sigma control limits for a defect proportion "
+    "p-chart.~The centre line is the pooled defect rate, limits widen for small subgroups, "
+    "which is why a single bad hour in a small sample is not automatically a special cause. "
+    "The lower limit floors at zero."
 )
 
 QUALITY_STATS_CALCS: tuple[Calc, ...] = C.calcs + SPC_CALCS
