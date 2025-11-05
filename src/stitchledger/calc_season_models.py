@@ -17,26 +17,6 @@ from stitchledger.errors import out_of_range
 C = grouped("planning")
 
 
-@C("full_price_weeks:i season_weeks:i")
-def markdown_timing_share(values: Values) -> CalcResult:
-    """Full-price share of season before markdown begins.
-
-    Full-price weeks over season weeks states selling window
-    quality; below half, the range is planned to be marked
-    down, whatever the margin sheet claims.
-    """
-    full_weeks = values.positive_int("full_price_weeks")
-    season_weeks = values.positive_int("season_weeks")
-    if full_weeks > season_weeks:
-        raise out_of_range("full_price_weeks cannot exceed season_weeks", field="full_price_weeks")
-    share = Decimal(full_weeks) / season_weeks
-    return "markdown_early" if share < Decimal("0.5") else "markdown_held", {
-        "full_price_share_pct": v.quantize(share * 100),
-        "markdown_weeks": season_weeks - full_weeks,
-        "season_weeks": season_weeks,
-    }
-
-
 @C("carryover_styles:i total_styles:i")
 def carryover_range_share(values: Values) -> CalcResult:
     """Carryover share of a range against new-style risk.
@@ -79,71 +59,6 @@ def range_budget_fit(values: Values) -> CalcResult:
         "budget_cents": budget_cents,
         "overrun_cents": max(range_cents - budget_cents, 0),
         "affordable_styles": budget_cents // average_cents,
-    }
-
-
-@C("sell_through_bp:bp weeks_elapsed:i season_weeks:i")
-def sell_through_pace(values: Values) -> CalcResult:
-    """Sell-through pace against elapsed season share.
-
-    Sell-through over elapsed share states pace ratio; below
-    one, markdown or replenishment decisions are already
-    late, which the verdict names in season, not after it.
-    """
-    sell_share = values.bp_frac("sell_through_bp")
-    elapsed_weeks = values.positive_int("weeks_elapsed")
-    season_weeks = values.positive_int("season_weeks")
-    if elapsed_weeks > season_weeks:
-        raise out_of_range("weeks_elapsed cannot exceed season_weeks", field="weeks_elapsed")
-    elapsed_share = Decimal(elapsed_weeks) / season_weeks
-    pace = sell_share / elapsed_share if elapsed_share else Decimal(0)
-    return "pace_behind" if pace < 1 else "pace_held", {
-        "pace_ratio": v.quantize(pace, "0.0001"),
-        "sell_through_pct": v.quantize(sell_share * 100),
-        "elapsed_share_pct": v.quantize(elapsed_share * 100),
-    }
-
-
-@C("units_bought:i units_sold:i")
-def terminal_stock_share(values: Values) -> CalcResult:
-    """Terminal stock share left unsold at season end.
-
-    Bought minus sold over bought states leftover exposure;
-    units beside share price the clearance and storage the
-    next season inherits.
-    """
-    bought_count = values.positive_int("units_bought")
-    sold_count = values.integer("units_sold")
-    if sold_count < 0 or sold_count > bought_count:
-        raise out_of_range("units_sold must be between zero and units_bought", field="units_sold")
-    leftover = bought_count - sold_count
-    share = Decimal(leftover) / bought_count
-    return "terminal_heavy" if share > Decimal("0.15") else "terminal_held", {
-        "terminal_share_pct": v.quantize(share * 100),
-        "leftover_units": leftover,
-        "units_bought": bought_count,
-    }
-
-
-@C("replenishment_weeks:i season_weeks:i")
-def replenishment_window_share(values: Values) -> CalcResult:
-    """Replenishment window share of season still available.
-
-    Replenishment weeks over season weeks states chase
-    opportunity; below a quarter, winners cannot be chased
-    and the buy must be right first time.
-    """
-    replenishment_weeks = values.positive_int("replenishment_weeks")
-    season_weeks = values.positive_int("season_weeks")
-    if replenishment_weeks > season_weeks:
-        raise out_of_range(
-            "replenishment_weeks cannot exceed season_weeks", field="replenishment_weeks"
-        )
-    share = Decimal(replenishment_weeks) / season_weeks
-    return "window_narrow" if share < Decimal("0.25") else "window_held", {
-        "window_share_pct": v.quantize(share * 100),
-        "replenishment_weeks": replenishment_weeks,
-        "season_weeks": season_weeks,
     }
 
 
@@ -204,6 +119,46 @@ C.models(
     "Decimal(0)) * 100)|Forecast accuracy from forecast against actual units.~Error over "
     "actual states forecast quality symmetrically, signed error beside it shows bias direction,"
     " which is what planning can actually correct next season.",
+)
+
+
+C.models(
+    "markdown-timing-share|full_price_weeks:i season_weeks:i|"
+    "full_weeks:positive_int:full_price_weeks,season_weeks:positive_int:season_weeks|"
+    "!2:out_of_range:full_price_weeks cannot exceed season_weeks:full_price_weeks:full_weeks > "
+    "season_weeks;share=Decimal(full_weeks) / season_weeks|markdown_early markdown_held share "
+    "< Decimal('0.5')|full_price_share_pct=v.quantize(share * 100);markdown_weeks=season_weeks "
+    "- full_weeks;season_weeks=season_weeks|Full-price share of season before markdown "
+    "begins.~Full-price weeks over season weeks states selling window quality, below half, the "
+    "range is planned to be marked down, whatever the margin sheet claims.",
+    "sell-through-pace|sell_through_bp:bp weeks_elapsed:i season_weeks:i|"
+    "sell_share:bp_frac:sell_through_bp,elapsed_weeks:positive_int:weeks_elapsed,"
+    "season_weeks:positive_int:season_weeks|!2:out_of_range:weeks_elapsed cannot exceed "
+    "season_weeks:weeks_elapsed:elapsed_weeks > season_weeks;"
+    "elapsed_share=Decimal(elapsed_weeks) / season_weeks;pace=sell_share / elapsed_share if "
+    "elapsed_share else Decimal(0)|pace_behind pace_held pace < 1|pace_ratio=v.quantize(pace, "
+    "'0.0001');sell_through_pct=v.quantize(sell_share * 100);"
+    "elapsed_share_pct=v.quantize(elapsed_share * 100)|Sell-through pace against elapsed "
+    "season share.~Sell-through over elapsed share states pace ratio, below one, markdown or "
+    "replenishment decisions are already late, which the verdict names in season, not after it.",
+    "terminal-stock-share|units_bought:i units_sold:i|bought_count:positive_int:units_bought,"
+    "sold_count:integer:units_sold|!2:out_of_range:units_sold must be between zero and "
+    "units_bought:units_sold:sold_count < 0 or sold_count > bought_count;leftover=bought_count "
+    "- sold_count;share=Decimal(leftover) / bought_count|terminal_heavy terminal_held share > "
+    "Decimal('0.15')|terminal_share_pct=v.quantize(share * 100);leftover_units=leftover;"
+    "units_bought=bought_count|Terminal stock share left unsold at season end.~Bought minus "
+    "sold over bought states leftover exposure, units beside share price the clearance and "
+    "storage the next season inherits.",
+    "replenishment-window-share|replenishment_weeks:i season_weeks:i|"
+    "replenishment_weeks:positive_int:replenishment_weeks,"
+    "season_weeks:positive_int:season_weeks|!2:out_of_range:replenishment_weeks cannot exceed "
+    "season_weeks:replenishment_weeks:replenishment_weeks > season_weeks;"
+    "share=Decimal(replenishment_weeks) / season_weeks|window_narrow window_held share < "
+    "Decimal('0.25')|window_share_pct=v.quantize(share * 100);"
+    "replenishment_weeks=replenishment_weeks;season_weeks=season_weeks|Replenishment window "
+    "share of season still available.~Replenishment weeks over season weeks states chase "
+    "opportunity, below a quarter, winners cannot be chased and the buy must be right first "
+    "time.",
 )
 
 SEASON_MODEL_CALCS: tuple[Calc, ...] = C.calcs

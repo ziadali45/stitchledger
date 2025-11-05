@@ -87,34 +87,6 @@ def stone_wash_pumice(values: Values) -> CalcResult:
     }
 
 
-@C("wet_kg dry_kg target_moisture_bp:bp=6000")
-def hydro_extractor_moisture(values: Values) -> CalcResult:
-    """Moisture content after extraction against a drying target.
-
-    Moisture is water over dry weight, the basis dryer energy
-    answers to. Water still to remove is wet weight less the weight
-    at target moisture; every kilogram named here is a kilogram the
-    dryer does not have to evaporate if extraction improves.
-    """
-    wet = values.positive("wet_kg")
-    dry = values.positive("dry_kg")
-    target = values.bp_frac("target_moisture_bp")
-    if wet < dry:
-        raise out_of_range("wet_kg must be at least dry_kg", field="wet_kg")
-    if target < 0 or target > 2:
-        raise out_of_range("target_moisture_bp must be inside 0..20000")
-    moisture = (wet - dry) / dry
-    target_wet = dry * (1 + target)
-    to_remove = max(wet - target_wet, Decimal(0))
-    return "extraction_sufficient" if moisture <= target else "extraction_shortfall", {
-        "moisture_pct": v.quantize(moisture * 100),
-        "target_moisture_pct": v.quantize(target * 100),
-        "water_held_kg": v.quantize(wet - dry, "0.1"),
-        "water_to_remove_kg": v.quantize(to_remove, "0.1"),
-        "weight_at_target_kg": v.quantize(target_wet, "0.1"),
-    }
-
-
 @C("garment_kg dose_ml_per_kg bath_litres softener_cost_cents_per_litre:i")
 def softener_dose_cost(values: Values) -> CalcResult:
     """Softener dose by garment weight, bath concentration and cost.
@@ -158,69 +130,6 @@ def bleach_strength_dilution(values: Values) -> CalcResult:
         "water_litres": v.quantize(bath - stock_litres),
         "dilution_ratio": v.quantize(stock / target),
         "stock_share_pct": pct(stock_litres, bath),
-    }
-
-
-@C("before_cm after_cm tolerance_bp:bp")
-def denim_shrinkage_grade(values: Values) -> CalcResult:
-    """Wash shrinkage share against the buyer's tolerance.
-
-    Shrinkage is lost length over the pre-wash length; against
-    tolerance it decides whether the size spec survives the wash
-    recipe or the pattern allowance has to grow.
-    """
-    before = values.positive("before_cm")
-    after = values.positive("after_cm")
-    tolerance = values.bp_frac("tolerance_bp")
-    if after > before:
-        raise out_of_range("after length cannot exceed before length", field="after_cm")
-    shrink = (before - after) / before
-    return "shrinkage_beyond_tolerance" if shrink > tolerance else "shrinkage_within", {
-        "shrinkage_pct": v.quantize(shrink * 100),
-        "lost_cm": v.quantize(before - after),
-        "tolerance_pct": v.quantize(tolerance * 100),
-    }
-
-
-@C("pumice_kg loss_bp:bp cycles:i")
-def denim_pumice_reuse(values: Values) -> CalcResult:
-    """Pumice remaining after repeated stone-wash cycles.
-
-    Stones lose a share of their mass each cycle to abrasion and
-    screening; compounding the retained share states when the
-    charge must be topped up to keep the wash effect.
-    """
-    pumice_kg = values.positive("pumice_kg")
-    loss = values.bp_frac("loss_bp")
-    cycles = values.positive_int("cycles")
-    if loss >= 1:
-        raise out_of_range("loss cannot reach the whole charge", field="loss_bp")
-    remaining = pumice_kg * (1 - loss) ** cycles
-    return "pumice_spent" if remaining < pumice_kg / 2 else "pumice_serviceable", {
-        "remaining_kg": v.quantize(remaining, "0.1"),
-        "lost_kg": v.quantize(pumice_kg - remaining, "0.1"),
-        "retained_pct": v.quantize(remaining * 100 / pumice_kg),
-    }
-
-
-@C("initial_lightness after_lightness target_delta")
-def denim_colour_loss(values: Values) -> CalcResult:
-    """Lightness gain from washing against the target fade.
-
-    Washing lifts lightness as indigo leaves; the gain against
-    the buyer's target delta states whether the recipe under- or
-    over-fades before bulk approval is signed.
-    """
-    initial = values.positive("initial_lightness")
-    after = values.positive("after_lightness")
-    target = values.positive("target_delta")
-    if after < initial:
-        raise out_of_range("after lightness cannot fall below initial", field="after_lightness")
-    delta = after - initial
-    return "fade_beyond_target" if delta > target else "fade_within_target", {
-        "lightness_delta": v.quantize(delta),
-        "delta_vs_target": v.quantize(delta - target),
-        "fade_share_pct": v.quantize(delta * 100 / target),
     }
 
 
@@ -277,6 +186,48 @@ C.models(
     "'0.1');fills=1 + rinses|Wash and rinse water litres charged to each garment.~Bath volume "
     "times fills (wash plus rinses) over garments is the water footprint buyers audit, stated "
     "per garment it compares recipes without hiding behind batch size.",
+)
+
+
+C.models(
+    "hydro-extractor-moisture|wet_kg dry_kg target_moisture_bp:bp=6000|wet:positive:wet_kg,"
+    "dry:positive:dry_kg,target:bp_frac:target_moisture_bp|!2:out_of_range:wet_kg must be at "
+    "least dry_kg:wet_kg:wet < dry;!2:out_of_range:target_moisture_bp must be inside "
+    "0..20000::target < 0 or target > 2;moisture=(wet - dry) / dry;target_wet=dry * (1 + "
+    "target);to_remove=max(wet - target_wet, Decimal(0))|extraction_sufficient "
+    "extraction_shortfall moisture <= target|moisture_pct=v.quantize(moisture * 100);"
+    "target_moisture_pct=v.quantize(target * 100);water_held_kg=v.quantize(wet - dry, '0.1');"
+    "water_to_remove_kg=v.quantize(to_remove, '0.1');weight_at_target_kg=v.quantize(target_wet,"
+    " '0.1')|Moisture content after extraction against a drying target.~Moisture is water over "
+    "dry weight, the basis dryer energy answers to. Water still to remove is wet weight less "
+    "the weight at target moisture, every kilogram named here is a kilogram the dryer does not "
+    "have to evaporate if extraction improves.",
+    "denim-shrinkage-grade|before_cm after_cm tolerance_bp:bp|before:positive:before_cm,"
+    "after:positive:after_cm,tolerance:bp_frac:tolerance_bp|!2:out_of_range:after length "
+    "cannot exceed before length:after_cm:after > before;shrink=(before - after) / before|"
+    "shrinkage_beyond_tolerance shrinkage_within shrink > tolerance|"
+    "shrinkage_pct=v.quantize(shrink * 100);lost_cm=v.quantize(before - after);"
+    "tolerance_pct=v.quantize(tolerance * 100)|Wash shrinkage share against the buyer's "
+    "tolerance.~Shrinkage is lost length over the pre-wash length, against tolerance it "
+    "decides whether the size spec survives the wash recipe or the pattern allowance has to "
+    "grow.",
+    "denim-pumice-reuse|pumice_kg loss_bp:bp cycles:i|pumice_kg:positive:pumice_kg,"
+    "loss:bp_frac:loss_bp,cycles:positive_int:cycles|!2:out_of_range:loss cannot reach the "
+    "whole charge:loss_bp:loss >= 1;remaining=pumice_kg * (1 - loss) ** cycles|pumice_spent "
+    "pumice_serviceable remaining < pumice_kg / 2|remaining_kg=v.quantize(remaining, '0.1');"
+    "lost_kg=v.quantize(pumice_kg - remaining, '0.1');retained_pct=v.quantize(remaining * 100 "
+    "/ pumice_kg)|Pumice remaining after repeated stone-wash cycles.~Stones lose a share of "
+    "their mass each cycle to abrasion and screening, compounding the retained share states "
+    "when the charge must be topped up to keep the wash effect.",
+    "denim-colour-loss|initial_lightness after_lightness target_delta|"
+    "initial:positive:initial_lightness,after:positive:after_lightness,"
+    "target:positive:target_delta|!2:out_of_range:after lightness cannot fall below "
+    "initial:after_lightness:after < initial;delta=after - initial|fade_beyond_target "
+    "fade_within_target delta > target|lightness_delta=v.quantize(delta);"
+    "delta_vs_target=v.quantize(delta - target);fade_share_pct=v.quantize(delta * 100 / "
+    "target)|Lightness gain from washing against the target fade.~Washing lifts lightness as "
+    "indigo leaves, the gain against the buyer's target delta states whether the recipe under- "
+    "or over-fades before bulk approval is signed.",
 )
 
 LAUNDRY_MODEL_CALCS: tuple[Calc, ...] = C.calcs

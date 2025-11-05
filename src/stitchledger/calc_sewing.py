@@ -11,26 +11,6 @@ from stitchledger.errors import out_of_range
 C = grouped("production")
 
 
-@C("seam_length_cm stitches_per_cm machine_spm handling_seconds")
-def sewing_speed(values: Values) -> dict[str, object]:
-    """Cycle time and hourly output for one sewn seam."""
-    seam_cm = values.positive("seam_length_cm")
-    density = values.positive("stitches_per_cm")
-    spm = values.positive("machine_spm")
-    handling = values.decimal("handling_seconds")
-    if handling < 0:
-        raise out_of_range("handling_seconds cannot be negative", field="handling_seconds")
-    stitches = seam_cm * density
-    sewing_seconds = stitches / spm * 60
-    cycle = sewing_seconds + handling
-    return {
-        "stitches": v.quantize(stitches, "1"),
-        "sewing_seconds": v.quantize(sewing_seconds),
-        "cycle_seconds": v.quantize(cycle),
-        "pieces_per_hour": v.quantize(Decimal(3600) / cycle),
-    }
-
-
 @C("marker_length_m plies:i garments_per_marker:i price_cents_per_m:i wastage_bp:bp=0")
 def lay_fabric_cost(values: Values) -> dict[str, object]:
     """Fabric cost of one lay and per garment, wastage included."""
@@ -145,5 +125,16 @@ def operator_rotation(values: Values) -> CalcResult:
         ),
     }
 
+
+C.models(
+    "sewing-speed|seam_length_cm stitches_per_cm machine_spm handling_seconds|"
+    "seam_cm:positive:seam_length_cm,density:positive:stitches_per_cm,spm:positive:machine_spm,"
+    "handling:decimal:handling_seconds|!2:out_of_range:handling_seconds cannot be "
+    "negative:handling_seconds:handling < 0;stitches=seam_cm * density;sewing_seconds=stitches "
+    "/ spm * 60;cycle=sewing_seconds + handling|-|stitches=v.quantize(stitches, '1');"
+    "sewing_seconds=v.quantize(sewing_seconds);cycle_seconds=v.quantize(cycle);"
+    "pieces_per_hour=v.quantize(Decimal(3600) / cycle)|Cycle time and hourly output for one "
+    "sewn seam.."
+)
 
 SEWING_CALCS: tuple[Calc, ...] = C.calcs
