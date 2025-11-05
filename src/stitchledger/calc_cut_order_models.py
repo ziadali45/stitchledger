@@ -8,57 +8,9 @@ cap that keeps the cutting room ahead of sewing without flooding it.
 
 from __future__ import annotations
 
-from decimal import Decimal
-
-from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped
-from stitchledger.errors import out_of_range
+from stitchledger.engine import Calc, grouped
 
 C = grouped("planning")
-
-
-@C("marker_length_m pattern_area_m2 fabric_width_m")
-def marker_nesting_gap(values: Values) -> CalcResult:
-    """Marker efficiency from pattern area inside the marker rectangle.
-
-    Nesting gaps are cloth bought and thrown away; efficiency from
-    pattern area over marker area is the figure the marker maker is
-    judged by before the lay is spread.
-    """
-    marker_length = values.positive("marker_length_m")
-    pattern_area = values.positive("pattern_area_m2")
-    fabric_width = values.positive("fabric_width_m")
-    marker_area = marker_length * fabric_width
-    if pattern_area > marker_area:
-        raise out_of_range("pattern area exceeds the marker rectangle", field="pattern_area_m2")
-    efficiency = pattern_area / marker_area
-    return "marker_wasteful" if efficiency < Decimal("0.8") else "marker_tight", {
-        "marker_efficiency_pct": v.quantize(efficiency * 100),
-        "gap_area_m2": v.quantize(marker_area - pattern_area),
-        "marker_area_m2": v.quantize(marker_area),
-    }
-
-
-@C("changeover_minutes:i changeovers:i shift_minutes=480 output_pieces:i")
-def line_changeover_plan(values: Values) -> CalcResult:
-    """Capacity lost to style changeovers across a shift.
-
-    Every style change stops the line for rebalancing; minutes lost
-    and pieces forgone at the stated output rate price small-order
-    variety against the long runs the line prefers.
-    """
-    changeover_minutes = values.positive_int("changeover_minutes")
-    changeover_count = values.positive_int("changeovers")
-    shift_minutes = values.positive("shift_minutes")
-    output_pieces = values.positive_int("output_pieces")
-    lost_minutes = changeover_minutes * changeover_count
-    if lost_minutes >= shift_minutes:
-        raise out_of_range("changeovers consume the whole shift", field="changeovers")
-    return "changeover_heavy" if lost_minutes > shift_minutes / 10 else "changeover_light", {
-        "lost_minutes": lost_minutes,
-        "lost_share_pct": v.quantize(Decimal(lost_minutes) * 100 / shift_minutes),
-        "pieces_forgone": ceil(Decimal(output_pieces * lost_minutes) / shift_minutes),
-    }
 
 
 C.models(
@@ -155,6 +107,32 @@ C.models(
     "interval that feeds the line evenly.~Bundles launched in bursts flood the first "
     "operations and starve the last, the interval between launches at the stated bundle size "
     "is the rhythm the cutting room should release work at.",
+)
+
+
+C.models(
+    "marker-nesting-gap|marker_length_m pattern_area_m2 fabric_width_m|"
+    "marker_length:positive:marker_length_m,pattern_area:positive:pattern_area_m2,"
+    "fabric_width:positive:fabric_width_m|marker_area=marker_length * fabric_width;"
+    "!2:out_of_range:pattern area exceeds the marker rectangle:pattern_area_m2:pattern_area > "
+    "marker_area;efficiency=pattern_area / marker_area|marker_wasteful marker_tight efficiency "
+    "< Decimal('0.8')|marker_efficiency_pct=v.quantize(efficiency * 100);"
+    "gap_area_m2=v.quantize(marker_area - pattern_area);marker_area_m2=v.quantize(marker_area)|"
+    "Marker efficiency from pattern area inside the marker rectangle.~Nesting gaps are cloth "
+    "bought and thrown away, efficiency from pattern area over marker area is the figure the "
+    "marker maker is judged by before the lay is spread.",
+    "line-changeover-plan|changeover_minutes:i changeovers:i shift_minutes=480 output_pieces:i|"
+    "changeover_minutes:positive_int:changeover_minutes,"
+    "changeover_count:positive_int:changeovers,shift_minutes:positive:shift_minutes,"
+    "output_pieces:positive_int:output_pieces|lost_minutes=changeover_minutes * "
+    "changeover_count;!2:out_of_range:changeovers consume the whole "
+    "shift:changeovers:lost_minutes >= shift_minutes|changeover_heavy changeover_light "
+    "lost_minutes > shift_minutes / 10|lost_minutes=lost_minutes;"
+    "lost_share_pct=v.quantize(Decimal(lost_minutes) * 100 / shift_minutes);"
+    "pieces_forgone=ceil(Decimal(output_pieces * lost_minutes) / shift_minutes)|Capacity lost "
+    "to style changeovers across a shift.~Every style change stops the line for rebalancing, "
+    "minutes lost and pieces forgone at the stated output rate price small-order variety "
+    "against the long runs the line prefers.",
 )
 
 CUT_ORDER_MODEL_CALCS: tuple[Calc, ...] = C.calcs

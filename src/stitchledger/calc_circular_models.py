@@ -8,78 +8,9 @@ resale recovers from a returned garment.
 
 from __future__ import annotations
 
-from decimal import Decimal
-
-from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped
-from stitchledger.errors import out_of_range
+from stitchledger.engine import Calc, grouped
 
 C = grouped("planning")
-
-
-@C("recycled_kg total_kg claimed_bp:bp")
-def recycled_mass_balance(values: Values) -> CalcResult:
-    """Recycled content share against the claimed percentage.
-
-    Mass balance is the audit trail for recycled claims: input
-    recycled mass over total mass must cover the claim on the
-    label, or the claim is greenwash with a certificate attached.
-    """
-    recycled_kg = values.decimal("recycled_kg")
-    total_kg = values.positive("total_kg")
-    claimed_share = values.bp_frac("claimed_bp")
-    if recycled_kg > total_kg:
-        raise out_of_range("recycled_kg cannot exceed total_kg", field="recycled_kg")
-    actual_share = recycled_kg / total_kg
-    return "claim_unsupported" if actual_share < claimed_share else "claim_covered", {
-        "actual_recycled_pct": v.quantize(actual_share * 100),
-        "claim_gap_pct": v.quantize((actual_share - claimed_share) * 100),
-        "virgin_kg": v.quantize(total_kg - recycled_kg),
-    }
-
-
-@C("rental_days:i available_days:i rental_fee:m")
-def rental_utilisation(values: Values) -> CalcResult:
-    """Rental garment utilisation and revenue per available day.
-
-    A rental garment earns only on days it is out; utilisation and
-    revenue per available day state whether the pool size or the
-    fee is the lever that makes rental pay.
-    """
-    rental_days = values.positive_int("rental_days")
-    available_days = values.positive_int("available_days")
-    fee_cents = values.positive_int("rental_fee")
-    if rental_days > available_days:
-        raise out_of_range("rental_days cannot exceed available_days", field="rental_days")
-    utilisation = Decimal(rental_days) / available_days
-    return "pool_idle" if utilisation < Decimal("0.4") else "pool_working", {
-        "utilisation_pct": v.quantize(utilisation * 100),
-        "revenue_cents": rental_days * fee_cents,
-        "revenue_per_available_day_cents": v.quantize(
-            Decimal(rental_days * fee_cents) / available_days
-        ),
-    }
-
-
-@C("chemical_kg hazard_score inventory_kg")
-def chemical_hazard_index(values: Values) -> CalcResult:
-    """Hazard-weighted chemical inventory exposure index.
-
-    Chemical risk is mass times hazard, not mass alone; the index
-    over total inventory ranks which store room the audit should
-    open first and what substitution would remove.
-    """
-    chemical_kg = values.positive("chemical_kg")
-    hazard_score = values.positive("hazard_score")
-    inventory_kg = values.positive("inventory_kg")
-    if chemical_kg > inventory_kg:
-        raise out_of_range("chemical_kg cannot exceed inventory_kg", field="chemical_kg")
-    hazard_index = chemical_kg * hazard_score / inventory_kg
-    return "hazard_concentrated" if hazard_index > 5 else "hazard_dilute", {
-        "hazard_index": v.quantize(hazard_index, "0.0001"),
-        "chemical_share_pct": v.quantize(chemical_kg * 100 / inventory_kg),
-        "hazard_weighted_kg": v.quantize(chemical_kg * hazard_score),
-    }
 
 
 C.models(
@@ -162,6 +93,39 @@ C.models(
     "waste net of the diverted share.~Cutting waste diverted to recycling avoids the landfill "
     "fee, net cost at the stated diversion rate prices the waste contract against the sorting "
     "labour that raises diversion.",
+)
+
+
+C.models(
+    "recycled-mass-balance|recycled_kg total_kg claimed_bp:bp|recycled_kg:decimal:recycled_kg,"
+    "total_kg:positive:total_kg,claimed_share:bp_frac:claimed_bp|!2:out_of_range:recycled_kg "
+    "cannot exceed total_kg:recycled_kg:recycled_kg > total_kg;actual_share=recycled_kg / "
+    "total_kg|claim_unsupported claim_covered actual_share < claimed_share|"
+    "actual_recycled_pct=v.quantize(actual_share * 100);claim_gap_pct=v.quantize((actual_share "
+    "- claimed_share) * 100);virgin_kg=v.quantize(total_kg - recycled_kg)|Recycled content "
+    "share against the claimed percentage.~Mass balance is the audit trail for recycled "
+    "claims: input recycled mass over total mass must cover the claim on the label, or the "
+    "claim is greenwash with a certificate attached.",
+    "rental-utilisation|rental_days:i available_days:i rental_fee:m|"
+    "rental_days:positive_int:rental_days,available_days:positive_int:available_days,"
+    "fee_cents:positive_int:rental_fee|!2:out_of_range:rental_days cannot exceed "
+    "available_days:rental_days:rental_days > available_days;utilisation=Decimal(rental_days) "
+    "/ available_days|pool_idle pool_working utilisation < Decimal('0.4')|"
+    "utilisation_pct=v.quantize(utilisation * 100);revenue_cents=rental_days * fee_cents;"
+    "revenue_per_available_day_cents=v.quantize(Decimal(rental_days * fee_cents) / "
+    "available_days)|Rental garment utilisation and revenue per available day.~A rental "
+    "garment earns only on days it is out, utilisation and revenue per available day state "
+    "whether the pool size or the fee is the lever that makes rental pay.",
+    "chemical-hazard-index|chemical_kg hazard_score inventory_kg|"
+    "chemical_kg:positive:chemical_kg,hazard_score:positive:hazard_score,"
+    "inventory_kg:positive:inventory_kg|!2:out_of_range:chemical_kg cannot exceed "
+    "inventory_kg:chemical_kg:chemical_kg > inventory_kg;hazard_index=chemical_kg * "
+    "hazard_score / inventory_kg|hazard_concentrated hazard_dilute hazard_index > 5|"
+    "hazard_index=v.quantize(hazard_index, '0.0001');chemical_share_pct=v.quantize(chemical_kg "
+    "* 100 / inventory_kg);hazard_weighted_kg=v.quantize(chemical_kg * hazard_score)|"
+    "Hazard-weighted chemical inventory exposure index.~Chemical risk is mass times hazard, "
+    "not mass alone, the index over total inventory ranks which store room the audit should "
+    "open first and what substitution would remove.",
 )
 
 CIRCULAR_MODEL_CALCS: tuple[Calc, ...] = C.calcs

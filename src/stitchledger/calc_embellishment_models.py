@@ -8,38 +8,9 @@ and garment-dye variation so embellished styles price honestly.
 
 from __future__ import annotations
 
-from decimal import Decimal
-
-from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped
-from stitchledger.errors import out_of_range
+from stitchledger.engine import Calc, grouped
 
 C = grouped("production")
-
-
-@C("applique_area_cm2 garment_area_cm2 fabric_cost_per_m2:m")
-def applique_fabric_cost(values: Values) -> CalcResult:
-    """Appliqué fabric cost per garment from motif area share.
-
-    Motif area over garment area with fabric price states
-    appliqué material cost; labour excluded and named, so the
-    figure is not mistaken for total decoration cost.
-    """
-    applique_area = values.positive("applique_area_cm2")
-    garment_area = values.positive("garment_area_cm2")
-    fabric_rate = values.positive_int("fabric_cost_per_m2")
-    if applique_area > garment_area:
-        raise out_of_range(
-            "applique_area_cm2 cannot exceed garment_area_cm2", field="applique_area_cm2"
-        )
-    cost_cents = ceil(applique_area / 10000 * fabric_rate)
-    return "applique_large" if applique_area / garment_area > Decimal(
-        "0.25"
-    ) else "applique_standard", {
-        "cost_cents_per_garment": cost_cents,
-        "area_share_pct": v.quantize(applique_area * 100 / garment_area),
-        "applique_area_cm2": v.quantize(applique_area),
-    }
 
 
 C.models(
@@ -134,6 +105,20 @@ C.models(
     "/ fade_share) if fade_share else 0|Projected print fade over wash cycles against "
     "tolerance.~Fade per cycle accumulated over stated washes states whether the print still "
     "looks sold after a season, beyond tolerance is a returns problem priced in advance.",
+)
+
+
+C.models(
+    "applique-fabric-cost|applique_area_cm2 garment_area_cm2 fabric_cost_per_m2:m|"
+    "applique_area:positive:applique_area_cm2,garment_area:positive:garment_area_cm2,"
+    "fabric_rate:positive_int:fabric_cost_per_m2|!2:out_of_range:applique_area_cm2 cannot "
+    "exceed garment_area_cm2:applique_area_cm2:applique_area > garment_area;"
+    "cost_cents=ceil(applique_area / 10000 * fabric_rate)|applique_large applique_standard "
+    "applique_area / garment_area > Decimal('0.25')|cost_cents_per_garment=cost_cents;"
+    "area_share_pct=v.quantize(applique_area * 100 / garment_area);"
+    "applique_area_cm2=v.quantize(applique_area)|Appliqué fabric cost per garment from motif "
+    "area share.~Motif area over garment area with fabric price states appliqué material cost, "
+    "labour excluded and named, so the figure is not mistaken for total decoration cost."
 )
 
 EMBELLISHMENT_MODEL_CALCS: tuple[Calc, ...] = C.calcs
