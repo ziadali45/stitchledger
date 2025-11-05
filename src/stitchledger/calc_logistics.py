@@ -8,7 +8,7 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.calc_freight import FREIGHT_CALCS
 from stitchledger.calc_warehouse import WAREHOUSE_CALCS
-from stitchledger.engine import Calc, CalcResult, Values, floor, grouped, pct
+from stitchledger.engine import Calc, CalcResult, Values, grouped, pct
 from stitchledger.errors import out_of_range
 
 C = grouped("planning")
@@ -55,63 +55,6 @@ def carton_weight(values: Values) -> CalcResult:
     }
 
 
-@C("start_daily_pieces:i target_daily_pieces:i ramp_days:i")
-def ramp_up_output(values: Values) -> dict[str, object]:
-    """Total output while a line ramps linearly to target daily rate.
-
-    New styles do not start at full pitch: output climbs in equal
-    daily steps from the first-day rate to target, so the ramp total
-    is the trapezoid under that line and the shortfall against
-    target-from-day-one is what the ship date must absorb.
-    """
-    start = values.integer("start_daily_pieces")
-    target = values.integer("target_daily_pieces")
-    ramp_up_days = values.integer("ramp_days")
-    if ramp_up_days <= 0 or target <= 0:
-        raise out_of_range("ramp_days and target_daily_pieces must be positive")
-    if start > target:
-        raise out_of_range(
-            "start_daily_pieces cannot exceed target_daily_pieces", field="start_daily_pieces"
-        )
-    ramp_up_total = Decimal(ramp_up_days) * (Decimal(start) + Decimal(target)) / 2
-    full = Decimal(ramp_up_days * target)
-    return {
-        "ramp_total_pieces": v.quantize(ramp_up_total, "0.01"),
-        "average_daily_pieces": v.quantize(ramp_up_total / ramp_up_days, "0.01"),
-        "full_rate_total_pieces": int(full),
-        "shortfall_pieces": v.quantize(full - ramp_up_total, "0.01"),
-        "daily_step_pieces": v.quantize(Decimal(target - start) / Decimal(ramp_up_days - 1), "0.01")
-        if ramp_up_days > 1
-        else Decimal(0),
-    }
-
-
-@C("bottleneck_cycle_minutes next_cycle_minutes shift_minutes=480")
-def bottleneck_relief(values: Values) -> dict[str, object]:
-    """Output gained when the bottleneck cycle drops to the next station.
-
-    Line output is set by the slowest station cycle; relieving it
-    only helps until the second-slowest station binds, so the gain
-    is capped at that next cycle rather than promised in full.
-    """
-    bottleneck = values.positive("bottleneck_cycle_minutes")
-    next_cycle = values.positive("next_cycle_minutes")
-    shift = values.positive("shift_minutes")
-    if next_cycle > bottleneck:
-        raise out_of_range(
-            "next_cycle_minutes cannot exceed the bottleneck cycle", field="next_cycle_minutes"
-        )
-    current = shift / bottleneck
-    relieved = shift / next_cycle
-    return {
-        "current_pieces_per_shift": v.quantize(current, "0.01"),
-        "relieved_pieces_per_shift": v.quantize(relieved, "0.01"),
-        "gain_pieces": v.quantize(relieved - current, "0.01"),
-        "gain_pct": pct(relieved - current, current),
-        "new_bottleneck_cycle_minutes": v.quantize(next_cycle, "0.0001"),
-    }
-
-
 @C("orders:i cartons_per_order:i cartons_per_container:i handling_cents_per_shipment:m")
 def shipment_consolidation(values: Values) -> dict[str, object]:
     """Handling saving from consolidating orders into full containers.
@@ -144,25 +87,6 @@ def shipment_consolidation(values: Values) -> dict[str, object]:
     }
 
 
-@C("carton_cbm container_cbm=67.7 utilisation_bp:bp=8500")
-def container_cartons(values: Values) -> CalcResult:
-    """Whole cartons that fit a container at a usable-volume share."""
-    carton = values.positive("carton_cbm")
-    container = values.positive("container_cbm")
-    utilisation = values.bp_frac("utilisation_bp")
-    if not 0 < utilisation <= 1:
-        raise out_of_range("utilisation_bp must be within 1..10000", field="utilisation_bp")
-    usable = container * utilisation
-    cartons = floor(usable / carton)
-    used = Decimal(cartons) * carton
-    return "fits" if cartons else "carton_too_large", {
-        "usable_cbm": v.quantize(usable, "0.0001"),
-        "cartons_fit": cartons,
-        "used_cbm": v.quantize(used, "0.0001"),
-        "fill_pct": pct(used, container),
-    }
-
-
 @C("remaining_task_days:i available_days:i buffer_bp:bp=1000")
 def tna_buffer(values: Values) -> CalcResult:
     """Buffered TNA duration against the days actually available."""
@@ -179,5 +103,41 @@ def tna_buffer(values: Values) -> CalcResult:
         "buffer_days": v.quantize(buffered - remaining),
     }
 
+
+C.models(
+    "ramp-up-output|start_daily_pieces:i target_daily_pieces:i ramp_days:i|"
+    "start:integer:start_daily_pieces,target:integer:target_daily_pieces,"
+    "ramp_up_days:integer:ramp_days|!2:out_of_range:ramp_days and target_daily_pieces must be "
+    "positive::ramp_up_days <= 0 or target <= 0;!2:out_of_range:start_daily_pieces cannot "
+    "exceed target_daily_pieces:start_daily_pieces:start > target;"
+    "ramp_up_total=Decimal(ramp_up_days) * (Decimal(start) + Decimal(target)) / 2;"
+    "full=Decimal(ramp_up_days * target)|-|ramp_total_pieces=v.quantize(ramp_up_total, '0.01');"
+    "average_daily_pieces=v.quantize(ramp_up_total / ramp_up_days, '0.01');"
+    "full_rate_total_pieces=int(full);shortfall_pieces=v.quantize(full - ramp_up_total, "
+    "'0.01');daily_step_pieces=v.quantize(Decimal(target - start) / Decimal(ramp_up_days - 1), "
+    "'0.01') if ramp_up_days > 1 else Decimal(0)|Total output while a line ramps linearly to "
+    "target daily rate.~New styles do not start at full pitch: output climbs in equal daily "
+    "steps from the first-day rate to target, so the ramp total is the trapezoid under that "
+    "line and the shortfall against target-from-day-one is what the ship date must absorb.",
+    "bottleneck-relief|bottleneck_cycle_minutes next_cycle_minutes shift_minutes=480|"
+    "bottleneck:positive:bottleneck_cycle_minutes,next_cycle:positive:next_cycle_minutes,"
+    "shift:positive:shift_minutes|!2:out_of_range:next_cycle_minutes cannot exceed the "
+    "bottleneck cycle:next_cycle_minutes:next_cycle > bottleneck;current=shift / bottleneck;"
+    "relieved=shift / next_cycle|-|current_pieces_per_shift=v.quantize(current, '0.01');"
+    "relieved_pieces_per_shift=v.quantize(relieved, '0.01');gain_pieces=v.quantize(relieved - "
+    "current, '0.01');gain_pct=pct(relieved - current, current);"
+    "new_bottleneck_cycle_minutes=v.quantize(next_cycle, '0.0001')|Output gained when the "
+    "bottleneck cycle drops to the next station.~Line output is set by the slowest station "
+    "cycle, relieving it only helps until the second-slowest station binds, so the gain is "
+    "capped at that next cycle rather than promised in full.",
+    "container-cartons|carton_cbm container_cbm=67.7 utilisation_bp:bp=8500|"
+    "carton:positive:carton_cbm,container:positive:container_cbm,"
+    "utilisation:bp_frac:utilisation_bp|!2:out_of_range:utilisation_bp must be within "
+    "1..10000:utilisation_bp:not 0 < utilisation <= 1;usable=container * utilisation;"
+    "cartons=floor(usable / carton);used=Decimal(cartons) * carton|fits carton_too_large "
+    "cartons|usable_cbm=v.quantize(usable, '0.0001');cartons_fit=cartons;"
+    "used_cbm=v.quantize(used, '0.0001');fill_pct=pct(used, container)|Whole cartons that fit "
+    "a container at a usable-volume share..",
+)
 
 LOGISTICS_CALCS: tuple[Calc, ...] = C.calcs + FREIGHT_CALCS + WAREHOUSE_CALCS

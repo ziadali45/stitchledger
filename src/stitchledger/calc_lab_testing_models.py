@@ -8,34 +8,11 @@ state margin against the limit, not just pass or fail.
 
 from __future__ import annotations
 
-from decimal import Decimal
-
 from stitchledger import validate as v
 from stitchledger.engine import Calc, CalcResult, Values, grouped
 from stitchledger.errors import out_of_range
 
 C = grouped("quality")
-
-
-@C("extract_ph min_ph max_ph")
-def ph_extract_margin(values: Values) -> CalcResult:
-    """Aqueous extract pH inside the buyer band, margin to edges.
-
-    pH outside the band irritates skin and signals poor rinsing;
-    margin to the nearer edge states how much process drift the
-    finish tolerates before the next test fails.
-    """
-    extract_ph = values.positive("extract_ph")
-    min_ph = values.positive("min_ph")
-    max_ph = values.positive("max_ph")
-    if min_ph >= max_ph:
-        raise out_of_range("min_ph must be below max_ph", field="min_ph")
-    margin = min(extract_ph - min_ph, max_ph - extract_ph)
-    return "ph_outside_band" if margin < 0 else "ph_held", {
-        "extract_ph": v.quantize(extract_ph),
-        "margin_ph": v.quantize(margin),
-        "band_width": v.quantize(max_ph - min_ph),
-    }
 
 
 @C("stretched_cm original_cm recovery_bp:bp")
@@ -56,27 +33,6 @@ def elastic_recovery_check(values: Values) -> CalcResult:
         "extension_cm": v.quantize(extension),
         "extension_pct": v.quantize(extension * 100 / original_cm),
         "max_residual_cm": v.quantize(extension * (1 - recovery_floor)),
-    }
-
-
-@C("tests:i passed:i retests:i")
-def lab_first_pass_rate(values: Values) -> CalcResult:
-    """Laboratory first-pass rate with retest load stated.
-
-    Tests passing first time over all tests, with retests
-    counted, is the laboratory version of right-first-time;
-    a low rate is production variation measured at the bench.
-    """
-    test_count = values.positive_int("tests")
-    passed_count = values.positive_int("passed")
-    retest_count = values.positive_int("retests")
-    if passed_count > test_count:
-        raise out_of_range("passed cannot exceed tests", field="passed")
-    pass_share = Decimal(passed_count) / test_count
-    return "lab_pass_low" if pass_share < Decimal("0.9") else "lab_pass_held", {
-        "first_pass_pct": v.quantize(pass_share * 100),
-        "failed_tests": test_count - passed_count,
-        "retests": retest_count,
     }
 
 
@@ -143,6 +99,26 @@ C.models(
     "repellency minimum.~Millimetres of water column held before penetration is the rainwear "
     "claim, margin states whether coating variation still leaves the garment waterproof as "
     "sold.",
+)
+
+
+C.models(
+    "ph-extract-margin|extract_ph min_ph max_ph|extract_ph:positive:extract_ph,"
+    "min_ph:positive:min_ph,max_ph:positive:max_ph|!2:out_of_range:min_ph must be below "
+    "max_ph:min_ph:min_ph >= max_ph;margin=min(extract_ph - min_ph, max_ph - extract_ph)|"
+    "ph_outside_band ph_held margin < 0|extract_ph=v.quantize(extract_ph);"
+    "margin_ph=v.quantize(margin);band_width=v.quantize(max_ph - min_ph)|Aqueous extract pH "
+    "inside the buyer band, margin to edges.~pH outside the band irritates skin and signals "
+    "poor rinsing, margin to the nearer edge states how much process drift the finish "
+    "tolerates before the next test fails.",
+    "lab-first-pass-rate|tests:i passed:i retests:i|test_count:positive_int:tests,"
+    "passed_count:positive_int:passed,retest_count:positive_int:retests|!2:out_of_range:passed "
+    "cannot exceed tests:passed:passed_count > test_count;pass_share=Decimal(passed_count) / "
+    "test_count|lab_pass_low lab_pass_held pass_share < Decimal('0.9')|"
+    "first_pass_pct=v.quantize(pass_share * 100);failed_tests=test_count - passed_count;"
+    "retests=retest_count|Laboratory first-pass rate with retest load stated.~Tests passing "
+    "first time over all tests, with retests counted, is the laboratory version of "
+    "right-first-time, a low rate is production variation measured at the bench.",
 )
 
 LAB_TESTING_MODEL_CALCS: tuple[Calc, ...] = C.calcs

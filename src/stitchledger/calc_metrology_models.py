@@ -43,49 +43,6 @@ def tolerance_consumption(values: Values) -> CalcResult:
     }
 
 
-@C("spec_low spec_high process_mean process_sd")
-def process_capability_index(values: Values) -> CalcResult:
-    """Process capability Cpk from specification and process spread.
-
-    Distance from mean to nearest limit over three standard
-    deviations is Cpk; below 1.33 the process makes defects
-    by design, however hard inspection works.
-    """
-    low = values.decimal("spec_low")
-    high = values.decimal("spec_high")
-    mean = values.decimal("process_mean")
-    sd = values.positive("process_sd")
-    if high <= low:
-        raise out_of_range("spec_high must exceed spec_low", field="spec_high")
-    cpk = min((high - mean) / (3 * sd), (mean - low) / (3 * sd))
-    cp = (high - low) / (6 * sd)
-    return "capable" if cpk >= Decimal("1.33") else "not_capable", {
-        "cpk": v.quantize(cpk, "0.0001"),
-        "cp": v.quantize(cp, "0.0001"),
-        "centring_offset": v.quantize(mean - (low + high) / 2, "0.0001"),
-    }
-
-
-@C("first_pass:i total:i")
-def first_pass_yield_rate(values: Values) -> CalcResult:
-    """First-pass yield share and rework load implied by it.
-
-    Units passing without rework over total states hidden
-    factory size; rework units beside it price the yield
-    gap in pieces, not percentages alone.
-    """
-    first_pass = values.positive_int("first_pass")
-    total = values.positive_int("total")
-    if first_pass > total:
-        raise out_of_range("first_pass cannot exceed total", field="first_pass")
-    share = Decimal(first_pass) / total
-    return "yield_low" if share < Decimal("0.9") else "yield_held", {
-        "first_pass_yield_pct": v.quantize(share * 100),
-        "rework_units": total - first_pass,
-        "total_units": total,
-    }
-
-
 C.models(
     "measurement-uncertainty-budget|uncertainty tolerance_width|"
     "uncertainty:positive:uncertainty,tolerance:positive:tolerance_width|share=uncertainty / "
@@ -163,6 +120,26 @@ C.models(
     "2, '0.0001');sample_size=sample_size|Standard error of a measurement mean at stated "
     "sample size.~Sample standard deviation over root sample size states how far the reported "
     "mean may sit from truth, it prices larger samples against tighter decisions in one figure.",
+)
+
+
+C.models(
+    "process-capability-index|spec_low spec_high process_mean process_sd|low:decimal:spec_low,"
+    "high:decimal:spec_high,mean:decimal:process_mean,sd:positive:process_sd|"
+    "!2:out_of_range:spec_high must exceed spec_low:spec_high:high <= low;cpk=min((high - "
+    "mean) / (3 * sd), (mean - low) / (3 * sd));cp=(high - low) / (6 * sd)|capable not_capable "
+    "cpk >= Decimal('1.33')|cpk=v.quantize(cpk, '0.0001');cp=v.quantize(cp, '0.0001');"
+    "centring_offset=v.quantize(mean - (low + high) / 2, '0.0001')|Process capability Cpk from "
+    "specification and process spread.~Distance from mean to nearest limit over three standard "
+    "deviations is Cpk, below 1.33 the process makes defects by design, however hard "
+    "inspection works.",
+    "first-pass-yield-rate|first_pass:i total:i|first_pass:positive_int:first_pass,"
+    "total:positive_int:total|!2:out_of_range:first_pass cannot exceed "
+    "total:first_pass:first_pass > total;share=Decimal(first_pass) / total|yield_low "
+    "yield_held share < Decimal('0.9')|first_pass_yield_pct=v.quantize(share * 100);"
+    "rework_units=total - first_pass;total_units=total|First-pass yield share and rework load "
+    "implied by it.~Units passing without rework over total states hidden factory size, rework "
+    "units beside it price the yield gap in pieces, not percentages alone.",
 )
 
 METROLOGY_MODEL_CALCS: tuple[Calc, ...] = C.calcs

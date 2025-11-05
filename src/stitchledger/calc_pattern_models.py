@@ -18,50 +18,6 @@ from stitchledger.errors import out_of_range
 C = grouped("production")
 
 
-@C("hip_cm waist_cm darts:i")
-def dart_intake_distribution(values: Values) -> CalcResult:
-    """Hip-to-waist intake shared across the stated darts.
-
-    One deep dart distorts the cloth around its point; pattern rooms
-    split intake so no single dart carries more than about four
-    centimetres, and the per-dart figure is that decision in numbers.
-    """
-    hip = values.positive("hip_cm")
-    waist = values.positive("waist_cm")
-    dart_count = values.positive_int("darts")
-    intake = hip - waist
-    if intake <= 0:
-        raise out_of_range("hip_cm must exceed waist_cm for dart intake", field="hip_cm")
-    per_dart = intake / dart_count
-    return "split_darts" if per_dart > 4 else "balanced", {
-        "intake_cm": v.quantize(intake),
-        "per_dart_cm": v.quantize(per_dart),
-        "dart_point_allowance_cm": v.quantize(per_dart / 2),
-    }
-
-
-@C("finished_width_cm gather_ratio seam_allowance_cm=1.5 panels:i=1")
-def gather_ratio_consumption(values: Values) -> CalcResult:
-    """Cut width for a gathered panel at a stated fullness ratio.
-
-    Gathering pulls a wide cut down to the finished width; the ratio
-    is the fullness the buyer sees, and the seam allowance is added
-    per panel edge before the cloth is costed, not after.
-    """
-    gather_finished = values.positive("finished_width_cm")
-    gather_ratio = values.positive("gather_ratio")
-    allowance = values.decimal("seam_allowance_cm")
-    panel_count = values.positive_int("panels")
-    if gather_ratio < 1:
-        raise out_of_range("gather_ratio below 1 is easing, not gathering", field="gather_ratio")
-    cut_width = gather_finished * gather_ratio + 2 * allowance
-    return "full_gather" if gather_ratio >= 2 else "soft_gather", {
-        "cut_width_cm": v.quantize(cut_width),
-        "total_cut_cm": v.quantize(cut_width * panel_count),
-        "fullness_cloth_cm": v.quantize(gather_finished * (gather_ratio - 1) * panel_count),
-    }
-
-
 @C("body_cm garment_cm min_ease_cm max_ease_cm")
 def ease_allowance_check(values: Values) -> CalcResult:
     """Wearing ease of a garment measurement against its stated band.
@@ -104,73 +60,6 @@ def sleeve_cap_ease(values: Values) -> CalcResult:
         "cap_ease_cm": v.quantize(cap_ease),
         "ease_over_target_cm": v.quantize(cap_ease - ease_target),
         "ease_pct_of_armhole": v.quantize(cap_ease * 100 / armhole),
-    }
-
-
-@C("waist_cm band_rest_cm stretch_bp:bp")
-def waistband_stretch_fit(values: Values) -> CalcResult:
-    """Elastic waistband rest length stretched to the waist measure.
-
-    The band is cut shorter than the waist and stretches to fit; the
-    working stretch must stay inside the elastic's stated recovery
-    range or the waistband grows loose within a few wears.
-    """
-    waist = values.positive("waist_cm")
-    band_rest = values.positive("band_rest_cm")
-    stretch_limit = values.bp_frac("stretch_bp")
-    if band_rest >= waist:
-        raise out_of_range("band_rest_cm must be below waist_cm to grip", field="band_rest_cm")
-    working_stretch = (waist - band_rest) / band_rest
-    return "overstretched" if working_stretch > stretch_limit else "grips", {
-        "working_stretch_pct": v.quantize(working_stretch * 100),
-        "stretch_headroom_pct": v.quantize((stretch_limit - working_stretch) * 100),
-        "negative_ease_cm": v.quantize(waist - band_rest),
-    }
-
-
-@C("placket_length_cm overlap_cm buttons:i button_diameter_mm")
-def placket_overlap_plan(values: Values) -> CalcResult:
-    """Button spacing and overlap cover along a placket.
-
-    Buttons share the placket length between first and last hole;
-    the overlap must cover the button diameter with cloth to spare
-    or the placket gapes between buttons under strain.
-    """
-    placket_length = values.positive("placket_length_cm")
-    overlap = values.positive("overlap_cm")
-    button_count = values.positive_int("buttons")
-    button_diameter = values.positive("button_diameter_mm")
-    if button_count < 2:
-        raise out_of_range("buttons must be at least 2 to space a placket", field="buttons")
-    spacing = placket_length / (button_count - 1)
-    cover_margin = overlap * 10 - button_diameter
-    return "gapes" if cover_margin < 5 else "covered", {
-        "button_spacing_cm": v.quantize(spacing),
-        "cover_margin_mm": v.quantize(cover_margin),
-        "holes_per_metre": v.quantize(Decimal(button_count) * 100 / placket_length),
-    }
-
-
-@C("base_cm grade_increment_cm sizes:i size_step:i=1")
-def grade_rule_stack(values: Values) -> CalcResult:
-    """Measurement at a graded size from the base and increment.
-
-    Grading moves each point of measure by a stated increment per
-    size; the stack from the smallest to the largest size is where
-    a small increment error becomes a fit failure at the extremes.
-    """
-    base_measure = values.positive("base_cm")
-    increment = values.decimal("grade_increment_cm")
-    size_count = values.positive_int("sizes")
-    size_step = values.integer("size_step")
-    if size_step >= size_count:
-        raise out_of_range("size_step must land inside the size range", field="size_step")
-    graded = base_measure + increment * size_step
-    return "extreme_size" if size_step in (0, size_count - 1) else "core_size", {
-        "graded_cm": v.quantize(graded),
-        "smallest_cm": v.quantize(base_measure),
-        "largest_cm": v.quantize(base_measure + increment * (size_count - 1)),
-        "total_spread_cm": v.quantize(increment * (size_count - 1)),
     }
 
 
@@ -263,6 +152,60 @@ C.models(
     "cup:positive:cup_depth_cm|-|mould_matches mould_off abs(mould - cup) <= Decimal('0.5')|"
     "depth_margin_cm=v.quantize(mould - cup, '0.01')|Moulded cup depth against the graded cup "
     "depth..",
+)
+
+
+C.models(
+    "dart-intake-distribution|hip_cm waist_cm darts:i|hip:positive:hip_cm,"
+    "waist:positive:waist_cm,dart_count:positive_int:darts|intake=hip - waist;"
+    "!2:out_of_range:hip_cm must exceed waist_cm for dart intake:hip_cm:intake <= 0;"
+    "per_dart=intake / dart_count|split_darts balanced per_dart > 4|"
+    "intake_cm=v.quantize(intake);per_dart_cm=v.quantize(per_dart);"
+    "dart_point_allowance_cm=v.quantize(per_dart / 2)|Hip-to-waist intake shared across the "
+    "stated darts.~One deep dart distorts the cloth around its point, pattern rooms split "
+    "intake so no single dart carries more than about four centimetres, and the per-dart "
+    "figure is that decision in numbers.",
+    "gather-ratio-consumption|finished_width_cm gather_ratio seam_allowance_cm=1.5 panels:i=1|"
+    "gather_finished:positive:finished_width_cm,gather_ratio:positive:gather_ratio,"
+    "allowance:decimal:seam_allowance_cm,panel_count:positive_int:panels|"
+    "!2:out_of_range:gather_ratio below 1 is easing, not gathering:gather_ratio:gather_ratio < "
+    "1;cut_width=gather_finished * gather_ratio + 2 * allowance|full_gather soft_gather "
+    "gather_ratio >= 2|cut_width_cm=v.quantize(cut_width);total_cut_cm=v.quantize(cut_width * "
+    "panel_count);fullness_cloth_cm=v.quantize(gather_finished * (gather_ratio - 1) * "
+    "panel_count)|Cut width for a gathered panel at a stated fullness ratio.~Gathering pulls a "
+    "wide cut down to the finished width, the ratio is the fullness the buyer sees, and the "
+    "seam allowance is added per panel edge before the cloth is costed, not after.",
+    "waistband-stretch-fit|waist_cm band_rest_cm stretch_bp:bp|waist:positive:waist_cm,"
+    "band_rest:positive:band_rest_cm,stretch_limit:bp_frac:stretch_bp|"
+    "!2:out_of_range:band_rest_cm must be below waist_cm to grip:band_rest_cm:band_rest >= "
+    "waist;working_stretch=(waist - band_rest) / band_rest|overstretched grips working_stretch "
+    "> stretch_limit|working_stretch_pct=v.quantize(working_stretch * 100);"
+    "stretch_headroom_pct=v.quantize((stretch_limit - working_stretch) * 100);"
+    "negative_ease_cm=v.quantize(waist - band_rest)|Elastic waistband rest length stretched to "
+    "the waist measure.~The band is cut shorter than the waist and stretches to fit, the "
+    "working stretch must stay inside the elastic's stated recovery range or the waistband "
+    "grows loose within a few wears.",
+    "placket-overlap-plan|placket_length_cm overlap_cm buttons:i button_diameter_mm|"
+    "placket_length:positive:placket_length_cm,overlap:positive:overlap_cm,"
+    "button_count:positive_int:buttons,button_diameter:positive:button_diameter_mm|"
+    "!2:out_of_range:buttons must be at least 2 to space a placket:buttons:button_count < 2;"
+    "spacing=placket_length / (button_count - 1);cover_margin=overlap * 10 - button_diameter|"
+    "gapes covered cover_margin < 5|button_spacing_cm=v.quantize(spacing);"
+    "cover_margin_mm=v.quantize(cover_margin);holes_per_metre=v.quantize(Decimal(button_count) "
+    "* 100 / placket_length)|Button spacing and overlap cover along a placket.~Buttons share "
+    "the placket length between first and last hole, the overlap must cover the button "
+    "diameter with cloth to spare or the placket gapes between buttons under strain.",
+    "grade-rule-stack|base_cm grade_increment_cm sizes:i size_step:i=1|"
+    "base_measure:positive:base_cm,increment:decimal:grade_increment_cm,"
+    "size_count:positive_int:sizes,size_step:integer:size_step|!2:out_of_range:size_step must "
+    "land inside the size range:size_step:size_step >= size_count;graded=base_measure + "
+    "increment * size_step|extreme_size core_size size_step in (0, size_count - 1)|"
+    "graded_cm=v.quantize(graded);smallest_cm=v.quantize(base_measure);"
+    "largest_cm=v.quantize(base_measure + increment * (size_count - 1));"
+    "total_spread_cm=v.quantize(increment * (size_count - 1))|Measurement at a graded size "
+    "from the base and increment.~Grading moves each point of measure by a stated increment "
+    "per size, the stack from the smallest to the largest size is where a small increment "
+    "error becomes a fit failure at the extremes.",
 )
 
 PATTERN_MODEL_CALCS: tuple[Calc, ...] = C.calcs

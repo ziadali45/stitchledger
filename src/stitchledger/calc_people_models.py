@@ -140,33 +140,6 @@ def overtime_output_curve(values: Values) -> CalcResult:
     )
 
 
-@C("target_pieces_per_day ramp_weeks:i start_bp:bp=4000")
-def trainee_ramp_output(values: Values) -> CalcResult:
-    """Pieces a trainee produces across a linear ramp to target output.
-
-    Efficiency climbs linearly from the stated start share to full
-    target over the ramp weeks, five days a week. The shortfall
-    against a mature operator is the capacity planning must not
-    promise from a new hire's first month.
-    """
-    target = values.positive("target_pieces_per_day")
-    weeks = values.positive_int("ramp_weeks")
-    start = values.bp_frac("start_bp")
-    if not 0 < start < 1:
-        raise out_of_range("start_bp must be inside 1..9999", field="start_bp")
-    trainee_ramp_days = weeks * 5
-    average_share = (start + 1) / 2
-    produced = target * trainee_ramp_days * average_share
-    mature = target * trainee_ramp_days
-    return "ramp_long" if weeks > 8 else "ramp_standard", {
-        "ramp_days": trainee_ramp_days,
-        "average_efficiency_pct": pct(average_share, Decimal(1)),
-        "trainee_pieces": v.quantize(produced),
-        "mature_pieces": v.quantize(mature),
-        "shortfall_pieces": v.quantize(mature - produced),
-    }
-
-
 @C("operators:i absence_bp:bp daily_output_per_operator:i cover_cost_cents_per_day:i")
 def absence_day_cost(values: Values) -> CalcResult:
     """Expected daily cost of absence: lost pieces plus cover spend.
@@ -291,6 +264,22 @@ C.models(
     "20|wearers_per_session=v.quantize(Decimal(wearers) / sessions, '0.1');"
     "total_minutes=v.quantize(minutes * sessions, '0.1')|Fitting-session capacity against the "
     "wearer population..",
+)
+
+
+C.models(
+    "trainee-ramp-output|target_pieces_per_day ramp_weeks:i start_bp:bp=4000|"
+    "target:positive:target_pieces_per_day,weeks:positive_int:ramp_weeks,"
+    "start:bp_frac:start_bp|!2:out_of_range:start_bp must be inside 1..9999:start_bp:not 0 < "
+    "start < 1;trainee_ramp_days=weeks * 5;average_share=(start + 1) / 2;produced=target * "
+    "trainee_ramp_days * average_share;mature=target * trainee_ramp_days|ramp_long "
+    "ramp_standard weeks > 8|ramp_days=trainee_ramp_days;"
+    "average_efficiency_pct=pct(average_share, Decimal(1));trainee_pieces=v.quantize(produced);"
+    "mature_pieces=v.quantize(mature);shortfall_pieces=v.quantize(mature - produced)|Pieces a "
+    "trainee produces across a linear ramp to target output.~Efficiency climbs linearly from "
+    "the stated start share to full target over the ramp weeks, five days a week. The "
+    "shortfall against a mature operator is the capacity planning must not promise from a new "
+    "hire's first month."
 )
 
 PEOPLE_MODEL_CALCS: tuple[Calc, ...] = C.calcs
