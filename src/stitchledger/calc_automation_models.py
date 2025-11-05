@@ -8,33 +8,9 @@ equipment cases carry arithmetic, not vendor promises.
 
 from __future__ import annotations
 
-from decimal import Decimal
-
-from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped
-from stitchledger.errors import out_of_range
+from stitchledger.engine import Calc, grouped
 
 C = grouped("production")
-
-
-@C("run_hours available_hours")
-def equipment_utilisation_rate(values: Values) -> CalcResult:
-    """Equipment utilisation share of available hours actually run.
-
-    Run over available hours states whether capital sweats or
-    idles; below half, the next machine is a scheduling
-    problem wearing a purchase order.
-    """
-    run_hours = values.positive("run_hours")
-    available_hours = values.positive("available_hours")
-    if run_hours > available_hours:
-        raise out_of_range("run_hours cannot exceed available_hours", field="run_hours")
-    share = run_hours / available_hours
-    return "utilisation_low" if share < Decimal("0.5") else "utilisation_held", {
-        "utilisation_pct": v.quantize(share * 100),
-        "idle_hours": v.quantize(available_hours - run_hours),
-        "run_hours": v.quantize(run_hours),
-    }
 
 
 C.models(
@@ -125,6 +101,18 @@ C.models(
     "per worker against stated productivity gain.~Training hours over workers states "
     "investment per head, gain share beside it frames payback discussion with the assumption "
     "named, not buried.",
+)
+
+
+C.models(
+    "equipment-utilisation-rate|run_hours available_hours|run_hours:positive:run_hours,"
+    "available_hours:positive:available_hours|!2:out_of_range:run_hours cannot exceed "
+    "available_hours:run_hours:run_hours > available_hours;share=run_hours / available_hours|"
+    "utilisation_low utilisation_held share < Decimal('0.5')|utilisation_pct=v.quantize(share "
+    "* 100);idle_hours=v.quantize(available_hours - run_hours);run_hours=v.quantize(run_hours)|"
+    "Equipment utilisation share of available hours actually run.~Run over available hours "
+    "states whether capital sweats or idles, below half, the next machine is a scheduling "
+    "problem wearing a purchase order."
 )
 
 AUTOMATION_MODEL_CALCS: tuple[Calc, ...] = C.calcs

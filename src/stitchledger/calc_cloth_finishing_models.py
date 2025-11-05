@@ -8,54 +8,9 @@ shearing machine -- are the numbers a finishing range is set by.
 
 from __future__ import annotations
 
-from decimal import Decimal
-
-from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped
-from stitchledger.errors import out_of_range
+from stitchledger.engine import Calc, grouped
 
 C = grouped("production")
-
-
-@C("coating_gsm fabric_gsm solids_bp:bp")
-def coating_add_on(values: Values) -> CalcResult:
-    """Dry coating add-on and wet paste needed at stated solids.
-
-    Coating weight is bought as paste but measured dry on cloth;
-    the solids share converts the recipe to the add-on the buyer
-    specification and the water load both depend on.
-    """
-    coating_gsm = values.positive("coating_gsm")
-    base_gsm = values.positive("fabric_gsm")
-    solids = values.bp_frac("solids_bp")
-    if solids <= 0:
-        raise out_of_range("solids_bp must be positive", field="solids_bp")
-    wet_paste = coating_gsm / solids
-    return "heavy_coating" if coating_gsm > base_gsm / 2 else "light_coating", {
-        "wet_paste_gsm": v.quantize(wet_paste),
-        "water_to_dry_gsm": v.quantize(wet_paste - coating_gsm),
-        "coated_gsm": v.quantize(base_gsm + coating_gsm),
-    }
-
-
-@C("recovery_angle_degrees folded_angle_degrees=180")
-def crease_recovery_angle(values: Values) -> CalcResult:
-    """Crease recovery as the share of the fold angle recovered.
-
-    Wrinkle resistance is measured by how far a folded specimen
-    opens again; the recovered share of the fold is the grade the
-    easy-care claim on the care label rests on.
-    """
-    recovery_angle = values.positive("recovery_angle_degrees")
-    folded_angle = values.positive("folded_angle_degrees")
-    if recovery_angle > folded_angle:
-        raise out_of_range("recovery cannot exceed the fold angle", field="recovery_angle_degrees")
-    recovery_share = recovery_angle / folded_angle
-    return "easy_care" if recovery_share >= Decimal("0.75") else "creases", {
-        "recovery_pct": v.quantize(recovery_share * 100),
-        "unrecovered_degrees": v.quantize(folded_angle - recovery_angle),
-        "recovery_angle_degrees": v.quantize(recovery_angle),
-    }
 
 
 C.models(
@@ -213,6 +168,28 @@ C.models(
     "cost per garment and across the order.~Coated zips price by length, so centimetres times "
     "the rate is the per-garment trim cost buyers challenge first, across the order it states "
     "the purchase commitment.",
+)
+
+
+C.models(
+    "coating-add-on|coating_gsm fabric_gsm solids_bp:bp|coating_gsm:positive:coating_gsm,"
+    "base_gsm:positive:fabric_gsm,solids:bp_frac:solids_bp|!2:out_of_range:solids_bp must be "
+    "positive:solids_bp:solids <= 0;wet_paste=coating_gsm / solids|heavy_coating light_coating "
+    "coating_gsm > base_gsm / 2|wet_paste_gsm=v.quantize(wet_paste);"
+    "water_to_dry_gsm=v.quantize(wet_paste - coating_gsm);coated_gsm=v.quantize(base_gsm + "
+    "coating_gsm)|Dry coating add-on and wet paste needed at stated solids.~Coating weight is "
+    "bought as paste but measured dry on cloth, the solids share converts the recipe to the "
+    "add-on the buyer specification and the water load both depend on.",
+    "crease-recovery-angle|recovery_angle_degrees folded_angle_degrees=180|"
+    "recovery_angle:positive:recovery_angle_degrees,folded_angle:positive:folded_angle_degrees|"
+    "!2:out_of_range:recovery cannot exceed the fold "
+    "angle:recovery_angle_degrees:recovery_angle > folded_angle;recovery_share=recovery_angle "
+    "/ folded_angle|easy_care creases recovery_share >= Decimal('0.75')|"
+    "recovery_pct=v.quantize(recovery_share * 100);unrecovered_degrees=v.quantize(folded_angle "
+    "- recovery_angle);recovery_angle_degrees=v.quantize(recovery_angle)|Crease recovery as "
+    "the share of the fold angle recovered.~Wrinkle resistance is measured by how far a folded "
+    "specimen opens again, the recovered share of the fold is the grade the easy-care claim on "
+    "the care label rests on.",
 )
 
 CLOTH_FINISHING_MODEL_CALCS: tuple[Calc, ...] = C.calcs

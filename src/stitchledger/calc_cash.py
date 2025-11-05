@@ -58,27 +58,6 @@ def early_ship_discount(values: Values) -> CalcResult:
     }
 
 
-@C("note_cents:i invoice_cents:i deduct_bp:bp")
-def debit_note_settlement(values: Values) -> CalcResult:
-    """Debit-note recovery split between cash and invoice deduction.
-
-    Buyers often deduct part of a debit note from the next invoice and
-    wire the rest; the split must still sum to the note, with the
-    deduction capped at the invoice value so it cannot go negative.
-    """
-    note = values.positive_int("note_cents")
-    invoice = values.positive_int("invoice_cents")
-    deduct_bp = values.bp_frac("deduct_bp")
-    if not 0 <= deduct_bp <= 1:
-        raise out_of_range("deduct_bp must be within 0..10000", field="deduct_bp")
-    deduction = min(ceil(Decimal(note) * deduct_bp), invoice)
-    return "fully_deducted" if deduction == note else "part_cash", {
-        "deduction_cents": deduction,
-        "cash_cents": note - deduction,
-        "invoice_after_cents": invoice - deduction,
-    }
-
-
 @C("order_value_cents:i penalty_bp_per_week:bp cap_bp:bp=1000 weeks:i")
 def late_week_projection(values: Values) -> CalcResult:
     """Penalty exposure if shipment slips a stated number of weeks.
@@ -204,5 +183,17 @@ def hedging_cost(values: Values) -> CalcResult:
         "break_even_move_bp": int(premium_bp * 10_000),
     }
 
+
+C.models(
+    "debit-note-settlement|note_cents:i invoice_cents:i deduct_bp:bp|"
+    "note:positive_int:note_cents,invoice:positive_int:invoice_cents,"
+    "deduct_bp:bp_frac:deduct_bp|!2:out_of_range:deduct_bp must be within "
+    "0..10000:deduct_bp:not 0 <= deduct_bp <= 1;deduction=min(ceil(Decimal(note) * deduct_bp), "
+    "invoice)|fully_deducted part_cash deduction == note|deduction_cents=deduction;"
+    "cash_cents=note - deduction;invoice_after_cents=invoice - deduction|Debit-note recovery "
+    "split between cash and invoice deduction.~Buyers often deduct part of a debit note from "
+    "the next invoice and wire the rest, the split must still sum to the note, with the "
+    "deduction capped at the invoice value so it cannot go negative."
+)
 
 CASH_CALCS: tuple[Calc, ...] = C.calcs + MARGIN_CALCS

@@ -46,38 +46,6 @@ def tech_pack_change_cost(values: Values) -> CalcResult:
     }
 
 
-@C("cost_cents:i target_margin_bp:bp=4000 price_step_cents:i=100 max_price_cents:i=0")
-def price_point_ladder(values: Values) -> CalcResult:
-    """Price-point ladder: exact margin price ceiled to a ticket step.
-
-    Retail prices live on ladder points, not on exact margin
-    arithmetic. Ceiling to the step protects the target margin; the
-    uplift and realised margin state what the ladder point gives
-    back, and a stated ceiling names when the point breaks it.
-    """
-    cost = values.positive_int("cost_cents")
-    margin = values.bp_frac("target_margin_bp")
-    step = values.positive_int("price_step_cents")
-    ceiling_price = values.integer("max_price_cents")
-    if margin < 0 or margin >= 1:
-        raise out_of_range("target_margin_bp must be inside 0..9999", field="target_margin_bp")
-    if ceiling_price < 0:
-        raise out_of_range("max_price_cents must not be negative", field="max_price_cents")
-    exact = Decimal(cost) / (1 - margin)
-    ladder = ceil(exact / step) * step
-    realised = pct(Decimal(ladder - cost), Decimal(ladder))
-    return (
-        "above_price_ceiling" if ceiling_price and ladder > ceiling_price else "ladder_healthy",
-        {
-            "exact_price_cents": v.quantize(exact),
-            "ladder_price_cents": ladder,
-            "uplift_cents": v.quantize(Decimal(ladder) - exact),
-            "realised_margin_pct": realised,
-            "margin_cents": ladder - cost,
-        },
-    )
-
-
 @C("price_cents:i cost_cents:i discount_bp:bp base_units:i lift_bp:bp")
 def promotional_lift_margin(values: Values) -> CalcResult:
     """Whether promotional lift pays for the discount that bought it.
@@ -216,6 +184,24 @@ C.models(
     "minimum guarantee.~A licence pays the greater of earned royalty and the guarantee, an "
     "advance is recovered against that payable, not added to it. When the guarantee binds, the "
     "shortfall is the cost of volume that did not arrive.",
+)
+
+
+C.models(
+    "price-point-ladder|cost_cents:i target_margin_bp:bp=4000 price_step_cents:i=100 "
+    "max_price_cents:i=0|cost:positive_int:cost_cents,margin:bp_frac:target_margin_bp,"
+    "step:positive_int:price_step_cents,ceiling_price:integer:max_price_cents|"
+    "!2:out_of_range:target_margin_bp must be inside 0..9999:target_margin_bp:margin < 0 or "
+    "margin >= 1;!2:out_of_range:max_price_cents must not be "
+    "negative:max_price_cents:ceiling_price < 0;exact=Decimal(cost) / (1 - margin);"
+    "ladder=ceil(exact / step) * step;realised=pct(Decimal(ladder - cost), Decimal(ladder))|"
+    "above_price_ceiling ladder_healthy ceiling_price and ladder > ceiling_price|"
+    "exact_price_cents=v.quantize(exact);ladder_price_cents=ladder;"
+    "uplift_cents=v.quantize(Decimal(ladder) - exact);realised_margin_pct=realised;"
+    "margin_cents=ladder - cost|Price-point ladder: exact margin price ceiled to a ticket "
+    "step.~Retail prices live on ladder points, not on exact margin arithmetic. Ceiling to the "
+    "step protects the target margin, the uplift and realised margin state what the ladder "
+    "point gives back, and a stated ceiling names when the point breaks it."
 )
 
 CHANNEL_MODEL_CALCS: tuple[Calc, ...] = C.calcs

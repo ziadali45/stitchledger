@@ -73,49 +73,6 @@ def cutting_waste(values: Values) -> dict[str, object]:
     }
 
 
-@C("machines:i shift_minutes=480 downtime_minutes_per_machine")
-def machine_utilisation(values: Values) -> dict[str, object]:
-    """Running share of available machine-minutes after downtime."""
-    machines = values.positive_int("machines")
-    shift = values.positive("shift_minutes")
-    downtime = values.decimal("downtime_minutes_per_machine")
-    if downtime > shift:
-        raise out_of_range("downtime cannot exceed the shift", field="downtime_minutes_per_machine")
-    available = Decimal(machines) * shift
-    lost = Decimal(machines) * downtime
-    running = available - lost
-    return {
-        "available_machine_minutes": v.quantize(available, "0.01"),
-        "running_machine_minutes": v.quantize(running, "0.01"),
-        "lost_machine_minutes": v.quantize(lost, "0.01"),
-        "utilisation_pct": pct(running, available),
-    }
-
-
-@C("changeovers:i minutes_per_changeover shift_minutes=480 pitch_minutes")
-def changeover_loss(values: Values) -> dict[str, object]:
-    """Pieces lost to style changeovers inside one shift.
-
-    Each changeover stops the line for its stated minutes; at the
-    balanced pitch those minutes convert directly to pieces that
-    cannot be sewn, which is the number planning must recover.
-    """
-    changeovers = values.integer("changeovers")
-    minutes_each = values.positive("minutes_per_changeover")
-    shift = values.positive("shift_minutes")
-    pitch = values.positive("pitch_minutes")
-    lost = Decimal(changeovers) * minutes_each
-    if lost > shift:
-        raise out_of_range("changeover minutes exceed the shift", field="changeovers")
-    return {
-        "lost_minutes": v.quantize(lost, "0.01"),
-        "productive_minutes": v.quantize(shift - lost, "0.01"),
-        "pieces_lost": v.quantize(lost / pitch, "0.01"),
-        "pieces_remaining_capacity": v.quantize((shift - lost) / pitch, "0.01"),
-        "loss_pct": pct(lost, shift),
-    }
-
-
 C.models(
     "cut-to-ship|cut_pieces:i shipped_pieces:i allowed_short_bp:bp=100|cut:integer:cut_pieces,"
     "shipped:integer:shipped_pieces,allowed_bp:bp_frac:allowed_short_bp|short=cut - shipped;"
@@ -156,6 +113,29 @@ C.models(
     " '0.01');actual_pieces=v.quantize(actual, '0.01');lost_pieces=v.quantize(ideal - actual, "
     "'0.01');balance_efficiency_pct=pct(theoretical, pitch)|Output lost to line imbalance: "
     "theoretical versus bottleneck pitch.."
+)
+
+
+C.models(
+    "machine-utilisation|machines:i shift_minutes=480 downtime_minutes_per_machine|"
+    "machines:positive_int:machines,shift:positive:shift_minutes,"
+    "downtime:decimal:downtime_minutes_per_machine|!2:out_of_range:downtime cannot exceed the "
+    "shift:downtime_minutes_per_machine:downtime > shift;available=Decimal(machines) * shift;"
+    "lost=Decimal(machines) * downtime;running=available - lost|-|"
+    "available_machine_minutes=v.quantize(available, '0.01');"
+    "running_machine_minutes=v.quantize(running, '0.01');lost_machine_minutes=v.quantize(lost, "
+    "'0.01');utilisation_pct=pct(running, available)|Running share of available "
+    "machine-minutes after downtime..",
+    "changeover-loss|changeovers:i minutes_per_changeover shift_minutes=480 pitch_minutes|"
+    "changeovers:integer:changeovers,minutes_each:positive:minutes_per_changeover,"
+    "shift:positive:shift_minutes,pitch:positive:pitch_minutes|lost=Decimal(changeovers) * "
+    "minutes_each;!2:out_of_range:changeover minutes exceed the shift:changeovers:lost > shift|"
+    "-|lost_minutes=v.quantize(lost, '0.01');productive_minutes=v.quantize(shift - lost, "
+    "'0.01');pieces_lost=v.quantize(lost / pitch, '0.01');"
+    "pieces_remaining_capacity=v.quantize((shift - lost) / pitch, '0.01');loss_pct=pct(lost, "
+    "shift)|Pieces lost to style changeovers inside one shift.~Each changeover stops the line "
+    "for its stated minutes, at the balanced pitch those minutes convert directly to pieces "
+    "that cannot be sewn, which is the number planning must recover.",
 )
 
 CUTTING_CALCS: tuple[Calc, ...] = C.calcs + SEWING_CALCS + OPERATIONS_CALCS
