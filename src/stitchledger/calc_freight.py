@@ -4,90 +4,10 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from stitchledger import validate as v
 from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, pct
 from stitchledger.errors import out_of_range
 
 C = grouped("planning")
-
-
-@C("days_at_terminal:i free_days:i=7 base_rate_cents:m tier_after_days:i=7 tier_rate_cents:m")
-def demurrage_cost(values: Values) -> CalcResult:
-    """Container demurrage after free days, with a stepped daily rate.
-
-    Carriers charge a base daily rate, then a higher tier once the box
-    has sat beyond a threshold; the split is shown so the invoice can be
-    checked line by line against the tariff.
-    """
-    demurrage_cost_days = values.positive_int("days_at_terminal")
-    free = values.integer("free_days")
-    base = Decimal(values.positive_int("base_rate_cents"))
-    tier_after = values.positive_int("tier_after_days")
-    tier = Decimal(values.positive_int("tier_rate_cents"))
-    if free < 0:
-        raise out_of_range("free_days cannot be negative", field="free_days")
-    chargeable = max(demurrage_cost_days - free, 0)
-    base_days = min(chargeable, tier_after)
-    tier_days = chargeable - base_days
-    demurrage_cost_total = base * base_days + tier * tier_days
-    return "within_free_time" if chargeable == 0 else "chargeable", {
-        "chargeable_days": chargeable,
-        "base_days": base_days,
-        "tier_days": tier_days,
-        "demurrage_cents": ceil(demurrage_cost_total),
-        "demurrage_usd": v.format_money(ceil(demurrage_cost_total)),
-    }
-
-
-@C(
-    "volume_cbm container_cbm=67.7 container_rate_cents:m lcl_rate_cents_per_cbm:m",
-    name="fcl-lcl-break-even",
-)
-def container_fill(values: Values) -> CalcResult:
-    """Order volume against container capacity and the LCL break-even.
-
-    Below the break-even volume, paying per cubic metre (LCL) beats a
-    full container; above it the flat container rate wins even with
-    empty space, which is the decision a booking actually makes.
-    """
-    volume = values.positive("volume_cbm")
-    container_fill_capacity = values.positive("container_cbm")
-    flat = Decimal(values.positive_int("container_rate_cents"))
-    per_cbm = Decimal(values.positive_int("lcl_rate_cents_per_cbm"))
-    containers = ceil(volume / container_fill_capacity)
-    fcl_cost = flat * containers
-    lcl_cost = per_cbm * volume
-    return "fcl_cheaper" if fcl_cost <= lcl_cost else "lcl_cheaper", {
-        "containers": containers,
-        "fill_pct": pct(volume, container_fill_capacity * containers),
-        "fcl_cents": ceil(fcl_cost),
-        "lcl_cents": ceil(lcl_cost),
-        "break_even_cbm": v.quantize(flat / per_cbm, "0.01"),
-    }
-
-
-@C("quantity:i packed:i days_to_cutoff:i demonstrated_daily_packing")
-def cutoff_readiness(values: Values) -> CalcResult:
-    """Packed share against days left to a vessel cutoff.
-
-    Compares the packing rate still required with the demonstrated rate:
-    a booking is only safe if the factory can pack the remainder at a
-    rate it has actually sustained, not a hoped-for one.
-    """
-    cutoff_readiness_quantity = values.positive_int("quantity")
-    packed = values.integer("packed")
-    days_left = values.integer("days_to_cutoff")
-    demonstrated = values.positive("demonstrated_daily_packing")
-    if packed < 0 or packed > cutoff_readiness_quantity:
-        raise out_of_range("packed must be within 0..quantity", field="packed")
-    remaining = cutoff_readiness_quantity - packed
-    required = Decimal(remaining) / days_left if days_left > 0 else Decimal(remaining)
-    return "ready" if remaining == 0 else ("on_pace" if required <= demonstrated else "behind"), {
-        "remaining": remaining,
-        "packed_pct": pct(Decimal(packed), Decimal(cutoff_readiness_quantity)),
-        "required_daily_packing": v.quantize(required, "0.01"),
-        "days_needed_at_demonstrated": ceil(Decimal(remaining) / demonstrated) if remaining else 0,
-    }
 
 
 @C("cartons:i carton_cbm carton_kg truck_cbm truck_kg")
@@ -183,6 +103,47 @@ C.models(
     "Probability-weighted delay from material lead-time variability.~Expected delay is late "
     "probability times late days, the buffer that covers it is stated against the TNA slack "
     "actually held.",
+)
+
+
+C.models(
+    "demurrage-cost|days_at_terminal:i free_days:i=7 base_rate_cents:m tier_after_days:i=7 "
+    "tier_rate_cents:m|demurrage_cost_days:positive_int:days_at_terminal,"
+    "free:integer:free_days,base:positive_int+dec:base_rate_cents,"
+    "tier_after:positive_int:tier_after_days,tier:positive_int+dec:tier_rate_cents|"
+    "!2:out_of_range:free_days cannot be negative:free_days:free < 0;"
+    "chargeable=max(demurrage_cost_days - free, 0);base_days=min(chargeable, tier_after);"
+    "tier_days=chargeable - base_days;demurrage_cost_total=base * base_days + tier * tier_days|"
+    "within_free_time chargeable chargeable == 0|chargeable_days=chargeable;"
+    "base_days=base_days;tier_days=tier_days;demurrage_cents=ceil(demurrage_cost_total);"
+    "demurrage_usd=v.format_money(ceil(demurrage_cost_total))|Container demurrage after free "
+    "days, with a stepped daily rate.~Carriers charge a base daily rate, then a higher tier "
+    "once the box has sat beyond a threshold, the split is shown so the invoice can be checked "
+    "line by line against the tariff.",
+    "fcl-lcl-break-even|volume_cbm container_cbm=67.7 container_rate_cents:m "
+    "lcl_rate_cents_per_cbm:m|volume:positive:volume_cbm,"
+    "container_fill_capacity:positive:container_cbm,flat:positive_int+dec:container_rate_cents,"
+    "per_cbm:positive_int+dec:lcl_rate_cents_per_cbm|containers=ceil(volume / "
+    "container_fill_capacity);fcl_cost=flat * containers;lcl_cost=per_cbm * volume|fcl_cheaper "
+    "lcl_cheaper fcl_cost <= lcl_cost|containers=containers;fill_pct=pct(volume, "
+    "container_fill_capacity * containers);fcl_cents=ceil(fcl_cost);lcl_cents=ceil(lcl_cost);"
+    "break_even_cbm=v.quantize(flat / per_cbm, '0.01')|Order volume against container capacity "
+    "and the LCL break-even.~Below the break-even volume, paying per cubic metre (LCL) beats a "
+    "full container, above it the flat container rate wins even with empty space, which is the "
+    "decision a booking actually makes.",
+    "cutoff-readiness|quantity:i packed:i days_to_cutoff:i demonstrated_daily_packing|"
+    "cutoff_readiness_quantity:positive_int:quantity,packed:integer:packed,"
+    "days_left:integer:days_to_cutoff,demonstrated:positive:demonstrated_daily_packing|"
+    "!2:out_of_range:packed must be within 0..quantity:packed:packed < 0 or packed > "
+    "cutoff_readiness_quantity;remaining=cutoff_readiness_quantity - packed;"
+    "required=Decimal(remaining) / days_left if days_left > 0 else Decimal(remaining)|='ready' "
+    "if remaining == 0 else 'on_pace' if required <= demonstrated else 'behind'|"
+    "remaining=remaining;packed_pct=pct(Decimal(packed), Decimal(cutoff_readiness_quantity));"
+    "required_daily_packing=v.quantize(required, '0.01');"
+    "days_needed_at_demonstrated=ceil(Decimal(remaining) / demonstrated) if remaining else 0|"
+    "Packed share against days left to a vessel cutoff.~Compares the packing rate still "
+    "required with the demonstrated rate: a booking is only safe if the factory can pack the "
+    "remainder at a rate it has actually sustained, not a hoped-for one.",
 )
 
 FREIGHT_CALCS: tuple[Calc, ...] = C.calcs

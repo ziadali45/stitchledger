@@ -87,23 +87,6 @@ def shipment_consolidation(values: Values) -> dict[str, object]:
     }
 
 
-@C("remaining_task_days:i available_days:i buffer_bp:bp=1000")
-def tna_buffer(values: Values) -> CalcResult:
-    """Buffered TNA duration against the days actually available."""
-    remaining = Decimal(values.positive_int("remaining_task_days"))
-    available = Decimal(values.integer("available_days"))
-    buffer_bp = values.bp_frac("buffer_bp")
-    if available < 0 or buffer_bp < 0:
-        raise out_of_range("available days and buffer cannot be negative")
-    buffered = remaining * (1 + buffer_bp)
-    slack = available - buffered
-    return "on_track" if slack >= 0 else "late", {
-        "buffered_days": v.quantize(buffered),
-        "slack_days": v.quantize(slack),
-        "buffer_days": v.quantize(buffered - remaining),
-    }
-
-
 C.models(
     "ramp-up-output|start_daily_pieces:i target_daily_pieces:i ramp_days:i|"
     "start:integer:start_daily_pieces,target:integer:target_daily_pieces,"
@@ -138,6 +121,17 @@ C.models(
     "cartons|usable_cbm=v.quantize(usable, '0.0001');cartons_fit=cartons;"
     "used_cbm=v.quantize(used, '0.0001');fill_pct=pct(used, container)|Whole cartons that fit "
     "a container at a usable-volume share..",
+)
+
+
+C.models(
+    "tna-buffer|remaining_task_days:i available_days:i buffer_bp:bp=1000|"
+    "remaining:positive_int+dec:remaining_task_days,available:integer+dec:available_days,"
+    "buffer_bp:bp_frac:buffer_bp|!2:out_of_range:available days and buffer cannot be "
+    "negative::available < 0 or buffer_bp < 0;buffered=remaining * (1 + buffer_bp);"
+    "slack=available - buffered|on_track late slack >= 0|buffered_days=v.quantize(buffered);"
+    "slack_days=v.quantize(slack);buffer_days=v.quantize(buffered - remaining)|Buffered TNA "
+    "duration against the days actually available.."
 )
 
 LOGISTICS_CALCS: tuple[Calc, ...] = C.calcs + FREIGHT_CALCS + WAREHOUSE_CALCS

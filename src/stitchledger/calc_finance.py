@@ -64,29 +64,6 @@ def cmt_vs_fob(values: Values) -> dict[str, object]:
     }
 
 
-@C("price_cents:i cost_cents:i")
-def margin(values: Values) -> dict[str, object]:
-    """Margin and markup percent."""
-    price = Decimal(values.positive_int("price_cents"))
-    cost = Decimal(values.integer("cost_cents"))
-    return {
-        "margin_cents": int(price - cost),
-        "margin_pct": pct(price - cost, price),
-        "markup_pct": pct(price - cost, cost) if cost else Decimal(0),
-    }
-
-
-@C("cost_cents:i target_margin_bp:bp")
-def target_price(values: Values) -> dict[str, object]:
-    """Price needed for a target margin on known cost."""
-    cost = Decimal(values.integer("cost_cents"))
-    target_bp = Decimal(values.integer("target_margin_bp"))
-    if target_bp >= 10_000:
-        raise out_of_range("target margin must be below 100 percent")
-    price = cost / (1 - target_bp / 10_000)
-    return {"price_cents": ceil(price), "price_usd": v.format_money(ceil(price))}
-
-
 @C("fixed_cost_cents:i price_cents:i variable_cost_cents:i")
 def break_even(values: Values) -> dict[str, object]:
     """Pieces to cover fixed cost."""
@@ -96,18 +73,6 @@ def break_even(values: Values) -> dict[str, object]:
         fail("no_contribution", "price must exceed variable cost per garment")
     qty = fixed / contribution
     return {"break_even_pieces": ceil(qty), "contribution_cents": int(contribution)}
-
-
-@C("monthly_cost_cents:i earned_minutes_month")
-def cost_per_minute(values: Values) -> dict[str, object]:
-    """Factory cost of one standard minute from monthly overhead and output."""
-    monthly = Decimal(values.integer("monthly_cost_cents"))
-    minutes = values.positive("earned_minutes_month")
-    cost_per_rate = monthly / minutes
-    return {
-        "cents_per_minute": v.quantize(cost_per_rate, "0.0001"),
-        "usd_per_minute": v.quantize(cost_per_rate / 100, "0.0001"),
-    }
 
 
 @C("order_value_cents:i weeks_late penalty_bp_per_week:bp cap_bp:bp=0")
@@ -156,19 +121,6 @@ def lc_charges(values: Values) -> dict[str, object]:
     }
 
 
-@C("amount_cents:i rate")
-def currency_convert(values: Values) -> dict[str, object]:
-    """Convert cents at an exact declared rate, refusing silent rounding loss."""
-    currency_convert_amount = Decimal(values.integer("amount_cents"))
-    currency_convert_rate = values.positive("rate")
-    converted = currency_convert_amount * currency_convert_rate
-    return {
-        "converted_cents": ceil(converted),
-        "exact_cents": v.quantize(converted, "0.0001"),
-        "rounding_cents": v.quantize(Decimal(ceil(converted)) - converted, "0.0001"),
-    }
-
-
 @C("standard_qty actual_qty standard_price_cents:i actual_price_cents:i")
 def cost_variance(values: Values) -> CalcResult:
     """Actual versus standard cost split into price and usage variance."""
@@ -181,22 +133,6 @@ def cost_variance(values: Values) -> CalcResult:
         "price_variance_cents": ceil(price_var),
         "usage_variance_cents": ceil(usage_var),
         "total_variance_cents": ceil(price_var + usage_var),
-    }
-
-
-@C("fabric_paid_days_before_shipment:i buyer_terms_days:i order_value_cents:i annual_rate_bp:bp")
-def working_capital(values: Values) -> dict[str, object]:
-    """Cash tied up between paying for fabric and buyer payment."""
-    fabric_days = values.integer("fabric_paid_days_before_shipment")
-    terms = values.integer("buyer_terms_days")
-    order_value = Decimal(values.integer("order_value_cents"))
-    annual_bp = values.bp_frac("annual_rate_bp")
-    working_capital_days = fabric_days + terms
-    finance = order_value * annual_bp * Decimal(working_capital_days) / 365
-    return {
-        "cash_cycle_days": working_capital_days,
-        "finance_cost_cents": ceil(finance),
-        "finance_cost_pct": pct(finance, order_value) if order_value else Decimal(0),
     }
 
 
@@ -216,55 +152,56 @@ def milestone_split(values: Values) -> dict[str, object]:
     }
 
 
-@C("monthly_overhead_cents:i planned_pieces:i actual_pieces:i")
-def overhead_absorption(values: Values) -> dict[str, object]:
-    """Overhead absorbed per garment at planned versus actual output."""
-    overhead = Decimal(values.integer("monthly_overhead_cents"))
-    planned = Decimal(values.integer("planned_pieces"))
-    actual = Decimal(values.integer("actual_pieces"))
-    if planned <= 0 or actual <= 0:
-        raise out_of_range("planned and actual pieces must be positive")
-    return {
-        "planned_cents_each": ceil(overhead / planned),
-        "actual_cents_each": ceil(overhead / actual),
-        "under_absorbed_cents": ceil(overhead - overhead / planned * actual),
-    }
-
-
-@C("cost_cents:i margin_bp:bp commission_bp:bp=0")
-def quote_price(values: Values) -> dict[str, object]:
-    """Quote price from cost with margin on price and agent commission."""
-    cost = Decimal(values.integer("cost_cents"))
-    margin_bp = Decimal(values.integer("margin_bp"))
-    commission_bp = Decimal(values.integer("commission_bp"))
-    if margin_bp + commission_bp >= 10000:
-        raise out_of_range("margin plus commission must stay below 100%")
-    price = cost / (1 - (margin_bp + commission_bp) / 10000)
-    price_cents = ceil(price)
-    return {
-        "cost_cents": int(cost),
-        "price_cents": price_cents,
-        "price_usd": v.format_money(price_cents),
-        "margin_cents": ceil(price * margin_bp / 10000),
-        "commission_cents": ceil(price * commission_bp / 10000),
-    }
-
-
-@C("amount_cents:i terms_days:i annual_rate_bp:bp")
-def payment_terms_cost(values: Values) -> dict[str, object]:
-    """Financing cost of buyer payment terms at an annual rate."""
-    payment_terms_amount = Decimal(values.integer("amount_cents"))
-    payment_terms_days = values.integer("terms_days")
-    rate_bp = Decimal(values.integer("annual_rate_bp"))
-    cost = payment_terms_amount * rate_bp / 10000 * Decimal(payment_terms_days) / Decimal(365)
-    return {
-        "amount_cents": int(payment_terms_amount),
-        "terms_days": payment_terms_days,
-        "financing_cost_cents": ceil(cost),
-        "effective_price_cents": int(payment_terms_amount) - ceil(cost),
-        "cost_pct": pct(cost, payment_terms_amount) if payment_terms_amount else Decimal(0),
-    }
-
+C.models(
+    "margin|price_cents:i cost_cents:i|price:positive_int+dec:price_cents,"
+    "cost:integer+dec:cost_cents|-|-|margin_cents=int(price - cost);margin_pct=pct(price - "
+    "cost, price);markup_pct=pct(price - cost, cost) if cost else Decimal(0)|Margin and markup "
+    "percent..",
+    "target-price|cost_cents:i target_margin_bp:bp|cost:integer+dec:cost_cents,"
+    "target_bp:integer+dec:target_margin_bp|!2:out_of_range:target margin must be below 100 "
+    "percent::target_bp >= 10000;price=cost / (1 - target_bp / 10000)|-|"
+    "price_cents=ceil(price);price_usd=v.format_money(ceil(price))|Price needed for a target "
+    "margin on known cost..",
+    "cost-per-minute|monthly_cost_cents:i earned_minutes_month|"
+    "monthly:integer+dec:monthly_cost_cents,minutes:positive:earned_minutes_month|"
+    "cost_per_rate=monthly / minutes|-|cents_per_minute=v.quantize(cost_per_rate, '0.0001');"
+    "usd_per_minute=v.quantize(cost_per_rate / 100, '0.0001')|Factory cost of one standard "
+    "minute from monthly overhead and output..",
+    "currency-convert|amount_cents:i rate|currency_convert_amount:integer+dec:amount_cents,"
+    "currency_convert_rate:positive:rate|converted=currency_convert_amount * "
+    "currency_convert_rate|-|converted_cents=ceil(converted);exact_cents=v.quantize(converted, "
+    "'0.0001');rounding_cents=v.quantize(Decimal(ceil(converted)) - converted, '0.0001')|"
+    "Convert cents at an exact declared rate, refusing silent rounding loss..",
+    "working-capital|fabric_paid_days_before_shipment:i buyer_terms_days:i order_value_cents:i "
+    "annual_rate_bp:bp|fabric_days:integer:fabric_paid_days_before_shipment,"
+    "terms:integer:buyer_terms_days,order_value:integer+dec:order_value_cents,"
+    "annual_bp:bp_frac:annual_rate_bp|working_capital_days=fabric_days + terms;"
+    "finance=order_value * annual_bp * Decimal(working_capital_days) / 365|-|"
+    "cash_cycle_days=working_capital_days;finance_cost_cents=ceil(finance);"
+    "finance_cost_pct=pct(finance, order_value) if order_value else Decimal(0)|Cash tied up "
+    "between paying for fabric and buyer payment..",
+    "overhead-absorption|monthly_overhead_cents:i planned_pieces:i actual_pieces:i|"
+    "overhead:integer+dec:monthly_overhead_cents,planned:integer+dec:planned_pieces,"
+    "actual:integer+dec:actual_pieces|!2:out_of_range:planned and actual pieces must be "
+    "positive::planned <= 0 or actual <= 0|-|planned_cents_each=ceil(overhead / planned);"
+    "actual_cents_each=ceil(overhead / actual);under_absorbed_cents=ceil(overhead - overhead / "
+    "planned * actual)|Overhead absorbed per garment at planned versus actual output..",
+    "quote-price|cost_cents:i margin_bp:bp commission_bp:bp=0|cost:integer+dec:cost_cents,"
+    "margin_bp:integer+dec:margin_bp,commission_bp:integer+dec:commission_bp|"
+    "!2:out_of_range:margin plus commission must stay below 100%::margin_bp + commission_bp >= "
+    "10000;price=cost / (1 - (margin_bp + commission_bp) / 10000);price_cents=ceil(price)|-|"
+    "cost_cents=int(cost);price_cents=price_cents;price_usd=v.format_money(price_cents);"
+    "margin_cents=ceil(price * margin_bp / 10000);commission_cents=ceil(price * commission_bp "
+    "/ 10000)|Quote price from cost with margin on price and agent commission..",
+    "payment-terms-cost|amount_cents:i terms_days:i annual_rate_bp:bp|"
+    "payment_terms_amount:integer+dec:amount_cents,payment_terms_days:integer:terms_days,"
+    "rate_bp:integer+dec:annual_rate_bp|cost=payment_terms_amount * rate_bp / 10000 * "
+    "Decimal(payment_terms_days) / Decimal(365)|-|amount_cents=int(payment_terms_amount);"
+    "terms_days=payment_terms_days;financing_cost_cents=ceil(cost);"
+    "effective_price_cents=int(payment_terms_amount) - ceil(cost);cost_pct=pct(cost, "
+    "payment_terms_amount) if payment_terms_amount else Decimal(0)|Financing cost of buyer "
+    "payment terms at an annual rate..",
+)
 
 FINANCE_CALCS: tuple[Calc, ...] = (
     C.calcs

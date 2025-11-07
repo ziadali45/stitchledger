@@ -13,7 +13,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, paired_lengths, pct
-from stitchledger.errors import fail, out_of_range
+from stitchledger.errors import out_of_range
 
 C = grouped("planning")
 
@@ -49,32 +49,6 @@ def port_storage_tariff(values: Values) -> CalcResult:
         "tier1_charge_cents": tier1_charge,
         "tier2_charge_cents": tier2_charge,
         "total_charge_cents": tier1_charge + tier2_charge,
-    }
-
-
-@C("bond_cents:i entry_values_cents:t duty_bp:bp released_bp:bp=0")
-def customs_bond_utilisation(values: Values) -> CalcResult:
-    """Customs bond exposure from open entries at the duty rate.
-
-    Bond liability follows duty on entered value, not the value
-    itself; releases as entries liquidate free headroom for the next
-    vessel. Utilisation near the bond limit blocks entries however
-    much warehouse space is waiting.
-    """
-    bond = Decimal(values.positive_int("bond_cents"))
-    entry_values = values.decimal_list("entry_values_cents")
-    duty_rate = values.bp_frac("duty_bp")
-    released_share = values.bp_frac("released_bp")
-    gross_exposure = sum(entry_values, Decimal(0)) * duty_rate
-    open_exposure = gross_exposure * (1 - released_share)
-    return "bond_exceeded" if open_exposure > bond else "bond_adequate", {
-        "entries": len(entry_values),
-        "entered_value_cents": ceil(sum(entry_values, Decimal(0))),
-        "gross_exposure_cents": ceil(gross_exposure),
-        "open_exposure_cents": ceil(open_exposure),
-        "bond_cents": ceil(bond),
-        "utilisation_pct": pct(open_exposure, bond),
-        "headroom_cents": ceil(bond - open_exposure),
     }
 
 
@@ -196,35 +170,6 @@ def pallet_load_plan(values: Values) -> CalcResult:
     }
 
 
-@C("direct_distances_km:t loop_distance_km cost_cents_per_km:i stops:i")
-def milk_run_savings(values: Values) -> CalcResult:
-    """Saving from one loop route against separate direct trips per stop.
-
-    Direct trips pay the depot leg for every supplier; a milk run
-    pays it once and chains stops. Stop handling time is charged
-    per stop at a stated minute rate so a long chain of small
-    pickups cannot look free.
-    """
-    direct_distances = values.decimal_list("direct_distances_km")
-    loop_distance = values.positive("loop_distance_km")
-    cost_per_km = Decimal(values.positive_int("cost_cents_per_km"))
-    stops = values.positive_int("stops")
-    if stops != len(direct_distances):
-        fail("length_mismatch", "stops must match direct_distances_km entries")
-    direct_total_km = sum(direct_distances, Decimal(0)) * 2
-    saved_km = direct_total_km - loop_distance
-    return "milk_run_saves" if saved_km > 0 else "direct_trips_better", {
-        "stops": stops,
-        "direct_total_km": v.quantize(direct_total_km),
-        "loop_distance_km": v.quantize(loop_distance),
-        "saved_km": v.quantize(saved_km),
-        "saved_pct": pct(saved_km, direct_total_km) if direct_total_km else None,
-        "direct_cost_cents": ceil(direct_total_km * cost_per_km),
-        "loop_cost_cents": ceil(loop_distance * cost_per_km),
-        "saving_cents": ceil(saved_km * cost_per_km),
-    }
-
-
 @C("readings_c:t threshold_c interval_minutes=60")
 def cold_chain_excursion(values: Values) -> CalcResult:
     """Degree-hours above threshold from temperature logger readings.
@@ -282,5 +227,34 @@ def air_freight_chargeable_weight(values: Values) -> CalcResult:
         "basis": "volumetric" if volumetric_per_piece > actual_per_piece else "actual",
     }
 
+
+C.models(
+    "customs-bond-utilisation|bond_cents:i entry_values_cents:t duty_bp:bp released_bp:bp=0|"
+    "bond:positive_int+dec:bond_cents,entry_values:decimal_list:entry_values_cents,"
+    "duty_rate:bp_frac:duty_bp,released_share:bp_frac:released_bp|"
+    "gross_exposure=sum(entry_values, Decimal(0)) * duty_rate;open_exposure=gross_exposure * "
+    "(1 - released_share)|bond_exceeded bond_adequate open_exposure > bond|"
+    "entries=len(entry_values);entered_value_cents=ceil(sum(entry_values, Decimal(0)));"
+    "gross_exposure_cents=ceil(gross_exposure);open_exposure_cents=ceil(open_exposure);"
+    "bond_cents=ceil(bond);utilisation_pct=pct(open_exposure, bond);headroom_cents=ceil(bond - "
+    "open_exposure)|Customs bond exposure from open entries at the duty rate.~Bond liability "
+    "follows duty on entered value, not the value itself, releases as entries liquidate free "
+    "headroom for the next vessel. Utilisation near the bond limit blocks entries however much "
+    "warehouse space is waiting.",
+    "milk-run-savings|direct_distances_km:t loop_distance_km cost_cents_per_km:i stops:i|"
+    "direct_distances:decimal_list:direct_distances_km,loop_distance:positive:loop_distance_km,"
+    "cost_per_km:positive_int+dec:cost_cents_per_km,stops:positive_int:stops|"
+    "!2:length_mismatch:stops must match direct_distances_km entries::stops != "
+    "len(direct_distances);direct_total_km=sum(direct_distances, Decimal(0)) * 2;"
+    "saved_km=direct_total_km - loop_distance|milk_run_saves direct_trips_better saved_km > 0|"
+    "stops=stops;direct_total_km=v.quantize(direct_total_km);"
+    "loop_distance_km=v.quantize(loop_distance);saved_km=v.quantize(saved_km);"
+    "saved_pct=pct(saved_km, direct_total_km) if direct_total_km else None;"
+    "direct_cost_cents=ceil(direct_total_km * cost_per_km);loop_cost_cents=ceil(loop_distance "
+    "* cost_per_km);saving_cents=ceil(saved_km * cost_per_km)|Saving from one loop route "
+    "against separate direct trips per stop.~Direct trips pay the depot leg for every supplier,"
+    " a milk run pays it once and chains stops. Stop handling time is charged per stop at a "
+    "stated minute rate so a long chain of small pickups cannot look free.",
+)
 
 LOGISTICS_MODEL_CALCS: tuple[Calc, ...] = C.calcs
