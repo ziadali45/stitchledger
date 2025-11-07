@@ -38,24 +38,6 @@ def pilling_grade_assess(values: Values) -> CalcResult:
     }
 
 
-@C("initial_mass_g final_mass_g cycles:i")
-def abrasion_mass_loss(values: Values) -> CalcResult:
-    """Abrasion mass loss percent and milligrams per thousand cycles."""
-    initial = values.positive("initial_mass_g")
-    final = values.decimal("final_mass_g")
-    cycles = values.positive_int("cycles")
-    if final < 0 or final > initial:
-        raise out_of_range("final_mass_g must be within initial_mass_g", field="final_mass_g")
-    loss_g = initial - final
-    loss_pct = pct(loss_g, initial)
-    return "low_loss" if loss_pct <= 2 else "moderate_loss" if loss_pct <= 5 else "high_loss", {
-        "mass_loss_g": v.quantize(loss_g, "0.001"),
-        "mass_loss_pct": loss_pct,
-        "mg_per_1000_cycles": v.quantize(loss_g * 1000 / cycles * 1000, "0.001"),
-        "remaining_pct": pct(final, initial),
-    }
-
-
 @C("skew_cm width_cm tolerance_pct=3 direction:t=right")
 def spirality_skew(values: Values) -> CalcResult:
     """Garment twist (spirality) as skew percent and angle over width.
@@ -80,25 +62,6 @@ def spirality_skew(values: Values) -> CalcResult:
         "skew_pct": skew_pct,
         "twist_angle_degrees": v.quantize(angle, "0.001"),
         "direction": direction,
-    }
-
-
-@C("bending_length_cm gsm")
-def fabric_bending_stiffness(values: Values) -> CalcResult:
-    """Flexural rigidity from bending length and fabric weight.
-
-    Shirley stiffness: rigidity G = 0.1 x GSM x bending length cubed
-    (mg.cm), the cantilever relation behind drape judgement. The
-    cube is why a small bending-length change transforms hand feel;
-    the verdict bands separate limp, standard and boardy cloth.
-    """
-    bending = values.positive("bending_length_cm")
-    gsm = values.positive("gsm")
-    rigidity = Decimal("0.1") * gsm * bending**3
-    return "limp" if rigidity < 100 else "standard" if rigidity <= 1000 else "boardy", {
-        "bending_length_cm": v.quantize(bending),
-        "flexural_rigidity_mg_cm": v.quantize(rigidity, "0.1"),
-        "drape_index": v.quantize(Decimal(1000) / (1000 + rigidity) * 100),
     }
 
 
@@ -159,6 +122,26 @@ C.models(
     "torn together the force divides by ply count. Reading outside 15-85% of capacity is "
     "outside the accurate range and the verdict says to change pendulum rather than trust the "
     "number."
+)
+
+
+C.models(
+    "abrasion-mass-loss|initial_mass_g final_mass_g cycles:i|initial:positive:initial_mass_g,"
+    "final:decimal:final_mass_g,cycles:positive_int:cycles|!2:out_of_range:final_mass_g must "
+    "be within initial_mass_g:final_mass_g:final < 0 or final > initial;loss_g=initial - final;"
+    "loss_pct=pct(loss_g, initial)|='low_loss' if loss_pct <= 2 else 'moderate_loss' if "
+    "loss_pct <= 5 else 'high_loss'|mass_loss_g=v.quantize(loss_g, '0.001');"
+    "mass_loss_pct=loss_pct;mg_per_1000_cycles=v.quantize(loss_g * 1000 / cycles * 1000, "
+    "'0.001');remaining_pct=pct(final, initial)|Abrasion mass loss percent and milligrams per "
+    "thousand cycles..",
+    "fabric-bending-stiffness|bending_length_cm gsm|bending:positive:bending_length_cm,"
+    "gsm:positive:gsm|rigidity=Decimal('0.1') * gsm * bending ** 3|='limp' if rigidity < 100 "
+    "else 'standard' if rigidity <= 1000 else 'boardy'|bending_length_cm=v.quantize(bending);"
+    "flexural_rigidity_mg_cm=v.quantize(rigidity, '0.1');drape_index=v.quantize(Decimal(1000) "
+    "/ (1000 + rigidity) * 100)|Flexural rigidity from bending length and fabric "
+    "weight.~Shirley stiffness: rigidity G = 0.1 x GSM x bending length cubed (mg.cm), the "
+    "cantilever relation behind drape judgement. The cube is why a small bending-length change "
+    "transforms hand feel, the verdict bands separate limp, standard and boardy cloth.",
 )
 
 FABRIC_PHYSICAL_CALCS: tuple[Calc, ...] = C.calcs

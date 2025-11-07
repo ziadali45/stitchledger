@@ -7,41 +7,8 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.engine import Calc, CalcResult, Values, bath_litres, grouped, pct
-from stitchledger.errors import out_of_range
 
 C = grouped("production")
-
-
-@C("fabric_kg liquor_ratio rinses:i hot_wash_ratio=6")
-def wash_off_water(values: Values) -> CalcResult:
-    """Wash-off and rinse water for a dyed batch, per kg of fabric.
-
-    Reactive dyeing wash-off is where the water goes: one hot wash
-    at the stated ratio plus cold rinses at the dyeing ratio.
-    Litres per kilogram is the figure effluent consent and water
-    costing share, so it is stated beside the batch total.
-    """
-    fabric = values.positive("fabric_kg")
-    ratio = values.positive("liquor_ratio")
-    rinses = values.integer("rinses")
-    hot_ratio = values.positive("hot_wash_ratio")
-    if rinses < 0:
-        raise out_of_range("rinses must not be negative", field="rinses")
-    hot_litres = fabric * hot_ratio
-    rinse_litres = fabric * ratio * rinses
-    total = hot_litres + rinse_litres
-    return (
-        "efficient"
-        if total / fabric <= 40
-        else "standard"
-        if total / fabric <= 60
-        else "water_heavy"
-    ), {
-        "hot_wash_litres": v.quantize(hot_litres, "0.1"),
-        "rinse_litres": v.quantize(rinse_litres, "0.1"),
-        "total_litres": v.quantize(total, "0.1"),
-        "litres_per_kg": v.quantize(total / fabric),
-    }
 
 
 @C(
@@ -127,6 +94,21 @@ C.models(
     "rise.~Energy is bath litres x 4.186 kJ per degree, steam mass divides by the 2.257 MJ/kg "
     "latent heat and by boiler/heat-exchanger efficiency. The kWh equivalent lets the dyehouse "
     "compare steam against electric heating on one basis."
+)
+
+
+C.models(
+    "wash-off-water|fabric_kg liquor_ratio rinses:i hot_wash_ratio=6|fabric:positive:fabric_kg,"
+    "ratio:positive:liquor_ratio,rinses:integer:rinses,hot_ratio:positive:hot_wash_ratio|"
+    "!2:out_of_range:rinses must not be negative:rinses:rinses < 0;hot_litres=fabric * "
+    "hot_ratio;rinse_litres=fabric * ratio * rinses;total=hot_litres + rinse_litres|"
+    "='efficient' if total / fabric <= 40 else 'standard' if total / fabric <= 60 else "
+    "'water_heavy'|hot_wash_litres=v.quantize(hot_litres, '0.1');"
+    "rinse_litres=v.quantize(rinse_litres, '0.1');total_litres=v.quantize(total, '0.1');"
+    "litres_per_kg=v.quantize(total / fabric)|Wash-off and rinse water for a dyed batch, per "
+    "kg of fabric.~Reactive dyeing wash-off is where the water goes: one hot wash at the "
+    "stated ratio plus cold rinses at the dyeing ratio. Litres per kilogram is the figure "
+    "effluent consent and water costing share, so it is stated beside the batch total."
 )
 
 DYE_PROCESS_CALCS: tuple[Calc, ...] = C.calcs

@@ -43,32 +43,6 @@ def alkali_fixation_plan(values: Values) -> CalcResult:
     }
 
 
-@C("standard_strength_bp:bp batch_strength_bp:bp recipe_dye_kg")
-def colour_strength_adjust(values: Values) -> CalcResult:
-    """Adjust dye weight for measured batch colour strength.
-
-    A batch at 9500 bp strength carries 95% of standard colour, so
-    the recipe weight scales by standard/batch. Within two percent
-    the batch is matched and no adjustment is worth the weighing
-    error; outside it the adjusted weight and change are stated.
-    """
-    standard = values.bp_frac("standard_strength_bp")
-    batch = values.bp_frac("batch_strength_bp")
-    recipe = values.positive("recipe_dye_kg")
-    if standard <= 0 or batch <= 0:
-        raise out_of_range("strength must be positive")
-    adjusted = recipe * standard / batch
-    change_pct = pct(adjusted - recipe, recipe)
-    return "matched" if abs(
-        change_pct
-    ) <= 2 else "increase_dye" if change_pct > 0 else "reduce_dye", {
-        "adjusted_dye_kg": v.quantize(adjusted, "0.001"),
-        "change_kg": v.quantize(adjusted - recipe, "0.001"),
-        "change_pct": change_pct,
-        "batch_strength_pct": pct(batch, standard),
-    }
-
-
 @C("delta_e tolerance=1 sensitivity_pct_per_unit dye_kg")
 def shade_correction_addition(values: Values) -> CalcResult:
     """Dye addition to correct an off-shade batch toward tolerance.
@@ -95,32 +69,6 @@ def shade_correction_addition(values: Values) -> CalcResult:
         "addition_pct": v.quantize(addition_pct),
         "addition_kg": v.quantize(dye * addition_pct / 100, "0.001"),
         "corrected_dye_kg": v.quantize(dye * (1 + addition_pct / 100), "0.001"),
-    }
-
-
-@C("dye_kg exhaustion_bp:bp fixation_bp:bp")
-def fixation_yield(values: Values) -> CalcResult:
-    """Overall dye yield from exhaustion and fixation fractions.
-
-    Exhaustion is dye leaving the bath onto fabric; fixation is the
-    exhausted dye that bonds rather than hydrolysing. Yield is the
-    product, and the unfixed remainder is the coloured effluent load
-    wash-off must remove. Either fraction alone flatters the process.
-    """
-    dye = values.positive("dye_kg")
-    exhaustion = values.bp_frac("exhaustion_bp")
-    fixation = values.bp_frac("fixation_bp")
-    if exhaustion > 1 or fixation > 1:
-        raise out_of_range("exhaustion and fixation must be within 10000 bp")
-    fixed = dye * exhaustion * fixation
-    unfixed = dye - fixed
-    yield_pct = pct(fixed, dye)
-    return "high_yield" if yield_pct >= 75 else "standard" if yield_pct >= 60 else "low_yield", {
-        "fixed_dye_kg": v.quantize(fixed, "0.001"),
-        "unfixed_dye_kg": v.quantize(unfixed, "0.001"),
-        "yield_pct": yield_pct,
-        "hydrolysed_kg": v.quantize(dye * exhaustion * (1 - fixation), "0.001"),
-        "bath_residual_kg": v.quantize(dye * (1 - exhaustion), "0.001"),
     }
 
 
@@ -187,27 +135,6 @@ def ph_adjustment_dose(values: Values) -> CalcResult:
     }
 
 
-@C("bath_litres hardness_mg_per_litre sequestrant_mg_per_mg=0.5")
-def water_hardness_softening(values: Values) -> CalcResult:
-    """Sequestrant dose to bind hardness in a dye bath fill.
-
-    Hardness is milligrams per litre as calcium carbonate; the
-    sequestrant factor is milligrams of product per milligram of
-    hardness from the chemical supplier's sheet. Above 150 mg/L the
-    water is hard enough that softening at source usually beats
-    dosing every bath, and the verdict says so.
-    """
-    bath = values.positive("bath_litres")
-    hardness = values.decimal("hardness_mg_per_litre")
-    factor = values.positive("sequestrant_mg_per_mg")
-    dose_kg = bath * hardness * factor / 1_000_000
-    return "soft" if hardness < 60 else "moderate" if hardness <= 150 else "hard", {
-        "hardness_load_kg": v.quantize(bath * hardness / 1_000_000, "0.001"),
-        "sequestrant_kg": v.quantize(dose_kg, "0.001"),
-        "sequestrant_g_per_litre": v.quantize(dose_kg * 1000 / bath, "0.0001"),
-    }
-
-
 C.models(
     "salt-dosing-plan|bath_litres target_g_per_litre additions:i interval_minutes=10|"
     "bath:positive:bath_litres,target:positive:target_g_per_litre,"
@@ -235,6 +162,44 @@ C.models(
     "are grams per litre of bath, so they scale with bath volume, not fabric weight. Confusing "
     "the two bases is the classic recipe error: doubling fabric at the same liquor ratio "
     "doubles both, but tightening the ratio cuts salt and alkali while dye is unchanged."
+)
+
+
+C.models(
+    "colour-strength-adjust|standard_strength_bp:bp batch_strength_bp:bp recipe_dye_kg|"
+    "standard:bp_frac:standard_strength_bp,batch:bp_frac:batch_strength_bp,"
+    "recipe:positive:recipe_dye_kg|!2:out_of_range:strength must be positive::standard <= 0 or "
+    "batch <= 0;adjusted=recipe * standard / batch;change_pct=pct(adjusted - recipe, recipe)|"
+    "='matched' if abs(change_pct) <= 2 else 'increase_dye' if change_pct > 0 else "
+    "'reduce_dye'|adjusted_dye_kg=v.quantize(adjusted, '0.001');change_kg=v.quantize(adjusted "
+    "- recipe, '0.001');change_pct=change_pct;batch_strength_pct=pct(batch, standard)|Adjust "
+    "dye weight for measured batch colour strength.~A batch at 9500 bp strength carries 95% of "
+    "standard colour, so the recipe weight scales by standard/batch. Within two percent the "
+    "batch is matched and no adjustment is worth the weighing error, outside it the adjusted "
+    "weight and change are stated.",
+    "fixation-yield|dye_kg exhaustion_bp:bp fixation_bp:bp|dye:positive:dye_kg,"
+    "exhaustion:bp_frac:exhaustion_bp,fixation:bp_frac:fixation_bp|!2:out_of_range:exhaustion "
+    "and fixation must be within 10000 bp::exhaustion > 1 or fixation > 1;fixed=dye * "
+    "exhaustion * fixation;unfixed=dye - fixed;yield_pct=pct(fixed, dye)|='high_yield' if "
+    "yield_pct >= 75 else 'standard' if yield_pct >= 60 else 'low_yield'|"
+    "fixed_dye_kg=v.quantize(fixed, '0.001');unfixed_dye_kg=v.quantize(unfixed, '0.001');"
+    "yield_pct=yield_pct;hydrolysed_kg=v.quantize(dye * exhaustion * (1 - fixation), '0.001');"
+    "bath_residual_kg=v.quantize(dye * (1 - exhaustion), '0.001')|Overall dye yield from "
+    "exhaustion and fixation fractions.~Exhaustion is dye leaving the bath onto fabric, "
+    "fixation is the exhausted dye that bonds rather than hydrolysing. Yield is the product, "
+    "and the unfixed remainder is the coloured effluent load wash-off must remove. Either "
+    "fraction alone flatters the process.",
+    "water-hardness-softening|bath_litres hardness_mg_per_litre sequestrant_mg_per_mg=0.5|"
+    "bath:positive:bath_litres,hardness:decimal:hardness_mg_per_litre,"
+    "factor:positive:sequestrant_mg_per_mg|dose_kg=bath * hardness * factor / 1000000|='soft' "
+    "if hardness < 60 else 'moderate' if hardness <= 150 else 'hard'|"
+    "hardness_load_kg=v.quantize(bath * hardness / 1000000, '0.001');"
+    "sequestrant_kg=v.quantize(dose_kg, '0.001');sequestrant_g_per_litre=v.quantize(dose_kg * "
+    "1000 / bath, '0.0001')|Sequestrant dose to bind hardness in a dye bath fill.~Hardness is "
+    "milligrams per litre as calcium carbonate, the sequestrant factor is milligrams of "
+    "product per milligram of hardness from the chemical supplier's sheet. Above 150 mg/L the "
+    "water is hard enough that softening at source usually beats dosing every bath, and the "
+    "verdict says so.",
 )
 
 DYE_RECIPE_CALCS: tuple[Calc, ...] = C.calcs

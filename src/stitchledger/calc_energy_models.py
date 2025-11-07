@@ -14,7 +14,6 @@ from stitchledger.engine import (
     Values,
     ceil,
     grouped,
-    pct,
 )
 from stitchledger.errors import out_of_range
 
@@ -135,38 +134,6 @@ def dust_extraction_airflow(values: Values) -> CalcResult:
     }
 
 
-@C("rated_kw avg_load_kw peak_load_kw hours:i fuel_litres_per_kwh")
-def generator_load_factor(values: Values) -> CalcResult:
-    """Generator load factor, peak headroom and fuel over a period.
-
-    Diesel sets run badly at both ends: peak above rating trips,
-    sustained average under roughly a third of rating wet-stacks.
-    Load factor and peak share name which end the set lives at.
-    """
-    rated = values.positive("rated_kw")
-    average = values.positive("avg_load_kw")
-    peak = values.positive("peak_load_kw")
-    hours = values.positive_int("hours")
-    fuel_rate = values.positive("fuel_litres_per_kwh")
-    if peak < average:
-        raise out_of_range("peak_load_kw must be at least avg_load_kw")
-    load_factor = average / rated
-    energy = average * hours
-    return (
-        "overloaded"
-        if peak > rated
-        else "underloaded"
-        if load_factor < Decimal("0.3")
-        else "load_healthy"
-    ), {
-        "load_factor_pct": v.quantize(load_factor * 100),
-        "peak_share_pct": pct(peak, rated),
-        "headroom_kw": v.quantize(rated - peak, "0.1"),
-        "energy_kwh": v.quantize(energy, "0.1"),
-        "fuel_litres": v.quantize(energy * fuel_rate, "0.1"),
-    }
-
-
 C.models(
     "ventilation-air-changes|room_volume_m3 fan_airflow_m3_per_hour fans:i target_ach=6|"
     "volume:positive:room_volume_m3,airflow:positive:fan_airflow_m3_per_hour,"
@@ -222,6 +189,22 @@ C.models(
     "diesel autonomy from usable tank volume.~Nameplate tank volume overstates usable fuel: "
     "the unusable heel and expansion space come off first. Shortfall litres price the "
     "additional storage a stated autonomy requirement needs."
+)
+
+
+C.models(
+    "generator-load-factor|rated_kw avg_load_kw peak_load_kw hours:i fuel_litres_per_kwh|"
+    "rated:positive:rated_kw,average:positive:avg_load_kw,peak:positive:peak_load_kw,"
+    "hours:positive_int:hours,fuel_rate:positive:fuel_litres_per_kwh|"
+    "!2:out_of_range:peak_load_kw must be at least avg_load_kw::peak < average;"
+    "load_factor=average / rated;energy=average * hours|='overloaded' if peak > rated else "
+    "'underloaded' if load_factor < Decimal('0.3') else 'load_healthy'|"
+    "load_factor_pct=v.quantize(load_factor * 100);peak_share_pct=pct(peak, rated);"
+    "headroom_kw=v.quantize(rated - peak, '0.1');energy_kwh=v.quantize(energy, '0.1');"
+    "fuel_litres=v.quantize(energy * fuel_rate, '0.1')|Generator load factor, peak headroom "
+    "and fuel over a period.~Diesel sets run badly at both ends: peak above rating trips, "
+    "sustained average under roughly a third of rating wet-stacks. Load factor and peak share "
+    "name which end the set lives at."
 )
 
 ENERGY_MODEL_CALCS: tuple[Calc, ...] = C.calcs

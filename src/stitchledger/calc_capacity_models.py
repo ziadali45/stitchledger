@@ -225,35 +225,6 @@ def bottleneck_buffer_days(values: Values) -> CalcResult:
     }
 
 
-@C("line_cost_cents:i daily_margin_cents:i ramp_days:i=30 ramp_efficiency_bp:bp=6000")
-def replication_payback(values: Values) -> CalcResult:
-    """Payback for replicating a sewing line, including its ramp.
-
-    A copied line earns ramp efficiency during its learning days and
-    full margin after; payback counts both phases exactly instead of
-    dividing cost by mature margin, which flatters every replication
-    proposal by the length of the ramp.
-    """
-    cost = Decimal(values.positive_int("line_cost_cents"))
-    replication_payback_margin = Decimal(values.positive_int("daily_margin_cents"))
-    ramp_days = values.positive_int("ramp_days")
-    ramp_efficiency = values.bp_frac("ramp_efficiency_bp")
-    if not 0 < ramp_efficiency <= 1:
-        raise out_of_range("ramp_efficiency_bp must be inside 1..10000")
-    ramp_earnings = replication_payback_margin * ramp_efficiency * ramp_days
-    if ramp_earnings >= cost:
-        payback = cost / (replication_payback_margin * ramp_efficiency)
-    else:
-        payback = Decimal(ramp_days) + (cost - ramp_earnings) / replication_payback_margin
-    naive = cost / replication_payback_margin
-    return "fast_payback" if payback <= 180 else "slow_payback", {
-        "ramp_earnings_cents": ceil(ramp_earnings),
-        "payback_days": v.quantize(payback),
-        "naive_payback_days": v.quantize(naive),
-        "ramp_cost_days": v.quantize(payback - naive),
-    }
-
-
 C.models(
     "littles-law-check|wip_pieces throughput_per_day stated_lead_days|wip:positive:wip_pieces,"
     "throughput:positive:throughput_per_day,stated:positive:stated_lead_days|implied=wip / "
@@ -265,6 +236,25 @@ C.models(
     "output.~Work in progress divided by daily throughput is the lead time the floor is "
     "actually delivering, a stated lead time far below it means the plan promises flow the "
     "current WIP cannot support."
+)
+
+
+C.models(
+    "replication-payback|line_cost_cents:i daily_margin_cents:i ramp_days:i=30 "
+    "ramp_efficiency_bp:bp=6000|cost:positive_int+dec:line_cost_cents,"
+    "replication_payback_margin:positive_int+dec:daily_margin_cents,"
+    "ramp_days:positive_int:ramp_days,ramp_efficiency:bp_frac:ramp_efficiency_bp|"
+    "!2:out_of_range:ramp_efficiency_bp must be inside 1..10000::not 0 < ramp_efficiency <= 1;"
+    "ramp_earnings=replication_payback_margin * ramp_efficiency * ramp_days;payback=cost / "
+    "(replication_payback_margin * ramp_efficiency) if ramp_earnings >= cost else "
+    "Decimal(ramp_days) + (cost - ramp_earnings) / replication_payback_margin;naive=cost / "
+    "replication_payback_margin|fast_payback slow_payback payback <= 180|"
+    "ramp_earnings_cents=ceil(ramp_earnings);payback_days=v.quantize(payback);"
+    "naive_payback_days=v.quantize(naive);ramp_cost_days=v.quantize(payback - naive)|Payback "
+    "for replicating a sewing line, including its ramp.~A copied line earns ramp efficiency "
+    "during its learning days and full margin after, payback counts both phases exactly "
+    "instead of dividing cost by mature margin, which flatters every replication proposal by "
+    "the length of the ramp."
 )
 
 CAPACITY_MODEL_CALCS: tuple[Calc, ...] = C.calcs

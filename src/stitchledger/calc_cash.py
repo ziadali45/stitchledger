@@ -87,55 +87,6 @@ def late_week_projection(values: Values) -> CalcResult:
     }
 
 
-@C("inventory_days:i receivable_days:i payable_days:i daily_cost_cents:i")
-def cash_conversion_cycle(values: Values) -> CalcResult:
-    """Cash conversion cycle: inventory plus receivable minus payable days.
-
-    The cycle is the days factory cash is trapped between paying for
-    fabric and collecting from the buyer; shortening any leg frees the
-    same cash as a price increase.
-    """
-    inventory_days = values.integer("inventory_days")
-    receivable_days = values.integer("receivable_days")
-    payable_days = values.integer("payable_days")
-    daily_cost = Decimal(values.positive_int("daily_cost_cents"))
-    if min(inventory_days, receivable_days, payable_days) < 0:
-        raise out_of_range("cycle days cannot be negative")
-    cycle = inventory_days + receivable_days - payable_days
-    return "negative_cycle" if cycle < 0 else "funded" if cycle <= 60 else "cash_hungry", {
-        "cycle_days": cycle,
-        "cash_trapped_cents": ceil(Decimal(max(cycle, 0)) * daily_cost),
-    }
-
-
-@C("old_price_cents:i new_price_cents:i old_quantity:i new_quantity:i")
-def price_volume_mix(values: Values) -> CalcResult:
-    """Revenue change split into price, volume and mix effects.
-
-    The bridge explains a revenue move without hand-waving: price on
-    new volume, volume at old price, and the interaction as mix.
-    """
-    old_price = Decimal(values.positive_int("old_price_cents"))
-    new_price = Decimal(values.positive_int("new_price_cents"))
-    old_qty = values.positive_int("old_quantity")
-    new_qty = values.integer("new_quantity")
-    if new_qty < 0:
-        raise out_of_range("new quantity cannot be negative")
-    price_effect = (new_price - old_price) * old_qty
-    volume_effect = Decimal(new_qty - old_qty) * old_price
-    mix_effect = (new_price - old_price) * Decimal(new_qty - old_qty)
-    price_volume_total = price_effect + volume_effect + mix_effect
-    return (
-        "growth" if price_volume_total > 0 else "decline" if price_volume_total < 0 else "flat",
-        {
-            "price_effect_cents": ceil(price_effect),
-            "volume_effect_cents": ceil(volume_effect),
-            "mix_effect_cents": ceil(mix_effect),
-            "total_change_cents": ceil(price_volume_total),
-        },
-    )
-
-
 @C("quantity:i price_cents:i tier_quantity:i rebate_bp:bp next_tier_quantity:i next_rebate_bp:bp")
 def rebate_tier(values: Values) -> CalcResult:
     """Buyer volume rebate earned and distance to the next tier.
@@ -163,27 +114,6 @@ def rebate_tier(values: Values) -> CalcResult:
     }
 
 
-@C("exposure_cents:i forward_premium_bp:bp adverse_move_bp:bp")
-def hedging_cost(values: Values) -> CalcResult:
-    """Forward-cover cost against unhedged currency exposure.
-
-    The forward premium is insurance: it is worth paying when the
-    adverse move it protects against exceeds the premium, stated as a
-    break-even exchange-rate move.
-    """
-    exposure = Decimal(values.positive_int("exposure_cents"))
-    premium_bp = values.bp_frac("forward_premium_bp")
-    adverse_bp = values.bp_frac("adverse_move_bp")
-    premium = exposure * premium_bp
-    unhedged_loss = exposure * adverse_bp
-    return "hedge_pays" if unhedged_loss > premium else "stay_unhedged", {
-        "premium_cents": ceil(premium),
-        "unhedged_loss_cents": ceil(unhedged_loss),
-        "saving_if_adverse_cents": ceil(unhedged_loss - premium),
-        "break_even_move_bp": int(premium_bp * 10_000),
-    }
-
-
 C.models(
     "debit-note-settlement|note_cents:i invoice_cents:i deduct_bp:bp|"
     "note:positive_int:note_cents,invoice:positive_int:invoice_cents,"
@@ -194,6 +124,39 @@ C.models(
     "split between cash and invoice deduction.~Buyers often deduct part of a debit note from "
     "the next invoice and wire the rest, the split must still sum to the note, with the "
     "deduction capped at the invoice value so it cannot go negative."
+)
+
+
+C.models(
+    "cash-conversion-cycle|inventory_days:i receivable_days:i payable_days:i "
+    "daily_cost_cents:i|inventory_days:integer:inventory_days,"
+    "receivable_days:integer:receivable_days,payable_days:integer:payable_days,"
+    "daily_cost:positive_int+dec:daily_cost_cents|!2:out_of_range:cycle days cannot be "
+    "negative::min(inventory_days, receivable_days, payable_days) < 0;cycle=inventory_days + "
+    "receivable_days - payable_days|='negative_cycle' if cycle < 0 else 'funded' if cycle <= "
+    "60 else 'cash_hungry'|cycle_days=cycle;cash_trapped_cents=ceil(Decimal(max(cycle, 0)) * "
+    "daily_cost)|Cash conversion cycle: inventory plus receivable minus payable days.~The "
+    "cycle is the days factory cash is trapped between paying for fabric and collecting from "
+    "the buyer, shortening any leg frees the same cash as a price increase.",
+    "price-volume-mix|old_price_cents:i new_price_cents:i old_quantity:i new_quantity:i|"
+    "old_price:positive_int+dec:old_price_cents,new_price:positive_int+dec:new_price_cents,"
+    "old_qty:positive_int:old_quantity,new_qty:integer:new_quantity|!2:out_of_range:new "
+    "quantity cannot be negative::new_qty < 0;price_effect=(new_price - old_price) * old_qty;"
+    "volume_effect=Decimal(new_qty - old_qty) * old_price;mix_effect=(new_price - old_price) * "
+    "Decimal(new_qty - old_qty);price_volume_total=price_effect + volume_effect + mix_effect|"
+    "='growth' if price_volume_total > 0 else 'decline' if price_volume_total < 0 else 'flat'|"
+    "price_effect_cents=ceil(price_effect);volume_effect_cents=ceil(volume_effect);"
+    "mix_effect_cents=ceil(mix_effect);total_change_cents=ceil(price_volume_total)|Revenue "
+    "change split into price, volume and mix effects.~The bridge explains a revenue move "
+    "without hand-waving: price on new volume, volume at old price, and the interaction as mix.",
+    "hedging-cost|exposure_cents:i forward_premium_bp:bp adverse_move_bp:bp|"
+    "exposure:positive_int+dec:exposure_cents,premium_bp:bp_frac:forward_premium_bp,"
+    "adverse_bp:bp_frac:adverse_move_bp|premium=exposure * premium_bp;unhedged_loss=exposure * "
+    "adverse_bp|hedge_pays stay_unhedged unhedged_loss > premium|premium_cents=ceil(premium);"
+    "unhedged_loss_cents=ceil(unhedged_loss);saving_if_adverse_cents=ceil(unhedged_loss - "
+    "premium);break_even_move_bp=int(premium_bp * 10000)|Forward-cover cost against unhedged "
+    "currency exposure.~The forward premium is insurance: it is worth paying when the adverse "
+    "move it protects against exceeds the premium, stated as a break-even exchange-rate move.",
 )
 
 CASH_CALCS: tuple[Calc, ...] = C.calcs + MARGIN_CALCS

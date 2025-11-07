@@ -81,31 +81,6 @@ def discount_ladder_margin(values: Values) -> CalcResult:
     }
 
 
-@C("setup_cost_cents:i price_cents:i variable_cost_cents:i quantity:i")
-def minimum_order_economics(values: Values) -> CalcResult:
-    """Break-even quantity once style setup cost is spread over the order.
-
-    Sampling, pattern, marker and line setup are fixed per style; the
-    minimum economic quantity divides that setup by unit margin, and
-    a stated quantity below it loses money however efficient sewing is.
-    """
-    setup = Decimal(values.positive_int("setup_cost_cents"))
-    price = Decimal(values.positive_int("price_cents"))
-    variable = Decimal(values.positive_int("variable_cost_cents"))
-    minimum_order_quantity = values.positive_int("quantity")
-    margin_each = price - variable
-    if margin_each <= 0:
-        fail("below_variable_cost", "price does not cover variable cost per piece")
-    break_even = setup / margin_each
-    profit = margin_each * minimum_order_quantity - setup
-    return "below_minimum" if minimum_order_quantity < break_even else "economic", {
-        "margin_per_piece_cents": v.quantize(margin_each),
-        "break_even_pieces": ceil(break_even),
-        "setup_per_piece_cents": v.quantize(setup / minimum_order_quantity),
-        "profit_at_quantity_cents": ceil(profit),
-    }
-
-
 @C("price_cut_bp:bp elasticity price_cents:i cost_cents:i quantity:i")
 def price_elasticity_margin(values: Values) -> CalcResult:
     """Margin effect of a price cut under stated demand elasticity.
@@ -193,46 +168,42 @@ def lc_utilisation_cost(values: Values) -> CalcResult:
     }
 
 
-@C("open_order_pieces:i monthly_capacity_pieces:i")
-def order_book_cover(values: Values) -> CalcResult:
-    """Months of line capacity already sold in the open order book.
-
-    Cover under two months means selling must accelerate before
-    lines idle; over six means new orders promise dates the floor
-    cannot honour. The band is stated so both risks are visible.
-    """
-    open_pieces = values.positive_int("open_order_pieces")
-    order_book_capacity = values.positive_int("monthly_capacity_pieces")
-    cover_months = Decimal(open_pieces) / order_book_capacity
-    return (
-        "book_thin" if cover_months < 2 else "book_overfull" if cover_months > 6 else "book_healthy"
-    ), {
-        "cover_months": v.quantize(cover_months),
-        "cover_weeks": v.quantize(cover_months * Decimal("4.345")),
-        "pieces_for_three_months": order_book_capacity * 3,
-        "gap_to_three_months": order_book_capacity * 3 - open_pieces,
-    }
-
-
-@C("committed_fabric_cents:i open_order_value_cents:i deposit_bp:bp=0")
-def fabric_commitment_ratio(values: Values) -> CalcResult:
-    """Fabric cash committed ahead of buyer deposits, against order value.
-
-    Greige and dyed fabric are paid for months before shipment while
-    buyer deposits cover part; the uncovered commitment ratio is the
-    working-capital risk if a buyer cancels after dyeing.
-    """
-    committed = Decimal(values.positive_int("committed_fabric_cents"))
-    order_value = Decimal(values.positive_int("open_order_value_cents"))
-    deposit = values.bp_frac("deposit_bp")
-    deposit_cash = order_value * deposit
-    uncovered = max(committed - deposit_cash, Decimal(0))
-    return "commitment_exposed" if uncovered > order_value / 4 else "commitment_covered", {
-        "commitment_pct_of_order_value": pct(committed, order_value),
-        "deposit_cash_cents": ceil(deposit_cash),
-        "uncovered_commitment_cents": ceil(uncovered),
-        "uncovered_pct": pct(uncovered, order_value),
-    }
-
+C.models(
+    "minimum-order-economics|setup_cost_cents:i price_cents:i variable_cost_cents:i quantity:i|"
+    "setup:positive_int+dec:setup_cost_cents,price:positive_int+dec:price_cents,"
+    "variable:positive_int+dec:variable_cost_cents,"
+    "minimum_order_quantity:positive_int:quantity|margin_each=price - variable;"
+    "!2:below_variable_cost:price does not cover variable cost per piece::margin_each <= 0;"
+    "break_even=setup / margin_each;profit=margin_each * minimum_order_quantity - setup|"
+    "below_minimum economic minimum_order_quantity < break_even|"
+    "margin_per_piece_cents=v.quantize(margin_each);break_even_pieces=ceil(break_even);"
+    "setup_per_piece_cents=v.quantize(setup / minimum_order_quantity);"
+    "profit_at_quantity_cents=ceil(profit)|Break-even quantity once style setup cost is spread "
+    "over the order.~Sampling, pattern, marker and line setup are fixed per style, the minimum "
+    "economic quantity divides that setup by unit margin, and a stated quantity below it loses "
+    "money however efficient sewing is.",
+    "order-book-cover|open_order_pieces:i monthly_capacity_pieces:i|"
+    "open_pieces:positive_int:open_order_pieces,"
+    "order_book_capacity:positive_int:monthly_capacity_pieces|"
+    "cover_months=Decimal(open_pieces) / order_book_capacity|='book_thin' if cover_months < 2 "
+    "else 'book_overfull' if cover_months > 6 else 'book_healthy'|"
+    "cover_months=v.quantize(cover_months);cover_weeks=v.quantize(cover_months * "
+    "Decimal('4.345'));pieces_for_three_months=order_book_capacity * 3;"
+    "gap_to_three_months=order_book_capacity * 3 - open_pieces|Months of line capacity already "
+    "sold in the open order book.~Cover under two months means selling must accelerate before "
+    "lines idle, over six means new orders promise dates the floor cannot honour. The band is "
+    "stated so both risks are visible.",
+    "fabric-commitment-ratio|committed_fabric_cents:i open_order_value_cents:i deposit_bp:bp=0|"
+    "committed:positive_int+dec:committed_fabric_cents,"
+    "order_value:positive_int+dec:open_order_value_cents,deposit:bp_frac:deposit_bp|"
+    "deposit_cash=order_value * deposit;uncovered=max(committed - deposit_cash, Decimal(0))|"
+    "commitment_exposed commitment_covered uncovered > order_value / 4|"
+    "commitment_pct_of_order_value=pct(committed, order_value);"
+    "deposit_cash_cents=ceil(deposit_cash);uncovered_commitment_cents=ceil(uncovered);"
+    "uncovered_pct=pct(uncovered, order_value)|Fabric cash committed ahead of buyer deposits, "
+    "against order value.~Greige and dyed fabric are paid for months before shipment while "
+    "buyer deposits cover part, the uncovered commitment ratio is the working-capital risk if "
+    "a buyer cancels after dyeing.",
+)
 
 COMMERCIAL_MODEL_CALCS: tuple[Calc, ...] = C.calcs
