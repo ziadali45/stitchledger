@@ -14,71 +14,10 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped, pct
+from stitchledger.engine import Calc, CalcResult, Values, grouped
 from stitchledger.errors import out_of_range
 
 C = grouped("quality")
-
-
-@C("min_pull_force_n required_n=90 samples:i failures:i")
-def button_pull_strength(values: Values) -> CalcResult:
-    """Button attachment pull strength: weakest sample against requirement.
-
-    Childrenswear codes judge the weakest button, not the average:
-    one detached button is the hazard. Any failure in sample fails
-    the lot verdict however strong the minimum force looks.
-    """
-    minimum_force = values.positive("min_pull_force_n")
-    required = values.positive("required_n")
-    samples = values.positive_int("samples")
-    failures = values.integer("failures")
-    if failures < 0 or failures > samples:
-        raise out_of_range("failures must be inside 0..samples", field="failures")
-    return (
-        "attachment_failed"
-        if failures
-        else "attachment_strong"
-        if minimum_force >= required
-        else "attachment_weak"
-    ), {
-        "min_pull_force_n": v.quantize(minimum_force, "0.1"),
-        "required_n": v.quantize(required, "0.1"),
-        "margin_n": v.quantize(minimum_force - required, "0.1"),
-        "failure_rate_pct": pct(Decimal(failures), Decimal(samples)),
-        "samples": samples,
-        "failures": failures,
-    }
-
-
-@C("crosswise_strength_n required_crosswise_n slider_pull_n max_slider_pull_n")
-def zipper_strength_margin(values: Values) -> CalcResult:
-    """Zipper crosswise strength and slider pull against their limits.
-
-    A zipper must be strong across the chain and easy along it:
-    crosswise strength has a floor, slider pull has a ceiling.
-    Both margins are stated because passing one while failing the
-    other is a different defect with a different fix.
-    """
-    crosswise = values.positive("crosswise_strength_n")
-    required = values.positive("required_crosswise_n")
-    slider = values.positive("slider_pull_n")
-    max_slider = values.positive("max_slider_pull_n")
-    strong = crosswise >= required
-    smooth = slider <= max_slider
-    return (
-        "zipper_pass"
-        if strong and smooth
-        else "zipper_weak"
-        if not strong and smooth
-        else "zipper_stiff"
-        if strong and not smooth
-        else "zipper_failed"
-    ), {
-        "crosswise_margin_n": v.quantize(crosswise - required, "0.1"),
-        "crosswise_margin_pct": pct(crosswise - required, required),
-        "slider_margin_n": v.quantize(max_slider - slider, "0.1"),
-        "slider_share_of_max_pct": pct(slider, max_slider),
-    }
 
 
 def _grade(values: Values, name: str) -> Decimal:
@@ -180,6 +119,35 @@ C.models(
     "fabric it joins.~A seam stronger than the fabric is wasted thread and needle damage, a "
     "seam far weaker is the failure point. Efficiency against a stated minimum names which "
     "side of the trade a seam specification sits on.",
+)
+
+
+C.models(
+    "button-pull-strength|min_pull_force_n required_n=90 samples:i failures:i|"
+    "minimum_force:positive:min_pull_force_n,required:positive:required_n,"
+    "samples:positive_int:samples,failures:integer:failures|!2:out_of_range:failures must be "
+    "inside 0..samples:failures:failures < 0 or failures > samples|='attachment_failed' if "
+    "failures else 'attachment_strong' if minimum_force >= required else 'attachment_weak'|"
+    "min_pull_force_n=v.quantize(minimum_force, '0.1');required_n=v.quantize(required, '0.1');"
+    "margin_n=v.quantize(minimum_force - required, '0.1');"
+    "failure_rate_pct=pct(Decimal(failures), Decimal(samples));samples=samples;"
+    "failures=failures|Button attachment pull strength: weakest sample against "
+    "requirement.~Childrenswear codes judge the weakest button, not the average: one detached "
+    "button is the hazard. Any failure in sample fails the lot verdict however strong the "
+    "minimum force looks.",
+    "zipper-strength-margin|crosswise_strength_n required_crosswise_n slider_pull_n "
+    "max_slider_pull_n|crosswise:positive:crosswise_strength_n,"
+    "required:positive:required_crosswise_n,slider:positive:slider_pull_n,"
+    "max_slider:positive:max_slider_pull_n|strong=crosswise >= required;smooth=slider <= "
+    "max_slider|='zipper_pass' if strong and smooth else 'zipper_weak' if not strong and "
+    "smooth else 'zipper_stiff' if strong and (not smooth) else 'zipper_failed'|"
+    "crosswise_margin_n=v.quantize(crosswise - required, '0.1');"
+    "crosswise_margin_pct=pct(crosswise - required, required);"
+    "slider_margin_n=v.quantize(max_slider - slider, '0.1');slider_share_of_max_pct=pct(slider,"
+    " max_slider)|Zipper crosswise strength and slider pull against their limits.~A zipper "
+    "must be strong across the chain and easy along it: crosswise strength has a floor, slider "
+    "pull has a ceiling. Both margins are stated because passing one while failing the other "
+    "is a different defect with a different fix.",
 )
 
 LAB_MODEL_CALCS: tuple[Calc, ...] = C.calcs

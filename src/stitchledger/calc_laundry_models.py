@@ -19,27 +19,6 @@ from stitchledger.errors import out_of_range
 C = grouped("production")
 
 
-@C("garment_kg machine_capacity_kg liquor_ratio")
-def wash_load_ratio(values: Values) -> CalcResult:
-    """Machine load against rated capacity, with bath water stated.
-
-    An overloaded washer cannot tumble, so wash effect falls however
-    correct the recipe; an underloaded one wastes water, chemical
-    and steam per garment. Liquor ratio gives bath litres directly
-    from garment weight.
-    """
-    garment = values.positive("garment_kg")
-    capacity = values.positive("machine_capacity_kg")
-    liquor = values.positive("liquor_ratio")
-    load = pct(garment, capacity)
-    return "overloaded" if load > 100 else "underloaded" if load < 60 else "load_optimal", {
-        "load_pct": load,
-        "bath_litres": v.quantize(garment * liquor, "0.1"),
-        "headroom_kg": v.quantize(capacity - garment, "0.1"),
-        "garments_at_capacity_note": "capacity is rated dry garment weight",
-    }
-
-
 @C("garment_kg dose_pct_owf bath_litres enzyme_cost_cents_per_kg:i")
 def enzyme_dose_plan(values: Values) -> CalcResult:
     """Enzyme dose on weight of fabric, concentration and cost.
@@ -228,6 +207,19 @@ C.models(
     "target)|Lightness gain from washing against the target fade.~Washing lifts lightness as "
     "indigo leaves, the gain against the buyer's target delta states whether the recipe under- "
     "or over-fades before bulk approval is signed.",
+)
+
+
+C.models(
+    "wash-load-ratio|garment_kg machine_capacity_kg liquor_ratio|garment:positive:garment_kg,"
+    "capacity:positive:machine_capacity_kg,liquor:positive:liquor_ratio|load=pct(garment, "
+    "capacity)|='overloaded' if load > 100 else 'underloaded' if load < 60 else 'load_optimal'|"
+    "load_pct=load;bath_litres=v.quantize(garment * liquor, '0.1');"
+    "headroom_kg=v.quantize(capacity - garment, '0.1');garments_at_capacity_note='capacity is "
+    "rated dry garment weight'|Machine load against rated capacity, with bath water stated.~An "
+    "overloaded washer cannot tumble, so wash effect falls however correct the recipe, an "
+    "underloaded one wastes water, chemical and steam per garment. Liquor ratio gives bath "
+    "litres directly from garment weight."
 )
 
 LAUNDRY_MODEL_CALCS: tuple[Calc, ...] = C.calcs

@@ -17,32 +17,6 @@ from stitchledger.errors import out_of_range
 C = grouped("finance")
 
 
-@C("shipments:i claim_rate_bp:bp avg_chargeback_cents:i dispute_success_bp:bp=0")
-def chargeback_reserve(values: Values) -> CalcResult:
-    """Expected chargeback reserve from claim rate and dispute recovery.
-
-    Buyers deduct chargebacks for late or defective shipments;
-    disputing recovers a share. The reserve is expected claims
-    times average deduction, net of dispute success, stated per
-    shipment so it can accrue as each vessel sails.
-    """
-    shipments = values.positive_int("shipments")
-    claim_rate = values.bp_frac("claim_rate_bp")
-    average_chargeback = Decimal(values.positive_int("avg_chargeback_cents"))
-    dispute_success = values.bp_frac("dispute_success_bp")
-    expected_claims = Decimal(shipments) * claim_rate
-    gross_reserve = expected_claims * average_chargeback
-    net_reserve = gross_reserve * (1 - dispute_success)
-    return "reserve_material" if claim_rate > Decimal("0.05") else "reserve_routine", {
-        "shipments": shipments,
-        "expected_claims": v.quantize(expected_claims, "0.0001"),
-        "gross_reserve_cents": ceil(gross_reserve),
-        "dispute_recovery_cents": ceil(gross_reserve - net_reserve),
-        "net_reserve_cents": ceil(net_reserve),
-        "reserve_per_shipment_cents": v.quantize(net_reserve / shipments, "0.0001"),
-    }
-
-
 @C("purchases_cents:i thresholds_cents:t rates_bp:t")
 def buyer_rebate_accrual(values: Values) -> CalcResult:
     """Retroactive volume rebate at the tier purchases actually reach.
@@ -234,27 +208,30 @@ def duty_deferral_benefit(values: Values) -> CalcResult:
     }
 
 
-@C("net_cents:i withholding_bp:bp")
-def withholding_gross_up(values: Values) -> CalcResult:
-    """Gross contract value when the factory bears withholding tax.
-
-    A consultant quoting net of withholding costs more than the
-    quoted fee: gross divides by one minus the tax rate, and the
-    uplift grows faster than the rate. Both tax and uplift share
-    are stated for contract approval.
-    """
-    net = Decimal(values.positive_int("net_cents"))
-    withholding_rate = values.bp_frac("withholding_bp")
-    if withholding_rate >= 1:
-        raise out_of_range("withholding_bp must be below 10000")
-    gross = net / (1 - withholding_rate)
-    tax = gross - net
-    return "gross_up_material" if withholding_rate > Decimal("0.1") else "gross_up_routine", {
-        "net_cents": ceil(net),
-        "gross_cents": ceil(gross),
-        "withholding_tax_cents": ceil(tax),
-        "uplift_pct": pct(tax, net),
-    }
-
+C.models(
+    "chargeback-reserve|shipments:i claim_rate_bp:bp avg_chargeback_cents:i "
+    "dispute_success_bp:bp=0|shipments:positive_int:shipments,claim_rate:bp_frac:claim_rate_bp,"
+    "average_chargeback:positive_int+dec:avg_chargeback_cents,"
+    "dispute_success:bp_frac:dispute_success_bp|expected_claims=Decimal(shipments) * "
+    "claim_rate;gross_reserve=expected_claims * average_chargeback;net_reserve=gross_reserve * "
+    "(1 - dispute_success)|reserve_material reserve_routine claim_rate > Decimal('0.05')|"
+    "shipments=shipments;expected_claims=v.quantize(expected_claims, '0.0001');"
+    "gross_reserve_cents=ceil(gross_reserve);dispute_recovery_cents=ceil(gross_reserve - "
+    "net_reserve);net_reserve_cents=ceil(net_reserve);"
+    "reserve_per_shipment_cents=v.quantize(net_reserve / shipments, '0.0001')|Expected "
+    "chargeback reserve from claim rate and dispute recovery.~Buyers deduct chargebacks for "
+    "late or defective shipments, disputing recovers a share. The reserve is expected claims "
+    "times average deduction, net of dispute success, stated per shipment so it can accrue as "
+    "each vessel sails.",
+    "withholding-gross-up|net_cents:i withholding_bp:bp|net:positive_int+dec:net_cents,"
+    "withholding_rate:bp_frac:withholding_bp|!2:out_of_range:withholding_bp must be below "
+    "10000::withholding_rate >= 1;gross=net / (1 - withholding_rate);tax=gross - net|"
+    "gross_up_material gross_up_routine withholding_rate > Decimal('0.1')|net_cents=ceil(net);"
+    "gross_cents=ceil(gross);withholding_tax_cents=ceil(tax);uplift_pct=pct(tax, net)|Gross "
+    "contract value when the factory bears withholding tax.~A consultant quoting net of "
+    "withholding costs more than the quoted fee: gross divides by one minus the tax rate, and "
+    "the uplift grows faster than the rate. Both tax and uplift share are stated for contract "
+    "approval.",
+)
 
 FINANCE_MODEL_CALCS: tuple[Calc, ...] = C.calcs
