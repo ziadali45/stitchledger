@@ -5,59 +5,10 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, pct
+from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped
 from stitchledger.errors import out_of_range
 
 C = grouped("finance")
-
-
-@C(
-    "vendor_rate_cents:i smv_minutes cost_cents_per_minute:i efficiency_bp:bp "
-    "transport_cents_per_piece:i=0"
-)
-def subcontract_vs_inhouse(values: Values) -> CalcResult:
-    """Subcontract rate against in-house minute cost for one process.
-
-    In-house cost is SMV times cost per minute at stated efficiency;
-    the vendor wins only below that, after transport both ways.
-    """
-    vendor_rate = Decimal(values.positive_int("vendor_rate_cents"))
-    smv = values.positive("smv_minutes")
-    cpm = Decimal(values.positive_int("cost_cents_per_minute"))
-    efficiency_bp = values.bp_frac("efficiency_bp")
-    transport = Decimal(values.integer("transport_cents_per_piece"))
-    if not 0 < efficiency_bp <= 1 or transport < 0:
-        raise out_of_range("efficiency must be within 1..10000bp")
-    inhouse = smv * cpm / efficiency_bp
-    vendor_total = vendor_rate + transport
-    return "subcontract" if vendor_total < inhouse else "keep_inhouse", {
-        "inhouse_cents_per_piece": v.quantize(inhouse, "0.01"),
-        "vendor_total_cents": ceil(vendor_total),
-        "saving_cents_per_piece": v.quantize(inhouse - vendor_total, "0.01"),
-    }
-
-
-@C("sent:i rejected:i rate_cents_per_piece:i fabric_cents_per_piece:i=0")
-def vendor_reject_cost(values: Values) -> CalcResult:
-    """Effective vendor cost per accepted piece after rejects.
-
-    Rejected pieces still consumed fabric and handling; spreading the
-    total spend over accepted pieces shows the true rate.
-    """
-    sent = values.positive_int("sent")
-    rejected = values.integer("rejected")
-    vendor_reject_rate = Decimal(values.positive_int("rate_cents_per_piece"))
-    fabric_cents = Decimal(values.integer("fabric_cents_per_piece"))
-    if not 0 <= rejected < sent or fabric_cents < 0:
-        raise out_of_range("rejected must be below sent quantity")
-    accepted = sent - rejected
-    vendor_reject_total = Decimal(accepted) * vendor_reject_rate + Decimal(rejected) * fabric_cents
-    return "acceptable" if rejected * 20 <= sent else "rejects_high", {
-        "accepted": accepted,
-        "reject_rate_pct": pct(Decimal(rejected), Decimal(sent)),
-        "total_cents": ceil(vendor_reject_total),
-        "effective_cents_per_accepted": v.quantize(vendor_reject_total / accepted, "0.01"),
-    }
 
 
 @C("avg_monthly_paid_cents:i open_order_cents:i late_payment_bp:bp limit_multiple=2")
@@ -119,45 +70,48 @@ def profit_sensitivity(values: Values) -> CalcResult:
     }
 
 
-@C("price_cents:i variable_cost_cents:i smv_minutes fixed_cost_cents_per_day:i=0")
-def contribution_per_minute(values: Values) -> CalcResult:
-    """Contribution per SMV minute: which orders deserve line time.
-
-    Margin per garment misleads when SMV differs; contribution per
-    standard minute ranks orders by what a scarce line minute earns.
-    """
-    price = Decimal(values.positive_int("price_cents"))
-    variable = Decimal(values.positive_int("variable_cost_cents"))
-    smv = values.positive("smv_minutes")
-    fixed_per_day = Decimal(values.integer("fixed_cost_cents_per_day"))
-    if fixed_per_day < 0:
-        raise out_of_range("fixed cost cannot be negative")
-    contribution = price - variable
-    per_minute = contribution / smv
-    break_even_minutes = ceil(fixed_per_day / per_minute) if per_minute > 0 else None
-    return "contributing" if contribution > 0 else "loss_making", {
-        "contribution_cents": ceil(contribution),
-        "contribution_per_minute_cents": v.quantize(per_minute, "0.01"),
-        "break_even_minutes_per_day": break_even_minutes,
-    }
-
-
-@C("actual_pieces:i break_even_pieces:i price_cents:i")
-def margin_of_safety(values: Values) -> CalcResult:
-    """How far sales can fall before the factory breaks even.
-
-    Margin of safety in pieces and percent turns break-even from a
-    point into a buffer merchandising can watch order by order.
-    """
-    actual = values.positive_int("actual_pieces")
-    break_even = values.positive_int("break_even_pieces")
-    price = Decimal(values.positive_int("price_cents"))
-    buffer = actual - break_even
-    return "safe" if buffer > 0 else "below_break_even", {
-        "buffer_pieces": buffer,
-        "buffer_pct": pct(Decimal(buffer), Decimal(actual)),
-        "buffer_revenue_cents": ceil(Decimal(buffer) * price),
-    }
-
+C.models(
+    "subcontract-vs-inhouse|vendor_rate_cents:i smv_minutes cost_cents_per_minute:i "
+    "efficiency_bp:bp transport_cents_per_piece:i=0|"
+    "vendor_rate:positive_int+dec:vendor_rate_cents,smv:positive:smv_minutes,"
+    "cpm:positive_int+dec:cost_cents_per_minute,efficiency_bp:bp_frac:efficiency_bp,"
+    "transport:integer+dec:transport_cents_per_piece|!2:out_of_range:efficiency must be within "
+    "1..10000bp::not 0 < efficiency_bp <= 1 or transport < 0;inhouse=smv * cpm / efficiency_bp;"
+    "vendor_total=vendor_rate + transport|subcontract keep_inhouse vendor_total < inhouse|"
+    "inhouse_cents_per_piece=v.quantize(inhouse, '0.01');vendor_total_cents=ceil(vendor_total);"
+    "saving_cents_per_piece=v.quantize(inhouse - vendor_total, '0.01')|Subcontract rate "
+    "against in-house minute cost for one process.~In-house cost is SMV times cost per minute "
+    "at stated efficiency, the vendor wins only below that, after transport both ways.",
+    "vendor-reject-cost|sent:i rejected:i rate_cents_per_piece:i fabric_cents_per_piece:i=0|"
+    "sent:positive_int:sent,rejected:integer:rejected,"
+    "vendor_reject_rate:positive_int+dec:rate_cents_per_piece,"
+    "fabric_cents:integer+dec:fabric_cents_per_piece|!2:out_of_range:rejected must be below "
+    "sent quantity::not 0 <= rejected < sent or fabric_cents < 0;accepted=sent - rejected;"
+    "vendor_reject_total=Decimal(accepted) * vendor_reject_rate + Decimal(rejected) * "
+    "fabric_cents|acceptable rejects_high rejected * 20 <= sent|accepted=accepted;"
+    "reject_rate_pct=pct(Decimal(rejected), Decimal(sent));"
+    "total_cents=ceil(vendor_reject_total);"
+    "effective_cents_per_accepted=v.quantize(vendor_reject_total / accepted, '0.01')|Effective "
+    "vendor cost per accepted piece after rejects.~Rejected pieces still consumed fabric and "
+    "handling, spreading the total spend over accepted pieces shows the true rate.",
+    "contribution-per-minute|price_cents:i variable_cost_cents:i smv_minutes "
+    "fixed_cost_cents_per_day:i=0|price:positive_int+dec:price_cents,"
+    "variable:positive_int+dec:variable_cost_cents,smv:positive:smv_minutes,"
+    "fixed_per_day:integer+dec:fixed_cost_cents_per_day|!2:out_of_range:fixed cost cannot be "
+    "negative::fixed_per_day < 0;contribution=price - variable;per_minute=contribution / smv;"
+    "break_even_minutes=ceil(fixed_per_day / per_minute) if per_minute > 0 else None|"
+    "contributing loss_making contribution > 0|contribution_cents=ceil(contribution);"
+    "contribution_per_minute_cents=v.quantize(per_minute, '0.01');"
+    "break_even_minutes_per_day=break_even_minutes|Contribution per SMV minute: which orders "
+    "deserve line time.~Margin per garment misleads when SMV differs, contribution per "
+    "standard minute ranks orders by what a scarce line minute earns.",
+    "margin-of-safety|actual_pieces:i break_even_pieces:i price_cents:i|"
+    "actual:positive_int:actual_pieces,break_even:positive_int:break_even_pieces,"
+    "price:positive_int+dec:price_cents|buffer=actual - break_even|safe below_break_even "
+    "buffer > 0|buffer_pieces=buffer;buffer_pct=pct(Decimal(buffer), Decimal(actual));"
+    "buffer_revenue_cents=ceil(Decimal(buffer) * price)|How far sales can fall before the "
+    "factory breaks even.~Margin of safety in pieces and percent turns break-even from a point "
+    "into a buffer merchandising can watch order by order.",
+)
 
 MARGIN_CALCS: tuple[Calc, ...] = C.calcs

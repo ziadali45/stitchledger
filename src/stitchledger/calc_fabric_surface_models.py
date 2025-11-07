@@ -6,7 +6,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped, pct
+from stitchledger.engine import Calc, CalcResult, Values, grouped
 from stitchledger.errors import out_of_range
 
 C = grouped("quality")
@@ -78,28 +78,6 @@ def water_repellency_spray(values: Values) -> CalcResult:
     }
 
 
-@C("hydrostatic_head_mm min_head_mm=1000")
-def hydrostatic_head_convert(values: Values) -> CalcResult:
-    """Hydrostatic head in mm water column to pressure, with minimum.
-
-    One metre of water column is 9.80665 kPa. Rainwear claims start
-    around 1000 mm; serious waterproof-breathable laminates state
-    10000 mm and up, so the margin against the stated minimum is
-    the comparable figure across supplier sheets.
-    """
-    head = values.decimal("hydrostatic_head_mm")
-    minimum = values.positive("min_head_mm")
-    if head < 0:
-        raise out_of_range("hydrostatic_head_mm must not be negative")
-    kpa = head / 1000 * Decimal("9.80665")
-    return "waterproof" if head >= 10000 else "pass" if head >= minimum else "fail", {
-        "head_mm": v.quantize(head, "0.1"),
-        "pressure_kpa": v.quantize(kpa, "0.001"),
-        "pressure_psi": v.quantize(kpa / Decimal("6.8948"), "0.001"),
-        "margin_pct": pct(head - minimum, minimum),
-    }
-
-
 @C(
     "label_cotton_pct measured_cotton_pct label_polyester_pct measured_polyester_pct "
     "label_elastane_pct=0 measured_elastane_pct=0 tolerance_pct=3"
@@ -166,6 +144,20 @@ C.models(
     "steps. The delta-E equivalents are the conventional approximations from paired grey-scale "
     "assessment, they compare grades across labs, they do not turn an ordinal judgement into a "
     "measurement."
+)
+
+
+C.models(
+    "hydrostatic-head-convert|hydrostatic_head_mm min_head_mm=1000|"
+    "head:decimal:hydrostatic_head_mm,minimum:positive:min_head_mm|"
+    "!2:out_of_range:hydrostatic_head_mm must not be negative::head < 0;kpa=head / 1000 * "
+    "Decimal('9.80665')|='waterproof' if head >= 10000 else 'pass' if head >= minimum else "
+    "'fail'|head_mm=v.quantize(head, '0.1');pressure_kpa=v.quantize(kpa, '0.001');"
+    "pressure_psi=v.quantize(kpa / Decimal('6.8948'), '0.001');margin_pct=pct(head - minimum, "
+    "minimum)|Hydrostatic head in mm water column to pressure, with minimum.~One metre of "
+    "water column is 9.80665 kPa. Rainwear claims start around 1000 mm, serious "
+    "waterproof-breathable laminates state 10000 mm and up, so the margin against the stated "
+    "minimum is the comparable figure across supplier sheets."
 )
 
 FABRIC_SURFACE_CALCS: tuple[Calc, ...] = C.calcs

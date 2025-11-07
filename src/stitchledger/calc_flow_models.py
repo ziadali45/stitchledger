@@ -4,7 +4,7 @@ layers, trailer cube, returns capacity."""
 from __future__ import annotations
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped, pct
+from stitchledger.engine import Calc, CalcResult, Values, grouped
 
 C = grouped("planning")
 
@@ -37,38 +37,6 @@ def carton_dim_weight_compare(values: Values) -> CalcResult:
         "chargeable_b_kg": v.quantize(chargeable_b, "0.001"),
         "saving_kg_per_carton": v.quantize(chargeable_a - chargeable_b, "0.001"),
     }
-
-
-@C("trailer_cbm carton_cbm cartons:i carton_kg payload_kg")
-def trailer_cube_utilisation(values: Values) -> CalcResult:
-    """Trailer cube and payload utilisation, naming the binding limit.
-
-    Light garment cartons cube out long before they weigh out; dense
-    fabric cartons do the reverse. Both utilisations are stated and
-    the limiting factor named, because the fix differs: bigger
-    trailer for cube, split load for payload.
-    """
-    trailer_cbm = values.positive("trailer_cbm")
-    carton_cbm = values.positive("carton_cbm")
-    cartons = values.positive_int("cartons")
-    carton_kg = values.positive("carton_kg")
-    payload = values.positive("payload_kg")
-    load_cbm = carton_cbm * cartons
-    load_kg = carton_kg * cartons
-    cube_pct = pct(load_cbm, trailer_cbm)
-    weight_pct = pct(load_kg, payload)
-    over = cube_pct > 100 or weight_pct > 100
-    return (
-        "overloaded" if over else "cube_limited" if cube_pct >= weight_pct else "weight_limited",
-        {
-            "load_cbm": v.quantize(load_cbm, "0.001"),
-            "cube_utilisation_pct": cube_pct,
-            "load_kg": v.quantize(load_kg, "0.1"),
-            "weight_utilisation_pct": weight_pct,
-            "cartons_by_cube": int(trailer_cbm / carton_cbm),
-            "cartons_by_weight": int(payload / carton_kg),
-        },
-    )
 
 
 C.models(
@@ -132,6 +100,23 @@ C.models(
     "return. A daily backlog compounds into the returns area, so the verdict names the "
     "shortfall in units per day, and resellable share states how much of the processed flow "
     "returns to stock."
+)
+
+
+C.models(
+    "trailer-cube-utilisation|trailer_cbm carton_cbm cartons:i carton_kg payload_kg|"
+    "trailer_cbm:positive:trailer_cbm,carton_cbm:positive:carton_cbm,"
+    "cartons:positive_int:cartons,carton_kg:positive:carton_kg,payload:positive:payload_kg|"
+    "load_cbm=carton_cbm * cartons;load_kg=carton_kg * cartons;cube_pct=pct(load_cbm, "
+    "trailer_cbm);weight_pct=pct(load_kg, payload);over=cube_pct > 100 or weight_pct > 100|"
+    "='overloaded' if over else 'cube_limited' if cube_pct >= weight_pct else 'weight_limited'|"
+    "load_cbm=v.quantize(load_cbm, '0.001');cube_utilisation_pct=cube_pct;"
+    "load_kg=v.quantize(load_kg, '0.1');weight_utilisation_pct=weight_pct;"
+    "cartons_by_cube=int(trailer_cbm / carton_cbm);cartons_by_weight=int(payload / carton_kg)|"
+    "Trailer cube and payload utilisation, naming the binding limit.~Light garment cartons "
+    "cube out long before they weigh out, dense fabric cartons do the reverse. Both "
+    "utilisations are stated and the limiting factor named, because the fix differs: bigger "
+    "trailer for cube, split load for payload."
 )
 
 FLOW_MODEL_CALCS: tuple[Calc, ...] = C.calcs
