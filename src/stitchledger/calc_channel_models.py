@@ -46,48 +46,6 @@ def tech_pack_change_cost(values: Values) -> CalcResult:
     }
 
 
-@C("price_cents:i cost_cents:i discount_bp:bp base_units:i lift_bp:bp")
-def promotional_lift_margin(values: Values) -> CalcResult:
-    """Whether promotional lift pays for the discount that bought it.
-
-    Discount applies to every promoted unit, including the ones that
-    would have sold at full price. Required lift is the volume gain
-    at which promoted margin equals base margin; stated lift below
-    it is dilutive however good the sales line looks.
-    """
-    price = values.positive_int("price_cents")
-    cost = values.positive_int("cost_cents")
-    discount = values.bp_frac("discount_bp")
-    base_units = values.positive_int("base_units")
-    lift = values.bp_frac("lift_bp")
-    if discount < 0 or discount >= 1 or lift < 0:
-        raise out_of_range("discount_bp inside 0..9999 and lift_bp not negative")
-    promo_price = Decimal(price) * (1 - discount)
-    promo_margin_each = promo_price - cost
-    base_margin = Decimal(base_units) * (price - cost)
-    promo_units = Decimal(base_units) * (1 + lift)
-    promo_margin = promo_units * promo_margin_each
-    required_lift = (
-        pct(base_margin / promo_margin_each - base_units, Decimal(base_units))
-        if promo_margin_each > 0
-        else None
-    )
-    return (
-        "below_cost"
-        if promo_margin_each <= 0
-        else "promo_profitable"
-        if promo_margin >= base_margin
-        else "promo_dilutive"
-    ), {
-        "promo_price_cents": v.quantize(promo_price),
-        "promo_units": v.quantize(promo_units),
-        "base_margin_cents": int(base_margin),
-        "promo_margin_cents": v.quantize(promo_margin),
-        "incremental_margin_cents": v.quantize(promo_margin - base_margin),
-        "required_lift_pct": required_lift,
-    }
-
-
 @C("units:i price_cents:i cost_cents:i return_bp:bp return_handling_cents:i resale_bp:bp=5000")
 def return_rate_margin(values: Values) -> CalcResult:
     """Margin after returns: handling cost and resale recovery.
@@ -202,6 +160,27 @@ C.models(
     "step.~Retail prices live on ladder points, not on exact margin arithmetic. Ceiling to the "
     "step protects the target margin, the uplift and realised margin state what the ladder "
     "point gives back, and a stated ceiling names when the point breaks it."
+)
+
+
+C.models(
+    "promotional-lift-margin|price_cents:i cost_cents:i discount_bp:bp base_units:i lift_bp:bp|"
+    "price:positive_int:price_cents,cost:positive_int:cost_cents,discount:bp_frac:discount_bp,"
+    "base_units:positive_int:base_units,lift:bp_frac:lift_bp|!2:out_of_range:discount_bp "
+    "inside 0..9999 and lift_bp not negative::discount < 0 or discount >= 1 or lift < 0;"
+    "promo_price=Decimal(price) * (1 - discount);promo_margin_each=promo_price - cost;"
+    "base_margin=Decimal(base_units) * (price - cost);promo_units=Decimal(base_units) * (1 + "
+    "lift);promo_margin=promo_units * promo_margin_each;required_lift=pct(base_margin / "
+    "promo_margin_each - base_units, Decimal(base_units)) if promo_margin_each > 0 else None|"
+    "='below_cost' if promo_margin_each <= 0 else 'promo_profitable' if promo_margin >= "
+    "base_margin else 'promo_dilutive'|promo_price_cents=v.quantize(promo_price);"
+    "promo_units=v.quantize(promo_units);base_margin_cents=int(base_margin);"
+    "promo_margin_cents=v.quantize(promo_margin);"
+    "incremental_margin_cents=v.quantize(promo_margin - base_margin);"
+    "required_lift_pct=required_lift|Whether promotional lift pays for the discount that "
+    "bought it.~Discount applies to every promoted unit, including the ones that would have "
+    "sold at full price. Required lift is the volume gain at which promoted margin equals base "
+    "margin, stated lift below it is dilutive however good the sales line looks."
 )
 
 CHANNEL_MODEL_CALCS: tuple[Calc, ...] = C.calcs

@@ -13,32 +13,6 @@ from stitchledger.errors import out_of_range
 C = grouped("production")
 
 
-@C("wip_pieces:i daily_output", name="wip-days")
-def bundle_wip_days(values: Values) -> dict[str, object]:
-    """Days of work in progress sitting between cutting and packing."""
-    wip = Decimal(values.integer("wip_pieces"))
-    daily = values.positive("daily_output")
-    return {"wip_days": v.quantize(wip / daily), "wip_pieces": int(wip)}
-
-
-@C("overtime_hours hourly_rate_cents:i multiplier=1.5 operators:i")
-def overtime_cost(values: Values) -> dict[str, object]:
-    """Overtime premium over base pay for a line and period."""
-    overtime_cost_hours = values.decimal("overtime_hours")
-    overtime_cost_rate = Decimal(values.integer("hourly_rate_cents"))
-    multiplier = values.positive("multiplier")
-    overtime_cost_operators = Decimal(values.integer("operators"))
-    overtime_cost_total = (
-        overtime_cost_hours * overtime_cost_rate * multiplier * overtime_cost_operators
-    )
-    premium = overtime_cost_hours * overtime_cost_rate * (multiplier - 1) * overtime_cost_operators
-    return {
-        "overtime_cost_cents": ceil(overtime_cost_total),
-        "premium_cents": ceil(premium),
-        "overtime_cost_usd": v.format_money(ceil(overtime_cost_total)),
-    }
-
-
 @C("seam_length_m thread_ratio quantity:i cone_metres")
 def thread_consumption(values: Values) -> dict[str, object]:
     """Thread metres per garment from seam length and stitch density."""
@@ -136,6 +110,22 @@ C.models(
     "shift)|Pieces lost to style changeovers inside one shift.~Each changeover stops the line "
     "for its stated minutes, at the balanced pitch those minutes convert directly to pieces "
     "that cannot be sewn, which is the number planning must recover.",
+)
+
+
+C.models(
+    "wip-days|wip_pieces:i daily_output|wip:integer+dec:wip_pieces,daily:positive:daily_output|"
+    "-|-|wip_days=v.quantize(wip / daily);wip_pieces=int(wip)|Days of work in progress sitting "
+    "between cutting and packing..",
+    "overtime-cost|overtime_hours hourly_rate_cents:i multiplier=1.5 operators:i|"
+    "overtime_cost_hours:decimal:overtime_hours,"
+    "overtime_cost_rate:integer+dec:hourly_rate_cents,multiplier:positive:multiplier,"
+    "overtime_cost_operators:integer+dec:operators|overtime_cost_total=overtime_cost_hours * "
+    "overtime_cost_rate * multiplier * overtime_cost_operators;premium=overtime_cost_hours * "
+    "overtime_cost_rate * (multiplier - 1) * overtime_cost_operators|-|"
+    "overtime_cost_cents=ceil(overtime_cost_total);premium_cents=ceil(premium);"
+    "overtime_cost_usd=v.format_money(ceil(overtime_cost_total))|Overtime premium over base "
+    "pay for a line and period..",
 )
 
 CUTTING_CALCS: tuple[Calc, ...] = C.calcs + SEWING_CALCS + OPERATIONS_CALCS
