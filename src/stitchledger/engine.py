@@ -333,7 +333,7 @@ class CalcGroup:
         derived and fields are ``name=expr`` entries separated by
         semicolons (a derived entry ``!exit:code:message:field:test`` is a guard
         refusing with that code when its test holds), and verdict is
-        ``held low test`` or ``-``.
+        ``held low test``, ``=expr`` for a computed verdict, or ``-``.
         Expressions are evaluated by the safe Decimal evaluator
         below, never ``eval``; the arithmetic shape lives here once
         and each family states only its distinct model as data.
@@ -363,10 +363,14 @@ class CalcGroup:
                 held: str = held,
                 low: str = low,
                 test: str = test,
+                verdict: str = verdict,
             ) -> CalcResult:
                 env: dict[str, object] = {}
                 for var, accessor, param in read_specs:
-                    env[var] = getattr(values, accessor)(param)
+                    if accessor.endswith("+dec"):
+                        env[var] = Decimal(getattr(values, accessor[:-4])(param))
+                    else:
+                        env[var] = getattr(values, accessor)(param)
                 for kind, chunk in derived_specs:
                     if kind == "guard":
                         parts = chunk.split(":", 4)
@@ -382,6 +386,8 @@ class CalcGroup:
                         var, _, expr = chunk.partition("=")
                         env[var.strip()] = model_expr(expr.strip(), env)
                 result = {field: model_expr(expr, env) for field, expr in field_specs}
+                if verdict.startswith("="):
+                    return str(model_expr(verdict[1:], env)), result
                 if not held:
                     return result
                 return (held if model_expr(test, env) else low), result
