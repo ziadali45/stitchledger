@@ -6,7 +6,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import PER_METRE, Calc, CalcResult, Values, grouped, tex_from_ne
+from stitchledger.engine import Calc, CalcResult, Values, grouped, tex_from_ne
 
 C = grouped("production")
 
@@ -25,51 +25,6 @@ def yarn_count_convert(values: Values) -> CalcResult:
     }
 
 
-@C("tpi ne")
-def twist_multiplier(values: Values) -> CalcResult:
-    """Twist multiplier from turns per inch and cotton count.
-
-    TM = tpi/sqrt(Ne) normalises twist across counts: under 3.2 is a
-    soft hosiery twist, 3.2-4.2 the standard weaving range, above
-    4.2 a hard twist that buys strength with torque and cost.
-    """
-    tpi = values.positive("tpi")
-    ne = values.positive("ne")
-    multiplier = tpi / ne.sqrt()
-    return (
-        "soft"
-        if multiplier < Decimal("3.2")
-        else "standard"
-        if multiplier <= Decimal("4.2")
-        else "hard"
-    ), {
-        "twist_multiplier": v.quantize(multiplier, "0.001"),
-        "turns_per_metre": v.quantize(tpi * PER_METRE, "0.1"),
-        "helix_turns_per_cm": v.quantize(tpi / Decimal("2.54"), "0.001"),
-    }
-
-
-@C("ne tenacity_cn_per_tex")
-def yarn_breaking_force(values: Values) -> CalcResult:
-    """Single-yarn breaking force from count and tenacity.
-
-    Breaking force in centinewtons is tenacity (cN/tex) times tex.
-    Under 12 cN/tex the yarn is weak for weaving warp, 12-18 is the
-    standard carded range, above 18 is combed or synthetic strength
-    that can carry a lighter construction.
-    """
-    ne = values.positive("ne")
-    tenacity = values.positive("tenacity_cn_per_tex")
-    tex = tex_from_ne(ne)
-    force_cn = tenacity * tex
-    return "weak" if tenacity < 12 else "standard" if tenacity <= 18 else "strong", {
-        "tex": v.quantize(tex),
-        "breaking_force_cn": v.quantize(force_cn, "0.1"),
-        "breaking_force_kgf": v.quantize(force_cn / Decimal("980.665"), "0.001"),
-        "quality_length_km": v.quantize(tenacity, "0.1"),
-    }
-
-
 C.models(
     "yarn-diameter|ne density=1.52 packing_bp:bp=6000|ne:positive:ne,density:positive:density,"
     "packing:bp_frac:packing_bp|!2:out_of_range:packing_bp must be within "
@@ -81,6 +36,27 @@ C.models(
     "packing) mm2: linear density over the effective density of the packed fibres. Cotton "
     "packs near 0.60 at density 1.52 g/cm3, a loftier yarn states a lower packing fraction and "
     "reads thicker at the same count, which is what reed and dent calculations need."
+)
+
+
+C.models(
+    "twist-multiplier|tpi ne|tpi:positive:tpi,ne:positive:ne|multiplier=tpi / ne.sqrt()|"
+    "='soft' if multiplier < Decimal('3.2') else 'standard' if multiplier <= Decimal('4.2') "
+    "else 'hard'|twist_multiplier=v.quantize(multiplier, '0.001');"
+    "turns_per_metre=v.quantize(tpi * PER_METRE, '0.1');helix_turns_per_cm=v.quantize(tpi / "
+    "Decimal('2.54'), '0.001')|Twist multiplier from turns per inch and cotton count.~TM = "
+    "tpi/sqrt(Ne) normalises twist across counts: under 3.2 is a soft hosiery twist, 3.2-4.2 "
+    "the standard weaving range, above 4.2 a hard twist that buys strength with torque and "
+    "cost.",
+    "yarn-breaking-force|ne tenacity_cn_per_tex|ne:positive:ne,"
+    "tenacity:positive:tenacity_cn_per_tex|tex=tex_from_ne(ne);force_cn=tenacity * tex|='weak' "
+    "if tenacity < 12 else 'standard' if tenacity <= 18 else 'strong'|tex=v.quantize(tex);"
+    "breaking_force_cn=v.quantize(force_cn, '0.1');breaking_force_kgf=v.quantize(force_cn / "
+    "Decimal('980.665'), '0.001');quality_length_km=v.quantize(tenacity, '0.1')|Single-yarn "
+    "breaking force from count and tenacity.~Breaking force in centinewtons is tenacity "
+    "(cN/tex) times tex. Under 12 cN/tex the yarn is weak for weaving warp, 12-18 is the "
+    "standard carded range, above 18 is combed or synthetic strength that can carry a lighter "
+    "construction.",
 )
 
 YARN_MODEL_CALCS: tuple[Calc, ...] = C.calcs

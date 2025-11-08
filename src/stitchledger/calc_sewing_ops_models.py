@@ -42,25 +42,6 @@ def thread_tension_balance(values: Values) -> CalcResult:
     }
 
 
-@C("spring_force_n foot_area_cm2 fabric_layers:i")
-def presser_foot_pressure(values: Values) -> CalcResult:
-    """Presser-foot pressure over the stated foot area and layers.
-
-    Too little pressure lets plies creep and the seam wanders; too
-    much marks the face cloth. Pressure per layer is the setting a
-    mechanic states when a new fabric reaches the line.
-    """
-    spring_force = values.positive("spring_force_n")
-    foot_area = values.positive("foot_area_cm2")
-    layer_count = values.positive_int("fabric_layers")
-    pressure = spring_force / foot_area
-    return "marking_risk" if pressure > 8 else "feeding" if pressure >= 2 else "ply_creep", {
-        "foot_pressure_n_cm2": v.quantize(pressure, "0.0001"),
-        "pressure_per_layer": v.quantize(pressure / layer_count, "0.0001"),
-        "force_per_layer_n": v.quantize(spring_force / layer_count),
-    }
-
-
 C.models(
     "stitch-length-strength|stitches_per_cm thread_strength_n seam_length_cm|"
     "density:positive:stitches_per_cm,thread_strength:positive:thread_strength_n,"
@@ -207,6 +188,19 @@ C.models(
     "speed and efficiency.~Nameplate stitches per minute overstates a shift, dividing by the "
     "efficiency share states the minutes the panel really occupies the bed, which is what "
     "capacity planning consumes.",
+)
+
+
+C.models(
+    "presser-foot-pressure|spring_force_n foot_area_cm2 fabric_layers:i|"
+    "spring_force:positive:spring_force_n,foot_area:positive:foot_area_cm2,"
+    "layer_count:positive_int:fabric_layers|pressure=spring_force / foot_area|='marking_risk' "
+    "if pressure > 8 else 'feeding' if pressure >= 2 else 'ply_creep'|"
+    "foot_pressure_n_cm2=v.quantize(pressure, '0.0001');pressure_per_layer=v.quantize(pressure "
+    "/ layer_count, '0.0001');force_per_layer_n=v.quantize(spring_force / layer_count)|"
+    "Presser-foot pressure over the stated foot area and layers.~Too little pressure lets "
+    "plies creep and the seam wanders, too much marks the face cloth. Pressure per layer is "
+    "the setting a mechanic states when a new fabric reaches the line."
 )
 
 SEWING_OPS_MODEL_CALCS: tuple[Calc, ...] = C.calcs

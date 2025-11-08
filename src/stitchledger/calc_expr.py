@@ -289,9 +289,9 @@ def model_expr(expr: str, env: dict[str, object]) -> object:
                 "log",
                 "format_money",
             ):
-                target = visit(node.func.value)
                 if node.func.attr == "format_money":
                     return v.format_money(cast(int, args[0]))
+                target = visit(node.func.value)
                 return getattr(cast(Decimal, target), node.func.attr)()
             if isinstance(node.func, ast.Name) and node.func.id in MODEL_CALLS:
                 helpers = {
