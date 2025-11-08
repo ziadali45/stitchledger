@@ -26,7 +26,7 @@ from stitchledger.calc_quality_stats import QUALITY_STATS_CALCS
 from stitchledger.calc_safety_models import SAFETY_MODEL_CALCS
 from stitchledger.calc_switching import SWITCHING_CALCS
 from stitchledger.calc_workplace_models import WORKPLACE_MODEL_CALCS
-from stitchledger.engine import Calc, CalcResult, Values, grouped, pct, poisson_acceptance
+from stitchledger.engine import Calc, CalcResult, Values, grouped, poisson_acceptance
 from stitchledger.errors import fail, out_of_range
 from stitchledger.store import row_int
 
@@ -125,17 +125,6 @@ def acceptance_probability(values: Values) -> dict[str, object]:
     }
 
 
-@C("top_defects:i total_defects:i")
-def pareto_share(values: Values) -> dict[str, object]:
-    """Top defect share of all defects."""
-    top = Decimal(values.integer("top_defects"))
-    pareto_share_total = Decimal(values.positive_int("total_defects"))
-    return {
-        "top_share_pct": pct(top, pareto_share_total),
-        "remaining": int(pareto_share_total - top),
-    }
-
-
 @C("inspected:i defective:i z=1.96")
 def defect_rate_ci(values: Values) -> dict[str, object]:
     """Wilson score interval for an observed defect proportion."""
@@ -170,21 +159,6 @@ def process_capability(values: Values) -> CalcResult:
     }
 
 
-@C("gauge_std_dev total_std_dev tolerance")
-def gauge_rr(values: Values) -> CalcResult:
-    """Measurement variation as a share of tolerance and of study variation."""
-    gauge_sd = values.decimal("gauge_std_dev")
-    total_sd = values.decimal("total_std_dev")
-    tolerance = values.decimal("tolerance")
-    if total_sd <= 0 or tolerance <= 0:
-        raise out_of_range("total_std_dev and tolerance must be positive")
-    study = pct(gauge_sd, total_sd)
-    return "acceptable" if study < 10 else "marginal" if study <= 30 else "unacceptable", {
-        "pct_study_variation": study,
-        "pct_tolerance": pct(6 * gauge_sd, tolerance),
-    }
-
-
 @C("stage1_bp:bp stage2_bp:bp stage3_bp:bp")
 def rolled_yield(values: Values) -> dict[str, object]:
     """Rolled throughput yield across stages given as basis-point yields."""
@@ -210,6 +184,19 @@ def sigma_level(values: Values) -> dict[str, object]:
     sigma = NormalDist().inv_cdf(min(max(yield_rate, 1e-9), 1 - 1e-9)) + 1.5
     return {"dpmo": int(dpmo), "sigma_level": v.quantize(Decimal(str(sigma)))}
 
+
+C.models(
+    "pareto-share|top_defects:i total_defects:i|top:integer+dec:top_defects,"
+    "pareto_share_total:positive_int+dec:total_defects|-|-|top_share_pct=pct(top, "
+    "pareto_share_total);remaining=int(pareto_share_total - top)|Top defect share of all "
+    "defects..",
+    "gauge-rr|gauge_std_dev total_std_dev tolerance|gauge_sd:decimal:gauge_std_dev,"
+    "total_sd:decimal:total_std_dev,tolerance:decimal:tolerance|!2:out_of_range:total_std_dev "
+    "and tolerance must be positive::total_sd <= 0 or tolerance <= 0;study=pct(gauge_sd, "
+    "total_sd)|='acceptable' if study < 10 else 'marginal' if study <= 30 else 'unacceptable'|"
+    "pct_study_variation=study;pct_tolerance=pct(6 * gauge_sd, tolerance)|Measurement "
+    "variation as a share of tolerance and of study variation..",
+)
 
 QUALITY_CALCS: tuple[Calc, ...] = (
     C.calcs

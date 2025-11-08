@@ -186,41 +186,6 @@ def dye_bath_exhaustion(values: Values) -> CalcResult:
     }
 
 
-@C("target_gsm actual_gsm area_m2 price_cents_per_kg:i garments:i")
-def fabric_gsm_variance_cost(values: Values) -> CalcResult:
-    """Cost of fabric delivered heavier or lighter than specified GSM.
-
-    Fabric bought by weight but consumed by area: every gram per
-    square metre above target is paid for and sewn into garments
-    that were costed lighter. Variance is signed, so underweight
-    fabric reports a saving beside its quality risk.
-    """
-    target = values.positive("target_gsm")
-    actual = values.positive("actual_gsm")
-    area = values.positive("area_m2")
-    price = Decimal(values.positive_int("price_cents_per_kg"))
-    fabric_gsm_garments = values.positive_int("garments")
-    target_kg = target * area / 1000
-    actual_kg = actual * area / 1000
-    variance_kg = actual_kg - target_kg
-    variance_cost = variance_kg * price
-    variance_pct = (actual - target) * 100 / target
-    return (
-        "gsm_heavy"
-        if variance_pct > 3
-        else "gsm_light"
-        if variance_pct < -3
-        else "gsm_within_tolerance"
-    ), {
-        "target_kg": v.quantize(target_kg, "0.0001"),
-        "actual_kg": v.quantize(actual_kg, "0.0001"),
-        "variance_kg": v.quantize(variance_kg, "0.0001"),
-        "variance_pct": v.quantize(variance_pct),
-        "variance_cost_cents": ceil(variance_cost),
-        "cost_per_garment_cents": v.quantize(variance_cost / fabric_gsm_garments, "0.0001"),
-    }
-
-
 @C("required_area_m2 roll_width_m roll_length_m shrinkage_bp:bp=0 defect_bp:bp=0 pieces:i")
 def interlining_fusing_yield(values: Values) -> CalcResult:
     """Interlining rolls to buy after shrinkage and defect allowances.
@@ -312,6 +277,24 @@ C.models(
     "required:decimal:required_grade|-|fade_held fade_failed grade >= required|"
     "grade_margin=v.quantize(grade - required, '0.01');cycles_tested=cycles|Colour-change "
     "grade margin after saltwater exposure cycles..",
+)
+
+
+C.models(
+    "fabric-gsm-variance-cost|target_gsm actual_gsm area_m2 price_cents_per_kg:i garments:i|"
+    "target:positive:target_gsm,actual:positive:actual_gsm,area:positive:area_m2,"
+    "price:positive_int+dec:price_cents_per_kg,fabric_gsm_garments:positive_int:garments|"
+    "target_kg=target * area / 1000;actual_kg=actual * area / 1000;variance_kg=actual_kg - "
+    "target_kg;variance_cost=variance_kg * price;variance_pct=(actual - target) * 100 / target|"
+    "='gsm_heavy' if variance_pct > 3 else 'gsm_light' if variance_pct < -3 else "
+    "'gsm_within_tolerance'|target_kg=v.quantize(target_kg, '0.0001');"
+    "actual_kg=v.quantize(actual_kg, '0.0001');variance_kg=v.quantize(variance_kg, '0.0001');"
+    "variance_pct=v.quantize(variance_pct);variance_cost_cents=ceil(variance_cost);"
+    "cost_per_garment_cents=v.quantize(variance_cost / fabric_gsm_garments, '0.0001')|Cost of "
+    "fabric delivered heavier or lighter than specified GSM.~Fabric bought by weight but "
+    "consumed by area: every gram per square metre above target is paid for and sewn into "
+    "garments that were costed lighter. Variance is signed, so underweight fabric reports a "
+    "saving beside its quality risk."
 )
 
 MATERIAL_MODEL_CALCS: tuple[Calc, ...] = C.calcs

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import math
 from decimal import Decimal
 
 from stitchledger import validate as v
@@ -42,35 +41,6 @@ def kappa_agreement(values: Values) -> CalcResult:
         "kappa": v.quantize(kappa, "0.0001"),
         "observed_agreement_pct": pct(observed, Decimal(1)),
         "expected_agreement_pct": pct(expected, Decimal(1)),
-    }
-
-
-@C("tolerance_each_mm components:i clearance_mm")
-def tolerance_stack(values: Values) -> CalcResult:
-    """Worst-case and root-sum-square stack of equal tolerances.
-
-    Pattern pieces that each vary by the stated tolerance stack
-    linearly in the worst case but only with the square root of the
-    component count statistically; clearance must cover the basis
-    the buyer actually inspects against.
-    """
-    each = values.positive("tolerance_each_mm")
-    components = values.positive_int("components")
-    clearance = values.decimal("clearance_mm")
-    worst = each * components
-    rss = each * Decimal(str(math.sqrt(components)))
-    return (
-        "fits_worst_case"
-        if clearance >= worst
-        else "fits_statistically"
-        if clearance >= rss
-        else "interference"
-    ), {
-        "worst_case_mm": v.quantize(worst, "0.0001"),
-        "rss_mm": v.quantize(rss, "0.0001"),
-        "clearance_mm": v.quantize(clearance, "0.0001"),
-        "worst_case_margin_mm": v.quantize(clearance - worst, "0.0001"),
-        "rss_margin_mm": v.quantize(clearance - rss, "0.0001"),
     }
 
 
@@ -131,24 +101,6 @@ def defect_severity_score(values: Values) -> CalcResult:
         "weighted_defects": int(weighted),
         "score_per_hundred": v.quantize(defect_severity_score),
         "defects_per_hundred": v.quantize(Decimal(critical + major + minor) / inspected * 100),
-    }
-
-
-@C("days_to_cutting:i expected_approval_days:i production_window_days:i")
-def approval_buffer(values: Values) -> CalcResult:
-    """Buffer between PP approval and the cutting start date.
-
-    Cutting cannot wait for approval, so the buffer is stated in days
-    and as a share of the remaining production window; a negative
-    buffer means the order is already planned to cut unapproved.
-    """
-    days_to_cutting = values.integer("days_to_cutting")
-    approval_days = values.positive_int("expected_approval_days")
-    production_window = values.positive_int("production_window_days")
-    buffer_days = days_to_cutting - approval_days
-    return "safe" if buffer_days >= 3 else ("tight" if buffer_days >= 0 else "cutting_at_risk"), {
-        "buffer_days": buffer_days,
-        "buffer_pct_of_window": pct(Decimal(buffer_days), Decimal(production_window)),
     }
 
 
@@ -220,6 +172,30 @@ C.models(
     "p-chart.~The centre line is the pooled defect rate, limits widen for small subgroups, "
     "which is why a single bad hour in a small sample is not automatically a special cause. "
     "The lower limit floors at zero."
+)
+
+
+C.models(
+    "tolerance-stack|tolerance_each_mm components:i clearance_mm|"
+    "each:positive:tolerance_each_mm,components:positive_int:components,"
+    "clearance:decimal:clearance_mm|worst=each * components;rss=each * "
+    "Decimal(str(math.sqrt(components)))|='fits_worst_case' if clearance >= worst else "
+    "'fits_statistically' if clearance >= rss else 'interference'|"
+    "worst_case_mm=v.quantize(worst, '0.0001');rss_mm=v.quantize(rss, '0.0001');"
+    "clearance_mm=v.quantize(clearance, '0.0001');worst_case_margin_mm=v.quantize(clearance - "
+    "worst, '0.0001');rss_margin_mm=v.quantize(clearance - rss, '0.0001')|Worst-case and "
+    "root-sum-square stack of equal tolerances.~Pattern pieces that each vary by the stated "
+    "tolerance stack linearly in the worst case but only with the square root of the component "
+    "count statistically, clearance must cover the basis the buyer actually inspects against.",
+    "approval-buffer|days_to_cutting:i expected_approval_days:i production_window_days:i|"
+    "days_to_cutting:integer:days_to_cutting,approval_days:positive_int:expected_approval_days,"
+    "production_window:positive_int:production_window_days|buffer_days=days_to_cutting - "
+    "approval_days|='safe' if buffer_days >= 3 else 'tight' if buffer_days >= 0 else "
+    "'cutting_at_risk'|buffer_days=buffer_days;buffer_pct_of_window=pct(Decimal(buffer_days), "
+    "Decimal(production_window))|Buffer between PP approval and the cutting start "
+    "date.~Cutting cannot wait for approval, so the buffer is stated in days and as a share of "
+    "the remaining production window, a negative buffer means the order is already planned to "
+    "cut unapproved.",
 )
 
 QUALITY_STATS_CALCS: tuple[Calc, ...] = C.calcs + SPC_CALCS
