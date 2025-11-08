@@ -11,25 +11,6 @@ from stitchledger.errors import out_of_range
 C = grouped("production")
 
 
-@C("marker_length_m plies:i garments_per_marker:i price_cents_per_m:i wastage_bp:bp=0")
-def lay_fabric_cost(values: Values) -> dict[str, object]:
-    """Fabric cost of one lay and per garment, wastage included."""
-    marker = values.positive("marker_length_m")
-    plies = Decimal(values.positive_int("plies"))
-    garments_per_marker = Decimal(values.positive_int("garments_per_marker"))
-    price = Decimal(values.positive_int("price_cents_per_m"))
-    wastage = values.bp_frac("wastage_bp")
-    demand = marker * plies * (1 + wastage)
-    lay_fabric_garments = garments_per_marker * plies
-    cost = demand * price
-    return {
-        "demand_m": v.quantize(demand),
-        "garments": int(lay_fabric_garments),
-        "lay_cost_cents": int(v.quantize(cost, "1")),
-        "cost_per_garment_cents": v.quantize(cost / lay_fabric_garments),
-    }
-
-
 @C("consumption_m_per_garment garments_per_lay:i marker_efficiency_bp:bp end_loss_m=0.1")
 def marker_length(values: Values) -> CalcResult:
     """Marker length from garment consumption and fabric width.
@@ -135,6 +116,18 @@ C.models(
     "sewing_seconds=v.quantize(sewing_seconds);cycle_seconds=v.quantize(cycle);"
     "pieces_per_hour=v.quantize(Decimal(3600) / cycle)|Cycle time and hourly output for one "
     "sewn seam.."
+)
+
+
+C.models(
+    "lay-fabric-cost|marker_length_m plies:i garments_per_marker:i price_cents_per_m:i "
+    "wastage_bp:bp=0|marker:positive:marker_length_m,plies:positive_int+dec:plies,"
+    "garments_per_marker:positive_int+dec:garments_per_marker,"
+    "price:positive_int+dec:price_cents_per_m,wastage:bp_frac:wastage_bp|demand=marker * plies "
+    "* (1 + wastage);lay_fabric_garments=garments_per_marker * plies;cost=demand * price|-|"
+    "demand_m=v.quantize(demand);garments=int(lay_fabric_garments);"
+    "lay_cost_cents=int(v.quantize(cost, '1'));cost_per_garment_cents=v.quantize(cost / "
+    "lay_fabric_garments)|Fabric cost of one lay and per garment, wastage included.."
 )
 
 SEWING_CALCS: tuple[Calc, ...] = C.calcs

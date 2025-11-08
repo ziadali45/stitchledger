@@ -6,7 +6,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, pct
+from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped
 from stitchledger.errors import out_of_range
 
 C = grouped("production")
@@ -80,40 +80,6 @@ def seam_thread_split(values: Values) -> dict[str, object]:
     }
 
 
-@C("relaxed_cm stretched_cm recovery_bp:bp=9500")
-def elastic_stretch_ratio(values: Values) -> CalcResult:
-    """Elastic stretch percentage and recovered length after release.
-
-    Stretch is extension over relaxed length; recovery is how much
-    of the extension the elastic gives back. A waistband elastic
-    stretched past about 80% rarely recovers fully, so the verdict
-    separates working stretch from over-stretch even when the
-    recovery figure is stated optimistically.
-    """
-    relaxed = values.positive("relaxed_cm")
-    stretched = values.positive("stretched_cm")
-    recovery = values.bp_frac("recovery_bp")
-    if stretched < relaxed:
-        raise out_of_range("stretched_cm must not be below relaxed_cm", field="stretched_cm")
-    if recovery > 1:
-        raise out_of_range("recovery_bp must be within 10000", field="recovery_bp")
-    extension = stretched - relaxed
-    stretch_pct = pct(extension, relaxed)
-    recovered = relaxed + extension * (1 - recovery)
-    return (
-        "over_stretched"
-        if stretch_pct > 80
-        else "working_stretch"
-        if stretch_pct >= 25
-        else "light_stretch"
-    ), {
-        "extension_cm": v.quantize(extension),
-        "stretch_pct": stretch_pct,
-        "recovered_length_cm": v.quantize(recovered),
-        "permanent_growth_cm": v.quantize(recovered - relaxed),
-    }
-
-
 @C("fabric_gsm plies:i")
 def needle_size_select(values: Values) -> CalcResult:
     """Recommended needle size (Nm) from fabric weight and ply count.
@@ -144,30 +110,6 @@ def needle_size_select(values: Values) -> CalcResult:
     }
 
 
-@C("thread_tenacity_cn stitches_per_cm seam_efficiency_bp:bp=8500")
-def seam_strength_estimate(values: Values) -> CalcResult:
-    """Seam breaking strength per centimetre from thread and density.
-
-    Each stitch carries two thread legs in a lockstitch; seam
-    strength is legs x stitches per cm x thread tenacity, discounted
-    by seam efficiency for needle damage and uneven loading. It is
-    an estimate for comparing constructions, not a substitute for
-    pulling the seam on a tensile tester.
-    """
-    tenacity = values.positive("thread_tenacity_cn")
-    density = values.positive("stitches_per_cm")
-    efficiency = values.bp_frac("seam_efficiency_bp")
-    if efficiency <= 0 or efficiency > 1:
-        raise out_of_range("seam_efficiency_bp must be within 1..10000", field="seam_efficiency_bp")
-    strength_cn = 2 * density * tenacity * efficiency
-    return "strong" if strength_cn >= 2000 else "standard" if strength_cn >= 1000 else "weak", {
-        "strength_cn_per_cm": v.quantize(strength_cn, "0.1"),
-        "strength_n_per_cm": v.quantize(strength_cn / 100, "0.01"),
-        "strength_kgf_per_cm": v.quantize(strength_cn / Decimal("980.665"), "0.001"),
-        "theoretical_cn_per_cm": v.quantize(2 * density * tenacity, "0.1"),
-    }
-
-
 C.models(
     "buttonhole-cycle-plan|buttonholes_per_garment cycle_seconds handling_seconds garments:i|"
     "per_garment:positive_int:buttonholes_per_garment,cycle:positive:cycle_seconds,"
@@ -193,6 +135,36 @@ C.models(
     "seconds are stitches over revolutions per second, at typical bartack counts that is under "
     "two seconds, so handling sets capacity and the sewing share shows how little a faster "
     "machine would buy.",
+)
+
+
+C.models(
+    "elastic-stretch-ratio|relaxed_cm stretched_cm recovery_bp:bp=9500|"
+    "relaxed:positive:relaxed_cm,stretched:positive:stretched_cm,recovery:bp_frac:recovery_bp|"
+    "!2:out_of_range:stretched_cm must not be below relaxed_cm:stretched_cm:stretched < "
+    "relaxed;!2:out_of_range:recovery_bp must be within 10000:recovery_bp:recovery > 1;"
+    "extension=stretched - relaxed;stretch_pct=pct(extension, relaxed);recovered=relaxed + "
+    "extension * (1 - recovery)|='over_stretched' if stretch_pct > 80 else 'working_stretch' "
+    "if stretch_pct >= 25 else 'light_stretch'|extension_cm=v.quantize(extension);"
+    "stretch_pct=stretch_pct;recovered_length_cm=v.quantize(recovered);"
+    "permanent_growth_cm=v.quantize(recovered - relaxed)|Elastic stretch percentage and "
+    "recovered length after release.~Stretch is extension over relaxed length, recovery is how "
+    "much of the extension the elastic gives back. A waistband elastic stretched past about "
+    "80% rarely recovers fully, so the verdict separates working stretch from over-stretch "
+    "even when the recovery figure is stated optimistically.",
+    "seam-strength-estimate|thread_tenacity_cn stitches_per_cm seam_efficiency_bp:bp=8500|"
+    "tenacity:positive:thread_tenacity_cn,density:positive:stitches_per_cm,"
+    "efficiency:bp_frac:seam_efficiency_bp|!2:out_of_range:seam_efficiency_bp must be within "
+    "1..10000:seam_efficiency_bp:efficiency <= 0 or efficiency > 1;strength_cn=2 * density * "
+    "tenacity * efficiency|='strong' if strength_cn >= 2000 else 'standard' if strength_cn >= "
+    "1000 else 'weak'|strength_cn_per_cm=v.quantize(strength_cn, '0.1');"
+    "strength_n_per_cm=v.quantize(strength_cn / 100, '0.01');"
+    "strength_kgf_per_cm=v.quantize(strength_cn / Decimal('980.665'), '0.001');"
+    "theoretical_cn_per_cm=v.quantize(2 * density * tenacity, '0.1')|Seam breaking strength "
+    "per centimetre from thread and density.~Each stitch carries two thread legs in a "
+    "lockstitch, seam strength is legs x stitches per cm x thread tenacity, discounted by seam "
+    "efficiency for needle damage and uneven loading. It is an estimate for comparing "
+    "constructions, not a substitute for pulling the seam on a tensile tester.",
 )
 
 SEWING_MODEL_CALCS: tuple[Calc, ...] = C.calcs

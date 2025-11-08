@@ -3,49 +3,9 @@ wage timeliness, maternity return."""
 
 from __future__ import annotations
 
-from decimal import Decimal
-
-from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped, pct
-from stitchledger.errors import out_of_range
+from stitchledger.engine import Calc, grouped
 
 C = grouped("quality")
-
-
-@C("raised:i resolved:i resolved_within_target:i target_days:i=14 avg_resolution_days")
-def grievance_resolution_rate(values: Values) -> CalcResult:
-    """Grievance closure rate and timeliness against target.
-
-    A grievance mechanism workers trust resolves most cases and
-    resolves them inside the stated target. Open backlog and late
-    share are named separately: closing everything late is a
-    different failure from closing nothing.
-    """
-    raised = values.positive_int("raised")
-    resolved = values.nonnegative_int("resolved")
-    within = values.nonnegative_int("resolved_within_target")
-    target = values.positive_int("target_days")
-    average_days = values.decimal("avg_resolution_days")
-    if resolved > raised or within > resolved:
-        raise out_of_range("resolved and within-target counts cannot exceed raised")
-    if average_days < 0:
-        raise out_of_range("avg_resolution_days must not be negative")
-    closure = pct(Decimal(resolved), Decimal(raised))
-    timely = pct(Decimal(within), Decimal(resolved)) if resolved else Decimal(0)
-    return (
-        "mechanism_healthy"
-        if closure >= 90 and timely >= 80
-        else "backlog_present"
-        if closure < 70
-        else "slow_resolution"
-    ), {
-        "open_grievances": raised - resolved,
-        "closure_rate_pct": closure,
-        "within_target_pct": timely,
-        "late_resolutions": resolved - within,
-        "avg_resolution_days": v.quantize(average_days),
-        "target_days": target,
-    }
 
 
 C.models(
@@ -144,6 +104,25 @@ C.models(
     "against a stated cap.~Total overtime hides concentration: the average against cap is the "
     "auditable figure, and excess hours price the additional headcount at cap that would have "
     "absorbed them."
+)
+
+
+C.models(
+    "grievance-resolution-rate|raised:i resolved:i resolved_within_target:i target_days:i=14 "
+    "avg_resolution_days|raised:positive_int:raised,resolved:nonnegative_int:resolved,"
+    "within:nonnegative_int:resolved_within_target,target:positive_int:target_days,"
+    "average_days:decimal:avg_resolution_days|!2:out_of_range:resolved and within-target "
+    "counts cannot exceed raised::resolved > raised or within > resolved;"
+    "!2:out_of_range:avg_resolution_days must not be negative::average_days < 0;"
+    "closure=pct(Decimal(resolved), Decimal(raised));timely=pct(Decimal(within), "
+    "Decimal(resolved)) if resolved else Decimal(0)|='mechanism_healthy' if closure >= 90 and "
+    "timely >= 80 else 'backlog_present' if closure < 70 else 'slow_resolution'|"
+    "open_grievances=raised - resolved;closure_rate_pct=closure;within_target_pct=timely;"
+    "late_resolutions=resolved - within;avg_resolution_days=v.quantize(average_days);"
+    "target_days=target|Grievance closure rate and timeliness against target.~A grievance "
+    "mechanism workers trust resolves most cases and resolves them inside the stated target. "
+    "Open backlog and late share are named separately: closing everything late is a different "
+    "failure from closing nothing."
 )
 
 WORKPLACE_MODEL_CALCS: tuple[Calc, ...] = C.calcs
