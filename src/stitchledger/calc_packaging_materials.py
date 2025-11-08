@@ -14,7 +14,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import PI, Calc, CalcResult, Values, ceil, grouped, pct
+from stitchledger.engine import PI, Calc, CalcResult, Values, ceil, grouped
 from stitchledger.errors import out_of_range
 
 C = grouped("planning")
@@ -167,38 +167,6 @@ def label_roll_yield(values: Values) -> CalcResult:
     }
 
 
-@C("carton_cbm garment_cbm_per_piece pieces:i fill_density_kg_m3=12")
-def carton_void_fill(values: Values) -> CalcResult:
-    """Void volume and fill weight inside a packed carton.
-
-    A carton ships its whole cube whether garments fill it or air
-    does. Void is carton volume less garment volume; fill weight
-    follows stated fill density, and utilisation states whether the
-    answer is fill, a smaller carton, or more pieces per carton.
-    """
-    carton = values.positive("carton_cbm")
-    garment = values.positive("garment_cbm_per_piece")
-    pieces = values.positive_int("pieces")
-    density = values.positive("fill_density_kg_m3")
-    garment_volume = garment * pieces
-    if garment_volume > carton:
-        raise out_of_range("garment volume exceeds carton volume; pieces do not fit")
-    void = carton - garment_volume
-    return (
-        "well_filled"
-        if garment_volume / carton >= Decimal("0.85")
-        else "void_heavy"
-        if garment_volume / carton < Decimal("0.6")
-        else "fill_acceptable"
-    ), {
-        "garment_volume_cbm": v.quantize(garment_volume, "0.001"),
-        "void_cbm": v.quantize(void, "0.001"),
-        "utilisation_pct": pct(garment_volume, carton),
-        "fill_weight_kg": v.quantize(void * density, "0.001"),
-        "pieces_at_full_carton": int(carton / garment),
-    }
-
-
 C.models(
     "carton-board-burst-strength|board_gsm plies:i burst_factor=0.012 required_burst_kpa=800|"
     "gsm:positive:board_gsm,plies:positive_int:plies,factor:positive:burst_factor,"
@@ -211,6 +179,23 @@ C.models(
     "grammage on a stated factor (kPa per gsm for the board grade in use), so a heavier board "
     "or an extra ply is priced against the buyer's required burst figure before cartons are "
     "ordered, not after a transit failure. The factor is a parameter because grades differ."
+)
+
+
+C.models(
+    "carton-void-fill|carton_cbm garment_cbm_per_piece pieces:i fill_density_kg_m3=12|"
+    "carton:positive:carton_cbm,garment:positive:garment_cbm_per_piece,"
+    "pieces:positive_int:pieces,density:positive:fill_density_kg_m3|garment_volume=garment * "
+    "pieces;!2:out_of_range:garment volume exceeds carton volume, pieces do not "
+    "fit::garment_volume > carton;void=carton - garment_volume|='well_filled' if "
+    "garment_volume / carton >= Decimal('0.85') else 'void_heavy' if garment_volume / carton < "
+    "Decimal('0.6') else 'fill_acceptable'|garment_volume_cbm=v.quantize(garment_volume, "
+    "'0.001');void_cbm=v.quantize(void, '0.001');utilisation_pct=pct(garment_volume, carton);"
+    "fill_weight_kg=v.quantize(void * density, '0.001');pieces_at_full_carton=int(carton / "
+    "garment)|Void volume and fill weight inside a packed carton.~A carton ships its whole "
+    "cube whether garments fill it or air does. Void is carton volume less garment volume, "
+    "fill weight follows stated fill density, and utilisation states whether the answer is "
+    "fill, a smaller carton, or more pieces per carton."
 )
 
 PACKAGING_MATERIAL_CALCS: tuple[Calc, ...] = C.calcs

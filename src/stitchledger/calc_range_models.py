@@ -12,79 +12,6 @@ from stitchledger.errors import out_of_range
 C = grouped("finance")
 
 
-@C(
-    "beginning_inventory_cents:i ending_inventory_cents:i sales_plan_cents:i "
-    "on_order_cents:i margin_bp:bp=5000"
-)
-def open_to_buy(values: Values) -> CalcResult:
-    """Open-to-buy at cost from a sales plan and inventory targets.
-
-    Planned purchases are the cost of planned sales plus the ending
-    inventory target less what is already on hand; open-to-buy is
-    what remains of that plan after orders already placed. A negative
-    figure is overbought, not a rounding error, and is named so.
-    """
-    beginning = values.integer("beginning_inventory_cents")
-    ending = values.integer("ending_inventory_cents")
-    sales = values.positive_int("sales_plan_cents")
-    on_order = values.integer("on_order_cents")
-    margin = values.bp_frac("margin_bp")
-    if beginning < 0 or ending < 0 or on_order < 0:
-        raise out_of_range("inventory and on-order cents must not be negative")
-    if margin < 0 or margin >= 1:
-        raise out_of_range("margin_bp must be inside 0..9999", field="margin_bp")
-    sales_cost = ceil(Decimal(sales) * (1 - margin))
-    planned = sales_cost + ending - beginning
-    open_cents = planned - on_order
-    return (
-        "overbought"
-        if open_cents < 0
-        else "tight"
-        if planned > 0 and Decimal(open_cents) < Decimal(planned) / 10
-        else "open"
-    ), {
-        "sales_cost_cents": sales_cost,
-        "planned_purchases_cents": planned,
-        "on_order_cents": on_order,
-        "open_to_buy_cents": open_cents,
-        "committed_pct": pct(Decimal(on_order), Decimal(planned)) if planned > 0 else Decimal(0),
-    }
-
-
-@C("received:i sold:i weeks_elapsed weeks_total:i")
-def sell_through_forecast(values: Values) -> CalcResult:
-    """Projected sell-through at the observed weekly selling rate.
-
-    The projection caps at units received: a style cannot sell more
-    than arrived. Weeks to clear at the observed rate prices how
-    long the tail sits if nothing changes.
-    """
-    received = values.positive_int("received")
-    sold = values.integer("sold")
-    elapsed = values.positive("weeks_elapsed")
-    total_weeks = values.positive_int("weeks_total")
-    if sold < 0 or sold > received:
-        raise out_of_range("sold must be inside 0..received", field="sold")
-    if elapsed > total_weeks:
-        raise out_of_range("weeks_elapsed must not exceed weeks_total", field="weeks_elapsed")
-    weekly_rate = Decimal(sold) / elapsed
-    remaining_weeks = Decimal(total_weeks) - elapsed
-    projected = min(Decimal(received), Decimal(sold) + weekly_rate * remaining_weeks)
-    projected_pct = pct(projected, Decimal(received))
-    weeks_to_clear = Decimal(received - sold) / weekly_rate if weekly_rate > 0 else None
-    return (
-        "on_track" if projected_pct >= 85 else "slow" if projected_pct >= 60 else "markdown_risk",
-        {
-            "sell_through_pct": pct(Decimal(sold), Decimal(received)),
-            "weekly_rate_units": v.quantize(weekly_rate),
-            "projected_sold_units": v.quantize(projected),
-            "projected_sell_through_pct": projected_pct,
-            "weeks_to_clear": v.quantize(weeks_to_clear) if weeks_to_clear is not None else None,
-            "projected_leftover_units": v.quantize(Decimal(received) - projected),
-        },
-    )
-
-
 @C("cost_cents:i original_price_cents:i markdown_bp:bp units:i")
 def markdown_margin(values: Values) -> CalcResult:
     """Margin left after a markdown, per unit and across the stock.
@@ -199,5 +126,40 @@ def colourway_minimum(values: Values) -> CalcResult:
         "remainder_units": quantity - units_each * colourways,
     }
 
+
+C.models(
+    "open-to-buy|beginning_inventory_cents:i ending_inventory_cents:i sales_plan_cents:i "
+    "on_order_cents:i margin_bp:bp=5000|beginning:integer:beginning_inventory_cents,"
+    "ending:integer:ending_inventory_cents,sales:positive_int:sales_plan_cents,"
+    "on_order:integer:on_order_cents,margin:bp_frac:margin_bp|!2:out_of_range:inventory and "
+    "on-order cents must not be negative::beginning < 0 or ending < 0 or on_order < 0;"
+    "!2:out_of_range:margin_bp must be inside 0..9999:margin_bp:margin < 0 or margin >= 1;"
+    "sales_cost=ceil(Decimal(sales) * (1 - margin));planned=sales_cost + ending - beginning;"
+    "open_cents=planned - on_order|='overbought' if open_cents < 0 else 'tight' if planned > 0 "
+    "and Decimal(open_cents) < Decimal(planned) / 10 else 'open'|sales_cost_cents=sales_cost;"
+    "planned_purchases_cents=planned;on_order_cents=on_order;open_to_buy_cents=open_cents;"
+    "committed_pct=pct(Decimal(on_order), Decimal(planned)) if planned > 0 else Decimal(0)|"
+    "Open-to-buy at cost from a sales plan and inventory targets.~Planned purchases are the "
+    "cost of planned sales plus the ending inventory target less what is already on hand, "
+    "open-to-buy is what remains of that plan after orders already placed. A negative figure "
+    "is overbought, not a rounding error, and is named so.",
+    "sell-through-forecast|received:i sold:i weeks_elapsed weeks_total:i|"
+    "received:positive_int:received,sold:integer:sold,elapsed:positive:weeks_elapsed,"
+    "total_weeks:positive_int:weeks_total|!2:out_of_range:sold must be inside "
+    "0..received:sold:sold < 0 or sold > received;!2:out_of_range:weeks_elapsed must not "
+    "exceed weeks_total:weeks_elapsed:elapsed > total_weeks;weekly_rate=Decimal(sold) / "
+    "elapsed;remaining_weeks=Decimal(total_weeks) - elapsed;projected=min(Decimal(received), "
+    "Decimal(sold) + weekly_rate * remaining_weeks);projected_pct=pct(projected, "
+    "Decimal(received));weeks_to_clear=Decimal(received - sold) / weekly_rate if weekly_rate > "
+    "0 else None|='on_track' if projected_pct >= 85 else 'slow' if projected_pct >= 60 else "
+    "'markdown_risk'|sell_through_pct=pct(Decimal(sold), Decimal(received));"
+    "weekly_rate_units=v.quantize(weekly_rate);projected_sold_units=v.quantize(projected);"
+    "projected_sell_through_pct=projected_pct;weeks_to_clear=v.quantize(weeks_to_clear) if "
+    "weeks_to_clear is not None else None;"
+    "projected_leftover_units=v.quantize(Decimal(received) - projected)|Projected sell-through "
+    "at the observed weekly selling rate.~The projection caps at units received: a style "
+    "cannot sell more than arrived. Weeks to clear at the observed rate prices how long the "
+    "tail sits if nothing changes.",
+)
 
 RANGE_MODEL_CALCS: tuple[Calc, ...] = C.calcs

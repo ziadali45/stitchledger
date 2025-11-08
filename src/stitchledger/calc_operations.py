@@ -95,56 +95,6 @@ def wash_cycle_capacity(values: Values) -> CalcResult:
     }
 
 
-@C(
-    "consumption_m_per_garment actual_efficiency_bp:bp achievable_efficiency_bp:bp "
-    "fabric_cents_per_m:i quantity:i"
-)
-def marker_loss_cost(values: Values) -> CalcResult:
-    """Fabric cost of marker inefficiency against the achievable marker.
-
-    Each efficiency point lost is metres bought and thrown away; the
-    cost is stated per garment so marker making is priced like sewing.
-    """
-    consumption = values.positive("consumption_m_per_garment")
-    actual_bp = values.bp_frac("actual_efficiency_bp")
-    achievable_bp = values.bp_frac("achievable_efficiency_bp")
-    price = Decimal(values.positive_int("fabric_cents_per_m"))
-    marker_loss_quantity = values.positive_int("quantity")
-    if not 0 < actual_bp <= achievable_bp <= 1:
-        raise out_of_range("efficiencies must satisfy 0 < actual <= achievable <= 10000")
-    ideal = consumption * actual_bp / achievable_bp
-    waste_m = consumption - ideal
-    return "efficient" if waste_m == 0 else "marker_loss", {
-        "ideal_consumption_m": v.quantize(ideal, "0.0001"),
-        "waste_m_per_garment": v.quantize(waste_m, "0.0001"),
-        "waste_cost_cents": ceil(waste_m * price * marker_loss_quantity),
-        "waste_cost_per_garment_cents": v.quantize(waste_m * price, "0.01"),
-    }
-
-
-@C("training_cost_cents:i pieces_per_week:i efficiency_gain_bp:bp contribution_cents_per_piece:i")
-def learning_payback(values: Values) -> CalcResult:
-    """Weeks for operator training to pay back through efficiency gain.
-
-    Gain is extra pieces per week at the contribution per piece; the
-    payback divides training cost by that weekly gain, refusing a
-    zero-gain plan instead of dividing by nothing.
-    """
-    training_cents = Decimal(values.positive_int("training_cost_cents"))
-    pieces_per_week = values.positive_int("pieces_per_week")
-    gain_bp = values.bp_frac("efficiency_gain_bp")
-    contribution = Decimal(values.positive_int("contribution_cents_per_piece"))
-    if gain_bp <= 0:
-        raise out_of_range("efficiency_gain_bp must be positive")
-    weekly_gain = Decimal(pieces_per_week) * gain_bp * contribution
-    weeks = training_cents / weekly_gain
-    return "fast_payback" if weeks <= 13 else "slow_payback", {
-        "extra_pieces_per_week": ceil(Decimal(pieces_per_week) * gain_bp),
-        "weekly_gain_cents": ceil(weekly_gain),
-        "payback_weeks": v.quantize(weeks, "0.01"),
-    }
-
-
 @C("machines:i interval_days:i cost_cents_per_job:i downtime_minutes_per_job")
 def preventive_plan(values: Values) -> CalcResult:
     """Annual preventive jobs and cost at a stated interval.
@@ -254,6 +204,34 @@ C.models(
     "optimal_bundle_size=ceil(optimal)|Bundle size balancing handling time against WIP "
     "waiting.~Small bundles cut waiting but multiply ticket handling, total minutes per piece "
     "is handling spread over the bundle plus half the bundle cycle time as average wait."
+)
+
+
+C.models(
+    "marker-loss-cost|consumption_m_per_garment actual_efficiency_bp:bp "
+    "achievable_efficiency_bp:bp fabric_cents_per_m:i quantity:i|"
+    "consumption:positive:consumption_m_per_garment,actual_bp:bp_frac:actual_efficiency_bp,"
+    "achievable_bp:bp_frac:achievable_efficiency_bp,price:positive_int+dec:fabric_cents_per_m,"
+    "marker_loss_quantity:positive_int:quantity|!2:out_of_range:efficiencies must satisfy 0 < "
+    "actual <= achievable <= 10000::not 0 < actual_bp <= achievable_bp <= 1;ideal=consumption "
+    "* actual_bp / achievable_bp;waste_m=consumption - ideal|efficient marker_loss waste_m == "
+    "0|ideal_consumption_m=v.quantize(ideal, '0.0001');waste_m_per_garment=v.quantize(waste_m, "
+    "'0.0001');waste_cost_cents=ceil(waste_m * price * marker_loss_quantity);"
+    "waste_cost_per_garment_cents=v.quantize(waste_m * price, '0.01')|Fabric cost of marker "
+    "inefficiency against the achievable marker.~Each efficiency point lost is metres bought "
+    "and thrown away, the cost is stated per garment so marker making is priced like sewing.",
+    "learning-payback|training_cost_cents:i pieces_per_week:i efficiency_gain_bp:bp "
+    "contribution_cents_per_piece:i|training_cents:positive_int+dec:training_cost_cents,"
+    "pieces_per_week:positive_int:pieces_per_week,gain_bp:bp_frac:efficiency_gain_bp,"
+    "contribution:positive_int+dec:contribution_cents_per_piece|"
+    "!2:out_of_range:efficiency_gain_bp must be positive::gain_bp <= 0;"
+    "weekly_gain=Decimal(pieces_per_week) * gain_bp * contribution;weeks=training_cents / "
+    "weekly_gain|fast_payback slow_payback weeks <= 13|"
+    "extra_pieces_per_week=ceil(Decimal(pieces_per_week) * gain_bp);"
+    "weekly_gain_cents=ceil(weekly_gain);payback_weeks=v.quantize(weeks, '0.01')|Weeks for "
+    "operator training to pay back through efficiency gain.~Gain is extra pieces per week at "
+    "the contribution per piece, the payback divides training cost by that weekly gain, "
+    "refusing a zero-gain plan instead of dividing by nothing.",
 )
 
 OPERATIONS_CALCS: tuple[Calc, ...] = C.calcs

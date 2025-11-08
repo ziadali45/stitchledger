@@ -29,44 +29,10 @@ from stitchledger.calc_traceability_models import TRACEABILITY_MODEL_CALCS
 from stitchledger.calc_upkeep_models import UPKEEP_MODEL_CALCS
 from stitchledger.calc_utilities import UTILITY_CALCS
 from stitchledger.calc_warehouse_models import WAREHOUSE_MODEL_CALCS
-from stitchledger.engine import Calc, CalcResult, Values, ceil, floor, grouped, pct
+from stitchledger.engine import Calc, Values, floor, grouped, pct
 from stitchledger.errors import out_of_range
 
 C = grouped("planning")
-
-
-@C("booked_minutes available_minutes")
-def capacity_load(values: Values) -> CalcResult:
-    """Booked standard minutes against available line minutes."""
-    booked = values.decimal("booked_minutes")
-    available = values.positive("available_minutes")
-    capacity_load_value = pct(booked, available)
-    return (
-        "overloaded"
-        if capacity_load_value > 100
-        else "tight"
-        if capacity_load_value > 90
-        else "available"
-    ), {"load_pct": capacity_load_value, "free_minutes": v.quantize(available - booked)}
-
-
-@C("quantity:i smv_minutes operators:i shift_minutes efficiency_bp:bp")
-def production_days(values: Values) -> dict[str, object]:
-    """Working days to sew an order on one line at planned efficiency."""
-    qty = Decimal(values.integer("quantity"))
-    smv = values.positive("smv_minutes")
-    production_days_operators = Decimal(values.integer("operators"))
-    minutes = values.positive("shift_minutes")
-    efficiency = values.bp_frac("efficiency_bp")
-    if production_days_operators <= 0 or efficiency <= 0:
-        raise out_of_range("operators and efficiency must be positive")
-    daily = production_days_operators * minutes * efficiency / smv
-    production_days_value = qty / daily
-    return {
-        "daily_output": v.quantize(daily),
-        "production_days": v.quantize(production_days_value),
-        "whole_days": ceil(production_days_value),
-    }
 
 
 @C("fabric_days:i trim_days:i production_days:i finishing_days:i transit_days:i overlap_days:i=0")
@@ -147,18 +113,6 @@ def safety_stock(values: Values) -> dict[str, object]:
     return {"safety_stock_units": math.ceil(stock), "exact_units": v.quantize(Decimal(str(stock)))}
 
 
-@C("daily_usage lead_time_days:i safety_stock:i=0")
-def reorder_point(values: Values) -> dict[str, object]:
-    """When to reorder trims."""
-    daily = values.decimal("daily_usage")
-    lead = Decimal(values.integer("lead_time_days"))
-    safety = Decimal(values.integer("safety_stock"))
-    return {
-        "reorder_point": v.quantize(daily * lead + safety),
-        "lead_time_demand": v.quantize(daily * lead),
-    }
-
-
 @C("annual_demand order_cost_cents:i holding_cost_cents_per_unit_year:i")
 def eoq(values: Values) -> dict[str, object]:
     """Economic order quantity for trims and packaging."""
@@ -187,17 +141,6 @@ def learning_curve(values: Values) -> dict[str, object]:
     }
 
 
-@C("operators_required:i absence_bp:bp")
-def absenteeism_cover(values: Values) -> dict[str, object]:
-    """Floaters needed so expected attendance still staffs the line."""
-    required = Decimal(values.integer("operators_required"))
-    absence_bp = values.bp_frac("absence_bp")
-    if absence_bp >= 1:
-        raise out_of_range("absence rate must be below 100 percent")
-    roster = required / (1 - absence_bp)
-    return {"roster_operators": ceil(roster), "floaters": ceil(roster) - int(required)}
-
-
 @C("period_1 period_2 period_3")
 def forecast(values: Values) -> dict[str, object]:
     """Weighted moving-average forecast from three recent periods."""
@@ -212,29 +155,6 @@ def forecast(values: Values) -> dict[str, object]:
         "weighted_forecast": v.quantize(weighted),
         "simple_average": v.quantize(simple),
         "trend_units": v.quantize(trend),
-    }
-
-
-@C("month_demand average_month_demand")
-def seasonality(values: Values) -> CalcResult:
-    """Seasonal demand index."""
-    month = values.decimal("month_demand")
-    seasonality_average = values.positive("average_month_demand")
-    index = month / seasonality_average
-    return "peak" if index > Decimal("1.15") else "trough" if index < Decimal(
-        "0.85"
-    ) else "normal", {"seasonality_index": v.quantize(index, "0.0001")}
-
-
-@C("remaining_work_days:i available_days:i")
-def slack(values: Values) -> CalcResult:
-    """Schedule slack between earliest finish and the ship deadline."""
-    remaining = values.integer("remaining_work_days")
-    available = values.integer("available_days")
-    slack_days = available - remaining
-    return "late" if slack_days < 0 else "at_risk" if slack_days <= 2 else "on_track", {
-        "slack_days": slack_days,
-        "buffer_pct": pct(Decimal(slack_days), Decimal(available)) if available else Decimal(0),
     }
 
 
@@ -289,6 +209,42 @@ C.models(
     "container_fill_capacity * containers) if containers else Decimal(0);"
     "spare_cbm=v.quantize(container_fill_capacity * containers - cbm)|Containers and fill "
     "rate.."
+)
+
+
+C.models(
+    "capacity-load|booked_minutes available_minutes|booked:decimal:booked_minutes,"
+    "available:positive:available_minutes|capacity_load_value=pct(booked, available)|"
+    "='overloaded' if capacity_load_value > 100 else 'tight' if capacity_load_value > 90 else "
+    "'available'|load_pct=capacity_load_value;free_minutes=v.quantize(available - booked)|"
+    "Booked standard minutes against available line minutes..",
+    "production-days|quantity:i smv_minutes operators:i shift_minutes efficiency_bp:bp|"
+    "qty:integer+dec:quantity,smv:positive:smv_minutes,"
+    "production_days_operators:integer+dec:operators,minutes:positive:shift_minutes,"
+    "efficiency:bp_frac:efficiency_bp|!2:out_of_range:operators and efficiency must be "
+    "positive::production_days_operators <= 0 or efficiency <= 0;"
+    "daily=production_days_operators * minutes * efficiency / smv;production_days_value=qty / "
+    "daily|-|daily_output=v.quantize(daily);production_days=v.quantize(production_days_value);"
+    "whole_days=ceil(production_days_value)|Working days to sew an order on one line at "
+    "planned efficiency..",
+    "reorder-point|daily_usage lead_time_days:i safety_stock:i=0|daily:decimal:daily_usage,"
+    "lead:integer+dec:lead_time_days,safety:integer+dec:safety_stock|-|-|"
+    "reorder_point=v.quantize(daily * lead + safety);lead_time_demand=v.quantize(daily * lead)|"
+    "When to reorder trims..",
+    "absenteeism-cover|operators_required:i absence_bp:bp|"
+    "required:integer+dec:operators_required,absence_bp:bp_frac:absence_bp|"
+    "!2:out_of_range:absence rate must be below 100 percent::absence_bp >= 1;roster=required / "
+    "(1 - absence_bp)|-|roster_operators=ceil(roster);floaters=ceil(roster) - int(required)|"
+    "Floaters needed so expected attendance still staffs the line..",
+    "seasonality|month_demand average_month_demand|month:decimal:month_demand,"
+    "seasonality_average:positive:average_month_demand|index=month / seasonality_average|"
+    "='peak' if index > Decimal('1.15') else 'trough' if index < Decimal('0.85') else 'normal'|"
+    "seasonality_index=v.quantize(index, '0.0001')|Seasonal demand index..",
+    "slack|remaining_work_days:i available_days:i|remaining:integer:remaining_work_days,"
+    "available:integer:available_days|slack_days=available - remaining|='late' if slack_days < "
+    "0 else 'at_risk' if slack_days <= 2 else 'on_track'|slack_days=slack_days;"
+    "buffer_pct=pct(Decimal(slack_days), Decimal(available)) if available else Decimal(0)|"
+    "Schedule slack between earliest finish and the ship deadline..",
 )
 
 PLANNING_CALCS: tuple[Calc, ...] = (
