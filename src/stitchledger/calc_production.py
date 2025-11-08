@@ -44,16 +44,6 @@ from stitchledger.errors import out_of_range
 C = grouped("production")
 
 
-@C("produced:i smv_minutes attended_minutes")
-def efficiency(values: Values) -> dict[str, object]:
-    """Earned minutes over attended minutes, as a percentage."""
-    produced = Decimal(values.integer("produced"))
-    smv = values.positive("smv_minutes")
-    attended = values.positive("attended_minutes")
-    earned = produced * smv
-    return {"earned_minutes": v.quantize(earned), "efficiency_pct": pct(earned, attended)}
-
-
 @C("target_pieces:i smv_minutes shift_minutes efficiency_bp:bp")
 def operators_required(values: Values) -> dict[str, object]:
     """Headcount to hit a daily target at planned efficiency (rounded up)."""
@@ -63,37 +53,6 @@ def operators_required(values: Values) -> dict[str, object]:
     efficiency = Decimal(values.positive_int("efficiency_bp")) / 10_000
     exact = target * smv / (minutes * efficiency)
     return {"operators_exact": v.quantize(exact, "0.0001"), "operators_required": ceil(exact)}
-
-
-@C("inspected:i defects:i defective_pieces:i")
-def dhu(values: Values) -> dict[str, object]:
-    """Defects per hundred units and the right-first-time rate."""
-    inspected = Decimal(values.positive_int("inspected"))
-    defects = Decimal(values.integer("defects"))
-    defective = Decimal(values.integer("defective_pieces"))
-    return {
-        "dhu": v.quantize(defects * 100 / inspected),
-        "defective_pct": pct(defective, inspected),
-        "right_first_time_pct": v.quantize(100 - defective * 100 / inspected),
-    }
-
-
-@C("quantity:i consumption_m wastage_bp:bp roll_length_m")
-def fabric_required(values: Values) -> dict[str, object]:
-    """Metres to order: consumption per garment plus wastage, whole rolls."""
-    qty = Decimal(values.integer("quantity"))
-    consumption = values.positive("consumption_m")
-    wastage = values.bp_frac("wastage_bp")
-    roll = values.positive("roll_length_m")
-    net = qty * consumption
-    gross = net * (1 + wastage)
-    rolls = ceil(gross / roll)
-    return {
-        "net_metres": v.quantize(net),
-        "gross_metres": v.quantize(gross),
-        "rolls_required": int(rolls),
-        "leftover_metres": v.quantize(rolls * roll - gross),
-    }
 
 
 @C("garments_per_marker:i plies:i marker_length_m defect_bp:bp=0")
@@ -111,20 +70,6 @@ def lay_quantity(values: Values) -> dict[str, object]:
     }
 
 
-@C("points:i length_yards width_inches limit_points=40")
-def four_point(values: Values) -> CalcResult:
-    """Four-point inspection score per 100 square yards of fabric."""
-    points = Decimal(values.integer("points"))
-    length_yd = values.positive("length_yards")
-    width_in = values.positive("width_inches")
-    four_point_score = points * 3600 / (length_yd * width_in)
-    four_point_limit = values.decimal("limit_points")
-    return "accept" if four_point_score <= four_point_limit else "reject", {
-        "points_per_100_sq_yd": v.quantize(four_point_score),
-        "limit_points": four_point_limit,
-    }
-
-
 @C("swatch_grams swatch_area_cm2 spec_gsm tolerance_bp:bp=500")
 def gsm_check(values: Values) -> CalcResult:
     """Fabric weight from a cut swatch, against its specification band."""
@@ -138,30 +83,6 @@ def gsm_check(values: Values) -> CalcResult:
         "gsm": v.quantize(gsm),
         "low_gsm": v.quantize(low),
         "high_gsm": v.quantize(high),
-    }
-
-
-@C("pieces:i threshold_pieces:i base_rate_cents:i premium_rate_cents:i")
-def incentive_tier(values: Values) -> CalcResult:
-    """Tiered piece rate: base rate to threshold, premium rate above.
-
-    The premium applies only to pieces above the threshold count, so
-    crossing the tier never reprices work already done.
-    """
-    incentive_tier_pieces = values.positive_int("pieces")
-    threshold = values.integer("threshold_pieces")
-    base = Decimal(values.positive_int("base_rate_cents"))
-    premium = Decimal(values.positive_int("premium_rate_cents"))
-    if threshold < 0:
-        raise out_of_range("threshold cannot be negative")
-    base_pieces = min(incentive_tier_pieces, threshold)
-    premium_pieces = incentive_tier_pieces - base_pieces
-    incentive_tier_total = base * base_pieces + premium * premium_pieces
-    return "premium_reached" if premium_pieces else "base_only", {
-        "base_pieces": base_pieces,
-        "premium_pieces": premium_pieces,
-        "total_cents": ceil(incentive_tier_total),
-        "average_rate_cents": v.quantize(incentive_tier_total / incentive_tier_pieces, "0.01"),
     }
 
 
@@ -252,6 +173,43 @@ C.models(
     "against an incentive quality gate.~The gate is binary by design: above the DHU limit the "
     "bonus is withheld entirely, which is what makes operators stop the line for quality "
     "instead of sewing through defects.",
+)
+
+
+C.models(
+    "efficiency|produced:i smv_minutes attended_minutes|produced:integer+dec:produced,"
+    "smv:positive:smv_minutes,attended:positive:attended_minutes|earned=produced * smv|-|"
+    "earned_minutes=v.quantize(earned);efficiency_pct=pct(earned, attended)|Earned minutes "
+    "over attended minutes, as a percentage..",
+    "dhu|inspected:i defects:i defective_pieces:i|inspected:positive_int+dec:inspected,"
+    "defects:integer+dec:defects,defective:integer+dec:defective_pieces|-|-|"
+    "dhu=v.quantize(defects * 100 / inspected);defective_pct=pct(defective, inspected);"
+    "right_first_time_pct=v.quantize(100 - defective * 100 / inspected)|Defects per hundred "
+    "units and the right-first-time rate..",
+    "fabric-required|quantity:i consumption_m wastage_bp:bp roll_length_m|"
+    "qty:integer+dec:quantity,consumption:positive:consumption_m,wastage:bp_frac:wastage_bp,"
+    "roll:positive:roll_length_m|net=qty * consumption;gross=net * (1 + wastage);"
+    "rolls=ceil(gross / roll)|-|net_metres=v.quantize(net);gross_metres=v.quantize(gross);"
+    "rolls_required=int(rolls);leftover_metres=v.quantize(rolls * roll - gross)|Metres to "
+    "order: consumption per garment plus wastage, whole rolls..",
+    "four-point|points:i length_yards width_inches limit_points=40|points:integer+dec:points,"
+    "length_yd:positive:length_yards,width_in:positive:width_inches,"
+    "four_point_limit:decimal:limit_points|four_point_score=points * 3600 / (length_yd * "
+    "width_in)|accept reject four_point_score <= four_point_limit|"
+    "points_per_100_sq_yd=v.quantize(four_point_score);limit_points=four_point_limit|"
+    "Four-point inspection score per 100 square yards of fabric..",
+    "incentive-tier|pieces:i threshold_pieces:i base_rate_cents:i premium_rate_cents:i|"
+    "incentive_tier_pieces:positive_int:pieces,threshold:integer:threshold_pieces,"
+    "base:positive_int+dec:base_rate_cents,premium:positive_int+dec:premium_rate_cents|"
+    "!2:out_of_range:threshold cannot be negative::threshold < 0;"
+    "base_pieces=min(incentive_tier_pieces, threshold);premium_pieces=incentive_tier_pieces - "
+    "base_pieces;incentive_tier_total=base * base_pieces + premium * premium_pieces|"
+    "premium_reached base_only premium_pieces|base_pieces=base_pieces;"
+    "premium_pieces=premium_pieces;total_cents=ceil(incentive_tier_total);"
+    "average_rate_cents=v.quantize(incentive_tier_total / incentive_tier_pieces, '0.01')|"
+    "Tiered piece rate: base rate to threshold, premium rate above.~The premium applies only "
+    "to pieces above the threshold count, so crossing the tier never reprices work already "
+    "done.",
 )
 
 PRODUCTION_CALCS: tuple[Calc, ...] = (

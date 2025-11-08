@@ -50,54 +50,6 @@ def multi_skill_flexibility(values: Values) -> CalcResult:
     )
 
 
-@C("monthly_wage_cents:i attended_minutes:i efficiency_bp:bp")
-def wage_per_earned_minute(values: Values) -> CalcResult:
-    """Labour cost per earned standard minute at stated efficiency.
-
-    Wages buy attended minutes; only the efficient share becomes
-    earned SMV minutes that costing can charge to a garment. The gap
-    between the two rates is the efficiency tax on every quote.
-    """
-    wage = Decimal(values.positive_int("monthly_wage_cents"))
-    attended = Decimal(values.positive_int("attended_minutes"))
-    efficiency = values.bp_frac("efficiency_bp")
-    if not 0 < efficiency <= 1:
-        raise out_of_range("efficiency_bp must be inside 1..10000")
-    attended_rate = wage / attended
-    earned_rate = wage / (attended * efficiency)
-    return "efficiency_costly" if efficiency < Decimal("0.7") else "efficiency_ok", {
-        "attended_rate_cents": v.quantize(attended_rate, "0.0001"),
-        "earned_rate_cents": v.quantize(earned_rate, "0.0001"),
-        "efficiency_tax_pct": pct(earned_rate - attended_rate, attended_rate),
-        "earned_minutes": v.quantize(attended * efficiency),
-    }
-
-
-@C("operators:i leavers_per_year:i replacement_cost_cents:i training_days:i daily_output:i")
-def operator_churn_cost(values: Values) -> CalcResult:
-    """Annual cost of operator churn: replacement spend plus lost output.
-
-    Each leaver costs recruitment and training cash and a training
-    period at partial output, valued here in pieces so production and
-    finance see the same churn bill in their own units.
-    """
-    operator_churn_operators = values.positive_int("operators")
-    leavers = values.positive_int("leavers_per_year")
-    replacement = Decimal(values.positive_int("replacement_cost_cents"))
-    training_days = values.positive_int("training_days")
-    daily_output = values.positive_int("daily_output")
-    churn_rate = Decimal(leavers) / operator_churn_operators
-    cash_cost = replacement * leavers
-    # Trainees average half output across the training window.
-    lost_pieces = Decimal(leavers * training_days * daily_output) / 2
-    return "churn_high" if churn_rate > Decimal("0.25") else "churn_managed", {
-        "churn_pct": pct(Decimal(leavers), Decimal(operator_churn_operators)),
-        "replacement_cash_cents": ceil(cash_cost),
-        "lost_pieces_training": v.quantize(lost_pieces),
-        "cost_per_operator_cents": ceil(cash_cost / operator_churn_operators),
-    }
-
-
 @C(
     "base_pieces_per_hour overtime_hours fatigue_bp_per_hour:bp=400 "
     "premium_bp:bp=5000 wage_cents_per_hour:i"
@@ -280,6 +232,34 @@ C.models(
     "the stated start share to full target over the ramp weeks, five days a week. The "
     "shortfall against a mature operator is the capacity planning must not promise from a new "
     "hire's first month."
+)
+
+
+C.models(
+    "wage-per-earned-minute|monthly_wage_cents:i attended_minutes:i efficiency_bp:bp|"
+    "wage:positive_int+dec:monthly_wage_cents,attended:positive_int+dec:attended_minutes,"
+    "efficiency:bp_frac:efficiency_bp|!2:out_of_range:efficiency_bp must be inside "
+    "1..10000::not 0 < efficiency <= 1;attended_rate=wage / attended;earned_rate=wage / "
+    "(attended * efficiency)|efficiency_costly efficiency_ok efficiency < Decimal('0.7')|"
+    "attended_rate_cents=v.quantize(attended_rate, '0.0001');"
+    "earned_rate_cents=v.quantize(earned_rate, '0.0001');efficiency_tax_pct=pct(earned_rate - "
+    "attended_rate, attended_rate);earned_minutes=v.quantize(attended * efficiency)|Labour "
+    "cost per earned standard minute at stated efficiency.~Wages buy attended minutes, only "
+    "the efficient share becomes earned SMV minutes that costing can charge to a garment. The "
+    "gap between the two rates is the efficiency tax on every quote.",
+    "operator-churn-cost|operators:i leavers_per_year:i replacement_cost_cents:i "
+    "training_days:i daily_output:i|operator_churn_operators:positive_int:operators,"
+    "leavers:positive_int:leavers_per_year,replacement:positive_int+dec:replacement_cost_cents,"
+    "training_days:positive_int:training_days,daily_output:positive_int:daily_output|"
+    "churn_rate=Decimal(leavers) / operator_churn_operators;cash_cost=replacement * leavers;"
+    "lost_pieces=Decimal(leavers * training_days * daily_output) / 2|churn_high churn_managed "
+    "churn_rate > Decimal('0.25')|churn_pct=pct(Decimal(leavers), "
+    "Decimal(operator_churn_operators));replacement_cash_cents=ceil(cash_cost);"
+    "lost_pieces_training=v.quantize(lost_pieces);cost_per_operator_cents=ceil(cash_cost / "
+    "operator_churn_operators)|Annual cost of operator churn: replacement spend plus lost "
+    "output.~Each leaver costs recruitment and training cash and a training period at partial "
+    "output, valued here in pieces so production and finance see the same churn bill in their "
+    "own units.",
 )
 
 PEOPLE_MODEL_CALCS: tuple[Calc, ...] = C.calcs
