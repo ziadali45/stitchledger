@@ -5,7 +5,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, ceil, floor, grouped, pct
+from stitchledger.engine import Calc, CalcResult, Values, ceil, floor, grouped
 from stitchledger.errors import fail, out_of_range
 
 C = grouped("planning")
@@ -56,27 +56,6 @@ def serial_capacity(values: Values) -> CalcResult:
     }
 
 
-@C("printed:i misprints:i cost_cents_per_label:i")
-def print_waste(values: Values) -> CalcResult:
-    """Misprint and reprint waste against the label budget.
-
-    Reprints are not free serials: each reprinted carton label must
-    void the original, so waste is reported as voided serials as well
-    as cost.
-    """
-    printed = values.positive_int("printed")
-    misprints = values.integer("misprints")
-    cost_each = Decimal(values.integer("cost_cents_per_label"))
-    if misprints < 0 or misprints > printed or cost_each < 0:
-        raise out_of_range("misprints within printed; cost cannot be negative")
-    return "within_budget" if misprints * 50 <= printed else "excess_waste", {
-        "good_labels": printed - misprints,
-        "waste_pct": pct(Decimal(misprints), Decimal(printed)),
-        "voided_serials": misprints,
-        "waste_cents": ceil(Decimal(misprints) * cost_each),
-    }
-
-
 @C("quantity:i ticket_cents:i sticker_cents:i pin_cents:i labour_cents_per_garment:i")
 def hangtag_cost(values: Values) -> CalcResult:
     """Hangtag and ticket cost per garment across tag components.
@@ -122,26 +101,6 @@ def warehouse_space(values: Values) -> CalcResult:
     }
 
 
-@C("annual_cogs_cents:i average_inventory_cents:i target_turns")
-def inventory_turns(values: Values) -> CalcResult:
-    """Inventory turns and days of stock from average inventory value.
-
-    Turns translate a stock ledger into time: days of stock is how
-    long cash sits on shelves before it becomes a garment.
-    """
-    annual_cogs = Decimal(values.positive_int("annual_cogs_cents"))
-    average_inventory = Decimal(values.positive_int("average_inventory_cents"))
-    target_turns = values.positive("target_turns")
-    turns = annual_cogs / average_inventory
-    target_inventory = annual_cogs / target_turns
-    return "lean" if turns >= target_turns else "overstocked", {
-        "turns": v.quantize(turns, "0.01"),
-        "days_of_stock": v.quantize(Decimal(365) / turns, "0.01"),
-        "target_inventory_cents": ceil(target_inventory),
-        "excess_cents": ceil(max(average_inventory - target_inventory, Decimal(0))),
-    }
-
-
 @C("pallet_length_cm pallet_width_cm carton_length_cm carton_width_cm layers:i")
 def pallet_pattern(values: Values) -> CalcResult:
     """Cartons per pallet layer by footprint, with overhang refused.
@@ -168,5 +127,27 @@ def pallet_pattern(values: Values) -> CalcResult:
         "footprint_utilisation_pct": v.quantize(utilisation, "0.01"),
     }
 
+
+C.models(
+    "print-waste|printed:i misprints:i cost_cents_per_label:i|printed:positive_int:printed,"
+    "misprints:integer:misprints,cost_each:integer+dec:cost_cents_per_label|"
+    "!2:out_of_range:misprints within printed, cost cannot be negative::misprints < 0 or "
+    "misprints > printed or cost_each < 0|within_budget excess_waste misprints * 50 <= printed|"
+    "good_labels=printed - misprints;waste_pct=pct(Decimal(misprints), Decimal(printed));"
+    "voided_serials=misprints;waste_cents=ceil(Decimal(misprints) * cost_each)|Misprint and "
+    "reprint waste against the label budget.~Reprints are not free serials: each reprinted "
+    "carton label must void the original, so waste is reported as voided serials as well as "
+    "cost.",
+    "inventory-turns|annual_cogs_cents:i average_inventory_cents:i target_turns|"
+    "annual_cogs:positive_int+dec:annual_cogs_cents,"
+    "average_inventory:positive_int+dec:average_inventory_cents,"
+    "target_turns:positive:target_turns|turns=annual_cogs / average_inventory;"
+    "target_inventory=annual_cogs / target_turns|lean overstocked turns >= target_turns|"
+    "turns=v.quantize(turns, '0.01');days_of_stock=v.quantize(Decimal(365) / turns, '0.01');"
+    "target_inventory_cents=ceil(target_inventory);excess_cents=ceil(max(average_inventory - "
+    "target_inventory, Decimal(0)))|Inventory turns and days of stock from average inventory "
+    "value.~Turns translate a stock ledger into time: days of stock is how long cash sits on "
+    "shelves before it becomes a garment.",
+)
 
 WAREHOUSE_CALCS: tuple[Calc, ...] = C.calcs

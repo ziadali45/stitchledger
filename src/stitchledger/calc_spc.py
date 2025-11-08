@@ -75,26 +75,6 @@ def inspection_throughput(values: Values) -> CalcResult:
     }
 
 
-@C("shipped_pieces:i defect_bp:bp detection_bp:bp cost_cents_per_escape:i")
-def escape_cost(values: Values) -> CalcResult:
-    """Expected cost of defects escaping final inspection to the buyer.
-
-    Escapes are shipped pieces times defect rate times the share
-    inspection misses; each escape is priced at chargeback plus
-    replacement, which is what makes tighter AQL pay.
-    """
-    shipped = values.positive_int("shipped_pieces")
-    defect_bp = values.bp_frac("defect_bp")
-    detection_bp = values.bp_frac("detection_bp")
-    cost_per_escape = Decimal(values.positive_int("cost_cents_per_escape"))
-    escapes = Decimal(shipped) * defect_bp * (1 - detection_bp)
-    return "contained" if escapes < 1 else "escape_risk", {
-        "expected_escapes": v.quantize(escapes, "0.01"),
-        "expected_cost_cents": ceil(escapes * cost_per_escape),
-        "escapes_per_thousand": v.quantize(escapes / shipped * 1000, "0.01"),
-    }
-
-
 C.models(
     "cusum-signal|observed_rate_pct target_rate_pct allowance_pct prior_cusum "
     "decision_interval|observed:decimal:observed_rate_pct,target:decimal:target_rate_pct,"
@@ -153,6 +133,19 @@ C.models(
     "spread evenly.~Clustered defects point at one operator, machine or fabric lot, the share "
     "in the worst bundles against their piece share is the signal, stated as a concentration "
     "ratio.",
+)
+
+
+C.models(
+    "escape-cost|shipped_pieces:i defect_bp:bp detection_bp:bp cost_cents_per_escape:i|"
+    "shipped:positive_int:shipped_pieces,defect_bp:bp_frac:defect_bp,"
+    "detection_bp:bp_frac:detection_bp,cost_per_escape:positive_int+dec:cost_cents_per_escape|"
+    "escapes=Decimal(shipped) * defect_bp * (1 - detection_bp)|contained escape_risk escapes < "
+    "1|expected_escapes=v.quantize(escapes, '0.01');expected_cost_cents=ceil(escapes * "
+    "cost_per_escape);escapes_per_thousand=v.quantize(escapes / shipped * 1000, '0.01')|"
+    "Expected cost of defects escaping final inspection to the buyer.~Escapes are shipped "
+    "pieces times defect rate times the share inspection misses, each escape is priced at "
+    "chargeback plus replacement, which is what makes tighter AQL pay."
 )
 
 SPC_CALCS: tuple[Calc, ...] = C.calcs

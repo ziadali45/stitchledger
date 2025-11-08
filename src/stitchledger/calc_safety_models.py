@@ -3,92 +3,9 @@ margin, audit-finding closure."""
 
 from __future__ import annotations
 
-from decimal import Decimal
-
-from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, pct
-from stitchledger.errors import out_of_range
+from stitchledger.engine import Calc, grouped
 
 C = grouped("quality")
-
-
-@C("days_lost:i hours_worked:i lost_time_injuries:i")
-def injury_severity_rate(values: Values) -> CalcResult:
-    """Days lost per million hours and average days per injury.
-
-    Frequency counts events; severity counts consequence. A low
-    frequency with long absences is a different safety problem from
-    frequent minor injuries, and the average days per injury states
-    which.
-    """
-    days = values.nonnegative_int("days_lost")
-    hours = values.positive_int("hours_worked")
-    injuries = values.nonnegative_int("lost_time_injuries")
-    if injuries == 0 and days > 0:
-        raise out_of_range("days_lost without lost-time injuries is inconsistent")
-    rate = Decimal(days) * 1_000_000 / hours
-    average = Decimal(days) / injuries if injuries else Decimal(0)
-    return "severe" if average >= 30 else "moderate" if average >= 7 else "minor", {
-        "severity_rate_per_million_hours": v.quantize(rate),
-        "avg_days_per_injury": v.quantize(average),
-        "days_lost": days,
-        "lost_time_injuries": injuries,
-    }
-
-
-@C("near_misses:i lost_time_injuries:i target_ratio=10")
-def near_miss_reporting_ratio(values: Values) -> CalcResult:
-    """Near-miss reports per lost-time injury against a target ratio.
-
-    A healthy reporting culture surfaces many near misses for each
-    injury. A ratio near zero usually means silence, not safety, so
-    under-reporting is named as its own verdict.
-    """
-    near = values.nonnegative_int("near_misses")
-    injuries = values.nonnegative_int("lost_time_injuries")
-    target = values.positive("target_ratio")
-    ratio = Decimal(near) / injuries if injuries else None
-    return (
-        "no_injuries_reported"
-        if injuries == 0
-        else "reporting_healthy"
-        if ratio is not None and ratio >= target
-        else "under_reporting"
-    ), {
-        "near_misses_per_injury": v.quantize(ratio) if ratio is not None else None,
-        "target_ratio": v.quantize(target),
-        "near_misses_needed_for_target": max(ceil(target * injuries) - near, 0) if injuries else 0,
-    }
-
-
-@C("findings:i closed:i closed_on_time:i overdue_critical:i")
-def audit_finding_closure_rate(values: Values) -> CalcResult:
-    """Audit finding closure, on-time share and critical overdues.
-
-    Closure rate alone rewards closing easy findings. On-time share
-    and overdue criticals are reported beside it, and any overdue
-    critical fails the verdict however high closure runs.
-    """
-    findings = values.positive_int("findings")
-    closed = values.nonnegative_int("closed")
-    on_time = values.nonnegative_int("closed_on_time")
-    overdue_critical = values.nonnegative_int("overdue_critical")
-    if closed > findings or on_time > closed or overdue_critical > findings - closed:
-        raise out_of_range("closure counts must nest inside findings")
-    closure = pct(Decimal(closed), Decimal(findings))
-    return (
-        "critical_overdue"
-        if overdue_critical
-        else "closure_healthy"
-        if closure >= 90
-        else "closure_lagging"
-    ), {
-        "open_findings": findings - closed,
-        "closure_rate_pct": closure,
-        "on_time_pct": pct(Decimal(on_time), Decimal(closed)) if closed else Decimal(0),
-        "late_closures": closed - on_time,
-        "overdue_critical": overdue_critical,
-    }
 
 
 C.margins(
@@ -223,6 +140,43 @@ C.models(
     "waist:positive:waist_cm,wraps:positive_int:wraps|tail=(belt - waist * wraps) / 2|"
     "belt_tails_long belt_tails_short tail >= 25|tail_cm=v.quantize(tail, '0.1')|Belt tails "
     "after waist wraps..",
+)
+
+
+C.models(
+    "injury-severity-rate|days_lost:i hours_worked:i lost_time_injuries:i|"
+    "days:nonnegative_int:days_lost,hours:positive_int:hours_worked,"
+    "injuries:nonnegative_int:lost_time_injuries|!2:out_of_range:days_lost without lost-time "
+    "injuries is inconsistent::injuries == 0 and days > 0;rate=Decimal(days) * 1000000 / hours;"
+    "average=Decimal(days) / injuries if injuries else Decimal(0)|='severe' if average >= 30 "
+    "else 'moderate' if average >= 7 else 'minor'|"
+    "severity_rate_per_million_hours=v.quantize(rate);avg_days_per_injury=v.quantize(average);"
+    "days_lost=days;lost_time_injuries=injuries|Days lost per million hours and average days "
+    "per injury.~Frequency counts events, severity counts consequence. A low frequency with "
+    "long absences is a different safety problem from frequent minor injuries, and the average "
+    "days per injury states which.",
+    "near-miss-reporting-ratio|near_misses:i lost_time_injuries:i target_ratio=10|"
+    "near:nonnegative_int:near_misses,injuries:nonnegative_int:lost_time_injuries,"
+    "target:positive:target_ratio|ratio=Decimal(near) / injuries if injuries else None|"
+    "='no_injuries_reported' if injuries == 0 else 'reporting_healthy' if ratio is not None "
+    "and ratio >= target else 'under_reporting'|near_misses_per_injury=v.quantize(ratio) if "
+    "ratio is not None else None;target_ratio=v.quantize(target);"
+    "near_misses_needed_for_target=max(ceil(target * injuries) - near, 0) if injuries else 0|"
+    "Near-miss reports per lost-time injury against a target ratio.~A healthy reporting "
+    "culture surfaces many near misses for each injury. A ratio near zero usually means "
+    "silence, not safety, so under-reporting is named as its own verdict.",
+    "audit-finding-closure-rate|findings:i closed:i closed_on_time:i overdue_critical:i|"
+    "findings:positive_int:findings,closed:nonnegative_int:closed,"
+    "on_time:nonnegative_int:closed_on_time,overdue_critical:nonnegative_int:overdue_critical|"
+    "!2:out_of_range:closure counts must nest inside findings::closed > findings or on_time > "
+    "closed or overdue_critical > findings - closed;closure=pct(Decimal(closed), "
+    "Decimal(findings))|='critical_overdue' if overdue_critical else 'closure_healthy' if "
+    "closure >= 90 else 'closure_lagging'|open_findings=findings - closed;"
+    "closure_rate_pct=closure;on_time_pct=pct(Decimal(on_time), Decimal(closed)) if closed "
+    "else Decimal(0);late_closures=closed - on_time;overdue_critical=overdue_critical|Audit "
+    "finding closure, on-time share and critical overdues.~Closure rate alone rewards closing "
+    "easy findings. On-time share and overdue criticals are reported beside it, and any "
+    "overdue critical fails the verdict however high closure runs.",
 )
 
 SAFETY_MODEL_CALCS: tuple[Calc, ...] = C.calcs
