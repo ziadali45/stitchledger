@@ -178,6 +178,13 @@ MODEL_CALLS = {
     "poisson_acceptance",
     "bath_litres",
     "tex_from_ne",
+    "any",
+    "all",
+    "sorted",
+    "float",
+    "range",
+    "paired_lengths",
+    "enumerate",
 }
 
 
@@ -259,13 +266,21 @@ def model_expr(expr: str, env: dict[str, object]) -> object:
             return container[cast(int, index)]
         if isinstance(node, (ast.ListComp, ast.GeneratorExp)) and len(node.generators) == 1:
             generator = node.generators[0]
-            if isinstance(generator.target, ast.Name) and not generator.ifs:
+            if isinstance(generator.target, (ast.Name, ast.Tuple)):
                 items = cast("list[object]", visit(generator.iter))
                 collected: list[object] = []
                 for item in items:
-                    env[generator.target.id] = item
-                    collected.append(visit(node.elt))
-                env.pop(generator.target.id, None)
+                    if isinstance(generator.target, ast.Tuple):
+                        for elt, part in zip(
+                            generator.target.elts, cast("tuple[object, ...]", item), strict=True
+                        ):
+                            env[cast(ast.Name, elt).id] = part
+                    else:
+                        env[generator.target.id] = item
+                    if all(visit(cond) for cond in generator.ifs):
+                        collected.append(visit(node.elt))
+                if isinstance(generator.target, ast.Name):
+                    env.pop(generator.target.id, None)
                 return collected
         if isinstance(node, ast.Call):
             args = [visit(arg) for arg in node.args]
@@ -283,6 +298,21 @@ def model_expr(expr: str, env: dict[str, object]) -> object:
                 import math
 
                 return getattr(math, node.func.attr)(*args)
+            if isinstance(node.func, ast.Attribute) and node.func.attr == "join":
+                separator = visit(node.func.value)
+                return cast(str, separator).join(cast("list[str]", args[0]))
+            if isinstance(node.func, ast.Attribute) and node.func.attr == "to_integral_value":
+                target = cast(Decimal, visit(node.func.value))
+                rounding = node.keywords[0].value if node.keywords else None
+                mode = getattr(rounding, "id", "ROUND_CEILING")
+                from decimal import ROUND_CEILING, ROUND_FLOOR, ROUND_HALF_UP
+
+                modes = {
+                    "ROUND_CEILING": ROUND_CEILING,
+                    "ROUND_FLOOR": ROUND_FLOOR,
+                    "ROUND_HALF_UP": ROUND_HALF_UP,
+                }
+                return target.to_integral_value(rounding=modes[mode])
             if isinstance(node.func, ast.Attribute) and node.func.attr in (
                 "sqrt",
                 "exp",
@@ -291,8 +321,8 @@ def model_expr(expr: str, env: dict[str, object]) -> object:
             ):
                 if node.func.attr == "format_money":
                     return v.format_money(cast(int, args[0]))
-                target = visit(node.func.value)
-                return getattr(cast(Decimal, target), node.func.attr)()
+                decimal_target = cast(Decimal, visit(node.func.value))
+                return getattr(decimal_target, node.func.attr)()
             if isinstance(node.func, ast.Name) and node.func.id in MODEL_CALLS:
                 helpers = {
                     "pct": pct,
@@ -309,6 +339,13 @@ def model_expr(expr: str, env: dict[str, object]) -> object:
                     "sum": sum,
                     "str": str,
                     "int": int,
+                    "any": any,
+                    "all": all,
+                    "sorted": sorted,
+                    "float": float,
+                    "range": range,
+                    "paired_lengths": paired_lengths,
+                    "enumerate": enumerate,
                 }
                 return cast(Callable[..., object], helpers[node.func.id])(*args)
             if isinstance(node.func, ast.Name) and node.func.id == "Decimal":
