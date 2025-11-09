@@ -13,31 +13,6 @@ from stitchledger.errors import out_of_range
 C = grouped("quality")
 
 
-@C("pilling_grade cycles:i min_grade=3")
-def pilling_grade_assess(values: Values) -> CalcResult:
-    """Pilling grade after a stated Martindale cycle count.
-
-    Grade 5 is no pilling, grade 1 severe surface change. The cycle
-    count is part of the result -- grade 4 at 2000 cycles and grade
-    4 at 7000 cycles are different fabrics -- so cycles per grade
-    point lost is stated as a rough durability index.
-    """
-    grade = values.decimal("pilling_grade")
-    cycles = values.positive_int("cycles")
-    minimum = values.decimal("min_grade")
-    if not Decimal(1) <= grade <= Decimal(5) or (grade * 2) != (grade * 2).to_integral_value():
-        raise out_of_range("pilling_grade must be 1 to 5 in half steps", field="pilling_grade")
-    points_lost = Decimal(5) - grade
-    return "pass" if grade >= minimum else "fail", {
-        "pilling_grade": v.quantize(grade, "0.1"),
-        "cycles": cycles,
-        "cycles_per_grade_point": v.quantize(Decimal(cycles) / points_lost)
-        if points_lost
-        else None,
-        "grade_margin": v.quantize(grade - minimum, "0.1"),
-    }
-
-
 @C("skew_cm width_cm tolerance_pct=3 direction:t=right")
 def spirality_skew(values: Values) -> CalcResult:
     """Garment twist (spirality) as skew percent and angle over width.
@@ -142,6 +117,20 @@ C.models(
     "weight.~Shirley stiffness: rigidity G = 0.1 x GSM x bending length cubed (mg.cm), the "
     "cantilever relation behind drape judgement. The cube is why a small bending-length change "
     "transforms hand feel, the verdict bands separate limp, standard and boardy cloth.",
+)
+
+
+C.models(
+    "pilling-grade-assess|pilling_grade cycles:i min_grade=3|grade:decimal:pilling_grade,"
+    "cycles:positive_int:cycles,minimum:decimal:min_grade|!2:out_of_range:pilling_grade must "
+    "be 1 to 5 in half steps:pilling_grade:not Decimal(1) <= grade <= Decimal(5) or grade * 2 "
+    "!= (grade * 2).to_integral_value();points_lost=Decimal(5) - grade|pass fail grade >= "
+    "minimum|pilling_grade=v.quantize(grade, '0.1');cycles=cycles;"
+    "cycles_per_grade_point=v.quantize(Decimal(cycles) / points_lost) if points_lost else None;"
+    "grade_margin=v.quantize(grade - minimum, '0.1')|Pilling grade after a stated Martindale "
+    "cycle count.~Grade 5 is no pilling, grade 1 severe surface change. The cycle count is "
+    "part of the result -- grade 4 at 2000 cycles and grade 4 at 7000 cycles are different "
+    "fabrics -- so cycles per grade point lost is stated as a rough durability index."
 )
 
 FABRIC_PHYSICAL_CALCS: tuple[Calc, ...] = C.calcs

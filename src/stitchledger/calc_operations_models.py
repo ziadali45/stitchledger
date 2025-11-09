@@ -193,37 +193,6 @@ def dye_machine_scheduling(values: Values) -> CalcResult:
     }
 
 
-@C("load_kg:t capacity_kg cycle_minutes:i")
-def wash_machine_load_factor(values: Values) -> CalcResult:
-    """Wash load factor and underloaded cycles against machine capacity.
-
-    Underloading a wash machine wastes water, chemical and cycle
-    time per garment; overloading ruins wash effect. Load factor
-    per cycle is averaged, and cycles under seventy percent are
-    counted as the consolidation opportunity.
-    """
-    load_weights = values.decimal_list("load_kg")
-    capacity = values.positive("capacity_kg")
-    cycle_minutes = values.positive_int("cycle_minutes")
-    if any(load <= 0 or load > capacity for load in load_weights):
-        raise out_of_range("each load_kg entry must fit machine capacity")
-    load_factors = [load / capacity for load in load_weights]
-    average_factor = sum(load_factors, Decimal(0)) / len(load_factors)
-    underloaded = sum(1 for factor in load_factors if factor < Decimal("0.7"))
-    total_kg = sum(load_weights, Decimal(0))
-    return "wash_underloaded" if underloaded else "wash_well_loaded", {
-        "loads": len(load_weights),
-        "total_kg": v.quantize(total_kg),
-        "average_load_kg": v.quantize(total_kg / len(load_weights)),
-        "average_load_factor_pct": pct(average_factor, Decimal(1)),
-        "underloaded_loads": underloaded,
-        "machine_hours": v.quantize(Decimal(len(load_weights) * cycle_minutes) / 60, "0.0001"),
-        "kg_per_machine_hour": v.quantize(
-            total_kg / (Decimal(len(load_weights) * cycle_minutes) / 60)
-        ),
-    }
-
-
 @C("pieces:i colours:i setup_minutes_per_colour speed_pieces_per_hour tables:i efficiency_bp:bp")
 def print_table_repeat(values: Values) -> CalcResult:
     """Screen-print setup share against run time for a colour count.
@@ -289,5 +258,24 @@ def inspection_table_throughput(values: Values) -> CalcResult:
         else None,
     }
 
+
+C.models(
+    "wash-machine-load-factor|load_kg:t capacity_kg cycle_minutes:i|"
+    "load_weights:decimal_list:load_kg,capacity:positive:capacity_kg,"
+    "cycle_minutes:positive_int:cycle_minutes|!2:out_of_range:each load_kg entry must fit "
+    "machine capacity::any((load <= 0 or load > capacity for load in load_weights));"
+    "load_factors=[load / capacity for load in load_weights];average_factor=sum(load_factors, "
+    "Decimal(0)) / len(load_factors);underloaded=sum((1 for factor in load_factors if factor < "
+    "Decimal('0.7')));total_kg=sum(load_weights, Decimal(0))|wash_underloaded wash_well_loaded "
+    "underloaded|loads=len(load_weights);total_kg=v.quantize(total_kg);"
+    "average_load_kg=v.quantize(total_kg / len(load_weights));"
+    "average_load_factor_pct=pct(average_factor, Decimal(1));underloaded_loads=underloaded;"
+    "machine_hours=v.quantize(Decimal(len(load_weights) * cycle_minutes) / 60, '0.0001');"
+    "kg_per_machine_hour=v.quantize(total_kg / (Decimal(len(load_weights) * cycle_minutes) / "
+    "60))|Wash load factor and underloaded cycles against machine capacity.~Underloading a "
+    "wash machine wastes water, chemical and cycle time per garment, overloading ruins wash "
+    "effect. Load factor per cycle is averaged, and cycles under seventy percent are counted "
+    "as the consolidation opportunity."
+)
 
 OPERATIONS_MODEL_CALCS: tuple[Calc, ...] = C.calcs

@@ -170,30 +170,6 @@ def pallet_load_plan(values: Values) -> CalcResult:
     }
 
 
-@C("readings_c:t threshold_c interval_minutes=60")
-def cold_chain_excursion(values: Values) -> CalcResult:
-    """Degree-hours above threshold from temperature logger readings.
-
-    A brief spike and a long mild excursion damage differently;
-    degree-hours integrate excess over time so both are comparable.
-    Readings at or below threshold contribute nothing, and the peak
-    reading is reported beside the integral for the quality call.
-    """
-    readings = values.decimal_list("readings_c")
-    threshold = values.decimal("threshold_c")
-    interval = values.positive("interval_minutes")
-    excesses = [max(reading - threshold, Decimal(0)) for reading in readings]
-    degree_hours = sum(excesses, Decimal(0)) * interval / 60
-    excursion_readings = sum(1 for excess in excesses if excess > 0)
-    return "cold_chain_breached" if excursion_readings else "cold_chain_intact", {
-        "readings": len(readings),
-        "excursion_readings": excursion_readings,
-        "excursion_hours": v.quantize(Decimal(excursion_readings) * interval / 60),
-        "peak_c": v.quantize(max(readings)),
-        "degree_hours": v.quantize(degree_hours, "0.0001"),
-    }
-
-
 @C("pieces:i length_cm width_cm height_cm actual_kg_per_piece rate_cents_per_kg:i divisor=6000")
 def air_freight_chargeable_weight(values: Values) -> CalcResult:
     """Air freight charge on the greater of actual and volumetric weight.
@@ -255,6 +231,23 @@ C.models(
     "against separate direct trips per stop.~Direct trips pay the depot leg for every supplier,"
     " a milk run pays it once and chains stops. Stop handling time is charged per stop at a "
     "stated minute rate so a long chain of small pickups cannot look free.",
+)
+
+
+C.models(
+    "cold-chain-excursion|readings_c:t threshold_c interval_minutes=60|"
+    "readings:decimal_list:readings_c,threshold:decimal:threshold_c,"
+    "interval:positive:interval_minutes|excesses=[max(reading - threshold, Decimal(0)) for "
+    "reading in readings];degree_hours=sum(excesses, Decimal(0)) * interval / 60;"
+    "excursion_readings=sum((1 for excess in excesses if excess > 0))|cold_chain_breached "
+    "cold_chain_intact excursion_readings|readings=len(readings);"
+    "excursion_readings=excursion_readings;"
+    "excursion_hours=v.quantize(Decimal(excursion_readings) * interval / 60);"
+    "peak_c=v.quantize(max(readings));degree_hours=v.quantize(degree_hours, '0.0001')|"
+    "Degree-hours above threshold from temperature logger readings.~A brief spike and a long "
+    "mild excursion damage differently, degree-hours integrate excess over time so both are "
+    "comparable. Readings at or below threshold contribute nothing, and the peak reading is "
+    "reported beside the integral for the quality call."
 )
 
 LOGISTICS_MODEL_CALCS: tuple[Calc, ...] = C.calcs

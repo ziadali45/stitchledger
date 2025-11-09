@@ -16,34 +16,6 @@ from stitchledger.errors import fail
 C = grouped("planning")
 
 
-@C("lot_a_m lot_b_m target_m")
-def shade_blend_ratio(values: Values) -> CalcResult:
-    """Blend two shade lots pro-rata when neither covers the lay alone.
-
-    Spreading the short lot evenly through the lay (alternate plies)
-    reads as one shade; exhausting it first reads as a step change
-    halfway through the bundle. The ratio states plies per lot in a
-    ten-ply repeat.
-    """
-    lot_a = values.decimal("lot_a_m")
-    lot_b = values.decimal("lot_b_m")
-    target = values.positive("target_m")
-    if lot_a + lot_b < target:
-        fail("shortfall", "combined lots cannot cover target_m")
-    use_a = min(lot_a, target * lot_a / (lot_a + lot_b)) if lot_a + lot_b else Decimal(0)
-    use_b = target - use_a
-    share_a = use_a * 100 / target
-    plies_a = int((share_a / 10).to_integral_value(rounding="ROUND_HALF_UP"))
-    plies_a = max(0, min(10, plies_a))
-    return "single_lot" if use_b == 0 or use_a == 0 else "blend_evenly", {
-        "use_lot_a_m": v.quantize(use_a, "0.001"),
-        "use_lot_b_m": v.quantize(use_b, "0.001"),
-        "lot_a_share_pct": v.quantize(share_a),
-        "plies_lot_a_per_10": plies_a,
-        "plies_lot_b_per_10": 10 - plies_a,
-    }
-
-
 @C("marker_length_m table_length_m plies:i=50")
 def lay_length_optimiser(values: Values) -> CalcResult:
     """Lays per table and fabric per lay for a marker on a fixed table.
@@ -129,6 +101,21 @@ C.models(
     "metres so panels still measure after shrinkage and growth.~Cut length must survive wash "
     "shrinkage, knit growth after relaxation works the other way. Net compensation is stated "
     "so a buyer-approved shrinkage figure is never silently absorbed.",
+)
+
+
+C.models(
+    "shade-blend-ratio|lot_a_m lot_b_m target_m|lot_a:decimal:lot_a_m,lot_b:decimal:lot_b_m,"
+    "target:positive:target_m|!2:shortfall:combined lots cannot cover target_m::lot_a + lot_b "
+    "< target;use_a=min(lot_a, target * lot_a / (lot_a + lot_b)) if lot_a + lot_b else "
+    "Decimal(0);use_b=target - use_a;share_a=use_a * 100 / target;plies_a=int((share_a / "
+    "10).to_integral_value(rounding='ROUND_HALF_UP'));plies_a=max(0, min(10, plies_a))|"
+    "single_lot blend_evenly use_b == 0 or use_a == 0|use_lot_a_m=v.quantize(use_a, '0.001');"
+    "use_lot_b_m=v.quantize(use_b, '0.001');lot_a_share_pct=v.quantize(share_a);"
+    "plies_lot_a_per_10=plies_a;plies_lot_b_per_10=10 - plies_a|Blend two shade lots pro-rata "
+    "when neither covers the lay alone.~Spreading the short lot evenly through the lay "
+    "(alternate plies) reads as one shade, exhausting it first reads as a step change halfway "
+    "through the bundle. The ratio states plies per lot in a ten-ply repeat."
 )
 
 CONTINUITY_CALCS: tuple[Calc, ...] = C.calcs
