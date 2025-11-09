@@ -17,36 +17,6 @@ from stitchledger.errors import fail, out_of_range
 C = grouped("finance")
 
 
-@C("invoice_days_late:t invoice_cents:t terms_days:i")
-def buyer_payment_behaviour(values: Values) -> CalcResult:
-    """Value-weighted days late across a buyer's settled invoices.
-
-    A small invoice paid on time must not hide a large one paid two
-    months late, so lateness weights by invoice value. The score
-    compares weighted lateness with contracted terms and names the
-    share of value that arrived late at all.
-    """
-    days_late = values.decimal_list("invoice_days_late")
-    amounts = values.decimal_list("invoice_cents")
-    invoices = paired_lengths(days_late, amounts, "invoice_days_late/invoice_cents")
-    terms = values.positive_int("terms_days")
-    total_value = sum(amounts, Decimal(0))
-    if total_value <= 0:
-        raise out_of_range("invoice_cents must total a positive value")
-    weighted_late = (
-        sum((days_late[slot] * amounts[slot] for slot in range(invoices)), Decimal(0)) / total_value
-    )
-    late_value = sum((amounts[slot] for slot in range(invoices) if days_late[slot] > 0), Decimal(0))
-    worst = max(days_late)
-    return "slow_payer" if weighted_late > 15 else "pays_to_terms", {
-        "invoices": invoices,
-        "weighted_days_late": v.quantize(weighted_late),
-        "late_value_pct": pct(late_value, total_value),
-        "worst_days_late": v.quantize(worst),
-        "effective_terms_days": v.quantize(Decimal(terms) + weighted_late),
-    }
-
-
 @C("tiers:t discounts_bp:t quantity:i price_cents:i cost_cents:i")
 def discount_ladder_margin(values: Values) -> CalcResult:
     """Margin at the discount tier a stated quantity actually reaches.
@@ -204,6 +174,24 @@ C.models(
     "against order value.~Greige and dyed fabric are paid for months before shipment while "
     "buyer deposits cover part, the uncovered commitment ratio is the working-capital risk if "
     "a buyer cancels after dyeing.",
+)
+
+
+C.models(
+    "buyer-payment-behaviour|invoice_days_late:t invoice_cents:t terms_days:i|"
+    "days_late:decimal_list:invoice_days_late,amounts:decimal_list:invoice_cents,"
+    "terms:positive_int:terms_days|invoices=paired_lengths(days_late, amounts, "
+    "'invoice_days_late/invoice_cents');total_value=sum(amounts, Decimal(0));"
+    "!2:out_of_range:invoice_cents must total a positive value::total_value <= 0;"
+    "weighted_late=sum((days_late[slot] * amounts[slot] for slot in range(invoices)), "
+    "Decimal(0)) / total_value;late_value=sum((amounts[slot] for slot in range(invoices) if "
+    "days_late[slot] > 0), Decimal(0));worst=max(days_late)|slow_payer pays_to_terms "
+    "weighted_late > 15|invoices=invoices;weighted_days_late=v.quantize(weighted_late);"
+    "late_value_pct=pct(late_value, total_value);worst_days_late=v.quantize(worst);"
+    "effective_terms_days=v.quantize(Decimal(terms) + weighted_late)|Value-weighted days late "
+    "across a buyer's settled invoices.~A small invoice paid on time must not hide a large one "
+    "paid two months late, so lateness weights by invoice value. The score compares weighted "
+    "lateness with contracted terms and names the share of value that arrived late at all."
 )
 
 COMMERCIAL_MODEL_CALCS: tuple[Calc, ...] = C.calcs

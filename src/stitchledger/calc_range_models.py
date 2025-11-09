@@ -70,34 +70,6 @@ def assortment_width_depth(values: Values) -> CalcResult:
     }
 
 
-@C("ratio:t packs:i unit_cost_cents:i")
-def ratio_pack_allocation(values: Values) -> CalcResult:
-    """Units per size from a ratio pack, and the tail it creates.
-
-    A ratio pack fixes the size curve before demand is known. The
-    smallest size share names the tail: below a tenth of the pack,
-    that size strands as leftover while core sizes stock out.
-    """
-    ratio = values.int_list("ratio")
-    packs = values.positive_int("packs")
-    unit_cost = values.positive_int("unit_cost_cents")
-    if not ratio or any(entry <= 0 for entry in ratio):
-        raise out_of_range("ratio entries must be positive", field="ratio")
-    per_pack = sum(ratio)
-    units_by_size = [entry * packs for entry in ratio]
-    total = per_pack * packs
-    smallest_share = pct(Decimal(min(ratio)), Decimal(per_pack))
-    return "tail_heavy" if smallest_share < 10 else "balanced", {
-        "sizes": len(ratio),
-        "units_per_pack": per_pack,
-        "units_by_size": units_by_size,
-        "total_units": total,
-        "inventory_cents": total * unit_cost,
-        "smallest_size_share_pct": smallest_share,
-        "largest_size_share_pct": pct(Decimal(max(ratio)), Decimal(per_pack)),
-    }
-
-
 @C("fabric_minimum_m consumption_m order_quantity:i colourways:i wastage_bp:bp=300")
 def colourway_minimum(values: Values) -> CalcResult:
     """Whether each colourway clears the fabric dye-lot minimum.
@@ -160,6 +132,21 @@ C.models(
     "at the observed weekly selling rate.~The projection caps at units received: a style "
     "cannot sell more than arrived. Weeks to clear at the observed rate prices how long the "
     "tail sits if nothing changes.",
+)
+
+
+C.models(
+    "ratio-pack-allocation|ratio:t packs:i unit_cost_cents:i|ratio:int_list:ratio,"
+    "packs:positive_int:packs,unit_cost:positive_int:unit_cost_cents|!2:out_of_range:ratio "
+    "entries must be positive:ratio:not ratio or any((entry <= 0 for entry in ratio));"
+    "per_pack=sum(ratio);units_by_size=[entry * packs for entry in ratio];total=per_pack * "
+    "packs;smallest_share=pct(Decimal(min(ratio)), Decimal(per_pack))|tail_heavy balanced "
+    "smallest_share < 10|sizes=len(ratio);units_per_pack=per_pack;units_by_size=units_by_size;"
+    "total_units=total;inventory_cents=total * unit_cost;"
+    "smallest_size_share_pct=smallest_share;largest_size_share_pct=pct(Decimal(max(ratio)), "
+    "Decimal(per_pack))|Units per size from a ratio pack, and the tail it creates.~A ratio "
+    "pack fixes the size curve before demand is known. The smallest size share names the tail: "
+    "below a tenth of the pack, that size strands as leftover while core sizes stock out."
 )
 
 RANGE_MODEL_CALCS: tuple[Calc, ...] = C.calcs

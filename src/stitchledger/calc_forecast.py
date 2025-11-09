@@ -92,35 +92,6 @@ def holt_trend_forecast(values: Values) -> CalcResult:
     }
 
 
-@C("actual:t forecast:t")
-def forecast_error(values: Values) -> CalcResult:
-    """Bias, MAPE and tracking signal of a stated forecast series.
-
-    Bias says whether fabric was systematically over- or under-booked;
-    the tracking signal divides cumulative error by mean absolute
-    error, and beyond four the forecast method, not the month, is
-    what needs replacing.
-    """
-    actual = values.decimal_list("actual")
-    forecast = values.decimal_list("forecast")
-    periods = paired_lengths(actual, forecast, "actual/forecast")
-    errors = [actual[slot] - forecast[slot] for slot in range(periods)]
-    absolute = [abs(error) for error in errors]
-    mean_absolute = sum(absolute, Decimal(0)) / periods
-    percentage = [abs(errors[slot]) / actual[slot] for slot in range(periods) if actual[slot] > 0]
-    bias = sum(errors, Decimal(0)) / periods
-    tracking = sum(errors, Decimal(0)) / mean_absolute if mean_absolute else Decimal(0)
-    return "method_biased" if abs(tracking) > 4 else "in_control", {
-        "periods": periods,
-        "bias_per_period": v.quantize(bias),
-        "mean_absolute_error": v.quantize(mean_absolute),
-        "mape_pct": v.quantize(sum(percentage, Decimal(0)) * 100 / len(percentage))
-        if percentage
-        else None,
-        "tracking_signal": v.quantize(tracking),
-    }
-
-
 @C("monthly_history:t season_length:i=12")
 def seasonal_index(values: Values) -> CalcResult:
     """Seasonal index per calendar slot from whole years of history.
@@ -232,6 +203,24 @@ C.models(
     "spread.~Fabric booked at the upper bound covers the stated service level, the width "
     "against the forecast itself says whether the forecast is precise enough to commit greige "
     "fabric or only yarn."
+)
+
+
+C.models(
+    "forecast-error|actual:t forecast:t|actual:decimal_list:actual,"
+    "forecast:decimal_list:forecast|periods=paired_lengths(actual, forecast, "
+    "'actual/forecast');errors=[actual[slot] - forecast[slot] for slot in range(periods)];"
+    "absolute=[abs(error) for error in errors];mean_absolute=sum(absolute, Decimal(0)) / "
+    "periods;percentage=[abs(errors[slot]) / actual[slot] for slot in range(periods) if "
+    "actual[slot] > 0];bias=sum(errors, Decimal(0)) / periods;tracking=sum(errors, Decimal(0)) "
+    "/ mean_absolute if mean_absolute else Decimal(0)|method_biased in_control abs(tracking) > "
+    "4|periods=periods;bias_per_period=v.quantize(bias);"
+    "mean_absolute_error=v.quantize(mean_absolute);mape_pct=v.quantize(sum(percentage, "
+    "Decimal(0)) * 100 / len(percentage)) if percentage else None;"
+    "tracking_signal=v.quantize(tracking)|Bias, MAPE and tracking signal of a stated forecast "
+    "series.~Bias says whether fabric was systematically over- or under-booked, the tracking "
+    "signal divides cumulative error by mean absolute error, and beyond four the forecast "
+    "method, not the month, is what needs replacing."
 )
 
 FORECAST_CALCS: tuple[Calc, ...] = C.calcs
