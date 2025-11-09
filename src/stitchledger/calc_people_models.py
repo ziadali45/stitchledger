@@ -11,7 +11,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, paired_lengths, pct
+from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, pct
 from stitchledger.errors import fail, out_of_range
 
 C = grouped("production")
@@ -113,48 +113,6 @@ def absence_day_cost(values: Values) -> CalcResult:
         "lost_pieces_per_day": v.quantize(lost),
         "cover_spend_cents_per_day": ceil(expected_absent * cover_cost),
         "absence_pct": pct(absence, Decimal(1)),
-    }
-
-
-@C("grade_counts:t grade_wages_cents:t")
-def skill_premium_mix(values: Values) -> CalcResult:
-    """Blended wage of a grade mix and the premium over the lowest grade.
-
-    Counts and monthly wages per grade blend to one average wage;
-    the premium share says how much of the wage bill buys skill
-    above the entry grade, which training plans should move.
-    """
-    counts = values.int_list("grade_counts")
-    wages = values.int_list("grade_wages_cents")
-    grades = paired_lengths(counts, wages, "grade_counts/grade_wages_cents")
-    headcount = sum(counts)
-    if headcount <= 0 or any(count < 0 for count in counts) or any(wage <= 0 for wage in wages):
-        raise out_of_range("grade counts must total positive with positive wages")
-    wage_bill = sum(counts[slot] * wages[slot] for slot in range(grades))
-    blended = Decimal(wage_bill) / headcount
-    entry_wage = Decimal(min(wages))
-    premium_bill = wage_bill - entry_wage * headcount
-    return "skill_heavy" if premium_bill * 4 > wage_bill else "entry_heavy", {
-        "grades": grades,
-        "headcount": headcount,
-        "wage_bill_cents": wage_bill,
-        "blended_wage_cents": ceil(blended),
-        "premium_share_pct": pct(premium_bill, Decimal(wage_bill)),
-    }
-
-
-@C("size_counts:t total_wearers:i")
-def uniform_size_curve(values: Values) -> CalcResult:
-    """Largest size share of the wearer population from the size curve."""
-    counts = values.int_list("size_counts")
-    wearers = values.positive_int("total_wearers")
-    if any(count < 0 for count in counts) or not counts:
-        raise out_of_range("size_counts entries must be non-negative")
-
-    return "curve_balanced" if sum(counts) == wearers else "curve_unreconciled", {
-        "sizes_offered": len(counts),
-        "counted_wearers": sum(counts),
-        "largest_share_pct": pct(Decimal(max(counts)), Decimal(wearers)),
     }
 
 
@@ -260,6 +218,29 @@ C.models(
     "output.~Each leaver costs recruitment and training cash and a training period at partial "
     "output, valued here in pieces so production and finance see the same churn bill in their "
     "own units.",
+)
+
+
+C.models(
+    "skill-premium-mix|grade_counts:t grade_wages_cents:t|counts:int_list:grade_counts,"
+    "wages:int_list:grade_wages_cents|grades=paired_lengths(counts, wages, "
+    "'grade_counts/grade_wages_cents');headcount=sum(counts);!2:out_of_range:grade counts must "
+    "total positive with positive wages::headcount <= 0 or any((count < 0 for count in "
+    "counts)) or any((wage <= 0 for wage in wages));wage_bill=sum((counts[slot] * wages[slot] "
+    "for slot in range(grades)));blended=Decimal(wage_bill) / headcount;"
+    "entry_wage=Decimal(min(wages));premium_bill=wage_bill - entry_wage * headcount|"
+    "skill_heavy entry_heavy premium_bill * 4 > wage_bill|grades=grades;headcount=headcount;"
+    "wage_bill_cents=wage_bill;blended_wage_cents=ceil(blended);"
+    "premium_share_pct=pct(premium_bill, Decimal(wage_bill))|Blended wage of a grade mix and "
+    "the premium over the lowest grade.~Counts and monthly wages per grade blend to one "
+    "average wage, the premium share says how much of the wage bill buys skill above the entry "
+    "grade, which training plans should move.",
+    "uniform-size-curve|size_counts:t total_wearers:i|counts:int_list:size_counts,"
+    "wearers:positive_int:total_wearers|!2:out_of_range:size_counts entries must be "
+    "non-negative::any((count < 0 for count in counts)) or not counts|curve_balanced "
+    "curve_unreconciled sum(counts) == wearers|sizes_offered=len(counts);"
+    "counted_wearers=sum(counts);largest_share_pct=pct(Decimal(max(counts)), Decimal(wearers))|"
+    "Largest size share of the wearer population from the size curve..",
 )
 
 PEOPLE_MODEL_CALCS: tuple[Calc, ...] = C.calcs

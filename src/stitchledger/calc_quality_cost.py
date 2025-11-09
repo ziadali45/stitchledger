@@ -50,17 +50,6 @@ def sample_size_attribute(values: Values) -> dict[str, object]:
     return {"sample_size": math.ceil(n), "exact": v.quantize(Decimal(str(n)))}
 
 
-@C("packed_pieces:i escaped_defects:i")
-def escape_rate(values: Values) -> dict[str, object]:
-    """Defects escaping endline inspection into packed cartons."""
-    packed = Decimal(values.positive_int("packed_pieces"))
-    escaped = Decimal(values.integer("escaped_defects"))
-    return {
-        "escape_ppm": int((escaped * 1_000_000 / packed).to_integral_value()),
-        "escape_pct": pct(escaped, packed),
-    }
-
-
 C.models(
     "measurement-tolerance|spec_cm actual_cm tolerance_cm|spec:positive:spec_cm,"
     "actual:decimal:actual_cm,tolerance:positive:tolerance_cm|deviation=actual - spec|pass "
@@ -97,6 +86,14 @@ C.models(
     "tolerance=v.quantize(tolerance, '0.01');utilisation_pct=pct(delta, tolerance);"
     "band='invisible' if delta < 1 else 'slight' if delta < 2 else 'visible' if delta < 3.5 "
     "else 'obvious'|Delta-E shade verdict against buyer tolerance bands..",
+)
+
+
+C.models(
+    "escape-rate|packed_pieces:i escaped_defects:i|packed:positive_int+dec:packed_pieces,"
+    "escaped:integer+dec:escaped_defects|-|-|escape_ppm=int((escaped * 1000000 / "
+    "packed).to_integral_value());escape_pct=pct(escaped, packed)|Defects escaping endline "
+    "inspection into packed cartons.."
 )
 
 QUALITY_COST_CALCS: tuple[Calc, ...] = C.calcs
