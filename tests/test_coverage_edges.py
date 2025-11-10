@@ -59,8 +59,7 @@ def test_line_balance_no_operations_and_unmanned(factory: Cli) -> None:
     assert balance["hourly_output"] == "6.00"
 
 
-def test_shipment_documents_tracking_lc_and_final_gaps(factory: Cli) -> None:
-    pack(factory)
+def test_shipment_documents_tracking_lc_and_final_gaps(factory: Cli, packed: Cli) -> None:
     accept_final(factory)
     factory.shipment(code="SHP-1")
     factory.ok("shipment link-cartons", key="SHP-1", carton_codes="CTN-1")
@@ -114,8 +113,7 @@ def test_engine_and_observability_edges() -> None:
     assert get_logger("stitchledger.test") is not None
 
 
-def test_shade_risk_continuity_and_ageing(factory: Cli) -> None:
-    inspect_roll_ok(factory)
+def test_shade_risk_continuity_and_ageing(factory: Cli, roll_inspected: Cli) -> None:
     ok = factory.ok("fabric shade-risk", as_of="2026-03-20")
     assert ok["verdict"] == "no_shade_risk"
     assert ok["lots"] == 1

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import Cli, accept_final, inspect_roll_ok, make_bundle, pack, trim_stock
+from tests.conftest import Cli, accept_final, make_bundle, pack, trim_stock
 
 
 def _closed_inspection(factory: Cli, code: str, inspector: str, defects: int = 0) -> None:
@@ -90,8 +90,7 @@ def test_final_audit_readiness_uninspected_urgent_then_ready(factory: Cli) -> No
     assert ready["ready"] == 1
 
 
-def test_shade_lot_fragmentation_small_lots(factory: Cli) -> None:
-    inspect_roll_ok(factory)
+def test_shade_lot_fragmentation_small_lots(factory: Cli, roll_inspected: Cli) -> None:
     shade_lot_result = factory.ok("fabric shade-fragmentation", as_of="2026-03-25")
     assert shade_lot_result["verdict"] == "shade_consolidated"
     (shade_lot_entry,) = shade_lot_result["rows"]
@@ -163,8 +162,9 @@ def test_defect_escapes_packed_without_final_is_unknown_not_zero(factory: Cli) -
     assert row["state"] == "uninspected_packed"
 
 
-def test_defect_escapes_accepted_lot_still_carries_exposure(factory: Cli) -> None:
-    accept_final(factory)
+def test_defect_escapes_accepted_lot_still_carries_exposure(
+    factory: Cli, final_accepted: Cli
+) -> None:
     pack(factory, 1000)
     payload = factory.negative("quality defect-escapes", as_of="2026-03-25")
     assert payload["verdict"] == "escape_risk_present"
@@ -179,8 +179,9 @@ def test_defect_escapes_accepted_lot_still_carries_exposure(factory: Cli) -> Non
     assert row["state"] == "escape_risk"
 
 
-def test_defect_escapes_watch_band_under_stated_threshold(factory: Cli) -> None:
-    accept_final(factory)
+def test_defect_escapes_watch_band_under_stated_threshold(
+    factory: Cli, final_accepted: Cli
+) -> None:
     pack(factory, 1000)
     payload = factory.negative("quality defect-escapes", as_of="2026-03-25", escape_threshold="40")
     assert payload["verdict"] == "escape_watch_present"

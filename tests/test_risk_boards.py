@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import Cli, inspect_roll_ok, produce, reserve
+from tests.conftest import Cli, produce, reserve
 
 
 def _inspection(factory: Cli, code: str, inspected: str) -> None:
@@ -46,8 +46,7 @@ def test_order_risk_scoreboard_steady_when_produced_and_packed(factory: Cli) -> 
     assert order_risk_entry["band"] == "steady"
 
 
-def test_fabric_cover_horizon_thin_then_covered(factory: Cli) -> None:
-    inspect_roll_ok(factory)
+def test_fabric_cover_horizon_thin_then_covered(factory: Cli, roll_inspected: Cli) -> None:
     reserve(factory, "RSV-1", "1236")
     fabric_cover_payload = factory.negative("fabric cover-horizon", as_of="2026-03-25")
     assert fabric_cover_payload["verdict"] == "cover_thin"

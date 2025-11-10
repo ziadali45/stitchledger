@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import Cli, certificate, make_invoice
+from tests.conftest import Cli, certificate
 from tests.test_compliance import finding_with_capa
 from tests.test_trade import milestone
 
@@ -65,8 +65,7 @@ def test_buyer_compliance_ready_and_attention(factory: Cli) -> None:
     assert attention["overdue_findings"] == 0
 
 
-def test_cash_forecast_buckets_overdue_first(factory: Cli) -> None:
-    make_invoice(factory)  # 625000 due 2026-05-20
+def test_cash_forecast_buckets_overdue_first(factory: Cli, invoice_made: Cli) -> None:
     milestone(factory, "LC-1", 3000, due="2026-03-01")  # 187500, overdue
     cash_forecast_result = factory.refused("finance cash-forecast", as_of="2026-03-20", weeks=10)
     assert cash_forecast_result["verdict"] == "overdue_receivables"
@@ -84,8 +83,7 @@ def test_cash_forecast_buckets_overdue_first(factory: Cli) -> None:
     assert invoice_week["cumulative_cents"] == 812500
 
 
-def test_cash_forecast_beyond_horizon(factory: Cli) -> None:
-    make_invoice(factory)
+def test_cash_forecast_beyond_horizon(factory: Cli, invoice_made: Cli) -> None:
     cash_forecast_result = factory.ok("finance cash-forecast", as_of="2026-03-20", weeks=2)
     assert cash_forecast_result["verdict"] == "scheduled"
     assert cash_forecast_result["forecast_total_cents"] == 0

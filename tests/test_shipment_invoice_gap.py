@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
-from tests.conftest import Cli, accept_final
+from tests.conftest import Cli
 
 
-def test_shipment_invoice_gap_leakage(factory: Cli) -> None:
-    accept_final(factory)
+def test_shipment_invoice_gap_leakage(factory: Cli, final_accepted: Cli) -> None:
     factory.carton(code="CTN-1", quantity=1000, gross_weight_kg="210")
     factory.shipment(code="SHP-1")
     board = factory.negative("finance shipment-invoice-gap", as_of="2026-04-10")
@@ -17,8 +16,7 @@ def test_shipment_invoice_gap_leakage(factory: Cli) -> None:
     assert row["state"] == "leakage"
 
 
-def test_shipment_invoice_gap_matched(factory: Cli) -> None:
-    accept_final(factory)
+def test_shipment_invoice_gap_matched(factory: Cli, final_accepted: Cli) -> None:
     factory.carton(code="CTN-1", quantity=1000, gross_weight_kg="210")
     factory.shipment(code="SHP-1")
     factory.invoice("INV-1", amount_cents="6250.00")

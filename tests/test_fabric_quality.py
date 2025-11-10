@@ -59,8 +59,9 @@ def test_reserve_before_inspection_refused(factory: Cli) -> None:
     assert factory.ok("reservation", "list")["total"] == 0
 
 
-def test_reservation_holds_exact_metres_and_blocks_over_issue(factory: Cli) -> None:
-    inspect_roll_ok(factory)
+def test_reservation_holds_exact_metres_and_blocks_over_issue(
+    factory: Cli, roll_inspected: Cli
+) -> None:
     held = reserve(factory, "RSV-1", "1236.50")
     assert held["status"] == "held"
     assert held["created_by"] == "amina"
@@ -75,8 +76,7 @@ def test_reservation_holds_exact_metres_and_blocks_over_issue(factory: Cli) -> N
     assert exact["position"]["free_m"] == "0.00"
 
 
-def test_issue_and_release_move_position_and_roll_status(factory: Cli) -> None:
-    inspect_roll_ok(factory)
+def test_issue_and_release_move_position_and_roll_status(factory: Cli, roll_inspected: Cli) -> None:
     reserve(factory, "RSV-1", "1000")
     reserve(factory, "RSV-2", "500")
     issued = factory.ok("reservation issue", key="RSV-1")
@@ -96,8 +96,7 @@ def test_issue_and_release_move_position_and_roll_status(factory: Cli) -> None:
     assert release_issued["error"] == "bad_transition"
 
 
-def test_full_issue_exhausts_roll(factory: Cli) -> None:
-    inspect_roll_ok(factory)
+def test_full_issue_exhausts_roll(factory: Cli, roll_inspected: Cli) -> None:
     reserve(factory, "RSV-1", "1500")
     factory.ok("reservation issue", key="RSV-1")
     position = factory.ok("fabric-roll position", key="R-1")
