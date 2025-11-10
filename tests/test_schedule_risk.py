@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
-from tests.conftest import Cli, accept_final, pack, produce
+from tests.conftest import Cli, pack, produce
 
 
 def tna_task(
@@ -160,8 +160,7 @@ def test_booking_cutoff_states(factory: Cli) -> None:
     assert ready["state"] == "booked_ok"
 
 
-def test_booking_cutoff_loaded_past_cutoff_is_ready(factory: Cli) -> None:
-    accept_final(factory)
+def test_booking_cutoff_loaded_past_cutoff_is_ready(factory: Cli, final_accepted: Cli) -> None:
     pack(factory, 1000)
     booking(factory, "BK-LOAD", "PO-1", "2026-03-27", "2026-03-30", "2026-04-24")
     factory.ok("shipment-booking transition", key="BK-LOAD", to="confirmed")

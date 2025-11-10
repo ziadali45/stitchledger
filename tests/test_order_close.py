@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
-from tests.conftest import Cli, accept_final, make_invoice, pack, ship
+from tests.conftest import Cli, accept_final, make_invoice, ship
 
 
-def shipped_order(factory: Cli) -> None:
-    pack(factory)
+def shipped_order(factory: Cli, packed: Cli) -> None:
     accept_final(factory)
     ship(factory)
     factory.ok("purchase-order transition", key="PO-1", to="in_production")

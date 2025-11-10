@@ -7,7 +7,6 @@ from tests.conftest import (
     accept_final,
     assert_reports,
     finish,
-    inspect_roll_ok,
     lc_milestone,
     make_invoice,
     pack,
@@ -27,8 +26,7 @@ NEW_REPORTS = [
 ]
 
 
-def seed(factory: Cli) -> None:
-    inspect_roll_ok(factory)
+def seed(factory: Cli, roll_inspected: Cli) -> None:
     factory.remnant(code="REM-1", metres="50")
     lc_milestone(factory)
     finding_with_capa(factory)

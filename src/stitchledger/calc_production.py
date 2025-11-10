@@ -192,12 +192,6 @@ C.models(
     "rolls=ceil(gross / roll)|-|net_metres=v.quantize(net);gross_metres=v.quantize(gross);"
     "rolls_required=int(rolls);leftover_metres=v.quantize(rolls * roll - gross)|Metres to "
     "order: consumption per garment plus wastage, whole rolls..",
-    "four-point|points:i length_yards width_inches limit_points=40|points:integer+dec:points,"
-    "length_yd:positive:length_yards,width_in:positive:width_inches,"
-    "four_point_limit:decimal:limit_points|four_point_score=points * 3600 / (length_yd * "
-    "width_in)|accept reject four_point_score <= four_point_limit|"
-    "points_per_100_sq_yd=v.quantize(four_point_score);limit_points=four_point_limit|"
-    "Four-point inspection score per 100 square yards of fabric..",
     "incentive-tier|pieces:i threshold_pieces:i base_rate_cents:i premium_rate_cents:i|"
     "incentive_tier_pieces:positive_int:pieces,threshold:integer:threshold_pieces,"
     "base:positive_int+dec:base_rate_cents,premium:positive_int+dec:premium_rate_cents|"
@@ -211,6 +205,25 @@ C.models(
     "to pieces above the threshold count, so crossing the tier never reprices work already "
     "done.",
 )
+
+
+@C("points:i length_yards width_inches limit_points=40")
+def four_point(values: Values) -> CalcResult:
+    """Four-point inspection score per 100 square yards of fabric.
+
+    Named directly because fabric inspection scoring calls it as a
+    function, not only through the calculator registry.
+    """
+    points = Decimal(values.integer("points"))
+    length_yd = values.positive("length_yards")
+    width_in = values.positive("width_inches")
+    four_point_score = points * 3600 / (length_yd * width_in)
+    four_point_limit = values.decimal("limit_points")
+    return "accept" if four_point_score <= four_point_limit else "reject", {
+        "points_per_100_sq_yd": v.quantize(four_point_score),
+        "limit_points": four_point_limit,
+    }
+
 
 PRODUCTION_CALCS: tuple[Calc, ...] = (
     C.calcs

@@ -37,8 +37,7 @@ def test_invoice_overpayment_refused_with_outstanding(factory: Cli) -> None:
     assert shown["status"] == "issued"
 
 
-def test_void_invoice_cannot_be_paid(factory: Cli) -> None:
-    make_invoice(factory)
+def test_void_invoice_cannot_be_paid(factory: Cli, invoice_made: Cli) -> None:
     factory.ok("invoice transition", key="INV-1", to="void")
     factory.refused("invoice pay", key="INV-1", amount="1.00", error="bad_transition")
 
@@ -68,14 +67,12 @@ def test_buyer_exposure_open_orders_plus_invoices(factory: Cli) -> None:
     assert exposure["total_exposure_usd"] == "7000.00"
 
 
-def test_shipment_blocked_without_accepted_final_audit(factory: Cli) -> None:
-    pack(factory)
+def test_shipment_blocked_without_accepted_final_audit(factory: Cli, packed: Cli) -> None:
     factory.refused_create("shipment", code="SHP-1", error="aql_reject")
     assert factory.ok("shipment list")["total"] == 0
 
 
-def test_shipment_blocked_by_rejected_final_audit(factory: Cli) -> None:
-    pack(factory)
+def test_shipment_blocked_by_rejected_final_audit(factory: Cli, packed: Cli) -> None:
     factory.inspection(code="INS-F")
     factory.ok(
         "inspection result",

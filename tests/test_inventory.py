@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import Cli, fabric_roll, inspect_roll_ok, reserve, trim_stock
+from tests.conftest import Cli, fabric_roll, reserve, trim_stock
 
 
 def test_inventory_value_fabric_trim_remnant(factory: Cli) -> None:
@@ -40,8 +40,7 @@ def test_inventory_value_unpriced_fabric_named(factory: Cli) -> None:
     assert inventory_value_result["total_value_cents"] == 300000
 
 
-def test_committed_value_held_then_issued(factory: Cli) -> None:
-    inspect_roll_ok(factory)
+def test_committed_value_held_then_issued(factory: Cli, roll_inspected: Cli) -> None:
     reserve(factory, "RES-1", "1236")
     held = factory.ok("purchase-order committed-value", key="PO-1")
     assert held["held_metres"] == "1236.00"

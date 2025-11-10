@@ -9,7 +9,7 @@ leaving S22 M44 L22 for 1+2+1 solid cartons.
 from __future__ import annotations
 
 import pytest
-from tests.conftest import Cli, pack, refused_call
+from tests.conftest import Cli, refused_call
 
 from stitchledger.calc_packing import pack_sizes, ratio_contents
 
@@ -146,8 +146,7 @@ def test_carton_weight_plan_ok(factory: Cli) -> None:
     assert row["state"] == "ok"
 
 
-def test_carton_weight_plan_overweight(factory: Cli) -> None:
-    pack(factory)  # CTN-1: 1000 pieces declared 420kg
+def test_carton_weight_plan_overweight(factory: Cli, packed: Cli) -> None:
     carton_weight_payload = factory.negative(
         "purchase-order carton-weight-plan", key="PO-1", garment_weight_kg="0.4"
     )
