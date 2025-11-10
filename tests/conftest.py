@@ -951,3 +951,31 @@ def case_table(
                 )
             )
     return cases
+
+
+@pytest.fixture()
+def final_accepted(factory: Cli) -> Cli:
+    """Seeded factory with the final inspection accepted."""
+    accept_final(factory)
+    return factory
+
+
+@pytest.fixture()
+def roll_inspected(factory: Cli) -> Cli:
+    """Seeded factory with roll R-1 inspected and accepted."""
+    inspect_roll_ok(factory)
+    return factory
+
+
+@pytest.fixture()
+def invoice_made(factory: Cli) -> Cli:
+    """Seeded factory with invoice INV-1 issued against PO-1."""
+    make_invoice(factory)
+    return factory
+
+
+@pytest.fixture()
+def packed(factory: Cli) -> Cli:
+    """Seeded factory with carton CTN-1 packed for PO-1."""
+    pack(factory)
+    return factory

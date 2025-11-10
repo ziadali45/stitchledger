@@ -141,8 +141,7 @@ def test_export_overwrites_atomically(factory: Cli, tmp_path: Path) -> None:
     assert check["tables"]["buyers"] == 1
 
 
-def test_reservation_expiry_transition(factory: Cli) -> None:
-    inspect_roll_ok(factory)
+def test_reservation_expiry_transition(factory: Cli, roll_inspected: Cli) -> None:
     factory.reservation(code="RSV-1", metres="100")
     expired = factory.ok("reservation transition", key="RSV-1", to="expired")
     assert expired["status"] == "expired"

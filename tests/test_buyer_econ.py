@@ -7,7 +7,7 @@ concentration is the full 15 points until a second buyer appears.
 
 from __future__ import annotations
 
-from tests.conftest import Cli, make_invoice
+from tests.conftest import Cli
 
 
 def risk_row(factory: Cli, as_of: str, buyer: str = "B-01") -> dict:
@@ -46,8 +46,7 @@ def test_risk_board_seeded_buyer_is_low(factory: Cli) -> None:
     assert risk_board_row["open_value_cents"] == 625000
 
 
-def test_risk_board_unpaid_invoice_raises_watch(factory: Cli) -> None:
-    make_invoice(factory)
+def test_risk_board_unpaid_invoice_raises_watch(factory: Cli, invoice_made: Cli) -> None:
     # Invoiced 625000, paid 0, not yet due and order not late on
     # 2026-03-30: unpaid share is the full 20 points; score 20 + 15.
     risk_board_payload = factory.negative("finance buyer-risk-board", as_of="2026-03-30")
@@ -60,8 +59,7 @@ def test_risk_board_unpaid_invoice_raises_watch(factory: Cli) -> None:
     assert risk_board_row["outstanding_cents"] == 625000
 
 
-def test_risk_board_overdue_and_late_is_critical(factory: Cli) -> None:
-    make_invoice(factory)
+def test_risk_board_overdue_and_late_is_critical(factory: Cli, invoice_made: Cli) -> None:
     # By 2026-06-01 the invoice (due 2026-05-20) is fully overdue
     # (30), unpaid (20), the open order is late (15) and B-01 is
     # the whole factory book (15): 80.0, critical.
@@ -108,8 +106,7 @@ def test_risk_board_concentration_splits_across_buyers(factory: Cli) -> None:
     assert risk_board_payload["rows"][1]["risk_score"] == "5.0"
 
 
-def test_payment_profile_ageing_buckets(factory: Cli) -> None:
-    make_invoice(factory)  # INV-1 625000 due 2026-05-20: current
+def test_payment_profile_ageing_buckets(factory: Cli, invoice_made: Cli) -> None:
     factory.invoice(
         "INV-2", amount_cents="1000.00", issued_date="2026-02-01", due_date="2026-03-01"
     )
@@ -153,8 +150,7 @@ def test_payment_profile_debit_note_recovery(factory: Cli) -> None:
     assert payment_profile_payload["weighted_days_overdue"] == "0.0"
 
 
-def test_payment_profile_current_only(factory: Cli) -> None:
-    make_invoice(factory)
+def test_payment_profile_current_only(factory: Cli, invoice_made: Cli) -> None:
     payment_profile_payload = factory.ok("buyer payment-profile", key="B-01", as_of="2026-04-10")
     assert payment_profile_payload["verdict"] == "current"
     assert payment_profile_payload["ageing_cents"]["current"] == 625000
@@ -208,8 +204,7 @@ def test_credit_headroom_tight_and_over_limit(factory: Cli) -> None:
     assert over["utilisation_pct"] == "104.17"
 
 
-def test_credit_headroom_counts_invoices_and_debit_notes(factory: Cli) -> None:
-    make_invoice(factory)
+def test_credit_headroom_counts_invoices_and_debit_notes(factory: Cli, invoice_made: Cli) -> None:
     issue_debit_note(factory)
     credit_headroom_payload = headroom(factory, 2000000)
     # 625000 open orders + 625000 invoices + 9375 debit balance.
@@ -227,8 +222,7 @@ def test_credit_headroom_zero_limit_unusable(factory: Cli) -> None:
     assert credit_headroom_payload["error"] == "out_of_range"
 
 
-def test_buyer_economics_reports(factory: Cli) -> None:
-    make_invoice(factory)
+def test_buyer_economics_reports(factory: Cli, invoice_made: Cli) -> None:
     issue_debit_note(factory)
     book = factory.ok("report run", name="buyer-exposure-book", as_of="2026-04-20")
     (buyer_economics_row,) = book["rows"]

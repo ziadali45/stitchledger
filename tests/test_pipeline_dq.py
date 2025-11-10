@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from tests.conftest import Cli, accept_final, cut_plan, inspect_roll_ok
+from tests.conftest import Cli, cut_plan
 
 
 def legacy_row(factory: Cli, sql: str, params: tuple[object, ...] = ()) -> None:
@@ -58,8 +58,7 @@ def test_dq_ship_window_fails_when_ship_precedes_order(factory: Cli) -> None:
     assert run["summary"]["orders_ship_before_order"] == 1
 
 
-def test_dq_shipment_quantity_fails_when_overshipped(factory: Cli) -> None:
-    accept_final(factory)
+def test_dq_shipment_quantity_fails_when_overshipped(factory: Cli, final_accepted: Cli) -> None:
     factory.carton("CTN-SHIP", quantity=1000)
     factory.shipment("SH-1", quantity=700)
     legacy_row(factory, "UPDATE shipments SET quantity = 1100 WHERE code = ?", ("SH-1",))
@@ -67,8 +66,7 @@ def test_dq_shipment_quantity_fails_when_overshipped(factory: Cli) -> None:
     assert run["summary"]["orders_overshipped"] == 1
 
 
-def test_dq_carton_double_shipped_fails(factory: Cli) -> None:
-    accept_final(factory)
+def test_dq_carton_double_shipped_fails(factory: Cli, final_accepted: Cli) -> None:
     factory.carton("CTN-DQ", quantity=10)
     factory.shipment("SH-A", quantity=10)
     factory.ok("shipment link-cartons", key="SH-A", carton_codes="CTN-DQ")
@@ -117,8 +115,7 @@ def test_dq_roll_inspected_fails_beyond_length(factory: Cli) -> None:
     assert run["summary"]["rolls_inspected_beyond_length"] == 1
 
 
-def test_dq_reservation_roll_fails_beyond_length(factory: Cli) -> None:
-    inspect_roll_ok(factory)
+def test_dq_reservation_roll_fails_beyond_length(factory: Cli, roll_inspected: Cli) -> None:
     factory.reservation("RSV-DQ", metres="100")
     legacy_row(factory, "UPDATE reservations SET metres = '1600' WHERE code = 'RSV-DQ'")
     run = factory.negative("pipeline run", kind="dq_reservation_roll", as_of="2026-03-20")

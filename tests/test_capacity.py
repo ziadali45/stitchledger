@@ -76,9 +76,8 @@ def test_material_requirements_short_then_covered(factory: Cli) -> None:
     assert rows["LBL-1"]["available_stock"] == "1000.0000"
 
 
-def test_material_requirements_committed_is_per_fabric(factory: Cli) -> None:
+def test_material_requirements_committed_is_per_fabric(factory: Cli, roll_inspected: Cli) -> None:
 
-    inspect_roll_ok(factory)
     reserve(factory, "RSV-1", "1236")
     factory.create(
         "bom-line",
