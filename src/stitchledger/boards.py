@@ -1,0 +1,124 @@
+"""Declared domain boards: one SQL query, declared entry fields.
+
+A dated board is a set-based query plus three declarations -- the
+entry fields shaped from each row, the verdict rule over the entries
+and the board counts. This module owns that mechanics once: boards
+declare SQL and expressions, never copy the fetch/shape/count loop.
+Expressions run through the shared exact evaluator
+(:mod:`stitchledger.calc_expr`) over row columns and named helpers;
+anything outside its grammar refuses loudly. Row values arriving as
+binary floats refuse: exact quantities are integers, text or Decimal
+aggregates, never REAL.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from datetime import date
+from decimal import Decimal
+from typing import cast
+
+from stitchledger import validate as v
+from stitchledger.calc_expr import model_assignments, model_expr
+from stitchledger.errors import fail
+from stitchledger.render import Payload, board_payload
+from stitchledger.store import Session
+
+
+def _pct_of(part: object, whole: object) -> Decimal:
+    """Exact accept-style percentage, zero when nothing was decided."""
+    denominator = Decimal(str(whole))
+    if denominator == 0:
+        return Decimal(0)
+    return v.quantize(Decimal(str(part)) * 100 / denominator)
+
+
+def _helpers(as_of: date) -> dict[str, object]:
+    """Named exact helpers every declared board expression may call."""
+    return {
+        "q": v.quantize,
+        "dec": lambda value: Decimal(str(value)),
+        "pct_of": _pct_of,
+        "pct_text": v.percent_text,
+        "date_of": lambda value: v.parse_date(value, "date"),
+        "days_to": lambda value: (v.parse_date(value, "date") - as_of).days,
+        "days_since": lambda value: (as_of - v.parse_date(value, "date")).days,
+        "between": lambda start, end: (
+            (v.parse_date(end, "date") - v.parse_date(start, "date")).days
+        ),
+        "as_of_text": as_of.isoformat(),
+    }
+
+
+def _total(entries: list[Payload]) -> Callable[[str], int | Decimal]:
+    """Sum one entry field, staying integer when every value is."""
+
+    def total(field: str) -> int | Decimal:
+        values = [entry[field] for entry in entries if entry.get(field) is not None]
+        if all(isinstance(value, int) and not isinstance(value, bool) for value in values):
+            return sum(cast("list[int]", values))
+        return sum((Decimal(str(value)) for value in values), Decimal(0))
+
+    return total
+
+
+def _entry_helpers(entries: list[Payload]) -> dict[str, object]:
+    """Aggregates over shaped entries for verdict and count rules."""
+    return {
+        "entries": entries,
+        "n_state": lambda state: sum(1 for entry in entries if entry.get("state") == state),
+        "total": _total(entries),
+        "vals": lambda field: [entry[field] for entry in entries],
+        "state_vals": lambda state, field: [
+            entry[field] for entry in entries if entry.get("state") == state
+        ],
+    }
+
+
+def declared_board(
+    session: Session,
+    as_of: date,
+    sql: str,
+    params: tuple[object, ...],
+    fields: str,
+    verdict: str,
+    counts: str = "",
+    *,
+    sort_by: str = "",
+    extra: dict[str, object] | None = None,
+) -> Payload:
+    """Run one declared board: query, shape entries, verdict, counts.
+
+    ``fields`` and ``counts`` are ``name=expr;...`` assignments;
+    ``verdict`` is one expression answering the verdict string. Field
+    expressions see the row columns, ``as_of`` and the exact helpers;
+    verdict and count expressions see ``entries`` and its aggregates.
+    ``extra`` carries board parameters (thresholds, horizons) into
+    every expression. ``sort_by`` is an entry expression for boards
+    whose order is not the query order.
+    """
+    field_specs = model_assignments(fields)
+    entries: list[Payload] = []
+    for row in session.fetchall(sql, params):  # type: ignore[arg-type]
+        for column, value in row.items():
+            if isinstance(value, float):
+                fail("bad_row_value", f"column {column} is not exact", column=column)
+        env: dict[str, object] = {**_helpers(as_of), **(extra or {}), **row, "as_of": as_of}
+        entry: Payload = {}
+        for name, expr in field_specs:
+            entry[name] = model_expr(expr, env)
+            env[name] = entry[name]
+        entries.append(entry)
+    if sort_by:
+        entries.sort(key=lambda entry: model_expr(sort_by, {**_helpers(as_of), **entry}))  # type: ignore[arg-type,return-value]
+    board_env: dict[str, object] = {
+        **_helpers(as_of),
+        **(extra or {}),
+        **_entry_helpers(entries),
+        "as_of": as_of,
+    }
+    verdict_value = model_expr(verdict, board_env)
+    if not isinstance(verdict_value, str):
+        fail("bad_board_verdict", "board verdict expression must answer text")
+    count_values = {name: model_expr(expr, board_env) for name, expr in model_assignments(counts)}
+    return board_payload(as_of, entries, verdict_value, **count_values)
