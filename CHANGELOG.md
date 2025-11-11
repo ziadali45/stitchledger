@@ -10,10 +10,12 @@ Conversion pass over the calculator surface: over 700 pure-arithmetic
 calculator bodies now declare as model rows over one safe Decimal
 expression evaluator, pair verdicts declare through the same engine,
 and the size/style mix boards, expedite rows, packing plan and
-container stowage each have one shared mechanic. Duplicate-extra
-fell from 6,799 to 6,110 and repeated six-line blocks from 50 to 38
+container stowage each have one shared mechanic. Dated domain
+boards now declare entry fields, verdict and counts over one
+board runner instead of copying the fetch/shape/count loop. Duplicate-extra
+fell from 6,799 to 6,104 and repeated six-line blocks from 50 to 38
 against ceilings of 800 and 3 that were not raised; filtered
-duplication is 11.90% against 18.0. The gate remains red and is
+duplication is 11.89% against 18.0. The gate remains red and is
 stated plainly rather than gamed. Calculator families added since
 0.8.0 (denim finishing, flatbed knitwear, lingerie, high-visibility,
 DTG and sublimation printing) bring the surface to 1,231 calculators

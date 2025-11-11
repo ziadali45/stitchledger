@@ -323,6 +323,10 @@ def model_expr(expr: str, env: dict[str, object]) -> object:
                     return v.format_money(cast(int, args[0]))
                 decimal_target = cast(Decimal, visit(node.func.value))
                 return getattr(decimal_target, node.func.attr)()
+            if isinstance(node.func, ast.Name) and callable(env.get(node.func.id)):
+                # Code-supplied helpers (declared boards) join the named
+                # exact helpers; expressions still cannot reach builtins.
+                return cast(Callable[..., object], env[node.func.id])(*args)
             if isinstance(node.func, ast.Name) and node.func.id in MODEL_CALLS:
                 helpers = {
                     "pct": pct,

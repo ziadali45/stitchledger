@@ -11,6 +11,7 @@ from datetime import date
 from decimal import Decimal
 
 from stitchledger import validate as v
+from stitchledger.boards import declared_board
 from stitchledger.errors import out_of_range
 from stitchledger.render import BoardResult, Payload, board_payload
 from stitchledger.store import Session, row_int
@@ -23,7 +24,9 @@ def final_audit_readiness(session: Session, *, as_of: date) -> BoardResult:
     inspection is not ready however complete sewing looks; rejected
     finals without a later pass are named separately from uninspected.
     """
-    readiness_rows = session.fetchall(
+    return declared_board(
+        session,
+        as_of,
         "SELECT po.code AS po, po.ship_date,"
         " CAST(julianday(po.ship_date) - julianday(?) AS INTEGER) AS days_to_ship,"
         " (SELECT COUNT(*) FROM inspections i WHERE i.po_id = po.id"
@@ -38,45 +41,16 @@ def final_audit_readiness(session: Session, *, as_of: date) -> BoardResult:
         " WHERE po.status IN ('confirmed', 'in_production')"
         " ORDER BY po.ship_date, po.code",
         (as_of.isoformat(),),
-    )
-    readiness_entries: list[Payload] = []
-    for readiness_row in readiness_rows:
-        accepted = row_int(readiness_row, "accepted_finals")
-        rejected = row_int(readiness_row, "rejected_finals")
-        days_to_ship = row_int(readiness_row, "days_to_ship")
-        if accepted:
-            final_audit_state = "ready"
-        elif rejected:
-            final_audit_state = "rejected_unresolved"
-        elif days_to_ship <= 14:
-            final_audit_state = "uninspected_urgent"
-        else:
-            final_audit_state = "uninspected"
-        readiness_entries.append(
-            {
-                "po": readiness_row["po"],
-                "ship_date": readiness_row["ship_date"],
-                "days_to_ship": days_to_ship,
-                "accepted_finals": accepted,
-                "rejected_finals": rejected,
-                "open_finals": row_int(readiness_row, "open_finals"),
-                "state": final_audit_state,
-            }
-        )
-    urgent = sum(
-        1
-        for final_audit_entry in readiness_entries
-        if final_audit_entry["state"] in ("rejected_unresolved", "uninspected_urgent")
-    )
-    return board_payload(
-        as_of,
-        readiness_entries,
-        "audit_not_ready" if urgent else "audit_ready",
-        open_orders=len(readiness_entries),
-        urgent=urgent,
-        ready=sum(
-            1 for final_audit_entry in readiness_entries if final_audit_entry["state"] == "ready"
-        ),
+        "po=po; ship_date=ship_date; days_to_ship=days_to_ship;"
+        " accepted_finals=accepted_finals; rejected_finals=rejected_finals;"
+        " open_finals=open_finals;"
+        " state='ready' if accepted_finals else 'rejected_unresolved' if rejected_finals"
+        " else 'uninspected_urgent' if days_to_ship <= 14 else 'uninspected'",
+        "'audit_not_ready' if n_state('rejected_unresolved')"
+        " + n_state('uninspected_urgent') else 'audit_ready'",
+        "open_orders=len(entries);"
+        " urgent=n_state('rejected_unresolved') + n_state('uninspected_urgent');"
+        " ready=n_state('ready')",
     )
 
 
