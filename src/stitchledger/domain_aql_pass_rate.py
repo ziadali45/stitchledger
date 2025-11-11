@@ -9,11 +9,10 @@ strictness argued from anecdotes.
 from __future__ import annotations
 
 from datetime import date
-from decimal import Decimal
 
-from stitchledger import validate as v
-from stitchledger.render import BoardResult, Payload, board_payload
-from stitchledger.store import Session, row_int, row_text
+from stitchledger.boards import declared_board
+from stitchledger.render import BoardResult
+from stitchledger.store import Session
 
 
 def aql_pass_rate_board(session: Session, *, as_of: date) -> BoardResult:
@@ -23,7 +22,9 @@ def aql_pass_rate_board(session: Session, *, as_of: date) -> BoardResult:
     rate; a kind accepting under ninety percent of decided lots
     is named failing rather than averaged into the factory rate.
     """
-    pass_rows = session.fetchall(
+    return declared_board(
+        session,
+        as_of,
         "SELECT kind, COUNT(*) AS decided,"
         " SUM(CASE WHEN result = 'accept' THEN 1 ELSE 0 END) AS accepted,"
         " SUM(CASE WHEN result = 'reject' THEN 1 ELSE 0 END) AS rejected,"
@@ -32,35 +33,10 @@ def aql_pass_rate_board(session: Session, *, as_of: date) -> BoardResult:
         " FROM inspections WHERE result IN ('accept', 'reject')"
         " GROUP BY kind ORDER BY kind",
         (),
-    )
-    pass_entries: list[Payload] = []
-    failing = 0
-    total_decided = 0
-    for pass_row in pass_rows:
-        decided = row_int(pass_row, "decided")
-        accepted = row_int(pass_row, "accepted")
-        total_decided += decided
-        accept_share = Decimal(accepted) * 100 / decided if decided else Decimal(0)
-        state = "failing" if accept_share < 90 else "passing"
-        failing += state == "failing"
-        pass_entries.append(
-            {
-                "kind": row_text(pass_row, "kind"),
-                "decided": decided,
-                "accepted": accepted,
-                "rejected": row_int(pass_row, "rejected"),
-                "accept_pct": v.quantize(accept_share),
-                "lot_pieces": row_int(pass_row, "lot_pieces"),
-                "sampled": row_int(pass_row, "sampled"),
-                "defects": row_int(pass_row, "defects"),
-                "state": state,
-            }
-        )
-    return board_payload(
-        as_of,
-        pass_entries,
-        "aql_failing" if failing else "aql_passing",
-        kinds=len(pass_entries),
-        decided=total_decided,
-        failing_kinds=failing,
+        "kind=kind; decided=decided; accepted=accepted; rejected=rejected;"
+        " accept_pct=pct_of(accepted, decided); lot_pieces=lot_pieces;"
+        " sampled=sampled; defects=defects;"
+        " state='failing' if accepted * 100 < 90 * decided else 'passing'",
+        "'aql_failing' if n_state('failing') else 'aql_passing'",
+        "kinds=len(entries); decided=total('decided'); failing_kinds=n_state('failing')",
     )
