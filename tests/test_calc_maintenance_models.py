@@ -8,7 +8,7 @@ maintenance factors, and usable tank volume before autonomy.
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals, calc_rows
+from tests.conftest import calc_cases, calc_refusals, calc_rows, refusal_rows
 
 MAINTENANCE_CASES = calc_rows(
     "preventive-maintenance-compliance|scheduled,completed,overdue",
@@ -71,44 +71,17 @@ def test_maintenance_calculator_exact_outcomes() -> None:
     """Case table above carries the assertions."""
 
 
-MAINTENANCE_REFUSALS = [
-    ("preventive-maintenance-compliance", {"scheduled": "10", "completed": "11", "overdue": "0"}),
-    (
-        "machine-availability",
-        {"planned_minutes": "1000", "unplanned_stop_minutes": "900", "planned_stop_minutes": "200"},
-    ),
-    (
-        "condensate-return-saving",
-        {
-            "steam_kg_per_hour": "2000",
-            "return_bp": "7000",
-            "operating_hours": "100",
-            "feedwater_temp_c": "80",
-            "condensate_temp_c": "80",
-            "energy_cost_cents_per_kwh": "10",
-        },
-    ),
-    (
-        "generator-load-factor",
-        {
-            "rated_kw": "500",
-            "avg_load_kw": "300",
-            "peak_load_kw": "250",
-            "hours": "10",
-            "fuel_litres_per_kwh": "0.27",
-        },
-    ),
-    (
-        "lubrication-compliance",
-        {
-            "points": "100",
-            "serviced_on_time": "90",
-            "overdue": "11",
-            "lubricant_ml_per_point": "15",
-            "cost_cents_per_litre": "800",
-        },
-    ),
-]
+MAINTENANCE_REFUSALS = refusal_rows(
+    "preventive-maintenance-compliance|scheduled=10;completed=11;overdue=0",
+    "machine-availability|planned_minutes=1000;unplanned_stop_minutes=900;"
+    "planned_stop_minutes=200",
+    "condensate-return-saving|steam_kg_per_hour=2000;return_bp=7000;operating_hours=100;"
+    "feedwater_temp_c=80;condensate_temp_c=80;energy_cost_cents_per_kwh=10",
+    "generator-load-factor|rated_kw=500;avg_load_kw=300;peak_load_kw=250;hours=10;"
+    "fuel_litres_per_kwh=0.27",
+    "lubrication-compliance|points=100;serviced_on_time=90;overdue=11;lubricant_ml_per_point=15;"
+    "cost_cents_per_litre=800",
+)
 
 
 @calc_refusals(MAINTENANCE_REFUSALS)

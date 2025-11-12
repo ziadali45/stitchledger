@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals
+from tests.conftest import calc_cases, calc_refusals, refusal_rows
 
 PEOPLE_CASES = [
     (
@@ -142,14 +142,11 @@ def test_people_calculator_exact_outcomes() -> None:
     pass
 
 
-PEOPLE_REFUSALS = [
-    ("fatigue-factor", {"shift_hours": "25", "base_efficiency_bp": "9000"}),
-    (
-        "skill-coverage-index",
-        {"certified_operators": "2", "required_operators": "4", "advanced_operators": "3"},
-        "bad_counts",
-    ),
-]
+PEOPLE_REFUSALS = refusal_rows(
+    "fatigue-factor|shift_hours=25;base_efficiency_bp=9000",
+    "skill-coverage-index|certified_operators=2;required_operators=4;advanced_operators=3|"
+    "bad_counts",
+)
 
 
 @calc_refusals(PEOPLE_REFUSALS)

@@ -7,7 +7,7 @@ Hand-derived: 8% shrinkage reduced 75% leaves 2.00% (200 bp);
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals, calc_rows
+from tests.conftest import calc_cases, calc_refusals, calc_rows, refusal_rows
 
 CLOTH_FINISHING_CASES = [
     (
@@ -192,12 +192,9 @@ CLOTH_FINISHING_CASES = [
     ),
 ]
 
-CLOTH_FINISHING_REFUSALS = [
-    (
-        "calender-pressure-gloss",
-        {"nip_force_kn": "0", "roll_width_m": "1.6", "gloss_target_gu": "70"},
-    )
-]
+CLOTH_FINISHING_REFUSALS = refusal_rows(
+    "calender-pressure-gloss|nip_force_kn=0;roll_width_m=1.6;gloss_target_gu=70",
+)
 
 
 @calc_cases(CLOTH_FINISHING_CASES, group="production")

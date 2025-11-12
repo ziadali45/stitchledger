@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals
+from tests.conftest import calc_cases, calc_refusals, refusal_rows
 
 SWITCHING_CASES = [
     (
@@ -127,36 +127,15 @@ def test_switching_calculator_exact_outcomes() -> None:
     pass
 
 
-SWITCHING_REFUSALS = [
-    (
-        "aoq",
-        {"lot_size": "100", "sample_size": "200", "accept_no": "7", "defect_rate_pct": "2.5"},
-        "sample_exceeds_lot",
-    ),
-    (
-        "aoq",
-        {"lot_size": "1000", "sample_size": "80", "accept_no": "90", "defect_rate_pct": "2.5"},
-        "accept_exceeds_sample",
-    ),
-    (
-        "double-sampling-asn",
-        {
-            "sample1": "50",
-            "accept1": "5",
-            "reject1": "5",
-            "sample2": "50",
-            "defect_rate_pct": "2.5",
-        },
-        "bad_double_plan",
-    ),
-    ("sprt-boundaries", {"aql_pct": "5", "ltpd_pct": "5"}, "ltpd_not_above_aql"),
-    ("sprt-boundaries", {"aql_pct": "1", "ltpd_pct": "5", "alpha_bp": "0"}, "zero_risk"),
-    (
-        "producer-consumer-risk",
-        {"sample_size": "80", "accept_no": "7", "aql_pct": "10", "ltpd_pct": "2.5"},
-        "ltpd_not_above_aql",
-    ),
-]
+SWITCHING_REFUSALS = refusal_rows(
+    "aoq|lot_size=100;sample_size=200;accept_no=7;defect_rate_pct=2.5|sample_exceeds_lot",
+    "aoq|lot_size=1000;sample_size=80;accept_no=90;defect_rate_pct=2.5|accept_exceeds_sample",
+    "double-sampling-asn|sample1=50;accept1=5;reject1=5;sample2=50;defect_rate_pct=2.5|"
+    "bad_double_plan",
+    "sprt-boundaries|aql_pct=5;ltpd_pct=5|ltpd_not_above_aql",
+    "sprt-boundaries|aql_pct=1;ltpd_pct=5;alpha_bp=0|zero_risk",
+    "producer-consumer-risk|sample_size=80;accept_no=7;aql_pct=10;ltpd_pct=2.5|ltpd_not_above_aql",
+)
 
 
 @calc_refusals(SWITCHING_REFUSALS)

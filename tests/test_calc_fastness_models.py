@@ -7,7 +7,7 @@ stretched 15, recovered 10.5 from 10 original recovers 90.00%.
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals, calc_rows
+from tests.conftest import calc_cases, calc_refusals, calc_rows, refusal_rows
 
 FASTNESS_CASES = [
     (
@@ -102,14 +102,11 @@ FASTNESS_CASES = [
     ),
 ]
 
-FASTNESS_REFUSALS = [
-    ("wash-fastness-margin", {"grade": "5.5", "min_grade": "4", "washes": "5"}),
-    (
-        "elastic-recovery-cycles",
-        {"stretched_cm": "10", "recovered_cm": "10", "original_cm": "10", "cycles": "10"},
-    ),
-    ("pilling-box-cycles", {"pilling_grade": "5.5", "min_grade": "3.5", "box_cycles": "5000"}),
-]
+FASTNESS_REFUSALS = refusal_rows(
+    "wash-fastness-margin|grade=5.5;min_grade=4;washes=5",
+    "elastic-recovery-cycles|stretched_cm=10;recovered_cm=10;original_cm=10;cycles=10",
+    "pilling-box-cycles|pilling_grade=5.5;min_grade=3.5;box_cycles=5000",
+)
 
 
 @calc_cases(FASTNESS_CASES, group="quality")

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import pytest
-from tests.conftest import calc_cases, calc_rows, refused_call
+from tests.conftest import calc_cases, calc_rows, refusal_rows, refused_call
 
 from stitchledger.engine import run_calc
 
@@ -48,37 +48,17 @@ def test_dispatch_calculator_exact_outcomes() -> None:
     pass
 
 
-DISPATCH_REFUSALS = [
-    (
-        "critical-ratio",
-        {"days_left": "2", "remaining_minutes": "0", "daily_capacity_minutes": "9600"},
-    ),
-    (
-        "critical-ratio",
-        {"days_left": "2", "remaining_minutes": "10", "daily_capacity_minutes": "0"},
-    ),
-    ("kanban-cards", {"daily_demand": "0", "lead_days": "2", "container_qty": "50"}),
-    ("kanban-cards", {"daily_demand": "10", "lead_days": "2", "container_qty": "0"}),
-    ("conwip-limit", {"throughput_per_day": "0", "flow_days": "2"}),
-    (
-        "heijunka-mix",
-        {"style_a_share_bp": "6000", "style_b_share_bp": "5000", "daily_pieces": "100"},
-    ),
-    (
-        "changeover-sequence",
-        {"styles": "0", "changeover_minutes": "45", "available_minutes": "480"},
-    ),
-    (
-        "dispatch-tardiness",
-        {
-            "job_a_minutes": "0",
-            "job_a_due_days": "1",
-            "job_b_minutes": "10",
-            "job_b_due_days": "2",
-            "daily_capacity_minutes": "9600",
-        },
-    ),
-]
+DISPATCH_REFUSALS = refusal_rows(
+    "critical-ratio|days_left=2;remaining_minutes=0;daily_capacity_minutes=9600",
+    "critical-ratio|days_left=2;remaining_minutes=10;daily_capacity_minutes=0",
+    "kanban-cards|daily_demand=0;lead_days=2;container_qty=50",
+    "kanban-cards|daily_demand=10;lead_days=2;container_qty=0",
+    "conwip-limit|throughput_per_day=0;flow_days=2",
+    "heijunka-mix|style_a_share_bp=6000;style_b_share_bp=5000;daily_pieces=100",
+    "changeover-sequence|styles=0;changeover_minutes=45;available_minutes=480",
+    "dispatch-tardiness|job_a_minutes=0;job_a_due_days=1;job_b_minutes=10;job_b_due_days=2;"
+    "daily_capacity_minutes=9600",
+)
 
 
 @pytest.mark.parametrize(("name", "params"), DISPATCH_REFUSALS)

@@ -10,7 +10,7 @@ volume.
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals
+from tests.conftest import calc_cases, calc_refusals, refusal_rows
 
 PACKAGING_CASES = [
     (
@@ -145,19 +145,11 @@ def test_packaging_calculator_exact_outcomes() -> None:
     """Case table above carries the assertions."""
 
 
-PACKAGING_REFUSALS = [
-    ("carton-board-burst-strength", {"board_gsm": "0", "plies": "5"}),
-    (
-        "label-roll-yield",
-        {
-            "labels": "100",
-            "label_pitch_mm": "32",
-            "core_diameter_mm": "200",
-            "outer_diameter_mm": "200",
-        },
-    ),
-    ("carton-void-fill", {"carton_cbm": "0.096", "garment_cbm_per_piece": "0.002", "pieces": "60"}),
-]
+PACKAGING_REFUSALS = refusal_rows(
+    "carton-board-burst-strength|board_gsm=0;plies=5",
+    "label-roll-yield|labels=100;label_pitch_mm=32;core_diameter_mm=200;outer_diameter_mm=200",
+    "carton-void-fill|carton_cbm=0.096;garment_cbm_per_piece=0.002;pieces=60",
+)
 
 
 @calc_refusals(PACKAGING_REFUSALS)

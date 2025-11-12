@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals
+from tests.conftest import calc_cases, calc_refusals, refusal_rows
 
 SOURCING_CASES = [
     (
@@ -37,10 +37,10 @@ SOURCING_CASES = [
     ),
 ]
 
-SOURCING_REFUSALS = [
-    ("supplier-concentration-share", {"supplier_units": "12000", "total_units": "10000"}),
-    ("supplier-delivery-reliability", {"on_time": "60", "deliveries": "50"}),
-]
+SOURCING_REFUSALS = refusal_rows(
+    "supplier-concentration-share|supplier_units=12000;total_units=10000",
+    "supplier-delivery-reliability|on_time=60;deliveries=50",
+)
 
 
 @calc_cases(SOURCING_CASES, "planning")

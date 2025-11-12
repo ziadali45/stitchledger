@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals, calc_rows
+from tests.conftest import calc_cases, calc_refusals, calc_rows, refusal_rows
 
 RELIABILITY_CASES = calc_rows(
     "oee-score|planned_minutes,downtime_minutes,ideal_pieces,actual_pieces,good_pieces",
@@ -45,47 +45,16 @@ def test_reliability_calculator_exact_outcomes() -> None:
     pass
 
 
-RELIABILITY_REFUSALS = [
-    (
-        "oee-score",
-        {
-            "planned_minutes": "480",
-            "downtime_minutes": "481",
-            "ideal_pieces": "1000",
-            "actual_pieces": "10",
-            "good_pieces": "10",
-        },
-        "bad_downtime",
-    ),
-    (
-        "oee-score",
-        {
-            "planned_minutes": "480",
-            "downtime_minutes": "0",
-            "ideal_pieces": "1000",
-            "actual_pieces": "10",
-            "good_pieces": "11",
-        },
-        "bad_counts",
-    ),
-    (
-        "downtime-cost",
-        {
-            "downtime_hours": "0",
-            "bottleneck_pieces_per_hour": "120",
-            "contribution_cents_per_piece": "85",
-        },
-    ),
-    (
-        "replacement-payback",
-        {
-            "new_machine_cost_cents": "600000",
-            "annual_downtime_hours": "0",
-            "downtime_cost_cents_per_hour": "5000",
-        },
-        "no_saving",
-    ),
-]
+RELIABILITY_REFUSALS = refusal_rows(
+    "oee-score|planned_minutes=480;downtime_minutes=481;ideal_pieces=1000;actual_pieces=10;"
+    "good_pieces=10|bad_downtime",
+    "oee-score|planned_minutes=480;downtime_minutes=0;ideal_pieces=1000;actual_pieces=10;"
+    "good_pieces=11|bad_counts",
+    "downtime-cost|downtime_hours=0;bottleneck_pieces_per_hour=120;"
+    "contribution_cents_per_piece=85",
+    "replacement-payback|new_machine_cost_cents=600000;annual_downtime_hours=0;"
+    "downtime_cost_cents_per_hour=5000|no_saving",
+)
 
 
 @calc_refusals(RELIABILITY_REFUSALS)

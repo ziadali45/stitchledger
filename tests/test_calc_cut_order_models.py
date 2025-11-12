@@ -7,7 +7,7 @@ spreading 8 m by 50 plies at 20 m/min plus ends is 30.00 minutes.
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals
+from tests.conftest import calc_cases, calc_refusals, refusal_rows
 
 CUT_ORDER_CASES = [
     (
@@ -87,12 +87,9 @@ CUT_ORDER_CASES = [
     ),
 ]
 
-CUT_ORDER_REFUSALS = [
-    (
-        "marker-nesting-gap",
-        {"marker_length_m": "10", "pattern_area_m2": "20", "fabric_width_m": "1.6"},
-    )
-]
+CUT_ORDER_REFUSALS = refusal_rows(
+    "marker-nesting-gap|marker_length_m=10;pattern_area_m2=20;fabric_width_m=1.6",
+)
 
 
 @calc_cases(CUT_ORDER_CASES, group="planning")

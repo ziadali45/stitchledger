@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals
+from tests.conftest import calc_cases, calc_refusals, refusal_rows
 
 CAPITAL_CASES = [
     (
@@ -72,14 +72,11 @@ CAPITAL_CASES = [
     ),
 ]
 
-CAPITAL_REFUSALS = [
-    (
-        "overdraft-utilisation-cost",
-        {"limit": "100.00", "drawn": "200.00", "rate_bp": "1500", "days": "30"},
-    ),
-    ("inventory-turnover-value", {"inventory_value": "0", "annual_cost": "2000000.00"}),
-    ("bad-debt-provision", {"receivables": "100.00", "overdue": "200.00", "provision_bp": "2500"}),
-]
+CAPITAL_REFUSALS = refusal_rows(
+    "overdraft-utilisation-cost|limit=100.00;drawn=200.00;rate_bp=1500;days=30",
+    "inventory-turnover-value|inventory_value=0;annual_cost=2000000.00",
+    "bad-debt-provision|receivables=100.00;overdue=200.00;provision_bp=2500",
+)
 
 
 @calc_cases(CAPITAL_CASES, "finance")

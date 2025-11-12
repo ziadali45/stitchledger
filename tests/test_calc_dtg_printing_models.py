@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals, calc_rows
+from tests.conftest import calc_cases, calc_refusals, calc_rows, refusal_rows
 
 CASES = calc_rows(
     "dtg-ink-coverage|print_area_cm2,ink_ml",
@@ -45,31 +45,23 @@ def test_dtg_printing_models_exact_outcomes() -> None:
     """Case table above carries the exact assertions."""
 
 
-REFUSALS = [
-    ("dtg-ink-coverage", {"print_area_cm2": "0", "ink_ml": "18"}),
-    ("dtg-pretreat-dose", {"pretreat_ml": "0", "garment_area_m2": "0.5"}),
-    ("dtg-white-underbase", {"underbase_ml": "0", "colour_ink_ml": "9"}),
-    ("dtg-cure-energy", {"cure_seconds": "0", "heater_kw": "9", "garments": "400"}),
-    ("dtg-print-speed", {"print_height_cm": "0", "carriage_cm_per_second": "1.2", "passes": "2"}),
-    ("dtg-nozzle-health", {"total_nozzles": "0", "blocked_nozzles": "40"}),
-    ("dtg-ink-cost", {"ink_ml": "0", "ink_cents_per_litre": "18000"}),
-    ("dtg-resolution-dot", {"dpi": "0", "dot_volume_pl": "12"}),
-    ("dtg-garment-loading", {"load_seconds": "0", "print_seconds": "65", "unload_seconds": "12"}),
-    ("dtg-wash-fastness", {"initial_density": "0", "washed_density": "1.32", "washes": "10"}),
-    (
-        "dtg-platen-size",
-        {
-            "print_width_cm": "0",
-            "platen_width_cm": "40",
-            "print_height_cm": "42",
-            "platen_height_cm": "50",
-        },
-    ),
-    ("dtg-ink-waste-flush", {"flush_ml": "0", "prints": "400", "ink_used_ml": "9200"}),
-    ("dtg-colour-gamut", {"covered_colours": "0", "palette_colours": "50"}),
-    ("dtg-pretreat-dry-time", {"wet_ml": "0", "evaporation_ml_per_minute": "7"}),
-    ("dtg-batch-throughput", {"printers": "0", "prints_per_hour": "28", "shift_hours": "7.5"}),
-]
+REFUSALS = refusal_rows(
+    "dtg-ink-coverage|print_area_cm2=0;ink_ml=18",
+    "dtg-pretreat-dose|pretreat_ml=0;garment_area_m2=0.5",
+    "dtg-white-underbase|underbase_ml=0;colour_ink_ml=9",
+    "dtg-cure-energy|cure_seconds=0;heater_kw=9;garments=400",
+    "dtg-print-speed|print_height_cm=0;carriage_cm_per_second=1.2;passes=2",
+    "dtg-nozzle-health|total_nozzles=0;blocked_nozzles=40",
+    "dtg-ink-cost|ink_ml=0;ink_cents_per_litre=18000",
+    "dtg-resolution-dot|dpi=0;dot_volume_pl=12",
+    "dtg-garment-loading|load_seconds=0;print_seconds=65;unload_seconds=12",
+    "dtg-wash-fastness|initial_density=0;washed_density=1.32;washes=10",
+    "dtg-platen-size|print_width_cm=0;platen_width_cm=40;print_height_cm=42;platen_height_cm=50",
+    "dtg-ink-waste-flush|flush_ml=0;prints=400;ink_used_ml=9200",
+    "dtg-colour-gamut|covered_colours=0;palette_colours=50",
+    "dtg-pretreat-dry-time|wet_ml=0;evaporation_ml_per_minute=7",
+    "dtg-batch-throughput|printers=0;prints_per_hour=28;shift_hours=7.5",
+)
 
 
 @calc_refusals(REFUSALS)

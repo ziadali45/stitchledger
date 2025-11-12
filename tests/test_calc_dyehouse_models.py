@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals
+from tests.conftest import calc_cases, calc_refusals, refusal_rows
 
 DYEHOUSE_CASES = [
     (
@@ -67,14 +67,11 @@ DYEHOUSE_CASES = [
     ),
 ]
 
-DYEHOUSE_REFUSALS = [
-    ("lab-dip-approval-rate", {"dips": "10", "approved": "12", "rounds": "2"}),
-    ("dyehouse-water-per-kg", {"water_litres": "0", "fabric_kg": "2000", "batches": "10"}),
-    (
-        "dye-machine-utilisation",
-        {"machine_capacity_kg": "500", "load_kg": "600", "cycle_hours": "6"},
-    ),
-]
+DYEHOUSE_REFUSALS = refusal_rows(
+    "lab-dip-approval-rate|dips=10;approved=12;rounds=2",
+    "dyehouse-water-per-kg|water_litres=0;fabric_kg=2000;batches=10",
+    "dye-machine-utilisation|machine_capacity_kg=500;load_kg=600;cycle_hours=6",
+)
 
 
 @calc_cases(DYEHOUSE_CASES, "production")

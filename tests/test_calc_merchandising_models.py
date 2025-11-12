@@ -9,7 +9,7 @@ is the greater of earned royalty and guarantee.
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals, calc_rows
+from tests.conftest import calc_cases, calc_refusals, calc_rows, refusal_rows
 
 MERCHANDISING_CASES = calc_rows(
     "open-to-buy|beginning_inventory_cents,ending_inventory_cents,sales_plan_cents,on_order_cents",
@@ -87,43 +87,16 @@ def test_merchandising_calculator_exact_outcomes() -> None:
     """Case table above carries the assertions."""
 
 
-MERCHANDISING_REFUSALS = [
-    (
-        "open-to-buy",
-        {
-            "beginning_inventory_cents": "0",
-            "ending_inventory_cents": "0",
-            "sales_plan_cents": "1000",
-            "on_order_cents": "0",
-            "margin_bp": "10000",
-        },
-    ),
-    (
-        "sell-through-forecast",
-        {"received": "100", "sold": "101", "weeks_elapsed": "2", "weeks_total": "10"},
-    ),
-    ("ratio-pack-allocation", {"ratio": "1,0,2", "packs": "10", "unit_cost_cents": "900"}),
-    (
-        "colourway-minimum",
-        {
-            "fabric_minimum_m": "300",
-            "consumption_m": "0",
-            "order_quantity": "100",
-            "colourways": "2",
-        },
-    ),
-    ("price-point-ladder", {"cost_cents": "1000", "target_margin_bp": "10000"}),
-    (
-        "return-rate-margin",
-        {
-            "units": "100",
-            "price_cents": "2000",
-            "cost_cents": "900",
-            "return_bp": "11000",
-            "return_handling_cents": "300",
-        },
-    ),
-]
+MERCHANDISING_REFUSALS = refusal_rows(
+    "open-to-buy|beginning_inventory_cents=0;ending_inventory_cents=0;sales_plan_cents=1000;"
+    "on_order_cents=0;margin_bp=10000",
+    "sell-through-forecast|received=100;sold=101;weeks_elapsed=2;weeks_total=10",
+    "ratio-pack-allocation|ratio=1,0,2;packs=10;unit_cost_cents=900",
+    "colourway-minimum|fabric_minimum_m=300;consumption_m=0;order_quantity=100;colourways=2",
+    "price-point-ladder|cost_cents=1000;target_margin_bp=10000",
+    "return-rate-margin|units=100;price_cents=2000;cost_cents=900;return_bp=11000;"
+    "return_handling_cents=300",
+)
 
 
 @calc_refusals(MERCHANDISING_REFUSALS)

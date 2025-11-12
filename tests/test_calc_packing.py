@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals
+from tests.conftest import calc_cases, calc_refusals, refusal_rows
 
 PACKING_CASES = [
     (
@@ -155,33 +155,13 @@ def test_packing_calculator_exact_outcomes() -> None:
     pass
 
 
-PACKING_REFUSALS = [
-    (
-        "mixed-carton-solver",
-        {
-            "size_a": "10",
-            "size_b": "10",
-            "size_c": "10",
-            "ratio_a": "0",
-            "ratio_b": "0",
-            "ratio_c": "0",
-            "pieces_per_carton": "24",
-        },
-        "bad_ratio",
-    ),
-    (
-        "container-stowage",
-        {
-            "cartons": "10",
-            "carton_cbm": "100",
-            "container_cbm": "67",
-            "carton_kg": "10",
-            "max_payload_kg": "28000",
-        },
-        "carton_exceeds_container",
-    ),
-    ("carton-weight-check", {"pieces": "0", "garment_weight_kg": "0.4"}),
-]
+PACKING_REFUSALS = refusal_rows(
+    "mixed-carton-solver|size_a=10;size_b=10;size_c=10;ratio_a=0;ratio_b=0;ratio_c=0;"
+    "pieces_per_carton=24|bad_ratio",
+    "container-stowage|cartons=10;carton_cbm=100;container_cbm=67;carton_kg=10;"
+    "max_payload_kg=28000|carton_exceeds_container",
+    "carton-weight-check|pieces=0;garment_weight_kg=0.4",
+)
 
 
 @calc_refusals(PACKING_REFUSALS)

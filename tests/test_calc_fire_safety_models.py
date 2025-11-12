@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals
+from tests.conftest import calc_cases, calc_refusals, refusal_rows
 
 FIRE_CASES = [
     (
@@ -67,11 +67,11 @@ FIRE_CASES = [
     ),
 ]
 
-FIRE_REFUSALS = [
-    ("sprinkler-density", {"area_m2": "0", "density_l_min_m2": "5", "heads": "100"}),
-    ("evacuation-flow-time", {"occupants": "600", "exit_width_m": "0", "flow_per_m_min": "80"}),
-    ("fire-drill-coverage", {"workers": "100", "trained": "120", "drills_per_year": "4"}),
-]
+FIRE_REFUSALS = refusal_rows(
+    "sprinkler-density|area_m2=0;density_l_min_m2=5;heads=100",
+    "evacuation-flow-time|occupants=600;exit_width_m=0;flow_per_m_min=80",
+    "fire-drill-coverage|workers=100;trained=120;drills_per_year=4",
+)
 
 
 @calc_cases(FIRE_CASES, "quality")
