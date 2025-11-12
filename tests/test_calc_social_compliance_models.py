@@ -8,7 +8,7 @@ margin signed against target.
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals, calc_rows
+from tests.conftest import calc_cases, calc_refusals, calc_rows, refusal_rows
 
 SOCIAL_CASES = calc_rows(
     "living-wage-gap|monthly_wage_cents,living_wage_cents,workers",
@@ -72,25 +72,15 @@ def test_social_compliance_calculator_exact_outcomes() -> None:
     """Case table above carries the assertions."""
 
 
-SOCIAL_REFUSALS = [
-    ("rest-day-compliance", {"workers": "100", "workers_without_rest_day": "101"}),
-    (
-        "grievance-resolution-rate",
-        {
-            "raised": "10",
-            "resolved": "11",
-            "resolved_within_target": "5",
-            "avg_resolution_days": "3",
-        },
-    ),
-    ("injury-severity-rate", {"days_lost": "5", "hours_worked": "1000", "lost_time_injuries": "0"}),
-    ("training-coverage-gap", {"workers": "100", "trained_workers": "101", "training_hours": "10"}),
-    ("ppe-issue-compliance", {"workers": "100", "issued_ppe": "90", "replacement_due": "91"}),
-    (
-        "maternity-return-rate",
-        {"maternity_leavers": "10", "returned": "8", "retained_6_months": "9"},
-    ),
-]
+SOCIAL_REFUSALS = refusal_rows(
+    "rest-day-compliance|workers=100;workers_without_rest_day=101",
+    "grievance-resolution-rate|raised=10;resolved=11;resolved_within_target=5;"
+    "avg_resolution_days=3",
+    "injury-severity-rate|days_lost=5;hours_worked=1000;lost_time_injuries=0",
+    "training-coverage-gap|workers=100;trained_workers=101;training_hours=10",
+    "ppe-issue-compliance|workers=100;issued_ppe=90;replacement_due=91",
+    "maternity-return-rate|maternity_leavers=10;returned=8;retained_6_months=9",
+)
 
 
 @calc_refusals(SOCIAL_REFUSALS)

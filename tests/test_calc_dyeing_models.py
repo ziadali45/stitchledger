@@ -7,7 +7,7 @@ steam from 4.186 kJ per litre-degree over 2.257 MJ/kg latent heat.
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals, calc_rows
+from tests.conftest import calc_cases, calc_refusals, calc_rows, refusal_rows
 
 DYEING_CASES = calc_rows(
     "dye-recipe-scale|fabric_kg,dye_pct_owf,salt_g_per_litre,alkali_g_per_litre,liquor_ratio",
@@ -68,33 +68,15 @@ def test_dyeing_calculator_exact_outcomes() -> None:
     """Case table above carries the assertions."""
 
 
-DYEING_REFUSALS = [
-    (
-        "dye-recipe-scale",
-        {
-            "fabric_kg": "0",
-            "dye_pct_owf": "2",
-            "salt_g_per_litre": "50",
-            "alkali_g_per_litre": "15",
-            "liquor_ratio": "8",
-        },
-    ),
-    (
-        "colour-strength-adjust",
-        {"standard_strength_bp": "10000", "batch_strength_bp": "0", "recipe_dye_kg": "10"},
-    ),
-    (
-        "fixation-yield",
-        {"dye_kg": "10", "exhaustion_bp": "10000", "fixation_bp": "10000", "extra": "1"},
-        "unknown_param",
-    ),
-    ("steam-for-dye-bath", {"bath_litres": "4000", "start_temp_c": "60", "target_temp_c": "30"}),
-    ("ph-adjustment-dose", {"bath_litres": "4000", "current_ph": "15", "target_ph": "10"}),
-    (
-        "dye-machine-load-plan",
-        {"machine_capacity_kg": "0", "fabric_kg": "500", "liquor_ratio": "8"},
-    ),
-]
+DYEING_REFUSALS = refusal_rows(
+    "dye-recipe-scale|fabric_kg=0;dye_pct_owf=2;salt_g_per_litre=50;alkali_g_per_litre=15;"
+    "liquor_ratio=8",
+    "colour-strength-adjust|standard_strength_bp=10000;batch_strength_bp=0;recipe_dye_kg=10",
+    "fixation-yield|dye_kg=10;exhaustion_bp=10000;fixation_bp=10000;extra=1|unknown_param",
+    "steam-for-dye-bath|bath_litres=4000;start_temp_c=60;target_temp_c=30",
+    "ph-adjustment-dose|bath_litres=4000;current_ph=15;target_ph=10",
+    "dye-machine-load-plan|machine_capacity_kg=0;fabric_kg=500;liquor_ratio=8",
+)
 
 
 @calc_refusals(DYEING_REFUSALS)

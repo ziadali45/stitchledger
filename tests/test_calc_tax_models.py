@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals
+from tests.conftest import calc_cases, calc_refusals, refusal_rows
 
 TAX_CASES = [
     (
@@ -67,16 +67,10 @@ TAX_CASES = [
     ),
 ]
 
-TAX_REFUSALS = [
-    (
-        "straight-line-depreciation",
-        {"asset_cost": "100.00", "life_years": "10", "residual": "200.00"},
-    ),
-    (
-        "vat-recovery-lag-cost",
-        {"vat_cents": "0", "recovery_days": "90", "cost_of_capital_bp": "1200"},
-    ),
-]
+TAX_REFUSALS = refusal_rows(
+    "straight-line-depreciation|asset_cost=100.00;life_years=10;residual=200.00",
+    "vat-recovery-lag-cost|vat_cents=0;recovery_days=90;cost_of_capital_bp=1200",
+)
 
 
 @calc_cases(TAX_CASES, "finance")

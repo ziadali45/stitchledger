@@ -8,7 +8,7 @@ Peirce cover K = K1 + K2 - K1*K2/28, picks per metre = ppi x
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals, calc_rows
+from tests.conftest import calc_cases, calc_refusals, calc_rows, refusal_rows
 
 TEXTILE_CASES = calc_rows(
     "yarn-count-convert|ne",
@@ -61,19 +61,16 @@ def test_textile_calculator_exact_outcomes() -> None:
     """Case table above carries the assertions."""
 
 
-TEXTILE_REFUSALS = [
-    ("yarn-count-convert", {"ne": "0"}),
-    ("fabric-gsm-construction", {"epi": "0", "ppi": "80", "warp_ne": "30", "weft_ne": "30"}),
-    ("cover-factor", {"epi": "100", "ppi": "80", "warp_ne": "0", "weft_ne": "30"}),
-    ("yarn-diameter", {"ne": "30", "packing_bp": "0"}),
-    ("fabric-thickness", {"gsm": "180", "porosity_bp": "10000"}),
-    ("loom-production", {"rpm": "600", "ppi": "80", "efficiency_bp": "0"}),
-    (
-        "knitting-production",
-        {"feeders": "0", "rpm": "25", "courses_per_cm": "20", "efficiency_bp": "8500"},
-    ),
-    ("stripe-repeat-waste", {"repeat_cm": "0", "garment_length_cm": "70", "garments": "10"}),
-]
+TEXTILE_REFUSALS = refusal_rows(
+    "yarn-count-convert|ne=0",
+    "fabric-gsm-construction|epi=0;ppi=80;warp_ne=30;weft_ne=30",
+    "cover-factor|epi=100;ppi=80;warp_ne=0;weft_ne=30",
+    "yarn-diameter|ne=30;packing_bp=0",
+    "fabric-thickness|gsm=180;porosity_bp=10000",
+    "loom-production|rpm=600;ppi=80;efficiency_bp=0",
+    "knitting-production|feeders=0;rpm=25;courses_per_cm=20;efficiency_bp=8500",
+    "stripe-repeat-waste|repeat_cm=0;garment_length_cm=70;garments=10",
+)
 
 
 @calc_refusals(TEXTILE_REFUSALS)

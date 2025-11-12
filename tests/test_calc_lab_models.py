@@ -9,7 +9,7 @@ the root of squared CIELAB component differences with direction.
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals
+from tests.conftest import calc_cases, calc_refusals, refusal_rows
 
 LAB_CASES = [
     (
@@ -157,11 +157,11 @@ def test_lab_calculator_exact_outcomes() -> None:
     """Case table above carries the assertions."""
 
 
-LAB_REFUSALS = [
-    ("moisture-regain", {"conditioned_mass_g": "900", "oven_dry_mass_g": "1000"}),
-    ("colour-rub-fastness-grade", {"dry_grade": "4.3", "wet_grade": "3.5"}),
-    ("button-pull-strength", {"min_pull_force_n": "105", "samples": "20", "failures": "21"}),
-]
+LAB_REFUSALS = refusal_rows(
+    "moisture-regain|conditioned_mass_g=900;oven_dry_mass_g=1000",
+    "colour-rub-fastness-grade|dry_grade=4.3;wet_grade=3.5",
+    "button-pull-strength|min_pull_force_n=105;samples=20;failures=21",
+)
 
 
 @calc_refusals(LAB_REFUSALS)

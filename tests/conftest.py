@@ -147,6 +147,31 @@ def calc_rows(
     return cases
 
 
+def refusal_rows(
+    *declared: str,
+) -> list[tuple[str, dict[str, str]] | tuple[str, dict[str, str], str]]:
+    """Declared calculator refusal rows: ``name|param=value;...``.
+
+    An optional third section states the refusal code when it is not
+    the parameter-validation default. The parameter dict shape lives
+    here once instead of repeating in every refusal row.
+    """
+    rows: list[tuple[str, dict[str, str]] | tuple[str, dict[str, str], str]] = []
+    for row in declared:
+        name, sep, rest = row.partition("|")
+        params_text, code_sep, code = rest.partition("|")
+        if not sep or not name or not params_text:
+            raise ValueError(f"refusal row must state name and parameters: {row!r}")
+        params: dict[str, str] = {}
+        for pair in params_text.split(";"):
+            key, eq, value = pair.partition("=")
+            if not eq or not key or key in params:
+                raise ValueError(f"{name}: bad refusal parameter {pair!r}")
+            params[key] = value
+        rows.append((name, params, code) if code_sep else (name, params))
+    return rows
+
+
 def calc_cases(
     cases: list[tuple[str, dict[str, str], dict[str, object]]], group: str | None = None
 ) -> Callable[[Callable[[], None]], Callable[..., None]]:

@@ -8,7 +8,7 @@ and bleach dilution as exact proportion.
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals
+from tests.conftest import calc_cases, calc_refusals, refusal_rows
 
 LAUNDRY_CASES = [
     (
@@ -217,19 +217,13 @@ def test_laundry_calculator_exact_outcomes() -> None:
     """Case table above carries the assertions."""
 
 
-LAUNDRY_REFUSALS = [
-    ("denim-shrinkage-grade", {"before_cm": "100", "after_cm": "101", "tolerance_bp": "400"}),
-    (
-        "denim-colour-loss",
-        {"initial_lightness": "30", "after_lightness": "28", "target_delta": "8"},
-    ),
-    ("wash-load-ratio", {"garment_kg": "0", "machine_capacity_kg": "200", "liquor_ratio": "8"}),
-    ("hydro-extractor-moisture", {"wet_kg": "150", "dry_kg": "180"}),
-    (
-        "bleach-strength-dilution",
-        {"stock_strength_bp": "1200", "target_strength_bp": "1200", "bath_litres": "1440"},
-    ),
-]
+LAUNDRY_REFUSALS = refusal_rows(
+    "denim-shrinkage-grade|before_cm=100;after_cm=101;tolerance_bp=400",
+    "denim-colour-loss|initial_lightness=30;after_lightness=28;target_delta=8",
+    "wash-load-ratio|garment_kg=0;machine_capacity_kg=200;liquor_ratio=8",
+    "hydro-extractor-moisture|wet_kg=150;dry_kg=180",
+    "bleach-strength-dilution|stock_strength_bp=1200;target_strength_bp=1200;bath_litres=1440",
+)
 
 
 @calc_refusals(LAUNDRY_REFUSALS)

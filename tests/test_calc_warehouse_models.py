@@ -8,7 +8,7 @@ against payload as the binding limit.
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals, calc_rows
+from tests.conftest import calc_cases, calc_refusals, calc_rows, refusal_rows
 
 WAREHOUSE_CASES = calc_rows(
     "rack-slot-capacity|bays,levels,positions_per_level,utilisation_bp",
@@ -69,28 +69,15 @@ def test_warehouse_calculator_exact_outcomes() -> None:
     """Case table above carries the assertions."""
 
 
-WAREHOUSE_REFUSALS = [
-    ("rack-slot-capacity", {"bays": "0", "levels": "5", "positions_per_level": "3"}),
-    ("forklift-fleet-size", {"moves_per_hour": "90", "cycle_minutes": "0"}),
-    ("carton-stack-crush", {"carton_gross_kg": "0", "crush_strength_kg": "180"}),
-    (
-        "inventory-accuracy-adjustment",
-        {"book_quantity": "0", "counted_quantity": "10", "unit_cost_cents": "2.50"},
-    ),
-    (
-        "pallet-layer-orientation",
-        {
-            "pallet_length_cm": "100",
-            "pallet_width_cm": "80",
-            "carton_length_cm": "120",
-            "carton_width_cm": "90",
-        },
-    ),
-    (
-        "returns-processing-capacity",
-        {"returns_per_day": "300", "inspection_minutes": "0", "staff": "3"},
-    ),
-]
+WAREHOUSE_REFUSALS = refusal_rows(
+    "rack-slot-capacity|bays=0;levels=5;positions_per_level=3",
+    "forklift-fleet-size|moves_per_hour=90;cycle_minutes=0",
+    "carton-stack-crush|carton_gross_kg=0;crush_strength_kg=180",
+    "inventory-accuracy-adjustment|book_quantity=0;counted_quantity=10;unit_cost_cents=2.50",
+    "pallet-layer-orientation|pallet_length_cm=100;pallet_width_cm=80;carton_length_cm=120;"
+    "carton_width_cm=90",
+    "returns-processing-capacity|returns_per_day=300;inspection_minutes=0;staff=3",
+)
 
 
 @calc_refusals(WAREHOUSE_REFUSALS)
@@ -161,10 +148,10 @@ WAREHOUSE_MODEL_CASES = [
     ),
 ]
 
-WAREHOUSE_MODEL_REFUSALS = [
-    ("picking-accuracy-rate", {"picks": "100", "errors": "120"}),
-    ("racking-bay-capacity", {"bays": "0", "levels": "4", "pallets_per_level": "3"}),
-]
+WAREHOUSE_MODEL_REFUSALS = refusal_rows(
+    "picking-accuracy-rate|picks=100;errors=120",
+    "racking-bay-capacity|bays=0;levels=4;pallets_per_level=3",
+)
 
 
 @calc_cases(WAREHOUSE_MODEL_CASES, "planning")

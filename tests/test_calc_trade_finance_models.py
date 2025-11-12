@@ -7,7 +7,7 @@ VAT $5,000 at 7.30% for 100 days costs $100.00 of capital.
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals
+from tests.conftest import calc_cases, calc_refusals, refusal_rows
 
 TRADE_FINANCE_CASES = [
     (
@@ -97,12 +97,9 @@ TRADE_FINANCE_CASES = [
     ),
 ]
 
-TRADE_FINANCE_REFUSALS = [
-    (
-        "supply-chain-finance-cost",
-        {"invoice_value": "0", "annual_rate_bp": "730", "days_early": "50"},
-    )
-]
+TRADE_FINANCE_REFUSALS = refusal_rows(
+    "supply-chain-finance-cost|invoice_value=0;annual_rate_bp=730;days_early=50",
+)
 
 
 @calc_cases(TRADE_FINANCE_CASES, group="finance")

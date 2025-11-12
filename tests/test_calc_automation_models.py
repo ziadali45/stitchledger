@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals
+from tests.conftest import calc_cases, calc_refusals, refusal_rows
 
 AUTOMATION_CASES = [
     (
@@ -72,10 +72,10 @@ AUTOMATION_CASES = [
     ),
 ]
 
-AUTOMATION_REFUSALS = [
-    ("equipment-utilisation-rate", {"run_hours": "200", "available_hours": "160"}),
-    ("conveyor-throughput", {"speed_m_per_minute": "0", "spacing_m": "0.5"}),
-]
+AUTOMATION_REFUSALS = refusal_rows(
+    "equipment-utilisation-rate|run_hours=200;available_hours=160",
+    "conveyor-throughput|speed_m_per_minute=0;spacing_m=0.5",
+)
 
 
 @calc_cases(AUTOMATION_CASES, "production")

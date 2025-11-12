@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals, calc_rows
+from tests.conftest import calc_cases, calc_refusals, calc_rows, refusal_rows
 
 OUTSOURCING_CASES = calc_rows(
     "make-or-buy-volume|"
@@ -63,73 +63,20 @@ def test_outsourcing_calculator_exact_outcomes() -> None:
     pass
 
 
-OUTSOURCING_REFUSALS = [
-    (
-        "make-or-buy-volume",
-        {
-            "fixed_setup_cents": "100000",
-            "inhouse_variable_cents_per_piece": "70",
-            "vendor_rate_cents_per_piece": "80",
-            "reject_bp": "10000",
-            "planned_pieces": "1000",
-        },
-        "bad_reject_rate",
-    ),
-    (
-        "capacity-reservation-cost",
-        {
-            "reserved_pieces_per_day": "1000",
-            "days": "20",
-            "reservation_fee_cents_per_piece": "10",
-            "utilisation_bp": "7500",
-            "spot_premium_cents_per_piece": "0",
-        },
-    ),
-    (
-        "expedite-premium",
-        {
-            "pieces": "5000",
-            "base_rate_cents_per_piece": "80",
-            "premium_bp": "2500",
-            "days_saved": "0",
-            "late_penalty_cents_per_day": "30000",
-        },
-    ),
-    (
-        "dual-sourcing-split",
-        {
-            "total_pieces": "10000",
-            "primary_capacity": "6000",
-            "secondary_capacity": "3000",
-            "primary_rate_cents": "80",
-            "secondary_rate_cents": "95",
-        },
-        "insufficient_capacity",
-    ),
-    (
-        "dual-sourcing-split",
-        {
-            "total_pieces": "10000",
-            "primary_capacity": "20000",
-            "secondary_capacity": "1000",
-            "primary_rate_cents": "80",
-            "secondary_rate_cents": "95",
-            "min_secondary_bp": "2000",
-        },
-        "min_share_unavailable",
-    ),
-    (
-        "dual-sourcing-split",
-        {
-            "total_pieces": "10000",
-            "primary_capacity": "8000",
-            "secondary_capacity": "5000",
-            "primary_rate_cents": "80",
-            "secondary_rate_cents": "70",
-        },
-        "bad_rates",
-    ),
-]
+OUTSOURCING_REFUSALS = refusal_rows(
+    "make-or-buy-volume|fixed_setup_cents=100000;inhouse_variable_cents_per_piece=70;"
+    "vendor_rate_cents_per_piece=80;reject_bp=10000;planned_pieces=1000|bad_reject_rate",
+    "capacity-reservation-cost|reserved_pieces_per_day=1000;days=20;"
+    "reservation_fee_cents_per_piece=10;utilisation_bp=7500;spot_premium_cents_per_piece=0",
+    "expedite-premium|pieces=5000;base_rate_cents_per_piece=80;premium_bp=2500;days_saved=0;"
+    "late_penalty_cents_per_day=30000",
+    "dual-sourcing-split|total_pieces=10000;primary_capacity=6000;secondary_capacity=3000;"
+    "primary_rate_cents=80;secondary_rate_cents=95|insufficient_capacity",
+    "dual-sourcing-split|total_pieces=10000;primary_capacity=20000;secondary_capacity=1000;"
+    "primary_rate_cents=80;secondary_rate_cents=95;min_secondary_bp=2000|min_share_unavailable",
+    "dual-sourcing-split|total_pieces=10000;primary_capacity=8000;secondary_capacity=5000;"
+    "primary_rate_cents=80;secondary_rate_cents=70|bad_rates",
+)
 
 
 @calc_refusals(OUTSOURCING_REFUSALS)

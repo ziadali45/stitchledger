@@ -8,7 +8,7 @@ per-fibre label tolerance rather than a total check.
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals, calc_rows
+from tests.conftest import calc_cases, calc_refusals, calc_rows, refusal_rows
 
 TEXTILE_TESTING_CASES = calc_rows(
     "tensile-strength-strip|breaking_force_n,specimen_width_cm",
@@ -68,24 +68,17 @@ def test_textile_testing_calculator_exact_outcomes() -> None:
     """Case table above carries the assertions."""
 
 
-TEXTILE_TESTING_REFUSALS = [
-    ("tensile-strength-strip", {"breaking_force_n": "0", "specimen_width_cm": "5"}),
-    ("tear-strength-elmendorf", {"scale_reading": "120", "pendulum_capacity_n": "32"}),
-    ("colourfastness-grade-convert", {"grey_scale_grade": "4.2"}),
-    ("pilling-grade-assess", {"pilling_grade": "6", "cycles": "5000"}),
-    ("abrasion-mass-loss", {"initial_mass_g": "10", "final_mass_g": "11", "cycles": "1000"}),
-    ("water-repellency-spray", {"spray_rating": "120"}),
-    ("spirality-skew", {"skew_cm": "1", "width_cm": "50", "direction": "sideways"}),
-    (
-        "fibre-composition-check",
-        {
-            "label_cotton_pct": "120",
-            "measured_cotton_pct": "92",
-            "label_polyester_pct": "0",
-            "measured_polyester_pct": "3",
-        },
-    ),
-]
+TEXTILE_TESTING_REFUSALS = refusal_rows(
+    "tensile-strength-strip|breaking_force_n=0;specimen_width_cm=5",
+    "tear-strength-elmendorf|scale_reading=120;pendulum_capacity_n=32",
+    "colourfastness-grade-convert|grey_scale_grade=4.2",
+    "pilling-grade-assess|pilling_grade=6;cycles=5000",
+    "abrasion-mass-loss|initial_mass_g=10;final_mass_g=11;cycles=1000",
+    "water-repellency-spray|spray_rating=120",
+    "spirality-skew|skew_cm=1;width_cm=50;direction=sideways",
+    "fibre-composition-check|label_cotton_pct=120;measured_cotton_pct=92;label_polyester_pct=0;"
+    "measured_polyester_pct=3",
+)
 
 
 @calc_refusals(TEXTILE_TESTING_REFUSALS)

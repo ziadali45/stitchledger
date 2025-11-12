@@ -7,7 +7,7 @@ runs 28 garments; heat index 5000*4/(80*100) = 2.50.
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals, calc_rows
+from tests.conftest import calc_cases, calc_refusals, calc_rows, refusal_rows
 
 SEWING_OPS_CASES = calc_rows(
     "stitch-length-strength|stitches_per_cm,thread_strength_n,seam_length_cm",
@@ -65,11 +65,11 @@ SEWING_OPS_CASES = calc_rows(
     "480;8;4|elapsed_minutes=960.0;verdict=linking_bottleneck",
 )
 
-SEWING_OPS_REFUSALS = [
-    ("bobbin-capacity-plan", {"bobbin_thread_m": "2", "seam_length_m": "3", "garments": "10"}),
-    ("knit-rib-recovery", {"original_cm": "10", "stretched_cm": "9", "recovered_cm": "10"}),
-    ("knit-shrinkage-allowance", {"finished_length_cm": "60", "shrinkage_bp": "10000"}),
-]
+SEWING_OPS_REFUSALS = refusal_rows(
+    "bobbin-capacity-plan|bobbin_thread_m=2;seam_length_m=3;garments=10",
+    "knit-rib-recovery|original_cm=10;stretched_cm=9;recovered_cm=10",
+    "knit-shrinkage-allowance|finished_length_cm=60;shrinkage_bp=10000",
+)
 
 
 @calc_cases(SEWING_OPS_CASES, group="production")

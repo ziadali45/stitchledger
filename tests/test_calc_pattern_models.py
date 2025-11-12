@@ -7,7 +7,7 @@ cut width; ease 104-100=4 inside a 2..6 band is 4.00% of body.
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals, calc_rows
+from tests.conftest import calc_cases, calc_refusals, calc_rows, refusal_rows
 
 PATTERN_CASES = calc_rows(
     "dart-intake-distribution|hip_cm,waist_cm,darts",
@@ -46,23 +46,14 @@ PATTERN_CASES = calc_rows(
     "88;4;6;5|graded_cm=108.00;verdict=extreme_size",
 )
 
-PATTERN_REFUSALS = [
-    ("dart-intake-distribution", {"hip_cm": "72", "waist_cm": "96", "darts": "4"}),
-    ("gather-ratio-consumption", {"finished_width_cm": "50", "gather_ratio": "0.5"}),
-    (
-        "ease-allowance-check",
-        {"body_cm": "100", "garment_cm": "104", "min_ease_cm": "6", "max_ease_cm": "2"},
-    ),
-    ("waistband-stretch-fit", {"waist_cm": "80", "band_rest_cm": "82", "stretch_bp": "3000"}),
-    (
-        "placket-overlap-plan",
-        {"placket_length_cm": "60", "overlap_cm": "3", "buttons": "1", "button_diameter_mm": "15"},
-    ),
-    (
-        "grade-rule-stack",
-        {"base_cm": "88", "grade_increment_cm": "4", "sizes": "6", "size_step": "6"},
-    ),
-]
+PATTERN_REFUSALS = refusal_rows(
+    "dart-intake-distribution|hip_cm=72;waist_cm=96;darts=4",
+    "gather-ratio-consumption|finished_width_cm=50;gather_ratio=0.5",
+    "ease-allowance-check|body_cm=100;garment_cm=104;min_ease_cm=6;max_ease_cm=2",
+    "waistband-stretch-fit|waist_cm=80;band_rest_cm=82;stretch_bp=3000",
+    "placket-overlap-plan|placket_length_cm=60;overlap_cm=3;buttons=1;button_diameter_mm=15",
+    "grade-rule-stack|base_cm=88;grade_increment_cm=4;sizes=6;size_step=6",
+)
 
 
 @calc_cases(PATTERN_CASES, group="production")

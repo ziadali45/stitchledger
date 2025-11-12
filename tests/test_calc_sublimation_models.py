@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals, calc_rows
+from tests.conftest import calc_cases, calc_refusals, calc_rows, refusal_rows
 
 CASES = calc_rows(
     "sublimation-transfer-yield|paper_area_m2,garment_area_m2",
@@ -45,23 +45,23 @@ def test_sublimation_models_exact_outcomes() -> None:
     """Case table above carries the exact assertions."""
 
 
-REFUSALS = [
-    ("sublimation-transfer-yield", {"paper_area_m2": "0", "garment_area_m2": "0.55"}),
-    ("sublimation-press-energy", {"press_kw": "0", "press_seconds": "45", "garments": "600"}),
-    ("sublimation-ink-load", {"ink_g_per_m2": "0", "print_area_m2": "0.55"}),
-    ("sublimation-colour-shift", {"target_density": "0", "achieved_density": "1.31"}),
-    ("sublimation-ghosting-risk", {"paper_shift_mm": "0", "print_width_cm": "32"}),
-    ("sublimation-press-pressure", {"force_n": "0", "platen_area_m2": "0.24"}),
-    ("sublimation-dwell-window", {"dwell_seconds": "0", "fabric_thickness_mm": "0.8"}),
-    ("sublimation-paper-cost", {"paper_cents_per_m2": "0", "area_m2": "0.65", "garments": "600"}),
-    ("sublimation-shrink-press", {"before_cm": "0", "after_cm": "68.4"}),
-    ("sublimation-registration", {"offset_mm": "0", "tolerance_mm": "1.5"}),
-    ("sublimation-batch-rate", {"presses": "0", "cycle_seconds": "70", "shift_hours": "7.5"}),
-    ("sublimation-ink-penetration", {"penetration_um": "0", "fibre_diameter_um": "18"}),
-    ("sublimation-wash-retention", {"initial_density": "0", "washed_density": "1.28"}),
-    ("sublimation-edge-bleed", {"bleed_mm": "0", "line_width_mm": "1.5"}),
-    ("sublimation-temperature-margin", {"press_temp_c": "0", "scorch_temp_c": "235"}),
-]
+REFUSALS = refusal_rows(
+    "sublimation-transfer-yield|paper_area_m2=0;garment_area_m2=0.55",
+    "sublimation-press-energy|press_kw=0;press_seconds=45;garments=600",
+    "sublimation-ink-load|ink_g_per_m2=0;print_area_m2=0.55",
+    "sublimation-colour-shift|target_density=0;achieved_density=1.31",
+    "sublimation-ghosting-risk|paper_shift_mm=0;print_width_cm=32",
+    "sublimation-press-pressure|force_n=0;platen_area_m2=0.24",
+    "sublimation-dwell-window|dwell_seconds=0;fabric_thickness_mm=0.8",
+    "sublimation-paper-cost|paper_cents_per_m2=0;area_m2=0.65;garments=600",
+    "sublimation-shrink-press|before_cm=0;after_cm=68.4",
+    "sublimation-registration|offset_mm=0;tolerance_mm=1.5",
+    "sublimation-batch-rate|presses=0;cycle_seconds=70;shift_hours=7.5",
+    "sublimation-ink-penetration|penetration_um=0;fibre_diameter_um=18",
+    "sublimation-wash-retention|initial_density=0;washed_density=1.28",
+    "sublimation-edge-bleed|bleed_mm=0;line_width_mm=1.5",
+    "sublimation-temperature-margin|press_temp_c=0;scorch_temp_c=235",
+)
 
 
 @calc_refusals(REFUSALS)

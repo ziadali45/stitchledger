@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals
+from tests.conftest import calc_cases, calc_refusals, refusal_rows
 
 LAB_CASES = [
     (
@@ -67,11 +67,11 @@ LAB_CASES = [
     ),
 ]
 
-LAB_REFUSALS = [
-    ("ph-extract-margin", {"extract_ph": "6.5", "min_ph": "7.5", "max_ph": "4.0"}),
-    ("formaldehyde-limit-margin", {"measured_mg_kg": "0", "limit_mg_kg": "75"}),
-    ("lab-first-pass-rate", {"tests": "10", "passed": "12", "retests": "2"}),
-]
+LAB_REFUSALS = refusal_rows(
+    "ph-extract-margin|extract_ph=6.5;min_ph=7.5;max_ph=4.0",
+    "formaldehyde-limit-margin|measured_mg_kg=0;limit_mg_kg=75",
+    "lab-first-pass-rate|tests=10;passed=12;retests=2",
+)
 
 
 @calc_cases(LAB_CASES, "quality")

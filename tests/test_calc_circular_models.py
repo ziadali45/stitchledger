@@ -8,7 +8,7 @@ of water.
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals
+from tests.conftest import calc_cases, calc_refusals, refusal_rows
 
 CIRCULAR_CASES = [
     (
@@ -78,9 +78,9 @@ CIRCULAR_CASES = [
     ),
 ]
 
-CIRCULAR_REFUSALS = [
-    ("recycled-mass-balance", {"recycled_kg": "1200", "total_kg": "1000", "claimed_bp": "5000"})
-]
+CIRCULAR_REFUSALS = refusal_rows(
+    "recycled-mass-balance|recycled_kg=1200;total_kg=1000;claimed_bp=5000",
+)
 
 
 @calc_cases(CIRCULAR_CASES, group="planning")

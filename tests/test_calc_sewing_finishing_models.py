@@ -7,7 +7,7 @@ weight, film weight at polyethylene density 0.92 g/cm3.
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals, calc_rows
+from tests.conftest import calc_cases, calc_refusals, calc_rows, refusal_rows
 
 SEWING_FINISHING_CASES = calc_rows(
     "stitch-density-convert|spi",
@@ -67,25 +67,14 @@ def test_sewing_finishing_calculator_exact_outcomes() -> None:
     """Case table above carries the assertions."""
 
 
-SEWING_FINISHING_REFUSALS = [
-    ("stitch-density-convert", {"spi": "0"}),
-    (
-        "seam-thread-split",
-        {"seam_metres_per_garment": "8", "garments": "100", "stitch_class": "chainstitch"},
-    ),
-    ("elastic-stretch-ratio", {"relaxed_cm": "90", "stretched_cm": "60"}),
-    (
-        "hanger-pack-cube",
-        {
-            "garments": "10",
-            "garment_thickness_cm": "120",
-            "rail_length_cm": "100",
-            "carton_cbm": "0.18",
-        },
-    ),
-    ("needle-size-select", {"fabric_gsm": "0", "plies": "2"}),
-    ("seam-strength-estimate", {"thread_tenacity_cn": "120", "stitches_per_cm": "0"}),
-]
+SEWING_FINISHING_REFUSALS = refusal_rows(
+    "stitch-density-convert|spi=0",
+    "seam-thread-split|seam_metres_per_garment=8;garments=100;stitch_class=chainstitch",
+    "elastic-stretch-ratio|relaxed_cm=90;stretched_cm=60",
+    "hanger-pack-cube|garments=10;garment_thickness_cm=120;rail_length_cm=100;carton_cbm=0.18",
+    "needle-size-select|fabric_gsm=0;plies=2",
+    "seam-strength-estimate|thread_tenacity_cn=120;stitches_per_cm=0",
+)
 
 
 @calc_refusals(SEWING_FINISHING_REFUSALS)

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals
+from tests.conftest import calc_cases, calc_refusals, refusal_rows
 
 METROLOGY_CASES = [
     (
@@ -67,11 +67,11 @@ METROLOGY_CASES = [
     ),
 ]
 
-METROLOGY_REFUSALS = [
-    ("tolerance-consumption", {"measured": "10", "tolerance_low": "11", "tolerance_high": "10"}),
-    ("gauge-repeatability-share", {"repeatability_sd": "0", "process_sd": "0.4"}),
-    ("first-pass-yield-rate", {"first_pass": "1100", "total": "1000"}),
-]
+METROLOGY_REFUSALS = refusal_rows(
+    "tolerance-consumption|measured=10;tolerance_low=11;tolerance_high=10",
+    "gauge-repeatability-share|repeatability_sd=0;process_sd=0.4",
+    "first-pass-yield-rate|first_pass=1100;total=1000",
+)
 
 
 @calc_cases(METROLOGY_CASES, "quality")
