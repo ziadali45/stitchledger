@@ -98,40 +98,53 @@ def assert_calc_refusal(name: str, params: dict[str, str], code: str = "out_of_r
     assert error.exit_code == 2
 
 
-def calc_table(
-    name: str, params: tuple[str, ...], rows: list[tuple[tuple[object, ...], dict[str, object]]]
+def calc_rows(
+    *declared: str,
 ) -> list[tuple[str, dict[str, str], dict[str, object]]]:
-    """Case rows for one calculator with parameter names stated once.
+    """Declared calculator case rows: header once, exact rows after.
 
-    Each row is the parameter values in declared order (``None`` omits
-    an optional parameter) beside the exact expected outcomes, so a
-    family table states its parameter names once instead of repeating
-    the same dict keys in every case.
+    A header row states ``name|param,param``; each following row
+    states ``value;value|field=expected;field=expected`` in declared
+    parameter order (``~`` omits an optional parameter). Parameter
+    names live once per calculator instead of repeating dict keys in
+    every case, and a row whose value or expected count disagrees
+    with its header refuses instead of silently misaligning.
     """
-    return [
-        (
-            name,
-            {
-                key: str(value)
-                for key, value in zip(params, values, strict=True)
-                if value is not None
-            },
-            expected,
+    cases: list[tuple[str, dict[str, str], dict[str, object]]] = []
+    name = ""
+    params: tuple[str, ...] = ()
+    for row in declared:
+        head, sep, tail = row.partition("|")
+        if not sep or not head or not tail:
+            raise ValueError(f"calc row must state header or values: {row!r}")
+        if "=" not in tail:
+            name, params = head, tuple(tail.split(","))
+            if not name or not all(params):
+                raise ValueError(f"calc header must name parameters: {row!r}")
+            continue
+        if not name:
+            raise ValueError(f"calc row before any header: {row!r}")
+        values = head.split(";")
+        if len(values) != len(params):
+            raise ValueError(f"{name}: {len(values)} values for {len(params)} parameters")
+        expected: dict[str, object] = {}
+        for pair in tail.split(";"):
+            key, eq, value = pair.partition("=")
+            if not eq or not key or key in expected:
+                raise ValueError(f"{name}: bad expected field {pair!r}")
+            expected[key] = value
+        cases.append(
+            (
+                name,
+                {
+                    key: value
+                    for key, value in zip(params, values, strict=True)
+                    if value != "~"
+                },
+                expected,
+            )
         )
-        for values, expected in rows
-    ]
-
-
-def calc_tables(
-    *specs: tuple[str, tuple[str, ...], list[tuple[tuple[object, ...], dict[str, object]]]],
-) -> list[tuple[str, dict[str, str], dict[str, object]]]:
-    """Flatten per-calculator case specs into one family table.
-
-    Each spec states a calculator name, its parameter names once and
-    its exact rows; the family file declares specs instead of
-    concatenating one calc_table call per calculator.
-    """
-    return [case for name, params, rows in specs for case in calc_table(name, params, rows)]
+    return cases
 
 
 def calc_cases(
