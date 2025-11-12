@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals, calc_rows
+from tests.conftest import calc_cases, calc_refusals, calc_rows, refusal_rows
 
 SCHEDULE_RISK_CASES = calc_rows(
     "schedule-crashing-cost|"
@@ -59,52 +59,18 @@ def test_schedule_risk_calculator_exact_outcomes() -> None:
     pass
 
 
-SCHEDULE_RISK_REFUSALS = [
-    (
-        "schedule-crashing-cost",
-        {
-            "normal_duration_days": "15",
-            "crash_duration_days": "15",
-            "normal_cost_cents": "500000",
-            "crash_cost_cents": "650000",
-        },
-        "bad_duration",
-    ),
-    (
-        "buffer-consumption",
-        {"total_buffer_days": "10", "buffer_consumed_days": "11", "chain_complete_bp": "4000"},
-        "buffer_exhausted",
-    ),
-    (
-        "milestone-risk-score",
-        {
-            "days_to_ship": "14",
-            "open_tasks": "2",
-            "overdue_tasks": "3",
-            "blocked_tasks": "0",
-            "packed_bp": "8000",
-        },
-        "bad_task_counts",
-    ),
-    (
-        "amendment-impact-cost",
-        {"old_quantity": "0", "new_quantity": "800", "unit_price_cents": "625"},
-    ),
-    (
-        "booking-cutoff-risk",
-        {"days_to_cutoff": "5", "remaining_pieces": "400", "daily_packing_pieces": "0"},
-    ),
-    (
-        "lead-time-variability",
-        {"mean_lead_days": "30", "sigma_lead_days": "3", "service_bp": "5000"},
-        "bad_service_level",
-    ),
-    (
-        "lead-time-variability",
-        {"mean_lead_days": "30", "sigma_lead_days": "3", "service_bp": "10000"},
-        "bad_service_level",
-    ),
-]
+SCHEDULE_RISK_REFUSALS = refusal_rows(
+    "schedule-crashing-cost|normal_duration_days=15;crash_duration_days=15;"
+    "normal_cost_cents=500000;crash_cost_cents=650000|bad_duration",
+    "buffer-consumption|total_buffer_days=10;buffer_consumed_days=11;chain_complete_bp=4000|"
+    "buffer_exhausted",
+    "milestone-risk-score|days_to_ship=14;open_tasks=2;overdue_tasks=3;blocked_tasks=0;"
+    "packed_bp=8000|bad_task_counts",
+    "amendment-impact-cost|old_quantity=0;new_quantity=800;unit_price_cents=625",
+    "booking-cutoff-risk|days_to_cutoff=5;remaining_pieces=400;daily_packing_pieces=0",
+    "lead-time-variability|mean_lead_days=30;sigma_lead_days=3;service_bp=5000|bad_service_level",
+    "lead-time-variability|mean_lead_days=30;sigma_lead_days=3;service_bp=10000|bad_service_level",
+)
 
 
 @calc_refusals(SCHEDULE_RISK_REFUSALS)

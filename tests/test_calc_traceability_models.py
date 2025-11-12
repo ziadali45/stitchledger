@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals
+from tests.conftest import calc_cases, calc_refusals, refusal_rows
 
 TRACEABILITY_CASES = [
     (
@@ -67,10 +67,10 @@ TRACEABILITY_CASES = [
     ),
 ]
 
-TRACEABILITY_REFUSALS = [
-    ("scan-accuracy-rate", {"scans": "100", "missed": "150"}),
-    ("passport-data-completeness", {"fields_present": "25", "fields_required": "20"}),
-]
+TRACEABILITY_REFUSALS = refusal_rows(
+    "scan-accuracy-rate|scans=100;missed=150",
+    "passport-data-completeness|fields_present=25;fields_required=20",
+)
 
 
 @calc_cases(TRACEABILITY_CASES, "planning")

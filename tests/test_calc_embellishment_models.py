@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals
+from tests.conftest import calc_cases, calc_refusals, refusal_rows
 
 EMBELLISHMENT_CASES = [
     (
@@ -72,22 +72,12 @@ EMBELLISHMENT_CASES = [
     ),
 ]
 
-EMBELLISHMENT_REFUSALS = [
-    (
-        "embroidery-machine-output",
-        {
-            "heads": "0",
-            "stitches_per_minute": "800",
-            "stitches_per_garment": "10000",
-            "efficiency_bp": "8000",
-        },
-    ),
-    ("heat-press-cycle-output", {"presses": "2", "cycle_seconds": "0", "garments": "480"}),
-    (
-        "applique-fabric-cost",
-        {"applique_area_cm2": "3000", "garment_area_cm2": "2000", "fabric_cost_per_m2": "5.00"},
-    ),
-]
+EMBELLISHMENT_REFUSALS = refusal_rows(
+    "embroidery-machine-output|heads=0;stitches_per_minute=800;stitches_per_garment=10000;"
+    "efficiency_bp=8000",
+    "heat-press-cycle-output|presses=2;cycle_seconds=0;garments=480",
+    "applique-fabric-cost|applique_area_cm2=3000;garment_area_cm2=2000;fabric_cost_per_m2=5.00",
+)
 
 
 @calc_cases(EMBELLISHMENT_CASES, "production")

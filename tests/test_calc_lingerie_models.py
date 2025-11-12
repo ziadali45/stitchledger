@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals, calc_rows
+from tests.conftest import calc_cases, calc_refusals, calc_rows, refusal_rows
 
 CASES = calc_rows(
     "lingerie-underwire-length|cup_arc_cm,wire_allowance_cm",
@@ -45,30 +45,24 @@ def test_lingerie_models_exact_outcomes() -> None:
     """Case table above carries the exact assertions."""
 
 
-REFUSALS = [
-    ("lingerie-underwire-length", {"cup_arc_cm": "0", "wire_allowance_cm": "1.5"}),
-    ("lingerie-band-stretch", {"band_rest_cm": "0", "band_stretched_cm": "82"}),
-    ("lingerie-strap-load", {"bust_weight_kg": "0", "strap_width_mm": "15"}),
-    ("lingerie-cup-volume", {"cup_depth_cm": "0", "cup_width_cm": "14", "cup_height_cm": "13"}),
-    (
-        "lingerie-elastic-tension",
-        {"elastic_width_mm": "0", "extension_bp": "3000", "force_n": "3.6"},
-    ),
-    ("lingerie-lace-consumption", {"lace_length_m": "0", "garments": "100", "waste_bp": "500"}),
-    ("lingerie-hook-eye-rows", {"rows": "0", "hook_spacing_mm": "13", "band_depth_mm": "45"}),
-    (
-        "lingerie-moulded-cup-yield",
-        {"foam_sheets": "0", "cups_per_sheet": "24", "reject_bp": "300"},
-    ),
-    ("lingerie-seam-bulk", {"layers": "0", "layer_thickness_mm": "0.4"}),
-    ("lingerie-powernet-modulus", {"force_n": "0", "extension_cm": "6", "width_cm": "10"}),
-    ("lingerie-apex-position", {"apex_height_cm": "0", "cup_height_cm": "13"}),
-    ("lingerie-gore-width", {"gore_cm": "0", "bust_spacing_cm": "18"}),
-    ("lingerie-wire-channel", {"channel_width_mm": "0", "wire_diameter_mm": "2.2"}),
-    ("lingerie-brief-leg-elastic", {"leg_opening_cm": "0", "elastic_rest_cm": "50"}),
-    ("lingerie-adjuster-slip", {"strap_load_n": "0", "friction_bp": "6500"}),
-    ("lingerie-size-ratio", {"units_by_size": "0", "total_units": "2000"}),
-]
+REFUSALS = refusal_rows(
+    "lingerie-underwire-length|cup_arc_cm=0;wire_allowance_cm=1.5",
+    "lingerie-band-stretch|band_rest_cm=0;band_stretched_cm=82",
+    "lingerie-strap-load|bust_weight_kg=0;strap_width_mm=15",
+    "lingerie-cup-volume|cup_depth_cm=0;cup_width_cm=14;cup_height_cm=13",
+    "lingerie-elastic-tension|elastic_width_mm=0;extension_bp=3000;force_n=3.6",
+    "lingerie-lace-consumption|lace_length_m=0;garments=100;waste_bp=500",
+    "lingerie-hook-eye-rows|rows=0;hook_spacing_mm=13;band_depth_mm=45",
+    "lingerie-moulded-cup-yield|foam_sheets=0;cups_per_sheet=24;reject_bp=300",
+    "lingerie-seam-bulk|layers=0;layer_thickness_mm=0.4",
+    "lingerie-powernet-modulus|force_n=0;extension_cm=6;width_cm=10",
+    "lingerie-apex-position|apex_height_cm=0;cup_height_cm=13",
+    "lingerie-gore-width|gore_cm=0;bust_spacing_cm=18",
+    "lingerie-wire-channel|channel_width_mm=0;wire_diameter_mm=2.2",
+    "lingerie-brief-leg-elastic|leg_opening_cm=0;elastic_rest_cm=50",
+    "lingerie-adjuster-slip|strap_load_n=0;friction_bp=6500",
+    "lingerie-size-ratio|units_by_size=0;total_units=2000",
+)
 
 
 @calc_refusals(REFUSALS)

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals, calc_rows
+from tests.conftest import calc_cases, calc_refusals, calc_rows, refusal_rows
 
 ERGONOMICS_CASES = [
     (
@@ -67,10 +67,10 @@ ERGONOMICS_CASES = [
     ),
 ]
 
-ERGONOMICS_REFUSALS = [
-    ("rest-break-ratio", {"break_minutes": "500", "shift_minutes": "480"}),
-    ("seated-posture-share", {"seated_hours": "9", "shift_hours": "8"}),
-]
+ERGONOMICS_REFUSALS = refusal_rows(
+    "rest-break-ratio|break_minutes=500;shift_minutes=480",
+    "seated-posture-share|seated_hours=9;shift_hours=8",
+)
 
 
 @calc_cases(ERGONOMICS_CASES, "quality")

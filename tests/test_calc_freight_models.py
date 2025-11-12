@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals
+from tests.conftest import calc_cases, calc_refusals, refusal_rows
 
 FREIGHT_CASES = [
     (
@@ -67,11 +67,11 @@ FREIGHT_CASES = [
     ),
 ]
 
-FREIGHT_REFUSALS = [
-    ("sea-freight-cbm-cost", {"cbm": "0", "rate_per_cbm": "120.00", "cartons": "400"}),
-    ("cross-dock-throughput", {"cartons": "960", "dock_doors": "0", "hours": "8"}),
-    ("carrier-reliability-score", {"shipments": "10", "on_time": "12", "late_days": "4"}),
-]
+FREIGHT_REFUSALS = refusal_rows(
+    "sea-freight-cbm-cost|cbm=0;rate_per_cbm=120.00;cartons=400",
+    "cross-dock-throughput|cartons=960;dock_doors=0;hours=8",
+    "carrier-reliability-score|shipments=10;on_time=12;late_days=4",
+)
 
 
 @calc_cases(FREIGHT_CASES, "planning")

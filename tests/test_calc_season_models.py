@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals
+from tests.conftest import calc_cases, calc_refusals, refusal_rows
 
 SEASON_CASES = [
     (
@@ -67,10 +67,10 @@ SEASON_CASES = [
     ),
 ]
 
-SEASON_REFUSALS = [
-    ("markdown-timing-share", {"full_price_weeks": "30", "season_weeks": "24"}),
-    ("carryover-range-share", {"carryover_styles": "120", "total_styles": "100"}),
-]
+SEASON_REFUSALS = refusal_rows(
+    "markdown-timing-share|full_price_weeks=30;season_weeks=24",
+    "carryover-range-share|carryover_styles=120;total_styles=100",
+)
 
 
 @calc_cases(SEASON_CASES, "planning")

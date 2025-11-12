@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals, calc_rows
+from tests.conftest import calc_cases, calc_refusals, calc_rows, refusal_rows
 
 CONTINUITY_CASES = calc_rows(
     "roll-end-loss|required_m,roll_length_m,end_loss_m",
@@ -38,15 +38,11 @@ def test_continuity_calculator_exact_outcomes() -> None:
     pass
 
 
-CONTINUITY_REFUSALS = [
-    ("roll-end-loss", {"required_m": "100", "roll_length_m": "10", "end_loss_m": "10"}, "bad_roll"),
-    ("shade-blend-ratio", {"lot_a_m": "100", "lot_b_m": "100", "target_m": "500"}, "shortfall"),
-    (
-        "roll-width-utilisation",
-        {"fabric_width_cm": "10", "marker_width_cm": "8", "selvedge_cm": "5"},
-        "bad_width",
-    ),
-]
+CONTINUITY_REFUSALS = refusal_rows(
+    "roll-end-loss|required_m=100;roll_length_m=10;end_loss_m=10|bad_roll",
+    "shade-blend-ratio|lot_a_m=100;lot_b_m=100;target_m=500|shortfall",
+    "roll-width-utilisation|fabric_width_cm=10;marker_width_cm=8;selvedge_cm=5|bad_width",
+)
 
 
 @calc_refusals(CONTINUITY_REFUSALS)

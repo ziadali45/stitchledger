@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals, calc_rows
+from tests.conftest import calc_cases, calc_refusals, calc_rows, refusal_rows
 
 CASES = calc_rows(
     "knit-gauge-needles|gauge_per_inch,bed_width_inch",
@@ -45,24 +45,24 @@ def test_knitwear_models_exact_outcomes() -> None:
     """Case table above carries the exact assertions."""
 
 
-REFUSALS = [
-    ("knit-gauge-needles", {"gauge_per_inch": "0", "bed_width_inch": "52"}),
-    ("knit-loop-length", {"yarn_m": "0", "courses": "400", "wales": "300"}),
-    ("knit-course-density", {"courses": "0", "length_cm": "70"}),
-    ("knit-wale-density", {"wales": "0", "width_cm": "60"}),
-    ("knit-panel-set-weight", {"panel_area_m2": "0", "fabric_gsm": "320", "panels": "4"}),
-    ("knit-yarn-order", {"garments": "0", "yarn_g_per_garment": "280", "waste_bp": "400"}),
-    ("knit-machine-hours", {"courses": "0", "courses_per_minute": "30", "garments": "500"}),
-    ("knit-rib-recovery-share", {"stretched_cm": "0", "recovered_cm": "21.5", "original_cm": "20"}),
-    ("knit-intarsia-ends", {"colour_blocks": "0", "ends_per_block": "2", "garments": "300"}),
-    ("knit-jacquard-float", {"float_wales": "0", "wale_spacing_mm": "1.6"}),
-    ("knit-cable-cross", {"cross_wales": "0", "cable_width_cm": "3.2"}),
-    ("knit-shrink-relax", {"knitted_length_cm": "0", "relaxed_length_cm": "74"}),
-    ("knit-linking-rate", {"links": "0", "minutes_per_link": "0.4", "operators": "6"}),
-    ("knit-steam-set", {"steam_seconds": "0", "garment_kg": "0.35", "steam_kg_per_hour": "60"}),
-    ("knit-pilling-grade", {"pills": "140", "area_cm2": "0", "grade_limit_per_cm2": "1"}),
-    ("knit-needle-breakage", {"broken_needles": "6", "courses": "0", "needles": "728"}),
-]
+REFUSALS = refusal_rows(
+    "knit-gauge-needles|gauge_per_inch=0;bed_width_inch=52",
+    "knit-loop-length|yarn_m=0;courses=400;wales=300",
+    "knit-course-density|courses=0;length_cm=70",
+    "knit-wale-density|wales=0;width_cm=60",
+    "knit-panel-set-weight|panel_area_m2=0;fabric_gsm=320;panels=4",
+    "knit-yarn-order|garments=0;yarn_g_per_garment=280;waste_bp=400",
+    "knit-machine-hours|courses=0;courses_per_minute=30;garments=500",
+    "knit-rib-recovery-share|stretched_cm=0;recovered_cm=21.5;original_cm=20",
+    "knit-intarsia-ends|colour_blocks=0;ends_per_block=2;garments=300",
+    "knit-jacquard-float|float_wales=0;wale_spacing_mm=1.6",
+    "knit-cable-cross|cross_wales=0;cable_width_cm=3.2",
+    "knit-shrink-relax|knitted_length_cm=0;relaxed_length_cm=74",
+    "knit-linking-rate|links=0;minutes_per_link=0.4;operators=6",
+    "knit-steam-set|steam_seconds=0;garment_kg=0.35;steam_kg_per_hour=60",
+    "knit-pilling-grade|pills=140;area_cm2=0;grade_limit_per_cm2=1",
+    "knit-needle-breakage|broken_needles=6;courses=0;needles=728",
+)
 
 
 @calc_refusals(REFUSALS)

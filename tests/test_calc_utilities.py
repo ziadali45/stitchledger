@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals
+from tests.conftest import calc_cases, calc_refusals, refusal_rows
 
 UTILITIES_CASES = [
     (
@@ -133,21 +133,12 @@ def test_utility_calculator_exact_outcomes() -> None:
     pass
 
 
-UTILITIES_REFUSALS = [
-    (
-        "peak-demand-charge",
-        {
-            "peak_kw": "200",
-            "average_kw": "500",
-            "demand_rate_cents_per_kw": "1500",
-            "energy_kwh": "1000",
-            "energy_rate_cents_per_kwh": "12",
-        },
-        "bad_load",
-    ),
-    ("air-leak-cost", {"leak_litres_per_second": "10", "hours_per_day": "25"}),
-    ("water-reuse-ratio", {"fresh_litres": "0", "reused_litres": "0", "garment_kg": "100"}),
-]
+UTILITIES_REFUSALS = refusal_rows(
+    "peak-demand-charge|peak_kw=200;average_kw=500;demand_rate_cents_per_kw=1500;energy_kwh=1000;"
+    "energy_rate_cents_per_kwh=12|bad_load",
+    "air-leak-cost|leak_litres_per_second=10;hours_per_day=25",
+    "water-reuse-ratio|fresh_litres=0;reused_litres=0;garment_kg=100",
+)
 
 
 @calc_refusals(UTILITIES_REFUSALS)

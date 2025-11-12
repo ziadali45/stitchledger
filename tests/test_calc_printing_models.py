@@ -9,7 +9,7 @@ activator as a share of paste.
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals, calc_rows
+from tests.conftest import calc_cases, calc_refusals, calc_rows, refusal_rows
 
 PRINTING_CASES = calc_rows(
     "screen-print-ink-usage|garments,colours,ink_grams_per_garment_colour,ink_cost_cents_per_kg",
@@ -50,36 +50,14 @@ def test_printing_calculator_exact_outcomes() -> None:
     """Case table above carries the assertions."""
 
 
-PRINTING_REFUSALS = [
-    (
-        "screen-print-ink-usage",
-        {
-            "garments": "100",
-            "colours": "0",
-            "ink_grams_per_garment_colour": "6",
-            "ink_cost_cents_per_kg": "1800",
-        },
-    ),
-    (
-        "curing-tunnel-throughput",
-        {
-            "belt_length_m": "6",
-            "belt_speed_m_per_min": "0",
-            "pieces_per_metre": "4",
-            "cure_seconds_required": "90",
-        },
-    ),
-    (
-        "discharge-print-chemical",
-        {
-            "garments": "100",
-            "print_area_m2_per_garment": "0.06",
-            "paste_grams_per_m2": "120",
-            "activator_bp": "10000",
-            "paste_cost_cents_per_kg": "900",
-        },
-    ),
-]
+PRINTING_REFUSALS = refusal_rows(
+    "screen-print-ink-usage|garments=100;colours=0;ink_grams_per_garment_colour=6;"
+    "ink_cost_cents_per_kg=1800",
+    "curing-tunnel-throughput|belt_length_m=6;belt_speed_m_per_min=0;pieces_per_metre=4;"
+    "cure_seconds_required=90",
+    "discharge-print-chemical|garments=100;print_area_m2_per_garment=0.06;paste_grams_per_m2=120;"
+    "activator_bp=10000;paste_cost_cents_per_kg=900",
+)
 
 
 @calc_refusals(PRINTING_REFUSALS)

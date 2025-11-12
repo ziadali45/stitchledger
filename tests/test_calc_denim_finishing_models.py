@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals, calc_rows
+from tests.conftest import calc_cases, calc_refusals, calc_rows, refusal_rows
 
 CASES = calc_rows(
     "denim-stone-ratio|stone_kg,garment_kg",
@@ -45,30 +45,24 @@ def test_denim_finishing_models_exact_outcomes() -> None:
     """Case table above carries the exact assertions."""
 
 
-REFUSALS = [
-    ("denim-stone-ratio", {"stone_kg": "0", "garment_kg": "100"}),
-    ("denim-cellulase-dose", {"dose_g_per_litre": "0", "bath_litres": "800", "garment_kg": "100"}),
-    (
-        "denim-ozone-fade",
-        {"ozone_minutes": "0", "fade_per_minute_bp": "150", "target_fade_bp": "2500"},
-    ),
-    ("denim-whisker-depth", {"whisker_mm": "0", "thigh_width_cm": "28"}),
-    ("denim-laser-power", {"power_w": "0", "speed_mm_per_second": "400", "passes": "2"}),
-    ("denim-spray-pp-dose", {"solution_ml": "0", "garments": "100", "concentration_bp": "300"}),
-    ("denim-back-coating", {"coating_gsm": "0", "fabric_gsm": "340", "add_on_bp": "600"}),
-    ("denim-rinse-water", {"rinse_litres": "0", "garment_kg": "100", "rinses": "3"}),
-    ("denim-tint-uptake", {"dye_g": "0", "fabric_kg": "100", "exhaustion_bp": "7500"}),
-    ("denim-abrasion-loss", {"initial_gsm": "0", "final_gsm": "335"}),
-    ("denim-crease-retention", {"pressed_angle_deg": "0", "recovered_angle_deg": "27"}),
-    ("denim-shrink-compensation", {"target_length_cm": "0", "shrinkage_bp": "600"}),
-    ("denim-hem-twist", {"twist_cm": "2.4", "inseam_cm": "0"}),
-    ("denim-pocket-stain", {"stain_area_cm2": "0", "pocket_area_cm2": "120"}),
-    ("denim-dryer-load", {"wet_kg": "0", "dryer_capacity_kg": "100", "cycle_minutes": "45"}),
-    (
-        "denim-manual-scrape-rate",
-        {"garments": "0", "scrape_minutes_per_garment": "3", "operators": "4"},
-    ),
-]
+REFUSALS = refusal_rows(
+    "denim-stone-ratio|stone_kg=0;garment_kg=100",
+    "denim-cellulase-dose|dose_g_per_litre=0;bath_litres=800;garment_kg=100",
+    "denim-ozone-fade|ozone_minutes=0;fade_per_minute_bp=150;target_fade_bp=2500",
+    "denim-whisker-depth|whisker_mm=0;thigh_width_cm=28",
+    "denim-laser-power|power_w=0;speed_mm_per_second=400;passes=2",
+    "denim-spray-pp-dose|solution_ml=0;garments=100;concentration_bp=300",
+    "denim-back-coating|coating_gsm=0;fabric_gsm=340;add_on_bp=600",
+    "denim-rinse-water|rinse_litres=0;garment_kg=100;rinses=3",
+    "denim-tint-uptake|dye_g=0;fabric_kg=100;exhaustion_bp=7500",
+    "denim-abrasion-loss|initial_gsm=0;final_gsm=335",
+    "denim-crease-retention|pressed_angle_deg=0;recovered_angle_deg=27",
+    "denim-shrink-compensation|target_length_cm=0;shrinkage_bp=600",
+    "denim-hem-twist|twist_cm=2.4;inseam_cm=0",
+    "denim-pocket-stain|stain_area_cm2=0;pocket_area_cm2=120",
+    "denim-dryer-load|wet_kg=0;dryer_capacity_kg=100;cycle_minutes=45",
+    "denim-manual-scrape-rate|garments=0;scrape_minutes_per_garment=3;operators=4",
+)
 
 
 @calc_refusals(REFUSALS)

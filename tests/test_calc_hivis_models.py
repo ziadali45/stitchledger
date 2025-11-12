@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals, calc_rows
+from tests.conftest import calc_cases, calc_refusals, calc_rows, refusal_rows
 
 CASES = calc_rows(
     "hivis-background-area|garment_area_m2,fluorescent_area_m2",
@@ -45,35 +45,25 @@ def test_hivis_models_exact_outcomes() -> None:
     """Case table above carries the exact assertions."""
 
 
-REFUSALS = [
-    ("hivis-background-area", {"garment_area_m2": "0", "fluorescent_area_m2": "0.85"}),
-    (
-        "hivis-tape-length",
-        {
-            "tape_bands": "0",
-            "torso_circumference_m": "1.15",
-            "sleeve_bands": "2",
-            "sleeve_circumference_m": "0.42",
-        },
-    ),
-    ("hivis-tape-area", {"tape_length_m": "0", "tape_width_mm": "50"}),
-    ("hivis-luminance-factor", {"measured_luminance": "0", "reference_luminance": "92"}),
-    ("hivis-retro-coefficient", {"intensity_cd": "0", "lux": "2.5", "illuminance_area_m2": "0.05"}),
-    (
-        "hivis-wash-durability",
-        {"initial_coefficient": "0", "washed_coefficient": "360", "cycles": "25"},
-    ),
-    ("hivis-band-spacing", {"torso_length_cm": "0", "bands": "2", "band_width_cm": "5"}),
-    ("hivis-contrast-trim", {"trim_area_m2": "0", "garment_area_m2": "1.4"}),
-    ("hivis-uv-exposure", {"uv_hours": "0", "fade_bp_per_100h": "400"}),
-    ("hivis-tape-seam-strength", {"seam_force_n": "0", "tape_width_mm": "50"}),
-    ("hivis-segmented-tape", {"segment_mm": "0", "gap_mm": "5", "tape_length_m": "4.2"}),
-    ("hivis-flame-tape", {"exposure_seconds": "0", "char_length_mm": "85", "limit_mm": "100"}),
-    ("hivis-rain-visibility", {"dry_coefficient": "0", "wet_coefficient": "340"}),
-    ("hivis-garment-class", {"background_m2": "0", "tape_m2": "0.21"}),
-    ("hivis-tape-cost", {"tape_length_m": "0", "tape_cents_per_m": "85", "garments": "500"}),
-    ("hivis-inspection-interval", {"wear_hours_per_week": "0", "inspection_hours_limit": "500"}),
-]
+REFUSALS = refusal_rows(
+    "hivis-background-area|garment_area_m2=0;fluorescent_area_m2=0.85",
+    "hivis-tape-length|tape_bands=0;torso_circumference_m=1.15;sleeve_bands=2;"
+    "sleeve_circumference_m=0.42",
+    "hivis-tape-area|tape_length_m=0;tape_width_mm=50",
+    "hivis-luminance-factor|measured_luminance=0;reference_luminance=92",
+    "hivis-retro-coefficient|intensity_cd=0;lux=2.5;illuminance_area_m2=0.05",
+    "hivis-wash-durability|initial_coefficient=0;washed_coefficient=360;cycles=25",
+    "hivis-band-spacing|torso_length_cm=0;bands=2;band_width_cm=5",
+    "hivis-contrast-trim|trim_area_m2=0;garment_area_m2=1.4",
+    "hivis-uv-exposure|uv_hours=0;fade_bp_per_100h=400",
+    "hivis-tape-seam-strength|seam_force_n=0;tape_width_mm=50",
+    "hivis-segmented-tape|segment_mm=0;gap_mm=5;tape_length_m=4.2",
+    "hivis-flame-tape|exposure_seconds=0;char_length_mm=85;limit_mm=100",
+    "hivis-rain-visibility|dry_coefficient=0;wet_coefficient=340",
+    "hivis-garment-class|background_m2=0;tape_m2=0.21",
+    "hivis-tape-cost|tape_length_m=0;tape_cents_per_m=85;garments=500",
+    "hivis-inspection-interval|wear_hours_per_week=0;inspection_hours_limit=500",
+)
 
 
 @calc_refusals(REFUSALS)

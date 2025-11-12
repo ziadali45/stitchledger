@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals, calc_rows
+from tests.conftest import calc_cases, calc_refusals, calc_rows, refusal_rows
 
 QUALITY_ANALYTICS_CASES = calc_rows(
     "ewma-control-limit|mean,sigma,lambda_bp",
@@ -57,57 +57,18 @@ def test_quality_analytics_calculator_exact_outcomes() -> None:
     pass
 
 
-QUALITY_ANALYTICS_REFUSALS = [
-    ("ewma-control-limit", {"mean": "50", "sigma": "10", "lambda_bp": "0"}, "bad_lambda"),
-    (
-        "xbar-r-limits",
-        {"subgroup_size": "11", "grand_mean": "50", "mean_range": "10"},
-        "unsupported_subgroup",
-    ),
-    (
-        "defect-escape-probability",
-        {"lot_size": "100", "sample_size": "101", "defect_bp": "100", "accept_no": "2"},
-        "bad_sample",
-    ),
-    (
-        "defect-escape-probability",
-        {"lot_size": "1000", "sample_size": "80", "defect_bp": "100", "accept_no": "80"},
-        "bad_accept",
-    ),
-    (
-        "rework-capacity-plan",
-        {
-            "open_pieces": "600",
-            "minutes_per_piece": "12",
-            "operators": "2",
-            "efficiency_bp": "0",
-            "target_days": "5",
-        },
-        "bad_efficiency",
-    ),
-    (
-        "inspection-staffing",
-        {
-            "lots_per_day": "20",
-            "sample_size": "80",
-            "minutes_per_piece": "0.5",
-            "utilisation_bp": "0",
-            "available_inspectors": "2",
-        },
-        "bad_utilisation",
-    ),
-    (
-        "quality-cost-ratio",
-        {
-            "prevention_cents": "0",
-            "appraisal_cents": "0",
-            "internal_failure_cents": "0",
-            "external_failure_cents": "0",
-            "revenue_cents": "20000000",
-        },
-        "no_quality_cost",
-    ),
-]
+QUALITY_ANALYTICS_REFUSALS = refusal_rows(
+    "ewma-control-limit|mean=50;sigma=10;lambda_bp=0|bad_lambda",
+    "xbar-r-limits|subgroup_size=11;grand_mean=50;mean_range=10|unsupported_subgroup",
+    "defect-escape-probability|lot_size=100;sample_size=101;defect_bp=100;accept_no=2|bad_sample",
+    "defect-escape-probability|lot_size=1000;sample_size=80;defect_bp=100;accept_no=80|bad_accept",
+    "rework-capacity-plan|open_pieces=600;minutes_per_piece=12;operators=2;efficiency_bp=0;"
+    "target_days=5|bad_efficiency",
+    "inspection-staffing|lots_per_day=20;sample_size=80;minutes_per_piece=0.5;utilisation_bp=0;"
+    "available_inspectors=2|bad_utilisation",
+    "quality-cost-ratio|prevention_cents=0;appraisal_cents=0;internal_failure_cents=0;"
+    "external_failure_cents=0;revenue_cents=20000000|no_quality_cost",
+)
 
 
 @calc_refusals(QUALITY_ANALYTICS_REFUSALS)

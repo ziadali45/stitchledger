@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals, calc_rows
+from tests.conftest import calc_cases, calc_refusals, calc_rows, refusal_rows
 
 CAPA_CASES = calc_rows(
     "capa-closure-rate|open_actions,closures_per_week,weeks_available",
@@ -41,19 +41,12 @@ def test_capa_calculator_exact_outcomes() -> None:
     pass
 
 
-CAPA_REFUSALS = [
-    ("capa-closure-rate", {"open_actions": "40", "closures_per_week": "0", "weeks_available": "6"}),
-    (
-        "repeat-finding-risk",
-        {"findings": "2", "audits": "1", "critical_findings": "3"},
-        "bad_counts",
-    ),
-    ("audit-detection-sample", {"population": "100", "defect_rate_bp": "0"}),
-    (
-        "audit-detection-sample",
-        {"population": "100", "defect_rate_bp": "500", "confidence_bp": "10000"},
-    ),
-]
+CAPA_REFUSALS = refusal_rows(
+    "capa-closure-rate|open_actions=40;closures_per_week=0;weeks_available=6",
+    "repeat-finding-risk|findings=2;audits=1;critical_findings=3|bad_counts",
+    "audit-detection-sample|population=100;defect_rate_bp=0",
+    "audit-detection-sample|population=100;defect_rate_bp=500;confidence_bp=10000",
+)
 
 
 @calc_refusals(CAPA_REFUSALS)

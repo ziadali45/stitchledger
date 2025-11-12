@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals, calc_rows
+from tests.conftest import calc_cases, calc_refusals, calc_rows, refusal_rows
 
 TRADE_RISK_CASES = calc_rows(
     "forfaiting-cost|receivable_cents,discount_bp,days_to_maturity,fees_cents",
@@ -51,52 +51,18 @@ def test_trade_risk_calculator_exact_outcomes() -> None:
     pass
 
 
-TRADE_RISK_REFUSALS = [
-    (
-        "forfaiting-cost",
-        {"receivable_cents": "100000", "discount_bp": "10000", "days_to_maturity": "360"},
-        "discount_exceeds_receivable",
-    ),
-    (
-        "packing-credit-interest",
-        {"loan_cents": "0", "annual_bp": "900", "days": "120", "order_value_cents": "1000000"},
-    ),
-    (
-        "document-discrepancy-cost",
-        {
-            "shipment_value_cents": "0",
-            "discrepancy_fee_cents": "7500",
-            "delay_days": "14",
-            "annual_bp": "1200",
-        },
-    ),
-    (
-        "export-credit-cover",
-        {"receivable_cents": "0", "premium_bp": "80", "cover_bp": "9000", "default_bp": "300"},
-    ),
-    (
-        "certificate-renewal-plan",
-        {
-            "audit_fee_cents": "300000",
-            "validity_months": "0",
-            "prep_days": "10",
-            "staff_cost_cents_per_day": "20000",
-            "orders_per_year": "50",
-            "months_until_expiry": "2",
-        },
-    ),
-    (
-        "freight-rate-lock",
-        {
-            "cbm": "0",
-            "current_rate_cents_per_cbm": "6000",
-            "locked_rate_cents_per_cbm": "6300",
-            "lock_fee_cents": "20000",
-            "expected_increase_bp": "2000",
-            "probability_bp": "5000",
-        },
-    ),
-]
+TRADE_RISK_REFUSALS = refusal_rows(
+    "forfaiting-cost|receivable_cents=100000;discount_bp=10000;days_to_maturity=360|"
+    "discount_exceeds_receivable",
+    "packing-credit-interest|loan_cents=0;annual_bp=900;days=120;order_value_cents=1000000",
+    "document-discrepancy-cost|shipment_value_cents=0;discrepancy_fee_cents=7500;delay_days=14;"
+    "annual_bp=1200",
+    "export-credit-cover|receivable_cents=0;premium_bp=80;cover_bp=9000;default_bp=300",
+    "certificate-renewal-plan|audit_fee_cents=300000;validity_months=0;prep_days=10;"
+    "staff_cost_cents_per_day=20000;orders_per_year=50;months_until_expiry=2",
+    "freight-rate-lock|cbm=0;current_rate_cents_per_cbm=6000;locked_rate_cents_per_cbm=6300;"
+    "lock_fee_cents=20000;expected_increase_bp=2000;probability_bp=5000",
+)
 
 
 @calc_refusals(TRADE_RISK_REFUSALS)

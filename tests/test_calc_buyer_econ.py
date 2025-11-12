@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals, calc_rows
+from tests.conftest import calc_cases, calc_refusals, calc_rows, refusal_rows
 
 BUYER_ECON_CASES = calc_rows(
     "dynamic-discount-apr|discount_bp,pay_days,net_days",
@@ -38,16 +38,12 @@ def test_buyer_econ_calculator_exact_outcomes() -> None:
     pass
 
 
-BUYER_ECON_REFUSALS = [
-    ("dynamic-discount-apr", {"discount_bp": "0"}, "zero_discount"),
-    (
-        "dynamic-discount-apr",
-        {"discount_bp": "200", "pay_days": "60", "net_days": "60"},
-        "bad_terms",
-    ),
-    ("concentration-hhi", {"share_a_bp": "6000", "share_b_bp": "5000"}, "share_over_100"),
-    ("npv-machine", {"cost_cents": "0", "annual_saving_cents": "10", "years": "5"}),
-]
+BUYER_ECON_REFUSALS = refusal_rows(
+    "dynamic-discount-apr|discount_bp=0|zero_discount",
+    "dynamic-discount-apr|discount_bp=200;pay_days=60;net_days=60|bad_terms",
+    "concentration-hhi|share_a_bp=6000;share_b_bp=5000|share_over_100",
+    "npv-machine|cost_cents=0;annual_saving_cents=10;years=5",
+)
 
 
 @calc_refusals(BUYER_ECON_REFUSALS)

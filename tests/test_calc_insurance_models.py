@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals
+from tests.conftest import calc_cases, calc_refusals, refusal_rows
 
 INSURANCE_CASES = [
     (
@@ -77,10 +77,10 @@ INSURANCE_CASES = [
     ),
 ]
 
-INSURANCE_REFUSALS = [
-    ("stock-cover-adequacy", {"insured_value": "0", "stock_value": "100000.00"}),
-    ("expected-loss-estimate", {"loss_probability_bp": "200", "loss_value": "0"}),
-]
+INSURANCE_REFUSALS = refusal_rows(
+    "stock-cover-adequacy|insured_value=0;stock_value=100000.00",
+    "expected-loss-estimate|loss_probability_bp=200;loss_value=0",
+)
 
 
 @calc_cases(INSURANCE_CASES, "finance")
