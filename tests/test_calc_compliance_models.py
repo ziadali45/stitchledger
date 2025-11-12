@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import assert_calc_refusal, calc_cases, calc_tables
+from tests.conftest import assert_calc_refusal, calc_cases, calc_rows
 
 from stitchledger.engine import run_calc
 
@@ -167,71 +167,31 @@ def test_chemical_storage_risk_bund_sizing() -> None:
     assert_calc_refusal("chemical-storage-risk", mismatch_case, "length_mismatch")
 
 
-CHILD_CASES = calc_tables(
-    (
-        "child-cord-length",
-        ("cord_length_cm", "age_years", "limit_cm"),
-        [
-            (("7.5", "5", "7.5"), {"margin_cm": "0.0", "verdict": "cord_held"}),
-            (("12", "5", "7.5"), {"margin_cm": "-4.5", "verdict": "cord_too_long"}),
-        ],
-    ),
-    (
-        "small-parts-assessment",
-        ("part_diameter_mm", "cylinder_diameter_mm", "part_length_mm"),
-        [
-            (("35", "31.7", "40"), {"diameter_margin_mm": "3.30", "verdict": "part_safe"}),
-            (("20", "31.7", "40"), {"diameter_margin_mm": "-11.70", "verdict": "part_choke_risk"}),
-        ],
-    ),
-    (
-        "child-button-pull",
-        ("pull_force_n", "required_force_n", "hold_seconds"),
-        [
-            (("90", "70", "10"), {"margin_n": "20.0", "verdict": "button_held"}),
-            (("90", "70", "5"), {"verdict": "button_weak"}),
-        ],
-    ),
-    (
-        "lead-content-assessment",
-        ("lead_ppm", "limit_ppm", "sample_mass_g"),
-        [
-            (("60", "90", "2"), {"lead_micrograms": "120.0", "verdict": "lead_held"}),
-            (("120", "90", "2"), {"margin_ppm": "-30.0", "verdict": "lead_over"}),
-        ],
-    ),
-    (
-        "phthalate-content",
-        ("phthalate_bp", "limit_bp"),
-        [
-            (("500", "1000"), {"content_pct": "5.00", "verdict": "phthalate_held"}),
-            (("1500", "1000"), {"margin_bp": -500, "verdict": "phthalate_over"}),
-        ],
-    ),
-    (
-        "child-sleepwear-flame",
-        ("flame_spread_seconds", "specimen_length_cm", "required_seconds"),
-        [
-            (("12", "25", "10"), {"spread_cm_per_second": "2.08", "verdict": "sleepwear_held"}),
-            (("6", "25", "10"), {"margin_seconds": -4, "verdict": "sleepwear_burns_fast"}),
-        ],
-    ),
-    (
-        "drawstring-toggle-fit",
-        ("toggle_diameter_mm", "cord_diameter_mm"),
-        [
-            (("6", "5"), {"bore_ratio": "1.200", "verdict": "toggle_grips"}),
-            (("10", "5"), {"bore_ratio": "2.000", "verdict": "toggle_slips"}),
-        ],
-    ),
-    (
-        "child-seam-strength",
-        ("seam_force_n", "required_force_n", "stitches_per_cm"),
-        [
-            (("120", "100", "5"), {"force_per_stitch_n": "24.00", "verdict": "seam_held"}),
-            (("80", "100", "5"), {"margin_n": "-20.0", "verdict": "seam_weak"}),
-        ],
-    ),
+CHILD_CASES = calc_rows(
+    "child-cord-length|cord_length_cm,age_years,limit_cm",
+    "7.5;5;7.5|margin_cm=0.0;verdict=cord_held",
+    "12;5;7.5|margin_cm=-4.5;verdict=cord_too_long",
+    "small-parts-assessment|part_diameter_mm,cylinder_diameter_mm,part_length_mm",
+    "35;31.7;40|diameter_margin_mm=3.30;verdict=part_safe",
+    "20;31.7;40|diameter_margin_mm=-11.70;verdict=part_choke_risk",
+    "child-button-pull|pull_force_n,required_force_n,hold_seconds",
+    "90;70;10|margin_n=20.0;verdict=button_held",
+    "90;70;5|verdict=button_weak",
+    "lead-content-assessment|lead_ppm,limit_ppm,sample_mass_g",
+    "60;90;2|lead_micrograms=120.0;verdict=lead_held",
+    "120;90;2|margin_ppm=-30.0;verdict=lead_over",
+    "phthalate-content|phthalate_bp,limit_bp",
+    "500;1000|content_pct=5.00;verdict=phthalate_held",
+    "1500;1000|margin_bp=-500;verdict=phthalate_over",
+    "child-sleepwear-flame|flame_spread_seconds,specimen_length_cm,required_seconds",
+    "12;25;10|spread_cm_per_second=2.08;verdict=sleepwear_held",
+    "6;25;10|margin_seconds=-4;verdict=sleepwear_burns_fast",
+    "drawstring-toggle-fit|toggle_diameter_mm,cord_diameter_mm",
+    "6;5|bore_ratio=1.200;verdict=toggle_grips",
+    "10;5|bore_ratio=2.000;verdict=toggle_slips",
+    "child-seam-strength|seam_force_n,required_force_n,stitches_per_cm",
+    "120;100;5|force_per_stitch_n=24.00;verdict=seam_held",
+    "80;100;5|margin_n=-20.0;verdict=seam_weak",
 )
 
 
@@ -240,71 +200,31 @@ def test_childrenswear_exact_outcomes() -> None:
     """Childrenswear case table above carries the exact assertions."""
 
 
-CLEANROOM_CASES = calc_tables(
-    (
-        "cleanroom-particle-count",
-        ("particles", "limit", "particle_size_um"),
-        [
-            (("3000", "3520", "0.5"), {"margin": 520, "verdict": "class_held"}),
-            (("5000", "3520", "0.5"), {"margin": -1480, "verdict": "class_breached"}),
-        ],
-    ),
-    (
-        "cleanroom-lint-shedding",
-        ("lint_particles", "limit"),
-        [
-            (("800", "1000"), {"share_of_limit_pct": "80.00", "verdict": "lint_held"}),
-            (("1500", "1000"), {"margin": -500, "verdict": "lint_sheds"}),
-        ],
-    ),
-    (
-        "cleanroom-garment-life",
-        ("wash_cycles", "rated_cycles"),
-        [
-            (("40", "50"), {"life_used_pct": "80.00", "verdict": "garment_in_life"}),
-            (("60", "50"), {"cycles_remaining": -10, "verdict": "garment_expired"}),
-        ],
-    ),
-    (
-        "cleanroom-sterilisation",
-        ("sterilisation_cycles", "required_cycles"),
-        [
-            (("30", "25"), {"margin": 5, "verdict": "sterile_held"}),
-            (("20", "25"), {"margin": -5, "verdict": "sterile_short"}),
-        ],
-    ),
-    (
-        "cleanroom-hood-coverage",
-        ("hood_coverage_bp", "required_bp"),
-        [
-            (("9800", "9500"), {"margin_bp": 300, "verdict": "coverage_held"}),
-            (("9000", "9500"), {"margin_bp": -500, "verdict": "coverage_gap"}),
-        ],
-    ),
-    (
-        "cleanroom-seam-sealing",
-        ("seam_tape_share_bp", "required_bp"),
-        [
-            (("10000", "9000"), {"share_pct": "100.00", "verdict": "seams_sealed"}),
-            (("7000", "9000"), {"margin_bp": -2000, "verdict": "seams_open"}),
-        ],
-    ),
-    (
-        "cleanroom-gowning-time",
-        ("gowning_minutes", "allowed_minutes"),
-        [
-            (("12", "15"), {"margin_minutes": 3, "verdict": "gowning_on_time"}),
-            (("20", "15"), {"margin_minutes": -5, "verdict": "gowning_slow"}),
-        ],
-    ),
-    (
-        "cleanroom-bioburden",
-        ("bioburden_cfu", "limit_cfu"),
-        [
-            (("40", "100"), {"margin_cfu": 60, "verdict": "bioburden_held"}),
-            (("150", "100"), {"margin_cfu": -50, "verdict": "bioburden_over"}),
-        ],
-    ),
+CLEANROOM_CASES = calc_rows(
+    "cleanroom-particle-count|particles,limit,particle_size_um",
+    "3000;3520;0.5|margin=520;verdict=class_held",
+    "5000;3520;0.5|margin=-1480;verdict=class_breached",
+    "cleanroom-lint-shedding|lint_particles,limit",
+    "800;1000|share_of_limit_pct=80.00;verdict=lint_held",
+    "1500;1000|margin=-500;verdict=lint_sheds",
+    "cleanroom-garment-life|wash_cycles,rated_cycles",
+    "40;50|life_used_pct=80.00;verdict=garment_in_life",
+    "60;50|cycles_remaining=-10;verdict=garment_expired",
+    "cleanroom-sterilisation|sterilisation_cycles,required_cycles",
+    "30;25|margin=5;verdict=sterile_held",
+    "20;25|margin=-5;verdict=sterile_short",
+    "cleanroom-hood-coverage|hood_coverage_bp,required_bp",
+    "9800;9500|margin_bp=300;verdict=coverage_held",
+    "9000;9500|margin_bp=-500;verdict=coverage_gap",
+    "cleanroom-seam-sealing|seam_tape_share_bp,required_bp",
+    "10000;9000|share_pct=100.00;verdict=seams_sealed",
+    "7000;9000|margin_bp=-2000;verdict=seams_open",
+    "cleanroom-gowning-time|gowning_minutes,allowed_minutes",
+    "12;15|margin_minutes=3;verdict=gowning_on_time",
+    "20;15|margin_minutes=-5;verdict=gowning_slow",
+    "cleanroom-bioburden|bioburden_cfu,limit_cfu",
+    "40;100|margin_cfu=60;verdict=bioburden_held",
+    "150;100|margin_cfu=-50;verdict=bioburden_over",
 )
 
 
