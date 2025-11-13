@@ -9,8 +9,9 @@ from __future__ import annotations
 
 from datetime import date
 
-from stitchledger.render import BoardResult, Payload, board_payload
-from stitchledger.store import Session, row_int, row_text
+from stitchledger.boards import declared_board
+from stitchledger.render import BoardResult
+from stitchledger.store import Session
 
 
 def inspection_backlog_board(session: Session, *, as_of: date) -> BoardResult:
@@ -20,7 +21,9 @@ def inspection_backlog_board(session: Session, *, as_of: date) -> BoardResult:
     pending result is work the quality room still owes, and one
     open for over a week is named stale rather than merely open.
     """
-    backlog_rows = session.fetchall(
+    return declared_board(
+        session,
+        as_of,
         "SELECT kind, COUNT(*) AS open_inspections,"
         " SUM(CASE WHEN result = 'pending' THEN 1 ELSE 0 END) AS pending_results,"
         " SUM(lot_size) AS lot_pieces,"
@@ -30,31 +33,11 @@ def inspection_backlog_board(session: Session, *, as_of: date) -> BoardResult:
         " FROM inspections WHERE status = 'open'"
         " GROUP BY kind ORDER BY stale_inspections DESC, kind",
         (as_of.isoformat(), as_of.isoformat()),
-    )
-    backlog_entries: list[Payload] = []
-    total_open = 0
-    total_stale = 0
-    for backlog_row in backlog_rows:
-        open_count = row_int(backlog_row, "open_inspections")
-        stale_count = row_int(backlog_row, "stale_inspections")
-        total_open += open_count
-        total_stale += stale_count
-        backlog_entries.append(
-            {
-                "kind": row_text(backlog_row, "kind"),
-                "open_inspections": open_count,
-                "pending_results": row_int(backlog_row, "pending_results"),
-                "lot_pieces": row_int(backlog_row, "lot_pieces"),
-                "oldest_days": row_int(backlog_row, "oldest_days"),
-                "stale_inspections": stale_count,
-                "state": "stale" if stale_count else "moving",
-            }
-        )
-    return board_payload(
-        as_of,
-        backlog_entries,
-        "backlog_stale" if total_stale else "backlog_moving",
-        kinds=len(backlog_entries),
-        open_inspections=total_open,
-        stale_inspections=total_stale,
+        "kind=kind; open_inspections=open_inspections;"
+        " pending_results=pending_results; lot_pieces=lot_pieces;"
+        " oldest_days=oldest_days; stale_inspections=stale_inspections;"
+        " state='stale' if stale_inspections else 'moving'",
+        "'backlog_stale' if total('stale_inspections') else 'backlog_moving'",
+        "kinds=len(entries); open_inspections=total('open_inspections');"
+        " stale_inspections=total('stale_inspections')",
     )

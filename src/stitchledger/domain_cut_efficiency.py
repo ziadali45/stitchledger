@@ -9,11 +9,10 @@ the marker room every week it goes unexamined.
 from __future__ import annotations
 
 from datetime import date
-from decimal import Decimal
 
-from stitchledger import validate as v
-from stitchledger.render import BoardResult, Payload, board_payload
-from stitchledger.store import Session, row_int, row_text
+from stitchledger.boards import declared_board
+from stitchledger.render import BoardResult
+from stitchledger.store import Session
 
 
 def cut_efficiency_board(session: Session, *, as_of: date) -> BoardResult:
@@ -23,7 +22,9 @@ def cut_efficiency_board(session: Session, *, as_of: date) -> BoardResult:
     mean efficiency sits under eighty percent is named wasteful
     rather than hidden inside a factory average.
     """
-    efficiency_rows = session.fetchall(
+    return declared_board(
+        session,
+        as_of,
         "SELECT status, COUNT(*) AS plans, SUM(planned_qty) AS planned_pieces,"
         " MIN(efficiency_bp) AS min_bp, MAX(efficiency_bp) AS max_bp,"
         " CAST(AVG(efficiency_bp) AS INTEGER) AS mean_bp,"
@@ -31,34 +32,12 @@ def cut_efficiency_board(session: Session, *, as_of: date) -> BoardResult:
         " FROM cut_plans WHERE status != 'cancelled'"
         " GROUP BY status ORDER BY mean_bp, status",
         (),
-    )
-    efficiency_entries: list[Payload] = []
-    wasteful = 0
-    total_plans = 0
-    for efficiency_row in efficiency_rows:
-        mean_bp = row_int(efficiency_row, "mean_bp")
-        plans = row_int(efficiency_row, "plans")
-        total_plans += plans
-        state = "wasteful" if mean_bp < 8000 else "efficient"
-        wasteful += state == "wasteful"
-        efficiency_entries.append(
-            {
-                "status": row_text(efficiency_row, "status"),
-                "plans": plans,
-                "planned_pieces": row_int(efficiency_row, "planned_pieces"),
-                "min_efficiency_bp": row_int(efficiency_row, "min_bp"),
-                "max_efficiency_bp": row_int(efficiency_row, "max_bp"),
-                "mean_efficiency_bp": mean_bp,
-                "mean_efficiency_pct": v.quantize(Decimal(mean_bp) / 100),
-                "below_floor": row_int(efficiency_row, "below_floor"),
-                "state": state,
-            }
-        )
-    return board_payload(
-        as_of,
-        efficiency_entries,
-        "markers_wasteful" if wasteful else "markers_efficient",
-        status_groups=len(efficiency_entries),
-        plans=total_plans,
-        wasteful_groups=wasteful,
+        "status=status; plans=plans; planned_pieces=planned_pieces;"
+        " min_efficiency_bp=min_bp; max_efficiency_bp=max_bp;"
+        " mean_efficiency_bp=mean_bp; mean_efficiency_pct=q(dec(mean_bp) / 100);"
+        " below_floor=below_floor;"
+        " state='wasteful' if mean_bp < 8000 else 'efficient'",
+        "'markers_wasteful' if n_state('wasteful') else 'markers_efficient'",
+        "status_groups=len(entries); plans=total('plans');"
+        " wasteful_groups=n_state('wasteful')",
     )
