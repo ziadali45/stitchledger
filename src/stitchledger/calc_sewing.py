@@ -115,11 +115,7 @@ C.models(
     "/ spm * 60;cycle=sewing_seconds + handling|-|stitches=v.quantize(stitches, '1');"
     "sewing_seconds=v.quantize(sewing_seconds);cycle_seconds=v.quantize(cycle);"
     "pieces_per_hour=v.quantize(Decimal(3600) / cycle)|Cycle time and hourly output for one "
-    "sewn seam.."
-)
-
-
-C.models(
+    "sewn seam..",
     "lay-fabric-cost|marker_length_m plies:i garments_per_marker:i price_cents_per_m:i "
     "wastage_bp:bp=0|marker:positive:marker_length_m,plies:positive_int+dec:plies,"
     "garments_per_marker:positive_int+dec:garments_per_marker,"

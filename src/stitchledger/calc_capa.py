@@ -134,11 +134,7 @@ C.models(
     "'1');horizon_expected_loss_cents=v.quantize(horizon_expected, '1');"
     "net_benefit_cents=v.quantize(horizon_expected - action_cost, '1');"
     "payback_years=v.quantize(payback_years) if annual_expected else 'never'|Corrective action "
-    "cost against expected recurrence loss avoided.."
-)
-
-
-C.models(
+    "cost against expected recurrence loss avoided..",
     "finding-ageing-index|findings:i workers:i=1000 hours_per_finding|"
     "findings:positive_int:findings,workers:positive_int:workers,"
     "hours_each:decimal:hours_per_finding|!2:out_of_range:hours_per_finding must be "

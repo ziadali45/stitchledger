@@ -107,10 +107,6 @@ C.models(
     "interval that feeds the line evenly.~Bundles launched in bursts flood the first "
     "operations and starve the last, the interval between launches at the stated bundle size "
     "is the rhythm the cutting room should release work at.",
-)
-
-
-C.models(
     "marker-nesting-gap|marker_length_m pattern_area_m2 fabric_width_m|"
     "marker_length:positive:marker_length_m,pattern_area:positive:pattern_area_m2,"
     "fabric_width:positive:fabric_width_m|marker_area=marker_length * fabric_width;"

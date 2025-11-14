@@ -103,10 +103,6 @@ C.models(
     "Probability-weighted delay from material lead-time variability.~Expected delay is late "
     "probability times late days, the buffer that covers it is stated against the TNA slack "
     "actually held.",
-)
-
-
-C.models(
     "demurrage-cost|days_at_terminal:i free_days:i=7 base_rate_cents:m tier_after_days:i=7 "
     "tier_rate_cents:m|demurrage_cost_days:positive_int:days_at_terminal,"
     "free:integer:free_days,base:positive_int+dec:base_rate_cents,"

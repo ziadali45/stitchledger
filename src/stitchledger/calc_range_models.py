@@ -132,10 +132,6 @@ C.models(
     "at the observed weekly selling rate.~The projection caps at units received: a style "
     "cannot sell more than arrived. Weeks to clear at the observed rate prices how long the "
     "tail sits if nothing changes.",
-)
-
-
-C.models(
     "ratio-pack-allocation|ratio:t packs:i unit_cost_cents:i|ratio:int_list:ratio,"
     "packs:positive_int:packs,unit_cost:positive_int:unit_cost_cents|!2:out_of_range:ratio "
     "entries must be positive:ratio:not ratio or any((entry <= 0 for entry in ratio));"

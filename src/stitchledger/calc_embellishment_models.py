@@ -105,10 +105,6 @@ C.models(
     "/ fade_share) if fade_share else 0|Projected print fade over wash cycles against "
     "tolerance.~Fade per cycle accumulated over stated washes states whether the print still "
     "looks sold after a season, beyond tolerance is a returns problem priced in advance.",
-)
-
-
-C.models(
     "applique-fabric-cost|applique_area_cm2 garment_area_cm2 fabric_cost_per_m2:m|"
     "applique_area:positive:applique_area_cm2,garment_area:positive:garment_area_cm2,"
     "fabric_rate:positive_int:fabric_cost_per_m2|!2:out_of_range:applique_area_cm2 cannot "

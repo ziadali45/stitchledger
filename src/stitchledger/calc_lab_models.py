@@ -119,10 +119,6 @@ C.models(
     "fabric it joins.~A seam stronger than the fabric is wasted thread and needle damage, a "
     "seam far weaker is the failure point. Efficiency against a stated minimum names which "
     "side of the trade a seam specification sits on.",
-)
-
-
-C.models(
     "button-pull-strength|min_pull_force_n required_n=90 samples:i failures:i|"
     "minimum_force:positive:min_pull_force_n,required:positive:required_n,"
     "samples:positive_int:samples,failures:integer:failures|!2:out_of_range:failures must be "

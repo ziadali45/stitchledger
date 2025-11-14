@@ -147,10 +147,6 @@ C.models(
     "uptake:decimal:rain_uptake_g|gain=pct(uptake, weight)|shell_sheds shell_soaks gain <= 10|"
     "gain_pct=gain;wet_weight_g=v.quantize(weight + uptake, '0.1')|Wet weight gain of the "
     "shell after rain exposure..",
-)
-
-
-C.models(
     "wash-fastness-margin|grade min_grade washes:i|grade:positive:grade,"
     "min_grade:positive:min_grade,wash_count:positive_int:washes|!2:out_of_range:fastness "
     "grades run to 5 at most:grade:grade > 5 or min_grade > 5;grade_margin=grade - min_grade|"

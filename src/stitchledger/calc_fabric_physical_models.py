@@ -82,10 +82,6 @@ C.models(
     "is two broken threads in woven cloth, the margin over spec separates upholstery-grade "
     "cloth (tens of thousands of cycles) from apparel that merely passes. Cycles are counted, "
     "never estimated from mass loss.",
-)
-
-
-C.models(
     "tear-strength-elmendorf|scale_reading pendulum_capacity_n plies:i=1|"
     "reading:positive:scale_reading,capacity:positive:pendulum_capacity_n,"
     "plies:positive_int:plies|!2:out_of_range:scale_reading is a percentage of "
@@ -96,11 +92,7 @@ C.models(
     "pendulum capacity.~The instrument reads percent of pendulum capacity, with multiple plies "
     "torn together the force divides by ply count. Reading outside 15-85% of capacity is "
     "outside the accurate range and the verdict says to change pendulum rather than trust the "
-    "number."
-)
-
-
-C.models(
+    "number.",
     "abrasion-mass-loss|initial_mass_g final_mass_g cycles:i|initial:positive:initial_mass_g,"
     "final:decimal:final_mass_g,cycles:positive_int:cycles|!2:out_of_range:final_mass_g must "
     "be within initial_mass_g:final_mass_g:final < 0 or final > initial;loss_g=initial - final;"
@@ -117,10 +109,6 @@ C.models(
     "weight.~Shirley stiffness: rigidity G = 0.1 x GSM x bending length cubed (mg.cm), the "
     "cantilever relation behind drape judgement. The cube is why a small bending-length change "
     "transforms hand feel, the verdict bands separate limp, standard and boardy cloth.",
-)
-
-
-C.models(
     "pilling-grade-assess|pilling_grade cycles:i min_grade=3|grade:decimal:pilling_grade,"
     "cycles:positive_int:cycles,minimum:decimal:min_grade|!2:out_of_range:pilling_grade must "
     "be 1 to 5 in half steps:pilling_grade:not Decimal(1) <= grade <= Decimal(5) or grade * 2 "

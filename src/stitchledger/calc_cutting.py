@@ -74,10 +74,6 @@ C.models(
     "'0.0001');breaks_per_operator_hour=v.quantize(Decimal(breaks) / needle_break_hours, "
     "'0.0001');pieces_between_breaks=v.quantize(Decimal(needle_break_pieces) / breaks, '0.01') "
     "if breaks else None|Needle breaks per thousand pieces and per operator hour..",
-)
-
-
-C.models(
     "balance-loss|total_smv operators:i pitch_minutes shift_minutes=480|"
     "total_smv:positive:total_smv,balance_loss_operators:positive_int:operators,"
     "pitch:positive:pitch_minutes,minutes:positive:shift_minutes|theoretical=total_smv / "
@@ -86,11 +82,7 @@ C.models(
     "theoretical_pitch_minutes=v.quantize(theoretical, '0.0001');ideal_pieces=v.quantize(ideal,"
     " '0.01');actual_pieces=v.quantize(actual, '0.01');lost_pieces=v.quantize(ideal - actual, "
     "'0.01');balance_efficiency_pct=pct(theoretical, pitch)|Output lost to line imbalance: "
-    "theoretical versus bottleneck pitch.."
-)
-
-
-C.models(
+    "theoretical versus bottleneck pitch..",
     "machine-utilisation|machines:i shift_minutes=480 downtime_minutes_per_machine|"
     "machines:positive_int:machines,shift:positive:shift_minutes,"
     "downtime:decimal:downtime_minutes_per_machine|!2:out_of_range:downtime cannot exceed the "
@@ -110,10 +102,6 @@ C.models(
     "shift)|Pieces lost to style changeovers inside one shift.~Each changeover stops the line "
     "for its stated minutes, at the balanced pitch those minutes convert directly to pieces "
     "that cannot be sewn, which is the number planning must recover.",
-)
-
-
-C.models(
     "wip-days|wip_pieces:i daily_output|wip:integer+dec:wip_pieces,daily:positive:daily_output|"
     "-|-|wip_days=v.quantize(wip / daily);wip_pieces=int(wip)|Days of work in progress sitting "
     "between cutting and packing..",

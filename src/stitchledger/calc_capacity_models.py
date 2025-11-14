@@ -235,11 +235,7 @@ C.models(
     "throughput * stated)|Little's-law audit of a stated lead time against WIP and "
     "output.~Work in progress divided by daily throughput is the lead time the floor is "
     "actually delivering, a stated lead time far below it means the plan promises flow the "
-    "current WIP cannot support."
-)
-
-
-C.models(
+    "current WIP cannot support.",
     "replication-payback|line_cost_cents:i daily_margin_cents:i ramp_days:i=30 "
     "ramp_efficiency_bp:bp=6000|cost:positive_int+dec:line_cost_cents,"
     "replication_payback_margin:positive_int+dec:daily_margin_cents,"

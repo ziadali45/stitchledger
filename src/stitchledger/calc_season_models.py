@@ -119,10 +119,6 @@ C.models(
     "Decimal(0)) * 100)|Forecast accuracy from forecast against actual units.~Error over "
     "actual states forecast quality symmetrically, signed error beside it shows bias direction,"
     " which is what planning can actually correct next season.",
-)
-
-
-C.models(
     "markdown-timing-share|full_price_weeks:i season_weeks:i|"
     "full_weeks:positive_int:full_price_weeks,season_weeks:positive_int:season_weeks|"
     "!2:out_of_range:full_price_weeks cannot exceed season_weeks:full_price_weeks:full_weeks > "

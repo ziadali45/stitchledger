@@ -105,10 +105,6 @@ C.models(
     "the volume that earns it back.~Pattern, grading, fit rounds and tech packs are spent "
     "before the first bulk unit. Break-even units at the stated contribution say whether "
     "expected volume carries the spend or subsidises it.",
-)
-
-
-C.models(
     "channel-margin-compare|price_cents:i cost_cents:i wholesale_discount_bp:bp "
     "direct_fees_bp:bp fulfilment_cents:i|price:positive_int:price_cents,"
     "cost:positive_int:cost_cents,wholesale_discount:bp_frac:wholesale_discount_bp,"
@@ -142,10 +138,6 @@ C.models(
     "minimum guarantee.~A licence pays the greater of earned royalty and the guarantee, an "
     "advance is recovered against that payable, not added to it. When the guarantee binds, the "
     "shortfall is the cost of volume that did not arrive.",
-)
-
-
-C.models(
     "price-point-ladder|cost_cents:i target_margin_bp:bp=4000 price_step_cents:i=100 "
     "max_price_cents:i=0|cost:positive_int:cost_cents,margin:bp_frac:target_margin_bp,"
     "step:positive_int:price_step_cents,ceiling_price:integer:max_price_cents|"
@@ -159,11 +151,7 @@ C.models(
     "margin_cents=ladder - cost|Price-point ladder: exact margin price ceiled to a ticket "
     "step.~Retail prices live on ladder points, not on exact margin arithmetic. Ceiling to the "
     "step protects the target margin, the uplift and realised margin state what the ladder "
-    "point gives back, and a stated ceiling names when the point breaks it."
-)
-
-
-C.models(
+    "point gives back, and a stated ceiling names when the point breaks it.",
     "promotional-lift-margin|price_cents:i cost_cents:i discount_bp:bp base_units:i lift_bp:bp|"
     "price:positive_int:price_cents,cost:positive_int:cost_cents,discount:bp_frac:discount_bp,"
     "base_units:positive_int:base_units,lift:bp_frac:lift_bp|!2:out_of_range:discount_bp "

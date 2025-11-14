@@ -155,10 +155,6 @@ C.models(
     "length_change_pct=v.quantize((after_l - before_l) * 100 / before_l);"
     "width_change_pct=v.quantize((after_w - before_w) * 100 / before_w)|Dimensional change "
     "after washing, signed percent per direction..",
-)
-
-
-C.models(
     "marker-efficiency|pattern_area_m2 marker_area_m2|pattern:positive:pattern_area_m2,"
     "marker:positive:marker_area_m2|!2:out_of_range:pattern area cannot exceed marker "
     "area:pattern > marker;eff=pct(pattern, marker)|-|efficiency_pct=eff;"
@@ -173,10 +169,6 @@ C.models(
     "against an incentive quality gate.~The gate is binary by design: above the DHU limit the "
     "bonus is withheld entirely, which is what makes operators stop the line for quality "
     "instead of sewing through defects.",
-)
-
-
-C.models(
     "efficiency|produced:i smv_minutes attended_minutes|produced:integer+dec:produced,"
     "smv:positive:smv_minutes,attended:positive:attended_minutes|earned=produced * smv|-|"
     "earned_minutes=v.quantize(earned);efficiency_pct=pct(earned, attended)|Earned minutes "

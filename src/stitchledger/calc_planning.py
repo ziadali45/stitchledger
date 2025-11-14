@@ -208,11 +208,7 @@ C.models(
     "container_fill_capacity)|-|containers=int(containers);fill_pct=pct(cbm, "
     "container_fill_capacity * containers) if containers else Decimal(0);"
     "spare_cbm=v.quantize(container_fill_capacity * containers - cbm)|Containers and fill "
-    "rate.."
-)
-
-
-C.models(
+    "rate..",
     "capacity-load|booked_minutes available_minutes|booked:decimal:booked_minutes,"
     "available:positive:available_minutes|capacity_load_value=pct(booked, available)|"
     "='overloaded' if capacity_load_value > 100 else 'tight' if capacity_load_value > 90 else "

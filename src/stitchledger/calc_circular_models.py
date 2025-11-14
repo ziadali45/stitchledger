@@ -93,10 +93,6 @@ C.models(
     "waste net of the diverted share.~Cutting waste diverted to recycling avoids the landfill "
     "fee, net cost at the stated diversion rate prices the waste contract against the sorting "
     "labour that raises diversion.",
-)
-
-
-C.models(
     "recycled-mass-balance|recycled_kg total_kg claimed_bp:bp|recycled_kg:decimal:recycled_kg,"
     "total_kg:positive:total_kg,claimed_share:bp_frac:claimed_bp|!2:out_of_range:recycled_kg "
     "cannot exceed total_kg:recycled_kg:recycled_kg > total_kg;actual_share=recycled_kg / "

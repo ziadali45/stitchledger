@@ -277,10 +277,6 @@ C.models(
     "required:decimal:required_grade|-|fade_held fade_failed grade >= required|"
     "grade_margin=v.quantize(grade - required, '0.01');cycles_tested=cycles|Colour-change "
     "grade margin after saltwater exposure cycles..",
-)
-
-
-C.models(
     "fabric-gsm-variance-cost|target_gsm actual_gsm area_m2 price_cents_per_kg:i garments:i|"
     "target:positive:target_gsm,actual:positive:actual_gsm,area:positive:area_m2,"
     "price:positive_int+dec:price_cents_per_kg,fabric_gsm_garments:positive_int:garments|"

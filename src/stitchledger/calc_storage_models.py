@@ -21,11 +21,7 @@ C.models(
     "day and safety stock for lead time.~The pick face empties at the daily pick rate, "
     "replenishment count is picks over face capacity, and safety stock covers demand during "
     "the replenishment lead time so pickers never wait at an empty face. Labour minutes make "
-    "the replenishment workload a roster number, not an interruption."
-)
-
-
-C.models(
+    "the replenishment workload a roster number, not an interruption.",
     "dock-door-throughput|doors:i unload_minutes shift_minutes=480 utilisation_bp:bp=8500|"
     "doors:positive_int:doors,unload:positive:unload_minutes,shift:positive:shift_minutes,"
     "utilisation:bp_frac:utilisation_bp|!2:out_of_range:utilisation_bp must be within "
@@ -64,10 +60,6 @@ C.models(
     "times per year, the rest count once. Daily count capacity turns that annual workload into "
     "counter-days, which is the roster cost of inventory accuracy stated before the programme "
     "is promised.",
-)
-
-
-C.models(
     "rack-slot-capacity|bays:i levels:i positions_per_level:i utilisation_bp:bp=8500|"
     "bays:positive_int:bays,levels:positive_int:levels,"
     "positions:positive_int:positions_per_level,utilisation:bp_frac:utilisation_bp|"

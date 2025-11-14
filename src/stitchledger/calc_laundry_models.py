@@ -165,10 +165,6 @@ C.models(
     "'0.1');fills=1 + rinses|Wash and rinse water litres charged to each garment.~Bath volume "
     "times fills (wash plus rinses) over garments is the water footprint buyers audit, stated "
     "per garment it compares recipes without hiding behind batch size.",
-)
-
-
-C.models(
     "hydro-extractor-moisture|wet_kg dry_kg target_moisture_bp:bp=6000|wet:positive:wet_kg,"
     "dry:positive:dry_kg,target:bp_frac:target_moisture_bp|!2:out_of_range:wet_kg must be at "
     "least dry_kg:wet_kg:wet < dry;!2:out_of_range:target_moisture_bp must be inside "
@@ -207,10 +203,6 @@ C.models(
     "target)|Lightness gain from washing against the target fade.~Washing lifts lightness as "
     "indigo leaves, the gain against the buyer's target delta states whether the recipe under- "
     "or over-fades before bulk approval is signed.",
-)
-
-
-C.models(
     "wash-load-ratio|garment_kg machine_capacity_kg liquor_ratio|garment:positive:garment_kg,"
     "capacity:positive:machine_capacity_kg,liquor:positive:liquor_ratio|load=pct(garment, "
     "capacity)|='overloaded' if load > 100 else 'underloaded' if load < 60 else 'load_optimal'|"

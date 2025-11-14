@@ -55,11 +55,7 @@ C.models(
     "target_response_minutes=v.quantize(target)|Mean breakdown response and repair time "
     "against response target.~Response is time to a mechanic at the machine, repair is time to "
     "running again. Averaging them together hides whether downtime is a staffing problem or a "
-    "spares problem."
-)
-
-
-C.models(
+    "spares problem.",
     "preventive-maintenance-compliance|scheduled:i completed:i overdue:i|"
     "scheduled:positive_int:scheduled,completed:nonnegative_int:completed,"
     "overdue:nonnegative_int:overdue|!2:out_of_range:completed and overdue must nest inside "

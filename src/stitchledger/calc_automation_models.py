@@ -101,10 +101,6 @@ C.models(
     "per worker against stated productivity gain.~Training hours over workers states "
     "investment per head, gain share beside it frames payback discussion with the assumption "
     "named, not buried.",
-)
-
-
-C.models(
     "equipment-utilisation-rate|run_hours available_hours|run_hours:positive:run_hours,"
     "available_hours:positive:available_hours|!2:out_of_range:run_hours cannot exceed "
     "available_hours:run_hours:run_hours > available_hours;share=run_hours / available_hours|"
