@@ -35,11 +35,7 @@ C.models(
     "fibre density and packing fraction.~The yarn cross-section is tex/(1000 x density x "
     "packing) mm2: linear density over the effective density of the packed fibres. Cotton "
     "packs near 0.60 at density 1.52 g/cm3, a loftier yarn states a lower packing fraction and "
-    "reads thicker at the same count, which is what reed and dent calculations need."
-)
-
-
-C.models(
+    "reads thicker at the same count, which is what reed and dent calculations need.",
     "twist-multiplier|tpi ne|tpi:positive:tpi,ne:positive:ne|multiplier=tpi / ne.sqrt()|"
     "='soft' if multiplier < Decimal('3.2') else 'standard' if multiplier <= Decimal('4.2') "
     "else 'hard'|twist_multiplier=v.quantize(multiplier, '0.001');"

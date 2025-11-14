@@ -76,11 +76,7 @@ C.models(
     "'0.1');fills_avoided=cycles|Water, salt and heating saved by reusing a standing "
     "bath.~Each reuse cycle saves one bath fill, the salt already dissolved in it, and the "
     "energy to heat fresh water to dyeing temperature. The saving is stated per batch run so "
-    "it can be weighed against the shade-continuity risk a reused bath carries."
-)
-
-
-C.models(
+    "it can be weighed against the shade-continuity risk a reused bath carries.",
     "steam-for-dye-bath|bath_litres start_temp_c target_temp_c efficiency_bp:bp=8500|"
     "bath:positive:bath_litres,start:decimal:start_temp_c,target:positive:target_temp_c,"
     "efficiency:bp_frac:efficiency_bp|!2:out_of_range:efficiency_bp must be within "
@@ -93,11 +89,7 @@ C.models(
     "* 1000 / bath, '0.1')|Steam kilograms to heat a dye bath through a temperature "
     "rise.~Energy is bath litres x 4.186 kJ per degree, steam mass divides by the 2.257 MJ/kg "
     "latent heat and by boiler/heat-exchanger efficiency. The kWh equivalent lets the dyehouse "
-    "compare steam against electric heating on one basis."
-)
-
-
-C.models(
+    "compare steam against electric heating on one basis.",
     "wash-off-water|fabric_kg liquor_ratio rinses:i hot_wash_ratio=6|fabric:positive:fabric_kg,"
     "ratio:positive:liquor_ratio,rinses:integer:rinses,hot_ratio:positive:hot_wash_ratio|"
     "!2:out_of_range:rinses must not be negative:rinses:rinses < 0;hot_litres=fabric * "

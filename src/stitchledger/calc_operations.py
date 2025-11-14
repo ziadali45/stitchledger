@@ -189,10 +189,6 @@ C.models(
     "Mean time between failures and mean repair time from job totals.~Availability is MTBF "
     "over MTBF plus MTTR, below 95 percent the machine, not the operators, is the line "
     "constraint.",
-)
-
-
-C.models(
     "bundle-size-tradeoff|handling_minutes_per_bundle minutes_per_piece bundle_size:i|"
     "handling:positive:handling_minutes_per_bundle,cycle:positive:minutes_per_piece,"
     "bundle:positive_int:bundle_size|handling_per_piece=handling / bundle;wait=cycle * bundle "
@@ -203,11 +199,7 @@ C.models(
     "total_minutes_per_piece=v.quantize(handling_per_piece + wait, '0.01');"
     "optimal_bundle_size=ceil(optimal)|Bundle size balancing handling time against WIP "
     "waiting.~Small bundles cut waiting but multiply ticket handling, total minutes per piece "
-    "is handling spread over the bundle plus half the bundle cycle time as average wait."
-)
-
-
-C.models(
+    "is handling spread over the bundle plus half the bundle cycle time as average wait.",
     "marker-loss-cost|consumption_m_per_garment actual_efficiency_bp:bp "
     "achievable_efficiency_bp:bp fabric_cents_per_m:i quantity:i|"
     "consumption:positive:consumption_m_per_garment,actual_bp:bp_frac:actual_efficiency_bp,"

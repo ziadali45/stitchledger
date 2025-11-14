@@ -128,10 +128,6 @@ C.models(
     "covered loss.~Expected loss is the receivable times default probability times the "
     "unrecovered share, cover pays its stated share of that loss. When the premium exceeds the "
     "expected covered loss the cover is bought for variance reduction, and the verdict says so.",
-)
-
-
-C.models(
     "forfaiting-cost|receivable_cents:i discount_bp:bp days_to_maturity:i fees_cents:i=0|"
     "receivable:positive_int:receivable_cents,forfaiting_cost_rate:bp_frac:discount_bp,"
     "forfaiting_cost_days:positive_int:days_to_maturity,fees:integer:fees_cents|"

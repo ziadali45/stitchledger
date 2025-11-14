@@ -129,11 +129,7 @@ C.models(
     "seconds_per_100mm=v.quantize(Decimal(100) / rate, '0.001')|Flame spread rate from burn "
     "length and time against a maximum.~General wearing-apparel rules cap flame spread (16 CFR "
     "1610 class 1 is at most about 88 mm/s for plain fabrics, raised fibre surfaces stricter), "
-    "the caller states the applicable maximum, the model states rate and margin on one basis."
-)
-
-
-C.models(
+    "the caller states the applicable maximum, the model states rate and margin on one basis.",
     "colourfastness-grade-convert|grey_scale_grade min_grade=4|grade:decimal:grey_scale_grade,"
     "minimum:decimal:min_grade|!2:out_of_range:grey_scale_grade must be 1 to 5 in half "
     "steps:grey_scale_grade:grade not in GREY_SCALE_DELTA_E|pass fail grade >= minimum|"
@@ -143,11 +139,7 @@ C.models(
     "approximate delta-E, with pass grade.~Grades run 1 (severe change) to 5 (none) in half "
     "steps. The delta-E equivalents are the conventional approximations from paired grey-scale "
     "assessment, they compare grades across labs, they do not turn an ordinal judgement into a "
-    "measurement."
-)
-
-
-C.models(
+    "measurement.",
     "hydrostatic-head-convert|hydrostatic_head_mm min_head_mm=1000|"
     "head:decimal:hydrostatic_head_mm,minimum:positive:min_head_mm|"
     "!2:out_of_range:hydrostatic_head_mm must not be negative::head < 0;kpa=head / 1000 * "

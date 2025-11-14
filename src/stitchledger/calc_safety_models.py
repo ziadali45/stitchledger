@@ -140,10 +140,6 @@ C.models(
     "waist:positive:waist_cm,wraps:positive_int:wraps|tail=(belt - waist * wraps) / 2|"
     "belt_tails_long belt_tails_short tail >= 25|tail_cm=v.quantize(tail, '0.1')|Belt tails "
     "after waist wraps..",
-)
-
-
-C.models(
     "injury-severity-rate|days_lost:i hours_worked:i lost_time_injuries:i|"
     "days:nonnegative_int:days_lost,hours:positive_int:hours_worked,"
     "injuries:nonnegative_int:lost_time_injuries|!2:out_of_range:days_lost without lost-time "

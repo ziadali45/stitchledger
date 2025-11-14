@@ -178,11 +178,7 @@ C.models(
     "burst strength from grammage, plies and factor.~Burst strength scales with total board "
     "grammage on a stated factor (kPa per gsm for the board grade in use), so a heavier board "
     "or an extra ply is priced against the buyer's required burst figure before cartons are "
-    "ordered, not after a transit failure. The factor is a parameter because grades differ."
-)
-
-
-C.models(
+    "ordered, not after a transit failure. The factor is a parameter because grades differ.",
     "carton-void-fill|carton_cbm garment_cbm_per_piece pieces:i fill_density_kg_m3=12|"
     "carton:positive:carton_cbm,garment:positive:garment_cbm_per_piece,"
     "pieces:positive_int:pieces,density:positive:fill_density_kg_m3|garment_volume=garment * "

@@ -56,11 +56,7 @@ C.models(
     "fail abs(deviation) <= tolerance|deviation_cm=v.quantize(deviation, '0.01');"
     "deviation_pct=pct(deviation, spec);within_tolerance=abs(deviation) <= tolerance;"
     "margin_cm=v.quantize(tolerance - abs(deviation), '0.01')|One measurement against spec "
-    "plus/minus tolerance, exact deviation.."
-)
-
-
-C.models(
+    "plus/minus tolerance, exact deviation..",
     "rework-cost|quantity:i minutes_each labour_rate_cents_per_minute:i "
     "material_cents_each:i=0|qty:integer+dec:quantity,minutes:decimal:minutes_each,"
     "rework_cost_rate:integer+dec:labour_rate_cents_per_minute,"
@@ -86,10 +82,6 @@ C.models(
     "tolerance=v.quantize(tolerance, '0.01');utilisation_pct=pct(delta, tolerance);"
     "band='invisible' if delta < 1 else 'slight' if delta < 2 else 'visible' if delta < 3.5 "
     "else 'obvious'|Delta-E shade verdict against buyer tolerance bands..",
-)
-
-
-C.models(
     "escape-rate|packed_pieces:i escaped_defects:i|packed:positive_int+dec:packed_pieces,"
     "escaped:integer+dec:escaped_defects|-|-|escape_ppm=int((escaped * 1000000 / "
     "packed).to_integral_value());escape_pct=pct(escaped, packed)|Defects escaping endline "

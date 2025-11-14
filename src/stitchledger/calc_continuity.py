@@ -79,11 +79,7 @@ C.models(
     "allowance_share_pct=pct(allowance, lay_fabric) if allowance else '0.00'|Extra fabric "
     "splices consume when a lay spans several rolls.~Each roll change inside a lay overlaps "
     "the marker by the splice allowance on every ply it touches, the allowance is stated per "
-    "lay and as a share of lay fabric so cutting can price short rolls."
-)
-
-
-C.models(
+    "lay and as a share of lay fabric so cutting can price short rolls.",
     "roll-end-loss|required_m roll_length_m end_loss_m=1.5|required:positive:required_m,"
     "roll_length:positive:roll_length_m,end_loss:decimal:end_loss_m|!2:bad_roll:end_loss_m "
     "must be below roll_length_m:end_loss >= roll_length;usable=roll_length - end_loss;"
@@ -101,10 +97,6 @@ C.models(
     "metres so panels still measure after shrinkage and growth.~Cut length must survive wash "
     "shrinkage, knit growth after relaxation works the other way. Net compensation is stated "
     "so a buyer-approved shrinkage figure is never silently absorbed.",
-)
-
-
-C.models(
     "shade-blend-ratio|lot_a_m lot_b_m target_m|lot_a:decimal:lot_a_m,lot_b:decimal:lot_b_m,"
     "target:positive:target_m|!2:shortfall:combined lots cannot cover target_m::lot_a + lot_b "
     "< target;use_a=min(lot_a, target * lot_a / (lot_a + lot_b)) if lot_a + lot_b else "

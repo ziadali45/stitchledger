@@ -146,11 +146,7 @@ C.models(
     "timed additions for level exhaustion.~Salt drives dye onto cotton, adding it all at once "
     "strikes the shade unlevel. Three or more additions at a stated interval is the gradual "
     "profile, fewer is a strike risk the verdict names. The dosing span runs from first to "
-    "last addition, so the cycle plan can place fixation after the final addition lands."
-)
-
-
-C.models(
+    "last addition, so the cycle plan can place fixation after the final addition lands.",
     "dye-recipe-scale|fabric_kg dye_pct_owf salt_g_per_litre alkali_g_per_litre liquor_ratio|"
     "fabric:positive:fabric_kg,dye_pct:positive:dye_pct_owf,salt_g:decimal:salt_g_per_litre,"
     "alkali_g:decimal:alkali_g_per_litre,ratio:positive:liquor_ratio|bath=bath_litres(fabric, "
@@ -161,11 +157,7 @@ C.models(
     "kilograms of dye, salt and alkali.~Dye is percent on weight of fabric, salt and alkali "
     "are grams per litre of bath, so they scale with bath volume, not fabric weight. Confusing "
     "the two bases is the classic recipe error: doubling fabric at the same liquor ratio "
-    "doubles both, but tightening the ratio cuts salt and alkali while dye is unchanged."
-)
-
-
-C.models(
+    "doubles both, but tightening the ratio cuts salt and alkali while dye is unchanged.",
     "colour-strength-adjust|standard_strength_bp:bp batch_strength_bp:bp recipe_dye_kg|"
     "standard:bp_frac:standard_strength_bp,batch:bp_frac:batch_strength_bp,"
     "recipe:positive:recipe_dye_kg|!2:out_of_range:strength must be positive::standard <= 0 or "

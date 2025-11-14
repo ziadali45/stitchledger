@@ -92,10 +92,6 @@ C.models(
     "factor.~The moisture factor is grams of desiccant per cubic metre for the route and "
     "season, stated by the packaging supplier, sachets round up per carton because a part "
     "sachet cannot be shared between cartons once they are sealed.",
-)
-
-
-C.models(
     "ironing-steam-use|garments:i steam_g_per_garment ironers:i efficiency_bp:bp=8500|"
     "garments:positive_int:garments,steam_g:positive:steam_g_per_garment,"
     "ironers:positive_int:ironers,efficiency:bp_frac:efficiency_bp|"

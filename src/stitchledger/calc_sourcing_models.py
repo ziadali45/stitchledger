@@ -45,10 +45,6 @@ C.models(
     "Supplier quality cost from defect rate and rework price.~Units times defect rate times "
     "rework cost states hidden price of a cheap supplier, defects beside cost keep the "
     "conversation on pieces, not percentages alone.",
-)
-
-
-C.models(
     "supplier-concentration-share|supplier_units:i total_units:i|"
     "supplier_units:positive_int:supplier_units,total_units:positive_int:total_units|"
     "!2:out_of_range:supplier_units cannot exceed total_units:supplier_units:supplier_units > "

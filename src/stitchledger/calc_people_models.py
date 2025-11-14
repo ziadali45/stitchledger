@@ -174,10 +174,6 @@ C.models(
     "20|wearers_per_session=v.quantize(Decimal(wearers) / sessions, '0.1');"
     "total_minutes=v.quantize(minutes * sessions, '0.1')|Fitting-session capacity against the "
     "wearer population..",
-)
-
-
-C.models(
     "trainee-ramp-output|target_pieces_per_day ramp_weeks:i start_bp:bp=4000|"
     "target:positive:target_pieces_per_day,weeks:positive_int:ramp_weeks,"
     "start:bp_frac:start_bp|!2:out_of_range:start_bp must be inside 1..9999:start_bp:not 0 < "
@@ -189,11 +185,7 @@ C.models(
     "trainee produces across a linear ramp to target output.~Efficiency climbs linearly from "
     "the stated start share to full target over the ramp weeks, five days a week. The "
     "shortfall against a mature operator is the capacity planning must not promise from a new "
-    "hire's first month."
-)
-
-
-C.models(
+    "hire's first month.",
     "wage-per-earned-minute|monthly_wage_cents:i attended_minutes:i efficiency_bp:bp|"
     "wage:positive_int+dec:monthly_wage_cents,attended:positive_int+dec:attended_minutes,"
     "efficiency:bp_frac:efficiency_bp|!2:out_of_range:efficiency_bp must be inside "
@@ -218,10 +210,6 @@ C.models(
     "output.~Each leaver costs recruitment and training cash and a training period at partial "
     "output, valued here in pieces so production and finance see the same churn bill in their "
     "own units.",
-)
-
-
-C.models(
     "skill-premium-mix|grade_counts:t grade_wages_cents:t|counts:int_list:grade_counts,"
     "wages:int_list:grade_wages_cents|grades=paired_lengths(counts, wages, "
     "'grade_counts/grade_wages_cents');headcount=sum(counts);!2:out_of_range:grade counts must "

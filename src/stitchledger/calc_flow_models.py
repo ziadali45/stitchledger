@@ -63,10 +63,6 @@ C.models(
     "from order lines, picker rate and headcount.~Lines are the work unit, not orders: a wave "
     "of multi-line orders takes proportionally longer. Picker-hours state the labour the wave "
     "consumes even when headcount compresses the clock time.",
-)
-
-
-C.models(
     "pallet-layer-orientation|pallet_length_cm pallet_width_cm carton_length_cm "
     "carton_width_cm|pallet_length:positive:pallet_length_cm,"
     "pallet_width:positive:pallet_width_cm,carton_length:positive:carton_length_cm,"
@@ -80,11 +76,7 @@ C.models(
     "Cartons per pallet layer in each orientation, best first.~Rotating the carton ninety "
     "degrees changes how the layer tiles, the better orientation and its area utilisation are "
     "stated, with overhang refused by construction -- a carton larger than the pallet in both "
-    "orientations is unusable input, not zero layers."
-)
-
-
-C.models(
+    "orientations is unusable input, not zero layers.",
     "returns-processing-capacity|returns_per_day:i inspection_minutes staff:i "
     "shift_minutes=480 resellable_bp:bp=7000|returns:positive_int:returns_per_day,"
     "minutes_each:positive:inspection_minutes,staff:positive_int:staff,"
@@ -99,11 +91,7 @@ C.models(
     "or not the bench is staffed, capacity is staff shift minutes over inspection minutes per "
     "return. A daily backlog compounds into the returns area, so the verdict names the "
     "shortfall in units per day, and resellable share states how much of the processed flow "
-    "returns to stock."
-)
-
-
-C.models(
+    "returns to stock.",
     "trailer-cube-utilisation|trailer_cbm carton_cbm cartons:i carton_kg payload_kg|"
     "trailer_cbm:positive:trailer_cbm,carton_cbm:positive:carton_cbm,"
     "cartons:positive_int:cartons,carton_kg:positive:carton_kg,payload:positive:payload_kg|"

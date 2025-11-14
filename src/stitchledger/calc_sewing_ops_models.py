@@ -144,10 +144,6 @@ C.models(
     "elapsed shift share for a panel batch.~Linking is hand-paced work after the machine, "
     "total minutes over operators is elapsed time, and against a shift it states whether "
     "linking or knitting gates the order.",
-)
-
-
-C.models(
     "bobbin-capacity-plan|bobbin_thread_m seam_length_m garments:i waste_bp:bp=500|"
     "bobbin_thread:positive:bobbin_thread_m,seam_length:positive:seam_length_m,"
     "garment_count:positive_int:garments,waste:bp_frac:waste_bp|thread_per_garment=seam_length "
@@ -188,10 +184,6 @@ C.models(
     "speed and efficiency.~Nameplate stitches per minute overstates a shift, dividing by the "
     "efficiency share states the minutes the panel really occupies the bed, which is what "
     "capacity planning consumes.",
-)
-
-
-C.models(
     "presser-foot-pressure|spring_force_n foot_area_cm2 fabric_layers:i|"
     "spring_force:positive:spring_force_n,foot_area:positive:foot_area_cm2,"
     "layer_count:positive_int:fabric_layers|pressure=spring_force / foot_area|='marking_risk' "

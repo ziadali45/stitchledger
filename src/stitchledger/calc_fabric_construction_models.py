@@ -62,10 +62,6 @@ C.models(
     "carries it twice. The extra area over the run is what pattern engineering can win back by "
     "narrowing allowances where the seam construction allows it, stated in square metres and "
     "percent.",
-)
-
-
-C.models(
     "weft-consumption|ppi width_cm length_m weft_ne|ppi:positive:ppi,"
     "width_cm:positive:width_cm,length:positive:length_m,weft_ne:positive:weft_ne|picks=ppi * "
     "PER_METRE * length;weft_km=picks * (width_cm / 100) / 1000;weft_kg=weft_km * "
@@ -74,11 +70,7 @@ C.models(
     "'0.0001')|Weft yarn length and weight woven into a fabric length.~Picks per metre is ppi "
     "x 39.3701, each pick spans the fabric width, so total weft kilometres times tex gives "
     "kilograms. The per-metre figure is the costing input: weft cost per fabric metre is "
-    "weft_kg_per_m times the yarn price per kilogram."
-)
-
-
-C.models(
+    "weft_kg_per_m times the yarn price per kilogram.",
     "fabric-thickness|gsm density=1.50 porosity_bp:bp=7000|gsm:positive:gsm,"
     "density:positive:density,porosity:bp_frac:porosity_bp|!2:out_of_range:porosity_bp must be "
     "below 10000:porosity_bp:porosity >= 1;solid_mm=gsm / (1000 * density);thickness=solid_mm "
@@ -99,10 +91,6 @@ C.models(
     "inserted per hour is rpm x 60 x efficiency, dividing by picks per metre (ppi x 39.3701) "
     "gives metres per hour. The theoretical figure at full efficiency is stated beside the "
     "planned one so the efficiency loss is a number, not a footnote.",
-)
-
-
-C.models(
     "fabric-gsm-construction|epi ppi warp_ne weft_ne crimp_bp:bp=500|epi:positive:epi,"
     "ppi:positive:ppi,warp_ne:positive:warp_ne,weft_ne:positive:weft_ne,crimp:bp_frac:crimp_bp|"
     "factor=Decimal('23.25') * (1 + crimp);warp_gsm=factor * epi / warp_ne;weft_gsm=factor * "

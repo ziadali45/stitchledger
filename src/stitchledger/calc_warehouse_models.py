@@ -102,10 +102,6 @@ C.models(
     "kwh_per_m2=v.quantize(energy_kwh / area_m2, '0.0001')|Warehouse energy cost per square "
     "metre at a stated rate.~Energy over floor area is the occupancy cost nobody budgets, per "
     "square metre it compares lighting and HVAC choices across sites on one figure.",
-)
-
-
-C.models(
     "picking-accuracy-rate|picks:i errors:i|pick_count:positive_int:picks,"
     "error_count:positive_int:errors|!2:out_of_range:errors cannot exceed "
     "picks:errors:error_count > pick_count;accuracy=Decimal(pick_count - error_count) / "

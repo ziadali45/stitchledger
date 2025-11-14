@@ -120,10 +120,6 @@ C.models(
     "damage cost at a stated damage rate.~Damage rate times cartons times carton value is the "
     "expected loss the insurance and packaging decisions are priced against, per shipment "
     "rather than per claim.",
-)
-
-
-C.models(
     "carrier-reliability-score|shipments:i on_time:i late_days|"
     "shipment_count:positive_int:shipments,on_time_count:positive_int:on_time,"
     "late_days:positive:late_days|!2:out_of_range:on_time cannot exceed "

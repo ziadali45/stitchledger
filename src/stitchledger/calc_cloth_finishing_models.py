@@ -168,10 +168,6 @@ C.models(
     "cost per garment and across the order.~Coated zips price by length, so centimetres times "
     "the rate is the per-garment trim cost buyers challenge first, across the order it states "
     "the purchase commitment.",
-)
-
-
-C.models(
     "coating-add-on|coating_gsm fabric_gsm solids_bp:bp|coating_gsm:positive:coating_gsm,"
     "base_gsm:positive:fabric_gsm,solids:bp_frac:solids_bp|!2:out_of_range:solids_bp must be "
     "positive:solids_bp:solids <= 0;wet_paste=coating_gsm / solids|heavy_coating light_coating "
