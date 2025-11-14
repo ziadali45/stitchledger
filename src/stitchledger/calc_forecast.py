@@ -202,11 +202,7 @@ C.models(
     "point > 0 else None|Prediction interval around a point forecast from its error "
     "spread.~Fabric booked at the upper bound covers the stated service level, the width "
     "against the forecast itself says whether the forecast is precise enough to commit greige "
-    "fabric or only yarn."
-)
-
-
-C.models(
+    "fabric or only yarn.",
     "forecast-error|actual:t forecast:t|actual:decimal_list:actual,"
     "forecast:decimal_list:forecast|periods=paired_lengths(actual, forecast, "
     "'actual/forecast');errors=[actual[slot] - forecast[slot] for slot in range(periods)];"

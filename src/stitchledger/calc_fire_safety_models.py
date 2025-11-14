@@ -99,10 +99,6 @@ C.models(
     "required_detectors=ceil(area_m2 / spacing_area)|Smoke detector coverage area each against "
     "spacing provision.~Area per detector against the spacing square states whether detection "
     "coverage is dense enough to catch a smouldering bale before it is a compartment fire.",
-)
-
-
-C.models(
     "fire-drill-coverage|workers:i trained:i drills_per_year:i|"
     "worker_count:positive_int:workers,trained_count:positive_int:trained,"
     "drill_count:positive_int:drills_per_year|!2:out_of_range:trained cannot exceed "

@@ -231,10 +231,6 @@ C.models(
     "against separate direct trips per stop.~Direct trips pay the depot leg for every supplier,"
     " a milk run pays it once and chains stops. Stop handling time is charged per stop at a "
     "stated minute rate so a long chain of small pickups cannot look free.",
-)
-
-
-C.models(
     "cold-chain-excursion|readings_c:t threshold_c interval_minutes=60|"
     "readings:decimal_list:readings_c,threshold:decimal:threshold_c,"
     "interval:positive:interval_minutes|excesses=[max(reading - threshold, Decimal(0)) for "

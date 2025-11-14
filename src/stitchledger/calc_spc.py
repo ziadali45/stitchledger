@@ -133,10 +133,6 @@ C.models(
     "spread evenly.~Clustered defects point at one operator, machine or fabric lot, the share "
     "in the worst bundles against their piece share is the signal, stated as a concentration "
     "ratio.",
-)
-
-
-C.models(
     "escape-cost|shipped_pieces:i defect_bp:bp detection_bp:bp cost_cents_per_escape:i|"
     "shipped:positive_int:shipped_pieces,defect_bp:bp_frac:defect_bp,"
     "detection_bp:bp_frac:detection_bp,cost_per_escape:positive_int+dec:cost_cents_per_escape|"

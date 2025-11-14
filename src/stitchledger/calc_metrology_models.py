@@ -101,10 +101,6 @@ C.models(
     "opportunities=unit_count * opportunities|Defects per million opportunities from counts "
     "and chances.~Defects over units times opportunities, scaled to a million, is DPMO, stated "
     "beside defects per unit it keeps complex garments comparable with simple ones.",
-)
-
-
-C.models(
     "gauge-repeatability-share|repeatability_sd process_sd|repeat_sd:positive:repeatability_sd,"
     "process_sd:positive:process_sd|total_var=repeat_sd ** 2 + process_sd ** 2;share=repeat_sd "
     "** 2 / total_var|gauge_noisy gauge_quiet share > Decimal('0.1')|"
@@ -120,10 +116,6 @@ C.models(
     "2, '0.0001');sample_size=sample_size|Standard error of a measurement mean at stated "
     "sample size.~Sample standard deviation over root sample size states how far the reported "
     "mean may sit from truth, it prices larger samples against tighter decisions in one figure.",
-)
-
-
-C.models(
     "process-capability-index|spec_low spec_high process_mean process_sd|low:decimal:spec_low,"
     "high:decimal:spec_high,mean:decimal:process_mean,sd:positive:process_sd|"
     "!2:out_of_range:spec_high must exceed spec_low:spec_high:high <= low;cpk=min((high - "

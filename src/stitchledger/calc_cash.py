@@ -123,11 +123,7 @@ C.models(
     "cash_cents=note - deduction;invoice_after_cents=invoice - deduction|Debit-note recovery "
     "split between cash and invoice deduction.~Buyers often deduct part of a debit note from "
     "the next invoice and wire the rest, the split must still sum to the note, with the "
-    "deduction capped at the invoice value so it cannot go negative."
-)
-
-
-C.models(
+    "deduction capped at the invoice value so it cannot go negative.",
     "cash-conversion-cycle|inventory_days:i receivable_days:i payable_days:i "
     "daily_cost_cents:i|inventory_days:integer:inventory_days,"
     "receivable_days:integer:receivable_days,payable_days:integer:payable_days,"

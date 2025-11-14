@@ -121,10 +121,6 @@ C.models(
     "cartons|usable_cbm=v.quantize(usable, '0.0001');cartons_fit=cartons;"
     "used_cbm=v.quantize(used, '0.0001');fill_pct=pct(used, container)|Whole cartons that fit "
     "a container at a usable-volume share..",
-)
-
-
-C.models(
     "tna-buffer|remaining_task_days:i available_days:i buffer_bp:bp=1000|"
     "remaining:positive_int+dec:remaining_task_days,available:integer+dec:available_days,"
     "buffer_bp:bp_frac:buffer_bp|!2:out_of_range:available days and buffer cannot be "

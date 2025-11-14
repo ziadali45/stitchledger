@@ -99,10 +99,6 @@ C.models(
     "repellency minimum.~Millimetres of water column held before penetration is the rainwear "
     "claim, margin states whether coating variation still leaves the garment waterproof as "
     "sold.",
-)
-
-
-C.models(
     "ph-extract-margin|extract_ph min_ph max_ph|extract_ph:positive:extract_ph,"
     "min_ph:positive:min_ph,max_ph:positive:max_ph|!2:out_of_range:min_ph must be below "
     "max_ph:min_ph:min_ph >= max_ph;margin=min(extract_ph - min_ph, max_ph - extract_ph)|"

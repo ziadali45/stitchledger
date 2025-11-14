@@ -143,11 +143,7 @@ C.models(
     "total_airflow_m3_per_hour=v.quantize(Decimal(fans) * airflow, '0.1');fans_needed=needed;"
     "extra_fans=max(needed - fans, 0)|Air changes per hour against target, fans needed to "
     "reach it.~ACH is total fan airflow over room volume. The fan count that reaches target at "
-    "the same unit airflow states whether the gap is one fan or a redesign."
-)
-
-
-C.models(
+    "the same unit airflow states whether the gap is one fan or a redesign.",
     "compressed-air-leak-cost|leak_litres_per_second hours_per_day days_per_year:i "
     "cost_cents_per_m3|leak:positive:leak_litres_per_second,hours:positive:hours_per_day,"
     "days:positive_int:days_per_year,cost_per_m3:positive:cost_cents_per_m3|"
@@ -172,10 +168,6 @@ C.models(
     "makeup replaces it cold. The loss is blowdown mass times 4.186 kJ/kg/C times the rise "
     "from makeup temperature to 100 C, converted at 3600 kJ per kWh. Latent heat is not "
     "claimed: this is the floor of the loss.",
-)
-
-
-C.models(
     "diesel-storage-autonomy|tank_litres usable_bp:bp=9000 consumption_litres_per_hour "
     "required_hours=72|tank:positive:tank_litres,usable_share:bp_frac:usable_bp,"
     "consumption:positive:consumption_litres_per_hour,required:positive:required_hours|"
@@ -188,11 +180,7 @@ C.models(
     "tank_litres_needed=v.quantize(required * consumption / usable_share, '0.1')|Generator "
     "diesel autonomy from usable tank volume.~Nameplate tank volume overstates usable fuel: "
     "the unusable heel and expansion space come off first. Shortfall litres price the "
-    "additional storage a stated autonomy requirement needs."
-)
-
-
-C.models(
+    "additional storage a stated autonomy requirement needs.",
     "generator-load-factor|rated_kw avg_load_kw peak_load_kw hours:i fuel_litres_per_kwh|"
     "rated:positive:rated_kw,average:positive:avg_load_kw,peak:positive:peak_load_kw,"
     "hours:positive_int:hours,fuel_rate:positive:fuel_litres_per_kwh|"

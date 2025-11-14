@@ -29,10 +29,6 @@ C.models(
     "ceiling.~Codes cap total weekly hours including overtime. The average is computed from "
     "paid hours over the whole workforce and period, so a compliant average built on a few "
     "extreme rosters still shows its utilisation of the ceiling.",
-)
-
-
-C.models(
     "rest-day-compliance|workers:i workers_without_rest_day:i period_days:i=28|"
     "workers:positive_int:workers,without:nonnegative_int:workers_without_rest_day,"
     "period:positive_int:period_days|!2:out_of_range:workers_without_rest_day cannot exceed "
@@ -87,10 +83,6 @@ C.models(
     "six-month retention after it.~Return rate alone can hide exits in the months after "
     "return. Retention among returners is stated beside it, and the combined share of leavers "
     "still employed at six months is the figure a code audit should ask for.",
-)
-
-
-C.models(
     "overtime-cap-compliance|overtime_hours workers:i cap_hours_per_worker=12 period_weeks:i=4|"
     "overtime:decimal:overtime_hours,workers:positive_int:workers,"
     "cap:positive:cap_hours_per_worker,weeks:positive_int:period_weeks|"
@@ -103,11 +95,7 @@ C.models(
     "overtime_per_worker_week=v.quantize(per_worker / weeks)|Average overtime per worker "
     "against a stated cap.~Total overtime hides concentration: the average against cap is the "
     "auditable figure, and excess hours price the additional headcount at cap that would have "
-    "absorbed them."
-)
-
-
-C.models(
+    "absorbed them.",
     "grievance-resolution-rate|raised:i resolved:i resolved_within_target:i target_days:i=14 "
     "avg_resolution_days|raised:positive_int:raised,resolved:nonnegative_int:resolved,"
     "within:nonnegative_int:resolved_within_target,target:positive_int:target_days,"

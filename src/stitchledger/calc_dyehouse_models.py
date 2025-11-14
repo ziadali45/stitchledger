@@ -77,10 +77,6 @@ C.models(
     "litres_per_kg_stage=v.quantize(per_kg / stage_count)|Rinse water per kilogram and per "
     "stage after dyeing.~Rinsing is half the dyehouse water bill, litres per kilogram split by "
     "stage states where counter-flow rinsing would save before new machines are bought.",
-)
-
-
-C.models(
     "colour-match-delta-e|delta_l delta_a delta_b tolerance|delta_l:decimal:delta_l,"
     "delta_a:decimal:delta_a,delta_b:decimal:delta_b,tolerance:positive:tolerance|"
     "delta_e=(delta_l * delta_l + delta_a * delta_a + delta_b * delta_b).sqrt()|shade_off "
@@ -88,11 +84,7 @@ C.models(
     "tolerance=v.quantize(tolerance, '0.0001');margin=v.quantize(tolerance - delta_e, "
     "'0.0001')|Colour difference from Lab deltas against buyer tolerance.~Delta E is the "
     "root-sum-square of lightness and chromatic differences, against tolerance it states pass "
-    "or re-dye without an argument under the light box."
-)
-
-
-C.models(
+    "or re-dye without an argument under the light box.",
     "lab-dip-approval-rate|dips:i approved:i rounds:i|dip_count:positive_int:dips,"
     "approved_count:positive_int:approved,round_count:positive_int:rounds|"
     "!2:out_of_range:approved cannot exceed dips:approved:approved_count > dip_count;"

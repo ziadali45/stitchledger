@@ -152,10 +152,6 @@ C.models(
     "cup:positive:cup_depth_cm|-|mould_matches mould_off abs(mould - cup) <= Decimal('0.5')|"
     "depth_margin_cm=v.quantize(mould - cup, '0.01')|Moulded cup depth against the graded cup "
     "depth..",
-)
-
-
-C.models(
     "dart-intake-distribution|hip_cm waist_cm darts:i|hip:positive:hip_cm,"
     "waist:positive:waist_cm,dart_count:positive_int:darts|intake=hip - waist;"
     "!2:out_of_range:hip_cm must exceed waist_cm for dart intake:hip_cm:intake <= 0;"

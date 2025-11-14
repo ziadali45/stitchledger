@@ -157,10 +157,6 @@ C.models(
     "ventilation_low mesh >= required|margin_bp=mesh - required;"
     "mesh_pct=v.quantize(Decimal(mesh) / 100, '0.01')|Mesh panel share against the ventilation "
     "requirement..",
-)
-
-
-C.models(
     "rest-break-ratio|break_minutes:i shift_minutes:i|break_minutes:positive_int:break_minutes,"
     "shift_minutes:positive_int:shift_minutes|!2:out_of_range:break_minutes cannot exceed "
     "shift_minutes:break_minutes:break_minutes > shift_minutes;share=Decimal(break_minutes) / "

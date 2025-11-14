@@ -135,10 +135,6 @@ C.models(
     "seconds are stitches over revolutions per second, at typical bartack counts that is under "
     "two seconds, so handling sets capacity and the sewing share shows how little a faster "
     "machine would buy.",
-)
-
-
-C.models(
     "elastic-stretch-ratio|relaxed_cm stretched_cm recovery_bp:bp=9500|"
     "relaxed:positive:relaxed_cm,stretched:positive:stretched_cm,recovery:bp_frac:recovery_bp|"
     "!2:out_of_range:stretched_cm must not be below relaxed_cm:stretched_cm:stretched < "

@@ -141,10 +141,6 @@ C.models(
     "days.~Sales carried for collection days at the cost of capital is the price of buyer "
     "terms, per garment order it belongs in the price negotiation, not in year-end interest "
     "surprise.",
-)
-
-
-C.models(
     "overdraft-utilisation-cost|limit:m drawn:m rate_bp:bp days:i|"
     "limit_cents:positive_int:limit,drawn_cents:positive_int:drawn,rate_share:bp_frac:rate_bp,"
     "day_count:positive_int:days|!2:out_of_range:drawn cannot exceed limit:drawn:drawn_cents > "

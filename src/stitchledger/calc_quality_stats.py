@@ -156,10 +156,6 @@ C.models(
     "against the order size matrix.~A size set that misses the extreme sizes hides grading "
     "problems, coverage counts sampled sizes and names whether both extremes of the ordered "
     "range were included.",
-)
-
-
-C.models(
     "p-chart-limits|total_inspected:i total_defects:i subgroup_size:i|"
     "inspected:integer:total_inspected,defects:integer:total_defects,"
     "subgroup:integer:subgroup_size|!2:out_of_range:inspected and subgroup_size must be "
@@ -171,11 +167,7 @@ C.models(
     "'0.0001');subgroup_size=subgroup|Three-sigma control limits for a defect proportion "
     "p-chart.~The centre line is the pooled defect rate, limits widen for small subgroups, "
     "which is why a single bad hour in a small sample is not automatically a special cause. "
-    "The lower limit floors at zero."
-)
-
-
-C.models(
+    "The lower limit floors at zero.",
     "tolerance-stack|tolerance_each_mm components:i clearance_mm|"
     "each:positive:tolerance_each_mm,components:positive_int:components,"
     "clearance:decimal:clearance_mm|worst=each * components;rss=each * "

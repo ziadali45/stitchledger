@@ -97,10 +97,6 @@ C.models(
     "required_crew_hours_per_week=v.quantize(required_crew);"
     "extra_crew_hours_per_week=v.quantize(max(required_crew - crew, Decimal(0)))|Weeks of crew "
     "time the open backlog represents against target..",
-)
-
-
-C.models(
     "replacement-payback|new_machine_cost_cents:i annual_downtime_hours "
     "downtime_cost_cents_per_hour:i annual_repair_cents:i=0|"
     "cost:positive_int:new_machine_cost_cents,"

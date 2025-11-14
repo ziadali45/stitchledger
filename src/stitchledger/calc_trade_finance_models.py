@@ -106,10 +106,6 @@ C.models(
     "cost of a credit note ageing before it is used.~A credit note is cash owed back to the "
     "buyer, ageing it ties up the same capital as a late invoice, priced here per day so "
     "settlement timing is a stated decision.",
-)
-
-
-C.models(
     "royalty-advance-recoupment|advance:m royalty_bp:bp sales_value:m|"
     "advance_cents:positive_int:advance,royalty_rate:bp_frac:royalty_bp,"
     "sales_cents:integer:sales_value|!2:out_of_range:royalty_bp must be "

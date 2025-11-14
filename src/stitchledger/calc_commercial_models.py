@@ -174,10 +174,6 @@ C.models(
     "against order value.~Greige and dyed fabric are paid for months before shipment while "
     "buyer deposits cover part, the uncovered commitment ratio is the working-capital risk if "
     "a buyer cancels after dyeing.",
-)
-
-
-C.models(
     "buyer-payment-behaviour|invoice_days_late:t invoice_cents:t terms_days:i|"
     "days_late:decimal_list:invoice_days_late,amounts:decimal_list:invoice_cents,"
     "terms:positive_int:terms_days|invoices=paired_lengths(days_late, amounts, "

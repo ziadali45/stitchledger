@@ -78,10 +78,6 @@ C.models(
     "garments_affected=affected_count|Recall exposure cost from affected garments and unit "
     "cost.~Affected garments times remedy cost is recall exposure, per-recall figure beside it "
     "states whether quality prevention is cheaper than the failure it prevents.",
-)
-
-
-C.models(
     "scan-accuracy-rate|scans:i missed:i|scan_count:positive_int:scans,"
     "missed_count:integer:missed|!2:out_of_range:missed must be between zero and "
     "scans:missed:missed_count < 0 or missed_count > scan_count;accuracy=Decimal(scan_count - "
