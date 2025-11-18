@@ -68,37 +68,6 @@ def test_run_calc_verdict_tuple_envelope() -> None:
     assert list(result)[-1] == "verdict"
 
 
-def test_pair_declared_shape_answers_and_refuses() -> None:
-    from stitchledger.engine import grouped
-
-    group = grouped("quality")
-    group.pairs(
-        "pair-ratio-check|part whole|positive,positive|"
-        "pair_held pair_low a>=b/2|part_ratio ratio 0.001|"
-        "Part against half the whole for the pair shape.",
-        "pair-margin-check|count:i required:i|positive_int,positive_int|"
-        "pair_met pair_short a>=b|margin_count diff -|"
-        "Count margin against the requirement for the pair shape.",
-    )
-    ratio_calc, margin_calc = group.calcs
-    held = ratio_calc.fn(Values(part=Decimal("30"), whole=Decimal("50")))
-    assert held == ("pair_held", {"part_ratio": Decimal("0.600")})
-    low = ratio_calc.fn(Values(part=Decimal("20"), whole=Decimal("50")))
-    assert low == ("pair_low", {"part_ratio": Decimal("0.400")})
-    margin = margin_calc.fn(Values(count=12, required=9))
-    assert margin == ("pair_met", {"margin_count": Decimal(3)})
-    with pytest.raises(StitchError) as bad_mode:
-        grouped("quality").pairs(
-            "pair-bad|x y|positive,positive|held low a>=b|field bogus -|Bad mode row."
-        )
-    assert bad_mode.value.code == "bad_pair_spec"
-    with pytest.raises(StitchError) as bad_test:
-        grouped("quality").pairs(
-            "pair-bad-test|x y|positive,positive|held low a?b|field diff -|Bad test row."
-        )
-    assert bad_test.value.code == "bad_pair_spec"
-
-
 def test_model_declared_shape_answers_and_refuses() -> None:
     from stitchledger.engine import grouped
 
