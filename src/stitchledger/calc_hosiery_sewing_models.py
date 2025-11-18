@@ -31,21 +31,13 @@ def sleepwear_set_completeness(values: Values) -> CalcResult:
     }
 
 
-C.margins(
-    "hosiery-welt-grip|elastic_power_cn required_cn|"
-    "welt_holds|welt_slips|margin_cn|0.1|"
-    "Welt elastic power against the stay-up requirement."
-)
-
-
-C.bps(
-    "dance-leotard-stretch|leotard_stretch_bp:bp required_bp:bp|"
-    "stretch_held|stretch_restricts|"
-    "Leotard fabric stretch against movement requirement."
-)
-
-
 C.pairs(
+    "hosiery-welt-grip|elastic_power_cn required_cn|positive,positive|"
+    "welt_holds welt_slips a>=b|margin_cn diff 0.1|"
+    "Welt elastic power against the stay-up requirement.",
+    "dance-leotard-stretch|leotard_stretch_bp:bp required_bp:bp|integer,integer|"
+    "stretch_held stretch_restricts a>=b|margin_bp diff -|"
+    "Leotard fabric stretch against movement requirement.",
     "sleepwear-piping-share|piping_metres garment_metres|decimal,positive|"
     "piping_trimmed piping_plain a>0|piping_share_pct pct -|"
     "Piping metres as a share of garment fabric metres.",
