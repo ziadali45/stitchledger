@@ -8,10 +8,10 @@ from stitchledger.commands_common import (
     AS_OF,
     KEY,
     fabric,
-    fabric_rows,
+    fabric_read_rows,
     finance,
     production,
-    production_rows,
+    production_read_rows,
     quality,
     query,
     query_rows,
@@ -140,8 +140,8 @@ def ops_commands() -> list[Command]:
         ),
         row(write, "shipment link-cartons", link_shipment_cartons),
         row(query, "shipment cartons", shipment_cartons, unless="complete"),
-        *production_rows(
-            ("purchase-order mixed-carton-plan", mixed_carton_plan, {"mutation": False}),
+        *production_read_rows(
+            ("purchase-order mixed-carton-plan", mixed_carton_plan),
             (
                 "purchase-order carton-weight-plan",
                 carton_weight_plan,
@@ -241,8 +241,8 @@ def ops_commands() -> list[Command]:
             (AS_OF, opt("required_m", "1236")),
             negative=("risk_present",),
         ),
-        *fabric_rows(
-            ("fabric roll-end-plan", roll_end_plan, ("shortfall",), {"mutation": False}),
+        *fabric_read_rows(
+            ("fabric roll-end-plan", roll_end_plan, ("shortfall",)),
             (
                 "fabric cutting-stock-plan",
                 cutting_stock_plan,
