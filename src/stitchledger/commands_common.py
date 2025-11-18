@@ -21,6 +21,9 @@ from stitchledger.specs import BY_NAME
 fabric = bound("fabric", mutation=True)
 finance = bound("finance")
 production = bound("production", mutation=True)
+# Read boards under a write permission: same permission, no mutation.
+production_read = bound("production")
+fabric_read = bound("fabric")
 quality = bound("quality")
 query = bound("read")
 write = bound("write", mutation=True)
@@ -294,6 +297,8 @@ def _bound_rows(binder: CommandRow) -> Callable[..., list[Command]]:
 fabric_rows = _bound_rows(fabric)
 finance_rows = _bound_rows(finance)
 production_rows = _bound_rows(production)
+production_read_rows = _bound_rows(production_read)
+fabric_read_rows = _bound_rows(fabric_read)
 quality_rows = _bound_rows(quality)
 query_rows = _bound_rows(query)
 write_rows = _bound_rows(write)

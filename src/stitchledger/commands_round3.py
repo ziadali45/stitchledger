@@ -9,6 +9,8 @@ from stitchledger.commands_common import (
     domain_rows,
     finance,
     production,
+    production_read,
+    production_read_rows,
     production_rows,
     query,
     query_rows,
@@ -126,11 +128,10 @@ def washing_commands() -> list[Command]:
             ("wash shrinkage", shrinkage_trend, {"unless": "within"}),
         ),
         row(
-            production,
+            production_read,
             "wash process-board",
             wash_process_board,
             negative=("shrinkage_over_target",),
-            mutation=False,
         ),
     ]
 
@@ -148,10 +149,10 @@ def stock_ageing_commands() -> list[Command]:
 def people_commands() -> list[Command]:
     return [
         row(
-            production, "sewing-line attendance", attendance_impact, unless="normal", mutation=False
+            production_read, "sewing-line attendance", attendance_impact, unless="normal"
         ),
         row(query, "people skill-matrix", skill_matrix, unless="covered"),
-        row(production, "people training-plan", training_plan, unless="at_target", mutation=False),
+        row(production_read, "people training-plan", training_plan, unless="at_target"),
     ]
 
 
@@ -162,7 +163,7 @@ def maintenance_commands() -> list[Command]:
             ("machine board", machine_board, {"unless": "covered", "mutation": False}),
         ),
         row(query, "machine history", machine_history, unless="recorded"),
-        *production_rows(
+        *production_read_rows(
             (
                 "machine downtime-pareto",
                 downtime_pareto_board,
@@ -187,10 +188,10 @@ def maintenance_commands() -> list[Command]:
 
 def energy_commands() -> list[Command]:
     return [
-        row(production, "energy board", energy_board, unless="recorded", mutation=False),
+        row(production_read, "energy board", energy_board, unless="recorded"),
         row(query, "utility-meter history", meter_history, unless="recorded"),
-        *production_rows(
-            ("energy peak-demand", peak_demand_board, ("peak_spike_present",), {"mutation": False}),
+        *production_read_rows(
+            ("energy peak-demand", peak_demand_board, ("peak_spike_present",)),
             (
                 "energy meter-freshness",
                 meter_freshness_board,

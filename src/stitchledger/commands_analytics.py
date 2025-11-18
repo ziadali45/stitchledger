@@ -7,8 +7,8 @@ from stitchledger.commands_common import domain_row as row
 from stitchledger.commands_common import (
     finance,
     finance_rows,
-    production,
-    production_rows,
+    production_read,
+    production_read_rows,
     quality,
     quality_rows,
     query,
@@ -131,7 +131,7 @@ def analytics_commands() -> list[Command]:
             ("sewing-line roster", operator_roster, {"unless": "staffed"}),
             ("sewing-line cover-plan", cover_plan, ("line_down",)),
         ),
-        *production_rows(
+        *production_read_rows(
             (
                 "people efficiency-spread",
                 operator_spread_board,
@@ -209,11 +209,10 @@ def analytics_commands() -> list[Command]:
             ("fabric cover-horizon", fabric_cover_horizon, ("cover_short", "cover_thin")),
         ),
         row(
-            production,
+            production_read,
             "sewing-line efficiency-trend",
             line_efficiency_trend,
             negative=("line_falling",),
-            mutation=False,
         ),
         row(quality, "quality defect-cusum", defect_cusum_board, negative=("defect_drift",)),
         row(finance, "finance cash-gap", cash_gap_board, negative=("funding_gap",)),
@@ -254,14 +253,13 @@ def analytics_commands() -> list[Command]:
             ("fabric trim-cover", trim_cover_days, ("trim_cover_low",)),
         ),
         row(
-            production,
+            production_read,
             "planning bundle-ageing",
             bundle_ageing_board,
             negative=("bundles_aged",),
-            mutation=False,
         ),
         row(query, "planning sample-ageing", sample_ageing_board, negative=("samples_overdue",)),
-        *production_rows(
+        *production_read_rows(
             (
                 "planning machine-downtime",
                 machine_downtime_pareto,
@@ -301,8 +299,8 @@ def analytics_commands() -> list[Command]:
             ),
             ("quality certification-gap", certification_gap_board, ("certification_cliff",)),
         ),
-        *production_rows(
-            ("planning wash-batches", wash_batch_board, ("wash_failures",), {"mutation": False}),
+        *production_read_rows(
+            ("planning wash-batches", wash_batch_board, ("wash_failures",)),
             (
                 "planning label-batches",
                 label_batch_board,
