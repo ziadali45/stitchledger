@@ -8,40 +8,28 @@ from stitchledger.engine import Calc, grouped
 C = grouped("quality")
 
 
-C.margins(
-    "footwear-toe-cap|toe_cap_force_kn required_kn|"
-    "toe_cap_held|toe_cap_weak|margin_kn|0.1|"
-    "Safety toe cap impact resistance against the requirement.",
-    "martial-glove-weight|glove_weight_oz required_oz|"
-    "glove_class_held|glove_light|margin_oz|0.1|"
-    "Sparring glove weight against the class requirement.",
-    "martial-mouthguard|mouthguard_thickness_mm required_mm|"
-    "mouthguard_held|mouthguard_thin|margin_mm|0.01|"
-    "Mouthguard thickness against impact requirement.",
-)
-
-
-C.shares(
-    "martial-shin-guard|shin_guard_length_cm shin_cm|"
-    "1|shin_covered|shin_exposed|coverage_pct|"
-    "Shin guard coverage of the shin bone."
-)
-
-
-C.bps(
-    "martial-headguard|headguard_coverage_bp:bp required_bp:bp|"
-    "headguard_held|headguard_gap|"
-    "Headguard coverage share against the requirement.",
-    "martial-trouser-stretch|trouser_stretch_bp:bp required_bp:bp|"
-    "kick_free|kick_restricted|"
-    "Martial trouser stretch against high-kick requirement.",
-    "martial-rashguard|rashguard_compression_bp:bp required_bp:bp|"
-    "rashguard_held|rashguard_loose|"
-    "Rashguard compression against grappling requirement.",
-)
-
-
 C.pairs(
+    "footwear-toe-cap|toe_cap_force_kn required_kn|positive,positive|"
+    "toe_cap_held toe_cap_weak a>=b|margin_kn diff 0.1|"
+    "Safety toe cap impact resistance against the requirement.",
+    "martial-glove-weight|glove_weight_oz required_oz|positive,positive|"
+    "glove_class_held glove_light a>=b|margin_oz diff 0.1|"
+    "Sparring glove weight against the class requirement.",
+    "martial-mouthguard|mouthguard_thickness_mm required_mm|positive,positive|"
+    "mouthguard_held mouthguard_thin a>=b|margin_mm diff 0.01|"
+    "Mouthguard thickness against impact requirement.",
+    "martial-shin-guard|shin_guard_length_cm shin_cm|positive,positive|"
+    "shin_covered shin_exposed a>=b*1|coverage_pct pct -|"
+    "Shin guard coverage of the shin bone.",
+    "martial-headguard|headguard_coverage_bp:bp required_bp:bp|integer,integer|"
+    "headguard_held headguard_gap a>=b|margin_bp diff -|"
+    "Headguard coverage share against the requirement.",
+    "martial-trouser-stretch|trouser_stretch_bp:bp required_bp:bp|integer,integer|"
+    "kick_free kick_restricted a>=b|margin_bp diff -|"
+    "Martial trouser stretch against high-kick requirement.",
+    "martial-rashguard|rashguard_compression_bp:bp required_bp:bp|integer,integer|"
+    "rashguard_held rashguard_loose a>=b|margin_bp diff -|"
+    "Rashguard compression against grappling requirement.",
     "glove-cuff-coverage|cuff_length_cm wrist_to_elbow_cm|positive,positive|"
     "cuff_gauntlet cuff_wrist a>=b/2|coverage_pct pct -|"
     "Gauntlet cuff coverage of the forearm.",

@@ -7,77 +7,60 @@ from stitchledger.engine import Calc, grouped
 C = grouped("quality")
 
 
-C.bps(
-    "hunting-blaze-orange|blaze_orange_bp:bp required_bp:bp|"
-    "visible_held|visible_low|"
-    "Blaze orange coverage share against visibility requirement.",
-    "hunting-scent-control|scent_control_bp:bp required_bp:bp|"
-    "scent_held|scent_detectable|"
-    "Scent control treatment share against requirement.",
-    "boxing-headguard|headguard_coverage_bp:bp required_bp:bp|"
-    "headguard_held|headguard_gap|"
-    "Headguard coverage share against sparring requirement.",
-    "boxing-groin-guard|groin_guard_coverage_bp:bp required_bp:bp|"
-    "guard_held|guard_gap|"
-    "Groin guard coverage share against requirement.",
-    "cricket-abdominal-guard|box_coverage_bp:bp required_bp:bp|"
-    "guard_held|guard_gap|"
-    "Abdominal guard coverage share against requirement.",
-    "cricket-thigh-pad|thigh_pad_coverage_bp:bp required_bp:bp|"
-    "thigh_covered|thigh_exposed|"
-    "Thigh pad coverage share against requirement.",
-)
-
-
-C.margins(
-    "boxing-glove-weight|glove_weight_oz required_oz|"
-    "glove_class_held|glove_light|margin_oz|0.1|"
-    "Boxing glove weight against the bout requirement.",
-    "boxing-mouthguard|mouthguard_thickness_mm required_mm|"
-    "mouthguard_held|mouthguard_thin|margin_mm|0.01|"
-    "Mouthguard thickness against impact requirement.",
-    "cricket-glove-padding|glove_padding_mm required_mm|"
-    "padding_held|padding_thin|margin_mm|0.01|"
-    "Batting glove padding against impact requirement.",
-    "hockey-glove-padding|glove_padding_mm required_mm|"
-    "padding_held|padding_thin|margin_mm|0.01|"
-    "Hockey glove padding against stick impact requirement.",
-    "hockey-mouthguard|mouthguard_thickness_mm required_mm|"
-    "mouthguard_held|mouthguard_thin|margin_mm|0.01|"
-    "Hockey mouthguard thickness against requirement.",
-)
-
-
-C.shares(
-    "boxing-robe-length|robe_length_cm torso_cm|"
-    "1.5|robe_long|robe_short|robe_share_pct|"
-    "Ring robe length share of torso.",
-    "cricket-pad-length|pad_length_cm shin_cm|"
-    "1|shin_covered|shin_exposed|coverage_pct|"
-    "Batting pad length coverage of the shin.",
-    "hockey-shin-guard|shin_guard_length_cm shin_cm|"
-    "1|shin_covered|shin_exposed|coverage_pct|"
-    "Shin guard length coverage of the shin.",
-    "hockey-skirt-length|skirt_length_cm thigh_cm|"
-    "0.8|skirt_classic|skirt_short|skirt_share_pct|"
-    "Hockey skirt length proportion of thigh.",
-    "hockey-sock-height|sock_height_cm shin_cm|"
-    "1|shin_covered|shin_exposed|coverage_pct|"
-    "Hockey sock height coverage of the shin.",
-)
-
-
-C.per_kgs(
-    "cricket-sweater-weight|sweater_weight_g body_weight_kg|"
-    "9|sweater_light|sweater_heavy|"
-    "Cricket sweater weight in grams per kilogram of body weight.",
-    "hockey-kit-weight|kit_weight_g body_weight_kg|"
-    "12|kit_light|kit_heavy|"
-    "Hockey kit weight in grams per kilogram of body weight.",
-)
-
-
 C.pairs(
+    "hunting-blaze-orange|blaze_orange_bp:bp required_bp:bp|integer,integer|"
+    "visible_held visible_low a>=b|margin_bp diff -|"
+    "Blaze orange coverage share against visibility requirement.",
+    "hunting-scent-control|scent_control_bp:bp required_bp:bp|integer,integer|"
+    "scent_held scent_detectable a>=b|margin_bp diff -|"
+    "Scent control treatment share against requirement.",
+    "boxing-headguard|headguard_coverage_bp:bp required_bp:bp|integer,integer|"
+    "headguard_held headguard_gap a>=b|margin_bp diff -|"
+    "Headguard coverage share against sparring requirement.",
+    "boxing-groin-guard|groin_guard_coverage_bp:bp required_bp:bp|integer,integer|"
+    "guard_held guard_gap a>=b|margin_bp diff -|"
+    "Groin guard coverage share against requirement.",
+    "cricket-abdominal-guard|box_coverage_bp:bp required_bp:bp|integer,integer|"
+    "guard_held guard_gap a>=b|margin_bp diff -|"
+    "Abdominal guard coverage share against requirement.",
+    "cricket-thigh-pad|thigh_pad_coverage_bp:bp required_bp:bp|integer,integer|"
+    "thigh_covered thigh_exposed a>=b|margin_bp diff -|"
+    "Thigh pad coverage share against requirement.",
+    "boxing-glove-weight|glove_weight_oz required_oz|positive,positive|"
+    "glove_class_held glove_light a>=b|margin_oz diff 0.1|"
+    "Boxing glove weight against the bout requirement.",
+    "boxing-mouthguard|mouthguard_thickness_mm required_mm|positive,positive|"
+    "mouthguard_held mouthguard_thin a>=b|margin_mm diff 0.01|"
+    "Mouthguard thickness against impact requirement.",
+    "cricket-glove-padding|glove_padding_mm required_mm|positive,positive|"
+    "padding_held padding_thin a>=b|margin_mm diff 0.01|"
+    "Batting glove padding against impact requirement.",
+    "hockey-glove-padding|glove_padding_mm required_mm|positive,positive|"
+    "padding_held padding_thin a>=b|margin_mm diff 0.01|"
+    "Hockey glove padding against stick impact requirement.",
+    "hockey-mouthguard|mouthguard_thickness_mm required_mm|positive,positive|"
+    "mouthguard_held mouthguard_thin a>=b|margin_mm diff 0.01|"
+    "Hockey mouthguard thickness against requirement.",
+    "boxing-robe-length|robe_length_cm torso_cm|positive,positive|"
+    "robe_long robe_short a>=b*1.5|robe_share_pct pct -|Ring robe length share of torso.",
+    "cricket-pad-length|pad_length_cm shin_cm|positive,positive|"
+    "shin_covered shin_exposed a>=b*1|coverage_pct pct -|"
+    "Batting pad length coverage of the shin.",
+    "hockey-shin-guard|shin_guard_length_cm shin_cm|positive,positive|"
+    "shin_covered shin_exposed a>=b*1|coverage_pct pct -|"
+    "Shin guard length coverage of the shin.",
+    "hockey-skirt-length|skirt_length_cm thigh_cm|positive,positive|"
+    "skirt_classic skirt_short a>=b*0.8|skirt_share_pct pct -|"
+    "Hockey skirt length proportion of thigh.",
+    "hockey-sock-height|sock_height_cm shin_cm|positive,positive|"
+    "shin_covered shin_exposed a>=b*1|coverage_pct pct -|"
+    "Hockey sock height coverage of the shin.",
+    "cricket-sweater-weight|sweater_weight_g body_weight_kg|positive,positive|"
+    "sweater_light sweater_heavy a<=b*9|g_per_kg ratio 0.01|"
+    "Cricket sweater weight in grams per kilogram of body weight.",
+    "hockey-kit-weight|kit_weight_g body_weight_kg|positive,positive|"
+    "kit_light kit_heavy a<=b*12|g_per_kg ratio 0.01|"
+    "Hockey kit weight in grams per kilogram of body weight.",
     "hunting-camo-scale|camo_pattern_scale_cm distance_m|positive,positive|"
     "camo_macro camo_micro a>=10|scale_per_metre ratio 0.001|"
     "Camouflage pattern scale against engagement distance.",
