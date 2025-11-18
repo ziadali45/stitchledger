@@ -30,75 +30,87 @@ def surfing_fin_setup(values: Values) -> CalcResult:
     return "fin_setup_matched" if fins == expected else "fin_setup_off", {"expected_fins": expected}
 
 
-C.pairs(
-    "thermal-cuff-length|cuff_length_cm wrist_cm|positive,positive|"
-    "cuff_covers cuff_short a>=b|margin_cm diff 0.1|"
-    "Thumbhole cuff length beyond the wrist measurement.",
-    "glove-length-fit|glove_length_cm hand_length_cm|positive,positive|"
-    "glove_fits glove_short a>=b|ease_cm diff 0.1|Glove length ease over hand length.",
-    "fishing-fly-box-pocket|jacket_pocket_depth_cm fly_box_cm|positive,positive|"
-    "box_fits box_protrudes a>=b|margin_cm diff 0.1|Jacket pocket depth against fly box size.",
-    "surfing-leash-length|leash_length_m board_length_m|positive,positive|"
-    "leash_matched leash_short a>=b|margin_m diff 0.01|Leash length against board length.",
-    "sailing-lifejacket-buoyancy|lifejacket_buoyancy_n required_n|positive,positive|"
-    "buoyancy_held buoyancy_low a>=b|margin_n diff 0.1|"
+C.models(
+    "thermal-cuff-length|cuff_length_cm wrist_cm|"
+    "a:positive:cuff_length_cm,b:positive:wrist_cm|-|cuff_covers cuff_short a>=b|"
+    "margin_cm=v.quantize(a - b, '0.1')|Thumbhole cuff length beyond the wrist measurement.",
+    "glove-length-fit|glove_length_cm hand_length_cm|"
+    "a:positive:glove_length_cm,b:positive:hand_length_cm|-|glove_fits glove_short a>=b|"
+    "ease_cm=v.quantize(a - b, '0.1')|Glove length ease over hand length.",
+    "fishing-fly-box-pocket|jacket_pocket_depth_cm fly_box_cm|"
+    "a:positive:jacket_pocket_depth_cm,b:positive:fly_box_cm|-|box_fits box_protrudes a>=b|"
+    "margin_cm=v.quantize(a - b, '0.1')|Jacket pocket depth against fly box size.",
+    "surfing-leash-length|leash_length_m board_length_m|"
+    "a:positive:leash_length_m,b:positive:board_length_m|-|leash_matched leash_short a>=b|"
+    "margin_m=v.quantize(a - b, '0.01')|Leash length against board length.",
+    "sailing-lifejacket-buoyancy|lifejacket_buoyancy_n required_n|"
+    "a:positive:lifejacket_buoyancy_n,b:positive:required_n|-|"
+    "buoyancy_held buoyancy_low a>=b|margin_n=v.quantize(a - b, '0.1')|"
     "Lifejacket buoyancy against offshore requirement.",
-    "sailing-rope-glove|glove_grip_cn rope_tension_cn|positive,positive|"
-    "rope_held rope_slips a>=b|margin_cn diff 0.1|Sailing glove grip against rope tension.",
-    "sailing-dry-bag|dry_bag_volume_litres gear_volume_litres|positive,positive|"
-    "gear_fits gear_overflows a>=b|margin_litres diff 0.1|Dry bag volume against gear volume.",
-    "sailing-hat-retainer|hat_retainer_cm head_circumference_cm|positive,positive|"
-    "hat_retained hat_lost a>=b|margin_cm diff 0.1|"
+    "sailing-rope-glove|glove_grip_cn rope_tension_cn|"
+    "a:positive:glove_grip_cn,b:positive:rope_tension_cn|-|rope_held rope_slips a>=b|"
+    "margin_cn=v.quantize(a - b, '0.1')|Sailing glove grip against rope tension.",
+    "sailing-dry-bag|dry_bag_volume_litres gear_volume_litres|"
+    "a:positive:dry_bag_volume_litres,b:positive:gear_volume_litres|-|"
+    "gear_fits gear_overflows a>=b|margin_litres=v.quantize(a - b, '0.1')|"
+    "Dry bag volume against gear volume.",
+    "sailing-hat-retainer|hat_retainer_cm head_circumference_cm|"
+    "a:positive:hat_retainer_cm,b:positive:head_circumference_cm|-|"
+    "hat_retained hat_lost a>=b|margin_cm=v.quantize(a - b, '0.1')|"
     "Hat retainer cord length against head circumference.",
-    "fishing-sun-protection|sun_protection_bp:bp required_bp:bp|integer,integer|"
-    "sun_held sun_exposed a>=b|margin_bp diff -|"
-    "Sun protection share against the exposure requirement.",
-    "climbing-trouser-stretch|trouser_stretch_bp:bp required_bp:bp|integer,integer|"
-    "step_free step_restricted a>=b|margin_bp diff -|"
+    "fishing-sun-protection|sun_protection_bp:bp required_bp:bp|"
+    "a:integer+dec:sun_protection_bp,b:integer+dec:required_bp|-|sun_held sun_exposed a>=b|"
+    "margin_bp=a - b|Sun protection share against the exposure requirement.",
+    "climbing-trouser-stretch|trouser_stretch_bp:bp required_bp:bp|"
+    "a:integer+dec:trouser_stretch_bp,b:integer+dec:required_bp|-|"
+    "step_free step_restricted a>=b|margin_bp=a - b|"
     "Climbing trouser stretch against high-step requirement.",
-    "hat-brim-shade|brim_width_cm face_width_cm|positive,positive|"
-    "brim_shades brim_narrow a>=b/2|brim_ratio ratio 0.001|"
+    "hat-brim-shade|brim_width_cm face_width_cm|"
+    "a:positive:brim_width_cm,b:positive:face_width_cm|-|brim_shades brim_narrow a>=b/2|"
+    "brim_ratio=v.quantize(a / b, '0.001')|"
     "Hat brim width against face width for shade coverage.",
-    "fishing-wader-height|wader_height_cm water_depth_cm|positive,positive|"
-    "wader_dry wader_floods a>b|clearance_cm diff 0.1|"
-    "Wader height clearance above wading depth.",
-    "fishing-rain-shell|rain_jacket_head_mm:i required_mm:i|positive_int,positive_int|"
-    "shell_held shell_leaks a>=b|margin_mm diff -|"
+    "fishing-wader-height|wader_height_cm water_depth_cm|"
+    "a:positive:wader_height_cm,b:positive:water_depth_cm|-|wader_dry wader_floods a>b|"
+    "clearance_cm=v.quantize(a - b, '0.1')|Wader height clearance above wading depth.",
+    "fishing-rain-shell|rain_jacket_head_mm:i required_mm:i|"
+    "a:positive_int+dec:rain_jacket_head_mm,b:positive_int+dec:required_mm|-|"
+    "shell_held shell_leaks a>=b|margin_mm=a - b|"
     "Rain shell hydrostatic head against the requirement.",
     "fishing-glove-dexterity|glove_finger_openings:i dexterity_required:i|"
-    "nonnegative_int,positive_int|dexterity_held dexterity_limited a>=b|margin diff -|"
+    "a:nonnegative_int+dec:glove_finger_openings,b:positive_int+dec:dexterity_required|-|"
+    "dexterity_held dexterity_limited a>=b|margin=a - b|"
     "Fingerless glove openings against dexterity need.",
-    "climbing-shoe-downturn|shoe_downturn_mm required_mm|decimal,positive|"
-    "downturn_aggressive downturn_flat a>=b|margin_mm diff 0.01|"
+    "climbing-shoe-downturn|shoe_downturn_mm required_mm|"
+    "a:decimal:shoe_downturn_mm,b:positive:required_mm|-|"
+    "downturn_aggressive downturn_flat a>=b|margin_mm=v.quantize(a - b, '0.01')|"
     "Climbing shoe downturn against route requirement.",
-    "climbing-chalk-bag|chalk_bag_volume_ml chalk_g|positive,positive|"
-    "chalk_ample chalk_tight a>=b*4|ml_per_gram ratio 0.01|"
-    "Chalk bag volume against chalk carried.",
-    "climbing-quickdraw-count|quickdraw_count:i route_bolts:i|positive_int,positive_int|"
-    "draws_ample draws_short a>=b+2|margin diff -|"
-    "Quickdraws carried against route bolt count.",
-    "climbing-approach-grip|approach_shoe_grip required_grip|decimal,positive|"
-    "grip_held grip_slips a>=b|margin diff 0.001|"
+    "climbing-chalk-bag|chalk_bag_volume_ml chalk_g|"
+    "a:positive:chalk_bag_volume_ml,b:positive:chalk_g|-|chalk_ample chalk_tight a>=b*4|"
+    "ml_per_gram=v.quantize(a / b, '0.01')|Chalk bag volume against chalk carried.",
+    "climbing-quickdraw-count|quickdraw_count:i route_bolts:i|"
+    "a:positive_int+dec:quickdraw_count,b:positive_int+dec:route_bolts|-|"
+    "draws_ample draws_short a>=b+2|margin=a - b|Quickdraws carried against route bolt count.",
+    "climbing-approach-grip|approach_shoe_grip required_grip|"
+    "a:decimal:approach_shoe_grip,b:positive:required_grip|-|grip_held grip_slips a>=b|"
+    "margin=v.quantize(a - b, '0.001')|"
     "Approach shoe grip coefficient against scramble requirement.",
-    "surfing-rashguard-upf|rashguard_upf:i required_upf:i|positive_int,positive_int|"
-    "upf_held upf_low a>=b|margin diff -|"
-    "Rashguard UPF rating against sun requirement.",
-    "surfing-reef-booties|bootie_thickness_mm reef_sharpness:i|positive,positive_int|"
-    "booties_held booties_cut a>=b|margin_mm diff 0.01|"
+    "surfing-rashguard-upf|rashguard_upf:i required_upf:i|"
+    "a:positive_int+dec:rashguard_upf,b:positive_int+dec:required_upf|-|"
+    "upf_held upf_low a>=b|margin=a - b|Rashguard UPF rating against sun requirement.",
+    "surfing-reef-booties|bootie_thickness_mm reef_sharpness:i|"
+    "a:positive:bootie_thickness_mm,b:positive_int+dec:reef_sharpness|-|"
+    "booties_held booties_cut a>=b|margin_mm=v.quantize(a - b, '0.01')|"
     "Reef bootie sole thickness against reef sharpness.",
-    "sailing-foul-weather|foul_weather_head_mm:i required_mm:i|positive_int,positive_int|"
-    "foulies_held foulies_leak a>=b|margin_mm diff -|"
+    "sailing-foul-weather|foul_weather_head_mm:i required_mm:i|"
+    "a:positive_int+dec:foul_weather_head_mm,b:positive_int+dec:required_mm|-|"
+    "foulies_held foulies_leak a>=b|margin_mm=a - b|"
     "Foul weather gear hydrostatic head against requirement.",
-    "sailing-deck-shoe-grip|deck_shoe_grip required_grip|decimal,positive|"
-    "grip_held grip_slips a>=b|margin diff 0.001|"
-    "Deck shoe wet grip coefficient against requirement.",
-    "sailing-salopette-height|salopette_height_cm torso_cm|positive,positive|"
-    "bib_high bib_low a>=b/2|bib_share_pct pct -|"
-    "Salopette bib height share of torso.",
-)
-
-
-C.models(
+    "sailing-deck-shoe-grip|deck_shoe_grip required_grip|"
+    "a:decimal:deck_shoe_grip,b:positive:required_grip|-|grip_held grip_slips a>=b|"
+    "margin=v.quantize(a - b, '0.001')|Deck shoe wet grip coefficient against requirement.",
+    "sailing-salopette-height|salopette_height_cm torso_cm|"
+    "a:positive:salopette_height_cm,b:positive:torso_cm|-|bib_high bib_low a>=b/2|"
+    "bib_share_pct=pct(a, b)|Salopette bib height share of torso.",
     "thermal-tog-per-weight|fabric_gsm:i tog_rating|gsm:positive_int:fabric_gsm,"
     "tog:decimal:tog_rating|-|thermal_efficient thermal_heavy tog * 100 >= gsm|"
     "tog_per_100gsm=v.quantize(tog * 100 / gsm, '0.01')|Insulation tog per fabric weight for "

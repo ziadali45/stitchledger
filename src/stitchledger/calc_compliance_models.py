@@ -295,17 +295,15 @@ def chemical_storage_risk(values: Values) -> CalcResult:
     }
 
 
-C.pairs(
-    "cleanroom-hood-coverage|hood_coverage_bp:bp required_bp:bp|integer,integer|"
-    "coverage_held coverage_gap a>=b|margin_bp diff -|"
+C.models(
+    "cleanroom-hood-coverage|hood_coverage_bp:bp required_bp:bp|"
+    "a:integer+dec:hood_coverage_bp,b:integer+dec:required_bp|-|"
+    "coverage_held coverage_gap a>=b|margin_bp=a - b|"
     "Hood and mask coverage share against the gowning requirement.",
     "cleanroom-sterilisation|sterilisation_cycles:i required_cycles:i|"
-    "nonnegative_int,positive_int|sterile_held sterile_short a>=b|margin diff -|"
-    "Sterilisation cycles survived against the requirement."
-)
-
-
-C.models(
+    "a:nonnegative_int+dec:sterilisation_cycles,b:positive_int+dec:required_cycles|-|"
+    "sterile_held sterile_short a>=b|margin=a - b|"
+    "Sterilisation cycles survived against the requirement.",
     "child-cord-length|cord_length_cm age_years:i limit_cm|cord:decimal:cord_length_cm,"
     "age:nonnegative_int:age_years,limit:positive:limit_cm|-|cord_held cord_too_long cord <= "
     "limit|age_years=age;margin_cm=v.quantize(limit - cord, '0.1')|Drawstring cord length "

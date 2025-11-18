@@ -7,108 +7,120 @@ from stitchledger.engine import Calc, grouped
 C = grouped("quality")
 
 
-C.pairs(
-    "cycling-leg-gripper|leg_gripper_cn required_cn|positive,positive|"
-    "gripper_holds gripper_slips a>=b|margin_cn diff 0.1|"
-    "Leg gripper force against ride-up resistance.",
-    "yoga-strap-reach|strap_length_cm reach_cm|positive,positive|"
-    "strap_reaches strap_short a>=b|margin_cm diff 0.1|"
-    "Yoga strap length against reach extension need.",
-    "yoga-bolster-support|bolster_length_cm spine_cm|positive,positive|"
-    "bolster_supports bolster_short a>=b|margin_cm diff 0.1|"
-    "Bolster length against spine support length.",
-    "rowing-oar-grip|glove_grip_cn oar_tension_cn|positive,positive|oar_held oar_slips a>=b|"
-    "margin_cn diff 0.1|Glove grip against oar handle tension.",
-    "triathlon-race-belt|race_belt_length_cm waist_cm|positive,positive|"
-    "belt_fits belt_tight a>=b|ease_cm diff 0.1|Race belt length ease over waist.",
-    "badminton-wristband|wristband_absorbency_ml sweat_ml|positive,positive|"
-    "wristband_holds wristband_saturated a>=b|margin_ml diff 0.1|"
+C.models(
+    "cycling-leg-gripper|leg_gripper_cn required_cn|"
+    "a:positive:leg_gripper_cn,b:positive:required_cn|-|gripper_holds gripper_slips a>=b|"
+    "margin_cn=v.quantize(a - b, '0.1')|Leg gripper force against ride-up resistance.",
+    "yoga-strap-reach|strap_length_cm reach_cm|"
+    "a:positive:strap_length_cm,b:positive:reach_cm|-|strap_reaches strap_short a>=b|"
+    "margin_cm=v.quantize(a - b, '0.1')|Yoga strap length against reach extension need.",
+    "yoga-bolster-support|bolster_length_cm spine_cm|"
+    "a:positive:bolster_length_cm,b:positive:spine_cm|-|bolster_supports bolster_short a>=b|"
+    "margin_cm=v.quantize(a - b, '0.1')|Bolster length against spine support length.",
+    "rowing-oar-grip|glove_grip_cn oar_tension_cn|"
+    "a:positive:glove_grip_cn,b:positive:oar_tension_cn|-|oar_held oar_slips a>=b|"
+    "margin_cn=v.quantize(a - b, '0.1')|Glove grip against oar handle tension.",
+    "triathlon-race-belt|race_belt_length_cm waist_cm|"
+    "a:positive:race_belt_length_cm,b:positive:waist_cm|-|belt_fits belt_tight a>=b|"
+    "ease_cm=v.quantize(a - b, '0.1')|Race belt length ease over waist.",
+    "badminton-wristband|wristband_absorbency_ml sweat_ml|"
+    "a:positive:wristband_absorbency_ml,b:positive:sweat_ml|-|"
+    "wristband_holds wristband_saturated a>=b|margin_ml=v.quantize(a - b, '0.1')|"
     "Wristband absorbency against match sweat volume.",
-    "badminton-headband|headband_absorbency_ml sweat_ml|positive,positive|"
-    "headband_holds headband_saturated a>=b|margin_ml diff 0.1|"
+    "badminton-headband|headband_absorbency_ml sweat_ml|"
+    "a:positive:headband_absorbency_ml,b:positive:sweat_ml|-|"
+    "headband_holds headband_saturated a>=b|margin_ml=v.quantize(a - b, '0.1')|"
     "Headband absorbency against match sweat volume.",
-    "cycling-sleeve-length|sleeve_length_cm arm_length_cm|positive,positive|"
-    "sleeve_aero sleeve_short a>=b*0.8|sleeve_share_pct pct -|"
+    "cycling-sleeve-length|sleeve_length_cm arm_length_cm|"
+    "a:positive:sleeve_length_cm,b:positive:arm_length_cm|-|"
+    "sleeve_aero sleeve_short a>=b*0.8|sleeve_share_pct=pct(a, b)|"
     "Aero sleeve length against arm length.",
-    "cycling-jersey-zip|zip_length_cm torso_cm|positive,positive|"
-    "zip_full zip_partial a>=b*0.9|zip_share_pct pct -|"
+    "cycling-jersey-zip|zip_length_cm torso_cm|a:positive:zip_length_cm,b:positive:torso_cm|"
+    "-|zip_full zip_partial a>=b*0.9|zip_share_pct=pct(a, b)|"
     "Full-length zip share of torso for ventilation.",
-    "cycling-shorts-inseam|shorts_inseam_cm thigh_cm|positive,positive|"
-    "inseam_long inseam_short a>=b*0.7|inseam_share_pct pct -|"
-    "Shorts inseam proportion of thigh length.",
-    "rowing-shorts-inseam|shorts_inseam_cm thigh_cm|positive,positive|"
-    "inseam_long inseam_short a>=b*0.7|inseam_share_pct pct -|"
-    "Rowing shorts inseam proportion of thigh.",
-    "badminton-shorts-length|shorts_length_cm thigh_cm|positive,positive|"
-    "shorts_classic shorts_short a>=b*0.8|shorts_share_pct pct -|"
-    "Badminton shorts length proportion of thigh.",
-    "badminton-skirt-length|skirt_length_cm thigh_cm|positive,positive|"
-    "skirt_classic skirt_short a>=b*0.8|skirt_share_pct pct -|"
-    "Badminton skirt length proportion of thigh.",
-    "yoga-legging-stretch|legging_stretch_bp:bp required_bp:bp|integer,integer|"
-    "stretch_held stretch_restricts a>=b|margin_bp diff -|"
+    "cycling-shorts-inseam|shorts_inseam_cm thigh_cm|"
+    "a:positive:shorts_inseam_cm,b:positive:thigh_cm|-|inseam_long inseam_short a>=b*0.7|"
+    "inseam_share_pct=pct(a, b)|Shorts inseam proportion of thigh length.",
+    "rowing-shorts-inseam|shorts_inseam_cm thigh_cm|"
+    "a:positive:shorts_inseam_cm,b:positive:thigh_cm|-|inseam_long inseam_short a>=b*0.7|"
+    "inseam_share_pct=pct(a, b)|Rowing shorts inseam proportion of thigh.",
+    "badminton-shorts-length|shorts_length_cm thigh_cm|"
+    "a:positive:shorts_length_cm,b:positive:thigh_cm|-|shorts_classic shorts_short a>=b*0.8|"
+    "shorts_share_pct=pct(a, b)|Badminton shorts length proportion of thigh.",
+    "badminton-skirt-length|skirt_length_cm thigh_cm|"
+    "a:positive:skirt_length_cm,b:positive:thigh_cm|-|skirt_classic skirt_short a>=b*0.8|"
+    "skirt_share_pct=pct(a, b)|Badminton skirt length proportion of thigh.",
+    "yoga-legging-stretch|legging_stretch_bp:bp required_bp:bp|"
+    "a:integer+dec:legging_stretch_bp,b:integer+dec:required_bp|-|"
+    "stretch_held stretch_restricts a>=b|margin_bp=a - b|"
     "Legging four-way stretch against pose requirement.",
-    "yoga-top-stay|top_stay_bp:bp required_bp:bp|integer,integer|top_stays top_slides a>=b|"
-    "margin_bp diff -|Top stay-put share in inversions against requirement.",
-    "yoga-grip-socks|grip_socks_bp:bp required_bp:bp|integer,integer|"
-    "grip_held grip_slips a>=b|margin_bp diff -|"
-    "Grip sock traction share against studio requirement.",
-    "rowing-unisuit-stretch|unisuit_stretch_bp:bp required_bp:bp|integer,integer|"
-    "stroke_free stroke_restricted a>=b|margin_bp diff -|"
+    "yoga-top-stay|top_stay_bp:bp required_bp:bp|"
+    "a:integer+dec:top_stay_bp,b:integer+dec:required_bp|-|top_stays top_slides a>=b|"
+    "margin_bp=a - b|Top stay-put share in inversions against requirement.",
+    "yoga-grip-socks|grip_socks_bp:bp required_bp:bp|"
+    "a:integer+dec:grip_socks_bp,b:integer+dec:required_bp|-|grip_held grip_slips a>=b|"
+    "margin_bp=a - b|Grip sock traction share against studio requirement.",
+    "rowing-unisuit-stretch|unisuit_stretch_bp:bp required_bp:bp|"
+    "a:integer+dec:unisuit_stretch_bp,b:integer+dec:required_bp|-|"
+    "stroke_free stroke_restricted a>=b|margin_bp=a - b|"
     "Unisuit stretch against stroke movement requirement.",
-    "running-arm-sleeve|arm_sleeve_compression_bp:bp required_bp:bp|integer,integer|"
-    "compression_held compression_light a>=b|margin_bp diff -|"
+    "running-arm-sleeve|arm_sleeve_compression_bp:bp required_bp:bp|"
+    "a:integer+dec:arm_sleeve_compression_bp,b:integer+dec:required_bp|-|"
+    "compression_held compression_light a>=b|margin_bp=a - b|"
     "Arm sleeve compression against requirement.",
-    "badminton-shirt-weight|shirt_weight_g body_weight_kg|positive,positive|"
-    "shirt_light shirt_heavy a<=b*2|g_per_kg ratio 0.01|"
+    "badminton-shirt-weight|shirt_weight_g body_weight_kg|"
+    "a:positive:shirt_weight_g,b:positive:body_weight_kg|-|shirt_light shirt_heavy a<=b*2|"
+    "g_per_kg=v.quantize(a / b, '0.01')|"
     "Badminton shirt weight in grams per kilogram of body weight.",
-    "badminton-kit-weight|kit_weight_g body_weight_kg|positive,positive|"
-    "kit_light kit_heavy a<=b*6|g_per_kg ratio 0.01|"
+    "badminton-kit-weight|kit_weight_g body_weight_kg|"
+    "a:positive:kit_weight_g,b:positive:body_weight_kg|-|kit_light kit_heavy a<=b*6|"
+    "g_per_kg=v.quantize(a / b, '0.01')|"
     "Badminton kit weight in grams per kilogram of body weight.",
-    "cycling-bib-strap|bib_strap_width_cm torso_cm|positive,positive|"
-    "strap_wide strap_narrow a>=5|strap_share_pct pct -|"
-    "Bib strap width proportion for shoulder comfort.",
-    "cycling-reflective-area|reflective_area_cm2 required_cm2|decimal,positive|"
-    "visible_held visible_low a>=b|margin_cm2 diff 0.1|"
-    "Reflective area on the kit against night visibility.",
-    "yoga-mat-cushioning|mat_thickness_mm joint_load_kg|positive,positive|"
-    "mat_cushioned mat_thin a>=6|mm_per_kg ratio 0.001|"
-    "Mat thickness cushioning against joint load.",
-    "rowing-splash-top|splash_top_head_mm:i required_mm:i|positive_int,positive_int|"
-    "splash_held splash_leaks a>=b|margin_mm diff -|"
+    "cycling-bib-strap|bib_strap_width_cm torso_cm|"
+    "a:positive:bib_strap_width_cm,b:positive:torso_cm|-|strap_wide strap_narrow a>=5|"
+    "strap_share_pct=pct(a, b)|Bib strap width proportion for shoulder comfort.",
+    "cycling-reflective-area|reflective_area_cm2 required_cm2|"
+    "a:decimal:reflective_area_cm2,b:positive:required_cm2|-|visible_held visible_low a>=b|"
+    "margin_cm2=v.quantize(a - b, '0.1')|Reflective area on the kit against night visibility.",
+    "yoga-mat-cushioning|mat_thickness_mm joint_load_kg|"
+    "a:positive:mat_thickness_mm,b:positive:joint_load_kg|-|mat_cushioned mat_thin a>=6|"
+    "mm_per_kg=v.quantize(a / b, '0.001')|Mat thickness cushioning against joint load.",
+    "rowing-splash-top|splash_top_head_mm:i required_mm:i|"
+    "a:positive_int+dec:splash_top_head_mm,b:positive_int+dec:required_mm|-|"
+    "splash_held splash_leaks a>=b|margin_mm=a - b|"
     "Splash top water resistance against requirement.",
-    "rowing-visor-shade|visor_brim_cm face_width_cm|positive,positive|"
-    "visor_shades visor_narrow a>=b/2|brim_ratio ratio 0.001|"
-    "Rowing visor brim shade proportion.",
-    "triathlon-gel-pockets|trisuit_pocket_count:i gels:i|positive_int,positive_int|"
-    "gels_carried gels_short a>=b|margin diff -|"
+    "rowing-visor-shade|visor_brim_cm face_width_cm|"
+    "a:positive:visor_brim_cm,b:positive:face_width_cm|-|visor_shades visor_narrow a>=b/2|"
+    "brim_ratio=v.quantize(a / b, '0.001')|Rowing visor brim shade proportion.",
+    "triathlon-gel-pockets|trisuit_pocket_count:i gels:i|"
+    "a:positive_int+dec:trisuit_pocket_count,b:positive_int+dec:gels|-|"
+    "gels_carried gels_short a>=b|margin=a - b|"
     "Trisuit gel pocket provision against gels carried.",
     "triathlon-elastic-laces|shoe_elastic_laces:i transition_saving_seconds:i|"
-    "nonnegative_int,nonnegative_int|laces_fitted laces_standard a>=2|"
-    "saving_seconds second -|"
+    "a:nonnegative_int+dec:shoe_elastic_laces,b:nonnegative_int+dec:transition_saving_seconds|"
+    "-|laces_fitted laces_standard a>=2|saving_seconds=b|"
     "Elastic lace provision and transition saving.",
-    "triathlon-aero-helmet|aero_helmet_tail_cm head_length_cm|positive,positive|"
-    "helmet_aero helmet_standard a>=b|tail_ratio ratio 0.001|"
+    "triathlon-aero-helmet|aero_helmet_tail_cm head_length_cm|"
+    "a:positive:aero_helmet_tail_cm,b:positive:head_length_cm|-|"
+    "helmet_aero helmet_standard a>=b|tail_ratio=v.quantize(a / b, '0.001')|"
     "Aero helmet tail length against head length.",
-    "running-shorts-split|shorts_split_cm thigh_cm|decimal,positive|"
-    "split_ample split_limited a>=8|split_share_pct pct -|"
-    "Shorts side split length proportion of thigh.",
-    "running-cap-brim|cap_brim_cm face_width_cm|positive,positive|"
-    "brim_shades brim_narrow a>=b/2|brim_ratio ratio 0.001|"
-    "Running cap brim shade proportion.",
-    "running-gel-belt|belt_pocket_count:i gels:i|positive_int,positive_int|"
-    "gels_carried gels_short a>=b|margin diff -|"
+    "running-shorts-split|shorts_split_cm thigh_cm|"
+    "a:decimal:shorts_split_cm,b:positive:thigh_cm|-|split_ample split_limited a>=8|"
+    "split_share_pct=pct(a, b)|Shorts side split length proportion of thigh.",
+    "running-cap-brim|cap_brim_cm face_width_cm|"
+    "a:positive:cap_brim_cm,b:positive:face_width_cm|-|brim_shades brim_narrow a>=b/2|"
+    "brim_ratio=v.quantize(a / b, '0.001')|Running cap brim shade proportion.",
+    "running-gel-belt|belt_pocket_count:i gels:i|"
+    "a:positive_int+dec:belt_pocket_count,b:positive_int+dec:gels|-|"
+    "gels_carried gels_short a>=b|margin=a - b|"
     "Gel belt pocket provision against gels carried.",
-    "running-reflective-area|reflective_area_cm2 required_cm2|decimal,positive|"
-    "visible_held visible_low a>=b|margin_cm2 diff 0.1|"
+    "running-reflective-area|reflective_area_cm2 required_cm2|"
+    "a:decimal:reflective_area_cm2,b:positive:required_cm2|-|visible_held visible_low a>=b|"
+    "margin_cm2=v.quantize(a - b, '0.1')|"
     "Reflective area against night visibility requirement.",
-    "badminton-shoe-grip|shoe_grip required_grip|decimal,positive|grip_held grip_slips a>=b|"
-    "margin diff 0.001|"
-    "Court shoe grip coefficient against requirement.",
-)
-
-
-C.models(
+    "badminton-shoe-grip|shoe_grip required_grip|"
+    "a:decimal:shoe_grip,b:positive:required_grip|-|grip_held grip_slips a>=b|"
+    "margin=v.quantize(a - b, '0.001')|Court shoe grip coefficient against requirement.",
     "cycling-chamois-comfort|chamois_thickness_mm ride_hours|"
     "thickness:positive:chamois_thickness_mm,hours:positive:ride_hours|-|chamois_endurance "
     "chamois_standard thickness >= 12 and hours >= 4|mm_per_hour=v.quantize(thickness / hours, "

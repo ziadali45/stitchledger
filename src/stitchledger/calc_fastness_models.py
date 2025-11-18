@@ -37,14 +37,11 @@ def dimensional_stability_cycles(values: Values) -> CalcResult:
     }
 
 
-C.pairs(
-    "rain-hood-coverage|hood_brim_cm face_width_cm|positive,positive|"
-    "hood_sheds hood_short a>=b/2|coverage_ratio ratio 0.001|"
-    "Hood brim projection against face width for rain shedding."
-)
-
-
 C.models(
+    "rain-hood-coverage|hood_brim_cm face_width_cm|"
+    "a:positive:hood_brim_cm,b:positive:face_width_cm|-|hood_sheds hood_short a>=b/2|"
+    "coverage_ratio=v.quantize(a / b, '0.001')|"
+    "Hood brim projection against face width for rain shedding.",
     "perspiration-fastness-margin|acid_grade alkaline_grade min_grade|"
     "acid_grade:positive:acid_grade,alkaline_grade:positive:alkaline_grade,"
     "min_grade:positive:min_grade|worst_grade=min(acid_grade, alkaline_grade)|"
