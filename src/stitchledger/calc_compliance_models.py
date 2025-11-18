@@ -295,14 +295,10 @@ def chemical_storage_risk(values: Values) -> CalcResult:
     }
 
 
-C.bps(
-    "cleanroom-hood-coverage|hood_coverage_bp:bp required_bp:bp|"
-    "coverage_held|coverage_gap|"
-    "Hood and mask coverage share against the gowning requirement."
-)
-
-
 C.pairs(
+    "cleanroom-hood-coverage|hood_coverage_bp:bp required_bp:bp|integer,integer|"
+    "coverage_held coverage_gap a>=b|margin_bp diff -|"
+    "Hood and mask coverage share against the gowning requirement.",
     "cleanroom-sterilisation|sterilisation_cycles:i required_cycles:i|"
     "nonnegative_int,positive_int|sterile_held sterile_short a>=b|margin diff -|"
     "Sterilisation cycles survived against the requirement."

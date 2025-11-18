@@ -7,17 +7,13 @@ from stitchledger.engine import Calc, grouped
 C = grouped("production")
 
 
-C.margins(
-    "ski-powder-skirt|powder_skirt_cm waist_cm|"
-    "powder_sealed|powder_open|ease_cm|0.1|"
-    "Powder skirt circumference ease over the waist.",
-    "ski-boot-gaiter|gaiter_height_cm boot_height_cm|"
-    "gaiter_seals|gaiter_short|margin_cm|0.1|"
-    "Internal gaiter height against boot shaft height.",
-)
-
-
 C.pairs(
+    "ski-powder-skirt|powder_skirt_cm waist_cm|positive,positive|"
+    "powder_sealed powder_open a>=b|ease_cm diff 0.1|"
+    "Powder skirt circumference ease over the waist.",
+    "ski-boot-gaiter|gaiter_height_cm boot_height_cm|positive,positive|"
+    "gaiter_seals gaiter_short a>=b|margin_cm diff 0.1|"
+    "Internal gaiter height against boot shaft height.",
     "bridal-train-proportion|train_length_m skirt_length_m|decimal,positive|"
     "train_cathedral train_chapel a>=b|train_ratio ratio 0.001|"
     "Train length proportion of skirt length by style class.",

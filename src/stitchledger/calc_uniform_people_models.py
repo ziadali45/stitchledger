@@ -16,58 +16,45 @@ def scrubs_colour_coding(values: Values) -> CalcResult:
     return "colour_coded" if code in coded else "colour_uncoded", {"departments_coded": len(coded)}
 
 
-C.margins(
-    "chef-hat-height|hat_height_cm required_height_cm|"
-    "hat_standard|hat_short|margin_cm|0.1|"
-    "Chef hat height against the house standard.",
-    "chef-apron-coverage|apron_length_cm knee_height_cm|"
-    "apron_covers|apron_short|margin_cm|0.1|"
-    "Apron length against knee height for splash coverage.",
-    "school-skirt-length|skirt_length_cm knee_height_cm|"
-    "skirt_compliant|skirt_short|margin_cm|0.1|"
-    "Skirt length against the school knee rule.",
-    "equestrian-boot-height|boot_height_cm calf_cm|"
-    "boot_tall|boot_short|margin_cm|0.1|"
-    "Riding boot height against calf measurement.",
-    "equestrian-rein-grip|glove_grip_cn rein_tension_cn|"
-    "rein_held|rein_slips|margin_cn|0.1|"
-    "Glove grip force against rein tension.",
-    "tennis-sweatband-capacity|sweatband_absorbency_ml sweat_ml|"
-    "sweatband_holds|sweatband_saturated|margin_ml|0.1|"
-    "Sweatband absorbency against match sweat volume.",
-    "tennis-shoe-lateral|shoe_lateral_support_n required_n|"
-    "lateral_held|lateral_rolls|margin_n|0.1|"
-    "Court shoe lateral support against change-of-direction load.",
-    "winter-hand-warmer|hand_warmer_hours required_hours|"
-    "warmer_held|warmer_fades|margin_hours|0.1|"
-    "Hand warmer duration against outing requirement.",
-)
-
-
-C.bps(
-    "equestrian-seat-grip|seat_grip_bp:bp required_bp:bp|"
-    "seat_secure|seat_slips|"
-    "Full-seat grip share against the stability requirement.",
-    "tennis-dress-stretch|dress_stretch_bp:bp required_bp:bp|"
-    "stretch_held|stretch_restricts|"
-    "Tennis dress stretch against serve movement requirement.",
-    "winter-hat-coverage|hat_coverage_bp:bp required_bp:bp|"
-    "ears_covered|ears_exposed|"
-    "Hat ear coverage share against cold requirement.",
-)
-
-
-C.shares(
-    "tennis-skirt-length|skirt_length_cm thigh_cm|"
-    "0.8|skirt_match|skirt_short|skirt_share_pct|"
-    "Tennis skirt length proportion of thigh.",
-    "winter-coat-length|coat_length_cm torso_cm|"
-    "1.5|coat_long|coat_short|coat_share_pct|"
-    "Winter coat length share of torso for coverage class.",
-)
-
-
 C.pairs(
+    "chef-hat-height|hat_height_cm required_height_cm|positive,positive|"
+    "hat_standard hat_short a>=b|margin_cm diff 0.1|"
+    "Chef hat height against the house standard.",
+    "chef-apron-coverage|apron_length_cm knee_height_cm|positive,positive|"
+    "apron_covers apron_short a>=b|margin_cm diff 0.1|"
+    "Apron length against knee height for splash coverage.",
+    "school-skirt-length|skirt_length_cm knee_height_cm|positive,positive|"
+    "skirt_compliant skirt_short a>=b|margin_cm diff 0.1|"
+    "Skirt length against the school knee rule.",
+    "equestrian-boot-height|boot_height_cm calf_cm|positive,positive|"
+    "boot_tall boot_short a>=b|margin_cm diff 0.1|"
+    "Riding boot height against calf measurement.",
+    "equestrian-rein-grip|glove_grip_cn rein_tension_cn|positive,positive|"
+    "rein_held rein_slips a>=b|margin_cn diff 0.1|Glove grip force against rein tension.",
+    "tennis-sweatband-capacity|sweatband_absorbency_ml sweat_ml|positive,positive|"
+    "sweatband_holds sweatband_saturated a>=b|margin_ml diff 0.1|"
+    "Sweatband absorbency against match sweat volume.",
+    "tennis-shoe-lateral|shoe_lateral_support_n required_n|positive,positive|"
+    "lateral_held lateral_rolls a>=b|margin_n diff 0.1|"
+    "Court shoe lateral support against change-of-direction load.",
+    "winter-hand-warmer|hand_warmer_hours required_hours|positive,positive|"
+    "warmer_held warmer_fades a>=b|margin_hours diff 0.1|"
+    "Hand warmer duration against outing requirement.",
+    "equestrian-seat-grip|seat_grip_bp:bp required_bp:bp|integer,integer|"
+    "seat_secure seat_slips a>=b|margin_bp diff -|"
+    "Full-seat grip share against the stability requirement.",
+    "tennis-dress-stretch|dress_stretch_bp:bp required_bp:bp|integer,integer|"
+    "stretch_held stretch_restricts a>=b|margin_bp diff -|"
+    "Tennis dress stretch against serve movement requirement.",
+    "winter-hat-coverage|hat_coverage_bp:bp required_bp:bp|integer,integer|"
+    "ears_covered ears_exposed a>=b|margin_bp diff -|"
+    "Hat ear coverage share against cold requirement.",
+    "tennis-skirt-length|skirt_length_cm thigh_cm|positive,positive|"
+    "skirt_match skirt_short a>=b*0.8|skirt_share_pct pct -|"
+    "Tennis skirt length proportion of thigh.",
+    "winter-coat-length|coat_length_cm torso_cm|positive,positive|"
+    "coat_long coat_short a>=b*1.5|coat_share_pct pct -|"
+    "Winter coat length share of torso for coverage class.",
     "scrubs-pocket-provision|pocket_count:i required_pockets:i|nonnegative_int,positive_int|"
     "pockets_covered pockets_short a>=b|margin diff -|"
     "Pocket provision against the clinical role requirement.",

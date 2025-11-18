@@ -30,45 +30,32 @@ def surfing_fin_setup(values: Values) -> CalcResult:
     return "fin_setup_matched" if fins == expected else "fin_setup_off", {"expected_fins": expected}
 
 
-C.margins(
-    "thermal-cuff-length|cuff_length_cm wrist_cm|"
-    "cuff_covers|cuff_short|margin_cm|0.1|"
-    "Thumbhole cuff length beyond the wrist measurement.",
-    "glove-length-fit|glove_length_cm hand_length_cm|"
-    "glove_fits|glove_short|ease_cm|0.1|"
-    "Glove length ease over hand length.",
-    "fishing-fly-box-pocket|jacket_pocket_depth_cm fly_box_cm|"
-    "box_fits|box_protrudes|margin_cm|0.1|"
-    "Jacket pocket depth against fly box size.",
-    "surfing-leash-length|leash_length_m board_length_m|"
-    "leash_matched|leash_short|margin_m|0.01|"
-    "Leash length against board length.",
-    "sailing-lifejacket-buoyancy|lifejacket_buoyancy_n required_n|"
-    "buoyancy_held|buoyancy_low|margin_n|0.1|"
-    "Lifejacket buoyancy against offshore requirement.",
-    "sailing-rope-glove|glove_grip_cn rope_tension_cn|"
-    "rope_held|rope_slips|margin_cn|0.1|"
-    "Sailing glove grip against rope tension.",
-    "sailing-dry-bag|dry_bag_volume_litres gear_volume_litres|"
-    "gear_fits|gear_overflows|margin_litres|0.1|"
-    "Dry bag volume against gear volume.",
-    "sailing-hat-retainer|hat_retainer_cm head_circumference_cm|"
-    "hat_retained|hat_lost|margin_cm|0.1|"
-    "Hat retainer cord length against head circumference.",
-)
-
-
-C.bps(
-    "fishing-sun-protection|sun_protection_bp:bp required_bp:bp|"
-    "sun_held|sun_exposed|"
-    "Sun protection share against the exposure requirement.",
-    "climbing-trouser-stretch|trouser_stretch_bp:bp required_bp:bp|"
-    "step_free|step_restricted|"
-    "Climbing trouser stretch against high-step requirement.",
-)
-
-
 C.pairs(
+    "thermal-cuff-length|cuff_length_cm wrist_cm|positive,positive|"
+    "cuff_covers cuff_short a>=b|margin_cm diff 0.1|"
+    "Thumbhole cuff length beyond the wrist measurement.",
+    "glove-length-fit|glove_length_cm hand_length_cm|positive,positive|"
+    "glove_fits glove_short a>=b|ease_cm diff 0.1|Glove length ease over hand length.",
+    "fishing-fly-box-pocket|jacket_pocket_depth_cm fly_box_cm|positive,positive|"
+    "box_fits box_protrudes a>=b|margin_cm diff 0.1|Jacket pocket depth against fly box size.",
+    "surfing-leash-length|leash_length_m board_length_m|positive,positive|"
+    "leash_matched leash_short a>=b|margin_m diff 0.01|Leash length against board length.",
+    "sailing-lifejacket-buoyancy|lifejacket_buoyancy_n required_n|positive,positive|"
+    "buoyancy_held buoyancy_low a>=b|margin_n diff 0.1|"
+    "Lifejacket buoyancy against offshore requirement.",
+    "sailing-rope-glove|glove_grip_cn rope_tension_cn|positive,positive|"
+    "rope_held rope_slips a>=b|margin_cn diff 0.1|Sailing glove grip against rope tension.",
+    "sailing-dry-bag|dry_bag_volume_litres gear_volume_litres|positive,positive|"
+    "gear_fits gear_overflows a>=b|margin_litres diff 0.1|Dry bag volume against gear volume.",
+    "sailing-hat-retainer|hat_retainer_cm head_circumference_cm|positive,positive|"
+    "hat_retained hat_lost a>=b|margin_cm diff 0.1|"
+    "Hat retainer cord length against head circumference.",
+    "fishing-sun-protection|sun_protection_bp:bp required_bp:bp|integer,integer|"
+    "sun_held sun_exposed a>=b|margin_bp diff -|"
+    "Sun protection share against the exposure requirement.",
+    "climbing-trouser-stretch|trouser_stretch_bp:bp required_bp:bp|integer,integer|"
+    "step_free step_restricted a>=b|margin_bp diff -|"
+    "Climbing trouser stretch against high-step requirement.",
     "hat-brim-shade|brim_width_cm face_width_cm|positive,positive|"
     "brim_shades brim_narrow a>=b/2|brim_ratio ratio 0.001|"
     "Hat brim width against face width for shade coverage.",

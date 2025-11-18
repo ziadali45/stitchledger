@@ -7,14 +7,10 @@ from stitchledger.engine import Calc, grouped
 C = grouped("production")
 
 
-C.margins(
-    "tactile-label-size|label_height_mm required_height_mm|"
-    "label_legible|label_small|margin_mm|0.01|"
-    "Tactile label height against the legibility requirement."
-)
-
-
 C.pairs(
+    "tactile-label-size|label_height_mm required_height_mm|positive,positive|"
+    "label_legible label_small a>=b|margin_mm diff 0.01|"
+    "Tactile label height against the legibility requirement.",
     "nursing-access-opening|opening_cm required_opening_cm|decimal,positive|"
     "access_held access_tight a>=b|margin_cm diff 0.1|"
     "Nursing access opening against the functional requirement.",

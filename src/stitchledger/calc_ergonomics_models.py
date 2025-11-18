@@ -13,24 +13,15 @@ from stitchledger.engine import Calc, grouped
 C = grouped("quality")
 
 
-C.margins(
-    "athleisure-phone-pocket|pocket_depth_cm phone_length_cm|"
-    "phone_fits|phone_protrudes|margin_cm|0.1|"
-    "Side pocket depth against phone length.",
-    "athleisure-hem-grip|hem_grip_cn required_cn|"
-    "hem_stays|hem_rides|margin_cn|0.1|"
-    "Silicone hem grip force against the stay-put requirement.",
-)
-
-
-C.bps(
-    "athleisure-compression-level|compression_bp:bp required_bp:bp|"
-    "compression_held|compression_light|"
-    "Compression share against the support requirement."
-)
-
-
 C.pairs(
+    "athleisure-phone-pocket|pocket_depth_cm phone_length_cm|positive,positive|"
+    "phone_fits phone_protrudes a>=b|margin_cm diff 0.1|"
+    "Side pocket depth against phone length.",
+    "athleisure-hem-grip|hem_grip_cn required_cn|positive,positive|hem_stays hem_rides a>=b|"
+    "margin_cn diff 0.1|Silicone hem grip force against the stay-put requirement.",
+    "athleisure-compression-level|compression_bp:bp required_bp:bp|integer,integer|"
+    "compression_held compression_light a>=b|margin_bp diff -|"
+    "Compression share against the support requirement.",
     "compression-pressure-margin|pressure_mmhg required_mmhg|decimal,positive|"
     "pressure_held pressure_low a>=b|margin_mmhg diff 0.1|"
     "Measured interface pressure against the prescribed grade.",
