@@ -963,34 +963,6 @@ def lc_milestone(
     )
 
 
-def case_table(
-    *specs: tuple[
-        str, tuple[str, ...], tuple[str, ...], list[tuple[tuple[object, ...], tuple[object, ...]]]
-    ],
-) -> list[tuple[str, dict[str, str], dict[str, object]]]:
-    """Compact exact-outcome table: names stated once per calculator.
-
-    Each spec states a calculator, its parameter names and expected
-    field names once, then rows of parameter values beside expected
-    values in declared order (``None`` omits an optional parameter).
-    """
-    cases: list[tuple[str, dict[str, str], dict[str, object]]] = []
-    for name, params, fields, rows in specs:
-        for values, expected in rows:
-            cases.append(
-                (
-                    name,
-                    {
-                        key: str(value)
-                        for key, value in zip(params, values, strict=True)
-                        if value is not None
-                    },
-                    dict(zip(fields, expected, strict=True)),
-                )
-            )
-    return cases
-
-
 @pytest.fixture()
 def final_accepted(factory: Cli) -> Cli:
     """Seeded factory with the final inspection accepted."""
