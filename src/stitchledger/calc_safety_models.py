@@ -8,44 +8,49 @@ from stitchledger.engine import Calc, grouped
 C = grouped("quality")
 
 
-C.pairs(
-    "footwear-toe-cap|toe_cap_force_kn required_kn|positive,positive|"
-    "toe_cap_held toe_cap_weak a>=b|margin_kn diff 0.1|"
-    "Safety toe cap impact resistance against the requirement.",
-    "martial-glove-weight|glove_weight_oz required_oz|positive,positive|"
-    "glove_class_held glove_light a>=b|margin_oz diff 0.1|"
-    "Sparring glove weight against the class requirement.",
-    "martial-mouthguard|mouthguard_thickness_mm required_mm|positive,positive|"
-    "mouthguard_held mouthguard_thin a>=b|margin_mm diff 0.01|"
-    "Mouthguard thickness against impact requirement.",
-    "martial-shin-guard|shin_guard_length_cm shin_cm|positive,positive|"
-    "shin_covered shin_exposed a>=b*1|coverage_pct pct -|"
-    "Shin guard coverage of the shin bone.",
-    "martial-headguard|headguard_coverage_bp:bp required_bp:bp|integer,integer|"
-    "headguard_held headguard_gap a>=b|margin_bp diff -|"
-    "Headguard coverage share against the requirement.",
-    "martial-trouser-stretch|trouser_stretch_bp:bp required_bp:bp|integer,integer|"
-    "kick_free kick_restricted a>=b|margin_bp diff -|"
-    "Martial trouser stretch against high-kick requirement.",
-    "martial-rashguard|rashguard_compression_bp:bp required_bp:bp|integer,integer|"
-    "rashguard_held rashguard_loose a>=b|margin_bp diff -|"
-    "Rashguard compression against grappling requirement.",
-    "glove-cuff-coverage|cuff_length_cm wrist_to_elbow_cm|positive,positive|"
-    "cuff_gauntlet cuff_wrist a>=b/2|coverage_pct pct -|"
-    "Gauntlet cuff coverage of the forearm.",
-    "footwear-slip-resistance|slip_coefficient required_coefficient|decimal,positive|"
-    "slip_held slip_risk a>=b|margin diff 0.001|"
-    "Sole slip coefficient against the flooring requirement.",
-    "footwear-ankle-support|boot_height_cm ankle_height_cm|positive,positive|"
-    "ankle_supported ankle_exposed a>b|margin_cm diff 0.1|"
-    "Boot shaft height above the ankle bone.",
-    "martial-gi-weight|gi_weight_gsm:i required_gsm:i|positive_int,positive_int|"
-    "gi_competition gi_training a>=b|margin_gsm diff -|"
-    "Gi fabric weight against the competition requirement.",
-)
-
-
 C.models(
+    "footwear-toe-cap|toe_cap_force_kn required_kn|"
+    "a:positive:toe_cap_force_kn,b:positive:required_kn|-|toe_cap_held toe_cap_weak a>=b|"
+    "margin_kn=v.quantize(a - b, '0.1')|"
+    "Safety toe cap impact resistance against the requirement.",
+    "martial-glove-weight|glove_weight_oz required_oz|"
+    "a:positive:glove_weight_oz,b:positive:required_oz|-|glove_class_held glove_light a>=b|"
+    "margin_oz=v.quantize(a - b, '0.1')|Sparring glove weight against the class requirement.",
+    "martial-mouthguard|mouthguard_thickness_mm required_mm|"
+    "a:positive:mouthguard_thickness_mm,b:positive:required_mm|-|"
+    "mouthguard_held mouthguard_thin a>=b|margin_mm=v.quantize(a - b, '0.01')|"
+    "Mouthguard thickness against impact requirement.",
+    "martial-shin-guard|shin_guard_length_cm shin_cm|"
+    "a:positive:shin_guard_length_cm,b:positive:shin_cm|-|shin_covered shin_exposed a>=b*1|"
+    "coverage_pct=pct(a, b)|Shin guard coverage of the shin bone.",
+    "martial-headguard|headguard_coverage_bp:bp required_bp:bp|"
+    "a:integer+dec:headguard_coverage_bp,b:integer+dec:required_bp|-|"
+    "headguard_held headguard_gap a>=b|margin_bp=a - b|"
+    "Headguard coverage share against the requirement.",
+    "martial-trouser-stretch|trouser_stretch_bp:bp required_bp:bp|"
+    "a:integer+dec:trouser_stretch_bp,b:integer+dec:required_bp|-|"
+    "kick_free kick_restricted a>=b|margin_bp=a - b|"
+    "Martial trouser stretch against high-kick requirement.",
+    "martial-rashguard|rashguard_compression_bp:bp required_bp:bp|"
+    "a:integer+dec:rashguard_compression_bp,b:integer+dec:required_bp|-|"
+    "rashguard_held rashguard_loose a>=b|margin_bp=a - b|"
+    "Rashguard compression against grappling requirement.",
+    "glove-cuff-coverage|cuff_length_cm wrist_to_elbow_cm|"
+    "a:positive:cuff_length_cm,b:positive:wrist_to_elbow_cm|-|"
+    "cuff_gauntlet cuff_wrist a>=b/2|coverage_pct=pct(a, b)|"
+    "Gauntlet cuff coverage of the forearm.",
+    "footwear-slip-resistance|slip_coefficient required_coefficient|"
+    "a:decimal:slip_coefficient,b:positive:required_coefficient|-|slip_held slip_risk a>=b|"
+    "margin=v.quantize(a - b, '0.001')|"
+    "Sole slip coefficient against the flooring requirement.",
+    "footwear-ankle-support|boot_height_cm ankle_height_cm|"
+    "a:positive:boot_height_cm,b:positive:ankle_height_cm|-|"
+    "ankle_supported ankle_exposed a>b|margin_cm=v.quantize(a - b, '0.1')|"
+    "Boot shaft height above the ankle bone.",
+    "martial-gi-weight|gi_weight_gsm:i required_gsm:i|"
+    "a:positive_int+dec:gi_weight_gsm,b:positive_int+dec:required_gsm|-|"
+    "gi_competition gi_training a>=b|margin_gsm=a - b|"
+    "Gi fabric weight against the competition requirement.",
     "injury-frequency-rate|lost_time_injuries:i hours_worked:i benchmark_rate=5|"
     "injuries:nonnegative_int:lost_time_injuries,hours:positive_int:hours_worked,"
     "benchmark:positive:benchmark_rate|rate=Decimal(injuries) * 1000000 / hours|"

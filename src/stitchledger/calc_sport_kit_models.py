@@ -12,108 +12,118 @@ from stitchledger.engine import Calc, grouped
 C = grouped("production")
 
 
-C.pairs(
-    "archery-arm-guard|arm_guard_length_cm forearm_cm|positive,positive|"
-    "forearm_covered forearm_exposed a>=b*0.7|coverage_pct pct -|"
+C.models(
+    "archery-arm-guard|arm_guard_length_cm forearm_cm|"
+    "a:positive:arm_guard_length_cm,b:positive:forearm_cm|-|"
+    "forearm_covered forearm_exposed a>=b*0.7|coverage_pct=pct(a, b)|"
     "Arm guard coverage of the forearm against string slap.",
-    "football-shorts-length|shorts_length_cm thigh_cm|positive,positive|"
-    "shorts_classic shorts_short a>=b*0.8|shorts_share_pct pct -|"
-    "Football shorts length proportion of thigh.",
-    "football-sock-height|sock_height_cm shin_cm|positive,positive|"
-    "shin_covered shin_exposed a>=b*1|coverage_pct pct -|"
-    "Football sock height coverage of the shin.",
-    "football-shin-pad|shin_pad_length_cm shin_cm|positive,positive|"
-    "pad_covered pad_short a>=b*0.7|coverage_pct pct -|"
-    "Shin pad length coverage of the shin bone.",
-    "basketball-warmup-pants|warmup_pants_length_cm leg_cm|positive,positive|"
-    "pants_full pants_short a>=b*1|coverage_pct pct -|"
-    "Warm-up pants length coverage of the leg.",
-    "rugby-shorts-length|shorts_length_cm thigh_cm|positive,positive|"
-    "shorts_classic shorts_short a>=b*0.8|shorts_share_pct pct -|"
-    "Rugby shorts length proportion of thigh.",
-    "rugby-sock-height|sock_height_cm shin_cm|positive,positive|"
-    "shin_covered shin_exposed a>=b*1|coverage_pct pct -|"
+    "football-shorts-length|shorts_length_cm thigh_cm|"
+    "a:positive:shorts_length_cm,b:positive:thigh_cm|-|shorts_classic shorts_short a>=b*0.8|"
+    "shorts_share_pct=pct(a, b)|Football shorts length proportion of thigh.",
+    "football-sock-height|sock_height_cm shin_cm|"
+    "a:positive:sock_height_cm,b:positive:shin_cm|-|shin_covered shin_exposed a>=b*1|"
+    "coverage_pct=pct(a, b)|Football sock height coverage of the shin.",
+    "football-shin-pad|shin_pad_length_cm shin_cm|"
+    "a:positive:shin_pad_length_cm,b:positive:shin_cm|-|pad_covered pad_short a>=b*0.7|"
+    "coverage_pct=pct(a, b)|Shin pad length coverage of the shin bone.",
+    "basketball-warmup-pants|warmup_pants_length_cm leg_cm|"
+    "a:positive:warmup_pants_length_cm,b:positive:leg_cm|-|pants_full pants_short a>=b*1|"
+    "coverage_pct=pct(a, b)|Warm-up pants length coverage of the leg.",
+    "rugby-shorts-length|shorts_length_cm thigh_cm|"
+    "a:positive:shorts_length_cm,b:positive:thigh_cm|-|shorts_classic shorts_short a>=b*0.8|"
+    "shorts_share_pct=pct(a, b)|Rugby shorts length proportion of thigh.",
+    "rugby-sock-height|sock_height_cm shin_cm|a:positive:sock_height_cm,b:positive:shin_cm|-|"
+    "shin_covered shin_exposed a>=b*1|coverage_pct=pct(a, b)|"
     "Rugby sock height coverage of the shin.",
-    "golf-polo-length|polo_shirt_length_cm torso_cm|positive,positive|"
-    "polo_tucked polo_rides_up a>=b*1|polo_share_pct pct -|"
-    "Golf polo length share of torso for tuck retention.",
-    "golf-shorts-length|shorts_length_cm thigh_cm|positive,positive|"
-    "shorts_classic shorts_short a>=b*0.9|shorts_share_pct pct -|"
-    "Golf shorts length proportion of thigh.",
-    "archery-chest-guard|chest_guard_coverage_bp:bp required_bp:bp|integer,integer|"
-    "chest_covered chest_exposed a>=b|margin_bp diff -|"
+    "golf-polo-length|polo_shirt_length_cm torso_cm|"
+    "a:positive:polo_shirt_length_cm,b:positive:torso_cm|-|polo_tucked polo_rides_up a>=b*1|"
+    "polo_share_pct=pct(a, b)|Golf polo length share of torso for tuck retention.",
+    "golf-shorts-length|shorts_length_cm thigh_cm|"
+    "a:positive:shorts_length_cm,b:positive:thigh_cm|-|shorts_classic shorts_short a>=b*0.9|"
+    "shorts_share_pct=pct(a, b)|Golf shorts length proportion of thigh.",
+    "archery-chest-guard|chest_guard_coverage_bp:bp required_bp:bp|"
+    "a:integer+dec:chest_guard_coverage_bp,b:integer+dec:required_bp|-|"
+    "chest_covered chest_exposed a>=b|margin_bp=a - b|"
     "Chest guard coverage share against string clearance.",
-    "archery-sleeve-clearance|sleeve_tightness_bp:bp required_bp:bp|integer,integer|"
-    "sleeve_clear sleeve_catches a>=b|margin_bp diff -|"
+    "archery-sleeve-clearance|sleeve_tightness_bp:bp required_bp:bp|"
+    "a:integer+dec:sleeve_tightness_bp,b:integer+dec:required_bp|-|"
+    "sleeve_clear sleeve_catches a>=b|margin_bp=a - b|"
     "Bow arm sleeve tightness for string clearance.",
-    "basketball-compression-tights|compression_tights_bp:bp required_bp:bp|integer,integer|"
-    "compression_held compression_light a>=b|margin_bp diff -|"
+    "basketball-compression-tights|compression_tights_bp:bp required_bp:bp|"
+    "a:integer+dec:compression_tights_bp,b:integer+dec:required_bp|-|"
+    "compression_held compression_light a>=b|margin_bp=a - b|"
     "Compression tights level against requirement.",
     "basketball-shooting-sleeve|shooting_sleeve_compression_bp:bp required_bp:bp|"
-    "integer,integer|sleeve_held sleeve_light a>=b|margin_bp diff -|"
+    "a:integer+dec:shooting_sleeve_compression_bp,b:integer+dec:required_bp|-|"
+    "sleeve_held sleeve_light a>=b|margin_bp=a - b|"
     "Shooting sleeve compression against requirement.",
-    "rugby-jersey-tightness|jersey_tightness_bp:bp required_bp:bp|integer,integer|"
-    "jersey_held jersey_grabbed a>=b|margin_bp diff -|"
+    "rugby-jersey-tightness|jersey_tightness_bp:bp required_bp:bp|"
+    "a:integer+dec:jersey_tightness_bp,b:integer+dec:required_bp|-|"
+    "jersey_held jersey_grabbed a>=b|margin_bp=a - b|"
     "Rugby jersey tightness against tackle-grab resistance.",
-    "rugby-scrum-cap|scrum_cap_coverage_bp:bp required_bp:bp|integer,integer|"
-    "cap_held cap_gap a>=b|margin_bp diff -|Scrum cap coverage share against requirement.",
-    "archery-bow-sling|bow_sling_length_cm wrist_cm|positive,positive|"
-    "sling_retains sling_tight a>=b|margin_cm diff 0.1|"
-    "Bow sling length against wrist circumference.",
-    "football-number-height|shirt_number_height_cm required_cm|positive,positive|"
-    "number_visible number_small a>=b|margin_cm diff 0.1|"
+    "rugby-scrum-cap|scrum_cap_coverage_bp:bp required_bp:bp|"
+    "a:integer+dec:scrum_cap_coverage_bp,b:integer+dec:required_bp|-|cap_held cap_gap a>=b|"
+    "margin_bp=a - b|Scrum cap coverage share against requirement.",
+    "archery-bow-sling|bow_sling_length_cm wrist_cm|"
+    "a:positive:bow_sling_length_cm,b:positive:wrist_cm|-|sling_retains sling_tight a>=b|"
+    "margin_cm=v.quantize(a - b, '0.1')|Bow sling length against wrist circumference.",
+    "football-number-height|shirt_number_height_cm required_cm|"
+    "a:positive:shirt_number_height_cm,b:positive:required_cm|-|"
+    "number_visible number_small a>=b|margin_cm=v.quantize(a - b, '0.1')|"
     "Shirt number height against visibility requirement.",
-    "football-goalkeeper-glove|goalkeeper_glove_size_cm hand_cm|positive,positive|"
-    "glove_fits glove_tight a>=b|ease_cm diff 0.1|Goalkeeper glove length ease over the hand.",
-    "basketball-headband|headband_absorbency_ml sweat_ml|positive,positive|"
-    "headband_holds headband_saturated a>=b|margin_ml diff 0.1|"
+    "football-goalkeeper-glove|goalkeeper_glove_size_cm hand_cm|"
+    "a:positive:goalkeeper_glove_size_cm,b:positive:hand_cm|-|glove_fits glove_tight a>=b|"
+    "ease_cm=v.quantize(a - b, '0.1')|Goalkeeper glove length ease over the hand.",
+    "basketball-headband|headband_absorbency_ml sweat_ml|"
+    "a:positive:headband_absorbency_ml,b:positive:sweat_ml|-|"
+    "headband_holds headband_saturated a>=b|margin_ml=v.quantize(a - b, '0.1')|"
     "Headband absorbency against game sweat volume.",
-    "rugby-shoulder-pad|shoulder_pad_thickness_mm required_mm|positive,positive|"
-    "pad_held pad_thin a>=b|margin_mm diff 0.01|"
-    "Shoulder pad thickness against impact requirement.",
-    "golf-rain-jacket|rain_jacket_head_mm required_mm|positive,positive|"
-    "rain_held rain_leaks a>=b|margin_mm diff 1|"
-    "Golf rain jacket waterproof head against requirement.",
-    "basketball-kit-weight|kit_weight_g body_weight_kg|positive,positive|"
-    "kit_light kit_heavy a<=b*10|g_per_kg ratio 0.01|"
+    "rugby-shoulder-pad|shoulder_pad_thickness_mm required_mm|"
+    "a:positive:shoulder_pad_thickness_mm,b:positive:required_mm|-|pad_held pad_thin a>=b|"
+    "margin_mm=v.quantize(a - b, '0.01')|Shoulder pad thickness against impact requirement.",
+    "golf-rain-jacket|rain_jacket_head_mm required_mm|"
+    "a:positive:rain_jacket_head_mm,b:positive:required_mm|-|rain_held rain_leaks a>=b|"
+    "margin_mm=v.quantize(a - b, '1')|Golf rain jacket waterproof head against requirement.",
+    "basketball-kit-weight|kit_weight_g body_weight_kg|"
+    "a:positive:kit_weight_g,b:positive:body_weight_kg|-|kit_light kit_heavy a<=b*10|"
+    "g_per_kg=v.quantize(a / b, '0.01')|"
     "Basketball kit weight in grams per kilogram of body weight.",
-    "golf-sweater-weight|sweater_weight_g body_weight_kg|positive,positive|"
-    "sweater_light sweater_heavy a<=b*8|g_per_kg ratio 0.01|"
+    "golf-sweater-weight|sweater_weight_g body_weight_kg|"
+    "a:positive:sweater_weight_g,b:positive:body_weight_kg|-|"
+    "sweater_light sweater_heavy a<=b*8|g_per_kg=v.quantize(a / b, '0.01')|"
     "Golf sweater weight in grams per kilogram of body weight.",
-    "archery-finger-tab|finger_tab_thickness_mm draw_weight_kg|positive,positive|"
-    "tab_protects tab_thin a*10>=b|mm_per_kg ratio 0.001|"
+    "archery-finger-tab|finger_tab_thickness_mm draw_weight_kg|"
+    "a:positive:finger_tab_thickness_mm,b:positive:draw_weight_kg|-|"
+    "tab_protects tab_thin a*10>=b|mm_per_kg=v.quantize(a / b, '0.001')|"
     "Finger tab thickness against draw weight protection.",
-    "archery-quiver-capacity|quiver_capacity:i arrows:i|positive_int,positive_int|"
-    "arrows_carried arrows_short a>=b|margin diff -|"
-    "Quiver capacity against arrows carried.",
-    "archery-hat-brim|hat_brim_cm face_width_cm|positive,positive|"
-    "brim_shades brim_narrow a>=b/2|brim_ratio ratio 0.001|"
+    "archery-quiver-capacity|quiver_capacity:i arrows:i|"
+    "a:positive_int+dec:quiver_capacity,b:positive_int+dec:arrows|-|"
+    "arrows_carried arrows_short a>=b|margin=a - b|Quiver capacity against arrows carried.",
+    "archery-hat-brim|hat_brim_cm face_width_cm|"
+    "a:positive:hat_brim_cm,b:positive:face_width_cm|-|brim_shades brim_narrow a>=b/2|"
+    "brim_ratio=v.quantize(a / b, '0.001')|"
     "Archery hat brim shade without string interference.",
-    "archery-stance-grip|shoe_grip required_grip|decimal,positive|"
-    "stance_held stance_slips a>=b|margin diff 0.001|"
-    "Stance shoe grip coefficient against requirement.",
-    "football-training-bibs|training_bib_count:i squad_size:i|positive_int,positive_int|"
-    "bibs_ample bibs_short a>=b|margin diff -|"
-    "Training bib provision against squad size.",
-    "basketball-jersey-length|jersey_length_cm torso_cm|positive,positive|"
-    "jersey_long jersey_short a>=b|jersey_share_pct pct -|"
-    "Basketball jersey length share of torso.",
-    "basketball-shorts-length|shorts_length_cm thigh_cm|positive,positive|"
-    "shorts_classic shorts_short a>=b|shorts_share_pct pct -|"
-    "Basketball shorts length proportion of thigh.",
-    "basketball-shoe-ankle|shoe_ankle_height_cm ankle_cm|positive,positive|"
-    "ankle_supported ankle_low a>b|margin_cm diff 0.1|"
-    "High-top shoe height above the ankle.",
-    "golf-trouser-break|trouser_break_cm inseam_cm|decimal,positive|"
-    "break_classic break_short a>=2|break_share_pct pct -|"
-    "Golf trouser break over the shoe as inseam share.",
-    "golf-cap-brim|cap_brim_cm face_width_cm|positive,positive|"
-    "brim_shades brim_narrow a>=b/2|brim_ratio ratio 0.001|"
+    "archery-stance-grip|shoe_grip required_grip|"
+    "a:decimal:shoe_grip,b:positive:required_grip|-|stance_held stance_slips a>=b|"
+    "margin=v.quantize(a - b, '0.001')|Stance shoe grip coefficient against requirement.",
+    "football-training-bibs|training_bib_count:i squad_size:i|"
+    "a:positive_int+dec:training_bib_count,b:positive_int+dec:squad_size|-|"
+    "bibs_ample bibs_short a>=b|margin=a - b|Training bib provision against squad size.",
+    "basketball-jersey-length|jersey_length_cm torso_cm|"
+    "a:positive:jersey_length_cm,b:positive:torso_cm|-|jersey_long jersey_short a>=b|"
+    "jersey_share_pct=pct(a, b)|Basketball jersey length share of torso.",
+    "basketball-shorts-length|shorts_length_cm thigh_cm|"
+    "a:positive:shorts_length_cm,b:positive:thigh_cm|-|shorts_classic shorts_short a>=b|"
+    "shorts_share_pct=pct(a, b)|Basketball shorts length proportion of thigh.",
+    "basketball-shoe-ankle|shoe_ankle_height_cm ankle_cm|"
+    "a:positive:shoe_ankle_height_cm,b:positive:ankle_cm|-|ankle_supported ankle_low a>b|"
+    "margin_cm=v.quantize(a - b, '0.1')|High-top shoe height above the ankle.",
+    "golf-trouser-break|trouser_break_cm inseam_cm|"
+    "a:decimal:trouser_break_cm,b:positive:inseam_cm|-|break_classic break_short a>=2|"
+    "break_share_pct=pct(a, b)|Golf trouser break over the shoe as inseam share.",
+    "golf-cap-brim|cap_brim_cm face_width_cm|a:positive:cap_brim_cm,b:positive:face_width_cm|"
+    "-|brim_shades brim_narrow a>=b/2|brim_ratio=v.quantize(a / b, '0.001')|"
     "Golf cap brim shade proportion.",
-)
-
-
-C.models(
     "football-stud-length|boot_stud_length_mm pitch_hardness:i|"
     "stud:positive:boot_stud_length_mm,hardness:positive_int:pitch_hardness|-|studs_matched "
     "studs_mismatched (stud >= 15) == (hardness <= 5)|stud_mm=v.quantize(stud, '0.1')|Boot "
