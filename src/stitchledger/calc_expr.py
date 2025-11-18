@@ -95,63 +95,6 @@ def poisson_acceptance(sample_size: int, accept_no: int, defect_rate: Decimal) -
     return prob
 
 
-def pair_operand(token: str, a: Decimal, b: Decimal) -> Decimal:
-    """One side of a pair verdict test: a, b, a number, or a scaled a/b."""
-    if token[0] in "ab" and (len(token) == 1 or token[1] in "*/+-"):
-        base = a if token[0] == "a" else b
-        if len(token) == 1:
-            return base
-        factor = Decimal(token[2:])
-        if token[1] == "*":
-            return base * factor
-        if token[1] == "/":
-            return base / factor
-        if token[1] == "+":
-            return base + factor
-        return base - factor
-    return Decimal(token)
-
-
-def pair_test(test: str, a: Decimal, b: Decimal) -> bool:
-    """Evaluate a declared pair verdict test such as ``a>=b/2``."""
-    for op in (">=", "<=", "==", "!=", ">", "<"):
-        if op in test:
-            left, right = test.split(op)
-            lhs = pair_operand(left, a, b)
-            rhs = pair_operand(right, a, b)
-            if op == ">=":
-                return lhs >= rhs
-            if op == "<=":
-                return lhs <= rhs
-            if op == "==":
-                return lhs == rhs
-            if op == "!=":
-                return lhs != rhs
-            if op == ">":
-                return lhs > rhs
-            return lhs < rhs
-    fail("bad_pair_spec", f"cannot parse pair test {test!r}")
-
-
-def pair_value(mode: str, quantum: str, a: Decimal, b: Decimal) -> Decimal:
-    """The single stated field of a pair calculator, exact Decimal."""
-    if mode == "pct":
-        return pct(a, b)
-    if mode == "ratio":
-        raw = a / b
-    elif mode == "diff":
-        raw = a - b
-    elif mode == "sum":
-        raw = a + b
-    elif mode == "prod":
-        raw = a * b
-    elif mode == "first":
-        raw = a
-    else:
-        raw = b
-    return raw if quantum == "-" else v.quantize(raw, quantum)
-
-
 def model_assignments(spec: str) -> list[tuple[str, str]]:
     """Parse ``name=expr;name=expr`` declared model assignments."""
     if spec == "-":

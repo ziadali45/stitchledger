@@ -31,32 +31,31 @@ def sleepwear_set_completeness(values: Values) -> CalcResult:
     }
 
 
-C.pairs(
-    "hosiery-welt-grip|elastic_power_cn required_cn|positive,positive|"
-    "welt_holds welt_slips a>=b|margin_cn diff 0.1|"
-    "Welt elastic power against the stay-up requirement.",
-    "dance-leotard-stretch|leotard_stretch_bp:bp required_bp:bp|integer,integer|"
-    "stretch_held stretch_restricts a>=b|margin_bp diff -|"
-    "Leotard fabric stretch against movement requirement.",
-    "sleepwear-piping-share|piping_metres garment_metres|decimal,positive|"
-    "piping_trimmed piping_plain a>0|piping_share_pct pct -|"
-    "Piping metres as a share of garment fabric metres.",
-    "sleepwear-cuff-rib|cuff_rib_cm sleeve_length_cm|positive,positive|"
-    "cuff_long cuff_standard a>=8|rib_share_pct pct -|"
-    "Rib cuff share of sleeve length.",
-    "sleepwear-flame-spread|flame_spread_seconds:i required_seconds:i|"
-    "positive_int,positive_int|flame_held flame_fast a>=b|margin_seconds diff -|"
-    "Flame spread time against the sleepwear requirement.",
-    "dance-skirt-sweep|skirt_sweep_cm waist_cm|positive,positive|"
-    "skirt_flared skirt_straight a>=b*3|sweep_ratio ratio 0.001|"
-    "Dance skirt hem sweep flare beyond waist.",
-    "dance-tights-denier|tights_denier:i required_denier:i|positive_int,positive_int|"
-    "tights_durable tights_fragile a>=b|margin_denier diff -|"
-    "Dance tights denier against durability requirement.",
-)
-
-
 C.models(
+    "hosiery-welt-grip|elastic_power_cn required_cn|"
+    "a:positive:elastic_power_cn,b:positive:required_cn|-|welt_holds welt_slips a>=b|"
+    "margin_cn=v.quantize(a - b, '0.1')|Welt elastic power against the stay-up requirement.",
+    "dance-leotard-stretch|leotard_stretch_bp:bp required_bp:bp|"
+    "a:integer+dec:leotard_stretch_bp,b:integer+dec:required_bp|-|"
+    "stretch_held stretch_restricts a>=b|margin_bp=a - b|"
+    "Leotard fabric stretch against movement requirement.",
+    "sleepwear-piping-share|piping_metres garment_metres|"
+    "a:decimal:piping_metres,b:positive:garment_metres|-|piping_trimmed piping_plain a>0|"
+    "piping_share_pct=pct(a, b)|Piping metres as a share of garment fabric metres.",
+    "sleepwear-cuff-rib|cuff_rib_cm sleeve_length_cm|"
+    "a:positive:cuff_rib_cm,b:positive:sleeve_length_cm|-|cuff_long cuff_standard a>=8|"
+    "rib_share_pct=pct(a, b)|Rib cuff share of sleeve length.",
+    "sleepwear-flame-spread|flame_spread_seconds:i required_seconds:i|"
+    "a:positive_int+dec:flame_spread_seconds,b:positive_int+dec:required_seconds|-|"
+    "flame_held flame_fast a>=b|margin_seconds=a - b|"
+    "Flame spread time against the sleepwear requirement.",
+    "dance-skirt-sweep|skirt_sweep_cm waist_cm|a:positive:skirt_sweep_cm,b:positive:waist_cm|"
+    "-|skirt_flared skirt_straight a>=b*3|sweep_ratio=v.quantize(a / b, '0.001')|"
+    "Dance skirt hem sweep flare beyond waist.",
+    "dance-tights-denier|tights_denier:i required_denier:i|"
+    "a:positive_int+dec:tights_denier,b:positive_int+dec:required_denier|-|"
+    "tights_durable tights_fragile a>=b|margin_denier=a - b|"
+    "Dance tights denier against durability requirement.",
     "hosiery-denier-per-filament|denier:i filaments:i|denier:positive_int:denier,"
     "filaments:positive_int:filaments|dpf=Decimal(denier) / filaments|microfibre "
     "standard_filament dpf < 1|denier_per_filament=v.quantize(dpf, '0.001')|Denier per "

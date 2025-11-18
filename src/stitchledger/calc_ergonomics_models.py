@@ -13,34 +13,36 @@ from stitchledger.engine import Calc, grouped
 C = grouped("quality")
 
 
-C.pairs(
-    "athleisure-phone-pocket|pocket_depth_cm phone_length_cm|positive,positive|"
-    "phone_fits phone_protrudes a>=b|margin_cm diff 0.1|"
-    "Side pocket depth against phone length.",
-    "athleisure-hem-grip|hem_grip_cn required_cn|positive,positive|hem_stays hem_rides a>=b|"
-    "margin_cn diff 0.1|Silicone hem grip force against the stay-put requirement.",
-    "athleisure-compression-level|compression_bp:bp required_bp:bp|integer,integer|"
-    "compression_held compression_light a>=b|margin_bp diff -|"
-    "Compression share against the support requirement.",
-    "compression-pressure-margin|pressure_mmhg required_mmhg|decimal,positive|"
-    "pressure_held pressure_low a>=b|margin_mmhg diff 0.1|"
-    "Measured interface pressure against the prescribed grade.",
-    "thermal-layering-need|thermal_resistance clo_required|decimal,positive|"
-    "thermal_covered thermal_short a>=b|clo_margin diff 0.01|"
-    "Insulation provided against the activity-and-weather requirement.",
-    "athleisure-waistband-height|waistband_height_cm waist_cm|positive,positive|"
-    "rise_high rise_mid a>=10|band_share_pct pct -|"
-    "High-rise waistband height proportion of waist.",
-    "athleisure-seam-placement|seam_offset_cm chafe_zone_cm|decimal,positive|"
-    "seam_clear seam_in_zone a>=b|margin_cm diff 0.1|"
-    "Seam offset from the chafe zone centre.",
-    "athleisure-size-inclusivity|size_range_count:i base_sizes:i|positive_int,positive_int|"
-    "range_inclusive range_standard a>=b+4|extra_sizes diff -|"
-    "Size range count against the base range for inclusivity.",
-)
-
-
 C.models(
+    "athleisure-phone-pocket|pocket_depth_cm phone_length_cm|"
+    "a:positive:pocket_depth_cm,b:positive:phone_length_cm|-|phone_fits phone_protrudes a>=b|"
+    "margin_cm=v.quantize(a - b, '0.1')|Side pocket depth against phone length.",
+    "athleisure-hem-grip|hem_grip_cn required_cn|"
+    "a:positive:hem_grip_cn,b:positive:required_cn|-|hem_stays hem_rides a>=b|"
+    "margin_cn=v.quantize(a - b, '0.1')|"
+    "Silicone hem grip force against the stay-put requirement.",
+    "athleisure-compression-level|compression_bp:bp required_bp:bp|"
+    "a:integer+dec:compression_bp,b:integer+dec:required_bp|-|"
+    "compression_held compression_light a>=b|margin_bp=a - b|"
+    "Compression share against the support requirement.",
+    "compression-pressure-margin|pressure_mmhg required_mmhg|"
+    "a:decimal:pressure_mmhg,b:positive:required_mmhg|-|pressure_held pressure_low a>=b|"
+    "margin_mmhg=v.quantize(a - b, '0.1')|"
+    "Measured interface pressure against the prescribed grade.",
+    "thermal-layering-need|thermal_resistance clo_required|"
+    "a:decimal:thermal_resistance,b:positive:clo_required|-|"
+    "thermal_covered thermal_short a>=b|clo_margin=v.quantize(a - b, '0.01')|"
+    "Insulation provided against the activity-and-weather requirement.",
+    "athleisure-waistband-height|waistband_height_cm waist_cm|"
+    "a:positive:waistband_height_cm,b:positive:waist_cm|-|rise_high rise_mid a>=10|"
+    "band_share_pct=pct(a, b)|High-rise waistband height proportion of waist.",
+    "athleisure-seam-placement|seam_offset_cm chafe_zone_cm|"
+    "a:decimal:seam_offset_cm,b:positive:chafe_zone_cm|-|seam_clear seam_in_zone a>=b|"
+    "margin_cm=v.quantize(a - b, '0.1')|Seam offset from the chafe zone centre.",
+    "athleisure-size-inclusivity|size_range_count:i base_sizes:i|"
+    "a:positive_int+dec:size_range_count,b:positive_int+dec:base_sizes|-|"
+    "range_inclusive range_standard a>=b+4|extra_sizes=a - b|"
+    "Size range count against the base range for inclusivity.",
     "repetition-load-per-shift|repetitions_per_minute:i shift_minutes:i|"
     "rate:positive_int:repetitions_per_minute,shift_minutes:positive_int:shift_minutes|"
     "total=rate * shift_minutes|repetition_high repetition_held total > 10000|"

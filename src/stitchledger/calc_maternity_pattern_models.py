@@ -7,29 +7,27 @@ from stitchledger.engine import Calc, grouped
 C = grouped("production")
 
 
-C.pairs(
-    "tactile-label-size|label_height_mm required_height_mm|positive,positive|"
-    "label_legible label_small a>=b|margin_mm diff 0.01|"
-    "Tactile label height against the legibility requirement.",
-    "nursing-access-opening|opening_cm required_opening_cm|decimal,positive|"
-    "access_held access_tight a>=b|margin_cm diff 0.1|"
-    "Nursing access opening against the functional requirement.",
-    "maternity-support-band|support_band_cm bust_cm|positive,positive|"
-    "support_wide support_narrow a>=5|band_share_pct pct -|"
-    "Under-bust support band width relative to bust measurement.",
-    "plus-size-armhole|armhole_depth_cm bust_cm|positive,positive|"
-    "armhole_deep armhole_standard a>=b/4|armhole_share_pct pct -|"
-    "Armhole depth proportion of bust for plus sizes.",
-    "plus-size-rise-proportion|rise_cm inseam_cm|positive,positive|"
-    "rise_high rise_standard a>=b/3|rise_share_pct pct -|"
-    "Front rise proportion of inseam for seated comfort.",
-    "plus-size-neckline|neck_width_cm shoulder_cm|positive,positive|"
-    "neck_wide neck_standard a>b/3|neck_share_pct pct -|"
-    "Neck width proportion of shoulder for plus-size grading.",
-)
-
-
 C.models(
+    "tactile-label-size|label_height_mm required_height_mm|"
+    "a:positive:label_height_mm,b:positive:required_height_mm|-|"
+    "label_legible label_small a>=b|margin_mm=v.quantize(a - b, '0.01')|"
+    "Tactile label height against the legibility requirement.",
+    "nursing-access-opening|opening_cm required_opening_cm|"
+    "a:decimal:opening_cm,b:positive:required_opening_cm|-|access_held access_tight a>=b|"
+    "margin_cm=v.quantize(a - b, '0.1')|"
+    "Nursing access opening against the functional requirement.",
+    "maternity-support-band|support_band_cm bust_cm|"
+    "a:positive:support_band_cm,b:positive:bust_cm|-|support_wide support_narrow a>=5|"
+    "band_share_pct=pct(a, b)|Under-bust support band width relative to bust measurement.",
+    "plus-size-armhole|armhole_depth_cm bust_cm|"
+    "a:positive:armhole_depth_cm,b:positive:bust_cm|-|armhole_deep armhole_standard a>=b/4|"
+    "armhole_share_pct=pct(a, b)|Armhole depth proportion of bust for plus sizes.",
+    "plus-size-rise-proportion|rise_cm inseam_cm|a:positive:rise_cm,b:positive:inseam_cm|-|"
+    "rise_high rise_standard a>=b/3|rise_share_pct=pct(a, b)|"
+    "Front rise proportion of inseam for seated comfort.",
+    "plus-size-neckline|neck_width_cm shoulder_cm|"
+    "a:positive:neck_width_cm,b:positive:shoulder_cm|-|neck_wide neck_standard a>b/3|"
+    "neck_share_pct=pct(a, b)|Neck width proportion of shoulder for plus-size grading.",
     "maternity-waistband-stretch|bump_circumference_cm waistband_cm stretch_bp:bp|"
     "bump:positive:bump_circumference_cm,band:positive:waistband_cm,stretch:integer:stretch_bp|"
     "capacity=band * (1 + Decimal(stretch) / 10000)|waistband_accommodates waistband_tight "
