@@ -72,15 +72,6 @@ SPORT_CASES = calc_rows(
     "night-visibility-strip|reflective_strip_m,visibility_required_m,strip_width_cm",
     "2.5;2;5|reflective_area_cm2=1250.0;verdict=visible_held",
     "1.5;2;5|margin_m=-0.50;verdict=visible_short",
-)
-
-
-@calc_cases(SPORT_CASES, group="quality")
-def test_sportswear_exact_outcomes() -> None:
-    """Sportswear case table above carries the exact assertions."""
-
-
-ATHLEISURE_CASES = calc_rows(
     "athleisure-squat-strain|squat_depth_cm,fabric_strain_bp,limit_bp",
     "45;2500;3000|strain_margin_bp=500;verdict=squat_opaque",
     "45;3500;3000|strain_margin_bp=-500;verdict=squat_sheer",
@@ -105,15 +96,6 @@ ATHLEISURE_CASES = calc_rows(
     "athleisure-size-inclusivity|size_range_count,base_sizes",
     "12;6|extra_sizes=6;verdict=range_inclusive",
     "8;6|extra_sizes=2;verdict=range_standard",
-)
-
-
-@calc_cases(ATHLEISURE_CASES, group="quality")
-def test_athleisure_exact_outcomes() -> None:
-    """Athleisure case table above carries the exact assertions."""
-
-
-CYCLING_CASES = calc_rows(
     "cycling-chamois-comfort|chamois_thickness_mm,ride_hours",
     "14;5|mm_per_hour=2.80;verdict=chamois_endurance",
     "8;2|mm_per_hour=4.00;verdict=chamois_standard",
@@ -138,15 +120,6 @@ CYCLING_CASES = calc_rows(
     "cycling-shorts-inseam|shorts_inseam_cm,thigh_cm",
     "24;32|inseam_share_pct=75.00;verdict=inseam_long",
     "18;32|inseam_share_pct=56.25;verdict=inseam_short",
-)
-
-
-@calc_cases(CYCLING_CASES, group="quality")
-def test_cycling_exact_outcomes() -> None:
-    """Cycling case table above carries the exact assertions."""
-
-
-YOGA_CASES = calc_rows(
     "yoga-mat-cushioning|mat_thickness_mm,joint_load_kg",
     "8;40|mm_per_kg=0.200;verdict=mat_cushioned",
     "4;40|mm_per_kg=0.100;verdict=mat_thin",
@@ -171,15 +144,6 @@ YOGA_CASES = calc_rows(
     "yoga-pose-pace|class_minutes,poses",
     "60;40|minutes_per_pose=1.50;verdict=pace_flowing",
     "60;20|minutes_per_pose=3.00;verdict=pace_held",
-)
-
-
-@calc_cases(YOGA_CASES, group="quality")
-def test_yoga_exact_outcomes() -> None:
-    """Yoga case table above carries the exact assertions."""
-
-
-ROWING_CASES = calc_rows(
     "rowing-unisuit-stretch|unisuit_stretch_bp,required_bp",
     "6000;5000|margin_bp=1000;verdict=stroke_free",
     "4000;5000|margin_bp=-1000;verdict=stroke_restricted",
@@ -204,15 +168,6 @@ ROWING_CASES = calc_rows(
     "rowing-stroke-volume|stroke_rate_spm,outing_minutes",
     "28;90|total_strokes=2520;verdict=volume_high",
     "24;60|total_strokes=1440;verdict=volume_standard",
-)
-
-
-@calc_cases(ROWING_CASES, group="quality")
-def test_rowing_exact_outcomes() -> None:
-    """Rowing case table above carries the exact assertions."""
-
-
-TRIATHLON_CASES = calc_rows(
     "triathlon-wetsuit-thickness|wetsuit_thickness_mm,water_temp_c",
     "5;16|verdict=wetsuit_warm",
     "3;16|verdict=wetsuit_cold",
@@ -237,15 +192,6 @@ TRIATHLON_CASES = calc_rows(
     "triathlon-nutrition-rate|nutrition_gels,race_hours",
     "10;4|gels_per_hour=2.50;verdict=nutrition_ample",
     "6;4|gels_per_hour=1.50;verdict=nutrition_light",
-)
-
-
-@calc_cases(TRIATHLON_CASES, group="quality")
-def test_triathlon_exact_outcomes() -> None:
-    """Triathlon case table above carries the exact assertions."""
-
-
-RUNNING_CASES = calc_rows(
     "running-shoe-drop|shoe_drop_mm,required_drop_mm",
     "8;8|margin_mm=0.00;verdict=drop_matched",
     "4;10|margin_mm=-6.00;verdict=drop_off",
@@ -270,15 +216,6 @@ RUNNING_CASES = calc_rows(
     "running-reflective-area|reflective_area_cm2,required_cm2",
     "150;100|margin_cm2=50.0;verdict=visible_held",
     "80;100|margin_cm2=-20.0;verdict=visible_low",
-)
-
-
-@calc_cases(RUNNING_CASES, group="quality")
-def test_running_exact_outcomes() -> None:
-    """Running case table above carries the exact assertions."""
-
-
-BADMINTON_CASES = calc_rows(
     "badminton-shoe-grip|shoe_grip,required_grip",
     "0.7;0.6|margin=0.100;verdict=grip_held",
     "0.5;0.6|margin=-0.100;verdict=grip_slips",
@@ -306,6 +243,8 @@ BADMINTON_CASES = calc_rows(
 )
 
 
-@calc_cases(BADMINTON_CASES, group="quality")
-def test_badminton_exact_outcomes() -> None:
-    """Badminton case table above carries the exact assertions."""
+@calc_cases(SPORT_CASES, group="quality")
+def test_sportswear_exact_outcomes() -> None:
+    """Sportswear case table above carries the exact assertions."""
+
+

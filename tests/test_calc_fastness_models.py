@@ -40,26 +40,6 @@ FASTNESS_CASES = calc_rows(
     "7;5|snag_margin_per_100cm2=-2.00;verdict=snags",
     "button-impact-margin|impact_energy_j,required_energy_j,buttons",
     "0.8;0.6;6|energy_margin_j=0.2000;margin_pct=33.33;verdict=button_survives",
-)
-
-FASTNESS_REFUSALS = refusal_rows(
-    "wash-fastness-margin|grade=5.5;min_grade=4;washes=5",
-    "elastic-recovery-cycles|stretched_cm=10;recovered_cm=10;original_cm=10;cycles=10",
-    "pilling-box-cycles|pilling_grade=5.5;min_grade=3.5;box_cycles=5000",
-)
-
-
-@calc_cases(FASTNESS_CASES, group="quality")
-def test_fastness_exact_outcomes() -> None:
-    """Fastness case table above carries the exact assertions."""
-
-
-@calc_refusals(FASTNESS_REFUSALS)
-def test_fastness_refusals() -> None:
-    """Fastness refusal table above carries the typed codes."""
-
-
-RAIN_CASES = calc_rows(
     "rain-spray-rating|spray_rating,required_rating,washes",
     "90;80;5|rating_margin=10;verdict=spray_held",
     "70;80;5|rating_margin=-10;verdict=spray_wet_out",
@@ -86,7 +66,20 @@ RAIN_CASES = calc_rows(
     "400;80|gain_pct=20.00;verdict=shell_soaks",
 )
 
+FASTNESS_REFUSALS = refusal_rows(
+    "wash-fastness-margin|grade=5.5;min_grade=4;washes=5",
+    "elastic-recovery-cycles|stretched_cm=10;recovered_cm=10;original_cm=10;cycles=10",
+    "pilling-box-cycles|pilling_grade=5.5;min_grade=3.5;box_cycles=5000",
+)
 
-@calc_cases(RAIN_CASES, group="quality")
-def test_rainwear_exact_outcomes() -> None:
-    """Rainwear case table above carries the exact assertions."""
+
+@calc_cases(FASTNESS_CASES, group="quality")
+def test_fastness_exact_outcomes() -> None:
+    """Fastness case table above carries the exact assertions."""
+
+
+@calc_refusals(FASTNESS_REFUSALS)
+def test_fastness_refusals() -> None:
+    """Fastness refusal table above carries the typed codes."""
+
+

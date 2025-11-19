@@ -192,15 +192,6 @@ CHILD_CASES = calc_rows(
     "child-seam-strength|seam_force_n,required_force_n,stitches_per_cm",
     "120;100;5|force_per_stitch_n=24.00;verdict=seam_held",
     "80;100;5|margin_n=-20.0;verdict=seam_weak",
-)
-
-
-@calc_cases(CHILD_CASES, group="quality")
-def test_childrenswear_exact_outcomes() -> None:
-    """Childrenswear case table above carries the exact assertions."""
-
-
-CLEANROOM_CASES = calc_rows(
     "cleanroom-particle-count|particles,limit,particle_size_um",
     "3000;3520;0.5|margin=520;verdict=class_held",
     "5000;3520;0.5|margin=-1480;verdict=class_breached",
@@ -228,6 +219,8 @@ CLEANROOM_CASES = calc_rows(
 )
 
 
-@calc_cases(CLEANROOM_CASES, group="quality")
-def test_cleanroom_exact_outcomes() -> None:
-    """Cleanroom case table above carries the exact assertions."""
+@calc_cases(CHILD_CASES, group="quality")
+def test_childrenswear_exact_outcomes() -> None:
+    """Childrenswear case table above carries the exact assertions."""
+
+
