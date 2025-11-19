@@ -64,24 +64,6 @@ CLOTH_FINISHING_CASES = calc_rows(
     "waterproof-zip-cost|zip_length_cm,rate_cents_per_cm,garments",
     "70;0.04;1000|cents_per_garment=280;order_cost_cents=280000;verdict=zip_standard",
     "90;0.05;500|cents_per_garment=450;verdict=zip_dear",
-)
-
-CLOTH_FINISHING_REFUSALS = refusal_rows(
-    "calender-pressure-gloss|nip_force_kn=0;roll_width_m=1.6;gloss_target_gu=70",
-)
-
-
-@calc_cases(CLOTH_FINISHING_CASES, group="production")
-def test_cloth_finishing_exact_outcomes() -> None:
-    """Cloth-finishing case table above carries the exact assertions."""
-
-
-@calc_refusals(CLOTH_FINISHING_REFUSALS)
-def test_cloth_finishing_refusals() -> None:
-    """Cloth-finishing refusal table above carries the typed codes."""
-
-
-BRIDAL_CASES = calc_rows(
     "bridal-train-proportion|train_length_m,skirt_length_m",
     "2.5;1.2|train_ratio=2.083;verdict=train_cathedral",
     "0.8;1.2|train_ratio=0.667;verdict=train_chapel",
@@ -106,15 +88,6 @@ BRIDAL_CASES = calc_rows(
     "bridal-satin-weight|satin_gsm,required_gsm",
     "220;200|margin_gsm=20;verdict=satin_structured",
     "180;200|margin_gsm=-20;verdict=satin_fluid",
-)
-
-
-@calc_cases(BRIDAL_CASES, group="production")
-def test_bridal_exact_outcomes() -> None:
-    """Bridal case table above carries the exact assertions."""
-
-
-TAILORING_CASES = calc_rows(
     "tailoring-chest-ease|chest_cm,jacket_chest_cm,ease_cm",
     "100;108;6|actual_ease_cm=8.0;verdict=chest_ease_held",
     "100;104;6|actual_ease_cm=4.0;verdict=chest_tight",
@@ -139,15 +112,6 @@ TAILORING_CASES = calc_rows(
     "tailoring-vent-length|vent_length_cm,jacket_length_cm",
     "20;74|vent_share_pct=27.03;verdict=vent_long",
     "15;74|vent_share_pct=20.27;verdict=vent_short",
-)
-
-
-@calc_cases(TAILORING_CASES, group="production")
-def test_tailoring_exact_outcomes() -> None:
-    """Tailoring case table above carries the exact assertions."""
-
-
-SKI_CASES = calc_rows(
     "ski-insulation-rating|insulation_gsm,temperature_c",
     "120;-15|gsm_per_degree=8.00;verdict=ski_warm",
     "60;-5|gsm_per_degree=12.00;verdict=ski_standard",
@@ -174,7 +138,18 @@ SKI_CASES = calc_rows(
     "26;62|bib_share_pct=41.94;verdict=bib_low",
 )
 
+CLOTH_FINISHING_REFUSALS = refusal_rows(
+    "calender-pressure-gloss|nip_force_kn=0;roll_width_m=1.6;gloss_target_gu=70",
+)
 
-@calc_cases(SKI_CASES, group="production")
-def test_ski_exact_outcomes() -> None:
-    """Ski case table above carries the exact assertions."""
+
+@calc_cases(CLOTH_FINISHING_CASES, group="production")
+def test_cloth_finishing_exact_outcomes() -> None:
+    """Cloth-finishing case table above carries the exact assertions."""
+
+
+@calc_refusals(CLOTH_FINISHING_REFUSALS)
+def test_cloth_finishing_refusals() -> None:
+    """Cloth-finishing refusal table above carries the typed codes."""
+
+

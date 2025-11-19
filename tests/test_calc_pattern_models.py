@@ -44,29 +44,6 @@ PATTERN_CASES = calc_rows(
     "grade-rule-stack|base_cm,grade_increment_cm,sizes,size_step",
     "88;4;6;2|graded_cm=96.00;largest_cm=108.00;total_spread_cm=20.00",
     "88;4;6;5|graded_cm=108.00;verdict=extreme_size",
-)
-
-PATTERN_REFUSALS = refusal_rows(
-    "dart-intake-distribution|hip_cm=72;waist_cm=96;darts=4",
-    "gather-ratio-consumption|finished_width_cm=50;gather_ratio=0.5",
-    "ease-allowance-check|body_cm=100;garment_cm=104;min_ease_cm=6;max_ease_cm=2",
-    "waistband-stretch-fit|waist_cm=80;band_rest_cm=82;stretch_bp=3000",
-    "placket-overlap-plan|placket_length_cm=60;overlap_cm=3;buttons=1;button_diameter_mm=15",
-    "grade-rule-stack|base_cm=88;grade_increment_cm=4;sizes=6;size_step=6",
-)
-
-
-@calc_cases(PATTERN_CASES, group="production")
-def test_pattern_exact_outcomes() -> None:
-    """Pattern case table above carries the exact assertions."""
-
-
-@calc_refusals(PATTERN_REFUSALS)
-def test_pattern_refusals() -> None:
-    """Pattern refusal table above carries the typed codes."""
-
-
-LINGERIE_CASES = calc_rows(
     "bra-cup-difference|bust_cm,underbust_cm",
     "95;80|difference_cm=15.0;cup_steps=6;verdict=cup_full",
     "90;80|cup_steps=4;verdict=cup_standard",
@@ -91,15 +68,6 @@ LINGERIE_CASES = calc_rows(
     "moulded-cup-depth|mould_depth_cm,cup_depth_cm",
     "9.2;9|depth_margin_cm=0.20;verdict=mould_matches",
     "10;9|depth_margin_cm=1.00;verdict=mould_off",
-)
-
-
-@calc_cases(LINGERIE_CASES, group="production")
-def test_lingerie_exact_outcomes() -> None:
-    """Lingerie case table above carries the exact assertions."""
-
-
-MATERNITY_CASES = calc_rows(
     "maternity-waistband-stretch|bump_circumference_cm,waistband_cm,stretch_bp",
     "110;80;5000|capacity_cm=120.0;verdict=waistband_accommodates",
     "110;80;2500|capacity_cm=100.0;verdict=waistband_tight",
@@ -124,15 +92,6 @@ MATERNITY_CASES = calc_rows(
     "tactile-label-size|label_height_mm,required_height_mm",
     "12;10|margin_mm=2.00;verdict=label_legible",
     "8;10|margin_mm=-2.00;verdict=label_small",
-)
-
-
-@calc_cases(MATERNITY_CASES, group="production")
-def test_maternity_adaptive_exact_outcomes() -> None:
-    """Maternity and adaptive case table above carries the exact assertions."""
-
-
-PLUS_SIZE_CASES = calc_rows(
     "plus-size-bust-grading|base_bust_cm,grade_step_cm,sizes",
     "110;6;6|largest_bust_cm=140.0;verdict=grade_wide",
     "110;5;4|range_cm=15.0;verdict=grade_standard",
@@ -159,7 +118,23 @@ PLUS_SIZE_CASES = calc_rows(
     "150;80;2|used_cm=160.0;verdict=layout_overflows",
 )
 
+PATTERN_REFUSALS = refusal_rows(
+    "dart-intake-distribution|hip_cm=72;waist_cm=96;darts=4",
+    "gather-ratio-consumption|finished_width_cm=50;gather_ratio=0.5",
+    "ease-allowance-check|body_cm=100;garment_cm=104;min_ease_cm=6;max_ease_cm=2",
+    "waistband-stretch-fit|waist_cm=80;band_rest_cm=82;stretch_bp=3000",
+    "placket-overlap-plan|placket_length_cm=60;overlap_cm=3;buttons=1;button_diameter_mm=15",
+    "grade-rule-stack|base_cm=88;grade_increment_cm=4;sizes=6;size_step=6",
+)
 
-@calc_cases(PLUS_SIZE_CASES, group="production")
-def test_plus_size_exact_outcomes() -> None:
-    """Plus-size case table above carries the exact assertions."""
+
+@calc_cases(PATTERN_CASES, group="production")
+def test_pattern_exact_outcomes() -> None:
+    """Pattern case table above carries the exact assertions."""
+
+
+@calc_refusals(PATTERN_REFUSALS)
+def test_pattern_refusals() -> None:
+    """Pattern refusal table above carries the typed codes."""
+
+

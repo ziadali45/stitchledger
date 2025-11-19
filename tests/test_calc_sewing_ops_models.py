@@ -63,26 +63,6 @@ SEWING_OPS_CASES = calc_rows(
     "knit-linking-capacity|panels,linking_minutes_each,operators",
     "240;6;4|elapsed_minutes=360.0;verdict=linking_held",
     "480;8;4|elapsed_minutes=960.0;verdict=linking_bottleneck",
-)
-
-SEWING_OPS_REFUSALS = refusal_rows(
-    "bobbin-capacity-plan|bobbin_thread_m=2;seam_length_m=3;garments=10",
-    "knit-rib-recovery|original_cm=10;stretched_cm=9;recovered_cm=10",
-    "knit-shrinkage-allowance|finished_length_cm=60;shrinkage_bp=10000",
-)
-
-
-@calc_cases(SEWING_OPS_CASES, group="production")
-def test_sewing_ops_exact_outcomes() -> None:
-    """Sewing-operation case table above carries the exact assertions."""
-
-
-@calc_refusals(SEWING_OPS_REFUSALS)
-def test_sewing_ops_refusals() -> None:
-    """Sewing-operation refusal table above carries the typed codes."""
-
-
-HOSIERY_CASES = calc_rows(
     "hosiery-denier-per-filament|denier,filaments",
     "20;34|denier_per_filament=0.588;verdict=microfibre",
     "70;34|denier_per_filament=2.059;verdict=standard_filament",
@@ -107,15 +87,6 @@ HOSIERY_CASES = calc_rows(
     "hosiery-defect-rate|defects,inspected_pairs,limit_bp",
     "15;1000;200|defect_rate_bp=150;verdict=hosiery_held",
     "30;1000;200|defect_rate_bp=300;verdict=hosiery_rejected",
-)
-
-
-@calc_cases(HOSIERY_CASES, group="production")
-def test_hosiery_exact_outcomes() -> None:
-    """Hosiery case table above carries the exact assertions."""
-
-
-SLEEPWEAR_CASES = calc_rows(
     "sleepwear-warmth-weight|fabric_gsm,tog_rating",
     "180;2.2|tog_per_100gsm=1.22;verdict=sleep_warm",
     "140;1.2|tog_per_100gsm=0.86;verdict=sleep_light",
@@ -140,15 +111,6 @@ SLEEPWEAR_CASES = calc_rows(
     "sleepwear-set-completeness|set_pieces,garments",
     "2;500|sets=250;remainder=0;verdict=set_complete",
     "3;500|sets=166;remainder=2;verdict=set_incomplete",
-)
-
-
-@calc_cases(SLEEPWEAR_CASES, group="production")
-def test_sleepwear_exact_outcomes() -> None:
-    """Sleepwear case table above carries the exact assertions."""
-
-
-DANCE_CASES = calc_rows(
     "dance-tutu-layers|tutu_layers,layer_length_cm",
     "10;35|total_tulle_cm=350.0;verdict=tutu_full",
     "5;35|total_tulle_cm=175.0;verdict=tutu_light",
@@ -175,7 +137,20 @@ DANCE_CASES = calc_rows(
     "5000;4000|margin_bp=-1000;verdict=seam_strains",
 )
 
+SEWING_OPS_REFUSALS = refusal_rows(
+    "bobbin-capacity-plan|bobbin_thread_m=2;seam_length_m=3;garments=10",
+    "knit-rib-recovery|original_cm=10;stretched_cm=9;recovered_cm=10",
+    "knit-shrinkage-allowance|finished_length_cm=60;shrinkage_bp=10000",
+)
 
-@calc_cases(DANCE_CASES, group="production")
-def test_dance_exact_outcomes() -> None:
-    """Dance case table above carries the exact assertions."""
+
+@calc_cases(SEWING_OPS_CASES, group="production")
+def test_sewing_ops_exact_outcomes() -> None:
+    """Sewing-operation case table above carries the exact assertions."""
+
+
+@calc_refusals(SEWING_OPS_REFUSALS)
+def test_sewing_ops_refusals() -> None:
+    """Sewing-operation refusal table above carries the typed codes."""
+
+

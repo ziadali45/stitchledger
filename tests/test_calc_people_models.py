@@ -149,15 +149,6 @@ UNIFORM_CASES = calc_rows(
     "uniform-returns-recovery|returned_sets,issued_sets,reusable_bp",
     "200;360;7500|recovered_sets=150;verdict=returns_strong",
     "100;360;7500|recovered_sets=75;verdict=returns_weak",
-)
-
-
-@calc_cases(UNIFORM_CASES, group="production")
-def test_uniform_exact_outcomes() -> None:
-    """Uniform case table above carries the exact assertions."""
-
-
-SCRUBS_CASES = calc_rows(
     "scrubs-hygiene-wash|wash_temp_c,required_temp_c,cycles",
     "71;65;50|margin_c=6.0;verdict=hygiene_held",
     "60;65;50|margin_c=-5.0;verdict=hygiene_short",
@@ -182,15 +173,6 @@ SCRUBS_CASES = calc_rows(
     "kitchen-shoe-grip|shoe_grip_coefficient,required_coefficient",
     "0.6;0.5|margin=0.100;verdict=grip_held",
     "0.4;0.5|margin=-0.100;verdict=grip_slips",
-)
-
-
-@calc_cases(SCRUBS_CASES, group="production")
-def test_scrubs_chef_exact_outcomes() -> None:
-    """Scrubs and chef case table above carries the exact assertions."""
-
-
-SCHOOL_CASES = calc_rows(
     "school-blazer-demand|pupils,blazer_share_bp",
     "900;8000|blazers=720;verdict=blazer_bulk",
     "400;8000|blazers=320;verdict=blazer_standard",
@@ -216,15 +198,6 @@ SCHOOL_CASES = calc_rows(
     "120.00;150.00;200|shortfall_per_pupil_cents=3000;total_shortfall_cents=600000;"
     "verdict=grant_partial",
     "160.00;150.00;200|shortfall_per_pupil_cents=-1000;verdict=grant_covers",
-)
-
-
-@calc_cases(SCHOOL_CASES, group="production")
-def test_school_uniform_exact_outcomes() -> None:
-    """School uniform case table above carries the exact assertions."""
-
-
-EQUESTRIAN_CASES = calc_rows(
     "equestrian-knee-patch|knee_patch_cm,thigh_cm",
     "20;38|patch_share_pct=52.63;verdict=patch_full",
     "14;38|patch_share_pct=36.84;verdict=patch_partial",
@@ -249,15 +222,6 @@ EQUESTRIAN_CASES = calc_rows(
     "equestrian-stock-tie|stock_tie_length_cm,neck_cm",
     "110;40|wraps=2.75;verdict=stock_wraps",
     "70;40|wraps=1.75;verdict=stock_short",
-)
-
-
-@calc_cases(EQUESTRIAN_CASES, group="production")
-def test_equestrian_exact_outcomes() -> None:
-    """Equestrian case table above carries the exact assertions."""
-
-
-TENNIS_CASES = calc_rows(
     "tennis-skirt-length|skirt_length_cm,thigh_cm",
     "34;40|skirt_share_pct=85.00;verdict=skirt_match",
     "28;40|skirt_share_pct=70.00;verdict=skirt_short",
@@ -282,15 +246,6 @@ TENNIS_CASES = calc_rows(
     "tennis-warmup-ratio|warmup_minutes,match_minutes",
     "20;120|warmup_share_pct=16.67;verdict=warmup_ample",
     "10;120|warmup_share_pct=8.33;verdict=warmup_brief",
-)
-
-
-@calc_cases(TENNIS_CASES, group="production")
-def test_tennis_exact_outcomes() -> None:
-    """Tennis case table above carries the exact assertions."""
-
-
-WINTER_CASES = calc_rows(
     "winter-coat-length|coat_length_cm,torso_cm",
     "105;62|coat_share_pct=169.35;verdict=coat_long",
     "80;62|coat_share_pct=129.03;verdict=coat_short",
@@ -315,15 +270,6 @@ WINTER_CASES = calc_rows(
     "winter-coat-fill|coat_fill_grams,garment_area_m2",
     "300;2.2|grams_per_m2=136.4;verdict=fill_warm",
     "180;2.2|grams_per_m2=81.8;verdict=fill_light",
-)
-
-
-@calc_cases(WINTER_CASES, group="production")
-def test_winter_exact_outcomes() -> None:
-    """Winter case table above carries the exact assertions."""
-
-
-ARCHERY_CASES = calc_rows(
     "archery-arm-guard|arm_guard_length_cm,forearm_cm",
     "22;28|coverage_pct=78.57;verdict=forearm_covered",
     "16;28|coverage_pct=57.14;verdict=forearm_exposed",
@@ -348,15 +294,6 @@ ARCHERY_CASES = calc_rows(
     "archery-bow-sling|bow_sling_length_cm,wrist_cm",
     "24;18|margin_cm=6.0;verdict=sling_retains",
     "15;18|margin_cm=-3.0;verdict=sling_tight",
-)
-
-
-@calc_cases(ARCHERY_CASES, group="production")
-def test_archery_exact_outcomes() -> None:
-    """Archery case table above carries the exact assertions."""
-
-
-FOOTBALL_CASES = calc_rows(
     "football-number-height|shirt_number_height_cm,required_cm",
     "25;20|margin_cm=5.0;verdict=number_visible",
     "16;20|margin_cm=-4.0;verdict=number_small",
@@ -381,15 +318,6 @@ FOOTBALL_CASES = calc_rows(
     "football-training-bibs|training_bib_count,squad_size",
     "24;22|margin=2;verdict=bibs_ample",
     "18;22|margin=-4;verdict=bibs_short",
-)
-
-
-@calc_cases(FOOTBALL_CASES, group="production")
-def test_football_exact_outcomes() -> None:
-    """Football case table above carries the exact assertions."""
-
-
-BASKETBALL_CASES = calc_rows(
     "basketball-jersey-length|jersey_length_cm,torso_cm",
     "78;62|jersey_share_pct=125.81;verdict=jersey_long",
     "58;62|jersey_share_pct=93.55;verdict=jersey_short",
@@ -414,15 +342,6 @@ BASKETBALL_CASES = calc_rows(
     "basketball-kit-weight|kit_weight_g,body_weight_kg",
     "550;85|g_per_kg=6.47;verdict=kit_light",
     "1000;85|g_per_kg=11.76;verdict=kit_heavy",
-)
-
-
-@calc_cases(BASKETBALL_CASES, group="production")
-def test_basketball_exact_outcomes() -> None:
-    """Basketball case table above carries the exact assertions."""
-
-
-RUGBY_CASES = calc_rows(
     "rugby-jersey-tightness|jersey_tightness_bp,required_bp",
     "8500;8000|margin_bp=500;verdict=jersey_held",
     "7000;8000|margin_bp=-1000;verdict=jersey_grabbed",
@@ -447,15 +366,6 @@ RUGBY_CASES = calc_rows(
     "rugby-kit-weight|kit_weight_g,body_weight_kg",
     "700;95|kit_share_pct=0.74;verdict=kit_light",
     "1300;95|kit_share_pct=1.37;verdict=kit_heavy",
-)
-
-
-@calc_cases(RUGBY_CASES, group="production")
-def test_rugby_exact_outcomes() -> None:
-    """Rugby case table above carries the exact assertions."""
-
-
-GOLF_CASES = calc_rows(
     "golf-polo-length|polo_shirt_length_cm,torso_cm",
     "72;62|polo_share_pct=116.13;verdict=polo_tucked",
     "58;62|polo_share_pct=93.55;verdict=polo_rides_up",
@@ -480,15 +390,6 @@ GOLF_CASES = calc_rows(
     "golf-shorts-length|shorts_length_cm,thigh_cm",
     "40;42|shorts_share_pct=95.24;verdict=shorts_classic",
     "34;42|shorts_share_pct=80.95;verdict=shorts_short",
-)
-
-
-@calc_cases(GOLF_CASES, group="production")
-def test_golf_exact_outcomes() -> None:
-    """Golf case table above carries the exact assertions."""
-
-
-BASEBALL_CASES = calc_rows(
     "baseball-jersey-length|jersey_length_cm,torso_cm",
     "76;62|jersey_share_pct=122.58;verdict=jersey_tucked",
     "58;62|jersey_share_pct=93.55;verdict=jersey_short",
@@ -513,15 +414,6 @@ BASEBALL_CASES = calc_rows(
     "baseball-belt-length|belt_length_cm,waist_cm",
     "105;90|ease_cm=15.0;verdict=belt_fits",
     "95;90|ease_cm=5.0;verdict=belt_short",
-)
-
-
-@calc_cases(BASEBALL_CASES, group="production")
-def test_baseball_exact_outcomes() -> None:
-    """Baseball case table above carries the exact assertions."""
-
-
-VOLLEYBALL_CASES = calc_rows(
     "volleyball-jersey-length|jersey_length_cm,torso_cm",
     "70;60|jersey_share_pct=116.67;verdict=jersey_long",
     "55;60|jersey_share_pct=91.67;verdict=jersey_short",
@@ -546,15 +438,6 @@ VOLLEYBALL_CASES = calc_rows(
     "volleyball-warmup-jacket|warmup_jacket_length_cm,torso_cm",
     "72;60|jacket_share_pct=120.00;verdict=jacket_long",
     "54;60|jacket_share_pct=90.00;verdict=jacket_short",
-)
-
-
-@calc_cases(VOLLEYBALL_CASES, group="production")
-def test_volleyball_exact_outcomes() -> None:
-    """Volleyball case table above carries the exact assertions."""
-
-
-SQUASH_CASES = calc_rows(
     "squash-shoe-grip|shoe_grip,required_grip",
     "0.7;0.6|margin=0.100;verdict=grip_held",
     "0.5;0.6|margin=-0.100;verdict=grip_slips",
@@ -582,6 +465,8 @@ SQUASH_CASES = calc_rows(
 )
 
 
-@calc_cases(SQUASH_CASES, group="production")
-def test_squash_exact_outcomes() -> None:
-    """Squash case table above carries the exact assertions."""
+@calc_cases(UNIFORM_CASES, group="production")
+def test_uniform_exact_outcomes() -> None:
+    """Uniform case table above carries the exact assertions."""
+
+
