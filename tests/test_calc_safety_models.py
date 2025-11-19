@@ -30,15 +30,6 @@ WORKWEAR_CASES = calc_rows(
     "antistatic-resistivity|resistivity_log10_ohm,limit_log10_ohm",
     "8;9|decades_below_limit=1.00;verdict=antistatic_held",
     "11;9|decades_below_limit=-2.00;verdict=antistatic_failed",
-)
-
-
-@calc_cases(WORKWEAR_CASES, group="quality")
-def test_workwear_exact_outcomes() -> None:
-    """Workwear case table above carries the exact assertions."""
-
-
-GLOVE_CASES = calc_rows(
     "glove-cut-resistance|cut_force_n,required_force_n",
     "22;15|level_ratio=1.467;verdict=glove_cut_held",
     "10;15|margin_n=-5.0;verdict=glove_cut_short",
@@ -63,15 +54,6 @@ GLOVE_CASES = calc_rows(
     "footwear-ankle-support|boot_height_cm,ankle_height_cm",
     "18;12|margin_cm=6.0;verdict=ankle_supported",
     "10;12|margin_cm=-2.0;verdict=ankle_exposed",
-)
-
-
-@calc_cases(GLOVE_CASES, group="quality")
-def test_glove_footwear_exact_outcomes() -> None:
-    """Glove and footwear case table above carries the exact assertions."""
-
-
-MARTIAL_CASES = calc_rows(
     "martial-gi-weight|gi_weight_gsm,required_gsm",
     "550;450|margin_gsm=100;verdict=gi_competition",
     "350;450|margin_gsm=-100;verdict=gi_training",
@@ -96,15 +78,6 @@ MARTIAL_CASES = calc_rows(
     "martial-rashguard|rashguard_compression_bp,required_bp",
     "2500;2000|margin_bp=500;verdict=rashguard_held",
     "1500;2000|margin_bp=-500;verdict=rashguard_loose",
-)
-
-
-@calc_cases(MARTIAL_CASES, group="quality")
-def test_martial_exact_outcomes() -> None:
-    """Martial arts case table above carries the exact assertions."""
-
-
-HUNTING_CASES = calc_rows(
     "hunting-blaze-orange|blaze_orange_bp,required_bp",
     "6000;5000|margin_bp=1000;verdict=visible_held",
     "4000;5000|margin_bp=-1000;verdict=visible_low",
@@ -129,15 +102,6 @@ HUNTING_CASES = calc_rows(
     "hunting-quiet-fabric|quiet_fabric_db,limit_db",
     "35;40|margin_db=5.0;verdict=fabric_quiet",
     "48;40|margin_db=-8.0;verdict=fabric_noisy",
-)
-
-
-@calc_cases(HUNTING_CASES, group="quality")
-def test_hunting_exact_outcomes() -> None:
-    """Hunting case table above carries the exact assertions."""
-
-
-BOXING_CASES = calc_rows(
     "boxing-glove-weight|glove_weight_oz,required_oz",
     "16;14|margin_oz=2.0;verdict=glove_class_held",
     "12;14|margin_oz=-2.0;verdict=glove_light",
@@ -162,15 +126,6 @@ BOXING_CASES = calc_rows(
     "boxing-groin-guard|groin_guard_coverage_bp,required_bp",
     "9500;9000|margin_bp=500;verdict=guard_held",
     "8000;9000|margin_bp=-1000;verdict=guard_gap",
-)
-
-
-@calc_cases(BOXING_CASES, group="quality")
-def test_boxing_exact_outcomes() -> None:
-    """Boxing case table above carries the exact assertions."""
-
-
-CRICKET_CASES = calc_rows(
     "cricket-helmet-grille|helmet_grille_gap_mm,ball_diameter_mm",
     "40;72|gap_share_pct=55.56;verdict=ball_excluded",
     "80;72|gap_share_pct=111.11;verdict=ball_enters",
@@ -195,15 +150,6 @@ CRICKET_CASES = calc_rows(
     "cricket-trouser-length|trouser_length_cm,leg_cm",
     "105;100|coverage_pct=105.00;verdict=trouser_full",
     "95;100|coverage_pct=95.00;verdict=trouser_short",
-)
-
-
-@calc_cases(CRICKET_CASES, group="quality")
-def test_cricket_exact_outcomes() -> None:
-    """Cricket case table above carries the exact assertions."""
-
-
-HOCKEY_CASES = calc_rows(
     "hockey-shin-guard|shin_guard_length_cm,shin_cm",
     "42;40|coverage_pct=105.00;verdict=shin_covered",
     "38;40|coverage_pct=95.00;verdict=shin_exposed",
@@ -231,6 +177,8 @@ HOCKEY_CASES = calc_rows(
 )
 
 
-@calc_cases(HOCKEY_CASES, group="quality")
-def test_hockey_exact_outcomes() -> None:
-    """Hockey case table above carries the exact assertions."""
+@calc_cases(WORKWEAR_CASES, group="quality")
+def test_workwear_exact_outcomes() -> None:
+    """Workwear case table above carries the exact assertions."""
+
+

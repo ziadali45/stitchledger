@@ -199,15 +199,6 @@ SWIM_CASES = calc_rows(
     "swim-saltwater-fade|colour_change_grade,exposure_cycles,required_grade",
     "4.5;20;4|grade_margin=0.50;verdict=fade_held",
     "3.5;20;4|grade_margin=-0.50;verdict=fade_failed",
-)
-
-
-@calc_cases(SWIM_CASES, group="production")
-def test_swimwear_exact_outcomes() -> None:
-    """Swimwear case table above carries the exact assertions."""
-
-
-THERMAL_CASES = calc_rows(
     "thermal-tog-per-weight|fabric_gsm,tog_rating",
     "200;2.5|tog_per_100gsm=1.25;verdict=thermal_efficient",
     "300;2|tog_per_100gsm=0.67;verdict=thermal_heavy",
@@ -232,15 +223,6 @@ THERMAL_CASES = calc_rows(
     "thermal-layer-share|layer_weight_g,total_outfit_g",
     "250;2000|share_pct=12.50;verdict=layer_light",
     "400;2000|share_pct=20.00;verdict=layer_heavy",
-)
-
-
-@calc_cases(THERMAL_CASES, group="production")
-def test_thermal_exact_outcomes() -> None:
-    """Thermal case table above carries the exact assertions."""
-
-
-ACCESSORY_CASES = calc_rows(
     "cap-size-fit|head_circumference_cm,cap_circumference_cm",
     "58;59|ease_cm=1.0;verdict=cap_fits",
     "58;62|ease_cm=4.0;verdict=cap_off_size",
@@ -265,15 +247,6 @@ ACCESSORY_CASES = calc_rows(
     "sock-cuff-grip|sock_cuff_cm,ankle_cm",
     "22;24|margin_cm=2.0;verdict=sock_stays",
     "26;24|margin_cm=-2.0;verdict=sock_slips",
-)
-
-
-@calc_cases(ACCESSORY_CASES, group="production")
-def test_accessory_exact_outcomes() -> None:
-    """Accessory case table above carries the exact assertions."""
-
-
-FISHING_CASES = calc_rows(
     "fishing-wader-height|wader_height_cm,water_depth_cm",
     "140;110|clearance_cm=30.0;verdict=wader_dry",
     "100;110|clearance_cm=-10.0;verdict=wader_floods",
@@ -298,15 +271,6 @@ FISHING_CASES = calc_rows(
     "fishing-glove-dexterity|glove_finger_openings,dexterity_required",
     "3;2|margin=1;verdict=dexterity_held",
     "1;2|margin=-1;verdict=dexterity_limited",
-)
-
-
-@calc_cases(FISHING_CASES, group="production")
-def test_fishing_exact_outcomes() -> None:
-    """Fishing case table above carries the exact assertions."""
-
-
-CLIMBING_CASES = calc_rows(
     "climbing-harness-fit|harness_waist_cm,waist_cm",
     "92;86|ease_cm=6.0;verdict=harness_fits",
     "100;86|ease_cm=14.0;verdict=harness_off",
@@ -331,15 +295,6 @@ CLIMBING_CASES = calc_rows(
     "climbing-approach-grip|approach_shoe_grip,required_grip",
     "0.7;0.6|margin=0.100;verdict=grip_held",
     "0.5;0.6|margin=-0.100;verdict=grip_slips",
-)
-
-
-@calc_cases(CLIMBING_CASES, group="production")
-def test_climbing_exact_outcomes() -> None:
-    """Climbing case table above carries the exact assertions."""
-
-
-SURFING_CASES = calc_rows(
     "surfing-wetsuit-thickness|wetsuit_thickness_mm,water_temp_c",
     "5;12|mm_per_degree=0.417;verdict=wetsuit_warm",
     "3;12|mm_per_degree=0.250;verdict=wetsuit_cold",
@@ -364,15 +319,6 @@ SURFING_CASES = calc_rows(
     "surfing-hood-thickness|hood_thickness_mm,water_temp_c",
     "3;10|verdict=hood_warm",
     "2;10|verdict=hood_cold",
-)
-
-
-@calc_cases(SURFING_CASES, group="production")
-def test_surfing_exact_outcomes() -> None:
-    """Surfing case table above carries the exact assertions."""
-
-
-SAILING_CASES = calc_rows(
     "sailing-foul-weather|foul_weather_head_mm,required_mm",
     "20000;15000|margin_mm=5000;verdict=foulies_held",
     "10000;15000|margin_mm=-5000;verdict=foulies_leak",
@@ -400,6 +346,8 @@ SAILING_CASES = calc_rows(
 )
 
 
-@calc_cases(SAILING_CASES, group="production")
-def test_sailing_exact_outcomes() -> None:
-    """Sailing case table above carries the exact assertions."""
+@calc_cases(SWIM_CASES, group="production")
+def test_swimwear_exact_outcomes() -> None:
+    """Swimwear case table above carries the exact assertions."""
+
+
