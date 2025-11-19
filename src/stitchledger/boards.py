@@ -98,12 +98,26 @@ def declared_board(
     whose order is not the query order.
     """
     field_specs = model_assignments(fields)
-    entries: list[Payload] = []
-    for row in session.fetchall(sql, params):  # type: ignore[arg-type]
+    rows = session.fetchall(sql, params)  # type: ignore[arg-type]
+    for row in rows:
         for column, value in row.items():
             if isinstance(value, float):
                 fail("bad_row_value", f"column {column} is not exact", column=column)
-        env: dict[str, object] = {**_helpers(as_of), **(extra or {}), **row, "as_of": as_of}
+    # Column totals let a field state its share of the board total.
+    totals: dict[str, object] = {}
+    for row in rows:
+        for column, value in row.items():
+            if isinstance(value, int) and not isinstance(value, bool):
+                totals[f"total_{column}"] = cast(int, totals.get(f"total_{column}", 0)) + value
+    entries: list[Payload] = []
+    for row in rows:
+        env: dict[str, object] = {
+            **_helpers(as_of),
+            **(extra or {}),
+            **totals,
+            **row,
+            "as_of": as_of,
+        }
         entry: Payload = {}
         for name, expr in field_specs:
             entry[name] = model_expr(expr, env)
