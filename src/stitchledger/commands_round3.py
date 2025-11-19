@@ -158,29 +158,24 @@ def people_commands() -> list[Command]:
 
 def maintenance_commands() -> list[Command]:
     return [
-        *production_rows(
-            ("maintenance-job complete", complete_job),
-            ("machine board", machine_board, {"unless": "covered", "mutation": False}),
-        ),
+        *production_rows(("maintenance-job complete", complete_job)),
+        row(production_read, "machine board", machine_board, unless="covered"),
         row(query, "machine history", machine_history, unless="recorded"),
         *production_read_rows(
             (
                 "machine downtime-pareto",
                 downtime_pareto_board,
                 ("concentrated_downtime",),
-                {"mutation": False},
             ),
             (
                 "maintenance backlog",
                 maintenance_backlog_board,
                 ("backlog_stale", "overdue_present"),
-                {"mutation": False},
             ),
             (
                 "machine replacement-candidates",
                 replacement_candidates,
                 ("replacement_due", "watch_present"),
-                {"mutation": False},
             ),
         ),
     ]
@@ -196,7 +191,6 @@ def energy_commands() -> list[Command]:
                 "energy meter-freshness",
                 meter_freshness_board,
                 ("stale_meter_present",),
-                {"mutation": False},
             ),
         ),
     ]

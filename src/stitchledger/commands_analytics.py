@@ -136,25 +136,21 @@ def analytics_commands() -> list[Command]:
                 "people efficiency-spread",
                 operator_spread_board,
                 ("spread_dispersed",),
-                {"mutation": False},
             ),
             (
                 "people skill-coverage",
                 skill_coverage_board,
                 ("single_point_present", "thin_coverage"),
-                {"mutation": False},
             ),
             (
                 "people cross-training",
                 cross_training_plan,
                 ("roster_cannot_fill", "training_needed"),
-                {"mutation": False},
             ),
             (
                 "people absence-risk",
                 absence_risk_board,
                 ("absence_risk_present", "watch"),
-                {"mutation": False},
             ),
         ),
         *write_rows(
@@ -264,13 +260,11 @@ def analytics_commands() -> list[Command]:
                 "planning machine-downtime",
                 machine_downtime_pareto,
                 ("downtime_concentrated",),
-                {"mutation": False},
             ),
             (
                 "planning maintenance-overdue",
                 maintenance_overdue_board,
                 ("maintenance_backlogged",),
-                {"mutation": False},
             ),
         ),
         *query_rows(
@@ -305,7 +299,6 @@ def analytics_commands() -> list[Command]:
                 "planning label-batches",
                 label_batch_board,
                 ("label_voids_present",),
-                {"mutation": False},
             ),
         ),
         row(
