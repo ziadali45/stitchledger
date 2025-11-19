@@ -15,7 +15,7 @@ boards now declare entry fields, verdict and counts over one
 board runner instead of copying the fetch/shape/count loop, and
 calculator case tables declare one header row per calculator with
 exact outcome rows instead of repeated dict shapes. Duplicate-extra
-fell from 6,799 to 5,584 and repeated six-line blocks from 50 to 38
+fell from 6,799 to 5,567 and repeated six-line blocks from 50 to 38
 against ceilings of 800 and 3 that were not raised; filtered
 duplication is 11.59% against 18.0. The gate remains red and is
 stated plainly rather than gamed. Calculator families added since
