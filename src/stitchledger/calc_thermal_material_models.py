@@ -2,23 +2,18 @@
 
 from __future__ import annotations
 
-from decimal import Decimal
-
-from stitchledger import validate as v
 from stitchledger.engine import Calc, CalcResult, Values, grouped
 
 C = grouped("production")
 
 
-@C("seam_count:i flatlock_share_bp:bp")
-def thermal_seam_comfort(values: Values) -> CalcResult:
-    """Flatlock share of seams against skin-contact comfort."""
-    seams = values.positive_int("seam_count")
-    share = values.integer("flatlock_share_bp")
-    return "seams_flat" if share >= 8000 else "seams_raised", {
-        "flatlock_seams": seams * share // 10000,
-        "share_pct": v.quantize(Decimal(share) / 100, "0.01"),
-    }
+C.models(
+    "thermal-seam-comfort|seam_count:i flatlock_share_bp:bp|"
+    "seams:positive_int:seam_count,share:integer:flatlock_share_bp|-|"
+    "seams_flat seams_raised share >= 8000|flatlock_seams=seams * share // 10000;"
+    "share_pct=v.quantize(Decimal(share) / 100, '0.01')|"
+    "Flatlock share of seams against skin-contact comfort.",
+)
 
 
 @C("fin_count:i board_type:t")

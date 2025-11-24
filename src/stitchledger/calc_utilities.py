@@ -11,38 +11,30 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped, pct
-from stitchledger.errors import fail, out_of_range
+from stitchledger.engine import Calc, CalcResult, Values, grouped
+from stitchledger.errors import out_of_range
 
 C = grouped("planning")
 
 
-@C("peak_kw average_kw demand_rate_cents_per_kw energy_kwh:i energy_rate_cents_per_kwh:i")
-def peak_demand_charge(values: Values) -> CalcResult:
-    """Demand charge from peak kW beside the energy charge.
-
-    Load factor (average over peak) shows how spiky the factory is;
-    the demand share of the bill is what load shifting can attack.
-    """
-    peak_demand_peak = values.positive("peak_kw")
-    peak_demand_average = values.decimal("average_kw")
-    if peak_demand_average > peak_demand_peak:
-        fail("bad_load", "average_kw cannot exceed peak_kw")
-    demand_rate = values.integer("demand_rate_cents_per_kw")
-    energy_kwh = values.integer("energy_kwh")
-    energy_rate = values.integer("energy_rate_cents_per_kwh")
-    demand_charge = peak_demand_peak * demand_rate
-    energy_charge = Decimal(energy_kwh * energy_rate)
-    peak_demand_total = demand_charge + energy_charge
-    return "spiky_load" if peak_demand_average / peak_demand_peak < Decimal(
-        "0.5"
-    ) else "flat_load", {
-        "load_factor_pct": pct(peak_demand_average, peak_demand_peak),
-        "demand_charge_cents": v.quantize(demand_charge, "1"),
-        "energy_charge_cents": v.quantize(energy_charge, "1"),
-        "total_cents": v.quantize(peak_demand_total, "1"),
-        "demand_share_pct": pct(demand_charge, peak_demand_total) if peak_demand_total else "0.00",
-    }
+C.models(
+    "peak-demand-charge|"
+    "peak_kw average_kw demand_rate_cents_per_kw energy_kwh:i energy_rate_cents_per_kwh:i|"
+    "peak_demand_peak:positive:peak_kw,peak_demand_average:decimal:average_kw,"
+    "demand_rate:integer:demand_rate_cents_per_kw,energy_kwh:integer:energy_kwh,"
+    "energy_rate:integer:energy_rate_cents_per_kwh|"
+    "!2:bad_load:average_kw cannot exceed peak_kw::peak_demand_average > peak_demand_peak;"
+    "demand_charge=peak_demand_peak * demand_rate;"
+    "energy_charge=Decimal(energy_kwh * energy_rate);"
+    "peak_demand_total=demand_charge + energy_charge|"
+    "spiky_load flat_load peak_demand_average / peak_demand_peak < Decimal('0.5')|"
+    "load_factor_pct=pct(peak_demand_average, peak_demand_peak);"
+    "demand_charge_cents=v.quantize(demand_charge, '1');"
+    "energy_charge_cents=v.quantize(energy_charge, '1');"
+    "total_cents=v.quantize(peak_demand_total, '1');"
+    "demand_share_pct=pct(demand_charge, peak_demand_total) if peak_demand_total else '0.00'|"
+    "Demand charge from peak kW beside the energy charge.",
+)
 
 
 @C("apparent_kva power_factor_bp:bp target_bp:bp=9500 penalty_cents_per_kvar:i=0")
@@ -74,48 +66,27 @@ def power_factor_penalty(values: Values) -> CalcResult:
     }
 
 
-@C("leak_litres_per_second hours_per_day:i=24 cost_cents_per_kwh:i=12 kw_per_litre_second=0.3")
-def air_leak_cost(values: Values) -> CalcResult:
-    """Compressed-air leak priced as compressor energy, all year.
-
-    A leak runs whenever the header is pressurised, including nights
-    and holidays the factory is dark; annualising at stated hours is
-    what makes a hiss worth a fitter's visit.
-    """
-    leak = values.positive("leak_litres_per_second")
-    air_leak_hours = values.integer("hours_per_day")
-    if not 0 < air_leak_hours <= 24:
-        raise out_of_range("hours_per_day must be between 1 and 24")
-    cost_rate = values.integer("cost_cents_per_kwh")
-    kw_per_unit = values.decimal("kw_per_litre_second")
-    power_kw = leak * kw_per_unit
-    daily_kwh = power_kw * air_leak_hours
-    annual_kwh = daily_kwh * 365
-    return "fix_the_leak" if annual_kwh * cost_rate > 100000 else "monitor", {
-        "compressor_kw": v.quantize(power_kw),
-        "daily_kwh": v.quantize(daily_kwh),
-        "annual_kwh": v.quantize(annual_kwh, "1"),
-        "annual_cost_cents": v.quantize(annual_kwh * cost_rate, "1"),
-    }
-
-
-@C("leak_kg_per_hour:i hours_per_year:i=8000 steam_cost_cents_per_tonne:i=2500")
-def steam_trap_loss(values: Values) -> CalcResult:
-    """Failed-open steam trap loss as tonnes and money per year."""
-    leak = values.integer("leak_kg_per_hour")
-    if leak <= 0:
-        raise out_of_range("leak_kg_per_hour must be positive")
-    steam_trap_hours = values.integer("hours_per_year")
-    cost_per_tonne = values.integer("steam_cost_cents_per_tonne")
-    tonnes = Decimal(leak * steam_trap_hours) / 1000
-    return "replace_trap" if tonnes > 100 else "schedule_repair", {
-        "steam_loss_tonnes": v.quantize(tonnes),
-        "annual_cost_cents": v.quantize(tonnes * cost_per_tonne, "1"),
-        "daily_loss_kg": leak * 24,
-    }
-
-
 C.models(
+    "air-leak-cost|"
+    "leak_litres_per_second hours_per_day:i=24 cost_cents_per_kwh:i=12 kw_per_litre_second=0.3|"
+    "leak:positive:leak_litres_per_second,air_leak_hours:integer:hours_per_day,"
+    "cost_rate:integer:cost_cents_per_kwh,kw_per_unit:decimal:kw_per_litre_second|"
+    "!2:out_of_range:hours_per_day must be between 1 and 24::not 0 < air_leak_hours <= 24;"
+    "power_kw=leak * kw_per_unit;daily_kwh=power_kw * air_leak_hours;"
+    "annual_kwh=daily_kwh * 365|fix_the_leak monitor annual_kwh * cost_rate > 100000|"
+    "compressor_kw=v.quantize(power_kw);daily_kwh=v.quantize(daily_kwh);"
+    "annual_kwh=v.quantize(annual_kwh, '1');"
+    "annual_cost_cents=v.quantize(annual_kwh * cost_rate, '1')|"
+    "Compressed-air leak priced as compressor energy, all year.",
+    "steam-trap-loss|"
+    "leak_kg_per_hour:i hours_per_year:i=8000 steam_cost_cents_per_tonne:i=2500|"
+    "leak:integer:leak_kg_per_hour,steam_trap_hours:integer:hours_per_year,"
+    "cost_per_tonne:integer:steam_cost_cents_per_tonne|"
+    "!2:out_of_range:leak_kg_per_hour must be positive::leak <= 0;"
+    "tonnes=Decimal(leak * steam_trap_hours) / 1000|"
+    "replace_trap schedule_repair tonnes > 100|steam_loss_tonnes=v.quantize(tonnes);"
+    "annual_cost_cents=v.quantize(tonnes * cost_per_tonne, '1');daily_loss_kg=leak * 24|"
+    "Failed-open steam trap loss as tonnes and money per year.",
     "water-reuse-ratio|fresh_litres:i reused_litres:i garment_kg|fresh:integer:fresh_litres,"
     "reused:integer:reused_litres,garment_kg:positive:garment_kg|water_reuse_total=fresh + "
     "reused;!2:out_of_range:total water must be positive:water_reuse_total <= 0|strong_reuse "

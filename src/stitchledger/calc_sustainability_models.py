@@ -9,8 +9,6 @@ reuse shortfall) rather than awarding a green label.
 
 from __future__ import annotations
 
-from decimal import Decimal
-
 from stitchledger import validate as v
 from stitchledger.engine import Calc, CalcResult, Values, grouped, pct
 from stitchledger.errors import out_of_range
@@ -93,37 +91,22 @@ def water_recycling_payback(values: Values) -> CalcResult:
     }
 
 
-@C("total_waste_kg recycled_kg reused_kg landfill_kg target_bp:bp")
-def waste_diversion_rate(values: Values) -> CalcResult:
-    """Diversion rate with the unaccounted remainder named.
-
-    Recycled plus reused over total waste is the audited diversion
-    figure; landfill and any unaccounted mass stay visible so the
-    rate cannot be flattered by dropping a stream. Streams summing
-    past the total are refused as a weighing error, not clamped.
-    """
-    total_waste = values.positive("total_waste_kg")
-    recycled = values.decimal("recycled_kg")
-    reused = values.decimal("reused_kg")
-    landfill = values.decimal("landfill_kg")
-    accounted = recycled + reused + landfill
-    if accounted > total_waste:
-        raise out_of_range("recycled, reused and landfill must not exceed total waste")
-    diverted = recycled + reused
-    target_fraction = values.bp_frac("target_bp")
-    diversion_fraction = diverted / total_waste
-    return (
-        "diversion_target_met"
-        if diversion_fraction >= target_fraction
-        else "diversion_below_target"
-    ), {
-        "total_waste_kg": v.quantize(total_waste, "0.001"),
-        "diverted_kg": v.quantize(diverted, "0.001"),
-        "landfill_kg": v.quantize(landfill, "0.001"),
-        "unaccounted_kg": v.quantize(total_waste - accounted, "0.001"),
-        "diversion_rate_pct": pct(diverted, total_waste),
-        "target_pct": pct(target_fraction, Decimal(1)),
-    }
+C.models(
+    "waste-diversion-rate|total_waste_kg recycled_kg reused_kg landfill_kg target_bp:bp|"
+    "total_waste:positive:total_waste_kg,recycled:decimal:recycled_kg,"
+    "reused:decimal:reused_kg,landfill:decimal:landfill_kg,target_fraction:bp_frac:target_bp|"
+    "accounted=recycled + reused + landfill;"
+    "!2:out_of_range:recycled, reused and landfill must not exceed total waste::accounted > "
+    "total_waste;"
+    "diverted=recycled + reused;diversion_fraction=diverted / total_waste|"
+    "diversion_target_met diversion_below_target diversion_fraction >= target_fraction|"
+    "total_waste_kg=v.quantize(total_waste, '0.001');"
+    "diverted_kg=v.quantize(diverted, '0.001');landfill_kg=v.quantize(landfill, '0.001');"
+    "unaccounted_kg=v.quantize(total_waste - accounted, '0.001');"
+    "diversion_rate_pct=pct(diverted, total_waste);"
+    "target_pct=pct(target_fraction, Decimal(1))|"
+    "Diversion rate with the unaccounted remainder named.",
+)
 
 
 @C(
@@ -194,32 +177,25 @@ def transport_mode_shift(values: Values) -> CalcResult:
     }
 
 
-@C("total_kwh solar_kwh purchased_renewable_kwh grid_factor_kg_co2e_per_kwh")
-def renewable_electricity_share(values: Values) -> CalcResult:
-    """Renewable share and residual grid emissions for a period.
-
-    Rooftop solar and purchased renewable certificates both count
-    toward the share a buyer audit recognises, but they are kept as
-    separate inputs because only one survives a change of supplier.
-    Claiming more renewable energy than total consumption is a
-    metering error and is refused, never capped at one hundred.
-    """
-    total_kwh = values.positive("total_kwh")
-    solar_kwh = values.decimal("solar_kwh")
-    purchased_kwh = values.decimal("purchased_renewable_kwh")
-    renewable_kwh = solar_kwh + purchased_kwh
-    if renewable_kwh > total_kwh:
-        raise out_of_range("solar plus purchased renewable must not exceed total kwh")
-    grid_factor = values.decimal("grid_factor_kg_co2e_per_kwh")
-    residual_kwh = total_kwh - renewable_kwh
-    return "majority_renewable" if renewable_kwh * 2 >= total_kwh else "grid_majority", {
-        "total_kwh": v.quantize(total_kwh, "0.001"),
-        "renewable_kwh": v.quantize(renewable_kwh, "0.001"),
-        "residual_grid_kwh": v.quantize(residual_kwh, "0.001"),
-        "renewable_share_pct": pct(renewable_kwh, total_kwh),
-        "avoided_kg_co2e": v.quantize(renewable_kwh * grid_factor),
-        "residual_kg_co2e": v.quantize(residual_kwh * grid_factor),
-    }
+C.models(
+    "renewable-electricity-share|"
+    "total_kwh solar_kwh purchased_renewable_kwh grid_factor_kg_co2e_per_kwh|"
+    "total_kwh:positive:total_kwh,solar_kwh:decimal:solar_kwh,"
+    "purchased_kwh:decimal:purchased_renewable_kwh,"
+    "grid_factor:decimal:grid_factor_kg_co2e_per_kwh|"
+    "renewable_kwh=solar_kwh + purchased_kwh;"
+    "!2:out_of_range:solar plus purchased renewable must not exceed total kwh::renewable_kwh "
+    "> total_kwh;"
+    "residual_kwh=total_kwh - renewable_kwh|"
+    "majority_renewable grid_majority renewable_kwh * 2 >= total_kwh|"
+    "total_kwh=v.quantize(total_kwh, '0.001');"
+    "renewable_kwh=v.quantize(renewable_kwh, '0.001');"
+    "residual_grid_kwh=v.quantize(residual_kwh, '0.001');"
+    "renewable_share_pct=pct(renewable_kwh, total_kwh);"
+    "avoided_kg_co2e=v.quantize(renewable_kwh * grid_factor);"
+    "residual_kg_co2e=v.quantize(residual_kwh * grid_factor)|"
+    "Renewable share and residual grid emissions for a period.",
+)
 
 
 @C("inflow_m3_day treatment_loss_bp:bp reuse_demand_m3_day discharge_limit_m3_day")

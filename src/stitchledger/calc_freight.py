@@ -2,67 +2,35 @@
 
 from __future__ import annotations
 
-from decimal import Decimal
-
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, pct
-from stitchledger.errors import out_of_range
+from stitchledger.engine import Calc, grouped
 
 C = grouped("planning")
 
 
-@C("cartons:i carton_cbm carton_kg truck_cbm truck_kg")
-def truck_fill(values: Values) -> CalcResult:
-    """Truck loads by both volume and weight, whichever binds first.
-
-    Garments cube out before they weigh out on sea freight but the
-    reverse happens with denim; the binding constraint is named.
-    """
-    cartons = values.positive_int("cartons")
-    carton_cbm = values.positive("carton_cbm")
-    carton_kg = values.positive("carton_kg")
-    truck_cbm = values.positive("truck_cbm")
-    truck_kg = values.positive("truck_kg")
-    by_volume = ceil(Decimal(cartons) * carton_cbm / truck_cbm)
-    by_weight = ceil(Decimal(cartons) * carton_kg / truck_kg)
-    trucks = max(by_volume, by_weight)
-    return "planned", {
-        "trucks_by_volume": by_volume,
-        "trucks_by_weight": by_weight,
-        "trucks": trucks,
-        "binding": "volume" if by_volume >= by_weight else "weight",
-        "last_truck_fill_pct": pct(Decimal(cartons) * carton_cbm, truck_cbm * trucks),
-    }
-
-
-@C(
-    "cartons:i storage_cents_per_carton_day:i days_to_next_sailing:i rebooking_cents:i=0 "
-    "order_value_cents:i penalty_bp:bp=0"
-)
-def rollover_cost(values: Values) -> CalcResult:
-    """Cost of missing a vessel: storage, rebooking and late penalty.
-
-    Rollover is priced per day until the next sailing plus the
-    contractual penalty the delay triggers, which is the number that
-    justifies air-freighting part of the order instead.
-    """
-    cartons = values.positive_int("cartons")
-    storage_per_day = Decimal(values.positive_int("storage_cents_per_carton_day"))
-    rollover_cost_days = values.positive_int("days_to_next_sailing")
-    rebooking = Decimal(values.integer("rebooking_cents"))
-    order_value = Decimal(values.positive_int("order_value_cents"))
-    penalty_bp = values.bp_frac("penalty_bp")
-    if rebooking < 0:
-        raise out_of_range("rebooking cannot be negative")
-    storage = Decimal(cartons) * storage_per_day * rollover_cost_days
-    penalty = order_value * penalty_bp
-    return "costed", {
-        "storage_cents": ceil(storage),
-        "penalty_cents": ceil(penalty),
-        "total_rollover_cents": ceil(storage + rebooking + penalty),
-    }
-
-
 C.models(
+    "truck-fill|cartons:i carton_cbm carton_kg truck_cbm truck_kg|"
+    "cartons:positive_int:cartons,carton_cbm:positive:carton_cbm,"
+    "carton_kg:positive:carton_kg,truck_cbm:positive:truck_cbm,truck_kg:positive:truck_kg|"
+    "by_volume=ceil(Decimal(cartons) * carton_cbm / truck_cbm);"
+    "by_weight=ceil(Decimal(cartons) * carton_kg / truck_kg);"
+    "trucks=max(by_volume, by_weight)|='planned'|trucks_by_volume=by_volume;"
+    "trucks_by_weight=by_weight;trucks=trucks;"
+    "binding='volume' if by_volume >= by_weight else 'weight';"
+    "last_truck_fill_pct=pct(Decimal(cartons) * carton_cbm, truck_cbm * trucks)|"
+    "Truck loads by both volume and weight, whichever binds first.",
+    "rollover-cost|"
+    "cartons:i storage_cents_per_carton_day:i days_to_next_sailing:i rebooking_cents:i=0 "
+    "order_value_cents:i penalty_bp:bp=0|"
+    "cartons:positive_int:cartons,"
+    "storage_per_day:positive_int+dec:storage_cents_per_carton_day,"
+    "rollover_cost_days:positive_int:days_to_next_sailing,"
+    "rebooking:integer+dec:rebooking_cents,order_value:positive_int+dec:order_value_cents,"
+    "penalty_bp:bp_frac:penalty_bp|"
+    "!2:out_of_range:rebooking cannot be negative::rebooking < 0;"
+    "storage=Decimal(cartons) * storage_per_day * rollover_cost_days;"
+    "penalty=order_value * penalty_bp|='costed'|storage_cents=ceil(storage);"
+    "penalty_cents=ceil(penalty);total_rollover_cents=ceil(storage + rebooking + penalty)|"
+    "Cost of missing a vessel: storage, rebooking and late penalty.",
     "transit-buffer|transit_days:i customs_days:i=3 buffer_days:i=2 days_until_instore:i|"
     "transit:positive_int:transit_days,customs:integer:customs_days,"
     "buffer_days:integer:buffer_days,days_until_instore:integer:days_until_instore|"

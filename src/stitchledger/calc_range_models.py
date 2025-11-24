@@ -3,103 +3,52 @@ and colourway minimums. Money is integer cents; rates are basis points."""
 
 from __future__ import annotations
 
-from decimal import Decimal
-
-from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, pct
-from stitchledger.errors import out_of_range
+from stitchledger.engine import Calc, grouped
 
 C = grouped("finance")
 
 
-@C("cost_cents:i original_price_cents:i markdown_bp:bp units:i")
-def markdown_margin(values: Values) -> CalcResult:
-    """Margin left after a markdown, per unit and across the stock.
-
-    The marked price rounds half-up to whole cents, as a ticket
-    price must. Below cost is named before thin: clearing stock at a
-    loss can be right, but it is never margin.
-    """
-    cost = values.positive_int("cost_cents")
-    original = values.positive_int("original_price_cents")
-    markdown = values.bp_frac("markdown_bp")
-    units = values.positive_int("units")
-    if markdown < 0 or markdown >= 1:
-        raise out_of_range("markdown_bp must be inside 0..9999", field="markdown_bp")
-    marked = int(
-        (Decimal(original) * (1 - markdown)).quantize(Decimal("1"), rounding="ROUND_HALF_UP")
-    )
-    margin_each = marked - cost
-    margin_pct = pct(Decimal(margin_each), Decimal(marked)) if marked else Decimal(0)
-    return "below_cost" if margin_each < 0 else "thin" if margin_pct < 10 else "healthy", {
-        "marked_price_cents": marked,
-        "margin_per_unit_cents": margin_each,
-        "margin_pct": margin_pct,
-        "total_margin_cents": margin_each * units,
-        "stock_value_at_marked_cents": marked * units,
-        "markdown_value_cents": (original - marked) * units,
-    }
-
-
-@C(
-    "styles:i colourways_per_style:i sizes_per_colourway:i units_per_sku:i "
-    "unit_cost_cents:i min_units_per_sku:i=50"
-)
-def assortment_width_depth(values: Values) -> CalcResult:
-    """Range width against depth: SKU count and inventory committed.
-
-    Every style-colour-size combination is a SKU someone must cut,
-    sew, pack and count. Depth below the stated minimum per SKU
-    fragments the range: many SKUs, none with enough units to run
-    efficiently.
-    """
-    styles = values.positive_int("styles")
-    colourways = values.positive_int("colourways_per_style")
-    sizes = values.positive_int("sizes_per_colourway")
-    depth = values.positive_int("units_per_sku")
-    unit_cost = values.positive_int("unit_cost_cents")
-    minimum = values.positive_int("min_units_per_sku")
-    skus = styles * colourways * sizes
-    units = skus * depth
-    return "fragmented" if depth < minimum else "balanced", {
-        "skus": skus,
-        "total_units": units,
-        "units_per_style": units // styles,
-        "inventory_cents": units * unit_cost,
-        "depth_vs_minimum_pct": pct(Decimal(depth), Decimal(minimum)),
-    }
-
-
-@C("fabric_minimum_m consumption_m order_quantity:i colourways:i wastage_bp:bp=300")
-def colourway_minimum(values: Values) -> CalcResult:
-    """Whether each colourway clears the fabric dye-lot minimum.
-
-    Splitting an order across colourways splits the fabric buy with
-    it. A colourway under the mill minimum either pays a surcharge,
-    waits for a consolidated lot, or drops; the extra units that
-    would clear the minimum price the decision.
-    """
-    minimum = values.positive("fabric_minimum_m")
-    consumption = values.positive("consumption_m")
-    quantity = values.positive_int("order_quantity")
-    colourways = values.positive_int("colourways")
-    wastage = values.bp_frac("wastage_bp")
-    if wastage < 0:
-        raise out_of_range("wastage_bp must not be negative", field="wastage_bp")
-    units_each = quantity // colourways
-    metres_each = Decimal(units_each) * consumption * (1 + wastage)
-    units_needed = ceil(minimum / (consumption * (1 + wastage)))
-    return "colourway_viable" if metres_each >= minimum else "below_fabric_minimum", {
-        "units_per_colourway": units_each,
-        "fabric_per_colourway_m": v.quantize(metres_each, "0.001"),
-        "fabric_minimum_m": v.quantize(minimum, "0.001"),
-        "shortfall_m": v.quantize(max(minimum - metres_each, Decimal(0)), "0.001"),
-        "extra_units_per_colourway": max(units_needed - units_each, 0),
-        "remainder_units": quantity - units_each * colourways,
-    }
-
-
 C.models(
+    "markdown-margin|cost_cents:i original_price_cents:i markdown_bp:bp units:i|"
+    "cost:positive_int:cost_cents,original:positive_int:original_price_cents,"
+    "markdown:bp_frac:markdown_bp,units:positive_int:units|"
+    "!2:out_of_range:markdown_bp must be inside 0..9999:markdown_bp:markdown < 0 or markdown >= 1;"
+    "marked=int((Decimal(original) * (1 - markdown)).quantize(Decimal('1'), "
+    "rounding='ROUND_HALF_UP'));"
+    "margin_each=marked - cost;"
+    "margin_pct=pct(Decimal(margin_each), Decimal(marked)) if marked else Decimal(0)|"
+    "='below_cost' if margin_each < 0 else 'thin' if margin_pct < 10 else 'healthy'|"
+    "marked_price_cents=marked;margin_per_unit_cents=margin_each;margin_pct=margin_pct;"
+    "total_margin_cents=margin_each * units;stock_value_at_marked_cents=marked * units;"
+    "markdown_value_cents=(original - marked) * units|"
+    "Margin left after a markdown, per unit and across the stock.",
+    "assortment-width-depth|"
+    "styles:i colourways_per_style:i sizes_per_colourway:i units_per_sku:i unit_cost_cents:i "
+    "min_units_per_sku:i=50|"
+    "styles:positive_int:styles,colourways:positive_int:colourways_per_style,"
+    "sizes:positive_int:sizes_per_colourway,depth:positive_int:units_per_sku,"
+    "unit_cost:positive_int:unit_cost_cents,minimum:positive_int:min_units_per_sku|"
+    "skus=styles * colourways * sizes;units=skus * depth|fragmented balanced depth < minimum|"
+    "skus=skus;total_units=units;units_per_style=units // styles;"
+    "inventory_cents=units * unit_cost;"
+    "depth_vs_minimum_pct=pct(Decimal(depth), Decimal(minimum))|"
+    "Range width against depth: SKU count and inventory committed.",
+    "colourway-minimum|"
+    "fabric_minimum_m consumption_m order_quantity:i colourways:i wastage_bp:bp=300|"
+    "minimum:positive:fabric_minimum_m,consumption:positive:consumption_m,"
+    "quantity:positive_int:order_quantity,colourways:positive_int:colourways,"
+    "wastage:bp_frac:wastage_bp|"
+    "!2:out_of_range:wastage_bp must not be negative:wastage_bp:wastage < 0;"
+    "units_each=quantity // colourways;"
+    "metres_each=Decimal(units_each) * consumption * (1 + wastage);"
+    "units_needed=ceil(minimum / (consumption * (1 + wastage)))|"
+    "colourway_viable below_fabric_minimum metres_each >= minimum|"
+    "units_per_colourway=units_each;fabric_per_colourway_m=v.quantize(metres_each, '0.001');"
+    "fabric_minimum_m=v.quantize(minimum, '0.001');"
+    "shortfall_m=v.quantize(max(minimum - metres_each, Decimal(0)), '0.001');"
+    "extra_units_per_colourway=max(units_needed - units_each, 0);"
+    "remainder_units=quantity - units_each * colourways|"
+    "Whether each colourway clears the fabric dye-lot minimum.",
     "open-to-buy|beginning_inventory_cents:i ending_inventory_cents:i sales_plan_cents:i "
     "on_order_cents:i margin_bp:bp=5000|beginning:integer:beginning_inventory_cents,"
     "ending:integer:ending_inventory_cents,sales:positive_int:sales_plan_cents,"

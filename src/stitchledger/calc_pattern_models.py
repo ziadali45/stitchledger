@@ -9,73 +9,35 @@ and whether wearing ease sits inside the block's stated band.
 
 from __future__ import annotations
 
-from decimal import Decimal
-
-from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped
-from stitchledger.errors import out_of_range
+from stitchledger.engine import Calc, grouped
 
 C = grouped("production")
 
 
-@C("body_cm garment_cm min_ease_cm max_ease_cm")
-def ease_allowance_check(values: Values) -> CalcResult:
-    """Wearing ease of a garment measurement against its stated band.
-
-    Ease below the band binds on the body and above it reads as a
-    size up; the tech pack states both bounds so the check is a
-    measurement verdict, not a fit-session opinion.
-    """
-    body = values.positive("body_cm")
-    garment = values.positive("garment_cm")
-    min_ease = values.decimal("min_ease_cm")
-    max_ease = values.decimal("max_ease_cm")
-    if max_ease < min_ease:
-        raise out_of_range("max_ease_cm must not be below min_ease_cm", field="max_ease_cm")
-    ease = garment - body
-    verdict = "tight" if ease < min_ease else "oversized" if ease > max_ease else "in_band"
-    return verdict, {
-        "ease_cm": v.quantize(ease),
-        "ease_pct_of_body": v.quantize(ease * 100 / body),
-        "band_width_cm": v.quantize(max_ease - min_ease),
-    }
-
-
-@C("armhole_cm sleeve_cap_cm ease_target_cm=2.5")
-def sleeve_cap_ease(values: Values) -> CalcResult:
-    """Sleeve-cap ease over the armhole against the stated target.
-
-    A set-in sleeve cap is cut longer than the armhole and eased in;
-    too little pulls the armhole, too much puckers the cap, so the
-    difference is checked against the block target before cutting.
-    """
-    armhole = values.positive("armhole_cm")
-    sleeve_cap = values.positive("sleeve_cap_cm")
-    ease_target = values.decimal("ease_target_cm")
-    cap_ease = sleeve_cap - armhole
-    verdict = (
-        "cap_short" if cap_ease < 0 else "cap_full" if cap_ease > ease_target * 2 else "set_in"
-    )
-    return verdict, {
-        "cap_ease_cm": v.quantize(cap_ease),
-        "ease_over_target_cm": v.quantize(cap_ease - ease_target),
-        "ease_pct_of_armhole": v.quantize(cap_ease * 100 / armhole),
-    }
-
-
-@C("bust_cm underbust_cm")
-def bra_cup_difference(values: Values) -> CalcResult:
-    """Cup size from bust minus underbust circumference."""
-    bust = values.positive("bust_cm")
-    underbust = values.positive("underbust_cm")
-    diff = bust - underbust
-    return "cup_full" if diff >= 15 else "cup_standard", {
-        "difference_cm": v.quantize(diff, "0.1"),
-        "cup_steps": int(diff // Decimal("2.5")),
-    }
-
-
 C.models(
+    "ease-allowance-check|body_cm garment_cm min_ease_cm max_ease_cm|"
+    "body:positive:body_cm,garment:positive:garment_cm,min_ease:decimal:min_ease_cm,"
+    "max_ease:decimal:max_ease_cm|"
+    "!2:out_of_range:max_ease_cm must not be below min_ease_cm:max_ease_cm:max_ease < min_ease;"
+    "ease=garment - body;"
+    "verdict='tight' if ease < min_ease else 'oversized' if ease > max_ease else 'in_band'|"
+    "=verdict|ease_cm=v.quantize(ease);ease_pct_of_body=v.quantize(ease * 100 / body);"
+    "band_width_cm=v.quantize(max_ease - min_ease)|"
+    "Wearing ease of a garment measurement against its stated band.",
+    "sleeve-cap-ease|armhole_cm sleeve_cap_cm ease_target_cm=2.5|"
+    "armhole:positive:armhole_cm,sleeve_cap:positive:sleeve_cap_cm,"
+    "ease_target:decimal:ease_target_cm|"
+    "cap_ease=sleeve_cap - armhole;"
+    "verdict='cap_short' if cap_ease < 0 else 'cap_full' if cap_ease > ease_target * 2 else "
+    "'set_in'|"
+    "=verdict|cap_ease_cm=v.quantize(cap_ease);"
+    "ease_over_target_cm=v.quantize(cap_ease - ease_target);"
+    "ease_pct_of_armhole=v.quantize(cap_ease * 100 / armhole)|"
+    "Sleeve-cap ease over the armhole against the stated target.",
+    "bra-cup-difference|bust_cm underbust_cm|"
+    "bust:positive:bust_cm,underbust:positive:underbust_cm|diff=bust - underbust|"
+    "cup_full cup_standard diff >= 15|difference_cm=v.quantize(diff, '0.1');"
+    "cup_steps=int(diff // Decimal('2.5'))|Cup size from bust minus underbust circumference.",
     "pleat-fabric-allowance|finished_width_cm pleats:i pleat_depth_cm fabric_width_cm|"
     "panel_finished:positive:finished_width_cm,pleat_count:positive_int:pleats,"
     "pleat_depth:positive:pleat_depth_cm,fabric_width:positive:fabric_width_cm|"

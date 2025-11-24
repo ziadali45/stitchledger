@@ -123,29 +123,18 @@ def capex_depreciation_schedule(values: Values) -> CalcResult:
     }
 
 
-@C("payments_cents:t discount_bp:bp")
-def lease_liability_present_value(values: Values) -> CalcResult:
-    """Lease liability as present value of annual payments in arrears.
-
-    Rent for factory buildings is debt in substance: discounting
-    each annual payment at the incremental borrowing rate states
-    the liability, and the gap to undiscounted payments is the
-    finance charge still to unwind over the lease term.
-    """
-    payments = values.decimal_list("payments_cents")
-    discount_rate = values.bp_frac("discount_bp")
-    present_value = sum(
-        (payment / (1 + discount_rate) ** (slot + 1) for slot, payment in enumerate(payments)),
-        Decimal(0),
-    )
-    total_payments = sum(payments, Decimal(0))
-    return "lease_liability_recognised", {
-        "years": len(payments),
-        "total_payments_cents": ceil(total_payments),
-        "present_value_cents": ceil(present_value),
-        "finance_charge_cents": ceil(total_payments - present_value),
-        "first_year_interest_cents": ceil(present_value * discount_rate),
-    }
+C.models(
+    "lease-liability-present-value|payments_cents:t discount_bp:bp|"
+    "payments:decimal_list:payments_cents,discount_rate:bp_frac:discount_bp|"
+    "present_value=sum((payment / (1 + discount_rate) ** (slot + 1) for slot, payment in "
+    "enumerate(payments)), Decimal(0));"
+    "total_payments=sum(payments, Decimal(0))|='lease_liability_recognised'|"
+    "years=len(payments);total_payments_cents=ceil(total_payments);"
+    "present_value_cents=ceil(present_value);"
+    "finance_charge_cents=ceil(total_payments - present_value);"
+    "first_year_interest_cents=ceil(present_value * discount_rate)|"
+    "Lease liability as present value of annual payments in arrears.",
+)
 
 
 @C("premium_cents:i insured_values_cents:t")

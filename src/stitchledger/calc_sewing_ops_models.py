@@ -9,40 +9,21 @@ bundle reaches inspection.
 
 from __future__ import annotations
 
-from decimal import Decimal
-
-from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped
+from stitchledger.engine import Calc, grouped
 
 C = grouped("production")
 
 
-@C("needle_tension_cn bobbin_tension_cn")
-def thread_tension_balance(values: Values) -> CalcResult:
-    """Needle-to-bobbin tension balance for a lockstitch seam.
-
-    The stitch locks mid-cloth when needle tension runs about twice
-    bobbin tension; a ratio far from two pulls the lock to one face
-    and the seam shows loops on the other.
-    """
-    needle_tension = values.positive("needle_tension_cn")
-    bobbin_tension = values.positive("bobbin_tension_cn")
-    tension_ratio = needle_tension / bobbin_tension
-    verdict = (
-        "needle_tight"
-        if tension_ratio > Decimal("2.5")
-        else "bobbin_tight"
-        if tension_ratio < Decimal("1.5")
-        else "balanced_lock"
-    )
-    return verdict, {
-        "tension_ratio": v.quantize(tension_ratio, "0.0001"),
-        "total_tension_cn": v.quantize(needle_tension + bobbin_tension),
-        "ratio_over_two": v.quantize(tension_ratio - 2, "0.0001"),
-    }
-
-
 C.models(
+    "thread-tension-balance|needle_tension_cn bobbin_tension_cn|"
+    "needle_tension:positive:needle_tension_cn,bobbin_tension:positive:bobbin_tension_cn|"
+    "tension_ratio=needle_tension / bobbin_tension;"
+    "verdict='needle_tight' if tension_ratio > Decimal('2.5') else 'bobbin_tight' if "
+    "tension_ratio < Decimal('1.5') else 'balanced_lock'|"
+    "=verdict|tension_ratio=v.quantize(tension_ratio, '0.0001');"
+    "total_tension_cn=v.quantize(needle_tension + bobbin_tension);"
+    "ratio_over_two=v.quantize(tension_ratio - 2, '0.0001')|"
+    "Needle-to-bobbin tension balance for a lockstitch seam.",
     "stitch-length-strength|stitches_per_cm thread_strength_n seam_length_cm|"
     "density:positive:stitches_per_cm,thread_strength:positive:thread_strength_n,"
     "seam_length:positive:seam_length_cm|stitches=density * seam_length|dense_stitch "

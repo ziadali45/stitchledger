@@ -207,44 +207,32 @@ def retention_financing_cost(values: Values) -> CalcResult:
     }
 
 
-@C(
-    "total_pieces:i primary_capacity:i secondary_capacity:i"
-    " primary_rate_cents:i secondary_rate_cents:i min_secondary_bp:bp=0"
+C.models(
+    "dual-sourcing-split|"
+    "total_pieces:i primary_capacity:i secondary_capacity:i primary_rate_cents:i "
+    "secondary_rate_cents:i min_secondary_bp:bp=0|"
+    "dual_sourcing_total:positive_int:total_pieces,primary_capacity:integer:primary_capacity,"
+    "secondary_capacity:integer:secondary_capacity,primary_rate:integer:primary_rate_cents,"
+    "secondary_rate:integer:secondary_rate_cents,min_share:bp_frac:min_secondary_bp|"
+    "!2:bad_rates:secondary_rate_cents must not undercut the primary rate::secondary_rate < "
+    "primary_rate;"
+    "minimum_secondary=ceil(Decimal(dual_sourcing_total) * min_share);"
+    "!2:min_share_unavailable:secondary capacity cannot hold the minimum qualifying "
+    "share::minimum_secondary > secondary_capacity;"
+    "secondary=max(minimum_secondary, dual_sourcing_total - primary_capacity);"
+    "!2:insufficient_capacity:combined capacity cannot hold total_pieces::secondary > "
+    "secondary_capacity or secondary > dual_sourcing_total;"
+    "primary=dual_sourcing_total - secondary;"
+    "total_cost=primary * primary_rate + secondary * secondary_rate;"
+    "premium=total_cost - dual_sourcing_total * primary_rate|"
+    "dual_sourced single_sourced secondary|primary_pieces=primary;secondary_pieces=secondary;"
+    "secondary_share_pct=pct(Decimal(secondary), Decimal(dual_sourcing_total));"
+    "primary_cost_cents=primary * primary_rate;"
+    "secondary_cost_cents=secondary * secondary_rate;total_cost_cents=total_cost;"
+    "blended_cents_per_piece=v.quantize(Decimal(total_cost) / dual_sourcing_total);"
+    "qualification_premium_cents=premium|"
+    "Split volume between a cheaper primary and a qualified secondary.",
 )
-def dual_sourcing_split(values: Values) -> CalcResult:
-    """Split volume between a cheaper primary and a qualified secondary.
-
-    The secondary takes the larger of its minimum qualifying share
-    and whatever the primary cannot hold. The premium over the
-    all-primary rate is the price of keeping the second source warm.
-    """
-    dual_sourcing_total = values.positive_int("total_pieces")
-    primary_capacity = values.integer("primary_capacity")
-    secondary_capacity = values.integer("secondary_capacity")
-    primary_rate = values.integer("primary_rate_cents")
-    secondary_rate = values.integer("secondary_rate_cents")
-    min_share = values.bp_frac("min_secondary_bp")
-    if secondary_rate < primary_rate:
-        fail("bad_rates", "secondary_rate_cents must not undercut the primary rate")
-    minimum_secondary = ceil(Decimal(dual_sourcing_total) * min_share)
-    if minimum_secondary > secondary_capacity:
-        fail("min_share_unavailable", "secondary capacity cannot hold the minimum qualifying share")
-    secondary = max(minimum_secondary, dual_sourcing_total - primary_capacity)
-    if secondary > secondary_capacity or secondary > dual_sourcing_total:
-        fail("insufficient_capacity", "combined capacity cannot hold total_pieces")
-    primary = dual_sourcing_total - secondary
-    total_cost = primary * primary_rate + secondary * secondary_rate
-    premium = total_cost - dual_sourcing_total * primary_rate
-    return "dual_sourced" if secondary else "single_sourced", {
-        "primary_pieces": primary,
-        "secondary_pieces": secondary,
-        "secondary_share_pct": pct(Decimal(secondary), Decimal(dual_sourcing_total)),
-        "primary_cost_cents": primary * primary_rate,
-        "secondary_cost_cents": secondary * secondary_rate,
-        "total_cost_cents": total_cost,
-        "blended_cents_per_piece": v.quantize(Decimal(total_cost) / dual_sourcing_total),
-        "qualification_premium_cents": premium,
-    }
 
 
 OUTSOURCING_CALCS: tuple[Calc, ...] = C.calcs

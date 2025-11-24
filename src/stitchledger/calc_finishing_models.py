@@ -6,8 +6,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, pct
-from stitchledger.errors import out_of_range
+from stitchledger.engine import Calc, CalcResult, Values, grouped, pct
 
 C = grouped("production")
 
@@ -41,35 +40,19 @@ def fusing_press_plan(values: Values) -> CalcResult:
     }
 
 
-@C("carton_length_cm carton_width_cm carton_height_cm overlap_cm=10 cartons:i roll_metres=100")
-def carton_seal_tape(values: Values) -> dict[str, object]:
-    """Sealing-tape metres and rolls for a carton quantity.
-
-    Tape runs the carton length plus end overlaps, top and bottom
-    for an H-seal. Rolls are whole: the part roll left over is
-    stated because tape is ordered by the roll, not the metre.
-    """
-    length = values.positive("carton_length_cm")
-    width = values.positive("carton_width_cm")
-    height = values.positive("carton_height_cm")
-    overlap = values.decimal("overlap_cm")
-    cartons = values.positive_int("cartons")
-    roll_metres = values.positive("roll_metres")
-    if width <= 0 or height <= 0:
-        raise out_of_range("carton dimensions must be positive")
-    per_carton_m = 2 * (length + 2 * overlap) / 100
-    total_m = per_carton_m * cartons
-    rolls = ceil(total_m / roll_metres)
-    return {
-        "tape_m_per_carton": v.quantize(per_carton_m, "0.001"),
-        "total_tape_m": v.quantize(total_m, "0.1"),
-        "rolls_required": rolls,
-        "leftover_m": v.quantize(rolls * roll_metres - total_m, "0.1"),
-        "carton_face_cm2": v.quantize(length * width, "0.1"),
-    }
-
-
 C.models(
+    "carton-seal-tape|"
+    "carton_length_cm carton_width_cm carton_height_cm overlap_cm=10 cartons:i roll_metres=100|"
+    "length:positive:carton_length_cm,width:positive:carton_width_cm,"
+    "height:positive:carton_height_cm,overlap:decimal:overlap_cm,"
+    "cartons:positive_int:cartons,roll_metres:positive:roll_metres|"
+    "!2:out_of_range:carton dimensions must be positive::width <= 0 or height <= 0;"
+    "per_carton_m=2 * (length + 2 * overlap) / 100;total_m=per_carton_m * cartons;"
+    "rolls=ceil(total_m / roll_metres)|-|tape_m_per_carton=v.quantize(per_carton_m, '0.001');"
+    "total_tape_m=v.quantize(total_m, '0.1');rolls_required=rolls;"
+    "leftover_m=v.quantize(rolls * roll_metres - total_m, '0.1');"
+    "carton_face_cm2=v.quantize(length * width, '0.1')|"
+    "Sealing-tape metres and rolls for a carton quantity.",
     "polybag-size-plan|folded_length_cm folded_width_cm folded_thickness_cm clearance_cm=2 "
     "film_microns=40|length:positive:folded_length_cm,width:positive:folded_width_cm,"
     "thickness:positive:folded_thickness_cm,clearance:decimal:clearance_cm,"

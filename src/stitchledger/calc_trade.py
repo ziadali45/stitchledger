@@ -2,39 +2,27 @@
 
 from __future__ import annotations
 
-from decimal import Decimal
-
-from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped
-from stitchledger.errors import out_of_range
+from stitchledger.engine import Calc, grouped
 
 C = grouped("finance")
 
 
-@C(
-    "pieces:i air_cents_per_garment:i sea_cents_per_garment:i delay_days:i "
-    "penalty_bp_per_week:bp order_value_cents:m"
-)
-def freight_break_even(values: Values) -> CalcResult:
-    """Air freight premium against late-delivery penalty exposure."""
-    freight_break_pieces = Decimal(values.positive_int("pieces"))
-    air = Decimal(values.integer("air_cents_per_garment"))
-    sea = Decimal(values.integer("sea_cents_per_garment"))
-    delay_days = Decimal(values.integer("delay_days"))
-    penalty_bp = values.bp_frac("penalty_bp_per_week")
-    order_value = Decimal(values.positive_int("order_value_cents"))
-    if min(air, sea, delay_days, penalty_bp) < 0:
-        raise out_of_range("freight, delay and penalty cannot be negative")
-    premium = (air - sea) * freight_break_pieces
-    penalty = order_value * penalty_bp * delay_days / 7
-    return "air_cheaper" if premium < penalty else "sea_cheaper", {
-        "air_premium_cents": int(v.quantize(premium, "1")),
-        "penalty_exposure_cents": int(v.quantize(penalty, "1")),
-        "saving_if_air_cents": int(v.quantize(penalty - premium, "1")),
-    }
-
-
 C.models(
+    "freight-break-even|"
+    "pieces:i air_cents_per_garment:i sea_cents_per_garment:i delay_days:i "
+    "penalty_bp_per_week:bp order_value_cents:m|"
+    "freight_break_pieces:positive_int+dec:pieces,air:integer+dec:air_cents_per_garment,"
+    "sea:integer+dec:sea_cents_per_garment,delay_days:integer+dec:delay_days,"
+    "penalty_bp:bp_frac:penalty_bp_per_week,order_value:positive_int+dec:order_value_cents|"
+    "!2:out_of_range:freight, delay and penalty cannot be negative::min(air, sea, delay_days,"
+    " penalty_bp) < 0;"
+    "premium=(air - sea) * freight_break_pieces;"
+    "penalty=order_value * penalty_bp * delay_days / 7|"
+    "air_cheaper sea_cheaper premium < penalty|"
+    "air_premium_cents=int(v.quantize(premium, '1'));"
+    "penalty_exposure_cents=int(v.quantize(penalty, '1'));"
+    "saving_if_air_cents=int(v.quantize(penalty - premium, '1'))|"
+    "Air freight premium against late-delivery penalty exposure.",
     "freight-per-garment|container_cost_cents:i pieces:i capacity_pieces:i|"
     "container:integer+dec:container_cost_cents,freight_per_pieces:integer:pieces,"
     "freight_per_capacity:integer:capacity_pieces|!2:out_of_range:pieces must be positive and "

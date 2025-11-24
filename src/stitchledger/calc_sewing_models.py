@@ -6,7 +6,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped
+from stitchledger.engine import Calc, CalcResult, Values, grouped
 from stitchledger.errors import out_of_range
 
 C = grouped("production")
@@ -15,7 +15,6 @@ C = grouped("production")
 # by stitch class are metres of thread per metre of seam for the
 # needle, bobbin/looper and cover threads at balanced tension.
 
-CM_PER_INCH = Decimal("2.54")
 
 
 THREAD_SPLIT = {
@@ -26,24 +25,14 @@ THREAD_SPLIT = {
 }
 
 
-@C("spi")
-def stitch_density_convert(values: Values) -> CalcResult:
-    """Convert stitches per inch to per centimetre and stitch length.
-
-    Buyer specifications state SPI, machine dials state stitch
-    length in millimetres, and seam-strength maths wants stitches
-    per centimetre. One density, three spellings, stated together
-    so a spec sheet and a machine setting can be checked directly.
-    """
-    spi = values.positive("spi")
-    per_cm = spi / CM_PER_INCH
-    length_mm = Decimal(10) / per_cm
-    return "fine" if spi >= 12 else "standard" if spi >= 8 else "coarse", {
-        "spi": v.quantize(spi),
-        "stitches_per_cm": v.quantize(per_cm, "0.001"),
-        "stitch_length_mm": v.quantize(length_mm, "0.001"),
-        "stitches_per_metre": ceil(per_cm * 100),
-    }
+C.models(
+    "stitch-density-convert|spi|spi:positive:spi|per_cm=spi / CM_PER_INCH;"
+    "length_mm=Decimal(10) / per_cm|"
+    "='fine' if spi >= 12 else 'standard' if spi >= 8 else 'coarse'|spi=v.quantize(spi);"
+    "stitches_per_cm=v.quantize(per_cm, '0.001');"
+    "stitch_length_mm=v.quantize(length_mm, '0.001');stitches_per_metre=ceil(per_cm * 100)|"
+    "Convert stitches per inch to per centimetre and stitch length.",
+)
 
 
 @C("seam_metres_per_garment garments:i stitch_class:t=lockstitch waste_bp:bp=500")

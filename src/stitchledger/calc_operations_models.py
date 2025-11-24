@@ -91,36 +91,24 @@ def sewing_line_ramp_plan(values: Values) -> CalcResult:
     }
 
 
-@C("pieces:i cycle_seconds stations:i efficiency_bp:bp shift_minutes=480")
-def press_capacity_plan(values: Values) -> CalcResult:
-    """Pressing stations and shifts needed for a finishing quantity.
-
-    Press cycle time per piece divided across stations at stated
-    efficiency gives hourly throughput; shifts round up because a
-    part shift still crews the pressing table. Utilisation of the
-    final shift shows whether overtime or another station is due.
-    """
-    piece_count = values.positive_int("pieces")
-    cycle_seconds = values.positive("cycle_seconds")
-    station_count = values.positive_int("stations")
-    efficiency = values.bp_frac("efficiency_bp")
-    if efficiency <= 0:
-        raise out_of_range("efficiency_bp must be positive")
-    shift_minutes = values.positive("shift_minutes")
-    pieces_per_hour = Decimal(station_count) * Decimal(3600) / cycle_seconds * efficiency
-    required_hours = Decimal(piece_count) / pieces_per_hour
-    shift_hours = shift_minutes / 60
-    shifts = ceil(required_hours / shift_hours)
-    capacity_pieces = pieces_per_hour * shift_hours * shifts
-    return "press_overtime" if shifts > 1 else "press_within_shift", {
-        "pieces": piece_count,
-        "stations": station_count,
-        "pieces_per_hour": v.quantize(pieces_per_hour),
-        "required_hours": v.quantize(required_hours, "0.0001"),
-        "shifts": shifts,
-        "capacity_pieces": ceil(capacity_pieces),
-        "shift_utilisation_pct": pct(Decimal(piece_count), capacity_pieces),
-    }
+C.models(
+    "press-capacity-plan|"
+    "pieces:i cycle_seconds stations:i efficiency_bp:bp shift_minutes=480|"
+    "piece_count:positive_int:pieces,cycle_seconds:positive:cycle_seconds,"
+    "station_count:positive_int:stations,efficiency:bp_frac:efficiency_bp,"
+    "shift_minutes:positive:shift_minutes|"
+    "!2:out_of_range:efficiency_bp must be positive::efficiency <= 0;"
+    "pieces_per_hour=Decimal(station_count) * Decimal(3600) / cycle_seconds * efficiency;"
+    "required_hours=Decimal(piece_count) / pieces_per_hour;shift_hours=shift_minutes / 60;"
+    "shifts=ceil(required_hours / shift_hours);"
+    "capacity_pieces=pieces_per_hour * shift_hours * shifts|"
+    "press_overtime press_within_shift shifts > 1|pieces=piece_count;stations=station_count;"
+    "pieces_per_hour=v.quantize(pieces_per_hour);"
+    "required_hours=v.quantize(required_hours, '0.0001');shifts=shifts;"
+    "capacity_pieces=ceil(capacity_pieces);"
+    "shift_utilisation_pct=pct(Decimal(piece_count), capacity_pieces)|"
+    "Pressing stations and shifts needed for a finishing quantity.",
+)
 
 
 @C("operation_minutes:t operators:t target_pitch_minutes")
@@ -193,35 +181,23 @@ def dye_machine_scheduling(values: Values) -> CalcResult:
     }
 
 
-@C("pieces:i colours:i setup_minutes_per_colour speed_pieces_per_hour tables:i efficiency_bp:bp")
-def print_table_repeat(values: Values) -> CalcResult:
-    """Screen-print setup share against run time for a colour count.
-
-    Every colour adds a screen setup before the first repeat prints;
-    short runs of many colours spend more time setting than
-    printing. Setup share names when digital printing or colour
-    reduction beats the table.
-    """
-    piece_count = values.positive_int("pieces")
-    colour_count = values.positive_int("colours")
-    setup_minutes = values.positive("setup_minutes_per_colour")
-    speed = values.positive("speed_pieces_per_hour")
-    table_count = values.positive_int("tables")
-    efficiency = values.bp_frac("efficiency_bp")
-    if efficiency <= 0:
-        raise out_of_range("efficiency_bp must be positive")
-    setup_hours = Decimal(colour_count) * setup_minutes / 60
-    run_hours = Decimal(piece_count) / (speed * table_count * efficiency)
-    total_hours = setup_hours + run_hours
-    return "setup_dominated" if setup_hours > run_hours else "print_run_efficient", {
-        "pieces": piece_count,
-        "colours": colour_count,
-        "setup_hours": v.quantize(setup_hours, "0.0001"),
-        "run_hours": v.quantize(run_hours, "0.0001"),
-        "total_hours": v.quantize(total_hours, "0.0001"),
-        "setup_share_pct": pct(setup_hours, total_hours),
-        "effective_pieces_per_hour": v.quantize(Decimal(piece_count) / total_hours),
-    }
+C.models(
+    "print-table-repeat|"
+    "pieces:i colours:i setup_minutes_per_colour speed_pieces_per_hour tables:i efficiency_bp:bp|"
+    "piece_count:positive_int:pieces,colour_count:positive_int:colours,"
+    "setup_minutes:positive:setup_minutes_per_colour,speed:positive:speed_pieces_per_hour,"
+    "table_count:positive_int:tables,efficiency:bp_frac:efficiency_bp|"
+    "!2:out_of_range:efficiency_bp must be positive::efficiency <= 0;"
+    "setup_hours=Decimal(colour_count) * setup_minutes / 60;"
+    "run_hours=Decimal(piece_count) / (speed * table_count * efficiency);"
+    "total_hours=setup_hours + run_hours|"
+    "setup_dominated print_run_efficient setup_hours > run_hours|pieces=piece_count;"
+    "colours=colour_count;setup_hours=v.quantize(setup_hours, '0.0001');"
+    "run_hours=v.quantize(run_hours, '0.0001');total_hours=v.quantize(total_hours, '0.0001');"
+    "setup_share_pct=pct(setup_hours, total_hours);"
+    "effective_pieces_per_hour=v.quantize(Decimal(piece_count) / total_hours)|"
+    "Screen-print setup share against run time for a colour count.",
+)
 
 
 @C("metres speed_m_per_minute tables:i total_stop_minutes=0")

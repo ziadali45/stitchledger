@@ -11,42 +11,15 @@ from stitchledger.errors import out_of_range
 
 C = grouped("quality")
 
-# Grey-scale colourfastness grade to approximate delta-E, the
-# conventional paired-comparison equivalents used in lab reports.
-
-GREY_SCALE_DELTA_E = {
-    Decimal("5"): Decimal("0.0"),
-    Decimal("4.5"): Decimal("0.8"),
-    Decimal("4"): Decimal("1.7"),
-    Decimal("3.5"): Decimal("2.5"),
-    Decimal("3"): Decimal("3.4"),
-    Decimal("2.5"): Decimal("4.8"),
-    Decimal("2"): Decimal("6.8"),
-    Decimal("1.5"): Decimal("9.6"),
-    Decimal("1"): Decimal("13.6"),
-}
-
-
-@C("air_permeability_cm3_cm2_s")
-def air_permeability_convert(values: Values) -> CalcResult:
-    """Air permeability between metric and imperial test units.
-
-    ISO 9237 reports mm/s (numerically cm3/cm2/s x 10); ASTM D737
-    reports ft3/ft2/min. The same fabric reads 25.4 in one unit and
-    5.0 in the other, so both spellings travel together.
-    """
-    value = values.decimal("air_permeability_cm3_cm2_s")
-    if value < 0:
-        raise out_of_range("air permeability must not be negative")
-    mm_per_second = value * 10
-    cfm = value * Decimal("1.9685")
-    return (
-        "breathable" if mm_per_second >= 100 else "moderate" if mm_per_second >= 25 else "windproof"
-    ), {
-        "cm3_per_cm2_s": v.quantize(value, "0.001"),
-        "mm_per_second": v.quantize(mm_per_second),
-        "ft3_per_ft2_min": v.quantize(cfm),
-    }
+C.models(
+    "air-permeability-convert|air_permeability_cm3_cm2_s|"
+    "value:decimal:air_permeability_cm3_cm2_s|"
+    "!2:out_of_range:air permeability must not be negative::value < 0;"
+    "mm_per_second=value * 10;cfm=value * Decimal('1.9685')|"
+    "='breathable' if mm_per_second >= 100 else 'moderate' if mm_per_second >= 25 else 'windproof'|"
+    "cm3_per_cm2_s=v.quantize(value, '0.001');mm_per_second=v.quantize(mm_per_second);"
+    "ft3_per_ft2_min=v.quantize(cfm)|Air permeability between metric and imperial test units.",
+)
 
 
 @C("spray_rating")

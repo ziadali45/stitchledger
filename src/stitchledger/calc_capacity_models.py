@@ -45,36 +45,24 @@ def mm1_queue(values: Values) -> CalcResult:
     }
 
 
-@C("operators:i shift_minutes:i shifts:i days_per_week:i efficiency_bp:bp smv_minutes")
-def shift_pattern_capacity(values: Values) -> CalcResult:
-    """Weekly pieces from a shift pattern at stated efficiency and SMV.
-
-    Available minutes are operators times shift length times shifts
-    and days, discounted by efficiency; dividing by garment SMV gives
-    the honest weekly output a second shift or a sixth day buys.
-    """
-    shift_pattern_operators = values.positive_int("operators")
-    shift_minutes = values.positive_int("shift_minutes")
-    shifts = values.positive_int("shifts")
-    shift_pattern_days = values.positive_int("days_per_week")
-    if shifts > 3 or shift_pattern_days > 7:
-        raise out_of_range("shifts must be 1-3 and days_per_week 1-7")
-    efficiency = values.bp_frac("efficiency_bp")
-    if efficiency <= 0 or efficiency > 1:
-        raise out_of_range("efficiency_bp must be between 1 and 10000")
-    smv = values.positive("smv_minutes")
-    attended = Decimal(shift_pattern_operators * shift_minutes * shifts * shift_pattern_days)
-    earned = attended * efficiency
-    shift_pattern_pieces = earned / smv
-    return "two_shift" if shifts >= 2 else "single_shift", {
-        "attended_minutes_week": int(attended),
-        "earned_minutes_week": v.quantize(earned),
-        "pieces_per_week": v.quantize(shift_pattern_pieces),
-        "pieces_per_day": v.quantize(shift_pattern_pieces / shift_pattern_days),
-        "pieces_per_operator_day": v.quantize(
-            shift_pattern_pieces / shift_pattern_days / shift_pattern_operators
-        ),
-    }
+C.models(
+    "shift-pattern-capacity|"
+    "operators:i shift_minutes:i shifts:i days_per_week:i efficiency_bp:bp smv_minutes|"
+    "shift_pattern_operators:positive_int:operators,shift_minutes:positive_int:shift_minutes,"
+    "shifts:positive_int:shifts,shift_pattern_days:positive_int:days_per_week,"
+    "efficiency:bp_frac:efficiency_bp,smv:positive:smv_minutes|"
+    "!2:out_of_range:shifts must be 1-3 and days_per_week 1-7::shifts > 3 or "
+    "shift_pattern_days > 7;"
+    "!2:out_of_range:efficiency_bp must be between 1 and 10000::efficiency <= 0 or efficiency > 1;"
+    "attended=Decimal(shift_pattern_operators * shift_minutes * shifts * shift_pattern_days);"
+    "earned=attended * efficiency;shift_pattern_pieces=earned / smv|"
+    "two_shift single_shift shifts >= 2|attended_minutes_week=int(attended);"
+    "earned_minutes_week=v.quantize(earned);pieces_per_week=v.quantize(shift_pattern_pieces);"
+    "pieces_per_day=v.quantize(shift_pattern_pieces / shift_pattern_days);"
+    "pieces_per_operator_day=v.quantize(shift_pattern_pieces / shift_pattern_days / "
+    "shift_pattern_operators)|"
+    "Weekly pieces from a shift pattern at stated efficiency and SMV.",
+)
 
 
 @C("first_unit_minutes learning_bp:bp units:i")

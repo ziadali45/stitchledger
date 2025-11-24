@@ -8,35 +8,21 @@ state margin against the limit, not just pass or fail.
 
 from __future__ import annotations
 
-from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped
-from stitchledger.errors import out_of_range
+from stitchledger.engine import Calc, grouped
 
 C = grouped("quality")
 
 
-@C("stretched_cm original_cm recovery_bp:bp")
-def elastic_recovery_check(values: Values) -> CalcResult:
-    """Elastic recovery after stretch against the recovery floor.
-
-    Waistband elastic that does not recover changes the size;
-    recovered share of stretch against the floor states
-    whether the trim survives a season of wear.
-    """
-    stretched_cm = values.positive("stretched_cm")
-    original_cm = values.positive("original_cm")
-    recovery_floor = values.bp_frac("recovery_bp")
-    if stretched_cm <= original_cm:
-        raise out_of_range("stretched_cm must exceed original_cm", field="stretched_cm")
-    extension = stretched_cm - original_cm
-    return "recovery_floor_stated", {
-        "extension_cm": v.quantize(extension),
-        "extension_pct": v.quantize(extension * 100 / original_cm),
-        "max_residual_cm": v.quantize(extension * (1 - recovery_floor)),
-    }
-
-
 C.models(
+    "elastic-recovery-check|stretched_cm original_cm recovery_bp:bp|"
+    "stretched_cm:positive:stretched_cm,original_cm:positive:original_cm,"
+    "recovery_floor:bp_frac:recovery_bp|"
+    "!2:out_of_range:stretched_cm must exceed original_cm:stretched_cm:stretched_cm <= original_cm;"
+    "extension=stretched_cm - original_cm|='recovery_floor_stated'|"
+    "extension_cm=v.quantize(extension);"
+    "extension_pct=v.quantize(extension * 100 / original_cm);"
+    "max_residual_cm=v.quantize(extension * (1 - recovery_floor))|"
+    "Elastic recovery after stretch against the recovery floor.",
     "formaldehyde-limit-margin|measured_mg_kg limit_mg_kg|measured:positive:measured_mg_kg,"
     "limit:positive:limit_mg_kg|margin=limit - measured|formaldehyde_over formaldehyde_held "
     "margin < 0|margin_mg_kg=v.quantize(margin);used_pct_of_limit=v.quantize(measured * 100 / "

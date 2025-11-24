@@ -5,7 +5,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, pct
+from stitchledger.engine import Calc, CalcResult, Values, grouped, pct
 from stitchledger.errors import out_of_range
 
 C = grouped("quality")
@@ -55,27 +55,15 @@ def u_chart_limits(values: Values) -> CalcResult:
     }
 
 
-@C("sample_size:i pieces_per_hour window_hours")
-def inspection_throughput(values: Values) -> CalcResult:
-    """Inspectors needed for a lot at a stated inspection rate.
-
-    AQL sample size divided by pieces per inspector-hour gives the
-    crew for the available window; understaffing final inspection is
-    how lots ship unexamined.
-    """
-    sample = values.positive_int("sample_size")
-    inspection_throughput_rate = values.positive("pieces_per_hour")
-    window_hours = values.positive("window_hours")
-    inspector_hours = Decimal(sample) / inspection_throughput_rate
-    inspectors = ceil(inspector_hours / window_hours)
-    return "staffed", {
-        "inspector_hours": v.quantize(inspector_hours, "0.01"),
-        "inspectors_needed": inspectors,
-        "utilisation_pct": pct(inspector_hours, Decimal(inspectors) * window_hours),
-    }
-
-
 C.models(
+    "inspection-throughput|sample_size:i pieces_per_hour window_hours|"
+    "sample:positive_int:sample_size,inspection_throughput_rate:positive:pieces_per_hour,"
+    "window_hours:positive:window_hours|"
+    "inspector_hours=Decimal(sample) / inspection_throughput_rate;"
+    "inspectors=ceil(inspector_hours / window_hours)|='staffed'|"
+    "inspector_hours=v.quantize(inspector_hours, '0.01');inspectors_needed=inspectors;"
+    "utilisation_pct=pct(inspector_hours, Decimal(inspectors) * window_hours)|"
+    "Inspectors needed for a lot at a stated inspection rate.",
     "cusum-signal|observed_rate_pct target_rate_pct allowance_pct prior_cusum "
     "decision_interval|observed:decimal:observed_rate_pct,target:decimal:target_rate_pct,"
     "allowance:decimal:allowance_pct,prior:decimal:prior_cusum,"

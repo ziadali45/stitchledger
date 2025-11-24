@@ -195,26 +195,17 @@ def freight_mode_split(values: Values) -> dict[str, object]:
     }
 
 
-@C("pieces:i pieces_per_carton:i carton_cbm garment_weight_kg")
-def shipment_volume_weight(values: Values) -> dict[str, object]:
-    """Cartons, volume and gross weight for a piece count in one step."""
-    shipment_volume_pieces = values.positive_int("pieces")
-    per_carton = values.positive_int("pieces_per_carton")
-    carton_cbm = values.positive("carton_cbm")
-    garment = values.positive("garment_weight_kg")
-    cartons = math.ceil(shipment_volume_pieces / per_carton)
-    return {
-        "cartons": cartons,
-        "last_carton_pieces": shipment_volume_pieces - (cartons - 1) * per_carton,
-        "total_cbm": v.quantize(Decimal(cartons) * carton_cbm, "0.001"),
-        "net_weight_kg": v.quantize(Decimal(shipment_volume_pieces) * garment, "0.001"),
-        "density_kg_per_cbm": v.quantize(
-            Decimal(shipment_volume_pieces) * garment / (Decimal(cartons) * carton_cbm), "0.01"
-        ),
-    }
-
-
 C.models(
+    "shipment-volume-weight|pieces:i pieces_per_carton:i carton_cbm garment_weight_kg|"
+    "shipment_volume_pieces:positive_int:pieces,per_carton:positive_int:pieces_per_carton,"
+    "carton_cbm:positive:carton_cbm,garment:positive:garment_weight_kg|"
+    "cartons=math.ceil(shipment_volume_pieces / per_carton)|-|cartons=cartons;"
+    "last_carton_pieces=shipment_volume_pieces - (cartons - 1) * per_carton;"
+    "total_cbm=v.quantize(Decimal(cartons) * carton_cbm, '0.001');"
+    "net_weight_kg=v.quantize(Decimal(shipment_volume_pieces) * garment, '0.001');"
+    "density_kg_per_cbm=v.quantize(Decimal(shipment_volume_pieces) * garment / "
+    "(Decimal(cartons) * carton_cbm), '0.01')|"
+    "Cartons, volume and gross weight for a piece count in one step.",
     "carton-weight-check|pieces:i garment_weight_kg carton_tare_kg=0.5 max_carton_kg=25|"
     "carton_weight_pieces:positive_int:pieces,garment:positive:garment_weight_kg,"
     "tare:decimal:carton_tare_kg,carton_weight_limit:positive:max_carton_kg|"
