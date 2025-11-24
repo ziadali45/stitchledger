@@ -6,7 +6,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.calc_spc import SPC_CALCS
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, pct
+from stitchledger.engine import Calc, CalcResult, Values, grouped, pct
 from stitchledger.errors import fail, out_of_range
 
 C = grouped("quality")
@@ -73,67 +73,34 @@ def aql_switching(values: Values) -> dict[str, object]:
     return {"current_severity": severity, "next_severity": nxt, "reason": reason}
 
 
-@C("inspected:i critical:i major:i minor:i")
-def defect_severity_score(values: Values) -> CalcResult:
-    """Weighted defect score per hundred inspected pieces.
-
-    Critical defects weigh ten, major three, minor one, so a single
-    critical defect cannot hide inside a low raw defect count.
-    """
-    inspected = Decimal(values.positive_int("inspected"))
-    critical = values.integer("critical")
-    major = values.integer("major")
-    minor = values.integer("minor")
-    if min(critical, major, minor) < 0:
-        raise out_of_range("defect counts cannot be negative")
-    weighted = Decimal(critical * 10 + major * 3 + minor)
-    defect_severity_score = weighted / inspected * 100
-    defect_severity_verdict = (
-        "critical_present"
-        if critical
-        else "major_only"
-        if major
-        else "minor_only"
-        if minor
-        else "clean"
-    )
-    return defect_severity_verdict, {
-        "weighted_defects": int(weighted),
-        "score_per_hundred": v.quantize(defect_severity_score),
-        "defects_per_hundred": v.quantize(Decimal(critical + major + minor) / inspected * 100),
-    }
-
-
-@C(
-    "sample_pieces:i making_cents_per_piece:i courier_cents:i pattern_hours "
-    "pattern_rate_cents_per_hour:i"
-)
-def fit_iteration_cost(values: Values) -> CalcResult:
-    """Cost of one fit iteration: sample making, courier and pattern work.
-
-    Charged against the style development budget so a fourth fit round
-    is a priced decision, not a free resubmission.
-    """
-    fit_iteration_pieces = values.positive_int("sample_pieces")
-    making_cents = Decimal(values.positive_int("making_cents_per_piece"))
-    courier_cents = Decimal(values.integer("courier_cents"))
-    pattern_hours = values.decimal("pattern_hours")
-    pattern_rate = Decimal(values.positive_int("pattern_rate_cents_per_hour"))
-    if courier_cents < 0 or pattern_hours < 0:
-        raise out_of_range("courier and pattern hours cannot be negative")
-    making = making_cents * fit_iteration_pieces
-    pattern = pattern_hours * pattern_rate
-    fit_iteration_total = making + courier_cents + pattern
-    return "priced", {
-        "making_cents": ceil(making),
-        "courier_cents": ceil(courier_cents),
-        "pattern_cents": ceil(pattern),
-        "total_cents": ceil(fit_iteration_total),
-        "total_usd": v.format_money(ceil(fit_iteration_total)),
-    }
-
-
 C.models(
+    "defect-severity-score|inspected:i critical:i major:i minor:i|"
+    "inspected:positive_int+dec:inspected,critical:integer:critical,major:integer:major,"
+    "minor:integer:minor|"
+    "!2:out_of_range:defect counts cannot be negative::min(critical, major, minor) < 0;"
+    "weighted=Decimal(critical * 10 + major * 3 + minor);"
+    "defect_severity_score=weighted / inspected * 100;"
+    "defect_severity_verdict='critical_present' if critical else 'major_only' if major else "
+    "'minor_only' if minor else 'clean'|"
+    "=defect_severity_verdict|weighted_defects=int(weighted);"
+    "score_per_hundred=v.quantize(defect_severity_score);"
+    "defects_per_hundred=v.quantize(Decimal(critical + major + minor) / inspected * 100)|"
+    "Weighted defect score per hundred inspected pieces.",
+    "fit-iteration-cost|"
+    "sample_pieces:i making_cents_per_piece:i courier_cents:i pattern_hours "
+    "pattern_rate_cents_per_hour:i|"
+    "fit_iteration_pieces:positive_int:sample_pieces,"
+    "making_cents:positive_int+dec:making_cents_per_piece,"
+    "courier_cents:integer+dec:courier_cents,pattern_hours:decimal:pattern_hours,"
+    "pattern_rate:positive_int+dec:pattern_rate_cents_per_hour|"
+    "!2:out_of_range:courier and pattern hours cannot be negative::courier_cents < 0 or "
+    "pattern_hours < 0;"
+    "making=making_cents * fit_iteration_pieces;pattern=pattern_hours * pattern_rate;"
+    "fit_iteration_total=making + courier_cents + pattern|='priced'|"
+    "making_cents=ceil(making);courier_cents=ceil(courier_cents);pattern_cents=ceil(pattern);"
+    "total_cents=ceil(fit_iteration_total);"
+    "total_usd=v.format_money(ceil(fit_iteration_total))|"
+    "Cost of one fit iteration: sample making, courier and pattern work.",
     "sample-lead-time|making_days:i courier_days:i review_days:i first_pass_bp:bp "
     "available_days:i|making:positive_int:making_days,courier:integer:courier_days,"
     "review:positive_int:review_days,first_pass_bp:integer:first_pass_bp,"

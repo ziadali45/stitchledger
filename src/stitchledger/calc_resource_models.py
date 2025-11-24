@@ -84,62 +84,40 @@ def motor_efficiency_upgrade(values: Values) -> CalcResult:
     }
 
 
-@C("steam_demand_kg_h:t boiler_capacity_kg_h blowdown_bp:bp=300 reserve_bp:bp=1000")
-def boiler_steam_balance(values: Values) -> CalcResult:
-    """Boiler headroom at peak steam demand including blowdown loss.
-
-    Dyeing and finishing peaks coincide often enough that average
-    steam demand cannot size a boiler. Blowdown adds a stated share
-    on top of process demand, and reserve capacity is checked at
-    the peak hour rather than across the day.
-    """
-    hourly_demand = values.decimal_list("steam_demand_kg_h")
-    if len(hourly_demand) > 24:
-        raise out_of_range("steam_demand_kg_h names at most 24 hourly averages")
-    boiler_steam_capacity = values.positive("boiler_capacity_kg_h")
-    blowdown = values.bp_frac("blowdown_bp")
-    reserve = values.bp_frac("reserve_bp")
-    peak_demand = max(hourly_demand)
-    average_demand = sum(hourly_demand, Decimal(0)) / len(hourly_demand)
-    gross_peak = peak_demand * (1 + blowdown)
-    required_capacity = gross_peak * (1 + reserve)
-    return "boiler_short" if boiler_steam_capacity < required_capacity else "boiler_adequate", {
-        "hours": len(hourly_demand),
-        "peak_demand_kg_h": v.quantize(peak_demand),
-        "average_demand_kg_h": v.quantize(average_demand),
-        "blowdown_at_peak_kg_h": v.quantize(peak_demand * blowdown),
-        "gross_peak_kg_h": v.quantize(gross_peak),
-        "peak_utilisation_pct": pct(gross_peak, boiler_steam_capacity),
-        "required_capacity_kg_h": v.quantize(required_capacity),
-        "headroom_kg_h": v.quantize(boiler_steam_capacity - gross_peak),
-    }
-
-
-@C("tank_litres load_bp:bp full_load_litres_per_hour outage_hours=24")
-def generator_fuel_autonomy(values: Values) -> CalcResult:
-    """Generator running hours from tank size and part-load fuel use.
-
-    Fuel burn does not fall to zero at light load: this model burns
-    thirty percent of full-load consumption before useful load, then
-    scales the remainder with load. Autonomy is compared with the
-    outage window the factory must survive without a fuel delivery.
-    """
-    tank = values.positive("tank_litres")
-    generator_fuel_load = values.bp_frac("load_bp")
-    if generator_fuel_load <= 0:
-        raise out_of_range("load_bp must state a positive generator load")
-    full_load_burn = values.positive("full_load_litres_per_hour")
-    outage_hours = values.positive("outage_hours")
-    burn_per_hour = full_load_burn * (Decimal("0.3") + Decimal("0.7") * generator_fuel_load)
-    autonomy_hours = tank / burn_per_hour
-    fuel_for_outage = burn_per_hour * outage_hours
-    return "fuel_short" if autonomy_hours < outage_hours else "fuel_adequate", {
-        "burn_litres_per_hour": v.quantize(burn_per_hour, "0.0001"),
-        "autonomy_hours": v.quantize(autonomy_hours),
-        "fuel_for_outage_litres": v.quantize(fuel_for_outage),
-        "shortfall_litres": v.quantize(max(fuel_for_outage - tank, Decimal(0))),
-        "tank_turns_for_outage": ceil(fuel_for_outage / tank),
-    }
+C.models(
+    "boiler-steam-balance|"
+    "steam_demand_kg_h:t boiler_capacity_kg_h blowdown_bp:bp=300 reserve_bp:bp=1000|"
+    "hourly_demand:decimal_list:steam_demand_kg_h,"
+    "boiler_steam_capacity:positive:boiler_capacity_kg_h,blowdown:bp_frac:blowdown_bp,"
+    "reserve:bp_frac:reserve_bp|"
+    "!2:out_of_range:steam_demand_kg_h names at most 24 hourly averages::len(hourly_demand) > 24;"
+    "peak_demand=max(hourly_demand);"
+    "average_demand=sum(hourly_demand, Decimal(0)) / len(hourly_demand);"
+    "gross_peak=peak_demand * (1 + blowdown);required_capacity=gross_peak * (1 + reserve)|"
+    "boiler_short boiler_adequate boiler_steam_capacity < required_capacity|"
+    "hours=len(hourly_demand);peak_demand_kg_h=v.quantize(peak_demand);"
+    "average_demand_kg_h=v.quantize(average_demand);"
+    "blowdown_at_peak_kg_h=v.quantize(peak_demand * blowdown);"
+    "gross_peak_kg_h=v.quantize(gross_peak);"
+    "peak_utilisation_pct=pct(gross_peak, boiler_steam_capacity);"
+    "required_capacity_kg_h=v.quantize(required_capacity);"
+    "headroom_kg_h=v.quantize(boiler_steam_capacity - gross_peak)|"
+    "Boiler headroom at peak steam demand including blowdown loss.",
+    "generator-fuel-autonomy|"
+    "tank_litres load_bp:bp full_load_litres_per_hour outage_hours=24|"
+    "tank:positive:tank_litres,generator_fuel_load:bp_frac:load_bp,"
+    "full_load_burn:positive:full_load_litres_per_hour,outage_hours:positive:outage_hours|"
+    "!2:out_of_range:load_bp must state a positive generator load::generator_fuel_load <= 0;"
+    "burn_per_hour=full_load_burn * (Decimal('0.3') + Decimal('0.7') * generator_fuel_load);"
+    "autonomy_hours=tank / burn_per_hour;fuel_for_outage=burn_per_hour * outage_hours|"
+    "fuel_short fuel_adequate autonomy_hours < outage_hours|"
+    "burn_litres_per_hour=v.quantize(burn_per_hour, '0.0001');"
+    "autonomy_hours=v.quantize(autonomy_hours);"
+    "fuel_for_outage_litres=v.quantize(fuel_for_outage);"
+    "shortfall_litres=v.quantize(max(fuel_for_outage - tank, Decimal(0)));"
+    "tank_turns_for_outage=ceil(fuel_for_outage / tank)|"
+    "Generator running hours from tank size and part-load fuel use.",
+)
 
 
 @C(

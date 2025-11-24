@@ -66,6 +66,32 @@ STEAM_MJ_PER_KG = Decimal("2.257")
 KJ_PER_KWH = Decimal(3600)
 PER_METRE = Decimal("39.3701")
 PI = Decimal("3.141592653589793")
+CM_PER_INCH = Decimal("2.54")
+# Grey-scale colourfastness grade to approximate delta-E, the
+# conventional paired-comparison equivalents used in lab reports.
+GREY_SCALE_DELTA_E = {
+    Decimal("5"): Decimal("0.0"),
+    Decimal("4.5"): Decimal("0.8"),
+    Decimal("4"): Decimal("1.7"),
+    Decimal("3.5"): Decimal("2.5"),
+    Decimal("3"): Decimal("3.4"),
+    Decimal("2.5"): Decimal("4.8"),
+    Decimal("2"): Decimal("6.8"),
+    Decimal("1.5"): Decimal("9.6"),
+    Decimal("1"): Decimal("13.6"),
+}
+
+# Named exact constants declared model rows may reference.
+MODEL_CONSTANTS = {
+    "TEX_PER_NE": TEX_PER_NE,
+    "WATER_KJ_PER_LITRE_DEGREE": WATER_KJ_PER_LITRE_DEGREE,
+    "STEAM_MJ_PER_KG": STEAM_MJ_PER_KG,
+    "KJ_PER_KWH": KJ_PER_KWH,
+    "PER_METRE": PER_METRE,
+    "PI": PI,
+    "CM_PER_INCH": CM_PER_INCH,
+    "GREY_SCALE_DELTA_E": GREY_SCALE_DELTA_E,
+}
 
 
 def bath_litres(fabric_kg: Decimal, liquor_ratio: Decimal) -> Decimal:
@@ -169,6 +195,8 @@ def model_expr(expr: str, env: dict[str, object]) -> object:
         if isinstance(node, ast.Name):
             if node.id in env:
                 return env[node.id]
+            if node.id in MODEL_CONSTANTS:
+                return MODEL_CONSTANTS[node.id]
             fail("bad_model_expr", f"unknown model name {node.id!r}")
         if isinstance(node, ast.BinOp) and type(node.op) in ops:
             left, right = visit(node.left), visit(node.right)

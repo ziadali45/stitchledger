@@ -8,32 +8,28 @@ nonconformity rate with stated confidence.
 
 from __future__ import annotations
 
-import math
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, pct
-from stitchledger.errors import fail, out_of_range
+from stitchledger.engine import Calc, CalcResult, Values, grouped, pct
+from stitchledger.errors import fail
 
 C = grouped("quality")
 
 
-@C("open_actions:i closures_per_week weeks_available:i")
-def capa_closure_rate(values: Values) -> CalcResult:
-    """Weeks to clear the CAPA backlog at a stated closure velocity."""
-    open_actions = values.positive_int("open_actions")
-    velocity = values.decimal("closures_per_week")
-    if velocity <= 0:
-        raise out_of_range("closures_per_week must be positive")
-    weeks_available = values.positive_int("weeks_available")
-    weeks_needed = Decimal(open_actions) / velocity
-    required = Decimal(open_actions) / weeks_available
-    return "clears_in_time" if weeks_needed <= weeks_available else "backlog_grows", {
-        "weeks_to_clear": v.quantize(weeks_needed),
-        "whole_weeks": ceil(weeks_needed),
-        "required_closures_per_week": v.quantize(required),
-        "velocity_gap_per_week": v.quantize(required - velocity),
-    }
+C.models(
+    "capa-closure-rate|open_actions:i closures_per_week weeks_available:i|"
+    "open_actions:positive_int:open_actions,velocity:decimal:closures_per_week,"
+    "weeks_available:positive_int:weeks_available|"
+    "!2:out_of_range:closures_per_week must be positive::velocity <= 0;"
+    "weeks_needed=Decimal(open_actions) / velocity;"
+    "required=Decimal(open_actions) / weeks_available|"
+    "clears_in_time backlog_grows weeks_needed <= weeks_available|"
+    "weeks_to_clear=v.quantize(weeks_needed);whole_weeks=ceil(weeks_needed);"
+    "required_closures_per_week=v.quantize(required);"
+    "velocity_gap_per_week=v.quantize(required - velocity)|"
+    "Weeks to clear the CAPA backlog at a stated closure velocity.",
+)
 
 
 @C("findings:i audits:i critical_findings:i=0 repeat_pairs:i=0")
@@ -64,32 +60,20 @@ def repeat_finding_risk(values: Values) -> CalcResult:
     }
 
 
-@C("population:i defect_rate_bp:bp confidence_bp:bp=9500")
-def audit_detection_sample(values: Values) -> CalcResult:
-    """Sample size to detect at least one nonconformity at a stated rate.
-
-    With true rate p, P(no defect in n) = (1-p)^n; solving for the
-    confidence gives n = ln(1-confidence) / ln(1-p), capped at the
-    population because sampling everything detects everything.
-    """
-    population = values.positive_int("population")
-    rate_bp = values.integer("defect_rate_bp")
-    confidence_bp = values.integer("confidence_bp")
-    if rate_bp <= 0:
-        raise out_of_range("defect_rate_bp must be positive")
-    if not 0 < confidence_bp < 10000:
-        raise out_of_range("confidence_bp must be between 1 and 9999")
-    audit_detection_rate = rate_bp / 10000
-    confidence = confidence_bp / 10000
-    needed = math.ceil(math.log(1 - confidence) / math.log(1 - audit_detection_rate))
-    sample = min(needed, population)
-    detection = 1 - (1 - audit_detection_rate) ** sample
-    return "census_required" if needed > population else "sample_suffices", {
-        "sample_size": sample,
-        "uncapped_sample": needed,
-        "sample_share_pct": pct(Decimal(sample), Decimal(population)),
-        "detection_probability_pct": v.quantize(Decimal(str(detection)) * 100),
-    }
+C.models(
+    "audit-detection-sample|population:i defect_rate_bp:bp confidence_bp:bp=9500|"
+    "population:positive_int:population,rate_bp:integer:defect_rate_bp,"
+    "confidence_bp:integer:confidence_bp|"
+    "!2:out_of_range:defect_rate_bp must be positive::rate_bp <= 0;"
+    "!2:out_of_range:confidence_bp must be between 1 and 9999::not 0 < confidence_bp < 10000;"
+    "audit_detection_rate=rate_bp / 10000;confidence=confidence_bp / 10000;"
+    "needed=math.ceil(math.log(1 - confidence) / math.log(1 - audit_detection_rate));"
+    "sample=min(needed, population);detection=1 - (1 - audit_detection_rate) ** sample|"
+    "census_required sample_suffices needed > population|sample_size=sample;"
+    "uncapped_sample=needed;sample_share_pct=pct(Decimal(sample), Decimal(population));"
+    "detection_probability_pct=v.quantize(Decimal(str(detection)) * 100)|"
+    "Sample size to detect at least one nonconformity at a stated rate.",
+)
 
 
 @C("open_critical:i open_major:i open_minor:i overdue_actions:i=0 verified_actions:i=0")

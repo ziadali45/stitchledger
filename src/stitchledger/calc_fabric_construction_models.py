@@ -4,44 +4,24 @@ output."""
 
 from __future__ import annotations
 
-from decimal import Decimal
-
-from stitchledger import validate as v
-from stitchledger.engine import Calc, Values, ceil, grouped
-from stitchledger.errors import out_of_range
+from stitchledger.engine import Calc, grouped
 
 C = grouped("production")
 
 
-@C("feeders:i rpm:i courses_per_cm efficiency_bp:bp hours=8 width_m=1.8 gsm=180")
-def knitting_production(values: Values) -> dict[str, object]:
-    """Circular knitting output from feeders, speed and course density.
-
-    Each revolution lays one course per feeder, so courses per hour
-    is feeders x rpm x 60 x efficiency; dividing by courses per
-    metre gives fabric metres. Course density is the lever buyers
-    feel as GSM: tightening it slows output metre for metre.
-    """
-    feeders = values.positive_int("feeders")
-    rpm = values.positive_int("rpm")
-    courses_per_cm = values.positive("courses_per_cm")
-    efficiency = values.bp_frac("efficiency_bp")
-    hours = values.positive("hours")
-    width_m = values.positive("width_m")
-    gsm = values.positive("gsm")
-    if efficiency <= 0:
-        raise out_of_range("efficiency_bp must be positive", field="efficiency_bp")
-    courses_per_hour = Decimal(feeders * rpm * 60) * efficiency
-    metres_per_hour = courses_per_hour / (courses_per_cm * 100)
-    return {
-        "courses_per_hour": ceil(courses_per_hour),
-        "metres_per_hour": v.quantize(metres_per_hour),
-        "metres_per_shift": v.quantize(metres_per_hour * hours),
-        "kg_per_shift": v.quantize(metres_per_hour * hours * width_m * gsm / 1000, "0.1"),
-    }
-
-
 C.models(
+    "knitting-production|"
+    "feeders:i rpm:i courses_per_cm efficiency_bp:bp hours=8 width_m=1.8 gsm=180|"
+    "feeders:positive_int:feeders,rpm:positive_int:rpm,"
+    "courses_per_cm:positive:courses_per_cm,efficiency:bp_frac:efficiency_bp,"
+    "hours:positive:hours,width_m:positive:width_m,gsm:positive:gsm|"
+    "!2:out_of_range:efficiency_bp must be positive:efficiency_bp:efficiency <= 0;"
+    "courses_per_hour=Decimal(feeders * rpm * 60) * efficiency;"
+    "metres_per_hour=courses_per_hour / (courses_per_cm * 100)|-|"
+    "courses_per_hour=ceil(courses_per_hour);metres_per_hour=v.quantize(metres_per_hour);"
+    "metres_per_shift=v.quantize(metres_per_hour * hours);"
+    "kg_per_shift=v.quantize(metres_per_hour * hours * width_m * gsm / 1000, '0.1')|"
+    "Circular knitting output from feeders, speed and course density.",
     "warp-length-required|fabric_length_m crimp_bp:bp waste_bp:bp=200|"
     "length:positive:fabric_length_m,crimp:bp_frac:crimp_bp,waste:bp_frac:waste_bp|"
     "crimped=length * (1 + crimp);beam=crimped * (1 + waste)|-|"

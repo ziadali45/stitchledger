@@ -10,9 +10,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from stitchledger import validate as v
 from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped
-from stitchledger.errors import out_of_range
 
 C = grouped("finance")
 
@@ -42,28 +40,17 @@ def term_loan_payment(values: Values) -> CalcResult:
     }
 
 
-@C("receivables:m overdue:m provision_bp:bp")
-def bad_debt_provision(values: Values) -> CalcResult:
-    """Bad-debt provision on overdue receivables at a stated rate.
-
-    Provision rate on the overdue slice, not the whole ledger,
-    is the expected loss; against total receivables it states
-    how much of the book is already doubtful.
-    """
-    receivables_cents = values.positive_int("receivables")
-    overdue_cents = values.positive_int("overdue")
-    provision_share = values.bp_frac("provision_bp")
-    if overdue_cents > receivables_cents:
-        raise out_of_range("overdue cannot exceed receivables", field="overdue")
-    provision_cents = ceil(Decimal(overdue_cents) * provision_share)
-    return "provision_heavy" if provision_cents > receivables_cents // 20 else "provision_light", {
-        "provision_cents": provision_cents,
-        "overdue_share_pct": v.quantize(Decimal(overdue_cents) * 100 / receivables_cents),
-        "net_receivables_cents": receivables_cents - provision_cents,
-    }
-
-
 C.models(
+    "bad-debt-provision|receivables:m overdue:m provision_bp:bp|"
+    "receivables_cents:positive_int:receivables,overdue_cents:positive_int:overdue,"
+    "provision_share:bp_frac:provision_bp|"
+    "!2:out_of_range:overdue cannot exceed receivables:overdue:overdue_cents > receivables_cents;"
+    "provision_cents=ceil(Decimal(overdue_cents) * provision_share)|"
+    "provision_heavy provision_light provision_cents > receivables_cents // 20|"
+    "provision_cents=provision_cents;"
+    "overdue_share_pct=v.quantize(Decimal(overdue_cents) * 100 / receivables_cents);"
+    "net_receivables_cents=receivables_cents - provision_cents|"
+    "Bad-debt provision on overdue receivables at a stated rate.",
     "receivables-days-sales|receivables:m annual_sales:m terms_days:i|"
     "receivables_cents:positive_int:receivables,sales_cents:positive_int:annual_sales,"
     "terms_days:positive_int:terms_days|days_outstanding=Decimal(receivables_cents) * 365 / "

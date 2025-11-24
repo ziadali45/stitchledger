@@ -92,45 +92,27 @@ def overtime_output_curve(values: Values) -> CalcResult:
     )
 
 
-@C("operators:i absence_bp:bp daily_output_per_operator:i cover_cost_cents_per_day:i")
-def absence_day_cost(values: Values) -> CalcResult:
-    """Expected daily cost of absence: lost pieces plus cover spend.
-
-    Expected absentees are operators times the absence rate; output
-    lost is valued in pieces and cover is priced per absentee-day,
-    so a floater pool can be compared against doing nothing.
-    """
-    absence_day_operators = values.positive_int("operators")
-    absence = values.bp_frac("absence_bp")
-    if not 0 < absence < 1:
-        raise out_of_range("absence_bp must be inside 1..9999", field="absence_bp")
-    output_each = values.positive("daily_output_per_operator")
-    cover_cost = Decimal(values.positive_int("cover_cost_cents_per_day"))
-    expected_absent = Decimal(absence_day_operators) * absence
-    lost = expected_absent * output_each
-    return "absence_high" if absence > Decimal("0.08") else "absence_managed", {
-        "expected_absent": v.quantize(expected_absent),
-        "lost_pieces_per_day": v.quantize(lost),
-        "cover_spend_cents_per_day": ceil(expected_absent * cover_cost),
-        "absence_pct": pct(absence, Decimal(1)),
-    }
-
-
-@C("returned_sets:i issued_sets:i reusable_bp:bp")
-def uniform_returns_recovery(values: Values) -> CalcResult:
-    """Returned uniform sets recovered for reissue at the reusable share."""
-    returned = values.nonnegative_int("returned_sets")
-    issued = values.positive_int("issued_sets")
-    reusable = values.integer("reusable_bp")
-    recovered = returned * reusable // 10000
-
-    return "returns_strong" if returned * 2 >= issued else "returns_weak", {
-        "return_rate_pct": pct(Decimal(returned), Decimal(issued)),
-        "recovered_sets": recovered,
-    }
-
-
 C.models(
+    "absence-day-cost|"
+    "operators:i absence_bp:bp daily_output_per_operator:i cover_cost_cents_per_day:i|"
+    "absence_day_operators:positive_int:operators,absence:bp_frac:absence_bp,"
+    "output_each:positive:daily_output_per_operator,"
+    "cover_cost:positive_int+dec:cover_cost_cents_per_day|"
+    "!2:out_of_range:absence_bp must be inside 1..9999:absence_bp:not 0 < absence < 1;"
+    "expected_absent=Decimal(absence_day_operators) * absence;"
+    "lost=expected_absent * output_each|"
+    "absence_high absence_managed absence > Decimal('0.08')|"
+    "expected_absent=v.quantize(expected_absent);lost_pieces_per_day=v.quantize(lost);"
+    "cover_spend_cents_per_day=ceil(expected_absent * cover_cost);"
+    "absence_pct=pct(absence, Decimal(1))|"
+    "Expected daily cost of absence: lost pieces plus cover spend.",
+    "uniform-returns-recovery|returned_sets:i issued_sets:i reusable_bp:bp|"
+    "returned:nonnegative_int:returned_sets,issued:positive_int:issued_sets,"
+    "reusable:integer:reusable_bp|"
+    "recovered=returned * reusable // 10000|"
+    "returns_strong returns_weak returned * 2 >= issued|"
+    "return_rate_pct=pct(Decimal(returned), Decimal(issued));recovered_sets=recovered|"
+    "Returned uniform sets recovered for reissue at the reusable share.",
     "supervision-span|operators:i supervisors:i lines:i|"
     "supervision_span_operators:positive_int:operators,supervisors:positive_int:supervisors,"
     "lines:positive_int:lines|span=Decimal(supervision_span_operators) / supervisors;"

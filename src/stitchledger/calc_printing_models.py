@@ -11,193 +11,100 @@ exact Decimal products of the stated rates.
 
 from __future__ import annotations
 
-from decimal import Decimal
-
-from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, pct
-from stitchledger.errors import out_of_range
+from stitchledger.engine import Calc, grouped
 
 C = grouped("production")
 
 
-@C("garments:i colours:i ink_grams_per_garment_colour waste_bp:bp=1000 ink_cost_cents_per_kg:i")
-def screen_print_ink_usage(values: Values) -> CalcResult:
-    """Screen-print ink by colour count, with make-ready waste stated.
-
-    Ink is laid per colour pass, so a four-colour print is not a
-    one-colour print with prettier art. Waste covers screen
-    make-ready, test pulls and wash-up; total kilograms and cost
-    follow from garments, colours and the stated grams.
-    """
-    garments = values.positive_int("garments")
-    colours = values.positive_int("colours")
-    grams = values.positive("ink_grams_per_garment_colour")
-    waste = values.bp_frac("waste_bp")
-    cost_per_kg = values.positive_int("ink_cost_cents_per_kg")
-    if waste < 0:
-        raise out_of_range("waste_bp must not be negative", field="waste_bp")
-    net_grams = Decimal(garments * colours) * grams
-    total_grams = net_grams * (1 + waste)
-    total_kg = total_grams / 1000
-    return "ink_costed", {
-        "net_ink_kg": v.quantize(net_grams / 1000, "0.001"),
-        "total_ink_kg": v.quantize(total_kg, "0.001"),
-        "ink_per_garment_grams": v.quantize(total_grams / garments),
-        "ink_cost_cents": ceil(total_kg * cost_per_kg),
-        "cost_per_garment_cents": v.quantize(total_kg * cost_per_kg / garments),
-    }
-
-
-@C(
-    "pieces:i placements_per_piece:i seconds_per_placement operators:i "
-    "shift_minutes:i=480 efficiency_bp:bp=8000"
-)
-def print_placement_capacity(values: Values) -> CalcResult:
-    """Placement capacity: operator-minutes against shift capacity.
-
-    Each placement is handled, aligned and pulled; seconds per
-    placement over all placements is the labour content. Capacity
-    applies stated efficiency to operator shift minutes, and
-    operators needed prices the crew the order actually requires.
-    """
-    pieces = values.positive_int("pieces")
-    placements_each = values.positive_int("placements_per_piece")
-    seconds = values.positive("seconds_per_placement")
-    operators = values.positive_int("operators")
-    shift = values.positive_int("shift_minutes")
-    efficiency = values.bp_frac("efficiency_bp")
-    if efficiency <= 0 or efficiency > 1:
-        raise out_of_range("efficiency_bp must be inside 1..10000", field="efficiency_bp")
-    placements = pieces * placements_each
-    needed_minutes = Decimal(placements) * seconds / 60
-    capacity_minutes = Decimal(operators * shift) * efficiency
-    per_operator = Decimal(shift) * efficiency
-    return "capacity_sufficient" if needed_minutes <= capacity_minutes else "capacity_shortfall", {
-        "total_placements": placements,
-        "operator_minutes_needed": v.quantize(needed_minutes, "0.1"),
-        "capacity_minutes": v.quantize(capacity_minutes, "0.1"),
-        "operators_needed": ceil(needed_minutes / per_operator),
-        "shifts_needed": v.quantize(needed_minutes / capacity_minutes),
-        "utilisation_pct": pct(needed_minutes, capacity_minutes),
-    }
-
-
-@C(
-    "stitches_per_piece:i pieces:i thread_metres_per_1000_stitches "
-    "waste_bp:bp=800 cone_metres:i=5000"
-)
-def embroidery_thread_usage(values: Values) -> CalcResult:
-    """Embroidery thread metres and cones from stitch count.
-
-    Thread consumption follows stitches, not garment size: a dense
-    chest logo out-consumes a large outline. Waste covers trims,
-    colour changes and bobbin ends; cones round up because a part
-    cone still has to be bought and threaded.
-    """
-    stitches = values.positive_int("stitches_per_piece")
-    pieces = values.positive_int("pieces")
-    metres_per_1000 = values.positive("thread_metres_per_1000_stitches")
-    waste = values.bp_frac("waste_bp")
-    cone = values.positive_int("cone_metres")
-    if waste < 0:
-        raise out_of_range("waste_bp must not be negative", field="waste_bp")
-    net = Decimal(stitches * pieces) / 1000 * metres_per_1000
-    total = net * (1 + waste)
-    return "thread_costed", {
-        "net_thread_metres": v.quantize(net, "0.1"),
-        "total_thread_metres": v.quantize(total, "0.1"),
-        "thread_per_piece_metres": v.quantize(total / pieces),
-        "cones_needed": ceil(total / cone),
-        "total_stitches": stitches * pieces,
-    }
-
-
-@C("pieces:i press_seconds load_unload_seconds presses:i shift_minutes:i=480 efficiency_bp:bp=8500")
-def heat_transfer_press_plan(values: Values) -> CalcResult:
-    """Heat-transfer press capacity from full cycle time.
-
-    The press cycle is dwell plus load and unload; quoting dwell
-    alone overstates capacity by the handling share. Capacity per
-    press applies stated efficiency, and presses needed is the
-    ceiling the order requires in one shift.
-    """
-    pieces = values.positive_int("pieces")
-    press_seconds = values.positive("press_seconds")
-    handling = values.decimal("load_unload_seconds")
-    presses = values.positive_int("presses")
-    shift = values.positive_int("shift_minutes")
-    efficiency = values.bp_frac("efficiency_bp")
-    if handling < 0 or efficiency <= 0 or efficiency > 1:
-        raise out_of_range("handling not negative, efficiency_bp inside 1..10000")
-    cycle = press_seconds + handling
-    capacity_each = Decimal(shift * 60) * efficiency / cycle
-    capacity = capacity_each * presses
-    return "capacity_sufficient" if Decimal(pieces) <= capacity else "capacity_shortfall", {
-        "cycle_seconds": v.quantize(cycle, "0.1"),
-        "handling_share_pct": pct(handling, cycle),
-        "capacity_per_press_shift": v.quantize(capacity_each, "0.1"),
-        "total_capacity_shift": v.quantize(capacity, "0.1"),
-        "presses_needed": ceil(Decimal(pieces) / capacity_each),
-        "utilisation_pct": pct(Decimal(pieces), capacity),
-    }
-
-
-@C("pieces:i applique_area_cm2 fabric_width_cm waste_bp:bp=1200 fabric_cost_cents_per_m:i")
-def applique_fabric_usage(values: Values) -> CalcResult:
-    """Applique fabric metres from piece area across fabric width.
-
-    Cut applique shapes nest imperfectly; stated waste covers the
-    skeleton between shapes. Area over usable width gives metres,
-    so a wider fabric genuinely buys fewer metres for the same art.
-    """
-    pieces = values.positive_int("pieces")
-    area_cm2 = values.positive("applique_area_cm2")
-    width_cm = values.positive("fabric_width_cm")
-    waste = values.bp_frac("waste_bp")
-    cost_per_m = values.positive_int("fabric_cost_cents_per_m")
-    if waste < 0:
-        raise out_of_range("waste_bp must not be negative", field="waste_bp")
-    total_area_m2 = Decimal(pieces) * area_cm2 / 10000 * (1 + waste)
-    metres = total_area_m2 / (width_cm / 100)
-    return "applique_costed", {
-        "total_area_m2": v.quantize(total_area_m2),
-        "fabric_metres": v.quantize(metres),
-        "metres_per_piece": v.quantize(metres / pieces, "0.0001"),
-        "fabric_cost_cents": ceil(metres * cost_per_m),
-    }
-
-
-@C(
-    "garments:i print_area_m2_per_garment paste_grams_per_m2 "
-    "activator_bp:bp=600 paste_cost_cents_per_kg:i"
-)
-def discharge_print_chemical(values: Values) -> CalcResult:
-    """Discharge paste and activator from printed area per garment.
-
-    Discharge paste is mixed with activator shortly before printing
-    and cannot be stored mixed, so both legs are stated: paste
-    kilograms for the run and activator grams at the stated share.
-    Over-mixing is waste the area arithmetic makes visible.
-    """
-    garments = values.positive_int("garments")
-    area = values.positive("print_area_m2_per_garment")
-    grams_per_m2 = values.positive("paste_grams_per_m2")
-    activator = values.bp_frac("activator_bp")
-    cost_per_kg = values.positive_int("paste_cost_cents_per_kg")
-    if activator <= 0 or activator >= 1:
-        raise out_of_range("activator_bp must be inside 1..9999", field="activator_bp")
-    paste_grams = Decimal(garments) * area * grams_per_m2
-    paste_kg = paste_grams / 1000
-    return "discharge_costed", {
-        "total_print_area_m2": v.quantize(Decimal(garments) * area),
-        "paste_kg": v.quantize(paste_kg, "0.001"),
-        "activator_grams": v.quantize(paste_grams * activator, "0.1"),
-        "paste_per_garment_grams": v.quantize(paste_grams / garments),
-        "paste_cost_cents": ceil(paste_kg * cost_per_kg),
-    }
-
-
 C.models(
+    "screen-print-ink-usage|"
+    "garments:i colours:i ink_grams_per_garment_colour waste_bp:bp=1000 ink_cost_cents_per_kg:i|"
+    "garments:positive_int:garments,colours:positive_int:colours,"
+    "grams:positive:ink_grams_per_garment_colour,waste:bp_frac:waste_bp,"
+    "cost_per_kg:positive_int:ink_cost_cents_per_kg|"
+    "!2:out_of_range:waste_bp must not be negative:waste_bp:waste < 0;"
+    "net_grams=Decimal(garments * colours) * grams;total_grams=net_grams * (1 + waste);"
+    "total_kg=total_grams / 1000|='ink_costed'|"
+    "net_ink_kg=v.quantize(net_grams / 1000, '0.001');"
+    "total_ink_kg=v.quantize(total_kg, '0.001');"
+    "ink_per_garment_grams=v.quantize(total_grams / garments);"
+    "ink_cost_cents=ceil(total_kg * cost_per_kg);"
+    "cost_per_garment_cents=v.quantize(total_kg * cost_per_kg / garments)|"
+    "Screen-print ink by colour count, with make-ready waste stated.",
+    "print-placement-capacity|"
+    "pieces:i placements_per_piece:i seconds_per_placement operators:i shift_minutes:i=480 "
+    "efficiency_bp:bp=8000|"
+    "pieces:positive_int:pieces,placements_each:positive_int:placements_per_piece,"
+    "seconds:positive:seconds_per_placement,operators:positive_int:operators,"
+    "shift:positive_int:shift_minutes,efficiency:bp_frac:efficiency_bp|"
+    "!2:out_of_range:efficiency_bp must be inside 1..10000:efficiency_bp:efficiency <= 0 or "
+    "efficiency > 1;"
+    "placements=pieces * placements_each;needed_minutes=Decimal(placements) * seconds / 60;"
+    "capacity_minutes=Decimal(operators * shift) * efficiency;"
+    "per_operator=Decimal(shift) * efficiency|"
+    "capacity_sufficient capacity_shortfall needed_minutes <= capacity_minutes|"
+    "total_placements=placements;operator_minutes_needed=v.quantize(needed_minutes, '0.1');"
+    "capacity_minutes=v.quantize(capacity_minutes, '0.1');"
+    "operators_needed=ceil(needed_minutes / per_operator);"
+    "shifts_needed=v.quantize(needed_minutes / capacity_minutes);"
+    "utilisation_pct=pct(needed_minutes, capacity_minutes)|"
+    "Placement capacity: operator-minutes against shift capacity.",
+    "embroidery-thread-usage|"
+    "stitches_per_piece:i pieces:i thread_metres_per_1000_stitches waste_bp:bp=800 "
+    "cone_metres:i=5000|"
+    "stitches:positive_int:stitches_per_piece,pieces:positive_int:pieces,"
+    "metres_per_1000:positive:thread_metres_per_1000_stitches,waste:bp_frac:waste_bp,"
+    "cone:positive_int:cone_metres|"
+    "!2:out_of_range:waste_bp must not be negative:waste_bp:waste < 0;"
+    "net=Decimal(stitches * pieces) / 1000 * metres_per_1000;total=net * (1 + waste)|"
+    "='thread_costed'|net_thread_metres=v.quantize(net, '0.1');"
+    "total_thread_metres=v.quantize(total, '0.1');"
+    "thread_per_piece_metres=v.quantize(total / pieces);cones_needed=ceil(total / cone);"
+    "total_stitches=stitches * pieces|Embroidery thread metres and cones from stitch count.",
+    "heat-transfer-press-plan|"
+    "pieces:i press_seconds load_unload_seconds presses:i shift_minutes:i=480 "
+    "efficiency_bp:bp=8500|"
+    "pieces:positive_int:pieces,press_seconds:positive:press_seconds,"
+    "handling:decimal:load_unload_seconds,presses:positive_int:presses,"
+    "shift:positive_int:shift_minutes,efficiency:bp_frac:efficiency_bp|"
+    "!2:out_of_range:handling not negative, efficiency_bp inside 1..10000::handling < 0 or "
+    "efficiency <= 0 or efficiency > 1;"
+    "cycle=press_seconds + handling;capacity_each=Decimal(shift * 60) * efficiency / cycle;"
+    "capacity=capacity_each * presses|"
+    "capacity_sufficient capacity_shortfall Decimal(pieces) <= capacity|"
+    "cycle_seconds=v.quantize(cycle, '0.1');handling_share_pct=pct(handling, cycle);"
+    "capacity_per_press_shift=v.quantize(capacity_each, '0.1');"
+    "total_capacity_shift=v.quantize(capacity, '0.1');"
+    "presses_needed=ceil(Decimal(pieces) / capacity_each);"
+    "utilisation_pct=pct(Decimal(pieces), capacity)|"
+    "Heat-transfer press capacity from full cycle time.",
+    "applique-fabric-usage|"
+    "pieces:i applique_area_cm2 fabric_width_cm waste_bp:bp=1200 fabric_cost_cents_per_m:i|"
+    "pieces:positive_int:pieces,area_cm2:positive:applique_area_cm2,"
+    "width_cm:positive:fabric_width_cm,waste:bp_frac:waste_bp,"
+    "cost_per_m:positive_int:fabric_cost_cents_per_m|"
+    "!2:out_of_range:waste_bp must not be negative:waste_bp:waste < 0;"
+    "total_area_m2=Decimal(pieces) * area_cm2 / 10000 * (1 + waste);"
+    "metres=total_area_m2 / (width_cm / 100)|='applique_costed'|"
+    "total_area_m2=v.quantize(total_area_m2);fabric_metres=v.quantize(metres);"
+    "metres_per_piece=v.quantize(metres / pieces, '0.0001');"
+    "fabric_cost_cents=ceil(metres * cost_per_m)|"
+    "Applique fabric metres from piece area across fabric width.",
+    "discharge-print-chemical|"
+    "garments:i print_area_m2_per_garment paste_grams_per_m2 activator_bp:bp=600 "
+    "paste_cost_cents_per_kg:i|"
+    "garments:positive_int:garments,area:positive:print_area_m2_per_garment,"
+    "grams_per_m2:positive:paste_grams_per_m2,activator:bp_frac:activator_bp,"
+    "cost_per_kg:positive_int:paste_cost_cents_per_kg|"
+    "!2:out_of_range:activator_bp must be inside 1..9999:activator_bp:activator <= 0 or "
+    "activator >= 1;"
+    "paste_grams=Decimal(garments) * area * grams_per_m2;paste_kg=paste_grams / 1000|"
+    "='discharge_costed'|total_print_area_m2=v.quantize(Decimal(garments) * area);"
+    "paste_kg=v.quantize(paste_kg, '0.001');"
+    "activator_grams=v.quantize(paste_grams * activator, '0.1');"
+    "paste_per_garment_grams=v.quantize(paste_grams / garments);"
+    "paste_cost_cents=ceil(paste_kg * cost_per_kg)|"
+    "Discharge paste and activator from printed area per garment.",
     "curing-tunnel-throughput|belt_length_m belt_speed_m_per_min pieces_per_metre "
     "cure_seconds_required|length:positive:belt_length_m,speed:positive:belt_speed_m_per_min,"
     "pieces_per_metre:positive:pieces_per_metre,required:positive:cure_seconds_required|"

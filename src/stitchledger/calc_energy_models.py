@@ -6,77 +6,45 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import (
-    KJ_PER_KWH,
-    WATER_KJ_PER_LITRE_DEGREE,
-    Calc,
-    CalcResult,
-    Values,
-    ceil,
-    grouped,
-)
+from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped
 from stitchledger.errors import out_of_range
 
 C = grouped("planning")
 
 
-@C("machines:i motor_kw load_bp:bp=6000 hours_per_day days:i tariff_cents_per_kwh")
-def sewing_machine_energy(values: Values) -> CalcResult:
-    """Sewing-motor energy over a period at stated load factor.
-
-    Nameplate kilowatts overstate draw; the load factor states the
-    average share actually drawn while sewing. Energy and cost are
-    exact products of machines, load, hours and tariff.
-    """
-    machines = values.positive_int("machines")
-    motor_kw = values.positive("motor_kw")
-    load = values.bp_frac("load_bp")
-    hours = values.positive("hours_per_day")
-    days = values.positive_int("days")
-    tariff = values.positive("tariff_cents_per_kwh")
-    if load <= 0 or load > 1 or hours > 24:
-        raise out_of_range("load_bp inside 1..10000 and hours_per_day within 24")
-    kwh = Decimal(machines) * motor_kw * load * hours * days
-    return "energy_costed", {
-        "total_kwh": v.quantize(kwh, "0.1"),
-        "kwh_per_machine_day": v.quantize(kwh / (machines * days), "0.001"),
-        "connected_kw": v.quantize(Decimal(machines) * motor_kw, "0.1"),
-        "average_draw_kw": v.quantize(Decimal(machines) * motor_kw * load, "0.1"),
-        "energy_cost_cents": ceil(kwh * tariff),
-    }
-
-
-@C(
-    "steam_kg_per_hour return_bp:bp operating_hours:i "
-    "feedwater_temp_c=25 condensate_temp_c=80 energy_cost_cents_per_kwh"
+C.models(
+    "sewing-machine-energy|"
+    "machines:i motor_kw load_bp:bp=6000 hours_per_day days:i tariff_cents_per_kwh|"
+    "machines:positive_int:machines,motor_kw:positive:motor_kw,load:bp_frac:load_bp,"
+    "hours:positive:hours_per_day,days:positive_int:days,"
+    "tariff:positive:tariff_cents_per_kwh|"
+    "!2:out_of_range:load_bp inside 1..10000 and hours_per_day within 24::load <= 0 or load "
+    "> 1 or hours > 24;"
+    "kwh=Decimal(machines) * motor_kw * load * hours * days|='energy_costed'|"
+    "total_kwh=v.quantize(kwh, '0.1');"
+    "kwh_per_machine_day=v.quantize(kwh / (machines * days), '0.001');"
+    "connected_kw=v.quantize(Decimal(machines) * motor_kw, '0.1');"
+    "average_draw_kw=v.quantize(Decimal(machines) * motor_kw * load, '0.1');"
+    "energy_cost_cents=ceil(kwh * tariff)|"
+    "Sewing-motor energy over a period at stated load factor.",
+    "condensate-return-saving|"
+    "steam_kg_per_hour return_bp:bp operating_hours:i feedwater_temp_c=25 "
+    "condensate_temp_c=80 energy_cost_cents_per_kwh|"
+    "steam:positive:steam_kg_per_hour,returned_share:bp_frac:return_bp,"
+    "hours:positive_int:operating_hours,feedwater:decimal:feedwater_temp_c,"
+    "condensate:decimal:condensate_temp_c,cost:positive:energy_cost_cents_per_kwh|"
+    "!2:out_of_range:return_bp must be inside 1..10000:return_bp:returned_share <= 0 or "
+    "returned_share > 1;"
+    "!2:out_of_range:condensate_temp_c must exceed feedwater_temp_c::condensate <= feedwater;"
+    "returned_kg=steam * returned_share * hours;"
+    "kwh=returned_kg * WATER_KJ_PER_LITRE_DEGREE * (condensate - feedwater) / KJ_PER_KWH|"
+    "return_strong return_weak returned_share >= Decimal('0.7')|"
+    "returned_kg=v.quantize(returned_kg, '0.1');"
+    "makeup_kg=v.quantize(steam * hours - returned_kg, '0.1');"
+    "heat_saved_kwh=v.quantize(kwh, '0.1');saving_cents=ceil(kwh * cost);"
+    "return_pct=v.quantize(returned_share * 100)|"
+    "Heat saved by returning condensate instead of cold makeup.",
 )
-def condensate_return_saving(values: Values) -> CalcResult:
-    """Heat saved by returning condensate instead of cold makeup.
-
-    Returned condensate arrives hot; the saving is returned mass
-    times 4.186 kJ/kg/C times its lift over feedwater temperature.
-    Condensate at or below feedwater temperature saves nothing and
-    is refused rather than reported as a negative saving.
-    """
-    steam = values.positive("steam_kg_per_hour")
-    returned_share = values.bp_frac("return_bp")
-    hours = values.positive_int("operating_hours")
-    feedwater = values.decimal("feedwater_temp_c")
-    condensate = values.decimal("condensate_temp_c")
-    cost = values.positive("energy_cost_cents_per_kwh")
-    if returned_share <= 0 or returned_share > 1:
-        raise out_of_range("return_bp must be inside 1..10000", field="return_bp")
-    if condensate <= feedwater:
-        raise out_of_range("condensate_temp_c must exceed feedwater_temp_c")
-    returned_kg = steam * returned_share * hours
-    kwh = returned_kg * WATER_KJ_PER_LITRE_DEGREE * (condensate - feedwater) / KJ_PER_KWH
-    return "return_strong" if returned_share >= Decimal("0.7") else "return_weak", {
-        "returned_kg": v.quantize(returned_kg, "0.1"),
-        "makeup_kg": v.quantize(steam * hours - returned_kg, "0.1"),
-        "heat_saved_kwh": v.quantize(kwh, "0.1"),
-        "saving_cents": ceil(kwh * cost),
-        "return_pct": v.quantize(returned_share * 100),
-    }
 
 
 @C(

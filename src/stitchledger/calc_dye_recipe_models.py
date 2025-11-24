@@ -7,7 +7,6 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.engine import Calc, CalcResult, Values, bath_litres, grouped, pct
-from stitchledger.errors import out_of_range
 
 C = grouped("production")
 
@@ -107,35 +106,17 @@ def chemical_cost_per_kg_fabric(values: Values) -> dict[str, object]:
     }
 
 
-@C("bath_litres current_ph target_ph dose_ml_per_litre_per_ph=0.5")
-def ph_adjustment_dose(values: Values) -> CalcResult:
-    """Acid or alkali dose to move bath pH by a stated lab factor.
-
-    pH is logarithmic, so this is not chemistry from first
-    principles: the lab states millilitres per litre per pH unit for
-    the actual bath chemistry, and the model scales it to the bath.
-    Direction is named because dosing acid into an alkali correction
-    is the expensive mistake. Within 0.1 pH, no dose is advised.
-    """
-    bath = values.positive("bath_litres")
-    current = values.decimal("current_ph")
-    target = values.decimal("target_ph")
-    factor = values.positive("dose_ml_per_litre_per_ph")
-    if not (0 <= current <= 14 and 0 <= target <= 14):
-        raise out_of_range("pH must be within 0..14")
-    delta = target - current
-    dose_ml = bath * abs(delta) * factor
-    verdict = (
-        "no_dose" if abs(delta) <= Decimal("0.1") else "add_alkali" if delta > 0 else "add_acid"
-    )
-    return verdict, {
-        "ph_delta": v.quantize(delta, "0.01"),
-        "dose_ml": v.quantize(dose_ml, "0.1"),
-        "dose_litres": v.quantize(dose_ml / 1000, "0.001"),
-    }
-
-
 C.models(
+    "ph-adjustment-dose|bath_litres current_ph target_ph dose_ml_per_litre_per_ph=0.5|"
+    "bath:positive:bath_litres,current:decimal:current_ph,target:decimal:target_ph,"
+    "factor:positive:dose_ml_per_litre_per_ph|"
+    "!2:out_of_range:pH must be within 0..14::not (0 <= current <= 14 and 0 <= target <= 14);"
+    "delta=target - current;dose_ml=bath * abs(delta) * factor;"
+    "verdict='no_dose' if abs(delta) <= Decimal('0.1') else 'add_alkali' if delta > 0 else "
+    "'add_acid'|"
+    "=verdict|ph_delta=v.quantize(delta, '0.01');dose_ml=v.quantize(dose_ml, '0.1');"
+    "dose_litres=v.quantize(dose_ml / 1000, '0.001')|"
+    "Acid or alkali dose to move bath pH by a stated lab factor.",
     "salt-dosing-plan|bath_litres target_g_per_litre additions:i interval_minutes=10|"
     "bath:positive:bath_litres,target:positive:target_g_per_litre,"
     "additions:positive_int:additions,interval:positive:interval_minutes|total_kg=bath * "

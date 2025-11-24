@@ -3,45 +3,27 @@ cadence, lubrication."""
 
 from __future__ import annotations
 
-from decimal import Decimal
-
-from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped
+from stitchledger.engine import Calc, grouped
 
 C = grouped("planning")
 
 # Sensible heat of water, kJ per kg per degree C.
 
 
-@C(
-    "machines:i needles_per_machine:i=1 change_interval_hours:i "
-    "operating_hours:i needle_cost_cents:i change_minutes"
-)
-def needle_change_cost(values: Values) -> CalcResult:
-    """Needle replacements, cost and changeover minutes in a period.
-
-    Replacements fall at each interval boundary inside the period;
-    the initial fit is not a replacement. Cost and stopped minutes
-    together price a shorter interval honestly against breakage.
-    """
-    machines = values.positive_int("machines")
-    per_machine = values.positive_int("needles_per_machine")
-    interval = values.positive_int("change_interval_hours")
-    hours = values.positive_int("operating_hours")
-    needle_cost = values.positive_int("needle_cost_cents")
-    change_minutes = values.positive("change_minutes")
-    replacements_each = (hours - 1) // interval if hours > 1 else 0
-    replacements = machines * per_machine * replacements_each
-    return "needle_plan_costed", {
-        "replacements_per_machine": replacements_each,
-        "total_replacements": replacements,
-        "needle_cost_cents": replacements * needle_cost,
-        "changeover_minutes": v.quantize(Decimal(replacements) * change_minutes, "0.1"),
-        "needles_consumed_including_initial": replacements + machines * per_machine,
-    }
-
-
 C.models(
+    "needle-change-cost|"
+    "machines:i needles_per_machine:i=1 change_interval_hours:i operating_hours:i "
+    "needle_cost_cents:i change_minutes|"
+    "machines:positive_int:machines,per_machine:positive_int:needles_per_machine,"
+    "interval:positive_int:change_interval_hours,hours:positive_int:operating_hours,"
+    "needle_cost:positive_int:needle_cost_cents,change_minutes:positive:change_minutes|"
+    "replacements_each=(hours - 1) // interval if hours > 1 else 0;"
+    "replacements=machines * per_machine * replacements_each|='needle_plan_costed'|"
+    "replacements_per_machine=replacements_each;total_replacements=replacements;"
+    "needle_cost_cents=replacements * needle_cost;"
+    "changeover_minutes=v.quantize(Decimal(replacements) * change_minutes, '0.1');"
+    "needles_consumed_including_initial=replacements + machines * per_machine|"
+    "Needle replacements, cost and changeover minutes in a period.",
     "breakdown-response-time|breakdowns:i total_response_minutes total_repair_minutes "
     "target_response_minutes=30|breakdowns:positive_int:breakdowns,"
     "response:decimal:total_response_minutes,repair:decimal:total_repair_minutes,"

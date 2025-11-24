@@ -3,71 +3,33 @@ machine load planning."""
 
 from __future__ import annotations
 
-from decimal import Decimal
-
-from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, bath_litres, grouped, pct
+from stitchledger.engine import Calc, grouped
 
 C = grouped("production")
 
 
-@C(
-    "start_temp_c target_temp_c heat_rate_c_per_minute hold_minutes "
-    "cool_rate_c_per_minute drain_minutes=10"
-)
-def dyeing_cycle_time(values: Values) -> dict[str, object]:
-    """Dyeing cycle minutes from heating, hold, cooling and drain.
-
-    Heating and cooling rates, not the hold, usually set machine
-    throughput on pale shades. The legs are stated separately so a
-    faster heat exchanger can be priced against the minutes it buys.
-    A target below the start temperature is a cooling-only cycle and
-    the heating leg is zero, never negative.
-    """
-    start = values.decimal("start_temp_c")
-    target = values.positive("target_temp_c")
-    heat_rate = values.positive("heat_rate_c_per_minute")
-    hold = values.positive("hold_minutes")
-    cool_rate = values.positive("cool_rate_c_per_minute")
-    drain = values.decimal("drain_minutes")
-    rise = max(target - start, Decimal(0))
-    fall = max(target - Decimal(40), Decimal(0))
-    heating = rise / heat_rate
-    cooling = fall / cool_rate
-    total = heating + hold + cooling + drain
-    return {
-        "heating_minutes": v.quantize(heating, "0.1"),
-        "hold_minutes": v.quantize(hold, "0.1"),
-        "cooling_minutes": v.quantize(cooling, "0.1"),
-        "drain_minutes": v.quantize(drain, "0.1"),
-        "total_minutes": v.quantize(total, "0.1"),
-        "cycles_per_shift": v.quantize(Decimal(480) / total),
-    }
-
-
-@C("machine_capacity_kg fabric_kg liquor_ratio")
-def dye_machine_load_plan(values: Values) -> CalcResult:
-    """Machine load percentage and bath volume for a fabric batch.
-
-    Jet and overflow machines dye level between roughly 70% and 95%
-    of rated fabric capacity: underloaded batches waste water and
-    chemicals per kilogram, overloaded batches rope-mark. The bath
-    volume at the stated ratio is what the water meter will see.
-    """
-    capacity = values.positive("machine_capacity_kg")
-    fabric = values.positive("fabric_kg")
-    ratio = values.positive("liquor_ratio")
-    load_pct = pct(fabric, capacity)
-    verdict = "overloaded" if load_pct > 100 else "optimal" if load_pct >= 70 else "underloaded"
-    return verdict, {
-        "load_pct": load_pct,
-        "bath_litres": v.quantize(bath_litres(fabric, ratio), "0.1"),
-        "headroom_kg": v.quantize(capacity - fabric, "0.1"),
-        "batches_for_1000kg": v.quantize(Decimal(1000) / fabric),
-    }
-
-
 C.models(
+    "dyeing-cycle-time|"
+    "start_temp_c target_temp_c heat_rate_c_per_minute hold_minutes cool_rate_c_per_minute "
+    "drain_minutes=10|"
+    "start:decimal:start_temp_c,target:positive:target_temp_c,"
+    "heat_rate:positive:heat_rate_c_per_minute,hold:positive:hold_minutes,"
+    "cool_rate:positive:cool_rate_c_per_minute,drain:decimal:drain_minutes|"
+    "rise=max(target - start, Decimal(0));fall=max(target - Decimal(40), Decimal(0));"
+    "heating=rise / heat_rate;cooling=fall / cool_rate;"
+    "total=heating + hold + cooling + drain|-|heating_minutes=v.quantize(heating, '0.1');"
+    "hold_minutes=v.quantize(hold, '0.1');cooling_minutes=v.quantize(cooling, '0.1');"
+    "drain_minutes=v.quantize(drain, '0.1');total_minutes=v.quantize(total, '0.1');"
+    "cycles_per_shift=v.quantize(Decimal(480) / total)|"
+    "Dyeing cycle minutes from heating, hold, cooling and drain.",
+    "dye-machine-load-plan|machine_capacity_kg fabric_kg liquor_ratio|"
+    "capacity:positive:machine_capacity_kg,fabric:positive:fabric_kg,ratio:positive:liquor_ratio|"
+    "load_pct=pct(fabric, capacity);"
+    "verdict='overloaded' if load_pct > 100 else 'optimal' if load_pct >= 70 else 'underloaded'|"
+    "=verdict|load_pct=load_pct;bath_litres=v.quantize(bath_litres(fabric, ratio), '0.1');"
+    "headroom_kg=v.quantize(capacity - fabric, '0.1');"
+    "batches_for_1000kg=v.quantize(Decimal(1000) / fabric)|"
+    "Machine load percentage and bath volume for a fabric batch.",
     "bath-reuse-saving|bath_litres reuse_cycles:i salt_g_per_litre heating_kwh_per_litre=0.07|"
     "bath:positive:bath_litres,cycles:positive_int:reuse_cycles,"
     "salt_g:decimal:salt_g_per_litre,heating:decimal:heating_kwh_per_litre|-|-|"

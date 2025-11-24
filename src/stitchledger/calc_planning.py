@@ -68,23 +68,20 @@ def carton_count(values: Values) -> dict[str, object]:
     }
 
 
-@C("length_cm width_cm height_cm cartons:i actual_weight_kg volumetric_divisor=5000")
-def carton_volume(values: Values) -> dict[str, object]:
-    """Cubic metres and volumetric weight for a carton consignment."""
-    length = values.positive("length_cm")
-    width = values.positive("width_cm")
-    height = values.positive("height_cm")
-    cartons = Decimal(values.integer("cartons"))
-    cbm_each = length * width * height / Decimal(1_000_000)
-    divisor = values.positive("volumetric_divisor")
-    volumetric_kg = length * width * height / divisor * cartons
-    actual_kg = values.decimal("actual_weight_kg")
-    return {
-        "cbm_each": v.quantize(cbm_each, "0.0001"),
-        "total_cbm": v.quantize(cbm_each * cartons, "0.0001"),
-        "volumetric_weight_kg": v.quantize(volumetric_kg),
-        "chargeable_weight_kg": v.quantize(max(volumetric_kg, actual_kg)),
-    }
+C.models(
+    "carton-volume|"
+    "length_cm width_cm height_cm cartons:i actual_weight_kg volumetric_divisor=5000|"
+    "length:positive:length_cm,width:positive:width_cm,height:positive:height_cm,"
+    "cartons:integer+dec:cartons,divisor:positive:volumetric_divisor,"
+    "actual_kg:decimal:actual_weight_kg|"
+    "cbm_each=length * width * height / Decimal(1000000);"
+    "volumetric_kg=length * width * height / divisor * cartons|-|"
+    "cbm_each=v.quantize(cbm_each, '0.0001');"
+    "total_cbm=v.quantize(cbm_each * cartons, '0.0001');"
+    "volumetric_weight_kg=v.quantize(volumetric_kg);"
+    "chargeable_weight_kg=v.quantize(max(volumetric_kg, actual_kg))|"
+    "Cubic metres and volumetric weight for a carton consignment.",
+)
 
 
 @C("total:i weight_a weight_b weight_c")

@@ -183,52 +183,31 @@ def heat_stress_wbgt(values: Values) -> CalcResult:
     }
 
 
-@C(
-    "load_kg horizontal_cm vertical_cm travel_cm asymmetry_deg "
-    "frequency_multiplier coupling_multiplier"
+C.models(
+    "ergonomic-lift-index|"
+    "load_kg horizontal_cm vertical_cm travel_cm asymmetry_deg frequency_multiplier "
+    "coupling_multiplier|"
+    "ergonomic_lift_load:positive:load_kg,horizontal:positive:horizontal_cm,"
+    "vertical:decimal:vertical_cm,travel:positive:travel_cm,asymmetry:decimal:asymmetry_deg,"
+    "frequency:positive:frequency_multiplier,coupling:positive:coupling_multiplier|"
+    "!2:out_of_range:multipliers cannot exceed one and asymmetry cannot exceed "
+    "135::frequency > 1 or coupling > 1 or asymmetry > 135;"
+    "horizontal_factor=min(Decimal(1), Decimal(25) / horizontal);"
+    "vertical_factor=max(Decimal(0), 1 - Decimal('0.003') * abs(vertical - 75));"
+    "distance_factor=min(Decimal(1), Decimal('0.82') + Decimal('4.5') / travel);"
+    "asymmetry_factor=1 - Decimal('0.0032') * asymmetry;"
+    "recommended=Decimal(23) * horizontal_factor * vertical_factor * distance_factor * "
+    "asymmetry_factor * frequency * coupling;"
+    "!2:out_of_range:lift geometry drives recommended limit to zero::recommended <= 0;"
+    "lift_index=ergonomic_lift_load / recommended|lift_unsafe lift_acceptable lift_index > 1|"
+    "horizontal_factor=v.quantize(horizontal_factor, '0.0001');"
+    "vertical_factor=v.quantize(vertical_factor, '0.0001');"
+    "distance_factor=v.quantize(distance_factor, '0.0001');"
+    "asymmetry_factor=v.quantize(asymmetry_factor, '0.0001');"
+    "recommended_limit_kg=v.quantize(recommended, '0.0001');"
+    "lift_index=v.quantize(lift_index, '0.0001')|"
+    "NIOSH lifting index from geometry and declared multipliers.",
 )
-def ergonomic_lift_index(values: Values) -> CalcResult:
-    """NIOSH lifting index from geometry and declared multipliers.
-
-    Recommended weight limit starts at twenty-three kilograms and
-    falls with horizontal reach, vertical displacement, travel
-    distance and trunk twist. Frequency and coupling multipliers
-    are declared inputs from the assessor's tables, never invented
-    inside the calculator.
-    """
-    ergonomic_lift_load = values.positive("load_kg")
-    horizontal = values.positive("horizontal_cm")
-    vertical = values.decimal("vertical_cm")
-    travel = values.positive("travel_cm")
-    asymmetry = values.decimal("asymmetry_deg")
-    frequency = values.positive("frequency_multiplier")
-    coupling = values.positive("coupling_multiplier")
-    if frequency > 1 or coupling > 1 or asymmetry > 135:
-        raise out_of_range("multipliers cannot exceed one and asymmetry cannot exceed 135")
-    horizontal_factor = min(Decimal(1), Decimal(25) / horizontal)
-    vertical_factor = max(Decimal(0), 1 - Decimal("0.003") * abs(vertical - 75))
-    distance_factor = min(Decimal(1), Decimal("0.82") + Decimal("4.5") / travel)
-    asymmetry_factor = 1 - Decimal("0.0032") * asymmetry
-    recommended = (
-        Decimal(23)
-        * horizontal_factor
-        * vertical_factor
-        * distance_factor
-        * asymmetry_factor
-        * frequency
-        * coupling
-    )
-    if recommended <= 0:
-        raise out_of_range("lift geometry drives recommended limit to zero")
-    lift_index = ergonomic_lift_load / recommended
-    return "lift_unsafe" if lift_index > 1 else "lift_acceptable", {
-        "horizontal_factor": v.quantize(horizontal_factor, "0.0001"),
-        "vertical_factor": v.quantize(vertical_factor, "0.0001"),
-        "distance_factor": v.quantize(distance_factor, "0.0001"),
-        "asymmetry_factor": v.quantize(asymmetry_factor, "0.0001"),
-        "recommended_limit_kg": v.quantize(recommended, "0.0001"),
-        "lift_index": v.quantize(lift_index, "0.0001"),
-    }
 
 
 @C("occupants:i exit_widths_m:t travel_distance_m max_travel_m=45 width_mm_per_person=5")
@@ -266,36 +245,24 @@ def fire_exit_capacity(values: Values) -> CalcResult:
     }
 
 
-@C("quantities_kg:t hazard_weights:t largest_container_litres bund_capacity_litres")
-def chemical_storage_risk(values: Values) -> CalcResult:
-    """Hazard-weighted chemical inventory against bund containment.
-
-    Inventory risk weights each chemical quantity by its declared
-    hazard weight, while bund capacity must hold one hundred and
-    ten percent of the largest container. Either failure is named:
-    a small bund under a large drum fails however tidy the store.
-    """
-    quantities = values.decimal_list("quantities_kg")
-    weights = values.decimal_list("hazard_weights")
-    chemicals = paired_lengths(quantities, weights, "quantities_kg/hazard_weights")
-    if any(weight <= 0 for weight in weights):
-        raise out_of_range("hazard_weights entries must be positive")
-    largest_container = values.positive("largest_container_litres")
-    bund_capacity = values.decimal("bund_capacity_litres")
-    risk_score = sum((quantities[slot] * weights[slot] for slot in range(chemicals)), Decimal(0))
-    required_bund = largest_container * Decimal("1.1")
-    bund_ok = bund_capacity >= required_bund
-    return "storage_contained" if bund_ok else "bund_undersized", {
-        "chemicals": chemicals,
-        "total_quantity_kg": v.quantize(sum(quantities, Decimal(0))),
-        "hazard_weighted_score": v.quantize(risk_score),
-        "largest_container_litres": v.quantize(largest_container),
-        "required_bund_litres": v.quantize(required_bund),
-        "bund_margin_litres": v.quantize(bund_capacity - required_bund),
-    }
-
-
 C.models(
+    "chemical-storage-risk|"
+    "quantities_kg:t hazard_weights:t largest_container_litres bund_capacity_litres|"
+    "quantities:decimal_list:quantities_kg,weights:decimal_list:hazard_weights,"
+    "largest_container:positive:largest_container_litres,"
+    "bund_capacity:decimal:bund_capacity_litres|"
+    "chemicals=paired_lengths(quantities, weights, 'quantities_kg/hazard_weights');"
+    "!2:out_of_range:hazard_weights entries must be positive::any((weight <= 0 for weight in "
+    "weights));"
+    "risk_score=sum((quantities[slot] * weights[slot] for slot in range(chemicals)), Decimal(0));"
+    "required_bund=largest_container * Decimal('1.1');bund_ok=bund_capacity >= required_bund|"
+    "storage_contained bund_undersized bund_ok|chemicals=chemicals;"
+    "total_quantity_kg=v.quantize(sum(quantities, Decimal(0)));"
+    "hazard_weighted_score=v.quantize(risk_score);"
+    "largest_container_litres=v.quantize(largest_container);"
+    "required_bund_litres=v.quantize(required_bund);"
+    "bund_margin_litres=v.quantize(bund_capacity - required_bund)|"
+    "Hazard-weighted chemical inventory against bund containment.",
     "cleanroom-hood-coverage|hood_coverage_bp:bp required_bp:bp|"
     "a:integer+dec:hood_coverage_bp,b:integer+dec:required_bp|-|"
     "coverage_held coverage_gap a>=b|margin_bp=a - b|"

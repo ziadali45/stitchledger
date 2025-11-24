@@ -3,29 +3,17 @@ diameter, breaking force."""
 
 from __future__ import annotations
 
-from decimal import Decimal
-
-from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped, tex_from_ne
+from stitchledger.engine import Calc, grouped
 
 C = grouped("production")
 
 
-@C("ne")
-def yarn_count_convert(values: Values) -> CalcResult:
-    """Convert English cotton count to tex, denier, dtex and Nm."""
-    ne = values.positive("ne")
-    tex = tex_from_ne(ne)
-    return "fine" if ne >= 40 else "medium" if ne >= 20 else "coarse", {
-        "ne": v.quantize(ne),
-        "tex": v.quantize(tex),
-        "denier": v.quantize(tex * 9),
-        "dtex": v.quantize(tex * 10),
-        "nm": v.quantize(Decimal(1000) / tex),
-    }
-
-
 C.models(
+    "yarn-count-convert|ne|ne:positive:ne|tex=tex_from_ne(ne)|"
+    "='fine' if ne >= 40 else 'medium' if ne >= 20 else 'coarse'|ne=v.quantize(ne);"
+    "tex=v.quantize(tex);denier=v.quantize(tex * 9);dtex=v.quantize(tex * 10);"
+    "nm=v.quantize(Decimal(1000) / tex)|"
+    "Convert English cotton count to tex, denier, dtex and Nm.",
     "yarn-diameter|ne density=1.52 packing_bp:bp=6000|ne:positive:ne,density:positive:density,"
     "packing:bp_frac:packing_bp|!2:out_of_range:packing_bp must be within "
     "1..10000:packing_bp:packing <= 0 or packing > 1;tex=tex_from_ne(ne);area_mm2=tex / (1000 "

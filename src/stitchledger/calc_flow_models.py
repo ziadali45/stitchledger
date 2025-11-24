@@ -3,43 +3,24 @@ layers, trailer cube, returns capacity."""
 
 from __future__ import annotations
 
-from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped
+from stitchledger.engine import Calc, grouped
 
 C = grouped("planning")
 
 
-@C("length_cm width_cm height_cm actual_kg divisor_a=5000 divisor_b=6000")
-def carton_dim_weight_compare(values: Values) -> CalcResult:
-    """Dimensional weight under two carrier divisors, chargeable each.
-
-    Air carriers divide cubic centimetres by 5000 or 6000 depending
-    on contract; the same carton charges differently, and the
-    saving per carton times volume is a contract negotiation number.
-    Chargeable weight is the greater of actual and dimensional.
-    """
-    length = values.positive("length_cm")
-    width = values.positive("width_cm")
-    height = values.positive("height_cm")
-    actual = values.positive("actual_kg")
-    divisor_a = values.positive("divisor_a")
-    divisor_b = values.positive("divisor_b")
-    volume = length * width * height
-    dim_a = volume / divisor_a
-    dim_b = volume / divisor_b
-    chargeable_a = max(actual, dim_a)
-    chargeable_b = max(actual, dim_b)
-    return "dimensional" if dim_a > actual else "actual_weight", {
-        "volume_cm3": v.quantize(volume, "0.1"),
-        "dim_weight_a_kg": v.quantize(dim_a, "0.001"),
-        "dim_weight_b_kg": v.quantize(dim_b, "0.001"),
-        "chargeable_a_kg": v.quantize(chargeable_a, "0.001"),
-        "chargeable_b_kg": v.quantize(chargeable_b, "0.001"),
-        "saving_kg_per_carton": v.quantize(chargeable_a - chargeable_b, "0.001"),
-    }
-
-
 C.models(
+    "carton-dim-weight-compare|"
+    "length_cm width_cm height_cm actual_kg divisor_a=5000 divisor_b=6000|"
+    "length:positive:length_cm,width:positive:width_cm,height:positive:height_cm,"
+    "actual:positive:actual_kg,divisor_a:positive:divisor_a,divisor_b:positive:divisor_b|"
+    "volume=length * width * height;dim_a=volume / divisor_a;dim_b=volume / divisor_b;"
+    "chargeable_a=max(actual, dim_a);chargeable_b=max(actual, dim_b)|"
+    "dimensional actual_weight dim_a > actual|volume_cm3=v.quantize(volume, '0.1');"
+    "dim_weight_a_kg=v.quantize(dim_a, '0.001');dim_weight_b_kg=v.quantize(dim_b, '0.001');"
+    "chargeable_a_kg=v.quantize(chargeable_a, '0.001');"
+    "chargeable_b_kg=v.quantize(chargeable_b, '0.001');"
+    "saving_kg_per_carton=v.quantize(chargeable_a - chargeable_b, '0.001')|"
+    "Dimensional weight under two carrier divisors, chargeable each.",
     "putaway-travel-distance|avg_travel_m putaways_per_day:i forklift_speed_m_per_minute=120 "
     "handling_minutes=1|travel:positive:avg_travel_m,putaways:positive_int:putaways_per_day,"
     "speed:positive:forklift_speed_m_per_minute,handling:decimal:handling_minutes|"

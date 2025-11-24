@@ -4,85 +4,45 @@ against direct margin, and licence royalty. Money is integer cents."""
 
 from __future__ import annotations
 
-from decimal import Decimal
-
-from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, pct
-from stitchledger.errors import out_of_range
+from stitchledger.engine import Calc, grouped
 
 C = grouped("finance")
 
 
-@C(
-    "changes:i hours_per_change rate_cents_per_hour:i delay_days:i "
-    "daily_overhead_cents:i order_value_cents:i"
-)
-def tech_pack_change_cost(values: Values) -> CalcResult:
-    """Cost of late tech-pack changes: labour plus delay overhead.
-
-    A change after bulk fabric is booked costs pattern-room hours
-    and calendar. Both legs are priced, and the total is set against
-    order value so a material change is visible before it is agreed
-    as a favour.
-    """
-    changes = values.positive_int("changes")
-    hours = values.positive("hours_per_change")
-    rate = values.positive_int("rate_cents_per_hour")
-    delay_days = values.integer("delay_days")
-    overhead = values.integer("daily_overhead_cents")
-    order_value = values.positive_int("order_value_cents")
-    if delay_days < 0 or overhead < 0:
-        raise out_of_range("delay_days and daily_overhead_cents must not be negative")
-    labour = ceil(Decimal(changes) * hours * rate)
-    delay = delay_days * overhead
-    total = labour + delay
-    share = pct(Decimal(total), Decimal(order_value))
-    return "material_change" if share > 2 else "absorbable", {
-        "labour_cents": labour,
-        "delay_cents": delay,
-        "total_change_cents": total,
-        "share_of_order_pct": share,
-        "cost_per_change_cents": v.quantize(Decimal(total) / changes),
-    }
-
-
-@C("units:i price_cents:i cost_cents:i return_bp:bp return_handling_cents:i resale_bp:bp=5000")
-def return_rate_margin(values: Values) -> CalcResult:
-    """Margin after returns: handling cost and resale recovery.
-
-    Returned units were cut, sewn, shipped and handled twice, and
-    resell at a recovery share of price if at all. Net margin sets
-    kept revenue plus recovery against full production cost, so a
-    high return rate cannot hide behind gross sales.
-    """
-    units = values.positive_int("units")
-    price = values.positive_int("price_cents")
-    cost = values.positive_int("cost_cents")
-    return_rate = values.bp_frac("return_bp")
-    handling = values.integer("return_handling_cents")
-    resale = values.bp_frac("resale_bp")
-    if return_rate < 0 or return_rate > 1 or resale < 0 or resale > 1 or handling < 0:
-        raise out_of_range("return_bp and resale_bp inside 0..10000, handling not negative")
-    returned = Decimal(units) * return_rate
-    kept = Decimal(units) - returned
-    kept_revenue = kept * price
-    recovery = returned * price * resale
-    production_cost = Decimal(units * cost)
-    handling_cost = returned * handling
-    net = kept_revenue + recovery - production_cost - handling_cost
-    gross = Decimal(units * price)
-    return "returns_erode" if net < 0 else "thin" if pct(net, gross) < 10 else "healthy", {
-        "returned_units": v.quantize(returned),
-        "kept_units": v.quantize(kept),
-        "kept_revenue_cents": v.quantize(kept_revenue),
-        "resale_recovery_cents": v.quantize(recovery),
-        "handling_cost_cents": v.quantize(handling_cost),
-        "net_margin_cents": v.quantize(net),
-        "effective_margin_pct": pct(net, gross),
-    }
-
-
 C.models(
+    "tech-pack-change-cost|"
+    "changes:i hours_per_change rate_cents_per_hour:i delay_days:i daily_overhead_cents:i "
+    "order_value_cents:i|"
+    "changes:positive_int:changes,hours:positive:hours_per_change,"
+    "rate:positive_int:rate_cents_per_hour,delay_days:integer:delay_days,"
+    "overhead:integer:daily_overhead_cents,order_value:positive_int:order_value_cents|"
+    "!2:out_of_range:delay_days and daily_overhead_cents must not be negative::delay_days < "
+    "0 or overhead < 0;"
+    "labour=ceil(Decimal(changes) * hours * rate);delay=delay_days * overhead;"
+    "total=labour + delay;share=pct(Decimal(total), Decimal(order_value))|"
+    "material_change absorbable share > 2|labour_cents=labour;delay_cents=delay;"
+    "total_change_cents=total;share_of_order_pct=share;"
+    "cost_per_change_cents=v.quantize(Decimal(total) / changes)|"
+    "Cost of late tech-pack changes: labour plus delay overhead.",
+    "return-rate-margin|"
+    "units:i price_cents:i cost_cents:i return_bp:bp return_handling_cents:i resale_bp:bp=5000|"
+    "units:positive_int:units,price:positive_int:price_cents,cost:positive_int:cost_cents,"
+    "return_rate:bp_frac:return_bp,handling:integer:return_handling_cents,"
+    "resale:bp_frac:resale_bp|"
+    "!2:out_of_range:return_bp and resale_bp inside 0..10000, handling not "
+    "negative::return_rate < 0 or return_rate > 1 or resale < 0 or (resale > 1) or (handling "
+    "< 0);"
+    "returned=Decimal(units) * return_rate;kept=Decimal(units) - returned;"
+    "kept_revenue=kept * price;recovery=returned * price * resale;"
+    "production_cost=Decimal(units * cost);handling_cost=returned * handling;"
+    "net=kept_revenue + recovery - production_cost - handling_cost;"
+    "gross=Decimal(units * price)|"
+    "='returns_erode' if net < 0 else 'thin' if pct(net, gross) < 10 else 'healthy'|"
+    "returned_units=v.quantize(returned);kept_units=v.quantize(kept);"
+    "kept_revenue_cents=v.quantize(kept_revenue);resale_recovery_cents=v.quantize(recovery);"
+    "handling_cost_cents=v.quantize(handling_cost);net_margin_cents=v.quantize(net);"
+    "effective_margin_pct=pct(net, gross)|"
+    "Margin after returns: handling cost and resale recovery.",
     "sample-cost-recovery|samples:i sample_cost_cents:i order_quantity:i max_uplift_cents:i=50|"
     "samples:positive_int:samples,sample_cost:positive_int:sample_cost_cents,"
     "quantity:positive_int:order_quantity,ceiling:positive_int:max_uplift_cents|total=samples "

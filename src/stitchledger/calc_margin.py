@@ -5,34 +5,25 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped
+from stitchledger.engine import Calc, CalcResult, Values, grouped
 from stitchledger.errors import out_of_range
 
 C = grouped("finance")
 
 
-@C("avg_monthly_paid_cents:i open_order_cents:i late_payment_bp:bp limit_multiple=2")
-def buyer_credit_limit(values: Values) -> CalcResult:
-    """Credit limit from buyer payment history and order exposure.
-
-    The limit is the lower of a multiple of average monthly payments
-    and a share of the open order book, reduced when payments run
-    late; one big order cannot inflate its own limit.
-    """
-    avg_monthly = Decimal(values.positive_int("avg_monthly_paid_cents"))
-    open_orders = Decimal(values.positive_int("open_order_cents"))
-    late_bp = values.bp_frac("late_payment_bp")
-    multiple = values.positive("limit_multiple")
-    history_cap = avg_monthly * multiple
-    book_cap = open_orders / 2
-    base = min(history_cap, book_cap)
-    buyer_credit_limit = base * (1 - late_bp)
-    return "limit_set", {
-        "history_cap_cents": ceil(history_cap),
-        "book_cap_cents": ceil(book_cap),
-        "credit_limit_cents": ceil(buyer_credit_limit),
-        "binding": "payment_history" if history_cap <= book_cap else "order_book",
-    }
+C.models(
+    "buyer-credit-limit|"
+    "avg_monthly_paid_cents:i open_order_cents:i late_payment_bp:bp limit_multiple=2|"
+    "avg_monthly:positive_int+dec:avg_monthly_paid_cents,"
+    "open_orders:positive_int+dec:open_order_cents,late_bp:bp_frac:late_payment_bp,"
+    "multiple:positive:limit_multiple|"
+    "history_cap=avg_monthly * multiple;book_cap=open_orders / 2;"
+    "base=min(history_cap, book_cap);buyer_credit_limit=base * (1 - late_bp)|='limit_set'|"
+    "history_cap_cents=ceil(history_cap);book_cap_cents=ceil(book_cap);"
+    "credit_limit_cents=ceil(buyer_credit_limit);"
+    "binding='payment_history' if history_cap <= book_cap else 'order_book'|"
+    "Credit limit from buyer payment history and order exposure.",
+)
 
 
 @C(

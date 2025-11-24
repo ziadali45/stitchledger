@@ -8,80 +8,39 @@ beside the mood board.
 
 from __future__ import annotations
 
-from decimal import Decimal
-
-from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped
-from stitchledger.errors import out_of_range
+from stitchledger.engine import Calc, grouped
 
 C = grouped("planning")
 
 
-@C("carryover_styles:i total_styles:i")
-def carryover_range_share(values: Values) -> CalcResult:
-    """Carryover share of a range against new-style risk.
-
-    Carryover over total styles states proven versus new
-    balance; extremes either way name the risk: stale range
-    or unproven range.
-    """
-    carryover_count = values.positive_int("carryover_styles")
-    total_count = values.positive_int("total_styles")
-    if carryover_count > total_count:
-        raise out_of_range("carryover_styles cannot exceed total_styles", field="carryover_styles")
-    share = Decimal(carryover_count) / total_count
-    verdict = (
-        "carryover_heavy"
-        if share > Decimal("0.6")
-        else ("carryover_light" if share < Decimal("0.2") else "carryover_balanced")
-    )
-    return verdict, {
-        "carryover_share_pct": v.quantize(share * 100),
-        "new_styles": total_count - carryover_count,
-        "total_styles": total_count,
-    }
-
-
-@C("budget:m styles:i average_cost:m")
-def range_budget_fit(values: Values) -> CalcResult:
-    """Range cost against season budget at average style cost.
-
-    Styles times average cost against budget states fit;
-    overrun beside it is the cut list size before sampling
-    money is spent on styles that cannot ship.
-    """
-    budget_cents = values.positive_int("budget")
-    style_count = values.positive_int("styles")
-    average_cents = values.positive_int("average_cost")
-    range_cents = style_count * average_cents
-    return "range_over_budget" if range_cents > budget_cents else "range_fitted", {
-        "range_cost_cents": range_cents,
-        "budget_cents": budget_cents,
-        "overrun_cents": max(range_cents - budget_cents, 0),
-        "affordable_styles": budget_cents // average_cents,
-    }
-
-
-@C("samples:i styles:i sample_cost:m")
-def sampling_cost_per_style(values: Values) -> CalcResult:
-    """Sampling cost per style from sample volume and unit cost.
-
-    Samples times unit cost over styles states development
-    cost per adopted style; total beside it budgets the
-    sample room as range investment, not overhead fog.
-    """
-    sample_count = values.positive_int("samples")
-    style_count = values.positive_int("styles")
-    unit_cents = values.positive_int("sample_cost")
-    total_cents = sample_count * unit_cents
-    return "sampling_dear" if total_cents // style_count > 50000 else "sampling_standard", {
-        "total_sampling_cents": total_cents,
-        "cents_per_style": ceil(Decimal(total_cents) / style_count),
-        "samples_per_style": v.quantize(Decimal(sample_count) / style_count),
-    }
-
-
 C.models(
+    "carryover-range-share|carryover_styles:i total_styles:i|"
+    "carryover_count:positive_int:carryover_styles,total_count:positive_int:total_styles|"
+    "!2:out_of_range:carryover_styles cannot exceed "
+    "total_styles:carryover_styles:carryover_count > total_count;"
+    "share=Decimal(carryover_count) / total_count;"
+    "verdict='carryover_heavy' if share > Decimal('0.6') else 'carryover_light' if share < "
+    "Decimal('0.2') else 'carryover_balanced'|"
+    "=verdict|carryover_share_pct=v.quantize(share * 100);"
+    "new_styles=total_count - carryover_count;total_styles=total_count|"
+    "Carryover share of a range against new-style risk.",
+    "range-budget-fit|budget:m styles:i average_cost:m|"
+    "budget_cents:positive_int:budget,style_count:positive_int:styles,"
+    "average_cents:positive_int:average_cost|"
+    "range_cents=style_count * average_cents|"
+    "range_over_budget range_fitted range_cents > budget_cents|range_cost_cents=range_cents;"
+    "budget_cents=budget_cents;overrun_cents=max(range_cents - budget_cents, 0);"
+    "affordable_styles=budget_cents // average_cents|"
+    "Range cost against season budget at average style cost.",
+    "sampling-cost-per-style|samples:i styles:i sample_cost:m|"
+    "sample_count:positive_int:samples,style_count:positive_int:styles,"
+    "unit_cents:positive_int:sample_cost|"
+    "total_cents=sample_count * unit_cents|"
+    "sampling_dear sampling_standard total_cents // style_count > 50000|"
+    "total_sampling_cents=total_cents;"
+    "cents_per_style=ceil(Decimal(total_cents) / style_count);"
+    "samples_per_style=v.quantize(Decimal(sample_count) / style_count)|"
+    "Sampling cost per style from sample volume and unit cost.",
     "drop-cadence-plan|styles:i drops:i season_weeks:i|style_count:positive_int:styles,"
     "drop_count:positive_int:drops,season_weeks:positive_int:season_weeks|-|drops_crowded "
     "drops_spaced Decimal(season_weeks) / drop_count < 2|"

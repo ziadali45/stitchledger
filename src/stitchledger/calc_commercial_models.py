@@ -11,8 +11,8 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, paired_lengths, pct
-from stitchledger.errors import fail, out_of_range
+from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, paired_lengths
+from stitchledger.errors import out_of_range
 
 C = grouped("finance")
 
@@ -84,61 +84,30 @@ def price_elasticity_margin(values: Values) -> CalcResult:
     }
 
 
-@C("receivables_cents:t payables_cents:t hedge_bp:bp=0")
-def currency_exposure_netting(values: Values) -> CalcResult:
-    """Net currency exposure after offsetting receivables and payables.
-
-    Export receivables and import payables in one currency partly
-    cancel; only the net needs hedging, and the hedge share stated
-    leaves a named residual instead of pretending cover is total.
-    """
-    receivables = values.decimal_list("receivables_cents")
-    payables = values.decimal_list("payables_cents")
-    if len(receivables) != len(payables):
-        fail(
-            "length_mismatch", "receivables_cents and payables_cents must name the same currencies"
-        )
-    hedge = values.bp_frac("hedge_bp")
-    nets = [receivables[slot] - payables[slot] for slot in range(len(receivables))]
-    gross = sum((abs(net) for net in nets), Decimal(0))
-    residual = gross * (1 - hedge)
-    long_total = sum((net for net in nets if net > 0), Decimal(0))
-    short_total = sum((-net for net in nets if net < 0), Decimal(0))
-    return "exposed" if residual > 0 and hedge < 1 else "covered", {
-        "currencies": len(nets),
-        "net_by_currency_cents": ",".join(str(ceil(net)) for net in nets),
-        "long_exposure_cents": ceil(long_total),
-        "short_exposure_cents": ceil(short_total),
-        "gross_net_exposure_cents": ceil(gross),
-        "residual_after_hedge_cents": ceil(residual),
-    }
-
-
-@C("lc_value_cents:i utilised_cents:i fee_bp:bp days:i")
-def lc_utilisation_cost(values: Values) -> CalcResult:
-    """Letter-of-credit fee cost against the share actually utilised.
-
-    Banks charge on the LC face value; shipping under part of it
-    raises the effective fee rate on goods actually moved. The
-    effective basis points on utilised value is the comparable cost.
-    """
-    face = Decimal(values.positive_int("lc_value_cents"))
-    utilised = Decimal(values.positive_int("utilised_cents"))
-    if utilised > face:
-        raise out_of_range("utilised_cents cannot exceed the LC face value")
-    fee_rate = values.bp_frac("fee_bp")
-    lc_utilisation_days = values.positive_int("days")
-    fee = face * fee_rate * Decimal(lc_utilisation_days) / Decimal(360)
-    effective_bp = fee / utilised * 10000
-    return "lc_underused" if utilised * 5 < face * 4 else "lc_well_used", {
-        "utilisation_pct": pct(utilised, face),
-        "fee_cents": ceil(fee),
-        "effective_fee_bp": v.quantize(effective_bp),
-        "unutilised_cents": ceil(face - utilised),
-    }
-
-
 C.models(
+    "currency-exposure-netting|receivables_cents:t payables_cents:t hedge_bp:bp=0|"
+    "receivables:decimal_list:receivables_cents,payables:decimal_list:payables_cents,"
+    "hedge:bp_frac:hedge_bp|"
+    "!2:length_mismatch:receivables_cents and payables_cents must name the same "
+    "currencies::len(receivables) != len(payables);"
+    "nets=[receivables[slot] - payables[slot] for slot in range(len(receivables))];"
+    "gross=sum((abs(net) for net in nets), Decimal(0));residual=gross * (1 - hedge);"
+    "long_total=sum((net for net in nets if net > 0), Decimal(0));"
+    "short_total=sum((-net for net in nets if net < 0), Decimal(0))|"
+    "exposed covered residual > 0 and hedge < 1|currencies=len(nets);"
+    "net_by_currency_cents=','.join((str(ceil(net)) for net in nets));"
+    "long_exposure_cents=ceil(long_total);short_exposure_cents=ceil(short_total);"
+    "gross_net_exposure_cents=ceil(gross);residual_after_hedge_cents=ceil(residual)|"
+    "Net currency exposure after offsetting receivables and payables.",
+    "lc-utilisation-cost|lc_value_cents:i utilised_cents:i fee_bp:bp days:i|"
+    "face:positive_int+dec:lc_value_cents,utilised:positive_int+dec:utilised_cents,"
+    "fee_rate:bp_frac:fee_bp,lc_utilisation_days:positive_int:days|"
+    "!2:out_of_range:utilised_cents cannot exceed the LC face value::utilised > face;"
+    "fee=face * fee_rate * Decimal(lc_utilisation_days) / Decimal(360);"
+    "effective_bp=fee / utilised * 10000|lc_underused lc_well_used utilised * 5 < face * 4|"
+    "utilisation_pct=pct(utilised, face);fee_cents=ceil(fee);"
+    "effective_fee_bp=v.quantize(effective_bp);unutilised_cents=ceil(face - utilised)|"
+    "Letter-of-credit fee cost against the share actually utilised.",
     "minimum-order-economics|setup_cost_cents:i price_cents:i variable_cost_cents:i quantity:i|"
     "setup:positive_int+dec:setup_cost_cents,price:positive_int+dec:price_cents,"
     "variable:positive_int+dec:variable_cost_cents,"

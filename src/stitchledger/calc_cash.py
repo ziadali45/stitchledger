@@ -87,34 +87,21 @@ def late_week_projection(values: Values) -> CalcResult:
     }
 
 
-@C("quantity:i price_cents:i tier_quantity:i rebate_bp:bp next_tier_quantity:i next_rebate_bp:bp")
-def rebate_tier(values: Values) -> CalcResult:
-    """Buyer volume rebate earned and distance to the next tier.
-
-    Rebates are usually retroactive to the first piece, so crossing a
-    tier reprices the whole season; the next-tier gap shows whether
-    one more order pays for itself.
-    """
-    rebate_tier_quantity = values.positive_int("quantity")
-    price = Decimal(values.positive_int("price_cents"))
-    tier_qty = values.positive_int("tier_quantity")
-    rebate_bp = values.bp_frac("rebate_bp")
-    next_tier_qty = values.positive_int("next_tier_quantity")
-    next_rebate_bp = values.bp_frac("next_rebate_bp")
-    if next_tier_qty <= tier_qty:
-        raise out_of_range("next tier must exceed current tier quantity")
-    earned_bp = rebate_bp if rebate_tier_quantity >= tier_qty else Decimal(0)
-    rebate = Decimal(rebate_tier_quantity) * price * earned_bp
-    next_rebate = Decimal(next_tier_qty) * price * next_rebate_bp
-    return "tier_earned" if earned_bp else "below_tier", {
-        "rebate_cents": ceil(rebate),
-        "effective_price_cents": v.quantize(price * (1 - earned_bp), "0.01"),
-        "pieces_to_next_tier": max(next_tier_qty - rebate_tier_quantity, 0),
-        "next_tier_rebate_cents": ceil(next_rebate),
-    }
-
-
 C.models(
+    "rebate-tier|"
+    "quantity:i price_cents:i tier_quantity:i rebate_bp:bp next_tier_quantity:i next_rebate_bp:bp|"
+    "rebate_tier_quantity:positive_int:quantity,price:positive_int+dec:price_cents,"
+    "tier_qty:positive_int:tier_quantity,rebate_bp:bp_frac:rebate_bp,"
+    "next_tier_qty:positive_int:next_tier_quantity,next_rebate_bp:bp_frac:next_rebate_bp|"
+    "!2:out_of_range:next tier must exceed current tier quantity::next_tier_qty <= tier_qty;"
+    "earned_bp=rebate_bp if rebate_tier_quantity >= tier_qty else Decimal(0);"
+    "rebate=Decimal(rebate_tier_quantity) * price * earned_bp;"
+    "next_rebate=Decimal(next_tier_qty) * price * next_rebate_bp|"
+    "tier_earned below_tier earned_bp|rebate_cents=ceil(rebate);"
+    "effective_price_cents=v.quantize(price * (1 - earned_bp), '0.01');"
+    "pieces_to_next_tier=max(next_tier_qty - rebate_tier_quantity, 0);"
+    "next_tier_rebate_cents=ceil(next_rebate)|"
+    "Buyer volume rebate earned and distance to the next tier.",
     "debit-note-settlement|note_cents:i invoice_cents:i deduct_bp:bp|"
     "note:positive_int:note_cents,invoice:positive_int:invoice_cents,"
     "deduct_bp:bp_frac:deduct_bp|!2:out_of_range:deduct_bp must be within "

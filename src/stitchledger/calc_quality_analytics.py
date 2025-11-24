@@ -12,7 +12,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, pct, poisson_acceptance
+from stitchledger.engine import Calc, CalcResult, Values, grouped, pct, poisson_acceptance
 from stitchledger.errors import fail, out_of_range
 
 C = grouped("quality")
@@ -120,61 +120,43 @@ def defect_escape_probability(values: Values) -> CalcResult:
     }
 
 
-@C(
-    "open_pieces:i minutes_per_piece operators:i shift_minutes:i=480"
-    " efficiency_bp:bp=8000 target_days:i"
+C.models(
+    "rework-capacity-plan|"
+    "open_pieces:i minutes_per_piece operators:i shift_minutes:i=480 efficiency_bp:bp=8000 "
+    "target_days:i|"
+    "rework_capacity_pieces:integer:open_pieces,minutes:positive:minutes_per_piece,"
+    "rework_capacity_operators:positive_int:operators,shift:positive_int:shift_minutes,"
+    "efficiency:bp_frac:efficiency_bp,target_days:positive_int:target_days|"
+    "!2:bad_efficiency:efficiency_bp must be above zero::efficiency == 0;"
+    "work_minutes=Decimal(rework_capacity_pieces) * minutes;"
+    "effective=Decimal(shift) * efficiency;"
+    "capacity_per_day=Decimal(rework_capacity_operators) * effective / minutes;"
+    "days_to_clear=work_minutes / (Decimal(rework_capacity_operators) * effective);"
+    "required=ceil(work_minutes / (Decimal(target_days) * effective))|"
+    "capacity_short capacity_ok rework_capacity_operators < required|"
+    "work_minutes=v.quantize(work_minutes, '1');"
+    "effective_minutes_per_operator_day=v.quantize(effective, '1');"
+    "capacity_pieces_per_day=v.quantize(capacity_per_day);"
+    "days_to_clear=v.quantize(days_to_clear);operators_required_for_target=required|"
+    "Operator-days and headcount to clear a rework queue by a target.",
+    "inspection-staffing|"
+    "lots_per_day:i sample_size:i minutes_per_piece shift_minutes:i=480 "
+    "utilisation_bp:bp=8000 available_inspectors:i|"
+    "lots:integer:lots_per_day,sample:positive_int:sample_size,"
+    "minutes:positive:minutes_per_piece,shift:positive_int:shift_minutes,"
+    "utilisation:bp_frac:utilisation_bp,available:integer:available_inspectors|"
+    "!2:bad_utilisation:utilisation_bp must be above zero::utilisation == 0;"
+    "inspection_staffing_pieces=lots * sample;"
+    "inspection_minutes=Decimal(inspection_staffing_pieces) * minutes;"
+    "effective=Decimal(shift) * utilisation;"
+    "required=ceil(inspection_minutes / effective) if inspection_minutes else 0|"
+    "staffing_short staffed available < required|pieces_per_day=inspection_staffing_pieces;"
+    "inspection_minutes_per_day=v.quantize(inspection_minutes, '1');"
+    "effective_minutes_per_inspector=v.quantize(effective, '1');inspectors_required=required;"
+    "minutes_per_available_inspector=v.quantize(inspection_minutes / available, '1') if "
+    "available else None|"
+    "Inspectors required for the daily lot and sample load.",
 )
-def rework_capacity_plan(values: Values) -> CalcResult:
-    """Operator-days and headcount to clear a rework queue by a target."""
-    rework_capacity_pieces = values.integer("open_pieces")
-    minutes = values.positive("minutes_per_piece")
-    rework_capacity_operators = values.positive_int("operators")
-    shift = values.positive_int("shift_minutes")
-    efficiency = values.bp_frac("efficiency_bp")
-    target_days = values.positive_int("target_days")
-    if efficiency == 0:
-        fail("bad_efficiency", "efficiency_bp must be above zero")
-    work_minutes = Decimal(rework_capacity_pieces) * minutes
-    effective = Decimal(shift) * efficiency
-    capacity_per_day = Decimal(rework_capacity_operators) * effective / minutes
-    days_to_clear = work_minutes / (Decimal(rework_capacity_operators) * effective)
-    required = ceil(work_minutes / (Decimal(target_days) * effective))
-    return "capacity_short" if rework_capacity_operators < required else "capacity_ok", {
-        "work_minutes": v.quantize(work_minutes, "1"),
-        "effective_minutes_per_operator_day": v.quantize(effective, "1"),
-        "capacity_pieces_per_day": v.quantize(capacity_per_day),
-        "days_to_clear": v.quantize(days_to_clear),
-        "operators_required_for_target": required,
-    }
-
-
-@C(
-    "lots_per_day:i sample_size:i minutes_per_piece shift_minutes:i=480"
-    " utilisation_bp:bp=8000 available_inspectors:i"
-)
-def inspection_staffing(values: Values) -> CalcResult:
-    """Inspectors required for the daily lot and sample load."""
-    lots = values.integer("lots_per_day")
-    sample = values.positive_int("sample_size")
-    minutes = values.positive("minutes_per_piece")
-    shift = values.positive_int("shift_minutes")
-    utilisation = values.bp_frac("utilisation_bp")
-    available = values.integer("available_inspectors")
-    if utilisation == 0:
-        fail("bad_utilisation", "utilisation_bp must be above zero")
-    inspection_staffing_pieces = lots * sample
-    inspection_minutes = Decimal(inspection_staffing_pieces) * minutes
-    effective = Decimal(shift) * utilisation
-    required = ceil(inspection_minutes / effective) if inspection_minutes else 0
-    return "staffing_short" if available < required else "staffed", {
-        "pieces_per_day": inspection_staffing_pieces,
-        "inspection_minutes_per_day": v.quantize(inspection_minutes, "1"),
-        "effective_minutes_per_inspector": v.quantize(effective, "1"),
-        "inspectors_required": required,
-        "minutes_per_available_inspector": v.quantize(inspection_minutes / available, "1")
-        if available
-        else None,
-    }
 
 
 @C(

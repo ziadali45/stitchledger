@@ -8,36 +8,21 @@ survives, so a borderline result is a number before it is a claim.
 
 from __future__ import annotations
 
-from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped
+from stitchledger.engine import Calc, grouped
 
 C = grouped("quality")
 
 
-@C("before_cm after_cm washes:i tolerance_bp:bp=300")
-def dimensional_stability_cycles(values: Values) -> CalcResult:
-    """Dimensional change after washing against the tolerance.
-
-    Shrinkage or growth after the stated wash count is the fit the
-    customer keeps; change beyond tolerance in either direction is
-    a returns reason, not a laboratory footnote.
-    """
-    before = values.positive("before_cm")
-    after = values.positive("after_cm")
-    wash_count = values.positive_int("washes")
-    tolerance = values.bp_frac("tolerance_bp")
-    change_share = (after - before) / before
-    verdict = (
-        "shrunk" if change_share < -tolerance else "grown" if change_share > tolerance else "stable"
-    )
-    return verdict, {
-        "change_pct": v.quantize(change_share * 100),
-        "change_cm": v.quantize(after - before),
-        "change_per_wash_pct": v.quantize(change_share * 100 / wash_count, "0.0001"),
-    }
-
-
 C.models(
+    "dimensional-stability-cycles|before_cm after_cm washes:i tolerance_bp:bp=300|"
+    "before:positive:before_cm,after:positive:after_cm,wash_count:positive_int:washes,"
+    "tolerance:bp_frac:tolerance_bp|"
+    "change_share=(after - before) / before;"
+    "verdict='shrunk' if change_share < -tolerance else 'grown' if change_share > tolerance "
+    "else 'stable'|"
+    "=verdict|change_pct=v.quantize(change_share * 100);change_cm=v.quantize(after - before);"
+    "change_per_wash_pct=v.quantize(change_share * 100 / wash_count, '0.0001')|"
+    "Dimensional change after washing against the tolerance.",
     "rain-hood-coverage|hood_brim_cm face_width_cm|"
     "a:positive:hood_brim_cm,b:positive:face_width_cm|-|hood_sheds hood_short a>=b/2|"
     "coverage_ratio=v.quantize(a / b, '0.001')|"
