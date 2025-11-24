@@ -2,92 +2,52 @@
 
 from __future__ import annotations
 
-import math
-from decimal import Decimal
-
-from stitchledger import validate as v
 from stitchledger.calc_freight import FREIGHT_CALCS
 from stitchledger.calc_warehouse import WAREHOUSE_CALCS
-from stitchledger.engine import Calc, CalcResult, Values, grouped, pct
-from stitchledger.errors import out_of_range
+from stitchledger.engine import Calc, grouped
 
 C = grouped("planning")
 
 
-@C("fabric_days:i trim_days:i cutting_days:i sewing_days:i finishing_days:i buffer_days:i=0")
-def critical_path(values: Values) -> dict[str, object]:
-    """Longest chain through fabric, cutting, sewing and finishing days."""
-    fabric = values.integer("fabric_days")
-    trims = values.integer("trim_days")
-    cutting = values.integer("cutting_days")
-    sewing = values.integer("sewing_days")
-    finishing = values.integer("finishing_days")
-    buffer_days = values.integer("buffer_days")
-    material = max(fabric, trims)
-    critical_path_total = material + cutting + sewing + finishing + buffer_days
-    return {
-        "material_days": material,
-        "critical_material": "fabric" if fabric >= trims else "trims",
-        "production_days": cutting + sewing + finishing,
-        "total_lead_days": critical_path_total,
-        "buffer_pct": pct(Decimal(buffer_days), Decimal(critical_path_total))
-        if critical_path_total
-        else Decimal(0),
-    }
-
-
-@C("pieces:i garment_weight_kg packaging_weight_kg limit_kg")
-def carton_weight(values: Values) -> CalcResult:
-    """Gross carton weight against a buyer limit, pieces to remove if over."""
-    carton_weight_pieces = values.integer("pieces")
-    garment_kg = values.positive("garment_weight_kg")
-    packaging_kg = values.decimal("packaging_weight_kg")
-    limit_kg = values.positive("limit_kg")
-    gross = garment_kg * carton_weight_pieces + packaging_kg
-    excess = gross - limit_kg
-    remove = math.ceil(excess / garment_kg) if excess > 0 else 0
-    return "pass" if excess <= 0 else "overweight", {
-        "gross_weight_kg": v.quantize(gross, "0.001"),
-        "limit_kg": v.quantize(limit_kg, "0.001"),
-        "excess_kg": v.quantize(max(excess, Decimal(0)), "0.001"),
-        "pieces_to_remove": remove,
-        "max_pieces": carton_weight_pieces - remove,
-    }
-
-
-@C("orders:i cartons_per_order:i cartons_per_container:i handling_cents_per_shipment:m")
-def shipment_consolidation(values: Values) -> dict[str, object]:
-    """Handling saving from consolidating orders into full containers.
-
-    Shipping each order separately pays the per-shipment handling
-    charge every time; pooling cartons into containers pays it per
-    container. The saving is exact only if cartons truly pool, so
-    container count rounds up on the pooled total.
-    """
-    orders = values.integer("orders")
-    cartons_each = values.integer("cartons_per_order")
-    per_container = values.integer("cartons_per_container")
-    handling = Decimal(values.integer("handling_cents_per_shipment"))
-    if orders <= 0 or cartons_each <= 0 or per_container <= 0:
-        raise out_of_range("orders, cartons_per_order and cartons_per_container must be positive")
-    total_cartons = orders * cartons_each
-    containers = -(-total_cartons // per_container)
-    separate_cost = Decimal(orders) * handling
-    consolidated_cost = Decimal(containers) * handling
-    return {
-        "total_cartons": total_cartons,
-        "separate_shipments": orders,
-        "consolidated_containers": containers,
-        "separate_handling_cents": int(separate_cost),
-        "consolidated_handling_cents": int(consolidated_cost),
-        "saving_cents": int(separate_cost - consolidated_cost),
-        "last_container_fill_pct": pct(
-            Decimal(total_cartons - (containers - 1) * per_container), Decimal(per_container)
-        ),
-    }
-
-
 C.models(
+    "critical-path|"
+    "fabric_days:i trim_days:i cutting_days:i sewing_days:i finishing_days:i buffer_days:i=0|"
+    "fabric:integer:fabric_days,trims:integer:trim_days,cutting:integer:cutting_days,"
+    "sewing:integer:sewing_days,finishing:integer:finishing_days,"
+    "buffer_days:integer:buffer_days|"
+    "material=max(fabric, trims);"
+    "critical_path_total=material + cutting + sewing + finishing + buffer_days|-|"
+    "material_days=material;critical_material='fabric' if fabric >= trims else 'trims';"
+    "production_days=cutting + sewing + finishing;total_lead_days=critical_path_total;"
+    "buffer_pct=pct(Decimal(buffer_days), Decimal(critical_path_total)) if "
+    "critical_path_total else Decimal(0)|"
+    "Longest chain through fabric, cutting, sewing and finishing days.",
+    "carton-weight|pieces:i garment_weight_kg packaging_weight_kg limit_kg|"
+    "carton_weight_pieces:integer:pieces,garment_kg:positive:garment_weight_kg,"
+    "packaging_kg:decimal:packaging_weight_kg,limit_kg:positive:limit_kg|"
+    "gross=garment_kg * carton_weight_pieces + packaging_kg;excess=gross - limit_kg;"
+    "remove=math.ceil(excess / garment_kg) if excess > 0 else 0|pass overweight excess <= 0|"
+    "gross_weight_kg=v.quantize(gross, '0.001');limit_kg=v.quantize(limit_kg, '0.001');"
+    "excess_kg=v.quantize(max(excess, Decimal(0)), '0.001');pieces_to_remove=remove;"
+    "max_pieces=carton_weight_pieces - remove|"
+    "Gross carton weight against a buyer limit, pieces to remove if over.",
+    "shipment-consolidation|"
+    "orders:i cartons_per_order:i cartons_per_container:i handling_cents_per_shipment:m|"
+    "orders:integer:orders,cartons_each:integer:cartons_per_order,"
+    "per_container:integer:cartons_per_container,"
+    "handling:integer+dec:handling_cents_per_shipment|"
+    "!2:out_of_range:orders, cartons_per_order and cartons_per_container must be "
+    "positive::orders <= 0 or cartons_each <= 0 or per_container <= 0;"
+    "total_cartons=orders * cartons_each;containers=-(-total_cartons // per_container);"
+    "separate_cost=Decimal(orders) * handling;"
+    "consolidated_cost=Decimal(containers) * handling|-|total_cartons=total_cartons;"
+    "separate_shipments=orders;consolidated_containers=containers;"
+    "separate_handling_cents=int(separate_cost);"
+    "consolidated_handling_cents=int(consolidated_cost);"
+    "saving_cents=int(separate_cost - consolidated_cost);"
+    "last_container_fill_pct=pct(Decimal(total_cartons - (containers - 1) * per_container), "
+    "Decimal(per_container))|"
+    "Handling saving from consolidating orders into full containers.",
     "ramp-up-output|start_daily_pieces:i target_daily_pieces:i ramp_days:i|"
     "start:integer:start_daily_pieces,target:integer:target_daily_pieces,"
     "ramp_up_days:integer:ramp_days|!2:out_of_range:ramp_days and target_daily_pieces must be "

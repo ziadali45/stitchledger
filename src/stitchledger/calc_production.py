@@ -38,7 +38,7 @@ from stitchledger.calc_sustainability_models import SUSTAINABILITY_MODEL_CALCS
 from stitchledger.calc_thermal_material_models import THERMAL_MATERIAL_CALCS
 from stitchledger.calc_uniform_people_models import UNIFORM_PEOPLE_CALCS
 from stitchledger.calc_yarn_models import YARN_MODEL_CALCS
-from stitchledger.engine import Calc, CalcResult, Values, ceil, floor, grouped, pct
+from stitchledger.engine import Calc, CalcResult, Values, ceil, floor, grouped
 from stitchledger.errors import out_of_range
 
 C = grouped("production")
@@ -106,28 +106,17 @@ def bonus_pool_split(values: Values) -> CalcResult:
     }
 
 
-@C("line_produced:i own_efficiency_bp:i total_efficiency_bp:i")
-def operator_share(values: Values) -> CalcResult:
-    """One operator's efficiency-weighted share of line output.
-
-    Weighting by demonstrated efficiency rewards faster operators
-    without needing piece counts per operator, which most lines do
-    not capture.
-    """
-    produced = values.positive_int("line_produced")
-    own = values.integer("own_efficiency_bp")
-    operator_share_total = values.positive_int("total_efficiency_bp")
-    if own < 0 or own > operator_share_total:
-        raise out_of_range("own efficiency must be within total efficiency")
-    operator_share_value = produced * own // operator_share_total
-    return "shared", {
-        "share_pieces": operator_share_value,
-        "share_pct": pct(Decimal(own), Decimal(operator_share_total)),
-        "unallocated_pieces": produced - operator_share_value,
-    }
-
-
 C.models(
+    "operator-share|line_produced:i own_efficiency_bp:i total_efficiency_bp:i|"
+    "produced:positive_int:line_produced,own:integer:own_efficiency_bp,"
+    "operator_share_total:positive_int:total_efficiency_bp|"
+    "!2:out_of_range:own efficiency must be within total efficiency::own < 0 or own > "
+    "operator_share_total;"
+    "operator_share_value=produced * own // operator_share_total|='shared'|"
+    "share_pieces=operator_share_value;"
+    "share_pct=pct(Decimal(own), Decimal(operator_share_total));"
+    "unallocated_pieces=produced - operator_share_value|"
+    "One operator's efficiency-weighted share of line output.",
     "smv|observed_minutes rating_pct allowance_pct=15|observed:positive:observed_minutes,"
     "rating:positive:rating_pct,allowance:decimal:allowance_pct|basic=observed * rating / 100;"
     "smv=basic * (1 + allowance / 100)|-|basic_minutes=v.quantize(basic, '0.0001');"
@@ -196,10 +185,17 @@ C.models(
     "Tiered piece rate: base rate to threshold, premium rate above.~The premium applies only "
     "to pieces above the threshold count, so crossing the tier never reprices work already "
     "done.",
+    "four-point|points:i length_yards width_inches limit_points=40|"
+    "points:integer+dec:points,length_yd:positive:length_yards,"
+    "width_in:positive:width_inches,four_point_limit:decimal:limit_points|"
+    "four_point_score=points * 3600 / (length_yd * width_in)|"
+    "accept reject four_point_score <= four_point_limit|"
+    "points_per_100_sq_yd=v.quantize(four_point_score);limit_points=four_point_limit|"
+    "Four-point inspection score per 100 square yards of fabric.",
 )
 
 
-@C("points:i length_yards width_inches limit_points=40")
+
 def four_point(values: Values) -> CalcResult:
     """Four-point inspection score per 100 square yards of fabric.
 

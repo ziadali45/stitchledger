@@ -8,34 +8,20 @@ withholding cost so finance prices the tax leg explicitly.
 
 from __future__ import annotations
 
-from decimal import Decimal
-
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped
+from stitchledger.engine import Calc, grouped
 
 C = grouped("finance")
 
 
-@C("loan:m rate_bp:bp years:i")
-def loan_interest_total(values: Values) -> CalcResult:
-    """Simple loan interest total and monthly payment estimate.
-
-    Principal at stated rate over years, simple interest,
-    states total repayment and monthly burden beside it; the
-    approximation is named, amortisation tables refine it.
-    """
-    loan_cents = values.positive_int("loan")
-    rate_share = values.bp_frac("rate_bp")
-    year_count = values.positive_int("years")
-    interest_cents = ceil(Decimal(loan_cents) * rate_share * year_count)
-    total_cents = loan_cents + interest_cents
-    return "interest_heavy" if interest_cents > loan_cents // 2 else "interest_standard", {
-        "interest_cents": interest_cents,
-        "total_repayment_cents": total_cents,
-        "monthly_cents": ceil(Decimal(total_cents) / (year_count * 12)),
-    }
-
-
 C.models(
+    "loan-interest-total|loan:m rate_bp:bp years:i|"
+    "loan_cents:positive_int:loan,rate_share:bp_frac:rate_bp,year_count:positive_int:years|"
+    "interest_cents=ceil(Decimal(loan_cents) * rate_share * year_count);"
+    "total_cents=loan_cents + interest_cents|"
+    "interest_heavy interest_standard interest_cents > loan_cents // 2|"
+    "interest_cents=interest_cents;total_repayment_cents=total_cents;"
+    "monthly_cents=ceil(Decimal(total_cents) / (year_count * 12))|"
+    "Simple loan interest total and monthly payment estimate.",
     "vat-recovery-lag-cost|vat_cents:i recovery_days:i cost_of_capital_bp:bp|"
     "vat_cents:positive_int:vat_cents,lag_days:positive_int:recovery_days,"
     "capital_share:bp_frac:cost_of_capital_bp|cost_cents=ceil(Decimal(vat_cents) * "

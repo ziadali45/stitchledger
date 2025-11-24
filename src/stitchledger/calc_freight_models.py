@@ -8,34 +8,21 @@ per-carton and per-garment figures the FOB price must carry.
 
 from __future__ import annotations
 
-from decimal import Decimal
-
-from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped
+from stitchledger.engine import Calc, grouped
 
 C = grouped("planning")
 
 
-@C("route_km cost_per_km:m cartons:i")
-def last_mile_cost(values: Values) -> CalcResult:
-    """Last-mile delivery cost per carton over a stated route.
-
-    Route kilometres times vehicle cost divided by cartons aboard
-    is the delivery cost each carton carries; against a full load
-    it states what a half-empty truck wastes.
-    """
-    route_km = values.positive("route_km")
-    cost_per_km = values.positive_int("cost_per_km")
-    carton_count = values.positive_int("cartons")
-    total_cents = ceil(route_km * cost_per_km)
-    return "delivery_dear" if total_cents // carton_count > 500 else "delivery_standard", {
-        "total_cents": total_cents,
-        "cents_per_carton": v.quantize(Decimal(total_cents) / carton_count),
-        "km_per_carton": v.quantize(route_km / carton_count, "0.0001"),
-    }
-
-
 C.models(
+    "last-mile-cost|route_km cost_per_km:m cartons:i|"
+    "route_km:positive:route_km,cost_per_km:positive_int:cost_per_km,"
+    "carton_count:positive_int:cartons|"
+    "total_cents=ceil(route_km * cost_per_km)|"
+    "delivery_dear delivery_standard total_cents // carton_count > 500|"
+    "total_cents=total_cents;"
+    "cents_per_carton=v.quantize(Decimal(total_cents) / carton_count);"
+    "km_per_carton=v.quantize(route_km / carton_count, '0.0001')|"
+    "Last-mile delivery cost per carton over a stated route.",
     "sea-freight-cbm-cost|cbm rate_per_cbm:m cartons:i|cbm:positive:cbm,"
     "rate_cents:positive_int:rate_per_cbm,carton_count:positive_int:cartons|"
     "total_cents=ceil(cbm * rate_cents)|freight_heavy freight_standard total_cents > 500000|"

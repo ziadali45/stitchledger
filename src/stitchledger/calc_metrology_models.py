@@ -8,42 +8,22 @@ tolerance consumption so inspection numbers carry their error.
 
 from __future__ import annotations
 
-from decimal import Decimal
-
-from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped
-from stitchledger.errors import out_of_range
+from stitchledger.engine import Calc, grouped
 
 C = grouped("quality")
 
 
-@C("measured tolerance_low tolerance_high")
-def tolerance_consumption(values: Values) -> CalcResult:
-    """Where a measurement sits inside its tolerance band.
-
-    Position between low and high limits as percentage states
-    margin to each edge; near an edge, process drift becomes
-    rejection, which the verdict names before it happens.
-    """
-    measured = values.decimal("measured")
-    low = values.decimal("tolerance_low")
-    high = values.decimal("tolerance_high")
-    if high <= low:
-        raise out_of_range("tolerance_high must exceed tolerance_low", field="tolerance_high")
-    position = (measured - low) / (high - low)
-    verdict = (
-        "outside_tolerance"
-        if position < 0 or position > 1
-        else ("near_edge" if position < Decimal("0.1") or position > Decimal("0.9") else "centred")
-    )
-    return verdict, {
-        "position_pct": v.quantize(position * 100),
-        "margin_to_low": v.quantize(measured - low, "0.0001"),
-        "margin_to_high": v.quantize(high - measured, "0.0001"),
-    }
-
-
 C.models(
+    "tolerance-consumption|measured tolerance_low tolerance_high|"
+    "measured:decimal:measured,low:decimal:tolerance_low,high:decimal:tolerance_high|"
+    "!2:out_of_range:tolerance_high must exceed tolerance_low:tolerance_high:high <= low;"
+    "position=(measured - low) / (high - low);"
+    "verdict='outside_tolerance' if position < 0 or position > 1 else 'near_edge' if "
+    "position < Decimal('0.1') or position > Decimal('0.9') else 'centred'|"
+    "=verdict|position_pct=v.quantize(position * 100);"
+    "margin_to_low=v.quantize(measured - low, '0.0001');"
+    "margin_to_high=v.quantize(high - measured, '0.0001')|"
+    "Where a measurement sits inside its tolerance band.",
     "measurement-uncertainty-budget|uncertainty tolerance_width|"
     "uncertainty:positive:uncertainty,tolerance:positive:tolerance_width|share=uncertainty / "
     "tolerance|uncertainty_wide uncertainty_held share > Decimal('0.25')|"

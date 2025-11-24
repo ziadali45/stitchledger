@@ -2,36 +2,21 @@
 
 from __future__ import annotations
 
-from stitchledger.engine import Calc, CalcResult, Values, grouped
+from stitchledger.engine import Calc, grouped
 
 C = grouped("production")
 
 
-@C("defects:i inspected_pairs:i limit_bp:bp")
-def hosiery_defect_rate(values: Values) -> CalcResult:
-    """Knitting defect rate against the hosiery quality limit."""
-    defects = values.nonnegative_int("defects")
-    inspected = values.positive_int("inspected_pairs")
-    limit = values.integer("limit_bp")
-    rate_bp = defects * 10000 // inspected
-    return "hosiery_held" if rate_bp <= limit else "hosiery_rejected", {
-        "defect_rate_bp": rate_bp,
-        "margin_bp": limit - rate_bp,
-    }
-
-
-@C("set_pieces:i garments:i")
-def sleepwear_set_completeness(values: Values) -> CalcResult:
-    """Pieces per sleepwear set across the garment count."""
-    pieces = values.positive_int("set_pieces")
-    garments = values.positive_int("garments")
-    return "set_complete" if garments % pieces == 0 else "set_incomplete", {
-        "sets": garments // pieces,
-        "remainder": garments % pieces,
-    }
-
-
 C.models(
+    "hosiery-defect-rate|defects:i inspected_pairs:i limit_bp:bp|"
+    "defects:nonnegative_int:defects,inspected:positive_int:inspected_pairs,limit:integer:limit_bp|"
+    "rate_bp=defects * 10000 // inspected|hosiery_held hosiery_rejected rate_bp <= limit|"
+    "defect_rate_bp=rate_bp;margin_bp=limit - rate_bp|"
+    "Knitting defect rate against the hosiery quality limit.",
+    "sleepwear-set-completeness|set_pieces:i garments:i|"
+    "pieces:positive_int:set_pieces,garments:positive_int:garments|-|"
+    "set_complete set_incomplete garments % pieces == 0|sets=garments // pieces;"
+    "remainder=garments % pieces|Pieces per sleepwear set across the garment count.",
     "hosiery-welt-grip|elastic_power_cn required_cn|"
     "a:positive:elastic_power_cn,b:positive:required_cn|-|welt_holds welt_slips a>=b|"
     "margin_cn=v.quantize(a - b, '0.1')|Welt elastic power against the stay-up requirement.",

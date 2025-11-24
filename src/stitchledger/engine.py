@@ -222,7 +222,7 @@ class CalcGroup:
                 for chunk in ([] if derived == "-" else derived.split(";"))
             ]
             field_specs = model_assignments(fields)
-            if verdict == "-":
+            if verdict == "-" or verdict.startswith("="):
                 held = low = test = ""
             else:
                 held, low, test = verdict.split(" ", 2)
