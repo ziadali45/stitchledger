@@ -122,13 +122,19 @@ def poisson_acceptance(sample_size: int, accept_no: int, defect_rate: Decimal) -
 
 
 def model_assignments(spec: str) -> list[tuple[str, str]]:
-    """Parse ``name=expr;name=expr`` declared model assignments."""
+    """Parse ``name=expr;name`` declared model assignments.
+
+    A bare name is the identity assignment: the field takes the
+    same-named row column or earlier field, stated once instead of
+    ``name=name`` in every declared row.
+    """
     if spec == "-":
         return []
     pairs = []
     for chunk in spec.split(";"):
-        name, _, expr = chunk.partition("=")
-        pairs.append((name.strip(), expr.strip()))
+        name, sep, expr = chunk.partition("=")
+        name = name.strip()
+        pairs.append((name, expr.strip() if sep else name))
     return pairs
 
 
