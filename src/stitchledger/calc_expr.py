@@ -18,7 +18,7 @@ from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
 from typing import cast
 
 from stitchledger import validate as v
-from stitchledger.errors import fail
+from stitchledger.errors import StitchError, fail
 
 
 def pct(part: Decimal, whole: Decimal) -> Decimal:
@@ -205,13 +205,19 @@ def model_expr(expr: str, env: dict[str, object]) -> object:
         ast.FloorDiv: operator.floordiv,
     }
 
+    # Only the math functions declared rows actually use; the rest of
+    # the module (and every other attribute) stays unreachable.
+    math_calls = {"atan", "ceil", "comb", "degrees", "exp", "factorial", "gcd", "log", "sqrt"}
+
     def visit(node: ast.expr) -> object:
         if isinstance(node, ast.Constant):
-            if isinstance(node.value, bool):
+            if isinstance(node.value, bool) or node.value is None:
                 return node.value
             if isinstance(node.value, (int, float)):
                 return Decimal(str(node.value))
-            return node.value
+            if isinstance(node.value, str):
+                return node.value
+            fail("bad_model_expr", f"unsupported constant in model expression {expr!r}")
         if isinstance(node, ast.Name):
             if node.id in env:
                 return env[node.id]
@@ -221,6 +227,14 @@ def model_expr(expr: str, env: dict[str, object]) -> object:
         if isinstance(node, ast.BinOp) and type(node.op) in ops:
             left, right = visit(node.left), visit(node.right)
             left, right = exact_pair(left, right, divide=isinstance(node.op, ast.Div))
+            # Declared rows raise to small powers; an unbounded
+            # exponent is a resource fault, not arithmetic.
+            if (
+                isinstance(node.op, ast.Pow)
+                and isinstance(right, (int, Decimal))
+                and abs(right) > 1000
+            ):
+                fail("bad_model_expr", f"model exponent out of range in {expr!r}")
             return ops[type(node.op)](left, right)
         if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.USub, ast.UAdd, ast.Not)):
             value = visit(node.operand)
@@ -254,20 +268,38 @@ def model_expr(expr: str, env: dict[str, object]) -> object:
             if isinstance(generator.target, (ast.Name, ast.Tuple)):
                 items = cast("list[object]", visit(generator.iter))
                 collected: list[object] = []
-                for item in items:
-                    if isinstance(generator.target, ast.Tuple):
-                        for elt, part in zip(
-                            generator.target.elts, cast("tuple[object, ...]", item), strict=True
-                        ):
-                            env[cast(ast.Name, elt).id] = part
-                    else:
-                        env[generator.target.id] = item
-                    if all(visit(cond) for cond in generator.ifs):
-                        collected.append(visit(node.elt))
-                if isinstance(generator.target, ast.Name):
-                    env.pop(generator.target.id, None)
+                # Loop names shadow the environment only for the
+                # comprehension; prior bindings are restored after.
+                if isinstance(generator.target, ast.Tuple):
+                    names = [cast(ast.Name, elt).id for elt in generator.target.elts]
+                else:
+                    names = [generator.target.id]
+                saved = {name: env[name] for name in names if name in env}
+                try:
+                    for item in items:
+                        if isinstance(generator.target, ast.Tuple):
+                            for name, part in zip(
+                                names, cast("tuple[object, ...]", item), strict=True
+                            ):
+                                env[name] = part
+                        else:
+                            env[names[0]] = item
+                        if all(visit(cond) for cond in generator.ifs):
+                            collected.append(visit(node.elt))
+                finally:
+                    for name in names:
+                        if name in saved:
+                            env[name] = saved[name]
+                        else:
+                            env.pop(name, None)
                 return collected
         if isinstance(node, ast.Call):
+            # Keywords are only meaningful for to_integral_value
+            # rounding; anywhere else they would be silently dropped.
+            if node.keywords and not (
+                isinstance(node.func, ast.Attribute) and node.func.attr == "to_integral_value"
+            ):
+                fail("bad_model_expr", f"unsupported keyword in model expression {expr!r}")
             args = [visit(arg) for arg in node.args]
             if isinstance(node.func, ast.Attribute) and node.func.attr == "quantize":
                 if getattr(node.func.value, "id", "") == "v":
@@ -279,6 +311,7 @@ def model_expr(expr: str, env: dict[str, object]) -> object:
             if (
                 isinstance(node.func, ast.Attribute)
                 and getattr(node.func.value, "id", "") == "math"
+                and node.func.attr in math_calls
             ):
                 import math
 
@@ -341,4 +374,12 @@ def model_expr(expr: str, env: dict[str, object]) -> object:
                 return Decimal(str(args[0]))
         fail("bad_model_expr", f"unsupported model expression {expr!r}")
 
-    return visit(tree)
+    try:
+        return visit(tree)
+    except StitchError:
+        raise
+    except (ArithmeticError, AttributeError, IndexError, KeyError, TypeError, ValueError) as exc:
+        # A declared row that cannot evaluate (division by zero, a
+        # missing subscript, a helper arity slip) refuses with the
+        # stable code instead of leaking a bare traceback.
+        fail("bad_model_expr", f"model expression {expr!r} cannot evaluate: {exc}")
