@@ -42,8 +42,8 @@ def test_new_reports_listed(factory: Cli) -> None:
     assert_reports(factory, NEW_REPORTS, run=False)
 
 
-def test_supplier_and_inventory_reports(factory: Cli) -> None:
-    seed(factory)
+def test_supplier_and_inventory_reports(factory: Cli, roll_inspected: Cli) -> None:
+    seed(factory, roll_inspected)
     supplier = report(factory, "supplier-rejection")["rows"]
     assert supplier == [
         {"supplier": "", "rolls": 1, "passed_rolls": 1, "rejected_rolls": 0, "total_points": 30}
@@ -56,8 +56,8 @@ def test_supplier_and_inventory_reports(factory: Cli) -> None:
     ]
 
 
-def test_lc_capa_finishing_and_shipment_reports(factory: Cli) -> None:
-    seed(factory)
+def test_lc_capa_finishing_and_shipment_reports(factory: Cli, roll_inspected: Cli) -> None:
+    seed(factory, roll_inspected)
     lc = report(factory, "lc-by-status")["rows"]
     assert lc == [
         {"status": "pending", "milestones": 1, "amount_cents": 187500, "earliest_due": "2026-03-01"}
