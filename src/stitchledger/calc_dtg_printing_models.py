@@ -6,12 +6,9 @@ each calculator states its consumption model.
 
 from __future__ import annotations
 
-from stitchledger.engine import Calc, grouped
+from stitchledger.engine import model_rows
 
-C = grouped("production")
-
-
-C.models(
+DTG_PRINTING_MODELS_CALCS = model_rows("production",
     "dtg-ink-coverage|print_area_cm2 ink_ml|area:positive:print_area_cm2,ink:positive:ink_ml|"
     "per_100=ink / area * 100|dtg_ink_heavy dtg_ink_lean per_100 > 4|"
     "ink_ml_per_100cm2=v.quantize(per_100, '0.001');ink_ml=v.quantize(ink, '0.001')|Ink volume "
@@ -89,5 +86,3 @@ C.models(
     "prints_per_printer=v.quantize(rate * shift, '1')|Batch output per shift across the DTG "
     "printer fleet..",
 )
-
-DTG_PRINTING_MODELS_CALCS: tuple[Calc, ...] = C.calcs

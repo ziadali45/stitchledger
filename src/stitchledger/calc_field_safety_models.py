@@ -2,12 +2,9 @@
 
 from __future__ import annotations
 
-from stitchledger.engine import Calc, grouped
+from stitchledger.engine import model_rows
 
-C = grouped("quality")
-
-
-C.models(
+FIELD_SAFETY_CALCS = model_rows("quality",
     "hunting-blaze-orange|blaze_orange_bp:bp required_bp:bp|"
     "a:integer+dec:blaze_orange_bp,b:integer+dec:required_bp|-|visible_held visible_low a>=b|"
     "margin_bp=a - b|Blaze orange coverage share against visibility requirement.",
@@ -121,5 +118,3 @@ C.models(
     "density >= 8|studs_per_100cm2=v.quantize(density, '0.01')|Hockey shoe stud density over "
     "the sole..",
 )
-
-FIELD_SAFETY_CALCS: tuple[Calc, ...] = C.calcs

@@ -6,12 +6,9 @@ and field garments from measured garment and body dimensions.
 
 from __future__ import annotations
 
-from stitchledger.engine import Calc, grouped
+from stitchledger.engine import model_rows
 
-C = grouped("production")
-
-
-C.models(
+COURT_KIT_CALCS = model_rows("production",
     "baseball-pants-length|pants_length_cm leg_cm|"
     "a:positive:pants_length_cm,b:positive:leg_cm|-|pants_full pants_knicker a>=b*1|"
     "coverage_pct=pct(a, b)|Baseball pants length coverage of the leg.",
@@ -97,5 +94,3 @@ C.models(
     "mm_per_hour=v.quantize(cushion / hours, '0.01')|Sock cushioning thickness against court "
     "hours..",
 )
-
-COURT_KIT_CALCS: tuple[Calc, ...] = C.calcs

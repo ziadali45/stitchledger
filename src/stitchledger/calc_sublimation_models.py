@@ -6,12 +6,9 @@ each calculator states its process model.
 
 from __future__ import annotations
 
-from stitchledger.engine import Calc, grouped
+from stitchledger.engine import model_rows
 
-C = grouped("production")
-
-
-C.models(
+SUBLIMATION_MODELS_CALCS = model_rows("production",
     "sublimation-transfer-yield|paper_area_m2 garment_area_m2|paper:positive:paper_area_m2,"
     "garment:positive:garment_area_m2|yield_share=garment / paper * 100|paper_efficient "
     "paper_wasteful yield_share >= 80|paper_yield_pct=v.quantize(yield_share);"
@@ -87,5 +84,3 @@ C.models(
     "temperature_margin_c=v.quantize(margin, '0.1');press_temp_c=v.quantize(press, '0.1')|"
     "Press temperature margin below fabric scorch point..",
 )
-
-SUBLIMATION_MODELS_CALCS: tuple[Calc, ...] = C.calcs

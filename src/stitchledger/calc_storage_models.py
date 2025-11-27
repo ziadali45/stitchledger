@@ -3,12 +3,9 @@ cost, inventory accuracy, cycle counts."""
 
 from __future__ import annotations
 
-from stitchledger.engine import Calc, grouped
+from stitchledger.engine import model_rows
 
-C = grouped("planning")
-
-
-C.models(
+STORAGE_MODEL_CALCS = model_rows("planning",
     "pick-face-replenishment|daily_picks:i pick_face_capacity:i lead_hours "
     "replenishment_minutes=15|daily_picks:positive_int:daily_picks,"
     "capacity:positive_int:pick_face_capacity,lead_hours:positive:lead_hours,"
@@ -108,5 +105,3 @@ C.models(
     "basis points of book quantity: inside it the count confirms the book, outside it the "
     "location gets recounted and the shrinkage or overage is investigated, not just adjusted.",
 )
-
-STORAGE_MODEL_CALCS: tuple[Calc, ...] = C.calcs

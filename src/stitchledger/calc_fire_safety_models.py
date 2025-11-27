@@ -8,12 +8,9 @@ requirement so a compliance walk measures instead of eyeballing.
 
 from __future__ import annotations
 
-from stitchledger.engine import Calc, grouped
+from stitchledger.engine import model_rows
 
-C = grouped("quality")
-
-
-C.models(
+FIRE_SAFETY_MODEL_CALCS = model_rows("quality",
     "sprinkler-density|area_m2 density_l_min_m2 heads:i|area_m2:positive:area_m2,"
     "density:positive:density_l_min_m2,head_count:positive_int:heads|demand=area_m2 * density|"
     "demand_high demand_standard demand > 2000|demand_l_min=v.quantize(demand);"
@@ -111,5 +108,3 @@ C.models(
     "stated drill frequency states whether coverage is a roster fact or a certificate on the "
     "wall."
 )
-
-FIRE_SAFETY_MODEL_CALCS: tuple[Calc, ...] = C.calcs

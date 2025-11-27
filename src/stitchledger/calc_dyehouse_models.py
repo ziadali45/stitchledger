@@ -8,12 +8,9 @@ rate and dosing accuracy so the dyehouse is managed on numbers.
 
 from __future__ import annotations
 
-from stitchledger.engine import Calc, grouped
+from stitchledger.engine import model_rows
 
-C = grouped("production")
-
-
-C.models(
+DYEHOUSE_MODEL_CALCS = model_rows("production",
     "dyehouse-water-per-kg|water_litres fabric_kg batches:i|water_litres:positive:water_litres,"
     "fabric_kg:positive:fabric_kg,batch_count:positive_int:batches|per_kg=water_litres / "
     "fabric_kg|water_heavy water_standard per_kg > 80|litres_per_kg=v.quantize(per_kg);"
@@ -115,5 +112,3 @@ C.models(
     "batches per day. Together they state whether the dyehouse bottleneck is machine size or "
     "cycle discipline.",
 )
-
-DYEHOUSE_MODEL_CALCS: tuple[Calc, ...] = C.calcs

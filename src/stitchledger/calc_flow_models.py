@@ -3,12 +3,9 @@ layers, trailer cube, returns capacity."""
 
 from __future__ import annotations
 
-from stitchledger.engine import Calc, grouped
+from stitchledger.engine import model_rows
 
-C = grouped("planning")
-
-
-C.models(
+FLOW_MODEL_CALCS = model_rows("planning",
     "carton-dim-weight-compare|"
     "length_cm width_cm height_cm actual_kg divisor_a=5000 divisor_b=6000|"
     "length:positive:length_cm,width:positive:width_cm,height:positive:height_cm,"
@@ -87,5 +84,3 @@ C.models(
     "utilisations are stated and the limiting factor named, because the fix differs: bigger "
     "trailer for cube, split load for payload."
 )
-
-FLOW_MODEL_CALCS: tuple[Calc, ...] = C.calcs

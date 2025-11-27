@@ -3,12 +3,9 @@ margin, audit-finding closure."""
 
 from __future__ import annotations
 
-from stitchledger.engine import Calc, grouped
+from stitchledger.engine import model_rows
 
-C = grouped("quality")
-
-
-C.models(
+SAFETY_MODEL_CALCS = model_rows("quality",
     "footwear-toe-cap|toe_cap_force_kn required_kn|"
     "a:positive:toe_cap_force_kn,b:positive:required_kn|-|toe_cap_held toe_cap_weak a>=b|"
     "margin_kn=v.quantize(a - b, '0.1')|"
@@ -167,5 +164,3 @@ C.models(
     "easy findings. On-time share and overdue criticals are reported beside it, and any "
     "overdue critical fails the verdict however high closure runs.",
 )
-
-SAFETY_MODEL_CALCS: tuple[Calc, ...] = C.calcs

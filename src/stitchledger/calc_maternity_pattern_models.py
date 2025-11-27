@@ -2,12 +2,9 @@
 
 from __future__ import annotations
 
-from stitchledger.engine import Calc, grouped
+from stitchledger.engine import model_rows
 
-C = grouped("production")
-
-
-C.models(
+MATERNITY_PATTERN_CALCS = model_rows("production",
     "tactile-label-size|label_height_mm required_height_mm|"
     "a:positive:label_height_mm,b:positive:required_height_mm|-|"
     "label_legible label_small a>=b|margin_mm=v.quantize(a - b, '0.01')|"
@@ -74,5 +71,3 @@ C.models(
     "'0.1');waste_cm=v.quantize(fabric - used, '0.1')|Pattern panels across fabric width for "
     "plus-size cutting..",
 )
-
-MATERNITY_PATTERN_CALCS: tuple[Calc, ...] = C.calcs

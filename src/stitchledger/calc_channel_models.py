@@ -4,12 +4,9 @@ against direct margin, and licence royalty. Money is integer cents."""
 
 from __future__ import annotations
 
-from stitchledger.engine import Calc, grouped
+from stitchledger.engine import model_rows
 
-C = grouped("finance")
-
-
-C.models(
+CHANNEL_MODEL_CALCS = model_rows("finance",
     "tech-pack-change-cost|"
     "changes:i hours_per_change rate_cents_per_hour:i delay_days:i daily_overhead_cents:i "
     "order_value_cents:i|"
@@ -130,5 +127,3 @@ C.models(
     "sold at full price. Required lift is the volume gain at which promoted margin equals base "
     "margin, stated lift below it is dilutive however good the sales line looks."
 )
-
-CHANNEL_MODEL_CALCS: tuple[Calc, ...] = C.calcs

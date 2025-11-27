@@ -6,12 +6,9 @@ each calculator states its measured quantity.
 
 from __future__ import annotations
 
-from stitchledger.engine import Calc, grouped
+from stitchledger.engine import model_rows
 
-C = grouped("quality")
-
-
-C.models(
+HIVIS_MODELS_CALCS = model_rows("quality",
     "hivis-background-area|garment_area_m2 fluorescent_area_m2|"
     "garment:positive:garment_area_m2,fluorescent:positive:fluorescent_area_m2|"
     "share=fluorescent / garment * 100|hivis_class_area hivis_below_area fluorescent >= "
@@ -93,5 +90,3 @@ C.models(
     "inspections_per_year=v.quantize(Decimal(52) / weeks)|Weeks between hi-vis inspections at "
     "stated wear rate..",
 )
-
-HIVIS_MODELS_CALCS: tuple[Calc, ...] = C.calcs

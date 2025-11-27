@@ -9,12 +9,9 @@ and whether wearing ease sits inside the block's stated band.
 
 from __future__ import annotations
 
-from stitchledger.engine import Calc, grouped
+from stitchledger.engine import model_rows
 
-C = grouped("production")
-
-
-C.models(
+PATTERN_MODEL_CALCS = model_rows("production",
     "ease-allowance-check|body_cm garment_cm min_ease_cm max_ease_cm|"
     "body:positive:body_cm,garment:positive:garment_cm,min_ease:decimal:min_ease_cm,"
     "max_ease:decimal:max_ease_cm|"
@@ -165,5 +162,3 @@ C.models(
     "per size, the stack from the smallest to the largest size is where a small increment "
     "error becomes a fit failure at the extremes.",
 )
-
-PATTERN_MODEL_CALCS: tuple[Calc, ...] = C.calcs

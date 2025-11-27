@@ -3,12 +3,9 @@ and colourway minimums. Money is integer cents; rates are basis points."""
 
 from __future__ import annotations
 
-from stitchledger.engine import Calc, grouped
+from stitchledger.engine import model_rows
 
-C = grouped("finance")
-
-
-C.models(
+RANGE_MODEL_CALCS = model_rows("finance",
     "markdown-margin|cost_cents:i original_price_cents:i markdown_bp:bp units:i|"
     "cost:positive_int:cost_cents,original:positive_int:original_price_cents,"
     "markdown:bp_frac:markdown_bp,units:positive_int:units|"
@@ -93,5 +90,3 @@ C.models(
     "pack fixes the size curve before demand is known. The smallest size share names the tail: "
     "below a tenth of the pack, that size strands as leftover while core sizes stock out."
 )
-
-RANGE_MODEL_CALCS: tuple[Calc, ...] = C.calcs

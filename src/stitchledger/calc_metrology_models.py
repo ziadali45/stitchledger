@@ -8,12 +8,9 @@ tolerance consumption so inspection numbers carry their error.
 
 from __future__ import annotations
 
-from stitchledger.engine import Calc, grouped
+from stitchledger.engine import model_rows
 
-C = grouped("quality")
-
-
-C.models(
+METROLOGY_MODEL_CALCS = model_rows("quality",
     "tolerance-consumption|measured tolerance_low tolerance_high|"
     "measured:decimal:measured,low:decimal:tolerance_low,high:decimal:tolerance_high|"
     "!2:out_of_range:tolerance_high must exceed tolerance_low:tolerance_high:high <= low;"
@@ -113,5 +110,3 @@ C.models(
     "implied by it.~Units passing without rework over total states hidden factory size, rework "
     "units beside it price the yield gap in pieces, not percentages alone.",
 )
-
-METROLOGY_MODEL_CALCS: tuple[Calc, ...] = C.calcs

@@ -4,12 +4,9 @@ output."""
 
 from __future__ import annotations
 
-from stitchledger.engine import Calc, grouped
+from stitchledger.engine import model_rows
 
-C = grouped("production")
-
-
-C.models(
+FABRIC_CONSTRUCTION_CALCS = model_rows("production",
     "knitting-production|"
     "feeders:i rpm:i courses_per_cm efficiency_bp:bp hours=8 width_m=1.8 gsm=180|"
     "feeders:positive_int:feeders,rpm:positive_int:rpm,"
@@ -111,5 +108,3 @@ C.models(
     "marker cannot recover. A repeat that divides the garment length wastes nothing, the "
     "verdict names how much of the cloth the matching costs across the run.",
 )
-
-FABRIC_CONSTRUCTION_CALCS: tuple[Calc, ...] = C.calcs

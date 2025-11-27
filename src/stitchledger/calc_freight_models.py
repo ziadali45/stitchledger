@@ -8,12 +8,9 @@ per-carton and per-garment figures the FOB price must carry.
 
 from __future__ import annotations
 
-from stitchledger.engine import Calc, grouped
+from stitchledger.engine import model_rows
 
-C = grouped("planning")
-
-
-C.models(
+FREIGHT_MODEL_CALCS = model_rows("planning",
     "last-mile-cost|route_km cost_per_km:m cartons:i|"
     "route_km:positive:route_km,cost_per_km:positive_int:cost_per_km,"
     "carton_count:positive_int:cartons|"
@@ -117,5 +114,3 @@ C.models(
     "late.~On-time share alone hides how late the late shipments were, both figures together "
     "rank carriers for the next booking round instead of the cheapest quote winning by default."
 )
-
-FREIGHT_MODEL_CALCS: tuple[Calc, ...] = C.calcs

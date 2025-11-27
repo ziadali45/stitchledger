@@ -8,12 +8,9 @@ coverage so traceability is priced, not promised.
 
 from __future__ import annotations
 
-from stitchledger.engine import Calc, grouped
+from stitchledger.engine import model_rows
 
-C = grouped("planning")
-
-
-C.models(
+TRACEABILITY_MODEL_CALCS = model_rows("planning",
     "label-print-capacity|labels:i print_rate_per_minute:i printers:i|"
     "label_count:positive_int:labels,rate:positive_int:print_rate_per_minute,"
     "printer_count:positive_int:printers|minutes=Decimal(label_count) / (rate * printer_count)|"
@@ -113,5 +110,3 @@ C.models(
     "greenwash exposure, unsubstantiated count beside it is the withdrawal list before a "
     "regulator writes it instead.",
 )
-
-TRACEABILITY_MODEL_CALCS: tuple[Calc, ...] = C.calcs

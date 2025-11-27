@@ -9,12 +9,9 @@ bundle reaches inspection.
 
 from __future__ import annotations
 
-from stitchledger.engine import Calc, grouped
+from stitchledger.engine import model_rows
 
-C = grouped("production")
-
-
-C.models(
+SEWING_OPS_MODEL_CALCS = model_rows("production",
     "thread-tension-balance|needle_tension_cn bobbin_tension_cn|"
     "needle_tension:positive:needle_tension_cn,bobbin_tension:positive:bobbin_tension_cn|"
     "tension_ratio=needle_tension / bobbin_tension;"
@@ -175,5 +172,3 @@ C.models(
     "plies creep and the seam wanders, too much marks the face cloth. Pressure per layer is "
     "the setting a mechanic states when a new fabric reaches the line."
 )
-
-SEWING_OPS_MODEL_CALCS: tuple[Calc, ...] = C.calcs

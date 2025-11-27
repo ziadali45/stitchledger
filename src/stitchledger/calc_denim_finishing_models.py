@@ -6,12 +6,9 @@ load models so wash recipes compare on numbers, not habit.
 
 from __future__ import annotations
 
-from stitchledger.engine import Calc, grouped
+from stitchledger.engine import model_rows
 
-C = grouped("production")
-
-
-C.models(
+DENIM_FINISHING_MODELS_CALCS = model_rows("production",
     "denim-stone-ratio|stone_kg garment_kg|stone:positive:stone_kg,"
     "garments:positive:garment_kg|ratio=stone / garments|stone_heavy stone_balanced ratio > 1|"
     "stone_ratio=v.quantize(ratio, '0.001');stone_per_garment_kg=v.quantize(stone / garments, "
@@ -93,5 +90,3 @@ C.models(
     "garments_per_operator_hour=v.quantize(per_operator_hour)|Manual scraping throughput per "
     "operator shift hour..",
 )
-
-DENIM_FINISHING_MODELS_CALCS: tuple[Calc, ...] = C.calcs

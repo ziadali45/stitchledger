@@ -3,14 +3,12 @@ cadence, lubrication."""
 
 from __future__ import annotations
 
-from stitchledger.engine import Calc, grouped
-
-C = grouped("planning")
+from stitchledger.engine import model_rows
 
 # Sensible heat of water, kJ per kg per degree C.
 
 
-C.models(
+UPKEEP_MODEL_CALCS = model_rows("planning",
     "needle-change-cost|"
     "machines:i needles_per_machine:i=1 change_interval_hours:i operating_hours:i "
     "needle_cost_cents:i change_minutes|"
@@ -75,5 +73,3 @@ C.models(
     "Coverage states the discipline, lubricant volume and cost per round show the consumable "
     "is rarely the reason to skip it.",
 )
-
-UPKEEP_MODEL_CALCS: tuple[Calc, ...] = C.calcs

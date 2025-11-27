@@ -2,12 +2,9 @@
 
 from __future__ import annotations
 
-from stitchledger.engine import Calc, grouped
+from stitchledger.engine import model_rows
 
-C = grouped("production")
-
-
-C.models(
+BRIDAL_FINISHING_CALCS = model_rows("production",
     "ski-powder-skirt|powder_skirt_cm waist_cm|"
     "a:positive:powder_skirt_cm,b:positive:waist_cm|-|powder_sealed powder_open a>=b|"
     "ease_cm=v.quantize(a - b, '0.1')|Powder skirt circumference ease over the waist.",
@@ -95,5 +92,3 @@ C.models(
     "pockets=pockets;margin_cm=v.quantize(pass_pocket - 9, '0.1')|Ski pass pocket provision "
     "and card fit..",
 )
-
-BRIDAL_FINISHING_CALCS: tuple[Calc, ...] = C.calcs
