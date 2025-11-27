@@ -54,33 +54,30 @@ def create_accrual(session: Session, raw: dict[str, object], *, actor: str = "")
             expected_week=math.ceil(days_late / 7),
         )
     with session.transaction():
-        create_accrual_order = get_record(session, entity("purchase-order"), raw.get("po_id"))
-        penalty_bp = row_int(create_accrual_order, "penalty_bp_per_week")
+        order = get_record(session, entity("purchase-order"), raw.get("po_id"))
+        penalty_bp = row_int(order, "penalty_bp_per_week")
         if penalty_bp == 0:
             refuse("no_penalty_clause", "order carries no late-penalty clause")
         existing = session.fetchone(
             "SELECT code FROM penalty_accruals WHERE po_id = ? AND week_no = ?",
-            (row_int(create_accrual_order, "id"), week_no),
+            (row_int(order, "id"), week_no),
         )
         if existing:
             refuse("accrual_exists", f"week {week_no} already accrued as {existing['code']}")
-        create_accrual_amount = accrual_amount(
-            _order_value(create_accrual_order), penalty_bp, week_no, _cap_bp(session)
-        )
+        value, cap = _order_value(order), _cap_bp(session)
+        amount = accrual_amount(value, penalty_bp, week_no, cap)
         # Each row carries the incremental week charge so summing rows
         # never double-counts earlier weeks.
-        prior = accrual_amount(
-            _order_value(create_accrual_order), penalty_bp, week_no - 1, _cap_bp(session)
-        )
+        prior = accrual_amount(value, penalty_bp, week_no - 1, cap)
         record = create_record(
             session,
             entity("penalty-accrual"),
-            {**raw, "amount_cents": create_accrual_amount - prior},
+            {**raw, "amount_cents": amount - prior},
             internal=True,
         )
-        record["po_code"] = create_accrual_order["code"]
-        record["cumulative_cents"] = create_accrual_amount
-        record["amount_usd"] = v.format_money(create_accrual_amount - prior)
+        record["po_code"] = order["code"]
+        record["cumulative_cents"] = amount
+        record["amount_usd"] = v.format_money(amount - prior)
         return record
 
 
@@ -91,7 +88,7 @@ def accrue_penalties(session: Session, *, as_of: date, actor: str) -> Payload:
     work; inserts then run in one transaction. Re-running the same date
     creates nothing, which is what makes it safe as a scheduled job.
     """
-    accrue_penalties_orders = session.fetchall(
+    orders = session.fetchall(
         "SELECT id, code, quantity, unit_price_cents, ship_date, penalty_bp_per_week"
         " FROM purchase_orders"
         " WHERE status IN ('confirmed', 'in_production', 'shipped')"
@@ -104,18 +101,17 @@ def accrue_penalties(session: Session, *, as_of: date, actor: str) -> Payload:
     }
     created: list[Payload] = []
     with session.transaction():
-        for accrue_penalties_order in accrue_penalties_orders:
-            days_late = (
-                as_of - v.parse_date(accrue_penalties_order["ship_date"], "ship_date")
-            ).days
+        for order in orders:
+            order_id = row_int(order, "id")
+            days_late = (as_of - v.parse_date(order["ship_date"], "ship_date")).days
             for week_no in range(1, math.ceil(days_late / 7) + 1):
-                if (row_int(accrue_penalties_order, "id"), week_no) in existing:
+                if (order_id, week_no) in existing:
                     continue
                 record = create_accrual(
                     session,
                     {
-                        "code": f"PEN-{accrue_penalties_order['code']}-W{week_no}",
-                        "po_id": row_int(accrue_penalties_order, "id"),
+                        "code": f"PEN-{order['code']}-W{week_no}",
+                        "po_id": order_id,
                         "week_no": week_no,
                         "days_late": min(days_late, week_no * 7),
                         "accrued_date": as_of.isoformat(),
@@ -124,18 +120,18 @@ def accrue_penalties(session: Session, *, as_of: date, actor: str) -> Payload:
                 created.append(
                     {
                         "code": record["code"],
-                        "po_code": accrue_penalties_order["code"],
+                        "po_code": order["code"],
                         "week_no": week_no,
                         "amount_cents": record["amount_cents"],
                     }
                 )
-    accrue_penalties_total = sum(row_int(row, "amount_cents") for row in created)
+    total = sum(row_int(row, "amount_cents") for row in created)
     return dated_payload(
         as_of,
         created=created,
         created_count=len(created),
-        created_cents=accrue_penalties_total,
-        created_usd=v.format_money(accrue_penalties_total),
+        created_cents=total,
+        created_usd=v.format_money(total),
         verdict="accrued" if created else "nothing_due",
     )
 
@@ -161,7 +157,7 @@ def waive_accrual(session: Session, accrual_id: int, *, reason: str, actor: str)
 
 def penalty_exposure(session: Session, *, as_of: date) -> BoardResult:
     """Open penalty exposure by order with next-week projection."""
-    penalty_exposure_rows = session.fetchall(
+    rows = session.fetchall(
         "SELECT po.code AS po_code, b.code AS buyer_code, po.ship_date,"
         " po.quantity * po.unit_price_cents AS order_value_cents,"
         " po.penalty_bp_per_week,"
@@ -180,7 +176,7 @@ def penalty_exposure(session: Session, *, as_of: date) -> BoardResult:
     )
     cap_bp = _cap_bp(session)
     exposure: list[Payload] = []
-    for row in penalty_exposure_rows:
+    for row in rows:
         weeks = row_int(row, "weeks_accrued")
         penalty_exposure_value = row_int(row, "order_value_cents")
         bp = row_int(row, "penalty_bp_per_week")

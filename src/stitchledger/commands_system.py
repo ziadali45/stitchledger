@@ -348,13 +348,13 @@ def _audit_list(ctx: Context, values: dict[str, object]) -> Payload:
     )
     actor = str(values.get("actor_filter") or "")
     entity = str(values.get("entity") or "")
-    _audit_list_rows = ctx.db().fetchall(
+    rows = ctx.db().fetchall(
         "SELECT id, actor, action, entity, entity_id, detail, created_at FROM audit_log"
         " WHERE (? = '' OR actor = ?) AND (? = '' OR entity = ?)"
         " ORDER BY id DESC LIMIT ?",
         (actor, actor, entity, entity, limit),
     )
-    return {"total": len(_audit_list_rows), "rows": _audit_list_rows}
+    return {"total": len(rows), "rows": rows}
 
 
 def _pipeline_run(ctx: Context, values: dict[str, object]) -> tuple[Payload, int]:
@@ -364,10 +364,8 @@ def _pipeline_run(ctx: Context, values: dict[str, object]) -> tuple[Payload, int
     started = now_iso()
     summary_key, sql = PIPELINE_WATCHES[kind]
     warn_days = session.get_setting("certificate_warn_days", "90")
-    pipeline_run_row = session.fetchone(
-        sql, {"as_of": as_of.isoformat(), "warn_days": int(warn_days or "90")}
-    )
-    violations = row_int(pipeline_run_row, "n") if pipeline_run_row else 0
+    run = session.fetchone(sql, {"as_of": as_of.isoformat(), "warn_days": int(warn_days or "90")})
+    violations = row_int(run, "n") if run else 0
     summary: dict[str, object] = {summary_key: violations}
     summary["as_of"] = as_of.isoformat()
     failed = kind in DQ_KINDS and summary[summary_key] != 0
