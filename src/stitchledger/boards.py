@@ -89,7 +89,9 @@ def declared_board(
 ) -> Payload:
     """Run one declared board: query, shape entries, verdict, counts.
 
-    ``fields`` and ``counts`` are ``name=expr;...`` assignments;
+    ``fields`` and ``counts`` are ``name=expr;...`` assignments (a
+    bare name takes the same-named column; an underscore-prefixed
+    field is an intermediate later fields may use, never emitted);
     ``verdict`` is one expression answering the verdict string. Field
     expressions see the row columns, ``as_of`` and the exact helpers;
     verdict and count expressions see ``entries`` and its aggregates.
@@ -120,8 +122,10 @@ def declared_board(
         }
         entry: Payload = {}
         for name, expr in field_specs:
-            entry[name] = model_expr(expr, env)
-            env[name] = entry[name]
+            value = model_expr(expr, env)
+            env[name] = value
+            if not name.startswith("_"):
+                entry[name] = value
         entries.append(entry)
     if sort_by:
         entries.sort(key=lambda entry: model_expr(sort_by, {**_helpers(as_of), **entry}))  # type: ignore[arg-type,return-value]
