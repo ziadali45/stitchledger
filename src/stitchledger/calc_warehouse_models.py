@@ -8,12 +8,9 @@ labour productivity so the store is run on measured throughput.
 
 from __future__ import annotations
 
-from stitchledger.engine import Calc, grouped
+from stitchledger.engine import model_rows
 
-C = grouped("planning")
-
-
-C.models(
+WAREHOUSE_MODEL_CALCS = model_rows("planning",
     "racking-bay-capacity|bays:i levels:i pallets_per_level:i|bay_count:positive_int:bays,"
     "level_count:positive_int:levels,per_level:positive_int:pallets_per_level|"
     "positions=bay_count * level_count * per_level|capacity_large capacity_standard positions "
@@ -112,5 +109,3 @@ C.models(
     "wrong cartons and buyer claims, accuracy with errors per thousand states warehouse "
     "quality on the scale supervisors can act on."
 )
-
-WAREHOUSE_MODEL_CALCS: tuple[Calc, ...] = C.calcs

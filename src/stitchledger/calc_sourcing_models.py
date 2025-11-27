@@ -8,12 +8,9 @@ carry arithmetic beside relationship.
 
 from __future__ import annotations
 
-from stitchledger.engine import Calc, grouped
+from stitchledger.engine import model_rows
 
-C = grouped("planning")
-
-
-C.models(
+SOURCING_MODEL_CALCS = model_rows("planning",
     "supplier-scorecard-weighted|quality_bp:bp delivery_bp:bp cost_bp:bp|"
     "quality_share:bp_frac:quality_bp,delivery_share:bp_frac:delivery_bp,"
     "cost_share:bp_frac:cost_bp|score=quality_share * Decimal('0.4') + delivery_share * "
@@ -63,5 +60,3 @@ C.models(
     "counts.~On-time over total deliveries states reliability plainly, late count beside share "
     "is the expediting workload the buyer actually staffed for.",
 )
-
-SOURCING_MODEL_CALCS: tuple[Calc, ...] = C.calcs

@@ -8,12 +8,9 @@ and garment-dye variation so embellished styles price honestly.
 
 from __future__ import annotations
 
-from stitchledger.engine import Calc, grouped
+from stitchledger.engine import model_rows
 
-C = grouped("production")
-
-
-C.models(
+EMBELLISHMENT_MODEL_CALCS = model_rows("production",
     "embroidery-machine-output|heads:i stitches_per_minute:i stitches_per_garment:i "
     "efficiency_bp:bp|head_count:positive_int:heads,speed:positive_int:stitches_per_minute,"
     "stitches_each:positive_int:stitches_per_garment,efficiency:bp_frac:efficiency_bp|"
@@ -116,5 +113,3 @@ C.models(
     "area share.~Motif area over garment area with fabric price states appliqué material cost, "
     "labour excluded and named, so the figure is not mistaken for total decoration cost."
 )
-
-EMBELLISHMENT_MODEL_CALCS: tuple[Calc, ...] = C.calcs

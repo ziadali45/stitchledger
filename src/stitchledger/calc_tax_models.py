@@ -8,12 +8,9 @@ withholding cost so finance prices the tax leg explicitly.
 
 from __future__ import annotations
 
-from stitchledger.engine import Calc, grouped
+from stitchledger.engine import model_rows
 
-C = grouped("finance")
-
-
-C.models(
+TAX_MODEL_CALCS = model_rows("finance",
     "loan-interest-total|loan:m rate_bp:bp years:i|"
     "loan_cents:positive_int:loan,rate_share:bp_frac:rate_bp,year_count:positive_int:years|"
     "interest_cents=ceil(Decimal(loan_cents) * rate_share * year_count);"
@@ -111,5 +108,3 @@ C.models(
     "month.~Cost less residual over life is the annual charge, monthly figure states what each "
     "production month must carry for the machine, beside maintenance and energy."
 )
-
-TAX_MODEL_CALCS: tuple[Calc, ...] = C.calcs

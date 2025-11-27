@@ -8,12 +8,9 @@ survives, so a borderline result is a number before it is a claim.
 
 from __future__ import annotations
 
-from stitchledger.engine import Calc, grouped
+from stitchledger.engine import model_rows
 
-C = grouped("quality")
-
-
-C.models(
+FASTNESS_MODEL_CALCS = model_rows("quality",
     "dimensional-stability-cycles|before_cm after_cm washes:i tolerance_bp:bp=300|"
     "before:positive:before_cm,after:positive:after_cm,wash_count:positive_int:washes,"
     "tolerance:bp_frac:tolerance_bp|"
@@ -157,5 +154,3 @@ C.models(
     "box, grade margin at the stated cycles is the appearance the garment keeps after the wear "
     "the box simulates.",
 )
-
-FASTNESS_MODEL_CALCS: tuple[Calc, ...] = C.calcs

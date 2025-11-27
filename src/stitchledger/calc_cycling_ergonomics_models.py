@@ -2,12 +2,9 @@
 
 from __future__ import annotations
 
-from stitchledger.engine import Calc, grouped
+from stitchledger.engine import model_rows
 
-C = grouped("quality")
-
-
-C.models(
+CYCLING_ERGONOMICS_CALCS = model_rows("quality",
     "cycling-leg-gripper|leg_gripper_cn required_cn|"
     "a:positive:leg_gripper_cn,b:positive:required_cn|-|gripper_holds gripper_slips a>=b|"
     "margin_cn=v.quantize(a - b, '0.1')|Leg gripper force against ride-up resistance.",
@@ -177,5 +174,3 @@ C.models(
     "mm_per_hour=v.quantize(cushion / hours, '0.01')|Sock cushioning thickness against court "
     "hours..",
 )
-
-CYCLING_ERGONOMICS_CALCS: tuple[Calc, ...] = C.calcs

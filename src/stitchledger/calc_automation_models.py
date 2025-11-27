@@ -8,12 +8,9 @@ equipment cases carry arithmetic, not vendor promises.
 
 from __future__ import annotations
 
-from stitchledger.engine import Calc, grouped
+from stitchledger.engine import model_rows
 
-C = grouped("production")
-
-
-C.models(
+AUTOMATION_MODEL_CALCS = model_rows("production",
     "conveyor-throughput|speed_m_per_minute spacing_m|speed:positive:speed_m_per_minute,"
     "spacing:positive:spacing_m|per_hour=speed * 60 / spacing|conveyor_slow conveyor_held "
     "per_hour < 300|units_per_hour=v.quantize(per_hour);units_per_minute=v.quantize(speed / "
@@ -110,5 +107,3 @@ C.models(
     "states whether capital sweats or idles, below half, the next machine is a scheduling "
     "problem wearing a purchase order."
 )
-
-AUTOMATION_MODEL_CALCS: tuple[Calc, ...] = C.calcs

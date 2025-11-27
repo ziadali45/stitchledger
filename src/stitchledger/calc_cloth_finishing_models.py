@@ -8,12 +8,9 @@ shearing machine -- are the numbers a finishing range is set by.
 
 from __future__ import annotations
 
-from stitchledger.engine import Calc, grouped
+from stitchledger.engine import model_rows
 
-C = grouped("production")
-
-
-C.models(
+CLOTH_FINISHING_MODEL_CALCS = model_rows("production",
     "sanforize-residual-shrinkage|initial_shrinkage_bp:bp sanforize_reduction_bp:bp "
     "tolerance_bp:bp=300|initial:bp_frac:initial_shrinkage_bp,"
     "reduction:bp_frac:sanforize_reduction_bp,tolerance:bp_frac:tolerance_bp|residual=initial "
@@ -187,5 +184,3 @@ C.models(
     "specimen opens again, the recovered share of the fold is the grade the easy-care claim on "
     "the care label rests on.",
 )
-
-CLOTH_FINISHING_MODEL_CALCS: tuple[Calc, ...] = C.calcs

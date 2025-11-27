@@ -11,12 +11,9 @@ exact Decimal products of the stated rates.
 
 from __future__ import annotations
 
-from stitchledger.engine import Calc, grouped
+from stitchledger.engine import model_rows
 
-C = grouped("production")
-
-
-C.models(
+PRINTING_MODEL_CALCS = model_rows("production",
     "screen-print-ink-usage|"
     "garments:i colours:i ink_grams_per_garment_colour waste_bp:bp=1000 ink_cost_cents_per_kg:i|"
     "garments:positive_int:garments,colours:positive_int:colours,"
@@ -120,5 +117,3 @@ C.models(
     "and cuts cure in the same motion, so an under-cured verdict names the trade instead of "
     "letting wash-fastness find it later."
 )
-
-PRINTING_MODEL_CALCS: tuple[Calc, ...] = C.calcs

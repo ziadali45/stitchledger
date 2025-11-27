@@ -3,12 +3,9 @@ diameter, breaking force."""
 
 from __future__ import annotations
 
-from stitchledger.engine import Calc, grouped
+from stitchledger.engine import model_rows
 
-C = grouped("production")
-
-
-C.models(
+YARN_MODEL_CALCS = model_rows("production",
     "yarn-count-convert|ne|ne:positive:ne|tex=tex_from_ne(ne)|"
     "='fine' if ne >= 40 else 'medium' if ne >= 20 else 'coarse'|ne=v.quantize(ne);"
     "tex=v.quantize(tex);denier=v.quantize(tex * 9);dtex=v.quantize(tex * 10);"
@@ -42,5 +39,3 @@ C.models(
     "standard carded range, above 18 is combed or synthetic strength that can carry a lighter "
     "construction.",
 )
-
-YARN_MODEL_CALCS: tuple[Calc, ...] = C.calcs

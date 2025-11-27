@@ -278,6 +278,17 @@ def grouped(group: str) -> CalcGroup:
     return CalcGroup(group)
 
 
+def model_rows(group: str, *rows: str) -> tuple[Calc, ...]:
+    """Register one family's declared model rows under its group.
+
+    A pure model family states only its rows; the registrar binding
+    lives here once instead of being spelled in every family module.
+    """
+    registrar = CalcGroup(group)
+    registrar.models(*rows)
+    return registrar.calcs
+
+
 def _convert(param: Param, raw: object) -> Decimal | int | str:
     if param.kind == "decimal":
         return v.decimal_range(raw, param.name, "0", "100000000", allow_zero=True)

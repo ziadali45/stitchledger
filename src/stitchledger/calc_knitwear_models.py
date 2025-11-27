@@ -6,12 +6,9 @@ are weighed; each calculator states its counting model.
 
 from __future__ import annotations
 
-from stitchledger.engine import Calc, grouped
+from stitchledger.engine import model_rows
 
-C = grouped("production")
-
-
-C.models(
+KNITWEAR_MODELS_CALCS = model_rows("production",
     "knit-gauge-needles|gauge_per_inch bed_width_inch|gauge:positive:gauge_per_inch,"
     "width:positive:bed_width_inch|needles=gauge * width|knit_fine_gauge knit_coarse_gauge "
     "gauge >= 12|needle_count=v.quantize(needles, '1');pitch_mm=v.quantize(Decimal('25.4') / "
@@ -89,5 +86,3 @@ C.models(
     "breaks_per_1000_courses=v.quantize(rate, '0.001');bed_share_pct=v.quantize(share)|Needle "
     "breakage rate per thousand courses on the bed..",
 )
-
-KNITWEAR_MODELS_CALCS: tuple[Calc, ...] = C.calcs

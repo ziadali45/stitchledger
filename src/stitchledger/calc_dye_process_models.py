@@ -3,12 +3,9 @@ machine load planning."""
 
 from __future__ import annotations
 
-from stitchledger.engine import Calc, grouped
+from stitchledger.engine import model_rows
 
-C = grouped("production")
-
-
-C.models(
+DYE_PROCESS_CALCS = model_rows("production",
     "dyeing-cycle-time|"
     "start_temp_c target_temp_c heat_rate_c_per_minute hold_minutes cool_rate_c_per_minute "
     "drain_minutes=10|"
@@ -64,5 +61,3 @@ C.models(
     "stated ratio plus cold rinses at the dyeing ratio. Litres per kilogram is the figure "
     "effluent consent and water costing share, so it is stated beside the batch total."
 )
-
-DYE_PROCESS_CALCS: tuple[Calc, ...] = C.calcs
