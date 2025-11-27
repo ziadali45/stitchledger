@@ -38,36 +38,31 @@ from stitchledger.calc_sustainability_models import SUSTAINABILITY_MODEL_CALCS
 from stitchledger.calc_thermal_material_models import THERMAL_MATERIAL_CALCS
 from stitchledger.calc_uniform_people_models import UNIFORM_PEOPLE_CALCS
 from stitchledger.calc_yarn_models import YARN_MODEL_CALCS
-from stitchledger.engine import Calc, CalcResult, Values, ceil, floor, grouped
+from stitchledger.engine import Calc, CalcResult, Values, grouped
 from stitchledger.errors import out_of_range
 
 C = grouped("production")
 
 
-@C("target_pieces:i smv_minutes shift_minutes efficiency_bp:bp")
-def operators_required(values: Values) -> dict[str, object]:
-    """Headcount to hit a daily target at planned efficiency (rounded up)."""
-    target = Decimal(values.integer("target_pieces"))
-    smv = values.positive("smv_minutes")
-    minutes = values.positive("shift_minutes")
-    efficiency = Decimal(values.positive_int("efficiency_bp")) / 10_000
-    exact = target * smv / (minutes * efficiency)
-    return {"operators_exact": v.quantize(exact, "0.0001"), "operators_required": ceil(exact)}
+C.models(
+    "operators-required|target_pieces:i smv_minutes shift_minutes efficiency_bp:bp|"
+    "smv:positive:smv_minutes,minutes:positive:shift_minutes,"
+    "target_pieces:integer:target_pieces,efficiency_bp:positive_int:efficiency_bp|"
+    "target=Decimal(target_pieces);efficiency=Decimal(efficiency_bp) / 10000;exact=target * "
+    "smv / (minutes * efficiency)|-|operators_exact=v.quantize(exact, '0.0001');"
+    "operators_required=ceil(exact)|Headcount to hit a daily target at planned efficiency "
+    "(rounded up).",
+)
 
 
-@C("garments_per_marker:i plies:i marker_length_m defect_bp:bp=0")
-def lay_quantity(values: Values) -> dict[str, object]:
-    """Pieces from a lay: garments per marker times plies, less defects."""
-    per_marker = values.integer("garments_per_marker")
-    plies = values.integer("plies")
-    defect_bp = values.bp_frac("defect_bp")
-    gross = per_marker * plies
-    good = Decimal(gross) * (1 - defect_bp)
-    return {
-        "gross_pieces": gross,
-        "good_pieces": floor(good),
-        "fabric_metres": v.quantize(values.decimal("marker_length_m") * plies),
-    }
+C.models(
+    "lay-quantity|garments_per_marker:i plies:i marker_length_m defect_bp:bp=0|"
+    "per_marker:integer:garments_per_marker,plies:integer:plies,defect_bp:bp_frac:defect_bp,"
+    "marker_length_m:decimal:marker_length_m|gross=per_marker * plies;good=Decimal(gross) * (1 "
+    "- defect_bp)|-|gross_pieces=gross;good_pieces=floor(good);"
+    "fabric_metres=v.quantize(marker_length_m * plies)|Pieces from a lay: garments per marker "
+    "times plies, less defects.",
+)
 
 
 @C("swatch_grams swatch_area_cm2 spec_gsm tolerance_bp:bp=500")

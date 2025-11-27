@@ -90,22 +90,16 @@ def late_penalty(values: Values) -> dict[str, object]:
     }
 
 
-@C("amount_cents:i discount_bp:bp days_early:i")
-def invoice_discount(values: Values) -> dict[str, object]:
-    """Early-payment discount versus waiting for full terms."""
-    invoice_discount_amount = Decimal(values.integer("amount_cents"))
-    discount = invoice_discount_amount * values.bp_frac("discount_bp")
-    days_early = values.integer("days_early")
-    annualised = (
-        (discount / (invoice_discount_amount - discount) * 365 / days_early * 100)
-        if days_early and invoice_discount_amount > discount
-        else Decimal(0)
-    )
-    return {
-        "discount_cents": ceil(discount),
-        "pay_now_cents": int(invoice_discount_amount - ceil(discount)),
-        "annualised_rate_pct": v.quantize(annualised),
-    }
+C.models(
+    "invoice-discount|amount_cents:i discount_bp:bp days_early:i|days_early:integer:days_early,"
+    "amount_cents:integer:amount_cents,discount_bp:bp_frac:discount_bp|"
+    "invoice_discount_amount=Decimal(amount_cents);discount=invoice_discount_amount * "
+    "discount_bp;annualised=discount / (invoice_discount_amount - discount) * 365 / days_early "
+    "* 100 if days_early and invoice_discount_amount > discount else Decimal(0)|-|"
+    "discount_cents=ceil(discount);pay_now_cents=int(invoice_discount_amount - ceil(discount));"
+    "annualised_rate_pct=v.quantize(annualised)|Early-payment discount versus waiting for full "
+    "terms.",
+)
 
 
 @C("amount_cents:i charge_bp:bp fixed_fee_cents:i=0")

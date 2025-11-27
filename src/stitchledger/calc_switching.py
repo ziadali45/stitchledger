@@ -71,31 +71,22 @@ def aoql(values: Values) -> dict[str, object]:
     }
 
 
-@C("sample1:i accept1:i reject1:i sample2:i defect_rate_pct")
-def double_sampling_asn(values: Values) -> dict[str, object]:
-    """Average sample number of a double-sampling plan at a defect rate."""
-    first = values.positive_int("sample1")
-    accept1 = values.integer("accept1")
-    reject1 = values.positive_int("reject1")
-    second = values.positive_int("sample2")
-    if reject1 <= accept1:
-        fail("bad_double_plan", "reject1 must exceed accept1 to leave a continue zone")
-    double_sampling_rate = (
-        v.decimal_range(
-            values.decimal("defect_rate_pct"), "defect_rate_pct", "0", "100", allow_zero=True
-        )
-        / 100
-    )
-    accept_first = poisson_acceptance(first, accept1, double_sampling_rate)
-    reject_first = 1 - poisson_acceptance(first, reject1 - 1, double_sampling_rate)
-    continue_prob = max(Decimal(1) - accept_first - reject_first, Decimal(0))
-    asn = Decimal(first) + continue_prob * Decimal(second)
-    return {
-        "accept_on_first_probability": v.quantize(accept_first, "0.0001"),
-        "reject_on_first_probability": v.quantize(reject_first, "0.0001"),
-        "continue_probability": v.quantize(continue_prob, "0.0001"),
-        "average_sample_number": v.quantize(asn, "0.01"),
-    }
+C.models(
+    "double-sampling-asn|sample1:i accept1:i reject1:i sample2:i defect_rate_pct|"
+    "first:positive_int:sample1,accept1:integer:accept1,reject1:positive_int:reject1,"
+    "second:positive_int:sample2,defect_rate_pct:decimal:defect_rate_pct|"
+    "!2:bad_double_plan:reject1 must exceed accept1 to leave a continue zone::reject1 <= "
+    "accept1;double_sampling_rate=v.decimal_range(defect_rate_pct, 'defect_rate_pct', '0', "
+    "'100', allow_zero=True) / 100;accept_first=poisson_acceptance(first, accept1, "
+    "double_sampling_rate);reject_first=1 - poisson_acceptance(first, reject1 - 1, "
+    "double_sampling_rate);continue_prob=max(Decimal(1) - accept_first - reject_first, "
+    "Decimal(0));asn=Decimal(first) + continue_prob * Decimal(second)|-|"
+    "accept_on_first_probability=v.quantize(accept_first, '0.0001');"
+    "reject_on_first_probability=v.quantize(reject_first, '0.0001');"
+    "continue_probability=v.quantize(continue_prob, '0.0001');"
+    "average_sample_number=v.quantize(asn, '0.01')|Average sample number of a double-sampling "
+    "plan at a defect rate.",
+)
 
 
 @C("aql_pct ltpd_pct alpha_bp:bp=500 beta_bp:bp=1000")

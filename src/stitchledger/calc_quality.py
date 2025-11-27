@@ -26,7 +26,7 @@ from stitchledger.calc_quality_stats import QUALITY_STATS_CALCS
 from stitchledger.calc_safety_models import SAFETY_MODEL_CALCS
 from stitchledger.calc_switching import SWITCHING_CALCS
 from stitchledger.calc_workplace_models import WORKPLACE_MODEL_CALCS
-from stitchledger.engine import Calc, CalcResult, Values, grouped, poisson_acceptance
+from stitchledger.engine import Calc, CalcResult, Values, grouped
 from stitchledger.errors import fail, out_of_range
 from stitchledger.store import row_int
 
@@ -110,19 +110,15 @@ def aql_verdict(values: Values) -> dict[str, object]:
     return plan
 
 
-@C("sample_size:i accept_no:i defect_rate_pct")
-def acceptance_probability(values: Values) -> dict[str, object]:
-    """Poisson approximation of lot acceptance at a true defect rate."""
-    sample = values.integer("sample_size")
-    accept = values.integer("accept_no")
-    acceptance_probability_rate = values.decimal("defect_rate_pct") / 100
-    lam = Decimal(sample) * acceptance_probability_rate
-    prob = poisson_acceptance(sample, accept, acceptance_probability_rate)
-    return {
-        "lambda": v.quantize(lam, "0.0001"),
-        "acceptance_probability": v.quantize(prob, "0.0001"),
-        "producer_risk_pct": v.quantize((1 - prob) * 100),
-    }
+C.models(
+    "acceptance-probability|sample_size:i accept_no:i defect_rate_pct|"
+    "sample:integer:sample_size,accept:integer:accept_no,"
+    "defect_rate_pct:decimal:defect_rate_pct|acceptance_probability_rate=defect_rate_pct / 100;"
+    "lam=Decimal(sample) * acceptance_probability_rate;prob=poisson_acceptance(sample, accept, "
+    "acceptance_probability_rate)|-|lambda=v.quantize(lam, '0.0001');"
+    "acceptance_probability=v.quantize(prob, '0.0001');producer_risk_pct=v.quantize((1 - prob) "
+    "* 100)|Poisson approximation of lot acceptance at a true defect rate.",
+)
 
 
 @C("inspected:i defective:i z=1.96")

@@ -14,8 +14,7 @@ import math
 from dataclasses import dataclass
 from decimal import Decimal
 
-from stitchledger import validate as v
-from stitchledger.engine import Calc, Values, ceil, grouped, pct
+from stitchledger.engine import Calc, Values, grouped, pct
 from stitchledger.errors import fail, out_of_range
 
 C = grouped("planning")
@@ -174,25 +173,20 @@ def container_stowage(values: Values) -> dict[str, object]:
     return fields
 
 
-@C("pieces:i air_cents_per_piece:i sea_cents_per_piece:i air_share_bp:bp")
-def freight_mode_split(values: Values) -> dict[str, object]:
-    """Blended air/sea freight cost at a stated air share."""
-    freight_mode_pieces = values.positive_int("pieces")
-    air = Decimal(values.integer("air_cents_per_piece"))
-    sea = Decimal(values.integer("sea_cents_per_piece"))
-    freight_mode_share = Decimal(values.integer("air_share_bp")) / 10000
-    air_pieces = ceil(Decimal(freight_mode_pieces) * freight_mode_share)
-    sea_pieces = freight_mode_pieces - air_pieces
-    blended = Decimal(air_pieces) * air + Decimal(sea_pieces) * sea
-    all_air = Decimal(freight_mode_pieces) * air
-    return {
-        "air_pieces": air_pieces,
-        "sea_pieces": sea_pieces,
-        "blended_cost_cents": v.quantize(blended, "1"),
-        "all_air_cost_cents": v.quantize(all_air, "1"),
-        "saving_vs_all_air_cents": v.quantize(all_air - blended, "1"),
-        "blended_cents_per_piece": v.quantize(blended / freight_mode_pieces),
-    }
+C.models(
+    "freight-mode-split|pieces:i air_cents_per_piece:i sea_cents_per_piece:i air_share_bp:bp|"
+    "freight_mode_pieces:positive_int:pieces,air_cents_per_piece:integer:air_cents_per_piece,"
+    "sea_cents_per_piece:integer:sea_cents_per_piece,air_share_bp:integer:air_share_bp|"
+    "air=Decimal(air_cents_per_piece);sea=Decimal(sea_cents_per_piece);"
+    "freight_mode_share=Decimal(air_share_bp) / 10000;"
+    "air_pieces=ceil(Decimal(freight_mode_pieces) * freight_mode_share);"
+    "sea_pieces=freight_mode_pieces - air_pieces;blended=Decimal(air_pieces) * air + "
+    "Decimal(sea_pieces) * sea;all_air=Decimal(freight_mode_pieces) * air|-|"
+    "air_pieces=air_pieces;sea_pieces=sea_pieces;blended_cost_cents=v.quantize(blended, '1');"
+    "all_air_cost_cents=v.quantize(all_air, '1');saving_vs_all_air_cents=v.quantize(all_air - "
+    "blended, '1');blended_cents_per_piece=v.quantize(blended / freight_mode_pieces)|Blended "
+    "air/sea freight cost at a stated air share.",
+)
 
 
 C.models(

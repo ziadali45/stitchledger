@@ -170,38 +170,25 @@ def pallet_load_plan(values: Values) -> CalcResult:
     }
 
 
-@C("pieces:i length_cm width_cm height_cm actual_kg_per_piece rate_cents_per_kg:i divisor=6000")
-def air_freight_chargeable_weight(values: Values) -> CalcResult:
-    """Air freight charge on the greater of actual and volumetric weight.
-
-    Airlines price the space a carton denies other cargo: volumetric
-    weight divides cubic centimetres by the stated divisor, and the
-    chargeable weight is whichever basis is heavier. The basis is
-    named because repacking only pays when volume is the basis.
-    """
-    air_freight_pieces = values.positive_int("pieces")
-    volume_cm3 = (
-        values.positive("length_cm") * values.positive("width_cm") * values.positive("height_cm")
-    )
-    divisor = values.positive("divisor")
-    volumetric_per_piece = volume_cm3 / divisor
-    actual_per_piece = values.positive("actual_kg_per_piece")
-    chargeable_per_piece = max(volumetric_per_piece, actual_per_piece)
-    chargeable_total = chargeable_per_piece * air_freight_pieces
-    rate = Decimal(values.positive_int("rate_cents_per_kg"))
-    return (
-        "repack_worthwhile"
-        if volumetric_per_piece > actual_per_piece * Decimal("1.25")
-        else "packing_density_ok"
-    ), {
-        "pieces": air_freight_pieces,
-        "volumetric_kg_per_piece": v.quantize(volumetric_per_piece, "0.0001"),
-        "actual_kg_per_piece": v.quantize(actual_per_piece, "0.0001"),
-        "chargeable_kg_per_piece": v.quantize(chargeable_per_piece, "0.0001"),
-        "chargeable_total_kg": v.quantize(chargeable_total, "0.0001"),
-        "freight_charge_cents": ceil(chargeable_total * rate),
-        "basis": "volumetric" if volumetric_per_piece > actual_per_piece else "actual",
-    }
+C.models(
+    "air-freight-chargeable-weight|pieces:i length_cm width_cm height_cm actual_kg_per_piece "
+    "rate_cents_per_kg:i divisor=6000|air_freight_pieces:positive_int:pieces,"
+    "divisor:positive:divisor,actual_per_piece:positive:actual_kg_per_piece,"
+    "length_cm:positive:length_cm,width_cm:positive:width_cm,height_cm:positive:height_cm,"
+    "rate_cents_per_kg:positive_int:rate_cents_per_kg|volume_cm3=length_cm * width_cm * "
+    "height_cm;volumetric_per_piece=volume_cm3 / divisor;"
+    "chargeable_per_piece=max(volumetric_per_piece, actual_per_piece);"
+    "chargeable_total=chargeable_per_piece * air_freight_pieces;"
+    "rate=Decimal(rate_cents_per_kg)|repack_worthwhile packing_density_ok volumetric_per_piece "
+    "> actual_per_piece * Decimal('1.25')|air_freight_pieces=air_freight_pieces;"
+    "volumetric_kg_per_piece=v.quantize(volumetric_per_piece, '0.0001');"
+    "actual_per_piece=v.quantize(actual_per_piece, '0.0001');"
+    "chargeable_kg_per_piece=v.quantize(chargeable_per_piece, '0.0001');"
+    "chargeable_total_kg=v.quantize(chargeable_total, '0.0001');"
+    "freight_charge_cents=ceil(chargeable_total * rate);basis='volumetric' if "
+    "volumetric_per_piece > actual_per_piece else 'actual'|Air freight charge on the greater "
+    "of actual and volumetric weight.",
+)
 
 
 C.models(
