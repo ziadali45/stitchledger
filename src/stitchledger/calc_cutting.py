@@ -7,25 +7,20 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.calc_operations import OPERATIONS_CALCS
 from stitchledger.calc_sewing import SEWING_CALCS
-from stitchledger.engine import Calc, Values, ceil, grouped, pct
+from stitchledger.engine import Calc, Values, grouped, pct
 from stitchledger.errors import out_of_range
 
 C = grouped("production")
 
 
-@C("seam_length_m thread_ratio quantity:i cone_metres")
-def thread_consumption(values: Values) -> dict[str, object]:
-    """Thread metres per garment from seam length and stitch density."""
-    seam_m = values.positive("seam_length_m")
-    ratio_factor = values.positive("thread_ratio")
-    qty = Decimal(values.integer("quantity"))
-    per_garment = seam_m * ratio_factor
-    cones = ceil(per_garment * qty / values.positive("cone_metres"))
-    return {
-        "thread_per_garment_m": v.quantize(per_garment),
-        "total_thread_m": v.quantize(per_garment * qty),
-        "cones_required": cones,
-    }
+C.models(
+    "thread-consumption|seam_length_m thread_ratio quantity:i cone_metres|"
+    "seam_m:positive:seam_length_m,ratio_factor:positive:thread_ratio,"
+    "quantity:integer:quantity,cone_metres:positive:cone_metres|qty=Decimal(quantity);"
+    "per_garment=seam_m * ratio_factor;cones=ceil(per_garment * qty / cone_metres)|-|"
+    "thread_per_garment_m=v.quantize(per_garment);total_thread_m=v.quantize(per_garment * qty);"
+    "cones_required=cones|Thread metres per garment from seam length and stitch density.",
+)
 
 
 @C("marker_length_m fabric_width_m pattern_area_m2 garments_in_marker:i")

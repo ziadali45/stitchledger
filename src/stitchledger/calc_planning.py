@@ -55,17 +55,13 @@ def lead_time(values: Values) -> dict[str, object]:
     return {"critical_path_days": lead_time_total, "material_days": max(stages[0], stages[1])}
 
 
-@C("quantity:i pieces_per_carton:i carton_weight_kg=12")
-def carton_count(values: Values) -> dict[str, object]:
-    """Cartons and gross weight."""
-    qty = values.integer("quantity")
-    per_carton = values.positive_int("pieces_per_carton")
-    cartons = -(-qty // per_carton)
-    return {
-        "cartons": cartons,
-        "last_carton_pieces": qty - (cartons - 1) * per_carton if cartons else 0,
-        "gross_weight_kg": v.quantize(Decimal(cartons) * values.decimal("carton_weight_kg")),
-    }
+C.models(
+    "carton-count|quantity:i pieces_per_carton:i carton_weight_kg=12|qty:integer:quantity,"
+    "per_carton:positive_int:pieces_per_carton,carton_weight_kg:decimal:carton_weight_kg|"
+    "cartons=-(-qty // per_carton)|-|cartons=cartons;last_carton_pieces=qty - (cartons - 1) * "
+    "per_carton if cartons else 0;gross_weight_kg=v.quantize(Decimal(cartons) * "
+    "carton_weight_kg)|Cartons and gross weight.",
+)
 
 
 C.models(
@@ -122,20 +118,17 @@ def eoq(values: Values) -> dict[str, object]:
     return {"eoq_units": math.ceil(qty), "orders_per_year": v.quantize(Decimal(str(annual / qty)))}
 
 
-@C("first_unit_minutes cumulative_units:i learning_rate_pct=85")
-def learning_curve(values: Values) -> dict[str, object]:
-    """Unit time after cumulative output doubles at a learning rate."""
-    first = values.positive("first_unit_minutes")
-    units = values.integer("cumulative_units")
-    learning_curve_rate = float(values.decimal("learning_rate_pct")) / 100
-    if units <= 0 or not 0 < learning_curve_rate <= 1:
-        raise out_of_range("units positive and learning rate in (0,100]")
-    exponent = math.log(learning_curve_rate) / math.log(2)
-    unit_time = float(first) * units**exponent
-    return {
-        "unit_minutes": v.quantize(Decimal(str(unit_time)), "0.0001"),
-        "improvement_pct": v.quantize(Decimal(str((1 - unit_time / float(first)) * 100))),
-    }
+C.models(
+    "learning-curve|first_unit_minutes cumulative_units:i learning_rate_pct=85|"
+    "first:positive:first_unit_minutes,units:integer:cumulative_units,"
+    "learning_rate_pct:decimal:learning_rate_pct|learning_curve_rate=float(learning_rate_pct) "
+    "/ 100;!2:out_of_range:units positive and learning rate in (0,100]::units <= 0 or not 0 < "
+    "learning_curve_rate <= 1;exponent=math.log(learning_curve_rate) / math.log(2);"
+    "unit_time=float(first) * units ** exponent|-|"
+    "unit_minutes=v.quantize(Decimal(str(unit_time)), '0.0001');"
+    "improvement_pct=v.quantize(Decimal(str((1 - unit_time / float(first)) * 100)))|Unit time "
+    "after cumulative output doubles at a learning rate.",
+)
 
 
 @C("period_1 period_2 period_3")
@@ -178,25 +171,21 @@ def size_curve_check(values: Values) -> dict[str, object]:
     return {"rows": size_curve_rows, "total_pieces": int(size_curve_total)}
 
 
-@C("quantity:i smv_minutes working_days:i shift_minutes=480 efficiency_bp:bp=8000")
-def operators_for_date(values: Values) -> dict[str, object]:
-    """Operators needed to finish a quantity in the working days left."""
-    operators_for_quantity = Decimal(values.integer("quantity"))
-    smv = values.positive("smv_minutes")
-    operators_for_days = values.integer("working_days")
-    minutes = values.positive("shift_minutes")
-    efficiency = Decimal(values.integer("efficiency_bp")) / 10000
-    if operators_for_days <= 0 or efficiency <= 0:
-        raise out_of_range("working_days and efficiency must be positive")
-    required_minutes = operators_for_quantity * smv / efficiency
-    per_operator = minutes * operators_for_days
-    operators_for_operators = math.ceil(required_minutes / per_operator)
-    return {
-        "required_minutes": v.quantize(required_minutes, "0.01"),
-        "minutes_per_operator": v.quantize(per_operator, "0.01"),
-        "operators_required": operators_for_operators,
-        "utilisation_pct": pct(required_minutes, per_operator * operators_for_operators),
-    }
+C.models(
+    "operators-for-date|quantity:i smv_minutes working_days:i shift_minutes=480 "
+    "efficiency_bp:bp=8000|smv:positive:smv_minutes,operators_for_days:integer:working_days,"
+    "minutes:positive:shift_minutes,quantity:integer:quantity,"
+    "efficiency_bp:integer:efficiency_bp|operators_for_quantity=Decimal(quantity);"
+    "efficiency=Decimal(efficiency_bp) / 10000;!2:out_of_range:operators_for_days and "
+    "efficiency must be positive::operators_for_days <= 0 or efficiency <= 0;"
+    "required_minutes=operators_for_quantity * smv / efficiency;per_operator=minutes * "
+    "operators_for_days;operators_for_operators=math.ceil(required_minutes / per_operator)|-|"
+    "required_minutes=v.quantize(required_minutes, '0.01');"
+    "minutes_per_operator=v.quantize(per_operator, '0.01');"
+    "operators_required=operators_for_operators;utilisation_pct=pct(required_minutes, "
+    "per_operator * operators_for_operators)|Operators needed to finish a quantity in the "
+    "working days left.",
+)
 
 
 C.models(

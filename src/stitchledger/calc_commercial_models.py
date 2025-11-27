@@ -51,37 +51,23 @@ def discount_ladder_margin(values: Values) -> CalcResult:
     }
 
 
-@C("price_cut_bp:bp elasticity price_cents:i cost_cents:i quantity:i")
-def price_elasticity_margin(values: Values) -> CalcResult:
-    """Margin effect of a price cut under stated demand elasticity.
-
-    Quantity responds by elasticity times the price change; total
-    margin after the move is compared with before, because a price
-    cut that wins volume can still lose money on every extra piece
-    the line must sew at the thinner margin.
-    """
-    change = -values.bp_frac("price_cut_bp")
-    elasticity = values.decimal("elasticity")
-    if elasticity < 0:
-        raise out_of_range("elasticity is stated as a positive magnitude")
-    price = Decimal(values.positive_int("price_cents"))
-    cost = Decimal(values.positive_int("cost_cents"))
-    price_elasticity_quantity = Decimal(values.positive_int("quantity"))
-    new_price = price * (1 + change)
-    if new_price <= 0:
-        raise out_of_range("price change drives price to zero or below")
-    new_quantity = price_elasticity_quantity * (1 - elasticity * change)
-    if new_quantity < 0:
-        raise out_of_range("elasticity response drives quantity below zero")
-    margin_before = (price - cost) * price_elasticity_quantity
-    margin_after = (new_price - cost) * new_quantity
-    return "cut_pays" if margin_after > margin_before else "cut_loses", {
-        "new_price_cents": v.quantize(new_price),
-        "new_quantity": v.quantize(new_quantity),
-        "margin_before_cents": ceil(margin_before),
-        "margin_after_cents": ceil(margin_after),
-        "margin_change_cents": ceil(margin_after - margin_before),
-    }
+C.models(
+    "price-elasticity-margin|price_cut_bp:bp elasticity price_cents:i cost_cents:i quantity:i|"
+    "elasticity:decimal:elasticity,price_cut_bp:bp_frac:price_cut_bp,"
+    "price_cents:positive_int:price_cents,cost_cents:positive_int:cost_cents,"
+    "quantity:positive_int:quantity|change=-price_cut_bp;!2:out_of_range:elasticity is stated "
+    "as a positive magnitude::elasticity < 0;price=Decimal(price_cents);"
+    "cost=Decimal(cost_cents);price_elasticity_quantity=Decimal(quantity);new_price=price * (1 "
+    "+ change);!2:out_of_range:price change drives price to zero or below::new_price <= 0;"
+    "new_quantity=price_elasticity_quantity * (1 - elasticity * change);"
+    "!2:out_of_range:elasticity response drives quantity below zero::new_quantity < 0;"
+    "margin_before=(price - cost) * price_elasticity_quantity;margin_after=(new_price - cost) "
+    "* new_quantity|cut_pays cut_loses margin_after > margin_before|"
+    "new_price_cents=v.quantize(new_price);new_quantity=v.quantize(new_quantity);"
+    "margin_before_cents=ceil(margin_before);margin_after_cents=ceil(margin_after);"
+    "margin_change_cents=ceil(margin_after - margin_before)|Margin effect of a price cut under "
+    "stated demand elasticity.",
+)
 
 
 C.models(

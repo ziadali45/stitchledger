@@ -210,39 +210,23 @@ C.models(
 )
 
 
-@C("occupants:i exit_widths_m:t travel_distance_m max_travel_m=45 width_mm_per_person=5")
-def fire_exit_capacity(values: Values) -> CalcResult:
-    """Exit width capacity and travel distance for an occupied floor.
-
-    Required clear width scales with occupant count at a stated
-    millimetres-per-person rate; a single wide exit still fails the
-    resilience test if it carries most of the width, because fire
-    can block one route. Travel distance is checked separately.
-    """
-    occupants = values.positive_int("occupants")
-    exit_widths = values.decimal_list("exit_widths_m")
-    if any(width <= 0 for width in exit_widths):
-        raise out_of_range("exit_widths_m entries must be positive")
-    travel = values.decimal("travel_distance_m")
-    max_travel = values.positive("max_travel_m")
-    required_width = Decimal(occupants) * values.decimal("width_mm_per_person") / 1000
-    provided_width = sum(exit_widths, Decimal(0))
-    widest_share = max(exit_widths) / provided_width
-    capacity_ok = provided_width >= required_width
-    travel_ok = travel <= max_travel
-    return (
-        "egress_adequate"
-        if capacity_ok and travel_ok and widest_share <= Decimal("0.7")
-        else "egress_inadequate"
-    ), {
-        "occupants": occupants,
-        "exits": len(exit_widths),
-        "required_width_m": v.quantize(required_width, "0.0001"),
-        "provided_width_m": v.quantize(provided_width, "0.0001"),
-        "width_margin_m": v.quantize(provided_width - required_width, "0.0001"),
-        "widest_exit_share_pct": pct(max(exit_widths), provided_width),
-        "travel_distance_m": v.quantize(travel),
-    }
+C.models(
+    "fire-exit-capacity|occupants:i exit_widths_m:t travel_distance_m max_travel_m=45 "
+    "width_mm_per_person=5|occupants:positive_int:occupants,"
+    "exit_widths:decimal_list:exit_widths_m,travel:decimal:travel_distance_m,"
+    "max_travel:positive:max_travel_m,width_mm_per_person:decimal:width_mm_per_person|"
+    "!2:out_of_range:exit_widths entries must be positive::any((width <= 0 for width in "
+    "exit_widths));required_width=Decimal(occupants) * width_mm_per_person / 1000;"
+    "provided_width=sum(exit_widths, Decimal(0));widest_share=max(exit_widths) / "
+    "provided_width;capacity_ok=provided_width >= required_width;travel_ok=travel <= "
+    "max_travel|egress_adequate egress_inadequate capacity_ok and travel_ok and (widest_share "
+    "<= Decimal('0.7'))|occupants=occupants;exits=len(exit_widths);"
+    "required_width_m=v.quantize(required_width, '0.0001');"
+    "provided_width_m=v.quantize(provided_width, '0.0001');"
+    "width_margin_m=v.quantize(provided_width - required_width, '0.0001');"
+    "widest_exit_share_pct=pct(max(exit_widths), provided_width);travel=v.quantize(travel)|"
+    "Exit width capacity and travel distance for an occupied floor.",
+)
 
 
 C.models(

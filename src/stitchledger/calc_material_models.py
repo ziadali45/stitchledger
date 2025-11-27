@@ -118,103 +118,61 @@ def wash_recipe_costing(values: Values) -> CalcResult:
     }
 
 
-@C(
-    "stitches_per_garment:i heads:i rpm garments:i efficiency_bp:bp "
-    "thread_m_per_1000_stitches thread_price_cents_per_km machine_rate_cents_per_hour:i"
+C.models(
+    "embroidery-stitch-costing|stitches_per_garment:i heads:i rpm garments:i efficiency_bp:bp "
+    "thread_m_per_1000_stitches thread_price_cents_per_km machine_rate_cents_per_hour:i|"
+    "stitches:positive_int:stitches_per_garment,heads:positive_int:heads,rpm:positive:rpm,"
+    "embroidery_stitch_garments:positive_int:garments,efficiency:bp_frac:efficiency_bp,"
+    "thread_m_per_1000_stitches:decimal:thread_m_per_1000_stitches,"
+    "thread_price_cents_per_km:decimal:thread_price_cents_per_km,"
+    "machine_rate_cents_per_hour:positive_int:machine_rate_cents_per_hour|"
+    "!2:out_of_range:efficiency must be positive::efficiency <= 0;"
+    "batches=ceil(Decimal(embroidery_stitch_garments) / heads);"
+    "minutes_per_batch=Decimal(stitches) / (rpm * efficiency);machine_hours=Decimal(batches) * "
+    "minutes_per_batch / 60;thread_metres=Decimal(stitches * embroidery_stitch_garments) * "
+    "thread_m_per_1000_stitches / 1000;thread_cost=thread_metres / 1000 * "
+    "thread_price_cents_per_km;machine_cost=machine_hours * machine_rate_cents_per_hour;"
+    "total_cost=thread_cost + machine_cost|='embroidery_costed'|batches=batches;"
+    "minutes_per_batch=v.quantize(minutes_per_batch);machine_hours=v.quantize(machine_hours, "
+    "'0.0001');thread_metres=v.quantize(thread_metres);thread_cost_cents=ceil(thread_cost);"
+    "machine_cost_cents=ceil(machine_cost);total_cost_cents=ceil(total_cost);"
+    "cost_per_garment_cents=v.quantize(total_cost / embroidery_stitch_garments, '0.0001')|"
+    "Embroidery time and thread cost from stitch count and head count.",
 )
-def embroidery_stitch_costing(values: Values) -> CalcResult:
-    """Embroidery time and thread cost from stitch count and head count.
-
-    Multi-head machines sew a batch per cycle, so garment count
-    rounds up to whole batches; the last part-filled batch still
-    occupies the machine. Thread use scales with total stitches,
-    while machine cost scales with batch time at stated efficiency.
-    """
-    stitches = values.positive_int("stitches_per_garment")
-    heads = values.positive_int("heads")
-    rpm = values.positive("rpm")
-    embroidery_stitch_garments = values.positive_int("garments")
-    efficiency = values.bp_frac("efficiency_bp")
-    if efficiency <= 0:
-        raise out_of_range("efficiency_bp must be positive")
-    batches = ceil(Decimal(embroidery_stitch_garments) / heads)
-    minutes_per_batch = Decimal(stitches) / (rpm * efficiency)
-    machine_hours = Decimal(batches) * minutes_per_batch / 60
-    thread_metres = (
-        Decimal(stitches * embroidery_stitch_garments)
-        * values.decimal("thread_m_per_1000_stitches")
-        / 1000
-    )
-    thread_cost = thread_metres / 1000 * values.decimal("thread_price_cents_per_km")
-    machine_cost = machine_hours * values.positive_int("machine_rate_cents_per_hour")
-    total_cost = thread_cost + machine_cost
-    return "embroidery_costed", {
-        "batches": batches,
-        "minutes_per_batch": v.quantize(minutes_per_batch),
-        "machine_hours": v.quantize(machine_hours, "0.0001"),
-        "thread_metres": v.quantize(thread_metres),
-        "thread_cost_cents": ceil(thread_cost),
-        "machine_cost_cents": ceil(machine_cost),
-        "total_cost_cents": ceil(total_cost),
-        "cost_per_garment_cents": v.quantize(total_cost / embroidery_stitch_garments, "0.0001"),
-    }
 
 
-@C("initial_conc_g_per_litre final_conc_g_per_litre liquor_litres fabric_kg salt_g_per_litre=0")
-def dye_bath_exhaustion(values: Values) -> CalcResult:
-    """Dye exhaustion, uptake and residual dye left in the bath.
-
-    Exhaustion compares bath concentration before and after dyeing;
-    uptake restates the same dye mass per kilogram of fabric, and
-    residual dye is the effluent load the treatment plant inherits.
-    Salt is priced in mass because it leaves with the bath too.
-    """
-    initial = values.positive("initial_conc_g_per_litre")
-    final = values.decimal("final_conc_g_per_litre")
-    if final > initial:
-        raise out_of_range("final concentration cannot exceed initial")
-    liquor = values.positive("liquor_litres")
-    fabric = values.positive("fabric_kg")
-    exhausted_g = (initial - final) * liquor
-    exhaustion = (initial - final) / initial
-    return "exhaustion_good" if exhaustion >= Decimal("0.8") else "exhaustion_poor", {
-        "exhaustion_pct": pct(initial - final, initial),
-        "dye_uptake_g_per_kg": v.quantize(exhausted_g / fabric, "0.0001"),
-        "residual_dye_kg": v.quantize(final * liquor / 1000, "0.0001"),
-        "liquor_ratio_litres_per_kg": v.quantize(liquor / fabric, "0.0001"),
-        "salt_kg": v.quantize(values.decimal("salt_g_per_litre") * liquor / 1000, "0.0001"),
-    }
+C.models(
+    "dye-bath-exhaustion|initial_conc_g_per_litre final_conc_g_per_litre liquor_litres "
+    "fabric_kg salt_g_per_litre=0|initial:positive:initial_conc_g_per_litre,"
+    "final:decimal:final_conc_g_per_litre,liquor:positive:liquor_litres,"
+    "fabric:positive:fabric_kg,salt_g_per_litre:decimal:salt_g_per_litre|!2:out_of_range:final "
+    "concentration cannot exceed initial::final > initial;exhausted_g=(initial - final) * "
+    "liquor;exhaustion=(initial - final) / initial|exhaustion_good exhaustion_poor exhaustion "
+    ">= Decimal('0.8')|exhaustion_pct=pct(initial - final, initial);"
+    "dye_uptake_g_per_kg=v.quantize(exhausted_g / fabric, '0.0001');"
+    "residual_dye_kg=v.quantize(final * liquor / 1000, '0.0001');"
+    "liquor_ratio_litres_per_kg=v.quantize(liquor / fabric, '0.0001');"
+    "salt_kg=v.quantize(salt_g_per_litre * liquor / 1000, '0.0001')|Dye exhaustion, uptake and "
+    "residual dye left in the bath.",
+)
 
 
-@C("required_area_m2 roll_width_m roll_length_m shrinkage_bp:bp=0 defect_bp:bp=0 pieces:i")
-def interlining_fusing_yield(values: Values) -> CalcResult:
-    """Interlining rolls to buy after shrinkage and defect allowances.
-
-    Fusing shrinkage and inspection defects consume area before a
-    single collar is cut, so the net pattern area grosses up by
-    both allowances before rounding to whole rolls. Surplus area
-    is stated against the grossed requirement, not the net.
-    """
-    required = values.positive("required_area_m2")
-    roll_area = values.positive("roll_width_m") * values.positive("roll_length_m")
-    shrinkage = values.bp_frac("shrinkage_bp")
-    defect = values.bp_frac("defect_bp")
-    if shrinkage >= 1 or defect >= 1:
-        raise out_of_range("shrinkage_bp and defect_bp must be below 10000")
-    interlining_fusing_pieces = values.positive_int("pieces")
-    gross_required = required / ((1 - shrinkage) * (1 - defect))
-    rolls = ceil(gross_required / roll_area)
-    purchased = Decimal(rolls) * roll_area
-    return "rolls_planned", {
-        "net_area_m2": v.quantize(required, "0.0001"),
-        "gross_required_m2": v.quantize(gross_required, "0.0001"),
-        "roll_area_m2": v.quantize(roll_area, "0.0001"),
-        "rolls": rolls,
-        "purchased_area_m2": v.quantize(purchased, "0.0001"),
-        "surplus_area_m2": v.quantize(purchased - gross_required, "0.0001"),
-        "area_utilisation_pct": pct(gross_required, purchased),
-        "net_area_per_piece_m2": v.quantize(required / interlining_fusing_pieces, "0.0001"),
-    }
+C.models(
+    "interlining-fusing-yield|required_area_m2 roll_width_m roll_length_m shrinkage_bp:bp=0 "
+    "defect_bp:bp=0 pieces:i|required:positive:required_area_m2,shrinkage:bp_frac:shrinkage_bp,"
+    "defect:bp_frac:defect_bp,interlining_fusing_pieces:positive_int:pieces,"
+    "roll_width_m:positive:roll_width_m,roll_length_m:positive:roll_length_m|"
+    "roll_area=roll_width_m * roll_length_m;!2:out_of_range:shrinkage and defect must be below "
+    "10000::shrinkage >= 1 or defect >= 1;gross_required=required / ((1 - shrinkage) * (1 - "
+    "defect));rolls=ceil(gross_required / roll_area);purchased=Decimal(rolls) * roll_area|"
+    "='rolls_planned'|net_area_m2=v.quantize(required, '0.0001');"
+    "gross_required_m2=v.quantize(gross_required, '0.0001');roll_area_m2=v.quantize(roll_area, "
+    "'0.0001');rolls=rolls;purchased_area_m2=v.quantize(purchased, '0.0001');"
+    "surplus_area_m2=v.quantize(purchased - gross_required, '0.0001');"
+    "area_utilisation_pct=pct(gross_required, purchased);"
+    "net_area_per_piece_m2=v.quantize(required / interlining_fusing_pieces, '0.0001')|"
+    "Interlining rolls to buy after shrinkage and defect allowances.",
+)
 
 
 C.models(

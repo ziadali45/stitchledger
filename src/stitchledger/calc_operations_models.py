@@ -200,39 +200,20 @@ C.models(
 )
 
 
-@C("metres speed_m_per_minute tables:i total_stop_minutes=0")
-def inspection_table_throughput(values: Values) -> CalcResult:
-    """Fabric inspection hours from table speed and defect stop time.
-
-    Inspection runs at table speed until defects stop the roll for
-    marking and cutting out; stop minutes are charged across tables
-    in parallel. Effective metres per hour is the rate planning
-    should use, not the table's nameplate speed.
-    """
-    fabric_metres = values.positive("metres")
-    table_speed = values.positive("speed_m_per_minute")
-    table_count = values.positive_int("tables")
-    stop_minutes = (
-        values.decimal("total_stop_minutes") if "total_stop_minutes" in values else Decimal(0)
-    )
-    running_minutes = fabric_metres / (table_speed * table_count)
-    elapsed_minutes = running_minutes + stop_minutes / table_count
-    elapsed_hours = elapsed_minutes / 60
-    return (
-        "inspection_stop_heavy"
-        if stop_minutes / table_count > running_minutes / 4
-        else "inspection_flowing"
-    ), {
-        "metres": v.quantize(fabric_metres, "0.001"),
-        "tables": table_count,
-        "running_minutes": v.quantize(running_minutes),
-        "elapsed_minutes": v.quantize(elapsed_minutes),
-        "elapsed_hours": v.quantize(elapsed_hours, "0.0001"),
-        "effective_metres_per_hour": v.quantize(fabric_metres / elapsed_hours),
-        "stop_share_pct": pct(stop_minutes / table_count, elapsed_minutes)
-        if elapsed_minutes
-        else None,
-    }
+C.models(
+    "inspection-table-throughput|metres speed_m_per_minute tables:i total_stop_minutes=0|"
+    "fabric_metres:positive:metres,table_speed:positive:speed_m_per_minute,"
+    "table_count:positive_int:tables,total_stop_minutes:decimal:total_stop_minutes|"
+    "stop_minutes=total_stop_minutes;running_minutes=fabric_metres / (table_speed * "
+    "table_count);elapsed_minutes=running_minutes + stop_minutes / table_count;"
+    "elapsed_hours=elapsed_minutes / 60|inspection_stop_heavy inspection_flowing stop_minutes "
+    "/ table_count > running_minutes / 4|metres=v.quantize(fabric_metres, '0.001');"
+    "tables=table_count;running_minutes=v.quantize(running_minutes);"
+    "elapsed_minutes=v.quantize(elapsed_minutes);elapsed_hours=v.quantize(elapsed_hours, "
+    "'0.0001');effective_metres_per_hour=v.quantize(fabric_metres / elapsed_hours);"
+    "stop_share_pct=pct(stop_minutes / table_count, elapsed_minutes) if elapsed_minutes else "
+    "None|Fabric inspection hours from table speed and defect stop time.",
+)
 
 
 C.models(

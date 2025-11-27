@@ -11,55 +11,40 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, Values, ceil, grouped
+from stitchledger.engine import Calc, Values, grouped
 from stitchledger.errors import fail
 
 C = grouped("planning")
 
 
-@C("days_left remaining_minutes daily_capacity_minutes")
-def critical_ratio(values: Values) -> dict[str, object]:
-    """Business days left per working day of remaining work."""
-    critical_ratio_capacity = values.positive("daily_capacity_minutes")
-    remaining = values.positive("remaining_minutes")
-    work_days = remaining / critical_ratio_capacity
-    ratio = values.decimal("days_left") / work_days
-    critical_ratio_state = (
-        "expedite" if ratio < 1 else "tight" if ratio < Decimal("1.5") else "feasible"
-    )
-    return {
-        "work_days": v.quantize(work_days, "0.001"),
-        "critical_ratio": v.quantize(ratio, "0.001"),
-        "state": critical_ratio_state,
-    }
+C.models(
+    "critical-ratio|days_left remaining_minutes daily_capacity_minutes|"
+    "critical_ratio_capacity:positive:daily_capacity_minutes,"
+    "remaining:positive:remaining_minutes,days_left:decimal:days_left|work_days=remaining / "
+    "critical_ratio_capacity;ratio=days_left / work_days;critical_ratio_state='expedite' if "
+    "ratio < 1 else 'tight' if ratio < Decimal('1.5') else 'feasible'|-|"
+    "work_days=v.quantize(work_days, '0.001');critical_ratio=v.quantize(ratio, '0.001');"
+    "state=critical_ratio_state|Business days left per working day of remaining work.",
+)
 
 
-@C("daily_demand:i lead_days safety_bp:bp=1000 container_qty:i")
-def kanban_cards(values: Values) -> dict[str, object]:
-    """Pull cards to cover lead-time demand plus safety, by container."""
-    demand = values.positive_int("daily_demand")
-    lead = values.positive("lead_days")
-    container = values.positive_int("container_qty")
-    covered = Decimal(demand) * lead * (1 + values.bp_frac("safety_bp"))
-    cards = ceil(covered / container)
-    return {
-        "demand_to_cover": v.quantize(covered, "0.01"),
-        "cards": cards,
-        "max_inventory": cards * container,
-    }
+C.models(
+    "kanban-cards|daily_demand:i lead_days safety_bp:bp=1000 container_qty:i|"
+    "demand:positive_int:daily_demand,lead:positive:lead_days,"
+    "container:positive_int:container_qty,safety_bp:bp_frac:safety_bp|covered=Decimal(demand) "
+    "* lead * (1 + safety_bp);cards=ceil(covered / container)|-|"
+    "demand_to_cover=v.quantize(covered, '0.01');cards=cards;max_inventory=cards * container|"
+    "Pull cards to cover lead-time demand plus safety, by container.",
+)
 
 
-@C("throughput_per_day flow_days buffer_bp:bp=1000")
-def conwip_limit(values: Values) -> dict[str, object]:
-    """Constant-WIP cap from Little's law at a stated flow time."""
-    throughput = values.positive("throughput_per_day")
-    flow = values.positive("flow_days")
-    exact = throughput * flow * (1 + values.bp_frac("buffer_bp"))
-    return {
-        "exact_wip": v.quantize(exact, "0.01"),
-        "wip_cap_pieces": ceil(exact),
-        "flow_days": v.quantize(flow, "0.01"),
-    }
+C.models(
+    "conwip-limit|throughput_per_day flow_days buffer_bp:bp=1000|"
+    "throughput:positive:throughput_per_day,flow:positive:flow_days,"
+    "buffer_bp:bp_frac:buffer_bp|exact=throughput * flow * (1 + buffer_bp)|-|"
+    "exact_wip=v.quantize(exact, '0.01');wip_cap_pieces=ceil(exact);flow_days=v.quantize(flow, "
+    "'0.01')|Constant-WIP cap from Little's law at a stated flow time.",
+)
 
 
 @C("style_a_share_bp:bp style_b_share_bp:bp daily_pieces:i shift_minutes=480")
