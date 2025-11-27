@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from stitchledger import validate as v
 from stitchledger.calc_margin import MARGIN_CALCS
 from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped
 from stitchledger.errors import out_of_range
@@ -35,27 +34,19 @@ def penalty_cap_headroom(values: Values) -> CalcResult:
     }
 
 
-@C("order_value_cents:i discount_bp:bp days_early:i holding_cents_per_day:i")
-def early_ship_discount(values: Values) -> CalcResult:
-    """Buyer early-shipment discount against holding finished goods.
-
-    Shipping early earns a discount but saves warehousing and frees the
-    cash cycle; the net decides whether pulling a vessel forward pays.
-    """
-    order_value = Decimal(values.positive_int("order_value_cents"))
-    discount = order_value * values.bp_frac("discount_bp")
-    days_early = values.positive_int("days_early")
-    holding_per_day = Decimal(values.integer("holding_cents_per_day"))
-    if holding_per_day < 0:
-        raise out_of_range("holding cost cannot be negative")
-    holding_saved = holding_per_day * days_early
-    net = holding_saved - discount
-    return "ship_early" if net >= 0 else "hold", {
-        "discount_cents": ceil(discount),
-        "holding_saved_cents": ceil(holding_saved),
-        "net_cents": ceil(net),
-        "net_usd": v.format_money(ceil(net)),
-    }
+C.models(
+    "early-ship-discount|order_value_cents:i discount_bp:bp days_early:i "
+    "holding_cents_per_day:i|days_early:positive_int:days_early,"
+    "order_value_cents:positive_int:order_value_cents,discount_bp:bp_frac:discount_bp,"
+    "holding_cents_per_day:integer:holding_cents_per_day|"
+    "order_value=Decimal(order_value_cents);discount=order_value * discount_bp;"
+    "holding_per_day=Decimal(holding_cents_per_day);!2:out_of_range:holding cost cannot be "
+    "negative::holding_per_day < 0;holding_saved=holding_per_day * days_early;"
+    "net=holding_saved - discount|ship_early hold net >= 0|discount_cents=ceil(discount);"
+    "holding_saved_cents=ceil(holding_saved);net_cents=ceil(net);"
+    "net_usd=v.format_money(ceil(net))|Buyer early-shipment discount against holding finished "
+    "goods.",
+)
 
 
 @C("order_value_cents:i penalty_bp_per_week:bp cap_bp:bp=1000 weeks:i")

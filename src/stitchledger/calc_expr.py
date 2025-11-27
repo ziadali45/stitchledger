@@ -14,11 +14,24 @@ from __future__ import annotations
 import ast
 import operator
 from collections.abc import Callable
-from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
+from decimal import ROUND_CEILING, ROUND_FLOOR, ROUND_HALF_UP, Decimal
 from typing import cast
 
 from stitchledger import validate as v
 from stitchledger.errors import StitchError, fail
+
+
+def _rounding_mode(node: ast.expr) -> str:
+    """Declared rounding name (``rounding='ROUND_HALF_UP'``) to its mode."""
+    name = node.value if isinstance(node, ast.Constant) else getattr(node, "id", "")
+    modes = {
+        "ROUND_CEILING": ROUND_CEILING,
+        "ROUND_FLOOR": ROUND_FLOOR,
+        "ROUND_HALF_UP": ROUND_HALF_UP,
+    }
+    if name not in modes:
+        fail("bad_model_expr", f"unknown rounding mode {name!r}")
+    return modes[name]
 
 
 def pct(part: Decimal, whole: Decimal) -> Decimal:
@@ -115,7 +128,8 @@ def poisson_acceptance(sample_size: int, accept_no: int, defect_rate: Decimal) -
         return Decimal(1)
     term = (-lam).exp()
     prob = term
-    for k in range(1, accept_no + 1):
+    # Declared rows hand integral Decimals; the count is whole either way.
+    for k in range(1, int(accept_no) + 1):
         term = term * lam / k
         prob += term
     return prob
@@ -300,20 +314,47 @@ def model_expr(expr: str, env: dict[str, object]) -> object:
                             env.pop(name, None)
                 return collected
         if isinstance(node, ast.Call):
-            # Keywords are only meaningful for to_integral_value
-            # rounding; anywhere else they would be silently dropped.
+            # Keywords are only meaningful for Decimal rounding;
+            # anywhere else they would be silently dropped.
             if node.keywords and not (
-                isinstance(node.func, ast.Attribute) and node.func.attr == "to_integral_value"
+                isinstance(node.func, ast.Attribute)
+                and (
+                    (
+                        node.func.attr in ("to_integral_value", "quantize")
+                        and [keyword.arg for keyword in node.keywords] == ["rounding"]
+                    )
+                    or (
+                        node.func.attr == "decimal_range"
+                        and getattr(node.func.value, "id", "") == "v"
+                        and [keyword.arg for keyword in node.keywords] == ["allow_zero"]
+                    )
+                )
             ):
                 fail("bad_model_expr", f"unsupported keyword in model expression {expr!r}")
             args = [visit(arg) for arg in node.args]
+            if (
+                isinstance(node.func, ast.Attribute)
+                and node.func.attr == "decimal_range"
+                and getattr(node.func.value, "id", "") == "v"
+            ):
+                allow_zero = bool(visit(node.keywords[0].value)) if node.keywords else False
+                return v.decimal_range(
+                    args[0],
+                    cast(str, args[1]),
+                    cast(str, args[2]),
+                    cast(str, args[3]),
+                    allow_zero=allow_zero,
+                )
             if isinstance(node.func, ast.Attribute) and node.func.attr == "quantize":
                 if getattr(node.func.value, "id", "") == "v":
                     return v.quantize(
                         cast(Decimal, args[0]), cast(str, args[1]) if len(args) > 1 else "0.01"
                     )
                 quantum = Decimal(str(args[0])) if args else Decimal("0.01")
-                return cast(Decimal, visit(node.func.value)).quantize(quantum)
+                target = cast(Decimal, visit(node.func.value))
+                if node.keywords:
+                    return target.quantize(quantum, rounding=_rounding_mode(node.keywords[0].value))
+                return target.quantize(quantum)
             if (
                 isinstance(node.func, ast.Attribute)
                 and getattr(node.func.value, "id", "") == "math"
@@ -327,16 +368,9 @@ def model_expr(expr: str, env: dict[str, object]) -> object:
                 return cast(str, separator).join(cast("list[str]", args[0]))
             if isinstance(node.func, ast.Attribute) and node.func.attr == "to_integral_value":
                 target = cast(Decimal, visit(node.func.value))
-                rounding = node.keywords[0].value if node.keywords else None
-                mode = getattr(rounding, "id", "ROUND_CEILING")
-                from decimal import ROUND_CEILING, ROUND_FLOOR, ROUND_HALF_UP
-
-                modes = {
-                    "ROUND_CEILING": ROUND_CEILING,
-                    "ROUND_FLOOR": ROUND_FLOOR,
-                    "ROUND_HALF_UP": ROUND_HALF_UP,
-                }
-                return target.to_integral_value(rounding=modes[mode])
+                if node.keywords:
+                    return target.to_integral_value(rounding=_rounding_mode(node.keywords[0].value))
+                return target.to_integral_value(rounding=ROUND_CEILING)
             if isinstance(node.func, ast.Attribute) and node.func.attr in (
                 "sqrt",
                 "exp",
