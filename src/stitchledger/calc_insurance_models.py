@@ -8,12 +8,9 @@ insurance buying carries arithmetic beside the broker quote.
 
 from __future__ import annotations
 
-from stitchledger.engine import Calc, grouped
+from stitchledger.engine import model_rows
 
-C = grouped("finance")
-
-
-C.models(
+INSURANCE_MODEL_CALCS = model_rows("finance",
     "stock-cover-adequacy|insured_value:m stock_value:m|"
     "insured_cents:positive_int:insured_value,stock_cents:positive_int:stock_value|"
     "share=Decimal(insured_cents) / stock_cents|under_insured cover_adequate share < "
@@ -111,5 +108,3 @@ C.models(
     "annual bill, monthly figure beside it matches payroll rhythm so cover is budgeted with "
     "wages, not discovered annually.",
 )
-
-INSURANCE_MODEL_CALCS: tuple[Calc, ...] = C.calcs

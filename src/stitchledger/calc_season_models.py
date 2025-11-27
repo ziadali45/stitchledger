@@ -8,12 +8,9 @@ beside the mood board.
 
 from __future__ import annotations
 
-from stitchledger.engine import Calc, grouped
+from stitchledger.engine import model_rows
 
-C = grouped("planning")
-
-
-C.models(
+SEASON_MODEL_CALCS = model_rows("planning",
     "carryover-range-share|carryover_styles:i total_styles:i|"
     "carryover_count:positive_int:carryover_styles,total_count:positive_int:total_styles|"
     "!2:out_of_range:carryover_styles cannot exceed "
@@ -115,5 +112,3 @@ C.models(
     "opportunity, below a quarter, winners cannot be chased and the buy must be right first "
     "time.",
 )
-
-SEASON_MODEL_CALCS: tuple[Calc, ...] = C.calcs

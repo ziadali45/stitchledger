@@ -8,12 +8,9 @@ design carries numbers beside SMV.
 
 from __future__ import annotations
 
-from stitchledger.engine import Calc, grouped
+from stitchledger.engine import model_rows
 
-C = grouped("quality")
-
-
-C.models(
+ERGONOMICS_MODEL_CALCS = model_rows("quality",
     "athleisure-phone-pocket|pocket_depth_cm phone_length_cm|"
     "a:positive:pocket_depth_cm,b:positive:phone_length_cm|-|phone_fits phone_protrudes a>=b|"
     "margin_cm=v.quantize(a - b, '0.1')|Side pocket depth against phone length.",
@@ -167,5 +164,3 @@ C.models(
     "load, near a full shift seated, standing rotation or sit-stand benches are the "
     "intervention, not exhortation.",
 )
-
-ERGONOMICS_MODEL_CALCS: tuple[Calc, ...] = C.calcs

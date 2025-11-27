@@ -8,12 +8,9 @@ resale recovers from a returned garment.
 
 from __future__ import annotations
 
-from stitchledger.engine import Calc, grouped
+from stitchledger.engine import model_rows
 
-C = grouped("planning")
-
-
-C.models(
+CIRCULAR_MODEL_CALCS = model_rows("planning",
     "water-footprint-garment|water_litres garments:i reuse_bp:bp=0|"
     "water_litres:positive:water_litres,garment_count:positive_int:garments,"
     "reuse_share:bp_frac:reuse_bp|fresh_water=water_litres * (1 - reuse_share);"
@@ -123,5 +120,3 @@ C.models(
     "not mass alone, the index over total inventory ranks which store room the audit should "
     "open first and what substitution would remove.",
 )
-
-CIRCULAR_MODEL_CALCS: tuple[Calc, ...] = C.calcs

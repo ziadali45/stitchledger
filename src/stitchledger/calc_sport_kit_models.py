@@ -7,12 +7,9 @@ can be checked against the wearer before bulk cutting.
 
 from __future__ import annotations
 
-from stitchledger.engine import Calc, grouped
+from stitchledger.engine import model_rows
 
-C = grouped("production")
-
-
-C.models(
+SPORT_KIT_CALCS = model_rows("production",
     "archery-arm-guard|arm_guard_length_cm forearm_cm|"
     "a:positive:arm_guard_length_cm,b:positive:forearm_cm|-|"
     "forearm_covered forearm_exposed a>=b*0.7|coverage_pct=pct(a, b)|"
@@ -153,5 +150,3 @@ C.models(
     "feel_dulled thickness <= Decimal('0.6')|thickness_share_pct=pct(thickness, grip)|Golf "
     "glove thickness against grip diameter feel..",
 )
-
-SPORT_KIT_CALCS: tuple[Calc, ...] = C.calcs

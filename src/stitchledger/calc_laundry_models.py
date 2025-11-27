@@ -10,12 +10,9 @@ integer cents; doses are exact Decimal products of stated rates.
 
 from __future__ import annotations
 
-from stitchledger.engine import Calc, grouped
+from stitchledger.engine import model_rows
 
-C = grouped("production")
-
-
-C.models(
+LAUNDRY_MODEL_CALCS = model_rows("production",
     "enzyme-dose-plan|garment_kg dose_pct_owf bath_litres enzyme_cost_cents_per_kg:i|"
     "garment:positive:garment_kg,dose_pct:positive:dose_pct_owf,bath:positive:bath_litres,"
     "cost_per_kg:positive_int:enzyme_cost_cents_per_kg|"
@@ -153,5 +150,3 @@ C.models(
     "underloaded one wastes water, chemical and steam per garment. Liquor ratio gives bath "
     "litres directly from garment weight."
 )
-
-LAUNDRY_MODEL_CALCS: tuple[Calc, ...] = C.calcs

@@ -8,12 +8,9 @@ cap that keeps the cutting room ahead of sewing without flooding it.
 
 from __future__ import annotations
 
-from stitchledger.engine import Calc, grouped
+from stitchledger.engine import model_rows
 
-C = grouped("planning")
-
-
-C.models(
+CUT_ORDER_MODEL_CALCS = model_rows("planning",
     "cut-order-plan|order_pieces:i pieces_per_lay:i plies:i|"
     "order_pieces:positive_int:order_pieces,pieces_per_lay:positive_int:pieces_per_lay,"
     "plies_per_lay:positive_int:plies|lays=ceil(Decimal(order_pieces) / pieces_per_lay);"
@@ -130,5 +127,3 @@ C.models(
     "minutes lost and pieces forgone at the stated output rate price small-order variety "
     "against the long runs the line prefers.",
 )
-
-CUT_ORDER_MODEL_CALCS: tuple[Calc, ...] = C.calcs

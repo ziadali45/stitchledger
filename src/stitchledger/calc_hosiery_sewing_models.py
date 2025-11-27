@@ -2,12 +2,9 @@
 
 from __future__ import annotations
 
-from stitchledger.engine import Calc, grouped
+from stitchledger.engine import model_rows
 
-C = grouped("production")
-
-
-C.models(
+HOSIERY_SEWING_CALCS = model_rows("production",
     "hosiery-defect-rate|defects:i inspected_pairs:i limit_bp:bp|"
     "defects:nonnegative_int:defects,inspected:positive_int:inspected_pairs,limit:integer:limit_bp|"
     "rate_bp=defects * 10000 // inspected|hosiery_held hosiery_rejected rate_bp <= limit|"
@@ -99,5 +96,3 @@ C.models(
     "limit:integer:limit_bp|-|seam_holds seam_strains strain <= limit|margin_bp=limit - strain|"
     "Costume seam strain at full extension against limit..",
 )
-
-HOSIERY_SEWING_CALCS: tuple[Calc, ...] = C.calcs

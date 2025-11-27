@@ -8,12 +8,9 @@ bonded-warehouse duty deferral and the cash trapped in VAT timing.
 
 from __future__ import annotations
 
-from stitchledger.engine import Calc, grouped
+from stitchledger.engine import model_rows
 
-C = grouped("finance")
-
-
-C.models(
+TRADE_FINANCE_MODEL_CALCS = model_rows("finance",
     "supply-chain-finance-cost|invoice_value:m annual_rate_bp:bp days_early:i|"
     "invoice_cents:positive_int:invoice_value,annual_rate:bp_frac:annual_rate_bp,"
     "days_early:positive_int:days_early|discount=Decimal(invoice_cents) * annual_rate * "
@@ -127,5 +124,3 @@ C.models(
     "until payment, hedged share and hedge cost state how much margin is insured and how much "
     "still moves with the rate.",
 )
-
-TRADE_FINANCE_MODEL_CALCS: tuple[Calc, ...] = C.calcs

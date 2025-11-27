@@ -8,12 +8,9 @@ state margin against the limit, not just pass or fail.
 
 from __future__ import annotations
 
-from stitchledger.engine import Calc, grouped
+from stitchledger.engine import model_rows
 
-C = grouped("quality")
-
-
-C.models(
+LAB_TESTING_MODEL_CALCS = model_rows("quality",
     "elastic-recovery-check|stretched_cm original_cm recovery_bp:bp|"
     "stretched_cm:positive:stretched_cm,original_cm:positive:original_cm,"
     "recovery_floor:bp_frac:recovery_bp|"
@@ -102,5 +99,3 @@ C.models(
     "first time over all tests, with retests counted, is the laboratory version of "
     "right-first-time, a low rate is production variation measured at the bench.",
 )
-
-LAB_TESTING_MODEL_CALCS: tuple[Calc, ...] = C.calcs

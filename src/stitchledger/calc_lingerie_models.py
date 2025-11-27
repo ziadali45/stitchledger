@@ -6,12 +6,9 @@ moduli; each calculator states its fit model.
 
 from __future__ import annotations
 
-from stitchledger.engine import Calc, grouped
+from stitchledger.engine import model_rows
 
-C = grouped("production")
-
-
-C.models(
+LINGERIE_MODELS_CALCS = model_rows("production",
     "lingerie-underwire-length|cup_arc_cm wire_allowance_cm|arc:positive:cup_arc_cm,"
     "allowance:positive:wire_allowance_cm|wire=arc + allowance * 2|wire_long wire_standard "
     "wire > 28|wire_length_cm=v.quantize(wire, '0.1');arc_share_pct=pct(arc, wire)|Underwire "
@@ -88,5 +85,3 @@ C.models(
     "share >= 15|size_share_pct=v.quantize(share);other_units=total - units|Size ratio share "
     "of a production run for one size..",
 )
-
-LINGERIE_MODELS_CALCS: tuple[Calc, ...] = C.calcs

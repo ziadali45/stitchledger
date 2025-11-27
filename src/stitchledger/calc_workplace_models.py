@@ -3,12 +3,9 @@ wage timeliness, maternity return."""
 
 from __future__ import annotations
 
-from stitchledger.engine import Calc, grouped
+from stitchledger.engine import model_rows
 
-C = grouped("quality")
-
-
-C.models(
+WORKPLACE_MODEL_CALCS = model_rows("quality",
     "living-wage-gap|monthly_wage_cents:i living_wage_cents:i workers:i|"
     "wage:positive_int:monthly_wage_cents,benchmark:positive_int:living_wage_cents,"
     "workers:positive_int:workers|gap=benchmark - wage|living_wage_met below_living_wage gap "
@@ -112,5 +109,3 @@ C.models(
     "Open backlog and late share are named separately: closing everything late is a different "
     "failure from closing nothing."
 )
-
-WORKPLACE_MODEL_CALCS: tuple[Calc, ...] = C.calcs
