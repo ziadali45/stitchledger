@@ -30,15 +30,30 @@ from stitchledger.store import Session
 admin = bound("admin")
 
 
+def _private_tmp(path: Path) -> Path:
+    """Create ``path`` empty at 0600 so no copy window is world-readable."""
+    if path.exists() or path.is_symlink():
+        path.unlink()
+    fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    os.close(fd)
+    return path
+
+
+def _fsync_file(path: Path) -> None:
+    fd = os.open(path, os.O_RDONLY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
 def _backup_create(ctx: Context, values: dict[str, object]) -> Payload:
     session = ctx.db()
     target = Path(v.require_text(values["path"], "path", max_len=500))
     target.parent.mkdir(parents=True, exist_ok=True)
-    tmp = target.with_suffix(target.suffix + ".tmp")
-    if tmp.exists():
-        tmp.unlink()
+    tmp = _private_tmp(target.with_suffix(target.suffix + ".tmp"))
     session.backup_to(tmp)
-    os.chmod(tmp, 0o600)
+    _fsync_file(tmp)
     os.replace(tmp, target)
     os.chmod(target, 0o600)
     with session.transaction():
@@ -73,8 +88,9 @@ def _backup_restore(ctx: Context, values: dict[str, object]) -> Payload:
     ctx.session = None
     tmp = target.with_suffix(target.suffix + ".restore-tmp")
     try:
+        _private_tmp(tmp)
         shutil.copyfile(source, tmp)
-        os.chmod(tmp, 0o600)
+        _fsync_file(tmp)
         os.replace(tmp, target)
         os.chmod(target, 0o600)
         for suffix in ("-wal", "-shm"):

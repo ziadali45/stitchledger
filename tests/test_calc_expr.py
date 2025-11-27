@@ -7,6 +7,7 @@ from decimal import Decimal
 import pytest
 
 from stitchledger.calc_expr import model_expr
+from stitchledger.errors import StitchError
 
 EXACT_CASES = [
     # Int/int division is Decimal, never binary float.
@@ -36,3 +37,32 @@ def test_comparison_and_non_numeric_pairs() -> None:
     assert model_expr("grade in grades", {"grade": "A", "grades": ("A", "B")}) is True
     pieces = model_expr("pieces * cartons", {"pieces": 7, "cartons": 2})
     assert pieces == 14 and isinstance(pieces, int)
+
+
+@pytest.mark.parametrize(
+    "expr",
+    [
+        "math.e",  # attribute access is not a call helper
+        "math.isqrt(9)",  # outside the declared math allowlist
+        "unknown_helper(1)",
+        "value.__class__",
+        "pieces / 0",
+        "pieces ** 10000",
+        "len(pieces, extra=1)",  # keywords would be silently dropped
+        "rows[9]",
+    ],
+)
+def test_evaluator_refuses_outside_grammar(expr: str) -> None:
+    with pytest.raises(StitchError) as caught:
+        model_expr(expr, {"pieces": 7, "value": Decimal(1), "rows": (1, 2)})
+    assert caught.value.code == "bad_model_expr"
+    assert caught.value.exit_code == 2
+
+
+def test_comprehension_names_restore_environment() -> None:
+    env: dict[str, object] = {"row": "outer", "rows": [(1, 2), (3, 4)]}
+    assert model_expr("[a + b for a, b in rows]", env) == [Decimal(3), Decimal(7)]
+    assert env == {"row": "outer", "rows": [(1, 2), (3, 4)]}
+    env["a"] = "kept"
+    model_expr("[a for a, b in rows]", env)
+    assert env["a"] == "kept" and "b" not in env
