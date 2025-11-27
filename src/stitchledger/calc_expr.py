@@ -157,6 +157,26 @@ MODEL_CALLS = {
 }
 
 
+def exact_pair(left: object, right: object, *, divide: bool = False) -> tuple[object, object]:
+    """Bring a numeric operand pair onto Decimal before arithmetic.
+
+    Int/int division and float helpers (``math.log`` and friends) in
+    declared rows would otherwise drag exact Decimal values through
+    binary float. Floats enter through their shortest decimal text,
+    so ``0.1`` stays ``Decimal("0.1")``. Pure int arithmetic is
+    already exact and keeps its int outcome; non-numeric pairs
+    (string or tuple concatenation, membership) pass through.
+    """
+    numeric = (int, float, Decimal)
+    if isinstance(left, bool) or isinstance(right, bool):
+        return left, right
+    if isinstance(left, numeric) and isinstance(right, numeric):
+        if isinstance(left, int) and isinstance(right, int) and not divide:
+            return left, right
+        return Decimal(str(left)), Decimal(str(right))
+    return left, right
+
+
 def model_expr(expr: str, env: dict[str, object]) -> object:
     """Evaluate one declared model expression over Decimal values.
 
@@ -200,10 +220,7 @@ def model_expr(expr: str, env: dict[str, object]) -> object:
             fail("bad_model_expr", f"unknown model name {node.id!r}")
         if isinstance(node, ast.BinOp) and type(node.op) in ops:
             left, right = visit(node.left), visit(node.right)
-            if isinstance(left, float) or isinstance(right, float):
-                # A float operand came from int/int division or a float
-                # helper in the original body; keep that arithmetic.
-                left, right = float(cast(Decimal, left)), float(cast(Decimal, right))
+            left, right = exact_pair(left, right, divide=isinstance(node.op, ast.Div))
             return ops[type(node.op)](left, right)
         if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.USub, ast.UAdd, ast.Not)):
             value = visit(node.operand)
@@ -218,11 +235,8 @@ def model_expr(expr: str, env: dict[str, object]) -> object:
             left = visit(node.left)
             for op, comparator in zip(node.ops, node.comparators, strict=True):
                 right = visit(comparator)
-                if isinstance(left, float) or isinstance(right, float):
-                    if isinstance(left, Decimal):
-                        left = float(left)
-                    if isinstance(right, Decimal):
-                        right = float(right)
+                if type(op) not in (ast.Is, ast.IsNot, ast.In, ast.NotIn):
+                    left, right = exact_pair(left, right)
                 if not ops[type(op)](left, right):
                     return False
                 left = right
