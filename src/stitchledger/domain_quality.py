@@ -78,31 +78,23 @@ def record_result(
 
 def shipment_release_check(session: Session, po_id: int) -> Payload:
     """A PO may ship only with a closed, accepted final/pre-shipment audit."""
-    shipment_release_check_rows = session.fetchall(
+    rows = session.fetchall(
         "SELECT code, kind, result, status FROM inspections"
         " WHERE po_id = ? AND kind IN ('final', 'pre_shipment') ORDER BY id",
         (po_id,),
     )
-    accepted = [
-        r
-        for r in shipment_release_check_rows
-        if r["status"] == "closed" and r["result"] == "accept"
-    ]
-    rejected = [
-        r
-        for r in shipment_release_check_rows
-        if r["status"] == "closed" and r["result"] == "reject"
-    ]
+    closed = [audit for audit in rows if audit["status"] == "closed"]
+    accepted = sum(1 for audit in closed if audit["result"] == "accept")
+    rejected = sum(1 for audit in closed if audit["result"] == "reject")
     # The latest closed audit decides: a re-inspection pass after a reject
     # releases the lot, a later reject blocks it again.
-    closed = [r for r in shipment_release_check_rows if r["status"] == "closed"]
     latest = closed[-1] if closed else None
     releasable = bool(latest and latest["result"] == "accept")
     return {
         "po_id": po_id,
         "releasable": releasable,
-        "accepted_audits": len(accepted),
-        "rejected_audits": len(rejected),
+        "accepted_audits": accepted,
+        "rejected_audits": rejected,
         "latest_audit": latest["code"] if latest else None,
         "latest_result": latest["result"] if latest else None,
     }
@@ -121,7 +113,7 @@ def require_releasable(session: Session, po_id: int) -> Payload:
 
 def defect_pareto(session: Session, po_id: int | None = None) -> Payload:
     """Defect counts by code with cumulative share, set-based."""
-    defect_pareto_rows = session.fetchall(
+    rows = session.fetchall(
         "SELECT d.defect_code AS defect_code, d.category AS category,"
         " SUM(d.count) AS total FROM defect_records d"
         " JOIN inspections i ON i.id = d.inspection_id"
@@ -129,17 +121,16 @@ def defect_pareto(session: Session, po_id: int | None = None) -> Payload:
         " GROUP BY d.defect_code, d.category ORDER BY total DESC, d.defect_code",
         (po_id, po_id),
     )
-    grand = sum(row_int(r, "total") for r in defect_pareto_rows)
+    totals = [row_int(row, "total") for row in rows]
+    grand = sum(totals)
     cumulative = 0
     out = []
-    for row in defect_pareto_rows:
-        cumulative += row_int(row, "total")
+    for row, total in zip(rows, totals, strict=True):
+        cumulative += total
         out.append(
             {
                 **row,
-                "share_pct": str(v.quantize(Decimal(row_int(row, "total") * 100) / grand))
-                if grand
-                else "0",
+                "share_pct": str(v.quantize(Decimal(total * 100) / grand)) if grand else "0",
                 "cumulative_pct": str(v.quantize(Decimal(cumulative * 100) / grand))
                 if grand
                 else "0",
