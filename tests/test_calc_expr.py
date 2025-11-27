@@ -1,0 +1,38 @@
+"""Declared-model evaluator: arithmetic stays exact Decimal."""
+
+from __future__ import annotations
+
+from decimal import Decimal
+
+import pytest
+
+from stitchledger.calc_expr import model_expr
+
+EXACT_CASES = [
+    # Int/int division is Decimal, never binary float.
+    ("pieces / cartons", {"pieces": 7, "cartons": 2}, Decimal("3.5")),
+    # 0.1 has no exact binary form; through float this sum would be
+    # 0.30000000000000004 instead of the exact decimal outcome.
+    ("rate + 0.1", {"rate": Decimal("0.2")}, Decimal("0.3")),
+    # A float helper result enters through its decimal text.
+    ("math.log(1) + base", {"base": Decimal("2.50")}, Decimal("2.50")),
+    # Money cents divided by units stay exact.
+    ("cost_cents / units", {"cost_cents": 100, "units": 3}, Decimal(100) / Decimal(3)),
+]
+
+
+@pytest.mark.parametrize(("expr", "env", "expected"), EXACT_CASES)
+def test_numeric_arithmetic_is_exact_decimal(
+    expr: str, env: dict[str, object], expected: Decimal
+) -> None:
+    result = model_expr(expr, env)
+    assert result == expected
+    assert isinstance(result, Decimal)
+
+
+def test_comparison_and_non_numeric_pairs() -> None:
+    assert model_expr("rate + 0.1 == 0.3", {"rate": Decimal("0.2")}) is True
+    assert model_expr("left + right", {"left": "cut", "right": "ting"}) == "cutting"
+    assert model_expr("grade in grades", {"grade": "A", "grades": ("A", "B")}) is True
+    pieces = model_expr("pieces * cartons", {"pieces": 7, "cartons": 2})
+    assert pieces == 14 and isinstance(pieces, int)
