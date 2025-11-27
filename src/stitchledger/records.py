@@ -92,19 +92,15 @@ def list_records(
     search_sql = "0"
     if searchable:
         search_sql = " OR ".join(f"{name} LIKE ? ESCAPE '\\'" for name in searchable)
-    params: list[Value] = []
-    status_sql = "1"
-    if entity.status_field:
-        status_sql = f"(? = '' OR {entity.status_field} = ?)"
-        params.extend([status, status])
+    status_sql = f"(? = '' OR {entity.status_field} = ?)" if entity.status_field else "1"
     where = f"{status_sql} AND (? = '' OR ({search_sql}))"
-    params.append(search)
-    params.extend([pattern] * len(searchable))
+    params: list[Value] = [status, status] if entity.status_field else []
+    params += [search, *([pattern] * len(searchable))]
     total_row = session.fetchone(
         f"SELECT COUNT(*) AS n FROM {entity.table} WHERE {where}",  # noqa: S608
         params,
     )
-    list_records_rows = session.fetchall(
+    rows = session.fetchall(
         f"SELECT * FROM {entity.table} WHERE {where} ORDER BY id LIMIT ? OFFSET ?",  # noqa: S608
         [*params, limit, offset],
     )
@@ -113,7 +109,7 @@ def list_records(
         "total": row_int(total_row, "n") if total_row else 0,
         "limit": limit,
         "offset": offset,
-        "rows": [present(entity, row) for row in list_records_rows],
+        "rows": [present(entity, row) for row in rows],
     }
 
 
