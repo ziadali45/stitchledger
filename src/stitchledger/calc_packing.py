@@ -186,10 +186,6 @@ C.models(
     "all_air_cost_cents=v.quantize(all_air, '1');saving_vs_all_air_cents=v.quantize(all_air - "
     "blended, '1');blended_cents_per_piece=v.quantize(blended / freight_mode_pieces)|Blended "
     "air/sea freight cost at a stated air share.",
-)
-
-
-C.models(
     "shipment-volume-weight|pieces:i pieces_per_carton:i carton_cbm garment_weight_kg|"
     "shipment_volume_pieces:positive_int:pieces,per_carton:positive_int:pieces_per_carton,"
     "carton_cbm:positive:carton_cbm,garment:positive:garment_weight_kg|"

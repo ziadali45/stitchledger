@@ -8,12 +8,9 @@ the assumption with metered values instead of trusting a hidden one.
 
 from __future__ import annotations
 
-from stitchledger.engine import Calc, grouped
+from stitchledger.engine import model_rows
 
-C = grouped("planning")
-
-
-C.models(
+RESOURCE_MODEL_CALCS = model_rows("planning",
     "utility-load-profile|hourly_kw:t demand_rate_cents_per_kw:i energy_rate_cents_per_kwh|"
     "hourly_loads:decimal_list:hourly_kw,"
     "demand_rate_cents_per_kw:positive_int:demand_rate_cents_per_kw,"
@@ -28,10 +25,6 @@ C.models(
     "load_factor_pct=pct(average_kw, peak_kw);demand_charge_cents=ceil(demand_charge);"
     "energy_charge_cents=ceil(energy_charge);total_charge_cents=ceil(demand_charge + "
     "energy_charge)|Peak, load factor and bill split for an hourly demand profile.",
-)
-
-
-C.models(
     "motor-efficiency-upgrade|motor_kw load_bp:bp old_efficiency_bp:bp new_efficiency_bp:bp "
     "hours_per_year:i tariff_cents_per_kwh upgrade_cost_cents:i|"
     "old_efficiency:bp_frac:old_efficiency_bp,new_efficiency:bp_frac:new_efficiency_bp,"
@@ -48,10 +41,6 @@ C.models(
     "new_input_kw=v.quantize(new_input_kw, '0.0001');saved_kwh_per_year=v.quantize(saved_kwh);"
     "annual_saving_cents=ceil(annual_saving);payback_years=v.quantize(payback_years)|Payback "
     "for replacing a motor at its actual shaft load.",
-)
-
-
-C.models(
     "boiler-steam-balance|"
     "steam_demand_kg_h:t boiler_capacity_kg_h blowdown_bp:bp=300 reserve_bp:bp=1000|"
     "hourly_demand:decimal_list:steam_demand_kg_h,"
@@ -84,10 +73,6 @@ C.models(
     "shortfall_litres=v.quantize(max(fuel_for_outage - tank, Decimal(0)));"
     "tank_turns_for_outage=ceil(fuel_for_outage / tank)|"
     "Generator running hours from tank size and part-load fuel use.",
-)
-
-
-C.models(
     "hvac-heat-load|area_m2 envelope_w_per_m2=45 occupants:i machine_kw lighting_kw=0 "
     "solar_gain_kw=0 installed_tons margin_bp:bp=1000|area:positive:area_m2,"
     "solar_kw:decimal:solar_gain_kw,installed_tons:positive:installed_tons,"
@@ -104,10 +89,6 @@ C.models(
     "headroom_tons=v.quantize(installed_tons - required_tons);"
     "indicative_airflow_cfm=ceil(required_tons * 400)|Cooling load from envelope, people, "
     "machines, lights and sun.",
-)
-
-
-C.models(
     "solar-rooftop-yield|capacity_kwp sun_hours_per_day derate_bp:bp self_consumption_bp:bp "
     "tariff_cents_per_kwh export_tariff_cents_per_kwh=0 install_cost_cents:i|"
     "solar_rooftop_capacity:positive:capacity_kwp,sun_hours:positive:sun_hours_per_day,"
@@ -125,10 +106,6 @@ C.models(
     "* (1 - self_share));annual_value_cents=ceil(annual_value);"
     "payback_years=v.quantize(payback_years)|Rooftop solar yield and value split by "
     "self-consumption.",
-)
-
-
-C.models(
     "lighting-energy-audit|fixtures:i old_watts new_watts hours_per_day days_per_year:i "
     "tariff_cents_per_kwh fixture_cost_cents:i occupancy_saving_bp:bp=0|"
     "fixtures:positive_int:fixtures,old_watts:positive:old_watts,new_watts:positive:new_watts,"
@@ -151,10 +128,6 @@ C.models(
     "saved_pct=pct(saved_kwh, old_kwh);annual_saving_cents=ceil(annual_saving);"
     "retrofit_cost_cents=ceil(retrofit_cost);payback_years=v.quantize(payback_years)|Lighting "
     "retrofit savings from wattage, hours and occupancy control.",
-)
-
-
-C.models(
     "water-pumping-energy|flow_m3_per_hour head_m pump_efficiency_bp:bp hours:i "
     "tariff_cents_per_kwh|flow:positive:flow_m3_per_hour,head:positive:head_m,"
     "efficiency:bp_frac:pump_efficiency_bp,water_pumping_hours:positive_int:hours,"
@@ -170,4 +143,3 @@ C.models(
 )
 
 
-RESOURCE_MODEL_CALCS: tuple[Calc, ...] = C.calcs

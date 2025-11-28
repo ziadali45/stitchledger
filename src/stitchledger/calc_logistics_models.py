@@ -188,10 +188,6 @@ C.models(
     "freight_charge_cents=ceil(chargeable_total * rate);basis='volumetric' if "
     "volumetric_per_piece > actual_per_piece else 'actual'|Air freight charge on the greater "
     "of actual and volumetric weight.",
-)
-
-
-C.models(
     "customs-bond-utilisation|bond_cents:i entry_values_cents:t duty_bp:bp released_bp:bp=0|"
     "bond:positive_int+dec:bond_cents,entry_values:decimal_list:entry_values_cents,"
     "duty_rate:bp_frac:duty_bp,released_share:bp_frac:released_bp|"
