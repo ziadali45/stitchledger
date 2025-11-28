@@ -138,10 +138,6 @@ C.models(
     "machine_cost_cents=ceil(machine_cost);total_cost_cents=ceil(total_cost);"
     "cost_per_garment_cents=v.quantize(total_cost / embroidery_stitch_garments, '0.0001')|"
     "Embroidery time and thread cost from stitch count and head count.",
-)
-
-
-C.models(
     "dye-bath-exhaustion|initial_conc_g_per_litre final_conc_g_per_litre liquor_litres "
     "fabric_kg salt_g_per_litre=0|initial:positive:initial_conc_g_per_litre,"
     "final:decimal:final_conc_g_per_litre,liquor:positive:liquor_litres,"
@@ -154,10 +150,6 @@ C.models(
     "liquor_ratio_litres_per_kg=v.quantize(liquor / fabric, '0.0001');"
     "salt_kg=v.quantize(salt_g_per_litre * liquor / 1000, '0.0001')|Dye exhaustion, uptake and "
     "residual dye left in the bath.",
-)
-
-
-C.models(
     "interlining-fusing-yield|required_area_m2 roll_width_m roll_length_m shrinkage_bp:bp=0 "
     "defect_bp:bp=0 pieces:i|required:positive:required_area_m2,shrinkage:bp_frac:shrinkage_bp,"
     "defect:bp_frac:defect_bp,interlining_fusing_pieces:positive_int:pieces,"
@@ -172,10 +164,6 @@ C.models(
     "area_utilisation_pct=pct(gross_required, purchased);"
     "net_area_per_piece_m2=v.quantize(required / interlining_fusing_pieces, '0.0001')|"
     "Interlining rolls to buy after shrinkage and defect allowances.",
-)
-
-
-C.models(
     "trim-pack-rounding|required_units:i pack_size:i pack_price_cents:i waste_bp:bp=0|"
     "required:positive_int:required_units,pack_size:positive_int:pack_size,"
     "pack_price:positive_int:pack_price_cents,waste:bp_frac:waste_bp|"

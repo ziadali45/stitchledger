@@ -207,10 +207,6 @@ C.models(
     "recommended_limit_kg=v.quantize(recommended, '0.0001');"
     "lift_index=v.quantize(lift_index, '0.0001')|"
     "NIOSH lifting index from geometry and declared multipliers.",
-)
-
-
-C.models(
     "fire-exit-capacity|occupants:i exit_widths_m:t travel_distance_m max_travel_m=45 "
     "width_mm_per_person=5|occupants:positive_int:occupants,"
     "exit_widths:decimal_list:exit_widths_m,travel:decimal:travel_distance_m,"
@@ -226,10 +222,6 @@ C.models(
     "width_margin_m=v.quantize(provided_width - required_width, '0.0001');"
     "widest_exit_share_pct=pct(max(exit_widths), provided_width);travel=v.quantize(travel)|"
     "Exit width capacity and travel distance for an occupied floor.",
-)
-
-
-C.models(
     "chemical-storage-risk|"
     "quantities_kg:t hazard_weights:t largest_container_litres bund_capacity_litres|"
     "quantities:decimal_list:quantities_kg,weights:decimal_list:hazard_weights,"

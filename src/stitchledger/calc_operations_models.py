@@ -197,10 +197,6 @@ C.models(
     "setup_share_pct=pct(setup_hours, total_hours);"
     "effective_pieces_per_hour=v.quantize(Decimal(piece_count) / total_hours)|"
     "Screen-print setup share against run time for a colour count.",
-)
-
-
-C.models(
     "inspection-table-throughput|metres speed_m_per_minute tables:i total_stop_minutes=0|"
     "fabric_metres:positive:metres,table_speed:positive:speed_m_per_minute,"
     "table_count:positive_int:tables,total_stop_minutes:decimal:total_stop_minutes|"
@@ -213,10 +209,6 @@ C.models(
     "'0.0001');effective_metres_per_hour=v.quantize(fabric_metres / elapsed_hours);"
     "stop_share_pct=pct(stop_minutes / table_count, elapsed_minutes) if elapsed_minutes else "
     "None|Fabric inspection hours from table speed and defect stop time.",
-)
-
-
-C.models(
     "wash-machine-load-factor|load_kg:t capacity_kg cycle_minutes:i|"
     "load_weights:decimal_list:load_kg,capacity:positive:capacity_kg,"
     "cycle_minutes:positive_int:cycle_minutes|!2:out_of_range:each load_kg entry must fit "
