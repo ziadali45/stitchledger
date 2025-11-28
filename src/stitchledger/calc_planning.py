@@ -61,10 +61,6 @@ C.models(
     "cartons=-(-qty // per_carton)|-|cartons=cartons;last_carton_pieces=qty - (cartons - 1) * "
     "per_carton if cartons else 0;gross_weight_kg=v.quantize(Decimal(cartons) * "
     "carton_weight_kg)|Cartons and gross weight.",
-)
-
-
-C.models(
     "carton-volume|"
     "length_cm width_cm height_cm cartons:i actual_weight_kg volumetric_divisor=5000|"
     "length:positive:length_cm,width:positive:width_cm,height:positive:height_cm,"
@@ -185,10 +181,6 @@ C.models(
     "operators_required=operators_for_operators;utilisation_pct=pct(required_minutes, "
     "per_operator * operators_for_operators)|Operators needed to finish a quantity in the "
     "working days left.",
-)
-
-
-C.models(
     "container-fill|total_cbm container_cbm=67.7|cbm:decimal:total_cbm,"
     "container_fill_capacity:positive:container_cbm|containers=ceil(cbm / "
     "container_fill_capacity)|-|containers=int(containers);fill_pct=pct(cbm, "

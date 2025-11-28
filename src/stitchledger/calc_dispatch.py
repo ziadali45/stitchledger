@@ -25,20 +25,12 @@ C.models(
     "ratio < 1 else 'tight' if ratio < Decimal('1.5') else 'feasible'|-|"
     "work_days=v.quantize(work_days, '0.001');critical_ratio=v.quantize(ratio, '0.001');"
     "state=critical_ratio_state|Business days left per working day of remaining work.",
-)
-
-
-C.models(
     "kanban-cards|daily_demand:i lead_days safety_bp:bp=1000 container_qty:i|"
     "demand:positive_int:daily_demand,lead:positive:lead_days,"
     "container:positive_int:container_qty,safety_bp:bp_frac:safety_bp|covered=Decimal(demand) "
     "* lead * (1 + safety_bp);cards=ceil(covered / container)|-|"
     "demand_to_cover=v.quantize(covered, '0.01');cards=cards;max_inventory=cards * container|"
     "Pull cards to cover lead-time demand plus safety, by container.",
-)
-
-
-C.models(
     "conwip-limit|throughput_per_day flow_days buffer_bp:bp=1000|"
     "throughput:positive:throughput_per_day,flow:positive:flow_days,"
     "buffer_bp:bp_frac:buffer_bp|exact=throughput * flow * (1 + buffer_bp)|-|"

@@ -35,10 +35,6 @@ C.models(
     "total_tonnes_co2e=v.quantize(total_kg / 1000, '0.0001');fabric_share_pct=pct(fabric_term, "
     "per_piece_kg) if per_piece_kg else None|Per-garment and order carbon from fabric, energy "
     "and packaging.",
-)
-
-
-C.models(
     "water-recycling-payback|daily_process_water_m3 reuse_bp:bp water_rate_cents_per_m3 "
     "discharge_rate_cents_per_m3 capex_cents:i operating_days_year:i maintenance_cents_year:i|"
     "daily_water:positive:daily_process_water_m3,reuse_fraction:bp_frac:reuse_bp,"
@@ -58,10 +54,6 @@ C.models(
     "net_annual_saving_cents=v.quantize(net_annual_saving, '1');capex=v.quantize(capex, '1');"
     "payback_years=v.quantize(payback_years, '0.01') if payback_years is not None else None|"
     "Payback of effluent reuse from avoided purchase and discharge.",
-)
-
-
-C.models(
     "waste-diversion-rate|total_waste_kg recycled_kg reused_kg landfill_kg target_bp:bp|"
     "total_waste:positive:total_waste_kg,recycled:decimal:recycled_kg,"
     "reused:decimal:reused_kg,landfill:decimal:landfill_kg,target_fraction:bp_frac:target_bp|"
@@ -76,10 +68,6 @@ C.models(
     "diversion_rate_pct=pct(diverted, total_waste);"
     "target_pct=pct(target_fraction, Decimal(1))|"
     "Diversion rate with the unaccounted remainder named.",
-)
-
-
-C.models(
     "packaging-plastic-reduction|pieces:i current_g_per_piece proposed_g_per_piece "
     "resin_factor_kg_co2e_per_kg resin_price_cents_per_kg|piece_count:positive_int:pieces,"
     "current_grams:positive:current_g_per_piece,proposed_grams:decimal:proposed_g_per_piece,"
@@ -93,10 +81,6 @@ C.models(
     "avoided_kg_co2e=v.quantize(avoided_kg_co2e);resin_saving_cents=v.quantize(saving_cents, "
     "'1');reduction_pct=pct(current_grams - proposed_grams, current_grams)|Plastic, carbon and "
     "resin cost saved by lighter packaging.",
-)
-
-
-C.models(
     "transport-mode-shift|tonnes distance_km current_factor_g_per_tonne_km "
     "proposed_factor_g_per_tonne_km current_rate_cents_per_tonne_km "
     "proposed_rate_cents_per_tonne_km|freight_tonnes:positive:tonnes,"
@@ -116,10 +100,6 @@ C.models(
     "proposed_cost_cents=v.quantize(proposed_cost, '1');"
     "cost_delta_cents=v.quantize(proposed_cost - current_cost, '1')|Emissions and freight cost "
     "of shifting a lane to another mode.",
-)
-
-
-C.models(
     "renewable-electricity-share|"
     "total_kwh solar_kwh purchased_renewable_kwh grid_factor_kg_co2e_per_kwh|"
     "total_kwh:positive:total_kwh,solar_kwh:decimal:solar_kwh,"

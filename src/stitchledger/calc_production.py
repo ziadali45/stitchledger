@@ -52,10 +52,6 @@ C.models(
     "smv / (minutes * efficiency)|-|operators_exact=v.quantize(exact, '0.0001');"
     "operators_required=ceil(exact)|Headcount to hit a daily target at planned efficiency "
     "(rounded up).",
-)
-
-
-C.models(
     "lay-quantity|garments_per_marker:i plies:i marker_length_m defect_bp:bp=0|"
     "per_marker:integer:garments_per_marker,plies:integer:plies,defect_bp:bp_frac:defect_bp,"
     "marker_length_m:decimal:marker_length_m|gross=per_marker * plies;good=Decimal(gross) * (1 "

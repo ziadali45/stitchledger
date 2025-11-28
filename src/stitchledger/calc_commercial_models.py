@@ -67,10 +67,6 @@ C.models(
     "margin_before_cents=ceil(margin_before);margin_after_cents=ceil(margin_after);"
     "margin_change_cents=ceil(margin_after - margin_before)|Margin effect of a price cut under "
     "stated demand elasticity.",
-)
-
-
-C.models(
     "currency-exposure-netting|receivables_cents:t payables_cents:t hedge_bp:bp=0|"
     "receivables:decimal_list:receivables_cents,payables:decimal_list:payables_cents,"
     "hedge:bp_frac:hedge_bp|"
