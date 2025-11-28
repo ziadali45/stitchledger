@@ -10,31 +10,17 @@ from stitchledger.engine import run_calc
 
 
 def recipe(cli: Cli, code: str = "WR-ENZ", **overrides: object) -> dict:
-    fields: dict[str, object] = {
-        "code": code,
-        "name": "Enzyme wash",
-        "process": "enzyme",
-        "liquor_ratio": "8",
-        "temp_c": 60,
-        "cycle_minutes": 45,
-        "chemical_name": "cellulase",
-        "dose_g_per_litre": "2.5",
-        "target_shrinkage_bp": 300,
-    }
-    fields.update(overrides)
-    return cli.ok("wash-recipe create", **fields)
+    return cli.wash_recipe(code, **{"target_shrinkage_bp": 300, **overrides})
 
 
 def batch(cli: Cli, code: str = "WB-1", **overrides: object) -> dict:
     fields: dict[str, object] = {
-        "code": code,
-        "po_id": "PO-1",
         "recipe_id": "WR-ENZ",
         "quantity": 1000,
         "garment_weight_kg": "250",
+        **overrides,
     }
-    fields.update(overrides)
-    return cli.ok("wash-batch create", **fields)
+    return cli.wash_batch(code, **fields)
 
 
 def run_batch(cli: Cli, code: str, shrinkage: int, date: str = "2026-03-10") -> tuple[int, dict]:
