@@ -11,22 +11,17 @@ from stitchledger.engine import run_calc
 
 def book(cli: Cli, code: str = "BK-1", **overrides: object) -> dict:
     fields: dict[str, object] = {
-        "code": code,
-        "po_id": "PO-1",
         "carrier": "Maersk",
-        "method": "sea",
         "vessel": "MV Aurora",
-        "etd": "2026-03-30",
         "eta": "2026-04-24",
         "cutoff_date": "2026-03-27",
+        **overrides,
     }
-    fields.update(overrides)
-    return cli.ok("shipment-booking create", **fields)
+    return cli.shipment_booking(code, **fields)
 
 
 def quote(cli: Cli, code: str, rate: str, transit: int, **overrides: object) -> dict:
     fields: dict[str, object] = {
-        "code": code,
         "carrier": "Maersk",
         "method": "sea",
         "origin": "Alexandria",
@@ -34,9 +29,9 @@ def quote(cli: Cli, code: str, rate: str, transit: int, **overrides: object) -> 
         "rate_cents_per_cbm": rate,
         "transit_days": transit,
         "valid_until": "2026-03-31",
+        **overrides,
     }
-    fields.update(overrides)
-    return cli.ok("freight-quote create", **fields)
+    return cli.freight_quote(code, **fields)
 
 
 def test_booking_create_reports_ship_date_gap(factory: Cli) -> None:

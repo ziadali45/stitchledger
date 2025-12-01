@@ -11,16 +11,7 @@ from stitchledger.engine import run_calc
 
 
 def batch(cli: Cli, code: str = "LB-1", **overrides: object) -> dict:
-    fields: dict[str, object] = {
-        "code": code,
-        "po_id": "PO-1",
-        "kind": "carton",
-        "prefix": "CTN",
-        "start_serial": 1,
-        "label_count": 100,
-    }
-    fields.update(overrides)
-    return cli.ok("label-batch create", **fields)
+    return cli.label_batch(code, **{"label_count": 100, **overrides})
 
 
 def test_gs1_check_digit_known_values() -> None:
