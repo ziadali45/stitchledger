@@ -11,14 +11,12 @@ from stitchledger.engine import run_calc
 
 def submit(cli: Cli, code: str, kind: str = "fit", **overrides: object) -> dict:
     fields: dict[str, object] = {
-        "code": code,
-        "style_id": "ST-100",
         "kind": kind,
         "sent_date": "2026-02-01",
         "due_date": "2026-02-08",
+        **overrides,
     }
-    fields.update(overrides)
-    return cli.ok("sample create", **fields)
+    return cli.sample(code, **fields)
 
 
 def decide(cli: Cli, code: str, decision: str = "approved", date: str = "2026-02-06") -> dict:
