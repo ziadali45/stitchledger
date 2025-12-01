@@ -11,14 +11,11 @@ from stitchledger.engine import run_calc
 
 def scheme(cli: Cli, code: str = "INC-STD", **overrides: object) -> dict:
     fields: dict[str, object] = {
-        "code": code,
         "name": "Standard piece incentive",
         "threshold_bp": 8000,
-        "rate_cents_per_piece": "0.05",
-        "dhu_limit": "2.0",
+        **overrides,
     }
-    fields.update(overrides)
-    return cli.ok("incentive-scheme create", **fields)
+    return cli.incentive_scheme(code, **fields)
 
 
 def operator(cli: Cli, code: str, efficiency: int) -> dict:
