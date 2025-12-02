@@ -66,3 +66,17 @@ def test_comprehension_names_restore_environment() -> None:
     env["a"] = "kept"
     model_expr("[a for a, b in rows]", env)
     assert env["a"] == "kept" and "b" not in env
+
+
+def test_boolean_operators_keep_operand_values() -> None:
+    assert model_expr("value or 0", {"value": None}) == Decimal(0)
+    assert model_expr("value or 0", {"value": Decimal("2.5")}) == Decimal("2.5")
+    assert model_expr("value and 7", {"value": Decimal(1)}) == Decimal(7)
+
+
+def test_subscript_indexes_sequences_and_mappings() -> None:
+    assert model_expr("rows[0]", {"rows": [{"a": 1}]}) == {"a": 1}
+    assert (
+        model_expr("table[grade]", {"table": {Decimal("4.5"): "0.8"}, "grade": Decimal("4.5")})
+        == "0.8"
+    )

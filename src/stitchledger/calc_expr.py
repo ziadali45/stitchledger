@@ -263,8 +263,15 @@ def model_expr(expr: str, env: dict[str, object]) -> object:
             number = cast(Decimal, value)
             return -number if isinstance(node.op, ast.USub) else +number
         if isinstance(node, ast.BoolOp):
-            values = [visit(item) for item in node.values]
-            return all(values) if isinstance(node.op, ast.And) else any(values)
+            # Python operand semantics: ``x or 0`` answers x, not True.
+            result: object = None
+            for item in node.values:
+                result = visit(item)
+                if isinstance(node.op, ast.Or) and result:
+                    return result
+                if isinstance(node.op, ast.And) and not result:
+                    return result
+            return result
         if isinstance(node, ast.Compare):
             left = visit(node.left)
             for op, comparator in zip(node.ops, node.comparators, strict=True):
@@ -280,9 +287,12 @@ def model_expr(expr: str, env: dict[str, object]) -> object:
         if isinstance(node, (ast.Tuple, ast.List)):
             return tuple(visit(item) for item in node.elts)
         if isinstance(node, ast.Subscript):
-            container = cast("list[object] | tuple[object, ...] | str", visit(node.value))
+            container = visit(node.value)
             index = visit(node.slice)
-            return container[cast(int, index)]
+            if isinstance(container, dict):
+                return container[index]
+            sequence = cast("list[object] | tuple[object, ...] | str", container)
+            return sequence[int(cast(Decimal, index))]
         if isinstance(node, (ast.ListComp, ast.GeneratorExp)) and len(node.generators) == 1:
             generator = node.generators[0]
             if isinstance(generator.target, (ast.Name, ast.Tuple)):
