@@ -29,8 +29,8 @@ C.models(
     "demand:positive_int:daily_demand,lead:positive:lead_days,"
     "container:positive_int:container_qty,safety_bp:bp_frac:safety_bp|covered=Decimal(demand) "
     "* lead * (1 + safety_bp);cards=ceil(covered / container)|-|"
-    "demand_to_cover=v.quantize(covered, '0.01');cards=cards;max_inventory=cards * container|"
-    "Pull cards to cover lead-time demand plus safety, by container.",
+    "demand_to_cover=v.quantize(covered, '0.01');cards;max_inventory=cards * container|Pull "
+    "cards to cover lead-time demand plus safety, by container.",
     "conwip-limit|throughput_per_day flow_days buffer_bp:bp=1000|"
     "throughput:positive:throughput_per_day,flow:positive:flow_days,"
     "buffer_bp:bp_frac:buffer_bp|exact=throughput * flow * (1 + buffer_bp)|-|"
@@ -100,9 +100,9 @@ C.models(
     "styles:positive_int:styles,runs:positive_int:runs_per_style,"
     "changeover:positive:changeover_minutes,available:positive:available_minutes|"
     "switches=styles * runs - 1;lost=Decimal(switches) * changeover;sewing=available - lost|"
-    "feasible infeasible sewing > 0|switches=switches;changeover_minutes_total=v.quantize(lost,"
-    " '0.01');sewing_minutes_left=v.quantize(sewing, '0.01');changeover_share_pct=pct(lost, "
-    "available)|Shift minutes lost to style changeovers at a stated run count.."
+    "feasible infeasible sewing > 0|switches;changeover_minutes_total=v.quantize(lost, '0.01');"
+    "sewing_minutes_left=v.quantize(sewing, '0.01');changeover_share_pct=pct(lost, available)|"
+    "Shift minutes lost to style changeovers at a stated run count..",
 )
 
 DISPATCH_CALCS: tuple[Calc, ...] = C.calcs

@@ -126,11 +126,10 @@ C.models(
     "failures else 'attachment_strong' if minimum_force >= required else 'attachment_weak'|"
     "min_pull_force_n=v.quantize(minimum_force, '0.1');required_n=v.quantize(required, '0.1');"
     "margin_n=v.quantize(minimum_force - required, '0.1');"
-    "failure_rate_pct=pct(Decimal(failures), Decimal(samples));samples=samples;"
-    "failures=failures|Button attachment pull strength: weakest sample against "
-    "requirement.~Childrenswear codes judge the weakest button, not the average: one detached "
-    "button is the hazard. Any failure in sample fails the lot verdict however strong the "
-    "minimum force looks.",
+    "failure_rate_pct=pct(Decimal(failures), Decimal(samples));samples;failures|Button "
+    "attachment pull strength: weakest sample against requirement.~Childrenswear codes judge "
+    "the weakest button, not the average: one detached button is the hazard. Any failure in "
+    "sample fails the lot verdict however strong the minimum force looks.",
     "zipper-strength-margin|crosswise_strength_n required_crosswise_n slider_pull_n "
     "max_slider_pull_n|crosswise:positive:crosswise_strength_n,"
     "required:positive:required_crosswise_n,slider:positive:slider_pull_n,"

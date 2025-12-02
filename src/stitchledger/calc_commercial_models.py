@@ -69,27 +69,25 @@ C.models(
     "stated demand elasticity.",
     "currency-exposure-netting|receivables_cents:t payables_cents:t hedge_bp:bp=0|"
     "receivables:decimal_list:receivables_cents,payables:decimal_list:payables_cents,"
-    "hedge:bp_frac:hedge_bp|"
-    "!2:length_mismatch:receivables_cents and payables_cents must name the same "
-    "currencies::len(receivables) != len(payables);"
-    "nets=[receivables[slot] - payables[slot] for slot in range(len(receivables))];"
-    "gross=sum((abs(net) for net in nets), Decimal(0));residual=gross * (1 - hedge);"
-    "long_total=sum((net for net in nets if net > 0), Decimal(0));"
-    "short_total=sum((-net for net in nets if net < 0), Decimal(0))|"
-    "exposed covered residual > 0 and hedge < 1|currencies=len(nets);"
-    "net_by_currency_cents=','.join((str(ceil(net)) for net in nets));"
-    "long_exposure_cents=ceil(long_total);short_exposure_cents=ceil(short_total);"
-    "gross_net_exposure_cents=ceil(gross);residual_after_hedge_cents=ceil(residual)|"
-    "Net currency exposure after offsetting receivables and payables.",
+    "hedge:bp_frac:hedge_bp|!2:length_mismatch:receivables_cents and payables_cents must name "
+    "the same currencies::len(receivables) != len(payables);nets=[receivables[slot] - "
+    "payables[slot] for slot in range(len(receivables))];gross=sum((abs(net) for net in nets), "
+    "Decimal(0));residual=gross * (1 - hedge);long_total=sum((net for net in nets if net > 0), "
+    "Decimal(0));short_total=sum((-net for net in nets if net < 0), Decimal(0))|exposed "
+    "covered residual > 0 and hedge < 1|currencies=len(nets);net_by_currency_cents=',"
+    "'.join((str(ceil(net)) for net in nets));long_exposure_cents=ceil(long_total);"
+    "short_exposure_cents=ceil(short_total);gross_net_exposure_cents=ceil(gross);"
+    "residual_after_hedge_cents=ceil(residual)|Net currency exposure after offsetting "
+    "receivables and payables.",
     "lc-utilisation-cost|lc_value_cents:i utilised_cents:i fee_bp:bp days:i|"
     "face:positive_int+dec:lc_value_cents,utilised:positive_int+dec:utilised_cents,"
     "fee_rate:bp_frac:fee_bp,lc_utilisation_days:positive_int:days|"
-    "!2:out_of_range:utilised_cents cannot exceed the LC face value::utilised > face;"
-    "fee=face * fee_rate * Decimal(lc_utilisation_days) / Decimal(360);"
-    "effective_bp=fee / utilised * 10000|lc_underused lc_well_used utilised * 5 < face * 4|"
-    "utilisation_pct=pct(utilised, face);fee_cents=ceil(fee);"
-    "effective_fee_bp=v.quantize(effective_bp);unutilised_cents=ceil(face - utilised)|"
-    "Letter-of-credit fee cost against the share actually utilised.",
+    "!2:out_of_range:utilised_cents cannot exceed the LC face value::utilised > face;fee=face "
+    "* fee_rate * Decimal(lc_utilisation_days) / Decimal(360);effective_bp=fee / utilised * "
+    "10000|lc_underused lc_well_used utilised * 5 < face * 4|utilisation_pct=pct(utilised, "
+    "face);fee_cents=ceil(fee);effective_fee_bp=v.quantize(effective_bp);"
+    "unutilised_cents=ceil(face - utilised)|Letter-of-credit fee cost against the share "
+    "actually utilised.",
     "minimum-order-economics|setup_cost_cents:i price_cents:i variable_cost_cents:i quantity:i|"
     "setup:positive_int+dec:setup_cost_cents,price:positive_int+dec:price_cents,"
     "variable:positive_int+dec:variable_cost_cents,"
@@ -133,12 +131,12 @@ C.models(
     "weighted_late=sum((days_late[slot] * amounts[slot] for slot in range(invoices)), "
     "Decimal(0)) / total_value;late_value=sum((amounts[slot] for slot in range(invoices) if "
     "days_late[slot] > 0), Decimal(0));worst=max(days_late)|slow_payer pays_to_terms "
-    "weighted_late > 15|invoices=invoices;weighted_days_late=v.quantize(weighted_late);"
+    "weighted_late > 15|invoices;weighted_days_late=v.quantize(weighted_late);"
     "late_value_pct=pct(late_value, total_value);worst_days_late=v.quantize(worst);"
     "effective_terms_days=v.quantize(Decimal(terms) + weighted_late)|Value-weighted days late "
     "across a buyer's settled invoices.~A small invoice paid on time must not hide a large one "
     "paid two months late, so lateness weights by invoice value. The score compares weighted "
-    "lateness with contracted terms and names the share of value that arrived late at all."
+    "lateness with contracted terms and names the share of value that arrived late at all.",
 )
 
 COMMERCIAL_MODEL_CALCS: tuple[Calc, ...] = C.calcs

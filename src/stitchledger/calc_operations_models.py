@@ -92,22 +92,19 @@ def sewing_line_ramp_plan(values: Values) -> CalcResult:
 
 
 C.models(
-    "press-capacity-plan|"
-    "pieces:i cycle_seconds stations:i efficiency_bp:bp shift_minutes=480|"
+    "press-capacity-plan|pieces:i cycle_seconds stations:i efficiency_bp:bp shift_minutes=480|"
     "piece_count:positive_int:pieces,cycle_seconds:positive:cycle_seconds,"
     "station_count:positive_int:stations,efficiency:bp_frac:efficiency_bp,"
-    "shift_minutes:positive:shift_minutes|"
-    "!2:out_of_range:efficiency_bp must be positive::efficiency <= 0;"
-    "pieces_per_hour=Decimal(station_count) * Decimal(3600) / cycle_seconds * efficiency;"
-    "required_hours=Decimal(piece_count) / pieces_per_hour;shift_hours=shift_minutes / 60;"
-    "shifts=ceil(required_hours / shift_hours);"
-    "capacity_pieces=pieces_per_hour * shift_hours * shifts|"
-    "press_overtime press_within_shift shifts > 1|pieces=piece_count;stations=station_count;"
-    "pieces_per_hour=v.quantize(pieces_per_hour);"
-    "required_hours=v.quantize(required_hours, '0.0001');shifts=shifts;"
-    "capacity_pieces=ceil(capacity_pieces);"
-    "shift_utilisation_pct=pct(Decimal(piece_count), capacity_pieces)|"
-    "Pressing stations and shifts needed for a finishing quantity.",
+    "shift_minutes:positive:shift_minutes|!2:out_of_range:efficiency_bp must be "
+    "positive::efficiency <= 0;pieces_per_hour=Decimal(station_count) * Decimal(3600) / "
+    "cycle_seconds * efficiency;required_hours=Decimal(piece_count) / pieces_per_hour;"
+    "shift_hours=shift_minutes / 60;shifts=ceil(required_hours / shift_hours);"
+    "capacity_pieces=pieces_per_hour * shift_hours * shifts|press_overtime press_within_shift "
+    "shifts > 1|pieces=piece_count;stations=station_count;"
+    "pieces_per_hour=v.quantize(pieces_per_hour);required_hours=v.quantize(required_hours, "
+    "'0.0001');shifts;capacity_pieces=ceil(capacity_pieces);"
+    "shift_utilisation_pct=pct(Decimal(piece_count), capacity_pieces)|Pressing stations and "
+    "shifts needed for a finishing quantity.",
 )
 
 

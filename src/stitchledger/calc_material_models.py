@@ -132,7 +132,7 @@ C.models(
     "minutes_per_batch / 60;thread_metres=Decimal(stitches * embroidery_stitch_garments) * "
     "thread_m_per_1000_stitches / 1000;thread_cost=thread_metres / 1000 * "
     "thread_price_cents_per_km;machine_cost=machine_hours * machine_rate_cents_per_hour;"
-    "total_cost=thread_cost + machine_cost|='embroidery_costed'|batches=batches;"
+    "total_cost=thread_cost + machine_cost|='embroidery_costed'|batches;"
     "minutes_per_batch=v.quantize(minutes_per_batch);machine_hours=v.quantize(machine_hours, "
     "'0.0001');thread_metres=v.quantize(thread_metres);thread_cost_cents=ceil(thread_cost);"
     "machine_cost_cents=ceil(machine_cost);total_cost_cents=ceil(total_cost);"
@@ -159,7 +159,7 @@ C.models(
     "defect));rolls=ceil(gross_required / roll_area);purchased=Decimal(rolls) * roll_area|"
     "='rolls_planned'|net_area_m2=v.quantize(required, '0.0001');"
     "gross_required_m2=v.quantize(gross_required, '0.0001');roll_area_m2=v.quantize(roll_area, "
-    "'0.0001');rolls=rolls;purchased_area_m2=v.quantize(purchased, '0.0001');"
+    "'0.0001');rolls;purchased_area_m2=v.quantize(purchased, '0.0001');"
     "surplus_area_m2=v.quantize(purchased - gross_required, '0.0001');"
     "area_utilisation_pct=pct(gross_required, purchased);"
     "net_area_per_piece_m2=v.quantize(required / interlining_fusing_pieces, '0.0001')|"
@@ -170,7 +170,7 @@ C.models(
     "adjusted=Decimal(required) * (1 + waste);packs=ceil(adjusted / pack_size);purchased=packs "
     "* pack_size;total_cost=packs * pack_price|pack_surplus_high pack_tight purchased > "
     "required * Decimal('1.1')|required_units=required;waste_allowance_units=ceil(adjusted) - "
-    "required;adjusted_units=ceil(adjusted);packs=packs;purchased_units=purchased;"
+    "required;adjusted_units=ceil(adjusted);packs;purchased_units=purchased;"
     "surplus_units=purchased - required;total_cost_cents=total_cost;"
     "effective_cost_per_required_cents=v.quantize(Decimal(total_cost) / required, '0.0001')|"
     "Trim packs to buy once waste allowance and pack rounding apply.~Buttons and labels arrive "
@@ -236,7 +236,7 @@ C.models(
     "fabric delivered heavier or lighter than specified GSM.~Fabric bought by weight but "
     "consumed by area: every gram per square metre above target is paid for and sewn into "
     "garments that were costed lighter. Variance is signed, so underweight fabric reports a "
-    "saving beside its quality risk."
+    "saving beside its quality risk.",
 )
 
 MATERIAL_MODEL_CALCS: tuple[Calc, ...] = C.calcs

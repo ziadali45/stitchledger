@@ -76,12 +76,12 @@ C.models(
     "martindale-endpoint-margin|cycles_to_endpoint spec_cycles:i|"
     "cycles:positive_int:cycles_to_endpoint,spec:positive_int:spec_cycles|"
     "margin_pct=pct(Decimal(cycles - spec), Decimal(spec))|pass fail cycles >= spec|"
-    "cycles_to_endpoint=cycles;spec_cycles=spec;margin_cycles=cycles - spec;"
-    "margin_pct=margin_pct;grade='upholstery' if cycles >= 20000 else 'apparel' if cycles >= "
-    "5000 else 'light'|Martindale abrasion cycles to endpoint against specification.~Endpoint "
-    "is two broken threads in woven cloth, the margin over spec separates upholstery-grade "
-    "cloth (tens of thousands of cycles) from apparel that merely passes. Cycles are counted, "
-    "never estimated from mass loss.",
+    "cycles_to_endpoint=cycles;spec_cycles=spec;margin_cycles=cycles - spec;margin_pct;"
+    "grade='upholstery' if cycles >= 20000 else 'apparel' if cycles >= 5000 else 'light'|"
+    "Martindale abrasion cycles to endpoint against specification.~Endpoint is two broken "
+    "threads in woven cloth, the margin over spec separates upholstery-grade cloth (tens of "
+    "thousands of cycles) from apparel that merely passes. Cycles are counted, never estimated "
+    "from mass loss.",
     "tear-strength-elmendorf|scale_reading pendulum_capacity_n plies:i=1|"
     "reading:positive:scale_reading,capacity:positive:pendulum_capacity_n,"
     "plies:positive_int:plies|!2:out_of_range:scale_reading is a percentage of "
@@ -113,12 +113,12 @@ C.models(
     "cycles:positive_int:cycles,minimum:decimal:min_grade|!2:out_of_range:pilling_grade must "
     "be 1 to 5 in half steps:pilling_grade:not Decimal(1) <= grade <= Decimal(5) or grade * 2 "
     "!= (grade * 2).to_integral_value();points_lost=Decimal(5) - grade|pass fail grade >= "
-    "minimum|pilling_grade=v.quantize(grade, '0.1');cycles=cycles;"
+    "minimum|pilling_grade=v.quantize(grade, '0.1');cycles;"
     "cycles_per_grade_point=v.quantize(Decimal(cycles) / points_lost) if points_lost else None;"
     "grade_margin=v.quantize(grade - minimum, '0.1')|Pilling grade after a stated Martindale "
     "cycle count.~Grade 5 is no pilling, grade 1 severe surface change. The cycle count is "
     "part of the result -- grade 4 at 2000 cycles and grade 4 at 7000 cycles are different "
-    "fabrics -- so cycles per grade point lost is stated as a rough durability index."
+    "fabrics -- so cycles per grade point lost is stated as a rough durability index.",
 )
 
 FABRIC_PHYSICAL_CALCS: tuple[Calc, ...] = C.calcs

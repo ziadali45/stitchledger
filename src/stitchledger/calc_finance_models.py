@@ -204,7 +204,7 @@ C.models(
     "dispute_success:bp_frac:dispute_success_bp|expected_claims=Decimal(shipments) * "
     "claim_rate;gross_reserve=expected_claims * average_chargeback;net_reserve=gross_reserve * "
     "(1 - dispute_success)|reserve_material reserve_routine claim_rate > Decimal('0.05')|"
-    "shipments=shipments;expected_claims=v.quantize(expected_claims, '0.0001');"
+    "shipments;expected_claims=v.quantize(expected_claims, '0.0001');"
     "gross_reserve_cents=ceil(gross_reserve);dispute_recovery_cents=ceil(gross_reserve - "
     "net_reserve);net_reserve_cents=ceil(net_reserve);"
     "reserve_per_shipment_cents=v.quantize(net_reserve / shipments, '0.0001')|Expected "
