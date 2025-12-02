@@ -184,7 +184,7 @@ C.models(
     "margin_bp:integer+dec:margin_bp,commission_bp:integer+dec:commission_bp|"
     "!2:out_of_range:margin plus commission must stay below 100%::margin_bp + commission_bp >= "
     "10000;price=cost / (1 - (margin_bp + commission_bp) / 10000);price_cents=ceil(price)|-|"
-    "cost_cents=int(cost);price_cents=price_cents;price_usd=v.format_money(price_cents);"
+    "cost_cents=int(cost);price_cents;price_usd=v.format_money(price_cents);"
     "margin_cents=ceil(price * margin_bp / 10000);commission_cents=ceil(price * commission_bp "
     "/ 10000)|Quote price from cost with margin on price and agent commission..",
     "payment-terms-cost|amount_cents:i terms_days:i annual_rate_bp:bp|"

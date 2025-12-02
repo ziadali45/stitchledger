@@ -210,13 +210,12 @@ C.models(
     "periods;percentage=[abs(errors[slot]) / actual[slot] for slot in range(periods) if "
     "actual[slot] > 0];bias=sum(errors, Decimal(0)) / periods;tracking=sum(errors, Decimal(0)) "
     "/ mean_absolute if mean_absolute else Decimal(0)|method_biased in_control abs(tracking) > "
-    "4|periods=periods;bias_per_period=v.quantize(bias);"
-    "mean_absolute_error=v.quantize(mean_absolute);mape_pct=v.quantize(sum(percentage, "
-    "Decimal(0)) * 100 / len(percentage)) if percentage else None;"
-    "tracking_signal=v.quantize(tracking)|Bias, MAPE and tracking signal of a stated forecast "
-    "series.~Bias says whether fabric was systematically over- or under-booked, the tracking "
-    "signal divides cumulative error by mean absolute error, and beyond four the forecast "
-    "method, not the month, is what needs replacing."
+    "4|periods;bias_per_period=v.quantize(bias);mean_absolute_error=v.quantize(mean_absolute);"
+    "mape_pct=v.quantize(sum(percentage, Decimal(0)) * 100 / len(percentage)) if percentage "
+    "else None;tracking_signal=v.quantize(tracking)|Bias, MAPE and tracking signal of a stated "
+    "forecast series.~Bias says whether fabric was systematically over- or under-booked, the "
+    "tracking signal divides cumulative error by mean absolute error, and beyond four the "
+    "forecast method, not the month, is what needs replacing.",
 )
 
 FORECAST_CALCS: tuple[Calc, ...] = C.calcs

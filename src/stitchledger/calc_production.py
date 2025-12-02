@@ -100,14 +100,12 @@ def bonus_pool_split(values: Values) -> CalcResult:
 C.models(
     "operator-share|line_produced:i own_efficiency_bp:i total_efficiency_bp:i|"
     "produced:positive_int:line_produced,own:integer:own_efficiency_bp,"
-    "operator_share_total:positive_int:total_efficiency_bp|"
-    "!2:out_of_range:own efficiency must be within total efficiency::own < 0 or own > "
-    "operator_share_total;"
+    "operator_share_total:positive_int:total_efficiency_bp|!2:out_of_range:own efficiency must "
+    "be within total efficiency::own < 0 or own > operator_share_total;"
     "operator_share_value=produced * own // operator_share_total|='shared'|"
-    "share_pieces=operator_share_value;"
-    "share_pct=pct(Decimal(own), Decimal(operator_share_total));"
-    "unallocated_pieces=produced - operator_share_value|"
-    "One operator's efficiency-weighted share of line output.",
+    "share_pieces=operator_share_value;share_pct=pct(Decimal(own), "
+    "Decimal(operator_share_total));unallocated_pieces=produced - operator_share_value|One "
+    "operator's efficiency-weighted share of line output.",
     "smv|observed_minutes rating_pct allowance_pct=15|observed:positive:observed_minutes,"
     "rating:positive:rating_pct,allowance:decimal:allowance_pct|basic=observed * rating / 100;"
     "smv=basic * (1 + allowance / 100)|-|basic_minutes=v.quantize(basic, '0.0001');"
@@ -170,17 +168,15 @@ C.models(
     "!2:out_of_range:threshold cannot be negative::threshold < 0;"
     "base_pieces=min(incentive_tier_pieces, threshold);premium_pieces=incentive_tier_pieces - "
     "base_pieces;incentive_tier_total=base * base_pieces + premium * premium_pieces|"
-    "premium_reached base_only premium_pieces|base_pieces=base_pieces;"
-    "premium_pieces=premium_pieces;total_cents=ceil(incentive_tier_total);"
-    "average_rate_cents=v.quantize(incentive_tier_total / incentive_tier_pieces, '0.01')|"
-    "Tiered piece rate: base rate to threshold, premium rate above.~The premium applies only "
-    "to pieces above the threshold count, so crossing the tier never reprices work already "
-    "done.",
-    "four-point|points:i length_yards width_inches limit_points=40|"
-    "points:integer+dec:points,length_yd:positive:length_yards,"
-    "width_in:positive:width_inches,four_point_limit:decimal:limit_points|"
-    "four_point_score=points * 3600 / (length_yd * width_in)|"
-    "accept reject four_point_score <= four_point_limit|"
+    "premium_reached base_only premium_pieces|base_pieces;premium_pieces;"
+    "total_cents=ceil(incentive_tier_total);average_rate_cents=v.quantize(incentive_tier_total "
+    "/ incentive_tier_pieces, '0.01')|Tiered piece rate: base rate to threshold, premium rate "
+    "above.~The premium applies only to pieces above the threshold count, so crossing the tier "
+    "never reprices work already done.",
+    "four-point|points:i length_yards width_inches limit_points=40|points:integer+dec:points,"
+    "length_yd:positive:length_yards,width_in:positive:width_inches,"
+    "four_point_limit:decimal:limit_points|four_point_score=points * 3600 / (length_yd * "
+    "width_in)|accept reject four_point_score <= four_point_limit|"
     "points_per_100_sq_yd=v.quantize(four_point_score);limit_points=four_point_limit|"
     "Four-point inspection score per 100 square yards of fabric.",
 )

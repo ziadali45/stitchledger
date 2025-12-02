@@ -116,8 +116,8 @@ C.models(
     "forward:positive:forward_rate,tenor:positive_int:tenor_days|premium_pct=(forward / spot - "
     "1) * Decimal(365) / Decimal(tenor) * 100;direction='premium' if forward > spot else "
     "'discount' if forward < spot else 'flat'|-|forward_points=v.quantize((forward - spot) * "
-    "10000, '0.01');annualised_premium_pct=v.quantize(premium_pct, '0.0001');"
-    "direction=direction|Forward premium or discount annualised over the tenor..",
+    "10000, '0.01');annualised_premium_pct=v.quantize(premium_pct, '0.0001');direction|Forward "
+    "premium or discount annualised over the tenor..",
     "dynamic-discount-apr|discount_bp:bp pay_days:i=10 net_days:i=60|"
     "discount:bp_frac:discount_bp,pay_days:positive_int:pay_days,"
     "net_days:positive_int:net_days|!2:zero_discount:discount_bp must be above zero:discount "
@@ -125,7 +125,7 @@ C.models(
     "discount) * Decimal(365) / Decimal(net_days - pay_days) * 100|take_discount "
     "compare_with_borrowing_rate apr > 20|discount_pct=v.quantize(discount * 100);"
     "days_accelerated=net_days - pay_days;apr_pct=v.quantize(apr)|Annualised cost of forgoing "
-    "an early-payment discount.."
+    "an early-payment discount..",
 )
 
 BUYER_ECON_CALCS: tuple[Calc, ...] = C.calcs
