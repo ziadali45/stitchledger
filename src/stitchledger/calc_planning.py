@@ -58,21 +58,18 @@ def lead_time(values: Values) -> dict[str, object]:
 C.models(
     "carton-count|quantity:i pieces_per_carton:i carton_weight_kg=12|qty:integer:quantity,"
     "per_carton:positive_int:pieces_per_carton,carton_weight_kg:decimal:carton_weight_kg|"
-    "cartons=-(-qty // per_carton)|-|cartons=cartons;last_carton_pieces=qty - (cartons - 1) * "
+    "cartons=-(-qty // per_carton)|-|cartons;last_carton_pieces=qty - (cartons - 1) * "
     "per_carton if cartons else 0;gross_weight_kg=v.quantize(Decimal(cartons) * "
     "carton_weight_kg)|Cartons and gross weight.",
-    "carton-volume|"
-    "length_cm width_cm height_cm cartons:i actual_weight_kg volumetric_divisor=5000|"
-    "length:positive:length_cm,width:positive:width_cm,height:positive:height_cm,"
-    "cartons:integer+dec:cartons,divisor:positive:volumetric_divisor,"
-    "actual_kg:decimal:actual_weight_kg|"
-    "cbm_each=length * width * height / Decimal(1000000);"
-    "volumetric_kg=length * width * height / divisor * cartons|-|"
-    "cbm_each=v.quantize(cbm_each, '0.0001');"
-    "total_cbm=v.quantize(cbm_each * cartons, '0.0001');"
+    "carton-volume|length_cm width_cm height_cm cartons:i actual_weight_kg "
+    "volumetric_divisor=5000|length:positive:length_cm,width:positive:width_cm,"
+    "height:positive:height_cm,cartons:integer+dec:cartons,divisor:positive:volumetric_divisor,"
+    "actual_kg:decimal:actual_weight_kg|cbm_each=length * width * height / Decimal(1000000);"
+    "volumetric_kg=length * width * height / divisor * cartons|-|cbm_each=v.quantize(cbm_each, "
+    "'0.0001');total_cbm=v.quantize(cbm_each * cartons, '0.0001');"
     "volumetric_weight_kg=v.quantize(volumetric_kg);"
-    "chargeable_weight_kg=v.quantize(max(volumetric_kg, actual_kg))|"
-    "Cubic metres and volumetric weight for a carton consignment.",
+    "chargeable_weight_kg=v.quantize(max(volumetric_kg, actual_kg))|Cubic metres and "
+    "volumetric weight for a carton consignment.",
 )
 
 
@@ -216,7 +213,7 @@ C.models(
     "seasonality_index=v.quantize(index, '0.0001')|Seasonal demand index..",
     "slack|remaining_work_days:i available_days:i|remaining:integer:remaining_work_days,"
     "available:integer:available_days|slack_days=available - remaining|='late' if slack_days < "
-    "0 else 'at_risk' if slack_days <= 2 else 'on_track'|slack_days=slack_days;"
+    "0 else 'at_risk' if slack_days <= 2 else 'on_track'|slack_days;"
     "buffer_pct=pct(Decimal(slack_days), Decimal(available)) if available else Decimal(0)|"
     "Schedule slack between earliest finish and the ship deadline..",
 )

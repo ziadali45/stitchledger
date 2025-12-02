@@ -180,7 +180,7 @@ C.models(
     "chargeable_per_piece=max(volumetric_per_piece, actual_per_piece);"
     "chargeable_total=chargeable_per_piece * air_freight_pieces;"
     "rate=Decimal(rate_cents_per_kg)|repack_worthwhile packing_density_ok volumetric_per_piece "
-    "> actual_per_piece * Decimal('1.25')|air_freight_pieces=air_freight_pieces;"
+    "> actual_per_piece * Decimal('1.25')|air_freight_pieces;"
     "volumetric_kg_per_piece=v.quantize(volumetric_per_piece, '0.0001');"
     "actual_per_piece=v.quantize(actual_per_piece, '0.0001');"
     "chargeable_kg_per_piece=v.quantize(chargeable_per_piece, '0.0001');"
@@ -206,7 +206,7 @@ C.models(
     "!2:length_mismatch:stops must match direct_distances_km entries::stops != "
     "len(direct_distances);direct_total_km=sum(direct_distances, Decimal(0)) * 2;"
     "saved_km=direct_total_km - loop_distance|milk_run_saves direct_trips_better saved_km > 0|"
-    "stops=stops;direct_total_km=v.quantize(direct_total_km);"
+    "stops;direct_total_km=v.quantize(direct_total_km);"
     "loop_distance_km=v.quantize(loop_distance);saved_km=v.quantize(saved_km);"
     "saved_pct=pct(saved_km, direct_total_km) if direct_total_km else None;"
     "direct_cost_cents=ceil(direct_total_km * cost_per_km);loop_cost_cents=ceil(loop_distance "
@@ -219,14 +219,13 @@ C.models(
     "interval:positive:interval_minutes|excesses=[max(reading - threshold, Decimal(0)) for "
     "reading in readings];degree_hours=sum(excesses, Decimal(0)) * interval / 60;"
     "excursion_readings=sum((1 for excess in excesses if excess > 0))|cold_chain_breached "
-    "cold_chain_intact excursion_readings|readings=len(readings);"
-    "excursion_readings=excursion_readings;"
+    "cold_chain_intact excursion_readings|readings=len(readings);excursion_readings;"
     "excursion_hours=v.quantize(Decimal(excursion_readings) * interval / 60);"
     "peak_c=v.quantize(max(readings));degree_hours=v.quantize(degree_hours, '0.0001')|"
     "Degree-hours above threshold from temperature logger readings.~A brief spike and a long "
     "mild excursion damage differently, degree-hours integrate excess over time so both are "
     "comparable. Readings at or below threshold contribute nothing, and the peak reading is "
-    "reported beside the integral for the quality call."
+    "reported beside the integral for the quality call.",
 )
 
 LOGISTICS_MODEL_CALCS: tuple[Calc, ...] = C.calcs

@@ -46,8 +46,8 @@ C.models(
     "cut-to-ship|cut_pieces:i shipped_pieces:i allowed_short_bp:bp=100|cut:integer:cut_pieces,"
     "shipped:integer:shipped_pieces,allowed_bp:bp_frac:allowed_short_bp|short=cut - shipped;"
     "short_pct=pct(Decimal(short), Decimal(cut)) if cut else Decimal(0)|within_allowance "
-    "excess_shortage Decimal(short) <= Decimal(cut) * allowed_bp|short_pieces=short;"
-    "short_pct=short_pct|Shortage between pieces cut and pieces shipped, with verdict..",
+    "excess_shortage Decimal(short) <= Decimal(cut) * allowed_bp|short_pieces=short;short_pct|"
+    "Shortage between pieces cut and pieces shipped, with verdict..",
     "remnant-usable|remnant_m consumption_m min_piece_m=0.5|remnant:decimal:remnant_m,"
     "consumption:positive:consumption_m,min_piece:decimal:min_piece_m|"
     "remnant_usable_garments=floor(remnant / consumption);leftover=remnant - "

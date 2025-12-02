@@ -79,7 +79,7 @@ C.models(
     "fabric_cents:integer+dec:fabric_cents_per_piece|!2:out_of_range:rejected must be below "
     "sent quantity::not 0 <= rejected < sent or fabric_cents < 0;accepted=sent - rejected;"
     "vendor_reject_total=Decimal(accepted) * vendor_reject_rate + Decimal(rejected) * "
-    "fabric_cents|acceptable rejects_high rejected * 20 <= sent|accepted=accepted;"
+    "fabric_cents|acceptable rejects_high rejected * 20 <= sent|accepted;"
     "reject_rate_pct=pct(Decimal(rejected), Decimal(sent));"
     "total_cents=ceil(vendor_reject_total);"
     "effective_cents_per_accepted=v.quantize(vendor_reject_total / accepted, '0.01')|Effective "

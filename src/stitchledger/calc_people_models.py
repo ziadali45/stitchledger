@@ -93,26 +93,22 @@ def overtime_output_curve(values: Values) -> CalcResult:
 
 
 C.models(
-    "absence-day-cost|"
-    "operators:i absence_bp:bp daily_output_per_operator:i cover_cost_cents_per_day:i|"
-    "absence_day_operators:positive_int:operators,absence:bp_frac:absence_bp,"
-    "output_each:positive:daily_output_per_operator,"
-    "cover_cost:positive_int+dec:cover_cost_cents_per_day|"
-    "!2:out_of_range:absence_bp must be inside 1..9999:absence_bp:not 0 < absence < 1;"
-    "expected_absent=Decimal(absence_day_operators) * absence;"
-    "lost=expected_absent * output_each|"
-    "absence_high absence_managed absence > Decimal('0.08')|"
+    "absence-day-cost|operators:i absence_bp:bp daily_output_per_operator:i "
+    "cover_cost_cents_per_day:i|absence_day_operators:positive_int:operators,"
+    "absence:bp_frac:absence_bp,output_each:positive:daily_output_per_operator,"
+    "cover_cost:positive_int+dec:cover_cost_cents_per_day|!2:out_of_range:absence_bp must be "
+    "inside 1..9999:absence_bp:not 0 < absence < 1;"
+    "expected_absent=Decimal(absence_day_operators) * absence;lost=expected_absent * "
+    "output_each|absence_high absence_managed absence > Decimal('0.08')|"
     "expected_absent=v.quantize(expected_absent);lost_pieces_per_day=v.quantize(lost);"
-    "cover_spend_cents_per_day=ceil(expected_absent * cover_cost);"
-    "absence_pct=pct(absence, Decimal(1))|"
-    "Expected daily cost of absence: lost pieces plus cover spend.",
+    "cover_spend_cents_per_day=ceil(expected_absent * cover_cost);absence_pct=pct(absence, "
+    "Decimal(1))|Expected daily cost of absence: lost pieces plus cover spend.",
     "uniform-returns-recovery|returned_sets:i issued_sets:i reusable_bp:bp|"
     "returned:nonnegative_int:returned_sets,issued:positive_int:issued_sets,"
-    "reusable:integer:reusable_bp|"
-    "recovered=returned * reusable // 10000|"
-    "returns_strong returns_weak returned * 2 >= issued|"
-    "return_rate_pct=pct(Decimal(returned), Decimal(issued));recovered_sets=recovered|"
-    "Returned uniform sets recovered for reissue at the reusable share.",
+    "reusable:integer:reusable_bp|recovered=returned * reusable // 10000|returns_strong "
+    "returns_weak returned * 2 >= issued|return_rate_pct=pct(Decimal(returned), "
+    "Decimal(issued));recovered_sets=recovered|Returned uniform sets recovered for reissue at "
+    "the reusable share.",
     "supervision-span|operators:i supervisors:i lines:i|"
     "supervision_span_operators:positive_int:operators,supervisors:positive_int:supervisors,"
     "lines:positive_int:lines|span=Decimal(supervision_span_operators) / supervisors;"
@@ -199,7 +195,7 @@ C.models(
     "counts)) or any((wage <= 0 for wage in wages));wage_bill=sum((counts[slot] * wages[slot] "
     "for slot in range(grades)));blended=Decimal(wage_bill) / headcount;"
     "entry_wage=Decimal(min(wages));premium_bill=wage_bill - entry_wage * headcount|"
-    "skill_heavy entry_heavy premium_bill * 4 > wage_bill|grades=grades;headcount=headcount;"
+    "skill_heavy entry_heavy premium_bill * 4 > wage_bill|grades;headcount;"
     "wage_bill_cents=wage_bill;blended_wage_cents=ceil(blended);"
     "premium_share_pct=pct(premium_bill, Decimal(wage_bill))|Blended wage of a grade mix and "
     "the premium over the lowest grade.~Counts and monthly wages per grade blend to one "
