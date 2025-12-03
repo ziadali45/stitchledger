@@ -252,7 +252,7 @@ def model_expr(expr: str, env: dict[str, object]) -> object:
             if (
                 isinstance(node.op, ast.Pow)
                 and isinstance(right, (int, Decimal))
-                and abs(right) > 1000
+                and abs(cast(Decimal, right)) > 1000
             ):
                 fail("bad_model_expr", f"model exponent out of range in {expr!r}")
             return ops[type(node.op)](left, right)
@@ -304,24 +304,26 @@ def model_expr(expr: str, env: dict[str, object]) -> object:
                     names = [cast(ast.Name, elt).id for elt in generator.target.elts]
                 else:
                     names = [generator.target.id]
-                saved = {name: env[name] for name in names if name in env}
+                saved: dict[str, object] = {
+                    loop_name: env[loop_name] for loop_name in names if loop_name in env
+                }
                 try:
-                    for item in items:
+                    for entry_item in items:
                         if isinstance(generator.target, ast.Tuple):
-                            for name, part in zip(
-                                names, cast("tuple[object, ...]", item), strict=True
+                            for loop_name, part in zip(
+                                names, cast("tuple[object, ...]", entry_item), strict=True
                             ):
-                                env[name] = part
+                                env[loop_name] = part
                         else:
-                            env[names[0]] = item
+                            env[names[0]] = entry_item
                         if all(visit(cond) for cond in generator.ifs):
                             collected.append(visit(node.elt))
                 finally:
-                    for name in names:
-                        if name in saved:
-                            env[name] = saved[name]
+                    for loop_name in names:
+                        if loop_name in saved:
+                            env[loop_name] = saved[loop_name]
                         else:
-                            env.pop(name, None)
+                            env.pop(loop_name, None)
                 return collected
         if isinstance(node, ast.Call):
             # Keywords are only meaningful for Decimal rounding;
