@@ -94,7 +94,6 @@ def test_buyer_scorecard_attention_and_healthy(factory: Cli) -> None:
     assert healthy["order_value_cents"] == 625000
     make_invoice(factory, amount="1000.00")
     factory.audit_finding(
-        "FND-1",
         category="safety",
         severity="critical",
         description="Blocked fire exit",

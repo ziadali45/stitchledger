@@ -61,7 +61,7 @@ def test_line_balance_no_operations_and_unmanned(factory: Cli) -> None:
 
 def test_shipment_documents_tracking_lc_and_final_gaps(factory: Cli, packed: Cli) -> None:
     accept_final(factory)
-    factory.shipment(code="SHP-1")
+    factory.shipment()
     factory.ok("shipment link-cartons", key="SHP-1", carton_codes="CTN-1")
     make_invoice(factory)
     lc_milestone(factory)
@@ -216,7 +216,7 @@ def test_bundle_load_refusals(tmp_path: Path) -> None:
 def test_close_partial_shipment_and_bad_inputs(factory: Cli) -> None:
     pack(factory, quantity=500)
     accept_final(factory)
-    factory.shipment(code="SHP-1", quantity=500, tracking_ref="MSKU-9")
+    factory.shipment(quantity=500, tracking_ref="MSKU-9")
     factory.ok("purchase-order transition", key="PO-1", to="in_production")
     factory.ok("purchase-order transition", key="PO-1", to="shipped")
     short = factory.refused("purchase-order close", key="PO-1", allow_uninvoiced=True)

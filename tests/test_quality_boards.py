@@ -43,8 +43,6 @@ def test_defect_severity_mix_weighted_categories(factory: Cli) -> None:
     factory.defect_record(
         inspection_id="INS-A",
         defect_code="OPEN-SEAM",
-        category="stitching",
-        severity="major",
         count=10,
     )
     defect_severity_payload = factory.negative("quality severity-mix", as_of="2026-03-25", days=90)

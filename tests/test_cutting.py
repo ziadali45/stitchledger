@@ -43,7 +43,7 @@ def test_lay_check_efficiency_bands(factory: Cli) -> None:
 
 def test_bundle_tickets_deterministic(factory: Cli) -> None:
     make_bundle(factory, "BND-2", 250)
-    factory.bundle(code="BND-1", size="S", quantity=250)
+    factory.bundle(size="S", quantity=250)
     bundle_tickets_result = factory.ok("purchase-order bundle-tickets", key="PO-1")
     assert bundle_tickets_result["tickets"] == 2
     assert bundle_tickets_result["pieces"] == 500

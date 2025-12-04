@@ -26,7 +26,7 @@ def test_pipeline_rerun_records_each_run_same_summary(factory: Cli) -> None:
 
 
 def test_pipeline_dq_rerun_after_fix_passes(factory: Cli) -> None:
-    factory.carton(code="CTN-1", quantity=1001, gross_weight_kg="210")
+    factory.carton(quantity=1001, gross_weight_kg="210")
     failed = factory.negative("pipeline run", kind="dq_cartons", as_of="2026-03-20")
     assert failed["summary"]["assertion"] == "fail"
     again = factory.negative("pipeline run", kind="dq_cartons", as_of="2026-03-20")

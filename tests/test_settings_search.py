@@ -65,7 +65,7 @@ def test_four_point_limit_setting_changes_verdict(factory: Cli) -> None:
 
 def test_aql_default_setting_applies(factory: Cli) -> None:
     factory.ok("settings set", key="aql_default", value="1.0")
-    created = factory.inspection(code="INS-1")
+    created = factory.inspection()
     assert created["plan"]["aql"] == "1.0"
     explicit = factory.inspection(code="INS-2", aql="4.0")
     assert explicit["plan"]["aql"] == "4.0"

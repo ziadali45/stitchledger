@@ -27,7 +27,7 @@ NEW_REPORTS = [
 
 
 def seed(factory: Cli, roll_inspected: Cli) -> None:
-    factory.remnant(code="REM-1", metres="50")
+    factory.remnant(metres="50")
     lc_milestone(factory)
     finding_with_capa(factory)
     finish(factory, "FIN-1", "wash", 1000)

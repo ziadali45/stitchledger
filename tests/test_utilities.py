@@ -10,7 +10,7 @@ def reading(factory: Cli, code: str, day: str, value: str, meter: str = "ELEC-1"
 
 
 def test_peak_demand_spike(factory: Cli) -> None:
-    factory.utility_meter(code="ELEC-1")
+    factory.utility_meter()
     reading(factory, "RD-0", "2026-02-28", "10000")
     reading(factory, "RD-1", "2026-03-07", "10100")
     reading(factory, "RD-2", "2026-03-14", "10200")
@@ -36,7 +36,7 @@ def test_peak_demand_steady_and_empty(factory: Cli) -> None:
     peak_demand_payload = factory.ok("energy peak-demand", period="2026-03")
     assert peak_demand_payload["verdict"] == "no_readings"
     assert peak_demand_payload["meters"] == 0
-    factory.utility_meter(code="ELEC-1")
+    factory.utility_meter()
     reading(factory, "RD-0", "2026-02-28", "10000")
     reading(factory, "RD-1", "2026-03-07", "10100")
     reading(factory, "RD-2", "2026-03-14", "10200")
@@ -49,7 +49,7 @@ def test_peak_demand_steady_and_empty(factory: Cli) -> None:
 
 
 def test_peak_demand_two_readings_never_spike(factory: Cli) -> None:
-    factory.utility_meter(code="ELEC-1")
+    factory.utility_meter()
     reading(factory, "RD-0", "2026-02-28", "10000")
     reading(factory, "RD-1", "2026-03-07", "10010")
     reading(factory, "RD-2", "2026-03-14", "11010")
@@ -129,7 +129,7 @@ def test_wash_process_board_failed_batches(factory: Cli) -> None:
 def test_meter_freshness_board(factory: Cli) -> None:
     meter_freshness_payload = factory.ok("energy meter-freshness", as_of="2026-03-31")
     assert meter_freshness_payload["verdict"] == "no_meters"
-    factory.utility_meter(code="ELEC-1")
+    factory.utility_meter()
     factory.utility_meter(code="WATER-1", name="Water", kind="water", unit="m3")
     factory.utility_meter(code="GAS-1", name="Gas", kind="gas", unit="m3")
     reading(factory, "RD-1", "2026-03-31", "10000")
@@ -155,7 +155,7 @@ def test_meter_freshness_board(factory: Cli) -> None:
 
 
 def test_utility_reports(factory: Cli) -> None:
-    factory.utility_meter(code="ELEC-1")
+    factory.utility_meter()
     reading(factory, "RD-0", "2026-02-28", "10000")
     reading(factory, "RD-1", "2026-03-07", "10100")
     reading(factory, "RD-2", "2026-03-21", "10600")

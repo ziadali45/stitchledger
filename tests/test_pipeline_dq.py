@@ -32,7 +32,7 @@ def test_dq_matrix_fails_on_mismatched_lines(factory: Cli) -> None:
 
 
 def test_dq_cartons_fails_when_overpacked(factory: Cli) -> None:
-    factory.carton(code="CTN-1", quantity=1001, gross_weight_kg="210")
+    factory.carton(quantity=1001, gross_weight_kg="210")
     run = factory.negative("pipeline run", kind="dq_cartons", as_of="2026-03-20")
     assert run["summary"]["orders_overpacked"] == 1
 
@@ -181,7 +181,7 @@ def test_dq_inspection_sample_fails_beyond_lot(factory: Cli) -> None:
 def test_dq_defect_total_fails_on_mismatch(factory: Cli) -> None:
     factory.inspection("INS-DT")
     factory.defect_record(
-        inspection_id="INS-DT", defect_code="OPEN-SEAM", category="stitching", count=3
+        inspection_id="INS-DT", defect_code="OPEN-SEAM", count=3
     )
     legacy_row(factory, "UPDATE inspections SET defects_found = 7 WHERE code = 'INS-DT'")
     run = factory.negative("pipeline run", kind="dq_defect_total", as_of="2026-03-20")
@@ -206,8 +206,6 @@ def test_dq_subcontract_received_fails_beyond_sent(factory: Cli) -> None:
         process="washing",
         quantity=100,
         rate_cents_per_piece="0.30",
-        sent_date="2026-03-01",
-        due_date="2026-03-15",
     )
     legacy_row(
         factory,
@@ -232,7 +230,7 @@ def test_dq_certificate_window_fails(factory: Cli) -> None:
 
 def test_dq_capa_evidence_fails(factory: Cli) -> None:
     factory.audit_finding(
-        "FND-DQ", category="quality", description="Needle policy", due_date="2026-04-01"
+        "FND-DQ", description="Needle policy", due_date="2026-04-01"
     )
     factory.capa_action("CAPA-DQ", finding_id="FND-DQ", action="Retrain", due_date="2026-03-25")
     legacy_row(factory, "UPDATE capa_actions SET status = 'verified' WHERE code = 'CAPA-DQ'")
@@ -258,7 +256,7 @@ def test_dq_tna_done_fails_without_date(factory: Cli) -> None:
 
 
 def test_dq_operator_efficiency_fails_beyond_full(factory: Cli) -> None:
-    factory.line_operator(operator_code="OP-DQ", name="Dana", efficiency_bp=9000)
+    factory.line_operator(operator_code="OP-DQ", name="Dana")
     legacy_row(
         factory, "UPDATE line_operators SET efficiency_bp = 10400 WHERE operator_code = 'OP-DQ'"
     )
@@ -268,7 +266,7 @@ def test_dq_operator_efficiency_fails_beyond_full(factory: Cli) -> None:
 
 def test_dq_incentive_cap_fails(factory: Cli) -> None:
     factory.incentive_scheme("INC-DQ", cap_cents_per_operator="20.00")
-    factory.line_operator(name="Omar", efficiency_bp=9000)
+    factory.line_operator(name="Omar")
     factory.production_entry(entry_date="2026-03-10", produced=500, defects=2, operators_present=25)
     factory.incentive_payout("PAY-DQ", scheme_id="INC-DQ", period="2026-03")
     legacy_row(factory, "UPDATE incentive_payouts SET amount_cents = 2500 WHERE code = 'PAY-DQ'")
@@ -333,7 +331,7 @@ def test_dq_sample_decision_fails(factory: Cli) -> None:
 def test_dq_maintenance_window_fails(factory: Cli) -> None:
     factory.machine("M-DQ2", name="Lockstitch")
     factory.maintenance_job(
-        "MJ-DQ", machine_id="M-DQ2", kind="preventive", scheduled_date="2026-03-10"
+        "MJ-DQ", machine_id="M-DQ2", scheduled_date="2026-03-10"
     )
     legacy_row(
         factory, "UPDATE maintenance_jobs SET completed_date = '2026-03-01' WHERE code = 'MJ-DQ'"
