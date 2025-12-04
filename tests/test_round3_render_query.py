@@ -14,7 +14,7 @@ from stitchledger.store import Session
 
 
 def test_boards_render_text(factory: Cli) -> None:
-    factory.machine(code="M-1")
+    factory.machine()
     boards_render_code, text, _ = factory.text("machine board", as_of="2026-03-20")
     assert boards_render_code == 0
     assert "M-1" in text

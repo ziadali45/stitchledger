@@ -24,7 +24,7 @@ def test_buyer_collections_overdue_names_the_buyer(factory: Cli) -> None:
 
 
 def test_buyer_collections_current_before_due(factory: Cli) -> None:
-    factory.invoice("INV-1", amount_cents="1000.00")
+    factory.invoice(amount_cents="1000.00")
     factory.ok("invoice pay", key="INV-1", amount="1000.00")
     collections = factory.ok("finance buyer-collections", as_of="2026-05-01")
     assert collections["verdict"] == "collections_current"

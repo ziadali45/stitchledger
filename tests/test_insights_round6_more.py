@@ -65,7 +65,7 @@ def test_debit_note_recovery_outstanding(factory: Cli) -> None:
     # Penalty accrual at 2026-04-15 books two late weeks on PO-1;
     # the debit note carries that 12500-cent sum, 31.25 settled.
     factory.ok("penalty accrue", as_of="2026-04-15")
-    factory.debit_note(code="DN-1")
+    factory.debit_note()
     factory.ok("debit-note transition", key="DN-1", to="accepted")
     factory.ok("debit-note settle", key="DN-1", amount="31.25")
     payload = report(factory, "debit-note-recovery-rate")

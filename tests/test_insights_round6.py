@@ -71,7 +71,7 @@ def test_buyer_exposure_values_seeded_order(factory: Cli) -> None:
 
 def test_capa_evidence_gap_names_done_without_evidence(factory: Cli) -> None:
     factory.audit_finding(
-        "FND-9", category="quality", description="evidence gap finding", due_date="2026-04-15"
+        "FND-9", description="evidence gap finding", due_date="2026-04-15"
     )
     factory.capa_action(
         "CAPA-9", finding_id="FND-9", action="Correct the gap", owner="amina", due_date="2026-04-01"
@@ -84,10 +84,10 @@ def test_capa_evidence_gap_names_done_without_evidence(factory: Cli) -> None:
 
 
 def test_shipment_link_coverage_counts_linked_pieces(factory: Cli) -> None:
-    factory.carton("CTN-1", quantity=400, gross_weight_kg="16")
+    factory.carton(quantity=400, gross_weight_kg="16")
     factory.carton("CTN-2", quantity=600, gross_weight_kg="24")
     accept_final(factory)
-    factory.shipment("SHP-1")
+    factory.shipment()
     factory.ok("shipment link-cartons", key="SHP-1", carton_codes="CTN-1")
     payload = report(factory, "shipment-carton-link-coverage")
     row = next(item for item in payload["rows"] if item["shipment"] == "SHP-1")

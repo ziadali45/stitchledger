@@ -49,7 +49,7 @@ def test_trim_cover_short_then_covered(factory: Cli) -> None:
 
 
 def test_remnant_plan_usable_lots(factory: Cli) -> None:
-    factory.remnant(code="REM-1", metres="12.5")
+    factory.remnant(metres="12.5")
     factory.remnant(code="REM-2", metres="2")
     plan = factory.ok("remnant plan", min_metres="5")
     assert plan["usable_metres"] == "12.50"

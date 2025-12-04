@@ -30,10 +30,6 @@ def test_penalty_and_quote_reports(factory: Cli) -> None:
     assert rows == [{"month": "2026-04", "accruals": 3, "amount_cents": 18750, "open_cents": 18750}]
     factory.freight_quote(
         "Q-1",
-        carrier="Oceanic",
-        method="sea",
-        origin="Port A",
-        destination="Port B",
         rate_cents_per_cbm=5000,
         transit_days=20,
         valid_until="2026-04-01",
@@ -45,12 +41,12 @@ def test_penalty_and_quote_reports(factory: Cli) -> None:
 
 
 def test_label_operator_absence_reports(factory: Cli) -> None:
-    factory.label_batch(code="LB-1", label_count=100)
+    factory.label_batch(label_count=100)
     rows = report(factory, "labels-by-prefix")["rows"]
     assert rows == [
         {"prefix": "CTN", "batches": 1, "labels": 100, "first_serial": 1, "last_serial": 100}
     ]
-    factory.line_operator(name="Operator One", skill_grade="A", efficiency_bp=9000)
+    factory.line_operator(name="Operator One")
     rows = report(factory, "operators-by-grade")["rows"]
     assert rows[0]["skill_grade"] == "A"
     assert rows[0]["avg_efficiency_bp"] == 9000.0
@@ -79,6 +75,6 @@ def test_sample_and_booking_reports(factory: Cli) -> None:
     )
     rows = report(factory, "sample-decision-times")["rows"]
     assert rows == [{"kind": "proto", "decided": 1, "avg_days": 7.0, "slowest_days": 7}]
-    factory.shipment_booking(code="BK-1")
+    factory.shipment_booking()
     rows = report(factory, "bookings-by-method")["rows"]
     assert rows == [{"method": "sea", "bookings": 1, "transit_days": 26}]

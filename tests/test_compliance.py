@@ -76,7 +76,6 @@ def test_composition_label_problems_listed(factory: Cli) -> None:
 
 def finding_with_capa(factory: Cli) -> None:
     factory.audit_finding(
-        "FND-1",
         category="safety",
         severity="critical",
         description="Blocked fire exit",

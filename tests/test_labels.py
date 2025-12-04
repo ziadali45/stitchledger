@@ -21,13 +21,13 @@ def test_gs1_check_digit_known_values() -> None:
 
 
 def test_register_upc_from_body_computes_check_digit(factory: Cli) -> None:
-    record = factory.barcode_assignment(code="BC-1")
+    record = factory.barcode_assignment()
     assert record["upc"] == "036000291452"
     assert record["check_digit"] == 2
 
 
 def test_register_upc_full_verified_and_bad_digit_refused(factory: Cli) -> None:
-    record = factory.barcode_assignment(code="BC-1", upc_input="036000291452")
+    record = factory.barcode_assignment(upc_input="036000291452")
     assert record["upc"] == "036000291452"
     register_upc_refused = factory.refused_create(
         "barcode-assignment", code="BC-2", size="L", upc_input="036000291453"
@@ -41,7 +41,7 @@ def test_register_upc_full_verified_and_bad_digit_refused(factory: Cli) -> None:
 
 
 def test_upc_reuse_and_size_uniqueness(factory: Cli) -> None:
-    factory.barcode_assignment(code="BC-1")
+    factory.barcode_assignment()
     reuse = factory.refused_create("barcode-assignment", code="BC-2", colour="black")
     assert reuse["error"] == "upc_in_use"
     same_size = factory.refused_create("barcode-assignment", code="BC-3", upc_input="01234567890")
@@ -126,7 +126,7 @@ def test_label_plan_shortfall_and_cover(factory: Cli) -> None:
 
 def test_label_reports(factory: Cli) -> None:
     batch(factory)
-    factory.barcode_assignment(code="BC-1")
+    factory.barcode_assignment()
     by_kind = factory.ok("report run", name="labels-by-kind", as_of="2026-03-20")
     assert by_kind["rows"][0]["labels"] == 100
     assert by_kind["rows"][0]["last_serial"] == 100

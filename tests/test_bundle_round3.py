@@ -32,13 +32,9 @@ NEW_TABLES = [
 
 
 def seed_round3(factory: Cli) -> None:
-    factory.shipment_booking(code="BK-1")
+    factory.shipment_booking()
     factory.freight_quote(
         "Q-1",
-        carrier="Oceanic",
-        method="sea",
-        origin="Port A",
-        destination="Port B",
         rate_cents_per_cbm="50.00",
         transit_days=26,
         valid_until="2026-06-01",
@@ -52,27 +48,25 @@ def seed_round3(factory: Cli) -> None:
         sent_date="2026-01-12",
         due_date="2026-01-22",
     )
-    factory.label_batch(code="LB-1", kind="piece", prefix="PCE", label_count=100)
-    factory.barcode_assignment(code="BC-1")
-    factory.wash_recipe(code="WR-1")
-    factory.wash_batch(code="WB-1", quantity=100, garment_weight_kg="25")
-    factory.line_operator(name="Operator One", skill_grade="A", efficiency_bp=9000)
+    factory.label_batch(kind="piece", prefix="PCE", label_count=100)
+    factory.barcode_assignment()
+    factory.wash_recipe()
+    factory.wash_batch(quantity=100, garment_weight_kg="25")
+    factory.line_operator(name="Operator One")
     produce(factory, 500, entry_date="2026-03-20")
     factory.incentive_scheme(code="INC-1")
     factory.ok("incentive calculate", key="INC-1", line="L-1", period="2026-03")
-    factory.order_amendment(code="AMD-1", kind="ship_date", new_ship_date="2026-04-15")
-    factory.machine(code="M-1")
-    factory.maintenance_job(code="JOB-1", kind="preventive", scheduled_date="2026-03-15")
-    factory.utility_meter(code="ELEC-1")
-    factory.meter_reading(code="RD-1", value="10000")
+    factory.order_amendment(kind="ship_date", new_ship_date="2026-04-15")
+    factory.machine()
+    factory.maintenance_job(scheduled_date="2026-03-15")
+    factory.utility_meter()
+    factory.meter_reading(value="10000")
     factory.subcontract_order(
         "SUB-1",
         vendor="PrintCo",
         process="printing",
         quantity=100,
         rate_cents_per_piece="0.80",
-        sent_date="2026-03-01",
-        due_date="2026-03-15",
     )
     factory.operator_certification(code="CERT-1")
 
