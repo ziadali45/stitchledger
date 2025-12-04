@@ -9,7 +9,7 @@ from tests.conftest import Cli, accept_final, pack, produce
 
 def test_round3_order_flow(factory: Cli) -> None:
     # Buyer approval chain: fit then PP, gate opens for cutting.
-    factory.sample(code="SMP-FIT")
+    factory.sample()
     factory.ok(
         "sample decide",
         key="SMP-FIT",
@@ -29,22 +29,22 @@ def test_round3_order_flow(factory: Cli) -> None:
     assert gate["verdict"] == "approved"
 
     # Amendment: buyer lifts quantity before production starts.
-    factory.order_amendment(code="AMD-1", new_quantity=1100, reason="buyer uplift")
+    factory.order_amendment(new_quantity=1100, reason="buyer uplift")
     factory.ok("order-amendment approve", key="AMD-1")
     applied = factory.ok("order-amendment apply", key="AMD-1", as_of="2026-02-03")
     assert applied["value_delta_cents"] == 62500
 
     # Labels and barcodes for the amended quantity.
-    factory.barcode_assignment(code="BC-1")
+    factory.barcode_assignment()
     valid = factory.ok("barcode validate", upc="036000291452")
     assert valid["verdict"] == "valid"
-    factory.label_batch(code="LB-1", kind="piece", prefix="PCE", label_count=1100)
+    factory.label_batch(kind="piece", prefix="PCE", label_count=1100)
     plan = factory.negative("label", "plan", "--key", "PO-1", "--pieces-per-carton", "50")
     assert plan["short_kinds"] == ["carton", "hangtag", "poly_bag"]
 
     # Washing recipe and batch pass within tolerance.
-    factory.wash_recipe(code="WR-1", target_shrinkage_bp=300)
-    batch = factory.wash_batch(code="WB-1", quantity=1100, garment_weight_kg="275")
+    factory.wash_recipe(target_shrinkage_bp=300)
+    batch = factory.wash_batch(quantity=1100, garment_weight_kg="275")
     assert batch["liquor_litres"] == "2200.0"
     factory.ok("wash-batch transition", key="WB-1", to="running")
     done = factory.ok(
@@ -84,7 +84,7 @@ def test_round3_order_flow(factory: Cli) -> None:
     # Pack, final audit, booking and load.
     pack(factory, 1100)
     accept_final(factory)
-    factory.shipment_booking(code="BK-1")
+    factory.shipment_booking()
     board = factory.ok("schedule board", as_of="2026-03-20")
     assert board["verdict"] == "clear"
     factory.ok("shipment-booking transition", key="BK-1", to="confirmed")
@@ -92,8 +92,8 @@ def test_round3_order_flow(factory: Cli) -> None:
     assert loaded["status"] == "loaded"
 
     # Factory boards: maintenance, energy, certification, margin.
-    factory.machine(code="M-1")
-    factory.maintenance_job(code="JOB-1", kind="preventive", scheduled_date="2026-03-15")
+    factory.machine()
+    factory.maintenance_job(scheduled_date="2026-03-15")
     factory.ok(
         "maintenance-job complete",
         key="JOB-1",
@@ -103,8 +103,8 @@ def test_round3_order_flow(factory: Cli) -> None:
     )
     round3_order_machines = factory.ok("machine board", as_of="2026-03-20")
     assert round3_order_machines["verdict"] == "covered"
-    factory.utility_meter(code="ELEC-1")
-    factory.meter_reading(code="RD-1", value="10000")
+    factory.utility_meter()
+    factory.meter_reading(value="10000")
     factory.meter_reading(code="RD-2", reading_date="2026-03-31", value="12100")
     energy = factory.ok("energy board", period="2026-03")
     assert energy["total_cost_cents"] == 25200

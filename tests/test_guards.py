@@ -54,7 +54,7 @@ def test_guarded_surface_is_not_offered(
 
 
 def test_domain_paths_still_set_guarded_values(factory: Cli) -> None:
-    factory.inspection(code="INS-1")
+    factory.inspection()
     closed = factory.ok(
         "inspection result",
         key="INS-1",
@@ -64,7 +64,7 @@ def test_domain_paths_still_set_guarded_values(factory: Cli) -> None:
     )
     assert closed["result"] == "accept"
     assert closed["status"] == "closed"
-    factory.invoice("INV-1", amount_cents="100.00", issued_date="2026-04-01", due_date="2026-05-01")
+    factory.invoice(amount_cents="100.00", issued_date="2026-04-01", due_date="2026-05-01")
     paid = factory.ok("invoice pay", key="INV-1", amount="100.00")
     assert paid["status"] == "paid"
     assert paid["paid_cents"] == 10000

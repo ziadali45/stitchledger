@@ -285,7 +285,20 @@ ENTITY_DEFAULTS: dict[str, dict[str, object]] = {
         "expiry_date": "2027-01-01",
     },
     "style": {"name": "Bare dress", "category": "dress", "smv_minutes": "20"},
-    "audit-finding": {"severity": "major"},
+    "audit-finding": {"severity": "major", "category": "quality", "due_date": "2026-04-15"},
+    "line-operator": {"skill_grade": "A", "efficiency_bp": 9000},
+    "defect-record": {"category": "stitching", "severity": "major", "defect_code": "open-seam"},
+    "rework-order": {"defect_code": "open-seam"},
+    "freight-quote": {
+        "carrier": "Oceanic",
+        "method": "sea",
+        "origin": "Port A",
+        "destination": "Port B",
+    },
+    "subcontract-order": {"sent_date": "2026-03-01", "due_date": "2026-03-15"},
+    "maintenance-job": {"kind": "preventive"},
+    "fit-comment": {"area": "sleeve", "severity": "critical"},
+
     "order-amendment": {"kind": "quantity"},
     "shipment-booking": {
         "carrier": "Oceanic",
@@ -378,28 +391,29 @@ class Cli:
         return self.ok(f"{entity_name} create", actor=actor, **self._merged(entity_name, fields))
 
     # Named seed rows for the entities setup code creates most: the
-    # entity name lives in the method, so a setup row states only its
-    # code and the fields that differ from the seeded defaults.
+    # entity name and its usual seed code live in the method, so a
+    # setup row states only the fields that differ from the seeded
+    # defaults; a second record names its code explicitly.
     # Actor-specific creates still go through create() directly.
     def line_operator(self, code: str | None = None, **fields: object) -> dict:
         return self.create("line-operator", code, **fields)
 
-    def maintenance_job(self, code: str | None = None, **fields: object) -> dict:
+    def maintenance_job(self, code: str = "JOB-1", **fields: object) -> dict:
         return self.create("maintenance-job", code, **fields)
 
-    def invoice(self, code: str | None = None, **fields: object) -> dict:
+    def invoice(self, code: str = "INV-1", **fields: object) -> dict:
         return self.create("invoice", code, **fields)
 
     def defect_record(self, code: str | None = None, **fields: object) -> dict:
         return self.create("defect-record", code, **fields)
 
-    def audit_finding(self, code: str | None = None, **fields: object) -> dict:
+    def audit_finding(self, code: str = "FND-1", **fields: object) -> dict:
         return self.create("audit-finding", code, **fields)
 
-    def fit_comment(self, code: str | None = None, **fields: object) -> dict:
+    def fit_comment(self, code: str = "FC-1", **fields: object) -> dict:
         return self.create("fit-comment", code, **fields)
 
-    def rework_order(self, code: str | None = None, **fields: object) -> dict:
+    def rework_order(self, code: str = "RW-1", **fields: object) -> dict:
         return self.create("rework-order", code, **fields)
 
     def freight_quote(self, code: str | None = None, **fields: object) -> dict:
@@ -417,7 +431,7 @@ class Cli:
     def finishing_entry(self, code: str | None = None, **fields: object) -> dict:
         return self.create("finishing-entry", code, **fields)
 
-    def order_amendment(self, code: str | None = None, **fields: object) -> dict:
+    def order_amendment(self, code: str = "AMD-1", **fields: object) -> dict:
         return self.create("order-amendment", code, **fields)
 
     def production_entry(self, code: str | None = None, **fields: object) -> dict:
@@ -426,52 +440,52 @@ class Cli:
     def fabric_roll(self, code: str | None = None, **fields: object) -> dict:
         return self.create("fabric-roll", code, **fields)
 
-    def capa_action(self, code: str | None = None, **fields: object) -> dict:
+    def capa_action(self, code: str = "CAPA-1", **fields: object) -> dict:
         return self.create("capa-action", code, **fields)
 
     def cut_plan(self, code: str | None = None, **fields: object) -> dict:
         return self.create("cut-plan", code, **fields)
 
-    def certificate(self, code: str | None = None, **fields: object) -> dict:
+    def certificate(self, code: str = "CERT-1", **fields: object) -> dict:
         return self.create("certificate", code, **fields)
 
     def penalty_accrual(self, code: str | None = None, **fields: object) -> dict:
         return self.create("penalty-accrual", code, **fields)
 
-    def carton(self, code: str | None = None, **fields: object) -> dict:
+    def carton(self, code: str = "CTN-1", **fields: object) -> dict:
         return self.create("carton", code, **fields)
 
-    def utility_meter(self, code: str | None = None, **fields: object) -> dict:
+    def utility_meter(self, code: str = "ELEC-1", **fields: object) -> dict:
         return self.create("utility-meter", code, **fields)
 
-    def bundle(self, code: str | None = None, **fields: object) -> dict:
+    def bundle(self, code: str = "BND-1", **fields: object) -> dict:
         return self.create("bundle", code, **fields)
 
-    def inspection(self, code: str | None = None, **fields: object) -> dict:
+    def inspection(self, code: str = "INS-1", **fields: object) -> dict:
         return self.create("inspection", code, **fields)
 
-    def meter_reading(self, code: str | None = None, **fields: object) -> dict:
+    def meter_reading(self, code: str = "RD-1", **fields: object) -> dict:
         return self.create("meter-reading", code, **fields)
 
-    def wash_recipe(self, code: str | None = None, **fields: object) -> dict:
+    def wash_recipe(self, code: str = "WR-1", **fields: object) -> dict:
         return self.create("wash-recipe", code, **fields)
 
-    def wash_batch(self, code: str | None = None, **fields: object) -> dict:
+    def wash_batch(self, code: str = "WB-1", **fields: object) -> dict:
         return self.create("wash-batch", code, **fields)
 
-    def machine(self, code: str | None = None, **fields: object) -> dict:
+    def machine(self, code: str = "M-1", **fields: object) -> dict:
         return self.create("machine", code, **fields)
 
-    def label_batch(self, code: str | None = None, **fields: object) -> dict:
+    def label_batch(self, code: str = "LB-1", **fields: object) -> dict:
         return self.create("label-batch", code, **fields)
 
-    def shipment(self, code: str | None = None, **fields: object) -> dict:
+    def shipment(self, code: str = "SHP-1", **fields: object) -> dict:
         return self.create("shipment", code, **fields)
 
-    def shipment_booking(self, code: str | None = None, **fields: object) -> dict:
+    def shipment_booking(self, code: str = "BK-1", **fields: object) -> dict:
         return self.create("shipment-booking", code, **fields)
 
-    def reservation(self, code: str | None = None, **fields: object) -> dict:
+    def reservation(self, code: str = "RSV-1", **fields: object) -> dict:
         return self.create("reservation", code, **fields)
 
     def cost_actual(self, code: str | None = None, **fields: object) -> dict:
@@ -480,19 +494,19 @@ class Cli:
     def buyer(self, code: str | None = None, **fields: object) -> dict:
         return self.create("buyer", code, **fields)
 
-    def barcode_assignment(self, code: str | None = None, **fields: object) -> dict:
+    def barcode_assignment(self, code: str = "BC-1", **fields: object) -> dict:
         return self.create("barcode-assignment", code, **fields)
 
-    def remnant(self, code: str | None = None, **fields: object) -> dict:
+    def remnant(self, code: str = "REM-1", **fields: object) -> dict:
         return self.create("remnant", code, **fields)
 
-    def incentive_scheme(self, code: str | None = None, **fields: object) -> dict:
+    def incentive_scheme(self, code: str = "INC-STD", **fields: object) -> dict:
         return self.create("incentive-scheme", code, **fields)
 
-    def debit_note(self, code: str | None = None, **fields: object) -> dict:
+    def debit_note(self, code: str = "DN-1", **fields: object) -> dict:
         return self.create("debit-note", code, **fields)
 
-    def sample(self, code: str | None = None, **fields: object) -> dict:
+    def sample(self, code: str = "SMP-FIT", **fields: object) -> dict:
         return self.create("sample", code, **fields)
 
     def tna_task(self, code: str | None = None, **fields: object) -> dict:

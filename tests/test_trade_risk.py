@@ -27,7 +27,6 @@ def quote(
     factory.freight_quote(
         code,
         carrier=carrier,
-        method="sea",
         origin="Alexandria",
         destination=destination,
         rate_cents_per_cbm=rate,

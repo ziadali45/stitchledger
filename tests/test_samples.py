@@ -197,7 +197,7 @@ def test_sample_ageing(factory: Cli) -> None:
 
 def test_sample_reports(factory: Cli) -> None:
     submit(factory, "SMP-FIT")
-    factory.fit_comment(code="FC-1", area="sleeve", comment="cuff opening tight", severity="major")
+    factory.fit_comment(comment="cuff opening tight", severity="major")
     by_stage = factory.ok("report run", name="samples-by-stage", as_of="2026-02-10")
     assert by_stage["rows"][0]["kind"] == "fit"
     assert by_stage["rows"][0]["samples"] == 1

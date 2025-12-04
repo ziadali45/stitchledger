@@ -16,8 +16,6 @@ def _defects(factory: Cli, inspection_code: str, code: str, count: int) -> None:
     factory.defect_record(
         inspection_id=inspection_code,
         defect_code=code,
-        category="stitching",
-        severity="major",
         count=count,
     )
 
@@ -37,7 +35,7 @@ def test_order_risk_scoreboard_critical_when_unproduced_near_ship(factory: Cli) 
 
 def test_order_risk_scoreboard_steady_when_produced_and_packed(factory: Cli) -> None:
     produce(factory, 1000)
-    factory.carton(code="CTN-1", quantity=1000, gross_weight_kg="210")
+    factory.carton(quantity=1000, gross_weight_kg="210")
     order_risk_result = factory.ok("planning order-risk", as_of="2026-02-01")
     assert order_risk_result["verdict"] == "steady_book"
     (order_risk_entry,) = order_risk_result["rows"]

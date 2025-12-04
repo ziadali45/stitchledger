@@ -229,11 +229,9 @@ def test_defect_pareto_shares_and_cumulative(factory: Cli) -> None:
 
 def test_rework_order_lifecycle(factory: Cli) -> None:
     cut_plan(factory)
-    bundle = factory.bundle(code="BND-1", quantity="50")
+    bundle = factory.bundle(quantity="50")
     rework = factory.rework_order(
-        "RW-1",
         bundle_id=str(bundle["id"]),
-        defect_code="open-seam",
         quantity="12",
         opened_date="2026-03-10",
     )

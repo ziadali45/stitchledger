@@ -111,7 +111,7 @@ def test_waive_needs_approver_and_reason(factory: Cli) -> None:
 def test_debit_note_lifecycle_settles_accruals(factory: Cli) -> None:
     accrue(factory, "2026-04-15")
     factory.ok("penalty-accrual waive", key="PEN-PO-1-W1", reason="extension agreed")
-    note = factory.debit_note(code="DN-1")
+    note = factory.debit_note()
     assert note["amount_cents"] == 6250  # only week 2 remained accrued
     assert note["accruals_invoiced"] == 1
     accrual = factory.ok("penalty-accrual show", key="PEN-PO-1-W2")
@@ -153,7 +153,7 @@ def test_exposure_projection(factory: Cli) -> None:
 
 def test_penalty_reports(factory: Cli) -> None:
     accrue(factory, "2026-04-15")
-    factory.debit_note(code="DN-1")
+    factory.debit_note()
     by_buyer = factory.ok("report run", name="penalty-exposure-by-buyer", as_of="2026-04-16")
     assert by_buyer["rows"][0]["buyer"] == "B-01"
     assert by_buyer["rows"][0]["invoiced_cents"] == 12500

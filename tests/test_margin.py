@@ -29,7 +29,7 @@ def test_penalty_and_debit_leakage(factory: Cli) -> None:
     margin = factory.ok("purchase-order margin", key="PO-1")
     assert margin["penalty_open_cents"] == 12500
     assert margin["gross_margin_cents"] == 162500
-    factory.debit_note(code="DN-1")
+    factory.debit_note()
     margin = factory.ok("purchase-order margin", key="PO-1")
     assert margin["debit_outstanding_cents"] == 12500
     # Gross margin counts penalty once (accrued or invoiced, not both).

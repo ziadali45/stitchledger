@@ -31,7 +31,7 @@ def test_order_to_shipment_to_payment(factory: Cli, tmp_path: Path) -> None:
         actor=None,
     )
     assert required["gross_metres"] == "1236.00"
-    factory.reservation(code="RSV-1", metres="1236")
+    factory.reservation(metres="1236")
     issued = factory.ok("reservation issue", key="RSV-1")
     assert issued["position"]["free_m"] == "264"
 
@@ -67,7 +67,7 @@ def test_order_to_shipment_to_payment(factory: Cli, tmp_path: Path) -> None:
     # Packing in ratio cartons, then the guarded shipment.
     for index in range(1, 5):
         factory.carton(code=f"CTN-{index}", quantity=250, gross_weight_kg="105")
-    shipment = factory.shipment(code="SHP-1", tracking_ref="MSKU-123")
+    shipment = factory.shipment(tracking_ref="MSKU-123")
     assert shipment["status"] == "booked"
     factory.ok("shipment transition", key="SHP-1", to="loaded")
     factory.ok("shipment transition", key="SHP-1", to="in_transit")
@@ -78,7 +78,7 @@ def test_order_to_shipment_to_payment(factory: Cli, tmp_path: Path) -> None:
     assert reconciliation["ship_shortage"] == 0
 
     # Invoice at PO value, paid in full; exposure falls to the open order.
-    factory.invoice(code="INV-1", amount_cents="6250.00")
+    factory.invoice(amount_cents="6250.00")
     paid = factory.ok("invoice pay", key="INV-1", amount="6250.00")
     assert paid["status"] == "paid"
     exposure = factory.ok("buyer exposure", key="B-01")
@@ -115,7 +115,7 @@ def test_dogfood_refusals(factory: Cli) -> None:
     dogfood_refusals_refused = factory.refused_create("reservation", code="RSV-X", metres="1501")
     assert dogfood_refusals_refused["error"] == "insufficient_fabric"
     # Shipment before any accepted final audit.
-    factory.carton(code="CTN-1", size_mix="M", quantity=10, gross_weight_kg="5")
+    factory.carton(size_mix="M", quantity=10, gross_weight_kg="5")
     blocked = factory.refused_create("shipment", code="SHP-X", quantity=10)
     assert blocked["error"] == "aql_reject"
     # Unknown actor and suspended actor cannot read.
@@ -125,7 +125,6 @@ def test_dogfood_refusals(factory: Cli) -> None:
 
 def test_compliance_certificate_and_finding_lifecycle(factory: Cli) -> None:
     certificate = factory.certificate(
-        "CERT-1",
         kind="social_audit",
         issuer="Example Assurance",
         scope="Factory site and dormitory",
@@ -144,7 +143,7 @@ def test_compliance_certificate_and_finding_lifecycle(factory: Cli) -> None:
     factory.refused("certificate transition", key="CERT-1", to="valid", error="bad_transition")
 
     finding = factory.audit_finding(
-        "FND-1", category="quality", description="Needle control log gaps", due_date="2026-04-15"
+        "FND-1", description="Needle control log gaps", due_date="2026-04-15"
     )
     assert finding["status"] == "open"
     factory.ok("audit-finding transition", key="FND-1", to="corrective_action")
@@ -177,7 +176,7 @@ def test_trim_stock_and_carton_lifecycle(factory: Cli) -> None:
     assert restocked["status"] == "available"
     assert restocked["quantity"] == 2000
 
-    carton = factory.carton(code="CTN-1", quantity=24, gross_weight_kg="12.5")
+    carton = factory.carton(quantity=24, gross_weight_kg="12.5")
     assert carton["status"] == "packed"
     factory.ok("carton transition", key="CTN-1", to="labelled")
     # Shipped is reached only by linking the carton to a shipment.

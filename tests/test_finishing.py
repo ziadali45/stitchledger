@@ -48,7 +48,7 @@ def ship_with_cartons(factory: Cli) -> None:
     pack(factory, 600)
     factory.carton(code="CTN-2", size_mix="M", quantity=400)
     accept_final(factory)
-    factory.shipment(code="SHP-1")
+    factory.shipment()
 
 
 def test_link_cartons_packing_list(factory: Cli) -> None:
@@ -93,7 +93,7 @@ def test_link_cartons_cannot_exceed_shipment(factory: Cli) -> None:
     pack(factory, 600)
     factory.carton(code="CTN-2", size_mix="M", quantity=500)
     accept_final(factory)
-    factory.shipment(code="SHP-1")
+    factory.shipment()
     link_cartons_refused = factory.refused(
         "shipment link-cartons", key="SHP-1", carton_codes="CTN-1,CTN-2"
     )

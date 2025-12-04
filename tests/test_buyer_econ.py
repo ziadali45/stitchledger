@@ -24,7 +24,7 @@ def issue_debit_note(factory: Cli) -> None:
     debit note amount is that sum, then 31.25 is settled (25%).
     """
     factory.ok("penalty accrue", as_of="2026-04-15")
-    factory.debit_note(code="DN-1")
+    factory.debit_note()
     factory.ok("debit-note transition", key="DN-1", to="accepted")
     factory.ok("debit-note settle", key="DN-1", amount="31.25")
 
@@ -81,7 +81,6 @@ def test_risk_board_findings_points_capped(factory: Cli) -> None:
     ):
         factory.audit_finding(
             risk_board_code,
-            category="quality",
             severity=severity,
             description="open finding",
             due_date="2026-05-01",

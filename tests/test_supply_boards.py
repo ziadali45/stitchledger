@@ -58,8 +58,8 @@ def test_maintenance_overdue_board_ageing(factory: Cli) -> None:
 def test_utility_cost_board_window(factory: Cli) -> None:
     empty_board = factory.negative("planning utility-cost", as_of="2026-03-25", days=30)
     assert empty_board["verdict"] == "no_meter_readings"
-    factory.utility_meter(code="ELEC-1")
-    factory.meter_reading(code="RD-1", value="10000")
+    factory.utility_meter()
+    factory.meter_reading(value="10000")
     factory.meter_reading(code="RD-2", reading_date="2026-03-25", value="12100")
     utility_board = factory.ok("planning utility-cost", as_of="2026-03-25", days=30)
     assert utility_board["verdict"] == "utility_cost_recorded"
@@ -78,8 +78,6 @@ def test_subcontractor_performance_overdue_open(factory: Cli) -> None:
         process="washing",
         quantity=1000,
         rate_cents_per_piece="0.40",
-        sent_date="2026-03-01",
-        due_date="2026-03-15",
     )
     factory.ok("subcontract-order receive", key="SUB-1", received=800, rejected=40)
     vendor_board = factory.negative("planning subcontractor-performance", as_of="2026-03-25")
@@ -124,7 +122,7 @@ def test_freight_quote_board_spread_and_stale(factory: Cli) -> None:
 
 
 def test_booking_cutoff_board_ahead_and_missed(factory: Cli) -> None:
-    factory.shipment_booking(code="BK-1")
+    factory.shipment_booking()
     cutoff_board = factory.ok("planning booking-cutoffs", as_of="2026-03-25", horizon_days=21)
     assert cutoff_board["verdict"] == "cutoffs_ahead"
     assert cutoff_board["cutoff_within_week"] == 1
@@ -158,7 +156,7 @@ def test_penalty_exposure_board_outstanding(factory: Cli) -> None:
     clear_board = factory.ok("finance penalty-exposure", as_of="2026-03-25")
     assert clear_board["verdict"] == "penalty_exposure_clear"
     factory.ok("penalty accrue", as_of="2026-04-15")
-    factory.debit_note(code="DN-1")
+    factory.debit_note()
     exposure_board = factory.negative("finance penalty-exposure", as_of="2026-04-20")
     assert exposure_board["verdict"] == "penalty_exposure_open"
     assert exposure_board["total_exposure_cents"] == 12500

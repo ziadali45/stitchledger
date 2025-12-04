@@ -28,13 +28,13 @@ def test_new_reports_run_and_list(factory: Cli) -> None:
 
 
 def test_seeded_service_reports(factory: Cli) -> None:
-    factory.order_amendment(code="AMD-1", new_quantity=1100)
+    factory.order_amendment(new_quantity=1100)
     rows = report(factory, "amendments-by-kind")["rows"]
     assert rows == [{"kind": "quantity", "status": "proposed", "amendments": 1}]
-    factory.machine(code="M-1")
+    factory.machine()
     rows = report(factory, "machines-by-kind")["rows"]
     assert rows == [{"kind": "sewing", "line": "L-1", "machines": 1}]
-    factory.maintenance_job(code="JOB-1", kind="breakdown", scheduled_date="2026-03-01")
+    factory.maintenance_job(kind="breakdown", scheduled_date="2026-03-01")
     factory.ok(
         "maintenance-job complete",
         key="JOB-1",
@@ -46,8 +46,8 @@ def test_seeded_service_reports(factory: Cli) -> None:
     assert rows[0]["kind"] == "breakdown"
     assert rows[0]["downtime_minutes"] == 90
     assert rows[0]["cost_cents"] == 2500
-    factory.utility_meter(code="ELEC-1")
-    factory.meter_reading(code="RD-1", value="10000")
+    factory.utility_meter()
+    factory.meter_reading(value="10000")
     factory.meter_reading(code="RD-2", reading_date="2026-03-31", value="15000")
     rows = report(factory, "energy-by-month")["rows"]
     march = next(row for row in rows if row["month"] == "2026-03")

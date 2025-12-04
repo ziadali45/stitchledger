@@ -134,10 +134,6 @@ def test_invoices_unpaid_age_buckets(factory: Cli) -> None:
 def test_freight_quotes_expired_active(factory: Cli) -> None:
     factory.freight_quote(
         "FQ-OLD",
-        carrier="Oceanic",
-        method="sea",
-        origin="Port A",
-        destination="Port B",
         rate_cents_per_cbm="40.00",
         transit_days=30,
         valid_until="2026-02-01",
