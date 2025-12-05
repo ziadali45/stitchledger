@@ -2,10 +2,7 @@
 
 from __future__ import annotations
 
-from stitchledger.engine import Calc, grouped, model_rows
-
-C = grouped("planning")
-
+from stitchledger.engine import calcs_from, model_rows
 
 _FREIGHT_MODELS_1 = model_rows("planning",
     "truck-fill|cartons:i carton_cbm carton_kg truck_cbm truck_kg|cartons:positive_int:cartons,"
@@ -105,4 +102,4 @@ _FREIGHT_MODELS_1 = model_rows("planning",
     "remainder at a rate it has actually sustained, not a hoped-for one.",
 )
 
-FREIGHT_CALCS: tuple[Calc, ...] = C.calcs + _FREIGHT_MODELS_1
+FREIGHT_CALCS = calcs_from(__name__) + _FREIGHT_MODELS_1

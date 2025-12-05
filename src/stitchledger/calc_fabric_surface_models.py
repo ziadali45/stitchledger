@@ -6,10 +6,9 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped, model_rows
+from stitchledger.engine import CalcResult, Values, calcs_from, model_rows
+from stitchledger.engine import quality as C
 from stitchledger.errors import out_of_range
-
-C = grouped("quality")
 
 _FABRIC_SURFACE_MODELS_MODELS_1 = model_rows("quality",
     "air-permeability-convert|air_permeability_cm3_cm2_s|"
@@ -125,4 +124,8 @@ _FABRIC_SURFACE_MODELS_MODELS_2 = model_rows("quality",
     "minimum is the comparable figure across supplier sheets."
 )
 
-FABRIC_SURFACE_CALCS: tuple[Calc, ...] = C.calcs + _FABRIC_SURFACE_MODELS_MODELS_1 + _FABRIC_SURFACE_MODELS_MODELS_2
+FABRIC_SURFACE_CALCS = (
+    calcs_from(__name__) +
+    _FABRIC_SURFACE_MODELS_MODELS_1 +
+    _FABRIC_SURFACE_MODELS_MODELS_2
+)

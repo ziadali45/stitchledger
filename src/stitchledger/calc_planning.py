@@ -29,13 +29,14 @@ from stitchledger.calc_traceability_models import TRACEABILITY_MODEL_CALCS
 from stitchledger.calc_upkeep_models import UPKEEP_MODEL_CALCS
 from stitchledger.calc_utilities import UTILITY_CALCS
 from stitchledger.calc_warehouse_models import WAREHOUSE_MODEL_CALCS
-from stitchledger.engine import Calc, Values, floor, grouped, model_rows, pct
+from stitchledger.engine import Values, calcs_from, floor, model_rows, pct
+from stitchledger.engine import planning as C
 from stitchledger.errors import out_of_range
 
-C = grouped("planning")
 
-
-@C("fabric_days:i trim_days:i production_days:i finishing_days:i transit_days:i overlap_days:i=0")
+@C(
+    "fabric_days:i trim_days:i production_days:i finishing_days:i transit_days:i overlap_days:i=0"
+)
 def lead_time(values: Values) -> dict[str, object]:
     """Total critical-path days with overlapping stages credited once."""
     stages = [
@@ -218,8 +219,8 @@ _PLANNING_MODELS_3 = model_rows("planning",
     "Schedule slack between earliest finish and the ship deadline..",
 )
 
-PLANNING_CALCS: tuple[Calc, ...] = (
-    C.calcs + _PLANNING_MODELS_1 + _PLANNING_MODELS_2 + _PLANNING_MODELS_3
+PLANNING_CALCS = (
+    calcs_from(__name__) + _PLANNING_MODELS_1 + _PLANNING_MODELS_2 + _PLANNING_MODELS_3
     + LOGISTICS_CALCS
     + DISPATCH_CALCS
     + PACKING_CALCS

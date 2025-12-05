@@ -11,10 +11,9 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped, model_rows
+from stitchledger.engine import CalcResult, Values, calcs_from, model_rows
+from stitchledger.engine import finance as C
 from stitchledger.errors import fail
-
-C = grouped("finance")
 
 
 def _annuity_factor(years: int, discount_bp: int) -> Decimal:
@@ -128,4 +127,4 @@ _BUYER_ECON_MODELS_1 = model_rows("finance",
     "an early-payment discount..",
 )
 
-BUYER_ECON_CALCS: tuple[Calc, ...] = C.calcs + _BUYER_ECON_MODELS_1
+BUYER_ECON_CALCS = calcs_from(__name__) + _BUYER_ECON_MODELS_1

@@ -11,11 +11,9 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, Values, grouped, model_rows
+from stitchledger.engine import Values, calcs_from, model_rows
+from stitchledger.engine import planning as C
 from stitchledger.errors import fail
-
-C = grouped("planning")
-
 
 _DISPATCH_MODELS_1 = model_rows("planning",
     "critical-ratio|days_left remaining_minutes daily_capacity_minutes|"
@@ -105,4 +103,4 @@ _DISPATCH_MODELS_2 = model_rows("planning",
     "Shift minutes lost to style changeovers at a stated run count..",
 )
 
-DISPATCH_CALCS: tuple[Calc, ...] = C.calcs + _DISPATCH_MODELS_1 + _DISPATCH_MODELS_2
+DISPATCH_CALCS = calcs_from(__name__) + _DISPATCH_MODELS_1 + _DISPATCH_MODELS_2

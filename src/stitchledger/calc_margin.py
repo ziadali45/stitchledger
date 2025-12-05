@@ -5,11 +5,9 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped, model_rows
+from stitchledger.engine import CalcResult, Values, calcs_from, model_rows
+from stitchledger.engine import finance as C
 from stitchledger.errors import out_of_range
-
-C = grouped("finance")
-
 
 _MARGIN_MODELS_1 = model_rows("finance",
     "buyer-credit-limit|"
@@ -105,4 +103,4 @@ _MARGIN_MODELS_2 = model_rows("finance",
     "into a buffer merchandising can watch order by order.",
 )
 
-MARGIN_CALCS: tuple[Calc, ...] = C.calcs + _MARGIN_MODELS_1 + _MARGIN_MODELS_2
+MARGIN_CALCS = calcs_from(__name__) + _MARGIN_MODELS_1 + _MARGIN_MODELS_2

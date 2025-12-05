@@ -11,10 +11,7 @@ material quantities are exact Decimal products of stated rates.
 
 from __future__ import annotations
 
-from stitchledger.engine import Calc, grouped, model_rows
-
-C = grouped("planning")
-
+from stitchledger.engine import calcs_from, model_rows
 
 _PACKAGING_MATERIALS_MODELS_1 = model_rows("planning",
     "polybag-film-weight|"
@@ -105,4 +102,4 @@ _PACKAGING_MATERIALS_MODELS_1 = model_rows("planning",
     "fill, a smaller carton, or more pieces per carton."
 )
 
-PACKAGING_MATERIAL_CALCS: tuple[Calc, ...] = C.calcs + _PACKAGING_MATERIALS_MODELS_1
+PACKAGING_MATERIAL_CALCS = calcs_from(__name__) + _PACKAGING_MATERIALS_MODELS_1

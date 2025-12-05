@@ -10,10 +10,9 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, model_rows, pct
+from stitchledger.engine import CalcResult, Values, calcs_from, ceil, model_rows, pct
+from stitchledger.engine import planning as C
 from stitchledger.errors import fail
-
-C = grouped("planning")
 
 
 @C("marker_length_m table_length_m plies:i=50")
@@ -110,4 +109,4 @@ _CONTINUITY_MODELS_1 = model_rows("planning",
     "through the bundle. The ratio states plies per lot in a ten-ply repeat."
 )
 
-CONTINUITY_CALCS: tuple[Calc, ...] = C.calcs + _CONTINUITY_MODELS_1
+CONTINUITY_CALCS = calcs_from(__name__) + _CONTINUITY_MODELS_1

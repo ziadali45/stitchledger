@@ -2,10 +2,7 @@
 
 from __future__ import annotations
 
-from stitchledger.engine import Calc, grouped, model_rows
-
-C = grouped("production")
-
+from stitchledger.engine import calcs_from, model_rows
 
 _OPERATIONS_MODELS_1 = model_rows("production",
     "liquor-volume|garment_weight_kg liquor_ratio dose_g_per_litre|"
@@ -125,4 +122,4 @@ _OPERATIONS_MODELS_1 = model_rows("production",
     "refusing a zero-gain plan instead of dividing by nothing.",
 )
 
-OPERATIONS_CALCS: tuple[Calc, ...] = C.calcs + _OPERATIONS_MODELS_1
+OPERATIONS_CALCS = calcs_from(__name__) + _OPERATIONS_MODELS_1

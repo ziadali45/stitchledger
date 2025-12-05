@@ -10,11 +10,9 @@ reuse shortfall) rather than awarding a green label.
 from __future__ import annotations
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped, model_rows, pct
+from stitchledger.engine import CalcResult, Values, calcs_from, model_rows, pct
+from stitchledger.engine import production as C
 from stitchledger.errors import out_of_range
-
-C = grouped("production")
-
 
 _SUSTAINABILITY_MODELS_MODELS_1 = model_rows("production",
     "garment-carbon-footprint|pieces:i fabric_kg_per_piece fabric_factor_kg_co2e_per_kg "
@@ -169,4 +167,8 @@ _SUSTAINABILITY_MODELS_MODELS_2 = model_rows("production",
 )
 
 
-SUSTAINABILITY_MODEL_CALCS: tuple[Calc, ...] = C.calcs + _SUSTAINABILITY_MODELS_MODELS_1 + _SUSTAINABILITY_MODELS_MODELS_2
+SUSTAINABILITY_MODEL_CALCS = (
+    calcs_from(__name__) +
+    _SUSTAINABILITY_MODELS_MODELS_1 +
+    _SUSTAINABILITY_MODELS_MODELS_2
+)

@@ -6,11 +6,9 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, model_rows
+from stitchledger.engine import CalcResult, Values, calcs_from, ceil, model_rows
+from stitchledger.engine import planning as C
 from stitchledger.errors import out_of_range
-
-C = grouped("planning")
-
 
 _ENERGY_MODELS_MODELS_1 = model_rows("planning",
     "sewing-machine-energy|"
@@ -163,4 +161,8 @@ _ENERGY_MODELS_MODELS_2 = model_rows("planning",
     "name which end the set lives at."
 )
 
-ENERGY_MODEL_CALCS: tuple[Calc, ...] = C.calcs + _ENERGY_MODELS_MODELS_1 + _ENERGY_MODELS_MODELS_2
+ENERGY_MODEL_CALCS = (
+    calcs_from(__name__) +
+    _ENERGY_MODELS_MODELS_1 +
+    _ENERGY_MODELS_MODELS_2
+)

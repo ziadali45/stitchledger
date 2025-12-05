@@ -6,10 +6,9 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.calc_spc import SPC_CALCS
-from stitchledger.engine import Calc, CalcResult, Values, grouped, model_rows, pct
+from stitchledger.engine import CalcResult, Values, calcs_from, model_rows, pct
+from stitchledger.engine import quality as C
 from stitchledger.errors import fail, out_of_range
-
-C = grouped("quality")
 
 
 @C("observed_agreement_bp:bp expected_agreement_bp:bp")
@@ -151,4 +150,4 @@ _QUALITY_STATS_MODELS_1 = model_rows("quality",
     "cut unapproved.",
 )
 
-QUALITY_STATS_CALCS: tuple[Calc, ...] = C.calcs + _QUALITY_STATS_MODELS_1 + SPC_CALCS
+QUALITY_STATS_CALCS = calcs_from(__name__) + _QUALITY_STATS_MODELS_1 + SPC_CALCS

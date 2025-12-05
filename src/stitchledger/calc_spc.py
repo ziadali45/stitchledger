@@ -5,10 +5,9 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped, model_rows, pct
+from stitchledger.engine import CalcResult, Values, calcs_from, model_rows, pct
+from stitchledger.engine import quality as C
 from stitchledger.errors import out_of_range
-
-C = grouped("quality")
 
 
 @C("subgroup_size:i total_defectives:i subgroups:i")
@@ -132,4 +131,4 @@ _SPC_MODELS_1 = model_rows("quality",
     "chargeback plus replacement, which is what makes tighter AQL pay."
 )
 
-SPC_CALCS: tuple[Calc, ...] = C.calcs + _SPC_MODELS_1
+SPC_CALCS = calcs_from(__name__) + _SPC_MODELS_1

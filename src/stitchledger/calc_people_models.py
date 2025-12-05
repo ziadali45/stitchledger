@@ -11,10 +11,9 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, model_rows, pct
+from stitchledger.engine import CalcResult, Values, calcs_from, ceil, model_rows, pct
+from stitchledger.engine import production as C
 from stitchledger.errors import fail, out_of_range
-
-C = grouped("production")
 
 
 @C("operators_per_operation:t operations:i")
@@ -209,4 +208,4 @@ _PEOPLE_MODELS_MODELS_1 = model_rows("production",
     "Largest size share of the wearer population from the size curve..",
 )
 
-PEOPLE_MODEL_CALCS: tuple[Calc, ...] = C.calcs + _PEOPLE_MODELS_MODELS_1
+PEOPLE_MODEL_CALCS = calcs_from(__name__) + _PEOPLE_MODELS_MODELS_1

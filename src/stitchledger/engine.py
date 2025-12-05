@@ -147,6 +147,18 @@ class Calc:
     params: tuple[Param, ...]
     fn: CalcFn
     summary: str = ""
+    module: str = ""
+
+
+# Every function calculator registers here as its module loads, tagged
+# with that module, so a family export states calcs_from(__name__)
+# instead of each module binding its own registrar object.
+_REGISTERED: list[Calc] = []
+
+
+def calcs_from(module: str) -> tuple[Calc, ...]:
+    """Function calculators declared in one module, in order."""
+    return tuple(calc for calc in _REGISTERED if calc.module == module)
 
 
 # Declared parameter shorthand: one string of space-separated tokens,
@@ -186,8 +198,10 @@ class CalcGroup:
                     params=declared,
                     fn=fn,
                     summary=summary,
+                    module=fn.__module__,
                 )
             )
+            _REGISTERED.append(self._rows[-1])
             return fn
 
         return register
@@ -276,6 +290,14 @@ class CalcGroup:
 def grouped(group: str) -> CalcGroup:
     """Bind a calculator group once so declared rows carry no repetition."""
     return CalcGroup(group)
+
+
+# The four group binders live here once; family modules import the
+# binder for their group instead of spelling the binding per module.
+production = grouped("production")
+quality = grouped("quality")
+finance = grouped("finance")
+planning = grouped("planning")
 
 
 def model_rows(group: str, *rows: str) -> tuple[Calc, ...]:

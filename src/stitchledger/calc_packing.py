@@ -14,10 +14,9 @@ import math
 from dataclasses import dataclass
 from decimal import Decimal
 
-from stitchledger.engine import Calc, Values, grouped, model_rows, pct
+from stitchledger.engine import Values, calcs_from, model_rows, pct
+from stitchledger.engine import planning as C
 from stitchledger.errors import fail, out_of_range
-
-C = grouped("planning")
 
 
 @dataclass(frozen=True)
@@ -215,4 +214,4 @@ _PACKING_MODELS_1 = model_rows("planning",
     "per_day)|Packer-days to pack a carton count at a stated rate..",
 )
 
-PACKING_CALCS: tuple[Calc, ...] = C.calcs + _PACKING_MODELS_1
+PACKING_CALCS = calcs_from(__name__) + _PACKING_MODELS_1

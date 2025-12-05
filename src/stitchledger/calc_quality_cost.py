@@ -6,10 +6,9 @@ import math
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, Values, grouped, model_rows, pct
+from stitchledger.engine import Values, calcs_from, model_rows, pct
+from stitchledger.engine import quality as C
 from stitchledger.errors import out_of_range
-
-C = grouped("quality")
 
 
 @C("points_earned points_possible critical_findings:i=0")
@@ -88,4 +87,4 @@ _QUALITY_COST_MODELS_1 = model_rows("quality",
     "inspection into packed cartons.."
 )
 
-QUALITY_COST_CALCS: tuple[Calc, ...] = C.calcs + _QUALITY_COST_MODELS_1
+QUALITY_COST_CALCS = calcs_from(__name__) + _QUALITY_COST_MODELS_1
