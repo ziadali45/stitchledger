@@ -6,9 +6,8 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped, model_rows, pct
-
-C = grouped("production")
+from stitchledger.engine import CalcResult, Values, calcs_from, model_rows, pct
+from stitchledger.engine import production as C
 
 
 @C("pieces_per_cycle cycle_seconds temp_c pressure_bar dwell_seconds")
@@ -108,4 +107,4 @@ _FINISHING_MODELS_MODELS_1 = model_rows("production",
     "cost two to three times the volume.",
 )
 
-FINISHING_MODEL_CALCS: tuple[Calc, ...] = C.calcs + _FINISHING_MODELS_MODELS_1
+FINISHING_MODEL_CALCS = calcs_from(__name__) + _FINISHING_MODELS_MODELS_1

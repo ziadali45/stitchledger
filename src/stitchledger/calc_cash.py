@@ -5,10 +5,9 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger.calc_margin import MARGIN_CALCS
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, model_rows
+from stitchledger.engine import CalcResult, Values, calcs_from, ceil, model_rows
+from stitchledger.engine import finance as C
 from stitchledger.errors import out_of_range
-
-C = grouped("finance")
 
 
 @C("order_value_cents:i penalty_bp_per_week:bp cap_bp:bp=1000 accrued_cents:i")
@@ -133,4 +132,4 @@ _CASH_MODELS_2 = model_rows("finance",
     "move it protects against exceeds the premium, stated as a break-even exchange-rate move.",
 )
 
-CASH_CALCS: tuple[Calc, ...] = C.calcs + _CASH_MODELS_1 + _CASH_MODELS_2 + MARGIN_CALCS
+CASH_CALCS = calcs_from(__name__) + _CASH_MODELS_1 + _CASH_MODELS_2 + MARGIN_CALCS

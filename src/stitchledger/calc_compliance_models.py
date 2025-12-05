@@ -12,10 +12,9 @@ import math
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped, model_rows, paired_lengths, pct
+from stitchledger.engine import CalcResult, Values, calcs_from, model_rows, paired_lengths, pct
+from stitchledger.engine import quality as C
 from stitchledger.errors import out_of_range
-
-C = grouped("quality")
 
 
 @C("issued:i intact_returned:i broken_complete:i broken_missing_fragment:i")
@@ -49,7 +48,9 @@ def needle_control_reconciliation(values: Values) -> CalcResult:
     )
 
 
-@C("ferrous_mm ferrous_limit_mm nonferrous_mm nonferrous_limit_mm stainless_mm stainless_limit_mm")
+@C(
+    "ferrous_mm ferrous_limit_mm nonferrous_mm nonferrous_limit_mm stainless_mm stainless_limit_mm"
+)
 def metal_detector_sensitivity(values: Values) -> CalcResult:
     """Test-piece sensitivity against ferrous, non-ferrous and stainless limits.
 
@@ -301,4 +302,4 @@ _COMPLIANCE_MODELS_MODELS_1 = model_rows("quality",
     "margin_cfu=limit - cfu|Bioburden colony count against the garment limit..",
 )
 
-COMPLIANCE_MODEL_CALCS: tuple[Calc, ...] = C.calcs + _COMPLIANCE_MODELS_MODELS_1
+COMPLIANCE_MODEL_CALCS = calcs_from(__name__) + _COMPLIANCE_MODELS_MODELS_1

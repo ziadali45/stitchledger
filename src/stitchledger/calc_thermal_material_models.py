@@ -2,10 +2,8 @@
 
 from __future__ import annotations
 
-from stitchledger.engine import Calc, CalcResult, Values, grouped, model_rows
-
-C = grouped("production")
-
+from stitchledger.engine import CalcResult, Values, calcs_from, model_rows
+from stitchledger.engine import production as C
 
 _THERMAL_MATERIAL_MODELS_MODELS_1 = model_rows("production",
     "thermal-seam-comfort|seam_count:i flatlock_share_bp:bp|"
@@ -186,4 +184,8 @@ _THERMAL_MATERIAL_MODELS_MODELS_2 = model_rows("production",
     "layer weight against sea temperature class..",
 )
 
-THERMAL_MATERIAL_CALCS: tuple[Calc, ...] = C.calcs + _THERMAL_MATERIAL_MODELS_MODELS_1 + _THERMAL_MATERIAL_MODELS_MODELS_2
+THERMAL_MATERIAL_CALCS = (
+    calcs_from(__name__) +
+    _THERMAL_MATERIAL_MODELS_MODELS_1 +
+    _THERMAL_MATERIAL_MODELS_MODELS_2
+)

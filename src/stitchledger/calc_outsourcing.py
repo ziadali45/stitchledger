@@ -12,10 +12,9 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, model_rows, pct
+from stitchledger.engine import CalcResult, Values, calcs_from, ceil, model_rows, pct
+from stitchledger.engine import finance as C
 from stitchledger.errors import fail
-
-C = grouped("finance")
 
 
 @C(
@@ -235,4 +234,4 @@ _OUTSOURCING_MODELS_1 = model_rows("finance",
 )
 
 
-OUTSOURCING_CALCS: tuple[Calc, ...] = C.calcs + _OUTSOURCING_MODELS_1
+OUTSOURCING_CALCS = calcs_from(__name__) + _OUTSOURCING_MODELS_1

@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-from stitchledger.engine import Calc, CalcResult, Values, grouped, model_rows
-
-C = grouped("production")
+from stitchledger.engine import CalcResult, Values, calcs_from, model_rows
+from stitchledger.engine import production as C
 
 
 @C("colour_code:t departments:t")
@@ -155,4 +154,4 @@ _UNIFORM_PEOPLE_MODELS_MODELS_1 = model_rows("production",
     "grams_per_m2=v.quantize(density, '0.1')|Coat insulation fill weight per garment area..",
 )
 
-UNIFORM_PEOPLE_CALCS: tuple[Calc, ...] = C.calcs + _UNIFORM_PEOPLE_MODELS_MODELS_1
+UNIFORM_PEOPLE_CALCS = calcs_from(__name__) + _UNIFORM_PEOPLE_MODELS_MODELS_1

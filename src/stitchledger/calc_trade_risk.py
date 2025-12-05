@@ -11,9 +11,8 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped, model_rows
-
-C = grouped("finance")
+from stitchledger.engine import CalcResult, Values, calcs_from, model_rows
+from stitchledger.engine import finance as C
 
 
 @C(
@@ -143,4 +142,4 @@ _TRADE_RISK_MODELS_1 = model_rows("finance",
     "received, which is the number comparable with borrowing."
 )
 
-TRADE_RISK_CALCS: tuple[Calc, ...] = C.calcs + _TRADE_RISK_MODELS_1
+TRADE_RISK_CALCS = calcs_from(__name__) + _TRADE_RISK_MODELS_1

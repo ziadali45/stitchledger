@@ -10,10 +10,9 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped, model_rows, pct
+from stitchledger.engine import CalcResult, Values, calcs_from, model_rows, pct
+from stitchledger.engine import production as C
 from stitchledger.errors import fail, out_of_range
-
-C = grouped("production")
 
 
 @C("shift_hours base_efficiency_bp:bp fatigue_bp_per_hour:bp=150")
@@ -113,4 +112,4 @@ _PEOPLE_MODELS_1 = model_rows("production",
     "cover savings on absence days..",
 )
 
-PEOPLE_CALCS: tuple[Calc, ...] = C.calcs + _PEOPLE_MODELS_1
+PEOPLE_CALCS = calcs_from(__name__) + _PEOPLE_MODELS_1

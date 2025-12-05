@@ -11,10 +11,9 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped, model_rows
+from stitchledger.engine import CalcResult, Values, calcs_from, model_rows
+from stitchledger.engine import production as C
 from stitchledger.errors import fail
-
-C = grouped("production")
 
 
 @C("planned_minutes:i downtime_minutes:i ideal_pieces:i actual_pieces:i good_pieces:i")
@@ -109,4 +108,4 @@ _RELIABILITY_MODELS_1 = model_rows("production",
     " '1')|New machine cost against downtime and repair savings per year.."
 )
 
-RELIABILITY_CALCS: tuple[Calc, ...] = C.calcs + _RELIABILITY_MODELS_1
+RELIABILITY_CALCS = calcs_from(__name__) + _RELIABILITY_MODELS_1

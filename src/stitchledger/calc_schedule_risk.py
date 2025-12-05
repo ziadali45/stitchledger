@@ -12,10 +12,9 @@ from decimal import Decimal
 from statistics import NormalDist
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, pct
+from stitchledger.engine import CalcResult, Values, calcs_from, ceil, pct
+from stitchledger.engine import planning as C
 from stitchledger.errors import fail
-
-C = grouped("planning")
 
 
 @C(
@@ -220,4 +219,4 @@ def lead_time_variability(values: Values) -> CalcResult:
     }
 
 
-SCHEDULE_RISK_CALCS: tuple[Calc, ...] = C.calcs
+SCHEDULE_RISK_CALCS = calcs_from(__name__)
