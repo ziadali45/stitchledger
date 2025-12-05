@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from stitchledger.engine import Calc, CalcResult, Values, grouped
+from stitchledger.engine import Calc, CalcResult, Values, grouped, model_rows
 
 C = grouped("production")
 
 
-C.models(
+_THERMAL_MATERIAL_MODELS_MODELS_1 = model_rows("production",
     "thermal-seam-comfort|seam_count:i flatlock_share_bp:bp|"
     "seams:positive_int:seam_count,share:integer:flatlock_share_bp|-|"
     "seams_flat seams_raised share >= 8000|flatlock_seams=seams * share // 10000;"
@@ -25,7 +25,7 @@ def surfing_fin_setup(values: Values) -> CalcResult:
     return "fin_setup_matched" if fins == expected else "fin_setup_off", {"expected_fins": expected}
 
 
-C.models(
+_THERMAL_MATERIAL_MODELS_MODELS_2 = model_rows("production",
     "thermal-cuff-length|cuff_length_cm wrist_cm|a:positive:cuff_length_cm,b:positive:wrist_cm|"
     "-|cuff_covers cuff_short a>=b|margin_cm=v.quantize(a - b, '0.1')|Thumbhole cuff length "
     "beyond the wrist measurement.",
@@ -186,4 +186,4 @@ C.models(
     "layer weight against sea temperature class..",
 )
 
-THERMAL_MATERIAL_CALCS: tuple[Calc, ...] = C.calcs
+THERMAL_MATERIAL_CALCS: tuple[Calc, ...] = C.calcs + _THERMAL_MATERIAL_MODELS_MODELS_1 + _THERMAL_MATERIAL_MODELS_MODELS_2

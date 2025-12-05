@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from stitchledger.engine import Calc, grouped
+from stitchledger.engine import Calc, grouped, model_rows
 
 C = grouped("production")
 
 
-C.models(
+_SEWING_MODELS_1 = model_rows("production",
     "marker-length|"
     "consumption_m_per_garment garments_per_lay:i marker_efficiency_bp:bp end_loss_m=0.1|"
     "consumption:positive:consumption_m_per_garment,"
@@ -68,4 +68,4 @@ C.models(
     "lay_fabric_garments)|Fabric cost of one lay and per garment, wastage included.."
 )
 
-SEWING_CALCS: tuple[Calc, ...] = C.calcs
+SEWING_CALCS: tuple[Calc, ...] = C.calcs + _SEWING_MODELS_1

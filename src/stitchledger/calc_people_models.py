@@ -11,7 +11,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, pct
+from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, model_rows, pct
 from stitchledger.errors import fail, out_of_range
 
 C = grouped("production")
@@ -92,7 +92,7 @@ def overtime_output_curve(values: Values) -> CalcResult:
     )
 
 
-C.models(
+_PEOPLE_MODELS_MODELS_1 = model_rows("production",
     "absence-day-cost|operators:i absence_bp:bp daily_output_per_operator:i "
     "cover_cost_cents_per_day:i|absence_day_operators:positive_int:operators,"
     "absence:bp_frac:absence_bp,output_each:positive:daily_output_per_operator,"
@@ -209,4 +209,4 @@ C.models(
     "Largest size share of the wearer population from the size curve..",
 )
 
-PEOPLE_MODEL_CALCS: tuple[Calc, ...] = C.calcs
+PEOPLE_MODEL_CALCS: tuple[Calc, ...] = C.calcs + _PEOPLE_MODELS_MODELS_1

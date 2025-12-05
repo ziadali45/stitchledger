@@ -13,7 +13,7 @@ import math
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, Values, grouped, poisson_acceptance
+from stitchledger.engine import Calc, Values, grouped, model_rows, poisson_acceptance
 from stitchledger.errors import fail
 
 C = grouped("quality")
@@ -71,7 +71,7 @@ def aoql(values: Values) -> dict[str, object]:
     }
 
 
-C.models(
+_SWITCHING_MODELS_1 = model_rows("quality",
     "double-sampling-asn|sample1:i accept1:i reject1:i sample2:i defect_rate_pct|"
     "first:positive_int:sample1,accept1:integer:accept1,reject1:positive_int:reject1,"
     "second:positive_int:sample2,defect_rate_pct:decimal:defect_rate_pct|"
@@ -155,4 +155,4 @@ def rectifying_cost(values: Values) -> dict[str, object]:
     }
 
 
-SWITCHING_CALCS: tuple[Calc, ...] = C.calcs
+SWITCHING_CALCS: tuple[Calc, ...] = C.calcs + _SWITCHING_MODELS_1

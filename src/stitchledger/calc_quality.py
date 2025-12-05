@@ -26,7 +26,7 @@ from stitchledger.calc_quality_stats import QUALITY_STATS_CALCS
 from stitchledger.calc_safety_models import SAFETY_MODEL_CALCS
 from stitchledger.calc_switching import SWITCHING_CALCS
 from stitchledger.calc_workplace_models import WORKPLACE_MODEL_CALCS
-from stitchledger.engine import Calc, CalcResult, Values, grouped
+from stitchledger.engine import Calc, CalcResult, Values, grouped, model_rows
 from stitchledger.errors import fail, out_of_range
 from stitchledger.store import row_int
 
@@ -110,7 +110,7 @@ def aql_verdict(values: Values) -> dict[str, object]:
     return plan
 
 
-C.models(
+_QUALITY_MODELS_1 = model_rows("quality",
     "acceptance-probability|sample_size:i accept_no:i defect_rate_pct|"
     "sample:integer:sample_size,accept:integer:accept_no,"
     "defect_rate_pct:decimal:defect_rate_pct|acceptance_probability_rate=defect_rate_pct / 100;"
@@ -181,7 +181,7 @@ def sigma_level(values: Values) -> dict[str, object]:
     return {"dpmo": int(dpmo), "sigma_level": v.quantize(Decimal(str(sigma)))}
 
 
-C.models(
+_QUALITY_MODELS_2 = model_rows("quality",
     "pareto-share|top_defects:i total_defects:i|top:integer+dec:top_defects,"
     "pareto_share_total:positive_int+dec:total_defects|-|-|top_share_pct=pct(top, "
     "pareto_share_total);remaining=int(pareto_share_total - top)|Top defect share of all "
@@ -195,7 +195,7 @@ C.models(
 )
 
 QUALITY_CALCS: tuple[Calc, ...] = (
-    C.calcs
+    C.calcs + _QUALITY_MODELS_1 + _QUALITY_MODELS_2
     + QUALITY_COST_CALCS
     + QUALITY_STATS_CALCS
     + SWITCHING_CALCS

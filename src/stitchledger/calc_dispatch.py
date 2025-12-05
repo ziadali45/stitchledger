@@ -11,13 +11,13 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, Values, grouped
+from stitchledger.engine import Calc, Values, grouped, model_rows
 from stitchledger.errors import fail
 
 C = grouped("planning")
 
 
-C.models(
+_DISPATCH_MODELS_1 = model_rows("planning",
     "critical-ratio|days_left remaining_minutes daily_capacity_minutes|"
     "critical_ratio_capacity:positive:daily_capacity_minutes,"
     "remaining:positive:remaining_minutes,days_left:decimal:days_left|work_days=remaining / "
@@ -95,7 +95,7 @@ def dispatch_tardiness(values: Values) -> dict[str, object]:
     }
 
 
-C.models(
+_DISPATCH_MODELS_2 = model_rows("planning",
     "changeover-sequence|styles:i changeover_minutes available_minutes runs_per_style:i=1|"
     "styles:positive_int:styles,runs:positive_int:runs_per_style,"
     "changeover:positive:changeover_minutes,available:positive:available_minutes|"
@@ -105,4 +105,4 @@ C.models(
     "Shift minutes lost to style changeovers at a stated run count..",
 )
 
-DISPATCH_CALCS: tuple[Calc, ...] = C.calcs
+DISPATCH_CALCS: tuple[Calc, ...] = C.calcs + _DISPATCH_MODELS_1 + _DISPATCH_MODELS_2

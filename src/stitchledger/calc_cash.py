@@ -5,7 +5,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger.calc_margin import MARGIN_CALCS
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped
+from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, model_rows
 from stitchledger.errors import out_of_range
 
 C = grouped("finance")
@@ -34,7 +34,7 @@ def penalty_cap_headroom(values: Values) -> CalcResult:
     }
 
 
-C.models(
+_CASH_MODELS_1 = model_rows("finance",
     "early-ship-discount|order_value_cents:i discount_bp:bp days_early:i "
     "holding_cents_per_day:i|days_early:positive_int:days_early,"
     "order_value_cents:positive_int:order_value_cents,discount_bp:bp_frac:discount_bp,"
@@ -78,7 +78,7 @@ def late_week_projection(values: Values) -> CalcResult:
     }
 
 
-C.models(
+_CASH_MODELS_2 = model_rows("finance",
     "rebate-tier|"
     "quantity:i price_cents:i tier_quantity:i rebate_bp:bp next_tier_quantity:i next_rebate_bp:bp|"
     "rebate_tier_quantity:positive_int:quantity,price:positive_int+dec:price_cents,"
@@ -133,4 +133,4 @@ C.models(
     "move it protects against exceeds the premium, stated as a break-even exchange-rate move.",
 )
 
-CASH_CALCS: tuple[Calc, ...] = C.calcs + MARGIN_CALCS
+CASH_CALCS: tuple[Calc, ...] = C.calcs + _CASH_MODELS_1 + _CASH_MODELS_2 + MARGIN_CALCS

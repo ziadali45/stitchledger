@@ -29,7 +29,7 @@ from stitchledger.calc_traceability_models import TRACEABILITY_MODEL_CALCS
 from stitchledger.calc_upkeep_models import UPKEEP_MODEL_CALCS
 from stitchledger.calc_utilities import UTILITY_CALCS
 from stitchledger.calc_warehouse_models import WAREHOUSE_MODEL_CALCS
-from stitchledger.engine import Calc, Values, floor, grouped, pct
+from stitchledger.engine import Calc, Values, floor, grouped, model_rows, pct
 from stitchledger.errors import out_of_range
 
 C = grouped("planning")
@@ -55,7 +55,7 @@ def lead_time(values: Values) -> dict[str, object]:
     return {"critical_path_days": lead_time_total, "material_days": max(stages[0], stages[1])}
 
 
-C.models(
+_PLANNING_MODELS_1 = model_rows("planning",
     "carton-count|quantity:i pieces_per_carton:i carton_weight_kg=12|qty:integer:quantity,"
     "per_carton:positive_int:pieces_per_carton,carton_weight_kg:decimal:carton_weight_kg|"
     "cartons=-(-qty // per_carton)|-|cartons;last_carton_pieces=qty - (cartons - 1) * "
@@ -111,7 +111,7 @@ def eoq(values: Values) -> dict[str, object]:
     return {"eoq_units": math.ceil(qty), "orders_per_year": v.quantize(Decimal(str(annual / qty)))}
 
 
-C.models(
+_PLANNING_MODELS_2 = model_rows("planning",
     "learning-curve|first_unit_minutes cumulative_units:i learning_rate_pct=85|"
     "first:positive:first_unit_minutes,units:integer:cumulative_units,"
     "learning_rate_pct:decimal:learning_rate_pct|learning_curve_rate=float(learning_rate_pct) "
@@ -164,7 +164,7 @@ def size_curve_check(values: Values) -> dict[str, object]:
     return {"rows": size_curve_rows, "total_pieces": int(size_curve_total)}
 
 
-C.models(
+_PLANNING_MODELS_3 = model_rows("planning",
     "operators-for-date|quantity:i smv_minutes working_days:i shift_minutes=480 "
     "efficiency_bp:bp=8000|smv:positive:smv_minutes,operators_for_days:integer:working_days,"
     "minutes:positive:shift_minutes,quantity:integer:quantity,"
@@ -219,7 +219,7 @@ C.models(
 )
 
 PLANNING_CALCS: tuple[Calc, ...] = (
-    C.calcs
+    C.calcs + _PLANNING_MODELS_1 + _PLANNING_MODELS_2 + _PLANNING_MODELS_3
     + LOGISTICS_CALCS
     + DISPATCH_CALCS
     + PACKING_CALCS

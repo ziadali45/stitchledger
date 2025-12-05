@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from stitchledger.engine import Calc, grouped
+from stitchledger.engine import Calc, grouped, model_rows
 
 C = grouped("planning")
 
 
-C.models(
+_WAREHOUSE_MODELS_1 = model_rows("planning",
     "label-roll-usage|labels:i labels_per_roll:i waste_bp:bp=200|labels:positive_int:labels,"
     "per_roll:positive_int:labels_per_roll,waste_bp:bp_frac:waste_bp|!2:out_of_range:waste_bp "
     "must be within 0..9999:waste_bp:not 0 <= waste_bp < 1;usable=floor(Decimal(per_roll) * (1 "
@@ -71,4 +71,4 @@ C.models(
     "shelves before it becomes a garment.",
 )
 
-WAREHOUSE_CALCS: tuple[Calc, ...] = C.calcs
+WAREHOUSE_CALCS: tuple[Calc, ...] = C.calcs + _WAREHOUSE_MODELS_1

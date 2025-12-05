@@ -10,7 +10,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped, pct
+from stitchledger.engine import Calc, CalcResult, Values, grouped, model_rows, pct
 from stitchledger.errors import fail, out_of_range
 
 C = grouped("production")
@@ -72,7 +72,7 @@ def skill_coverage_index(values: Values) -> CalcResult:
     }
 
 
-C.models(
+_PEOPLE_MODELS_1 = model_rows("production",
     "turnover-cost|leavers:i hiring_cost_cents:i training_cost_cents:i ramp_weeks:i=6 "
     "weekly_output_cents:i=0|leavers:positive_int:leavers,hiring:integer:hiring_cost_cents,"
     "training:integer:training_cost_cents,ramp_weeks:positive_int:ramp_weeks,"
@@ -113,4 +113,4 @@ C.models(
     "cover savings on absence days..",
 )
 
-PEOPLE_CALCS: tuple[Calc, ...] = C.calcs
+PEOPLE_CALCS: tuple[Calc, ...] = C.calcs + _PEOPLE_MODELS_1

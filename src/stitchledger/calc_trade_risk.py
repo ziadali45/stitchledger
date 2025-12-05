@@ -11,7 +11,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped
+from stitchledger.engine import Calc, CalcResult, Values, grouped, model_rows
 
 C = grouped("finance")
 
@@ -88,7 +88,7 @@ def freight_rate_lock(values: Values) -> CalcResult:
     }
 
 
-C.models(
+_TRADE_RISK_MODELS_1 = model_rows("finance",
     "packing-credit-interest|loan_cents:i annual_bp:bp days:i order_value_cents:i|"
     "loan:positive_int:loan_cents,packing_credit_rate:bp_frac:annual_bp,"
     "packing_credit_days:positive_int:days,order_value:positive_int:order_value_cents|"
@@ -143,4 +143,4 @@ C.models(
     "received, which is the number comparable with borrowing."
 )
 
-TRADE_RISK_CALCS: tuple[Calc, ...] = C.calcs
+TRADE_RISK_CALCS: tuple[Calc, ...] = C.calcs + _TRADE_RISK_MODELS_1

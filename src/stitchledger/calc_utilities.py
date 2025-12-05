@@ -11,13 +11,13 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped
+from stitchledger.engine import Calc, CalcResult, Values, grouped, model_rows
 from stitchledger.errors import out_of_range
 
 C = grouped("planning")
 
 
-C.models(
+_UTILITIES_MODELS_1 = model_rows("planning",
     "peak-demand-charge|"
     "peak_kw average_kw demand_rate_cents_per_kw energy_kwh:i energy_rate_cents_per_kwh:i|"
     "peak_demand_peak:positive:peak_kw,peak_demand_average:decimal:average_kw,"
@@ -66,7 +66,7 @@ def power_factor_penalty(values: Values) -> CalcResult:
     }
 
 
-C.models(
+_UTILITIES_MODELS_2 = model_rows("planning",
     "air-leak-cost|"
     "leak_litres_per_second hours_per_day:i=24 cost_cents_per_kwh:i=12 kw_per_litre_second=0.3|"
     "leak:positive:leak_litres_per_second,air_leak_hours:integer:hours_per_day,"
@@ -105,4 +105,4 @@ C.models(
     "concentration and per kilogram of washed garments..",
 )
 
-UTILITY_CALCS: tuple[Calc, ...] = C.calcs
+UTILITY_CALCS: tuple[Calc, ...] = C.calcs + _UTILITIES_MODELS_1 + _UTILITIES_MODELS_2

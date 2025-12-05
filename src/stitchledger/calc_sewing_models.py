@@ -6,7 +6,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped
+from stitchledger.engine import Calc, CalcResult, Values, grouped, model_rows
 from stitchledger.errors import out_of_range
 
 C = grouped("production")
@@ -25,7 +25,7 @@ THREAD_SPLIT = {
 }
 
 
-C.models(
+_SEWING_MODELS_MODELS_1 = model_rows("production",
     "stitch-density-convert|spi|spi:positive:spi|per_cm=spi / CM_PER_INCH;"
     "length_mm=Decimal(10) / per_cm|"
     "='fine' if spi >= 12 else 'standard' if spi >= 8 else 'coarse'|spi=v.quantize(spi);"
@@ -99,7 +99,7 @@ def needle_size_select(values: Values) -> CalcResult:
     }
 
 
-C.models(
+_SEWING_MODELS_MODELS_2 = model_rows("production",
     "buttonhole-cycle-plan|buttonholes_per_garment cycle_seconds handling_seconds garments:i|"
     "per_garment:positive_int:buttonholes_per_garment,cycle:positive:cycle_seconds,"
     "handling:decimal:handling_seconds,garments:positive_int:garments|seconds_each=cycle + "
@@ -152,4 +152,4 @@ C.models(
     "constructions, not a substitute for pulling the seam on a tensile tester.",
 )
 
-SEWING_MODEL_CALCS: tuple[Calc, ...] = C.calcs
+SEWING_MODEL_CALCS: tuple[Calc, ...] = C.calcs + _SEWING_MODELS_MODELS_1 + _SEWING_MODELS_MODELS_2

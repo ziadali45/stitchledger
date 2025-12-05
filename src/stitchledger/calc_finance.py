@@ -18,7 +18,7 @@ from stitchledger.calc_trade import TRADE_CALCS
 from stitchledger.calc_trade_finance_models import TRADE_FINANCE_MODEL_CALCS
 from stitchledger.calc_trade_risk import TRADE_RISK_CALCS
 from stitchledger.calc_working_capital_models import WORKING_CAPITAL_MODEL_CALCS
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, pct
+from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, model_rows, pct
 from stitchledger.errors import fail, out_of_range
 
 C = grouped("finance")
@@ -90,7 +90,7 @@ def late_penalty(values: Values) -> dict[str, object]:
     }
 
 
-C.models(
+_FINANCE_MODELS_1 = model_rows("finance",
     "invoice-discount|amount_cents:i discount_bp:bp days_early:i|days_early:integer:days_early,"
     "amount_cents:integer:amount_cents,discount_bp:bp_frac:discount_bp|"
     "invoice_discount_amount=Decimal(amount_cents);discount=invoice_discount_amount * "
@@ -146,7 +146,7 @@ def milestone_split(values: Values) -> dict[str, object]:
     }
 
 
-C.models(
+_FINANCE_MODELS_2 = model_rows("finance",
     "margin|price_cents:i cost_cents:i|price:positive_int+dec:price_cents,"
     "cost:integer+dec:cost_cents|-|-|margin_cents=int(price - cost);margin_pct=pct(price - "
     "cost, price);markup_pct=pct(price - cost, cost) if cost else Decimal(0)|Margin and markup "
@@ -198,7 +198,7 @@ C.models(
 )
 
 FINANCE_CALCS: tuple[Calc, ...] = (
-    C.calcs
+    C.calcs + _FINANCE_MODELS_1 + _FINANCE_MODELS_2
     + CASH_CALCS
     + COMMERCIAL_MODEL_CALCS
     + TRADE_CALCS
