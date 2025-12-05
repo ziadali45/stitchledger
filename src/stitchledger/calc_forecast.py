@@ -13,10 +13,9 @@ import math
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped, model_rows, paired_lengths, pct
+from stitchledger.engine import CalcResult, Values, calcs_from, model_rows, paired_lengths, pct
+from stitchledger.engine import planning as C
 from stitchledger.errors import fail, out_of_range
-
-C = grouped("planning")
 
 
 @C("history:t alpha_bp:bp horizon:i=1")
@@ -218,4 +217,4 @@ _FORECAST_MODELS_1 = model_rows("planning",
     "forecast method, not the month, is what needs replacing.",
 )
 
-FORECAST_CALCS: tuple[Calc, ...] = C.calcs + _FORECAST_MODELS_1
+FORECAST_CALCS = calcs_from(__name__) + _FORECAST_MODELS_1

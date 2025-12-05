@@ -26,12 +26,10 @@ from stitchledger.calc_quality_stats import QUALITY_STATS_CALCS
 from stitchledger.calc_safety_models import SAFETY_MODEL_CALCS
 from stitchledger.calc_switching import SWITCHING_CALCS
 from stitchledger.calc_workplace_models import WORKPLACE_MODEL_CALCS
-from stitchledger.engine import Calc, CalcResult, Values, grouped, model_rows
+from stitchledger.engine import CalcResult, Values, calcs_from, model_rows
+from stitchledger.engine import quality as C
 from stitchledger.errors import fail, out_of_range
 from stitchledger.store import row_int
-
-C = grouped("quality")
-
 
 # Single-sampling normal inspection, general level II (declared factory
 # plan table): lot-size ceiling -> (code letter, sample size).
@@ -194,8 +192,8 @@ _QUALITY_MODELS_2 = model_rows("quality",
     "variation as a share of tolerance and of study variation..",
 )
 
-QUALITY_CALCS: tuple[Calc, ...] = (
-    C.calcs + _QUALITY_MODELS_1 + _QUALITY_MODELS_2
+QUALITY_CALCS = (
+    calcs_from(__name__) + _QUALITY_MODELS_1 + _QUALITY_MODELS_2
     + QUALITY_COST_CALCS
     + QUALITY_STATS_CALCS
     + SWITCHING_CALCS

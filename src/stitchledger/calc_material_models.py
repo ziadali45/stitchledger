@@ -11,10 +11,17 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, model_rows, paired_lengths, pct
+from stitchledger.engine import (
+    CalcResult,
+    Values,
+    calcs_from,
+    ceil,
+    model_rows,
+    paired_lengths,
+    pct,
+)
+from stitchledger.engine import production as C
 from stitchledger.errors import out_of_range
-
-C = grouped("production")
 
 
 @C("roll_lengths_m:t lay_length_m splice_loss_m=0.3")
@@ -239,4 +246,4 @@ _MATERIAL_MODELS_MODELS_1 = model_rows("production",
     "saving beside its quality risk.",
 )
 
-MATERIAL_MODEL_CALCS: tuple[Calc, ...] = C.calcs + _MATERIAL_MODELS_MODELS_1
+MATERIAL_MODEL_CALCS = calcs_from(__name__) + _MATERIAL_MODELS_MODELS_1

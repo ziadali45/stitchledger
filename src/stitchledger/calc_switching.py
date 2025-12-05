@@ -13,10 +13,9 @@ import math
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, Values, grouped, model_rows, poisson_acceptance
+from stitchledger.engine import Values, calcs_from, model_rows, poisson_acceptance
+from stitchledger.engine import quality as C
 from stitchledger.errors import fail
-
-C = grouped("quality")
 
 
 def _plan(values: Values) -> tuple[int, int, int]:
@@ -155,4 +154,4 @@ def rectifying_cost(values: Values) -> dict[str, object]:
     }
 
 
-SWITCHING_CALCS: tuple[Calc, ...] = C.calcs + _SWITCHING_MODELS_1
+SWITCHING_CALCS = calcs_from(__name__) + _SWITCHING_MODELS_1

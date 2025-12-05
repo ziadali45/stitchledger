@@ -14,10 +14,9 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped, model_rows
+from stitchledger.engine import CalcResult, Values, calcs_from, model_rows
+from stitchledger.engine import quality as C
 from stitchledger.errors import out_of_range
-
-C = grouped("quality")
 
 
 def _grade(values: Values, name: str) -> Decimal:
@@ -145,4 +144,4 @@ _LAB_MODELS_MODELS_1 = model_rows("quality",
     "is a different defect with a different fix.",
 )
 
-LAB_MODEL_CALCS: tuple[Calc, ...] = C.calcs + _LAB_MODELS_MODELS_1
+LAB_MODEL_CALCS = calcs_from(__name__) + _LAB_MODELS_MODELS_1

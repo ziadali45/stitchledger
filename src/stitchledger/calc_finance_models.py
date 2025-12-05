@@ -11,10 +11,18 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, ceil, floor, grouped, model_rows, paired_lengths, pct
+from stitchledger.engine import (
+    CalcResult,
+    Values,
+    calcs_from,
+    ceil,
+    floor,
+    model_rows,
+    paired_lengths,
+    pct,
+)
+from stitchledger.engine import finance as C
 from stitchledger.errors import out_of_range
-
-C = grouped("finance")
 
 
 @C("purchases_cents:i thresholds_cents:t rates_bp:t")
@@ -223,4 +231,8 @@ _FINANCE_MODELS_MODELS_2 = model_rows("finance",
     "approval.",
 )
 
-FINANCE_MODEL_CALCS: tuple[Calc, ...] = C.calcs + _FINANCE_MODELS_MODELS_1 + _FINANCE_MODELS_MODELS_2
+FINANCE_MODEL_CALCS = (
+    calcs_from(__name__) +
+    _FINANCE_MODELS_MODELS_1 +
+    _FINANCE_MODELS_MODELS_2
+)

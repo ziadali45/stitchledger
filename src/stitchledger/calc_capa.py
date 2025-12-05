@@ -11,11 +11,9 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped, model_rows, pct
+from stitchledger.engine import CalcResult, Values, calcs_from, model_rows, pct
+from stitchledger.engine import quality as C
 from stitchledger.errors import fail
-
-C = grouped("quality")
-
 
 _CAPA_MODELS_1 = model_rows("quality",
     "capa-closure-rate|open_actions:i closures_per_week weeks_available:i|"
@@ -130,4 +128,9 @@ _CAPA_MODELS_3 = model_rows("quality",
     "effort load per thousand workers from open findings.."
 )
 
-CAPA_CALCS: tuple[Calc, ...] = C.calcs + _CAPA_MODELS_1 + _CAPA_MODELS_2 + _CAPA_MODELS_3
+CAPA_CALCS = (
+    calcs_from(__name__) +
+    _CAPA_MODELS_1 +
+    _CAPA_MODELS_2 +
+    _CAPA_MODELS_3
+)

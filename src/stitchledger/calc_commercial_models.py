@@ -11,10 +11,9 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, model_rows, paired_lengths
+from stitchledger.engine import CalcResult, Values, calcs_from, ceil, model_rows, paired_lengths
+from stitchledger.engine import finance as C
 from stitchledger.errors import out_of_range
-
-C = grouped("finance")
 
 
 @C("tiers:t discounts_bp:t quantity:i price_cents:i cost_cents:i")
@@ -139,4 +138,4 @@ _COMMERCIAL_MODELS_MODELS_1 = model_rows("finance",
     "lateness with contracted terms and names the share of value that arrived late at all.",
 )
 
-COMMERCIAL_MODEL_CALCS: tuple[Calc, ...] = C.calcs + _COMMERCIAL_MODELS_MODELS_1
+COMMERCIAL_MODEL_CALCS = calcs_from(__name__) + _COMMERCIAL_MODELS_MODELS_1

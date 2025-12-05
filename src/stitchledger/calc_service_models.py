@@ -11,10 +11,9 @@ from decimal import Decimal
 from statistics import NormalDist
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped, pct
+from stitchledger.engine import CalcResult, Values, calcs_from, pct
+from stitchledger.engine import planning as C
 from stitchledger.errors import fail, out_of_range
-
-C = grouped("planning")
 
 
 @C("demand_mean demand_std margin_cents:i markdown_loss_cents:i")
@@ -140,4 +139,4 @@ def size_curve_allocation(values: Values) -> CalcResult:
     }
 
 
-SERVICE_MODEL_CALCS: tuple[Calc, ...] = C.calcs
+SERVICE_MODEL_CALCS = calcs_from(__name__)

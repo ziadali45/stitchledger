@@ -12,10 +12,9 @@ import math
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, model_rows, pct
+from stitchledger.engine import CalcResult, Values, calcs_from, ceil, model_rows, pct
+from stitchledger.engine import planning as C
 from stitchledger.errors import fail, out_of_range
-
-C = grouped("planning")
 
 
 @C("arrivals_per_hour service_minutes")
@@ -241,4 +240,8 @@ _CAPACITY_MODELS_MODELS_2 = model_rows("planning",
     "the length of the ramp."
 )
 
-CAPACITY_MODEL_CALCS: tuple[Calc, ...] = C.calcs + _CAPACITY_MODELS_MODELS_1 + _CAPACITY_MODELS_MODELS_2
+CAPACITY_MODEL_CALCS = (
+    calcs_from(__name__) +
+    _CAPACITY_MODELS_MODELS_1 +
+    _CAPACITY_MODELS_MODELS_2
+)

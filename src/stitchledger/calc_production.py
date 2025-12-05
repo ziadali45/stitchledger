@@ -38,11 +38,9 @@ from stitchledger.calc_sustainability_models import SUSTAINABILITY_MODEL_CALCS
 from stitchledger.calc_thermal_material_models import THERMAL_MATERIAL_CALCS
 from stitchledger.calc_uniform_people_models import UNIFORM_PEOPLE_CALCS
 from stitchledger.calc_yarn_models import YARN_MODEL_CALCS
-from stitchledger.engine import Calc, CalcResult, Values, grouped, model_rows
+from stitchledger.engine import CalcResult, Values, calcs_from, model_rows
+from stitchledger.engine import production as C
 from stitchledger.errors import out_of_range
-
-C = grouped("production")
-
 
 _PRODUCTION_MODELS_1 = model_rows("production",
     "operators-required|target_pieces:i smv_minutes shift_minutes efficiency_bp:bp|"
@@ -200,8 +198,8 @@ def four_point(values: Values) -> CalcResult:
     }
 
 
-PRODUCTION_CALCS: tuple[Calc, ...] = (
-    C.calcs + _PRODUCTION_MODELS_1 + _PRODUCTION_MODELS_2
+PRODUCTION_CALCS = (
+    calcs_from(__name__) + _PRODUCTION_MODELS_1 + _PRODUCTION_MODELS_2
     + CUTTING_CALCS
     + MATERIAL_MODEL_CALCS
     + THERMAL_MATERIAL_CALCS

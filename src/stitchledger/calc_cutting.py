@@ -7,11 +7,9 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.calc_operations import OPERATIONS_CALCS
 from stitchledger.calc_sewing import SEWING_CALCS
-from stitchledger.engine import Calc, Values, grouped, model_rows, pct
+from stitchledger.engine import Values, calcs_from, model_rows, pct
+from stitchledger.engine import production as C
 from stitchledger.errors import out_of_range
-
-C = grouped("production")
-
 
 _CUTTING_MODELS_1 = model_rows("production",
     "thread-consumption|seam_length_m thread_ratio quantity:i cone_metres|"
@@ -111,4 +109,10 @@ _CUTTING_MODELS_2 = model_rows("production",
     "pay for a line and period..",
 )
 
-CUTTING_CALCS: tuple[Calc, ...] = C.calcs + _CUTTING_MODELS_1 + _CUTTING_MODELS_2 + SEWING_CALCS + OPERATIONS_CALCS
+CUTTING_CALCS = (
+    calcs_from(__name__) +
+    _CUTTING_MODELS_1 +
+    _CUTTING_MODELS_2 +
+    SEWING_CALCS +
+    OPERATIONS_CALCS
+)

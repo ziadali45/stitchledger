@@ -13,10 +13,9 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.calc_service_models import SERVICE_MODEL_CALCS
-from stitchledger.engine import Calc, CalcResult, Values, grouped, paired_lengths, pct
+from stitchledger.engine import CalcResult, Values, calcs_from, paired_lengths, pct
+from stitchledger.engine import planning as C
 from stitchledger.errors import fail, out_of_range
-
-C = grouped("planning")
 
 
 @C("task_minutes:t operators:i")
@@ -183,4 +182,4 @@ def knapsack_carton(values: Values) -> CalcResult:
     }
 
 
-OPTIMISATION_CALCS: tuple[Calc, ...] = C.calcs + SERVICE_MODEL_CALCS
+OPTIMISATION_CALCS = calcs_from(__name__) + SERVICE_MODEL_CALCS

@@ -18,10 +18,9 @@ from stitchledger.calc_trade import TRADE_CALCS
 from stitchledger.calc_trade_finance_models import TRADE_FINANCE_MODEL_CALCS
 from stitchledger.calc_trade_risk import TRADE_RISK_CALCS
 from stitchledger.calc_working_capital_models import WORKING_CAPITAL_MODEL_CALCS
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, model_rows, pct
+from stitchledger.engine import CalcResult, Values, calcs_from, ceil, model_rows, pct
+from stitchledger.engine import finance as C
 from stitchledger.errors import fail, out_of_range
-
-C = grouped("finance")
 
 
 @C(
@@ -197,8 +196,8 @@ _FINANCE_MODELS_2 = model_rows("finance",
     "payment terms at an annual rate..",
 )
 
-FINANCE_CALCS: tuple[Calc, ...] = (
-    C.calcs + _FINANCE_MODELS_1 + _FINANCE_MODELS_2
+FINANCE_CALCS = (
+    calcs_from(__name__) + _FINANCE_MODELS_1 + _FINANCE_MODELS_2
     + CASH_CALCS
     + COMMERCIAL_MODEL_CALCS
     + TRADE_CALCS

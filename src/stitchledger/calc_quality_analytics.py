@@ -12,10 +12,9 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped, model_rows, pct, poisson_acceptance
+from stitchledger.engine import CalcResult, Values, calcs_from, model_rows, pct, poisson_acceptance
+from stitchledger.engine import quality as C
 from stitchledger.errors import fail, out_of_range
-
-C = grouped("quality")
 
 # X-bar/R constants by subgroup size: (A2, D3, D4).
 XBAR_R_CONSTANTS: dict[int, tuple[Decimal, Decimal, Decimal]] = {
@@ -194,4 +193,4 @@ def quality_cost_ratio(values: Values) -> CalcResult:
     }
 
 
-QUALITY_ANALYTICS_CALCS: tuple[Calc, ...] = C.calcs + _QUALITY_ANALYTICS_MODELS_1
+QUALITY_ANALYTICS_CALCS = calcs_from(__name__) + _QUALITY_ANALYTICS_MODELS_1

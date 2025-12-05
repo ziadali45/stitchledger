@@ -11,10 +11,17 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, model_rows, paired_lengths, pct
+from stitchledger.engine import (
+    CalcResult,
+    Values,
+    calcs_from,
+    ceil,
+    model_rows,
+    paired_lengths,
+    pct,
+)
+from stitchledger.engine import production as C
 from stitchledger.errors import out_of_range
-
-C = grouped("production")
 
 
 @C("stage_minutes:t stations:t bundles:i")
@@ -224,4 +231,8 @@ _OPERATIONS_MODELS_MODELS_2 = model_rows("production",
     "as the consolidation opportunity."
 )
 
-OPERATIONS_MODEL_CALCS: tuple[Calc, ...] = C.calcs + _OPERATIONS_MODELS_MODELS_1 + _OPERATIONS_MODELS_MODELS_2
+OPERATIONS_MODEL_CALCS = (
+    calcs_from(__name__) +
+    _OPERATIONS_MODELS_MODELS_1 +
+    _OPERATIONS_MODELS_MODELS_2
+)

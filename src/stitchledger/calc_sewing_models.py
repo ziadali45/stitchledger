@@ -6,10 +6,9 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped, model_rows
+from stitchledger.engine import CalcResult, Values, calcs_from, model_rows
+from stitchledger.engine import production as C
 from stitchledger.errors import out_of_range
-
-C = grouped("production")
 
 # One inch of stitching at one stitch per inch; thread split factors
 # by stitch class are metres of thread per metre of seam for the
@@ -152,4 +151,8 @@ _SEWING_MODELS_MODELS_2 = model_rows("production",
     "constructions, not a substitute for pulling the seam on a tensile tester.",
 )
 
-SEWING_MODEL_CALCS: tuple[Calc, ...] = C.calcs + _SEWING_MODELS_MODELS_1 + _SEWING_MODELS_MODELS_2
+SEWING_MODEL_CALCS = (
+    calcs_from(__name__) +
+    _SEWING_MODELS_MODELS_1 +
+    _SEWING_MODELS_MODELS_2
+)

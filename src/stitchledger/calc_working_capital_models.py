@@ -10,9 +10,8 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, model_rows
-
-C = grouped("finance")
+from stitchledger.engine import CalcResult, Values, calcs_from, ceil, model_rows
+from stitchledger.engine import finance as C
 
 
 @C("principal:m rate_bp:bp months:i")
@@ -138,4 +137,7 @@ _WORKING_CAPITAL_MODELS_MODELS_1 = model_rows("finance",
     "the funding gap, stated before the bank statement explains it.",
 )
 
-WORKING_CAPITAL_MODEL_CALCS: tuple[Calc, ...] = C.calcs + _WORKING_CAPITAL_MODELS_MODELS_1
+WORKING_CAPITAL_MODEL_CALCS = (
+    calcs_from(__name__) +
+    _WORKING_CAPITAL_MODELS_MODELS_1
+)
