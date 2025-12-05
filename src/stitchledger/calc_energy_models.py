@@ -6,13 +6,13 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped
+from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, model_rows
 from stitchledger.errors import out_of_range
 
 C = grouped("planning")
 
 
-C.models(
+_ENERGY_MODELS_MODELS_1 = model_rows("planning",
     "sewing-machine-energy|"
     "machines:i motor_kw load_bp:bp=6000 hours_per_day days:i tariff_cents_per_kwh|"
     "machines:positive_int:machines,motor_kw:positive:motor_kw,load:bp_frac:load_bp,"
@@ -102,7 +102,7 @@ def dust_extraction_airflow(values: Values) -> CalcResult:
     }
 
 
-C.models(
+_ENERGY_MODELS_MODELS_2 = model_rows("planning",
     "ventilation-air-changes|room_volume_m3 fan_airflow_m3_per_hour fans:i target_ach=6|"
     "volume:positive:room_volume_m3,airflow:positive:fan_airflow_m3_per_hour,"
     "fans:positive_int:fans,target:positive:target_ach|ach=Decimal(fans) * airflow / volume;"
@@ -163,4 +163,4 @@ C.models(
     "name which end the set lives at."
 )
 
-ENERGY_MODEL_CALCS: tuple[Calc, ...] = C.calcs
+ENERGY_MODEL_CALCS: tuple[Calc, ...] = C.calcs + _ENERGY_MODELS_MODELS_1 + _ENERGY_MODELS_MODELS_2

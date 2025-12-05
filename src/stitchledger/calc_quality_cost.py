@@ -6,7 +6,7 @@ import math
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, Values, grouped, pct
+from stitchledger.engine import Calc, Values, grouped, model_rows, pct
 from stitchledger.errors import out_of_range
 
 C = grouped("quality")
@@ -50,7 +50,7 @@ def sample_size_attribute(values: Values) -> dict[str, object]:
     return {"sample_size": math.ceil(n), "exact": v.quantize(Decimal(str(n)))}
 
 
-C.models(
+_QUALITY_COST_MODELS_1 = model_rows("quality",
     "measurement-tolerance|spec_cm actual_cm tolerance_cm|spec:positive:spec_cm,"
     "actual:decimal:actual_cm,tolerance:positive:tolerance_cm|deviation=actual - spec|pass "
     "fail abs(deviation) <= tolerance|deviation_cm=v.quantize(deviation, '0.01');"
@@ -88,4 +88,4 @@ C.models(
     "inspection into packed cartons.."
 )
 
-QUALITY_COST_CALCS: tuple[Calc, ...] = C.calcs
+QUALITY_COST_CALCS: tuple[Calc, ...] = C.calcs + _QUALITY_COST_MODELS_1

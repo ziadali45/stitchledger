@@ -11,7 +11,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, paired_lengths
+from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, model_rows, paired_lengths
 from stitchledger.errors import out_of_range
 
 C = grouped("finance")
@@ -51,7 +51,7 @@ def discount_ladder_margin(values: Values) -> CalcResult:
     }
 
 
-C.models(
+_COMMERCIAL_MODELS_MODELS_1 = model_rows("finance",
     "price-elasticity-margin|price_cut_bp:bp elasticity price_cents:i cost_cents:i quantity:i|"
     "elasticity:decimal:elasticity,price_cut_bp:bp_frac:price_cut_bp,"
     "price_cents:positive_int:price_cents,cost_cents:positive_int:cost_cents,"
@@ -139,4 +139,4 @@ C.models(
     "lateness with contracted terms and names the share of value that arrived late at all.",
 )
 
-COMMERCIAL_MODEL_CALCS: tuple[Calc, ...] = C.calcs
+COMMERCIAL_MODEL_CALCS: tuple[Calc, ...] = C.calcs + _COMMERCIAL_MODELS_MODELS_1

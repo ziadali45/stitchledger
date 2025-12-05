@@ -12,7 +12,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, pct
+from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, model_rows, pct
 from stitchledger.errors import fail
 
 C = grouped("finance")
@@ -207,7 +207,7 @@ def retention_financing_cost(values: Values) -> CalcResult:
     }
 
 
-C.models(
+_OUTSOURCING_MODELS_1 = model_rows("finance",
     "dual-sourcing-split|"
     "total_pieces:i primary_capacity:i secondary_capacity:i primary_rate_cents:i "
     "secondary_rate_cents:i min_secondary_bp:bp=0|"
@@ -235,4 +235,4 @@ C.models(
 )
 
 
-OUTSOURCING_CALCS: tuple[Calc, ...] = C.calcs
+OUTSOURCING_CALCS: tuple[Calc, ...] = C.calcs + _OUTSOURCING_MODELS_1

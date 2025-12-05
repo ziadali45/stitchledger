@@ -12,7 +12,7 @@ import math
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped, paired_lengths, pct
+from stitchledger.engine import Calc, CalcResult, Values, grouped, model_rows, paired_lengths, pct
 from stitchledger.errors import out_of_range
 
 C = grouped("quality")
@@ -183,7 +183,7 @@ def heat_stress_wbgt(values: Values) -> CalcResult:
     }
 
 
-C.models(
+_COMPLIANCE_MODELS_MODELS_1 = model_rows("quality",
     "ergonomic-lift-index|load_kg horizontal_cm vertical_cm travel_cm asymmetry_deg "
     "frequency_multiplier coupling_multiplier|ergonomic_lift_load:positive:load_kg,"
     "horizontal:positive:horizontal_cm,vertical:decimal:vertical_cm,travel:positive:travel_cm,"
@@ -301,4 +301,4 @@ C.models(
     "margin_cfu=limit - cfu|Bioburden colony count against the garment limit..",
 )
 
-COMPLIANCE_MODEL_CALCS: tuple[Calc, ...] = C.calcs
+COMPLIANCE_MODEL_CALCS: tuple[Calc, ...] = C.calcs + _COMPLIANCE_MODELS_MODELS_1

@@ -11,7 +11,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, ceil, floor, grouped, paired_lengths, pct
+from stitchledger.engine import Calc, CalcResult, Values, ceil, floor, grouped, model_rows, paired_lengths, pct
 from stitchledger.errors import out_of_range
 
 C = grouped("finance")
@@ -123,7 +123,7 @@ def capex_depreciation_schedule(values: Values) -> CalcResult:
     }
 
 
-C.models(
+_FINANCE_MODELS_MODELS_1 = model_rows("finance",
     "lease-liability-present-value|payments_cents:t discount_bp:bp|"
     "payments:decimal_list:payments_cents,discount_rate:bp_frac:discount_bp|"
     "present_value=sum((payment / (1 + discount_rate) ** (slot + 1) for slot, payment in "
@@ -197,7 +197,7 @@ def duty_deferral_benefit(values: Values) -> CalcResult:
     }
 
 
-C.models(
+_FINANCE_MODELS_MODELS_2 = model_rows("finance",
     "chargeback-reserve|shipments:i claim_rate_bp:bp avg_chargeback_cents:i "
     "dispute_success_bp:bp=0|shipments:positive_int:shipments,claim_rate:bp_frac:claim_rate_bp,"
     "average_chargeback:positive_int+dec:avg_chargeback_cents,"
@@ -223,4 +223,4 @@ C.models(
     "approval.",
 )
 
-FINANCE_MODEL_CALCS: tuple[Calc, ...] = C.calcs
+FINANCE_MODEL_CALCS: tuple[Calc, ...] = C.calcs + _FINANCE_MODELS_MODELS_1 + _FINANCE_MODELS_MODELS_2

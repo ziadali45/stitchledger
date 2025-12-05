@@ -12,7 +12,7 @@ import math
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, pct
+from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, model_rows, pct
 from stitchledger.errors import fail, out_of_range
 
 C = grouped("planning")
@@ -45,7 +45,7 @@ def mm1_queue(values: Values) -> CalcResult:
     }
 
 
-C.models(
+_CAPACITY_MODELS_MODELS_1 = model_rows("planning",
     "shift-pattern-capacity|"
     "operators:i shift_minutes:i shifts:i days_per_week:i efficiency_bp:bp smv_minutes|"
     "shift_pattern_operators:positive_int:operators,shift_minutes:positive_int:shift_minutes,"
@@ -213,7 +213,7 @@ def bottleneck_buffer_days(values: Values) -> CalcResult:
     }
 
 
-C.models(
+_CAPACITY_MODELS_MODELS_2 = model_rows("planning",
     "littles-law-check|wip_pieces throughput_per_day stated_lead_days|wip:positive:wip_pieces,"
     "throughput:positive:throughput_per_day,stated:positive:stated_lead_days|implied=wip / "
     "throughput;littles_law_gap=implied - stated|lead_time_understated lead_time_honest "
@@ -241,4 +241,4 @@ C.models(
     "the length of the ramp."
 )
 
-CAPACITY_MODEL_CALCS: tuple[Calc, ...] = C.calcs
+CAPACITY_MODEL_CALCS: tuple[Calc, ...] = C.calcs + _CAPACITY_MODELS_MODELS_1 + _CAPACITY_MODELS_MODELS_2

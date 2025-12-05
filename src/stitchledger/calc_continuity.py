@@ -10,7 +10,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, pct
+from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, model_rows, pct
 from stitchledger.errors import fail
 
 C = grouped("planning")
@@ -68,7 +68,7 @@ def roll_width_utilisation(values: Values) -> CalcResult:
     }
 
 
-C.models(
+_CONTINUITY_MODELS_1 = model_rows("planning",
     "splice-allowance|lay_length_m plies:i splice_overlap_m=0.3 rolls_per_lay:i=2|"
     "lay_length:positive:lay_length_m,plies:positive_int:plies,"
     "overlap:decimal:splice_overlap_m,rolls:positive_int:rolls_per_lay|splices=rolls - 1;"
@@ -110,4 +110,4 @@ C.models(
     "through the bundle. The ratio states plies per lot in a ten-ply repeat."
 )
 
-CONTINUITY_CALCS: tuple[Calc, ...] = C.calcs
+CONTINUITY_CALCS: tuple[Calc, ...] = C.calcs + _CONTINUITY_MODELS_1

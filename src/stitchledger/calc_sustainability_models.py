@@ -10,13 +10,13 @@ reuse shortfall) rather than awarding a green label.
 from __future__ import annotations
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped, pct
+from stitchledger.engine import Calc, CalcResult, Values, grouped, model_rows, pct
 from stitchledger.errors import out_of_range
 
 C = grouped("production")
 
 
-C.models(
+_SUSTAINABILITY_MODELS_MODELS_1 = model_rows("production",
     "garment-carbon-footprint|pieces:i fabric_kg_per_piece fabric_factor_kg_co2e_per_kg "
     "energy_kwh_per_piece grid_factor_kg_co2e_per_kwh packaging_kg_co2e_per_piece|"
     "piece_count:positive_int:pieces,packaging_term:decimal:packaging_kg_co2e_per_piece,"
@@ -148,7 +148,7 @@ def effluent_reuse_balance(values: Values) -> CalcResult:
     }
 
 
-C.models(
+_SUSTAINABILITY_MODELS_MODELS_2 = model_rows("production",
     "deadstock-reuse-value|fabric_metres usable_bp:bp replacement_rate_cents_per_m "
     "storage_months:i storage_rate_cents_per_m_month testing_cost_cents:i|"
     "fabric_metres:positive:fabric_metres,usable_fraction:bp_frac:usable_bp,"
@@ -169,4 +169,4 @@ C.models(
 )
 
 
-SUSTAINABILITY_MODEL_CALCS: tuple[Calc, ...] = C.calcs
+SUSTAINABILITY_MODEL_CALCS: tuple[Calc, ...] = C.calcs + _SUSTAINABILITY_MODELS_MODELS_1 + _SUSTAINABILITY_MODELS_MODELS_2

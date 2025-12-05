@@ -6,12 +6,12 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped
+from stitchledger.engine import Calc, CalcResult, Values, grouped, model_rows
 from stitchledger.errors import out_of_range
 
 C = grouped("quality")
 
-C.models(
+_FABRIC_SURFACE_MODELS_MODELS_1 = model_rows("quality",
     "air-permeability-convert|air_permeability_cm3_cm2_s|"
     "value:decimal:air_permeability_cm3_cm2_s|"
     "!2:out_of_range:air permeability must not be negative::value < 0;"
@@ -93,7 +93,7 @@ def fibre_composition_check(values: Values) -> CalcResult:
     }
 
 
-C.models(
+_FABRIC_SURFACE_MODELS_MODELS_2 = model_rows("quality",
     "flammability-burn-rate|burn_length_mm burn_time_s max_rate_mm_s=40|"
     "length:positive:burn_length_mm,seconds:positive:burn_time_s,"
     "maximum:positive:max_rate_mm_s|rate=length / seconds|pass fail rate <= maximum|"
@@ -125,4 +125,4 @@ C.models(
     "minimum is the comparable figure across supplier sheets."
 )
 
-FABRIC_SURFACE_CALCS: tuple[Calc, ...] = C.calcs
+FABRIC_SURFACE_CALCS: tuple[Calc, ...] = C.calcs + _FABRIC_SURFACE_MODELS_MODELS_1 + _FABRIC_SURFACE_MODELS_MODELS_2

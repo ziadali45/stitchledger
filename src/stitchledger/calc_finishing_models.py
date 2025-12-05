@@ -6,7 +6,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped, pct
+from stitchledger.engine import Calc, CalcResult, Values, grouped, model_rows, pct
 
 C = grouped("production")
 
@@ -40,7 +40,7 @@ def fusing_press_plan(values: Values) -> CalcResult:
     }
 
 
-C.models(
+_FINISHING_MODELS_MODELS_1 = model_rows("production",
     "carton-seal-tape|"
     "carton_length_cm carton_width_cm carton_height_cm overlap_cm=10 cartons:i roll_metres=100|"
     "length:positive:carton_length_cm,width:positive:carton_width_cm,"
@@ -108,4 +108,4 @@ C.models(
     "cost two to three times the volume.",
 )
 
-FINISHING_MODEL_CALCS: tuple[Calc, ...] = C.calcs
+FINISHING_MODEL_CALCS: tuple[Calc, ...] = C.calcs + _FINISHING_MODELS_MODELS_1

@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from stitchledger.engine import Calc, grouped
+from stitchledger.engine import Calc, grouped, model_rows
 
 C = grouped("finance")
 
 
-C.models(
+_TRADE_MODELS_1 = model_rows("finance",
     "freight-break-even|"
     "pieces:i air_cents_per_garment:i sea_cents_per_garment:i delay_days:i "
     "penalty_bp_per_week:bp order_value_cents:m|"
@@ -80,4 +80,4 @@ C.models(
     "lc_discount_amount)|Proceeds from discounting a letter-of-credit amount early..",
 )
 
-TRADE_CALCS: tuple[Calc, ...] = C.calcs
+TRADE_CALCS: tuple[Calc, ...] = C.calcs + _TRADE_MODELS_1

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from stitchledger.engine import Calc, CalcResult, Values, grouped
+from stitchledger.engine import Calc, CalcResult, Values, grouped, model_rows
 
 C = grouped("production")
 
@@ -16,7 +16,7 @@ def scrubs_colour_coding(values: Values) -> CalcResult:
     return "colour_coded" if code in coded else "colour_uncoded", {"departments_coded": len(coded)}
 
 
-C.models(
+_UNIFORM_PEOPLE_MODELS_MODELS_1 = model_rows("production",
     "chef-hat-height|hat_height_cm required_height_cm|a:positive:hat_height_cm,"
     "b:positive:required_height_cm|-|hat_standard hat_short a>=b|margin_cm=v.quantize(a - b, "
     "'0.1')|Chef hat height against the house standard.",
@@ -155,4 +155,4 @@ C.models(
     "grams_per_m2=v.quantize(density, '0.1')|Coat insulation fill weight per garment area..",
 )
 
-UNIFORM_PEOPLE_CALCS: tuple[Calc, ...] = C.calcs
+UNIFORM_PEOPLE_CALCS: tuple[Calc, ...] = C.calcs + _UNIFORM_PEOPLE_MODELS_MODELS_1

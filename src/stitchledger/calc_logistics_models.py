@@ -12,7 +12,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, paired_lengths, pct
+from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, model_rows, paired_lengths, pct
 from stitchledger.errors import out_of_range
 
 C = grouped("planning")
@@ -170,7 +170,7 @@ def pallet_load_plan(values: Values) -> CalcResult:
     }
 
 
-C.models(
+_LOGISTICS_MODELS_MODELS_1 = model_rows("planning",
     "air-freight-chargeable-weight|pieces:i length_cm width_cm height_cm actual_kg_per_piece "
     "rate_cents_per_kg:i divisor=6000|air_freight_pieces:positive_int:pieces,"
     "divisor:positive:divisor,actual_per_piece:positive:actual_kg_per_piece,"
@@ -228,4 +228,4 @@ C.models(
     "reported beside the integral for the quality call.",
 )
 
-LOGISTICS_MODEL_CALCS: tuple[Calc, ...] = C.calcs
+LOGISTICS_MODEL_CALCS: tuple[Calc, ...] = C.calcs + _LOGISTICS_MODELS_MODELS_1

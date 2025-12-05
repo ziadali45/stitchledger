@@ -6,7 +6,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, bath_litres, grouped, pct
+from stitchledger.engine import Calc, CalcResult, Values, bath_litres, grouped, model_rows, pct
 
 C = grouped("production")
 
@@ -106,7 +106,7 @@ def chemical_cost_per_kg_fabric(values: Values) -> dict[str, object]:
     }
 
 
-C.models(
+_DYE_RECIPE_MODELS_MODELS_1 = model_rows("production",
     "ph-adjustment-dose|bath_litres current_ph target_ph dose_ml_per_litre_per_ph=0.5|"
     "bath:positive:bath_litres,current:decimal:current_ph,target:decimal:target_ph,"
     "factor:positive:dose_ml_per_litre_per_ph|!2:out_of_range:pH must be within 0..14::not (0 "
@@ -173,4 +173,4 @@ C.models(
     "verdict says so.",
 )
 
-DYE_RECIPE_CALCS: tuple[Calc, ...] = C.calcs
+DYE_RECIPE_CALCS: tuple[Calc, ...] = C.calcs + _DYE_RECIPE_MODELS_MODELS_1
