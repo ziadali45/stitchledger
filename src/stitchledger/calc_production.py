@@ -38,13 +38,13 @@ from stitchledger.calc_sustainability_models import SUSTAINABILITY_MODEL_CALCS
 from stitchledger.calc_thermal_material_models import THERMAL_MATERIAL_CALCS
 from stitchledger.calc_uniform_people_models import UNIFORM_PEOPLE_CALCS
 from stitchledger.calc_yarn_models import YARN_MODEL_CALCS
-from stitchledger.engine import Calc, CalcResult, Values, grouped
+from stitchledger.engine import Calc, CalcResult, Values, grouped, model_rows
 from stitchledger.errors import out_of_range
 
 C = grouped("production")
 
 
-C.models(
+_PRODUCTION_MODELS_1 = model_rows("production",
     "operators-required|target_pieces:i smv_minutes shift_minutes efficiency_bp:bp|"
     "smv:positive:smv_minutes,minutes:positive:shift_minutes,"
     "target_pieces:integer:target_pieces,efficiency_bp:positive_int:efficiency_bp|"
@@ -97,7 +97,7 @@ def bonus_pool_split(values: Values) -> CalcResult:
     }
 
 
-C.models(
+_PRODUCTION_MODELS_2 = model_rows("production",
     "operator-share|line_produced:i own_efficiency_bp:i total_efficiency_bp:i|"
     "produced:positive_int:line_produced,own:integer:own_efficiency_bp,"
     "operator_share_total:positive_int:total_efficiency_bp|!2:out_of_range:own efficiency must "
@@ -201,7 +201,7 @@ def four_point(values: Values) -> CalcResult:
 
 
 PRODUCTION_CALCS: tuple[Calc, ...] = (
-    C.calcs
+    C.calcs + _PRODUCTION_MODELS_1 + _PRODUCTION_MODELS_2
     + CUTTING_CALCS
     + MATERIAL_MODEL_CALCS
     + THERMAL_MATERIAL_CALCS

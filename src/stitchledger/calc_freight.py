@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from stitchledger.engine import Calc, grouped
+from stitchledger.engine import Calc, grouped, model_rows
 
 C = grouped("planning")
 
 
-C.models(
+_FREIGHT_MODELS_1 = model_rows("planning",
     "truck-fill|cartons:i carton_cbm carton_kg truck_cbm truck_kg|cartons:positive_int:cartons,"
     "carton_cbm:positive:carton_cbm,carton_kg:positive:carton_kg,truck_cbm:positive:truck_cbm,"
     "truck_kg:positive:truck_kg|by_volume=ceil(Decimal(cartons) * carton_cbm / truck_cbm);"
@@ -105,4 +105,4 @@ C.models(
     "remainder at a rate it has actually sustained, not a hoped-for one.",
 )
 
-FREIGHT_CALCS: tuple[Calc, ...] = C.calcs
+FREIGHT_CALCS: tuple[Calc, ...] = C.calcs + _FREIGHT_MODELS_1

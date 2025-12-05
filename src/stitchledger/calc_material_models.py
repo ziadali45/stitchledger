@@ -11,7 +11,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, paired_lengths, pct
+from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, model_rows, paired_lengths, pct
 from stitchledger.errors import out_of_range
 
 C = grouped("production")
@@ -118,7 +118,7 @@ def wash_recipe_costing(values: Values) -> CalcResult:
     }
 
 
-C.models(
+_MATERIAL_MODELS_MODELS_1 = model_rows("production",
     "embroidery-stitch-costing|stitches_per_garment:i heads:i rpm garments:i efficiency_bp:bp "
     "thread_m_per_1000_stitches thread_price_cents_per_km machine_rate_cents_per_hour:i|"
     "stitches:positive_int:stitches_per_garment,heads:positive_int:heads,rpm:positive:rpm,"
@@ -239,4 +239,4 @@ C.models(
     "saving beside its quality risk.",
 )
 
-MATERIAL_MODEL_CALCS: tuple[Calc, ...] = C.calcs
+MATERIAL_MODEL_CALCS: tuple[Calc, ...] = C.calcs + _MATERIAL_MODELS_MODELS_1

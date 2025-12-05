@@ -7,7 +7,7 @@ import math
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped, pct
+from stitchledger.engine import Calc, CalcResult, Values, grouped, model_rows, pct
 from stitchledger.errors import out_of_range
 
 C = grouped("quality")
@@ -40,7 +40,7 @@ def spirality_skew(values: Values) -> CalcResult:
     }
 
 
-C.models(
+_FABRIC_PHYSICAL_MODELS_MODELS_1 = model_rows("quality",
     "tensile-strength-strip|breaking_force_n specimen_width_cm min_n_per_cm=15|"
     "force:positive:breaking_force_n,width:positive:specimen_width_cm,"
     "minimum:positive:min_n_per_cm|per_cm=force / width|pass fail per_cm >= minimum|"
@@ -121,4 +121,4 @@ C.models(
     "fabrics -- so cycles per grade point lost is stated as a rough durability index.",
 )
 
-FABRIC_PHYSICAL_CALCS: tuple[Calc, ...] = C.calcs
+FABRIC_PHYSICAL_CALCS: tuple[Calc, ...] = C.calcs + _FABRIC_PHYSICAL_MODELS_MODELS_1

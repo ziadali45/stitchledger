@@ -5,7 +5,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped, pct
+from stitchledger.engine import Calc, CalcResult, Values, grouped, model_rows, pct
 from stitchledger.errors import out_of_range
 
 C = grouped("quality")
@@ -55,7 +55,7 @@ def u_chart_limits(values: Values) -> CalcResult:
     }
 
 
-C.models(
+_SPC_MODELS_1 = model_rows("quality",
     "inspection-throughput|sample_size:i pieces_per_hour window_hours|"
     "sample:positive_int:sample_size,inspection_throughput_rate:positive:pieces_per_hour,"
     "window_hours:positive:window_hours|"
@@ -132,4 +132,4 @@ C.models(
     "chargeback plus replacement, which is what makes tighter AQL pay."
 )
 
-SPC_CALCS: tuple[Calc, ...] = C.calcs
+SPC_CALCS: tuple[Calc, ...] = C.calcs + _SPC_MODELS_1

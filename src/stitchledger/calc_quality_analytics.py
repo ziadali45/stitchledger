@@ -12,7 +12,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped, pct, poisson_acceptance
+from stitchledger.engine import Calc, CalcResult, Values, grouped, model_rows, pct, poisson_acceptance
 from stitchledger.errors import fail, out_of_range
 
 C = grouped("quality")
@@ -120,7 +120,7 @@ def defect_escape_probability(values: Values) -> CalcResult:
     }
 
 
-C.models(
+_QUALITY_ANALYTICS_MODELS_1 = model_rows("quality",
     "rework-capacity-plan|"
     "open_pieces:i minutes_per_piece operators:i shift_minutes:i=480 efficiency_bp:bp=8000 "
     "target_days:i|"
@@ -194,4 +194,4 @@ def quality_cost_ratio(values: Values) -> CalcResult:
     }
 
 
-QUALITY_ANALYTICS_CALCS: tuple[Calc, ...] = C.calcs
+QUALITY_ANALYTICS_CALCS: tuple[Calc, ...] = C.calcs + _QUALITY_ANALYTICS_MODELS_1

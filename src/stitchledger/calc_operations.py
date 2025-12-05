@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from stitchledger.engine import Calc, grouped
+from stitchledger.engine import Calc, grouped, model_rows
 
 C = grouped("production")
 
 
-C.models(
+_OPERATIONS_MODELS_1 = model_rows("production",
     "liquor-volume|garment_weight_kg liquor_ratio dose_g_per_litre|"
     "weight:positive:garment_weight_kg,ratio:positive:liquor_ratio,"
     "dose:decimal:dose_g_per_litre|!2:out_of_range:dose cannot be "
@@ -125,4 +125,4 @@ C.models(
     "refusing a zero-gain plan instead of dividing by nothing.",
 )
 
-OPERATIONS_CALCS: tuple[Calc, ...] = C.calcs
+OPERATIONS_CALCS: tuple[Calc, ...] = C.calcs + _OPERATIONS_MODELS_1

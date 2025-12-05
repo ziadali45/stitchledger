@@ -7,13 +7,13 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.calc_operations import OPERATIONS_CALCS
 from stitchledger.calc_sewing import SEWING_CALCS
-from stitchledger.engine import Calc, Values, grouped, pct
+from stitchledger.engine import Calc, Values, grouped, model_rows, pct
 from stitchledger.errors import out_of_range
 
 C = grouped("production")
 
 
-C.models(
+_CUTTING_MODELS_1 = model_rows("production",
     "thread-consumption|seam_length_m thread_ratio quantity:i cone_metres|"
     "seam_m:positive:seam_length_m,ratio_factor:positive:thread_ratio,"
     "quantity:integer:quantity,cone_metres:positive:cone_metres|qty=Decimal(quantity);"
@@ -42,7 +42,7 @@ def cutting_waste(values: Values) -> dict[str, object]:
     }
 
 
-C.models(
+_CUTTING_MODELS_2 = model_rows("production",
     "cut-to-ship|cut_pieces:i shipped_pieces:i allowed_short_bp:bp=100|cut:integer:cut_pieces,"
     "shipped:integer:shipped_pieces,allowed_bp:bp_frac:allowed_short_bp|short=cut - shipped;"
     "short_pct=pct(Decimal(short), Decimal(cut)) if cut else Decimal(0)|within_allowance "
@@ -111,4 +111,4 @@ C.models(
     "pay for a line and period..",
 )
 
-CUTTING_CALCS: tuple[Calc, ...] = C.calcs + SEWING_CALCS + OPERATIONS_CALCS
+CUTTING_CALCS: tuple[Calc, ...] = C.calcs + _CUTTING_MODELS_1 + _CUTTING_MODELS_2 + SEWING_CALCS + OPERATIONS_CALCS

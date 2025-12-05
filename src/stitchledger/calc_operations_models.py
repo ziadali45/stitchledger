@@ -11,7 +11,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, paired_lengths, pct
+from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, model_rows, paired_lengths, pct
 from stitchledger.errors import out_of_range
 
 C = grouped("production")
@@ -91,7 +91,7 @@ def sewing_line_ramp_plan(values: Values) -> CalcResult:
     }
 
 
-C.models(
+_OPERATIONS_MODELS_MODELS_1 = model_rows("production",
     "press-capacity-plan|pieces:i cycle_seconds stations:i efficiency_bp:bp shift_minutes=480|"
     "piece_count:positive_int:pieces,cycle_seconds:positive:cycle_seconds,"
     "station_count:positive_int:stations,efficiency:bp_frac:efficiency_bp,"
@@ -178,7 +178,7 @@ def dye_machine_scheduling(values: Values) -> CalcResult:
     }
 
 
-C.models(
+_OPERATIONS_MODELS_MODELS_2 = model_rows("production",
     "print-table-repeat|"
     "pieces:i colours:i setup_minutes_per_colour speed_pieces_per_hour tables:i efficiency_bp:bp|"
     "piece_count:positive_int:pieces,colour_count:positive_int:colours,"
@@ -224,4 +224,4 @@ C.models(
     "as the consolidation opportunity."
 )
 
-OPERATIONS_MODEL_CALCS: tuple[Calc, ...] = C.calcs
+OPERATIONS_MODEL_CALCS: tuple[Calc, ...] = C.calcs + _OPERATIONS_MODELS_MODELS_1 + _OPERATIONS_MODELS_MODELS_2

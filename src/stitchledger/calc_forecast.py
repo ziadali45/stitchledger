@@ -13,7 +13,7 @@ import math
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped, paired_lengths, pct
+from stitchledger.engine import Calc, CalcResult, Values, grouped, model_rows, paired_lengths, pct
 from stitchledger.errors import fail, out_of_range
 
 C = grouped("planning")
@@ -192,7 +192,7 @@ def demand_pooling(values: Values) -> CalcResult:
     }
 
 
-C.models(
+_FORECAST_MODELS_1 = model_rows("planning",
     "prediction-interval|forecast error_std z=1.96|point:decimal:forecast,"
     "spread:positive:error_std,z_score:decimal:z|!2:out_of_range:z must be positive:z:z_score "
     "<= 0;half_width=z_score * spread;lower=max(point - half_width, Decimal(0));upper=point + "
@@ -218,4 +218,4 @@ C.models(
     "forecast method, not the month, is what needs replacing.",
 )
 
-FORECAST_CALCS: tuple[Calc, ...] = C.calcs
+FORECAST_CALCS: tuple[Calc, ...] = C.calcs + _FORECAST_MODELS_1

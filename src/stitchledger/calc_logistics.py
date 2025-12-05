@@ -4,12 +4,12 @@ from __future__ import annotations
 
 from stitchledger.calc_freight import FREIGHT_CALCS
 from stitchledger.calc_warehouse import WAREHOUSE_CALCS
-from stitchledger.engine import Calc, grouped
+from stitchledger.engine import Calc, grouped, model_rows
 
 C = grouped("planning")
 
 
-C.models(
+_LOGISTICS_MODELS_1 = model_rows("planning",
     "critical-path|fabric_days:i trim_days:i cutting_days:i sewing_days:i finishing_days:i "
     "buffer_days:i=0|fabric:integer:fabric_days,trims:integer:trim_days,"
     "cutting:integer:cutting_days,sewing:integer:sewing_days,finishing:integer:finishing_days,"
@@ -84,4 +84,4 @@ C.models(
     "duration against the days actually available..",
 )
 
-LOGISTICS_CALCS: tuple[Calc, ...] = C.calcs + FREIGHT_CALCS + WAREHOUSE_CALCS
+LOGISTICS_CALCS: tuple[Calc, ...] = C.calcs + _LOGISTICS_MODELS_1 + FREIGHT_CALCS + WAREHOUSE_CALCS

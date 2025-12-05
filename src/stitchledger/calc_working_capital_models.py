@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped
+from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, model_rows
 
 C = grouped("finance")
 
@@ -40,7 +40,7 @@ def term_loan_payment(values: Values) -> CalcResult:
     }
 
 
-C.models(
+_WORKING_CAPITAL_MODELS_MODELS_1 = model_rows("finance",
     "bad-debt-provision|receivables:m overdue:m provision_bp:bp|"
     "receivables_cents:positive_int:receivables,overdue_cents:positive_int:overdue,"
     "provision_share:bp_frac:provision_bp|!2:out_of_range:overdue cannot exceed "
@@ -138,4 +138,4 @@ C.models(
     "the funding gap, stated before the bank statement explains it.",
 )
 
-WORKING_CAPITAL_MODEL_CALCS: tuple[Calc, ...] = C.calcs
+WORKING_CAPITAL_MODEL_CALCS: tuple[Calc, ...] = C.calcs + _WORKING_CAPITAL_MODELS_MODELS_1

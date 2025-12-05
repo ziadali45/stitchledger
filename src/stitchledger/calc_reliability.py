@@ -11,7 +11,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped
+from stitchledger.engine import Calc, CalcResult, Values, grouped, model_rows
 from stitchledger.errors import fail
 
 C = grouped("production")
@@ -70,7 +70,7 @@ def criticality_score(values: Values) -> CalcResult:
     }
 
 
-C.models(
+_RELIABILITY_MODELS_1 = model_rows("production",
     "downtime-cost|downtime_hours bottleneck_pieces_per_hour:i contribution_cents_per_piece:i "
     "repair_cost_cents:i=0|downtime_cost_hours:positive:downtime_hours,"
     "downtime_cost_rate:positive_int:bottleneck_pieces_per_hour,"
@@ -109,4 +109,4 @@ C.models(
     " '1')|New machine cost against downtime and repair savings per year.."
 )
 
-RELIABILITY_CALCS: tuple[Calc, ...] = C.calcs
+RELIABILITY_CALCS: tuple[Calc, ...] = C.calcs + _RELIABILITY_MODELS_1

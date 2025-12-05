@@ -11,7 +11,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped
+from stitchledger.engine import Calc, CalcResult, Values, grouped, model_rows
 from stitchledger.errors import fail
 
 C = grouped("finance")
@@ -111,7 +111,7 @@ def concentration_hhi(values: Values) -> dict[str, object]:
     }
 
 
-C.models(
+_BUYER_ECON_MODELS_1 = model_rows("finance",
     "fx-forward-points|spot_rate forward_rate tenor_days:i=90|spot:positive:spot_rate,"
     "forward:positive:forward_rate,tenor:positive_int:tenor_days|premium_pct=(forward / spot - "
     "1) * Decimal(365) / Decimal(tenor) * 100;direction='premium' if forward > spot else "
@@ -128,4 +128,4 @@ C.models(
     "an early-payment discount..",
 )
 
-BUYER_ECON_CALCS: tuple[Calc, ...] = C.calcs
+BUYER_ECON_CALCS: tuple[Calc, ...] = C.calcs + _BUYER_ECON_MODELS_1

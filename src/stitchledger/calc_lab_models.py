@@ -14,7 +14,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped
+from stitchledger.engine import Calc, CalcResult, Values, grouped, model_rows
 from stitchledger.errors import out_of_range
 
 C = grouped("quality")
@@ -86,7 +86,7 @@ def lab_dip_delta_e(values: Values) -> CalcResult:
     }
 
 
-C.models(
+_LAB_MODELS_MODELS_1 = model_rows("quality",
     "moisture-regain|conditioned_mass_g oven_dry_mass_g target_regain_bp:bp=850|"
     "conditioned:positive:conditioned_mass_g,dry:positive:oven_dry_mass_g,"
     "target:bp_frac:target_regain_bp|!2:out_of_range:conditioned_mass_g must be at least "
@@ -145,4 +145,4 @@ C.models(
     "is a different defect with a different fix.",
 )
 
-LAB_MODEL_CALCS: tuple[Calc, ...] = C.calcs
+LAB_MODEL_CALCS: tuple[Calc, ...] = C.calcs + _LAB_MODELS_MODELS_1

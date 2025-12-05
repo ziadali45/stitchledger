@@ -5,13 +5,13 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped
+from stitchledger.engine import Calc, CalcResult, Values, grouped, model_rows
 from stitchledger.errors import out_of_range
 
 C = grouped("finance")
 
 
-C.models(
+_MARGIN_MODELS_1 = model_rows("finance",
     "buyer-credit-limit|"
     "avg_monthly_paid_cents:i open_order_cents:i late_payment_bp:bp limit_multiple=2|"
     "avg_monthly:positive_int+dec:avg_monthly_paid_cents,"
@@ -61,7 +61,7 @@ def profit_sensitivity(values: Values) -> CalcResult:
     }
 
 
-C.models(
+_MARGIN_MODELS_2 = model_rows("finance",
     "subcontract-vs-inhouse|vendor_rate_cents:i smv_minutes cost_cents_per_minute:i "
     "efficiency_bp:bp transport_cents_per_piece:i=0|"
     "vendor_rate:positive_int+dec:vendor_rate_cents,smv:positive:smv_minutes,"
@@ -105,4 +105,4 @@ C.models(
     "into a buffer merchandising can watch order by order.",
 )
 
-MARGIN_CALCS: tuple[Calc, ...] = C.calcs
+MARGIN_CALCS: tuple[Calc, ...] = C.calcs + _MARGIN_MODELS_1 + _MARGIN_MODELS_2
