@@ -16,6 +16,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from datetime import date
 from decimal import Decimal
+from inspect import signature
 from typing import cast
 
 from stitchledger import validate as v
@@ -140,3 +141,55 @@ def declared_board(
         fail("bad_board_verdict", "board verdict expression must answer text")
     count_values = {name: model_expr(expr, board_env) for name, expr in model_assignments(counts)}
     return board_payload(as_of, entries, verdict_value, **count_values)
+
+
+def board(
+    sql: str,
+    fields: str,
+    verdict: str,
+    counts: str = "",
+    *,
+    params: tuple[object, ...] = (),
+    sort_by: str = "",
+) -> Callable[[Callable[..., object]], Callable[..., Payload]]:
+    """Declare one board on its function: SQL, fields, verdict, counts.
+
+    The decorated function keeps the board's signature and docstring;
+    its body validates board parameters (thresholds, horizons) and
+    nothing else. ``params`` names bind from ``as_of`` or those
+    parameters; literal values pass through. The mechanics --
+    session, fetch, shaping, payload -- live here once instead of
+    scaffolding repeated at every board call site.
+    """
+
+    def decorate(fn: Callable[..., object]) -> Callable[..., Payload]:
+        def run(session: Session, *, as_of: date, **kwargs: object) -> Payload:
+            for name, param in signature(fn).parameters.items():
+                if (
+                    name not in ("session", "as_of")
+                    and name not in kwargs
+                    and param.default is not param.empty
+                ):
+                    kwargs[name] = param.default
+            derived = fn(session, as_of=as_of, **kwargs)
+            if isinstance(derived, dict):
+                kwargs.update(derived)
+            bound = tuple(
+                as_of.isoformat()
+                if param == "as_of"
+                else kwargs[param]
+                if isinstance(param, str) and param in kwargs
+                else param
+                for param in params
+            )
+            return declared_board(
+                session, as_of, sql, bound, fields, verdict, counts,
+                sort_by=sort_by, extra=dict(kwargs),
+            )
+
+        run.__wrapped__ = fn  # type: ignore[attr-defined]
+        run.__name__ = fn.__name__
+        run.__doc__ = fn.__doc__
+        return run
+
+    return decorate
