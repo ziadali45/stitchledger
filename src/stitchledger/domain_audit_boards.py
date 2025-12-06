@@ -11,52 +11,50 @@ from datetime import date
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.boards import declared_board
+from stitchledger.boards import board
 from stitchledger.errors import out_of_range
-from stitchledger.render import BoardResult, Payload, board_payload
+from stitchledger.render import Payload, board_payload
 from stitchledger.store import Session, row_int
 
 
-def final_audit_readiness(session: Session, *, as_of: date) -> BoardResult:
+@board(
+    "SELECT po.code AS po, po.ship_date,"
+    " CAST(julianday(po.ship_date) - julianday(?) AS INTEGER) AS days_to_ship,"
+    " (SELECT COUNT(*) FROM inspections i WHERE i.po_id = po.id"
+    "   AND i.kind = 'final' AND i.status = 'closed' AND i.result = 'accept')"
+    "   AS accepted_finals,"
+    " (SELECT COUNT(*) FROM inspections i WHERE i.po_id = po.id"
+    "   AND i.kind = 'final' AND i.status = 'closed' AND i.result = 'reject')"
+    "   AS rejected_finals,"
+    " (SELECT COUNT(*) FROM inspections i WHERE i.po_id = po.id"
+    "   AND i.kind = 'final' AND i.status = 'open') AS open_finals"
+    " FROM purchase_orders po"
+    " WHERE po.status IN ('confirmed', 'in_production')"
+    " ORDER BY po.ship_date, po.code",
+    "po=po; ship_date=ship_date; days_to_ship=days_to_ship;"
+    " accepted_finals=accepted_finals; rejected_finals=rejected_finals;"
+    " open_finals=open_finals;"
+    " state='ready' if accepted_finals else 'rejected_unresolved' if rejected_finals"
+    " else 'uninspected_urgent' if days_to_ship <= 14 else 'uninspected'",
+    "'audit_not_ready' if n_state('rejected_unresolved')"
+    " + n_state('uninspected_urgent') else 'audit_ready'",
+    "open_orders=len(entries);"
+    " urgent=n_state('rejected_unresolved') + n_state('uninspected_urgent');"
+    " ready=n_state('ready')",
+    params=("as_of",),
+)
+def final_audit_readiness(session: Session, *, as_of: date) -> None:
     """Open orders by final-inspection state ahead of shipment.
 
     An order shipping inside fourteen days with no closed final
     inspection is not ready however complete sewing looks; rejected
     finals without a later pass are named separately from uninspected.
     """
-    return declared_board(
-        session,
-        as_of,
-        "SELECT po.code AS po, po.ship_date,"
-        " CAST(julianday(po.ship_date) - julianday(?) AS INTEGER) AS days_to_ship,"
-        " (SELECT COUNT(*) FROM inspections i WHERE i.po_id = po.id"
-        "   AND i.kind = 'final' AND i.status = 'closed' AND i.result = 'accept')"
-        "   AS accepted_finals,"
-        " (SELECT COUNT(*) FROM inspections i WHERE i.po_id = po.id"
-        "   AND i.kind = 'final' AND i.status = 'closed' AND i.result = 'reject')"
-        "   AS rejected_finals,"
-        " (SELECT COUNT(*) FROM inspections i WHERE i.po_id = po.id"
-        "   AND i.kind = 'final' AND i.status = 'open') AS open_finals"
-        " FROM purchase_orders po"
-        " WHERE po.status IN ('confirmed', 'in_production')"
-        " ORDER BY po.ship_date, po.code",
-        (as_of.isoformat(),),
-        "po=po; ship_date=ship_date; days_to_ship=days_to_ship;"
-        " accepted_finals=accepted_finals; rejected_finals=rejected_finals;"
-        " open_finals=open_finals;"
-        " state='ready' if accepted_finals else 'rejected_unresolved' if rejected_finals"
-        " else 'uninspected_urgent' if days_to_ship <= 14 else 'uninspected'",
-        "'audit_not_ready' if n_state('rejected_unresolved')"
-        " + n_state('uninspected_urgent') else 'audit_ready'",
-        "open_orders=len(entries);"
-        " urgent=n_state('rejected_unresolved') + n_state('uninspected_urgent');"
-        " ready=n_state('ready')",
-    )
 
 
 def defect_escape_board(
     session: Session, *, as_of: date, escape_threshold: str = "5"
-) -> BoardResult:
+) -> None:
     """Expected defect escapes in packed quantity, per open order.
 
     A final inspection samples; the packed remainder ships unsampled.
@@ -74,22 +72,22 @@ def defect_escape_board(
     if threshold <= 0:
         raise out_of_range("escape_threshold must be positive", field="escape_threshold")
     escape_rows = session.fetchall(
-        "SELECT po.code AS po, b.code AS buyer, po.ship_date,"
-        " COALESCE((SELECT SUM(c.quantity) FROM cartons c"
-        "   WHERE c.po_id = po.id AND c.status != 'held'), 0) AS packed,"
-        " COALESCE((SELECT SUM(i.sample_size) FROM inspections i"
-        "   WHERE i.po_id = po.id AND i.kind IN ('final', 'pre_shipment')"
-        "   AND i.status = 'closed'), 0) AS sampled,"
-        " COALESCE((SELECT SUM(i.defects_found) FROM inspections i"
-        "   WHERE i.po_id = po.id AND i.kind IN ('final', 'pre_shipment')"
-        "   AND i.status = 'closed'), 0) AS defects,"
-        " COALESCE((SELECT SUM(d.count) FROM defect_records d"
-        "   JOIN inspections i ON i.id = d.inspection_id"
-        "   WHERE i.po_id = po.id AND i.kind IN ('final', 'pre_shipment')"
-        "   AND d.severity = 'critical'), 0) AS critical_defects"
-        " FROM purchase_orders po JOIN buyers b ON b.id = po.buyer_id"
-        " WHERE po.status IN ('confirmed', 'in_production')"
-        " ORDER BY po.ship_date, po.code",
+    "SELECT po.code AS po, b.code AS buyer, po.ship_date,"
+    " COALESCE((SELECT SUM(c.quantity) FROM cartons c"
+    "   WHERE c.po_id = po.id AND c.status != 'held'), 0) AS packed,"
+    " COALESCE((SELECT SUM(i.sample_size) FROM inspections i"
+    "   WHERE i.po_id = po.id AND i.kind IN ('final', 'pre_shipment')"
+    "   AND i.status = 'closed'), 0) AS sampled,"
+    " COALESCE((SELECT SUM(i.defects_found) FROM inspections i"
+    "   WHERE i.po_id = po.id AND i.kind IN ('final', 'pre_shipment')"
+    "   AND i.status = 'closed'), 0) AS defects,"
+    " COALESCE((SELECT SUM(d.count) FROM defect_records d"
+    "   JOIN inspections i ON i.id = d.inspection_id"
+    "   WHERE i.po_id = po.id AND i.kind IN ('final', 'pre_shipment')"
+    "   AND d.severity = 'critical'), 0) AS critical_defects"
+    " FROM purchase_orders po JOIN buyers b ON b.id = po.buyer_id"
+    " WHERE po.status IN ('confirmed', 'in_production')"
+    " ORDER BY po.ship_date, po.code",
         (),
     )
     entries: list[Payload] = []
@@ -140,7 +138,7 @@ def defect_escape_board(
     uninspected = [entry for entry in entries if entry["state"] == "uninspected_packed"]
     watch = [entry for entry in entries if entry["state"] == "escape_watch"]
     verdict = (
-        "escape_risk_present"
+    "escape_risk_present"
         if risk
         else "uninspected_packed_present"
         if uninspected
