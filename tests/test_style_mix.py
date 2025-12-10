@@ -2,15 +2,14 @@
 
 from __future__ import annotations
 
-from tests.conftest import Cli
+from tests.conftest import Cli, only_row
 
 
 def test_style_mix_seeded_single_category(factory: Cli) -> None:
     board = factory.negative("planning style-mix", as_of="2026-03-20")
     assert board["verdict"] == "style_concentrated"
     assert board["open_pieces"] == 1000
-    (row,) = board["rows"]
-    assert row["share_pct"] == "100.00"
+    only_row(board, share_pct="100.00")
 
 
 def test_style_mix_balanced_second_category(factory: Cli) -> None:

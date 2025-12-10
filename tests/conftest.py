@@ -922,6 +922,19 @@ def report(cli: Cli, name: str, as_of: str = "2026-03-20") -> dict:
     return cli.ok("report run", name=name, as_of=as_of)
 
 
+def only_row(payload: dict, **expected: object) -> dict:
+    """The single row of a board/report payload, with stated fields.
+
+    Boards answering one row are asserted field by field; the row
+    unpack and equality asserts state once here, call sites name
+    the payload and the fields that matter.
+    """
+    (row,) = payload["rows"]
+    for field, value in expected.items():
+        assert row[field] == value, field
+    return row
+
+
 def assert_reports(
     cli: Cli, names: list[str], *, total: int | None = None, run: bool = True
 ) -> None:

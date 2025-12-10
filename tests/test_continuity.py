@@ -9,7 +9,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 import pytest
-from tests.conftest import Cli, inspect_roll_ok
+from tests.conftest import Cli, inspect_roll_ok, only_row
 
 from stitchledger.domain_continuity import choose_rolls
 
@@ -123,20 +123,21 @@ def test_reservation_continuity_single_then_multi(factory: Cli) -> None:
     reservation_continuity_payload = factory.ok("fabric reservation-continuity")
     # 90 of 100 held metres in S1 is exactly the 90% threshold: passes.
     assert reservation_continuity_payload["verdict"] == "single_lot_dominant"
-    (row,) = reservation_continuity_payload["rows"]
-    assert row["po"] == "PO-1"
-    assert row["shade_lots"] == 2
-    assert row["held_m"] == "100"
-    assert row["dominant_lot"] == "S1"
-    assert row["dominant_share_pct"] == "90.00"
+    row = only_row(
+        reservation_continuity_payload,
+        po="PO-1",
+        shade_lots=2,
+        held_m="100",
+        dominant_lot="S1",
+        dominant_share_pct="90.00",
+    )
     assert row["multi_lot"] is False
     factory.ok("reservation create", code="RES-3", po_id="PO-1", roll_id="R-E", metres="10")
     reservation_continuity_payload = factory.negative("fabric reservation-continuity")
     # Now 90 of 110 = 81.82% dominant: flagged before cutting.
     assert reservation_continuity_payload["verdict"] == "multi_lot_present"
     assert reservation_continuity_payload["multi_lot_orders"] == 1
-    (row,) = reservation_continuity_payload["rows"]
-    assert row["dominant_share_pct"] == "81.82"
+    row = only_row(reservation_continuity_payload, dominant_share_pct="81.82")
     assert row["multi_lot"] is True
     assert [(lot["shade_lot"], lot["metres"]) for lot in row["lots"]] == [
         ("S1", "90"),
