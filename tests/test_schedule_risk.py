@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
-from tests.conftest import Cli, pack, produce
+from tests.conftest import Cli, only_row, pack, produce
 
 
 def tna_task(
@@ -214,10 +214,12 @@ def test_capacity_profile_infeasible_prices_shortfall(factory: Cli) -> None:
     assert payload["first_infeasible_week"] == "2026-03-30"
     assert payload["max_shortfall_minutes"] == "6500.00"
     assert payload["extra_daily_minutes"] == "1300.00"
-    (row,) = payload["rows"]
-    assert row["cumulative_load_pct"] == "208.33"
-    assert row["cumulative_slack_minutes"] == "-6500.00"
-    assert row["state"] == "infeasible"
+    only_row(
+        payload,
+        cumulative_load_pct="208.33",
+        cumulative_slack_minutes="-6500.00",
+        state="infeasible",
+    )
 
 
 def test_capacity_profile_tight_band(factory: Cli) -> None:
@@ -226,10 +228,12 @@ def test_capacity_profile_tight_band(factory: Cli) -> None:
         "schedule capacity-profile", as_of="2026-03-30", horizon_weeks=1, efficiency_bp=2200
     )
     assert payload["verdict"] == "tight_present"
-    (row,) = payload["rows"]
-    assert row["cumulative_capacity_minutes"] == "13200.00"
-    assert row["cumulative_load_pct"] == "94.70"
-    assert row["state"] == "tight"
+    only_row(
+        payload,
+        cumulative_capacity_minutes="13200.00",
+        cumulative_load_pct="94.70",
+        state="tight",
+    )
 
 
 def test_capacity_profile_names_beyond_horizon(factory: Cli) -> None:

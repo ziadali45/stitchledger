@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import Cli
+from tests.conftest import Cli, only_row
 
 
 def milestone(factory: Cli, code: str, pct_bp: int, due: str, po: str = "PO-1") -> None:
@@ -39,22 +39,26 @@ def test_lc_exposure_under_scheduled_then_overdue_then_due_soon(factory: Cli) ->
     # Seeded PO-1 ships 2026-04-01 with no milestones scheduled.
     lc_exposure_payload = factory.negative("lc exposure", as_of="2026-03-31")
     assert lc_exposure_payload["verdict"] == "under_scheduled_present"
-    (row,) = lc_exposure_payload["rows"]
-    assert row["po"] == "PO-1"
-    assert row["buyer"] == "B-01"
-    assert row["po_value_cents"] == 625000
-    assert row["allocated_bp"] == 0
-    assert row["unscheduled_cents"] == 625000
-    assert row["coverage_pct"] == "0.00"
-    assert row["state"] == "under_scheduled"
+    row = only_row(
+        lc_exposure_payload,
+        po="PO-1",
+        buyer="B-01",
+        po_value_cents=625000,
+        allocated_bp=0,
+        unscheduled_cents=625000,
+        coverage_pct="0.00",
+        state="under_scheduled",
+    )
     milestone(factory, "LC-1", 3000, "2026-03-01")
     milestone(factory, "LC-2", 7000, "2026-04-15")
     lc_exposure_payload = factory.negative("lc exposure", as_of="2026-03-31")
     assert lc_exposure_payload["verdict"] == "lc_overdue"
-    (row,) = lc_exposure_payload["rows"]
-    assert row["allocated_bp"] == 10000
-    assert row["scheduled_cents"] == 625000
-    assert row["coverage_pct"] == "100.00"
+    row = only_row(
+        lc_exposure_payload,
+        allocated_bp=10000,
+        scheduled_cents=625000,
+        coverage_pct="100.00",
+    )
     # 30% of 625,000c overdue since 2026-03-01; 70% due inside horizon.
     assert row["overdue_cents"] == 187500
     assert row["due_soon_cents"] == 437500
@@ -204,15 +208,17 @@ def test_trade_risk_reports(factory: Cli) -> None:
     certificate(factory, "CERT-CHEM", "chemical", "2026-04-15")
     factory.ok("certificate transition", key="CERT-CHEM", to="revoked")
     issuers = factory.ok("report run", name="certificate-expiry-by-issuer", as_of="2026-03-31")
-    (row,) = issuers["rows"]
-    assert row["issuer"] == "Example Audits"
-    assert row["certificates"] == 4
-    assert row["kinds"] == 4
-    assert row["expired"] == 1
-    assert row["expiring_90d"] == 1
-    assert row["current"] == 1
-    assert row["revoked"] == 1
-    assert row["earliest_expiry"] == "2026-03-01"
+    only_row(
+        issuers,
+        issuer="Example Audits",
+        certificates=4,
+        kinds=4,
+        expired=1,
+        expiring_90d=1,
+        current=1,
+        revoked=1,
+        earliest_expiry="2026-03-01",
+    )
     quote(factory, "Q-STALE", "Maersk", "Hamburg", "40.00", 20, "2026-03-01")
     quote(factory, "Q-LIVE", "Oceanic", "Hamburg", "60.00", 25, "2026-04-30")
     quote(factory, "Q-FAST", "Maersk", "Hamburg", "95.00", 10, "2026-04-10")

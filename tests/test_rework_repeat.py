@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import Cli, make_bundle, rework
+from tests.conftest import Cli, make_bundle, only_row, rework
 
 
 def test_rework_repeat_isolated_single(factory: Cli) -> None:
@@ -10,8 +10,7 @@ def test_rework_repeat_isolated_single(factory: Cli) -> None:
     rework(factory, "RW-1", 10, "2026-03-01")
     board = factory.ok("quality rework-repeat", as_of="2026-03-20")
     assert board["verdict"] == "rework_isolated"
-    (row,) = board["rows"]
-    assert row["repeat_orders"] == 0
+    only_row(board, repeat_orders=0)
 
 
 def test_rework_repeat_systemic_same_bundle(factory: Cli) -> None:
@@ -20,6 +19,4 @@ def test_rework_repeat_systemic_same_bundle(factory: Cli) -> None:
     rework(factory, "RW-2", 8, "2026-03-10")
     board = factory.negative("quality rework-repeat", as_of="2026-03-20")
     assert board["verdict"] == "rework_systemic"
-    (row,) = board["rows"]
-    assert row["bundles"] == 1
-    assert row["repeat_share_pct"] == "50.00"
+    only_row(board, bundles=1, repeat_share_pct="50.00")
