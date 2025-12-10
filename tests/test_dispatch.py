@@ -12,7 +12,7 @@ from __future__ import annotations
 from datetime import date
 from decimal import Decimal
 
-from tests.conftest import Cli, produce
+from tests.conftest import Cli, only_row, produce
 
 from stitchledger.domain_dispatch import OpenWork
 
@@ -280,14 +280,16 @@ def report(factory: Cli, name: str, as_of: str = "2026-03-30") -> dict:
 def test_remaining_work_report(factory: Cli) -> None:
     remaining_work_payload = report(factory, "remaining-work-by-order")
     assert remaining_work_payload["total"] == 1
-    (row,) = remaining_work_payload["rows"]
-    assert row["po"] == "PO-1"
-    assert row["buyer"] == "B-01"
-    assert row["quantity"] == 1000
-    assert row["produced"] == 0
-    assert row["remaining_pieces"] == 1000
-    assert row["remaining_minutes"] == "12500.00"
-    assert row["days_to_ship"] == 2
+    row = only_row(
+        remaining_work_payload,
+        po="PO-1",
+        buyer="B-01",
+        quantity=1000,
+        produced=0,
+        remaining_pieces=1000,
+        remaining_minutes="12500.00",
+        days_to_ship=2,
+    )
     produce(factory, 500, entry_date="2026-03-30")
     (row,) = report(factory, "remaining-work-by-order")["rows"]
     assert row["produced"] == 500

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import Cli
+from tests.conftest import Cli, only_row
 
 
 def reading(factory: Cli, code: str, day: str, value: str, meter: str = "ELEC-1") -> None:
@@ -163,20 +163,24 @@ def test_utility_reports(factory: Cli) -> None:
     wash_batch(factory, "WB-1", 600, "250", 500)
     wash_batch(factory, "WB-2", 400, "125", 350)
     peak = factory.ok("report run", name="peak-interval-by-meter-month", as_of="2026-03-31")
-    (row,) = peak["rows"]
-    assert row["meter"] == "ELEC-1"
-    assert row["month"] == "2026-03"
-    assert row["readings"] == 2
-    assert row["consumption"] == "600.000"
-    assert row["peak_interval"] == "500.000"
-    assert row["cost_cents"] == 7200
+    row = only_row(
+        peak,
+        meter="ELEC-1",
+        month="2026-03",
+        readings=2,
+        consumption="600.000",
+        peak_interval="500.000",
+        cost_cents=7200,
+    )
     chemical = factory.ok("report run", name="wash-chemical-by-recipe", as_of="2026-03-31")
-    (row,) = chemical["rows"]
-    assert row["recipe"] == "WR-ENZ"
-    assert row["batches"] == 2
-    assert row["garment_kg"] == "375.000"
-    assert row["liquor_litres"] == "3000.000"
-    assert row["chemical_kg"] == "7.500"
+    row = only_row(
+        chemical,
+        recipe="WR-ENZ",
+        batches=2,
+        garment_kg="375.000",
+        liquor_litres="3000.000",
+        chemical_kg="7.500",
+    )
     shrinkage = factory.ok("report run", name="wash-shrinkage-by-recipe", as_of="2026-03-31")
     (row,) = shrinkage["rows"]
     assert row["target_shrinkage_bp"] == 300

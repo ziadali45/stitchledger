@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import Cli, assert_reports, report
+from tests.conftest import Cli, assert_reports, only_row, report
 
 OPERATIONS_DEEP_NAMES = [
     "ops-buyer-open-value",
@@ -47,9 +47,7 @@ def test_buyer_open_value(factory: Cli) -> None:
 
 def test_style_open_quantity(factory: Cli) -> None:
     result = report(factory, "ops-style-open-quantity")
-    (row,) = result["rows"]
-    assert row["category"] == "knit_top"
-    assert row["open_quantity"] == 1000
+    only_row(result, category="knit_top", open_quantity=1000)
 
 
 def test_roll_status_length(factory: Cli) -> None:

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import pytest
-from tests.conftest import Cli
+from tests.conftest import Cli, only_row
 
 
 def certify(
@@ -133,14 +133,16 @@ def test_absence_risk_high(factory: Cli) -> None:
     absence_risk_payload = factory.negative("people absence-risk", as_of="2026-03-31")
     assert absence_risk_payload["verdict"] == "absence_risk_present"
     assert absence_risk_payload["at_risk_lines"] == ["L-1"]
-    (row,) = absence_risk_payload["rows"]
-    assert row["staffed_operators"] == 25
-    assert row["entry_hours"] == 2
-    assert row["present_hours"] == 40
-    assert row["expected_hours"] == 50
-    assert row["attendance_rate_pct"] == "80.00"
-    assert row["absent_operators"] == 1
-    assert row["state"] == "high_absence"
+    only_row(
+        absence_risk_payload,
+        staffed_operators=25,
+        entry_hours=2,
+        present_hours=40,
+        expected_hours=50,
+        attendance_rate_pct="80.00",
+        absent_operators=1,
+        state="high_absence",
+    )
 
 
 @pytest.mark.parametrize(
@@ -175,9 +177,7 @@ def test_absence_risk_no_entries_and_window(factory: Cli) -> None:
     assert row["state"] == "no_entries"
     assert absence_risk_payload["since"] == "2026-03-01"
     wider = factory.negative("people absence-risk", as_of="2026-03-31", window_days=90)
-    (row,) = wider["rows"]
-    assert row["entry_hours"] == 1
-    assert row["attendance_rate_pct"] == "40.00"
+    only_row(wider, entry_hours=1, attendance_rate_pct="40.00")
     assert wider["verdict"] == "absence_risk_present"
 
 

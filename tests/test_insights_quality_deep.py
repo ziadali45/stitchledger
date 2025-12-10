@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import Cli, assert_reports, report
+from tests.conftest import Cli, assert_reports, only_row, report
 
 QUALITY_DEEP_NAMES = [
     "inspection-pass-by-buyer",
@@ -40,9 +40,7 @@ def test_quality_deep_reports_listed_and_run(factory: Cli) -> None:
 def test_inspection_pass_by_buyer(factory: Cli) -> None:
     factory.inspection("INS-Q", aql="2.5")
     result = report(factory, "inspection-pass-by-buyer")
-    (row,) = result["rows"]
-    assert row["buyer"] == "B-01"
-    assert row["inspections"] == 1
+    only_row(result, buyer="B-01", inspections=1)
 
 
 def test_trim_stock_status_value(factory: Cli) -> None:
@@ -56,21 +54,16 @@ def test_trim_stock_status_value(factory: Cli) -> None:
         unit_cost_cents="0.10",
     )
     result = report(factory, "trim-stock-status-value")
-    (row,) = result["rows"]
-    assert row["value_cents"] == 1000
+    only_row(result, value_cents=1000)
 
 
 def test_label_serial_ranges(factory: Cli) -> None:
     factory.label_batch("LB-Q", start_serial=101)
     result = report(factory, "label-serial-ranges")
-    (row,) = result["rows"]
-    assert row["first_serial"] == 101
-    assert row["last_serial"] == 150
+    only_row(result, first_serial=101, last_serial=150)
 
 
 def test_audit_finding_severity(factory: Cli) -> None:
     factory.audit_finding("FND-Q", category="safety", description="Guard", due_date="2026-04-01")
     result = report(factory, "audit-finding-severity")
-    (row,) = result["rows"]
-    assert row["category"] == "safety"
-    assert row["findings"] == 1
+    only_row(result, category="safety", findings=1)
