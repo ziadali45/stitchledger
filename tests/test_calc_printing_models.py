@@ -47,7 +47,7 @@ PRINTING_CASES = calc_rows(
 
 @calc_cases(PRINTING_CASES, group="production")
 def test_printing_calculator_exact_outcomes() -> None:
-    """Case table above carries the assertions."""
+    """Printing calculator exact outcomes case table carries the assertions."""
 
 
 PRINTING_REFUSALS = refusal_rows(
@@ -62,4 +62,4 @@ PRINTING_REFUSALS = refusal_rows(
 
 @calc_refusals(PRINTING_REFUSALS)
 def test_printing_calculator_refusals() -> None:
-    """Refusal table above carries the assertions."""
+    """Printing calculator refusals refusal table carries the assertions."""

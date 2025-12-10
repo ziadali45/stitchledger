@@ -69,7 +69,7 @@ SOCIAL_CASES = calc_rows(
 
 @calc_cases(SOCIAL_CASES, group="quality")
 def test_social_compliance_calculator_exact_outcomes() -> None:
-    """Case table above carries the assertions."""
+    """Social compliance calculator exact outcomes case table carries the assertions."""
 
 
 SOCIAL_REFUSALS = refusal_rows(
@@ -85,4 +85,4 @@ SOCIAL_REFUSALS = refusal_rows(
 
 @calc_refusals(SOCIAL_REFUSALS)
 def test_social_compliance_calculator_refusals() -> None:
-    """Refusal table above carries the assertions."""
+    """Social compliance calculator refusals refusal table carries the assertions."""

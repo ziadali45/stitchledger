@@ -84,7 +84,7 @@ MERCHANDISING_CASES = calc_rows(
 
 @calc_cases(MERCHANDISING_CASES, group="finance")
 def test_merchandising_calculator_exact_outcomes() -> None:
-    """Case table above carries the assertions."""
+    """Merchandising calculator exact outcomes case table carries the assertions."""
 
 
 MERCHANDISING_REFUSALS = refusal_rows(
@@ -101,4 +101,4 @@ MERCHANDISING_REFUSALS = refusal_rows(
 
 @calc_refusals(MERCHANDISING_REFUSALS)
 def test_merchandising_calculator_refusals() -> None:
-    """Refusal table above carries the assertions."""
+    """Merchandising calculator refusals refusal table carries the assertions."""

@@ -42,7 +42,7 @@ PACKAGING_CASES = calc_rows(
 
 @calc_cases(PACKAGING_CASES, group="planning")
 def test_packaging_calculator_exact_outcomes() -> None:
-    """Case table above carries the assertions."""
+    """Packaging calculator exact outcomes case table carries the assertions."""
 
 
 PACKAGING_REFUSALS = refusal_rows(
@@ -54,4 +54,4 @@ PACKAGING_REFUSALS = refusal_rows(
 
 @calc_refusals(PACKAGING_REFUSALS)
 def test_packaging_calculator_refusals() -> None:
-    """Refusal table above carries the assertions."""
+    """Packaging calculator refusals refusal table carries the assertions."""

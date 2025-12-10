@@ -65,7 +65,7 @@ DYEING_CASES = calc_rows(
 
 @calc_cases(DYEING_CASES, group="production")
 def test_dyeing_calculator_exact_outcomes() -> None:
-    """Case table above carries the assertions."""
+    """Dyeing calculator exact outcomes case table carries the assertions."""
 
 
 DYEING_REFUSALS = refusal_rows(
@@ -81,4 +81,4 @@ DYEING_REFUSALS = refusal_rows(
 
 @calc_refusals(DYEING_REFUSALS)
 def test_dyeing_calculator_refusals() -> None:
-    """Refusal table above carries the assertions."""
+    """Dyeing calculator refusals refusal table carries the assertions."""
