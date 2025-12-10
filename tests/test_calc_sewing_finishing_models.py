@@ -64,7 +64,7 @@ SEWING_FINISHING_CASES = calc_rows(
 
 @calc_cases(SEWING_FINISHING_CASES, group="production")
 def test_sewing_finishing_calculator_exact_outcomes() -> None:
-    """Case table above carries the assertions."""
+    """Sewing finishing calculator exact outcomes case table carries the assertions."""
 
 
 SEWING_FINISHING_REFUSALS = refusal_rows(
@@ -79,4 +79,4 @@ SEWING_FINISHING_REFUSALS = refusal_rows(
 
 @calc_refusals(SEWING_FINISHING_REFUSALS)
 def test_sewing_finishing_calculator_refusals() -> None:
-    """Refusal table above carries the assertions."""
+    """Sewing finishing calculator refusals refusal table carries the assertions."""

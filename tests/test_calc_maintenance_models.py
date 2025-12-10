@@ -68,7 +68,7 @@ MAINTENANCE_CASES = calc_rows(
 
 @calc_cases(MAINTENANCE_CASES, group="planning")
 def test_maintenance_calculator_exact_outcomes() -> None:
-    """Case table above carries the assertions."""
+    """Maintenance calculator exact outcomes case table carries the assertions."""
 
 
 MAINTENANCE_REFUSALS = refusal_rows(
@@ -86,4 +86,4 @@ MAINTENANCE_REFUSALS = refusal_rows(
 
 @calc_refusals(MAINTENANCE_REFUSALS)
 def test_maintenance_calculator_refusals() -> None:
-    """Refusal table above carries the assertions."""
+    """Maintenance calculator refusals refusal table carries the assertions."""
