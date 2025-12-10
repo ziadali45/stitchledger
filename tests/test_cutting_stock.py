@@ -17,6 +17,19 @@ def make_roll(factory: Cli, code: str, metres: str, shade: str = "S1") -> None:
     factory.fabric_roll(code, shade_lot=shade, length_m=metres, received_date="2026-01-10")
     inspect_roll_ok(factory, code, metres)
 
+def cutting_stock_plan(
+    factory: Cli, lay_length_m: str, lays_required: int, *, negative: bool = False
+) -> dict:
+    """Run the cutting-stock board for the seeded fabric and colour."""
+    run = factory.negative if negative else factory.ok
+    return run(
+        "fabric cutting-stock-plan",
+        fabric_code="FAB-1",
+        colour="navy",
+        lay_length_m=lay_length_m,
+        lays_required=lays_required,
+    )
+
 
 def test_solver_exact_plan_leaves_no_stranded_remnant() -> None:
     plan = plan_cutting_stock(
@@ -101,13 +114,7 @@ def test_board_covered_plan(factory: Cli) -> None:
     make_roll(factory, "R-B", "55")
     make_roll(factory, "R-C", "45")
     make_roll(factory, "R-D", "40")
-    payload = factory.ok(
-        "fabric cutting-stock-plan",
-        fabric_code="FAB-1",
-        colour="navy",
-        lay_length_m="10",
-        lays_required=10,
-    )
+    payload = cutting_stock_plan(factory, "10", 10)
     assert payload["verdict"] == "covered"
     assert payload["method"] == "exact_search"
     assert payload["lays_planned"] == 10
@@ -123,13 +130,7 @@ def test_board_covered_plan(factory: Cli) -> None:
 
 def test_board_shortfall_is_negative_answer(factory: Cli) -> None:
     make_roll(factory, "R-A", "35")
-    payload = factory.negative(
-        "fabric cutting-stock-plan",
-        fabric_code="FAB-1",
-        colour="navy",
-        lay_length_m="10",
-        lays_required=5,
-    )
+    payload = cutting_stock_plan(factory, "10", 5, negative=True)
     assert payload["verdict"] == "shortfall"
     assert payload["lays_planned"] == 3
     assert payload["shortfall_lays"] == 2
@@ -141,13 +142,7 @@ def test_board_fragmented_remnants_flagged(factory: Cli) -> None:
     make_roll(factory, "R-A", "19")
     make_roll(factory, "R-B", "19")
     make_roll(factory, "R-C", "19")
-    payload = factory.negative(
-        "fabric cutting-stock-plan",
-        fabric_code="FAB-1",
-        colour="navy",
-        lay_length_m="10",
-        lays_required=3,
-    )
+    payload = cutting_stock_plan(factory, "10", 3, negative=True)
     assert payload["verdict"] == "fragmented_remnants"
     assert payload["lays_planned"] == 3
     assert payload["stranded_m"] == "27"
@@ -157,13 +152,7 @@ def test_board_fragmented_remnants_flagged(factory: Cli) -> None:
 def test_board_held_metres_are_not_free(factory: Cli) -> None:
     make_roll(factory, "R-A", "100")
     factory.ok("reservation create", code="RES-1", po_id="PO-1", roll_id="R-A", metres="70")
-    payload = factory.negative(
-        "fabric cutting-stock-plan",
-        fabric_code="FAB-1",
-        colour="navy",
-        lay_length_m="10",
-        lays_required=5,
-    )
+    payload = cutting_stock_plan(factory, "10", 5, negative=True)
     assert payload["verdict"] == "shortfall"
     assert payload["free_m"] == "30"
     assert payload["lays_planned"] == 3
@@ -172,13 +161,7 @@ def test_board_held_metres_are_not_free(factory: Cli) -> None:
 def test_board_multi_lot_plan_is_named(factory: Cli) -> None:
     make_roll(factory, "R-A", "25", shade="S1")
     make_roll(factory, "R-B", "25", shade="S2")
-    payload = factory.ok(
-        "fabric cutting-stock-plan",
-        fabric_code="FAB-1",
-        colour="navy",
-        lay_length_m="10",
-        lays_required=4,
-    )
+    payload = cutting_stock_plan(factory, "10", 4)
     assert payload["verdict"] == "covered"
     assert payload["multi_lot"] is True
     assert payload["shade_lots"] == ["S1", "S2"]
@@ -187,11 +170,8 @@ def test_board_multi_lot_plan_is_named(factory: Cli) -> None:
 
 def test_board_refuses_zero_lay(factory: Cli) -> None:
     payload = factory.unusable(
-        "fabric cutting-stock-plan",
-        fabric_code="FAB-1",
-        colour="navy",
-        lay_length_m="0",
-        lays_required=5,
+        "fabric cutting-stock-plan", fabric_code="FAB-1", colour="navy",
+        lay_length_m="0", lays_required=5,
     )
     assert isinstance(payload, dict)
     assert payload["error"] == "out_of_range"
