@@ -65,7 +65,7 @@ LAUNDRY_CASES = calc_rows(
 
 @calc_cases(LAUNDRY_CASES, group="production")
 def test_laundry_calculator_exact_outcomes() -> None:
-    """Case table above carries the assertions."""
+    """Laundry calculator exact outcomes case table carries the assertions."""
 
 
 LAUNDRY_REFUSALS = refusal_rows(
@@ -79,4 +79,4 @@ LAUNDRY_REFUSALS = refusal_rows(
 
 @calc_refusals(LAUNDRY_REFUSALS)
 def test_laundry_calculator_refusals() -> None:
-    """Refusal table above carries the assertions."""
+    """Laundry calculator refusals refusal table carries the assertions."""

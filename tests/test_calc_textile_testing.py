@@ -65,7 +65,7 @@ TEXTILE_TESTING_CASES = calc_rows(
 
 @calc_cases(TEXTILE_TESTING_CASES, group="quality")
 def test_textile_testing_calculator_exact_outcomes() -> None:
-    """Case table above carries the assertions."""
+    """Textile testing calculator exact outcomes case table carries the assertions."""
 
 
 TEXTILE_TESTING_REFUSALS = refusal_rows(
@@ -83,4 +83,4 @@ TEXTILE_TESTING_REFUSALS = refusal_rows(
 
 @calc_refusals(TEXTILE_TESTING_REFUSALS)
 def test_textile_testing_calculator_refusals() -> None:
-    """Refusal table above carries the assertions."""
+    """Textile testing calculator refusals refusal table carries the assertions."""

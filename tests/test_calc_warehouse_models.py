@@ -66,7 +66,7 @@ WAREHOUSE_CASES = calc_rows(
 
 @calc_cases(WAREHOUSE_CASES, group="planning")
 def test_warehouse_calculator_exact_outcomes() -> None:
-    """Case table above carries the assertions."""
+    """Warehouse calculator exact outcomes case table carries the assertions."""
 
 
 WAREHOUSE_REFUSALS = refusal_rows(
@@ -82,7 +82,7 @@ WAREHOUSE_REFUSALS = refusal_rows(
 
 @calc_refusals(WAREHOUSE_REFUSALS)
 def test_warehouse_calculator_refusals() -> None:
-    """Refusal table above carries the assertions."""
+    """Warehouse calculator refusals refusal table carries the assertions."""
 
 
 WAREHOUSE_MODEL_CASES = calc_rows(

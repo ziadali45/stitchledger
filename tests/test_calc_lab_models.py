@@ -46,7 +46,7 @@ LAB_CASES = calc_rows(
 
 @calc_cases(LAB_CASES, group="quality")
 def test_lab_calculator_exact_outcomes() -> None:
-    """Case table above carries the assertions."""
+    """Lab calculator exact outcomes case table carries the assertions."""
 
 
 LAB_REFUSALS = refusal_rows(
@@ -58,4 +58,4 @@ LAB_REFUSALS = refusal_rows(
 
 @calc_refusals(LAB_REFUSALS)
 def test_lab_calculator_refusals() -> None:
-    """Refusal table above carries the assertions."""
+    """Lab calculator refusals refusal table carries the assertions."""
