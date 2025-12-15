@@ -12,9 +12,10 @@ from datetime import date
 from decimal import Decimal
 
 from stitchledger import validate as v
+from stitchledger.boards import board
 from stitchledger.errors import out_of_range
 from stitchledger.render import BoardResult, Payload, board_payload
-from stitchledger.store import Session, row_int, row_text
+from stitchledger.store import Session, row_int
 
 
 def machine_downtime_pareto(session: Session, *, as_of: date, days: int = 90) -> BoardResult:
@@ -74,7 +75,25 @@ def machine_downtime_pareto(session: Session, *, as_of: date, days: int = 90) ->
     )
 
 
-def maintenance_overdue_board(session: Session, *, as_of: date) -> BoardResult:
+@board(
+    "SELECT j.kind AS job_kind, COUNT(*) AS overdue_jobs,"
+    " COUNT(DISTINCT j.machine_id) AS machines_affected,"
+    " MIN(j.scheduled_date) AS oldest_scheduled,"
+    " MAX(CAST(julianday(?) - julianday(j.scheduled_date) AS INTEGER)) AS max_days_overdue,"
+    " SUM(CASE WHEN julianday(?) - julianday(j.scheduled_date) > 30 THEN 1 ELSE 0 END)"
+    "   AS jobs_over_month"
+    " FROM maintenance_jobs j"
+    " WHERE j.status IN ('scheduled', 'in_progress') AND j.scheduled_date < ?"
+    " GROUP BY j.kind ORDER BY overdue_jobs DESC, j.kind",
+    "job_kind; overdue_jobs; machines_affected; oldest_scheduled;"
+    " max_days_overdue; jobs_over_month",
+    "'maintenance_backlogged' if total('jobs_over_month')"
+    " else 'maintenance_current'",
+    "job_kinds=len(entries); overdue_jobs=total('overdue_jobs');"
+    " jobs_over_month=total('jobs_over_month')",
+    params=("as_of", "as_of", "as_of"),
+)
+def maintenance_overdue_board(session: Session, *, as_of: date) -> None:
     """Scheduled maintenance past its date, grouped by job kind.
 
     Overdue preventive work converts quietly into breakdowns during
@@ -82,43 +101,29 @@ def maintenance_overdue_board(session: Session, *, as_of: date) -> BoardResult:
     oldest job per kind names where the backlog started rather than
     only how large it grew.
     """
-    overdue_rows = session.fetchall(
-        "SELECT j.kind AS job_kind, COUNT(*) AS overdue_jobs,"
-        " COUNT(DISTINCT j.machine_id) AS machines_affected,"
-        " MIN(j.scheduled_date) AS oldest_scheduled,"
-        " MAX(CAST(julianday(?) - julianday(j.scheduled_date) AS INTEGER)) AS max_days_overdue,"
-        " SUM(CASE WHEN julianday(?) - julianday(j.scheduled_date) > 30 THEN 1 ELSE 0 END)"
-        "   AS jobs_over_month"
-        " FROM maintenance_jobs j"
-        " WHERE j.status IN ('scheduled', 'in_progress') AND j.scheduled_date < ?"
-        " GROUP BY j.kind ORDER BY overdue_jobs DESC, j.kind",
-        (as_of.isoformat(), as_of.isoformat(), as_of.isoformat()),
-    )
-    overdue_entries: list[Payload] = []
-    for overdue_row in overdue_rows:
-        overdue_entries.append(
-            {
-                "job_kind": overdue_row["job_kind"],
-                "overdue_jobs": row_int(overdue_row, "overdue_jobs"),
-                "machines_affected": row_int(overdue_row, "machines_affected"),
-                "oldest_scheduled": overdue_row["oldest_scheduled"],
-                "max_days_overdue": row_int(overdue_row, "max_days_overdue"),
-                "jobs_over_month": row_int(overdue_row, "jobs_over_month"),
-            }
-        )
-    total_overdue = sum(int(str(entry["overdue_jobs"])) for entry in overdue_entries)
-    over_month = sum(int(str(entry["jobs_over_month"])) for entry in overdue_entries)
-    return board_payload(
-        as_of,
-        overdue_entries,
-        "maintenance_backlogged" if over_month else "maintenance_current",
-        job_kinds=len(overdue_entries),
-        overdue_jobs=total_overdue,
-        jobs_over_month=over_month,
-    )
 
 
-def utility_cost_board(session: Session, *, as_of: date, days: int = 30) -> BoardResult:
+@board(
+    "SELECT m.kind AS utility_kind, m.unit, COUNT(*) AS readings,"
+    " COUNT(DISTINCT m.id) AS meters,"
+    " dec_sum(r.consumption) AS consumption,"
+    " SUM(r.cost_cents) AS cost_cents"
+    " FROM meter_readings r JOIN utility_meters m ON m.id = r.meter_id"
+    " WHERE r.status = 'recorded' AND r.reading_date > date(?, ?)"
+    " AND r.reading_date <= ?"
+    " GROUP BY m.kind, m.unit ORDER BY cost_cents DESC, m.kind",
+    "utility_kind; unit; meters; readings;"
+    " consumption=q(dec(consumption or 0), '0.0001'); cost_cents;"
+    " cost_share_pct=pct_text(cost_cents, total_cost_cents);"
+    " cost_per_day_cents=q(cost_cents / days)",
+    "'utility_cost_recorded' if entries else 'no_meter_readings'",
+    "days=days; utility_kinds=len(entries);"
+    " total_cost_cents=total('cost_cents')",
+    params=("as_of", "window_modifier", "as_of"),
+)
+def utility_cost_board(
+    session: Session, *, as_of: date, days: int = 30
+) -> dict[str, object]:
     """Metered utility consumption and cost by kind over a window.
 
     Electricity, water, gas and diesel bill on different units, so
@@ -128,45 +133,30 @@ def utility_cost_board(session: Session, *, as_of: date, days: int = 30) -> Boar
     """
     if not 1 <= days <= 366:
         raise out_of_range("days must be between 1 and 366", field="days")
-    utility_rows = session.fetchall(
-        "SELECT m.kind AS utility_kind, m.unit, COUNT(*) AS readings,"
-        " COUNT(DISTINCT m.id) AS meters,"
-        " dec_sum(r.consumption) AS consumption,"
-        " SUM(r.cost_cents) AS cost_cents"
-        " FROM meter_readings r JOIN utility_meters m ON m.id = r.meter_id"
-        " WHERE r.status = 'recorded' AND r.reading_date > date(?, ?)"
-        " AND r.reading_date <= ?"
-        " GROUP BY m.kind, m.unit ORDER BY cost_cents DESC, m.kind",
-        (as_of.isoformat(), f"-{days} days", as_of.isoformat()),
-    )
-    total_cost = sum(row_int(entry, "cost_cents") for entry in utility_rows)
-    utility_entries: list[Payload] = []
-    for utility_row in utility_rows:
-        kind_cost = row_int(utility_row, "cost_cents")
-        consumption = Decimal(str(utility_row["consumption"] or 0))
-        utility_entries.append(
-            {
-                "utility_kind": utility_row["utility_kind"],
-                "unit": utility_row["unit"],
-                "meters": row_int(utility_row, "meters"),
-                "readings": row_int(utility_row, "readings"),
-                "consumption": v.quantize(consumption, "0.0001"),
-                "cost_cents": kind_cost,
-                "cost_share_pct": v.percent_text(kind_cost, total_cost),
-                "cost_per_day_cents": v.quantize(Decimal(kind_cost) / days),
-            }
-        )
-    return board_payload(
-        as_of,
-        utility_entries,
-        "utility_cost_recorded" if utility_entries else "no_meter_readings",
-        days=days,
-        utility_kinds=len(utility_entries),
-        total_cost_cents=total_cost,
-    )
+    return {"window_modifier": f"-{days} days"}
 
 
-def subcontractor_performance_board(session: Session, *, as_of: date) -> BoardResult:
+@board(
+    "SELECT vendor, COUNT(*) AS orders, SUM(quantity) AS sent_qty,"
+    " SUM(received_qty) AS received_qty, SUM(rejected_qty) AS rejected_qty,"
+    " SUM(quantity * rate_cents_per_piece) AS order_value_cents,"
+    " SUM(CASE WHEN status IN ('sent', 'partially_received') AND due_date < ?"
+    "     THEN quantity - received_qty ELSE 0 END) AS overdue_open_qty,"
+    " SUM(CASE WHEN status IN ('sent', 'partially_received') AND due_date < ?"
+    "     THEN 1 ELSE 0 END) AS overdue_orders"
+    " FROM subcontract_orders WHERE status != 'cancelled'"
+    " GROUP BY vendor ORDER BY overdue_open_qty DESC, vendor",
+    "vendor; orders; sent_qty; received_qty; rejected_qty;"
+    " received_pct=pct_text(received_qty, sent_qty);"
+    " reject_pct_of_received=pct_text(rejected_qty, received_qty)"
+    " if received_qty else None;"
+    " overdue_orders; overdue_open_qty; order_value_cents",
+    "'subcontract_overdue' if total('overdue_open_qty')"
+    " else 'subcontract_current'",
+    "vendors=len(entries); overdue_open_qty=total('overdue_open_qty')",
+    params=("as_of", "as_of"),
+)
+def subcontractor_performance_board(session: Session, *, as_of: date) -> None:
     """Subcontract vendor yield, rejection and overdue open quantity.
 
     Embroidery, washing and printing vendors hold work in progress
@@ -174,44 +164,3 @@ def subcontractor_performance_board(session: Session, *, as_of: date) -> BoardRe
     yield, while open orders past due date name the vendors whose
     delay will land on the shipment plan.
     """
-    vendor_rows = session.fetchall(
-        "SELECT vendor, COUNT(*) AS orders, SUM(quantity) AS sent_qty,"
-        " SUM(received_qty) AS received_qty, SUM(rejected_qty) AS rejected_qty,"
-        " SUM(quantity * rate_cents_per_piece) AS order_value_cents,"
-        " SUM(CASE WHEN status IN ('sent', 'partially_received') AND due_date < ?"
-        "     THEN quantity - received_qty ELSE 0 END) AS overdue_open_qty,"
-        " SUM(CASE WHEN status IN ('sent', 'partially_received') AND due_date < ?"
-        "     THEN 1 ELSE 0 END) AS overdue_orders"
-        " FROM subcontract_orders WHERE status != 'cancelled'"
-        " GROUP BY vendor ORDER BY overdue_open_qty DESC, vendor",
-        (as_of.isoformat(), as_of.isoformat()),
-    )
-    vendor_entries: list[Payload] = []
-    for vendor_row in vendor_rows:
-        sent_qty = row_int(vendor_row, "sent_qty")
-        received_qty = row_int(vendor_row, "received_qty")
-        rejected_qty = row_int(vendor_row, "rejected_qty")
-        vendor_entries.append(
-            {
-                "vendor": row_text(vendor_row, "vendor"),
-                "orders": row_int(vendor_row, "orders"),
-                "sent_qty": sent_qty,
-                "received_qty": received_qty,
-                "rejected_qty": rejected_qty,
-                "received_pct": v.percent_text(received_qty, sent_qty),
-                "reject_pct_of_received": v.percent_text(rejected_qty, received_qty)
-                if received_qty
-                else None,
-                "overdue_orders": row_int(vendor_row, "overdue_orders"),
-                "overdue_open_qty": row_int(vendor_row, "overdue_open_qty"),
-                "order_value_cents": row_int(vendor_row, "order_value_cents"),
-            }
-        )
-    overdue_qty = sum(int(str(entry["overdue_open_qty"])) for entry in vendor_entries)
-    return board_payload(
-        as_of,
-        vendor_entries,
-        "subcontract_overdue" if overdue_qty else "subcontract_current",
-        vendors=len(vendor_entries),
-        overdue_open_qty=overdue_qty,
-    )
