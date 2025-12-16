@@ -17,15 +17,15 @@ from stitchledger.store import Session
 @board(
     "SELECT status, COUNT(*) AS plans, SUM(planned_qty) AS planned_pieces,"
     " MIN(efficiency_bp) AS min_bp, MAX(efficiency_bp) AS max_bp,"
-    " CAST(AVG(efficiency_bp) AS INTEGER) AS mean_bp,"
+    " dec_round(dec_div(dec_sum(efficiency_bp), COUNT(*)), 2) AS mean_bp,"
     " SUM(CASE WHEN efficiency_bp < 8000 THEN 1 ELSE 0 END) AS below_floor"
     " FROM cut_plans WHERE status != 'cancelled'"
-    " GROUP BY status ORDER BY mean_bp, status",
+    " GROUP BY status ORDER BY mean_bp COLLATE DEC, status",
     "status=status; plans=plans; planned_pieces=planned_pieces;"
     " min_efficiency_bp=min_bp; max_efficiency_bp=max_bp;"
     " mean_efficiency_bp=mean_bp; mean_efficiency_pct=q(dec(mean_bp) / 100);"
     " below_floor=below_floor;"
-    " state='wasteful' if mean_bp < 8000 else 'efficient'",
+    " state='wasteful' if dec(mean_bp) < 8000 else 'efficient'",
     "'markers_wasteful' if n_state('wasteful') else 'markers_efficient'",
     "status_groups=len(entries); plans=total('plans');"
     " wasteful_groups=n_state('wasteful')",

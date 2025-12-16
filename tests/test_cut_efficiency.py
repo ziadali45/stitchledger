@@ -9,7 +9,7 @@ def test_cut_efficiency_efficient_plan(factory: Cli) -> None:
     cut_plan(factory)
     board = factory.ok("planning cut-efficiency", as_of="2026-03-20")
     assert board["verdict"] == "markers_efficient"
-    only_row(board, mean_efficiency_bp=8200, below_floor=0)
+    only_row(board, mean_efficiency_bp="8200.00", below_floor=0)
 
 
 def test_cut_efficiency_wasteful_plan(factory: Cli) -> None:
