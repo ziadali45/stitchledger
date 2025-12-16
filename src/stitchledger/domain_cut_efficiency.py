@@ -17,7 +17,7 @@ from stitchledger.store import Session
 @board(
     "SELECT status, COUNT(*) AS plans, SUM(planned_qty) AS planned_pieces,"
     " MIN(efficiency_bp) AS min_bp, MAX(efficiency_bp) AS max_bp,"
-    " dec_round(dec_div(dec_sum(efficiency_bp), COUNT(*)), 2) AS mean_bp,"
+    " dec_avg(efficiency_bp) AS mean_bp,"
     " SUM(CASE WHEN efficiency_bp < 8000 THEN 1 ELSE 0 END) AS below_floor"
     " FROM cut_plans WHERE status != 'cancelled'"
     " GROUP BY status ORDER BY mean_bp COLLATE DEC, status",

@@ -174,7 +174,7 @@ STOCK_REPORTS: tuple[Report, ...] = reports(
     "batches, SUM(label_count) AS labels FROM label_batches GROUP BY status, kind ORDER BY "
     "status, kind",
     "samples-by-decision | Samples by stage and decision status | SELECT kind, status, COUNT(*) "
-    "AS samples, ROUND(AVG(round_no), 2) AS avg_rounds FROM samples GROUP BY kind, status ORDER "
+    "AS samples, dec_avg(round_no) AS avg_rounds FROM samples GROUP BY kind, status ORDER "
     "BY kind, status",
     "certifications-by-level | Active certifications by level and expiry horizon | SELECT "
     "level, COUNT(*) AS certifications, SUM(CASE WHEN expiry_date < :as_of THEN 1 ELSE 0 END) "

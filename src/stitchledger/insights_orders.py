@@ -86,7 +86,7 @@ _ORDER_ROWS: tuple[Report, ...] = reports(
     "COUNT(*) AS findings FROM audit_findings WHERE status != 'closed' GROUP BY severity, "
     "category ORDER BY severity, category",
     "samples-by-stage | Samples by kind and status with average round | SELECT kind, status, "
-    "COUNT(*) AS samples, ROUND(AVG(round_no), 2) AS avg_round, MAX(round_no) AS max_round FROM "
+    "COUNT(*) AS samples, dec_avg(round_no) AS avg_round, MAX(round_no) AS max_round FROM "
     "samples GROUP BY kind, status ORDER BY kind, status",
     "overdue-samples | Sent samples past their buyer decision due date | SELECT s.code AS "
     "sample, st.code AS style, s.kind, s.round_no, s.sent_date, s.due_date, "

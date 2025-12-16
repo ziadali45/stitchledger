@@ -47,7 +47,7 @@ FINANCE_REPORTS: tuple[Report, ...] = reports(
     "linked_pieces FROM shipments s LEFT JOIN shipment_cartons sc ON sc.shipment_id = s.id LEFT "
     "JOIN cartons c ON c.id = sc.carton_id GROUP BY s.code, s.quantity ORDER BY s.code ",
     "operator-efficiency | Average operator efficiency by line and grade | SELECT sl.code AS "
-    "line, lo.skill_grade, COUNT(*) AS operators, CAST(AVG(lo.efficiency_bp) AS INTEGER) AS "
+    "line, lo.skill_grade, COUNT(*) AS operators, dec_avg(lo.efficiency_bp) AS "
     "avg_efficiency_bp FROM line_operators lo JOIN sewing_lines sl ON sl.id = lo.line_id WHERE "
     "lo.status = 'active' GROUP BY sl.code, lo.skill_grade ORDER BY sl.code, lo.skill_grade ",
     "buyer-payment-behaviour | Invoiced, paid and outstanding by buyer | SELECT b.code AS "

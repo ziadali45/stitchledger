@@ -108,7 +108,7 @@ PRODUCTION_REPORTS: tuple[Report, ...] = reports(
     "GROUP BY l.id, lo.skill_grade, lo.status ORDER BY l.code, lo.skill_grade, lo.status ",
     "attendance-by-line-month | Recorded attendance and output by line and month | SELECT "
     "l.code AS line, substr(pe.entry_date, 1, 7) AS month, COUNT(*) AS entry_hours, "
-    "ROUND(AVG(pe.operators_present), 2) AS avg_present, l.operators AS staffed, "
+    "dec_avg(pe.operators_present) AS avg_present, l.operators AS staffed, "
     "SUM(pe.produced) AS produced, SUM(pe.defects) AS defects "
     "FROM production_entries pe JOIN sewing_lines l ON l.id = pe.line_id "
     "GROUP BY l.id, month ORDER BY month DESC, l.code",

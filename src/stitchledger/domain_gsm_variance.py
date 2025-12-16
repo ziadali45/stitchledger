@@ -17,7 +17,7 @@ from stitchledger.store import Session
 @board(
     "SELECT fabric_code, supplier, COUNT(*) AS rolls,"
     " MIN(gsm) AS min_gsm, MAX(gsm) AS max_gsm,"
-    " dec_round(dec_div(dec_sum(gsm), COUNT(*)), 2) AS mean_gsm,"
+    " dec_avg(gsm) AS mean_gsm,"
     " dec_round(dec_sum(length_m), 1) AS length_m"
     " FROM fabric_rolls WHERE status NOT IN ('rejected', 'exhausted')"
     " GROUP BY fabric_code, supplier ORDER BY fabric_code, supplier",
