@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import math
-from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.engine import Values, calcs_from, model_rows, pct
@@ -34,9 +33,9 @@ def audit_score(values: Values) -> dict[str, object]:
 @C("expected_rate_pct margin_pct z=1.96", name="sample-size")
 def sample_size_attribute(values: Values) -> dict[str, object]:
     """Sample size to estimate a defect rate within a margin (normal approx)."""
-    sample_size_rate = float(values.decimal("expected_rate_pct")) / 100
-    sample_size_margin = float(values.decimal("margin_pct")) / 100
-    z = float(values.decimal("z"))
+    sample_size_rate = values.decimal("expected_rate_pct") / 100
+    sample_size_margin = values.decimal("margin_pct") / 100
+    z = values.decimal("z")
     if not 0 < sample_size_rate < 1 or sample_size_margin <= 0:
         raise out_of_range("expected rate in (0,100) and margin positive")
     n = (
@@ -46,7 +45,7 @@ def sample_size_attribute(values: Values) -> dict[str, object]:
         * (1 - sample_size_rate)
         / (sample_size_margin * sample_size_margin)
     )
-    return {"sample_size": math.ceil(n), "exact": v.quantize(Decimal(str(n)))}
+    return {"sample_size": math.ceil(n), "exact": v.quantize(n)}
 
 
 _QUALITY_COST_MODELS_1 = model_rows("quality",
