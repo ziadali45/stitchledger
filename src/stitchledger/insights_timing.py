@@ -44,7 +44,7 @@ TIMING_REPORTS: tuple[Report, ...] = reports(
     "GROUP BY po.code, po.quantity ORDER BY planned_qty DESC, po",
     "operator-grade-mix-by-line | Active operators by line and skill grade | SELECT "
     "sl.code AS line, lo.skill_grade, COUNT(*) AS operators, "
-    "CAST(AVG(lo.efficiency_bp) AS INTEGER) AS avg_efficiency_bp "
+    "dec_avg(lo.efficiency_bp) AS avg_efficiency_bp "
     "FROM line_operators lo JOIN sewing_lines sl ON sl.id = lo.line_id "
     "WHERE lo.status = 'active' GROUP BY sl.code, lo.skill_grade "
     "ORDER BY line, lo.skill_grade",
@@ -92,7 +92,7 @@ TIMING_REPORTS: tuple[Report, ...] = reports(
     "wash-batch-weight-by-recipe | Wash batches and garment weight by recipe | SELECT "
     "wr.code AS recipe, COUNT(wb.id) AS batches, SUM(wb.quantity) AS pieces, "
     "dec_round(dec_sum(wb.garment_weight_kg), 1) AS garment_kg, "
-    "CAST(AVG(wb.shrinkage_bp) AS INTEGER) AS avg_shrinkage_bp "
+    "dec_avg(wb.shrinkage_bp) AS avg_shrinkage_bp "
     "FROM wash_recipes wr LEFT JOIN wash_batches wb ON wb.recipe_id = wr.id "
     "GROUP BY wr.code ORDER BY batches DESC, recipe",
     "label-serial-span-by-kind-status | Label batches and serial span by kind and status | SELECT "

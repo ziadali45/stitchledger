@@ -53,7 +53,8 @@ def test_order_lead_time_exact(factory: Cli) -> None:
     result = report(factory, "buyer-lead-time-profile")
     (row,) = result["rows"]
     assert row["buyer"] == "B-01"
-    assert row["avg_lead_days"] == row["shortest_days"]
+    assert row["avg_lead_days"] == "86.00"
+    assert row["shortest_days"] == 86
 
 
 def test_invoice_collection_outstanding(factory: Cli) -> None:

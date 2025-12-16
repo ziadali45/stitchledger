@@ -52,7 +52,7 @@ FINANCE_DEEP_REPORTS: tuple[Report, ...] = reports(
     "GROUP BY po.code ORDER BY amount_cents DESC, po",
     "freight-cost-exposure | Active freight quotes by method with rate spread | SELECT "
     "method, COUNT(*) AS quotes, MIN(rate_cents_per_cbm) AS cheapest_cents, "
-    "MAX(rate_cents_per_cbm) AS dearest_cents, AVG(transit_days) AS avg_transit_days "
+    "MAX(rate_cents_per_cbm) AS dearest_cents, dec_avg(transit_days) AS avg_transit_days "
     "FROM freight_quotes WHERE status = 'active' "
     "GROUP BY method ORDER BY dearest_cents DESC, method",
     "subcontract-spend-by-vendor | Subcontract spend by vendor and process | SELECT "

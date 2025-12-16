@@ -50,7 +50,7 @@ PRODUCTION_DEEP_REPORTS: tuple[Report, ...] = reports(
     "GROUP BY b.code ORDER BY on_time, buyer",
     "buyer-lead-time-profile | Average order-to-ship lead days by buyer | SELECT "
     "b.code AS buyer, COUNT(po.id) AS orders, "
-    "CAST(AVG(julianday(po.ship_date) - julianday(po.order_date)) AS INTEGER) AS avg_lead_days, "
+    "dec_avg(julianday(po.ship_date) - julianday(po.order_date)) AS avg_lead_days, "
     "MIN(CAST(julianday(po.ship_date) - julianday(po.order_date) AS INTEGER)) AS shortest_days "
     "FROM purchase_orders po JOIN buyers b ON b.id = po.buyer_id "
     "GROUP BY b.code ORDER BY avg_lead_days DESC, buyer",
@@ -91,7 +91,7 @@ PRODUCTION_DEEP_REPORTS: tuple[Report, ...] = reports(
     "GROUP BY origin, destination, method ORDER BY dearest_cents DESC, origin",
     "wash-outcome-by-recipe | Wash batches and shrinkage outcome by recipe | SELECT "
     "wr.code AS recipe, wr.process, COUNT(wb.id) AS batches, SUM(wb.quantity) AS garments, "
-    "AVG(wb.shrinkage_bp) AS avg_shrinkage_bp FROM wash_batches wb "
+    "dec_avg(wb.shrinkage_bp) AS avg_shrinkage_bp FROM wash_batches wb "
     "JOIN wash_recipes wr ON wr.id = wb.recipe_id "
     "GROUP BY wr.code, wr.process ORDER BY batches DESC, recipe",
     "label-issue-by-kind | Label batches issued and voided by kind | SELECT "

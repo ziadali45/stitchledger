@@ -46,7 +46,7 @@ OPERATIONS_REPORTS: tuple[Report, ...] = reports(
     "ORDER BY points_per_100m COLLATE DEC DESC",
     "gsm-spread-by-fabric | GSM spread across rolls of each fabric | SELECT fabric_code, "
     "COUNT(*) AS rolls, MIN(gsm) AS min_gsm, MAX(gsm) AS max_gsm, "
-    "ROUND(AVG(gsm), 2) AS avg_gsm, MAX(gsm) - MIN(gsm) AS gsm_spread, "
+    "dec_avg(gsm) AS avg_gsm, MAX(gsm) - MIN(gsm) AS gsm_spread, "
     "dec_round(dec_sum(length_m), 2) AS length_m FROM fabric_rolls "
     "WHERE status NOT IN ('rejected','exhausted') GROUP BY fabric_code "
     "ORDER BY gsm_spread DESC, fabric_code",
@@ -60,19 +60,19 @@ OPERATIONS_REPORTS: tuple[Report, ...] = reports(
     "ORDER BY po.ship_date, po.code",
     "cut-plan-plies-efficiency | Cut plan plies and efficiency by status | SELECT "
     "status, COUNT(*) AS cut_plans, SUM(planned_qty) AS planned_pieces, "
-    "ROUND(AVG(plies), 2) AS avg_plies, ROUND(AVG(efficiency_bp) / 100.0, 2) "
+    "dec_avg(plies) AS avg_plies, ROUND(AVG(efficiency_bp) / 100.0, 2) "
     "AS avg_efficiency_pct, MIN(efficiency_bp) AS worst_efficiency_bp "
     "FROM cut_plans WHERE status != 'cancelled' GROUP BY status "
     "ORDER BY cut_plans DESC",
     "bundle-size-bands | Open bundles and pieces by bundle size band | SELECT "
     "CASE WHEN quantity <= 25 THEN 'small' WHEN quantity <= 50 THEN 'medium' "
     "ELSE 'large' END AS size_band, COUNT(*) AS bundles, SUM(quantity) AS pieces, "
-    "ROUND(AVG(quantity), 2) AS avg_bundle_size FROM bundles "
+    "dec_avg(quantity) AS avg_bundle_size FROM bundles "
     "WHERE status = 'open' GROUP BY size_band ORDER BY pieces DESC",
     "line-hourly-defect-profile | Produced and defect rate by hour of shift | SELECT "
     "hour, COUNT(*) AS entries, SUM(produced) AS produced, SUM(defects) AS defects, "
     "ROUND(SUM(defects) * 100.0 / NULLIF(SUM(produced), 0), 2) AS dhu, "
-    "ROUND(AVG(operators_present), 2) AS avg_operators FROM production_entries "
+    "dec_avg(operators_present) AS avg_operators FROM production_entries "
     "GROUP BY hour ORDER BY hour",
     "inspector-accept-rate | Closed inspection accept rate by inspector | SELECT "
     "inspector, COUNT(*) AS closed_lots, "
@@ -91,7 +91,7 @@ OPERATIONS_REPORTS: tuple[Report, ...] = reports(
 ) + reports(
     "rework-closure-cycle | Closed rework cycle days by defect code | SELECT defect_code, "
     "COUNT(*) AS closed_orders, SUM(quantity) AS pieces, "
-    "ROUND(AVG(julianday(closed_date) - julianday(opened_date)), 2) AS avg_cycle_days, "
+    "dec_avg(julianday(closed_date) - julianday(opened_date)) AS avg_cycle_days, "
     "MAX(CAST(julianday(closed_date) - julianday(opened_date) AS INTEGER)) "
     "AS slowest_cycle_days FROM rework_orders "
     "WHERE status = 'closed' AND closed_date != '' GROUP BY defect_code "
@@ -142,7 +142,7 @@ OPERATIONS_REPORTS: tuple[Report, ...] = reports(
     "process, COUNT(*) AS orders, COUNT(DISTINCT vendor) AS vendors, "
     "SUM(quantity) AS pieces, MIN(rate_cents_per_piece) AS cheapest_rate_cents, "
     "MAX(rate_cents_per_piece) AS dearest_rate_cents, "
-    "ROUND(AVG(rate_cents_per_piece), 2) AS avg_rate_cents, "
+    "dec_avg(rate_cents_per_piece) AS avg_rate_cents, "
     "SUM(quantity * rate_cents_per_piece) AS order_value_cents "
     "FROM subcontract_orders WHERE status != 'cancelled' GROUP BY process "
     "ORDER BY order_value_cents DESC",

@@ -126,6 +126,29 @@ class _DecSum:
         return None if self.total is None else _dec_text(self.total)
 
 
+class _DecAvg(_DecSum):
+    """``dec_avg(x)``: exact mean at two places, NULL when no rows.
+
+    AVG() answers a binary float and CAST(... AS INTEGER) truncates
+    the mean; this aggregate keeps the mean in Decimal end to end,
+    skipping NULLs the way AVG does.
+    """
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.count = 0
+
+    def step(self, value: object) -> None:
+        if _dec(value) is not None:
+            self.count += 1
+        super().step(value)
+
+    def finalize(self) -> str | None:
+        if not self.count or self.total is None:
+            return None
+        mean = self.total / self.count
+        return format(mean.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP), "f")
+
 class _DecExtreme:
     """``dec_max(x)`` / ``dec_min(x)``: exact extreme, NULL when no rows."""
 
@@ -190,7 +213,7 @@ def register_decimal_sql(conn: sqlite3.Connection) -> None:
     """Install the exact-decimal SQL surface on one connection.
 
     Boards and reports aggregate metres, kilograms, minutes and
-    consumption with ``dec_sum``/``dec_max``/``dec_mul``/``dec_div``/
+    consumption with ``dec_sum``/``dec_avg``/``dec_max``/``dec_mul``/``dec_div``/
     ``dec_sub``/``dec_round`` and compare or order with
     ``COLLATE DEC``; ``CAST(... AS REAL)`` is banned because binary
     floats silently round the ledger's exact quantities.
@@ -199,6 +222,7 @@ def register_decimal_sql(conn: sqlite3.Connection) -> None:
         Callable[[str, int, Callable[[], _DecimalAggregate]], None], conn.create_aggregate
     )
     create_aggregate("dec_sum", 1, _DecSum)
+    create_aggregate("dec_avg", 1, _DecAvg)
     create_aggregate("dec_max", 1, lambda: _DecExtreme(largest=True))
     create_aggregate("dec_min", 1, lambda: _DecExtreme(largest=False))
     conn.create_function("dec_mul", -1, _dec_mul)

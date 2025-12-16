@@ -60,7 +60,7 @@ STRUCTURE_REPORTS: tuple[Report, ...] = reports(
     "sample-decision-share-by-kind | Decided share of samples by kind | SELECT "
     "kind, COUNT(*) AS samples, "
     "SUM(CASE WHEN decision_date != '' THEN 1 ELSE 0 END) AS decided, "
-    "CAST(AVG(round_no) AS INTEGER) AS avg_round "
+    "dec_avg(round_no) AS avg_round "
     "FROM samples GROUP BY kind ORDER BY samples DESC, kind",
     "certificate-expiry-year | Certificates by expiry year and kind | SELECT "
     "substr(expiry_date, 1, 4) AS expiry_year, kind, COUNT(*) AS certificates "
@@ -103,7 +103,7 @@ STRUCTURE_REPORTS: tuple[Report, ...] = reports(
     "GROUP BY po.code, po.quantity ORDER BY order_code",
     "invoice-shipment-lag | Invoice lag after shipment by buyer | SELECT "
     "b.code AS buyer, COUNT(i.id) AS invoices, "
-    "CAST(AVG(julianday(i.issued_date) - julianday(sh.ship_date)) AS INTEGER) AS avg_lag_days, "
+    "dec_avg(julianday(i.issued_date) - julianday(sh.ship_date)) AS avg_lag_days, "
     "SUM(i.amount_cents) AS billed_cents "
     "FROM invoices i JOIN buyers b ON b.id = i.buyer_id "
     "JOIN shipments sh ON sh.po_id = i.po_id "
@@ -126,7 +126,7 @@ STRUCTURE_REPORTS: tuple[Report, ...] = reports(
     "FROM trim_stock GROUP BY unit, status ORDER BY stock_value_cents DESC",
     "sample-order-lag | Sample decision lag by style category | SELECT "
     "s.category, COUNT(sm.id) AS samples, "
-    "CAST(AVG(julianday(sm.decision_date) - julianday(sm.sent_date)) AS INTEGER) AS avg_lag_days, "
+    "dec_avg(julianday(sm.decision_date) - julianday(sm.sent_date)) AS avg_lag_days, "
     "SUM(CASE WHEN sm.decision_date = '' THEN 1 ELSE 0 END) AS undecided "
     "FROM samples sm JOIN styles s ON s.id = sm.style_id "
     "GROUP BY s.category ORDER BY avg_lag_days DESC, s.category",
@@ -180,14 +180,14 @@ STRUCTURE_REPORTS: tuple[Report, ...] = reports(
     "GROUP BY s.category ORDER BY pieces DESC, s.category",
     "roll-status-flow | Fabric rolls by status with length | SELECT "
     "status, COUNT(*) AS rolls, dec_round(dec_sum(length_m), 1) AS length_m, "
-    "CAST(AVG(points) AS INTEGER) AS avg_points "
+    "dec_avg(points) AS avg_points "
     "FROM fabric_rolls GROUP BY status ORDER BY length_m COLLATE DEC DESC, status",
     "trim-status-flow | Trim stock by status with value | SELECT "
     "status, COUNT(*) AS items, SUM(quantity) AS quantity, "
     "SUM(quantity * unit_cost_cents) AS stock_value_cents "
     "FROM trim_stock GROUP BY status ORDER BY stock_value_cents DESC, status",
     "sample-status-flow | Samples by status and kind | SELECT "
-    "status, kind, COUNT(*) AS samples, CAST(AVG(round_no) AS INTEGER) AS avg_round "
+    "status, kind, COUNT(*) AS samples, dec_avg(round_no) AS avg_round "
     "FROM samples GROUP BY status, kind ORDER BY status, samples DESC",
     "certificate-kind-status-mix | Certificates by kind with in-date cover | SELECT "
     "kind, COUNT(*) AS certificates, "

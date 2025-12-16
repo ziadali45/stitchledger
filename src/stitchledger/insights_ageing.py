@@ -41,7 +41,7 @@ AGEING_REPORTS: tuple[Report, ...] = reports(
     "ORDER BY outstanding_cents DESC, buyer",
     "style-target-cost-gap | Styles by target cost against open order price | SELECT "
     "s.code AS style, s.category, s.target_cost_cents, COUNT(po.id) AS orders, "
-    "CAST(AVG(po.unit_price_cents) AS INTEGER) AS avg_price_cents "
+    "dec_avg(po.unit_price_cents) AS avg_price_cents "
     "FROM styles s LEFT JOIN purchase_orders po ON po.style_id = s.id "
     "GROUP BY s.code, s.category, s.target_cost_cents "
     "ORDER BY orders DESC, style",
@@ -58,7 +58,7 @@ AGEING_REPORTS: tuple[Report, ...] = reports(
     "sample-ageing-by-kind-status | Samples by kind and status with oldest age | SELECT "
     "kind, status, COUNT(*) AS samples, "
     "MAX(CAST(julianday(:as_of) - julianday(sent_date) AS INTEGER)) AS oldest_days, "
-    "CAST(AVG(round_no) AS INTEGER) AS avg_round "
+    "dec_avg(round_no) AS avg_round "
     "FROM samples GROUP BY kind, status ORDER BY oldest_days DESC, kind",
     "certificate-issuer-horizon | Certificates expiring by issuer horizon | SELECT "
     "issuer, COUNT(*) AS certificates, "
