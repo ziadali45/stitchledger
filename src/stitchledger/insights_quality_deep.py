@@ -89,7 +89,7 @@ QUALITY_DEEP_REPORTS: tuple[Report, ...] = reports(
     "GROUP BY skill, level, status ORDER BY skill, level",
     "line-operator-skill-mix | Line operators by line and skill grade | SELECT "
     "sl.code AS line, lo.skill_grade, COUNT(lo.id) AS operators, "
-    "AVG(lo.efficiency_bp) AS avg_efficiency_bp FROM line_operators lo "
+    "dec_avg(lo.efficiency_bp) AS avg_efficiency_bp FROM line_operators lo "
     "JOIN sewing_lines sl ON sl.id = lo.line_id WHERE lo.status = 'active' "
     "GROUP BY sl.code, lo.skill_grade ORDER BY line, lo.skill_grade",
     "finishing-defect-rate-by-order | Finishing defects per hundred by order | SELECT "
@@ -99,8 +99,8 @@ QUALITY_DEEP_REPORTS: tuple[Report, ...] = reports(
     "JOIN purchase_orders po ON po.id = fe.po_id "
     "GROUP BY po.code ORDER BY defect_rate_bp DESC, po",
     "wash-shrinkage-target-gap | Wash shrinkage against recipe target by batch status | SELECT "
-    "wb.status, COUNT(wb.id) AS batches, AVG(wb.shrinkage_bp) AS avg_shrinkage_bp, "
-    "AVG(wr.target_shrinkage_bp) AS avg_target_bp FROM wash_batches wb "
+    "wb.status, COUNT(wb.id) AS batches, dec_avg(wb.shrinkage_bp) AS avg_shrinkage_bp, "
+    "dec_avg(wr.target_shrinkage_bp) AS avg_target_bp FROM wash_batches wb "
     "JOIN wash_recipes wr ON wr.id = wb.recipe_id "
     "GROUP BY wb.status ORDER BY wb.status",
     "barcode-status-mix | Barcode assignments by status and style category | SELECT "

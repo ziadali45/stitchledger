@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from datetime import date
 
-from stitchledger import validate as v
+from stitchledger.boards import board
 from stitchledger.errors import out_of_range
 from stitchledger.render import BoardResult, Payload, board_payload
 from stitchledger.store import Session, row_int
@@ -78,7 +78,23 @@ def wash_batch_board(session: Session, *, as_of: date, days: int = 90) -> BoardR
     )
 
 
-def label_batch_board(session: Session, *, as_of: date) -> BoardResult:
+@board(
+    "SELECT kind, COUNT(*) AS batches, SUM(label_count) AS labels,"
+    " SUM(CASE WHEN status = 'issued' THEN 1 ELSE 0 END) AS issued_batches,"
+    " SUM(CASE WHEN status = 'printed' THEN 1 ELSE 0 END) AS printed_batches,"
+    " SUM(CASE WHEN status = 'applied' THEN 1 ELSE 0 END) AS applied_batches,"
+    " SUM(CASE WHEN status = 'void' THEN 1 ELSE 0 END) AS void_batches,"
+    " SUM(CASE WHEN status = 'void' THEN label_count ELSE 0 END) AS void_labels,"
+    " MIN(CASE WHEN status = 'issued' THEN substr(created_at, 1, 10) END)"
+    "   AS oldest_issued"
+    " FROM label_batches GROUP BY kind ORDER BY void_batches DESC, kind",
+    "kind; batches; labels; issued_batches; printed_batches; applied_batches;"
+    " void_batches; void_labels; void_share_pct=pct_text(void_batches, batches);"
+    " oldest_issued",
+    "'label_voids_present' if total('void_batches') else 'labels_clean'",
+    "label_kinds=len(entries); void_batches=total('void_batches')",
+)
+def label_batch_board(session: Session, *, as_of: date) -> None:
     """Label batches by kind and status with void share.
 
     Carton and piece labels are controlled stationery: void batches
@@ -86,47 +102,22 @@ def label_batch_board(session: Session, *, as_of: date) -> BoardResult:
     issued-but-unprinted batches age against packing dates, so the
     oldest open batch per kind is named.
     """
-    label_rows = session.fetchall(
-        "SELECT kind, COUNT(*) AS batches, SUM(label_count) AS labels,"
-        " SUM(CASE WHEN status = 'issued' THEN 1 ELSE 0 END) AS issued_batches,"
-        " SUM(CASE WHEN status = 'printed' THEN 1 ELSE 0 END) AS printed_batches,"
-        " SUM(CASE WHEN status = 'applied' THEN 1 ELSE 0 END) AS applied_batches,"
-        " SUM(CASE WHEN status = 'void' THEN 1 ELSE 0 END) AS void_batches,"
-        " SUM(CASE WHEN status = 'void' THEN label_count ELSE 0 END) AS void_labels,"
-        " MIN(CASE WHEN status = 'issued' THEN substr(created_at, 1, 10) END)"
-        "   AS oldest_issued"
-        " FROM label_batches GROUP BY kind ORDER BY void_batches DESC, kind",
-        (),
-    )
-    label_entries: list[Payload] = []
-    for label_row in label_rows:
-        batch_count = row_int(label_row, "batches")
-        void_batches = row_int(label_row, "void_batches")
-        label_entries.append(
-            {
-                "kind": label_row["kind"],
-                "batches": batch_count,
-                "labels": row_int(label_row, "labels"),
-                "issued_batches": row_int(label_row, "issued_batches"),
-                "printed_batches": row_int(label_row, "printed_batches"),
-                "applied_batches": row_int(label_row, "applied_batches"),
-                "void_batches": void_batches,
-                "void_labels": row_int(label_row, "void_labels"),
-                "void_share_pct": v.percent_text(void_batches, batch_count),
-                "oldest_issued": label_row["oldest_issued"],
-            }
-        )
-    void_total = sum(int(str(entry["void_batches"])) for entry in label_entries)
-    return board_payload(
-        as_of,
-        label_entries,
-        "label_voids_present" if void_total else "labels_clean",
-        label_kinds=len(label_entries),
-        void_batches=void_total,
-    )
 
-
-def incentive_payout_board(session: Session, *, as_of: date) -> BoardResult:
+@board(
+    "SELECT p.period, s.name AS scheme, COUNT(*) AS payouts,"
+    " COUNT(DISTINCT p.operator_code) AS operators,"
+    " SUM(p.pieces) AS pieces, SUM(p.amount_cents) AS amount_cents,"
+    " SUM(CASE WHEN p.amount_cents = 0 THEN 1 ELSE 0 END) AS zero_payouts,"
+    " dec_round(dec_div(dec_avg(p.efficiency_bp), 100), 2) AS avg_efficiency_pct,"
+    " SUM(CASE WHEN p.status = 'paid' THEN p.amount_cents ELSE 0 END) AS paid_cents"
+    " FROM incentive_payouts p JOIN incentive_schemes s ON s.id = p.scheme_id"
+    " GROUP BY p.period, s.name ORDER BY p.period DESC, s.name",
+    "period; scheme; payouts; operators; pieces; amount_cents; paid_cents;"
+    " zero_payouts; zero_share_pct=pct_text(zero_payouts, payouts); avg_efficiency_pct",
+    "'incentive_zeroes_present' if total('zero_payouts') else 'incentive_paying'",
+    "period_schemes=len(entries); zero_payouts=total('zero_payouts')",
+)
+def incentive_payout_board(session: Session, *, as_of: date) -> None:
     """Incentive payouts by period and scheme with zero-payout count.
 
     A scheme paying nobody is either miscalibrated or the line
@@ -134,44 +125,6 @@ def incentive_payout_board(session: Session, *, as_of: date) -> BoardResult:
     which. Amounts group by period so payroll sees the latest
     period first.
     """
-    payout_rows = session.fetchall(
-        "SELECT p.period, s.name AS scheme, COUNT(*) AS payouts,"
-        " COUNT(DISTINCT p.operator_code) AS operators,"
-        " SUM(p.pieces) AS pieces, SUM(p.amount_cents) AS amount_cents,"
-        " SUM(CASE WHEN p.amount_cents = 0 THEN 1 ELSE 0 END) AS zero_payouts,"
-        " ROUND(AVG(p.efficiency_bp) / 100.0, 2) AS avg_efficiency_pct,"
-        " SUM(CASE WHEN p.status = 'paid' THEN p.amount_cents ELSE 0 END) AS paid_cents"
-        " FROM incentive_payouts p JOIN incentive_schemes s ON s.id = p.scheme_id"
-        " GROUP BY p.period, s.name ORDER BY p.period DESC, s.name",
-        (),
-    )
-    payout_entries: list[Payload] = []
-    for payout_row in payout_rows:
-        payout_count = row_int(payout_row, "payouts")
-        zero_payouts = row_int(payout_row, "zero_payouts")
-        payout_entries.append(
-            {
-                "period": payout_row["period"],
-                "scheme": payout_row["scheme"],
-                "payouts": payout_count,
-                "operators": row_int(payout_row, "operators"),
-                "pieces": row_int(payout_row, "pieces"),
-                "amount_cents": row_int(payout_row, "amount_cents"),
-                "paid_cents": row_int(payout_row, "paid_cents"),
-                "zero_payouts": zero_payouts,
-                "zero_share_pct": v.percent_text(zero_payouts, payout_count),
-                "avg_efficiency_pct": payout_row["avg_efficiency_pct"],
-            }
-        )
-    zero_total = sum(int(str(entry["zero_payouts"])) for entry in payout_entries)
-    return board_payload(
-        as_of,
-        payout_entries,
-        "incentive_zeroes_present" if zero_total else "incentive_paying",
-        period_schemes=len(payout_entries),
-        zero_payouts=zero_total,
-    )
-
 
 def fit_comment_board(session: Session, *, as_of: date) -> BoardResult:
     """Open fit comments by area and severity with oldest age.
