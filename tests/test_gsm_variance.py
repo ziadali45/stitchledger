@@ -13,7 +13,7 @@ def test_gsm_variance_steady_single_roll(factory: Cli) -> None:
 
 
 def test_gsm_variance_wandering_across_rolls(factory: Cli) -> None:
-    factory.fabric_roll("R-2", gsm="210")
+    factory.fabric_roll("R-2", gsm="211")
     board = factory.negative("fabric gsm-variance", as_of="2026-03-20")
     assert board["verdict"] == "gsm_wandering"
-    only_row(board, rolls=2, min_gsm=180, max_gsm=210, state="wandering")
+    only_row(board, rolls=2, min_gsm=180, max_gsm=211, mean_gsm="195.50", state="wandering")

@@ -17,7 +17,7 @@ from stitchledger.store import Session
 @board(
     "SELECT sl.code AS line, COUNT(*) AS operators,"
     " MIN(lo.efficiency_bp) AS min_bp, MAX(lo.efficiency_bp) AS max_bp,"
-    " CAST(AVG(lo.efficiency_bp) AS INTEGER) AS mean_bp,"
+    " dec_round(dec_div(dec_sum(lo.efficiency_bp), COUNT(*)), 2) AS mean_bp,"
     " SUM(CASE WHEN lo.efficiency_bp < 6000 THEN 1 ELSE 0 END) AS below_sixty"
     " FROM line_operators lo JOIN sewing_lines sl ON sl.id = lo.line_id"
     " WHERE lo.status = 'active' AND sl.status = 'active'"
