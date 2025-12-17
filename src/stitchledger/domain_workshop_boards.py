@@ -16,7 +16,29 @@ from stitchledger.render import BoardResult, Payload, board_payload
 from stitchledger.store import Session, row_int
 
 
-def wash_batch_board(session: Session, *, as_of: date, days: int = 90) -> BoardResult:
+@board(
+    "SELECT r.process, COUNT(b.id) AS batches,"
+    " SUM(CASE WHEN b.status = 'done' THEN 1 ELSE 0 END) AS done_batches,"
+    " SUM(CASE WHEN b.status = 'failed' THEN 1 ELSE 0 END) AS failed_batches,"
+    " SUM(b.quantity) AS pieces,"
+    " dec_avg(CASE WHEN b.status = 'done' THEN b.shrinkage_bp END)"
+    "   AS avg_shrinkage_bp,"
+    " dec_avg(r.target_shrinkage_bp) AS avg_target_bp,"
+    " dec_round(dec_sum(b.garment_weight_kg), 2) AS garment_weight_kg"
+    " FROM wash_batches b JOIN wash_recipes r ON r.id = b.recipe_id"
+    " WHERE (b.completed_date != '' AND b.completed_date > date(?, ?)"
+    " AND b.completed_date <= ?)"
+    " OR (b.status = 'failed' AND substr(b.created_at, 1, 10) > date(?, ?)"
+    " AND substr(b.created_at, 1, 10) <= ?)"
+    " GROUP BY r.process ORDER BY failed_batches DESC, r.process",
+    "process; batches; done_batches; failed_batches; pieces; avg_shrinkage_bp;"
+    " avg_target_bp; garment_weight_kg;"
+    " state='failures_present' if failed_batches else 'washing_clean'",
+    "'wash_failures' if total('failed_batches') else 'wash_clean'",
+    "days=days; processes=len(entries); failed_batches=total('failed_batches')",
+    params=("as_of", "window", "as_of", "as_of", "window", "as_of"),
+)
+def wash_batch_board(session: Session, *, as_of: date, days: int = 90) -> dict[str, str]:
     """Wash batch outcomes and shrinkage against recipe target.
 
     Shrinkage drifting from target changes garment measurements
@@ -26,57 +48,7 @@ def wash_batch_board(session: Session, *, as_of: date, days: int = 90) -> BoardR
     """
     if not 7 <= days <= 365:
         raise out_of_range("days must be between 7 and 365", field="days")
-    wash_rows = session.fetchall(
-        "SELECT r.process, COUNT(b.id) AS batches,"
-        " SUM(CASE WHEN b.status = 'done' THEN 1 ELSE 0 END) AS done_batches,"
-        " SUM(CASE WHEN b.status = 'failed' THEN 1 ELSE 0 END) AS failed_batches,"
-        " SUM(b.quantity) AS pieces,"
-        " ROUND(AVG(CASE WHEN b.status = 'done' THEN b.shrinkage_bp END), 2)"
-        "   AS avg_shrinkage_bp,"
-        " ROUND(AVG(r.target_shrinkage_bp), 2) AS avg_target_bp,"
-        " dec_round(dec_sum(b.garment_weight_kg), 2) AS garment_weight_kg"
-        " FROM wash_batches b JOIN wash_recipes r ON r.id = b.recipe_id"
-        " WHERE (b.completed_date != '' AND b.completed_date > date(?, ?)"
-        " AND b.completed_date <= ?)"
-        " OR (b.status = 'failed' AND substr(b.created_at, 1, 10) > date(?, ?)"
-        " AND substr(b.created_at, 1, 10) <= ?)"
-        " GROUP BY r.process ORDER BY failed_batches DESC, r.process",
-        (
-            as_of.isoformat(),
-            f"-{days} days",
-            as_of.isoformat(),
-            as_of.isoformat(),
-            f"-{days} days",
-            as_of.isoformat(),
-        ),
-    )
-    wash_entries: list[Payload] = []
-    for wash_row in wash_rows:
-        done_batches = row_int(wash_row, "done_batches")
-        failed_batches = row_int(wash_row, "failed_batches")
-        wash_entries.append(
-            {
-                "process": wash_row["process"],
-                "batches": row_int(wash_row, "batches"),
-                "done_batches": done_batches,
-                "failed_batches": failed_batches,
-                "pieces": row_int(wash_row, "pieces"),
-                "avg_shrinkage_bp": wash_row["avg_shrinkage_bp"],
-                "avg_target_bp": wash_row["avg_target_bp"],
-                "garment_weight_kg": wash_row["garment_weight_kg"],
-                "state": "failures_present" if failed_batches else "washing_clean",
-            }
-        )
-    failed_total = sum(int(str(entry["failed_batches"])) for entry in wash_entries)
-    return board_payload(
-        as_of,
-        wash_entries,
-        "wash_failures" if failed_total else "wash_clean",
-        days=days,
-        processes=len(wash_entries),
-        failed_batches=failed_total,
-    )
-
+    return {"window": f"-{days} days"}
 
 @board(
     "SELECT kind, COUNT(*) AS batches, SUM(label_count) AS labels,"
