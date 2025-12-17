@@ -13,7 +13,7 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.boards import board
 from stitchledger.errors import out_of_range
-from stitchledger.render import Payload, board_payload
+from stitchledger.render import BoardResult, Payload, board_payload
 from stitchledger.store import Session, row_int
 
 
@@ -54,7 +54,7 @@ def final_audit_readiness(session: Session, *, as_of: date) -> None:
 
 def defect_escape_board(
     session: Session, *, as_of: date, escape_threshold: str = "5"
-) -> None:
+) -> BoardResult:
     """Expected defect escapes in packed quantity, per open order.
 
     A final inspection samples; the packed remainder ships unsampled.
