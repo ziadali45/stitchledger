@@ -37,7 +37,7 @@ from stitchledger.store import Session
     " cutoff_imminent=n_state('cutoff_imminent');"
     " etd_after_ship=n_state('etd_after_ship')",
 )
-def booking_cutoff_board(session: Session, *, as_of: date, horizon_days: int = 14) -> dict[str, object]:
+def booking_cutoff_board(session: Session, *, as_of: date, horizon_days: int = 14) -> dict[str,int]:
     """Active bookings against cutoff, ship date and packed quantity.
 
     A booked or confirmed booking past cutoff has missed its vessel
