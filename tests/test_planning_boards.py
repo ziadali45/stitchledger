@@ -80,8 +80,8 @@ def test_wash_batch_board_done_and_failed(factory: Cli) -> None:
     assert enzyme_entry["done_batches"] == 1
     assert enzyme_entry["failed_batches"] == 1
     assert enzyme_entry["pieces"] == 800
-    assert enzyme_entry["avg_shrinkage_bp"] == 320.0
-    assert enzyme_entry["avg_target_bp"] == 300.0
+    assert enzyme_entry["avg_shrinkage_bp"] == "320.00"
+    assert enzyme_entry["avg_target_bp"] == "300.00"
 
 
 def test_label_batch_board_void_share(factory: Cli) -> None:

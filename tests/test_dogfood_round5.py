@@ -90,7 +90,7 @@ def test_planning_boards_agree_on_seeded_story(factory: Cli) -> None:
     assert gap["verdict"] == "certification_cliff"
     wash = factory.ok("planning wash-batches", as_of="2026-03-25", days=90)
     assert wash["verdict"] == "wash_clean"
-    assert wash["rows"][0]["avg_shrinkage_bp"] == 310.0
+    assert wash["rows"][0]["avg_shrinkage_bp"] == "310.00"
     labels = factory.ok("planning label-batches", as_of="2026-03-25")
     assert labels["verdict"] == "labels_clean"
     comments = factory.negative("quality fit-comments", as_of="2026-03-25")
