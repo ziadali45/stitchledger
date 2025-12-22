@@ -73,6 +73,12 @@ def _entry_helpers(entries: list[Payload]) -> dict[str, object]:
         "state_vals": lambda state, field: [
             entry[field] for entry in entries if entry.get("state") == state
         ],
+        "n_where": lambda field, value: sum(
+            1 for entry in entries if entry.get(field) == value
+        ),
+        "total_where": lambda field, value, summed: sum(
+            entry[summed] for entry in entries if entry.get(field) == value
+        ),
     }
 
 
