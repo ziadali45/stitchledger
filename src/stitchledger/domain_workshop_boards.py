@@ -12,8 +12,7 @@ from datetime import date
 
 from stitchledger.boards import board
 from stitchledger.errors import out_of_range
-from stitchledger.render import BoardResult, Payload, board_payload
-from stitchledger.store import Session, row_int
+from stitchledger.store import Session
 
 
 @board(
@@ -98,7 +97,28 @@ def incentive_payout_board(session: Session, *, as_of: date) -> None:
     period first.
     """
 
-def fit_comment_board(session: Session, *, as_of: date) -> BoardResult:
+@board(
+    "SELECT area, severity, COUNT(*) AS comments,"
+    " COUNT(DISTINCT sample_id) AS samples,"
+    " SUM(CASE WHEN status = 'open' THEN 1 ELSE 0 END) AS open_comments,"
+    " SUM(CASE WHEN status = 'addressed' THEN 1 ELSE 0 END)"
+    "   AS addressed_comments,"
+    " MIN(substr(created_at, 1, 10)) AS oldest_created,"
+    " MAX(CAST(julianday(?) - julianday(substr(created_at, 1, 10)) AS INTEGER))"
+    "   AS max_age_days"
+    " FROM fit_comments WHERE status IN ('open', 'addressed')"
+    " GROUP BY area, severity"
+    " ORDER BY CASE severity WHEN 'critical' THEN 0 WHEN 'major' THEN 1 ELSE 2 END,"
+    " open_comments DESC, area",
+    "area; severity; comments; samples; open_comments; addressed_comments;"
+    " oldest_created; max_age_days",
+    "'fit_critical_open' if total_where('severity', 'critical', 'open_comments')"
+    " else 'fit_comments_managed'",
+    "area_severities=len(entries);"
+    " critical_open=total_where('severity', 'critical', 'open_comments')",
+    params=("as_of",),
+)
+def fit_comment_board(session: Session, *, as_of: date) -> None:
     """Open fit comments by area and severity with oldest age.
 
     A critical fit comment open past sample approval becomes a
@@ -106,43 +126,3 @@ def fit_comment_board(session: Session, *, as_of: date) -> BoardResult:
     measurement or workmanship owns the backlog. Verified comments
     are history and stay out.
     """
-    comment_rows = session.fetchall(
-        "SELECT area, severity, COUNT(*) AS comments,"
-        " COUNT(DISTINCT sample_id) AS samples,"
-        " SUM(CASE WHEN status = 'open' THEN 1 ELSE 0 END) AS open_comments,"
-        " SUM(CASE WHEN status = 'addressed' THEN 1 ELSE 0 END) AS addressed_comments,"
-        " MIN(substr(created_at, 1, 10)) AS oldest_created,"
-        " MAX(CAST(julianday(?) - julianday(substr(created_at, 1, 10)) AS INTEGER))"
-        "   AS max_age_days"
-        " FROM fit_comments WHERE status IN ('open', 'addressed')"
-        " GROUP BY area, severity"
-        " ORDER BY CASE severity WHEN 'critical' THEN 0 WHEN 'major' THEN 1 ELSE 2 END,"
-        " open_comments DESC, area",
-        (as_of.isoformat(),),
-    )
-    comment_entries: list[Payload] = []
-    for comment_row in comment_rows:
-        comment_entries.append(
-            {
-                "area": comment_row["area"],
-                "severity": comment_row["severity"],
-                "comments": row_int(comment_row, "comments"),
-                "samples": row_int(comment_row, "samples"),
-                "open_comments": row_int(comment_row, "open_comments"),
-                "addressed_comments": row_int(comment_row, "addressed_comments"),
-                "oldest_created": comment_row["oldest_created"],
-                "max_age_days": row_int(comment_row, "max_age_days"),
-            }
-        )
-    critical_open = sum(
-        int(str(entry["open_comments"]))
-        for entry in comment_entries
-        if entry["severity"] == "critical"
-    )
-    return board_payload(
-        as_of,
-        comment_entries,
-        "fit_critical_open" if critical_open else "fit_comments_managed",
-        area_severities=len(comment_entries),
-        critical_open=critical_open,
-    )
