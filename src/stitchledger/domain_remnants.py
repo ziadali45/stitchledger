@@ -6,10 +6,11 @@ from datetime import date
 from decimal import Decimal
 
 from stitchledger import validate as v
+from stitchledger.boards import board
 from stitchledger.domain_fabric import roll_position
 from stitchledger.errors import refuse
 from stitchledger.records import create_record, get_record
-from stitchledger.render import BoardResult, Payload, board_payload
+from stitchledger.render import Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int
 
@@ -84,7 +85,37 @@ def remnant_stock(session: Session, *, colour: str | None = "") -> Payload:
     return {"rows": result, "total_available_m": str(remnant_stock_total)}
 
 
-def shade_risk(session: Session, *, as_of: date, required_m: object = "1236") -> BoardResult:
+@board(
+    "SELECT f.fabric_code, f.colour, f.shade_lot, COUNT(*) AS rolls,"
+    " COALESCE(dec_sum(f.inspected_m), '0') AS inspected_total,"
+    " COALESCE(dec_sum(held.metres), '0') AS held_total,"
+    " COALESCE(dec_sum(issued.metres), '0') AS issued_total,"
+    " MIN(f.received_date) AS oldest_received"
+    " FROM fabric_rolls f"
+    " LEFT JOIN (SELECT roll_id, dec_sum(metres) AS metres"
+    "   FROM reservations WHERE status = 'held' GROUP BY roll_id) held"
+    "   ON held.roll_id = f.id"
+    " LEFT JOIN (SELECT roll_id, dec_sum(metres) AS metres"
+    "   FROM reservations WHERE status = 'issued' GROUP BY roll_id) issued"
+    "   ON issued.roll_id = f.id"
+    " WHERE f.status IN ('inspected', 'reserved')"
+    " GROUP BY f.fabric_code, f.colour, f.shade_lot"
+    " ORDER BY f.fabric_code, f.colour, f.shade_lot",
+    "fabric_code; colour; shade_lot; rolls;"
+    " _free=dec(inspected_total) - dec(held_total) - dec(issued_total);"
+    " free_m=str(q(_free)); oldest_received;"
+    " age_days=days_since(oldest_received);"
+    " flags=[name for name, hit in"
+    "   (('continuity_risk', dec(0) < _free < required),"
+    "    ('aged', age_days > 90)) if hit];"
+    " verdict='risk' if flags else 'ok'",
+    "'risk_present' if n_where('verdict', 'risk') else 'no_shade_risk'",
+    "required_m=str(required); lots=len(entries);"
+    " risk_lots=n_where('verdict', 'risk')",
+)
+def shade_risk(
+    session: Session, *, as_of: date, required_m: object = "1236"
+) -> dict[str, object]:
     """Shade lots whose free metres cannot cover a typical order lay.
 
     Continuity risk is a lot with some free fabric but less than the
@@ -92,59 +123,4 @@ def shade_risk(session: Session, *, as_of: date, required_m: object = "1236") ->
     or a re-dye. Aged lots (oldest roll received over 90 days ago)
     are flagged on the same board for store rotation.
     """
-    required = v.decimal_range(required_m, "required_m", "0", "1000000")
-    shade_risk_rows = session.fetchall(
-        "SELECT f.fabric_code, f.colour, f.shade_lot, COUNT(*) AS rolls,"
-        " COALESCE(dec_sum(f.inspected_m), '0') AS inspected_m,"
-        " COALESCE(dec_sum(held.metres), '0') AS held_m,"
-        " COALESCE(dec_sum(issued.metres), '0') AS issued_m,"
-        " MIN(f.received_date) AS oldest_received"
-        " FROM fabric_rolls f"
-        " LEFT JOIN (SELECT roll_id, dec_sum(metres) AS metres"
-        "   FROM reservations WHERE status = 'held' GROUP BY roll_id) held"
-        "   ON held.roll_id = f.id"
-        " LEFT JOIN (SELECT roll_id, dec_sum(metres) AS metres"
-        "   FROM reservations WHERE status = 'issued' GROUP BY roll_id) issued"
-        "   ON issued.roll_id = f.id"
-        " WHERE f.status IN ('inspected', 'reserved')"
-        " GROUP BY f.fabric_code, f.colour, f.shade_lot"
-        " ORDER BY f.fabric_code, f.colour, f.shade_lot"
-    )
-    out: list[Payload] = []
-    risks = 0
-    for row in shade_risk_rows:
-        free = (
-            Decimal(str(row["inspected_m"]))
-            - Decimal(str(row["held_m"]))
-            - Decimal(str(row["issued_m"]))
-        )
-        oldest = v.parse_date(row["oldest_received"], "received_date")
-        age_days = (as_of - oldest).days
-        flags: list[str] = []
-        if Decimal(0) < free < required:
-            flags.append("continuity_risk")
-        if age_days > 90:
-            flags.append("aged")
-        if flags:
-            risks += 1
-        out.append(
-            {
-                "fabric_code": row["fabric_code"],
-                "colour": row["colour"],
-                "shade_lot": row["shade_lot"],
-                "rolls": row_int(row, "rolls"),
-                "free_m": str(v.quantize(free)),
-                "oldest_received": row["oldest_received"],
-                "age_days": age_days,
-                "flags": flags,
-                "verdict": "risk" if flags else "ok",
-            }
-        )
-    return board_payload(
-        as_of,
-        out,
-        "risk_present" if risks else "no_shade_risk",
-        required_m=str(required),
-        lots=len(out),
-        risk_lots=risks,
-    )
+    return {"required": v.decimal_range(required_m, "required_m", "0", "1000000")}
