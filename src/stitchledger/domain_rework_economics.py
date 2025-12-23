@@ -7,13 +7,44 @@ rework queue."""
 
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import date
 
 from stitchledger import validate as v
-from stitchledger.render import BoardResult, Payload, board_payload
-from stitchledger.store import Session, row_int
+from stitchledger.boards import board
+from stitchledger.store import Session
 
 
+@board(
+    "SELECT defect_code, orders, pieces, oldest_opened, newest_opened,"
+    " SUM(pieces) OVER (ORDER BY oldest_opened, defect_code"
+    "   ROWS UNBOUNDED PRECEDING) AS cumulative_pieces FROM ("
+    " SELECT defect_code, COUNT(*) AS orders, SUM(quantity) AS pieces,"
+    " MIN(opened_date) AS oldest_opened, MAX(opened_date) AS newest_opened"
+    " FROM rework_orders WHERE status IN ('open', 'in_progress')"
+    " GROUP BY defect_code)"
+    " ORDER BY oldest_opened, defect_code",
+    "defect_code; orders; pieces; oldest_opened; newest_opened;"
+    " oldest_age_days=max(days_since(oldest_opened), 0);"
+    " rework_cost_cents=pieces * rework_rate;"
+    " scrap_cost_cents=pieces * scrap_rate;"
+    " saving_vs_scrap_cents=pieces * (scrap_rate - rework_rate);"
+    " cumulative_pieces;"
+    " clear_by_day=ceil(cumulative_pieces / capacity);"
+    " clear_by_date=date_plus(clear_by_day)",
+    "'queue_clear' if not total('pieces')"
+    " else 'backlog_exceeds_week'"
+    "   if ceil(total('pieces') / capacity) > 7"
+    " else 'scrap_cheaper' if scrap_rate < rework_rate"
+    " else 'rework_cheaper_than_scrap'",
+    "rework_cents_per_piece=rework_rate;"
+    " scrap_cents_per_piece=scrap_rate; daily_capacity_pieces=capacity;"
+    " open_pieces=total('pieces');"
+    " total_rework_cost_cents=total('pieces') * rework_rate;"
+    " total_scrap_cost_cents=total('pieces') * scrap_rate;"
+    " saving_vs_scrap_cents=total('pieces') * (scrap_rate - rework_rate);"
+    " days_to_clear=int(ceil(total('pieces') / capacity)"
+    "   if total('pieces') else 0)",
+)
 def rework_economics_board(
     session: Session,
     *,
@@ -21,7 +52,7 @@ def rework_economics_board(
     rework_cents_per_piece: int,
     scrap_cents_per_piece: int,
     daily_capacity_pieces: int = 100,
-) -> BoardResult:
+) -> dict[str, int]:
     """Open rework queue by defect code: cost, scrap alternative, clearance.
 
     Codes clear oldest-first at the stated daily capacity, so each
@@ -29,76 +60,23 @@ def rework_economics_board(
     Rework cost is compared with scrapping the same pieces at the
     stated garment value, code by code and in total.
     """
-    rework_rate = v.require_range(
-        v.parse_int(rework_cents_per_piece, "rework_cents_per_piece"),
-        "rework_cents_per_piece",
-        0,
-        10_000_000,
-    )
-    scrap_rate = v.require_range(
-        v.parse_int(scrap_cents_per_piece, "scrap_cents_per_piece"),
-        "scrap_cents_per_piece",
-        0,
-        10_000_000,
-    )
-    rework_economics_capacity = v.require_range(
-        v.parse_int(daily_capacity_pieces, "daily_capacity_pieces"),
-        "daily_capacity_pieces",
-        1,
-        10_000_000,
-    )
-    rework_economics_rows = session.fetchall(
-        "SELECT defect_code, COUNT(*) AS orders, SUM(quantity) AS pieces,"
-        " MIN(opened_date) AS oldest_opened, MAX(opened_date) AS newest_opened"
-        " FROM rework_orders WHERE status IN ('open', 'in_progress')"
-        " GROUP BY defect_code ORDER BY oldest_opened, defect_code",
-        (),
-    )
-    rework_economics_entries: list[Payload] = []
-    cumulative = 0
-    for row in rework_economics_rows:
-        rework_economics_pieces = row_int(row, "pieces")
-        cumulative += rework_economics_pieces
-        oldest = v.parse_date(row["oldest_opened"], "opened_date")
-        clear_days = -(-cumulative // rework_economics_capacity)
-        rework_economics_entries.append(
-            {
-                "defect_code": row["defect_code"],
-                "orders": row_int(row, "orders"),
-                "pieces": rework_economics_pieces,
-                "oldest_opened": row["oldest_opened"],
-                "newest_opened": row["newest_opened"],
-                "oldest_age_days": max((as_of - oldest).days, 0),
-                "rework_cost_cents": rework_economics_pieces * rework_rate,
-                "scrap_cost_cents": rework_economics_pieces * scrap_rate,
-                "saving_vs_scrap_cents": rework_economics_pieces * (scrap_rate - rework_rate),
-                "cumulative_pieces": cumulative,
-                "clear_by_day": clear_days,
-                "clear_by_date": (as_of + timedelta(days=clear_days)).isoformat(),
-            }
-        )
-    total_pieces = cumulative
-    total_rework = total_pieces * rework_rate
-    total_scrap = total_pieces * scrap_rate
-    clear_days = -(-total_pieces // rework_economics_capacity) if total_pieces else 0
-    if not total_pieces:
-        rework_economics_verdict = "queue_clear"
-    elif clear_days > 7:
-        rework_economics_verdict = "backlog_exceeds_week"
-    elif scrap_rate < rework_rate:
-        rework_economics_verdict = "scrap_cheaper"
-    else:
-        rework_economics_verdict = "rework_cheaper_than_scrap"
-    return board_payload(
-        as_of,
-        rework_economics_entries,
-        rework_economics_verdict,
-        rework_cents_per_piece=rework_rate,
-        scrap_cents_per_piece=scrap_rate,
-        daily_capacity_pieces=rework_economics_capacity,
-        open_pieces=total_pieces,
-        total_rework_cost_cents=total_rework,
-        total_scrap_cost_cents=total_scrap,
-        saving_vs_scrap_cents=total_scrap - total_rework,
-        days_to_clear=clear_days,
-    )
+    return {
+        "rework_rate": v.require_range(
+            v.parse_int(rework_cents_per_piece, "rework_cents_per_piece"),
+            "rework_cents_per_piece",
+            0,
+            10_000_000,
+        ),
+        "scrap_rate": v.require_range(
+            v.parse_int(scrap_cents_per_piece, "scrap_cents_per_piece"),
+            "scrap_cents_per_piece",
+            0,
+            10_000_000,
+        ),
+        "capacity": v.require_range(
+            v.parse_int(daily_capacity_pieces, "daily_capacity_pieces"),
+            "daily_capacity_pieces",
+            1,
+            10_000_000,
+        ),
+    }
