@@ -9,16 +9,43 @@ envelope as production boards, with thresholds stated in code.
 from __future__ import annotations
 
 from datetime import date
-from decimal import Decimal
 
-from stitchledger import validate as v
 from stitchledger.boards import board
 from stitchledger.errors import out_of_range
-from stitchledger.render import BoardResult, Payload, board_payload
-from stitchledger.store import Session, row_int
+from stitchledger.store import Session
 
 
-def machine_downtime_pareto(session: Session, *, as_of: date, days: int = 90) -> BoardResult:
+@board(
+    "SELECT machine_kind, jobs, downtime_minutes, breakdown_minutes,"
+    " maintenance_cost_cents, machines_affected,"
+    " SUM(downtime_minutes) OVER (ORDER BY downtime_minutes DESC, machine_kind"
+    "   ROWS UNBOUNDED PRECEDING) AS cumulative_minutes FROM ("
+    " SELECT m.kind AS machine_kind, COUNT(*) AS jobs,"
+    " SUM(j.downtime_minutes) AS downtime_minutes,"
+    " SUM(CASE WHEN j.kind = 'breakdown' THEN j.downtime_minutes ELSE 0 END)"
+    "   AS breakdown_minutes,"
+    " SUM(j.cost_cents) AS maintenance_cost_cents,"
+    " COUNT(DISTINCT j.machine_id) AS machines_affected"
+    " FROM maintenance_jobs j JOIN machines m ON m.id = j.machine_id"
+    " WHERE j.status = 'done' AND j.completed_date != ''"
+    " AND j.completed_date > date(?, ?) AND j.completed_date <= ?"
+    " GROUP BY m.kind)"
+    " ORDER BY downtime_minutes DESC, machine_kind",
+    "machine_kind; jobs; machines_affected; downtime_minutes;"
+    " breakdown_minutes; downtime_hours=q(downtime_minutes / 60);"
+    " share_pct=pct_text(downtime_minutes, total_downtime_minutes);"
+    " cumulative_share_pct=pct_text(cumulative_minutes, total_downtime_minutes);"
+    " maintenance_cost_cents",
+    "'downtime_concentrated' if entries"
+    " and max(vals('downtime_minutes')) * 2 > total('downtime_minutes')"
+    " else 'downtime_spread'",
+    "days=days; machine_kinds=len(entries);"
+    " total_downtime_minutes=total('downtime_minutes')",
+    params=("as_of", "window_modifier", "as_of"),
+)
+def machine_downtime_pareto(
+    session: Session, *, as_of: date, days: int = 90
+) -> dict[str, object]:
     """Completed maintenance downtime by machine kind, Pareto ordered.
 
     Downtime minutes concentrate in a few machine kinds; cumulative
@@ -28,51 +55,7 @@ def machine_downtime_pareto(session: Session, *, as_of: date, days: int = 90) ->
     """
     if not 7 <= days <= 365:
         raise out_of_range("days must be between 7 and 365", field="days")
-    downtime_rows = session.fetchall(
-        "SELECT m.kind AS machine_kind, COUNT(*) AS jobs,"
-        " SUM(j.downtime_minutes) AS downtime_minutes,"
-        " SUM(CASE WHEN j.kind = 'breakdown' THEN j.downtime_minutes ELSE 0 END)"
-        "   AS breakdown_minutes,"
-        " SUM(j.cost_cents) AS maintenance_cost_cents,"
-        " COUNT(DISTINCT j.machine_id) AS machines_affected"
-        " FROM maintenance_jobs j JOIN machines m ON m.id = j.machine_id"
-        " WHERE j.status = 'done' AND j.completed_date != ''"
-        " AND j.completed_date > date(?, ?) AND j.completed_date <= ?"
-        " GROUP BY m.kind ORDER BY downtime_minutes DESC, m.kind",
-        (as_of.isoformat(), f"-{days} days", as_of.isoformat()),
-    )
-    total_downtime = sum(row_int(entry, "downtime_minutes") for entry in downtime_rows)
-    pareto_entries: list[Payload] = []
-    cumulative_downtime = 0
-    for downtime_row in downtime_rows:
-        kind_downtime = row_int(downtime_row, "downtime_minutes")
-        cumulative_downtime += kind_downtime
-        pareto_entries.append(
-            {
-                "machine_kind": downtime_row["machine_kind"],
-                "jobs": row_int(downtime_row, "jobs"),
-                "machines_affected": row_int(downtime_row, "machines_affected"),
-                "downtime_minutes": kind_downtime,
-                "breakdown_minutes": row_int(downtime_row, "breakdown_minutes"),
-                "downtime_hours": v.quantize(Decimal(kind_downtime) / 60),
-                "share_pct": v.percent_text(kind_downtime, total_downtime),
-                "cumulative_share_pct": v.percent_text(cumulative_downtime, total_downtime),
-                "maintenance_cost_cents": row_int(downtime_row, "maintenance_cost_cents"),
-            }
-        )
-    top_share = (
-        Decimal(row_int(downtime_rows[0], "downtime_minutes")) / total_downtime
-        if downtime_rows and total_downtime
-        else Decimal(0)
-    )
-    return board_payload(
-        as_of,
-        pareto_entries,
-        "downtime_concentrated" if top_share > Decimal("0.5") else "downtime_spread",
-        days=days,
-        machine_kinds=len(pareto_entries),
-        total_downtime_minutes=total_downtime,
-    )
+    return {"window_modifier": f"-{days} days"}
 
 
 @board(
