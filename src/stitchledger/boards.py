@@ -14,7 +14,7 @@ aggregates, never REAL.
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from inspect import signature
 from typing import cast
@@ -48,6 +48,7 @@ def _helpers(as_of: date) -> dict[str, object]:
             (v.parse_date(end, "date") - v.parse_date(start, "date")).days
         ),
         "as_of_text": as_of.isoformat(),
+        "date_plus": lambda days: (as_of + timedelta(days=int(days))).isoformat(),
     }
 
 
