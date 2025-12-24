@@ -2,21 +2,42 @@
 
 Inspection capacity and defect severity decide whether quality is a
 gate or a bottleneck. These boards aggregate the inspection and
-defect ledgers in SQL and score in Python with stated thresholds.
+defect ledgers in SQL with stated thresholds.
 """
 
 from __future__ import annotations
 
 from datetime import date
-from decimal import Decimal
 
-from stitchledger import validate as v
+from stitchledger.boards import board
 from stitchledger.errors import out_of_range
-from stitchledger.render import BoardResult, Payload, board_payload
-from stitchledger.store import Session, row_int, row_text
+from stitchledger.store import Session
 
 
-def inspector_workload_board(session: Session, *, as_of: date, days: int = 30) -> BoardResult:
+@board(
+    "SELECT CASE WHEN inspector = '' THEN 'unassigned' ELSE inspector END"
+    "   AS inspector,"
+    " COUNT(*) AS closed_lots, SUM(sample_size) AS sample_pieces,"
+    " SUM(defects_found) AS defects,"
+    " SUM(CASE WHEN result = 'reject' THEN 1 ELSE 0 END) AS rejected_lots"
+    " FROM inspections WHERE status = 'closed' AND inspected_date != ''"
+    " AND inspected_date > date(?, ?) AND inspected_date <= ?"
+    " GROUP BY inspector ORDER BY closed_lots DESC, inspector",
+    "inspector; closed_lots;"
+    " share_pct=pct_text(closed_lots, total_closed_lots); sample_pieces;"
+    " defects_per_100_sampled=q(defects * 100 / sample_pieces)"
+    "   if sample_pieces else None;"
+    " rejected_lots",
+    "'inspector_concentrated' if entries"
+    " and max(vals('closed_lots')) * 5 > total('closed_lots') * 3"
+    " else 'load_shared'",
+    "days=days; inspectors=len(entries); closed_lots=total('closed_lots');"
+    " open_lots=open_lots",
+    params=("as_of", "window_modifier", "as_of"),
+)
+def inspector_workload_board(
+    session: Session, *, as_of: date, days: int = 30
+) -> dict[str, object]:
     """Closed inspections and sample pieces per inspector, recent window.
 
     Workload imbalance hides in averages: one inspector closing most
@@ -25,58 +46,39 @@ def inspector_workload_board(session: Session, *, as_of: date, days: int = 30) -
     """
     if not 7 <= days <= 180:
         raise out_of_range("days must be between 7 and 180", field="days")
-    workload_rows = session.fetchall(
-        "SELECT CASE WHEN inspector = '' THEN 'unassigned' ELSE inspector END AS inspector,"
-        " COUNT(*) AS closed_lots, SUM(sample_size) AS sample_pieces,"
-        " SUM(defects_found) AS defects,"
-        " SUM(CASE WHEN result = 'reject' THEN 1 ELSE 0 END) AS rejected_lots"
-        " FROM inspections WHERE status = 'closed' AND inspected_date != ''"
-        " AND inspected_date > date(?, ?) AND inspected_date <= ?"
-        " GROUP BY inspector ORDER BY closed_lots DESC, inspector",
-        (as_of.isoformat(), f"-{days} days", as_of.isoformat()),
-    )
     open_row = session.fetchone(
         "SELECT COUNT(*) AS open_lots FROM inspections WHERE status = 'open'", ()
     )
-    total_closed = sum(
-        row_int(inspector_workload_entry, "closed_lots")
-        for inspector_workload_entry in workload_rows
-    )
-    workload_entries: list[Payload] = []
-    for workload_row in workload_rows:
-        closed_lots = row_int(workload_row, "closed_lots")
-        sample_pieces = row_int(workload_row, "sample_pieces")
-        workload_entries.append(
-            {
-                "inspector": workload_row["inspector"],
-                "closed_lots": closed_lots,
-                "share_pct": v.percent_text(closed_lots, total_closed),
-                "sample_pieces": sample_pieces,
-                "defects_per_100_sampled": v.quantize(
-                    Decimal(row_int(workload_row, "defects")) * 100 / sample_pieces
-                )
-                if sample_pieces
-                else None,
-                "rejected_lots": row_int(workload_row, "rejected_lots"),
-            }
-        )
-    top_share = (
-        Decimal(row_int(workload_rows[0], "closed_lots")) / total_closed
-        if workload_rows and total_closed
-        else Decimal(0)
-    )
-    return board_payload(
-        as_of,
-        workload_entries,
-        "inspector_concentrated" if top_share > Decimal("0.6") else "load_shared",
-        days=days,
-        inspectors=len(workload_entries),
-        closed_lots=total_closed,
-        open_lots=row_int(open_row, "open_lots") if open_row else 0,
-    )
+    return {
+        "window_modifier": f"-{days} days",
+        "open_lots": open_row["open_lots"] if open_row else 0,
+    }
 
 
-def defect_severity_mix(session: Session, *, as_of: date, days: int = 90) -> BoardResult:
+@board(
+    "SELECT dr.category,"
+    " SUM(CASE WHEN dr.severity = 'critical' THEN dr.count ELSE 0 END)"
+    "   AS critical,"
+    " SUM(CASE WHEN dr.severity = 'major' THEN dr.count ELSE 0 END) AS major,"
+    " SUM(CASE WHEN dr.severity = 'minor' THEN dr.count ELSE 0 END) AS minor,"
+    " SUM(dr.count) AS total_defects,"
+    " SUM(dr.count * CASE dr.severity WHEN 'critical' THEN 10"
+    "     WHEN 'major' THEN 3 ELSE 1 END) AS weighted_score"
+    " FROM defect_records dr JOIN inspections i ON i.id = dr.inspection_id"
+    " WHERE i.inspected_date != '' AND i.inspected_date > date(?, ?)"
+    " AND i.inspected_date <= ?"
+    " GROUP BY dr.category ORDER BY weighted_score DESC, dr.category",
+    "category; critical; major; minor; total_defects; weighted_score;"
+    " weighted_share_pct=pct_text(weighted_score, total_weighted_score)",
+    "'critical_present' if total('critical') else 'no_critical'",
+    "days=days; categories=len(entries);"
+    " critical_defects=total('critical');"
+    " weighted_total=total('weighted_score')",
+    params=("as_of", "window_modifier", "as_of"),
+)
+def defect_severity_mix(
+    session: Session, *, as_of: date, days: int = 90
+) -> dict[str, str]:
     """Defect counts weighted by severity over the recent window.
 
     Critical defects weigh ten, major three, minor one, so a month of
@@ -85,59 +87,27 @@ def defect_severity_mix(session: Session, *, as_of: date, days: int = 90) -> Boa
     """
     if not 7 <= days <= 365:
         raise out_of_range("days must be between 7 and 365", field="days")
-    severity_rows = session.fetchall(
-        "SELECT dr.category, dr.severity, SUM(dr.count) AS defects"
-        " FROM defect_records dr JOIN inspections i ON i.id = dr.inspection_id"
-        " WHERE i.inspected_date != '' AND i.inspected_date > date(?, ?)"
-        " AND i.inspected_date <= ?"
-        " GROUP BY dr.category, dr.severity ORDER BY dr.category, dr.severity",
-        (as_of.isoformat(), f"-{days} days", as_of.isoformat()),
-    )
-    weights = {"critical": 10, "major": 3, "minor": 1}
-    by_category: dict[str, dict[str, int]] = {}
-    for severity_row in severity_rows:
-        category = row_text(severity_row, "category")
-        severity = row_text(severity_row, "severity")
-        by_category.setdefault(category, {})[severity] = row_int(severity_row, "defects")
-    mix_entries: list[Payload] = []
-    total_weighted = 0
-    for category in sorted(by_category):
-        counts = by_category[category]
-        weighted = sum(
-            weights.get(severity, 1) * defect_severity_count
-            for severity, defect_severity_count in counts.items()
-        )
-        total_weighted += weighted
-        mix_entries.append(
-            {
-                "category": category,
-                "critical": counts.get("critical", 0),
-                "major": counts.get("major", 0),
-                "minor": counts.get("minor", 0),
-                "total_defects": sum(counts.values()),
-                "weighted_score": weighted,
-            }
-        )
-    for entry in mix_entries:
-        entry["weighted_share_pct"] = v.percent_text(
-            int(str(entry["weighted_score"])), total_weighted
-        )
-    mix_entries.sort(key=lambda entry: int(str(entry["weighted_score"])), reverse=True)
-    critical_total = sum(int(str(entry["critical"])) for entry in mix_entries)
-    return board_payload(
-        as_of,
-        mix_entries,
-        "critical_present" if critical_total else "no_critical",
-        days=days,
-        categories=len(mix_entries),
-        critical_defects=critical_total,
-        weighted_total=total_weighted,
-    )
+    return {"window_modifier": f"-{days} days"}
 
 
+@board(
+    "SELECT defect_code, COUNT(*) AS orders, SUM(quantity) AS pieces,"
+    " MIN(opened_date) AS oldest_opened,"
+    " SUM(CASE WHEN julianday(?) - julianday(opened_date) > 30"
+    "     THEN quantity ELSE 0 END) AS pieces_over_month"
+    " FROM rework_orders WHERE status IN ('open', 'in_progress')"
+    " GROUP BY defect_code ORDER BY pieces DESC, defect_code",
+    "defect_code; orders; pieces; oldest_opened; pieces_over_month;"
+    " rework_cost_cents=pieces * cost_cents_per_piece",
+    "'rework_aged' if total('pieces_over_month') else 'rework_current'",
+    "defect_codes=len(entries); open_pieces=total('pieces');"
+    " pieces_over_month=total('pieces_over_month');"
+    " total_rework_cost_cents=total('pieces') * cost_cents_per_piece",
+    params=("as_of",),
+)
 def rework_ageing_cost(
     session: Session, *, as_of: date, cost_cents_per_piece: int = 85
-) -> BoardResult:
+) -> None:
     """Open rework pieces aged and priced at a stated piece cost.
 
     Rework queues age silently until shipment week; pricing the
@@ -145,41 +115,6 @@ def rework_ageing_cost(
     staff the rework table now or pay air freight later.
     """
     if cost_cents_per_piece <= 0:
-        raise out_of_range("cost_cents_per_piece must be positive", field="cost_cents_per_piece")
-    ageing_rows = session.fetchall(
-        "SELECT defect_code, COUNT(*) AS orders, SUM(quantity) AS pieces,"
-        " MIN(opened_date) AS oldest_opened,"
-        " SUM(CASE WHEN julianday(?) - julianday(opened_date) > 30 THEN quantity ELSE 0 END)"
-        "   AS pieces_over_month"
-        " FROM rework_orders WHERE status IN ('open', 'in_progress')"
-        " GROUP BY defect_code ORDER BY pieces DESC, defect_code",
-        (as_of.isoformat(),),
-    )
-    ageing_entries: list[Payload] = []
-    for ageing_row in ageing_rows:
-        rework_ageing_pieces = row_int(ageing_row, "pieces")
-        ageing_entries.append(
-            {
-                "defect_code": ageing_row["defect_code"],
-                "orders": row_int(ageing_row, "orders"),
-                "pieces": rework_ageing_pieces,
-                "oldest_opened": ageing_row["oldest_opened"],
-                "pieces_over_month": row_int(ageing_row, "pieces_over_month"),
-                "rework_cost_cents": rework_ageing_pieces * cost_cents_per_piece,
-            }
+        raise out_of_range(
+            "cost_cents_per_piece must be positive", field="cost_cents_per_piece"
         )
-    total_pieces = sum(
-        int(str(rework_ageing_entry["pieces"])) for rework_ageing_entry in ageing_entries
-    )
-    over_month = sum(
-        int(str(rework_ageing_entry["pieces_over_month"])) for rework_ageing_entry in ageing_entries
-    )
-    return board_payload(
-        as_of,
-        ageing_entries,
-        "rework_aged" if over_month else "rework_current",
-        defect_codes=len(ageing_entries),
-        open_pieces=total_pieces,
-        pieces_over_month=over_month,
-        total_rework_cost_cents=total_pieces * cost_cents_per_piece,
-    )
