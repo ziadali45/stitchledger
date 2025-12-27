@@ -80,6 +80,10 @@ def _entry_helpers(entries: list[Payload]) -> dict[str, object]:
         "total_where": lambda field, value, summed: sum(
             entry[summed] for entry in entries if entry.get(field) == value
         ),
+        "counts_where": lambda field, values: {
+            value: sum(1 for entry in entries if entry.get(field) == value)
+            for value in values
+        },
     }
 
 
