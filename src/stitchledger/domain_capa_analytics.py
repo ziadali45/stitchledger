@@ -20,6 +20,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 from stitchledger import validate as v
+from stitchledger.boards import board
 from stitchledger.records import get_record
 from stitchledger.render import BoardResult, Payload, board_payload
 from stitchledger.specs import entity
@@ -135,7 +136,32 @@ def capa_ageing_board(session: Session, *, as_of: date) -> BoardResult:
     )
 
 
-def repeat_finding_board(session: Session, *, as_of: date, window_days: int = 365) -> BoardResult:
+@board(
+    "SELECT COALESCE(b.code, 'factory') AS buyer, f.category,"
+    " COUNT(*) AS findings,"
+    " SUM(CASE WHEN f.status != 'closed' THEN 1 ELSE 0 END) AS open_findings,"
+    " SUM(CASE WHEN f.severity = 'critical' THEN 1 ELSE 0 END) AS critical,"
+    " SUM(CASE WHEN f.severity = 'major' THEN 1 ELSE 0 END) AS major,"
+    " MAX(f.due_date) AS latest_due,"
+    " COUNT(*) * 2"
+    "   + SUM(CASE WHEN f.severity = 'critical' THEN 5 ELSE 0 END)"
+    "   + SUM(CASE WHEN f.status != 'closed' THEN 3 ELSE 0 END) AS score"
+    " FROM audit_findings f LEFT JOIN buyers b ON b.id = f.buyer_id"
+    " WHERE substr(f.created_at, 1, 10) >= ?"
+    " AND substr(f.created_at, 1, 10) <= ?"
+    " GROUP BY buyer, f.category"
+    " ORDER BY score DESC, buyer, findings DESC, f.category",
+    "buyer; category; findings; open_findings; critical; major; latest_due;"
+    " repeat=findings >= 3 or critical >= 2; score",
+    "'repeat_present' if n_where('repeat', True)"
+    " else 'watch' if entries and max(vals('findings')) >= 2 else 'clear'",
+    "window_days=window; since=since; pairs=len(entries);"
+    " repeat_pairs=n_where('repeat', True)",
+    params=("since", "as_of"),
+)
+def repeat_finding_board(
+    session: Session, *, as_of: date, window_days: int = 365
+) -> dict[str, object]:
     """Buyer/category pairs with recurring findings inside the window.
 
     A pair is a repeat at three findings, or two criticals: either
@@ -144,46 +170,7 @@ def repeat_finding_board(session: Session, *, as_of: date, window_days: int = 36
     critical, three per still-open finding -- stated beside the rows.
     """
     window = v.require_range(window_days, "window_days", 30, 1825)
-    since = (as_of - timedelta(days=window)).isoformat()
-    repeat_finding_rows = session.fetchall(
-        "SELECT COALESCE(b.code, 'factory') AS buyer, f.category,"
-        " COUNT(*) AS findings,"
-        " SUM(CASE WHEN f.status != 'closed' THEN 1 ELSE 0 END) AS open_findings,"
-        " SUM(CASE WHEN f.severity = 'critical' THEN 1 ELSE 0 END) AS critical,"
-        " SUM(CASE WHEN f.severity = 'major' THEN 1 ELSE 0 END) AS major,"
-        " MAX(f.due_date) AS latest_due"
-        " FROM audit_findings f LEFT JOIN buyers b ON b.id = f.buyer_id"
-        " WHERE substr(f.created_at, 1, 10) >= ? AND substr(f.created_at, 1, 10) <= ?"
-        " GROUP BY buyer, f.category ORDER BY findings DESC, buyer, f.category",
-        (since, as_of.isoformat()),
-    )
-    repeat_finding_entries: list[Payload] = []
-    repeats = 0
-    for row in repeat_finding_rows:
-        findings = row_int(row, "findings")
-        critical = row_int(row, "critical")
-        open_findings = row_int(row, "open_findings")
-        repeat = findings >= 3 or critical >= 2
-        repeats += 1 if repeat else 0
-        repeat_finding_entries.append(
-            {**row, "repeat": repeat, "score": findings * 2 + critical * 5 + open_findings * 3}
-        )
-    repeat_finding_entries.sort(key=lambda item: (-int(str(item["score"])), str(item["buyer"])))
-    if repeats:
-        repeat_finding_verdict = "repeat_present"
-    elif any(int(str(item["findings"])) >= 2 for item in repeat_finding_entries):
-        repeat_finding_verdict = "watch"
-    else:
-        repeat_finding_verdict = "clear"
-    return board_payload(
-        as_of,
-        repeat_finding_entries,
-        repeat_finding_verdict,
-        window_days=window,
-        since=since,
-        pairs=len(repeat_finding_entries),
-        repeat_pairs=repeats,
-    )
+    return {"window": window, "since": (as_of - timedelta(days=window)).isoformat()}
 
 
 def buyer_audit_profile(session: Session, buyer_id: int, *, as_of: date) -> BoardResult:
