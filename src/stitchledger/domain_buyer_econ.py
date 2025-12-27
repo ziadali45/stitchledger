@@ -26,107 +26,66 @@ from datetime import date
 from decimal import Decimal
 
 from stitchledger import validate as v
+from stitchledger.boards import board
 from stitchledger.records import get_record
-from stitchledger.render import BoardResult, Payload, board_payload
+from stitchledger.render import BoardResult
 from stitchledger.specs import entity
 from stitchledger.store import Session, require_row, row_int
 
 AGEING_BUCKETS = ("current", "1_30", "31_60", "61_90", "over_90")
 
 
-def _share(part: int, whole: int, points: int) -> Decimal:
-    """Component points for a share; an empty denominator scores zero."""
-    if whole <= 0:
-        return Decimal(0)
-    return Decimal(points) * Decimal(part) / Decimal(whole)
-
-
-def _band(score: Decimal) -> str:
-    if score >= 75:
-        return "critical"
-    if score >= 50:
-        return "high"
-    if score >= 25:
-        return "watch"
-    return "low"
-
-
-def buyer_risk_board(session: Session, *, as_of: date) -> BoardResult:
+@board(
+    "SELECT b.code AS buyer, b.status,"
+    " COALESCE((SELECT SUM(quantity * unit_price_cents) FROM purchase_orders"
+    "   WHERE buyer_id = b.id AND status IN ('confirmed','in_production')), 0)"
+    "   AS open_value_cents,"
+    " (SELECT COUNT(*) FROM purchase_orders WHERE buyer_id = b.id"
+    "   AND status IN ('confirmed','in_production')) AS open_orders,"
+    " (SELECT COUNT(*) FROM purchase_orders WHERE buyer_id = b.id"
+    "   AND status IN ('confirmed','in_production') AND ship_date < ?)"
+    "   AS late_open_orders,"
+    " COALESCE((SELECT SUM(amount_cents) FROM invoices"
+    "   WHERE buyer_id = b.id AND status != 'void'), 0) AS invoiced_cents,"
+    " COALESCE((SELECT SUM(paid_cents) FROM invoices"
+    "   WHERE buyer_id = b.id AND status != 'void'), 0) AS paid_cents,"
+    " COALESCE((SELECT SUM(amount_cents - paid_cents) FROM invoices"
+    "   WHERE buyer_id = b.id AND status IN ('issued','part_paid','overdue')"
+    "   AND due_date < ?), 0) AS overdue_cents,"
+    " (SELECT COUNT(*) FROM audit_findings WHERE buyer_id = b.id"
+    "   AND status != 'closed' AND severity = 'critical') AS critical_open,"
+    " (SELECT COUNT(*) FROM audit_findings WHERE buyer_id = b.id"
+    "   AND status != 'closed' AND severity = 'major') AS major_open"
+    " FROM buyers b WHERE b.status != 'closed' ORDER BY b.code",
+    "buyer; status;"
+    " _outstanding=invoiced_cents - paid_cents;"
+    " _overdue=30 * overdue_cents / _outstanding if _outstanding > 0 else dec(0);"
+    " _unpaid=20 * _outstanding / invoiced_cents if invoiced_cents > 0 else dec(0);"
+    " _findings=dec(min(20, 10 * critical_open + 4 * major_open));"
+    " _late=15 * late_open_orders / open_orders if open_orders > 0 else dec(0);"
+    " _concentration=15 * open_value_cents / total_open_value_cents"
+    "   if total_open_value_cents > 0 else dec(0);"
+    " _score=_overdue + _unpaid + _findings + _late + _concentration;"
+    " risk_score=str(q(_score, '0.1'));"
+    " band='critical' if _score >= 75 else 'high' if _score >= 50"
+    "   else 'watch' if _score >= 25 else 'low';"
+    " overdue_points=str(q(_overdue, '0.1'));"
+    " unpaid_points=str(q(_unpaid, '0.1'));"
+    " findings_points=str(q(_findings, '0.1'));"
+    " late_points=str(q(_late, '0.1'));"
+    " concentration_points=str(q(_concentration, '0.1'));"
+    " open_value_cents; outstanding_cents=_outstanding; overdue_cents",
+    "'critical_present' if n_where('band', 'critical')"
+    " else 'high_present' if n_where('band', 'high')"
+    " else 'watch_present' if n_where('band', 'watch') else 'calm'",
+    "buyers=len(entries);"
+    " factory_open_value_cents=total('open_value_cents');"
+    " by_band=counts_where('band', ('low', 'watch', 'high', 'critical'))",
+    params=("as_of", "as_of"),
+    sort_by="(-dec(risk_score), buyer)",
+)
+def buyer_risk_board(session: Session, *, as_of: date) -> None:
     """Composite buyer risk scores, worst first, components stated."""
-    buyer_risk_rows = session.fetchall(
-        "SELECT b.code AS buyer, b.status,"
-        " COALESCE((SELECT SUM(quantity * unit_price_cents) FROM purchase_orders"
-        "   WHERE buyer_id = b.id AND status IN ('confirmed','in_production')), 0)"
-        "   AS open_value_cents,"
-        " (SELECT COUNT(*) FROM purchase_orders WHERE buyer_id = b.id"
-        "   AND status IN ('confirmed','in_production')) AS open_orders,"
-        " (SELECT COUNT(*) FROM purchase_orders WHERE buyer_id = b.id"
-        "   AND status IN ('confirmed','in_production') AND ship_date < :as_of)"
-        "   AS late_open_orders,"
-        " COALESCE((SELECT SUM(amount_cents) FROM invoices"
-        "   WHERE buyer_id = b.id AND status != 'void'), 0) AS invoiced_cents,"
-        " COALESCE((SELECT SUM(paid_cents) FROM invoices"
-        "   WHERE buyer_id = b.id AND status != 'void'), 0) AS paid_cents,"
-        " COALESCE((SELECT SUM(amount_cents - paid_cents) FROM invoices"
-        "   WHERE buyer_id = b.id AND status IN ('issued','part_paid','overdue')"
-        "   AND due_date < :as_of), 0) AS overdue_cents,"
-        " (SELECT COUNT(*) FROM audit_findings WHERE buyer_id = b.id"
-        "   AND status != 'closed' AND severity = 'critical') AS critical_open,"
-        " (SELECT COUNT(*) FROM audit_findings WHERE buyer_id = b.id"
-        "   AND status != 'closed' AND severity = 'major') AS major_open"
-        " FROM buyers b WHERE b.status != 'closed' ORDER BY b.code",
-        {"as_of": as_of.isoformat()},
-    )
-    factory_open = sum(row_int(row, "open_value_cents") for row in buyer_risk_rows)
-    scored: list[Payload] = []
-    for row in buyer_risk_rows:
-        invoiced = row_int(row, "invoiced_cents")
-        outstanding = invoiced - row_int(row, "paid_cents")
-        components = {
-            "overdue_points": _share(row_int(row, "overdue_cents"), outstanding, 30),
-            "unpaid_points": _share(outstanding, invoiced, 20),
-            "findings_points": Decimal(
-                min(20, 10 * row_int(row, "critical_open") + 4 * row_int(row, "major_open"))
-            ),
-            "late_points": _share(
-                row_int(row, "late_open_orders"), row_int(row, "open_orders"), 15
-            ),
-            "concentration_points": _share(row_int(row, "open_value_cents"), factory_open, 15),
-        }
-        buyer_risk_score = sum(components.values(), Decimal(0))
-        scored.append(
-            {
-                "buyer": row["buyer"],
-                "status": row["status"],
-                "risk_score": str(v.quantize(buyer_risk_score, "0.1")),
-                "band": _band(buyer_risk_score),
-                **{name: str(v.quantize(points, "0.1")) for name, points in components.items()},
-                "open_value_cents": row_int(row, "open_value_cents"),
-                "outstanding_cents": outstanding,
-                "overdue_cents": row_int(row, "overdue_cents"),
-            }
-        )
-    scored.sort(key=lambda item: (-Decimal(str(item["risk_score"])), str(item["buyer"])))
-    bands = {
-        band: sum(1 for item in scored if item["band"] == band)
-        for band in ("low", "watch", "high", "critical")
-    }
-    if bands["critical"]:
-        buyer_risk_verdict = "critical_present"
-    elif bands["high"]:
-        buyer_risk_verdict = "high_present"
-    elif bands["watch"]:
-        buyer_risk_verdict = "watch_present"
-    else:
-        buyer_risk_verdict = "calm"
-    return board_payload(
-        as_of,
-        scored,
-        buyer_risk_verdict,
-        buyers=len(scored),
-        factory_open_value_cents=factory_open,
-        by_band=bands,
-    )
 
 
 def _bucket(days_overdue: int) -> str:
