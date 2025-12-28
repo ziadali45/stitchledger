@@ -84,6 +84,9 @@ def _entry_helpers(entries: list[Payload]) -> dict[str, object]:
             value: sum(1 for entry in entries if entry.get(field) == value)
             for value in values
         },
+        "names_where": lambda field, value, name: [
+            entry[name] for entry in entries if entry.get(field) == value
+        ],
     }
 
 
