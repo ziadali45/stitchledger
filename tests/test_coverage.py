@@ -202,7 +202,7 @@ def test_coverage_reports(factory: Cli) -> None:
     assert coverage_reports_row["line"] == "L-1"
     assert coverage_reports_row["month"] == "2026-03"
     assert coverage_reports_row["entry_hours"] == 2
-    assert coverage_reports_row["avg_present"] == 22.0
+    assert coverage_reports_row["avg_present"] == "22.00"
     assert coverage_reports_row["staffed"] == 25
     assert coverage_reports_row["produced"] == 1100
     coverage = factory.ok("report run", name="skill-coverage-by-skill", as_of="2026-03-31")
