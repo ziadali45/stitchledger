@@ -15,8 +15,9 @@ from datetime import date
 from decimal import Decimal
 
 from stitchledger import validate as v
+from stitchledger.boards import board
 from stitchledger.domain_incentives import validate_period
-from stitchledger.render import BoardResult, Payload, board_payload
+from stitchledger.render import BoardResult, Payload
 from stitchledger.store import Session, row_decimal, row_int
 
 PEAK_RATIO_THRESHOLD = Decimal(2)
@@ -99,7 +100,8 @@ def wash_process_board(session: Session) -> BoardResult:
         " SUM(CASE WHEN wb.status = 'failed' THEN 1 ELSE 0 END) AS failed_batches,"
         " COALESCE(SUM(wb.quantity), 0) AS pieces,"
         " COALESCE(dec_sum(wb.garment_weight_kg), '0') AS garment_kg,"
-        " AVG(CASE WHEN wb.status = 'done' THEN wb.shrinkage_bp END) AS avg_shrinkage_bp"
+        " dec_avg(CASE WHEN wb.status = 'done' THEN wb.shrinkage_bp END)"
+        "   AS avg_shrinkage_bp"
         " FROM wash_recipes wr LEFT JOIN wash_batches wb ON wb.recipe_id = wr.id"
         "   AND wb.status IN ('done', 'failed')"
         " GROUP BY wr.id ORDER BY wr.code",
@@ -160,54 +162,25 @@ def wash_process_board(session: Session) -> BoardResult:
     }
 
 
-def meter_freshness_board(session: Session, *, as_of: date, stale_days: int = 35) -> BoardResult:
+@board(
+    "SELECT m.code AS meter, m.kind, m.unit, COUNT(r.id) AS readings,"
+    " MAX(r.reading_date) AS last_reading"
+    " FROM utility_meters m"
+    " LEFT JOIN meter_readings r ON r.meter_id = m.id"
+    "   AND r.status = 'recorded'"
+    " WHERE m.status = 'active' GROUP BY m.id ORDER BY m.code",
+    "meter; kind; unit; readings; last_reading;"
+    " age_days=days_since(last_reading) if last_reading else None;"
+    " stale=age_days is None or age_days > threshold",
+    "'stale_meter_present' if n_where('stale', True)"
+    " else 'fresh' if entries else 'no_meters'",
+    "stale_days=threshold; meters=len(entries);"
+    " stale_meters=sorted(names_where('stale', True, 'meter'))",
+    sort_by="(age_days is not None,"
+    " -age_days if age_days is not None else 0, meter)",
+)
+def meter_freshness_board(
+    session: Session, *, as_of: date, stale_days: int = 35
+) -> dict[str, int]:
     """Active meters by days since last reading; never-read is stale."""
-    threshold = v.require_range(stale_days, "stale_days", 7, 365)
-    meter_freshness_rows = session.fetchall(
-        "SELECT m.code AS meter, m.kind, m.unit, COUNT(r.id) AS readings,"
-        " MAX(r.reading_date) AS last_reading"
-        " FROM utility_meters m"
-        " LEFT JOIN meter_readings r ON r.meter_id = m.id AND r.status = 'recorded'"
-        " WHERE m.status = 'active' GROUP BY m.id ORDER BY m.code",
-        (),
-    )
-    meter_freshness_entries: list[Payload] = []
-    stale: list[str] = []
-    for row in meter_freshness_rows:
-        last = row["last_reading"]
-        age = (as_of - v.parse_date(last, "reading_date")).days if last else None
-        is_stale = age is None or age > threshold
-        if is_stale:
-            stale.append(str(row["meter"]))
-        meter_freshness_entries.append(
-            {
-                "meter": row["meter"],
-                "kind": row["kind"],
-                "unit": row["unit"],
-                "readings": row_int(row, "readings"),
-                "last_reading": last,
-                "age_days": age,
-                "stale": is_stale,
-            }
-        )
-    meter_freshness_entries.sort(
-        key=lambda item: (
-            item["age_days"] is not None,
-            -int(str(item["age_days"])) if item["age_days"] is not None else 0,
-            str(item["meter"]),
-        )
-    )
-    if stale:
-        meter_freshness_verdict = "stale_meter_present"
-    elif meter_freshness_entries:
-        meter_freshness_verdict = "fresh"
-    else:
-        meter_freshness_verdict = "no_meters"
-    return board_payload(
-        as_of,
-        meter_freshness_entries,
-        meter_freshness_verdict,
-        stale_days=threshold,
-        meters=len(meter_freshness_entries),
-        stale_meters=stale,
-    )
+    return {"threshold": v.require_range(stale_days, "stale_days", 7, 365)}
