@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import math
 from decimal import Decimal
 
 from stitchledger import validate as v
@@ -29,7 +28,7 @@ from stitchledger.calc_traceability_models import TRACEABILITY_MODEL_CALCS
 from stitchledger.calc_upkeep_models import UPKEEP_MODEL_CALCS
 from stitchledger.calc_utilities import UTILITY_CALCS
 from stitchledger.calc_warehouse_models import WAREHOUSE_MODEL_CALCS
-from stitchledger.engine import Values, calcs_from, floor, model_rows, pct
+from stitchledger.engine import Values, calcs_from, ceil, floor, model_rows, pct
 from stitchledger.engine import planning as C
 from stitchledger.errors import out_of_range
 
@@ -93,23 +92,23 @@ def ratio_allocation(values: Values) -> dict[str, object]:
 @C("daily_demand_sd lead_time_days:i z=1.65")
 def safety_stock(values: Values) -> dict[str, object]:
     """Safety stock from demand variability over lead time (z-score model)."""
-    daily_sd = float(values.decimal("daily_demand_sd"))
+    daily_sd = values.decimal("daily_demand_sd")
     lead_days = values.integer("lead_time_days")
-    z = float(values.decimal("z"))
-    stock = z * daily_sd * math.sqrt(lead_days)
-    return {"safety_stock_units": math.ceil(stock), "exact_units": v.quantize(Decimal(str(stock)))}
+    z = values.decimal("z")
+    stock = z * daily_sd * Decimal(lead_days).sqrt()
+    return {"safety_stock_units": ceil(stock), "exact_units": v.quantize(stock)}
 
 
 @C("annual_demand order_cost_cents:i holding_cost_cents_per_unit_year:i")
 def eoq(values: Values) -> dict[str, object]:
     """Economic order quantity for trims and packaging."""
-    annual = float(values.decimal("annual_demand"))
-    order_cost = float(values.integer("order_cost_cents"))
-    holding = float(values.integer("holding_cost_cents_per_unit_year"))
+    annual = values.decimal("annual_demand")
+    order_cost = Decimal(values.integer("order_cost_cents"))
+    holding = Decimal(values.integer("holding_cost_cents_per_unit_year"))
     if annual <= 0 or holding <= 0:
         raise out_of_range("annual demand and holding cost must be positive")
-    qty = math.sqrt(2 * annual * order_cost / holding)
-    return {"eoq_units": math.ceil(qty), "orders_per_year": v.quantize(Decimal(str(annual / qty)))}
+    qty = (2 * annual * order_cost / holding).sqrt()
+    return {"eoq_units": ceil(qty), "orders_per_year": v.quantize(annual / qty)}
 
 
 _PLANNING_MODELS_2 = model_rows("planning",
