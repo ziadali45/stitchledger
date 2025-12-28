@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import math
 from decimal import Decimal
 from statistics import NormalDist
 
@@ -126,15 +125,15 @@ def defect_rate_ci(values: Values) -> dict[str, object]:
     defective = values.integer("defective")
     if inspected <= 0 or defective > inspected:
         raise out_of_range("defective must be within inspected")
-    z = float(values.decimal("z"))
-    p = defective / inspected
+    z = values.decimal("z")
+    p = Decimal(defective) / inspected
     denom = 1 + z * z / inspected
     centre = (p + z * z / (2 * inspected)) / denom
-    half = z * math.sqrt(p * (1 - p) / inspected + z * z / (4 * inspected**2)) / denom
+    half = z * (p * (1 - p) / inspected + z * z / (4 * inspected**2)).sqrt() / denom
     return {
-        "rate_pct": v.quantize(Decimal(str(p * 100))),
-        "low_pct": v.quantize(Decimal(str(max(0.0, centre - half) * 100))),
-        "high_pct": v.quantize(Decimal(str(min(1.0, centre + half) * 100))),
+        "rate_pct": v.quantize(p * 100),
+        "low_pct": v.quantize(max(Decimal(0), centre - half) * 100),
+        "high_pct": v.quantize(min(Decimal(1), centre + half) * 100),
     }
 
 
