@@ -49,6 +49,7 @@ def _helpers(as_of: date) -> dict[str, object]:
         ),
         "as_of_text": as_of.isoformat(),
         "date_plus": lambda days: (as_of + timedelta(days=int(days))).isoformat(),
+        "str_map": lambda pairs: {name: str(value) for name, value in pairs},
     }
 
 
@@ -87,6 +88,10 @@ def _entry_helpers(entries: list[Payload]) -> dict[str, object]:
         "names_where": lambda field, value, name: [
             entry[name] for entry in entries if entry.get(field) == value
         ],
+        "counts_by": lambda field: {
+            value: sum(1 for entry in entries if entry.get(field) == value)
+            for value in dict.fromkeys(entry[field] for entry in entries)
+        },
     }
 
 
