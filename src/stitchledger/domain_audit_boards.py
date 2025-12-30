@@ -8,13 +8,11 @@ aggregate the inspection ledger by order for that decision."""
 from __future__ import annotations
 
 from datetime import date
-from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.boards import board
 from stitchledger.errors import out_of_range
-from stitchledger.render import BoardResult, Payload, board_payload
-from stitchledger.store import Session, row_int
+from stitchledger.store import Session
 
 
 @board(
@@ -31,9 +29,8 @@ from stitchledger.store import Session, row_int
     " FROM purchase_orders po"
     " WHERE po.status IN ('confirmed', 'in_production')"
     " ORDER BY po.ship_date, po.code",
-    "po=po; ship_date=ship_date; days_to_ship=days_to_ship;"
-    " accepted_finals=accepted_finals; rejected_finals=rejected_finals;"
-    " open_finals=open_finals;"
+    "po; ship_date; days_to_ship; accepted_finals; rejected_finals;"
+    " open_finals;"
     " state='ready' if accepted_finals else 'rejected_unresolved' if rejected_finals"
     " else 'uninspected_urgent' if days_to_ship <= 14 else 'uninspected'",
     "'audit_not_ready' if n_state('rejected_unresolved')"
@@ -52,26 +49,7 @@ def final_audit_readiness(session: Session, *, as_of: date) -> None:
     """
 
 
-def defect_escape_board(
-    session: Session, *, as_of: date, escape_threshold: str = "5"
-) -> BoardResult:
-    """Expected defect escapes in packed quantity, per open order.
-
-    A final inspection samples; the packed remainder ships unsampled.
-    Expected escapes apply the closed-final defect rate to packed
-    pieces beyond the sampled count, so an accepted lot with defects
-    in sample still carries a priced exposure instead of a clean
-    verdict. Packed orders with no closed final sample are named
-    separately: their exposure is unknown, not zero. Critical defect
-    records on final inspections are counted alongside, because one
-    critical escape outweighs the rate arithmetic. The estimate is
-    stated as such: multiple finals pool their samples, and packed
-    quantity excludes held cartons.
-    """
-    threshold = v.parse_decimal(escape_threshold, "escape_threshold")
-    if threshold <= 0:
-        raise out_of_range("escape_threshold must be positive", field="escape_threshold")
-    escape_rows = session.fetchall(
+@board(
     "SELECT po.code AS po, b.code AS buyer, po.ship_date,"
     " COALESCE((SELECT SUM(c.quantity) FROM cartons c"
     "   WHERE c.po_id = po.id AND c.status != 'held'), 0) AS packed,"
@@ -88,74 +66,51 @@ def defect_escape_board(
     " FROM purchase_orders po JOIN buyers b ON b.id = po.buyer_id"
     " WHERE po.status IN ('confirmed', 'in_production')"
     " ORDER BY po.ship_date, po.code",
-        (),
-    )
-    entries: list[Payload] = []
-    total_expected = Decimal(0)
-    for escape_row in escape_rows:
-        packed = row_int(escape_row, "packed")
-        sampled = row_int(escape_row, "sampled")
-        defects = row_int(escape_row, "defects")
-        critical = row_int(escape_row, "critical_defects")
-        unsampled = max(packed - sampled, 0)
-        rate = Decimal(defects) / sampled if sampled else None
-        expected = Decimal(unsampled) * rate if rate is not None else None
-        if expected is not None:
-            total_expected += expected
-        if packed and not sampled:
-            state = "uninspected_packed"
-        elif expected is not None and expected >= threshold:
-            state = "escape_risk"
-        elif expected is not None and expected >= 1:
-            state = "escape_watch"
-        elif packed:
-            state = "contained"
-        else:
-            state = "not_packed"
-        entries.append(
-            {
-                "po": escape_row["po"],
-                "buyer": escape_row["buyer"],
-                "ship_date": escape_row["ship_date"],
-                "packed": packed,
-                "sampled": sampled,
-                "defects_found": defects,
-                "defect_rate_pct": v.quantize(rate * 100) if rate is not None else None,
-                "unsampled_packed": unsampled,
-                "expected_escapes": v.quantize(expected) if expected is not None else None,
-                "critical_defects": critical,
-                "state": state,
-            }
-        )
-    entries.sort(
-        key=lambda entry: (
-            entry["expected_escapes"] is None,
-            -Decimal(str(entry["expected_escapes"] or 0)),
-            str(entry["po"]),
-        )
-    )
-    risk = [entry for entry in entries if entry["state"] == "escape_risk"]
-    uninspected = [entry for entry in entries if entry["state"] == "uninspected_packed"]
-    watch = [entry for entry in entries if entry["state"] == "escape_watch"]
-    verdict = (
-    "escape_risk_present"
-        if risk
-        else "uninspected_packed_present"
-        if uninspected
-        else "escape_watch_present"
-        if watch
-        else "escapes_contained"
-        if any(entry["packed"] for entry in entries)
-        else "clear"
-    )
-    return board_payload(
-        as_of,
-        entries,
-        verdict,
-        escape_threshold=str(v.quantize(threshold)),
-        open_orders=len(entries),
-        escape_risk_orders=[entry["po"] for entry in risk],
-        uninspected_packed_orders=[entry["po"] for entry in uninspected],
-        total_expected_escapes=str(v.quantize(total_expected)),
-        critical_defects=sum(row_int(row, "critical_defects") for row in escape_rows),
-    )
+    "po; buyer; ship_date; packed; sampled; defects_found=defects;"
+    " _rate=defects / sampled if sampled else None;"
+    " defect_rate_pct=q(_rate * 100) if _rate is not None else None;"
+    " unsampled_packed=max(packed - sampled, 0);"
+    " _expected=unsampled_packed * _rate if _rate is not None else None;"
+    " expected_escapes=q(_expected) if _expected is not None else None;"
+    " critical_defects;"
+    " state='uninspected_packed' if packed and not sampled"
+    "   else 'escape_risk'"
+    "     if _expected is not None and _expected >= threshold"
+    "   else 'escape_watch'"
+    "     if _expected is not None and _expected >= 1"
+    "   else 'contained' if packed else 'not_packed'",
+    "'escape_risk_present' if n_state('escape_risk')"
+    " else 'uninspected_packed_present' if n_state('uninspected_packed')"
+    " else 'escape_watch_present' if n_state('escape_watch')"
+    " else 'escapes_contained' if total('packed') else 'clear'",
+    "escape_threshold=str(q(threshold)); open_orders=len(entries);"
+    " escape_risk_orders=names_where('state', 'escape_risk', 'po');"
+    " uninspected_packed_orders="
+    "   names_where('state', 'uninspected_packed', 'po');"
+    " total_expected_escapes=str(q(dec(sum("
+    "   item['_expected'] for item in intermediates"
+    "   if item['_expected'] is not None))));"
+    " critical_defects=total('critical_defects')",
+    sort_by="(expected_escapes is None,"
+    " -expected_escapes if expected_escapes is not None else dec(0), po)",
+)
+def defect_escape_board(
+    session: Session, *, as_of: date, escape_threshold: str = "5"
+) -> dict[str, object]:
+    """Expected defect escapes in packed quantity, per open order.
+
+    A final inspection samples; the packed remainder ships unsampled.
+    Expected escapes apply the closed-final defect rate to packed
+    pieces beyond the sampled count, so an accepted lot with defects
+    in sample still carries a priced exposure instead of a clean
+    verdict. Packed orders with no closed final sample are named
+    separately: their exposure is unknown, not zero. Critical defect
+    records on final inspections are counted alongside, because one
+    critical escape outweighs the rate arithmetic. The estimate is
+    stated as such: multiple finals pool their samples, and packed
+    quantity excludes held cartons.
+    """
+    threshold = v.parse_decimal(escape_threshold, "escape_threshold")
+    if threshold <= 0:
+        raise out_of_range("escape_threshold must be positive", field="escape_threshold")
+    return {"threshold": threshold}
