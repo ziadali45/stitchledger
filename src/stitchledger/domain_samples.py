@@ -15,9 +15,10 @@ from __future__ import annotations
 from datetime import date
 
 from stitchledger import validate as v
+from stitchledger.boards import board
 from stitchledger.errors import bad_transition, refuse
 from stitchledger.records import create_record, get_record
-from stitchledger.render import BoardResult, Payload, board_payload
+from stitchledger.render import BoardResult, Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
@@ -208,36 +209,24 @@ def approval_gate(session: Session, style_id: int, *, as_of: date) -> BoardResul
     }
 
 
-def sample_ageing(session: Session, *, as_of: date) -> BoardResult:
+@board(
+    "SELECT s.code, s.kind, s.round_no, s.sent_date, s.due_date,"
+    " st.code AS style_code,"
+    " (SELECT COUNT(*) FROM fit_comments fc WHERE fc.sample_id = s.id"
+    "   AND fc.severity = 'critical' AND fc.status != 'verified')"
+    "   AS critical_open"
+    " FROM samples s JOIN styles st ON st.id = s.style_id"
+    " WHERE s.status = 'sent' ORDER BY s.due_date, s.code",
+    "code; style_code; kind; round_no; sent_date; due_date;"
+    " days_waiting=days_since(sent_date);"
+    " days_overdue=max(days_since(due_date), 0); critical_open",
+    "'overdue' if sum(1 for entry in entries if entry['days_overdue'] > 0)"
+    " else 'clear'",
+    "awaiting=len(entries);"
+    " overdue=int(sum(1 for entry in entries if entry['days_overdue'] > 0))",
+)
+def sample_ageing(session: Session, *, as_of: date) -> None:
     """Sent samples awaiting a buyer decision, oldest due date first."""
-    sample_ageing_rows = session.fetchall(
-        "SELECT s.code, s.kind, s.round_no, s.sent_date, s.due_date,"
-        " st.code AS style_code,"
-        " (SELECT COUNT(*) FROM fit_comments fc WHERE fc.sample_id = s.id"
-        "   AND fc.severity = 'critical' AND fc.status != 'verified') AS critical_open"
-        " FROM samples s JOIN styles st ON st.id = s.style_id"
-        " WHERE s.status = 'sent' ORDER BY s.due_date, s.code"
-    )
-    ageing: list[Payload] = []
-    for row in sample_ageing_rows:
-        due = v.parse_date(row["due_date"], "due_date")
-        ageing.append(
-            {
-                "code": row["code"],
-                "style_code": row["style_code"],
-                "kind": row["kind"],
-                "round_no": row_int(row, "round_no"),
-                "sent_date": row["sent_date"],
-                "due_date": row["due_date"],
-                "days_waiting": (as_of - v.parse_date(row["sent_date"], "sent_date")).days,
-                "days_overdue": max((as_of - due).days, 0),
-                "critical_open": row_int(row, "critical_open"),
-            }
-        )
-    overdue = sum(1 for row in ageing if row_int(row, "days_overdue") > 0)
-    return board_payload(
-        as_of, ageing, "overdue" if overdue else "clear", awaiting=len(ageing), overdue=overdue
-    )
 
 
 def create_cut_plan(session: Session, raw: dict[str, object], *, actor: str) -> Payload:
