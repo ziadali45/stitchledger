@@ -132,6 +132,7 @@ def declared_board(
             if isinstance(value, int) and not isinstance(value, bool):
                 totals[f"total_{column}"] = cast(int, totals.get(f"total_{column}", 0)) + value
     entries: list[Payload] = []
+    intermediates: list[Payload] = []
     for row in rows:
         env: dict[str, object] = {
             **_helpers(as_of),
@@ -141,18 +142,23 @@ def declared_board(
             "as_of": as_of,
         }
         entry: Payload = {}
+        intermediate: Payload = {}
         for name, expr in field_specs:
             value = model_expr(expr, env)
             env[name] = value
-            if not name.startswith("_"):
+            if name.startswith("_"):
+                intermediate[name] = value
+            else:
                 entry[name] = value
         entries.append(entry)
+        intermediates.append(intermediate)
     if sort_by:
         entries.sort(key=lambda entry: model_expr(sort_by, {**_helpers(as_of), **entry}))  # type: ignore[arg-type,return-value]
     board_env: dict[str, object] = {
         **_helpers(as_of),
         **(extra or {}),
         **_entry_helpers(entries),
+        "intermediates": intermediates,
         "as_of": as_of,
     }
     verdict_value = model_expr(verdict, board_env)
