@@ -174,6 +174,7 @@ MODEL_CALLS = {
     "range",
     "paired_lengths",
     "enumerate",
+    "zip",
 }
 
 
@@ -420,6 +421,7 @@ def model_expr(expr: str, env: dict[str, object]) -> object:
                     "range": range,
                     "paired_lengths": paired_lengths,
                     "enumerate": enumerate,
+                    "zip": zip,
                 }
                 return cast(Callable[..., object], helpers[node.func.id])(*args)
             if isinstance(node.func, ast.Name) and node.func.id == "Decimal":
