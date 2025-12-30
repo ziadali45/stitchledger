@@ -105,6 +105,7 @@ def declared_board(
     counts: str = "",
     *,
     sort_by: str = "",
+    keep: str = "",
     extra: dict[str, object] | None = None,
 ) -> Payload:
     """Run one declared board: query, shape entries, verdict, counts.
@@ -117,7 +118,10 @@ def declared_board(
     verdict and count expressions see ``entries`` and its aggregates.
     ``extra`` carries board parameters (thresholds, horizons) into
     every expression. ``sort_by`` is an entry expression for boards
-    whose order is not the query order.
+    whose order is not the query order. ``keep`` is an entry
+    expression filtering the emitted rows; verdict and counts still
+    see every entry, so a board can report only its exceptions
+    while counting the whole book.
     """
     field_specs = model_assignments(fields)
     rows = session.fetchall(sql, params)  # type: ignore[arg-type]
@@ -153,7 +157,12 @@ def declared_board(
         entries.append(entry)
         intermediates.append(intermediate)
     if sort_by:
-        entries.sort(key=lambda entry: model_expr(sort_by, {**_helpers(as_of), **entry}))  # type: ignore[arg-type,return-value]
+        paired = sorted(
+            zip(entries, intermediates, strict=True),
+            key=lambda pair: model_expr(sort_by, {**_helpers(as_of), **pair[0]}),  # type: ignore[arg-type,return-value]
+        )
+        entries = [entry for entry, _ in paired]
+        intermediates = [intermediate for _, intermediate in paired]
     board_env: dict[str, object] = {
         **_helpers(as_of),
         **(extra or {}),
@@ -165,7 +174,16 @@ def declared_board(
     if not isinstance(verdict_value, str):
         fail("bad_board_verdict", "board verdict expression must answer text")
     count_values = {name: model_expr(expr, board_env) for name, expr in model_assignments(counts)}
-    return board_payload(as_of, entries, verdict_value, **count_values)
+    shown = (
+        [
+            entry
+            for entry in entries
+            if model_expr(keep, {**_helpers(as_of), **(extra or {}), **entry})
+        ]
+        if keep
+        else entries
+    )
+    return board_payload(as_of, shown, verdict_value, **count_values)
 
 
 def board(
@@ -176,6 +194,7 @@ def board(
     *,
     params: tuple[object, ...] = (),
     sort_by: str = "",
+    keep: str = "",
 ) -> Callable[[Callable[..., object]], Callable[..., Payload]]:
     """Declare one board on its function: SQL, fields, verdict, counts.
 
@@ -209,7 +228,7 @@ def board(
             )
             return declared_board(
                 session, as_of, sql, bound, fields, verdict, counts,
-                sort_by=sort_by, extra=dict(kwargs),
+                sort_by=sort_by, keep=keep, extra=dict(kwargs),
             )
 
         run.__wrapped__ = fn  # type: ignore[attr-defined]

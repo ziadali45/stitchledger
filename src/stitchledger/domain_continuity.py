@@ -18,7 +18,8 @@ from datetime import date
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.render import BoardResult, Payload, board_payload
+from stitchledger.boards import board
+from stitchledger.render import BoardResult, Payload
 from stitchledger.store import Session, row_decimal
 
 EXACT_ROLL_LIMIT = 24
@@ -210,51 +211,43 @@ def reservation_continuity_board(session: Session, *, min_dominant_bp: int = 900
     }
 
 
-def relaxation_board(session: Session, *, as_of: date, relaxation_days: int = 2) -> BoardResult:
+@board(
+    "SELECT code, fabric_code, colour, shade_lot, length_m,"
+    " received_date, status FROM fabric_rolls"
+    " WHERE status IN ('received', 'inspected', 'reserved')"
+    " ORDER BY received_date, code",
+    "code; fabric_code; colour; shade_lot; length_m; received_date; status;"
+    " age_days=days_since(received_date) if received_date else None;"
+    " _state='undated' if age_days is None"
+    "   else 'ready' if age_days >= window else 'relaxing'",
+    "'relaxing_present'"
+    " if sum(1 for item in intermediates if item['_state'] == 'relaxing')"
+    " else 'ready'"
+    "   if sum(1 for item in intermediates if item['_state'] == 'ready')"
+    " else 'no_stock'",
+    "relaxation_days=window;"
+    " ready_rolls=int(sum(1 for item in intermediates"
+    "   if item['_state'] == 'ready'));"
+    " ready_m=str(dec(sum(dec(entry['length_m'])"
+    "   for entry, item in zip(entries, intermediates)"
+    "   if item['_state'] == 'ready')));"
+    " relaxing_rolls=int(sum(1 for item in intermediates"
+    "   if item['_state'] == 'relaxing'));"
+    " relaxing_m=str(dec(sum(dec(entry['length_m'])"
+    "   for entry, item in zip(entries, intermediates)"
+    "   if item['_state'] == 'relaxing')));"
+    " undated_rolls=int(sum(1 for item in intermediates"
+    "   if item['_state'] == 'undated'))",
+    keep="age_days is None or age_days < window",
+    sort_by="(age_days is None, received_date, code)",
+)
+def relaxation_board(
+    session: Session, *, as_of: date, relaxation_days: int = 2
+) -> dict[str, int]:
     """Received rolls still inside their relaxation window before cutting.
 
     Knit rolls are unrolled and left to settle; cutting inside the
     window bakes growth into the panel. Rolls with no received date
     are counted separately -- unknown age is not ready age.
     """
-    window = v.require_range(relaxation_days, "relaxation_days", 0, 30)
-    relaxation_rows = session.fetchall(
-        "SELECT code, fabric_code, colour, shade_lot, length_m, received_date, status"
-        " FROM fabric_rolls WHERE status IN ('received', 'inspected', 'reserved')"
-        " ORDER BY received_date, code",
-        (),
-    )
-    ready: list[Payload] = []
-    relaxing: list[Payload] = []
-    undated: list[Payload] = []
-    for row in relaxation_rows:
-        if not row["received_date"]:
-            undated.append({**row, "age_days": None})
-            continue
-        age = (as_of - v.parse_date(row["received_date"], "received_date")).days
-        relaxation_board_entry = {**row, "age_days": age}
-        if age >= window:
-            ready.append(relaxation_board_entry)
-        else:
-            relaxing.append(relaxation_board_entry)
-
-    def metres(entries: list[Payload]) -> str:
-        return str(sum((row_decimal(e, "length_m") for e in entries), Decimal(0)))
-
-    if relaxing:
-        relaxation_board_verdict = "relaxing_present"
-    elif ready:
-        relaxation_board_verdict = "ready"
-    else:
-        relaxation_board_verdict = "no_stock"
-    return board_payload(
-        as_of,
-        relaxing + undated,
-        relaxation_board_verdict,
-        relaxation_days=window,
-        ready_rolls=len(ready),
-        ready_m=metres(ready),
-        relaxing_rolls=len(relaxing),
-        relaxing_m=metres(relaxing),
-        undated_rolls=len(undated),
-    )
+    return {"window": v.require_range(relaxation_days, "relaxation_days", 0, 30)}
