@@ -13,9 +13,10 @@ from datetime import date
 from decimal import Decimal
 
 from stitchledger import validate as v
+from stitchledger.boards import board
 from stitchledger.errors import StitchError, bad_transition, refuse
 from stitchledger.records import get_record
-from stitchledger.render import BoardResult, Payload, board_payload
+from stitchledger.render import BoardResult, Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int
 
@@ -159,22 +160,21 @@ def capa_status(session: Session, finding_id: int, *, as_of: date) -> BoardResul
     }
 
 
-def capa_overdue(session: Session, *, as_of: date) -> BoardResult:
+@board(
+    "SELECT c.code, c.action, c.owner, c.due_date, c.status,"
+    " f.code AS finding, f.severity FROM capa_actions c"
+    " JOIN audit_findings f ON f.id = c.finding_id"
+    " WHERE c.status NOT IN ('done', 'verified') AND c.due_date < ?"
+    " ORDER BY CASE f.severity WHEN 'critical' THEN 0"
+    "   WHEN 'major' THEN 1 ELSE 2 END, c.due_date",
+    "code; action; owner; due_date; status; finding; severity;"
+    " days_overdue=days_since(due_date)",
+    "'overdue' if entries else 'clear'",
+    "overdue=len(entries)",
+    params=("as_of",),
+)
+def capa_overdue(session: Session, *, as_of: date) -> None:
     """Every overdue CAPA action across findings, worst severity first."""
-    capa_overdue_rows = session.fetchall(
-        "SELECT c.code, c.action, c.owner, c.due_date, c.status,"
-        " f.code AS finding, f.severity FROM capa_actions c"
-        " JOIN audit_findings f ON f.id = c.finding_id"
-        " WHERE c.status NOT IN ('done', 'verified') AND c.due_date < ?"
-        " ORDER BY CASE f.severity WHEN 'critical' THEN 0 WHEN 'major' THEN 1 ELSE 2 END,"
-        " c.due_date",
-        (as_of.isoformat(),),
-    )
-    enriched = [
-        {**row, "days_overdue": (as_of - v.parse_date(row["due_date"], "due_date")).days}
-        for row in capa_overdue_rows
-    ]
-    return board_payload(as_of, enriched, "overdue" if enriched else "clear", overdue=len(enriched))
 
 
 def close_finding(session: Session, key: object, *, actor: str) -> Payload:
