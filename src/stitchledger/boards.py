@@ -21,6 +21,7 @@ from typing import cast
 
 from stitchledger import validate as v
 from stitchledger.calc_expr import model_assignments, model_expr
+from stitchledger.dates import business_days_between
 from stitchledger.errors import fail
 from stitchledger.render import Payload, board_payload
 from stitchledger.store import Session
@@ -60,6 +61,15 @@ def _helpers(as_of: date) -> dict[str, object]:
         "str_map": lambda pairs: {name: str(value) for name, value in pairs},
         "text_list": lambda value: value.split("\x1f") if value else [],
         "ageing_bucket": ageing_bucket,
+        "business_days_to": lambda value: business_days_between(
+            as_of, v.parse_date(value, "date")
+        ),
+        "business_days_until": lambda value: business_days_between(
+            as_of - timedelta(days=1), v.parse_date(value, "date")
+        ),
+        "shift_date": lambda value, days: (
+            v.parse_date(value, "date") + timedelta(days=days)
+        ).isoformat(),
     }
 
 
@@ -169,7 +179,9 @@ def declared_board(
     if sort_by:
         paired = sorted(
             zip(entries, intermediates, strict=True),
-            key=lambda pair: model_expr(sort_by, {**_helpers(as_of), **pair[0]}),  # type: ignore[arg-type,return-value]
+            key=lambda pair: model_expr(
+                sort_by, {**_helpers(as_of), **(extra or {}), **pair[0], **pair[1]}
+            ),  # type: ignore[arg-type,return-value]
         )
         entries = [entry for entry, _ in paired]
         intermediates = [intermediate for _, intermediate in paired]
