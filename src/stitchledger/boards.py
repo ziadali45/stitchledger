@@ -68,7 +68,7 @@ def _helpers(as_of: date) -> dict[str, object]:
             as_of - timedelta(days=1), v.parse_date(value, "date")
         ),
         "shift_date": lambda value, days: (
-            v.parse_date(value, "date") + timedelta(days=days)
+            v.parse_date(value, "date") + timedelta(days=int(days))
         ).isoformat(),
     }
 
@@ -108,6 +108,9 @@ def _entry_helpers(entries: list[Payload]) -> dict[str, object]:
         "names_where": lambda field, value, name: [
             entry[name] for entry in entries if entry.get(field) == value
         ],
+        "first_where": lambda field, value: next(
+            (entry for entry in entries if entry.get(field) == value), None
+        ),
         "counts_by": lambda field: {
             value: sum(1 for entry in entries if entry.get(field) == value)
             for value in dict.fromkeys(entry[field] for entry in entries)
