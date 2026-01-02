@@ -14,8 +14,9 @@ from datetime import date
 from decimal import Decimal
 
 from stitchledger import validate as v
+from stitchledger.boards import board
 from stitchledger.domain_booking_risk import booking_cutoff_board
-from stitchledger.render import BoardResult, Payload, board_payload
+from stitchledger.render import BoardResult, Payload
 from stitchledger.store import Session, row_int
 
 
@@ -134,7 +135,42 @@ def tna_slippage_board(session: Session, *, as_of: date) -> BoardResult:
     }
 
 
-def amendment_queue_board(session: Session, *, as_of: date, stale_days: int = 7) -> BoardResult:
+@board(
+    "SELECT a.code, a.kind, a.status, a.new_quantity, a.new_price_cents,"
+    " a.new_ship_date, substr(a.created_at, 1, 10) AS created_day,"
+    " po.code AS po, po.quantity, po.unit_price_cents, po.ship_date,"
+    " b.code AS buyer"
+    " FROM order_amendments a"
+    " JOIN purchase_orders po ON po.id = a.po_id"
+    " JOIN buyers b ON b.id = po.buyer_id"
+    " WHERE a.status IN ('proposed', 'approved')"
+    " ORDER BY a.created_at, a.code",
+    "code; kind; status; po; buyer; created_day;"
+    " age_days=max(days_since(created_day), 0);"
+    " value_delta_cents=int((new_quantity - quantity) * unit_price_cents"
+    "   if kind == 'quantity'"
+    "   else (new_price_cents - unit_price_cents) * quantity"
+    "   if kind == 'price' else 0);"
+    " ship_shift_days=between(ship_date, new_ship_date)"
+    "   if kind not in ('quantity', 'price') else None;"
+    " state='approved_unapplied' if status == 'approved'"
+    "   else 'stale_proposed' if age_days > stale_after"
+    "   else 'fresh_proposed'",
+    "'stale_amendments' if n_state('stale_proposed')"
+    " else 'approved_unapplied' if n_state('approved_unapplied')"
+    " else 'amendments_fresh' if entries else 'no_open_amendments'",
+    "stale_days=stale_after; open_amendments=len(entries);"
+    " proposed=n_where('status', 'proposed');"
+    " approved=n_state('approved_unapplied');"
+    " stale=n_state('stale_proposed');"
+    " net_value_delta_cents=int(total('value_delta_cents'));"
+    " gross_value_delta_cents=int(sum(abs(entry['value_delta_cents'])"
+    "   for entry in entries))",
+    sort_by="(-age_days, -abs(value_delta_cents), code)",
+)
+def amendment_queue_board(
+    session: Session, *, as_of: date, stale_days: int = 7
+) -> dict[str, int]:
     """Open buyer amendments by age and value impact.
 
     A proposed amendment older than the stale threshold is a buyer
@@ -143,91 +179,11 @@ def amendment_queue_board(session: Session, *, as_of: date, stale_days: int = 7)
     order does not yet reflect. Value delta is measured against the
     order as it stands today.
     """
-    stale_after = v.require_range(v.parse_int(stale_days, "stale_days"), "stale_days", 0, 365)
-    amendment_queue_rows = session.fetchall(
-        "SELECT a.code, a.kind, a.status, a.new_quantity, a.new_price_cents,"
-        " a.new_ship_date, substr(a.created_at, 1, 10) AS created_day,"
-        " po.code AS po, po.quantity, po.unit_price_cents, po.ship_date,"
-        " b.code AS buyer"
-        " FROM order_amendments a"
-        " JOIN purchase_orders po ON po.id = a.po_id"
-        " JOIN buyers b ON b.id = po.buyer_id"
-        " WHERE a.status IN ('proposed', 'approved')"
-        " ORDER BY a.created_at, a.code",
-        (),
-    )
-    amendment_queue_entries: list[Payload] = []
-    for row in amendment_queue_rows:
-        created = v.parse_date(row["created_day"], "created_at")
-        age_days = max((as_of - created).days, 0)
-        kind = str(row["kind"])
-        amendment_queue_quantity = row_int(row, "quantity")
-        price = row_int(row, "unit_price_cents")
-        if kind == "quantity":
-            delta = (row_int(row, "new_quantity") - amendment_queue_quantity) * price
-            shift: int | None = None
-        elif kind == "price":
-            delta = (row_int(row, "new_price_cents") - price) * amendment_queue_quantity
-            shift = None
-        else:
-            delta = 0
-            shift = (
-                v.parse_date(row["new_ship_date"], "new_ship_date")
-                - v.parse_date(row["ship_date"], "ship_date")
-            ).days
-        if row["status"] == "approved":
-            amendment_queue_state = "approved_unapplied"
-        elif age_days > stale_after:
-            amendment_queue_state = "stale_proposed"
-        else:
-            amendment_queue_state = "fresh_proposed"
-        amendment_queue_entries.append(
-            {
-                "code": row["code"],
-                "kind": kind,
-                "status": row["status"],
-                "po": row["po"],
-                "buyer": row["buyer"],
-                "created_day": row["created_day"],
-                "age_days": age_days,
-                "value_delta_cents": delta,
-                "ship_shift_days": shift,
-                "state": amendment_queue_state,
-            }
+    return {
+        "stale_after": v.require_range(
+            v.parse_int(stale_days, "stale_days"), "stale_days", 0, 365
         )
-    amendment_queue_entries.sort(
-        key=lambda item: (
-            -int(str(item["age_days"])),
-            -abs(int(str(item["value_delta_cents"]))),
-            str(item["code"]),
-        )
-    )
-    stale = [row for row in amendment_queue_entries if row["state"] == "stale_proposed"]
-    approved = [row for row in amendment_queue_entries if row["state"] == "approved_unapplied"]
-    if stale:
-        amendment_queue_verdict = "stale_amendments"
-    elif approved:
-        amendment_queue_verdict = "approved_unapplied"
-    elif amendment_queue_entries:
-        amendment_queue_verdict = "amendments_fresh"
-    else:
-        amendment_queue_verdict = "no_open_amendments"
-    return board_payload(
-        as_of,
-        amendment_queue_entries,
-        amendment_queue_verdict,
-        stale_days=stale_after,
-        open_amendments=len(amendment_queue_entries),
-        proposed=sum(1 for row in amendment_queue_entries if row["status"] == "proposed"),
-        approved=len(approved),
-        stale=len(stale),
-        net_value_delta_cents=sum(
-            int(str(row["value_delta_cents"])) for row in amendment_queue_entries
-        ),
-        gross_value_delta_cents=sum(
-            abs(int(str(row["value_delta_cents"]))) for row in amendment_queue_entries
-        ),
-    )
+    }
 
 
 __all__ = ["amendment_queue_board", "booking_cutoff_board", "tna_slippage_board"]
