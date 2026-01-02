@@ -19,6 +19,7 @@ from datetime import date
 from decimal import ROUND_CEILING, Decimal
 
 from stitchledger import validate as v
+from stitchledger.boards import board
 from stitchledger.dates import add_business_days, business_days_between
 from stitchledger.errors import refuse
 from stitchledger.render import BoardResult, Payload, board_payload
@@ -62,23 +63,23 @@ class OpenWork:
         return Decimal(self.days_left(as_of)) / work_days
 
 
-def open_work(session: Session) -> list[OpenWork]:
-    """Open orders with produced pieces, in one set-based query.
+# Open orders with produced pieces: the one remaining-work definition
+# shared by dispatch, sequencing and the schedule capacity profile.
+OPEN_WORK_SQL = (
+    "SELECT po.code AS po, b.code AS buyer, s.code AS style, po.ship_date,"
+    " po.quantity, s.smv_minutes,"
+    " COALESCE((SELECT SUM(pe.produced) FROM production_entries pe"
+    "           WHERE pe.po_id = po.id), 0) AS produced"
+    " FROM purchase_orders po"
+    " JOIN buyers b ON b.id = po.buyer_id"
+    " JOIN styles s ON s.id = po.style_id"
+    " WHERE po.status IN ('confirmed', 'in_production')"
+)
 
-    Shared by dispatch and the schedule capacity profile so remaining
-    work has one definition.
-    """
-    _open_work_rows = session.fetchall(
-        "SELECT po.code AS po, b.code AS buyer, s.code AS style, po.ship_date,"
-        " po.quantity, s.smv_minutes,"
-        " COALESCE((SELECT SUM(pe.produced) FROM production_entries pe"
-        "           WHERE pe.po_id = po.id), 0) AS produced"
-        " FROM purchase_orders po"
-        " JOIN buyers b ON b.id = po.buyer_id"
-        " JOIN styles s ON s.id = po.style_id"
-        " WHERE po.status IN ('confirmed', 'in_production')"
-        " ORDER BY po.ship_date, po.code"
-    )
+
+def open_work(session: Session) -> list[OpenWork]:
+    """Open orders with produced pieces, in one set-based query."""
+    _open_work_rows = session.fetchall(OPEN_WORK_SQL + " ORDER BY po.ship_date, po.code")
     return [
         OpenWork(
             po=str(row["po"]),
@@ -115,63 +116,46 @@ def ratio_text(ratio: Decimal | None) -> str | None:
     return None if ratio is None else str(v.quantize(ratio, "0.001"))
 
 
-def dispatch_board(session: Session, *, as_of: date, efficiency_bp: int = 8000) -> BoardResult:
+@board(
+    f"SELECT * FROM ({OPEN_WORK_SQL}) ORDER BY ship_date, po",  # noqa: S608
+    "po; buyer; style; ship_date;"
+    " remaining_pieces=max(quantity - produced, 0);"
+    " _minutes=remaining_pieces * dec(smv_minutes);"
+    " remaining_minutes=str(q(_minutes));"
+    " business_days_left=business_days_to(ship_date);"
+    " _ratio=business_days_left / (_minutes / capacity) if _minutes else 999;"
+    " critical_ratio=str(q(_ratio, '0.001'));"
+    " state='finished' if not _minutes"
+    "   else 'expedite' if _ratio < 1"
+    "   else 'tight' if _ratio < 1.5 else 'feasible'",
+    "'expedite' if n_state('expedite')"
+    " else 'tight' if n_state('tight')"
+    " else 'feasible' if len(entries) > len(finished) else 'clear'",
+    "active_lines=line_count;"
+    " daily_capacity_minutes=str(q(capacity));"
+    " open_orders=open_orders; finished_orders=finished;"
+    " expedite_orders=[entry['po'] for entry in entries"
+    "   if entry['state'] == 'expedite'];"
+    " total_remaining_minutes=str(q(dec(total('remaining_minutes'))))",
+    keep="state != 'finished'",
+    sort_by="(_ratio, ship_date, po)",
+)
+def dispatch_board(
+    session: Session, *, as_of: date, efficiency_bp: int = 8000
+) -> dict[str, object]:
     """Open orders ranked by critical ratio, most urgent first.
 
     Orders with no remaining work are reported separately as finished
     rather than ranked: they need shipment, not sewing capacity.
     """
-    capacity_per_day, line_count = daily_capacity(session, efficiency_bp)
+    capacity, line_count = daily_capacity(session, efficiency_bp)
     work = open_work(session)
-    ranked: list[tuple[Decimal, OpenWork]] = []
-    finished: list[str] = []
-    for order in work:
-        ratio = order.critical_ratio(as_of, capacity_per_day)
-        if ratio is None:
-            finished.append(order.po)
-        else:
-            ranked.append((ratio, order))
-    ranked.sort(key=lambda pair: (pair[0], pair[1].ship_date, pair[1].po))
-    dispatch_board_rows: list[Payload] = []
-    expedite: list[str] = []
-    for ratio, order in ranked:
-        dispatch_board_state = (
-            "expedite" if ratio < 1 else "tight" if ratio < Decimal("1.5") else "feasible"
-        )
-        if dispatch_board_state == "expedite":
-            expedite.append(order.po)
-        dispatch_board_rows.append(
-            {
-                "po": order.po,
-                "buyer": order.buyer,
-                "style": order.style,
-                "ship_date": order.ship_date.isoformat(),
-                "remaining_pieces": order.remaining_pieces,
-                "remaining_minutes": str(v.quantize(order.remaining_minutes, "0.01")),
-                "business_days_left": order.days_left(as_of),
-                "critical_ratio": ratio_text(ratio),
-                "state": dispatch_board_state,
-            }
-        )
-    total_minutes = sum((order.remaining_minutes for _, order in ranked), Decimal(0))
-    dispatch_board_verdict = (
-        "expedite"
-        if expedite
-        else "tight"
-        if dispatch_board_rows and dispatch_board_rows[0]["state"] == "tight"
-        else "feasible"
-    )
-    return board_payload(
-        as_of,
-        dispatch_board_rows,
-        dispatch_board_verdict if dispatch_board_rows else "clear",
-        active_lines=line_count,
-        daily_capacity_minutes=str(v.quantize(capacity_per_day, "0.01")),
-        open_orders=len(work),
-        finished_orders=finished,
-        expedite_orders=expedite,
-        total_remaining_minutes=str(v.quantize(total_minutes, "0.01")),
-    )
+    return {
+        "capacity": capacity,
+        "line_count": line_count,
+        "open_orders": len(work),
+        "finished": [order.po for order in work if order.remaining_minutes == 0],
+    }
 
 
 def _rule_key(
