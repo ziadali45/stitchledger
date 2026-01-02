@@ -12,11 +12,12 @@ behind a future date.
 from __future__ import annotations
 
 from datetime import date, timedelta
-from decimal import Decimal
 
 from stitchledger import validate as v
+from stitchledger.boards import board
+from stitchledger.errors import fail
 from stitchledger.records import get_record
-from stitchledger.render import BoardResult, Payload, board_payload, dated_payload
+from stitchledger.render import BoardResult, Payload, dated_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
@@ -124,72 +125,82 @@ def buyer_compliance(session: Session, buyer_id: int, *, as_of: date) -> BoardRe
     }
 
 
-def cash_forecast(session: Session, *, as_of: date, weeks: int = 8) -> BoardResult:
-    """Invoice balances and LC milestones due per ISO week."""
+# Money already owed, one row per item with its ISO-week Monday.
+_CASH_ITEMS = (
+    "SELECT due_date, amount_cents - paid_cents AS amount, 'invoice' AS kind"
+    " FROM invoices WHERE status IN ('issued', 'part_paid', 'overdue')"
+    " AND amount_cents > paid_cents"
+    " UNION ALL"
+    " SELECT due_date, amount_cents, 'lc' FROM lc_milestones"
+    " WHERE status IN ('pending', 'due', 'overdue')"
+)
+_WEEK_OF = (
+    "date(due_date, '-' || ((CAST(strftime('%w', due_date) AS INTEGER) + 6) % 7)"
+    " || ' days')"
+)
+
+
+@board(
+    "WITH RECURSIVE slots(week_start) AS ("  # noqa: S608
+    " SELECT ? UNION ALL SELECT date(week_start, '+7 days') FROM slots"
+    " WHERE week_start < date(?, '-7 days')),"
+    f" items AS ({_CASH_ITEMS}),"
+    " grouped AS ("
+    f"  SELECT MAX({_WEEK_OF}, ?) AS week_start,"
+    "   SUM(CASE WHEN kind = 'invoice' THEN amount ELSE 0 END) AS invoices_cents,"
+    "   SUM(CASE WHEN kind = 'lc' THEN amount ELSE 0 END) AS lc_cents,"
+    "   COUNT(*) AS items"
+    "  FROM items"
+    f"  WHERE {_WEEK_OF} < ?"
+    "  GROUP BY 1)"
+    " SELECT s.week_start,"
+    "  COALESCE(g.invoices_cents, 0) AS invoices_cents,"
+    "  COALESCE(g.lc_cents, 0) AS lc_cents,"
+    "  COALESCE(g.items, 0) AS items,"
+    "  SUM(COALESCE(g.invoices_cents, 0) + COALESCE(g.lc_cents, 0))"
+    "    OVER (ORDER BY s.week_start) AS cumulative_cents"
+    " FROM slots s LEFT JOIN grouped g ON g.week_start = s.week_start"
+    " ORDER BY s.week_start",
+    "week_start; invoices_cents; lc_cents;"
+    " total_cents=invoices_cents + lc_cents; cumulative_cents; items",
+    "'overdue_receivables' if overdue_cents else 'scheduled'",
+    "weeks=week_count; overdue_cents=overdue_cents;"
+    " beyond_horizon_cents=beyond_cents;"
+    " forecast_total_cents=total('total_cents');"
+    " forecast_total_usd=v.format_money(total('total_cents'));"
+    " collection_share_pct=pct_text(total('total_cents'),"
+    "   total('total_cents') + beyond_cents)"
+    "   if total('total_cents') + beyond_cents else '100.00'",
+    params=("monday", "horizon_end", "monday", "horizon_end"),
+)
+def cash_forecast(
+    session: Session, *, as_of: date, weeks: int = 8
+) -> dict[str, object]:
+    """Invoice balances and LC milestones due per ISO week.
+
+    Overdue amounts are pulled into the first week so they cannot
+    hide behind a future date, and named separately in the counts;
+    amounts beyond the horizon are named, never silently dropped.
+    """
     week_count = v.require_range(v.parse_int(weeks, "weeks"), "weeks", 1, 52)
     monday = as_of - timedelta(days=as_of.weekday())
-    buckets: dict[date, dict[str, int]] = {
-        monday + timedelta(weeks=offset): {"invoices_cents": 0, "lc_cents": 0, "items": 0}
-        for offset in range(week_count)
+    horizon_end = monday + timedelta(weeks=week_count)
+    totals = session.fetchone(
+        f"WITH items AS ({_CASH_ITEMS})"  # noqa: S608
+        " SELECT"
+        f"  COALESCE(SUM(CASE WHEN {_WEEK_OF} < ? THEN amount END), 0)"
+        "    AS overdue_cents,"
+        f"  COALESCE(SUM(CASE WHEN {_WEEK_OF} >= ? THEN amount END), 0)"
+        "    AS beyond_cents"
+        " FROM items",
+        (monday.isoformat(), horizon_end.isoformat()),
+    )
+    if totals is None:  # aggregate without GROUP BY always answers
+        fail("bad_row_value", "cash forecast totals query returned no row")
+    return {
+        "week_count": week_count,
+        "monday": monday.isoformat(),
+        "horizon_end": horizon_end.isoformat(),
+        "overdue_cents": row_int(totals, "overdue_cents"),
+        "beyond_cents": row_int(totals, "beyond_cents"),
     }
-    overdue_cents = 0
-    beyond_cents = 0
-
-    def place(due: date, amount: int, key: str) -> None:
-        nonlocal overdue_cents, beyond_cents
-        week = due - timedelta(days=due.weekday())
-        if week < monday:
-            overdue_cents += amount
-            week = monday
-        if week not in buckets:
-            beyond_cents += amount
-            return
-        buckets[week][key] += amount
-        buckets[week]["items"] += 1
-
-    cash_forecast_invoices = session.fetchall(
-        "SELECT due_date, amount_cents - paid_cents AS outstanding FROM invoices"
-        " WHERE status IN ('issued', 'part_paid', 'overdue')"
-        " AND amount_cents > paid_cents"
-    )
-    for row in cash_forecast_invoices:
-        place(
-            v.parse_date(row["due_date"], "due_date"), row_int(row, "outstanding"), "invoices_cents"
-        )
-    milestones = session.fetchall(
-        "SELECT due_date, amount_cents FROM lc_milestones"
-        " WHERE status IN ('pending', 'due', 'overdue')"
-    )
-    for row in milestones:
-        place(v.parse_date(row["due_date"], "due_date"), row_int(row, "amount_cents"), "lc_cents")
-    cash_forecast_rows: list[Payload] = []
-    cumulative = 0
-    for week in sorted(buckets):
-        bucket = buckets[week]
-        cash_forecast_total = bucket["invoices_cents"] + bucket["lc_cents"]
-        cumulative += cash_forecast_total
-        cash_forecast_rows.append(
-            {
-                "week_start": week.isoformat(),
-                "invoices_cents": bucket["invoices_cents"],
-                "lc_cents": bucket["lc_cents"],
-                "total_cents": cash_forecast_total,
-                "cumulative_cents": cumulative,
-                "items": bucket["items"],
-            }
-        )
-    return board_payload(
-        as_of,
-        cash_forecast_rows,
-        "overdue_receivables" if overdue_cents else "scheduled",
-        weeks=week_count,
-        overdue_cents=overdue_cents,
-        beyond_horizon_cents=beyond_cents,
-        forecast_total_cents=cumulative,
-        forecast_total_usd=v.format_money(cumulative),
-        collection_share_pct=str(
-            v.quantize(Decimal(cumulative * 100) / Decimal(cumulative + beyond_cents))
-        )
-        if cumulative + beyond_cents
-        else "100.00",
-    )
