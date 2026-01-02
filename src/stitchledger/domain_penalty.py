@@ -16,9 +16,10 @@ from datetime import date
 from decimal import Decimal
 
 from stitchledger import validate as v
+from stitchledger.boards import board
 from stitchledger.errors import bad_transition, refuse
 from stitchledger.records import create_record, get_record
-from stitchledger.render import BoardResult, Payload, board_payload, dated_payload
+from stitchledger.render import Payload, dated_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
@@ -179,59 +180,43 @@ def waive_accrual(session: Session, accrual_id: int, *, reason: str, actor: str)
         return waived
 
 
-def penalty_exposure(session: Session, *, as_of: date) -> BoardResult:
+@board(
+    "SELECT po.code AS po_code, b.code AS buyer_code, po.ship_date,"
+    " po.quantity * po.unit_price_cents AS order_value_cents,"
+    " po.penalty_bp_per_week,"
+    " COALESCE(SUM(CASE WHEN pa.status = 'accrued'"
+    "     THEN pa.amount_cents END), 0) AS accrued_cents,"
+    " COALESCE(SUM(CASE WHEN pa.status = 'invoiced'"
+    "     THEN pa.amount_cents END), 0) AS invoiced_cents,"
+    " COALESCE(SUM(CASE WHEN pa.status = 'waived'"
+    "     THEN pa.amount_cents END), 0) AS waived_cents,"
+    " COALESCE(MAX(pa.week_no), 0) AS weeks_accrued"
+    " FROM purchase_orders po JOIN buyers b ON b.id = po.buyer_id"
+    " LEFT JOIN penalty_accruals pa ON pa.po_id = po.id"
+    " WHERE po.penalty_bp_per_week > 0"
+    " AND po.status IN ('confirmed', 'in_production', 'shipped')"
+    " GROUP BY po.id ORDER BY po.ship_date, po.code",
+    "po_code; buyer_code; ship_date; order_value_cents; weeks_accrued;"
+    " accrued_cents; invoiced_cents; waived_cents;"
+    " open_cents=accrued_cents + invoiced_cents;"
+    " open_usd=v.format_money(open_cents);"
+    " _cap=min(order_value_cents * cap_bp / 10000,"
+    "   order_value_cents * penalty_bp_per_week * 10000 / 10000);"
+    " _next=min(order_value_cents * penalty_bp_per_week"
+    "     * (weeks_accrued + 1) / 10000, _cap);"
+    " _prior=min(order_value_cents * penalty_bp_per_week"
+    "     * weeks_accrued / 10000, _cap);"
+    " next_week_cents=int(q(_next, '1')) - int(q(_prior, '1'));"
+    " cap_cents=int(q(_cap, '1'))",
+    "'exposure' if total('open_cents') else 'clear'",
+    "total_open_cents=total('open_cents');"
+    " total_open_usd=v.format_money(total('open_cents'))",
+)
+def penalty_exposure(
+    session: Session, *, as_of: date
+) -> dict[str, int]:
     """Open penalty exposure by order with next-week projection."""
-    rows = session.fetchall(
-        "SELECT po.code AS po_code, b.code AS buyer_code, po.ship_date,"
-        " po.quantity * po.unit_price_cents AS order_value_cents,"
-        " po.penalty_bp_per_week,"
-        " COALESCE(SUM(CASE WHEN pa.status = 'accrued' THEN pa.amount_cents END), 0)"
-        "   AS accrued_cents,"
-        " COALESCE(SUM(CASE WHEN pa.status = 'invoiced' THEN pa.amount_cents END), 0)"
-        "   AS invoiced_cents,"
-        " COALESCE(SUM(CASE WHEN pa.status = 'waived' THEN pa.amount_cents END), 0)"
-        "   AS waived_cents,"
-        " COALESCE(MAX(pa.week_no), 0) AS weeks_accrued"
-        " FROM purchase_orders po JOIN buyers b ON b.id = po.buyer_id"
-        " LEFT JOIN penalty_accruals pa ON pa.po_id = po.id"
-        " WHERE po.penalty_bp_per_week > 0"
-        " AND po.status IN ('confirmed', 'in_production', 'shipped')"
-        " GROUP BY po.id ORDER BY po.ship_date, po.code"
-    )
-    cap_bp = _cap_bp(session)
-    exposure: list[Payload] = []
-    for row in rows:
-        weeks = row_int(row, "weeks_accrued")
-        penalty_exposure_value = row_int(row, "order_value_cents")
-        bp = row_int(row, "penalty_bp_per_week")
-        next_week = accrual_amount(penalty_exposure_value, bp, weeks + 1, cap_bp) - accrual_amount(
-            penalty_exposure_value, bp, weeks, cap_bp
-        )
-        open_cents = row_int(row, "accrued_cents") + row_int(row, "invoiced_cents")
-        exposure.append(
-            {
-                "po_code": row["po_code"],
-                "buyer_code": row["buyer_code"],
-                "ship_date": row["ship_date"],
-                "order_value_cents": penalty_exposure_value,
-                "weeks_accrued": weeks,
-                "accrued_cents": row_int(row, "accrued_cents"),
-                "invoiced_cents": row_int(row, "invoiced_cents"),
-                "waived_cents": row_int(row, "waived_cents"),
-                "open_cents": open_cents,
-                "open_usd": v.format_money(open_cents),
-                "next_week_cents": next_week,
-                "cap_cents": accrual_amount(penalty_exposure_value, bp, 10_000, cap_bp),
-            }
-        )
-    total_open = sum(row_int(row, "open_cents") for row in exposure)
-    return board_payload(
-        as_of,
-        exposure,
-        "exposure" if total_open else "clear",
-        total_open_cents=total_open,
-        total_open_usd=v.format_money(total_open),
-    )
+    return {"cap_bp": _cap_bp(session)}
 
 
 def issue_debit_note(session: Session, raw: dict[str, object], *, actor: str) -> Payload:
