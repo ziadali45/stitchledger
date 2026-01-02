@@ -50,6 +50,7 @@ def _helpers(as_of: date) -> dict[str, object]:
         "as_of_text": as_of.isoformat(),
         "date_plus": lambda days: (as_of + timedelta(days=int(days))).isoformat(),
         "str_map": lambda pairs: {name: str(value) for name, value in pairs},
+        "text_list": lambda value: value.split("\x1f") if value else [],
     }
 
 
