@@ -34,6 +34,14 @@ def _pct_of(part: object, whole: object) -> Decimal:
     return v.quantize(Decimal(str(part)) * 100 / denominator)
 
 
+def ageing_bucket(days_overdue: int) -> str:
+    """Ageing bucket for an overdue-day count (not due, then widening)."""
+    for limit, name in ((0, "not_due"), (7, "1_7"), (30, "8_30"), (90, "31_90")):
+        if days_overdue <= limit:
+            return name
+    return "over_90"
+
+
 def _helpers(as_of: date) -> dict[str, object]:
     """Named exact helpers every declared board expression may call."""
     return {
@@ -51,6 +59,7 @@ def _helpers(as_of: date) -> dict[str, object]:
         "date_plus": lambda days: (as_of + timedelta(days=int(days))).isoformat(),
         "str_map": lambda pairs: {name: str(value) for name, value in pairs},
         "text_list": lambda value: value.split("\x1f") if value else [],
+        "ageing_bucket": ageing_bucket,
     }
 
 

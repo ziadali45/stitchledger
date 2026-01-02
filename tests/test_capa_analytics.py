@@ -10,7 +10,8 @@ from __future__ import annotations
 import pytest
 from tests.conftest import Cli
 
-from stitchledger.domain_capa_analytics import _bucket, severity_exposure
+from stitchledger.boards import ageing_bucket
+from stitchledger.domain_capa_analytics import severity_exposure
 
 
 def finding(factory: Cli, code: str, category: str, severity: str, due: str = "2026-04-15") -> None:
@@ -44,7 +45,7 @@ def action(factory: Cli, code: str, finding_code: str, due: str, owner: str) -> 
     ],
 )
 def test_ageing_bucket_boundaries(days: int, bucket: str) -> None:
-    assert _bucket(days) == bucket
+    assert ageing_bucket(days) == bucket
 
 
 @pytest.mark.parametrize(
