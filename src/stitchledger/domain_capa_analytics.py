@@ -27,6 +27,18 @@ from stitchledger.store import Session, row_int
 
 SEVERITY_WEIGHT = {"critical": 10, "major": 4, "minor": 1}
 
+# Per-action exposure in SQL, one ? for as_of: severity weight aged a
+# thirtieth per overdue day, rounded per action. The exact value is
+# never a half-cent (denominators 3/15/30 after reduction), so SQL
+# half-up dec_round matches the half-even quantize in Python.
+EXPOSURE_SQL = (
+    "dec_round(dec_mul("
+    " CASE f.severity WHEN 'critical' THEN 10"
+    "   WHEN 'major' THEN 4 ELSE 1 END,"
+    " dec_div(30 + MAX(CAST(julianday(?) - julianday(c.due_date)"
+    "   AS INTEGER), 0), 30)), 2)"
+)
+
 
 def severity_exposure(severity: str, days_overdue: int) -> Decimal:
     """Severity weight aged by a thirtieth per overdue day."""
@@ -84,14 +96,10 @@ def capa_ageing_board(session: Session, *, as_of: date) -> dict[str, object]:
             "exposure": str(v.quantize(Decimal(str(row["exposure"])))),
         }
         for row in session.fetchall(
-            "SELECT COALESCE(NULLIF(c.owner, ''), 'unassigned') AS owner,"
+            "SELECT COALESCE(NULLIF(c.owner, ''), 'unassigned') AS owner,"  # noqa: S608
             " COUNT(*) AS open_actions,"
             " SUM(CASE WHEN c.due_date < ? THEN 1 ELSE 0 END) AS overdue,"
-            " dec_sum(dec_round(dec_mul("
-            "   CASE f.severity WHEN 'critical' THEN 10"
-            "     WHEN 'major' THEN 4 ELSE 1 END,"
-            "   dec_div(30 + MAX(CAST(julianday(?) - julianday(c.due_date)"
-            "     AS INTEGER), 0), 30)), 2)) AS exposure"
+            f" dec_sum({EXPOSURE_SQL}) AS exposure"
             " FROM capa_actions c JOIN audit_findings f ON f.id = c.finding_id"
             " WHERE c.status NOT IN ('done', 'verified')"
             " GROUP BY owner ORDER BY exposure COLLATE DEC DESC, owner",
