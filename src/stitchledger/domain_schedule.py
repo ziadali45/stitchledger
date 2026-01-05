@@ -16,9 +16,10 @@ from datetime import date
 from decimal import Decimal
 
 from stitchledger import validate as v
+from stitchledger.boards import board
 from stitchledger.dates import business_days_between
 from stitchledger.records import get_record
-from stitchledger.render import BoardResult, Payload, board_payload
+from stitchledger.render import BoardResult, Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int
 
@@ -161,60 +162,39 @@ def required_output(
     }
 
 
-def order_board(session: Session, *, as_of: date, limit: int = 50) -> BoardResult:
+@board(
+    "SELECT po.code, po.quantity, po.ship_date, po.status,"
+    " COALESCE(cut.n, 0) AS cut, COALESCE(sewn.n, 0) AS sewn,"
+    " COALESCE(packed.n, 0) AS packed, COALESCE(cartoned.n, 0) AS cartoned"
+    " FROM purchase_orders po"
+    " LEFT JOIN (SELECT cp.po_id AS po_id, SUM(b.quantity) AS n FROM bundles b"
+    "   JOIN cut_plans cp ON cp.id = b.cut_plan_id GROUP BY cp.po_id) cut"
+    "   ON cut.po_id = po.id"
+    " LEFT JOIN (SELECT po_id, SUM(produced) AS n FROM production_entries"
+    "   GROUP BY po_id) sewn ON sewn.po_id = po.id"
+    " LEFT JOIN (SELECT po_id, SUM(quantity) AS n FROM finishing_entries"
+    "   WHERE process = 'pack' AND status = 'done' GROUP BY po_id) packed"
+    "   ON packed.po_id = po.id"
+    " LEFT JOIN (SELECT po_id, SUM(quantity) AS n FROM cartons"
+    "   WHERE status IN ('packed', 'labelled', 'shipped') GROUP BY po_id) cartoned"
+    "   ON cartoned.po_id = po.id"
+    " WHERE po.status IN ('confirmed', 'in_production')"
+    " ORDER BY po.ship_date, po.code LIMIT ?",
+    "purchase_order=code; status; quantity; ship_date;"
+    " business_days_to_ship=business_days_to(ship_date);"
+    " cut_pct=pct_text(cut, quantity) if quantity else '100.00';"
+    " sewn_pct=pct_text(sewn, quantity) if quantity else '100.00';"
+    " packed_pct=pct_text(packed, quantity) if quantity else '100.00';"
+    " cartoned_pct=pct_text(cartoned, quantity) if quantity else '100.00'",
+    "'overdue_orders' if sum(1 for entry in entries"
+    "   if entry['business_days_to_ship'] < 0) else 'on_schedule'",
+    "open_orders=len(entries);"
+    " overdue_orders=int(sum(1 for entry in entries"
+    "   if entry['business_days_to_ship'] < 0))",
+    params=("cap",),
+)
+def order_board(
+    session: Session, *, as_of: date, limit: int = 50
+) -> dict[str, int]:
     """Every open order with stage percentages, soonest ship first."""
-    cap = v.require_range(v.parse_int(limit, "limit"), "limit", 1, 500)
-    order_rows = session.fetchall(
-        "SELECT po.code, po.quantity, po.ship_date, po.status,"
-        " COALESCE(cut.n, 0) AS cut, COALESCE(sewn.n, 0) AS sewn,"
-        " COALESCE(packed.n, 0) AS packed, COALESCE(cartoned.n, 0) AS cartoned"
-        " FROM purchase_orders po"
-        " LEFT JOIN (SELECT cp.po_id AS po_id, SUM(b.quantity) AS n FROM bundles b"
-        "   JOIN cut_plans cp ON cp.id = b.cut_plan_id GROUP BY cp.po_id) cut"
-        "   ON cut.po_id = po.id"
-        " LEFT JOIN (SELECT po_id, SUM(produced) AS n FROM production_entries"
-        "   GROUP BY po_id) sewn ON sewn.po_id = po.id"
-        " LEFT JOIN (SELECT po_id, SUM(quantity) AS n FROM finishing_entries"
-        "   WHERE process = 'pack' AND status = 'done' GROUP BY po_id) packed"
-        "   ON packed.po_id = po.id"
-        " LEFT JOIN (SELECT po_id, SUM(quantity) AS n FROM cartons"
-        "   WHERE status IN ('packed', 'labelled', 'shipped') GROUP BY po_id) cartoned"
-        "   ON cartoned.po_id = po.id"
-        " WHERE po.status IN ('confirmed', 'in_production')"
-        " ORDER BY po.ship_date, po.code LIMIT ?",
-        (cap,),
-    )
-    board: list[Payload] = []
-    overdue = 0
-    for row in order_rows:
-        order_board_quantity = row_int(row, "quantity")
-        ship = v.parse_date(row["ship_date"], "ship_date")
-        order_board_days = business_days_between(as_of, ship)
-        if order_board_days < 0:
-            overdue += 1
-        board.append(
-            {
-                "purchase_order": row["code"],
-                "status": row["status"],
-                "quantity": order_board_quantity,
-                "ship_date": ship.isoformat(),
-                "business_days_to_ship": order_board_days,
-                "cut_pct": v.percent_text(row_int(row, "cut"), order_board_quantity, zero="100.00"),
-                "sewn_pct": v.percent_text(
-                    row_int(row, "sewn"), order_board_quantity, zero="100.00"
-                ),
-                "packed_pct": v.percent_text(
-                    row_int(row, "packed"), order_board_quantity, zero="100.00"
-                ),
-                "cartoned_pct": v.percent_text(
-                    row_int(row, "cartoned"), order_board_quantity, zero="100.00"
-                ),
-            }
-        )
-    return board_payload(
-        as_of,
-        board,
-        "overdue_orders" if overdue else "on_schedule",
-        open_orders=len(board),
-        overdue_orders=overdue,
-    )
+    return {"cap": v.require_range(v.parse_int(limit, "limit"), "limit", 1, 500)}
