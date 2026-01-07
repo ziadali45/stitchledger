@@ -43,6 +43,16 @@ def ageing_bucket(days_overdue: int) -> str:
     return "over_90"
 
 
+def peak_deviation(values: list[Decimal], baseline: Decimal) -> Decimal:
+    """Largest cumulative deviation from baseline, floored at zero."""
+    running = Decimal(0)
+    peak = Decimal(0)
+    for value in values:
+        running += value - baseline
+        peak = max(peak, running)
+    return peak
+
+
 def _helpers(as_of: date) -> dict[str, object]:
     """Named exact helpers every declared board expression may call."""
     return {
@@ -61,6 +71,7 @@ def _helpers(as_of: date) -> dict[str, object]:
         "str_map": lambda pairs: {name: str(value) for name, value in pairs},
         "text_list": lambda value: value.split("\x1f") if value else [],
         "ageing_bucket": ageing_bucket,
+        "peak_deviation": peak_deviation,
         "business_days_to": lambda value: business_days_between(
             as_of, v.parse_date(value, "date")
         ),
