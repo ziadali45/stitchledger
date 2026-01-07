@@ -11,15 +11,8 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import (
-    CalcResult,
-    Values,
-    calcs_from,
-    ceil,
-    model_rows,
-    paired_lengths,
-    pct,
-)
+from stitchledger.calc_expr import ceil, paired_lengths, pct
+from stitchledger.engine import CalcResult, Values, calcs_from, model_rows
 from stitchledger.engine import production as C
 from stitchledger.errors import out_of_range
 
