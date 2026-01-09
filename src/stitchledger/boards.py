@@ -72,6 +72,7 @@ def _helpers(as_of: date) -> dict[str, object]:
         "text_list": lambda value: value.split("\x1f") if value else [],
         "ageing_bucket": ageing_bucket,
         "peak_deviation": peak_deviation,
+        "take": lambda values, count: values[: int(count)],
         "business_days_to": lambda value: business_days_between(
             as_of, v.parse_date(value, "date")
         ),
