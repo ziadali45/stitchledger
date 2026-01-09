@@ -20,42 +20,16 @@ from datetime import date, timedelta
 
 from stitchledger import validate as v
 from stitchledger.boards import board
-from stitchledger.render import BoardResult, Payload, board_payload
-from stitchledger.store import Session, row_int
+from stitchledger.store import Session
 
-SKILLS = ("sewing", "overlock", "flatlock", "quality", "cutting", "pressing")
-EXPIRY_HORIZON_DAYS = 90
-
-
-def _certified(session: Session, as_of: date) -> dict[str, dict[str, object]]:
-    """Active, unexpired certification depth per declared skill."""
-    horizon = (as_of + timedelta(days=EXPIRY_HORIZON_DAYS)).isoformat()
-    _certified_rows = session.fetchall(
-        "SELECT skill, COUNT(DISTINCT operator_code) AS operators,"
-        " COUNT(DISTINCT CASE WHEN level = 'advanced' THEN operator_code END) AS advanced,"
-        " SUM(CASE WHEN expiry_date <= ? THEN 1 ELSE 0 END) AS expiring_soon"
-        " FROM operator_certifications"
-        " WHERE status = 'active' AND expiry_date >= ? GROUP BY skill",
-        (horizon, as_of.isoformat()),
-    )
-    depth: dict[str, dict[str, object]] = {
-        skill: {"skill": skill, "operators": 0, "advanced": 0, "expiring_soon": 0}
-        for skill in SKILLS
-    }
-    for row in _certified_rows:
-        depth[str(row["skill"])] = {
-            "skill": row["skill"],
-            "operators": row_int(row, "operators"),
-            "advanced": row_int(row, "advanced"),
-            "expiring_soon": row_int(row, "expiring_soon"),
-        }
-    return depth
+_SKILLS_SQL = (
+    "WITH skills(skill) AS (VALUES ('sewing'), ('overlock'), ('flatlock'),"
+    " ('quality'), ('cutting'), ('pressing'))"
+)
 
 
 @board(
-    "WITH skills(skill) AS (VALUES ('sewing'), ('overlock'), ('flatlock'),"
-    " ('quality'), ('cutting'), ('pressing'))"
-    " SELECT skills.skill,"
+    _SKILLS_SQL + " SELECT skills.skill,"  # noqa: S608
     " COUNT(DISTINCT c.operator_code) AS operators,"
     " COUNT(DISTINCT CASE WHEN c.level = 'advanced'"
     "     THEN c.operator_code END) AS advanced,"
@@ -84,7 +58,39 @@ def skill_coverage_board(session: Session, *, as_of: date) -> None:
     """Certified depth per skill; one operator is a single point of failure."""
 
 
-def cross_training_plan(session: Session, *, as_of: date, target_per_skill: int = 3) -> BoardResult:
+@board(
+    _SKILLS_SQL  # noqa: S608
+    + " SELECT skills.skill,"
+    " COUNT(DISTINCT c.operator_code) AS certified,"
+    " (SELECT group_concat(operator_code, char(31)) FROM ("
+    "   SELECT lo.operator_code FROM line_operators lo"
+    "   WHERE lo.status = 'active' AND lo.skill_grade IN ('A', 'B')"
+    "   AND NOT EXISTS (SELECT 1 FROM operator_certifications oc"
+    "     WHERE oc.operator_code = lo.operator_code"
+    "     AND oc.skill = skills.skill AND oc.status = 'active'"
+    "     AND oc.expiry_date >= ?)"
+    "   ORDER BY lo.skill_grade, lo.operator_code)) AS candidates_text"
+    " FROM skills LEFT JOIN operator_certifications c"
+    "   ON c.skill = skills.skill AND c.status = 'active'"
+    "   AND c.expiry_date >= ?"
+    " GROUP BY skills.skill",
+    "skill; certified; target=target;"
+    " deficit=max(target - certified, 0);"
+    " candidates=take(text_list(candidates_text), deficit);"
+    " unfillable=deficit - len(candidates)",
+    "'roster_cannot_fill' if total('unfillable')"
+    " else 'training_needed'"
+    "   if sum(1 for entry in entries if entry['deficit']) else 'depth_met'",
+    "target_per_skill=target;"
+    " skills_below_target=int(sum(1 for entry in entries if entry['deficit']));"
+    " total_deficit=total('deficit'); unfillable=total('unfillable')",
+    params=("as_of", "as_of"),
+    keep="deficit > 0",
+    sort_by="(-deficit, skill)",
+)
+def cross_training_plan(
+    session: Session, *, as_of: date, target_per_skill: int = 3
+) -> dict[str, int]:
     """Deficit per skill against target depth, with named trainee candidates.
 
     Candidates are active grade A/B line operators not already
@@ -92,63 +98,7 @@ def cross_training_plan(session: Session, *, as_of: date, target_per_skill: int 
     nobody is a wish, so each deficit carries its people or states
     that the roster cannot fill it.
     """
-    target = v.require_range(target_per_skill, "target_per_skill", 1, 50)
-    depth = _certified(session, as_of)
-    cross_training_operators = session.fetchall(
-        "SELECT operator_code, name, skill_grade FROM line_operators"
-        " WHERE status = 'active' AND skill_grade IN ('A', 'B')"
-        " ORDER BY skill_grade, operator_code",
-        (),
-    )
-    certified_pairs = {
-        (str(row["operator_code"]), str(row["skill"]))
-        for row in session.fetchall(
-            "SELECT operator_code, skill FROM operator_certifications"
-            " WHERE status = 'active' AND expiry_date >= ?",
-            (as_of.isoformat(),),
-        )
-    }
-    cross_training_rows: list[Payload] = []
-    total_deficit = 0
-    unfillable = 0
-    for skill in SKILLS:
-        current = int(str(depth[skill]["operators"]))
-        deficit = max(target - current, 0)
-        if not deficit:
-            continue
-        candidates = [
-            str(operator["operator_code"])
-            for operator in cross_training_operators
-            if (str(operator["operator_code"]), skill) not in certified_pairs
-        ][:deficit]
-        total_deficit += deficit
-        unfillable += deficit - len(candidates)
-        cross_training_rows.append(
-            {
-                "skill": skill,
-                "certified": current,
-                "target": target,
-                "deficit": deficit,
-                "candidates": candidates,
-                "unfillable": deficit - len(candidates),
-            }
-        )
-    cross_training_rows.sort(key=lambda item: (-int(str(item["deficit"])), str(item["skill"])))
-    if unfillable:
-        cross_training_verdict = "roster_cannot_fill"
-    elif cross_training_rows:
-        cross_training_verdict = "training_needed"
-    else:
-        cross_training_verdict = "depth_met"
-    return board_payload(
-        as_of,
-        cross_training_rows,
-        cross_training_verdict,
-        target_per_skill=target,
-        skills_below_target=len(cross_training_rows),
-        total_deficit=total_deficit,
-        unfillable=unfillable,
-    )
+    return {"target": v.require_range(target_per_skill, "target_per_skill", 1, 50)}
 
 
 @board(
