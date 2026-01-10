@@ -13,16 +13,14 @@ tardiness against ship dates, so rule choice is measured, not argued.
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date
-from decimal import ROUND_CEILING, Decimal
+from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.boards import board
-from stitchledger.dates import add_business_days, business_days_between
+from stitchledger.dates import business_days_between
 from stitchledger.errors import refuse
-from stitchledger.render import BoardResult, Payload, board_payload
 from stitchledger.store import Session, row_decimal, row_int
 
 DISPATCH_RULES = ("critical_ratio", "earliest_ship", "shortest_work", "largest_work")
@@ -158,26 +156,39 @@ def dispatch_board(
     }
 
 
-def _rule_key(
-    rule: str, as_of: date, daily_capacity: Decimal
-) -> Callable[[OpenWork], tuple[object, ...]]:
-    """Sort key per dispatch rule; ties always break by ship date, code."""
-    if rule == "earliest_ship":
-        return lambda order: (order.ship_date, order.po)
-    if rule == "shortest_work":
-        return lambda order: (order.remaining_minutes, order.ship_date, order.po)
-    if rule == "largest_work":
-        return lambda order: (-order.remaining_minutes, order.ship_date, order.po)
-    return lambda order: (
-        order.critical_ratio(as_of, daily_capacity) or Decimal(0),
-        order.ship_date,
-        order.po,
-    )
-
-
+@board(
+    f"SELECT * FROM ({OPEN_WORK_SQL}) ORDER BY ship_date, po",  # noqa: S608
+    "position=int(len([item for item in prior if item['_minutes'] > 0]) + 1);"
+    " po; buyer; ship_date;"
+    " _minutes=max(quantity - produced, 0) * dec(smv_minutes);"
+    " remaining_minutes=str(q(_minutes));"
+    " _cumulative=sum([item['_minutes'] for item in prior]) + _minutes;"
+    " cumulative_minutes=str(q(_cumulative));"
+    " finish_date=business_date_plus(ceil(_cumulative / capacity));"
+    " tardiness_business_days=int(max("
+    "   business_days_between(ship_date, finish_date), 0));"
+    " _ratio=business_days_to(ship_date) / (_minutes / capacity)"
+    "   if _minutes else 0;"
+    " state='excluded' if not _minutes"
+    "   else 'late' if tardiness_business_days else 'on_time'",
+    "'late' if n_state('late')"
+    " else 'on_time' if len(entries) > n_state('excluded') else 'clear'",
+    "rule=rule; active_lines=line_count;"
+    " daily_capacity_minutes=str(q(capacity));"
+    " sequenced_orders=len(entries) - n_state('excluded');"
+    " late_orders=names_where('state', 'late', 'po');"
+    " total_tardiness_business_days=total('tardiness_business_days');"
+    " worst_tardiness_business_days=max(vals('tardiness_business_days'))"
+    "   if entries else 0",
+    keep="state != 'excluded'",
+    sort_by="(ship_date, po) if rule == 'earliest_ship'"
+    " else (_minutes, ship_date, po) if rule == 'shortest_work'"
+    " else (-_minutes, ship_date, po) if rule == 'largest_work'"
+    " else (_ratio, ship_date, po)",
+)
 def dispatch_sequence(
     session: Session, *, as_of: date, rule: str = "critical_ratio", efficiency_bp: int = 8000
-) -> BoardResult:
+) -> dict[str, object]:
     """Simulate pooled capacity running open work in dispatch order.
 
     Each order occupies the pooled capacity for its remaining minutes;
@@ -186,45 +197,5 @@ def dispatch_sequence(
     Finished orders are excluded: they consume no sewing capacity.
     """
     chosen = v.require_choice(rule, "rule", DISPATCH_RULES)
-    capacity_per_day, line_count = daily_capacity(session, efficiency_bp)
-    pending = [order for order in open_work(session) if order.remaining_minutes > 0]
-    pending.sort(key=_rule_key(chosen, as_of, capacity_per_day))
-    dispatch_sequence_rows: list[Payload] = []
-    cumulative = Decimal(0)
-    late: list[str] = []
-    total_tardiness = 0
-    worst_tardiness = 0
-    for position, order in enumerate(pending, start=1):
-        cumulative += order.remaining_minutes
-        finish_offset = int((cumulative / capacity_per_day).to_integral_value(ROUND_CEILING))
-        finish = add_business_days(as_of, finish_offset)
-        tardiness = max(business_days_between(order.ship_date, finish), 0)
-        if tardiness:
-            late.append(order.po)
-            total_tardiness += tardiness
-            worst_tardiness = max(worst_tardiness, tardiness)
-        dispatch_sequence_rows.append(
-            {
-                "position": position,
-                "po": order.po,
-                "buyer": order.buyer,
-                "ship_date": order.ship_date.isoformat(),
-                "remaining_minutes": str(v.quantize(order.remaining_minutes, "0.01")),
-                "cumulative_minutes": str(v.quantize(cumulative, "0.01")),
-                "finish_date": finish.isoformat(),
-                "tardiness_business_days": tardiness,
-                "state": "late" if tardiness else "on_time",
-            }
-        )
-    return board_payload(
-        as_of,
-        dispatch_sequence_rows,
-        "late" if late else "on_time" if dispatch_sequence_rows else "clear",
-        rule=chosen,
-        active_lines=line_count,
-        daily_capacity_minutes=str(v.quantize(capacity_per_day, "0.01")),
-        sequenced_orders=len(dispatch_sequence_rows),
-        late_orders=late,
-        total_tardiness_business_days=total_tardiness,
-        worst_tardiness_business_days=worst_tardiness,
-    )
+    capacity, line_count = daily_capacity(session, efficiency_bp)
+    return {"rule": chosen, "capacity": capacity, "line_count": line_count}
