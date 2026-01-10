@@ -21,7 +21,7 @@ from typing import cast
 
 from stitchledger import validate as v
 from stitchledger.calc_expr import model_assignments, model_expr
-from stitchledger.dates import business_days_between
+from stitchledger.dates import add_business_days, business_days_between
 from stitchledger.errors import fail
 from stitchledger.render import Payload, board_payload
 from stitchledger.store import Session
@@ -73,6 +73,12 @@ def _helpers(as_of: date) -> dict[str, object]:
         "ageing_bucket": ageing_bucket,
         "peak_deviation": peak_deviation,
         "take": lambda values, count: values[: int(count)],
+        "business_date_plus": lambda days: add_business_days(
+            as_of, int(days)
+        ).isoformat(),
+        "business_days_between": lambda start, end: business_days_between(
+            v.parse_date(start, "date"), v.parse_date(end, "date")
+        ),
         "business_days_to": lambda value: business_days_between(
             as_of, v.parse_date(value, "date")
         ),
@@ -170,36 +176,47 @@ def declared_board(
         for column, value in row.items():
             if isinstance(value, int) and not isinstance(value, bool):
                 totals[f"total_{column}"] = cast(int, totals.get(f"total_{column}", 0)) + value
-    entries: list[Payload] = []
-    intermediates: list[Payload] = []
-    for row in rows:
-        env: dict[str, object] = {
-            **_helpers(as_of),
-            **(extra or {}),
-            **totals,
-            **row,
-            "as_of": as_of,
-        }
-        entry: Payload = {}
-        intermediate: Payload = {}
-        for name, expr in field_specs:
-            value = model_expr(expr, env)
-            env[name] = value
-            if name.startswith("_"):
-                intermediate[name] = value
-            else:
-                entry[name] = value
-        entries.append(entry)
-        intermediates.append(intermediate)
+    def shape(
+        shape_rows: list[dict[str, object]],
+    ) -> tuple[list[Payload], list[Payload]]:
+        shaped_entries: list[Payload] = []
+        shaped_intermediates: list[Payload] = []
+        for row in shape_rows:
+            env: dict[str, object] = {
+                **_helpers(as_of),
+                **(extra or {}),
+                **totals,
+                **row,
+                "as_of": as_of,
+                # Intermediates of rows already shaped, in shaping
+                # order, so a board can state cumulative quantities
+                # (sequence finish dates) without a Python loop.
+                "prior": list(shaped_intermediates),
+            }
+            entry: Payload = {}
+            intermediate: Payload = {}
+            for name, expr in field_specs:
+                value = model_expr(expr, env)
+                env[name] = value
+                if name.startswith("_"):
+                    intermediate[name] = value
+                else:
+                    entry[name] = value
+            shaped_entries.append(entry)
+            shaped_intermediates.append(intermediate)
+        return shaped_entries, shaped_intermediates
+
+    entries, intermediates = shape(rows)
     if sort_by:
+        # Field expressions are pure, so shaping again in sorted
+        # order keeps `prior` cumulative over the emitted order.
         paired = sorted(
-            zip(entries, intermediates, strict=True),
-            key=lambda pair: model_expr(
-                sort_by, {**_helpers(as_of), **(extra or {}), **pair[0], **pair[1]}
+            zip(rows, entries, intermediates, strict=True),
+            key=lambda triple: model_expr(
+                sort_by, {**_helpers(as_of), **(extra or {}), **triple[1], **triple[2]}
             ),  # type: ignore[arg-type,return-value]
         )
-        entries = [entry for entry, _ in paired]
-        intermediates = [intermediate for _, intermediate in paired]
+        entries, intermediates = shape([row for row, _, _ in paired])
     board_env: dict[str, object] = {
         **_helpers(as_of),
         **(extra or {}),
