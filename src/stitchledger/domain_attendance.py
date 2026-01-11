@@ -67,7 +67,7 @@ def skill_matrix(session: Session) -> BoardResult:
     """Active operators by line and skill grade with single-cover risk."""
     skill_matrix_rows = session.fetchall(
         "SELECT l.code AS line_code, o.skill_grade, COUNT(*) AS operators,"
-        " ROUND(AVG(o.efficiency_bp)) AS avg_efficiency_bp"
+        " dec_round(dec_avg(o.efficiency_bp), 0) AS avg_efficiency_bp"
         " FROM line_operators o JOIN sewing_lines l ON l.id = o.line_id"
         " WHERE o.status = 'active' AND l.status = 'active'"
         " GROUP BY l.code, o.skill_grade ORDER BY l.code, o.skill_grade"

@@ -189,7 +189,7 @@ def shrinkage_trend(session: Session) -> BoardResult:
     """Measured shrinkage against target by recipe on completed batches."""
     shrinkage_trend_rows = session.fetchall(
         "SELECT r.code AS recipe_code, r.process, r.target_shrinkage_bp,"
-        " COUNT(*) AS batches, ROUND(AVG(b.shrinkage_bp)) AS avg_shrinkage_bp,"
+        " COUNT(*) AS batches, dec_round(dec_avg(b.shrinkage_bp), 0) AS avg_shrinkage_bp,"
         " MIN(b.shrinkage_bp) AS min_shrinkage_bp, MAX(b.shrinkage_bp) AS max_shrinkage_bp,"
         " SUM(CASE WHEN b.result = 'pass' THEN 1 ELSE 0 END) AS passed"
         " FROM wash_batches b JOIN wash_recipes r ON r.id = b.recipe_id"
