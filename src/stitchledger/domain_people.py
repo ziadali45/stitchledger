@@ -108,7 +108,7 @@ def operator_roster(session: Session, line_id: int) -> BoardResult:
     line = get_record(session, entity("sewing-line"), line_id)
     operator_roster_rows = session.fetchall(
         "SELECT skill_grade, status, COUNT(*) AS operators,"
-        " COALESCE(AVG(efficiency_bp), 0) AS avg_efficiency_bp"
+        " COALESCE(SUM(efficiency_bp), 0) AS efficiency_total"
         " FROM line_operators WHERE line_id = ? GROUP BY skill_grade, status",
         (line_id,),
     )
@@ -125,7 +125,7 @@ def operator_roster(session: Session, line_id: int) -> BoardResult:
             by_grade[grade][status] += operator_roster_count
         if status == "active":
             active += operator_roster_count
-            efficiency_weighted += Decimal(str(row["avg_efficiency_bp"])) * operator_roster_count
+            efficiency_weighted += Decimal(str(row["efficiency_total"]))
         elif status == "absent":
             absent += operator_roster_count
         elif status == "left":
