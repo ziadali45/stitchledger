@@ -96,6 +96,13 @@ class Values(dict[str, Decimal | int | str]):
         """Basis-point parameter as an exact fraction of one."""
         return Decimal(self.integer(name)) / 10_000
 
+    def text(self, name: str) -> str:
+        return str(self[name])
+
+    def text_list(self, name: str) -> list[str]:
+        """Comma-separated text parameter, blanks dropped."""
+        return [part.strip() for part in str(self[name]).split(",") if part.strip()]
+
     def decimal_list(self, name: str) -> list[Decimal]:
         """Comma-separated decimal parameter, each entry exact.
 
