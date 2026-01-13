@@ -2,16 +2,23 @@
 
 from __future__ import annotations
 
-from decimal import Decimal
-
-from stitchledger import validate as v
 from stitchledger.calc_operations import OPERATIONS_CALCS
 from stitchledger.calc_sewing import SEWING_CALCS
-from stitchledger.engine import Values, calcs_from, model_rows, pct
-from stitchledger.engine import production as C
-from stitchledger.errors import out_of_range
+from stitchledger.engine import calcs_from, model_rows
 
 _CUTTING_MODELS_1 = model_rows("production",
+    "cutting-waste|marker_length_m fabric_width_m pattern_area_m2 garments_in_marker:i|"
+    "marker_length:positive:marker_length_m,fabric_width:positive:fabric_width_m,"
+    "pattern_area_each:positive:pattern_area_m2,garments:integer+dec:garments_in_marker|"
+    "marker_area=marker_length * fabric_width;"
+    "pattern_area=pattern_area_each * garments;"
+    "!2:out_of_range:pattern area exceeds marker area::pattern_area > marker_area;"
+    "waste=marker_area - pattern_area|-|"
+    "marker_area_m2=v.quantize(marker_area, '0.0001');"
+    "pattern_area_m2=v.quantize(pattern_area, '0.0001');"
+    "waste_m2=v.quantize(waste, '0.0001');waste_pct=pct(waste, marker_area);"
+    "efficiency_pct=pct(pattern_area, marker_area)|"
+    "Marker waste: fabric area laid versus garment pattern area.",
     "thread-consumption|seam_length_m thread_ratio quantity:i cone_metres|"
     "seam_m:positive:seam_length_m,ratio_factor:positive:thread_ratio,"
     "quantity:integer:quantity,cone_metres:positive:cone_metres|qty=Decimal(quantity);"
@@ -19,25 +26,6 @@ _CUTTING_MODELS_1 = model_rows("production",
     "thread_per_garment_m=v.quantize(per_garment);total_thread_m=v.quantize(per_garment * qty);"
     "cones_required=cones|Thread metres per garment from seam length and stitch density.",
 )
-
-
-@C("marker_length_m fabric_width_m pattern_area_m2 garments_in_marker:i")
-def cutting_waste(values: Values) -> dict[str, object]:
-    """Marker waste: fabric area laid versus garment pattern area."""
-    marker_area = values.positive("marker_length_m") * values.positive("fabric_width_m")
-    pattern_area = values.positive("pattern_area_m2") * Decimal(
-        values.integer("garments_in_marker")
-    )
-    if pattern_area > marker_area:
-        raise out_of_range("pattern area exceeds marker area")
-    waste = marker_area - pattern_area
-    return {
-        "marker_area_m2": v.quantize(marker_area, "0.0001"),
-        "pattern_area_m2": v.quantize(pattern_area, "0.0001"),
-        "waste_m2": v.quantize(waste, "0.0001"),
-        "waste_pct": pct(waste, marker_area),
-        "efficiency_pct": pct(pattern_area, marker_area),
-    }
 
 
 _CUTTING_MODELS_2 = model_rows("production",

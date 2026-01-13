@@ -8,14 +8,25 @@ sends to effluent.
 
 from __future__ import annotations
 
-from decimal import Decimal
-
-from stitchledger import validate as v
-from stitchledger.engine import CalcResult, Values, calcs_from, model_rows
-from stitchledger.engine import planning as C
-from stitchledger.errors import out_of_range
+from stitchledger.engine import calcs_from, model_rows
 
 _UTILITIES_MODELS_1 = model_rows("planning",
+    "power-factor-penalty|apparent_kva power_factor_bp:bp target_bp:bp=9500 "
+    "penalty_cents_per_kvar:i=0|apparent:positive:apparent_kva,"
+    "pf:bp_frac:power_factor_bp,target:bp_frac:target_bp,"
+    "penalty_rate:integer:penalty_cents_per_kvar|"
+    "!2:out_of_range:power factor must be positive::pf <= 0 or target <= 0;"
+    "real_kw=apparent * pf;"
+    "reactive=real_kw * (1 - pf * pf).sqrt() / pf;"
+    "allowed=real_kw * (1 - target * target).sqrt() / target;"
+    "excess=max(reactive - allowed, Decimal(0))|"
+    "below_target at_target excess > 0|real_power_kw=v.quantize(real_kw);"
+    "reactive_kvar=v.quantize(reactive);allowed_kvar=v.quantize(allowed);"
+    "excess_kvar=v.quantize(excess);capacitor_kvar_needed=v.quantize(excess);"
+    "penalty_cents=v.quantize(excess * penalty_rate, '1')|"
+    "Reactive power above target power factor, priced per kvar.~Real power is "
+    "apparent times power factor; the reactive excess over the target triangle "
+    "is what capacitor banks must supply or the tariff penalises.",
     "peak-demand-charge|"
     "peak_kw average_kw demand_rate_cents_per_kw energy_kwh:i energy_rate_cents_per_kwh:i|"
     "peak_demand_peak:positive:peak_kw,peak_demand_average:decimal:average_kw,"
@@ -33,35 +44,6 @@ _UTILITIES_MODELS_1 = model_rows("planning",
     "demand_share_pct=pct(demand_charge, peak_demand_total) if peak_demand_total else '0.00'|"
     "Demand charge from peak kW beside the energy charge.",
 )
-
-
-@C("apparent_kva power_factor_bp:bp target_bp:bp=9500 penalty_cents_per_kvar:i=0")
-def power_factor_penalty(values: Values) -> CalcResult:
-    """Reactive power above target power factor, priced per kvar.
-
-    Real power is apparent times power factor; the reactive excess
-    over the target triangle is what capacitor banks must supply or
-    the tariff penalises.
-    """
-    apparent = values.positive("apparent_kva")
-    pf = values.bp_frac("power_factor_bp")
-    target = values.bp_frac("target_bp")
-    if pf <= 0 or target <= 0:
-        raise out_of_range("power factor must be positive")
-    real_kw = apparent * pf
-    # kvar = kW * tan(acos(pf)); computed via sqrt(1-pf^2)/pf.
-    reactive = real_kw * (1 - pf * pf).sqrt() / pf
-    allowed = real_kw * (1 - target * target).sqrt() / target
-    excess = max(reactive - allowed, Decimal(0))
-    penalty_rate = values.integer("penalty_cents_per_kvar")
-    return "below_target" if excess > 0 else "at_target", {
-        "real_power_kw": v.quantize(real_kw),
-        "reactive_kvar": v.quantize(reactive),
-        "allowed_kvar": v.quantize(allowed),
-        "excess_kvar": v.quantize(excess),
-        "capacitor_kvar_needed": v.quantize(excess),
-        "penalty_cents": v.quantize(excess * penalty_rate, "1"),
-    }
 
 
 _UTILITIES_MODELS_2 = model_rows("planning",
