@@ -9,12 +9,29 @@ reuse shortfall) rather than awarding a green label.
 
 from __future__ import annotations
 
-from stitchledger import validate as v
-from stitchledger.engine import CalcResult, Values, calcs_from, model_rows, pct
-from stitchledger.engine import production as C
-from stitchledger.errors import out_of_range
+from stitchledger.engine import calcs_from, model_rows
 
 _SUSTAINABILITY_MODELS_MODELS_1 = model_rows("production",
+    "effluent-reuse-balance|inflow_m3_day treatment_loss_bp:bp reuse_demand_m3_day "
+    "discharge_limit_m3_day|inflow:positive:inflow_m3_day,"
+    "loss_fraction:bp_frac:treatment_loss_bp,reuse_demand:decimal:reuse_demand_m3_day,"
+    "discharge_limit:decimal:discharge_limit_m3_day|"
+    "!2:out_of_range:treatment_loss_bp must be below 10000::loss_fraction >= 1;"
+    "treated=inflow * (1 - loss_fraction);reused=min(treated, reuse_demand);"
+    "discharge=treated - reused;shortfall=reuse_demand - reused;"
+    "verdict='discharge_over_limit' if discharge > discharge_limit"
+    " else 'reuse_shortfall' if shortfall > 0 else 'effluent_balanced'|"
+    "=verdict|inflow_m3_day=v.quantize(inflow, '0.0001');"
+    "treated_m3_day=v.quantize(treated, '0.0001');"
+    "reused_m3_day=v.quantize(reused, '0.0001');"
+    "discharge_m3_day=v.quantize(discharge, '0.0001');"
+    "discharge_limit_m3_day=v.quantize(discharge_limit, '0.0001');"
+    "reuse_shortfall_m3_day=v.quantize(shortfall, '0.0001');"
+    "reuse_share_of_treated_pct=pct(reused, treated) if treated else None|"
+    "Daily effluent balance between reuse demand and discharge cap.~Treated water "
+    "first serves reuse demand; the remainder is discharged against the permit "
+    "limit. Both failure modes are named distinctly because an over-limit "
+    "discharge is a permit breach while a reuse shortfall is a fresh-water purchase.",
     "garment-carbon-footprint|pieces:i fabric_kg_per_piece fabric_factor_kg_co2e_per_kg "
     "energy_kwh_per_piece grid_factor_kg_co2e_per_kwh packaging_kg_co2e_per_piece|"
     "piece_count:positive_int:pieces,packaging_term:decimal:packaging_kg_co2e_per_piece,"
@@ -108,42 +125,6 @@ _SUSTAINABILITY_MODELS_MODELS_1 = model_rows("production",
     "residual_kg_co2e=v.quantize(residual_kwh * grid_factor)|Renewable share and residual grid "
     "emissions for a period.",
 )
-
-
-@C("inflow_m3_day treatment_loss_bp:bp reuse_demand_m3_day discharge_limit_m3_day")
-def effluent_reuse_balance(values: Values) -> CalcResult:
-    """Daily effluent balance between reuse demand and discharge cap.
-
-    Treated water first serves reuse demand; the remainder is
-    discharged against the permit limit. Both failure modes are
-    named distinctly because an over-limit discharge is a permit
-    breach while a reuse shortfall is a fresh-water purchase.
-    """
-    inflow = values.positive("inflow_m3_day")
-    loss_fraction = values.bp_frac("treatment_loss_bp")
-    if loss_fraction >= 1:
-        raise out_of_range("treatment_loss_bp must be below 10000")
-    treated = inflow * (1 - loss_fraction)
-    reuse_demand = values.decimal("reuse_demand_m3_day")
-    discharge_limit = values.decimal("discharge_limit_m3_day")
-    reused = min(treated, reuse_demand)
-    discharge = treated - reused
-    shortfall = reuse_demand - reused
-    if discharge > discharge_limit:
-        balance_verdict = "discharge_over_limit"
-    elif shortfall > 0:
-        balance_verdict = "reuse_shortfall"
-    else:
-        balance_verdict = "effluent_balanced"
-    return balance_verdict, {
-        "inflow_m3_day": v.quantize(inflow, "0.0001"),
-        "treated_m3_day": v.quantize(treated, "0.0001"),
-        "reused_m3_day": v.quantize(reused, "0.0001"),
-        "discharge_m3_day": v.quantize(discharge, "0.0001"),
-        "discharge_limit_m3_day": v.quantize(discharge_limit, "0.0001"),
-        "reuse_shortfall_m3_day": v.quantize(shortfall, "0.0001"),
-        "reuse_share_of_treated_pct": pct(reused, treated) if treated else None,
-    }
 
 
 _SUSTAINABILITY_MODELS_MODELS_2 = model_rows("production",
