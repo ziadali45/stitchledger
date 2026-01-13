@@ -3,43 +3,22 @@ tape and desiccant quantities."""
 
 from __future__ import annotations
 
-from decimal import Decimal
-
-from stitchledger import validate as v
-from stitchledger.engine import CalcResult, Values, calcs_from, model_rows, pct
-from stitchledger.engine import production as C
-
-
-@C("pieces_per_cycle cycle_seconds temp_c pressure_bar dwell_seconds")
-def fusing_press_plan(values: Values) -> CalcResult:
-    """Fusing press throughput with temperature/pressure/dwell window.
-
-    Interlining fusing bonds inside a window: roughly 140-160 C,
-    2-4 bar, 10-20 seconds dwell for woven interlinings. Outside
-    it the verdict names the leg that is out, because raising
-    temperature to rescue short dwell scorches face fabric.
-    """
-    pieces = values.positive_int("pieces_per_cycle")
-    cycle = values.positive("cycle_seconds")
-    temp = values.positive("temp_c")
-    pressure = values.positive("pressure_bar")
-    dwell = values.positive("dwell_seconds")
-    if not Decimal(140) <= temp <= Decimal(160):
-        verdict = "temperature_outside_window"
-    elif not Decimal(2) <= pressure <= Decimal(4):
-        verdict = "pressure_outside_window"
-    elif not Decimal(10) <= dwell <= Decimal(20):
-        verdict = "dwell_outside_window"
-    else:
-        verdict = "fusing_window"
-    return verdict, {
-        "pieces_per_hour": v.quantize(Decimal(pieces * 3600) / cycle),
-        "pieces_per_shift": v.quantize(Decimal(pieces * 3600 * 8) / cycle),
-        "dwell_share_pct": pct(dwell, cycle) if dwell <= cycle else Decimal("100.00"),
-    }
-
+from stitchledger.engine import model_rows
 
 _FINISHING_MODELS_MODELS_1 = model_rows("production",
+    "fusing-press-plan|pieces_per_cycle cycle_seconds temp_c pressure_bar dwell_seconds|"
+    "pieces:positive_int:pieces_per_cycle,cycle:positive:cycle_seconds,"
+    "temp:positive:temp_c,pressure:positive:pressure_bar,dwell:positive:dwell_seconds|"
+    "verdict='temperature_outside_window' if not 140 <= temp <= 160"
+    " else 'pressure_outside_window' if not 2 <= pressure <= 4"
+    " else 'dwell_outside_window' if not 10 <= dwell <= 20 else 'fusing_window'|"
+    "=verdict|pieces_per_hour=v.quantize(pieces * 3600 / cycle);"
+    "pieces_per_shift=v.quantize(pieces * 3600 * 8 / cycle);"
+    "dwell_share_pct=pct(dwell, cycle) if dwell <= cycle else Decimal('100.00')|"
+    "Fusing press throughput with temperature/pressure/dwell window.~Interlining "
+    "fusing bonds inside a window: roughly 140-160 C, 2-4 bar, 10-20 seconds dwell "
+    "for woven interlinings. Outside it the verdict names the leg that is out, "
+    "because raising temperature to rescue short dwell scorches face fabric.",
     "carton-seal-tape|"
     "carton_length_cm carton_width_cm carton_height_cm overlap_cm=10 cartons:i roll_metres=100|"
     "length:positive:carton_length_cm,width:positive:carton_width_cm,"
@@ -107,4 +86,4 @@ _FINISHING_MODELS_MODELS_1 = model_rows("production",
     "cost two to three times the volume.",
 )
 
-FINISHING_MODEL_CALCS = calcs_from(__name__) + _FINISHING_MODELS_MODELS_1
+FINISHING_MODEL_CALCS = _FINISHING_MODELS_MODELS_1

@@ -8,38 +8,21 @@ insurance premium so cash tied in the cycle is a managed figure.
 
 from __future__ import annotations
 
-from decimal import Decimal
-
-from stitchledger.engine import CalcResult, Values, calcs_from, ceil, model_rows
-from stitchledger.engine import finance as C
-
-
-@C("principal:m rate_bp:bp months:i")
-def term_loan_payment(values: Values) -> CalcResult:
-    """Level monthly payment on a term loan at a stated rate.
-
-    Annuity payment from principal, monthly rate and term is
-    the debt-service figure cash planning must carry; total
-    interest states the price of the machine money.
-    """
-    principal_cents = values.positive_int("principal")
-    annual_rate = values.bp_frac("rate_bp")
-    month_count = values.positive_int("months")
-    monthly_rate = annual_rate / 12
-    if monthly_rate == 0:
-        payment_cents = ceil(Decimal(principal_cents) / month_count)
-    else:
-        factor = (1 + monthly_rate) ** month_count
-        payment_cents = ceil(Decimal(principal_cents) * monthly_rate * factor / (factor - 1))
-    total_cents = payment_cents * month_count
-    return "debt_dear" if annual_rate > Decimal("0.15") else "debt_standard", {
-        "monthly_payment_cents": payment_cents,
-        "total_paid_cents": total_cents,
-        "total_interest_cents": total_cents - principal_cents,
-    }
-
+from stitchledger.engine import calcs_from, model_rows
 
 _WORKING_CAPITAL_MODELS_MODELS_1 = model_rows("finance",
+    "term-loan-payment|principal:m rate_bp:bp months:i|"
+    "principal:positive_int:principal,annual_rate:bp_frac:rate_bp,"
+    "months:positive_int:months|monthly_rate=annual_rate / 12;"
+    "factor=(1 + monthly_rate) ** months;"
+    "payment=ceil(principal / months) if monthly_rate == 0"
+    " else ceil(principal * monthly_rate * factor / (factor - 1));"
+    "total=payment * months|debt_dear debt_standard annual_rate > Decimal('0.15')|"
+    "monthly_payment_cents=payment;total_paid_cents=total;"
+    "total_interest_cents=total - principal|Level monthly payment on a term loan "
+    "at a stated rate.~Annuity payment from principal, monthly rate and term is "
+    "the debt-service figure cash planning must carry; total interest states the "
+    "price of the machine money.",
     "bad-debt-provision|receivables:m overdue:m provision_bp:bp|"
     "receivables_cents:positive_int:receivables,overdue_cents:positive_int:overdue,"
     "provision_share:bp_frac:provision_bp|!2:out_of_range:overdue cannot exceed "

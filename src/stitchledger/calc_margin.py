@@ -2,14 +2,28 @@
 
 from __future__ import annotations
 
-from decimal import Decimal
-
-from stitchledger import validate as v
-from stitchledger.engine import CalcResult, Values, calcs_from, model_rows
-from stitchledger.engine import finance as C
-from stitchledger.errors import out_of_range
+from stitchledger.engine import model_rows
 
 _MARGIN_MODELS_1 = model_rows("finance",
+    "profit-sensitivity|price_cents:i fabric_cents:i labour_cents:i other_cents:i=0 "
+    "fabric_rise_bp:bp efficiency_drop_bp:bp|"
+    "price:positive_int+dec:price_cents,fabric:positive_int+dec:fabric_cents,"
+    "labour:positive_int+dec:labour_cents,other:integer+dec:other_cents,"
+    "fabric_rise:bp_frac:fabric_rise_bp,efficiency_drop:bp_frac:efficiency_drop_bp|"
+    "!2:out_of_range:other cost >= 0 and efficiency drop < 10000bp::"
+    "other < 0 or efficiency_drop >= 1;"
+    "base_cost=fabric + labour + other;"
+    "fabric_cost=fabric * (1 + fabric_rise) + labour + other;"
+    "labour_cost=fabric + labour / (1 - efficiency_drop) + other;"
+    "combined=fabric * (1 + fabric_rise) + labour / (1 - efficiency_drop) + other|"
+    "resilient loss_under_stress combined < price|"
+    "base_margin_pct=v.quantize((price - base_cost) / price * 100, '0.01');"
+    "fabric_rise_margin_pct=v.quantize((price - fabric_cost) / price * 100, '0.01');"
+    "efficiency_drop_margin_pct=v.quantize((price - labour_cost) / price * 100, '0.01');"
+    "combined_margin_pct=v.quantize((price - combined) / price * 100, '0.01')|"
+    "Margin sensitivity to fabric price and efficiency moves.~Fabric and labour "
+    "are the two costs that move after quoting; the table states margin under each "
+    "adverse move alone and combined, so the quote carries its own stress test.",
     "buyer-credit-limit|"
     "avg_monthly_paid_cents:i open_order_cents:i late_payment_bp:bp limit_multiple=2|"
     "avg_monthly:positive_int+dec:avg_monthly_paid_cents,"
@@ -22,41 +36,6 @@ _MARGIN_MODELS_1 = model_rows("finance",
     "binding='payment_history' if history_cap <= book_cap else 'order_book'|"
     "Credit limit from buyer payment history and order exposure.",
 )
-
-
-@C(
-    "price_cents:i fabric_cents:i labour_cents:i other_cents:i=0 fabric_rise_bp:bp "
-    "efficiency_drop_bp:bp"
-)
-def profit_sensitivity(values: Values) -> CalcResult:
-    """Margin sensitivity to fabric price and efficiency moves.
-
-    Fabric and labour are the two costs that move after quoting; the
-    table states margin under each adverse move alone and combined,
-    so the quote carries its own stress test.
-    """
-    price = Decimal(values.positive_int("price_cents"))
-    fabric = Decimal(values.positive_int("fabric_cents"))
-    labour = Decimal(values.positive_int("labour_cents"))
-    other = Decimal(values.integer("other_cents"))
-    fabric_rise_bp = values.bp_frac("fabric_rise_bp")
-    efficiency_drop_bp = values.bp_frac("efficiency_drop_bp")
-    if other < 0 or efficiency_drop_bp >= 1:
-        raise out_of_range("other cost >= 0, efficiency drop < 10000bp")
-    base_cost = fabric + labour + other
-    fabric_cost = fabric * (1 + fabric_rise_bp) + labour + other
-    labour_cost = fabric + labour / (1 - efficiency_drop_bp) + other
-    combined = fabric * (1 + fabric_rise_bp) + labour / (1 - efficiency_drop_bp) + other
-
-    def margin_pct(cost: Decimal) -> Decimal:
-        return v.quantize((price - cost) / price * 100, "0.01")
-
-    return "resilient" if combined < price else "loss_under_stress", {
-        "base_margin_pct": margin_pct(base_cost),
-        "fabric_rise_margin_pct": margin_pct(fabric_cost),
-        "efficiency_drop_margin_pct": margin_pct(labour_cost),
-        "combined_margin_pct": margin_pct(combined),
-    }
 
 
 _MARGIN_MODELS_2 = model_rows("finance",
@@ -103,4 +82,4 @@ _MARGIN_MODELS_2 = model_rows("finance",
     "into a buffer merchandising can watch order by order.",
 )
 
-MARGIN_CALCS = calcs_from(__name__) + _MARGIN_MODELS_1 + _MARGIN_MODELS_2
+MARGIN_CALCS = _MARGIN_MODELS_1 + _MARGIN_MODELS_2
