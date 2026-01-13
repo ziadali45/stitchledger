@@ -8,49 +8,33 @@ merchandiser can defend the number to the buyer across the table.
 
 from __future__ import annotations
 
-from decimal import Decimal
-
-from stitchledger import validate as v
-from stitchledger.engine import CalcResult, Values, calcs_from, ceil, model_rows, paired_lengths
-from stitchledger.engine import finance as C
-from stitchledger.errors import out_of_range
-
-
-@C("tiers:t discounts_bp:t quantity:i price_cents:i cost_cents:i")
-def discount_ladder_margin(values: Values) -> CalcResult:
-    """Margin at the discount tier a stated quantity actually reaches.
-
-    Buyers negotiate ladders by volume; the tier reached decides the
-    realised price, and the next tier's quantity gap prices what one
-    more increment of volume would cost in discount on every piece.
-    """
-    tiers = values.int_list("tiers")
-    discounts = values.int_list("discounts_bp")
-    paired_lengths(tiers, discounts, "tiers/discounts_bp")
-    discount_ladder_quantity = values.positive_int("quantity")
-    price = Decimal(values.positive_int("price_cents"))
-    cost = Decimal(values.positive_int("cost_cents"))
-    if tiers != sorted(tiers) or any(tier <= 0 for tier in tiers):
-        raise out_of_range("tiers must be positive and ascending")
-    reached = [slot for slot, tier in enumerate(tiers) if discount_ladder_quantity >= tier]
-    discount_bp = discounts[reached[-1]] if reached else 0
-    if not 0 <= discount_bp < 10000:
-        raise out_of_range("discounts_bp entries must be inside 0..9999")
-    realised = price * (1 - Decimal(discount_bp) / 10000)
-    margin_each = realised - cost
-    next_tier = next((tier for tier in tiers if tier > discount_ladder_quantity), None)
-    return "below_cost" if margin_each < 0 else "margin_ok", {
-        "quantity": discount_ladder_quantity,
-        "tier_reached": tiers[reached[-1]] if reached else 0,
-        "discount_bp": discount_bp,
-        "realised_price_cents": v.quantize(realised),
-        "margin_per_piece_cents": v.quantize(margin_each),
-        "total_margin_cents": ceil(margin_each * discount_ladder_quantity),
-        "pieces_to_next_tier": next_tier - discount_ladder_quantity if next_tier else 0,
-    }
-
+from stitchledger.engine import calcs_from, model_rows
 
 _COMMERCIAL_MODELS_MODELS_1 = model_rows("finance",
+    "discount-ladder-margin|tiers:t discounts_bp:t quantity:i price_cents:i cost_cents:i|"
+    "tiers:int_list:tiers,discounts:int_list:discounts_bp,"
+    "quantity:positive_int:quantity,price:positive_int+dec:price_cents,"
+    "cost:positive_int+dec:cost_cents|"
+    "paired=paired_lengths(tiers, discounts, 'tiers/discounts_bp');"
+    "!2:out_of_range:tiers must be positive and ascending::"
+    "tiers != sorted(tiers) or min(tiers) <= 0;"
+    "reached=[slot for slot, tier in enumerate(tiers) if quantity >= tier];"
+    "discount_bp=discounts[reached[len(reached) - 1]] if reached else 0;"
+    "!2:out_of_range:discounts_bp entries must be inside 0..9999::"
+    "not 0 <= discount_bp < 10000;"
+    "realised=price * (1 - Decimal(discount_bp) / 10000);"
+    "margin_each=realised - cost;"
+    "next_tiers=[tier for tier in tiers if tier > quantity]|"
+    "below_cost margin_ok margin_each < 0|quantity=quantity;"
+    "tier_reached=tiers[reached[len(reached) - 1]] if reached else 0;"
+    "discount_bp=discount_bp;realised_price_cents=v.quantize(realised);"
+    "margin_per_piece_cents=v.quantize(margin_each);"
+    "total_margin_cents=ceil(margin_each * quantity);"
+    "pieces_to_next_tier=next_tiers[0] - quantity if next_tiers else 0|"
+    "Margin at the discount tier a stated quantity actually reaches.~Buyers "
+    "negotiate ladders by volume; the tier reached decides the realised price, "
+    "and the next tier's quantity gap prices what one more increment of volume "
+    "would cost in discount on every piece.",
     "price-elasticity-margin|price_cut_bp:bp elasticity price_cents:i cost_cents:i quantity:i|"
     "elasticity:decimal:elasticity,price_cut_bp:bp_frac:price_cut_bp,"
     "price_cents:positive_int:price_cents,cost_cents:positive_int:cost_cents,"
