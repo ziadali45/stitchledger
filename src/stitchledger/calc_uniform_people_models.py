@@ -2,20 +2,13 @@
 
 from __future__ import annotations
 
-from stitchledger.engine import CalcResult, Values, calcs_from, model_rows
-from stitchledger.engine import production as C
-
-
-@C("colour_code:t departments:t")
-def scrubs_colour_coding(values: Values) -> CalcResult:
-    """Department colour code present in the stated coding list."""
-    code = str(values["colour_code"])
-    departments = str(values["departments"])
-    coded = [part.strip() for part in departments.split(",") if part.strip()]
-    return "colour_coded" if code in coded else "colour_uncoded", {"departments_coded": len(coded)}
-
+from stitchledger.engine import calcs_from, model_rows
 
 _UNIFORM_PEOPLE_MODELS_MODELS_1 = model_rows("production",
+    "scrubs-colour-coding|colour_code:t departments:t|"
+    "code:text:colour_code,coded:text_list:departments|-|"
+    "colour_coded colour_uncoded code in coded|departments_coded=len(coded)|"
+    "Department colour code present in the stated coding list.",
     "chef-hat-height|hat_height_cm required_height_cm|a:positive:hat_height_cm,"
     "b:positive:required_height_cm|-|hat_standard hat_short a>=b|margin_cm=v.quantize(a - b, "
     "'0.1')|Chef hat height against the house standard.",

@@ -2,25 +2,21 @@
 
 from __future__ import annotations
 
-from stitchledger.engine import CalcResult, Values, calcs_from, model_rows
-from stitchledger.engine import production as C
+from stitchledger.engine import calcs_from, model_rows
 
 _THERMAL_MATERIAL_MODELS_MODELS_1 = model_rows("production",
+    "surfing-fin-setup|fin_count:i board_type:t|"
+    "fins:positive_int:fin_count,board:text:board_type|"
+    "expected=3 if board == 'thruster' else 4 if board == 'quad'"
+    " else 1 if board == 'single' else 3|"
+    "fin_setup_matched fin_setup_off fins == expected|expected_fins=expected|"
+    "Fin count against board type setup.",
     "thermal-seam-comfort|seam_count:i flatlock_share_bp:bp|"
     "seams:positive_int:seam_count,share:integer:flatlock_share_bp|-|"
     "seams_flat seams_raised share >= 8000|flatlock_seams=seams * share // 10000;"
     "share_pct=v.quantize(Decimal(share) / 100, '0.01')|"
     "Flatlock share of seams against skin-contact comfort.",
 )
-
-
-@C("fin_count:i board_type:t")
-def surfing_fin_setup(values: Values) -> CalcResult:
-    """Fin count against board type setup."""
-    fins = values.positive_int("fin_count")
-    board = str(values["board_type"])
-    expected = {"thruster": 3, "quad": 4, "single": 1}.get(board, 3)
-    return "fin_setup_matched" if fins == expected else "fin_setup_off", {"expected_fins": expected}
 
 
 _THERMAL_MATERIAL_MODELS_MODELS_2 = model_rows("production",
