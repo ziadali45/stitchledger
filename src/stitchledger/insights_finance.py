@@ -138,7 +138,7 @@ FINANCE_REPORTS: tuple[Report, ...] = reports(
     "('sent','partially_received') ORDER BY s.due_date",
     "maintenance-cost-by-kind | Maintenance downtime and cost by job kind | SELECT kind, "
     "COUNT(*) AS jobs_done, SUM(downtime_minutes) AS downtime_minutes, SUM(cost_cents) AS "
-    "cost_cents, ROUND(AVG(downtime_minutes), 1) AS avg_downtime FROM maintenance_jobs WHERE "
+    "cost_cents, dec_avg(downtime_minutes, 1) AS avg_downtime FROM maintenance_jobs WHERE "
     "status = 'done' GROUP BY kind ORDER BY cost_cents DESC",
     "energy-by-month | Utility consumption and cost by month and kind | SELECT "
     "substr(r.reading_date, 1, 7) AS month, m.kind, dec_sum(r.consumption) AS "

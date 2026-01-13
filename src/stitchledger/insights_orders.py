@@ -50,7 +50,7 @@ _ORDER_ROWS: tuple[Report, ...] = reports(
     "NULLIF(SUM(pe.produced), 0), 2) AS dhu FROM production_entries pe JOIN sewing_lines sl ON "
     "sl.id = pe.line_id GROUP BY sl.code ORDER BY dhu DESC",
     "operator-skill-mix | Operators by skill grade and line | SELECT sl.code AS line, "
-    "lo.skill_grade, COUNT(*) AS operators, ROUND(AVG(lo.efficiency_bp) / 100.0, 1) AS "
+    "lo.skill_grade, COUNT(*) AS operators, dec_round(dec_div(dec_sum(lo.efficiency_bp), COUNT(lo.efficiency_bp) * 100), 1) AS "
     "avg_efficiency_pct FROM line_operators lo JOIN sewing_lines sl ON sl.id = lo.line_id WHERE "
     "lo.status = 'active' GROUP BY sl.code, lo.skill_grade ORDER BY sl.code, lo.skill_grade ",
     "inspection-results | Inspection outcomes by kind | SELECT kind, result, COUNT(*) AS "
@@ -97,7 +97,7 @@ _ORDER_ROWS: tuple[Report, ...] = reports(
     "COUNT(*) AS comments, SUM(CASE WHEN status = 'open' THEN 1 ELSE 0 END) AS still_open FROM "
     "fit_comments WHERE status != 'verified' GROUP BY severity, area ORDER BY severity, area ",
     "sample-decision-times | Average days to sample decision by stage | SELECT kind, COUNT(*) "
-    "AS decided, ROUND(AVG(julianday(decision_date) - julianday(sent_date)), 1) AS avg_days, "
+    "AS decided, dec_avg(CAST(julianday(decision_date) - julianday(sent_date) AS INTEGER), 1) AS avg_days, "
     "MAX(CAST(julianday(decision_date) - julianday(sent_date) AS INTEGER)) AS slowest_days FROM "
     "samples WHERE decision_date IS NOT NULL GROUP BY kind ORDER BY kind",
     "fit-comments-by-severity | Fit comments by severity and status | SELECT severity, status, "

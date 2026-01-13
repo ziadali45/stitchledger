@@ -25,7 +25,7 @@ ROUND6_REPORTS: tuple[Report, ...] = reports(
     "FROM styles GROUP BY status, category ORDER BY status, styles DESC",
     "order-lead-time-by-buyer | Average order-to-ship lead days by buyer | SELECT "
     "b.code AS buyer, COUNT(po.id) AS orders, "
-    "ROUND(AVG(julianday(po.ship_date) - julianday(po.order_date)), 1) AS lead_days, "
+    "dec_avg(CAST(julianday(po.ship_date) - julianday(po.order_date) AS INTEGER), 1) AS lead_days, "
     "MIN(po.ship_date) AS next_ship FROM buyers b "
     "JOIN purchase_orders po ON po.buyer_id = b.id "
     "WHERE po.status IN ('confirmed','in_production') "
@@ -123,7 +123,7 @@ ROUND6_REPORTS: tuple[Report, ...] = reports(
     "tna-slip-by-owner | Completed TNA task slip days by owner | SELECT "
     "COALESCE(NULLIF(owner, ''), 'unassigned') AS owner, COUNT(*) AS done_tasks, "
     "SUM(CASE WHEN done_date > planned_date THEN 1 ELSE 0 END) AS late, "
-    "ROUND(AVG(julianday(done_date) - julianday(planned_date)), 1) AS avg_slip_days, "
+    "dec_avg(CAST(julianday(done_date) - julianday(planned_date) AS INTEGER), 1) AS avg_slip_days, "
     "MAX(CAST(julianday(done_date) - julianday(planned_date) AS INTEGER)) AS worst_slip_days "
     "FROM tna_tasks WHERE status = 'done' AND done_date IS NOT NULL "
     "GROUP BY owner ORDER BY avg_slip_days DESC",
@@ -171,13 +171,13 @@ ROUND6_REPORTS: tuple[Report, ...] = reports(
     "WHERE status = 'active' GROUP BY applies_to, unit ORDER BY restrictions DESC",
     "booking-transit-by-carrier | Booked transit days from ETD to ETA by carrier | SELECT "
     "carrier, method, COUNT(*) AS bookings, "
-    "ROUND(AVG(julianday(eta) - julianday(etd)), 1) AS avg_transit_days, "
+    "dec_avg(CAST(julianday(eta) - julianday(etd) AS INTEGER), 1) AS avg_transit_days, "
     "MIN(etd) AS next_etd FROM shipment_bookings "
     "WHERE status NOT IN ('cancelled','arrived') AND eta != '' AND etd != '' "
     "GROUP BY carrier, method ORDER BY avg_transit_days DESC",
     "freight-transit-by-carrier | Active freight quote transit and rate by carrier | SELECT "
     "carrier, method, COUNT(*) AS quotes, "
-    "ROUND(AVG(transit_days), 1) AS avg_transit_days, "
+    "dec_avg(transit_days, 1) AS avg_transit_days, "
     "MIN(rate_cents_per_cbm) AS cheapest_rate_cents, "
     "MAX(rate_cents_per_cbm) AS dearest_rate_cents FROM freight_quotes "
     "WHERE status = 'active' AND valid_until >= :as_of "
@@ -195,8 +195,8 @@ ROUND6_REPORTS: tuple[Report, ...] = reports(
     "GROUP BY s.code, ba.colour ORDER BY assignments DESC",
     "wash-shrinkage-vs-target | Wash batch shrinkage against recipe target by process | SELECT "
     "wr.process, COUNT(*) AS batches, "
-    "ROUND(AVG(wb.shrinkage_bp), 0) AS avg_shrinkage_bp, "
-    "ROUND(AVG(wr.target_shrinkage_bp), 0) AS avg_target_bp, "
+    "dec_avg(wb.shrinkage_bp, 0) AS avg_shrinkage_bp, "
+    "dec_avg(wr.target_shrinkage_bp, 0) AS avg_target_bp, "
     "SUM(CASE WHEN wb.shrinkage_bp > wr.target_shrinkage_bp THEN 1 ELSE 0 END) "
     "AS over_target FROM wash_batches wb JOIN wash_recipes wr ON wr.id = wb.recipe_id "
     "WHERE wb.status = 'done' GROUP BY wr.process ORDER BY over_target DESC",
