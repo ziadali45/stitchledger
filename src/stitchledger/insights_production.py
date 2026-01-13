@@ -103,7 +103,7 @@ PRODUCTION_REPORTS: tuple[Report, ...] = reports(
     "ORDER BY fabric_code, colour",
     "operators-by-grade-line | Active operators by line, grade and status | SELECT "
     "l.code AS line, lo.skill_grade, lo.status, COUNT(*) AS operators, "
-    "ROUND(AVG(lo.efficiency_bp), 0) AS avg_efficiency_bp FROM line_operators lo "
+    "dec_avg(lo.efficiency_bp, 0) AS avg_efficiency_bp FROM line_operators lo "
     "JOIN sewing_lines l ON l.id = lo.line_id "
     "GROUP BY l.id, lo.skill_grade, lo.status ORDER BY l.code, lo.skill_grade, lo.status ",
     "attendance-by-line-month | Recorded attendance and output by line and month | SELECT "
@@ -138,8 +138,8 @@ PRODUCTION_REPORTS: tuple[Report, ...] = reports(
     "ORDER BY chemical_kg COLLATE DEC DESC, wr.code",
     "wash-shrinkage-by-recipe | Average shrinkage against target by wash recipe | SELECT "
     "wr.code AS recipe, wr.target_shrinkage_bp, COUNT(wb.id) AS done_batches, "
-    "ROUND(AVG(wb.shrinkage_bp), 0) AS avg_shrinkage_bp, "
-    "ROUND(AVG(wb.shrinkage_bp) - wr.target_shrinkage_bp, 0) AS drift_bp, "
+    "dec_avg(wb.shrinkage_bp, 0) AS avg_shrinkage_bp, "
+    "dec_round(dec_div(dec_sub(dec_sum(wb.shrinkage_bp), dec_mul(COUNT(wb.shrinkage_bp), wr.target_shrinkage_bp)), COUNT(wb.shrinkage_bp)), 0) AS drift_bp, "
     "SUM(CASE WHEN wb.result = 'fail' THEN 1 ELSE 0 END) AS failed_results "
     "FROM wash_batches wb JOIN wash_recipes wr ON wr.id = wb.recipe_id "
     "WHERE wb.status = 'done' GROUP BY wr.id ORDER BY drift_bp DESC, wr.code",
@@ -155,7 +155,7 @@ PRODUCTION_REPORTS: tuple[Report, ...] = reports(
     "kind, COUNT(*) AS open_jobs, "
     "SUM(CASE WHEN scheduled_date < :as_of THEN 1 ELSE 0 END) AS overdue_jobs, "
     "MIN(scheduled_date) AS oldest_scheduled, "
-    "ROUND(AVG(julianday(:as_of) - julianday(scheduled_date)), 1) AS avg_age_days "
+    "dec_avg(CAST(julianday(:as_of) - julianday(scheduled_date) AS INTEGER), 1) AS avg_age_days "
     "FROM maintenance_jobs WHERE status IN ('scheduled','in_progress') "
     "GROUP BY kind ORDER BY kind",
     "machines-by-age-band | Active machines by installed-age band | SELECT "

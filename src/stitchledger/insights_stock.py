@@ -23,7 +23,7 @@ STOCK_REPORTS: tuple[Report, ...] = reports(
     "purchase_orders po LEFT JOIN production_entries pe ON pe.po_id = po.id GROUP BY po.code "
     "ORDER BY po.code",
     "hourly-output-profile | Produced and defects by hour of shift | SELECT hour, COUNT(*) AS "
-    "entries, SUM(produced) AS produced, SUM(defects) AS defects, ROUND(AVG(operators_present), "
+    "entries, SUM(produced) AS produced, SUM(defects) AS defects, dec_avg(operators_present, "
     "2) AS avg_operators_present FROM production_entries GROUP BY hour ORDER BY hour ",
     "inspections-by-kind | Inspection lots, sample and defects by kind and result | SELECT "
     "kind, status, result, COUNT(*) AS lots, SUM(sample_size) AS sampled, SUM(defects_found) AS "
@@ -122,22 +122,22 @@ STOCK_REPORTS: tuple[Report, ...] = reports(
     "b.status ORDER BY r.code, b.status",
     "wash-pass-rate | Completed wash pass rate and shrinkage by process | SELECT r.process, "
     "COUNT(*) AS done_batches, SUM(CASE WHEN b.result = 'pass' THEN 1 ELSE 0 END) AS passed, "
-    "ROUND(AVG(b.shrinkage_bp)) AS avg_shrinkage_bp FROM wash_batches b JOIN wash_recipes r ON "
+    "dec_avg(b.shrinkage_bp, 0) AS avg_shrinkage_bp FROM wash_batches b JOIN wash_recipes r ON "
     "r.id = b.recipe_id WHERE b.status = 'done' GROUP BY r.process ORDER BY r.process ",
     "recipes-by-process | Active wash recipes by process with temperature and cycle | SELECT "
     "process, COUNT(*) AS recipes, MIN(temp_c) AS min_temp_c, MAX(temp_c) AS max_temp_c, "
-    "ROUND(AVG(cycle_minutes)) AS avg_cycle_minutes FROM wash_recipes WHERE status = 'active' "
+    "dec_avg(cycle_minutes, 0) AS avg_cycle_minutes FROM wash_recipes WHERE status = 'active' "
     "GROUP BY process ORDER BY process",
     "labels-by-prefix | Live label serials allocated by prefix | SELECT prefix, COUNT(*) AS "
     "batches, SUM(label_count) AS labels, MIN(start_serial) AS first_serial, MAX(start_serial + "
     "label_count - 1) AS last_serial FROM label_batches WHERE status != 'void' GROUP BY prefix "
     "ORDER BY prefix",
     "operators-by-grade | Active operators and average efficiency by skill grade | SELECT "
-    "skill_grade, COUNT(*) AS operators, ROUND(AVG(efficiency_bp)) AS avg_efficiency_bp, "
+    "skill_grade, COUNT(*) AS operators, dec_avg(efficiency_bp, 0) AS avg_efficiency_bp, "
     "MIN(efficiency_bp) AS lowest_bp, MAX(efficiency_bp) AS highest_bp FROM line_operators "
     "WHERE status = 'active' GROUP BY skill_grade ORDER BY skill_grade",
     "absence-by-line | Average operators present against roster by line | SELECT l.code AS "
-    "line, l.operators AS roster, COUNT(e.id) AS entry_hours, ROUND(AVG(e.operators_present), "
+    "line, l.operators AS roster, COUNT(e.id) AS entry_hours, dec_avg(e.operators_present, "
     "1) AS avg_present, SUM(e.produced) AS produced FROM sewing_lines l LEFT JOIN "
     "production_entries e ON e.line_id = l.id WHERE l.status = 'active' GROUP BY l.code, "
     "l.operators ORDER BY l.code",
@@ -183,7 +183,7 @@ STOCK_REPORTS: tuple[Report, ...] = reports(
     "'active' GROUP BY level ORDER BY level",
     "quotes-by-method | Active freight quotes and rate range by method | SELECT method, "
     "COUNT(*) AS quotes, MIN(rate_cents_per_cbm) AS cheapest_cents_per_cbm, "
-    "MAX(rate_cents_per_cbm) AS dearest_cents_per_cbm, ROUND(AVG(transit_days), 1) AS "
+    "MAX(rate_cents_per_cbm) AS dearest_cents_per_cbm, dec_avg(transit_days, 1) AS "
     "avg_transit_days FROM freight_quotes WHERE status = 'active' GROUP BY method ORDER BY "
     "method",
 )

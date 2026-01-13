@@ -49,11 +49,11 @@ def test_label_operator_absence_reports(factory: Cli) -> None:
     factory.line_operator(name="Operator One")
     rows = report(factory, "operators-by-grade")["rows"]
     assert rows[0]["skill_grade"] == "A"
-    assert rows[0]["avg_efficiency_bp"] == 9000.0
+    assert rows[0]["avg_efficiency_bp"] == "9000"
     factory.production_entry(entry_date="2026-03-20", produced=800, defects=0, operators_present=20)
     rows = report(factory, "absence-by-line")["rows"]
     assert rows[0]["roster"] == 25
-    assert rows[0]["avg_present"] == 20.0
+    assert rows[0]["avg_present"] == "20.0"
     assert rows[0]["produced"] == 800
 
 
@@ -74,7 +74,7 @@ def test_sample_and_booking_reports(factory: Cli) -> None:
         decision_date="2026-01-17",
     )
     rows = report(factory, "sample-decision-times")["rows"]
-    assert rows == [{"kind": "proto", "decided": 1, "avg_days": 7.0, "slowest_days": 7}]
+    assert rows == [{"kind": "proto", "decided": 1, "avg_days": "7.0", "slowest_days": 7}]
     factory.shipment_booking()
     rows = report(factory, "bookings-by-method")["rows"]
     assert rows == [{"method": "sea", "bookings": 1, "transit_days": 26}]

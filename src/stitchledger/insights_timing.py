@@ -34,7 +34,7 @@ TIMING_REPORTS: tuple[Report, ...] = reports(
     "FROM shipments GROUP BY method, status ORDER BY pieces DESC, method",
     "bundle-open-age-by-stage | Open bundle age in days by stage | SELECT "
     "stage, COUNT(*) AS bundles, SUM(quantity) AS pieces, "
-    "ROUND(AVG(julianday(:as_of) - julianday(date(created_at))), 1) AS avg_age_days, "
+    "dec_avg(CAST(julianday(:as_of) - julianday(date(created_at)) AS INTEGER), 1) AS avg_age_days, "
     "MAX(CAST(julianday(:as_of) - julianday(date(created_at)) AS INTEGER)) AS oldest_days "
     "FROM bundles WHERE status = 'open' GROUP BY stage ORDER BY oldest_days DESC, stage",
     "cut-plan-planned-share-of-order | Planned cut quantity against order quantity | SELECT "

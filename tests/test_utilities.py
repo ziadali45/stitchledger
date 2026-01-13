@@ -184,5 +184,5 @@ def test_utility_reports(factory: Cli) -> None:
     shrinkage = factory.ok("report run", name="wash-shrinkage-by-recipe", as_of="2026-03-31")
     (row,) = shrinkage["rows"]
     assert row["target_shrinkage_bp"] == 300
-    assert row["avg_shrinkage_bp"] == 425.0
-    assert row["drift_bp"] == 125.0
+    assert row["avg_shrinkage_bp"] == "425"
+    assert row["drift_bp"] == "125"

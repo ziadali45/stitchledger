@@ -127,18 +127,22 @@ class _DecSum:
 
 
 class _DecAvg(_DecSum):
-    """``dec_avg(x)``: exact mean at two places, NULL when no rows.
+    """``dec_avg(x[, places])``: exact mean, NULL when no rows.
 
     AVG() answers a binary float and CAST(... AS INTEGER) truncates
     the mean; this aggregate keeps the mean in Decimal end to end,
-    skipping NULLs the way AVG does.
+    skipping NULLs the way AVG does. Places defaults to two; a
+    stated places rounds the exact mean once, never through a
+    two-place intermediate.
     """
 
     def __init__(self) -> None:
         super().__init__()
         self.count = 0
+        self.places = 2
 
-    def step(self, value: object) -> None:
+    def step(self, value: object, places: object = 2) -> None:
+        self.places = int(str(places))
         if _dec(value) is not None:
             self.count += 1
         super().step(value)
@@ -147,7 +151,8 @@ class _DecAvg(_DecSum):
         if not self.count or self.total is None:
             return None
         mean = self.total / self.count
-        return format(mean.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP), "f")
+        quantum = Decimal(1).scaleb(-self.places)
+        return format(mean.quantize(quantum, rounding=ROUND_HALF_UP), "f")
 
 class _DecExtreme:
     """``dec_max(x)`` / ``dec_min(x)``: exact extreme, NULL when no rows."""
@@ -222,7 +227,7 @@ def register_decimal_sql(conn: sqlite3.Connection) -> None:
         Callable[[str, int, Callable[[], _DecimalAggregate]], None], conn.create_aggregate
     )
     create_aggregate("dec_sum", 1, _DecSum)
-    create_aggregate("dec_avg", 1, _DecAvg)
+    create_aggregate("dec_avg", -1, _DecAvg)
     create_aggregate("dec_max", 1, lambda: _DecExtreme(largest=True))
     create_aggregate("dec_min", 1, lambda: _DecExtreme(largest=False))
     conn.create_function("dec_mul", -1, _dec_mul)
