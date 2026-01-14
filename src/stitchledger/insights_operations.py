@@ -60,7 +60,8 @@ OPERATIONS_REPORTS: tuple[Report, ...] = reports(
     "ORDER BY po.ship_date, po.code",
     "cut-plan-plies-efficiency | Cut plan plies and efficiency by status | SELECT "
     "status, COUNT(*) AS cut_plans, SUM(planned_qty) AS planned_pieces, "
-    "dec_avg(plies) AS avg_plies, dec_round(dec_div(dec_sum(efficiency_bp), COUNT(efficiency_bp) * 100), 2) "
+    "dec_avg(plies) AS avg_plies, "
+    "dec_round(dec_div(dec_sum(efficiency_bp), COUNT(efficiency_bp) * 100), 2) "
     "AS avg_efficiency_pct, MIN(efficiency_bp) AS worst_efficiency_bp "
     "FROM cut_plans WHERE status != 'cancelled' GROUP BY status "
     "ORDER BY cut_plans DESC",
