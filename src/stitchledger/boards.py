@@ -116,9 +116,9 @@ def _entry_helpers(entries: list[Payload]) -> dict[str, object]:
         "n_where": lambda field, value: sum(
             1 for entry in entries if entry.get(field) == value
         ),
-        "total_where": lambda field, value, summed: sum(
-            entry[summed] for entry in entries if entry.get(field) == value
-        ),
+        "total_where": lambda field, value, summed: _total(
+            [entry for entry in entries if entry.get(field) == value]
+        )(summed),
         "counts_where": lambda field, values: {
             value: sum(1 for entry in entries if entry.get(field) == value)
             for value in values
