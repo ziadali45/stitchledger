@@ -139,7 +139,9 @@ PRODUCTION_REPORTS: tuple[Report, ...] = reports(
     "wash-shrinkage-by-recipe | Average shrinkage against target by wash recipe | SELECT "
     "wr.code AS recipe, wr.target_shrinkage_bp, COUNT(wb.id) AS done_batches, "
     "dec_avg(wb.shrinkage_bp, 0) AS avg_shrinkage_bp, "
-    "dec_round(dec_div(dec_sub(dec_sum(wb.shrinkage_bp), dec_mul(COUNT(wb.shrinkage_bp), wr.target_shrinkage_bp)), COUNT(wb.shrinkage_bp)), 0) AS drift_bp, "
+    "dec_round(dec_div(dec_sub(dec_sum(wb.shrinkage_bp), "
+    "dec_mul(COUNT(wb.shrinkage_bp), wr.target_shrinkage_bp)), "
+    "COUNT(wb.shrinkage_bp)), 0) AS drift_bp, "
     "SUM(CASE WHEN wb.result = 'fail' THEN 1 ELSE 0 END) AS failed_results "
     "FROM wash_batches wb JOIN wash_recipes wr ON wr.id = wb.recipe_id "
     "WHERE wb.status = 'done' GROUP BY wr.id ORDER BY drift_bp DESC, wr.code",

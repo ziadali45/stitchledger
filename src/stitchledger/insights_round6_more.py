@@ -28,7 +28,8 @@ ROUND6_MORE_REPORTS: tuple[Report, ...] = reports(
     "FROM debit_notes GROUP BY status ORDER BY outstanding_cents DESC",
     "sample-round-cycle-by-kind | Sample decision cycle days by kind and round | SELECT "
     "kind, round_no, COUNT(*) AS samples, "
-    "dec_avg(CAST(julianday(decision_date) - julianday(sent_date) AS INTEGER), 1) AS avg_cycle_days, "
+    "dec_avg(CAST(julianday(decision_date) - julianday(sent_date) AS INTEGER), 1) "
+    "AS avg_cycle_days, "
     "SUM(CASE WHEN decision_date IS NULL OR decision_date = '' THEN 1 ELSE 0 END) "
     "AS undecided FROM samples GROUP BY kind, round_no ORDER BY kind, round_no",
     "fit-comment-verification-backlog | Open fit comments by area and severity | SELECT "
@@ -86,7 +87,8 @@ ROUND6_MORE_REPORTS: tuple[Report, ...] = reports(
     "WHERE wb.status = 'done' GROUP BY wr.process ORDER BY pieces DESC",
     "machine-kind-age-profile | Machine count and average age by kind and status | SELECT "
     "kind, status, COUNT(*) AS machines, "
-    "dec_round(dec_div(dec_sum(CAST(julianday(:as_of) - julianday(installed_date) AS INTEGER)), dec_mul(COUNT(julianday(installed_date)), '365.25')), 1) "
+    "dec_round(dec_div(dec_sum(CAST(julianday(:as_of) - julianday(installed_date) AS "
+    "INTEGER)), dec_mul(COUNT(julianday(installed_date)), '365.25')), 1) "
     "AS avg_age_years, MIN(installed_date) AS oldest_installed "
     "FROM machines GROUP BY kind, status ORDER BY machines DESC, kind",
     "maintenance-kind-downtime-share | Maintenance downtime and cost by job kind | SELECT "
