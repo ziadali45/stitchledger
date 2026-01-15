@@ -177,7 +177,7 @@ def test_reliability_reports(factory: Cli) -> None:
             reliability_reports_row["avg_age_days"],
         )
         for reliability_reports_row in backlog["rows"]
-    ] == [("breakdown", 1, 1, 11.0), ("preventive", 1, 1, 44.0)]
+    ] == [("breakdown", 1, 1, "11.0"), ("preventive", 1, 1, "44.0")]
     assert backlog["rows"][1]["oldest_scheduled"] == "2026-02-15"
     bands = factory.ok("report run", name="machines-by-age-band", as_of="2026-03-31")
     assert [
