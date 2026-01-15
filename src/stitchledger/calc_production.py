@@ -6,18 +6,20 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.calc_automation_models import AUTOMATION_MODEL_CALCS
-from stitchledger.calc_bridal_finishing_models import BRIDAL_FINISHING_CALCS
 from stitchledger.calc_cloth_finishing_models import CLOTH_FINISHING_MODEL_CALCS
 from stitchledger.calc_court_kit_models import COURT_KIT_CALCS
 from stitchledger.calc_cutting import CUTTING_CALCS
-from stitchledger.calc_denim_finishing_models import DENIM_FINISHING_MODELS_CALCS
 from stitchledger.calc_dtg_printing_models import DTG_PRINTING_MODELS_CALCS
 from stitchledger.calc_dye_process_models import DYE_PROCESS_CALCS
 from stitchledger.calc_dye_recipe_models import DYE_RECIPE_CALCS
 from stitchledger.calc_dyehouse_models import DYEHOUSE_MODEL_CALCS
 from stitchledger.calc_embellishment_models import EMBELLISHMENT_MODEL_CALCS
 from stitchledger.calc_fabric_construction_models import FABRIC_CONSTRUCTION_CALCS
-from stitchledger.calc_finishing_models import FINISHING_MODEL_CALCS
+from stitchledger.calc_finishing_models import (
+    BRIDAL_FINISHING_CALCS,
+    DENIM_FINISHING_MODELS_CALCS,
+    FINISHING_MODEL_CALCS,
+)
 from stitchledger.calc_hosiery_sewing_models import HOSIERY_SEWING_CALCS
 from stitchledger.calc_knitwear_models import KNITWEAR_MODELS_CALCS
 from stitchledger.calc_laundry_models import LAUNDRY_MODEL_CALCS
@@ -39,10 +41,24 @@ from stitchledger.calc_thermal_material_models import THERMAL_MATERIAL_CALCS
 from stitchledger.calc_uniform_people_models import UNIFORM_PEOPLE_CALCS
 from stitchledger.calc_yarn_models import YARN_MODEL_CALCS
 from stitchledger.engine import CalcResult, Values, calcs_from, model_rows
-from stitchledger.engine import production as C
-from stitchledger.errors import out_of_range
 
 _PRODUCTION_MODELS_1 = model_rows("production",
+    "gsm-check|swatch_grams swatch_area_cm2 spec_gsm tolerance_bp:bp=500|"
+    "grams:positive:swatch_grams,area:positive:swatch_area_cm2,spec:positive:spec_gsm,"
+    "tolerance:bp_frac:tolerance_bp|gsm=grams * 10000 / area;low=spec * (1 - tolerance);"
+    "high=spec * (1 + tolerance)|within outside low <= gsm <= high|"
+    "gsm=v.quantize(gsm);low_gsm=v.quantize(low);high_gsm=v.quantize(high)|"
+    "Fabric weight from a cut swatch, against its specification band.",
+    "bonus-pool-split|pool_cents:i weight_a:i weight_b:i weight_c:i|"
+    "pool:positive_int:pool_cents,wa:integer:weight_a,wb:integer:weight_b,wc:integer:weight_c|"
+    "!2:out_of_range:weights cannot be negative or all zero:"
+    "min(wa, wb, wc) < 0 or wa + wb + wc == 0;"
+    "total_weight=wa + wb + wc;shares=[pool * w // total_weight for w in (wa, wb, wc)]|"
+    "='split'|shares_cents=shares;allocated_cents=int(sum(shares));"
+    "remainder_cents=pool - int(sum(shares))|"
+    "Split a line bonus pool by efficiency-weighted operator share.~"
+    "Shares floor to whole cents and the remainder stays unallocated, "
+    "stated explicitly so the pool always reconciles.",
     "operators-required|target_pieces:i smv_minutes shift_minutes efficiency_bp:bp|"
     "smv:positive:smv_minutes,minutes:positive:shift_minutes,"
     "target_pieces:integer:target_pieces,efficiency_bp:positive_int:efficiency_bp|"
@@ -59,40 +75,6 @@ _PRODUCTION_MODELS_1 = model_rows("production",
 )
 
 
-@C("swatch_grams swatch_area_cm2 spec_gsm tolerance_bp:bp=500")
-def gsm_check(values: Values) -> CalcResult:
-    """Fabric weight from a cut swatch, against its specification band."""
-    grams = values.positive("swatch_grams")
-    area_cm2 = values.positive("swatch_area_cm2")
-    spec = values.positive("spec_gsm")
-    tolerance = values.bp_frac("tolerance_bp")
-    gsm = grams * 10_000 / area_cm2
-    low, high = spec * (1 - tolerance), spec * (1 + tolerance)
-    return "within" if low <= gsm <= high else "outside", {
-        "gsm": v.quantize(gsm),
-        "low_gsm": v.quantize(low),
-        "high_gsm": v.quantize(high),
-    }
-
-
-@C("pool_cents:i weight_a:i weight_b:i weight_c:i")
-def bonus_pool_split(values: Values) -> CalcResult:
-    """Split a line bonus pool by efficiency-weighted operator share.
-
-    Shares floor to whole cents and the remainder stays unallocated,
-    stated explicitly so the pool always reconciles.
-    """
-    pool = values.positive_int("pool_cents")
-    weights = [values.integer(name) for name in ("weight_a", "weight_b", "weight_c")]
-    if min(weights) < 0 or sum(weights) == 0:
-        raise out_of_range("weights cannot be negative or all zero")
-    total_weight = sum(weights)
-    shares = [pool * weight // total_weight for weight in weights]
-    return "split", {
-        "shares_cents": shares,
-        "allocated_cents": sum(shares),
-        "remainder_cents": pool - sum(shares),
-    }
 
 
 _PRODUCTION_MODELS_2 = model_rows("production",
