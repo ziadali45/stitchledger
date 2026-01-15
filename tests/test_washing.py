@@ -149,9 +149,9 @@ def test_wash_reports(factory: Cli) -> None:
     assert by_recipe["rows"][0]["pieces"] == 500
     pass_rate = factory.ok("report run", name="wash-pass-rate", as_of="2026-03-20")
     assert pass_rate["rows"][0]["passed"] == 1
-    assert pass_rate["rows"][0]["avg_shrinkage_bp"] == 320
+    assert pass_rate["rows"][0]["avg_shrinkage_bp"] == "320"
     by_process = factory.ok("report run", name="recipes-by-process", as_of="2026-03-20")
-    assert by_process["rows"][0]["avg_cycle_minutes"] == 45
+    assert by_process["rows"][0]["avg_cycle_minutes"] == "45"
 
 
 def test_washing_calculators() -> None:
