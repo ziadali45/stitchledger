@@ -61,17 +61,20 @@ class OpenWork:
         return Decimal(self.days_left(as_of)) / work_days
 
 
+# Open purchase orders: confirmed or in production, the one status
+# filter shared by dispatch, boards and schedule queries.
+OPEN_PO_WHERE = " WHERE po.status IN ('confirmed', 'in_production')"
+
 # Open orders with produced pieces: the one remaining-work definition
 # shared by dispatch, sequencing and the schedule capacity profile.
 OPEN_WORK_SQL = (
-    "SELECT po.code AS po, b.code AS buyer, s.code AS style, po.ship_date,"
+    "SELECT po.code AS po, b.code AS buyer, s.code AS style, po.ship_date,"  # noqa: S608
     " po.quantity, s.smv_minutes,"
     " COALESCE((SELECT SUM(pe.produced) FROM production_entries pe"
     "           WHERE pe.po_id = po.id), 0) AS produced"
     " FROM purchase_orders po"
     " JOIN buyers b ON b.id = po.buyer_id"
-    " JOIN styles s ON s.id = po.style_id"
-    " WHERE po.status IN ('confirmed', 'in_production')"
+    " JOIN styles s ON s.id = po.style_id" + OPEN_PO_WHERE
 )
 
 

@@ -11,12 +11,13 @@ from datetime import date
 
 from stitchledger import validate as v
 from stitchledger.boards import board
+from stitchledger.domain_dispatch import OPEN_PO_WHERE
 from stitchledger.errors import out_of_range
 from stitchledger.store import Session
 
 
 @board(
-    "SELECT po.code AS po, po.ship_date,"
+    "SELECT po.code AS po, po.ship_date,"  # noqa: S608
     " CAST(julianday(po.ship_date) - julianday(?) AS INTEGER) AS days_to_ship,"
     " (SELECT COUNT(*) FROM inspections i WHERE i.po_id = po.id"
     "   AND i.kind = 'final' AND i.status = 'closed' AND i.result = 'accept')"
@@ -26,8 +27,7 @@ from stitchledger.store import Session
     "   AS rejected_finals,"
     " (SELECT COUNT(*) FROM inspections i WHERE i.po_id = po.id"
     "   AND i.kind = 'final' AND i.status = 'open') AS open_finals"
-    " FROM purchase_orders po"
-    " WHERE po.status IN ('confirmed', 'in_production')"
+    " FROM purchase_orders po" + OPEN_PO_WHERE +
     " ORDER BY po.ship_date, po.code",
     "po; ship_date; days_to_ship; accepted_finals; rejected_finals;"
     " open_finals;"
@@ -50,7 +50,7 @@ def final_audit_readiness(session: Session, *, as_of: date) -> None:
 
 
 @board(
-    "SELECT po.code AS po, b.code AS buyer, po.ship_date,"
+    "SELECT po.code AS po, b.code AS buyer, po.ship_date,"  # noqa: S608
     " COALESCE((SELECT SUM(c.quantity) FROM cartons c"
     "   WHERE c.po_id = po.id AND c.status != 'held'), 0) AS packed,"
     " COALESCE((SELECT SUM(i.sample_size) FROM inspections i"
@@ -63,8 +63,7 @@ def final_audit_readiness(session: Session, *, as_of: date) -> None:
     "   JOIN inspections i ON i.id = d.inspection_id"
     "   WHERE i.po_id = po.id AND i.kind IN ('final', 'pre_shipment')"
     "   AND d.severity = 'critical'), 0) AS critical_defects"
-    " FROM purchase_orders po JOIN buyers b ON b.id = po.buyer_id"
-    " WHERE po.status IN ('confirmed', 'in_production')"
+    " FROM purchase_orders po JOIN buyers b ON b.id = po.buyer_id" + OPEN_PO_WHERE +
     " ORDER BY po.ship_date, po.code",
     "po; buyer; ship_date; packed; sampled; defects_found=defects;"
     " _rate=defects / sampled if sampled else None;"

@@ -6,6 +6,7 @@ from datetime import date
 
 from stitchledger import validate as v
 from stitchledger.dates import add_business_days, business_days_between, parse_weekend
+from stitchledger.domain_dispatch import OPEN_PO_WHERE
 from stitchledger.errors import bad_transition, refuse
 from stitchledger.records import create_record, get_record
 from stitchledger.render import BoardResult, Payload
@@ -98,12 +99,11 @@ def tna_status(session: Session, po_id: int, *, as_of: date) -> BoardResult:
 def late_risk(session: Session, *, as_of: date) -> Payload:
     """Open POs whose ship date is near with matrix or audit gaps."""
     late_risk_rows = session.fetchall(
-        "SELECT po.id, po.code, po.quantity, po.ship_date, po.status,"
+        "SELECT po.id, po.code, po.quantity, po.ship_date, po.status,"  # noqa: S608
         " COALESCE((SELECT SUM(quantity) FROM po_lines WHERE po_id = po.id), 0) AS matrix_total,"
         " COALESCE((SELECT SUM(quantity) FROM shipments WHERE po_id = po.id"
         "   AND status IN ('loaded','in_transit','delivered')), 0) AS shipped"
-        " FROM purchase_orders po"
-        " WHERE po.status IN ('confirmed', 'in_production')"
+        " FROM purchase_orders po" + OPEN_PO_WHERE +
         " ORDER BY po.ship_date, po.id"
     )
     out = []

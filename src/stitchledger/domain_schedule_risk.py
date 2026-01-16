@@ -16,6 +16,7 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.boards import board
 from stitchledger.domain_booking_risk import booking_cutoff_board
+from stitchledger.domain_dispatch import OPEN_PO_WHERE
 from stitchledger.render import BoardResult, Payload
 from stitchledger.store import Session, row_int
 
@@ -30,7 +31,7 @@ def tna_slippage_board(session: Session, *, as_of: date) -> BoardResult:
     """
     day = as_of.isoformat()
     tna_slippage_rows = session.fetchall(
-        "SELECT COALESCE(NULLIF(t.owner, ''), 'unassigned') AS owner,"
+        "SELECT COALESCE(NULLIF(t.owner, ''), 'unassigned') AS owner,"  # noqa: S608
         " COUNT(*) AS tasks,"
         " SUM(CASE WHEN t.status = 'done' THEN 1 ELSE 0 END) AS done,"
         " SUM(CASE WHEN t.status = 'pending' THEN 1 ELSE 0 END) AS pending,"
@@ -48,8 +49,7 @@ def tna_slippage_board(session: Session, *, as_of: date) -> BoardResult:
         "   THEN CAST(julianday(t.done_date) - julianday(t.planned_date)"
         "     AS INTEGER) END)"
         "   AS avg_late_days"
-        " FROM tna_tasks t JOIN purchase_orders po ON po.id = t.po_id"
-        " WHERE po.status IN ('confirmed', 'in_production')"
+        " FROM tna_tasks t JOIN purchase_orders po ON po.id = t.po_id" + OPEN_PO_WHERE +
         " GROUP BY owner ORDER BY overdue DESC, blocked DESC, owner",
         (day, day, day),
     )
@@ -87,11 +87,10 @@ def tna_slippage_board(session: Session, *, as_of: date) -> BoardResult:
             }
         )
     at_risk_rows = session.fetchall(
-        "SELECT po.code AS po, po.ship_date, t.name AS task,"
+        "SELECT po.code AS po, po.ship_date, t.name AS task,"  # noqa: S608
         " COALESCE(NULLIF(t.owner, ''), 'unassigned') AS owner,"
         " t.planned_date, t.status"
-        " FROM tna_tasks t JOIN purchase_orders po ON po.id = t.po_id"
-        " WHERE po.status IN ('confirmed', 'in_production')"
+        " FROM tna_tasks t JOIN purchase_orders po ON po.id = t.po_id" + OPEN_PO_WHERE +
         " AND (t.status = 'blocked'"
         "   OR (t.status = 'pending' AND t.planned_date < ?))"
         " ORDER BY t.planned_date, po.code, t.name",

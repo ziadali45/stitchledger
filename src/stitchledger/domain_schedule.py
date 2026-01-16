@@ -18,6 +18,7 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.boards import board
 from stitchledger.dates import business_days_between
+from stitchledger.domain_dispatch import OPEN_PO_WHERE
 from stitchledger.records import get_record
 from stitchledger.render import BoardResult, Payload
 from stitchledger.specs import entity
@@ -163,7 +164,7 @@ def required_output(
 
 
 @board(
-    "SELECT po.code, po.quantity, po.ship_date, po.status,"
+    "SELECT po.code, po.quantity, po.ship_date, po.status,"  # noqa: S608
     " COALESCE(cut.n, 0) AS cut, COALESCE(sewn.n, 0) AS sewn,"
     " COALESCE(packed.n, 0) AS packed, COALESCE(cartoned.n, 0) AS cartoned"
     " FROM purchase_orders po"
@@ -177,8 +178,7 @@ def required_output(
     "   ON packed.po_id = po.id"
     " LEFT JOIN (SELECT po_id, SUM(quantity) AS n FROM cartons"
     "   WHERE status IN ('packed', 'labelled', 'shipped') GROUP BY po_id) cartoned"
-    "   ON cartoned.po_id = po.id"
-    " WHERE po.status IN ('confirmed', 'in_production')"
+    "   ON cartoned.po_id = po.id" + OPEN_PO_WHERE +
     " ORDER BY po.ship_date, po.code LIMIT ?",
     "purchase_order=code; status; quantity; ship_date;"
     " business_days_to_ship=business_days_to(ship_date);"
