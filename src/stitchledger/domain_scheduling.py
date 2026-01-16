@@ -16,6 +16,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.boards import board
+from stitchledger.domain_dispatch import OPEN_PO_WHERE
 from stitchledger.domain_quality import shipment_release_check
 from stitchledger.errors import refuse
 from stitchledger.records import create_record, get_record, transition_record
@@ -120,7 +121,7 @@ def reschedule_booking(
 
 
 @board(
-    "SELECT po.code AS po_code, po.quantity, po.ship_date,"
+    "SELECT po.code AS po_code, po.quantity, po.ship_date,"  # noqa: S608
     " b.code AS booking_code, b.carrier, b.method, b.etd, b.cutoff_date,"
     " b.status AS booking_status,"
     " COALESCE((SELECT SUM(c.quantity) FROM cartons c WHERE c.po_id = po.id"
@@ -130,8 +131,7 @@ def reschedule_booking(
     "   ORDER BY i.inspected_date DESC, i.id DESC LIMIT 1) AS final_result"
     " FROM purchase_orders po"
     " LEFT JOIN shipment_bookings b ON b.po_id = po.id"
-    "   AND b.status IN ('booked', 'confirmed', 'loaded', 'sailed')"
-    " WHERE po.status IN ('confirmed', 'in_production')"
+    "   AND b.status IN ('booked', 'confirmed', 'loaded', 'sailed')" + OPEN_PO_WHERE +
     " ORDER BY po.ship_date, po.code",
     "po_code; quantity; packed; ship_date; booking_code; carrier; method;"
     " etd; cutoff_date; booking_status;"

@@ -11,11 +11,12 @@ from __future__ import annotations
 from datetime import date
 
 from stitchledger.boards import board
+from stitchledger.domain_dispatch import OPEN_PO_WHERE
 from stitchledger.store import Session
 
 
 @board(
-    "SELECT po.code AS po, b.code AS buyer, po.quantity, po.ship_date,"
+    "SELECT po.code AS po, b.code AS buyer, po.quantity, po.ship_date,"  # noqa: S608
     " CAST(julianday(po.ship_date) - julianday(?) AS INTEGER) AS days_to_ship,"
     " COALESCE((SELECT SUM(produced) FROM production_entries pe"
     "   WHERE pe.po_id = po.id), 0) AS produced,"
@@ -24,8 +25,7 @@ from stitchledger.store import Session
     " (SELECT COUNT(*) FROM tna_tasks t WHERE t.po_id = po.id"
     "   AND t.status IN ('pending', 'blocked') AND t.planned_date < ?)"
     "   AS tna_overdue"
-    " FROM purchase_orders po JOIN buyers b ON b.id = po.buyer_id"
-    " WHERE po.status IN ('confirmed', 'in_production')"
+    " FROM purchase_orders po JOIN buyers b ON b.id = po.buyer_id" + OPEN_PO_WHERE +
     " ORDER BY po.ship_date, po.code",
     "po; buyer; quantity; ship_date; days_to_ship; produced; packed;"
     " tna_overdue;"

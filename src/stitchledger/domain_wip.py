@@ -14,6 +14,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
+from stitchledger.domain_dispatch import OPEN_PO_WHERE
 from stitchledger.records import get_record
 from stitchledger.render import BoardResult, Payload
 from stitchledger.specs import entity
@@ -88,10 +89,9 @@ def wip_board(session: Session, *, limit: int = 50) -> BoardResult:
         (cap,),
     )
     stage_rows = session.fetchall(
-        "SELECT cp.po_id AS po_id, b.stage, COALESCE(SUM(b.quantity), 0) AS pieces"
+        "SELECT cp.po_id AS po_id, b.stage, COALESCE(SUM(b.quantity), 0) AS pieces"  # noqa: S608
         " FROM bundles b JOIN cut_plans cp ON cp.id = b.cut_plan_id"
-        " JOIN purchase_orders po ON po.id = cp.po_id"
-        " WHERE po.status IN ('confirmed', 'in_production')"
+        " JOIN purchase_orders po ON po.id = cp.po_id" + OPEN_PO_WHERE +
         " GROUP BY cp.po_id, b.stage"
     )
     pieces_by_order: dict[int, dict[str, int]] = {}

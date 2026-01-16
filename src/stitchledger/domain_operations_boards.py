@@ -10,6 +10,7 @@ from __future__ import annotations
 from datetime import date
 
 from stitchledger.boards import board
+from stitchledger.domain_dispatch import OPEN_PO_WHERE
 from stitchledger.errors import out_of_range
 from stitchledger.store import Session
 
@@ -142,7 +143,7 @@ def carton_cube_board(session: Session, *, as_of: date) -> None:
 
 
 @board(
-    "SELECT po.code AS po, po.ship_date,"
+    "SELECT po.code AS po, po.ship_date,"  # noqa: S608
     " COUNT(t.id) AS pending_tasks,"
     " SUM(CASE WHEN t.status = 'blocked' THEN 1 ELSE 0 END) AS blocked_tasks,"
     " MAX(t.planned_date) AS latest_planned,"
@@ -150,8 +151,7 @@ def carton_cube_board(session: Session, *, as_of: date) -> None:
     " CAST(julianday(po.ship_date) - julianday(MAX(t.planned_date)) AS INTEGER)"
     "   AS float_days,"
     " CAST(julianday(po.ship_date) - julianday(?) AS INTEGER) AS days_to_ship"
-    " FROM purchase_orders po JOIN tna_tasks t ON t.po_id = po.id"
-    " WHERE po.status IN ('confirmed', 'in_production')"
+    " FROM purchase_orders po JOIN tna_tasks t ON t.po_id = po.id" + OPEN_PO_WHERE +
     " AND t.status IN ('pending', 'blocked')"
     " GROUP BY po.code, po.ship_date ORDER BY float_days, po.code",
     "po; ship_date; days_to_ship; pending_tasks; blocked_tasks;"

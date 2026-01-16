@@ -9,7 +9,6 @@ from stitchledger.calc_automation_models import AUTOMATION_MODEL_CALCS
 from stitchledger.calc_cloth_finishing_models import CLOTH_FINISHING_MODEL_CALCS
 from stitchledger.calc_court_kit_models import COURT_KIT_CALCS
 from stitchledger.calc_cutting import CUTTING_CALCS
-from stitchledger.calc_dtg_printing_models import DTG_PRINTING_MODELS_CALCS
 from stitchledger.calc_dye_process_models import DYE_PROCESS_CALCS
 from stitchledger.calc_dye_recipe_models import DYE_RECIPE_CALCS
 from stitchledger.calc_dyehouse_models import DYEHOUSE_MODEL_CALCS
@@ -30,12 +29,15 @@ from stitchledger.calc_operations_models import OPERATIONS_MODEL_CALCS
 from stitchledger.calc_pattern_models import PATTERN_MODEL_CALCS
 from stitchledger.calc_people import PEOPLE_CALCS
 from stitchledger.calc_people_models import PEOPLE_MODEL_CALCS
-from stitchledger.calc_printing_models import PRINTING_MODEL_CALCS
+from stitchledger.calc_printing_models import (
+    DTG_PRINTING_MODELS_CALCS,
+    PRINTING_MODEL_CALCS,
+    SUBLIMATION_MODELS_CALCS,
+)
 from stitchledger.calc_reliability import RELIABILITY_CALCS
 from stitchledger.calc_sewing_models import SEWING_MODEL_CALCS
 from stitchledger.calc_sewing_ops_models import SEWING_OPS_MODEL_CALCS
 from stitchledger.calc_sport_kit_models import SPORT_KIT_CALCS
-from stitchledger.calc_sublimation_models import SUBLIMATION_MODELS_CALCS
 from stitchledger.calc_sustainability_models import SUSTAINABILITY_MODEL_CALCS
 from stitchledger.calc_thermal_material_models import THERMAL_MATERIAL_CALCS
 from stitchledger.calc_uniform_people_models import UNIFORM_PEOPLE_CALCS
