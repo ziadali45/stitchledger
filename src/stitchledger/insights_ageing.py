@@ -6,7 +6,7 @@ cents and decimal aggregates use the exact dec_* functions.
 
 from __future__ import annotations
 
-from stitchledger.report_types import Report, reports
+from stitchledger.report_types import PRODUCTION_LINE_FROM, STYLE_ORDER_FROM, Report, reports
 
 AGEING_REPORTS: tuple[Report, ...] = reports(
     "order-ageing-by-buyer | Open order age and value by buyer | SELECT "
@@ -19,8 +19,7 @@ AGEING_REPORTS: tuple[Report, ...] = reports(
     "production-by-line-month | Produced and defects by line and month | SELECT "
     "sl.code AS line, substr(pe.entry_date, 1, 7) AS month, "
     "SUM(pe.produced) AS produced, SUM(pe.defects) AS defects, "
-    "COUNT(DISTINCT pe.entry_date) AS production_days "
-    "FROM production_entries pe JOIN sewing_lines sl ON sl.id = pe.line_id "
+    "COUNT(DISTINCT pe.entry_date) AS production_days " + PRODUCTION_LINE_FROM +
     "GROUP BY sl.code, month ORDER BY month DESC, produced DESC",
     "defect-share-by-severity-month | Defects by severity and inspection month | SELECT "
     "substr(i.inspected_date, 1, 7) AS month, d.severity, SUM(d.count) AS defects, "
@@ -110,8 +109,7 @@ AGEING_REPORTS: tuple[Report, ...] = reports(
     "ORDER BY outstanding_cents DESC, invoice LIMIT 50",
     "highest-value-styles | Styles by open order value | SELECT "
     "s.code AS style, s.category, COUNT(po.id) AS orders, "
-    "SUM(po.quantity * po.unit_price_cents) AS value_cents "
-    "FROM styles s JOIN purchase_orders po ON po.style_id = s.id "
+    "SUM(po.quantity * po.unit_price_cents) AS value_cents " + STYLE_ORDER_FROM +
     "WHERE po.status NOT IN ('closed', 'cancelled') "
     "GROUP BY s.code, s.category ORDER BY value_cents DESC, style LIMIT 50",
     "longest-available-rolls | Longest available fabric rolls | SELECT "

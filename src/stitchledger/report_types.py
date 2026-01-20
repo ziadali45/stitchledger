@@ -12,6 +12,11 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
+# Shared report FROM clauses: one home for the joins report
+# families repeat, so a schema rename lands once.
+PRODUCTION_LINE_FROM = "FROM production_entries pe JOIN sewing_lines sl ON sl.id = pe.line_id "
+STYLE_ORDER_FROM = "FROM styles s JOIN purchase_orders po ON po.style_id = s.id "
+
 _NAME = re.compile(r"^[a-z][a-z0-9-]*$")
 
 

@@ -6,7 +6,7 @@ cents and decimal aggregates use the exact dec_* functions.
 
 from __future__ import annotations
 
-from stitchledger.report_types import Report, reports
+from stitchledger.report_types import PRODUCTION_LINE_FROM, STYLE_ORDER_FROM, Report, reports
 
 STRUCTURE_REPORTS: tuple[Report, ...] = reports(
     "po-colour-mix-open | Open order pieces by colour | SELECT "
@@ -39,8 +39,7 @@ STRUCTURE_REPORTS: tuple[Report, ...] = reports(
     "CASE WHEN s.smv_minutes COLLATE DEC < '10' THEN 'under_10' "
     "WHEN s.smv_minutes COLLATE DEC < '20' THEN '10_to_20' "
     "WHEN s.smv_minutes COLLATE DEC < '30' THEN '20_to_30' ELSE '30_plus' END AS smv_band, "
-    "COUNT(po.id) AS orders, SUM(po.quantity) AS pieces "
-    "FROM styles s JOIN purchase_orders po ON po.style_id = s.id "
+    "COUNT(po.id) AS orders, SUM(po.quantity) AS pieces " + STYLE_ORDER_FROM +
     "WHERE po.status NOT IN ('closed', 'cancelled', 'shipped') "
     "GROUP BY smv_band ORDER BY pieces DESC",
     "fabric-width-band-stock | Fabric rolls and metres by width band | SELECT "
@@ -84,8 +83,8 @@ STRUCTURE_REPORTS: tuple[Report, ...] = reports(
     "GROUP BY b.code, s.code, s.category ORDER BY value_cents DESC, buyer, style",
     "line-style-output | Production by line and style | SELECT "
     "sl.code AS line, s.code AS style, SUM(pe.produced) AS produced, "
-    "SUM(pe.defects) AS defects, COUNT(DISTINCT pe.entry_date) AS production_days "
-    "FROM production_entries pe JOIN sewing_lines sl ON sl.id = pe.line_id "
+    "SUM(pe.defects) AS defects, COUNT(DISTINCT pe.entry_date) "
+    "AS production_days " + PRODUCTION_LINE_FROM +
     "JOIN purchase_orders po ON po.id = pe.po_id "
     "JOIN styles s ON s.id = po.style_id "
     "GROUP BY sl.code, s.code ORDER BY produced DESC, line, style",
@@ -234,8 +233,7 @@ STRUCTURE_REPORTS: tuple[Report, ...] = reports(
     "s.category, CASE WHEN po.unit_price_cents < 300 THEN 'under_3' "
     "WHEN po.unit_price_cents < 700 THEN '3_to_7' "
     "WHEN po.unit_price_cents < 1500 THEN '7_to_15' ELSE '15_plus' END AS price_band, "
-    "COUNT(po.id) AS orders, SUM(po.quantity) AS pieces "
-    "FROM styles s JOIN purchase_orders po ON po.style_id = s.id "
+    "COUNT(po.id) AS orders, SUM(po.quantity) AS pieces " + STYLE_ORDER_FROM +
     "GROUP BY s.category, price_band ORDER BY pieces DESC",
     "roll-length-bands | Fabric rolls by length band | SELECT "
     "CASE WHEN length_m COLLATE DEC < '50' THEN 'under_50m' "

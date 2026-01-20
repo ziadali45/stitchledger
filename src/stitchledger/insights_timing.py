@@ -6,7 +6,7 @@ cents and decimal aggregates use the exact dec_* functions.
 
 from __future__ import annotations
 
-from stitchledger.report_types import Report, reports
+from stitchledger.report_types import STYLE_ORDER_FROM, Report, reports
 
 TIMING_REPORTS: tuple[Report, ...] = reports(
     "invoice-due-month-outstanding | Outstanding invoice value by due month | SELECT "
@@ -50,8 +50,8 @@ TIMING_REPORTS: tuple[Report, ...] = reports(
     "ORDER BY line, lo.skill_grade",
     "style-category-sold-value | Order value and pieces by style category | SELECT "
     "s.category, COUNT(DISTINCT s.id) AS styles, COUNT(po.id) AS orders, "
-    "SUM(po.quantity) AS pieces, SUM(po.quantity * po.unit_price_cents) AS value_cents "
-    "FROM styles s JOIN purchase_orders po ON po.style_id = s.id "
+    "SUM(po.quantity) AS pieces, SUM(po.quantity * po.unit_price_cents) "
+    "AS value_cents " + STYLE_ORDER_FROM +
     "GROUP BY s.category ORDER BY value_cents DESC, s.category",
     "fabric-roll-gsm-spread-by-fabric | GSM range across rolls by fabric | SELECT "
     "fabric_code, COUNT(*) AS rolls, MIN(gsm) AS min_gsm, MAX(gsm) AS max_gsm, "

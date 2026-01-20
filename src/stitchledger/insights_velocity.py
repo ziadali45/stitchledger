@@ -6,7 +6,7 @@ cents and decimal aggregates use the exact dec_* functions.
 
 from __future__ import annotations
 
-from stitchledger.report_types import Report, reports
+from stitchledger.report_types import PRODUCTION_LINE_FROM, STYLE_ORDER_FROM, Report, reports
 
 VELOCITY_REPORTS: tuple[Report, ...] = reports(
     "buyer-order-velocity-by-month | Orders and value by buyer and order month | SELECT "
@@ -17,8 +17,7 @@ VELOCITY_REPORTS: tuple[Report, ...] = reports(
     "GROUP BY b.code, order_month ORDER BY order_month DESC, value_cents DESC",
     "line-defect-velocity-by-week | Defects by line and production week | SELECT "
     "sl.code AS line, strftime('%Y-W%W', pe.entry_date) AS week, "
-    "SUM(pe.produced) AS produced, SUM(pe.defects) AS defects "
-    "FROM production_entries pe JOIN sewing_lines sl ON sl.id = pe.line_id "
+    "SUM(pe.produced) AS produced, SUM(pe.defects) AS defects " + PRODUCTION_LINE_FROM +
     "GROUP BY sl.code, week ORDER BY week DESC, defects DESC",
     "inspection-velocity-by-kind-month | Inspections by kind and month | SELECT "
     "kind, substr(inspected_date, 1, 7) AS month, COUNT(*) AS inspections, "
@@ -38,8 +37,7 @@ VELOCITY_REPORTS: tuple[Report, ...] = reports(
     "GROUP BY issue_month ORDER BY issue_month DESC",
     "style-velocity-by-category-month | Orders by style category and order month | SELECT "
     "s.category, substr(po.order_date, 1, 7) AS order_month, "
-    "COUNT(po.id) AS orders, SUM(po.quantity) AS pieces "
-    "FROM styles s JOIN purchase_orders po ON po.style_id = s.id "
+    "COUNT(po.id) AS orders, SUM(po.quantity) AS pieces " + STYLE_ORDER_FROM +
     "GROUP BY s.category, order_month ORDER BY order_month DESC, pieces DESC",
     "roll-receipt-velocity-by-month | Fabric rolls received by month and supplier | SELECT "
     "substr(received_date, 1, 7) AS received_month, supplier, COUNT(*) AS rolls, "
@@ -99,8 +97,7 @@ VELOCITY_REPORTS: tuple[Report, ...] = reports(
     "style-order-concentration | Orders concentrated by style | SELECT "
     "s.code AS style, s.category, COUNT(po.id) AS orders, "
     "SUM(po.quantity) AS pieces, "
-    "SUM(po.quantity * po.unit_price_cents) AS value_cents "
-    "FROM styles s JOIN purchase_orders po ON po.style_id = s.id "
+    "SUM(po.quantity * po.unit_price_cents) AS value_cents " + STYLE_ORDER_FROM +
     "GROUP BY s.code, s.category ORDER BY value_cents DESC, style",
     "roll-supplier-concentration | Fabric stock concentrated by supplier | SELECT "
     "supplier, COUNT(*) AS rolls, dec_round(dec_sum(length_m), 1) AS length_m, "
@@ -139,8 +136,7 @@ VELOCITY_REPORTS: tuple[Report, ...] = reports(
     "sl.code AS line, COUNT(pe.id) AS entries, "
     "dec_avg(pe.produced) AS avg_produced, "
     "dec_avg(pe.defects) AS avg_defects, "
-    "dec_avg(pe.operators_present) AS avg_operators "
-    "FROM production_entries pe JOIN sewing_lines sl ON sl.id = pe.line_id "
+    "dec_avg(pe.operators_present) AS avg_operators " + PRODUCTION_LINE_FROM +
     "GROUP BY sl.code ORDER BY avg_produced DESC, line",
     "average-defects-by-kind | Average sample and defects by inspection kind | SELECT "
     "kind, COUNT(*) AS inspections, dec_avg(sample_size) AS avg_sample, "
@@ -161,8 +157,7 @@ VELOCITY_REPORTS: tuple[Report, ...] = reports(
     "s.category, COUNT(po.id) AS orders, "
     "dec_avg(po.unit_price_cents) AS avg_price_cents, "
     "MIN(po.unit_price_cents) AS min_price_cents, "
-    "MAX(po.unit_price_cents) AS max_price_cents "
-    "FROM styles s JOIN purchase_orders po ON po.style_id = s.id "
+    "MAX(po.unit_price_cents) AS max_price_cents " + STYLE_ORDER_FROM +
     "GROUP BY s.category ORDER BY avg_price_cents DESC, s.category",
     "average-roll-length-by-supplier | Average roll length and points by supplier | SELECT "
     "supplier, COUNT(*) AS rolls, dec_avg(points) AS avg_points, "
