@@ -7,7 +7,7 @@ bound, never the wall clock, so a rerun for a past week reproduces.
 
 from __future__ import annotations
 
-from stitchledger.report_types import Report, reports
+from stitchledger.report_types import PRODUCTION_LINE_FROM, Report, reports
 
 RISK_REPORTS: tuple[Report, ...] = reports(
     "orders-shipping-30d | Open orders shipping within thirty days of as-of | SELECT code AS po, "
@@ -59,8 +59,8 @@ RISK_REPORTS: tuple[Report, ...] = reports(
     "FROM bundles WHERE status = 'open' GROUP BY stage ORDER BY pieces DESC",
     "production-defect-days | Days with defects over five per hundred produced | SELECT "
     "sl.code AS line, pe.entry_date, SUM(pe.produced) AS produced, SUM(pe.defects) AS defects, "
-    "ROUND(SUM(pe.defects) * 100.0 / NULLIF(SUM(pe.produced), 0), 2) AS dhu "
-    "FROM production_entries pe JOIN sewing_lines sl ON sl.id = pe.line_id "
+    "ROUND(SUM(pe.defects) * 100.0 / NULLIF(SUM(pe.produced), 0), 2) "
+    "AS dhu " + PRODUCTION_LINE_FROM +
     "GROUP BY sl.code, pe.entry_date HAVING dhu > 5 "
     "ORDER BY pe.entry_date DESC, dhu DESC",
     "inspections-pending-ageing | Open inspections by kind with oldest creation | SELECT kind, "

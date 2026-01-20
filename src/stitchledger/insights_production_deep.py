@@ -8,20 +8,18 @@ and delay are stated from records, not recollection.
 
 from __future__ import annotations
 
-from stitchledger.report_types import Report, reports
+from stitchledger.report_types import PRODUCTION_LINE_FROM, Report, reports
 
 PRODUCTION_DEEP_REPORTS: tuple[Report, ...] = reports(
     "line-output-by-week | Produced and defect pieces by line and ISO week | SELECT "
     "sl.code AS line, strftime('%Y-%W', pe.entry_date) AS week, "
     "SUM(pe.produced) AS produced, SUM(pe.defects) AS defects, "
-    "SUM(pe.operators_present) AS operator_hours "
-    "FROM production_entries pe JOIN sewing_lines sl ON sl.id = pe.line_id "
+    "SUM(pe.operators_present) AS operator_hours " + PRODUCTION_LINE_FROM +
     "GROUP BY sl.code, week ORDER BY week DESC, produced DESC",
     "line-defect-rate | Defect rate per hundred produced by sewing line | SELECT "
     "sl.code AS line, SUM(pe.produced) AS produced, SUM(pe.defects) AS defects, "
     "CASE WHEN SUM(pe.produced) > 0 THEN SUM(pe.defects) * 10000 / SUM(pe.produced) "
-    "ELSE 0 END AS defect_rate_bp "
-    "FROM production_entries pe JOIN sewing_lines sl ON sl.id = pe.line_id "
+    "ELSE 0 END AS defect_rate_bp " + PRODUCTION_LINE_FROM +
     "GROUP BY sl.code ORDER BY defect_rate_bp DESC, line",
     "bundle-stage-ageing | Open bundles by stage with oldest age in days | SELECT "
     "stage, COUNT(*) AS bundles, SUM(quantity) AS pieces, "
