@@ -8,19 +8,17 @@ collation so money and metres never pass through float.
 
 from __future__ import annotations
 
-from stitchledger.report_types import Report, reports
+from stitchledger.report_types import OPEN_ORDER_FILTER, ORDER_BUYER_FROM, Report, reports
 
 OPERATIONS_DEEP_REPORTS: tuple[Report, ...] = reports(
     "ops-buyer-open-value | Open order value by buyer | SELECT "
     "b.code AS buyer, COUNT(po.id) AS orders, "
-    "SUM(po.quantity * po.unit_price_cents) AS open_value_cents "
-    "FROM purchase_orders po JOIN buyers b ON b.id = po.buyer_id "
-    "WHERE po.status NOT IN ('closed', 'cancelled', 'shipped') "
+    "SUM(po.quantity * po.unit_price_cents) AS "
+    "open_value_cents " + ORDER_BUYER_FROM + OPEN_ORDER_FILTER +
     "GROUP BY b.code ORDER BY open_value_cents DESC, buyer",
     "ops-style-open-quantity | Open quantity by style category | SELECT "
     "s.category, COUNT(DISTINCT s.id) AS styles, SUM(po.quantity) AS open_quantity "
-    "FROM purchase_orders po JOIN styles s ON s.id = po.style_id "
-    "WHERE po.status NOT IN ('closed', 'cancelled', 'shipped') "
+    "FROM purchase_orders po JOIN styles s ON s.id = po.style_id " + OPEN_ORDER_FILTER +
     "GROUP BY s.category ORDER BY open_quantity DESC, s.category",
     "ops-line-operators-gap | Planned versus rostered operators by line | SELECT "
     "sl.code AS line, sl.operators AS planned, "
