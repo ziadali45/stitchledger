@@ -145,3 +145,93 @@ _LAB_MODELS_MODELS_1 = model_rows("quality",
 )
 
 LAB_MODEL_CALCS = calcs_from(__name__) + _LAB_MODELS_MODELS_1
+
+LAB_TESTING_MODEL_CALCS = model_rows("quality",
+    "elastic-recovery-check|stretched_cm original_cm recovery_bp:bp|"
+    "stretched_cm:positive:stretched_cm,original_cm:positive:original_cm,"
+    "recovery_floor:bp_frac:recovery_bp|"
+    "!2:out_of_range:stretched_cm must exceed original_cm:stretched_cm:stretched_cm <= original_cm;"
+    "extension=stretched_cm - original_cm|='recovery_floor_stated'|"
+    "extension_cm=v.quantize(extension);"
+    "extension_pct=v.quantize(extension * 100 / original_cm);"
+    "max_residual_cm=v.quantize(extension * (1 - recovery_floor))|"
+    "Elastic recovery after stretch against the recovery floor.",
+    "formaldehyde-limit-margin|measured_mg_kg limit_mg_kg|measured:positive:measured_mg_kg,"
+    "limit:positive:limit_mg_kg|margin=limit - measured|formaldehyde_over formaldehyde_held "
+    "margin < 0|margin_mg_kg=v.quantize(margin);used_pct_of_limit=v.quantize(measured * 100 / "
+    "limit);measured_mg_kg=v.quantize(measured)|Formaldehyde result margin under the buyer "
+    "limit.~Margin in milligrams and as a share of the limit states how much process variation "
+    "the finish can absorb before a shipment fails a restricted-substance test.",
+    "azo-dye-limit-margin|measured_mg_kg limit_mg_kg components:i|"
+    "measured:positive:measured_mg_kg,limit:positive:limit_mg_kg,"
+    "component_count:positive_int:components|margin=limit - measured|azo_over azo_held margin "
+    "< 0|margin_mg_kg=v.quantize(margin);used_pct_of_limit=v.quantize(measured * 100 / limit);"
+    "components=component_count|Azo amine result margin under the regulatory limit.~Each "
+    "component is judged against the same limit, margin on the worst stated result, with "
+    "component count, is the compliance figure the test report must defend.",
+    "nickel-release-margin|release_ug_cm2_week limit_ug_cm2_week|"
+    "release:positive:release_ug_cm2_week,limit:positive:limit_ug_cm2_week|margin=limit - "
+    "release|nickel_over nickel_held margin < 0|margin_ug_cm2_week=v.quantize(margin, "
+    "'0.0001');used_pct_of_limit=v.quantize(release * 100 / limit);"
+    "release_ug_cm2_week=v.quantize(release, '0.0001')|Nickel release from metal trims against "
+    "the skin-contact limit.~Release rate margin states whether zips and snaps can touch skin "
+    "for a season, a thin margin is a supplier change away from a recall, which the number "
+    "makes visible.",
+    "dimensional-change-warp|before_cm after_cm tolerance_bp:bp|before_cm:positive:before_cm,"
+    "after_cm:positive:after_cm,tolerance_share:bp_frac:tolerance_bp|change_share=(after_cm - "
+    "before_cm) / before_cm|shrinkage_over shrinkage_held abs(change_share) > tolerance_share|"
+    "change_pct=v.quantize(change_share * 100);change_cm=v.quantize(after_cm - before_cm);"
+    "tolerance_pct=v.quantize(tolerance_share * 100)|Dimensional change after washing against "
+    "tolerance share.~Warp shrinkage beyond tolerance changes the size the buyer receives, "
+    "change percent with margin states whether pattern compensation or fabric choice must move.",
+    "spirality-twist-percent|twist_cm garment_length_cm tolerance_bp:bp|"
+    "twist_cm:positive:twist_cm,length_cm:positive:garment_length_cm,"
+    "tolerance_share:bp_frac:tolerance_bp|twist_share=twist_cm / length_cm|spirality_over "
+    "spirality_held twist_share > tolerance_share|twist_pct=v.quantize(twist_share * 100);"
+    "twist_cm=v.quantize(twist_cm);tolerance_pct=v.quantize(tolerance_share * 100)|Spirality "
+    "twist as a share of garment length against tolerance.~Leg twist after washing is measured "
+    "as displacement over length, share against tolerance states whether yarn torque or fabric "
+    "construction must change.",
+    "seam-strength-margin|measured_n min_n|measured_n:positive:measured_n,min_n:positive:min_n|"
+    "margin_n=measured_n - min_n|seam_weak seam_held margin_n < 0|"
+    "margin_n=v.quantize(margin_n);margin_pct_of_min=v.quantize(margin_n * 100 / min_n);"
+    "measured_n=v.quantize(measured_n)|Seam strength margin over the buyer minimum in "
+    "newtons.~Seam failure is the garment failure buyers test first, margin over minimum, as a "
+    "share, states how much stitch density variation production can absorb.",
+    "abrasion-cycle-margin|cycles:i min_cycles:i|cycle_count:positive_int:cycles,"
+    "min_cycles:positive_int:min_cycles|margin_cycles=cycle_count - min_cycles|abrasion_weak "
+    "abrasion_held margin_cycles < 0|margin_cycles=margin_cycles;"
+    "margin_pct_of_min=v.quantize(Decimal(margin_cycles) * 100 / min_cycles);"
+    "cycles=cycle_count|Abrasion cycles survived against the buyer minimum.~Martindale cycles "
+    "to endpoint decide whether fabric pills and thins in wear, margin in cycles and share "
+    "states the durability headroom behind the claim.",
+    "pilling-grade-margin|grade min_grade|grade:positive:grade,min_grade:positive:min_grade|"
+    "margin=grade - min_grade|pilling_below pilling_held margin < 0|"
+    "margin_grade=v.quantize(margin);grade=v.quantize(grade);min_grade=v.quantize(min_grade)|"
+    "Pilling grade margin over the buyer minimum grade.~Pilling grades run one to five, margin "
+    "in grade points is what a retest dispute is settled with, stated before the buyer "
+    "laboratory states it instead.",
+    "water-repellency-margin|measured_mm min_mm|measured_mm:positive:measured_mm,"
+    "min_mm:positive:min_mm|margin_mm=measured_mm - min_mm|repellency_weak repellency_held "
+    "margin_mm < 0|margin_mm=v.quantize(margin_mm);margin_pct_of_min=v.quantize(margin_mm * "
+    "100 / min_mm);measured_mm=v.quantize(measured_mm)|Hydrostatic head margin over the "
+    "repellency minimum.~Millimetres of water column held before penetration is the rainwear "
+    "claim, margin states whether coating variation still leaves the garment waterproof as "
+    "sold.",
+    "ph-extract-margin|extract_ph min_ph max_ph|extract_ph:positive:extract_ph,"
+    "min_ph:positive:min_ph,max_ph:positive:max_ph|!2:out_of_range:min_ph must be below "
+    "max_ph:min_ph:min_ph >= max_ph;margin=min(extract_ph - min_ph, max_ph - extract_ph)|"
+    "ph_outside_band ph_held margin < 0|extract_ph=v.quantize(extract_ph);"
+    "margin_ph=v.quantize(margin);band_width=v.quantize(max_ph - min_ph)|Aqueous extract pH "
+    "inside the buyer band, margin to edges.~pH outside the band irritates skin and signals "
+    "poor rinsing, margin to the nearer edge states how much process drift the finish "
+    "tolerates before the next test fails.",
+    "lab-first-pass-rate|tests:i passed:i retests:i|test_count:positive_int:tests,"
+    "passed_count:positive_int:passed,retest_count:positive_int:retests|!2:out_of_range:passed "
+    "cannot exceed tests:passed:passed_count > test_count;pass_share=Decimal(passed_count) / "
+    "test_count|lab_pass_low lab_pass_held pass_share < Decimal('0.9')|"
+    "first_pass_pct=v.quantize(pass_share * 100);failed_tests=test_count - passed_count;"
+    "retests=retest_count|Laboratory first-pass rate with retest load stated.~Tests passing "
+    "first time over all tests, with retests counted, is the laboratory version of "
+    "right-first-time, a low rate is production variation measured at the bench.",
+)

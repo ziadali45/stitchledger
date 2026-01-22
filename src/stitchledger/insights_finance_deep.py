@@ -8,7 +8,7 @@ order and category.
 
 from __future__ import annotations
 
-from stitchledger.report_types import PRODUCTION_LINE_FROM, Report, reports
+from stitchledger.report_types import ORDER_BUYER_FROM, PRODUCTION_LINE_FROM, Report, reports
 
 FINANCE_DEEP_REPORTS: tuple[Report, ...] = reports(
     "order-value-by-status-month | Order value by status and order month | SELECT "
@@ -18,8 +18,8 @@ FINANCE_DEEP_REPORTS: tuple[Report, ...] = reports(
     "buyer-price-band | Unit price spread by buyer | SELECT "
     "b.code AS buyer, COUNT(po.id) AS orders, MIN(po.unit_price_cents) AS cheapest_cents, "
     "MAX(po.unit_price_cents) AS dearest_cents, "
-    "SUM(po.quantity * po.unit_price_cents) / SUM(po.quantity) AS avg_price_cents "
-    "FROM purchase_orders po JOIN buyers b ON b.id = po.buyer_id "
+    "SUM(po.quantity * po.unit_price_cents) / SUM(po.quantity) "
+    "AS avg_price_cents " + ORDER_BUYER_FROM +
     "GROUP BY b.code ORDER BY avg_price_cents DESC, buyer",
     "cost-actual-by-category | Recorded cost actuals by category | SELECT "
     "category, COUNT(*) AS entries, SUM(amount_cents) AS amount_cents, "

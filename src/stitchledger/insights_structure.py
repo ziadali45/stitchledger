@@ -6,13 +6,18 @@ cents and decimal aggregates use the exact dec_* functions.
 
 from __future__ import annotations
 
-from stitchledger.report_types import PRODUCTION_LINE_FROM, STYLE_ORDER_FROM, Report, reports
+from stitchledger.report_types import (
+    OPEN_ORDER_FILTER,
+    PRODUCTION_LINE_FROM,
+    STYLE_ORDER_FROM,
+    Report,
+    reports,
+)
 
 STRUCTURE_REPORTS: tuple[Report, ...] = reports(
     "po-colour-mix-open | Open order pieces by colour | SELECT "
     "pl.colour, COUNT(DISTINCT pl.po_id) AS orders, SUM(pl.quantity) AS pieces "
-    "FROM po_lines pl JOIN purchase_orders po ON po.id = pl.po_id "
-    "WHERE po.status NOT IN ('closed', 'cancelled', 'shipped') "
+    "FROM po_lines pl JOIN purchase_orders po ON po.id = pl.po_id " + OPEN_ORDER_FILTER +
     "GROUP BY pl.colour ORDER BY pieces DESC, pl.colour",
     "production-defect-rate-by-hour | Defects per hundred produced by hour | SELECT "
     "hour, COUNT(*) AS entries, SUM(produced) AS produced, SUM(defects) AS defects "
@@ -39,8 +44,7 @@ STRUCTURE_REPORTS: tuple[Report, ...] = reports(
     "CASE WHEN s.smv_minutes COLLATE DEC < '10' THEN 'under_10' "
     "WHEN s.smv_minutes COLLATE DEC < '20' THEN '10_to_20' "
     "WHEN s.smv_minutes COLLATE DEC < '30' THEN '20_to_30' ELSE '30_plus' END AS smv_band, "
-    "COUNT(po.id) AS orders, SUM(po.quantity) AS pieces " + STYLE_ORDER_FROM +
-    "WHERE po.status NOT IN ('closed', 'cancelled', 'shipped') "
+    "COUNT(po.id) AS orders, SUM(po.quantity) AS pieces " + STYLE_ORDER_FROM + OPEN_ORDER_FILTER +
     "GROUP BY smv_band ORDER BY pieces DESC",
     "fabric-width-band-stock | Fabric rolls and metres by width band | SELECT "
     "CASE WHEN width_cm < 150 THEN 'under_150' WHEN width_cm < 180 THEN '150_to_180' "

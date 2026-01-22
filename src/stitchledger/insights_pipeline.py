@@ -9,7 +9,7 @@ expected companion rows are missing.
 
 from __future__ import annotations
 
-from stitchledger.report_types import Report, reports
+from stitchledger.report_types import OPEN_ORDER_FILTER, ORDER_BUYER_FROM, Report, reports
 
 PIPELINE_REPORTS: tuple[Report, ...] = reports(
     "pipeline-assertion-history | Assertion pass and fail counts by pipeline kind | SELECT "
@@ -35,10 +35,9 @@ PIPELINE_REPORTS: tuple[Report, ...] = reports(
     "bundle-import-recent | Most recent bundle imports with refusal rate | SELECT "
     "id, actor, applied, refused, refusal_rate_bp, created_at FROM bundle_imports "
     "ORDER BY id DESC",
-    "orders-without-matrix-lines | Open orders with no colour-size matrix lines | SELECT "
-    "po.code AS po, b.code AS buyer, po.quantity, po.ship_date "
-    "FROM purchase_orders po JOIN buyers b ON b.id = po.buyer_id "
-    "WHERE po.status NOT IN ('closed', 'cancelled', 'shipped') "
+    "orders-without-matrix-lines | Open orders with no colour-size matrix lines | SELECT "  # noqa: S608
+    "po.code AS po, b.code AS buyer, po.quantity, "
+    "po.ship_date " + ORDER_BUYER_FROM + OPEN_ORDER_FILTER +
     "AND NOT EXISTS (SELECT 1 FROM po_lines pl WHERE pl.po_id = po.id) "
     "ORDER BY po.ship_date, po.code",
     "styles-without-bom | Styles with no bill of materials lines | SELECT "

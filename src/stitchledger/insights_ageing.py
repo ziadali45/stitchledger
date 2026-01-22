@@ -6,15 +6,21 @@ cents and decimal aggregates use the exact dec_* functions.
 
 from __future__ import annotations
 
-from stitchledger.report_types import PRODUCTION_LINE_FROM, STYLE_ORDER_FROM, Report, reports
+from stitchledger.report_types import (
+    OPEN_ORDER_FILTER,
+    ORDER_BUYER_FROM,
+    PRODUCTION_LINE_FROM,
+    STYLE_ORDER_FROM,
+    Report,
+    reports,
+)
 
 AGEING_REPORTS: tuple[Report, ...] = reports(
     "order-ageing-by-buyer | Open order age and value by buyer | SELECT "
     "b.code AS buyer, COUNT(po.id) AS orders, SUM(po.quantity) AS pieces, "
     "SUM(po.quantity * po.unit_price_cents) AS value_cents, "
     "MAX(CAST(julianday(:as_of) - julianday(po.order_date) AS INTEGER)) AS oldest_days "
-    "FROM buyers b JOIN purchase_orders po ON po.buyer_id = b.id "
-    "WHERE po.status NOT IN ('closed', 'cancelled', 'shipped') "
+    "FROM buyers b JOIN purchase_orders po ON po.buyer_id = b.id " + OPEN_ORDER_FILTER +
     "GROUP BY b.code ORDER BY oldest_days DESC, buyer",
     "production-by-line-month | Produced and defects by line and month | SELECT "
     "sl.code AS line, substr(pe.entry_date, 1, 7) AS month, "
@@ -83,10 +89,9 @@ AGEING_REPORTS: tuple[Report, ...] = reports(
     "GROUP BY um.kind ORDER BY cost_cents DESC, um.kind",
     "largest-open-orders | Largest open orders by value | SELECT "
     "po.code AS order_code, b.code AS buyer, s.code AS style, po.quantity, "
-    "po.quantity * po.unit_price_cents AS value_cents, po.ship_date, po.status "
-    "FROM purchase_orders po JOIN buyers b ON b.id = po.buyer_id "
-    "JOIN styles s ON s.id = po.style_id "
-    "WHERE po.status NOT IN ('closed', 'cancelled', 'shipped') "
+    "po.quantity * po.unit_price_cents AS value_cents, "
+    "po.ship_date, po.status " + ORDER_BUYER_FROM +
+    "JOIN styles s ON s.id = po.style_id " + OPEN_ORDER_FILTER +
     "ORDER BY value_cents DESC, order_code LIMIT 50",
     "worst-defect-inspections | Inspections with most defects found | SELECT "
     "i.code AS inspection, i.kind, i.result, i.sample_size, i.defects_found, "

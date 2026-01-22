@@ -11,7 +11,7 @@ from stitchledger.calc_continuity import CONTINUITY_CALCS
 from stitchledger.calc_cut_order_models import CUT_ORDER_MODEL_CALCS
 from stitchledger.calc_dispatch import DISPATCH_CALCS
 from stitchledger.calc_energy_models import ENERGY_MODEL_CALCS
-from stitchledger.calc_flow_models import FLOW_MODEL_CALCS
+from stitchledger.calc_flow_models import FLOW_MODEL_CALCS, STORAGE_MODEL_CALCS
 from stitchledger.calc_forecast import FORECAST_CALCS
 from stitchledger.calc_freight_models import FREIGHT_MODEL_CALCS
 from stitchledger.calc_logistics import LOGISTICS_CALCS
@@ -22,7 +22,6 @@ from stitchledger.calc_packing import PACKING_CALCS
 from stitchledger.calc_resource_models import RESOURCE_MODEL_CALCS
 from stitchledger.calc_schedule_risk import SCHEDULE_RISK_CALCS
 from stitchledger.calc_season_models import SEASON_MODEL_CALCS
-from stitchledger.calc_storage_models import STORAGE_MODEL_CALCS
 from stitchledger.calc_traceability_models import TRACEABILITY_MODEL_CALCS
 from stitchledger.calc_utilities import UTILITY_CALCS
 from stitchledger.calc_warehouse_models import (
