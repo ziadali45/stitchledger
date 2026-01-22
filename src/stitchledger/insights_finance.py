@@ -6,7 +6,7 @@ adding a report is adding a row here, not copying a handler.
 
 from __future__ import annotations
 
-from stitchledger.report_types import Report, reports
+from stitchledger.report_types import ORDER_BUYER_FROM, Report, reports
 
 FINANCE_REPORTS: tuple[Report, ...] = reports(
     "style-smv | Styles by SMV with operation count | SELECT st.code AS style, st.category, "
@@ -198,7 +198,7 @@ FINANCE_REPORTS: tuple[Report, ...] = reports(
     "AS sent_weighted_rate_cents, SUM(received_qty * rate_cents_per_piece) AS payable_cents "
     "FROM subcontract_orders WHERE status != 'cancelled' GROUP BY process "
     "ORDER BY process",
-    "lc-coverage-by-buyer | LC scheduled coverage and overdue value by buyer | SELECT "
+    "lc-coverage-by-buyer | LC scheduled coverage and overdue value by buyer | SELECT "  # noqa: S608
     "buyer, COUNT(*) AS open_orders, SUM(po_value_cents) AS po_value_cents, "
     "SUM(scheduled_cents) AS scheduled_cents, "
     "SUM(po_value_cents - scheduled_cents) AS unscheduled_cents, "
@@ -206,8 +206,7 @@ FINANCE_REPORTS: tuple[Report, ...] = reports(
     "SUM(overdue_cents) AS overdue_cents FROM ("
     "SELECT b.code AS buyer, po.quantity * po.unit_price_cents AS po_value_cents, "
     "COALESCE(m.scheduled_cents, 0) AS scheduled_cents, "
-    "COALESCE(m.overdue_cents, 0) AS overdue_cents "
-    "FROM purchase_orders po JOIN buyers b ON b.id = po.buyer_id "
+    "COALESCE(m.overdue_cents, 0) AS overdue_cents " + ORDER_BUYER_FROM +
     "LEFT JOIN (SELECT po_id, SUM(amount_cents) AS scheduled_cents, "
     "SUM(CASE WHEN status IN ('pending','due','overdue') AND due_date < :as_of "
     "THEN amount_cents ELSE 0 END) AS overdue_cents "

@@ -8,7 +8,7 @@ and delay are stated from records, not recollection.
 
 from __future__ import annotations
 
-from stitchledger.report_types import PRODUCTION_LINE_FROM, Report, reports
+from stitchledger.report_types import ORDER_BUYER_FROM, PRODUCTION_LINE_FROM, Report, reports
 
 PRODUCTION_DEEP_REPORTS: tuple[Report, ...] = reports(
     "line-output-by-week | Produced and defect pieces by line and ISO week | SELECT "
@@ -49,13 +49,12 @@ PRODUCTION_DEEP_REPORTS: tuple[Report, ...] = reports(
     "buyer-lead-time-profile | Average order-to-ship lead days by buyer | SELECT "
     "b.code AS buyer, COUNT(po.id) AS orders, "
     "dec_avg(julianday(po.ship_date) - julianday(po.order_date)) AS avg_lead_days, "
-    "MIN(CAST(julianday(po.ship_date) - julianday(po.order_date) AS INTEGER)) AS shortest_days "
-    "FROM purchase_orders po JOIN buyers b ON b.id = po.buyer_id "
+    "MIN(CAST(julianday(po.ship_date) - julianday(po.order_date) "
+    "AS INTEGER)) AS shortest_days " + ORDER_BUYER_FROM +
     "GROUP BY b.code ORDER BY avg_lead_days DESC, buyer",
     "buyer-order-mix | Order count, pieces and value by buyer and status | SELECT "
     "b.code AS buyer, po.status, COUNT(po.id) AS orders, SUM(po.quantity) AS pieces, "
-    "SUM(po.quantity * po.unit_price_cents) AS value_cents "
-    "FROM purchase_orders po JOIN buyers b ON b.id = po.buyer_id "
+    "SUM(po.quantity * po.unit_price_cents) AS value_cents " + ORDER_BUYER_FROM +
     "GROUP BY b.code, po.status ORDER BY value_cents DESC, buyer",
     "style-order-value-rank | Styles ranked by open order value | SELECT "
     "st.code AS style, st.category, COUNT(po.id) AS orders, SUM(po.quantity) AS pieces, "
