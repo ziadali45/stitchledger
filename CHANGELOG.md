@@ -15,12 +15,17 @@ boards now declare entry fields, verdict and counts over one
 board runner instead of copying the fetch/shape/count loop, and
 calculator case tables declare one header row per calculator with
 exact outcome rows instead of repeated dict shapes. Duplicate-extra
-fell from 6,799 to 4,799 and repeated six-line blocks from 50 to 29
+fell from 6,799 to 4,746 and repeated six-line blocks from 50 to 29
 against ceilings of 800 and 3 that were not raised; filtered
-duplication is 10.44% against 18.0. The gate remains red and is
+duplication is 10.33% against 18.0. The gate remains red and is
 stated plainly rather than gamed. Remaining averages are exact:
 the dec_avg aggregate returns the exact mean rounded once, and no
-AVG( remains in source SQL. Calculator families added since
+AVG( remains in source SQL. Calculator model families consolidate from 67 modules to 45
+area homes (finishing, printing, dyehouse, fabric, pattern,
+sewing operations, knitwear, sport kit, warehouse, flow,
+workplace, channel, lab, safety, trade finance, working
+capital, season, fastness and circular), each family keeping
+its declared rows and registry order. Calculator families added since
 0.8.0 (denim finishing, flatbed knitwear, lingerie, high-visibility,
 DTG and sublimation printing) bring the surface to 1,231 calculators
 over the same 502 leaf commands and 52 entities.
