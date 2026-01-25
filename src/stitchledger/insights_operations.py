@@ -7,29 +7,26 @@ so a rerun for a past week reproduces the same rows.
 
 from __future__ import annotations
 
-from stitchledger.report_types import STYLE_ORDER_FROM, Report, reports
+from stitchledger.report_types import CONFIRMED_ORDER_FILTER, STYLE_ORDER_FROM, Report, reports
 
 OPERATIONS_REPORTS: tuple[Report, ...] = reports(
     "buyer-ship-month-value | Open order value by buyer and ship month | SELECT b.code AS "
     "buyer, substr(po.ship_date, 1, 7) AS ship_month, COUNT(po.id) AS orders, "
     "SUM(po.quantity) AS pieces, SUM(po.quantity * po.unit_price_cents) AS value_cents "
-    "FROM buyers b JOIN purchase_orders po ON po.buyer_id = b.id "
-    "WHERE po.status IN ('confirmed','in_production') "
+    "FROM buyers b JOIN purchase_orders po ON po.buyer_id = b.id " + CONFIRMED_ORDER_FILTER +
     "GROUP BY b.code, ship_month ORDER BY ship_month, value_cents DESC",
     "style-smv-load-open | Open standard-minute load by style | SELECT s.code AS style, "
     "s.category, COUNT(po.id) AS orders, SUM(po.quantity) AS pieces, "
     "dec_round(dec_sum(dec_mul(po.quantity, s.smv_minutes)), 2) AS smv_minutes, "
     "dec_round(dec_div(dec_sum(dec_mul(po.quantity, s.smv_minutes)), 60), 2) "
-    "AS smv_hours " + STYLE_ORDER_FROM +
-    "WHERE po.status IN ('confirmed','in_production') "
+    "AS smv_hours " + STYLE_ORDER_FROM + CONFIRMED_ORDER_FILTER +
     "GROUP BY s.code, s.category ORDER BY smv_minutes COLLATE DEC DESC",
-    "colour-mix-open-orders | Open pieces by colour across the order book | SELECT "
+    "colour-mix-open-orders | Open pieces by colour across the order book | SELECT "  # noqa: S608
     "pl.colour, COUNT(DISTINCT pl.po_id) AS orders, SUM(pl.quantity) AS pieces, "
     "ROUND(SUM(pl.quantity) * 100.0 / NULLIF((SELECT SUM(pl2.quantity) FROM po_lines pl2 "
     "JOIN purchase_orders po2 ON po2.id = pl2.po_id "
     "WHERE po2.status IN ('confirmed','in_production')), 0), 2) AS share_pct "
-    "FROM po_lines pl JOIN purchase_orders po ON po.id = pl.po_id "
-    "WHERE po.status IN ('confirmed','in_production') "
+    "FROM po_lines pl JOIN purchase_orders po ON po.id = pl.po_id " + CONFIRMED_ORDER_FILTER +
     "GROUP BY pl.colour ORDER BY pieces DESC",
     "bom-cost-by-style | Declared BOM material cost per piece by style | SELECT "
     "s.code AS style, COUNT(b.id) AS bom_lines, "
