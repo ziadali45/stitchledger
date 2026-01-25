@@ -11,30 +11,27 @@ cents; the runner appends the bound limit once.
 
 from __future__ import annotations
 
-from stitchledger.report_types import Report, reports
+from stitchledger.report_types import CONFIRMED_ORDER_FILTER, Report, reports
 
 ROUND6_REPORTS: tuple[Report, ...] = reports(
-    "buyer-payment-terms-exposure | Open order value by buyer payment terms | SELECT "
+    "buyer-payment-terms-exposure | Open order value by buyer payment terms | SELECT "  # noqa: S608
     "b.code AS buyer, b.payment_terms_days, COUNT(po.id) AS orders, "
     "SUM(po.quantity * po.unit_price_cents) AS value_cents FROM buyers b "
-    "JOIN purchase_orders po ON po.buyer_id = b.id "
-    "WHERE po.status IN ('confirmed','in_production') "
+    "JOIN purchase_orders po ON po.buyer_id = b.id " + CONFIRMED_ORDER_FILTER +
     "GROUP BY b.code, b.payment_terms_days ORDER BY value_cents DESC",
     "style-development-pipeline | Styles by development status and category | SELECT "
     "status, category, COUNT(*) AS styles, dec_round(dec_sum(smv_minutes), 2) AS smv_total "
     "FROM styles GROUP BY status, category ORDER BY status, styles DESC",
-    "order-lead-time-by-buyer | Average order-to-ship lead days by buyer | SELECT "
+    "order-lead-time-by-buyer | Average order-to-ship lead days by buyer | SELECT "  # noqa: S608
     "b.code AS buyer, COUNT(po.id) AS orders, "
     "dec_avg(CAST(julianday(po.ship_date) - julianday(po.order_date) AS INTEGER), 1) AS lead_days, "
     "MIN(po.ship_date) AS next_ship FROM buyers b "
-    "JOIN purchase_orders po ON po.buyer_id = b.id "
-    "WHERE po.status IN ('confirmed','in_production') "
+    "JOIN purchase_orders po ON po.buyer_id = b.id " + CONFIRMED_ORDER_FILTER +
     "GROUP BY b.code ORDER BY lead_days DESC",
     "po-matrix-size-spread | Size count and largest size share per open order | SELECT "
     "po.code AS po, COUNT(DISTINCT pl.size) AS sizes, COUNT(DISTINCT pl.colour) AS colours, "
     "SUM(pl.quantity) AS matrix_pieces, MAX(pl.quantity) AS largest_cell "
-    "FROM purchase_orders po JOIN po_lines pl ON pl.po_id = po.id "
-    "WHERE po.status IN ('confirmed','in_production') "
+    "FROM purchase_orders po JOIN po_lines pl ON pl.po_id = po.id " + CONFIRMED_ORDER_FILTER +
     "GROUP BY po.id ORDER BY sizes DESC, po.code",
     "bom-wastage-by-style | BOM wastage allowance weighted by consumption per style | SELECT "
     "s.code AS style, COUNT(b.id) AS bom_lines, "

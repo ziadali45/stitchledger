@@ -21,8 +21,7 @@ from stitchledger.calc_packaging_materials import PACKAGING_MATERIAL_CALCS
 from stitchledger.calc_packing import PACKING_CALCS
 from stitchledger.calc_resource_models import RESOURCE_MODEL_CALCS
 from stitchledger.calc_schedule_risk import SCHEDULE_RISK_CALCS
-from stitchledger.calc_season_models import SEASON_MODEL_CALCS
-from stitchledger.calc_traceability_models import TRACEABILITY_MODEL_CALCS
+from stitchledger.calc_season_models import SEASON_MODEL_CALCS, TRACEABILITY_MODEL_CALCS
 from stitchledger.calc_utilities import UTILITY_CALCS
 from stitchledger.calc_warehouse_models import (
     SOURCING_MODEL_CALCS,

@@ -18,6 +18,7 @@ PRODUCTION_LINE_FROM = "FROM production_entries pe JOIN sewing_lines sl ON sl.id
 STYLE_ORDER_FROM = "FROM styles s JOIN purchase_orders po ON po.style_id = s.id "
 ORDER_BUYER_FROM = "FROM purchase_orders po JOIN buyers b ON b.id = po.buyer_id "
 OPEN_ORDER_FILTER = "WHERE po.status NOT IN ('closed', 'cancelled', 'shipped') "
+CONFIRMED_ORDER_FILTER = "WHERE po.status IN ('confirmed','in_production') "
 
 _NAME = re.compile(r"^[a-z][a-z0-9-]*$")
 

@@ -10,13 +10,14 @@ from stitchledger.calc_cash import CASH_CALCS
 from stitchledger.calc_channel_models import CHANNEL_MODEL_CALCS, RANGE_MODEL_CALCS
 from stitchledger.calc_commercial_models import COMMERCIAL_MODEL_CALCS
 from stitchledger.calc_finance_models import FINANCE_MODEL_CALCS
-from stitchledger.calc_insurance_models import INSURANCE_MODEL_CALCS
 from stitchledger.calc_outsourcing import OUTSOURCING_CALCS
-from stitchledger.calc_tax_models import TAX_MODEL_CALCS
 from stitchledger.calc_trade import TRADE_CALCS
-from stitchledger.calc_trade_finance_models import TRADE_FINANCE_MODEL_CALCS
+from stitchledger.calc_trade_finance_models import TAX_MODEL_CALCS, TRADE_FINANCE_MODEL_CALCS
 from stitchledger.calc_trade_risk import TRADE_RISK_CALCS
-from stitchledger.calc_working_capital_models import WORKING_CAPITAL_MODEL_CALCS
+from stitchledger.calc_working_capital_models import (
+    INSURANCE_MODEL_CALCS,
+    WORKING_CAPITAL_MODEL_CALCS,
+)
 from stitchledger.engine import CalcResult, Values, calcs_from, ceil, model_rows, pct
 from stitchledger.engine import finance as C
 from stitchledger.errors import fail, out_of_range
