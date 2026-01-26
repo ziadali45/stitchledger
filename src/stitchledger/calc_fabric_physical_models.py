@@ -39,7 +39,7 @@ def spirality_skew(values: Values) -> CalcResult:
     }
 
 
-_FABRIC_PHYSICAL_MODELS_MODELS_1 = model_rows("quality",
+_FABRIC_PHYSICAL_ROWS_1 = model_rows("quality",
     "tensile-strength-strip|breaking_force_n specimen_width_cm min_n_per_cm=15|"
     "force:positive:breaking_force_n,width:positive:specimen_width_cm,"
     "minimum:positive:min_n_per_cm|per_cm=force / width|pass fail per_cm >= minimum|"
@@ -120,4 +120,4 @@ _FABRIC_PHYSICAL_MODELS_MODELS_1 = model_rows("quality",
     "fabrics -- so cycles per grade point lost is stated as a rough durability index.",
 )
 
-FABRIC_PHYSICAL_CALCS = calcs_from(__name__) + _FABRIC_PHYSICAL_MODELS_MODELS_1
+FABRIC_PHYSICAL_CALCS = calcs_from(__name__) + _FABRIC_PHYSICAL_ROWS_1

@@ -91,7 +91,7 @@ def overtime_output_curve(values: Values) -> CalcResult:
     )
 
 
-_PEOPLE_MODELS_MODELS_1 = model_rows("production",
+_PEOPLE_ROWS_1 = model_rows("production",
     "absence-day-cost|operators:i absence_bp:bp daily_output_per_operator:i "
     "cover_cost_cents_per_day:i|absence_day_operators:positive_int:operators,"
     "absence:bp_frac:absence_bp,output_each:positive:daily_output_per_operator,"
@@ -208,4 +208,4 @@ _PEOPLE_MODELS_MODELS_1 = model_rows("production",
     "Largest size share of the wearer population from the size curve..",
 )
 
-PEOPLE_MODEL_CALCS = calcs_from(__name__) + _PEOPLE_MODELS_MODELS_1
+PEOPLE_MODEL_CALCS = calcs_from(__name__) + _PEOPLE_ROWS_1

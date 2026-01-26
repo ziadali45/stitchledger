@@ -70,7 +70,7 @@ def aoql(values: Values) -> dict[str, object]:
     }
 
 
-_SWITCHING_MODELS_1 = model_rows("quality",
+_SWITCHING_ROWS_1 = model_rows("quality",
     "double-sampling-asn|sample1:i accept1:i reject1:i sample2:i defect_rate_pct|"
     "first:positive_int:sample1,accept1:integer:accept1,reject1:positive_int:reject1,"
     "second:positive_int:sample2,defect_rate_pct:decimal:defect_rate_pct|"
@@ -154,4 +154,4 @@ def rectifying_cost(values: Values) -> dict[str, object]:
     }
 
 
-SWITCHING_CALCS = calcs_from(__name__) + _SWITCHING_MODELS_1
+SWITCHING_CALCS = calcs_from(__name__) + _SWITCHING_ROWS_1

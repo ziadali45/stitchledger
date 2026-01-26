@@ -110,7 +110,7 @@ def concentration_hhi(values: Values) -> dict[str, object]:
     }
 
 
-_BUYER_ECON_MODELS_1 = model_rows("finance",
+_BUYER_ECON_ROWS_1 = model_rows("finance",
     "fx-forward-points|spot_rate forward_rate tenor_days:i=90|spot:positive:spot_rate,"
     "forward:positive:forward_rate,tenor:positive_int:tenor_days|premium_pct=(forward / spot - "
     "1) * Decimal(365) / Decimal(tenor) * 100;direction='premium' if forward > spot else "
@@ -127,4 +127,4 @@ _BUYER_ECON_MODELS_1 = model_rows("finance",
     "an early-payment discount..",
 )
 
-BUYER_ECON_CALCS = calcs_from(__name__) + _BUYER_ECON_MODELS_1
+BUYER_ECON_CALCS = calcs_from(__name__) + _BUYER_ECON_ROWS_1

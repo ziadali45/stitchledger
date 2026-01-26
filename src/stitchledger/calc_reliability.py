@@ -69,7 +69,7 @@ def criticality_score(values: Values) -> CalcResult:
     }
 
 
-_RELIABILITY_MODELS_1 = model_rows("production",
+_RELIABILITY_ROWS_1 = model_rows("production",
     "downtime-cost|downtime_hours bottleneck_pieces_per_hour:i contribution_cents_per_piece:i "
     "repair_cost_cents:i=0|downtime_cost_hours:positive:downtime_hours,"
     "downtime_cost_rate:positive_int:bottleneck_pieces_per_hour,"
@@ -108,4 +108,4 @@ _RELIABILITY_MODELS_1 = model_rows("production",
     " '1')|New machine cost against downtime and repair savings per year.."
 )
 
-RELIABILITY_CALCS = calcs_from(__name__) + _RELIABILITY_MODELS_1
+RELIABILITY_CALCS = calcs_from(__name__) + _RELIABILITY_ROWS_1

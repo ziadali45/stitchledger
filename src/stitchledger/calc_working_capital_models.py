@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from stitchledger.engine import calcs_from, model_rows
 
-_WORKING_CAPITAL_MODELS_MODELS_1 = model_rows("finance",
+_WORKING_CAPITAL_ROWS_1 = model_rows("finance",
     "term-loan-payment|principal:m rate_bp:bp months:i|"
     "principal:positive_int:principal,annual_rate:bp_frac:rate_bp,"
     "months:positive_int:months|monthly_rate=annual_rate / 12;"
@@ -122,7 +122,7 @@ _WORKING_CAPITAL_MODELS_MODELS_1 = model_rows("finance",
 
 WORKING_CAPITAL_MODEL_CALCS = (
     calcs_from(__name__) +
-    _WORKING_CAPITAL_MODELS_MODELS_1
+    _WORKING_CAPITAL_ROWS_1
 )
 
 INSURANCE_MODEL_CALCS = model_rows("finance",

@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from stitchledger.engine import calcs_from, model_rows
 
-_PACKAGING_MATERIALS_MODELS_1 = model_rows("planning",
+_PACKAGING_MATERIALS_ROWS_1 = model_rows("planning",
     "polybag-film-weight|"
     "length_cm width_cm thickness_micron pieces:i density_g_cm3=0.92 film_cost_cents_per_kg:i|"
     "length:positive:length_cm,width:positive:width_cm,thickness:positive:thickness_micron,"
@@ -102,4 +102,4 @@ _PACKAGING_MATERIALS_MODELS_1 = model_rows("planning",
     "fill, a smaller carton, or more pieces per carton."
 )
 
-PACKAGING_MATERIAL_CALCS = calcs_from(__name__) + _PACKAGING_MATERIALS_MODELS_1
+PACKAGING_MATERIAL_CALCS = calcs_from(__name__) + _PACKAGING_MATERIALS_ROWS_1

@@ -48,7 +48,7 @@ def sample_size_attribute(values: Values) -> dict[str, object]:
     return {"sample_size": math.ceil(n), "exact": v.quantize(n)}
 
 
-_QUALITY_COST_MODELS_1 = model_rows("quality",
+_QUALITY_COST_ROWS_1 = model_rows("quality",
     "measurement-tolerance|spec_cm actual_cm tolerance_cm|spec:positive:spec_cm,"
     "actual:decimal:actual_cm,tolerance:positive:tolerance_cm|deviation=actual - spec|pass "
     "fail abs(deviation) <= tolerance|deviation_cm=v.quantize(deviation, '0.01');"
@@ -86,4 +86,4 @@ _QUALITY_COST_MODELS_1 = model_rows("quality",
     "inspection into packed cartons.."
 )
 
-QUALITY_COST_CALCS = calcs_from(__name__) + _QUALITY_COST_MODELS_1
+QUALITY_COST_CALCS = calcs_from(__name__) + _QUALITY_COST_ROWS_1

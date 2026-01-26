@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from stitchledger.engine import model_rows
 
-_MARGIN_MODELS_1 = model_rows("finance",
+_MARGIN_ROWS_1 = model_rows("finance",
     "profit-sensitivity|price_cents:i fabric_cents:i labour_cents:i other_cents:i=0 "
     "fabric_rise_bp:bp efficiency_drop_bp:bp|"
     "price:positive_int+dec:price_cents,fabric:positive_int+dec:fabric_cents,"
@@ -38,7 +38,7 @@ _MARGIN_MODELS_1 = model_rows("finance",
 )
 
 
-_MARGIN_MODELS_2 = model_rows("finance",
+_MARGIN_ROWS_2 = model_rows("finance",
     "subcontract-vs-inhouse|vendor_rate_cents:i smv_minutes cost_cents_per_minute:i "
     "efficiency_bp:bp transport_cents_per_piece:i=0|"
     "vendor_rate:positive_int+dec:vendor_rate_cents,smv:positive:smv_minutes,"
@@ -82,4 +82,4 @@ _MARGIN_MODELS_2 = model_rows("finance",
     "into a buffer merchandising can watch order by order.",
 )
 
-MARGIN_CALCS = _MARGIN_MODELS_1 + _MARGIN_MODELS_2
+MARGIN_CALCS = _MARGIN_ROWS_1 + _MARGIN_ROWS_2

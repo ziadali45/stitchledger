@@ -38,7 +38,7 @@ from stitchledger.calc_thermal_material_models import THERMAL_MATERIAL_CALCS
 from stitchledger.calc_uniform_people_models import UNIFORM_PEOPLE_CALCS
 from stitchledger.engine import CalcResult, Values, calcs_from, model_rows
 
-_PRODUCTION_MODELS_1 = model_rows("production",
+_PRODUCTION_ROWS_1 = model_rows("production",
     "gsm-check|swatch_grams swatch_area_cm2 spec_gsm tolerance_bp:bp=500|"
     "grams:positive:swatch_grams,area:positive:swatch_area_cm2,spec:positive:spec_gsm,"
     "tolerance:bp_frac:tolerance_bp|gsm=grams * 10000 / area;low=spec * (1 - tolerance);"
@@ -73,7 +73,7 @@ _PRODUCTION_MODELS_1 = model_rows("production",
 
 
 
-_PRODUCTION_MODELS_2 = model_rows("production",
+_PRODUCTION_ROWS_2 = model_rows("production",
     "operator-share|line_produced:i own_efficiency_bp:i total_efficiency_bp:i|"
     "produced:positive_int:line_produced,own:integer:own_efficiency_bp,"
     "operator_share_total:positive_int:total_efficiency_bp|!2:out_of_range:own efficiency must "
@@ -177,7 +177,7 @@ def four_point(values: Values) -> CalcResult:
 
 
 PRODUCTION_CALCS = (
-    calcs_from(__name__) + _PRODUCTION_MODELS_1 + _PRODUCTION_MODELS_2
+    calcs_from(__name__) + _PRODUCTION_ROWS_1 + _PRODUCTION_ROWS_2
     + CUTTING_CALCS
     + MATERIAL_MODEL_CALCS
     + THERMAL_MATERIAL_CALCS

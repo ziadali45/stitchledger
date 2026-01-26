@@ -10,7 +10,7 @@ from stitchledger.engine import CalcResult, Values, calcs_from, model_rows
 from stitchledger.engine import quality as C
 from stitchledger.errors import out_of_range
 
-_FABRIC_SURFACE_MODELS_MODELS_1 = model_rows("quality",
+_FABRIC_SURFACE_ROWS_1 = model_rows("quality",
     "air-permeability-convert|air_permeability_cm3_cm2_s|"
     "value:decimal:air_permeability_cm3_cm2_s|"
     "!2:out_of_range:air permeability must not be negative::value < 0;"
@@ -92,7 +92,7 @@ def fibre_composition_check(values: Values) -> CalcResult:
     }
 
 
-_FABRIC_SURFACE_MODELS_MODELS_2 = model_rows("quality",
+_FABRIC_SURFACE_ROWS_2 = model_rows("quality",
     "flammability-burn-rate|burn_length_mm burn_time_s max_rate_mm_s=40|"
     "length:positive:burn_length_mm,seconds:positive:burn_time_s,"
     "maximum:positive:max_rate_mm_s|rate=length / seconds|pass fail rate <= maximum|"
@@ -126,6 +126,6 @@ _FABRIC_SURFACE_MODELS_MODELS_2 = model_rows("quality",
 
 FABRIC_SURFACE_CALCS = (
     calcs_from(__name__) +
-    _FABRIC_SURFACE_MODELS_MODELS_1 +
-    _FABRIC_SURFACE_MODELS_MODELS_2
+    _FABRIC_SURFACE_ROWS_1 +
+    _FABRIC_SURFACE_ROWS_2
 )

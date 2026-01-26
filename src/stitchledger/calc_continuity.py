@@ -67,7 +67,7 @@ def roll_width_utilisation(values: Values) -> CalcResult:
     }
 
 
-_CONTINUITY_MODELS_1 = model_rows("planning",
+_CONTINUITY_ROWS_1 = model_rows("planning",
     "splice-allowance|lay_length_m plies:i splice_overlap_m=0.3 rolls_per_lay:i=2|"
     "lay_length:positive:lay_length_m,plies:positive_int:plies,"
     "overlap:decimal:splice_overlap_m,rolls:positive_int:rolls_per_lay|splices=rolls - 1;"
@@ -109,4 +109,4 @@ _CONTINUITY_MODELS_1 = model_rows("planning",
     "through the bundle. The ratio states plies per lot in a ten-ply repeat."
 )
 
-CONTINUITY_CALCS = calcs_from(__name__) + _CONTINUITY_MODELS_1
+CONTINUITY_CALCS = calcs_from(__name__) + _CONTINUITY_ROWS_1
