@@ -8,14 +8,36 @@ nonconformity rate with stated confidence.
 
 from __future__ import annotations
 
-from decimal import Decimal
-
-from stitchledger import validate as v
-from stitchledger.engine import CalcResult, Values, calcs_from, model_rows, pct
-from stitchledger.engine import quality as C
-from stitchledger.errors import fail
+from stitchledger.engine import model_rows
 
 _CAPA_ROWS_1 = model_rows("quality",
+    "repeat-finding-risk|findings:i audits:i critical_findings:i=0 repeat_pairs:i=0|"
+    "findings:integer:findings,audits:positive_int:audits,critical:integer:critical_findings,"
+    "repeats:integer:repeat_pairs|"
+    "!2:bad_counts:critical_findings cannot exceed findings:critical > findings;"
+    "per_audit=Decimal(findings) / audits;"
+    "risk=min(per_audit * 10 + Decimal(critical) * 8 + Decimal(repeats) * 12, Decimal(100));"
+    "band='high' if risk >= 60 else 'watch' if risk >= 30 else 'low'|"
+    "='systemic' if band == 'high' else 'managed' if band == 'watch' else 'healthy'|"
+    "findings_per_audit=v.quantize(per_audit);"
+    "critical_share_pct=pct(Decimal(critical), Decimal(findings)) if findings else '0.00';"
+    "risk_score=v.quantize(risk);band=band|"
+    "Findings per audit and recurrence share as a compliance risk rate.~"
+    "Declared risk points: density dominates, criticals and repeats "
+    "compound, capped at 100 so the scale stays readable.",
+    "audit-score-projection|open_critical:i open_major:i open_minor:i overdue_actions:i=0 "
+    "verified_actions:i=0|critical:integer:open_critical,major:integer:open_major,"
+    "minor:integer:open_minor,overdue:integer:overdue_actions,verified:integer:verified_actions|"
+    "deduction=critical * 12 + major * 5 + minor + overdue * 4;"
+    "score=max(min(100 - deduction + verified * 2, 100), 0);"
+    "band='pass' if score >= 85 else 'conditional' if score >= 70 else 'fail'|"
+    "=band|deduction_points=int(deduction);verified_credit=int(verified * 2);"
+    "projected_score=int(score);band=band;points_to_pass=int(max(85 - score, 0))|"
+    "Projected audit score from open findings by severity.~"
+    "Mirrors the buyer audit profile deductions so a team can price a "
+    "closure plan before the auditor arrives: critical 12, major 5, "
+    "minor 1, overdue action 4, verified action earns back 2, the "
+    "score floored at zero and capped at 100.",
     "capa-closure-rate|open_actions:i closures_per_week weeks_available:i|"
     "open_actions:positive_int:open_actions,velocity:decimal:closures_per_week,"
     "weeks_available:positive_int:weeks_available|"
@@ -29,33 +51,6 @@ _CAPA_ROWS_1 = model_rows("quality",
     "Weeks to clear the CAPA backlog at a stated closure velocity.",
 )
 
-
-@C("findings:i audits:i critical_findings:i=0 repeat_pairs:i=0")
-def repeat_finding_risk(values: Values) -> CalcResult:
-    """Findings per audit and recurrence share as a compliance risk rate."""
-    findings = values.integer("findings")
-    audits = values.positive_int("audits")
-    critical = values.integer("critical_findings")
-    repeats = values.integer("repeat_pairs")
-    if critical > findings:
-        fail("bad_counts", "critical_findings cannot exceed findings")
-    per_audit = Decimal(findings) / audits
-    # Declared risk points: density dominates, criticals and repeats
-    # compound. Capped at 100 so the scale stays readable.
-    risk = per_audit * 10 + Decimal(critical) * 8 + Decimal(repeats) * 12
-    risk = min(risk, Decimal(100))
-    if risk >= 60:
-        band = "high"
-    elif risk >= 30:
-        band = "watch"
-    else:
-        band = "low"
-    return "systemic" if band == "high" else "managed" if band == "watch" else "healthy", {
-        "findings_per_audit": v.quantize(per_audit),
-        "critical_share_pct": pct(Decimal(critical), Decimal(findings)) if findings else "0.00",
-        "risk_score": v.quantize(risk),
-        "band": band,
-    }
 
 
 _CAPA_ROWS_2 = model_rows("quality",
@@ -73,36 +68,6 @@ _CAPA_ROWS_2 = model_rows("quality",
     "Sample size to detect at least one nonconformity at a stated rate.",
 )
 
-
-@C("open_critical:i open_major:i open_minor:i overdue_actions:i=0 verified_actions:i=0")
-def audit_score_projection(values: Values) -> CalcResult:
-    """Projected audit score from open findings by severity.
-
-    Mirrors the buyer audit profile deductions so a team can price a
-    closure plan before the auditor arrives: critical 12, major 5,
-    minor 1, overdue action 4, verified action earns back 2, the
-    score floored at zero and capped at 100.
-    """
-    critical = values.integer("open_critical")
-    major = values.integer("open_major")
-    minor = values.integer("open_minor")
-    overdue = values.integer("overdue_actions")
-    verified = values.integer("verified_actions")
-    deduction = critical * 12 + major * 5 + minor + overdue * 4
-    audit_score_value = max(min(100 - deduction + verified * 2, 100), 0)
-    if audit_score_value >= 85:
-        band = "pass"
-    elif audit_score_value >= 70:
-        band = "conditional"
-    else:
-        band = "fail"
-    return band, {
-        "deduction_points": deduction,
-        "verified_credit": verified * 2,
-        "projected_score": audit_score_value,
-        "band": band,
-        "points_to_pass": max(85 - audit_score_value, 0),
-    }
 
 
 _CAPA_ROWS_3 = model_rows("quality",
@@ -129,7 +94,6 @@ _CAPA_ROWS_3 = model_rows("quality",
 )
 
 CAPA_CALCS = (
-    calcs_from(__name__) +
     _CAPA_ROWS_1 +
     _CAPA_ROWS_2 +
     _CAPA_ROWS_3
