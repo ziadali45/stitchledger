@@ -24,19 +24,25 @@ FOUR_POINT_LIMIT = Decimal(40)
 def roll_position(session: Session, roll_id: int) -> Payload:
     """Inspected, held, issued and free metres for one roll.
 
-    Reservations for the single roll are summed as exact Decimals in
-    Python so the stored scale survives rendering; this is one
-    bounded fetch, not a query per row.
+    Reservations for the single roll are summed by the exact
+    dec_sum aggregate grouped by status, in one query.
     """
     roll = get_record(session, entity("fabric-roll"), roll_id)
-    roll_rows = session.fetchall(
-        "SELECT status, metres FROM reservations WHERE roll_id = ? AND status IN ('held','issued')",
+    totals = {}
+    for row in session.fetchall(
+        "SELECT status, dec_sum(metres) AS total,"
+        " MAX(CASE WHEN instr(metres, '.') > 0"
+        " THEN length(metres) - instr(metres, '.') ELSE 0 END) AS scale"
+        " FROM reservations"
+        " WHERE roll_id = ? AND status IN ('held','issued') GROUP BY status",
         (roll_id,),
-    )
-    held = sum((row_decimal(r, "metres") for r in roll_rows if r["status"] == "held"), Decimal(0))
-    issued = sum(
-        (row_decimal(r, "metres") for r in roll_rows if r["status"] == "issued"), Decimal(0)
-    )
+    ):
+        # dec_sum normalises trailing zeros; restore the stored scale.
+        totals[str(row["status"])] = row_decimal(row, "total").quantize(
+            Decimal(1).scaleb(-int(row["scale"]))
+        )
+    held = totals.get("held", Decimal(0))
+    issued = totals.get("issued", Decimal(0))
     inspected = row_decimal(roll, "inspected_m")
     length = row_decimal(roll, "length_m")
     return {
