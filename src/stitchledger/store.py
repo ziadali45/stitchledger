@@ -456,7 +456,11 @@ class Session:
             self.audit(actor, "settings.set", "settings", 0, key)
 
     def table_counts(self) -> dict[str, int]:
-        counts: dict[str, int] = {}
-        for table in sorted(TABLES - {"schema_meta"}):
-            counts[table] = self.scalar_int(f"SELECT COUNT(*) AS n FROM {table}")  # noqa: S608
-        return counts
+        # One set-based query: a UNION ALL count per declared table,
+        # identifiers from the frozen TABLES set only.
+        tables = sorted(TABLES - {"schema_meta"})
+        sql = " UNION ALL ".join(
+            f"SELECT '{table}' AS name, COUNT(*) AS n FROM {table}"  # noqa: S608
+            for table in tables
+        )
+        return {str(row["name"]): int(row["n"]) for row in self.fetchall(sql)}
