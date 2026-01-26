@@ -12,6 +12,7 @@ import os
 import shutil
 import sqlite3
 from pathlib import Path
+from urllib.parse import quote
 
 from stitchledger import validate as v
 from stitchledger.bundle import (
@@ -69,7 +70,7 @@ def _backup_restore(ctx: Context, values: dict[str, object]) -> Payload:
     source = Path(v.require_text(values["path"], "path", max_len=500))
     if not source.exists():
         fail("backup_missing", f"backup {source} does not exist")
-    probe = sqlite3.connect(f"file:{source}?mode=ro", uri=True)
+    probe = sqlite3.connect(f"file:{quote(str(source))}?mode=ro", uri=True)
     try:
         integrity = probe.execute("PRAGMA integrity_check").fetchone()
         if not integrity or integrity[0] != "ok":
