@@ -2,38 +2,38 @@
 
 from __future__ import annotations
 
-from decimal import Decimal
-
 from stitchledger.calc_margin import MARGIN_CALCS
-from stitchledger.engine import CalcResult, Values, calcs_from, ceil, model_rows
-from stitchledger.engine import finance as C
-from stitchledger.errors import out_of_range
-
-
-@C("order_value_cents:i penalty_bp_per_week:bp cap_bp:bp=1000 accrued_cents:i")
-def penalty_cap_headroom(values: Values) -> CalcResult:
-    """Weeks of late penalty left before the contractual cap binds.
-
-    Once the cap binds, further delay costs nothing more in penalty —
-    which changes the air-freight decision — so the headroom in both
-    cents and whole weeks is the number merchandising needs.
-    """
-    order_value = Decimal(values.positive_int("order_value_cents"))
-    weekly = order_value * values.bp_frac("penalty_bp_per_week")
-    cap = order_value * values.bp_frac("cap_bp")
-    accrued = Decimal(values.integer("accrued_cents"))
-    if accrued < 0 or weekly <= 0:
-        raise out_of_range("accrued cannot be negative and penalty must be positive")
-    headroom = max(cap - accrued, Decimal(0))
-    return "cap_reached" if headroom == 0 else "headroom_left", {
-        "weekly_penalty_cents": ceil(weekly),
-        "cap_cents": ceil(cap),
-        "headroom_cents": ceil(headroom),
-        "weeks_to_cap": int(headroom / weekly) if weekly else 0,
-    }
-
+from stitchledger.engine import model_rows
 
 _CASH_MODELS_1 = model_rows("finance",
+    "penalty-cap-headroom|order_value_cents:i penalty_bp_per_week:bp cap_bp:bp=1000 "
+    "accrued_cents:i|order_value:positive_int+dec:order_value_cents,"
+    "penalty_bp:bp_frac:penalty_bp_per_week,cap_bp_frac:bp_frac:cap_bp,"
+    "accrued:integer+dec:accrued_cents|"
+    "!2:out_of_range:accrued cannot be negative and penalty must be positive:"
+    "accrued < 0 or order_value * penalty_bp <= 0;"
+    "weekly=order_value * penalty_bp;cap=order_value * cap_bp_frac;"
+    "headroom=max(cap - accrued, Decimal(0))|"
+    "cap_reached headroom_left headroom == 0|"
+    "weekly_penalty_cents=ceil(weekly);cap_cents=ceil(cap);"
+    "headroom_cents=ceil(headroom);weeks_to_cap=int(headroom / weekly)|"
+    "Weeks of late penalty left before the contractual cap binds.~"
+    "Once the cap binds, further delay costs nothing more in penalty, "
+    "which changes the air-freight decision, so the headroom in both "
+    "cents and whole weeks is the number merchandising needs.",
+    "late-week-projection|order_value_cents:i penalty_bp_per_week:bp cap_bp:bp=1000 weeks:i|"
+    "order_value:positive_int+dec:order_value_cents,penalty_bp:bp_frac:penalty_bp_per_week,"
+    "cap_bp_frac:bp_frac:cap_bp,weeks:positive_int:weeks|"
+    "!2:out_of_range:weeks cannot exceed 52:weeks > 52;"
+    "cap=order_value * cap_bp_frac;weekly=order_value * penalty_bp;"
+    "schedule=[ceil(min(weekly * week, cap)) for week in range(1, int(weeks) + 1)];"
+    "cap_week_raw=max(ceil(cap / weekly), 1) if weekly else 1|"
+    "capped accruing Decimal(schedule[-1]) >= cap|"
+    "schedule_cents=schedule;total_at_final_week_cents=schedule[-1];"
+    "cap_cents=ceil(cap);cap_week=cap_week_raw if cap_week_raw <= weeks else None|"
+    "Penalty exposure if shipment slips a stated number of weeks.~"
+    "Projects cumulative penalty week by week under the cap, so a "
+    "recovery plan can be priced against each week it might save.",
     "early-ship-discount|order_value_cents:i discount_bp:bp days_early:i "
     "holding_cents_per_day:i|days_early:positive_int:days_early,"
     "order_value_cents:positive_int:order_value_cents,discount_bp:bp_frac:discount_bp,"
@@ -47,34 +47,6 @@ _CASH_MODELS_1 = model_rows("finance",
     "goods.",
 )
 
-
-@C("order_value_cents:i penalty_bp_per_week:bp cap_bp:bp=1000 weeks:i")
-def late_week_projection(values: Values) -> CalcResult:
-    """Penalty exposure if shipment slips a stated number of weeks.
-
-    Projects cumulative penalty week by week under the cap, so a
-    recovery plan can be priced against each week it might save.
-    """
-    order_value = Decimal(values.positive_int("order_value_cents"))
-    weekly_bp = values.bp_frac("penalty_bp_per_week")
-    cap = order_value * values.bp_frac("cap_bp")
-    weeks = values.positive_int("weeks")
-    if weeks > 52:
-        raise out_of_range("weeks cannot exceed 52", field="weeks")
-    schedule = [ceil(min(order_value * weekly_bp * week, cap)) for week in range(1, weeks + 1)]
-    return "capped" if Decimal(schedule[-1]) >= cap else "accruing", {
-        "schedule_cents": schedule,
-        "total_at_final_week_cents": schedule[-1],
-        "cap_cents": ceil(cap),
-        "cap_week": next(
-            (
-                week
-                for week, late_week_total in enumerate(schedule, 1)
-                if Decimal(late_week_total) >= cap
-            ),
-            None,
-        ),
-    }
 
 
 _CASH_MODELS_2 = model_rows("finance",
@@ -132,4 +104,4 @@ _CASH_MODELS_2 = model_rows("finance",
     "move it protects against exceeds the premium, stated as a break-even exchange-rate move.",
 )
 
-CASH_CALCS = calcs_from(__name__) + _CASH_MODELS_1 + _CASH_MODELS_2 + MARGIN_CALCS
+CASH_CALCS = _CASH_MODELS_1 + _CASH_MODELS_2 + MARGIN_CALCS
