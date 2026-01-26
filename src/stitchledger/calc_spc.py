@@ -54,7 +54,7 @@ def u_chart_limits(values: Values) -> CalcResult:
     }
 
 
-_SPC_MODELS_1 = model_rows("quality",
+_SPC_ROWS_1 = model_rows("quality",
     "inspection-throughput|sample_size:i pieces_per_hour window_hours|"
     "sample:positive_int:sample_size,inspection_throughput_rate:positive:pieces_per_hour,"
     "window_hours:positive:window_hours|"
@@ -131,4 +131,4 @@ _SPC_MODELS_1 = model_rows("quality",
     "chargeback plus replacement, which is what makes tighter AQL pay."
 )
 
-SPC_CALCS = calcs_from(__name__) + _SPC_MODELS_1
+SPC_CALCS = calcs_from(__name__) + _SPC_ROWS_1

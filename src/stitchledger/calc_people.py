@@ -71,7 +71,7 @@ def skill_coverage_index(values: Values) -> CalcResult:
     }
 
 
-_PEOPLE_MODELS_1 = model_rows("production",
+_PEOPLE_ROWS_1 = model_rows("production",
     "turnover-cost|leavers:i hiring_cost_cents:i training_cost_cents:i ramp_weeks:i=6 "
     "weekly_output_cents:i=0|leavers:positive_int:leavers,hiring:integer:hiring_cost_cents,"
     "training:integer:training_cost_cents,ramp_weeks:positive_int:ramp_weeks,"
@@ -112,4 +112,4 @@ _PEOPLE_MODELS_1 = model_rows("production",
     "cover savings on absence days..",
 )
 
-PEOPLE_CALCS = calcs_from(__name__) + _PEOPLE_MODELS_1
+PEOPLE_CALCS = calcs_from(__name__) + _PEOPLE_ROWS_1

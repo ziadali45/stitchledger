@@ -172,7 +172,7 @@ def container_stowage(values: Values) -> dict[str, object]:
     return fields
 
 
-_PACKING_MODELS_1 = model_rows("planning",
+_PACKING_ROWS_1 = model_rows("planning",
     "freight-mode-split|pieces:i air_cents_per_piece:i sea_cents_per_piece:i air_share_bp:bp|"
     "freight_mode_pieces:positive_int:pieces,air_cents_per_piece:integer:air_cents_per_piece,"
     "sea_cents_per_piece:integer:sea_cents_per_piece,air_share_bp:integer:air_share_bp|"
@@ -214,4 +214,4 @@ _PACKING_MODELS_1 = model_rows("planning",
     "per_day)|Packer-days to pack a carton count at a stated rate..",
 )
 
-PACKING_CALCS = calcs_from(__name__) + _PACKING_MODELS_1
+PACKING_CALCS = calcs_from(__name__) + _PACKING_ROWS_1

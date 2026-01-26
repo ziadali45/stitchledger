@@ -24,7 +24,7 @@ THREAD_SPLIT = {
 }
 
 
-_SEWING_MODELS_MODELS_1 = model_rows("production",
+_SEWING_ROWS_1 = model_rows("production",
     "stitch-density-convert|spi|spi:positive:spi|per_cm=spi / CM_PER_INCH;"
     "length_mm=Decimal(10) / per_cm|"
     "='fine' if spi >= 12 else 'standard' if spi >= 8 else 'coarse'|spi=v.quantize(spi);"
@@ -98,7 +98,7 @@ def needle_size_select(values: Values) -> CalcResult:
     }
 
 
-_SEWING_MODELS_MODELS_2 = model_rows("production",
+_SEWING_ROWS_2 = model_rows("production",
     "buttonhole-cycle-plan|buttonholes_per_garment cycle_seconds handling_seconds garments:i|"
     "per_garment:positive_int:buttonholes_per_garment,cycle:positive:cycle_seconds,"
     "handling:decimal:handling_seconds,garments:positive_int:garments|seconds_each=cycle + "
@@ -153,6 +153,6 @@ _SEWING_MODELS_MODELS_2 = model_rows("production",
 
 SEWING_MODEL_CALCS = (
     calcs_from(__name__) +
-    _SEWING_MODELS_MODELS_1 +
-    _SEWING_MODELS_MODELS_2
+    _SEWING_ROWS_1 +
+    _SEWING_ROWS_2
 )

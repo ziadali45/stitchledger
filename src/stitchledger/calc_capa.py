@@ -15,7 +15,7 @@ from stitchledger.engine import CalcResult, Values, calcs_from, model_rows, pct
 from stitchledger.engine import quality as C
 from stitchledger.errors import fail
 
-_CAPA_MODELS_1 = model_rows("quality",
+_CAPA_ROWS_1 = model_rows("quality",
     "capa-closure-rate|open_actions:i closures_per_week weeks_available:i|"
     "open_actions:positive_int:open_actions,velocity:decimal:closures_per_week,"
     "weeks_available:positive_int:weeks_available|"
@@ -58,7 +58,7 @@ def repeat_finding_risk(values: Values) -> CalcResult:
     }
 
 
-_CAPA_MODELS_2 = model_rows("quality",
+_CAPA_ROWS_2 = model_rows("quality",
     "audit-detection-sample|population:i defect_rate_bp:bp confidence_bp:bp=9500|"
     "population:positive_int:population,rate_bp:integer:defect_rate_bp,"
     "confidence_bp:integer:confidence_bp|"
@@ -105,7 +105,7 @@ def audit_score_projection(values: Values) -> CalcResult:
     }
 
 
-_CAPA_MODELS_3 = model_rows("quality",
+_CAPA_ROWS_3 = model_rows("quality",
     "corrective-action-payback|action_cost_cents:i recurrence_bp:bp incident_cost_cents:i "
     "horizon_years:i=3|action_cost:positive_int:action_cost_cents,"
     "recurrence_bp:integer:recurrence_bp,incident_cost:positive_int:incident_cost_cents,"
@@ -130,7 +130,7 @@ _CAPA_MODELS_3 = model_rows("quality",
 
 CAPA_CALCS = (
     calcs_from(__name__) +
-    _CAPA_MODELS_1 +
-    _CAPA_MODELS_2 +
-    _CAPA_MODELS_3
+    _CAPA_ROWS_1 +
+    _CAPA_ROWS_2 +
+    _CAPA_ROWS_3
 )

@@ -6,7 +6,7 @@ from stitchledger.calc_freight import FREIGHT_CALCS
 from stitchledger.calc_warehouse import WAREHOUSE_CALCS
 from stitchledger.engine import calcs_from, model_rows
 
-_LOGISTICS_MODELS_1 = model_rows("planning",
+_LOGISTICS_ROWS_1 = model_rows("planning",
     "critical-path|fabric_days:i trim_days:i cutting_days:i sewing_days:i finishing_days:i "
     "buffer_days:i=0|fabric:integer:fabric_days,trims:integer:trim_days,"
     "cutting:integer:cutting_days,sewing:integer:sewing_days,finishing:integer:finishing_days,"
@@ -83,7 +83,7 @@ _LOGISTICS_MODELS_1 = model_rows("planning",
 
 LOGISTICS_CALCS = (
     calcs_from(__name__) +
-    _LOGISTICS_MODELS_1 +
+    _LOGISTICS_ROWS_1 +
     FREIGHT_CALCS +
     WAREHOUSE_CALCS
 )

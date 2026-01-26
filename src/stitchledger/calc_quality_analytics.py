@@ -119,7 +119,7 @@ def defect_escape_probability(values: Values) -> CalcResult:
     }
 
 
-_QUALITY_ANALYTICS_MODELS_1 = model_rows("quality",
+_QUALITY_ANALYTICS_ROWS_1 = model_rows("quality",
     "rework-capacity-plan|"
     "open_pieces:i minutes_per_piece operators:i shift_minutes:i=480 efficiency_bp:bp=8000 "
     "target_days:i|"
@@ -193,4 +193,4 @@ def quality_cost_ratio(values: Values) -> CalcResult:
     }
 
 
-QUALITY_ANALYTICS_CALCS = calcs_from(__name__) + _QUALITY_ANALYTICS_MODELS_1
+QUALITY_ANALYTICS_CALCS = calcs_from(__name__) + _QUALITY_ANALYTICS_ROWS_1

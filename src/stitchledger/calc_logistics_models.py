@@ -170,7 +170,7 @@ def pallet_load_plan(values: Values) -> CalcResult:
     }
 
 
-_LOGISTICS_MODELS_MODELS_1 = model_rows("planning",
+_LOGISTICS_ROWS_1 = model_rows("planning",
     "air-freight-chargeable-weight|pieces:i length_cm width_cm height_cm actual_kg_per_piece "
     "rate_cents_per_kg:i divisor=6000|air_freight_pieces:positive_int:pieces,"
     "divisor:positive:divisor,actual_per_piece:positive:actual_kg_per_piece,"
@@ -228,4 +228,4 @@ _LOGISTICS_MODELS_MODELS_1 = model_rows("planning",
     "reported beside the integral for the quality call.",
 )
 
-LOGISTICS_MODEL_CALCS = calcs_from(__name__) + _LOGISTICS_MODELS_MODELS_1
+LOGISTICS_MODEL_CALCS = calcs_from(__name__) + _LOGISTICS_ROWS_1

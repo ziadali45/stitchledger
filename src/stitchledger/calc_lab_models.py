@@ -85,7 +85,7 @@ def lab_dip_delta_e(values: Values) -> CalcResult:
     }
 
 
-_LAB_MODELS_MODELS_1 = model_rows("quality",
+_LAB_ROWS_1 = model_rows("quality",
     "moisture-regain|conditioned_mass_g oven_dry_mass_g target_regain_bp:bp=850|"
     "conditioned:positive:conditioned_mass_g,dry:positive:oven_dry_mass_g,"
     "target:bp_frac:target_regain_bp|!2:out_of_range:conditioned_mass_g must be at least "
@@ -144,7 +144,7 @@ _LAB_MODELS_MODELS_1 = model_rows("quality",
     "is a different defect with a different fix.",
 )
 
-LAB_MODEL_CALCS = calcs_from(__name__) + _LAB_MODELS_MODELS_1
+LAB_MODEL_CALCS = calcs_from(__name__) + _LAB_ROWS_1
 
 LAB_TESTING_MODEL_CALCS = model_rows("quality",
     "elastic-recovery-check|stretched_cm original_cm recovery_bp:bp|"
