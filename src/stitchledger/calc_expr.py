@@ -418,7 +418,7 @@ def model_expr(expr: str, env: dict[str, object]) -> object:
                     "all": all,
                     "sorted": sorted,
                     "float": float,
-                    "range": range,
+                    "range": lambda *args: range(*(int(arg) for arg in args)),
                     "paired_lengths": paired_lengths,
                     "enumerate": enumerate,
                     "zip": zip,
