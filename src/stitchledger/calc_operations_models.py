@@ -91,7 +91,7 @@ def sewing_line_ramp_plan(values: Values) -> CalcResult:
     }
 
 
-_OPERATIONS_MODELS_MODELS_1 = model_rows("production",
+_OPERATIONS_ROWS_1 = model_rows("production",
     "press-capacity-plan|pieces:i cycle_seconds stations:i efficiency_bp:bp shift_minutes=480|"
     "piece_count:positive_int:pieces,cycle_seconds:positive:cycle_seconds,"
     "station_count:positive_int:stations,efficiency:bp_frac:efficiency_bp,"
@@ -178,7 +178,7 @@ def dye_machine_scheduling(values: Values) -> CalcResult:
     }
 
 
-_OPERATIONS_MODELS_MODELS_2 = model_rows("production",
+_OPERATIONS_ROWS_2 = model_rows("production",
     "print-table-repeat|"
     "pieces:i colours:i setup_minutes_per_colour speed_pieces_per_hour tables:i efficiency_bp:bp|"
     "piece_count:positive_int:pieces,colour_count:positive_int:colours,"
@@ -226,6 +226,6 @@ _OPERATIONS_MODELS_MODELS_2 = model_rows("production",
 
 OPERATIONS_MODEL_CALCS = (
     calcs_from(__name__) +
-    _OPERATIONS_MODELS_MODELS_1 +
-    _OPERATIONS_MODELS_MODELS_2
+    _OPERATIONS_ROWS_1 +
+    _OPERATIONS_ROWS_2
 )

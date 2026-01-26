@@ -103,7 +103,7 @@ def aql_verdict(values: Values) -> dict[str, object]:
     return plan
 
 
-_QUALITY_MODELS_1 = model_rows("quality",
+_QUALITY_ROWS_1 = model_rows("quality",
     "acceptance-probability|sample_size:i accept_no:i defect_rate_pct|"
     "sample:integer:sample_size,accept:integer:accept_no,"
     "defect_rate_pct:decimal:defect_rate_pct|acceptance_probability_rate=defect_rate_pct / 100;"
@@ -174,7 +174,7 @@ def sigma_level(values: Values) -> dict[str, object]:
     return {"dpmo": int(dpmo), "sigma_level": v.quantize(Decimal(str(sigma)))}
 
 
-_QUALITY_MODELS_2 = model_rows("quality",
+_QUALITY_ROWS_2 = model_rows("quality",
     "pareto-share|top_defects:i total_defects:i|top:integer+dec:top_defects,"
     "pareto_share_total:positive_int+dec:total_defects|-|-|top_share_pct=pct(top, "
     "pareto_share_total);remaining=int(pareto_share_total - top)|Top defect share of all "
@@ -188,7 +188,7 @@ _QUALITY_MODELS_2 = model_rows("quality",
 )
 
 QUALITY_CALCS = (
-    calcs_from(__name__) + _QUALITY_MODELS_1 + _QUALITY_MODELS_2
+    calcs_from(__name__) + _QUALITY_ROWS_1 + _QUALITY_ROWS_2
     + QUALITY_COST_CALCS
     + QUALITY_STATS_CALCS
     + SWITCHING_CALCS

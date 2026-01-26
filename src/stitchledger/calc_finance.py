@@ -89,7 +89,7 @@ def late_penalty(values: Values) -> dict[str, object]:
     }
 
 
-_FINANCE_MODELS_1 = model_rows("finance",
+_FINANCE_ROWS_1 = model_rows("finance",
     "invoice-discount|amount_cents:i discount_bp:bp days_early:i|days_early:integer:days_early,"
     "amount_cents:integer:amount_cents,discount_bp:bp_frac:discount_bp|"
     "invoice_discount_amount=Decimal(amount_cents);discount=invoice_discount_amount * "
@@ -145,7 +145,7 @@ def milestone_split(values: Values) -> dict[str, object]:
     }
 
 
-_FINANCE_MODELS_2 = model_rows("finance",
+_FINANCE_ROWS_2 = model_rows("finance",
     "margin|price_cents:i cost_cents:i|price:positive_int+dec:price_cents,"
     "cost:integer+dec:cost_cents|-|-|margin_cents=int(price - cost);margin_pct=pct(price - "
     "cost, price);markup_pct=pct(price - cost, cost) if cost else Decimal(0)|Margin and markup "
@@ -197,7 +197,7 @@ _FINANCE_MODELS_2 = model_rows("finance",
 )
 
 FINANCE_CALCS = (
-    calcs_from(__name__) + _FINANCE_MODELS_1 + _FINANCE_MODELS_2
+    calcs_from(__name__) + _FINANCE_ROWS_1 + _FINANCE_ROWS_2
     + CASH_CALCS
     + COMMERCIAL_MODEL_CALCS
     + TRADE_CALCS

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from stitchledger.engine import calcs_from, model_rows
 
-_UNIFORM_PEOPLE_MODELS_MODELS_1 = model_rows("production",
+_UNIFORM_PEOPLE_ROWS_1 = model_rows("production",
     "scrubs-colour-coding|colour_code:t departments:t|"
     "code:text:colour_code,coded:text_list:departments|-|"
     "colour_coded colour_uncoded code in coded|departments_coded=len(coded)|"
@@ -147,4 +147,4 @@ _UNIFORM_PEOPLE_MODELS_MODELS_1 = model_rows("production",
     "grams_per_m2=v.quantize(density, '0.1')|Coat insulation fill weight per garment area..",
 )
 
-UNIFORM_PEOPLE_CALCS = calcs_from(__name__) + _UNIFORM_PEOPLE_MODELS_MODELS_1
+UNIFORM_PEOPLE_CALCS = calcs_from(__name__) + _UNIFORM_PEOPLE_ROWS_1

@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from stitchledger.engine import model_rows
 
-_FINISHING_MODELS_MODELS_1 = model_rows("production",
+_FINISHING_ROWS_1 = model_rows("production",
     "fusing-press-plan|pieces_per_cycle cycle_seconds temp_c pressure_bar dwell_seconds|"
     "pieces:positive_int:pieces_per_cycle,cycle:positive:cycle_seconds,"
     "temp:positive:temp_c,pressure:positive:pressure_bar,dwell:positive:dwell_seconds|"
@@ -86,7 +86,7 @@ _FINISHING_MODELS_MODELS_1 = model_rows("production",
     "cost two to three times the volume.",
 )
 
-FINISHING_MODEL_CALCS = _FINISHING_MODELS_MODELS_1
+FINISHING_MODEL_CALCS = _FINISHING_ROWS_1
 
 DENIM_FINISHING_MODELS_CALCS = model_rows("production",
     "denim-stone-ratio|stone_kg garment_kg|stone:positive:stone_kg,"

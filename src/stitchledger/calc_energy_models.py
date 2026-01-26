@@ -10,7 +10,7 @@ from stitchledger.engine import CalcResult, Values, calcs_from, ceil, model_rows
 from stitchledger.engine import planning as C
 from stitchledger.errors import out_of_range
 
-_ENERGY_MODELS_MODELS_1 = model_rows("planning",
+_ENERGY_ROWS_1 = model_rows("planning",
     "sewing-machine-energy|"
     "machines:i motor_kw load_bp:bp=6000 hours_per_day days:i tariff_cents_per_kwh|"
     "machines:positive_int:machines,motor_kw:positive:motor_kw,load:bp_frac:load_bp,"
@@ -100,7 +100,7 @@ def dust_extraction_airflow(values: Values) -> CalcResult:
     }
 
 
-_ENERGY_MODELS_MODELS_2 = model_rows("planning",
+_ENERGY_ROWS_2 = model_rows("planning",
     "ventilation-air-changes|room_volume_m3 fan_airflow_m3_per_hour fans:i target_ach=6|"
     "volume:positive:room_volume_m3,airflow:positive:fan_airflow_m3_per_hour,"
     "fans:positive_int:fans,target:positive:target_ach|ach=Decimal(fans) * airflow / volume;"
@@ -163,6 +163,6 @@ _ENERGY_MODELS_MODELS_2 = model_rows("planning",
 
 ENERGY_MODEL_CALCS = (
     calcs_from(__name__) +
-    _ENERGY_MODELS_MODELS_1 +
-    _ENERGY_MODELS_MODELS_2
+    _ENERGY_ROWS_1 +
+    _ENERGY_ROWS_2
 )

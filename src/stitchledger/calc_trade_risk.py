@@ -87,7 +87,7 @@ def freight_rate_lock(values: Values) -> CalcResult:
     }
 
 
-_TRADE_RISK_MODELS_1 = model_rows("finance",
+_TRADE_RISK_ROWS_1 = model_rows("finance",
     "packing-credit-interest|loan_cents:i annual_bp:bp days:i order_value_cents:i|"
     "loan:positive_int:loan_cents,packing_credit_rate:bp_frac:annual_bp,"
     "packing_credit_days:positive_int:days,order_value:positive_int:order_value_cents|"
@@ -142,4 +142,4 @@ _TRADE_RISK_MODELS_1 = model_rows("finance",
     "received, which is the number comparable with borrowing."
 )
 
-TRADE_RISK_CALCS = calcs_from(__name__) + _TRADE_RISK_MODELS_1
+TRADE_RISK_CALCS = calcs_from(__name__) + _TRADE_RISK_ROWS_1

@@ -184,7 +184,7 @@ def heat_stress_wbgt(values: Values) -> CalcResult:
     }
 
 
-_COMPLIANCE_MODELS_MODELS_1 = model_rows("quality",
+_COMPLIANCE_ROWS_1 = model_rows("quality",
     "ergonomic-lift-index|load_kg horizontal_cm vertical_cm travel_cm asymmetry_deg "
     "frequency_multiplier coupling_multiplier|ergonomic_lift_load:positive:load_kg,"
     "horizontal:positive:horizontal_cm,vertical:decimal:vertical_cm,travel:positive:travel_cm,"
@@ -302,4 +302,4 @@ _COMPLIANCE_MODELS_MODELS_1 = model_rows("quality",
     "margin_cfu=limit - cfu|Bioburden colony count against the garment limit..",
 )
 
-COMPLIANCE_MODEL_CALCS = calcs_from(__name__) + _COMPLIANCE_MODELS_MODELS_1
+COMPLIANCE_MODEL_CALCS = calcs_from(__name__) + _COMPLIANCE_ROWS_1

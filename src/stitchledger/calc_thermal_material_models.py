@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from stitchledger.engine import calcs_from, model_rows
 
-_THERMAL_MATERIAL_MODELS_MODELS_1 = model_rows("production",
+_THERMAL_MATERIAL_ROWS_1 = model_rows("production",
     "surfing-fin-setup|fin_count:i board_type:t|"
     "fins:positive_int:fin_count,board:text:board_type|"
     "expected=3 if board == 'thruster' else 4 if board == 'quad'"
@@ -19,7 +19,7 @@ _THERMAL_MATERIAL_MODELS_MODELS_1 = model_rows("production",
 )
 
 
-_THERMAL_MATERIAL_MODELS_MODELS_2 = model_rows("production",
+_THERMAL_MATERIAL_ROWS_2 = model_rows("production",
     "thermal-cuff-length|cuff_length_cm wrist_cm|a:positive:cuff_length_cm,b:positive:wrist_cm|"
     "-|cuff_covers cuff_short a>=b|margin_cm=v.quantize(a - b, '0.1')|Thumbhole cuff length "
     "beyond the wrist measurement.",
@@ -182,6 +182,6 @@ _THERMAL_MATERIAL_MODELS_MODELS_2 = model_rows("production",
 
 THERMAL_MATERIAL_CALCS = (
     calcs_from(__name__) +
-    _THERMAL_MATERIAL_MODELS_MODELS_1 +
-    _THERMAL_MATERIAL_MODELS_MODELS_2
+    _THERMAL_MATERIAL_ROWS_1 +
+    _THERMAL_MATERIAL_ROWS_2
 )

@@ -191,7 +191,7 @@ def demand_pooling(values: Values) -> CalcResult:
     }
 
 
-_FORECAST_MODELS_1 = model_rows("planning",
+_FORECAST_ROWS_1 = model_rows("planning",
     "prediction-interval|forecast error_std z=1.96|point:decimal:forecast,"
     "spread:positive:error_std,z_score:decimal:z|!2:out_of_range:z must be positive:z:z_score "
     "<= 0;half_width=z_score * spread;lower=max(point - half_width, Decimal(0));upper=point + "
@@ -217,4 +217,4 @@ _FORECAST_MODELS_1 = model_rows("planning",
     "forecast method, not the month, is what needs replacing.",
 )
 
-FORECAST_CALCS = calcs_from(__name__) + _FORECAST_MODELS_1
+FORECAST_CALCS = calcs_from(__name__) + _FORECAST_ROWS_1

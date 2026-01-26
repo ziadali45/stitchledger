@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from stitchledger.engine import calcs_from, model_rows
 
-_COMMERCIAL_MODELS_MODELS_1 = model_rows("finance",
+_COMMERCIAL_ROWS_1 = model_rows("finance",
     "discount-ladder-margin|tiers:t discounts_bp:t quantity:i price_cents:i cost_cents:i|"
     "tiers:int_list:tiers,discounts:int_list:discounts_bp,"
     "quantity:positive_int:quantity,price:positive_int+dec:price_cents,"
@@ -122,4 +122,4 @@ _COMMERCIAL_MODELS_MODELS_1 = model_rows("finance",
     "lateness with contracted terms and names the share of value that arrived late at all.",
 )
 
-COMMERCIAL_MODEL_CALCS = calcs_from(__name__) + _COMMERCIAL_MODELS_MODELS_1
+COMMERCIAL_MODEL_CALCS = calcs_from(__name__) + _COMMERCIAL_ROWS_1
