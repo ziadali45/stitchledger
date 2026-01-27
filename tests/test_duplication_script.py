@@ -98,7 +98,8 @@ def test_ratchet_baseline_never_exceeds_ceilings_by_design() -> None:
     assert set(baseline) == {"extra", "blocks", "filtered_pct", "near_dup"}
     assert baseline["filtered_pct"] <= script.CEILINGS["filtered_pct"]
     assert baseline["near_dup"] <= script.CEILINGS["near_dup"]
-    # extra/blocks remain above their ceilings: the debt is stated,
-    # and the baseline may only be lowered as conversion lands.
+    # Extra remains above its ceiling: the debt is stated, and the
+    # baseline may only be lowered as conversion lands. Repeated
+    # blocks have fallen below their ceiling and stay ratcheted there.
     assert baseline["extra"] > script.CEILINGS["extra"]
-    assert baseline["blocks"] > script.CEILINGS["blocks"]
+    assert baseline["blocks"] <= script.CEILINGS["blocks"]
