@@ -9,7 +9,6 @@ from tests.conftest import (
     Cli,
     accept_final,
     cut_plan,
-    fabric_roll,
     finish,
     inspect_roll_ok,
     lc_milestone,
@@ -18,6 +17,7 @@ from tests.conftest import (
     reserve,
     ship,
     trim_stock,
+    unpriced_roll,
 )
 from tests.test_grading import seed_rules
 
@@ -135,16 +135,7 @@ def test_round2_shipment_to_cash_and_refusals(factory: Cli, tmp_path: Path) -> N
 
     unknown = factory.refused("fabric supplier-scorecard", supplier="Ghost Ltd")
     assert unknown["error"] == "unknown_supplier"
-    fabric_roll(
-        factory,
-        "R-X1",
-        supplier="Beta Mills",
-        fabric_code="FAB-X",
-        length_m="100",
-        colour="black",
-        shade_lot="S9",
-        received_date="2026-01-12",
-    )
+    unpriced_roll(factory)
     unpriced = factory.refused("fabric inventory-value")
     assert unpriced["verdict"] == "unpriced_present"
     assert unpriced["unpriced_fabric_codes"] == ["FAB-X"]

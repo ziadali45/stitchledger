@@ -10,23 +10,12 @@ from tests.conftest import Cli, produce
 from stitchledger.migrations import LATEST_VERSION, MIGRATIONS
 from stitchledger.store import Session, now_iso
 
+# Tables the round-3 migration added, in bundle dependency order.
 NEW_TABLES = [
-    "shipment_bookings",
-    "freight_quotes",
-    "penalty_accruals",
-    "samples",
-    "label_batches",
-    "barcode_assignments",
-    "wash_recipes",
-    "wash_batches",
-    "incentive_schemes",
-    "incentive_payouts",
-    "order_amendments",
-    "machines",
-    "maintenance_jobs",
-    "utility_meters",
-    "meter_readings",
-    "subcontract_orders",
+    "shipment_bookings", "freight_quotes", "penalty_accruals", "samples",
+    "label_batches", "barcode_assignments", "wash_recipes", "wash_batches",
+    "incentive_schemes", "incentive_payouts", "order_amendments", "machines",
+    "maintenance_jobs", "utility_meters", "meter_readings", "subcontract_orders",
     "operator_certifications",
 ]
 
@@ -40,14 +29,7 @@ def seed_round3(factory: Cli) -> None:
         valid_until="2026-06-01",
     )
     factory.ok("penalty accrue", as_of="2026-04-15")
-    factory.ok(
-        "sample create",
-        code="SMP-1",
-        style_id="ST-100",
-        kind="fit",
-        sent_date="2026-01-12",
-        due_date="2026-01-22",
-    )
+    factory.sample("SMP-1")
     factory.label_batch(kind="piece", prefix="PCE", label_count=100)
     factory.barcode_assignment()
     factory.wash_recipe()

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from tests.conftest import Cli, refused_call
+from tests.conftest import Cli, complete_wash, refused_call
 
 from stitchledger.engine import run_calc
 
@@ -24,18 +24,7 @@ def batch(cli: Cli, code: str = "WB-1", **overrides: object) -> dict:
 
 
 def run_batch(cli: Cli, code: str, shrinkage: int, date: str = "2026-03-10") -> tuple[int, dict]:
-    cli.ok("wash-batch transition", key=code, to="running")
-    code_exit, run_batch_payload, _ = cli.run(
-        "wash-batch",
-        "complete",
-        "--key",
-        code,
-        "--shrinkage-bp",
-        str(shrinkage),
-        "--completed-date",
-        date,
-    )
-    return code_exit, run_batch_payload
+    return complete_wash(cli, code, shrinkage, date)
 
 
 def test_plan_computes_liquor_chemical_and_heat(factory: Cli) -> None:

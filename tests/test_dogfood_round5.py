@@ -8,7 +8,7 @@ and the new calculator families price the same story in isolation.
 
 from __future__ import annotations
 
-from tests.conftest import Cli, certificate, lc_milestone, produce
+from tests.conftest import Cli, certificate, lc_milestone, maersk_quote, produce, washco_order
 
 from stitchledger.engine import run_calc
 
@@ -27,24 +27,10 @@ def _seed_workshop(factory: Cli) -> None:
     factory.utility_meter()
     factory.meter_reading(value="10000")
     factory.meter_reading(code="RD-2", reading_date="2026-03-25", value="11200")
-    factory.subcontract_order(
-        code="SUB-1",
-        vendor="WashCo",
-        process="washing",
-        quantity=1000,
-        rate_cents_per_piece="0.40",
-    )
+    washco_order(factory)
     factory.ok("subcontract-order receive", key="SUB-1", received=900, rejected=20)
     factory.shipment_booking()
-    factory.freight_quote(
-        code="FQ-1",
-        carrier="Maersk",
-        origin="Alexandria",
-        destination="Hamburg",
-        rate_cents_per_cbm="18.00",
-        transit_days=18,
-        valid_until="2026-04-30",
-    )
+    maersk_quote(factory)
     lc_milestone(factory, "LC-1", pct_bp=3000, due_date="2026-03-01")
     certificate(factory, "CERT-1", "organic", "2026-05-01")
     factory.operator_certification(code="CERT-OP1", expiry_date="2026-04-15")

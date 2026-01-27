@@ -20,6 +20,7 @@ from stitchledger.cli import (
     req,
 )
 from stitchledger.config import Settings
+from stitchledger.spec_types import PERMISSIONS
 
 
 def test_arg_factories_and_flags() -> None:
@@ -75,16 +76,7 @@ def test_command_table_invariants() -> None:
     for command in commands:
         assert command.path
         assert command.help, command.name
-        assert command.permission in {
-            "read",
-            "write",
-            "approve",
-            "finance",
-            "fabric",
-            "production",
-            "quality",
-            "admin",
-        }
+        assert command.permission in PERMISSIONS
         arg_names = [arg.name for arg in command.args]
         assert len(arg_names) == len(set(arg_names)), command.name
         if command.mutation:
