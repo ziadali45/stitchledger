@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from datetime import date
 
+from stitchledger import domain_dispatch as dd
 from stitchledger.boards import board
 from stitchledger.errors import out_of_range
 from stitchledger.store import Session
@@ -120,7 +121,7 @@ def lc_milestone_board(
 
 
 @board(
-    "SELECT po.code AS po,"
+    "SELECT po.code AS po,"  # noqa: S608
     " COALESCE((SELECT SUM(a.amount_cents) FROM penalty_accruals a"
     "   WHERE a.po_id = po.id AND a.status = 'accrued'), 0)"
     "   AS accrued_cents,"
@@ -133,8 +134,7 @@ def lc_milestone_board(
     "   AND d.status IN ('issued', 'accepted', 'disputed')), 0)"
     "   AS debit_outstanding_cents,"
     " COALESCE((SELECT COUNT(*) FROM debit_notes d"
-    "   WHERE d.po_id = po.id AND d.status = 'disputed'), 0) AS disputed_notes"
-    " FROM purchase_orders po"
+    "   WHERE d.po_id = po.id AND d.status = 'disputed'), 0) AS disputed_notes" + dd.ORDER_FROM +
     " WHERE EXISTS (SELECT 1 FROM penalty_accruals a WHERE a.po_id = po.id)"
     "    OR EXISTS (SELECT 1 FROM debit_notes d WHERE d.po_id = po.id)"
     " ORDER BY accrued_cents + debit_outstanding_cents DESC, po.code",

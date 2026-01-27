@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import date
 
+from stitchledger import domain_dispatch as dd
 from stitchledger import validate as v
 from stitchledger.domain_quality import require_releasable
 from stitchledger.errors import bad_transition, fail, refuse
@@ -54,8 +55,7 @@ def create_shipment(session: Session, raw: dict[str, object], *, actor: str) -> 
             (po_id,),
         )
         already = session.scalar_int(
-            "SELECT COALESCE(SUM(quantity), 0) AS n FROM shipments"
-            " WHERE po_id = ? AND status != 'cancelled'",
+            "SELECT COALESCE(SUM(quantity), 0) AS n FROM shipments" + dd.OPEN_PO_LINES_WHERE,  # noqa: S608
             (po_id,),
         )
         if shipment_quantity > packed - already:

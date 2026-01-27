@@ -19,6 +19,28 @@ STYLE_ORDER_FROM = "FROM styles s JOIN purchase_orders po ON po.style_id = s.id 
 ORDER_BUYER_FROM = "FROM purchase_orders po JOIN buyers b ON b.id = po.buyer_id "
 OPEN_ORDER_FILTER = "WHERE po.status NOT IN ('closed', 'cancelled', 'shipped') "
 CONFIRMED_ORDER_FILTER = "WHERE po.status IN ('confirmed','in_production') "
+METER_COST_SUM = "SUM(mr.cost_cents) AS cost_cents "
+STOCK_VALUE_SUM = "SUM(quantity * unit_cost_cents) AS stock_value_cents "
+CERT_NEXT_EXPIRY = "MIN(expiry_date) AS next_expiry FROM certificates "
+METER_READING_LEFT_FROM = (
+    "FROM utility_meters um LEFT JOIN "
+    "meter_readings mr ON mr.meter_id = um.id "
+)
+METER_KIND_GROUP = "GROUP BY um.kind ORDER BY cost_cents DESC, um.kind"
+RESERVATION_ORDER_FROM = "FROM reservations r JOIN purchase_orders po ON po.id = r.po_id "
+BUYER_ORDER_COUNT = "b.code AS buyer, COUNT(po.id) AS orders, "
+CERT_EXPIRED_SUM = "SUM(CASE WHEN expiry_date < :as_of THEN 1 ELSE 0 END) AS expired "
+STYLE_ORDER_LEFT_FROM = "FROM styles s LEFT JOIN purchase_orders po ON po.style_id = s.id "
+INVOICE_BUYER_FROM = "FROM invoices i JOIN buyers b ON b.id = i.buyer_id "
+TRIM_STOCK_FROM = "FROM trim_stock WHERE status != 'exhausted' "
+TRIM_VALUE_SUM = "SUM(quantity * unit_cost_cents) AS value_cents FROM trim_stock "
+OUTSTANDING_SUM = "SUM(amount_cents - paid_cents) AS outstanding_cents "
+WASH_RECIPE_JOIN = "JOIN wash_recipes wr ON wr.id = wb.recipe_id "
+ACCEPTED_SUM = "SUM(CASE WHEN i.result = 'accept' THEN 1 ELSE 0 END) AS accepted, "
+MACHINE_JOB_FROM = "FROM machines m JOIN maintenance_jobs mj ON mj.machine_id = m.id "
+BUYER_ORDER_FROM = "FROM buyers b JOIN purchase_orders po ON po.buyer_id = b.id "
+METER_READING_FROM = "FROM utility_meters um JOIN meter_readings mr ON mr.meter_id = um.id "
+ORDER_VALUE_SUBQUERY = " COALESCE((SELECT SUM(quantity * unit_price_cents) FROM purchase_orders"
 
 _NAME = re.compile(r"^[a-z][a-z0-9-]*$")
 

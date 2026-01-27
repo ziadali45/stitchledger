@@ -11,6 +11,7 @@ cents; the runner appends the bound limit once.
 
 from __future__ import annotations
 
+from stitchledger import report_types as rt
 from stitchledger.report_types import CONFIRMED_ORDER_FILTER, Report, reports
 
 ROUND6_REPORTS: tuple[Report, ...] = reports(
@@ -23,8 +24,9 @@ ROUND6_REPORTS: tuple[Report, ...] = reports(
     "status, category, COUNT(*) AS styles, dec_round(dec_sum(smv_minutes), 2) AS smv_total "
     "FROM styles GROUP BY status, category ORDER BY status, styles DESC",
     "order-lead-time-by-buyer | Average order-to-ship lead days by buyer | SELECT "  # noqa: S608
-    "b.code AS buyer, COUNT(po.id) AS orders, "
-    "dec_avg(CAST(julianday(po.ship_date) - julianday(po.order_date) AS INTEGER), 1) AS lead_days, "
+    + rt.BUYER_ORDER_COUNT +
+    "dec_avg(CAST(julianday(po.ship_date) - julianday(po.order_date) AS INTEGER), 1) "
+    "AS lead_days, "
     "MIN(po.ship_date) AS next_ship FROM buyers b "
     "JOIN purchase_orders po ON po.buyer_id = b.id " + CONFIRMED_ORDER_FILTER +
     "GROUP BY b.code ORDER BY lead_days DESC",
@@ -50,13 +52,12 @@ ROUND6_REPORTS: tuple[Report, ...] = reports(
     "WHERE status IN ('inspected','reserved') "
     "GROUP BY fabric_code, width_cm, gsm ORDER BY inspected_m COLLATE DEC DESC",
     "trim-stock-by-unit | Trim stock quantity and value by unit and status | SELECT "
-    "unit, status, COUNT(*) AS items, SUM(quantity) AS quantity, "
-    "SUM(quantity * unit_cost_cents) AS value_cents FROM trim_stock "
+    "unit, status, COUNT(*) AS items, SUM(quantity) AS quantity, " + rt.TRIM_VALUE_SUM +
     "GROUP BY unit, status ORDER BY value_cents DESC",
     "reservation-held-by-ship-week | Held reservation metres by order ship week | SELECT "
     "strftime('%Y-W%W', po.ship_date) AS ship_week, COUNT(*) AS reservations, "
     "dec_round(dec_sum(r.metres), 1) AS held_m, COUNT(DISTINCT po.id) AS orders "
-    "FROM reservations r JOIN purchase_orders po ON po.id = r.po_id "
+    + rt.RESERVATION_ORDER_FROM +
     "WHERE r.status = 'held' GROUP BY ship_week ORDER BY ship_week",
     "cut-plan-marker-yield | Planned pieces per marker metre by cut plan | SELECT "
     "cp.code AS cut_plan, po.code AS po, cp.planned_qty, cp.marker_length_m, cp.plies, "
@@ -115,7 +116,7 @@ ROUND6_REPORTS: tuple[Report, ...] = reports(
     "GROUP BY due_month ORDER BY due_month",
     "certificate-scope-expiry | Certificates by scope with nearest expiry | SELECT "
     "kind, scope, COUNT(*) AS certificates, MIN(expiry_date) AS nearest_expiry, "
-    "SUM(CASE WHEN expiry_date < :as_of THEN 1 ELSE 0 END) AS expired "
+    + rt.CERT_EXPIRED_SUM +
     "FROM certificates GROUP BY kind, scope ORDER BY nearest_expiry",
     "tna-slip-by-owner | Completed TNA task slip days by owner | SELECT "
     "COALESCE(NULLIF(owner, ''), 'unassigned') AS owner, COUNT(*) AS done_tasks, "
@@ -204,7 +205,6 @@ ROUND6_REPORTS: tuple[Report, ...] = reports(
     "maintenance-downtime-cost-by-machine | Maintenance downtime and cost by machine | SELECT "
     "m.code AS machine, m.kind, COUNT(mj.id) AS jobs, "
     "SUM(mj.downtime_minutes) AS downtime_minutes, SUM(mj.cost_cents) AS cost_cents, "
-    "SUM(CASE WHEN mj.kind = 'breakdown' THEN 1 ELSE 0 END) AS breakdowns "
-    "FROM machines m JOIN maintenance_jobs mj ON mj.machine_id = m.id "
+    "SUM(CASE WHEN mj.kind = 'breakdown' THEN 1 ELSE 0 END) AS breakdowns " + rt.MACHINE_JOB_FROM +
     "GROUP BY m.id ORDER BY downtime_minutes DESC",
 )

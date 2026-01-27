@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
+from stitchledger import domain_dispatch as dd
 from stitchledger import validate as v
 from stitchledger.boards import board
 from stitchledger.errors import fail
@@ -86,7 +87,7 @@ def buyer_compliance(session: Session, buyer_id: int, *, as_of: date) -> BoardRe
     capa = session.fetchone(
         "SELECT COUNT(*) AS open_actions,"
         " COALESCE(SUM(CASE WHEN c.due_date < ? THEN 1 ELSE 0 END), 0) AS overdue_actions"
-        " FROM capa_actions c JOIN audit_findings f ON f.id = c.finding_id"
+        + dd.CAPA_FINDING_FROM +
         " WHERE f.buyer_id = ? AND c.status NOT IN ('done', 'verified')",
         (as_of.isoformat(), buyer_id),
     )

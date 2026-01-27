@@ -6,13 +6,13 @@ cents and decimal aggregates use the exact dec_* functions.
 
 from __future__ import annotations
 
+from stitchledger import report_types as rt
 from stitchledger.report_types import STYLE_ORDER_FROM, Report, reports
 
 TIMING_REPORTS: tuple[Report, ...] = reports(
     "invoice-due-month-outstanding | Outstanding invoice value by due month | SELECT "
     "substr(due_date, 1, 7) AS due_month, COUNT(*) AS invoices, "
-    "SUM(amount_cents) AS billed_cents, SUM(paid_cents) AS paid_cents, "
-    "SUM(amount_cents - paid_cents) AS outstanding_cents "
+    "SUM(amount_cents) AS billed_cents, SUM(paid_cents) AS paid_cents, " + rt.OUTSTANDING_SUM +
     "FROM invoices WHERE status != 'void' AND paid_cents < amount_cents "
     "GROUP BY due_month ORDER BY due_month",
     "inspection-defect-rate-by-kind | Defects per sampled piece by inspection kind | SELECT "
@@ -87,7 +87,7 @@ TIMING_REPORTS: tuple[Report, ...] = reports(
     "um.code AS meter, um.kind, COUNT(mr.id) AS readings, "
     "MIN(mr.reading_date) AS first_reading, MAX(mr.reading_date) AS last_reading, "
     "dec_round(dec_sum(mr.consumption), 2) AS consumption, SUM(mr.cost_cents) AS cost_cents "
-    "FROM utility_meters um LEFT JOIN meter_readings mr ON mr.meter_id = um.id "
+    + rt.METER_READING_LEFT_FROM +
     "GROUP BY um.code, um.kind ORDER BY cost_cents DESC, meter",
     "wash-batch-weight-by-recipe | Wash batches and garment weight by recipe | SELECT "
     "wr.code AS recipe, COUNT(wb.id) AS batches, SUM(wb.quantity) AS pieces, "
@@ -107,11 +107,11 @@ TIMING_REPORTS: tuple[Report, ...] = reports(
     "reservation-held-age-by-order | Held reservation age and metres by order | SELECT "
     "po.code AS po, COUNT(*) AS reservations, dec_round(dec_sum(r.metres), 1) AS held_m, "
     "MAX(CAST(julianday(:as_of) - julianday(date(r.created_at)) AS INTEGER)) AS oldest_days "
-    "FROM reservations r JOIN purchase_orders po ON po.id = r.po_id "
+    + rt.RESERVATION_ORDER_FROM +
     "WHERE r.status = 'held' GROUP BY po.code ORDER BY oldest_days DESC, po",
     "certificate-matrix-by-kind-issuer | Certificates by kind and issuer | SELECT "
     "kind, issuer, COUNT(*) AS certificates, MIN(expiry_date) AS next_expiry, "
-    "SUM(CASE WHEN expiry_date < :as_of THEN 1 ELSE 0 END) AS expired "
+    + rt.CERT_EXPIRED_SUM +
     "FROM certificates GROUP BY kind, issuer ORDER BY expired DESC, kind, issuer",
     "audit-finding-age-by-buyer-severity | Open findings age by buyer and severity | SELECT "
     "COALESCE(b.code, 'unassigned') AS buyer, f.severity, COUNT(*) AS findings, "
@@ -152,8 +152,7 @@ TIMING_REPORTS: tuple[Report, ...] = reports(
     "FROM cartons GROUP BY created_month ORDER BY created_month DESC",
     "invoices-by-due-month | Invoices outstanding by due month | SELECT "
     "substr(due_date, 1, 7) AS due_month, COUNT(*) AS invoices, "
-    "SUM(amount_cents) AS billed_cents, SUM(paid_cents) AS paid_cents, "
-    "SUM(amount_cents - paid_cents) AS outstanding_cents "
+    "SUM(amount_cents) AS billed_cents, SUM(paid_cents) AS paid_cents, " + rt.OUTSTANDING_SUM +
     "FROM invoices WHERE status != 'void' "
     "GROUP BY due_month ORDER BY due_month",
     "orders-by-season-month | Orders by ship month across seasons | SELECT "
@@ -166,15 +165,13 @@ TIMING_REPORTS: tuple[Report, ...] = reports(
     "FROM fabric_rolls WHERE received_date != '' "
     "GROUP BY received_week ORDER BY received_week DESC",
     "trims-by-creation-month | Trim stock created by month | SELECT "
-    "substr(created_at, 1, 7) AS created_month, COUNT(*) AS items, "
-    "SUM(quantity * unit_cost_cents) AS stock_value_cents "
+    "substr(created_at, 1, 7) AS created_month, COUNT(*) AS items, " + rt.STOCK_VALUE_SUM +
     "FROM trim_stock GROUP BY created_month ORDER BY created_month DESC",
     "samples-by-due-month | Samples due by month and status | SELECT "
     "substr(due_date, 1, 7) AS due_month, status, COUNT(*) AS samples "
     "FROM samples GROUP BY due_month, status ORDER BY due_month, status",
     "certificates-by-expiry-year | Certificates by expiry year | SELECT "
-    "substr(expiry_date, 1, 4) AS expiry_year, COUNT(*) AS certificates, "
-    "SUM(CASE WHEN expiry_date < :as_of THEN 1 ELSE 0 END) AS expired "
+    "substr(expiry_date, 1, 4) AS expiry_year, COUNT(*) AS certificates, " + rt.CERT_EXPIRED_SUM +
     "FROM certificates GROUP BY expiry_year ORDER BY expiry_year",
     "maintenance-by-scheduled-week | Maintenance jobs by scheduled week | SELECT "
     "strftime('%Y-W%W', scheduled_date) AS scheduled_week, COUNT(*) AS jobs, "

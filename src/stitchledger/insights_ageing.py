@@ -6,6 +6,7 @@ cents and decimal aggregates use the exact dec_* functions.
 
 from __future__ import annotations
 
+from stitchledger import report_types as rt
 from stitchledger.report_types import (
     OPEN_ORDER_FILTER,
     ORDER_BUYER_FROM,
@@ -20,7 +21,7 @@ AGEING_REPORTS: tuple[Report, ...] = reports(
     "b.code AS buyer, COUNT(po.id) AS orders, SUM(po.quantity) AS pieces, "
     "SUM(po.quantity * po.unit_price_cents) AS value_cents, "
     "MAX(CAST(julianday(:as_of) - julianday(po.order_date) AS INTEGER)) AS oldest_days "
-    "FROM buyers b JOIN purchase_orders po ON po.buyer_id = b.id " + OPEN_ORDER_FILTER +
+    + rt.BUYER_ORDER_FROM + OPEN_ORDER_FILTER +
     "GROUP BY b.code ORDER BY oldest_days DESC, buyer",
     "production-by-line-month | Produced and defects by line and month | SELECT "
     "sl.code AS line, substr(pe.entry_date, 1, 7) AS month, "
@@ -46,8 +47,7 @@ AGEING_REPORTS: tuple[Report, ...] = reports(
     "ORDER BY outstanding_cents DESC, buyer",
     "style-target-cost-gap | Styles by target cost against open order price | SELECT "
     "s.code AS style, s.category, s.target_cost_cents, COUNT(po.id) AS orders, "
-    "dec_avg(po.unit_price_cents) AS avg_price_cents "
-    "FROM styles s LEFT JOIN purchase_orders po ON po.style_id = s.id "
+    "dec_avg(po.unit_price_cents) AS avg_price_cents " + rt.STYLE_ORDER_LEFT_FROM +
     "GROUP BY s.code, s.category, s.target_cost_cents "
     "ORDER BY orders DESC, style",
     "roll-points-band-stock | Fabric rolls by four-point score band | SELECT "
@@ -57,8 +57,7 @@ AGEING_REPORTS: tuple[Report, ...] = reports(
     "FROM fabric_rolls WHERE status NOT IN ('rejected', 'exhausted') "
     "GROUP BY points_band ORDER BY length_m COLLATE DEC DESC",
     "trim-cover-status-mix | Trim items and value by status and unit | SELECT "
-    "status, unit, COUNT(*) AS items, SUM(quantity) AS quantity, "
-    "SUM(quantity * unit_cost_cents) AS stock_value_cents "
+    "status, unit, COUNT(*) AS items, SUM(quantity) AS quantity, " + rt.STOCK_VALUE_SUM +
     "FROM trim_stock GROUP BY status, unit ORDER BY stock_value_cents DESC",
     "sample-ageing-by-kind-status | Samples by kind and status with oldest age | SELECT "
     "kind, status, COUNT(*) AS samples, "
@@ -70,7 +69,7 @@ AGEING_REPORTS: tuple[Report, ...] = reports(
     "SUM(CASE WHEN expiry_date < :as_of THEN 1 ELSE 0 END) AS expired, "
     "SUM(CASE WHEN expiry_date >= :as_of "
     "AND expiry_date <= date(:as_of, '+180 days') THEN 1 ELSE 0 END) AS expiring_180d, "
-    "MIN(expiry_date) AS next_expiry FROM certificates "
+    + rt.CERT_NEXT_EXPIRY +
     "GROUP BY issuer ORDER BY expired DESC, expiring_180d DESC, issuer",
     "machine-age-band-downtime | Machines and downtime by age band | SELECT "
     "CASE WHEN CAST(julianday(:as_of) - julianday(m.installed_date) AS INTEGER) < 365 "
@@ -83,10 +82,8 @@ AGEING_REPORTS: tuple[Report, ...] = reports(
     "GROUP BY age_band ORDER BY downtime_minutes DESC",
     "meter-consumption-share-by-kind | Meter consumption and cost share by kind | SELECT "
     "um.kind, COUNT(DISTINCT um.id) AS meters, "
-    "dec_round(dec_sum(mr.consumption), 2) AS consumption, "
-    "SUM(mr.cost_cents) AS cost_cents "
-    "FROM utility_meters um LEFT JOIN meter_readings mr ON mr.meter_id = um.id "
-    "GROUP BY um.kind ORDER BY cost_cents DESC, um.kind",
+    "dec_round(dec_sum(mr.consumption), 2) AS consumption, " + rt.METER_COST_SUM +
+    rt.METER_READING_LEFT_FROM + rt.METER_KIND_GROUP,
     "largest-open-orders | Largest open orders by value | SELECT "
     "po.code AS order_code, b.code AS buyer, s.code AS style, po.quantity, "
     "po.quantity * po.unit_price_cents AS value_cents, "
@@ -109,7 +106,7 @@ AGEING_REPORTS: tuple[Report, ...] = reports(
     "largest-outstanding-invoices | Largest outstanding invoices | SELECT "
     "i.code AS invoice, b.code AS buyer, i.amount_cents, i.paid_cents, "
     "i.amount_cents - i.paid_cents AS outstanding_cents, i.due_date, i.status "
-    "FROM invoices i JOIN buyers b ON b.id = i.buyer_id "
+    + rt.INVOICE_BUYER_FROM +
     "WHERE i.status NOT IN ('paid', 'void') "
     "ORDER BY outstanding_cents DESC, invoice LIMIT 50",
     "highest-value-styles | Styles by open order value | SELECT "
@@ -123,8 +120,7 @@ AGEING_REPORTS: tuple[Report, ...] = reports(
     "ORDER BY length_m COLLATE DEC DESC, code LIMIT 50",
     "dearest-trim-stock | Trim stock by unit cost | SELECT "
     "code, item_code, unit, quantity, unit_cost_cents, "
-    "quantity * unit_cost_cents AS stock_value_cents "
-    "FROM trim_stock WHERE status != 'exhausted' "
+    "quantity * unit_cost_cents AS stock_value_cents " + rt.TRIM_STOCK_FROM +
     "ORDER BY unit_cost_cents DESC, code LIMIT 50",
     "soonest-expiring-certificates | Certificates expiring soonest | SELECT "
     "code, kind, issuer, issued_date, expiry_date, "

@@ -6,6 +6,7 @@ cents and decimal aggregates use the exact dec_* functions.
 
 from __future__ import annotations
 
+from stitchledger import report_types as rt
 from stitchledger.report_types import (
     OPEN_ORDER_FILTER,
     PRODUCTION_LINE_FROM,
@@ -56,10 +57,8 @@ STRUCTURE_REPORTS: tuple[Report, ...] = reports(
     "CASE WHEN unit_cost_cents < 10 THEN 'under_10c' "
     "WHEN unit_cost_cents < 50 THEN '10_to_50c' "
     "WHEN unit_cost_cents < 200 THEN '50_to_200c' ELSE '200c_plus' END AS cost_band, "
-    "COUNT(*) AS items, SUM(quantity) AS quantity, "
-    "SUM(quantity * unit_cost_cents) AS stock_value_cents "
-    "FROM trim_stock WHERE status != 'exhausted' "
-    "GROUP BY cost_band ORDER BY stock_value_cents DESC",
+    "COUNT(*) AS items, SUM(quantity) AS quantity, " + rt.STOCK_VALUE_SUM +
+    rt.TRIM_STOCK_FROM + "GROUP BY cost_band ORDER BY stock_value_cents DESC",
     "sample-decision-share-by-kind | Decided share of samples by kind | SELECT "
     "kind, COUNT(*) AS samples, "
     "SUM(CASE WHEN decision_date != '' THEN 1 ELSE 0 END) AS decided, "
@@ -74,15 +73,12 @@ STRUCTURE_REPORTS: tuple[Report, ...] = reports(
     "FROM machines m LEFT JOIN maintenance_jobs mj ON mj.machine_id = m.id "
     "GROUP BY m.code, m.kind ORDER BY cost_cents DESC, machine",
     "meter-reading-count-by-kind | Meter readings and cost by meter kind | SELECT "
-    "um.kind, COUNT(DISTINCT um.id) AS meters, COUNT(mr.id) AS readings, "
-    "SUM(mr.cost_cents) AS cost_cents "
-    "FROM utility_meters um LEFT JOIN meter_readings mr ON mr.meter_id = um.id "
-    "GROUP BY um.kind ORDER BY cost_cents DESC, um.kind",
+    "um.kind, COUNT(DISTINCT um.id) AS meters, COUNT(mr.id) AS readings, " + rt.METER_COST_SUM +
+    rt.METER_READING_LEFT_FROM + rt.METER_KIND_GROUP,
     "buyer-style-matrix | Orders and value by buyer and style | SELECT "
     "b.code AS buyer, s.code AS style, s.category, COUNT(po.id) AS orders, "
     "SUM(po.quantity) AS pieces, "
-    "SUM(po.quantity * po.unit_price_cents) AS value_cents "
-    "FROM buyers b JOIN purchase_orders po ON po.buyer_id = b.id "
+    "SUM(po.quantity * po.unit_price_cents) AS value_cents " + rt.BUYER_ORDER_FROM +
     "JOIN styles s ON s.id = po.style_id "
     "GROUP BY b.code, s.code, s.category ORDER BY value_cents DESC, buyer, style",
     "line-style-output | Production by line and style | SELECT "
@@ -107,8 +103,7 @@ STRUCTURE_REPORTS: tuple[Report, ...] = reports(
     "invoice-shipment-lag | Invoice lag after shipment by buyer | SELECT "
     "b.code AS buyer, COUNT(i.id) AS invoices, "
     "dec_avg(julianday(i.issued_date) - julianday(sh.ship_date)) AS avg_lag_days, "
-    "SUM(i.amount_cents) AS billed_cents "
-    "FROM invoices i JOIN buyers b ON b.id = i.buyer_id "
+    "SUM(i.amount_cents) AS billed_cents " + rt.INVOICE_BUYER_FROM +
     "JOIN shipments sh ON sh.po_id = i.po_id "
     "GROUP BY b.code ORDER BY avg_lag_days DESC, buyer",
     "style-fabric-usage | Fabric consumption by style category | SELECT "
@@ -120,12 +115,11 @@ STRUCTURE_REPORTS: tuple[Report, ...] = reports(
     "po.code AS order_code, COUNT(r.id) AS reservations, "
     "dec_round(dec_sum(fr.length_m), 1) AS reserved_length_m, "
     "SUM(CASE WHEN r.status = 'active' THEN 1 ELSE 0 END) AS active_reservations "
-    "FROM reservations r JOIN purchase_orders po ON po.id = r.po_id "
+    + rt.RESERVATION_ORDER_FROM +
     "JOIN fabric_rolls fr ON fr.id = r.roll_id "
     "GROUP BY po.code ORDER BY reserved_length_m COLLATE DEC DESC, order_code",
     "trim-demand-by-unit-status | Trim demand value by unit and status | SELECT "
-    "unit, status, COUNT(*) AS items, SUM(quantity) AS quantity, "
-    "SUM(quantity * unit_cost_cents) AS stock_value_cents "
+    "unit, status, COUNT(*) AS items, SUM(quantity) AS quantity, " + rt.STOCK_VALUE_SUM +
     "FROM trim_stock GROUP BY unit, status ORDER BY stock_value_cents DESC",
     "sample-order-lag | Sample decision lag by style category | SELECT "
     "s.category, COUNT(sm.id) AS samples, "
@@ -135,8 +129,7 @@ STRUCTURE_REPORTS: tuple[Report, ...] = reports(
     "GROUP BY s.category ORDER BY avg_lag_days DESC, s.category",
     "certificate-buyer-cover | Certificates by kind with expiry cover | SELECT "
     "kind, issuer, COUNT(*) AS certificates, "
-    "SUM(CASE WHEN expiry_date >= :as_of THEN 1 ELSE 0 END) AS in_date, "
-    "SUM(CASE WHEN expiry_date < :as_of THEN 1 ELSE 0 END) AS expired "
+    "SUM(CASE WHEN expiry_date >= :as_of THEN 1 ELSE 0 END) AS in_date, " + rt.CERT_EXPIRED_SUM +
     "FROM certificates GROUP BY kind, issuer ORDER BY expired DESC, kind, issuer",
     "machine-line-downtime | Downtime by line and machine kind | SELECT "
     "COALESCE(sl.code, 'unassigned') AS line, m.kind, "
@@ -149,10 +142,8 @@ STRUCTURE_REPORTS: tuple[Report, ...] = reports(
     "meter-reading-extremes-by-kind | Meter reading extremes by kind | SELECT "
     "um.kind, COUNT(mr.id) AS readings, "
     "dec_round(dec_max(mr.consumption), 2) AS max_consumption, "
-    "dec_round(dec_min(mr.consumption), 2) AS min_consumption, "
-    "SUM(mr.cost_cents) AS cost_cents "
-    "FROM utility_meters um JOIN meter_readings mr ON mr.meter_id = um.id "
-    "GROUP BY um.kind ORDER BY cost_cents DESC, um.kind",
+    "dec_round(dec_min(mr.consumption), 2) AS min_consumption, " + rt.METER_COST_SUM +
+    rt.METER_READING_FROM + rt.METER_KIND_GROUP,
     "order-status-pipeline | Orders and value by status pipeline stage | SELECT "
     "status, COUNT(*) AS orders, SUM(quantity) AS pieces, "
     "SUM(quantity * unit_price_cents) AS value_cents, "
@@ -173,21 +164,18 @@ STRUCTURE_REPORTS: tuple[Report, ...] = reports(
     "FROM cartons GROUP BY status ORDER BY pieces DESC, status",
     "invoice-status-flow | Invoices by status with billed and paid | SELECT "
     "status, COUNT(*) AS invoices, SUM(amount_cents) AS billed_cents, "
-    "SUM(paid_cents) AS paid_cents, "
-    "SUM(amount_cents - paid_cents) AS outstanding_cents "
+    "SUM(paid_cents) AS paid_cents, " + rt.OUTSTANDING_SUM +
     "FROM invoices GROUP BY status ORDER BY billed_cents DESC, status",
     "style-category-status-mix | Styles by category with order cover | SELECT "
     "s.category, COUNT(DISTINCT s.id) AS styles, COUNT(po.id) AS orders, "
-    "COALESCE(SUM(po.quantity), 0) AS pieces "
-    "FROM styles s LEFT JOIN purchase_orders po ON po.style_id = s.id "
+    "COALESCE(SUM(po.quantity), 0) AS pieces " + rt.STYLE_ORDER_LEFT_FROM +
     "GROUP BY s.category ORDER BY pieces DESC, s.category",
     "roll-status-flow | Fabric rolls by status with length | SELECT "
     "status, COUNT(*) AS rolls, dec_round(dec_sum(length_m), 1) AS length_m, "
     "dec_avg(points) AS avg_points "
     "FROM fabric_rolls GROUP BY status ORDER BY length_m COLLATE DEC DESC, status",
     "trim-status-flow | Trim stock by status with value | SELECT "
-    "status, COUNT(*) AS items, SUM(quantity) AS quantity, "
-    "SUM(quantity * unit_cost_cents) AS stock_value_cents "
+    "status, COUNT(*) AS items, SUM(quantity) AS quantity, " + rt.STOCK_VALUE_SUM +
     "FROM trim_stock GROUP BY status ORDER BY stock_value_cents DESC, status",
     "sample-status-flow | Samples by status and kind | SELECT "
     "status, kind, COUNT(*) AS samples, dec_avg(round_no) AS avg_round "
@@ -195,8 +183,7 @@ STRUCTURE_REPORTS: tuple[Report, ...] = reports(
     "certificate-kind-status-mix | Certificates by kind with in-date cover | SELECT "
     "kind, COUNT(*) AS certificates, "
     "SUM(CASE WHEN expiry_date >= :as_of THEN 1 ELSE 0 END) AS in_date, "
-    "SUM(CASE WHEN expiry_date < :as_of THEN 1 ELSE 0 END) AS expired, "
-    "MIN(expiry_date) AS next_expiry FROM certificates "
+    "SUM(CASE WHEN expiry_date < :as_of THEN 1 ELSE 0 END) AS expired, " + rt.CERT_NEXT_EXPIRY +
     "GROUP BY kind ORDER BY expired DESC, kind",
     "machine-status-flow | Machines by status and kind | SELECT "
     "status, kind, COUNT(*) AS machines FROM machines "
@@ -271,8 +258,6 @@ STRUCTURE_REPORTS: tuple[Report, ...] = reports(
     "meter-cost-bands | Meter readings by cost band and kind | SELECT "
     "um.kind, CASE WHEN mr.cost_cents < 10000 THEN 'under_100' "
     "WHEN mr.cost_cents < 50000 THEN '100_to_500' "
-    "ELSE '500_plus' END AS cost_band, COUNT(mr.id) AS readings, "
-    "SUM(mr.cost_cents) AS cost_cents "
-    "FROM utility_meters um JOIN meter_readings mr ON mr.meter_id = um.id "
-    "GROUP BY um.kind, cost_band ORDER BY cost_cents DESC",
+    "ELSE '500_plus' END AS cost_band, COUNT(mr.id) AS readings, " + rt.METER_COST_SUM +
+    rt.METER_READING_FROM + "GROUP BY um.kind, cost_band ORDER BY cost_cents DESC",
 )

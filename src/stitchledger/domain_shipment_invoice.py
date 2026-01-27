@@ -9,19 +9,19 @@ from __future__ import annotations
 
 from datetime import date
 
+from stitchledger import domain_dispatch as dd
 from stitchledger.boards import board
 from stitchledger.store import Session
 
 
 @board(
-    "SELECT po.code AS po, po.unit_price_cents,"
+    "SELECT po.code AS po, po.unit_price_cents,"  # noqa: S608
     " COALESCE((SELECT SUM(s.quantity) FROM shipments s WHERE s.po_id = po.id), 0)"
     "     AS shipped_pieces,"
     " COALESCE((SELECT SUM(i.amount_cents) FROM invoices i"
     "           WHERE i.po_id = po.id AND i.status != 'void'), 0) AS invoiced_cents,"
     " COALESCE((SELECT SUM(i.paid_cents) FROM invoices i"
-    "           WHERE i.po_id = po.id AND i.status != 'void'), 0) AS paid_cents"
-    " FROM purchase_orders po"
+    "           WHERE i.po_id = po.id AND i.status != 'void'), 0) AS paid_cents" + dd.ORDER_FROM +
     " WHERE EXISTS (SELECT 1 FROM shipments s WHERE s.po_id = po.id)"
     "    OR EXISTS (SELECT 1 FROM invoices i WHERE i.po_id = po.id AND i.status != 'void')"
     " ORDER BY po.code",

@@ -9,6 +9,7 @@ expected companion rows are missing.
 
 from __future__ import annotations
 
+from stitchledger import report_types as rt
 from stitchledger.report_types import OPEN_ORDER_FILTER, ORDER_BUYER_FROM, Report, reports
 
 PIPELINE_REPORTS: tuple[Report, ...] = reports(
@@ -40,14 +41,13 @@ PIPELINE_REPORTS: tuple[Report, ...] = reports(
     "po.ship_date " + ORDER_BUYER_FROM + OPEN_ORDER_FILTER +
     "AND NOT EXISTS (SELECT 1 FROM po_lines pl WHERE pl.po_id = po.id) "
     "ORDER BY po.ship_date, po.code",
-    "styles-without-bom | Styles with no bill of materials lines | SELECT "
-    "s.code AS style, s.category, s.status, COUNT(po.id) AS orders "
-    "FROM styles s LEFT JOIN purchase_orders po ON po.style_id = s.id "
+    "styles-without-bom | Styles with no bill of materials lines | SELECT "  # noqa: S608
+    "s.code AS style, s.category, s.status, COUNT(po.id) AS orders " + rt.STYLE_ORDER_LEFT_FROM +
     "WHERE NOT EXISTS (SELECT 1 FROM bom_lines bl WHERE bl.style_id = s.id) "
     "GROUP BY s.code, s.category, s.status ORDER BY orders DESC, style",
-    "styles-without-operations | Styles with no sewing operation sequence | SELECT "
+    "styles-without-operations | Styles with no sewing operation sequence | SELECT "  # noqa: S608
     "s.code AS style, s.category, s.smv_minutes, COUNT(po.id) AS orders "
-    "FROM styles s LEFT JOIN purchase_orders po ON po.style_id = s.id "
+    + rt.STYLE_ORDER_LEFT_FROM +
     "WHERE NOT EXISTS (SELECT 1 FROM operations op WHERE op.style_id = s.id) "
     "GROUP BY s.code, s.category, s.smv_minutes ORDER BY orders DESC, style",
     "buyers-without-orders | Buyers with no purchase orders recorded | SELECT "
@@ -93,8 +93,7 @@ PIPELINE_REPORTS: tuple[Report, ...] = reports(
     "CASE WHEN julianday(:as_of) - julianday(due_date) <= 0 THEN 'current' "
     "WHEN julianday(:as_of) - julianday(due_date) <= 30 THEN '1_30' "
     "WHEN julianday(:as_of) - julianday(due_date) <= 60 THEN '31_60' "
-    "ELSE 'over_60' END AS age_bucket, COUNT(*) AS invoices, "
-    "SUM(amount_cents - paid_cents) AS outstanding_cents "
+    "ELSE 'over_60' END AS age_bucket, COUNT(*) AS invoices, " + rt.OUTSTANDING_SUM +
     "FROM invoices WHERE status NOT IN ('paid', 'void') "
     "GROUP BY age_bucket ORDER BY outstanding_cents DESC",
     "certificates-by-kind-status | Certificates by kind and status with soonest expiry | SELECT "
@@ -112,10 +111,9 @@ PIPELINE_REPORTS: tuple[Report, ...] = reports(
     "CAST(julianday(:as_of) - julianday(so.sent_date) AS INTEGER) AS age_days "
     "FROM subcontract_orders so WHERE so.status IN ('sent', 'partially_received') "
     "ORDER BY age_days DESC, subcontract",
-    "wash-batches-open | Planned and running wash batches by recipe | SELECT "
+    "wash-batches-open | Planned and running wash batches by recipe | SELECT "  # noqa: S608
     "wr.code AS recipe, wr.process, wb.status, COUNT(*) AS batches, "
-    "SUM(wb.quantity) AS garments FROM wash_batches wb "
-    "JOIN wash_recipes wr ON wr.id = wb.recipe_id "
+    "SUM(wb.quantity) AS garments FROM wash_batches wb " + rt.WASH_RECIPE_JOIN +
     "WHERE wb.status IN ('planned', 'running') "
     "GROUP BY wr.code, wr.process, wb.status ORDER BY garments DESC, recipe",
     "label-batches-void-share | Label batches and void share by kind | SELECT "

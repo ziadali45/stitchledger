@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import date
 
+from stitchledger import domain_dispatch as dd
 from stitchledger import validate as v
 from stitchledger.dates import add_business_days, business_days_between, parse_weekend
 from stitchledger.domain_dispatch import OPEN_PO_WHERE
@@ -103,7 +104,7 @@ def late_risk(session: Session, *, as_of: date) -> Payload:
         " COALESCE((SELECT SUM(quantity) FROM po_lines WHERE po_id = po.id), 0) AS matrix_total,"
         " COALESCE((SELECT SUM(quantity) FROM shipments WHERE po_id = po.id"
         "   AND status IN ('loaded','in_transit','delivered')), 0) AS shipped"
-        " FROM purchase_orders po" + OPEN_PO_WHERE +
+        + dd.ORDER_FROM + OPEN_PO_WHERE +
         " ORDER BY po.ship_date, po.id"
     )
     out = []
@@ -151,8 +152,7 @@ def close_order(
         po_id = row_int(close_order_value, "id")
         ordered = row_int(close_order_value, "quantity")
         shipped = session.scalar_int(
-            "SELECT COALESCE(SUM(quantity), 0) AS n FROM shipments"
-            " WHERE po_id = ? AND status != 'cancelled'",
+            "SELECT COALESCE(SUM(quantity), 0) AS n FROM shipments" + dd.OPEN_PO_LINES_WHERE,  # noqa: S608
             (po_id,),
         )
         if shipped < ordered:
