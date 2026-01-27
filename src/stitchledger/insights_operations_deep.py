@@ -8,11 +8,11 @@ collation so money and metres never pass through float.
 
 from __future__ import annotations
 
+from stitchledger import report_types as rt
 from stitchledger.report_types import OPEN_ORDER_FILTER, ORDER_BUYER_FROM, Report, reports
 
 OPERATIONS_DEEP_REPORTS: tuple[Report, ...] = reports(
-    "ops-buyer-open-value | Open order value by buyer | SELECT "
-    "b.code AS buyer, COUNT(po.id) AS orders, "
+    "ops-buyer-open-value | Open order value by buyer | SELECT " + rt.BUYER_ORDER_COUNT +
     "SUM(po.quantity * po.unit_price_cents) AS "
     "open_value_cents " + ORDER_BUYER_FROM + OPEN_ORDER_FILTER +
     "GROUP BY b.code ORDER BY open_value_cents DESC, buyer",
@@ -37,8 +37,7 @@ OPERATIONS_DEEP_REPORTS: tuple[Report, ...] = reports(
     "ops-meter-kind-cost | Utility cost by meter kind | SELECT "
     "um.kind, COUNT(DISTINCT um.id) AS meters, COUNT(mr.id) AS readings, "
     "COALESCE(SUM(mr.cost_cents), 0) AS cost_cents "
-    "FROM utility_meters um LEFT JOIN meter_readings mr ON mr.meter_id = um.id "
-    "GROUP BY um.kind ORDER BY cost_cents DESC, um.kind",
+    + rt.METER_READING_LEFT_FROM + rt.METER_KIND_GROUP,
     "ops-roll-status-length | Fabric roll length by status | SELECT "
     "status, COUNT(*) AS rolls, dec_sum(length_m) AS length_m, "
     "dec_sum(inspected_m) AS inspected_m FROM fabric_rolls "
@@ -105,8 +104,7 @@ OPERATIONS_DEEP_REPORTS: tuple[Report, ...] = reports(
     "FROM certificates WHERE status = 'valid' "
     "GROUP BY kind ORDER BY next_expiry, kind",
     "ops-trim-status-value | Trim stock value by status | SELECT "
-    "status, COUNT(*) AS items, SUM(quantity) AS quantity, "
-    "SUM(quantity * unit_cost_cents) AS value_cents FROM trim_stock "
+    "status, COUNT(*) AS items, SUM(quantity) AS quantity, " + rt.TRIM_VALUE_SUM +
     "GROUP BY status ORDER BY value_cents DESC, status",
     "ops-tna-owner-open | Open TNA tasks by owner | SELECT "
     "owner, COUNT(*) AS tasks, MIN(planned_date) AS earliest_planned "

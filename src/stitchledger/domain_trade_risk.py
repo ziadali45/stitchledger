@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
+from stitchledger import domain_dispatch as dd
 from stitchledger import validate as v
 from stitchledger.render import BoardResult, Payload
 from stitchledger.store import Session, row_int
@@ -34,7 +35,7 @@ def lc_exposure_board(session: Session, *, as_of: date, horizon_days: int = 30) 
     horizon = horizon_date(as_of, horizon_days)
     day = as_of.isoformat()
     lc_exposure_rows = session.fetchall(
-        "SELECT po.code AS po, b.code AS buyer, po.ship_date, po.status AS po_status,"
+        "SELECT po.code AS po, b.code AS buyer, po.ship_date, po.status AS po_status,"  # noqa: S608
         " po.quantity * po.unit_price_cents AS po_value_cents,"
         " COALESCE(m.milestones, 0) AS milestones,"
         " COALESCE(m.allocated_bp, 0) AS allocated_bp,"
@@ -60,7 +61,7 @@ def lc_exposure_board(session: Session, *, as_of: date, horizon_days: int = 30) 
         " ) m ON m.po_id = po.id"
         " WHERE po.status != 'cancelled'"
         " AND (po.status IN ('confirmed', 'in_production') OR m.po_id IS NOT NULL)"
-        " ORDER BY po.ship_date, po.code",
+        + dd.ORDER_BY_SHIP_DATE,
         (day, day, horizon.isoformat()),
     )
     lc_exposure_entries: list[Payload] = []

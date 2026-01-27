@@ -7,6 +7,7 @@ bound, never the wall clock, so a rerun for a past week reproduces.
 
 from __future__ import annotations
 
+from stitchledger import report_types as rt
 from stitchledger.report_types import PRODUCTION_LINE_FROM, Report, reports
 
 RISK_REPORTS: tuple[Report, ...] = reports(
@@ -46,7 +47,7 @@ RISK_REPORTS: tuple[Report, ...] = reports(
     "ORDER BY points_per_100m COLLATE DEC DESC",
     "reservations-stale-held | Held reservations on orders shipping within fourteen days | "
     "SELECT r.code AS reservation, po.code AS po, po.ship_date, r.metres, fr.code AS roll "
-    "FROM reservations r JOIN purchase_orders po ON po.id = r.po_id "
+    + rt.RESERVATION_ORDER_FROM +
     "JOIN fabric_rolls fr ON fr.id = r.roll_id WHERE r.status = 'held' "
     "AND po.ship_date <= date(:as_of, '+14 days') ORDER BY po.ship_date, r.code",
     "cut-plans-low-efficiency | Cut plans under eighty percent marker efficiency | SELECT "

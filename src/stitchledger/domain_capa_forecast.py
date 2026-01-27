@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
+from stitchledger import domain_dispatch as dd
 from stitchledger import validate as v
 from stitchledger.boards import board
 from stitchledger.domain_capa_analytics import EXPOSURE_SQL
@@ -19,15 +20,14 @@ from stitchledger.store import Session, row_int
 
 
 @board(
-    "SELECT COALESCE(NULLIF(c.owner, ''), 'unassigned') AS owner,"  # noqa: S608
+    "SELECT COALESCE(NULLIF(c.owner, ''), 'unassigned') AS owner,"
     " COUNT(*) AS open_actions,"
     " SUM(CASE WHEN c.due_date < ? THEN 1 ELSE 0 END) AS overdue,"
     " SUM(CASE WHEN c.due_date >= ? AND c.due_date <= ?"
     "   THEN 1 ELSE 0 END) AS due_in_horizon,"
     " SUM(CASE WHEN f.severity = 'critical' THEN 1 ELSE 0 END) AS critical,"
     f" dec_sum({EXPOSURE_SQL}) AS exposure_text,"
-    " MIN(c.due_date) AS earliest_due"
-    " FROM capa_actions c JOIN audit_findings f ON f.id = c.finding_id"
+    " MIN(c.due_date) AS earliest_due" + dd.CAPA_FINDING_FROM +
     " WHERE c.status NOT IN ('done', 'verified')"
     " GROUP BY owner ORDER BY exposure_text COLLATE DEC DESC, owner",
     "owner; open_actions; overdue; due_in_horizon; critical;"
@@ -72,15 +72,14 @@ def capa_closure_forecast(
     capacity = v.require_range(closures_per_week, "closures_per_week", 1, 100)
     horizon_end = as_of + timedelta(days=horizon)
     totals = session.fetchone(
-        "SELECT COUNT(*) AS open_actions,"  # noqa: S608
+        "SELECT COUNT(*) AS open_actions,"
         " COALESCE(SUM(CASE WHEN c.due_date < ? THEN 1 ELSE 0 END), 0) AS overdue,"
         " COALESCE(SUM(CASE WHEN c.due_date < ?"
         "   AND f.severity = 'critical' THEN 1 ELSE 0 END), 0)"
         "   AS critical_overdue,"
         " COALESCE(SUM(CASE WHEN c.due_date >= ? AND c.due_date <= ?"
         "   THEN 1 ELSE 0 END), 0) AS due_in_horizon,"
-        f" COALESCE(dec_sum({EXPOSURE_SQL}), '0') AS total_exposure"
-        " FROM capa_actions c JOIN audit_findings f ON f.id = c.finding_id"
+        f" COALESCE(dec_sum({EXPOSURE_SQL}), '0') AS total_exposure" + dd.CAPA_FINDING_FROM +
         " WHERE c.status NOT IN ('done', 'verified')",
         (
             as_of.isoformat(),

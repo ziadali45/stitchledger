@@ -15,6 +15,7 @@ import math
 from dataclasses import dataclass
 from decimal import Decimal
 
+from stitchledger import domain_dispatch as dd
 from stitchledger import validate as v
 from stitchledger.errors import refuse
 from stitchledger.records import get_record
@@ -77,12 +78,10 @@ def _stock(session: Session, item_code: str) -> int:
 def _demand(session: Session, item_code: str) -> list[Demand]:
     _demand_rows = session.fetchall(
         "SELECT po.id AS po_id, po.code, po.quantity, po.ship_date,"
-        " b.consumption, b.wastage_bp, b.unit, b.unit_cost_cents"
-        " FROM purchase_orders po"
+        " b.consumption, b.wastage_bp, b.unit, b.unit_cost_cents" + dd.ORDER_FROM +
         " JOIN bom_lines b ON b.style_id = po.style_id"
         " WHERE b.item_code = ? AND b.item_kind != 'fabric'"
-        " AND po.status IN ('confirmed', 'in_production')"
-        " ORDER BY po.ship_date, po.code",
+        " AND po.status IN ('confirmed', 'in_production')" + dd.ORDER_BY_SHIP_DATE,
         (item_code,),
     )
     return [

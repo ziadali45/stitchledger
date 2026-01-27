@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from datetime import date
 
+from stitchledger import domain_dispatch as dd
 from stitchledger.boards import board
 from stitchledger.domain_dispatch import OPEN_PO_WHERE
 from stitchledger.store import Session
@@ -26,7 +27,7 @@ from stitchledger.store import Session
     "   AND t.status IN ('pending', 'blocked') AND t.planned_date < ?)"
     "   AS tna_overdue"
     " FROM purchase_orders po JOIN buyers b ON b.id = po.buyer_id" + OPEN_PO_WHERE +
-    " ORDER BY po.ship_date, po.code",
+    dd.ORDER_BY_SHIP_DATE,
     "po; buyer; quantity; ship_date; days_to_ship; produced; packed;"
     " tna_overdue;"
     " _pressure=dec(40) if days_to_ship <= 0"
