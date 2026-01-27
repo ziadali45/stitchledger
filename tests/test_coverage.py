@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import pytest
-from tests.conftest import Cli, only_row
+from tests.conftest import Cli, certify_operator, only_row
 
 
 def certify(
@@ -15,14 +15,7 @@ def certify(
     expiry: str = "2027-01-01",
     issued: str = "2026-01-01",
 ) -> None:
-    factory.operator_certification(
-        code,
-        operator_code=operator,
-        skill=skill,
-        level=level,
-        issued_date=issued,
-        expiry_date=expiry,
-    )
+    certify_operator(factory, code, operator, skill, level, issued, expiry)
 
 
 def operator(factory: Cli, code: str, grade: str) -> dict:

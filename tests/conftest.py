@@ -974,6 +974,31 @@ def complete_wash(
     return code_exit, payload
 
 
+# The port-storage tariff case two suites price exactly.
+PORT_STORAGE_CASE: dict[str, str] = {
+    "containers": "6",
+    "days": "18",
+    "free_days": "7",
+    "tier1_days": "7",
+    "tier1_rate_cents_per_day": "4500",
+    "tier2_rate_cents_per_day": "9000",
+}
+
+
+def certify_operator(
+    cli: Cli, code: str, operator: str, skill: str, level: str, issued: str, expiry: str
+) -> dict:
+    """Issue one operator certification with stated window and level."""
+    return cli.operator_certification(
+        code,
+        operator_code=operator,
+        skill=skill,
+        level=level,
+        issued_date=issued,
+        expiry_date=expiry,
+    )
+
+
 def report(cli: Cli, name: str, as_of: str = "2026-03-20") -> dict:
     return cli.ok("report run", name=name, as_of=as_of)
 

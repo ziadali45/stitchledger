@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from tests.conftest import Cli, report
+from tests.conftest import Cli, certify_operator, report
 
 from stitchledger.engine import run_calc
 
@@ -12,15 +12,7 @@ from stitchledger.engine import run_calc
 def cert(
     cli: Cli, code: str, operator: str, skill: str, level: str, issued: str, expiry: str
 ) -> dict:
-    return cli.create(
-        "operator-certification",
-        code,
-        operator_code=operator,
-        skill=skill,
-        level=level,
-        issued_date=issued,
-        expiry_date=expiry,
-    )
+    return certify_operator(cli, code, operator, skill, level, issued, expiry)
 
 
 def test_issue_window_validation(factory: Cli) -> None:
