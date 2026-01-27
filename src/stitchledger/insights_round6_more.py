@@ -24,7 +24,7 @@ ROUND6_MORE_REPORTS: tuple[Report, ...] = reports(
     "JOIN buyers b ON b.id = po.buyer_id WHERE p.status IN ('accrued','invoiced') "
     "GROUP BY b.code ORDER BY amount_cents DESC",
     "debit-note-recovery-rate | Debit note value recovered by status | SELECT "
-    "status, COUNT(*) AS notes, SUM(amount_cents) AS amount_cents, "
+    + rt.NOTE_STATUS_SUM +
     "SUM(paid_cents) AS paid_cents, SUM(amount_cents - paid_cents) AS outstanding_cents "
     "FROM debit_notes GROUP BY status ORDER BY outstanding_cents DESC",
     "sample-round-cycle-by-kind | Sample decision cycle days by kind and round | SELECT "
@@ -148,8 +148,7 @@ ROUND6_MORE_REPORTS: tuple[Report, ...] = reports(
     "MIN(expiry_date) AS next_expiry, " + rt.CERT_EXPIRED_SUM +
     "FROM certificates GROUP BY issuer ORDER BY expired DESC, next_expiry",
     "audit-finding-due-horizon | Open audit findings by severity and due horizon | SELECT "
-    "severity, COUNT(*) AS open_findings, "
-    "SUM(CASE WHEN due_date < :as_of THEN 1 ELSE 0 END) AS overdue, "
+    "severity, COUNT(*) AS open_findings, " + rt.OVERDUE_SUM +
     "SUM(CASE WHEN due_date >= :as_of AND due_date <= date(:as_of, '+30 days') "
     "THEN 1 ELSE 0 END) AS due_30d, MIN(due_date) AS earliest_due "
     "FROM audit_findings WHERE status NOT IN ('closed','verified') "

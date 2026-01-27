@@ -50,8 +50,7 @@ STRUCTURE_REPORTS: tuple[Report, ...] = reports(
     "fabric-width-band-stock | Fabric rolls and metres by width band | SELECT "
     "CASE WHEN width_cm < 150 THEN 'under_150' WHEN width_cm < 180 THEN '150_to_180' "
     "WHEN width_cm < 210 THEN '180_to_210' ELSE '210_plus' END AS width_band, "
-    "COUNT(*) AS rolls, dec_round(dec_sum(length_m), 1) AS length_m "
-    "FROM fabric_rolls WHERE status NOT IN ('rejected', 'exhausted') "
+    + rt.ROLL_COUNT_LENGTH + rt.LIVE_ROLL_FROM +
     "GROUP BY width_band ORDER BY length_m COLLATE DEC DESC",
     "trim-unit-cost-band-stock | Trim stock value by unit cost band | SELECT "
     "CASE WHEN unit_cost_cents < 10 THEN 'under_10c' "
@@ -68,7 +67,7 @@ STRUCTURE_REPORTS: tuple[Report, ...] = reports(
     "substr(expiry_date, 1, 4) AS expiry_year, kind, COUNT(*) AS certificates "
     "FROM certificates GROUP BY expiry_year, kind ORDER BY expiry_year, kind",
     "maintenance-cost-share-by-machine | Maintenance cost and downtime by machine | SELECT "
-    "m.code AS machine, m.kind, COUNT(mj.id) AS jobs, "
+    + rt.MACHINE_JOB_COUNT +
     "SUM(mj.downtime_minutes) AS downtime_minutes, SUM(mj.cost_cents) AS cost_cents "
     "FROM machines m LEFT JOIN maintenance_jobs mj ON mj.machine_id = m.id "
     "GROUP BY m.code, m.kind ORDER BY cost_cents DESC, machine",
@@ -90,8 +89,7 @@ STRUCTURE_REPORTS: tuple[Report, ...] = reports(
     "GROUP BY sl.code, s.code ORDER BY produced DESC, line, style",
     "inspection-order-defects | Defects by inspection kind and order | SELECT "
     "i.kind, po.code AS order_code, COUNT(i.id) AS inspections, "
-    "SUM(i.defects_found) AS defects, SUM(i.sample_size) AS sampled "
-    "FROM inspections i JOIN purchase_orders po ON po.id = i.po_id "
+    "SUM(i.defects_found) AS defects, SUM(i.sample_size) AS sampled " + rt.INSPECTION_ORDER_FROM +
     "GROUP BY i.kind, po.code ORDER BY defects DESC, order_code",
     "carton-shipment-cover | Packed cartons against shipped quantity by order | SELECT "
     "po.code AS order_code, po.quantity AS order_pieces, "
@@ -106,8 +104,8 @@ STRUCTURE_REPORTS: tuple[Report, ...] = reports(
     "SUM(i.amount_cents) AS billed_cents " + rt.INVOICE_BUYER_FROM +
     "JOIN shipments sh ON sh.po_id = i.po_id "
     "GROUP BY b.code ORDER BY avg_lag_days DESC, buyer",
-    "style-fabric-usage | Fabric consumption by style category | SELECT "
-    "s.category, COUNT(DISTINCT s.id) AS styles, COUNT(po.id) AS orders, "
+    "style-fabric-usage | Fabric consumption by style category | SELECT "  # noqa: S608
+    + rt.STYLE_CATEGORY_COUNT +
     "SUM(po.quantity) AS pieces FROM styles s "
     "LEFT JOIN purchase_orders po ON po.style_id = s.id "
     "GROUP BY s.category ORDER BY pieces DESC, s.category",
@@ -155,8 +153,7 @@ STRUCTURE_REPORTS: tuple[Report, ...] = reports(
     "FROM sewing_lines sl LEFT JOIN line_operators lo ON lo.line_id = sl.id "
     "GROUP BY sl.status ORDER BY lines DESC, sl.status",
     "inspection-kind-result-flow | Inspections by kind and result flow | SELECT "
-    "kind, result, COUNT(*) AS inspections, SUM(sample_size) AS sampled, "
-    "SUM(defects_found) AS defects FROM inspections "
+    "kind, result, COUNT(*) AS inspections, SUM(sample_size) AS sampled, " + rt.DEFECT_SUM_FROM +
     "GROUP BY kind, result ORDER BY kind, inspections DESC",
     "carton-status-flow | Cartons by status with pieces and weight | SELECT "
     "status, COUNT(*) AS cartons, SUM(quantity) AS pieces, "
@@ -167,7 +164,7 @@ STRUCTURE_REPORTS: tuple[Report, ...] = reports(
     "SUM(paid_cents) AS paid_cents, " + rt.OUTSTANDING_SUM +
     "FROM invoices GROUP BY status ORDER BY billed_cents DESC, status",
     "style-category-status-mix | Styles by category with order cover | SELECT "
-    "s.category, COUNT(DISTINCT s.id) AS styles, COUNT(po.id) AS orders, "
+    + rt.STYLE_CATEGORY_COUNT +
     "COALESCE(SUM(po.quantity), 0) AS pieces " + rt.STYLE_ORDER_LEFT_FROM +
     "GROUP BY s.category ORDER BY pieces DESC, s.category",
     "roll-status-flow | Fabric rolls by status with length | SELECT "
@@ -181,7 +178,7 @@ STRUCTURE_REPORTS: tuple[Report, ...] = reports(
     "status, kind, COUNT(*) AS samples, dec_avg(round_no) AS avg_round "
     "FROM samples GROUP BY status, kind ORDER BY status, samples DESC",
     "certificate-kind-status-mix | Certificates by kind with in-date cover | SELECT "
-    "kind, COUNT(*) AS certificates, "
+    + rt.CERT_KIND_COUNT +
     "SUM(CASE WHEN expiry_date >= :as_of THEN 1 ELSE 0 END) AS in_date, "
     "SUM(CASE WHEN expiry_date < :as_of THEN 1 ELSE 0 END) AS expired, " + rt.CERT_NEXT_EXPIRY +
     "GROUP BY kind ORDER BY expired DESC, kind",
@@ -190,7 +187,7 @@ STRUCTURE_REPORTS: tuple[Report, ...] = reports(
     "GROUP BY status, kind ORDER BY status, machines DESC",
     "maintenance-status-flow | Maintenance jobs by status with downtime | SELECT "
     "status, COUNT(*) AS jobs, SUM(downtime_minutes) AS downtime_minutes, "
-    "SUM(cost_cents) AS cost_cents FROM maintenance_jobs "
+    + rt.MAINTENANCE_COST_SUM +
     "GROUP BY status ORDER BY jobs DESC, status",
     "order-quantity-bands | Orders by quantity band | SELECT "
     "CASE WHEN quantity < 500 THEN 'under_500' WHEN quantity < 1000 THEN '500_to_1000' "
@@ -230,7 +227,7 @@ STRUCTURE_REPORTS: tuple[Report, ...] = reports(
     "CASE WHEN length_m COLLATE DEC < '50' THEN 'under_50m' "
     "WHEN length_m COLLATE DEC < '100' THEN '50_to_100m' "
     "WHEN length_m COLLATE DEC < '200' THEN '100_to_200m' ELSE '200m_plus' END AS length_band, "
-    "COUNT(*) AS rolls, dec_round(dec_sum(length_m), 1) AS length_m "
+    + rt.ROLL_COUNT_LENGTH +
     "FROM fabric_rolls GROUP BY length_band ORDER BY length_m COLLATE DEC DESC",
     "trim-quantity-bands | Trim items by quantity band | SELECT "
     "CASE WHEN quantity = 0 THEN 'zero' WHEN quantity < 100 THEN '1_to_99' "
@@ -240,8 +237,7 @@ STRUCTURE_REPORTS: tuple[Report, ...] = reports(
     "sample-round-bands | Samples by round-number band | SELECT "
     "CASE WHEN round_no = 1 THEN 'round_1' WHEN round_no = 2 THEN 'round_2' "
     "WHEN round_no = 3 THEN 'round_3' ELSE 'round_4_plus' END AS round_band, "
-    "COUNT(*) AS samples, "
-    "SUM(CASE WHEN decision_date != '' THEN 1 ELSE 0 END) AS decided "
+    "COUNT(*) AS samples, " + rt.DECIDED_SUM +
     "FROM samples GROUP BY round_band ORDER BY samples DESC",
     "certificate-life-bands | Certificates by remaining-life band | SELECT "
     "CASE WHEN expiry_date < :as_of THEN 'expired' "

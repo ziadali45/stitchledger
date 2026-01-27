@@ -21,8 +21,7 @@ VELOCITY_REPORTS: tuple[Report, ...] = reports(
     "GROUP BY sl.code, week ORDER BY week DESC, defects DESC",
     "inspection-velocity-by-kind-month | Inspections by kind and month | SELECT "
     "kind, substr(inspected_date, 1, 7) AS month, COUNT(*) AS inspections, "
-    "SUM(CASE WHEN result = 'accept' THEN 1 ELSE 0 END) AS accepted, "
-    "SUM(defects_found) AS defects FROM inspections "
+    "SUM(CASE WHEN result = 'accept' THEN 1 ELSE 0 END) AS accepted, " + rt.DEFECT_SUM_FROM +
     "WHERE inspected_date != '' GROUP BY kind, month "
     "ORDER BY month DESC, inspections DESC",
     "carton-value-density-by-colour | Carton pieces and weight density by colour | SELECT "
@@ -50,8 +49,7 @@ VELOCITY_REPORTS: tuple[Report, ...] = reports(
     "dec_avg(unit_cost_cents) AS avg_unit_cost_cents " + rt.TRIM_STOCK_FROM +
     "GROUP BY unit ORDER BY stock_value_cents DESC",
     "sample-velocity-by-kind-month | Samples sent by kind and month | SELECT "
-    "kind, substr(sent_date, 1, 7) AS sent_month, COUNT(*) AS samples, "
-    "SUM(CASE WHEN decision_date != '' THEN 1 ELSE 0 END) AS decided "
+    "kind, substr(sent_date, 1, 7) AS sent_month, COUNT(*) AS samples, " + rt.DECIDED_SUM +
     "FROM samples GROUP BY kind, sent_month ORDER BY sent_month DESC, samples DESC",
     "certificate-velocity-by-kind-year | Certificates issued by kind and year | SELECT "
     "kind, substr(issued_date, 1, 4) AS issued_year, COUNT(*) AS certificates, "
@@ -107,7 +105,7 @@ VELOCITY_REPORTS: tuple[Report, ...] = reports(
     "kind, status, COUNT(*) AS samples, dec_avg(round_no) AS avg_round "
     "FROM samples GROUP BY kind, status ORDER BY kind, samples DESC",
     "certificate-kind-concentration | Certificates concentrated by kind | SELECT "
-    "kind, COUNT(*) AS certificates, "
+    + rt.CERT_KIND_COUNT +
     "SUM(CASE WHEN expiry_date < :as_of THEN 1 ELSE 0 END) AS expired, " + rt.CERT_NEXT_EXPIRY +
     "GROUP BY kind ORDER BY expired DESC, certificates DESC, kind",
     "machine-kind-concentration | Machines concentrated by kind and status | SELECT "
@@ -164,7 +162,7 @@ VELOCITY_REPORTS: tuple[Report, ...] = reports(
     "MAX(round_no) AS max_round FROM samples "
     "GROUP BY kind ORDER BY avg_round DESC, kind",
     "average-certificate-life-by-kind | Average certificate life days by kind | SELECT "
-    "kind, COUNT(*) AS certificates, "
+    + rt.CERT_KIND_COUNT +
     "dec_avg(julianday(expiry_date) - julianday(issued_date)) AS avg_life_days, "
     + rt.CERT_NEXT_EXPIRY +
     "GROUP BY kind ORDER BY avg_life_days DESC, kind",

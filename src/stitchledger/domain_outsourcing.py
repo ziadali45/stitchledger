@@ -14,6 +14,7 @@ from __future__ import annotations
 from datetime import date
 from decimal import Decimal
 
+from stitchledger import domain_dispatch as dd
 from stitchledger import validate as v
 from stitchledger.domain_incentives import validate_period
 from stitchledger.render import BoardResult, Payload
@@ -44,8 +45,7 @@ def vendor_scorecard_board(session: Session, *, as_of: date) -> BoardResult:
         " SUM(CASE WHEN due_date <= ? THEN received_qty + rejected_qty ELSE 0 END)"
         "   AS due_accounted,"
         " MAX(CASE WHEN status IN ('sent', 'partially_received') AND due_date < ?"
-        "   THEN julianday(?) - julianday(due_date) END) AS max_days_late"
-        " FROM subcontract_orders WHERE status != 'cancelled'"
+        "   THEN julianday(?) - julianday(due_date) END) AS max_days_late" + dd.SUBCONTRACT_FROM +
         " GROUP BY vendor ORDER BY vendor",
         (day, day, day, day, day),
     )
@@ -216,8 +216,7 @@ def process_yield_board(
         "SELECT process, COUNT(*) AS orders, SUM(quantity) AS sent,"
         " SUM(received_qty) AS received, SUM(rejected_qty) AS rejected,"
         " SUM(quantity - received_qty - rejected_qty) AS outstanding,"
-        " SUM(received_qty * rate_cents_per_piece) AS payable_cents"
-        " FROM subcontract_orders WHERE status != 'cancelled'"
+        " SUM(received_qty * rate_cents_per_piece) AS payable_cents" + dd.SUBCONTRACT_FROM +
         " AND substr(sent_date, 1, 7) = ? GROUP BY process ORDER BY process",
         (period,),
     )

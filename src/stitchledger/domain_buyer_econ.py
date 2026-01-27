@@ -25,6 +25,7 @@ from __future__ import annotations
 from datetime import date
 from decimal import Decimal
 
+from stitchledger import domain_dispatch as dd
 from stitchledger import validate as v
 from stitchledger.boards import board
 from stitchledger.records import get_record
@@ -36,8 +37,7 @@ AGEING_BUCKETS = ("current", "1_30", "31_60", "61_90", "over_90")
 
 
 @board(
-    "SELECT b.code AS buyer, b.status,"
-    " COALESCE((SELECT SUM(quantity * unit_price_cents) FROM purchase_orders"
+    "SELECT b.code AS buyer, b.status," + dd.ORDER_VALUE_SUBQUERY +  # noqa: S608
     "   WHERE buyer_id = b.id AND status IN ('confirmed','in_production')), 0)"
     "   AS open_value_cents,"
     " (SELECT COUNT(*) FROM purchase_orders WHERE buyer_id = b.id"
@@ -48,8 +48,7 @@ AGEING_BUCKETS = ("current", "1_30", "31_60", "61_90", "over_90")
     " COALESCE((SELECT SUM(amount_cents) FROM invoices"
     "   WHERE buyer_id = b.id AND status != 'void'), 0) AS invoiced_cents,"
     " COALESCE((SELECT SUM(paid_cents) FROM invoices"
-    "   WHERE buyer_id = b.id AND status != 'void'), 0) AS paid_cents,"
-    " COALESCE((SELECT SUM(amount_cents - paid_cents) FROM invoices"
+    "   WHERE buyer_id = b.id AND status != 'void'), 0) AS paid_cents," + dd.OUTSTANDING_SUBQUERY +
     "   WHERE buyer_id = b.id AND status IN ('issued','part_paid','overdue')"
     "   AND due_date < ?), 0) AS overdue_cents,"
     " (SELECT COUNT(*) FROM audit_findings WHERE buyer_id = b.id"
@@ -133,21 +132,18 @@ def buyer_payment_profile(session: Session, buyer_id: int, *, as_of: date) -> Bo
     # Correlated subqueries, never a joint join: debit notes and
     # penalty accruals on the same order would cross-multiply sums.
     notes = session.fetchone(
-        "SELECT"
-        " COALESCE((SELECT SUM(dn.amount_cents) FROM debit_notes dn"
-        "   JOIN purchase_orders po ON po.id = dn.po_id"
+        "SELECT"  # noqa: S608
+        " COALESCE((SELECT SUM(dn.amount_cents) FROM debit_notes dn" + dd.DEBIT_ORDER_JOIN +
         "   WHERE po.buyer_id = :buyer_id), 0) AS issued_cents,"
-        " COALESCE((SELECT SUM(dn.paid_cents) FROM debit_notes dn"
-        "   JOIN purchase_orders po ON po.id = dn.po_id"
+        " COALESCE((SELECT SUM(dn.paid_cents) FROM debit_notes dn" + dd.DEBIT_ORDER_JOIN +
         "   WHERE po.buyer_id = :buyer_id), 0) AS recovered_cents,"
         " COALESCE((SELECT SUM(dn.amount_cents - dn.paid_cents) FROM debit_notes dn"
-        "   JOIN purchase_orders po ON po.id = dn.po_id"
+        + dd.DEBIT_ORDER_JOIN +
         "   WHERE po.buyer_id = :buyer_id AND dn.status != 'settled'), 0) AS open_cents,"
-        " COALESCE((SELECT SUM(pa.amount_cents) FROM penalty_accruals pa"
+        + dd.PENALTY_SUBQUERY +
         "   JOIN purchase_orders po ON po.id = pa.po_id"
         "   WHERE po.buyer_id = :buyer_id AND pa.status IN ('accrued','invoiced')), 0)"
-        "   AS penalty_open_cents,"
-        " COALESCE((SELECT SUM(pa.amount_cents) FROM penalty_accruals pa"
+        "   AS penalty_open_cents," + dd.PENALTY_SUBQUERY +
         "   JOIN purchase_orders po ON po.id = pa.po_id"
         "   WHERE po.buyer_id = :buyer_id AND pa.status = 'waived'), 0)"
         "   AS penalty_waived_cents",
@@ -202,15 +198,13 @@ def credit_headroom(
     proposed = v.nonnegative_int(proposed_order_cents, "proposed_order_cents")
     buyer = get_record(session, entity("buyer"), buyer_id)
     row = session.fetchone(
-        "SELECT"
-        " COALESCE((SELECT SUM(quantity * unit_price_cents) FROM purchase_orders"
+        "SELECT" + dd.ORDER_VALUE_SUBQUERY +  # noqa: S608
         "   WHERE buyer_id = :buyer_id AND status IN ('confirmed','in_production')), 0)"
-        "   AS open_orders_cents,"
-        " COALESCE((SELECT SUM(amount_cents - paid_cents) FROM invoices"
+        "   AS open_orders_cents," + dd.OUTSTANDING_SUBQUERY +
         "   WHERE buyer_id = :buyer_id AND status IN ('issued','part_paid','overdue')), 0)"
         "   AS outstanding_cents,"
         " COALESCE((SELECT SUM(dn.amount_cents - dn.paid_cents) FROM debit_notes dn"
-        "   JOIN purchase_orders po ON po.id = dn.po_id"
+        + dd.DEBIT_ORDER_JOIN +
         "   WHERE po.buyer_id = :buyer_id AND dn.status != 'settled'), 0)"
         "   AS debit_open_cents",
         {"buyer_id": buyer_id},

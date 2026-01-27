@@ -41,8 +41,7 @@ _STAGE_SQL: tuple[tuple[str, str], ...] = (
     ),
     (
         "cartoned",
-        "SELECT COALESCE(SUM(quantity), 0) AS n FROM cartons"
-        " WHERE po_id = ? AND status IN ('packed', 'labelled', 'shipped')",
+        dd.CARTON_QTY_SELECT + " WHERE po_id = ? AND status IN ('packed', 'labelled', 'shipped')",
     ),
     (
         "shipped",
@@ -134,8 +133,7 @@ def required_output(
     )
     smv = row_decimal(style, "smv_minutes") if style else Decimal(0)
     lines = session.fetchall(
-        "SELECT operators, shift_minutes FROM sewing_lines WHERE status = 'active'"
-    )
+    dd.ACTIVE_LINES_SELECT)
     daily_minutes = sum(row_int(r, "operators") * row_int(r, "shift_minutes") for r in lines)
     required_output_capacity = Decimal(daily_minutes) * efficiency / smv if smv > 0 else Decimal(0)
     if remaining == 0:

@@ -49,14 +49,13 @@ def severity_exposure(severity: str, days_overdue: int) -> Decimal:
 
 
 @board(
-    "SELECT c.code, c.action, c.owner, c.due_date, c.status,"
+    "SELECT c.code, c.action, c.owner, c.due_date, c.status,"  # noqa: S608
     " f.code AS finding, f.category, f.severity,"
     " COALESCE(b.code, 'factory') AS buyer,"
     " COALESCE(NULLIF(c.owner, ''), 'unassigned') AS owner_name"
     " FROM capa_actions c"
     " JOIN audit_findings f ON f.id = c.finding_id"
-    " LEFT JOIN buyers b ON b.id = f.buyer_id"
-    " WHERE c.status NOT IN ('done', 'verified')"
+    " LEFT JOIN buyers b ON b.id = f.buyer_id" + dd.CAPA_OPEN_WHERE +
     " ORDER BY c.due_date, c.code",
     "code; action; owner=owner_name; due_date; status; finding; category;"
     " severity; buyer; days_overdue=days_since(due_date);"
@@ -100,8 +99,7 @@ def capa_ageing_board(session: Session, *, as_of: date) -> dict[str, object]:
             "SELECT COALESCE(NULLIF(c.owner, ''), 'unassigned') AS owner,"
             " COUNT(*) AS open_actions,"
             " SUM(CASE WHEN c.due_date < ? THEN 1 ELSE 0 END) AS overdue,"
-            f" dec_sum({EXPOSURE_SQL}) AS exposure" + dd.CAPA_FINDING_FROM +
-            " WHERE c.status NOT IN ('done', 'verified')"
+            f" dec_sum({EXPOSURE_SQL}) AS exposure" + dd.CAPA_FINDING_FROM + dd.CAPA_OPEN_WHERE +
             " GROUP BY owner ORDER BY exposure COLLATE DEC DESC, owner",
             (as_of.isoformat(), as_of.isoformat()),
         )

@@ -27,8 +27,7 @@ from stitchledger.store import Session, row_int
     "   THEN 1 ELSE 0 END) AS due_in_horizon,"
     " SUM(CASE WHEN f.severity = 'critical' THEN 1 ELSE 0 END) AS critical,"
     f" dec_sum({EXPOSURE_SQL}) AS exposure_text,"
-    " MIN(c.due_date) AS earliest_due" + dd.CAPA_FINDING_FROM +
-    " WHERE c.status NOT IN ('done', 'verified')"
+    " MIN(c.due_date) AS earliest_due" + dd.CAPA_FINDING_FROM + dd.CAPA_OPEN_WHERE +
     " GROUP BY owner ORDER BY exposure_text COLLATE DEC DESC, owner",
     "owner; open_actions; overdue; due_in_horizon; critical;"
     " exposure=str(q(dec(exposure_text)));"
@@ -79,8 +78,8 @@ def capa_closure_forecast(
         "   AS critical_overdue,"
         " COALESCE(SUM(CASE WHEN c.due_date >= ? AND c.due_date <= ?"
         "   THEN 1 ELSE 0 END), 0) AS due_in_horizon,"
-        f" COALESCE(dec_sum({EXPOSURE_SQL}), '0') AS total_exposure" + dd.CAPA_FINDING_FROM +
-        " WHERE c.status NOT IN ('done', 'verified')",
+        f" COALESCE(dec_sum({EXPOSURE_SQL}), '0') AS total_exposure"
+        + dd.CAPA_FINDING_FROM + dd.CAPA_OPEN_WHERE,
         (
             as_of.isoformat(),
             as_of.isoformat(),

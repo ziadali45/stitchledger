@@ -43,8 +43,7 @@ def lc_exposure_board(session: Session, *, as_of: date, horizon_days: int = 30) 
         " COALESCE(m.claimed_cents, 0) AS claimed_cents,"
         " COALESCE(m.paid_cents, 0) AS paid_cents,"
         " COALESCE(m.overdue_cents, 0) AS overdue_cents,"
-        " COALESCE(m.due_soon_cents, 0) AS due_soon_cents, m.next_due"
-        " FROM purchase_orders po JOIN buyers b ON b.id = po.buyer_id"
+        " COALESCE(m.due_soon_cents, 0) AS due_soon_cents, m.next_due" + dd.ORDER_BUYER_FROM_SQL +
         " LEFT JOIN ("
         "   SELECT po_id, COUNT(*) AS milestones, SUM(pct_bp) AS allocated_bp,"
         "   SUM(amount_cents) AS scheduled_cents,"

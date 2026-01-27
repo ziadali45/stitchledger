@@ -13,8 +13,7 @@ TIMING_REPORTS: tuple[Report, ...] = reports(
     "invoice-due-month-outstanding | Outstanding invoice value by due month | SELECT "
     "substr(due_date, 1, 7) AS due_month, COUNT(*) AS invoices, "
     "SUM(amount_cents) AS billed_cents, SUM(paid_cents) AS paid_cents, " + rt.OUTSTANDING_SUM +
-    "FROM invoices WHERE status != 'void' AND paid_cents < amount_cents "
-    "GROUP BY due_month ORDER BY due_month",
+    "FROM invoices WHERE status != 'void' AND paid_cents < amount_cents " + rt.DUE_MONTH_GROUP,
     "inspection-defect-rate-by-kind | Defects per sampled piece by inspection kind | SELECT "
     "kind, COUNT(*) AS inspections, SUM(sample_size) AS sampled, "
     "SUM(defects_found) AS defects, "
@@ -49,22 +48,21 @@ TIMING_REPORTS: tuple[Report, ...] = reports(
     "WHERE lo.status = 'active' GROUP BY sl.code, lo.skill_grade "
     "ORDER BY line, lo.skill_grade",
     "style-category-sold-value | Order value and pieces by style category | SELECT "
-    "s.category, COUNT(DISTINCT s.id) AS styles, COUNT(po.id) AS orders, "
+    + rt.STYLE_CATEGORY_COUNT +
     "SUM(po.quantity) AS pieces, SUM(po.quantity * po.unit_price_cents) "
     "AS value_cents " + STYLE_ORDER_FROM +
     "GROUP BY s.category ORDER BY value_cents DESC, s.category",
     "fabric-roll-gsm-spread-by-fabric | GSM range across rolls by fabric | SELECT "
     "fabric_code, COUNT(*) AS rolls, MIN(gsm) AS min_gsm, MAX(gsm) AS max_gsm, "
     "MAX(gsm) - MIN(gsm) AS gsm_spread, dec_round(dec_sum(length_m), 1) AS length_m "
-    "FROM fabric_rolls WHERE status NOT IN ('rejected', 'exhausted') "
+    + rt.LIVE_ROLL_FROM +
     "GROUP BY fabric_code ORDER BY gsm_spread DESC, fabric_code",
     "trim-zero-stock-items | Trim items at zero quantity by unit | SELECT "
     "unit, COUNT(*) AS items, SUM(unit_cost_cents) AS unit_cost_cents "
     "FROM trim_stock WHERE quantity = 0 AND status != 'exhausted' "
     "GROUP BY unit ORDER BY items DESC, unit",
     "sample-overdue-days-by-kind | Undecided samples past due by kind | SELECT "
-    "kind, COUNT(*) AS samples, "
-    "SUM(CASE WHEN due_date < :as_of THEN 1 ELSE 0 END) AS overdue, "
+    "kind, COUNT(*) AS samples, " + rt.OVERDUE_SUM +
     "MAX(CAST(julianday(:as_of) - julianday(due_date) AS INTEGER)) AS worst_overdue_days "
     "FROM samples WHERE decision_date = '' "
     "GROUP BY kind ORDER BY overdue DESC, kind",
@@ -153,8 +151,7 @@ TIMING_REPORTS: tuple[Report, ...] = reports(
     "invoices-by-due-month | Invoices outstanding by due month | SELECT "
     "substr(due_date, 1, 7) AS due_month, COUNT(*) AS invoices, "
     "SUM(amount_cents) AS billed_cents, SUM(paid_cents) AS paid_cents, " + rt.OUTSTANDING_SUM +
-    "FROM invoices WHERE status != 'void' "
-    "GROUP BY due_month ORDER BY due_month",
+    "FROM invoices WHERE status != 'void' " + rt.DUE_MONTH_GROUP,
     "orders-by-season-month | Orders by ship month across seasons | SELECT "
     "substr(ship_date, 6, 2) AS ship_month, COUNT(*) AS orders, "
     "SUM(quantity) AS pieces FROM purchase_orders "

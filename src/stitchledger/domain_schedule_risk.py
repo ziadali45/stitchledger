@@ -13,6 +13,7 @@ from __future__ import annotations
 from datetime import date
 from decimal import Decimal
 
+from stitchledger import domain_dispatch as dd
 from stitchledger import validate as v
 from stitchledger.boards import board
 from stitchledger.domain_booking_risk import booking_cutoff_board
@@ -136,13 +137,12 @@ def tna_slippage_board(session: Session, *, as_of: date) -> BoardResult:
 
 
 @board(
-    "SELECT a.code, a.kind, a.status, a.new_quantity, a.new_price_cents,"
+    "SELECT a.code, a.kind, a.status, a.new_quantity, a.new_price_cents,"  # noqa: S608
     " a.new_ship_date, substr(a.created_at, 1, 10) AS created_day,"
     " po.code AS po, po.quantity, po.unit_price_cents, po.ship_date,"
     " b.code AS buyer"
     " FROM order_amendments a"
-    " JOIN purchase_orders po ON po.id = a.po_id"
-    " JOIN buyers b ON b.id = po.buyer_id"
+    " JOIN purchase_orders po ON po.id = a.po_id" + dd.ORDER_BUYER_JOIN +
     " WHERE a.status IN ('proposed', 'approved')"
     " ORDER BY a.created_at, a.code",
     "code; kind; status; po; buyer; created_day;"

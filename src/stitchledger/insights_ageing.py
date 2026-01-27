@@ -53,8 +53,7 @@ AGEING_REPORTS: tuple[Report, ...] = reports(
     "roll-points-band-stock | Fabric rolls by four-point score band | SELECT "
     "CASE WHEN points < 20 THEN 'under_20' WHEN points < 40 THEN '20_to_40' "
     "WHEN points < 60 THEN '40_to_60' ELSE '60_plus' END AS points_band, "
-    "COUNT(*) AS rolls, dec_round(dec_sum(length_m), 1) AS length_m "
-    "FROM fabric_rolls WHERE status NOT IN ('rejected', 'exhausted') "
+    + rt.ROLL_COUNT_LENGTH + rt.LIVE_ROLL_FROM +
     "GROUP BY points_band ORDER BY length_m COLLATE DEC DESC",
     "trim-cover-status-mix | Trim items and value by status and unit | SELECT "
     "status, unit, COUNT(*) AS items, SUM(quantity) AS quantity, " + rt.STOCK_VALUE_SUM +
@@ -92,8 +91,7 @@ AGEING_REPORTS: tuple[Report, ...] = reports(
     "ORDER BY value_cents DESC, order_code LIMIT 50",
     "worst-defect-inspections | Inspections with most defects found | SELECT "
     "i.code AS inspection, i.kind, i.result, i.sample_size, i.defects_found, "
-    "i.inspected_date, po.code AS order_code "
-    "FROM inspections i JOIN purchase_orders po ON po.id = i.po_id "
+    "i.inspected_date, po.code AS order_code " + rt.INSPECTION_ORDER_FROM +
     "ORDER BY i.defects_found DESC, inspection LIMIT 50",
     "slowest-sample-decisions | Samples with longest decision lag | SELECT "
     "code, kind, status, sent_date, decision_date, round_no, "

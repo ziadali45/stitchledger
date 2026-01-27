@@ -10,13 +10,14 @@ from __future__ import annotations
 
 from datetime import date
 
+from stitchledger import domain_dispatch as dd
 from stitchledger.boards import board
 from stitchledger.errors import out_of_range
 from stitchledger.store import Session
 
 
 @board(
-    "SELECT machine_kind, jobs, downtime_minutes, breakdown_minutes,"
+    "SELECT machine_kind, jobs, downtime_minutes, breakdown_minutes,"  # noqa: S608
     " maintenance_cost_cents, machines_affected,"
     " SUM(downtime_minutes) OVER (ORDER BY downtime_minutes DESC, machine_kind"
     "   ROWS UNBOUNDED PRECEDING) AS cumulative_minutes FROM ("
@@ -25,8 +26,7 @@ from stitchledger.store import Session
     " SUM(CASE WHEN j.kind = 'breakdown' THEN j.downtime_minutes ELSE 0 END)"
     "   AS breakdown_minutes,"
     " SUM(j.cost_cents) AS maintenance_cost_cents,"
-    " COUNT(DISTINCT j.machine_id) AS machines_affected"
-    " FROM maintenance_jobs j JOIN machines m ON m.id = j.machine_id"
+    " COUNT(DISTINCT j.machine_id) AS machines_affected" + dd.MAINTENANCE_MACHINE_FROM +
     " WHERE j.status = 'done' AND j.completed_date != ''"
     " AND j.completed_date > date(?, ?) AND j.completed_date <= ?"
     " GROUP BY m.kind)"
@@ -126,8 +126,7 @@ def utility_cost_board(
     " SUM(CASE WHEN status IN ('sent', 'partially_received') AND due_date < ?"
     "     THEN quantity - received_qty ELSE 0 END) AS overdue_open_qty,"
     " SUM(CASE WHEN status IN ('sent', 'partially_received') AND due_date < ?"
-    "     THEN 1 ELSE 0 END) AS overdue_orders"
-    " FROM subcontract_orders WHERE status != 'cancelled'"
+    "     THEN 1 ELSE 0 END) AS overdue_orders" + dd.SUBCONTRACT_FROM +
     " GROUP BY vendor ORDER BY overdue_open_qty DESC, vendor",
     "vendor; orders; sent_qty; received_qty; rejected_qty;"
     " received_pct=pct_text(received_qty, sent_qty);"
