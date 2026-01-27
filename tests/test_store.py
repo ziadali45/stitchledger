@@ -133,6 +133,8 @@ def test_update_expect_guard_and_identifiers(tmp_path: Path) -> None:
             expect={"status": "active"},
         )
         assert error.code == "stale_record"
+        buyer = session.fetchone("SELECT status FROM buyers WHERE id = ?", (row_id,))
+        assert buyer == {"status": "on_hold"}
         refused_call(session.update, "buyers", row_id, {}, actor="a", action="x")
         refused_call(check_table, "buyers; DROP TABLE buyers")
         refused_call(check_column, "name = 'x'")

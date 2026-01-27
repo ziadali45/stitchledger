@@ -2,20 +2,13 @@
 
 from __future__ import annotations
 
-from tests.conftest import assert_calc_refusal
+from tests.conftest import PORT_STORAGE_CASE, assert_calc_refusal
 
 from stitchledger.engine import run_calc
 
 
 def test_port_storage_tariff_tier_split() -> None:
-    storage_case = {
-        "containers": "6",
-        "days": "18",
-        "free_days": "7",
-        "tier1_days": "7",
-        "tier1_rate_cents_per_day": "4500",
-        "tier2_rate_cents_per_day": "9000",
-    }
+    storage_case = dict(PORT_STORAGE_CASE)
     storage_outcome = run_calc("port-storage-tariff", storage_case)
     assert storage_outcome["chargeable_days"] == 11
     assert storage_outcome["tier1_days_used"] == 7
