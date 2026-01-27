@@ -8,6 +8,7 @@ order and category.
 
 from __future__ import annotations
 
+from stitchledger import report_types as rt
 from stitchledger.report_types import ORDER_BUYER_FROM, PRODUCTION_LINE_FROM, Report, reports
 
 FINANCE_DEEP_REPORTS: tuple[Report, ...] = reports(
@@ -42,7 +43,7 @@ FINANCE_DEEP_REPORTS: tuple[Report, ...] = reports(
     "b.code AS buyer, COUNT(i.id) AS overdue_invoices, "
     "SUM(i.amount_cents - i.paid_cents) AS outstanding_cents, "
     "MAX(CAST(julianday(:as_of) - julianday(i.due_date) AS INTEGER)) AS worst_days_overdue "
-    "FROM invoices i JOIN buyers b ON b.id = i.buyer_id "
+    + rt.INVOICE_BUYER_FROM +
     "WHERE i.status NOT IN ('paid', 'void') AND i.due_date < :as_of "
     "GROUP BY b.code ORDER BY outstanding_cents DESC, buyer",
     "lc-milestone-value-by-order | Letter-of-credit milestone value by order | SELECT "
@@ -74,15 +75,14 @@ FINANCE_DEEP_REPORTS: tuple[Report, ...] = reports(
     "JOIN utility_meters um ON um.id = mr.meter_id "
     "GROUP BY month, um.kind ORDER BY month DESC, cost_cents DESC",
     "trim-inventory-value-by-unit | Trim stock value by unit of measure | SELECT "
-    "unit, COUNT(*) AS items, SUM(quantity) AS quantity, "
-    "SUM(quantity * unit_cost_cents) AS value_cents FROM trim_stock "
+    "unit, COUNT(*) AS items, SUM(quantity) AS quantity, " + rt.TRIM_VALUE_SUM +
     "GROUP BY unit ORDER BY value_cents DESC, unit",
     "fabric-stock-value-by-colour | Fabric roll length by colour and status | SELECT "
     "colour, status, COUNT(*) AS rolls, dec_sum(length_m) AS length_m "
     "FROM fabric_rolls GROUP BY colour, status ORDER BY rolls DESC, colour",
     "reservation-metres-by-order | Reserved fabric metres by order | SELECT "
     "po.code AS po, COUNT(r.id) AS reservations, dec_sum(r.metres) AS metres "
-    "FROM reservations r JOIN purchase_orders po ON po.id = r.po_id "
+    + rt.RESERVATION_ORDER_FROM +
     "WHERE r.status = 'held' GROUP BY po.code ORDER BY reservations DESC, po",
     "shipment-value-by-method | Shipped pieces by method and status | SELECT "
     "method, status, COUNT(*) AS shipments, SUM(quantity) AS pieces "

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 
+from stitchledger import domain_dispatch as dd
 from stitchledger import validate as v
 from stitchledger.errors import bad_transition, refuse
 from stitchledger.records import get_record
@@ -145,8 +146,7 @@ def cut_shortage(session: Session, po_id: int) -> BoardResult:
             }
         )
     planned = session.scalar_int(
-        "SELECT COALESCE(SUM(planned_qty), 0) AS n FROM cut_plans"
-        " WHERE po_id = ? AND status != 'cancelled'",
+        "SELECT COALESCE(SUM(planned_qty), 0) AS n FROM cut_plans" + dd.OPEN_PO_LINES_WHERE,  # noqa: S608
         (po_id,),
     )
     return ("complete" if total_short == 0 else "short"), {

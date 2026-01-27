@@ -15,6 +15,7 @@ from __future__ import annotations
 from datetime import date
 from decimal import Decimal
 
+from stitchledger import domain_dispatch as dd
 from stitchledger import validate as v
 from stitchledger.boards import board
 from stitchledger.dates import business_days_between
@@ -45,8 +46,7 @@ _STAGE_SQL: tuple[tuple[str, str], ...] = (
     ),
     (
         "shipped",
-        "SELECT COALESCE(SUM(quantity), 0) AS n FROM shipments"
-        " WHERE po_id = ? AND status != 'cancelled'",
+        "SELECT COALESCE(SUM(quantity), 0) AS n FROM shipments" + dd.OPEN_PO_LINES_WHERE,  # noqa: S608
     ),
 )
 
@@ -166,8 +166,7 @@ def required_output(
 @board(
     "SELECT po.code, po.quantity, po.ship_date, po.status,"  # noqa: S608
     " COALESCE(cut.n, 0) AS cut, COALESCE(sewn.n, 0) AS sewn,"
-    " COALESCE(packed.n, 0) AS packed, COALESCE(cartoned.n, 0) AS cartoned"
-    " FROM purchase_orders po"
+    " COALESCE(packed.n, 0) AS packed, COALESCE(cartoned.n, 0) AS cartoned" + dd.ORDER_FROM +
     " LEFT JOIN (SELECT cp.po_id AS po_id, SUM(b.quantity) AS n FROM bundles b"
     "   JOIN cut_plans cp ON cp.id = b.cut_plan_id GROUP BY cp.po_id) cut"
     "   ON cut.po_id = po.id"

@@ -5,6 +5,7 @@ Declared SQL rows over the shared runner in :mod:`stitchledger.insights`.
 
 from __future__ import annotations
 
+from stitchledger import report_types as rt
 from stitchledger.report_types import Report, reports
 
 PRODUCTION_REPORTS: tuple[Report, ...] = reports(
@@ -25,17 +26,15 @@ PRODUCTION_REPORTS: tuple[Report, ...] = reports(
     "COUNT(DISTINCT line_id) AS lines_reporting FROM production_entries WHERE entry_date > "
     "date(:as_of, '-14 days') AND entry_date <= :as_of GROUP BY entry_date ORDER BY "
     "entry_date DESC",
-    "inspection-outcomes-by-buyer | Closed final lots accepted and rejected by buyer | "
-    "SELECT b.code AS buyer, COUNT(*) AS lots, "
-    "SUM(CASE WHEN i.result = 'accept' THEN 1 ELSE 0 END) AS accepted, "
+    "inspection-outcomes-by-buyer | Closed final lots accepted and rejected by buyer | "  # noqa: S608
+    "SELECT b.code AS buyer, COUNT(*) AS lots, " + rt.ACCEPTED_SUM +
     "SUM(CASE WHEN i.result = 'reject' THEN 1 ELSE 0 END) AS rejected, "
     "ROUND(SUM(CASE WHEN i.result = 'reject' THEN 1 ELSE 0 END) * 100.0 / COUNT(*), 2) "
     "AS reject_pct FROM inspections i JOIN purchase_orders po ON po.id = i.po_id "
     "JOIN buyers b ON b.id = po.buyer_id WHERE i.kind IN ('final','pre_shipment') "
     "AND i.status = 'closed' GROUP BY b.code ORDER BY reject_pct DESC, b.code",
-    "final-inspection-monthly | Final lot outcomes by inspected month | SELECT "
-    "substr(i.inspected_date, 1, 7) AS month, COUNT(*) AS lots, "
-    "SUM(CASE WHEN i.result = 'accept' THEN 1 ELSE 0 END) AS accepted, "
+    "final-inspection-monthly | Final lot outcomes by inspected month | SELECT "  # noqa: S608
+    "substr(i.inspected_date, 1, 7) AS month, COUNT(*) AS lots, " + rt.ACCEPTED_SUM +
     "SUM(i.defects_found) AS defects, SUM(i.sample_size) AS sampled FROM inspections i "
     "WHERE i.kind IN ('final','pre_shipment') AND i.status = 'closed' "
     "GROUP BY month ORDER BY month DESC",

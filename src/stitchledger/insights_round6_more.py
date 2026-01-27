@@ -13,6 +13,7 @@ functions; the runner appends the bound limit once.
 
 from __future__ import annotations
 
+from stitchledger import report_types as rt
 from stitchledger.report_types import Report, reports
 
 ROUND6_MORE_REPORTS: tuple[Report, ...] = reports(
@@ -78,12 +79,11 @@ ROUND6_MORE_REPORTS: tuple[Report, ...] = reports(
     "SUM(CASE WHEN ba.upc IS NULL OR ba.upc = '' THEN 1 ELSE 0 END) AS missing_upc "
     "FROM barcode_assignments ba JOIN styles s ON s.id = ba.style_id "
     "GROUP BY s.code ORDER BY assignments DESC, s.code",
-    "wash-batch-weight-yield | Wash quantity and garment weight by recipe process | SELECT "
+    "wash-batch-weight-yield | Wash quantity and garment weight by recipe process | SELECT "  # noqa: S608
     "wr.process, COUNT(*) AS batches, SUM(wb.quantity) AS pieces, "
     "dec_round(dec_sum(wb.garment_weight_kg), 1) AS garment_kg, "
     "dec_round(dec_div(dec_sum(wb.garment_weight_kg), SUM(wb.quantity)), 3) "
-    "AS kg_per_piece FROM wash_batches wb "
-    "JOIN wash_recipes wr ON wr.id = wb.recipe_id "
+    "AS kg_per_piece FROM wash_batches wb " + rt.WASH_RECIPE_JOIN +
     "WHERE wb.status = 'done' GROUP BY wr.process ORDER BY pieces DESC",
     "machine-kind-age-profile | Machine count and average age by kind and status | SELECT "
     "kind, status, COUNT(*) AS machines, "
@@ -145,8 +145,7 @@ ROUND6_MORE_REPORTS: tuple[Report, ...] = reports(
     "GROUP BY sl.code ORDER BY pieces_per_operator_hour COLLATE DEC DESC",
     "certificate-issuer-coverage | Certificates by issuer with next expiry | SELECT "
     "issuer, COUNT(*) AS certificates, COUNT(DISTINCT kind) AS kinds, "
-    "MIN(expiry_date) AS next_expiry, "
-    "SUM(CASE WHEN expiry_date < :as_of THEN 1 ELSE 0 END) AS expired "
+    "MIN(expiry_date) AS next_expiry, " + rt.CERT_EXPIRED_SUM +
     "FROM certificates GROUP BY issuer ORDER BY expired DESC, next_expiry",
     "audit-finding-due-horizon | Open audit findings by severity and due horizon | SELECT "
     "severity, COUNT(*) AS open_findings, "

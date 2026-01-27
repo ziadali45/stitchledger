@@ -14,6 +14,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 from decimal import Decimal
 
+from stitchledger import domain_dispatch as dd
 from stitchledger import validate as v
 from stitchledger.boards import board
 from stitchledger.domain_dispatch import OPEN_PO_WHERE
@@ -128,11 +129,10 @@ def reschedule_booking(
     "   AND c.status IN ('packed', 'labelled', 'shipped')), 0) AS packed,"
     " (SELECT i.result FROM inspections i WHERE i.po_id = po.id"
     "   AND i.kind IN ('final', 'pre_shipment') AND i.status = 'closed'"
-    "   ORDER BY i.inspected_date DESC, i.id DESC LIMIT 1) AS final_result"
-    " FROM purchase_orders po"
+    "   ORDER BY i.inspected_date DESC, i.id DESC LIMIT 1) AS final_result" + dd.ORDER_FROM +
     " LEFT JOIN shipment_bookings b ON b.po_id = po.id"
     "   AND b.status IN ('booked', 'confirmed', 'loaded', 'sailed')" + OPEN_PO_WHERE +
-    " ORDER BY po.ship_date, po.code",
+    dd.ORDER_BY_SHIP_DATE,
     "po_code; quantity; packed; ship_date; booking_code; carrier; method;"
     " etd; cutoff_date; booking_status;"
     " final_result=final_result or 'none';"

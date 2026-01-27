@@ -10,17 +10,17 @@ from __future__ import annotations
 
 from datetime import date
 
+from stitchledger import domain_dispatch as dd
 from stitchledger.boards import board
 from stitchledger.store import Session
 
 
 @board(
-    "SELECT po.code AS po, po.ship_date, COUNT(*) AS reservations,"
+    "SELECT po.code AS po, po.ship_date, COUNT(*) AS reservations,"  # noqa: S608
     " dec_round(dec_sum(r.metres), 1) AS held_m,"
     " MAX(CAST(julianday(?) - julianday(date(r.created_at)) AS INTEGER)) AS oldest_hold_days,"
     " CAST(julianday(po.ship_date) - julianday(?) AS INTEGER) AS days_to_ship"
-    " FROM reservations r JOIN purchase_orders po ON po.id = r.po_id"
-    " WHERE r.status = 'held'"
+    " FROM reservations r JOIN purchase_orders po ON po.id = r.po_id" + dd.HELD_RESERVATION_WHERE +
     " GROUP BY po.code, po.ship_date ORDER BY days_to_ship, po",
     "po=po;ship_date=ship_date;reservations=reservations;"
     "held_m=q(dec(held_m), '0.001');oldest_hold_days=oldest_hold_days;"

@@ -7,13 +7,14 @@ so a rerun for a past week reproduces the same rows.
 
 from __future__ import annotations
 
+from stitchledger import report_types as rt
 from stitchledger.report_types import CONFIRMED_ORDER_FILTER, STYLE_ORDER_FROM, Report, reports
 
 OPERATIONS_REPORTS: tuple[Report, ...] = reports(
     "buyer-ship-month-value | Open order value by buyer and ship month | SELECT b.code AS "
     "buyer, substr(po.ship_date, 1, 7) AS ship_month, COUNT(po.id) AS orders, "
     "SUM(po.quantity) AS pieces, SUM(po.quantity * po.unit_price_cents) AS value_cents "
-    "FROM buyers b JOIN purchase_orders po ON po.buyer_id = b.id " + CONFIRMED_ORDER_FILTER +
+    + rt.BUYER_ORDER_FROM + CONFIRMED_ORDER_FILTER +
     "GROUP BY b.code, ship_month ORDER BY ship_month, value_cents DESC",
     "style-smv-load-open | Open standard-minute load by style | SELECT s.code AS style, "
     "s.category, COUNT(po.id) AS orders, SUM(po.quantity) AS pieces, "

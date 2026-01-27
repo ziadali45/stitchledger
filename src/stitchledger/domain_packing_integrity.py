@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from datetime import date
 
+from stitchledger import domain_dispatch as dd
 from stitchledger import validate as v
 from stitchledger.boards import board
 from stitchledger.domain_dispatch import OPEN_PO_WHERE
@@ -29,8 +30,7 @@ from stitchledger.store import Session
     "   SELECT DISTINCT colour FROM po_lines WHERE po_id = po.id"
     "   AND colour NOT IN (SELECT colour FROM cartons"
     "     WHERE po_id = po.id AND status != 'shipped')"
-    "   ORDER BY colour)) AS missing_text"
-    " FROM purchase_orders po"
+    "   ORDER BY colour)) AS missing_text" + dd.ORDER_FROM +
     " LEFT JOIN cartons c ON c.po_id = po.id AND c.status != 'shipped'" + OPEN_PO_WHERE +
     " GROUP BY po.id ORDER BY po.ship_date, po.code",
     "po; ship_date; status; ordered_pieces=ordered; packed_pieces;"

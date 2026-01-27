@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from datetime import date
 
+from stitchledger import domain_dispatch as dd
 from stitchledger import validate as v
 from stitchledger.boards import board
 from stitchledger.domain_dispatch import OPEN_PO_WHERE
@@ -27,8 +28,7 @@ from stitchledger.store import Session
     "   AS rejected_finals,"
     " (SELECT COUNT(*) FROM inspections i WHERE i.po_id = po.id"
     "   AND i.kind = 'final' AND i.status = 'open') AS open_finals"
-    " FROM purchase_orders po" + OPEN_PO_WHERE +
-    " ORDER BY po.ship_date, po.code",
+    + dd.ORDER_FROM + OPEN_PO_WHERE + dd.ORDER_BY_SHIP_DATE,
     "po; ship_date; days_to_ship; accepted_finals; rejected_finals;"
     " open_finals;"
     " state='ready' if accepted_finals else 'rejected_unresolved' if rejected_finals"
@@ -64,7 +64,7 @@ def final_audit_readiness(session: Session, *, as_of: date) -> None:
     "   WHERE i.po_id = po.id AND i.kind IN ('final', 'pre_shipment')"
     "   AND d.severity = 'critical'), 0) AS critical_defects"
     " FROM purchase_orders po JOIN buyers b ON b.id = po.buyer_id" + OPEN_PO_WHERE +
-    " ORDER BY po.ship_date, po.code",
+    dd.ORDER_BY_SHIP_DATE,
     "po; buyer; ship_date; packed; sampled; defects_found=defects;"
     " _rate=defects / sampled if sampled else None;"
     " defect_rate_pct=q(_rate * 100) if _rate is not None else None;"

@@ -18,6 +18,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 from decimal import Decimal
 
+from stitchledger import domain_dispatch as dd
 from stitchledger import validate as v
 from stitchledger.boards import board
 from stitchledger.records import get_record
@@ -96,11 +97,10 @@ def capa_ageing_board(session: Session, *, as_of: date) -> dict[str, object]:
             "exposure": str(v.quantize(Decimal(str(row["exposure"])))),
         }
         for row in session.fetchall(
-            "SELECT COALESCE(NULLIF(c.owner, ''), 'unassigned') AS owner,"  # noqa: S608
+            "SELECT COALESCE(NULLIF(c.owner, ''), 'unassigned') AS owner,"
             " COUNT(*) AS open_actions,"
             " SUM(CASE WHEN c.due_date < ? THEN 1 ELSE 0 END) AS overdue,"
-            f" dec_sum({EXPOSURE_SQL}) AS exposure"
-            " FROM capa_actions c JOIN audit_findings f ON f.id = c.finding_id"
+            f" dec_sum({EXPOSURE_SQL}) AS exposure" + dd.CAPA_FINDING_FROM +
             " WHERE c.status NOT IN ('done', 'verified')"
             " GROUP BY owner ORDER BY exposure COLLATE DEC DESC, owner",
             (as_of.isoformat(), as_of.isoformat()),

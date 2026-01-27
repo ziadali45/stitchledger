@@ -64,6 +64,12 @@ class OpenWork:
 # Open purchase orders: confirmed or in production, the one status
 # filter shared by dispatch, boards and schedule queries.
 OPEN_PO_WHERE = " WHERE po.status IN ('confirmed', 'in_production')"
+ORDER_FROM = " FROM purchase_orders po"
+ORDER_BY_SHIP_DATE = " ORDER BY po.ship_date, po.code"
+CAPA_FINDING_FROM = " FROM capa_actions c JOIN audit_findings f ON f.id = c.finding_id"
+DEBIT_ORDER_JOIN = " JOIN purchase_orders po ON po.id = dn.po_id"
+HELD_RESERVATION_WHERE = " WHERE r.status = 'held'"
+OPEN_PO_LINES_WHERE = " WHERE po_id = ? AND status != 'cancelled'"
 
 # Open orders with produced pieces: the one remaining-work definition
 # shared by dispatch, sequencing and the schedule capacity profile.
@@ -71,8 +77,7 @@ OPEN_WORK_SQL = (
     "SELECT po.code AS po, b.code AS buyer, s.code AS style, po.ship_date,"  # noqa: S608
     " po.quantity, s.smv_minutes,"
     " COALESCE((SELECT SUM(pe.produced) FROM production_entries pe"
-    "           WHERE pe.po_id = po.id), 0) AS produced"
-    " FROM purchase_orders po"
+    "           WHERE pe.po_id = po.id), 0) AS produced" + ORDER_FROM +
     " JOIN buyers b ON b.id = po.buyer_id"
     " JOIN styles s ON s.id = po.style_id" + OPEN_PO_WHERE
 )
@@ -80,7 +85,7 @@ OPEN_WORK_SQL = (
 
 def open_work(session: Session) -> list[OpenWork]:
     """Open orders with produced pieces, in one set-based query."""
-    _open_work_rows = session.fetchall(OPEN_WORK_SQL + " ORDER BY po.ship_date, po.code")
+    _open_work_rows = session.fetchall(OPEN_WORK_SQL + ORDER_BY_SHIP_DATE)
     return [
         OpenWork(
             po=str(row["po"]),
