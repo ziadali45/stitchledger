@@ -20,7 +20,7 @@ from stitchledger.observability import (
     metrics_text,
     record_command,
 )
-from stitchledger.spec_types import PRIVILEGED_ROLES, ROLE_PERMISSIONS, ROLES, role_can
+from stitchledger.spec_types import PERMISSIONS, PRIVILEGED_ROLES, ROLE_PERMISSIONS, ROLES, role_can
 from stitchledger.specs import BY_NAME, BY_TABLE, ENTITIES, entity
 from stitchledger.store import Session
 
@@ -38,16 +38,7 @@ KNOWN_KINDS = {
     "choice",
     "ref",
 }
-KNOWN_PERMISSIONS = {
-    "read",
-    "write",
-    "approve",
-    "finance",
-    "fabric",
-    "production",
-    "quality",
-    "admin",
-}
+KNOWN_PERMISSIONS = PERMISSIONS
 
 
 def test_entity_registry_is_complete_and_unique() -> None:

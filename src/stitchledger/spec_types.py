@@ -20,11 +20,15 @@ ROLES = (
     "viewer",
 )
 
+# Every permission a command may require, stated once; roles below
+# hold subsets and "admin" holds the whole set.
+PERMISSIONS: frozenset[str] = frozenset(
+    {"read", "write", "approve", "finance", "fabric", "production", "quality", "admin"}
+)
+
 # Permission sets per role. "admin" implicitly holds every permission.
 ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
-    "admin": frozenset(
-        {"read", "write", "approve", "finance", "fabric", "production", "quality", "admin"}
-    ),
+    "admin": PERMISSIONS,
     "manager": frozenset(
         {"read", "write", "approve", "finance", "fabric", "production", "quality"}
     ),
