@@ -32,7 +32,7 @@ OPERATIONS_DEEP_REPORTS: tuple[Report, ...] = reports(
     "FROM machines GROUP BY kind ORDER BY machines DESC, kind",
     "ops-maintenance-cost-kind | Maintenance cost and downtime by job kind | SELECT "
     "kind, COUNT(*) AS jobs, SUM(downtime_minutes) AS downtime_minutes, "
-    "SUM(cost_cents) AS cost_cents FROM maintenance_jobs "
+    + rt.MAINTENANCE_COST_SUM +
     "GROUP BY kind ORDER BY cost_cents DESC, kind",
     "ops-meter-kind-cost | Utility cost by meter kind | SELECT "
     "um.kind, COUNT(DISTINCT um.id) AS meters, COUNT(mr.id) AS readings, "
@@ -76,8 +76,7 @@ OPERATIONS_DEEP_REPORTS: tuple[Report, ...] = reports(
     "status, COUNT(*) AS invoices, SUM(amount_cents) AS amount_cents, "
     "SUM(amount_cents - paid_cents) AS balance_cents FROM invoices "
     "GROUP BY status ORDER BY balance_cents DESC, status",
-    "ops-debit-status-balance | Debit note balance by status | SELECT "
-    "status, COUNT(*) AS notes, SUM(amount_cents) AS amount_cents, "
+    "ops-debit-status-balance | Debit note balance by status | SELECT " + rt.NOTE_STATUS_SUM +  # noqa: S608
     "SUM(amount_cents - paid_cents) AS balance_cents FROM debit_notes "
     "GROUP BY status ORDER BY balance_cents DESC, status",
     "ops-penalty-status-amount | Penalty accruals by status | SELECT "

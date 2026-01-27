@@ -10,14 +10,13 @@ from __future__ import annotations
 
 from datetime import date
 
+from stitchledger import domain_dispatch as dd
 from stitchledger.boards import board
 from stitchledger.store import Session
 
 
 @board(
-    "SELECT kind, COUNT(*) AS decided,"
-    " SUM(CASE WHEN result = 'accept' THEN 1 ELSE 0 END) AS accepted,"
-    " SUM(CASE WHEN result = 'reject' THEN 1 ELSE 0 END) AS rejected,"
+    "SELECT kind, COUNT(*) AS decided," + dd.ACCEPTED_CASE + dd.REJECTED_CASE +  # noqa: S608
     " SUM(lot_size) AS lot_pieces, SUM(sample_size) AS sampled,"
     " SUM(defects_found) AS defects"
     " FROM inspections WHERE result IN ('accept', 'reject')"

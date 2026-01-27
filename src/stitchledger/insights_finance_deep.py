@@ -32,7 +32,7 @@ FINANCE_DEEP_REPORTS: tuple[Report, ...] = reports(
     "FROM purchase_orders po LEFT JOIN cost_actuals ca ON ca.po_id = po.id "
     "GROUP BY po.code, value_cents ORDER BY cost_cents DESC, po",
     "debit-note-position | Debit notes issued, paid and outstanding by status | SELECT "
-    "status, COUNT(*) AS notes, SUM(amount_cents) AS amount_cents, "
+    + rt.NOTE_STATUS_SUM +
     "SUM(paid_cents) AS paid_cents, SUM(amount_cents - paid_cents) AS outstanding_cents "
     "FROM debit_notes GROUP BY status ORDER BY outstanding_cents DESC, status",
     "penalty-waiver-position | Penalty accruals by status and waiver | SELECT "
@@ -67,7 +67,7 @@ FINANCE_DEEP_REPORTS: tuple[Report, ...] = reports(
     "GROUP BY s.code ORDER BY amount_cents DESC, scheme",
     "maintenance-kind-cost | Maintenance job cost and downtime by kind | SELECT "
     "kind, status, COUNT(*) AS jobs, SUM(downtime_minutes) AS downtime_minutes, "
-    "SUM(cost_cents) AS cost_cents FROM maintenance_jobs "
+    + rt.MAINTENANCE_COST_SUM +
     "GROUP BY kind, status ORDER BY cost_cents DESC, kind",
     "energy-cost-by-month | Utility cost by month and kind | SELECT "
     "strftime('%Y-%m', mr.reading_date) AS month, um.kind, COUNT(mr.id) AS readings, "
@@ -95,8 +95,7 @@ FINANCE_DEEP_REPORTS: tuple[Report, ...] = reports(
     "SUM(COALESCE(new_quantity, 0)) AS new_quantity_total "
     "FROM order_amendments GROUP BY kind, status ORDER BY amendments DESC, kind",
     "sample-cost-rounds | Sample rounds by kind with decision counts | SELECT "
-    "kind, COUNT(*) AS samples, MAX(round_no) AS max_round, "
-    "SUM(CASE WHEN decision_date != '' THEN 1 ELSE 0 END) AS decided "
+    "kind, COUNT(*) AS samples, MAX(round_no) AS max_round, " + rt.DECIDED_SUM +
     "FROM samples GROUP BY kind ORDER BY samples DESC, kind",
     "style-bom-unit-cost | Bill of materials unit cost by style | SELECT "
     "st.code AS style, COUNT(bl.id) AS lines, SUM(bl.unit_cost_cents) AS unit_cost_cents "

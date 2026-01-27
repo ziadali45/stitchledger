@@ -50,8 +50,7 @@ def create_shipment(session: Session, raw: dict[str, object], *, actor: str) -> 
         require_releasable(session, po_id)
         shipment_quantity = v.positive_int(raw.get("quantity"), "quantity")
         packed = session.scalar_int(
-            "SELECT COALESCE(SUM(quantity), 0) AS n FROM cartons"
-            " WHERE po_id = ? AND status IN ('packed', 'labelled')",
+            dd.CARTON_QTY_SELECT + " WHERE po_id = ? AND status IN ('packed', 'labelled')",
             (po_id,),
         )
         already = session.scalar_int(
@@ -104,10 +103,9 @@ def buyer_exposure(session: Session, buyer_id: int) -> Payload:
     """Open order value plus outstanding invoices for one buyer."""
     buyer = get_record(session, entity("buyer"), buyer_id)
     buyer_exposure_row = session.fetchone(
-        "SELECT"
-        " COALESCE((SELECT SUM(quantity * unit_price_cents) FROM purchase_orders"
+        "SELECT" + dd.ORDER_VALUE_SUBQUERY +
         "   WHERE buyer_id = ? AND status IN ('confirmed','in_production')), 0) AS open_orders,"
-        " COALESCE((SELECT SUM(amount_cents - paid_cents) FROM invoices"
+        + dd.OUTSTANDING_SUBQUERY +
         "   WHERE buyer_id = ? AND status IN ('issued','part_paid','overdue')), 0) AS outstanding",
         (buyer_id, buyer_id),
     )

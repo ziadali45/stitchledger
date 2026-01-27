@@ -40,7 +40,19 @@ ACCEPTED_SUM = "SUM(CASE WHEN i.result = 'accept' THEN 1 ELSE 0 END) AS accepted
 MACHINE_JOB_FROM = "FROM machines m JOIN maintenance_jobs mj ON mj.machine_id = m.id "
 BUYER_ORDER_FROM = "FROM buyers b JOIN purchase_orders po ON po.buyer_id = b.id "
 METER_READING_FROM = "FROM utility_meters um JOIN meter_readings mr ON mr.meter_id = um.id "
-ORDER_VALUE_SUBQUERY = " COALESCE((SELECT SUM(quantity * unit_price_cents) FROM purchase_orders"
+
+ROLL_COUNT_LENGTH = "COUNT(*) AS rolls, dec_round(dec_sum(length_m), 1) AS length_m "
+LIVE_ROLL_FROM = "FROM fabric_rolls WHERE status NOT IN ('rejected', 'exhausted') "
+INSPECTION_ORDER_FROM = "FROM inspections i JOIN purchase_orders po ON po.id = i.po_id "
+NOTE_STATUS_SUM = "status, COUNT(*) AS notes, SUM(amount_cents) AS amount_cents, "
+MAINTENANCE_COST_SUM = "SUM(cost_cents) AS cost_cents FROM maintenance_jobs "
+DECIDED_SUM = "SUM(CASE WHEN decision_date != '' THEN 1 ELSE 0 END) AS decided "
+OVERDUE_SUM = "SUM(CASE WHEN due_date < :as_of THEN 1 ELSE 0 END) AS overdue, "
+MACHINE_JOB_COUNT = "m.code AS machine, m.kind, COUNT(mj.id) AS jobs, "
+DEFECT_SUM_FROM = "SUM(defects_found) AS defects FROM inspections "
+DUE_MONTH_GROUP = "GROUP BY due_month ORDER BY due_month"
+STYLE_CATEGORY_COUNT = "s.category, COUNT(DISTINCT s.id) AS styles, COUNT(po.id) AS orders, "
+CERT_KIND_COUNT = "kind, COUNT(*) AS certificates, "
 
 _NAME = re.compile(r"^[a-z][a-z0-9-]*$")
 

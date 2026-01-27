@@ -18,15 +18,13 @@ from stitchledger.store import Session
 
 
 @board(
-    "SELECT po.code AS po, po.ship_date,"  # noqa: S608
+    "SELECT po.code AS po, po.ship_date,"
     " CAST(julianday(po.ship_date) - julianday(?) AS INTEGER) AS days_to_ship,"
-    " (SELECT COUNT(*) FROM inspections i WHERE i.po_id = po.id"
+    + dd.INSPECTION_COUNT_SUBQUERY +
     "   AND i.kind = 'final' AND i.status = 'closed' AND i.result = 'accept')"
-    "   AS accepted_finals,"
-    " (SELECT COUNT(*) FROM inspections i WHERE i.po_id = po.id"
+    "   AS accepted_finals," + dd.INSPECTION_COUNT_SUBQUERY +
     "   AND i.kind = 'final' AND i.status = 'closed' AND i.result = 'reject')"
-    "   AS rejected_finals,"
-    " (SELECT COUNT(*) FROM inspections i WHERE i.po_id = po.id"
+    "   AS rejected_finals," + dd.INSPECTION_COUNT_SUBQUERY +
     "   AND i.kind = 'final' AND i.status = 'open') AS open_finals"
     + dd.ORDER_FROM + OPEN_PO_WHERE + dd.ORDER_BY_SHIP_DATE,
     "po; ship_date; days_to_ship; accepted_finals; rejected_finals;"
@@ -63,7 +61,7 @@ def final_audit_readiness(session: Session, *, as_of: date) -> None:
     "   JOIN inspections i ON i.id = d.inspection_id"
     "   WHERE i.po_id = po.id AND i.kind IN ('final', 'pre_shipment')"
     "   AND d.severity = 'critical'), 0) AS critical_defects"
-    " FROM purchase_orders po JOIN buyers b ON b.id = po.buyer_id" + OPEN_PO_WHERE +
+    + dd.ORDER_BUYER_FROM_SQL + OPEN_PO_WHERE +
     dd.ORDER_BY_SHIP_DATE,
     "po; buyer; ship_date; packed; sampled; defects_found=defects;"
     " _rate=defects / sampled if sampled else None;"

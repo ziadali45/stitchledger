@@ -96,8 +96,7 @@ OPERATIONS_REPORTS: tuple[Report, ...] = reports(
     "WHERE status = 'closed' AND closed_date != '' GROUP BY defect_code "
     "ORDER BY avg_cycle_days DESC",
     "audit-finding-age-severity | Open audit findings by severity and age | SELECT "
-    "severity, COUNT(*) AS findings, "
-    "SUM(CASE WHEN due_date < :as_of THEN 1 ELSE 0 END) AS overdue, "
+    "severity, COUNT(*) AS findings, " + rt.OVERDUE_SUM +
     "MIN(due_date) AS earliest_due, "
     "MAX(CAST(julianday(:as_of) - julianday(due_date) AS INTEGER)) AS max_days_overdue "
     "FROM audit_findings WHERE status = 'open' GROUP BY severity "

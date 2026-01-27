@@ -26,7 +26,7 @@ from stitchledger.store import Session
     " (SELECT COUNT(*) FROM tna_tasks t WHERE t.po_id = po.id"
     "   AND t.status IN ('pending', 'blocked') AND t.planned_date < ?)"
     "   AS tna_overdue"
-    " FROM purchase_orders po JOIN buyers b ON b.id = po.buyer_id" + OPEN_PO_WHERE +
+    + dd.ORDER_BUYER_FROM_SQL + OPEN_PO_WHERE +
     dd.ORDER_BY_SHIP_DATE,
     "po; buyer; quantity; ship_date; days_to_ship; produced; packed;"
     " tna_overdue;"

@@ -14,6 +14,7 @@ from __future__ import annotations
 from datetime import date
 from decimal import Decimal
 
+from stitchledger import domain_dispatch as dd
 from stitchledger import validate as v
 from stitchledger.records import get_record
 from stitchledger.render import BoardResult, Payload, verdict_payload
@@ -42,7 +43,7 @@ def cost_of_quality(
         _rate(inspection_cents_per_lot, "inspection_cents_per_lot"),
     )
     row = session.fetchone(
-        "SELECT"
+        "SELECT"  # noqa: S608
         " COALESCE((SELECT SUM(quantity) FROM rework_orders"
         "   WHERE status IN ('open', 'in_progress', 'done')), 0) AS rework_pieces,"
         " COALESCE((SELECT SUM(quantity) FROM rework_orders"
@@ -52,7 +53,7 @@ def cost_of_quality(
         " COALESCE((SELECT SUM(amount_cents) FROM penalty_accruals"
         "   WHERE status IN ('accrued', 'invoiced')), 0) AS penalty_cents,"
         " COALESCE((SELECT SUM(produced) FROM production_entries), 0) AS produced,"
-        " COALESCE((SELECT SUM(quantity * unit_price_cents) FROM purchase_orders"
+        + dd.ORDER_VALUE_SUBQUERY +
         "   WHERE status != 'cancelled'), 0) AS revenue_cents"
     )
     row = require_row(row, "aggregate")

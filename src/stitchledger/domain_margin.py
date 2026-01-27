@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 
+from stitchledger import domain_dispatch as dd
 from stitchledger import validate as v
 from stitchledger.records import get_record
 from stitchledger.render import BoardResult, wrap_board_result
@@ -101,17 +102,15 @@ def buyer_profitability(session: Session, buyer_id: int) -> BoardResult:
     """
     buyer = get_record(session, entity("buyer"), buyer_id)
     row = session.fetchone(
-        "SELECT COUNT(*) AS orders,"
+        "SELECT COUNT(*) AS orders,"  # noqa: S608
         " COALESCE(SUM(quantity * unit_price_cents), 0) AS revenue_cents,"
         " COALESCE((SELECT SUM(ca.amount_cents) FROM cost_actuals ca"
         "   JOIN purchase_orders p2 ON p2.id = ca.po_id WHERE p2.buyer_id = ?), 0)"
-        "   AS actual_cents,"
-        " COALESCE((SELECT SUM(pa.amount_cents) FROM penalty_accruals pa"
+        "   AS actual_cents," + dd.PENALTY_SUBQUERY +
         "   JOIN purchase_orders p3 ON p3.id = pa.po_id WHERE p3.buyer_id = ?"
         "   AND pa.status IN ('accrued', 'invoiced')), 0) AS penalty_open_cents,"
         " COALESCE((SELECT SUM(i.paid_cents) FROM invoices i WHERE i.buyer_id = ?"
-        "   AND i.status != 'void'), 0) AS collected_cents,"
-        " COALESCE((SELECT SUM(quantity * unit_price_cents) FROM purchase_orders"
+        "   AND i.status != 'void'), 0) AS collected_cents," + dd.ORDER_VALUE_SUBQUERY +
         "   WHERE status != 'cancelled'), 0) AS factory_revenue_cents"
         " FROM purchase_orders WHERE buyer_id = ? AND status != 'cancelled'",
         (buyer_id, buyer_id, buyer_id, buyer_id),

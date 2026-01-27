@@ -84,8 +84,7 @@ def advance_booking(session: Session, booking_id: int, *, to_status: str, actor:
                     details={"release": release},
                 )
             packed = session.scalar_int(
-                "SELECT COALESCE(SUM(quantity), 0) AS n FROM cartons"
-                " WHERE po_id = ? AND status IN ('packed', 'labelled')",
+                dd.CARTON_QTY_SELECT + " WHERE po_id = ? AND status IN ('packed', 'labelled')",
                 (po_id,),
             )
             if packed <= 0:
@@ -219,7 +218,7 @@ def consolidation_plan(session: Session, *, as_of: date) -> Payload:
         " COUNT(*) AS orders, SUM(po.quantity) AS quantity,"
         " SUM(CASE WHEN bk.id IS NOT NULL THEN 1 ELSE 0 END) AS booked,"
         " MIN(bk.cutoff_date) AS earliest_cutoff, MIN(po.ship_date) AS first_ship_date"
-        " FROM purchase_orders po JOIN buyers b ON b.id = po.buyer_id"
+        + dd.ORDER_BUYER_FROM_SQL +
         " LEFT JOIN shipment_bookings bk ON bk.po_id = po.id"
         "   AND bk.status IN ('booked', 'confirmed', 'loaded')"
         " WHERE po.status IN ('confirmed', 'in_production') AND po.ship_date >= ?"

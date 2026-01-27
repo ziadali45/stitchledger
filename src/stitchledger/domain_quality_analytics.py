@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
+from stitchledger import domain_dispatch as dd
 from stitchledger import validate as v
 from stitchledger.boards import board
 from stitchledger.store import Session
@@ -95,10 +96,8 @@ def defect_trend_board(
 
 
 @board(
-    "SELECT COALESCE(NULLIF(inspector, ''), 'unrecorded') AS inspector,"
-    " COUNT(*) AS lots,"
-    " SUM(CASE WHEN result = 'accept' THEN 1 ELSE 0 END) AS accepted,"
-    " SUM(CASE WHEN result = 'reject' THEN 1 ELSE 0 END) AS rejected,"
+    "SELECT COALESCE(NULLIF(inspector, ''), 'unrecorded') AS inspector,"  # noqa: S608
+    " COUNT(*) AS lots," + dd.ACCEPTED_CASE + dd.REJECTED_CASE +
     " COALESCE(SUM(sample_size), 0) AS sampled,"
     " COALESCE(SUM(defects_found), 0) AS defects"
     " FROM inspections WHERE status = 'closed'"
