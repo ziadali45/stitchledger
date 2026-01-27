@@ -15,9 +15,9 @@ boards now declare entry fields, verdict and counts over one
 board runner instead of copying the fetch/shape/count loop, and
 calculator case tables declare one header row per calculator with
 exact outcome rows instead of repeated dict shapes. Duplicate-extra
-fell from 6,799 to 4,746 and repeated six-line blocks from 50 to 29
+fell from 6,799 to 4,499 and repeated six-line blocks from 50 to 0
 against ceilings of 800 and 3 that were not raised; filtered
-duplication is 10.33% against 18.0. The gate remains red and is
+duplication is 9.83% against 18.0. The gate remains red and is
 stated plainly rather than gamed. Remaining averages are exact:
 the dec_avg aggregate returns the exact mean rounded once, and no
 AVG( remains in source SQL. Calculator model families consolidate from 67 modules to 45
