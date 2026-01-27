@@ -45,14 +45,7 @@ def test_penalty_and_sample_edges(factory: Cli) -> None:
         "penalty-accrual waive", key="PEN-PO-1-W1", reason="again"
     )
     assert penalty_and_refused["error"] == "bad_transition"
-    factory.ok(
-        "sample create",
-        code="SMP-1",
-        style_id="ST-100",
-        kind="fit",
-        sent_date="2026-01-12",
-        due_date="2026-01-22",
-    )
+    factory.sample("SMP-1")
     ageing = factory.negative("sample", "ageing", "--as-of", "2026-02-01")
     assert ageing["verdict"] == "overdue"
     assert ageing["rows"][0]["days_overdue"] == 10

@@ -918,6 +918,62 @@ def fabric_roll(
     )
 
 
+def unpriced_roll(cli: Cli) -> None:
+    """A roll of an unpriced fabric from a second supplier (R-X1)."""
+    fabric_roll(
+        cli,
+        "R-X1",
+        supplier="Beta Mills",
+        fabric_code="FAB-X",
+        length_m="100",
+        colour="black",
+        shade_lot="S9",
+        received_date="2026-01-12",
+    )
+
+
+def washco_order(cli: Cli) -> None:
+    """The standard WashCo washing subcontract order SUB-1."""
+    cli.subcontract_order(
+        code="SUB-1",
+        vendor="WashCo",
+        process="washing",
+        quantity=1000,
+        rate_cents_per_piece="0.40",
+    )
+
+
+def maersk_quote(cli: Cli) -> None:
+    """The standard Maersk Alexandria-Hamburg freight quote FQ-1."""
+    cli.freight_quote(
+        code="FQ-1",
+        carrier="Maersk",
+        origin="Alexandria",
+        destination="Hamburg",
+        rate_cents_per_cbm="18.00",
+        transit_days=18,
+        valid_until="2026-04-30",
+    )
+
+
+def complete_wash(
+    cli: Cli, code: str, shrinkage: int, date: str = "2026-03-10"
+) -> tuple[int, dict]:
+    """Run a wash batch and complete it through the raw CLI flags."""
+    cli.ok("wash-batch transition", key=code, to="running")
+    code_exit, payload, _ = cli.run(
+        "wash-batch",
+        "complete",
+        "--key",
+        code,
+        "--shrinkage-bp",
+        str(shrinkage),
+        "--completed-date",
+        date,
+    )
+    return code_exit, payload
+
+
 def report(cli: Cli, name: str, as_of: str = "2026-03-20") -> dict:
     return cli.ok("report run", name=name, as_of=as_of)
 

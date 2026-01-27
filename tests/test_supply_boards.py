@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import Cli, lc_milestone
+from tests.conftest import Cli, lc_milestone, maersk_quote, washco_order
 
 
 def _machine(factory: Cli, code: str, kind: str = "sewing") -> None:
@@ -72,13 +72,7 @@ def test_utility_cost_board_window(factory: Cli) -> None:
 
 
 def test_subcontractor_performance_overdue_open(factory: Cli) -> None:
-    factory.subcontract_order(
-        code="SUB-1",
-        vendor="WashCo",
-        process="washing",
-        quantity=1000,
-        rate_cents_per_piece="0.40",
-    )
+    washco_order(factory)
     factory.ok("subcontract-order receive", key="SUB-1", received=800, rejected=40)
     vendor_board = factory.negative("planning subcontractor-performance", as_of="2026-03-25")
     assert vendor_board["verdict"] == "subcontract_overdue"
@@ -91,15 +85,7 @@ def test_subcontractor_performance_overdue_open(factory: Cli) -> None:
 
 
 def test_freight_quote_board_spread_and_stale(factory: Cli) -> None:
-    factory.freight_quote(
-        code="FQ-1",
-        carrier="Maersk",
-        origin="Alexandria",
-        destination="Hamburg",
-        rate_cents_per_cbm="18.00",
-        transit_days=18,
-        valid_until="2026-04-30",
-    )
+    maersk_quote(factory)
     factory.freight_quote(
         code="FQ-2",
         carrier="MSC",

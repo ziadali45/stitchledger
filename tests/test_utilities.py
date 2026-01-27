@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import Cli, only_row
+from tests.conftest import Cli, complete_wash, only_row
 
 
 def reading(factory: Cli, code: str, day: str, value: str, meter: str = "ELEC-1") -> None:
@@ -63,17 +63,7 @@ def test_peak_demand_two_readings_never_spike(factory: Cli) -> None:
 
 def wash_batch(factory: Cli, code: str, quantity: int, kg: str, shrinkage: int) -> None:
     factory.wash_batch(code, recipe_id="WR-ENZ", quantity=quantity, garment_weight_kg=kg)
-    factory.ok("wash-batch transition", key=code, to="running")
-    code_exit, wash_batch_payload, _ = factory.run(
-        "wash-batch",
-        "complete",
-        "--key",
-        code,
-        "--shrinkage-bp",
-        str(shrinkage),
-        "--completed-date",
-        "2026-03-10",
-    )
+    code_exit, wash_batch_payload = complete_wash(factory, code, shrinkage)
     assert code_exit in (0, 1)
     assert wash_batch_payload["status"] == "done"
 
