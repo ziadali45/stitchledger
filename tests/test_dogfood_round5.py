@@ -8,7 +8,15 @@ and the new calculator families price the same story in isolation.
 
 from __future__ import annotations
 
-from tests.conftest import Cli, certificate, lc_milestone, maersk_quote, produce, washco_order
+from tests.conftest import (
+    PORT_STORAGE_CASE,
+    Cli,
+    certificate,
+    lc_milestone,
+    maersk_quote,
+    produce,
+    washco_order,
+)
 
 from stitchledger.engine import run_calc
 
@@ -122,17 +130,7 @@ def test_new_calculator_families_price_the_story() -> None:
         },
     )
     assert needle["verdict"] == "needle_control_passed"
-    storage = run_calc(
-        "port-storage-tariff",
-        {
-            "containers": "6",
-            "days": "18",
-            "free_days": "7",
-            "tier1_days": "7",
-            "tier1_rate_cents_per_day": "4500",
-            "tier2_rate_cents_per_day": "9000",
-        },
-    )
+    storage = run_calc("port-storage-tariff", dict(PORT_STORAGE_CASE))
     assert storage["total_charge_cents"] == 405000
     reserve = run_calc(
         "chargeback-reserve",

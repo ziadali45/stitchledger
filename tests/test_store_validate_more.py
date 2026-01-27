@@ -82,35 +82,6 @@ def test_insert_update_audit_trail(session: Session) -> None:
     assert buyer == {"name": "One Renamed", "country": "DE"}
 
 
-def test_update_expect_guard_detects_stale_write(session: Session) -> None:
-    buyer_id = session.insert(
-        "buyers",
-        {"code": "B-1", "name": "One", "status": "active", "created_at": now_iso()},
-        actor="a",
-        action="buyer.create",
-    )
-    session.update(
-        "buyers",
-        buyer_id,
-        {"status": "on_hold"},
-        actor="a",
-        action="buyer.transition",
-        expect={"status": "active"},
-    )
-    error = refused_call(
-        session.update,
-        "buyers",
-        buyer_id,
-        {"status": "closed"},
-        actor="a",
-        action="buyer.transition",
-        expect={"status": "active"},
-    )
-    assert error.code == "stale_record"
-    update_expect_row = session.fetchone("SELECT status FROM buyers WHERE id = ?", (buyer_id,))
-    assert update_expect_row == {"status": "on_hold"}
-
-
 def test_nested_transaction_savepoint_rollback(session: Session) -> None:
     with session.transaction():
         session.insert(

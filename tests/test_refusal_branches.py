@@ -13,6 +13,17 @@ from tests.conftest import Cli, calc_refusals
 from stitchledger.engine import run_calc
 from stitchledger.observability import get_logger, init_sentry, record_command
 
+# One lighting audit, varied one field at a time into refusal.
+LIGHTING = {
+    "fixtures": "100",
+    "old_watts": "60",
+    "new_watts": "20",
+    "hours_per_day": "12",
+    "days_per_year": "300",
+    "tariff_cents_per_kwh": "15",
+    "fixture_cost_cents": "2000",
+}
+
 
 @calc_refusals(
     [
@@ -90,42 +101,9 @@ from stitchledger.observability import get_logger, init_sentry, record_command
                 "install_cost_cents": "1000000",
             },
         ),
-        (
-            "lighting-energy-audit",
-            {
-                "fixtures": "100",
-                "old_watts": "60",
-                "new_watts": "20",
-                "hours_per_day": "25",
-                "days_per_year": "300",
-                "tariff_cents_per_kwh": "15",
-                "fixture_cost_cents": "2000",
-            },
-        ),
-        (
-            "lighting-energy-audit",
-            {
-                "fixtures": "100",
-                "old_watts": "60",
-                "new_watts": "20",
-                "hours_per_day": "12",
-                "days_per_year": "367",
-                "tariff_cents_per_kwh": "15",
-                "fixture_cost_cents": "2000",
-            },
-        ),
-        (
-            "lighting-energy-audit",
-            {
-                "fixtures": "100",
-                "old_watts": "60",
-                "new_watts": "20",
-                "hours_per_day": "12",
-                "days_per_year": "300",
-                "tariff_cents_per_kwh": "0",
-                "fixture_cost_cents": "2000",
-            },
-        ),
+        ("lighting-energy-audit", {**LIGHTING, "hours_per_day": "25"}),
+        ("lighting-energy-audit", {**LIGHTING, "days_per_year": "367"}),
+        ("lighting-energy-audit", {**LIGHTING, "tariff_cents_per_kwh": "0"}),
         (
             "water-pumping-energy",
             {
