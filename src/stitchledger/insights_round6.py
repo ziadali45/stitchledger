@@ -85,7 +85,7 @@ ROUND6_REPORTS: tuple[Report, ...] = reports(
     "kind, result, COUNT(*) AS inspections, SUM(lot_size) AS lot_pieces, "
     "SUM(sample_size) AS sampled, "
     "ROUND(SUM(sample_size) * 100.0 / NULLIF(SUM(lot_size), 0), 2) AS sample_pct, "
-    "SUM(defects_found) AS defects FROM inspections "
+    + rt.DEFECT_SUM_FROM +
     "GROUP BY kind, result ORDER BY kind, result",
     "defect-critical-share-by-category | Critical share of defect counts by category | SELECT "
     "category, SUM(count) AS defects, "
@@ -108,12 +108,11 @@ ROUND6_REPORTS: tuple[Report, ...] = reports(
     "method, strftime('%Y-%m', ship_date) AS ship_month, COUNT(*) AS shipments, "
     "SUM(quantity) AS pieces FROM shipments WHERE status != 'cancelled' "
     "GROUP BY method, ship_month ORDER BY ship_month, pieces DESC",
-    "invoice-unpaid-by-due-month | Unpaid invoice balance by due month | SELECT "
+    "invoice-unpaid-by-due-month | Unpaid invoice balance by due month | SELECT "  # noqa: S608
     "strftime('%Y-%m', due_date) AS due_month, COUNT(*) AS invoices, "
     "SUM(amount_cents) AS invoiced_cents, SUM(paid_cents) AS paid_cents, "
     "SUM(amount_cents - paid_cents) AS unpaid_cents FROM invoices "
-    "WHERE status IN ('issued','part_paid','overdue') "
-    "GROUP BY due_month ORDER BY due_month",
+    "WHERE status IN ('issued','part_paid','overdue') " + rt.DUE_MONTH_GROUP,
     "certificate-scope-expiry | Certificates by scope with nearest expiry | SELECT "
     "kind, scope, COUNT(*) AS certificates, MIN(expiry_date) AS nearest_expiry, "
     + rt.CERT_EXPIRED_SUM +
@@ -203,7 +202,7 @@ ROUND6_REPORTS: tuple[Report, ...] = reports(
     "FROM sewing_lines sl LEFT JOIN machines m ON m.line_id = sl.id "
     "AND m.status = 'active' GROUP BY sl.id, m.kind ORDER BY sl.code, machines DESC",
     "maintenance-downtime-cost-by-machine | Maintenance downtime and cost by machine | SELECT "
-    "m.code AS machine, m.kind, COUNT(mj.id) AS jobs, "
+    + rt.MACHINE_JOB_COUNT +
     "SUM(mj.downtime_minutes) AS downtime_minutes, SUM(mj.cost_cents) AS cost_cents, "
     "SUM(CASE WHEN mj.kind = 'breakdown' THEN 1 ELSE 0 END) AS breakdowns " + rt.MACHINE_JOB_FROM +
     "GROUP BY m.id ORDER BY downtime_minutes DESC",

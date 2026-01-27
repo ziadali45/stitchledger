@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import ROUND_HALF_EVEN, Decimal
 
+from stitchledger import domain_dispatch as dd
 from stitchledger import validate as v
 from stitchledger.dates import business_days_between
 from stitchledger.errors import refuse
@@ -38,8 +39,7 @@ def capacity_by_week(
         v.parse_int(working_days, "working_days"), "working_days", 1, 7
     )
     lines = session.fetchall(
-        "SELECT operators, shift_minutes FROM sewing_lines WHERE status = 'active'"
-    )
+    dd.ACTIVE_LINES_SELECT)
     daily_minutes = sum(row_int(r, "operators") * row_int(r, "shift_minutes") for r in lines)
     weekly_capacity = Decimal(daily_minutes * capacity_by_days) * efficiency
     monday = start - timedelta(days=start.weekday())

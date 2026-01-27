@@ -95,7 +95,7 @@ PRODUCTION_DEEP_REPORTS: tuple[Report, ...] = reports(
     "kind, status, COUNT(*) AS batches, SUM(label_count) AS labels "
     "FROM label_batches GROUP BY kind, status ORDER BY kind, status",
     "maintenance-downtime-by-machine | Downtime minutes and job cost by machine | SELECT "
-    "m.code AS machine, m.kind, COUNT(mj.id) AS jobs, "
+    + rt.MACHINE_JOB_COUNT +
     "SUM(mj.downtime_minutes) AS downtime_minutes, SUM(mj.cost_cents) AS cost_cents "
     + rt.MACHINE_JOB_FROM +
     "GROUP BY m.code, m.kind ORDER BY downtime_minutes DESC, machine",

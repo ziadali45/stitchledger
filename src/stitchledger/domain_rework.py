@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from datetime import date
 
+from stitchledger import domain_dispatch as dd
 from stitchledger import validate as v
 from stitchledger.records import get_record
 from stitchledger.render import BoardResult, Payload, dated_payload
@@ -86,9 +87,7 @@ def first_pass(session: Session, *, kind: object = "") -> BoardResult:
     if kind_text:
         v.require_choice(kind_text, "kind", INSPECTION_KINDS)
     first_pass_rows = session.fetchall(
-        "SELECT kind, COUNT(*) AS lots,"
-        " SUM(CASE WHEN result = 'accept' THEN 1 ELSE 0 END) AS accepted,"
-        " SUM(CASE WHEN result = 'reject' THEN 1 ELSE 0 END) AS rejected,"
+        "SELECT kind, COUNT(*) AS lots," + dd.ACCEPTED_CASE + dd.REJECTED_CASE +  # noqa: S608
         " COALESCE(SUM(sample_size), 0) AS sampled,"
         " COALESCE(SUM(defects_found), 0) AS defects"
         " FROM inspections WHERE status = 'closed'"

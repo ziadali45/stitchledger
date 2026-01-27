@@ -71,6 +71,22 @@ DEBIT_ORDER_JOIN = " JOIN purchase_orders po ON po.id = dn.po_id"
 HELD_RESERVATION_WHERE = " WHERE r.status = 'held'"
 OPEN_PO_LINES_WHERE = " WHERE po_id = ? AND status != 'cancelled'"
 
+ORDER_VALUE_SUBQUERY = " COALESCE((SELECT SUM(quantity * unit_price_cents) FROM purchase_orders"
+ACCEPTED_CASE = " SUM(CASE WHEN result = 'accept' THEN 1 ELSE 0 END) AS accepted,"
+REJECTED_CASE = " SUM(CASE WHEN result = 'reject' THEN 1 ELSE 0 END) AS rejected,"
+INSPECTION_COUNT_SUBQUERY = " (SELECT COUNT(*) FROM inspections i WHERE i.po_id = po.id"
+OUTSTANDING_SUBQUERY = " COALESCE((SELECT SUM(amount_cents - paid_cents) FROM invoices"
+PENALTY_SUBQUERY = " COALESCE((SELECT SUM(pa.amount_cents) FROM penalty_accruals pa"
+CAPA_OPEN_WHERE = " WHERE c.status NOT IN ('done', 'verified')"
+ACTIVE_LINES_SELECT = "SELECT operators, shift_minutes FROM sewing_lines WHERE status = 'active'"
+RESERVATION_ORDER_JOIN = " JOIN purchase_orders po ON po.id = r.po_id"
+ORDER_BUYER_JOIN = " JOIN buyers b ON b.id = po.buyer_id"
+CARTON_QTY_SELECT = "SELECT COALESCE(SUM(quantity), 0) AS n FROM cartons"
+SUBCONTRACT_FROM = " FROM subcontract_orders WHERE status != 'cancelled'"
+ORDER_BUYER_FROM_SQL = " FROM purchase_orders po JOIN buyers b ON b.id = po.buyer_id"
+MAINTENANCE_MACHINE_FROM = " FROM maintenance_jobs j JOIN machines m ON m.id = j.machine_id"
+WASH_RECIPE_FROM = " FROM wash_batches b JOIN wash_recipes r ON r.id = b.recipe_id"
+
 # Open orders with produced pieces: the one remaining-work definition
 # shared by dispatch, sequencing and the schedule capacity profile.
 OPEN_WORK_SQL = (

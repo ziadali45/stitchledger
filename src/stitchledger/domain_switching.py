@@ -28,6 +28,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
 
+from stitchledger import domain_dispatch as dd
 from stitchledger import validate as v
 from stitchledger.engine import poisson_acceptance
 from stitchledger.errors import refuse
@@ -118,10 +119,9 @@ class SwitchingReplay:
 def _buyer_lots(session: Session) -> dict[str, list[LotResult]]:
     """Closed final/pre-shipment lots grouped by buyer, one query."""
     _buyer_lots_rows = session.fetchall(
-        "SELECT b.code AS buyer, i.code, po.code AS po, i.inspected_date, i.result"
+        "SELECT b.code AS buyer, i.code, po.code AS po, i.inspected_date, i.result"  # noqa: S608
         " FROM inspections i"
-        " JOIN purchase_orders po ON po.id = i.po_id"
-        " JOIN buyers b ON b.id = po.buyer_id"
+        " JOIN purchase_orders po ON po.id = i.po_id" + dd.ORDER_BUYER_JOIN +
         " WHERE i.kind IN ('final', 'pre_shipment') AND i.status = 'closed'"
         " ORDER BY b.code, i.inspected_date, i.id"
     )
