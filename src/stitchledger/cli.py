@@ -175,6 +175,10 @@ def _release_idempotent(ctx: Context, key: str) -> None:
         session.execute("DELETE FROM idempotency_keys WHERE key = ? AND outcome_json = ''", (key,))
 
 
+# Bounded: a process serves one command table in production and a
+# handful in tests, so the cache keeps the most recent few tables
+# instead of growing with every table a caller ever builds.
+_PARSER_CACHE_LIMIT = 4
 _PARSER_CACHE: dict[tuple[Command, ...], argparse.ArgumentParser] = {}
 
 
@@ -187,6 +191,8 @@ def dispatch(commands: Sequence[Command], argv: Sequence[str]) -> int:
     if parser is None:
         parser = build_parser(commands)
         _PARSER_CACHE[table_key] = parser
+        while len(_PARSER_CACHE) > _PARSER_CACHE_LIMIT:
+            _PARSER_CACHE.pop(next(iter(_PARSER_CACHE)))
     try:
         args = parser.parse_args(list(argv))
     except SystemExit as exc:

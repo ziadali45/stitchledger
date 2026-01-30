@@ -141,6 +141,12 @@ def test_parser_cache_keyed_by_command_table(capsys) -> None:  # type: ignore[no
     # The cached first table still resolves to its own handler.
     assert dispatch(first, ["--json", "thing", "run"]) == 0
     assert '"first"' in capsys.readouterr().out
+    # The cache is bounded: many tables still dispatch correctly.
+    for index in range(6):
+        handler = lambda ctx, values, index=index: {"which": f"t{index}"}  # noqa: E731
+        table = [cmd("thing run", handler, needs_db=False, needs_actor=False)]
+        assert dispatch(table, ["--json", "thing", "run"]) == 0
+        assert f'"t{index}"' in capsys.readouterr().out
 
 
 def test_row_args_and_table_derive_from_signature() -> None:
