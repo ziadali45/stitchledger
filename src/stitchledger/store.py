@@ -463,4 +463,4 @@ class Session:
             f"SELECT '{table}' AS name, COUNT(*) AS n FROM {table}"  # noqa: S608
             for table in tables
         )
-        return {str(row["name"]): int(row["n"]) for row in self.fetchall(sql)}
+        return {str(row["name"]): row_int(row, "n") for row in self.fetchall(sql)}
