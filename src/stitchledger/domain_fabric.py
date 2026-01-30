@@ -39,7 +39,7 @@ def roll_position(session: Session, roll_id: int) -> Payload:
     ):
         # dec_sum normalises trailing zeros; restore the stored scale.
         totals[str(row["status"])] = row_decimal(row, "total").quantize(
-            Decimal(1).scaleb(-int(row["scale"]))
+            Decimal(1).scaleb(-row_int(row, "scale"))
         )
     held = totals.get("held", Decimal(0))
     issued = totals.get("issued", Decimal(0))
