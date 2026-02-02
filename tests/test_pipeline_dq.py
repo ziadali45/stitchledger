@@ -180,9 +180,7 @@ def test_dq_inspection_sample_fails_beyond_lot(factory: Cli) -> None:
 
 def test_dq_defect_total_fails_on_mismatch(factory: Cli) -> None:
     factory.inspection("INS-DT")
-    factory.defect_record(
-        inspection_id="INS-DT", defect_code="OPEN-SEAM", count=3
-    )
+    factory.defect_record(inspection_id="INS-DT", defect_code="OPEN-SEAM", count=3)
     legacy_row(factory, "UPDATE inspections SET defects_found = 7 WHERE code = 'INS-DT'")
     run = factory.negative("pipeline run", kind="dq_defect_total", as_of="2026-03-20")
     assert run["summary"]["inspections_defect_total_mismatch"] == 1
@@ -201,11 +199,7 @@ def test_dq_rework_bundle_fails_beyond_quantity(factory: Cli) -> None:
 
 def test_dq_subcontract_received_fails_beyond_sent(factory: Cli) -> None:
     factory.subcontract_order(
-        "SUB-DQ",
-        vendor="Wash Co",
-        process="washing",
-        quantity=100,
-        rate_cents_per_piece="0.30",
+        "SUB-DQ", vendor="Wash Co", process="washing", quantity=100, rate_cents_per_piece="0.30"
     )
     legacy_row(
         factory,
@@ -229,9 +223,7 @@ def test_dq_certificate_window_fails(factory: Cli) -> None:
 
 
 def test_dq_capa_evidence_fails(factory: Cli) -> None:
-    factory.audit_finding(
-        "FND-DQ", description="Needle policy", due_date="2026-04-01"
-    )
+    factory.audit_finding("FND-DQ", description="Needle policy", due_date="2026-04-01")
     factory.capa_action("CAPA-DQ", finding_id="FND-DQ", action="Retrain", due_date="2026-03-25")
     legacy_row(factory, "UPDATE capa_actions SET status = 'verified' WHERE code = 'CAPA-DQ'")
     run = factory.negative("pipeline run", kind="dq_capa_evidence", as_of="2026-03-20")
@@ -330,9 +322,7 @@ def test_dq_sample_decision_fails(factory: Cli) -> None:
 
 def test_dq_maintenance_window_fails(factory: Cli) -> None:
     factory.machine("M-DQ2", name="Lockstitch")
-    factory.maintenance_job(
-        "MJ-DQ", machine_id="M-DQ2", scheduled_date="2026-03-10"
-    )
+    factory.maintenance_job("MJ-DQ", machine_id="M-DQ2", scheduled_date="2026-03-10")
     legacy_row(
         factory, "UPDATE maintenance_jobs SET completed_date = '2026-03-01' WHERE code = 'MJ-DQ'"
     )
@@ -372,3 +362,99 @@ def test_dq_amendment_change_fails(factory: Cli) -> None:
     )
     run = factory.negative("pipeline run", kind="dq_amendment_change", as_of="2026-03-20")
     assert run["summary"]["amendments_applied_without_change"] == 1
+
+
+def dq_fails(factory: Cli, kind: str, key: str) -> None:
+    """Run one assertion and pin its fail verdict and violation count."""
+    run = factory.negative("pipeline run", kind=kind, as_of="2026-03-20")
+    assert run["summary"]["assertion"] == "fail"
+    assert run["summary"][key] == 1
+
+
+def test_dq_aql_numbers_fails_when_reject_not_above_accept(factory: Cli) -> None:
+    factory.inspection("INS-AQL")
+    legacy_row(factory, "UPDATE inspections SET reject_no = accept_no WHERE code = 'INS-AQL'")
+    dq_fails(factory, "dq_aql_numbers", "inspections_reject_not_above_accept")
+
+
+def test_dq_cutplan_efficiency_fails_beyond_full(factory: Cli) -> None:
+    cut_plan(factory, "CP-EFF", planned_qty=100)
+    legacy_row(factory, "UPDATE cut_plans SET efficiency_bp = 10400 WHERE code = 'CP-EFF'")
+    dq_fails(factory, "dq_cutplan_efficiency", "cut_plans_efficiency_beyond_full")
+
+
+def test_dq_line_capacity_fails_on_zero_operators(factory: Cli) -> None:
+    legacy_row(factory, "UPDATE sewing_lines SET operators = 0 WHERE code = 'L-1'")
+    dq_fails(factory, "dq_line_capacity", "sewing_lines_nonpositive_capacity")
+
+
+def test_dq_production_operators_fails_without_crew(factory: Cli) -> None:
+    factory.production_entry(produced=120, defects=1, operators_present=20)
+    legacy_row(factory, "UPDATE production_entries SET operators_present = 0")
+    dq_fails(factory, "dq_production_operators", "production_entries_without_operators")
+
+
+def test_dq_rework_window_fails_when_closed_before_opened(factory: Cli) -> None:
+    cut_plan(factory, "CP-RWW", planned_qty=100)
+    factory.bundle("BND-RWW", cut_plan_id="CP-RWW", quantity=40)
+    factory.rework_order("RW-WIN", bundle_id="BND-RWW", quantity=5, opened_date="2026-03-22")
+    legacy_row(factory, "UPDATE rework_orders SET closed_date = '2026-03-01' WHERE code = 'RW-WIN'")
+    dq_fails(factory, "dq_rework_window", "rework_closed_before_opened")
+
+
+def test_dq_subcontract_window_fails_when_due_before_sent(factory: Cli) -> None:
+    factory.subcontract_order(
+        "SUB-WIN", vendor="Wash Co", process="washing", quantity=50, rate_cents_per_piece="0.30"
+    )
+    legacy_row(
+        factory, "UPDATE subcontract_orders SET due_date = '2026-02-01' WHERE code = 'SUB-WIN'"
+    )
+    dq_fails(factory, "dq_subcontract_window", "subcontract_due_before_sent")
+
+
+def test_dq_operator_cert_window_fails(factory: Cli) -> None:
+    factory.operator_certification("CERT-OP", operator_code="OP-1")
+    legacy_row(
+        factory,
+        "UPDATE operator_certifications SET expiry_date = '2025-12-31' WHERE code = 'CERT-OP'",
+    )
+    dq_fails(factory, "dq_operator_cert_window", "operator_certs_expiry_not_after_issue")
+
+
+def test_dq_freight_terms_fails_on_zero_rate(factory: Cli) -> None:
+    factory.freight_quote(
+        "FQ-DQ", rate_cents_per_cbm="40.00", transit_days=21, valid_until="2026-06-01"
+    )
+    legacy_row(factory, "UPDATE freight_quotes SET rate_cents_per_cbm = 0 WHERE code = 'FQ-DQ'")
+    dq_fails(factory, "dq_freight_terms", "freight_quotes_nonpositive_terms")
+
+
+def test_dq_wash_recipe_dose_fails_on_zero(factory: Cli) -> None:
+    factory.wash_recipe("WR-DQ2")
+    legacy_row(factory, "UPDATE wash_recipes SET dose_g_per_litre = '0' WHERE code = 'WR-DQ2'")
+    dq_fails(factory, "dq_wash_recipe_dose", "wash_recipes_nonpositive_dose")
+
+
+def test_dq_grade_tolerance_fails_when_negative(factory: Cli) -> None:
+    factory.grade_rule(measurement="chest", base_value="100", grade_step="4", tolerance="1")
+    legacy_row(factory, "UPDATE grade_rules SET tolerance = '-0.5'")
+    dq_fails(factory, "dq_grade_tolerance", "grade_rules_negative_tolerance")
+
+
+def test_dq_bundle_quantity_fails_when_nonpositive(factory: Cli) -> None:
+    cut_plan(factory, "CP-BQ", planned_qty=100)
+    factory.bundle("BND-BQ", cut_plan_id="CP-BQ", quantity=40)
+    legacy_row(factory, "UPDATE bundles SET quantity = 0 WHERE code = 'BND-BQ'")
+    dq_fails(factory, "dq_bundle_quantity", "bundles_nonpositive_quantity")
+
+
+def test_dq_cost_actual_negative_fails(factory: Cli) -> None:
+    factory.cost_actual(amount_cents="10.00")
+    legacy_row(factory, "UPDATE cost_actuals SET amount_cents = -5")
+    dq_fails(factory, "dq_cost_actual_negative", "cost_actuals_negative_amount")
+
+
+def test_dq_penalty_waiver_fails_without_reason(factory: Cli) -> None:
+    factory.penalty_accrual("PEN-WV", week_no=1, days_late=3, accrued_date="2026-04-05")
+    legacy_row(factory, "UPDATE penalty_accruals SET status = 'waived' WHERE code = 'PEN-WV'")
+    dq_fails(factory, "dq_penalty_waiver", "penalties_waived_without_reason")
