@@ -14,7 +14,7 @@ from datetime import date
 
 from stitchledger import validate as v
 from stitchledger.errors import refuse
-from stitchledger.records import create_record, get_record
+from stitchledger.records import create_record, fetch_record
 from stitchledger.render import BoardResult, Payload, verdict_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, require_row, row_int
@@ -52,7 +52,7 @@ def renew_certification(
     """
     issued, expiry = _window(issued_date, expiry_date)
     with session.transaction():
-        cert = get_record(session, entity("operator-certification"), certification_id)
+        cert = fetch_record(session, "operator-certification", certification_id)
         if cert["status"] == "revoked":
             refuse(
                 "certification_revoked", f"certification {cert['code']} is revoked and cannot renew"
@@ -74,7 +74,7 @@ def renew_certification(
             action="operator-certification.renew",
             expect={"status": str(cert["status"])},
         )
-        renewed = get_record(session, entity("operator-certification"), certification_id)
+        renewed = fetch_record(session, "operator-certification", certification_id)
     return verdict_payload("renewed", **renewed, valid_days=(expiry - issued).days)
 
 

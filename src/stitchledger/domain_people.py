@@ -17,9 +17,8 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.dates import require_order
 from stitchledger.errors import refuse
-from stitchledger.records import get_record
+from stitchledger.records import fetch_record
 from stitchledger.render import BoardResult, Payload
-from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
 GRADES = ("A", "B", "C", "D")
@@ -34,7 +33,7 @@ def line_output(
     defect_limit_bp: int = 500,
 ) -> BoardResult:
     """Daily produced/defects for one line over a bounded date range."""
-    line = get_record(session, entity("sewing-line"), line_id)
+    line = fetch_record(session, "sewing-line", line_id)
     start = v.parse_date(from_date, "from_date")
     end = v.parse_date(to_date, "to_date")
     require_order(start, end, "from_date", "to_date")
@@ -105,7 +104,7 @@ def line_output(
 
 def operator_roster(session: Session, line_id: int) -> BoardResult:
     """Declared headcount versus active roster by grade and absence."""
-    line = get_record(session, entity("sewing-line"), line_id)
+    line = fetch_record(session, "sewing-line", line_id)
     operator_roster_rows = session.fetchall(
         "SELECT skill_grade, status, COUNT(*) AS operators,"
         " COALESCE(SUM(efficiency_bp), 0) AS efficiency_total"
@@ -154,7 +153,7 @@ def operator_roster(session: Session, line_id: int) -> BoardResult:
 
 def cover_plan(session: Session, line_id: int, *, absent: int) -> BoardResult:
     """Overtime needed to hold output when operators are absent."""
-    line = get_record(session, entity("sewing-line"), line_id)
+    line = fetch_record(session, "sewing-line", line_id)
     cover_plan_operators = row_int(line, "operators")
     shift = row_int(line, "shift_minutes")
     absent_count = v.nonnegative_int(absent, "absent")

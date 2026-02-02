@@ -19,7 +19,7 @@ from stitchledger import domain_dispatch as dd
 from stitchledger import validate as v
 from stitchledger.boards import board
 from stitchledger.errors import bad_transition, refuse
-from stitchledger.records import create_record, get_record
+from stitchledger.records import create_record, fetch_record, get_record
 from stitchledger.render import Payload, dated_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
@@ -166,7 +166,7 @@ def waive_accrual(session: Session, accrual_id: int, *, reason: str, actor: str)
     """Waive an accrued penalty with a recorded reason (approver only)."""
     text = v.require_text(reason, "reason")
     with session.transaction():
-        accrual = get_record(session, entity("penalty-accrual"), accrual_id)
+        accrual = fetch_record(session, "penalty-accrual", accrual_id)
         if accrual["status"] != "accrued":
             raise bad_transition(f"accrual is {accrual['status']}; only accrued can waive")
         session.update(
@@ -176,7 +176,7 @@ def waive_accrual(session: Session, accrual_id: int, *, reason: str, actor: str)
             action="penalty-accrual.waive",
             expect={"status": "accrued"},
         )
-        waived = get_record(session, entity("penalty-accrual"), accrual_id)
+        waived = fetch_record(session, "penalty-accrual", accrual_id)
         waived["verdict"] = "waived"
         return waived
 
@@ -252,7 +252,7 @@ def settle_debit_note(session: Session, note_id: int, *, amount: str, actor: str
     """Record a debit-note payment; full payment settles its accruals."""
     cents = v.money_range(amount, "amount")
     with session.transaction():
-        note = get_record(session, entity("debit-note"), note_id)
+        note = fetch_record(session, "debit-note", note_id)
         if note["status"] != "accepted":
             raise bad_transition(f"debit note is {note['status']}; only accepted can settle")
         outstanding = row_int(note, "amount_cents") - row_int(note, "paid_cents")
@@ -277,7 +277,7 @@ def settle_debit_note(session: Session, note_id: int, *, amount: str, actor: str
                 " WHERE po_id = ? AND status = 'invoiced'",
                 (row_int(note, "po_id"),),
             )
-        result = get_record(session, entity("debit-note"), note_id)
+        result = fetch_record(session, "debit-note", note_id)
         result["outstanding_cents"] = row_int(note, "amount_cents") - paid
         result["verdict"] = "settled" if settled else "part_paid"
         return result

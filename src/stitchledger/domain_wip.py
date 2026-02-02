@@ -15,9 +15,8 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.domain_dispatch import OPEN_PO_WHERE
-from stitchledger.records import get_record
+from stitchledger.records import fetch_record
 from stitchledger.render import BoardResult, Payload
-from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
 # Declared completion factors: share of unit price earned per stage.
@@ -32,7 +31,7 @@ STAGE_FACTORS: dict[str, Decimal] = {
 
 def wip_value(session: Session, po_id: int) -> BoardResult:
     """Bundle pieces and earned value by stage for one order."""
-    wip_value_order = get_record(session, entity("purchase-order"), po_id)
+    wip_value_order = fetch_record(session, "purchase-order", po_id)
     unit_price = row_int(wip_value_order, "unit_price_cents")
     wip_value_quantity = row_int(wip_value_order, "quantity")
     wip_value_rows = session.fetchall(

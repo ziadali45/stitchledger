@@ -15,7 +15,7 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.domain_grading import parse_ratio_spec
 from stitchledger.errors import bad_transition, refuse
-from stitchledger.records import create_record, get_record, resolve_ref
+from stitchledger.records import create_record, fetch_record, resolve_ref
 from stitchledger.render import BoardResult, Payload, wrap_board_result
 from stitchledger.specs import entity
 from stitchledger.specs_more import PROCESSES
@@ -24,7 +24,7 @@ from stitchledger.store import Session, row_int
 
 def finishing_progress(session: Session, po_id: int) -> BoardResult:
     """Per-process finished quantities against the order quantity."""
-    finishing_progress_order = get_record(session, entity("purchase-order"), po_id)
+    finishing_progress_order = fetch_record(session, "purchase-order", po_id)
     finishing_progress_rows = session.fetchall(
         "SELECT process, status, SUM(quantity) AS qty, SUM(defects) AS defects"
         " FROM finishing_entries WHERE po_id = ? GROUP BY process, status",
@@ -77,7 +77,7 @@ def carton_ratio_plan(
     a plan whose ratio disagrees with ordered sizes is reported with
     per-size variance instead of pretending the ratio packs the order.
     """
-    carton_ratio_order = get_record(session, entity("purchase-order"), po_id)
+    carton_ratio_order = fetch_record(session, "purchase-order", po_id)
     per_carton = v.positive_int(pieces_per_carton, "pieces_per_carton")
     ratios = dict(parse_ratio_spec(ratio_spec))
     matrix = session.fetchall(
@@ -127,7 +127,7 @@ def carton_ratio_plan(
 
 def shipment_cartons(session: Session, shipment_id: int) -> BoardResult:
     """The packing list: cartons linked to one shipment."""
-    shipment = get_record(session, entity("shipment"), shipment_id)
+    shipment = fetch_record(session, "shipment", shipment_id)
     shipment_cartons_rows = session.fetchall(
         "SELECT c.code, c.colour, c.size_mix, c.quantity, c.status"
         " FROM shipment_cartons sc JOIN cartons c ON c.id = sc.carton_id"
@@ -162,13 +162,13 @@ def link_shipment_cartons(
     if len(set(codes)) != len(codes):
         refuse("duplicate_carton", "carton list contains duplicates")
     with session.transaction():
-        shipment = get_record(session, entity("shipment"), shipment_key)
+        shipment = fetch_record(session, "shipment", shipment_key)
         if shipment["status"] in {"delivered", "cancelled"}:
             raise bad_transition(f"shipment is {shipment['status']}; cartons link before delivery")
         link_shipment_cartons = []
         for code in codes:
             carton_id = resolve_ref(session, "cartons", code, "carton")
-            carton = get_record(session, entity("carton"), carton_id)
+            carton = fetch_record(session, "carton", carton_id)
             if row_int(carton, "po_id") != row_int(shipment, "po_id"):
                 refuse(
                     "carton_wrong_po",

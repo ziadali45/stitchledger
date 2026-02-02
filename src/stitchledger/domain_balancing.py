@@ -14,9 +14,8 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.domain_grading import allocate_ratio
 from stitchledger.errors import refuse
-from stitchledger.records import get_record
+from stitchledger.records import fetch_record
 from stitchledger.render import BoardResult, Payload
-from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int
 
 GRADE_RANK = {"A": 4, "B": 3, "C": 2, "D": 1}
@@ -42,7 +41,7 @@ def line_balance(
     efficiency_bp: int = 10000,
 ) -> Payload:
     """Allocate operators across operations and derive pitch/output."""
-    style = get_record(session, entity("style"), style_id)
+    style = fetch_record(session, "style", style_id)
     headcount = v.positive_int(operators, "operators")
     minutes = v.positive_int(shift_minutes, "shift_minutes")
     efficiency = Decimal(v.bp_range(efficiency_bp, "efficiency_bp")) / Decimal(10000)
@@ -99,7 +98,7 @@ def line_balance(
 
 def skill_matrix(session: Session, line_id: int) -> Payload:
     """Operator headcount and average efficiency by skill grade."""
-    line = get_record(session, entity("sewing-line"), line_id)
+    line = fetch_record(session, "sewing-line", line_id)
     skill_matrix_rows = session.fetchall(
         "SELECT skill_grade, efficiency_bp, status FROM line_operators WHERE line_id = ?",
         (line_id,),
@@ -131,8 +130,8 @@ def skill_gaps(session: Session, line_id: int, *, style_id: object) -> BoardResu
     is exact for this nested grade structure; leftover unstaffed
     operations are the hiring/training gap.
     """
-    line = get_record(session, entity("sewing-line"), line_id)
-    style = get_record(session, entity("style"), style_id)
+    line = fetch_record(session, "sewing-line", line_id)
+    style = fetch_record(session, "style", style_id)
     operations = style_operations(session, row_int(style, "id"))
     skill_gaps_operators = session.fetchall(
         "SELECT operator_code, skill_grade FROM line_operators"

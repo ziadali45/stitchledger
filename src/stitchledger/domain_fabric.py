@@ -13,7 +13,7 @@ from stitchledger import validate as v
 from stitchledger.calc_production import four_point
 from stitchledger.engine import Values, calc_payload
 from stitchledger.errors import bad_transition, refuse
-from stitchledger.records import create_record, get_record, resolve_ref
+from stitchledger.records import create_record, fetch_record, get_record, resolve_ref
 from stitchledger.render import Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int, row_text
@@ -27,7 +27,7 @@ def roll_position(session: Session, roll_id: int) -> Payload:
     Reservations for the single roll are summed by the exact
     dec_sum aggregate grouped by status, in one query.
     """
-    roll = get_record(session, entity("fabric-roll"), roll_id)
+    roll = fetch_record(session, "fabric-roll", roll_id)
     totals = {}
     for row in session.fetchall(
         "SELECT status, dec_sum(metres) AS total,"
@@ -77,7 +77,7 @@ def inspect_roll(
     inspect_roll_score = calc_payload(four_point(values), "four-point")
     metres = v.decimal_range(inspected_m, "inspected_m", "0", "100000")
     with session.transaction():
-        roll = get_record(session, entity("fabric-roll"), key)
+        roll = fetch_record(session, "fabric-roll", key)
         if roll["status"] not in {"received", "inspected"}:
             raise bad_transition(f"fabric-roll in status {roll['status']} cannot be inspected")
         if metres > row_decimal(roll, "length_m"):
@@ -101,7 +101,7 @@ def reserve_fabric(session: Session, raw: dict[str, object], *, actor: str) -> P
         # Resolve the roll first so the availability check and the insert
         # share one write transaction; create_record re-resolves cheaply.
         roll_id = resolve_ref(session, "fabric_rolls", raw.get("roll_id"), "roll_id")
-        roll = get_record(session, entity("fabric-roll"), roll_id)
+        roll = fetch_record(session, "fabric-roll", roll_id)
         if roll["status"] not in {"inspected", "reserved"}:
             refuse(
                 "roll_not_inspected",
@@ -133,7 +133,7 @@ def reserve_fabric(session: Session, raw: dict[str, object], *, actor: str) -> P
 def _sync_roll_status(session: Session, roll_id: int, *, action: str) -> None:
     """Derive roll status from held/issued/free metres, one home for the rule."""
     position = roll_position(session, roll_id)
-    roll = get_record(session, entity("fabric-roll"), roll_id)
+    roll = fetch_record(session, "fabric-roll", roll_id)
     held = row_decimal(position, "held_m")
     issued = row_decimal(position, "issued_m")
     free = row_decimal(position, "free_m")
@@ -158,7 +158,7 @@ def _sync_roll_status(session: Session, roll_id: int, *, action: str) -> None:
 def _move_reservation(session: Session, key: object, *, to_status: str, verb: str) -> Payload:
     """Held -> issued/released/expired with roll status resynced atomically."""
     with session.transaction():
-        reservation = get_record(session, entity("reservation"), key)
+        reservation = fetch_record(session, "reservation", key)
         if reservation["status"] != "held":
             raise bad_transition(f"reservation is {reservation['status']}, only held can {verb}")
         session.update(

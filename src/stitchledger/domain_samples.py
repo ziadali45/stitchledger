@@ -17,7 +17,7 @@ from datetime import date
 from stitchledger import validate as v
 from stitchledger.boards import board
 from stitchledger.errors import bad_transition, refuse
-from stitchledger.records import create_record, get_record
+from stitchledger.records import create_record, fetch_record, get_record
 from stitchledger.render import BoardResult, Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
@@ -77,7 +77,7 @@ def decide_sample(
     v.require_choice(decision, "decision", ("approved", "rejected", "revise"))
     day = v.parse_date(decision_date, "decision_date")
     with session.transaction():
-        sample = get_record(session, entity("sample"), sample_id)
+        sample = fetch_record(session, "sample", sample_id)
         if sample["status"] != "sent":
             raise bad_transition(f"sample is {sample['status']}; only sent can be decided")
         if day < v.parse_date(sample["sent_date"], "sent_date"):
@@ -105,7 +105,7 @@ def decide_sample(
             action="sample.decide",
             expect={"status": "sent"},
         )
-        decided = get_record(session, entity("sample"), sample_id)
+        decided = fetch_record(session, "sample", sample_id)
         decided["verdict"] = decision
         decided["days_to_decision"] = (day - v.parse_date(sample["sent_date"], "sent_date")).days
         return decided
@@ -120,7 +120,7 @@ def resubmit_sample(
     if due < sent:
         refuse("due_before_sent", "due_date cannot be before sent_date")
     with session.transaction():
-        sample = get_record(session, entity("sample"), sample_id)
+        sample = fetch_record(session, "sample", sample_id)
         if sample["status"] not in ("revise", "rejected"):
             raise bad_transition(f"sample is {sample['status']}; only revise/rejected can resubmit")
         session.update(
@@ -137,7 +137,7 @@ def resubmit_sample(
             action="sample.resubmit",
             expect={"status": str(sample["status"])},
         )
-        resent = get_record(session, entity("sample"), sample_id)
+        resent = fetch_record(session, "sample", sample_id)
         resent["verdict"] = "resubmitted"
         return resent
 
@@ -145,7 +145,7 @@ def resubmit_sample(
 def verify_comment(session: Session, comment_id: int, *, actor: str) -> Payload:
     """Verify an addressed fit comment against the corrected sample."""
     with session.transaction():
-        comment = get_record(session, entity("fit-comment"), comment_id)
+        comment = fetch_record(session, "fit-comment", comment_id)
         if comment["status"] != "addressed":
             raise bad_transition(f"fit comment is {comment['status']}; only addressed can verify")
         session.update(
@@ -155,7 +155,7 @@ def verify_comment(session: Session, comment_id: int, *, actor: str) -> Payload:
             action="fit-comment.verify",
             expect={"status": "addressed"},
         )
-        verified = get_record(session, entity("fit-comment"), comment_id)
+        verified = fetch_record(session, "fit-comment", comment_id)
         verified["verdict"] = "verified"
         return verified
 
@@ -167,7 +167,7 @@ def approval_gate(session: Session, style_id: int, *, as_of: date) -> BoardResul
     sample is missing, a sent sample past due is overdue, and the gate
     opens only when PP is approved.
     """
-    style = get_record(session, entity("style"), style_id)
+    style = fetch_record(session, "style", style_id)
     approval_gate_rows = session.fetchall(
         "SELECT kind, code, status, round_no, sent_date, due_date FROM samples"
         " WHERE style_id = ? AND kind IN ('proto', 'fit', 'pp')"

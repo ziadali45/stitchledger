@@ -9,7 +9,7 @@ from stitchledger import validate as v
 from stitchledger.boards import board
 from stitchledger.domain_fabric import roll_position
 from stitchledger.errors import refuse
-from stitchledger.records import create_record, get_record
+from stitchledger.records import create_record, fetch_record
 from stitchledger.render import Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int
@@ -28,7 +28,7 @@ def return_remnant(
     if remnant_amount <= 0:
         refuse("bad_remnant", "remnant metres must be positive")
     with session.transaction():
-        roll = get_record(session, entity("fabric-roll"), roll_key)
+        roll = fetch_record(session, "fabric-roll", roll_key)
         position = roll_position(session, row_int(roll, "id"))
         issued = row_decimal(position, "issued_m")
         if issued <= 0:

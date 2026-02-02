@@ -20,9 +20,8 @@ from stitchledger import validate as v
 from stitchledger.calc_packing import pack_sizes, ratio_contents, stowage_fields
 from stitchledger.domain_grading import parse_ratio_spec
 from stitchledger.errors import refuse
-from stitchledger.records import get_record
+from stitchledger.records import fetch_record
 from stitchledger.render import BoardResult, Payload
-from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int
 
 
@@ -41,7 +40,7 @@ def mixed_carton_plan(
 ) -> BoardResult:
     """Fewest ratio-plus-solid cartons per colour for one order."""
     per_carton = v.positive_int(pieces_per_carton, "pieces_per_carton")
-    mixed_carton_order = get_record(session, entity("purchase-order"), po_id)
+    mixed_carton_order = fetch_record(session, "purchase-order", po_id)
     matrix = session.fetchall(
         "SELECT colour, size, SUM(quantity) AS qty FROM po_lines"
         " WHERE po_id = :po_id GROUP BY colour, size ORDER BY colour, size",
@@ -116,7 +115,7 @@ def carton_weight_plan(
     tolerance = v.decimal_range(
         variance_tolerance_pct, "variance_tolerance_pct", "0", "100", allow_zero=True
     )
-    carton_weight_order = get_record(session, entity("purchase-order"), po_id)
+    carton_weight_order = fetch_record(session, "purchase-order", po_id)
     carton_weight_cartons = session.fetchall(
         "SELECT code, colour, quantity, gross_weight_kg, status FROM cartons"
         " WHERE po_id = :po_id AND status != 'held' ORDER BY code",
@@ -197,7 +196,7 @@ def container_load_plan(
     carton_volume = v.decimal_range(carton_cbm, "carton_cbm", "0.001", "10")
     container_volume = v.decimal_range(container_cbm, "container_cbm", "1", "200")
     payload = v.decimal_range(max_payload_kg, "max_payload_kg", "10", "100000")
-    container_load_order = get_record(session, entity("purchase-order"), po_id)
+    container_load_order = fetch_record(session, "purchase-order", po_id)
     container_load_row = session.fetchone(
         "SELECT COUNT(*) AS cartons, COALESCE(SUM(quantity), 0) AS pieces,"
         " COALESCE(dec_sum(gross_weight_kg), '0') AS gross_kg,"

@@ -14,7 +14,7 @@ from datetime import date
 
 from stitchledger import validate as v
 from stitchledger.errors import refuse
-from stitchledger.records import create_record, get_record, transition_record, update_record
+from stitchledger.records import create_record, fetch_record, transition_record, update_record
 from stitchledger.render import BoardResult, Payload, verdict_payload
 from stitchledger.specs import entity
 from stitchledger.store import Row, Session, require_row, row_int
@@ -25,7 +25,7 @@ _OPEN = ("confirmed", "in_production")
 
 
 def _open_order(session: Session, po_id: object) -> Row:
-    order = get_record(session, entity("purchase-order"), po_id)
+    order = fetch_record(session, "purchase-order", po_id)
     if order["status"] not in _OPEN:
         refuse(
             "order_not_open",
@@ -79,7 +79,7 @@ def propose_amendment(session: Session, raw: dict[str, object], *, actor: str) -
 
 def approve_amendment(session: Session, amendment_id: int, *, actor: str) -> Payload:
     """Approve a proposed amendment (approver only)."""
-    amendment = get_record(session, entity("order-amendment"), amendment_id)
+    amendment = fetch_record(session, "order-amendment", amendment_id)
     if amendment["status"] != "proposed":
         refuse(
             "amendment_not_proposed",
@@ -113,7 +113,7 @@ def apply_amendment(session: Session, amendment_id: int, *, as_of: str, actor: s
     """
     as_of_date = v.parse_date(as_of, "as_of")
     with session.transaction():
-        amendment = get_record(session, entity("order-amendment"), amendment_id)
+        amendment = fetch_record(session, "order-amendment", amendment_id)
         if amendment["status"] != "approved":
             refuse(
                 "amendment_not_approved",
@@ -184,7 +184,7 @@ def amendment_impact(session: Session, po_id: int) -> BoardResult:
     Impact is measured against the order as it stands, so a stack of
     proposals shows what approving each one would do today.
     """
-    order = get_record(session, entity("purchase-order"), po_id)
+    order = fetch_record(session, "purchase-order", po_id)
     amendment_impact_rows = session.fetchall(
         "SELECT code, kind, new_quantity, new_price_cents, new_ship_date, status"
         " FROM order_amendments WHERE po_id = ?"

@@ -14,7 +14,7 @@ from decimal import ROUND_HALF_EVEN, Decimal
 
 from stitchledger import validate as v
 from stitchledger.errors import bad_transition, refuse
-from stitchledger.records import create_record, get_record, resolve_ref
+from stitchledger.records import create_record, fetch_record, get_record, resolve_ref
 from stitchledger.render import BoardResult, Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
@@ -36,7 +36,7 @@ def create_lc_milestone(session: Session, raw: dict[str, object], *, actor: str)
     """Create one milestone with amount derived from PO value and share."""
     with session.transaction():
         po_id = resolve_ref(session, "purchase_orders", raw.get("po_id"), "po_id")
-        create_lc_order = get_record(session, entity("purchase-order"), po_id)
+        create_lc_order = fetch_record(session, "purchase-order", po_id)
         pct_bp = v.bp_range(raw.get("pct_bp", 0), "pct_bp")
         existing = _milestone_rows(session, po_id)
         allocated_bp = sum(row_int(row, "pct_bp") for row in existing)
@@ -70,7 +70,7 @@ def create_lc_milestone(session: Session, raw: dict[str, object], *, actor: str)
 
 def lc_schedule(session: Session, po_id: int, *, as_of: date) -> BoardResult:
     """Milestone schedule with due/overdue derivation as of a date."""
-    lc_schedule_order = get_record(session, entity("purchase-order"), po_id)
+    lc_schedule_order = fetch_record(session, "purchase-order", po_id)
     lc_schedule_rows = _milestone_rows(session, po_id)
     lc_schedule_value = po_value_cents(lc_schedule_order)
     scheduled = sum(row_int(row, "amount_cents") for row in lc_schedule_rows)
@@ -104,7 +104,7 @@ def move_lc_milestone(session: Session, key: object, *, to_status: str, actor: s
     if to_status not in allowed:
         raise bad_transition(f"milestone cannot move to {to_status} here")
     with session.transaction():
-        milestone = get_record(session, entity("lc-milestone"), key)
+        milestone = fetch_record(session, "lc-milestone", key)
         if milestone["status"] not in allowed[to_status]:
             raise bad_transition(
                 f"lc-milestone is {milestone['status']}, cannot move to {to_status}"
@@ -121,7 +121,7 @@ def move_lc_milestone(session: Session, key: object, *, to_status: str, actor: s
 
 def cost_variance(session: Session, po_id: int) -> BoardResult:
     """Actual cost by category versus target cost and order value."""
-    cost_variance_order = get_record(session, entity("purchase-order"), po_id)
+    cost_variance_order = fetch_record(session, "purchase-order", po_id)
     style = get_record(session, entity("style"), row_int(cost_variance_order, "style_id"))
     cost_variance_rows = session.fetchall(
         "SELECT category, SUM(amount_cents) AS total, COUNT(*) AS entries"
@@ -164,7 +164,7 @@ def cost_variance(session: Session, po_id: int) -> BoardResult:
 
 def buyer_scorecard(session: Session, buyer_id: int, *, as_of: date) -> BoardResult:
     """Orders, shipment punctuality, payment behaviour and findings."""
-    buyer = get_record(session, entity("buyer"), buyer_id)
+    buyer = fetch_record(session, "buyer", buyer_id)
     buyer_scorecard_orders = session.fetchall(
         "SELECT id, code, quantity, unit_price_cents, ship_date, status FROM purchase_orders"
         " WHERE buyer_id = ? ORDER BY ship_date",

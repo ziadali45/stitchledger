@@ -17,9 +17,8 @@ from stitchledger import domain_dispatch as dd
 from stitchledger import validate as v
 from stitchledger.dates import business_days_between
 from stitchledger.errors import refuse
-from stitchledger.records import get_record
+from stitchledger.records import fetch_record
 from stitchledger.render import BoardResult, Payload
-from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int
 
 
@@ -107,7 +106,7 @@ def capacity_by_week(
 
 def tna_slack(session: Session, po_id: int, *, as_of: date) -> BoardResult:
     """Critical-path slack: pending TNA work versus business days to ship."""
-    tna_slack_order = get_record(session, entity("purchase-order"), po_id)
+    tna_slack_order = fetch_record(session, "purchase-order", po_id)
     ship = v.parse_date(tna_slack_order["ship_date"], "ship_date")
     tasks = session.fetchall(
         "SELECT name, planned_date, status, owner FROM tna_tasks WHERE po_id = ?"
@@ -153,7 +152,7 @@ def _sum_by(session: Session, sql: str, params: tuple[str | int | None, ...]) ->
 
 def material_requirements(session: Session, po_id: int) -> BoardResult:
     """Explode the BOM for one order and net against committed stock."""
-    material_requirements_order = get_record(session, entity("purchase-order"), po_id)
+    material_requirements_order = fetch_record(session, "purchase-order", po_id)
     style_id = row_int(material_requirements_order, "style_id")
     material_requirements_quantity = row_int(material_requirements_order, "quantity")
     bom = session.fetchall(
