@@ -14,7 +14,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.errors import bad_transition, refuse
-from stitchledger.records import get_record
+from stitchledger.records import fetch_record, get_record
 from stitchledger.render import BoardResult, Payload, verdict_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, require_row, row_int
@@ -38,7 +38,7 @@ def complete_job(
     )
     cost_cents = v.money_range(cost, "cost", allow_zero=True)
     with session.transaction():
-        job = get_record(session, entity("maintenance-job"), job_id)
+        job = fetch_record(session, "maintenance-job", job_id)
         if job["status"] not in ("scheduled", "in_progress"):
             raise bad_transition(
                 f"maintenance job is {job['status']}; only open jobs complete", status=job["status"]
@@ -61,7 +61,7 @@ def complete_job(
             action="maintenance-job.complete",
             expect={"status": str(job["status"])},
         )
-        done = get_record(session, entity("maintenance-job"), job_id)
+        done = fetch_record(session, "maintenance-job", job_id)
         machine = get_record(session, entity("machine"), row_int(job, "machine_id"))
     return verdict_payload("done", **done, machine_code=machine["code"])
 
@@ -145,7 +145,7 @@ def machine_board(session: Session, *, as_of: str) -> BoardResult:
 
 def machine_history(session: Session, machine_id: int) -> BoardResult:
     """Job history and lifetime totals for one machine."""
-    machine = get_record(session, entity("machine"), machine_id)
+    machine = fetch_record(session, "machine", machine_id)
     machine_history_rows = session.fetchall(
         "SELECT code, kind, scheduled_date, completed_date, downtime_minutes,"
         " cost_cents, status FROM maintenance_jobs WHERE machine_id = ?"

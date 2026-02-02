@@ -20,7 +20,7 @@ from stitchledger.boards import board
 from stitchledger.domain_dispatch import OPEN_PO_WHERE
 from stitchledger.domain_quality import shipment_release_check
 from stitchledger.errors import refuse
-from stitchledger.records import create_record, get_record, transition_record
+from stitchledger.records import create_record, fetch_record, get_record, transition_record
 from stitchledger.render import BoardResult, Payload, dated_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
@@ -73,7 +73,7 @@ def book_shipment(session: Session, raw: dict[str, object], *, actor: str) -> Pa
 def advance_booking(session: Session, booking_id: int, *, to_status: str, actor: str) -> Payload:
     """Move a booking forward; loading checks audit release and packing."""
     with session.transaction():
-        booking = get_record(session, entity("shipment-booking"), booking_id)
+        booking = fetch_record(session, "shipment-booking", booking_id)
         if to_status == "loaded":
             po_id = row_int(booking, "po_id")
             release = shipment_release_check(session, po_id)
@@ -102,7 +102,7 @@ def reschedule_booking(
     """Move an unloaded booking to new dates, keeping date order rules."""
     _booking_dates({"etd": etd, "eta": eta, "cutoff_date": cutoff_date})
     with session.transaction():
-        booking = get_record(session, entity("shipment-booking"), booking_id)
+        booking = fetch_record(session, "shipment-booking", booking_id)
         if booking["status"] not in ("booked", "confirmed"):
             refuse(
                 "booking_locked",
@@ -115,7 +115,7 @@ def reschedule_booking(
             action="shipment-booking.reschedule",
             expect={"status": str(booking["status"])},
         )
-        moved = get_record(session, entity("shipment-booking"), booking_id)
+        moved = fetch_record(session, "shipment-booking", booking_id)
         moved["verdict"] = "rescheduled"
         return moved
 
@@ -165,7 +165,7 @@ def quote_comparison(session: Session, po_id: int, *, cbm: str, as_of: date) -> 
     overall is useless if it lands after the buyer deadline.
     """
     volume = v.decimal_range(cbm, "cbm", low="0.001", high="100000")
-    quote_comparison_order = get_record(session, entity("purchase-order"), po_id)
+    quote_comparison_order = fetch_record(session, "purchase-order", po_id)
     ship_date = v.parse_date(quote_comparison_order["ship_date"], "ship_date")
     quote_comparison_rows = session.fetchall(
         "SELECT code, carrier, method, origin, destination, rate_cents_per_cbm,"

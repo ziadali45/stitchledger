@@ -20,9 +20,8 @@ from stitchledger import validate as v
 from stitchledger.boards import board
 from stitchledger.dates import business_days_between
 from stitchledger.domain_dispatch import OPEN_PO_WHERE
-from stitchledger.records import get_record
+from stitchledger.records import fetch_record
 from stitchledger.render import BoardResult, Payload
-from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int
 
 # Stage aggregates for one order, in physical sequence. Each query is a
@@ -61,7 +60,7 @@ def _final_result(session: Session, po_id: int) -> str:
 
 def order_readiness(session: Session, po_id: int, *, as_of: date) -> BoardResult:
     """Stage-by-stage shipment readiness with named blockers."""
-    order_readiness_order = get_record(session, entity("purchase-order"), po_id)
+    order_readiness_order = fetch_record(session, "purchase-order", po_id)
     order_readiness_quantity = row_int(order_readiness_order, "quantity")
     ship = v.parse_date(order_readiness_order["ship_date"], "ship_date")
     stages: list[Payload] = []
@@ -112,7 +111,7 @@ def required_output(
     session: Session, po_id: int, *, as_of: date, efficiency_bp: int = 8000
 ) -> BoardResult:
     """Pieces per business day still needed versus demonstrated rate."""
-    required_output_order = get_record(session, entity("purchase-order"), po_id)
+    required_output_order = fetch_record(session, "purchase-order", po_id)
     required_output_quantity = row_int(required_output_order, "quantity")
     ship = v.parse_date(required_output_order["ship_date"], "ship_date")
     efficiency = Decimal(v.bp_range(efficiency_bp, "efficiency_bp")) / Decimal(10000)

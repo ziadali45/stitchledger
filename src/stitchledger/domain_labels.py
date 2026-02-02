@@ -15,7 +15,7 @@ import math
 
 from stitchledger import validate as v
 from stitchledger.errors import bad_transition, fail, refuse
-from stitchledger.records import create_record, get_record
+from stitchledger.records import create_record, fetch_record
 from stitchledger.render import BoardResult, Payload, wrap_board_result
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
@@ -125,7 +125,7 @@ def payload_text(prefix: str, serial: int) -> str:
 def print_batch(session: Session, batch_id: int, *, actor: str) -> Payload:
     """Mark a batch printed and return its first/last payloads."""
     with session.transaction():
-        batch = get_record(session, entity("label-batch"), batch_id)
+        batch = fetch_record(session, "label-batch", batch_id)
         if batch["status"] != "issued":
             raise bad_transition(f"label batch is {batch['status']}; only issued can print")
         session.update(
@@ -135,7 +135,7 @@ def print_batch(session: Session, batch_id: int, *, actor: str) -> Payload:
             action="label-batch.print",
             expect={"status": "issued"},
         )
-        printed = get_record(session, entity("label-batch"), batch_id)
+        printed = fetch_record(session, "label-batch", batch_id)
         start = row_int(batch, "start_serial")
         end = _range_end(start, row_int(batch, "label_count"))
         printed["first_payload"] = payload_text(str(batch["prefix"]), start)
@@ -148,7 +148,7 @@ def void_batch(session: Session, batch_id: int, *, reason: str, actor: str) -> P
     """Void a batch, freeing its serial range for reallocation."""
     text = v.require_text(reason, "reason")
     with session.transaction():
-        batch = get_record(session, entity("label-batch"), batch_id)
+        batch = fetch_record(session, "label-batch", batch_id)
         if batch["status"] not in ("issued", "printed"):
             raise bad_transition(f"label batch is {batch['status']}; cannot void")
         session.update(
@@ -158,14 +158,14 @@ def void_batch(session: Session, batch_id: int, *, reason: str, actor: str) -> P
             action="label-batch.void",
             expect={"status": str(batch["status"])},
         )
-        voided = get_record(session, entity("label-batch"), batch_id)
+        voided = fetch_record(session, "label-batch", batch_id)
         voided["verdict"] = "void"
         return voided
 
 
 def label_payload(session: Session, batch_id: int, *, serial: int) -> BoardResult:
     """Payload for one serial, refusing serials outside the batch range."""
-    batch = get_record(session, entity("label-batch"), batch_id)
+    batch = fetch_record(session, "label-batch", batch_id)
     start = row_int(batch, "start_serial")
     end = _range_end(start, row_int(batch, "label_count"))
     if not start <= serial <= end:
@@ -224,7 +224,7 @@ def serial_audit(session: Session, *, prefix: str) -> BoardResult:
 def label_plan(session: Session, po_id: int, *, pieces_per_carton: int) -> BoardResult:
     """Labels an order needs by kind against live allocated batches."""
     per_carton = v.positive_int(pieces_per_carton, "pieces_per_carton")
-    label_plan_order = get_record(session, entity("purchase-order"), po_id)
+    label_plan_order = fetch_record(session, "purchase-order", po_id)
     label_plan_quantity = row_int(label_plan_order, "quantity")
     label_plan_cartons = math.ceil(label_plan_quantity / per_carton)
     needed = {

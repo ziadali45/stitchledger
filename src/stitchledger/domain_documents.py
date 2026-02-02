@@ -16,15 +16,14 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.records import get_record
+from stitchledger.records import fetch_record
 from stitchledger.render import BoardResult, Payload
-from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
 
 def shipment_documents(session: Session, shipment_id: int) -> BoardResult:
     """Document completeness for one shipment, missing pieces named."""
-    shipment = get_record(session, entity("shipment"), shipment_id)
+    shipment = fetch_record(session, "shipment", shipment_id)
     po_id = row_int(shipment, "po_id")
     shipment_documents_quantity = row_int(shipment, "quantity")
     shipment_documents_cartons = session.fetchone(

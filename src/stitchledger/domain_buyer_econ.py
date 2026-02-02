@@ -28,9 +28,8 @@ from decimal import Decimal
 from stitchledger import domain_dispatch as dd
 from stitchledger import validate as v
 from stitchledger.boards import board
-from stitchledger.records import get_record
+from stitchledger.records import fetch_record
 from stitchledger.render import BoardResult
-from stitchledger.specs import entity
 from stitchledger.store import Session, require_row, row_int
 
 AGEING_BUCKETS = ("current", "1_30", "31_60", "61_90", "over_90")
@@ -101,7 +100,7 @@ def _bucket(days_overdue: int) -> str:
 
 def buyer_payment_profile(session: Session, buyer_id: int, *, as_of: date) -> BoardResult:
     """Invoice ageing, weighted days overdue and penalty recovery."""
-    buyer = get_record(session, entity("buyer"), buyer_id)
+    buyer = fetch_record(session, "buyer", buyer_id)
     buyer_payment_invoices = session.fetchall(
         "SELECT code, amount_cents, paid_cents, due_date, status FROM invoices"
         " WHERE buyer_id = :buyer_id AND status != 'void' ORDER BY due_date, code",
@@ -196,7 +195,7 @@ def credit_headroom(
     """Exposure against a stated credit limit, with a proposed order."""
     credit_headroom_limit = v.positive_int(credit_limit_cents, "credit_limit_cents")
     proposed = v.nonnegative_int(proposed_order_cents, "proposed_order_cents")
-    buyer = get_record(session, entity("buyer"), buyer_id)
+    buyer = fetch_record(session, "buyer", buyer_id)
     row = session.fetchone(
         "SELECT" + dd.ORDER_VALUE_SUBQUERY +  # noqa: S608
         "   WHERE buyer_id = :buyer_id AND status IN ('confirmed','in_production')), 0)"

@@ -15,6 +15,7 @@ from stitchledger.errors import bad_transition, duplicate, fail, refuse
 from stitchledger.record_coerce import coerce, coerce_field, get_record, present, resolve_ref
 from stitchledger.render import Payload
 from stitchledger.spec_types import Entity, role_can
+from stitchledger.specs import entity as _entity
 from stitchledger.store import Session, Value, now_iso, row_decimal, row_int, row_text
 
 Row = dict[str, object]
@@ -24,6 +25,7 @@ __all__ = [
     "coerce_field",
     "create_record",
     "decimal_of",
+    "fetch_record",
     "get_record",
     "list_records",
     "present",
@@ -32,6 +34,16 @@ __all__ = [
     "transition_record",
     "update_record",
 ]
+
+
+def fetch_record(session: Session, entity_name: str, key: object) -> Row:
+    """One record by entity name and id-or-code key.
+
+    Domain rules name the entity they read; resolving the
+    declaration here keeps that lookup in one home instead of
+    repeating ``get_record(session, entity(name), key)`` per rule.
+    """
+    return get_record(session, _entity(entity_name), key)
 
 
 def create_record(

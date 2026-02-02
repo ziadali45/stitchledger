@@ -16,9 +16,8 @@ from decimal import Decimal
 
 from stitchledger import domain_dispatch as dd
 from stitchledger import validate as v
-from stitchledger.records import get_record
+from stitchledger.records import fetch_record
 from stitchledger.render import BoardResult, Payload, verdict_payload
-from stitchledger.specs import entity
 from stitchledger.store import Session, require_row, row_int
 
 SEVERITY_WEIGHT = {"critical": 5, "major": 2, "minor": 1}
@@ -127,7 +126,7 @@ def audit_readiness(session: Session, po_id: int) -> BoardResult:
     under 1% of quantity 15. Every component is stated so the score
     can be argued with, not just quoted.
     """
-    audit_readiness_order = get_record(session, entity("purchase-order"), po_id)
+    audit_readiness_order = fetch_record(session, "purchase-order", po_id)
     row = session.fetchone(
         "SELECT"
         " (SELECT result FROM inspections WHERE po_id = ?"

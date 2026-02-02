@@ -14,9 +14,8 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.domain_incentives import validate_period
-from stitchledger.records import get_record
+from stitchledger.records import fetch_record
 from stitchledger.render import BoardResult, Payload
-from stitchledger.specs import entity
 from stitchledger.store import Session, require_row, row_int
 
 TRAINING_GAIN_BP_PER_SESSION = 500
@@ -29,7 +28,7 @@ def attendance_impact(session: Session, line_id: int, *, period: str) -> BoardRe
     missing operator-hours, so the estimate uses the line's own rate.
     """
     period = validate_period(period)
-    line = get_record(session, entity("sewing-line"), line_id)
+    line = fetch_record(session, "sewing-line", line_id)
     roster = row_int(line, "operators")
     row = session.fetchone(
         "SELECT COUNT(*) AS entry_hours, COALESCE(SUM(produced), 0) AS produced,"

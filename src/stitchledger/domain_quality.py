@@ -7,7 +7,7 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.calc_quality import aql_plan
 from stitchledger.errors import bad_transition, refuse
-from stitchledger.records import create_record, get_record
+from stitchledger.records import create_record, fetch_record, get_record
 from stitchledger.render import Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
@@ -49,7 +49,7 @@ def record_result(
     defects = v.nonnegative_int(defects_found, "defects_found")
     day = v.parse_date(inspected_date, "inspected_date").isoformat()
     with session.transaction():
-        inspection = get_record(session, entity("inspection"), key)
+        inspection = fetch_record(session, "inspection", key)
         if inspection["status"] != "open":
             raise bad_transition(f"inspection is {inspection['status']}, not open")
         if defects > row_int(inspection, "sample_size"):

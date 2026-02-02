@@ -13,7 +13,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.errors import fail, out_of_range, refuse
-from stitchledger.records import create_record, get_record
+from stitchledger.records import create_record, fetch_record
 from stitchledger.render import BoardResult, Payload, wrap_board_result
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int
@@ -29,7 +29,7 @@ def grade_chart(session: Session, style_id: int, *, base_size: str) -> BoardResu
     rows whose stored base_value disagrees beyond tolerance, which is how
     a hand-edited size is caught.
     """
-    style = get_record(session, entity("style"), style_id)
+    style = fetch_record(session, "style", style_id)
     grade_chart_rows = session.fetchall(
         "SELECT size, measurement, base_value, grade_step, tolerance FROM grade_rules"
         " WHERE style_id = ? ORDER BY measurement, id",
@@ -130,7 +130,7 @@ def allocate_matrix(
     pairs = parse_ratio_spec(ratio_spec)
     colour = v.require_text(colour, "colour", max_len=100)
     with session.transaction():
-        matrix_order = get_record(session, entity("purchase-order"), po_id)
+        matrix_order = fetch_record(session, "purchase-order", po_id)
         existing = session.fetchall(
             "SELECT id, size, quantity FROM po_lines WHERE po_id = ? AND colour = ? ORDER BY id",
             (po_id, colour),

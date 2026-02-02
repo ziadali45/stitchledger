@@ -13,9 +13,8 @@ from datetime import date
 
 from stitchledger import validate as v
 from stitchledger.errors import bad_transition, refuse
-from stitchledger.records import get_record
+from stitchledger.records import fetch_record
 from stitchledger.render import BoardResult, Payload, verdict_payload
-from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
 _OPEN = ("sent", "partially_received")
@@ -39,7 +38,7 @@ def receive_subcontract(
     if received_qty + rejected_qty == 0:
         refuse("empty_receipt", "a receipt must account for at least one piece")
     with session.transaction():
-        order = get_record(session, entity("subcontract-order"), order_id)
+        order = fetch_record(session, "subcontract-order", order_id)
         if order["status"] not in _OPEN:
             raise bad_transition(
                 f"subcontract order is {order['status']}; receipts need an open order",
@@ -70,7 +69,7 @@ def receive_subcontract(
             action="subcontract-order.receive",
             expect={"status": str(order["status"])},
         )
-        updated = get_record(session, entity("subcontract-order"), order_id)
+        updated = fetch_record(session, "subcontract-order", order_id)
     outstanding = (
         row_int(updated, "quantity")
         - row_int(updated, "received_qty")
@@ -91,7 +90,7 @@ def receive_subcontract(
 def close_subcontract(session: Session, order_id: int, *, actor: str) -> Payload:
     """Close a fully accounted subcontract order for payment."""
     with session.transaction():
-        order = get_record(session, entity("subcontract-order"), order_id)
+        order = fetch_record(session, "subcontract-order", order_id)
         accounted = row_int(order, "received_qty") + row_int(order, "rejected_qty")
         if order["status"] != "received" or accounted != row_int(order, "quantity"):
             refuse(
@@ -107,7 +106,7 @@ def close_subcontract(session: Session, order_id: int, *, actor: str) -> Payload
             action="subcontract-order.close",
             expect={"status": "received"},
         )
-        closed = get_record(session, entity("subcontract-order"), order_id)
+        closed = fetch_record(session, "subcontract-order", order_id)
     return verdict_payload("closed", **closed, payable_cents=_payable(closed))
 
 

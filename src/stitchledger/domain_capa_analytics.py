@@ -21,9 +21,8 @@ from decimal import Decimal
 from stitchledger import domain_dispatch as dd
 from stitchledger import validate as v
 from stitchledger.boards import board
-from stitchledger.records import get_record
+from stitchledger.records import fetch_record
 from stitchledger.render import BoardResult
-from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
 SEVERITY_WEIGHT = {"critical": 10, "major": 4, "minor": 1}
@@ -146,7 +145,7 @@ def repeat_finding_board(
 
 def buyer_audit_profile(session: Session, buyer_id: int, *, as_of: date) -> BoardResult:
     """One buyer's audit position: findings, CAPA closure, overdue load."""
-    buyer = get_record(session, entity("buyer"), buyer_id)
+    buyer = fetch_record(session, "buyer", buyer_id)
     findings = session.fetchall(
         "SELECT severity, status, COUNT(*) AS n FROM audit_findings"
         " WHERE buyer_id = ? GROUP BY severity, status",

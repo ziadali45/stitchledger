@@ -32,9 +32,8 @@ from stitchledger import domain_dispatch as dd
 from stitchledger import validate as v
 from stitchledger.engine import poisson_acceptance
 from stitchledger.errors import refuse
-from stitchledger.records import get_record
+from stitchledger.records import fetch_record
 from stitchledger.render import BoardResult, Payload, board_payload
-from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
 STATES = ("normal", "tightened", "reduced", "discontinued")
@@ -188,7 +187,7 @@ def switching_board(session: Session, *, as_of: date) -> BoardResult:
 
 def buyer_switching(session: Session, buyer_id: int, *, as_of: date) -> BoardResult:
     """One buyer's switching replay, lot by lot with every trigger."""
-    buyer = get_record(session, entity("buyer"), buyer_id)
+    buyer = fetch_record(session, "buyer", buyer_id)
     buyer_switching_lots = [
         lot
         for lot in _buyer_lots(session).get(str(buyer["code"]), [])
@@ -231,7 +230,7 @@ def rectifying_plan(session: Session, po_id: int, *, defect_rate_pct: str = "2.5
     diluted by the uninspected remainder.
     """
     rate_pct = v.decimal_range(defect_rate_pct, "defect_rate_pct", "0", "100", allow_zero=True)
-    plan_order = get_record(session, entity("purchase-order"), po_id)
+    plan_order = fetch_record(session, "purchase-order", po_id)
     rectifying_row = session.fetchone(
         "SELECT code, kind, lot_size, sample_size, accept_no, status, result"
         " FROM inspections WHERE po_id = :po_id AND kind IN ('final', 'pre_shipment')"

@@ -7,7 +7,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.errors import bad_transition, fail, refuse
-from stitchledger.records import get_record
+from stitchledger.records import fetch_record, get_record
 from stitchledger.render import Payload
 from stitchledger.specs import entity
 from stitchledger.specs_ops import STAGES
@@ -18,7 +18,7 @@ def move_bundle(session: Session, key: object, *, to_stage: str, actor: str) -> 
     """Advance a bundle exactly one stage; skipping stages is refused."""
     v.require_choice(to_stage, "to_stage", STAGES)
     with session.transaction():
-        bundle = get_record(session, entity("bundle"), key)
+        bundle = fetch_record(session, "bundle", key)
         if bundle["status"] in {"shipped", "short"}:
             raise bad_transition(f"bundle is {bundle['status']} and cannot move")
         current = STAGES.index(str(bundle["stage"]))
@@ -67,7 +67,7 @@ def line_efficiency(session: Session, line_id: int, *, entry_date: date) -> Payl
     Earned minutes use each PO's style SMV, aggregated in SQL by style so
     a mixed-style day is not credited at one blended rate.
     """
-    line = get_record(session, entity("sewing-line"), line_id)
+    line = fetch_record(session, "sewing-line", line_id)
     line_efficiency_rows = session.fetchall(
         "SELECT pe.po_id, po.code AS po_code, st.smv_minutes,"
         " SUM(pe.produced) AS produced, SUM(pe.defects) AS defects,"
@@ -124,7 +124,7 @@ def hourly_profile(session: Session, line_id: int, *, entry_date: date) -> Paylo
 
 def cut_reconciliation(session: Session, po_id: int) -> Payload:
     """Ordered vs planned vs bundled vs packed vs shipped for one PO."""
-    cut_reconciliation_order = get_record(session, entity("purchase-order"), po_id)
+    cut_reconciliation_order = fetch_record(session, "purchase-order", po_id)
     cut_reconciliation_row = session.fetchone(
         "SELECT"
         " COALESCE((SELECT SUM(planned_qty) FROM cut_plans WHERE po_id = ?"
