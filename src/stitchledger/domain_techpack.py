@@ -12,15 +12,14 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.records import get_record
+from stitchledger.records import fetch_record
 from stitchledger.render import BoardResult
-from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int
 
 
 def tech_pack_check(session: Session, style_id: int) -> BoardResult:
     """Completeness verdict for one style tech pack, gaps named."""
-    style = get_record(session, entity("style"), style_id)
+    style = fetch_record(session, "style", style_id)
     bom = session.fetchall(
         "SELECT item_kind, item_code, consumption, wastage_bp, unit_cost_cents"
         " FROM bom_lines WHERE style_id = ? ORDER BY item_kind, item_code",

@@ -17,9 +17,8 @@ from stitchledger import domain_dispatch as dd
 from stitchledger import validate as v
 from stitchledger.boards import board
 from stitchledger.errors import fail
-from stitchledger.records import get_record
+from stitchledger.records import fetch_record
 from stitchledger.render import BoardResult, Payload, dated_payload
-from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
 
@@ -70,7 +69,7 @@ def certificate_expiry(session: Session, *, as_of: date, warn_days: int = 90) ->
 
 def buyer_compliance(session: Session, buyer_id: int, *, as_of: date) -> BoardResult:
     """Audit readiness for one buyer: findings, CAPA and certificates."""
-    buyer = get_record(session, entity("buyer"), buyer_id)
+    buyer = fetch_record(session, "buyer", buyer_id)
     findings = session.fetchall(
         "SELECT severity, status, COUNT(*) AS findings,"
         " SUM(CASE WHEN due_date < ? THEN 1 ELSE 0 END) AS overdue"

@@ -7,15 +7,14 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.domain_tna import close_order, generate_tna, late_risk, tna_status
 from stitchledger.errors import refuse
-from stitchledger.records import get_record
+from stitchledger.records import fetch_record
 from stitchledger.render import Payload
-from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int
 
 
 def po_matrix_check(session: Session, po_id: int) -> Payload:
     """Colour/size matrix must sum to the purchase-order quantity."""
-    po_matrix_order = get_record(session, entity("purchase-order"), po_id)
+    po_matrix_order = fetch_record(session, "purchase-order", po_id)
     po_matrix_row = session.fetchone(
         "SELECT COALESCE(SUM(quantity), 0) AS total, COUNT(*) AS lines"
         " FROM po_lines WHERE po_id = ?",
@@ -57,7 +56,7 @@ def style_cost_rollup(
     labour is SMV x rate. Exact Decimal throughout, cents rounded up once
     at the total so line items always reconcile to the headline.
     """
-    style = get_record(session, entity("style"), style_id)
+    style = fetch_record(session, "style", style_id)
     style_cost_rate = Decimal(v.nonnegative_int(labour_rate_cents_per_minute, "labour_rate"))
     overhead_rate = Decimal(v.bp_range(overhead_bp, "overhead_bp")) / 10_000
     lines = session.fetchall(
@@ -104,7 +103,7 @@ def style_cost_rollup(
 
 def operation_smv_total(session: Session, style_id: int) -> Payload:
     """Bulletin SMV sum versus the style header SMV: drift is reported."""
-    style = get_record(session, entity("style"), style_id)
+    style = fetch_record(session, "style", style_id)
     operation_smv_total_rows = session.fetchall(
         "SELECT machine, smv_minutes FROM operations WHERE style_id = ? ORDER BY seq", (style_id,)
     )

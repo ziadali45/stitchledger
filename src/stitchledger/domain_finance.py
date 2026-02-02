@@ -8,7 +8,7 @@ from stitchledger import domain_dispatch as dd
 from stitchledger import validate as v
 from stitchledger.domain_quality import require_releasable
 from stitchledger.errors import bad_transition, fail, refuse
-from stitchledger.records import create_record, get_record, resolve_ref
+from stitchledger.records import create_record, fetch_record, get_record, resolve_ref
 from stitchledger.render import Payload, dated_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
@@ -18,7 +18,7 @@ def pay_invoice(session: Session, key: object, *, amount: object, actor: str) ->
     """Record a payment; overpayment and paying a void invoice refuse."""
     cents = v.money_range(amount, "amount")
     with session.transaction():
-        invoice = get_record(session, entity("invoice"), key)
+        invoice = fetch_record(session, "invoice", key)
         if invoice["status"] in {"paid", "void"}:
             raise bad_transition(f"invoice is {invoice['status']} and cannot be paid")
         paid_before = row_int(invoice, "paid_cents")
@@ -101,7 +101,7 @@ def invoice_ageing(session: Session, *, as_of: date) -> Payload:
 
 def buyer_exposure(session: Session, buyer_id: int) -> Payload:
     """Open order value plus outstanding invoices for one buyer."""
-    buyer = get_record(session, entity("buyer"), buyer_id)
+    buyer = fetch_record(session, "buyer", buyer_id)
     buyer_exposure_row = session.fetchone(
         "SELECT" + dd.ORDER_VALUE_SUBQUERY +
         "   WHERE buyer_id = ? AND status IN ('confirmed','in_production')), 0) AS open_orders,"

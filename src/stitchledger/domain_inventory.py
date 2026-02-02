@@ -15,9 +15,8 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.records import get_record
+from stitchledger.records import fetch_record
 from stitchledger.render import BoardResult
-from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int
 
 
@@ -110,7 +109,7 @@ def inventory_value(session: Session) -> BoardResult:
 
 def committed_value(session: Session, po_id: int) -> BoardResult:
     """Fabric held or issued against one order, valued at BOM cost."""
-    committed_value_order = get_record(session, entity("purchase-order"), po_id)
+    committed_value_order = fetch_record(session, "purchase-order", po_id)
     prices = _fabric_prices(session)
     committed_value_rows = session.fetchall(
         "SELECT r.status AS status, r.metres AS metres, f.fabric_code AS fabric_code"

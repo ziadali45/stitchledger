@@ -16,7 +16,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.errors import bad_transition, fail, refuse
-from stitchledger.records import create_record, get_record, resolve_ref
+from stitchledger.records import create_record, fetch_record, get_record, resolve_ref
 from stitchledger.render import BoardResult, Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, require_row, row_decimal, row_int
@@ -137,9 +137,9 @@ def calculate_payouts(
     """Calculate payouts for every active operator on a line, idempotently."""
     period = validate_period(period)
     with session.transaction():
-        scheme = get_record(session, entity("incentive-scheme"), scheme_id)
+        scheme = fetch_record(session, "incentive-scheme", scheme_id)
         line_id = resolve_ref(session, "sewing_lines", line, "line")
-        line_row = get_record(session, entity("sewing-line"), line_id)
+        line_row = fetch_record(session, "sewing-line", line_id)
         created: list[Payload] = []
         skipped = 0
         for operator in _operators(session, line_id):
@@ -186,7 +186,7 @@ def calculate_payouts(
 
 def _move_payout(session: Session, payout_id: int, *, from_status: str, to_status: str) -> Payload:
     with session.transaction():
-        payout = get_record(session, entity("incentive-payout"), payout_id)
+        payout = fetch_record(session, "incentive-payout", payout_id)
         if payout["status"] != from_status:
             raise bad_transition(
                 f"payout is {payout['status']}; only {from_status} can move to {to_status}"
@@ -198,7 +198,7 @@ def _move_payout(session: Session, payout_id: int, *, from_status: str, to_statu
             action=f"incentive-payout.{to_status}",
             expect={"status": from_status},
         )
-        moved = get_record(session, entity("incentive-payout"), payout_id)
+        moved = fetch_record(session, "incentive-payout", payout_id)
         moved["verdict"] = to_status
         moved["amount_usd"] = v.format_money(row_int(moved, "amount_cents"))
         return moved
@@ -253,7 +253,7 @@ def scheme_simulation(
     multiplier = v.require_range(
         v.parse_int(rate_multiplier_bp, "rate_multiplier_bp"), "rate_multiplier_bp", 0, 100_000
     )
-    scheme = get_record(session, entity("incentive-scheme"), scheme_id)
+    scheme = fetch_record(session, "incentive-scheme", scheme_id)
     line_id = resolve_ref(session, "sewing_lines", line, "line")
     totals = _line_period_totals(session, line_id, period)
     scheme_simulation_operators = _operators(session, line_id)

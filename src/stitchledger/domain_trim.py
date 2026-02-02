@@ -18,9 +18,8 @@ from decimal import Decimal
 from stitchledger import domain_dispatch as dd
 from stitchledger import validate as v
 from stitchledger.errors import refuse
-from stitchledger.records import get_record
+from stitchledger.records import fetch_record
 from stitchledger.render import BoardResult, Payload
-from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int
 
 
@@ -131,7 +130,7 @@ def trim_queue(session: Session, *, item_code: object) -> BoardResult:
 
 def order_trim_position(session: Session, po_id: int) -> BoardResult:
     """Where one order stands in every trim queue its style demands."""
-    order_trim_order = get_record(session, entity("purchase-order"), po_id)
+    order_trim_order = fetch_record(session, "purchase-order", po_id)
     items = session.fetchall(
         "SELECT item_code, item_kind, unit FROM bom_lines"
         " WHERE style_id = ? AND item_kind != 'fabric' ORDER BY item_code",

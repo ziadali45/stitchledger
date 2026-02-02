@@ -12,9 +12,8 @@ from stitchledger import validate as v
 from stitchledger.domain_balancing import line_balance, style_operations
 from stitchledger.domain_grading import allocate_ratio
 from stitchledger.errors import refuse
-from stitchledger.records import get_record
+from stitchledger.records import fetch_record
 from stitchledger.render import BoardResult, Payload
-from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int
 
 
@@ -27,9 +26,9 @@ def overtime_plan(
     efficiency_bp: int = 10000,
 ) -> Payload:
     """Extra pieces from overtime minutes at the balanced pitch."""
-    line = get_record(session, entity("sewing-line"), line_id)
+    line = fetch_record(session, "sewing-line", line_id)
     extra = v.positive_int(extra_minutes, "extra_minutes")
-    style = get_record(session, entity("style"), style_id)
+    style = fetch_record(session, "style", style_id)
     balance = line_balance(
         session,
         row_int(style, "id"),
@@ -73,8 +72,8 @@ def line_rebalance_plan(
     declared headcount is stated beside required so the moves are
     named per operation, not just totalled.
     """
-    style = get_record(session, entity("style"), style_id)
-    line = get_record(session, entity("sewing-line"), line_id)
+    style = fetch_record(session, "style", style_id)
+    line = fetch_record(session, "sewing-line", line_id)
     target = v.positive_int(target_hourly_output, "target_hourly_output")
     efficiency = Decimal(v.bp_range(efficiency_bp, "efficiency_bp")) / Decimal(10000)
     if efficiency == 0:

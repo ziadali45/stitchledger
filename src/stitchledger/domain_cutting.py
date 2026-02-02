@@ -14,7 +14,7 @@ from decimal import Decimal
 from stitchledger import domain_dispatch as dd
 from stitchledger import validate as v
 from stitchledger.errors import bad_transition, refuse
-from stitchledger.records import get_record
+from stitchledger.records import fetch_record, get_record
 from stitchledger.render import BoardResult, Payload, wrap_board_result
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int
@@ -22,7 +22,7 @@ from stitchledger.store import Session, row_decimal, row_int
 
 def lay_check(session: Session, cut_plan_id: int) -> BoardResult:
     """Fabric demand of one lay against fabric committed to its order."""
-    plan = get_record(session, entity("cut-plan"), cut_plan_id)
+    plan = fetch_record(session, "cut-plan", cut_plan_id)
     po_id = row_int(plan, "po_id")
     marker = row_decimal(plan, "marker_length_m")
     plies = row_int(plan, "plies")
@@ -79,7 +79,7 @@ def require_lay_covered(session: Session, cut_plan_id: int) -> Payload:
 
 def bundle_tickets(session: Session, po_id: int) -> Payload:
     """Deterministic ticket list for every bundle cut for one order."""
-    bundle_tickets_order = get_record(session, entity("purchase-order"), po_id)
+    bundle_tickets_order = fetch_record(session, "purchase-order", po_id)
     bundle_tickets_rows = session.fetchall(
         "SELECT b.code, b.colour, b.size, b.quantity, b.stage, b.status, c.code AS cut_plan"
         " FROM bundles b JOIN cut_plans c ON c.id = b.cut_plan_id"
@@ -110,7 +110,7 @@ def bundle_tickets(session: Session, po_id: int) -> Payload:
 
 def cut_shortage(session: Session, po_id: int) -> BoardResult:
     """Matrix quantity versus planned, bundled and short pieces by size."""
-    cut_shortage_order = get_record(session, entity("purchase-order"), po_id)
+    cut_shortage_order = fetch_record(session, "purchase-order", po_id)
     matrix = session.fetchall(
         "SELECT colour, size, SUM(quantity) AS qty FROM po_lines WHERE po_id = ?"
         " GROUP BY colour, size ORDER BY colour, size",
@@ -161,7 +161,7 @@ def cut_shortage(session: Session, po_id: int) -> BoardResult:
 def start_cutting(session: Session, key: object, *, actor: str) -> Payload:
     """Start cutting only when reserved/issued fabric covers the lay."""
     with session.transaction():
-        plan = get_record(session, entity("cut-plan"), key)
+        plan = fetch_record(session, "cut-plan", key)
         if plan["status"] != "planned":
             raise bad_transition(
                 f"cut-plan cannot move {plan['status']} -> cutting",

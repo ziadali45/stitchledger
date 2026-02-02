@@ -15,9 +15,8 @@ from datetime import date
 
 from stitchledger import domain_dispatch as dd
 from stitchledger import validate as v
-from stitchledger.records import get_record
+from stitchledger.records import fetch_record
 from stitchledger.render import BoardResult, Payload, dated_payload
-from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
 INSPECTION_KINDS = ("inline", "endline", "final", "fabric", "pre_shipment")
@@ -131,7 +130,7 @@ def first_pass(session: Session, *, kind: object = "") -> BoardResult:
 
 def defect_profile(session: Session, po_id: int) -> BoardResult:
     """One order's defects by category/severity with top defect codes."""
-    defect_profile_order = get_record(session, entity("purchase-order"), po_id)
+    defect_profile_order = fetch_record(session, "purchase-order", po_id)
     defect_rows = session.fetchall(
         "SELECT d.category, d.severity, COALESCE(SUM(d.count), 0) AS defects"
         " FROM defect_records d JOIN inspections i ON i.id = d.inspection_id"

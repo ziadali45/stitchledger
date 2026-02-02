@@ -17,7 +17,7 @@ from decimal import Decimal
 from stitchledger import domain_dispatch as dd
 from stitchledger import validate as v
 from stitchledger.errors import bad_transition, refuse
-from stitchledger.records import create_record, get_record
+from stitchledger.records import create_record, fetch_record, get_record
 from stitchledger.render import BoardResult, Payload, verdict_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int
@@ -70,7 +70,7 @@ def complete_wash(
     measured = v.bp_range(shrinkage_bp, "shrinkage_bp")
     day = v.parse_date(completed_date, "completed_date")
     with session.transaction():
-        batch = get_record(session, entity("wash-batch"), batch_id)
+        batch = fetch_record(session, "wash-batch", batch_id)
         if batch["status"] != "running":
             raise bad_transition(f"wash batch is {batch['status']}; only running can complete")
         recipe = get_record(session, entity("wash-recipe"), row_int(batch, "recipe_id"))
@@ -89,7 +89,7 @@ def complete_wash(
             action="wash-batch.complete",
             expect={"status": "running"},
         )
-        done = get_record(session, entity("wash-batch"), batch_id)
+        done = fetch_record(session, "wash-batch", batch_id)
         done["target_shrinkage_bp"] = target
         done["deviation_bp"] = deviation
         done["verdict"] = result
@@ -100,7 +100,7 @@ def fail_wash(session: Session, batch_id: int, *, reason: str, actor: str) -> Pa
     """Fail a planned/running batch with a recorded reason."""
     text = v.require_text(reason, "reason")
     with session.transaction():
-        batch = get_record(session, entity("wash-batch"), batch_id)
+        batch = fetch_record(session, "wash-batch", batch_id)
         if batch["status"] not in ("planned", "running"):
             raise bad_transition(f"wash batch is {batch['status']}; cannot fail")
         session.update(
@@ -110,7 +110,7 @@ def fail_wash(session: Session, batch_id: int, *, reason: str, actor: str) -> Pa
             action="wash-batch.fail",
             expect={"status": str(batch["status"])},
         )
-        failed = get_record(session, entity("wash-batch"), batch_id)
+        failed = fetch_record(session, "wash-batch", batch_id)
         failed["verdict"] = "failed"
         return failed
 
@@ -131,7 +131,7 @@ def recipe_cost(
     rates = (chemical_cents_per_kg, water_cents_per_1000l, energy_cents_per_kwh)
     if min(rates) < 0:
         refuse("negative_rate", "cost rates cannot be negative")
-    recipe = get_record(session, entity("wash-recipe"), recipe_id)
+    recipe = fetch_record(session, "wash-recipe", recipe_id)
     amounts = _batch_arithmetic(recipe, weight)
     chemical_cents = amounts["chemical_kg"] * chemical_cents_per_kg
     water_cents = amounts["liquor_litres"] / 1000 * water_cents_per_1000l

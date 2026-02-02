@@ -17,7 +17,7 @@ from stitchledger import validate as v
 from stitchledger.domain_fabric import roll_position
 from stitchledger.domain_remnants import remnant_stock, return_remnant, shade_risk
 from stitchledger.errors import bad_transition, refuse
-from stitchledger.records import get_record
+from stitchledger.records import fetch_record, get_record
 from stitchledger.render import BoardResult, Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int
@@ -46,7 +46,7 @@ def test_verdict(kind: str, result: Decimal, limit: Decimal) -> str:
 def close_fabric_test(session: Session, key: object, *, actor: str) -> Payload:
     """Close an open fabric test with its derived verdict, atomically."""
     with session.transaction():
-        test = get_record(session, entity("fabric-test"), key)
+        test = fetch_record(session, "fabric-test", key)
         if test["status"] != "open":
             raise bad_transition(f"fabric-test is {test['status']}, only open closes")
         close_fabric_verdict = test_verdict(
@@ -68,7 +68,7 @@ def close_fabric_test(session: Session, key: object, *, actor: str) -> Payload:
 
 def roll_test_summary(session: Session, roll_id: int) -> BoardResult:
     """Latest closed verdict per test kind for one roll, plus failures."""
-    roll = get_record(session, entity("fabric-roll"), roll_id)
+    roll = fetch_record(session, "fabric-roll", roll_id)
     roll_test_rows = session.fetchall(
         "SELECT kind, verdict, result_value, limit_value, unit FROM fabric_tests"
         " WHERE roll_id = ? AND status = 'closed' ORDER BY id",

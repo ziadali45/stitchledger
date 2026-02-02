@@ -15,9 +15,8 @@ from decimal import Decimal
 
 from stitchledger import domain_dispatch as dd
 from stitchledger import validate as v
-from stitchledger.records import get_record
+from stitchledger.records import fetch_record
 from stitchledger.render import BoardResult, wrap_board_result
-from stitchledger.specs import entity
 from stitchledger.store import Session, require_row, row_int
 
 HEALTHY_MARGIN_BP = 1500
@@ -54,7 +53,7 @@ def _margin_verdict(margin_cents: int, revenue_cents: int) -> str:
 
 def order_margin(session: Session, po_id: int) -> BoardResult:
     """Gross and cash margin for one order after penalty leakage."""
-    order_margin_order = get_record(session, entity("purchase-order"), po_id)
+    order_margin_order = fetch_record(session, "purchase-order", po_id)
     money = _order_financials(session, po_id)
     revenue = row_int(order_margin_order, "quantity") * row_int(
         order_margin_order, "unit_price_cents"
@@ -100,7 +99,7 @@ def buyer_profitability(session: Session, buyer_id: int) -> BoardResult:
     statement; concentration compares the buyer with total factory
     order value so a profitable but dominant buyer still shows as risk.
     """
-    buyer = get_record(session, entity("buyer"), buyer_id)
+    buyer = fetch_record(session, "buyer", buyer_id)
     row = session.fetchone(
         "SELECT COUNT(*) AS orders,"  # noqa: S608
         " COALESCE(SUM(quantity * unit_price_cents), 0) AS revenue_cents,"

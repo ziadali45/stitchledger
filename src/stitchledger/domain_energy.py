@@ -15,7 +15,7 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.domain_incentives import validate_period
 from stitchledger.errors import refuse
-from stitchledger.records import create_record, get_record
+from stitchledger.records import create_record, fetch_record, get_record
 from stitchledger.render import BoardResult, Payload, verdict_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, require_row, row_int
@@ -129,7 +129,7 @@ def energy_board(session: Session, *, period: str) -> BoardResult:
 
 def meter_history(session: Session, meter_id: int) -> BoardResult:
     """Reading history and lifetime consumption for one meter."""
-    meter = get_record(session, entity("utility-meter"), meter_id)
+    meter = fetch_record(session, "utility-meter", meter_id)
     meter_history_rows = session.fetchall(
         "SELECT code, reading_date, value, consumption, cost_cents, status"
         " FROM meter_readings WHERE meter_id = ? ORDER BY reading_date, id",

@@ -15,7 +15,7 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.boards import board
 from stitchledger.errors import StitchError, bad_transition, refuse
-from stitchledger.records import get_record
+from stitchledger.records import fetch_record, get_record
 from stitchledger.render import BoardResult, Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int
@@ -86,7 +86,7 @@ def composition_label(
     Problems are listed, not raised, so a merchandiser sees all fixes
     in one pass; the verdict drives the exit code.
     """
-    style = get_record(session, entity("style"), style_id)
+    style = fetch_record(session, "style", style_id)
     problems: list[str] = []
     fibres: list[tuple[str, Decimal]] = []
     seen: set[str] = set()
@@ -135,7 +135,7 @@ def composition_label(
 
 def capa_status(session: Session, finding_id: int, *, as_of: date) -> BoardResult:
     """CAPA actions for one finding: progress, overdue, closability."""
-    finding = get_record(session, entity("audit-finding"), finding_id)
+    finding = fetch_record(session, "audit-finding", finding_id)
     capa_status_rows = session.fetchall(
         "SELECT code, action, owner, due_date, status, evidence FROM capa_actions"
         " WHERE finding_id = ? ORDER BY due_date, id",
@@ -180,7 +180,7 @@ def capa_overdue(session: Session, *, as_of: date) -> None:
 def close_finding(session: Session, key: object, *, actor: str) -> Payload:
     """Close an audit finding only when all CAPA actions are verified."""
     with session.transaction():
-        finding = get_record(session, entity("audit-finding"), key)
+        finding = fetch_record(session, "audit-finding", key)
         if finding["status"] == "closed":
             raise bad_transition("audit-finding is already closed")
         close_finding_rows = session.fetchall(
@@ -208,7 +208,7 @@ def close_finding(session: Session, key: object, *, actor: str) -> Payload:
 def verify_capa(session: Session, key: object, *, actor: str) -> Payload:
     """Verify a CAPA action only from done with recorded evidence."""
     with session.transaction():
-        action = get_record(session, entity("capa-action"), key)
+        action = fetch_record(session, "capa-action", key)
         if action["status"] != "done":
             raise bad_transition(
                 f"capa-action cannot move {action['status']} -> verified",

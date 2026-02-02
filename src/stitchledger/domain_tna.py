@@ -9,7 +9,7 @@ from stitchledger import validate as v
 from stitchledger.dates import add_business_days, business_days_between, parse_weekend
 from stitchledger.domain_dispatch import OPEN_PO_WHERE
 from stitchledger.errors import bad_transition, refuse
-from stitchledger.records import create_record, get_record
+from stitchledger.records import create_record, fetch_record
 from stitchledger.render import BoardResult, Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
@@ -38,7 +38,7 @@ def generate_tna(session: Session, po_id: int, *, weekend: str = "sat,sun", acto
     are inserted, so re-running after a ship-date change reports the delta
     instead of duplicating the calendar.
     """
-    generate_tna_order = get_record(session, entity("purchase-order"), po_id)
+    generate_tna_order = fetch_record(session, "purchase-order", po_id)
     ship = v.parse_date(generate_tna_order["ship_date"], "ship_date")
     weekend_days = parse_weekend(weekend)
     created: list[Payload] = []
@@ -67,7 +67,7 @@ def generate_tna(session: Session, po_id: int, *, weekend: str = "sat,sun", acto
 
 
 def tna_status(session: Session, po_id: int, *, as_of: date) -> BoardResult:
-    tna_status_order = get_record(session, entity("purchase-order"), po_id)
+    tna_status_order = fetch_record(session, "purchase-order", po_id)
     tna_status_rows = session.fetchall(
         "SELECT name, owner, planned_date, done_date, status FROM tna_tasks"
         " WHERE po_id = ? ORDER BY planned_date, id",
@@ -143,7 +143,7 @@ def close_order(
     billed outside the system), never by omission.
     """
     with session.transaction():
-        close_order_value = get_record(session, entity("purchase-order"), key)
+        close_order_value = fetch_record(session, "purchase-order", key)
         if close_order_value["status"] != "shipped":
             raise bad_transition(
                 f"purchase-order cannot move {close_order_value['status']} -> closed",
@@ -190,7 +190,7 @@ def close_order(
             action="purchase-order.close",
             expect={"status": "shipped"},
         )
-        result = get_record(session, entity("purchase-order"), po_id)
+        result = fetch_record(session, "purchase-order", po_id)
         result["shipped_pieces"] = shipped
         result["invoices"] = invoice_count
         result["outstanding_cents"] = outstanding
