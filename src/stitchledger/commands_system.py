@@ -239,6 +239,62 @@ PIPELINE_WATCHES: dict[str, tuple[str, str]] = {
         " AND new_quantity IS NULL AND new_price_cents IS NULL"
         " AND new_ship_date IS NULL",
     ),
+    "dq_aql_numbers": (
+        "inspections_reject_not_above_accept",
+        "SELECT COUNT(*) AS n FROM inspections WHERE reject_no <= accept_no",
+    ),
+    "dq_cutplan_efficiency": (
+        "cut_plans_efficiency_beyond_full",
+        "SELECT COUNT(*) AS n FROM cut_plans WHERE efficiency_bp > 10000",
+    ),
+    "dq_line_capacity": (
+        "sewing_lines_nonpositive_capacity",
+        "SELECT COUNT(*) AS n FROM sewing_lines"
+        " WHERE status = 'active' AND (operators <= 0 OR shift_minutes <= 0)",
+    ),
+    "dq_production_operators": (
+        "production_entries_without_operators",
+        "SELECT COUNT(*) AS n FROM production_entries"
+        " WHERE produced > 0 AND operators_present <= 0",
+    ),
+    "dq_rework_window": (
+        "rework_closed_before_opened",
+        "SELECT COUNT(*) AS n FROM rework_orders"
+        " WHERE closed_date != '' AND closed_date < opened_date",
+    ),
+    "dq_subcontract_window": (
+        "subcontract_due_before_sent",
+        "SELECT COUNT(*) AS n FROM subcontract_orders WHERE due_date < sent_date",
+    ),
+    "dq_operator_cert_window": (
+        "operator_certs_expiry_not_after_issue",
+        "SELECT COUNT(*) AS n FROM operator_certifications WHERE expiry_date <= issued_date",
+    ),
+    "dq_freight_terms": (
+        "freight_quotes_nonpositive_terms",
+        "SELECT COUNT(*) AS n FROM freight_quotes"
+        " WHERE rate_cents_per_cbm <= 0 OR transit_days <= 0",
+    ),
+    "dq_wash_recipe_dose": (
+        "wash_recipes_nonpositive_dose",
+        "SELECT COUNT(*) AS n FROM wash_recipes WHERE dose_g_per_litre COLLATE DEC <= '0'",
+    ),
+    "dq_grade_tolerance": (
+        "grade_rules_negative_tolerance",
+        "SELECT COUNT(*) AS n FROM grade_rules WHERE tolerance COLLATE DEC < '0'",
+    ),
+    "dq_bundle_quantity": (
+        "bundles_nonpositive_quantity",
+        "SELECT COUNT(*) AS n FROM bundles WHERE quantity <= 0",
+    ),
+    "dq_cost_actual_negative": (
+        "cost_actuals_negative_amount",
+        "SELECT COUNT(*) AS n FROM cost_actuals WHERE amount_cents < 0",
+    ),
+    "dq_penalty_waiver": (
+        "penalties_waived_without_reason",
+        "SELECT COUNT(*) AS n FROM penalty_accruals WHERE status = 'waived' AND waiver_reason = ''",
+    ),
 }
 DQ_KINDS = frozenset(kind for kind in PIPELINE_WATCHES if kind.startswith("dq_"))
 PIPELINE_KINDS = tuple(PIPELINE_WATCHES)
@@ -392,13 +448,23 @@ def _pipeline_run(ctx: Context, values: dict[str, object]) -> tuple[Payload, int
 
 def _pipeline_health(ctx: Context, values: dict[str, object]) -> tuple[Payload, int]:
     session = ctx.db()
-    _pipeline_health_rows = session.fetchall(
+    latest = session.fetchall(
         "SELECT kind, finished_at AS last_finished, actor AS last_actor,"
         " assertion AS last_assertion, violations AS last_violations"
         " FROM pipeline_runs WHERE id IN"
         " (SELECT MAX(id) FROM pipeline_runs GROUP BY kind)"
     )
-    seen = {str(r["kind"]): r for r in _pipeline_health_rows}
+    # Lineage totals per kind in one grouped pass: how often each
+    # assertion ran, how often it failed, and the violations it
+    # has reported across its whole history, not just the last run.
+    totals = session.fetchall(
+        "SELECT kind, COUNT(*) AS runs,"
+        " SUM(CASE WHEN assertion = 'fail' THEN 1 ELSE 0 END) AS failures,"
+        " COALESCE(SUM(violations), 0) AS total_violations"
+        " FROM pipeline_runs GROUP BY kind"
+    )
+    seen = {str(r["kind"]): r for r in latest}
+    counted = {str(r["kind"]): r for r in totals}
     out = [
         {
             "kind": kind,
@@ -407,11 +473,21 @@ def _pipeline_health(ctx: Context, values: dict[str, object]) -> tuple[Payload, 
             "last_actor": seen[kind]["last_actor"] if kind in seen else None,
             "last_assertion": seen[kind]["last_assertion"] if kind in seen else None,
             "last_violations": seen[kind]["last_violations"] if kind in seen else None,
+            "runs": counted[kind]["runs"] if kind in counted else 0,
+            "failures": counted[kind]["failures"] if kind in counted else 0,
+            "total_violations": counted[kind]["total_violations"] if kind in counted else 0,
         }
         for kind in PIPELINE_KINDS
     ]
     never = [r["kind"] for r in out if r["state"] == "never_run"]
-    return {"kinds": out, "never_run": never}, 1 if never else 0
+    payload: Payload = {
+        "kinds": out,
+        "never_run": never,
+        "dq_assertions": len(DQ_KINDS),
+        "dq_failing": sum(1 for r in out if r["last_assertion"] == "fail"),
+        "dq_never_run": sum(1 for kind in never if kind in DQ_KINDS),
+    }
+    return payload, 1 if never else 0
 
 
 def _version(ctx: Context, values: dict[str, object]) -> Payload:

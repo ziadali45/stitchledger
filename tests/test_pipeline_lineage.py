@@ -65,3 +65,16 @@ def test_legacy_pipeline_run_without_lineage_reads_blank(factory: Cli) -> None:
     row = next(r for r in health["kinds"] if r["kind"] == "due_work")
     assert row["last_actor"] == ""
     assert row["last_assertion"] == ""
+
+
+def test_pipeline_health_totals_lineage_across_runs(factory: Cli) -> None:
+    factory.ok("pipeline run", kind="dq_matrix", as_of="2026-03-20")
+    factory.po_line(colour="black", size="XL", quantity=400)
+    factory.negative("pipeline run", kind="dq_matrix", as_of="2026-03-21")
+    factory.negative("pipeline run", kind="dq_matrix", as_of="2026-03-22")
+    health = factory.negative("pipeline health")
+    row = next(r for r in health["kinds"] if r["kind"] == "dq_matrix")
+    assert (row["runs"], row["failures"], row["total_violations"]) == (3, 2, 2)
+    assert health["dq_assertions"] == 52
+    assert health["dq_failing"] == 1
+    assert health["dq_never_run"] == 51
