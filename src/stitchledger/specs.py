@@ -23,6 +23,3 @@ def entity(name: str) -> Entity:
         fail("unknown_entity", f"unknown entity {name!r}", entity=name)
     return found
 
-
-def entity_for_table(table: str) -> Entity | None:
-    return BY_TABLE.get(table)

@@ -134,10 +134,6 @@ def daily_capacity(session: Session, efficiency_bp: int) -> tuple[Decimal, int]:
     return Decimal(staffed) * efficiency, len(lines)
 
 
-def ratio_text(ratio: Decimal | None) -> str | None:
-    return None if ratio is None else str(v.quantize(ratio, "0.001"))
-
-
 @board(
     f"SELECT * FROM ({OPEN_WORK_SQL}) ORDER BY ship_date, po",  # noqa: S608
     "po; buyer; style; ship_date;"
