@@ -13,56 +13,8 @@ import pytest
 from stitchledger.cli import main
 from stitchledger.engine import run_calc
 from stitchledger.errors import StitchError
+from stitchledger.pipeline_watches import PIPELINE_KINDS as PIPELINE_KINDS
 from stitchledger.specs import entity
-
-PIPELINE_KINDS = (
-    "due_work",
-    "certificate_watch",
-    "fabric_position",
-    "capa_watch",
-    "lc_watch",
-    "fabric_test_watch",
-    "finishing_watch",
-    "dq_matrix",
-    "dq_cartons",
-    "dq_production",
-    "dq_ship_window",
-    "dq_shipment_quantity",
-    "dq_carton_double_shipped",
-    "dq_lc_share",
-    "dq_booking_window",
-    "dq_penalty_week",
-    "dq_roll_inspected",
-    "dq_reservation_roll",
-    "dq_remnant_roll",
-    "dq_bundle_cutplan",
-    "dq_cutplan_order",
-    "dq_finishing_defects",
-    "dq_invoice_overpaid",
-    "dq_debit_overpaid",
-    "dq_inspection_sample",
-    "dq_defect_total",
-    "dq_rework_bundle",
-    "dq_subcontract_received",
-    "dq_certificate_window",
-    "dq_capa_evidence",
-    "dq_sample_window",
-    "dq_tna_done",
-    "dq_operator_efficiency",
-    "dq_incentive_cap",
-    "dq_bom_consumption",
-    "dq_operation_smv",
-    "dq_roll_length",
-    "dq_trim_negative",
-    "dq_carton_weight",
-    "dq_invoice_dates",
-    "dq_sample_decision",
-    "dq_maintenance_window",
-    "dq_meter_cost",
-    "dq_label_serial",
-    "dq_wash_result",
-    "dq_amendment_change",
-)
 
 
 def refused_call(fn: Callable[..., object], *args: object, **kwargs: object) -> StitchError:
