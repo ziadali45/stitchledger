@@ -151,7 +151,7 @@ def test_board_fragmented_remnants_flagged(factory: Cli) -> None:
 
 def test_board_held_metres_are_not_free(factory: Cli) -> None:
     make_roll(factory, "R-A", "100")
-    factory.ok("reservation create", code="RES-1", po_id="PO-1", roll_id="R-A", metres="70")
+    factory.reservation("RES-1", roll_id="R-A", metres="70")
     payload = cutting_stock_plan(factory, "10", 5, negative=True)
     assert payload["verdict"] == "shortfall"
     assert payload["free_m"] == "30"
