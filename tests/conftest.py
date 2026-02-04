@@ -604,13 +604,11 @@ def inspect_roll_ok(cli: Cli, code: str = "R-1", metres: str = "1500") -> dict:
 # Shared seed helpers: one home for the arrange steps several areas need,
 # instead of a copy per test module.
 def reserve(cli: Cli, code: str, metres: str) -> dict:
-    return cli.ok("reservation create", code=code, po_id="PO-1", roll_id="R-1", metres=metres)
+    return cli.reservation(code, metres=metres)
 
 
 def open_final(cli: Cli, code: str, lot: int = 1000, aql: str = "2.5") -> dict:
-    return cli.ok(
-        "inspection create", code=code, po_id="PO-1", kind="final", lot_size=str(lot), aql=aql
-    )
+    return cli.inspection(code, lot_size=lot, aql=aql)
 
 
 def close(cli: Cli, code: str, defects: int, date: str = "2026-03-20") -> dict:
@@ -629,81 +627,42 @@ def accept_final(cli: Cli, code: str = "INS-F") -> None:
 
 
 def make_invoice(cli: Cli, code: str = "INV-1", amount: str = "6250.00") -> dict:
-    return cli.ok(
-        "invoice create",
-        code=code,
-        buyer_id="B-01",
-        po_id="PO-1",
-        amount_cents=amount,
-        issued_date="2026-04-05",
-        due_date="2026-05-20",
-    )
+    return cli.invoice(code, amount_cents=amount)
 
 
 def pack(cli: Cli, quantity: int = 1000) -> None:
-    cli.ok(
-        "carton create",
-        code="CTN-1",
-        po_id="PO-1",
-        colour="navy",
-        size_mix="S:M:L 1:2:1",
-        quantity=quantity,
-        gross_weight_kg="420",
-    )
+    cli.carton("CTN-1", quantity=quantity, gross_weight_kg="420")
 
 
 def ship(cli: Cli, code: str = "SHP-1", quantity: int = 1000) -> dict:
-    return cli.ok(
-        "shipment create",
-        code=code,
-        po_id="PO-1",
-        ship_date="2026-04-01",
-        method="sea",
-        quantity=quantity,
-        tracking_ref="MSKU-123",
-    )
+    return cli.shipment(code, quantity=quantity, tracking_ref="MSKU-123")
 
 
 def make_bundle(cli: Cli, code: str = "BND-1", quantity: int = 50) -> dict:
     cut_plan(cli)
-    return cli.ok(
-        "bundle create", code=code, cut_plan_id="CP-1", colour="navy", size="M", quantity=quantity
-    )
+    return cli.bundle(code, quantity=quantity)
 
 
 def produce(
     cli: Cli, produced: int, entry_date: str = "2026-03-20", hour: int = 9, defects: int = 0
 ) -> None:
-    cli.ok(
-        "production-entry create",
-        line_id="L-1",
-        po_id="PO-1",
-        entry_date=entry_date,
-        hour=hour,
-        produced=produced,
-        defects=defects,
-        operators_present=25,
+    cli.production_entry(
+        entry_date=entry_date, hour=hour, produced=produced, defects=defects, operators_present=25
     )
 
 
 def finish(cli: Cli, code: str, process: str, quantity: int, defects: int = 0) -> dict:
-    entry = cli.ok(
-        "finishing-entry create",
-        code=code,
-        po_id="PO-1",
-        process=process,
-        quantity=quantity,
-        defects=defects,
-        entry_date="2026-03-25",
+    entry = cli.finishing_entry(
+        code, process=process, quantity=quantity, defects=defects, entry_date="2026-03-25"
     )
     cli.ok("finishing-entry transition", key=code, to="done")
     return entry
 
 
 def trim_stock(cli: Cli, quantity: int, code: str = "TRM-1") -> None:
-    cli.ok(
-        "trim-stock create",
-        code=code,
+    cli.create(
+        "trim-stock",
+        code,
         item_code="LBL-1",
         description="Care labels",
         quantity=quantity,
@@ -719,32 +678,17 @@ def second_order(
     ship_date: str = "2026-04-15",
     order_date: str = "2026-02-15",
 ) -> None:
-    cli.ok(
-        "purchase-order create",
-        code=code,
-        buyer_id="B-01",
-        style_id="ST-100",
-        quantity=quantity,
-        unit_price_cents="6.25",
-        order_date=order_date,
-        ship_date=ship_date,
-    )
+    cli.purchase_order(code, quantity=quantity, order_date=order_date, ship_date=ship_date)
 
 
 def certificate(cli: Cli, code: str, kind: str, expiry: str, issued: str = "2025-01-01") -> None:
-    cli.ok(
-        "certificate create",
-        code=code,
-        kind=kind,
-        issuer="Example Audits",
-        issued_date=issued,
-        expiry_date=expiry,
+    cli.certificate(
+        code, kind=kind, issuer="Example Audits", issued_date=issued, expiry_date=expiry
     )
 
 
 def operator(cli: Cli, line: str, code: str, grade: str, efficiency: int) -> None:
-    cli.ok(
-        "line-operator create",
+    cli.line_operator(
         line_id=line,
         operator_code=code,
         name=f"Operator {code}",
@@ -760,37 +704,21 @@ def mark_absent(cli: Cli, operator_code: str) -> None:
 
 
 def small_line(cli: Cli, code: str, operators: int) -> None:
-    cli.ok(
-        "sewing-line create", code=code, name=f"Line {code}", operators=operators, shift_minutes=480
-    )
+    cli.sewing_line(code, name=f"Line {code}", operators=operators)
 
 
 def rework(cli: Cli, code: str, quantity: int, opened: str) -> None:
-    cli.ok(
-        "rework-order create",
-        code=code,
-        bundle_id="BND-1",
-        defect_code="OPEN-SEAM",
-        quantity=quantity,
-        opened_date=opened,
-    )
+    cli.rework_order(code, defect_code="OPEN-SEAM", quantity=quantity, opened_date=opened)
 
 
 def defect(cli: Cli, code: str, category: str, severity: str, count: int) -> None:
-    cli.ok(
-        "defect-record create",
-        inspection_id="INS-1",
-        defect_code=code,
-        category=category,
-        count=count,
-        severity=severity,
+    cli.defect_record(
+        inspection_id="INS-1", defect_code=code, category=category, count=count, severity=severity
     )
 
 
 def bundle(cli: Cli, code: str, quantity: int, moves: int = 0) -> None:
-    cli.ok(
-        "bundle create", code=code, cut_plan_id="CP-1", colour="navy", size="M", quantity=quantity
-    )
+    cli.bundle(code, quantity=quantity)
     for stage in ("sewing", "finishing", "packing")[:moves]:
         cli.ok("bundle move", key=code, to_stage=stage)
 
@@ -805,14 +733,11 @@ def fabric_roll(
     shade_lot: str = "S1",
     received_date: str = "2026-01-10",
 ) -> None:
-    cli.ok(
-        "fabric-roll create",
-        code=code,
+    cli.fabric_roll(
+        code,
         fabric_code=fabric_code,
         colour=colour,
         shade_lot=shade_lot,
-        width_cm="180",
-        gsm="180",
         length_m=length_m,
         supplier=supplier,
         received_date=received_date,
@@ -943,10 +868,8 @@ def cut_plan(
     planned_qty: int = 1000,
 ) -> dict:
     """Seed one cut plan on PO-1; defaults are the shared factory lay."""
-    return cli.ok(
-        "cut-plan create",
-        code=code,
-        po_id="PO-1",
+    return cli.cut_plan(
+        code,
         marker_length_m=marker_length_m,
         plies=plies,
         efficiency_bp=efficiency_bp,
@@ -958,14 +881,7 @@ def lc_milestone(
     cli: Cli, code: str = "LC-1", *, pct_bp: int = 3000, due_date: str = "2026-03-01"
 ) -> dict:
     """Seed one sight LC milestone on PO-1."""
-    return cli.ok(
-        "lc-milestone create",
-        code=code,
-        po_id="PO-1",
-        name="sight",
-        pct_bp=pct_bp,
-        due_date=due_date,
-    )
+    return cli.lc_milestone(code, name="sight", pct_bp=pct_bp, due_date=due_date)
 
 
 @pytest.fixture()
