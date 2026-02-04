@@ -50,9 +50,7 @@ def assert_calc_refusal(name: str, params: dict[str, str], code: str = "out_of_r
     assert error.exit_code == 2
 
 
-def calc_rows(
-    *declared: str,
-) -> list[tuple[str, dict[str, str], dict[str, object]]]:
+def calc_rows(*declared: str) -> list[tuple[str, dict[str, str], dict[str, object]]]:
     """Declared calculator case rows: header once, exact rows after.
 
     A header row states ``name|param,param``; each following row
@@ -88,11 +86,7 @@ def calc_rows(
         cases.append(
             (
                 name,
-                {
-                    key: value
-                    for key, value in zip(params, values, strict=True)
-                    if value != "~"
-                },
+                {key: value for key, value in zip(params, values, strict=True) if value != "~"},
                 expected,
             )
         )
@@ -250,7 +244,6 @@ ENTITY_DEFAULTS: dict[str, dict[str, object]] = {
     "subcontract-order": {"sent_date": "2026-03-01", "due_date": "2026-03-15"},
     "maintenance-job": {"kind": "preventive"},
     "fit-comment": {"area": "sleeve", "severity": "critical"},
-
     "order-amendment": {"kind": "quantity"},
     "shipment-booking": {
         "carrier": "Oceanic",
@@ -562,82 +555,38 @@ def cli(tmp_path: Path) -> Cli:
 
 @pytest.fixture()
 def factory(cli: Cli) -> Cli:
-    """A seeded factory: buyer, style, PO with matrix, fabric, line."""
-    cli.ok(
-        "buyer create",
-        code="B-01",
-        name="Northwind",
-        country="DE",
-        contact_email="orders@example.com",
+    """A seeded factory: buyer, style, PO with matrix, fabric, line.
+
+    Seeds go through the same named-row path tests use, stating only
+    the fields that differ from the seeded defaults below.
+    """
+    cli.buyer("B-01", name="Northwind", country="DE", contact_email="orders@example.com")
+    cli.style(
+        "ST-100", name="Crew tee", category="knit_top", smv_minutes="12.5", target_cost_cents="4.50"
     )
-    cli.ok(
-        "style create",
-        code="ST-100",
-        name="Crew tee",
-        category="knit_top",
-        smv_minutes="12.5",
-        target_cost_cents="4.50",
-    )
-    cli.ok(
-        "purchase-order create",
-        code="PO-1",
-        buyer_id="B-01",
-        style_id="ST-100",
-        quantity="1000",
-        unit_price_cents="6.25",
-        order_date="2026-01-05",
-        ship_date="2026-04-01",
-        penalty_bp_per_week="100",
-    )
+    cli.purchase_order("PO-1", quantity=1000, penalty_bp_per_week=100)
     for colour, size, qty in (("navy", "S", 250), ("navy", "M", 500), ("navy", "L", 250)):
-        cli.ok("po-line create", po_id="PO-1", colour=colour, size=size, quantity=str(qty))
-    cli.ok(
-        "bom-line create",
-        style_id="ST-100",
+        cli.po_line(colour=colour, size=size, quantity=qty)
+    cli.create(
+        "bom-line",
         item_kind="fabric",
         item_code="FAB-1",
         consumption="1.20",
-        unit="metre",
-        wastage_bp="300",
+        wastage_bp=300,
         unit_cost_cents="2.00",
     )
-    cli.ok(
-        "bom-line create",
-        style_id="ST-100",
+    cli.create(
+        "bom-line",
         item_kind="trim",
         item_code="LBL-1",
         consumption="1",
         unit="piece",
         unit_cost_cents="0.10",
     )
-    cli.ok(
-        "operation create",
-        style_id="ST-100",
-        seq="1",
-        name="Join shoulders",
-        machine="overlock",
-        smv_minutes="2.5",
-    )
-    cli.ok(
-        "operation create",
-        style_id="ST-100",
-        seq="2",
-        name="Hem",
-        machine="flatlock",
-        smv_minutes="10",
-    )
-    cli.ok(
-        "fabric-roll create",
-        code="R-1",
-        fabric_code="FAB-1",
-        colour="navy",
-        shade_lot="S1",
-        width_cm="180",
-        gsm="180",
-        length_m="1500",
-        received_date="2026-01-10",
-    )
-    cli.ok("sewing-line create", code="L-1", name="Line 1", operators="25", shift_minutes="480")
+    cli.create("operation", seq=1, name="Join shoulders", machine="overlock", smv_minutes="2.5")
+    cli.create("operation", seq=2, name="Hem", machine="flatlock", smv_minutes="10")
+    cli.fabric_roll("R-1", length_m="1500", received_date="2026-01-10")
+    cli.sewing_line("L-1", name="Line 1", operators=25)
     return cli
 
 
@@ -887,11 +836,7 @@ def unpriced_roll(cli: Cli) -> None:
 def washco_order(cli: Cli) -> None:
     """The standard WashCo washing subcontract order SUB-1."""
     cli.subcontract_order(
-        code="SUB-1",
-        vendor="WashCo",
-        process="washing",
-        quantity=1000,
-        rate_cents_per_piece="0.40",
+        code="SUB-1", vendor="WashCo", process="washing", quantity=1000, rate_cents_per_piece="0.40"
     )
 
 
