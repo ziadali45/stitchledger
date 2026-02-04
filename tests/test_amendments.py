@@ -6,7 +6,7 @@ from tests.conftest import Cli, make_invoice, produce
 
 
 def propose(cli: Cli, code: str, kind: str, **fields: object) -> dict:
-    return cli.ok("order-amendment create", code=code, po_id="PO-1", kind=kind, **fields)
+    return cli.order_amendment(code, kind=kind, **fields)
 
 
 def test_quantity_amendment_lifecycle(factory: Cli) -> None:
