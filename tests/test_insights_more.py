@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import Cli, accept_final, assert_reports, pack
+from tests.conftest import Cli, accept_final, assert_reports, pack, report
 from tests.test_compliance import finding_with_capa, restriction
 from tests.test_grading import seed_rules
 from tests.test_materials import make_test
@@ -26,8 +26,6 @@ NEW_REPORTS = [
 ]
 
 
-def report(factory: Cli, name: str, as_of: str = "2026-03-20") -> dict:
-    return factory.ok("report run", name=name, as_of=as_of)
 
 
 def test_every_new_report_runs_on_seeded_factory(factory: Cli) -> None:

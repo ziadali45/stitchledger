@@ -12,7 +12,7 @@ from __future__ import annotations
 from datetime import date
 from decimal import Decimal
 
-from tests.conftest import Cli, only_row, produce
+from tests.conftest import Cli, only_row, produce, report
 
 from stitchledger.domain_dispatch import OpenWork
 
@@ -273,12 +273,10 @@ def test_dispatch_commands_require_actor(factory: Cli) -> None:
     assert "--actor" in dispatch_commands_payload
 
 
-def report(factory: Cli, name: str, as_of: str = "2026-03-30") -> dict:
-    return factory.ok("report run", name=name, as_of=as_of)
 
 
 def test_remaining_work_report(factory: Cli) -> None:
-    remaining_work_payload = report(factory, "remaining-work-by-order")
+    remaining_work_payload = report(factory, "remaining-work-by-order", as_of="2026-03-30")
     assert remaining_work_payload["total"] == 1
     row = only_row(
         remaining_work_payload,
@@ -291,14 +289,14 @@ def test_remaining_work_report(factory: Cli) -> None:
         days_to_ship=2,
     )
     produce(factory, 500, entry_date="2026-03-30")
-    (row,) = report(factory, "remaining-work-by-order")["rows"]
+    (row,) = report(factory, "remaining-work-by-order", as_of="2026-03-30")["rows"]
     assert row["produced"] == 500
     assert row["remaining_pieces"] == 500
     assert row["remaining_minutes"] == "6250.00"
 
 
 def test_line_capacity_book_report(factory: Cli) -> None:
-    line_capacity_payload = report(factory, "line-capacity-book")
+    line_capacity_payload = report(factory, "line-capacity-book", as_of="2026-03-30")
     (line_capacity_row,) = line_capacity_payload["rows"]
     assert line_capacity_row["line"] == "L-1"
     assert line_capacity_row["operators"] == 25
@@ -310,7 +308,7 @@ def test_line_capacity_book_report(factory: Cli) -> None:
 def test_production_recent_days_window(factory: Cli) -> None:
     produce(factory, 500, entry_date="2026-03-30", defects=10)
     produce(factory, 300, entry_date="2026-03-01", hour=10, defects=3)
-    production_recent_payload = report(factory, "production-recent-days")
+    production_recent_payload = report(factory, "production-recent-days", as_of="2026-03-30")
     # The 2026-03-01 entry is outside the fourteen-day window ending
     # 2026-03-30, so only the recent day reports.
     assert production_recent_payload["total"] == 1
