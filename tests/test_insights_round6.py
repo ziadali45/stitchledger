@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import Cli, accept_final, assert_reports
+from tests.conftest import Cli, accept_final, assert_reports, report
 
 ROUND6_REPORTS = [
     "buyer-payment-terms-exposure",
@@ -44,8 +44,6 @@ ROUND6_REPORTS = [
 ]
 
 
-def report(factory: Cli, name: str, as_of: str = "2026-03-20") -> dict:
-    return factory.ok("report run", name=name, as_of=as_of)
 
 
 def test_every_round6_report_runs_on_seeded_factory(factory: Cli) -> None:
