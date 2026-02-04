@@ -96,7 +96,7 @@ def test_roll_end_plan_shortfall_and_lot_isolation(factory: Cli) -> None:
 
 def test_roll_end_plan_held_metres_not_free(factory: Cli) -> None:
     make_roll(factory, "R-A", "100")
-    factory.ok("reservation create", code="RES-1", po_id="PO-1", roll_id="R-A", metres="70")
+    factory.reservation("RES-1", roll_id="R-A", metres="70")
     roll_end_payload = factory.negative(
         "fabric roll-end-plan", fabric_code="FAB-1", colour="navy", shade_lot="S1", required_m="50"
     )
@@ -118,8 +118,8 @@ def test_reservation_continuity_single_then_multi(factory: Cli) -> None:
     assert reservation_continuity_payload["orders"] == 0
     make_roll(factory, "R-A", "200", shade="S1")
     make_roll(factory, "R-E", "100", shade="S2")
-    factory.ok("reservation create", code="RES-1", po_id="PO-1", roll_id="R-A", metres="90")
-    factory.ok("reservation create", code="RES-2", po_id="PO-1", roll_id="R-E", metres="10")
+    factory.reservation("RES-1", roll_id="R-A", metres="90")
+    factory.reservation("RES-2", roll_id="R-E", metres="10")
     reservation_continuity_payload = factory.ok("fabric reservation-continuity")
     # 90 of 100 held metres in S1 is exactly the 90% threshold: passes.
     assert reservation_continuity_payload["verdict"] == "single_lot_dominant"
@@ -132,7 +132,7 @@ def test_reservation_continuity_single_then_multi(factory: Cli) -> None:
         dominant_share_pct="90.00",
     )
     assert row["multi_lot"] is False
-    factory.ok("reservation create", code="RES-3", po_id="PO-1", roll_id="R-E", metres="10")
+    factory.reservation("RES-3", roll_id="R-E", metres="10")
     reservation_continuity_payload = factory.negative("fabric reservation-continuity")
     # Now 90 of 110 = 81.82% dominant: flagged before cutting.
     assert reservation_continuity_payload["verdict"] == "multi_lot_present"
@@ -148,8 +148,8 @@ def test_reservation_continuity_single_then_multi(factory: Cli) -> None:
 def test_reservation_continuity_threshold_parameter(factory: Cli) -> None:
     make_roll(factory, "R-A", "200", shade="S1")
     make_roll(factory, "R-E", "100", shade="S2")
-    factory.ok("reservation create", code="RES-1", po_id="PO-1", roll_id="R-A", metres="80")
-    factory.ok("reservation create", code="RES-2", po_id="PO-1", roll_id="R-E", metres="20")
+    factory.reservation("RES-1", roll_id="R-A", metres="80")
+    factory.reservation("RES-2", roll_id="R-E", metres="20")
     reservation_continuity_payload = factory.negative("fabric reservation-continuity")
     assert reservation_continuity_payload["verdict"] == "multi_lot_present"
     relaxed = factory.ok("fabric reservation-continuity", min_dominant_bp=7500)
@@ -190,8 +190,8 @@ def test_relaxation_board_bad_window(factory: Cli, days: int) -> None:
 def test_continuity_reports(factory: Cli) -> None:
     make_roll(factory, "R-A", "200", shade="S1", received="2026-03-28")
     make_roll(factory, "R-E", "100", shade="S2", received="2026-03-28")
-    factory.ok("reservation create", code="RES-1", po_id="PO-1", roll_id="R-A", metres="90")
-    factory.ok("reservation create", code="RES-2", po_id="PO-1", roll_id="R-E", metres="10")
+    factory.reservation("RES-1", roll_id="R-A", metres="90")
+    factory.reservation("RES-2", roll_id="R-E", metres="10")
     free = factory.ok("report run", name="free-metres-by-lot", as_of="2026-03-31")
     assert [
         (
