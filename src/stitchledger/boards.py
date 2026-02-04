@@ -136,6 +136,54 @@ def _entry_helpers(entries: list[Payload]) -> dict[str, object]:
     }
 
 
+def _column_totals(rows: list[dict[str, object]]) -> dict[str, object]:
+    """Integer column totals, so a field can state its share of the board."""
+    totals: dict[str, object] = {}
+    for row in rows:
+        for column, value in row.items():
+            if isinstance(value, int) and not isinstance(value, bool):
+                totals[f"total_{column}"] = cast(int, totals.get(f"total_{column}", 0)) + value
+    return totals
+
+
+def _shape_entries(
+    rows: list[dict[str, object]],
+    field_specs: list[tuple[str, str]],
+    as_of: date,
+    extra: dict[str, object] | None,
+    totals: dict[str, object],
+) -> tuple[list[Payload], list[Payload]]:
+    """Shape each row through the declared fields, in row order.
+
+    Underscore fields are intermediates later fields may use, never
+    emitted; ``prior`` carries intermediates of rows already shaped
+    so a board can state cumulative quantities without a Python loop.
+    """
+    entries: list[Payload] = []
+    intermediates: list[Payload] = []
+    for row in rows:
+        env: dict[str, object] = {
+            **_helpers(as_of),
+            **(extra or {}),
+            **totals,
+            **row,
+            "as_of": as_of,
+            "prior": list(intermediates),
+        }
+        entry: Payload = {}
+        intermediate: Payload = {}
+        for name, expr in field_specs:
+            value = model_expr(expr, env)
+            env[name] = value
+            if name.startswith("_"):
+                intermediate[name] = value
+            else:
+                entry[name] = value
+        entries.append(entry)
+        intermediates.append(intermediate)
+    return entries, intermediates
+
+
 def declared_board(
     session: Session,
     as_of: date,
@@ -170,41 +218,10 @@ def declared_board(
         for column, value in row.items():
             if isinstance(value, float):
                 fail("bad_row_value", f"column {column} is not exact", column=column)
-    # Column totals let a field state its share of the board total.
-    totals: dict[str, object] = {}
-    for row in rows:
-        for column, value in row.items():
-            if isinstance(value, int) and not isinstance(value, bool):
-                totals[f"total_{column}"] = cast(int, totals.get(f"total_{column}", 0)) + value
-    def shape(
-        shape_rows: list[dict[str, object]],
-    ) -> tuple[list[Payload], list[Payload]]:
-        shaped_entries: list[Payload] = []
-        shaped_intermediates: list[Payload] = []
-        for row in shape_rows:
-            env: dict[str, object] = {
-                **_helpers(as_of),
-                **(extra or {}),
-                **totals,
-                **row,
-                "as_of": as_of,
-                # Intermediates of rows already shaped, in shaping
-                # order, so a board can state cumulative quantities
-                # (sequence finish dates) without a Python loop.
-                "prior": list(shaped_intermediates),
-            }
-            entry: Payload = {}
-            intermediate: Payload = {}
-            for name, expr in field_specs:
-                value = model_expr(expr, env)
-                env[name] = value
-                if name.startswith("_"):
-                    intermediate[name] = value
-                else:
-                    entry[name] = value
-            shaped_entries.append(entry)
-            shaped_intermediates.append(intermediate)
-        return shaped_entries, shaped_intermediates
+    totals = _column_totals(rows)
+
+    def shape(shape_rows: list[dict[str, object]]) -> tuple[list[Payload], list[Payload]]:
+        return _shape_entries(shape_rows, field_specs, as_of, extra, totals)
 
     entries, intermediates = shape(rows)
     if sort_by:
