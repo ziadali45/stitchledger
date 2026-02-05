@@ -413,7 +413,7 @@ def test_dq_subcontract_window_fails_when_due_before_sent(factory: Cli) -> None:
 
 
 def test_dq_operator_cert_window_fails(factory: Cli) -> None:
-    factory.operator_certification("CERT-OP", operator_code="OP-1")
+    factory.operator_certification("CERT-OP")
     legacy_row(
         factory,
         "UPDATE operator_certifications SET expiry_date = '2025-12-31' WHERE code = 'CERT-OP'",

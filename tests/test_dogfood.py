@@ -142,9 +142,7 @@ def test_compliance_certificate_and_finding_lifecycle(factory: Cli) -> None:
     factory.ok("certificate transition", key="CERT-1", to="revoked")
     factory.refused("certificate transition", key="CERT-1", to="valid", error="bad_transition")
 
-    finding = factory.audit_finding(
-        "FND-1", description="Needle control log gaps", due_date="2026-04-15"
-    )
+    finding = factory.audit_finding("FND-1", description="Needle control log gaps")
     assert finding["status"] == "open"
     factory.ok("audit-finding transition", key="FND-1", to="corrective_action")
     factory.ok("audit-finding transition", key="FND-1", to="verified")

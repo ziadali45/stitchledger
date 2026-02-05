@@ -120,9 +120,7 @@ def test_incentive_payout_board_zero_share(factory: Cli) -> None:
 
 def test_fit_comment_board_critical_open(factory: Cli) -> None:
     factory.sample()
-    factory.fit_comment(
-        code="FC-1", comment="sleeve pitch twisted", severity="critical"
-    )
+    factory.fit_comment(code="FC-1", comment="sleeve pitch twisted")
     factory.fit_comment(code="FC-2", area="hem", comment="hem uneven", severity="minor")
     comment_board = factory.negative("quality fit-comments", as_of="2030-01-01")
     assert comment_board["verdict"] == "fit_critical_open"

@@ -67,9 +67,7 @@ def test_open_amendment_and_overdue_reports(factory: Cli) -> None:
     rows = report(factory, "amendments-open")["rows"]
     assert rows[0]["code"] == "AMD-9"
     assert rows[0]["new_price_cents"] == 650
-    factory.ok(
-        "machine create", code="M-9", name="Press", kind="pressing", installed_date="2026-01-01"
-    )
+    factory.machine("M-9", name="Press", kind="pressing")
     factory.maintenance_job(
         "JOB-9", machine_id="M-9", kind="inspection", scheduled_date="2026-03-01"
     )

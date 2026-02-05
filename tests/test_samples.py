@@ -100,9 +100,7 @@ def test_decision_before_sent_refused(factory: Cli) -> None:
 
 def test_critical_comment_blocks_approval_until_verified(factory: Cli) -> None:
     submit(factory, "SMP-FIT")
-    factory.fit_comment(
-        "FC-1", area="neckline", comment="rib collar waves after wash", severity="critical"
-    )
+    factory.fit_comment("FC-1", area="neckline", comment="rib collar waves after wash")
     blocked = factory.refused(
         "sample decide",
         key="SMP-FIT",

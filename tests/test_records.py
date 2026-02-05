@@ -75,7 +75,7 @@ def test_reference_resolution_and_missing_ref(factory: Cli) -> None:
 
 def test_list_search_pagination_and_like_escape(factory: Cli) -> None:
     for index in range(5):
-        factory.ok("buyer create", code=f"B-1{index}", name=f"Buyer {index} 50%_off")
+        factory.buyer(f"B-1{index}", name=f"Buyer {index} 50%_off")
     page = factory.ok("buyer list", limit="2", offset="1")
     assert page["total"] == 6
     assert len(page["rows"]) == 2
@@ -95,16 +95,7 @@ def test_actor_permissions(cli: Cli) -> None:
     denied = cli.refused_create("buyer", actor="vera", code="B-01", name="One")
     assert denied["error"] == "permission_denied"
     # Storekeeper can create fabric but not buyers or finance records.
-    roll = cli.ok(
-        "fabric-roll create",
-        actor="sam",
-        code="R-1",
-        fabric_code="FAB-1",
-        colour="navy",
-        width_cm="180",
-        gsm="180",
-        length_m="100",
-    )
+    roll = cli.fabric_roll("R-1", actor="sam")
     assert roll["status"] == "received"
     denied_finance = cli.refused_create(
         "invoice",
