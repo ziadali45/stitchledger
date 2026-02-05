@@ -38,7 +38,7 @@ def test_order_to_shipment_to_payment(factory: Cli, tmp_path: Path) -> None:
     # Cutting: one plan, bundles per size, moved through the stages.
     cut_plan(factory)
     for order_to_code, size, qty in (("BND-S", "S", 250), ("BND-M", "M", 500), ("BND-L", "L", 250)):
-        factory.bundle(code=order_to_code, size=size, quantity=qty)
+        factory.bundle(order_to_code, size=size, quantity=qty)
     for stage in ("sewing", "finishing", "packing"):
         for order_to_code in ("BND-S", "BND-M", "BND-L"):
             factory.ok("bundle move", key=order_to_code, to_stage=stage)
@@ -53,7 +53,7 @@ def test_order_to_shipment_to_payment(factory: Cli, tmp_path: Path) -> None:
     assert efficiency["efficiency_pct"] == "104.17"
 
     # Quality: final audit accepts, shipment guard opens.
-    factory.inspection(code="INS-F")
+    factory.inspection("INS-F")
     verdict = factory.ok(
         "inspection result",
         key="INS-F",
@@ -66,7 +66,7 @@ def test_order_to_shipment_to_payment(factory: Cli, tmp_path: Path) -> None:
 
     # Packing in ratio cartons, then the guarded shipment.
     for index in range(1, 5):
-        factory.carton(code=f"CTN-{index}", quantity=250, gross_weight_kg="105")
+        factory.carton(f"CTN-{index}", quantity=250, gross_weight_kg="105")
     shipment = factory.shipment(tracking_ref="MSKU-123")
     assert shipment["status"] == "booked"
     factory.ok("shipment transition", key="SHP-1", to="loaded")

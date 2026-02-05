@@ -143,7 +143,7 @@ def test_bundle_moves_one_stage_at_a_time(factory: Cli) -> None:
 
 def test_wip_by_stage(factory: Cli) -> None:
     make_bundle(factory, "BND-1", 50)
-    factory.bundle(code="BND-2", size="L", quantity=30)
+    factory.bundle("BND-2", size="L", quantity=30)
     factory.ok("bundle move", key="BND-2", to_stage="sewing")
     wip = factory.ok("bundle wip")
     by_stage = {row["stage"]: row for row in wip["rows"]}
@@ -195,7 +195,7 @@ def test_hourly_profile_peak(factory: Cli) -> None:
 
 def test_cut_reconciliation_counts(factory: Cli) -> None:
     make_bundle(factory, "BND-1", 600)
-    factory.bundle(code="BND-2", size="L", quantity=380)
+    factory.bundle("BND-2", size="L", quantity=380)
     factory.carton(quantity=500, gross_weight_kg="42.5")
     cut_reconciliation_result = factory.ok("purchase-order reconciliation", key="PO-1")
     assert cut_reconciliation_result["ordered"] == 1000

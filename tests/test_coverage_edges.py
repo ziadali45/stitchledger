@@ -48,7 +48,7 @@ def test_verify_capa_requires_done_status(factory: Cli) -> None:
 
 
 def test_line_balance_no_operations_and_unmanned(factory: Cli) -> None:
-    factory.style(code="ST-200")
+    factory.style("ST-200")
     factory.refused("style line-balance", key="ST-200", operators=5, error="no_operations")
     balance = factory.ok("style line-balance", key="ST-100", operators=1)
     rows = {row["operation"]: row for row in balance["rows"]}
@@ -91,12 +91,12 @@ def test_buyer_concentration_no_open_orders(factory: Cli) -> None:
 def test_unpriced_remnant_and_committed_fabric(factory: Cli) -> None:
     fabric_roll(factory, "R-X1", supplier="Beta Mills", fabric_code="FAB-X", length_m="100")
     inspect_roll_ok(factory, code="R-X1", metres="100")
-    factory.reservation(code="RES-X", roll_id="R-X1", metres="100")
+    factory.reservation("RES-X", roll_id="R-X1", metres="100")
     committed = factory.refused("purchase-order committed-value", key="PO-1")
     assert committed["verdict"] == "unpriced_present"
     assert committed["unpriced_metres"] == "100.00"
     assert committed["committed_value_cents"] == 0
-    factory.remnant(code="REM-X", roll_id="R-X1", metres="50")
+    factory.remnant("REM-X", roll_id="R-X1", metres="50")
     inventory = factory.refused("fabric inventory-value")
     assert inventory["unpriced_metres"] == "150.00"
     assert inventory["unpriced_fabric_codes"] == ["FAB-X"]
@@ -120,7 +120,7 @@ def test_shade_risk_continuity_and_ageing(factory: Cli, roll_inspected: Cli) -> 
     assert ok["rows"][0]["free_m"] == "1500.00"
     assert ok["rows"][0]["age_days"] == 69
     assert ok["rows"][0]["flags"] == []
-    factory.reservation(code="RES-1", metres="1236")
+    factory.reservation("RES-1", metres="1236")
     risk = factory.refused("fabric shade-risk", as_of="2026-03-20")
     assert risk["verdict"] == "risk_present"
     assert risk["risk_lots"] == 1

@@ -17,7 +17,7 @@ def test_round3_order_flow(factory: Cli) -> None:
         decided_by="Buyer QA",
         decision_date="2026-01-19",
     )
-    factory.sample(code="SMP-PP", kind="pp", sent_date="2026-01-26", due_date="2026-02-05")
+    factory.sample("SMP-PP", kind="pp", sent_date="2026-01-26", due_date="2026-02-05")
     factory.ok(
         "sample decide",
         key="SMP-PP",
@@ -61,7 +61,7 @@ def test_round3_order_flow(factory: Cli) -> None:
             efficiency_bp=efficiency,
         )
     produce(factory, 1100, entry_date="2026-03-20", defects=11)
-    factory.incentive_scheme(code="INC-1", threshold_bp=8000)
+    factory.incentive_scheme("INC-1", threshold_bp=8000)
     calculated = factory.ok("incentive calculate", key="INC-1", line="L-1", period="2026-03")
     assert calculated["created_count"] == 2
     summary = factory.ok("incentive summary", period="2026-03")
@@ -105,10 +105,10 @@ def test_round3_order_flow(factory: Cli) -> None:
     assert round3_order_machines["verdict"] == "covered"
     factory.utility_meter()
     factory.meter_reading(value="10000")
-    factory.meter_reading(code="RD-2", reading_date="2026-03-31", value="12100")
+    factory.meter_reading("RD-2", reading_date="2026-03-31", value="12100")
     energy = factory.ok("energy board", period="2026-03")
     assert energy["total_cost_cents"] == 25200
-    factory.operator_certification(code="CERT-1")
+    factory.operator_certification("CERT-1")
     certs = factory.ok("certification board", as_of="2026-03-20")
     assert certs["verdict"] == "covered"
     margin = factory.ok("purchase-order margin", key="PO-1")

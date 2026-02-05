@@ -63,7 +63,7 @@ def test_thin_and_loss_verdicts(factory: Cli) -> None:
 
 def test_buyer_profitability_and_concentration(factory: Cli) -> None:
     costs(factory)
-    factory.buyer(code="B-02", name="Second Buyer")
+    factory.buyer("B-02", name="Second Buyer")
     factory.purchase_order(
         "PO-9", buyer_id="B-02", quantity="1000", order_date="2026-01-06", ship_date="2026-04-02"
     )

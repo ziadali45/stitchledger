@@ -100,7 +100,7 @@ def test_overproduction_never_negative_remaining(factory: Cli) -> None:
 def second_order(factory: Cli) -> None:
     # PO-2: 2000 pieces of the same style shipping 2026-04-08, so
     # 25000 remaining minutes and 7 business days from 2026-03-30.
-    factory.purchase_order(code="PO-2", quantity=2000, ship_date="2026-04-08")
+    factory.purchase_order("PO-2", quantity=2000, ship_date="2026-04-08")
 
 
 def test_board_ranks_most_urgent_first(factory: Cli) -> None:
@@ -239,7 +239,7 @@ def test_no_active_lines_refused(factory: Cli) -> None:
 
 
 def test_second_line_pools_capacity(factory: Cli) -> None:
-    factory.sewing_line(code="L-2", name="Line 2", operators=25, shift_minutes=480)
+    factory.sewing_line("L-2", name="Line 2", operators=25, shift_minutes=480)
     second_line_payload = board(factory, "2026-03-31")
     assert second_line_payload["active_lines"] == 2
     assert second_line_payload["daily_capacity_minutes"] == "19200.00"

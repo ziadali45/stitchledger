@@ -31,24 +31,24 @@ def _seed_workshop(factory: Cli) -> None:
         downtime_minutes=180,
         cost="40.00",
     )
-    factory.maintenance_job(code="JOB-2", scheduled_date="2026-02-01")
+    factory.maintenance_job("JOB-2", scheduled_date="2026-02-01")
     factory.utility_meter()
     factory.meter_reading(value="10000")
-    factory.meter_reading(code="RD-2", reading_date="2026-03-25", value="11200")
+    factory.meter_reading("RD-2", reading_date="2026-03-25", value="11200")
     washco_order(factory)
     factory.ok("subcontract-order receive", key="SUB-1", received=900, rejected=20)
     factory.shipment_booking()
     maersk_quote(factory)
     lc_milestone(factory, "LC-1", pct_bp=3000, due_date="2026-03-01")
     certificate(factory, "CERT-1", "organic", "2026-05-01")
-    factory.operator_certification(code="CERT-OP1", expiry_date="2026-04-15")
+    factory.operator_certification("CERT-OP1", expiry_date="2026-04-15")
     factory.wash_recipe()
     factory.wash_batch(quantity=500)
     factory.ok("wash-batch transition", key="WB-1", to="running")
     factory.ok("wash-batch complete", key="WB-1", shrinkage_bp=310, completed_date="2026-03-10")
     factory.label_batch(label_count=100)
     factory.sample()
-    factory.fit_comment(code="FC-1", comment="sleeve pitch twisted")
+    factory.fit_comment("FC-1", comment="sleeve pitch twisted")
 
 
 def test_supply_boards_agree_on_seeded_story(factory: Cli) -> None:

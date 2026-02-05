@@ -48,14 +48,12 @@ def test_seeded_service_reports(factory: Cli) -> None:
     assert rows[0]["cost_cents"] == 2500
     factory.utility_meter()
     factory.meter_reading(value="10000")
-    factory.meter_reading(code="RD-2", reading_date="2026-03-31", value="15000")
+    factory.meter_reading("RD-2", reading_date="2026-03-31", value="15000")
     rows = report(factory, "energy-by-month")["rows"]
     march = next(row for row in rows if row["month"] == "2026-03")
     assert march["consumption"] == "5000"
     assert march["cost_cents"] == 60000
-    factory.operator_certification(
-        code="CERT-1", issued_date="2025-04-01", expiry_date="2026-04-01"
-    )
+    factory.operator_certification("CERT-1", issued_date="2025-04-01", expiry_date="2026-04-01")
     rows = report(factory, "certifications-by-level")["rows"]
     assert rows[0]["level"] == "advanced"
     assert rows[0]["expiring_soon"] == 1
@@ -63,7 +61,7 @@ def test_seeded_service_reports(factory: Cli) -> None:
 
 
 def test_open_amendment_and_overdue_reports(factory: Cli) -> None:
-    factory.order_amendment(code="AMD-9", kind="price", new_price_cents="6.50")
+    factory.order_amendment("AMD-9", kind="price", new_price_cents="6.50")
     rows = report(factory, "amendments-open")["rows"]
     assert rows[0]["code"] == "AMD-9"
     assert rows[0]["new_price_cents"] == 650

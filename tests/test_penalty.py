@@ -37,9 +37,7 @@ def test_accrual_before_ship_date_nothing_due(factory: Cli) -> None:
 
 
 def test_manual_accrual_exact_amount_and_guards(factory: Cli) -> None:
-    record = factory.penalty_accrual(
-        code="PEN-M1", week_no=1, days_late=5, accrued_date="2026-04-06"
-    )
+    record = factory.penalty_accrual("PEN-M1", week_no=1, days_late=5, accrued_date="2026-04-06")
     assert record["amount_cents"] == 6250
     assert record["cumulative_cents"] == 6250
     duplicate = factory.refused_create(
@@ -67,13 +65,9 @@ def test_accrual_without_penalty_clause_refused(factory: Cli) -> None:
 
 def test_cap_setting_bounds_incremental_weeks(factory: Cli) -> None:
     factory.ok("settings set", key="penalty_cap_bp", value="150")
-    week1 = factory.penalty_accrual(
-        code="PEN-C1", week_no=1, days_late=7, accrued_date="2026-04-08"
-    )
+    week1 = factory.penalty_accrual("PEN-C1", week_no=1, days_late=7, accrued_date="2026-04-08")
     assert week1["amount_cents"] == 6250
-    week2 = factory.penalty_accrual(
-        code="PEN-C2", week_no=2, days_late=14, accrued_date="2026-04-15"
-    )
+    week2 = factory.penalty_accrual("PEN-C2", week_no=2, days_late=14, accrued_date="2026-04-15")
     # Cap is 1.5% of 625000 = 9375 cumulative; week 2 adds only 3125.
     assert week2["amount_cents"] == 3125
     assert week2["cumulative_cents"] == 9375
@@ -90,7 +84,7 @@ def test_generic_paths_cannot_waive_or_reprice(factory: Cli) -> None:
 
 def test_waive_needs_approver_and_reason(factory: Cli) -> None:
     accrue(factory, "2026-04-15")
-    factory.create("actor", code="merch", name="Merch", role="merchandiser")
+    factory.create("actor", "merch", name="Merch", role="merchandiser")
     waive_needs_payload = factory.negative(
         "penalty-accrual",
         "waive",

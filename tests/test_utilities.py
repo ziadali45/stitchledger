@@ -6,7 +6,7 @@ from tests.conftest import Cli, complete_wash, only_row
 
 
 def reading(factory: Cli, code: str, day: str, value: str, meter: str = "ELEC-1") -> None:
-    factory.meter_reading(code=code, meter_id=meter, reading_date=day, value=value)
+    factory.meter_reading(code, meter_id=meter, reading_date=day, value=value)
 
 
 def test_peak_demand_spike(factory: Cli) -> None:
@@ -69,7 +69,7 @@ def wash_batch(factory: Cli, code: str, quantity: int, kg: str, shrinkage: int) 
 
 
 def test_wash_process_board_over_target(factory: Cli) -> None:
-    factory.wash_recipe(code="WR-ENZ")
+    factory.wash_recipe("WR-ENZ")
     wash_batch(factory, "WB-1", 600, "250", 500)
     wash_batch(factory, "WB-2", 400, "125", 350)
     wash_process_payload = factory.negative("wash process-board")
@@ -94,7 +94,7 @@ def test_wash_process_board_within_and_empty(factory: Cli) -> None:
     wash_process_payload = factory.ok("wash process-board")
     assert wash_process_payload["verdict"] == "no_batches"
     assert wash_process_payload["recipes"] == 0
-    factory.wash_recipe(code="WR-ENZ")
+    factory.wash_recipe("WR-ENZ")
     wash_batch(factory, "WB-1", 500, "125", 320)
     wash_process_payload = factory.ok("wash process-board")
     assert wash_process_payload["verdict"] == "within_target"
@@ -104,7 +104,7 @@ def test_wash_process_board_within_and_empty(factory: Cli) -> None:
 
 
 def test_wash_process_board_failed_batches(factory: Cli) -> None:
-    factory.wash_recipe(code="WR-ENZ")
+    factory.wash_recipe("WR-ENZ")
     wash_batch(factory, "WB-1", 500, "125", 300)
     factory.wash_batch("WB-2", recipe_id="WR-ENZ", quantity=100, garment_weight_kg="25")
     factory.ok("wash-batch fail", key="WB-2", reason="dye bleed")
@@ -120,8 +120,8 @@ def test_meter_freshness_board(factory: Cli) -> None:
     meter_freshness_payload = factory.ok("energy meter-freshness", as_of="2026-03-31")
     assert meter_freshness_payload["verdict"] == "no_meters"
     factory.utility_meter()
-    factory.utility_meter(code="WATER-1", name="Water", kind="water", unit="m3")
-    factory.utility_meter(code="GAS-1", name="Gas", kind="gas", unit="m3")
+    factory.utility_meter("WATER-1", name="Water", kind="water", unit="m3")
+    factory.utility_meter("GAS-1", name="Gas", kind="gas", unit="m3")
     reading(factory, "RD-1", "2026-03-31", "10000")
     reading(factory, "RD-2", "2026-02-01", "500", meter="GAS-1")
     meter_freshness_payload = factory.negative("energy meter-freshness", as_of="2026-03-31")
@@ -149,7 +149,7 @@ def test_utility_reports(factory: Cli) -> None:
     reading(factory, "RD-0", "2026-02-28", "10000")
     reading(factory, "RD-1", "2026-03-07", "10100")
     reading(factory, "RD-2", "2026-03-21", "10600")
-    factory.wash_recipe(code="WR-ENZ")
+    factory.wash_recipe("WR-ENZ")
     wash_batch(factory, "WB-1", 600, "250", 500)
     wash_batch(factory, "WB-2", 400, "125", 350)
     peak = factory.ok("report run", name="peak-interval-by-meter-month", as_of="2026-03-31")
