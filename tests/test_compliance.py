@@ -115,9 +115,8 @@ def test_capa_status_and_closure_guard(factory: Cli) -> None:
 
 def test_capa_overdue_worst_first(factory: Cli) -> None:
     finding_with_capa(factory)
-    factory.ok(
-        "audit-finding create",
-        code="FND-2",
+    factory.audit_finding(
+        "FND-2",
         category="documentation",
         severity="minor",
         description="Missing training record",

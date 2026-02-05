@@ -52,9 +52,7 @@ def seed_rich(factory: Cli, roll_inspected: Cli) -> Cli:
         issued_date="2025-06-01",
         expiry_date="2026-05-15",
     )
-    factory.audit_finding(
-        "FND-1", description="Needle control log gaps", due_date="2026-04-15"
-    )
+    factory.audit_finding("FND-1", description="Needle control log gaps")
     factory.ok("purchase-order tna-generate", key="PO-1")
     return factory
 

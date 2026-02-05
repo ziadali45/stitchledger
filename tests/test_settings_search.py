@@ -41,15 +41,7 @@ def test_four_point_limit_setting_changes_verdict(factory: Cli) -> None:
     # Seeded inspection: 30 points over 1640yd x 71in scores under 40.
     four_point_result = inspect_roll_ok(factory)
     assert four_point_result["status"] == "inspected"
-    factory.ok(
-        "fabric-roll create",
-        code="R-2",
-        fabric_code="FAB-1",
-        colour="navy",
-        width_cm="180",
-        gsm="180",
-        length_m="1500",
-    )
+    factory.fabric_roll("R-2", length_m="1500")
     factory.ok("settings set", key="four_point_limit", value="0.5")
     strict = factory.ok(
         "fabric-roll inspect",

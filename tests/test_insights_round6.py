@@ -68,9 +68,7 @@ def test_buyer_exposure_values_seeded_order(factory: Cli) -> None:
 
 
 def test_capa_evidence_gap_names_done_without_evidence(factory: Cli) -> None:
-    factory.audit_finding(
-        "FND-9", description="evidence gap finding", due_date="2026-04-15"
-    )
+    factory.audit_finding("FND-9", description="evidence gap finding")
     factory.capa_action(
         "CAPA-9", finding_id="FND-9", action="Correct the gap", owner="amina", due_date="2026-04-01"
     )

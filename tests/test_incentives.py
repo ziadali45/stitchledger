@@ -19,13 +19,7 @@ def scheme(cli: Cli, code: str = "INC-STD", **overrides: object) -> dict:
 
 
 def operator(cli: Cli, code: str, efficiency: int) -> dict:
-    return cli.create(
-        "line-operator",
-        operator_code=code,
-        name=f"Operator {code}",
-        skill_grade="A",
-        efficiency_bp=efficiency,
-    )
+    return cli.line_operator(operator_code=code, name=f"Operator {code}", efficiency_bp=efficiency)
 
 
 def seeded(cli: Cli) -> None:
