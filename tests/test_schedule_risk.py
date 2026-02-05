@@ -82,15 +82,15 @@ def test_amendment_queue_fresh_approved_and_stale(factory: Cli) -> None:
     empty = factory.ok("schedule amendment-queue", as_of="2026-03-31")
     assert empty["verdict"] == "no_open_amendments"
     assert empty["rows"] == []
-    factory.order_amendment(code="AMD-Q", new_quantity=1200)
-    factory.order_amendment(code="AMD-P", kind="price", new_price_cents="6.50")
+    factory.order_amendment("AMD-Q", new_quantity=1200)
+    factory.order_amendment("AMD-P", kind="price", new_price_cents="6.50")
     probe = factory.ok("schedule amendment-queue", as_of="2026-03-31", stale_days=365)
     created_day = probe["rows"][0]["created_day"]
     fresh = factory.ok("schedule amendment-queue", as_of=created_day, stale_days=7)
     assert fresh["verdict"] == "amendments_fresh"
     assert fresh["proposed"] == 2
     assert fresh["stale"] == 0
-    factory.order_amendment(code="AMD-S", kind="ship_date", new_ship_date="2026-04-15")
+    factory.order_amendment("AMD-S", kind="ship_date", new_ship_date="2026-04-15")
     factory.ok("order-amendment approve", key="AMD-S")
     approved = factory.ok("schedule amendment-queue", as_of=created_day, stale_days=7)
     assert approved["verdict"] == "approved_unapplied"
@@ -125,13 +125,13 @@ def test_booking_cutoff_states(factory: Cli) -> None:
     empty = factory.ok("schedule booking-cutoffs", as_of="2026-03-31")
     assert empty["verdict"] == "no_active_bookings"
     booking(factory, "BK-MISS", "PO-1", "2026-03-27", "2026-03-30", "2026-04-24")
-    factory.purchase_order(code="PO-2", quantity=500, ship_date="2026-04-10")
+    factory.purchase_order("PO-2", quantity=500, ship_date="2026-04-10")
     booking(factory, "BK-LATE", "PO-2", "2026-04-05", "2026-04-12", "2026-05-01")
-    factory.purchase_order(code="PO-3", quantity=800, ship_date="2026-04-20")
-    factory.carton(code="CTN-3", po_id="PO-3", quantity=400)
+    factory.purchase_order("PO-3", quantity=800, ship_date="2026-04-20")
+    factory.carton("CTN-3", po_id="PO-3", quantity=400)
     booking(factory, "BK-SOON", "PO-3", "2026-04-02", "2026-04-05", "2026-04-30")
-    factory.purchase_order(code="PO-4", quantity=600, ship_date="2026-05-01")
-    factory.carton(code="CTN-4", po_id="PO-4", quantity=600)
+    factory.purchase_order("PO-4", quantity=600, ship_date="2026-05-01")
+    factory.carton("CTN-4", po_id="PO-4", quantity=600)
     booking(factory, "BK-OK", "PO-4", "2026-04-25", "2026-04-28", "2026-05-20")
     booking_cutoff_payload = factory.negative("schedule booking-cutoffs", as_of="2026-03-31")
     assert booking_cutoff_payload["verdict"] == "cutoff_missed_present"

@@ -33,7 +33,7 @@ def test_tech_pack_ready_with_grading(factory: Cli) -> None:
 
 
 def test_tech_pack_bare_style_names_every_gap(factory: Cli) -> None:
-    factory.style(code="ST-200")
+    factory.style("ST-200")
     tech_pack_result = factory.refused("style tech-pack-check", key="ST-200")
     assert tech_pack_result["missing"] == [
         "no_fabric_bom",

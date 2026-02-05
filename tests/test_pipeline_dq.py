@@ -300,7 +300,7 @@ def test_dq_trim_negative_fails(factory: Cli) -> None:
 
 
 def test_dq_carton_weight_fails_without_weight(factory: Cli) -> None:
-    factory.carton(code="CTN-W", quantity=50, gross_weight_kg="10")
+    factory.carton("CTN-W", quantity=50, gross_weight_kg="10")
     legacy_row(factory, "UPDATE cartons SET gross_weight_kg = '0' WHERE code = 'CTN-W'")
     run = factory.negative("pipeline run", kind="dq_carton_weight", as_of="2026-03-20")
     assert run["summary"]["packed_cartons_without_weight"] == 1

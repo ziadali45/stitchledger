@@ -160,7 +160,7 @@ def test_reservation_continuity_threshold_parameter(factory: Cli) -> None:
 def test_relaxation_board(factory: Cli) -> None:
     # Seeded R-1: received 2026-01-10, 1500m, still 'received' status.
     factory.fabric_roll("R-NEW", received_date="2026-03-30")
-    factory.fabric_roll(code="R-UNDATED", length_m="50")
+    factory.fabric_roll("R-UNDATED", length_m="50")
     relaxation_board_payload = factory.negative("fabric relaxation-board", as_of="2026-03-31")
     assert relaxation_board_payload["verdict"] == "relaxing_present"
     assert relaxation_board_payload["ready_rolls"] == 1

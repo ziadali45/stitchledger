@@ -60,7 +60,7 @@ def test_round2_order_flow_grading_to_finishing(factory: Cli) -> None:
     started = factory.ok("cut-plan start", key="CP-1")
     assert started["status"] == "cutting"
     factory.bundle(quantity=400)
-    factory.bundle(code="BND-2", size="S", quantity=334)
+    factory.bundle("BND-2", size="S", quantity=334)
     tickets = factory.ok("purchase-order bundle-tickets", key="PO-1")
     assert tickets["tickets"] == 2
     shortage = factory.refused("purchase-order cut-shortage", key="PO-1")

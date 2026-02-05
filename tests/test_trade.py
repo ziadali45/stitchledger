@@ -6,7 +6,7 @@ from tests.conftest import Cli, make_invoice
 
 
 def milestone(factory: Cli, code: str, pct_bp: int, due: str = "2026-03-01") -> dict:
-    return factory.lc_milestone(code=code, name=code, pct_bp=pct_bp, due_date=due)
+    return factory.lc_milestone(code, name=code, pct_bp=pct_bp, due_date=due)
 
 
 def test_lc_milestone_amount_derived_and_exact(factory: Cli) -> None:
@@ -28,7 +28,7 @@ def test_lc_milestone_amount_derived_and_exact(factory: Cli) -> None:
 
 
 def test_lc_final_milestone_absorbs_rounding(factory: Cli) -> None:
-    factory.purchase_order(code="PO-9", quantity=3, unit_price_cents="3.33")
+    factory.purchase_order("PO-9", quantity=3, unit_price_cents="3.33")
     amounts = []
     for index, pct in enumerate((3333, 3333, 3334), start=1):
         created = factory.lc_milestone(

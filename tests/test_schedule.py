@@ -48,7 +48,7 @@ def test_readiness_overdue_after_ship_date(factory: Cli) -> None:
 def test_readiness_ready_when_chain_complete(factory: Cli) -> None:
     make_bundle(factory, quantity=1000)
     produce(factory, 1000)
-    factory.finishing_entry(code="FIN-1", process="pack", quantity=1000, entry_date="2026-03-27")
+    factory.finishing_entry("FIN-1", process="pack", quantity=1000, entry_date="2026-03-27")
     factory.ok("finishing-entry transition", key="FIN-1", to="done")
     pack(factory)
     accept_final(factory)

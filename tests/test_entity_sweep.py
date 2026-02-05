@@ -53,10 +53,10 @@ def test_entity_search_and_status_filter_on_empty(cli: Cli, entity_name: str) ->
 
 
 def test_create_permission_gates_by_role(cli: Cli) -> None:
-    cli.create("actor", code="vera", name="Vera", role="viewer")
-    cli.create("actor", code="sam", name="Sam", role="storekeeper")
-    cli.create("actor", code="quinn", name="Quinn", role="inspector")
-    cli.create("actor", code="merch", name="Merch", role="merchandiser")
+    cli.create("actor", "vera", name="Vera", role="viewer")
+    cli.create("actor", "sam", name="Sam", role="storekeeper")
+    cli.create("actor", "quinn", name="Quinn", role="inspector")
+    cli.create("actor", "merch", name="Merch", role="merchandiser")
     # Viewer reads but creates nothing.
     assert cli.ok("buyer list", actor="vera")["total"] == 0
     denied = cli.refused_create("buyer", actor="vera", code="B-1", name="One")
@@ -94,7 +94,7 @@ def test_create_permission_gates_by_role(cli: Cli) -> None:
     )
     assert denied_po["error"] == "permission_denied"
     # Merchandiser owns buyers/orders and finance reads.
-    buyer = cli.create("buyer", actor="merch", code="B-9", name="Nine")
+    buyer = cli.buyer("B-9", actor="merch", name="Nine")
     assert buyer["code"] == "B-9"
     denied_fabric = cli.refused(
         "fabric-roll create",
@@ -110,7 +110,7 @@ def test_create_permission_gates_by_role(cli: Cli) -> None:
 
 
 def test_admin_only_commands_refuse_other_roles(cli: Cli, tmp_path: Path) -> None:
-    cli.create("actor", code="mgr", name="Manager", role="manager")
+    cli.create("actor", "mgr", name="Manager", role="manager")
     for args, fields in (
         ("settings set", {"key": "factory_name", "value": "Hijack"}),
         ("backup create", {"path": str(tmp_path / "x.db")}),

@@ -6,7 +6,7 @@ from tests.conftest import Cli
 
 
 def machine(factory: Cli, code: str, installed: str = "2025-01-01") -> None:
-    factory.machine(code=code, name=f"Machine {code}", installed_date=installed)
+    factory.machine(code, name=f"Machine {code}", installed_date=installed)
 
 
 def breakdown(
@@ -70,7 +70,7 @@ def test_maintenance_backlog_ageing(factory: Cli) -> None:
         ("JOB-NEW", "inspection", "2026-03-29"),
         ("JOB-FUTURE", "preventive", "2026-04-05"),
     ):
-        factory.maintenance_job(code=maintenance_backlog_code, kind=kind, scheduled_date=scheduled)
+        factory.maintenance_job(maintenance_backlog_code, kind=kind, scheduled_date=scheduled)
     maintenance_backlog_payload = factory.negative("maintenance backlog", as_of="2026-03-31")
     assert maintenance_backlog_payload["verdict"] == "backlog_stale"
     assert maintenance_backlog_payload["open_jobs"] == 4
@@ -158,7 +158,10 @@ def test_reliability_reports(factory: Cli) -> None:
         ("JOB-BREAK", "breakdown", "2026-03-20"),
     ):
         factory.maintenance_job(
-            code=reliability_reports_code, machine_id="M-OLD", kind=kind, scheduled_date=scheduled
+            reliability_reports_code,
+            machine_id="M-OLD",
+            kind=kind,
+            scheduled_date=scheduled,
         )
     downtime = factory.ok("report run", name="downtime-by-machine-month", as_of="2026-03-31")
     (reliability_reports_row,) = downtime["rows"]

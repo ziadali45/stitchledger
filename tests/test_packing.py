@@ -159,7 +159,7 @@ def test_carton_weight_plan_overweight(factory: Cli, packed: Cli) -> None:
 
 def test_carton_weight_plan_variance_and_undeclared(factory: Cli) -> None:
     make_cartons(factory, 1, gross="20")
-    factory.carton(code="CTN-9", size_mix="M", quantity=24)
+    factory.carton("CTN-9", size_mix="M", quantity=24)
     carton_weight_payload = factory.negative(
         "purchase-order carton-weight-plan", key="PO-1", garment_weight_kg="0.4"
     )
@@ -238,7 +238,7 @@ def test_mixed_carton_plan_bad_capacity(factory: Cli, pieces_per_carton: int) ->
 
 def test_packing_reports(factory: Cli) -> None:
     make_cartons(factory, 10)
-    factory.carton(code="CTN-99", size_mix="M", quantity=24)
+    factory.carton("CTN-99", size_mix="M", quantity=24)
     progress = factory.ok("report run", name="packing-progress-by-order", as_of="2026-04-01")
     (packing_reports_row,) = progress["rows"]
     assert packing_reports_row["po"] == "PO-1"

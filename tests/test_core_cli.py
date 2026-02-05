@@ -69,7 +69,7 @@ def test_backup_restore_round_trip(factory: Cli, tmp_path: Path) -> None:
     created = factory.ok("backup create", path=str(backup))
     assert created["bytes"] > 0
     assert stat.S_IMODE(os.stat(backup).st_mode) == 0o600
-    factory.buyer(code="B-99", name="Later")
+    factory.buyer("B-99", name="Later")
     assert factory.ok("buyer list", actor="amina")["total"] == 2
     restored = factory.ok("backup restore", path=str(backup))
     assert restored["schema_version"] == 14
@@ -150,13 +150,13 @@ def test_idempotency_replay_and_conflict(cli: Cli) -> None:
 
 
 def test_idempotency_failed_attempt_releases_key(cli: Cli) -> None:
-    cli.create("buyer", code="B-01", name="One")
+    cli.buyer("B-01", name="One")
     idempotency_failed_refused = cli.refused_create(
         "buyer", code="B-01", name="Dupe", idempotency_key="req-2"
     )
     assert idempotency_failed_refused["error"] == "duplicate_code"
     # The failed attempt released the key, so a corrected retry succeeds.
-    created = cli.create("buyer", code="B-02", name="Two", idempotency_key="req-2")
+    created = cli.buyer("B-02", name="Two", idempotency_key="req-2")
     assert created["code"] == "B-02"
 
 

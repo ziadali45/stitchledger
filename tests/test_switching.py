@@ -124,8 +124,8 @@ def test_board_as_of_excludes_later_lots(factory: Cli) -> None:
 
 
 def test_board_two_buyers_independent_states(factory: Cli) -> None:
-    factory.buyer(code="B-02", name="Southwind", country="FR")
-    factory.purchase_order(code="PO-2", buyer_id="B-02", quantity=500)
+    factory.buyer("B-02", name="Southwind", country="FR")
+    factory.purchase_order("PO-2", buyer_id="B-02", quantity=500)
     judge(factory, "AAAAAAAAAA")
     judge(factory, "RR", po="PO-2")
     board_two_payload = factory.negative("quality switching-board", as_of="2026-04-01")

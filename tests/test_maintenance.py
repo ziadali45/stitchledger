@@ -10,13 +10,11 @@ from stitchledger.engine import run_calc
 
 
 def machine(cli: Cli, code: str = "M-1", installed: str = "2025-12-01") -> None:
-    cli.create("machine", code=code, name=f"Machine {code}", installed_date=installed)
+    cli.machine(code, name=f"Machine {code}", installed_date=installed)
 
 
 def job(cli: Cli, code: str, kind: str, scheduled: str, *, machine_code: str = "M-1") -> None:
-    cli.create(
-        "maintenance-job", code=code, machine_id=machine_code, kind=kind, scheduled_date=scheduled
-    )
+    cli.maintenance_job(code, machine_id=machine_code, kind=kind, scheduled_date=scheduled)
 
 
 def complete(cli: Cli, code: str, day: str, downtime: int, cost: str = "25.00") -> dict:

@@ -152,7 +152,7 @@ def test_reservation_expiry_transition(factory: Cli, roll_inspected: Cli) -> Non
     assert position["status"] == "inspected"
     assert position["held_m"] == "0"
     assert position["free_m"] == "1500"
-    again = factory.reservation(code="RSV-2", metres="1500")
+    again = factory.reservation("RSV-2", metres="1500")
     assert again["status"] == "held"
     assert factory.ok("fabric-roll position", key="R-1")["status"] == "reserved"
 

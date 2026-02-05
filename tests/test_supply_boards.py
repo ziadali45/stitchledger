@@ -6,11 +6,11 @@ from tests.conftest import Cli, lc_milestone, maersk_quote, washco_order
 
 
 def _machine(factory: Cli, code: str, kind: str = "sewing") -> None:
-    factory.machine(code=code, name=f"Machine {code}", kind=kind)
+    factory.machine(code, name=f"Machine {code}", kind=kind)
 
 
 def _job(factory: Cli, code: str, machine_code: str, kind: str, scheduled: str) -> None:
-    factory.maintenance_job(code=code, machine_id=machine_code, kind=kind, scheduled_date=scheduled)
+    factory.maintenance_job(code, machine_id=machine_code, kind=kind, scheduled_date=scheduled)
 
 
 def _complete(factory: Cli, code: str, day: str, downtime: int) -> None:
@@ -60,7 +60,7 @@ def test_utility_cost_board_window(factory: Cli) -> None:
     assert empty_board["verdict"] == "no_meter_readings"
     factory.utility_meter()
     factory.meter_reading(value="10000")
-    factory.meter_reading(code="RD-2", reading_date="2026-03-25", value="12100")
+    factory.meter_reading("RD-2", reading_date="2026-03-25", value="12100")
     utility_board = factory.ok("planning utility-cost", as_of="2026-03-25", days=30)
     assert utility_board["verdict"] == "utility_cost_recorded"
     assert utility_board["total_cost_cents"] == 25200
@@ -87,7 +87,7 @@ def test_subcontractor_performance_overdue_open(factory: Cli) -> None:
 def test_freight_quote_board_spread_and_stale(factory: Cli) -> None:
     maersk_quote(factory)
     factory.freight_quote(
-        code="FQ-2",
+        "FQ-2",
         carrier="MSC",
         origin="Alexandria",
         destination="Hamburg",
@@ -118,9 +118,7 @@ def test_booking_cutoff_board_ahead_and_missed(factory: Cli) -> None:
 
 
 def test_booking_cutoff_board_missed_cutoff(factory: Cli) -> None:
-    factory.shipment_booking(
-        code="BK-2", etd="2026-03-22", eta="2026-04-10", cutoff_date="2026-03-20"
-    )
+    factory.shipment_booking("BK-2", etd="2026-03-22", eta="2026-04-10", cutoff_date="2026-03-20")
     missed_board = factory.negative("planning booking-cutoffs", as_of="2026-03-25")
     assert missed_board["verdict"] == "cutoff_missed"
     assert missed_board["cutoff_passed"] == 1
