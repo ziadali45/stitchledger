@@ -62,14 +62,12 @@ def test_create_permission_gates_by_role(cli: Cli) -> None:
     denied = cli.refused_create("buyer", actor="vera", code="B-1", name="One")
     assert denied["error"] == "permission_denied"
     # Storekeeper owns fabric, not finance or quality.
-    roll = cli.ok(
-        "fabric-roll create",
-        code="R-9",
+    roll = cli.fabric_roll(
+        "R-9",
         fabric_code="FAB-9",
         colour="black",
         width_cm="160",
         gsm="200",
-        length_m="100",
         actor="sam",
     )
     assert roll["status"] == "received"

@@ -58,14 +58,7 @@ def test_label_operator_absence_reports(factory: Cli) -> None:
 
 
 def test_sample_and_booking_reports(factory: Cli) -> None:
-    factory.ok(
-        "sample create",
-        code="SMP-1",
-        style_id="ST-100",
-        kind="proto",
-        sent_date="2026-01-10",
-        due_date="2026-01-20",
-    )
+    factory.sample("SMP-1", kind="proto", sent_date="2026-01-10", due_date="2026-01-20")
     factory.ok(
         "sample decide",
         key="SMP-1",

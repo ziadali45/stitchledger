@@ -100,14 +100,7 @@ def test_audit_readiness_components(factory: Cli) -> None:
 
 def test_audit_readiness_critical_comment_costs_points(factory: Cli) -> None:
     seed_quality(factory)
-    factory.ok(
-        "sample create",
-        code="SMP-FIT",
-        style_id="ST-100",
-        kind="fit",
-        sent_date="2026-02-01",
-        due_date="2026-02-08",
-    )
+    factory.sample("SMP-FIT", sent_date="2026-02-01", due_date="2026-02-08")
     factory.fit_comment(area="neckline", comment="collar waves")
     audit_readiness_result = factory.negative("purchase-order", "audit-readiness", "--key", "PO-1")
     assert audit_readiness_result["critical_open"] == 1

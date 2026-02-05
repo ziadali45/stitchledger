@@ -48,9 +48,7 @@ def _seed_workshop(factory: Cli) -> None:
     factory.ok("wash-batch complete", key="WB-1", shrinkage_bp=310, completed_date="2026-03-10")
     factory.label_batch(label_count=100)
     factory.sample()
-    factory.fit_comment(
-        code="FC-1", comment="sleeve pitch twisted", severity="critical"
-    )
+    factory.fit_comment(code="FC-1", comment="sleeve pitch twisted")
 
 
 def test_supply_boards_agree_on_seeded_story(factory: Cli) -> None:
