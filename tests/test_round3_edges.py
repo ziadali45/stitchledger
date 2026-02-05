@@ -61,7 +61,7 @@ def test_label_and_washing_edges(factory: Cli) -> None:
     factory.label_batch(label_count=10)
     factory.ok("label-batch void", key="LB-1", reason="misprint")
     factory.refused("label-batch print", key="LB-1", error="bad_transition")
-    factory.label_batch(code="LB-2", label_count=10)
+    factory.label_batch("LB-2", label_count=10)
     factory.refused("label-batch payload", key="LB-2", serial=11, error="serial_out_of_range")
     factory.wash_recipe()
     factory.wash_batch(quantity=100, garment_weight_kg="25")
@@ -80,7 +80,7 @@ def test_incentive_margin_attendance_edges(factory: Cli) -> None:
     assert summary["verdict"] == "empty"
     factory.line_operator(name="Operator One")
     produce(factory, 1000, defects=10)
-    factory.incentive_scheme(code="INC-1", cap_cents_per_operator="10.00")
+    factory.incentive_scheme("INC-1", cap_cents_per_operator="10.00")
     factory.ok("incentive calculate", key="INC-1", line="L-1", period="2026-03")
     payout = factory.ok("incentive-payout list")
     code_value = payout["rows"][0]["code"]

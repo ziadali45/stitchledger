@@ -7,7 +7,7 @@ from tests.conftest import Cli
 
 def test_inspection_backlog_moving_when_fresh(factory: Cli) -> None:
     factory.inspection(kind="inline", lot_size=100, aql="2.5")
-    factory.inspection(code="INS-2", aql="2.5")
+    factory.inspection("INS-2", aql="2.5")
     backlog = factory.ok("quality inspection-backlog", as_of="2026-03-20")
     assert backlog["verdict"] == "backlog_moving"
     assert backlog["open_inspections"] == 2

@@ -40,9 +40,7 @@ def seed(factory: Cli) -> None:
     produce(factory, 400, entry_date="2026-03-19", hour=9, defects=4)
     produce(factory, 100, entry_date="2026-03-19", hour=10, defects=1)
     accept_final(factory)
-    factory.rework_order(
-        code="RW-1", defect_code="OPEN-SEAM", quantity=40, opened_date="2026-03-18"
-    )
+    factory.rework_order("RW-1", defect_code="OPEN-SEAM", quantity=40, opened_date="2026-03-18")
     pack(factory)
     make_invoice(factory)
     certificate(factory, "CERT-1", "social_audit", "2026-08-01", issued="2025-08-01")

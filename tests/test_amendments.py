@@ -21,7 +21,7 @@ def test_quantity_amendment_lifecycle(factory: Cli) -> None:
         "order-amendment apply", key="AMD-1", as_of="2026-03-20"
     )
     assert quantity_amendment_refused["error"] == "amendment_not_approved"
-    factory.create("actor", code="merch", name="Merch", role="merchandiser")
+    factory.create("actor", "merch", name="Merch", role="merchandiser")
     quantity_amendment_payload = factory.negative(
         "order-amendment", "approve", "--key", "AMD-1", actor="merch"
     )

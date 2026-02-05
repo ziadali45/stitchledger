@@ -7,14 +7,10 @@ from tests.conftest import Cli, accept_final, close, make_bundle, open_final, pr
 
 def seed_quality(cli: Cli) -> None:
     make_bundle(cli)
-    cli.create(
-        "rework-order", code="RW-1", defect_code="OPEN_SEAM", quantity=20, opened_date="2026-03-18"
-    )
-    cli.create(
-        "rework-order", code="RW-2", defect_code="HOLE", quantity=5, opened_date="2026-03-18"
-    )
+    cli.rework_order("RW-1", defect_code="OPEN_SEAM", quantity=20, opened_date="2026-03-18")
+    cli.rework_order("RW-2", defect_code="HOLE", quantity=5, opened_date="2026-03-18")
     cli.ok("rework-order transition", key="RW-2", to="scrapped")
-    cli.create("inspection", code="INS-IN", kind="inline", lot_size=100, aql="2.5")
+    cli.inspection("INS-IN", kind="inline", lot_size=100, aql="2.5")
     close(cli, "INS-IN", 2, date="2026-03-19")
     accept_final(cli)
     produce(cli, 1000, defects=10)

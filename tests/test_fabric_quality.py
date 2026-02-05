@@ -195,7 +195,7 @@ def test_release_check_needs_latest_closed_audit_accepted(factory: Cli) -> None:
 
 
 def test_inline_inspection_does_not_release_shipment(factory: Cli) -> None:
-    factory.inspection(code="INS-IN", kind="inline", lot_size="1000")
+    factory.inspection("INS-IN", kind="inline")
     close(factory, "INS-IN", 0)
     inline_inspection_payload = factory.negative("purchase-order release-check", key="PO-1")
     assert inline_inspection_payload["accepted_audits"] == 0

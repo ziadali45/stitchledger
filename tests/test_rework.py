@@ -35,7 +35,7 @@ def test_rework_summary_current_when_recent(factory: Cli) -> None:
 
 
 def test_first_pass_yield_by_kind(factory: Cli) -> None:
-    factory.inspection(code="INS-I", kind="inline", aql="2.5")
+    factory.inspection("INS-I", kind="inline", aql="2.5")
     close(factory, "INS-I", 3)
     open_final(factory, "INS-F")
     close(factory, "INS-F", 20)

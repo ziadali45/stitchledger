@@ -6,9 +6,7 @@ from tests.conftest import Cli
 
 
 def test_buyer_crud_cycle(cli: Cli) -> None:
-    created = cli.create(
-        "buyer", code="B-01", name="Northwind", country="DE", payment_terms_days="45"
-    )
+    created = cli.buyer("B-01", name="Northwind", country="DE", payment_terms_days="45")
     assert created["code"] == "B-01"
     assert created["status"] == "active"
     assert created["payment_terms_days"] == 45
@@ -24,7 +22,7 @@ def test_buyer_crud_cycle(cli: Cli) -> None:
 
 
 def test_duplicate_code_refused(cli: Cli) -> None:
-    cli.create("buyer", code="B-01", name="One")
+    cli.buyer("B-01", name="One")
     cli.refused_create("buyer", code="B-01", name="Two", error="duplicate_code")
 
 
@@ -39,7 +37,7 @@ def test_missing_and_bad_input(cli: Cli) -> None:
 
 
 def test_transitions_guarded(cli: Cli) -> None:
-    cli.create("buyer", code="B-01", name="One")
+    cli.buyer("B-01", name="One")
     held = cli.ok("buyer transition", key="B-01", to="on_hold")
     assert held["status"] == "on_hold"
     back = cli.ok("buyer transition", key="B-01", to="active")
@@ -52,7 +50,7 @@ def test_transitions_guarded(cli: Cli) -> None:
 
 
 def test_update_cannot_change_code_or_status(cli: Cli) -> None:
-    cli.create("buyer", code="B-01", name="One")
+    cli.buyer("B-01", name="One")
     # Status and code are not update arguments at all: argparse refuses.
     update_cannot_code, _, stderr = cli.text("buyer update", key="B-01", status="closed")
     assert update_cannot_code == 2
@@ -90,8 +88,8 @@ def test_list_search_pagination_and_like_escape(factory: Cli) -> None:
 
 
 def test_actor_permissions(cli: Cli) -> None:
-    cli.create("actor", code="vera", name="Vera", role="viewer")
-    cli.create("actor", code="sam", name="Sam", role="storekeeper")
+    cli.create("actor", "vera", name="Vera", role="viewer")
+    cli.create("actor", "sam", name="Sam", role="storekeeper")
     denied = cli.refused_create("buyer", actor="vera", code="B-01", name="One")
     assert denied["error"] == "permission_denied"
     # Storekeeper can create fabric but not buyers or finance records.

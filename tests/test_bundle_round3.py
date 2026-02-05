@@ -36,7 +36,7 @@ def seed_round3(factory: Cli) -> None:
     factory.wash_batch(quantity=100, garment_weight_kg="25")
     factory.line_operator(name="Operator One")
     produce(factory, 500, entry_date="2026-03-20")
-    factory.incentive_scheme(code="INC-1")
+    factory.incentive_scheme("INC-1")
     factory.ok("incentive calculate", key="INC-1", line="L-1", period="2026-03")
     factory.order_amendment(kind="ship_date", new_ship_date="2026-04-15")
     factory.machine()
@@ -50,7 +50,7 @@ def seed_round3(factory: Cli) -> None:
         quantity=100,
         rate_cents_per_piece="0.80",
     )
-    factory.operator_certification(code="CERT-1")
+    factory.operator_certification("CERT-1")
 
 
 def test_bundle_round_trip_round3_tables(factory: Cli, tmp_path: Path) -> None:

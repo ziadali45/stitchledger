@@ -29,7 +29,7 @@ def test_po_and_style_transition_paths(factory: Cli) -> None:
 
 
 def test_update_reference_and_money_fields(factory: Cli) -> None:
-    factory.buyer(code="B-02", name="Second Buyer")
+    factory.buyer("B-02", name="Second Buyer")
     updated = factory.ok(
         "purchase-order update", key="PO-1", buyer_id="B-02", unit_price_cents="7.00"
     )
@@ -58,7 +58,7 @@ def test_list_status_validation_and_search(factory: Cli) -> None:
 
 
 def test_actor_update_and_suspension(factory: Cli) -> None:
-    factory.create("actor", code="sam", name="Sam", role="operator")
+    factory.create("actor", "sam", name="Sam", role="operator")
     promoted = factory.ok("actor update", key="sam", role="supervisor")
     assert promoted["role"] == "supervisor"
     actor_update_code, _, stderr = factory.text("actor update", key="sam", role="overlord")
@@ -72,7 +72,7 @@ def test_actor_update_and_suspension(factory: Cli) -> None:
 
 
 def test_settings_permission_and_unknown_key(cli: Cli) -> None:
-    cli.create("actor", code="vera", name="Vera", role="viewer")
+    cli.create("actor", "vera", name="Vera", role="viewer")
     denied = cli.refused("settings set", key="factory_name", value="Nope", actor="vera")
     assert denied["error"] == "permission_denied"
     # Reading settings still needs the read permission every role holds.
@@ -111,7 +111,7 @@ def test_backup_overwrite_and_restore_keeps_audit(factory: Cli, tmp_path: Path) 
     backup = tmp_path / "factory-backup.db"
     first = factory.ok("backup create", path=str(backup))
     assert first["bytes"] > 0
-    factory.buyer(code="B-77", name="After Backup")
+    factory.buyer("B-77", name="After Backup")
     second = factory.ok("backup create", path=str(backup))
     assert second["bytes"] >= first["bytes"]
     factory.ok("backup restore", path=str(backup))

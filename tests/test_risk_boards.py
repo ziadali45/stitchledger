@@ -6,7 +6,7 @@ from tests.conftest import Cli, produce, reserve
 
 
 def _inspection(factory: Cli, code: str, inspected: str) -> None:
-    factory.inspection(code=code, aql="2.5")
+    factory.inspection(code, aql="2.5")
     factory.ok(
         "inspection result", key=code, defects_found=0, inspector="Nadia", inspected_date=inspected
     )
@@ -138,7 +138,10 @@ def test_cash_gap_board_shipping_before_cash_due(factory: Cli) -> None:
 
 def test_cash_gap_board_funded_by_due_invoice(factory: Cli) -> None:
     factory.invoice(
-        code="INV-1", amount_cents="7000.00", issued_date="2026-03-01", due_date="2026-03-27"
+        "INV-1",
+        amount_cents="7000.00",
+        issued_date="2026-03-01",
+        due_date="2026-03-27",
     )
     cash_gap_result = factory.ok("finance cash-gap", as_of="2026-03-25", weeks=4)
     assert cash_gap_result["verdict"] == "funded_horizon"
@@ -147,14 +150,7 @@ def test_cash_gap_board_funded_by_due_invoice(factory: Cli) -> None:
 
 
 def test_supplier_roll_quality_review_rate(factory: Cli) -> None:
-    factory.fabric_roll(
-        code="R-BAD",
-        shade_lot="S9",
-        width_cm=180,
-        gsm=180,
-        supplier="CheapTex",
-        received_date="2026-02-01",
-    )
+    factory.fabric_roll("R-BAD", shade_lot="S9", supplier="CheapTex", received_date="2026-02-01")
     factory.ok(
         "fabric-roll inspect",
         key="R-BAD",
@@ -175,8 +171,8 @@ def test_supplier_roll_quality_review_rate(factory: Cli) -> None:
 
 
 def test_carton_cube_board_overweight_and_unweighed(factory: Cli) -> None:
-    factory.carton(code="CTN-HEAVY", quantity=100, gross_weight_kg="30")
-    factory.carton(code="CTN-LIGHT", quantity=100, gross_weight_kg="20")
+    factory.carton("CTN-HEAVY", quantity=100, gross_weight_kg="30")
+    factory.carton("CTN-LIGHT", quantity=100, gross_weight_kg="20")
     carton_cube_payload = factory.negative("planning carton-cube", as_of="2026-03-25")
     assert carton_cube_payload["verdict"] == "carton_review"
     (carton_cube_entry,) = carton_cube_payload["rows"]
@@ -187,7 +183,7 @@ def test_carton_cube_board_overweight_and_unweighed(factory: Cli) -> None:
 
 
 def test_carton_cube_board_within_limits(factory: Cli) -> None:
-    factory.carton(code="CTN-OK", quantity=100, gross_weight_kg="20")
+    factory.carton("CTN-OK", quantity=100, gross_weight_kg="20")
     carton_cube_result = factory.ok("planning carton-cube", as_of="2026-03-25")
     assert carton_cube_result["verdict"] == "cartons_within_limits"
     (carton_cube_entry,) = carton_cube_result["rows"]
