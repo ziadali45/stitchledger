@@ -24,8 +24,12 @@ engine, backfill runner or message consumer by design: factory records
 are operational state entered and corrected through commands, not an
 event stream to replay. `pipeline run` and `pipeline health` record and
 report counts for declared watches (due work, certificate expiry, fabric
-position and similar) so an external scheduler such as cron can run them
-and alert on the exit code; scheduling itself stays outside the tool.
+position and similar) and 52 data-quality assertions over orders, fabric,
+production, finance, quality and compliance records, so an external
+scheduler such as cron can run them and alert on the exit code;
+scheduling itself stays outside the tool. Assertion runs record actor,
+outcome and violations, and `pipeline health` totals runs, failures and
+violations per kind across that lineage.
 Retry safety comes from idempotency keys on mutations and from bundle
 exchange, which validates every row against the declared schema, refuses
 privileged-actor and audit-history rows, applies rows under savepoints
