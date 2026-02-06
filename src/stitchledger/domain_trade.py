@@ -14,7 +14,7 @@ from decimal import ROUND_HALF_EVEN, Decimal
 
 from stitchledger import validate as v
 from stitchledger.errors import bad_transition, refuse
-from stitchledger.records import create_record, fetch_record, get_record, resolve_ref
+from stitchledger.records import create_record, fetch_record, resolve_ref
 from stitchledger.render import BoardResult, Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
@@ -116,13 +116,13 @@ def move_lc_milestone(session: Session, key: object, *, to_status: str, actor: s
             action=f"lc-milestone.{to_status}",
             expect={"status": str(milestone["status"])},
         )
-        return get_record(session, entity("lc-milestone"), row_int(milestone, "id"))
+        return fetch_record(session, "lc-milestone", row_int(milestone, "id"))
 
 
 def cost_variance(session: Session, po_id: int) -> BoardResult:
     """Actual cost by category versus target cost and order value."""
     cost_variance_order = fetch_record(session, "purchase-order", po_id)
-    style = get_record(session, entity("style"), row_int(cost_variance_order, "style_id"))
+    style = fetch_record(session, "style", row_int(cost_variance_order, "style_id"))
     cost_variance_rows = session.fetchall(
         "SELECT category, SUM(amount_cents) AS total, COUNT(*) AS entries"
         " FROM cost_actuals WHERE po_id = ? GROUP BY category ORDER BY category",

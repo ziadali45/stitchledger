@@ -17,7 +17,7 @@ from decimal import Decimal
 from stitchledger import domain_dispatch as dd
 from stitchledger import validate as v
 from stitchledger.errors import bad_transition, refuse
-from stitchledger.records import create_record, fetch_record, get_record
+from stitchledger.records import create_record, fetch_record
 from stitchledger.render import BoardResult, Payload, verdict_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int
@@ -45,10 +45,10 @@ def plan_wash(session: Session, raw: dict[str, object], *, actor: str) -> Payloa
     """Plan a wash batch against an active recipe with computed inputs."""
     weight = v.decimal_range(raw.get("garment_weight_kg"), "garment_weight_kg", "0.01", "100000")
     with session.transaction():
-        recipe = get_record(session, entity("wash-recipe"), raw.get("recipe_id"))
+        recipe = fetch_record(session, "wash-recipe", raw.get("recipe_id"))
         if recipe["status"] != "active":
             refuse("recipe_retired", f"wash recipe {recipe['code']} is retired")
-        plan_wash_order = get_record(session, entity("purchase-order"), raw.get("po_id"))
+        plan_wash_order = fetch_record(session, "purchase-order", raw.get("po_id"))
         if row_int(raw, "quantity") > row_int(plan_wash_order, "quantity"):
             refuse(
                 "quantity_exceeds_order",
@@ -73,7 +73,7 @@ def complete_wash(
         batch = fetch_record(session, "wash-batch", batch_id)
         if batch["status"] != "running":
             raise bad_transition(f"wash batch is {batch['status']}; only running can complete")
-        recipe = get_record(session, entity("wash-recipe"), row_int(batch, "recipe_id"))
+        recipe = fetch_record(session, "wash-recipe", row_int(batch, "recipe_id"))
         target = row_int(recipe, "target_shrinkage_bp")
         deviation = abs(measured - target)
         result = "pass" if deviation <= SHRINKAGE_TOLERANCE_BP else "fail"

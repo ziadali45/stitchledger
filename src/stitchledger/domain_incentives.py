@@ -16,7 +16,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.errors import bad_transition, fail, refuse
-from stitchledger.records import create_record, fetch_record, get_record, resolve_ref
+from stitchledger.records import create_record, fetch_record, resolve_ref
 from stitchledger.render import BoardResult, Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, require_row, row_decimal, row_int
@@ -77,10 +77,10 @@ def create_payout(session: Session, raw: dict[str, object], *, actor: str = "") 
     """Compute one operator payout from line production in the period."""
     period = validate_period(raw.get("period"))
     with session.transaction():
-        scheme = get_record(session, entity("incentive-scheme"), raw.get("scheme_id"))
+        scheme = fetch_record(session, "incentive-scheme", raw.get("scheme_id"))
         if scheme["status"] != "active":
             refuse("scheme_retired", f"incentive scheme {scheme['code']} is retired")
-        line = get_record(session, entity("sewing-line"), raw.get("line_id"))
+        line = fetch_record(session, "sewing-line", raw.get("line_id"))
         operator_code = v.require_code(raw.get("operator_code"), "operator_code")
         create_payout_operators = _operators(session, row_int(line, "id"))
         operator = next(

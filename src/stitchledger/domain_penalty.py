@@ -19,7 +19,7 @@ from stitchledger import domain_dispatch as dd
 from stitchledger import validate as v
 from stitchledger.boards import board
 from stitchledger.errors import bad_transition, refuse
-from stitchledger.records import create_record, fetch_record, get_record
+from stitchledger.records import create_record, fetch_record
 from stitchledger.render import Payload, dated_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
@@ -88,7 +88,7 @@ def create_accrual(session: Session, raw: dict[str, object], *, actor: str = "")
             expected_week=math.ceil(days_late / 7),
         )
     with session.transaction():
-        order = get_record(session, entity("purchase-order"), raw.get("po_id"))
+        order = fetch_record(session, "purchase-order", raw.get("po_id"))
         if row_int(order, "penalty_bp_per_week") == 0:
             refuse("no_penalty_clause", "order carries no late-penalty clause")
         existing = session.fetchone(
@@ -222,7 +222,7 @@ def penalty_exposure(
 def issue_debit_note(session: Session, raw: dict[str, object], *, actor: str) -> Payload:
     """Invoice every accrued penalty week of an order on one debit note."""
     with session.transaction():
-        issue_debit_order = get_record(session, entity("purchase-order"), raw.get("po_id"))
+        issue_debit_order = fetch_record(session, "purchase-order", raw.get("po_id"))
         accrued = session.fetchall(
             "SELECT id, amount_cents FROM penalty_accruals"
             " WHERE po_id = ? AND status = 'accrued' ORDER BY week_no",

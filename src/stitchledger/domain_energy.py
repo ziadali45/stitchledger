@@ -15,7 +15,7 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.domain_incentives import validate_period
 from stitchledger.errors import refuse
-from stitchledger.records import create_record, fetch_record, get_record
+from stitchledger.records import create_record, fetch_record
 from stitchledger.render import BoardResult, Payload, verdict_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, require_row, row_int
@@ -28,7 +28,7 @@ def record_reading(session: Session, raw: dict[str, object], *, actor: str) -> P
     rewrite consumption already reported for earlier periods.
     """
     with session.transaction():
-        meter = get_record(session, entity("utility-meter"), raw.get("meter_id"))
+        meter = fetch_record(session, "utility-meter", raw.get("meter_id"))
         if meter["status"] != "active":
             refuse("meter_retired", f"meter {meter['code']} is retired", meter_code=meter["code"])
         reading_date = v.parse_date(raw.get("reading_date"), "reading_date")

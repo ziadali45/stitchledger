@@ -14,9 +14,8 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.errors import bad_transition, refuse
-from stitchledger.records import fetch_record, get_record
+from stitchledger.records import fetch_record
 from stitchledger.render import BoardResult, Payload, verdict_payload
-from stitchledger.specs import entity
 from stitchledger.store import Session, require_row, row_int
 
 PREVENTIVE_INTERVAL_DAYS = 90
@@ -62,7 +61,7 @@ def complete_job(
             expect={"status": str(job["status"])},
         )
         done = fetch_record(session, "maintenance-job", job_id)
-        machine = get_record(session, entity("machine"), row_int(job, "machine_id"))
+        machine = fetch_record(session, "machine", row_int(job, "machine_id"))
     return verdict_payload("done", **done, machine_code=machine["code"])
 
 
