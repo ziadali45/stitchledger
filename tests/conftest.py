@@ -118,32 +118,21 @@ def refusal_rows(
     return rows
 
 
-def _parametrise(
-    argnames: tuple[str, ...], cases: list[tuple[object, ...]], check: Callable[..., None]
+def calc_cases(
+    cases: list[tuple[str, dict[str, str], dict[str, object]]], group: str | None = None
 ) -> Callable[[Callable[[], None]], Callable[..., None]]:
-    """Parametrise one family table through its assertion shape once."""
+    """Parametrise a family case table through assert_calc_case once."""
 
     def decorate(fn: Callable[[], None]) -> Callable[..., None]:
-        @pytest.mark.parametrize(argnames, cases)
-        def run(*args: object) -> None:
-            check(*args)
+        @pytest.mark.parametrize(("name", "params", "expected"), cases)
+        def run(name: str, params: dict[str, str], expected: dict[str, object]) -> None:
+            assert_calc_case(name, params, expected, group)
 
         run.__name__ = fn.__name__
         run.__qualname__ = fn.__qualname__
         return run
 
     return decorate
-
-
-def calc_cases(
-    cases: list[tuple[str, dict[str, str], dict[str, object]]], group: str | None = None
-) -> Callable[[Callable[[], None]], Callable[..., None]]:
-    """Parametrise a family case table through assert_calc_case once."""
-    return _parametrise(
-        ("name", "params", "expected"),
-        list(cases),
-        lambda name, params, expected: assert_calc_case(name, params, expected, group),
-    )
 
 
 def calc_refusals(
@@ -158,7 +147,17 @@ def calc_refusals(
     normalized: list[tuple[str, dict[str, str], str]] = [
         (row[0], row[1], row[2] if len(row) > 2 else "out_of_range") for row in cases
     ]
-    return _parametrise(("name", "params", "code"), list(normalized), assert_calc_refusal)
+
+    def decorate(fn: Callable[[], None]) -> Callable[..., None]:
+        @pytest.mark.parametrize(("name", "params", "code"), normalized)
+        def run(name: str, params: dict[str, str], code: str) -> None:
+            assert_calc_refusal(name, params, code)
+
+        run.__name__ = fn.__name__
+        run.__qualname__ = fn.__qualname__
+        return run
+
+    return decorate
 
 
 # Seeded factory codes, stated once: create() fills any of these fields
