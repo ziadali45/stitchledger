@@ -13,7 +13,7 @@ from stitchledger import validate as v
 from stitchledger.calc_production import four_point
 from stitchledger.engine import Values, calc_payload
 from stitchledger.errors import bad_transition, refuse
-from stitchledger.records import create_record, fetch_record, get_record, resolve_ref
+from stitchledger.records import create_record, fetch_record, resolve_ref
 from stitchledger.render import Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int, row_text
@@ -90,7 +90,7 @@ def inspect_roll(
             action="fabric-roll.inspect",
             expect={"status": row_text(roll, "status")},
         )
-        result = get_record(session, entity("fabric-roll"), row_int(roll, "id"))
+        result = fetch_record(session, "fabric-roll", row_int(roll, "id"))
         result["four_point"] = inspect_roll_score
         return result
 
@@ -170,7 +170,7 @@ def _move_reservation(session: Session, key: object, *, to_status: str, verb: st
         )
         roll_id = row_int(reservation, "roll_id")
         _sync_roll_status(session, roll_id, action=f"fabric-roll.{verb}")
-        result = get_record(session, entity("reservation"), row_int(reservation, "id"))
+        result = fetch_record(session, "reservation", row_int(reservation, "id"))
         result["position"] = roll_position(session, roll_id)
         return result
 

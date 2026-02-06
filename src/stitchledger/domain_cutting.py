@@ -14,9 +14,8 @@ from decimal import Decimal
 from stitchledger import domain_dispatch as dd
 from stitchledger import validate as v
 from stitchledger.errors import bad_transition, refuse
-from stitchledger.records import fetch_record, get_record
+from stitchledger.records import fetch_record
 from stitchledger.render import BoardResult, Payload, wrap_board_result
-from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int
 
 
@@ -175,7 +174,7 @@ def start_cutting(session: Session, key: object, *, actor: str) -> Payload:
             action="cut-plan.start",
             expect={"status": "planned"},
         )
-        result = get_record(session, entity("cut-plan"), row_int(plan, "id"))
+        result = fetch_record(session, "cut-plan", row_int(plan, "id"))
         result["fabric_demand_m"] = check["fabric_demand_m"]
         result["committed_m"] = check["committed_m"]
         return result

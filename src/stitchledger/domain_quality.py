@@ -7,7 +7,7 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.calc_quality import aql_plan
 from stitchledger.errors import bad_transition, refuse
-from stitchledger.records import create_record, fetch_record, get_record
+from stitchledger.records import create_record, fetch_record
 from stitchledger.render import Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
@@ -71,7 +71,7 @@ def record_result(
             action="inspection.result",
             expect={"status": "open"},
         )
-        closed = get_record(session, entity("inspection"), row_int(inspection, "id"))
+        closed = fetch_record(session, "inspection", row_int(inspection, "id"))
         closed["verdict"] = result
         return closed
 

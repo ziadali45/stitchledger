@@ -15,9 +15,8 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.boards import board
 from stitchledger.errors import StitchError, bad_transition, refuse
-from stitchledger.records import fetch_record, get_record
+from stitchledger.records import fetch_record
 from stitchledger.render import BoardResult, Payload
-from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int
 
 CARE_SYMBOLS = frozenset(
@@ -200,7 +199,7 @@ def close_finding(session: Session, key: object, *, actor: str) -> Payload:
             action="audit-finding.close",
             expect={"status": str(finding["status"])},
         )
-        result = get_record(session, entity("audit-finding"), row_int(finding, "id"))
+        result = fetch_record(session, "audit-finding", row_int(finding, "id"))
         result["capa_actions"] = len(close_finding_rows)
         return result
 
@@ -227,4 +226,4 @@ def verify_capa(session: Session, key: object, *, actor: str) -> Payload:
             action="capa-action.verify",
             expect={"status": "done"},
         )
-        return get_record(session, entity("capa-action"), row_int(action, "id"))
+        return fetch_record(session, "capa-action", row_int(action, "id"))

@@ -20,7 +20,7 @@ from stitchledger.boards import board
 from stitchledger.domain_dispatch import OPEN_PO_WHERE
 from stitchledger.domain_quality import shipment_release_check
 from stitchledger.errors import refuse
-from stitchledger.records import create_record, fetch_record, get_record, transition_record
+from stitchledger.records import create_record, fetch_record, transition_record
 from stitchledger.render import BoardResult, Payload, dated_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
@@ -44,7 +44,7 @@ def book_shipment(session: Session, raw: dict[str, object], *, actor: str) -> Pa
     """Book freight for an open order; one active booking per order."""
     _booking_dates(raw)
     with session.transaction():
-        book_shipment_order = get_record(session, entity("purchase-order"), raw.get("po_id"))
+        book_shipment_order = fetch_record(session, "purchase-order", raw.get("po_id"))
         if book_shipment_order["status"] not in OPEN_PO:
             refuse(
                 "order_not_open",
