@@ -34,7 +34,6 @@ from stitchledger.store import Session
     " paid_cents=total('paid_cents');"
     " outstanding_cents=total('billed_cents') - total('paid_cents');"
     " overdue_cents=total('overdue_cents')",
-    params=("as_of", "as_of",),
 )
 def buyer_collections_board(session: Session, *, as_of: date) -> None:
     """Billed, paid and overdue invoice value grouped by buyer.

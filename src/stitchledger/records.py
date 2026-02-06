@@ -108,7 +108,7 @@ def list_records(
     where = f"{status_sql} AND (? = '' OR ({search_sql}))"
     params: list[Value] = [status, status] if entity.status_field else []
     params += [search, *([pattern] * len(searchable))]
-    total_row = session.fetchone(
+    total_row = session.fetch_aggregate(
         f"SELECT COUNT(*) AS n FROM {entity.table} WHERE {where}",  # noqa: S608
         params,
     )
@@ -118,7 +118,7 @@ def list_records(
     )
     return {
         "entity": entity.name,
-        "total": row_int(total_row, "n") if total_row else 0,
+        "total": row_int(total_row, "n"),
         "limit": limit,
         "offset": offset,
         "rows": [present(entity, row) for row in rows],

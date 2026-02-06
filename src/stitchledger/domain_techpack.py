@@ -31,22 +31,22 @@ def tech_pack_check(session: Session, style_id: int) -> BoardResult:
         consumption = row_decimal(row, "consumption")
         wastage = Decimal(row_int(row, "wastage_bp")) / 10_000
         material_cost += consumption * (1 + wastage) * Decimal(row_int(row, "unit_cost_cents"))
-    operations = session.fetchone(
+    operations = session.fetch_aggregate(
         "SELECT COUNT(*) AS operations,"
         " COALESCE(dec_sum(smv_minutes), '0') AS bulletin_smv"
         " FROM operations WHERE style_id = ?",
         (style_id,),
     )
-    operation_count = row_int(operations, "operations") if operations else 0
-    bulletin_smv = Decimal(str(operations["bulletin_smv"])) if operations else Decimal(0)
+    operation_count = row_int(operations, "operations")
+    bulletin_smv = Decimal(str(operations["bulletin_smv"]))
     header_smv = row_decimal(style, "smv_minutes")
     smv_difference = bulletin_smv - header_smv
-    grade = session.fetchone(
+    grade = session.fetch_aggregate(
         "SELECT COUNT(*) AS rules, COUNT(DISTINCT measurement) AS measurements,"
         " COUNT(DISTINCT size) AS sizes FROM grade_rules WHERE style_id = ?",
         (style_id,),
     )
-    grade_rules = row_int(grade, "rules") if grade else 0
+    grade_rules = row_int(grade, "rules")
     target_cost = row_int(style, "target_cost_cents")
     missing: list[str] = []
     if "fabric" not in kinds:

@@ -52,7 +52,6 @@ _SKILLS_SQL = (
     "   ('sewing', 'overlock', 'flatlock', 'quality', 'cutting', 'pressing')"
     "   if skill in names_where('state', 'thin', 'skill')];"
     " expiring_soon=total('expiring_soon')",
-    params=("as_of", "as_of"),
 )
 def skill_coverage_board(session: Session, *, as_of: date) -> None:
     """Certified depth per skill; one operator is a single point of failure."""
@@ -84,7 +83,6 @@ def skill_coverage_board(session: Session, *, as_of: date) -> None:
     "target_per_skill=target;"
     " skills_below_target=int(sum(1 for entry in entries if entry['deficit']));"
     " total_deficit=total('deficit'); unfillable=total('unfillable')",
-    params=("as_of", "as_of"),
     keep="deficit > 0",
     sort_by="(-deficit, skill)",
 )

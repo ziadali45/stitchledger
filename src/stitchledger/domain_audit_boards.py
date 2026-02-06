@@ -36,7 +36,6 @@ from stitchledger.store import Session
     "open_orders=len(entries);"
     " urgent=n_state('rejected_unresolved') + n_state('uninspected_urgent');"
     " ready=n_state('ready')",
-    params=("as_of",),
 )
 def final_audit_readiness(session: Session, *, as_of: date) -> None:
     """Open orders by final-inspection state ahead of shipment.

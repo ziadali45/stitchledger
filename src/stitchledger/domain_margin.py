@@ -17,14 +17,14 @@ from stitchledger import domain_dispatch as dd
 from stitchledger import validate as v
 from stitchledger.records import fetch_record
 from stitchledger.render import BoardResult, wrap_board_result
-from stitchledger.store import Session, require_row, row_int
+from stitchledger.store import Session, row_int
 
 HEALTHY_MARGIN_BP = 1500
 
 
 def _order_financials(session: Session, po_id: int) -> dict[str, int]:
     """One set-based aggregate row for an order's money state."""
-    row = session.fetchone(
+    row = session.fetch_aggregate(
         "SELECT"
         " COALESCE((SELECT SUM(amount_cents) FROM cost_actuals WHERE po_id = ?), 0)"
         "   AS actual_cents,"
@@ -39,7 +39,6 @@ def _order_financials(session: Session, po_id: int) -> dict[str, int]:
         "   AS debit_outstanding_cents",
         (po_id, po_id, po_id, po_id, po_id),
     )
-    row = require_row(row, "aggregate")
     return {key: row_int(row, key) for key in row}
 
 
@@ -100,7 +99,7 @@ def buyer_profitability(session: Session, buyer_id: int) -> BoardResult:
     order value so a profitable but dominant buyer still shows as risk.
     """
     buyer = fetch_record(session, "buyer", buyer_id)
-    row = session.fetchone(
+    row = session.fetch_aggregate(
         "SELECT COUNT(*) AS orders,"  # noqa: S608
         " COALESCE(SUM(quantity * unit_price_cents), 0) AS revenue_cents,"
         " COALESCE((SELECT SUM(ca.amount_cents) FROM cost_actuals ca"
@@ -114,7 +113,6 @@ def buyer_profitability(session: Session, buyer_id: int) -> BoardResult:
         " FROM purchase_orders WHERE buyer_id = ? AND status != 'cancelled'",
         (buyer_id, buyer_id, buyer_id, buyer_id),
     )
-    row = require_row(row, "aggregate")
     revenue = row_int(row, "revenue_cents")
     gross = revenue - row_int(row, "actual_cents") - row_int(row, "penalty_open_cents")
     factory_revenue = row_int(row, "factory_revenue_cents")

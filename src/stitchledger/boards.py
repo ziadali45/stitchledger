@@ -263,7 +263,7 @@ def board(
     verdict: str,
     counts: str = "",
     *,
-    params: tuple[object, ...] = (),
+    params: tuple[object, ...] | None = None,
     sort_by: str = "",
     keep: str = "",
 ) -> Callable[[Callable[..., object]], Callable[..., Payload]]:
@@ -272,10 +272,15 @@ def board(
     The decorated function keeps the board's signature and docstring;
     its body validates board parameters (thresholds, horizons) and
     nothing else. ``params`` names bind from ``as_of`` or those
-    parameters; literal values pass through. The mechanics --
+    parameters; literal values pass through. When ``params`` is
+    omitted every SQL placeholder binds ``as_of`` -- the dated-board
+    convention -- so a board states params only when a placeholder
+    binds a derived parameter or literal instead. The mechanics --
     session, fetch, shaping, payload -- live here once instead of
     scaffolding repeated at every board call site.
     """
+
+    declared_params = ("as_of",) * sql.count("?") if params is None else params
 
     def decorate(fn: Callable[..., object]) -> Callable[..., Payload]:
         def run(session: Session, *, as_of: date, **kwargs: object) -> Payload:
@@ -295,7 +300,7 @@ def board(
                 else kwargs[param]
                 if isinstance(param, str) and param in kwargs
                 else param
-                for param in params
+                for param in declared_params
             )
             return declared_board(
                 session, as_of, sql, bound, fields, verdict, counts,

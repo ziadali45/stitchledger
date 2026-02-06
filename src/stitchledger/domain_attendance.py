@@ -16,7 +16,7 @@ from stitchledger import validate as v
 from stitchledger.domain_incentives import validate_period
 from stitchledger.records import fetch_record
 from stitchledger.render import BoardResult, Payload
-from stitchledger.store import Session, require_row, row_int
+from stitchledger.store import Session, row_int
 
 TRAINING_GAIN_BP_PER_SESSION = 500
 
@@ -30,14 +30,13 @@ def attendance_impact(session: Session, line_id: int, *, period: str) -> BoardRe
     period = validate_period(period)
     line = fetch_record(session, "sewing-line", line_id)
     roster = row_int(line, "operators")
-    row = session.fetchone(
+    row = session.fetch_aggregate(
         "SELECT COUNT(*) AS entry_hours, COALESCE(SUM(produced), 0) AS produced,"
         " COALESCE(SUM(defects), 0) AS defects,"
         " COALESCE(SUM(operators_present), 0) AS present_hours"
         " FROM production_entries WHERE line_id = ? AND substr(entry_date, 1, 7) = ?",
         (line_id, period),
     )
-    row = require_row(row, "aggregate")
     entry_hours = row_int(row, "entry_hours")
     present_hours = row_int(row, "present_hours")
     produced = row_int(row, "produced")
