@@ -17,7 +17,7 @@ from stitchledger.errors import refuse
 from stitchledger.records import create_record, fetch_record
 from stitchledger.render import BoardResult, Payload, verdict_payload
 from stitchledger.specs import entity
-from stitchledger.store import Session, require_row, row_int
+from stitchledger.store import Session, row_int
 
 EXPIRING_SOON_DAYS = 30
 
@@ -113,10 +113,9 @@ def certification_board(session: Session, *, as_of: str) -> BoardResult:
         skill["certified"] = int(str(skill["certified"])) + 1
         if row["level"] == "advanced":
             skill["advanced"] = int(str(skill["advanced"])) + 1
-    total_row = session.fetchone(
+    total_row = session.fetch_aggregate(
         "SELECT COUNT(*) AS total FROM operator_certifications WHERE status != 'revoked'"
     )
-    total_row = require_row(total_row, "aggregate")
     return ("action_needed" if expired or expiring else "covered"), {
         "as_of": as_of_date.isoformat(),
         "total_certifications": row_int(total_row, "total"),

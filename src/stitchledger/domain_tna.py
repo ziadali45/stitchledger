@@ -163,14 +163,14 @@ def close_order(
                 shipped=shipped,
                 short=ordered - shipped,
             )
-        close_order_invoices = session.fetchone(
+        close_order_invoices = session.fetch_aggregate(
             "SELECT COUNT(*) AS invoices,"
             " COALESCE(SUM(amount_cents - paid_cents), 0) AS outstanding"
             " FROM invoices WHERE po_id = ? AND status != 'void'",
             (po_id,),
         )
-        invoice_count = row_int(close_order_invoices, "invoices") if close_order_invoices else 0
-        outstanding = row_int(close_order_invoices, "outstanding") if close_order_invoices else 0
+        invoice_count = row_int(close_order_invoices, "invoices")
+        outstanding = row_int(close_order_invoices, "outstanding")
         if outstanding:
             refuse(
                 "invoice_outstanding",

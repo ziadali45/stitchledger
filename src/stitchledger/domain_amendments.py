@@ -17,7 +17,7 @@ from stitchledger.errors import refuse
 from stitchledger.records import create_record, fetch_record, transition_record, update_record
 from stitchledger.render import BoardResult, Payload, verdict_payload
 from stitchledger.specs import entity
-from stitchledger.store import Row, Session, require_row, row_int
+from stitchledger.store import Row, Session, row_int
 
 _KIND_FIELD = {"quantity": "new_quantity", "price": "new_price_cents", "ship_date": "new_ship_date"}
 _KIND_CURRENT = {"quantity": "quantity", "price": "unit_price_cents", "ship_date": "ship_date"}
@@ -93,14 +93,13 @@ def approve_amendment(session: Session, amendment_id: int, *, actor: str) -> Pay
 
 
 def _produced_floor(session: Session, po_id: int) -> int:
-    row = session.fetchone(
+    row = session.fetch_aggregate(
         "SELECT (SELECT COALESCE(SUM(produced), 0) FROM production_entries"
         " WHERE po_id = ?) AS produced,"
         " (SELECT COALESCE(SUM(quantity), 0) FROM cartons"
         " WHERE po_id = ? AND status != 'held') AS packed",
         (po_id, po_id),
     )
-    row = require_row(row, "aggregate")
     return max(row_int(row, "produced"), row_int(row, "packed"))
 
 
@@ -140,11 +139,10 @@ def apply_amendment(session: Session, amendment_id: int, *, as_of: str, actor: s
                     proposed=proposed,
                 )
         elif kind == "price":
-            billed = session.fetchone(
+            billed = session.fetch_aggregate(
                 "SELECT COUNT(*) AS invoices FROM invoices WHERE po_id = ? AND status != 'void'",
                 (row_int(order, "id"),),
             )
-            billed = require_row(billed, "aggregate")
             if row_int(billed, "invoices"):
                 refuse(
                     "price_locked_by_invoice",

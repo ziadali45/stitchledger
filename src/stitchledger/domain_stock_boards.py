@@ -81,7 +81,6 @@ def trim_cover_days(session: Session, *, as_of: date, daily_pieces: int = 1000) 
     " state='aged_present' if aged_pieces else 'moving'",
     "'bundles_aged' if total('aged_pieces') else 'bundles_moving'",
     "stages=len(entries); aged_pieces=total('aged_pieces')",
-    params=("as_of",),
 )
 def bundle_ageing_board(session: Session, *, as_of: date) -> None:
     """Open bundles by stage with pieces waiting over fourteen days.
@@ -102,7 +101,6 @@ def bundle_ageing_board(session: Session, *, as_of: date) -> None:
     " state='overdue_present' if overdue else 'within_due'",
     "'samples_overdue' if total('overdue') else 'samples_current'",
     "sample_kinds=len(entries); overdue=total('overdue')",
-    params=("as_of",),
 )
 def sample_ageing_board(session: Session, *, as_of: date) -> None:
     """Samples awaiting buyer decision, aged against their due dates.

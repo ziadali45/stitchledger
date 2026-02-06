@@ -15,7 +15,6 @@ from stitchledger import domain_dispatch as dd
 from stitchledger import validate as v
 from stitchledger.boards import board
 from stitchledger.domain_capa_analytics import EXPOSURE_SQL
-from stitchledger.errors import fail
 from stitchledger.store import Session, row_int
 
 
@@ -70,7 +69,7 @@ def capa_closure_forecast(
     horizon = v.require_range(horizon_days, "horizon_days", 7, 365)
     capacity = v.require_range(closures_per_week, "closures_per_week", 1, 100)
     horizon_end = as_of + timedelta(days=horizon)
-    totals = session.fetchone(
+    totals = session.fetch_aggregate(
         "SELECT COUNT(*) AS open_actions,"
         " COALESCE(SUM(CASE WHEN c.due_date < ? THEN 1 ELSE 0 END), 0) AS overdue,"
         " COALESCE(SUM(CASE WHEN c.due_date < ?"
@@ -88,8 +87,6 @@ def capa_closure_forecast(
             as_of.isoformat(),
         ),
     )
-    if totals is None:  # aggregate without GROUP BY always answers
-        fail("bad_row_value", "closure forecast totals query returned no row")
     return {
         "horizon": horizon,
         "capacity": capacity,

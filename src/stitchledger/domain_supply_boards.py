@@ -74,7 +74,6 @@ def machine_downtime_pareto(
     " else 'maintenance_current'",
     "job_kinds=len(entries); overdue_jobs=total('overdue_jobs');"
     " jobs_over_month=total('jobs_over_month')",
-    params=("as_of", "as_of", "as_of"),
 )
 def maintenance_overdue_board(session: Session, *, as_of: date) -> None:
     """Scheduled maintenance past its date, grouped by job kind.
@@ -136,7 +135,6 @@ def utility_cost_board(
     "'subcontract_overdue' if total('overdue_open_qty')"
     " else 'subcontract_current'",
     "vendors=len(entries); overdue_open_qty=total('overdue_open_qty')",
-    params=("as_of", "as_of"),
 )
 def subcontractor_performance_board(session: Session, *, as_of: date) -> None:
     """Subcontract vendor yield, rejection and overdue open quantity.

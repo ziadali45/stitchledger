@@ -36,7 +36,6 @@ from stitchledger.store import Session
     " else 'tna_on_plan'",
     "orders=len(entries); overdue_tasks=total('overdue_tasks');"
     " blocked_tasks=total('blocked_tasks')",
-    params=("as_of", "as_of", "as_of"),
 )
 def tna_slack_board(session: Session, *, as_of: date) -> None:
     """Open TNA tasks by order with overdue and blocked counts.
@@ -63,7 +62,6 @@ def tna_slack_board(session: Session, *, as_of: date) -> None:
     "'amendments_stale' if total('aged_over_fortnight') else 'amendments_current'",
     "amendment_kinds=len(entries); proposed=total('proposed');"
     " aged_over_fortnight=total('aged_over_fortnight')",
-    params=("as_of", "as_of"),
 )
 def amendment_ageing_board(session: Session, *, as_of: date) -> None:
     """Proposed order amendments ageing by kind before buyer decision.

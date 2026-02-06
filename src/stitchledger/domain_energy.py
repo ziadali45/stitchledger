@@ -18,7 +18,7 @@ from stitchledger.errors import refuse
 from stitchledger.records import create_record, fetch_record
 from stitchledger.render import BoardResult, Payload, verdict_payload
 from stitchledger.specs import entity
-from stitchledger.store import Session, require_row, row_int
+from stitchledger.store import Session, row_int
 
 
 def record_reading(session: Session, raw: dict[str, object], *, actor: str) -> Payload:
@@ -108,12 +108,11 @@ def energy_board(session: Session, *, period: str) -> BoardResult:
         }
         for row in energy_rows
     ]
-    produced_row = session.fetchone(
+    produced_row = session.fetch_aggregate(
         "SELECT COALESCE(SUM(produced), 0) AS produced FROM production_entries"
         " WHERE substr(entry_date, 1, 7) = ?",
         (period,),
     )
-    produced_row = require_row(produced_row, "aggregate")
     produced = row_int(produced_row, "produced")
     total_cost = sum(int(str(row["cost_cents"])) for row in utilities)
     return ("recorded" if utilities else "empty"), {

@@ -31,7 +31,6 @@ from stitchledger.store import Session
     "'owners_loaded' if n_state('loaded') else 'owners_balanced'",
     "owners=len(entries);open_tasks=total('open_tasks');"
     "loaded_owners=n_state('loaded')",
-    params=("as_of",),
 )
 def tna_owner_load_board(session: Session, *, as_of: date) -> None:
     """Open TNA tasks, overdue and blocked counts by owner.

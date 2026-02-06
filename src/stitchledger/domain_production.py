@@ -6,7 +6,7 @@ from datetime import date
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.errors import bad_transition, fail, refuse
+from stitchledger.errors import bad_transition, refuse
 from stitchledger.records import fetch_record
 from stitchledger.render import Payload
 from stitchledger.specs_ops import STAGES
@@ -124,7 +124,7 @@ def hourly_profile(session: Session, line_id: int, *, entry_date: date) -> Paylo
 def cut_reconciliation(session: Session, po_id: int) -> Payload:
     """Ordered vs planned vs bundled vs packed vs shipped for one PO."""
     cut_reconciliation_order = fetch_record(session, "purchase-order", po_id)
-    cut_reconciliation_row = session.fetchone(
+    cut_reconciliation_row = session.fetch_aggregate(
         "SELECT"
         " COALESCE((SELECT SUM(planned_qty) FROM cut_plans WHERE po_id = ?"
         "   AND status != 'cancelled'), 0) AS planned,"
@@ -136,8 +136,6 @@ def cut_reconciliation(session: Session, po_id: int) -> Payload:
         "   AND status IN ('loaded','in_transit','delivered')), 0) AS shipped",
         (po_id, po_id, po_id, po_id),
     )
-    if cut_reconciliation_row is None:  # aggregate SELECT always yields one row
-        fail("db_corrupt", "aggregate query returned no row")
     ordered = row_int(cut_reconciliation_order, "quantity")
     return {
         "po": cut_reconciliation_order["code"],

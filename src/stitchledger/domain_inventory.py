@@ -64,12 +64,12 @@ def inventory_value(session: Session) -> BoardResult:
             inventory_value_value = _metres_value(metres, price)
             bucket.value_cents += inventory_value_value
             fabric_value += inventory_value_value
-    trim_row = session.fetchone(
+    trim_row = session.fetch_aggregate(
         "SELECT COALESCE(SUM(quantity * unit_cost_cents), 0) AS value,"
         " COALESCE(SUM(quantity), 0) AS pieces FROM trim_stock"
         " WHERE status IN ('available', 'low')"
     )
-    trim_value = row_int(trim_row, "value") if trim_row else 0
+    trim_value = row_int(trim_row, "value")
     remnants = session.fetchall(
         "SELECT r.metres AS metres, f.fabric_code AS fabric_code FROM remnants r"
         " JOIN fabric_rolls f ON f.id = r.roll_id WHERE r.status = 'available'"

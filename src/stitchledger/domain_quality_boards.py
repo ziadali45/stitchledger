@@ -46,12 +46,12 @@ def inspector_workload_board(
     """
     if not 7 <= days <= 180:
         raise out_of_range("days must be between 7 and 180", field="days")
-    open_row = session.fetchone(
+    open_row = session.fetch_aggregate(
         "SELECT COUNT(*) AS open_lots FROM inspections WHERE status = 'open'", ()
     )
     return {
         "window_modifier": f"-{days} days",
-        "open_lots": open_row["open_lots"] if open_row else 0,
+        "open_lots": open_row["open_lots"],
     }
 
 
@@ -103,7 +103,6 @@ def defect_severity_mix(
     "defect_codes=len(entries); open_pieces=total('pieces');"
     " pieces_over_month=total('pieces_over_month');"
     " total_rework_cost_cents=total('pieces') * cost_cents_per_piece",
-    params=("as_of",),
 )
 def rework_ageing_cost(
     session: Session, *, as_of: date, cost_cents_per_piece: int = 85

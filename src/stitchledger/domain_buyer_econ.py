@@ -30,7 +30,7 @@ from stitchledger import validate as v
 from stitchledger.boards import board
 from stitchledger.records import fetch_record
 from stitchledger.render import BoardResult
-from stitchledger.store import Session, require_row, row_int
+from stitchledger.store import Session, row_int
 
 AGEING_BUCKETS = ("current", "1_30", "31_60", "61_90", "over_90")
 
@@ -79,7 +79,6 @@ AGEING_BUCKETS = ("current", "1_30", "31_60", "61_90", "over_90")
     "buyers=len(entries);"
     " factory_open_value_cents=total('open_value_cents');"
     " by_band=counts_where('band', ('low', 'watch', 'high', 'critical'))",
-    params=("as_of", "as_of"),
     sort_by="(-dec(risk_score), buyer)",
 )
 def buyer_risk_board(session: Session, *, as_of: date) -> None:
@@ -130,7 +129,7 @@ def buyer_payment_profile(session: Session, buyer_id: int, *, as_of: date) -> Bo
                     oldest_overdue = str(invoice["code"])
     # Correlated subqueries, never a joint join: debit notes and
     # penalty accruals on the same order would cross-multiply sums.
-    notes = session.fetchone(
+    notes = session.fetch_aggregate(
         "SELECT"  # noqa: S608
         " COALESCE((SELECT SUM(dn.amount_cents) FROM debit_notes dn" + dd.DEBIT_ORDER_JOIN +
         "   WHERE po.buyer_id = :buyer_id), 0) AS issued_cents,"
@@ -148,7 +147,6 @@ def buyer_payment_profile(session: Session, buyer_id: int, *, as_of: date) -> Bo
         "   AS penalty_waived_cents",
         {"buyer_id": buyer_id},
     )
-    notes = require_row(notes, "aggregate")
     issued_notes = row_int(notes, "issued_cents")
     recovered = row_int(notes, "recovered_cents")
     if ageing["over_90"]:
@@ -196,7 +194,7 @@ def credit_headroom(
     credit_headroom_limit = v.positive_int(credit_limit_cents, "credit_limit_cents")
     proposed = v.nonnegative_int(proposed_order_cents, "proposed_order_cents")
     buyer = fetch_record(session, "buyer", buyer_id)
-    row = session.fetchone(
+    row = session.fetch_aggregate(
         "SELECT" + dd.ORDER_VALUE_SUBQUERY +  # noqa: S608
         "   WHERE buyer_id = :buyer_id AND status IN ('confirmed','in_production')), 0)"
         "   AS open_orders_cents," + dd.OUTSTANDING_SUBQUERY +
@@ -208,7 +206,6 @@ def credit_headroom(
         "   AS debit_open_cents",
         {"buyer_id": buyer_id},
     )
-    row = require_row(row, "aggregate")
     open_orders = row_int(row, "open_orders_cents")
     outstanding = row_int(row, "outstanding_cents")
     debit_open = row_int(row, "debit_open_cents")

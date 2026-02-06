@@ -29,7 +29,6 @@ from stitchledger.store import Session
     "'backlog_stale' if total('stale_inspections') else 'backlog_moving'",
     "kinds=len(entries); open_inspections=total('open_inspections');"
     " stale_inspections=total('stale_inspections')",
-    params=("as_of", "as_of",),
 )
 def inspection_backlog_board(session: Session, *, as_of: date) -> None:
     """Open inspections by kind with pending results and oldest age.

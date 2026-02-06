@@ -351,12 +351,21 @@ class Session:
         fetchone_row = self.execute(sql, params).fetchone()
         return dict(fetchone_row) if fetchone_row is not None else None
 
+    def fetch_aggregate(self, sql: str, params: Sequence[Value] | dict[str, Value] = ()) -> Row:
+        """Fetch an aggregate query that must answer exactly one row.
+
+        Aggregate queries without GROUP BY always return a row; a
+        missing row is database inconsistency and fails typed
+        (exit 2) here once, instead of every caller narrowing the
+        optional fetchone result or silently substituting zero.
+        """
+        return require_row(self.fetchone(sql, params), "aggregate")
+
     def scalar_int(
         self, sql: str, params: Sequence[Value] | dict[str, Value] = (), column: str = "n"
     ) -> int:
         """One integer aggregate (COUNT/SUM) without fetchone boilerplate."""
-        scalar_int_row = self.fetchone(sql, params)
-        return row_int(scalar_int_row, column) if scalar_int_row else 0
+        return row_int(self.fetch_aggregate(sql, params), column)
 
     def schema_version(self) -> int:
         return current_version(self._conn)

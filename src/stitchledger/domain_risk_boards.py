@@ -42,7 +42,6 @@ from stitchledger.store import Session
     " else 'watch_present' if n_where('band', 'watch') else 'steady_book'",
     "open_orders=len(entries); critical=n_where('band', 'critical');"
     " watch=n_where('band', 'watch')",
-    params=("as_of", "as_of"),
 )
 def order_risk_scoreboard(session: Session, *, as_of: date) -> None:
     """Open orders scored by time, production, packing and TNA slippage.

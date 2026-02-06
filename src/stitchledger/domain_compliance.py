@@ -170,7 +170,6 @@ def capa_status(session: Session, finding_id: int, *, as_of: date) -> BoardResul
     " days_overdue=days_since(due_date)",
     "'overdue' if entries else 'clear'",
     "overdue=len(entries)",
-    params=("as_of",),
 )
 def capa_overdue(session: Session, *, as_of: date) -> None:
     """Every overdue CAPA action across findings, worst severity first."""

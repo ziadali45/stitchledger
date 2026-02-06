@@ -16,7 +16,6 @@ from datetime import date, timedelta
 from stitchledger import domain_dispatch as dd
 from stitchledger import validate as v
 from stitchledger.boards import board
-from stitchledger.errors import fail
 from stitchledger.records import fetch_record
 from stitchledger.render import BoardResult, Payload, dated_payload
 from stitchledger.store import Session, row_int
@@ -83,7 +82,7 @@ def buyer_compliance(session: Session, buyer_id: int, *, as_of: date) -> BoardRe
         row_int(row, "findings") for row in findings if row["severity"] == "critical"
     )
     overdue_findings = sum(row_int(row, "overdue") for row in findings)
-    capa = session.fetchone(
+    capa = session.fetch_aggregate(
         "SELECT COUNT(*) AS open_actions,"
         " COALESCE(SUM(CASE WHEN c.due_date < ? THEN 1 ELSE 0 END), 0) AS overdue_actions"
         + dd.CAPA_FINDING_FROM +
@@ -118,8 +117,8 @@ def buyer_compliance(session: Session, buyer_id: int, *, as_of: date) -> BoardRe
             }
             for row in findings
         ],
-        "capa_open_actions": row_int(capa, "open_actions") if capa else 0,
-        "capa_overdue_actions": row_int(capa, "overdue_actions") if capa else 0,
+        "capa_open_actions": row_int(capa, "open_actions"),
+        "capa_overdue_actions": row_int(capa, "overdue_actions"),
         "certificates_expired": certificates["expired"],
         "certificates_expiring": certificates["expiring"],
     }
@@ -185,7 +184,7 @@ def cash_forecast(
     week_count = v.require_range(v.parse_int(weeks, "weeks"), "weeks", 1, 52)
     monday = as_of - timedelta(days=as_of.weekday())
     horizon_end = monday + timedelta(weeks=week_count)
-    totals = session.fetchone(
+    totals = session.fetch_aggregate(
         f"WITH items AS ({_CASH_ITEMS})"  # noqa: S608
         " SELECT"
         f"  COALESCE(SUM(CASE WHEN {_WEEK_OF} < ? THEN amount END), 0)"
@@ -195,8 +194,6 @@ def cash_forecast(
         " FROM items",
         (monday.isoformat(), horizon_end.isoformat()),
     )
-    if totals is None:  # aggregate without GROUP BY always answers
-        fail("bad_row_value", "cash forecast totals query returned no row")
     return {
         "week_count": week_count,
         "monday": monday.isoformat(),
