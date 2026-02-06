@@ -17,9 +17,8 @@ from stitchledger import validate as v
 from stitchledger.domain_fabric import roll_position
 from stitchledger.domain_remnants import remnant_stock, return_remnant, shade_risk
 from stitchledger.errors import bad_transition, refuse
-from stitchledger.records import fetch_record, get_record
+from stitchledger.records import fetch_record
 from stitchledger.render import BoardResult, Payload
-from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int
 
 # Kinds where a higher result is better (grade scales); the rest are
@@ -59,8 +58,8 @@ def close_fabric_test(session: Session, key: object, *, actor: str) -> Payload:
             action="fabric-test.verdict",
             expect={"status": "open"},
         )
-        result = get_record(session, entity("fabric-test"), row_int(test, "id"))
-        result["roll"] = get_record(session, entity("fabric-roll"), row_int(test, "roll_id"))[
+        result = fetch_record(session, "fabric-test", row_int(test, "id"))
+        result["roll"] = fetch_record(session, "fabric-roll", row_int(test, "roll_id"))[
             "code"
         ]
         return result

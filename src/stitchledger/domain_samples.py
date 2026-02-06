@@ -17,7 +17,7 @@ from datetime import date
 from stitchledger import validate as v
 from stitchledger.boards import board
 from stitchledger.errors import bad_transition, refuse
-from stitchledger.records import create_record, fetch_record, get_record
+from stitchledger.records import create_record, fetch_record
 from stitchledger.render import BoardResult, Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
@@ -45,7 +45,7 @@ def submit_sample(session: Session, raw: dict[str, object], *, actor: str) -> Pa
         refuse("due_before_sent", "due_date cannot be before sent_date")
     kind = str(raw.get("kind") or "fit")
     with session.transaction():
-        style = get_record(session, entity("style"), raw.get("style_id"))
+        style = fetch_record(session, "style", raw.get("style_id"))
         prerequisite = PREREQUISITE.get(kind)
         if prerequisite and not _approved(session, row_int(style, "id"), prerequisite):
             refuse(
@@ -232,7 +232,7 @@ def sample_ageing(session: Session, *, as_of: date) -> None:
 def create_cut_plan(session: Session, raw: dict[str, object], *, actor: str) -> Payload:
     """Create a cut plan, honouring the PP-approval gate when enabled."""
     if session.get_setting("require_pp_approval") == "on":
-        create_cut_order = get_record(session, entity("purchase-order"), raw.get("po_id"))
+        create_cut_order = fetch_record(session, "purchase-order", raw.get("po_id"))
         if not _approved(session, row_int(create_cut_order, "style_id"), "pp"):
             refuse(
                 "pp_not_approved",

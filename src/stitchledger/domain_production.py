@@ -7,9 +7,8 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.errors import bad_transition, fail, refuse
-from stitchledger.records import fetch_record, get_record
+from stitchledger.records import fetch_record
 from stitchledger.render import Payload
-from stitchledger.specs import entity
 from stitchledger.specs_ops import STAGES
 from stitchledger.store import Session, row_decimal, row_int, row_text
 
@@ -40,7 +39,7 @@ def move_bundle(session: Session, key: object, *, to_stage: str, actor: str) -> 
             action="bundle.move",
             expect={"stage": row_text(bundle, "stage")},
         )
-        return get_record(session, entity("bundle"), row_int(bundle, "id"))
+        return fetch_record(session, "bundle", row_int(bundle, "id"))
 
 
 def wip_by_stage(session: Session) -> Payload:

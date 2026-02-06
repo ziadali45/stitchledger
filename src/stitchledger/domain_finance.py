@@ -8,7 +8,7 @@ from stitchledger import domain_dispatch as dd
 from stitchledger import validate as v
 from stitchledger.domain_quality import require_releasable
 from stitchledger.errors import bad_transition, fail, refuse
-from stitchledger.records import create_record, fetch_record, get_record, resolve_ref
+from stitchledger.records import create_record, fetch_record, resolve_ref
 from stitchledger.render import Payload, dated_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
@@ -38,7 +38,7 @@ def pay_invoice(session: Session, key: object, *, amount: object, actor: str) ->
             action="invoice.pay",
             expect={"paid_cents": paid_before},
         )
-        result = get_record(session, entity("invoice"), row_int(invoice, "id"))
+        result = fetch_record(session, "invoice", row_int(invoice, "id"))
         result["outstanding_cents"] = pay_invoice_total - paid
         return result
 
