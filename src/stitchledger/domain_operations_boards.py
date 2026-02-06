@@ -164,7 +164,6 @@ def carton_cube_board(session: Session, *, as_of: date) -> None:
     "orders_with_pending_tna=len(entries);"
     " negative_float=n_state('negative_float');"
     " tight_float=n_state('tight_float')",
-    params=("as_of",),
 )
 def tna_float_board(session: Session, *, as_of: date) -> None:
     """Float left in each open order's time-and-action calendar.

@@ -116,7 +116,6 @@ def incentive_payout_board(session: Session, *, as_of: date) -> None:
     " else 'fit_comments_managed'",
     "area_severities=len(entries);"
     " critical_open=total_where('severity', 'critical', 'open_comments')",
-    params=("as_of",),
 )
 def fit_comment_board(session: Session, *, as_of: date) -> None:
     """Open fit comments by area and severity with oldest age.

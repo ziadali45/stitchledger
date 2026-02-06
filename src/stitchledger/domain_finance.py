@@ -7,7 +7,7 @@ from datetime import date
 from stitchledger import domain_dispatch as dd
 from stitchledger import validate as v
 from stitchledger.domain_quality import require_releasable
-from stitchledger.errors import bad_transition, fail, refuse
+from stitchledger.errors import bad_transition, refuse
 from stitchledger.records import create_record, fetch_record, resolve_ref
 from stitchledger.render import Payload, dated_payload
 from stitchledger.specs import entity
@@ -102,15 +102,13 @@ def invoice_ageing(session: Session, *, as_of: date) -> Payload:
 def buyer_exposure(session: Session, buyer_id: int) -> Payload:
     """Open order value plus outstanding invoices for one buyer."""
     buyer = fetch_record(session, "buyer", buyer_id)
-    buyer_exposure_row = session.fetchone(
+    buyer_exposure_row = session.fetch_aggregate(
         "SELECT" + dd.ORDER_VALUE_SUBQUERY +
         "   WHERE buyer_id = ? AND status IN ('confirmed','in_production')), 0) AS open_orders,"
         + dd.OUTSTANDING_SUBQUERY +
         "   WHERE buyer_id = ? AND status IN ('issued','part_paid','overdue')), 0) AS outstanding",
         (buyer_id, buyer_id),
     )
-    if buyer_exposure_row is None:  # aggregate SELECT always yields one row
-        fail("db_corrupt", "aggregate query returned no row")
     open_orders = row_int(buyer_exposure_row, "open_orders")
     outstanding = row_int(buyer_exposure_row, "outstanding")
     return {

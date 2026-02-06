@@ -16,7 +16,7 @@ from stitchledger import validate as v
 from stitchledger.errors import bad_transition, refuse
 from stitchledger.records import fetch_record
 from stitchledger.render import BoardResult, Payload, verdict_payload
-from stitchledger.store import Session, require_row, row_int
+from stitchledger.store import Session, row_int
 
 PREVENTIVE_INTERVAL_DAYS = 90
 
@@ -125,13 +125,12 @@ def machine_board(session: Session, *, as_of: str) -> BoardResult:
                 "preventive_due": is_due,
             }
         )
-    open_jobs = session.fetchone(
+    open_jobs = session.fetch_aggregate(
         "SELECT COUNT(*) AS open_jobs,"
         " SUM(CASE WHEN scheduled_date < ? THEN 1 ELSE 0 END) AS overdue"
         " FROM maintenance_jobs WHERE status IN ('scheduled','in_progress')",
         (as_of_date.isoformat(),),
     )
-    open_jobs = require_row(open_jobs, "aggregate")
     return ("maintenance_due" if due else "covered"), {
         "as_of": as_of_date.isoformat(),
         "preventive_interval_days": PREVENTIVE_INTERVAL_DAYS,

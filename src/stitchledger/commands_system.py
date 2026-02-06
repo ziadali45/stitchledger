@@ -18,7 +18,7 @@ from stitchledger.observability import health_check, metrics_text
 from stitchledger.pipeline_watches import DQ_KINDS, PIPELINE_KINDS, PIPELINE_WATCHES
 from stitchledger.records import require_actor
 from stitchledger.render import Payload
-from stitchledger.store import now_iso, row_int
+from stitchledger.store import now_iso
 
 # Settings the factory may tune; values validate on write so a bad
 # threshold never reaches the domain rule that reads it.
@@ -142,8 +142,9 @@ def _pipeline_run(ctx: Context, values: dict[str, object]) -> tuple[Payload, int
     started = now_iso()
     summary_key, sql = PIPELINE_WATCHES[kind]
     warn_days = session.get_setting("certificate_warn_days", "90")
-    run = session.fetchone(sql, {"as_of": as_of.isoformat(), "warn_days": int(warn_days or "90")})
-    violations = row_int(run, "n") if run else 0
+    violations = session.scalar_int(
+        sql, {"as_of": as_of.isoformat(), "warn_days": int(warn_days or "90")}
+    )
     summary: dict[str, object] = {summary_key: violations}
     summary["as_of"] = as_of.isoformat()
     failed = kind in DQ_KINDS and summary[summary_key] != 0

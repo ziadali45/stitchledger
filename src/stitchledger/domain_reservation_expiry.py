@@ -29,7 +29,6 @@ from stitchledger.store import Session
     "'holds_at_risk' if n_state('at_risk') else 'holds_current'",
     "orders=len(entries);at_risk_orders=n_state('at_risk');"
     "held_m=q(total('held_m'), '0.001')",
-    params=("as_of", "as_of",),
 )
 def reservation_expiry_board(session: Session, *, as_of: date) -> None:
     """Held reservations by order with hold age and days to ship.

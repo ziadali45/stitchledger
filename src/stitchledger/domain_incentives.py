@@ -19,7 +19,7 @@ from stitchledger.errors import bad_transition, fail, refuse
 from stitchledger.records import create_record, fetch_record, resolve_ref
 from stitchledger.render import BoardResult, Payload
 from stitchledger.specs import entity
-from stitchledger.store import Session, require_row, row_decimal, row_int
+from stitchledger.store import Session, row_decimal, row_int
 
 PERIOD_RE = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
 
@@ -33,13 +33,12 @@ def validate_period(value: object) -> str:
 
 def _line_period_totals(session: Session, line_id: int, period: str) -> Payload:
     """Produced/defects for a line in a month, one aggregate query."""
-    row = session.fetchone(
+    row = session.fetch_aggregate(
         "SELECT COALESCE(SUM(produced), 0) AS produced,"
         " COALESCE(SUM(defects), 0) AS defects, COUNT(*) AS entries"
         " FROM production_entries WHERE line_id = ? AND substr(entry_date, 1, 7) = ?",
         (line_id, period),
     )
-    row = require_row(row, "aggregate")
     produced = row_int(row, "produced")
     defects = row_int(row, "defects")
     return {

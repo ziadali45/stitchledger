@@ -18,7 +18,7 @@ from stitchledger import domain_dispatch as dd
 from stitchledger import validate as v
 from stitchledger.records import fetch_record
 from stitchledger.render import BoardResult, Payload, verdict_payload
-from stitchledger.store import Session, require_row, row_int
+from stitchledger.store import Session, row_int
 
 SEVERITY_WEIGHT = {"critical": 5, "major": 2, "minor": 1}
 
@@ -41,7 +41,7 @@ def cost_of_quality(
         _rate(scrap_cents_per_piece, "scrap_cents_per_piece"),
         _rate(inspection_cents_per_lot, "inspection_cents_per_lot"),
     )
-    row = session.fetchone(
+    row = session.fetch_aggregate(
         "SELECT"  # noqa: S608
         " COALESCE((SELECT SUM(quantity) FROM rework_orders"
         "   WHERE status IN ('open', 'in_progress', 'done')), 0) AS rework_pieces,"
@@ -55,7 +55,6 @@ def cost_of_quality(
         + dd.ORDER_VALUE_SUBQUERY +
         "   WHERE status != 'cancelled'), 0) AS revenue_cents"
     )
-    row = require_row(row, "aggregate")
     parts = {
         "rework_cents": row_int(row, "rework_pieces") * rates[0],
         "scrap_cents": row_int(row, "scrap_pieces") * rates[1],
@@ -127,7 +126,7 @@ def audit_readiness(session: Session, po_id: int) -> BoardResult:
     can be argued with, not just quoted.
     """
     audit_readiness_order = fetch_record(session, "purchase-order", po_id)
-    row = session.fetchone(
+    row = session.fetch_aggregate(
         "SELECT"
         " (SELECT result FROM inspections WHERE po_id = ?"
         "   AND kind IN ('final', 'pre_shipment') AND status = 'closed'"
@@ -148,7 +147,6 @@ def audit_readiness(session: Session, po_id: int) -> BoardResult:
         "   AS rework_open_pieces",
         (po_id, po_id, po_id, row_int(audit_readiness_order, "style_id"), po_id),
     )
-    row = require_row(row, "aggregate")
     audit_readiness_quantity = row_int(audit_readiness_order, "quantity")
     inline_lots = row_int(row, "inline_lots")
     inline_rate = (
