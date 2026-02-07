@@ -15,7 +15,7 @@ boards now declare entry fields, verdict and counts over one
 board runner instead of copying the fetch/shape/count loop, and
 calculator case tables declare one header row per calculator with
 exact outcome rows instead of repeated dict shapes. Duplicate-extra
-fell from 6,799 to 4,337 and repeated six-line blocks from 50 to 0
+fell from 6,799 to 4,335 and repeated six-line blocks from 50 to 0
 against ceilings of 800 and 3 that were not raised; filtered
 duplication is 9.50% against 18.0. The gate remains red on extra
 and is stated plainly rather than gamed. Remaining averages are exact:
