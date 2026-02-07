@@ -60,11 +60,11 @@ _CAPA_ROWS_2 = model_rows("quality",
     "!2:out_of_range:defect_rate_bp must be positive::rate_bp <= 0;"
     "!2:out_of_range:confidence_bp must be between 1 and 9999::not 0 < confidence_bp < 10000;"
     "audit_detection_rate=rate_bp / 10000;confidence=confidence_bp / 10000;"
-    "needed=math.ceil(math.log(1 - confidence) / math.log(1 - audit_detection_rate));"
+    "needed=ceil((1 - confidence).ln() / (1 - audit_detection_rate).ln());"
     "sample=min(needed, population);detection=1 - (1 - audit_detection_rate) ** sample|"
     "census_required sample_suffices needed > population|sample_size=sample;"
     "uncapped_sample=needed;sample_share_pct=pct(Decimal(sample), Decimal(population));"
-    "detection_probability_pct=v.quantize(Decimal(str(detection)) * 100)|"
+    "detection_probability_pct=v.quantize(detection * 100)|"
     "Sample size to detect at least one nonconformity at a stated rate.",
 )
 
