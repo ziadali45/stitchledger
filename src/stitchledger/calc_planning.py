@@ -113,12 +113,12 @@ def eoq(values: Values) -> dict[str, object]:
 _PLANNING_ROWS_2 = model_rows("planning",
     "learning-curve|first_unit_minutes cumulative_units:i learning_rate_pct=85|"
     "first:positive:first_unit_minutes,units:integer:cumulative_units,"
-    "learning_rate_pct:decimal:learning_rate_pct|learning_curve_rate=float(learning_rate_pct) "
+    "learning_rate_pct:decimal:learning_rate_pct|learning_curve_rate=learning_rate_pct "
     "/ 100;!2:out_of_range:units positive and learning rate in (0,100]::units <= 0 or not 0 < "
-    "learning_curve_rate <= 1;exponent=math.log(learning_curve_rate) / math.log(2);"
-    "unit_time=float(first) * units ** exponent|-|"
-    "unit_minutes=v.quantize(Decimal(str(unit_time)), '0.0001');"
-    "improvement_pct=v.quantize(Decimal(str((1 - unit_time / float(first)) * 100)))|Unit time "
+    "learning_curve_rate <= 1;exponent=learning_curve_rate.ln() / Decimal(2).ln();"
+    "unit_time=first * Decimal(units) ** exponent|-|"
+    "unit_minutes=v.quantize(unit_time, '0.0001');"
+    "improvement_pct=v.quantize((1 - unit_time / first) * 100)|Unit time "
     "after cumulative output doubles at a learning rate.",
 )
 
@@ -171,7 +171,7 @@ _PLANNING_ROWS_3 = model_rows("planning",
     "efficiency=Decimal(efficiency_bp) / 10000;!2:out_of_range:operators_for_days and "
     "efficiency must be positive::operators_for_days <= 0 or efficiency <= 0;"
     "required_minutes=operators_for_quantity * smv / efficiency;per_operator=minutes * "
-    "operators_for_days;operators_for_operators=math.ceil(required_minutes / per_operator)|-|"
+    "operators_for_days;operators_for_operators=ceil(required_minutes / per_operator)|-|"
     "required_minutes=v.quantize(required_minutes, '0.01');"
     "minutes_per_operator=v.quantize(per_operator, '0.01');"
     "operators_required=operators_for_operators;utilisation_pct=pct(required_minutes, "

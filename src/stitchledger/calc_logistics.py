@@ -19,7 +19,7 @@ _LOGISTICS_ROWS_1 = model_rows("planning",
     "carton-weight|pieces:i garment_weight_kg packaging_weight_kg limit_kg|"
     "carton_weight_pieces:integer:pieces,garment_kg:positive:garment_weight_kg,"
     "packaging_kg:decimal:packaging_weight_kg,limit_kg:positive:limit_kg|gross=garment_kg * "
-    "carton_weight_pieces + packaging_kg;excess=gross - limit_kg;remove=math.ceil(excess / "
+    "carton_weight_pieces + packaging_kg;excess=gross - limit_kg;remove=ceil(excess / "
     "garment_kg) if excess > 0 else 0|pass overweight excess <= 0|"
     "gross_weight_kg=v.quantize(gross, '0.001');limit_kg=v.quantize(limit_kg, '0.001');"
     "excess_kg=v.quantize(max(excess, Decimal(0)), '0.001');pieces_to_remove=remove;"

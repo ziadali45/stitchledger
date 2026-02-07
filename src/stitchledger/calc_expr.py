@@ -12,7 +12,6 @@ exact helpers refuses loudly with a stable code.
 from __future__ import annotations
 
 import ast
-import math
 import operator
 from collections.abc import Callable
 from decimal import ROUND_CEILING, ROUND_FLOOR, ROUND_HALF_UP, Decimal
@@ -136,6 +135,91 @@ def poisson_acceptance(sample_size: int, accept_no: int, defect_rate: Decimal) -
     return prob
 
 
+# Acklam's rational approximation coefficients for the inverse normal
+# CDF, stated as exact decimal text. The approximation error is below
+# 1e-8 absolute over the probability range calculators state
+# (1e-6..1-1e-6); tests pin it against published quantiles, so the
+# bound is evidence, not a claim. Binary float never enters: the
+# rational form evaluates in Decimal at context precision.
+_NORMAL_A = tuple(Decimal(text) for text in (
+    "-3.969683028665376e+01", "2.209460984245205e+02", "-2.759285104469687e+02",
+    "1.383577518672690e+02", "-3.066479806614716e+01", "2.506628277459239e+00",
+))
+_NORMAL_B = tuple(Decimal(text) for text in (
+    "-5.447609879822406e+01", "1.615858368580409e+02", "-1.556989798598866e+02",
+    "6.680131188771972e+01", "-1.328068155288572e+01",
+))
+_NORMAL_C = tuple(Decimal(text) for text in (
+    "-7.784894002430293e-03", "-3.223964580411365e-01", "-2.400758277161838e+00",
+    "-2.549732539343734e+00", "4.374664141464968e+00", "2.938163982698783e+00",
+))
+_NORMAL_D = tuple(Decimal(text) for text in (
+    "7.784695709041462e-03", "3.224671290700398e-01", "2.445134137142996e+00",
+    "3.754408661907416e+00",
+))
+
+
+def _poly(coeffs: tuple[Decimal, ...], value: Decimal) -> Decimal:
+    result = coeffs[0]
+    for coeff in coeffs[1:]:
+        result = result * value + coeff
+    return result
+
+
+def normal_quantile(probability: Decimal) -> Decimal:
+    """Standard-normal quantile (z score) at a stated probability.
+
+    One home for the service-level arithmetic the newsvendor,
+    lead-time and sigma calculators share. Probabilities outside
+    (0, 1) refuse loudly instead of clamping to a finite z.
+    """
+    if not 0 < probability < 1:
+        fail("bad_probability", f"probability {probability} must be inside (0, 1)")
+    low = Decimal("0.02425")
+    if probability < low:
+        root = (-2 * probability.ln()).sqrt()
+        return _poly(_NORMAL_C, root) / (_poly(_NORMAL_D, root) * root + 1)
+    if probability > 1 - low:
+        root = (-2 * (1 - probability).ln()).sqrt()
+        return -_poly(_NORMAL_C, root) / (_poly(_NORMAL_D, root) * root + 1)
+    offset = probability - Decimal("0.5")
+    return _poly(_NORMAL_A, offset * offset) * offset / (
+        _poly(_NORMAL_B, offset * offset) * offset * offset + 1
+    )
+
+
+def atan_degrees(ratio: Decimal) -> Decimal:
+    """Arctangent of a Decimal ratio, answered in degrees.
+
+    Decimal has no atan, so the angle is computed by two half-angle
+    reductions into the Taylor series' fast range, all in Decimal at
+    context precision; the residual is far below the 0.001-degree
+    quantum callers state. Sign follows the ratio.
+    """
+    if ratio == 0:
+        return Decimal(0)
+    sign = Decimal(-1) if ratio < 0 else Decimal(1)
+    value = abs(ratio)
+    complement = value > 1
+    if complement:
+        value = 1 / value
+    for _ in range(2):
+        value = value / (1 + (1 + value * value).sqrt())
+    term = value
+    total = value
+    power = value
+    for step in range(3, 40, 2):
+        power *= value * value
+        term = power / step
+        total = total - term if (step // 2) % 2 else total + term
+        if term < Decimal("1e-30"):
+            break
+    angle = total * 4
+    if complement:
+        angle = PI / 2 - angle
+    return sign * angle * 180 / PI
+
+
 def model_assignments(spec: str) -> list[tuple[str, str]]:
     """Parse ``name=expr;name`` declared model assignments.
 
@@ -178,7 +262,6 @@ MODEL_HELPERS: dict[str, Callable[..., object]] = {
     "any": any,
     "all": all,
     "sorted": sorted,
-    "float": float,
     "range": _int_range,
     "paired_lengths": paired_lengths,
     "enumerate": enumerate,
@@ -207,17 +290,12 @@ _COMPARE_OPS: dict[type[ast.cmpop], Callable[..., object]] = {
     ast.In: lambda left, right: left in right,
     ast.NotIn: lambda left, right: left not in right,
 }
-# Only the math functions declared rows actually use; the rest of
-# the module (and every other attribute) stays unreachable.
-_MATH_CALLS = {"atan", "ceil", "comb", "degrees", "exp", "factorial", "gcd", "log", "sqrt"}
-
-
 def exact_pair(left: object, right: object, *, divide: bool = False) -> tuple[object, object]:
     """Bring a numeric operand pair onto Decimal before arithmetic.
 
-    Int/int division and float helpers (``math.log`` and friends) in
-    declared rows would otherwise drag exact Decimal values through
-    binary float. Floats enter through their shortest decimal text,
+    Int/int division in declared rows would otherwise drag exact
+    Decimal values through binary float. Floats enter through their
+    shortest decimal text,
     so ``0.1`` stays ``Decimal("0.1")``. Pure int arithmetic is
     already exact and keeps its int outcome; non-numeric pairs
     (string or tuple concatenation, membership) pass through.
@@ -425,8 +503,6 @@ class _Evaluator:
             if node.keywords:
                 return target.quantize(quantum, rounding=_rounding_mode(node.keywords[0].value))
             return target.quantize(quantum)
-        if owner == "math" and func.attr in _MATH_CALLS:
-            return getattr(math, func.attr)(*args)
         if func.attr == "join":
             separator = self.visit(func.value)
             return cast(str, separator).join(cast("list[str]", args[0]))
@@ -435,7 +511,7 @@ class _Evaluator:
             if node.keywords:
                 return target.to_integral_value(rounding=_rounding_mode(node.keywords[0].value))
             return target.to_integral_value(rounding=ROUND_CEILING)
-        if func.attr in ("sqrt", "exp", "log", "format_money"):
+        if func.attr in ("sqrt", "exp", "ln", "log10", "format_money"):
             if func.attr == "format_money":
                 return v.format_money(cast(int, args[0]))
             decimal_target = cast(Decimal, self.visit(func.value))

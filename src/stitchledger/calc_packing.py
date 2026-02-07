@@ -188,7 +188,7 @@ _PACKING_ROWS_1 = model_rows("planning",
     "shipment-volume-weight|pieces:i pieces_per_carton:i carton_cbm garment_weight_kg|"
     "shipment_volume_pieces:positive_int:pieces,per_carton:positive_int:pieces_per_carton,"
     "carton_cbm:positive:carton_cbm,garment:positive:garment_weight_kg|"
-    "cartons=math.ceil(shipment_volume_pieces / per_carton)|-|cartons;"
+    "cartons=ceil(Decimal(shipment_volume_pieces) / per_carton)|-|cartons;"
     "last_carton_pieces=shipment_volume_pieces - (cartons - 1) * per_carton;"
     "total_cbm=v.quantize(Decimal(cartons) * carton_cbm, '0.001');"
     "net_weight_kg=v.quantize(Decimal(shipment_volume_pieces) * garment, '0.001');"

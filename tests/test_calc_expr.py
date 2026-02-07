@@ -6,7 +6,7 @@ from decimal import Decimal
 
 import pytest
 
-from stitchledger.calc_expr import model_expr
+from stitchledger.calc_expr import atan_degrees, model_expr, normal_quantile
 from stitchledger.errors import StitchError
 
 EXACT_CASES = [
@@ -15,8 +15,8 @@ EXACT_CASES = [
     # 0.1 has no exact binary form; through float this sum would be
     # 0.30000000000000004 instead of the exact decimal outcome.
     ("rate + 0.1", {"rate": Decimal("0.2")}, Decimal("0.3")),
-    # A float helper result enters through its decimal text.
-    ("math.log(1) + base", {"base": Decimal("2.50")}, Decimal("2.50")),
+    # Decimal transcendental helpers stay in Decimal.
+    ("base.ln() + base", {"base": Decimal(1)}, Decimal(1)),
     # Money cents divided by units stay exact.
     ("cost_cents / units", {"cost_cents": 100, "units": 3}, Decimal(100) / Decimal(3)),
 ]
@@ -43,7 +43,8 @@ def test_comparison_and_non_numeric_pairs() -> None:
     "expr",
     [
         "math.e",  # attribute access is not a call helper
-        "math.isqrt(9)",  # outside the declared math allowlist
+        "math.log(1)",  # binary-float helpers are outside the grammar
+        "float(base)",  # declared rows cannot leave Decimal
         "unknown_helper(1)",
         "value.__class__",
         "pieces / 0",
@@ -80,3 +81,41 @@ def test_subscript_indexes_sequences_and_mappings() -> None:
         model_expr("table[grade]", {"table": {Decimal("4.5"): "0.8"}, "grade": Decimal("4.5")})
         == "0.8"
     )
+
+
+@pytest.mark.parametrize(
+    ("probability", "expected"),
+    [
+        ("0.5", "0"),
+        ("0.8", "0.8416212336"),
+        ("0.95", "1.6448536270"),
+        ("0.975", "1.9599639845"),
+        ("0.99", "2.3263478740"),
+        ("0.999", "3.0902323062"),
+        ("0.001", "-3.0902323062"),
+        ("0.000001", "-4.7534243088"),
+    ],
+)
+def test_normal_quantile_matches_published_values(probability: str, expected: str) -> None:
+    # Published standard-normal quantiles; the stated approximation
+    # bound is 1e-8 absolute, pinned here at ten decimal places.
+    result = normal_quantile(Decimal(probability))
+    assert abs(result - Decimal(expected)) < Decimal("0.00000001")
+    assert isinstance(result, Decimal)
+
+
+@pytest.mark.parametrize("probability", ["0", "1", "-0.5", "1.5"])
+def test_normal_quantile_refuses_outside_unit_interval(probability: str) -> None:
+    with pytest.raises(StitchError) as caught:
+        normal_quantile(Decimal(probability))
+    assert caught.value.code == "bad_probability"
+    assert caught.value.exit_code == 2
+
+
+@pytest.mark.parametrize(
+    ("ratio", "expected"),
+    [("0", "0"), ("1", "45"), ("-1", "-45"), ("0.5", "26.565051"), ("2", "63.434949")],
+)
+def test_atan_degrees_matches_known_angles(ratio: str, expected: str) -> None:
+    result = atan_degrees(Decimal(ratio))
+    assert abs(result - Decimal(expected)) < Decimal("0.000001")
