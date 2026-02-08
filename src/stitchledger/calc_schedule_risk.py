@@ -9,9 +9,9 @@ Every threshold is declared in the verdict, not buried in a score.
 from __future__ import annotations
 
 from decimal import Decimal
-from statistics import NormalDist
 
 from stitchledger import validate as v
+from stitchledger.calc_expr import normal_quantile
 from stitchledger.engine import CalcResult, Values, calcs_from, ceil, pct
 from stitchledger.engine import planning as C
 from stitchledger.errors import fail
@@ -201,7 +201,7 @@ def lead_time_variability(values: Values) -> CalcResult:
     service = values.bp_frac("service_bp")
     if service <= Decimal("0.5") or service >= 1:
         fail("bad_service_level", "service_bp must be between 5000 and 10000")
-    z = Decimal(str(NormalDist().inv_cdf(float(service))))
+    z = normal_quantile(service)
     safety = z * sigma
     variability = sigma / mean
     if variability > Decimal("0.3"):

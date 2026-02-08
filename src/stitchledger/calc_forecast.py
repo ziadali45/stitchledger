@@ -9,7 +9,6 @@ bare number a planner cannot challenge.
 
 from __future__ import annotations
 
-import math
 from decimal import Decimal
 
 from stitchledger import validate as v
@@ -177,7 +176,7 @@ def demand_pooling(values: Values) -> CalcResult:
     for left in range(buyers):
         for right in range(left + 1, buyers):
             cross += 2 * correlation * stds[left] * stds[right]
-    pooled_std = Decimal(str(math.sqrt(float(variance + cross))))
+    pooled_std = (variance + cross).sqrt()
     separate_std = sum(stds, Decimal(0))
     return "pool" if pooled_std < separate_std else "no_benefit", {
         "buyers": buyers,

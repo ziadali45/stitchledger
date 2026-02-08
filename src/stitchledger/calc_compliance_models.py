@@ -8,7 +8,6 @@ inside the shift limit. Each calculator states its standard model.
 
 from __future__ import annotations
 
-import math
 from decimal import Decimal
 
 from stitchledger import validate as v
@@ -131,15 +130,18 @@ def noise_exposure_dose(values: Values) -> CalcResult:
         raise out_of_range("hours must total a positive shift up to 24")
     dose_pct = Decimal(0)
     for slot in range(segments):
-        level = float(levels[slot])
-        allowable_hours = 8 / (2 ** ((level - 90) / 5))
-        dose_pct += segment_hours[slot] / Decimal(str(allowable_hours)) * 100
-    twa_dba = 90 + 16.61 * math.log10(float(dose_pct) / 100) if dose_pct > 0 else Decimal(0)
+        # Five-decibel exchange: allowable hours halve per five
+        # decibels over ninety, as an exact Decimal power.
+        allowable_hours = Decimal(8) / Decimal(2) ** ((levels[slot] - 90) / 5)
+        dose_pct += segment_hours[slot] / allowable_hours * 100
+    twa_dba = (
+        90 + Decimal("16.61") * (dose_pct / 100).log10() if dose_pct > 0 else Decimal(0)
+    )
     return "noise_over_limit" if dose_pct > 100 else "noise_within_limit", {
         "segments": segments,
         "total_hours": v.quantize(total_hours),
         "dose_pct": v.quantize(dose_pct),
-        "twa_dba": v.quantize(Decimal(str(twa_dba))),
+        "twa_dba": v.quantize(twa_dba),
         "loudest_dba": v.quantize(max(levels)),
     }
 
