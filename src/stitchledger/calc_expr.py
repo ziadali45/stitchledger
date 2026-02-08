@@ -531,3 +531,126 @@ def model_expr(expr: str, env: dict[str, object]) -> object:
         # missing subscript, a helper arity slip) refuses with the
         # stable code instead of leaking a bare traceback.
         fail("bad_model_expr", f"model expression {expr!r} cannot evaluate: {exc}")
+
+
+# Attribute calls the evaluator resolves; anything else in a declared
+# row is a typo that must fail at registration, not at call time.
+_MODEL_ATTRIBUTES = frozenset({
+    "quantize", "to_integral_value", "join", "sqrt", "exp", "ln",
+    "log10", "format_money", "decimal_range",
+})
+
+
+def validate_model_expr(
+    expr: str,
+    known: set[str],
+    *,
+    open_names: bool = False,
+    callables: set[str] | None = None,
+    code: str = "bad_model_row",
+) -> None:
+    """Refuse a declared expression outside the evaluator grammar.
+
+    Registration-time mirror of ``_Evaluator``: unknown names,
+    helpers and attributes fail where the row is declared, with the
+    row named by the caller, instead of surfacing as a runtime
+    ``bad_model_expr`` on first use. Board expressions pass
+    ``open_names`` because row columns are only known at query time;
+    call targets stay strict there too, so a mistyped helper still
+    fails at declaration.
+    """
+    allowed_calls = set(MODEL_HELPERS) if callables is None else callables
+
+    def refuse(detail: str) -> NoReturn:
+        fail(code, f"{detail} in declared expression {expr!r}")
+
+    def visit(node: ast.expr, scope: set[str]) -> None:
+        if isinstance(node, ast.Constant):
+            if not isinstance(node.value, (bool, int, float, str, type(None))):
+                refuse("unsupported constant")
+            return
+        if isinstance(node, ast.Name):
+            if not open_names and node.id not in scope and node.id not in MODEL_CONSTANTS:
+                refuse(f"unknown model name {node.id!r}")
+            return
+        if isinstance(node, ast.BinOp) and type(node.op) in _BINARY_OPS:
+            visit(node.left, scope)
+            visit(node.right, scope)
+            return
+        if isinstance(node, ast.UnaryOp) and isinstance(
+            node.op, (ast.USub, ast.UAdd, ast.Not)
+        ):
+            visit(node.operand, scope)
+            return
+        if isinstance(node, ast.BoolOp):
+            for item in node.values:
+                visit(item, scope)
+            return
+        if isinstance(node, ast.Compare):
+            visit(node.left, scope)
+            for comparator in node.comparators:
+                visit(comparator, scope)
+            return
+        if isinstance(node, ast.IfExp):
+            visit(node.test, scope)
+            visit(node.body, scope)
+            visit(node.orelse, scope)
+            return
+        if isinstance(node, (ast.Tuple, ast.List)):
+            for item in node.elts:
+                visit(item, scope)
+            return
+        if isinstance(node, ast.Subscript):
+            visit(node.value, scope)
+            visit(node.slice, scope)
+            return
+        if isinstance(node, (ast.ListComp, ast.GeneratorExp)) and len(node.generators) == 1:
+            generator = node.generators[0]
+            if not isinstance(generator.target, (ast.Name, ast.Tuple)):
+                refuse("unsupported comprehension target")
+            visit(generator.iter, scope)
+            inner = set(scope)
+            targets = (
+                generator.target.elts
+                if isinstance(generator.target, ast.Tuple)
+                else [generator.target]
+            )
+            for target in targets:
+                if not isinstance(target, ast.Name):
+                    refuse("unsupported comprehension target")
+                inner.add(target.id)
+            for cond in generator.ifs:
+                visit(cond, inner)
+            visit(node.elt, inner)
+            return
+        if isinstance(node, ast.Call):
+            visit_call(node, scope)
+            return
+        refuse("unsupported")
+
+    def visit_call(node: ast.Call, scope: set[str]) -> None:
+        if isinstance(node.func, ast.Name):
+            if node.func.id not in allowed_calls and node.func.id != "Decimal":
+                refuse(f"unknown model helper {node.func.id!r}")
+        elif isinstance(node.func, ast.Attribute):
+            if node.func.attr not in _MODEL_ATTRIBUTES:
+                refuse(f"unsupported call {node.func.attr!r}")
+            owner = node.func.value
+            if node.func.attr == "decimal_range" and getattr(owner, "id", "") != "v":
+                refuse("decimal_range is a validate helper")
+            if getattr(owner, "id", "") != "v":
+                visit(owner, scope)
+        else:
+            refuse("unsupported call")
+        for keyword in node.keywords:
+            if keyword.arg not in ("rounding", "allow_zero"):
+                refuse("unsupported keyword")
+            visit(keyword.value, scope)
+        for arg in node.args:
+            visit(arg, scope)
+
+    try:
+        tree = ast.parse(expr, mode="eval").body
+    except SyntaxError:
+        refuse("unparseable")
+    visit(tree, set(known) | {"v"})

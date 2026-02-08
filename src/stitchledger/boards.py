@@ -20,7 +20,7 @@ from inspect import signature
 from typing import cast
 
 from stitchledger import validate as v
-from stitchledger.calc_expr import model_assignments, model_expr
+from stitchledger.calc_expr import MODEL_HELPERS, model_assignments, model_expr, validate_model_expr
 from stitchledger.dates import add_business_days, business_days_between
 from stitchledger.errors import fail
 from stitchledger.render import Payload, board_payload
@@ -184,6 +184,41 @@ def _shape_entries(
     return entries, intermediates
 
 
+def _validate_board_row(
+    fields: str, verdict: str, counts: str, sort_by: str, keep: str
+) -> None:
+    """Refuse a board expression typo at declaration, not first run.
+
+    Row columns are only known at query time, so free names stay
+    open; call targets do not -- a mistyped helper or an expression
+    outside the evaluator grammar fails where the board is declared.
+    Field names must be unique identifiers (underscore intermediates
+    included), as later fields and counts address them by name.
+    """
+    callables = (
+        set(MODEL_HELPERS) | set(_helpers(date.min)) | set(_entry_helpers([]))
+    )
+    seen: set[str] = set()
+    for name, expr in model_assignments(fields):
+        if not name.replace("_", "a").isalnum() or name in seen:
+            fail("bad_board_row", f"board field {name!r} is malformed or repeated")
+        seen.add(name)
+        validate_model_expr(
+            expr, seen, open_names=True, callables=callables, code="bad_board_row"
+        )
+    for expr in (verdict, sort_by, keep):
+        if expr:
+            validate_model_expr(
+                expr, seen, open_names=True, callables=callables, code="bad_board_row"
+            )
+    for name, expr in model_assignments(counts):
+        if not name.replace("_", "a").isalnum():
+            fail("bad_board_row", f"board count {name!r} is not a name")
+        validate_model_expr(
+            expr, seen, open_names=True, callables=callables, code="bad_board_row"
+        )
+
+
 def declared_board(
     session: Session,
     as_of: date,
@@ -212,6 +247,7 @@ def declared_board(
     see every entry, so a board can report only its exceptions
     while counting the whole book.
     """
+    _validate_board_row(fields, verdict, counts, sort_by, keep)
     field_specs = model_assignments(fields)
     rows = session.fetchall(sql, params)  # type: ignore[arg-type]
     for row in rows:
@@ -280,6 +316,7 @@ def board(
     scaffolding repeated at every board call site.
     """
 
+    _validate_board_row(fields, verdict, counts, sort_by, keep)
     declared_params = ("as_of",) * sql.count("?") if params is None else params
 
     def decorate(fn: Callable[..., object]) -> Callable[..., Payload]:

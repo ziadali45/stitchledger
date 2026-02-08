@@ -10,6 +10,7 @@ before the function runs; unknown or missing inputs fail loudly.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from decimal import Decimal
@@ -32,6 +33,7 @@ from stitchledger.calc_expr import (
     poisson_acceptance,
     ratio,
     tex_from_ne,
+    validate_model_expr,
 )
 from stitchledger.errors import fail, out_of_range, refuse
 
@@ -185,6 +187,89 @@ def _param(spec: ParamSpec) -> Param:
     return Param(name, _KINDS[kind], required=not default, default=default)
 
 
+_CALC_NAME = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
+_IDENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+# Values accessors a declared read may name, with optional +dec wrap.
+_READ_ACCESSORS = frozenset({
+    "decimal", "integer", "positive", "positive_int", "nonnegative_int",
+    "bp_frac", "text", "text_list", "decimal_list", "int_list",
+})
+
+
+def _declared_params(params: str, owner: str) -> tuple[Param, ...]:
+    declared = tuple(_param(spec) for spec in params.split())
+    names = [param.name for param in declared]
+    if len(set(names)) != len(names):
+        fail("bad_model_row", f"{owner} declares a parameter twice")
+    for param in declared:
+        if not _IDENT.match(param.name):
+            fail("bad_model_row", f"{owner} parameter {param.name!r} is not a name")
+    return declared
+
+
+def _validate_model_row(
+    name: str, params: str, reads: str, derived: str, verdict: str, fields: str, summary: str
+) -> tuple[Param, ...]:
+    """Refuse a declared row typo at registration, not first call.
+
+    Reads must name a declared parameter through a real accessor,
+    derived and field expressions may only use names bound before
+    them, guards carry a real exit/code, and the summary states what
+    the calculator answers. The grammar itself is validated by the
+    evaluator's registration mirror.
+    """
+    if not _CALC_NAME.match(name):
+        fail("bad_model_row", f"calculator name {name!r} is not kebab-case")
+    if not summary.strip():
+        fail("bad_model_row", f"{name} declares no summary")
+    declared = _declared_params(params, name)
+    param_names = {param.name for param in declared}
+    env: set[str] = set()
+    for token in reads.split(","):
+        parts = token.split(":")
+        if len(parts) != 3:
+            fail("bad_model_row", f"{name} read {token!r} is not var:accessor:param")
+        var, accessor, param = parts
+        if not _IDENT.match(var):
+            fail("bad_model_row", f"{name} read variable {var!r} is not a name")
+        if accessor.removesuffix("+dec") not in _READ_ACCESSORS:
+            fail("bad_model_row", f"{name} read accessor {accessor!r} does not exist")
+        if param not in param_names:
+            fail("bad_model_row", f"{name} reads undeclared parameter {param!r}")
+        env.add(var)
+    for chunk in [] if derived == "-" else derived.split(";"):
+        if chunk.startswith("!"):
+            parts = chunk[1:].split(":", 4)
+            if len(parts) == 4:
+                parts.insert(3, "")
+            if len(parts) != 5 or parts[0] not in ("1", "2") or not _IDENT.match(parts[1]):
+                fail("bad_model_row", f"{name} guard {chunk!r} is malformed")
+            validate_model_expr(parts[4], env)
+        else:
+            var, sep, expr = chunk.partition("=")
+            if not sep or not _IDENT.match(var.strip()):
+                fail("bad_model_row", f"{name} derived {chunk!r} is not name=expr")
+            validate_model_expr(expr.strip(), env)
+            env.add(var.strip())
+    if verdict.startswith("="):
+        validate_model_expr(verdict[1:], env)
+    elif verdict != "-":
+        verdict_parts = verdict.split(" ", 2)
+        if len(verdict_parts) != 3 or not all(
+            _IDENT.match(part) for part in verdict_parts[:2]
+        ):
+            fail("bad_model_row", f"{name} verdict {verdict!r} is malformed")
+        validate_model_expr(verdict_parts[2], env)
+    field_names: set[str] = set()
+    for field, expr in model_assignments(fields):
+        if not _IDENT.match(field) or field in field_names:
+            fail("bad_model_row", f"{name} field {field!r} is malformed or repeated")
+        field_names.add(field)
+        validate_model_expr(expr, env)
+        env.add(field)
+    return declared
+
+
 class CalcGroup:
     """A calculator group registrar: ``@C("params")`` over each function."""
 
@@ -194,7 +279,7 @@ class CalcGroup:
 
     def __call__(self, params: str, *, name: str = "") -> Callable[[CalcFn], CalcFn]:
         def register(fn: CalcFn) -> CalcFn:
-            declared = tuple(_param(spec) for spec in params.split())
+            declared = _declared_params(params, name or fn.__name__)
             # Summary is the function docstring: one home per text.
             doc = (fn.__doc__ or "").strip()
             summary = doc.splitlines()[0] if doc else ""
@@ -233,7 +318,11 @@ class CalcGroup:
         and each family states only its distinct model as data.
         """
         for row in rows:
-            name, params, reads, derived, verdict, fields, summary = row.split("|", 6)
+            segments = row.split("|", 6)
+            if len(segments) != 7:
+                fail("bad_model_row", f"declared row {row[:60]!r} has no seven segments")
+            name, params, reads, derived, verdict, fields, summary = segments
+            _validate_model_row(name, params, reads, derived, verdict, fields, summary)
             read_specs = []
             for token in reads.split(","):
                 var, accessor, param = token.split(":")

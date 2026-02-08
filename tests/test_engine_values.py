@@ -90,10 +90,13 @@ def test_model_declared_shape_answers_and_refuses() -> None:
     plain = plain_calc.fn(Values(part=Decimal("1"), whole=Decimal("4")))
     assert plain == {"share_pct": Decimal("25.00")}
     bad_group = grouped("production")
-    bad_group.models("model-bad|x y|x:positive:x,y:positive:y|z=__import__('os')|-|out=z|Bad row.")
+    # A row outside the grammar refuses at registration now, before
+    # any caller can reach it.
     with pytest.raises(StitchError) as bad_expr:
-        bad_group.calcs[0].fn(Values(x=Decimal(1), y=Decimal(2)))
-    assert bad_expr.value.code == "bad_model_expr"
+        bad_group.models(
+            "model-bad|x y|x:positive:x,y:positive:y|z=__import__('os')|-|out=z|Bad row."
+        )
+    assert bad_expr.value.code == "bad_model_row"
 
 
 def test_model_guard_refuses_with_declared_code() -> None:
