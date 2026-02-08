@@ -7,6 +7,7 @@ import io
 import json
 from collections.abc import Callable
 from pathlib import Path
+from typing import ClassVar
 
 import pytest
 
@@ -336,147 +337,34 @@ class Cli:
         return self.ok(f"{entity_name} create", actor=actor, **self._merged(entity_name, fields))
 
     # Named seed rows for the entities setup code creates most: the
-    # entity name and its usual seed code live in the method, so a
-    # setup row states only the fields that differ from the seeded
-    # defaults; a second record names its code explicitly.
-    # Actor-specific creates still go through create() directly.
-    def line_operator(self, code: str | None = None, **fields: object) -> dict:
-        return self.create("line-operator", code, **fields)
-
-    def maintenance_job(self, code: str = "JOB-1", **fields: object) -> dict:
-        return self.create("maintenance-job", code, **fields)
-
-    def invoice(self, code: str = "INV-1", **fields: object) -> dict:
-        return self.create("invoice", code, **fields)
-
-    def defect_record(self, code: str | None = None, **fields: object) -> dict:
-        return self.create("defect-record", code, **fields)
-
-    def audit_finding(self, code: str = "FND-1", **fields: object) -> dict:
-        return self.create("audit-finding", code, **fields)
-
-    def fit_comment(self, code: str = "FC-1", **fields: object) -> dict:
-        return self.create("fit-comment", code, **fields)
-
-    def rework_order(self, code: str = "RW-1", **fields: object) -> dict:
-        return self.create("rework-order", code, **fields)
-
-    def freight_quote(self, code: str | None = None, **fields: object) -> dict:
-        return self.create("freight-quote", code, **fields)
-
-    def operator_certification(self, code: str | None = None, **fields: object) -> dict:
-        return self.create("operator-certification", code, **fields)
-
-    def purchase_order(self, code: str | None = None, **fields: object) -> dict:
-        return self.create("purchase-order", code, **fields)
-
-    def subcontract_order(self, code: str | None = None, **fields: object) -> dict:
-        return self.create("subcontract-order", code, **fields)
-
-    def finishing_entry(self, code: str | None = None, **fields: object) -> dict:
-        return self.create("finishing-entry", code, **fields)
-
-    def order_amendment(self, code: str = "AMD-1", **fields: object) -> dict:
-        return self.create("order-amendment", code, **fields)
-
-    def production_entry(self, code: str | None = None, **fields: object) -> dict:
-        return self.create("production-entry", code, **fields)
-
-    def fabric_roll(self, code: str | None = None, **fields: object) -> dict:
-        return self.create("fabric-roll", code, **fields)
-
-    def capa_action(self, code: str = "CAPA-1", **fields: object) -> dict:
-        return self.create("capa-action", code, **fields)
-
-    def cut_plan(self, code: str | None = None, **fields: object) -> dict:
-        return self.create("cut-plan", code, **fields)
-
-    def certificate(self, code: str = "CERT-1", **fields: object) -> dict:
-        return self.create("certificate", code, **fields)
-
-    def penalty_accrual(self, code: str | None = None, **fields: object) -> dict:
-        return self.create("penalty-accrual", code, **fields)
-
-    def carton(self, code: str = "CTN-1", **fields: object) -> dict:
-        return self.create("carton", code, **fields)
-
-    def utility_meter(self, code: str = "ELEC-1", **fields: object) -> dict:
-        return self.create("utility-meter", code, **fields)
-
-    def bundle(self, code: str = "BND-1", **fields: object) -> dict:
-        return self.create("bundle", code, **fields)
-
-    def inspection(self, code: str = "INS-1", **fields: object) -> dict:
-        return self.create("inspection", code, **fields)
-
-    def meter_reading(self, code: str = "RD-1", **fields: object) -> dict:
-        return self.create("meter-reading", code, **fields)
-
-    def wash_recipe(self, code: str = "WR-1", **fields: object) -> dict:
-        return self.create("wash-recipe", code, **fields)
-
-    def wash_batch(self, code: str = "WB-1", **fields: object) -> dict:
-        return self.create("wash-batch", code, **fields)
-
-    def machine(self, code: str = "M-1", **fields: object) -> dict:
-        return self.create("machine", code, **fields)
-
-    def label_batch(self, code: str = "LB-1", **fields: object) -> dict:
-        return self.create("label-batch", code, **fields)
-
-    def shipment(self, code: str = "SHP-1", **fields: object) -> dict:
-        return self.create("shipment", code, **fields)
-
-    def shipment_booking(self, code: str = "BK-1", **fields: object) -> dict:
-        return self.create("shipment-booking", code, **fields)
-
-    def reservation(self, code: str = "RSV-1", **fields: object) -> dict:
-        return self.create("reservation", code, **fields)
-
-    def cost_actual(self, code: str | None = None, **fields: object) -> dict:
-        return self.create("cost-actual", code, **fields)
-
-    def buyer(self, code: str | None = None, **fields: object) -> dict:
-        return self.create("buyer", code, **fields)
-
-    def barcode_assignment(self, code: str = "BC-1", **fields: object) -> dict:
-        return self.create("barcode-assignment", code, **fields)
-
-    def remnant(self, code: str = "REM-1", **fields: object) -> dict:
-        return self.create("remnant", code, **fields)
-
-    def incentive_scheme(self, code: str = "INC-STD", **fields: object) -> dict:
-        return self.create("incentive-scheme", code, **fields)
-
-    def debit_note(self, code: str = "DN-1", **fields: object) -> dict:
-        return self.create("debit-note", code, **fields)
-
-    def sample(self, code: str = "SMP-FIT", **fields: object) -> dict:
-        return self.create("sample", code, **fields)
-
-    def tna_task(self, code: str | None = None, **fields: object) -> dict:
-        return self.create("tna-task", code, **fields)
-
-    def style(self, code: str | None = None, **fields: object) -> dict:
-        return self.create("style", code, **fields)
-
-    def po_line(self, code: str | None = None, **fields: object) -> dict:
-        return self.create("po-line", code, **fields)
-
-    def lc_milestone(self, code: str | None = None, **fields: object) -> dict:
-        return self.create("lc-milestone", code, **fields)
-
-    def incentive_payout(self, code: str | None = None, **fields: object) -> dict:
-        return self.create("incentive-payout", code, **fields)
-
-    def sewing_line(self, code: str | None = None, **fields: object) -> dict:
-        return self.create("sewing-line", code, **fields)
-
-    def grade_rule(self, code: str | None = None, **fields: object) -> dict:
-        return self.create("grade-rule", code, **fields)
-
-    def fabric_test(self, code: str | None = None, **fields: object) -> dict:
-        return self.create("fabric-test", code, **fields)
+    # method name is the entity name with underscores, and its usual
+    # seed code (where one is conventional) lives in the table below,
+    # so a setup row states only the fields that differ from the
+    # seeded defaults; a second record names its code explicitly.
+    # Actor-specific creates still go through create() directly. The
+    # methods are generated from this one declaration after the class
+    # body instead of forty-six copies of the same two lines.
+    _SEED_METHODS = (
+        "line_operator", "maintenance_job", "invoice", "defect_record", "audit_finding",
+        "fit_comment", "rework_order", "freight_quote", "operator_certification",
+        "purchase_order", "subcontract_order", "finishing_entry", "order_amendment",
+        "production_entry", "fabric_roll", "capa_action", "cut_plan", "certificate",
+        "penalty_accrual", "carton", "utility_meter", "bundle", "inspection", "meter_reading",
+        "wash_recipe", "wash_batch", "machine", "label_batch", "shipment", "shipment_booking",
+        "reservation", "cost_actual", "buyer", "barcode_assignment", "remnant",
+        "incentive_scheme", "debit_note", "sample", "tna_task", "style", "po_line",
+        "lc_milestone", "incentive_payout", "sewing_line", "grade_rule", "fabric_test",
+    )
+    _SEED_CODES: ClassVar[dict[str, str]] = {
+        "maintenance_job": "JOB-1", "invoice": "INV-1", "audit_finding": "FND-1",
+        "fit_comment": "FC-1", "rework_order": "RW-1", "order_amendment": "AMD-1",
+        "capa_action": "CAPA-1", "certificate": "CERT-1", "carton": "CTN-1",
+        "utility_meter": "ELEC-1", "bundle": "BND-1", "inspection": "INS-1",
+        "meter_reading": "RD-1", "wash_recipe": "WR-1", "wash_batch": "WB-1", "machine": "M-1",
+        "label_batch": "LB-1", "shipment": "SHP-1", "shipment_booking": "BK-1",
+        "reservation": "RSV-1", "barcode_assignment": "BC-1", "remnant": "REM-1",
+        "incentive_scheme": "INC-STD", "debit_note": "DN-1", "sample": "SMP-FIT",
+    }
 
     def refused_create(
         self,
@@ -544,6 +432,26 @@ class Cli:
     ) -> tuple[int, str, str]:
         code, text_payload, stderr = self.run(*args, json_output=False, actor=actor, **fields)
         return code, str(text_payload), stderr
+
+
+
+def _seed_method(name: str) -> Callable[..., dict]:
+    """One named seed row: create the entity its name states."""
+
+    def seed(self: Cli, code: str | None = None, **fields: object) -> dict:
+        return self.create(
+            name.replace("_", "-"),
+            Cli._SEED_CODES.get(name) if code is None else code,
+            **fields,
+        )
+
+    seed.__name__ = name
+    return seed
+
+
+for _seed_name in Cli._SEED_METHODS:
+    setattr(Cli, _seed_name, _seed_method(_seed_name))
+del _seed_name
 
 
 @pytest.fixture()
