@@ -23,7 +23,7 @@ from stitchledger import validate as v
 from stitchledger.calc_expr import MODEL_HELPERS, model_assignments, model_expr, validate_model_expr
 from stitchledger.dates import add_business_days, business_days_between
 from stitchledger.errors import fail
-from stitchledger.render import Payload, board_payload
+from stitchledger.render import BoardResult, Payload, board_payload
 from stitchledger.store import Session
 
 
@@ -53,13 +53,25 @@ def peak_deviation(values: list[Decimal], baseline: Decimal) -> Decimal:
     return peak
 
 
-def _helpers(as_of: date) -> dict[str, object]:
-    """Named exact helpers every declared board expression may call."""
+def _row_helpers() -> dict[str, object]:
+    """Named exact helpers every declared row expression may call."""
     return {
         "q": v.quantize,
         "dec": lambda value: Decimal(str(value)),
         "pct_of": _pct_of,
         "pct_text": v.percent_text,
+        "ageing_bucket": ageing_bucket,
+        "peak_deviation": peak_deviation,
+        "str_map": lambda pairs: {name: str(value) for name, value in pairs},
+        "text_list": lambda value: value.split("\x1f") if value else [],
+        "take": lambda values, count: values[: int(count)],
+    }
+
+
+def _helpers(as_of: date) -> dict[str, object]:
+    """Named exact helpers every declared board expression may call."""
+    return {
+        **_row_helpers(),
         "date_of": lambda value: v.parse_date(value, "date"),
         "days_to": lambda value: (v.parse_date(value, "date") - as_of).days,
         "days_since": lambda value: (as_of - v.parse_date(value, "date")).days,
@@ -68,11 +80,6 @@ def _helpers(as_of: date) -> dict[str, object]:
         ),
         "as_of_text": as_of.isoformat(),
         "date_plus": lambda days: (as_of + timedelta(days=int(days))).isoformat(),
-        "str_map": lambda pairs: {name: str(value) for name, value in pairs},
-        "text_list": lambda value: value.split("\x1f") if value else [],
-        "ageing_bucket": ageing_bucket,
-        "peak_deviation": peak_deviation,
-        "take": lambda values, count: values[: int(count)],
         "business_date_plus": lambda days: add_business_days(
             as_of, int(days)
         ).isoformat(),
@@ -149,7 +156,7 @@ def _column_totals(rows: list[dict[str, object]]) -> dict[str, object]:
 def _shape_entries(
     rows: list[dict[str, object]],
     field_specs: list[tuple[str, str]],
-    as_of: date,
+    helpers: dict[str, object],
     extra: dict[str, object] | None,
     totals: dict[str, object],
 ) -> tuple[list[Payload], list[Payload]]:
@@ -163,11 +170,10 @@ def _shape_entries(
     intermediates: list[Payload] = []
     for row in rows:
         env: dict[str, object] = {
-            **_helpers(as_of),
+            **helpers,
             **(extra or {}),
             **totals,
             **row,
-            "as_of": as_of,
             "prior": list(intermediates),
         }
         entry: Payload = {}
@@ -257,7 +263,9 @@ def declared_board(
     totals = _column_totals(rows)
 
     def shape(shape_rows: list[dict[str, object]]) -> tuple[list[Payload], list[Payload]]:
-        return _shape_entries(shape_rows, field_specs, as_of, extra, totals)
+        return _shape_entries(
+            shape_rows, field_specs, {**_helpers(as_of), "as_of": as_of}, extra, totals
+        )
 
     entries, intermediates = shape(rows)
     if sort_by:
@@ -291,6 +299,51 @@ def declared_board(
         else entries
     )
     return board_payload(as_of, shown, verdict_value, **count_values)
+
+
+def declared_rows(
+    session: Session,
+    sql: str,
+    params: tuple[object, ...],
+    fields: str,
+    verdict: str,
+    counts: str = "",
+    *,
+    extra: dict[str, object] | None = None,
+) -> BoardResult:
+    """Run one undated declared board: query, shape entries, verdict.
+
+    The tuple-board counterpart of :func:`declared_board` for domain
+    boards that answer ``(verdict, fields)`` without an as-of date:
+    fields shape each row, verdict and counts see the shaped entries
+    and their aggregates, ``extra`` carries stated parameters (a
+    target, a period) into every expression; counts state which of
+    them the answer repeats. The
+    fetch/shape/count loop lives here once instead of being copied
+    into every hand board.
+    """
+    _validate_board_row(fields, verdict, counts, "", "")
+    rows = session.fetchall(sql, params)  # type: ignore[arg-type]
+    for row in rows:
+        for column, value in row.items():
+            if isinstance(value, float):
+                fail("bad_row_value", f"column {column} is not exact", column=column)
+    entries, intermediates = _shape_entries(
+        rows, model_assignments(fields), _row_helpers(), extra, _column_totals(rows)
+    )
+    board_env: dict[str, object] = {
+        **_row_helpers(),
+        **(extra or {}),
+        **_entry_helpers(entries),
+        "intermediates": intermediates,
+    }
+    verdict_value = model_expr(verdict, board_env)
+    if not isinstance(verdict_value, str):
+        fail("bad_board_verdict", "board verdict expression must answer text")
+    count_values = {
+        name: model_expr(expr, board_env) for name, expr in model_assignments(counts)
+    }
+    return verdict_value, {"rows": entries, **count_values}
 
 
 def board(
