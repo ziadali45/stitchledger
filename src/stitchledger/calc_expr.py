@@ -342,6 +342,12 @@ class _Evaluator:
             return self.visit(node.body if self.visit(node.test) else node.orelse)
         if isinstance(node, (ast.Tuple, ast.List)):
             return tuple(self.visit(item) for item in node.elts)
+        if isinstance(node, ast.Dict):
+            return {
+                self.visit(key): self.visit(value)
+                for key, value in zip(node.keys, node.values, strict=True)
+                if key is not None
+            }
         if isinstance(node, ast.Subscript):
             return self._subscript(node)
         if isinstance(node, (ast.ListComp, ast.GeneratorExp)) and len(node.generators) == 1:
@@ -599,6 +605,14 @@ def validate_model_expr(
         if isinstance(node, (ast.Tuple, ast.List)):
             for item in node.elts:
                 visit(item, scope)
+            return
+        if isinstance(node, ast.Dict):
+            for key in node.keys:
+                if key is None:
+                    refuse("unsupported dict unpacking")
+                visit(key, scope)
+            for value in node.values:
+                visit(value, scope)
             return
         if isinstance(node, ast.Subscript):
             visit(node.value, scope)
