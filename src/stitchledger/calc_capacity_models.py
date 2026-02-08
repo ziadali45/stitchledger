@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import math
 from decimal import Decimal
+from fractions import Fraction
 
 from stitchledger import validate as v
 from stitchledger.engine import CalcResult, Values, calcs_from, ceil, model_rows, pct
@@ -78,15 +79,18 @@ def learning_adjusted_output(values: Values) -> CalcResult:
     if not 0 < learning <= 1:
         raise out_of_range("learning_bp must be between 1 and 10000")
     units = values.positive_int("units")
-    exponent = math.log(float(learning)) / math.log(2) if learning < 1 else 0.0
+    # Learning exponent from the Decimal logarithm: unit time falls
+    # by the learning rate at each doubling, stated at context
+    # precision instead of round-tripping through binary float.
+    exponent = learning.ln() / Decimal(2).ln() if learning < 1 else Decimal(0)
     if exponent == 0:
         learning_adjusted_total = first * units
         last_unit = first
     else:
-        learning_adjusted_total = Decimal(
-            str(float(first) * units ** (1 + exponent) / (1 + exponent))
+        learning_adjusted_total = (
+            first * Decimal(units) ** (1 + exponent) / (1 + exponent)
         )
-        last_unit = Decimal(str(float(first) * units**exponent))
+        last_unit = first * Decimal(units) ** exponent
     mature_total = last_unit * units
     return (
         "learning_costly"
@@ -94,7 +98,7 @@ def learning_adjusted_output(values: Values) -> CalcResult:
         else "near_mature"
     ), {
         "units": units,
-        "learning_exponent": v.quantize(Decimal(str(exponent)), "0.0001"),
+        "learning_exponent": v.quantize(exponent, "0.0001"),
         "last_unit_minutes": v.quantize(last_unit, "0.0001"),
         "cumulative_minutes": v.quantize(learning_adjusted_total),
         "average_minutes": v.quantize(learning_adjusted_total / units, "0.0001"),
@@ -116,18 +120,25 @@ def absenteeism_staffing_buffer(values: Values) -> CalcResult:
     service = values.bp_frac("service_bp")
     if not 0 < absence < 1 or not 0 < service < 1:
         raise out_of_range("absenteeism_bp and service_bp must be inside 1..9999")
-    attend_probability = 1 - float(absence)
+    # Attendance probability is a basis-point fraction, so coverage
+    # is an exact rational: no float rounding decides whether the
+    # roster reaches the stated service level.
+    attend = Fraction(1) - Fraction(absence)
+    absent = Fraction(absence)
 
-    def coverage(roster: int) -> float:
+    def coverage(roster: int) -> Fraction:
         return sum(
-            math.comb(roster, present)
-            * attend_probability**present
-            * float(absence) ** (roster - present)
-            for present in range(needed, roster + 1)
+            (
+                Fraction(math.comb(roster, present))
+                * attend**present
+                * absent ** (roster - present)
+                for present in range(needed, roster + 1)
+            ),
+            Fraction(0),
         )
 
     roster = needed
-    while coverage(roster) < float(service):
+    while coverage(roster) < Fraction(service):
         roster += 1
         if roster > needed * 3:
             raise out_of_range("service level unreachable within triple roster")
@@ -135,7 +146,9 @@ def absenteeism_staffing_buffer(values: Values) -> CalcResult:
         "operators_needed": needed,
         "roster_operators": roster,
         "buffer_operators": roster - needed,
-        "coverage_probability": v.quantize(Decimal(str(coverage(roster))), "0.0001"),
+        "coverage_probability": v.quantize(
+            Decimal(coverage(roster).numerator) / coverage(roster).denominator, "0.0001"
+        ),
         "expected_attending": v.quantize(Decimal(roster) * (1 - absence)),
     }
 
@@ -154,34 +167,28 @@ def poisson_spares(values: Values) -> CalcResult:
     service = values.bp_frac("service_bp")
     if not 0 < service < 1:
         raise out_of_range("service_bp must be inside 1..9999", field="service_bp")
-    mean_demand = float(poisson_spares_rate * lead)
-    cumulative = math.exp(-mean_demand)
+    mean_demand = poisson_spares_rate * lead
+    # Poisson terms by recurrence in Decimal: exp at context
+    # precision, each term the previous times mean over count.
+    term = (-mean_demand).exp()
+    cumulative = term
     stock = 0
-    term = cumulative
-    while cumulative < float(service):
+    while cumulative < service:
         stock += 1
         term *= mean_demand / stock
         cumulative += term
         if stock > 10000:
             raise out_of_range("service level unreachable within 10000 spares")
-    return "stock_buffer" if stock > math.ceil(mean_demand) else "stock_mean", {
-        "mean_lead_demand": v.quantize(poisson_spares_rate * lead, "0.0001"),
+    shortage_term = term
+    expected_shortage = Decimal(0)
+    for demand in range(stock + 1, stock + 60):
+        shortage_term *= mean_demand / demand
+        expected_shortage += (demand - stock) * shortage_term
+    return "stock_buffer" if stock > ceil(mean_demand) else "stock_mean", {
+        "mean_lead_demand": v.quantize(mean_demand, "0.0001"),
         "stock_units": stock,
-        "coverage_probability": v.quantize(Decimal(str(cumulative)), "0.0001"),
-        "expected_shortage": v.quantize(
-            Decimal(
-                str(
-                    sum(
-                        (demand - stock)
-                        * math.exp(-mean_demand)
-                        * mean_demand**demand
-                        / math.factorial(demand)
-                        for demand in range(stock + 1, stock + 60)
-                    )
-                )
-            ),
-            "0.0001",
-        ),
+        "coverage_probability": v.quantize(cumulative, "0.0001"),
+        "expected_shortage": v.quantize(expected_shortage, "0.0001"),
     }
 
 

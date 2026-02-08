@@ -135,3 +135,13 @@ def test_replication_payback_counts_ramp() -> None:
         "replication-payback", {"line_cost_cents": "20000000", "daily_margin_cents": "40000"}
     )
     assert slow["verdict"] == "slow_payback"
+
+
+def test_binomial_coverage_boundary_is_exact_rational() -> None:
+    # One needed, half absent, three-quarter service: roster two
+    # covers exactly 3/4, so the boundary itself must satisfy the
+    # service level rather than rounding below it.
+    params = {"operators_needed": "1", "absenteeism_bp": "5000", "service_bp": "7500"}
+    result = run_calc("absenteeism-staffing-buffer", params)
+    assert result["roster_operators"] == 2
+    assert str(result["coverage_probability"]) == "0.7500"
