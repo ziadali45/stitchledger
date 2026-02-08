@@ -8,9 +8,9 @@ from __future__ import annotations
 
 import math
 from decimal import Decimal
-from statistics import NormalDist
 
 from stitchledger import validate as v
+from stitchledger.calc_expr import normal_quantile
 from stitchledger.engine import CalcResult, Values, calcs_from, pct
 from stitchledger.engine import planning as C
 from stitchledger.errors import fail, out_of_range
@@ -30,7 +30,7 @@ def newsvendor_quantity(values: Values) -> CalcResult:
     newsvendor_quantity_margin = Decimal(values.positive_int("margin_cents"))
     loss = Decimal(values.positive_int("markdown_loss_cents"))
     fractile = newsvendor_quantity_margin / (newsvendor_quantity_margin + loss)
-    z_score = Decimal(str(NormalDist().inv_cdf(float(fractile))))
+    z_score = normal_quantile(fractile)
     newsvendor_quantity_value = mean + z_score * std
     if newsvendor_quantity_value < 0:
         raise out_of_range("critical fractile implies a negative order quantity")
@@ -59,10 +59,14 @@ def erlang_c_wait(values: Values) -> CalcResult:
     utilisation = offered / inspectors
     if utilisation >= 1:
         fail("queue_unstable", f"{inspectors} inspector(s) cannot clear {arrivals} arrivals/hour")
-    erlang_c_load = float(offered)
-    terms = sum(erlang_c_load**k / math.factorial(k) for k in range(inspectors))
-    tail = erlang_c_load**inspectors / math.factorial(inspectors) / (1 - float(utilisation))
-    wait_probability = Decimal(str(tail / (terms + tail)))
+    # Erlang-C terms are rational in the offered load; Decimal
+    # powers and integer factorials keep the wait probability exact
+    # at context precision instead of float.
+    terms = sum(
+        (offered**k / math.factorial(k) for k in range(inspectors)), Decimal(0)
+    )
+    tail = offered**inspectors / math.factorial(inspectors) / (1 - utilisation)
+    wait_probability = tail / (terms + tail)
     expected_wait = wait_probability * service / (inspectors - offered)
     return "add_inspector" if wait_probability > Decimal("0.5") else "staffing_ok", {
         "offered_load_erlangs": v.quantize(offered, "0.0001"),
