@@ -3,10 +3,8 @@ change, skew, bending, Martindale."""
 
 from __future__ import annotations
 
-import math
-from decimal import Decimal
-
 from stitchledger import validate as v
+from stitchledger.calc_expr import atan_degrees
 from stitchledger.engine import CalcResult, Values, calcs_from, model_rows, pct
 from stitchledger.engine import quality as C
 from stitchledger.errors import out_of_range
@@ -30,7 +28,7 @@ def spirality_skew(values: Values) -> CalcResult:
     if skew == 0:
         direction = "none"
     skew_pct = pct(skew, width)
-    angle = Decimal(str(math.degrees(math.atan(float(skew / width)))))
+    angle = atan_degrees(skew / width)
     return "within_tolerance" if skew_pct <= tolerance else "outside_tolerance", {
         "skew_cm": v.quantize(skew),
         "skew_pct": skew_pct,

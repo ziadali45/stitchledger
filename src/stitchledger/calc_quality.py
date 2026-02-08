@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 from decimal import Decimal
-from statistics import NormalDist
 
 from stitchledger import validate as v
 from stitchledger.calc_capa import CAPA_CALCS
 from stitchledger.calc_compliance_models import COMPLIANCE_MODEL_CALCS
 from stitchledger.calc_cycling_ergonomics_models import CYCLING_ERGONOMICS_CALCS
 from stitchledger.calc_ergonomics_models import ERGONOMICS_MODEL_CALCS
+from stitchledger.calc_expr import normal_quantile
 from stitchledger.calc_fabric_physical_models import FABRIC_PHYSICAL_CALCS
 from stitchledger.calc_fabric_surface_models import FABRIC_SURFACE_CALCS
 from stitchledger.calc_fastness_models import FASTNESS_MODEL_CALCS, METROLOGY_MODEL_CALCS
@@ -168,10 +168,13 @@ def sigma_level(values: Values) -> dict[str, object]:
     opportunities = values.integer("opportunities")
     if opportunities <= 0 or defects > opportunities:
         raise out_of_range("defects must be within opportunities")
-    dpmo = defects * 1_000_000 / opportunities
-    yield_rate = 1 - defects / opportunities
-    sigma = NormalDist().inv_cdf(min(max(yield_rate, 1e-9), 1 - 1e-9)) + 1.5
-    return {"dpmo": int(dpmo), "sigma_level": v.quantize(Decimal(str(sigma)))}
+    dpmo = defects * 1_000_000 // opportunities
+    yield_rate = 1 - Decimal(defects) / opportunities
+    # Zero or total defects state a yield at the quantile's edge;
+    # the clamp is the stated sigma convention, in Decimal.
+    bounded = min(max(yield_rate, Decimal("1e-9")), 1 - Decimal("1e-9"))
+    sigma = normal_quantile(bounded) + Decimal("1.5")
+    return {"dpmo": dpmo, "sigma_level": v.quantize(sigma)}
 
 
 _QUALITY_ROWS_2 = model_rows("quality",
