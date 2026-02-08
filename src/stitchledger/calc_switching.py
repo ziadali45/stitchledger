@@ -9,7 +9,6 @@ approximation.
 
 from __future__ import annotations
 
-import math
 from decimal import Decimal
 
 from stitchledger import validate as v
@@ -91,22 +90,24 @@ _SWITCHING_ROWS_1 = model_rows("quality",
 @C("aql_pct ltpd_pct alpha_bp:bp=500 beta_bp:bp=1000")
 def sprt_boundaries(values: Values) -> dict[str, object]:
     """Wald sequential accept/reject lines: defectives versus inspected."""
-    p1 = float(v.decimal_range(values.decimal("aql_pct"), "aql_pct", "0.01", "50")) / 100
-    p2 = float(v.decimal_range(values.decimal("ltpd_pct"), "ltpd_pct", "0.01", "50")) / 100
+    p1 = v.decimal_range(values.decimal("aql_pct"), "aql_pct", "0.01", "50") / 100
+    p2 = v.decimal_range(values.decimal("ltpd_pct"), "ltpd_pct", "0.01", "50") / 100
     if p2 <= p1:
         fail("ltpd_not_above_aql", "ltpd_pct must exceed aql_pct")
-    alpha = values.integer("alpha_bp") / 10000
-    beta = values.integer("beta_bp") / 10000
+    alpha = values.bp_frac("alpha_bp")
+    beta = values.bp_frac("beta_bp")
     if alpha == 0 or beta == 0:
         fail("zero_risk", "alpha_bp and beta_bp must be above zero")
-    denom = math.log(p2 * (1 - p1) / (p1 * (1 - p2)))
-    slope = math.log((1 - p1) / (1 - p2)) / denom
-    accept_intercept = -math.log((1 - beta) / alpha) / denom
-    reject_intercept = math.log((1 - alpha) / beta) / denom
+    # Wald boundaries are log ratios; Decimal ln keeps them exact
+    # at context precision instead of binary float.
+    denom = (p2 * (1 - p1) / (p1 * (1 - p2))).ln()
+    slope = ((1 - p1) / (1 - p2)).ln() / denom
+    accept_intercept = -((1 - beta) / alpha).ln() / denom
+    reject_intercept = ((1 - alpha) / beta).ln() / denom
     return {
-        "slope_defectives_per_piece": v.quantize(Decimal(str(slope)), "0.0001"),
-        "accept_intercept": v.quantize(Decimal(str(accept_intercept)), "0.0001"),
-        "reject_intercept": v.quantize(Decimal(str(reject_intercept)), "0.0001"),
+        "slope_defectives_per_piece": v.quantize(slope, "0.0001"),
+        "accept_intercept": v.quantize(accept_intercept, "0.0001"),
+        "reject_intercept": v.quantize(reject_intercept, "0.0001"),
         "accept_line": "defectives <= accept_intercept + slope * inspected",
         "reject_line": "defectives >= reject_intercept + slope * inspected",
     }
