@@ -13,9 +13,10 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
+from stitchledger.boards import declared_rows
 from stitchledger.domain_incentives import validate_period
 from stitchledger.records import fetch_record
-from stitchledger.render import BoardResult, Payload
+from stitchledger.render import BoardResult
 from stitchledger.store import Session, row_int
 
 TRAINING_GAIN_BP_PER_SESSION = 500
@@ -63,61 +64,37 @@ def attendance_impact(session: Session, line_id: int, *, period: str) -> BoardRe
 
 def skill_matrix(session: Session) -> BoardResult:
     """Active operators by line and skill grade with single-cover risk."""
-    skill_matrix_rows = session.fetchall(
+    return declared_rows(
+        session,
         "SELECT l.code AS line_code, o.skill_grade, COUNT(*) AS operators,"
         " dec_round(dec_avg(o.efficiency_bp), 0) AS avg_efficiency_bp"
         " FROM line_operators o JOIN sewing_lines l ON l.id = o.line_id"
         " WHERE o.status = 'active' AND l.status = 'active'"
-        " GROUP BY l.code, o.skill_grade ORDER BY l.code, o.skill_grade"
+        " GROUP BY l.code, o.skill_grade ORDER BY l.code, o.skill_grade",
+        (),
+        "line_code;skill_grade;operators;"
+        "avg_efficiency_bp=int(avg_efficiency_bp or 0);single_cover=operators == 1",
+        "'single_cover_risk' if n_where('single_cover', True) else 'covered'",
+        "single_cover=[{'line_code': e['line_code'], 'skill_grade': e['skill_grade']}"
+        " for e in entries if e['single_cover']]",
     )
-    matrix: list[Payload] = []
-    single_cover: list[Payload] = []
-    for row in skill_matrix_rows:
-        skill_matrix_entry = {
-            "line_code": row["line_code"],
-            "skill_grade": row["skill_grade"],
-            "operators": row_int(row, "operators"),
-            "avg_efficiency_bp": int(Decimal(str(row["avg_efficiency_bp"] or 0))),
-            "single_cover": row_int(row, "operators") == 1,
-        }
-        matrix.append(skill_matrix_entry)
-        if skill_matrix_entry["single_cover"]:
-            single_cover.append({"line_code": row["line_code"], "skill_grade": row["skill_grade"]})
-    return ("single_cover_risk" if single_cover else "covered"), Payload(
-        {"rows": matrix, "single_cover": single_cover}
-    )
-
 
 def training_plan(session: Session, *, target_efficiency_bp: int) -> BoardResult:
     """Operators below a target efficiency with sessions to close the gap."""
     target = v.bp_range(target_efficiency_bp, "target_efficiency_bp")
-    training_rows = session.fetchall(
+    return declared_rows(
+        session,
         "SELECT l.code AS line_code, o.operator_code, o.name, o.skill_grade,"
         " o.efficiency_bp FROM line_operators o"
         " JOIN sewing_lines l ON l.id = o.line_id"
         " WHERE o.status = 'active' AND o.efficiency_bp < ?"
         " ORDER BY o.efficiency_bp, l.code, o.operator_code",
         (target,),
+        "line_code;operator_code;name;skill_grade;efficiency_bp;"
+        "_gap=target - efficiency_bp;gap_bp=_gap;"
+        "sessions_needed=-(-_gap // gain)",
+        "'training_needed' if entries else 'at_target'",
+        "target_efficiency_bp=target;gain_bp_per_session=gain;"
+        "operators_below_target=len(entries);total_sessions=total('sessions_needed')",
+        extra={"target": target, "gain": TRAINING_GAIN_BP_PER_SESSION},
     )
-    plan: list[Payload] = []
-    for row in training_rows:
-        training_plan_gap = target - row_int(row, "efficiency_bp")
-        sessions = -(-training_plan_gap // TRAINING_GAIN_BP_PER_SESSION)
-        plan.append(
-            {
-                "line_code": row["line_code"],
-                "operator_code": row["operator_code"],
-                "name": row["name"],
-                "skill_grade": row["skill_grade"],
-                "efficiency_bp": row_int(row, "efficiency_bp"),
-                "gap_bp": training_plan_gap,
-                "sessions_needed": sessions,
-            }
-        )
-    return ("training_needed" if plan else "at_target"), {
-        "target_efficiency_bp": target,
-        "gain_bp_per_session": TRAINING_GAIN_BP_PER_SESSION,
-        "rows": plan,
-        "operators_below_target": len(plan),
-        "total_sessions": sum(row_int(row, "sessions_needed") for row in plan),
-    }
