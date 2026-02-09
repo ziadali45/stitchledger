@@ -183,12 +183,9 @@ def close_order(
                 "order has no invoice; pass --allow-uninvoiced to close anyway",
                 po=str(close_order_value["code"]),
             )
-        session.update(
-            "purchase_orders",
-            po_id,
-            {"status": "closed"},
-            action="purchase-order.close",
-            expect={"status": "shipped"},
+        session.transition(
+            "purchase_orders", po_id, "closed",
+            action="purchase-order.close", expect_status="shipped",
         )
         result = fetch_record(session, "purchase-order", po_id)
         result["shipped_pieces"] = shipped

@@ -148,12 +148,9 @@ def verify_comment(session: Session, comment_id: int, *, actor: str) -> Payload:
         comment = fetch_record(session, "fit-comment", comment_id)
         if comment["status"] != "addressed":
             raise bad_transition(f"fit comment is {comment['status']}; only addressed can verify")
-        session.update(
-            "fit_comments",
-            comment_id,
-            {"status": "verified"},
-            action="fit-comment.verify",
-            expect={"status": "addressed"},
+        session.transition(
+            "fit_comments", comment_id, "verified",
+            action="fit-comment.verify", expect_status="addressed",
         )
         verified = fetch_record(session, "fit-comment", comment_id)
         verified["verdict"] = "verified"

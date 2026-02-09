@@ -109,12 +109,9 @@ def move_lc_milestone(session: Session, key: object, *, to_status: str, actor: s
             raise bad_transition(
                 f"lc-milestone is {milestone['status']}, cannot move to {to_status}"
             )
-        session.update(
-            "lc_milestones",
-            row_int(milestone, "id"),
-            {"status": to_status},
-            action=f"lc-milestone.{to_status}",
-            expect={"status": str(milestone["status"])},
+        session.transition(
+            "lc_milestones", row_int(milestone, "id"), to_status,
+            action=f"lc-milestone.{to_status}", expect_status=str(milestone["status"]),
         )
         return fetch_record(session, "lc-milestone", row_int(milestone, "id"))
 

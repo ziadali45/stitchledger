@@ -167,12 +167,9 @@ def start_cutting(session: Session, key: object, *, actor: str) -> Payload:
                 **{"from": str(plan["status"]), "to": "cutting"},
             )
         check = require_lay_covered(session, row_int(plan, "id"))
-        session.update(
-            "cut_plans",
-            row_int(plan, "id"),
-            {"status": "cutting"},
-            action="cut-plan.start",
-            expect={"status": "planned"},
+        session.transition(
+            "cut_plans", row_int(plan, "id"), "cutting",
+            action="cut-plan.start", expect_status="planned",
         )
         result = fetch_record(session, "cut-plan", row_int(plan, "id"))
         result["fabric_demand_m"] = check["fabric_demand_m"]
