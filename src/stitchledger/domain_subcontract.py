@@ -99,12 +99,9 @@ def close_subcontract(session: Session, order_id: int, *, actor: str) -> Payload
                 unaccounted=row_int(order, "quantity") - accounted,
                 status=order["status"],
             )
-        session.update(
-            "subcontract_orders",
-            order_id,
-            {"status": "closed"},
-            action="subcontract-order.close",
-            expect={"status": "received"},
+        session.transition(
+            "subcontract_orders", order_id, "closed",
+            action="subcontract-order.close", expect_status="received",
         )
         closed = fetch_record(session, "subcontract-order", order_id)
     return verdict_payload("closed", **closed, payable_cents=_payable(closed))

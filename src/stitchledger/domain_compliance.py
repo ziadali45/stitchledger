@@ -191,12 +191,9 @@ def close_finding(session: Session, key: object, *, actor: str) -> Payload:
                 f"{open_actions} CAPA action(s) are not verified; finding stays open",
                 open_actions=open_actions,
             )
-        session.update(
-            "audit_findings",
-            row_int(finding, "id"),
-            {"status": "closed"},
-            action="audit-finding.close",
-            expect={"status": str(finding["status"])},
+        session.transition(
+            "audit_findings", row_int(finding, "id"), "closed",
+            action="audit-finding.close", expect_status=str(finding["status"]),
         )
         result = fetch_record(session, "audit-finding", row_int(finding, "id"))
         result["capa_actions"] = len(close_finding_rows)
@@ -218,11 +215,8 @@ def verify_capa(session: Session, key: object, *, actor: str) -> Payload:
                 "CAPA verification needs recorded evidence; update evidence first",
                 capa_action=str(action["code"]),
             )
-        session.update(
-            "capa_actions",
-            row_int(action, "id"),
-            {"status": "verified"},
-            action="capa-action.verify",
-            expect={"status": "done"},
+        session.transition(
+            "capa_actions", row_int(action, "id"), "verified",
+            action="capa-action.verify", expect_status="done",
         )
         return fetch_record(session, "capa-action", row_int(action, "id"))

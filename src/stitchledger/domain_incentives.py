@@ -190,12 +190,9 @@ def _move_payout(session: Session, payout_id: int, *, from_status: str, to_statu
             raise bad_transition(
                 f"payout is {payout['status']}; only {from_status} can move to {to_status}"
             )
-        session.update(
-            "incentive_payouts",
-            payout_id,
-            {"status": to_status},
-            action=f"incentive-payout.{to_status}",
-            expect={"status": from_status},
+        session.transition(
+            "incentive_payouts", payout_id, to_status,
+            action=f"incentive-payout.{to_status}", expect_status=from_status,
         )
         moved = fetch_record(session, "incentive-payout", payout_id)
         moved["verdict"] = to_status

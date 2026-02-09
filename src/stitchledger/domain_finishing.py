@@ -209,11 +209,8 @@ def link_shipment_cartons(
                 entity("shipment-carton"),
                 {"shipment_id": row_int(shipment, "id"), "carton_id": row_int(carton, "id")},
             )
-            session.update(
-                "cartons",
-                row_int(carton, "id"),
-                {"status": "shipped"},
-                action="carton.ship",
-                expect={"status": str(carton["status"])},
+            session.transition(
+                "cartons", row_int(carton, "id"), "shipped",
+                action="carton.ship", expect_status=str(carton["status"]),
             )
         return wrap_board_result(shipment_cartons(session, row_int(shipment, "id")))

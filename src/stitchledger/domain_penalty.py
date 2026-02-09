@@ -235,12 +235,9 @@ def issue_debit_note(session: Session, raw: dict[str, object], *, actor: str) ->
             session, entity("debit-note"), {**raw, "amount_cents": issue_debit_total}, internal=True
         )
         for row in accrued:
-            session.update(
-                "penalty_accruals",
-                row_int(row, "id"),
-                {"status": "invoiced"},
-                action="penalty-accrual.invoice",
-                expect={"status": "accrued"},
+            session.transition(
+                "penalty_accruals", row_int(row, "id"), "invoiced",
+                action="penalty-accrual.invoice", expect_status="accrued",
             )
         note["po_code"] = issue_debit_order["code"]
         note["accruals_invoiced"] = len(accrued)

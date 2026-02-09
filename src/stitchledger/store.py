@@ -450,6 +450,32 @@ class Session:
                 )
             self.audit(actor, action, table, row_id, ",".join(sorted(values)))
 
+    def transition(
+        self,
+        table: str,
+        row_id: int,
+        to_status: str,
+        *,
+        action: str,
+        expect_status: str,
+        actor: str = "",
+    ) -> None:
+        """Move one row to a new status, guarded by its current one.
+
+        Status-only transitions are the common write; stating the
+        from/to pair once here keeps each domain transition a single
+        line naming its table, action and expected current status,
+        through the same audited update path.
+        """
+        self.update(
+            table,
+            row_id,
+            {"status": to_status},
+            action=action,
+            actor=actor,
+            expect={"status": expect_status},
+        )
+
     def get_setting(self, key: str, default: str = "") -> str:
         get_setting_row = self.fetchone("SELECT value FROM settings WHERE key = ?", (key,))
         return str(get_setting_row["value"]) if get_setting_row else default
