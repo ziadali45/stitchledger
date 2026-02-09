@@ -27,7 +27,7 @@ from stitchledger.calc_warehouse_models import (
     UPKEEP_MODEL_CALCS,
     WAREHOUSE_MODEL_CALCS,
 )
-from stitchledger.engine import Values, calcs_from, ceil, floor, model_rows, pct
+from stitchledger.engine import Values, calcs_from, floor, model_rows, pct
 from stitchledger.engine import planning as C
 from stitchledger.errors import out_of_range
 
@@ -88,29 +88,27 @@ def ratio_allocation(values: Values) -> dict[str, object]:
     return {"a": floors[0], "b": floors[1], "c": floors[2], "total": sum(floors)}
 
 
-@C("daily_demand_sd lead_time_days:i z=1.65")
-def safety_stock(values: Values) -> dict[str, object]:
-    """Safety stock from demand variability over lead time (z-score model)."""
-    daily_sd = values.decimal("daily_demand_sd")
-    lead_days = values.integer("lead_time_days")
-    z = values.decimal("z")
-    stock = z * daily_sd * Decimal(lead_days).sqrt()
-    return {"safety_stock_units": ceil(stock), "exact_units": v.quantize(stock)}
 
 
-@C("annual_demand order_cost_cents:i holding_cost_cents_per_unit_year:i")
-def eoq(values: Values) -> dict[str, object]:
-    """Economic order quantity for trims and packaging."""
-    annual = values.decimal("annual_demand")
-    order_cost = Decimal(values.integer("order_cost_cents"))
-    holding = Decimal(values.integer("holding_cost_cents_per_unit_year"))
-    if annual <= 0 or holding <= 0:
-        raise out_of_range("annual demand and holding cost must be positive")
-    qty = (2 * annual * order_cost / holding).sqrt()
-    return {"eoq_units": ceil(qty), "orders_per_year": v.quantize(annual / qty)}
 
 
 _PLANNING_ROWS_2 = model_rows("planning",
+    "safety-stock|daily_demand_sd lead_time_days:i z=1.65|"
+    "daily_sd:decimal:daily_demand_sd,lead_days:integer:lead_time_days,z:decimal:z|"
+    "stock=z * daily_sd * Decimal(lead_days).sqrt()|-|safety_stock_units=ceil(stock);"
+    "exact_units=v.quantize(stock)|Safety stock from demand variability over lead time "
+    "(z-score model).",
+    "eoq|annual_demand order_cost_cents:i holding_cost_cents_per_unit_year:i|"
+    "annual:decimal:annual_demand,order_cost:integer+dec:order_cost_cents,"
+    "holding:integer+dec:holding_cost_cents_per_unit_year|"
+    "!2:out_of_range:annual demand and holding cost must be positive::annual <= 0 or "
+    "holding <= 0;qty=(2 * annual * order_cost / holding).sqrt()|-|eoq_units=ceil(qty);"
+    "orders_per_year=v.quantize(annual / qty)|Economic order quantity for trims and packaging.",
+    "forecast|period_1 period_2 period_3|p1:decimal:period_1,p2:decimal:period_2,"
+    "p3:decimal:period_3|weighted=(p1 + 2 * p2 + 3 * p3) / 6;simple=(p1 + p2 + p3) / 3|-|"
+    "weighted_forecast=v.quantize(weighted);simple_average=v.quantize(simple);"
+    "trend_units=v.quantize(p3 - p1)|Weighted moving-average forecast from three recent "
+    "periods.",
     "learning-curve|first_unit_minutes cumulative_units:i learning_rate_pct=85|"
     "first:positive:first_unit_minutes,units:integer:cumulative_units,"
     "learning_rate_pct:decimal:learning_rate_pct|learning_curve_rate=learning_rate_pct "
@@ -123,21 +121,6 @@ _PLANNING_ROWS_2 = model_rows("planning",
 )
 
 
-@C("period_1 period_2 period_3")
-def forecast(values: Values) -> dict[str, object]:
-    """Weighted moving-average forecast from three recent periods."""
-    periods = [values.decimal(name) for name in ("period_1", "period_2", "period_3")]
-    weights = [Decimal(1), Decimal(2), Decimal(3)]
-    weighted = sum((p * w for p, w in zip(periods, weights, strict=True)), Decimal(0)) / sum(
-        weights, Decimal(0)
-    )
-    simple = sum(periods, Decimal(0)) / 3
-    trend = periods[2] - periods[0]
-    return {
-        "weighted_forecast": v.quantize(weighted),
-        "simple_average": v.quantize(simple),
-        "trend_units": v.quantize(trend),
-    }
 
 
 @C(
