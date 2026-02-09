@@ -15,7 +15,7 @@ from decimal import Decimal
 from stitchledger import validate as v
 from stitchledger.errors import bad_transition, refuse
 from stitchledger.records import fetch_record
-from stitchledger.render import BoardResult, Payload, verdict_payload
+from stitchledger.render import BoardResult, Payload, verdict_payload, dated_payload
 from stitchledger.store import Session, row_int
 
 PREVENTIVE_INTERVAL_DAYS = 90
@@ -131,14 +131,14 @@ def machine_board(session: Session, *, as_of: str) -> BoardResult:
         " FROM maintenance_jobs WHERE status IN ('scheduled','in_progress')",
         (as_of_date.isoformat(),),
     )
-    return ("maintenance_due" if due else "covered"), {
-        "as_of": as_of_date.isoformat(),
-        "preventive_interval_days": PREVENTIVE_INTERVAL_DAYS,
-        "machines": board,
-        "preventive_due": due,
-        "open_jobs": row_int(open_jobs, "open_jobs"),
-        "overdue_jobs": int(str(open_jobs["overdue"] or 0)),
-    }
+    return ("maintenance_due" if due else "covered"), dated_payload(
+        as_of,
+        preventive_interval_days=PREVENTIVE_INTERVAL_DAYS,
+        machines=board,
+        preventive_due=due,
+        open_jobs=row_int(open_jobs, "open_jobs"),
+        overdue_jobs=int(str(open_jobs["overdue"] or 0)),
+    )
 
 
 def machine_history(session: Session, machine_id: int) -> BoardResult:

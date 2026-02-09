@@ -33,7 +33,7 @@ from stitchledger import validate as v
 from stitchledger.engine import poisson_acceptance
 from stitchledger.errors import refuse
 from stitchledger.records import fetch_record
-from stitchledger.render import BoardResult, Payload, board_payload
+from stitchledger.render import BoardResult, Payload, board_payload, dated_payload
 from stitchledger.store import Session, row_int
 
 STATES = ("normal", "tightened", "reduced", "discontinued")
@@ -208,16 +208,16 @@ def buyer_switching(session: Session, buyer_id: int, *, as_of: date) -> BoardRes
                 "trigger": trigger,
             }
         )
-    return replay.state, {
-        "buyer": buyer["code"],
-        "as_of": as_of.isoformat(),
-        "state": replay.state,
-        "lots_judged": len(buyer_switching_lots),
-        "switches": replay.switches,
-        "last_switch_lot": replay.last_switch_code,
-        "last_trigger": replay.last_trigger,
-        "rows": trace,
-    }
+    return replay.state, dated_payload(
+        as_of,
+        buyer=buyer["code"],
+        state=replay.state,
+        lots_judged=len(buyer_switching_lots),
+        switches=replay.switches,
+        last_switch_lot=replay.last_switch_code,
+        last_trigger=replay.last_trigger,
+        rows=trace,
+    )
 
 
 def rectifying_plan(session: Session, po_id: int, *, defect_rate_pct: str = "2.5") -> BoardResult:

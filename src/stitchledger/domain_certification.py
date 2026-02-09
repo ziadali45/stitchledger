@@ -15,7 +15,7 @@ from datetime import date
 from stitchledger import validate as v
 from stitchledger.errors import refuse
 from stitchledger.records import create_record, fetch_record
-from stitchledger.render import BoardResult, Payload, verdict_payload
+from stitchledger.render import BoardResult, Payload, verdict_payload, dated_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
@@ -116,11 +116,11 @@ def certification_board(session: Session, *, as_of: str) -> BoardResult:
     total_row = session.fetch_aggregate(
         "SELECT COUNT(*) AS total FROM operator_certifications WHERE status != 'revoked'"
     )
-    return ("action_needed" if expired or expiring else "covered"), {
-        "as_of": as_of_date.isoformat(),
-        "total_certifications": row_int(total_row, "total"),
-        "current": current,
-        "expiring_soon": expiring,
-        "expired": expired,
-        "coverage": [coverage[skill] for skill in sorted(coverage)],
-    }
+    return ("action_needed" if expired or expiring else "covered"), dated_payload(
+        as_of,
+        total_certifications=row_int(total_row, "total"),
+        current=current,
+        expiring_soon=expiring,
+        expired=expired,
+        coverage=[coverage[skill] for skill in sorted(coverage)],
+    )

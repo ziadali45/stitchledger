@@ -22,7 +22,7 @@ from stitchledger import domain_dispatch as dd
 from stitchledger import validate as v
 from stitchledger.boards import board
 from stitchledger.records import fetch_record
-from stitchledger.render import BoardResult
+from stitchledger.render import BoardResult, dated_payload
 from stitchledger.store import Session, row_int
 
 SEVERITY_WEIGHT = {"critical": 10, "major": 4, "minor": 1}
@@ -197,18 +197,18 @@ def buyer_audit_profile(session: Session, buyer_id: int, *, as_of: date) -> Boar
         buyer_audit_verdict = "open_findings"
     else:
         buyer_audit_verdict = "clear"
-    return buyer_audit_verdict, {
-        "buyer": buyer["code"],
-        "as_of": as_of.isoformat(),
-        "findings": total_findings,
-        "open_findings": open_findings,
-        "closed_findings": closed_findings,
-        "by_severity": by_severity,
-        "capa_actions": len(actions),
-        "verified_actions": verified,
-        "open_actions": len(open_actions),
-        "overdue_actions": len(overdue_actions),
-        "closure_rate_pct": closure_rate,
-        "exposure": str(v.quantize(exposure)),
-        "audit_score": str(v.quantize(buyer_audit_score)),
-    }
+    return buyer_audit_verdict, dated_payload(
+        as_of,
+        buyer=buyer["code"],
+        findings=total_findings,
+        open_findings=open_findings,
+        closed_findings=closed_findings,
+        by_severity=by_severity,
+        capa_actions=len(actions),
+        verified_actions=verified,
+        open_actions=len(open_actions),
+        overdue_actions=len(overdue_actions),
+        closure_rate_pct=closure_rate,
+        exposure=str(v.quantize(exposure)),
+        audit_score=str(v.quantize(buyer_audit_score)),
+    )

@@ -18,7 +18,7 @@ from stitchledger import validate as v
 from stitchledger.boards import board
 from stitchledger.errors import bad_transition, refuse
 from stitchledger.records import create_record, fetch_record
-from stitchledger.render import BoardResult, Payload
+from stitchledger.render import BoardResult, Payload, dated_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
@@ -197,13 +197,13 @@ def approval_gate(session: Session, style_id: int, *, as_of: date) -> BoardResul
         )
     pp_approved = _approved(session, style_id, "pp")
     pending = [stage["kind"] for stage in stages if stage["status"] != "approved"]
-    return ("approved" if pp_approved else "blocked"), {
-        "style_code": style["code"],
-        "as_of": as_of.isoformat(),
-        "stages": stages,
-        "pending_stages": pending,
-        "cutting_allowed": pp_approved,
-    }
+    return ("approved" if pp_approved else "blocked"), dated_payload(
+        as_of,
+        style_code=style["code"],
+        stages=stages,
+        pending_stages=pending,
+        cutting_allowed=pp_approved,
+    )
 
 
 @board(

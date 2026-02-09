@@ -304,7 +304,7 @@ def declared_board(
 def declared_rows(
     session: Session,
     sql: str,
-    params: tuple[object, ...],
+    bound: tuple[object, ...],
     fields: str,
     verdict: str,
     counts: str = "",
@@ -323,7 +323,7 @@ def declared_rows(
     into every hand board.
     """
     _validate_board_row(fields, verdict, counts, "", "")
-    rows = session.fetchall(sql, params)  # type: ignore[arg-type]
+    rows = session.fetchall(sql, bound)  # type: ignore[arg-type]
     for row in rows:
         for column, value in row.items():
             if isinstance(value, float):
