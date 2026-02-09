@@ -260,6 +260,7 @@ MODEL_HELPERS: dict[str, Callable[..., object]] = {
     "bath_litres": bath_litres,
     "tex_from_ne": tex_from_ne,
     "any": any,
+    "bool": bool,
     "all": all,
     "sorted": sorted,
     "range": _int_range,
