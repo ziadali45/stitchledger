@@ -16,7 +16,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from datetime import date, timedelta
 from decimal import Decimal
-from inspect import signature
+from inspect import Parameter, Signature, signature
 from typing import cast
 
 from stitchledger import validate as v
@@ -403,3 +403,46 @@ def board(
         return run
 
     return decorate
+
+
+def board_row(
+    name: str,
+    query: str,
+    entry_fields: str,
+    verdict_rule: str,
+    count_rules: str = "",
+    *,
+    params: tuple[object, ...] | None = None,
+    sort_by: str = "",
+    keep: str = "",
+    doc: str = "",
+) -> Callable[..., Payload]:
+    """Declare one dated board as a row, with no scaffolding function.
+
+    A board whose only parameters are the session and the as-of date
+    has nothing to validate or derive, so it states its declaration
+    once here instead of repeating an empty decorated function per
+    board. The row carries the board name and its help text; the
+    signature the command adapter derives arguments from is the
+    dated-board convention itself. Boards with parameters to
+    validate keep the :func:`board` decorator and its function.
+    """
+
+    def declared(session: Session, *, as_of: date) -> None:
+        """Dated-board convention: session and as-of only."""
+
+    decorate = board(
+        query, entry_fields, verdict_rule, count_rules,
+        params=params, sort_by=sort_by, keep=keep,
+    )
+    run = decorate(declared)
+    run.__name__ = name
+    run.__doc__ = doc
+    run.__signature__ = Signature(  # type: ignore[attr-defined]
+        [
+            Parameter("session", Parameter.POSITIONAL_OR_KEYWORD, annotation=Session),
+            Parameter("as_of", Parameter.KEYWORD_ONLY, annotation=date),
+        ],
+        return_annotation=Payload,
+    )
+    return run

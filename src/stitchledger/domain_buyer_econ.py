@@ -27,7 +27,7 @@ from decimal import Decimal
 
 from stitchledger import domain_dispatch as dd
 from stitchledger import validate as v
-from stitchledger.boards import board
+from stitchledger.boards import board_row
 from stitchledger.records import fetch_record
 from stitchledger.render import BoardResult, dated_payload
 from stitchledger.store import Session, row_int
@@ -35,7 +35,8 @@ from stitchledger.store import Session, row_int
 AGEING_BUCKETS = ("current", "1_30", "31_60", "61_90", "over_90")
 
 
-@board(
+buyer_risk_board = board_row(
+    "buyer_risk_board",
     "SELECT b.code AS buyer, b.status," + dd.ORDER_VALUE_SUBQUERY +  # noqa: S608
     "   WHERE buyer_id = b.id AND status IN ('confirmed','in_production')), 0)"
     "   AS open_value_cents,"
@@ -80,9 +81,8 @@ AGEING_BUCKETS = ("current", "1_30", "31_60", "61_90", "over_90")
     " factory_open_value_cents=total('open_value_cents');"
     " by_band=counts_where('band', ('low', 'watch', 'high', 'critical'))",
     sort_by="(-dec(risk_score), buyer)",
+    doc="Composite buyer risk scores, worst first, components stated.",
 )
-def buyer_risk_board(session: Session, *, as_of: date) -> None:
-    """Composite buyer risk scores, worst first, components stated."""
 
 
 def _bucket(days_overdue: int) -> str:

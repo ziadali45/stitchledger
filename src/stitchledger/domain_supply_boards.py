@@ -11,7 +11,7 @@ from __future__ import annotations
 from datetime import date
 
 from stitchledger import domain_dispatch as dd
-from stitchledger.boards import board
+from stitchledger.boards import board, board_row
 from stitchledger.errors import out_of_range
 from stitchledger.store import Session
 
@@ -58,7 +58,8 @@ def machine_downtime_pareto(
     return {"window_modifier": f"-{days} days"}
 
 
-@board(
+maintenance_overdue_board = board_row(
+    "maintenance_overdue_board",
     "SELECT j.kind AS job_kind, COUNT(*) AS overdue_jobs,"
     " COUNT(DISTINCT j.machine_id) AS machines_affected,"
     " MIN(j.scheduled_date) AS oldest_scheduled,"
@@ -74,15 +75,14 @@ def machine_downtime_pareto(
     " else 'maintenance_current'",
     "job_kinds=len(entries); overdue_jobs=total('overdue_jobs');"
     " jobs_over_month=total('jobs_over_month')",
-)
-def maintenance_overdue_board(session: Session, *, as_of: date) -> None:
-    """Scheduled maintenance past its date, grouped by job kind.
+    doc="""Scheduled maintenance past its date, grouped by job kind.
 
     Overdue preventive work converts quietly into breakdowns during
     peak orders. Age is measured from the scheduled date, and the
     oldest job per kind names where the backlog started rather than
     only how large it grew.
-    """
+    """,
+)
 
 
 @board(
@@ -118,7 +118,8 @@ def utility_cost_board(
     return {"window_modifier": f"-{days} days"}
 
 
-@board(
+subcontractor_performance_board = board_row(
+    "subcontractor_performance_board",
     "SELECT vendor, COUNT(*) AS orders, SUM(quantity) AS sent_qty,"
     " SUM(received_qty) AS received_qty, SUM(rejected_qty) AS rejected_qty,"
     " SUM(quantity * rate_cents_per_piece) AS order_value_cents,"
@@ -135,12 +136,11 @@ def utility_cost_board(
     "'subcontract_overdue' if total('overdue_open_qty')"
     " else 'subcontract_current'",
     "vendors=len(entries); overdue_open_qty=total('overdue_open_qty')",
-)
-def subcontractor_performance_board(session: Session, *, as_of: date) -> None:
-    """Subcontract vendor yield, rejection and overdue open quantity.
+    doc="""Subcontract vendor yield, rejection and overdue open quantity.
 
     Embroidery, washing and printing vendors hold work in progress
     the factory cannot see; received and rejected quantities give
     yield, while open orders past due date name the vendors whose
     delay will land on the shipment plan.
-    """
+    """,
+)

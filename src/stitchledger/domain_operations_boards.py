@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from datetime import date
 
-from stitchledger.boards import board
+from stitchledger.boards import board, board_row
 from stitchledger.domain_dispatch import OPEN_PO_WHERE
 from stitchledger.errors import out_of_range
 from stitchledger.store import Session
@@ -74,7 +74,8 @@ def cash_gap_board(
     return {"horizon_modifier": f"+{7 * weeks} days"}
 
 
-@board(
+supplier_roll_quality = board_row(
+    "supplier_roll_quality",
     "SELECT CASE WHEN supplier = '' THEN 'unnamed' ELSE supplier END"
     "   AS supplier,"
     " COUNT(*) AS rolls,"
@@ -95,18 +96,18 @@ def cash_gap_board(
     "'supplier_review' if n_state('review')"
     " else 'supplier_watch' if n_state('watch') else 'suppliers_clean'",
     "suppliers=len(entries); review=n_state('review'); watch=n_state('watch')",
-)
-def supplier_roll_quality(session: Session, *, as_of: date) -> None:
-    """Fabric supplier quality from roll inspection points and rejects.
+    doc="""Fabric supplier quality from roll inspection points and rejects.
 
     Points per hundred inspected metres is the four-point system's
     comparable rate; rejected share and uninspected backlog sit
     beside it so a supplier cannot look clean by shipping rolls that
     nobody has inspected yet. Above forty points is review territory.
-    """
+    """,
+)
 
 
-@board(
+carton_cube_board = board_row(
+    "carton_cube_board",
     "SELECT po.code AS po, COUNT(*) AS cartons, SUM(c.quantity) AS pieces,"
     " dec_sum(c.gross_weight_kg) AS gross_total,"
     " dec_max(c.gross_weight_kg) AS heaviest_total,"
@@ -131,18 +132,18 @@ def supplier_roll_quality(session: Session, *, as_of: date) -> None:
     "orders_packed=len(entries);"
     " flagged=n_state('overweight') + n_state('unweighed');"
     " total_cartons=total('cartons')",
-)
-def carton_cube_board(session: Session, *, as_of: date) -> None:
-    """Packed carton weight discipline by open order.
+    doc="""Packed carton weight discipline by open order.
 
     Kilograms per piece exposes cartons packed far from the order's
     own average: heavy cartons risk buyer chargebacks and light ones
     waste freight cube. Orders whose heaviest carton exceeds the
     25 kg handling limit, or with unweighed cartons, are flagged.
-    """
+    """,
+)
 
 
-@board(
+tna_float_board = board_row(
+    "tna_float_board",
     "SELECT po.code AS po, po.ship_date,"  # noqa: S608
     " COUNT(t.id) AS pending_tasks,"
     " SUM(CASE WHEN t.status = 'blocked' THEN 1 ELSE 0 END) AS blocked_tasks,"
@@ -164,12 +165,11 @@ def carton_cube_board(session: Session, *, as_of: date) -> None:
     "orders_with_pending_tna=len(entries);"
     " negative_float=n_state('negative_float');"
     " tight_float=n_state('tight_float')",
-)
-def tna_float_board(session: Session, *, as_of: date) -> None:
-    """Float left in each open order's time-and-action calendar.
+    doc="""Float left in each open order's time-and-action calendar.
 
     Float is days from the latest planned pending task to the ship
     date; negative float means the calendar itself already promises
     shipment after the ship date. Blocked tasks consume float first,
     so they are counted beside the float they threaten.
-    """
+    """,
+)
