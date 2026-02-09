@@ -10,13 +10,10 @@ declares its grouping query, label, threshold and verdicts.
 
 from __future__ import annotations
 
-from datetime import date
+from stitchledger.boards import board_row
 
-from stitchledger.boards import board
-from stitchledger.store import Session
-
-
-@board(
+size_mix_board = board_row(
+    "size_mix_board",
     "SELECT pl.size, COUNT(DISTINCT pl.po_id) AS orders,"
     " SUM(pl.quantity) AS pieces"
     " FROM po_lines pl JOIN purchase_orders po ON po.id = pl.po_id"
@@ -29,17 +26,17 @@ from stitchledger.store import Session
     "'mix_concentrated' if n_state('concentrated') else 'mix_balanced'",
     "sizes=len(entries); open_pieces=total('pieces');"
     " largest_share_pct=max(vals('share_pct')) if entries else q(dec(0))",
-)
-def size_mix_board(session: Session, *, as_of: date) -> None:
-    """Open-order pieces and share by size, largest share flagged.
+    doc="""Open-order pieces and share by size, largest share flagged.
 
     Closed, cancelled and shipped orders no longer load the factory
     and stay out; a size over forty percent of open pieces is named
     concentrated rather than left as a cutting surprise.
-    """
+    """,
+)
 
 
-@board(
+style_mix_board = board_row(
+    "style_mix_board",
     "SELECT s.category, COUNT(DISTINCT s.id) AS styles,"
     " COUNT(po.id) AS orders, SUM(po.quantity) AS pieces,"
     " SUM(po.quantity * po.unit_price_cents) AS value_cents"
@@ -53,11 +50,10 @@ def size_mix_board(session: Session, *, as_of: date) -> None:
     "'style_concentrated' if n_state('concentrated') else 'style_balanced'",
     "categories=len(entries); open_pieces=total('pieces');"
     " largest_share_pct=max(vals('share_pct')) if entries else q(dec(0))",
-)
-def style_mix_board(session: Session, *, as_of: date) -> None:
-    """Open pieces, value and share by style category.
+    doc="""Open pieces, value and share by style category.
 
     One category dominating open pieces concentrates fabric, skills
     and buyer risk in a single garment type; a category over half
     the open book is named concentrated.
-    """
+    """,
+)

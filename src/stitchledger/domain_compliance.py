@@ -13,7 +13,7 @@ from datetime import date
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.boards import board
+from stitchledger.boards import board_row
 from stitchledger.errors import StitchError, bad_transition, refuse
 from stitchledger.records import fetch_record
 from stitchledger.render import BoardResult, Payload
@@ -159,7 +159,8 @@ def capa_status(session: Session, finding_id: int, *, as_of: date) -> BoardResul
     }
 
 
-@board(
+capa_overdue = board_row(
+    "capa_overdue",
     "SELECT c.code, c.action, c.owner, c.due_date, c.status,"
     " f.code AS finding, f.severity FROM capa_actions c"
     " JOIN audit_findings f ON f.id = c.finding_id"
@@ -170,9 +171,8 @@ def capa_status(session: Session, finding_id: int, *, as_of: date) -> BoardResul
     " days_overdue=days_since(due_date)",
     "'overdue' if entries else 'clear'",
     "overdue=len(entries)",
+    doc="Every overdue CAPA action across findings, worst severity first.",
 )
-def capa_overdue(session: Session, *, as_of: date) -> None:
-    """Every overdue CAPA action across findings, worst severity first."""
 
 
 def close_finding(session: Session, key: object, *, actor: str) -> Payload:

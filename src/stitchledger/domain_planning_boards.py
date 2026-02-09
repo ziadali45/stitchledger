@@ -10,12 +10,12 @@ from __future__ import annotations
 
 from datetime import date
 
-from stitchledger.boards import board
+from stitchledger.boards import board, board_row
 from stitchledger.errors import out_of_range
 from stitchledger.store import Session
 
-
-@board(
+tna_slack_board = board_row(
+    "tna_slack_board",
     "SELECT po.code AS po, po.ship_date,"
     " CAST(julianday(po.ship_date) - julianday(?) AS INTEGER) AS days_to_ship,"
     " COUNT(t.id) AS open_tasks,"
@@ -36,19 +36,19 @@ from stitchledger.store import Session
     " else 'tna_on_plan'",
     "orders=len(entries); overdue_tasks=total('overdue_tasks');"
     " blocked_tasks=total('blocked_tasks')",
-)
-def tna_slack_board(session: Session, *, as_of: date) -> None:
-    """Open TNA tasks by order with overdue and blocked counts.
+    doc="""Open TNA tasks by order with overdue and blocked counts.
 
     An order's critical path is only as healthy as its most overdue
     open task; grouping by order with days to ship beside overdue
     count separates recoverable slippage from orders already lost.
     Blocked tasks count separately because they need a decision,
     not more time.
-    """
+    """,
+)
 
 
-@board(
+amendment_ageing_board = board_row(
+    "amendment_ageing_board",
     "SELECT kind, COUNT(*) AS proposed,"
     " COUNT(DISTINCT po_id) AS orders,"
     " MIN(substr(created_at, 1, 10)) AS oldest_proposed,"
@@ -62,15 +62,14 @@ def tna_slack_board(session: Session, *, as_of: date) -> None:
     "'amendments_stale' if total('aged_over_fortnight') else 'amendments_current'",
     "amendment_kinds=len(entries); proposed=total('proposed');"
     " aged_over_fortnight=total('aged_over_fortnight')",
-)
-def amendment_ageing_board(session: Session, *, as_of: date) -> None:
-    """Proposed order amendments ageing by kind before buyer decision.
+    doc="""Proposed order amendments ageing by kind before buyer decision.
 
     A proposed quantity, price or ship-date change freezes planning
     for that order until decided; age from creation shows which
     amendments merchandising must chase. Applied and rejected
     amendments are history and stay out of the board.
-    """
+    """,
+)
 
 
 @board(

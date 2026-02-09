@@ -8,14 +8,11 @@ strictness argued from anecdotes.
 
 from __future__ import annotations
 
-from datetime import date
-
 from stitchledger import domain_dispatch as dd
-from stitchledger.boards import board
-from stitchledger.store import Session
+from stitchledger.boards import board_row
 
-
-@board(
+aql_pass_rate_board = board_row(
+    "aql_pass_rate_board",
     "SELECT kind, COUNT(*) AS decided," + dd.ACCEPTED_CASE + dd.REJECTED_CASE +  # noqa: S608
     " SUM(lot_size) AS lot_pieces, SUM(sample_size) AS sampled,"
     " SUM(defects_found) AS defects"
@@ -27,11 +24,10 @@ from stitchledger.store import Session
     " state='failing' if accepted * 100 < 90 * decided else 'passing'",
     "'aql_failing' if n_state('failing') else 'aql_passing'",
     "kinds=len(entries); decided=total('decided'); failing_kinds=n_state('failing')",
-)
-def aql_pass_rate_board(session: Session, *, as_of: date) -> None:
-    """Decided inspections, accept share and defects by kind.
+    doc="""Decided inspections, accept share and defects by kind.
 
     Pending inspections are not outcomes and stay out of the
     rate; a kind accepting under ninety percent of decided lots
     is named failing rather than averaged into the factory rate.
-    """
+    """,
+)

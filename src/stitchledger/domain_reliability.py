@@ -10,12 +10,11 @@ combined with declared weights instead of argued from anecdote.
 
 from __future__ import annotations
 
-from datetime import date
 from decimal import Decimal
 
 from stitchledger import domain_dispatch as dd
 from stitchledger import validate as v
-from stitchledger.boards import board
+from stitchledger.boards import board_row
 from stitchledger.domain_incentives import validate_period
 from stitchledger.render import BoardResult, Payload
 from stitchledger.store import Session, row_int
@@ -82,7 +81,8 @@ def downtime_pareto_board(session: Session, *, period: str) -> BoardResult:
     }
 
 
-@board(
+maintenance_backlog_board = board_row(
+    "maintenance_backlog_board",
     "SELECT j.code, j.kind, j.scheduled_date, j.status, m.code AS machine"
     + dd.MAINTENANCE_MACHINE_FROM +
     " WHERE j.status IN ('scheduled', 'in_progress')"
@@ -102,12 +102,12 @@ def downtime_pareto_board(session: Session, *, period: str) -> BoardResult:
     " oldest_job=entries[0]['code'] if entries else None;"
     " oldest_age_days=entries[0]['age_days'] if entries else None",
     sort_by="(-age_days, code)",
+    doc="Open maintenance jobs aged from scheduled date, by kind and bucket.",
 )
-def maintenance_backlog_board(session: Session, *, as_of: date) -> None:
-    """Open maintenance jobs aged from scheduled date, by kind and bucket."""
 
 
-@board(
+replacement_candidates = board_row(
+    "replacement_candidates",
     "SELECT m.code AS machine, m.kind, m.installed_date,"
     " SUM(CASE WHEN j.kind = 'breakdown' AND j.status = 'done'"
     "     THEN 1 ELSE 0 END) AS breakdowns,"
@@ -142,12 +142,11 @@ def maintenance_backlog_board(session: Session, *, as_of: date) -> None:
     "machines=len(entries);"
     " replace_soon=names_where('state', 'replace_soon', 'machine')",
     sort_by="(-dec(score), machine)",
-)
-def replacement_candidates(session: Session, *, as_of: date) -> None:
-    """Machines scored for replacement: age, breakdowns, downtime, cost.
+    doc="""Machines scored for replacement: age, breakdowns, downtime, cost.
 
     Declared weights: two points per year of age, five per completed
     breakdown, one per downtime hour, one per 100 dollars of repair
     cost. Fifty points is replace-soon, thirty is watch. Components
     are stated per machine so the score can be argued with.
-    """
+    """,
+)

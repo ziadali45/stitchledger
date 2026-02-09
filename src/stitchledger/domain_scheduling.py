@@ -16,7 +16,7 @@ from decimal import Decimal
 
 from stitchledger import domain_dispatch as dd
 from stitchledger import validate as v
-from stitchledger.boards import board
+from stitchledger.boards import board_row
 from stitchledger.domain_dispatch import OPEN_PO_WHERE
 from stitchledger.domain_quality import shipment_release_check
 from stitchledger.errors import refuse
@@ -120,7 +120,8 @@ def reschedule_booking(
         return moved
 
 
-@board(
+schedule_board = board_row(
+    "schedule_board",
     "SELECT po.code AS po_code, po.quantity, po.ship_date,"  # noqa: S608
     " b.code AS booking_code, b.carrier, b.method, b.etd, b.cutoff_date,"
     " b.status AS booking_status,"
@@ -147,14 +148,13 @@ def reschedule_booking(
     " + n_where('verdict', 'at_risk') else 'clear'",
     "counts=counts_where('verdict',"
     " ('on_track', 'at_risk', 'cutoff_missed', 'unbooked', 'unbooked_late'))",
-)
-def schedule_board(session: Session, *, as_of: date) -> None:
-    """Every open order with its booking, packing and cutoff risk.
+    doc="""Every open order with its booking, packing and cutoff risk.
 
     One set-based query joins the active booking, packed carton quantity
     and latest closed final-audit result per order; verdicts are then
     pure date arithmetic over those rows.
-    """
+    """,
+)
 
 
 def quote_comparison(session: Session, po_id: int, *, cbm: str, as_of: date) -> BoardResult:
