@@ -119,12 +119,9 @@ def reserve_fabric(session: Session, raw: dict[str, object], *, actor: str) -> P
         raw = {**raw, "created_by": actor}
         reservation = create_record(session, entity("reservation"), raw, internal=True)
         if roll["status"] == "inspected":
-            session.update(
-                "fabric_rolls",
-                roll_id,
-                {"status": "reserved"},
-                action="fabric-roll.reserve",
-                expect={"status": "inspected"},
+            session.transition(
+                "fabric_rolls", roll_id, "reserved",
+                action="fabric-roll.reserve", expect_status="inspected",
             )
         reservation["position"] = roll_position(session, roll_id)
         return reservation
@@ -146,12 +143,9 @@ def _sync_roll_status(session: Session, roll_id: int, *, action: str) -> None:
     else:
         new_status = "inspected"
     if roll["status"] in {"inspected", "reserved", "issued"} and roll["status"] != new_status:
-        session.update(
-            "fabric_rolls",
-            roll_id,
-            {"status": new_status},
-            action=action,
-            expect={"status": row_text(roll, "status")},
+        session.transition(
+            "fabric_rolls", roll_id, new_status,
+            action=action, expect_status=row_text(roll, "status"),
         )
 
 
@@ -161,12 +155,9 @@ def _move_reservation(session: Session, key: object, *, to_status: str, verb: st
         reservation = fetch_record(session, "reservation", key)
         if reservation["status"] != "held":
             raise bad_transition(f"reservation is {reservation['status']}, only held can {verb}")
-        session.update(
-            "reservations",
-            row_int(reservation, "id"),
-            {"status": to_status},
-            action=f"reservation.{verb}",
-            expect={"status": "held"},
+        session.transition(
+            "reservations", row_int(reservation, "id"), to_status,
+            action=f"reservation.{verb}", expect_status="held",
         )
         roll_id = row_int(reservation, "roll_id")
         _sync_roll_status(session, roll_id, action=f"fabric-roll.{verb}")

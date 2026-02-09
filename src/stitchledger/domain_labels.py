@@ -128,12 +128,9 @@ def print_batch(session: Session, batch_id: int, *, actor: str) -> Payload:
         batch = fetch_record(session, "label-batch", batch_id)
         if batch["status"] != "issued":
             raise bad_transition(f"label batch is {batch['status']}; only issued can print")
-        session.update(
-            "label_batches",
-            batch_id,
-            {"status": "printed"},
-            action="label-batch.print",
-            expect={"status": "issued"},
+        session.transition(
+            "label_batches", batch_id, "printed",
+            action="label-batch.print", expect_status="issued",
         )
         printed = fetch_record(session, "label-batch", batch_id)
         start = row_int(batch, "start_serial")
