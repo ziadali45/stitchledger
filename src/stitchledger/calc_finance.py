@@ -2,9 +2,6 @@
 
 from __future__ import annotations
 
-from decimal import Decimal
-
-from stitchledger import validate as v
 from stitchledger.calc_buyer_econ import BUYER_ECON_CALCS
 from stitchledger.calc_cash import CASH_CALCS
 from stitchledger.calc_channel_models import CHANNEL_MODEL_CALCS, RANGE_MODEL_CALCS
@@ -18,78 +15,64 @@ from stitchledger.calc_working_capital_models import (
     INSURANCE_MODEL_CALCS,
     WORKING_CAPITAL_MODEL_CALCS,
 )
-from stitchledger.engine import CalcResult, Values, calcs_from, ceil, model_rows, pct
-from stitchledger.engine import finance as C
-from stitchledger.errors import fail, out_of_range
-
-
-@C(
-    "consumption_m fabric_price_cents_per_m:i wastage_bp:bp=300 trims_cents:i smv_minutes "
-    "labour_rate_cents_per_minute:i overhead_bp:bp=1000"
-)
-def garment_cost(values: Values) -> dict[str, object]:
-    """Full FOB cost per garment from fabric, trims, labour and overhead."""
-    fabric = values.decimal("consumption_m") * Decimal(values.integer("fabric_price_cents_per_m"))
-    fabric *= 1 + values.bp_frac("wastage_bp")
-    trims = Decimal(values.integer("trims_cents"))
-    labour = values.decimal("smv_minutes") * Decimal(values.integer("labour_rate_cents_per_minute"))
-    subtotal = fabric + trims + labour
-    overhead = subtotal * values.bp_frac("overhead_bp")
-    garment_cost_total = subtotal + overhead
-    return {
-        "fabric_cents": ceil(fabric),
-        "trims_cents": int(trims),
-        "labour_cents": ceil(labour),
-        "overhead_cents": ceil(overhead),
-        "total_cost_cents": ceil(garment_cost_total),
-        "total_cost_usd": v.format_money(ceil(garment_cost_total)),
-        "fabric_share_pct": pct(fabric, garment_cost_total) if garment_cost_total else Decimal(0),
-    }
-
-
-@C("quantity:i cmt_cents:i fob_price_cents:i fob_cost_cents:i")
-def cmt_vs_fob(values: Values) -> dict[str, object]:
-    """Compare CMT charge against full-package margin on the same order."""
-    qty = Decimal(values.integer("quantity"))
-    cmt = Decimal(values.integer("cmt_cents")) * qty
-    fob_revenue = Decimal(values.integer("fob_price_cents")) * qty
-    fob_cost = Decimal(values.integer("fob_cost_cents")) * qty
-    return {
-        "cmt_revenue_cents": int(cmt),
-        "fob_revenue_cents": int(fob_revenue),
-        "fob_margin_cents": int(fob_revenue - fob_cost),
-        "fob_margin_pct": pct(fob_revenue - fob_cost, fob_revenue) if fob_revenue else Decimal(0),
-        "better": "fob" if fob_revenue - fob_cost > cmt else "cmt",
-    }
-
-
-@C("fixed_cost_cents:i price_cents:i variable_cost_cents:i")
-def break_even(values: Values) -> dict[str, object]:
-    """Pieces to cover fixed cost."""
-    fixed = Decimal(values.integer("fixed_cost_cents"))
-    contribution = Decimal(values.integer("price_cents") - values.integer("variable_cost_cents"))
-    if contribution <= 0:
-        fail("no_contribution", "price must exceed variable cost per garment")
-    qty = fixed / contribution
-    return {"break_even_pieces": ceil(qty), "contribution_cents": int(contribution)}
-
-
-@C("order_value_cents:i weeks_late penalty_bp_per_week:bp cap_bp:bp=0")
-def late_penalty(values: Values) -> dict[str, object]:
-    """Buyer late-delivery penalty: basis points of order value per week."""
-    order_value = Decimal(values.integer("order_value_cents"))
-    weeks = values.decimal("weeks_late")
-    penalty = order_value * values.bp_frac("penalty_bp_per_week") * weeks
-    cap = order_value * values.bp_frac("cap_bp")
-    charged = min(penalty, cap) if cap else penalty
-    return {
-        "penalty_cents": ceil(charged),
-        "penalty_usd": v.format_money(ceil(charged)),
-        "capped": bool(cap and penalty > cap),
-    }
-
+from stitchledger.engine import calcs_from, model_rows
 
 _FINANCE_ROWS_1 = model_rows("finance",
+    "garment-cost|consumption_m fabric_price_cents_per_m:i wastage_bp:bp=300 trims_cents:i "
+    "smv_minutes labour_rate_cents_per_minute:i overhead_bp:bp=1000|"
+    "consumption:decimal:consumption_m,fabric_price:integer+dec:fabric_price_cents_per_m,"
+    "wastage:bp_frac:wastage_bp,trims:integer+dec:trims_cents,smv:decimal:smv_minutes,"
+    "labour_rate:integer+dec:labour_rate_cents_per_minute,overhead:bp_frac:overhead_bp|"
+    "fabric=consumption * fabric_price * (1 + wastage);labour=smv * labour_rate;"
+    "subtotal=fabric + trims + labour;overhead_amt=subtotal * overhead;"
+    "total=subtotal + overhead_amt|-|fabric_cents=ceil(fabric);trims_cents=int(trims);"
+    "labour_cents=ceil(labour);overhead_cents=ceil(overhead_amt);total_cost_cents=ceil(total);"
+    "total_cost_usd=v.format_money(ceil(total));"
+    "fabric_share_pct=pct(fabric, total) if total else Decimal(0)|"
+    "Full FOB cost per garment from fabric, trims, labour and overhead.",
+    "cmt-vs-fob|quantity:i cmt_cents:i fob_price_cents:i fob_cost_cents:i|"
+    "qty:integer+dec:quantity,cmt_rate:integer+dec:cmt_cents,"
+    "fob_price:integer+dec:fob_price_cents,fob_cost_rate:integer+dec:fob_cost_cents|"
+    "cmt=cmt_rate * qty;fob_revenue=fob_price * qty;fob_cost=fob_cost_rate * qty|-|"
+    "cmt_revenue_cents=int(cmt);fob_revenue_cents=int(fob_revenue);"
+    "fob_margin_cents=int(fob_revenue - fob_cost);"
+    "fob_margin_pct=pct(fob_revenue - fob_cost, fob_revenue) if fob_revenue else Decimal(0);"
+    "better='fob' if fob_revenue - fob_cost > cmt else 'cmt'|"
+    "Compare CMT charge against full-package margin on the same order.",
+    "break-even|fixed_cost_cents:i price_cents:i variable_cost_cents:i|"
+    "fixed:integer+dec:fixed_cost_cents,price:integer+dec:price_cents,"
+    "variable:integer+dec:variable_cost_cents|contribution=price - variable;"
+    "!2:no_contribution:price must exceed variable cost per garment::contribution <= 0|-|"
+    "break_even_pieces=ceil(fixed / contribution);contribution_cents=int(contribution)|"
+    "Pieces to cover fixed cost.",
+    "late-penalty|order_value_cents:i weeks_late penalty_bp_per_week:bp cap_bp:bp=0|"
+    "order_value:integer+dec:order_value_cents,weeks:decimal:weeks_late,"
+    "penalty_rate:bp_frac:penalty_bp_per_week,cap_rate:bp_frac:cap_bp|"
+    "penalty=order_value * penalty_rate * weeks;cap=order_value * cap_rate;"
+    "charged=min(penalty, cap) if cap else penalty|-|penalty_cents=ceil(charged);"
+    "penalty_usd=v.format_money(ceil(charged));capped=bool(cap and penalty > cap)|"
+    "Buyer late-delivery penalty: basis points of order value per week.",
+    "lc-charges|amount_cents:i charge_bp:bp fixed_fee_cents:i=0|"
+    "amount:integer+dec:amount_cents,charge:bp_frac:charge_bp,"
+    "fixed_fee:integer+dec:fixed_fee_cents|pct_charge=amount * charge;"
+    "total=pct_charge + fixed_fee|-|percentage_charge_cents=ceil(pct_charge);"
+    "total_charges_cents=ceil(total);net_received_cents=int(amount - ceil(total))|"
+    "Letter-of-credit bank charges: percentage plus fixed fees.",
+    "cost-variance|standard_qty actual_qty standard_price_cents:i actual_price_cents:i|"
+    "std_qty:decimal:standard_qty,act_qty:decimal:actual_qty,"
+    "std_price:integer+dec:standard_price_cents,act_price:integer+dec:actual_price_cents|"
+    "price_var=(act_price - std_price) * act_qty;usage_var=(act_qty - std_qty) * std_price|"
+    "adverse favourable price_var + usage_var > 0|price_variance_cents=ceil(price_var);"
+    "usage_variance_cents=ceil(usage_var);total_variance_cents=ceil(price_var + usage_var)|"
+    "Actual versus standard cost split into price and usage variance.",
+    "milestone-split|order_value_cents:i deposit_bp:bp production_bp:bp|"
+    "total:integer:order_value_cents,deposit_bp:integer:deposit_bp,"
+    "production_bp:integer:production_bp|"
+    "!2:out_of_range:milestone shares exceed 100 percent::deposit_bp + production_bp > 10000;"
+    "deposit=total * deposit_bp // 10000;production=total * production_bp // 10000|-|"
+    "deposit_cents=deposit;production_cents=production;"
+    "shipment_cents=total - deposit - production|"
+    "Split an order value into deposit/production/shipment milestones.",
     "invoice-discount|amount_cents:i discount_bp:bp days_early:i|days_early:integer:days_early,"
     "amount_cents:integer:amount_cents,discount_bp:bp_frac:discount_bp|"
     "invoice_discount_amount=Decimal(amount_cents);discount=invoice_discount_amount * "
@@ -101,48 +84,10 @@ _FINANCE_ROWS_1 = model_rows("finance",
 )
 
 
-@C("amount_cents:i charge_bp:bp fixed_fee_cents:i=0")
-def lc_charges(values: Values) -> dict[str, object]:
-    """Letter-of-credit bank charges: percentage plus fixed fees."""
-    lc_charges_amount = Decimal(values.integer("amount_cents"))
-    pct_charge = lc_charges_amount * values.bp_frac("charge_bp")
-    lc_charges_total = pct_charge + Decimal(values.integer("fixed_fee_cents"))
-    return {
-        "percentage_charge_cents": ceil(pct_charge),
-        "total_charges_cents": ceil(lc_charges_total),
-        "net_received_cents": int(lc_charges_amount - ceil(lc_charges_total)),
-    }
 
 
-@C("standard_qty actual_qty standard_price_cents:i actual_price_cents:i")
-def cost_variance(values: Values) -> CalcResult:
-    """Actual versus standard cost split into price and usage variance."""
-    std_qty, act_qty = values.decimal("standard_qty"), values.decimal("actual_qty")
-    std_price = Decimal(values.integer("standard_price_cents"))
-    act_price = Decimal(values.integer("actual_price_cents"))
-    price_var = (act_price - std_price) * act_qty
-    usage_var = (act_qty - std_qty) * std_price
-    return "adverse" if price_var + usage_var > 0 else "favourable", {
-        "price_variance_cents": ceil(price_var),
-        "usage_variance_cents": ceil(usage_var),
-        "total_variance_cents": ceil(price_var + usage_var),
-    }
 
 
-@C("order_value_cents:i deposit_bp:bp production_bp:bp")
-def milestone_split(values: Values) -> dict[str, object]:
-    """Split an order value into deposit/production/shipment milestones."""
-    milestone_split_total = values.integer("order_value_cents")
-    deposit_bp, production_bp = values.integer("deposit_bp"), values.integer("production_bp")
-    if deposit_bp + production_bp > 10_000:
-        raise out_of_range("milestone shares exceed 100 percent")
-    deposit = milestone_split_total * deposit_bp // 10_000
-    production = milestone_split_total * production_bp // 10_000
-    return {
-        "deposit_cents": deposit,
-        "production_cents": production,
-        "shipment_cents": milestone_split_total - deposit - production,
-    }
 
 
 _FINANCE_ROWS_2 = model_rows("finance",
