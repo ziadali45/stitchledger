@@ -21,7 +21,7 @@ from stitchledger.boards import board
 from stitchledger.dates import business_days_between
 from stitchledger.domain_dispatch import OPEN_PO_WHERE
 from stitchledger.records import fetch_record
-from stitchledger.render import BoardResult, Payload
+from stitchledger.render import BoardResult, Payload, dated_payload
 from stitchledger.store import Session, row_decimal, row_int
 
 # Stage aggregates for one order, in physical sequence. Each query is a
@@ -94,17 +94,17 @@ def order_readiness(session: Session, po_id: int, *, as_of: date) -> BoardResult
         order_readiness_verdict = "at_risk"
     else:
         order_readiness_verdict = "on_track"
-    return order_readiness_verdict, {
-        "purchase_order": order_readiness_order["code"],
-        "status": order_readiness_order["status"],
-        "quantity": order_readiness_quantity,
-        "ship_date": ship.isoformat(),
-        "as_of": as_of.isoformat(),
-        "business_days_to_ship": order_readiness_days,
-        "stages": stages,
-        "final_inspection": final,
-        "blockers": blockers,
-    }
+    return order_readiness_verdict, dated_payload(
+        as_of,
+        purchase_order=order_readiness_order["code"],
+        status=order_readiness_order["status"],
+        quantity=order_readiness_quantity,
+        ship_date=ship.isoformat(),
+        business_days_to_ship=order_readiness_days,
+        stages=stages,
+        final_inspection=final,
+        blockers=blockers,
+    )
 
 
 def required_output(
@@ -145,19 +145,19 @@ def required_output(
         required_output_verdict = "tight"
     else:
         required_output_verdict = "infeasible"
-    return required_output_verdict, {
-        "purchase_order": required_output_order["code"],
-        "quantity": required_output_quantity,
-        "produced": produced,
-        "remaining": remaining,
-        "ship_date": ship.isoformat(),
-        "as_of": as_of.isoformat(),
-        "business_days_left": days_left,
-        "required_per_day": required_per_day,
-        "demonstrated_per_day": str(v.quantize(demonstrated)),
-        "capacity_per_day": str(v.quantize(required_output_capacity)),
-        "efficiency_bp": int(efficiency * 10000),
-    }
+    return required_output_verdict, dated_payload(
+        as_of,
+        purchase_order=required_output_order["code"],
+        quantity=required_output_quantity,
+        produced=produced,
+        remaining=remaining,
+        ship_date=ship.isoformat(),
+        business_days_left=days_left,
+        required_per_day=required_per_day,
+        demonstrated_per_day=str(v.quantize(demonstrated)),
+        capacity_per_day=str(v.quantize(required_output_capacity)),
+        efficiency_bp=int(efficiency * 10000),
+    )
 
 
 @board(

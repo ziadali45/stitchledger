@@ -10,7 +10,7 @@ from stitchledger.dates import add_business_days, business_days_between, parse_w
 from stitchledger.domain_dispatch import OPEN_PO_WHERE
 from stitchledger.errors import bad_transition, refuse
 from stitchledger.records import create_record, fetch_record
-from stitchledger.render import BoardResult, Payload
+from stitchledger.render import BoardResult, Payload, dated_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
@@ -129,7 +129,11 @@ def late_risk(session: Session, *, as_of: date) -> Payload:
                     else "watch",
                 }
             )
-    return {"as_of": as_of.isoformat(), "at_risk": len(out), "rows": out}
+    return dated_payload(
+        as_of,
+        at_risk=len(out),
+        rows=out,
+    )
 
 
 def close_order(
