@@ -101,14 +101,14 @@ def buyer_compliance(session: Session, buyer_id: int, *, as_of: date) -> BoardRe
         buyer_compliance_verdict = "attention"
     else:
         buyer_compliance_verdict = "audit_ready"
-    return buyer_compliance_verdict, {
-        "buyer": buyer["code"],
-        "as_of": as_of.isoformat(),
-        "open_orders": open_orders,
-        "open_findings": open_findings,
-        "critical_open": critical_open,
-        "overdue_findings": overdue_findings,
-        "findings_by_severity": [
+    return buyer_compliance_verdict, dated_payload(
+        as_of,
+        buyer=buyer["code"],
+        open_orders=open_orders,
+        open_findings=open_findings,
+        critical_open=critical_open,
+        overdue_findings=overdue_findings,
+        findings_by_severity=[
             {
                 "severity": row["severity"],
                 "status": row["status"],
@@ -117,11 +117,11 @@ def buyer_compliance(session: Session, buyer_id: int, *, as_of: date) -> BoardRe
             }
             for row in findings
         ],
-        "capa_open_actions": row_int(capa, "open_actions"),
-        "capa_overdue_actions": row_int(capa, "overdue_actions"),
-        "certificates_expired": certificates["expired"],
-        "certificates_expiring": certificates["expiring"],
-    }
+        capa_open_actions=row_int(capa, "open_actions"),
+        capa_overdue_actions=row_int(capa, "overdue_actions"),
+        certificates_expired=certificates["expired"],
+        certificates_expiring=certificates["expiring"],
+    )
 
 
 # Money already owed, one row per item with its ISO-week Monday.
