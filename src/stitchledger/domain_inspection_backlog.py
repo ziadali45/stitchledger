@@ -7,13 +7,10 @@ has sat without a result while its order moves toward shipment.
 
 from __future__ import annotations
 
-from datetime import date
+from stitchledger.boards import board_row
 
-from stitchledger.boards import board
-from stitchledger.store import Session
-
-
-@board(
+inspection_backlog_board = board_row(
+    "inspection_backlog_board",
     "SELECT kind, COUNT(*) AS open_inspections,"
     " SUM(CASE WHEN result = 'pending' THEN 1 ELSE 0 END) AS pending_results,"
     " SUM(lot_size) AS lot_pieces,"
@@ -29,11 +26,10 @@ from stitchledger.store import Session
     "'backlog_stale' if total('stale_inspections') else 'backlog_moving'",
     "kinds=len(entries); open_inspections=total('open_inspections');"
     " stale_inspections=total('stale_inspections')",
-)
-def inspection_backlog_board(session: Session, *, as_of: date) -> None:
-    """Open inspections by kind with pending results and oldest age.
+    doc="""Open inspections by kind with pending results and oldest age.
 
     Closed inspections are history; an open inspection with a
     pending result is work the quality room still owes, and one
     open for over a week is named stale rather than merely open.
-    """
+    """,
+)

@@ -8,14 +8,11 @@ order is fabric another order cannot cut.
 
 from __future__ import annotations
 
-from datetime import date
-
 from stitchledger import domain_dispatch as dd
-from stitchledger.boards import board
-from stitchledger.store import Session
+from stitchledger.boards import board_row
 
-
-@board(
+reservation_expiry_board = board_row(
+    "reservation_expiry_board",
     "SELECT po.code AS po, po.ship_date, COUNT(*) AS reservations,"  # noqa: S608
     " dec_round(dec_sum(r.metres), 1) AS held_m,"
     " MAX(CAST(julianday(?) - julianday(date(r.created_at)) AS INTEGER)) AS oldest_hold_days,"
@@ -29,11 +26,10 @@ from stitchledger.store import Session
     "'holds_at_risk' if n_state('at_risk') else 'holds_current'",
     "orders=len(entries);at_risk_orders=n_state('at_risk');"
     "held_m=q(total('held_m'), '0.001')",
-)
-def reservation_expiry_board(session: Session, *, as_of: date) -> None:
-    """Held reservations by order with hold age and days to ship.
+    doc="""Held reservations by order with hold age and days to ship.
 
     Only held reservations tie fabric up; issued metres are gone
     and released metres are free. A hold older than thirty days
     or shipping within a week is named at risk.
-    """
+    """,
+)

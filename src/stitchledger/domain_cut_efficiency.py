@@ -8,13 +8,10 @@ the marker room every week it goes unexamined.
 
 from __future__ import annotations
 
-from datetime import date
+from stitchledger.boards import board_row
 
-from stitchledger.boards import board
-from stitchledger.store import Session
-
-
-@board(
+cut_efficiency_board = board_row(
+    "cut_efficiency_board",
     "SELECT status, COUNT(*) AS plans, SUM(planned_qty) AS planned_pieces,"
     " MIN(efficiency_bp) AS min_bp, MAX(efficiency_bp) AS max_bp,"
     " dec_avg(efficiency_bp) AS mean_bp,"
@@ -29,11 +26,10 @@ from stitchledger.store import Session
     "'markers_wasteful' if n_state('wasteful') else 'markers_efficient'",
     "status_groups=len(entries); plans=total('plans');"
     " wasteful_groups=n_state('wasteful')",
-)
-def cut_efficiency_board(session: Session, *, as_of: date) -> None:
-    """Cut plans, planned pieces and efficiency spread by status.
+    doc="""Cut plans, planned pieces and efficiency spread by status.
 
     Cancelled plans never cut and stay out; a status group whose
     mean efficiency sits under eighty percent is named wasteful
     rather than hidden inside a factory average.
-    """
+    """,
+)

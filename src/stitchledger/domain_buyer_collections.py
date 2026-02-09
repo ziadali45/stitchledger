@@ -7,13 +7,10 @@ per buyer decide whether credit control chases terms or a name.
 
 from __future__ import annotations
 
-from datetime import date
+from stitchledger.boards import board_row
 
-from stitchledger.boards import board
-from stitchledger.store import Session
-
-
-@board(
+buyer_collections_board = board_row(
+    "buyer_collections_board",
     "SELECT b.code AS buyer, COUNT(*) AS invoices,"
     " SUM(i.amount_cents) AS billed_cents,"
     " SUM(i.paid_cents) AS paid_cents,"
@@ -34,11 +31,10 @@ from stitchledger.store import Session
     " paid_cents=total('paid_cents');"
     " outstanding_cents=total('billed_cents') - total('paid_cents');"
     " overdue_cents=total('overdue_cents')",
-)
-def buyer_collections_board(session: Session, *, as_of: date) -> None:
-    """Billed, paid and overdue invoice value grouped by buyer.
+    doc="""Billed, paid and overdue invoice value grouped by buyer.
 
     Void invoices never billed the buyer and stay out; every other
     invoice counts at face value, with the unpaid remainder of a
     past-due invoice stated as overdue rather than merely open.
-    """
+    """,
+)

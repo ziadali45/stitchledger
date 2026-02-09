@@ -8,13 +8,10 @@ shipment quietly.
 
 from __future__ import annotations
 
-from datetime import date
+from stitchledger.boards import board_row
 
-from stitchledger.boards import board
-from stitchledger.store import Session
-
-
-@board(
+tna_owner_load_board = board_row(
+    "tna_owner_load_board",
     "SELECT owner, COUNT(*) AS open_tasks,"
     " COUNT(DISTINCT po_id) AS orders,"
     " SUM(CASE WHEN planned_date < ? AND status IN ('pending', 'blocked')"
@@ -31,11 +28,10 @@ from stitchledger.store import Session
     "'owners_loaded' if n_state('loaded') else 'owners_balanced'",
     "owners=len(entries);open_tasks=total('open_tasks');"
     "loaded_owners=n_state('loaded')",
-)
-def tna_owner_load_board(session: Session, *, as_of: date) -> None:
-    """Open TNA tasks, overdue and blocked counts by owner.
+    doc="""Open TNA tasks, overdue and blocked counts by owner.
 
     Done tasks are history and stay out; an owner holding over
     forty percent of open tasks, or any blocked task, is named
     loaded rather than left as a single point of failure.
-    """
+    """,
+)

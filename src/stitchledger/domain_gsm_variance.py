@@ -8,13 +8,10 @@ against the mean, by fabric and supplier, is the audit figure.
 
 from __future__ import annotations
 
-from datetime import date
+from stitchledger.boards import board_row
 
-from stitchledger.boards import board
-from stitchledger.store import Session
-
-
-@board(
+gsm_variance_board = board_row(
+    "gsm_variance_board",
     "SELECT fabric_code, supplier, COUNT(*) AS rolls,"
     " MIN(gsm) AS min_gsm, MAX(gsm) AS max_gsm,"
     " dec_avg(gsm) AS mean_gsm,"
@@ -28,11 +25,10 @@ from stitchledger.store import Session
     " state='wandering' if spread_pct is not None and spread_pct > 5 else 'steady'",
     "'gsm_wandering' if n_state('wandering') else 'gsm_steady'",
     "fabric_suppliers=len(entries); wandering=n_state('wandering')",
-)
-def gsm_variance_board(session: Session, *, as_of: date) -> None:
-    """GSM mean, spread and spread share by fabric and supplier.
+    doc="""GSM mean, spread and spread share by fabric and supplier.
 
     Rejected and exhausted rolls no longer sew anything and stay
     out; a spread over five percent of the mean is named wandering
     rather than left for the cutting room to discover.
-    """
+    """,
+)

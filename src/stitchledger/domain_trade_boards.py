@@ -11,7 +11,7 @@ from __future__ import annotations
 from datetime import date
 
 from stitchledger import domain_dispatch as dd
-from stitchledger.boards import board
+from stitchledger.boards import board, board_row
 from stitchledger.errors import out_of_range
 from stitchledger.store import Session
 
@@ -120,7 +120,8 @@ def lc_milestone_board(
     return {"horizon_window": f"+{horizon_days} days"}
 
 
-@board(
+penalty_exposure_board = board_row(
+    "penalty_exposure_board",
     "SELECT po.code AS po,"  # noqa: S608
     " COALESCE((SELECT SUM(a.amount_cents) FROM penalty_accruals a"
     "   WHERE a.po_id = po.id AND a.status = 'accrued'), 0)"
@@ -145,13 +146,12 @@ def lc_milestone_board(
     " else 'penalty_exposure_clear'",
     "orders=len(entries);"
     " total_exposure_cents=total('total_exposure_cents')",
-)
-def penalty_exposure_board(session: Session, *, as_of: date) -> None:
-    """Late-delivery penalty accruals and debit notes outstanding by order.
+    doc="""Late-delivery penalty accruals and debit notes outstanding by order.
 
     Accruals estimate exposure week by week; debit notes convert it
     into deductions buyers actually take. Outstanding exposure adds
     still-accrued amounts to unpaid debit-note balances; invoiced
     accruals are excluded because the debit note already carries
     them, and waived amounts stay visible but out of the total.
-    """
+    """,
+)

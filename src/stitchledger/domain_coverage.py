@@ -19,7 +19,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 
 from stitchledger import validate as v
-from stitchledger.boards import board
+from stitchledger.boards import board, board_row
 from stitchledger.store import Session
 
 _SKILLS_SQL = (
@@ -28,7 +28,8 @@ _SKILLS_SQL = (
 )
 
 
-@board(
+skill_coverage_board = board_row(
+    "skill_coverage_board",
     _SKILLS_SQL + " SELECT skills.skill,"  # noqa: S608
     " COUNT(DISTINCT c.operator_code) AS operators,"
     " COUNT(DISTINCT CASE WHEN c.level = 'advanced'"
@@ -52,9 +53,8 @@ _SKILLS_SQL = (
     "   ('sewing', 'overlock', 'flatlock', 'quality', 'cutting', 'pressing')"
     "   if skill in names_where('state', 'thin', 'skill')];"
     " expiring_soon=total('expiring_soon')",
+    doc="Certified depth per skill; one operator is a single point of failure.",
 )
-def skill_coverage_board(session: Session, *, as_of: date) -> None:
-    """Certified depth per skill; one operator is a single point of failure."""
 
 
 @board(

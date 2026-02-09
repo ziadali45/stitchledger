@@ -10,12 +10,12 @@ from __future__ import annotations
 
 from datetime import date
 
-from stitchledger.boards import board
+from stitchledger.boards import board, board_row
 from stitchledger.errors import out_of_range
 from stitchledger.store import Session
 
-
-@board(
+shade_lot_fragmentation = board_row(
+    "shade_lot_fragmentation",
     "SELECT fabric_code, colour, COUNT(DISTINCT shade_lot) AS shade_lots,"
     " dec_sum(inspected_m) AS inspected_total,"
     " SUM(CASE WHEN inspected_m COLLATE DEC < '100' THEN 1 ELSE 0 END) AS small_lots,"
@@ -32,14 +32,13 @@ from stitchledger.store import Session
     " state='fragmented' if small_lots >= 3 else 'consolidated'",
     "'shade_fragmented' if n_state('fragmented') else 'shade_consolidated'",
     "fabric_colours=len(entries); fragmented=n_state('fragmented')",
-)
-def shade_lot_fragmentation(session: Session, *, as_of: date) -> None:
-    """Shade lots split across small inspected remainders, by fabric.
+    doc="""Shade lots split across small inspected remainders, by fabric.
 
     Many small lots of one fabric cannot sew one order without shade
     breaks; fragmentation counts lots under a usable lay length and
     the metres stranded in them, against total inspected metres.
-    """
+    """,
+)
 
 
 @board(
@@ -70,7 +69,8 @@ def trim_cover_days(session: Session, *, as_of: date, daily_pieces: int = 1000) 
         raise out_of_range("daily_pieces must be positive", field="daily_pieces")
 
 
-@board(
+bundle_ageing_board = board_row(
+    "bundle_ageing_board",
     "SELECT stage, COUNT(*) AS bundles, SUM(quantity) AS pieces,"
     " SUM(CASE WHEN julianday(?) - julianday(substr(created_at, 1, 10)) > 14"
     "     THEN quantity ELSE 0 END) AS aged_pieces,"
@@ -81,17 +81,17 @@ def trim_cover_days(session: Session, *, as_of: date, daily_pieces: int = 1000) 
     " state='aged_present' if aged_pieces else 'moving'",
     "'bundles_aged' if total('aged_pieces') else 'bundles_moving'",
     "stages=len(entries); aged_pieces=total('aged_pieces')",
-)
-def bundle_ageing_board(session: Session, *, as_of: date) -> None:
-    """Open bundles by stage with pieces waiting over fourteen days.
+    doc="""Open bundles by stage with pieces waiting over fourteen days.
 
     Bundle age is measured from creation because bundles carry no
     stage-entry timestamp; the board states that basis instead of
     inventing precision, and flags stages holding aged work.
-    """
+    """,
+)
 
 
-@board(
+sample_ageing_board = board_row(
+    "sample_ageing_board",
     "SELECT kind, COUNT(*) AS awaiting,"
     " SUM(CASE WHEN due_date < ? THEN 1 ELSE 0 END) AS overdue,"
     " MIN(due_date) AS oldest_due, MAX(round_no) AS highest_round"
@@ -101,11 +101,10 @@ def bundle_ageing_board(session: Session, *, as_of: date) -> None:
     " state='overdue_present' if overdue else 'within_due'",
     "'samples_overdue' if total('overdue') else 'samples_current'",
     "sample_kinds=len(entries); overdue=total('overdue')",
-)
-def sample_ageing_board(session: Session, *, as_of: date) -> None:
-    """Samples awaiting buyer decision, aged against their due dates.
+    doc="""Samples awaiting buyer decision, aged against their due dates.
 
     A sample past due blocks PP approval and therefore cutting; the
     board groups sent samples by kind with overdue counts and the
     oldest due date, so merchandising chases the right buyer first.
-    """
+    """,
+)

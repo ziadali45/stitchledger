@@ -8,15 +8,12 @@ present; negative verdicts answer exit 1 at the CLI.
 
 from __future__ import annotations
 
-from datetime import date
-
 from stitchledger import domain_dispatch as dd
-from stitchledger.boards import board
+from stitchledger.boards import board_row
 from stitchledger.domain_dispatch import OPEN_PO_WHERE
-from stitchledger.store import Session
 
-
-@board(
+order_risk_scoreboard = board_row(
+    "order_risk_scoreboard",
     "SELECT po.code AS po, b.code AS buyer, po.quantity, po.ship_date,"  # noqa: S608
     " CAST(julianday(po.ship_date) - julianday(?) AS INTEGER) AS days_to_ship,"
     " COALESCE((SELECT SUM(produced) FROM production_entries pe"
@@ -42,19 +39,19 @@ from stitchledger.store import Session
     " else 'watch_present' if n_where('band', 'watch') else 'steady_book'",
     "open_orders=len(entries); critical=n_where('band', 'critical');"
     " watch=n_where('band', 'watch')",
-)
-def order_risk_scoreboard(session: Session, *, as_of: date) -> None:
-    """Open orders scored by time, production, packing and TNA slippage.
+    doc="""Open orders scored by time, production, packing and TNA slippage.
 
     Score is 0-100: up to 40 for ship-date pressure inside thirty
     days, 30 for the unproduced share, 20 for the unpacked share and
     10 for overdue TNA tasks capped at five. Bands: 70+ critical,
     45+ watch, otherwise steady. Produced and packed come from the
     entry and carton ledgers, never from order status text.
-    """
+    """,
+)
 
 
-@board(
+fabric_cover_horizon = board_row(
+    "fabric_cover_horizon",
     "SELECT fr.fabric_code, fr.colour,"
     " dec_sum(fr.inspected_m) AS inspected_total,"
     " dec_sum(CASE WHEN fr.status = 'received' THEN fr.length_m"
@@ -92,13 +89,12 @@ def order_risk_scoreboard(session: Session, *, as_of: date) -> None:
     "'cover_short' if n_state('short')"
     " else 'cover_thin' if n_state('thin') else 'cover_ok'",
     "fabric_colours=len(entries); short=n_state('short'); thin=n_state('thin')",
-)
-def fabric_cover_horizon(session: Session, *, as_of: date) -> None:
-    """Inspected free metres against held demand, by fabric and colour.
+    doc="""Inspected free metres against held demand, by fabric and colour.
 
     Cover is free inspected metres over metres already held in
     reservations for open orders. Below one means held orders alone
     exhaust inspected stock and new cutting must wait for inspection;
     uninspected length is named separately so it is never counted as
     cover it has not earned yet.
-    """
+    """,
+)

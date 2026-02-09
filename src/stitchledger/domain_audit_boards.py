@@ -11,13 +11,13 @@ from datetime import date
 
 from stitchledger import domain_dispatch as dd
 from stitchledger import validate as v
-from stitchledger.boards import board
+from stitchledger.boards import board, board_row
 from stitchledger.domain_dispatch import OPEN_PO_WHERE
 from stitchledger.errors import out_of_range
 from stitchledger.store import Session
 
-
-@board(
+final_audit_readiness = board_row(
+    "final_audit_readiness",
     "SELECT po.code AS po, po.ship_date,"
     " CAST(julianday(po.ship_date) - julianday(?) AS INTEGER) AS days_to_ship,"
     + dd.INSPECTION_COUNT_SUBQUERY +
@@ -36,14 +36,13 @@ from stitchledger.store import Session
     "open_orders=len(entries);"
     " urgent=n_state('rejected_unresolved') + n_state('uninspected_urgent');"
     " ready=n_state('ready')",
-)
-def final_audit_readiness(session: Session, *, as_of: date) -> None:
-    """Open orders by final-inspection state ahead of shipment.
+    doc="""Open orders by final-inspection state ahead of shipment.
 
     An order shipping inside fourteen days with no closed final
     inspection is not ready however complete sewing looks; rejected
     finals without a later pass are named separately from uninspected.
-    """
+    """,
+)
 
 
 @board(

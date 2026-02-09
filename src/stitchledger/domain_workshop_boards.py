@@ -11,7 +11,7 @@ from __future__ import annotations
 from datetime import date
 
 from stitchledger import domain_dispatch as dd
-from stitchledger.boards import board
+from stitchledger.boards import board, board_row
 from stitchledger.errors import out_of_range
 from stitchledger.store import Session
 
@@ -49,7 +49,8 @@ def wash_batch_board(session: Session, *, as_of: date, days: int = 90) -> dict[s
         raise out_of_range("days must be between 7 and 365", field="days")
     return {"window": f"-{days} days"}
 
-@board(
+label_batch_board = board_row(
+    "label_batch_board",
     "SELECT kind, COUNT(*) AS batches, SUM(label_count) AS labels,"
     " SUM(CASE WHEN status = 'issued' THEN 1 ELSE 0 END) AS issued_batches,"
     " SUM(CASE WHEN status = 'printed' THEN 1 ELSE 0 END) AS printed_batches,"
@@ -64,17 +65,17 @@ def wash_batch_board(session: Session, *, as_of: date, days: int = 90) -> dict[s
     " oldest_issued",
     "'label_voids_present' if total('void_batches') else 'labels_clean'",
     "label_kinds=len(entries); void_batches=total('void_batches')",
-)
-def label_batch_board(session: Session, *, as_of: date) -> None:
-    """Label batches by kind and status with void share.
+    doc="""Label batches by kind and status with void share.
 
     Carton and piece labels are controlled stationery: void batches
     signal misprints or mix-ups that can mislabel a shipment. Open
     issued-but-unprinted batches age against packing dates, so the
     oldest open batch per kind is named.
-    """
+    """,
+)
 
-@board(
+incentive_payout_board = board_row(
+    "incentive_payout_board",
     "SELECT p.period, s.name AS scheme, COUNT(*) AS payouts,"
     " COUNT(DISTINCT p.operator_code) AS operators,"
     " SUM(p.pieces) AS pieces, SUM(p.amount_cents) AS amount_cents,"
@@ -87,17 +88,17 @@ def label_batch_board(session: Session, *, as_of: date) -> None:
     " zero_payouts; zero_share_pct=pct_text(zero_payouts, payouts); avg_efficiency_pct",
     "'incentive_zeroes_present' if total('zero_payouts') else 'incentive_paying'",
     "period_schemes=len(entries); zero_payouts=total('zero_payouts')",
-)
-def incentive_payout_board(session: Session, *, as_of: date) -> None:
-    """Incentive payouts by period and scheme with zero-payout count.
+    doc="""Incentive payouts by period and scheme with zero-payout count.
 
     A scheme paying nobody is either miscalibrated or the line
     missed its gate; zero payouts beside average efficiency tells
     which. Amounts group by period so payroll sees the latest
     period first.
-    """
+    """,
+)
 
-@board(
+fit_comment_board = board_row(
+    "fit_comment_board",
     "SELECT area, severity, COUNT(*) AS comments,"
     " COUNT(DISTINCT sample_id) AS samples,"
     " SUM(CASE WHEN status = 'open' THEN 1 ELSE 0 END) AS open_comments,"
@@ -116,12 +117,11 @@ def incentive_payout_board(session: Session, *, as_of: date) -> None:
     " else 'fit_comments_managed'",
     "area_severities=len(entries);"
     " critical_open=total_where('severity', 'critical', 'open_comments')",
-)
-def fit_comment_board(session: Session, *, as_of: date) -> None:
-    """Open fit comments by area and severity with oldest age.
+    doc="""Open fit comments by area and severity with oldest age.
 
     A critical fit comment open past sample approval becomes a
     bulk defect; grouping by garment area shows whether pattern,
     measurement or workmanship owns the backlog. Verified comments
     are history and stay out.
-    """
+    """,
+)

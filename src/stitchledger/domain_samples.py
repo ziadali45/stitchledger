@@ -15,7 +15,7 @@ from __future__ import annotations
 from datetime import date
 
 from stitchledger import validate as v
-from stitchledger.boards import board
+from stitchledger.boards import board_row
 from stitchledger.errors import bad_transition, refuse
 from stitchledger.records import create_record, fetch_record
 from stitchledger.render import BoardResult, Payload, dated_payload
@@ -206,7 +206,8 @@ def approval_gate(session: Session, style_id: int, *, as_of: date) -> BoardResul
     )
 
 
-@board(
+sample_ageing = board_row(
+    "sample_ageing",
     "SELECT s.code, s.kind, s.round_no, s.sent_date, s.due_date,"
     " st.code AS style_code,"
     " (SELECT COUNT(*) FROM fit_comments fc WHERE fc.sample_id = s.id"
@@ -221,9 +222,8 @@ def approval_gate(session: Session, style_id: int, *, as_of: date) -> BoardResul
     " else 'clear'",
     "awaiting=len(entries);"
     " overdue=int(sum(1 for entry in entries if entry['days_overdue'] > 0))",
+    doc="Sent samples awaiting a buyer decision, oldest due date first.",
 )
-def sample_ageing(session: Session, *, as_of: date) -> None:
-    """Sent samples awaiting a buyer decision, oldest due date first."""
 
 
 def create_cut_plan(session: Session, raw: dict[str, object], *, actor: str) -> Payload:
