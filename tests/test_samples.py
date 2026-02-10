@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 
+import pytest
 from tests.conftest import Cli, refused_call
 
 from stitchledger.engine import run_calc
@@ -17,6 +18,13 @@ def submit(cli: Cli, code: str, kind: str = "fit", **overrides: object) -> dict:
         **overrides,
     }
     return cli.sample(code, **fields)
+
+
+@pytest.fixture()
+def fit_submitted(factory: Cli) -> Cli:
+    """Seeded factory with fit sample SMP-FIT submitted."""
+    submit(factory, "SMP-FIT")
+    return factory
 
 
 def decide(cli: Cli, code: str, decision: str = "approved", date: str = "2026-02-06") -> dict:
@@ -70,8 +78,7 @@ def test_due_before_sent_refused(factory: Cli) -> None:
     assert due_before_refused["error"] == "due_before_sent"
 
 
-def test_decision_records_who_and_when(factory: Cli) -> None:
-    submit(factory, "SMP-FIT")
+def test_decision_records_who_and_when(factory: Cli, fit_submitted: Cli) -> None:
     decided = decide(factory, "SMP-FIT", "revise")
     assert decided["status"] == "revise"
     assert decided["decided_by"] == "Buyer QA"
@@ -86,8 +93,7 @@ def test_decision_records_who_and_when(factory: Cli) -> None:
     assert again["error"] == "bad_transition"
 
 
-def test_decision_before_sent_refused(factory: Cli) -> None:
-    submit(factory, "SMP-FIT")
+def test_decision_before_sent_refused(factory: Cli, fit_submitted: Cli) -> None:
     decision_before_refused = factory.refused(
         "sample decide",
         key="SMP-FIT",
@@ -98,8 +104,7 @@ def test_decision_before_sent_refused(factory: Cli) -> None:
     assert decision_before_refused["error"] == "decision_before_sent"
 
 
-def test_critical_comment_blocks_approval_until_verified(factory: Cli) -> None:
-    submit(factory, "SMP-FIT")
+def test_critical_comment_blocks_approval_until_verified(factory: Cli, fit_submitted: Cli) -> None:
     factory.fit_comment("FC-1", area="neckline", comment="rib collar waves after wash")
     blocked = factory.refused(
         "sample decide",
@@ -119,8 +124,7 @@ def test_critical_comment_blocks_approval_until_verified(factory: Cli) -> None:
     assert approved["status"] == "approved"
 
 
-def test_resubmit_increments_round_and_clears_decision(factory: Cli) -> None:
-    submit(factory, "SMP-FIT")
+def test_resubmit_increments_round_and_clears_decision(factory: Cli, fit_submitted: Cli) -> None:
     decide(factory, "SMP-FIT", "revise")
     resent = factory.ok(
         "sample resubmit", key="SMP-FIT", sent_date="2026-02-12", due_date="2026-02-19"
@@ -137,8 +141,7 @@ def test_resubmit_increments_round_and_clears_decision(factory: Cli) -> None:
     assert resubmit_increments_refused["error"] == "bad_transition"
 
 
-def test_generic_transition_cannot_decide(factory: Cli) -> None:
-    submit(factory, "SMP-FIT")
+def test_generic_transition_cannot_decide(factory: Cli, fit_submitted: Cli) -> None:
     factory.unusable("sample", "transition", "--key", "SMP-FIT", "--to", "approved")
     withdrawn = factory.ok("sample transition", key="SMP-FIT", to="withdrawn")
     assert withdrawn["status"] == "withdrawn"
@@ -177,8 +180,7 @@ def test_cutting_gate_setting(factory: Cli) -> None:
     assert plan["code"] == "CP-1"
 
 
-def test_sample_ageing(factory: Cli) -> None:
-    submit(factory, "SMP-FIT")
+def test_sample_ageing(factory: Cli, fit_submitted: Cli) -> None:
     submit(factory, "SMP-PROTO", "proto", sent_date="2026-02-05", due_date="2026-02-20")
     ageing = factory.negative("sample", "ageing", "--as-of", "2026-02-10")
     assert ageing["awaiting"] == 2
@@ -193,8 +195,7 @@ def test_sample_ageing(factory: Cli) -> None:
     assert ageing["verdict"] == "clear"
 
 
-def test_sample_reports(factory: Cli) -> None:
-    submit(factory, "SMP-FIT")
+def test_sample_reports(factory: Cli, fit_submitted: Cli) -> None:
     factory.fit_comment(comment="cuff opening tight", severity="major")
     by_stage = factory.ok("report run", name="samples-by-stage", as_of="2026-02-10")
     assert by_stage["rows"][0]["kind"] == "fit"

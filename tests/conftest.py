@@ -818,3 +818,31 @@ def packed(factory: Cli) -> Cli:
     """Seeded factory with carton CTN-1 packed for PO-1."""
     pack(factory)
     return factory
+
+
+def finding_with_capa(cli: Cli) -> None:
+    """Seed one critical audit finding with two CAPA actions."""
+    cli.audit_finding(
+        category="safety",
+        severity="critical",
+        description="Blocked fire exit",
+        due_date="2026-03-15",
+    )
+    cli.capa_action(
+        "CAPA-1", action="Clear exit corridor", owner="Rahim", due_date="2026-03-10"
+    )
+    cli.capa_action("CAPA-2", action="Monthly exit drill", owner="Rahim", due_date="2026-04-10")
+
+
+@pytest.fixture()
+def final_open(factory: Cli) -> Cli:
+    """Seeded factory with final inspection INS-1 opened."""
+    open_final(factory, "INS-1")
+    return factory
+
+
+@pytest.fixture()
+def capa_finding(factory: Cli) -> Cli:
+    """Seeded factory with a critical finding and its CAPA actions."""
+    finding_with_capa(factory)
+    return factory

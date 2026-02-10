@@ -6,6 +6,7 @@ from tests.conftest import (
     Cli,
     accept_final,
     assert_reports,
+    finding_with_capa,
     finish,
     lc_milestone,
     make_invoice,
@@ -13,7 +14,6 @@ from tests.conftest import (
     report,
     ship,
 )
-from tests.test_compliance import finding_with_capa
 
 NEW_REPORTS = [
     "supplier-rejection",
