@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from tests.conftest import Cli, certificate
-from tests.test_compliance import finding_with_capa
 from tests.test_trade import milestone
 
 
@@ -34,8 +33,7 @@ def test_certificate_expiry_warn_window(factory: Cli) -> None:
     assert narrow["expiring"] == 0
 
 
-def test_buyer_compliance_blocked_by_critical(factory: Cli) -> None:
-    finding_with_capa(factory)
+def test_buyer_compliance_blocked_by_critical(factory: Cli, capa_finding: Cli) -> None:
     buyer_compliance_result = factory.refused("buyer compliance", key="B-01", as_of="2026-03-20")
     assert buyer_compliance_result["verdict"] == "blocked"
     assert buyer_compliance_result["open_orders"] == 1

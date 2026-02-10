@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from tests.conftest import Cli, certificate, inspect_roll_ok
-from tests.test_compliance import finding_with_capa
 from tests.test_trade import milestone
 
 
@@ -75,8 +74,7 @@ def test_overhead_default_setting_applies(factory: Cli) -> None:
     assert explicit_zero["overhead_cents"] == "0.00"
 
 
-def test_pipeline_new_watches_count(factory: Cli) -> None:
-    finding_with_capa(factory)
+def test_pipeline_new_watches_count(factory: Cli, capa_finding: Cli) -> None:
     milestone(factory, "LC-1", 5000, due="2026-03-01")
     factory.fabric_test("FT-1", kind="shrinkage", result_value="-2", limit_value="4")
     factory.finishing_entry("FIN-1", process="wash", quantity=100, entry_date="2026-03-20")

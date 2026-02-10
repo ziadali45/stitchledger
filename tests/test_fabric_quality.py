@@ -138,8 +138,7 @@ def test_inspection_plan_is_derived_not_caller_supplied(factory: Cli) -> None:
     assert small["sample_size"] == 8
 
 
-def test_inspection_accept_at_accept_number_reject_at_reject(factory: Cli) -> None:
-    open_final(factory, "INS-1")
+def test_inspection_accept_at_accept_number_reject_at_reject(factory: Cli, final_open: Cli) -> None:
     accepted = close(factory, "INS-1", 7)
     assert accepted["verdict"] == "accept"
     assert accepted["result"] == "accept"

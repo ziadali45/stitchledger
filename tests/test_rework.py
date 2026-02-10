@@ -61,8 +61,7 @@ def test_first_pass_no_closed_and_bad_kind(factory: Cli) -> None:
     factory.refused("quality first-pass", kind="dockside", expect=2, error="bad_choice")
 
 
-def test_defect_profile_critical_present(factory: Cli) -> None:
-    open_final(factory, "INS-1")
+def test_defect_profile_critical_present(factory: Cli, final_open: Cli) -> None:
     defect(factory, "OPEN-SEAM", "stitching", "critical", 2)
     defect(factory, "BROKEN-STITCH", "stitching", "major", 5)
     defect(factory, "CHEST-WIDTH", "measurement", "major", 3)

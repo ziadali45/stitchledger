@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import Cli, accept_final, lc_milestone, make_invoice, ship
+from tests.conftest import Cli, lc_milestone, make_invoice, ship
 
 
 def buyer_order(factory: Cli, buyer: str, code: str, quantity: int) -> None:
@@ -12,8 +12,7 @@ def buyer_order(factory: Cli, buyer: str, code: str, quantity: int) -> None:
     )
 
 
-def test_shipment_documents_complete(factory: Cli, packed: Cli) -> None:
-    accept_final(factory)
+def test_shipment_documents_complete(factory: Cli, packed: Cli, final_accepted: Cli) -> None:
     ship(factory)
     factory.ok("shipment link-cartons", key="SHP-1", carton_codes="CTN-1")
     make_invoice(factory)
@@ -34,8 +33,9 @@ def test_shipment_documents_complete(factory: Cli, packed: Cli) -> None:
     assert shipment_documents_result["tracking_ref"] == "MSKU-123"
 
 
-def test_shipment_documents_names_missing_pieces(factory: Cli, packed: Cli) -> None:
-    accept_final(factory)
+def test_shipment_documents_names_missing_pieces(
+    factory: Cli, packed: Cli, final_accepted: Cli
+) -> None:
     ship(factory)
     shipment_documents_result = factory.refused("shipment documents", key="SHP-1")
     assert shipment_documents_result["verdict"] == "incomplete"
