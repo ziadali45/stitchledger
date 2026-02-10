@@ -2,14 +2,10 @@
 
 from __future__ import annotations
 
-from decimal import Decimal
-
-from stitchledger import validate as v
 from stitchledger.calc_capa import CAPA_CALCS
 from stitchledger.calc_compliance_models import COMPLIANCE_MODEL_CALCS
 from stitchledger.calc_cycling_ergonomics_models import CYCLING_ERGONOMICS_CALCS
 from stitchledger.calc_ergonomics_models import ERGONOMICS_MODEL_CALCS
-from stitchledger.calc_expr import normal_quantile
 from stitchledger.calc_fabric_physical_models import FABRIC_PHYSICAL_CALCS
 from stitchledger.calc_fabric_surface_models import FABRIC_SURFACE_CALCS
 from stitchledger.calc_fastness_models import FASTNESS_MODEL_CALCS, METROLOGY_MODEL_CALCS
@@ -21,7 +17,7 @@ from stitchledger.calc_quality_stats import QUALITY_STATS_CALCS
 from stitchledger.calc_safety_models import SAFETY_MODEL_CALCS
 from stitchledger.calc_switching import SWITCHING_CALCS
 from stitchledger.calc_workplace_models import HIVIS_MODELS_CALCS, WORKPLACE_MODEL_CALCS
-from stitchledger.engine import CalcResult, Values, calcs_from, model_rows
+from stitchledger.engine import Values, calcs_from, model_rows
 from stitchledger.engine import quality as C
 from stitchledger.errors import fail, out_of_range
 from stitchledger.store import row_int
@@ -104,6 +100,35 @@ def aql_verdict(values: Values) -> dict[str, object]:
 
 
 _QUALITY_ROWS_1 = model_rows("quality",
+    "defect-rate-ci|inspected:i defective:i z=1.96|"
+    "inspected:integer:inspected,defective:integer:defective,z:decimal:z|"
+    "!2:out_of_range:defective must be within inspected::inspected <= 0 or defective > "
+    "inspected;p=Decimal(defective) / inspected;denom=1 + z * z / inspected;"
+    "centre=(p + z * z / (2 * inspected)) / denom;"
+    "half=z * (p * (1 - p) / inspected + z * z / (4 * inspected ** 2)).sqrt() / denom|-|"
+    "rate_pct=v.quantize(p * 100);low_pct=v.quantize(max(Decimal(0), centre - half) * 100);"
+    "high_pct=v.quantize(min(Decimal(1), centre + half) * 100)|"
+    "Wilson score interval for an observed defect proportion.",
+    "process-capability|mean std_dev lower_spec upper_spec|"
+    "mean:decimal:mean,sd:decimal:std_dev,lower:decimal:lower_spec,upper:decimal:upper_spec|"
+    "!2:out_of_range:std_dev positive and upper_spec above lower_spec::sd <= 0 or "
+    "upper <= lower;cp=(upper - lower) / (6 * sd);"
+    "cpk=min(upper - mean, mean - lower) / (3 * sd)|"
+    "='capable' if cpk >= Decimal('1.33') else 'marginal' if cpk >= 1 else 'not_capable'|"
+    "cp=v.quantize(cp, '0.0001');cpk=v.quantize(cpk, '0.0001')|Cp and cpk against spec limits.",
+    "rolled-yield|stage1_bp:bp stage2_bp:bp stage3_bp:bp|"
+    "stage1:bp_frac:stage1_bp,stage2:bp_frac:stage2_bp,stage3:bp_frac:stage3_bp|"
+    "rolled=stage1 * stage2 * stage3|-|rolled_yield_pct=v.quantize(rolled * 100);"
+    "defects_per_million=int(((1 - rolled) * 1000000).to_integral_value())|"
+    "Rolled throughput yield across stages given as basis-point yields.",
+    "sigma-level|defects:i opportunities:i|"
+    "defects:integer:defects,opportunities:integer:opportunities|"
+    "!2:out_of_range:defects must be within opportunities::opportunities <= 0 or "
+    "defects > opportunities;dpmo=defects * 1000000 // opportunities;"
+    "yield_rate=1 - Decimal(defects) / opportunities;"
+    "bounded=min(max(yield_rate, Decimal('1e-9')), 1 - Decimal('1e-9'));"
+    "sigma=normal_quantile(bounded) + Decimal('1.5')|-|dpmo=dpmo;"
+    "sigma_level=v.quantize(sigma)|Dpmo and sigma level.",
     "acceptance-probability|sample_size:i accept_no:i defect_rate_pct|"
     "sample:integer:sample_size,accept:integer:accept_no,"
     "defect_rate_pct:decimal:defect_rate_pct|acceptance_probability_rate=defect_rate_pct / 100;"
@@ -114,67 +139,12 @@ _QUALITY_ROWS_1 = model_rows("quality",
 )
 
 
-@C("inspected:i defective:i z=1.96")
-def defect_rate_ci(values: Values) -> dict[str, object]:
-    """Wilson score interval for an observed defect proportion."""
-    inspected = values.integer("inspected")
-    defective = values.integer("defective")
-    if inspected <= 0 or defective > inspected:
-        raise out_of_range("defective must be within inspected")
-    z = values.decimal("z")
-    p = Decimal(defective) / inspected
-    denom = 1 + z * z / inspected
-    centre = (p + z * z / (2 * inspected)) / denom
-    half = z * (p * (1 - p) / inspected + z * z / (4 * inspected**2)).sqrt() / denom
-    return {
-        "rate_pct": v.quantize(p * 100),
-        "low_pct": v.quantize(max(Decimal(0), centre - half) * 100),
-        "high_pct": v.quantize(min(Decimal(1), centre + half) * 100),
-    }
 
 
-@C("mean std_dev lower_spec upper_spec")
-def process_capability(values: Values) -> CalcResult:
-    """Cp and cpk against spec limits."""
-    mean, sd = values.decimal("mean"), values.decimal("std_dev")
-    lower, upper = values.decimal("lower_spec"), values.decimal("upper_spec")
-    if sd <= 0 or upper <= lower:
-        raise out_of_range("std_dev positive and upper_spec above lower_spec")
-    cp = (upper - lower) / (6 * sd)
-    cpk = min(upper - mean, mean - lower) / (3 * sd)
-    return "capable" if cpk >= Decimal("1.33") else "marginal" if cpk >= 1 else "not_capable", {
-        "cp": v.quantize(cp, "0.0001"),
-        "cpk": v.quantize(cpk, "0.0001"),
-    }
 
 
-@C("stage1_bp:bp stage2_bp:bp stage3_bp:bp")
-def rolled_yield(values: Values) -> dict[str, object]:
-    """Rolled throughput yield across stages given as basis-point yields."""
-    yields = [
-        Decimal(values.integer(name)) / 10_000 for name in ("stage1_bp", "stage2_bp", "stage3_bp")
-    ]
-    rolled = yields[0] * yields[1] * yields[2]
-    return {
-        "rolled_yield_pct": v.quantize(rolled * 100),
-        "defects_per_million": int(((1 - rolled) * 1_000_000).to_integral_value()),
-    }
 
 
-@C("defects:i opportunities:i")
-def sigma_level(values: Values) -> dict[str, object]:
-    """Dpmo and sigma level."""
-    defects = values.integer("defects")
-    opportunities = values.integer("opportunities")
-    if opportunities <= 0 or defects > opportunities:
-        raise out_of_range("defects must be within opportunities")
-    dpmo = defects * 1_000_000 // opportunities
-    yield_rate = 1 - Decimal(defects) / opportunities
-    # Zero or total defects state a yield at the quantile's edge;
-    # the clamp is the stated sigma convention, in Decimal.
-    bounded = min(max(yield_rate, Decimal("1e-9")), 1 - Decimal("1e-9"))
-    sigma = normal_quantile(bounded) + Decimal("1.5")
-    return {"dpmo": dpmo, "sigma_level": v.quantize(sigma)}
 
 
 _QUALITY_ROWS_2 = model_rows("quality",
