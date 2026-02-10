@@ -7,15 +7,11 @@ meeting argues from one set of numbers.
 
 from __future__ import annotations
 
-from datetime import date
-
-from stitchledger.boards import board, board_row
+from stitchledger.boards import board_row
 from stitchledger.domain_dispatch import OPEN_PO_WHERE
-from stitchledger.errors import out_of_range
-from stitchledger.store import Session
 
-
-@board(
+cash_gap_board = board_row(
+    "cash_gap_board",
     "WITH RECURSIVE slots(slot) AS ("
     " SELECT 0 UNION ALL SELECT slot + 1 FROM slots WHERE slot + 1 < ?),"
     " cash AS (SELECT MAX(0, CAST((julianday(due_date) - julianday(?)) / 7"
@@ -58,20 +54,16 @@ from stitchledger.store import Session
         "as_of",
         "horizon_modifier",
     ),
-)
-def cash_gap_board(
-    session: Session, *, as_of: date, weeks: int = 8
-) -> dict[str, object]:
-    """Weekly cash in from due invoices against order value shipping.
+    board_params="weeks:int=8:1..26",
+    derive="horizon_modifier=day_modifier(7 * weeks, '+')",
+    doc="""Weekly cash in from due invoices against order value shipping.
 
     Outstanding invoice balance lands in its due week; open order
     value lands in its ship week as the work that must be funded
     before it can invoice. A week whose shipping value exceeds cash
     due by more than the cumulative surplus is a funding gap week.
-    """
-    if not 1 <= weeks <= 26:
-        raise out_of_range("weeks must be between 1 and 26", field="weeks")
-    return {"horizon_modifier": f"+{7 * weeks} days"}
+    """,
+)
 
 
 supplier_roll_quality = board_row(

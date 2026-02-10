@@ -11,11 +11,10 @@ before the estimated bill arrives.
 
 from __future__ import annotations
 
-from datetime import date
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.boards import board
+from stitchledger.boards import board_row
 from stitchledger.domain_incentives import validate_period
 from stitchledger.render import BoardResult, Payload
 from stitchledger.store import Session, row_decimal, row_int
@@ -162,7 +161,8 @@ def wash_process_board(session: Session) -> BoardResult:
     }
 
 
-@board(
+meter_freshness_board = board_row(
+    "meter_freshness_board",
     "SELECT m.code AS meter, m.kind, m.unit, COUNT(r.id) AS readings,"
     " MAX(r.reading_date) AS last_reading"
     " FROM utility_meters m"
@@ -178,9 +178,7 @@ def wash_process_board(session: Session) -> BoardResult:
     " stale_meters=sorted(names_where('stale', True, 'meter'))",
     sort_by="(age_days is not None,"
     " -age_days if age_days is not None else 0, meter)",
+    board_params="stale_days:int=35:7..365",
+    derive="threshold=stale_days",
+    doc="Active meters by days since last reading; never-read is stale.",
 )
-def meter_freshness_board(
-    session: Session, *, as_of: date, stale_days: int = 35
-) -> dict[str, int]:
-    """Active meters by days since last reading; never-read is stale."""
-    return {"threshold": v.require_range(stale_days, "stale_days", 7, 365)}

@@ -15,12 +15,12 @@ same action due today. Every component is stated beside the total.
 
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import date
 from decimal import Decimal
 
 from stitchledger import domain_dispatch as dd
 from stitchledger import validate as v
-from stitchledger.boards import board
+from stitchledger.boards import board, board_row
 from stitchledger.records import fetch_record
 from stitchledger.render import BoardResult, dated_payload
 from stitchledger.store import Session, row_int
@@ -106,7 +106,8 @@ def capa_ageing_board(session: Session, *, as_of: date) -> dict[str, object]:
     return {"owners": owners}
 
 
-@board(
+repeat_finding_board = board_row(
+    "repeat_finding_board",
     "SELECT COALESCE(b.code, 'factory') AS buyer, f.category,"
     " COUNT(*) AS findings,"
     " SUM(CASE WHEN f.status != 'closed' THEN 1 ELSE 0 END) AS open_findings,"
@@ -128,19 +129,16 @@ def capa_ageing_board(session: Session, *, as_of: date) -> dict[str, object]:
     "window_days=window; since=since; pairs=len(entries);"
     " repeat_pairs=n_where('repeat', True)",
     params=("since", "as_of"),
-)
-def repeat_finding_board(
-    session: Session, *, as_of: date, window_days: int = 365
-) -> dict[str, object]:
-    """Buyer/category pairs with recurring findings inside the window.
+    board_params="window_days:int=365:30..1825",
+    derive="window=window_days; since=date_shift(as_of, -window)",
+    doc="""Buyer/category pairs with recurring findings inside the window.
 
     A pair is a repeat at three findings, or two criticals: either
     pattern says the corrective action treated the incident, not the
     cause. Score is declared arithmetic -- two per finding, five per
     critical, three per still-open finding -- stated beside the rows.
-    """
-    window = v.require_range(window_days, "window_days", 30, 1825)
-    return {"window": window, "since": (as_of - timedelta(days=window)).isoformat()}
+    """,
+)
 
 
 def buyer_audit_profile(session: Session, buyer_id: int, *, as_of: date) -> BoardResult:

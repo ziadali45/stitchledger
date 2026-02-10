@@ -405,6 +405,56 @@ def board(
     return decorate
 
 
+def _day_modifier(days: int, sign: str) -> str:
+    """SQLite date modifier for a stated day count, sign included."""
+    if sign not in ("+", "-"):
+        fail("bad_board_row", f"day modifier sign {sign!r} is not + or -")
+    return f"{sign}{int(days)} days"
+
+
+def _date_shift(as_of: date, days: int) -> str:
+    """ISO date a stated number of days from the board date."""
+    return (as_of + timedelta(days=int(days))).isoformat()
+
+
+_DERIVE_HELPERS: dict[str, object] = {
+    **MODEL_HELPERS,
+    "day_modifier": _day_modifier,
+    "date_shift": _date_shift,
+}
+
+
+def _parse_board_params(spec: str) -> list[tuple[str, str, str | None, str, str]]:
+    """Parse ``name:kind[=default][:low..high];...`` board parameters.
+
+    Kinds are ``int``, ``decimal`` and ``str``; a range bounds an int
+    or decimal parameter. A malformed declaration refuses at
+    registration with ``bad_board_row``, like every board typo.
+    """
+    parsed: list[tuple[str, str, str | None, str, str]] = []
+    seen: set[str] = set()
+    for item in spec.split(";"):
+        item = item.strip()
+        if not item:
+            continue
+        name, sep, rest = item.partition(":")
+        kind_default, range_sep, bounds = rest.partition(":")
+        kind, default_sep, default = kind_default.partition("=")
+        low, dots, high = bounds.partition("..")
+        if (
+            not sep
+            or not name.isidentifier()
+            or name in seen
+            or name in ("session", "as_of")
+            or kind not in ("int", "decimal", "str")
+            or (range_sep and (kind == "str" or not dots or not low or not high))
+        ):
+            fail("bad_board_row", f"board parameter {item!r} is malformed or repeated")
+        seen.add(name)
+        parsed.append((name, kind, default if default_sep else None, low, high))
+    return parsed
+
+
 def board_row(
     name: str,
     query: str,
@@ -416,21 +466,77 @@ def board_row(
     sort_by: str = "",
     keep: str = "",
     doc: str = "",
+    board_params: str = "",
+    derive: str = "",
 ) -> Callable[..., Payload]:
     """Declare one dated board as a row, with no scaffolding function.
 
-    A board whose only parameters are the session and the as-of date
-    has nothing to validate or derive, so it states its declaration
-    once here instead of repeating an empty decorated function per
-    board. The row carries the board name and its help text; the
-    signature the command adapter derives arguments from is the
-    dated-board convention itself. Boards with parameters to
-    validate keep the :func:`board` decorator and its function.
+    A board whose parameters only need stated validation -- a kind,
+    a default, a range -- and stated derived values states that
+    declaration here instead of repeating a decorated function whose
+    body is the same validate-and-derive shape per board. The row
+    carries the board name and its help text; the signature the
+    command adapter derives arguments from is built from the stated
+    parameters. ``derive`` is ``name=expr;...`` over the validated
+    parameters and ``as_of``, validated at registration like every
+    board expression. Boards whose parameters need a query or a
+    bespoke rule keep the :func:`board` decorator and its function.
     """
+    declared_params = _parse_board_params(board_params)
+    derive_specs = model_assignments(derive) if derive else []
+    known = {"as_of", *(param[0] for param in declared_params)}
+    for derive_name, derive_expr in derive_specs:
+        if not derive_name.isidentifier():
+            fail("bad_board_row", f"board derive {derive_name!r} is not a name")
+        validate_model_expr(
+            derive_expr, known, callables=set(_DERIVE_HELPERS), code="bad_board_row"
+        )
+        known.add(derive_name)
 
-    def declared(session: Session, *, as_of: date) -> None:
-        """Dated-board convention: session and as-of only."""
+    def declared(session: Session, *, as_of: date, **kwargs: object) -> dict[str, object]:
+        """Validate stated parameters and derive stated values."""
+        values: dict[str, object] = {}
+        for param_name, kind, _default, low, high in declared_params:
+            raw = kwargs[param_name]
+            if kind == "int":
+                number = v.parse_int(raw, param_name)
+                values[param_name] = (
+                    v.require_range(number, param_name, int(low), int(high)) if low else number
+                )
+            elif kind == "decimal":
+                values[param_name] = (
+                    v.decimal_range(raw, param_name, low, high)
+                    if low
+                    else v.parse_decimal(raw, param_name)
+                )
+            else:
+                values[param_name] = v.require_text(raw, param_name)
+        env: dict[str, object] = {**_DERIVE_HELPERS, **values, "as_of": as_of}
+        for derive_name, derive_expr in derive_specs:
+            values[derive_name] = model_expr(derive_expr, env)
+            env[derive_name] = values[derive_name]
+        return values
 
+    signature_params = [
+        Parameter("session", Parameter.POSITIONAL_OR_KEYWORD, annotation=Session),
+        Parameter("as_of", Parameter.KEYWORD_ONLY, annotation=date),
+    ]
+    for param_name, kind, default, _low, _high in declared_params:
+        annotation = "int" if kind == "int" else "str"
+        stated_default: object = Parameter.empty
+        if default is not None:
+            stated_default = int(default) if kind == "int" else default
+        signature_params.append(
+            Parameter(
+                param_name,
+                Parameter.KEYWORD_ONLY,
+                annotation=annotation,
+                default=stated_default,
+            )
+        )
+    declared.__signature__ = Signature(  # type: ignore[attr-defined]
+        signature_params, return_annotation=Payload
+    )
     decorate = board(
         query, entry_fields, verdict_rule, count_rules,
         params=params, sort_by=sort_by, keep=keep,
@@ -438,11 +544,5 @@ def board_row(
     run = decorate(declared)
     run.__name__ = name
     run.__doc__ = doc
-    run.__signature__ = Signature(  # type: ignore[attr-defined]
-        [
-            Parameter("session", Parameter.POSITIONAL_OR_KEYWORD, annotation=Session),
-            Parameter("as_of", Parameter.KEYWORD_ONLY, annotation=date),
-        ],
-        return_annotation=Payload,
-    )
+    run.__signature__ = declared.__signature__  # type: ignore[attr-defined]
     return run

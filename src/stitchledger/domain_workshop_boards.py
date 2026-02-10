@@ -8,15 +8,11 @@ in the dated envelope.
 
 from __future__ import annotations
 
-from datetime import date
-
 from stitchledger import domain_dispatch as dd
-from stitchledger.boards import board, board_row
-from stitchledger.errors import out_of_range
-from stitchledger.store import Session
+from stitchledger.boards import board_row
 
-
-@board(
+wash_batch_board = board_row(
+    "wash_batch_board",
     "SELECT r.process, COUNT(b.id) AS batches,"
     " SUM(CASE WHEN b.status = 'done' THEN 1 ELSE 0 END) AS done_batches,"
     " SUM(CASE WHEN b.status = 'failed' THEN 1 ELSE 0 END) AS failed_batches,"
@@ -36,18 +32,16 @@ from stitchledger.store import Session
     "'wash_failures' if total('failed_batches') else 'wash_clean'",
     "days=days; processes=len(entries); failed_batches=total('failed_batches')",
     params=("as_of", "window", "as_of", "as_of", "window", "as_of"),
-)
-def wash_batch_board(session: Session, *, as_of: date, days: int = 90) -> dict[str, str]:
-    """Wash batch outcomes and shrinkage against recipe target.
+    board_params="days:int=90:7..365",
+    derive="window=day_modifier(days, '-')",
+    doc="""Wash batch outcomes and shrinkage against recipe target.
 
     Shrinkage drifting from target changes garment measurements
     after cutting, so average actual shrinkage sits beside the
     recipe target per process. Failed batches count separately
     from done because rewash consumes the same machines twice.
-    """
-    if not 7 <= days <= 365:
-        raise out_of_range("days must be between 7 and 365", field="days")
-    return {"window": f"-{days} days"}
+    """,
+)
 
 label_batch_board = board_row(
     "label_batch_board",
