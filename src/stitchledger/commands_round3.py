@@ -4,19 +4,7 @@ from __future__ import annotations
 
 from stitchledger.command_types import Arg, Command
 from stitchledger.commands_commercial import commercial_commands
-from stitchledger.commands_common import (
-    KEY,
-    domain_rows,
-    finance,
-    production,
-    production_read,
-    production_read_rows,
-    production_rows,
-    query,
-    query_rows,
-    write_rows,
-)
-from stitchledger.commands_common import domain_row as row
+from stitchledger.commands_common import KEY, command_table, domain_rows, production, query_rows
 from stitchledger.domain_attendance import attendance_impact, skill_matrix, training_plan
 from stitchledger.domain_capacity_profile import schedule_capacity_profile
 from stitchledger.domain_energy import energy_board, meter_history
@@ -62,44 +50,47 @@ from stitchledger.domain_washing import (
 
 
 def scheduling_commands() -> list[Command]:
-    return [
-        *write_rows(
-            (
-                "shipment-booking advance",
-                advance_booking,
-                {
-                    "args": (
-                        KEY,
-                        Arg("to_status", required=True, choices=("loaded", "sailed", "arrived")),
-                    )
-                },
-            ),
-            ("shipment-booking reschedule", reschedule_booking),
+    return command_table(
+        (
+            "write",
+            "shipment-booking advance",
+            advance_booking,
+            {
+            "args": (
+            KEY,
+            Arg("to_status", required=True, choices=("loaded", "sailed", "arrived")),
+            )
+            },
         ),
-        row(query, "schedule board", schedule_board, unless="clear"),
-        row(
-            finance,
+        ("write", "shipment-booking reschedule", reschedule_booking),
+        ("query", "schedule board", schedule_board, {"unless": "clear"}),
+        (
+            "finance",
             "freight-quote compare",
             quote_comparison,
-            table="purchase_orders",
-            unless="quoted",
+            {"table": "purchase_orders", "unless": "quoted"},
         ),
-        *query_rows(
-            ("schedule consolidation", consolidation_plan, {"unless": "planned"}),
-            ("schedule tna-slippage", tna_slippage_board, ("blocked_present", "overdue_present")),
-            ("schedule amendment-queue", amendment_queue_board, ("stale_amendments",)),
-            (
-                "schedule capacity-profile",
-                schedule_capacity_profile,
-                ("infeasible_present", "tight_present"),
-            ),
-            (
-                "schedule booking-cutoffs",
-                booking_cutoff_board,
-                ("cutoff_missed_present", "etd_after_ship_present", "cutoff_imminent_present"),
-            ),
+        ("query", "schedule consolidation", consolidation_plan, {"unless": "planned"}),
+        (
+            "query",
+            "schedule tna-slippage",
+            tna_slippage_board,
+            ("blocked_present", "overdue_present"),
         ),
-    ]
+        ("query", "schedule amendment-queue", amendment_queue_board, ("stale_amendments",)),
+        (
+            "query",
+            "schedule capacity-profile",
+            schedule_capacity_profile,
+            ("infeasible_present", "tight_present"),
+        ),
+        (
+            "query",
+            "schedule booking-cutoffs",
+            booking_cutoff_board,
+            ("cutoff_missed_present", "etd_after_ship_present", "cutoff_imminent_present"),
+        ),
+    )
 
 
 def label_commands() -> list[Command]:
@@ -117,83 +108,70 @@ def label_commands() -> list[Command]:
 
 
 def washing_commands() -> list[Command]:
-    return [
-        *production_rows(
-            ("wash-batch complete", complete_wash, {"unless": "pass"}),
-            ("wash-batch fail", fail_wash),
-        ),
-        *query_rows(
-            ("wash-recipe cost", recipe_cost),
-            ("wash board", wash_board, {"unless": "clear"}),
-            ("wash shrinkage", shrinkage_trend, {"unless": "within"}),
-        ),
-        row(
-            production_read,
-            "wash process-board",
-            wash_process_board,
-            negative=("shrinkage_over_target",),
-        ),
-    ]
+    return command_table(
+        ("production", "wash-batch complete", complete_wash, {"unless": "pass"}),
+        ("production", "wash-batch fail", fail_wash),
+        ("query", "wash-recipe cost", recipe_cost),
+        ("query", "wash board", wash_board, {"unless": "clear"}),
+        ("query", "wash shrinkage", shrinkage_trend, {"unless": "within"}),
+        ("production_read", "wash process-board", wash_process_board, ("shrinkage_over_target",)),
+    )
 
 
 def stock_ageing_commands() -> list[Command]:
-    return [
-        *query_rows(
-            ("fabric ageing", fabric_ageing, {"unless": "current"}),
-            ("trim cover", trim_cover, {"unless": "covered"}),
-            ("remnant plan", remnant_plan, {"unless": "usable"}),
-        )
-    ]
+    return command_table(
+        ("query", "fabric ageing", fabric_ageing, {"unless": "current"}),
+        ("query", "trim cover", trim_cover, {"unless": "covered"}),
+        ("query", "remnant plan", remnant_plan, {"unless": "usable"}),
+    )
 
 
 def people_commands() -> list[Command]:
-    return [
-        row(
-            production_read, "sewing-line attendance", attendance_impact, unless="normal"
-        ),
-        row(query, "people skill-matrix", skill_matrix, unless="covered"),
-        row(production_read, "people training-plan", training_plan, unless="at_target"),
-    ]
+    return command_table(
+        ("production_read", "sewing-line attendance", attendance_impact, {"unless": "normal"}),
+        ("query", "people skill-matrix", skill_matrix, {"unless": "covered"}),
+        ("production_read", "people training-plan", training_plan, {"unless": "at_target"}),
+    )
 
 
 def maintenance_commands() -> list[Command]:
-    return [
-        *production_rows(("maintenance-job complete", complete_job)),
-        row(production_read, "machine board", machine_board, unless="covered"),
-        row(query, "machine history", machine_history, unless="recorded"),
-        *production_read_rows(
-            (
-                "machine downtime-pareto",
-                downtime_pareto_board,
-                ("concentrated_downtime",),
-            ),
-            (
-                "maintenance backlog",
-                maintenance_backlog_board,
-                ("backlog_stale", "overdue_present"),
-            ),
-            (
-                "machine replacement-candidates",
-                replacement_candidates,
-                ("replacement_due", "watch_present"),
-            ),
+    return command_table(
+        ("production", "maintenance-job complete", complete_job),
+        ("production_read", "machine board", machine_board, {"unless": "covered"}),
+        ("query", "machine history", machine_history, {"unless": "recorded"}),
+        (
+            "production_read",
+            "machine downtime-pareto",
+            downtime_pareto_board,
+            ("concentrated_downtime",),
         ),
-    ]
+        (
+            "production_read",
+            "maintenance backlog",
+            maintenance_backlog_board,
+            ("backlog_stale", "overdue_present"),
+        ),
+        (
+            "production_read",
+            "machine replacement-candidates",
+            replacement_candidates,
+            ("replacement_due", "watch_present"),
+        ),
+    )
 
 
 def energy_commands() -> list[Command]:
-    return [
-        row(production_read, "energy board", energy_board, unless="recorded"),
-        row(query, "utility-meter history", meter_history, unless="recorded"),
-        *production_read_rows(
-            ("energy peak-demand", peak_demand_board, ("peak_spike_present",)),
-            (
-                "energy meter-freshness",
-                meter_freshness_board,
-                ("stale_meter_present",),
-            ),
+    return command_table(
+        ("production_read", "energy board", energy_board, {"unless": "recorded"}),
+        ("query", "utility-meter history", meter_history, {"unless": "recorded"}),
+        ("production_read", "energy peak-demand", peak_demand_board, ("peak_spike_present",)),
+        (
+            "production_read",
+            "energy meter-freshness",
+            meter_freshness_board,
+            ("stale_meter_present",),
         ),
-    ]
+    )
 
 
 def round3_commands() -> list[Command]:

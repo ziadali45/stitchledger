@@ -303,3 +303,45 @@ quality_rows = _bound_rows(quality)
 query_rows = _bound_rows(query)
 write_rows = _bound_rows(write)
 approve_rows = _bound_rows(approve)
+
+
+# One command table: each entry states its permission binder by name
+# beside the path, so a family mixing binders is one declared table in
+# command order instead of alternating binder blocks. A raw binder
+# call (a bespoke handler or explicit arguments) is a Command already
+# and passes through in place.
+_ROW_BINDERS: dict[str, Callable[..., list[Command]]] = {
+    "approve": approve_rows,
+    "fabric": fabric_rows,
+    "fabric_read": fabric_read_rows,
+    "finance": finance_rows,
+    "production": production_rows,
+    "production_read": production_read_rows,
+    "quality": quality_rows,
+    "query": query_rows,
+    "write": write_rows,
+}
+
+
+def command_table(*entries: object) -> list[Command]:
+    """Build one declared command table in entry order.
+
+    A tuple entry is ``(binder, path, function, ...)`` with the same
+    negative-verdict tuple and options dict a domain row carries;
+    the binder name must be a declared permission binder, refused
+    loudly at import rather than silently defaulting. A Command
+    entry passes through unchanged.
+    """
+    commands: list[Command] = []
+    for entry in entries:
+        if isinstance(entry, Command):
+            commands.append(entry)
+            continue
+        if not isinstance(entry, tuple) or len(entry) < 3:
+            raise ValueError(f"command table entry must state binder, path, function: {entry!r}")
+        binder_name = entry[0]
+        rows = _ROW_BINDERS.get(binder_name) if isinstance(binder_name, str) else None
+        if rows is None:
+            raise ValueError(f"unknown command binder {binder_name!r}")
+        commands.extend(rows(entry[1:]))  # type: ignore[arg-type]
+    return commands
