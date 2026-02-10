@@ -14,12 +14,11 @@ knit fabric cut before it settles grows back on the table.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import date
 from decimal import Decimal
 
 from stitchledger import domain_dispatch as dd
 from stitchledger import validate as v
-from stitchledger.boards import board
+from stitchledger.boards import board_row
 from stitchledger.render import BoardResult, Payload
 from stitchledger.store import Session, row_decimal
 
@@ -210,7 +209,8 @@ def reservation_continuity_board(session: Session, *, min_dominant_bp: int = 900
     }
 
 
-@board(
+relaxation_board = board_row(
+    "relaxation_board",
     "SELECT code, fabric_code, colour, shade_lot, length_m,"
     " received_date, status FROM fabric_rolls"
     " WHERE status IN ('received', 'inspected', 'reserved')"
@@ -239,14 +239,12 @@ def reservation_continuity_board(session: Session, *, min_dominant_bp: int = 900
     "   if item['_state'] == 'undated'))",
     keep="age_days is None or age_days < window",
     sort_by="(age_days is None, received_date, code)",
-)
-def relaxation_board(
-    session: Session, *, as_of: date, relaxation_days: int = 2
-) -> dict[str, int]:
-    """Received rolls still inside their relaxation window before cutting.
+    board_params="relaxation_days:int=2:0..30",
+    derive="window=relaxation_days",
+    doc="""Received rolls still inside their relaxation window before cutting.
 
     Knit rolls are unrolled and left to settle; cutting inside the
     window bakes growth into the panel. Rolls with no received date
     are counted separately -- unknown age is not ready age.
-    """
-    return {"window": v.require_range(relaxation_days, "relaxation_days", 0, 30)}
+    """,
+)

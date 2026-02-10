@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
-from datetime import date
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.boards import board
+from stitchledger.boards import board_row
 from stitchledger.domain_fabric import roll_position
 from stitchledger.errors import refuse
 from stitchledger.records import create_record, fetch_record
@@ -85,7 +84,8 @@ def remnant_stock(session: Session, *, colour: str | None = "") -> Payload:
     return {"rows": result, "total_available_m": str(remnant_stock_total)}
 
 
-@board(
+shade_risk = board_row(
+    "shade_risk",
     "SELECT f.fabric_code, f.colour, f.shade_lot, COUNT(*) AS rolls,"
     " COALESCE(dec_sum(f.inspected_m), '0') AS inspected_total,"
     " COALESCE(dec_sum(held.metres), '0') AS held_total,"
@@ -112,15 +112,13 @@ def remnant_stock(session: Session, *, colour: str | None = "") -> Payload:
     "'risk_present' if n_where('verdict', 'risk') else 'no_shade_risk'",
     "required_m=str(required); lots=len(entries);"
     " risk_lots=n_where('verdict', 'risk')",
-)
-def shade_risk(
-    session: Session, *, as_of: date, required_m: object = "1236"
-) -> dict[str, object]:
-    """Shade lots whose free metres cannot cover a typical order lay.
+    board_params="required_m:decimal=1236:0..1000000",
+    derive="required=required_m",
+    doc="""Shade lots whose free metres cannot cover a typical order lay.
 
     Continuity risk is a lot with some free fabric but less than the
     requirement: the next order in that shade would force mixing lots
     or a re-dye. Aged lots (oldest roll received over 90 days ago)
     are flagged on the same board for store rotation.
-    """
-    return {"required": v.decimal_range(required_m, "required_m", "0", "1000000")}
+    """,
+)

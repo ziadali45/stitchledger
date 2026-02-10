@@ -8,11 +8,7 @@ timestamps the ledgers do not carry.
 
 from __future__ import annotations
 
-from datetime import date
-
-from stitchledger.boards import board, board_row
-from stitchledger.errors import out_of_range
-from stitchledger.store import Session
+from stitchledger.boards import board_row
 
 shade_lot_fragmentation = board_row(
     "shade_lot_fragmentation",
@@ -41,7 +37,8 @@ shade_lot_fragmentation = board_row(
 )
 
 
-@board(
+trim_cover_days = board_row(
+    "trim_cover_days",
     "SELECT ts.item_code, SUM(ts.quantity) AS on_hand, ts.unit,"
     " (SELECT dec_max(b.consumption) FROM bom_lines b"
     "   WHERE b.item_code = ts.item_code AND b.item_kind = 'trim') AS per_piece"
@@ -56,17 +53,15 @@ shade_lot_fragmentation = board_row(
     " else 'cover_low' if _cover < 7 else 'cover_ok'",
     "'trim_cover_low' if n_state('cover_low') else 'trim_cover_ok'",
     "daily_pieces=daily_pieces; trim_items=len(entries); cover_low=n_state('cover_low')",
-)
-def trim_cover_days(session: Session, *, as_of: date, daily_pieces: int = 1000) -> None:
-    """Trim stock cover in days at a stated daily piece rate.
+    board_params="daily_pieces:int=1000:1..10000000",
+    doc="""Trim stock cover in days at a stated daily piece rate.
 
     Labels, buttons and thread stop sewing as surely as fabric;
     cover divides on-hand quantity by daily consumption per piece
     from the BOM, naming items under seven days before they halt a
     line mid-order.
-    """
-    if daily_pieces <= 0:
-        raise out_of_range("daily_pieces must be positive", field="daily_pieces")
+    """,
+)
 
 
 bundle_ageing_board = board_row(

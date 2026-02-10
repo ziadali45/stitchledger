@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from stitchledger.boards import board
+from stitchledger.boards import board, board_row
 from stitchledger.engine import grouped, model_rows
 from stitchledger.errors import StitchError
 
@@ -85,3 +85,34 @@ def test_board_field_repeat_refuses_at_declaration() -> None:
             """Repeated field board."""
 
     assert caught.value.code == "bad_board_row"
+
+
+@pytest.mark.parametrize(
+    ("board_params", "derive"),
+    [
+        # Unknown parameter kind.
+        ("days:integer=30:1..90", ""),
+        # Repeated parameter.
+        ("days:int=30:1..90; days:int=7:1..30", ""),
+        # Range on a text parameter.
+        ("label:str=x:1..9", ""),
+        # Derive typo: unknown parameter name.
+        ("days:int=30:1..90", "window_modifier=day_modifier(dayz, '-')"),
+        # Derive typo: unknown helper.
+        ("days:int=30:1..90", "window_modifier=day_modifer(days, '-')"),
+    ],
+)
+def test_board_row_parameter_typo_refuses_at_declaration(
+    board_params: str, derive: str
+) -> None:
+    with pytest.raises(StitchError) as caught:
+        board_row(
+            "probe_board",
+            "SELECT code FROM probe",
+            "code",
+            "'ok'",
+            board_params=board_params,
+            derive=derive,
+        )
+    assert caught.value.code == "bad_board_row"
+    assert caught.value.exit_code == 2

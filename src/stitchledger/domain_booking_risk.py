@@ -2,14 +2,10 @@
 
 from __future__ import annotations
 
-from datetime import date
+from stitchledger.boards import board_row
 
-from stitchledger import validate as v
-from stitchledger.boards import board
-from stitchledger.store import Session
-
-
-@board(
+booking_cutoff_board = board_row(
+    "booking_cutoff_board",
     "SELECT bk.code AS booking, bk.carrier, bk.method, bk.etd, bk.eta,"
     " bk.cutoff_date, bk.status, po.code AS po, po.quantity, po.ship_date,"
     " COALESCE((SELECT SUM(c.quantity) FROM cartons c WHERE c.po_id = po.id"
@@ -36,14 +32,13 @@ from stitchledger.store import Session
     " cutoff_missed=n_state('cutoff_missed');"
     " cutoff_imminent=n_state('cutoff_imminent');"
     " etd_after_ship=n_state('etd_after_ship')",
-)
-def booking_cutoff_board(session: Session, *, as_of: date, horizon_days: int = 14) -> dict[str,int]:
-    """Active bookings against cutoff, ship date and packed quantity.
+    board_params="horizon_days:int=14:0..365",
+    derive="horizon=horizon_days",
+    doc="""Active bookings against cutoff, ship date and packed quantity.
 
     A booked or confirmed booking past cutoff has missed its vessel
     whether or not anyone cancelled it. An ETD after the order ship
     date is late by construction. Loaded bookings are past the
     cutoff question and report as loaded.
-    """
-    horizon = v.require_range(v.parse_int(horizon_days, "horizon_days"), "horizon_days", 0, 365)
-    return {"horizon": horizon}
+    """,
+)

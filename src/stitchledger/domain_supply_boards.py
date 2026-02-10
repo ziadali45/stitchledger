@@ -8,15 +8,11 @@ envelope as production boards, with thresholds stated in code.
 
 from __future__ import annotations
 
-from datetime import date
-
 from stitchledger import domain_dispatch as dd
-from stitchledger.boards import board, board_row
-from stitchledger.errors import out_of_range
-from stitchledger.store import Session
+from stitchledger.boards import board_row
 
-
-@board(
+machine_downtime_pareto = board_row(
+    "machine_downtime_pareto",
     "SELECT machine_kind, jobs, downtime_minutes, breakdown_minutes,"  # noqa: S608
     " maintenance_cost_cents, machines_affected,"
     " SUM(downtime_minutes) OVER (ORDER BY downtime_minutes DESC, machine_kind"
@@ -42,20 +38,16 @@ from stitchledger.store import Session
     "days=days; machine_kinds=len(entries);"
     " total_downtime_minutes=total('downtime_minutes')",
     params=("as_of", "window_modifier", "as_of"),
-)
-def machine_downtime_pareto(
-    session: Session, *, as_of: date, days: int = 90
-) -> dict[str, object]:
-    """Completed maintenance downtime by machine kind, Pareto ordered.
+    board_params="days:int=90:7..365",
+    derive="window_modifier=day_modifier(days, '-')",
+    doc="""Completed maintenance downtime by machine kind, Pareto ordered.
 
     Downtime minutes concentrate in a few machine kinds; cumulative
     share shows how many kinds account for most lost time, which is
     where spares stocking and preventive intervals should change
     first. Breakdown and preventive downtime stay separate columns.
-    """
-    if not 7 <= days <= 365:
-        raise out_of_range("days must be between 7 and 365", field="days")
-    return {"window_modifier": f"-{days} days"}
+    """,
+)
 
 
 maintenance_overdue_board = board_row(
@@ -85,7 +77,8 @@ maintenance_overdue_board = board_row(
 )
 
 
-@board(
+utility_cost_board = board_row(
+    "utility_cost_board",
     "SELECT m.kind AS utility_kind, m.unit, COUNT(*) AS readings,"
     " COUNT(DISTINCT m.id) AS meters,"
     " dec_sum(r.consumption) AS consumption,"
@@ -102,20 +95,16 @@ maintenance_overdue_board = board_row(
     "days=days; utility_kinds=len(entries);"
     " total_cost_cents=total('cost_cents')",
     params=("as_of", "window_modifier", "as_of"),
-)
-def utility_cost_board(
-    session: Session, *, as_of: date, days: int = 30
-) -> dict[str, object]:
-    """Metered utility consumption and cost by kind over a window.
+    board_params="days:int=30:1..366",
+    derive="window_modifier=day_modifier(days, '-')",
+    doc="""Metered utility consumption and cost by kind over a window.
 
     Electricity, water, gas and diesel bill on different units, so
     consumption stays per kind while cost share compares them.
     Void readings are excluded; a kind with no readings in the
     window is absent rather than reported as zero use.
-    """
-    if not 1 <= days <= 366:
-        raise out_of_range("days must be between 1 and 366", field="days")
-    return {"window_modifier": f"-{days} days"}
+    """,
+)
 
 
 subcontractor_performance_board = board_row(

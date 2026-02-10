@@ -8,15 +8,11 @@ in one dated envelope beside the production boards.
 
 from __future__ import annotations
 
-from datetime import date
-
 from stitchledger import domain_dispatch as dd
-from stitchledger.boards import board, board_row
-from stitchledger.errors import out_of_range
-from stitchledger.store import Session
+from stitchledger.boards import board_row
 
-
-@board(
+freight_quote_board = board_row(
+    "freight_quote_board",
     "SELECT origin, destination, method, COUNT(*) AS quotes,"
     " COUNT(DISTINCT carrier) AS carriers,"
     " MIN(rate_cents_per_cbm) AS cheapest,"
@@ -37,23 +33,20 @@ from stitchledger.store import Session
     "expiring_days=expiring_days; lanes=len(entries);"
     " already_expired=total('already_expired')",
     params=("as_of", "as_of", "expiring_window", "as_of"),
-)
-def freight_quote_board(
-    session: Session, *, as_of: date, expiring_days: int = 14
-) -> dict[str, str]:
-    """Active freight quotes by lane and method with rate spread.
+    board_params="expiring_days:int=14:0..180",
+    derive="expiring_window=day_modifier(expiring_days, '+')",
+    doc="""Active freight quotes by lane and method with rate spread.
 
     The cheapest quote on a lane is only usable while valid; spread
     between cheapest and dearest active rate prices carrier choice,
     and quotes expiring inside the window are counted before the
     lane goes unpriced mid-booking.
-    """
-    if not 0 <= expiring_days <= 180:
-        raise out_of_range("expiring_days must be between 0 and 180", field="expiring_days")
-    return {"expiring_window": f"+{expiring_days} days"}
+    """,
+)
 
 
-@board(
+booking_cutoff_board = board_row(
+    "booking_cutoff_board",
     "SELECT carrier, method, COUNT(*) AS bookings,"
     " COUNT(DISTINCT po_id) AS orders,"
     " MIN(cutoff_date) AS nearest_cutoff,"
@@ -72,23 +65,20 @@ def freight_quote_board(
     " cutoff_passed=total('cutoff_passed');"
     " cutoff_within_week=total('cutoff_within_week')",
     params=("as_of", "as_of", "as_of", "as_of", "horizon_window"),
-)
-def booking_cutoff_board(
-    session: Session, *, as_of: date, horizon_days: int = 21
-) -> dict[str, str]:
-    """Open bookings whose cargo cutoff falls inside the horizon.
+    board_params="horizon_days:int=21:1..180",
+    derive="horizon_window=day_modifier(horizon_days, '+')",
+    doc="""Open bookings whose cargo cutoff falls inside the horizon.
 
     Cutoff, not sailing date, is the factory's deadline: cartons
     must be packed, inspected and trucked before it. Bookings are
     grouped by carrier and method with the nearest cutoff named,
     and overdue cutoffs on unshipped bookings count separately.
-    """
-    if not 1 <= horizon_days <= 180:
-        raise out_of_range("horizon_days must be between 1 and 180", field="horizon_days")
-    return {"horizon_window": f"+{horizon_days} days"}
+    """,
+)
 
 
-@board(
+lc_milestone_board = board_row(
+    "lc_milestone_board",
     "SELECT po.code AS po, COUNT(*) AS milestones,"
     " SUM(m.amount_cents) AS amount_cents,"
     " SUM(CASE WHEN m.due_date < ? THEN m.amount_cents ELSE 0 END)"
@@ -105,19 +95,15 @@ def booking_cutoff_board(
     "horizon_days=horizon_days; orders=len(entries);"
     " overdue_cents=total('overdue_cents')",
     params=("as_of", "as_of", "horizon_window"),
-)
-def lc_milestone_board(
-    session: Session, *, as_of: date, horizon_days: int = 30
-) -> dict[str, str]:
-    """Unpaid letter-of-credit milestones due inside the horizon, by order.
+    board_params="horizon_days:int=30:1..366",
+    derive="horizon_window=day_modifier(horizon_days, '+')",
+    doc="""Unpaid letter-of-credit milestones due inside the horizon, by order.
 
     Milestone cash follows documents and shipment events; overdue
     milestones are money earned but not claimed. Amounts group by
     purchase order so merchandising chases the largest claim first.
-    """
-    if not 1 <= horizon_days <= 366:
-        raise out_of_range("horizon_days must be between 1 and 366", field="horizon_days")
-    return {"horizon_window": f"+{horizon_days} days"}
+    """,
+)
 
 
 penalty_exposure_board = board_row(

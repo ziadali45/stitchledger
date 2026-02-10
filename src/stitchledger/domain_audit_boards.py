@@ -7,14 +7,9 @@ aggregate the inspection ledger by order for that decision."""
 
 from __future__ import annotations
 
-from datetime import date
-
 from stitchledger import domain_dispatch as dd
-from stitchledger import validate as v
-from stitchledger.boards import board, board_row
+from stitchledger.boards import board_row
 from stitchledger.domain_dispatch import OPEN_PO_WHERE
-from stitchledger.errors import out_of_range
-from stitchledger.store import Session
 
 final_audit_readiness = board_row(
     "final_audit_readiness",
@@ -45,7 +40,8 @@ final_audit_readiness = board_row(
 )
 
 
-@board(
+defect_escape_board = board_row(
+    "defect_escape_board",
     "SELECT po.code AS po, b.code AS buyer, po.ship_date,"  # noqa: S608
     " COALESCE((SELECT SUM(c.quantity) FROM cartons c"
     "   WHERE c.po_id = po.id AND c.status != 'held'), 0) AS packed,"
@@ -88,11 +84,9 @@ final_audit_readiness = board_row(
     " critical_defects=total('critical_defects')",
     sort_by="(expected_escapes is None,"
     " -expected_escapes if expected_escapes is not None else dec(0), po)",
-)
-def defect_escape_board(
-    session: Session, *, as_of: date, escape_threshold: str = "5"
-) -> dict[str, object]:
-    """Expected defect escapes in packed quantity, per open order.
+    board_params="escape_threshold:decimal=5:0..1000000000",
+    derive="threshold=escape_threshold",
+    doc="""Expected defect escapes in packed quantity, per open order.
 
     A final inspection samples; the packed remainder ships unsampled.
     Expected escapes apply the closed-final defect rate to packed
@@ -104,8 +98,5 @@ def defect_escape_board(
     critical escape outweighs the rate arithmetic. The estimate is
     stated as such: multiple finals pool their samples, and packed
     quantity excludes held cartons.
-    """
-    threshold = v.parse_decimal(escape_threshold, "escape_threshold")
-    if threshold <= 0:
-        raise out_of_range("escape_threshold must be positive", field="escape_threshold")
-    return {"threshold": threshold}
+    """,
+)

@@ -7,14 +7,10 @@ rework queue."""
 
 from __future__ import annotations
 
-from datetime import date
+from stitchledger.boards import board_row
 
-from stitchledger import validate as v
-from stitchledger.boards import board
-from stitchledger.store import Session
-
-
-@board(
+rework_economics_board = board_row(
+    "rework_economics_board",
     "SELECT defect_code, orders, pieces, oldest_opened, newest_opened,"
     " SUM(pieces) OVER (ORDER BY oldest_opened, defect_code"
     "   ROWS UNBOUNDED PRECEDING) AS cumulative_pieces FROM ("
@@ -44,39 +40,15 @@ from stitchledger.store import Session
     " saving_vs_scrap_cents=total('pieces') * (scrap_rate - rework_rate);"
     " days_to_clear=int(ceil(total('pieces') / capacity)"
     "   if total('pieces') else 0)",
-)
-def rework_economics_board(
-    session: Session,
-    *,
-    as_of: date,
-    rework_cents_per_piece: int,
-    scrap_cents_per_piece: int,
-    daily_capacity_pieces: int = 100,
-) -> dict[str, int]:
-    """Open rework queue by defect code: cost, scrap alternative, clearance.
+    board_params="rework_cents_per_piece:int:0..10000000;"
+    " scrap_cents_per_piece:int:0..10000000; daily_capacity_pieces:int=100:1..10000000",
+    derive="rework_rate=rework_cents_per_piece; scrap_rate=scrap_cents_per_piece;"
+    " capacity=daily_capacity_pieces",
+    doc="""Open rework queue by defect code: cost, scrap alternative, clearance.
 
     Codes clear oldest-first at the stated daily capacity, so each
     row states the day its pieces finish if nothing new arrives.
     Rework cost is compared with scrapping the same pieces at the
     stated garment value, code by code and in total.
-    """
-    return {
-        "rework_rate": v.require_range(
-            v.parse_int(rework_cents_per_piece, "rework_cents_per_piece"),
-            "rework_cents_per_piece",
-            0,
-            10_000_000,
-        ),
-        "scrap_rate": v.require_range(
-            v.parse_int(scrap_cents_per_piece, "scrap_cents_per_piece"),
-            "scrap_cents_per_piece",
-            0,
-            10_000_000,
-        ),
-        "capacity": v.require_range(
-            v.parse_int(daily_capacity_pieces, "daily_capacity_pieces"),
-            "daily_capacity_pieces",
-            1,
-            10_000_000,
-        ),
-    }
+    """,
+)
