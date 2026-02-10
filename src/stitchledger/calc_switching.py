@@ -33,21 +33,6 @@ def _aoq_pct(lot: int, sample: int, accept: int, rate_pct: Decimal) -> Decimal:
     return pa * rate_pct * Decimal(lot - sample) / Decimal(lot)
 
 
-@C("lot_size:i sample_size:i accept_no:i defect_rate_pct")
-def aoq(values: Values) -> dict[str, object]:
-    """Average outgoing quality and total inspection under rectifying."""
-    lot, sample, accept = _plan(values)
-    rate_pct = v.decimal_range(
-        values.decimal("defect_rate_pct"), "defect_rate_pct", "0", "100", allow_zero=True
-    )
-    pa = poisson_acceptance(sample, accept, rate_pct / 100)
-    ati = Decimal(sample) + (1 - pa) * Decimal(lot - sample)
-    return {
-        "acceptance_probability": v.quantize(pa, "0.0001"),
-        "aoq_pct": v.quantize(_aoq_pct(lot, sample, accept, rate_pct), "0.0001"),
-        "average_total_inspection": v.quantize(ati, "0.01"),
-        "screening_share_pct": v.quantize((1 - pa) * 100),
-    }
 
 
 @C("lot_size:i sample_size:i accept_no:i")
@@ -70,6 +55,19 @@ def aoql(values: Values) -> dict[str, object]:
 
 
 _SWITCHING_ROWS_1 = model_rows("quality",
+    "aoq|lot_size:i sample_size:i accept_no:i defect_rate_pct|"
+    "lot:positive_int:lot_size,sample:positive_int:sample_size,accept:integer:accept_no,"
+    "defect_rate_pct:decimal:defect_rate_pct|"
+    "!2:sample_exceeds_lot:sample_size cannot exceed lot_size::sample > lot;"
+    "!2:accept_exceeds_sample:accept_no cannot exceed sample_size::accept > sample;"
+    "rate_pct=v.decimal_range(defect_rate_pct, 'defect_rate_pct', '0', '100', "
+    "allow_zero=True);pa=poisson_acceptance(sample, accept, rate_pct / 100);"
+    "ati=Decimal(sample) + (1 - pa) * Decimal(lot - sample)|-|"
+    "acceptance_probability=v.quantize(pa, '0.0001');"
+    "aoq_pct=v.quantize(pa * rate_pct * Decimal(lot - sample) / Decimal(lot), '0.0001');"
+    "average_total_inspection=v.quantize(ati, '0.01');"
+    "screening_share_pct=v.quantize((1 - pa) * 100)|"
+    "Average outgoing quality and total inspection under rectifying.",
     "double-sampling-asn|sample1:i accept1:i reject1:i sample2:i defect_rate_pct|"
     "first:positive_int:sample1,accept1:integer:accept1,reject1:positive_int:reject1,"
     "second:positive_int:sample2,defect_rate_pct:decimal:defect_rate_pct|"
