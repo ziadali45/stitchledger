@@ -16,11 +16,7 @@ it costs pieces.
 
 from __future__ import annotations
 
-from datetime import date, timedelta
-
-from stitchledger import validate as v
-from stitchledger.boards import board, board_row
-from stitchledger.store import Session
+from stitchledger.boards import board_row
 
 _SKILLS_SQL = (
     "WITH skills(skill) AS (VALUES ('sewing'), ('overlock'), ('flatlock'),"
@@ -57,7 +53,8 @@ skill_coverage_board = board_row(
 )
 
 
-@board(
+cross_training_plan = board_row(
+    "cross_training_plan",
     _SKILLS_SQL  # noqa: S608
     + " SELECT skills.skill,"
     " COUNT(DISTINCT c.operator_code) AS certified,"
@@ -85,21 +82,20 @@ skill_coverage_board = board_row(
     " total_deficit=total('deficit'); unfillable=total('unfillable')",
     keep="deficit > 0",
     sort_by="(-deficit, skill)",
-)
-def cross_training_plan(
-    session: Session, *, as_of: date, target_per_skill: int = 3
-) -> dict[str, int]:
-    """Deficit per skill against target depth, with named trainee candidates.
+    board_params="target_per_skill:int=3:1..50",
+    derive="target=target_per_skill",
+    doc="""Deficit per skill against target depth, with named trainee candidates.
 
     Candidates are active grade A/B line operators not already
     certified in the skill, best grade first; a plan that names
     nobody is a wish, so each deficit carries its people or states
     that the roster cannot fill it.
-    """
-    return {"target": v.require_range(target_per_skill, "target_per_skill", 1, 50)}
+    """,
+)
 
 
-@board(
+absence_risk_board = board_row(
+    "absence_risk_board",
     "SELECT l.code AS line, l.operators AS staffed, l.status,"
     " COUNT(pe.id) AS entry_hours,"
     " COALESCE(SUM(pe.operators_present), 0) AS present_hours,"
@@ -126,14 +122,8 @@ def cross_training_plan(
     " at_risk_lines=sorted(names_where('state', 'high_absence', 'line'))",
     params=("as_of", "window_modifier", "as_of"),
     sort_by="(dec(attendance_rate_pct), line)",
+    board_params="window_days:int=30:7..180",
+    derive="window=window_days; window_modifier=day_modifier(window, '-');"
+    " since=date_shift(as_of, -window)",
+    doc="Attendance rate per line from recorded operator-hours, worst first.",
 )
-def absence_risk_board(
-    session: Session, *, as_of: date, window_days: int = 30
-) -> dict[str, object]:
-    """Attendance rate per line from recorded operator-hours, worst first."""
-    window = v.require_range(window_days, "window_days", 7, 180)
-    return {
-        "window": window,
-        "window_modifier": f"-{window} days",
-        "since": (as_of - timedelta(days=window)).isoformat(),
-    }

@@ -7,16 +7,12 @@ matrix coverage and the handling weight cap in one set-based query.
 
 from __future__ import annotations
 
-from datetime import date
-
 from stitchledger import domain_dispatch as dd
-from stitchledger import validate as v
-from stitchledger.boards import board
+from stitchledger.boards import board_row
 from stitchledger.domain_dispatch import OPEN_PO_WHERE
-from stitchledger.store import Session
 
-
-@board(
+packing_integrity_board = board_row(
+    "packing_integrity_board",
     "SELECT po.code AS po, po.quantity AS ordered, po.ship_date, po.status,"  # noqa: S608
     " COUNT(c.id) AS cartons,"
     " COALESCE(SUM(c.quantity), 0) AS packed_pieces,"
@@ -55,11 +51,9 @@ from stitchledger.store import Session
     " packed_pieces=total('packed_pieces');"
     " packed_pct=pct_text(total('packed_pieces'), total('ordered_pieces'))",
     params=("weight_cap_text",),
-)
-def packing_integrity_board(
-    session: Session, *, as_of: date, max_carton_kg: str = "25"
-) -> dict[str, object]:
-    """Packed cartons audited against open orders, colour matrix and weight cap.
+    board_params="max_carton_kg:decimal=25:0..1000",
+    derive="weight_cap=max_carton_kg; weight_cap_text=str(weight_cap)",
+    doc="""Packed cartons audited against open orders, colour matrix and weight cap.
 
     Per-order plans judge one order at a time; this board judges the
     packing floor. For every confirmed or in-production order it
@@ -71,6 +65,5 @@ def packing_integrity_board(
     than ordered is work in progress and answers as incomplete, not
     as an error. Shipped cartons are excluded: they have left the
     floor this board audits.
-    """
-    weight_cap = v.decimal_range(max_carton_kg, "max_carton_kg", "0", "1000")
-    return {"weight_cap": weight_cap, "weight_cap_text": str(weight_cap)}
+    """,
+)

@@ -17,7 +17,7 @@ from decimal import Decimal
 
 from stitchledger import domain_dispatch as dd
 from stitchledger import validate as v
-from stitchledger.boards import board
+from stitchledger.boards import board_row
 from stitchledger.dates import business_days_between
 from stitchledger.domain_dispatch import OPEN_PO_WHERE
 from stitchledger.records import fetch_record
@@ -160,7 +160,8 @@ def required_output(
     )
 
 
-@board(
+order_board = board_row(
+    "order_board",
     "SELECT po.code, po.quantity, po.ship_date, po.status,"  # noqa: S608
     " COALESCE(cut.n, 0) AS cut, COALESCE(sewn.n, 0) AS sewn,"
     " COALESCE(packed.n, 0) AS packed, COALESCE(cartoned.n, 0) AS cartoned" + dd.ORDER_FROM +
@@ -188,9 +189,7 @@ def required_output(
     " overdue_orders=int(sum(1 for entry in entries"
     "   if entry['business_days_to_ship'] < 0))",
     params=("cap",),
+    board_params="limit:int=50:1..500",
+    derive="cap=limit",
+    doc="Every open order with stage percentages, soonest ship first.",
 )
-def order_board(
-    session: Session, *, as_of: date, limit: int = 50
-) -> dict[str, int]:
-    """Every open order with stage percentages, soonest ship first."""
-    return {"cap": v.require_range(v.parse_int(limit, "limit"), "limit", 1, 500)}

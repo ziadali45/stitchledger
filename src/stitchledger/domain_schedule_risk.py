@@ -15,7 +15,7 @@ from decimal import Decimal
 
 from stitchledger import domain_dispatch as dd
 from stitchledger import validate as v
-from stitchledger.boards import board
+from stitchledger.boards import board_row
 from stitchledger.domain_booking_risk import booking_cutoff_board
 from stitchledger.domain_dispatch import OPEN_PO_WHERE
 from stitchledger.render import BoardResult, Payload
@@ -136,7 +136,8 @@ def tna_slippage_board(session: Session, *, as_of: date) -> BoardResult:
     }
 
 
-@board(
+amendment_queue_board = board_row(
+    "amendment_queue_board",
     "SELECT a.code, a.kind, a.status, a.new_quantity, a.new_price_cents,"  # noqa: S608
     " a.new_ship_date, substr(a.created_at, 1, 10) AS created_day,"
     " po.code AS po, po.quantity, po.unit_price_cents, po.ship_date,"
@@ -167,23 +168,17 @@ def tna_slippage_board(session: Session, *, as_of: date) -> BoardResult:
     " gross_value_delta_cents=int(sum(abs(entry['value_delta_cents'])"
     "   for entry in entries))",
     sort_by="(-age_days, -abs(value_delta_cents), code)",
-)
-def amendment_queue_board(
-    session: Session, *, as_of: date, stale_days: int = 7
-) -> dict[str, int]:
-    """Open buyer amendments by age and value impact.
+    board_params="stale_days:int=7:0..365",
+    derive="stale_after=stale_days",
+    doc="""Open buyer amendments by age and value impact.
 
     A proposed amendment older than the stale threshold is a buyer
     decision the factory is still planning around; an approved
     amendment not yet applied is a decision already made that the
     order does not yet reflect. Value delta is measured against the
     order as it stands today.
-    """
-    return {
-        "stale_after": v.require_range(
-            v.parse_int(stale_days, "stale_days"), "stale_days", 0, 365
-        )
-    }
+    """,
+)
 
 
 __all__ = ["amendment_queue_board", "booking_cutoff_board", "tna_slippage_board"]

@@ -8,11 +8,7 @@ stated per owner, kind or skill.
 
 from __future__ import annotations
 
-from datetime import date
-
-from stitchledger.boards import board, board_row
-from stitchledger.errors import out_of_range
-from stitchledger.store import Session
+from stitchledger.boards import board_row
 
 tna_slack_board = board_row(
     "tna_slack_board",
@@ -72,7 +68,8 @@ amendment_ageing_board = board_row(
 )
 
 
-@board(
+certificate_horizon_board = board_row(
+    "certificate_horizon_board",
     "SELECT kind, COUNT(*) AS certificates,"
     " SUM(CASE WHEN expiry_date < ? THEN 1 ELSE 0 END) AS already_expired,"
     " SUM(CASE WHEN expiry_date >= ? AND expiry_date <= date(?, ?) THEN 1 ELSE 0 END)"
@@ -90,23 +87,20 @@ amendment_ageing_board = board_row(
     " already_expired=total('already_expired');"
     " expiring_in_horizon=total('expiring_in_horizon')",
     params=("as_of", "as_of", "as_of", "horizon_modifier"),
-)
-def certificate_horizon_board(
-    session: Session, *, as_of: date, horizon_days: int = 90
-) -> dict[str, object]:
-    """Certificates expiring inside the horizon, grouped by kind.
+    board_params="horizon_days:int=90:1..730",
+    derive="horizon_modifier=day_modifier(horizon_days, '+')",
+    doc="""Certificates expiring inside the horizon, grouped by kind.
 
     Social, organic and chemical certificates gate buyer orders;
     renewal lead time means a certificate expiring inside ninety
     days is already work. Expired-but-still-valid-status rows are
     counted separately as the audit finding they would become.
-    """
-    if not 1 <= horizon_days <= 730:
-        raise out_of_range("horizon_days must be between 1 and 730", field="horizon_days")
-    return {"horizon_modifier": f"+{horizon_days} days"}
+    """,
+)
 
 
-@board(
+certification_gap_board = board_row(
+    "certification_gap_board",
     "SELECT skill, COUNT(*) AS certifications,"
     " COUNT(DISTINCT operator_code) AS operators,"
     " SUM(CASE WHEN status = 'active' AND expiry_date >= ? THEN 1 ELSE 0 END)"
@@ -128,17 +122,13 @@ def certificate_horizon_board(
     "horizon_days=horizon_days; skills=len(entries);"
     " cliff_skills=n_state('cliff_risk')",
     params=("as_of", "as_of", "as_of", "horizon_modifier", "as_of", "as_of"),
-)
-def certification_gap_board(
-    session: Session, *, as_of: date, horizon_days: int = 60
-) -> dict[str, object]:
-    """Operator certifications by skill with expiry exposure.
+    board_params="horizon_days:int=60:1..730",
+    derive="horizon_modifier=day_modifier(horizon_days, '+')",
+    doc="""Operator certifications by skill with expiry exposure.
 
     A skill with two certified operators and both expiring inside
     the horizon is a staffing cliff, however healthy today's roster
     looks. Active, expired and expiring counts sit side by side so
     training plans target the skill, not the individual.
-    """
-    if not 1 <= horizon_days <= 730:
-        raise out_of_range("horizon_days must be between 1 and 730", field="horizon_days")
-    return {"horizon_modifier": f"+{horizon_days} days"}
+    """,
+)

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from datetime import date
 
-from stitchledger.boards import board
+from stitchledger.boards import board, board_row
 from stitchledger.errors import out_of_range
 from stitchledger.store import Session
 
@@ -55,7 +55,8 @@ def inspector_workload_board(
     }
 
 
-@board(
+defect_severity_mix = board_row(
+    "defect_severity_mix",
     "SELECT dr.category,"
     " SUM(CASE WHEN dr.severity = 'critical' THEN dr.count ELSE 0 END)"
     "   AS critical,"
@@ -75,22 +76,19 @@ def inspector_workload_board(
     " critical_defects=total('critical');"
     " weighted_total=total('weighted_score')",
     params=("as_of", "window_modifier", "as_of"),
-)
-def defect_severity_mix(
-    session: Session, *, as_of: date, days: int = 90
-) -> dict[str, str]:
-    """Defect counts weighted by severity over the recent window.
+    board_params="days:int=90:7..365",
+    derive="window_modifier=day_modifier(days, '-')",
+    doc="""Defect counts weighted by severity over the recent window.
 
     Critical defects weigh ten, major three, minor one, so a month of
     loose threads cannot outrank a single needle-fragment escape.
     The weighted share by category names where prevention pays first.
-    """
-    if not 7 <= days <= 365:
-        raise out_of_range("days must be between 7 and 365", field="days")
-    return {"window_modifier": f"-{days} days"}
+    """,
+)
 
 
-@board(
+rework_ageing_cost = board_row(
+    "rework_ageing_cost",
     "SELECT defect_code, COUNT(*) AS orders, SUM(quantity) AS pieces,"
     " MIN(opened_date) AS oldest_opened,"
     " SUM(CASE WHEN julianday(?) - julianday(opened_date) > 30"
@@ -103,17 +101,11 @@ def defect_severity_mix(
     "defect_codes=len(entries); open_pieces=total('pieces');"
     " pieces_over_month=total('pieces_over_month');"
     " total_rework_cost_cents=total('pieces') * cost_cents_per_piece",
-)
-def rework_ageing_cost(
-    session: Session, *, as_of: date, cost_cents_per_piece: int = 85
-) -> None:
-    """Open rework pieces aged and priced at a stated piece cost.
+    board_params="cost_cents_per_piece:int=85:1..10000000",
+    doc="""Open rework pieces aged and priced at a stated piece cost.
 
     Rework queues age silently until shipment week; pricing the
     queue by defect code and age bucket turns it into a decision:
     staff the rework table now or pay air freight later.
-    """
-    if cost_cents_per_piece <= 0:
-        raise out_of_range(
-            "cost_cents_per_piece must be positive", field="cost_cents_per_piece"
-        )
+    """,
+)

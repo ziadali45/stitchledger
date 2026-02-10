@@ -9,12 +9,12 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
-from stitchledger.boards import board
+from stitchledger.boards import board, board_row
 from stitchledger.errors import out_of_range
 from stitchledger.store import Session
 
-
-@board(
+line_efficiency_trend = board_row(
+    "line_efficiency_trend",
     "WITH daily AS ("
     " SELECT sl.code AS line, entry_date,"
     "  SUM(produced) AS produced, SUM(defects) AS defects"
@@ -58,11 +58,10 @@ from stitchledger.store import Session
         "recent_start", "recent_start", "recent_start", "recent_start",
         "recent_start", "recent_start", "recent_start",
     ),
-)
-def line_efficiency_trend(
-    session: Session, *, as_of: date, window_days: int = 14
-) -> dict[str, object]:
-    """Sewing-line output trend: recent window against the one before.
+    board_params="window_days:int=14:3..60",
+    derive="window=window_days; recent_start=date_shift(as_of, 1 - window);"
+    " prior_start=date_shift(as_of, 1 - 2 * window)",
+    doc="""Sewing-line output trend: recent window against the one before.
 
     Daily produced totals per line feed a least-squares slope over
     the recent window (exact integer sums, one Decimal division),
@@ -70,15 +69,8 @@ def line_efficiency_trend(
     falling when its slope is negative and recent output is under
     ninety percent of the prior window, so one quiet day alone
     never flags a line.
-    """
-    if not 3 <= window_days <= 60:
-        raise out_of_range("window_days must be between 3 and 60", field="window_days")
-    recent_start = as_of - timedelta(days=window_days - 1)
-    return {
-        "window": window_days,
-        "recent_start": recent_start.isoformat(),
-        "prior_start": (recent_start - timedelta(days=window_days)).isoformat(),
-    }
+    """,
+)
 
 
 @board(
