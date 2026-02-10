@@ -141,8 +141,7 @@ def test_defect_escapes_clear_before_packing(factory: Cli) -> None:
     assert payload["total_expected_escapes"] == "0.00"
 
 
-def test_defect_escapes_packed_without_final_is_unknown_not_zero(factory: Cli) -> None:
-    pack(factory, 1000)
+def test_defect_escapes_packed_without_final_is_unknown_not_zero(factory: Cli, packed: Cli) -> None:
     payload = factory.negative("quality defect-escapes", as_of="2026-03-25")
     assert payload["verdict"] == "uninspected_packed_present"
     assert payload["uninspected_packed_orders"] == ["PO-1"]
@@ -153,9 +152,8 @@ def test_defect_escapes_packed_without_final_is_unknown_not_zero(factory: Cli) -
 
 
 def test_defect_escapes_accepted_lot_still_carries_exposure(
-    factory: Cli, final_accepted: Cli
+    factory: Cli, final_accepted: Cli, packed: Cli
 ) -> None:
-    pack(factory, 1000)
     payload = factory.negative("quality defect-escapes", as_of="2026-03-25")
     assert payload["verdict"] == "escape_risk_present"
     assert payload["escape_risk_orders"] == ["PO-1"]
@@ -172,9 +170,8 @@ def test_defect_escapes_accepted_lot_still_carries_exposure(
 
 
 def test_defect_escapes_watch_band_under_stated_threshold(
-    factory: Cli, final_accepted: Cli
+    factory: Cli, final_accepted: Cli, packed: Cli
 ) -> None:
-    pack(factory, 1000)
     payload = factory.negative("quality defect-escapes", as_of="2026-03-25", escape_threshold="40")
     assert payload["verdict"] == "escape_watch_present"
     assert payload["escape_threshold"] == "40.00"

@@ -17,7 +17,6 @@ from tests.conftest import (
     pack,
     refused_call,
 )
-from tests.test_compliance import finding_with_capa
 
 from stitchledger.engine import run_calc
 from stitchledger.errors import StitchError
@@ -39,8 +38,7 @@ def test_composition_label_problems_named(factory: Cli) -> None:
     assert "shares sum to 60, not 100" in problems
 
 
-def test_verify_capa_requires_done_status(factory: Cli) -> None:
-    finding_with_capa(factory)
+def test_verify_capa_requires_done_status(factory: Cli, capa_finding: Cli) -> None:
     verify_capa_refused = factory.refused(
         "capa-action verify", key="CAPA-1", error="bad_transition"
     )
@@ -59,8 +57,9 @@ def test_line_balance_no_operations_and_unmanned(factory: Cli) -> None:
     assert balance["hourly_output"] == "6.00"
 
 
-def test_shipment_documents_tracking_lc_and_final_gaps(factory: Cli, packed: Cli) -> None:
-    accept_final(factory)
+def test_shipment_documents_tracking_lc_and_final_gaps(
+    factory: Cli, packed: Cli, final_accepted: Cli
+) -> None:
     factory.shipment()
     factory.ok("shipment link-cartons", key="SHP-1", carton_codes="CTN-1")
     make_invoice(factory)

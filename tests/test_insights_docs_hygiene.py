@@ -7,6 +7,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
+import pytest
 from tests.conftest import Cli, cut_plan, trim_stock
 
 from stitchledger.cli import all_commands
@@ -61,8 +62,13 @@ def report(factory: Cli, name: str, as_of: str = "2026-04-10") -> dict:
     return factory.ok("report run", name=name, as_of=as_of, limit=50)
 
 
-def test_every_report_runs_over_seeded_factory(factory: Cli, roll_inspected: Cli) -> None:
-    seed_rich(factory, roll_inspected)
+
+@pytest.fixture()
+def rich_seeded(factory: Cli, roll_inspected: Cli) -> Cli:
+    """Seeded factory enriched across every report area."""
+    return seed_rich(factory, roll_inspected)
+
+def test_every_report_runs_over_seeded_factory(factory: Cli, rich_seeded: Cli) -> None:
     listing = factory.ok("report list")
     assert listing["total"] == 526
     assert [row["name"] for row in listing["rows"]] == [r.name for r in REPORTS]
@@ -75,8 +81,7 @@ def test_every_report_runs_over_seeded_factory(factory: Cli, roll_inspected: Cli
         assert isinstance(every_report_result["rows"], list)
 
 
-def test_order_and_buyer_reports(factory: Cli, roll_inspected: Cli) -> None:
-    seed_rich(factory, roll_inspected)
+def test_order_and_buyer_reports(factory: Cli, rich_seeded: Cli) -> None:
     by_status = report(factory, "orders-by-status")["rows"]
     assert by_status == [
         {"status": "confirmed", "orders": 1, "pieces": 1000, "value_cents": 625000}
@@ -89,8 +94,7 @@ def test_order_and_buyer_reports(factory: Cli, roll_inspected: Cli) -> None:
     assert due[0]["days_to_ship"] == 7
 
 
-def test_fabric_and_trim_reports(factory: Cli, roll_inspected: Cli) -> None:
-    seed_rich(factory, roll_inspected)
+def test_fabric_and_trim_reports(factory: Cli, rich_seeded: Cli) -> None:
     position = report(factory, "fabric-position")["rows"]
     assert position[0]["fabric_code"] == "FAB-1"
     assert position[0]["rolls"] == 1
@@ -104,8 +108,7 @@ def test_fabric_and_trim_reports(factory: Cli, roll_inspected: Cli) -> None:
     assert low[0]["quantity"] == 500
 
 
-def test_production_reports(factory: Cli, roll_inspected: Cli) -> None:
-    seed_rich(factory, roll_inspected)
+def test_production_reports(factory: Cli, rich_seeded: Cli) -> None:
     cutting = report(factory, "cutting-progress")["rows"]
     assert cutting[0]["po"] == "PO-1"
     wip = {row["stage"]: row for row in report(factory, "wip-by-stage")["rows"]}
@@ -119,8 +122,7 @@ def test_production_reports(factory: Cli, roll_inspected: Cli) -> None:
     assert skills[0]["operators"] == 1
 
 
-def test_quality_reports(factory: Cli, roll_inspected: Cli) -> None:
-    seed_rich(factory, roll_inspected)
+def test_quality_reports(factory: Cli, rich_seeded: Cli) -> None:
     results = report(factory, "inspection-results")["rows"]
     assert any(row["kind"] == "final" and row["result"] == "accept" for row in results)
     pareto = report(factory, "defect-pareto")["rows"]
@@ -133,8 +135,7 @@ def test_quality_reports(factory: Cli, roll_inspected: Cli) -> None:
     assert findings[0]["findings"] == 1
 
 
-def test_finance_compliance_and_planning_reports(factory: Cli, roll_inspected: Cli) -> None:
-    seed_rich(factory, roll_inspected)
+def test_finance_compliance_and_planning_reports(factory: Cli, rich_seeded: Cli) -> None:
     packed = report(factory, "packed-by-order")["rows"]
     assert packed[0]["po"] == "PO-1"
     assert packed[0]["pieces"] == 500

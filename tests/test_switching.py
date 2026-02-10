@@ -174,8 +174,7 @@ def test_buyer_switching_unknown_buyer(factory: Cli) -> None:
     assert buyer_switching_payload["error"] == "missing_reference"
 
 
-def test_rectifying_plan_at_aql_rate(factory: Cli) -> None:
-    open_final(factory, "INS-1")
+def test_rectifying_plan_at_aql_rate(factory: Cli, final_open: Cli) -> None:
     rectifying_plan_payload = factory.ok(
         "purchase-order rectifying-plan", key="PO-1", defect_rate_pct="2.5"
     )
@@ -191,8 +190,7 @@ def test_rectifying_plan_at_aql_rate(factory: Cli) -> None:
     assert rectifying_plan_payload["verdict"] == "sampling_light"
 
 
-def test_rectifying_plan_at_high_rate(factory: Cli) -> None:
-    open_final(factory, "INS-1")
+def test_rectifying_plan_at_high_rate(factory: Cli, final_open: Cli) -> None:
     rectifying_plan_payload = factory.ok(
         "purchase-order rectifying-plan", key="PO-1", defect_rate_pct="10"
     )
@@ -204,8 +202,7 @@ def test_rectifying_plan_at_high_rate(factory: Cli) -> None:
     assert rectifying_plan_payload["verdict"] == "rectifying"
 
 
-def test_rectifying_plan_screening_heavy_is_negative(factory: Cli) -> None:
-    open_final(factory, "INS-1")
+def test_rectifying_plan_screening_heavy_is_negative(factory: Cli, final_open: Cli) -> None:
     rectifying_plan_payload = factory.negative(
         "purchase-order rectifying-plan", key="PO-1", defect_rate_pct="20"
     )
@@ -218,8 +215,7 @@ def test_rectifying_plan_without_inspection_refused(factory: Cli) -> None:
     assert rectifying_plan_payload["error"] == "no_final_inspection"
 
 
-def test_rectifying_plan_rate_out_of_range(factory: Cli) -> None:
-    open_final(factory, "INS-1")
+def test_rectifying_plan_rate_out_of_range(factory: Cli, final_open: Cli) -> None:
     rectifying_plan_payload = factory.unusable(
         "purchase-order rectifying-plan", key="PO-1", defect_rate_pct="101"
     )

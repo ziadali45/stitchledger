@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from tests.conftest import Cli, accept_final, assert_reports, pack, report
-from tests.test_compliance import finding_with_capa, restriction
+from tests.conftest import Cli, accept_final, assert_reports, finding_with_capa, pack, report
+from tests.test_compliance import restriction
 from tests.test_grading import seed_rules
 from tests.test_materials import make_test
 from tests.test_trade import milestone
