@@ -2,53 +2,22 @@
 
 from __future__ import annotations
 
-import math
-
-from stitchledger import validate as v
-from stitchledger.engine import Values, calcs_from, model_rows, pct
-from stitchledger.engine import quality as C
-from stitchledger.errors import out_of_range
-
-
-@C("points_earned points_possible critical_findings:i=0")
-def audit_score(values: Values) -> dict[str, object]:
-    """Weighted compliance score; critical findings cap the grade."""
-    earned = values.decimal("points_earned")
-    possible = values.decimal("points_possible")
-    critical = values.integer("critical_findings")
-    audit_score_value = pct(earned, possible)
-    if critical > 0:
-        grade = "fail_critical"
-    elif audit_score_value >= 90:
-        grade = "excellent"
-    elif audit_score_value >= 75:
-        grade = "acceptable"
-    elif audit_score_value >= 60:
-        grade = "improvement_required"
-    else:
-        grade = "fail"
-    return {"score_pct": audit_score_value, "grade": grade, "critical_findings": critical}
-
-
-@C("expected_rate_pct margin_pct z=1.96", name="sample-size")
-def sample_size_attribute(values: Values) -> dict[str, object]:
-    """Sample size to estimate a defect rate within a margin (normal approx)."""
-    sample_size_rate = values.decimal("expected_rate_pct") / 100
-    sample_size_margin = values.decimal("margin_pct") / 100
-    z = values.decimal("z")
-    if not 0 < sample_size_rate < 1 or sample_size_margin <= 0:
-        raise out_of_range("expected rate in (0,100) and margin positive")
-    n = (
-        z
-        * z
-        * sample_size_rate
-        * (1 - sample_size_rate)
-        / (sample_size_margin * sample_size_margin)
-    )
-    return {"sample_size": math.ceil(n), "exact": v.quantize(n)}
-
+from stitchledger.engine import calcs_from, model_rows
 
 _QUALITY_COST_ROWS_1 = model_rows("quality",
+    "audit-score|points_earned points_possible critical_findings:i=0|"
+    "earned:decimal:points_earned,possible:decimal:points_possible,"
+    "critical:integer:critical_findings|score=pct(earned, possible)|-|score_pct=score;"
+    "grade='fail_critical' if critical > 0 else 'excellent' if score >= 90 else "
+    "'acceptable' if score >= 75 else 'improvement_required' if score >= 60 else 'fail';"
+    "critical_findings=critical|Weighted compliance score; critical findings cap the grade.",
+    "sample-size|expected_rate_pct margin_pct z=1.96|"
+    "expected_rate_pct:decimal:expected_rate_pct,margin_pct:decimal:margin_pct,z:decimal:z|"
+    "rate=expected_rate_pct / 100;margin=margin_pct / 100;"
+    "!2:out_of_range:expected rate in (0,100) and margin positive::"
+    "not 0 < rate < 1 or margin <= 0;n=z * z * rate * (1 - rate) / (margin * margin)|-|"
+    "sample_size=ceil(n);exact=v.quantize(n)|"
+    "Sample size to estimate a defect rate within a margin (normal approx).",
     "measurement-tolerance|spec_cm actual_cm tolerance_cm|spec:positive:spec_cm,"
     "actual:decimal:actual_cm,tolerance:positive:tolerance_cm|deviation=actual - spec|pass "
     "fail abs(deviation) <= tolerance|deviation_cm=v.quantize(deviation, '0.01');"
