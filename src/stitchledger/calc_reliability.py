@@ -8,68 +8,33 @@ from becoming the real downtime.
 
 from __future__ import annotations
 
-from decimal import Decimal
-
-from stitchledger import validate as v
-from stitchledger.engine import CalcResult, Values, calcs_from, model_rows
-from stitchledger.engine import production as C
-from stitchledger.errors import fail
-
-
-@C("planned_minutes:i downtime_minutes:i ideal_pieces:i actual_pieces:i good_pieces:i")
-def oee_score(values: Values) -> CalcResult:
-    """Overall equipment effectiveness: availability x performance x quality."""
-    planned = values.positive_int("planned_minutes")
-    downtime = values.integer("downtime_minutes")
-    ideal = values.positive_int("ideal_pieces")
-    actual = values.integer("actual_pieces")
-    good = values.integer("good_pieces")
-    if downtime > planned:
-        fail("bad_downtime", "downtime_minutes cannot exceed planned_minutes")
-    if good > actual:
-        fail("bad_counts", "good_pieces cannot exceed actual_pieces")
-    availability = Decimal(planned - downtime) / planned
-    performance = Decimal(actual) / ideal
-    quality = Decimal(good) / actual if actual else Decimal(0)
-    oee = availability * performance * quality
-    losses = {"availability": availability, "performance": performance, "quality": quality}
-    binding = min(losses, key=lambda name: losses[name])
-    return "world_class" if oee >= Decimal("0.85") else "improvement_headroom", {
-        "availability_pct": v.quantize(availability * 100),
-        "performance_pct": v.quantize(performance * 100),
-        "quality_pct": v.quantize(quality * 100),
-        "oee_pct": v.quantize(oee * 100),
-        "binding_loss": binding,
-    }
-
-
-@C("breakdowns_per_year:i downtime_hours_per_breakdown line_stop_bp:bp=10000")
-def criticality_score(values: Values) -> CalcResult:
-    """Expected annual line-stop hours from a machine's failure pattern.
-
-    A machine whose failure stops the whole line carries its full
-    downtime; one with a parallel twin carries only the share that
-    actually stops production.
-    """
-    breakdowns = values.integer("breakdowns_per_year")
-    hours_each = values.positive("downtime_hours_per_breakdown")
-    stop_share = values.bp_frac("line_stop_bp")
-    gross = Decimal(breakdowns) * hours_each
-    expected = gross * stop_share
-    if expected >= 100:
-        band = "critical"
-    elif expected >= 40:
-        band = "major"
-    else:
-        band = "minor"
-    return band, {
-        "gross_downtime_hours": v.quantize(gross),
-        "expected_line_stop_hours": v.quantize(expected),
-        "band": band,
-    }
-
+from stitchledger.engine import calcs_from, model_rows
 
 _RELIABILITY_ROWS_1 = model_rows("production",
+    "oee-score|planned_minutes:i downtime_minutes:i ideal_pieces:i actual_pieces:i "
+    "good_pieces:i|planned:positive_int:planned_minutes,downtime:integer:downtime_minutes,"
+    "ideal:positive_int:ideal_pieces,actual:integer:actual_pieces,good:integer:good_pieces|"
+    "!2:bad_downtime:downtime_minutes cannot exceed planned_minutes::downtime > planned;"
+    "!2:bad_counts:good_pieces cannot exceed actual_pieces::good > actual;"
+    "availability=Decimal(planned - downtime) / planned;"
+    "performance=Decimal(actual) / ideal;"
+    "quality=Decimal(good) / actual if actual else Decimal(0);"
+    "oee=availability * performance * quality|"
+    "='world_class' if oee >= Decimal('0.85') else 'improvement_headroom'|"
+    "availability_pct=v.quantize(availability * 100);"
+    "performance_pct=v.quantize(performance * 100);quality_pct=v.quantize(quality * 100);"
+    "oee_pct=v.quantize(oee * 100);"
+    "binding_loss='availability' if availability <= performance and "
+    "availability <= quality else 'performance' if performance <= quality else 'quality'|"
+    "Overall equipment effectiveness: availability x performance x quality.",
+    "criticality-score|breakdowns_per_year:i downtime_hours_per_breakdown "
+    "line_stop_bp:bp=10000|breakdowns:integer:breakdowns_per_year,"
+    "hours_each:positive:downtime_hours_per_breakdown,stop_share:bp_frac:line_stop_bp|"
+    "gross=Decimal(breakdowns) * hours_each;expected=gross * stop_share;"
+    "band='critical' if expected >= 100 else 'major' if expected >= 40 else 'minor'|"
+    "=band|gross_downtime_hours=v.quantize(gross);"
+    "expected_line_stop_hours=v.quantize(expected);band=band|"
+    "Expected annual line-stop hours from a machine's failure pattern.",
     "downtime-cost|downtime_hours bottleneck_pieces_per_hour:i contribution_cents_per_piece:i "
     "repair_cost_cents:i=0|downtime_cost_hours:positive:downtime_hours,"
     "downtime_cost_rate:positive_int:bottleneck_pieces_per_hour,"
