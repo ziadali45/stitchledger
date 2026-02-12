@@ -13,8 +13,7 @@ from datetime import date, timedelta
 
 from stitchledger import domain_dispatch as dd
 from stitchledger import validate as v
-from stitchledger.boards import board
-from stitchledger.store import Session
+from stitchledger.boards import board_row
 
 
 def _window(as_of: date, window_days: int) -> tuple[date, date]:
@@ -22,7 +21,8 @@ def _window(as_of: date, window_days: int) -> tuple[date, date]:
     return as_of - timedelta(days=days), as_of - timedelta(days=2 * days)
 
 
-@board(
+defect_trend_board = board_row(
+    "defect_trend_board",
     "SELECT d.category,"
     " SUM(CASE WHEN defect_day > ? AND defect_day <= ? THEN d.count ELSE 0 END)"
     "   AS current_defects,"
@@ -77,25 +77,21 @@ def _window(as_of: date, window_days: int) -> tuple[date, date]:
         "prior_start",
         "as_of",
     ),
-)
-def defect_trend_board(
-    session: Session, *, as_of: date, window_days: int = 90
-) -> dict[str, str]:
-    """Defect counts by category, current window against the prior one.
+    board_params="window_days:int=90:1..730",
+    derive="current_start=date_shift(as_of, -window_days);"
+    " prior_start=date_shift(as_of, -2 * window_days)",
+    doc="""Defect counts by category, current window against the prior one.
 
     A category is rising only with at least twenty current defects
     and a twenty-five percent increase, so small-count noise does not
     trigger a corrective-action meeting. Severity weighting uses the
     same critical/major/minor weights as defect costing.
-    """
-    current_start, prior_start = _window(as_of, window_days)
-    return {
-        "current_start": current_start.isoformat(),
-        "prior_start": prior_start.isoformat(),
-    }
+    """,
+)
 
 
-@board(
+inspector_calibration_board = board_row(
+    "inspector_calibration_board",
     "SELECT COALESCE(NULLIF(inspector, ''), 'unrecorded') AS inspector,"  # noqa: S608
     " COUNT(*) AS lots," + dd.ACCEPTED_CASE + dd.REJECTED_CASE +
     " COALESCE(SUM(sample_size), 0) AS sampled,"
@@ -128,22 +124,14 @@ def defect_trend_board(
     " suspects=[entry['inspector'] for entry in entries"
     "   if entry['state'] in ('lenient_suspect', 'harsh_suspect')]",
     params=("current_start", "as_of"),
-)
-def inspector_calibration_board(
-    session: Session, *, as_of: date, window_days: int = 90, min_lots: int = 3
-) -> dict[str, object]:
-    """Inspector accept rate and defect density against the pooled rate.
+    board_params="window_days:int=90:1..730; min_lots:int=3:1..100",
+    derive="current_start=date_shift(as_of, -window_days); minimum=min_lots",
+    doc="""Inspector accept rate and defect density against the pooled rate.
 
     An inspector is flagged only with enough closed lots to judge:
     lenient when almost everything passes while recorded defect
     density runs at half the pooled rate or less, harsh when most
     lots fail at one-and-a-half times the pooled density. The flag
     is a calibration review prompt, not a verdict on the person.
-    """
-    current_start, _prior_start = _window(as_of, window_days)
-    return {
-        "current_start": current_start.isoformat(),
-        "minimum": v.require_range(
-            v.parse_int(min_lots, "min_lots"), "min_lots", 1, 100
-        ),
-    }
+    """,
+)

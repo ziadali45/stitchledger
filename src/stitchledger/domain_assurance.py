@@ -15,7 +15,7 @@ from datetime import date, timedelta
 
 from stitchledger import domain_dispatch as dd
 from stitchledger import validate as v
-from stitchledger.boards import board
+from stitchledger.boards import board_row
 from stitchledger.records import fetch_record
 from stitchledger.render import BoardResult, Payload, dated_payload
 from stitchledger.store import Session, row_int
@@ -139,7 +139,34 @@ _WEEK_OF = (
 )
 
 
-@board(
+def _cash_forecast_derived(
+    session: Session, *, as_of: date, weeks: int = 8
+) -> dict[str, object]:
+    """Derive the board values a stated row cannot."""
+    week_count = v.require_range(v.parse_int(weeks, "weeks"), "weeks", 1, 52)
+    monday = as_of - timedelta(days=as_of.weekday())
+    horizon_end = monday + timedelta(weeks=week_count)
+    totals = session.fetch_aggregate(
+        f"WITH items AS ({_CASH_ITEMS})"  # noqa: S608
+        " SELECT"
+        f"  COALESCE(SUM(CASE WHEN {_WEEK_OF} < ? THEN amount END), 0)"
+        "    AS overdue_cents,"
+        f"  COALESCE(SUM(CASE WHEN {_WEEK_OF} >= ? THEN amount END), 0)"
+        "    AS beyond_cents"
+        " FROM items",
+        (monday.isoformat(), horizon_end.isoformat()),
+    )
+    return {
+        "week_count": week_count,
+        "monday": monday.isoformat(),
+        "horizon_end": horizon_end.isoformat(),
+        "overdue_cents": row_int(totals, "overdue_cents"),
+        "beyond_cents": row_int(totals, "beyond_cents"),
+    }
+
+
+cash_forecast = board_row(
+    "cash_forecast",
     "WITH RECURSIVE slots(week_start) AS ("  # noqa: S608
     " SELECT ? UNION ALL SELECT date(week_start, '+7 days') FROM slots"
     " WHERE week_start < date(?, '-7 days')),"
@@ -171,33 +198,12 @@ _WEEK_OF = (
     "   total('total_cents') + beyond_cents)"
     "   if total('total_cents') + beyond_cents else '100.00'",
     params=("monday", "horizon_end", "monday", "horizon_end"),
-)
-def cash_forecast(
-    session: Session, *, as_of: date, weeks: int = 8
-) -> dict[str, object]:
-    """Invoice balances and LC milestones due per ISO week.
+    board_params="weeks:int=8",
+    derive_fn=_cash_forecast_derived,
+    doc="""Invoice balances and LC milestones due per ISO week.
 
     Overdue amounts are pulled into the first week so they cannot
     hide behind a future date, and named separately in the counts;
     amounts beyond the horizon are named, never silently dropped.
-    """
-    week_count = v.require_range(v.parse_int(weeks, "weeks"), "weeks", 1, 52)
-    monday = as_of - timedelta(days=as_of.weekday())
-    horizon_end = monday + timedelta(weeks=week_count)
-    totals = session.fetch_aggregate(
-        f"WITH items AS ({_CASH_ITEMS})"  # noqa: S608
-        " SELECT"
-        f"  COALESCE(SUM(CASE WHEN {_WEEK_OF} < ? THEN amount END), 0)"
-        "    AS overdue_cents,"
-        f"  COALESCE(SUM(CASE WHEN {_WEEK_OF} >= ? THEN amount END), 0)"
-        "    AS beyond_cents"
-        " FROM items",
-        (monday.isoformat(), horizon_end.isoformat()),
-    )
-    return {
-        "week_count": week_count,
-        "monday": monday.isoformat(),
-        "horizon_end": horizon_end.isoformat(),
-        "overdue_cents": row_int(totals, "overdue_cents"),
-        "beyond_cents": row_int(totals, "beyond_cents"),
-    }
+    """,
+)

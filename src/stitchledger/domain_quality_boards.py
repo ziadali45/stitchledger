@@ -9,12 +9,28 @@ from __future__ import annotations
 
 from datetime import date
 
-from stitchledger.boards import board, board_row
+from stitchledger.boards import board_row
 from stitchledger.errors import out_of_range
 from stitchledger.store import Session
 
 
-@board(
+def _inspector_workload_board_derived(
+    session: Session, *, as_of: date, days: int = 30
+) -> dict[str, object]:
+    """Derive the board values a stated row cannot."""
+    if not 7 <= days <= 180:
+        raise out_of_range("days must be between 7 and 180", field="days")
+    open_row = session.fetch_aggregate(
+        "SELECT COUNT(*) AS open_lots FROM inspections WHERE status = 'open'", ()
+    )
+    return {
+        "window_modifier": f"-{days} days",
+        "open_lots": open_row["open_lots"],
+    }
+
+
+inspector_workload_board = board_row(
+    "inspector_workload_board",
     "SELECT CASE WHEN inspector = '' THEN 'unassigned' ELSE inspector END"
     "   AS inspector,"
     " COUNT(*) AS closed_lots, SUM(sample_size) AS sample_pieces,"
@@ -34,25 +50,15 @@ from stitchledger.store import Session
     "days=days; inspectors=len(entries); closed_lots=total('closed_lots');"
     " open_lots=open_lots",
     params=("as_of", "window_modifier", "as_of"),
-)
-def inspector_workload_board(
-    session: Session, *, as_of: date, days: int = 30
-) -> dict[str, object]:
-    """Closed inspections and sample pieces per inspector, recent window.
+    board_params="days:int=30",
+    derive_fn=_inspector_workload_board_derived,
+    doc="""Closed inspections and sample pieces per inspector, recent window.
 
     Workload imbalance hides in averages: one inspector closing most
     lots is a calibration and burnout risk, while open lots assigned
     to nobody wait. Share of closed lots names the concentration.
-    """
-    if not 7 <= days <= 180:
-        raise out_of_range("days must be between 7 and 180", field="days")
-    open_row = session.fetch_aggregate(
-        "SELECT COUNT(*) AS open_lots FROM inspections WHERE status = 'open'", ()
-    )
-    return {
-        "window_modifier": f"-{days} days",
-        "open_lots": open_row["open_lots"],
-    }
+    """,
+)
 
 
 defect_severity_mix = board_row(
