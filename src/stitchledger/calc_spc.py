@@ -2,59 +2,30 @@
 
 from __future__ import annotations
 
-from decimal import Decimal
-
-from stitchledger import validate as v
-from stitchledger.engine import CalcResult, Values, calcs_from, model_rows, pct
-from stitchledger.engine import quality as C
-from stitchledger.errors import out_of_range
-
-
-@C("subgroup_size:i total_defectives:i subgroups:i")
-def np_chart_limits(values: Values) -> CalcResult:
-    """np-chart limits for defectives in fixed-size subgroups.
-
-    Unlike the p-chart, counts stay in pieces, which is how inspectors
-    actually record a subgroup; limits floor at zero.
-    """
-    subgroup = values.positive_int("subgroup_size")
-    defectives = values.integer("total_defectives")
-    subgroups = values.positive_int("subgroups")
-    if defectives < 0 or defectives > subgroup * subgroups:
-        raise out_of_range("defectives cannot exceed inspected pieces")
-    p_bar = Decimal(defectives) / Decimal(subgroup * subgroups)
-    centre = Decimal(subgroup) * p_bar
-    spread = Decimal(3) * (centre * (1 - p_bar)).sqrt()
-    return "charted", {
-        "p_bar_pct": pct(p_bar, Decimal(1)),
-        "centre_line": v.quantize(centre, "0.01"),
-        "upper_limit": v.quantize(centre + spread, "0.01"),
-        "lower_limit": v.quantize(max(centre - spread, Decimal(0)), "0.01"),
-    }
-
-
-@C("total_defects:i total_units:i sample_units:i")
-def u_chart_limits(values: Values) -> CalcResult:
-    """u-chart limits for defects per unit with varying sample sizes.
-
-    Multiple defects per garment make the u-chart the right tool where
-    a p-chart would cap at one defective per piece.
-    """
-    defects = values.integer("total_defects")
-    units = values.positive_int("total_units")
-    sample_units = values.positive_int("sample_units")
-    if defects < 0:
-        raise out_of_range("defects cannot be negative")
-    u_bar = Decimal(defects) / Decimal(units)
-    spread = Decimal(3) * (u_bar / sample_units).sqrt()
-    return "charted", {
-        "defects_per_unit": v.quantize(u_bar, "0.0001"),
-        "upper_limit": v.quantize(u_bar + spread, "0.0001"),
-        "lower_limit": v.quantize(max(u_bar - spread, Decimal(0)), "0.0001"),
-    }
-
+from stitchledger.engine import calcs_from, model_rows
 
 _SPC_ROWS_1 = model_rows("quality",
+    "np-chart-limits|subgroup_size:i total_defectives:i subgroups:i|"
+    "subgroup:positive_int:subgroup_size,defectives:integer:total_defectives,"
+    "subgroups:positive_int:subgroups|"
+    "!2:out_of_range:defectives cannot exceed inspected pieces::"
+    "defectives < 0 or defectives > subgroup * subgroups;"
+    "p_bar=Decimal(defectives) / Decimal(subgroup * subgroups);"
+    "centre=Decimal(subgroup) * p_bar;spread=Decimal(3) * (centre * (1 - p_bar)).sqrt()|"
+    "='charted'|p_bar_pct=pct(p_bar, Decimal(1));centre_line=v.quantize(centre, '0.01');"
+    "upper_limit=v.quantize(centre + spread, '0.01');"
+    "lower_limit=v.quantize(max(centre - spread, Decimal(0)), '0.01')|"
+    "np-chart limits for defectives in fixed-size subgroups.",
+    "u-chart-limits|total_defects:i total_units:i sample_units:i|"
+    "defects:integer:total_defects,units:positive_int:total_units,"
+    "sample_units:positive_int:sample_units|"
+    "!2:out_of_range:defects cannot be negative::defects < 0;"
+    "u_bar=Decimal(defects) / Decimal(units);"
+    "spread=Decimal(3) * (u_bar / sample_units).sqrt()|='charted'|"
+    "defects_per_unit=v.quantize(u_bar, '0.0001');"
+    "upper_limit=v.quantize(u_bar + spread, '0.0001');"
+    "lower_limit=v.quantize(max(u_bar - spread, Decimal(0)), '0.0001')|"
+    "u-chart limits for defects per unit with varying sample sizes.",
     "inspection-throughput|sample_size:i pieces_per_hour window_hours|"
     "sample:positive_int:sample_size,inspection_throughput_rate:positive:pieces_per_hour,"
     "window_hours:positive:window_hours|"
