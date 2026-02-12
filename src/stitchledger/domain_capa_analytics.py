@@ -20,7 +20,7 @@ from decimal import Decimal
 
 from stitchledger import domain_dispatch as dd
 from stitchledger import validate as v
-from stitchledger.boards import board, board_row
+from stitchledger.boards import board_row
 from stitchledger.records import fetch_record
 from stitchledger.render import BoardResult, dated_payload
 from stitchledger.store import Session, row_int
@@ -47,7 +47,29 @@ def severity_exposure(severity: str, days_overdue: int) -> Decimal:
     return v.quantize(aged)
 
 
-@board(
+def _capa_ageing_board_derived(session: Session, *, as_of: date) -> dict[str, object]:
+    """Derive the board values a stated row cannot."""
+    owners = [
+        {
+            "owner": row["owner"],
+            "open_actions": row_int(row, "open_actions"),
+            "overdue": row_int(row, "overdue"),
+            "exposure": str(v.quantize(Decimal(str(row["exposure"])))),
+        }
+        for row in session.fetchall(
+            "SELECT COALESCE(NULLIF(c.owner, ''), 'unassigned') AS owner,"
+            " COUNT(*) AS open_actions,"
+            " SUM(CASE WHEN c.due_date < ? THEN 1 ELSE 0 END) AS overdue,"
+            f" dec_sum({EXPOSURE_SQL}) AS exposure" + dd.CAPA_FINDING_FROM + dd.CAPA_OPEN_WHERE +
+            " GROUP BY owner ORDER BY exposure COLLATE DEC DESC, owner",
+            (as_of.isoformat(), as_of.isoformat()),
+        )
+    ]
+    return {"owners": owners}
+
+
+capa_ageing_board = board_row(
+    "capa_ageing_board",
     "SELECT c.code, c.action, c.owner, c.due_date, c.status,"  # noqa: S608
     " f.code AS finding, f.category, f.severity,"
     " COALESCE(b.code, 'factory') AS buyer,"
@@ -79,31 +101,14 @@ def severity_exposure(severity: str, days_overdue: int) -> Decimal:
     "   ('not_due', '1_7', '8_30', '31_90', 'over_90'));"
     " total_exposure=str(q(dec(total('exposure')))); owners=owners",
     sort_by="(-dec(exposure), code)",
-)
-def capa_ageing_board(session: Session, *, as_of: date) -> dict[str, object]:
-    """Open CAPA actions aged into buckets, exposure-weighted, worst first.
+    derive_fn=_capa_ageing_board_derived,
+    doc="""Open CAPA actions aged into buckets, exposure-weighted, worst first.
 
     Owner load is one grouped query: exposure per action is the
     declared severity weight aged a thirtieth per overdue day,
     rounded per action before summing, matching the entry rows.
-    """
-    owners = [
-        {
-            "owner": row["owner"],
-            "open_actions": row_int(row, "open_actions"),
-            "overdue": row_int(row, "overdue"),
-            "exposure": str(v.quantize(Decimal(str(row["exposure"])))),
-        }
-        for row in session.fetchall(
-            "SELECT COALESCE(NULLIF(c.owner, ''), 'unassigned') AS owner,"
-            " COUNT(*) AS open_actions,"
-            " SUM(CASE WHEN c.due_date < ? THEN 1 ELSE 0 END) AS overdue,"
-            f" dec_sum({EXPOSURE_SQL}) AS exposure" + dd.CAPA_FINDING_FROM + dd.CAPA_OPEN_WHERE +
-            " GROUP BY owner ORDER BY exposure COLLATE DEC DESC, owner",
-            (as_of.isoformat(), as_of.isoformat()),
-        )
-    ]
-    return {"owners": owners}
+    """,
+)
 
 
 repeat_finding_board = board_row(

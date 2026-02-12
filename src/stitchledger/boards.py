@@ -417,10 +417,18 @@ def _date_shift(as_of: date, days: int) -> str:
     return (as_of + timedelta(days=int(days))).isoformat()
 
 
+def _month_start(as_of: date, months: int) -> str:
+    """ISO first-of-month starting a stated month window ending now."""
+    return (as_of.replace(day=1) - timedelta(days=31 * (int(months) - 1))).replace(
+        day=1
+    ).isoformat()
+
+
 _DERIVE_HELPERS: dict[str, object] = {
     **MODEL_HELPERS,
     "day_modifier": _day_modifier,
     "date_shift": _date_shift,
+    "month_start": _month_start,
 }
 
 
@@ -468,6 +476,7 @@ def board_row(
     doc: str = "",
     board_params: str = "",
     derive: str = "",
+    derive_fn: Callable[..., dict[str, object]] | None = None,
 ) -> Callable[..., Payload]:
     """Declare one dated board as a row, with no scaffolding function.
 
@@ -515,6 +524,10 @@ def board_row(
         for derive_name, derive_expr in derive_specs:
             values[derive_name] = model_expr(derive_expr, env)
             env[derive_name] = values[derive_name]
+        if derive_fn is not None:
+            # Bespoke derivation (a query, a capacity model) stays a
+            # named function; the row still owns signature and board.
+            values.update(derive_fn(session, as_of=as_of, **values))
         return values
 
     signature_params = [

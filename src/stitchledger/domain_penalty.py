@@ -17,7 +17,7 @@ from decimal import Decimal
 
 from stitchledger import domain_dispatch as dd
 from stitchledger import validate as v
-from stitchledger.boards import board
+from stitchledger.boards import board_row
 from stitchledger.errors import bad_transition, refuse
 from stitchledger.records import create_record, fetch_record
 from stitchledger.render import Payload, dated_payload
@@ -181,7 +181,15 @@ def waive_accrual(session: Session, accrual_id: int, *, reason: str, actor: str)
         return waived
 
 
-@board(
+def _penalty_exposure_derived(
+    session: Session, *, as_of: date
+) -> dict[str, int]:
+    """Derive the board values a stated row cannot."""
+    return {"cap_bp": _cap_bp(session)}
+
+
+penalty_exposure = board_row(
+    "penalty_exposure",
     "SELECT po.code AS po_code, b.code AS buyer_code, po.ship_date,"
     " po.quantity * po.unit_price_cents AS order_value_cents,"
     " po.penalty_bp_per_week,"
@@ -211,12 +219,9 @@ def waive_accrual(session: Session, accrual_id: int, *, reason: str, actor: str)
     "'exposure' if total('open_cents') else 'clear'",
     "total_open_cents=total('open_cents');"
     " total_open_usd=v.format_money(total('open_cents'))",
+    derive_fn=_penalty_exposure_derived,
+    doc="Open penalty exposure by order with next-week projection.",
 )
-def penalty_exposure(
-    session: Session, *, as_of: date
-) -> dict[str, int]:
-    """Open penalty exposure by order with next-week projection."""
-    return {"cap_bp": _cap_bp(session)}
 
 
 def issue_debit_note(session: Session, raw: dict[str, object], *, actor: str) -> Payload:

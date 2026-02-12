@@ -7,11 +7,7 @@ not only on today's snapshot."""
 
 from __future__ import annotations
 
-from datetime import date, timedelta
-
-from stitchledger.boards import board, board_row
-from stitchledger.errors import out_of_range
-from stitchledger.store import Session
+from stitchledger.boards import board_row
 
 line_efficiency_trend = board_row(
     "line_efficiency_trend",
@@ -73,7 +69,8 @@ line_efficiency_trend = board_row(
 )
 
 
-@board(
+defect_cusum_board = board_row(
+    "defect_cusum_board",
     "WITH monthly AS ("
     " SELECT dr.defect_code, substr(i.inspected_date, 1, 7) AS month,"
     "  SUM(dr.count) AS defects"
@@ -110,19 +107,14 @@ line_efficiency_trend = board_row(
     "'defect_drift' if n_state('drifting') else 'defects_stable'",
     "months=months; defect_codes=len(entries); drifting=n_state('drifting')",
     params=("since", "as_of"),
-)
-def defect_cusum_board(
-    session: Session, *, as_of: date, months: int = 6
-) -> dict[str, object]:
-    """Cumulative-sum drift per defect code over recent inspected months.
+    board_params="months:int=6:2..24",
+    derive="since=month_start(as_of, months)",
+    doc="""Cumulative-sum drift per defect code over recent inspected months.
 
     The first half of the window sets each code's baseline monthly
     mean; later months accumulate deviations from that baseline. A
     CUSUM above twice the baseline means recent months run
     persistently hot, not one bad lot. Codes with under three months
     of history are named but cannot drift against themselves.
-    """
-    if not 2 <= months <= 24:
-        raise out_of_range("months must be between 2 and 24", field="months")
-    since = (as_of.replace(day=1) - timedelta(days=31 * (months - 1))).replace(day=1)
-    return {"months": months, "since": since.isoformat()}
+    """,
+)
