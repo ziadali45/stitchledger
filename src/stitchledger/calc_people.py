@@ -7,71 +7,30 @@ must guarantee, and when cross-training pays for itself in cover.
 
 from __future__ import annotations
 
-from decimal import Decimal
-
-from stitchledger import validate as v
-from stitchledger.engine import CalcResult, Values, calcs_from, model_rows, pct
-from stitchledger.engine import production as C
-from stitchledger.errors import fail, out_of_range
-
-
-@C("shift_hours base_efficiency_bp:bp fatigue_bp_per_hour:bp=150")
-def fatigue_factor(values: Values) -> CalcResult:
-    """Average efficiency across a shift as fatigue compounds hourly.
-
-    Efficiency decays by the stated basis points each hour after the
-    first; the average, not the final hour, prices overtime honestly
-    against a fresh shift.
-    """
-    fatigue_factor_hours = values.decimal("shift_hours")
-    if fatigue_factor_hours <= 0 or fatigue_factor_hours > 24:
-        raise out_of_range("shift_hours must be between 0 and 24")
-    base = values.integer("base_efficiency_bp")
-    fatigue = values.integer("fatigue_bp_per_hour")
-    whole_hours = int(fatigue_factor_hours)
-    efficiencies = [max(base - fatigue * hour, 0) for hour in range(whole_hours)]
-    if not efficiencies:
-        efficiencies = [base]
-    fatigue_factor_average = Decimal(sum(efficiencies)) / len(efficiencies)
-    return "fatigue_material" if base - fatigue_factor_average > 500 else "fatigue_minor", {
-        "starting_efficiency_bp": base,
-        "final_hour_efficiency_bp": efficiencies[-1],
-        "average_efficiency_bp": v.quantize(fatigue_factor_average, "1"),
-        "output_loss_pct": pct(Decimal(base) - fatigue_factor_average, Decimal(base))
-        if base
-        else "0.00",
-    }
-
-
-@C("certified_operators:i required_operators:i advanced_operators:i=0")
-def skill_coverage_index(values: Values) -> CalcResult:
-    """Coverage depth index weighting advanced operators double.
-
-    Two basic operators cover absence; one advanced operator also
-    trains and troubleshoots, so depth counts advanced twice against
-    the required bench.
-    """
-    certified = values.integer("certified_operators")
-    required = values.positive_int("required_operators")
-    advanced = values.integer("advanced_operators")
-    if advanced > certified:
-        fail("bad_counts", "advanced_operators cannot exceed certified_operators")
-    depth = certified + advanced
-    index = Decimal(depth) * 100 / required
-    if certified <= 1:
-        skill_coverage_verdict = "single_point"
-    elif index < 100:
-        skill_coverage_verdict = "below_bench"
-    else:
-        skill_coverage_verdict = "covered"
-    return skill_coverage_verdict, {
-        "weighted_depth": depth,
-        "coverage_index_pct": v.quantize(index),
-        "shortfall_operators": max(required - certified, 0),
-    }
-
+from stitchledger.engine import calcs_from, model_rows
 
 _PEOPLE_ROWS_1 = model_rows("production",
+    "fatigue-factor|shift_hours base_efficiency_bp:bp fatigue_bp_per_hour:bp=150|"
+    "hours:decimal:shift_hours,base:integer:base_efficiency_bp,"
+    "fatigue:integer:fatigue_bp_per_hour|"
+    "!2:out_of_range:shift_hours must be between 0 and 24::hours <= 0 or hours > 24;"
+    "efficiencies=[max(base - fatigue * hour, 0) for hour in range(int(hours))] or [base];"
+    "average=Decimal(sum(efficiencies)) / len(efficiencies)|"
+    "='fatigue_material' if base - average > 500 else 'fatigue_minor'|"
+    "starting_efficiency_bp=base;final_hour_efficiency_bp=efficiencies[-1];"
+    "average_efficiency_bp=v.quantize(average, '1');"
+    "output_loss_pct=pct(Decimal(base) - average, Decimal(base)) if base else '0.00'|"
+    "Average efficiency across a shift as fatigue compounds hourly.",
+    "skill-coverage-index|certified_operators:i required_operators:i "
+    "advanced_operators:i=0|certified:integer:certified_operators,"
+    "required:positive_int:required_operators,advanced:integer:advanced_operators|"
+    "!2:bad_counts:advanced_operators cannot exceed certified_operators::"
+    "advanced > certified;depth=certified + advanced;"
+    "index=Decimal(depth) * 100 / required|"
+    "='single_point' if certified <= 1 else 'below_bench' if index < 100 else 'covered'|"
+    "weighted_depth=depth;coverage_index_pct=v.quantize(index);"
+    "shortfall_operators=max(required - certified, 0)|"
+    "Coverage depth index weighting advanced operators double.",
     "turnover-cost|leavers:i hiring_cost_cents:i training_cost_cents:i ramp_weeks:i=6 "
     "weekly_output_cents:i=0|leavers:positive_int:leavers,hiring:integer:hiring_cost_cents,"
     "training:integer:training_cost_cents,ramp_weeks:positive_int:ramp_weeks,"
