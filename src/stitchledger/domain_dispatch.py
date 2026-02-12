@@ -18,7 +18,7 @@ from datetime import date
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.boards import board
+from stitchledger.boards import board_row
 from stitchledger.dates import business_days_between
 from stitchledger.errors import refuse
 from stitchledger.store import Session, row_decimal, row_int
@@ -134,7 +134,22 @@ def daily_capacity(session: Session, efficiency_bp: int) -> tuple[Decimal, int]:
     return Decimal(staffed) * efficiency, len(lines)
 
 
-@board(
+def _dispatch_board_derived(
+    session: Session, *, as_of: date, efficiency_bp: int = 8000
+) -> dict[str, object]:
+    """Derive the board values a stated row cannot."""
+    capacity, line_count = daily_capacity(session, efficiency_bp)
+    work = open_work(session)
+    return {
+        "capacity": capacity,
+        "line_count": line_count,
+        "open_orders": len(work),
+        "finished": [order.po for order in work if order.remaining_minutes == 0],
+    }
+
+
+dispatch_board = board_row(
+    "dispatch_board",
     f"SELECT * FROM ({OPEN_WORK_SQL}) ORDER BY ship_date, po",  # noqa: S608
     "po; buyer; style; ship_date;"
     " remaining_pieces=max(quantity - produced, 0);"
@@ -157,26 +172,27 @@ def daily_capacity(session: Session, efficiency_bp: int) -> tuple[Decimal, int]:
     " total_remaining_minutes=str(q(dec(total('remaining_minutes'))))",
     keep="state != 'finished'",
     sort_by="(_ratio, ship_date, po)",
-)
-def dispatch_board(
-    session: Session, *, as_of: date, efficiency_bp: int = 8000
-) -> dict[str, object]:
-    """Open orders ranked by critical ratio, most urgent first.
+    board_params="efficiency_bp:int=8000",
+    derive_fn=_dispatch_board_derived,
+    doc="""Open orders ranked by critical ratio, most urgent first.
 
     Orders with no remaining work are reported separately as finished
     rather than ranked: they need shipment, not sewing capacity.
-    """
+    """,
+)
+
+
+def _dispatch_sequence_derived(
+    session: Session, *, as_of: date, rule: str = "critical_ratio", efficiency_bp: int = 8000
+) -> dict[str, object]:
+    """Derive the board values a stated row cannot."""
+    chosen = v.require_choice(rule, "rule", DISPATCH_RULES)
     capacity, line_count = daily_capacity(session, efficiency_bp)
-    work = open_work(session)
-    return {
-        "capacity": capacity,
-        "line_count": line_count,
-        "open_orders": len(work),
-        "finished": [order.po for order in work if order.remaining_minutes == 0],
-    }
+    return {"rule": chosen, "capacity": capacity, "line_count": line_count}
 
 
-@board(
+dispatch_sequence = board_row(
+    "dispatch_sequence",
     f"SELECT * FROM ({OPEN_WORK_SQL}) ORDER BY ship_date, po",  # noqa: S608
     "position=int(len([item for item in prior if item['_minutes'] > 0]) + 1);"
     " po; buyer; ship_date;"
@@ -205,17 +221,13 @@ def dispatch_board(
     " else (_minutes, ship_date, po) if rule == 'shortest_work'"
     " else (-_minutes, ship_date, po) if rule == 'largest_work'"
     " else (_ratio, ship_date, po)",
-)
-def dispatch_sequence(
-    session: Session, *, as_of: date, rule: str = "critical_ratio", efficiency_bp: int = 8000
-) -> dict[str, object]:
-    """Simulate pooled capacity running open work in dispatch order.
+    board_params="rule:str=critical_ratio; efficiency_bp:int=8000",
+    derive_fn=_dispatch_sequence_derived,
+    doc="""Simulate pooled capacity running open work in dispatch order.
 
     Each order occupies the pooled capacity for its remaining minutes;
     its finish date is the business day the cumulative work completes.
     Tardiness is business days the finish lands after the ship date.
     Finished orders are excluded: they consume no sewing capacity.
-    """
-    chosen = v.require_choice(rule, "rule", DISPATCH_RULES)
-    capacity, line_count = daily_capacity(session, efficiency_bp)
-    return {"rule": chosen, "capacity": capacity, "line_count": line_count}
+    """,
+)

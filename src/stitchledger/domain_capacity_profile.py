@@ -10,7 +10,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 
 from stitchledger import validate as v
-from stitchledger.boards import board
+from stitchledger.boards import board_row
 from stitchledger.domain_dispatch import OPEN_WORK_SQL, daily_capacity, open_work
 from stitchledger.store import Session
 
@@ -20,7 +20,38 @@ _WEEK_OF = (
 )
 
 
-@board(
+def _schedule_capacity_profile_derived(
+    session: Session, *, as_of: date, efficiency_bp: int = 8000, horizon_weeks: int = 12
+) -> dict[str, object]:
+    """Derive the board values a stated row cannot."""
+    weeks = v.require_range(v.parse_int(horizon_weeks, "horizon_weeks"), "horizon_weeks", 1, 52)
+    capacity, line_count = daily_capacity(session, efficiency_bp)
+    monday = as_of - timedelta(days=as_of.weekday())
+    horizon_end = monday + timedelta(weeks=weeks)
+    overdue: list[str] = []
+    beyond: list[str] = []
+    finished: list[str] = []
+    for order in open_work(session):
+        if order.remaining_minutes == 0:
+            finished.append(order.po)
+        elif order.ship_date < as_of:
+            overdue.append(order.po)
+        elif order.ship_date - timedelta(days=order.ship_date.weekday()) >= horizon_end:
+            beyond.append(order.po)
+    return {
+        "weeks": weeks,
+        "capacity": capacity,
+        "line_count": line_count,
+        "monday": monday.isoformat(),
+        "horizon_end": horizon_end.isoformat(),
+        "overdue": overdue,
+        "beyond": beyond,
+        "finished": finished,
+    }
+
+
+schedule_capacity_profile = board_row(
+    "schedule_capacity_profile",
     "WITH RECURSIVE slots(week_start) AS ("  # noqa: S608
     " SELECT ? UNION ALL SELECT date(week_start, '+7 days') FROM slots"
     " WHERE week_start < date(?, '-7 days')),"
@@ -74,11 +105,9 @@ _WEEK_OF = (
     " overdue_orders=overdue; beyond_horizon_orders=beyond;"
     " finished_orders=finished",
     params=("monday", "horizon_end", "monday", "monday", "horizon_end"),
-)
-def schedule_capacity_profile(
-    session: Session, *, as_of: date, efficiency_bp: int = 8000, horizon_weeks: int = 12
-) -> dict[str, object]:
-    """Cumulative remaining work by ship week against cumulative capacity.
+    board_params="efficiency_bp:int=8000; horizon_weeks:int=12",
+    derive_fn=_schedule_capacity_profile_derived,
+    doc="""Cumulative remaining work by ship week against cumulative capacity.
 
     Weekly booked load can look fine while the book as a whole is
     already infeasible: work due in week three cannot use week four
@@ -91,28 +120,5 @@ def schedule_capacity_profile(
     there prices the extra daily minutes that would have cleared it.
     Orders shipping beyond the horizon are named, never silently
     dropped, and finished orders need shipment, not capacity.
-    """
-    weeks = v.require_range(v.parse_int(horizon_weeks, "horizon_weeks"), "horizon_weeks", 1, 52)
-    capacity, line_count = daily_capacity(session, efficiency_bp)
-    monday = as_of - timedelta(days=as_of.weekday())
-    horizon_end = monday + timedelta(weeks=weeks)
-    overdue: list[str] = []
-    beyond: list[str] = []
-    finished: list[str] = []
-    for order in open_work(session):
-        if order.remaining_minutes == 0:
-            finished.append(order.po)
-        elif order.ship_date < as_of:
-            overdue.append(order.po)
-        elif order.ship_date - timedelta(days=order.ship_date.weekday()) >= horizon_end:
-            beyond.append(order.po)
-    return {
-        "weeks": weeks,
-        "capacity": capacity,
-        "line_count": line_count,
-        "monday": monday.isoformat(),
-        "horizon_end": horizon_end.isoformat(),
-        "overdue": overdue,
-        "beyond": beyond,
-        "finished": finished,
-    }
+    """,
+)

@@ -9,12 +9,25 @@ from __future__ import annotations
 from datetime import date
 
 from stitchledger import validate as v
-from stitchledger.boards import board
+from stitchledger.boards import board_row
 from stitchledger.domain_dispatch import OPEN_WORK_SQL, daily_capacity
 from stitchledger.store import Session
 
 
-@board(
+def _expedite_plan_derived(
+    session: Session, *, as_of: date, efficiency_bp: int = 8000, overtime_bp: int = 0
+) -> dict[str, object]:
+    """Derive the board values a stated row cannot."""
+    capacity, line_count = daily_capacity(session, efficiency_bp)
+    return {
+        "capacity": capacity,
+        "line_count": line_count,
+        "overtime": v.bp_range(overtime_bp, "overtime_bp"),
+    }
+
+
+expedite_plan = board_row(
+    "expedite_plan",
     f"SELECT * FROM ({OPEN_WORK_SQL}) ORDER BY ship_date, po",  # noqa: S608
     "po; buyer; ship_date;"
     " _minutes=max(quantity - produced, 0) * dec(smv_minutes);"
@@ -43,11 +56,9 @@ from stitchledger.store import Session
     "     if entry['state'] in ('recoverable', 'short')]))"
     "   if n_state('recoverable') + n_state('short') else None",
     keep="state != 'excluded'",
-)
-def expedite_plan(
-    session: Session, *, as_of: date, efficiency_bp: int = 8000, overtime_bp: int = 0
-) -> dict[str, object]:
-    """Capacity uplift each expedite order needs to still ship on time.
+    board_params="efficiency_bp:int=8000; overtime_bp:int=0",
+    derive_fn=_expedite_plan_derived,
+    doc="""Capacity uplift each expedite order needs to still ship on time.
 
     For an order whose critical ratio is below one, the shortfall is
     the remaining minutes the pooled capacity cannot cover before the
@@ -56,10 +67,5 @@ def expedite_plan(
     judged against the worst order, since overtime is factory-wide.
     An order already past its ship date has no window: it is reported
     as overdue with no uplift figure rather than a fictional one.
-    """
-    capacity, line_count = daily_capacity(session, efficiency_bp)
-    return {
-        "capacity": capacity,
-        "line_count": line_count,
-        "overtime": v.bp_range(overtime_bp, "overtime_bp"),
-    }
+    """,
+)
