@@ -12,9 +12,9 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import CalcResult, Values, calcs_from, model_rows, pct, poisson_acceptance
+from stitchledger.engine import CalcResult, Values, calcs_from, model_rows, pct
 from stitchledger.engine import quality as C
-from stitchledger.errors import fail, out_of_range
+from stitchledger.errors import fail
 
 # X-bar/R constants by subgroup size: (A2, D3, D4).
 XBAR_R_CONSTANTS: dict[int, tuple[Decimal, Decimal, Decimal]] = {
@@ -30,36 +30,6 @@ XBAR_R_CONSTANTS: dict[int, tuple[Decimal, Decimal, Decimal]] = {
 }
 
 
-@C("mean sigma lambda_bp:bp limit_width=3")
-def ewma_control_limit(values: Values) -> CalcResult:
-    """Steady-state EWMA control limits at a stated smoothing constant.
-
-    Small lambda weights history heavily and detects small sustained
-    shifts; lambda of one is the Shewhart chart. The EWMA standard
-    deviation is sigma times sqrt(lambda / (2 - lambda)).
-    """
-    mean = values.decimal("mean")
-    sigma = values.positive("sigma")
-    smoothing = values.bp_frac("lambda_bp")
-    width = values.decimal("limit_width")
-    if smoothing == 0:
-        fail("bad_lambda", "lambda_bp must be above zero")
-    if width == 0:
-        raise out_of_range("limit_width must be positive", field="limit_width")
-    sigma_ewma = sigma * (smoothing / (2 - smoothing)).sqrt()
-    half_width = width * sigma_ewma
-    if smoothing <= Decimal("0.2"):
-        ewma_control_verdict = "sensitive_chart"
-    elif smoothing >= Decimal("0.5"):
-        ewma_control_verdict = "responsive_chart"
-    else:
-        ewma_control_verdict = "balanced_chart"
-    return ewma_control_verdict, {
-        "sigma_ewma": v.quantize(sigma_ewma, "0.0001"),
-        "half_width": v.quantize(half_width),
-        "upper_control_limit": v.quantize(mean + half_width),
-        "lower_control_limit": v.quantize(mean - half_width),
-    }
 
 
 @C("subgroup_size:i grand_mean mean_range")
@@ -85,41 +55,33 @@ def xbar_r_limits(values: Values) -> CalcResult:
     }
 
 
-@C("lot_size:i sample_size:i defect_bp:bp accept_no:i")
-def defect_escape_probability(values: Values) -> CalcResult:
-    """Expected defects escaping in the unsampled part of an accepted lot.
-
-    Acceptance probability is Poisson at the stated true defect
-    rate. Escapes are the expected defects among unsampled pieces,
-    weighted by the chance the lot is accepted at all.
-    """
-    lot = values.positive_int("lot_size")
-    sample = values.positive_int("sample_size")
-    defect_escape_rate = values.bp_frac("defect_bp")
-    accept = values.integer("accept_no")
-    if sample > lot:
-        fail("bad_sample", "sample_size cannot exceed lot_size")
-    if accept >= sample:
-        fail("bad_accept", "accept_no must be below sample_size")
-    acceptance = poisson_acceptance(sample, accept, defect_escape_rate)
-    unsampled = lot - sample
-    expected_escaped = Decimal(unsampled) * defect_escape_rate * acceptance
-    if expected_escaped >= 10:
-        defect_escape_verdict = "high_escape_risk"
-    elif expected_escaped >= 1:
-        defect_escape_verdict = "escape_expected"
-    else:
-        defect_escape_verdict = "contained"
-    return defect_escape_verdict, {
-        "lambda": v.quantize(Decimal(sample) * defect_escape_rate, "0.0001"),
-        "acceptance_probability_pct": v.quantize(acceptance * 100),
-        "unsampled_pieces": unsampled,
-        "expected_defects_in_lot": v.quantize(Decimal(lot) * defect_escape_rate),
-        "expected_escaped_defects": v.quantize(expected_escaped),
-    }
 
 
 _QUALITY_ANALYTICS_ROWS_1 = model_rows("quality",
+    "ewma-control-limit|mean sigma lambda_bp:bp limit_width=3|"
+    "mean:decimal:mean,sigma:positive:sigma,smoothing:bp_frac:lambda_bp,"
+    "width:decimal:limit_width|!2:bad_lambda:lambda_bp must be above zero::smoothing == 0;"
+    "!2:out_of_range:limit_width must be positive:limit_width:width == 0;"
+    "sigma_ewma=sigma * (smoothing / (2 - smoothing)).sqrt();half_width=width * sigma_ewma|"
+    "='sensitive_chart' if smoothing <= Decimal('0.2') else 'responsive_chart' if "
+    "smoothing >= Decimal('0.5') else 'balanced_chart'|"
+    "sigma_ewma=v.quantize(sigma_ewma, '0.0001');half_width=v.quantize(half_width);"
+    "upper_control_limit=v.quantize(mean + half_width);"
+    "lower_control_limit=v.quantize(mean - half_width)|"
+    "Steady-state EWMA control limits at a stated smoothing constant.",
+    "defect-escape-probability|lot_size:i sample_size:i defect_bp:bp accept_no:i|"
+    "lot:positive_int:lot_size,sample:positive_int:sample_size,rate:bp_frac:defect_bp,"
+    "accept:integer:accept_no|!2:bad_sample:sample_size cannot exceed lot_size::sample > lot;"
+    "!2:bad_accept:accept_no must be below sample_size::accept >= sample;"
+    "acceptance=poisson_acceptance(sample, accept, rate);unsampled=lot - sample;"
+    "expected_escaped=Decimal(unsampled) * rate * acceptance|"
+    "='high_escape_risk' if expected_escaped >= 10 else 'escape_expected' if "
+    "expected_escaped >= 1 else 'contained'|"
+    "lambda=v.quantize(Decimal(sample) * rate, '0.0001');"
+    "acceptance_probability_pct=v.quantize(acceptance * 100);unsampled_pieces=unsampled;"
+    "expected_defects_in_lot=v.quantize(Decimal(lot) * rate);"
+    "expected_escaped_defects=v.quantize(expected_escaped)|"
+    "Expected defects escaping in the unsampled part of an accepted lot.",
     "rework-capacity-plan|"
     "open_pieces:i minutes_per_piece operators:i shift_minutes:i=480 efficiency_bp:bp=8000 "
     "target_days:i|"
