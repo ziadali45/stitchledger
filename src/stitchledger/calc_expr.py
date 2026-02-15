@@ -258,6 +258,7 @@ MODEL_HELPERS: dict[str, Callable[..., object]] = {
     "int": int,
     "poisson_acceptance": poisson_acceptance,
     "normal_quantile": normal_quantile,
+    "atan_degrees": atan_degrees,
     "bath_litres": bath_litres,
     "tex_from_ne": tex_from_ne,
     "any": any,
