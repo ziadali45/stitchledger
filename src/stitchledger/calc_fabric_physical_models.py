@@ -3,41 +3,19 @@ change, skew, bending, Martindale."""
 
 from __future__ import annotations
 
-from stitchledger import validate as v
-from stitchledger.calc_expr import atan_degrees
-from stitchledger.engine import CalcResult, Values, calcs_from, model_rows, pct
-from stitchledger.engine import quality as C
-from stitchledger.errors import out_of_range
-
-
-@C("skew_cm width_cm tolerance_pct=3 direction:t=right")
-def spirality_skew(values: Values) -> CalcResult:
-    """Garment twist (spirality) as skew percent and angle over width.
-
-    Skew is the sideways displacement of a side seam after washing,
-    measured over the garment width. Percent is the buyer figure;
-    the angle is stated for pattern correction, where the block is
-    rotated by the twist angle to pre-compensate.
-    """
-    skew = values.decimal("skew_cm")
-    width = values.positive("width_cm")
-    tolerance = values.positive("tolerance_pct")
-    direction = str(values["direction"])
-    if direction not in ("right", "left", "none"):
-        raise out_of_range("direction must be right, left or none", field="direction")
-    if skew == 0:
-        direction = "none"
-    skew_pct = pct(skew, width)
-    angle = atan_degrees(skew / width)
-    return "within_tolerance" if skew_pct <= tolerance else "outside_tolerance", {
-        "skew_cm": v.quantize(skew),
-        "skew_pct": skew_pct,
-        "twist_angle_degrees": v.quantize(angle, "0.001"),
-        "direction": direction,
-    }
-
+from stitchledger.engine import calcs_from, model_rows
 
 _FABRIC_PHYSICAL_ROWS_1 = model_rows("quality",
+    "spirality-skew|skew_cm width_cm tolerance_pct=3 direction:t=right|"
+    "skew:decimal:skew_cm,width:positive:width_cm,tolerance:positive:tolerance_pct,"
+    "direction:text:direction|"
+    "!2:out_of_range:direction must be right, left or none:direction:"
+    "direction not in ('right', 'left', 'none');skew_pct=pct(skew, width);"
+    "angle=atan_degrees(skew / width)|"
+    "='within_tolerance' if skew_pct <= tolerance else 'outside_tolerance'|"
+    "skew_cm=v.quantize(skew);skew_pct=skew_pct;twist_angle_degrees=v.quantize(angle, '0.001');"
+    "direction='none' if skew == 0 else direction|"
+    "Garment twist (spirality) as skew percent and angle over width.",
     "tensile-strength-strip|breaking_force_n specimen_width_cm min_n_per_cm=15|"
     "force:positive:breaking_force_n,width:positive:specimen_width_cm,"
     "minimum:positive:min_n_per_cm|per_cm=force / width|pass fail per_cm >= minimum|"

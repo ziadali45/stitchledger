@@ -55,6 +55,36 @@ def aoql(values: Values) -> dict[str, object]:
 
 
 _SWITCHING_ROWS_1 = model_rows("quality",
+    "producer-consumer-risk|sample_size:i accept_no:i aql_pct ltpd_pct|"
+    "sample:positive_int:sample_size,accept:integer:accept_no,aql_pct:decimal:aql_pct,"
+    "ltpd_pct:decimal:ltpd_pct|"
+    "aql_checked=v.decimal_range(aql_pct, 'aql_pct', '0', '100', allow_zero=True);"
+    "ltpd_checked=v.decimal_range(ltpd_pct, 'ltpd_pct', '0', '100', allow_zero=True);"
+    "!2:ltpd_not_above_aql:ltpd_pct must exceed aql_pct::ltpd_checked <= aql_checked;"
+    "pa_aql=poisson_acceptance(sample, accept, aql_checked / 100);"
+    "pa_ltpd=poisson_acceptance(sample, accept, ltpd_checked / 100)|-|"
+    "acceptance_at_aql=v.quantize(pa_aql, '0.0001');"
+    "producer_risk_pct=v.quantize((1 - pa_aql) * 100);"
+    "acceptance_at_ltpd=v.quantize(pa_ltpd, '0.0001');"
+    "consumer_risk_pct=v.quantize(pa_ltpd * 100)|"
+    "Producer risk at the AQL and consumer risk at the LTPD.",
+    "rectifying-cost|lot_size:i sample_size:i accept_no:i defect_rate_pct inspect_cents:i "
+    "escape_cents:i|lot:positive_int:lot_size,sample:positive_int:sample_size,"
+    "accept:integer:accept_no,defect_rate_pct:decimal:defect_rate_pct,"
+    "inspect_cents:integer:inspect_cents,escape_cents:integer:escape_cents|"
+    "!2:sample_exceeds_lot:sample_size cannot exceed lot_size::sample > lot;"
+    "!2:accept_exceeds_sample:accept_no cannot exceed sample_size::accept > sample;"
+    "rate_pct=v.decimal_range(defect_rate_pct, 'defect_rate_pct', '0', '100', "
+    "allow_zero=True);pa=poisson_acceptance(sample, accept, rate_pct / 100);"
+    "ati=Decimal(sample) + (1 - pa) * Decimal(lot - sample);"
+    "escaped=pa * rate_pct * Decimal(lot - sample) / Decimal(lot) * Decimal(lot) / 100;"
+    "inspection_cost=ati * inspect_cents;escape_cost=escaped * escape_cents|-|"
+    "average_total_inspection=v.quantize(ati, '0.01');"
+    "expected_escaped_defectives=v.quantize(escaped, '0.01');"
+    "inspection_cost_cents=v.quantize(inspection_cost, '1');"
+    "escape_cost_cents=v.quantize(escape_cost, '1');"
+    "total_cost_cents=v.quantize(inspection_cost + escape_cost, '1')|"
+    "Expected inspection plus escaped-defective cost of rectifying.",
     "aoq|lot_size:i sample_size:i accept_no:i defect_rate_pct|"
     "lot:positive_int:lot_size,sample:positive_int:sample_size,accept:integer:accept_no,"
     "defect_rate_pct:decimal:defect_rate_pct|"
@@ -111,46 +141,8 @@ def sprt_boundaries(values: Values) -> dict[str, object]:
     }
 
 
-@C("sample_size:i accept_no:i aql_pct ltpd_pct")
-def producer_consumer_risk(values: Values) -> dict[str, object]:
-    """Producer risk at the AQL and consumer risk at the LTPD."""
-    sample = values.positive_int("sample_size")
-    accept = values.integer("accept_no")
-    aql_pct = v.decimal_range(values.decimal("aql_pct"), "aql_pct", "0", "100", allow_zero=True)
-    ltpd_pct = v.decimal_range(values.decimal("ltpd_pct"), "ltpd_pct", "0", "100", allow_zero=True)
-    if ltpd_pct <= aql_pct:
-        fail("ltpd_not_above_aql", "ltpd_pct must exceed aql_pct")
-    pa_aql = poisson_acceptance(sample, accept, aql_pct / 100)
-    pa_ltpd = poisson_acceptance(sample, accept, ltpd_pct / 100)
-    return {
-        "acceptance_at_aql": v.quantize(pa_aql, "0.0001"),
-        "producer_risk_pct": v.quantize((1 - pa_aql) * 100),
-        "acceptance_at_ltpd": v.quantize(pa_ltpd, "0.0001"),
-        "consumer_risk_pct": v.quantize(pa_ltpd * 100),
-    }
 
 
-@C("lot_size:i sample_size:i accept_no:i defect_rate_pct inspect_cents:i escape_cents:i")
-def rectifying_cost(values: Values) -> dict[str, object]:
-    """Expected inspection plus escaped-defective cost of rectifying."""
-    lot, sample, accept = _plan(values)
-    rate_pct = v.decimal_range(
-        values.decimal("defect_rate_pct"), "defect_rate_pct", "0", "100", allow_zero=True
-    )
-    inspect_cents = values.integer("inspect_cents")
-    escape_cents = values.integer("escape_cents")
-    pa = poisson_acceptance(sample, accept, rate_pct / 100)
-    ati = Decimal(sample) + (1 - pa) * Decimal(lot - sample)
-    escaped = _aoq_pct(lot, sample, accept, rate_pct) * Decimal(lot) / 100
-    inspection_cost = ati * inspect_cents
-    escape_cost = escaped * escape_cents
-    return {
-        "average_total_inspection": v.quantize(ati, "0.01"),
-        "expected_escaped_defectives": v.quantize(escaped, "0.01"),
-        "inspection_cost_cents": v.quantize(inspection_cost, "1"),
-        "escape_cost_cents": v.quantize(escape_cost, "1"),
-        "total_cost_cents": v.quantize(inspection_cost + escape_cost, "1"),
-    }
 
 
 SWITCHING_CALCS = calcs_from(__name__) + _SWITCHING_ROWS_1

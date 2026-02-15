@@ -11,6 +11,16 @@ from stitchledger.engine import planning as C
 from stitchledger.errors import out_of_range
 
 _ENERGY_ROWS_1 = model_rows("planning",
+    "dust-extraction-airflow|hoods:i face_velocity_m_s hood_area_m2 duct_velocity_m_s=18|"
+    "hoods:positive_int:hoods,face_velocity:positive:face_velocity_m_s,"
+    "hood_area:positive:hood_area_m2,duct_velocity:positive:duct_velocity_m_s|"
+    "flow=Decimal(hoods) * face_velocity * hood_area;duct_area=flow / duct_velocity;"
+    "diameter=(4 * duct_area / Decimal('3.141592653589793')).sqrt()|='extraction_sized'|"
+    "airflow_m3_per_second=v.quantize(flow, '0.001');"
+    "airflow_m3_per_hour=v.quantize(flow * 3600, '0.1');"
+    "duct_area_m2=v.quantize(duct_area, '0.001');duct_diameter_m=v.quantize(diameter, '0.001');"
+    "duct_diameter_mm=v.quantize(diameter * 1000, '0.1')|"
+    "Extraction airflow from hood face velocity, and duct diameter.",
     "sewing-machine-energy|"
     "machines:i motor_kw load_bp:bp=6000 hours_per_day days:i tariff_cents_per_kwh|"
     "machines:positive_int:machines,motor_kw:positive:motor_kw,load:bp_frac:load_bp,"
@@ -76,28 +86,6 @@ def lighting_lux_adequacy(values: Values) -> CalcResult:
     }
 
 
-@C("hoods:i face_velocity_m_s hood_area_m2 duct_velocity_m_s=18")
-def dust_extraction_airflow(values: Values) -> CalcResult:
-    """Extraction airflow from hood face velocity, and duct diameter.
-
-    Total flow is hoods times face velocity times hood area. Duct
-    area follows from the stated transport velocity, and diameter
-    from area, so a main duct can be sized from the hood schedule.
-    """
-    hoods = values.positive_int("hoods")
-    face_velocity = values.positive("face_velocity_m_s")
-    hood_area = values.positive("hood_area_m2")
-    duct_velocity = values.positive("duct_velocity_m_s")
-    flow_m3_s = Decimal(hoods) * face_velocity * hood_area
-    duct_area = flow_m3_s / duct_velocity
-    diameter = (4 * duct_area / Decimal("3.141592653589793")).sqrt()
-    return "extraction_sized", {
-        "airflow_m3_per_second": v.quantize(flow_m3_s, "0.001"),
-        "airflow_m3_per_hour": v.quantize(flow_m3_s * 3600, "0.1"),
-        "duct_area_m2": v.quantize(duct_area, "0.001"),
-        "duct_diameter_m": v.quantize(diameter, "0.001"),
-        "duct_diameter_mm": v.quantize(diameter * 1000, "0.1"),
-    }
 
 
 _ENERGY_ROWS_2 = model_rows("planning",
