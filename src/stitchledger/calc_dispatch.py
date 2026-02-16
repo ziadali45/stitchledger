@@ -16,6 +16,18 @@ from stitchledger.engine import planning as C
 from stitchledger.errors import fail
 
 _DISPATCH_ROWS_1 = model_rows("planning",
+    "dispatch-tardiness|job_a_minutes job_a_due_days job_b_minutes job_b_due_days "
+    "daily_capacity_minutes|minutes_a:positive:job_a_minutes,due_a:decimal:job_a_due_days,"
+    "minutes_b:positive:job_b_minutes,due_b:decimal:job_b_due_days,"
+    "capacity:positive:daily_capacity_minutes|"
+    "a_first=max(minutes_a / capacity - due_a, Decimal(0)) + "
+    "max((minutes_a + minutes_b) / capacity - due_b, Decimal(0));"
+    "b_first=max(minutes_b / capacity - due_b, Decimal(0)) + "
+    "max((minutes_b + minutes_a) / capacity - due_a, Decimal(0))|-|"
+    "a_first_tardiness_days=v.quantize(a_first, '0.001');"
+    "b_first_tardiness_days=v.quantize(b_first, '0.001');"
+    "better_sequence='a_first' if a_first < b_first else 'b_first' if b_first < a_first "
+    "else 'either'|Total tardiness of two jobs in each order on pooled capacity.",
     "critical-ratio|days_left remaining_minutes daily_capacity_minutes|"
     "critical_ratio_capacity:positive:daily_capacity_minutes,"
     "remaining:positive:remaining_minutes,days_left:decimal:days_left|work_days=remaining / "
@@ -65,32 +77,6 @@ def heijunka_mix(values: Values) -> dict[str, object]:
     }
 
 
-@C("job_a_minutes job_a_due_days job_b_minutes job_b_due_days daily_capacity_minutes")
-def dispatch_tardiness(values: Values) -> dict[str, object]:
-    """Total tardiness of two jobs in each order on pooled capacity."""
-    dispatch_tardiness_capacity = values.positive("daily_capacity_minutes")
-    minutes_a = values.positive("job_a_minutes")
-    minutes_b = values.positive("job_b_minutes")
-    due_a = values.decimal("job_a_due_days")
-    due_b = values.decimal("job_b_due_days")
-
-    def tardiness(
-        first_minutes: Decimal, first_due: Decimal, second_minutes: Decimal, second_due: Decimal
-    ) -> Decimal:
-        first_finish = first_minutes / dispatch_tardiness_capacity
-        second_finish = (first_minutes + second_minutes) / dispatch_tardiness_capacity
-        return max(first_finish - first_due, Decimal(0)) + max(
-            second_finish - second_due, Decimal(0)
-        )
-
-    a_first = tardiness(minutes_a, due_a, minutes_b, due_b)
-    b_first = tardiness(minutes_b, due_b, minutes_a, due_a)
-    better = "a_first" if a_first < b_first else "b_first" if b_first < a_first else "either"
-    return {
-        "a_first_tardiness_days": v.quantize(a_first, "0.001"),
-        "b_first_tardiness_days": v.quantize(b_first, "0.001"),
-        "better_sequence": better,
-    }
 
 
 _DISPATCH_ROWS_2 = model_rows("planning",

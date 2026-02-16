@@ -3,14 +3,23 @@ extraction, generator, diesel."""
 
 from __future__ import annotations
 
-from decimal import Decimal
-
-from stitchledger import validate as v
-from stitchledger.engine import CalcResult, Values, calcs_from, ceil, model_rows
-from stitchledger.engine import planning as C
-from stitchledger.errors import out_of_range
+from stitchledger.engine import calcs_from, model_rows
 
 _ENERGY_ROWS_1 = model_rows("planning",
+    "lighting-lux-adequacy|fixtures:i lumens_per_fixture:i area_m2 utilisation_bp:bp=7000 "
+    "maintenance_bp:bp=8000 target_lux=750|fixtures:positive_int:fixtures,"
+    "lumens:positive_int:lumens_per_fixture,area:positive:area_m2,"
+    "utilisation:bp_frac:utilisation_bp,maintenance:bp_frac:maintenance_bp,"
+    "target:positive:target_lux|"
+    "!2:out_of_range:utilisation_bp and maintenance_bp inside 1..10000::"
+    "not (0 < utilisation <= 1 and 0 < maintenance <= 1);"
+    "effective=Decimal(lumens) * utilisation * maintenance;"
+    "lux=Decimal(fixtures) * effective / area;needed=ceil(target * area / effective)|"
+    "='lux_adequate' if lux >= target else 'lux_shortfall'|"
+    "maintained_lux=v.quantize(lux, '0.1');target_lux=v.quantize(target, '0.1');"
+    "fixtures_needed=needed;extra_fixtures=max(needed - fixtures, 0);"
+    "watts_note='lumens stated per fixture, wattage priced elsewhere'|"
+    "Maintained lux on the sewing floor against a stated target.",
     "dust-extraction-airflow|hoods:i face_velocity_m_s hood_area_m2 duct_velocity_m_s=18|"
     "hoods:positive_int:hoods,face_velocity:positive:face_velocity_m_s,"
     "hood_area:positive:hood_area_m2,duct_velocity:positive:duct_velocity_m_s|"
@@ -55,35 +64,6 @@ _ENERGY_ROWS_1 = model_rows("planning",
 )
 
 
-@C(
-    "fixtures:i lumens_per_fixture:i area_m2 utilisation_bp:bp=7000 "
-    "maintenance_bp:bp=8000 target_lux=750"
-)
-def lighting_lux_adequacy(values: Values) -> CalcResult:
-    """Maintained lux on the sewing floor against a stated target.
-
-    Lumen method: fixture lumens times utilisation and maintenance
-    factors over area. Fixtures needed at the same factors price the
-    gap; adding fixtures without the factors overpromises lux.
-    """
-    fixtures = values.positive_int("fixtures")
-    lumens = values.positive_int("lumens_per_fixture")
-    area = values.positive("area_m2")
-    utilisation = values.bp_frac("utilisation_bp")
-    maintenance = values.bp_frac("maintenance_bp")
-    target = values.positive("target_lux")
-    if not (0 < utilisation <= 1 and 0 < maintenance <= 1):
-        raise out_of_range("utilisation_bp and maintenance_bp inside 1..10000")
-    effective = Decimal(lumens) * utilisation * maintenance
-    lux = Decimal(fixtures) * effective / area
-    needed = ceil(target * area / effective)
-    return "lux_adequate" if lux >= target else "lux_shortfall", {
-        "maintained_lux": v.quantize(lux, "0.1"),
-        "target_lux": v.quantize(target, "0.1"),
-        "fixtures_needed": needed,
-        "extra_fixtures": max(needed - fixtures, 0),
-        "watts_note": "lumens stated per fixture; wattage priced elsewhere",
-    }
 
 
 
