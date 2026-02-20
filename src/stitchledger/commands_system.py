@@ -141,30 +141,34 @@ def _pipeline_run(ctx: Context, values: dict[str, object]) -> tuple[Payload, int
     as_of = v.parse_date(values.get("as_of") or date.today().isoformat(), "as_of")
     started = now_iso()
     summary_key, sql = PIPELINE_WATCHES[kind]
-    warn_days = session.get_setting("certificate_warn_days", "90")
-    violations = session.scalar_int(
-        sql, {"as_of": as_of.isoformat(), "warn_days": int(warn_days or "90")}
-    )
-    summary: dict[str, object] = {summary_key: violations}
-    summary["as_of"] = as_of.isoformat()
-    failed = kind in DQ_KINDS and summary[summary_key] != 0
-    if kind in DQ_KINDS:
-        summary["assertion"] = "fail" if failed else "pass"
-    run_id = session.insert(
-        "pipeline_runs",
-        {
-            "kind": kind,
-            "status": "completed",
-            "started_at": started,
-            "finished_at": now_iso(),
-            "summary": json.dumps(summary, sort_keys=True),
-            "actor": ctx.actor,
-            "assertion": str(summary.get("assertion", "")),
-            "violations": violations if kind in DQ_KINDS else 0,
-        },
-        actor=ctx.actor,
-        action="pipeline.run",
-    )
+    # Assertion read and run record share one transaction: the count
+    # is a consistent snapshot and a crash cannot leave an executed
+    # run with no lineage row (or a row for a count never taken).
+    with session.transaction():
+        warn_days = session.get_setting("certificate_warn_days", "90")
+        violations = session.scalar_int(
+            sql, {"as_of": as_of.isoformat(), "warn_days": int(warn_days or "90")}
+        )
+        summary: dict[str, object] = {summary_key: violations}
+        summary["as_of"] = as_of.isoformat()
+        failed = kind in DQ_KINDS and summary[summary_key] != 0
+        if kind in DQ_KINDS:
+            summary["assertion"] = "fail" if failed else "pass"
+        run_id = session.insert(
+            "pipeline_runs",
+            {
+                "kind": kind,
+                "status": "completed",
+                "started_at": started,
+                "finished_at": now_iso(),
+                "summary": json.dumps(summary, sort_keys=True),
+                "actor": ctx.actor,
+                "assertion": str(summary.get("assertion", "")),
+                "violations": violations if kind in DQ_KINDS else 0,
+            },
+            actor=ctx.actor,
+            action="pipeline.run",
+        )
     payload = {"run_id": run_id, "kind": kind, "status": "completed", "summary": summary}
     return payload, 1 if failed else 0
 
