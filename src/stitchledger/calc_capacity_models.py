@@ -13,39 +13,32 @@ from decimal import Decimal
 from fractions import Fraction
 
 from stitchledger import validate as v
-from stitchledger.engine import CalcResult, Values, calcs_from, ceil, model_rows, pct
+from stitchledger.engine import CalcResult, Values, calcs_from, ceil, model_rows
 from stitchledger.engine import planning as C
-from stitchledger.errors import fail, out_of_range
-
-
-@C("arrivals_per_hour service_minutes")
-def mm1_queue(values: Values) -> CalcResult:
-    """Single-server queue at a bottleneck operation or inspection point.
-
-    Mean waiting time grows with utilisation over one-minus-utilisation,
-    so a station planned at ninety percent already queues nine service
-    times on average. Utilisation at or above one refuses outright.
-    """
-    arrivals = values.positive("arrivals_per_hour")
-    service = values.positive("service_minutes")
-    utilisation = arrivals * service / Decimal(60)
-    if utilisation >= 1:
-        fail(
-            "queue_unstable",
-            f"arrivals {arrivals}/hour exceed one server at {service} minutes each",
-        )
-    mean_wait = utilisation / (1 - utilisation) * service
-    mean_system = service / (1 - utilisation)
-    mean_queue = arrivals * mean_wait / Decimal(60)
-    return "queue_risk" if utilisation > Decimal("0.85") else "queue_ok", {
-        "utilisation_pct": pct(utilisation, Decimal(1)),
-        "mean_wait_minutes": v.quantize(mean_wait),
-        "mean_time_in_system_minutes": v.quantize(mean_system),
-        "mean_queue_length": v.quantize(mean_queue, "0.0001"),
-    }
-
+from stitchledger.errors import out_of_range
 
 _CAPACITY_ROWS_1 = model_rows("planning",
+    "mm1-queue|arrivals_per_hour service_minutes|arrivals:positive:arrivals_per_hour,"
+    "service:positive:service_minutes|utilisation=arrivals * service / Decimal(60);"
+    "!2:queue_unstable:arrivals exceed one server at the stated service minutes::"
+    "utilisation >= 1;mean_wait=utilisation / (1 - utilisation) * service;"
+    "mean_system=service / (1 - utilisation);mean_queue=arrivals * mean_wait / Decimal(60)|"
+    "='queue_risk' if utilisation > Decimal('0.85') else 'queue_ok'|"
+    "utilisation_pct=pct(utilisation, Decimal(1));mean_wait_minutes=v.quantize(mean_wait);"
+    "mean_time_in_system_minutes=v.quantize(mean_system);"
+    "mean_queue_length=v.quantize(mean_queue, '0.0001')|"
+    "Single-server queue at a bottleneck operation or inspection point.",
+    "bottleneck-buffer-days|bottleneck_per_day upstream_per_day variability_bp:bp=2000|"
+    "bottleneck:positive:bottleneck_per_day,upstream:positive:upstream_per_day,"
+    "variability:bp_frac:variability_bp|"
+    "!2:upstream_starves_bottleneck:upstream cannot feed the bottleneck::"
+    "upstream <= bottleneck;surplus_ratio=(upstream - bottleneck) / bottleneck;"
+    "buffer_days=variability / surplus_ratio if surplus_ratio else Decimal(0);"
+    "buffer_pieces=buffer_days * bottleneck|"
+    "='buffer_large' if buffer_days > 5 else 'buffer_lean'|"
+    "surplus_ratio=v.quantize(surplus_ratio, '0.0001');buffer_days=v.quantize(buffer_days);"
+    "buffer_pieces=ceil(buffer_pieces)|"
+    "Buffer stock ahead of the bottleneck, in days of its consumption.",
     "shift-pattern-capacity|"
     "operators:i shift_minutes:i shifts:i days_per_week:i efficiency_bp:bp smv_minutes|"
     "shift_pattern_operators:positive_int:operators,shift_minutes:positive_int:shift_minutes,"
@@ -192,31 +185,6 @@ def poisson_spares(values: Values) -> CalcResult:
     }
 
 
-@C("bottleneck_per_day upstream_per_day variability_bp:bp=2000")
-def bottleneck_buffer_days(values: Values) -> CalcResult:
-    """Buffer stock ahead of the bottleneck, in days of its consumption.
-
-    The bottleneck must never starve: buffer covers upstream output
-    variability over a replenishment cycle, scaled by the stated
-    coefficient of variation. If upstream cannot outrun the
-    bottleneck on average, no buffer size fixes the line.
-    """
-    bottleneck = values.positive("bottleneck_per_day")
-    upstream = values.positive("upstream_per_day")
-    variability = values.bp_frac("variability_bp")
-    if upstream <= bottleneck:
-        fail(
-            "upstream_starves_bottleneck",
-            f"upstream {upstream}/day cannot feed bottleneck {bottleneck}/day",
-        )
-    surplus_ratio = (upstream - bottleneck) / bottleneck
-    buffer_days = variability / surplus_ratio if surplus_ratio else Decimal(0)
-    buffer_pieces = buffer_days * bottleneck
-    return "buffer_large" if buffer_days > 5 else "buffer_lean", {
-        "surplus_ratio": v.quantize(surplus_ratio, "0.0001"),
-        "buffer_days": v.quantize(buffer_days),
-        "buffer_pieces": ceil(buffer_pieces),
-    }
 
 
 _CAPACITY_ROWS_2 = model_rows("planning",
