@@ -124,6 +124,17 @@ def capex_depreciation_schedule(values: Values) -> CalcResult:
 
 
 _FINANCE_ROWS_1 = model_rows("finance",
+    "duty-deferral-benefit|duty_cents:i deferral_days:i cost_of_capital_bp:bp fee_cents:i=0|"
+    "duty:positive_int+dec:duty_cents,deferral_days:positive_int:deferral_days,"
+    "capital_rate:bp_frac:cost_of_capital_bp,fee:integer+dec:fee_cents|"
+    "!2:out_of_range:deferral_days cannot exceed a year::deferral_days > 366;"
+    "gross_benefit=duty * capital_rate * deferral_days / 360;"
+    "net_benefit=gross_benefit - fee|='deferral_pays' if net_benefit > 0 else 'deferral_costly'|"
+    "duty_cents=ceil(duty);deferral_days=deferral_days;"
+    "gross_benefit_cents=ceil(gross_benefit);fee_cents=ceil(fee);"
+    "net_benefit_cents=ceil(net_benefit);"
+    "benefit_bp_of_duty=v.quantize(net_benefit / duty * 10000)|"
+    "Working-capital benefit of deferring duty payment, net of fees.",
     "lease-liability-present-value|payments_cents:t discount_bp:bp|"
     "payments:decimal_list:payments_cents,discount_rate:bp_frac:discount_bp|"
     "present_value=sum((payment / (1 + discount_rate) ** (slot + 1) for slot, payment in "
@@ -170,31 +181,6 @@ def insurance_premium_allocation(values: Values) -> CalcResult:
     }
 
 
-@C("duty_cents:i deferral_days:i cost_of_capital_bp:bp fee_cents:i=0")
-def duty_deferral_benefit(values: Values) -> CalcResult:
-    """Working-capital benefit of deferring duty payment, net of fees.
-
-    Deferred duty is an interest-free loan from customs for the
-    deferral window; valued at the factory's cost of capital it
-    often exceeds the guarantee fee. Benefit is stated per entry so
-    it can be compared with broker charges directly.
-    """
-    duty = Decimal(values.positive_int("duty_cents"))
-    deferral_days = values.positive_int("deferral_days")
-    if deferral_days > 366:
-        raise out_of_range("deferral_days cannot exceed a year")
-    capital_rate = values.bp_frac("cost_of_capital_bp")
-    fee = Decimal(values["fee_cents"]) if isinstance(values["fee_cents"], int) else Decimal(0)
-    gross_benefit = duty * capital_rate * deferral_days / 360
-    net_benefit = gross_benefit - fee
-    return "deferral_pays" if net_benefit > 0 else "deferral_costly", {
-        "duty_cents": ceil(duty),
-        "deferral_days": deferral_days,
-        "gross_benefit_cents": ceil(gross_benefit),
-        "fee_cents": ceil(fee),
-        "net_benefit_cents": ceil(net_benefit),
-        "benefit_bp_of_duty": v.quantize(net_benefit / duty * 10000),
-    }
 
 
 _FINANCE_ROWS_2 = model_rows("finance",
