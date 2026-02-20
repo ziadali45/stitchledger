@@ -343,5 +343,5 @@ def command_table(*entries: object) -> list[Command]:
         rows = _ROW_BINDERS.get(binder_name) if isinstance(binder_name, str) else None
         if rows is None:
             raise ValueError(f"unknown command binder {binder_name!r}")
-        commands.extend(rows(entry[1:]))  # type: ignore[arg-type]
+        commands.extend(rows(entry[1:]))
     return commands
