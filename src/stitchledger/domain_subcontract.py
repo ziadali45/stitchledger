@@ -14,7 +14,7 @@ from datetime import date
 from stitchledger import validate as v
 from stitchledger.errors import bad_transition, refuse
 from stitchledger.records import fetch_record
-from stitchledger.render import BoardResult, Payload, verdict_payload, dated_payload
+from stitchledger.render import BoardResult, Payload, dated_payload, verdict_payload
 from stitchledger.store import Session, row_int
 
 _OPEN = ("sent", "partially_received")
