@@ -20,14 +20,14 @@ Payload = dict[str, object]
 BoardResult = Payload | tuple[str, Payload]
 
 
-def dated_payload(as_of: date, **fields: object) -> Payload:
+def dated_payload(as_of: date | str, **fields: object) -> Payload:
     """Board envelope: the as-of date first, then the board's own fields.
 
     Every dated board reports the date its ledger snapshot describes;
     one constructor owns that key so boards declare only their counts,
     rows and verdict, and the envelope cannot drift between boards.
     """
-    return {"as_of": as_of.isoformat(), **fields}
+    return {"as_of": as_of.isoformat() if isinstance(as_of, date) else as_of, **fields}
 
 
 def board_payload(as_of: date, rows: list[Payload], verdict: str, **counts: object) -> Payload:
