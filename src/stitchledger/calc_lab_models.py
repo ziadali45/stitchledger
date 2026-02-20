@@ -58,34 +58,22 @@ def colour_rub_fastness_grade(values: Values) -> CalcResult:
     }
 
 
-@C("l_standard:s l_batch:s a_standard:s a_batch:s b_standard:s b_batch:s tolerance=1")
-def lab_dip_delta_e(values: Values) -> CalcResult:
-    """Lab-dip colour difference as CIELAB delta-E against tolerance.
-
-    Component differences are signed inside the calculation so the
-    direction of the miss is reported -- lighter or darker, redder
-    or greener, yellower or bluer -- because the correction a dyer
-    makes depends on direction, not only distance. Delta-E is the
-    exact Decimal root of squared components.
-    """
-    tolerance = values.positive("tolerance")
-    delta_l = values.decimal("l_batch") - values.decimal("l_standard")
-    delta_a = values.decimal("a_batch") - values.decimal("a_standard")
-    delta_b = values.decimal("b_batch") - values.decimal("b_standard")
-    delta_e = (delta_l**2 + delta_a**2 + delta_b**2).sqrt()
-    return "shade_within_tolerance" if delta_e <= tolerance else "shade_outside_tolerance", {
-        "delta_e": v.quantize(delta_e, "0.001"),
-        "tolerance": v.quantize(tolerance, "0.001"),
-        "delta_l": v.quantize(delta_l),
-        "delta_a": v.quantize(delta_a),
-        "delta_b": v.quantize(delta_b),
-        "lightness_direction": "lighter" if delta_l > 0 else "darker" if delta_l < 0 else "level",
-        "red_green_direction": "redder" if delta_a > 0 else "greener" if delta_a < 0 else "level",
-        "yellow_blue_direction": "yellower" if delta_b > 0 else "bluer" if delta_b < 0 else "level",
-    }
 
 
 _LAB_ROWS_1 = model_rows("quality",
+    "lab-dip-delta-e|l_standard:s l_batch:s a_standard:s a_batch:s b_standard:s b_batch:s "
+    "tolerance=1|l_standard:decimal:l_standard,l_batch:decimal:l_batch,"
+    "a_standard:decimal:a_standard,a_batch:decimal:a_batch,b_standard:decimal:b_standard,"
+    "b_batch:decimal:b_batch,tolerance:positive:tolerance|"
+    "delta_l=l_batch - l_standard;delta_a=a_batch - a_standard;delta_b=b_batch - b_standard;"
+    "delta_e=(delta_l ** 2 + delta_a ** 2 + delta_b ** 2).sqrt()|"
+    "='shade_within_tolerance' if delta_e <= tolerance else 'shade_outside_tolerance'|"
+    "delta_e=v.quantize(delta_e, '0.001');tolerance=v.quantize(tolerance, '0.001');"
+    "delta_l=v.quantize(delta_l);delta_a=v.quantize(delta_a);delta_b=v.quantize(delta_b);"
+    "lightness_direction='lighter' if delta_l > 0 else 'darker' if delta_l < 0 else 'level';"
+    "red_green_direction='redder' if delta_a > 0 else 'greener' if delta_a < 0 else 'level';"
+    "yellow_blue_direction='yellower' if delta_b > 0 else 'bluer' if delta_b < 0 else 'level'|"
+    "Lab-dip colour difference as CIELAB delta-E against tolerance.",
     "moisture-regain|conditioned_mass_g oven_dry_mass_g target_regain_bp:bp=850|"
     "conditioned:positive:conditioned_mass_g,dry:positive:oven_dry_mass_g,"
     "target:bp_frac:target_regain_bp|!2:out_of_range:conditioned_mass_g must be at least "

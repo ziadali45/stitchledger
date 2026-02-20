@@ -47,34 +47,6 @@ def needle_control_reconciliation(values: Values) -> CalcResult:
     )
 
 
-@C(
-    "ferrous_mm ferrous_limit_mm nonferrous_mm nonferrous_limit_mm stainless_mm stainless_limit_mm"
-)
-def metal_detector_sensitivity(values: Values) -> CalcResult:
-    """Test-piece sensitivity against ferrous, non-ferrous and stainless limits.
-
-    Stainless steel is hardest to detect, so its limit is loosest;
-    passing ferrous alone proves nothing about a broken stainless
-    needle fragment. Margins are signed per metal so the weakest
-    channel is visible before an auditor finds it.
-    """
-    channels = (
-        ("ferrous", "ferrous_mm", "ferrous_limit_mm"),
-        ("nonferrous", "nonferrous_mm", "nonferrous_limit_mm"),
-        ("stainless", "stainless_mm", "stainless_limit_mm"),
-    )
-    margins: dict[str, Decimal] = {}
-    for channel, detected_name, limit_name in channels:
-        detected = values.positive(detected_name)
-        metal_detector_limit = values.positive(limit_name)
-        margins[channel] = metal_detector_limit - detected
-    weakest = min(margins, key=lambda channel: margins[channel])
-    return "detector_passed" if margins[weakest] >= 0 else "detector_failed", {
-        "ferrous_margin_mm": v.quantize(margins["ferrous"], "0.01"),
-        "nonferrous_margin_mm": v.quantize(margins["nonferrous"], "0.01"),
-        "stainless_margin_mm": v.quantize(margins["stainless"], "0.01"),
-        "weakest_channel": weakest,
-    }
 
 
 @C(
@@ -187,6 +159,22 @@ def heat_stress_wbgt(values: Values) -> CalcResult:
 
 
 _COMPLIANCE_ROWS_1 = model_rows("quality",
+    "metal-detector-sensitivity|ferrous_mm ferrous_limit_mm nonferrous_mm "
+    "nonferrous_limit_mm stainless_mm stainless_limit_mm|"
+    "ferrous:positive:ferrous_mm,ferrous_limit:positive:ferrous_limit_mm,"
+    "nonferrous:positive:nonferrous_mm,nonferrous_limit:positive:nonferrous_limit_mm,"
+    "stainless:positive:stainless_mm,stainless_limit:positive:stainless_limit_mm|"
+    "ferrous_margin=ferrous_limit - ferrous;nonferrous_margin=nonferrous_limit - nonferrous;"
+    "stainless_margin=stainless_limit - stainless;"
+    "weakest_margin=min(ferrous_margin, nonferrous_margin, stainless_margin)|"
+    "='detector_passed' if weakest_margin >= 0 else 'detector_failed'|"
+    "ferrous_margin_mm=v.quantize(ferrous_margin, '0.01');"
+    "nonferrous_margin_mm=v.quantize(nonferrous_margin, '0.01');"
+    "stainless_margin_mm=v.quantize(stainless_margin, '0.01');"
+    "weakest_channel='ferrous' if ferrous_margin <= nonferrous_margin and "
+    "ferrous_margin <= stainless_margin else 'nonferrous' if "
+    "nonferrous_margin <= stainless_margin else 'stainless'|"
+    "Test-piece sensitivity against ferrous, non-ferrous and stainless limits.",
     "ergonomic-lift-index|load_kg horizontal_cm vertical_cm travel_cm asymmetry_deg "
     "frequency_multiplier coupling_multiplier|ergonomic_lift_load:positive:load_kg,"
     "horizontal:positive:horizontal_cm,vertical:decimal:vertical_cm,travel:positive:travel_cm,"
