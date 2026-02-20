@@ -183,7 +183,7 @@ def waive_accrual(session: Session, accrual_id: int, *, reason: str, actor: str)
 
 def _penalty_exposure_derived(
     session: Session, *, as_of: date
-) -> dict[str, int]:
+) -> dict[str, object]:
     """Derive the board values a stated row cannot."""
     return {"cap_bp": _cap_bp(session)}
 
