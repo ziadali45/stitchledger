@@ -154,6 +154,7 @@ class _DecAvg(_DecSum):
         quantum = Decimal(1).scaleb(-self.places)
         return format(mean.quantize(quantum, rounding=ROUND_HALF_UP), "f")
 
+
 class _DecExtreme:
     """``dec_max(x)`` / ``dec_min(x)``: exact extreme, NULL when no rows."""
 
@@ -255,7 +256,26 @@ class Session:
         # require_actor; domain code no longer threads actor=actor into
         # every insert/update. An explicit actor argument still wins
         # (bootstrap, bundle import), and a write with neither refuses.
-        self.actor = ""
+        self._actor = ""
+
+    @property
+    def actor(self) -> str:
+        return self._actor
+
+    @actor.setter
+    def actor(self, value: str) -> None:
+        # Bind-once: a session serves one command for one actor, so
+        # rebinding mid-flight would silently re-attribute later
+        # writes. Same-value rebind is a no-op; anything else refuses.
+        if not value.strip():
+            refuse("actor_required", "session actor must be a non-blank code")
+        if self._actor and value != self._actor:
+            refuse(
+                "actor_rebind",
+                f"session actor is already bound to {self._actor!r}",
+                bound=self._actor,
+            )
+        self._actor = value
 
     @classmethod
     def connect(cls, path: Path, *, create: bool = False) -> Session:
