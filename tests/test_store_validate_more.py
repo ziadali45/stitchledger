@@ -201,6 +201,16 @@ def test_session_actor_attributes_audited_writes(session: Session) -> None:
     assert audit["actor"] == "amina"
 
 
+def test_session_actor_binds_once(session: Session) -> None:
+    session.actor = "amina"
+    session.actor = "amina"
+    error = refused_call(setattr, session, "actor", "karim")
+    assert error.code == "actor_rebind"
+    assert session.actor == "amina"
+    blank = refused_call(setattr, session, "actor", "  ")
+    assert blank.code == "actor_required"
+
+
 def test_explicit_actor_wins_over_session_actor(session: Session) -> None:
     session.actor = "amina"
     session.insert(
