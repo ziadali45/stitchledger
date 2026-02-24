@@ -37,6 +37,17 @@ MIGRATION_PINS = (
     (6, "42105fb87442f0afe874669cd9c1932a8825d0aed591b68e067c418fe94f7712"),
 )
 
+def insert_buyer(
+    session: Session, code: str, name: str = "X", actor: str = "a", **extra: str
+) -> int:
+    """One audited buyer insert; the store tests state only what varies."""
+    return session.insert(
+        "buyers",
+        {"code": code, "name": name, "created_at": now_iso(), **extra},
+        actor=actor,
+        action="buyer.create",
+    )
+
 
 def test_migration_frozen_and_contiguous() -> None:
     check_contiguous()
@@ -59,12 +70,7 @@ def test_create_migrate_permissions_and_audit(tmp_path: Path) -> None:
         assert session.migrate() == 14
         assert session.migrate() == 14  # idempotent
         assert session.schema_version() == 14
-        row_id = session.insert(
-            "buyers",
-            {"code": "B-1", "name": "Buyer", "created_at": now_iso()},
-            actor="amina",
-            action="buyer.create",
-        )
+        row_id = insert_buyer(session, "B-1", "Buyer", actor="amina")
         assert row_id == 1
         audit = session.fetchall("SELECT actor, action, entity FROM audit_log")
         assert audit == [{"actor": "amina", "action": "buyer.create", "entity": "buyers"}]
@@ -78,29 +84,14 @@ def test_transaction_rollback_and_savepoint(tmp_path: Path) -> None:
     with Session.connect(tmp_path / "f.db", create=True) as session:
         session.migrate()
         with pytest.raises(RuntimeError), session.transaction():
-            session.insert(
-                "buyers",
-                {"code": "B-1", "name": "X", "created_at": now_iso()},
-                actor="a",
-                action="buyer.create",
-            )
+            insert_buyer(session, "B-1", "X")
             raise RuntimeError("crash mid-write")
         assert session.fetchall("SELECT * FROM buyers") == []
         assert session.fetchall("SELECT * FROM audit_log") == []
         with session.transaction():
-            session.insert(
-                "buyers",
-                {"code": "B-2", "name": "Y", "created_at": now_iso()},
-                actor="a",
-                action="buyer.create",
-            )
+            insert_buyer(session, "B-2", "Y")
             with pytest.raises(RuntimeError), session.transaction():
-                session.insert(
-                    "buyers",
-                    {"code": "B-3", "name": "Z", "created_at": now_iso()},
-                    actor="a",
-                    action="buyer.create",
-                )
+                insert_buyer(session, "B-3", "Z")
                 raise RuntimeError("inner crash")
         codes = [row["code"] for row in session.fetchall("SELECT code FROM buyers ORDER BY id")]
         assert codes == ["B-2"]
@@ -109,12 +100,7 @@ def test_transaction_rollback_and_savepoint(tmp_path: Path) -> None:
 def test_update_expect_guard_and_identifiers(tmp_path: Path) -> None:
     with Session.connect(tmp_path / "f.db", create=True) as session:
         session.migrate()
-        row_id = session.insert(
-            "buyers",
-            {"code": "B-1", "name": "X", "status": "active", "created_at": now_iso()},
-            actor="a",
-            action="buyer.create",
-        )
+        row_id = insert_buyer(session, "B-1", "X", status="active")
         session.update(
             "buyers",
             row_id,
