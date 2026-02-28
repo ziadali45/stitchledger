@@ -15,9 +15,9 @@ boards now declare entry fields, verdict and counts over one
 board runner instead of copying the fetch/shape/count loop, and
 calculator case tables declare one header row per calculator with
 exact outcome rows instead of repeated dict shapes. Duplicate-extra
-fell from 6,799 to 4,199 and repeated six-line blocks from 50 to 0
+fell from 6,799 to 4,190 and repeated six-line blocks from 50 to 0
 against ceilings of 800 and 3 that were not raised; filtered
-duplication is 9.19% against 18.0. The gate remains red on extra
+duplication is 9.16% against 18.0. The gate remains red on extra
 and is stated plainly rather than gamed. Remaining averages are exact:
 the dec_avg aggregate returns the exact mean rounded once, and no
 AVG( remains in source SQL. Calculator model families consolidate from 67 modules to 45
@@ -46,7 +46,11 @@ mistyped helper, accessor or parameter refuses where the row is
 declared instead of at first call. Dated boards and command families
 declare as rows over one runner and one command table, status
 transitions go through one guarded store helper, and shared test
-seed steps are fixtures.
+seed steps are fixtures. Pipeline assertion counts and their run
+records now commit in one transaction, the session actor binds once
+and refuses rebinding, CI runs the README quick start as written,
+and a suite pin keeps the lockfile matched to the declared runtime
+dependencies.
 
 ## 0.8.0
 
