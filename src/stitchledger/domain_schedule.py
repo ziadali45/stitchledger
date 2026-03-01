@@ -114,7 +114,7 @@ def required_output(
     required_output_order = fetch_record(session, "purchase-order", po_id)
     required_output_quantity = row_int(required_output_order, "quantity")
     ship = v.parse_date(required_output_order["ship_date"], "ship_date")
-    efficiency = Decimal(v.bp_range(efficiency_bp, "efficiency_bp")) / Decimal(10000)
+    efficiency = v.bp_fraction(efficiency_bp, "efficiency_bp")
     produced_row = session.fetch_aggregate(
         "SELECT COALESCE(SUM(produced), 0) AS produced,"
         " COUNT(DISTINCT entry_date) AS days"

@@ -44,7 +44,7 @@ def line_balance(
     style = fetch_record(session, "style", style_id)
     headcount = v.positive_int(operators, "operators")
     minutes = v.positive_int(shift_minutes, "shift_minutes")
-    efficiency = Decimal(v.bp_range(efficiency_bp, "efficiency_bp")) / Decimal(10000)
+    efficiency = v.bp_fraction(efficiency_bp, "efficiency_bp")
     operations = style_operations(session, style_id)
     smvs = [row_decimal(row, "smv_minutes") for row in operations]
     total_smv = sum(smvs, Decimal(0))
