@@ -58,7 +58,7 @@ def style_cost_rollup(
     """
     style = fetch_record(session, "style", style_id)
     style_cost_rate = Decimal(v.nonnegative_int(labour_rate_cents_per_minute, "labour_rate"))
-    overhead_rate = Decimal(v.bp_range(overhead_bp, "overhead_bp")) / 10_000
+    overhead_rate = v.bp_fraction(overhead_bp, "overhead_bp")
     lines = session.fetchall(
         "SELECT item_kind, item_code, consumption, unit, wastage_bp, unit_cost_cents"
         " FROM bom_lines WHERE style_id = ? ORDER BY id",

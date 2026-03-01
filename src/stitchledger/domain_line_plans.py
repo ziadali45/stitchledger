@@ -37,7 +37,7 @@ def overtime_plan(
         efficiency_bp=efficiency_bp,
     )
     pitch = Decimal(str(balance["pitch_minutes"]))
-    efficiency = Decimal(v.bp_range(efficiency_bp, "efficiency_bp")) / Decimal(10000)
+    efficiency = v.bp_fraction(efficiency_bp, "efficiency_bp")
     extra_pieces = Decimal(extra) / pitch * efficiency if pitch > 0 else Decimal(0)
     operator_minutes = extra * row_int(line, "operators")
     return {
@@ -75,7 +75,7 @@ def line_rebalance_plan(
     style = fetch_record(session, "style", style_id)
     line = fetch_record(session, "sewing-line", line_id)
     target = v.positive_int(target_hourly_output, "target_hourly_output")
-    efficiency = Decimal(v.bp_range(efficiency_bp, "efficiency_bp")) / Decimal(10000)
+    efficiency = v.bp_fraction(efficiency_bp, "efficiency_bp")
     if efficiency == 0:
         refuse("zero_efficiency", "efficiency_bp must be above zero to plan output")
     operations = style_operations(session, row_int(style, "id"))

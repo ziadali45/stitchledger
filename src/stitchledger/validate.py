@@ -155,6 +155,16 @@ def bp_range(value: object, field: str) -> int:
     return require_range(parse_int(value, field), field, 0, 10_000)
 
 
+def bp_fraction(value: object, field: str) -> Decimal:
+    """Basis points as an exact Decimal fraction, validated once here.
+
+    Efficiency and overhead rates state bp at the boundary and work
+    as fractions inside; converting in one home keeps the 10_000
+    divisor and its validation from drifting between domain rules.
+    """
+    return Decimal(bp_range(value, field)) / Decimal(10_000)
+
+
 def escape_like(text: str) -> str:
     """Escape LIKE wildcards so user search text matches literally."""
     return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
