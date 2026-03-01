@@ -122,7 +122,7 @@ def daily_capacity(session: Session, efficiency_bp: int) -> tuple[Decimal, int]:
     Shared capacity definition for dispatch and schedule profiling;
     zero efficiency and no active line refuse rather than plan on air.
     """
-    efficiency = Decimal(v.bp_range(efficiency_bp, "efficiency_bp")) / Decimal(10000)
+    efficiency = v.bp_fraction(efficiency_bp, "efficiency_bp")
     if efficiency == 0:
         refuse("zero_efficiency", "efficiency_bp must be above zero to plan capacity")
     lines = session.fetchall(
