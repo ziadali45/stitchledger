@@ -180,3 +180,62 @@ def test_physical_lab_exact_outcomes() -> None:
 @calc_refusals(PHYSICAL_LAB_REFUSALS)
 def test_physical_lab_refusals() -> None:
     """Physical lab refusal table above carries the typed codes."""
+
+
+GARMENT_PERFORMANCE_CASES = calc_rows(
+    "antimicrobial-log-reduction|control_cfu,treated_cfu,required_log",
+    "1000000;1000;3|log_reduction=3.0000;reduction_pct=99.90;survivors=1000;"
+    "verdict=antimicrobial_held",
+    "1000000;10000;3|log_reduction=2.0000;verdict=antimicrobial_weak",
+    "down-fill-power|volume_in3,mass_oz,required_fill_power",
+    "2700;3;800|fill_power=900;margin=100;verdict=fill_held",
+    "2100;3;800|fill_power=700;margin=-100;verdict=fill_flat",
+    "feather-down-content|down_g,feather_g,other_g,claim_down_bp",
+    "80;15;5;8000|down_pct=80.00;feather_pct=15.00;other_pct=5.00;"
+    "verdict=content_held",
+    "70;25;5;8000|down_pct=70.00;verdict=content_short",
+    "chain-custody-claimable|certified_kg,total_kg,process_loss_bp,claim_bp",
+    "900;1000;500;8000|claimable_kg=855.0000;claimable_share_pct=85.50;"
+    "process_loss_kg=45.0000;verdict=claim_supported",
+    "700;1000;500;8000|claimable_share_pct=66.50;verdict=claim_unsupported",
+    "organic-content-shortfall|organic_kg,total_kg,claim_bp",
+    "95;100;9500|organic_share_pct=95.00;shortfall_kg=0.0000;"
+    "conventional_kg=5.0000;verdict=organic_claim_held",
+    "80;100;9500|organic_share_pct=80.00;shortfall_kg=15.0000;"
+    "verdict=organic_claim_short",
+    "needle-damage-rate|holes,specimens,stitches_per_specimen,max_per_1000",
+    "12;10;600;5|holes_per_1000_stitches=2.0000;holes_per_specimen=1.2000;"
+    "total_stitches=6000;verdict=needle_damage_held",
+    "60;10;600;5|holes_per_1000_stitches=10.0000;verdict=needle_damage_high",
+    "seam-grin-opening|opening_mm,load_n,limit_mm",
+    "1.5;50;2|margin_mm=0.5000;opening_per_newton_mm=0.0300;"
+    "verdict=seam_closed",
+    "3;50;2|margin_mm=-1.0000;verdict=seam_grins",
+    "buttonhole-tear-margin|tear_force_n,button_diameter_mm,required_n",
+    "120;15;100|margin_n=20.0000;force_per_mm_diameter=8.0000;margin_pct=20.00;"
+    "verdict=buttonhole_holds",
+    "80;15;100|margin_n=-20.0000;verdict=buttonhole_tears",
+    "interlining-bond-retention|peel_force_n,washed_peel_force_n,width_cm,required_n_cm",
+    "30;27;2;10|bond_n_cm=15.0000;washed_bond_n_cm=13.5000;retention_pct=90.00;"
+    "verdict=bond_held",
+    "30;18;2;10|washed_bond_n_cm=9.0000;retention_pct=60.00;verdict=bond_failed",
+)
+
+GARMENT_PERFORMANCE_REFUSALS = refusal_rows(
+    "antimicrobial-log-reduction|control_cfu=1000;treated_cfu=2000;required_log=3",
+    "chain-custody-claimable|certified_kg=1100;total_kg=1000;process_loss_bp=500;"
+    "claim_bp=8000",
+    "organic-content-shortfall|organic_kg=110;total_kg=100;claim_bp=9500",
+    "interlining-bond-retention|peel_force_n=30;washed_peel_force_n=33;"
+    "width_cm=2;required_n_cm=10",
+)
+
+
+@calc_cases(GARMENT_PERFORMANCE_CASES, group="quality")
+def test_garment_performance_exact_outcomes() -> None:
+    """Garment performance case table above carries the exact assertions."""
+
+
+@calc_refusals(GARMENT_PERFORMANCE_REFUSALS)
+def test_garment_performance_refusals() -> None:
+    """Garment performance refusal table above carries the typed codes."""
