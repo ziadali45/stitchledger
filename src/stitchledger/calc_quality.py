@@ -10,7 +10,13 @@ from stitchledger.calc_fabric_physical_models import FABRIC_PHYSICAL_CALCS
 from stitchledger.calc_fabric_surface_models import FABRIC_SURFACE_CALCS
 from stitchledger.calc_fastness_models import FASTNESS_MODEL_CALCS, METROLOGY_MODEL_CALCS
 from stitchledger.calc_field_safety_models import FIELD_SAFETY_CALCS, FIRE_SAFETY_MODEL_CALCS
-from stitchledger.calc_lab_assurance_models import CHEMICAL_SCREEN_CALCS, LAB_ASSURANCE_CALCS, GARMENT_PERFORMANCE_CALCS, PHYSICAL_LAB_CALCS
+from stitchledger.calc_lab_assurance_models import (
+    CHEMICAL_SCREEN_CALCS,
+    COMPLIANCE_OPERATION_CALCS,
+    GARMENT_PERFORMANCE_CALCS,
+    LAB_ASSURANCE_CALCS,
+    PHYSICAL_LAB_CALCS,
+)
 from stitchledger.calc_lab_models import LAB_MODEL_CALCS, LAB_TESTING_MODEL_CALCS
 from stitchledger.calc_quality_analytics import QUALITY_ANALYTICS_CALCS
 from stitchledger.calc_quality_cost import QUALITY_COST_CALCS
@@ -186,4 +192,5 @@ QUALITY_CALCS = (
     + CHEMICAL_SCREEN_CALCS
     + PHYSICAL_LAB_CALCS
     + GARMENT_PERFORMANCE_CALCS
+    + COMPLIANCE_OPERATION_CALCS
 )

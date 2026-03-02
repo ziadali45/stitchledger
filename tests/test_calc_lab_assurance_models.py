@@ -239,3 +239,66 @@ def test_garment_performance_exact_outcomes() -> None:
 @calc_refusals(GARMENT_PERFORMANCE_REFUSALS)
 def test_garment_performance_refusals() -> None:
     """Garment performance refusal table above carries the typed codes."""
+
+
+COMPLIANCE_OPERATION_CASES = calc_rows(
+    "audit-evidence-coverage|clauses,evidenced,critical_clauses,critical_evidenced",
+    "50;48;10;10|coverage_pct=96.00;critical_coverage_pct=100.00;"
+    "unevidenced_clauses=2;verdict=evidence_complete",
+    "50;48;10;9|critical_coverage_pct=90.00;verdict=evidence_gaps",
+    "certificate-renewal-slack|days_to_expiry,audit_lead_days,remediation_days",
+    "120;45;30|slack_days=45;total_lead_days=75;start_within_days=45;"
+    "verdict=renewal_on_track",
+    "60;45;30|slack_days=-15;start_within_days=0;verdict=renewal_at_risk",
+    "supplier-report-validity|report_age_days,validity_days,tests,failed",
+    "90;365;20;0|remaining_days=275;failed_share_pct=0.00;verdict=report_current",
+    "400;365;20;0|remaining_days=-35;verdict=report_stale_or_failed",
+    "90;365;20;2|failed_share_pct=10.00;verdict=report_stale_or_failed",
+    "declaration-coverage|substances,declared,expired",
+    "120;120;0|current_coverage_pct=100.00;current_declarations=120;"
+    "undeclared_substances=0;verdict=declarations_current",
+    "120;110;5|current_coverage_pct=87.50;undeclared_substances=15;"
+    "verdict=declarations_gaps",
+    "traceability-lot-linkage|lots,linked,unlinked_kg,total_kg",
+    "40;40;0;1000|linkage_pct=100.00;unlinked_share_pct=0.00;unlinked_lots=0;"
+    "verdict=lots_linked",
+    "40;36;50;1000|linkage_pct=90.00;unlinked_share_pct=5.00;verdict=lots_unlinked",
+    "label-claim-gap|claimed_bp,measured_bp,tolerance_bp",
+    "8000;7800;500|gap_bp=-200;measured_pct=78.00;claimed_pct=80.00;"
+    "verdict=claim_substantiated",
+    "8000;7000;500|gap_bp=-1000;verdict=claim_overstated",
+    "care-label-coverage|required_symbols,present,incorrect",
+    "5;5;0|coverage_pct=100.00;correct_share_pct=100.00;missing_symbols=0;"
+    "verdict=care_label_complete",
+    "5;4;1|coverage_pct=80.00;correct_share_pct=60.00;verdict=care_label_incomplete",
+    "origin-value-added|exworks_price,imported_inputs,threshold_bp",
+    "100.00;35.00;6000|local_value_cents=6500;local_share_pct=65.00;"
+    "margin_bp=500;verdict=origin_qualifies",
+    "100.00;50.00;6000|local_share_pct=50.00;margin_bp=-1000;"
+    "verdict=origin_fails",
+    "worker-interview-coverage|workers,interviewed,offsite,required_bp",
+    "500;100;20;2000|coverage_pct=20.00;offsite_share_pct=20.00;"
+    "not_interviewed=400;verdict=interview_coverage_held",
+    "500;50;5;2000|coverage_pct=10.00;verdict=interview_coverage_short",
+)
+
+COMPLIANCE_OPERATION_REFUSALS = refusal_rows(
+    "audit-evidence-coverage|clauses=50;evidenced=51;critical_clauses=10;"
+    "critical_evidenced=10",
+    "supplier-report-validity|report_age_days=90;validity_days=365;tests=20;"
+    "failed=21",
+    "origin-value-added|exworks_price=100.00;imported_inputs=110.00;"
+    "threshold_bp=6000",
+    "worker-interview-coverage|workers=500;interviewed=100;offsite=120;"
+    "required_bp=2000",
+)
+
+
+@calc_cases(COMPLIANCE_OPERATION_CASES, group="quality")
+def test_compliance_operation_exact_outcomes() -> None:
+    """Compliance operation case table above carries the exact assertions."""
+
+
+@calc_refusals(COMPLIANCE_OPERATION_REFUSALS)
+def test_compliance_operation_refusals() -> None:
+    """Compliance operation refusal table above carries the typed codes."""
