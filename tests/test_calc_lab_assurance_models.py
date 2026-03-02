@@ -126,3 +126,57 @@ def test_chemical_screen_exact_outcomes() -> None:
 @calc_refusals(CHEMICAL_SCREEN_REFUSALS)
 def test_chemical_screen_refusals() -> None:
     """Chemical screen refusal table above carries the typed codes."""
+
+
+PHYSICAL_LAB_CASES = calc_rows(
+    "kubelka-munk-colour-strength|reflectance,standard_reflectance",
+    "0.25;0.25|k_over_s=1.1250;standard_k_over_s=1.1250;strength_pct=100.00;"
+    "verdict=strength_on_target",
+    "0.2;0.25|k_over_s=1.6000;strength_pct=142.22;verdict=strength_off_target",
+    "opacity-contrast-ratio|reflectance_black,reflectance_white",
+    "92;96|opacity_pct=95.83;contrast_gap=4.0000;minimum_pct=95.00;verdict=opaque",
+    "80;96|opacity_pct=83.33;verdict=translucent",
+    "yellowness-index|tristimulus_x,tristimulus_y,tristimulus_z,max_yi",
+    "90;92;80;35|yellowness_index=33.04;margin_to_max=1.96;x_minus_z=10.0000;"
+    "verdict=white_enough",
+    "90;92;60;35|yellowness_index=56.09;verdict=yellowed",
+    "uv-protection-factor|uv_transmittance_bp,required_upf",
+    "250;40|upf=40.0;blocked_pct=97.50;transmittance_pct=2.50;verdict=upf_held",
+    "500;40|upf=20.0;verdict=upf_short",
+    "thermal-resistance-clo|resistance_m2k_w,required_clo,delta_t_c",
+    "0.31;2;10|clo=2.00;heat_flux_w_m2=32.26;verdict=insulation_held",
+    "0.155;2;10|clo=1.00;heat_flux_w_m2=64.52;verdict=insulation_short",
+    "evaporative-resistance-ret|ret_m2pa_w,required_ret,vapour_gradient_pa",
+    "6;13;1000|moisture_flux_g_m2h=166.6667;margin_ret=7.0000;"
+    "ret_share_of_required_pct=46.15;verdict=breathable",
+    "20;13;1000|moisture_flux_g_m2h=50.0000;verdict=clammy",
+    "drape-coefficient|draped_area_cm2,original_area_cm2,ring_area_cm2",
+    "150;314;78|drape_coefficient_pct=30.51;draped_share_of_original_pct=47.77;"
+    "annulus_cm2=236.0000;verdict=drape_fluid",
+    "200;314;78|drape_coefficient_pct=51.69;verdict=drape_stiff",
+    "fabric-compressibility|thickness_low_mm,thickness_high_mm,recovered_mm",
+    "2;1.2;1.9|compression_pct=40.00;recovery_pct=95.00;thickness_loss_mm=0.1000;"
+    "verdict=compressible_resilient",
+    "2;1.9;1.6|compression_pct=5.00;recovery_pct=80.00;verdict=compression_flat",
+    "absorbency-drop|drop_seconds,max_seconds,uptake_g,fabric_g",
+    "3;5;0.8;2|uptake_g_per_g=0.4000;time_margin_seconds=2.0000;"
+    "uptake_pct_of_fabric=40.00;verdict=absorbent",
+    "9;5;0.8;2|time_margin_seconds=-4.0000;verdict=absorbency_slow",
+)
+
+PHYSICAL_LAB_REFUSALS = refusal_rows(
+    "kubelka-munk-colour-strength|reflectance=1;standard_reflectance=0.25",
+    "opacity-contrast-ratio|reflectance_black=96;reflectance_white=92",
+    "uv-protection-factor|uv_transmittance_bp=0;required_upf=40",
+    "drape-coefficient|draped_area_cm2=70;original_area_cm2=314;ring_area_cm2=78",
+)
+
+
+@calc_cases(PHYSICAL_LAB_CASES, group="quality")
+def test_physical_lab_exact_outcomes() -> None:
+    """Physical lab case table above carries the exact assertions."""
+
+
+@calc_refusals(PHYSICAL_LAB_REFUSALS)
+def test_physical_lab_refusals() -> None:
+    """Physical lab refusal table above carries the typed codes."""
