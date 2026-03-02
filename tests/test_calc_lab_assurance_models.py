@@ -65,3 +65,64 @@ def test_lab_assurance_exact_outcomes() -> None:
 @calc_refusals(LAB_ASSURANCE_REFUSALS)
 def test_lab_assurance_refusals() -> None:
     """Lab assurance refusal table above carries the typed codes."""
+
+
+CHEMICAL_SCREEN_CASES = calc_rows(
+    "total-fluorine-screen|measured_mg_kg,limit_mg_kg,sample_g,extract_ml",
+    "40;50;1;10|share_of_limit_pct=80.00;analyte_ug=40.0000;"
+    "extract_ug_per_litre=4000.00;verdict=within_screen_limit",
+    "60;50;1;10|share_of_limit_pct=120.00;verdict=over_screen_limit",
+    "apeo-sum-concentration|np_mg_kg,op_mg_kg,limit_mg_kg",
+    "60;30;100|total_mg_kg=90.0000;share_of_limit_pct=90.00;"
+    "dominant_share_pct=66.67;verdict=apeo_within_limit",
+    "80;30;100|total_mg_kg=110.0000;verdict=apeo_over_limit",
+    "chlorophenol-isomer-sum|pcp_mg_kg,tcp_mg_kg,tecp_mg_kg,limit_mg_kg",
+    "0.2;0.3;0.5;1.5|total_mg_kg=1.0000;share_of_limit_pct=66.67;"
+    "pcp_share_pct=20.00;verdict=chlorophenol_within_limit",
+    "0.8;0.5;0.5;1.5|total_mg_kg=1.8000;verdict=chlorophenol_over_limit",
+    "organotin-species-sum|dbt_mg_kg,tbt_mg_kg,dot_mg_kg,limit_mg_kg",
+    "0.4;0.1;0.5;2|total_mg_kg=1.0000;share_of_limit_pct=50.00;"
+    "tbt_share_pct=10.00;verdict=organotin_within_limit",
+    "1.4;0.2;0.9;2|total_mg_kg=2.5000;verdict=organotin_over_limit",
+    "pah-marker-worst-share|bap_mg_kg,total_pah_mg_kg,bap_limit_mg_kg,total_limit_mg_kg",
+    "0.5;8;1;10|worst_share_pct=80.00;bap_share_pct=50.00;total_share_pct=80.00;"
+    "verdict=pah_within_limits",
+    "1.2;8;1;10|worst_share_pct=120.00;verdict=pah_over_limit",
+    "dmfu-sachet-load|concentration_mg_kg,garment_kg,sachets,limit_mg_kg",
+    "0.05;0.5;2;0.1|total_mg=0.0250;mg_per_sachet=0.0125;"
+    "share_of_limit_pct=50.00;verdict=dmfu_within_limit",
+    "0.2;0.5;2;0.1|total_mg=0.1000;mg_per_sachet=0.0500;verdict=dmfu_over_limit",
+    "cadmium-release-rate|released_ug,area_cm2,exposure_hours,limit_ug_cm2_week",
+    "3.5;10;168;0.5|weekly_rate_ug_cm2=0.3500;share_of_limit_pct=70.00;"
+    "released_per_cm2_ug=0.3500;verdict=release_within_limit",
+    "14;10;168;0.5|weekly_rate_ug_cm2=1.4000;share_of_limit_pct=280.00;"
+    "verdict=release_over_limit",
+    "pesticide-weighted-residue|residue_a_mg_kg,residue_b_mg_kg,factor_b,limit_mg_kg",
+    "0.3;0.2;2;1|weighted_mg_kg=0.7000;share_of_limit_pct=70.00;"
+    "residue_a_share_pct=42.86;verdict=weighted_within_limit",
+    "0.6;0.3;2;1|weighted_mg_kg=1.2000;verdict=weighted_over_limit",
+    "solvent-residue-decay|initial_mg_kg,hourly_loss_bp,hours,limit_mg_kg",
+    "100;1000;10;40|remaining_mg_kg=34.8678;cleared_pct=65.13;"
+    "verdict=residue_cleared",
+    "100;1000;10;20|remaining_mg_kg=34.8678;verdict=residue_persists",
+)
+
+CHEMICAL_SCREEN_REFUSALS = refusal_rows(
+    "apeo-sum-concentration|np_mg_kg=0;op_mg_kg=0;limit_mg_kg=100",
+    "pah-marker-worst-share|bap_mg_kg=9;total_pah_mg_kg=8;bap_limit_mg_kg=1;"
+    "total_limit_mg_kg=10",
+    "solvent-residue-decay|initial_mg_kg=100;hourly_loss_bp=10000;hours=10;"
+    "limit_mg_kg=40",
+    "cadmium-release-rate|released_ug=3.5;area_cm2=0;exposure_hours=168;"
+    "limit_ug_cm2_week=0.5",
+)
+
+
+@calc_cases(CHEMICAL_SCREEN_CASES, group="quality")
+def test_chemical_screen_exact_outcomes() -> None:
+    """Chemical screen case table above carries the exact assertions."""
+
+
+@calc_refusals(CHEMICAL_SCREEN_REFUSALS)
+def test_chemical_screen_refusals() -> None:
+    """Chemical screen refusal table above carries the typed codes."""
