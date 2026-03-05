@@ -307,3 +307,83 @@ def test_reservation_shade_lot_and_trim_stock(factory: Cli) -> None:
         unit="piece", status="available", items=2, quantity=100,
         value_cents=1000, empty_items=1,
     )
+
+
+LABEL_SAMPLE_REPORT_NAMES = [
+    "label-void-by-prefix-kind",
+    "sample-rounds-by-style-kind-status",
+    "grade-tolerance-by-measurement",
+    "barcode-by-category-status",
+    "wash-outcome-by-recipe-process",
+    "maintenance-inspection-overdue-by-kind",
+    "subcontract-rejected-by-vendor-process",
+]
+
+
+def test_label_sample_reports_listed_and_run(factory: Cli) -> None:
+    assert_reports(factory, LABEL_SAMPLE_REPORT_NAMES)
+
+
+def test_label_void_and_sample_rounds(factory: Cli) -> None:
+    factory.label_batch("LB-VOID", kind="piece", prefix="PCE", label_count=100)
+    factory.ok("label-batch void", key="LB-VOID", reason="misprint")
+    factory.sample(
+        "SMP-LS", kind="fit", sent_date="2026-03-01", due_date="2026-03-10"
+    )
+    only_row(
+        report(factory, "label-void-by-prefix-kind"),
+        prefix="PCE", kind="piece", void_batches=1, void_labels=100,
+        void_reasons=1,
+    )
+    only_row(
+        report(factory, "sample-rounds-by-style-kind-status"),
+        style="ST-100", kind="fit", status="sent", samples=1, highest_round=1,
+        earliest_sent="2026-03-01", overdue_sent=1,
+    )
+
+
+def test_grade_barcode_and_wash_reports(factory: Cli) -> None:
+    factory.grade_rule(measurement="chest", base_value="100", grade_step="4", tolerance="1")
+    factory.grade_rule(
+        measurement="chest", size="L", base_value="104", grade_step="4",
+        tolerance="1.5",
+    )
+    factory.barcode_assignment("BC-LS")
+    factory.wash_recipe("WR-LS", name="Enzyme", target_shrinkage_bp=300)
+    factory.wash_batch("WB-LS", recipe_id="WR-LS", quantity=100, garment_weight_kg="30")
+    only_row(
+        report(factory, "grade-tolerance-by-measurement"),
+        measurement="chest", rules=2, styles=1, tightest_tolerance="1",
+        loosest_tolerance="1.5", avg_grade_step="4.00",
+    )
+    only_row(
+        report(factory, "barcode-by-category-status"),
+        category="knit_top", status="active", barcodes=1, styles=1, colours=1,
+    )
+    only_row(
+        report(factory, "wash-outcome-by-recipe-process"),
+        process="enzyme", status="planned", batches=1, pieces=100,
+        avg_shrinkage_bp="0.00", avg_target_bp="300.00",
+    )
+
+
+def test_maintenance_and_subcontract_reports(factory: Cli) -> None:
+    factory.machine("M-LS", name="Overlock 1", kind="overlock")
+    factory.maintenance_job(
+        "MJ-LS", machine_id="M-LS", kind="inspection", scheduled_date="2026-03-10"
+    )
+    factory.subcontract_order(
+        "SUB-LS", vendor="Wash Co", process="washing", quantity=100,
+        rate_cents_per_piece="0.30",
+    )
+    factory.ok("subcontract-order receive", key="SUB-LS", received=90, rejected=5)
+    only_row(
+        report(factory, "maintenance-inspection-overdue-by-kind"),
+        machine_kind="overlock", overdue_jobs=1, oldest_scheduled="2026-03-10",
+        max_days_overdue=10,
+    )
+    only_row(
+        report(factory, "subcontract-rejected-by-vendor-process"),
+        vendor="Wash Co", process="washing", orders=1, sent=100, received=90,
+        rejected=5, rejected_bp=500,
+    )
