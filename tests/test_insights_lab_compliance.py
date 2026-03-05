@@ -110,3 +110,113 @@ def test_rework_repeat_defect_by_bundle(factory: Cli) -> None:
         bundle="BND-LAB", defect_code="open-seam", rework_orders=2, pieces=12,
         first_opened="2026-03-10",
     )
+
+
+COMPLIANCE_REPORT_NAMES = [
+    "capa-overdue-by-severity-owner",
+    "findings-without-capa-by-buyer",
+    "certificates-expiring-90d-by-issuer",
+    "chemical-limits-by-applies-unit",
+    "samples-critical-comments-by-style",
+    "operator-certs-expiring-90d-by-skill",
+    "findings-due-band-by-category",
+    "capa-evidence-missing-by-owner",
+]
+
+
+def test_compliance_reports_listed_and_run(factory: Cli) -> None:
+    assert_reports(factory, COMPLIANCE_REPORT_NAMES)
+
+
+def test_capa_overdue_and_findings_without_capa(factory: Cli) -> None:
+    factory.audit_finding(
+        "FND-COMP", category="safety", severity="critical",
+        description="Blocked exit", due_date="2026-03-01",
+    )
+    factory.capa_action(
+        "CAPA-OVER", finding_id="FND-COMP", action="Clear exit", owner="Rahim",
+        due_date="2026-03-10",
+    )
+    factory.audit_finding(
+        "FND-NOCAPA", category="quality", severity="major",
+        description="Needle log gaps", due_date="2026-04-01",
+    )
+    only_row(
+        report(factory, "capa-overdue-by-severity-owner"),
+        severity="critical", owner="Rahim", overdue_actions=1,
+        oldest_due="2026-03-10", max_days_overdue=10,
+    )
+    only_row(
+        report(factory, "findings-without-capa-by-buyer"),
+        buyer="B-01", severity="major", findings=1, earliest_due="2026-04-01",
+    )
+    bands = {
+        (row["category"], row["due_band"]): row
+        for row in report(factory, "findings-due-band-by-category")["rows"]
+    }
+    assert bands[("safety", "overdue")]["critical"] == 1
+    assert bands[("quality", "due_30d")]["findings"] == 1
+
+
+def test_certificate_chemical_sample_and_operator_reports(factory: Cli) -> None:
+    factory.certificate(
+        "CERT-COMP", kind="organic", issuer="Example Audits",
+        issued_date="2025-06-01", expiry_date="2026-05-01",
+    )
+    factory.create(
+        "chemical-restriction", "CHEM-FORM", substance="formaldehyde",
+        limit_value="75", unit="mg/kg", applies_to="babywear",
+    )
+    factory.create(
+        "chemical-restriction", "CHEM-AZO", substance="azo_dyes",
+        limit_value="30", unit="mg/kg", applies_to="babywear",
+    )
+    factory.sample(
+        "SMP-COMP", kind="fit", sent_date="2026-03-01", due_date="2026-03-12"
+    )
+    factory.fit_comment(
+        "FC-COMP", sample_id="SMP-COMP", area="sleeve",
+        comment="Sleeve pitch twisted", severity="critical",
+    )
+    factory.operator_certification(
+        "CERT-OP-COMP", operator_code="OP-9", skill="quality", level="advanced",
+        issued_date="2025-04-01", expiry_date="2026-04-15",
+    )
+    only_row(
+        report(factory, "certificates-expiring-90d-by-issuer"),
+        issuer="Example Audits", kind="organic", certificates=1,
+        soonest_expiry="2026-05-01", days_to_soonest=42,
+    )
+    only_row(
+        report(factory, "chemical-limits-by-applies-unit"),
+        applies_to="babywear", unit="mg/kg", restrictions=2,
+        tightest_limit="30", loosest_limit="75", substances=2,
+    )
+    only_row(
+        report(factory, "samples-critical-comments-by-style"),
+        style="ST-100", kind="fit", critical_comments=1, highest_round=1,
+        earliest_due="2026-03-12",
+    )
+    only_row(
+        report(factory, "operator-certs-expiring-90d-by-skill"),
+        skill="quality", level="advanced", certifications=1,
+        soonest_expiry="2026-04-15", operators=1,
+    )
+
+
+def test_capa_evidence_missing_by_owner(factory: Cli) -> None:
+    factory.audit_finding(
+        "FND-EV", category="documentation", description="Missing records",
+        due_date="2026-04-01",
+    )
+    factory.capa_action(
+        "CAPA-EV", finding_id="FND-EV", action="File records", owner="Mina",
+        due_date="2026-03-12",
+    )
+    factory.ok("capa-action transition", key="CAPA-EV", to="in_progress")
+    factory.ok("capa-action transition", key="CAPA-EV", to="done")
+    only_row(
+        report(factory, "capa-evidence-missing-by-owner"),
+        owner="Mina", actions=1, earliest_due="2026-03-12",
+        verified_without_evidence=0,
+    )
