@@ -19,7 +19,11 @@ from stitchledger.errors import fail, out_of_range
 from stitchledger.insights_ageing import AGEING_REPORTS
 from stitchledger.insights_finance import FINANCE_REPORTS
 from stitchledger.insights_finance_deep import FINANCE_DEEP_REPORTS
-from stitchledger.insights_lab_compliance import COMPLIANCE_REPORTS, LAB_COMPLIANCE_REPORTS
+from stitchledger.insights_lab_compliance import (
+    COMPLIANCE_REPORTS,
+    LAB_COMPLIANCE_REPORTS,
+    QUALITY_OPERATION_REPORTS,
+)
 from stitchledger.insights_operations import OPERATIONS_REPORTS
 from stitchledger.insights_operations_deep import OPERATIONS_DEEP_REPORTS
 from stitchledger.insights_orders import ORDERS_REPORTS
@@ -58,6 +62,7 @@ REPORTS: tuple[Report, ...] = (
     + OPERATIONS_DEEP_REPORTS
     + LAB_COMPLIANCE_REPORTS
     + COMPLIANCE_REPORTS
+    + QUALITY_OPERATION_REPORTS
 )
 
 BY_NAME: dict[str, Report] = {report.name: report for report in REPORTS}

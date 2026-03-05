@@ -118,3 +118,47 @@ COMPLIANCE_REPORTS: tuple[Report, ...] = reports(
     "FROM capa_actions WHERE status IN ('done', 'verified') AND evidence = '' "
     "GROUP BY owner ORDER BY actions DESC, owner",
 )
+
+QUALITY_OPERATION_REPORTS: tuple[Report, ...] = reports(
+    "finishing-rework-by-process-order | Finishing rework entries by process and order | "
+    "SELECT fe.process, po.code AS po, COUNT(fe.id) AS entries, "
+    "SUM(fe.quantity) AS pieces, SUM(fe.defects) AS defects, "
+    "MIN(fe.entry_date) AS earliest_entry FROM finishing_entries fe "
+    "JOIN purchase_orders po ON po.id = fe.po_id WHERE fe.status = 'rework' "
+    "GROUP BY fe.process, po.code ORDER BY pieces DESC, fe.process, po",
+    "production-dhu-by-line-week | Defects per hundred by sewing line and week | "
+    "SELECT sl.code AS line, strftime('%Y-%W', pe.entry_date) AS entry_week, "
+    "SUM(pe.produced) AS produced, SUM(pe.defects) AS defects, "
+    "SUM(pe.defects) * 10000 / SUM(pe.produced) AS dhu_bp "
+    "FROM production_entries pe JOIN sewing_lines sl ON sl.id = pe.line_id "
+    "WHERE pe.produced > 0 GROUP BY sl.code, entry_week "
+    "ORDER BY entry_week DESC, dhu_bp DESC, line",
+    "bundle-open-by-colour-size-stage | Open bundle pieces by colour, size and stage | "
+    "SELECT colour, size, stage, COUNT(*) AS bundles, SUM(quantity) AS pieces, "
+    "MIN(date(created_at)) AS oldest_created FROM bundles WHERE status = 'open' "
+    "GROUP BY colour, size, stage ORDER BY pieces DESC, colour, size, stage",
+    "cut-plan-efficiency-by-order-status | Cut plan efficiency by order and plan status | "
+    "SELECT po.code AS po, cp.status, COUNT(cp.id) AS plans, "
+    "SUM(cp.planned_qty) AS planned_pieces, "
+    "SUM(cp.efficiency_bp) / COUNT(cp.id) AS avg_efficiency_bp, "
+    "MIN(cp.efficiency_bp) AS worst_efficiency_bp FROM cut_plans cp "
+    "JOIN purchase_orders po ON po.id = cp.po_id WHERE cp.status != 'cancelled' "
+    "GROUP BY po.code, cp.status ORDER BY avg_efficiency_bp, po, cp.status",
+    "roll-points-band-by-supplier | Inspected rolls by four-point band and supplier | "
+    "SELECT supplier, CASE WHEN points <= 20 THEN 'points_0_20' "
+    "WHEN points <= 40 THEN 'points_21_40' ELSE 'points_over_40' END AS points_band, "
+    "COUNT(*) AS rolls, dec_sum(length_m) AS length_m, SUM(points) AS points "
+    "FROM fabric_rolls WHERE supplier != '' AND status != 'received' "
+    "GROUP BY supplier, points_band ORDER BY supplier, points_band",
+    "reservation-held-by-shade-lot | Held fabric reservations by shade lot and colour | "
+    "SELECT fr.shade_lot, fr.colour, COUNT(r.id) AS reservations, "
+    "dec_sum(r.metres) AS held_metres, MIN(po.ship_date) AS earliest_ship "
+    "FROM reservations r JOIN fabric_rolls fr ON fr.id = r.roll_id "
+    "JOIN purchase_orders po ON po.id = r.po_id WHERE r.status = 'held' "
+    "GROUP BY fr.shade_lot, fr.colour ORDER BY earliest_ship, fr.shade_lot, fr.colour",
+    "trim-stock-by-unit-status | Trim stock quantity and value by unit and status | "
+    "SELECT unit, status, COUNT(*) AS items, SUM(quantity) AS quantity, "
+    "SUM(quantity * unit_cost_cents) AS value_cents, "
+    "SUM(CASE WHEN quantity = 0 THEN 1 ELSE 0 END) AS empty_items "
+    "FROM trim_stock GROUP BY unit, status ORDER BY value_cents DESC, unit, status",
+)
