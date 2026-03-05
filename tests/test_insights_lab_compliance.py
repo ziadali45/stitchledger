@@ -220,3 +220,90 @@ def test_capa_evidence_missing_by_owner(factory: Cli) -> None:
         owner="Mina", actions=1, earliest_due="2026-03-12",
         verified_without_evidence=0,
     )
+
+
+QUALITY_OPERATION_REPORT_NAMES = [
+    "finishing-rework-by-process-order",
+    "production-dhu-by-line-week",
+    "bundle-open-by-colour-size-stage",
+    "cut-plan-efficiency-by-order-status",
+    "roll-points-band-by-supplier",
+    "reservation-held-by-shade-lot",
+    "trim-stock-by-unit-status",
+]
+
+
+def test_quality_operation_reports_listed_and_run(factory: Cli) -> None:
+    assert_reports(factory, QUALITY_OPERATION_REPORT_NAMES)
+
+
+def test_finishing_rework_and_production_dhu(factory: Cli) -> None:
+    factory.finishing_entry(
+        "FIN-QOPS", process="press", quantity=200, defects=6,
+        entry_date="2026-03-18",
+    )
+    factory.ok("finishing-entry transition", key="FIN-QOPS", to="rework")
+    factory.production_entry(
+        entry_date="2026-03-02", hour=9, produced=500, defects=10,
+        operators_present=25,
+    )
+    factory.production_entry(
+        entry_date="2026-03-03", hour=9, produced=500, defects=5,
+        operators_present=25,
+    )
+    only_row(
+        report(factory, "finishing-rework-by-process-order"),
+        process="press", po="PO-1", entries=1, pieces=200, defects=6,
+        earliest_entry="2026-03-18",
+    )
+    only_row(
+        report(factory, "production-dhu-by-line-week"),
+        line="L-1", entry_week="2026-09", produced=1000, defects=15, dhu_bp=150,
+    )
+
+
+def test_bundle_cutplan_and_roll_points(factory: Cli) -> None:
+    cut_plan(factory, "CP-QOPS", planned_qty=100, efficiency_bp=8200)
+    cut_plan(factory, "CP-QOPS-2", planned_qty=100, efficiency_bp=7800)
+    factory.bundle("BND-QOPS", cut_plan_id="CP-QOPS", quantity=50)
+    factory.fabric_roll("R-POINTS", supplier="Acme Mills", length_m="100")
+    factory.ok(
+        "fabric-roll inspect", key="R-POINTS", inspected_m="100", points="50",
+        length_yards="110", width_inches="71",
+    )
+    bundle_rows = report(factory, "bundle-open-by-colour-size-stage")["rows"]
+    assert bundle_rows[0]["colour"] == "navy"
+    assert bundle_rows[0]["pieces"] == 50
+    only_row(
+        report(factory, "cut-plan-efficiency-by-order-status"),
+        po="PO-1", status="planned", plans=2, planned_pieces=200,
+        avg_efficiency_bp=8000, worst_efficiency_bp=7800,
+    )
+    only_row(
+        report(factory, "roll-points-band-by-supplier"),
+        supplier="Acme Mills", points_band="points_over_40", rolls=1,
+        length_m="100", points=50,
+    )
+
+
+def test_reservation_shade_lot_and_trim_stock(factory: Cli) -> None:
+    inspect_roll_ok(factory)
+    factory.reservation("RSV-QOPS", metres="100")
+    factory.create(
+        "trim-stock", "TRM-QOPS", item_code="ZIP-1", description="Zips",
+        quantity=100, unit="piece", unit_cost_cents="0.10",
+    )
+    factory.create(
+        "trim-stock", "TRM-EMPTY", item_code="BTN-1", description="Buttons",
+        quantity=0, unit="piece", unit_cost_cents="0.05",
+    )
+    only_row(
+        report(factory, "reservation-held-by-shade-lot"),
+        shade_lot="S1", colour="navy", reservations=1, held_metres="100",
+        earliest_ship="2026-04-01",
+    )
+    only_row(
+        report(factory, "trim-stock-by-unit-status"),
+        unit="piece", status="available", items=2, quantity=100,
+        value_cents=1000, empty_items=1,
+    )
