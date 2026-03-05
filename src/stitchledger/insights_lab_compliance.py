@@ -162,3 +162,49 @@ QUALITY_OPERATION_REPORTS: tuple[Report, ...] = reports(
     "SUM(CASE WHEN quantity = 0 THEN 1 ELSE 0 END) AS empty_items "
     "FROM trim_stock GROUP BY unit, status ORDER BY value_cents DESC, unit, status",
 )
+
+LABEL_SAMPLE_REPORTS: tuple[Report, ...] = reports(
+    "label-void-by-prefix-kind | Void label batches and labels by prefix and kind | "
+    "SELECT prefix, kind, COUNT(*) AS void_batches, SUM(label_count) AS void_labels, "
+    "COUNT(DISTINCT void_reason) AS void_reasons FROM label_batches "
+    "WHERE status = 'void' GROUP BY prefix, kind "
+    "ORDER BY void_labels DESC, prefix, kind",
+    "sample-rounds-by-style-kind-status | Sample rounds by style, kind and status | "
+    "SELECT st.code AS style, sm.kind, sm.status, COUNT(sm.id) AS samples, "
+    "MAX(sm.round_no) AS highest_round, MIN(sm.sent_date) AS earliest_sent, "
+    "SUM(CASE WHEN sm.due_date < :as_of AND sm.status = 'sent' THEN 1 ELSE 0 END) "
+    "AS overdue_sent FROM samples sm JOIN styles st ON st.id = sm.style_id "
+    "GROUP BY st.code, sm.kind, sm.status "
+    "ORDER BY highest_round DESC, style, sm.kind, sm.status",
+    "grade-tolerance-by-measurement | Grade rule tolerance spread by measurement | "
+    "SELECT measurement, COUNT(*) AS rules, COUNT(DISTINCT style_id) AS styles, "
+    "dec_min(tolerance) AS tightest_tolerance, dec_max(tolerance) AS loosest_tolerance, "
+    "dec_avg(grade_step) AS avg_grade_step FROM grade_rules "
+    "GROUP BY measurement ORDER BY rules DESC, measurement",
+    "barcode-by-category-status | Barcode assignments by style category and status | "
+    "SELECT st.category, ba.status, COUNT(ba.id) AS barcodes, "
+    "COUNT(DISTINCT ba.style_id) AS styles, COUNT(DISTINCT ba.colour) AS colours "
+    "FROM barcode_assignments ba JOIN styles st ON st.id = ba.style_id "
+    "GROUP BY st.category, ba.status ORDER BY barcodes DESC, st.category, ba.status",
+    "wash-outcome-by-recipe-process | Wash batch outcomes and shrinkage by recipe process | "
+    "SELECT wr.process, wb.status, COUNT(wb.id) AS batches, "
+    "SUM(wb.quantity) AS pieces, dec_avg(wb.shrinkage_bp) AS avg_shrinkage_bp, "
+    "dec_avg(wr.target_shrinkage_bp) AS avg_target_bp FROM wash_batches wb "
+    "JOIN wash_recipes wr ON wr.id = wb.recipe_id "
+    "GROUP BY wr.process, wb.status ORDER BY wr.process, wb.status",
+    "maintenance-inspection-overdue-by-kind | Overdue inspection maintenance by machine kind | "
+    "SELECT m.kind AS machine_kind, COUNT(mj.id) AS overdue_jobs, "
+    "MIN(mj.scheduled_date) AS oldest_scheduled, "
+    "MAX(CAST(julianday(:as_of) - julianday(mj.scheduled_date) AS INTEGER)) "
+    "AS max_days_overdue FROM maintenance_jobs mj "
+    "JOIN machines m ON m.id = mj.machine_id "
+    "WHERE mj.kind = 'inspection' AND mj.status = 'scheduled' "
+    "AND mj.scheduled_date < :as_of GROUP BY m.kind "
+    "ORDER BY max_days_overdue DESC, machine_kind",
+    "subcontract-rejected-by-vendor-process | Subcontract rejection share by vendor and process | "
+    "SELECT vendor, process, COUNT(*) AS orders, SUM(quantity) AS sent, "
+    "SUM(received_qty) AS received, SUM(rejected_qty) AS rejected, "
+    "SUM(rejected_qty) * 10000 / SUM(quantity) AS rejected_bp "
+    "FROM subcontract_orders WHERE status != 'cancelled' AND quantity > 0 "
+    "GROUP BY vendor, process ORDER BY rejected_bp DESC, vendor, process",
+)

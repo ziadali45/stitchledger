@@ -22,6 +22,7 @@ from stitchledger.insights_finance_deep import FINANCE_DEEP_REPORTS
 from stitchledger.insights_lab_compliance import (
     COMPLIANCE_REPORTS,
     LAB_COMPLIANCE_REPORTS,
+    LABEL_SAMPLE_REPORTS,
     QUALITY_OPERATION_REPORTS,
 )
 from stitchledger.insights_operations import OPERATIONS_REPORTS
@@ -63,6 +64,7 @@ REPORTS: tuple[Report, ...] = (
     + LAB_COMPLIANCE_REPORTS
     + COMPLIANCE_REPORTS
     + QUALITY_OPERATION_REPORTS
+    + LABEL_SAMPLE_REPORTS
 )
 
 BY_NAME: dict[str, Report] = {report.name: report for report in REPORTS}
