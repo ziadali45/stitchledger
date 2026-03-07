@@ -421,3 +421,55 @@ def test_dq_penalty_waiver_fails_without_reason(factory: Cli) -> None:
     factory.penalty_accrual("PEN-WV", week_no=1, days_late=3, accrued_date="2026-04-05")
     legacy_row(factory, "UPDATE penalty_accruals SET status = 'waived' WHERE code = 'PEN-WV'")
     dq_fails(factory, "dq_penalty_waiver", "penalties_waived_without_reason")
+
+
+
+def test_dq_fabric_test_closed_pending_fails(factory: Cli) -> None:
+    factory.fabric_test("FT-DQ", kind="shrinkage", result_value="-2", limit_value="4")
+    legacy_dq_fails(factory, "UPDATE fabric_tests SET status = 'closed' WHERE code = 'FT-DQ'",
+        "dq_fabric_test_closed_pending", "fabric_tests_closed_without_verdict")
+
+
+def test_dq_inspection_closed_pending_fails(factory: Cli) -> None:
+    factory.inspection("INS-PEND")
+    legacy_dq_fails(factory, "UPDATE inspections SET status = 'closed' WHERE code = 'INS-PEND'",
+        "dq_inspection_closed_pending", "inspections_closed_without_result")
+
+
+def test_dq_defect_record_count_fails(factory: Cli) -> None:
+    factory.inspection("INS-DRC")
+    factory.defect_record(inspection_id="INS-DRC", defect_code="open-seam", count=3)
+    legacy_dq_fails(factory, "UPDATE defect_records SET count = 0",
+        "dq_defect_record_count", "defect_records_nonpositive_count")
+
+
+def test_dq_rework_terminal_date_fails(factory: Cli) -> None:
+    cut_plan(factory, "CP-RTD", planned_qty=100)
+    factory.bundle("BND-RTD", cut_plan_id="CP-RTD", quantity=40)
+    factory.rework_order("RW-RTD", bundle_id="BND-RTD", quantity=5, opened_date="2026-03-10")
+    legacy_dq_fails(factory, "UPDATE rework_orders SET status = 'done' WHERE code = 'RW-RTD'",
+        "dq_rework_terminal_date", "rework_terminal_without_closed_date")
+
+
+def test_dq_capa_unowned_open_fails(factory: Cli) -> None:
+    factory.audit_finding("FND-UO", description="Exit signage", due_date="2026-04-01")
+    factory.capa_action("CAPA-UO", finding_id="FND-UO", action="Replace signs",
+        owner="Rahim", due_date="2026-03-25")
+    legacy_dq_fails(factory, "UPDATE capa_actions SET owner = '' WHERE code = 'CAPA-UO'",
+        "dq_capa_unowned_open", "capa_open_without_owner")
+
+
+def test_dq_finding_closed_open_capa_fails(factory: Cli) -> None:
+    factory.audit_finding("FND-FC", description="Needle policy", due_date="2026-04-01")
+    factory.capa_action("CAPA-FC", finding_id="FND-FC", action="Retrain",
+        owner="Mina", due_date="2026-03-25")
+    legacy_dq_fails(factory, "UPDATE audit_findings SET status = 'closed' WHERE code = 'FND-FC'",
+        "dq_finding_closed_open_capa", "findings_closed_with_open_capa")
+
+
+def test_dq_certificate_valid_expired_fails(factory: Cli) -> None:
+    factory.certificate("CERT-VE", kind="organic", issuer="Example Audits",
+        issued_date="2025-01-01", expiry_date="2027-01-01")
+    legacy_dq_fails(factory,
+        "UPDATE certificates SET expiry_date = '2026-01-01' WHERE code = 'CERT-VE'",
+        "dq_certificate_valid_expired", "certificates_valid_past_expiry")
