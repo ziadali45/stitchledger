@@ -53,6 +53,10 @@ DEFECT_SUM_FROM = "SUM(defects_found) AS defects FROM inspections "
 DUE_MONTH_GROUP = "GROUP BY due_month ORDER BY due_month"
 STYLE_CATEGORY_COUNT = "s.category, COUNT(DISTINCT s.id) AS styles, COUNT(po.id) AS orders, "
 CERT_KIND_COUNT = "kind, COUNT(*) AS certificates, "
+FABRIC_TEST_ROLL_FROM = "FROM fabric_tests ft JOIN fabric_rolls fr ON fr.id = ft.roll_id "
+DEFECT_INSPECTION_FROM = "FROM defect_records dr JOIN inspections i ON i.id = dr.inspection_id "
+RESERVATION_ROLL_FROM = "FROM reservations r JOIN fabric_rolls fr ON fr.id = r.roll_id "
+PRODUCED_DEFECTS_SUM = "SUM(pe.produced) AS produced, SUM(pe.defects) AS defects, "
 
 _NAME = re.compile(r"^[a-z][a-z0-9-]*$")
 

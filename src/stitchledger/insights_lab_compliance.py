@@ -8,20 +8,20 @@ with the as-of date bound so a past week reruns exactly.
 
 from __future__ import annotations
 
+from stitchledger import report_types as rt
 from stitchledger.report_types import Report, reports
 
 LAB_COMPLIANCE_REPORTS: tuple[Report, ...] = reports(
     "lab-failures-by-supplier-kind | Failed fabric tests by supplier and test kind | "
     "SELECT fr.supplier, ft.kind, COUNT(ft.id) AS failures, "
     "dec_avg(ft.result_value) AS avg_result, dec_max(ft.limit_value) AS highest_limit "
-    "FROM fabric_tests ft JOIN fabric_rolls fr ON fr.id = ft.roll_id "
-    "WHERE ft.verdict = 'fail' AND fr.supplier != '' "
+    + rt.FABRIC_TEST_ROLL_FROM + "WHERE ft.verdict = 'fail' AND fr.supplier != '' "
     "GROUP BY fr.supplier, ft.kind ORDER BY failures DESC, fr.supplier, ft.kind",
     "lab-open-tests-by-supplier | Open fabric tests by supplier with oldest roll receipt | "
     "SELECT fr.supplier, COUNT(ft.id) AS open_tests, MIN(fr.received_date) AS oldest_roll, "
     "MAX(CAST(julianday(:as_of) - julianday(fr.received_date) AS INTEGER)) AS oldest_age_days "
-    "FROM fabric_tests ft JOIN fabric_rolls fr ON fr.id = ft.roll_id "
-    "WHERE ft.status = 'open' AND fr.supplier != '' AND fr.received_date != '' "
+    + rt.FABRIC_TEST_ROLL_FROM + "WHERE ft.status = 'open' AND fr.supplier != '' "
+    "AND fr.received_date != '' "
     "GROUP BY fr.supplier ORDER BY oldest_age_days DESC, fr.supplier",
     "lab-result-margin-by-kind | Closed fabric test result margin over limit by kind | "
     "SELECT kind, COUNT(*) AS tests, "
@@ -40,8 +40,7 @@ LAB_COMPLIANCE_REPORTS: tuple[Report, ...] = reports(
     "SELECT fr.code AS roll, ft.kind, COUNT(ft.id) AS tests, "
     "COUNT(DISTINCT ft.verdict) AS verdicts, "
     "SUM(CASE WHEN ft.verdict = 'fail' THEN 1 ELSE 0 END) AS failures "
-    "FROM fabric_tests ft JOIN fabric_rolls fr ON fr.id = ft.roll_id "
-    "GROUP BY fr.code, ft.kind HAVING COUNT(ft.id) > 1 "
+    + rt.FABRIC_TEST_ROLL_FROM + "GROUP BY fr.code, ft.kind HAVING COUNT(ft.id) > 1 "
     "ORDER BY failures DESC, tests DESC, roll, ft.kind",
     "inspection-reject-share-by-kind-month | Inspection reject share by kind and month | "
     "SELECT kind, strftime('%Y-%m', inspected_date) AS inspected_month, "
@@ -54,8 +53,8 @@ LAB_COMPLIANCE_REPORTS: tuple[Report, ...] = reports(
     "defect-critical-by-buyer-category | Critical defects by buyer and defect category | "
     "SELECT b.code AS buyer, dr.category, SUM(dr.count) AS critical_defects, "
     "COUNT(DISTINCT dr.inspection_id) AS inspections "
-    "FROM defect_records dr JOIN inspections i ON i.id = dr.inspection_id "
-    "JOIN purchase_orders po ON po.id = i.po_id JOIN buyers b ON b.id = po.buyer_id "
+    + rt.DEFECT_INSPECTION_FROM
+    + "JOIN purchase_orders po ON po.id = i.po_id JOIN buyers b ON b.id = po.buyer_id "
     "WHERE dr.severity = 'critical' "
     "GROUP BY b.code, dr.category ORDER BY critical_defects DESC, buyer, dr.category",
     "rework-repeat-defect-by-bundle | Bundles reworked repeatedly for the same defect | "
@@ -128,7 +127,7 @@ QUALITY_OPERATION_REPORTS: tuple[Report, ...] = reports(
     "GROUP BY fe.process, po.code ORDER BY pieces DESC, fe.process, po",
     "production-dhu-by-line-week | Defects per hundred by sewing line and week | "
     "SELECT sl.code AS line, strftime('%Y-%W', pe.entry_date) AS entry_week, "
-    "SUM(pe.produced) AS produced, SUM(pe.defects) AS defects, "
+    + rt.PRODUCED_DEFECTS_SUM +
     "SUM(pe.defects) * 10000 / SUM(pe.produced) AS dhu_bp "
     "FROM production_entries pe JOIN sewing_lines sl ON sl.id = pe.line_id "
     "WHERE pe.produced > 0 GROUP BY sl.code, entry_week "
@@ -153,8 +152,8 @@ QUALITY_OPERATION_REPORTS: tuple[Report, ...] = reports(
     "reservation-held-by-shade-lot | Held fabric reservations by shade lot and colour | "
     "SELECT fr.shade_lot, fr.colour, COUNT(r.id) AS reservations, "
     "dec_sum(r.metres) AS held_metres, MIN(po.ship_date) AS earliest_ship "
-    "FROM reservations r JOIN fabric_rolls fr ON fr.id = r.roll_id "
-    "JOIN purchase_orders po ON po.id = r.po_id WHERE r.status = 'held' "
+    + rt.RESERVATION_ROLL_FROM
+    + "JOIN purchase_orders po ON po.id = r.po_id WHERE r.status = 'held' "
     "GROUP BY fr.shade_lot, fr.colour ORDER BY earliest_ship, fr.shade_lot, fr.colour",
     "trim-stock-by-unit-status | Trim stock quantity and value by unit and status | "
     "SELECT unit, status, COUNT(*) AS items, SUM(quantity) AS quantity, "
