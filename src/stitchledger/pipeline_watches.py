@@ -285,6 +285,42 @@ PIPELINE_WATCHES: dict[str, tuple[str, str]] = {
         "penalties_waived_without_reason",
         "SELECT COUNT(*) AS n FROM penalty_accruals WHERE status = 'waived' AND waiver_reason = ''",
     ),
+    "dq_fabric_test_closed_pending": (
+        "fabric_tests_closed_without_verdict",
+        "SELECT COUNT(*) AS n FROM fabric_tests"
+        " WHERE status = 'closed' AND verdict = 'pending'",
+    ),
+    "dq_inspection_closed_pending": (
+        "inspections_closed_without_result",
+        "SELECT COUNT(*) AS n FROM inspections"
+        " WHERE status = 'closed' AND result = 'pending'",
+    ),
+    "dq_defect_record_count": (
+        "defect_records_nonpositive_count",
+        "SELECT COUNT(*) AS n FROM defect_records WHERE count <= 0",
+    ),
+    "dq_rework_terminal_date": (
+        "rework_terminal_without_closed_date",
+        "SELECT COUNT(*) AS n FROM rework_orders"
+        " WHERE status IN ('done', 'scrapped') AND closed_date = ''",
+    ),
+    "dq_capa_unowned_open": (
+        "capa_open_without_owner",
+        "SELECT COUNT(*) AS n FROM capa_actions"
+        " WHERE status IN ('open', 'in_progress', 'overdue') AND owner = ''",
+    ),
+    "dq_finding_closed_open_capa": (
+        "findings_closed_with_open_capa",
+        "SELECT COUNT(DISTINCT f.id) AS n FROM audit_findings f"
+        " JOIN capa_actions ca ON ca.finding_id = f.id"
+        " WHERE f.status IN ('verified', 'closed')"
+        " AND ca.status NOT IN ('done', 'verified')",
+    ),
+    "dq_certificate_valid_expired": (
+        "certificates_valid_past_expiry",
+        "SELECT COUNT(*) AS n FROM certificates"
+        " WHERE status IN ('valid', 'expiring') AND expiry_date < :as_of",
+    ),
 }
 DQ_KINDS = frozenset(kind for kind in PIPELINE_WATCHES if kind.startswith("dq_"))
 PIPELINE_KINDS = tuple(PIPELINE_WATCHES)
