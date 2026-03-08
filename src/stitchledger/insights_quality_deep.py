@@ -31,8 +31,8 @@ QUALITY_DEEP_REPORTS: tuple[Report, ...] = reports(
     "GROUP BY inspector ORDER BY inspections DESC, inspector",
     "defect-severity-by-style | Defect severity counts by style | SELECT "
     "st.code AS style, dr.severity, SUM(dr.count) AS defects "
-    "FROM defect_records dr JOIN inspections i ON i.id = dr.inspection_id "
-    "JOIN purchase_orders po ON po.id = i.po_id JOIN styles st ON st.id = po.style_id "
+    + rt.DEFECT_INSPECTION_FROM + "JOIN purchase_orders po ON po.id = i.po_id "
+    "JOIN styles st ON st.id = po.style_id "
     "GROUP BY st.code, dr.severity ORDER BY defects DESC, style",
     "defect-code-frequency | Most frequent defect codes overall | SELECT "
     "defect_code, category, SUM(count) AS defects, "

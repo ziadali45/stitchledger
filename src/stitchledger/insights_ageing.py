@@ -25,9 +25,8 @@ AGEING_REPORTS: tuple[Report, ...] = reports(
     "GROUP BY b.code ORDER BY oldest_days DESC, buyer",
     "production-by-line-month | Produced and defects by line and month | SELECT "
     "sl.code AS line, substr(pe.entry_date, 1, 7) AS month, "
-    "SUM(pe.produced) AS produced, SUM(pe.defects) AS defects, "
-    "COUNT(DISTINCT pe.entry_date) AS production_days " + PRODUCTION_LINE_FROM +
-    "GROUP BY sl.code, month ORDER BY month DESC, produced DESC",
+    + rt.PRODUCED_DEFECTS_SUM + "COUNT(DISTINCT pe.entry_date) AS production_days "
+    + PRODUCTION_LINE_FROM + "GROUP BY sl.code, month ORDER BY month DESC, produced DESC",
     "defect-share-by-severity-month | Defects by severity and inspection month | SELECT "
     "substr(i.inspected_date, 1, 7) AS month, d.severity, SUM(d.count) AS defects, "
     "COUNT(DISTINCT i.id) AS inspections "

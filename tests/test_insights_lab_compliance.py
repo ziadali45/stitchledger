@@ -54,9 +54,6 @@ def test_lab_failures_and_open_tests(factory: Cli) -> None:
         oldest_age_days=47,
     )
 
-
-def test_lab_margin_untested_and_retest(factory: Cli) -> None:
-    seed_lab(factory)
     check(factory, "lab-result-margin-by-kind",
         kind="shrinkage", tests=2, passed=1, failed=1,
         avg_result_minus_limit="-7.50",
@@ -213,12 +210,10 @@ def test_finishing_rework_and_production_dhu(factory: Cli) -> None:
         entry_date="2026-03-18",
     )
     factory.ok("finishing-entry transition", key="FIN-QOPS", to="rework")
-    factory.production_entry(entry_date="2026-03-02", hour=9, produced=500, defects=10,
-        operators_present=25,
-    )
-    factory.production_entry(entry_date="2026-03-03", hour=9, produced=500, defects=5,
-        operators_present=25,
-    )
+    factory.production_entry(entry_date="2026-03-02", hour=9, produced=500,
+        defects=10, operators_present=25)
+    factory.production_entry(entry_date="2026-03-03", hour=9, produced=500,
+        defects=5, operators_present=25)
     check(factory, "finishing-rework-by-process-order",
         process="press", po="PO-1", entries=1, pieces=200, defects=6,
         earliest_entry="2026-03-18",
