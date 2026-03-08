@@ -321,6 +321,40 @@ PIPELINE_WATCHES: dict[str, tuple[str, str]] = {
         "SELECT COUNT(*) AS n FROM certificates"
         " WHERE status IN ('valid', 'expiring') AND expiry_date < :as_of",
     ),
+    "dq_operator_cert_active_expired": (
+        "operator_certs_active_past_expiry",
+        "SELECT COUNT(*) AS n FROM operator_certifications"
+        " WHERE status = 'active' AND expiry_date < :as_of",
+    ),
+    "dq_sample_approved_critical": (
+        "samples_approved_with_critical_comments",
+        "SELECT COUNT(*) AS n FROM samples sm WHERE sm.status = 'approved'"
+        " AND EXISTS (SELECT 1 FROM fit_comments fc WHERE fc.sample_id = sm.id"
+        " AND fc.severity = 'critical' AND fc.status = 'open')",
+    ),
+    "dq_chemical_limit": (
+        "chemical_restrictions_nonpositive_limit",
+        "SELECT COUNT(*) AS n FROM chemical_restrictions"
+        " WHERE status = 'active' AND limit_value COLLATE DEC <= '0'",
+    ),
+    "dq_grade_step_zero": (
+        "grade_rules_zero_step",
+        "SELECT COUNT(*) AS n FROM grade_rules WHERE grade_step COLLATE DEC = '0'",
+    ),
+    "dq_roll_dimensions": (
+        "rolls_nonpositive_dimensions",
+        "SELECT COUNT(*) AS n FROM fabric_rolls WHERE width_cm <= 0 OR gsm <= 0",
+    ),
+    "dq_inspection_unattributed": (
+        "inspections_closed_without_inspector_or_date",
+        "SELECT COUNT(*) AS n FROM inspections WHERE status = 'closed'"
+        " AND (inspector = '' OR inspected_date = '')",
+    ),
+    "dq_label_void_reason": (
+        "label_batches_void_without_reason",
+        "SELECT COUNT(*) AS n FROM label_batches"
+        " WHERE status = 'void' AND void_reason = ''",
+    ),
 }
 DQ_KINDS = frozenset(kind for kind in PIPELINE_WATCHES if kind.startswith("dq_"))
 PIPELINE_KINDS = tuple(PIPELINE_WATCHES)

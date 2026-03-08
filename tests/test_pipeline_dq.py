@@ -473,3 +473,51 @@ def test_dq_certificate_valid_expired_fails(factory: Cli) -> None:
     legacy_dq_fails(factory,
         "UPDATE certificates SET expiry_date = '2026-01-01' WHERE code = 'CERT-VE'",
         "dq_certificate_valid_expired", "certificates_valid_past_expiry")
+
+
+
+def test_dq_operator_cert_active_expired_fails(factory: Cli) -> None:
+    factory.operator_certification("CERT-OE", operator_code="OP-7", skill="quality")
+    legacy_dq_fails(factory,
+        "UPDATE operator_certifications SET expiry_date = '2026-01-01' WHERE code = 'CERT-OE'",
+        "dq_operator_cert_active_expired", "operator_certs_active_past_expiry")
+
+
+def test_dq_sample_approved_critical_fails(factory: Cli) -> None:
+    factory.sample("SMP-AC", sent_date="2026-03-01", due_date="2026-03-12")
+    factory.fit_comment("FC-AC", sample_id="SMP-AC", area="sleeve",
+        comment="Pitch twisted", severity="critical")
+    legacy_dq_fails(factory, "UPDATE samples SET status = 'approved' WHERE code = 'SMP-AC'",
+        "dq_sample_approved_critical", "samples_approved_with_critical_comments")
+
+
+def test_dq_chemical_limit_fails(factory: Cli) -> None:
+    factory.create("chemical-restriction", "CHEM-DQ", substance="formaldehyde",
+        limit_value="75", unit="mg/kg", applies_to="babywear")
+    legacy_dq_fails(factory,
+        "UPDATE chemical_restrictions SET limit_value = '0' WHERE code = 'CHEM-DQ'",
+        "dq_chemical_limit", "chemical_restrictions_nonpositive_limit")
+
+
+def test_dq_grade_step_zero_fails(factory: Cli) -> None:
+    factory.grade_rule(measurement="chest", base_value="100", grade_step="4", tolerance="1")
+    legacy_dq_fails(factory, "UPDATE grade_rules SET grade_step = '0'",
+        "dq_grade_step_zero", "grade_rules_zero_step")
+
+
+def test_dq_roll_dimensions_fails(factory: Cli) -> None:
+    legacy_dq_fails(factory, "UPDATE fabric_rolls SET gsm = 0 WHERE code = 'R-1'",
+        "dq_roll_dimensions", "rolls_nonpositive_dimensions")
+
+
+def test_dq_inspection_unattributed_fails(factory: Cli) -> None:
+    factory.inspection("INS-UA")
+    legacy_dq_fails(factory,
+        "UPDATE inspections SET status = 'closed', result = 'accept' WHERE code = 'INS-UA'",
+        "dq_inspection_unattributed", "inspections_closed_without_inspector_or_date")
+
+
+def test_dq_label_void_reason_fails(factory: Cli) -> None:
+    factory.label_batch("LB-VR", label_count=100)
+    legacy_dq_fails(factory, "UPDATE label_batches SET status = 'void' WHERE code = 'LB-VR'",
+        "dq_label_void_reason", "label_batches_void_without_reason")
