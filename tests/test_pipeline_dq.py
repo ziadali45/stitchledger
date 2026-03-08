@@ -161,8 +161,8 @@ def test_dq_invoice_overpaid_fails(factory: Cli) -> None:
 def test_dq_debit_overpaid_fails(factory: Cli) -> None:
     factory.penalty_accrual("PEN-DN", week_no=1, days_late=3, accrued_date="2026-04-05")
     factory.debit_note("DN-DQ")
-    legacy_dq_fails(factory,
-        "UPDATE debit_notes SET amount_cents = 5000, paid_cents = 5005 WHERE code = 'DN-DQ'",
+    legacy_dq_fails(factory, "UPDATE debit_notes SET amount_cents = 5000, paid_cents "
+        "= 5005 WHERE code = 'DN-DQ'",
         "dq_debit_overpaid", "debit_notes_paid_beyond_amount")
 
 
@@ -194,8 +194,8 @@ def test_dq_subcontract_received_fails_beyond_sent(factory: Cli) -> None:
     factory.subcontract_order(
         "SUB-DQ", vendor="Wash Co", process="washing", quantity=100, rate_cents_per_piece="0.30"
     )
-    legacy_dq_fails(factory,
-        "UPDATE subcontract_orders SET received_qty = 90, rejected_qty = 20 WHERE code = 'SUB-DQ'",
+    legacy_dq_fails(factory, "UPDATE subcontract_orders SET received_qty = 90, "
+        "rejected_qty = 20 WHERE code = 'SUB-DQ'",
         "dq_subcontract_received", "subcontract_received_beyond_sent")
 
 
@@ -227,15 +227,15 @@ def test_dq_sample_window_fails(factory: Cli) -> None:
 
 def test_dq_tna_done_fails_without_date(factory: Cli) -> None:
     factory.tna_task(name="fabric-booking", planned_date="2026-02-01")
-    legacy_dq_fails(factory,
-        "UPDATE tna_tasks SET status = 'done', done_date = '' WHERE name = 'fabric-booking'",
+    legacy_dq_fails(factory, "UPDATE tna_tasks SET status = 'done', done_date = '' "
+        "WHERE name = 'fabric-booking'",
         "dq_tna_done", "tna_done_without_date")
 
 
 def test_dq_operator_efficiency_fails_beyond_full(factory: Cli) -> None:
     factory.line_operator(operator_code="OP-DQ", name="Dana")
-    legacy_dq_fails(factory,
-        "UPDATE line_operators SET efficiency_bp = 10400 WHERE operator_code = 'OP-DQ'",
+    legacy_dq_fails(factory, "UPDATE line_operators SET efficiency_bp = 10400 WHERE "
+        "operator_code = 'OP-DQ'",
         "dq_operator_efficiency", "operators_efficiency_beyond_full")
 
 
@@ -302,8 +302,8 @@ def test_dq_sample_decision_fails(factory: Cli) -> None:
 def test_dq_maintenance_window_fails(factory: Cli) -> None:
     factory.machine("M-DQ2", name="Lockstitch")
     factory.maintenance_job("MJ-DQ", machine_id="M-DQ2", scheduled_date="2026-03-10")
-    legacy_dq_fails(factory,
-        "UPDATE maintenance_jobs SET completed_date = '2026-03-01' WHERE code = 'MJ-DQ'",
+    legacy_dq_fails(factory, "UPDATE maintenance_jobs SET completed_date = "
+        "'2026-03-01' WHERE code = 'MJ-DQ'",
         "dq_maintenance_window", "maintenance_completed_before_scheduled")
 
 
@@ -372,15 +372,15 @@ def test_dq_subcontract_window_fails_when_due_before_sent(factory: Cli) -> None:
     factory.subcontract_order(
         "SUB-WIN", vendor="Wash Co", process="washing", quantity=50, rate_cents_per_piece="0.30"
     )
-    legacy_dq_fails(factory,
-        "UPDATE subcontract_orders SET due_date = '2026-02-01' WHERE code = 'SUB-WIN'",
+    legacy_dq_fails(factory, "UPDATE subcontract_orders SET due_date = '2026-02-01' "
+        "WHERE code = 'SUB-WIN'",
         "dq_subcontract_window", "subcontract_due_before_sent")
 
 
 def test_dq_operator_cert_window_fails(factory: Cli) -> None:
     factory.operator_certification("CERT-OP")
-    legacy_dq_fails(factory,
-        "UPDATE operator_certifications SET expiry_date = '2025-12-31' WHERE code = 'CERT-OP'",
+    legacy_dq_fails(factory, "UPDATE operator_certifications SET expiry_date = "
+        "'2025-12-31' WHERE code = 'CERT-OP'",
         "dq_operator_cert_window", "operator_certs_expiry_not_after_issue")
 
 
@@ -470,16 +470,16 @@ def test_dq_finding_closed_open_capa_fails(factory: Cli) -> None:
 def test_dq_certificate_valid_expired_fails(factory: Cli) -> None:
     factory.certificate("CERT-VE", kind="organic", issuer="Example Audits",
         issued_date="2025-01-01", expiry_date="2027-01-01")
-    legacy_dq_fails(factory,
-        "UPDATE certificates SET expiry_date = '2026-01-01' WHERE code = 'CERT-VE'",
+    legacy_dq_fails(factory, "UPDATE certificates SET expiry_date = '2026-01-01' "
+        "WHERE code = 'CERT-VE'",
         "dq_certificate_valid_expired", "certificates_valid_past_expiry")
 
 
 
 def test_dq_operator_cert_active_expired_fails(factory: Cli) -> None:
     factory.operator_certification("CERT-OE", operator_code="OP-7", skill="quality")
-    legacy_dq_fails(factory,
-        "UPDATE operator_certifications SET expiry_date = '2026-01-01' WHERE code = 'CERT-OE'",
+    legacy_dq_fails(factory, "UPDATE operator_certifications SET expiry_date = "
+        "'2026-01-01' WHERE code = 'CERT-OE'",
         "dq_operator_cert_active_expired", "operator_certs_active_past_expiry")
 
 
@@ -494,8 +494,8 @@ def test_dq_sample_approved_critical_fails(factory: Cli) -> None:
 def test_dq_chemical_limit_fails(factory: Cli) -> None:
     factory.create("chemical-restriction", "CHEM-DQ", substance="formaldehyde",
         limit_value="75", unit="mg/kg", applies_to="babywear")
-    legacy_dq_fails(factory,
-        "UPDATE chemical_restrictions SET limit_value = '0' WHERE code = 'CHEM-DQ'",
+    legacy_dq_fails(factory, "UPDATE chemical_restrictions SET limit_value = '0' "
+        "WHERE code = 'CHEM-DQ'",
         "dq_chemical_limit", "chemical_restrictions_nonpositive_limit")
 
 
@@ -512,8 +512,8 @@ def test_dq_roll_dimensions_fails(factory: Cli) -> None:
 
 def test_dq_inspection_unattributed_fails(factory: Cli) -> None:
     factory.inspection("INS-UA")
-    legacy_dq_fails(factory,
-        "UPDATE inspections SET status = 'closed', result = 'accept' WHERE code = 'INS-UA'",
+    legacy_dq_fails(factory, "UPDATE inspections SET status = 'closed', result = "
+        "'accept' WHERE code = 'INS-UA'",
         "dq_inspection_unattributed", "inspections_closed_without_inspector_or_date")
 
 

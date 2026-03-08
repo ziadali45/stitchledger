@@ -75,6 +75,12 @@ refused reservation or an AQL rejection), `2` unusable input or environment.
 - **Quality** — inline and endline inspection, AQL sampling plans with
   accept/reject numbers, a defect taxonomy with Pareto reporting, rework
   loops, final audit and buyer compliance findings with corrective actions.
+  Laboratory assurance calculators cover proficiency z-scores, detection
+  limits, spike and reference-material recovery, restricted-substance
+  screening sums, colour strength, opacity, UPF and thermal resistance,
+  content claims and audit-evidence coverage; laboratory and compliance
+  insight reports state failed and open fabric tests, retests, reject
+  share, overdue CAPA, expiring certificates and declaration gaps.
 - **Costing and finance** — exact Decimal cost per garment across fabric,
   trims, labour and overhead; CMT versus FOB comparison, margin, buyer
   invoicing and letter-of-credit payment milestones. Money is integer USD

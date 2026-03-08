@@ -63,8 +63,7 @@ ROUND6_MORE_REPORTS: tuple[Report, ...] = reports(
     "reservation-held-by-fabric-colour | Held reservation metres by fabric and colour | SELECT "
     "fr.fabric_code, fr.colour, COUNT(*) AS reservations, "
     "dec_round(dec_sum(r.metres), 1) AS held_m, COUNT(DISTINCT r.po_id) AS orders "
-    "FROM reservations r JOIN fabric_rolls fr ON fr.id = r.roll_id "
-    "WHERE r.status = 'held' GROUP BY fr.fabric_code, fr.colour "
+    + rt.RESERVATION_ROLL_FROM + "WHERE r.status = 'held' GROUP BY fr.fabric_code, fr.colour "
     "ORDER BY held_m COLLATE DEC DESC",
     "label-serial-span-by-order | Label counts and serial span by order and kind | SELECT "
     "po.code AS po, lb.kind, COUNT(*) AS batches, SUM(lb.label_count) AS labels, "

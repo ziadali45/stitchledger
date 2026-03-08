@@ -14,9 +14,8 @@ from stitchledger.report_types import ORDER_BUYER_FROM, PRODUCTION_LINE_FROM, Re
 PRODUCTION_DEEP_REPORTS: tuple[Report, ...] = reports(
     "line-output-by-week | Produced and defect pieces by line and ISO week | SELECT "
     "sl.code AS line, strftime('%Y-%W', pe.entry_date) AS week, "
-    "SUM(pe.produced) AS produced, SUM(pe.defects) AS defects, "
-    "SUM(pe.operators_present) AS operator_hours " + PRODUCTION_LINE_FROM +
-    "GROUP BY sl.code, week ORDER BY week DESC, produced DESC",
+    + rt.PRODUCED_DEFECTS_SUM + "SUM(pe.operators_present) AS operator_hours "
+    + PRODUCTION_LINE_FROM + "GROUP BY sl.code, week ORDER BY week DESC, produced DESC",
     "line-defect-rate | Defect rate per hundred produced by sewing line | SELECT "
     "sl.code AS line, SUM(pe.produced) AS produced, SUM(pe.defects) AS defects, "
     "CASE WHEN SUM(pe.produced) > 0 THEN SUM(pe.defects) * 10000 / SUM(pe.produced) "

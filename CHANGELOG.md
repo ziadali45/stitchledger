@@ -15,9 +15,9 @@ boards now declare entry fields, verdict and counts over one
 board runner instead of copying the fetch/shape/count loop, and
 calculator case tables declare one header row per calculator with
 exact outcome rows instead of repeated dict shapes. Duplicate-extra
-fell from 6,799 to 4,190 and repeated six-line blocks from 50 to 0
+fell from 6,799 to 4,184 and repeated six-line blocks from 50 to 0
 against ceilings of 800 and 3 that were not raised; filtered
-duplication is 9.16% against 18.0. The gate remains red on extra
+duplication is 8.89% against 18.0. The gate remains red on extra
 and is stated plainly rather than gamed. Remaining averages are exact:
 the dec_avg aggregate returns the exact mean rounded once, and no
 AVG( remains in source SQL. Calculator model families consolidate from 67 modules to 45
@@ -27,9 +27,10 @@ workplace, channel, lab, safety, trade finance, working
 capital, season, fastness and circular), each family keeping
 its declared rows and registry order. Calculator families added since
 0.8.0 (denim finishing, flatbed knitwear, lingerie, high-visibility,
-DTG and sublimation printing) bring the surface to 1,231 calculators
+DTG and sublimation printing, laboratory assurance and compliance
+operations) bring the surface to 1,276 calculators
 over the same 502 leaf commands and 52 entities. Data-quality
-assertions grow from 39 to 52 on the existing leaves, each with a
+assertions grow from 39 to 66 on the existing leaves, each with a
 failing-row outcome test, and pipeline health totals runs, failures
 and violations per kind across the recorded lineage. The model
 expression evaluator splits into one method per node kind, runtime
