@@ -53,8 +53,8 @@ LAB_COMPLIANCE_REPORTS: tuple[Report, ...] = reports(
     "defect-critical-by-buyer-category | Critical defects by buyer and defect category | "
     "SELECT b.code AS buyer, dr.category, SUM(dr.count) AS critical_defects, "
     "COUNT(DISTINCT dr.inspection_id) AS inspections "
-    + rt.DEFECT_INSPECTION_FROM
-    + "JOIN purchase_orders po ON po.id = i.po_id JOIN buyers b ON b.id = po.buyer_id "
+    + rt.DEFECT_INSPECTION_FROM + "JOIN purchase_orders po ON po.id = i.po_id "
+    "JOIN buyers b ON b.id = po.buyer_id "
     "WHERE dr.severity = 'critical' "
     "GROUP BY b.code, dr.category ORDER BY critical_defects DESC, buyer, dr.category",
     "rework-repeat-defect-by-bundle | Bundles reworked repeatedly for the same defect | "
@@ -127,8 +127,7 @@ QUALITY_OPERATION_REPORTS: tuple[Report, ...] = reports(
     "GROUP BY fe.process, po.code ORDER BY pieces DESC, fe.process, po",
     "production-dhu-by-line-week | Defects per hundred by sewing line and week | "
     "SELECT sl.code AS line, strftime('%Y-%W', pe.entry_date) AS entry_week, "
-    + rt.PRODUCED_DEFECTS_SUM +
-    "SUM(pe.defects) * 10000 / SUM(pe.produced) AS dhu_bp "
+    + rt.PRODUCED_DEFECTS_SUM + "SUM(pe.defects) * 10000 / SUM(pe.produced) AS dhu_bp "
     "FROM production_entries pe JOIN sewing_lines sl ON sl.id = pe.line_id "
     "WHERE pe.produced > 0 GROUP BY sl.code, entry_week "
     "ORDER BY entry_week DESC, dhu_bp DESC, line",
@@ -152,8 +151,8 @@ QUALITY_OPERATION_REPORTS: tuple[Report, ...] = reports(
     "reservation-held-by-shade-lot | Held fabric reservations by shade lot and colour | "
     "SELECT fr.shade_lot, fr.colour, COUNT(r.id) AS reservations, "
     "dec_sum(r.metres) AS held_metres, MIN(po.ship_date) AS earliest_ship "
-    + rt.RESERVATION_ROLL_FROM
-    + "JOIN purchase_orders po ON po.id = r.po_id WHERE r.status = 'held' "
+    + rt.RESERVATION_ROLL_FROM + "JOIN purchase_orders po ON po.id = r.po_id "
+    "WHERE r.status = 'held' "
     "GROUP BY fr.shade_lot, fr.colour ORDER BY earliest_ship, fr.shade_lot, fr.colour",
     "trim-stock-by-unit-status | Trim stock quantity and value by unit and status | "
     "SELECT unit, status, COUNT(*) AS items, SUM(quantity) AS quantity, "

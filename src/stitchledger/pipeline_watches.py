@@ -18,8 +18,7 @@ PIPELINE_WATCHES: dict[str, tuple[str, str]] = {
     ),
     "certificate_watch": (
         "certificates_expiring",
-        "SELECT COUNT(*) AS n FROM certificates"
-        " WHERE status IN ('valid','expiring')"
+        "SELECT COUNT(*) AS n FROM certificates WHERE status IN ('valid','expiring')"
         " AND julianday(expiry_date) - julianday(:as_of) <= :warn_days",
     ),
     "fabric_position": (
@@ -287,13 +286,11 @@ PIPELINE_WATCHES: dict[str, tuple[str, str]] = {
     ),
     "dq_fabric_test_closed_pending": (
         "fabric_tests_closed_without_verdict",
-        "SELECT COUNT(*) AS n FROM fabric_tests"
-        " WHERE status = 'closed' AND verdict = 'pending'",
+        "SELECT COUNT(*) AS n FROM fabric_tests WHERE status = 'closed' AND verdict = 'pending'",
     ),
     "dq_inspection_closed_pending": (
         "inspections_closed_without_result",
-        "SELECT COUNT(*) AS n FROM inspections"
-        " WHERE status = 'closed' AND result = 'pending'",
+        "SELECT COUNT(*) AS n FROM inspections WHERE status = 'closed' AND result = 'pending'",
     ),
     "dq_defect_record_count": (
         "defect_records_nonpositive_count",
@@ -352,8 +349,7 @@ PIPELINE_WATCHES: dict[str, tuple[str, str]] = {
     ),
     "dq_label_void_reason": (
         "label_batches_void_without_reason",
-        "SELECT COUNT(*) AS n FROM label_batches"
-        " WHERE status = 'void' AND void_reason = ''",
+        "SELECT COUNT(*) AS n FROM label_batches WHERE status = 'void' AND void_reason = ''",
     ),
 }
 DQ_KINDS = frozenset(kind for kind in PIPELINE_WATCHES if kind.startswith("dq_"))

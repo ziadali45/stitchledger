@@ -84,8 +84,7 @@ OPERATIONS_REPORTS: tuple[Report, ...] = reports(
     "defect-severity-by-month | Defect counts by month and severity | SELECT "
     "substr(i.inspected_date, 1, 7) AS month, dr.severity, "
     "COUNT(DISTINCT i.id) AS inspections, SUM(dr.count) AS defects "
-    "FROM defect_records dr JOIN inspections i ON i.id = dr.inspection_id "
-    "WHERE i.inspected_date != '' GROUP BY month, dr.severity "
+    + rt.DEFECT_INSPECTION_FROM + "WHERE i.inspected_date != '' GROUP BY month, dr.severity "
     "ORDER BY month DESC, dr.severity",
 ) + reports(
     "rework-closure-cycle | Closed rework cycle days by defect code | SELECT defect_code, "
