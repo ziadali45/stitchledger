@@ -180,9 +180,9 @@ def test_command_reference_is_pinned_to_live_table() -> None:
     assert (ROOT / "docs" / "commands.md").read_text(encoding="utf-8") == rendered
     assert "Leaf commands: 502" in rendered
     assert len(all_commands()) == 502
-    assert (len(ENTITIES), len(registry()), len(REPORTS)) == (52, 1276, 556)
+    assert (len(ENTITIES), len(registry()), len(REPORTS)) == (52, 1280, 556)
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    assert "52 entities, 1,276 calculators and 556 insight reports" in readme
+    assert "52 entities, 1,280 calculators and 556 insight reports" in readme
     names = [command.name for command in all_commands()]
     assert len(names) == len(set(names))
 

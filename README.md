@@ -127,7 +127,7 @@ refused reservation or an AQL rejection), `2` unusable input or environment.
   settings (four-point limit, default AQL, overhead, certificate
   warning window, penalty cap, PP-approval gate) are wired into the
   commands that use them. The declared surface is 502 leaf commands
-  over 52 entities, 1,276 calculators and 556 insight reports.
+  over 52 entities, 1,280 calculators and 556 insight reports.
 
 ## Health checks and observability
 
