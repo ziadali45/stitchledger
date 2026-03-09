@@ -29,6 +29,24 @@ CUTTING_FLOW_CASES = calc_rows(
     "utilisation_pct=95.33;verdict=remainder_reusable",
     "100;9.8;10;0.2;2|lays_per_roll=10;remainder_metres=0.00;utilisation_pct=98.00;"
     "verdict=remainder_scrap",
+    "shade-bundle-plan|shade_a_pieces,shade_b_pieces,shade_c_pieces,bundle_size",
+    "230;180;90;50|bundles_a=5;bundles_b=4;bundles_c=2;total_bundles=11;"
+    "partial_bundles=3;slack_pieces=50;verdict=shade_fragmented",
+    "200;150;100;50|total_bundles=9;partial_bundles=0;slack_pieces=0;"
+    "verdict=shade_bundled",
+    "cutting-table-throughput|tables,lays_per_table,plies,garments_per_marker,"
+    "shift_minutes,target_pieces",
+    "2;6;80;12;480;12000|pieces_per_shift=11520;minutes_per_lay=80.00;"
+    "pieces_per_hour=1440.00;shortfall_pieces=480;verdict=cutting_short",
+    "2;6;80;12;480;10000|shortfall_pieces=0;verdict=cutting_meets_target",
+    "blade-resharpen-plan|plies_per_lay,lays,blade_life_ply_lays",
+    "80;6;200|ply_lays=480;blades_used=3;resharpens=2;remaining_ply_lays=120;"
+    "life_used_pct=80.00;verdict=blade_life_left",
+    "80;5;200|blades_used=2;remaining_ply_lays=0;verdict=blade_change_due",
+    "marker-width-utilisation|fabric_width_cm,marker_width_cm,selvedge_cm",
+    "180;162;1.5|usable_width_cm=177.0;utilisation_pct=91.53;waste_width_cm=15.0;"
+    "waste_pct=8.47;verdict=width_held",
+    "180;150;1.5|utilisation_pct=84.75;waste_width_cm=27.0;verdict=width_waste_high",
 )
 
 CUTTING_FLOW_REFUSALS = refusal_rows(
@@ -36,6 +54,8 @@ CUTTING_FLOW_REFUSALS = refusal_rows(
     "lay-height-limit|plies=10;ply_thickness_mm=250;max_height_mm=200;"
     "garments_per_marker=12",
     "roll-lay-yield|roll_length_m=5;marker_length_m=6;garments_per_marker=12",
+    "marker-width-utilisation|fabric_width_cm=180;marker_width_cm=178;selvedge_cm=1.5",
+    "shade-bundle-plan|shade_a_pieces=10;shade_b_pieces=10;shade_c_pieces=10;bundle_size=0",
 )
 
 
