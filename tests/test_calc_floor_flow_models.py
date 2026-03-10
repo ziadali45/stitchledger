@@ -157,3 +157,46 @@ def test_operator_wip_exact_outcomes() -> None:
 @calc_refusals(OPERATOR_WIP_REFUSALS)
 def test_operator_wip_refusals() -> None:
     """Operator and WIP refusal table above carries the typed refusals."""
+
+NEEDLE_THREAD_CASES = calc_rows(
+    "bottleneck-relief-transfer|bottleneck_smv,donor_smv,pitch_seconds,transfer_smv",
+    "1.4;0.5;60;0.4|bottleneck_load_seconds=60.00;donor_load_seconds=54.00;"
+    "headroom_seconds=0.00;verdict=relief_balanced",
+    "1.6;0.7;60;0.5|bottleneck_load_seconds=66.00;donor_load_seconds=72.00;"
+    "headroom_seconds=-12.00;verdict=relief_unbalanced",
+    "needle-change-schedule|machines,pieces_per_machine_shift,needle_life_pieces,"
+    "shifts,spare_bp,stock_needles",
+    "25;400;1500;5;1000;40|needles_per_machine=2;needles_total=50;"
+    "needles_with_spares=55;stock_gap_needles=15;verdict=needle_stock_short",
+    "25;400;1500;5;1000;60|stock_gap_needles=0;verdict=needle_stock_held",
+    "thread-cone-changeover|thread_m_per_garment,cone_length_m,pieces,waste_bp,"
+    "min_pieces_per_cone",
+    "180;5000;1000;500;30|gross_thread_metres=189000.00;cones_required=38;"
+    "pieces_per_cone=26;leftover_thread_metres=1000.00;verdict=cone_change_frequent",
+    "90;5000;1000;500;30|cones_required=19;pieces_per_cone=52;verdict=cone_run_long",
+    "bobbin-refill-rhythm|bobbin_thread_m,thread_m_per_piece,pieces_per_hour,"
+    "shift_minutes,min_minutes_between_refills",
+    "80;2.5;60;480;30|pieces_per_bobbin=32;minutes_between_refills=32.00;"
+    "refills_per_shift=15;verdict=refill_held",
+    "80;5;60;480;30|pieces_per_bobbin=16;minutes_between_refills=16.00;"
+    "refills_per_shift=30;verdict=refill_frequent",
+)
+
+NEEDLE_THREAD_REFUSALS = refusal_rows(
+    "bottleneck-relief-transfer|bottleneck_smv=1.4;donor_smv=0.5;pitch_seconds=60;"
+    "transfer_smv=1.4",
+    "needle-change-schedule|machines=25;pieces_per_machine_shift=400;"
+    "needle_life_pieces=0;shifts=5;spare_bp=1000;stock_needles=40",
+    "bobbin-refill-rhythm|bobbin_thread_m=2;thread_m_per_piece=2.5;"
+    "pieces_per_hour=60;shift_minutes=480;min_minutes_between_refills=30",
+)
+
+
+@calc_cases(NEEDLE_THREAD_CASES, group="production")
+def test_needle_thread_exact_outcomes() -> None:
+    """Needle and thread case table above carries the exact assertions."""
+
+
+@calc_refusals(NEEDLE_THREAD_REFUSALS)
+def test_needle_thread_refusals() -> None:
+    """Needle and thread refusal table above carries the typed refusals."""
