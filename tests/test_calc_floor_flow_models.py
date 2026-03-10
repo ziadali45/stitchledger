@@ -67,3 +67,53 @@ def test_cutting_flow_exact_outcomes() -> None:
 @calc_refusals(CUTTING_FLOW_REFUSALS)
 def test_cutting_flow_refusals() -> None:
     """Cutting refusal table above carries the typed refusals."""
+
+SEWING_BALANCE_CASES = calc_rows(
+    "operation-split-balance|operation_smv,operators_assigned,pitch_seconds",
+    "2.4;3;60|load_seconds_per_piece=48.00;utilisation_pct=80.00;spare_seconds=12.00;"
+    "station_pieces_per_hour=75.00;verdict=operation_balanced",
+    "3.6;3;60|load_seconds_per_piece=72.00;utilisation_pct=120.00;"
+    "verdict=operation_overloaded",
+    "helper-ratio-plan|operators,helpers,target_helper_bp",
+    "40;8;2500|required_helpers=14;helper_gap=6;current_helper_share_pct=16.67;"
+    "verdict=helper_short",
+    "40;14;2500|required_helpers=14;helper_gap=0;current_helper_share_pct=25.93;"
+    "verdict=helper_covered",
+    "absentee-cover-plan|operators,absent,floaters,smv_minutes,shift_minutes,"
+    "efficiency_bp,target_pieces",
+    "25;3;2;12.5;480;8000;800|present_operators=24;capacity_pieces=737;"
+    "uncovered_absences=1;shortfall_pieces=63;verdict=cover_short",
+    "25;3;3;12.5;480;8000;700|present_operators=25;capacity_pieces=768;"
+    "uncovered_absences=0;shortfall_pieces=0;verdict=cover_holds",
+    "learning-curve-output|first_day_pieces,improvement_bp,days,target_day_pieces",
+    "400;1000;5;600|day_pieces=585.64;cumulative_pieces=2442.04;growth_pct=46.41;"
+    "verdict=ramp_slow",
+    "400;1000;6;600|day_pieces=644.20;cumulative_pieces=3086.24;growth_pct=61.05;"
+    "verdict=ramp_reached",
+    "skill-grade-mix-output|grade_a,grade_b,grade_c,eff_a_bp,eff_b_bp,eff_c_bp,"
+    "smv_minutes,shift_minutes,plan_efficiency_bp",
+    "10;10;5;9500;8500;7000;12.5;480;8000|operators=25;"
+    "weighted_efficiency_pct=86.00;capacity_pieces=825;earned_minutes=10320.00;"
+    "verdict=mix_meets_plan",
+    "10;10;5;9500;8500;7000;12.5;480;9000|weighted_efficiency_pct=86.00;"
+    "verdict=mix_below_plan",
+)
+
+SEWING_BALANCE_REFUSALS = refusal_rows(
+    "operation-split-balance|operation_smv=2.4;operators_assigned=0;pitch_seconds=60",
+    "helper-ratio-plan|operators=40;helpers=8;target_helper_bp=9500",
+    "absentee-cover-plan|operators=25;absent=30;floaters=2;smv_minutes=12.5;"
+    "shift_minutes=480;efficiency_bp=8000;target_pieces=800",
+    "learning-curve-output|first_day_pieces=400;improvement_bp=1000;days=0;"
+    "target_day_pieces=600",
+)
+
+
+@calc_cases(SEWING_BALANCE_CASES, group="production")
+def test_sewing_balance_exact_outcomes() -> None:
+    """Sewing-balance case table above carries the exact assertions."""
+
+
+@calc_refusals(SEWING_BALANCE_REFUSALS)
+def test_sewing_balance_refusals() -> None:
+    """Sewing-balance refusal table above carries the typed refusals."""
