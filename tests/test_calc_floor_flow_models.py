@@ -200,3 +200,43 @@ def test_needle_thread_exact_outcomes() -> None:
 @calc_refusals(NEEDLE_THREAD_REFUSALS)
 def test_needle_thread_refusals() -> None:
     """Needle and thread refusal table above carries the typed refusals."""
+
+BUNDLE_WIP_CASES = calc_rows(
+    "bundle-queue-wait|bundles_ahead,bundle_size,hourly_output,max_wait_hours",
+    "12;50;200;2|pieces_ahead=600;wait_hours=3.00;excess_wait_hours=1.00;"
+    "verdict=queue_long",
+    "6;50;200;2|pieces_ahead=300;wait_hours=1.50;excess_wait_hours=0.00;"
+    "verdict=queue_held",
+    "bundle-launch-interval|hourly_target,bundle_size,shift_minutes,min_interval_minutes",
+    "240;40;480;10|minutes_between_launches=10.00;bundles_per_shift=48;"
+    "pieces_per_shift=1920;verdict=launch_steady",
+    "480;40;480;10|minutes_between_launches=5.00;bundles_per_shift=96;"
+    "verdict=launch_frequent",
+    "wip-ageing-value|wip_pieces,unit_cost_cents,days_aged,carrying_bp_per_day,max_days",
+    "2000;625;14;10;7|wip_value_cents=1250000;carrying_cost_cents=17500;"
+    "value_per_day_cents=1250;verdict=wip_stale",
+    "2000;625;5;10;7|carrying_cost_cents=6250;verdict=wip_fresh",
+    "wip-stage-imbalance|cut_pieces,sewing_pieces,finishing_pieces,max_ratio",
+    "3000;1000;500;3|total_wip_pieces=4500;stage_ratio=6.0000;"
+    "sewing_share_pct=22.22;finishing_share_pct=11.11;verdict=stage_imbalanced",
+    "1200;1000;800;3|total_wip_pieces=3000;stage_ratio=1.5000;"
+    "sewing_share_pct=33.33;verdict=stage_balanced",
+)
+
+BUNDLE_WIP_REFUSALS = refusal_rows(
+    "bundle-queue-wait|bundles_ahead=12;bundle_size=0;hourly_output=200;max_wait_hours=2",
+    "wip-ageing-value|wip_pieces=2000;unit_cost_cents=0;days_aged=14;"
+    "carrying_bp_per_day=10;max_days=7",
+    "wip-stage-imbalance|cut_pieces=3000;sewing_pieces=0;finishing_pieces=500;"
+    "max_ratio=3",
+)
+
+
+@calc_cases(BUNDLE_WIP_CASES, group="production")
+def test_bundle_wip_exact_outcomes() -> None:
+    """Bundle and WIP case table above carries the exact assertions."""
+
+
+@calc_refusals(BUNDLE_WIP_REFUSALS)
+def test_bundle_wip_refusals() -> None:
+    """Bundle and WIP refusal table above carries the typed refusals."""
