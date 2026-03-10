@@ -117,3 +117,43 @@ def test_sewing_balance_exact_outcomes() -> None:
 @calc_refusals(SEWING_BALANCE_REFUSALS)
 def test_sewing_balance_refusals() -> None:
     """Sewing-balance refusal table above carries the typed refusals."""
+
+OPERATOR_WIP_CASES = calc_rows(
+    "operator-earning-rate|pieces,smv_minutes,rate_cents_per_earned_minute,shift_minutes",
+    "40;12.5;2;480|earned_minutes=500.00;pay_cents=1000;efficiency_pct=104.17;"
+    "pay_cents_per_hour=125.00;verdict=earning_above_shift",
+    "32;12.5;2;480|earned_minutes=400.00;pay_cents=800;efficiency_pct=83.33;"
+    "pay_cents_per_hour=100.00;verdict=earning_within_shift",
+    "line-wip-buffer-hours|wip_pieces,hourly_output,min_buffer_hours",
+    "600;200;4|buffer_hours=3.00;required_wip_pieces=800;wip_gap_pieces=200;"
+    "verdict=buffer_thin",
+    "1000;200;4|buffer_hours=5.00;wip_gap_pieces=0;verdict=buffer_held",
+    "changeover-sequence-loss|changeovers,minutes_each,operators,smv_minutes,"
+    "allowance_pieces",
+    "3;20;25;12.5;100|lost_operator_minutes=1500.00;lost_pieces=120;"
+    "pieces_per_changeover=40.00;verdict=changeover_heavy",
+    "3;20;25;12.5;150|lost_pieces=120;verdict=changeover_held",
+    "overtime-line-output|operators,overtime_minutes,smv_minutes,efficiency_bp,"
+    "premium_cents_per_hour,target_cents_per_piece",
+    "25;120;12.5;8000;150;50|extra_pieces=192;overtime_cost_cents=7500;"
+    "cost_per_piece_cents=39.06;verdict=overtime_pays",
+    "25;120;12.5;8000;150;30|cost_per_piece_cents=39.06;verdict=overtime_expensive",
+)
+
+OPERATOR_WIP_REFUSALS = refusal_rows(
+    "operator-earning-rate|pieces=40;smv_minutes=12.5;"
+    "rate_cents_per_earned_minute=0;shift_minutes=480",
+    "line-wip-buffer-hours|wip_pieces=600;hourly_output=0;min_buffer_hours=4",
+    "changeover-sequence-loss|changeovers=0;minutes_each=20;operators=25;"
+    "smv_minutes=12.5;allowance_pieces=100",
+)
+
+
+@calc_cases(OPERATOR_WIP_CASES, group="production")
+def test_operator_wip_exact_outcomes() -> None:
+    """Operator and WIP case table above carries the exact assertions."""
+
+
+@calc_refusals(OPERATOR_WIP_REFUSALS)
+def test_operator_wip_refusals() -> None:
+    """Operator and WIP refusal table above carries the typed refusals."""
