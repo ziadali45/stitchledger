@@ -240,3 +240,43 @@ def test_bundle_wip_exact_outcomes() -> None:
 @calc_refusals(BUNDLE_WIP_REFUSALS)
 def test_bundle_wip_refusals() -> None:
     """Bundle and WIP refusal table above carries the typed refusals."""
+
+FINISHING_FLOW_CASES = calc_rows(
+    "pressing-station-load|pieces,press_minutes,stations,shift_minutes",
+    "1200;1.5;4;480|press_minutes_needed=1800.00;station_minutes_available=1920.00;"
+    "utilisation_pct=93.75;stations_needed=4;verdict=pressing_held",
+    "1600;1.5;4;480|utilisation_pct=125.00;stations_needed=5;"
+    "verdict=pressing_overloaded",
+    "folding-bagging-rate|folders,pieces_per_hour_each,hours,defect_bp,target_good",
+    "6;90;8;200;4200|gross_pieces=4320;good_pieces=4233;defective_pieces=87;"
+    "verdict=folding_meets",
+    "6;90;8;200;4300|good_pieces=4233;verdict=folding_short",
+    "steam-press-consumption|pieces,steam_kg_per_piece,boiler_kg_per_hour,hours",
+    "2000;0.35;100;8|steam_kg=700.00;boiler_capacity_kg=800.00;"
+    "utilisation_pct=87.50;verdict=boiler_held",
+    "3000;0.35;100;8|steam_kg=1050.00;utilisation_pct=131.25;"
+    "verdict=boiler_overloaded",
+    "finishing-rework-capacity|pieces,rework_bp,rework_minutes,operators,shift_minutes",
+    "4000;300;6;3;480|rework_pieces=120;rework_minutes_needed=720.00;"
+    "operator_minutes_available=1440.00;utilisation_pct=50.00;verdict=rework_held",
+    "4000;800;6;3;480|rework_pieces=320;utilisation_pct=133.33;"
+    "verdict=rework_overloaded",
+)
+
+FINISHING_FLOW_REFUSALS = refusal_rows(
+    "pressing-station-load|pieces=1200;press_minutes=1.5;stations=0;shift_minutes=480",
+    "steam-press-consumption|pieces=2000;steam_kg_per_piece=0;"
+    "boiler_kg_per_hour=100;hours=8",
+    "finishing-rework-capacity|pieces=4000;rework_bp=300;rework_minutes=6;"
+    "operators=0;shift_minutes=480",
+)
+
+
+@calc_cases(FINISHING_FLOW_CASES, group="production")
+def test_finishing_flow_exact_outcomes() -> None:
+    """Finishing case table above carries the exact assertions."""
+
+
+@calc_refusals(FINISHING_FLOW_REFUSALS)
+def test_finishing_flow_refusals() -> None:
+    """Finishing refusal table above carries the typed refusals."""
