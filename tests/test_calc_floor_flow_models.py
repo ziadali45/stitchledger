@@ -280,3 +280,43 @@ def test_finishing_flow_exact_outcomes() -> None:
 @calc_refusals(FINISHING_FLOW_REFUSALS)
 def test_finishing_flow_refusals() -> None:
     """Finishing refusal table above carries the typed refusals."""
+
+PACKING_FLOW_CASES = calc_rows(
+    "tag-label-application|pieces,labels_per_piece,labels_per_roll,waste_bp,stock_rolls",
+    "4000;2;1000;250;9|labels_required=8200;rolls_required=9;leftover_labels=800;"
+    "roll_gap=0;verdict=label_stock_held",
+    "4000;2;1000;250;8|rolls_required=9;roll_gap=1;verdict=label_stock_short",
+    "carton-ratio-assortment|carton_capacity,s_ratio,m_ratio,l_ratio,order_pieces",
+    "48;1;2;1;1000|s_per_carton=12;m_per_carton=24;l_per_carton=12;"
+    "cartons_required=21;packed_pieces=1008;overpack_pieces=8;"
+    "verdict=assortment_overpack",
+    "48;1;2;1;960|cartons_required=20;overpack_pieces=0;verdict=assortment_exact",
+    "carton-cube-fill|garment_volume_litres,carton_volume_litres,max_fill_bp,min_fill_bp",
+    "1.2;60;9000;8500|pieces_per_carton=45;usable_volume_litres=54.00;"
+    "fill_pct=90.00;verdict=carton_filled",
+    "1.2;60;9000;9500|pieces_per_carton=45;fill_pct=90.00;"
+    "verdict=carton_underfilled",
+    "packing-station-balance|packers,minutes_per_carton,cartons,shift_minutes",
+    "4;6;300;480|packing_minutes_needed=1800.00;packer_minutes_available=1920.00;"
+    "utilisation_pct=93.75;cartons_per_hour=40.00;verdict=packing_held",
+    "4;6;360;480|utilisation_pct=112.50;verdict=packing_overloaded",
+)
+
+PACKING_FLOW_REFUSALS = refusal_rows(
+    "carton-ratio-assortment|carton_capacity=50;s_ratio=1;m_ratio=2;l_ratio=1;"
+    "order_pieces=1000",
+    "carton-cube-fill|garment_volume_litres=70;carton_volume_litres=60;"
+    "max_fill_bp=9000;min_fill_bp=8500",
+    "packing-station-balance|packers=0;minutes_per_carton=6;cartons=300;"
+    "shift_minutes=480",
+)
+
+
+@calc_cases(PACKING_FLOW_CASES, group="production")
+def test_packing_flow_exact_outcomes() -> None:
+    """Packing case table above carries the exact assertions."""
+
+
+@calc_refusals(PACKING_FLOW_REFUSALS)
+def test_packing_flow_refusals() -> None:
+    """Packing refusal table above carries the typed refusals."""
