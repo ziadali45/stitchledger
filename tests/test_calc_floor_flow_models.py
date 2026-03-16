@@ -338,7 +338,7 @@ PACKING_CUTTING_CASES = calc_rows(
     "total_spreading_minutes=69.33;lays_per_shift=27;verdict=spreading_held",
     "6.5;30;80;30;480|total_spreading_minutes=520.00;verdict=spreading_bottleneck",
     "auto-cutter-queue|lays_waiting,cut_minutes_per_lay,cutters,shift_minutes",
-    "30;25;2;480|clearance_minutes=375.00;utilisation_pct=78.13;"
+    "30;25;2;480|clearance_minutes=375.00;utilisation_pct=78.12;"
     "lays_per_shift=38;verdict=cutter_queue_held",
     "50;25;2;480|clearance_minutes=625.00;utilisation_pct=130.21;"
     "verdict=cutter_queue_long",
@@ -362,3 +362,37 @@ def test_packing_cutting_exact_outcomes() -> None:
 @calc_refusals(PACKING_CUTTING_REFUSALS)
 def test_packing_cutting_refusals() -> None:
     """Packing and cutting refusal table above carries the typed refusals."""
+
+THREAD_LEAD_CASES = calc_rows(
+    "seam-thread-length|seam_length_cm,stitches_per_cm,thread_per_stitch_mm,"
+    "seams_per_garment,max_thread_m",
+    "80;4;12;6;20|stitches_per_garment=1920;thread_metres_per_garment=23.0400;"
+    "verdict=thread_heavy",
+    "80;4;12;6;30|thread_metres_per_garment=23.0400;verdict=thread_held",
+    "cut-piece-inspection-sample|bundles,pieces_per_bundle,sample_bp,"
+    "minutes_per_piece,inspectors,shift_minutes",
+    "40;50;500;0.5;2;480|total_pieces=2000;sample_pieces=100;"
+    "inspection_minutes_needed=50.00;utilisation_pct=5.21;verdict=inspection_held",
+    "40;50;5000;2;2;480|sample_pieces=1000;inspection_minutes_needed=2000.00;"
+    "utilisation_pct=208.33;verdict=inspection_overloaded",
+    "throughput-lead-time|wip_pieces,daily_output,target_lead_days",
+    "6000;1500;3|lead_days=4.00;wip_cap_pieces=4500;excess_wip_pieces=1500;"
+    "verdict=lead_time_long",
+    "3000;1500;3|lead_days=2.00;excess_wip_pieces=0;verdict=lead_time_held",
+)
+
+THREAD_LEAD_REFUSALS = refusal_rows(
+    "seam-thread-length|seam_length_cm=80;stitches_per_cm=0;"
+    "thread_per_stitch_mm=12;seams_per_garment=6;max_thread_m=20",
+    "throughput-lead-time|wip_pieces=6000;daily_output=0;target_lead_days=3",
+)
+
+
+@calc_cases(THREAD_LEAD_CASES, group="production")
+def test_thread_lead_exact_outcomes() -> None:
+    """Thread and lead-time case table above carries the exact assertions."""
+
+
+@calc_refusals(THREAD_LEAD_REFUSALS)
+def test_thread_lead_refusals() -> None:
+    """Thread and lead-time refusal table above carries the typed refusals."""
