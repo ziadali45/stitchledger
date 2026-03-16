@@ -57,6 +57,10 @@ FABRIC_TEST_ROLL_FROM = "FROM fabric_tests ft JOIN fabric_rolls fr ON fr.id = ft
 DEFECT_INSPECTION_FROM = "FROM defect_records dr JOIN inspections i ON i.id = dr.inspection_id "
 RESERVATION_ROLL_FROM = "FROM reservations r JOIN fabric_rolls fr ON fr.id = r.roll_id "
 PRODUCED_DEFECTS_SUM = "SUM(pe.produced) AS produced, SUM(pe.defects) AS defects, "
+CUTPLAN_ORDER_FROM = "FROM cut_plans cp JOIN purchase_orders po ON po.id = cp.po_id "
+BUNDLE_CUTPLAN_FROM = "FROM bundles b JOIN cut_plans cp ON cp.id = b.cut_plan_id "
+CARTON_ORDER_FROM = "FROM cartons c JOIN purchase_orders po ON po.id = c.po_id "
+FINISHING_ORDER_FROM = "FROM finishing_entries fe JOIN purchase_orders po ON po.id = fe.po_id "
 
 _NAME = re.compile(r"^[a-z][a-z0-9-]*$")
 
