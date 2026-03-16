@@ -320,3 +320,45 @@ def test_packing_flow_exact_outcomes() -> None:
 @calc_refusals(PACKING_FLOW_REFUSALS)
 def test_packing_flow_refusals() -> None:
     """Packing refusal table above carries the typed refusals."""
+
+PACKING_CUTTING_CASES = calc_rows(
+    "polybag-carton-reconciliation|pieces,polybags,pieces_per_carton,cartons_packed",
+    "1000;950;48;20|expected_cartons=21;polybag_shortage=50;carton_gap=1;"
+    "verdict=packing_material_short",
+    "1000;1000;48;21|expected_cartons=21;polybag_shortage=0;carton_gap=0;"
+    "verdict=packing_material_held",
+    "carton-weight-limit-split|pieces,garment_weight_g,carton_tare_kg,max_gross_kg",
+    "1000;250;0.8;20|pieces_per_carton=76;cartons_required=14;"
+    "average_gross_kg=18.66;verdict=weight_limited_split",
+    "50;250;0.8;20|pieces_per_carton=76;cartons_required=1;"
+    "average_gross_kg=13.30;verdict=fits_one_carton",
+    "spreader-advance-rate|marker_length_m,spreader_speed_m_per_min,plies,lays,"
+    "shift_minutes",
+    "6.5;30;80;4;480|metres_spread_per_lay=520.00;minutes_per_lay=17.33;"
+    "total_spreading_minutes=69.33;lays_per_shift=27;verdict=spreading_held",
+    "6.5;30;80;30;480|total_spreading_minutes=520.00;verdict=spreading_bottleneck",
+    "auto-cutter-queue|lays_waiting,cut_minutes_per_lay,cutters,shift_minutes",
+    "30;25;2;480|clearance_minutes=375.00;utilisation_pct=78.13;"
+    "lays_per_shift=38;verdict=cutter_queue_held",
+    "50;25;2;480|clearance_minutes=625.00;utilisation_pct=130.21;"
+    "verdict=cutter_queue_long",
+)
+
+PACKING_CUTTING_REFUSALS = refusal_rows(
+    "polybag-carton-reconciliation|pieces=1000;polybags=950;pieces_per_carton=0;"
+    "cartons_packed=20",
+    "carton-weight-limit-split|pieces=1000;garment_weight_g=30000;"
+    "carton_tare_kg=0.8;max_gross_kg=20",
+    "auto-cutter-queue|lays_waiting=30;cut_minutes_per_lay=25;cutters=0;"
+    "shift_minutes=480",
+)
+
+
+@calc_cases(PACKING_CUTTING_CASES, group="production")
+def test_packing_cutting_exact_outcomes() -> None:
+    """Packing and cutting case table above carries the exact assertions."""
+
+
+@calc_refusals(PACKING_CUTTING_REFUSALS)
+def test_packing_cutting_refusals() -> None:
+    """Packing and cutting refusal table above carries the typed refusals."""
