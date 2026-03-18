@@ -7,7 +7,17 @@ efficiency for the whole order.
 
 from __future__ import annotations
 
-from tests.conftest import Cli, assert_reports, cut_plan, inspect_roll_ok, only_row, report, reserve
+from tests.conftest import (
+    Cli,
+    assert_reports,
+    cut_plan,
+    inspect_roll_ok,
+    only_row,
+    operator,
+    produce,
+    report,
+    reserve,
+)
 
 CUTTING_REPORT_NAMES = [
     "cut-plan-plies-by-status",
@@ -69,3 +79,62 @@ def test_cut_plans_without_bundles(factory: Cli) -> None:
     )
     factory.bundle("BND-FF-4", quantity=50)
     assert report(factory, "cut-plans-without-bundles")["rows"] == []
+
+SEWING_REPORT_NAMES = [
+    "line-roster-cover",
+    "operator-efficiency-spread-by-line",
+    "production-pieces-per-operator-hour",
+    "production-defect-bp-by-order-line",
+    "line-output-last-7-days",
+    "operation-grade-mix-by-machine",
+]
+
+
+def test_sewing_reports_listed_and_run(factory: Cli) -> None:
+    assert_reports(factory, SEWING_REPORT_NAMES)
+
+
+def test_line_roster_cover_and_efficiency_spread(factory: Cli) -> None:
+    operator(factory, "L-1", "OP-FF-1", "A", 9000)
+    operator(factory, "L-1", "OP-FF-2", "B", 8000)
+    operator(factory, "L-1", "OP-FF-3", "C", 7000)
+    check(factory, "line-roster-cover", line="L-1", status="active",
+        declared_operators=25, active_roster=3, roster_gap=22,
+        avg_efficiency_bp="8000",
+    )
+    check(factory, "operator-efficiency-spread-by-line", line="L-1", operators=3,
+        lowest_efficiency_bp=7000, highest_efficiency_bp=9000,
+        avg_efficiency_bp="8000",
+    )
+
+
+def test_production_productivity_and_defect_bp(factory: Cli) -> None:
+    produce(factory, 500, entry_date="2026-03-18", defects=10)
+    produce(factory, 250, entry_date="2026-03-19", defects=5)
+    check(factory, "production-pieces-per-operator-hour", line="L-1", entries=2,
+        produced=750, operator_hours=50, pieces_per_operator_hour="15.00",
+    )
+    check(factory, "production-defect-bp-by-order-line", po="PO-1", line="L-1",
+        produced=750, defects=15, defect_bp="200",
+    )
+
+
+def test_line_output_last_seven_days(factory: Cli) -> None:
+    produce(factory, 999, entry_date="2026-03-10", defects=9)
+    produce(factory, 500, entry_date="2026-03-18", defects=10)
+    produce(factory, 250, entry_date="2026-03-19", defects=5)
+    check(factory, "line-output-last-7-days", line="L-1", produced=750, defects=15,
+        recording_days=2, latest_entry="2026-03-19",
+    )
+
+
+def test_operation_grade_mix_by_machine(factory: Cli) -> None:
+    factory.create("operation", seq=3, name="Attach label", machine="single_needle",
+        smv_minutes="1.5", grade="A",
+    )
+    rows = report(factory, "operation-grade-mix-by-machine")["rows"]
+    by_machine = {row["machine"]: row for row in rows}
+    assert by_machine["single_needle"]["grade"] == "A"
+    assert by_machine["single_needle"]["total_smv_minutes"] == "1.50"
+    assert by_machine["overlock"]["avg_smv_minutes"] == "2.50"
+    assert by_machine["flatlock"]["operations"] == 1

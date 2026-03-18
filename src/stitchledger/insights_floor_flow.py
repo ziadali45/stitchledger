@@ -44,4 +44,42 @@ FLOOR_FLOW_REPORTS: tuple[Report, ...] = reports(
     "LEFT JOIN bundles b ON b.cut_plan_id = cp.id "
     "WHERE cp.status IN ('cutting', 'cut') AND b.id IS NULL "
     "ORDER BY po.ship_date, cp.code",
+) + reports(
+    "line-roster-cover | Declared operators against active roster by line | "
+    "SELECT sl.code AS line, sl.status, sl.operators AS declared_operators, "
+    "SUM(CASE WHEN lo.status = 'active' THEN 1 ELSE 0 END) AS active_roster, "
+    "sl.operators - SUM(CASE WHEN lo.status = 'active' THEN 1 ELSE 0 END) "
+    "AS roster_gap, dec_round(dec_avg(CASE WHEN lo.status = 'active' "
+    "THEN lo.efficiency_bp END), 0) AS avg_efficiency_bp "
+    "FROM sewing_lines sl LEFT JOIN line_operators lo ON lo.line_id = sl.id "
+    "GROUP BY sl.code, sl.status, sl.operators ORDER BY roster_gap DESC, line",
+    "operator-efficiency-spread-by-line | Active operator efficiency spread by line | "
+    "SELECT sl.code AS line, COUNT(*) AS operators, MIN(lo.efficiency_bp) "
+    "AS lowest_efficiency_bp, MAX(lo.efficiency_bp) AS highest_efficiency_bp, "
+    "dec_round(dec_avg(lo.efficiency_bp), 0) AS avg_efficiency_bp "
+    "FROM line_operators lo JOIN sewing_lines sl ON sl.id = lo.line_id "
+    "WHERE lo.status = 'active' GROUP BY sl.code ORDER BY line",
+    "production-pieces-per-operator-hour | Produced pieces per operator hour by line | "
+    "SELECT sl.code AS line, COUNT(*) AS entries, SUM(pe.produced) AS produced, "
+    "SUM(pe.operators_present) AS operator_hours, "
+    "dec_round(dec_div(SUM(pe.produced), SUM(pe.operators_present)), 2) "
+    "AS pieces_per_operator_hour " + rt.PRODUCTION_LINE_FROM +
+    "GROUP BY sl.code ORDER BY pieces_per_operator_hour DESC, line",
+    "production-defect-bp-by-order-line | Production defect rate by order and line | "
+    "SELECT po.code AS po, sl.code AS line, SUM(pe.produced) AS produced, "
+    "SUM(pe.defects) AS defects, dec_round(dec_div(SUM(pe.defects) * 10000, "
+    "SUM(pe.produced)), 0) AS defect_bp " + rt.PRODUCTION_LINE_FROM +
+    "JOIN purchase_orders po ON po.id = pe.po_id "
+    "GROUP BY po.code, sl.code ORDER BY defect_bp DESC, po, line",
+    "line-output-last-7-days | Line output in the seven days to as-of | "
+    "SELECT sl.code AS line, SUM(pe.produced) AS produced, "
+    "SUM(pe.defects) AS defects, COUNT(DISTINCT pe.entry_date) AS recording_days, "
+    "MAX(pe.entry_date) AS latest_entry " + rt.PRODUCTION_LINE_FROM +
+    "WHERE pe.entry_date > date(:as_of, '-7 days') AND pe.entry_date <= :as_of "
+    "GROUP BY sl.code ORDER BY produced DESC, line",
+    "operation-grade-mix-by-machine | Operation bulletin mix by machine and grade | "
+    "SELECT machine, grade, COUNT(*) AS operations, "
+    "COUNT(DISTINCT style_id) AS styles, dec_round(dec_sum(smv_minutes), 2) "
+    "AS total_smv_minutes, dec_round(dec_avg(smv_minutes), 2) AS avg_smv_minutes "
+    "FROM operations GROUP BY machine, grade ORDER BY machine, grade",
 )
