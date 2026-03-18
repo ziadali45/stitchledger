@@ -71,7 +71,7 @@ def rich_seeded(factory: Cli, roll_inspected: Cli) -> Cli:
 
 def test_every_report_runs_over_seeded_factory(factory: Cli, rich_seeded: Cli) -> None:
     listing = factory.ok("report list")
-    assert listing["total"] == 562
+    assert listing["total"] == 568
     assert [row["name"] for row in listing["rows"]] == [r.name for r in REPORTS]
     assert len({row["name"] for row in listing["rows"]}) == listing["total"]
     for declared in REPORTS:
@@ -180,9 +180,9 @@ def test_command_reference_is_pinned_to_live_table() -> None:
     assert (ROOT / "docs" / "commands.md").read_text(encoding="utf-8") == rendered
     assert "Leaf commands: 502" in rendered
     assert len(all_commands()) == 502
-    assert (len(ENTITIES), len(registry()), len(REPORTS)) == (52, 1316, 562)
+    assert (len(ENTITIES), len(registry()), len(REPORTS)) == (52, 1316, 568)
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    assert "52 entities, 1,316 calculators and 562 insight reports" in readme
+    assert "52 entities, 1,316 calculators and 568 insight reports" in readme
     names = [command.name for command in all_commands()]
     assert len(names) == len(set(names))
 
