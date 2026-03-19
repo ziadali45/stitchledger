@@ -68,10 +68,17 @@ refused reservation or an AQL rejection), `2` unusable input or environment.
   Over-issue is refused, never silently clamped.
 - **Cutting** — lay plans with marker efficiency, plies and lay length, cut
   bundles by colour and size with ticket numbers, and cut-to-ship
-  reconciliation so shortages surface before packing.
+  reconciliation so shortages surface before packing. Floor-flow
+  calculators price marker-ratio overcut, lay-height splits, end loss,
+  roll yield, shade bundles, spreader and cutter queues; floor-flow
+  reports state cut fabric metres, bundle stage pieces and WIP by order.
 - **Sewing lines** — line balancing from SMV, operator skills, hourly
   production, bundle WIP movement, efficiency and defects per hundred units
-  (DHU), bottleneck detection and overtime accounting.
+  (DHU), bottleneck detection and overtime accounting. Operator earning,
+  absentee cover, learning curves, needle and thread rhythms, pressing,
+  folding, steam, rework, assortment cartons and packing-station load
+  are exact calculators, with roster cover, productivity, finishing age,
+  carton density and packing-remaining reports over the same records.
 - **Quality** — inline and endline inspection, AQL sampling plans with
   accept/reject numbers, a defect taxonomy with Pareto reporting, rework
   loops, final audit and buyer compliance findings with corrective actions.

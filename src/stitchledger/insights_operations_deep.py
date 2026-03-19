@@ -32,8 +32,7 @@ OPERATIONS_DEEP_REPORTS: tuple[Report, ...] = reports(
     "FROM machines GROUP BY kind ORDER BY machines DESC, kind",
     "ops-maintenance-cost-kind | Maintenance cost and downtime by job kind | SELECT "
     "kind, COUNT(*) AS jobs, SUM(downtime_minutes) AS downtime_minutes, "
-    + rt.MAINTENANCE_COST_SUM +
-    "GROUP BY kind ORDER BY cost_cents DESC, kind",
+    + rt.MAINTENANCE_COST_SUM + "GROUP BY kind ORDER BY cost_cents DESC, kind",
     "ops-meter-kind-cost | Utility cost by meter kind | SELECT "
     "um.kind, COUNT(DISTINCT um.id) AS meters, COUNT(mr.id) AS readings, "
     "COALESCE(SUM(mr.cost_cents), 0) AS cost_cents "

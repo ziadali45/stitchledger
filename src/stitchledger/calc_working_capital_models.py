@@ -121,8 +121,7 @@ _WORKING_CAPITAL_ROWS_1 = model_rows("finance",
 )
 
 WORKING_CAPITAL_MODEL_CALCS = (
-    calcs_from(__name__) +
-    _WORKING_CAPITAL_ROWS_1
+    calcs_from(__name__) + _WORKING_CAPITAL_ROWS_1
 )
 
 INSURANCE_MODEL_CALCS = model_rows("finance",
