@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from tests.conftest import Cli, cut_plan
+from tests.conftest import Cli, cut_plan, operator, produce
 
 
 def legacy_row(factory: Cli, sql: str, params: tuple[object, ...] = ()) -> None:
@@ -521,3 +521,44 @@ def test_dq_label_void_reason_fails(factory: Cli) -> None:
     factory.label_batch("LB-VR", label_count=100)
     legacy_dq_fails(factory, "UPDATE label_batches SET status = 'void' WHERE code = 'LB-VR'",
         "dq_label_void_reason", "label_batches_void_without_reason")
+
+def test_dq_cutplan_dimensions_fails(factory: Cli) -> None:
+    cut_plan(factory, "CP-DIM", planned_qty=100)
+    legacy_dq_fails(factory, "UPDATE cut_plans SET plies = 0 WHERE code = 'CP-DIM'",
+        "dq_cutplan_dimensions", "cut_plans_marker_or_plies_nonpositive")
+
+
+def test_dq_bundle_stage_status_fails(factory: Cli) -> None:
+    cut_plan(factory, "CP-STAGE", planned_qty=100)
+    factory.bundle("BND-STAGE", cut_plan_id="CP-STAGE", quantity=40)
+    legacy_dq_fails(factory, "UPDATE bundles SET stage = 'shipped' "
+        "WHERE code = 'BND-STAGE'",
+        "dq_bundle_stage_status", "bundles_stage_status_mismatch")
+
+
+def test_dq_bundle_cancelled_plan_fails(factory: Cli) -> None:
+    cut_plan(factory, "CP-CXL", planned_qty=100)
+    factory.bundle("BND-CXL", cut_plan_id="CP-CXL", quantity=40)
+    legacy_dq_fails(factory, "UPDATE cut_plans SET status = 'cancelled' "
+        "WHERE code = 'CP-CXL'",
+        "dq_bundle_cancelled_plan", "open_bundles_on_cancelled_cut_plans")
+
+
+def test_dq_operator_maintenance_line_fails(factory: Cli) -> None:
+    operator(factory, "L-1", "OP-MAINT", "B", 8000)
+    factory.ok("sewing-line transition", key="L-1", to="maintenance")
+    dq_fails(factory, "dq_operator_maintenance_line",
+        "active_operators_on_maintenance_lines")
+
+
+def test_dq_production_hour_fails(factory: Cli) -> None:
+    produce(factory, 100, entry_date="2026-03-18")
+    legacy_dq_fails(factory, "UPDATE production_entries SET hour = 24",
+        "dq_production_hour", "production_entries_hour_out_of_range")
+
+
+def test_dq_production_cancelled_order_fails(factory: Cli) -> None:
+    produce(factory, 100, entry_date="2026-03-18")
+    legacy_dq_fails(factory, "UPDATE purchase_orders SET status = 'cancelled' "
+        "WHERE code = 'PO-1'",
+        "dq_production_cancelled_order", "production_entries_on_cancelled_orders")
