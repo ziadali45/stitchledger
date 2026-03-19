@@ -383,6 +383,48 @@ PIPELINE_WATCHES: dict[str, tuple[str, str]] = {
         "SELECT COUNT(*) AS n FROM production_entries pe"
         " JOIN purchase_orders po ON po.id = pe.po_id WHERE po.status = 'cancelled'",
     ),
+    "dq_finishing_closed_order": (
+        "open_finishing_on_closed_orders",
+        "SELECT COUNT(*) AS n FROM finishing_entries fe"
+        " JOIN purchase_orders po ON po.id = fe.po_id"
+        " WHERE fe.status IN ('open', 'rework')"
+        " AND po.status IN ('shipped', 'closed', 'cancelled')",
+    ),
+    "dq_carton_colour_matrix": (
+        "cartons_colour_outside_order_matrix",
+        "SELECT COUNT(*) AS n FROM cartons c WHERE"
+        " EXISTS (SELECT 1 FROM po_lines pl WHERE pl.po_id = c.po_id)"
+        " AND NOT EXISTS (SELECT 1 FROM po_lines pl"
+        "  WHERE pl.po_id = c.po_id AND pl.colour = c.colour)",
+    ),
+    "dq_line_roster_overcount": (
+        "lines_roster_beyond_declared_operators",
+        "SELECT COUNT(*) AS n FROM sewing_lines sl WHERE"
+        " (SELECT COUNT(*) FROM line_operators lo WHERE lo.line_id = sl.id"
+        "  AND lo.status = 'active') > sl.operators",
+    ),
+    "dq_carton_shipped_unlinked": (
+        "shipped_cartons_without_shipment_link",
+        "SELECT COUNT(*) AS n FROM cartons c WHERE c.status = 'shipped'"
+        " AND NOT EXISTS (SELECT 1 FROM shipment_cartons sc"
+        "  WHERE sc.carton_id = c.id)",
+    ),
+    "dq_bundle_terminal_rework": (
+        "terminal_bundles_with_open_rework",
+        "SELECT COUNT(*) AS n FROM bundles b"
+        " WHERE b.status IN ('complete', 'shipped')"
+        " AND EXISTS (SELECT 1 FROM rework_orders r WHERE r.bundle_id = b.id"
+        "  AND r.status IN ('open', 'in_progress'))",
+    ),
+    "dq_label_serial_overlap": (
+        "label_batches_serial_overlap",
+        "SELECT COUNT(*) AS n FROM label_batches a"
+        " JOIN label_batches b ON b.id > a.id AND b.po_id = a.po_id"
+        "  AND b.kind = a.kind AND b.prefix = a.prefix"
+        " WHERE a.status != 'void' AND b.status != 'void'"
+        " AND a.start_serial <= b.start_serial + b.label_count - 1"
+        " AND b.start_serial <= a.start_serial + a.label_count - 1",
+    ),
 }
 DQ_KINDS = frozenset(kind for kind in PIPELINE_WATCHES if kind.startswith("dq_"))
 PIPELINE_KINDS = tuple(PIPELINE_WATCHES)
