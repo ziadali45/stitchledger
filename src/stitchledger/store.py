@@ -252,11 +252,23 @@ class Session:
         self.path = path
         self._depth = 0
         self._closed = False
+        self._committed_writes = 0
         # Attribution for audited writes. Dispatch binds this once after
         # require_actor; domain code no longer threads actor=actor into
         # every insert/update. An explicit actor argument still wins
         # (bootstrap, bundle import), and a write with neither refuses.
         self._actor = ""
+
+    @property
+    def committed_writes(self) -> int:
+        """Outermost transactions that committed at least one write.
+
+        The dispatcher snapshots this before a handler runs: an
+        exception after the count moves cannot release its
+        idempotency reservation, because part of the request is
+        already durable and a retry would apply it twice.
+        """
+        return self._committed_writes
 
     @property
     def actor(self) -> str:
@@ -331,6 +343,7 @@ class Session:
         """Outermost block takes the write lock; nested blocks savepoint."""
         self._require_open()
         if self._depth == 0:
+            changes_before = self._conn.total_changes
             self._conn.execute("BEGIN IMMEDIATE")
             self._depth = 1
             try:
@@ -341,6 +354,8 @@ class Session:
                 raise
             self._depth = 0
             self._conn.execute("COMMIT")
+            if self._conn.total_changes != changes_before:
+                self._committed_writes += 1
         else:
             name = f"sp_{self._depth}"
             self._conn.execute(f"SAVEPOINT {name}")
