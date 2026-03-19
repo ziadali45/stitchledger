@@ -149,8 +149,13 @@ def _idempotent(
                     f"idempotency key {key!r} has a pending reservation; reconcile first",
                 )
             outcome: Payload = json.loads(str(idempotent_row["outcome_json"]))
+            # The stored envelope carries the original exit code under
+            # a reserved key so a negative-but-mutating answer (bundle
+            # partial, failed data-quality assertion) replays with the
+            # same code instead of being re-applied or reported as ok.
+            stored_code = outcome.pop("_exit_code", 0)
             outcome["idempotent_replay"] = True
-            return outcome
+            return outcome, stored_code if isinstance(stored_code, int) else 0
         session.execute(
             "INSERT INTO idempotency_keys(key, actor, command, request_hash, outcome_json,"
             " created_at) VALUES (?, ?, ?, ?, '', ?)",
@@ -159,9 +164,10 @@ def _idempotent(
     return None
 
 
-def _complete_idempotent(ctx: Context, key: str, payload: Payload) -> None:
+def _complete_idempotent(ctx: Context, key: str, payload: Payload, code: int) -> None:
     session = ctx.db()
     stored = {name: value for name, value in payload.items() if name != "idempotent_replay"}
+    stored["_exit_code"] = code
     with session.transaction():
         session.execute(
             "UPDATE idempotency_keys SET outcome_json = ? WHERE key = ?",
@@ -225,18 +231,24 @@ def dispatch(commands: Sequence[Command], argv: Sequence[str]) -> int:
                 emit(settings, payload)
                 record_command("replay")
                 return code
+        writes_before = ctx.session.committed_writes if ctx.session is not None else 0
         try:
             result = command.handler(ctx, values)
         except BaseException:
-            if key and command.mutation:
+            # Release only when nothing committed: a pre-commit
+            # refusal rolled back whole, so a corrected retry is
+            # safe. After a commit the reservation stays pending and
+            # replay refuses for reconciliation instead of re-applying.
+            committed = ctx.session is not None and ctx.session.committed_writes != writes_before
+            if key and command.mutation and not committed:
                 _release_idempotent(ctx, key)
             raise
         payload, code = result if isinstance(result, tuple) else (result, 0)
         payload = {str(k): jsonable(v) for k, v in payload.items()}
-        if key and command.mutation and code == 0:
-            _complete_idempotent(ctx, key, payload)
-        elif key and command.mutation:
-            _release_idempotent(ctx, key)
+        if key and command.mutation:
+            # Any returned payload completes the record, whatever its
+            # exit code: the handler answered and may have mutated.
+            _complete_idempotent(ctx, key, payload, code)
         emit(settings, payload)
         record_command("ok" if code == 0 else "negative")
         get_logger().info("command", command=command.name, outcome=code)
