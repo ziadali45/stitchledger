@@ -23,8 +23,8 @@ PRODUCTION_DEEP_REPORTS: tuple[Report, ...] = reports(
     "GROUP BY sl.code ORDER BY defect_rate_bp DESC, line",
     "bundle-stage-ageing | Open bundles by stage with oldest age in days | SELECT "
     "stage, COUNT(*) AS bundles, SUM(quantity) AS pieces, "
-    "MAX(CAST(julianday(:as_of) - julianday(date(created_at)) AS INTEGER)) AS oldest_days "
-    "FROM bundles WHERE status = 'open' GROUP BY stage ORDER BY oldest_days DESC, stage",
+    + rt.OLDEST_CREATED_DAYS + "FROM bundles WHERE status = 'open' "
+    "GROUP BY stage ORDER BY oldest_days DESC, stage",
     "cutplan-marker-efficiency | Marker efficiency and planned quantity by order | SELECT "
     "po.code AS po, COUNT(cp.id) AS cut_plans, SUM(cp.planned_qty) AS planned_qty, "
     "MIN(cp.efficiency_bp) AS worst_efficiency_bp, MAX(cp.efficiency_bp) AS best_efficiency_bp "
@@ -46,8 +46,8 @@ PRODUCTION_DEEP_REPORTS: tuple[Report, ...] = reports(
     "JOIN purchase_orders po ON po.id = s.po_id JOIN buyers b ON b.id = po.buyer_id "
     "WHERE s.status IN ('shipped', 'delivered') "
     "GROUP BY b.code ORDER BY on_time, buyer",
-    "buyer-lead-time-profile | Average order-to-ship lead days by buyer | SELECT "
-    + rt.BUYER_ORDER_COUNT +
+    "buyer-lead-time-profile | Average "
+    "order-to-ship lead days by buyer | SELECT " + rt.BUYER_ORDER_COUNT +
     "dec_avg(julianday(po.ship_date) - julianday(po.order_date)) AS avg_lead_days, "
     "MIN(CAST(julianday(po.ship_date) - julianday(po.order_date) "
     "AS INTEGER)) AS shortest_days " + ORDER_BUYER_FROM +
@@ -65,8 +65,7 @@ PRODUCTION_DEEP_REPORTS: tuple[Report, ...] = reports(
     "invoice-collection-by-buyer | Invoiced, paid and outstanding by buyer | SELECT "
     "b.code AS buyer, COUNT(i.id) AS invoices, SUM(i.amount_cents) AS invoiced_cents, "
     "SUM(i.paid_cents) AS paid_cents, SUM(i.amount_cents - i.paid_cents) AS outstanding_cents "
-    + rt.INVOICE_BUYER_FROM +
-    "GROUP BY b.code ORDER BY outstanding_cents DESC, buyer",
+    + rt.INVOICE_BUYER_FROM + "GROUP BY b.code ORDER BY outstanding_cents DESC, buyer",
     "penalty-exposure-by-order | Accrued late-delivery penalty by order | SELECT "
     "po.code AS po, COUNT(pa.id) AS weeks, MAX(pa.days_late) AS worst_days_late, "
     "SUM(pa.amount_cents) AS accrued_cents FROM penalty_accruals pa "
@@ -93,11 +92,10 @@ PRODUCTION_DEEP_REPORTS: tuple[Report, ...] = reports(
     "label-issue-by-kind | Label batches issued and voided by kind | SELECT "
     "kind, status, COUNT(*) AS batches, SUM(label_count) AS labels "
     "FROM label_batches GROUP BY kind, status ORDER BY kind, status",
-    "maintenance-downtime-by-machine | Downtime minutes and job cost by machine | SELECT "
-    + rt.MACHINE_JOB_COUNT +
+    "maintenance-downtime-by-machine | Downtime "
+    "minutes and job cost by machine | SELECT " + rt.MACHINE_JOB_COUNT +
     "SUM(mj.downtime_minutes) AS downtime_minutes, SUM(mj.cost_cents) AS cost_cents "
-    + rt.MACHINE_JOB_FROM +
-    "GROUP BY m.code, m.kind ORDER BY downtime_minutes DESC, machine",
+    + rt.MACHINE_JOB_FROM + "GROUP BY m.code, m.kind ORDER BY downtime_minutes DESC, machine",
     "energy-cost-by-meter | Meter consumption cost by utility kind | SELECT "
     "um.kind, um.unit, COUNT(mr.id) AS readings, SUM(mr.cost_cents) AS cost_cents, "
     "MAX(mr.reading_date) AS last_reading FROM utility_meters um "

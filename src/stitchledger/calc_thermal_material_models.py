@@ -181,7 +181,6 @@ _THERMAL_MATERIAL_ROWS_2 = model_rows("production",
 )
 
 THERMAL_MATERIAL_CALCS = (
-    calcs_from(__name__) +
-    _THERMAL_MATERIAL_ROWS_1 +
+    calcs_from(__name__) + _THERMAL_MATERIAL_ROWS_1 +
     _THERMAL_MATERIAL_ROWS_2
 )

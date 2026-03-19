@@ -210,7 +210,6 @@ _FINANCE_ROWS_2 = model_rows("finance",
 )
 
 FINANCE_MODEL_CALCS = (
-    calcs_from(__name__) +
-    _FINANCE_ROWS_1 +
+    calcs_from(__name__) + _FINANCE_ROWS_1 +
     _FINANCE_ROWS_2
 )

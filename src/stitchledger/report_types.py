@@ -61,6 +61,11 @@ CUTPLAN_ORDER_FROM = "FROM cut_plans cp JOIN purchase_orders po ON po.id = cp.po
 BUNDLE_CUTPLAN_FROM = "FROM bundles b JOIN cut_plans cp ON cp.id = b.cut_plan_id "
 CARTON_ORDER_FROM = "FROM cartons c JOIN purchase_orders po ON po.id = c.po_id "
 FINISHING_ORDER_FROM = "FROM finishing_entries fe JOIN purchase_orders po ON po.id = fe.po_id "
+LINE_ROSTER_FROM = "FROM sewing_lines sl LEFT JOIN line_operators lo ON lo.line_id = sl.id "
+OLDEST_CREATED_DAYS = (
+    "MAX(CAST(julianday(:as_of) - julianday(date(created_at)) AS INTEGER)) AS oldest_days "
+)
+GROSS_KG_SUM = "dec_round(dec_sum(gross_weight_kg), 1) AS gross_kg "
 
 _NAME = re.compile(r"^[a-z][a-z0-9-]*$")
 

@@ -82,8 +82,7 @@ _LOGISTICS_ROWS_1 = model_rows("planning",
 )
 
 LOGISTICS_CALCS = (
-    calcs_from(__name__) +
-    _LOGISTICS_ROWS_1 +
+    calcs_from(__name__) + _LOGISTICS_ROWS_1 +
     FREIGHT_CALCS +
     WAREHOUSE_CALCS
 )

@@ -225,7 +225,6 @@ _OPERATIONS_ROWS_2 = model_rows("production",
 )
 
 OPERATIONS_MODEL_CALCS = (
-    calcs_from(__name__) +
-    _OPERATIONS_ROWS_1 +
+    calcs_from(__name__) + _OPERATIONS_ROWS_1 +
     _OPERATIONS_ROWS_2
 )

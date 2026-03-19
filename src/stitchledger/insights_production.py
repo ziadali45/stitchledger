@@ -41,8 +41,7 @@ PRODUCTION_REPORTS: tuple[Report, ...] = reports(
     "open-inspections-ageing | Open inspections with days since the order ship date | "
     "SELECT i.code, po.code AS po, i.kind, i.lot_size, i.sample_size, po.ship_date, "
     "CAST(julianday(:as_of) - julianday(po.ship_date) AS INTEGER) AS days_past_ship "
-    + rt.INSPECTION_ORDER_FROM +
-    "WHERE i.status = 'open' ORDER BY po.ship_date, i.code",
+    + rt.INSPECTION_ORDER_FROM + "WHERE i.status = 'open' ORDER BY po.ship_date, i.code",
     "packing-progress-by-order | Packed pieces versus ordered quantity by order | SELECT "
     "po.code AS po, po.quantity AS ordered, COALESCE(SUM(c.quantity), 0) AS packed, "
     "COUNT(c.id) AS cartons, ROUND(COALESCE(SUM(c.quantity), 0) * 100.0 / po.quantity, 2) "

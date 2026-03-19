@@ -125,7 +125,6 @@ _FABRIC_SURFACE_ROWS_2 = model_rows("quality",
 )
 
 FABRIC_SURFACE_CALCS = (
-    calcs_from(__name__) +
-    _FABRIC_SURFACE_ROWS_1 +
+    calcs_from(__name__) + _FABRIC_SURFACE_ROWS_1 +
     _FABRIC_SURFACE_ROWS_2
 )

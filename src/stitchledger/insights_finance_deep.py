@@ -31,8 +31,8 @@ FINANCE_DEEP_REPORTS: tuple[Report, ...] = reports(
     "COALESCE(SUM(ca.amount_cents), 0) AS cost_cents "
     "FROM purchase_orders po LEFT JOIN cost_actuals ca ON ca.po_id = po.id "
     "GROUP BY po.code, value_cents ORDER BY cost_cents DESC, po",
-    "debit-note-position | Debit notes issued, paid and outstanding by status | SELECT "
-    + rt.NOTE_STATUS_SUM +
+    "debit-note-position | Debit notes issued, "
+    "paid and outstanding by status | SELECT " + rt.NOTE_STATUS_SUM +
     "SUM(paid_cents) AS paid_cents, SUM(amount_cents - paid_cents) AS outstanding_cents "
     "FROM debit_notes GROUP BY status ORDER BY outstanding_cents DESC, status",
     "penalty-waiver-position | Penalty accruals by status and waiver | SELECT "
@@ -43,8 +43,7 @@ FINANCE_DEEP_REPORTS: tuple[Report, ...] = reports(
     "b.code AS buyer, COUNT(i.id) AS overdue_invoices, "
     "SUM(i.amount_cents - i.paid_cents) AS outstanding_cents, "
     "MAX(CAST(julianday(:as_of) - julianday(i.due_date) AS INTEGER)) AS worst_days_overdue "
-    + rt.INVOICE_BUYER_FROM +
-    "WHERE i.status NOT IN ('paid', 'void') AND i.due_date < :as_of "
+    + rt.INVOICE_BUYER_FROM + "WHERE i.status NOT IN ('paid', 'void') AND i.due_date < :as_of "
     "GROUP BY b.code ORDER BY outstanding_cents DESC, buyer",
     "lc-milestone-value-by-order | Letter-of-credit milestone value by order | SELECT "
     "po.code AS po, COUNT(lc.id) AS milestones, SUM(lc.pct_bp) AS total_pct_bp, "
@@ -67,8 +66,7 @@ FINANCE_DEEP_REPORTS: tuple[Report, ...] = reports(
     "GROUP BY s.code ORDER BY amount_cents DESC, scheme",
     "maintenance-kind-cost | Maintenance job cost and downtime by kind | SELECT "
     "kind, status, COUNT(*) AS jobs, SUM(downtime_minutes) AS downtime_minutes, "
-    + rt.MAINTENANCE_COST_SUM +
-    "GROUP BY kind, status ORDER BY cost_cents DESC, kind",
+    + rt.MAINTENANCE_COST_SUM + "GROUP BY kind, status ORDER BY cost_cents DESC, kind",
     "energy-cost-by-month | Utility cost by month and kind | SELECT "
     "strftime('%Y-%m', mr.reading_date) AS month, um.kind, COUNT(mr.id) AS readings, "
     "SUM(mr.cost_cents) AS cost_cents FROM meter_readings mr "
@@ -81,8 +79,8 @@ FINANCE_DEEP_REPORTS: tuple[Report, ...] = reports(
     "colour, status, COUNT(*) AS rolls, dec_sum(length_m) AS length_m "
     "FROM fabric_rolls GROUP BY colour, status ORDER BY rolls DESC, colour",
     "reservation-metres-by-order | Reserved fabric metres by order | SELECT "
-    "po.code AS po, COUNT(r.id) AS reservations, dec_sum(r.metres) AS metres "
-    + rt.RESERVATION_ORDER_FROM +
+    "po.code AS po, COUNT(r.id) AS "
+    "reservations, dec_sum(r.metres) AS metres " + rt.RESERVATION_ORDER_FROM +
     "WHERE r.status = 'held' GROUP BY po.code ORDER BY reservations DESC, po",
     "shipment-value-by-method | Shipped pieces by method and status | SELECT "
     "method, status, COUNT(*) AS shipments, SUM(quantity) AS pieces "

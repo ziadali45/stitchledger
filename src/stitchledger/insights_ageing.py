@@ -35,8 +35,7 @@ AGEING_REPORTS: tuple[Report, ...] = reports(
     "ORDER BY month DESC, defects DESC",
     "carton-status-ageing | Cartons and pieces by status with oldest age | SELECT "
     "status, COUNT(*) AS cartons, SUM(quantity) AS pieces, "
-    "MAX(CAST(julianday(:as_of) - julianday(date(created_at)) AS INTEGER)) AS oldest_days "
-    "FROM cartons GROUP BY status ORDER BY oldest_days DESC, status",
+    + rt.OLDEST_CREATED_DAYS + "FROM cartons GROUP BY status ORDER BY oldest_days DESC, status",
     "invoice-paid-share-by-buyer | Invoiced and paid share by buyer | SELECT "
     "b.code AS buyer, COUNT(i.id) AS invoices, SUM(i.amount_cents) AS billed_cents, "
     "SUM(i.paid_cents) AS paid_cents, "
@@ -67,8 +66,7 @@ AGEING_REPORTS: tuple[Report, ...] = reports(
     "SUM(CASE WHEN expiry_date < :as_of THEN 1 ELSE 0 END) AS expired, "
     "SUM(CASE WHEN expiry_date >= :as_of "
     "AND expiry_date <= date(:as_of, '+180 days') THEN 1 ELSE 0 END) AS expiring_180d, "
-    + rt.CERT_NEXT_EXPIRY +
-    "GROUP BY issuer ORDER BY expired DESC, expiring_180d DESC, issuer",
+    + rt.CERT_NEXT_EXPIRY + "GROUP BY issuer ORDER BY expired DESC, expiring_180d DESC, issuer",
     "machine-age-band-downtime | Machines and downtime by age band | SELECT "
     "CASE WHEN CAST(julianday(:as_of) - julianday(m.installed_date) AS INTEGER) < 365 "
     "THEN 'under_1y' "
@@ -103,8 +101,7 @@ AGEING_REPORTS: tuple[Report, ...] = reports(
     "largest-outstanding-invoices | Largest outstanding invoices | SELECT "
     "i.code AS invoice, b.code AS buyer, i.amount_cents, i.paid_cents, "
     "i.amount_cents - i.paid_cents AS outstanding_cents, i.due_date, i.status "
-    + rt.INVOICE_BUYER_FROM +
-    "WHERE i.status NOT IN ('paid', 'void') "
+    + rt.INVOICE_BUYER_FROM + "WHERE i.status NOT IN ('paid', 'void') "
     "ORDER BY outstanding_cents DESC, invoice LIMIT 50",
     "highest-value-styles | Styles by open order value | SELECT "
     "s.code AS style, s.category, COUNT(po.id) AS orders, "

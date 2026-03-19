@@ -30,8 +30,7 @@ STRUCTURE_REPORTS: tuple[Report, ...] = reports(
     "WHERE status = 'open' GROUP BY stage, band ORDER BY stage, pieces DESC",
     "carton-size-mix-frequency | Cartons by declared size mix | SELECT "
     "size_mix, COUNT(*) AS cartons, SUM(quantity) AS pieces, "
-    "dec_round(dec_sum(gross_weight_kg), 1) AS gross_kg "
-    "FROM cartons GROUP BY size_mix ORDER BY cartons DESC, size_mix",
+    + rt.GROSS_KG_SUM + "FROM cartons GROUP BY size_mix ORDER BY cartons DESC, size_mix",
     "invoice-terms-band-by-buyer | Buyer count and open value by payment terms band | SELECT "
     "CASE WHEN b.payment_terms_days <= 30 THEN '30_or_less' "
     "WHEN b.payment_terms_days <= 60 THEN '31_to_60' "
@@ -66,8 +65,8 @@ STRUCTURE_REPORTS: tuple[Report, ...] = reports(
     "certificate-expiry-year | Certificates by expiry year and kind | SELECT "
     "substr(expiry_date, 1, 4) AS expiry_year, kind, COUNT(*) AS certificates "
     "FROM certificates GROUP BY expiry_year, kind ORDER BY expiry_year, kind",
-    "maintenance-cost-share-by-machine | Maintenance cost and downtime by machine | SELECT "
-    + rt.MACHINE_JOB_COUNT +
+    "maintenance-cost-share-by-machine | "
+    "Maintenance cost and downtime by machine | SELECT " + rt.MACHINE_JOB_COUNT +
     "SUM(mj.downtime_minutes) AS downtime_minutes, SUM(mj.cost_cents) AS cost_cents "
     "FROM machines m LEFT JOIN maintenance_jobs mj ON mj.machine_id = m.id "
     "GROUP BY m.code, m.kind ORDER BY cost_cents DESC, machine",
@@ -105,16 +104,14 @@ STRUCTURE_REPORTS: tuple[Report, ...] = reports(
     "JOIN shipments sh ON sh.po_id = i.po_id "
     "GROUP BY b.code ORDER BY avg_lag_days DESC, buyer",
     "style-fabric-usage | Fabric consumption by style category | SELECT "  # noqa: S608
-    + rt.STYLE_CATEGORY_COUNT +
-    "SUM(po.quantity) AS pieces FROM styles s "
+    + rt.STYLE_CATEGORY_COUNT + "SUM(po.quantity) AS pieces FROM styles s "
     "LEFT JOIN purchase_orders po ON po.style_id = s.id "
     "GROUP BY s.category ORDER BY pieces DESC, s.category",
     "roll-order-allocation | Reserved fabric length by order | SELECT "
     "po.code AS order_code, COUNT(r.id) AS reservations, "
     "dec_round(dec_sum(fr.length_m), 1) AS reserved_length_m, "
     "SUM(CASE WHEN r.status = 'active' THEN 1 ELSE 0 END) AS active_reservations "
-    + rt.RESERVATION_ORDER_FROM +
-    "JOIN fabric_rolls fr ON fr.id = r.roll_id "
+    + rt.RESERVATION_ORDER_FROM + "JOIN fabric_rolls fr ON fr.id = r.roll_id "
     "GROUP BY po.code ORDER BY reserved_length_m COLLATE DEC DESC, order_code",
     "trim-demand-by-unit-status | Trim demand value by unit and status | SELECT "
     "unit, status, COUNT(*) AS items, SUM(quantity) AS quantity, " + rt.STOCK_VALUE_SUM +
@@ -157,14 +154,13 @@ STRUCTURE_REPORTS: tuple[Report, ...] = reports(
     "GROUP BY kind, result ORDER BY kind, inspections DESC",
     "carton-status-flow | Cartons by status with pieces and weight | SELECT "
     "status, COUNT(*) AS cartons, SUM(quantity) AS pieces, "
-    "dec_round(dec_sum(gross_weight_kg), 1) AS gross_kg "
-    "FROM cartons GROUP BY status ORDER BY pieces DESC, status",
+    + rt.GROSS_KG_SUM + "FROM cartons GROUP BY status ORDER BY pieces DESC, status",
     "invoice-status-flow | Invoices by status with billed and paid | SELECT "
     "status, COUNT(*) AS invoices, SUM(amount_cents) AS billed_cents, "
     "SUM(paid_cents) AS paid_cents, " + rt.OUTSTANDING_SUM +
     "FROM invoices GROUP BY status ORDER BY billed_cents DESC, status",
-    "style-category-status-mix | Styles by category with order cover | SELECT "
-    + rt.STYLE_CATEGORY_COUNT +
+    "style-category-status-mix | Styles "
+    "by category with order cover | SELECT " + rt.STYLE_CATEGORY_COUNT +
     "COALESCE(SUM(po.quantity), 0) AS pieces " + rt.STYLE_ORDER_LEFT_FROM +
     "GROUP BY s.category ORDER BY pieces DESC, s.category",
     "roll-status-flow | Fabric rolls by status with length | SELECT "
@@ -178,8 +174,7 @@ STRUCTURE_REPORTS: tuple[Report, ...] = reports(
     "status, kind, COUNT(*) AS samples, dec_avg(round_no) AS avg_round "
     "FROM samples GROUP BY status, kind ORDER BY status, samples DESC",
     "certificate-kind-status-mix | Certificates by kind with in-date cover | SELECT "
-    + rt.CERT_KIND_COUNT +
-    "SUM(CASE WHEN expiry_date >= :as_of THEN 1 ELSE 0 END) AS in_date, "
+    + rt.CERT_KIND_COUNT + "SUM(CASE WHEN expiry_date >= :as_of THEN 1 ELSE 0 END) AS in_date, "
     "SUM(CASE WHEN expiry_date < :as_of THEN 1 ELSE 0 END) AS expired, " + rt.CERT_NEXT_EXPIRY +
     "GROUP BY kind ORDER BY expired DESC, kind",
     "machine-status-flow | Machines by status and kind | SELECT "
@@ -187,8 +182,7 @@ STRUCTURE_REPORTS: tuple[Report, ...] = reports(
     "GROUP BY status, kind ORDER BY status, machines DESC",
     "maintenance-status-flow | Maintenance jobs by status with downtime | SELECT "
     "status, COUNT(*) AS jobs, SUM(downtime_minutes) AS downtime_minutes, "
-    + rt.MAINTENANCE_COST_SUM +
-    "GROUP BY status ORDER BY jobs DESC, status",
+    + rt.MAINTENANCE_COST_SUM + "GROUP BY status ORDER BY jobs DESC, status",
     "order-quantity-bands | Orders by quantity band | SELECT "
     "CASE WHEN quantity < 500 THEN 'under_500' WHEN quantity < 1000 THEN '500_to_1000' "
     "WHEN quantity < 5000 THEN '1000_to_5000' ELSE '5000_plus' END AS quantity_band, "

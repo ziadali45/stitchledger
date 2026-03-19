@@ -53,8 +53,7 @@ VELOCITY_REPORTS: tuple[Report, ...] = reports(
     "FROM samples GROUP BY kind, sent_month ORDER BY sent_month DESC, samples DESC",
     "certificate-velocity-by-kind-year | Certificates issued by kind and year | SELECT "
     "kind, substr(issued_date, 1, 4) AS issued_year, COUNT(*) AS certificates, "
-    + rt.CERT_NEXT_EXPIRY +
-    "GROUP BY kind, issued_year ORDER BY issued_year DESC, kind",
+    + rt.CERT_NEXT_EXPIRY + "GROUP BY kind, issued_year ORDER BY issued_year DESC, kind",
     "machine-job-velocity-by-kind-month | Maintenance jobs by machine kind and month | SELECT "
     "m.kind, substr(mj.scheduled_date, 1, 7) AS scheduled_month, "
     "COUNT(mj.id) AS jobs, SUM(mj.downtime_minutes) AS downtime_minutes, "
@@ -63,8 +62,7 @@ VELOCITY_REPORTS: tuple[Report, ...] = reports(
     "meter-cost-velocity-by-kind-month | Meter cost by kind and reading month | SELECT "
     "um.kind, substr(mr.reading_date, 1, 7) AS reading_month, "
     "COUNT(mr.id) AS readings, dec_round(dec_sum(mr.consumption), 2) AS consumption, "
-    + rt.METER_COST_SUM +
-    rt.METER_READING_FROM +
+    + rt.METER_COST_SUM + rt.METER_READING_FROM +
     "GROUP BY um.kind, reading_month ORDER BY reading_month DESC, cost_cents DESC",
     "buyer-value-share | Buyer share of open order value | SELECT " + rt.BUYER_ORDER_COUNT +
     "SUM(po.quantity * po.unit_price_cents) AS value_cents, "
@@ -82,8 +80,7 @@ VELOCITY_REPORTS: tuple[Report, ...] = reports(
     "GROUP BY kind, result ORDER BY kind, inspections DESC",
     "carton-size-concentration | Cartons concentrated by size mix | SELECT "
     "size_mix, COUNT(*) AS cartons, SUM(quantity) AS pieces, "
-    "dec_round(dec_sum(gross_weight_kg), 1) AS gross_kg "
-    "FROM cartons GROUP BY size_mix ORDER BY pieces DESC, size_mix",
+    + rt.GROSS_KG_SUM + "FROM cartons GROUP BY size_mix ORDER BY pieces DESC, size_mix",
     "invoice-status-concentration | Invoices concentrated by status | SELECT "
     "status, COUNT(*) AS invoices, SUM(amount_cents) AS billed_cents, "
     "SUM(paid_cents) AS paid_cents FROM invoices "
@@ -104,8 +101,8 @@ VELOCITY_REPORTS: tuple[Report, ...] = reports(
     "sample-decision-share | Sample decisions share by kind | SELECT "
     "kind, status, COUNT(*) AS samples, dec_avg(round_no) AS avg_round "
     "FROM samples GROUP BY kind, status ORDER BY kind, samples DESC",
-    "certificate-kind-concentration | Certificates concentrated by kind | SELECT "
-    + rt.CERT_KIND_COUNT +
+    "certificate-kind-concentration | "
+    "Certificates concentrated by kind | SELECT " + rt.CERT_KIND_COUNT +
     "SUM(CASE WHEN expiry_date < :as_of THEN 1 ELSE 0 END) AS expired, " + rt.CERT_NEXT_EXPIRY +
     "GROUP BY kind ORDER BY expired DESC, certificates DESC, kind",
     "machine-kind-concentration | Machines concentrated by kind and status | SELECT "
@@ -116,8 +113,7 @@ VELOCITY_REPORTS: tuple[Report, ...] = reports(
     "dec_round(dec_sum(mr.consumption), 2) AS consumption, " + rt.METER_COST_SUM +
     rt.METER_READING_LEFT_FROM + rt.METER_KIND_GROUP,
     "average-order-size-by-buyer | Average order pieces and price by buyer | SELECT "
-    + rt.BUYER_ORDER_COUNT +
-    "dec_avg(po.quantity) AS avg_pieces, "
+    + rt.BUYER_ORDER_COUNT + "dec_avg(po.quantity) AS avg_pieces, "
     "dec_avg(po.unit_price_cents) AS avg_price_cents, "
     "MIN(po.quantity) AS smallest_order, MAX(po.quantity) AS largest_order " + rt.BUYER_ORDER_FROM +
     "GROUP BY b.code ORDER BY avg_pieces DESC, buyer",
@@ -161,11 +157,10 @@ VELOCITY_REPORTS: tuple[Report, ...] = reports(
     "kind, COUNT(*) AS samples, dec_avg(round_no) AS avg_round, "
     "MAX(round_no) AS max_round FROM samples "
     "GROUP BY kind ORDER BY avg_round DESC, kind",
-    "average-certificate-life-by-kind | Average certificate life days by kind | SELECT "
-    + rt.CERT_KIND_COUNT +
+    "average-certificate-life-by-kind | "
+    "Average certificate life days by kind | SELECT " + rt.CERT_KIND_COUNT +
     "dec_avg(julianday(expiry_date) - julianday(issued_date)) AS avg_life_days, "
-    + rt.CERT_NEXT_EXPIRY +
-    "GROUP BY kind ORDER BY avg_life_days DESC, kind",
+    + rt.CERT_NEXT_EXPIRY + "GROUP BY kind ORDER BY avg_life_days DESC, kind",
     "average-downtime-by-machine-kind | Average downtime by machine kind | SELECT "
     "m.kind, COUNT(mj.id) AS jobs, "
     "dec_avg(mj.downtime_minutes) AS avg_downtime_minutes, "
