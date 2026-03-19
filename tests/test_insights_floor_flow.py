@@ -39,7 +39,7 @@ def test_cutting_reports_listed_and_run(factory: Cli) -> None:
 
 
 def test_cut_plan_status_and_fabric_metres(factory: Cli) -> None:
-    cut_plan(factory)
+    cut_plan(factory, marker_length_m="6.5", plies=80)
     check(factory, "cut-plan-plies-by-status", status="planned", cut_plans=1,
         plies=80, planned_qty=1000, avg_marker_m="6.50", avg_efficiency_bp="8200",
     )
@@ -49,7 +49,7 @@ def test_cut_plan_status_and_fabric_metres(factory: Cli) -> None:
 
 
 def test_bundle_stage_and_size_spread(factory: Cli) -> None:
-    cut_plan(factory)
+    cut_plan(factory, efficiency_bp=8200, planned_qty=1000)
     factory.bundle("BND-FF-1", quantity=50)
     factory.bundle("BND-FF-2", quantity=30)
     check(factory, "bundle-pieces-by-cut-plan-stage", cut_plan="CP-1", stage="cut",
@@ -61,7 +61,7 @@ def test_bundle_stage_and_size_spread(factory: Cli) -> None:
 
 
 def test_wip_by_order_stage_after_move(factory: Cli) -> None:
-    cut_plan(factory)
+    cut_plan(factory, plies=80, planned_qty=1000)
     factory.bundle("BND-FF-3", quantity=50)
     factory.ok("bundle move", key="BND-FF-3", to_stage="sewing")
     check(factory, "wip-pieces-by-order-stage", po="PO-1", stage="sewing",
@@ -70,7 +70,7 @@ def test_wip_by_order_stage_after_move(factory: Cli) -> None:
 
 
 def test_cut_plans_without_bundles(factory: Cli) -> None:
-    cut_plan(factory)
+    cut_plan(factory, marker_length_m="6.5", efficiency_bp=8200)
     inspect_roll_ok(factory)
     reserve(factory, "RSV-FF", "520")
     factory.ok("cut-plan start", key="CP-1")
@@ -121,8 +121,8 @@ def test_production_productivity_and_defect_bp(factory: Cli) -> None:
 
 def test_line_output_last_seven_days(factory: Cli) -> None:
     produce(factory, 999, entry_date="2026-03-10", defects=9)
-    produce(factory, 500, entry_date="2026-03-18", defects=10)
-    produce(factory, 250, entry_date="2026-03-19", defects=5)
+    produce(factory, 500, entry_date="2026-03-18", hour=10, defects=10)
+    produce(factory, 250, entry_date="2026-03-19", hour=11, defects=5)
     check(factory, "line-output-last-7-days", line="L-1", produced=750, defects=15,
         recording_days=2, latest_entry="2026-03-19",
     )
@@ -211,7 +211,7 @@ def test_flow_reports_listed_and_run(factory: Cli) -> None:
 
 
 def test_bundles_complete_awaiting_ship(factory: Cli) -> None:
-    cut_plan(factory)
+    cut_plan(factory, planned_qty=1000, marker_length_m="6.5")
     factory.bundle("BND-FF-9", quantity=50)
     for stage in ("sewing", "finishing", "packing"):
         factory.ok("bundle move", key="BND-FF-9", to_stage=stage)

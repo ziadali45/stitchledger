@@ -216,7 +216,6 @@ _CAPACITY_ROWS_2 = model_rows("planning",
 )
 
 CAPACITY_MODEL_CALCS = (
-    calcs_from(__name__) +
-    _CAPACITY_ROWS_1 +
+    calcs_from(__name__) + _CAPACITY_ROWS_1 +
     _CAPACITY_ROWS_2
 )

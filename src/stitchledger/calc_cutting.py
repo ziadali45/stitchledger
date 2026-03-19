@@ -98,8 +98,7 @@ _CUTTING_ROWS_2 = model_rows("production",
 )
 
 CUTTING_CALCS = (
-    calcs_from(__name__) +
-    _CUTTING_ROWS_1 +
+    calcs_from(__name__) + _CUTTING_ROWS_1 +
     _CUTTING_ROWS_2 +
     SEWING_CALCS +
     OPERATIONS_CALCS

@@ -25,8 +25,7 @@ FLOOR_FLOW_REPORTS: tuple[Report, ...] = reports(
     "bundle-pieces-by-cut-plan-stage | Bundle pieces by cut plan and stage | "
     "SELECT cp.code AS cut_plan, b.stage, COUNT(*) AS bundles, "
     "SUM(b.quantity) AS pieces, dec_round(dec_avg(b.quantity), 2) AS avg_bundle_size "
-    + rt.BUNDLE_CUTPLAN_FROM +
-    "GROUP BY cp.code, b.stage ORDER BY cp.code, b.stage",
+    + rt.BUNDLE_CUTPLAN_FROM + "GROUP BY cp.code, b.stage ORDER BY cp.code, b.stage",
     "bundle-size-spread-by-colour | Bundle size spread by colour | "
     "SELECT colour, COUNT(*) AS bundles, SUM(quantity) AS pieces, "
     "MIN(quantity) AS smallest_bundle, MAX(quantity) AS largest_bundle, "
@@ -43,16 +42,15 @@ FLOOR_FLOW_REPORTS: tuple[Report, ...] = reports(
     "AS days_to_ship " + rt.CUTPLAN_ORDER_FROM +
     "LEFT JOIN bundles b ON b.cut_plan_id = cp.id "
     "WHERE cp.status IN ('cutting', 'cut') AND b.id IS NULL "
-    "ORDER BY po.ship_date, cp.code",
-) + reports(
+    "ORDER BY po.ship_date, cp.code",) + reports(
     "line-roster-cover | Declared operators against active roster by line | "
     "SELECT sl.code AS line, sl.status, sl.operators AS declared_operators, "
     "SUM(CASE WHEN lo.status = 'active' THEN 1 ELSE 0 END) AS active_roster, "
     "sl.operators - SUM(CASE WHEN lo.status = 'active' THEN 1 ELSE 0 END) "
     "AS roster_gap, dec_round(dec_avg(CASE WHEN lo.status = 'active' "
     "THEN lo.efficiency_bp END), 0) AS avg_efficiency_bp "
-    "FROM sewing_lines sl LEFT JOIN line_operators lo ON lo.line_id = sl.id "
-    "GROUP BY sl.code, sl.status, sl.operators ORDER BY roster_gap DESC, line",
+    + rt.LINE_ROSTER_FROM + "GROUP BY sl.code, sl.status, sl.operators "
+    "ORDER BY roster_gap DESC, line",
     "operator-efficiency-spread-by-line | Active operator efficiency spread by line | "
     "SELECT sl.code AS line, COUNT(*) AS operators, MIN(lo.efficiency_bp) "
     "AS lowest_efficiency_bp, MAX(lo.efficiency_bp) AS highest_efficiency_bp, "
@@ -81,8 +79,7 @@ FLOOR_FLOW_REPORTS: tuple[Report, ...] = reports(
     "SELECT machine, grade, COUNT(*) AS operations, "
     "COUNT(DISTINCT style_id) AS styles, dec_round(dec_sum(smv_minutes), 2) "
     "AS total_smv_minutes, dec_round(dec_avg(smv_minutes), 2) AS avg_smv_minutes "
-    "FROM operations GROUP BY machine, grade ORDER BY machine, grade",
-) + reports(
+    "FROM operations GROUP BY machine, grade ORDER BY machine, grade",) + reports(
     "finishing-open-age-by-process | Open finishing work and its age by process | "
     "SELECT process, COUNT(*) AS entries, SUM(quantity) AS quantity, "
     "SUM(defects) AS defects, MIN(entry_date) AS oldest_entry, "
@@ -94,8 +91,7 @@ FLOOR_FLOW_REPORTS: tuple[Report, ...] = reports(
     "SELECT po.code AS po, fe.process, SUM(fe.quantity) AS quantity, "
     "SUM(fe.defects) AS defects, SUM(fe.quantity - fe.defects) AS good_pieces, "
     "dec_round(dec_div(SUM(fe.defects) * 10000, SUM(fe.quantity)), 0) AS defect_bp "
-    + rt.FINISHING_ORDER_FROM +
-    "GROUP BY po.code, fe.process ORDER BY po.code, fe.process",
+    + rt.FINISHING_ORDER_FROM + "GROUP BY po.code, fe.process ORDER BY po.code, fe.process",
     "carton-pieces-per-kg-by-status | Packed pieces per gross kilogram by carton status | "
     "SELECT status, COUNT(*) AS cartons, SUM(quantity) AS pieces, "
     "dec_round(dec_sum(gross_weight_kg), 2) AS gross_kg, "
@@ -120,10 +116,8 @@ FLOOR_FLOW_REPORTS: tuple[Report, ...] = reports(
     "SELECT po.code AS po, COUNT(*) AS cartons, SUM(c.quantity) AS pieces, "
     "dec_round(dec_sum(c.gross_weight_kg), 2) AS gross_kg, po.ship_date, "
     "CAST(julianday(po.ship_date) - julianday(:as_of) AS INTEGER) AS days_to_ship "
-    + rt.CARTON_ORDER_FROM +
-    "WHERE c.status = 'labelled' GROUP BY po.code, po.ship_date "
-    "ORDER BY po.ship_date, po.code",
-) + reports(
+    + rt.CARTON_ORDER_FROM + "WHERE c.status = 'labelled' GROUP BY po.code, po.ship_date "
+    "ORDER BY po.ship_date, po.code",) + reports(
     "bundles-complete-awaiting-ship-by-order | Complete bundles awaiting shipment by order | "
     "SELECT po.code AS po, COUNT(*) AS bundles, SUM(b.quantity) AS pieces, "
     "MIN(date(b.created_at)) AS oldest_bundle " + rt.BUNDLE_CUTPLAN_FROM +
@@ -132,8 +126,8 @@ FLOOR_FLOW_REPORTS: tuple[Report, ...] = reports(
     "lines-not-active-roster | Idle or maintenance lines and their active roster | "
     "SELECT sl.code AS line, sl.status, sl.operators AS declared_operators, "
     "SUM(CASE WHEN lo.status = 'active' THEN 1 ELSE 0 END) AS active_roster "
-    "FROM sewing_lines sl LEFT JOIN line_operators lo ON lo.line_id = sl.id "
-    "WHERE sl.status != 'active' GROUP BY sl.code, sl.status, sl.operators "
+    + rt.LINE_ROSTER_FROM + "WHERE sl.status != 'active' "
+    "GROUP BY sl.code, sl.status, sl.operators "
     "ORDER BY sl.code",
     "production-zero-output-entries-by-line | Zero-output production entries by line | "
     "SELECT sl.code AS line, COUNT(*) AS entries, "

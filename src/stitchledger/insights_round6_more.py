@@ -23,8 +23,8 @@ ROUND6_MORE_REPORTS: tuple[Report, ...] = reports(
     "FROM penalty_accruals p JOIN purchase_orders po ON po.id = p.po_id "
     "JOIN buyers b ON b.id = po.buyer_id WHERE p.status IN ('accrued','invoiced') "
     "GROUP BY b.code ORDER BY amount_cents DESC",
-    "debit-note-recovery-rate | Debit note value recovered by status | SELECT "
-    + rt.NOTE_STATUS_SUM +
+    "debit-note-recovery-rate | Debit "
+    "note value recovered by status | SELECT " + rt.NOTE_STATUS_SUM +
     "SUM(paid_cents) AS paid_cents, SUM(amount_cents - paid_cents) AS outstanding_cents "
     "FROM debit_notes GROUP BY status ORDER BY outstanding_cents DESC",
     "sample-round-cycle-by-kind | Sample decision cycle days by kind and round | SELECT "

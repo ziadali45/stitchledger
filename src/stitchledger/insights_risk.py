@@ -46,8 +46,8 @@ RISK_REPORTS: tuple[Report, ...] = reports(
     "AND dec_div(dec_mul(points, 100), inspected_m) COLLATE DEC > '40' "
     "ORDER BY points_per_100m COLLATE DEC DESC",
     "reservations-stale-held | Held reservations on orders shipping within fourteen days | "
-    "SELECT r.code AS reservation, po.code AS po, po.ship_date, r.metres, fr.code AS roll "
-    + rt.RESERVATION_ORDER_FROM +
+    "SELECT r.code AS reservation, po.code AS "
+    "po, po.ship_date, r.metres, fr.code AS roll " + rt.RESERVATION_ORDER_FROM +
     "JOIN fabric_rolls fr ON fr.id = r.roll_id WHERE r.status = 'held' "
     "AND po.ship_date <= date(:as_of, '+14 days') ORDER BY po.ship_date, r.code",
     "cut-plans-low-efficiency | Cut plans under eighty percent marker efficiency | SELECT "

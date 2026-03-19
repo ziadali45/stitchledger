@@ -34,8 +34,8 @@ TIMING_REPORTS: tuple[Report, ...] = reports(
     "bundle-open-age-by-stage | Open bundle age in days by stage | SELECT "
     "stage, COUNT(*) AS bundles, SUM(quantity) AS pieces, "
     "dec_avg(CAST(julianday(:as_of) - julianday(date(created_at)) AS INTEGER), 1) AS avg_age_days, "
-    "MAX(CAST(julianday(:as_of) - julianday(date(created_at)) AS INTEGER)) AS oldest_days "
-    "FROM bundles WHERE status = 'open' GROUP BY stage ORDER BY oldest_days DESC, stage",
+    + rt.OLDEST_CREATED_DAYS + "FROM bundles WHERE status = 'open' "
+    "GROUP BY stage ORDER BY oldest_days DESC, stage",
     "cut-plan-planned-share-of-order | Planned cut quantity against order quantity | SELECT "
     "po.code AS po, COUNT(cp.id) AS cut_plans, SUM(cp.planned_qty) AS planned_qty, "
     "po.quantity AS order_qty FROM cut_plans cp "
@@ -47,16 +47,15 @@ TIMING_REPORTS: tuple[Report, ...] = reports(
     "FROM line_operators lo JOIN sewing_lines sl ON sl.id = lo.line_id "
     "WHERE lo.status = 'active' GROUP BY sl.code, lo.skill_grade "
     "ORDER BY line, lo.skill_grade",
-    "style-category-sold-value | Order value and pieces by style category | SELECT "
-    + rt.STYLE_CATEGORY_COUNT +
+    "style-category-sold-value | Order value "
+    "and pieces by style category | SELECT " + rt.STYLE_CATEGORY_COUNT +
     "SUM(po.quantity) AS pieces, SUM(po.quantity * po.unit_price_cents) "
     "AS value_cents " + STYLE_ORDER_FROM +
     "GROUP BY s.category ORDER BY value_cents DESC, s.category",
     "fabric-roll-gsm-spread-by-fabric | GSM range across rolls by fabric | SELECT "
     "fabric_code, COUNT(*) AS rolls, MIN(gsm) AS min_gsm, MAX(gsm) AS max_gsm, "
     "MAX(gsm) - MIN(gsm) AS gsm_spread, dec_round(dec_sum(length_m), 1) AS length_m "
-    + rt.LIVE_ROLL_FROM +
-    "GROUP BY fabric_code ORDER BY gsm_spread DESC, fabric_code",
+    + rt.LIVE_ROLL_FROM + "GROUP BY fabric_code ORDER BY gsm_spread DESC, fabric_code",
     "trim-zero-stock-items | Trim items at zero quantity by unit | SELECT "
     "unit, COUNT(*) AS items, SUM(unit_cost_cents) AS unit_cost_cents "
     "FROM trim_stock WHERE quantity = 0 AND status != 'exhausted' "
@@ -85,8 +84,7 @@ TIMING_REPORTS: tuple[Report, ...] = reports(
     "um.code AS meter, um.kind, COUNT(mr.id) AS readings, "
     "MIN(mr.reading_date) AS first_reading, MAX(mr.reading_date) AS last_reading, "
     "dec_round(dec_sum(mr.consumption), 2) AS consumption, SUM(mr.cost_cents) AS cost_cents "
-    + rt.METER_READING_LEFT_FROM +
-    "GROUP BY um.code, um.kind ORDER BY cost_cents DESC, meter",
+    + rt.METER_READING_LEFT_FROM + "GROUP BY um.code, um.kind ORDER BY cost_cents DESC, meter",
     "wash-batch-weight-by-recipe | Wash batches and garment weight by recipe | SELECT "
     "wr.code AS recipe, COUNT(wb.id) AS batches, SUM(wb.quantity) AS pieces, "
     "dec_round(dec_sum(wb.garment_weight_kg), 1) AS garment_kg, "
@@ -104,8 +102,8 @@ TIMING_REPORTS: tuple[Report, ...] = reports(
     "GROUP BY fr.fabric_code, r.status ORDER BY metres COLLATE DEC DESC, fr.fabric_code",
     "reservation-held-age-by-order | Held reservation age and metres by order | SELECT "
     "po.code AS po, COUNT(*) AS reservations, dec_round(dec_sum(r.metres), 1) AS held_m, "
-    "MAX(CAST(julianday(:as_of) - julianday(date(r.created_at)) AS INTEGER)) AS oldest_days "
-    + rt.RESERVATION_ORDER_FROM +
+    "MAX(CAST(julianday(:as_of) - "
+    "julianday(date(r.created_at)) AS INTEGER)) AS oldest_days " + rt.RESERVATION_ORDER_FROM +
     "WHERE r.status = 'held' GROUP BY po.code ORDER BY oldest_days DESC, po",
     "certificate-matrix-by-kind-issuer | Certificates by kind and issuer | SELECT "
     "kind, issuer, COUNT(*) AS certificates, MIN(expiry_date) AS next_expiry, "
