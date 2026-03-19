@@ -82,4 +82,45 @@ FLOOR_FLOW_REPORTS: tuple[Report, ...] = reports(
     "COUNT(DISTINCT style_id) AS styles, dec_round(dec_sum(smv_minutes), 2) "
     "AS total_smv_minutes, dec_round(dec_avg(smv_minutes), 2) AS avg_smv_minutes "
     "FROM operations GROUP BY machine, grade ORDER BY machine, grade",
+) + reports(
+    "finishing-open-age-by-process | Open finishing work and its age by process | "
+    "SELECT process, COUNT(*) AS entries, SUM(quantity) AS quantity, "
+    "SUM(defects) AS defects, MIN(entry_date) AS oldest_entry, "
+    "MAX(CAST(julianday(:as_of) - julianday(entry_date) AS INTEGER)) "
+    "AS oldest_age_days FROM finishing_entries "
+    "WHERE status IN ('open', 'rework') GROUP BY process "
+    "ORDER BY oldest_age_days DESC, process",
+    "finishing-good-pieces-by-order-process | Good finishing pieces by order and process | "
+    "SELECT po.code AS po, fe.process, SUM(fe.quantity) AS quantity, "
+    "SUM(fe.defects) AS defects, SUM(fe.quantity - fe.defects) AS good_pieces, "
+    "dec_round(dec_div(SUM(fe.defects) * 10000, SUM(fe.quantity)), 0) AS defect_bp "
+    + rt.FINISHING_ORDER_FROM +
+    "GROUP BY po.code, fe.process ORDER BY po.code, fe.process",
+    "carton-pieces-per-kg-by-status | Packed pieces per gross kilogram by carton status | "
+    "SELECT status, COUNT(*) AS cartons, SUM(quantity) AS pieces, "
+    "dec_round(dec_sum(gross_weight_kg), 2) AS gross_kg, "
+    "dec_round(dec_div(SUM(quantity), dec_sum(gross_weight_kg)), 2) "
+    "AS pieces_per_kg FROM cartons WHERE gross_weight_kg COLLATE DEC > '0' "
+    "GROUP BY status ORDER BY status",
+    "cartons-held-by-order-colour | Held cartons by order and colour | "
+    "SELECT po.code AS po, c.colour, COUNT(*) AS cartons, "
+    "SUM(c.quantity) AS pieces, dec_round(dec_sum(c.gross_weight_kg), 2) "
+    "AS gross_kg " + rt.CARTON_ORDER_FROM +
+    "WHERE c.status = 'held' GROUP BY po.code, c.colour ORDER BY po.code, c.colour",
+    "packing-pieces-remaining-by-order | Unpacked pieces remaining on open orders | "
+    "SELECT po.code AS po, po.quantity AS ordered_pieces, "
+    "COALESCE(SUM(c.quantity), 0) AS packed_pieces, "
+    "po.quantity - COALESCE(SUM(c.quantity), 0) AS remaining_pieces, "
+    "COUNT(c.id) AS cartons FROM purchase_orders po "
+    "LEFT JOIN cartons c ON c.po_id = po.id AND c.status != 'held' "
+    "WHERE po.status IN ('confirmed', 'in_production') "
+    "GROUP BY po.code, po.quantity HAVING remaining_pieces > 0 "
+    "ORDER BY remaining_pieces DESC, po",
+    "cartons-labelled-unshipped-by-order | Labelled cartons awaiting shipment by order | "
+    "SELECT po.code AS po, COUNT(*) AS cartons, SUM(c.quantity) AS pieces, "
+    "dec_round(dec_sum(c.gross_weight_kg), 2) AS gross_kg, po.ship_date, "
+    "CAST(julianday(po.ship_date) - julianday(:as_of) AS INTEGER) AS days_to_ship "
+    + rt.CARTON_ORDER_FROM +
+    "WHERE c.status = 'labelled' GROUP BY po.code, po.ship_date "
+    "ORDER BY po.ship_date, po.code",
 )
