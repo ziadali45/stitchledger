@@ -138,3 +138,60 @@ def test_operation_grade_mix_by_machine(factory: Cli) -> None:
     assert by_machine["single_needle"]["total_smv_minutes"] == "1.50"
     assert by_machine["overlock"]["avg_smv_minutes"] == "2.50"
     assert by_machine["flatlock"]["operations"] == 1
+
+FINISHING_REPORT_NAMES = [
+    "finishing-open-age-by-process",
+    "finishing-good-pieces-by-order-process",
+    "carton-pieces-per-kg-by-status",
+    "cartons-held-by-order-colour",
+    "packing-pieces-remaining-by-order",
+    "cartons-labelled-unshipped-by-order",
+]
+
+
+def test_finishing_reports_listed_and_run(factory: Cli) -> None:
+    assert_reports(factory, FINISHING_REPORT_NAMES)
+
+
+def test_finishing_open_age_and_good_pieces(factory: Cli) -> None:
+    factory.finishing_entry("FIN-FF-1", process="press", quantity=100, defects=2,
+        entry_date="2026-03-10",
+    )
+    factory.finishing_entry("FIN-FF-2", process="press", quantity=50, defects=1,
+        entry_date="2026-03-15",
+    )
+    check(factory, "finishing-open-age-by-process", process="press", entries=2,
+        quantity=150, defects=3, oldest_entry="2026-03-10", oldest_age_days=10,
+    )
+    check(factory, "finishing-good-pieces-by-order-process", po="PO-1",
+        process="press", quantity=150, defects=3, good_pieces=147, defect_bp="200",
+    )
+
+
+def test_carton_density_and_packing_remaining(factory: Cli) -> None:
+    factory.carton("CTN-FF-1", quantity=500, gross_weight_kg="25")
+    check(factory, "carton-pieces-per-kg-by-status", status="packed", cartons=1,
+        pieces=500, gross_kg="25.00", pieces_per_kg="20.00",
+    )
+    check(factory, "packing-pieces-remaining-by-order", po="PO-1",
+        ordered_pieces=1000, packed_pieces=500, remaining_pieces=500, cartons=1,
+    )
+
+
+def test_cartons_held_by_order_colour(factory: Cli) -> None:
+    factory.carton("CTN-FF-2", quantity=120, gross_weight_kg="6.5")
+    factory.ok("carton transition", key="CTN-FF-2", to="held")
+    check(factory, "cartons-held-by-order-colour", po="PO-1", colour="navy",
+        cartons=1, pieces=120, gross_kg="6.50",
+    )
+    check(factory, "packing-pieces-remaining-by-order", po="PO-1",
+        packed_pieces=0, remaining_pieces=1000, cartons=0,
+    )
+
+
+def test_cartons_labelled_unshipped(factory: Cli) -> None:
+    factory.carton("CTN-FF-3", quantity=240, gross_weight_kg="12")
+    factory.ok("carton transition", key="CTN-FF-3", to="labelled")
+    check(factory, "cartons-labelled-unshipped-by-order", po="PO-1", cartons=1,
+        pieces=240, gross_kg="12.00", ship_date="2026-04-01", days_to_ship=12,
+    )
