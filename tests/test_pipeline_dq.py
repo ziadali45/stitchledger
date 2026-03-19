@@ -562,3 +562,52 @@ def test_dq_production_cancelled_order_fails(factory: Cli) -> None:
     legacy_dq_fails(factory, "UPDATE purchase_orders SET status = 'cancelled' "
         "WHERE code = 'PO-1'",
         "dq_production_cancelled_order", "production_entries_on_cancelled_orders")
+
+def test_dq_finishing_closed_order_fails(factory: Cli) -> None:
+    factory.finishing_entry("FIN-CLOSED", process="press", quantity=100,
+        entry_date="2026-03-18",
+    )
+    legacy_dq_fails(factory, "UPDATE purchase_orders SET status = 'shipped' "
+        "WHERE code = 'PO-1'",
+        "dq_finishing_closed_order", "open_finishing_on_closed_orders")
+
+
+def test_dq_carton_colour_matrix_fails(factory: Cli) -> None:
+    factory.carton("CTN-COLOUR", quantity=50, gross_weight_kg="5")
+    legacy_dq_fails(factory, "UPDATE cartons SET colour = 'black' "
+        "WHERE code = 'CTN-COLOUR'",
+        "dq_carton_colour_matrix", "cartons_colour_outside_order_matrix")
+
+
+def test_dq_line_roster_overcount_fails(factory: Cli) -> None:
+    factory.sewing_line("L-SMALL", name="Small line", operators=1)
+    operator(factory, "L-SMALL", "OP-OVER-1", "B", 8000)
+    operator(factory, "L-SMALL", "OP-OVER-2", "B", 8000)
+    dq_fails(factory, "dq_line_roster_overcount",
+        "lines_roster_beyond_declared_operators")
+
+
+def test_dq_carton_shipped_unlinked_fails(factory: Cli) -> None:
+    factory.carton("CTN-UNLINKED", quantity=50, gross_weight_kg="5")
+    legacy_dq_fails(factory, "UPDATE cartons SET status = 'shipped' "
+        "WHERE code = 'CTN-UNLINKED'",
+        "dq_carton_shipped_unlinked", "shipped_cartons_without_shipment_link")
+
+
+def test_dq_bundle_terminal_rework_fails(factory: Cli) -> None:
+    cut_plan(factory, "CP-TERM", planned_qty=100)
+    factory.bundle("BND-TERM", cut_plan_id="CP-TERM", quantity=40)
+    factory.rework_order("RW-TERM", bundle_id="BND-TERM", defect_code="open-seam",
+        quantity=5, opened_date="2026-03-18",
+    )
+    legacy_dq_fails(factory, "UPDATE bundles SET status = 'complete' "
+        "WHERE code = 'BND-TERM'",
+        "dq_bundle_terminal_rework", "terminal_bundles_with_open_rework")
+
+
+def test_dq_label_serial_overlap_fails(factory: Cli) -> None:
+    factory.label_batch("LB-OVL-1", start_serial=1, label_count=50)
+    factory.label_batch("LB-OVL-2", start_serial=100, label_count=50)
+    legacy_dq_fails(factory, "UPDATE label_batches SET start_serial = 40 "
+        "WHERE code = 'LB-OVL-2'",
+        "dq_label_serial_overlap", "label_batches_serial_overlap")
