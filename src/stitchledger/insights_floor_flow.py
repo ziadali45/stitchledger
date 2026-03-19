@@ -123,4 +123,40 @@ FLOOR_FLOW_REPORTS: tuple[Report, ...] = reports(
     + rt.CARTON_ORDER_FROM +
     "WHERE c.status = 'labelled' GROUP BY po.code, po.ship_date "
     "ORDER BY po.ship_date, po.code",
+) + reports(
+    "bundles-complete-awaiting-ship-by-order | Complete bundles awaiting shipment by order | "
+    "SELECT po.code AS po, COUNT(*) AS bundles, SUM(b.quantity) AS pieces, "
+    "MIN(date(b.created_at)) AS oldest_bundle " + rt.BUNDLE_CUTPLAN_FROM +
+    "JOIN purchase_orders po ON po.id = cp.po_id WHERE b.status = 'complete' "
+    "GROUP BY po.code ORDER BY oldest_bundle, po.code",
+    "lines-not-active-roster | Idle or maintenance lines and their active roster | "
+    "SELECT sl.code AS line, sl.status, sl.operators AS declared_operators, "
+    "SUM(CASE WHEN lo.status = 'active' THEN 1 ELSE 0 END) AS active_roster "
+    "FROM sewing_lines sl LEFT JOIN line_operators lo ON lo.line_id = sl.id "
+    "WHERE sl.status != 'active' GROUP BY sl.code, sl.status, sl.operators "
+    "ORDER BY sl.code",
+    "production-zero-output-entries-by-line | Zero-output production entries by line | "
+    "SELECT sl.code AS line, COUNT(*) AS entries, "
+    "SUM(pe.operators_present) AS operator_hours, MIN(pe.entry_date) AS first_entry, "
+    "MAX(pe.entry_date) AS latest_entry " + rt.PRODUCTION_LINE_FROM +
+    "WHERE pe.produced = 0 GROUP BY sl.code ORDER BY entries DESC, line",
+    "finishing-status-by-process-month | Finishing entries by process, status and month | "
+    "SELECT process, status, strftime('%Y-%m', entry_date) AS entry_month, "
+    "COUNT(*) AS entries, SUM(quantity) AS quantity, SUM(defects) AS defects "
+    "FROM finishing_entries GROUP BY process, status, entry_month "
+    "ORDER BY entry_month, process, status",
+    "machine-count-by-line-kind | Machines by line and kind | "
+    "SELECT COALESCE(sl.code, 'unassigned') AS line, m.kind, COUNT(*) AS machines, "
+    "SUM(CASE WHEN m.status = 'active' THEN 1 ELSE 0 END) AS active_machines, "
+    "MIN(m.installed_date) AS oldest_installed FROM machines m "
+    "LEFT JOIN sewing_lines sl ON sl.id = m.line_id "
+    "GROUP BY line, m.kind ORDER BY line, m.kind",
+    "labels-applied-share-by-order | Applied labels as a share of order quantity | "
+    "SELECT po.code AS po, SUM(CASE WHEN lb.status = 'applied' "
+    "THEN lb.label_count ELSE 0 END) AS applied_labels, "
+    "SUM(lb.label_count) AS total_labels, po.quantity AS ordered_pieces, "
+    "dec_round(dec_div(SUM(CASE WHEN lb.status = 'applied' THEN lb.label_count "
+    "ELSE 0 END) * 10000, po.quantity), 0) AS applied_bp "
+    "FROM label_batches lb JOIN purchase_orders po ON po.id = lb.po_id "
+    "WHERE lb.status != 'void' GROUP BY po.code, po.quantity ORDER BY po.code",
 )

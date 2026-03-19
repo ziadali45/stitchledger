@@ -195,3 +195,69 @@ def test_cartons_labelled_unshipped(factory: Cli) -> None:
     check(factory, "cartons-labelled-unshipped-by-order", po="PO-1", cartons=1,
         pieces=240, gross_kg="12.00", ship_date="2026-04-01", days_to_ship=12,
     )
+
+FLOW_REPORT_NAMES = [
+    "bundles-complete-awaiting-ship-by-order",
+    "lines-not-active-roster",
+    "production-zero-output-entries-by-line",
+    "finishing-status-by-process-month",
+    "machine-count-by-line-kind",
+    "labels-applied-share-by-order",
+]
+
+
+def test_flow_reports_listed_and_run(factory: Cli) -> None:
+    assert_reports(factory, FLOW_REPORT_NAMES)
+
+
+def test_bundles_complete_awaiting_ship(factory: Cli) -> None:
+    cut_plan(factory)
+    factory.bundle("BND-FF-9", quantity=50)
+    for stage in ("sewing", "finishing", "packing"):
+        factory.ok("bundle move", key="BND-FF-9", to_stage=stage)
+    factory.ok("bundle transition", key="BND-FF-9", to="complete")
+    row = report(factory, "bundles-complete-awaiting-ship-by-order")["rows"][0]
+    assert row["po"] == "PO-1"
+    assert row["bundles"] == 1
+    assert row["pieces"] == 50
+
+
+def test_lines_not_active_roster(factory: Cli) -> None:
+    factory.sewing_line("L-FF", name="Line FF", operators=10)
+    operator(factory, "L-FF", "OP-FF-9", "B", 8000)
+    factory.ok("sewing-line transition", key="L-FF", to="idle")
+    check(factory, "lines-not-active-roster", line="L-FF", status="idle",
+        declared_operators=10, active_roster=1,
+    )
+
+
+def test_production_zero_output_entries(factory: Cli) -> None:
+    produce(factory, 0, entry_date="2026-03-18")
+    produce(factory, 0, entry_date="2026-03-19", hour=10)
+    produce(factory, 100, entry_date="2026-03-19", hour=11)
+    check(factory, "production-zero-output-entries-by-line", line="L-1", entries=2,
+        operator_hours=50, first_entry="2026-03-18", latest_entry="2026-03-19",
+    )
+
+
+def test_finishing_status_by_process_month(factory: Cli) -> None:
+    factory.finishing_entry("FIN-FF-9", process="iron", quantity=80, defects=1,
+        entry_date="2026-04-02",
+    )
+    check(factory, "finishing-status-by-process-month", process="iron",
+        status="open", entry_month="2026-04", entries=1, quantity=80, defects=1,
+    )
+
+
+def test_machine_count_and_labels_applied(factory: Cli) -> None:
+    factory.machine("M-FF", kind="overlock", line_id="L-1")
+    check(factory, "machine-count-by-line-kind", line="L-1", kind="overlock",
+        machines=1, active_machines=1, oldest_installed="2026-01-01",
+    )
+    factory.label_batch("LB-FF", label_count=500)
+    factory.ok("label-batch print", key="LB-FF")
+    factory.ok("label-batch transition", key="LB-FF", to="applied")
+    check(factory, "labels-applied-share-by-order", po="PO-1",
+        applied_labels=500, total_labels=500, ordered_pieces=1000,
+        applied_bp="5000",
+    )
