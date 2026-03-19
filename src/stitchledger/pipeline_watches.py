@@ -351,6 +351,38 @@ PIPELINE_WATCHES: dict[str, tuple[str, str]] = {
         "label_batches_void_without_reason",
         "SELECT COUNT(*) AS n FROM label_batches WHERE status = 'void' AND void_reason = ''",
     ),
+    "dq_cutplan_dimensions": (
+        "cut_plans_marker_or_plies_nonpositive",
+        "SELECT COUNT(*) AS n FROM cut_plans"
+        " WHERE marker_length_m COLLATE DEC <= '0' OR plies <= 0",
+    ),
+    "dq_bundle_stage_status": (
+        "bundles_stage_status_mismatch",
+        "SELECT COUNT(*) AS n FROM bundles"
+        " WHERE (stage = 'shipped' AND status != 'shipped')"
+        " OR (status = 'shipped' AND stage != 'shipped')",
+    ),
+    "dq_bundle_cancelled_plan": (
+        "open_bundles_on_cancelled_cut_plans",
+        "SELECT COUNT(*) AS n FROM bundles b"
+        " JOIN cut_plans cp ON cp.id = b.cut_plan_id"
+        " WHERE cp.status = 'cancelled' AND b.status IN ('open', 'rework')",
+    ),
+    "dq_operator_maintenance_line": (
+        "active_operators_on_maintenance_lines",
+        "SELECT COUNT(*) AS n FROM line_operators lo"
+        " JOIN sewing_lines sl ON sl.id = lo.line_id"
+        " WHERE sl.status = 'maintenance' AND lo.status = 'active'",
+    ),
+    "dq_production_hour": (
+        "production_entries_hour_out_of_range",
+        "SELECT COUNT(*) AS n FROM production_entries WHERE hour < 0 OR hour > 23",
+    ),
+    "dq_production_cancelled_order": (
+        "production_entries_on_cancelled_orders",
+        "SELECT COUNT(*) AS n FROM production_entries pe"
+        " JOIN purchase_orders po ON po.id = pe.po_id WHERE po.status = 'cancelled'",
+    ),
 }
 DQ_KINDS = frozenset(kind for kind in PIPELINE_WATCHES if kind.startswith("dq_"))
 PIPELINE_KINDS = tuple(PIPELINE_WATCHES)
