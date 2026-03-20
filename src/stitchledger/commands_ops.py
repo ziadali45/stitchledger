@@ -151,10 +151,11 @@ def ops_commands() -> list[Command]:
             ("integrity_issues",),
         ),
         ("query", "purchase-order lc-schedule", lc_schedule, ("overdue",)),
-        ("finance", "lc exposure", lc_exposure_board, ("lc_overdue", "under_scheduled_present")),
-        ("quality", "certificate risk-board", certificate_risk_board, ("expired_present",)),
+        ("finance_read", "lc exposure", lc_exposure_board,
+            ("lc_overdue", "under_scheduled_present")),
+        ("quality_read", "certificate risk-board", certificate_risk_board, ("expired_present",)),
         (
-            "finance",
+            "finance_read",
             "freight quote-board",
             freight_quote_board,
             ("stale_quotes_present", "lane_without_live_quote"),
@@ -165,7 +166,6 @@ def ops_commands() -> list[Command]:
                 ctx.db(), values["key"], to_status="claimed", actor=ctx.actor
             ),
             (KEY,),
-            mutation=True,
             help="claim a due LC milestone",
                 ),
         finance(
@@ -174,7 +174,6 @@ def ops_commands() -> list[Command]:
                 ctx.db(), values["key"], to_status="paid", actor=ctx.actor
             ),
             (KEY,),
-            mutation=True,
             help="mark a claimed LC milestone paid",
                 ),
         ("query", "purchase-order cost-variance", cost_variance, ("over_target",)),
@@ -219,7 +218,7 @@ def ops_commands() -> list[Command]:
             {"unless": "covered"},
         ),
         ("production", "cut-plan start", start_cutting),
-        ("quality", "capa-action verify", verify_capa, {"mutation": True}),
+        ("quality", "capa-action verify", verify_capa),
         (
             "query",
             "fabric shade-risk",
