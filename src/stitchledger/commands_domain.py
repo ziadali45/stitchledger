@@ -3,7 +3,15 @@
 from __future__ import annotations
 
 from stitchledger.command_types import Arg, Command, Context, num, opt, opt_num
-from stitchledger.commands_common import KEY, adapt, command_table, finance, quality, query, ref
+from stitchledger.commands_common import (
+    KEY,
+    adapt,
+    command_table,
+    finance_read,
+    quality_read,
+    query,
+    ref,
+)
 from stitchledger.domain_fabric import (
     inspect_roll,
     issue_reservation,
@@ -72,7 +80,7 @@ def domain_commands() -> list[Command]:
             (KEY,),
             help="size matrix versus PO quantity",
                 ),
-        finance(
+        finance_read(
             "style cost",
             _style_cost,
             (KEY, num("labour_rate_cents_per_minute"), opt_num("overhead_bp")),
@@ -92,7 +100,7 @@ def domain_commands() -> list[Command]:
         ("query", "sewing-line efficiency", line_efficiency),
         ("query", "sewing-line hourly", hourly_profile),
         ("query", "purchase-order reconciliation", cut_reconciliation),
-        quality(
+        quality_read(
             "purchase-order release-check",
             adapt(
                 shipment_release_check,
@@ -102,23 +110,22 @@ def domain_commands() -> list[Command]:
             (KEY,),
             help="AQL shipment release guard",
                 ),
-        quality("defect pareto", _defect_pareto, (opt("po"),), help="defect Pareto by code"),
+        quality_read("defect pareto", _defect_pareto, (opt("po"),), help="defect Pareto by code"),
         (
             "finance",
             "invoice pay",
             pay_invoice,
             {
-            "args": (KEY, Arg("amount", required=True, help="USD amount, e.g. 120.50")),
-            "mutation": True,
+            "args": (KEY, Arg("amount", required=True, help="USD amount, e.g. 120.50"))
             },
         ),
-        ("finance", "invoice ageing", invoice_ageing),
+        ("finance_read", "invoice ageing", invoice_ageing),
         (
-            "finance",
+            "finance_read",
             "invoice dunning",
             invoice_dunning_board,
             ("shipment_hold_recommended", "escalation_present", "reminders_due"),
         ),
-        ("finance", "buyer exposure", buyer_exposure),
+        ("finance_read", "buyer exposure", buyer_exposure),
         ("write", "purchase-order close", close_order),
     )

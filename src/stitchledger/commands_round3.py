@@ -65,7 +65,7 @@ def scheduling_commands() -> list[Command]:
         ("write", "shipment-booking reschedule", reschedule_booking),
         ("query", "schedule board", schedule_board, {"unless": "clear"}),
         (
-            "finance",
+            "finance_read",
             "freight-quote compare",
             quote_comparison,
             {"table": "purchase_orders", "unless": "quoted"},
