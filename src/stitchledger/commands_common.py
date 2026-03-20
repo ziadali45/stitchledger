@@ -19,12 +19,16 @@ from stitchledger.specs import BY_NAME
 
 # Permission-bound command rows.
 fabric = bound("fabric", mutation=True)
-finance = bound("finance")
+finance = bound("finance", mutation=True)
 production = bound("production", mutation=True)
+quality = bound("quality", mutation=True)
 # Read boards under a write permission: same permission, no mutation.
+# The plain binder name is the mutating one, so a new finance or
+# quality row is replay-safe by default and a read must say so.
 production_read = bound("production")
 fabric_read = bound("fabric")
-quality = bound("quality")
+finance_read = bound("finance")
+quality_read = bound("quality")
 query = bound("read")
 write = bound("write", mutation=True)
 approve = bound("approve", mutation=True)
@@ -296,10 +300,12 @@ def _bound_rows(binder: CommandRow) -> Callable[..., list[Command]]:
 # Permission-bound domain-row tables, mirroring the bound() row binders.
 fabric_rows = _bound_rows(fabric)
 finance_rows = _bound_rows(finance)
+finance_read_rows = _bound_rows(finance_read)
 production_rows = _bound_rows(production)
 production_read_rows = _bound_rows(production_read)
 fabric_read_rows = _bound_rows(fabric_read)
 quality_rows = _bound_rows(quality)
+quality_read_rows = _bound_rows(quality_read)
 query_rows = _bound_rows(query)
 write_rows = _bound_rows(write)
 approve_rows = _bound_rows(approve)
@@ -315,9 +321,11 @@ _ROW_BINDERS: dict[str, Callable[..., list[Command]]] = {
     "fabric": fabric_rows,
     "fabric_read": fabric_read_rows,
     "finance": finance_rows,
+    "finance_read": finance_read_rows,
     "production": production_rows,
     "production_read": production_read_rows,
     "quality": quality_rows,
+    "quality_read": quality_read_rows,
     "query": query_rows,
     "write": write_rows,
 }

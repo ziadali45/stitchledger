@@ -43,10 +43,10 @@ from stitchledger.domain_subcontract import (
 
 def penalty_commands() -> list[Command]:
     return command_table(
-        ("finance", "penalty accrue", accrue_penalties, {"mutation": True}),
-        ("finance", "penalty exposure", penalty_exposure, {"unless": "clear"}),
+        ("finance", "penalty accrue", accrue_penalties),
+        ("finance_read", "penalty exposure", penalty_exposure, {"unless": "clear"}),
         ("approve", "penalty-accrual waive", waive_accrual),
-        ("finance", "debit-note settle", settle_debit_note, {"mutation": True}),
+        ("finance", "debit-note settle", settle_debit_note),
     )
 
 
@@ -61,10 +61,10 @@ def sample_commands() -> list[Command]:
             Arg("decision", required=True, choices=("approved", "rejected", "revise")),
             req("decided_by"),
             req("decision_date"),
-            ), "mutation": True},
+            )},
         ),
         ("write", "sample resubmit", resubmit_sample),
-        ("quality", "fit-comment verify", verify_comment, {"mutation": True}),
+        ("quality", "fit-comment verify", verify_comment),
         ("query", "sample gate", approval_gate, {"table": "styles", "unless": "approved"}),
         ("query", "sample ageing", sample_ageing, {"unless": "clear"}),
     )
@@ -76,36 +76,38 @@ def incentive_commands() -> list[Command]:
             "finance",
             "incentive calculate",
             calculate_payouts,
-            {"table": "incentive_schemes", "mutation": True},
+            {"table": "incentive_schemes"},
         ),
-        ("finance", "incentive summary", payout_summary, {"unless": "summarised"}),
-        ("finance", "incentive simulate", scheme_simulation, {"table": "incentive_schemes"}),
+        ("finance_read", "incentive summary", payout_summary, {"unless": "summarised"}),
+        ("finance_read", "incentive simulate", scheme_simulation, {"table": "incentive_schemes"}),
         ("approve", "incentive-payout approve", approve_payout),
-        ("finance", "incentive-payout pay", pay_payout, {"mutation": True}),
+        ("finance", "incentive-payout pay", pay_payout),
     )
 
 
 def margin_commands() -> list[Command]:
     return command_table(
-        ("finance", "purchase-order margin", order_margin, {"unless": "healthy"}),
-        ("finance", "buyer profitability", buyer_profitability, {"unless": "healthy"}),
-        ("finance", "finance buyer-risk-board", buyer_risk_board, {"unless": "calm"}),
+        ("finance_read", "purchase-order margin", order_margin, {"unless": "healthy"}),
+        ("finance_read", "buyer profitability", buyer_profitability, {"unless": "healthy"}),
+        ("finance_read", "finance buyer-risk-board", buyer_risk_board, {"unless": "calm"}),
         (
-            "finance",
+            "finance_read",
             "buyer payment-profile",
             buyer_payment_profile,
             ("severe_overdue", "overdue_present"),
         ),
-        ("finance", "buyer credit-headroom", credit_headroom, ("over_limit", "proposed_exceeds")),
-        ("finance", "purchase-order margin-bridge", margin_bridge, {"unless": "already_at_target"}),
+        ("finance_read", "buyer credit-headroom", credit_headroom,
+            ("over_limit", "proposed_exceeds")),
+        ("finance_read", "purchase-order margin-bridge", margin_bridge,
+            {"unless": "already_at_target"}),
     )
 
 
 def quality_econ_commands() -> list[Command]:
     return command_table(
-        ("quality", "quality cost", cost_of_quality, {"unless": "within_budget"}),
-        ("quality", "quality defect-cost", defect_cost, {"unless": "costed"}),
-        ("quality", "purchase-order audit-readiness", audit_readiness, {"unless": "ready"}),
+        ("quality_read", "quality cost", cost_of_quality, {"unless": "within_budget"}),
+        ("quality_read", "quality defect-cost", defect_cost, {"unless": "costed"}),
+        ("quality_read", "purchase-order audit-readiness", audit_readiness, {"unless": "ready"}),
     )
 
 
@@ -122,21 +124,23 @@ def subcontract_commands() -> list[Command]:
         ("write", "subcontract-order receive", receive_subcontract),
         ("write", "subcontract-order close", close_subcontract),
         ("query", "subcontract board", subcontract_board, {"unless": "on_track"}),
-        ("finance", "subcontract vendor-scorecard", vendor_scorecard_board, ("probation_present",)),
+        ("finance_read", "subcontract vendor-scorecard", vendor_scorecard_board,
+            ("probation_present",)),
         (
-            "finance",
+            "finance_read",
             "subcontract exposure",
             subcontract_exposure_board,
             ("overdue_exposure", "concentrated_exposure"),
         ),
-        ("finance", "subcontract process-yield", process_yield_board, ("high_reject_present",)),
+        ("finance_read", "subcontract process-yield", process_yield_board,
+            ("high_reject_present",)),
     )
 
 
 def certification_commands() -> list[Command]:
     return command_table(
-        ("quality", "operator-certification renew", renew_certification, {"mutation": True}),
-        ("quality", "certification board", certification_board, {"unless": "covered"}),
+        ("quality", "operator-certification renew", renew_certification),
+        ("quality_read", "certification board", certification_board, {"unless": "covered"}),
     )
 
 
