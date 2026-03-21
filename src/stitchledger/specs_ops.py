@@ -12,15 +12,15 @@ OPS_ENTITIES: tuple[Entity, ...] = entities(
     "cut-plan | code po_id:ref=purchase_orders marker_length_m:decimal=0..100 plies:pos "
     "efficiency_bp:bp=0 planned_qty:pos status:status=planned/cutting/cut/cancelled | "
     "planned>cutting,cancelled cutting>cut,cancelled cut> cancelled> | create=production "
-    "guarded_to=cutting",
+    "guarded_to=cutting validators=cutplan_floor",
     "bundle | code cut_plan_id:ref=cut_plans colour size quantity:pos "
     "stage:choice=cut/sewing/finishing/packing/shipped@cut "
     "status:status=open/complete/rework/shipped/short | open>complete,rework,short "
     "rework>open,complete,short complete>shipped short> shipped> | create=production "
-    "guarded_to=shipped",
+    "guarded_to=shipped validators=bundle_quantity",
     "sewing-line | code name operators:pos shift_minutes:pos=480 "
     "status:status=active/idle/maintenance | active>idle,maintenance idle>active,maintenance "
-    "maintenance>active,idle | create=production",
+    "maintenance>active,idle | create=production validators=line_roster",
     "line-operator | line_id:ref=sewing_lines operator_code name skill_grade:choice=A/B/C/D@B "
     "efficiency_bp:bp=7000 status:status=active/absent/left | active>absent,left "
     "absent>active,left left> | create=production created=no",
@@ -32,7 +32,8 @@ OPS_ENTITIES: tuple[Entity, ...] = entities(
     "accept_no:nonneg=0 reject_no:pos defects_found:nonneg=0 "
     "result:choice=pending/accept/reject@pending inspector? inspected_date?:date "
     "status:status=open/closed | open>closed closed> | create=quality "
-    "guarded=sample_size,accept_no,reject_no,defects_found,result guarded_to=closed",
+    "guarded=sample_size,accept_no,reject_no,defects_found,result guarded_to=closed "
+    "validators=inspection_floor",
     "defect-record | inspection_id:ref=inspections defect_code "
     "category:choice=stitching/fabric/measurement/appearance/trim/labelling/packing@stitching "
     "count:pos severity:choice=critical/major/minor@major |  | create=quality status=none "
@@ -43,16 +44,16 @@ OPS_ENTITIES: tuple[Entity, ...] = entities(
     "carton | code po_id:ref=purchase_orders colour size_mix quantity:pos "
     "gross_weight_kg?:decimal=0..1000 status:status=packed/labelled/shipped/held | "
     "packed>labelled,held labelled>shipped,held held>packed,labelled shipped> | "
-    "create=production guarded_to=shipped",
+    "create=production guarded_to=shipped validators=carton_reassign",
     "shipment | code po_id:ref=purchase_orders ship_date:date "
     "method:choice=sea/air/road/rail/courier@sea quantity:pos tracking_ref? "
     "status:status=booked/loaded/in_transit/delivered/cancelled | booked>loaded,cancelled "
-    "loaded>in_transit in_transit>delivered delivered> cancelled>",
+    "loaded>in_transit in_transit>delivered delivered> cancelled> | validators=shipment_floor",
     "invoice | code buyer_id:ref=buyers po_id:ref=purchase_orders amount_cents:cents "
     "issued_date:date due_date:date paid_cents:cents=0 "
     "status:status=issued/part_paid/paid/overdue/void | issued>part_paid,paid,overdue,void "
     "part_paid>paid,overdue overdue>part_paid,paid paid> void> | create=finance "
-    "guarded=paid_cents guarded_to=part_paid,paid",
+    "guarded=paid_cents guarded_to=part_paid,paid validators=invoice_floor",
     "certificate | code "
     "kind:choice=social_audit/quality_system/organic/recycled/chemical/fire_safety@social_audit "
     "issuer scope? issued_date:date expiry_date:date "

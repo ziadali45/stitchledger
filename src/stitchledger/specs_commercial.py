@@ -10,19 +10,19 @@ COMMERCIAL_ENTITIES: tuple[Entity, ...] = entities(
     "amount_cents:cents=0 accrued_date:date waiver_reason? "
     "status:status=accrued/invoiced/waived/settled | accrued>invoiced,waived invoiced>settled "
     "waived> settled> | create=finance guarded=amount_cents,waiver_reason "
-    "guarded_to=invoiced,waived,settled",
+    "guarded_to=invoiced,waived,settled validators=penalty_reassign",
     "debit-note | code po_id:ref=purchase_orders amount_cents:cents=0 paid_cents:cents=0 "
     "reason?:text=late+delivery+penalty issued_date:date "
     "status:status=issued/accepted/disputed/settled | issued>accepted,disputed "
     "accepted>settled,disputed disputed>accepted settled> | create=finance "
-    "guarded=amount_cents,paid_cents guarded_to=settled",
+    "guarded=amount_cents,paid_cents guarded_to=settled validators=debit_reassign",
     "sample | code style_id:ref=styles po_id?:ref=purchase_orders "
     "kind:choice=proto/fit/pp/size_set/shipment@fit sent_date:date due_date:date "
     "round_no:nonneg=1 decision_date? decided_by? comments? "
     "status:status=sent/approved/rejected/revise/withdrawn | "
     "sent>approved,rejected,revise,withdrawn revise>sent,withdrawn rejected>sent,withdrawn "
     "approved> withdrawn> | guarded=round_no,decision_date,decided_by "
-    "guarded_to=approved,rejected,revise,sent",
+    "guarded_to=approved,rejected,revise,sent validators=sample_reassign",
     "fit-comment | code sample_id:ref=samples area comment "
     "severity:choice=minor/major/critical@major status:status=open/addressed/verified | "
     "open>addressed addressed>verified,open verified> | create=quality guarded_to=verified",
@@ -43,7 +43,7 @@ COMMERCIAL_ENTITIES: tuple[Entity, ...] = entities(
     "rejected_qty:nonneg=0 status:status=sent/partially_received/received/closed/cancelled | "
     "sent>partially_received,received,cancelled partially_received>received,closed,cancelled "
     "received>closed closed> cancelled> | guarded=received_qty,rejected_qty "
-    "guarded_to=partially_received,received,closed",
+    "guarded_to=partially_received,received,closed validators=subcontract_floor",
     "operator-certification | code operator_code "
     "skill:choice=sewing/overlock/flatlock/quality/cutting/pressing "
     "level:choice=basic/intermediate/advanced@basic issued_date:date expiry_date:date "
