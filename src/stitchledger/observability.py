@@ -13,6 +13,8 @@ import sentry_sdk
 import structlog
 from prometheus_client import CollectorRegistry, Counter, Gauge, generate_latest
 
+from stitchledger.errors import fail
+
 _registry = CollectorRegistry()
 COMMANDS = Counter(
     "stitchledger_commands_total", "CLI commands by outcome", ["outcome"], registry=_registry
@@ -22,6 +24,8 @@ _configured = False
 
 def configure_logging(level: str = "INFO") -> None:
     global _configured
+    if level not in ("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"):
+        fail("bad_log_level", f"log level {level!r} is not a known level")
     logging.basicConfig(level=getattr(logging, level), stream=sys.stderr, format="%(message)s")
     structlog.configure(
         processors=[
@@ -48,7 +52,10 @@ def init_sentry(dsn: str) -> bool:
     if not dsn:
         return False
     # PII collection stays at the SDK default (off); no user data is sent.
-    sentry_sdk.init(dsn=dsn, traces_sample_rate=0.0)
+    try:
+        sentry_sdk.init(dsn=dsn, traces_sample_rate=0.0)
+    except Exception as exc:  # SDK raises its own BadDsn family
+        fail("bad_sentry_dsn", f"SENTRY_DSN is not usable: {exc}")
     return True
 
 

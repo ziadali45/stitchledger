@@ -49,7 +49,7 @@ from stitchledger.specs_ops import STAGES
 def _overhead_bp(ctx: Context, values: dict[str, object]) -> object:
     if values.get("overhead_bp") is not None:
         return values["overhead_bp"]
-    return int(ctx.db().get_setting("overhead_bp_default") or "1000")
+    return ctx.db().setting_int("overhead_bp_default", 1000)
 
 
 def _style_cost(ctx: Context, values: dict[str, object]) -> Payload:

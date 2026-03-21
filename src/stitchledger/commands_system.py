@@ -145,9 +145,9 @@ def _pipeline_run(ctx: Context, values: dict[str, object]) -> tuple[Payload, int
     # is a consistent snapshot and a crash cannot leave an executed
     # run with no lineage row (or a row for a count never taken).
     with session.transaction():
-        warn_days = session.get_setting("certificate_warn_days", "90")
+        warn_days = session.setting_int("certificate_warn_days", 90)
         violations = session.scalar_int(
-            sql, {"as_of": as_of.isoformat(), "warn_days": int(warn_days or "90")}
+            sql, {"as_of": as_of.isoformat(), "warn_days": warn_days}
         )
         summary: dict[str, object] = {summary_key: violations}
         summary["as_of"] = as_of.isoformat()

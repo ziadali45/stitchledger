@@ -8,6 +8,7 @@ replay and error mapping live here once, not per command.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
 import json
 import sqlite3
@@ -188,6 +189,12 @@ _PARSER_CACHE_LIMIT = 4
 _PARSER_CACHE: dict[tuple[Command, ...], argparse.ArgumentParser] = {}
 
 
+def _emit_refusal(settings: Settings, payload: Payload) -> None:
+    """Render a refusal; a closed stderr pipe must not mask its code."""
+    with contextlib.suppress(BrokenPipeError):
+        emit(settings, payload, error=True)
+
+
 def dispatch(commands: Sequence[Command], argv: Sequence[str]) -> int:
     # Building 250+ argparse subparsers per invocation dominates runtime;
     # cache by the immutable command table itself, never by object id
@@ -209,13 +216,20 @@ def dispatch(commands: Sequence[Command], argv: Sequence[str]) -> int:
     if command is None:
         parser.print_help(sys.stderr)
         return 2
-    settings = Settings.from_env(db=args.db, json_output=bool(args.json))
-    configure_logging(settings.log_level)
-    init_sentry(settings.sentry_dsn)
-    values: dict[str, object] = {arg.name: getattr(args, arg.name) for arg in command.args}
+    # Settings, logging and error-tracking setup run inside the
+    # envelope: a bad log level or DSN is unusable environment with
+    # a typed code and exit 2, never a traceback before dispatch.
+    # The fallback settings keep the requested output shape for
+    # rendering that refusal itself.
+    settings = Settings(json_output=bool(args.json))
     ctx = Context(settings=settings, actor=str(getattr(args, "actor", "") or ""))
+    values: dict[str, object] = {arg.name: getattr(args, arg.name) for arg in command.args}
     key = str(getattr(args, "idempotency_key", "") or "")
     try:
+        settings = Settings.from_env(db=args.db, json_output=bool(args.json))
+        ctx.settings = settings
+        configure_logging(settings.log_level)
+        init_sentry(settings.sentry_dsn)
         if command.needs_db:
             creating = command.path == ("init",)
             ctx.session = Session.connect(settings.db_path, create=creating)
@@ -254,21 +268,24 @@ def dispatch(commands: Sequence[Command], argv: Sequence[str]) -> int:
         get_logger().info("command", command=command.name, outcome=code)
         return code
     except StitchError as exc:
-        emit(settings, exc.payload(), error=True)
+        _emit_refusal(settings, exc.payload())
         record_command("refused")
         return exc.exit_code
     except sqlite3.Error as exc:
         # Locked/corrupt/missing-table databases are an unusable
         # environment, not a crash: stable code, envelope, exit 2.
-        emit(settings, unusable("db_error", f"database error: {exc}").payload(), error=True)
-        record_command("refused")
-        return 2
-    except OSError as exc:
-        emit(settings, unusable("io_error", f"file error: {exc}").payload(), error=True)
+        _emit_refusal(settings, unusable("db_error", f"database error: {exc}").payload())
         record_command("refused")
         return 2
     except BrokenPipeError:
+        # A downstream reader closed the pipe (``| head``): the
+        # answer was produced, so this is exit 0, and it must be
+        # caught before OSError, its parent class.
         return 0
+    except OSError as exc:
+        _emit_refusal(settings, unusable("io_error", f"file error: {exc}").payload())
+        record_command("refused")
+        return 2
     finally:
         if ctx.session is not None:
             ctx.session.close()
