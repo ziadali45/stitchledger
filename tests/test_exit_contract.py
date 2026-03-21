@@ -92,3 +92,35 @@ def test_health_payload_is_json_envelope(cli: Cli) -> None:
     code, payload, _ = cli.run("health", actor=None)
     assert code == 0
     assert json.loads(json.dumps(payload))["status"] == "ok"
+
+
+def _set_schema_version(cli: Cli, version: int) -> None:
+    with sqlite3.connect(cli.db_path) as conn:
+        conn.execute("DELETE FROM schema_meta")
+        conn.execute("INSERT INTO schema_meta(version) VALUES (?)", (version,))
+
+
+def test_schema_drift_refuses_and_health_reports_it(factory: Cli) -> None:
+    from stitchledger.migrations import LATEST_VERSION
+
+    _set_schema_version(factory, LATEST_VERSION - 1)
+    refused = factory.unusable("buyer list")
+    assert isinstance(refused, dict)
+    assert refused["error"] == "schema_drift"
+    assert refused["details"]["schema_version"] == LATEST_VERSION - 1
+    health = factory.negative("health", actor=None)
+    assert health["status"] == "schema_behind"
+    assert health["schema_version"] == LATEST_VERSION - 1
+    _set_schema_version(factory, LATEST_VERSION)
+    assert factory.ok("buyer list")["total"] == 1
+
+
+def test_schema_ahead_also_refuses(factory: Cli) -> None:
+    from stitchledger.migrations import LATEST_VERSION
+
+    _set_schema_version(factory, LATEST_VERSION + 5)
+    health = factory.negative("health", actor=None)
+    assert health["status"] == "schema_ahead"
+    refused = factory.unusable("buyer list")
+    assert isinstance(refused, dict)
+    assert refused["error"] == "schema_drift"
