@@ -515,6 +515,35 @@ class Session:
         get_setting_row = self.fetchone("SELECT value FROM settings WHERE key = ?", (key,))
         return str(get_setting_row["value"]) if get_setting_row else default
 
+    def setting_int(self, key: str, default: int) -> int:
+        """Integer setting, typed refusal when the stored value is corrupt.
+
+        Settings validate on write, but a hand-edited or legacy row
+        must fail as unusable environment (exit 2), never as a bare
+        ValueError traceback at the command boundary.
+        """
+        raw = self.get_setting(key)
+        if not raw:
+            return default
+        try:
+            return int(raw)
+        except ValueError:
+            raise unusable(
+                "corrupt_setting", f"setting {key} is not an integer: {raw!r}", key=key
+            ) from None
+
+    def setting_decimal(self, key: str, default: str) -> Decimal:
+        """Decimal setting with the same corrupt-row contract as ints."""
+        raw = self.get_setting(key)
+        if not raw:
+            return Decimal(default)
+        try:
+            return Decimal(raw)
+        except InvalidOperation:
+            raise unusable(
+                "corrupt_setting", f"setting {key} is not a decimal: {raw!r}", key=key
+            ) from None
+
     def set_setting(self, key: str, value: str, *, actor: str = "") -> None:
         """Settings writes use the same audited path as every other write."""
         with self.transaction():
