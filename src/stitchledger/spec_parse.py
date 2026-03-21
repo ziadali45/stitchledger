@@ -7,7 +7,7 @@ live in :mod:`stitchledger.spec_types`. Parsing never generates DDL.
 
 from __future__ import annotations
 
-from stitchledger.spec_types import ROLE_PERMISSIONS, Entity
+from stitchledger.spec_types import ROLE_PERMISSIONS, UPDATE_VALIDATORS, Entity
 
 
 def _table_for(name: str) -> str:
@@ -59,7 +59,8 @@ def _parse_entity(declared: str) -> Entity:
             if not separator or key in options:
                 raise ValueError(f"entity {name}: bad option token {token!r}")
             options[key] = value
-    unknown = set(options) - {"table", "create", "status", "created", "guarded", "guarded_to"}
+    unknown = set(options) - {"table", "create", "status", "created", "guarded",
+                              "guarded_to", "validators"}
     if unknown:
         raise ValueError(f"entity {name}: unknown options {sorted(unknown)}")
     status_field = options.get("status", "status")
@@ -75,12 +76,18 @@ def _parse_entity(declared: str) -> Entity:
         guarded_transitions=(
             tuple(options.get("guarded_to", "").split(",")) if "guarded_to" in options else ()
         ),
+        update_validators=(
+            tuple(options.get("validators", "").split(",")) if "validators" in options else ()
+        ),
     )
     permissions = set().union(*ROLE_PERMISSIONS.values())
     if entity.create_permission not in permissions:
         raise ValueError(f"entity {name}: unknown create permission {entity.create_permission!r}")
     if options.get("created", "yes") not in ("yes", "no"):
         raise ValueError(f"entity {name}: created must be yes or no")
+    bad_validators = [item for item in entity.update_validators if item not in UPDATE_VALIDATORS]
+    if bad_validators:
+        raise ValueError(f"entity {name}: unknown update validators {bad_validators}")
     missing = [item for item in entity.guarded_fields if entity.field(item) is None]
     if missing:
         raise ValueError(f"entity {name}: guarded fields not declared: {missing}")

@@ -176,6 +176,18 @@ class Field:
         return tuple(cls.parse(token) for token in spec.split())
 
 
+# Update validators an entity row may declare (``validators=`` in the
+# spec grammar). The implementations live in records.py; naming the
+# set here lets the parser refuse a misspelled validator at import
+# instead of silently skipping a cross-entity floor on update.
+UPDATE_VALIDATORS = frozenset({
+    "buyer_currency", "bundle_quantity", "carton_reassign", "cutplan_floor",
+    "debit_reassign", "inspection_floor", "invoice_floor", "lc_terms",
+    "line_roster", "penalty_reassign", "po_floor", "po_reassign",
+    "roll_floor", "sample_reassign", "shipment_floor", "subcontract_floor",
+})
+
+
 @dataclass(frozen=True)
 class Entity:
     name: str
@@ -191,6 +203,10 @@ class Entity:
     # Status targets owned by a domain command (pay, inspect, issue):
     # generic transition never offers them.
     guarded_transitions: tuple[str, ...] = ()
+    # Cross-entity floors/reassignment rules generic update enforces
+    # against the merged row (invoice amount over paid, roll length
+    # over reservations); implementations in records.py.
+    update_validators: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if isinstance(self.fields, str):
