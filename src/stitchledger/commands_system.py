@@ -73,15 +73,18 @@ def _init(ctx: Context, values: dict[str, object]) -> Payload:
     }
 
 
-def _health(ctx: Context, values: dict[str, object]) -> Payload:
+def _health(ctx: Context, values: dict[str, object]) -> tuple[Payload, int]:
     session = ctx.db()
-    return health_check(
+    payload = health_check(
         session.table_counts(),
         session.schema_version(),
         LATEST_VERSION,
         __version__,
         session.get_setting("factory_name"),
     )
+    # Drift is a negative answer: probes keying on exit code alone
+    # must see it without parsing the payload.
+    return payload, 0 if payload["status"] == "ok" else 1
 
 
 def _metrics(ctx: Context, values: dict[str, object]) -> Payload:
