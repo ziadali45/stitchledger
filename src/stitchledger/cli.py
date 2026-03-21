@@ -51,6 +51,7 @@ __all__ = [
 ]
 from stitchledger.config import Settings
 from stitchledger.errors import StitchError, fail, refuse, unusable
+from stitchledger.migrations import LATEST_VERSION
 from stitchledger.observability import configure_logging, get_logger, init_sentry, record_command
 from stitchledger.records import require_actor
 from stitchledger.render import Payload, emit, jsonable
@@ -235,6 +236,20 @@ def dispatch(commands: Sequence[Command], argv: Sequence[str]) -> int:
             ctx.session = Session.connect(settings.db_path, create=creating)
             if not creating and ctx.session.schema_version() == 0:
                 fail("db_not_initialised", "database has no schema; run init first")
+            if not creating and command.path != ("health",):
+                # Any drift from the shipped schema refuses typed:
+                # running domain SQL against an older or newer shape
+                # would answer from tables this build does not know.
+                # Health stays reachable to report the drift itself.
+                drifted = ctx.session.schema_version()
+                if drifted != LATEST_VERSION:
+                    fail(
+                        "schema_drift",
+                        f"database schema {drifted} does not match {LATEST_VERSION};"
+                        " run init to migrate",
+                        schema_version=drifted,
+                        latest_schema=LATEST_VERSION,
+                    )
         if command.needs_actor and command.path != ("init",):
             require_actor(ctx.db(), ctx.actor, command.permission)
             ctx.db().actor = ctx.actor

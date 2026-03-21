@@ -96,7 +96,11 @@ def health_check(
     rows or actor details.
     """
     return {
-        "status": "ok" if schema_version == latest_schema else "schema_behind",
+        "status": (
+            "ok"
+            if schema_version == latest_schema
+            else "schema_behind" if schema_version < latest_schema else "schema_ahead"
+        ),
         "version": version,
         "schema_version": schema_version,
         "latest_schema": latest_schema,
