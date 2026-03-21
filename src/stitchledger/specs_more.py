@@ -31,7 +31,7 @@ MORE_ENTITIES: tuple[Entity, ...] = entities(
     "lc-milestone | code po_id:ref=purchase_orders name pct_bp:bp=0 amount_cents:cents=0 "
     "due_date:date status:status=pending/due/claimed/paid/overdue | pending>due,overdue "
     "due>claimed,overdue overdue>claimed claimed>paid paid> | create=finance "
-    "guarded=amount_cents guarded_to=claimed,paid",
+    "guarded=amount_cents guarded_to=claimed,paid validators=lc_terms",
     "capa-action | code finding_id:ref=audit_findings action owner? due_date:date evidence? "
     "status:status=open/in_progress/done/verified/overdue | open>in_progress,overdue "
     "in_progress>done,overdue overdue>in_progress,done done>verified,in_progress verified> | "
