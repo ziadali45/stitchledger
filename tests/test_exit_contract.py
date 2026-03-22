@@ -124,3 +124,22 @@ def test_schema_ahead_also_refuses(factory: Cli) -> None:
     refused = factory.unusable("buyer list")
     assert isinstance(refused, dict)
     assert refused["error"] == "schema_drift"
+
+
+def test_last_active_admin_cannot_be_suspended_or_demoted(cli: Cli) -> None:
+    suspended = cli.refused("actor transition", key="amina", to="suspended", error="last_admin")
+    assert suspended["details"]["actor"] == "amina"
+    demoted = cli.refused("actor update", key="amina", role="viewer", error="last_admin")
+    assert demoted["details"]["actor"] == "amina"
+    cli.create("actor", "second-admin", name="Second", role="admin")
+    moved = cli.ok("actor transition", key="amina", to="suspended", actor="second-admin")
+    assert moved["status"] == "suspended"
+
+
+def test_init_refuses_existing_non_admin_actor(cli: Cli) -> None:
+    cli.create("actor", "vera", name="Vera", role="viewer")
+    refused = cli.refused("init", actor_name="vera", error="actor_not_admin", actor=None)
+    assert refused["details"]["role"] == "viewer"
+    again = cli.ok("init", actor_name="amina", actor=None)
+    assert again["actor_created"] is False
+    assert again["actor_role"] == "admin"

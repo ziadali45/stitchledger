@@ -380,6 +380,27 @@ def _sample_reassign(
         _guard_refuse(entity, "due_date", "precedes the sent date", merged["sent_date"])
 
 
+def _other_active_admins(session: Session, actor_id: int) -> int:
+    return session.scalar_int(
+        "SELECT COUNT(*) AS n FROM actors WHERE role = 'admin'"
+        " AND status = 'active' AND id != ?",
+        (actor_id,),
+    )
+
+
+def _last_admin(
+    session: Session, entity: Entity, current: Row, merged: Row, changed: frozenset[str]
+) -> None:
+    """Demoting the last active admin would lock out administration."""
+    if (
+        "role" in changed
+        and row_text(current, "role") == "admin"
+        and row_text(current, "status") == "active"
+        and _other_active_admins(session, row_int(current, "id")) == 0
+    ):
+        refuse("last_admin", "the last active admin cannot be demoted", actor=current["code"])
+
+
 UPDATE_VALIDATOR_FNS: dict[str, Validator] = {
     "buyer_currency": _buyer_currency,
     "bundle_quantity": _bundle_quantity,
@@ -388,6 +409,7 @@ UPDATE_VALIDATOR_FNS: dict[str, Validator] = {
     "debit_reassign": _debit_reassign,
     "inspection_floor": _inspection_floor,
     "invoice_floor": _invoice_floor,
+    "last_admin": _last_admin,
     "lc_terms": _lc_terms,
     "line_roster": _line_roster,
     "penalty_reassign": _penalty_reassign,
@@ -468,6 +490,17 @@ def transition_record(
         current = get_record(session, entity, key)
         current_status = row_text(current, entity.status_field)
         allowed = entity.transitions.get(current_status, ())
+        if (
+            entity.name == "actor"
+            and to_status == "suspended"
+            and row_text(current, "role") == "admin"
+            and _other_active_admins(session, row_int(current, "id")) == 0
+        ):
+            refuse(
+                "last_admin",
+                "the last active admin cannot be suspended",
+                actor=current["code"],
+            )
         if to_status not in allowed:
             raise bad_transition(
                 f"{entity.name} cannot move {current_status} -> {to_status}",
