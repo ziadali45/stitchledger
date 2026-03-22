@@ -12,7 +12,7 @@ from datetime import date
 from stitchledger import __version__
 from stitchledger import validate as v
 from stitchledger.command_types import Arg, Command, Context, bound, num, opt, req
-from stitchledger.errors import fail
+from stitchledger.errors import fail, refuse
 from stitchledger.migrations import LATEST_VERSION
 from stitchledger.observability import health_check, metrics_text
 from stitchledger.pipeline_watches import DQ_KINDS, PIPELINE_KINDS, PIPELINE_WATCHES
@@ -43,7 +43,21 @@ def _init(ctx: Context, values: dict[str, object]) -> Payload:
     session = ctx.db()
     actor = v.require_code(values["actor_name"], "actor")
     version = session.migrate()
-    existing = session.fetchone("SELECT code, role FROM actors WHERE code = ?", (actor,))
+    existing = session.fetchone(
+        "SELECT code, role, status FROM actors WHERE code = ?", (actor,)
+    )
+    if existing is not None and (existing["role"] != "admin" or existing["status"] != "active"):
+        # Init bootstraps an admin; naming an existing non-admin (or
+        # suspended admin) must not report success while leaving the
+        # factory without the administrator the caller asked for.
+        refuse(
+            "actor_not_admin",
+            f"actor {actor!r} already exists as {existing['role']}"
+            f" ({existing['status']}), not an active admin",
+            actor=actor,
+            role=str(existing["role"]),
+            status=str(existing["status"]),
+        )
     created = False
     if existing is None:
         session.insert(
@@ -69,6 +83,7 @@ def _init(ctx: Context, values: dict[str, object]) -> Payload:
         "schema_version": version,
         "actor": actor,
         "actor_created": created,
+        "actor_role": "admin",
         "version": __version__,
     }
 

@@ -9,7 +9,8 @@ CORE_ENTITIES: tuple[Entity, ...] = entities(
     "actor | code name "
     "role:choice=admin/manager/merchandiser/storekeeper/supervisor/"
     "inspector/operator/viewer@operator "
-    "status:status=active/suspended | active>suspended suspended>active | create=admin",
+    "status:status=active/suspended | active>suspended suspended>active | create=admin "
+    "validators=last_admin",
     "buyer | code name country? currency:choice=USD/EUR/GBP@USD contact_email?:email "
     "payment_terms_days:pos=30 status:status=active/on_hold/closed | active>on_hold,closed "
     "on_hold>active,closed closed> | validators=buyer_currency",
