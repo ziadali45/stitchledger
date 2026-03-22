@@ -183,7 +183,7 @@ class Field:
 UPDATE_VALIDATORS = frozenset({
     "buyer_currency", "bundle_quantity", "carton_reassign", "cutplan_floor",
     "debit_reassign", "inspection_floor", "invoice_floor", "lc_terms",
-    "line_roster", "penalty_reassign", "po_floor", "po_reassign",
+    "last_admin", "line_roster", "penalty_reassign", "po_floor", "po_reassign",
     "roll_floor", "sample_reassign", "shipment_floor", "subcontract_floor",
 })
 
