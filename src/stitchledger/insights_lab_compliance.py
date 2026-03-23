@@ -42,11 +42,12 @@ LAB_COMPLIANCE_REPORTS: tuple[Report, ...] = reports(
     "SUM(CASE WHEN ft.verdict = 'fail' THEN 1 ELSE 0 END) AS failures "
     + rt.FABRIC_TEST_ROLL_FROM + "GROUP BY fr.code, ft.kind HAVING COUNT(ft.id) > 1 "
     "ORDER BY failures DESC, tests DESC, roll, ft.kind",
-    "inspection-reject-share-by-kind-month | Inspection reject share by kind and month | "
+    "inspection-reject-share-by-kind-month | Inspection reject share by kind and month | "  # noqa: S608
     "SELECT kind, strftime('%Y-%m', inspected_date) AS inspected_month, "
     "COUNT(*) AS inspections, "
     "SUM(CASE WHEN result = 'reject' THEN 1 ELSE 0 END) AS rejected, "
-    "SUM(CASE WHEN result = 'reject' THEN 1 ELSE 0 END) * 10000 / COUNT(*) AS reject_bp, "
+    + rt.bp("SUM(CASE WHEN result = 'reject' THEN 1 ELSE 0 END)", "COUNT(*)", "reject_bp")
+    + ", "
     "SUM(defects_found) AS defects FROM inspections "
     "WHERE status = 'closed' AND inspected_date != '' "
     "GROUP BY kind, inspected_month ORDER BY inspected_month DESC, reject_bp DESC, kind",
@@ -127,8 +128,8 @@ QUALITY_OPERATION_REPORTS: tuple[Report, ...] = reports(
     "GROUP BY fe.process, po.code ORDER BY pieces DESC, fe.process, po",
     "production-dhu-by-line-week | Defects per hundred by sewing line and week | "
     "SELECT sl.code AS line, strftime('%Y-%W', pe.entry_date) AS entry_week, "
-    + rt.PRODUCED_DEFECTS_SUM + "SUM(pe.defects) * 10000 / SUM(pe.produced) AS dhu_bp "
-    "FROM production_entries pe JOIN sewing_lines sl ON sl.id = pe.line_id "
+    + rt.PRODUCED_DEFECTS_SUM + rt.bp("SUM(pe.defects)", "SUM(pe.produced)", "dhu_bp")
+    + "FROM production_entries pe JOIN sewing_lines sl ON sl.id = pe.line_id "
     "WHERE pe.produced > 0 GROUP BY sl.code, entry_week "
     "ORDER BY entry_week DESC, dhu_bp DESC, line",
     "bundle-open-by-colour-size-stage | Open bundle pieces by colour, size and stage | "
@@ -138,7 +139,7 @@ QUALITY_OPERATION_REPORTS: tuple[Report, ...] = reports(
     "cut-plan-efficiency-by-order-status | Cut plan efficiency by order and plan status | "
     "SELECT po.code AS po, cp.status, COUNT(cp.id) AS plans, "
     "SUM(cp.planned_qty) AS planned_pieces, "
-    "SUM(cp.efficiency_bp) / COUNT(cp.id) AS avg_efficiency_bp, "
+    "dec_avg(cp.efficiency_bp, 0) AS avg_efficiency_bp, "
     "MIN(cp.efficiency_bp) AS worst_efficiency_bp FROM cut_plans cp "
     "JOIN purchase_orders po ON po.id = cp.po_id WHERE cp.status != 'cancelled' "
     "GROUP BY po.code, cp.status ORDER BY avg_efficiency_bp, po, cp.status",
@@ -202,7 +203,7 @@ LABEL_SAMPLE_REPORTS: tuple[Report, ...] = reports(
     "subcontract-rejected-by-vendor-process | Subcontract rejection share by vendor and process | "
     "SELECT vendor, process, COUNT(*) AS orders, SUM(quantity) AS sent, "
     "SUM(received_qty) AS received, SUM(rejected_qty) AS rejected, "
-    "SUM(rejected_qty) * 10000 / SUM(quantity) AS rejected_bp "
-    "FROM subcontract_orders WHERE status != 'cancelled' AND quantity > 0 "
+    + rt.bp("SUM(rejected_qty)", "SUM(quantity)", "rejected_bp")
+    + "FROM subcontract_orders WHERE status != 'cancelled' AND quantity > 0 "
     "GROUP BY vendor, process ORDER BY rejected_bp DESC, vendor, process",
 )

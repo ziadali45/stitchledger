@@ -83,13 +83,14 @@ ROUND6_REPORTS: tuple[Report, ...] = reports(
     "inspection-sample-coverage | Sample share of lot by inspection kind and result | SELECT "
     "kind, result, COUNT(*) AS inspections, SUM(lot_size) AS lot_pieces, "
     "SUM(sample_size) AS sampled, "
-    "ROUND(SUM(sample_size) * 100.0 / NULLIF(SUM(lot_size), 0), 2) AS sample_pct, "
+    + rt.pct("SUM(sample_size)", "SUM(lot_size)", "sample_pct") + ", "
     + rt.DEFECT_SUM_FROM + "GROUP BY kind, result ORDER BY kind, result",
     "defect-critical-share-by-category | Critical share of defect counts by category | SELECT "
     "category, SUM(count) AS defects, "
     "SUM(CASE WHEN severity = 'critical' THEN count ELSE 0 END) AS critical, "
-    "ROUND(SUM(CASE WHEN severity = 'critical' THEN count ELSE 0 END) * 100.0 "
-    "/ NULLIF(SUM(count), 0), 2) AS critical_pct FROM defect_records "
+    + rt.pct("SUM(CASE WHEN severity = 'critical' THEN count ELSE 0 END)",
+             "SUM(count)", "critical_pct")
+    + "FROM defect_records "
     "GROUP BY category ORDER BY critical_pct DESC",
     "rework-open-by-defect-age | Open rework pieces by defect and oldest opening | SELECT "
     "defect_code, COUNT(*) AS orders, SUM(quantity) AS pieces, "
@@ -145,8 +146,8 @@ ROUND6_REPORTS: tuple[Report, ...] = reports(
     "GROUP BY colour, shade_lot ORDER BY usable_m COLLATE DEC DESC",
     "finishing-defect-rate-by-process | Finishing defects per hundred pieces by process | SELECT "
     "process, COUNT(*) AS entries, SUM(quantity) AS pieces, SUM(defects) AS defects, "
-    "ROUND(SUM(defects) * 100.0 / NULLIF(SUM(quantity), 0), 2) AS defects_per_100 "
-    "FROM finishing_entries GROUP BY process ORDER BY defects_per_100 DESC",
+    + rt.pct("SUM(defects)", "SUM(quantity)", "defects_per_100")
+    + "FROM finishing_entries GROUP BY process ORDER BY defects_per_100 DESC",
     "shipment-carton-link-coverage | Linked cartons against declared shipment quantity | SELECT "
     "s.code AS shipment, po.code AS po, s.quantity AS declared_pieces, "
     "COUNT(sc.carton_id) AS linked_cartons, "
@@ -179,8 +180,9 @@ ROUND6_REPORTS: tuple[Report, ...] = reports(
     "label-void-rate-by-kind | Label batches voided share by label kind | SELECT "
     "kind, COUNT(*) AS batches, SUM(label_count) AS labels, "
     "SUM(CASE WHEN status = 'void' THEN 1 ELSE 0 END) AS void_batches, "
-    "ROUND(SUM(CASE WHEN status = 'void' THEN label_count ELSE 0 END) * 100.0 "
-    "/ NULLIF(SUM(label_count), 0), 2) AS void_label_pct FROM label_batches "
+    + rt.pct("SUM(CASE WHEN status = 'void' THEN label_count ELSE 0 END)",
+             "SUM(label_count)", "void_label_pct")
+    + "FROM label_batches "
     "GROUP BY kind ORDER BY void_label_pct DESC",
     "barcode-size-coverage-by-style | Barcode assignments by style colour and size count | SELECT "
     "s.code AS style, ba.colour, COUNT(*) AS assignments, "
