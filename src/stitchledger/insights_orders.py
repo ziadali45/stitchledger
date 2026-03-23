@@ -7,7 +7,7 @@ adding a report is adding a row here, not copying a handler.
 from __future__ import annotations
 
 from stitchledger.insights_production import PRODUCTION_REPORTS
-from stitchledger.report_types import Report, reports
+from stitchledger.report_types import Report, pct, reports
 
 _ORDER_ROWS: tuple[Report, ...] = reports(
     "orders-by-status | Purchase orders and value by status | SELECT status, COUNT(*) AS "
@@ -46,8 +46,9 @@ _ORDER_ROWS: tuple[Report, ...] = reports(
     "production_entries pe JOIN sewing_lines sl ON sl.id = pe.line_id GROUP BY sl.code, "
     "pe.entry_date ORDER BY pe.entry_date DESC, sl.code",
     "dhu-by-line | Defects per hundred units by line | SELECT sl.code AS line, SUM(pe.produced) "
-    "AS produced, SUM(pe.defects) AS defects, ROUND(SUM(pe.defects) * 100.0 / "
-    "NULLIF(SUM(pe.produced), 0), 2) AS dhu FROM production_entries pe JOIN sewing_lines sl ON "
+    "AS produced, SUM(pe.defects) AS defects, "
+    + pct("SUM(pe.defects)", "SUM(pe.produced)", "dhu")
+    + "FROM production_entries pe JOIN sewing_lines sl ON "
     "sl.id = pe.line_id GROUP BY sl.code ORDER BY dhu DESC",
     "operator-skill-mix | Operators by skill grade and line | SELECT sl.code AS line, "
     "lo.skill_grade, COUNT(*) AS operators, "

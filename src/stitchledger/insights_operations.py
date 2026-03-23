@@ -24,10 +24,11 @@ OPERATIONS_REPORTS: tuple[Report, ...] = reports(
     "GROUP BY s.code, s.category ORDER BY smv_minutes COLLATE DEC DESC",
     "colour-mix-open-orders | Open pieces by colour across the order book | SELECT "  # noqa: S608
     "pl.colour, COUNT(DISTINCT pl.po_id) AS orders, SUM(pl.quantity) AS pieces, "
-    "ROUND(SUM(pl.quantity) * 100.0 / NULLIF((SELECT SUM(pl2.quantity) FROM po_lines pl2 "
-    "JOIN purchase_orders po2 ON po2.id = pl2.po_id "
-    "WHERE po2.status IN ('confirmed','in_production')), 0), 2) AS share_pct "
-    "FROM po_lines pl JOIN purchase_orders po ON po.id = pl.po_id " + CONFIRMED_ORDER_FILTER +
+    + rt.pct("SUM(pl.quantity)",
+             "(SELECT SUM(pl2.quantity) FROM po_lines pl2 JOIN purchase_orders po2 "
+             "ON po2.id = pl2.po_id WHERE po2.status IN ('confirmed','in_production'))",
+             "share_pct")
+    + "FROM po_lines pl JOIN purchase_orders po ON po.id = pl.po_id " + CONFIRMED_ORDER_FILTER +
     "GROUP BY pl.colour ORDER BY pieces DESC",
     "bom-cost-by-style | Declared BOM material cost per piece by style | SELECT "
     "s.code AS style, COUNT(b.id) AS bom_lines, "
@@ -68,16 +69,16 @@ OPERATIONS_REPORTS: tuple[Report, ...] = reports(
     "ELSE 'large' END AS size_band, COUNT(*) AS bundles, SUM(quantity) AS pieces, "
     "dec_avg(quantity) AS avg_bundle_size FROM bundles "
     "WHERE status = 'open' GROUP BY size_band ORDER BY pieces DESC",
-    "line-hourly-defect-profile | Produced and defect rate by hour of shift | SELECT "
+    "line-hourly-defect-profile | Produced and defect rate by hour of shift | SELECT "  # noqa: S608
     "hour, COUNT(*) AS entries, SUM(produced) AS produced, SUM(defects) AS defects, "
-    "ROUND(SUM(defects) * 100.0 / NULLIF(SUM(produced), 0), 2) AS dhu, "
+    + rt.pct("SUM(defects)", "SUM(produced)", "dhu") + ", "
     "dec_avg(operators_present) AS avg_operators FROM production_entries "
     "GROUP BY hour ORDER BY hour",
-    "inspector-accept-rate | Closed inspection accept rate by inspector | SELECT "
+    "inspector-accept-rate | Closed inspection accept rate by inspector | SELECT "  # noqa: S608
     "inspector, COUNT(*) AS closed_lots, "
     "SUM(CASE WHEN result = 'accept' THEN 1 ELSE 0 END) AS accepted_lots, "
-    "ROUND(SUM(CASE WHEN result = 'accept' THEN 1 ELSE 0 END) * 100.0 "
-    "/ NULLIF(COUNT(*), 0), 2) AS accept_pct, SUM(sample_size) AS sampled_pieces, "
+    + rt.pct("SUM(CASE WHEN result = 'accept' THEN 1 ELSE 0 END)", "COUNT(*)", "accept_pct")
+    + ", SUM(sample_size) AS sampled_pieces, "
     "SUM(defects_found) AS defects_found FROM inspections "
     "WHERE status = 'closed' AND inspector != '' GROUP BY inspector "
     "ORDER BY closed_lots DESC, inspector",
@@ -104,13 +105,13 @@ OPERATIONS_REPORTS: tuple[Report, ...] = reports(
     "SELECT substr(issued_date, 1, 7) AS issue_month, COUNT(*) AS invoices, "
     "SUM(amount_cents) AS invoiced_cents, SUM(paid_cents) AS collected_cents, "
     "SUM(amount_cents - paid_cents) AS outstanding_cents, "
-    "ROUND(SUM(paid_cents) * 100.0 / NULLIF(SUM(amount_cents), 0), 2) AS collected_pct "
-    "FROM invoices GROUP BY issue_month ORDER BY issue_month DESC",
-    "cost-category-share | Recorded cost actuals by category with share | SELECT "
+    + rt.pct("SUM(paid_cents)", "SUM(amount_cents)", "collected_pct")
+    + "FROM invoices GROUP BY issue_month ORDER BY issue_month DESC",
+    "cost-category-share | Recorded cost actuals by category with share | SELECT "  # noqa: S608
     "category, COUNT(*) AS entries, COUNT(DISTINCT po_id) AS orders, "
     "SUM(amount_cents) AS amount_cents, "
-    "ROUND(SUM(amount_cents) * 100.0 / NULLIF((SELECT SUM(amount_cents) "
-    "FROM cost_actuals), 0), 2) AS share_pct, MAX(recorded_date) AS latest_recorded "
+    + rt.pct("SUM(amount_cents)", "(SELECT SUM(amount_cents) FROM cost_actuals)", "share_pct")
+    + ", MAX(recorded_date) AS latest_recorded "
     "FROM cost_actuals GROUP BY category ORDER BY amount_cents DESC",
     "debit-dispute-ageing | Disputed debit notes by buyer and age | SELECT "
     "b.code AS buyer, COUNT(dn.id) AS disputed_notes, "
@@ -159,16 +160,17 @@ OPERATIONS_REPORTS: tuple[Report, ...] = reports(
     "penalty-waiver-rate-by-buyer | Waived share of penalty accruals by buyer | SELECT "
     "b.code AS buyer, COUNT(pa.id) AS accruals, SUM(pa.amount_cents) AS accrued_cents, "
     "SUM(CASE WHEN pa.status = 'waived' THEN pa.amount_cents ELSE 0 END) AS waived_cents, "
-    "ROUND(SUM(CASE WHEN pa.status = 'waived' THEN pa.amount_cents ELSE 0 END) * 100.0 "
-    "/ NULLIF(SUM(pa.amount_cents), 0), 2) AS waived_pct, MAX(pa.days_late) AS max_days_late "
+    + rt.pct("SUM(CASE WHEN pa.status = 'waived' THEN pa.amount_cents ELSE 0 END)",
+             "SUM(pa.amount_cents)", "waived_pct")
+    + ", MAX(pa.days_late) AS max_days_late "
     "FROM penalty_accruals pa JOIN purchase_orders po ON po.id = pa.po_id "
     "JOIN buyers b ON b.id = po.buyer_id GROUP BY b.code "
     "ORDER BY accrued_cents DESC",
-    "tna-owner-completion | TNA task completion and overdue load by owner | SELECT "
+    "tna-owner-completion | TNA task completion and overdue load by owner | SELECT "  # noqa: S608
     "CASE WHEN owner = '' THEN 'unassigned' ELSE owner END AS owner, "
     "COUNT(*) AS tasks, SUM(CASE WHEN status = 'done' THEN 1 ELSE 0 END) AS done_tasks, "
-    "ROUND(SUM(CASE WHEN status = 'done' THEN 1 ELSE 0 END) * 100.0 "
-    "/ NULLIF(COUNT(*), 0), 2) AS done_pct, "
+    + rt.pct("SUM(CASE WHEN status = 'done' THEN 1 ELSE 0 END)", "COUNT(*)", "done_pct")
+    + ", "
     "SUM(CASE WHEN status != 'done' AND planned_date < :as_of THEN 1 ELSE 0 END) "
     "AS overdue_tasks, MIN(CASE WHEN status != 'done' THEN planned_date END) "
     "AS earliest_open_planned FROM tna_tasks GROUP BY owner "

@@ -15,6 +15,7 @@ import hashlib
 import json
 import os
 import tempfile
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
 import jsonschema
@@ -221,7 +222,13 @@ def import_bundle(session: Session, path: Path, *, actor: str) -> tuple[dict[str
                 {"table": table, "code": "bundle_unknown_table", "rows": len(tables[table])}
             )
     total_rows = applied + len(refusals)
-    refusal_rate_bp = (len(refusals) * 10000 // total_rows) if total_rows else 0
+    # Half-up, the one rounding mode: floor division understated
+    # a one-in-three refusal rate by a basis point.
+    refusal_rate_bp = (
+        int((Decimal(len(refusals) * 10000) / total_rows).quantize(
+            Decimal(1), rounding=ROUND_HALF_UP))
+        if total_rows else 0
+    )
     with session.transaction():
         import_id = session.insert(
             "bundle_imports",

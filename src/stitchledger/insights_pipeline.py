@@ -30,9 +30,8 @@ PIPELINE_REPORTS: tuple[Report, ...] = reports(
     "GROUP BY actor ORDER BY runs DESC, actor",
     "bundle-import-refusal-rate | Bundle import applied and refused rows by actor | SELECT "
     "actor, COUNT(*) AS imports, SUM(applied) AS applied, SUM(refused) AS refused, "
-    "CASE WHEN SUM(applied) + SUM(refused) > 0 "
-    "THEN SUM(refused) * 10000 / (SUM(applied) + SUM(refused)) ELSE 0 END AS refusal_rate_bp "
-    "FROM bundle_imports GROUP BY actor ORDER BY refusal_rate_bp DESC, actor",
+    + rt.bp("SUM(refused)", "SUM(applied) + SUM(refused)", "refusal_rate_bp", zero=True)
+    + "FROM bundle_imports GROUP BY actor ORDER BY refusal_rate_bp DESC, actor",
     "bundle-import-recent | Most recent bundle imports with refusal rate | SELECT "
     "id, actor, applied, refused, refusal_rate_bp, created_at FROM bundle_imports "
     "ORDER BY id DESC",

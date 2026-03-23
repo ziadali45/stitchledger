@@ -21,11 +21,12 @@ RISK_REPORTS: tuple[Report, ...] = reports(
     "days_late, quantity * unit_price_cents AS value_cents FROM purchase_orders "
     "WHERE status IN ('confirmed','in_production') AND ship_date < :as_of "
     "ORDER BY days_late DESC, code",
-    "buyer-open-value-share | Open order value share by buyer | SELECT b.code AS buyer, "
+    "buyer-open-value-share | Open order value share by buyer | SELECT b.code AS buyer, "  # noqa: S608
     "COUNT(po.id) AS orders, SUM(po.quantity * po.unit_price_cents) AS value_cents, "
-    "ROUND(SUM(po.quantity * po.unit_price_cents) * 100.0 / NULLIF((SELECT "
-    "SUM(quantity * unit_price_cents) FROM purchase_orders WHERE status IN "
-    "('confirmed','in_production')), 0), 2) AS share_pct FROM buyers b "
+    + rt.pct("SUM(po.quantity * po.unit_price_cents)",
+             "(SELECT SUM(quantity * unit_price_cents) FROM purchase_orders "
+             "WHERE status IN ('confirmed','in_production'))", "share_pct")
+    + "FROM buyers b "
     "JOIN purchase_orders po ON po.buyer_id = b.id "
     "WHERE po.status IN ('confirmed','in_production') GROUP BY b.code "
     "ORDER BY value_cents DESC",
@@ -60,8 +61,7 @@ RISK_REPORTS: tuple[Report, ...] = reports(
     "FROM bundles WHERE status = 'open' GROUP BY stage ORDER BY pieces DESC",
     "production-defect-days | Days with defects over five per hundred produced | SELECT "
     "sl.code AS line, pe.entry_date, SUM(pe.produced) AS produced, SUM(pe.defects) AS defects, "
-    "ROUND(SUM(pe.defects) * 100.0 / NULLIF(SUM(pe.produced), 0), 2) "
-    "AS dhu " + PRODUCTION_LINE_FROM +
+    + rt.pct("SUM(pe.defects)", "SUM(pe.produced)", "dhu") + PRODUCTION_LINE_FROM +
     "GROUP BY sl.code, pe.entry_date HAVING dhu > 5 "
     "ORDER BY pe.entry_date DESC, dhu DESC",
     "inspections-pending-ageing | Open inspections by kind with oldest creation | SELECT kind, "
