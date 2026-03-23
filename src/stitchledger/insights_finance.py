@@ -6,7 +6,7 @@ adding a report is adding a row here, not copying a handler.
 
 from __future__ import annotations
 
-from stitchledger.report_types import ORDER_BUYER_FROM, Report, reports
+from stitchledger.report_types import ORDER_BUYER_FROM, Report, pct, reports
 
 FINANCE_REPORTS: tuple[Report, ...] = reports(
     "style-smv | Styles by SMV with operation count | SELECT st.code AS style, st.category, "
@@ -176,9 +176,9 @@ FINANCE_REPORTS: tuple[Report, ...] = reports(
     "subcontract-yield-by-vendor-month | Subcontract yield and reject rate by vendor and "
     "sent month | SELECT vendor, substr(sent_date, 1, 7) AS month, COUNT(*) AS orders, "
     "SUM(quantity) AS sent, SUM(received_qty) AS received, SUM(rejected_qty) AS rejected, "
-    "ROUND(SUM(received_qty) * 100.0 / SUM(quantity), 2) AS yield_pct, "
-    "ROUND(SUM(rejected_qty) * 100.0 / NULLIF(SUM(received_qty) + SUM(rejected_qty), 0), 2) "
-    "AS reject_rate_pct, SUM(received_qty * rate_cents_per_piece) AS payable_cents "
+    + pct("SUM(received_qty)", "SUM(quantity)", "yield_pct") + ", "
+    + pct("SUM(rejected_qty)", "SUM(received_qty) + SUM(rejected_qty)", "reject_rate_pct")
+    + ", SUM(received_qty * rate_cents_per_piece) AS payable_cents "
     "FROM subcontract_orders WHERE status != 'cancelled' GROUP BY vendor, month "
     "ORDER BY month DESC, vendor",
     "subcontract-overdue-by-vendor | Overdue open subcontract pieces and value by vendor | "
@@ -202,7 +202,7 @@ FINANCE_REPORTS: tuple[Report, ...] = reports(
     "buyer, COUNT(*) AS open_orders, SUM(po_value_cents) AS po_value_cents, "
     "SUM(scheduled_cents) AS scheduled_cents, "
     "SUM(po_value_cents - scheduled_cents) AS unscheduled_cents, "
-    "ROUND(SUM(scheduled_cents) * 100.0 / SUM(po_value_cents), 2) AS coverage_pct, "
+    + pct("SUM(scheduled_cents)", "SUM(po_value_cents)", "coverage_pct") + ", "
     "SUM(overdue_cents) AS overdue_cents FROM ("
     "SELECT b.code AS buyer, po.quantity * po.unit_price_cents AS po_value_cents, "
     "COALESCE(m.scheduled_cents, 0) AS scheduled_cents, "

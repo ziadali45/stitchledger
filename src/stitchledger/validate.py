@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 from datetime import date
-from decimal import Decimal, InvalidOperation
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 from stitchledger.errors import fail, out_of_range, unusable
 
@@ -171,7 +171,14 @@ def escape_like(text: str) -> str:
 
 
 def quantize(value: Decimal, places: str = "0.01") -> Decimal:
-    return value.quantize(Decimal(places))
+    """Quantize half-up: the one rounding mode for money and percents.
+
+    Decimal's context default is half-even, which would round an
+    exact half-cent differently from the SQL ``dec_round`` reports;
+    stating half-up here keeps calculator, domain and report
+    arithmetic in agreement at every boundary.
+    """
+    return value.quantize(Decimal(places), rounding=ROUND_HALF_UP)
 
 
 def percent_text(part: int, whole: int, *, zero: str = "0.00") -> str:

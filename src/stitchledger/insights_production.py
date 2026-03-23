@@ -26,11 +26,11 @@ PRODUCTION_REPORTS: tuple[Report, ...] = reports(
     "COUNT(DISTINCT line_id) AS lines_reporting FROM production_entries WHERE entry_date > "
     "date(:as_of, '-14 days') AND entry_date <= :as_of GROUP BY entry_date ORDER BY "
     "entry_date DESC",
-    "inspection-outcomes-by-buyer | Closed final lots accepted and rejected by buyer | "  # noqa: S608
+    "inspection-outcomes-by-buyer | Closed final lots accepted and rejected by buyer | "
     "SELECT b.code AS buyer, COUNT(*) AS lots, " + rt.ACCEPTED_SUM +
     "SUM(CASE WHEN i.result = 'reject' THEN 1 ELSE 0 END) AS rejected, "
-    "ROUND(SUM(CASE WHEN i.result = 'reject' THEN 1 ELSE 0 END) * 100.0 / COUNT(*), 2) "
-    "AS reject_pct FROM inspections i JOIN purchase_orders po ON po.id = i.po_id "
+    + rt.pct("SUM(CASE WHEN i.result = 'reject' THEN 1 ELSE 0 END)", "COUNT(*)", "reject_pct")
+    + "FROM inspections i JOIN purchase_orders po ON po.id = i.po_id "
     "JOIN buyers b ON b.id = po.buyer_id WHERE i.kind IN ('final','pre_shipment') "
     "AND i.status = 'closed' GROUP BY b.code ORDER BY reject_pct DESC, b.code",
     "final-inspection-monthly | Final lot outcomes by inspected month | SELECT "  # noqa: S608
@@ -44,8 +44,9 @@ PRODUCTION_REPORTS: tuple[Report, ...] = reports(
     + rt.INSPECTION_ORDER_FROM + "WHERE i.status = 'open' ORDER BY po.ship_date, i.code",
     "packing-progress-by-order | Packed pieces versus ordered quantity by order | SELECT "
     "po.code AS po, po.quantity AS ordered, COALESCE(SUM(c.quantity), 0) AS packed, "
-    "COUNT(c.id) AS cartons, ROUND(COALESCE(SUM(c.quantity), 0) * 100.0 / po.quantity, 2) "
-    "AS packed_pct FROM purchase_orders po LEFT JOIN cartons c ON c.po_id = po.id "
+    "COUNT(c.id) AS cartons, "
+    + rt.pct("COALESCE(SUM(c.quantity), 0)", "po.quantity", "packed_pct")
+    + "FROM purchase_orders po LEFT JOIN cartons c ON c.po_id = po.id "
     "AND c.status != 'held' WHERE po.status IN ('confirmed','in_production') "
     "GROUP BY po.id ORDER BY packed_pct, po.code",
     "carton-weight-outliers | Cartons over 25kg or with no declared weight | SELECT c.code, "
@@ -181,10 +182,10 @@ PRODUCTION_REPORTS: tuple[Report, ...] = reports(
     "SELECT COALESCE(NULLIF(inspector, ''), 'unrecorded') AS inspector, "
     "substr(inspected_date, 1, 7) AS month, COUNT(*) AS lots, "
     "SUM(CASE WHEN result = 'accept' THEN 1 ELSE 0 END) AS accepted, "
-    "ROUND(SUM(CASE WHEN result = 'accept' THEN 1 ELSE 0 END) * 100.0 / COUNT(*), 2) "
-    "AS accept_rate_pct, SUM(sample_size) AS sampled, SUM(defects_found) AS defects, "
-    "ROUND(SUM(defects_found) * 100.0 / SUM(sample_size), 2) AS defects_per_hundred "
-    "FROM inspections WHERE status = 'closed' AND inspected_date IS NOT NULL "
+    + rt.pct("SUM(CASE WHEN result = 'accept' THEN 1 ELSE 0 END)", "COUNT(*)", "accept_rate_pct")
+    + ", SUM(sample_size) AS sampled, SUM(defects_found) AS defects, "
+    + rt.pct("SUM(defects_found)", "SUM(sample_size)", "defects_per_hundred")
+    + "FROM inspections WHERE status = 'closed' AND inspected_date IS NOT NULL "
     "GROUP BY inspector, month ORDER BY month DESC, inspector",
     "rework-queue-by-defect-age | Open rework pieces by defect code and age bucket | "
     "SELECT defect_code, "

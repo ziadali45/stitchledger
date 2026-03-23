@@ -67,6 +67,32 @@ OLDEST_CREATED_DAYS = (
 )
 GROSS_KG_SUM = "dec_round(dec_sum(gross_weight_kg), 1) AS gross_kg "
 
+def pct(numerator: str, denominator: str, alias: str, *, zero: bool = False) -> str:
+    """Exact percent fragment: ``numerator / denominator`` at 2 places.
+
+    The one rounding mode for reported percents and basis points is
+    half-up (``dec_round``), matching ``validate.quantize``. Float
+    ``ROUND(x * 100.0 / y, 2)`` is banned in report SQL: binary
+    floats misround exact halves and render as floats, while this
+    fragment divides in Decimal and answers exact text. A zero or
+    NULL denominator answers NULL through ``dec_div``, unless the
+    report declares ``zero=True`` for its empty-denominator answer.
+    """
+    exact = f"dec_round(dec_div(({numerator}) * 100, {denominator}), 2)"
+    return f"COALESCE({exact}, '0.00') AS {alias} " if zero else f"{exact} AS {alias} "
+
+
+def bp(numerator: str, denominator: str, alias: str, *, zero: bool = False) -> str:
+    """Exact basis-points fragment, half-up at whole bp.
+
+    Integer ``x * 10000 / y`` truncates toward zero in SQLite, so a
+    1-in-3 rate reported 3333bp instead of 3333.33 rounded to 3333
+    only by luck; this fragment rounds the exact quotient half-up.
+    """
+    exact = f"dec_round(dec_div(({numerator}) * 10000, {denominator}), 0)"
+    return f"COALESCE({exact}, 0) AS {alias} " if zero else f"{exact} AS {alias} "
+
+
 _NAME = re.compile(r"^[a-z][a-z0-9-]*$")
 
 

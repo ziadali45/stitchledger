@@ -93,8 +93,8 @@ QUALITY_DEEP_REPORTS: tuple[Report, ...] = reports(
     "GROUP BY sl.code, lo.skill_grade ORDER BY line, lo.skill_grade",
     "finishing-defect-rate-by-order | Finishing defects per hundred by order | SELECT "
     "po.code AS po, SUM(fe.quantity) AS quantity, SUM(fe.defects) AS defects, "
-    "CASE WHEN SUM(fe.quantity) > 0 THEN SUM(fe.defects) * 10000 / SUM(fe.quantity) "
-    "ELSE 0 END AS defect_rate_bp FROM finishing_entries fe "
+    + rt.bp("SUM(fe.defects)", "SUM(fe.quantity)", "defect_rate_bp", zero=True)
+    + "FROM finishing_entries fe "
     "JOIN purchase_orders po ON po.id = fe.po_id "
     "GROUP BY po.code ORDER BY defect_rate_bp DESC, po",
     "wash-shrinkage-target-gap | Wash shrinkage against recipe target by batch status | SELECT "  # noqa: S608

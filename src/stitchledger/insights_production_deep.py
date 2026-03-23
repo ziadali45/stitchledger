@@ -18,8 +18,8 @@ PRODUCTION_DEEP_REPORTS: tuple[Report, ...] = reports(
     + PRODUCTION_LINE_FROM + "GROUP BY sl.code, week ORDER BY week DESC, produced DESC",
     "line-defect-rate | Defect rate per hundred produced by sewing line | SELECT "
     "sl.code AS line, SUM(pe.produced) AS produced, SUM(pe.defects) AS defects, "
-    "CASE WHEN SUM(pe.produced) > 0 THEN SUM(pe.defects) * 10000 / SUM(pe.produced) "
-    "ELSE 0 END AS defect_rate_bp " + PRODUCTION_LINE_FROM +
+    + rt.bp("SUM(pe.defects)", "SUM(pe.produced)", "defect_rate_bp", zero=True)
+    + PRODUCTION_LINE_FROM +
     "GROUP BY sl.code ORDER BY defect_rate_bp DESC, line",
     "bundle-stage-ageing | Open bundles by stage with oldest age in days | SELECT "
     "stage, COUNT(*) AS bundles, SUM(quantity) AS pieces, "
@@ -32,8 +32,8 @@ PRODUCTION_DEEP_REPORTS: tuple[Report, ...] = reports(
     "GROUP BY po.code ORDER BY worst_efficiency_bp, po",
     "finishing-throughput-by-process | Finishing quantity and defects by process | SELECT "
     "process, COUNT(*) AS entries, SUM(quantity) AS quantity, SUM(defects) AS defects, "
-    "CASE WHEN SUM(quantity) > 0 THEN SUM(defects) * 10000 / SUM(quantity) ELSE 0 END "
-    "AS defect_rate_bp FROM finishing_entries "
+    + rt.bp("SUM(defects)", "SUM(quantity)", "defect_rate_bp", zero=True)
+    + "FROM finishing_entries "
     "GROUP BY process ORDER BY quantity DESC, process",
     "carton-fill-by-order | Packed cartons and pieces by order and status | SELECT "
     "po.code AS po, c.status, COUNT(*) AS cartons, SUM(c.quantity) AS pieces "
