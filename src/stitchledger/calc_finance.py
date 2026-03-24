@@ -5,6 +5,7 @@ from __future__ import annotations
 from stitchledger.calc_buyer_econ import BUYER_ECON_CALCS
 from stitchledger.calc_cash import CASH_CALCS
 from stitchledger.calc_channel_models import CHANNEL_MODEL_CALCS, RANGE_MODEL_CALCS
+from stitchledger.calc_commercial_depth_models import LC_FREIGHT_MODEL_CALCS
 from stitchledger.calc_commercial_models import COMMERCIAL_MODEL_CALCS
 from stitchledger.calc_finance_models import FINANCE_MODEL_CALCS
 from stitchledger.calc_outsourcing import OUTSOURCING_CALCS
@@ -156,4 +157,5 @@ FINANCE_CALCS = (
     + WORKING_CAPITAL_MODEL_CALCS
     + TAX_MODEL_CALCS
     + INSURANCE_MODEL_CALCS
+    + LC_FREIGHT_MODEL_CALCS
 )
