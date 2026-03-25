@@ -6,6 +6,7 @@ from stitchledger.calc_buyer_econ import BUYER_ECON_CALCS
 from stitchledger.calc_cash import CASH_CALCS
 from stitchledger.calc_channel_models import CHANNEL_MODEL_CALCS, RANGE_MODEL_CALCS
 from stitchledger.calc_commercial_depth_models import (
+    FX_COMMERCIAL_MODEL_CALCS,
     LC_FREIGHT_MODEL_CALCS,
     MARGIN_TERMS_MODEL_CALCS,
 )
@@ -162,4 +163,5 @@ FINANCE_CALCS = (
     + INSURANCE_MODEL_CALCS
     + LC_FREIGHT_MODEL_CALCS
     + MARGIN_TERMS_MODEL_CALCS
+    + FX_COMMERCIAL_MODEL_CALCS
 )
