@@ -113,3 +113,55 @@ MARGIN_TERMS_REFUSALS = refusal_rows(
 @calc_refusals(MARGIN_TERMS_REFUSALS)
 def test_margin_terms_refusals() -> None:
     """A 100% target share and a zero price refuse typed."""
+
+FX_COMMERCIAL_CASES = calc_rows(
+    "fx-exposure-at-risk|exposure,shock_bp,hedged_bp",
+    # 40% unhedged of 200000.00 at a 5% shock loses 4000.00.
+    "200000;500;6000|unhedged_cents=8000000;loss_at_shock_cents=400000;"
+    "loss_pct_of_exposure=2.00;verdict=fx_at_risk",
+    "fx-rate-sensitivity|receivable,rate_move_bp,margin",
+    # 3% of 100000.00 is 3000.00 against 2500.00 margin; wipeout 250bp.
+    "100000;300;2500|delta_cents=300000;margin_after_cents=-50000;"
+    "wipeout_move_bp=250;verdict=margin_wiped",
+    "fx-hedge-roll-cost|notional,forward_points_bp,rolls,fee_each",
+    "100000;40;3;50|per_roll_cents=45000;total_roll_cost_cents=135000;"
+    "annualised_bp=135;verdict=hedge_roll_standard",
+    "currency-mix-exposure|usd_value,eur_value,gbp_value,eur_rate,gbp_rate",
+    # 50000 + 20000x1.08 + 10000x1.27 = 84300.00 converted.
+    "50000;20000;10000;1.08;1.27|total_usd_cents=8430000;eur_usd_cents=2160000;"
+    "gbp_usd_cents=1270000;usd_share_pct=59.31;eur_share_pct=25.62;verdict=mix_spread",
+    "commission-on-collected|invoiced,collected_bp,commission_bp,clawback_bp",
+    # 85% collected at 3% less 10% clawback earns 2295.00 of 3000.00.
+    "100000;8500;300;1000|collected_cents=8500000;earned_commission_cents=229500;"
+    "shortfall_cents=70500;verdict=commission_at_risk",
+    "credit-limit-utilisation|credit_limit,outstanding,proposed,overdue",
+    "150000;90000;40000;10000|utilisation_pct=86.67;headroom_cents=2000000;"
+    "overdue_share_pct=7.69;verdict=within_limit",
+    "150000;90000;70000;0|utilisation_pct=106.67;headroom_cents=-1000000;verdict=over_limit",
+    "volume-tier-unit-price|base_price,units,tier_units,discount_bp",
+    # First 1000 at 6.25, next 500 at 5.9375: total 9218.75.
+    "6.25;1500;1000;500|tier_price_cents=593;total_cents=921875;"
+    "blended_unit_cents=614.58;saving_cents=15625;verdict=tier_reached",
+    "buyer-concentration-margin|buyer_sales,total_sales,buyer_margin_bp,other_margin_bp",
+    # 40% at 8% plus 60% at 15% blends to 12.20% of 1000000.00.
+    "400000;1000000;800;1500|buyer_share_pct=40.00;blended_margin_cents=12200000;"
+    "blended_margin_pct=12.20;margin_lost_if_buyer_exits_cents=3200000;"
+    "verdict=concentration_ok",
+)
+
+
+@calc_cases(FX_COMMERCIAL_CASES, group="finance")
+def test_fx_commercial_models() -> None:
+    """Declared rows above carry the exact expectations."""
+
+
+FX_COMMERCIAL_REFUSALS = refusal_rows(
+    "buyer-concentration-margin|buyer_sales=2000;total_sales=1000;"
+    "buyer_margin_bp=800;other_margin_bp=1500",
+    "currency-mix-exposure|usd_value=0;eur_value=0;gbp_value=0;eur_rate=1.08;gbp_rate=1.27",
+)
+
+
+@calc_refusals(FX_COMMERCIAL_REFUSALS)
+def test_fx_commercial_refusals() -> None:
+    """Impossible shares and empty mixes refuse typed."""
