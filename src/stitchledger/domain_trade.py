@@ -10,7 +10,7 @@ the order value when shares total 100%.
 from __future__ import annotations
 
 from datetime import date
-from decimal import ROUND_HALF_EVEN, Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from stitchledger import validate as v
 from stitchledger.errors import bad_transition, refuse
@@ -54,7 +54,7 @@ def create_lc_milestone(session: Session, raw: dict[str, object], *, actor: str)
         else:
             create_lc_amount = int(
                 (Decimal(create_lc_value) * Decimal(pct_bp) / Decimal(10000)).to_integral_value(
-                    rounding=ROUND_HALF_EVEN
+                    rounding=ROUND_HALF_UP
                 )
             )
         record = create_record(
