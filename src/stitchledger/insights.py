@@ -17,6 +17,7 @@ from datetime import date
 from stitchledger import validate as v
 from stitchledger.errors import fail, out_of_range
 from stitchledger.insights_ageing import AGEING_REPORTS
+from stitchledger.insights_commercial_depth import COMMERCIAL_DEPTH_REPORTS
 from stitchledger.insights_finance import FINANCE_REPORTS
 from stitchledger.insights_finance_deep import FINANCE_DEEP_REPORTS
 from stitchledger.insights_floor_flow import FLOOR_FLOW_REPORTS
@@ -67,6 +68,7 @@ REPORTS: tuple[Report, ...] = (
     + QUALITY_OPERATION_REPORTS
     + LABEL_SAMPLE_REPORTS
     + FLOOR_FLOW_REPORTS
+    + COMMERCIAL_DEPTH_REPORTS
 )
 
 BY_NAME: dict[str, Report] = {report.name: report for report in REPORTS}
