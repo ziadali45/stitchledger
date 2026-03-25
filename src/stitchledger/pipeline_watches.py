@@ -425,6 +425,53 @@ PIPELINE_WATCHES: dict[str, tuple[str, str]] = {
         " AND a.start_serial <= b.start_serial + b.label_count - 1"
         " AND b.start_serial <= a.start_serial + a.label_count - 1",
     ),
+    "dq_invoice_buyer_mismatch": (
+        "invoices_buyer_differs_from_order",
+        "SELECT COUNT(*) AS n FROM invoices i"
+        " JOIN purchase_orders po ON po.id = i.po_id"
+        " WHERE i.buyer_id != po.buyer_id AND i.status != 'void'",
+    ),
+    "dq_invoice_status_paid": (
+        "invoices_status_disagrees_with_paid",
+        "SELECT COUNT(*) AS n FROM invoices WHERE"
+        " (status = 'paid' AND paid_cents < amount_cents)"
+        " OR (status = 'issued' AND paid_cents > 0)"
+        " OR (status = 'part_paid' AND (paid_cents = 0 OR paid_cents >= amount_cents))",
+    ),
+    "dq_lc_amount_share": (
+        "lc_amounts_disagree_with_share",
+        "SELECT COUNT(*) AS n FROM lc_milestones lc"
+        " JOIN purchase_orders po ON po.id = lc.po_id WHERE ABS("
+        " lc.amount_cents * 10000"
+        " - po.quantity * po.unit_price_cents * lc.pct_bp) > 50000",
+    ),
+    "dq_freight_quote_expired": (
+        "freight_quotes_active_past_validity",
+        "SELECT COUNT(*) AS n FROM freight_quotes"
+        " WHERE status = 'active' AND valid_until < :as_of",
+    ),
+    "dq_penalty_over_order": (
+        "penalties_beyond_order_value",
+        "SELECT COUNT(*) AS n FROM penalty_accruals pa"
+        " JOIN purchase_orders po ON po.id = pa.po_id"
+        " WHERE pa.amount_cents > po.quantity * po.unit_price_cents",
+    ),
+    "dq_cost_actual_before_order": (
+        "cost_actuals_before_order_date",
+        "SELECT COUNT(*) AS n FROM cost_actuals ca"
+        " JOIN purchase_orders po ON po.id = ca.po_id"
+        " WHERE ca.recorded_date < po.order_date",
+    ),
+    "dq_incentive_payout_unearned": (
+        "incentive_payouts_without_pieces",
+        "SELECT COUNT(*) AS n FROM incentive_payouts"
+        " WHERE amount_cents > 0 AND pieces = 0",
+    ),
+    "dq_subcontract_unrated_received": (
+        "subcontract_received_without_rate",
+        "SELECT COUNT(*) AS n FROM subcontract_orders"
+        " WHERE received_qty > 0 AND rate_cents_per_piece = 0",
+    ),
 }
 DQ_KINDS = frozenset(kind for kind in PIPELINE_WATCHES if kind.startswith("dq_"))
 PIPELINE_KINDS = tuple(PIPELINE_WATCHES)
