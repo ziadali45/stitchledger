@@ -59,8 +59,7 @@ def mixed_carton_plan(
         ratio = stated_ratio if stated_ratio is not None else _derived_ratio(sizes)
         unknown = sorted(set(ratio) - set(sizes))
         if unknown:
-            refuse(
-                "ratio_size_unknown",
+            refuse("ratio_size_unknown",
                 f"ratio names sizes {unknown} absent from colour {colour}",
                 colour=colour,
                 sizes=unknown,
@@ -106,8 +105,7 @@ def carton_weight_plan(
     garment_weight_kg: str,
     carton_tare_kg: str = "0.5",
     max_carton_kg: str = "25",
-    variance_tolerance_pct: str = "5",
-) -> BoardResult:
+    variance_tolerance_pct: str = "5") -> BoardResult:
     """Declared carton weights audited against garment-weight estimates."""
     garment = v.decimal_range(garment_weight_kg, "garment_weight_kg", "0.001", "10")
     tare = v.decimal_range(carton_tare_kg, "carton_tare_kg", "0", "10", allow_zero=True)
@@ -190,8 +188,7 @@ def container_load_plan(
     *,
     carton_cbm: str,
     container_cbm: str = "67",
-    max_payload_kg: str = "28000",
-) -> BoardResult:
+    max_payload_kg: str = "28000") -> BoardResult:
     """Containers for an order's packed cartons, volume or payload bound."""
     carton_volume = v.decimal_range(carton_cbm, "carton_cbm", "0.001", "10")
     container_volume = v.decimal_range(container_cbm, "container_cbm", "1", "200")

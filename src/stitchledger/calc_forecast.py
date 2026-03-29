@@ -77,8 +77,7 @@ def holt_trend_forecast(values: Values) -> CalcResult:
     horizon = values.positive_int("horizon")
     forecast = level + trend * horizon
     if forecast < 0:
-        fail(
-            "forecast_below_zero",
+        fail("forecast_below_zero",
             f"trend {v.quantize(trend)} per period drives the forecast below zero",
         )
     return "growing" if trend > 0 else "shrinking" if trend < 0 else "flat", {

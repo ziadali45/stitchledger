@@ -46,8 +46,7 @@ class RollCut:
         return self.remnant_m
 
     def payload(self, effective_lay_m: Decimal) -> Payload:
-        return {
-            "roll": self.code,
+        return {"roll": self.code,
             "shade_lot": self.shade_lot,
             "free_m": str(self.free_m),
             "lays": self.lays,

@@ -61,8 +61,7 @@ def register_upc(session: Session, raw: dict[str, object], *, actor: str) -> Pay
     elif len(supplied) == 12 and supplied.isdigit():
         check = wrap_board_result(validate_upc(supplied))
         if not check["valid"]:
-            refuse(
-                "bad_check_digit",
+            refuse("bad_check_digit",
                 f"UPC check digit should be {check['expected_check_digit']}",
                 expected_check_digit=check["expected_check_digit"],
             )
@@ -102,8 +101,7 @@ def allocate_labels(session: Session, raw: dict[str, object], *, actor: str) -> 
         )
         if clash:
             clash_end = _range_end(row_int(clash, "start_serial"), row_int(clash, "label_count"))
-            refuse(
-                "serial_overlap",
+            refuse("serial_overlap",
                 f"range {start}-{end} overlaps batch {clash['code']}"
                 f" ({clash['start_serial']}-{clash_end})",
                 conflicting_batch=str(clash["code"]),
@@ -128,8 +126,7 @@ def print_batch(session: Session, batch_id: int, *, actor: str) -> Payload:
         batch = fetch_record(session, "label-batch", batch_id)
         if batch["status"] != "issued":
             raise bad_transition(f"label batch is {batch['status']}; only issued can print")
-        session.transition(
-            "label_batches", batch_id, "printed",
+        session.transition("label_batches", batch_id, "printed",
             action="label-batch.print", expect_status="issued",
         )
         printed = fetch_record(session, "label-batch", batch_id)
@@ -148,8 +145,7 @@ def void_batch(session: Session, batch_id: int, *, reason: str, actor: str) -> P
         batch = fetch_record(session, "label-batch", batch_id)
         if batch["status"] not in ("issued", "printed"):
             raise bad_transition(f"label batch is {batch['status']}; cannot void")
-        session.update(
-            "label_batches",
+        session.update("label_batches",
             batch_id,
             {"status": "void", "void_reason": text},
             action="label-batch.void",
@@ -166,8 +162,7 @@ def label_payload(session: Session, batch_id: int, *, serial: int) -> BoardResul
     start = row_int(batch, "start_serial")
     end = _range_end(start, row_int(batch, "label_count"))
     if not start <= serial <= end:
-        refuse(
-            "serial_out_of_range",
+        refuse("serial_out_of_range",
             f"serial {serial} outside batch range {start}-{end}",
             start_serial=start,
             end_serial=end,

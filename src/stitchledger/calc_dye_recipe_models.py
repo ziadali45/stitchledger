@@ -95,8 +95,7 @@ def chemical_cost_per_kg_fabric(values: Values) -> dict[str, object]:
         legs.append((amount * price_cents).quantize(Decimal("1")))
     dye_cents, salt_cents, alkali_cents = legs
     total = dye_cents + salt_cents + alkali_cents
-    return {
-        "dye_cents": int(dye_cents),
+    return {"dye_cents": int(dye_cents),
         "salt_cents": int(salt_cents),
         "alkali_cents": int(alkali_cents),
         "total_cents": int(total),

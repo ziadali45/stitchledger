@@ -151,8 +151,7 @@ def test_cash_gap_board_funded_by_due_invoice(factory: Cli) -> None:
 
 def test_supplier_roll_quality_review_rate(factory: Cli) -> None:
     factory.fabric_roll("R-BAD", shade_lot="S9", supplier="CheapTex", received_date="2026-02-01")
-    factory.ok(
-        "fabric-roll inspect",
+    factory.ok("fabric-roll inspect",
         key="R-BAD",
         inspected_m="100",
         points="80",

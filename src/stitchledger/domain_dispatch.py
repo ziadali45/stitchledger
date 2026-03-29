@@ -140,8 +140,7 @@ def _dispatch_board_derived(
     """Derive the board values a stated row cannot."""
     capacity, line_count = daily_capacity(session, efficiency_bp)
     work = open_work(session)
-    return {
-        "capacity": capacity,
+    return {"capacity": capacity,
         "line_count": line_count,
         "open_orders": len(work),
         "finished": [order.po for order in work if order.remaining_minutes == 0],

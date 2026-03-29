@@ -72,12 +72,7 @@ def sample_commands() -> list[Command]:
 
 def incentive_commands() -> list[Command]:
     return command_table(
-        (
-            "finance",
-            "incentive calculate",
-            calculate_payouts,
-            {"table": "incentive_schemes"},
-        ),
+        ("finance", "incentive calculate", calculate_payouts, {"table": "incentive_schemes"},),
         ("finance_read", "incentive summary", payout_summary, {"unless": "summarised"}),
         ("finance_read", "incentive simulate", scheme_simulation, {"table": "incentive_schemes"}),
         ("approve", "incentive-payout approve", approve_payout),

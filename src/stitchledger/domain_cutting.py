@@ -67,8 +67,7 @@ def lay_check(session: Session, cut_plan_id: int) -> BoardResult:
 def require_lay_covered(session: Session, cut_plan_id: int) -> Payload:
     check = wrap_board_result(lay_check(session, cut_plan_id))
     if check["verdict"] != "covered":
-        refuse(
-            "lay_fabric_short",
+        refuse("lay_fabric_short",
             f"lay needs {check['fabric_demand_m']} m but only {check['committed_m']} m "
             "is reserved or issued to the order",
             shortfall_m=check["shortfall_m"],
@@ -99,8 +98,7 @@ def bundle_tickets(session: Session, po_id: int) -> Payload:
                 "status": row["status"],
             }
         )
-    return {
-        "po": bundle_tickets_order["code"],
+    return {"po": bundle_tickets_order["code"],
         "tickets": len(tickets),
         "pieces": sum(row_int(row, "quantity") for row in bundle_tickets_rows),
         "rows": tickets,
@@ -162,13 +160,11 @@ def start_cutting(session: Session, key: object, *, actor: str) -> Payload:
     with session.transaction():
         plan = fetch_record(session, "cut-plan", key)
         if plan["status"] != "planned":
-            raise bad_transition(
-                f"cut-plan cannot move {plan['status']} -> cutting",
+            raise bad_transition(f"cut-plan cannot move {plan['status']} -> cutting",
                 **{"from": str(plan["status"]), "to": "cutting"},
             )
         check = require_lay_covered(session, row_int(plan, "id"))
-        session.transition(
-            "cut_plans", row_int(plan, "id"), "cutting",
+        session.transition("cut_plans", row_int(plan, "id"), "cutting",
             action="cut-plan.start", expect_status="planned",
         )
         result = fetch_record(session, "cut-plan", row_int(plan, "id"))

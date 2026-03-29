@@ -59,8 +59,7 @@ def _backup_create(ctx: Context, values: dict[str, object]) -> Payload:
     os.chmod(target, 0o600)
     with session.transaction():
         session.audit(ctx.actor, "backup.create", "backup", 0, str(target))
-    return {
-        "path": str(target),
+    return {"path": str(target),
         "bytes": target.stat().st_size,
         "schema_version": session.schema_version(),
     }

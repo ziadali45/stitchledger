@@ -35,8 +35,7 @@ def optional_text(value: object, field: str, *, max_len: int = 200) -> str:
 def require_code(value: object, field: str = "code") -> str:
     text = require_text(value, field, max_len=64)
     if not _CODE_RE.match(text):
-        fail(
-            "bad_code",
+        fail("bad_code",
             f"{field} {text!r} must use letters, digits, '.', '_', '-' or '/'",
             field=field,
         )
@@ -144,8 +143,7 @@ def parse_date(value: object, field: str) -> date:
 def require_choice(value: object, field: str, choices: tuple[str, ...]) -> str:
     text = require_text(value, field, max_len=64)
     if text not in choices:
-        fail(
-            "bad_choice", f"{field} must be one of {', '.join(choices)}, got {text!r}", field=field
+        fail("bad_choice", f"{field} must be one of {', '.join(choices)}, got {text!r}", field=field
         )
     return text
 

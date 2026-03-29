@@ -50,8 +50,7 @@ def _init(ctx: Context, values: dict[str, object]) -> Payload:
         # Init bootstraps an admin; naming an existing non-admin (or
         # suspended admin) must not report success while leaving the
         # factory without the administrator the caller asked for.
-        refuse(
-            "actor_not_admin",
+        refuse("actor_not_admin",
             f"actor {actor!r} already exists as {existing['role']}"
             f" ({existing['status']}), not an active admin",
             actor=actor,
@@ -60,8 +59,7 @@ def _init(ctx: Context, values: dict[str, object]) -> Payload:
         )
     created = False
     if existing is None:
-        session.insert(
-            "actors",
+        session.insert("actors",
             {
                 "code": actor,
                 "name": v.require_text(values.get("name") or actor, "name"),
@@ -78,8 +76,7 @@ def _init(ctx: Context, values: dict[str, object]) -> Payload:
         session.set_setting(
             "factory_name", v.require_text(values["factory_name"], "factory_name"), actor=actor
         )
-    return {
-        "database": str(ctx.settings.db_path),
+    return {"database": str(ctx.settings.db_path),
         "schema_version": version,
         "actor": actor,
         "actor_created": created,
@@ -116,8 +113,7 @@ def _settings_set(ctx: Context, values: dict[str, object]) -> Payload:
     key = v.require_code(values["key"], "key")
     value = v.require_text(values["value"], "value", max_len=500)
     if key not in SETTING_RULES:
-        fail(
-            "unknown_setting",
+        fail("unknown_setting",
             f"setting {key!r} is not tunable; known: {', '.join(SETTING_RULES)}",
             key=key,
         )

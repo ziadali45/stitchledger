@@ -103,8 +103,7 @@ def test_board_field_repeat_refuses_at_declaration() -> None:
     ],
 )
 def test_board_row_parameter_typo_refuses_at_declaration(
-    board_params: str, derive: str
-) -> None:
+    board_params: str, derive: str) -> None:
     with pytest.raises(StitchError) as caught:
         board_row(
             "probe_board",

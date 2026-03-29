@@ -22,8 +22,7 @@ def po_matrix_check(session: Session, po_id: int) -> Payload:
     )
     matrix_total = row_int(po_matrix_row, "total")
     ordered = row_int(po_matrix_order, "quantity")
-    return {
-        "po": po_matrix_order["code"],
+    return {"po": po_matrix_order["code"],
         "ordered": ordered,
         "matrix_total": matrix_total,
         "lines": row_int(po_matrix_row, "lines"),
@@ -35,8 +34,7 @@ def po_matrix_check(session: Session, po_id: int) -> Payload:
 def require_matrix_balanced(session: Session, po_id: int) -> Payload:
     check = po_matrix_check(session, po_id)
     if not check["balanced"]:
-        refuse(
-            "matrix_unbalanced",
+        refuse("matrix_unbalanced",
             f"size matrix totals {check['matrix_total']} but PO quantity is {check['ordered']}",
             variance=check["variance"],
         )
@@ -48,8 +46,7 @@ def style_cost_rollup(
     style_id: int,
     *,
     labour_rate_cents_per_minute: object,
-    overhead_bp: object = 1000,
-) -> Payload:
+    overhead_bp: object = 1000) -> Payload:
     """Cost a style from its BOM lines, SMV and declared overhead.
 
     Each BOM line contributes consumption x (1 + wastage) x unit cost;
@@ -87,8 +84,7 @@ def style_cost_rollup(
     style_cost_total = subtotal + overhead
     total_cents = int(style_cost_total.to_integral_value(rounding="ROUND_CEILING"))
     target = row_int(style, "target_cost_cents")
-    return {
-        "style": style["code"],
+    return {"style": style["code"],
         "smv_minutes": str(smv),
         "material_cents": str(v.quantize(material)),
         "labour_cents": str(v.quantize(labour)),
@@ -115,8 +111,7 @@ def operation_smv_total(session: Session, style_id: int) -> Payload:
         machine = str(row["machine"])
         by_machine[machine] = by_machine.get(machine, Decimal(0)) + Decimal(str(row["smv_minutes"]))
     header = row_decimal(style, "smv_minutes")
-    return {
-        "style": style["code"],
+    return {"style": style["code"],
         "operations": len(operation_smv_total_rows),
         "bulletin_smv": str(v.quantize(operation_smv_total, "0.0001")),
         "header_smv": str(header),

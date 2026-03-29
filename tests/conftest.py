@@ -584,8 +584,7 @@ def second_order(
     code: str = "PO-2",
     quantity: int = 500,
     ship_date: str = "2026-04-15",
-    order_date: str = "2026-02-15",
-) -> None:
+    order_date: str = "2026-02-15") -> None:
     cli.purchase_order(code, quantity=quantity, order_date=order_date, ship_date=ship_date)
 
 
@@ -639,8 +638,7 @@ def fabric_roll(
     length_m: str = "1500",
     colour: str = "navy",
     shade_lot: str = "S1",
-    received_date: str = "2026-01-10",
-) -> None:
+    received_date: str = "2026-01-10") -> None:
     cli.fabric_roll(
         code,
         fabric_code=fabric_code,
@@ -747,8 +745,7 @@ def only_row(payload: dict, **expected: object) -> dict:
 
 
 def assert_reports(
-    cli: Cli, names: list[str], *, total: int | None = None, run: bool = True
-) -> None:
+    cli: Cli, names: list[str], *, total: int | None = None, run: bool = True) -> None:
     """A batch of reports is listed and each runs.
 
     Every report answers its own name with a total matching its rows.

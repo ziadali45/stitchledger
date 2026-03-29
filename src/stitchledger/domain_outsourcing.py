@@ -196,8 +196,7 @@ def subcontract_exposure_board(session: Session, *, as_of: date) -> BoardResult:
 
 
 def process_yield_board(
-    session: Session, *, period: str, reject_handling_cents_per_piece: int = 0
-) -> BoardResult:
+    session: Session, *, period: str, reject_handling_cents_per_piece: int = 0) -> BoardResult:
     """Yield and effective cost per accepted piece by process.
 
     Orders are grouped by the month they were sent. The contracted

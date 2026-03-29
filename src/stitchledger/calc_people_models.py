@@ -28,8 +28,7 @@ def multi_skill_flexibility(values: Values) -> CalcResult:
     coverage = values.int_list("operators_per_operation")
     operations = values.positive_int("operations")
     if len(coverage) != operations:
-        fail(
-            "length_mismatch",
+        fail("length_mismatch",
             f"operators_per_operation has {len(coverage)} entries for {operations} operations",
         )
     if any(count < 0 for count in coverage):

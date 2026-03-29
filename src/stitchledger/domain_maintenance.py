@@ -28,8 +28,7 @@ def complete_job(
     completed_date: str,
     downtime_minutes: int,
     cost: str,
-    actor: str,
-) -> Payload:
+    actor: str) -> Payload:
     """Complete a scheduled or in-progress job with downtime and cost."""
     day = v.parse_date(completed_date, "completed_date")
     downtime = v.require_range(
@@ -43,13 +42,11 @@ def complete_job(
                 f"maintenance job is {job['status']}; only open jobs complete", status=job["status"]
             )
         if day < date.fromisoformat(str(job["scheduled_date"])):
-            refuse(
-                "completed_before_scheduled",
+            refuse("completed_before_scheduled",
                 f"completed {day.isoformat()} before scheduled {job['scheduled_date']}",
                 scheduled_date=job["scheduled_date"],
             )
-        session.update(
-            "maintenance_jobs",
+        session.update("maintenance_jobs",
             job_id,
             {
                 "status": "done",

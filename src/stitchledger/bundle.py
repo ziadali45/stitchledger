@@ -62,8 +62,7 @@ def build_bundle(session: Session) -> dict[str, object]:
     tables: dict[str, object] = {}
     for table in EXPORT_TABLES:
         tables[table] = session.fetchall(f"SELECT * FROM {table} ORDER BY id")  # noqa: S608
-    return {
-        "format": BUNDLE_FORMAT,
+    return {"format": BUNDLE_FORMAT,
         "version": BUNDLE_VERSION,
         "exported_at": now_iso(),
         "tables": tables,
@@ -98,8 +97,7 @@ def export_bundle(session: Session, path: Path, *, actor: str) -> dict[str, obje
     }
     with session.transaction():
         session.audit(actor, "bundle.export", "bundle", 0, str(path))
-    return {
-        "path": str(path),
+    return {"path": str(path),
         "format": BUNDLE_FORMAT,
         "version": BUNDLE_VERSION,
         "stamp": bundle["stamp"],
@@ -149,8 +147,7 @@ def check_bundle(data: dict[str, object]) -> dict[str, object]:
                     refusals.append(
                         {"table": table, "code": "bundle_privileged_actor", "key": row.get("code")}
                     )
-    return {
-        "format": data["format"],
+    return {"format": data["format"],
         "version": data["version"],
         "stamp": data["stamp"],
         "tables": {name: len(check_bundle_rows) for name, check_bundle_rows in tables.items()},

@@ -22,8 +22,7 @@ def quote(
     destination: str,
     rate: str,
     transit: int,
-    valid_until: str,
-) -> None:
+    valid_until: str) -> None:
     factory.freight_quote(
         code,
         carrier=carrier,

@@ -34,8 +34,7 @@ def _batch_arithmetic(recipe: dict[str, object], weight_kg: Decimal) -> dict[str
     heat_kwh = (
         liquor_litres * Decimal(max(row_int(recipe, "temp_c") - AMBIENT_C, 0)) * Decimal("4.186")
     ) / 3600
-    return {
-        "liquor_litres": v.quantize(liquor_litres, "0.1"),
+    return {"liquor_litres": v.quantize(liquor_litres, "0.1"),
         "chemical_kg": v.quantize(chemical_kg, "0.001"),
         "heat_kwh": v.quantize(heat_kwh, "0.01"),
     }
@@ -50,8 +49,7 @@ def plan_wash(session: Session, raw: dict[str, object], *, actor: str) -> Payloa
             refuse("recipe_retired", f"wash recipe {recipe['code']} is retired")
         plan_wash_order = fetch_record(session, "purchase-order", raw.get("po_id"))
         if row_int(raw, "quantity") > row_int(plan_wash_order, "quantity"):
-            refuse(
-                "quantity_exceeds_order",
+            refuse("quantity_exceeds_order",
                 "wash quantity cannot exceed the order quantity",
                 order_quantity=row_int(plan_wash_order, "quantity"),
             )
@@ -77,8 +75,7 @@ def complete_wash(
         target = row_int(recipe, "target_shrinkage_bp")
         deviation = abs(measured - target)
         result = "pass" if deviation <= SHRINKAGE_TOLERANCE_BP else "fail"
-        session.update(
-            "wash_batches",
+        session.update("wash_batches",
             batch_id,
             {
                 "status": "done",
@@ -103,8 +100,7 @@ def fail_wash(session: Session, batch_id: int, *, reason: str, actor: str) -> Pa
         batch = fetch_record(session, "wash-batch", batch_id)
         if batch["status"] not in ("planned", "running"):
             raise bad_transition(f"wash batch is {batch['status']}; cannot fail")
-        session.update(
-            "wash_batches",
+        session.update("wash_batches",
             batch_id,
             {"status": "failed", "result": text},
             action="wash-batch.fail",
@@ -123,8 +119,7 @@ def recipe_cost(
     garment_weight_kg: str,
     chemical_cents_per_kg: int,
     water_cents_per_1000l: int,
-    energy_cents_per_kwh: int,
-) -> Payload:
+    energy_cents_per_kwh: int) -> Payload:
     """Price one wash batch: chemical, water and heating energy."""
     recipe_cost_pieces = v.positive_int(quantity, "quantity")
     weight = v.decimal_range(garment_weight_kg, "garment_weight_kg", "0.01", "100000")

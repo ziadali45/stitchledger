@@ -54,8 +54,7 @@ BATCH3_CASES = calc_rows(
 
 @pytest.mark.parametrize(("name", "params", "expected"), BATCH3_CASES)
 def test_batch3_exact_outcomes(
-    name: str, params: dict[str, str], expected: dict[str, object]
-) -> None:
+    name: str, params: dict[str, str], expected: dict[str, object]) -> None:
     batch3_exact_result = run_calc(name, params)
     for key, batch3_exact_value in expected.items():
         assert str(batch3_exact_result[key]) == str(batch3_exact_value), (

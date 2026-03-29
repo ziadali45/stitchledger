@@ -61,8 +61,7 @@ def replay(sequence: str) -> SwitchingReplay:
     ],
 )
 def test_switching_replay_sequences(
-    sequence: str, expected_state: str, expected_switches: int
-) -> None:
+    sequence: str, expected_state: str, expected_switches: int) -> None:
     state = replay(sequence)
     assert state.state == expected_state, sequence
     assert state.switches == expected_switches, sequence

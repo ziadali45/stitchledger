@@ -25,14 +25,12 @@ def pay_invoice(session: Session, key: object, *, amount: object, actor: str) ->
         paid = paid_before + cents
         pay_invoice_total = row_int(invoice, "amount_cents")
         if paid > pay_invoice_total:
-            refuse(
-                "overpayment",
+            refuse("overpayment",
                 f"payment exceeds outstanding {v.format_money(pay_invoice_total - paid_before)}",
                 outstanding_cents=pay_invoice_total - paid_before,
             )
         status = "paid" if paid == pay_invoice_total else "part_paid"
-        session.update(
-            "invoices",
+        session.update("invoices",
             row_int(invoice, "id"),
             {"paid_cents": paid, "status": status},
             action="invoice.pay",
@@ -58,8 +56,7 @@ def create_shipment(session: Session, raw: dict[str, object], *, actor: str) -> 
             (po_id,),
         )
         if shipment_quantity > packed - already:
-            refuse(
-                "insufficient_packed",
+            refuse("insufficient_packed",
                 f"shipment of {shipment_quantity} exceeds packed and unshipped {packed - already}",
                 packed=packed,
                 already_shipped=already,
@@ -111,8 +108,7 @@ def buyer_exposure(session: Session, buyer_id: int) -> Payload:
     )
     open_orders = row_int(buyer_exposure_row, "open_orders")
     outstanding = row_int(buyer_exposure_row, "outstanding")
-    return {
-        "buyer": buyer["code"],
+    return {"buyer": buyer["code"],
         "open_order_value_cents": open_orders,
         "outstanding_invoice_cents": outstanding,
         "total_exposure_cents": open_orders + outstanding,
@@ -121,8 +117,7 @@ def buyer_exposure(session: Session, buyer_id: int) -> Payload:
 
 
 def invoice_dunning_board(
-    session: Session, *, as_of: date, escalation_days: int = 30, hold_days: int = 60
-) -> Payload:
+    session: Session, *, as_of: date, escalation_days: int = 30, hold_days: int = 60) -> Payload:
     """Unpaid invoices as a dunning action queue, oldest debt first.
 
     Ageing buckets total the receivables; this board names the next

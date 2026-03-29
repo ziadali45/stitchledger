@@ -61,8 +61,7 @@ FAILING_ROWS = [
 
 @pytest.mark.parametrize(("kind", "key", "corruption"), FAILING_ROWS)
 def test_finance_dq_assertions(
-    factory: Cli, kind: str, key: str, corruption: str
-) -> None:
+    factory: Cli, kind: str, key: str, corruption: str) -> None:
     _seed_finance(factory)
     if kind == "dq_incentive_payout_unearned":
         factory.incentive_scheme("INC-DQ")

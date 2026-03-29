@@ -69,8 +69,7 @@ def finishing_progress(session: Session, po_id: int) -> BoardResult:
 
 
 def carton_ratio_plan(
-    session: Session, po_id: int, *, ratio_spec: str, pieces_per_carton: object
-) -> BoardResult:
+    session: Session, po_id: int, *, ratio_spec: str, pieces_per_carton: object) -> BoardResult:
     """Cartons needed per size from the matrix and a size ratio check.
 
     The ratio spec is validated against the actual matrix proportions:
@@ -147,8 +146,7 @@ def shipment_cartons(session: Session, shipment_id: int) -> BoardResult:
 
 
 def link_shipment_cartons(
-    session: Session, shipment_key: object, *, carton_codes: str, actor: str
-) -> Payload:
+    session: Session, shipment_key: object, *, carton_codes: str, actor: str) -> Payload:
     """Link packed cartons to a shipment and mark them shipped.
 
     Every carton must belong to the shipment's purchase order, be packed
@@ -170,14 +168,12 @@ def link_shipment_cartons(
             carton_id = resolve_ref(session, "cartons", code, "carton")
             carton = fetch_record(session, "carton", carton_id)
             if row_int(carton, "po_id") != row_int(shipment, "po_id"):
-                refuse(
-                    "carton_wrong_po",
+                refuse("carton_wrong_po",
                     f"carton {code} belongs to a different purchase order",
                     carton=code,
                 )
             if carton["status"] not in {"packed", "labelled"}:
-                refuse(
-                    "carton_not_packed",
+                refuse("carton_not_packed",
                     f"carton {code} is {carton['status']}; only packed or labelled cartons ship",
                     carton=code,
                 )
@@ -188,8 +184,7 @@ def link_shipment_cartons(
                 (carton_id,),
             )
             if existing is not None:
-                refuse(
-                    "carton_already_linked",
+                refuse("carton_already_linked",
                     f"carton {code} is already on shipment {existing['shipment']}",
                     carton=code,
                     shipment=existing["shipment"],
@@ -198,8 +193,7 @@ def link_shipment_cartons(
         current = wrap_board_result(shipment_cartons(session, row_int(shipment, "id")))
         adding = sum(row_int(carton, "quantity") for carton in link_shipment_cartons)
         if int(str(current["linked_pieces"])) + adding > row_int(shipment, "quantity"):
-            refuse(
-                "cartons_exceed_shipment",
+            refuse("cartons_exceed_shipment",
                 f"linking {adding} pieces exceeds shipment quantity "
                 f"{shipment['quantity']} with {current['linked_pieces']} already linked",
             )
@@ -209,8 +203,7 @@ def link_shipment_cartons(
                 entity("shipment-carton"),
                 {"shipment_id": row_int(shipment, "id"), "carton_id": row_int(carton, "id")},
             )
-            session.transition(
-                "cartons", row_int(carton, "id"), "shipped",
+            session.transition("cartons", row_int(carton, "id"), "shipped",
                 action="carton.ship", expect_status=str(carton["status"]),
             )
         return wrap_board_result(shipment_cartons(session, row_int(shipment, "id")))

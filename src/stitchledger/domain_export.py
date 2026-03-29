@@ -74,8 +74,7 @@ def export_report_csv(
         action="report.export",
         detail=f"{report_name} rows={len(export_report_rows)}",
     )
-    return {
-        "report": report_name,
+    return {"report": report_name,
         "path": str(target),
         "rows": len(export_report_rows),
         "columns": columns,
@@ -103,8 +102,7 @@ def export_audit_csv(
         action="audit.export",
         detail=f"rows={len(export_audit_rows)} entity={entity_name or 'all'}",
     )
-    return {
-        "path": str(target),
+    return {"path": str(target),
         "rows": len(export_audit_rows),
         "columns": list(AUDIT_COLUMNS),
         "entity_filter": entity_name,

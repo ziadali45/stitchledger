@@ -14,8 +14,7 @@ def tna_task(
     planned: str,
     *,
     status: str = "pending",
-    done_date: str | None = None,
-) -> None:
+    done_date: str | None = None) -> None:
     created = factory.tna_task(name=name, owner=owner, planned_date=planned)
     key = str(created["id"])
     if done_date is not None:
@@ -161,8 +160,7 @@ def test_booking_cutoff_states(factory: Cli) -> None:
 
 
 def test_booking_cutoff_loaded_past_cutoff_is_ready(
-    factory: Cli, final_accepted: Cli, packed: Cli
-) -> None:
+    factory: Cli, final_accepted: Cli, packed: Cli) -> None:
     booking(factory, "BK-LOAD", "PO-1", "2026-03-27", "2026-03-30", "2026-04-24")
     factory.ok("shipment-booking transition", key="BK-LOAD", to="confirmed")
     factory.ok("shipment-booking advance", key="BK-LOAD", to_status="loaded")

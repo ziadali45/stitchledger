@@ -23,8 +23,7 @@ def cutting_stock_plan(
     colour: str,
     lay_length_m: str,
     lays_required: int,
-    end_loss_m: str = "0",
-) -> BoardResult:
+    end_loss_m: str = "0") -> BoardResult:
     """Plan lays from free rolls of one fabric and colour.
 
     Shade lots are named per roll in the plan rather than filtered

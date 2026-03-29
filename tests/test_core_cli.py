@@ -78,8 +78,7 @@ def test_backup_restore_round_trip(factory: Cli, tmp_path: Path) -> None:
 
 
 def test_backup_restore_failure_reopens_live_session(
-    factory: Cli, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+    factory: Cli, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     backup = tmp_path / "backup.db"
     factory.ok("backup create", path=str(backup))
     ctx = Context(

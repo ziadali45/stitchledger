@@ -18,8 +18,7 @@ from tests.conftest import Cli, inspect_roll_ok
 
 
 def test_bad_log_level_is_typed_exit_2(
-    cli: Cli, monkeypatch: pytest.MonkeyPatch
-) -> None:
+    cli: Cli, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("STITCHLEDGER_LOG_LEVEL", "chatty")
     payload = cli.unusable("health", actor=None)
     assert isinstance(payload, dict)
@@ -27,8 +26,7 @@ def test_bad_log_level_is_typed_exit_2(
 
 
 def test_bad_sentry_dsn_is_typed_exit_2(
-    cli: Cli, monkeypatch: pytest.MonkeyPatch
-) -> None:
+    cli: Cli, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("SENTRY_DSN", "not a dsn at all")
     payload = cli.unusable("health", actor=None)
     assert isinstance(payload, dict)
@@ -41,8 +39,7 @@ class _BrokenPipe(io.StringIO):
 
 
 def test_broken_pipe_on_stdout_exits_zero(
-    cli: Cli, monkeypatch: pytest.MonkeyPatch
-) -> None:
+    cli: Cli, monkeypatch: pytest.MonkeyPatch) -> None:
     from stitchledger.cli import main
 
     monkeypatch.setattr("sys.stdout", _BrokenPipe())
