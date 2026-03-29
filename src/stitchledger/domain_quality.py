@@ -43,8 +43,7 @@ def record_result(
     defects_found: int,
     inspector: str,
     inspected_date: object,
-    actor: str,
-) -> Payload:
+    actor: str) -> Payload:
     """Close an inspection: accept at or below Ac, reject at or above Re."""
     defects = v.nonnegative_int(defects_found, "defects_found")
     day = v.parse_date(inspected_date, "inspected_date").isoformat()
@@ -53,13 +52,11 @@ def record_result(
         if inspection["status"] != "open":
             raise bad_transition(f"inspection is {inspection['status']}, not open")
         if defects > row_int(inspection, "sample_size"):
-            refuse(
-                "defects_exceed_sample",
+            refuse("defects_exceed_sample",
                 "defects_found cannot exceed the inspected sample for piece defects",
             )
         result = "accept" if defects <= row_int(inspection, "accept_no") else "reject"
-        session.update(
-            "inspections",
+        session.update("inspections",
             row_int(inspection, "id"),
             {
                 "defects_found": defects,
@@ -90,8 +87,7 @@ def shipment_release_check(session: Session, po_id: int) -> Payload:
     # releases the lot, a later reject blocks it again.
     latest = closed[-1] if closed else None
     releasable = bool(latest and latest["result"] == "accept")
-    return {
-        "po_id": po_id,
+    return {"po_id": po_id,
         "releasable": releasable,
         "accepted_audits": accepted,
         "rejected_audits": rejected,
@@ -103,8 +99,7 @@ def shipment_release_check(session: Session, po_id: int) -> Payload:
 def require_releasable(session: Session, po_id: int) -> Payload:
     check = shipment_release_check(session, po_id)
     if not check["releasable"]:
-        refuse(
-            "aql_reject",
+        refuse("aql_reject",
             "shipment blocked: no accepted final audit is the latest closed inspection",
             **{k: val for k, val in check.items() if k != "po_id"},
         )

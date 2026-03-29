@@ -38,8 +38,7 @@ def _schedule_capacity_profile_derived(
             overdue.append(order.po)
         elif order.ship_date - timedelta(days=order.ship_date.weekday()) >= horizon_end:
             beyond.append(order.po)
-    return {
-        "weeks": weeks,
+    return {"weeks": weeks,
         "capacity": capacity,
         "line_count": line_count,
         "monday": monday.isoformat(),

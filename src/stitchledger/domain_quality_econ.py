@@ -33,8 +33,7 @@ def cost_of_quality(
     as_of: date,
     rework_cents_per_piece: int,
     scrap_cents_per_piece: int,
-    inspection_cents_per_lot: int,
-) -> Payload:
+    inspection_cents_per_lot: int) -> Payload:
     """Total quality cost at stated rates, per produced piece."""
     rates = (
         _rate(rework_cents_per_piece, "rework_cents_per_piece"),

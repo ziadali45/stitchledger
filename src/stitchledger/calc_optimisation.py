@@ -108,8 +108,7 @@ def first_fit_decreasing(values: Values) -> CalcResult:
         raise out_of_range("carton_kg entries must be positive")
     overweight = [carton for carton in cartons if carton > first_fit_capacity]
     if overweight:
-        fail(
-            "carton_over_capacity",
+        fail("carton_over_capacity",
             f"{len(overweight)} carton(s) exceed the {first_fit_capacity} kg capacity",
         )
     pallets: list[Decimal] = []

@@ -108,8 +108,7 @@ def order_readiness(session: Session, po_id: int, *, as_of: date) -> BoardResult
 
 
 def required_output(
-    session: Session, po_id: int, *, as_of: date, efficiency_bp: int = 8000
-) -> BoardResult:
+    session: Session, po_id: int, *, as_of: date, efficiency_bp: int = 8000) -> BoardResult:
     """Pieces per business day still needed versus demonstrated rate."""
     required_output_order = fetch_record(session, "purchase-order", po_id)
     required_output_quantity = row_int(required_output_order, "quantity")

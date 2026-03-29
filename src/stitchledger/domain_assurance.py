@@ -156,8 +156,7 @@ def _cash_forecast_derived(
         " FROM items",
         (monday.isoformat(), horizon_end.isoformat()),
     )
-    return {
-        "week_count": week_count,
+    return {"week_count": week_count,
         "monday": monday.isoformat(),
         "horizon_end": horizon_end.isoformat(),
         "overdue_cents": row_int(totals, "overdue_cents"),

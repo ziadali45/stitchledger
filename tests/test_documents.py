@@ -34,8 +34,7 @@ def test_shipment_documents_complete(factory: Cli, packed: Cli, final_accepted: 
 
 
 def test_shipment_documents_names_missing_pieces(
-    factory: Cli, packed: Cli, final_accepted: Cli
-) -> None:
+    factory: Cli, packed: Cli, final_accepted: Cli) -> None:
     ship(factory)
     shipment_documents_result = factory.refused("shipment documents", key="SHP-1")
     assert shipment_documents_result["verdict"] == "incomplete"

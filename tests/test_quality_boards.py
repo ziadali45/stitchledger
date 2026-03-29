@@ -7,8 +7,7 @@ from tests.conftest import Cli, accept_final, make_bundle, only_row, pack, trim_
 
 def _closed_inspection(factory: Cli, code: str, inspector: str, defects: int = 0) -> None:
     factory.inspection(code, aql="2.5")
-    factory.ok(
-        "inspection result",
+    factory.ok("inspection result",
         key=code,
         defects_found=defects,
         inspector=inspector,
@@ -152,8 +151,7 @@ def test_defect_escapes_packed_without_final_is_unknown_not_zero(factory: Cli, p
 
 
 def test_defect_escapes_accepted_lot_still_carries_exposure(
-    factory: Cli, final_accepted: Cli, packed: Cli
-) -> None:
+    factory: Cli, final_accepted: Cli, packed: Cli) -> None:
     payload = factory.negative("quality defect-escapes", as_of="2026-03-25")
     assert payload["verdict"] == "escape_risk_present"
     assert payload["escape_risk_orders"] == ["PO-1"]
@@ -170,8 +168,7 @@ def test_defect_escapes_accepted_lot_still_carries_exposure(
 
 
 def test_defect_escapes_watch_band_under_stated_threshold(
-    factory: Cli, final_accepted: Cli, packed: Cli
-) -> None:
+    factory: Cli, final_accepted: Cli, packed: Cli) -> None:
     payload = factory.negative("quality defect-escapes", as_of="2026-03-25", escape_threshold="40")
     assert payload["verdict"] == "escape_watch_present"
     assert payload["escape_threshold"] == "40.00"

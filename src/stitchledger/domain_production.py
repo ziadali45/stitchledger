@@ -24,16 +24,14 @@ def move_bundle(session: Session, key: object, *, to_stage: str, actor: str) -> 
         target = STAGES.index(to_stage)
         if target != current + 1:
             next_stage = STAGES[current + 1] if current + 1 < len(STAGES) else "none"
-            refuse(
-                "stage_skip",
+            refuse("stage_skip",
                 f"bundle moves one stage at a time: {bundle['stage']} -> {next_stage}",
                 **{"from": bundle["stage"], "to": to_stage},
             )
         values: dict[str, str | int | None] = {"stage": to_stage}
         if to_stage == "shipped":
             values["status"] = "shipped"
-        session.update(
-            "bundles",
+        session.update("bundles",
             row_int(bundle, "id"),
             values,
             action="bundle.move",
@@ -91,8 +89,7 @@ def line_efficiency(session: Session, line_id: int, *, entry_date: date) -> Payl
         (row_int(r, "operators") for r in line_efficiency_rows), default=0
     )
     attended = Decimal(line_efficiency_operators) * Decimal(row_int(line, "shift_minutes"))
-    return {
-        "line": line["code"],
+    return {"line": line["code"],
         "date": entry_date.isoformat(),
         "produced": produced,
         "defects": defects,
@@ -112,8 +109,7 @@ def hourly_profile(session: Session, line_id: int, *, entry_date: date) -> Paylo
         (line_id, entry_date.isoformat()),
     )
     peak = max(hourly_rows, key=lambda r: row_int(r, "produced"), default=None)
-    return {
-        "line_id": line_id,
+    return {"line_id": line_id,
         "date": entry_date.isoformat(),
         "peak_hour": peak["hour"] if peak else None,
         "peak_produced": peak["produced"] if peak else 0,
@@ -137,8 +133,7 @@ def cut_reconciliation(session: Session, po_id: int) -> Payload:
         (po_id, po_id, po_id, po_id),
     )
     ordered = row_int(cut_reconciliation_order, "quantity")
-    return {
-        "po": cut_reconciliation_order["code"],
+    return {"po": cut_reconciliation_order["code"],
         "ordered": ordered,
         "planned": row_int(cut_reconciliation_row, "planned"),
         "bundled": row_int(cut_reconciliation_row, "bundled"),

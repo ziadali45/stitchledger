@@ -49,8 +49,7 @@ class Allocation:
         return "partial" if self.allocated else "uncovered"
 
     def public(self) -> Payload:
-        return {
-            "purchase_order": self.demand.purchase_order,
+        return {"purchase_order": self.demand.purchase_order,
             "ship_date": self.demand.ship_date,
             "required": self.demand.required,
             "unit": self.demand.unit,

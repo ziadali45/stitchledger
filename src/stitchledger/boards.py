@@ -55,8 +55,7 @@ def peak_deviation(values: list[Decimal], baseline: Decimal) -> Decimal:
 
 def _row_helpers() -> dict[str, object]:
     """Named exact helpers every declared row expression may call."""
-    return {
-        "q": v.quantize,
+    return {"q": v.quantize,
         "dec": lambda value: Decimal(str(value)),
         "pct_of": _pct_of,
         "pct_text": v.percent_text,
@@ -70,8 +69,7 @@ def _row_helpers() -> dict[str, object]:
 
 def _helpers(as_of: date) -> dict[str, object]:
     """Named exact helpers every declared board expression may call."""
-    return {
-        **_row_helpers(),
+    return { **_row_helpers(),
         "date_of": lambda value: v.parse_date(value, "date"),
         "days_to": lambda value: (v.parse_date(value, "date") - as_of).days,
         "days_since": lambda value: (as_of - v.parse_date(value, "date")).days,
@@ -112,8 +110,7 @@ def _total(entries: list[Payload]) -> Callable[[str], int | Decimal]:
 
 def _entry_helpers(entries: list[Payload]) -> dict[str, object]:
     """Aggregates over shaped entries for verdict and count rules."""
-    return {
-        "entries": entries,
+    return {"entries": entries,
         "n_state": lambda state: sum(1 for entry in entries if entry.get("state") == state),
         "total": _total(entries),
         "vals": lambda field: [entry[field] for entry in entries],
@@ -191,8 +188,7 @@ def _shape_entries(
 
 
 def _validate_board_row(
-    fields: str, verdict: str, counts: str, sort_by: str, keep: str
-) -> None:
+    fields: str, verdict: str, counts: str, sort_by: str, keep: str) -> None:
     """Refuse a board expression typo at declaration, not first run.
 
     Row columns are only known at query time, so free names stay
@@ -236,8 +232,7 @@ def declared_board(
     *,
     sort_by: str = "",
     keep: str = "",
-    extra: dict[str, object] | None = None,
-) -> Payload:
+    extra: dict[str, object] | None = None) -> Payload:
     """Run one declared board: query, shape entries, verdict, counts.
 
     ``fields`` and ``counts`` are ``name=expr;...`` assignments (a
@@ -309,8 +304,7 @@ def declared_rows(
     verdict: str,
     counts: str = "",
     *,
-    extra: dict[str, object] | None = None,
-) -> BoardResult:
+    extra: dict[str, object] | None = None) -> BoardResult:
     """Run one undated declared board: query, shape entries, verdict.
 
     The tuple-board counterpart of :func:`declared_board` for domain

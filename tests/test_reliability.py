@@ -10,13 +10,11 @@ def machine(factory: Cli, code: str, installed: str = "2025-01-01") -> None:
 
 
 def breakdown(
-    factory: Cli, code: str, machine_code: str, downtime: int, cost: str = "100.00"
-) -> None:
+    factory: Cli, code: str, machine_code: str, downtime: int, cost: str = "100.00") -> None:
     factory.maintenance_job(
         code, machine_id=machine_code, kind="breakdown", scheduled_date="2026-03-01"
     )
-    factory.ok(
-        "maintenance-job complete",
+    factory.ok("maintenance-job complete",
         key=code,
         completed_date="2026-03-02",
         downtime_minutes=downtime,

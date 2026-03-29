@@ -58,8 +58,7 @@ def test_line_balance_no_operations_and_unmanned(factory: Cli) -> None:
 
 
 def test_shipment_documents_tracking_lc_and_final_gaps(
-    factory: Cli, packed: Cli, final_accepted: Cli
-) -> None:
+    factory: Cli, packed: Cli, final_accepted: Cli) -> None:
     factory.shipment()
     factory.ok("shipment link-cartons", key="SHP-1", carton_codes="CTN-1")
     make_invoice(factory)

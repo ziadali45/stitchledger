@@ -41,8 +41,7 @@ def create_lc_milestone(session: Session, raw: dict[str, object], *, actor: str)
         existing = _milestone_rows(session, po_id)
         allocated_bp = sum(row_int(row, "pct_bp") for row in existing)
         if allocated_bp + pct_bp > 10000:
-            refuse(
-                "lc_over_allocated",
+            refuse("lc_over_allocated",
                 f"milestone shares would total {allocated_bp + pct_bp} bp, over 10000",
                 allocated_bp=allocated_bp,
             )
@@ -109,8 +108,7 @@ def move_lc_milestone(session: Session, key: object, *, to_status: str, actor: s
             raise bad_transition(
                 f"lc-milestone is {milestone['status']}, cannot move to {to_status}"
             )
-        session.transition(
-            "lc_milestones", row_int(milestone, "id"), to_status,
+        session.transition("lc_milestones", row_int(milestone, "id"), to_status,
             action=f"lc-milestone.{to_status}", expect_status=str(milestone["status"]),
         )
         return fetch_record(session, "lc-milestone", row_int(milestone, "id"))

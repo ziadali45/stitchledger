@@ -45,8 +45,7 @@ def grade_chart(session: Session, style_id: int, *, base_size: str) -> BoardResu
     for measurement, rules in sorted(by_measurement.items()):
         sizes = [str(rule["size"]) for rule in rules]
         if base_size not in sizes:
-            refuse(
-                "base_size_missing",
+            refuse("base_size_missing",
                 f"measurement {measurement} has no rule for base size {base_size!r}",
                 measurement=measurement,
                 sizes=sizes,
@@ -141,13 +140,11 @@ def allocate_matrix(
         )
         available = row_int(matrix_order, "quantity") - other_total
         if available < 0:
-            refuse(
-                "matrix_over_allocated",
+            refuse("matrix_over_allocated",
                 f"other colours allocate {other_total} of {row_int(matrix_order, 'quantity')}",
             )
         if existing and not replace:
-            refuse(
-                "matrix_exists",
+            refuse("matrix_exists",
                 f"colour {colour} already has {len(existing)} matrix lines; pass replace",
                 lines=len(existing),
             )
@@ -175,8 +172,7 @@ def allocate_matrix(
                 )
             )
             created[-1]["ratio"] = ratio
-        return {
-            "po": matrix_order["code"],
+        return {"po": matrix_order["code"],
             "colour": colour,
             "allocated": sum(quantities),
             "available": available,
@@ -186,8 +182,7 @@ def allocate_matrix(
 
 
 def consumption_by_size(
-    session: Session, style_id: int, *, base_size: str, base_consumption: object
-) -> Payload:
+    session: Session, style_id: int, *, base_size: str, base_consumption: object) -> Payload:
     """Scale fabric consumption per size from chest grade steps.
 
     Consumption grows with the graded chest measurement relative to the

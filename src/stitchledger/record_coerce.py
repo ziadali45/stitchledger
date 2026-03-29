@@ -86,8 +86,7 @@ def coerce(
 ) -> dict[str, Value]:
     unknown = sorted(set(raw) - set(entity.field_names))
     if unknown:
-        fail(
-            "unknown_field",
+        fail("unknown_field",
             f"{entity.name} has no field(s): {', '.join(unknown)}",
             entity=entity.name,
         )

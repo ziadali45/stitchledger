@@ -57,8 +57,7 @@ def seam_thread_split(values: Values) -> dict[str, object]:
     needle = seam_total * needle_factor
     looper = seam_total * looper_factor
     cover = seam_total * cover_factor
-    return {
-        "stitch_class": stitch_class,
+    return {"stitch_class": stitch_class,
         "seam_metres": v.quantize(seam_total, "0.1"),
         "needle_thread_m": v.quantize(needle, "0.1"),
         "looper_thread_m": v.quantize(looper, "0.1"),

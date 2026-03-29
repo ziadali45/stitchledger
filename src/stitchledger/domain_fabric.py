@@ -45,8 +45,7 @@ def roll_position(session: Session, roll_id: int) -> Payload:
     issued = totals.get("issued", Decimal(0))
     inspected = row_decimal(roll, "inspected_m")
     length = row_decimal(roll, "length_m")
-    return {
-        "roll": roll["code"],
+    return {"roll": roll["code"],
         "status": roll["status"],
         "length_m": str(length),
         "inspected_m": str(inspected),
@@ -65,8 +64,7 @@ def inspect_roll(
     points: int,
     length_yards: object,
     width_inches: object,
-    actor: str,
-) -> Payload:
+    actor: str) -> Payload:
     """Record inspection; a failing four-point score rejects the roll."""
     values = Values(
         points=v.nonnegative_int(points, "points"),
@@ -83,8 +81,7 @@ def inspect_roll(
         if metres > row_decimal(roll, "length_m"):
             refuse("inspected_exceeds_length", "inspected metres exceed roll length")
         new_status = "inspected" if inspect_roll_score["verdict"] == "accept" else "rejected"
-        session.update(
-            "fabric_rolls",
+        session.update("fabric_rolls",
             row_int(roll, "id"),
             {"inspected_m": str(metres), "points": int(values["points"]), "status": new_status},
             action="fabric-roll.inspect",
@@ -103,24 +100,21 @@ def reserve_fabric(session: Session, raw: dict[str, object], *, actor: str) -> P
         roll_id = resolve_ref(session, "fabric_rolls", raw.get("roll_id"), "roll_id")
         roll = fetch_record(session, "fabric-roll", roll_id)
         if roll["status"] not in {"inspected", "reserved"}:
-            refuse(
-                "roll_not_inspected",
+            refuse("roll_not_inspected",
                 f"fabric-roll {roll['code']} is {roll['status']}; inspect it before reserving",
             )
         metres = v.decimal_range(raw.get("metres"), "metres", "0", "100000")
         position = roll_position(session, roll_id)
         free = row_decimal(position, "free_m")
         if metres > free:
-            refuse(
-                "insufficient_fabric",
+            refuse("insufficient_fabric",
                 f"requested {metres} m but only {free} m inspected and free",
                 free_m=str(free),
             )
         raw = {**raw, "created_by": actor}
         reservation = create_record(session, entity("reservation"), raw, internal=True)
         if roll["status"] == "inspected":
-            session.transition(
-                "fabric_rolls", roll_id, "reserved",
+            session.transition("fabric_rolls", roll_id, "reserved",
                 action="fabric-roll.reserve", expect_status="inspected",
             )
         reservation["position"] = roll_position(session, roll_id)
@@ -143,8 +137,7 @@ def _sync_roll_status(session: Session, roll_id: int, *, action: str) -> None:
     else:
         new_status = "inspected"
     if roll["status"] in {"inspected", "reserved", "issued"} and roll["status"] != new_status:
-        session.transition(
-            "fabric_rolls", roll_id, new_status,
+        session.transition("fabric_rolls", roll_id, new_status,
             action=action, expect_status=row_text(roll, "status"),
         )
 
@@ -155,8 +148,7 @@ def _move_reservation(session: Session, key: object, *, to_status: str, verb: st
         reservation = fetch_record(session, "reservation", key)
         if reservation["status"] != "held":
             raise bad_transition(f"reservation is {reservation['status']}, only held can {verb}")
-        session.transition(
-            "reservations", row_int(reservation, "id"), to_status,
+        session.transition("reservations", row_int(reservation, "id"), to_status,
             action=f"reservation.{verb}", expect_status="held",
         )
         roll_id = row_int(reservation, "roll_id")

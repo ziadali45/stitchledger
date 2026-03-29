@@ -74,8 +74,7 @@ def test_shipment_blocked_without_accepted_final_audit(factory: Cli, packed: Cli
 
 def test_shipment_blocked_by_rejected_final_audit(factory: Cli, packed: Cli) -> None:
     factory.inspection("INS-F")
-    factory.ok(
-        "inspection result",
+    factory.ok("inspection result",
         key="INS-F",
         defects_found=30,
         inspector="Nadia",

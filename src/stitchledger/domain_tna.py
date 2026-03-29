@@ -57,8 +57,7 @@ def generate_tna(session: Session, po_id: int, *, weekend: str = "sat,sun", acto
                 {"po_id": po_id, "name": name, "planned_date": planned.isoformat()},
             )
             created.append(task)
-    return {
-        "po": generate_tna_order["code"],
+    return {"po": generate_tna_order["code"],
         "ship_date": ship.isoformat(),
         "created": len(created),
         "existing": len(existing),
@@ -137,8 +136,7 @@ def late_risk(session: Session, *, as_of: date) -> Payload:
 
 
 def close_order(
-    session: Session, key: object, *, actor: str, allow_uninvoiced: bool = False
-) -> Payload:
+    session: Session, key: object, *, actor: str, allow_uninvoiced: bool = False) -> Payload:
     """Close a shipped order only when pieces and money reconcile.
 
     Shipped pieces must cover the ordered quantity and any invoice
@@ -160,8 +158,7 @@ def close_order(
             (po_id,),
         )
         if shipped < ordered:
-            refuse(
-                "shipment_short",
+            refuse("shipment_short",
                 f"shipped {shipped} of {ordered} pieces; order stays open",
                 ordered=ordered,
                 shipped=shipped,
@@ -176,19 +173,16 @@ def close_order(
         invoice_count = row_int(close_order_invoices, "invoices")
         outstanding = row_int(close_order_invoices, "outstanding")
         if outstanding:
-            refuse(
-                "invoice_outstanding",
+            refuse("invoice_outstanding",
                 f"invoice balance {outstanding} cents is still outstanding",
                 outstanding_cents=outstanding,
             )
         if not invoice_count and not allow_uninvoiced:
-            refuse(
-                "invoice_missing",
+            refuse("invoice_missing",
                 "order has no invoice; pass --allow-uninvoiced to close anyway",
                 po=str(close_order_value["code"]),
             )
-        session.transition(
-            "purchase_orders", po_id, "closed",
+        session.transition("purchase_orders", po_id, "closed",
             action="purchase-order.close", expect_status="shipped",
         )
         result = fetch_record(session, "purchase-order", po_id)

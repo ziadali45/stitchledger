@@ -47,8 +47,7 @@ def aoql(values: Values) -> dict[str, object]:
         if outgoing > worst_aoq:
             worst_aoq = outgoing
             worst_rate = rate_pct
-    return {
-        "aoql_pct": v.quantize(worst_aoq, "0.0001"),
+    return {"aoql_pct": v.quantize(worst_aoq, "0.0001"),
         "at_defect_rate_pct": v.quantize(worst_rate),
         "scan_step_pct": "0.05",
     }
@@ -132,8 +131,7 @@ def sprt_boundaries(values: Values) -> dict[str, object]:
     slope = ((1 - p1) / (1 - p2)).ln() / denom
     accept_intercept = -((1 - beta) / alpha).ln() / denom
     reject_intercept = ((1 - alpha) / beta).ln() / denom
-    return {
-        "slope_defectives_per_piece": v.quantize(slope, "0.0001"),
+    return {"slope_defectives_per_piece": v.quantize(slope, "0.0001"),
         "accept_intercept": v.quantize(accept_intercept, "0.0001"),
         "reject_intercept": v.quantize(reject_intercept, "0.0001"),
         "accept_line": "defectives <= accept_intercept + slope * inspected",

@@ -80,8 +80,7 @@ def aql_plan(lot_size: int, aql: str) -> dict[str, object]:
             # Samples above the table reuse the largest row's accept number.
             accept = AQL_ACCEPT.get(sample, AQL_ACCEPT[1250])[aql]
             accept = min(accept, sample)
-            return {
-                "code_letter": letter,
+            return {"code_letter": letter,
                 "sample_size": sample,
                 "accept_no": accept,
                 "reject_no": accept + 1,

@@ -96,8 +96,7 @@ def run_report(session: Session, name: str, *, as_of: date, limit: int = 50) -> 
     if not re.search(r"\bLIMIT\b", sql, re.IGNORECASE):
         sql = f"{sql.rstrip()} LIMIT :limit"
     run_report_rows = session.fetchall(sql, {"as_of": as_of.isoformat(), "limit": limit})
-    return {
-        "report": name,
+    return {"report": name,
         "description": report.description,
         "as_of": as_of.isoformat(),
         "total": len(run_report_rows),

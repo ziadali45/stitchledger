@@ -23,8 +23,7 @@ def overtime_plan(
     *,
     style_id: object,
     extra_minutes: int,
-    efficiency_bp: int = 10000,
-) -> Payload:
+    efficiency_bp: int = 10000) -> Payload:
     """Extra pieces from overtime minutes at the balanced pitch."""
     line = fetch_record(session, "sewing-line", line_id)
     extra = v.positive_int(extra_minutes, "extra_minutes")
@@ -40,8 +39,7 @@ def overtime_plan(
     efficiency = v.bp_fraction(efficiency_bp, "efficiency_bp")
     extra_pieces = Decimal(extra) / pitch * efficiency if pitch > 0 else Decimal(0)
     operator_minutes = extra * row_int(line, "operators")
-    return {
-        "line": line["code"],
+    return {"line": line["code"],
         "style": balance["style"],
         "extra_minutes": extra,
         "operator_minutes": operator_minutes,
@@ -59,8 +57,7 @@ def line_rebalance_plan(
     *,
     line_id: object,
     target_hourly_output: int,
-    efficiency_bp: int = 8000,
-) -> BoardResult:
+    efficiency_bp: int = 8000) -> BoardResult:
     """Operators per operation to hit a target hourly output.
 
     Line balance allocates the crew the line has; this plan starts

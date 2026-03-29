@@ -63,8 +63,7 @@ def test_insert_update_audit_trail(session: Session) -> None:
         actor="amina",
         action="buyer.create",
     )
-    session.update(
-        "buyers",
+    session.update("buyers",
         buyer_id,
         {"name": "One Renamed", "country": "DE"},
         actor="amina",
@@ -84,15 +83,13 @@ def test_insert_update_audit_trail(session: Session) -> None:
 
 def test_nested_transaction_savepoint_rollback(session: Session) -> None:
     with session.transaction():
-        session.insert(
-            "buyers",
+        session.insert("buyers",
             {"code": "B-OUT", "name": "Outer", "created_at": now_iso()},
             actor="a",
             action="buyer.create",
         )
         with pytest.raises(RuntimeError), session.transaction():
-            session.insert(
-                "buyers",
+            session.insert("buyers",
                 {"code": "B-IN", "name": "Inner", "created_at": now_iso()},
                 actor="a",
                 action="buyer.create",
@@ -106,8 +103,7 @@ def test_nested_transaction_savepoint_rollback(session: Session) -> None:
 
 def test_outer_transaction_rollback_discards_audit(session: Session) -> None:
     with pytest.raises(RuntimeError), session.transaction():
-        session.insert(
-            "buyers",
+        session.insert("buyers",
             {"code": "B-X", "name": "Gone", "created_at": now_iso()},
             actor="a",
             action="buyer.create",

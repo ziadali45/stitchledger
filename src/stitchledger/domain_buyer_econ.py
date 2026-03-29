@@ -188,8 +188,7 @@ def credit_headroom(
     *,
     as_of: date,
     credit_limit_cents: int,
-    proposed_order_cents: int = 0,
-) -> BoardResult:
+    proposed_order_cents: int = 0) -> BoardResult:
     """Exposure against a stated credit limit, with a proposed order."""
     credit_headroom_limit = v.positive_int(credit_limit_cents, "credit_limit_cents")
     proposed = v.nonnegative_int(proposed_order_cents, "proposed_order_cents")

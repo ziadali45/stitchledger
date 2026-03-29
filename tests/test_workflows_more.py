@@ -95,8 +95,7 @@ def test_shipment_and_carton_transition_guards(factory: Cli) -> None:
     ],
 )
 def test_choice_fields_refuse_unknown_values(
-    factory: Cli, command: str, fields: dict[str, object]
-) -> None:
+    factory: Cli, command: str, fields: dict[str, object]) -> None:
     choice_fields_code, _, stderr = factory.text(command, **fields)
     assert choice_fields_code == 2
     assert "invalid choice" in stderr

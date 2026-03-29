@@ -46,16 +46,14 @@ def record_reading(session: Session, raw: dict[str, object], *, actor: str) -> P
             record_reading_verdict = "baseline"
         else:
             if reading_date.isoformat() <= str(previous["reading_date"]):
-                refuse(
-                    "reading_out_of_order",
+                refuse("reading_out_of_order",
                     f"reading date {reading_date.isoformat()} is not after"
                     f" previous {previous['reading_date']}",
                     previous_date=previous["reading_date"],
                 )
             previous_value = Decimal(str(previous["value"]))
             if record_reading_value < previous_value:
-                refuse(
-                    "reading_rollback",
+                refuse("reading_rollback",
                     f"meter {meter['code']} read {record_reading_value} below previous"
                     f" {previous_value}; replace the meter record instead",
                     previous_value=str(previous_value),

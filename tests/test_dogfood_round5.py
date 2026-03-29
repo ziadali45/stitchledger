@@ -24,8 +24,7 @@ from stitchledger.engine import run_calc
 def _seed_workshop(factory: Cli) -> None:
     factory.machine()
     factory.maintenance_job(kind="breakdown", scheduled_date="2026-03-01")
-    factory.ok(
-        "maintenance-job complete",
+    factory.ok("maintenance-job complete",
         key="JOB-1",
         completed_date="2026-03-02",
         downtime_minutes=180,

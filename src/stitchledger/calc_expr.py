@@ -51,8 +51,7 @@ def paired_lengths(
 ) -> int:
     """Refuse paired lists of different lengths; return the common length."""
     if len(left) != len(right):
-        fail(
-            "length_mismatch",
+        fail("length_mismatch",
             f"{names} must have the same number of entries ({len(left)} != {len(right)})",
         )
     return len(left)
@@ -346,8 +345,7 @@ class _Evaluator:
         if isinstance(node, (ast.Tuple, ast.List)):
             return tuple(self.visit(item) for item in node.elts)
         if isinstance(node, ast.Dict):
-            return {
-                self.visit(key): self.visit(value)
+            return { self.visit(key): self.visit(value)
                 for key, value in zip(node.keys, node.values, strict=True)
                 if key is not None
             }
@@ -556,8 +554,7 @@ def validate_model_expr(
     *,
     open_names: bool = False,
     callables: set[str] | None = None,
-    code: str = "bad_model_row",
-) -> None:
+    code: str = "bad_model_row") -> None:
     """Refuse a declared expression outside the evaluator grammar.
 
     Registration-time mirror of ``_Evaluator``: unknown names,

@@ -33,8 +33,7 @@ def seed_rich(factory: Cli, roll_inspected: Cli) -> Cli:
         inspection_id=str(inspection["id"]),
         count=12,
     )
-    factory.ok(
-        "inspection result",
+    factory.ok("inspection result",
         key="INS-1",
         defects_found=3,
         inspector="Nadia",

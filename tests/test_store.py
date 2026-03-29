@@ -101,8 +101,7 @@ def test_update_expect_guard_and_identifiers(tmp_path: Path) -> None:
     with Session.connect(tmp_path / "f.db", create=True) as session:
         session.migrate()
         row_id = insert_buyer(session, "B-1", "X", status="active")
-        session.update(
-            "buyers",
+        session.update("buyers",
             row_id,
             {"status": "on_hold"},
             actor="a",
