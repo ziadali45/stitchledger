@@ -28,8 +28,7 @@ def capacity_by_week(
     from_date: object,
     weeks: object = 8,
     efficiency_bp: object = 8000,
-    working_days: object = 5,
-) -> BoardResult:
+    working_days: object = 5) -> BoardResult:
     """Booked SMV load per ISO ship week versus active line capacity."""
     start = v.parse_date(from_date, "from_date")
     week_count = v.require_range(v.parse_int(weeks, "weeks"), "weeks", 1, 52)

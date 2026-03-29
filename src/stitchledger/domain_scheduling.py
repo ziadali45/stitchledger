@@ -46,8 +46,7 @@ def book_shipment(session: Session, raw: dict[str, object], *, actor: str) -> Pa
     with session.transaction():
         book_shipment_order = fetch_record(session, "purchase-order", raw.get("po_id"))
         if book_shipment_order["status"] not in OPEN_PO:
-            refuse(
-                "order_not_open",
+            refuse("order_not_open",
                 f"purchase order is {book_shipment_order['status']}, not open for booking",
             )
         active = session.scalar_int(
@@ -56,8 +55,7 @@ def book_shipment(session: Session, raw: dict[str, object], *, actor: str) -> Pa
             (row_int(book_shipment_order, "id"),),
         )
         if active:
-            refuse(
-                "booking_exists",
+            refuse("booking_exists",
                 "order already has an active booking; cancel or reschedule it first",
             )
         record = create_record(session, entity("shipment-booking"), raw)
@@ -78,8 +76,7 @@ def advance_booking(session: Session, booking_id: int, *, to_status: str, actor:
             po_id = row_int(booking, "po_id")
             release = shipment_release_check(session, po_id)
             if not release["releasable"]:
-                refuse(
-                    "shipment_not_released",
+                refuse("shipment_not_released",
                     "final audit has not accepted this order; it cannot load",
                     details={"release": release},
                 )
@@ -104,12 +101,10 @@ def reschedule_booking(
     with session.transaction():
         booking = fetch_record(session, "shipment-booking", booking_id)
         if booking["status"] not in ("booked", "confirmed"):
-            refuse(
-                "booking_locked",
+            refuse("booking_locked",
                 f"booking is {booking['status']}; only booked/confirmed can reschedule",
             )
-        session.update(
-            "shipment_bookings",
+        session.update("shipment_bookings",
             booking_id,
             {"etd": etd, "eta": eta, "cutoff_date": cutoff_date},
             action="shipment-booking.reschedule",

@@ -24,8 +24,7 @@ EXACT_CASES = [
 
 @pytest.mark.parametrize(("expr", "env", "expected"), EXACT_CASES)
 def test_numeric_arithmetic_is_exact_decimal(
-    expr: str, env: dict[str, object], expected: Decimal
-) -> None:
+    expr: str, env: dict[str, object], expected: Decimal) -> None:
     result = model_expr(expr, env)
     assert result == expected
     assert isinstance(result, Decimal)

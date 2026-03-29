@@ -15,8 +15,7 @@ from stitchledger.store import Session, row_decimal, row_int
 
 
 def return_remnant(
-    session: Session, roll_key: object, *, code: str, metres: object, actor: str
-) -> Payload:
+    session: Session, roll_key: object, *, code: str, metres: object, actor: str) -> Payload:
     """Return cut remnants to stock against their source roll.
 
     Remnants only come from rolls that reached cutting (issued/reserved/
@@ -33,8 +32,7 @@ def return_remnant(
         if issued <= 0:
             # Eligibility is issued metres, not current status: a partial
             # issue returns the roll to inspected while cutting holds fabric.
-            refuse(
-                "roll_not_issued",
+            refuse("roll_not_issued",
                 f"fabric-roll {roll['code']} has no issued metres; remnants come from cutting",
             )
         existing = session.fetchall(
@@ -43,8 +41,7 @@ def return_remnant(
         )
         returned = sum((row_decimal(r, "metres") for r in existing), Decimal(0))
         if returned + remnant_amount > issued:
-            refuse(
-                "remnant_exceeds_issued",
+            refuse("remnant_exceeds_issued",
                 f"remnants {returned + remnant_amount} m exceed issued {issued} m "
                 f"for roll {roll['code']}",
                 issued_m=str(issued),

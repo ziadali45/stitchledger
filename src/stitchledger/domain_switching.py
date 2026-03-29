@@ -238,8 +238,7 @@ def rectifying_plan(session: Session, po_id: int, *, defect_rate_pct: str = "2.5
         {"po_id": po_id},
     )
     if rectifying_row is None:
-        refuse(
-            "no_final_inspection",
+        refuse("no_final_inspection",
             f"purchase order {plan_order['code']} has no final or pre-shipment inspection plan",
             po=str(plan_order["code"]),
         )

@@ -60,8 +60,7 @@ def test_reserve_before_inspection_refused(factory: Cli) -> None:
 
 
 def test_reservation_holds_exact_metres_and_blocks_over_issue(
-    factory: Cli, roll_inspected: Cli
-) -> None:
+    factory: Cli, roll_inspected: Cli) -> None:
     held = reserve(factory, "RSV-1", "1236.50")
     assert held["status"] == "held"
     assert held["created_by"] == "amina"

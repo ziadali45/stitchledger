@@ -38,8 +38,7 @@ CARE_SYMBOLS = frozenset(
 
 
 def chemical_check(
-    session: Session, *, substance: str, result: object, unit: str = "mg/kg"
-) -> BoardResult:
+    session: Session, *, substance: str, result: object, unit: str = "mg/kg") -> BoardResult:
     """Judge one lab result against the active restriction on file."""
     substance = v.require_text(substance, "substance", max_len=100)
     chemical_check_value = v.decimal_range(result, "result", "0", "1000000")
@@ -186,13 +185,11 @@ def close_finding(session: Session, key: object, *, actor: str) -> Payload:
         )
         if close_finding_rows and any(row["status"] != "verified" for row in close_finding_rows):
             open_actions = sum(1 for row in close_finding_rows if row["status"] != "verified")
-            refuse(
-                "capa_incomplete",
+            refuse("capa_incomplete",
                 f"{open_actions} CAPA action(s) are not verified; finding stays open",
                 open_actions=open_actions,
             )
-        session.transition(
-            "audit_findings", row_int(finding, "id"), "closed",
+        session.transition("audit_findings", row_int(finding, "id"), "closed",
             action="audit-finding.close", expect_status=str(finding["status"]),
         )
         result = fetch_record(session, "audit-finding", row_int(finding, "id"))
@@ -205,18 +202,15 @@ def verify_capa(session: Session, key: object, *, actor: str) -> Payload:
     with session.transaction():
         action = fetch_record(session, "capa-action", key)
         if action["status"] != "done":
-            raise bad_transition(
-                f"capa-action cannot move {action['status']} -> verified",
+            raise bad_transition(f"capa-action cannot move {action['status']} -> verified",
                 **{"from": str(action["status"]), "to": "verified"},
             )
         if not str(action["evidence"] or "").strip():
-            refuse(
-                "evidence_required",
+            refuse("evidence_required",
                 "CAPA verification needs recorded evidence; update evidence first",
                 capa_action=str(action["code"]),
             )
-        session.transition(
-            "capa_actions", row_int(action, "id"), "verified",
+        session.transition("capa_actions", row_int(action, "id"), "verified",
             action="capa-action.verify", expect_status="done",
         )
         return fetch_record(session, "capa-action", row_int(action, "id"))

@@ -95,8 +95,7 @@ def health_check(
     and only aggregate record counts are exposed, never catalogue
     rows or actor details.
     """
-    return {
-        "status": (
+    return {"status": (
             "ok"
             if schema_version == latest_schema
             else "schema_behind" if schema_version < latest_schema else "schema_ahead"

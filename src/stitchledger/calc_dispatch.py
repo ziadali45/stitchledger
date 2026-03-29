@@ -68,8 +68,7 @@ def heijunka_mix(values: Values) -> dict[str, object]:
             break
         allocated[index] += 1
     a_pieces, b_pieces, other_pieces = allocated
-    return {
-        "style_a_pieces": a_pieces,
+    return {"style_a_pieces": a_pieces,
         "style_b_pieces": b_pieces,
         "other_pieces": other_pieces,
         "style_a_interval_minutes": v.quantize(shift / a_pieces, "0.01") if a_pieces else None,

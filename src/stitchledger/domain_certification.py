@@ -26,8 +26,7 @@ def _window(issued: object, expiry: object) -> tuple[date, date]:
     issued_date = v.parse_date(issued, "issued_date")
     expiry_date = v.parse_date(expiry, "expiry_date")
     if expiry_date <= issued_date:
-        refuse(
-            "certification_window",
+        refuse("certification_window",
             f"expiry {expiry_date.isoformat()} must be after issue {issued_date.isoformat()}",
             issued_date=issued_date.isoformat(),
             expiry_date=expiry_date.isoformat(),
@@ -58,13 +57,11 @@ def renew_certification(
                 "certification_revoked", f"certification {cert['code']} is revoked and cannot renew"
             )
         if issued.isoformat() < str(cert["issued_date"]):
-            refuse(
-                "renewal_backdated",
+            refuse("renewal_backdated",
                 f"renewal issue {issued.isoformat()} predates current issue {cert['issued_date']}",
                 current_issued=cert["issued_date"],
             )
-        session.update(
-            "operator_certifications",
+        session.update("operator_certifications",
             certification_id,
             {
                 "issued_date": issued.isoformat(),

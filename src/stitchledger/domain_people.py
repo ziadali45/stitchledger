@@ -30,8 +30,7 @@ def line_output(
     *,
     from_date: object,
     to_date: object,
-    defect_limit_bp: int = 500,
-) -> BoardResult:
+    defect_limit_bp: int = 500) -> BoardResult:
     """Daily produced/defects for one line over a bounded date range."""
     line = fetch_record(session, "sewing-line", line_id)
     start = v.parse_date(from_date, "from_date")
@@ -158,8 +157,7 @@ def cover_plan(session: Session, line_id: int, *, absent: int) -> BoardResult:
     shift = row_int(line, "shift_minutes")
     absent_count = v.nonnegative_int(absent, "absent")
     if absent_count > cover_plan_operators:
-        refuse(
-            "absent_exceeds_operators",
+        refuse("absent_exceeds_operators",
             f"absent {absent_count} exceeds declared operators {cover_plan_operators}",
             absent=absent_count,
             operators=cover_plan_operators,

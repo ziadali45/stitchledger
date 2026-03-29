@@ -13,8 +13,7 @@ def certify(
     skill: str,
     level: str = "basic",
     expiry: str = "2027-01-01",
-    issued: str = "2026-01-01",
-) -> None:
+    issued: str = "2026-01-01") -> None:
     certify_operator(factory, code, operator, skill, level, issued, expiry)
 
 
@@ -147,8 +146,7 @@ def test_absence_risk_high(factory: Cli) -> None:
     ],
 )
 def test_absence_risk_bands(
-    factory: Cli, present: tuple[int, int], rate: str, state: str, verdict: str
-) -> None:
+    factory: Cli, present: tuple[int, int], rate: str, state: str, verdict: str) -> None:
     entry(factory, "2026-03-30", present[0])
     entry(factory, "2026-03-31", present[1])
     if verdict == "watch":

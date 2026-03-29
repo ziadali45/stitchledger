@@ -49,8 +49,7 @@ def _insert_accrual(
     raw: dict[str, object],
     *,
     week_no: int,
-    cap_bp: int,
-) -> Payload:
+    cap_bp: int) -> Payload:
     """Insert one accrual week for a known order at a known cap.
 
     The single-order path and the nightly sweep share this insert;
@@ -82,8 +81,7 @@ def create_accrual(session: Session, raw: dict[str, object], *, actor: str = "")
         refuse("not_late", "days_late is zero; nothing to accrue")
     week_no = v.positive_int(raw.get("week_no"), "week_no")
     if week_no != math.ceil(days_late / 7):
-        refuse(
-            "week_mismatch",
+        refuse("week_mismatch",
             f"week_no {week_no} does not match {days_late} late days",
             expected_week=math.ceil(days_late / 7),
         )
@@ -169,8 +167,7 @@ def waive_accrual(session: Session, accrual_id: int, *, reason: str, actor: str)
         accrual = fetch_record(session, "penalty-accrual", accrual_id)
         if accrual["status"] != "accrued":
             raise bad_transition(f"accrual is {accrual['status']}; only accrued can waive")
-        session.update(
-            "penalty_accruals",
+        session.update("penalty_accruals",
             accrual_id,
             {"status": "waived", "waiver_reason": text},
             action="penalty-accrual.waive",
@@ -240,8 +237,7 @@ def issue_debit_note(session: Session, raw: dict[str, object], *, actor: str) ->
             session, entity("debit-note"), {**raw, "amount_cents": issue_debit_total}, internal=True
         )
         for row in accrued:
-            session.transition(
-                "penalty_accruals", row_int(row, "id"), "invoiced",
+            session.transition("penalty_accruals", row_int(row, "id"), "invoiced",
                 action="penalty-accrual.invoice", expect_status="accrued",
             )
         note["po_code"] = issue_debit_order["code"]
@@ -259,15 +255,13 @@ def settle_debit_note(session: Session, note_id: int, *, amount: str, actor: str
             raise bad_transition(f"debit note is {note['status']}; only accepted can settle")
         outstanding = row_int(note, "amount_cents") - row_int(note, "paid_cents")
         if cents > outstanding:
-            refuse(
-                "overpayment",
+            refuse("overpayment",
                 f"payment exceeds outstanding {v.format_money(outstanding)}",
                 outstanding_cents=outstanding,
             )
         paid = row_int(note, "paid_cents") + cents
         settled = paid == row_int(note, "amount_cents")
-        session.update(
-            "debit_notes",
+        session.update("debit_notes",
             note_id,
             {"paid_cents": paid, "status": "settled" if settled else "accepted"},
             action="debit-note.settle",

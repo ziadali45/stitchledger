@@ -218,8 +218,7 @@ CASES: list[tuple[str, dict[str, str], dict[str, object]]] = [
 
 @pytest.mark.parametrize(("name", "params", "expected"), CASES, ids=[c[0] for c in CASES])
 def test_calculator_exact_outcomes(
-    name: str, params: dict[str, str], expected: dict[str, object]
-) -> None:
+    name: str, params: dict[str, str], expected: dict[str, object]) -> None:
     calculator_exact_result = run_calc(name, params)
     for key, calculator_exact_value in expected.items():
         actual = calculator_exact_result[key]

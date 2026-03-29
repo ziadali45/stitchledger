@@ -23,8 +23,7 @@ def _inspector_workload_board_derived(
     open_row = session.fetch_aggregate(
         "SELECT COUNT(*) AS open_lots FROM inspections WHERE status = 'open'", ()
     )
-    return {
-        "window_modifier": f"-{days} days",
+    return {"window_modifier": f"-{days} days",
         "open_lots": open_row["open_lots"],
     }
 

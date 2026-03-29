@@ -9,8 +9,7 @@ def inspection(
     factory: Cli, code: str, inspected: str, defects_found: int = 0, inspector: str = "Nadia"
 ) -> None:
     factory.inspection(code, aql="2.5")
-    factory.ok(
-        "inspection result",
+    factory.ok("inspection result",
         key=code,
         defects_found=defects_found,
         inspector=inspector,

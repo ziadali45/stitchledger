@@ -25,8 +25,7 @@ def _payable(order: dict[str, object]) -> int:
 
 
 def receive_subcontract(
-    session: Session, order_id: int, *, received: int, rejected: int = 0, actor: str
-) -> Payload:
+    session: Session, order_id: int, *, received: int, rejected: int = 0, actor: str) -> Payload:
     """Record a vendor delivery against a subcontract order.
 
     Received plus rejected can never exceed the quantity sent: an
@@ -51,15 +50,13 @@ def receive_subcontract(
             + rejected_qty
         )
         if accounted > row_int(order, "quantity"):
-            refuse(
-                "receipt_exceeds_sent",
+            refuse("receipt_exceeds_sent",
                 f"receipt would account {accounted} of {order['quantity']} sent",
                 quantity=order["quantity"],
                 accounted=accounted,
             )
         status = "received" if accounted == row_int(order, "quantity") else "partially_received"
-        session.update(
-            "subcontract_orders",
+        session.update("subcontract_orders",
             order_id,
             {
                 "received_qty": row_int(order, "received_qty") + received_qty,
@@ -93,14 +90,12 @@ def close_subcontract(session: Session, order_id: int, *, actor: str) -> Payload
         order = fetch_record(session, "subcontract-order", order_id)
         accounted = row_int(order, "received_qty") + row_int(order, "rejected_qty")
         if order["status"] != "received" or accounted != row_int(order, "quantity"):
-            refuse(
-                "subcontract_unaccounted",
+            refuse("subcontract_unaccounted",
                 f"{row_int(order, 'quantity') - accounted} pieces unaccounted on {order['code']}",
                 unaccounted=row_int(order, "quantity") - accounted,
                 status=order["status"],
             )
-        session.transition(
-            "subcontract_orders", order_id, "closed",
+        session.transition("subcontract_orders", order_id, "closed",
             action="subcontract-order.close", expect_status="received",
         )
         closed = fetch_record(session, "subcontract-order", order_id)

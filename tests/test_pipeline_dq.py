@@ -26,8 +26,7 @@ def dq_fails(factory: Cli, kind: str, key: str, as_of: str = "2026-03-20") -> No
 
 
 def legacy_dq_fails(
-    factory: Cli, sql: str, kind: str, key: str, params: tuple[object, ...] = ()
-) -> None:
+    factory: Cli, sql: str, kind: str, key: str, params: tuple[object, ...] = ()) -> None:
     """Seed one legacy violating row, then pin the assertion failure."""
     legacy_row(factory, sql, params)
     dq_fails(factory, kind, key)

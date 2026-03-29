@@ -14,8 +14,7 @@ def _job(factory: Cli, code: str, machine_code: str, kind: str, scheduled: str) 
 
 
 def _complete(factory: Cli, code: str, day: str, downtime: int) -> None:
-    factory.ok(
-        "maintenance-job complete",
+    factory.ok("maintenance-job complete",
         key=code,
         completed_date=day,
         downtime_minutes=downtime,

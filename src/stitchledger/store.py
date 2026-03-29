@@ -282,8 +282,7 @@ class Session:
         if not value.strip():
             refuse("actor_required", "session actor must be a non-blank code")
         if self._actor and value != self._actor:
-            refuse(
-                "actor_rebind",
+            refuse("actor_rebind",
                 f"session actor is already bound to {self._actor!r}",
                 bound=self._actor,
             )
@@ -316,8 +315,7 @@ class Session:
         self,
         exc_type: type[BaseException] | None,
         exc: BaseException | None,
-        tb: TracebackType | None,
-    ) -> None:
+        tb: TracebackType | None) -> None:
         self.close()
 
     def backup_to(self, target: Path) -> None:
@@ -416,8 +414,7 @@ class Session:
         return resolved
 
     def audit(
-        self, actor: str, action: str, entity: str, entity_id: int = 0, detail: str = ""
-    ) -> None:
+        self, actor: str, action: str, entity: str, entity_id: int = 0, detail: str = "") -> None:
         actor = self._resolve_actor(actor)
         self.execute(
             "INSERT INTO audit_log(actor, action, entity, entity_id, detail, created_at)"
@@ -457,8 +454,7 @@ class Session:
         *,
         action: str,
         actor: str = "",
-        expect: dict[str, Value] | None = None,
-    ) -> None:
+        expect: dict[str, Value] | None = None) -> None:
         """Update one row, optionally guarded by expected current values."""
         check_table(table)
         if not values:
@@ -477,8 +473,7 @@ class Session:
             except sqlite3.IntegrityError as exc:
                 raise refused("integrity_error", f"{table}: {exc}") from exc
             if cursor.rowcount == 0:
-                refuse(
-                    "stale_record",
+                refuse("stale_record",
                     f"{table} {row_id} changed underneath this operation",
                     entity=table,
                     id=row_id,
@@ -493,8 +488,7 @@ class Session:
         *,
         action: str,
         expect_status: str,
-        actor: str = "",
-    ) -> None:
+        actor: str = "") -> None:
         """Move one row to a new status, guarded by its current one.
 
         Status-only transitions are the common write; stating the

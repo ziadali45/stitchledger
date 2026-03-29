@@ -41,8 +41,7 @@ def _line_period_totals(session: Session, line_id: int, period: str) -> Payload:
     )
     produced = row_int(row, "produced")
     defects = row_int(row, "defects")
-    return {
-        "produced": produced,
+    return {"produced": produced,
         "defects": defects,
         "entries": row_int(row, "entries"),
         "dhu": (Decimal(defects) * 100 / produced) if produced else Decimal(0),
@@ -86,8 +85,7 @@ def create_payout(session: Session, raw: dict[str, object], *, actor: str = "") 
             (op for op in create_payout_operators if op["operator_code"] == operator_code), None
         )
         if operator is None:
-            refuse(
-                "operator_not_on_line",
+            refuse("operator_not_on_line",
                 f"operator {operator_code} is not active on line {line['code']}",
             )
         existing = session.fetchone(
@@ -131,8 +129,7 @@ def create_payout(session: Session, raw: dict[str, object], *, actor: str = "") 
 
 
 def calculate_payouts(
-    session: Session, scheme_id: int, *, line: str, period: str, actor: str
-) -> BoardResult:
+    session: Session, scheme_id: int, *, line: str, period: str, actor: str) -> BoardResult:
     """Calculate payouts for every active operator on a line, idempotently."""
     period = validate_period(period)
     with session.transaction():
@@ -190,8 +187,7 @@ def _move_payout(session: Session, payout_id: int, *, from_status: str, to_statu
             raise bad_transition(
                 f"payout is {payout['status']}; only {from_status} can move to {to_status}"
             )
-        session.transition(
-            "incentive_payouts", payout_id, to_status,
+        session.transition("incentive_payouts", payout_id, to_status,
             action=f"incentive-payout.{to_status}", expect_status=from_status,
         )
         moved = fetch_record(session, "incentive-payout", payout_id)

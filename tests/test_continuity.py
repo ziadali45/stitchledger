@@ -54,8 +54,7 @@ def test_choose_rolls_fractional_metres() -> None:
 
 
 def make_roll(
-    factory: Cli, code: str, metres: str, shade: str = "S1", received: str = "2026-01-10"
-) -> None:
+    factory: Cli, code: str, metres: str, shade: str = "S1", received: str = "2026-01-10") -> None:
     factory.fabric_roll(code, shade_lot=shade, length_m=metres, received_date=received)
     inspect_roll_ok(factory, code, metres)
 

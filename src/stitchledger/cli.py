@@ -141,13 +141,11 @@ def _idempotent(
         )
         if idempotent_row is not None:
             if idempotent_row["request_hash"] != digest:
-                refuse(
-                    "idempotency_conflict",
+                refuse("idempotency_conflict",
                     f"idempotency key {key!r} was used for a different request",
                 )
             if not idempotent_row["outcome_json"]:
-                refuse(
-                    "idempotency_pending",
+                refuse("idempotency_pending",
                     f"idempotency key {key!r} has a pending reservation; reconcile first",
                 )
             outcome: Payload = json.loads(str(idempotent_row["outcome_json"]))
@@ -243,8 +241,7 @@ def dispatch(commands: Sequence[Command], argv: Sequence[str]) -> int:
                 # Health stays reachable to report the drift itself.
                 drifted = ctx.session.schema_version()
                 if drifted != LATEST_VERSION:
-                    fail(
-                        "schema_drift",
+                    fail("schema_drift",
                         f"database schema {drifted} does not match {LATEST_VERSION};"
                         " run init to migrate",
                         schema_version=drifted,

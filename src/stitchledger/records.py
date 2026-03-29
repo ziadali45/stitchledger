@@ -61,15 +61,13 @@ def create_record(
     if not internal:
         for name in entity.guarded_fields:
             if name in raw:
-                fail(
-                    "guarded_field",
+                fail("guarded_field",
                     f"{entity.name} {name} is set by its domain command, not create",
                     field=name,
                 )
         status = entity.field(entity.status_field) if entity.status_field else None
         if status is not None and raw.get(entity.status_field, status.default) != status.default:
-            fail(
-                "guarded_field",
+            fail("guarded_field",
                 f"{entity.name} starts as {status.default}; use transition or its domain command",
                 field=entity.status_field,
             )
@@ -95,8 +93,7 @@ def list_records(
     status: str = "",
     search: str = "",
     limit: int = 50,
-    offset: int = 0,
-) -> Payload:
+    offset: int = 0) -> Payload:
     limit = v.require_range(limit, "limit", 1, 500)
     offset = v.require_range(offset, "offset", 0, 1_000_000)
     if status and entity.status_field:
@@ -118,8 +115,7 @@ def list_records(
         f"SELECT * FROM {entity.table} WHERE {where} ORDER BY id LIMIT ? OFFSET ?",  # noqa: S608
         [*params, limit, offset],
     )
-    return {
-        "entity": entity.name,
+    return {"entity": entity.name,
         "total": row_int(total_row, "n"),
         "limit": limit,
         "offset": offset,
@@ -142,8 +138,7 @@ Validator = Callable[[Session, Entity, Row, Row, frozenset[str]], None]
 
 
 def _guard_refuse(entity: Entity, field_name: str, message: str, floor: object) -> NoReturn:
-    refuse(
-        "update_guard",
+    refuse("update_guard",
         f"{entity.name} {field_name} {message}",
         entity=entity.name,
         field=field_name,
@@ -160,16 +155,14 @@ def _exists(session: Session, sql: str, row_id: int) -> bool:
 
 
 def _reassign_blocked(
-    entity: Entity, changed: frozenset[str], fields: tuple[str, ...], reason: str
-) -> None:
+    entity: Entity, changed: frozenset[str], fields: tuple[str, ...], reason: str) -> None:
     moved = [name for name in fields if name in changed]
     if moved:
         _guard_refuse(entity, moved[0], f"cannot change once {reason}", reason)
 
 
 def _buyer_currency(
-    session: Session, entity: Entity, current: Row, merged: Row, changed: frozenset[str]
-) -> None:
+    session: Session, entity: Entity, current: Row, merged: Row, changed: frozenset[str]) -> None:
     if "currency" in changed and _exists(
         session,
         "SELECT COUNT(*) AS n FROM invoices WHERE buyer_id = ? AND status != 'void'",
@@ -179,8 +172,7 @@ def _buyer_currency(
 
 
 def _po_floor(
-    session: Session, entity: Entity, current: Row, merged: Row, changed: frozenset[str]
-) -> None:
+    session: Session, entity: Entity, current: Row, merged: Row, changed: frozenset[str]) -> None:
     po_id = row_int(current, "id")
     quantity = row_int(merged, "quantity")
     shipped = _sum_int(
@@ -206,8 +198,7 @@ def _po_floor(
 
 
 def _po_reassign(
-    session: Session, entity: Entity, current: Row, merged: Row, changed: frozenset[str]
-) -> None:
+    session: Session, entity: Entity, current: Row, merged: Row, changed: frozenset[str]) -> None:
     if not changed & {"buyer_id", "style_id"}:
         return
     po_id = row_int(current, "id")
@@ -225,8 +216,7 @@ def _po_reassign(
 
 
 def _roll_floor(
-    session: Session, entity: Entity, current: Row, merged: Row, changed: frozenset[str]
-) -> None:
+    session: Session, entity: Entity, current: Row, merged: Row, changed: frozenset[str]) -> None:
     length = row_decimal(merged, "length_m")
     inspected = merged.get("inspected_m")
     if inspected is not None and length < Decimal(str(inspected)):
@@ -242,8 +232,7 @@ def _roll_floor(
 
 
 def _invoice_floor(
-    session: Session, entity: Entity, current: Row, merged: Row, changed: frozenset[str]
-) -> None:
+    session: Session, entity: Entity, current: Row, merged: Row, changed: frozenset[str]) -> None:
     amount, paid = row_int(merged, "amount_cents"), row_int(merged, "paid_cents")
     if amount < paid:
         _guard_refuse(entity, "amount_cents", f"is below paid cents {paid}", paid)
@@ -259,8 +248,7 @@ def _invoice_floor(
 
 
 def _subcontract_floor(
-    session: Session, entity: Entity, current: Row, merged: Row, changed: frozenset[str]
-) -> None:
+    session: Session, entity: Entity, current: Row, merged: Row, changed: frozenset[str]) -> None:
     accounted = row_int(merged, "received_qty") + row_int(merged, "rejected_qty")
     if row_int(merged, "quantity") < accounted:
         _guard_refuse(entity, "quantity", f"is below received plus rejected {accounted}", accounted)
@@ -269,8 +257,7 @@ def _subcontract_floor(
 
 
 def _cutplan_floor(
-    session: Session, entity: Entity, current: Row, merged: Row, changed: frozenset[str]
-) -> None:
+    session: Session, entity: Entity, current: Row, merged: Row, changed: frozenset[str]) -> None:
     bundled = _sum_int(
         session,
         "SELECT COALESCE(SUM(quantity), 0) AS n FROM bundles WHERE cut_plan_id = ?",
@@ -283,8 +270,7 @@ def _cutplan_floor(
 
 
 def _bundle_quantity(
-    session: Session, entity: Entity, current: Row, merged: Row, changed: frozenset[str]
-) -> None:
+    session: Session, entity: Entity, current: Row, merged: Row, changed: frozenset[str]) -> None:
     rework = _sum_int(
         session,
         "SELECT COALESCE(MAX(quantity), 0) AS n FROM rework_orders WHERE bundle_id = ?",
@@ -297,8 +283,7 @@ def _bundle_quantity(
 
 
 def _line_roster(
-    session: Session, entity: Entity, current: Row, merged: Row, changed: frozenset[str]
-) -> None:
+    session: Session, entity: Entity, current: Row, merged: Row, changed: frozenset[str]) -> None:
     roster = _sum_int(
         session,
         "SELECT COUNT(*) AS n FROM line_operators WHERE line_id = ? AND status = 'active'",
@@ -309,8 +294,7 @@ def _line_roster(
 
 
 def _inspection_floor(
-    session: Session, entity: Entity, current: Row, merged: Row, changed: frozenset[str]
-) -> None:
+    session: Session, entity: Entity, current: Row, merged: Row, changed: frozenset[str]) -> None:
     sample = row_int(merged, "sample_size")
     if row_int(merged, "lot_size") < sample:
         _guard_refuse(entity, "lot_size", f"is below sample size {sample}", sample)
@@ -319,8 +303,7 @@ def _inspection_floor(
 
 
 def _carton_reassign(
-    session: Session, entity: Entity, current: Row, merged: Row, changed: frozenset[str]
-) -> None:
+    session: Session, entity: Entity, current: Row, merged: Row, changed: frozenset[str]) -> None:
     linked = _exists(
         session, "SELECT COUNT(*) AS n FROM shipment_cartons WHERE carton_id = ?",
         row_int(current, "id"),
@@ -330,8 +313,7 @@ def _carton_reassign(
 
 
 def _shipment_floor(
-    session: Session, entity: Entity, current: Row, merged: Row, changed: frozenset[str]
-) -> None:
+    session: Session, entity: Entity, current: Row, merged: Row, changed: frozenset[str]) -> None:
     cartoned = _sum_int(
         session,
         "SELECT COALESCE(SUM(c.quantity), 0) AS n FROM shipment_cartons sc"
@@ -345,8 +327,7 @@ def _shipment_floor(
 
 
 def _lc_terms(
-    session: Session, entity: Entity, current: Row, merged: Row, changed: frozenset[str]
-) -> None:
+    session: Session, entity: Entity, current: Row, merged: Row, changed: frozenset[str]) -> None:
     if row_text(current, "status") in ("claimed", "paid"):
         _reassign_blocked(entity, changed, ("po_id", "pct_bp"), "the milestone is claimed")
     others = session.scalar_int(
@@ -358,22 +339,19 @@ def _lc_terms(
 
 
 def _penalty_reassign(
-    session: Session, entity: Entity, current: Row, merged: Row, changed: frozenset[str]
-) -> None:
+    session: Session, entity: Entity, current: Row, merged: Row, changed: frozenset[str]) -> None:
     if row_text(current, "status") in ("invoiced", "settled", "waived"):
         _reassign_blocked(entity, changed, ("po_id", "week_no"), "the accrual is decided")
 
 
 def _debit_reassign(
-    session: Session, entity: Entity, current: Row, merged: Row, changed: frozenset[str]
-) -> None:
+    session: Session, entity: Entity, current: Row, merged: Row, changed: frozenset[str]) -> None:
     if row_int(merged, "paid_cents") > 0 or row_text(current, "status") == "settled":
         _reassign_blocked(entity, changed, ("po_id",), "payment has been recorded")
 
 
 def _sample_reassign(
-    session: Session, entity: Entity, current: Row, merged: Row, changed: frozenset[str]
-) -> None:
+    session: Session, entity: Entity, current: Row, merged: Row, changed: frozenset[str]) -> None:
     if row_text(current, "status") in ("approved", "rejected") or current.get("decision_date"):
         _reassign_blocked(entity, changed, ("style_id", "po_id"), "a decision is recorded")
     if row_text(merged, "due_date") < row_text(merged, "sent_date"):
@@ -389,8 +367,7 @@ def _other_active_admins(session: Session, actor_id: int) -> int:
 
 
 def _last_admin(
-    session: Session, entity: Entity, current: Row, merged: Row, changed: frozenset[str]
-) -> None:
+    session: Session, entity: Entity, current: Row, merged: Row, changed: frozenset[str]) -> None:
     """Demoting the last active admin would lock out administration."""
     if (
         "role" in changed
@@ -432,15 +409,13 @@ def update_record(
         fail("empty_update", "no fields to update")
     for name in entity.guarded_fields:
         if name in raw:
-            fail(
-                "guarded_field",
+            fail("guarded_field",
                 f"{entity.name} {name} is set by its domain command, not update",
                 field=name,
             )
     for forbidden in ("code", entity.status_field):
         if forbidden and forbidden in raw:
-            fail(
-                "immutable_field",
+            fail("immutable_field",
                 f"{forbidden} cannot change through update"
                 + ("; use transition" if forbidden == entity.status_field else ""),
                 field=forbidden,
@@ -454,8 +429,7 @@ def update_record(
         )
         for validator_name in entity.update_validators:
             UPDATE_VALIDATOR_FNS[validator_name](session, entity, current, merged, changed)
-        session.update(
-            entity.table,
+        session.update(entity.table,
             row_int(current, "id"),
             values,
             action=f"{entity.name}.update",
@@ -481,8 +455,7 @@ def transition_record(
         fail("no_transitions", f"{entity.name} has no status transitions")
     v.require_choice(to_status, "to", entity.statuses)
     if to_status in entity.guarded_transitions and not internal:
-        refuse(
-            "guarded_transition",
+        refuse("guarded_transition",
             f"{entity.name} reaches {to_status} through its domain command, not transition",
             to=to_status,
         )
@@ -496,18 +469,15 @@ def transition_record(
             and row_text(current, "role") == "admin"
             and _other_active_admins(session, row_int(current, "id")) == 0
         ):
-            refuse(
-                "last_admin",
+            refuse("last_admin",
                 "the last active admin cannot be suspended",
                 actor=current["code"],
             )
         if to_status not in allowed:
-            raise bad_transition(
-                f"{entity.name} cannot move {current_status} -> {to_status}",
+            raise bad_transition(f"{entity.name} cannot move {current_status} -> {to_status}",
                 **{"from": current_status, "to": to_status, "allowed": list(allowed)},
             )
-        session.update(
-            entity.table,
+        session.update(entity.table,
             row_int(current, "id"),
             {entity.status_field: to_status},
             action=f"{entity.name}.transition",
@@ -531,8 +501,7 @@ def require_actor(session: Session, actor: str, permission: str) -> Row:
     if require_actor_row["status"] != "active":
         refuse("actor_suspended", f"actor {code!r} is suspended", actor=code)
     if not role_can(row_text(require_actor_row, "role"), permission):
-        refuse(
-            "permission_denied",
+        refuse("permission_denied",
             f"actor {code!r} with role {require_actor_row['role']} lacks permission {permission!r}",
             actor=code,
             permission=permission,
