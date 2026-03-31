@@ -21,6 +21,7 @@ from stitchledger.bundle import (
     export_bundle,
     import_bundle,
     load_bundle,
+    refuse_live_database_path,
 )
 from stitchledger.command_types import Command, Context, bound, req
 from stitchledger.errors import StitchError, fail, refuse, refused
@@ -51,11 +52,16 @@ def _fsync_file(path: Path) -> None:
 def _backup_create(ctx: Context, values: dict[str, object]) -> Payload:
     session = ctx.db()
     target = Path(v.require_text(values["path"], "path", max_len=500))
+    refuse_live_database_path(session, target, "backup")
     target.parent.mkdir(parents=True, exist_ok=True)
     tmp = _private_tmp(target.with_suffix(target.suffix + ".tmp"))
-    session.backup_to(tmp)
-    _fsync_file(tmp)
-    os.replace(tmp, target)
+    try:
+        session.backup_to(tmp)
+        _fsync_file(tmp)
+        os.replace(tmp, target)
+    finally:
+        if tmp.exists():
+            tmp.unlink()
     os.chmod(target, 0o600)
     with session.transaction():
         session.audit(ctx.actor, "backup.create", "backup", 0, str(target))
@@ -69,6 +75,7 @@ def _backup_restore(ctx: Context, values: dict[str, object]) -> Payload:
     source = Path(v.require_text(values["path"], "path", max_len=500))
     if not source.exists():
         fail("backup_missing", f"backup {source} does not exist")
+    refuse_live_database_path(ctx.db(), source, "backup restore source")
     probe = sqlite3.connect(f"file:{quote(str(source))}?mode=ro", uri=True)
     try:
         integrity = probe.execute("PRAGMA integrity_check").fetchone()
