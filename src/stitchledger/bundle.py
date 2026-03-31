@@ -15,6 +15,7 @@ import hashlib
 import json
 import os
 import tempfile
+from datetime import datetime, timezone
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
@@ -22,7 +23,7 @@ import jsonschema
 
 from stitchledger.errors import StitchError, fail, refuse, refused, unusable
 from stitchledger.records import coerce
-from stitchledger.spec_types import PRIVILEGED_ROLES
+from stitchledger.spec_types import PRIVILEGED_ROLES, Entity
 from stitchledger.specs import BY_TABLE, ENTITIES
 from stitchledger.store import Session, now_iso
 
@@ -156,6 +157,73 @@ def check_bundle(data: dict[str, object]) -> dict[str, object]:
     }
 
 
+def _created_at(entity: Entity, raw_row: dict[str, object]) -> str:
+    """The row's creation stamp, validated as an ISO datetime.
+
+    Export writes ``YYYY-MM-DDTHH:MM:SSZ``; import accepts any ISO
+    datetime with an offset and normalises it to that UTC shape. A
+    missing stamp is stamped at import (hand-built bundles), but a
+    present null, non-text or unparseable stamp refuses the row
+    instead of landing verbatim in the ledger.
+    """
+    if "created_at" not in raw_row:
+        return now_iso()
+    value = raw_row["created_at"]
+    if not isinstance(value, str) or "T" not in value:
+        refuse("bundle_bad_created_at",
+            f"{entity.name} created_at {value!r} is not an ISO datetime",
+            field="created_at",
+        )
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        refuse("bundle_bad_created_at",
+            f"{entity.name} created_at {value!r} is not an ISO datetime",
+            field="created_at",
+        )
+    if parsed.tzinfo is None:
+        refuse("bundle_bad_created_at",
+            f"{entity.name} created_at {value!r} carries no UTC offset",
+            field="created_at",
+        )
+    return parsed.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _row_fields(entity: Entity, raw_row: dict[str, object]) -> dict[str, object]:
+    """Declared fields of one bundle row, refusing silent drops.
+
+    An unknown key or a null value is a per-row refusal, never a
+    quietly skipped field: the sender believes that data landed.
+    The one legitimate null is a field whose declared default is
+    None (an unset optional reference, an amendment's unused new
+    quantity): export writes null for exactly that state, and
+    omitting it here restores the same NULL column.
+    """
+    allowed = set(entity.field_names) | {"id"}
+    if entity.has_created_at:
+        allowed.add("created_at")
+    unknown = sorted(set(raw_row) - allowed)
+    if unknown:
+        refuse("bundle_unknown_field",
+            f"{entity.name} row carries unknown field(s): {', '.join(unknown)}",
+            field=unknown[0],
+        )
+    fields: dict[str, object] = {}
+    for name, value in raw_row.items():
+        if name in ("id", "created_at"):
+            continue
+        spec_field = entity.field(name)
+        if value is None:
+            if spec_field is not None and not spec_field.required and spec_field.default is None:
+                continue
+            refuse("bundle_null_field",
+                f"{entity.name} {name} is null in the bundle row",
+                field=name,
+            )
+        fields[name] = value
+    return fields
+
+
 def import_bundle(session: Session, path: Path, *, actor: str) -> tuple[dict[str, object], int]:
     data = load_bundle(path)
     check = check_bundle(data)
@@ -183,21 +251,16 @@ def import_bundle(session: Session, path: Path, *, actor: str) -> tuple[dict[str
                     }
                 )
                 continue
-            raw = {
-                name: value
-                for name, value in raw_row.items()
-                if name in entity.field_names and value is not None
-            }
             try:
                 with session.transaction():
-                    values = coerce(session, entity, raw)
-                    row_id = raw_row.get("id")
-                    if row_id is not None:
+                    values = coerce(session, entity, _row_fields(entity, raw_row))
+                    if "id" in raw_row:
+                        row_id = raw_row["id"]
                         if isinstance(row_id, bool) or not isinstance(row_id, int) or row_id < 1:
                             refuse("bundle_bad_id", f"row id {row_id!r} is not a positive integer")
                         values = {"id": row_id, **values}
                     if entity.has_created_at:
-                        values["created_at"] = str(raw_row.get("created_at") or now_iso())
+                        values["created_at"] = _created_at(entity, raw_row)
                     session.insert(entity.table, values, action="bundle.import", audit=False)
                 applied += 1
             except StitchError as exc:
@@ -218,11 +281,17 @@ def import_bundle(session: Session, path: Path, *, actor: str) -> tuple[dict[str
             refusals.append(
                 {"table": table, "code": "bundle_unknown_table", "rows": len(tables[table])}
             )
-    total_rows = applied + len(refusals)
+    # Refused rows, not refusal entries: a refused audit-history or
+    # unknown table is one entry covering every row it carried, and
+    # counting entries understated both the refused total and rate.
+    refused_rows: int = sum(
+        rows if isinstance(rows := entry.get("rows"), int) else 1 for entry in refusals
+    )
+    total_rows = applied + refused_rows
     # Half-up, the one rounding mode: floor division understated
     # a one-in-three refusal rate by a basis point.
     refusal_rate_bp = (
-        int((Decimal(len(refusals) * 10000) / total_rows).quantize(
+        int((Decimal(refused_rows * 10000) / total_rows).quantize(
             Decimal(1), rounding=ROUND_HALF_UP))
         if total_rows else 0
     )
@@ -233,7 +302,7 @@ def import_bundle(session: Session, path: Path, *, actor: str) -> tuple[dict[str
                 "actor": actor,
                 "path": str(path),
                 "applied": applied,
-                "refused": len(refusals),
+                "refused": refused_rows,
                 "refusal_rate_bp": refusal_rate_bp,
                 "stamp": str(check["stamp"]),
                 "created_at": now_iso(),
@@ -243,13 +312,13 @@ def import_bundle(session: Session, path: Path, *, actor: str) -> tuple[dict[str
             audit=False,
         )
         session.audit(
-            actor, "bundle.import", "bundle", 0, f"applied={applied} refused={len(refusals)}"
+            actor, "bundle.import", "bundle", 0, f"applied={applied} refused={refused_rows}"
         )
     payload: dict[str, object] = {
         "path": str(path),
         "import_id": import_id,
         "applied": applied,
-        "refused": len(refusals),
+        "refused": refused_rows,
         "refusal_rate_bp": refusal_rate_bp,
         "refusals": refusals,
         "stamp": check["stamp"],
