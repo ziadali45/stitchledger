@@ -30,7 +30,7 @@ Leaf commands: 502
 - `stitchledger audit-finding capa-status --key VALUE* --as-of VALUE`
   CAPA actions for one finding: progress, overdue, closability. Permission: read.
 - `stitchledger audit-finding close --key VALUE*`
-  Close an audit finding only when all CAPA actions are verified. Permission: quality.
+  Close an audit finding only when all CAPA actions are verified. Permission: quality; mutation.
 - `stitchledger audit-finding create --code VALUE* --buyer-id VALUE --category VALUE --severity VALUE --description VALUE* --due-date VALUE*`
   create audit-finding record. Permission: quality; mutation.
 - `stitchledger audit-finding list --status VALUE --search VALUE --limit VALUE --offset VALUE`
@@ -460,7 +460,7 @@ Leaf commands: 502
 - `stitchledger inspection list --status VALUE --search VALUE --limit VALUE --offset VALUE`
   list inspection records. Permission: read.
 - `stitchledger inspection result --key VALUE* --defects-found VALUE* --inspector VALUE* --inspected-date VALUE*`
-  Close an inspection: accept at or below Ac, reject at or above Re. Permission: quality.
+  Close an inspection: accept at or below Ac, reject at or above Re. Permission: quality; mutation.
 - `stitchledger inspection show --key VALUE*`
   show one inspection record. Permission: read.
 - `stitchledger inspection transition --key VALUE* --to VALUE*`

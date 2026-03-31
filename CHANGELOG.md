@@ -6,6 +6,25 @@ semantic versioning; the package version has one source of truth in
 
 ## Unreleased
 
+Idempotency records now complete for any returned payload, so
+partial bundle imports and failed data-quality runs replay their
+stored answer and exit code instead of re-applying; finance and
+quality command binders mutate by default with explicit read
+binders. Declared per-entity update validators guard invoice,
+order, roll and reassignment floors, the last active admin cannot
+be suspended or demoted, init refuses an existing non-admin actor,
+settings/logging/sentry setup and corrupt stored settings answer
+inside the typed exit envelope, schema drift refuses typed while
+health exits negative, and reported percents and basis points use
+exact Decimal fragments with one half-up rounding mode. Commercial
+depth adds 25 LC, freight, margin, payment-terms and FX
+calculators, 15 currency/terms/margin reports and 8 finance
+data-quality assertions, bringing the surface to 1,341 calculators,
+595 insight reports and 86 assertions over the same 502 leaf
+commands and 52 entities. Duplicate-extra fell further to 4,034
+(filtered 8.18%) against the unchanged 800 ceiling; the gate
+remains red on extra and is stated plainly.
+
 Conversion pass over the calculator surface: over 700 pure-arithmetic
 calculator bodies now declare as model rows over one safe Decimal
 expression evaluator, pair verdicts declare through the same engine,
