@@ -17,7 +17,7 @@ from datetime import date
 from pathlib import Path
 
 from stitchledger import validate as v
-from stitchledger.bundle import write_atomic_0600
+from stitchledger.bundle import refuse_live_database_path, write_atomic_0600
 from stitchledger.insights import run_report
 from stitchledger.render import Payload
 from stitchledger.store import Session
@@ -49,6 +49,7 @@ def _write_export(
     session: Session, path: object, text: str, *, action: str, detail: str, actor: str = ""
 ) -> Path:
     target = Path(v.require_text(path, "path", max_len=500))
+    refuse_live_database_path(session, target, "CSV export")
     write_atomic_0600(target, text)
     with session.transaction():
         session.audit(actor, action, "export", 0, detail)

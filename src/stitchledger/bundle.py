@@ -71,23 +71,56 @@ def build_bundle(session: Session) -> dict[str, object]:
     }
 
 
+def refuse_live_database_path(session: Session, path: Path, what: str) -> None:
+    """Refuse a file output aimed at the live database or its sidecars.
+
+    A backup, bundle or CSV written over the database file (or its
+    ``-wal``/``-shm``) destroys the ledger it was meant to copy.
+    Paths compare resolved, so a symlink or ``..`` spelling of the
+    database is caught; an existing hard link is caught by inode.
+    """
+    live = session.path.resolve()
+    target = path.resolve()
+    sidecars = {Path(str(live) + suffix) for suffix in ("-wal", "-shm")}
+    if target == live or target in sidecars:
+        fail("output_is_database",
+            f"{what} path {path} is the live database or its wal/shm sidecar",
+            path=str(path),
+        )
+    if path.exists() and live.exists() and os.path.samefile(path, live):
+        fail("output_is_database",
+            f"{what} path {path} is a hard link to the live database",
+            path=str(path),
+        )
+
+
 def write_atomic_0600(path: Path, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp_name = tempfile.mkstemp(dir=str(path.parent), prefix=".stitchledger-")
+    replaced = False
     try:
         os.fchmod(fd, 0o600)
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
             handle.write(text)
         os.replace(tmp_name, path)
+        replaced = True
         os.chmod(path, 0o600)
-    except BaseException:
-        if os.path.exists(tmp_name):
+    finally:
+        # The temp file never outlives the write, success or failure:
+        # a stranded .stitchledger-* copy is a second, unaudited
+        # copy of whatever was being exported.
+        if not replaced and os.path.exists(tmp_name):
             os.unlink(tmp_name)
-        raise
 
 
 def export_bundle(session: Session, path: Path, *, actor: str) -> dict[str, object]:
-    bundle = build_bundle(session)
+    refuse_live_database_path(session, path, "bundle export")
+    # One read snapshot across every table: without the transaction
+    # a concurrent commit between tables exports a factory that
+    # never existed (an order without its lines, a roll without
+    # its reservation). The file write stays outside the lock.
+    with session.transaction():
+        bundle = build_bundle(session)
     write_atomic_0600(path, json.dumps(bundle, indent=2, sort_keys=True, default=str) + "\n")
     tables = bundle["tables"]
     if not isinstance(tables, dict):
