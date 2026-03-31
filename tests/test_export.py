@@ -89,3 +89,46 @@ def test_export_limits_validated(factory: Cli, tmp_path: Path) -> None:
     assert report["error"] == "out_of_range"
     audit = factory.refused("audit export", path=str(tmp_path / "y.csv"), limit=0, expect=2)
     assert audit["error"] == "out_of_range"
+
+
+def test_csv_cells_escape_spreadsheet_formulas() -> None:
+    from stitchledger.domain_export import _csv_text
+
+    rows = [
+        {"name": "=2+5", "amount": -500},
+        {"name": "+cmd", "amount": 0},
+        {"name": "-cmd", "amount": 0},
+        {"name": "@cmd", "amount": 0},
+        {"name": "\t=cmd", "amount": 0},
+        {"name": "\r=cmd", "amount": 0},
+        {"name": "plain", "amount": 0},
+    ]
+    text = _csv_text(rows, ["name", "amount"])
+    lines = text.splitlines()
+    assert lines[1] == "'=2+5,-500"
+    assert lines[2].startswith("'+cmd")
+    assert lines[3].startswith("'-cmd")
+    assert lines[4].startswith("'@cmd")
+    assert "'\t=cmd" in text
+    assert lines[-1] == "plain,0"
+
+
+def test_audit_export_requires_admin(factory: Cli, tmp_path: Path) -> None:
+    factory.create("actor", "merch", name="Merch", role="merchandiser")
+    denied = factory.refused(
+        "audit export", path=str(tmp_path / "a.csv"), actor="merch", expect=1
+    )
+    assert denied["error"] == "permission_denied"
+    assert not (tmp_path / "a.csv").exists()
+    # Report export stays a write-permission command for merchandisers.
+    result = factory.ok(
+        "report export",
+        name="orders-by-status",
+        path=str(tmp_path / "r.csv"),
+        as_of="2026-03-20",
+        actor="merch",
+    )
+    assert result["rows"] == 1
+    audit = factory.ok("audit list", entity="export", limit=5)
+    actors = {row["action"]: row["actor"] for row in audit["rows"]}
+    assert actors["report.export"] == "merch"

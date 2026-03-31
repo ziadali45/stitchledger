@@ -25,13 +25,31 @@ from stitchledger.store import Session
 AUDIT_COLUMNS = ("id", "created_at", "actor", "action", "entity", "entity_id", "detail")
 
 
+def _csv_cell(value: object) -> object:
+    """One cell, formula-escaped for spreadsheet readers.
+
+    A text cell starting with ``=``, ``+``, ``-``, ``@``, tab or
+    carriage return is a formula to Excel/Sheets, however it was
+    meant in the ledger (a buyer named ``=2+5`` is data, not
+    arithmetic). Prefixing a single quote keeps it text. Numeric
+    cells are untouched: a negative amount is a number, not a
+    formula, and quoting it would corrupt the value.
+    """
+    if isinstance(value, str) and value[:1] in ("=", "+", "-", "@", "\t", "\r"):
+        return "'" + value
+    return value
+
+
 def _csv_text(rows: list[Payload], columns: list[str]) -> str:
     buffer = io.StringIO(newline="")
     writer = csv.DictWriter(buffer, fieldnames=columns, extrasaction="ignore")
     writer.writeheader()
     for row in rows:
         writer.writerow(
-            {column: "" if row.get(column) is None else row.get(column) for column in columns}
+            {
+                column: "" if row.get(column) is None else _csv_cell(row.get(column))
+                for column in columns
+            }
         )
     return buffer.getvalue()
 
@@ -46,7 +64,7 @@ def _columns(rows: list[Payload]) -> list[str]:
 
 
 def _write_export(
-    session: Session, path: object, text: str, *, action: str, detail: str, actor: str = ""
+    session: Session, path: object, text: str, *, action: str, detail: str, actor: str
 ) -> Path:
     target = Path(v.require_text(path, "path", max_len=500))
     refuse_live_database_path(session, target, "CSV export")
@@ -74,6 +92,7 @@ def export_report_csv(
         _csv_text(export_report_rows, columns),
         action="report.export",
         detail=f"{report_name} rows={len(export_report_rows)}",
+        actor=actor,
     )
     return {"report": report_name,
         "path": str(target),
@@ -102,6 +121,7 @@ def export_audit_csv(
         _csv_text(export_audit_rows, list(AUDIT_COLUMNS)),
         action="audit.export",
         detail=f"rows={len(export_audit_rows)} entity={entity_name or 'all'}",
+        actor=actor,
     )
     return {"path": str(target),
         "rows": len(export_audit_rows),
