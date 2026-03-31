@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import contextlib
 import os
+import re
 import shutil
 import sqlite3
 from pathlib import Path
@@ -25,7 +26,7 @@ from stitchledger.bundle import (
 )
 from stitchledger.command_types import Command, Context, bound, req
 from stitchledger.errors import StitchError, fail, refuse, refused
-from stitchledger.migrations import LATEST_VERSION
+from stitchledger.migrations import LATEST_VERSION, MIGRATIONS, TABLES
 from stitchledger.render import Payload
 from stitchledger.store import Session
 
@@ -71,26 +72,103 @@ def _backup_create(ctx: Context, values: dict[str, object]) -> Payload:
     }
 
 
-def _backup_restore(ctx: Context, values: dict[str, object]) -> Payload:
-    source = Path(v.require_text(values["path"], "path", max_len=500))
-    if not source.exists():
-        fail("backup_missing", f"backup {source} does not exist")
-    refuse_live_database_path(ctx.db(), source, "backup restore source")
+def _expected_tables(version: int) -> set[str]:
+    """Tables the frozen migrations declare up to ``version``."""
+    tables: set[str] = set()
+    for number, statements in MIGRATIONS:
+        if number > version:
+            break
+        for statement in statements:
+            tables.update(re.findall(r"CREATE TABLE (?:IF NOT EXISTS )?(\w+)", statement))
+    return tables
+
+
+def _validate_backup(source: Path, actor: str) -> int:
+    """Prove a backup is a sound factory database before any swap.
+
+    Integrity alone is not enough: a readable SQLite file from
+    another application, a backup with broken foreign keys, a
+    schema missing tables its version declares, or one where the
+    restoring actor is not an active admin (the swap would lock
+    the factory out of its own ledger) all refuse here, while the
+    live database is still untouched.
+    """
     probe = sqlite3.connect(f"file:{quote(str(source))}?mode=ro", uri=True)
     try:
         integrity = probe.execute("PRAGMA integrity_check").fetchone()
         if not integrity or integrity[0] != "ok":
             refuse("backup_corrupt", "backup failed integrity check")
-        backup_restore_row = probe.execute("SELECT MAX(version) FROM schema_meta").fetchone()
-        version = int(backup_restore_row[0]) if backup_restore_row and backup_restore_row[0] else 0
+        present = {
+            str(row[0])
+            for row in probe.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table'"
+                " AND name NOT LIKE 'sqlite_%'"
+            )
+        }
+        if "schema_meta" not in present:
+            refuse("backup_shape", "backup has no schema_meta table; not a factory database")
+        version_row = probe.execute("SELECT MAX(version) FROM schema_meta").fetchone()
+        version = int(version_row[0]) if version_row and version_row[0] else 0
+        if version == 0 or version > LATEST_VERSION:
+            refuse("backup_version", f"backup schema version {version} is not supported")
+        missing = sorted(_expected_tables(version) - present)
+        if missing:
+            refuse("backup_shape",
+                f"backup schema v{version} is missing table(s): {', '.join(missing)}",
+                missing=missing,
+            )
+        unknown = sorted(present - TABLES)
+        if unknown:
+            refuse("backup_shape",
+                f"backup carries unknown table(s): {', '.join(unknown)}",
+                unknown=unknown,
+            )
+        broken = probe.execute("PRAGMA foreign_key_check").fetchall()
+        if broken:
+            refuse("backup_foreign_keys",
+                f"backup has {len(broken)} broken foreign key reference(s)",
+                violations=len(broken),
+            )
+        actor_row = probe.execute(
+            "SELECT role, status FROM actors WHERE code = ?", (actor,)
+        ).fetchone()
+        if actor_row is None or actor_row[0] != "admin" or actor_row[1] != "active":
+            refuse("backup_actor",
+                f"actor {actor!r} is not an active admin in the backup;"
+                " restoring would lock the factory out",
+                actor=actor,
+            )
+        return version
     except sqlite3.DatabaseError as exc:
         raise refused("backup_corrupt", f"backup is not a readable database: {exc}") from exc
     finally:
         probe.close()
-    if version == 0 or version > LATEST_VERSION:
-        refuse("backup_version", f"backup schema version {version} is not supported")
+
+
+def _safety_copy(session: Session, target: Path) -> Path:
+    """Copy the live database aside before a restore replaces it."""
+    safety = target.with_suffix(target.suffix + ".pre-restore")
+    tmp = _private_tmp(safety.with_suffix(safety.suffix + ".tmp"))
+    try:
+        session.backup_to(tmp)
+        _fsync_file(tmp)
+        os.replace(tmp, safety)
+    finally:
+        if tmp.exists():
+            tmp.unlink()
+    os.chmod(safety, 0o600)
+    return safety
+
+
+def _backup_restore(ctx: Context, values: dict[str, object]) -> Payload:
+    source = Path(v.require_text(values["path"], "path", max_len=500))
+    if not source.exists():
+        fail("backup_missing", f"backup {source} does not exist")
+    refuse_live_database_path(ctx.db(), source, "backup restore source")
+    version = _validate_backup(source, ctx.actor)
     session = ctx.db()
     target = ctx.settings.db_path
+    safety = _safety_copy(session, target)
     session.close()
     ctx.session = None
     tmp = target.with_suffix(target.suffix + ".restore-tmp")
@@ -106,18 +184,27 @@ def _backup_restore(ctx: Context, values: dict[str, object]) -> Payload:
                 side.unlink()
         reopened = Session.connect(target)
         ctx.session = reopened
+        reopened.migrate()
         with reopened.transaction():
             reopened.audit(ctx.actor, "backup.restore", "backup", 0, str(source))
     except (OSError, sqlite3.Error, StitchError):
         # A failure mid-swap must not strand the caller sessionless:
         # reopen whatever database is at the target (the original if
         # the copy failed, the restored one if the swap landed) and
-        # let the original error surface.
+        # let the original error surface. The pre-restore safety
+        # copy beside the database is the way back either way.
         if ctx.session is None:
             with contextlib.suppress(OSError, sqlite3.Error):
                 ctx.session = Session.connect(target)
         raise
-    return {"path": str(source), "database": str(target), "schema_version": version}
+    finally:
+        if tmp.exists():
+            tmp.unlink()
+    return {"path": str(source),
+        "database": str(target),
+        "schema_version": version,
+        "safety_copy": str(safety),
+    }
 
 
 def _bundle_export(ctx: Context, values: dict[str, object]) -> Payload:
