@@ -22,7 +22,7 @@ Leaf commands: 502
 ## audit
 
 - `stitchledger audit export --path VALUE* --entity-filter VALUE --limit VALUE`
-  write recent audit rows to a 0600 CSV file (audited). Permission: write; mutation.
+  write recent audit rows to a 0600 CSV file (audited, admin only). Permission: admin; mutation.
 - `stitchledger audit list --actor-filter VALUE --entity VALUE --limit VALUE`
   recent audit trail rows. Permission: read.
 ## audit-finding

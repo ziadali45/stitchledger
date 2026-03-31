@@ -32,6 +32,7 @@ quality_read = bound("quality")
 query = bound("read")
 write = bound("write", mutation=True)
 approve = bound("approve", mutation=True)
+admin = bound("admin", mutation=True)
 
 KEY = Arg("key", required=True, help="id or code")
 AS_OF = Arg("as_of", default="", help="ISO date, default today")
@@ -309,6 +310,7 @@ quality_read_rows = _bound_rows(quality_read)
 query_rows = _bound_rows(query)
 write_rows = _bound_rows(write)
 approve_rows = _bound_rows(approve)
+admin_rows = _bound_rows(admin)
 
 
 # One command table: each entry states its permission binder by name
@@ -317,6 +319,7 @@ approve_rows = _bound_rows(approve)
 # call (a bespoke handler or explicit arguments) is a Command already
 # and passes through in place.
 _ROW_BINDERS: dict[str, Callable[..., list[Command]]] = {
+    "admin": admin_rows,
     "approve": approve_rows,
     "fabric": fabric_rows,
     "fabric_read": fabric_read_rows,

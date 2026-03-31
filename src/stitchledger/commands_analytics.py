@@ -154,10 +154,10 @@ def analytics_commands() -> list[Command]:
             {"help": "write a report's rows to a 0600 CSV file (audited)"},
         ),
         (
-            "write",
+            "admin",
             "audit export",
             export_audit_csv,
-            {"help": "write recent audit rows to a 0600 CSV file (audited)"},
+            {"help": "write recent audit rows to a 0600 CSV file (audited, admin only)"},
         ),
         ("query", "purchase-order finishing-route", finishing_route, ("out_of_sequence",)),
         ("query", "purchase-order finishing-rework", finishing_rework, ("high_rework",)),
