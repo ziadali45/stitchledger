@@ -237,8 +237,12 @@ def issue_debit_note(session: Session, raw: dict[str, object], *, actor: str) ->
             session, entity("debit-note"), {**raw, "amount_cents": issue_debit_total}, internal=True
         )
         for row in accrued:
+            # The audit detail names the note: there is no
+            # debit_note_id column, so the trail is the link that
+            # later scopes settlement to this note's own accruals.
             session.transition("penalty_accruals", row_int(row, "id"), "invoiced",
                 action="penalty-accrual.invoice", expect_status="accrued",
+                detail=f"debit-note id={row_int(note, 'id')}",
             )
         note["po_code"] = issue_debit_order["code"]
         note["accruals_invoiced"] = len(accrued)
@@ -267,13 +271,53 @@ def settle_debit_note(session: Session, note_id: int, *, amount: str, actor: str
             action="debit-note.settle",
             expect={"status": "accepted", "paid_cents": row_int(note, "paid_cents")},
         )
-        if settled:
-            session.execute(
-                "UPDATE penalty_accruals SET status = 'settled'"
-                " WHERE po_id = ? AND status = 'invoiced'",
-                (row_int(note, "po_id"),),
-            )
+        settled_accruals = _settle_note_accruals(session, note) if settled else 0
         result = fetch_record(session, "debit-note", note_id)
         result["outstanding_cents"] = row_int(note, "amount_cents") - paid
+        result["accruals_settled"] = settled_accruals
         result["verdict"] = "settled" if settled else "part_paid"
         return result
+
+
+def _settle_note_accruals(session: Session, note: dict[str, object]) -> int:
+    """Settle exactly the accruals this note invoiced, one audit each.
+
+    Scope comes from the invoice audit detail naming the note, so
+    settling an early note never sweeps a later note's weeks with
+    it. Notes issued before that detail existed fall back to the
+    oldest invoiced weeks whose amounts sum exactly to the note:
+    notes invoice in week order, so that prefix is the note's own.
+    Each accrual transitions through the audited path; a bulk
+    UPDATE would settle rows the trail never names.
+    """
+    note_id = row_int(note, "id")
+    scoped = session.fetchall(
+        "SELECT pa.id FROM penalty_accruals pa"
+        " WHERE pa.po_id = ? AND pa.status = 'invoiced'"
+        " AND EXISTS (SELECT 1 FROM audit_log al"
+        "   WHERE al.action = 'penalty-accrual.invoice'"
+        "   AND al.entity = 'penalty_accruals' AND al.entity_id = pa.id"
+        "   AND al.detail LIKE ? ESCAPE '\\')"
+        " ORDER BY pa.week_no, pa.id",
+        (row_int(note, "po_id"), f"%| debit-note id={note_id}"),
+    )
+    if not scoped:
+        invoiced = session.fetchall(
+            "SELECT id, amount_cents FROM penalty_accruals"
+            " WHERE po_id = ? AND status = 'invoiced' ORDER BY week_no, id",
+            (row_int(note, "po_id"),),
+        )
+        running = 0
+        for row in invoiced:
+            running += row_int(row, "amount_cents")
+            scoped.append(row)
+            if running >= row_int(note, "amount_cents"):
+                break
+        if running != row_int(note, "amount_cents"):
+            scoped = []
+    for row in scoped:
+        session.transition("penalty_accruals", row_int(row, "id"), "settled",
+            action="penalty-accrual.settle", expect_status="invoiced",
+            detail=f"debit-note id={note_id}",
+        )
+    return len(scoped)
