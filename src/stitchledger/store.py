@@ -76,6 +76,17 @@ def row_text(row: Row, key: str) -> str:
     return value
 
 
+def _audit_value(value: object) -> str:
+    """One audit-detail value, quoted and bounded.
+
+    Long text (a waiver reason, a note) truncates with its length
+    stated, so one update cannot flood the trail; the row itself
+    still carries the full current value.
+    """
+    text = repr(value)
+    return text if len(text) <= 82 else f"{text[:79]}...({len(text)} chars)"
+
+
 def _dec(value: object) -> Decimal | None:
     """One SQL value as an exact Decimal; NULL stays NULL.
 
@@ -454,8 +465,17 @@ class Session:
         *,
         action: str,
         actor: str = "",
-        expect: dict[str, Value] | None = None) -> None:
-        """Update one row, optionally guarded by expected current values."""
+        expect: dict[str, Value] | None = None,
+        detail: str = "") -> None:
+        """Update one row, optionally guarded by expected current values.
+
+        The audit detail states ``field: old->new`` per changed
+        field, read inside the same transaction: a trail that only
+        names fields cannot answer what a value was before, which
+        is the first question an auditor asks. A caller may append
+        its own context (the debit note an accrual was invoiced
+        on) after the field changes.
+        """
         check_table(table)
         if not values:
             fail("empty_update", "no fields to update")
@@ -467,7 +487,11 @@ class Session:
             where += f" AND {check_column(name)} IS ?"
             params.append(expected)
         sql = f"UPDATE {table} SET {assignments} WHERE {where}"  # noqa: S608
+        columns = ", ".join(check_column(name) for name in sorted(values))
         with self.transaction():
+            before = self.fetchone(
+                f"SELECT {columns} FROM {table} WHERE id = ?", (row_id,)  # noqa: S608
+            )
             try:
                 cursor = self.execute(sql, params)
             except sqlite3.IntegrityError as exc:
@@ -478,7 +502,12 @@ class Session:
                     entity=table,
                     id=row_id,
                 )
-            self.audit(actor, action, table, row_id, ",".join(sorted(values)))
+            changes = "; ".join(
+                f"{name}: {_audit_value(before.get(name) if before else None)}"
+                f"->{_audit_value(values[name])}"
+                for name in sorted(values)
+            )
+            self.audit(actor, action, table, row_id, changes + (f" | {detail}" if detail else ""))
 
     def transition(
         self,
@@ -488,7 +517,8 @@ class Session:
         *,
         action: str,
         expect_status: str,
-        actor: str = "") -> None:
+        actor: str = "",
+        detail: str = "") -> None:
         """Move one row to a new status, guarded by its current one.
 
         Status-only transitions are the common write; stating the
@@ -503,6 +533,7 @@ class Session:
             action=action,
             actor=actor,
             expect={"status": expect_status},
+            detail=detail,
         )
 
     def get_setting(self, key: str, default: str = "") -> str:
@@ -539,14 +570,21 @@ class Session:
             ) from None
 
     def set_setting(self, key: str, value: str, *, actor: str = "") -> None:
-        """Settings writes use the same audited path as every other write."""
+        """Settings writes use the same audited path as every other write.
+
+        The detail states ``key: old->new`` like every other update;
+        an unset key reads as ``<unset>`` so a first write is
+        distinguishable from overwriting an empty value.
+        """
         with self.transaction():
+            before = self.fetchone("SELECT value FROM settings WHERE key = ?", (key,))
             self.execute(
                 "INSERT INTO settings(key, value) VALUES (?, ?)"
                 " ON CONFLICT(key) DO UPDATE SET value = excluded.value",
                 (key, value),
             )
-            self.audit(actor, "settings.set", "settings", 0, key)
+            old = _audit_value(before["value"]) if before else "<unset>"
+            self.audit(actor, "settings.set", "settings", 0, f"{key}: {old}->{_audit_value(value)}")
 
     def table_counts(self) -> dict[str, int]:
         # One set-based query: a UNION ALL count per declared table,
