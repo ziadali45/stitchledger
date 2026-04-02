@@ -76,7 +76,7 @@ def test_insert_update_audit_trail(session: Session) -> None:
     assert [row["action"] for row in rows] == ["buyer.create", "buyer.update"]
     assert all(row["actor"] == "amina" for row in rows)
     assert rows[0]["detail"] == "B-1"
-    assert rows[1]["detail"] == "country,name"
+    assert rows[1]["detail"] == "country: ''->'DE'; name: 'One'->'One Renamed'"
     buyer = session.fetchone("SELECT name, country FROM buyers WHERE id = ?", (buyer_id,))
     assert buyer == {"name": "One Renamed", "country": "DE"}
 
@@ -122,7 +122,10 @@ def test_settings_round_trip_and_audit(session: Session) -> None:
     assert session.get_setting("factory_name") == "Acme Garments Ltd"
     rows = session.fetchall("SELECT action, detail FROM audit_log ORDER BY id")
     assert [row["action"] for row in rows] == ["settings.set", "settings.set"]
-    assert all(row["detail"] == "factory_name" for row in rows)
+    assert [row["detail"] for row in rows] == [
+        "factory_name: <unset>->'Acme Garments'",
+        "factory_name: 'Acme Garments'->'Acme Garments Ltd'",
+    ]
 
 
 def test_migration_registry_shape() -> None:
