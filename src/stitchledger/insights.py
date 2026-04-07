@@ -95,11 +95,19 @@ def run_report(session: Session, name: str, *, as_of: date, limit: int = 50) -> 
     sql = report.sql
     if not re.search(r"\bLIMIT\b", sql, re.IGNORECASE):
         sql = f"{sql.rstrip()} LIMIT :limit"
-    run_report_rows = session.fetchall(sql, {"as_of": as_of.isoformat(), "limit": limit})
+    params = {"as_of": as_of.isoformat(), "limit": limit}
+    run_report_rows = session.fetchall(sql, params)
+    # Total is a real COUNT over the un-limited report, not the
+    # page size: under LIMIT the old total claimed the report had
+    # exactly as many rows as the caller asked to see. A report
+    # declaring its own LIMIT counts within that declared cap.
+    count_sql = f"SELECT COUNT(*) AS n FROM ({report.sql.rstrip().rstrip(';')})"  # noqa: S608
+    total = session.scalar_int(count_sql, params)
     return {"report": name,
         "description": report.description,
         "as_of": as_of.isoformat(),
-        "total": len(run_report_rows),
+        "total": total,
+        "returned": len(run_report_rows),
         "rows": run_report_rows,
     }
 
@@ -119,7 +127,9 @@ def search_records(session: Session, term: str, *, limit: int = 50) -> dict[str,
     # names come from the declared specs (a closed allowlist), the
     # search text and per-entity limit stay bound parameters.
     branches: list[str] = []
+    count_branches: list[str] = []
     params: list[str | int] = []
+    count_params: list[str] = []
     order: list[str] = []
     for entity in ENTITIES:
         if not entity.has_code:
@@ -132,11 +142,22 @@ def search_records(session: Session, term: str, *, limit: int = 50) -> dict[str,
             f" {'name' if has_name else 'NULL'} AS name FROM {entity.table}"
             f" WHERE {where} ORDER BY code LIMIT ?)"
         )
+        count_branches.append(
+            f"SELECT COUNT(*) AS n FROM {entity.table} WHERE {where}"  # noqa: S608
+        )
         params.extend([entity.name, pattern])
+        count_params.append(pattern)
         if has_name:
             params.append(pattern)
+            count_params.append(pattern)
         params.append(limit)
     search_records_rows = session.fetchall(" UNION ALL ".join(branches), params)
+    # Real match count across every entity, not the per-entity
+    # limited page the caller received.
+    search_total = sum(
+        int(row["n"]) if isinstance(row["n"], int) else 0
+        for row in session.fetchall(" UNION ALL ".join(count_branches), count_params)
+    )
     grouped: dict[str, list[dict[str, object]]] = {}
     for row in search_records_rows:
         match: dict[str, object] = {"code": row["code"]}
@@ -144,5 +165,8 @@ def search_records(session: Session, term: str, *, limit: int = 50) -> dict[str,
             match["name"] = row["name"]
         grouped.setdefault(str(row["entity"]), []).append(match)
     groups = [{"entity": name, "matches": grouped[name]} for name in order if name in grouped]
-    search_records_total = len(search_records_rows)
-    return {"term": term, "total": search_records_total, "groups": groups}
+    return {"term": term,
+        "total": search_total,
+        "returned": len(search_records_rows),
+        "groups": groups,
+    }
