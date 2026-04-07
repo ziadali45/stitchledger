@@ -97,6 +97,7 @@ def export_report_csv(
     return {"report": report_name,
         "path": str(target),
         "rows": len(export_report_rows),
+        "total": result["total"],
         "columns": columns,
         "bytes": target.stat().st_size,
     }
@@ -114,6 +115,10 @@ def export_audit_csv(
         " ORDER BY id DESC LIMIT ?",
         (entity_name, entity_name, cap),
     )
+    total = session.scalar_int(
+        "SELECT COUNT(*) AS n FROM audit_log WHERE (? = '' OR entity = ?)",
+        (entity_name, entity_name),
+    )
     export_audit_rows: list[Payload] = [dict(row) for row in reversed(fetched)]
     target = _write_export(
         session,
@@ -125,6 +130,7 @@ def export_audit_csv(
     )
     return {"path": str(target),
         "rows": len(export_audit_rows),
+        "total": total,
         "columns": list(AUDIT_COLUMNS),
         "entity_filter": entity_name,
         "bytes": target.stat().st_size,
