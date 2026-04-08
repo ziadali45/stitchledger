@@ -42,7 +42,7 @@ from stitchledger.insights_timing import TIMING_REPORTS
 from stitchledger.insights_velocity import VELOCITY_REPORTS
 from stitchledger.report_types import Report
 from stitchledger.specs import ENTITIES
-from stitchledger.store import Session
+from stitchledger.store import Session, Value
 
 __all__ = ["REPORTS", "Report", "list_reports", "run_report", "search_records"]
 
@@ -95,7 +95,7 @@ def run_report(session: Session, name: str, *, as_of: date, limit: int = 50) -> 
     sql = report.sql
     if not re.search(r"\bLIMIT\b", sql, re.IGNORECASE):
         sql = f"{sql.rstrip()} LIMIT :limit"
-    params: dict[str, str | int] = {"as_of": as_of.isoformat(), "limit": limit}
+    params: dict[str, Value] = {"as_of": as_of.isoformat(), "limit": limit}
     run_report_rows = session.fetchall(sql, params)
     # Total is a real COUNT over the un-limited report, not the
     # page size: under LIMIT the old total claimed the report had
