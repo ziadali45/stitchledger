@@ -4,9 +4,13 @@ on:
   pull_request:
 permissions:
   contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   quality:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
@@ -17,6 +21,20 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run mypy
       - run: python3 scripts/duplication.py --ratchet
+      - name: Duplication baseline may only fall
+        if: github.event_name == 'pull_request'
+        run: |
+          git fetch --depth=1 origin "${{ github.base_ref }}"
+          git show FETCH_HEAD:scripts/duplication-baseline.json > /tmp/baseline-base.json
+          python3 - <<'PY'
+          import json, sys
+          base = json.load(open("/tmp/baseline-base.json"))
+          head = json.load(open("scripts/duplication-baseline.json"))
+          raised = [k for k in base if float(head[k]) > float(base[k])]
+          if raised:
+              sys.exit(f"duplication baseline raised for: {', '.join(raised)}")
+          print("duplication baseline not raised")
+          PY
       - run: uv run pip-audit
       - name: README quick start, as written
         run: |
@@ -26,6 +44,7 @@ jobs:
           uv run stitchledger --db factory.db health
   test:
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -38,4 +57,25 @@ jobs:
           enable-cache: true
           python-version: ${{ matrix.python }}
       - run: uv sync --locked
-      - run: uv run pytest --cov --cov-report=term-missing
+      # Coverage gates on one cell; the other eight run the suite
+      # plain so the matrix stays a compatibility check, not nine
+      # copies of the same coverage measurement.
+      - name: Test with coverage (one cell)
+        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.12'
+        run: uv run pytest --cov --cov-report=term-missing
+      - name: Test
+        if: matrix.os != 'ubuntu-latest' || matrix.python != '3.12'
+        run: uv run pytest
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image and smoke first-run init plus health
+        run: |
+          docker build -t stitchledger:ci .
+          docker volume create stitchledger-ci
+          docker run --rm -v stitchledger-ci:/data stitchledger:ci \
+            init --actor-name amina --name Amina --factory-name "CI Factory"
+          docker run --rm -v stitchledger-ci:/data stitchledger:ci health
+          docker volume rm stitchledger-ci
