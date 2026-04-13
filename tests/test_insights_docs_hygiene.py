@@ -14,6 +14,7 @@ from tests.conftest import Cli, cut_plan, trim_stock
 from stitchledger.cli import all_commands
 from stitchledger.engine import registry
 from stitchledger.insights import REPORTS
+from stitchledger.pipeline_watches import DQ_KINDS
 from stitchledger.specs import ENTITIES
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -182,6 +183,12 @@ def test_command_reference_is_pinned_to_live_table() -> None:
     assert (len(ENTITIES), len(registry()), len(REPORTS)) == (52, 1341, 595)
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     assert "52 entities, 1,341 calculators and 595 insight reports" in readme
+    # Data-quality counts pin dynamically so docs cannot go stale
+    # the way the runbook count once did.
+    assert f"{len(DQ_KINDS)} data-quality assertions" in readme
+    runbook = (ROOT / "docs" / "runbook.md").read_text(encoding="utf-8")
+    assert f"The {len(DQ_KINDS)} `dq_` data-quality" in runbook
+    assert "init --actor amina" not in runbook
     names = [command.name for command in all_commands()]
     assert len(names) == len(set(names))
 
