@@ -51,9 +51,32 @@ def init_sentry(dsn: str) -> bool:
     """Enable error tracking when a DSN is configured; report whether on."""
     if not dsn:
         return False
-    # PII collection stays at the SDK default (off); no user data is sent.
+    # PII collection is off explicitly, not by SDK default: factory
+    # records, actor codes and file paths never leave with an error.
+    # sentry-sdk 2 spells that send_default_pii=False; 3 removed the
+    # option for data_collection categories, so an unknown-option
+    # TypeError retries with every category off.
     try:
-        sentry_sdk.init(dsn=dsn, traces_sample_rate=0.0)
+        sentry_sdk.init(  # type: ignore[call-arg]
+            dsn=dsn, traces_sample_rate=0.0, send_default_pii=False
+        )
+    except TypeError:
+        try:
+            sentry_sdk.init(
+                dsn=dsn,
+                traces_sample_rate=0.0,
+                data_collection={  # type: ignore[arg-type]
+                    "user_info": False,
+                    "cookies": {"mode": "off"},
+                    "http_bodies": [],
+                    "url_query_params": {"mode": "off"},
+                    "stack_frame_variables": False,
+                    "frame_context_lines": 0,
+                    "database_query_data": False,
+                },
+            )
+        except Exception as exc:  # SDK raises its own BadDsn family
+            fail("bad_sentry_dsn", f"SENTRY_DSN is not usable: {exc}")
     except Exception as exc:  # SDK raises its own BadDsn family
         fail("bad_sentry_dsn", f"SENTRY_DSN is not usable: {exc}")
     return True
