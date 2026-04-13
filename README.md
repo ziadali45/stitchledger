@@ -39,8 +39,18 @@ skipping bad data.
 ## Quick start
 
 Requires Python 3.10 or newer on Linux, macOS or Windows (CI tests
-3.10/3.11/3.12 on all three), or Docker: `docker compose up` builds from
-the locked dependencies and stores the database on a named volume.
+3.10/3.11/3.12 on all three), or Docker. The image builds from the
+locked dependencies and stores the database on a named volume; the
+first run must initialise that database and bootstrap an admin actor
+before `health` can answer (an uninitialised volume exits 2 with
+`db_missing`, by design — the tool never auto-creates a factory):
+
+```bash
+docker compose build
+docker compose run --rm stitchledger init --actor-name amina --name Amina --factory-name "Example Factory"
+docker compose run --rm stitchledger health
+docker compose run --rm stitchledger buyer create --actor amina --code B-01 --name "Northwind Apparel" --country DE --currency USD
+```
 
 ```bash
 uv sync --locked
@@ -158,9 +168,11 @@ without double-applying, and a conflicting reuse is refused.
 
 ## Troubleshooting
 
-- `actor_required` (exit 2): every mutation needs `--actor <name>`; the
-  actor is attribution for the audit trail, not authentication — see
-  `SECURITY.md` for the trust model.
+- Missing `--actor` on a mutation is an argument error (exit 2, no
+  error code); `actor_required` (exit 1) is the typed refusal when a
+  write reaches the store with no actor bound. Every mutation needs
+  `--actor <code>`; the actor is attribution for the audit trail, not
+  authentication — see `SECURITY.md` for the trust model.
 - `insufficient_fabric` (exit 1): the reservation or issue exceeds inspected,
   unreserved metres on that roll or lot; check `report fabric-position`.
 - `aql_reject` (exit 1): the inspection lot exceeded its accept number;
