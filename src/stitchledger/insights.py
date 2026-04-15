@@ -38,6 +38,7 @@ from stitchledger.insights_round6 import ROUND6_REPORTS
 from stitchledger.insights_round6_more import ROUND6_MORE_REPORTS
 from stitchledger.insights_stock import STOCK_REPORTS
 from stitchledger.insights_structure import STRUCTURE_REPORTS
+from stitchledger.insights_supply import SUPPLY_REPORTS
 from stitchledger.insights_timing import TIMING_REPORTS
 from stitchledger.insights_velocity import VELOCITY_REPORTS
 from stitchledger.report_types import Report
@@ -69,6 +70,7 @@ REPORTS: tuple[Report, ...] = (
     + LABEL_SAMPLE_REPORTS
     + FLOOR_FLOW_REPORTS
     + COMMERCIAL_DEPTH_REPORTS
+    + SUPPLY_REPORTS
 )
 
 BY_NAME: dict[str, Report] = {report.name: report for report in REPORTS}
