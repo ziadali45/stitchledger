@@ -472,6 +472,53 @@ PIPELINE_WATCHES: dict[str, tuple[str, str]] = {
         "SELECT COUNT(*) AS n FROM subcontract_orders"
         " WHERE received_qty > 0 AND rate_cents_per_piece = 0",
     ),
+    # Supply assertions: fabric, shade and trim records that
+    # disagree with the reservations and stock states built on them.
+    "dq_roll_rejected_reserved": (
+        "rejected_rolls_still_reserved",
+        "SELECT COUNT(*) AS n FROM reservations r"
+        " JOIN fabric_rolls fr ON fr.id = r.roll_id"
+        " WHERE r.status IN ('held', 'issued')"
+        " AND fr.status IN ('rejected', 'exhausted')",
+    ),
+    "dq_reservation_closed_order": (
+        "held_reservations_on_closed_orders",
+        "SELECT COUNT(*) AS n FROM reservations r"
+        " JOIN purchase_orders po ON po.id = r.po_id"
+        " WHERE r.status = 'held' AND po.status IN ('closed', 'cancelled')",
+    ),
+    "dq_trim_exhausted_stock": (
+        "exhausted_trim_with_quantity",
+        "SELECT COUNT(*) AS n FROM trim_stock"
+        " WHERE status = 'exhausted' AND quantity > 0",
+    ),
+    "dq_roll_inspected_unreceived": (
+        "inspected_rolls_without_receipt_date",
+        "SELECT COUNT(*) AS n FROM fabric_rolls"
+        " WHERE inspected_m COLLATE DEC > '0' AND received_date = ''",
+    ),
+    "dq_remnant_rejected_roll": (
+        "available_remnants_on_rejected_rolls",
+        "SELECT COUNT(*) AS n FROM remnants rm"
+        " JOIN fabric_rolls fr ON fr.id = rm.roll_id"
+        " WHERE rm.status = 'available' AND fr.status = 'rejected'",
+    ),
+    "dq_reservation_zero_metres": (
+        "live_reservations_without_metres",
+        "SELECT COUNT(*) AS n FROM reservations"
+        " WHERE status IN ('held', 'issued') AND metres COLLATE DEC <= '0'",
+    ),
+    "dq_roll_points_uninspected": (
+        "roll_points_without_inspected_metres",
+        "SELECT COUNT(*) AS n FROM fabric_rolls"
+        " WHERE points > 0 AND inspected_m COLLATE DEC <= '0'",
+    ),
+    "dq_shade_blank_reserved": (
+        "held_reservations_without_shade_lot",
+        "SELECT COUNT(*) AS n FROM reservations r"
+        " JOIN fabric_rolls fr ON fr.id = r.roll_id"
+        " WHERE r.status = 'held' AND fr.shade_lot = ''",
+    ),
 }
 DQ_KINDS = frozenset(kind for kind in PIPELINE_WATCHES if kind.startswith("dq_"))
 PIPELINE_KINDS = tuple(PIPELINE_WATCHES)
