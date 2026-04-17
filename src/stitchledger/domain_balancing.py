@@ -32,10 +32,8 @@ def style_operations(session: Session, style_id: int) -> list[Payload]:
     return _operations_rows
 
 
-def line_balance(
-    session: Session,
-    style_id: int,
-    *,
+def line_balance(session: Session,
+    style_id: int, *,
     operators: int,
     shift_minutes: int = 480,
     efficiency_bp: int = 10000) -> Payload:
@@ -67,8 +65,7 @@ def line_balance(
         }
         line_balance_rows.append(line_balance_entry)
         if line_balance_count and (
-            bottleneck is None or cycle > Decimal(str(bottleneck["_cycle"]))
-        ):
+            bottleneck is None or cycle > Decimal(str(bottleneck["_cycle"])) ):
             bottleneck = {**line_balance_entry, "_cycle": cycle}
     if bottleneck is None:
         refuse("bad_balance", "no operation received an operator")

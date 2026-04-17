@@ -86,13 +86,11 @@ def export_report_csv(
         [row for row in raw_rows if isinstance(row, dict)] if isinstance(raw_rows, list) else []
     )
     columns = _columns(export_report_rows)
-    target = _write_export(
-        session,
+    target = _write_export(session,
         path,
         _csv_text(export_report_rows, columns),
         action="report.export",
-        detail=f"{report_name} rows={len(export_report_rows)}",
-        actor=actor,
+        detail=f"{report_name} rows={len(export_report_rows)}", actor=actor,
     )
     return {"report": report_name,
         "path": str(target),
@@ -120,13 +118,11 @@ def export_audit_csv(
         (entity_name, entity_name),
     )
     export_audit_rows: list[Payload] = [dict(row) for row in reversed(fetched)]
-    target = _write_export(
-        session,
+    target = _write_export(session,
         path,
         _csv_text(export_audit_rows, list(AUDIT_COLUMNS)),
         action="audit.export",
-        detail=f"rows={len(export_audit_rows)} entity={entity_name or 'all'}",
-        actor=actor,
+        detail=f"rows={len(export_audit_rows)} entity={entity_name or 'all'}", actor=actor,
     )
     return {"path": str(target),
         "rows": len(export_audit_rows),

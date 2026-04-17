@@ -102,8 +102,7 @@ def pack_sizes(sizes: dict[str, int], ratio: dict[str, int], pieces_per_carton: 
         )
         if best is None or (pack_sizes_total, -ratio_cartons) < (
             best.total_cartons,
-            -best.ratio_cartons,
-        ):
+            -best.ratio_cartons, ):
             best = candidate
     if best is None:  # max_ratio >= 0 always yields the solid-only plan
         fail("no_plan", "no packing plan exists")

@@ -256,8 +256,7 @@ def _validate_model_row(
     elif verdict != "-":
         verdict_parts = verdict.split(" ", 2)
         if len(verdict_parts) != 3 or not all(
-            _IDENT.match(part) for part in verdict_parts[:2]
-        ):
+            _IDENT.match(part) for part in verdict_parts[:2] ):
             fail("bad_model_row", f"{name} verdict {verdict!r} is malformed")
         validate_model_expr(verdict_parts[2], env)
     field_names: set[str] = set()

@@ -233,8 +233,7 @@ def consolidation_plan(session: Session, *, as_of: date) -> Payload:
         }
         for row in consolidation_rows
     ]
-    return dated_payload(
-        as_of,
+    return dated_payload( as_of,
         groups=groups,
         consolidatable_groups=sum(1 for g in groups if g["consolidatable"]),
         verdict="planned" if groups else "empty",

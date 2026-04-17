@@ -21,10 +21,8 @@ from stitchledger.store import Session, row_int
 PREVENTIVE_INTERVAL_DAYS = 90
 
 
-def complete_job(
-    session: Session,
-    job_id: int,
-    *,
+def complete_job(session: Session,
+    job_id: int, *,
     completed_date: str,
     downtime_minutes: int,
     cost: str,
@@ -128,8 +126,7 @@ def machine_board(session: Session, *, as_of: str) -> BoardResult:
         " FROM maintenance_jobs WHERE status IN ('scheduled','in_progress')",
         (as_of_date.isoformat(),),
     )
-    return ("maintenance_due" if due else "covered"), dated_payload(
-        as_of,
+    return ("maintenance_due" if due else "covered"), dated_payload( as_of,
         preventive_interval_days=PREVENTIVE_INTERVAL_DAYS,
         machines=board,
         preventive_due=due,

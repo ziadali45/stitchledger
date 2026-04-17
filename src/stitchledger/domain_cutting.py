@@ -81,8 +81,7 @@ def bundle_tickets(session: Session, po_id: int) -> Payload:
     bundle_tickets_rows = session.fetchall(
         "SELECT b.code, b.colour, b.size, b.quantity, b.stage, b.status, c.code AS cut_plan"
         " FROM bundles b JOIN cut_plans c ON c.id = b.cut_plan_id"
-        " WHERE c.po_id = ? ORDER BY b.colour, b.size, b.id",
-        (po_id,),
+        " WHERE c.po_id = ? ORDER BY b.colour, b.size, b.id", (po_id,),
     )
     tickets = []
     for index, row in enumerate(bundle_tickets_rows, start=1):
@@ -110,15 +109,13 @@ def cut_shortage(session: Session, po_id: int) -> BoardResult:
     cut_shortage_order = fetch_record(session, "purchase-order", po_id)
     matrix = session.fetchall(
         "SELECT colour, size, SUM(quantity) AS qty FROM po_lines WHERE po_id = ?"
-        " GROUP BY colour, size ORDER BY colour, size",
-        (po_id,),
+        " GROUP BY colour, size ORDER BY colour, size", (po_id,),
     )
     bundled = session.fetchall(
         "SELECT b.colour, b.size, SUM(b.quantity) AS qty,"
         " SUM(CASE WHEN b.status = 'short' THEN b.quantity ELSE 0 END) AS short_qty"
         " FROM bundles b JOIN cut_plans c ON c.id = b.cut_plan_id"
-        " WHERE c.po_id = ? GROUP BY b.colour, b.size",
-        (po_id,),
+        " WHERE c.po_id = ? GROUP BY b.colour, b.size", (po_id,),
     )
     by_key = {(str(r["colour"]), str(r["size"])): r for r in bundled}
     cut_shortage_rows: list[Payload] = []

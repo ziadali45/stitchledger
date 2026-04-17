@@ -84,9 +84,7 @@ def roll_test_summary(session: Session, roll_id: int) -> BoardResult:
     }
 
 
-def shade_allocation(
-    session: Session,
-    *,
+def shade_allocation(session: Session, *,
     fabric_code: str,
     colour: str,
     required_m: object,

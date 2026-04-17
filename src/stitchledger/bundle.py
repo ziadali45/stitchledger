@@ -339,8 +339,7 @@ def import_bundle(session: Session, path: Path, *, actor: str) -> tuple[dict[str
                 "refusal_rate_bp": refusal_rate_bp,
                 "stamp": str(check["stamp"]),
                 "created_at": now_iso(),
-            },
-            actor=actor,
+            }, actor=actor,
             action="bundle.import",
             audit=False,
         )

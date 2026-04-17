@@ -61,8 +61,7 @@ def order_margin(session: Session, po_id: int) -> BoardResult:
     cash = money["collected_cents"] - money["actual_cents"] - money["debit_outstanding_cents"]
     categories = session.fetchall(
         "SELECT category, SUM(amount_cents) AS total_cents, COUNT(*) AS entries"
-        " FROM cost_actuals WHERE po_id = ? GROUP BY category ORDER BY total_cents DESC",
-        (po_id,),
+        " FROM cost_actuals WHERE po_id = ? GROUP BY category ORDER BY total_cents DESC", (po_id,),
     )
     return _margin_verdict(gross, revenue), {
         "po_code": order_margin_order["code"],

@@ -100,8 +100,7 @@ class Field:
     @classmethod
     def decimal(
         cls,
-        name: str,
-        *,
+        name: str, *,
         required: bool = True,
         default: object = None,
         low: str = "0",

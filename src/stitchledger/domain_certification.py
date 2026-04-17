@@ -113,8 +113,7 @@ def certification_board(session: Session, *, as_of: str) -> BoardResult:
     total_row = session.fetch_aggregate(
         "SELECT COUNT(*) AS total FROM operator_certifications WHERE status != 'revoked'"
     )
-    return ("action_needed" if expired or expiring else "covered"), dated_payload(
-        as_of,
+    return ("action_needed" if expired or expiring else "covered"), dated_payload( as_of,
         total_certifications=row_int(total_row, "total"),
         current=current,
         expiring_soon=expiring,

@@ -77,8 +77,7 @@ def test_report_row_grammar_refuses_malformed_rows() -> None:
         "Bad Name | Description | SELECT code FROM purchase_orders",
         "no-description |  | SELECT code FROM purchase_orders",
         "write-attempt | Description | DELETE FROM purchase_orders",
-        "two-statements | Description | SELECT code FROM purchase_orders; SELECT 1",
-    ):
+        "two-statements | Description | SELECT code FROM purchase_orders; SELECT 1", ):
         try:
             reports(declared)
         except ValueError:

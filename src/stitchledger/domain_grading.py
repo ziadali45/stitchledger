@@ -160,8 +160,7 @@ def allocate_matrix(
             if allocate_matrix_quantity == 0:
                 continue
             created.append(
-                create_record(
-                    session,
+                create_record(session,
                     entity("po-line"),
                     {
                         "po_id": po_id,

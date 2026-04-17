@@ -27,8 +27,7 @@ def finishing_progress(session: Session, po_id: int) -> BoardResult:
     finishing_progress_order = fetch_record(session, "purchase-order", po_id)
     finishing_progress_rows = session.fetchall(
         "SELECT process, status, SUM(quantity) AS qty, SUM(defects) AS defects"
-        " FROM finishing_entries WHERE po_id = ? GROUP BY process, status",
-        (po_id,),
+        " FROM finishing_entries WHERE po_id = ? GROUP BY process, status", (po_id,),
     )
     ordered = row_int(finishing_progress_order, "quantity")
     by_process: dict[str, dict[str, int]] = {}
@@ -81,8 +80,7 @@ def carton_ratio_plan(
     ratios = dict(parse_ratio_spec(ratio_spec))
     matrix = session.fetchall(
         "SELECT size, SUM(quantity) AS qty FROM po_lines WHERE po_id = ?"
-        " GROUP BY size ORDER BY size",
-        (po_id,),
+        " GROUP BY size ORDER BY size", (po_id,),
     )
     if not matrix:
         refuse("no_matrix", f"purchase order {carton_ratio_order['code']} has no size matrix")
@@ -198,8 +196,7 @@ def link_shipment_cartons(
                 f"{shipment['quantity']} with {current['linked_pieces']} already linked",
             )
         for carton in link_shipment_cartons:
-            create_record(
-                session,
+            create_record(session,
                 entity("shipment-carton"),
                 {"shipment_id": row_int(shipment, "id"), "carton_id": row_int(carton, "id")},
             )

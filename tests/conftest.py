@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import sqlite3
 from collections.abc import Callable
 from pathlib import Path
 from typing import ClassVar
@@ -319,8 +320,7 @@ class Cli:
     def create(
         self,
         entity_name: str,
-        code: str | None = None,
-        *,
+        code: str | None = None, *,
         actor: str | None = "amina",
         **fields: object,
     ) -> dict:
@@ -369,8 +369,7 @@ class Cli:
     def refused_create(
         self,
         entity_name: str,
-        code: str | None = None,
-        *,
+        code: str | None = None, *,
         expect: int = 1,
         actor: str | None = "amina",
         error: str | None = None,
@@ -452,6 +451,23 @@ def _seed_method(name: str) -> Callable[..., dict]:
 for _seed_name in Cli._SEED_METHODS:
     setattr(Cli, _seed_name, _seed_method(_seed_name))
 del _seed_name
+
+
+def assert_dq_row(factory: Cli, kind: str, key: str, corruption: str) -> None:
+    """One DQ assertion: passes seeded, fails after legacy corruption.
+
+    The corruption writes directly to the database file, simulating
+    rows that arrived before the guard existed; the assertion must
+    still catch exactly that one violation.
+    """
+    clean = factory.ok("pipeline run", kind=kind, as_of="2026-05-01")
+    assert clean["summary"]["assertion"] == "pass", clean
+    assert clean["summary"][key] == 0
+    with sqlite3.connect(factory.db_path) as conn:
+        conn.execute(corruption)
+    failed = factory.negative("pipeline run", kind=kind, as_of="2026-05-01")
+    assert failed["summary"]["assertion"] == "fail"
+    assert failed["summary"][key] == 1
 
 
 @pytest.fixture()
@@ -765,8 +781,7 @@ def assert_reports(
 
 def cut_plan(
     cli: Cli,
-    code: str = "CP-1",
-    *,
+    code: str = "CP-1", *,
     marker_length_m: str = "6.5",
     plies: int = 80,
     efficiency_bp: int = 8200,

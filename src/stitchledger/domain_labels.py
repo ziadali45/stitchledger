@@ -227,8 +227,7 @@ def label_plan(session: Session, po_id: int, *, pieces_per_carton: int) -> Board
     }
     label_rows = session.fetchall(
         "SELECT kind, SUM(label_count) AS allocated FROM label_batches"
-        " WHERE po_id = ? AND status != 'void' GROUP BY kind",
-        (po_id,),
+        " WHERE po_id = ? AND status != 'void' GROUP BY kind", (po_id,),
     )
     allocated = {str(row["kind"]): row_int(row, "allocated") for row in label_rows}
     kinds = [

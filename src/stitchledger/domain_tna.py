@@ -51,8 +51,7 @@ def generate_tna(session: Session, po_id: int, *, weekend: str = "sat,sun", acto
             if name in existing:
                 continue
             planned = add_business_days(ship, -days_before, weekend_days)
-            task = create_record(
-                session,
+            task = create_record(session,
                 entity("tna-task"),
                 {"po_id": po_id, "name": name, "planned_date": planned.isoformat()},
             )
@@ -69,8 +68,7 @@ def tna_status(session: Session, po_id: int, *, as_of: date) -> BoardResult:
     tna_status_order = fetch_record(session, "purchase-order", po_id)
     tna_status_rows = session.fetchall(
         "SELECT name, owner, planned_date, done_date, status FROM tna_tasks"
-        " WHERE po_id = ? ORDER BY planned_date, id",
-        (po_id,),
+        " WHERE po_id = ? ORDER BY planned_date, id", (po_id,),
     )
     overdue = []
     for row in tna_status_rows:
@@ -128,8 +126,7 @@ def late_risk(session: Session, *, as_of: date) -> Payload:
                     else "watch",
                 }
             )
-    return dated_payload(
-        as_of,
+    return dated_payload( as_of,
         at_risk=len(out),
         rows=out,
     )
@@ -167,8 +164,7 @@ def close_order(
         close_order_invoices = session.fetch_aggregate(
             "SELECT COUNT(*) AS invoices,"
             " COALESCE(SUM(amount_cents - paid_cents), 0) AS outstanding"
-            " FROM invoices WHERE po_id = ? AND status != 'void'",
-            (po_id,),
+            " FROM invoices WHERE po_id = ? AND status != 'void'", (po_id,),
         )
         invoice_count = row_int(close_order_invoices, "invoices")
         outstanding = row_int(close_order_invoices, "outstanding")

@@ -52,8 +52,7 @@ _STAGE_SQL: tuple[tuple[str, str], ...] = (
 def _final_result(session: Session, po_id: int) -> str:
     final_result_row = session.fetchone(
         "SELECT result FROM inspections WHERE po_id = ? AND kind = 'final'"
-        " AND status = 'closed' ORDER BY inspected_date DESC, id DESC LIMIT 1",
-        (po_id,),
+        " AND status = 'closed' ORDER BY inspected_date DESC, id DESC LIMIT 1", (po_id,),
     )
     return str(final_result_row["result"]) if final_result_row else "none"
 
@@ -94,8 +93,7 @@ def order_readiness(session: Session, po_id: int, *, as_of: date) -> BoardResult
         order_readiness_verdict = "at_risk"
     else:
         order_readiness_verdict = "on_track"
-    return order_readiness_verdict, dated_payload(
-        as_of,
+    return order_readiness_verdict, dated_payload( as_of,
         purchase_order=order_readiness_order["code"],
         status=order_readiness_order["status"],
         quantity=order_readiness_quantity,
@@ -117,8 +115,7 @@ def required_output(
     produced_row = session.fetch_aggregate(
         "SELECT COALESCE(SUM(produced), 0) AS produced,"
         " COUNT(DISTINCT entry_date) AS days"
-        " FROM production_entries WHERE po_id = ?",
-        (po_id,),
+        " FROM production_entries WHERE po_id = ?", (po_id,),
     )
     produced = row_int(produced_row, "produced")
     entry_days = row_int(produced_row, "days")
@@ -144,8 +141,7 @@ def required_output(
         required_output_verdict = "tight"
     else:
         required_output_verdict = "infeasible"
-    return required_output_verdict, dated_payload(
-        as_of,
+    return required_output_verdict, dated_payload( as_of,
         purchase_order=required_output_order["code"],
         quantity=required_output_quantity,
         produced=produced,

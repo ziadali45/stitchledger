@@ -255,8 +255,7 @@ def test_gitignore_covers_internal_and_secret_patterns() -> None:
         "TODO.md",
         "PLAN.md",
         "NOTES.md",
-        "SCRATCH.md",
-    ):
+        "SCRATCH.md", ):
         assert pattern in ignore, pattern
 
 

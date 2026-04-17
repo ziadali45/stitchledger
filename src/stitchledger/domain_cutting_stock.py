@@ -164,8 +164,7 @@ def _exact_plan(
             )
             if (
                 max(lays_required - reachable, 0) == best.shortfall_lays
-                and partial_stranded > best.stranded_m
-            ):
+                and partial_stranded > best.stranded_m ):
                 return
         code, shade_lot, free_m = candidates[index]
         most = min(_max_lays(free_m, effective_lay_m), lays_required - lays_done)

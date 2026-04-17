@@ -56,8 +56,7 @@ def certificate_expiry(session: Session, *, as_of: date, warn_days: int = 90) ->
     certificate_expiry_verdict = (
         "expired_present" if expired else "expiring_soon" if expiring else "all_valid"
     )
-    return dated_payload(
-        as_of,
+    return dated_payload( as_of,
         warn_days=warn,
         certificates=certificates,
         expired=expired,
@@ -101,8 +100,7 @@ def buyer_compliance(session: Session, buyer_id: int, *, as_of: date) -> BoardRe
         buyer_compliance_verdict = "attention"
     else:
         buyer_compliance_verdict = "audit_ready"
-    return buyer_compliance_verdict, dated_payload(
-        as_of,
+    return buyer_compliance_verdict, dated_payload( as_of,
         buyer=buyer["code"],
         open_orders=open_orders,
         open_findings=open_findings,
@@ -139,9 +137,7 @@ _WEEK_OF = (
 )
 
 
-def _cash_forecast_derived(
-    session: Session, *, as_of: date, weeks: int = 8
-) -> dict[str, object]:
+def _cash_forecast_derived(session: Session, *, as_of: date, weeks: int = 8) -> dict[str, object]:
     """Derive the board values a stated row cannot."""
     week_count = v.require_range(v.parse_int(weeks, "weeks"), "weeks", 1, 52)
     monday = as_of - timedelta(days=as_of.weekday())
