@@ -176,8 +176,7 @@ def switching_board(session: Session, *, as_of: date) -> BoardResult:
         switching_board_verdict = "normal_or_reduced"
     else:
         switching_board_verdict = "no_history"
-    return board_payload(
-        as_of,
+    return board_payload( as_of,
         switching_board_rows,
         switching_board_verdict,
         buyers=len(switching_board_rows),
@@ -208,8 +207,7 @@ def buyer_switching(session: Session, buyer_id: int, *, as_of: date) -> BoardRes
                 "trigger": trigger,
             }
         )
-    return replay.state, dated_payload(
-        as_of,
+    return replay.state, dated_payload( as_of,
         buyer=buyer["code"],
         state=replay.state,
         lots_judged=len(buyer_switching_lots),

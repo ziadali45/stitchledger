@@ -56,10 +56,7 @@ def scheduling_commands() -> list[Command]:
             "shipment-booking advance",
             advance_booking,
             {
-            "args": (
-            KEY,
-            Arg("to_status", required=True, choices=("loaded", "sailed", "arrived")),
-            )
+            "args": (KEY, Arg("to_status", required=True, choices=("loaded", "sailed", "arrived")),)
             },
         ),
         ("write", "shipment-booking reschedule", reschedule_booking),

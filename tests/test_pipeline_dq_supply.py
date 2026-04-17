@@ -2,15 +2,8 @@
 
 from __future__ import annotations
 
-import sqlite3
-
 import pytest
-from tests.conftest import Cli, trim_stock
-
-
-def _legacy(factory: Cli, sql: str) -> None:
-    with sqlite3.connect(factory.db_path) as conn:
-        conn.execute(sql)
+from tests.conftest import Cli, assert_dq_row, trim_stock
 
 
 def _seed_supply(factory: Cli) -> None:
@@ -49,14 +42,6 @@ FAILING_ROWS = [
 
 
 @pytest.mark.parametrize(("kind", "key", "corruption"), FAILING_ROWS)
-def test_supply_dq_assertions(
-    factory: Cli, kind: str, key: str, corruption: str
-) -> None:
+def test_supply_dq_assertions(factory: Cli, kind: str, key: str, corruption: str) -> None:
     _seed_supply(factory)
-    clean = factory.ok("pipeline run", kind=kind, as_of="2026-05-01")
-    assert clean["summary"]["assertion"] == "pass", clean
-    assert clean["summary"][key] == 0
-    _legacy(factory, corruption)
-    failed = factory.negative("pipeline run", kind=kind, as_of="2026-05-01")
-    assert failed["summary"]["assertion"] == "fail"
-    assert failed["summary"][key] == 1
+    assert_dq_row(factory, kind, key, corruption)

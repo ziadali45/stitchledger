@@ -64,8 +64,7 @@ def attendance_impact(session: Session, line_id: int, *, period: str) -> BoardRe
 
 def skill_matrix(session: Session) -> BoardResult:
     """Active operators by line and skill grade with single-cover risk."""
-    return declared_rows(
-        session,
+    return declared_rows(session,
         "SELECT l.code AS line_code, o.skill_grade, COUNT(*) AS operators,"
         " dec_round(dec_avg(o.efficiency_bp), 0) AS avg_efficiency_bp"
         " FROM line_operators o JOIN sewing_lines l ON l.id = o.line_id"
@@ -82,8 +81,7 @@ def skill_matrix(session: Session) -> BoardResult:
 def training_plan(session: Session, *, target_efficiency_bp: int) -> BoardResult:
     """Operators below a target efficiency with sessions to close the gap."""
     target = v.bp_range(target_efficiency_bp, "target_efficiency_bp")
-    return declared_rows(
-        session,
+    return declared_rows(session,
         "SELECT l.code AS line_code, o.operator_code, o.name, o.skill_grade,"
         " o.efficiency_bp FROM line_operators o"
         " JOIN sewing_lines l ON l.id = o.line_id"

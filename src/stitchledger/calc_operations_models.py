@@ -30,8 +30,7 @@ def bundle_flow_time(values: Values) -> CalcResult:
     station_counts = values.decimal_list("stations")
     stages = paired_lengths(stage_minutes, station_counts, "stage_minutes/stations")
     if any(minutes <= 0 for minutes in stage_minutes) or any(
-        count <= 0 or count != count.to_integral_value() for count in station_counts
-    ):
+        count <= 0 or count != count.to_integral_value() for count in station_counts ):
         raise out_of_range("stage minutes and station counts must be positive")
     bundle_count = values.positive_int("bundles")
     effective_cycles = [stage_minutes[slot] / station_counts[slot] for slot in range(stages)]
@@ -121,8 +120,7 @@ def finishing_line_balance(values: Values) -> CalcResult:
     operator_counts = values.decimal_list("operators")
     operations = paired_lengths(operation_minutes, operator_counts, "operation_minutes/operators")
     if any(minutes <= 0 for minutes in operation_minutes) or any(
-        count <= 0 or count != count.to_integral_value() for count in operator_counts
-    ):
+        count <= 0 or count != count.to_integral_value() for count in operator_counts ):
         raise out_of_range("operation minutes and operators must be positive")
     target_pitch = values.positive("target_pitch_minutes")
     effective_pitches = [

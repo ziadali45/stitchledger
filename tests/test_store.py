@@ -43,8 +43,7 @@ def insert_buyer(
     """One audited buyer insert; the store tests state only what varies."""
     return session.insert(
         "buyers",
-        {"code": code, "name": name, "created_at": now_iso(), **extra},
-        actor=actor,
+        {"code": code, "name": name, "created_at": now_iso(), **extra}, actor=actor,
         action="buyer.create",
     )
 

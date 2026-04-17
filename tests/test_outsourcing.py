@@ -11,8 +11,7 @@ def order(
     vendor: str,
     process: str,
     quantity: int,
-    rate: str,
-    *,
+    rate: str, *,
     sent: str = "2026-03-01",
     due: str = "2026-03-15") -> None:
     factory.subcontract_order(

@@ -48,11 +48,9 @@ def fetch_record(session: Session, entity_name: str, key: object) -> Row:
     return get_record(session, _entity(entity_name), key)
 
 
-def create_record(
-    session: Session,
+def create_record(session: Session,
     entity: Entity,
-    raw: dict[str, object],
-    *,
+    raw: dict[str, object], *,
     actor: str = "",
     internal: bool = False,
 ) -> Row:
@@ -86,10 +84,8 @@ def create_record(
         return get_record(session, entity, row_id)
 
 
-def list_records(
-    session: Session,
-    entity: Entity,
-    *,
+def list_records(session: Session,
+    entity: Entity, *,
     status: str = "",
     search: str = "",
     limit: int = 50,
@@ -163,11 +159,9 @@ def _reassign_blocked(
 
 def _buyer_currency(
     session: Session, entity: Entity, current: Row, merged: Row, changed: frozenset[str]) -> None:
-    if "currency" in changed and _exists(
-        session,
+    if "currency" in changed and _exists(session,
         "SELECT COUNT(*) AS n FROM invoices WHERE buyer_id = ? AND status != 'void'",
-        row_int(current, "id"),
-    ):
+        row_int(current, "id"), ):
         _guard_refuse(entity, "currency", "cannot change with live invoices", "live invoices")
 
 
@@ -175,16 +169,14 @@ def _po_floor(
     session: Session, entity: Entity, current: Row, merged: Row, changed: frozenset[str]) -> None:
     po_id = row_int(current, "id")
     quantity = row_int(merged, "quantity")
-    shipped = _sum_int(
-        session,
+    shipped = _sum_int(session,
         "SELECT COALESCE(SUM(quantity), 0) AS n FROM shipments"
         " WHERE po_id = ? AND status != 'cancelled'",
         po_id,
     )
     if quantity < shipped:
         _guard_refuse(entity, "quantity", f"is below shipped pieces {shipped}", shipped)
-    invoiced = _sum_int(
-        session,
+    invoiced = _sum_int(session,
         "SELECT COALESCE(SUM(amount_cents), 0) AS n FROM invoices"
         " WHERE po_id = ? AND status != 'void'",
         po_id,
@@ -258,8 +250,7 @@ def _subcontract_floor(
 
 def _cutplan_floor(
     session: Session, entity: Entity, current: Row, merged: Row, changed: frozenset[str]) -> None:
-    bundled = _sum_int(
-        session,
+    bundled = _sum_int(session,
         "SELECT COALESCE(SUM(quantity), 0) AS n FROM bundles WHERE cut_plan_id = ?",
         row_int(current, "id"),
     )
@@ -271,8 +262,7 @@ def _cutplan_floor(
 
 def _bundle_quantity(
     session: Session, entity: Entity, current: Row, merged: Row, changed: frozenset[str]) -> None:
-    rework = _sum_int(
-        session,
+    rework = _sum_int(session,
         "SELECT COALESCE(MAX(quantity), 0) AS n FROM rework_orders WHERE bundle_id = ?",
         row_int(current, "id"),
     )
@@ -284,8 +274,7 @@ def _bundle_quantity(
 
 def _line_roster(
     session: Session, entity: Entity, current: Row, merged: Row, changed: frozenset[str]) -> None:
-    roster = _sum_int(
-        session,
+    roster = _sum_int(session,
         "SELECT COUNT(*) AS n FROM line_operators WHERE line_id = ? AND status = 'active'",
         row_int(current, "id"),
     )
@@ -314,8 +303,7 @@ def _carton_reassign(
 
 def _shipment_floor(
     session: Session, entity: Entity, current: Row, merged: Row, changed: frozenset[str]) -> None:
-    cartoned = _sum_int(
-        session,
+    cartoned = _sum_int(session,
         "SELECT COALESCE(SUM(c.quantity), 0) AS n FROM shipment_cartons sc"
         " JOIN cartons c ON c.id = sc.carton_id WHERE sc.shipment_id = ?",
         row_int(current, "id"),
@@ -373,8 +361,7 @@ def _last_admin(
         "role" in changed
         and row_text(current, "role") == "admin"
         and row_text(current, "status") == "active"
-        and _other_active_admins(session, row_int(current, "id")) == 0
-    ):
+        and _other_active_admins(session, row_int(current, "id")) == 0 ):
         refuse("last_admin", "the last active admin cannot be demoted", actor=current["code"])
 
 
@@ -432,19 +419,16 @@ def update_record(
         session.update(entity.table,
             row_int(current, "id"),
             values,
-            action=f"{entity.name}.update",
-            actor=actor,
+            action=f"{entity.name}.update", actor=actor,
             expect={name: cast(Value, current.get(name)) for name in values},
         )
         return get_record(session, entity, row_int(current, "id"))
 
 
-def transition_record(
-    session: Session,
+def transition_record(session: Session,
     entity: Entity,
     key: object,
-    to_status: str,
-    *,
+    to_status: str, *,
     actor: str = "",
     internal: bool = False,
 ) -> Row:
@@ -467,8 +451,7 @@ def transition_record(
             entity.name == "actor"
             and to_status == "suspended"
             and row_text(current, "role") == "admin"
-            and _other_active_admins(session, row_int(current, "id")) == 0
-        ):
+            and _other_active_admins(session, row_int(current, "id")) == 0 ):
             refuse("last_admin",
                 "the last active admin cannot be suspended",
                 actor=current["code"],
@@ -480,8 +463,7 @@ def transition_record(
         session.update(entity.table,
             row_int(current, "id"),
             {entity.status_field: to_status},
-            action=f"{entity.name}.transition",
-            actor=actor,
+            action=f"{entity.name}.transition", actor=actor,
             expect={entity.status_field: current_status},
         )
         return get_record(session, entity, row_int(current, "id"))

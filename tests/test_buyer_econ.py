@@ -77,8 +77,7 @@ def test_risk_board_findings_points_capped(factory: Cli) -> None:
     for risk_board_code, severity in (
         ("FND-1", "critical"),
         ("FND-2", "critical"),
-        ("FND-3", "major"),
-    ):
+        ("FND-3", "major"), ):
         factory.audit_finding(
             risk_board_code,
             severity=severity,

@@ -66,8 +66,7 @@ def test_maintenance_backlog_ageing(factory: Cli) -> None:
         ("JOB-OLD", "preventive", "2026-02-15"),
         ("JOB-MID", "breakdown", "2026-03-20"),
         ("JOB-NEW", "inspection", "2026-03-29"),
-        ("JOB-FUTURE", "preventive", "2026-04-05"),
-    ):
+        ("JOB-FUTURE", "preventive", "2026-04-05"), ):
         factory.maintenance_job(maintenance_backlog_code, kind=kind, scheduled_date=scheduled)
     maintenance_backlog_payload = factory.negative("maintenance backlog", as_of="2026-03-31")
     assert maintenance_backlog_payload["verdict"] == "backlog_stale"
@@ -153,8 +152,7 @@ def test_reliability_reports(factory: Cli) -> None:
     breakdown(factory, "JOB-DOWN", "M-OLD", 600)
     for reliability_reports_code, kind, scheduled in (
         ("JOB-PREV", "preventive", "2026-02-15"),
-        ("JOB-BREAK", "breakdown", "2026-03-20"),
-    ):
+        ("JOB-BREAK", "breakdown", "2026-03-20"), ):
         factory.maintenance_job(
             reliability_reports_code,
             machine_id="M-OLD",

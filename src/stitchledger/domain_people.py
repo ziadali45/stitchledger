@@ -24,10 +24,8 @@ from stitchledger.store import Session, row_int
 GRADES = ("A", "B", "C", "D")
 
 
-def line_output(
-    session: Session,
-    line_id: int,
-    *,
+def line_output(session: Session,
+    line_id: int, *,
     from_date: object,
     to_date: object,
     defect_limit_bp: int = 500) -> BoardResult:

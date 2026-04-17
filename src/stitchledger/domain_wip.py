@@ -38,8 +38,7 @@ def wip_value(session: Session, po_id: int) -> BoardResult:
         "SELECT b.stage, b.status, COUNT(*) AS bundles,"
         " COALESCE(SUM(b.quantity), 0) AS pieces"
         " FROM bundles b JOIN cut_plans cp ON cp.id = b.cut_plan_id"
-        " WHERE cp.po_id = ? GROUP BY b.stage, b.status ORDER BY b.stage, b.status",
-        (po_id,),
+        " WHERE cp.po_id = ? GROUP BY b.stage, b.status ORDER BY b.stage, b.status", (po_id,),
     )
     by_stage: dict[str, dict[str, int]] = {
         stage: {"bundles": 0, "pieces": 0, "value_cents": 0} for stage in STAGE_FACTORS

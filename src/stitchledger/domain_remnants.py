@@ -47,8 +47,7 @@ def return_remnant(
                 issued_m=str(issued),
                 already_returned_m=str(returned),
             )
-        return create_record(
-            session,
+        return create_record(session,
             entity("remnant"),
             {
                 "code": code,

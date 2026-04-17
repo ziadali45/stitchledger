@@ -43,11 +43,9 @@ def _order_value(po: dict[str, object]) -> int:
     return row_int(po, "quantity") * row_int(po, "unit_price_cents")
 
 
-def _insert_accrual(
-    session: Session,
+def _insert_accrual(session: Session,
     order: dict[str, object],
-    raw: dict[str, object],
-    *,
+    raw: dict[str, object], *,
     week_no: int,
     cap_bp: int) -> Payload:
     """Insert one accrual week for a known order at a known cap.
@@ -62,8 +60,7 @@ def _insert_accrual(
     # Each row carries the incremental week charge so summing rows
     # never double-counts earlier weeks.
     prior = accrual_amount(value, penalty_bp, week_no - 1, cap_bp)
-    record = create_record(
-        session,
+    record = create_record(session,
         entity("penalty-accrual"),
         {**raw, "amount_cents": amount - prior},
         internal=True,
@@ -128,8 +125,7 @@ def accrue_penalties(session: Session, *, as_of: date, actor: str) -> Payload:
             for week_no in range(1, math.ceil(days_late / 7) + 1):
                 if (order_id, week_no) in existing:
                     continue
-                record = _insert_accrual(
-                    session,
+                record = _insert_accrual(session,
                     order,
                     {
                         "code": f"PEN-{order['code']}-W{week_no}",
@@ -150,8 +146,7 @@ def accrue_penalties(session: Session, *, as_of: date, actor: str) -> Payload:
                     }
                 )
     total = sum(row_int(row, "amount_cents") for row in created)
-    return dated_payload(
-        as_of,
+    return dated_payload( as_of,
         created=created,
         created_count=len(created),
         created_cents=total,
@@ -178,9 +173,7 @@ def waive_accrual(session: Session, accrual_id: int, *, reason: str, actor: str)
         return waived
 
 
-def _penalty_exposure_derived(
-    session: Session, *, as_of: date
-) -> dict[str, object]:
+def _penalty_exposure_derived(session: Session, *, as_of: date) -> dict[str, object]:
     """Derive the board values a stated row cannot."""
     return {"cap_bp": _cap_bp(session)}
 

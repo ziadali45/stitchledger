@@ -22,9 +22,7 @@ from stitchledger.render import BoardResult, Payload
 from stitchledger.store import Session, row_decimal, row_int
 
 
-def capacity_by_week(
-    session: Session,
-    *,
+def capacity_by_week(session: Session, *,
     from_date: object,
     weeks: object = 8,
     efficiency_bp: object = 8000,
@@ -109,8 +107,7 @@ def tna_slack(session: Session, po_id: int, *, as_of: date) -> BoardResult:
     ship = v.parse_date(tna_slack_order["ship_date"], "ship_date")
     tasks = session.fetchall(
         "SELECT name, planned_date, status, owner FROM tna_tasks WHERE po_id = ?"
-        " ORDER BY planned_date, id",
-        (po_id,),
+        " ORDER BY planned_date, id", (po_id,),
     )
     if not tasks:
         refuse(
@@ -163,21 +160,17 @@ def material_requirements(session: Session, po_id: int) -> BoardResult:
         refuse("no_bom", "style has no bill of material to explode")
     # Prefetch committed/available totals for every BOM item in three
     # queries total; the loop below is arithmetic only, no per-line SQL.
-    committed_fabric = _sum_by(
-        session,
+    committed_fabric = _sum_by(session,
         "SELECT f.fabric_code AS code, r.metres AS amount FROM reservations r"
         " JOIN fabric_rolls f ON f.id = r.roll_id"
-        " WHERE r.po_id = ? AND r.status IN ('held', 'issued')",
-        (po_id,),
+        " WHERE r.po_id = ? AND r.status IN ('held', 'issued')", (po_id,),
     )
-    available_fabric = _sum_by(
-        session,
+    available_fabric = _sum_by(session,
         "SELECT fabric_code AS code, inspected_m AS amount FROM fabric_rolls"
         " WHERE status IN ('inspected', 'reserved')",
         (),
     )
-    available_trim = _sum_by(
-        session,
+    available_trim = _sum_by(session,
         "SELECT item_code AS code, quantity AS amount FROM trim_stock WHERE status != 'exhausted'",
         (),
     )

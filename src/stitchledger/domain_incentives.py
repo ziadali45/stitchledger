@@ -107,8 +107,7 @@ def create_payout(session: Session, raw: dict[str, object], *, actor: str = "") 
         create_payout_amount, reason = _payout_amount(
             scheme, operator, create_payout_share, Decimal(str(totals["dhu"]))
         )
-        record = create_record(
-            session,
+        record = create_record(session,
             entity("incentive-payout"),
             {
                 **raw,
@@ -148,8 +147,7 @@ def calculate_payouts(
             if exists:
                 skipped += 1
                 continue
-            record = create_payout(
-                session,
+            record = create_payout(session,
                 {
                     "code": code,
                     "scheme_id": scheme_id,

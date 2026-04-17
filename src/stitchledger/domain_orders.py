@@ -17,8 +17,7 @@ def po_matrix_check(session: Session, po_id: int) -> Payload:
     po_matrix_order = fetch_record(session, "purchase-order", po_id)
     po_matrix_row = session.fetch_aggregate(
         "SELECT COALESCE(SUM(quantity), 0) AS total, COUNT(*) AS lines"
-        " FROM po_lines WHERE po_id = ?",
-        (po_id,),
+        " FROM po_lines WHERE po_id = ?", (po_id,),
     )
     matrix_total = row_int(po_matrix_row, "total")
     ordered = row_int(po_matrix_order, "quantity")
@@ -41,10 +40,8 @@ def require_matrix_balanced(session: Session, po_id: int) -> Payload:
     return check
 
 
-def style_cost_rollup(
-    session: Session,
-    style_id: int,
-    *,
+def style_cost_rollup(session: Session,
+    style_id: int, *,
     labour_rate_cents_per_minute: object,
     overhead_bp: object = 1000) -> Payload:
     """Cost a style from its BOM lines, SMV and declared overhead.

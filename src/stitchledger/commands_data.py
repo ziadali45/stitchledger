@@ -135,8 +135,7 @@ def _validate_backup(source: Path, actor: str) -> int:
         if actor_row is None or actor_row[0] != "admin" or actor_row[1] != "active":
             refuse("backup_actor",
                 f"actor {actor!r} is not an active admin in the backup;"
-                " restoring would lock the factory out",
-                actor=actor,
+                " restoring would lock the factory out", actor=actor,
             )
         return version
     except sqlite3.DatabaseError as exc:
@@ -229,29 +228,25 @@ def data_commands() -> list[Command]:
         admin(
             "backup create",
             _backup_create,
-            (req("path"),),
-            mutation=True,
+            (req("path"),), mutation=True,
             help="write a 0600 database backup",
         ),
         admin(
             "backup restore",
             _backup_restore,
-            (req("path"),),
-            mutation=True,
+            (req("path"),), mutation=True,
             help="restore a verified backup",
         ),
         admin(
             "bundle export",
             _bundle_export,
-            (req("path"),),
-            mutation=True,
+            (req("path"),), mutation=True,
             help="export a schema-contract bundle",
         ),
         admin(
             "bundle import",
             _bundle_import,
-            (req("path"),),
-            mutation=True,
+            (req("path"),), mutation=True,
             help="import a bundle with per-row refusals",
         ),
         admin(

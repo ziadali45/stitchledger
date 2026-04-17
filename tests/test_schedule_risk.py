@@ -11,8 +11,7 @@ def tna_task(
     factory: Cli,
     name: str,
     owner: str,
-    planned: str,
-    *,
+    planned: str, *,
     status: str = "pending",
     done_date: str | None = None) -> None:
     created = factory.tna_task(name=name, owner=owner, planned_date=planned)

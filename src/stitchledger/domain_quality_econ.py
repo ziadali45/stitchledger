@@ -27,9 +27,7 @@ def _rate(value: int, name: str) -> int:
     return v.require_range(v.parse_int(value, name), name, 0, 10_000_000)
 
 
-def cost_of_quality(
-    session: Session,
-    *,
+def cost_of_quality(session: Session, *,
     as_of: date,
     rework_cents_per_piece: int,
     scrap_cents_per_piece: int,

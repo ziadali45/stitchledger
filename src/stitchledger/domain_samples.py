@@ -58,10 +58,8 @@ def submit_sample(session: Session, raw: dict[str, object], *, actor: str) -> Pa
         return record
 
 
-def decide_sample(
-    session: Session,
-    sample_id: int,
-    *,
+def decide_sample(session: Session,
+    sample_id: int, *,
     decision: str,
     decided_by: str,
     decision_date: str,
@@ -190,8 +188,7 @@ def approval_gate(session: Session, style_id: int, *, as_of: date) -> BoardResul
         )
     pp_approved = _approved(session, style_id, "pp")
     pending = [stage["kind"] for stage in stages if stage["status"] != "approved"]
-    return ("approved" if pp_approved else "blocked"), dated_payload(
-        as_of,
+    return ("approved" if pp_approved else "blocked"), dated_payload( as_of,
         style_code=style["code"],
         stages=stages,
         pending_stages=pending,

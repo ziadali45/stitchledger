@@ -17,16 +17,14 @@ import pytest
 from tests.conftest import Cli, inspect_roll_ok
 
 
-def test_bad_log_level_is_typed_exit_2(
-    cli: Cli, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_bad_log_level_is_typed_exit_2(cli: Cli, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("STITCHLEDGER_LOG_LEVEL", "chatty")
     payload = cli.unusable("health", actor=None)
     assert isinstance(payload, dict)
     assert payload["error"] == "bad_log_level"
 
 
-def test_bad_sentry_dsn_is_typed_exit_2(
-    cli: Cli, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_bad_sentry_dsn_is_typed_exit_2(cli: Cli, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("SENTRY_DSN", "not a dsn at all")
     payload = cli.unusable("health", actor=None)
     assert isinstance(payload, dict)
@@ -38,8 +36,7 @@ class _BrokenPipe(io.StringIO):
         raise BrokenPipeError("reader closed")
 
 
-def test_broken_pipe_on_stdout_exits_zero(
-    cli: Cli, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_broken_pipe_on_stdout_exits_zero(cli: Cli, monkeypatch: pytest.MonkeyPatch) -> None:
     from stitchledger.cli import main
 
     monkeypatch.setattr("sys.stdout", _BrokenPipe())

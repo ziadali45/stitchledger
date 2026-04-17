@@ -63,8 +63,7 @@ def record_reading(session: Session, raw: dict[str, object], *, actor: str) -> P
         cost_cents = int(
             (consumption * row_int(meter, "rate_cents_per_unit")).quantize(Decimal("1"))
         )
-        created = create_record(
-            session,
+        created = create_record(session,
             entity("meter-reading"),
             {
                 **raw,

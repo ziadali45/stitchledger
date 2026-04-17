@@ -92,8 +92,7 @@ def test_defect_cusum_board_drifting_code(factory: Cli) -> None:
         ("INS-JAN", "2026-01-15", 10),
         ("INS-FEB", "2026-02-15", 10),
         ("INS-MAR", "2026-03-15", 50),
-        ("INS-APR", "2026-04-15", 60),
-    ):
+        ("INS-APR", "2026-04-15", 60), ):
         _inspection(factory, defect_cusum_code, inspected)
         _defects(factory, defect_cusum_code, "OPEN-SEAM", defect_cusum_count)
     defect_cusum_payload = factory.negative("quality defect-cusum", as_of="2026-04-30", months=6)
@@ -110,8 +109,7 @@ def test_defect_cusum_board_stable_code(factory: Cli) -> None:
         ("INS-JAN", "2026-01-15", 10),
         ("INS-FEB", "2026-02-15", 12),
         ("INS-MAR", "2026-03-15", 11),
-        ("INS-APR", "2026-04-15", 13),
-    ):
+        ("INS-APR", "2026-04-15", 13), ):
         _inspection(factory, defect_cusum_code, inspected)
         _defects(factory, defect_cusum_code, "SHADE-BAND", defect_cusum_count)
     defect_cusum_result = factory.ok("quality defect-cusum", as_of="2026-04-30", months=6)

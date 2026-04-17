@@ -102,8 +102,7 @@ def test_board_field_repeat_refuses_at_declaration() -> None:
         ("days:int=30:1..90", "window_modifier=day_modifer(days, '-')"),
     ],
 )
-def test_board_row_parameter_typo_refuses_at_declaration(
-    board_params: str, derive: str) -> None:
+def test_board_row_parameter_typo_refuses_at_declaration(board_params: str, derive: str) -> None:
     with pytest.raises(StitchError) as caught:
         board_row(
             "probe_board",
