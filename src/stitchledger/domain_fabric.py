@@ -35,8 +35,7 @@ def roll_position(session: Session, roll_id: int) -> Payload:
         " THEN length(metres) - instr(metres, '.') ELSE 0 END) AS scale"
         " FROM reservations"
         " WHERE roll_id = ? AND status IN ('held','issued') GROUP BY status",
-        (roll_id,),
-    ):
+        (roll_id,), ):
         # dec_sum normalises trailing zeros; restore the stored scale.
         totals[str(row["status"])] = row_decimal(row, "total").quantize(
             Decimal(1).scaleb(-row_int(row, "scale"))
@@ -56,10 +55,8 @@ def roll_position(session: Session, roll_id: int) -> Payload:
     }
 
 
-def inspect_roll(
-    session: Session,
-    key: object,
-    *,
+def inspect_roll(session: Session,
+    key: object, *,
     inspected_m: object,
     points: int,
     length_yards: object,

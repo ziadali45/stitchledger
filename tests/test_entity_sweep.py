@@ -115,8 +115,7 @@ def test_admin_only_commands_refuse_other_roles(cli: Cli, tmp_path: Path) -> Non
         ("settings set", {"key": "factory_name", "value": "Hijack"}),
         ("backup create", {"path": str(tmp_path / "x.db")}),
         ("bundle export", {"path": str(tmp_path / "x.json")}),
-        ("actor create", {"code": "evil", "name": "Evil", "role": "admin"}),
-    ):
+        ("actor create", {"code": "evil", "name": "Evil", "role": "admin"}), ):
         admin_only_refused = cli.refused(args, actor="mgr", **fields)
         assert admin_only_refused["error"] == "permission_denied", args
     assert cli.ok("settings get", key="factory_name")["value"] == "Test Factory"

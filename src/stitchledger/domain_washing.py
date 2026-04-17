@@ -111,10 +111,8 @@ def fail_wash(session: Session, batch_id: int, *, reason: str, actor: str) -> Pa
         return failed
 
 
-def recipe_cost(
-    session: Session,
-    recipe_id: int,
-    *,
+def recipe_cost(session: Session,
+    recipe_id: int, *,
     quantity: int,
     garment_weight_kg: str,
     chemical_cents_per_kg: int,

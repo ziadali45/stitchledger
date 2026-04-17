@@ -138,8 +138,7 @@ def subcontract_board(session: Session, *, as_of: str) -> BoardResult:
                 "status": row["status"],
             }
         )
-    return ("overdue" if overdue else "on_track" if board else "none_open"), dated_payload(
-        as_of,
+    return ("overdue" if overdue else "on_track" if board else "none_open"), dated_payload( as_of,
         open_orders=board,
         overdue=overdue,
         total_outstanding=sum(int(str(row["outstanding_qty"])) for row in board),

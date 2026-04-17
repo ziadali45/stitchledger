@@ -68,8 +68,7 @@ def rework_summary(session: Session, *, as_of: date) -> Payload:
     done_pieces = by_status.get("done", {}).get("pieces", 0)
     scrapped_pieces = by_status.get("scrapped", {}).get("pieces", 0)
     open_pieces = sum(bucket["pieces"] for bucket in buckets.values())
-    return dated_payload(
-        as_of,
+    return dated_payload( as_of,
         by_status=by_status,
         open_pieces=open_pieces,
         age_buckets=buckets,
@@ -135,8 +134,7 @@ def defect_profile(session: Session, po_id: int) -> BoardResult:
         "SELECT d.category, d.severity, COALESCE(SUM(d.count), 0) AS defects"
         " FROM defect_records d JOIN inspections i ON i.id = d.inspection_id"
         " WHERE i.po_id = ? GROUP BY d.category, d.severity"
-        " ORDER BY d.category, d.severity",
-        (po_id,),
+        " ORDER BY d.category, d.severity", (po_id,),
     )
     defect_profile_total = sum(row_int(row, "defects") for row in defect_rows)
     critical = sum(row_int(row, "defects") for row in defect_rows if row["severity"] == "critical")
@@ -148,8 +146,7 @@ def defect_profile(session: Session, po_id: int) -> BoardResult:
         "SELECT d.defect_code, COALESCE(SUM(d.count), 0) AS defects"
         " FROM defect_records d JOIN inspections i ON i.id = d.inspection_id"
         " WHERE i.po_id = ? GROUP BY d.defect_code"
-        " ORDER BY defects DESC, d.defect_code LIMIT 10",
-        (po_id,),
+        " ORDER BY defects DESC, d.defect_code LIMIT 10", (po_id,),
     )
     return ("critical_present" if critical else "no_critical"), {
         "purchase_order": defect_profile_order["code"],

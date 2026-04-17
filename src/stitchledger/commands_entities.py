@@ -94,8 +94,7 @@ def _create(entity: Entity) -> Command:
         (entity.name, "create"),
         handler,
         args=args,
-        permission=entity.create_permission,
-        mutation=True,
+        permission=entity.create_permission, mutation=True,
         help=f"create {entity.name} record",
     )
 
@@ -143,8 +142,7 @@ def _update(entity: Entity) -> Command:
         (entity.name, "update"),
         handler,
         args=(req("key"), *(_field_arg(entity, name, for_update=True) for name in updatable)),
-        permission=entity.create_permission,
-        mutation=True,
+        permission=entity.create_permission, mutation=True,
         help=f"update {entity.name} record",
     )
 
@@ -172,8 +170,7 @@ def _transition(entity: Entity) -> Command:
                 choices=tuple(s for s in entity.statuses if s not in entity.guarded_transitions),
             ),
         ),
-        permission=entity.create_permission,
-        mutation=True,
+        permission=entity.create_permission, mutation=True,
         help=f"move {entity.name} record to a new status",
     )
 

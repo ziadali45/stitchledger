@@ -34,8 +34,7 @@ def _process_totals(session: Session, po_id: int) -> dict[str, dict[str, int]]:
     _process_totals_rows = session.fetchall(
         "SELECT process, status, COALESCE(SUM(quantity), 0) AS quantity,"
         " COALESCE(SUM(defects), 0) AS defects FROM finishing_entries"
-        " WHERE po_id = ? GROUP BY process, status",
-        (po_id,),
+        " WHERE po_id = ? GROUP BY process, status", (po_id,),
     )
     totals: dict[str, dict[str, int]] = {}
     for row in _process_totals_rows:

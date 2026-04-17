@@ -109,8 +109,7 @@ def test_entity_row_grammar_refuses_malformed_rows() -> None:
         "widget | code status:status=open/paid | open>paid paid> | create=nobody",
         "widget | code status:status=open/paid | open>paid paid> | guarded=missing",
         "widget | code | open>paid | status=none",
-        "widget | code status:status=open/paid | open>paid open>paid paid>",
-    ):
+        "widget | code status:status=open/paid | open>paid open>paid paid>", ):
         with pytest.raises(ValueError):
             entities(declared)
     with pytest.raises(ValueError, match="duplicate"):

@@ -43,17 +43,14 @@ def _init(ctx: Context, values: dict[str, object]) -> Payload:
     session = ctx.db()
     actor = v.require_code(values["actor_name"], "actor")
     version = session.migrate()
-    existing = session.fetchone(
-        "SELECT code, role, status FROM actors WHERE code = ?", (actor,)
-    )
+    existing = session.fetchone("SELECT code, role, status FROM actors WHERE code = ?", (actor,))
     if existing is not None and (existing["role"] != "admin" or existing["status"] != "active"):
         # Init bootstraps an admin; naming an existing non-admin (or
         # suspended admin) must not report success while leaving the
         # factory without the administrator the caller asked for.
         refuse("actor_not_admin",
             f"actor {actor!r} already exists as {existing['role']}"
-            f" ({existing['status']}), not an active admin",
-            actor=actor,
+            f" ({existing['status']}), not an active admin", actor=actor,
             role=str(existing["role"]),
             status=str(existing["status"]),
         )
@@ -66,8 +63,7 @@ def _init(ctx: Context, values: dict[str, object]) -> Payload:
                 "role": "admin",
                 "status": "active",
                 "created_at": now_iso(),
-            },
-            actor=actor,
+            }, actor=actor,
             action="actor.bootstrap",
         )
         created = True
@@ -165,9 +161,7 @@ def _pipeline_run(ctx: Context, values: dict[str, object]) -> tuple[Payload, int
     # run with no lineage row (or a row for a count never taken).
     with session.transaction():
         warn_days = session.setting_int("certificate_warn_days", 90)
-        violations = session.scalar_int(
-            sql, {"as_of": as_of.isoformat(), "warn_days": warn_days}
-        )
+        violations = session.scalar_int(sql, {"as_of": as_of.isoformat(), "warn_days": warn_days})
         summary: dict[str, object] = {summary_key: violations}
         summary["as_of"] = as_of.isoformat()
         failed = kind in DQ_KINDS and summary[summary_key] != 0
@@ -249,8 +243,7 @@ def system_commands() -> list[Command]:
                 Arg("actor_name", required=True, help="bootstrap admin actor code"),
                 opt("name"),
                 opt("factory_name"),
-            ),
-            mutation=True,
+            ), mutation=True,
             needs_actor=False,
             help="create the database and bootstrap admin actor",
         ),
@@ -261,8 +254,7 @@ def system_commands() -> list[Command]:
         admin(
             "settings set",
             _settings_set,
-            (req("key"), req("value")),
-            mutation=True,
+            (req("key"), req("value")), mutation=True,
             help="write a setting (audited)",
         ),
         query(

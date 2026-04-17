@@ -118,8 +118,7 @@ def buyer_payment_profile(session: Session, buyer_id: int, *, as_of: date) -> Bo
         days_overdue = (as_of - due).days
         if (
             invoice["status"] in ("issued", "part_paid", "overdue")
-            and buyer_payment_amount > settled
-        ):
+            and buyer_payment_amount > settled ):
             balance = buyer_payment_amount - settled
             outstanding += balance
             ageing[_bucket(days_overdue)] += balance
@@ -157,8 +156,7 @@ def buyer_payment_profile(session: Session, buyer_id: int, *, as_of: date) -> Bo
         buyer_payment_verdict = "current"
     else:
         buyer_payment_verdict = "settled"
-    return buyer_payment_verdict, dated_payload(
-        as_of,
+    return buyer_payment_verdict, dated_payload( as_of,
         buyer=buyer["code"],
         payment_terms_days=buyer["payment_terms_days"],
         invoices=len(buyer_payment_invoices),
@@ -182,10 +180,8 @@ def buyer_payment_profile(session: Session, buyer_id: int, *, as_of: date) -> Bo
     )
 
 
-def credit_headroom(
-    session: Session,
-    buyer_id: int,
-    *,
+def credit_headroom(session: Session,
+    buyer_id: int, *,
     as_of: date,
     credit_limit_cents: int,
     proposed_order_cents: int = 0) -> BoardResult:
@@ -219,8 +215,7 @@ def credit_headroom(
         credit_headroom_verdict = "tight"
     else:
         credit_headroom_verdict = "comfortable"
-    return credit_headroom_verdict, dated_payload(
-        as_of,
+    return credit_headroom_verdict, dated_payload( as_of,
         buyer=buyer["code"],
         credit_limit_cents=credit_headroom_limit,
         open_orders_cents=open_orders,

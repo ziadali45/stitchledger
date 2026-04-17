@@ -187,8 +187,7 @@ def _shape_entries(
     return entries, intermediates
 
 
-def _validate_board_row(
-    fields: str, verdict: str, counts: str, sort_by: str, keep: str) -> None:
+def _validate_board_row(fields: str, verdict: str, counts: str, sort_by: str, keep: str) -> None:
     """Refuse a board expression typo at declaration, not first run.
 
     Row columns are only known at query time, so free names stay
@@ -221,15 +220,13 @@ def _validate_board_row(
         )
 
 
-def declared_board(
-    session: Session,
+def declared_board(session: Session,
     as_of: date,
     sql: str,
     params: tuple[object, ...],
     fields: str,
     verdict: str,
-    counts: str = "",
-    *,
+    counts: str = "", *,
     sort_by: str = "",
     keep: str = "",
     extra: dict[str, object] | None = None) -> Payload:
@@ -296,14 +293,12 @@ def declared_board(
     return board_payload(as_of, shown, verdict_value, **count_values)
 
 
-def declared_rows(
-    session: Session,
+def declared_rows(session: Session,
     sql: str,
     bound: tuple[object, ...],
     fields: str,
     verdict: str,
-    counts: str = "",
-    *,
+    counts: str = "", *,
     extra: dict[str, object] | None = None) -> BoardResult:
     """Run one undated declared board: query, shape entries, verdict.
 
@@ -344,8 +339,7 @@ def board(
     sql: str,
     fields: str,
     verdict: str,
-    counts: str = "",
-    *,
+    counts: str = "", *,
     params: tuple[object, ...] | None = None,
     sort_by: str = "",
     keep: str = "",
@@ -372,8 +366,7 @@ def board(
                 if (
                     name not in ("session", "as_of")
                     and name not in kwargs
-                    and param.default is not param.empty
-                ):
+                    and param.default is not param.empty ):
                     kwargs[name] = param.default
             derived = fn(session, as_of=as_of, **kwargs)
             if isinstance(derived, dict):
@@ -449,8 +442,7 @@ def _parse_board_params(spec: str) -> list[tuple[str, str, str | None, str, str]
             or name in seen
             or name in ("session", "as_of")
             or kind not in ("int", "decimal", "str")
-            or (range_sep and (kind == "str" or not dots or not low or not high))
-        ):
+            or (range_sep and (kind == "str" or not dots or not low or not high)) ):
             fail("bad_board_row", f"board parameter {item!r} is malformed or repeated")
         seen.add(name)
         parsed.append((name, kind, default if default_sep else None, low, high))
@@ -462,8 +454,7 @@ def board_row(
     query: str,
     entry_fields: str,
     verdict_rule: str,
-    count_rules: str = "",
-    *,
+    count_rules: str = "", *,
     params: tuple[object, ...] | None = None,
     sort_by: str = "",
     keep: str = "",

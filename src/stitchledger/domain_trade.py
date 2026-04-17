@@ -27,8 +27,7 @@ def po_value_cents(po: dict[str, object]) -> int:
 def _milestone_rows(session: Session, po_id: int) -> list[Payload]:
     return session.fetchall(
         "SELECT id, code, name, pct_bp, amount_cents, due_date, status FROM lc_milestones"
-        " WHERE po_id = ? ORDER BY due_date, id",
-        (po_id,),
+        " WHERE po_id = ? ORDER BY due_date, id", (po_id,),
     )
 
 
@@ -56,8 +55,7 @@ def create_lc_milestone(session: Session, raw: dict[str, object], *, actor: str)
                     rounding=ROUND_HALF_UP
                 )
             )
-        record = create_record(
-            session,
+        record = create_record(session,
             entity("lc-milestone"),
             {**raw, "po_id": po_id, "pct_bp": pct_bp, "amount_cents": create_lc_amount},
             internal=True,
@@ -120,8 +118,7 @@ def cost_variance(session: Session, po_id: int) -> BoardResult:
     style = fetch_record(session, "style", row_int(cost_variance_order, "style_id"))
     cost_variance_rows = session.fetchall(
         "SELECT category, SUM(amount_cents) AS total, COUNT(*) AS entries"
-        " FROM cost_actuals WHERE po_id = ? GROUP BY category ORDER BY category",
-        (po_id,),
+        " FROM cost_actuals WHERE po_id = ? GROUP BY category ORDER BY category", (po_id,),
     )
     actual = sum(row_int(row, "total") for row in cost_variance_rows)
     cost_variance_quantity = row_int(cost_variance_order, "quantity")

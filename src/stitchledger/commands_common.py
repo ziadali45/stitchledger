@@ -48,8 +48,7 @@ def as_of(values: dict[str, object]) -> date:
 
 
 def adapt(
-    fn: Callable[..., BoardResult],
-    *,
+    fn: Callable[..., BoardResult], *,
     table: str = "",
     actor: bool = False,
     fields: tuple[str, ...] = (),
@@ -166,8 +165,7 @@ def domain_row(
     binder: CommandRow,
     name: str,
     fn: Callable[..., BoardResult],
-    args: tuple[Arg, ...] | None = None,
-    *,
+    args: tuple[Arg, ...] | None = None, *,
     table: str = "",
     fields: tuple[str, ...] = (),
     date_field: str = "",

@@ -105,12 +105,7 @@ def ops_commands() -> list[Command]:
             "style line-rebalance",
             line_rebalance_plan,
             {
-            "args": (
-            KEY,
-            req("line_id"),
-            req("target_hourly_output"),
-            num("efficiency_bp", 8000),
-            ),
+            "args": (KEY, req("line_id"), req("target_hourly_output"), num("efficiency_bp", 8000),),
             "unless": "staffed_for_target",
             },
         ),

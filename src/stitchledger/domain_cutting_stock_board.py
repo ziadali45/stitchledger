@@ -16,9 +16,7 @@ from stitchledger.render import BoardResult
 from stitchledger.store import Session, row_decimal
 
 
-def cutting_stock_plan(
-    session: Session,
-    *,
+def cutting_stock_plan(session: Session, *,
     fabric_code: str,
     colour: str,
     lay_length_m: str,

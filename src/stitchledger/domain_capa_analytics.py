@@ -200,8 +200,7 @@ def buyer_audit_profile(session: Session, buyer_id: int, *, as_of: date) -> Boar
         buyer_audit_verdict = "open_findings"
     else:
         buyer_audit_verdict = "clear"
-    return buyer_audit_verdict, dated_payload(
-        as_of,
+    return buyer_audit_verdict, dated_payload( as_of,
         buyer=buyer["code"],
         findings=total_findings,
         open_findings=open_findings,

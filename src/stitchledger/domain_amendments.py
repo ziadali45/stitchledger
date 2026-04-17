@@ -177,8 +177,7 @@ def amendment_impact(session: Session, po_id: int) -> BoardResult:
     amendment_impact_rows = session.fetchall(
         "SELECT code, kind, new_quantity, new_price_cents, new_ship_date, status"
         " FROM order_amendments WHERE po_id = ?"
-        " AND status IN ('proposed','approved') ORDER BY id",
-        (po_id,),
+        " AND status IN ('proposed','approved') ORDER BY id", (po_id,),
     )
     amendment_impact_quantity = row_int(order, "quantity")
     price = row_int(order, "unit_price_cents")

@@ -36,10 +36,8 @@ def open_inspection(session: Session, raw: dict[str, object], *, actor: str) -> 
         return record
 
 
-def record_result(
-    session: Session,
-    key: object,
-    *,
+def record_result(session: Session,
+    key: object, *,
     defects_found: int,
     inspector: str,
     inspected_date: object,
@@ -77,8 +75,7 @@ def shipment_release_check(session: Session, po_id: int) -> Payload:
     """A PO may ship only with a closed, accepted final/pre-shipment audit."""
     rows = session.fetchall(
         "SELECT code, kind, result, status FROM inspections"
-        " WHERE po_id = ? AND kind IN ('final', 'pre_shipment') ORDER BY id",
-        (po_id,),
+        " WHERE po_id = ? AND kind IN ('final', 'pre_shipment') ORDER BY id", (po_id,),
     )
     closed = [audit for audit in rows if audit["status"] == "closed"]
     accepted = sum(1 for audit in closed if audit["result"] == "accept")

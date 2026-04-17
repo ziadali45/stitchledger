@@ -17,10 +17,8 @@ from stitchledger.render import BoardResult, Payload
 from stitchledger.store import Session, row_decimal, row_int
 
 
-def overtime_plan(
-    session: Session,
-    line_id: int,
-    *,
+def overtime_plan(session: Session,
+    line_id: int, *,
     style_id: object,
     extra_minutes: int,
     efficiency_bp: int = 10000) -> Payload:
@@ -28,8 +26,7 @@ def overtime_plan(
     line = fetch_record(session, "sewing-line", line_id)
     extra = v.positive_int(extra_minutes, "extra_minutes")
     style = fetch_record(session, "style", style_id)
-    balance = line_balance(
-        session,
+    balance = line_balance(session,
         row_int(style, "id"),
         operators=row_int(line, "operators"),
         shift_minutes=row_int(line, "shift_minutes"),
@@ -51,10 +48,8 @@ def overtime_plan(
     }
 
 
-def line_rebalance_plan(
-    session: Session,
-    style_id: int,
-    *,
+def line_rebalance_plan(session: Session,
+    style_id: int, *,
     line_id: object,
     target_hourly_output: int,
     efficiency_bp: int = 8000) -> BoardResult:

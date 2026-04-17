@@ -141,8 +141,7 @@ def test_rework_economics_queue_cost_and_clearance(factory: Cli) -> None:
         ("RW-1", "OPEN-SEAM", 300, "2026-03-01"),
         ("RW-2", "OPEN-SEAM", 200, "2026-03-20"),
         ("RW-3", "STAIN", 100, "2026-03-10"),
-        ("RW-OLD", "BROKEN-NEEDLE", 50, "2026-02-01"),
-    ):
+        ("RW-OLD", "BROKEN-NEEDLE", 50, "2026-02-01"), ):
         factory.rework_order(
             rework_economics_code, defect_code=defect_code, quantity=quantity, opened_date=opened
         )
@@ -229,8 +228,7 @@ def test_quality_analytics_reports(factory: Cli) -> None:
     for quality_analytics_code, defect_code, quantity, opened in (
         ("RW-1", "OPEN-SEAM", 300, "2026-03-01"),
         ("RW-2", "OPEN-SEAM", 200, "2026-03-20"),
-        ("RW-3", "STAIN", 100, "2026-02-15"),
-    ):
+        ("RW-3", "STAIN", 100, "2026-02-15"), ):
         factory.rework_order(
             quality_analytics_code, defect_code=defect_code, quantity=quantity, opened_date=opened
         )

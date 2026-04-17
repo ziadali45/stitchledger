@@ -36,15 +36,13 @@ def shipment_documents(session: Session, shipment_id: int) -> BoardResult:
     linked_pieces = row_int(shipment_documents_cartons, "pieces")
     final = session.fetchone(
         "SELECT result FROM inspections WHERE po_id = ? AND kind = 'final'"
-        " AND status = 'closed' ORDER BY inspected_date DESC, id DESC LIMIT 1",
-        (po_id,),
+        " AND status = 'closed' ORDER BY inspected_date DESC, id DESC LIMIT 1", (po_id,),
     )
     final_result = str(final["result"]) if final else "none"
     shipment_documents_invoices = session.fetch_aggregate(
         "SELECT COUNT(*) AS invoices, COALESCE(SUM(amount_cents), 0) AS amount,"
         " COALESCE(SUM(paid_cents), 0) AS paid FROM invoices"
-        " WHERE po_id = ? AND status != 'void'",
-        (po_id,),
+        " WHERE po_id = ? AND status != 'void'", (po_id,),
     )
     invoice_count = row_int(shipment_documents_invoices, "invoices")
     invoice_amount = row_int(shipment_documents_invoices, "amount")
@@ -54,8 +52,7 @@ def shipment_documents(session: Session, shipment_id: int) -> BoardResult:
         " COALESCE(SUM(CASE WHEN status IN ('claimed', 'paid')"
         " THEN amount_cents ELSE 0 END), 0) AS claimed,"
         " COALESCE(SUM(CASE WHEN status = 'paid' THEN amount_cents ELSE 0 END), 0) AS paid"
-        " FROM lc_milestones WHERE po_id = ?",
-        (po_id,),
+        " FROM lc_milestones WHERE po_id = ?", (po_id,),
     )
     lc_total = row_int(lc, "total")
     lc_claimed = row_int(lc, "claimed")
