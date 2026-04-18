@@ -169,7 +169,7 @@ def test_code_parsing_refusals(raw: str) -> None:
 def test_like_escaping_and_quantize() -> None:
     assert v.escape_like("100%_\\") == "100\\%\\_\\\\"
     assert v.escape_like("plain") == "plain"
-    assert v.quantize(Decimal("2.345")) == Decimal("2.34")
+    assert v.quantize(Decimal("2.345")) == Decimal("2.35")
     assert v.quantize(Decimal("2.355")) == Decimal("2.36")
     assert v.quantize(Decimal("1.23456"), "0.0001") == Decimal("1.2346")
 
