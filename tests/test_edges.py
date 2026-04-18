@@ -154,7 +154,7 @@ def test_validate_remaining_branches() -> None:
     assert v.bp_range(0, "bp") == 0
     assert v.bp_range(10000, "bp") == 10000
     refused_call(v.decimal_range, "1000001", "m", "0", "1000000")
-    assert str(v.quantize(v.decimal_range("1.005", "m", "0", "10"))) in {"1.00", "1.01"}
+    assert str(v.quantize(v.decimal_range("1.005", "m", "0", "10"))) == "1.01"
 
 
 def test_dates_remaining_branches() -> None:
