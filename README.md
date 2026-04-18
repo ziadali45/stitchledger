@@ -24,7 +24,7 @@ engine, backfill runner or message consumer by design: factory records
 are operational state entered and corrected through commands, not an
 event stream to replay. `pipeline run` and `pipeline health` record and
 report counts for declared watches (due work, certificate expiry, fabric
-position and similar) and 86 data-quality assertions over orders, fabric,
+position and similar) and 94 data-quality assertions over orders, fabric,
 production, finance, quality and compliance records, so an external
 scheduler such as cron can run them and alert on the exit code;
 scheduling itself stays outside the tool. Assertion runs record actor,
@@ -144,7 +144,7 @@ refused reservation or an AQL rejection), `2` unusable input or environment.
   settings (four-point limit, default AQL, overhead, certificate
   warning window, penalty cap, PP-approval gate) are wired into the
   commands that use them. The declared surface is 502 leaf commands
-  over 52 entities, 1,341 calculators and 595 insight reports.
+  over 52 entities, 1,366 calculators and 610 insight reports.
 
 ## Health checks and observability
 
