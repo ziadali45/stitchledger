@@ -145,7 +145,8 @@ def _audit_list(ctx: Context, values: dict[str, object]) -> Payload:
     )
     # Real matching count, not the limited page size.
     total = ctx.db().scalar_int(
-        "SELECT COUNT(*) AS n FROM audit_log" + where,  # noqa: S608 (actor, actor, entity, entity)
+        "SELECT COUNT(*) AS n FROM audit_log" + where,  # noqa: S608
+        (actor, actor, entity, entity),
     )
     return {"total": total, "returned": len(rows), "rows": rows}
 
