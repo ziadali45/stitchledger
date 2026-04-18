@@ -6,6 +6,28 @@ semantic versioning; the package version has one source of truth in
 
 ## Unreleased
 
+Data-portability hardening: bundle import refuses unknown and null
+row fields and unvalidated creation stamps per row and counts
+refused rows (not refusal entries); bundle export reads one
+snapshot; backup restore proves schema shape, foreign keys and an
+active-admin actor before swapping, keeping a pre-restore safety
+copy; file outputs refuse the live database and its wal/shm
+sidecars; CSV exports escape spreadsheet formulas and audit export
+requires admin; audit detail states old-to-new values for updates
+and settings; debit-note settlement settles only that note's own
+accruals with one audit row each; report, search and audit totals
+are real counts beyond the limit. Docker first-run init is
+documented, Compose loads `.env`, CI gains timeouts, concurrency,
+one coverage cell, a Docker smoke job and a duplication-baseline
+raise guard, and Sentry PII collection is off explicitly. Supply
+depth adds 25 fabric/trim booking calculators, 15 supply reports
+and 8 supply data-quality assertions, bringing the surface to
+1,366 calculators, 610 insight reports and 94 assertions over the
+same 502 leaf commands and 52 entities. Duplicate-extra fell to
+3,989 (filtered 7.96%, repeated blocks and near-duplicate pairs
+zero) against the unchanged 800 ceiling; the gate remains red on
+extra and is stated plainly.
+
 Idempotency records now complete for any returned payload, so
 partial bundle imports and failed data-quality runs replay their
 stored answer and exit code instead of re-applying; finance and
