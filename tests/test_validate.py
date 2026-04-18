@@ -91,8 +91,8 @@ def test_dates_and_choices() -> None:
 
 def test_escape_like() -> None:
     assert v.escape_like("50%_x\\") == "50\\%\\_x\\\\"
-    # Banker's rounding: half-way cases go to the even last digit.
-    assert v.quantize(Decimal("1.005")) == Decimal("1.00")
+    # Half-up: an exact half rounds away from zero, never to even.
+    assert v.quantize(Decimal("1.005")) == Decimal("1.01")
     assert v.quantize(Decimal("1.015")) == Decimal("1.02")
     assert v.money_range("0", "amount", allow_zero=True) == 0
     refused_call(v.money_range, "0", "amount")
