@@ -347,4 +347,315 @@ def schedule_health_index(values: Values) -> CalcResult:
     }
 
 
+@C("booked_minutes:t available_minutes:t")
+def line_loading_horizon(values: Values) -> CalcResult:
+    """Booked against available minutes across a loading horizon.
+
+    Periods pair in order; the peak period load is stated beside
+    the horizon average because one overloaded week hides inside a
+    comfortable-looking total.
+    """
+    booked = values.decimal_list("booked_minutes")
+    available = _positive_days(values, "available_minutes")
+    periods = paired_lengths(booked, available, "booked_minutes/available_minutes")
+    total_booked = sum(booked, Decimal(0))
+    total_available = sum(available, Decimal(0))
+    load_pct = pct(total_booked, total_available)
+    peak_pct = max(pct(load, cap) for load, cap in zip(booked, available, strict=True))
+    if load_pct > 100:
+        verdict = "horizon_overloaded"
+    elif load_pct > 90:
+        verdict = "horizon_tight"
+    else:
+        verdict = "horizon_covered"
+    return verdict, {
+        "periods": periods,
+        "booked_minutes": v.quantize(total_booked),
+        "available_minutes": v.quantize(total_available),
+        "load_pct": load_pct,
+        "peak_period_load_pct": peak_pct,
+        "overloaded_periods": sum(
+            1 for load, cap in zip(booked, available, strict=True) if load > cap
+        ),
+        "spare_minutes": v.quantize(total_available - total_booked),
+    }
+
+
+@C("demand_pieces:t weekly_capacity:i")
+def capacity_backlog_carryover(values: Values) -> CalcResult:
+    """Weekly demand against fixed capacity with backlog carried over.
+
+    Unmet demand does not vanish at week end; it queues into the
+    next week, and the peak queue is the overtime or subcontract
+    quantity the plan must find.
+    """
+    demand = values.int_list("demand_pieces")
+    capacity = values.positive_int("weekly_capacity")
+    backlog = 0
+    peak = 0
+    weeks_in_backlog = 0
+    for week_demand in demand:
+        backlog = max(backlog + week_demand - capacity, 0)
+        peak = max(peak, backlog)
+        weeks_in_backlog += 1 if backlog else 0
+    return "backlog_cleared" if backlog == 0 else "backlog_remaining", {
+        "weeks": len(demand),
+        "total_demand_pieces": sum(demand),
+        "total_capacity_pieces": capacity * len(demand),
+        "peak_backlog_pieces": peak,
+        "weeks_in_backlog": weeks_in_backlog,
+        "final_backlog_pieces": backlog,
+    }
+
+
+def _sequence_outcome(
+    order: list[int], processing: list[Decimal], due: list[Decimal]
+) -> tuple[Decimal, Decimal, int]:
+    """Makespan, worst lateness and tardy count for a stated order."""
+    clock = Decimal(0)
+    worst = Decimal(0)
+    tardy = 0
+    for lot in order:
+        clock += processing[lot]
+        lateness = clock - due[lot]
+        worst = max(worst, lateness)
+        tardy += 1 if lateness > 0 else 0
+    return clock, worst, tardy
+
+
+@C("processing_days:t due_days:t")
+def order_sequence_edd(values: Values) -> CalcResult:
+    """Earliest-due-date order sequence with lateness simulated.
+
+    Orders run in due-date order (input order breaks ties); the
+    worst lateness is the smallest maximum lateness any sequence
+    can achieve, so a tardy answer here is a capacity problem.
+    """
+    processing = _positive_days(values, "processing_days")
+    due = _positive_days(values, "due_days")
+    orders = paired_lengths(processing, due, "processing_days/due_days")
+    order = sorted(range(orders), key=lambda lot: (due[lot], lot))
+    makespan, worst, tardy = _sequence_outcome(order, processing, due)
+    return "edd_tardy" if tardy else "edd_on_time", {
+        "orders": orders,
+        "sequence": ",".join(str(lot + 1) for lot in order),
+        "makespan_days": v.quantize(makespan),
+        "max_lateness_days": v.quantize(worst),
+        "tardy_orders": tardy,
+    }
+
+
+@C("processing_days:t due_days:t")
+def order_sequence_spt(values: Values) -> CalcResult:
+    """Shortest-processing-time sequence with mean flow stated.
+
+    SPT minimises mean flow time, which is work-in-progress and
+    cash tied on the floor; the tardy count prices that choice
+    against the due dates it may sacrifice.
+    """
+    processing = _positive_days(values, "processing_days")
+    due = _positive_days(values, "due_days")
+    orders = paired_lengths(processing, due, "processing_days/due_days")
+    order = sorted(range(orders), key=lambda lot: (processing[lot], lot))
+    clock = Decimal(0)
+    flow_total = Decimal(0)
+    tardy = 0
+    for lot in order:
+        clock += processing[lot]
+        flow_total += clock
+        tardy += 1 if clock > due[lot] else 0
+    return "spt_tardy" if tardy else "spt_on_time", {
+        "orders": orders,
+        "sequence": ",".join(str(lot + 1) for lot in order),
+        "makespan_days": v.quantize(clock),
+        "mean_flow_days": v.quantize(flow_total / orders),
+        "tardy_orders": tardy,
+    }
+
+
+@C("processing_days:t due_days:t weights:t")
+def weighted_sequence_wspt(values: Values) -> CalcResult:
+    """Weighted shortest processing time sequence, tardiness priced.
+
+    Orders run by processing-over-weight ratio, the WSPT rule that
+    minimises weighted flow; weighted tardiness then states what
+    the heavy orders still cost in late days.
+    """
+    processing = _positive_days(values, "processing_days")
+    due = _positive_days(values, "due_days")
+    weights = _positive_days(values, "weights")
+    orders = paired_lengths(processing, due, "processing_days/due_days")
+    paired_lengths(processing, weights, "processing_days/weights")
+    order = sorted(range(orders), key=lambda lot: (processing[lot] / weights[lot], lot))
+    clock = Decimal(0)
+    weighted_flow = Decimal(0)
+    weighted_tardiness = Decimal(0)
+    tardy = 0
+    for lot in order:
+        clock += processing[lot]
+        weighted_flow += weights[lot] * clock
+        if clock > due[lot]:
+            tardy += 1
+            weighted_tardiness += weights[lot] * (clock - due[lot])
+    return "wspt_tardy" if tardy else "wspt_on_time", {
+        "orders": orders,
+        "sequence": ",".join(str(lot + 1) for lot in order),
+        "makespan_days": v.quantize(clock),
+        "weighted_flow_days": v.quantize(weighted_flow),
+        "weighted_tardiness_days": v.quantize(weighted_tardiness),
+        "tardy_orders": tardy,
+    }
+
+
+@C("order_minutes:t changeover_minutes setups:i available_minutes")
+def changeover_aware_loading(values: Values) -> CalcResult:
+    """Line loading including the changeovers the order mix forces.
+
+    Booked sewing minutes alone flatter a many-style week; each
+    setup consumes stated changeover minutes before a piece sews,
+    at most one setup per order.
+    """
+    orders = _positive_days(values, "order_minutes")
+    changeover = values.decimal("changeover_minutes")
+    setups = values.nonnegative_int("setups")
+    available = values.positive("available_minutes")
+    if setups > len(orders):
+        raise out_of_range("setups cannot exceed the order count", field="setups")
+    production = sum(orders, Decimal(0))
+    changeover_total = changeover * setups
+    load = production + changeover_total
+    load_pct = pct(load, available)
+    if load > available:
+        verdict = "changeover_overloaded"
+    elif load_pct > 90:
+        verdict = "changeover_tight"
+    else:
+        verdict = "changeover_covered"
+    return verdict, {
+        "orders": len(orders),
+        "production_minutes": v.quantize(production),
+        "changeover_minutes_total": v.quantize(changeover_total),
+        "load_minutes": v.quantize(load),
+        "load_pct": load_pct,
+        "spare_minutes": v.quantize(available - load),
+    }
+
+
+@C("station_rates:t demand_pieces:i days:i")
+def bottleneck_drum_pace(values: Values) -> CalcResult:
+    """Drum pace from the slowest station against dated demand.
+
+    The line ships at its bottleneck rate however fast the other
+    stations run; the drum station is named so relief goes to the
+    constraint, not the average.
+    """
+    rates = _positive_days(values, "station_rates")
+    demand = values.positive_int("demand_pieces")
+    days = values.positive_int("days")
+    drum = min(rates)
+    output = drum * days
+    shortfall = max(Decimal(demand) - output, Decimal(0))
+    return "drum_short" if shortfall else "drum_covered", {
+        "stations": len(rates),
+        "drum_station": rates.index(drum) + 1,
+        "drum_rate_per_day": v.quantize(drum),
+        "output_pieces": v.quantize(output),
+        "required_rate_per_day": v.quantize(Decimal(demand) / days),
+        "shortfall_pieces": v.quantize(shortfall),
+    }
+
+
+@C("backlog_pieces:i daily_output:i available_days:i overtime_pieces_per_hour")
+def overtime_backlog_clearance(values: Values) -> CalcResult:
+    """Overtime hours needed to clear a backlog inside the window.
+
+    Normal output covers what it covers; the remaining gap is
+    priced in overtime hours at the stated hourly rate, and more
+    than four hours a day reads excessive rather than heroic.
+    """
+    backlog = values.positive_int("backlog_pieces")
+    daily = values.positive_int("daily_output")
+    days = values.positive_int("available_days")
+    hourly = values.positive("overtime_pieces_per_hour")
+    normal = daily * days
+    gap = max(backlog - normal, 0)
+    exact_hours = Decimal(gap) / hourly
+    whole_hours = ceil(exact_hours)
+    hours_per_day = Decimal(whole_hours) / days
+    if gap == 0:
+        verdict = "backlog_covered"
+    elif hours_per_day > 4:
+        verdict = "overtime_excessive"
+    else:
+        verdict = "overtime_needed"
+    return verdict, {
+        "normal_output_pieces": normal,
+        "gap_pieces": gap,
+        "overtime_hours": v.quantize(exact_hours),
+        "whole_overtime_hours": whole_hours,
+        "overtime_hours_per_day": v.quantize(hours_per_day),
+    }
+
+
+@C("line_capacities:t total_minutes")
+def multi_line_load_split(values: Values) -> CalcResult:
+    """Total booked minutes split across lines in capacity proportion.
+
+    Each line takes the share its capacity represents, so every
+    line reads the same load percent; the split is stated per line
+    in input order for the loading board.
+    """
+    capacities = _positive_days(values, "line_capacities")
+    total = values.positive("total_minutes")
+    capacity_sum = sum(capacities, Decimal(0))
+    shares = [total * capacity / capacity_sum for capacity in capacities]
+    load_pct = pct(total, capacity_sum)
+    if total > capacity_sum:
+        verdict = "split_overloaded"
+    elif load_pct > 90:
+        verdict = "split_tight"
+    else:
+        verdict = "split_covered"
+    return verdict, {
+        "lines": len(capacities),
+        "capacity_minutes": v.quantize(capacity_sum),
+        "shares_minutes": ",".join(str(v.quantize(share)) for share in shares),
+        "load_pct": load_pct,
+        "spare_minutes": v.quantize(capacity_sum - total),
+    }
+
+
+@C("base_daily_pieces:i ramp_bp:bp weeks:i target_pieces:i working_days_per_week:i=5")
+def ramp_capacity_plan(values: Values) -> CalcResult:
+    """Weekly output ramp compounding toward a target quantity.
+
+    Daily output grows by the stated basis points each week, exact
+    Decimal compounding; the week the cumulative output reaches
+    target is stated, or zero when the ramp falls short.
+    """
+    base = values.positive_int("base_daily_pieces")
+    ramp = values.bp_frac("ramp_bp")
+    weeks = values.positive_int("weeks")
+    target = values.positive_int("target_pieces")
+    working_days = values.positive_int("working_days_per_week")
+    if working_days > 7:
+        raise out_of_range("working_days_per_week cannot exceed 7", field="working_days_per_week")
+    cumulative = Decimal(0)
+    reached_week = 0
+    daily = Decimal(base)
+    for week in range(1, weeks + 1):
+        daily = Decimal(base) * (1 + ramp) ** (week - 1)
+        cumulative += daily * working_days
+        if reached_week == 0 and cumulative >= target:
+            reached_week = week
+    shortfall = max(Decimal(target) - cumulative, Decimal(0))
+    return "ramp_reaches" if reached_week else "ramp_short", {
+        "weeks": weeks,
+        "final_daily_pieces": v.quantize(daily),
+        "total_output_pieces": v.quantize(cumulative),
+        "target_reached_week": reached_week,
+        "shortfall_pieces": v.quantize(shortfall),
+    }
+
+
 PLANNING_DEPTH_CALCS = calcs_from(__name__)
