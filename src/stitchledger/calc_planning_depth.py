@@ -658,4 +658,309 @@ def ramp_capacity_plan(values: Values) -> CalcResult:
     }
 
 
+@C("ready_days:t window_close_day:i transit_days:i arrival_deadline_day:i")
+def consolidation_window_fit(values: Values) -> CalcResult:
+    """Orders ready by the consolidation window close, arrival stated.
+
+    The consolidated shipment sails at window close with what is
+    ready; orders ready later are left behind by name of count,
+    and arrival slack is judged against the buyer deadline.
+    """
+    ready = values.decimal_list("ready_days")
+    close = values.nonnegative_int("window_close_day")
+    transit = values.positive_int("transit_days")
+    deadline = values.positive_int("arrival_deadline_day")
+    ready_by_close = sum(1 for day in ready if day <= close)
+    left_behind = len(ready) - ready_by_close
+    arrival = close + transit
+    slack = deadline - arrival
+    if slack < 0:
+        verdict = "arrival_late"
+    elif left_behind:
+        verdict = "window_missed_orders"
+    else:
+        verdict = "window_fits"
+    return verdict, {
+        "orders": len(ready),
+        "ready_by_close": ready_by_close,
+        "left_behind": left_behind,
+        "last_ready_day": v.quantize(max(ready)),
+        "arrival_day": arrival,
+        "arrival_slack_days": slack,
+    }
+
+
+@C("cartons:t container_capacity:i window_days:i cartons_per_day:i")
+def shipment_split_windows(values: Values) -> CalcResult:
+    """Cartons split over containers and packing windows, exact.
+
+    Packing rate decides how many sailing windows the consignment
+    spans; container count alone hides a consignment that packs
+    too slowly for the first vessel.
+    """
+    cartons = values.int_list("cartons")
+    capacity = values.positive_int("container_capacity")
+    window = values.positive_int("window_days")
+    per_day = values.positive_int("cartons_per_day")
+    if any(count <= 0 for count in cartons):
+        raise out_of_range("cartons entries must be positive", field="cartons")
+    total = sum(cartons)
+    containers = ceil(Decimal(total) / capacity)
+    packing_days = ceil(Decimal(total) / per_day)
+    windows = ceil(Decimal(packing_days) / window)
+    return "split_windows_needed" if windows > 1 else "single_window", {
+        "orders": len(cartons),
+        "total_cartons": total,
+        "containers": containers,
+        "last_container_cartons": total - (containers - 1) * capacity,
+        "packing_days": packing_days,
+        "windows_needed": windows,
+    }
+
+
+@C("cartons_waiting:i packing_rate_per_day:i days_to_cutoff:i")
+def cutoff_queue_clearance(values: Values) -> CalcResult:
+    """Packing queue clearance against the booking cutoff.
+
+    Days needed at the demonstrated packing rate against days
+    left, with the daily rate that would exactly clear stated so
+    overtime can be sized instead of hoped for.
+    """
+    waiting = values.positive_int("cartons_waiting")
+    rate = values.positive_int("packing_rate_per_day")
+    days_left = values.nonnegative_int("days_to_cutoff")
+    days_needed = ceil(Decimal(waiting) / rate)
+    slack = days_left - days_needed
+    required = ceil(Decimal(waiting) / days_left) if days_left else waiting
+    if slack < 0:
+        verdict = "cutoff_missed"
+    elif slack == 0:
+        verdict = "cutoff_exact"
+    elif slack == 1:
+        verdict = "cutoff_tight"
+    else:
+        verdict = "cutoff_comfortable"
+    return verdict, {
+        "days_needed": days_needed,
+        "slack_days": slack,
+        "required_cartons_per_day": required,
+    }
+
+
+@C("separate_costs_cents:t consolidated_cost:m")
+def consolidation_savings(values: Values) -> CalcResult:
+    """Separate shipment costs against one consolidated shipment.
+
+    Separate costs state in exact cents per shipment; the
+    consolidated price states as money and converts once, so the
+    saving percent never passes through a float.
+    """
+    separate = values.decimal_list("separate_costs_cents")
+    consolidated = values.integer("consolidated_cost")
+    if any(cost <= 0 for cost in separate):
+        raise out_of_range(
+            "separate_costs_cents entries must be positive", field="separate_costs_cents"
+        )
+    separate_total = sum(separate, Decimal(0))
+    saving = separate_total - consolidated
+    if saving > 0:
+        verdict = "consolidation_saves"
+    elif saving < 0:
+        verdict = "consolidation_costs_more"
+    else:
+        verdict = "consolidation_break_even"
+    return verdict, {
+        "shipments": len(separate),
+        "separate_total_cents": v.quantize(separate_total, "1"),
+        "consolidated_cents": consolidated,
+        "saving_cents": v.quantize(saving, "1"),
+        "saving_pct": pct(saving, separate_total),
+    }
+
+
+@C("order_cbm:t ready_days:t container_cbm window_close_day:i")
+def container_window_loading(values: Values) -> CalcResult:
+    """Container fill from orders ready inside the loading window.
+
+    Only orders ready by window close load; deferred volume is
+    stated beside fill so a well-filled container that strands an
+    order does not read as a clean plan.
+    """
+    volumes = _positive_days(values, "order_cbm")
+    ready = values.decimal_list("ready_days")
+    orders = paired_lengths(volumes, ready, "order_cbm/ready_days")
+    capacity = values.positive("container_cbm")
+    close = values.nonnegative_int("window_close_day")
+    loaded = sum(
+        (volume for volume, day in zip(volumes, ready, strict=True) if day <= close), Decimal(0)
+    )
+    deferred = sum(volumes, Decimal(0)) - loaded
+    loaded_orders = sum(1 for day in ready if day <= close)
+    if loaded > capacity:
+        verdict = "container_overfilled"
+    elif deferred > 0:
+        verdict = "orders_deferred"
+    else:
+        verdict = "window_loaded"
+    return verdict, {
+        "orders": orders,
+        "loaded_orders": loaded_orders,
+        "deferred_orders": orders - loaded_orders,
+        "loaded_cbm": v.quantize(loaded),
+        "deferred_cbm": v.quantize(deferred),
+        "fill_pct": pct(loaded, capacity),
+        "spare_cbm": v.quantize(capacity - loaded),
+    }
+
+
+@C("ready_day:i cutoff_day:i etd_day:i eta_day:i buyer_deadline_day:i")
+def sailing_window_slack(values: Values) -> CalcResult:
+    """Slack on each sailing-window leg, binding leg named.
+
+    Ready, cutoff, departure and arrival must state in order; the
+    smallest leg slack is where the window actually binds, which
+    is rarely the leg the plan was argued about.
+    """
+    ready = values.nonnegative_int("ready_day")
+    cutoff = values.nonnegative_int("cutoff_day")
+    etd = values.nonnegative_int("etd_day")
+    eta = values.nonnegative_int("eta_day")
+    deadline = values.nonnegative_int("buyer_deadline_day")
+    if not ready <= cutoff <= etd <= eta:
+        raise out_of_range("ready, cutoff, etd and eta days must state in order", field="etd_day")
+    legs = {
+        "ready_to_cutoff": cutoff - ready,
+        "cutoff_to_etd": etd - cutoff,
+        "eta_to_deadline": deadline - eta,
+    }
+    binding = min(legs, key=lambda leg: legs[leg])
+    if legs["eta_to_deadline"] < 0:
+        verdict = "arrival_late"
+    elif legs[binding] <= 1:
+        verdict = "sailing_tight"
+    else:
+        verdict = "sailing_covered"
+    return verdict, {
+        "ready_to_cutoff_days": legs["ready_to_cutoff"],
+        "cutoff_to_etd_days": legs["cutoff_to_etd"],
+        "transit_days": eta - etd,
+        "eta_to_deadline_days": legs["eta_to_deadline"],
+        "binding_leg": binding,
+        "binding_slack_days": legs[binding],
+    }
+
+
+@C("total_pieces:i packed_pieces:i min_shipment_bp:bp container_pieces:i")
+def partial_shipment_plan(values: Values) -> CalcResult:
+    """Ship packed pieces now or hold for the minimum shipment share.
+
+    Below the stated minimum share the packed pieces wait; at or
+    above it they ship and the remainder is priced in containers
+    for the following sailing.
+    """
+    total = values.positive_int("total_pieces")
+    packed = values.nonnegative_int("packed_pieces")
+    minimum = values.bp_frac("min_shipment_bp")
+    container = values.positive_int("container_pieces")
+    if packed > total:
+        raise out_of_range("packed_pieces cannot exceed total_pieces", field="packed_pieces")
+    packed_pct = pct(Decimal(packed), Decimal(total))
+    ship_now = packed if Decimal(packed) >= minimum * total else 0
+    remaining = total - ship_now
+    if ship_now == 0:
+        verdict = "hold_for_minimum"
+    elif remaining == 0:
+        verdict = "ship_complete"
+    else:
+        verdict = "ship_partial"
+    return verdict, {
+        "packed_pct": packed_pct,
+        "ship_now_pieces": ship_now,
+        "containers_now": ceil(Decimal(ship_now) / container) if ship_now else 0,
+        "remaining_pieces": remaining,
+        "containers_later": ceil(Decimal(remaining) / container) if remaining else 0,
+    }
+
+
+@C("held_cartons:i storage_cents_per_carton_day:i hold_days:i freight_saving_cents:i")
+def consolidation_hold_cost(values: Values) -> CalcResult:
+    """Storage cost of holding cartons to consolidate, against saving.
+
+    Consolidation freight saving is only real after the warehouse
+    days spent waiting for the last order are paid for.
+    """
+    cartons = values.positive_int("held_cartons")
+    rate = values.nonnegative_int("storage_cents_per_carton_day")
+    days = values.nonnegative_int("hold_days")
+    saving = values.nonnegative_int("freight_saving_cents")
+    storage = cartons * rate * days
+    net = saving - storage
+    if net > 0:
+        verdict = "hold_pays"
+    elif net < 0:
+        verdict = "hold_costs"
+    else:
+        verdict = "hold_break_even"
+    return verdict, {"storage_cents": storage, "freight_saving_cents": saving, "net_cents": net}
+
+
+@C("booked_cbm:t capacity_cbm:t")
+def booking_window_utilisation(values: Values) -> CalcResult:
+    """Booked volume against capacity across sailing windows.
+
+    Windows pair in order; one overbooked sailing is named by
+    count even when the horizon average still reads comfortable.
+    """
+    booked = values.decimal_list("booked_cbm")
+    capacity = _positive_days(values, "capacity_cbm")
+    windows = paired_lengths(booked, capacity, "booked_cbm/capacity_cbm")
+    total_booked = sum(booked, Decimal(0))
+    total_capacity = sum(capacity, Decimal(0))
+    utilisation = pct(total_booked, total_capacity)
+    overloaded = sum(1 for load, cap in zip(booked, capacity, strict=True) if load > cap)
+    if overloaded:
+        verdict = "sailing_overloaded"
+    elif utilisation > 90:
+        verdict = "bookings_tight"
+    else:
+        verdict = "bookings_covered"
+    return verdict, {
+        "windows": windows,
+        "booked_cbm": v.quantize(total_booked),
+        "capacity_cbm": v.quantize(total_capacity),
+        "utilisation_pct": utilisation,
+        "peak_window_pct": max(pct(load, cap) for load, cap in zip(booked, capacity, strict=True)),
+        "overloaded_windows": overloaded,
+        "spare_cbm": v.quantize(total_capacity - total_booked),
+    }
+
+
+@C("days_to_ready:t days_to_cutoff:i")
+def shipment_window_risk(values: Values) -> CalcResult:
+    """Per-order ready slack against one shipment cutoff.
+
+    Each order states days until ready; slack to cutoff is judged
+    per order, worst first, because consolidation sails on the
+    latest order or leaves it behind.
+    """
+    ready = values.decimal_list("days_to_ready")
+    cutoff = values.nonnegative_int("days_to_cutoff")
+    slacks = [Decimal(cutoff) - day for day in ready]
+    at_risk = sum(1 for slack in slacks if slack < 0)
+    tight = sum(1 for slack in slacks if 0 <= slack <= 1)
+    if at_risk:
+        verdict = "window_at_risk"
+    elif tight:
+        verdict = "window_tight"
+    else:
+        verdict = "window_safe"
+    return verdict, {
+        "orders": len(ready),
+        "slacks_days": ",".join(str(v.quantize(slack)) for slack in slacks),
+        "worst_slack_days": v.quantize(min(slacks)),
+        "at_risk_orders": at_risk,
+        "tight_orders": tight,
+    }
+
+
 PLANNING_DEPTH_CALCS = calcs_from(__name__)
