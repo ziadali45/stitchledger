@@ -447,8 +447,7 @@ PIPELINE_WATCHES: dict[str, tuple[str, str]] = {
     ),
     "dq_freight_quote_expired": (
         "freight_quotes_active_past_validity",
-        "SELECT COUNT(*) AS n FROM freight_quotes"
-        " WHERE status = 'active' AND valid_until < :as_of",
+        "SELECT COUNT(*) AS n FROM freight_quotes WHERE status = 'active' AND valid_until < :as_of",
     ),
     "dq_penalty_over_order": (
         "penalties_beyond_order_value",
@@ -464,8 +463,7 @@ PIPELINE_WATCHES: dict[str, tuple[str, str]] = {
     ),
     "dq_incentive_payout_unearned": (
         "incentive_payouts_without_pieces",
-        "SELECT COUNT(*) AS n FROM incentive_payouts"
-        " WHERE amount_cents > 0 AND pieces = 0",
+        "SELECT COUNT(*) AS n FROM incentive_payouts WHERE amount_cents > 0 AND pieces = 0",
     ),
     "dq_subcontract_unrated_received": (
         "subcontract_received_without_rate",
@@ -489,8 +487,7 @@ PIPELINE_WATCHES: dict[str, tuple[str, str]] = {
     ),
     "dq_trim_exhausted_stock": (
         "exhausted_trim_with_quantity",
-        "SELECT COUNT(*) AS n FROM trim_stock"
-        " WHERE status = 'exhausted' AND quantity > 0",
+        "SELECT COUNT(*) AS n FROM trim_stock WHERE status = 'exhausted' AND quantity > 0",
     ),
     "dq_roll_inspected_unreceived": (
         "inspected_rolls_without_receipt_date",
@@ -518,6 +515,65 @@ PIPELINE_WATCHES: dict[str, tuple[str, str]] = {
         "SELECT COUNT(*) AS n FROM reservations r"
         " JOIN fabric_rolls fr ON fr.id = r.roll_id"
         " WHERE r.status = 'held' AND fr.shade_lot = ''",
+    ),
+    # Planning assertions: TNA calendars, booking windows and line
+    # rosters that disagree with the orders they plan.
+    "dq_tna_planned_after_ship": (
+        "tna_tasks_planned_after_ship",
+        "SELECT COUNT(*) AS n FROM tna_tasks t"
+        " JOIN purchase_orders po ON po.id = t.po_id"
+        " WHERE t.planned_date > po.ship_date",
+    ),
+    "dq_tna_done_after_ship": (
+        "tna_tasks_done_after_ship",
+        "SELECT COUNT(*) AS n FROM tna_tasks t"
+        " JOIN purchase_orders po ON po.id = t.po_id"
+        " WHERE t.status = 'done' AND t.done_date > po.ship_date",
+    ),
+    "dq_tna_waived_done_date": (
+        "tna_tasks_waived_with_done_date",
+        "SELECT COUNT(*) AS n FROM tna_tasks WHERE status = 'waived' AND done_date != ''",
+    ),
+    "dq_tna_blocked_closed_order": (
+        "blocked_tna_on_closed_orders",
+        "SELECT COUNT(*) AS n FROM tna_tasks t"
+        " JOIN purchase_orders po ON po.id = t.po_id"
+        " WHERE t.status = 'blocked' AND po.status IN ('closed','cancelled')",
+    ),
+    "dq_tna_planned_before_order": (
+        "tna_tasks_planned_before_order",
+        "SELECT COUNT(*) AS n FROM tna_tasks t"
+        " JOIN purchase_orders po ON po.id = t.po_id"
+        " WHERE t.planned_date < po.order_date",
+    ),
+    "dq_booking_cutoff_after_ship": (
+        "booking_cutoffs_after_ship_date",
+        "SELECT COUNT(*) AS n FROM shipment_bookings bk"
+        " JOIN purchase_orders po ON po.id = bk.po_id"
+        " WHERE bk.status IN ('booked','confirmed','loaded')"
+        " AND bk.cutoff_date > po.ship_date",
+    ),
+    "dq_shipment_before_order": (
+        "shipments_before_order_date",
+        "SELECT COUNT(*) AS n FROM shipments sh"
+        " JOIN purchase_orders po ON po.id = sh.po_id"
+        " WHERE sh.ship_date < po.order_date",
+    ),
+    "dq_carton_held_linked": (
+        "held_cartons_linked_to_shipments",
+        "SELECT COUNT(*) AS n FROM cartons c"
+        " JOIN shipment_cartons sc ON sc.carton_id = c.id"
+        " WHERE c.status = 'held'",
+    ),
+    "dq_line_idle_roster": (
+        "active_operators_on_idle_lines",
+        "SELECT COUNT(*) AS n FROM line_operators lo"
+        " JOIN sewing_lines sl ON sl.id = lo.line_id"
+        " WHERE sl.status = 'idle' AND lo.status = 'active'",
+    ),
+    "dq_production_future_entry": (
+        "production_entries_after_as_of",
+        "SELECT COUNT(*) AS n FROM production_entries WHERE entry_date > :as_of",
     ),
 }
 DQ_KINDS = frozenset(kind for kind in PIPELINE_WATCHES if kind.startswith("dq_"))
