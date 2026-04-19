@@ -147,3 +147,77 @@ def test_capacity_loading_cases() -> None:
 @calc_refusals(CAPACITY_REFUSALS)
 def test_capacity_loading_refusals() -> None:
     pass
+
+
+SHIPMENT_CASES = calc_rows(
+    "consolidation-window-fit|ready_days,window_close_day,transit_days,arrival_deadline_day",
+    "2,4,7;5;20;30|orders=3;ready_by_close=2;left_behind=1;last_ready_day=7.00;"
+    "arrival_day=25;arrival_slack_days=5;verdict=window_missed_orders",
+    "2,4;5;20;30|ready_by_close=2;left_behind=0;verdict=window_fits",
+    "shipment-split-windows|cartons,container_capacity,window_days,cartons_per_day",
+    "120,80,50;100;3;50|orders=3;total_cartons=250;containers=3;last_container_cartons=50;"
+    "packing_days=5;windows_needed=2;verdict=split_windows_needed",
+    "40,30;100;3;50|total_cartons=70;containers=1;packing_days=2;windows_needed=1;"
+    "verdict=single_window",
+    "cutoff-queue-clearance|cartons_waiting,packing_rate_per_day,days_to_cutoff",
+    "450;100;4|days_needed=5;slack_days=-1;required_cartons_per_day=113;verdict=cutoff_missed",
+    "400;100;5|days_needed=4;slack_days=1;required_cartons_per_day=80;verdict=cutoff_tight",
+    "consolidation-savings|separate_costs_cents,consolidated_cost",
+    "120000,80000,50000;2000.00|shipments=3;separate_total_cents=250000;"
+    "consolidated_cents=200000;saving_cents=50000;saving_pct=20.00;verdict=consolidation_saves",
+    "120000,80000;2100.00|saving_cents=-10000;saving_pct=-5.00;verdict=consolidation_costs_more",
+    "container-window-loading|order_cbm,ready_days,container_cbm,window_close_day",
+    "20,25,10;2,4,9;67.7;5|orders=3;loaded_orders=2;deferred_orders=1;loaded_cbm=45.00;"
+    "deferred_cbm=10.00;fill_pct=66.47;spare_cbm=22.70;verdict=orders_deferred",
+    "40,40;1,2;67.7;5|loaded_cbm=80.00;fill_pct=118.17;verdict=container_overfilled",
+    "sailing-window-slack|ready_day,cutoff_day,etd_day,eta_day,buyer_deadline_day",
+    "10;14;16;40;45|ready_to_cutoff_days=4;cutoff_to_etd_days=2;transit_days=24;"
+    "eta_to_deadline_days=5;binding_leg=cutoff_to_etd;binding_slack_days=2;"
+    "verdict=sailing_covered",
+    "10;14;16;40;38|eta_to_deadline_days=-2;binding_leg=eta_to_deadline;verdict=arrival_late",
+    "partial-shipment-plan|total_pieces,packed_pieces,min_shipment_bp,container_pieces",
+    "1000;700;6000;400|packed_pct=70.00;ship_now_pieces=700;containers_now=2;"
+    "remaining_pieces=300;containers_later=1;verdict=ship_partial",
+    "1000;500;6000;400|packed_pct=50.00;ship_now_pieces=0;containers_now=0;"
+    "remaining_pieces=1000;containers_later=3;verdict=hold_for_minimum",
+    "consolidation-hold-cost|held_cartons,storage_cents_per_carton_day,hold_days,"
+    "freight_saving_cents",
+    "80;25;6;20000|storage_cents=12000;freight_saving_cents=20000;net_cents=8000;verdict=hold_pays",
+    "80;25;6;10000|storage_cents=12000;net_cents=-2000;verdict=hold_costs",
+    "booking-window-utilisation|booked_cbm,capacity_cbm",
+    "60,70,50;67.7,67.7,67.7|windows=3;booked_cbm=180.00;capacity_cbm=203.10;"
+    "utilisation_pct=88.63;peak_window_pct=103.40;overloaded_windows=1;spare_cbm=23.10;"
+    "verdict=sailing_overloaded",
+    "60,50;67.7,67.7|utilisation_pct=81.24;overloaded_windows=0;verdict=bookings_covered",
+    "shipment-window-risk|days_to_ready,days_to_cutoff",
+    "2,5,9;7|orders=3;slacks_days=5.00,2.00,-2.00;worst_slack_days=-2.00;"
+    "at_risk_orders=1;tight_orders=0;verdict=window_at_risk",
+    "1,3;7|worst_slack_days=4.00;at_risk_orders=0;verdict=window_safe",
+)
+
+SHIPMENT_REFUSALS = refusal_rows(
+    "consolidation-window-fit|ready_days=2,4;window_close_day=5;transit_days=0;"
+    "arrival_deadline_day=30",
+    "shipment-split-windows|cartons=120,0;container_capacity=100;window_days=3;cartons_per_day=50",
+    "cutoff-queue-clearance|cartons_waiting=450;packing_rate_per_day=0;days_to_cutoff=4",
+    "consolidation-savings|separate_costs_cents=120000,0;consolidated_cost=1000.00",
+    "container-window-loading|order_cbm=20,25;ready_days=2;container_cbm=67.7;"
+    "window_close_day=5|length_mismatch",
+    "sailing-window-slack|ready_day=15;cutoff_day=14;etd_day=16;eta_day=40;buyer_deadline_day=45",
+    "partial-shipment-plan|total_pieces=1000;packed_pieces=1001;min_shipment_bp=6000;"
+    "container_pieces=400",
+    "consolidation-hold-cost|held_cartons=0;storage_cents_per_carton_day=25;hold_days=6;"
+    "freight_saving_cents=20000",
+    "booking-window-utilisation|booked_cbm=60,70;capacity_cbm=67.7|length_mismatch",
+    "shipment-window-risk|days_to_ready=2,,5;days_to_cutoff=7|bad_list",
+)
+
+
+@calc_cases(SHIPMENT_CASES, group="planning")
+def test_shipment_window_cases() -> None:
+    pass
+
+
+@calc_refusals(SHIPMENT_REFUSALS)
+def test_shipment_window_refusals() -> None:
+    pass
