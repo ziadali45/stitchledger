@@ -48,8 +48,8 @@ def test_settings_round_trip_audited(cli: Cli) -> None:
     assert cli.ok("settings get", key="factory_name")["value"] == ("Test Factory")
     cli.ok("settings set", key="four_point_limit", value="30")
     assert cli.ok("settings get", key="four_point_limit")["value"] == "30"
-    missing = cli.ok("settings get", key="nope")
-    assert missing["value"] == ""
+    missing = cli.refused("settings get", key="nope", expect=2)
+    assert missing["error"] == "unknown_setting"
 
 
 def test_audit_trail(factory: Cli) -> None:
