@@ -2,19 +2,23 @@
 
 Every parser fails loudly with a typed error. Money is integer USD cents;
 decimal quantities (metres, minutes, kilograms) are exact ``Decimal`` and
-are stored as text so no binary float ever touches a quantity.
+are stored as text so no binary float ever touches a quantity. Decimal
+text is plain notation only (``12``, ``12.5``, ``-0.5``): underscores,
+scientific notation and infinities refuse, so stored text always reads
+back as the quantity that was stated.
 """
 
 from __future__ import annotations
 
 import re
 from datetime import date
-from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+from decimal import ROUND_HALF_UP, Decimal
 
 from stitchledger.errors import fail, out_of_range, unusable
 
 _CODE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]{0,63}$")
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+_DECIMAL_RE = re.compile(r"^[+-]?(\d+(\.\d*)?|\.\d+)$")
 
 
 def require_text(value: object, field: str, *, max_len: int = 200) -> str:
@@ -78,13 +82,12 @@ def parse_decimal(value: object, field: str) -> Decimal:
         result = value
     elif isinstance(value, int) and not isinstance(value, bool):
         result = Decimal(value)
+    elif isinstance(value, str) and _DECIMAL_RE.match(value.strip()):
+        result = Decimal(value.strip())
     elif isinstance(value, str):
-        try:
-            result = Decimal(value.strip())
-        except InvalidOperation:
-            raise unusable(
-                "bad_decimal", f"{field} must be a decimal number, got {value!r}", field=field
-            ) from None
+        raise unusable(
+            "bad_decimal", f"{field} must be a plain decimal number, got {value!r}", field=field
+        )
     else:
         fail("bad_decimal", f"{field} must be a decimal number", field=field)
     if not result.is_finite():
