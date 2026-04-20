@@ -78,7 +78,8 @@ def test_backup_restore_round_trip(factory: Cli, tmp_path: Path) -> None:
 
 
 def test_backup_restore_failure_reopens_live_session(
-    factory: Cli, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    factory: Cli, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     backup = tmp_path / "backup.db"
     factory.ok("backup create", path=str(backup))
     ctx = Context(
@@ -182,6 +183,18 @@ def test_calc_commands(cli: Cli) -> None:
     assert unknown["error"] == "unknown_calc"
     bad_param = cli.refused("calc run", name="margin", params="price_cents", expect=2)
     assert bad_param["error"] == "bad_param"
+    # Semicolon grammar: list values keep their commas through the CLI.
+    listed = cli.ok(
+        "calc run",
+        name="critical-chain-slack",
+        params="durations=5,3,7,4;deadline_days=25;buffer_days=2",
+    )
+    assert listed["chain_days"] == "19.00"
+    assert listed["verdict"] == "chain_covered"
+    duplicate = cli.refused(
+        "calc run", name="margin", params="price_cents=1000;price_cents=900", expect=2
+    )
+    assert duplicate["error"] == "bad_param"
 
 
 def test_report_commands(factory: Cli) -> None:
