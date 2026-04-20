@@ -9,6 +9,7 @@ data, system and discovery families in declaration order.
 
 from __future__ import annotations
 
+import re
 from datetime import date
 
 from stitchledger import validate as v
@@ -42,15 +43,22 @@ def _calc_list(ctx: Context, values: dict[str, object]) -> Payload:
 
 
 def _calc_run(ctx: Context, values: dict[str, object]) -> Payload:
-    raw_params = values.get("params") or ""
+    # Semicolons separate parameters so comma-separated list values
+    # (decimal_list inputs) survive the CLI; the legacy comma form
+    # still parses where a comma introduces the next name=value.
+    raw_params = str(values.get("params") or "")
     params: dict[str, object] = {}
-    for pair in str(raw_params).split(","):
-        if not pair.strip():
-            continue
-        if "=" not in pair:
-            fail("bad_param", f"parameter {pair!r} must be name=value")
-        name, _, raw = pair.partition("=")
-        params[name.strip()] = raw.strip()
+    for chunk in raw_params.split(";"):
+        for pair in re.split(r",(?=\s*[A-Za-z_][A-Za-z0-9_]*=)", chunk):
+            if not pair.strip():
+                continue
+            if "=" not in pair:
+                fail("bad_param", f"parameter {pair!r} must be name=value")
+            name, _, raw = pair.partition("=")
+            name = name.strip()
+            if name in params:
+                fail("bad_param", f"parameter {name!r} is stated twice", field=name)
+            params[name] = raw.strip()
     return run_calc(v.require_text(values["name"], "name"), params)
 
 
@@ -87,7 +95,7 @@ def core_commands() -> list[Command]:
             (req("name"), opt("params")),
             needs_db=False,
             needs_actor=False,
-            help="run a calculator: --params a=1,b=2",
+            help="run a calculator: --params a=1;b=2 (lists keep commas)",
         ),
         query(
             "search",
