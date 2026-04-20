@@ -142,9 +142,9 @@ def test_shade_risk_continuity_and_ageing(factory: Cli, roll_inspected: Cli) -> 
 
 
 def test_records_coerce_and_reference_edges(factory: Cli) -> None:
-    from stitchledger.records import coerce_field, decimal_of, resolve_ref
+    from stitchledger.records import coerce_field, resolve_ref
     from stitchledger.spec_types import Field
-    from stitchledger.store import Session
+    from stitchledger.store import Session, row_decimal
 
     session = Session.connect(factory.db_path)
     try:
@@ -164,7 +164,7 @@ def test_records_coerce_and_reference_edges(factory: Cli) -> None:
         assert error.code == "missing_reference"
         error = refused_call(resolve_ref, session, "po_lines", "not-a-number", "po_line_id")
         assert error.code == "bad_reference"
-        assert str(decimal_of({"metres": "12.50"}, "metres")) == "12.50"
+        assert str(row_decimal({"metres": "12.50"}, "metres")) == "12.50"
     finally:
         session.close()
 

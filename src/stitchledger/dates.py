@@ -10,10 +10,6 @@ WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", 
 DEFAULT_WEEKEND = frozenset({5, 6})
 
 
-def add_days(day: date, count: int) -> date:
-    return day + timedelta(days=count)
-
-
 def days_between(start: date, end: date) -> int:
     return (end - start).days
 
@@ -56,12 +52,6 @@ def business_days_between(start: date, end: date, weekend: frozenset[int] = DEFA
 
 def week_start(day: date) -> date:
     return day - timedelta(days=day.weekday())
-
-
-def month_bounds(day: date) -> tuple[date, date]:
-    first = day.replace(day=1)
-    nxt = (first + timedelta(days=32)).replace(day=1)
-    return first, nxt - timedelta(days=1)
 
 
 def parse_weekend(text: str) -> frozenset[int]:

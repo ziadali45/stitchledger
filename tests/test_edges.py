@@ -173,7 +173,6 @@ def test_dates_remaining_branches() -> None:
     assert dt.add_business_days(date(2026, 1, 9), 3) == date(2026, 1, 14)
     assert dt.business_days_between(date(2026, 1, 9), date(2026, 1, 9)) == 0
     assert dt.week_start(date(2026, 1, 11)) == date(2026, 1, 5)
-    assert dt.month_bounds(date(2026, 12, 15)) == (date(2026, 12, 1), date(2026, 12, 31))
     assert dt.parse_weekend("mon,mon") == frozenset({0})
     refused_call(dt.parse_weekend, "mon,tue,wed,thu,fri,sat,sun")
     friday_saturday = dt.parse_weekend("fri,sat")

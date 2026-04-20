@@ -8,15 +8,9 @@ import stat
 from pathlib import Path
 
 import pytest
-from tests.conftest import refused_call
+from tests.conftest import migration_digest, refused_call
 
-from stitchledger.migrations import (
-    LATEST_VERSION,
-    MIGRATIONS,
-    TABLES,
-    check_contiguous,
-    migration_hash,
-)
+from stitchledger.migrations import LATEST_VERSION, MIGRATIONS, TABLES, check_contiguous
 from stitchledger.store import Session, check_column, check_table, now_iso
 
 # Frozen DDL pin: editing shipped statements must fail here first.
@@ -51,7 +45,7 @@ def insert_buyer(
 def test_migration_frozen_and_contiguous() -> None:
     check_contiguous()
     assert MIGRATIONS[0][0] == 1
-    assert [(len(stmts), migration_hash(stmts)) for _, stmts in MIGRATIONS] == list(
+    assert [(len(stmts), migration_digest(stmts)) for _, stmts in MIGRATIONS] == list(
         MIGRATION_PINS
     )
     assert LATEST_VERSION == 14
