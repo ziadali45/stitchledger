@@ -8,7 +8,6 @@ Decimal quantities are TEXT columns so exact values survive round-trips.
 
 from __future__ import annotations
 
-import hashlib
 import sqlite3
 
 from stitchledger.errors import fail
@@ -533,10 +532,6 @@ TABLES: frozenset[str] = frozenset(
 )
 
 LATEST_VERSION = MIGRATIONS[-1][0]
-
-
-def migration_hash(statements: tuple[str, ...]) -> str:
-    return hashlib.sha256("\n".join(statements).encode("utf-8")).hexdigest()
 
 
 def current_version(conn: sqlite3.Connection) -> int:

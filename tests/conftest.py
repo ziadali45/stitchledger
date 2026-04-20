@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import io
 import json
 import sqlite3
@@ -17,6 +18,11 @@ from stitchledger.engine import run_calc
 from stitchledger.errors import StitchError
 from stitchledger.pipeline_watches import PIPELINE_KINDS as PIPELINE_KINDS
 from stitchledger.specs import entity
+
+
+def migration_digest(statements: tuple[str, ...]) -> str:
+    """Frozen-DDL pin digest, stated in tests where the pin lives."""
+    return hashlib.sha256("\n".join(statements).encode("utf-8")).hexdigest()
 
 
 def refused_call(fn: Callable[..., object], *args: object, **kwargs: object) -> StitchError:
