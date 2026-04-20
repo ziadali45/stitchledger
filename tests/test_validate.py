@@ -79,6 +79,11 @@ def test_decimal_range() -> None:
     assert v.decimal_range("0", "m", "0", "10", allow_zero=True) == 0
     for raw in ("0", "-1", "11", "abc"):
         refused_call(v.decimal_range, raw, "m", "0", "10")
+    # Plain notation only: no underscores, exponents or infinities.
+    assert v.parse_decimal("-0.5", "m") == Decimal("-0.5")
+    for raw in ("1_000", "1e3", "1E-2", "Infinity", "NaN", "1,000", ""):
+        error = refused_call(v.parse_decimal, raw, "m")
+        assert error.code == "bad_decimal"
 
 
 def test_dates_and_choices() -> None:
