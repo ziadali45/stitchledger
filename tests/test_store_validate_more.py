@@ -7,10 +7,10 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
-from tests.conftest import refused_call
+from tests.conftest import migration_digest, refused_call
 
 from stitchledger import validate as v
-from stitchledger.migrations import MIGRATIONS, check_contiguous, migration_hash
+from stitchledger.migrations import MIGRATIONS, check_contiguous
 from stitchledger.store import (
     Session,
     check_column,
@@ -134,7 +134,7 @@ def test_migration_registry_shape() -> None:
     assert versions == list(range(1, len(versions) + 1))
     for _, statements in MIGRATIONS:
         assert statements
-        assert len(migration_hash(statements)) == 64
+        assert len(migration_digest(statements)) == 64
         for statement in statements:
             assert statement.strip()
             assert "DROP TABLE" not in statement.upper()

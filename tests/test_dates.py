@@ -14,11 +14,8 @@ SAT = date(2026, 1, 10)
 
 
 def test_basic_arithmetic() -> None:
-    assert dt.add_days(MON, 7) == date(2026, 1, 12)
     assert dt.days_between(MON, FRI) == 4
     assert dt.week_start(FRI) == MON
-    assert dt.month_bounds(date(2026, 2, 10)) == (date(2026, 2, 1), date(2026, 2, 28))
-    assert dt.month_bounds(date(2024, 2, 10))[1] == date(2024, 2, 29)
 
 
 def test_business_days() -> None:

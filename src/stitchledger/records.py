@@ -26,7 +26,6 @@ __all__ = [
     "coerce",
     "coerce_field",
     "create_record",
-    "decimal_of",
     "fetch_record",
     "get_record",
     "list_records",
@@ -492,6 +491,3 @@ def require_actor(session: Session, actor: str, permission: str) -> Row:
         )
     return require_actor_row
 
-
-def decimal_of(row: Row, field: str) -> Decimal:
-    return row_decimal(row, field)
