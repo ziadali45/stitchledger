@@ -92,7 +92,9 @@ def list_records(session: Session,
     offset: int = 0) -> Payload:
     limit = v.require_range(limit, "limit", 1, 500)
     offset = v.require_range(offset, "offset", 0, 1_000_000)
-    if status and entity.status_field:
+    if status and not entity.status_field:
+        fail("no_status", f"{entity.name} records have no status to filter by", field="status")
+    if status:
         v.require_choice(status, "status", entity.statuses)
     pattern = f"%{v.escape_like(search)}%" if search else ""
     searchable = [name for name in ("code", "name", "colour", "item_code") if entity.field(name)]
