@@ -8,6 +8,9 @@ from tests.conftest import PIPELINE_KINDS, Cli, refused_call
 
 from stitchledger import dates as dt
 from stitchledger import validate as v
+from stitchledger.records import list_records
+from stitchledger.specs import entity
+from stitchledger.store import Session
 
 
 def test_po_and_style_transition_paths(factory: Cli) -> None:
@@ -53,6 +56,13 @@ def test_list_status_validation_and_search(factory: Cli) -> None:
     assert none["total"] == 0
     by_status = factory.ok("purchase-order list", status="confirmed")
     assert by_status["total"] == 1
+    # Status-less entities refuse a status filter instead of ignoring it.
+    statusless_code, _, _ = factory.text("po-line list", status="confirmed", actor=None)
+    assert statusless_code == 2
+    with Session.connect(factory.db_path) as session:
+        error = refused_call(list_records, session, entity("po-line"), status="confirmed")
+    assert error.code == "no_status"
+    assert error.exit_code == 2
     empty_status = factory.ok("purchase-order list", status="cancelled")
     assert empty_status["total"] == 0
 
