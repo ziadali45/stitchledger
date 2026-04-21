@@ -179,4 +179,156 @@ def exposure_quotient_sum(values: Values) -> CalcResult:
     }
 
 
+
+@C("machines:i tested:i interval_days:i days_since_test:i")
+def machine_stop_test_cover(values: Values) -> CalcResult:
+    """Emergency-stop test coverage against the test interval.
+
+    Coverage and recency are judged together: every machine
+    tested once, long past the interval, is not cover, and the
+    untested count states the exposure the percentage smooths.
+    """
+    machines = values.positive_int("machines")
+    tested = values.nonnegative_int("tested")
+    interval = values.positive_int("interval_days")
+    since = values.nonnegative_int("days_since_test")
+    if tested > machines:
+        raise out_of_range("tested cannot exceed machines", field="tested")
+    overdue_days = max(since - interval, 0)
+    if tested < machines and overdue_days:
+        verdict = "stop_tests_overdue"
+    elif tested < machines:
+        verdict = "stop_tests_partial"
+    elif overdue_days:
+        verdict = "stop_tests_stale"
+    else:
+        verdict = "stop_tests_current"
+    return verdict, { "machines": machines,
+        "tested": tested,
+        "untested": machines - tested,
+        "test_coverage_pct": pct(Decimal(tested), Decimal(machines)),
+        "days_since_test": since,
+        "overdue_days": overdue_days,
+        "next_test_in_days": max(interval - since, 0),
+    }
+
+
+@C("floor_area_m2 area_per_unit_m2 extinguishers:i")
+def extinguisher_area_cover(values: Values) -> CalcResult:
+    """Extinguishers required by floor area against those mounted.
+
+    Required units round up, because the last part-area still
+    needs its own unit within reach; the actual area each mounted
+    unit must cover states how thin the present spread is.
+    """
+    area = values.positive("floor_area_m2")
+    per_unit = values.positive("area_per_unit_m2")
+    mounted = values.nonnegative_int("extinguishers")
+    required = ceil(area / per_unit)
+    shortfall = max(required - mounted, 0)
+    if shortfall:
+        verdict = "extinguishers_short"
+    elif mounted == required:
+        verdict = "extinguishers_exact"
+    else:
+        verdict = "extinguishers_covered"
+    return verdict, { "floor_area_m2": v.quantize(area),
+        "required_extinguishers": required,
+        "mounted_extinguishers": mounted,
+        "shortfall": shortfall,
+        "actual_area_per_unit_m2": (
+            v.quantize(area / mounted) if mounted else v.quantize(area)
+        ),
+        "cover_pct": pct(Decimal(mounted), Decimal(required)),
+    }
+
+
+@C("expiring_by_month:t trainers:i seats_per_month:i")
+def safety_training_expiry_wave(values: Values) -> CalcResult:
+    """Safety-training expiries by month against trainer capacity.
+
+    Expiries bunch after an intake; months where the wave beats
+    seat capacity are counted before the lapse happens, and the
+    peak month is named so sessions can move earlier.
+    """
+    expiring = values.int_list("expiring_by_month")
+    trainers = values.positive_int("trainers")
+    seats = values.positive_int("seats_per_month")
+    capacity = trainers * seats
+    peak = max(expiring)
+    over = sum(1 for count in expiring if count > capacity)
+    if over == 0:
+        verdict = "expiry_wave_covered"
+    elif over == 1:
+        verdict = "expiry_wave_peak"
+    else:
+        verdict = "expiry_wave_over_capacity"
+    return verdict, { "months": len(expiring),
+        "total_expiring": sum(expiring),
+        "monthly_capacity": capacity,
+        "peak_expiring": peak,
+        "peak_month": expiring.index(peak) + 1,
+        "months_over_capacity": over,
+        "peak_shortfall": max(peak - capacity, 0),
+    }
+
+
+@C("aisle_widths_cm:t minimum_cm")
+def aisle_clearance_audit(values: Values) -> CalcResult:
+    """Measured aisle widths against the stated minimum clearance.
+
+    The narrowest aisle governs evacuation and trolley movement,
+    not the average; widths below minimum are counted with the
+    worst shortfall so one blocked pinch point cannot hide.
+    """
+    widths = values.decimal_list("aisle_widths_cm")
+    minimum = values.positive("minimum_cm")
+    if any(width <= 0 for width in widths):
+        raise out_of_range("aisle_widths_cm entries must be positive", field="aisle_widths_cm")
+    narrowest = min(widths)
+    below = [width for width in widths if width < minimum]
+    if not below:
+        verdict = "aisles_clear"
+    elif len(below) == 1:
+        verdict = "aisle_pinch_point"
+    else:
+        verdict = "aisles_constricted"
+    return verdict, { "aisles_measured": len(widths),
+        "minimum_cm": v.quantize(minimum),
+        "narrowest_cm": v.quantize(narrowest),
+        "mean_width_cm": v.quantize(sum(widths, Decimal(0)) / len(widths)),
+        "aisles_below_minimum": len(below),
+        "worst_shortfall_cm": v.quantize(minimum - narrowest) if below else Decimal("0.00"),
+        "below_share_pct": pct(Decimal(len(below)), Decimal(len(widths))),
+    }
+
+
+@C("machines:i lock_sets:i locks_per_machine:i")
+def lockout_set_cover(values: Values) -> CalcResult:
+    """Lockout sets held against machines needing isolation.
+
+    A machine under maintenance needs its full lock count, not a
+    share of one; sets required round up per machine and the
+    machines that could not be isolated at once are stated.
+    """
+    machines = values.positive_int("machines")
+    sets = values.nonnegative_int("lock_sets")
+    per_machine = values.positive_int("locks_per_machine")
+    locks_needed = machines * per_machine
+    isolatable = sets // per_machine
+    if sets >= locks_needed:
+        verdict = "lockout_covered"
+    elif isolatable * 2 >= machines:
+        verdict = "lockout_partial"
+    else:
+        verdict = "lockout_short"
+    return verdict, { "machines": machines,
+        "locks_needed": locks_needed,
+        "lock_sets_held": sets,
+        "lock_shortfall": max(locks_needed - sets, 0),
+        "machines_isolatable_at_once": min(isolatable, machines),
+        "cover_pct": pct(Decimal(sets), Decimal(locks_needed)),
+    }
+
+
 SAFETY_DEPTH_CALCS = calcs_from(__name__)
