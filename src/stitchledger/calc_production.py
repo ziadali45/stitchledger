@@ -24,6 +24,7 @@ from stitchledger.calc_material_models import MATERIAL_MODEL_CALCS
 from stitchledger.calc_operations_models import OPERATIONS_MODEL_CALCS
 from stitchledger.calc_pattern_models import MATERNITY_PATTERN_CALCS, PATTERN_MODEL_CALCS
 from stitchledger.calc_people import PEOPLE_CALCS
+from stitchledger.calc_people_depth import PEOPLE_DEPTH_CALCS
 from stitchledger.calc_people_models import PEOPLE_MODEL_CALCS
 from stitchledger.calc_printing_models import (
     DTG_PRINTING_MODELS_CALCS,
@@ -185,6 +186,7 @@ PRODUCTION_CALCS = (
     + THERMAL_MATERIAL_CALCS
     + PEOPLE_CALCS
     + PEOPLE_MODEL_CALCS
+    + PEOPLE_DEPTH_CALCS
     + UNIFORM_PEOPLE_CALCS
     + SPORT_KIT_CALCS
     + COURT_KIT_CALCS
