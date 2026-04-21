@@ -322,8 +322,7 @@ class Session:
     def __enter__(self) -> Session:
         return self
 
-    def __exit__(
-        self,
+    def __exit__( self,
         exc_type: type[BaseException] | None,
         exc: BaseException | None,
         tb: TracebackType | None) -> None:
@@ -384,13 +383,11 @@ class Session:
         bound = params if isinstance(params, dict) else tuple(params)
         return self._conn.execute(sql, bound)
 
-    def fetchall(
-        self, sql: str, params: Sequence[Value] | dict[str, Value] = ()
+    def fetchall( self, sql: str, params: Sequence[Value] | dict[str, Value] = ()
     ) -> list[dict[str, object]]:
         return [dict(row) for row in self.execute(sql, params).fetchall()]
 
-    def fetchone(
-        self, sql: str, params: Sequence[Value] | dict[str, Value] = ()
+    def fetchone( self, sql: str, params: Sequence[Value] | dict[str, Value] = ()
     ) -> dict[str, object] | None:
         fetchone_row = self.execute(sql, params).fetchone()
         return dict(fetchone_row) if fetchone_row is not None else None
@@ -427,14 +424,12 @@ class Session:
     def audit(
         self, actor: str, action: str, entity: str, entity_id: int = 0, detail: str = "") -> None:
         actor = self._resolve_actor(actor)
-        self.execute(
-            "INSERT INTO audit_log(actor, action, entity, entity_id, detail, created_at)"
+        self.execute( "INSERT INTO audit_log(actor, action, entity, entity_id, detail, created_at)"
             " VALUES (?, ?, ?, ?, ?, ?)",
             (actor, action, entity, entity_id, detail, now_iso()),
         )
 
-    def insert(
-        self,
+    def insert( self,
         table: str,
         values: dict[str, Value], *,
         action: str,
@@ -456,8 +451,7 @@ class Session:
                 self.audit(actor, action, table, row_id, str(values.get("code") or ""))
             return row_id
 
-    def update(
-        self,
+    def update( self,
         table: str,
         row_id: int,
         values: dict[str, Value], *,
@@ -507,8 +501,7 @@ class Session:
             )
             self.audit(actor, action, table, row_id, changes + (f" | {detail}" if detail else ""))
 
-    def transition(
-        self,
+    def transition( self,
         table: str,
         row_id: int,
         to_status: str, *,
@@ -549,8 +542,7 @@ class Session:
         try:
             return int(raw)
         except ValueError:
-            raise unusable(
-                "corrupt_setting", f"setting {key} is not an integer: {raw!r}", key=key
+            raise unusable( "corrupt_setting", f"setting {key} is not an integer: {raw!r}", key=key
             ) from None
 
     def setting_decimal(self, key: str, default: str) -> Decimal:
@@ -561,8 +553,7 @@ class Session:
         try:
             return Decimal(raw)
         except InvalidOperation:
-            raise unusable(
-                "corrupt_setting", f"setting {key} is not a decimal: {raw!r}", key=key
+            raise unusable( "corrupt_setting", f"setting {key} is not a decimal: {raw!r}", key=key
             ) from None
 
     def set_setting(self, key: str, value: str, *, actor: str = "") -> None:
@@ -574,8 +565,7 @@ class Session:
         """
         with self.transaction():
             before = self.fetchone("SELECT value FROM settings WHERE key = ?", (key,))
-            self.execute(
-                "INSERT INTO settings(key, value) VALUES (?, ?)"
+            self.execute( "INSERT INTO settings(key, value) VALUES (?, ?)"
                 " ON CONFLICT(key) DO UPDATE SET value = excluded.value",
                 (key, value),
             )

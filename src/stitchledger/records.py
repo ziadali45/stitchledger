@@ -22,8 +22,7 @@ from stitchledger.store import Session, Value, now_iso, row_decimal, row_int, ro
 
 Row = dict[str, object]
 
-__all__ = [
-    "coerce",
+__all__ = [ "coerce",
     "coerce_field",
     "create_record",
     "fetch_record",
@@ -47,8 +46,7 @@ def fetch_record(session: Session, entity_name: str, key: object) -> Row:
     return get_record(session, _entity(entity_name), key)
 
 
-def create_record(session: Session,
-    entity: Entity,
+def create_record(session: Session, entity: Entity,
     raw: dict[str, object], *,
     actor: str = "",
     internal: bool = False,
@@ -71,8 +69,7 @@ def create_record(session: Session,
     with session.transaction():
         values = coerce(session, entity, raw)
         if entity.has_code:
-            clash = session.fetchone(
-                f"SELECT id FROM {entity.table} WHERE code = ?",  # noqa: S608
+            clash = session.fetchone( f"SELECT id FROM {entity.table} WHERE code = ?",  # noqa: S608
                 (values["code"],),
             )
             if clash is not None:
@@ -348,8 +345,7 @@ def _sample_reassign(
 
 
 def _other_active_admins(session: Session, actor_id: int) -> int:
-    return session.scalar_int(
-        "SELECT COUNT(*) AS n FROM actors WHERE role = 'admin'"
+    return session.scalar_int( "SELECT COUNT(*) AS n FROM actors WHERE role = 'admin'"
         " AND status = 'active' AND id != ?",
         (actor_id,),
     )
@@ -358,8 +354,7 @@ def _other_active_admins(session: Session, actor_id: int) -> int:
 def _last_admin(
     session: Session, entity: Entity, current: Row, merged: Row, changed: frozenset[str]) -> None:
     """Demoting the last active admin would lock out administration."""
-    if (
-        "role" in changed
+    if ( "role" in changed
         and row_text(current, "role") == "admin"
         and row_text(current, "status") == "active"
         and _other_active_admins(session, row_int(current, "id")) == 0 ):
@@ -397,8 +392,7 @@ def update_record(
         fail("empty_update", "no fields to update")
     for name in entity.guarded_fields:
         if name in raw:
-            fail("guarded_field",
-                f"{entity.name} {name} is set by its domain command, not update",
+            fail("guarded_field", f"{entity.name} {name} is set by its domain command, not update",
                 field=name,
             )
     for forbidden in ("code", entity.status_field):
@@ -417,8 +411,7 @@ def update_record(
         )
         for validator_name in entity.update_validators:
             UPDATE_VALIDATOR_FNS[validator_name](session, entity, current, merged, changed)
-        session.update(entity.table,
-            row_int(current, "id"),
+        session.update(entity.table, row_int(current, "id"),
             values,
             action=f"{entity.name}.update", actor=actor,
             expect={name: cast(Value, current.get(name)) for name in values},
@@ -426,8 +419,7 @@ def update_record(
         return get_record(session, entity, row_int(current, "id"))
 
 
-def transition_record(session: Session,
-    entity: Entity,
+def transition_record(session: Session, entity: Entity,
     key: object,
     to_status: str, *,
     actor: str = "",
@@ -448,8 +440,7 @@ def transition_record(session: Session,
         current = get_record(session, entity, key)
         current_status = row_text(current, entity.status_field)
         allowed = entity.transitions.get(current_status, ())
-        if (
-            entity.name == "actor"
+        if ( entity.name == "actor"
             and to_status == "suspended"
             and row_text(current, "role") == "admin"
             and _other_active_admins(session, row_int(current, "id")) == 0 ):
@@ -461,8 +452,7 @@ def transition_record(session: Session,
             raise bad_transition(f"{entity.name} cannot move {current_status} -> {to_status}",
                 **{"from": current_status, "to": to_status, "allowed": list(allowed)},
             )
-        session.update(entity.table,
-            row_int(current, "id"),
+        session.update(entity.table, row_int(current, "id"),
             {entity.status_field: to_status},
             action=f"{entity.name}.transition", actor=actor,
             expect={entity.status_field: current_status},

@@ -47,8 +47,7 @@ from stitchledger.render import Payload
 
 
 def _matrix_allocate(ctx: Context, values: dict[str, object]) -> Payload:
-    return allocate_matrix(
-        ctx.db(),
+    return allocate_matrix( ctx.db(),
         ref(ctx, "purchase_orders", values),
         colour=str(values["colour"]),
         ratio_spec=str(values["ratios"]),
@@ -72,8 +71,7 @@ def ops_commands() -> list[Command]:
             consumption_by_size,
             {"args": (KEY, opt("base_size", "M"), req("base_consumption"))},
         ),
-        write(
-            "purchase-order matrix-allocate",
+        write( "purchase-order matrix-allocate",
             _matrix_allocate,
             (KEY, req("colour"), req("ratios"), Arg("replace", kind="bool")),
             help="allocate PO quantity to sizes by ratio, exact total",
@@ -85,8 +83,7 @@ def ops_commands() -> list[Command]:
             "fabric shade-plan",
             shade_allocation,
             {
-            "args": (
-            req("fabric_code"),
+            "args": ( req("fabric_code"),
             req("colour"),
             req("required_m"),
             Arg("allow_mixed_shade", kind="bool"),
@@ -155,16 +152,14 @@ def ops_commands() -> list[Command]:
             freight_quote_board,
             ("stale_quotes_present", "lane_without_live_quote"),
         ),
-        finance(
-            "lc-milestone claim",
+        finance( "lc-milestone claim",
             lambda ctx, values: move_lc_milestone(
                 ctx.db(), values["key"], to_status="claimed", actor=ctx.actor
             ),
             (KEY,),
             help="claim a due LC milestone",
                 ),
-        finance(
-            "lc-milestone pay",
+        finance( "lc-milestone pay",
             lambda ctx, values: move_lc_milestone(
                 ctx.db(), values["key"], to_status="paid", actor=ctx.actor
             ),
@@ -196,8 +191,7 @@ def ops_commands() -> list[Command]:
             "planning capacity",
             capacity_by_week,
             {
-            "args": (
-            req("from_date"),
+            "args": ( req("from_date"),
             num("weeks", 8),
             num("efficiency_bp", 8000),
             num("working_days", 5),

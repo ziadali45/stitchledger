@@ -31,8 +31,7 @@ from stitchledger.command_types import (
     req,
 )
 
-__all__ = [
-    "Arg",
+__all__ = [ "Arg",
     "Command",
     "CommandRow",
     "Context",
@@ -66,8 +65,7 @@ def _add_arguments(parser: argparse.ArgumentParser, command: Command) -> None:
                 arg.flag, dest=arg.name, help=help_text, action="store_true", default=False
             )
         elif arg.kind == "int":
-            parser.add_argument(
-                arg.flag,
+            parser.add_argument( arg.flag,
                 dest=arg.name,
                 help=help_text,
                 type=int,
@@ -75,8 +73,7 @@ def _add_arguments(parser: argparse.ArgumentParser, command: Command) -> None:
                 required=arg.required,
             )
         elif arg.choices:
-            parser.add_argument(
-                arg.flag,
+            parser.add_argument( arg.flag,
                 dest=arg.name,
                 help=help_text,
                 default=arg.default,
@@ -169,8 +166,7 @@ def _complete_idempotent(ctx: Context, key: str, payload: Payload, code: int) ->
     stored = {name: value for name, value in payload.items() if name != "idempotent_replay"}
     stored["_exit_code"] = code
     with session.transaction():
-        session.execute(
-            "UPDATE idempotency_keys SET outcome_json = ? WHERE key = ?",
+        session.execute( "UPDATE idempotency_keys SET outcome_json = ? WHERE key = ?",
             (json.dumps(stored, default=str), key),
         )
 

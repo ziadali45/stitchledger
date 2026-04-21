@@ -12,8 +12,7 @@ from __future__ import annotations
 from stitchledger import report_types as rt
 from stitchledger.report_types import Report, reports
 
-PLANNING_REPORTS: tuple[Report, ...] = (
-    reports(
+PLANNING_REPORTS: tuple[Report, ...] = ( reports(
         "plan-tna-order-risk | Milestone completion and overdue load by open order | SELECT "
         "po.code AS po, po.ship_date, "
         "CAST(julianday(po.ship_date) - julianday(:as_of) AS INTEGER) AS days_to_ship, "
@@ -41,8 +40,7 @@ PLANNING_REPORTS: tuple[Report, ...] = (
         "SUM(CASE WHEN status IN ('pending','blocked') AND planned_date < :as_of "
         "THEN 1 ELSE 0 END) AS overdue, "
         "SUM(CASE WHEN status = 'blocked' THEN 1 ELSE 0 END) AS blocked, "
-        + rt.pct(
-            "SUM(CASE WHEN status IN ('pending','blocked') AND planned_date < :as_of "
+        + rt.pct( "SUM(CASE WHEN status IN ('pending','blocked') AND planned_date < :as_of "
             "THEN 1 ELSE 0 END)",
             "SUM(CASE WHEN status IN ('pending','blocked') THEN 1 ELSE 0 END)",
             "overdue_pct",
@@ -97,8 +95,7 @@ PLANNING_REPORTS: tuple[Report, ...] = (
         "sl.operators * sl.shift_minutes AS capacity_minutes, "
         "(SELECT COUNT(*) FROM line_operators lo WHERE lo.line_id = sl.id "
         "AND lo.status = 'active') AS roster, "
-        + rt.pct(
-            "(SELECT COUNT(*) FROM line_operators lo WHERE lo.line_id = sl.id "
+        + rt.pct( "(SELECT COUNT(*) FROM line_operators lo WHERE lo.line_id = sl.id "
             "AND lo.status = 'active')",
             "sl.operators",
             "roster_pct",
@@ -153,8 +150,7 @@ PLANNING_REPORTS: tuple[Report, ...] = (
         "AND c.status != 'held'), 0) AS packed_pieces, "
         "COALESCE((SELECT SUM(sh.quantity) FROM shipments sh WHERE sh.po_id = po.id "
         "AND sh.status != 'cancelled'), 0) AS shipped_pieces, "
-        + rt.pct(
-            "COALESCE((SELECT SUM(sh.quantity) FROM shipments sh WHERE sh.po_id = po.id "
+        + rt.pct( "COALESCE((SELECT SUM(sh.quantity) FROM shipments sh WHERE sh.po_id = po.id "
             "AND sh.status != 'cancelled'), 0)",
             "po.quantity",
             "shipped_pct",

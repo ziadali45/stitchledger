@@ -33,24 +33,21 @@ def validate_period(value: object) -> str:
 
 def _line_period_totals(session: Session, line_id: int, period: str) -> Payload:
     """Produced/defects for a line in a month, one aggregate query."""
-    row = session.fetch_aggregate(
-        "SELECT COALESCE(SUM(produced), 0) AS produced,"
+    row = session.fetch_aggregate( "SELECT COALESCE(SUM(produced), 0) AS produced,"
         " COALESCE(SUM(defects), 0) AS defects, COUNT(*) AS entries"
         " FROM production_entries WHERE line_id = ? AND substr(entry_date, 1, 7) = ?",
         (line_id, period),
     )
     produced = row_int(row, "produced")
     defects = row_int(row, "defects")
-    return {"produced": produced,
-        "defects": defects,
+    return {"produced": produced, "defects": defects,
         "entries": row_int(row, "entries"),
         "dhu": (Decimal(defects) * 100 / produced) if produced else Decimal(0),
     }
 
 
 def _operators(session: Session, line_id: int) -> list[Payload]:
-    return session.fetchall(
-        "SELECT operator_code, name, efficiency_bp FROM line_operators"
+    return session.fetchall( "SELECT operator_code, name, efficiency_bp FROM line_operators"
         " WHERE line_id = ? AND status = 'active' ORDER BY operator_code",
         (line_id,),
     )
@@ -107,8 +104,7 @@ def create_payout(session: Session, raw: dict[str, object], *, actor: str = "") 
         create_payout_amount, reason = _payout_amount(
             scheme, operator, create_payout_share, Decimal(str(totals["dhu"]))
         )
-        record = create_record(session,
-            entity("incentive-payout"),
+        record = create_record(session, entity("incentive-payout"),
             {
                 **raw,
                 "period": period,
@@ -166,8 +162,7 @@ def calculate_payouts(
                 }
             )
     calculate_payouts_total = sum(row_int(row, "amount_cents") for row in created)
-    return ("calculated" if created else "nothing_new"), {
-        "scheme_code": scheme["code"],
+    return ("calculated" if created else "nothing_new"), { "scheme_code": scheme["code"],
         "line_code": line_row["code"],
         "period": period,
         "created": created,
@@ -227,8 +222,7 @@ def payout_summary(session: Session, *, period: str) -> BoardResult:
         for row in payout_rows
     ]
     payout_summary_total = sum(row_int(row, "amount_cents") for row in summary)
-    return ("summarised" if summary else "empty"), {
-        "period": period,
+    return ("summarised" if summary else "empty"), { "period": period,
         "rows": summary,
         "total_cents": payout_summary_total,
         "total_usd": v.format_money(payout_summary_total),
@@ -271,8 +265,7 @@ def scheme_simulation(
             }
         )
     scheme_simulation_total = sum(row_int(row, "amount_cents") for row in scheme_simulation_rows)
-    return "simulated", {
-        "scheme_code": scheme["code"],
+    return "simulated", { "scheme_code": scheme["code"],
         "period": period,
         "rate_multiplier_bp": multiplier,
         "simulated_rate_cents": simulated["rate_cents_per_piece"],

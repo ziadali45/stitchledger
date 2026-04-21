@@ -84,8 +84,7 @@ def roll_test_summary(session: Session, roll_id: int) -> BoardResult:
     }
 
 
-def shade_allocation(session: Session, *,
-    fabric_code: str,
+def shade_allocation(session: Session, *, fabric_code: str,
     colour: str,
     required_m: object,
     allow_mixed_shade: bool = False) -> BoardResult:
@@ -137,8 +136,7 @@ def shade_allocation(session: Session, *,
     if covering:
         lot = min(covering, key=lambda name: (lot_free[name], name))
         candidates = sorted(shade_allocation_lots[lot], key=lambda r: -r.free_m)
-        return "covered", {
-            "fabric_code": fabric_code,
+        return "covered", { "fabric_code": fabric_code,
             "colour": colour,
             "required_m": str(required),
             "shade_lots": [lot],
@@ -147,14 +145,12 @@ def shade_allocation(session: Session, *,
             "shortfall_m": "0",
         }
     if allow_mixed_shade and total_free >= required:
-        candidates = [
-            r
+        candidates = [ r
             for lot in sorted(shade_allocation_lots)
             for r in sorted(shade_allocation_lots[lot], key=lambda r: -r.free_m)
         ]
         plan = plan_from(candidates)
-        return "covered", {
-            "fabric_code": fabric_code,
+        return "covered", { "fabric_code": fabric_code,
             "colour": colour,
             "required_m": str(required),
             "shade_lots": sorted({str(row["shade_lot"]) for row in plan}),
@@ -163,8 +159,7 @@ def shade_allocation(session: Session, *,
             "shortfall_m": "0",
         }
     usable = total_free if allow_mixed_shade else max(lot_free.values(), default=Decimal(0))
-    return "short", {
-        "fabric_code": fabric_code,
+    return "short", { "fabric_code": fabric_code,
         "colour": colour,
         "required_m": str(required),
         "shade_lots": sorted(shade_allocation_lots),
@@ -176,8 +171,7 @@ def shade_allocation(session: Session, *,
     }
 
 
-__all__ = [
-    "close_fabric_test",
+__all__ = [ "close_fabric_test",
     "remnant_stock",
     "return_remnant",
     "roll_test_summary",

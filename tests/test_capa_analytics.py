@@ -15,8 +15,7 @@ from stitchledger.domain_capa_analytics import severity_exposure
 
 
 def finding(factory: Cli, code: str, category: str, severity: str, due: str = "2026-04-15") -> None:
-    factory.audit_finding(
-        code,
+    factory.audit_finding( code,
         category=category,
         severity=severity,
         description=f"{category} finding {code}",
@@ -30,8 +29,7 @@ def action(factory: Cli, code: str, finding_code: str, due: str, owner: str) -> 
     )
 
 
-@pytest.mark.parametrize(
-    ("days", "bucket"),
+@pytest.mark.parametrize( ("days", "bucket"),
     [
         (-30, "not_due"),
         (0, "not_due"),

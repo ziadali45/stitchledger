@@ -60,8 +60,7 @@ def _insert_accrual(session: Session,
     # Each row carries the incremental week charge so summing rows
     # never double-counts earlier weeks.
     prior = accrual_amount(value, penalty_bp, week_no - 1, cap_bp)
-    record = create_record(session,
-        entity("penalty-accrual"),
+    record = create_record(session, entity("penalty-accrual"),
         {**raw, "amount_cents": amount - prior},
         internal=True,
     )
@@ -114,8 +113,7 @@ def accrue_penalties(session: Session, *, as_of: date, actor: str) -> Payload:
             " ORDER BY ship_date, code",
             (as_of.isoformat(),),
         )
-        existing = {
-            (row_int(row, "po_id"), row_int(row, "week_no"))
+        existing = { (row_int(row, "po_id"), row_int(row, "week_no"))
             for row in session.fetchall("SELECT po_id, week_no FROM penalty_accruals")
         }
         cap_bp = _cap_bp(session)
@@ -146,8 +144,7 @@ def accrue_penalties(session: Session, *, as_of: date, actor: str) -> Payload:
                     }
                 )
     total = sum(row_int(row, "amount_cents") for row in created)
-    return dated_payload( as_of,
-        created=created,
+    return dated_payload( as_of, created=created,
         created_count=len(created),
         created_cents=total,
         created_usd=v.format_money(total),
@@ -218,8 +215,7 @@ def issue_debit_note(session: Session, raw: dict[str, object], *, actor: str) ->
     """Invoice every accrued penalty week of an order on one debit note."""
     with session.transaction():
         issue_debit_order = fetch_record(session, "purchase-order", raw.get("po_id"))
-        accrued = session.fetchall(
-            "SELECT id, amount_cents FROM penalty_accruals"
+        accrued = session.fetchall( "SELECT id, amount_cents FROM penalty_accruals"
             " WHERE po_id = ? AND status = 'accrued' ORDER BY week_no",
             (row_int(issue_debit_order, "id"),),
         )
@@ -252,8 +248,7 @@ def settle_debit_note(session: Session, note_id: int, *, amount: str, actor: str
             raise bad_transition(f"debit note is {note['status']}; only accepted can settle")
         outstanding = row_int(note, "amount_cents") - row_int(note, "paid_cents")
         if cents > outstanding:
-            refuse("overpayment",
-                f"payment exceeds outstanding {v.format_money(outstanding)}",
+            refuse("overpayment", f"payment exceeds outstanding {v.format_money(outstanding)}",
                 outstanding_cents=outstanding,
             )
         paid = row_int(note, "paid_cents") + cents
@@ -295,8 +290,7 @@ def _settle_note_accruals(session: Session, note: dict[str, object]) -> int:
         (row_int(note, "po_id"), f"%| debit-note id={note_id}"),
     )
     if not scoped:
-        invoiced = session.fetchall(
-            "SELECT id, amount_cents FROM penalty_accruals"
+        invoiced = session.fetchall( "SELECT id, amount_cents FROM penalty_accruals"
             " WHERE po_id = ? AND status = 'invoiced' ORDER BY week_no, id",
             (row_int(note, "po_id"),),
         )
