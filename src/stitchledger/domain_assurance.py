@@ -56,8 +56,7 @@ def certificate_expiry(session: Session, *, as_of: date, warn_days: int = 90) ->
     certificate_expiry_verdict = (
         "expired_present" if expired else "expiring_soon" if expiring else "all_valid"
     )
-    return dated_payload( as_of,
-        warn_days=warn,
+    return dated_payload( as_of, warn_days=warn,
         certificates=certificates,
         expired=expired,
         expiring=expiring,
@@ -68,8 +67,7 @@ def certificate_expiry(session: Session, *, as_of: date, warn_days: int = 90) ->
 def buyer_compliance(session: Session, buyer_id: int, *, as_of: date) -> BoardResult:
     """Audit readiness for one buyer: findings, CAPA and certificates."""
     buyer = fetch_record(session, "buyer", buyer_id)
-    findings = session.fetchall(
-        "SELECT severity, status, COUNT(*) AS findings,"
+    findings = session.fetchall( "SELECT severity, status, COUNT(*) AS findings,"
         " SUM(CASE WHEN due_date < ? THEN 1 ELSE 0 END) AS overdue"
         " FROM audit_findings WHERE buyer_id = ?"
         " AND status IN ('open', 'corrective_action')"
@@ -81,8 +79,7 @@ def buyer_compliance(session: Session, buyer_id: int, *, as_of: date) -> BoardRe
         row_int(row, "findings") for row in findings if row["severity"] == "critical"
     )
     overdue_findings = sum(row_int(row, "overdue") for row in findings)
-    capa = session.fetch_aggregate(
-        "SELECT COUNT(*) AS open_actions,"
+    capa = session.fetch_aggregate( "SELECT COUNT(*) AS open_actions,"
         " COALESCE(SUM(CASE WHEN c.due_date < ? THEN 1 ELSE 0 END), 0) AS overdue_actions"
         + dd.CAPA_FINDING_FROM +
         " WHERE f.buyer_id = ? AND c.status NOT IN ('done', 'verified')",
@@ -100,8 +97,7 @@ def buyer_compliance(session: Session, buyer_id: int, *, as_of: date) -> BoardRe
         buyer_compliance_verdict = "attention"
     else:
         buyer_compliance_verdict = "audit_ready"
-    return buyer_compliance_verdict, dated_payload( as_of,
-        buyer=buyer["code"],
+    return buyer_compliance_verdict, dated_payload( as_of, buyer=buyer["code"],
         open_orders=open_orders,
         open_findings=open_findings,
         critical_open=critical_open,
@@ -131,8 +127,7 @@ _CASH_ITEMS = (
     " SELECT due_date, amount_cents, 'lc' FROM lc_milestones"
     " WHERE status IN ('pending', 'due', 'overdue')"
 )
-_WEEK_OF = (
-    "date(due_date, '-' || ((CAST(strftime('%w', due_date) AS INTEGER) + 6) % 7)"
+_WEEK_OF = ( "date(due_date, '-' || ((CAST(strftime('%w', due_date) AS INTEGER) + 6) % 7)"
     " || ' days')"
 )
 
@@ -142,8 +137,7 @@ def _cash_forecast_derived(session: Session, *, as_of: date, weeks: int = 8) -> 
     week_count = v.require_range(v.parse_int(weeks, "weeks"), "weeks", 1, 52)
     monday = as_of - timedelta(days=as_of.weekday())
     horizon_end = monday + timedelta(weeks=week_count)
-    totals = session.fetch_aggregate(
-        f"WITH items AS ({_CASH_ITEMS})"  # noqa: S608
+    totals = session.fetch_aggregate( f"WITH items AS ({_CASH_ITEMS})"  # noqa: S608
         " SELECT"
         f"  COALESCE(SUM(CASE WHEN {_WEEK_OF} < ? THEN amount END), 0)"
         "    AS overdue_cents,"
@@ -152,8 +146,7 @@ def _cash_forecast_derived(session: Session, *, as_of: date, weeks: int = 8) -> 
         " FROM items",
         (monday.isoformat(), horizon_end.isoformat()),
     )
-    return {"week_count": week_count,
-        "monday": monday.isoformat(),
+    return {"week_count": week_count, "monday": monday.isoformat(),
         "horizon_end": horizon_end.isoformat(),
         "overdue_cents": row_int(totals, "overdue_cents"),
         "beyond_cents": row_int(totals, "beyond_cents"),

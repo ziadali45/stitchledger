@@ -39,8 +39,7 @@ from stitchledger.errors import fail, out_of_range, refuse
 
 # Declared calculator arithmetic lives in calc_expr and is
 # re-exported here: calculator modules import one engine home.
-__all__ = [
-    "KJ_PER_KWH",
+__all__ = [ "KJ_PER_KWH",
     "PER_METRE",
     "PI",
     "STEAM_MJ_PER_KG",
@@ -282,8 +281,7 @@ class CalcGroup:
             # Summary is the function docstring: one home per text.
             doc = (fn.__doc__ or "").strip()
             summary = doc.splitlines()[0] if doc else ""
-            self._rows.append(
-                Calc(
+            self._rows.append( Calc(
                     name=name or fn.__name__.replace("_", "-"),
                     group=self.group,
                     params=declared,

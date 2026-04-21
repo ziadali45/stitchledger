@@ -46,8 +46,7 @@ def critical_chain_slack(values: Values) -> CalcResult:
         verdict = "chain_tight"
     else:
         verdict = "chain_covered"
-    return verdict, {
-        "tasks": len(durations),
+    return verdict, { "tasks": len(durations),
         "chain_days": v.quantize(chain),
         "longest_task_days": v.quantize(longest),
         "longest_share_pct": pct(longest, chain),
@@ -78,8 +77,7 @@ def parallel_path_merge(values: Values) -> CalcResult:
         verdict = "path_b_critical"
     else:
         verdict = "paths_balanced"
-    return verdict, {
-        "path_a_days": v.quantize(path_a),
+    return verdict, { "path_a_days": v.quantize(path_a),
         "path_b_days": v.quantize(path_b),
         "finish_day": v.quantize(finish),
         "shorter_path_float_days": v.quantize(abs(path_a - path_b)),
@@ -107,8 +105,7 @@ def milestone_slip_ladder(values: Values) -> CalcResult:
         verdict = "milestone_watch"
     else:
         verdict = "milestone_held"
-    return verdict, {
-        "milestones": milestones,
+    return verdict, { "milestones": milestones,
         "slips_days": ",".join(str(v.quantize(slip)) for slip in slips),
         "worst_slip_days": v.quantize(worst),
         "worst_milestone": slips.index(worst) + 1,
@@ -143,8 +140,7 @@ def tna_completion_forecast(values: Values) -> CalcResult:
         verdict = "forecast_exact"
     else:
         verdict = "forecast_early"
-    return verdict, {
-        "tasks_remaining": remaining,
+    return verdict, { "tasks_remaining": remaining,
         "pace_tasks_per_day": v.quantize(Decimal(done) / elapsed),
         "forecast_remaining_days": forecast_remaining,
         "forecast_total_days": forecast_total,
@@ -177,8 +173,7 @@ def milestone_risk_weighted(values: Values) -> CalcResult:
         verdict = "risk_watch"
     else:
         verdict = "risk_contained"
-    return verdict, {
-        "weighted_points": points,
+    return verdict, { "weighted_points": points,
         "maximum_points": open_tasks * 5,
         "risk_pct": risk_pct,
         "open_tasks_per_day": v.quantize(pressure),
@@ -208,8 +203,7 @@ def float_erosion_rate(values: Values) -> CalcResult:
         verdict = "float_critical"
     else:
         verdict = "float_holding"
-    return verdict, {
-        "erosion_days": v.quantize(erosion),
+    return verdict, { "erosion_days": v.quantize(erosion),
         "erosion_per_day": v.quantize(rate, "0.0001"),
         "projected_float_days": v.quantize(projected),
         "days_to_zero_float": v.quantize(now / rate),
@@ -275,8 +269,7 @@ def pert_chain_forecast(values: Values) -> CalcResult:
         verdict = "pert_tight"
     else:
         verdict = "pert_covered"
-    return verdict, {
-        "tasks": tasks,
+    return verdict, { "tasks": tasks,
         "expected_days": v.quantize(expected),
         "sigma_days": v.quantize(sigma),
         "slack_days": v.quantize(slack),
@@ -309,8 +302,7 @@ def milestone_pace_needed(values: Values) -> CalcResult:
         verdict = "pace_tight"
     else:
         verdict = "pace_held"
-    return verdict, {
-        "milestones_remaining": remaining,
+    return verdict, { "milestones_remaining": remaining,
         "required_pace_per_day": v.quantize(required),
         "current_pace_per_day": v.quantize(current),
         "pace_ratio": v.quantize(ratio, "0.0001"),
@@ -339,8 +331,7 @@ def schedule_health_index(values: Values) -> CalcResult:
         verdict = "schedule_watch"
     else:
         verdict = "schedule_critical"
-    return verdict, {
-        "tasks": total,
+    return verdict, { "tasks": total,
         "health_index": v.quantize(score),
         "on_time_pct": pct(Decimal(on_time), Decimal(total)),
         "blocked_pct": pct(Decimal(blocked), Decimal(total)),
@@ -368,8 +359,7 @@ def line_loading_horizon(values: Values) -> CalcResult:
         verdict = "horizon_tight"
     else:
         verdict = "horizon_covered"
-    return verdict, {
-        "periods": periods,
+    return verdict, { "periods": periods,
         "booked_minutes": v.quantize(total_booked),
         "available_minutes": v.quantize(total_available),
         "load_pct": load_pct,
@@ -436,8 +426,7 @@ def order_sequence_edd(values: Values) -> CalcResult:
     orders = paired_lengths(processing, due, "processing_days/due_days")
     order = sorted(range(orders), key=lambda lot: (due[lot], lot))
     makespan, worst, tardy = _sequence_outcome(order, processing, due)
-    return "edd_tardy" if tardy else "edd_on_time", {
-        "orders": orders,
+    return "edd_tardy" if tardy else "edd_on_time", { "orders": orders,
         "sequence": ",".join(str(lot + 1) for lot in order),
         "makespan_days": v.quantize(makespan),
         "max_lateness_days": v.quantize(worst),
@@ -464,8 +453,7 @@ def order_sequence_spt(values: Values) -> CalcResult:
         clock += processing[lot]
         flow_total += clock
         tardy += 1 if clock > due[lot] else 0
-    return "spt_tardy" if tardy else "spt_on_time", {
-        "orders": orders,
+    return "spt_tardy" if tardy else "spt_on_time", { "orders": orders,
         "sequence": ",".join(str(lot + 1) for lot in order),
         "makespan_days": v.quantize(clock),
         "mean_flow_days": v.quantize(flow_total / orders),
@@ -497,8 +485,7 @@ def weighted_sequence_wspt(values: Values) -> CalcResult:
         if clock > due[lot]:
             tardy += 1
             weighted_tardiness += weights[lot] * (clock - due[lot])
-    return "wspt_tardy" if tardy else "wspt_on_time", {
-        "orders": orders,
+    return "wspt_tardy" if tardy else "wspt_on_time", { "orders": orders,
         "sequence": ",".join(str(lot + 1) for lot in order),
         "makespan_days": v.quantize(clock),
         "weighted_flow_days": v.quantize(weighted_flow),
@@ -531,8 +518,7 @@ def changeover_aware_loading(values: Values) -> CalcResult:
         verdict = "changeover_tight"
     else:
         verdict = "changeover_covered"
-    return verdict, {
-        "orders": len(orders),
+    return verdict, { "orders": len(orders),
         "production_minutes": v.quantize(production),
         "changeover_minutes_total": v.quantize(changeover_total),
         "load_minutes": v.quantize(load),
@@ -588,8 +574,7 @@ def overtime_backlog_clearance(values: Values) -> CalcResult:
         verdict = "overtime_excessive"
     else:
         verdict = "overtime_needed"
-    return verdict, {
-        "normal_output_pieces": normal,
+    return verdict, { "normal_output_pieces": normal,
         "gap_pieces": gap,
         "overtime_hours": v.quantize(exact_hours),
         "whole_overtime_hours": whole_hours,
@@ -616,8 +601,7 @@ def multi_line_load_split(values: Values) -> CalcResult:
         verdict = "split_tight"
     else:
         verdict = "split_covered"
-    return verdict, {
-        "lines": len(capacities),
+    return verdict, { "lines": len(capacities),
         "capacity_minutes": v.quantize(capacity_sum),
         "shares_minutes": ",".join(str(v.quantize(share)) for share in shares),
         "load_pct": load_pct,
@@ -680,8 +664,7 @@ def consolidation_window_fit(values: Values) -> CalcResult:
         verdict = "window_missed_orders"
     else:
         verdict = "window_fits"
-    return verdict, {
-        "orders": len(ready),
+    return verdict, { "orders": len(ready),
         "ready_by_close": ready_by_close,
         "left_behind": left_behind,
         "last_ready_day": v.quantize(max(ready)),
@@ -740,8 +723,7 @@ def cutoff_queue_clearance(values: Values) -> CalcResult:
         verdict = "cutoff_tight"
     else:
         verdict = "cutoff_comfortable"
-    return verdict, {
-        "days_needed": days_needed,
+    return verdict, { "days_needed": days_needed,
         "slack_days": slack,
         "required_cartons_per_day": required,
     }
@@ -769,8 +751,7 @@ def consolidation_savings(values: Values) -> CalcResult:
         verdict = "consolidation_costs_more"
     else:
         verdict = "consolidation_break_even"
-    return verdict, {
-        "shipments": len(separate),
+    return verdict, { "shipments": len(separate),
         "separate_total_cents": v.quantize(separate_total, "1"),
         "consolidated_cents": consolidated,
         "saving_cents": v.quantize(saving, "1"),
@@ -802,8 +783,7 @@ def container_window_loading(values: Values) -> CalcResult:
         verdict = "orders_deferred"
     else:
         verdict = "window_loaded"
-    return verdict, {
-        "orders": orders,
+    return verdict, { "orders": orders,
         "loaded_orders": loaded_orders,
         "deferred_orders": orders - loaded_orders,
         "loaded_cbm": v.quantize(loaded),
@@ -840,8 +820,7 @@ def sailing_window_slack(values: Values) -> CalcResult:
         verdict = "sailing_tight"
     else:
         verdict = "sailing_covered"
-    return verdict, {
-        "ready_to_cutoff_days": legs["ready_to_cutoff"],
+    return verdict, { "ready_to_cutoff_days": legs["ready_to_cutoff"],
         "cutoff_to_etd_days": legs["cutoff_to_etd"],
         "transit_days": eta - etd,
         "eta_to_deadline_days": legs["eta_to_deadline"],
@@ -873,8 +852,7 @@ def partial_shipment_plan(values: Values) -> CalcResult:
         verdict = "ship_complete"
     else:
         verdict = "ship_partial"
-    return verdict, {
-        "packed_pct": packed_pct,
+    return verdict, { "packed_pct": packed_pct,
         "ship_now_pieces": ship_now,
         "containers_now": ceil(Decimal(ship_now) / container) if ship_now else 0,
         "remaining_pieces": remaining,
@@ -924,8 +902,7 @@ def booking_window_utilisation(values: Values) -> CalcResult:
         verdict = "bookings_tight"
     else:
         verdict = "bookings_covered"
-    return verdict, {
-        "windows": windows,
+    return verdict, { "windows": windows,
         "booked_cbm": v.quantize(total_booked),
         "capacity_cbm": v.quantize(total_capacity),
         "utilisation_pct": utilisation,
@@ -954,8 +931,7 @@ def shipment_window_risk(values: Values) -> CalcResult:
         verdict = "window_tight"
     else:
         verdict = "window_safe"
-    return verdict, {
-        "orders": len(ready),
+    return verdict, { "orders": len(ready),
         "slacks_days": ",".join(str(v.quantize(slack)) for slack in slacks),
         "worst_slack_days": v.quantize(min(slacks)),
         "at_risk_orders": at_risk,

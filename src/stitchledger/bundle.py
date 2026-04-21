@@ -42,8 +42,7 @@ CONTRACT_SCHEMA: dict[str, object] = {
         "version": {"const": BUNDLE_VERSION},
         "exported_at": {"type": "string", "minLength": 1},
         "stamp": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
-        "tables": {
-            "type": "object",
+        "tables": { "type": "object",
             "additionalProperties": {"type": "array", "items": {"type": "object"}},
         },
     },
@@ -63,8 +62,7 @@ def build_bundle(session: Session) -> dict[str, object]:
     tables: dict[str, object] = {}
     for table in EXPORT_TABLES:
         tables[table] = session.fetchall(f"SELECT * FROM {table} ORDER BY id")  # noqa: S608
-    return {"format": BUNDLE_FORMAT,
-        "version": BUNDLE_VERSION,
+    return {"format": BUNDLE_FORMAT, "version": BUNDLE_VERSION,
         "exported_at": now_iso(),
         "tables": tables,
         "stamp": _stamp(tables),
@@ -88,8 +86,7 @@ def refuse_live_database_path(session: Session, path: Path, what: str) -> None:
             path=str(path),
         )
     if path.exists() and live.exists() and os.path.samefile(path, live):
-        fail("output_is_database",
-            f"{what} path {path} is a hard link to the live database",
+        fail("output_is_database", f"{what} path {path} is a hard link to the live database",
             path=str(path),
         )
 
@@ -215,8 +212,7 @@ def _created_at(entity: Entity, raw_row: dict[str, object]) -> str:
             field="created_at",
         )
     if parsed.tzinfo is None:
-        refuse("bundle_bad_created_at",
-            f"{entity.name} created_at {value!r} carries no UTC offset",
+        refuse("bundle_bad_created_at", f"{entity.name} created_at {value!r} carries no UTC offset",
             field="created_at",
         )
     return parsed.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -329,8 +325,7 @@ def import_bundle(session: Session, path: Path, *, actor: str) -> tuple[dict[str
         if total_rows else 0
     )
     with session.transaction():
-        import_id = session.insert(
-            "bundle_imports",
+        import_id = session.insert( "bundle_imports",
             {
                 "actor": actor,
                 "path": str(path),
@@ -346,8 +341,7 @@ def import_bundle(session: Session, path: Path, *, actor: str) -> tuple[dict[str
         session.audit(
             actor, "bundle.import", "bundle", 0, f"applied={applied} refused={refused_rows}"
         )
-    payload: dict[str, object] = {
-        "path": str(path),
+    payload: dict[str, object] = { "path": str(path),
         "import_id": import_id,
         "applied": applied,
         "refused": refused_rows,

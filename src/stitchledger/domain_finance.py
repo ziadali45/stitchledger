@@ -194,8 +194,7 @@ def invoice_dunning_board(
         if stage_counts["reminder"]
         else "collections_current"
     )
-    return dated_payload( as_of,
-        verdict=verdict,
+    return dated_payload( as_of, verdict=verdict,
         escalation_days=escalation,
         hold_days=hold,
         open_invoices=len(entries),

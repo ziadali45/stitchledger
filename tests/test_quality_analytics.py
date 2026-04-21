@@ -9,8 +9,7 @@ def inspection(
     factory: Cli, code: str, inspected: str, defects_found: int = 0, inspector: str = "Nadia"
 ) -> None:
     factory.inspection(code, aql="2.5")
-    factory.ok("inspection result",
-        key=code,
+    factory.ok("inspection result", key=code,
         defects_found=defects_found,
         inspector=inspector,
         inspected_date=inspected,
@@ -20,8 +19,7 @@ def inspection(
 def defect(
     factory: Cli, inspection_code: str, code: str, category: str, severity: str, count: int
 ) -> None:
-    factory.defect_record(
-        inspection_id=inspection_code,
+    factory.defect_record( inspection_id=inspection_code,
         defect_code=code,
         category=category,
         severity=severity,
@@ -127,8 +125,7 @@ def test_inspector_calibration_flags_lenient_and_harsh(factory: Cli) -> None:
 
 
 def test_rework_economics_queue_cost_and_clearance(factory: Cli) -> None:
-    empty = factory.ok(
-        "quality rework-economics",
+    empty = factory.ok( "quality rework-economics",
         as_of="2026-03-31",
         rework_cents_per_piece=40,
         scrap_cents_per_piece=600,
@@ -146,8 +143,7 @@ def test_rework_economics_queue_cost_and_clearance(factory: Cli) -> None:
             rework_economics_code, defect_code=defect_code, quantity=quantity, opened_date=opened
         )
     factory.ok("rework-order transition", key="RW-OLD", to="scrapped")
-    rework_economics_payload = factory.ok(
-        "quality rework-economics",
+    rework_economics_payload = factory.ok( "quality rework-economics",
         as_of="2026-03-31",
         rework_cents_per_piece=40,
         scrap_cents_per_piece=600,
@@ -172,8 +168,7 @@ def test_rework_economics_queue_cost_and_clearance(factory: Cli) -> None:
     assert stain["oldest_age_days"] == 21
     assert stain["cumulative_pieces"] == 600
     assert stain["clear_by_date"] == "2026-04-06"
-    slow = factory.negative(
-        "quality rework-economics",
+    slow = factory.negative( "quality rework-economics",
         as_of="2026-03-31",
         rework_cents_per_piece=40,
         scrap_cents_per_piece=600,
@@ -181,8 +176,7 @@ def test_rework_economics_queue_cost_and_clearance(factory: Cli) -> None:
     )
     assert slow["verdict"] == "backlog_exceeds_week"
     assert slow["days_to_clear"] == 12
-    scrap = factory.negative(
-        "quality rework-economics",
+    scrap = factory.negative( "quality rework-economics",
         as_of="2026-03-31",
         rework_cents_per_piece=700,
         scrap_cents_per_piece=600,
@@ -233,8 +227,7 @@ def test_quality_analytics_reports(factory: Cli) -> None:
             quality_analytics_code, defect_code=defect_code, quantity=quantity, opened_date=opened
         )
     queue = factory.ok("report run", name="rework-queue-by-defect-age", as_of="2026-03-31")
-    assert [
-        (row["defect_code"], row["age_bucket"], row["orders"], row["pieces"])
+    assert [ (row["defect_code"], row["age_bucket"], row["orders"], row["pieces"])
         for row in queue["rows"]
     ] == [
         ("OPEN-SEAM", "8_14_days", 1, 200),

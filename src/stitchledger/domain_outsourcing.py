@@ -60,8 +60,7 @@ def vendor_scorecard_board(session: Session, *, as_of: date) -> BoardResult:
         quality = Decimal(50) * (Decimal(received) / accounted) if accounted else Decimal(25)
         delivery = Decimal(max(30 - 10 * overdue, 0))
         completion = Decimal(20) * Decimal(due_accounted) / due_sent if due_sent else Decimal(20)
-        components = {
-            "quality_points": v.quantize(quality),
+        components = { "quality_points": v.quantize(quality),
             "delivery_points": v.quantize(delivery),
             "completion_points": v.quantize(completion),
         }
@@ -91,8 +90,7 @@ def vendor_scorecard_board(session: Session, *, as_of: date) -> BoardResult:
                 "due_completion_pct": (
                     v.percent_text(due_accounted, due_sent) if due_sent else "100.00"
                 ),
-                "components": {
-                    key: str(vendor_scorecard_value)
+                "components": { key: str(vendor_scorecard_value)
                     for key, vendor_scorecard_value in components.items()
                 },
                 "score": str(v.quantize(vendor_scorecard_score)),
@@ -110,8 +108,7 @@ def vendor_scorecard_board(session: Session, *, as_of: date) -> BoardResult:
         vendor_scorecard_verdict = "preferred_vendors"
     else:
         vendor_scorecard_verdict = "no_vendors"
-    return vendor_scorecard_verdict, {
-        "as_of": day,
+    return vendor_scorecard_verdict, { "as_of": day,
         "weights": {"quality": 50, "delivery": 30, "completion": 20},
         "vendors": len(vendor_scorecard_entries),
         "probation": [
@@ -178,8 +175,7 @@ def subcontract_exposure_board(session: Session, *, as_of: date) -> BoardResult:
         subcontract_exposure_verdict = "concentrated_exposure"
     else:
         subcontract_exposure_verdict = "spread_exposure"
-    return subcontract_exposure_verdict, {
-        "as_of": day,
+    return subcontract_exposure_verdict, { "as_of": day,
         "vendors": len(subcontract_exposure_entries),
         "total_outstanding": total_outstanding,
         "overdue_outstanding": overdue_outstanding,
@@ -269,8 +265,7 @@ def process_yield_board(
         process_yield_verdict = "yield_ok"
     else:
         process_yield_verdict = "no_orders"
-    return process_yield_verdict, {
-        "period": period,
+    return process_yield_verdict, { "period": period,
         "reject_handling_cents_per_piece": handling,
         "processes": len(process_yield_entries),
         "total_sent": sum(int(str(row["sent"])) for row in process_yield_entries),

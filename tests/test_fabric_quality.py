@@ -27,8 +27,7 @@ def test_roll_inspection_accepts_with_four_point_score(factory: Cli) -> None:
 
 
 def test_roll_inspection_rejects_over_point_limit(factory: Cli) -> None:
-    roll_inspection_result = factory.ok(
-        "fabric-roll inspect",
+    roll_inspection_result = factory.ok( "fabric-roll inspect",
         key="R-1",
         inspected_m="1500",
         points="2000",
@@ -41,8 +40,7 @@ def test_roll_inspection_rejects_over_point_limit(factory: Cli) -> None:
 
 
 def test_inspected_metres_cannot_exceed_roll_length(factory: Cli) -> None:
-    inspected_metres_refused = factory.refused(
-        "fabric-roll inspect",
+    inspected_metres_refused = factory.refused( "fabric-roll inspect",
         key="R-1",
         inspected_m="1501",
         points="0",
@@ -101,8 +99,7 @@ def test_full_issue_exhausts_roll(factory: Cli, roll_inspected: Cli) -> None:
     position = factory.ok("fabric-roll position", key="R-1")
     assert position["status"] == "exhausted"
     assert position["free_m"] == "0"
-    full_issue_refused = factory.refused(
-        "fabric-roll inspect",
+    full_issue_refused = factory.refused( "fabric-roll inspect",
         key="R-1",
         inspected_m="10",
         points="0",
@@ -146,8 +143,7 @@ def test_inspection_accept_at_accept_number_reject_at_reject(factory: Cli, final
     open_final(factory, "INS-2")
     rejected = close(factory, "INS-2", 8)
     assert rejected["verdict"] == "reject"
-    reopen = factory.refused(
-        "inspection result",
+    reopen = factory.refused( "inspection result",
         key="INS-2",
         defects_found="0",
         inspector="Nadia",
@@ -158,8 +154,7 @@ def test_inspection_accept_at_accept_number_reject_at_reject(factory: Cli, final
 
 def test_defects_cannot_exceed_sample(factory: Cli) -> None:
     open_final(factory, "INS-1", lot=40)
-    defects_cannot_refused = factory.refused(
-        "inspection result",
+    defects_cannot_refused = factory.refused( "inspection result",
         key="INS-1",
         defects_found="9",
         inspector="Nadia",
@@ -201,14 +196,12 @@ def test_inline_inspection_does_not_release_shipment(factory: Cli) -> None:
 
 def test_defect_pareto_shares_and_cumulative(factory: Cli) -> None:
     opened = open_final(factory, "INS-1")
-    rows = [
-        ("open-seam", "stitching", 30, "major"),
+    rows = [ ("open-seam", "stitching", 30, "major"),
         ("stain", "fabric", 10, "minor"),
         ("broken-stitch", "stitching", 10, "major"),
     ]
     for defect_code, category, defect_pareto_count, severity in rows:
-        factory.defect_record(
-            inspection_id=str(opened["id"]),
+        factory.defect_record( inspection_id=str(opened["id"]),
             defect_code=defect_code,
             category=category,
             count=str(defect_pareto_count),
@@ -228,8 +221,7 @@ def test_defect_pareto_shares_and_cumulative(factory: Cli) -> None:
 def test_rework_order_lifecycle(factory: Cli) -> None:
     cut_plan(factory)
     bundle = factory.bundle(quantity="50")
-    rework = factory.rework_order(
-        bundle_id=str(bundle["id"]),
+    rework = factory.rework_order( bundle_id=str(bundle["id"]),
         quantity="12",
         opened_date="2026-03-10",
     )
