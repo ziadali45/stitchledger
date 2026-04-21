@@ -61,6 +61,8 @@ def coerce_field(session: Session, spec_field: Field, value: object) -> Value:
 def resolve_ref(session: Session, table: str, value: object, field: str) -> int:
     """Resolve a reference given as numeric id or business code."""
     check_table(table)  # identifier allowlist; values below are bound
+    if isinstance(value, bool):
+        fail("bad_reference", f"{field} must be a numeric id or code, not a boolean", field=field)
     entity = BY_TABLE.get(table)
     if isinstance(value, int) and not isinstance(value, bool):
         row = session.fetchone(f"SELECT id FROM {table} WHERE id = ?", (value,))  # noqa: S608
@@ -116,6 +118,9 @@ def present(entity: Entity, row: Row) -> Row:
 
 
 def get_record(session: Session, entity: Entity, key: object) -> Row:
+    # bool is an int subclass: True must not silently address id 1.
+    if isinstance(key, bool):
+        fail("bad_key", f"{entity.name} key must be an id or code, not a boolean", field="key")
     if isinstance(key, int) or (isinstance(key, str) and key.strip().isdigit()):
         row = session.fetchone(
             f"SELECT * FROM {entity.table} WHERE id = ?",  # noqa: S608
