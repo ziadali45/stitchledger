@@ -10,6 +10,7 @@ percents, with the verdict threshold declared in the body.
 from __future__ import annotations
 
 from decimal import Decimal
+from itertools import pairwise
 
 from stitchledger import validate as v
 from stitchledger.engine import CalcResult, Values, calcs_from, ceil, paired_lengths, pct
@@ -182,6 +183,181 @@ def leave_clash_window(values: Values) -> CalcResult:
         "peak_absent_pct": pct(Decimal(peak), Decimal(team)),
         "weeks_over_ceiling": over,
         "total_leave_weeks": sum(leave),
+    }
+
+
+
+@C("overtime_hours:t")
+def overtime_spread_equity(values: Values) -> CalcResult:
+    """How overtime hours spread across the operators who worked them.
+
+    The same total can be a shared push or three people carrying
+    the month; the largest share and the count past one-and-a-half
+    times the mean separate the two before fatigue does.
+    """
+    hours = values.decimal_list("overtime_hours")
+    total = sum(hours, Decimal(0))
+    if total <= 0:
+        raise out_of_range("overtime_hours must total above zero", field="overtime_hours")
+    mean = total / len(hours)
+    stretched = sum(1 for entry in hours if entry > mean * Decimal("1.5"))
+    largest_share = pct(max(hours), total)
+    if largest_share >= 40:
+        verdict = "overtime_concentrated"
+    elif stretched:
+        verdict = "overtime_uneven"
+    else:
+        verdict = "overtime_shared"
+    return verdict, { "operators": len(hours),
+        "total_overtime_hours": v.quantize(total),
+        "mean_overtime_hours": v.quantize(mean),
+        "largest_hours": v.quantize(max(hours)),
+        "largest_share_pct": largest_share,
+        "operators_past_150pct_mean": stretched,
+        "operators_with_none": sum(1 for entry in hours if entry == 0),
+    }
+
+
+@C("skills_per_operator:t operations:i")
+def skill_matrix_depth(values: Values) -> CalcResult:
+    """Certified skills per operator against the operations to cover.
+
+    Depth is counted per person here, not per operation: a floor
+    of single-skill operators cannot rotate whatever the operation
+    coverage table claims, and the full-matrix share names how
+    many could run any station on the line.
+    """
+    skills = values.int_list("skills_per_operator")
+    operations = values.positive_int("operations")
+    if any(count > operations for count in skills):
+        raise out_of_range(
+            "skills_per_operator cannot exceed operations", field="skills_per_operator"
+        )
+    operators = len(skills)
+    single = sum(1 for count in skills if count <= 1)
+    full = sum(1 for count in skills if count == operations)
+    single_share = pct(Decimal(single), Decimal(operators))
+    if single_share >= 50:
+        verdict = "matrix_shallow"
+    elif single_share >= 25:
+        verdict = "matrix_mixed"
+    else:
+        verdict = "matrix_deep"
+    return verdict, { "operators": operators,
+        "operations": operations,
+        "mean_skills": v.quantize(Decimal(sum(skills)) / operators),
+        "single_skill_operators": single,
+        "single_skill_share_pct": single_share,
+        "full_matrix_operators": full,
+        "matrix_fill_pct": pct(Decimal(sum(skills)), Decimal(operators * operations)),
+    }
+
+
+@C("applicants:i screened:i interviewed:i offers:i joined:i")
+def interview_funnel_yield(values: Values) -> CalcResult:
+    """Hiring funnel stage yields from application to joining.
+
+    Each stage must not exceed the one before it; the weakest
+    conversion is where recruiting effort belongs, and the
+    applicants needed per joiner prices the next intake honestly.
+    """
+    stages = [
+        values.positive_int("applicants"),
+        values.nonnegative_int("screened"),
+        values.nonnegative_int("interviewed"),
+        values.nonnegative_int("offers"),
+        values.nonnegative_int("joined"),
+    ]
+    if any(later > earlier for earlier, later in pairwise(stages)):
+        raise out_of_range("funnel stages cannot grow", field="screened")
+    if stages[-1] == 0:
+        raise out_of_range("joined must be positive", field="joined")
+    yields = [
+        pct(Decimal(later), Decimal(earlier)) if earlier else Decimal(0)
+        for earlier, later in pairwise(stages)
+    ]
+    overall = pct(Decimal(stages[-1]), Decimal(stages[0]))
+    if overall >= 10:
+        verdict = "funnel_strong"
+    elif overall >= 4:
+        verdict = "funnel_workable"
+    else:
+        verdict = "funnel_thin"
+    return verdict, { "applicants": stages[0],
+        "joined": stages[-1],
+        "screen_yield_pct": yields[0],
+        "interview_yield_pct": yields[1],
+        "offer_yield_pct": yields[2],
+        "join_yield_pct": yields[3],
+        "overall_yield_pct": overall,
+        "applicants_per_joiner": v.quantize(Decimal(stages[0]) / stages[-1]),
+    }
+
+
+@C("advances_cents:t monthly_wage_cents:i cap_bp:bp=3000")
+def wage_advance_exposure(values: Values) -> CalcResult:
+    """Wage advances outstanding against the per-person ceiling.
+
+    Advances are kindness until payday cannot cover them; the
+    count past the stated share of monthly wage and the total
+    exposure against one month of the whole wage bill state the
+    risk before it becomes a deduction dispute.
+    """
+    advances = values.int_list("advances_cents")
+    wage = values.positive_int("monthly_wage_cents")
+    cap_bp = values.integer("cap_bp")
+    ceiling = Decimal(wage * cap_bp) / 10_000
+    over = sum(1 for amount in advances if Decimal(amount) > ceiling)
+    total = sum(advances)
+    if over == 0:
+        verdict = "advances_within_cap"
+    elif over * 4 <= len(advances):
+        verdict = "advances_watch"
+    else:
+        verdict = "advances_exposed"
+    return verdict, { "advances": len(advances),
+        "total_advances_cents": total,
+        "mean_advance_cents": v.quantize(Decimal(total) / len(advances), "1"),
+        "ceiling_cents": v.quantize(ceiling, "1"),
+        "advances_over_ceiling": over,
+        "largest_advance_cents": max(advances),
+        "exposure_share_of_wage_bill_pct": pct(
+            Decimal(total), Decimal(wage * len(advances))
+        ),
+    }
+
+
+@C("headcount:i uptake_bp:bp meals_per_day:i days:i kitchen_capacity:i waste_bp:bp=500")
+def canteen_meal_plan(values: Values) -> CalcResult:
+    """Canteen meals to cook against uptake, waste and capacity.
+
+    Uptake, not headcount, drives the pot; the waste allowance is
+    added before capacity is judged, so a kitchen that only fits
+    by cooking exactly to demand reads short, not efficient.
+    """
+    headcount = values.positive_int("headcount")
+    uptake_bp = values.integer("uptake_bp")
+    meals_daily = values.positive_int("meals_per_day")
+    days = values.positive_int("days")
+    capacity = values.positive_int("kitchen_capacity")
+    waste_bp = values.integer("waste_bp")
+    diners = Decimal(headcount * uptake_bp) / 10_000
+    servings = diners * meals_daily * days
+    with_waste = servings * (Decimal(10_000 + waste_bp) / 10_000)
+    cook = ceil(with_waste)
+    daily_cook = ceil(with_waste / days)
+    if daily_cook > capacity:
+        verdict = "kitchen_short"
+    elif daily_cook * 10 >= capacity * 9:
+        verdict = "kitchen_tight"
+    else:
+        verdict = "kitchen_covered"
+    return verdict, { "expected_diners": v.quantize(diners),
+        "servings": v.quantize(servings),
+        "servings_with_waste": cook,
+        "daily_cook": daily_cook,
+        "kitchen_capacity": capacity,
+        "capacity_use_pct": pct(Decimal(daily_cook), Decimal(capacity)),
     }
 
 
