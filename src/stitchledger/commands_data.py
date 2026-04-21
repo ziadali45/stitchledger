@@ -66,8 +66,7 @@ def _backup_create(ctx: Context, values: dict[str, object]) -> Payload:
     os.chmod(target, 0o600)
     with session.transaction():
         session.audit(ctx.actor, "backup.create", "backup", 0, str(target))
-    return {"path": str(target),
-        "bytes": target.stat().st_size,
+    return {"path": str(target), "bytes": target.stat().st_size,
         "schema_version": session.schema_version(),
     }
 
@@ -119,8 +118,7 @@ def _validate_backup(source: Path, actor: str) -> int:
             )
         unknown = sorted(present - TABLES)
         if unknown:
-            refuse("backup_shape",
-                f"backup carries unknown table(s): {', '.join(unknown)}",
+            refuse("backup_shape", f"backup carries unknown table(s): {', '.join(unknown)}",
                 unknown=unknown,
             )
         broken = probe.execute("PRAGMA foreign_key_check").fetchall()
@@ -224,39 +222,33 @@ def _bundle_check(ctx: Context, values: dict[str, object]) -> tuple[Payload, int
 
 
 def data_commands() -> list[Command]:
-    return [
-        admin(
+    return [ admin(
             "backup create",
             _backup_create,
             (req("path"),), mutation=True,
             help="write a 0600 database backup",
         ),
-        admin(
-            "backup restore",
+        admin( "backup restore",
             _backup_restore,
             (req("path"),), mutation=True,
             help="restore a verified backup",
         ),
-        admin(
-            "bundle export",
+        admin( "bundle export",
             _bundle_export,
             (req("path"),), mutation=True,
             help="export a schema-contract bundle",
         ),
-        admin(
-            "bundle import",
+        admin( "bundle import",
             _bundle_import,
             (req("path"),), mutation=True,
             help="import a bundle with per-row refusals",
         ),
-        admin(
-            "bundle check",
+        admin( "bundle check",
             _bundle_check,
             (req("path"),),
             help="validate a bundle contract without applying",
         ),
-        admin(
-            "bundle schema",
+        admin( "bundle schema",
             lambda ctx, values: contract_schema(),
             help="print the bundle contract schema",
         ),

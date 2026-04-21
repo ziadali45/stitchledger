@@ -22,8 +22,7 @@ from stitchledger.render import BoardResult, Payload
 from stitchledger.store import Session, row_decimal, row_int
 
 
-def capacity_by_week(session: Session, *,
-    from_date: object,
+def capacity_by_week(session: Session, *, from_date: object,
     weeks: object = 8,
     efficiency_bp: object = 8000,
     working_days: object = 5) -> BoardResult:
@@ -34,8 +33,7 @@ def capacity_by_week(session: Session, *,
     capacity_by_days = v.require_range(
         v.parse_int(working_days, "working_days"), "working_days", 1, 7
     )
-    lines = session.fetchall(
-    dd.ACTIVE_LINES_SELECT)
+    lines = session.fetchall( dd.ACTIVE_LINES_SELECT)
     daily_minutes = sum(row_int(r, "operators") * row_int(r, "shift_minutes") for r in lines)
     weekly_capacity = Decimal(daily_minutes * capacity_by_days) * efficiency
     monday = start - timedelta(days=start.weekday())
@@ -90,8 +88,7 @@ def capacity_by_week(session: Session, *,
                 "verdict": capacity_by_verdict,
             }
         )
-    return ("overloaded" if overloaded else "within_capacity"), {
-        "from_date": start.isoformat(),
+    return ("overloaded" if overloaded else "within_capacity"), { "from_date": start.isoformat(),
         "weeks": week_count,
         "active_lines": len(lines),
         "weekly_capacity_minutes": str(v.quantize(weekly_capacity, "0.01")),

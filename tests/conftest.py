@@ -172,8 +172,7 @@ def calc_refusals(
 # the entity declares, so a setup row names only what differs from the
 # seeded factory. A test whose subject is one of these fields passes it
 # explicitly (an explicit value always wins over the default).
-SEEDED_FIELDS: dict[str, object] = {
-    "po_id": "PO-1",
+SEEDED_FIELDS: dict[str, object] = { "po_id": "PO-1",
     "style_id": "ST-100",
     "buyer_id": "B-01",
     "colour": "navy",
@@ -243,8 +242,7 @@ ENTITY_DEFAULTS: dict[str, dict[str, object]] = {
     "line-operator": {"skill_grade": "A", "efficiency_bp": 9000},
     "defect-record": {"category": "stitching", "severity": "major", "defect_code": "open-seam"},
     "rework-order": {"defect_code": "open-seam"},
-    "freight-quote": {
-        "carrier": "Oceanic",
+    "freight-quote": { "carrier": "Oceanic",
         "method": "sea",
         "origin": "Port A",
         "destination": "Port B",
@@ -253,8 +251,7 @@ ENTITY_DEFAULTS: dict[str, dict[str, object]] = {
     "maintenance-job": {"kind": "preventive"},
     "fit-comment": {"area": "sleeve", "severity": "critical"},
     "order-amendment": {"kind": "quantity"},
-    "shipment-booking": {
-        "carrier": "Oceanic",
+    "shipment-booking": { "carrier": "Oceanic",
         "method": "sea",
         "etd": "2026-03-30",
         "eta": "2026-04-25",
@@ -323,8 +320,7 @@ class Cli:
         merged.update(fields)
         return merged
 
-    def create(
-        self,
+    def create( self,
         entity_name: str,
         code: str | None = None, *,
         actor: str | None = "amina",
@@ -372,8 +368,7 @@ class Cli:
         "incentive_scheme": "INC-STD", "debit_note": "DN-1", "sample": "SMP-FIT",
     }
 
-    def refused_create(
-        self,
+    def refused_create( self,
         entity_name: str,
         code: str | None = None, *,
         expect: int = 1,
@@ -416,8 +411,7 @@ class Cli:
         assert code == 2, f"{args} -> {code}: {unusable_payload} {stderr}"
         return unusable_payload
 
-    def refused(
-        self,
+    def refused( self,
         *args: str,
         expect: int = 1,
         actor: str | None = "amina",
@@ -497,16 +491,14 @@ def factory(cli: Cli) -> Cli:
     cli.purchase_order("PO-1", quantity=1000, penalty_bp_per_week=100)
     for colour, size, qty in (("navy", "S", 250), ("navy", "M", 500), ("navy", "L", 250)):
         cli.po_line(colour=colour, size=size, quantity=qty)
-    cli.create(
-        "bom-line",
+    cli.create( "bom-line",
         item_kind="fabric",
         item_code="FAB-1",
         consumption="1.20",
         wastage_bp=300,
         unit_cost_cents="2.00",
     )
-    cli.create(
-        "bom-line",
+    cli.create( "bom-line",
         item_kind="trim",
         item_code="LBL-1",
         consumption="1",
@@ -521,8 +513,7 @@ def factory(cli: Cli) -> Cli:
 
 
 def inspect_roll_ok(cli: Cli, code: str = "R-1", metres: str = "1500") -> dict:
-    return cli.ok(
-        "fabric-roll inspect",
+    return cli.ok( "fabric-roll inspect",
         key=code,
         inspected_m=metres,
         points="30",
@@ -542,8 +533,7 @@ def open_final(cli: Cli, code: str, lot: int = 1000, aql: str = "2.5") -> dict:
 
 
 def close(cli: Cli, code: str, defects: int, date: str = "2026-03-20") -> dict:
-    return cli.ok(
-        "inspection result",
+    return cli.ok( "inspection result",
         key=code,
         defects_found=str(defects),
         inspector="Nadia",
@@ -590,8 +580,7 @@ def finish(cli: Cli, code: str, process: str, quantity: int, defects: int = 0) -
 
 
 def trim_stock(cli: Cli, quantity: int, code: str = "TRM-1") -> None:
-    cli.create(
-        "trim-stock",
+    cli.create( "trim-stock",
         code,
         item_code="LBL-1",
         description="Care labels",
@@ -601,8 +590,7 @@ def trim_stock(cli: Cli, quantity: int, code: str = "TRM-1") -> None:
     )
 
 
-def second_order(
-    cli: Cli,
+def second_order( cli: Cli,
     code: str = "PO-2",
     quantity: int = 500,
     ship_date: str = "2026-04-15",
@@ -652,8 +640,7 @@ def bundle(cli: Cli, code: str, quantity: int, moves: int = 0) -> None:
         cli.ok("bundle move", key=code, to_stage=stage)
 
 
-def fabric_roll(
-    cli: Cli,
+def fabric_roll( cli: Cli,
     code: str,
     supplier: str = "",
     fabric_code: str = "FAB-1",
@@ -661,8 +648,7 @@ def fabric_roll(
     colour: str = "navy",
     shade_lot: str = "S1",
     received_date: str = "2026-01-10") -> None:
-    cli.fabric_roll(
-        code,
+    cli.fabric_roll( code,
         fabric_code=fabric_code,
         colour=colour,
         shade_lot=shade_lot,
@@ -674,8 +660,7 @@ def fabric_roll(
 
 def unpriced_roll(cli: Cli) -> None:
     """A roll of an unpriced fabric from a second supplier (R-X1)."""
-    fabric_roll(
-        cli,
+    fabric_roll( cli,
         "R-X1",
         supplier="Beta Mills",
         fabric_code="FAB-X",
@@ -706,8 +691,7 @@ def maersk_quote(cli: Cli) -> None:
     )
 
 
-def complete_wash(
-    cli: Cli, code: str, shrinkage: int, date: str = "2026-03-10"
+def complete_wash( cli: Cli, code: str, shrinkage: int, date: str = "2026-03-10"
 ) -> tuple[int, dict]:
     """Run a wash batch and complete it through the raw CLI flags."""
     cli.ok("wash-batch transition", key=code, to="running")
@@ -739,8 +723,7 @@ def certify_operator(
     cli: Cli, code: str, operator: str, skill: str, level: str, issued: str, expiry: str
 ) -> dict:
     """Issue one operator certification with stated window and level."""
-    return cli.operator_certification(
-        code,
+    return cli.operator_certification( code,
         operator_code=operator,
         skill=skill,
         level=level,
@@ -785,8 +768,7 @@ def assert_reports(
             assert assert_reports_result["total"] == len(assert_reports_result["rows"])
 
 
-def cut_plan(
-    cli: Cli,
+def cut_plan( cli: Cli,
     code: str = "CP-1", *,
     marker_length_m: str = "6.5",
     plies: int = 80,
@@ -794,8 +776,7 @@ def cut_plan(
     planned_qty: int = 1000,
 ) -> dict:
     """Seed one cut plan on PO-1; defaults are the shared factory lay."""
-    return cli.cut_plan(
-        code,
+    return cli.cut_plan( code,
         marker_length_m=marker_length_m,
         plies=plies,
         efficiency_bp=efficiency_bp,
@@ -840,8 +821,7 @@ def packed(factory: Cli) -> Cli:
 
 def finding_with_capa(cli: Cli) -> None:
     """Seed one critical audit finding with two CAPA actions."""
-    cli.audit_finding(
-        category="safety",
+    cli.audit_finding( category="safety",
         severity="critical",
         description="Blocked fire exit",
         due_date="2026-03-15",

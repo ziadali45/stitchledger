@@ -35,8 +35,7 @@ def insert_buyer(
     session: Session, code: str, name: str = "X", actor: str = "a", **extra: str
 ) -> int:
     """One audited buyer insert; the store tests state only what varies."""
-    return session.insert(
-        "buyers",
+    return session.insert( "buyers",
         {"code": code, "name": name, "created_at": now_iso(), **extra}, actor=actor,
         action="buyer.create",
     )
@@ -94,15 +93,13 @@ def test_update_expect_guard_and_identifiers(tmp_path: Path) -> None:
     with Session.connect(tmp_path / "f.db", create=True) as session:
         session.migrate()
         row_id = insert_buyer(session, "B-1", "X", status="active")
-        session.update("buyers",
-            row_id,
+        session.update("buyers", row_id,
             {"status": "on_hold"},
             actor="a",
             action="buyer.transition",
             expect={"status": "active"},
         )
-        error = refused_call(
-            session.update,
+        error = refused_call( session.update,
             "buyers",
             row_id,
             {"status": "closed"},
@@ -116,8 +113,7 @@ def test_update_expect_guard_and_identifiers(tmp_path: Path) -> None:
         refused_call(session.update, "buyers", row_id, {}, actor="a", action="x")
         refused_call(check_table, "buyers; DROP TABLE buyers")
         refused_call(check_column, "name = 'x'")
-        error = refused_call(
-            session.insert,
+        error = refused_call( session.insert,
             "buyers",
             {"code": "B-1", "name": "Dupe", "created_at": now_iso()},
             actor="a",

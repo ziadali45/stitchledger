@@ -22,8 +22,7 @@ def open_inspection(session: Session, raw: dict[str, object], *, actor: str) -> 
     lot_size = v.positive_int(raw.get("lot_size"), "lot_size")
     aql = str(raw.pop("aql", "") or session.get_setting("aql_default") or "2.5")
     plan = aql_plan(lot_size, aql)
-    raw = {
-        **raw,
+    raw = { **raw,
         "sample_size": plan["sample_size"],
         "accept_no": plan["accept_no"],
         "reject_no": plan["reject_no"],
@@ -36,8 +35,7 @@ def open_inspection(session: Session, raw: dict[str, object], *, actor: str) -> 
         return record
 
 
-def record_result(session: Session,
-    key: object, *,
+def record_result(session: Session, key: object, *,
     defects_found: int,
     inspector: str,
     inspected_date: object,
@@ -73,8 +71,7 @@ def record_result(session: Session,
 
 def shipment_release_check(session: Session, po_id: int) -> Payload:
     """A PO may ship only with a closed, accepted final/pre-shipment audit."""
-    rows = session.fetchall(
-        "SELECT code, kind, result, status FROM inspections"
+    rows = session.fetchall( "SELECT code, kind, result, status FROM inspections"
         " WHERE po_id = ? AND kind IN ('final', 'pre_shipment') ORDER BY id", (po_id,),
     )
     closed = [audit for audit in rows if audit["status"] == "closed"]
@@ -105,8 +102,7 @@ def require_releasable(session: Session, po_id: int) -> Payload:
 
 def defect_pareto(session: Session, po_id: int | None = None) -> Payload:
     """Defect counts by code with cumulative share, set-based."""
-    rows = session.fetchall(
-        "SELECT d.defect_code AS defect_code, d.category AS category,"
+    rows = session.fetchall( "SELECT d.defect_code AS defect_code, d.category AS category,"
         " SUM(d.count) AS total FROM defect_records d"
         " JOIN inspections i ON i.id = d.inspection_id"
         " WHERE (? IS NULL OR i.po_id = ?)"

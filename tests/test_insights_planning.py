@@ -47,8 +47,7 @@ def test_tna_order_and_owner_risk(factory: Cli) -> None:
         }
     ]
     owners = {row["owner"]: row for row in rows(factory, "plan-tna-owner-risk")}
-    assert owners["Merch"] == {
-        "owner": "Merch",
+    assert owners["Merch"] == { "owner": "Merch",
         "open_tasks": 2,
         "overdue": 2,
         "blocked": 1,

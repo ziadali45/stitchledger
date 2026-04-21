@@ -48,8 +48,7 @@ def _init(ctx: Context, values: dict[str, object]) -> Payload:
         # Init bootstraps an admin; naming an existing non-admin (or
         # suspended admin) must not report success while leaving the
         # factory without the administrator the caller asked for.
-        refuse(
-            "actor_not_admin",
+        refuse( "actor_not_admin",
             f"actor {actor!r} already exists as {existing['role']}"
             f" ({existing['status']}), not an active admin",
             actor=actor,
@@ -58,8 +57,7 @@ def _init(ctx: Context, values: dict[str, object]) -> Payload:
         )
     created = False
     if existing is None:
-        session.insert(
-            "actors",
+        session.insert( "actors",
             {
                 "code": actor,
                 "name": v.require_text(values.get("name") or actor, "name"),
@@ -108,8 +106,7 @@ def _metrics(ctx: Context, values: dict[str, object]) -> Payload:
 def _settings_get(ctx: Context, values: dict[str, object]) -> Payload:
     key = v.require_code(values["key"], "key")
     if key not in SETTING_RULES:
-        fail(
-            "unknown_setting",
+        fail( "unknown_setting",
             f"setting {key!r} is not tunable; known: {', '.join(SETTING_RULES)}",
             key=key,
         )
@@ -120,8 +117,7 @@ def _settings_set(ctx: Context, values: dict[str, object]) -> Payload:
     key = v.require_code(values["key"], "key")
     value = v.require_text(values["value"], "value", max_len=500)
     if key not in SETTING_RULES:
-        fail(
-            "unknown_setting",
+        fail( "unknown_setting",
             f"setting {key!r} is not tunable; known: {', '.join(SETTING_RULES)}",
             key=key,
         )
@@ -180,8 +176,7 @@ def _pipeline_run(ctx: Context, values: dict[str, object]) -> tuple[Payload, int
         failed = kind in DQ_KINDS and summary[summary_key] != 0
         if kind in DQ_KINDS:
             summary["assertion"] = "fail" if failed else "pass"
-        run_id = session.insert(
-            "pipeline_runs",
+        run_id = session.insert( "pipeline_runs",
             {
                 "kind": kind,
                 "status": "completed",
@@ -248,8 +243,7 @@ def _version(ctx: Context, values: dict[str, object]) -> Payload:
 
 
 def system_commands() -> list[Command]:
-    return [
-        admin(
+    return [ admin(
             "init",
             _init,
             (
@@ -265,21 +259,18 @@ def system_commands() -> list[Command]:
         query("metrics", _metrics, needs_actor=False, help="Prometheus metrics text"),
         query("version", _version, needs_db=False, needs_actor=False, help="show version"),
         query("settings get", _settings_get, (req("key"),), help="read a setting"),
-        admin(
-            "settings set",
+        admin( "settings set",
             _settings_set,
             (req("key"), req("value")),
             mutation=True,
             help="write a setting (audited)",
         ),
-        query(
-            "audit list",
+        query( "audit list",
             _audit_list,
             (opt("actor_filter"), opt("entity"), num("limit", 50)),
             help="recent audit trail rows",
         ),
-        write(
-            "pipeline run",
+        write( "pipeline run",
             _pipeline_run,
             (Arg("kind", required=True, choices=PIPELINE_KINDS), opt("as_of")),
             help="run and record a pipeline check",

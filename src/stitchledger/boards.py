@@ -133,8 +133,7 @@ def _entry_helpers(entries: list[Payload]) -> dict[str, object]:
         "first_where": lambda field, value: next(
             (entry for entry in entries if entry.get(field) == value), None
         ),
-        "counts_by": lambda field: {
-            value: sum(1 for entry in entries if entry.get(field) == value)
+        "counts_by": lambda field: { value: sum(1 for entry in entries if entry.get(field) == value)
             for value in dict.fromkeys(entry[field] for entry in entries)
         },
     }
@@ -204,8 +203,7 @@ def _validate_board_row(fields: str, verdict: str, counts: str, sort_by: str, ke
         if not name.replace("_", "a").isalnum() or name in seen:
             fail("bad_board_row", f"board field {name!r} is malformed or repeated")
         seen.add(name)
-        validate_model_expr(
-            expr, seen, open_names=True, callables=callables, code="bad_board_row"
+        validate_model_expr( expr, seen, open_names=True, callables=callables, code="bad_board_row"
         )
     for expr in (verdict, sort_by, keep):
         if expr:
@@ -215,13 +213,11 @@ def _validate_board_row(fields: str, verdict: str, counts: str, sort_by: str, ke
     for name, expr in model_assignments(counts):
         if not name.replace("_", "a").isalnum():
             fail("bad_board_row", f"board count {name!r} is not a name")
-        validate_model_expr(
-            expr, seen, open_names=True, callables=callables, code="bad_board_row"
+        validate_model_expr( expr, seen, open_names=True, callables=callables, code="bad_board_row"
         )
 
 
-def declared_board(session: Session,
-    as_of: date,
+def declared_board(session: Session, as_of: date,
     sql: str,
     params: tuple[object, ...],
     fields: str,
@@ -270,8 +266,7 @@ def declared_board(session: Session,
             ),  # type: ignore[arg-type,return-value]
         )
         entries, intermediates = shape([row for row, _, _ in paired])
-    board_env: dict[str, object] = {
-        **_helpers(as_of),
+    board_env: dict[str, object] = { **_helpers(as_of),
         **(extra or {}),
         **_entry_helpers(entries),
         "intermediates": intermediates,
@@ -293,8 +288,7 @@ def declared_board(session: Session,
     return board_payload(as_of, shown, verdict_value, **count_values)
 
 
-def declared_rows(session: Session,
-    sql: str,
+def declared_rows(session: Session, sql: str,
     bound: tuple[object, ...],
     fields: str,
     verdict: str,
@@ -320,8 +314,7 @@ def declared_rows(session: Session,
     entries, intermediates = _shape_entries(
         rows, model_assignments(fields), _row_helpers(), extra, _column_totals(rows)
     )
-    board_env: dict[str, object] = {
-        **_row_helpers(),
+    board_env: dict[str, object] = { **_row_helpers(),
         **(extra or {}),
         **_entry_helpers(entries),
         "intermediates": intermediates,
@@ -335,8 +328,7 @@ def declared_rows(session: Session,
     return verdict_value, {"rows": entries, **count_values}
 
 
-def board(
-    sql: str,
+def board( sql: str,
     fields: str,
     verdict: str,
     counts: str = "", *,
@@ -363,8 +355,7 @@ def board(
     def decorate(fn: Callable[..., object]) -> Callable[..., Payload]:
         def run(session: Session, *, as_of: date, **kwargs: object) -> Payload:
             for name, param in signature(fn).parameters.items():
-                if (
-                    name not in ("session", "as_of")
+                if ( name not in ("session", "as_of")
                     and name not in kwargs
                     and param.default is not param.empty ):
                     kwargs[name] = param.default
@@ -436,8 +427,7 @@ def _parse_board_params(spec: str) -> list[tuple[str, str, str | None, str, str]
         kind_default, range_sep, bounds = rest.partition(":")
         kind, default_sep, default = kind_default.partition("=")
         low, dots, high = bounds.partition("..")
-        if (
-            not sep
+        if ( not sep
             or not name.isidentifier()
             or name in seen
             or name in ("session", "as_of")
@@ -449,8 +439,7 @@ def _parse_board_params(spec: str) -> list[tuple[str, str, str | None, str, str]
     return parsed
 
 
-def board_row(
-    name: str,
+def board_row( name: str,
     query: str,
     entry_fields: str,
     verdict_rule: str,
@@ -498,8 +487,7 @@ def board_row(
                     v.require_range(number, param_name, int(low), int(high)) if low else number
                 )
             elif kind == "decimal":
-                values[param_name] = (
-                    v.decimal_range(raw, param_name, low, high)
+                values[param_name] = ( v.decimal_range(raw, param_name, low, high)
                     if low
                     else v.parse_decimal(raw, param_name)
                 )

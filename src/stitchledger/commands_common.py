@@ -204,8 +204,7 @@ def domain_row(
     if not help:
         doc = (fn.__doc__ or "").strip()
         help = doc.splitlines()[0].rstrip(".") if doc else name
-    handler = adapt(
-        fn,
+    handler = adapt( fn,
         table=table,
         fields=fields,
         date_field=date_field,

@@ -91,8 +91,7 @@ def scheduling_commands() -> list[Command]:
 
 
 def label_commands() -> list[Command]:
-    return [
-        *domain_rows(
+    return [ *domain_rows(
             production, ("label-batch print", print_batch), ("label-batch void", void_batch)
         ),
         *query_rows(
@@ -105,8 +104,7 @@ def label_commands() -> list[Command]:
 
 
 def washing_commands() -> list[Command]:
-    return command_table(
-        ("production", "wash-batch complete", complete_wash, {"unless": "pass"}),
+    return command_table( ("production", "wash-batch complete", complete_wash, {"unless": "pass"}),
         ("production", "wash-batch fail", fail_wash),
         ("query", "wash-recipe cost", recipe_cost),
         ("query", "wash board", wash_board, {"unless": "clear"}),
@@ -116,8 +114,7 @@ def washing_commands() -> list[Command]:
 
 
 def stock_ageing_commands() -> list[Command]:
-    return command_table(
-        ("query", "fabric ageing", fabric_ageing, {"unless": "current"}),
+    return command_table( ("query", "fabric ageing", fabric_ageing, {"unless": "current"}),
         ("query", "trim cover", trim_cover, {"unless": "covered"}),
         ("query", "remnant plan", remnant_plan, {"unless": "usable"}),
     )
@@ -132,8 +129,7 @@ def people_commands() -> list[Command]:
 
 
 def maintenance_commands() -> list[Command]:
-    return command_table(
-        ("production", "maintenance-job complete", complete_job),
+    return command_table( ("production", "maintenance-job complete", complete_job),
         ("production_read", "machine board", machine_board, {"unless": "covered"}),
         ("query", "machine history", machine_history, {"unless": "recorded"}),
         (
@@ -158,8 +154,7 @@ def maintenance_commands() -> list[Command]:
 
 
 def energy_commands() -> list[Command]:
-    return command_table(
-        ("production_read", "energy board", energy_board, {"unless": "recorded"}),
+    return command_table( ("production_read", "energy board", energy_board, {"unless": "recorded"}),
         ("query", "utility-meter history", meter_history, {"unless": "recorded"}),
         ("production_read", "energy peak-demand", peak_demand_board, ("peak_spike_present",)),
         (
@@ -172,8 +167,7 @@ def energy_commands() -> list[Command]:
 
 
 def round3_commands() -> list[Command]:
-    return (
-        scheduling_commands()
+    return ( scheduling_commands()
         + label_commands()
         + washing_commands()
         + stock_ageing_commands()
