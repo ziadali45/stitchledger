@@ -6,6 +6,19 @@ semantic versioning; the package version has one source of truth in
 
 ## Unreleased
 
+Planning depth adds 30 critical-chain, capacity-loading, sequencing
+and shipment-consolidation calculators, 18 TNA, capacity and booking
+window reports and 10 planning data-quality assertions, bringing the
+surface to 1,396 calculators, 628 insight reports and 104 assertions
+over the same 502 leaf commands and 52 entities. Calculator
+parameters state with semicolons so list values keep their commas,
+unknown settings and status filters on status-less entities refuse
+typed, decimal text states plain notation only, boolean record keys
+refuse, and unused date, migration and record helpers are deleted.
+Duplicate-extra fell to 3,942 (filtered 7.71%, repeated blocks and
+near-duplicate pairs zero) against the unchanged 800 ceiling; the
+gate remains red on extra and is stated plainly.
+
 Data-portability hardening: bundle import refuses unknown and null
 row fields and unvalidated creation stamps per row and counts
 refused rows (not refusal entries); bundle export reads one
