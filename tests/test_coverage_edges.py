@@ -165,6 +165,14 @@ def test_records_coerce_and_reference_edges(factory: Cli) -> None:
         error = refused_call(resolve_ref, session, "po_lines", "not-a-number", "po_line_id")
         assert error.code == "bad_reference"
         assert str(row_decimal({"metres": "12.50"}, "metres")) == "12.50"
+        from stitchledger.records import get_record
+        from stitchledger.specs import entity
+
+        bool_error = refused_call(get_record, session, entity("buyer"), True)
+        assert bool_error.code == "bad_key"
+        assert bool_error.exit_code == 2
+        ref_error = refused_call(resolve_ref, session, "buyers", True, "buyer_id")
+        assert ref_error.code == "bad_reference"
     finally:
         session.close()
 
