@@ -130,7 +130,7 @@ Leaf commands: 502
 - `stitchledger calc list --group VALUE`
   list calculators. Permission: read.
 - `stitchledger calc run --name VALUE* --params VALUE`
-  run a calculator: --params a=1,b=2. Permission: read.
+  run a calculator: --params a=1;b=2 (lists keep commas). Permission: read.
 ## capa
 
 - `stitchledger capa ageing-board --as-of VALUE`

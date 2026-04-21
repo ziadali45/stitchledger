@@ -12,7 +12,7 @@ stitchledger --db factory.db purchase-order late-risk --actor amina
 `pipeline health` exits 1 while any pipeline kind has never run; schedule
 `pipeline run` for `due_work`, `certificate_watch`, `fabric_position`,
 `capa_watch`, `lc_watch`, `fabric_test_watch` and `finishing_watch`
-from cron or the factory task scheduler. The 94 `dq_` data-quality
+from cron or the factory task scheduler. The 104 `dq_` data-quality
 assertions answer exit 1 with the violation count when recorded data
 breaks an invariant (overpacked orders, inspections whose reject number
 does not exceed the accept number, waived penalties without a reason and
