@@ -21,6 +21,7 @@ from stitchledger.calc_lab_models import LAB_MODEL_CALCS, LAB_TESTING_MODEL_CALC
 from stitchledger.calc_quality_analytics import QUALITY_ANALYTICS_CALCS
 from stitchledger.calc_quality_cost import QUALITY_COST_CALCS
 from stitchledger.calc_quality_stats import QUALITY_STATS_CALCS
+from stitchledger.calc_safety_depth import SAFETY_DEPTH_CALCS
 from stitchledger.calc_safety_models import SAFETY_MODEL_CALCS
 from stitchledger.calc_switching import SWITCHING_CALCS
 from stitchledger.calc_workplace_models import HIVIS_MODELS_CALCS, WORKPLACE_MODEL_CALCS
@@ -178,6 +179,7 @@ QUALITY_CALCS = (
     + FABRIC_SURFACE_CALCS
     + WORKPLACE_MODEL_CALCS
     + SAFETY_MODEL_CALCS
+    + SAFETY_DEPTH_CALCS
     + FIELD_SAFETY_CALCS
     + LAB_MODEL_CALCS
     + FASTNESS_MODEL_CALCS
