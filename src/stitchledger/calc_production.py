@@ -32,6 +32,7 @@ from stitchledger.calc_printing_models import (
     SUBLIMATION_MODELS_CALCS,
 )
 from stitchledger.calc_reliability import RELIABILITY_CALCS
+from stitchledger.calc_resource_depth import SUSTAINABILITY_DEPTH_CALCS
 from stitchledger.calc_sewing_models import SEWING_MODEL_CALCS
 from stitchledger.calc_sewing_ops_models import HOSIERY_SEWING_CALCS, SEWING_OPS_MODEL_CALCS
 from stitchledger.calc_sport_kit_models import COURT_KIT_CALCS, SPORT_KIT_CALCS
@@ -193,6 +194,7 @@ PRODUCTION_CALCS = (
     + RELIABILITY_CALCS
     + OPERATIONS_MODEL_CALCS
     + SUSTAINABILITY_MODEL_CALCS
+    + SUSTAINABILITY_DEPTH_CALCS
     + YARN_MODEL_CALCS
     + FABRIC_CONSTRUCTION_CALCS
     + DYE_RECIPE_CALCS
