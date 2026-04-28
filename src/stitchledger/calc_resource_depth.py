@@ -13,6 +13,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.engine import CalcResult, Values, calcs_from, paired_lengths, pct
+from stitchledger.engine import planning as E
 from stitchledger.engine import production as C
 from stitchledger.errors import out_of_range
 
@@ -180,6 +181,169 @@ def carbon_intensity_trend(values: Values) -> CalcResult:
         "worst_intensity_kg_per_unit": v.quantize(max(intensities), "0.0001"),
         "intensity_change_pct": change,
         "total_emissions_tonnes": v.quantize(sum(emissions, Decimal(0))),
+    }
+
+
+
+@E("peak_kw target_kw shaveable_kw:t")
+def peak_demand_shaving(values: Values) -> CalcResult:
+    """Peak demand against the loads that can actually be shaved.
+
+    Demand charges follow the highest interval, so shaveable
+    load is summed only from named deferrable loads and the
+    achievable peak is stated against the target it must beat.
+    """
+    peak = values.positive("peak_kw")
+    target = values.positive("target_kw")
+    shaveable = values.decimal_list("shaveable_kw")
+    if target >= peak:
+        raise out_of_range("target_kw must sit below peak_kw", field="target_kw")
+    total_shaveable = sum(shaveable, Decimal(0))
+    needed = peak - target
+    achievable = peak - min(total_shaveable, needed)
+    if total_shaveable >= needed:
+        verdict = "peak_shavable"
+    elif total_shaveable * 2 >= needed:
+        verdict = "peak_partly_shavable"
+    else:
+        verdict = "peak_stuck"
+    return verdict, { "peak_kw": v.quantize(peak),
+        "target_kw": v.quantize(target),
+        "shaving_needed_kw": v.quantize(needed),
+        "shaveable_kw": v.quantize(total_shaveable),
+        "achievable_peak_kw": v.quantize(achievable),
+        "shaving_cover_pct": pct(total_shaveable, needed),
+    }
+
+
+@E("header_bar end_bar pipe_length_m")
+def compressed_air_pressure_drop(values: Values) -> CalcResult:
+    """Pressure lost between compressor header and point of use.
+
+    Drop per hundred metres separates a long run from a leaking
+    or undersized one; the end pressure share states what the
+    tools actually receive of what the compressor made.
+    """
+    header = values.positive("header_bar")
+    end = values.positive("end_bar")
+    length = values.positive("pipe_length_m")
+    if end > header:
+        raise out_of_range("end_bar cannot exceed header_bar", field="end_bar")
+    drop = header - end
+    per_hundred = drop * 100 / length
+    if per_hundred <= Decimal("0.1"):
+        verdict = "pressure_drop_low"
+    elif per_hundred <= Decimal("0.3"):
+        verdict = "pressure_drop_watch"
+    else:
+        verdict = "pressure_drop_high"
+    return verdict, { "header_bar": v.quantize(header),
+        "end_bar": v.quantize(end),
+        "drop_bar": v.quantize(drop),
+        "drop_per_100m_bar": v.quantize(per_hundred, "0.0001"),
+        "end_pressure_pct": pct(end, header),
+        "pipe_length_m": v.quantize(length),
+    }
+
+
+@E("rated_kw load_bp:bp hours tariff_cents_per_kwh")
+def motor_part_load_cost(values: Values) -> CalcResult:
+    """Motor running cost at its actual part load.
+
+    Nameplate kilowatts overstate a lightly loaded motor and
+    hide an overloaded one; load band, energy and cost are
+    stated together so resizing is argued from numbers.
+    """
+    rated = values.positive("rated_kw")
+    load_bp = values.integer("load_bp")
+    hours = values.positive("hours")
+    tariff = values.decimal("tariff_cents_per_kwh")
+    draw_kw = rated * Decimal(load_bp) / 10_000
+    energy = draw_kw * hours
+    if load_bp > 10_000:
+        verdict = "motor_overloaded"
+    elif load_bp >= 6000:
+        verdict = "motor_well_loaded"
+    elif load_bp >= 3500:
+        verdict = "motor_part_loaded"
+    else:
+        verdict = "motor_oversized"
+    return verdict, { "rated_kw": v.quantize(rated),
+        "draw_kw": v.quantize(draw_kw),
+        "load_pct": v.quantize(Decimal(load_bp) / 100),
+        "energy_kwh": v.quantize(energy),
+        "running_cost_cents": v.quantize(energy * tariff, "1"),
+        "spare_kw": v.quantize(rated - draw_kw),
+    }
+
+
+@E("volume_m3 chemical_cents:i energy_kwh tariff_cents_per_kwh "
+   "sludge_kg disposal_cents_per_kg budget_cents:i")
+def effluent_treatment_cost(values: Values) -> CalcResult:
+    """Effluent treatment cost built from its three real inputs.
+
+    Chemicals, energy and sludge disposal are summed before the
+    per-cubic-metre figure is quoted, so a cheap chemical bill
+    cannot hide an expensive sludge contract in the unit cost.
+    """
+    volume = values.positive("volume_m3")
+    chemicals = values.nonnegative_int("chemical_cents")
+    energy = values.decimal("energy_kwh")
+    tariff = values.decimal("tariff_cents_per_kwh")
+    sludge = values.decimal("sludge_kg")
+    disposal_rate = values.decimal("disposal_cents_per_kg")
+    budget = values.positive_int("budget_cents")
+    energy_cost = energy * tariff
+    sludge_cost = sludge * disposal_rate
+    total = Decimal(chemicals) + energy_cost + sludge_cost
+    if total > budget:
+        verdict = "treatment_over_budget"
+    elif total * 10 >= budget * 9:
+        verdict = "treatment_tight"
+    else:
+        verdict = "treatment_within_budget"
+    return verdict, { "volume_m3": v.quantize(volume),
+        "chemical_cents": chemicals,
+        "energy_cost_cents": v.quantize(energy_cost, "1"),
+        "sludge_cost_cents": v.quantize(sludge_cost, "1"),
+        "total_cost_cents": v.quantize(total, "1"),
+        "cost_per_m3_cents": v.quantize(total / volume),
+        "budget_use_pct": pct(total, Decimal(budget)),
+    }
+
+
+@E("recovered_kw hours_per_year:i tariff_cents_per_kwh capex_cents:i")
+def heat_recovery_payback(values: Values) -> CalcResult:
+    """Waste-heat recovery saving and payback from recovered power.
+
+    Saving counts only the hours the recovered heat displaces
+    bought energy; payback in months is stated beside the
+    annual saving so a long-life asset is not judged on year one.
+    """
+    recovered = values.positive("recovered_kw")
+    hours = values.positive_int("hours_per_year")
+    tariff = values.decimal("tariff_cents_per_kwh")
+    capex = values.positive_int("capex_cents")
+    if hours > 8760:
+        raise out_of_range("hours_per_year cannot exceed 8760", field="hours_per_year")
+    annual_kwh = recovered * hours
+    annual_saving = annual_kwh * tariff
+    if annual_saving <= 0:
+        raise out_of_range("tariff must price the saving above zero",
+                            field="tariff_cents_per_kwh")
+    payback_months = Decimal(capex) * 12 / annual_saving
+    if payback_months <= 24:
+        verdict = "recovery_fast_payback"
+    elif payback_months <= 60:
+        verdict = "recovery_workable"
+    else:
+        verdict = "recovery_slow"
+    return verdict, { "recovered_kw": v.quantize(recovered),
+        "annual_recovered_kwh": v.quantize(annual_kwh),
+        "annual_saving_cents": v.quantize(annual_saving, "1"),
+        "capex_cents": capex,
+        "payback_months": v.quantize(payback_months),
+        "five_year_net_cents": v.quantize(annual_saving * 5 - capex, "1"),
     }
 
 
