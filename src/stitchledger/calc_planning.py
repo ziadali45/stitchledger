@@ -19,6 +19,7 @@ from stitchledger.calc_optimisation import OPTIMISATION_CALCS
 from stitchledger.calc_packaging_materials import PACKAGING_MATERIAL_CALCS
 from stitchledger.calc_packing import PACKING_CALCS
 from stitchledger.calc_planning_depth import PLANNING_DEPTH_CALCS
+from stitchledger.calc_resource_depth import ENERGY_DEPTH_CALCS
 from stitchledger.calc_resource_models import RESOURCE_MODEL_CALCS
 from stitchledger.calc_schedule_risk import SCHEDULE_RISK_CALCS
 from stitchledger.calc_season_models import SEASON_MODEL_CALCS, TRACEABILITY_MODEL_CALCS
@@ -210,6 +211,7 @@ PLANNING_CALCS = (
     + UTILITY_CALCS
     + SCHEDULE_RISK_CALCS
     + PLANNING_DEPTH_CALCS
+    + ENERGY_DEPTH_CALCS
     + OPTIMISATION_CALCS
     + FORECAST_CALCS
     + CAPACITY_MODEL_CALCS
