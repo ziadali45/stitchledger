@@ -28,7 +28,7 @@ WORKPLACE_REPORTS: tuple[Report, ...] = ( reports(
         "COUNT(DISTINCT operator_code) AS operators FROM operator_certifications "
         "WHERE status = 'active' AND expiry_date >= :as_of "
         "GROUP BY expiry_month ORDER BY expiry_month",
-        "crew-cert-skill-level-mix | Active certifications by skill and level | SELECT "
+        "crew-cert-skill-level-mix | Active certifications by skill and level | SELECT "  # noqa: S608
         "skill, level, COUNT(*) AS certifications, "
         + rt.pct(
             "COUNT(*)",
@@ -63,5 +63,53 @@ WORKPLACE_REPORTS: tuple[Report, ...] = ( reports(
         "SUM(CASE WHEN expiry_date < :as_of THEN 1 ELSE 0 END) AS lapsed "
         "FROM operator_certifications WHERE status = 'active' "
         "GROUP BY level ORDER BY level",
+        "safe-finding-category-age | Audit findings, open and overdue by category | SELECT "
+        "category, COUNT(*) AS findings, "
+        "SUM(CASE WHEN status IN ('open','corrective_action') THEN 1 ELSE 0 END) "
+        "AS open_findings, "
+        "SUM(CASE WHEN status IN ('open','corrective_action') "
+        "AND due_date < :as_of THEN 1 ELSE 0 END) AS overdue, "
+        "SUM(CASE WHEN severity = 'critical' THEN 1 ELSE 0 END) AS critical "
+        "FROM audit_findings GROUP BY category ORDER BY overdue DESC, category",
+        "safe-capa-owner-load | Corrective action load and overdue count by owner | SELECT "
+        "CASE WHEN owner = '' THEN 'unassigned' ELSE owner END AS owner, "
+        "SUM(CASE WHEN status IN ('open','in_progress','overdue') THEN 1 ELSE 0 END) "
+        "AS open_actions, "
+        "SUM(CASE WHEN status IN ('open','in_progress','overdue') "
+        "AND due_date < :as_of THEN 1 ELSE 0 END) AS past_due, "
+        "SUM(CASE WHEN status IN ('done','verified') THEN 1 ELSE 0 END) AS completed "
+        "FROM capa_actions GROUP BY owner ORDER BY past_due DESC, owner",
+        "safe-certificate-kind-horizon | Certificates by kind and expiry horizon | SELECT "
+        "kind, COUNT(*) AS certificates, "
+        "SUM(CASE WHEN status IN ('valid','expiring') AND expiry_date >= :as_of "
+        "AND julianday(expiry_date) - julianday(:as_of) <= 90 THEN 1 ELSE 0 END) "
+        "AS expiring_90d, "
+        "SUM(CASE WHEN status IN ('valid','expiring') "
+        "AND expiry_date < :as_of THEN 1 ELSE 0 END) AS lapsed_still_valid "
+        "FROM certificates GROUP BY kind ORDER BY kind",
+        "safe-chemical-unit-limits | Active chemical restrictions by unit | SELECT "
+        "unit, COUNT(*) AS restrictions, COUNT(DISTINCT substance) AS substances, "
+        "COUNT(DISTINCT applies_to) AS scopes FROM chemical_restrictions "
+        "WHERE status = 'active' GROUP BY unit ORDER BY restrictions DESC, unit",
+        "safe-machine-maintenance-load | Maintenance load and downtime by machine kind | "
+        "SELECT m.kind, COUNT(DISTINCT m.id) AS machines, COUNT(mj.id) AS jobs, "
+        "SUM(CASE WHEN mj.status IN ('scheduled','in_progress') THEN 1 ELSE 0 END) "
+        "AS open_jobs, "
+        "SUM(CASE WHEN mj.status IN ('scheduled','in_progress') "
+        "AND mj.scheduled_date < :as_of THEN 1 ELSE 0 END) AS overdue_jobs, "
+        "COALESCE(SUM(mj.downtime_minutes), 0) AS downtime_minutes "
+        "FROM machines m LEFT JOIN maintenance_jobs mj ON mj.machine_id = m.id "
+        "GROUP BY m.kind ORDER BY overdue_jobs DESC, m.kind",
+        "safe-finding-severity-closure | Finding closure share by severity | SELECT "
+        "severity, COUNT(*) AS findings, "
+        "SUM(CASE WHEN status IN ('verified','closed') THEN 1 ELSE 0 END) AS closed, "
+        "SUM(CASE WHEN status IN ('open','corrective_action') THEN 1 ELSE 0 END) "
+        "AS open_findings, "
+        + rt.pct(
+            "SUM(CASE WHEN status IN ('verified','closed') THEN 1 ELSE 0 END)",
+            "COUNT(*)",
+            "closure_pct",
+        )
+        + "FROM audit_findings GROUP BY severity ORDER BY severity",
     )
 )
