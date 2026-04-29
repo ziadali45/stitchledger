@@ -42,6 +42,7 @@ from stitchledger.insights_structure import STRUCTURE_REPORTS
 from stitchledger.insights_supply import SUPPLY_REPORTS
 from stitchledger.insights_timing import TIMING_REPORTS
 from stitchledger.insights_velocity import VELOCITY_REPORTS
+from stitchledger.insights_workplace import WORKPLACE_REPORTS
 from stitchledger.report_types import Report
 from stitchledger.specs import ENTITIES
 from stitchledger.store import Session, Value
@@ -73,6 +74,7 @@ REPORTS: tuple[Report, ...] = (
     + COMMERCIAL_DEPTH_REPORTS
     + SUPPLY_REPORTS
     + PLANNING_REPORTS
+    + WORKPLACE_REPORTS
 )
 
 BY_NAME: dict[str, Report] = {report.name: report for report in REPORTS}
