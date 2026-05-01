@@ -30,8 +30,7 @@ WORKPLACE_REPORTS: tuple[Report, ...] = ( reports(
         "GROUP BY expiry_month ORDER BY expiry_month",
         "crew-cert-skill-level-mix | Active certifications by skill and level | SELECT "  # noqa: S608
         "skill, level, COUNT(*) AS certifications, "
-        + rt.pct(
-            "COUNT(*)",
+        + rt.pct( "COUNT(*)",
             "(SELECT COUNT(*) FROM operator_certifications WHERE status = 'active')",
             "share_pct",
         )
@@ -41,8 +40,7 @@ WORKPLACE_REPORTS: tuple[Report, ...] = ( reports(
         "sl.code AS line, sl.operators AS planned_operators, "
         "SUM(CASE WHEN lo.status = 'active' THEN 1 ELSE 0 END) AS active_roster, "
         "sl.operators - SUM(CASE WHEN lo.status = 'active' THEN 1 ELSE 0 END) AS gap, "
-        + rt.pct(
-            "SUM(CASE WHEN lo.status = 'active' THEN 1 ELSE 0 END)",
+        + rt.pct( "SUM(CASE WHEN lo.status = 'active' THEN 1 ELSE 0 END)",
             "sl.operators",
             "fill_pct",
         )
@@ -105,8 +103,7 @@ WORKPLACE_REPORTS: tuple[Report, ...] = ( reports(
         "SUM(CASE WHEN status IN ('verified','closed') THEN 1 ELSE 0 END) AS closed, "
         "SUM(CASE WHEN status IN ('open','corrective_action') THEN 1 ELSE 0 END) "
         "AS open_findings, "
-        + rt.pct(
-            "SUM(CASE WHEN status IN ('verified','closed') THEN 1 ELSE 0 END)",
+        + rt.pct( "SUM(CASE WHEN status IN ('verified','closed') THEN 1 ELSE 0 END)",
             "COUNT(*)",
             "closure_pct",
         )

@@ -48,8 +48,7 @@ def multi_skill_flexibility(values: Values) -> CalcResult:
     )
 
 
-@C(
-    "base_pieces_per_hour overtime_hours fatigue_bp_per_hour:bp=400 "
+@C( "base_pieces_per_hour overtime_hours fatigue_bp_per_hour:bp=400 "
     "premium_bp:bp=5000 wage_cents_per_hour:i"
 )
 def overtime_output_curve(values: Values) -> CalcResult:

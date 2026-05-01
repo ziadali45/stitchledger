@@ -63,8 +63,7 @@ def tenure_mix_profile(values: Values) -> CalcResult:
     tenure = values.int_list("tenure_months")
     headcount = values.positive_int("headcount")
     if len(tenure) != headcount:
-        raise out_of_range(
-            f"tenure_months has {len(tenure)} entries for {headcount} people",
+        raise out_of_range( f"tenure_months has {len(tenure)} entries for {headcount} people",
             field="tenure_months",
         )
     ordered = sorted(tenure)

@@ -17,8 +17,7 @@ from stitchledger.engine import finance as C
 from stitchledger.errors import fail
 
 
-@C(
-    "fixed_setup_cents:i inhouse_variable_cents_per_piece:i"
+@C( "fixed_setup_cents:i inhouse_variable_cents_per_piece:i"
     " vendor_rate_cents_per_piece:i transport_cents_per_piece:i=0"
     " reject_bp:bp=0 handling_cents_per_reject:i=0 planned_pieces:i"
 )
@@ -64,8 +63,7 @@ def make_or_buy_volume(values: Values) -> CalcResult:
     }
 
 
-@C(
-    "reserved_pieces_per_day:i days:i reservation_fee_cents_per_piece:i"
+@C( "reserved_pieces_per_day:i days:i reservation_fee_cents_per_piece:i"
     " utilisation_bp:bp spot_premium_cents_per_piece:i"
 )
 def capacity_reservation_cost(values: Values) -> CalcResult:
@@ -105,8 +103,7 @@ def capacity_reservation_cost(values: Values) -> CalcResult:
     }
 
 
-@C(
-    "pieces:i base_rate_cents_per_piece:i premium_bp:bp days_saved:i"
+@C( "pieces:i base_rate_cents_per_piece:i premium_bp:bp days_saved:i"
     " late_penalty_cents_per_day:i avoided_chargeback_cents:i=0"
 )
 def expedite_premium(values: Values) -> CalcResult:
@@ -137,8 +134,7 @@ def expedite_premium(values: Values) -> CalcResult:
     }
 
 
-@C(
-    "rejected_pieces:i garment_value_cents_per_piece:i"
+@C( "rejected_pieces:i garment_value_cents_per_piece:i"
     " vendor_rate_cents_per_piece:i chargeback_bp:bp cap_cents:i=0"
 )
 def reject_chargeback(values: Values) -> CalcResult:

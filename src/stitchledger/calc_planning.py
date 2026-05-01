@@ -34,8 +34,7 @@ from stitchledger.engine import planning as C
 from stitchledger.errors import out_of_range
 
 
-@C(
-    "fabric_days:i trim_days:i production_days:i finishing_days:i transit_days:i overlap_days:i=0"
+@C( "fabric_days:i trim_days:i production_days:i finishing_days:i transit_days:i overlap_days:i=0"
 )
 def lead_time(values: Values) -> dict[str, object]:
     """Total critical-path days with overlapping stages credited once."""
@@ -125,8 +124,7 @@ _PLANNING_ROWS_2 = model_rows("planning",
 
 
 
-@C(
-    "total_pieces:i ordered_s:i ordered_m:i ordered_l:i planned_s_bp:bp planned_m_bp:bp "
+@C( "total_pieces:i ordered_s:i ordered_m:i ordered_l:i planned_s_bp:bp planned_m_bp:bp "
     "planned_l_bp:bp"
 )
 def size_curve_check(values: Values) -> dict[str, object]:

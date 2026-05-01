@@ -88,8 +88,7 @@ def needle_size_select(values: Values) -> CalcResult:
         low, high, verdict = 90, 110, "heavy"
     else:
         low, high, verdict = 110, 130, "extra_heavy"
-    return verdict, {
-        "sewn_weight_gsm": v.quantize(total, "0.1"),
+    return verdict, { "sewn_weight_gsm": v.quantize(total, "0.1"),
         "needle_nm_low": low,
         "needle_nm_high": high,
         "needle_nm_start": (low + high) // 2,

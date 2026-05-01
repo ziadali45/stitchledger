@@ -17,8 +17,7 @@ from stitchledger.engine import planning as C
 from stitchledger.errors import fail
 
 
-@C(
-    "normal_duration_days:i crash_duration_days:i normal_cost_cents:i"
+@C( "normal_duration_days:i crash_duration_days:i normal_cost_cents:i"
     " crash_cost_cents:i late_penalty_cents_per_day:i=0"
 )
 def schedule_crashing_cost(values: Values) -> CalcResult:
@@ -126,8 +125,7 @@ def milestone_risk_score(values: Values) -> CalcResult:
     }
 
 
-@C(
-    "old_quantity:i new_quantity:i unit_price_cents:i produced_pieces:i=0"
+@C( "old_quantity:i new_quantity:i unit_price_cents:i produced_pieces:i=0"
     " stranded_cost_cents_per_piece:i=0"
 )
 def amendment_impact_cost(values: Values) -> CalcResult:
