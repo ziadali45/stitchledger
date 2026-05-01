@@ -50,8 +50,7 @@ from stitchledger.domain_washing import (
 
 
 def scheduling_commands() -> list[Command]:
-    return command_table(
-        (
+    return command_table( (
             "write",
             "shipment-booking advance",
             advance_booking,

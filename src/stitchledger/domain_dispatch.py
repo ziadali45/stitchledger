@@ -102,8 +102,7 @@ OPEN_WORK_SQL = (
 def open_work(session: Session) -> list[OpenWork]:
     """Open orders with produced pieces, in one set-based query."""
     _open_work_rows = session.fetchall(OPEN_WORK_SQL + ORDER_BY_SHIP_DATE)
-    return [
-        OpenWork(
+    return [ OpenWork(
             po=str(row["po"]),
             buyer=str(row["buyer"]),
             style=str(row["style"]),

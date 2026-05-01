@@ -75,14 +75,12 @@ def line_output(session: Session,
     defect_rate_bp = (
         int(Decimal(defects_total * 10000) / Decimal(produced_total)) if produced_total else 0
     )
-    return (
-        "no_entries"
+    return ( "no_entries"
         if not line_output_days
         else "defects_over_limit"
         if defect_rate_bp > limit_bp
         else "within_limit"
-    ), {
-        "sewing_line": line["code"],
+    ), { "sewing_line": line["code"],
         "from_date": start.isoformat(),
         "to_date": end.isoformat(),
         "days_worked": len(line_output_days),

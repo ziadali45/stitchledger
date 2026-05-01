@@ -271,8 +271,7 @@ def import_bundle(session: Session, path: Path, *, actor: str) -> tuple[dict[str
                 refusals.append({"table": entity.table, "index": index, "code": "bundle_bad_row"})
                 continue
             if entity.table == "actors" and raw_row.get("role") in PRIVILEGED_ROLES:
-                refusals.append(
-                    {
+                refusals.append( {
                         "table": entity.table,
                         "index": index,
                         "code": "bundle_privileged_actor",
@@ -293,8 +292,7 @@ def import_bundle(session: Session, path: Path, *, actor: str) -> tuple[dict[str
                     session.insert(entity.table, values, action="bundle.import", audit=False)
                 applied += 1
             except StitchError as exc:
-                refusals.append(
-                    {
+                refusals.append( {
                         "table": entity.table,
                         "index": index,
                         "code": exc.code,

@@ -46,10 +46,8 @@ def attendance_impact(session: Session, line_id: int, *, period: str) -> BoardRe
     attendance_impact_rate = Decimal(produced) / present_hours if present_hours else Decimal(0)
     lost = int((attendance_impact_rate * missing_hours).quantize(Decimal("1")))
     absenteeism = v.percent_text(missing_hours, expected_hours) if expected_hours else "0.00"
-    return (
-        "high_absence" if expected_hours and missing_hours * 10 > expected_hours else "normal"
-    ), {
-        "line_code": line["code"],
+    return ( "high_absence" if expected_hours and missing_hours * 10 > expected_hours else "normal"
+    ), { "line_code": line["code"],
         "period": period,
         "roster_operators": roster,
         "entry_hours": entry_hours,

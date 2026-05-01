@@ -81,8 +81,7 @@ def invoice_ageing(session: Session, *, as_of: date) -> Payload:
     )
     order = ("current", "1_30", "31_60", "61_90", "over_90")
     by_bucket = {str(r["bucket"]): r for r in invoice_ageing_rows}
-    out = [
-        {
+    out = [ {
             "bucket": bucket,
             "invoices": row_int(by_bucket[bucket], "invoices") if bucket in by_bucket else 0,
             "outstanding_cents": row_int(by_bucket[bucket], "outstanding_cents")

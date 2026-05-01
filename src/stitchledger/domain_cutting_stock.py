@@ -82,8 +82,7 @@ class CuttingStockPlan:
 
     @property
     def stranded_m(self) -> Decimal:
-        return sum(
-            (
+        return sum( (
                 cut.remnant_m
                 for cut in self.cuts
                 if Decimal(0) < cut.remnant_m < self.effective_lay_m
@@ -93,8 +92,7 @@ class CuttingStockPlan:
 
     @property
     def reusable_m(self) -> Decimal:
-        return sum(
-            (cut.remnant_m for cut in self.cuts if cut.remnant_m >= self.effective_lay_m),
+        return sum( (cut.remnant_m for cut in self.cuts if cut.remnant_m >= self.effective_lay_m),
             Decimal(0),
         )
 
@@ -162,8 +160,7 @@ def _exact_plan(
                 (cut.remnant_m for cut in chosen if Decimal(0) < cut.remnant_m < effective_lay_m),
                 Decimal(0),
             )
-            if (
-                max(lays_required - reachable, 0) == best.shortfall_lays
+            if ( max(lays_required - reachable, 0) == best.shortfall_lays
                 and partial_stranded > best.stranded_m ):
                 return
         code, shade_lot, free_m = candidates[index]

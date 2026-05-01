@@ -110,8 +110,7 @@ def late_risk(session: Session, *, as_of: date) -> Payload:
         late_risk_days = (ship - as_of).days
         remaining = row_int(row, "quantity") - row_int(row, "shipped")
         if late_risk_days <= 14 or (remaining > 0 and late_risk_days < 0):
-            out.append(
-                {
+            out.append( {
                     "po": row["code"],
                     "ship_date": row["ship_date"],
                     "days_to_ship": late_risk_days,

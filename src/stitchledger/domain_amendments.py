@@ -155,8 +155,7 @@ def apply_amendment(session: Session, amendment_id: int, *, as_of: str, actor: s
         )
     value_before = row_int(order, "quantity") * row_int(order, "unit_price_cents")
     value_after = row_int(updated, "quantity") * row_int(updated, "unit_price_cents")
-    return verdict_payload(
-        "applied",
+    return verdict_payload( "applied",
         **moved,
         po_code=order["code"],
         previous_value=current,

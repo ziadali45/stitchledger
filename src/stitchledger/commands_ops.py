@@ -57,8 +57,7 @@ def _matrix_allocate(ctx: Context, values: dict[str, object]) -> Payload:
 
 
 def ops_commands() -> list[Command]:
-    return command_table(
-        (
+    return command_table( (
             "query",
             "style grade-chart",
             grade_chart,
