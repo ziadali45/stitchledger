@@ -41,16 +41,14 @@ def colour_rub_fastness_grade(values: Values) -> CalcResult:
     min_wet = _grade(values, "min_wet_grade")
     dry_pass = dry >= min_dry
     wet_pass = wet >= min_wet
-    return (
-        "rub_fastness_pass"
+    return ( "rub_fastness_pass"
         if dry_pass and wet_pass
         else "wet_rub_failed"
         if dry_pass and not wet_pass
         else "dry_rub_failed"
         if wet_pass and not dry_pass
         else "rub_fastness_failed"
-    ), {
-        "dry_grade": v.quantize(dry, "0.1"),
+    ), { "dry_grade": v.quantize(dry, "0.1"),
         "wet_grade": v.quantize(wet, "0.1"),
         "dry_margin_grades": v.quantize(dry - min_dry, "0.1"),
         "wet_margin_grades": v.quantize(wet - min_wet, "0.1"),

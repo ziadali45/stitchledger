@@ -67,13 +67,11 @@ def resolve_ref(session: Session, table: str, value: object, field: str) -> int:
     if isinstance(value, int) and not isinstance(value, bool):
         row = session.fetchone(f"SELECT id FROM {table} WHERE id = ?", (value,))  # noqa: S608
     elif isinstance(value, str) and value.strip().isdigit():
-        row = session.fetchone(
-            f"SELECT id FROM {table} WHERE id = ?",  # noqa: S608
+        row = session.fetchone( f"SELECT id FROM {table} WHERE id = ?",  # noqa: S608
             (int(value.strip()),),
         )
     elif entity is not None and entity.has_code:
-        row = session.fetchone(
-            f"SELECT id FROM {table} WHERE code = ?",  # noqa: S608
+        row = session.fetchone( f"SELECT id FROM {table} WHERE code = ?",  # noqa: S608
             (v.require_code(value, field),),
         )
     else:
@@ -122,13 +120,11 @@ def get_record(session: Session, entity: Entity, key: object) -> Row:
     if isinstance(key, bool):
         fail("bad_key", f"{entity.name} key must be an id or code, not a boolean", field="key")
     if isinstance(key, int) or (isinstance(key, str) and key.strip().isdigit()):
-        row = session.fetchone(
-            f"SELECT * FROM {entity.table} WHERE id = ?",  # noqa: S608
+        row = session.fetchone( f"SELECT * FROM {entity.table} WHERE id = ?",  # noqa: S608
             (int(key),),
         )
     elif entity.has_code:
-        row = session.fetchone(
-            f"SELECT * FROM {entity.table} WHERE code = ?",  # noqa: S608
+        row = session.fetchone( f"SELECT * FROM {entity.table} WHERE code = ?",  # noqa: S608
             (v.require_code(key, "key"),),
         )
     else:

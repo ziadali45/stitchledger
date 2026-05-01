@@ -33,8 +33,7 @@ def alkali_fixation_plan(values: Values) -> CalcResult:
         verdict = "temperature_outside_window"
     else:
         verdict = "fixation_too_short"
-    return verdict, {
-        "bath_litres": v.quantize(bath, "0.1"),
+    return verdict, { "bath_litres": v.quantize(bath, "0.1"),
         "soda_ash_kg": v.quantize(soda_kg, "0.001"),
         "soda_ash_g_per_kg_fabric": v.quantize(soda_kg * 1000 / fabric, "0.1"),
         "fixation_minutes": v.quantize(minutes, "0.1"),
@@ -62,16 +61,14 @@ def shade_correction_addition(values: Values) -> CalcResult:
     else:
         verdict = "addition_needed"
     addition_pct = max(excess, Decimal(0)) * sensitivity
-    return verdict, {
-        "excess_delta_e": v.quantize(max(excess, Decimal(0)), "0.001"),
+    return verdict, { "excess_delta_e": v.quantize(max(excess, Decimal(0)), "0.001"),
         "addition_pct": v.quantize(addition_pct),
         "addition_kg": v.quantize(dye * addition_pct / 100, "0.001"),
         "corrected_dye_kg": v.quantize(dye * (1 + addition_pct / 100), "0.001"),
     }
 
 
-@C(
-    "fabric_kg dye_kg dye_price_cents_per_kg:m salt_kg salt_price_cents_per_kg:m "
+@C( "fabric_kg dye_kg dye_price_cents_per_kg:m salt_kg salt_price_cents_per_kg:m "
     "alkali_kg alkali_price_cents_per_kg:m"
 )
 def chemical_cost_per_kg_fabric(values: Values) -> dict[str, object]:

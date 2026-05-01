@@ -18,8 +18,7 @@ from stitchledger.engine import planning as C
 from stitchledger.errors import out_of_range
 
 
-@C(
-    "containers:i days:i free_days:i tier1_days:i "
+@C( "containers:i days:i free_days:i tier1_days:i "
     "tier1_rate_cents_per_day:i tier2_rate_cents_per_day:i"
 )
 def port_storage_tariff(values: Values) -> CalcResult:
@@ -79,8 +78,7 @@ def warehouse_slotting_velocity(values: Values) -> CalcResult:
     golden_cube = sum((sku_cubes[slot] for slot in ranked_slots[:golden_slots]), Decimal(0))
     return (
         "slotting_effective" if golden_picks / total_picks >= Decimal("0.7") else "slotting_diffuse"
-    ), {
-        "skus": skus,
+    ), { "skus": skus,
         "golden_zone_slots": golden_slots,
         "golden_picks": ceil(golden_picks),
         "golden_pick_share_pct": pct(golden_picks, total_picks),
@@ -156,12 +154,10 @@ def pallet_load_plan(values: Values) -> CalcResult:
         if not placed:
             pallet_loads.append(weight)
     gross_weights = [pallet_load_value + tare for pallet_load_value in pallet_loads]
-    return (
-        "pallets_balanced"
+    return ( "pallets_balanced"
         if max(gross_weights) - min(gross_weights) <= limit / 4
         else "pallets_unbalanced"
-    ), {
-        "cartons": len(carton_weights),
+    ), { "cartons": len(carton_weights),
         "pallets": len(pallet_loads),
         "total_carton_kg": v.quantize(sum(carton_weights, Decimal(0))),
         "heaviest_pallet_kg": v.quantize(max(gross_weights)),

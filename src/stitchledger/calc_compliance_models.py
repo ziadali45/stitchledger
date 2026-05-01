@@ -49,8 +49,7 @@ def needle_control_reconciliation(values: Values) -> CalcResult:
 
 
 
-@C(
-    "flow_m3_per_day cod_mg_per_litre bod_mg_per_litre tss_mg_per_litre "
+@C( "flow_m3_per_day cod_mg_per_litre bod_mg_per_litre tss_mg_per_litre "
     "cod_limit_mg_per_litre bod_limit_mg_per_litre tss_limit_mg_per_litre"
 )
 def wastewater_discharge_load(values: Values) -> CalcResult:

@@ -85,12 +85,10 @@ def learning_adjusted_output(values: Values) -> CalcResult:
         )
         last_unit = first * Decimal(units) ** exponent
     mature_total = last_unit * units
-    return (
-        "learning_costly"
+    return ( "learning_costly"
         if learning_adjusted_total > mature_total * Decimal("1.1")
         else "near_mature"
-    ), {
-        "units": units,
+    ), { "units": units,
         "learning_exponent": v.quantize(exponent, "0.0001"),
         "last_unit_minutes": v.quantize(last_unit, "0.0001"),
         "cumulative_minutes": v.quantize(learning_adjusted_total),

@@ -35,8 +35,7 @@ SUPPLY_REPORTS: tuple[Report, ...] = reports(
     "supply-supplier-roll-mix | Roll metres and rejected share by supplier | SELECT "
     "supplier, COUNT(*) AS rolls, dec_round(dec_sum(length_m), 1) AS length_m, "
     "SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) AS rejected_rolls, "
-    + rt.pct(
-        "SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END)", "COUNT(*)", "rejected_pct"
+    + rt.pct( "SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END)", "COUNT(*)", "rejected_pct"
     )
     + "FROM fabric_rolls WHERE supplier != '' GROUP BY supplier "
     "ORDER BY rejected_pct COLLATE DEC DESC, supplier",
@@ -102,16 +101,14 @@ SUPPLY_REPORTS: tuple[Report, ...] = reports(
     "supply-rejected-rolls-by-colour | Rejected roll share by colour | SELECT "
     "colour, COUNT(*) AS rolls, "
     "SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) AS rejected_rolls, "
-    + rt.pct(
-        "SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END)", "COUNT(*)", "rejected_pct"
+    + rt.pct( "SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END)", "COUNT(*)", "rejected_pct"
     )
     + "FROM fabric_rolls GROUP BY colour "
     "ORDER BY rejected_pct COLLATE DEC DESC, colour",
     "supply-reservation-release-rate | Released share of reservations by month | SELECT "
     "substr(created_at, 1, 7) AS created_month, COUNT(*) AS reservations, "
     "SUM(CASE WHEN status = 'released' THEN 1 ELSE 0 END) AS released, "
-    + rt.pct(
-        "SUM(CASE WHEN status = 'released' THEN 1 ELSE 0 END)", "COUNT(*)", "released_pct"
+    + rt.pct( "SUM(CASE WHEN status = 'released' THEN 1 ELSE 0 END)", "COUNT(*)", "released_pct"
     )
     + "FROM reservations GROUP BY created_month ORDER BY created_month DESC",
 )
