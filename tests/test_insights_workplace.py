@@ -103,10 +103,9 @@ def seed_safety(factory: Cli) -> None:
     factory.maintenance_job("JOB-3", machine_id="M-2", scheduled_date="2026-03-10")
     for code, downtime, completed in (("JOB-1", 90, "2026-03-16"),
                                       ("JOB-3", 45, "2026-03-11")):
-        factory.ok("maintenance-job update", key=code,
-                   downtime_minutes=downtime, completed_date=completed)
-        factory.ok("maintenance-job transition", key=code, to="in_progress")
-        factory.ok("maintenance-job transition", key=code, to="done")
+        factory.ok("maintenance-job complete", key=code,
+                   completed_date=completed, downtime_minutes=downtime,
+                   cost="10.00")
 
 
 def test_safe_finding_and_capa_load(factory: Cli) -> None:
