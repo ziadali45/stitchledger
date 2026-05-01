@@ -120,8 +120,7 @@ _QUALITY_ANALYTICS_ROWS_1 = model_rows("quality",
 )
 
 
-@C(
-    "prevention_cents:i appraisal_cents:i internal_failure_cents:i"
+@C( "prevention_cents:i appraisal_cents:i internal_failure_cents:i"
     " external_failure_cents:i revenue_cents:i"
 )
 def quality_cost_ratio(values: Values) -> CalcResult:

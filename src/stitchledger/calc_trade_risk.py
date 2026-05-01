@@ -15,8 +15,7 @@ from stitchledger.engine import CalcResult, Values, calcs_from, model_rows
 from stitchledger.engine import finance as C
 
 
-@C(
-    "audit_fee_cents:i validity_months:i prep_days:i"
+@C( "audit_fee_cents:i validity_months:i prep_days:i"
     " staff_cost_cents_per_day:i orders_per_year:i months_until_expiry:i"
 )
 def certificate_renewal_plan(values: Values) -> CalcResult:
@@ -49,8 +48,7 @@ def certificate_renewal_plan(values: Values) -> CalcResult:
     }
 
 
-@C(
-    "cbm current_rate_cents_per_cbm:i locked_rate_cents_per_cbm:i"
+@C( "cbm current_rate_cents_per_cbm:i locked_rate_cents_per_cbm:i"
     " lock_fee_cents:i expected_increase_bp:bp probability_bp:bp"
 )
 def freight_rate_lock(values: Values) -> CalcResult:

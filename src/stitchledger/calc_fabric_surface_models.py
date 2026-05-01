@@ -43,15 +43,13 @@ def water_repellency_spray(values: Values) -> CalcResult:
         grade, verdict = "ISO 2", "poor"
     else:
         grade, verdict = "ISO 1", "not_repellent"
-    return verdict, {
-        "spray_rating": v.quantize(rating, "0.1"),
+    return verdict, { "spray_rating": v.quantize(rating, "0.1"),
         "iso_grade": grade,
         "wetting_pct": v.quantize(Decimal(100) - rating, "0.1"),
     }
 
 
-@C(
-    "label_cotton_pct measured_cotton_pct label_polyester_pct measured_polyester_pct "
+@C( "label_cotton_pct measured_cotton_pct label_polyester_pct measured_polyester_pct "
     "label_elastane_pct=0 measured_elastane_pct=0 tolerance_pct=3"
 )
 def fibre_composition_check(values: Values) -> CalcResult:

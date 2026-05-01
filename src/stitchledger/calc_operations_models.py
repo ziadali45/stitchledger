@@ -38,12 +38,10 @@ def bundle_flow_time(values: Values) -> CalcResult:
     bottleneck_stage = effective_cycles.index(bottleneck_cycle)
     first_bundle_minutes = sum(stage_minutes, Decimal(0))
     makespan = first_bundle_minutes + bottleneck_cycle * (bundle_count - 1)
-    return (
-        "stage_imbalanced"
+    return ( "stage_imbalanced"
         if bottleneck_cycle > sum(effective_cycles, Decimal(0)) / stages * Decimal("1.5")
         else "flow_balanced"
-    ), {
-        "stages": stages,
+    ), { "stages": stages,
         "bundles": bundle_count,
         "bottleneck_stage_index": bottleneck_stage,
         "bottleneck_cycle_minutes": v.quantize(bottleneck_cycle, "0.0001"),
@@ -160,12 +158,10 @@ def dye_machine_scheduling(values: Values) -> CalcResult:
         completion_times.append(machine_free_at[earliest_machine])
     makespan = max(machine_free_at)
     total_cycle = sum(cycle_minutes, Decimal(0))
-    return (
-        "dyehouse_balanced"
+    return ( "dyehouse_balanced"
         if total_cycle / (makespan * machine_count) >= Decimal("0.85")
         else "dyehouse_imbalanced"
-    ), {
-        "batches": len(cycle_minutes),
+    ), { "batches": len(cycle_minutes),
         "machines": machine_count,
         "makespan_minutes": v.quantize(makespan),
         "makespan_hours": v.quantize(makespan / 60, "0.0001"),
