@@ -152,8 +152,7 @@ def calculate_payouts(
                     "period": period,
                 },
             )
-            created.append(
-                {
+            created.append( {
                     "code": record["code"],
                     "operator_code": operator["operator_code"],
                     "pieces": record["pieces"],

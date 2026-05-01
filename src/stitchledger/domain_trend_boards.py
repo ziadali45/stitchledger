@@ -48,8 +48,7 @@ line_efficiency_trend = board_row(
     "   else 'rising' if _slope > 0 else 'flat'",
     "'line_falling' if n_state('falling') else 'lines_steady'",
     "window_days=window; lines=len(entries); falling=n_state('falling')",
-    params=(
-        "prior_start", "as_of",
+    params=( "prior_start", "as_of",
         "recent_start", "recent_start", "recent_start", "recent_start",
         "recent_start", "recent_start", "recent_start", "recent_start",
         "recent_start", "recent_start", "recent_start",

@@ -116,8 +116,7 @@ def buyer_payment_profile(session: Session, buyer_id: int, *, as_of: date) -> Bo
         paid += settled
         due = v.parse_date(invoice["due_date"], "due_date")
         days_overdue = (as_of - due).days
-        if (
-            invoice["status"] in ("issued", "part_paid", "overdue")
+        if ( invoice["status"] in ("issued", "part_paid", "overdue")
             and buyer_payment_amount > settled ):
             balance = buyer_payment_amount - settled
             outstanding += balance
@@ -189,8 +188,7 @@ def credit_headroom(session: Session,
     credit_headroom_limit = v.positive_int(credit_limit_cents, "credit_limit_cents")
     proposed = v.nonnegative_int(proposed_order_cents, "proposed_order_cents")
     buyer = fetch_record(session, "buyer", buyer_id)
-    row = session.fetch_aggregate(
-        "SELECT" + dd.ORDER_VALUE_SUBQUERY +  # noqa: S608
+    row = session.fetch_aggregate( "SELECT" + dd.ORDER_VALUE_SUBQUERY +  # noqa: S608
         "   WHERE buyer_id = :buyer_id AND status IN ('confirmed','in_production')), 0)"
         "   AS open_orders_cents," + dd.OUTSTANDING_SUBQUERY +
         "   WHERE buyer_id = :buyer_id AND status IN ('issued','part_paid','overdue')), 0)"

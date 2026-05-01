@@ -130,8 +130,7 @@ def recipe_cost(session: Session,
     water_cents = amounts["liquor_litres"] / 1000 * water_cents_per_1000l
     energy_cents = amounts["heat_kwh"] * energy_cents_per_kwh
     recipe_cost_total = chemical_cents + water_cents + energy_cents
-    return verdict_payload(
-        "priced",
+    return verdict_payload( "priced",
         recipe_code=recipe["code"],
         quantity=recipe_cost_pieces,
         **amounts,
@@ -160,8 +159,7 @@ def wash_board(session: Session) -> BoardResult:
     for row in wash_rows:
         done = row_int(row, "done_batches")
         passed = row_int(row, "passed")
-        board.append(
-            {
+        board.append( {
                 "process": row["process"],
                 "planned_pieces": row_int(row, "planned_pieces"),
                 "running_pieces": row_int(row, "running_pieces"),

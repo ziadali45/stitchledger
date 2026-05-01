@@ -24,8 +24,7 @@ HEALTHY_MARGIN_BP = 1500
 
 def _order_financials(session: Session, po_id: int) -> dict[str, int]:
     """One set-based aggregate row for an order's money state."""
-    row = session.fetch_aggregate(
-        "SELECT"
+    row = session.fetch_aggregate( "SELECT"
         " COALESCE((SELECT SUM(amount_cents) FROM cost_actuals WHERE po_id = ?), 0)"
         "   AS actual_cents,"
         " COALESCE((SELECT SUM(amount_cents) FROM invoices"
@@ -98,8 +97,7 @@ def buyer_profitability(session: Session, buyer_id: int) -> BoardResult:
     order value so a profitable but dominant buyer still shows as risk.
     """
     buyer = fetch_record(session, "buyer", buyer_id)
-    row = session.fetch_aggregate(
-        "SELECT COUNT(*) AS orders,"  # noqa: S608
+    row = session.fetch_aggregate( "SELECT COUNT(*) AS orders,"  # noqa: S608
         " COALESCE(SUM(quantity * unit_price_cents), 0) AS revenue_cents,"
         " COALESCE((SELECT SUM(ca.amount_cents) FROM cost_actuals ca"
         "   JOIN purchase_orders p2 ON p2.id = ca.po_id WHERE p2.buyer_id = ?), 0)"

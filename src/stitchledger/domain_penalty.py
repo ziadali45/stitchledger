@@ -135,8 +135,7 @@ def accrue_penalties(session: Session, *, as_of: date, actor: str) -> Payload:
                     week_no=week_no,
                     cap_bp=cap_bp,
                 )
-                created.append(
-                    {
+                created.append( {
                         "code": record["code"],
                         "po_code": order["code"],
                         "week_no": week_no,

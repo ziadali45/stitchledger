@@ -56,8 +56,7 @@ def cutting_stock_plan(session: Session, *,
         verdict = "fragmented_remnants"
     else:
         verdict = "covered"
-    return verdict, {
-        "fabric_code": fabric_code,
+    return verdict, { "fabric_code": fabric_code,
         "colour": colour,
         "lay_length_m": str(lay_length),
         "end_loss_m": str(end_loss),

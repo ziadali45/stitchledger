@@ -117,8 +117,7 @@ def buyer_concentration(session: Session) -> BoardResult:
             else Decimal(0)
         )
         herfindahl += buyer_concentration_share * buyer_concentration_share
-        out.append(
-            {
+        out.append( {
                 "buyer": row["buyer"],
                 "orders": row_int(row, "orders"),
                 "value_cents": buyer_concentration_value,

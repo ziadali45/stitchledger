@@ -78,8 +78,7 @@ def carton_ratio_plan(
     carton_ratio_order = fetch_record(session, "purchase-order", po_id)
     per_carton = v.positive_int(pieces_per_carton, "pieces_per_carton")
     ratios = dict(parse_ratio_spec(ratio_spec))
-    matrix = session.fetchall(
-        "SELECT size, SUM(quantity) AS qty FROM po_lines WHERE po_id = ?"
+    matrix = session.fetchall( "SELECT size, SUM(quantity) AS qty FROM po_lines WHERE po_id = ?"
         " GROUP BY size ORDER BY size", (po_id,),
     )
     if not matrix:
@@ -175,8 +174,7 @@ def link_shipment_cartons(
                     f"carton {code} is {carton['status']}; only packed or labelled cartons ship",
                     carton=code,
                 )
-            existing = session.fetchone(
-                "SELECT s.code AS shipment FROM shipment_cartons sc"
+            existing = session.fetchone( "SELECT s.code AS shipment FROM shipment_cartons sc"
                 " JOIN shipments s ON s.id = sc.shipment_id"
                 " WHERE sc.carton_id = ? AND s.status != 'cancelled'",
                 (carton_id,),
