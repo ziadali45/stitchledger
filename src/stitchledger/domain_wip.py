@@ -101,8 +101,7 @@ def wip_board(session: Session, *, limit: int = 50) -> BoardResult:
     for order in wip_board_orders:
         stages = pieces_by_order.get(row_int(order, "id"), {})
         bundled = sum(stages.values())
-        board.append(
-            {
+        board.append( {
                 "purchase_order": order["code"],
                 "status": order["status"],
                 "quantity": row_int(order, "quantity"),

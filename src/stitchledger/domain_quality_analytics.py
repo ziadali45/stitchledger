@@ -65,8 +65,7 @@ defect_trend_board = board_row(
     " total_current=total('current_defects');"
     " total_prior=total('prior_defects');"
     " rising_categories=names_where('state', 'rising', 'category')",
-    params=(
-        "current_start",
+    params=( "current_start",
         "as_of",
         "prior_start",
         "current_start",

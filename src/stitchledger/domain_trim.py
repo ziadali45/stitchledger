@@ -82,8 +82,7 @@ def _demand(session: Session, item_code: str) -> list[Demand]:
         " AND po.status IN ('confirmed', 'in_production')" + dd.ORDER_BY_SHIP_DATE,
         (item_code,),
     )
-    return [
-        Demand(
+    return [ Demand(
             po_id=row_int(row, "po_id"),
             purchase_order=str(row["code"]),
             ship_date=str(row["ship_date"]),

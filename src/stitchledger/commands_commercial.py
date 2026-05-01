@@ -42,8 +42,7 @@ from stitchledger.domain_subcontract import (
 
 
 def penalty_commands() -> list[Command]:
-    return command_table(
-        ("finance", "penalty accrue", accrue_penalties),
+    return command_table( ("finance", "penalty accrue", accrue_penalties),
         ("finance_read", "penalty exposure", penalty_exposure, {"unless": "clear"}),
         ("approve", "penalty-accrual waive", waive_accrual),
         ("finance", "debit-note settle", settle_debit_note),
@@ -51,8 +50,7 @@ def penalty_commands() -> list[Command]:
 
 
 def sample_commands() -> list[Command]:
-    return command_table(
-        (
+    return command_table( (
             "quality",
             "sample decide",
             decide_sample,
@@ -107,16 +105,14 @@ def quality_econ_commands() -> list[Command]:
 
 
 def amendment_commands() -> list[Command]:
-    return command_table(
-        ("approve", "order-amendment approve", approve_amendment),
+    return command_table( ("approve", "order-amendment approve", approve_amendment),
         ("write", "order-amendment apply", apply_amendment),
         ("query", "purchase-order amendments", amendment_impact, {"unless": "no_open_amendments"}),
     )
 
 
 def subcontract_commands() -> list[Command]:
-    return command_table(
-        ("write", "subcontract-order receive", receive_subcontract),
+    return command_table( ("write", "subcontract-order receive", receive_subcontract),
         ("write", "subcontract-order close", close_subcontract),
         ("query", "subcontract board", subcontract_board, {"unless": "on_track"}),
         ("finance_read", "subcontract vendor-scorecard", vendor_scorecard_board,
@@ -133,15 +129,13 @@ def subcontract_commands() -> list[Command]:
 
 
 def certification_commands() -> list[Command]:
-    return command_table(
-        ("quality", "operator-certification renew", renew_certification),
+    return command_table( ("quality", "operator-certification renew", renew_certification),
         ("quality_read", "certification board", certification_board, {"unless": "covered"}),
     )
 
 
 def commercial_commands() -> list[Command]:
-    return (
-        penalty_commands()
+    return ( penalty_commands()
         + sample_commands()
         + incentive_commands()
         + margin_commands()

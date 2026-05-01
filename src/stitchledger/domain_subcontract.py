@@ -72,8 +72,7 @@ def receive_subcontract(
         - row_int(updated, "received_qty")
         - row_int(updated, "rejected_qty")
     )
-    return verdict_payload(
-        status,
+    return verdict_payload( status,
         **updated,
         outstanding_qty=outstanding,
         payable_cents=_payable(updated),
@@ -122,8 +121,7 @@ def subcontract_board(session: Session, *, as_of: str) -> BoardResult:
         days_late = (as_of_date - date.fromisoformat(str(row["due_date"]))).days
         if days_late > 0:
             overdue.append(str(row["code"]))
-        board.append(
-            {
+        board.append( {
                 "code": row["code"],
                 "vendor": row["vendor"],
                 "process": row["process"],

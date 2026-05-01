@@ -127,8 +127,7 @@ def required_output(
         "SELECT smv_minutes FROM styles WHERE id = ?", (row_int(required_output_order, "style_id"),)
     )
     smv = row_decimal(style, "smv_minutes") if style else Decimal(0)
-    lines = session.fetchall(
-    dd.ACTIVE_LINES_SELECT)
+    lines = session.fetchall( dd.ACTIVE_LINES_SELECT)
     daily_minutes = sum(row_int(r, "operators") * row_int(r, "shift_minutes") for r in lines)
     required_output_capacity = Decimal(daily_minutes) * efficiency / smv if smv > 0 else Decimal(0)
     if remaining == 0:

@@ -41,8 +41,7 @@ def mixed_carton_plan(
     """Fewest ratio-plus-solid cartons per colour for one order."""
     per_carton = v.positive_int(pieces_per_carton, "pieces_per_carton")
     mixed_carton_order = fetch_record(session, "purchase-order", po_id)
-    matrix = session.fetchall(
-        "SELECT colour, size, SUM(quantity) AS qty FROM po_lines"
+    matrix = session.fetchall( "SELECT colour, size, SUM(quantity) AS qty FROM po_lines"
         " WHERE po_id = :po_id GROUP BY colour, size ORDER BY colour, size",
         {"po_id": po_id},
     )

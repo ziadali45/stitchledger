@@ -68,14 +68,12 @@ def _defect_pareto(ctx: Context, values: dict[str, object]) -> Payload:
 
 
 def domain_commands() -> list[Command]:
-    return command_table(
-        ("fabric", "fabric-roll inspect", inspect_roll),
+    return command_table( ("fabric", "fabric-roll inspect", inspect_roll),
         ("query", "fabric-roll position", roll_position),
         ("fabric", "reservation issue", issue_reservation),
         ("fabric", "reservation release", release_reservation),
         ("quality", "inspection result", record_result),
-        query(
-            "purchase-order matrix-check",
+        query( "purchase-order matrix-check",
             adapt(po_matrix_check, table="purchase_orders", negative=lambda r: not r["balanced"]),
             (KEY,),
             help="size matrix versus PO quantity",

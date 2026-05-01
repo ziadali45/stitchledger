@@ -141,8 +141,7 @@ def finishing_rework(session: Session, po_id: int) -> BoardResult:
     )
     return (
         "high_rework" if finishing_rework_rate > 5 else "normal" if total_work else "no_finishing"
-    ), {
-        "purchase_order": finishing_rework_order["code"],
+    ), { "purchase_order": finishing_rework_order["code"],
         "work_pieces": total_work,
         "rework_pieces": total_rework,
         "rework_rate_pct": v.percent_text(total_rework, total_work),

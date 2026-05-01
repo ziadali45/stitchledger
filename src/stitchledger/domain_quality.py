@@ -115,8 +115,7 @@ def defect_pareto(session: Session, po_id: int | None = None) -> Payload:
     out = []
     for row, total in zip(rows, totals, strict=True):
         cumulative += total
-        out.append(
-            {
+        out.append( {
                 **row,
                 "share_pct": str(v.quantize(Decimal(total * 100) / grand)) if grand else "0",
                 "cumulative_pct": str(v.quantize(Decimal(cumulative * 100) / grand))
