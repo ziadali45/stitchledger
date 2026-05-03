@@ -46,8 +46,7 @@ def test_broken_pipe_on_stdout_exits_zero(cli: Cli, monkeypatch: pytest.MonkeyPa
 
 def _corrupt_setting(cli: Cli, key: str, value: str) -> None:
     with sqlite3.connect(cli.db_path) as conn:
-        conn.execute(
-            "INSERT INTO settings(key, value) VALUES (?, ?)"
+        conn.execute( "INSERT INTO settings(key, value) VALUES (?, ?)"
             " ON CONFLICT(key) DO UPDATE SET value = excluded.value",
             (key, value),
         )

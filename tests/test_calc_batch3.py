@@ -74,8 +74,7 @@ def test_registry_surface() -> None:
     assert all(calc.summary for calc in calcs.values())
 
 
-@pytest.mark.parametrize(
-    ("name", "params"),
+@pytest.mark.parametrize( ("name", "params"),
     [
         ("needle-break-rate", {"breaks": "1", "pieces": "0", "operator_hours": "10"}),
         ("machine-utilisation", {"machines": "25", "downtime_minutes_per_machine": "481"}),

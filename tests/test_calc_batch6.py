@@ -97,8 +97,7 @@ def test_planning_batch() -> None:
     assert pallet["orientation"] == "straight"
     assert pallet["cartons_per_pallet"] == 20
     assert pallet["footprint_utilisation_pct"] == Decimal("80.00")
-    error = refused_call(
-        run_calc,
+    error = refused_call( run_calc,
         "pallet-pattern",
         {
             "pallet_length_cm": "120",

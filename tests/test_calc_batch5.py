@@ -47,8 +47,7 @@ def test_production_batch() -> None:
     )
     assert payback["extra_pieces_per_week"] == 100
     assert payback["payback_weeks"] == Decimal("10.00")
-    refused_call(
-        run_calc,
+    refused_call( run_calc,
         "marker-loss-cost",
         {
             "consumption_m_per_garment": "1.2",

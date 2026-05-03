@@ -38,8 +38,7 @@ def test_comparison_and_non_numeric_pairs() -> None:
     assert pieces == 14 and isinstance(pieces, int)
 
 
-@pytest.mark.parametrize(
-    "expr",
+@pytest.mark.parametrize( "expr",
     [
         "math.e",  # attribute access is not a call helper
         "math.log(1)",  # binary-float helpers are outside the grammar
@@ -76,14 +75,12 @@ def test_boolean_operators_keep_operand_values() -> None:
 
 def test_subscript_indexes_sequences_and_mappings() -> None:
     assert model_expr("rows[0]", {"rows": [{"a": 1}]}) == {"a": 1}
-    assert (
-        model_expr("table[grade]", {"table": {Decimal("4.5"): "0.8"}, "grade": Decimal("4.5")})
+    assert ( model_expr("table[grade]", {"table": {Decimal("4.5"): "0.8"}, "grade": Decimal("4.5")})
         == "0.8"
     )
 
 
-@pytest.mark.parametrize(
-    ("probability", "expected"),
+@pytest.mark.parametrize( ("probability", "expected"),
     [
         ("0.5", "0"),
         ("0.8", "0.8416212336"),
@@ -111,8 +108,7 @@ def test_normal_quantile_refuses_outside_unit_interval(probability: str) -> None
     assert caught.value.exit_code == 2
 
 
-@pytest.mark.parametrize(
-    ("ratio", "expected"),
+@pytest.mark.parametrize( ("ratio", "expected"),
     [("0", "0"), ("1", "45"), ("-1", "-45"), ("0.5", "26.565051"), ("2", "63.434949")],
 )
 def test_atan_degrees_matches_known_angles(ratio: str, expected: str) -> None:

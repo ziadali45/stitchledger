@@ -91,8 +91,7 @@ def test_planning_boards_agree_on_seeded_story(factory: Cli) -> None:
 def test_incentive_board_after_calculation(factory: Cli) -> None:
     factory.incentive_scheme()
     factory.line_operator(name="Operator OP-1")
-    factory.line_operator(
-        operator_code="OP-2", name="Operator OP-2", efficiency_bp=7000
+    factory.line_operator( operator_code="OP-2", name="Operator OP-2", efficiency_bp=7000
     )
     produce(factory, 1000, entry_date="2026-03-20", defects=10)
     calculated = factory.ok("incentive calculate", key="INC-STD", line="L-1", period="2026-03")

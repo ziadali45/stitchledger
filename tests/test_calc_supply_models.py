@@ -4,8 +4,7 @@ from __future__ import annotations
 
 from tests.conftest import calc_cases, calc_refusals, calc_rows, refusal_rows
 
-CASES = calc_rows(
-    "fabric-booking-cover|booked_m,required_m,wastage_bp",
+CASES = calc_rows( "fabric-booking-cover|booked_m,required_m,wastage_bp",
     "1100;1000;300|need_m=1030.00;cover_pct=106.80;shortfall_m=0.00;surplus_m=70.00;"
     "verdict=covered",
     "900;1000;300|need_m=1030.00;shortfall_m=130.00;verdict=short",
@@ -68,8 +67,7 @@ CASES = calc_rows(
     "blended_cents_per_m=296;verdict=split_saves",
 )
 
-REFUSALS = refusal_rows(
-    "roll-count-for-order|required_m=100;roll_length_m=50;splice_loss_m=50",
+REFUSALS = refusal_rows( "roll-count-for-order|required_m=100;roll_length_m=50;splice_loss_m=50",
     "fabric-price-per-usable-metre|price_per_m=3.00;nominal_width_cm=140;usable_width_cm=150",
     "inspection-sample-metres|rolls=10;roll_length_m=100;sample_bp=0",
     "label-serial-span|start_serial=1;labels=10;void_bp=10000",

@@ -222,8 +222,7 @@ def test_calculator_exact_outcomes(
     calculator_exact_result = run_calc(name, params)
     for key, calculator_exact_value in expected.items():
         actual = calculator_exact_result[key]
-        assert (
-            str(actual) if not isinstance(calculator_exact_value, (int, bool)) else actual
+        assert ( str(actual) if not isinstance(calculator_exact_value, (int, bool)) else actual
         ) == calculator_exact_value, key
 
 
@@ -249,8 +248,7 @@ def test_ratio_allocation_largest_remainder_sums_exactly() -> None:
     ratio_allocation_result = run_calc(
         "ratio-allocation", {"total": "100", "weight_a": "1", "weight_b": "1", "weight_c": "1"}
     )
-    assert (
-        int(ratio_allocation_result["a"])
+    assert ( int(ratio_allocation_result["a"])
         + int(ratio_allocation_result["b"])
         + int(ratio_allocation_result["c"])
         == 100
@@ -318,14 +316,12 @@ def test_size_curve_check_variances() -> None:
 
 
 def test_finance_refusals() -> None:
-    refused_call(
-        run_calc,
+    refused_call( run_calc,
         "break-even",
         {"fixed_cost_cents": "100", "price_cents": "100", "variable_cost_cents": "100"},
     )
     refused_call(run_calc, "target-price", {"cost_cents": "100", "target_margin_bp": "10000"})
-    refused_call(
-        run_calc,
+    refused_call( run_calc,
         "milestone-split",
         {"order_value_cents": "100", "deposit_bp": "6000", "production_bp": "5000"},
     )

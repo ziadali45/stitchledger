@@ -4,8 +4,7 @@ from __future__ import annotations
 
 from tests.conftest import calc_cases, calc_refusals, calc_rows, refusal_rows
 
-CASES = calc_rows(
-    "denim-stone-ratio|stone_kg,garment_kg",
+CASES = calc_rows( "denim-stone-ratio|stone_kg,garment_kg",
     "80;100|stone_ratio=0.800;stone_per_garment_kg=0.800;verdict=stone_balanced",
     "denim-cellulase-dose|dose_g_per_litre,bath_litres,garment_kg",
     "2;800;100|enzyme_total_g=1600.00;enzyme_g_per_kg=16.00;verdict=enzyme_strong",
@@ -45,8 +44,7 @@ def test_denim_finishing_models_exact_outcomes() -> None:
     """Case table above carries the exact assertions."""
 
 
-REFUSALS = refusal_rows(
-    "denim-stone-ratio|stone_kg=0;garment_kg=100",
+REFUSALS = refusal_rows( "denim-stone-ratio|stone_kg=0;garment_kg=100",
     "denim-cellulase-dose|dose_g_per_litre=0;bath_litres=800;garment_kg=100",
     "denim-ozone-fade|ozone_minutes=0;fade_per_minute_bp=150;target_fade_bp=2500",
     "denim-whisker-depth|whisker_mm=0;thigh_width_cm=28",

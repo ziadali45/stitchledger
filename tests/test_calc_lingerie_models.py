@@ -4,8 +4,7 @@ from __future__ import annotations
 
 from tests.conftest import calc_cases, calc_refusals, calc_rows, refusal_rows
 
-CASES = calc_rows(
-    "lingerie-underwire-length|cup_arc_cm,wire_allowance_cm",
+CASES = calc_rows( "lingerie-underwire-length|cup_arc_cm,wire_allowance_cm",
     "24;1.5|wire_length_cm=27.0;arc_share_pct=88.89;verdict=wire_standard",
     "lingerie-band-stretch|band_rest_cm,band_stretched_cm",
     "68;82|band_stretch_pct=20.59;extension_cm=14.0;verdict=band_firm",
@@ -45,8 +44,7 @@ def test_lingerie_models_exact_outcomes() -> None:
     """Case table above carries the exact assertions."""
 
 
-REFUSALS = refusal_rows(
-    "lingerie-underwire-length|cup_arc_cm=0;wire_allowance_cm=1.5",
+REFUSALS = refusal_rows( "lingerie-underwire-length|cup_arc_cm=0;wire_allowance_cm=1.5",
     "lingerie-band-stretch|band_rest_cm=0;band_stretched_cm=82",
     "lingerie-strap-load|bust_weight_kg=0;strap_width_mm=15",
     "lingerie-cup-volume|cup_depth_cm=0;cup_width_cm=14;cup_height_cm=13",

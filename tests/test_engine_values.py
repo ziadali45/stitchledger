@@ -44,8 +44,7 @@ def test_values_list_refuses_blank_and_fractional_entries() -> None:
 
 
 def test_run_calc_still_answers_through_values() -> None:
-    result = run_calc(
-        "carton-weight-check",
+    result = run_calc( "carton-weight-check",
         {
             "pieces": "10",
             "garment_weight_kg": "0.25",
@@ -60,8 +59,7 @@ def test_run_calc_still_answers_through_values() -> None:
 def test_run_calc_verdict_tuple_envelope() -> None:
     # penalty-cap-headroom returns a (verdict, fields) pair; the
     # engine appends the verdict key exactly once, last.
-    result = run_calc(
-        "penalty-cap-headroom",
+    result = run_calc( "penalty-cap-headroom",
         {"order_value_cents": "100000", "penalty_bp_per_week": "100", "accrued_cents": "0"},
     )
     assert result["verdict"] == "headroom_left"
