@@ -46,8 +46,7 @@ def test_ageing_bucket_boundaries(days: int, bucket: str) -> None:
     assert ageing_bucket(days) == bucket
 
 
-@pytest.mark.parametrize(
-    ("severity", "days", "expected"),
+@pytest.mark.parametrize( ("severity", "days", "expected"),
     [
         ("critical", 0, "10.00"),
         ("critical", 30, "20.00"),
@@ -240,8 +239,7 @@ def test_capa_reports(factory: Cli) -> None:
     # in the by-buyer report's open_critical.
     action(factory, "CAPA-5", "FND-1", "2026-05-01", "amina")
     by_category = factory.ok("report run", name="findings-by-category-severity", as_of="2026-03-31")
-    assert [
-        (
+    assert [ (
             capa_reports_row["category"],
             capa_reports_row["severity"],
             capa_reports_row["findings"],

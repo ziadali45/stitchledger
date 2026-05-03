@@ -58,8 +58,7 @@ def test_aql_switching_rules() -> None:
         {"severity": "tightened", "consecutive_accepts": 2, "rejects_in_last_five": 0},
     )
     assert hold["next_severity"] == "tightened"
-    error = refused_call(
-        run_calc,
+    error = refused_call( run_calc,
         "aql-switching",
         {"severity": "loose", "consecutive_accepts": 0, "rejects_in_last_five": 0},
     )

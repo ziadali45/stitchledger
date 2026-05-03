@@ -51,8 +51,7 @@ def test_buyer_compliance_ready_and_attention(factory: Cli) -> None:
     ready = factory.ok("buyer compliance", key="B-01", as_of="2026-03-20")
     assert ready["verdict"] == "audit_ready"
     assert ready["open_findings"] == 0
-    factory.audit_finding(
-        category="documentation",
+    factory.audit_finding( category="documentation",
         description="Training records incomplete",
         due_date="2026-05-01",
     )

@@ -6,8 +6,7 @@ from tests.conftest import Cli
 
 
 def restriction(factory: Cli) -> None:
-    factory.create(
-        "chemical-restriction",
+    factory.create( "chemical-restriction",
         "CHEM-1",
         substance="formaldehyde",
         limit_value="75",
@@ -101,8 +100,7 @@ def test_capa_status_and_closure_guard(factory: Cli, capa_finding: Cli) -> None:
 
 
 def test_capa_overdue_worst_first(factory: Cli, capa_finding: Cli) -> None:
-    factory.audit_finding(
-        "FND-2",
+    factory.audit_finding( "FND-2",
         category="documentation",
         severity="minor",
         description="Missing training record",

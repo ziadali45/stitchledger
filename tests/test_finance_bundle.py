@@ -290,8 +290,7 @@ def test_invoice_dunning_current_and_threshold_refusal(factory: Cli) -> None:
     payload = factory.ok("invoice dunning", as_of="2026-05-01")
     assert payload["verdict"] == "collections_current"
     assert payload["overdue_outstanding_cents"] == 0
-    factory.refused(
-        "invoice dunning",
+    factory.refused( "invoice dunning",
         as_of="2026-05-01",
         escalation_days=60,
         hold_days=30,

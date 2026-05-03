@@ -38,8 +38,7 @@ def test_new_calculator_exact_outcomes() -> None:
     pass
 
 
-@pytest.mark.parametrize(
-    ("name", "params"),
+@pytest.mark.parametrize( ("name", "params"),
     [
         ("bundle-throughput", {"pitch_minutes": "0.5", "bundle_size": "0"}),
         (

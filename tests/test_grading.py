@@ -69,8 +69,7 @@ def test_consumption_without_chest_rule_refused(factory: Cli) -> None:
     assert consumption_without_refused["error"] == "no_chest_rule"
 
 
-@pytest.mark.parametrize(
-    ("total", "ratios", "expected"),
+@pytest.mark.parametrize( ("total", "ratios", "expected"),
     [
         (1000, [1, 2, 1], [250, 500, 250]),
         (100, [1, 1, 1], [34, 33, 33]),

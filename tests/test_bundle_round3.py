@@ -22,8 +22,7 @@ NEW_TABLES = [
 
 def seed_round3(factory: Cli) -> None:
     factory.shipment_booking()
-    factory.freight_quote(
-        "Q-1",
+    factory.freight_quote( "Q-1",
         rate_cents_per_cbm="50.00",
         transit_days=26,
         valid_until="2026-06-01",
@@ -43,8 +42,7 @@ def seed_round3(factory: Cli) -> None:
     factory.maintenance_job(scheduled_date="2026-03-15")
     factory.utility_meter()
     factory.meter_reading(value="10000")
-    factory.subcontract_order(
-        "SUB-1",
+    factory.subcontract_order( "SUB-1",
         vendor="PrintCo",
         process="printing",
         quantity=100,
@@ -84,8 +82,7 @@ def test_migration_upgrade_from_v2_preserves_data(tmp_path: Path) -> None:
         for statement in statements:
             conn.execute(statement)
         conn.execute("INSERT INTO schema_meta(version) VALUES (?)", (version,))
-    conn.execute(
-        "INSERT INTO buyers(code, name, created_at) VALUES (?, ?, ?)",
+    conn.execute( "INSERT INTO buyers(code, name, created_at) VALUES (?, ?, ?)",
         ("B-OLD", "Legacy Buyer", now_iso()),
     )
     conn.commit()

@@ -4,8 +4,7 @@ from __future__ import annotations
 
 from tests.conftest import calc_cases, calc_refusals, calc_rows, refusal_rows
 
-CASES = calc_rows(
-    "sublimation-transfer-yield|paper_area_m2,garment_area_m2",
+CASES = calc_rows( "sublimation-transfer-yield|paper_area_m2,garment_area_m2",
     "0.65;0.55|paper_yield_pct=84.62;waste_area_m2=0.100;verdict=paper_efficient",
     "sublimation-press-energy|press_kw,press_seconds,garments",
     "3.2;45;600|kwh_per_garment=0.040;batch_kwh=24.00;verdict=press_energy_high",
@@ -45,8 +44,7 @@ def test_sublimation_models_exact_outcomes() -> None:
     """Case table above carries the exact assertions."""
 
 
-REFUSALS = refusal_rows(
-    "sublimation-transfer-yield|paper_area_m2=0;garment_area_m2=0.55",
+REFUSALS = refusal_rows( "sublimation-transfer-yield|paper_area_m2=0;garment_area_m2=0.55",
     "sublimation-press-energy|press_kw=0;press_seconds=45;garments=600",
     "sublimation-ink-load|ink_g_per_m2=0;print_area_m2=0.55",
     "sublimation-colour-shift|target_density=0;achieved_density=1.31",
