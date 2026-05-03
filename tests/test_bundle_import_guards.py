@@ -52,8 +52,7 @@ def buyer(code: str, **overrides: object) -> dict[str, object]:
 
 def test_unknown_and_null_fields_refuse_per_row(tmp_path: Path) -> None:
     cli = fresh(tmp_path)
-    path = write_bundle(
-        tmp_path / "bundle.json",
+    path = write_bundle( tmp_path / "bundle.json",
         {
             "buyers": [
                 buyer("B-OK"),
@@ -75,8 +74,7 @@ def test_unknown_and_null_fields_refuse_per_row(tmp_path: Path) -> None:
 
 def test_created_at_must_be_iso_datetime_with_offset(tmp_path: Path) -> None:
     cli = fresh(tmp_path)
-    path = write_bundle(
-        tmp_path / "bundle.json",
+    path = write_bundle( tmp_path / "bundle.json",
         {
             "buyers": [
                 buyer("B-OFFSET", created_at="2026-01-02T05:04:05+02:00"),
@@ -97,8 +95,7 @@ def test_created_at_must_be_iso_datetime_with_offset(tmp_path: Path) -> None:
 
 def test_refused_counts_rows_not_refusal_entries(tmp_path: Path) -> None:
     cli = fresh(tmp_path)
-    path = write_bundle(
-        tmp_path / "bundle.json",
+    path = write_bundle( tmp_path / "bundle.json",
         {
             "buyers": [buyer("B-OK"), buyer("B-BAD", mystery=1)],
             "audit_log": [{"id": 1}, {"id": 2}, {"id": 3}],

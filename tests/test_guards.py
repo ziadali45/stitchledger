@@ -13,8 +13,7 @@ import pytest
 from tests.conftest import Cli
 
 
-@pytest.mark.parametrize(
-    ("command", "fields"),
+@pytest.mark.parametrize( ("command", "fields"),
     [
         ("inspection update", {"key": "INS-1", "result": "accept"}),
         ("inspection update", {"key": "INS-1", "accept_no": 99}),

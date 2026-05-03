@@ -78,8 +78,7 @@ def test_risk_board_findings_points_capped(factory: Cli) -> None:
         ("FND-1", "critical"),
         ("FND-2", "critical"),
         ("FND-3", "major"), ):
-        factory.audit_finding(
-            risk_board_code,
+        factory.audit_finding( risk_board_code,
             severity=severity,
             description="open finding",
             due_date="2026-05-01",

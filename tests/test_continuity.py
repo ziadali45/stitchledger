@@ -122,8 +122,7 @@ def test_reservation_continuity_single_then_multi(factory: Cli) -> None:
     reservation_continuity_payload = factory.ok("fabric reservation-continuity")
     # 90 of 100 held metres in S1 is exactly the 90% threshold: passes.
     assert reservation_continuity_payload["verdict"] == "single_lot_dominant"
-    row = only_row(
-        reservation_continuity_payload,
+    row = only_row( reservation_continuity_payload,
         po="PO-1",
         shade_lots=2,
         held_m="100",
@@ -192,8 +191,7 @@ def test_continuity_reports(factory: Cli) -> None:
     factory.reservation("RES-1", roll_id="R-A", metres="90")
     factory.reservation("RES-2", roll_id="R-E", metres="10")
     free = factory.ok("report run", name="free-metres-by-lot", as_of="2026-03-31")
-    assert [
-        (
+    assert [ (
             continuity_reports_row["shade_lot"],
             continuity_reports_row["rolls"],
             continuity_reports_row["inspected_m"],
@@ -203,8 +201,7 @@ def test_continuity_reports(factory: Cli) -> None:
         for continuity_reports_row in free["rows"]
     ] == [("S1", 1, "200.000", "90.000", "110.000"), ("S2", 1, "100.000", "10.000", "90.000")]
     held = factory.ok("report run", name="held-metres-by-order-lot", as_of="2026-03-31")
-    assert [
-        (
+    assert [ (
             continuity_reports_row["po"],
             continuity_reports_row["shade_lot"],
             continuity_reports_row["held_m"],

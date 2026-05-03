@@ -67,8 +67,7 @@ def test_minimum_order_economics_break_even() -> None:
     economic = run_calc("minimum-order-economics", {**minimum_order_params, "quantity": "3000"})
     assert economic["verdict"] == "economic"
     assert economic["profit_at_quantity_cents"] == 125000
-    assert_calc_refusal(
-        "minimum-order-economics",
+    assert_calc_refusal( "minimum-order-economics",
         {**minimum_order_params, "price_cents": "500"},
         "below_variable_cost",
     )

@@ -52,8 +52,7 @@ def test_round3_order_flow(factory: Cli) -> None:
 
     # Production, operators, incentive payout and attendance.
     for round3_order_code, grade, efficiency in (("OP-1", "A", 9000), ("OP-2", "B", 7000)):
-        factory.line_operator(
-            operator_code=round3_order_code,
+        factory.line_operator( operator_code=round3_order_code,
             name=f"Operator {round3_order_code}",
             skill_grade=grade,
             efficiency_bp=efficiency,
@@ -66,8 +65,7 @@ def test_round3_order_flow(factory: Cli) -> None:
     assert summary["total_cents"] == 3090
 
     # Subcontract embroidery out and back with rejects.
-    factory.subcontract_order(
-        "SUB-1",
+    factory.subcontract_order( "SUB-1",
         vendor="EmbroideryCo",
         process="embroidery",
         quantity=1100,

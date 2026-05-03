@@ -64,8 +64,7 @@ ENERGY_CASES = calc_rows( "peak-demand-shaving|peak_kw,target_kw,shaveable_kw",
     "40;6000;12;2880000|payback_months=12.00;verdict=recovery_fast_payback",
 )
 
-REFUSALS = refusal_rows(
-    "solar-self-consumption|generated_kwh=10000;exported_kwh=11000;"
+REFUSALS = refusal_rows( "solar-self-consumption|generated_kwh=10000;exported_kwh=11000;"
     "consumption_kwh=40000",
     "water-meter-balance|intake_m3=1000;process_m3=900;domestic_m3=200;"
     "recycled_m3=0",

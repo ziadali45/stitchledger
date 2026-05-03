@@ -88,8 +88,7 @@ def test_cutting_stock_board_on_inspected_rolls(factory: Cli) -> None:
     for code, metres in (("R-A", "62"), ("R-B", "55"), ("R-C", "45"), ("R-D", "40")):
         factory.fabric_roll(code, length_m=metres, received_date="2026-01-10")
         inspect_roll_ok(factory, code, metres)
-    payload = factory.ok(
-        "fabric cutting-stock-plan",
+    payload = factory.ok( "fabric cutting-stock-plan",
         fabric_code="FAB-1",
         colour="navy",
         lay_length_m="10",

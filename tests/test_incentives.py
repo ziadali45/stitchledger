@@ -167,8 +167,7 @@ def test_incentive_calculators() -> None:
     )
     assert share["share_pieces"] == 562
     assert share["share_pct"] == Decimal("56.25")
-    refused_call(
-        run_calc,
+    refused_call( run_calc,
         "operator-share",
         {"line_produced": 100, "own_efficiency_bp": 9000, "total_efficiency_bp": 8000},
     )
