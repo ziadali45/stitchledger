@@ -19,8 +19,7 @@ def _seed_planning(factory: Cli) -> None:
     factory.create("shipment-carton", shipment_id="SHP-1", carton_id="CTN-1")
 
 
-FAILING_ROWS = [
-    (
+FAILING_ROWS = [ (
         "dq_tna_planned_after_ship",
         "tna_tasks_planned_after_ship",
         "UPDATE tna_tasks SET planned_date = '2026-04-15'",

@@ -15,8 +15,7 @@ from tests.conftest import (
     trim_stock,
 )
 
-NEW_REPORTS = [
-    "orders-by-buyer-status",
+NEW_REPORTS = [ "orders-by-buyer-status",
     "style-order-book",
     "fabric-by-shade-lot",
     "roll-ageing",

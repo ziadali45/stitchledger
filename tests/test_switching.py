@@ -29,8 +29,7 @@ def replay(sequence: str) -> SwitchingReplay:
     return state
 
 
-@pytest.mark.parametrize(
-    ("sequence", "expected_state", "expected_switches"),
+@pytest.mark.parametrize( ("sequence", "expected_state", "expected_switches"),
     [
         ("", "normal", 0),
         ("A", "normal", 0),

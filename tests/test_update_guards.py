@@ -29,8 +29,7 @@ def test_invoice_amount_cannot_drop_below_paid(factory: Cli) -> None:
 def test_invoice_buyer_must_match_order_buyer(factory: Cli) -> None:
     factory.buyer("B-02", name="Second Buyer", country="FR")
     make_invoice(factory, amount="100.00")
-    refused = factory.refused(
-        "invoice update", key="INV-1", buyer_id="B-02", error="update_guard"
+    refused = factory.refused( "invoice update", key="INV-1", buyer_id="B-02", error="update_guard"
     )
     assert refused["details"]["field"] == "buyer_id"
 
@@ -77,8 +76,7 @@ def test_order_buyer_and_style_locked_by_dependents(factory: Cli) -> None:
 def test_roll_length_cannot_drop_below_reserved_or_inspected(factory: Cli) -> None:
     inspect_roll_ok(factory)
     reserve(factory, "RSV-G", "900")
-    refused = factory.refused(
-        "fabric-roll update", key="R-1", length_m="800", error="update_guard"
+    refused = factory.refused( "fabric-roll update", key="R-1", length_m="800", error="update_guard"
     )
     assert refused["details"]["field"] == "length_m"
     assert factory.ok("fabric-roll show", key="R-1")["length_m"] == "1500"
@@ -87,8 +85,7 @@ def test_roll_length_cannot_drop_below_reserved_or_inspected(factory: Cli) -> No
 
 
 def test_subcontract_and_cutplan_quantity_floors(factory: Cli) -> None:
-    factory.subcontract_order(
-        "SUB-G", vendor="WashCo", process="washing", quantity=100,
+    factory.subcontract_order( "SUB-G", vendor="WashCo", process="washing", quantity=100,
         rate_cents_per_piece="0.40",
     )
     factory.ok("subcontract-order receive", key="SUB-G", received=70, rejected=10)

@@ -4,8 +4,7 @@ from __future__ import annotations
 
 from tests.conftest import Cli, assert_reports, report
 
-NEW_REPORTS = [
-    "amendments-by-kind",
+NEW_REPORTS = [ "amendments-by-kind",
     "bookings-by-status",
     "fit-comments-by-area",
     "machines-by-kind",

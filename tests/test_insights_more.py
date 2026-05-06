@@ -8,8 +8,7 @@ from tests.test_grading import seed_rules
 from tests.test_materials import make_test
 from tests.test_trade import milestone
 
-NEW_REPORTS = [
-    "fabric-test-failures",
+NEW_REPORTS = [ "fabric-test-failures",
     "remnant-stock",
     "finishing-progress",
     "lc-milestones-due",

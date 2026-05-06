@@ -119,8 +119,7 @@ def test_invoices_unpaid_age_buckets(factory: Cli) -> None:
 
 
 def test_freight_quotes_expired_active(factory: Cli) -> None:
-    factory.freight_quote(
-        "FQ-OLD",
+    factory.freight_quote( "FQ-OLD",
         rate_cents_per_cbm="40.00",
         transit_days=30,
         valid_until="2026-02-01",
@@ -130,8 +129,7 @@ def test_freight_quotes_expired_active(factory: Cli) -> None:
 
 
 def test_trim_low_stock_value(factory: Cli) -> None:
-    factory.create(
-        "trim-stock",
+    factory.create( "trim-stock",
         "TRM-LOW",
         item_code="BTN-9",
         description="Buttons",
@@ -146,8 +144,7 @@ def test_trim_low_stock_value(factory: Cli) -> None:
 
 def test_amendments_pending_age(factory: Cli) -> None:
     factory.order_amendment("AMD-GAP", new_quantity=1100)
-    legacy_row(
-        factory,
+    legacy_row( factory,
         "UPDATE order_amendments SET created_at = '2026-03-01T00:00:00' WHERE code = 'AMD-GAP'",
     )
     result = report(factory, "amendments-pending-age", as_of="2026-03-20")

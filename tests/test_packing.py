@@ -90,8 +90,7 @@ def test_mixed_carton_plan_derived_ratio(factory: Cli) -> None:
 
 
 def test_mixed_carton_plan_stated_ratio(factory: Cli) -> None:
-    mixed_carton_payload = factory.ok(
-        "purchase-order mixed-carton-plan",
+    mixed_carton_payload = factory.ok( "purchase-order mixed-carton-plan",
         key="PO-1",
         pieces_per_carton=24,
         ratio_spec="S:1,M:1,L:1",

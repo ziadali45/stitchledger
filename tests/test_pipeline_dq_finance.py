@@ -17,16 +17,14 @@ def _seed_finance(factory: Cli) -> None:
     factory.freight_quote("FQ-DQ", rate_cents_per_cbm="10.00", transit_days=20,
                           valid_until="2026-12-31")
     factory.cost_actual(amount_cents="100.00")
-    factory.subcontract_order(
-        "SUB-DQ", vendor="WashCo", process="washing", quantity=100,
+    factory.subcontract_order( "SUB-DQ", vendor="WashCo", process="washing", quantity=100,
         rate_cents_per_piece="0.40",
     )
     factory.ok("subcontract-order receive", key="SUB-DQ", received=50, rejected=0)
 
 
 # kind, summary key, legacy corruption that must fail the assertion
-FAILING_ROWS = [
-    ("dq_invoice_buyer_mismatch", "invoices_buyer_differs_from_order",
+FAILING_ROWS = [ ("dq_invoice_buyer_mismatch", "invoices_buyer_differs_from_order",
      "UPDATE invoices SET buyer_id = buyer_id + 100"),
     ("dq_invoice_status_paid", "invoices_status_disagrees_with_paid",
      "UPDATE invoices SET status = 'paid'"),

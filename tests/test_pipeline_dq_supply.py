@@ -21,8 +21,7 @@ def _seed_supply(factory: Cli) -> None:
 
 
 # kind, summary key, legacy corruption that must fail the assertion
-FAILING_ROWS = [
-    ("dq_roll_rejected_reserved", "rejected_rolls_still_reserved",
+FAILING_ROWS = [ ("dq_roll_rejected_reserved", "rejected_rolls_still_reserved",
      "UPDATE fabric_rolls SET status = 'rejected' WHERE code = 'R-1'"),
     ("dq_reservation_closed_order", "held_reservations_on_closed_orders",
      "UPDATE purchase_orders SET status = 'closed' WHERE code = 'PO-1'"),

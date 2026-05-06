@@ -74,8 +74,7 @@ def test_debit_note_recovery_outstanding(factory: Cli) -> None:
 
 
 def test_audit_finding_due_horizon_overdue(factory: Cli) -> None:
-    factory.audit_finding(
-        "AF-1",
+    factory.audit_finding( "AF-1",
         category="safety",
         severity="critical",
         description="Blocked exit",

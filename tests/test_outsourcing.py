@@ -14,8 +14,7 @@ def order(
     rate: str, *,
     sent: str = "2026-03-01",
     due: str = "2026-03-15") -> None:
-    factory.subcontract_order(
-        code,
+    factory.subcontract_order( code,
         vendor=vendor,
         process=process,
         quantity=quantity,
@@ -184,16 +183,14 @@ def test_outsourcing_reports(factory: Cli) -> None:
     )
     receive(factory, "SUB-BAD-FEB", 180, 20)
     yields = factory.ok("report run", name="subcontract-yield-by-vendor-month", as_of="2026-03-31")
-    assert [
-        (
+    assert [ (
             outsourcing_reports_row["vendor"],
             outsourcing_reports_row["month"],
             outsourcing_reports_row["yield_pct"],
             outsourcing_reports_row["reject_rate_pct"],
         )
         for outsourcing_reports_row in yields["rows"]
-    ] == [
-        ("BadCo", "2026-03", 60.0, 25.0),
+    ] == [ ("BadCo", "2026-03", 60.0, 25.0),
         ("GoodCo", "2026-03", 98.0, 2.0),
         ("BadCo", "2026-02", 90.0, 10.0),
     ]
