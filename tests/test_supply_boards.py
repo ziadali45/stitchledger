@@ -85,8 +85,7 @@ def test_subcontractor_performance_overdue_open(factory: Cli) -> None:
 
 def test_freight_quote_board_spread_and_stale(factory: Cli) -> None:
     maersk_quote(factory)
-    factory.freight_quote(
-        "FQ-2",
+    factory.freight_quote( "FQ-2",
         carrier="MSC",
         origin="Alexandria",
         destination="Hamburg",

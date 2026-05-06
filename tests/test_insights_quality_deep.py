@@ -44,8 +44,7 @@ def test_inspection_pass_by_buyer(factory: Cli) -> None:
 
 
 def test_trim_stock_status_value(factory: Cli) -> None:
-    factory.create(
-        "trim-stock",
+    factory.create( "trim-stock",
         "TRM-Q",
         item_code="ZIP-1",
         description="Zips",

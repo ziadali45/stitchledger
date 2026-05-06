@@ -19,8 +19,7 @@ def test_valid_declared_row_registers() -> None:
     assert [calc.name for calc in calcs] == ["probe-row"]
 
 
-@pytest.mark.parametrize(
-    "row",
+@pytest.mark.parametrize( "row",
     [
         # Unknown name in a derived expression (typo of rate).
         GOOD_ROW.replace("total=count * rate", "total=count * raet"),
@@ -87,8 +86,7 @@ def test_board_field_repeat_refuses_at_declaration() -> None:
     assert caught.value.code == "bad_board_row"
 
 
-@pytest.mark.parametrize(
-    ("board_params", "derive"),
+@pytest.mark.parametrize( ("board_params", "derive"),
     [
         # Unknown parameter kind.
         ("days:integer=30:1..90", ""),

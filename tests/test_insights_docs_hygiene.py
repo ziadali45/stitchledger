@@ -30,8 +30,7 @@ def seed_rich(factory: Cli, roll_inspected: Cli) -> Cli:
     factory.line_operator(operator_code="OP-01", name="Mona", efficiency_bp=9200)
     factory.production_entry(produced=500, defects=10, operators_present=25)
     inspection = factory.inspection()
-    factory.defect_record(
-        inspection_id=str(inspection["id"]),
+    factory.defect_record( inspection_id=str(inspection["id"]),
         count=12,
     )
     factory.ok("inspection result",
@@ -40,15 +39,13 @@ def seed_rich(factory: Cli, roll_inspected: Cli) -> Cli:
         inspector="Nadia",
         inspected_date="2026-03-28",
     )
-    factory.rework_order(
-        bundle_id=str(bundle["id"]),
+    factory.rework_order( bundle_id=str(bundle["id"]),
         quantity=5,
         opened_date="2026-03-10",
     )
     factory.carton(quantity=500, gross_weight_kg="210")
     factory.invoice(amount_cents="3125.00")
-    factory.certificate(
-        kind="social_audit",
+    factory.certificate( kind="social_audit",
         issuer="Example Assurance",
         scope="Factory site",
         issued_date="2025-06-01",

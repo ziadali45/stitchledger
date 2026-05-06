@@ -4,8 +4,7 @@ from __future__ import annotations
 
 from tests.conftest import Cli, assert_reports, report
 
-NEW_REPORTS = [
-    "sample-decision-times",
+NEW_REPORTS = [ "sample-decision-times",
     "fit-comments-by-severity",
     "bookings-by-method",
     "wash-quantity-by-process",
@@ -28,8 +27,7 @@ def test_penalty_and_quote_reports(factory: Cli) -> None:
     factory.ok("penalty accrue", as_of="2026-04-20")
     rows = report(factory, "penalty-by-month")["rows"]
     assert rows == [{"month": "2026-04", "accruals": 3, "amount_cents": 18750, "open_cents": 18750}]
-    factory.freight_quote(
-        "Q-1",
+    factory.freight_quote( "Q-1",
         rate_cents_per_cbm=5000,
         transit_days=20,
         valid_until="2026-04-01",

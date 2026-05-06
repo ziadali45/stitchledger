@@ -13,8 +13,7 @@ def _inspection(factory: Cli, code: str, inspected: str) -> None:
 
 
 def _defects(factory: Cli, inspection_code: str, code: str, count: int) -> None:
-    factory.defect_record(
-        inspection_id=inspection_code,
+    factory.defect_record( inspection_id=inspection_code,
         defect_code=code,
         count=count,
     )
@@ -135,8 +134,7 @@ def test_cash_gap_board_shipping_before_cash_due(factory: Cli) -> None:
 
 
 def test_cash_gap_board_funded_by_due_invoice(factory: Cli) -> None:
-    factory.invoice(
-        "INV-1",
+    factory.invoice( "INV-1",
         amount_cents="7000.00",
         issued_date="2026-03-01",
         due_date="2026-03-27",

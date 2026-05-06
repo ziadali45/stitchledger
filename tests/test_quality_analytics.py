@@ -193,8 +193,7 @@ def test_quality_analytics_reports(factory: Cli) -> None:
     inspection(factory, "INS-PRIOR", "2026-02-15", 9, "Hassan")
     defect(factory, "INS-PRIOR", "OPEN-SEAM", "stitching", "major", 20)
     trend = factory.ok("report run", name="defect-trend-by-category-month", as_of="2026-03-31")
-    assert [
-        (
+    assert [ (
             row["category"],
             row["month"],
             row["defects"],
@@ -202,14 +201,12 @@ def test_quality_analytics_reports(factory: Cli) -> None:
             row["critical_defects"],
         )
         for row in trend["rows"]
-    ] == [
-        ("stitching", "2026-03", 30, 60, 0),
+    ] == [ ("stitching", "2026-03", 30, 60, 0),
         ("fabric", "2026-03", 5, 25, 5),
         ("stitching", "2026-02", 20, 40, 0),
     ]
     density = factory.ok("report run", name="inspector-density-by-month", as_of="2026-03-31")
-    assert [
-        (
+    assert [ (
             row["inspector"],
             row["month"],
             row["lots"],
@@ -229,8 +226,7 @@ def test_quality_analytics_reports(factory: Cli) -> None:
     queue = factory.ok("report run", name="rework-queue-by-defect-age", as_of="2026-03-31")
     assert [ (row["defect_code"], row["age_bucket"], row["orders"], row["pieces"])
         for row in queue["rows"]
-    ] == [
-        ("OPEN-SEAM", "8_14_days", 1, 200),
+    ] == [ ("OPEN-SEAM", "8_14_days", 1, 200),
         ("OPEN-SEAM", "15_30_days", 1, 300),
         ("STAIN", "over_30_days", 1, 100),
     ]

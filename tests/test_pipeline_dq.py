@@ -78,13 +78,11 @@ def test_dq_carton_double_shipped_fails(factory: Cli, final_accepted: Cli) -> No
     factory.carton("CTN-DQ", quantity=10)
     factory.shipment("SH-A", quantity=10)
     factory.ok("shipment link-cartons", key="SH-A", carton_codes="CTN-DQ")
-    legacy_row(
-        factory,
+    legacy_row( factory,
         "INSERT INTO shipments (code, po_id, ship_date, quantity, created_at)"
         " SELECT 'SH-B', po_id, ship_date, 10, created_at FROM shipments WHERE code = 'SH-A'",
     )
-    legacy_row(
-        factory,
+    legacy_row( factory,
         "INSERT INTO shipment_cartons (shipment_id, carton_id)"
         " SELECT s.id, c.id FROM shipments s, cartons c"
         " WHERE s.code = 'SH-B' AND c.code = 'CTN-DQ'",
@@ -199,8 +197,7 @@ def test_dq_subcontract_received_fails_beyond_sent(factory: Cli) -> None:
 
 
 def test_dq_certificate_window_fails(factory: Cli) -> None:
-    factory.certificate(
-        "CERT-DQ",
+    factory.certificate( "CERT-DQ",
         kind="organic",
         issuer="Example Audits",
         issued_date="2026-01-01",
@@ -266,8 +263,7 @@ def test_dq_roll_length_fails_when_nonpositive(factory: Cli) -> None:
 
 
 def test_dq_trim_negative_fails(factory: Cli) -> None:
-    factory.create(
-        "trim-stock",
+    factory.create( "trim-stock",
         "TRM-NEG",
         item_code="BTN-1",
         description="Buttons",
