@@ -32,8 +32,7 @@ def test_margin_and_payable_reports(factory: Cli) -> None:
     assert margin["value_cents"] == 625000
     assert margin["actual_cost_cents"] == 100000
     assert margin["margin_pct"] == "84.00"
-    factory.subcontract_order(
-        "SUB-R", vendor="WashCo", process="washing", quantity=100,
+    factory.subcontract_order( "SUB-R", vendor="WashCo", process="washing", quantity=100,
         rate_cents_per_piece="0.40",
     )
     factory.ok("subcontract-order receive", key="SUB-R", received=90, rejected=10)

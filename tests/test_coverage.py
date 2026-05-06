@@ -177,8 +177,7 @@ def test_coverage_reports(factory: Cli) -> None:
     entry(factory, "2026-03-30", 20, produced=500)
     entry(factory, "2026-03-31", 24, produced=600)
     by_grade = factory.ok("report run", name="operators-by-grade-line", as_of="2026-03-31")
-    assert [ (
-            coverage_reports_row["line"],
+    assert [ ( coverage_reports_row["line"],
             coverage_reports_row["skill_grade"],
             coverage_reports_row["status"],
             coverage_reports_row["operators"],
@@ -194,8 +193,7 @@ def test_coverage_reports(factory: Cli) -> None:
     assert coverage_reports_row["staffed"] == 25
     assert coverage_reports_row["produced"] == 1100
     coverage = factory.ok("report run", name="skill-coverage-by-skill", as_of="2026-03-31")
-    assert [ (
-            coverage_reports_row["skill"],
+    assert [ ( coverage_reports_row["skill"],
             coverage_reports_row["operators"],
             coverage_reports_row["advanced"],
             coverage_reports_row["expiring_soon"],

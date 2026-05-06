@@ -10,8 +10,7 @@ from tests.conftest import Cli, inspect_roll_ok, reserve
 from stitchledger.domain_materials import test_verdict as verdict_of
 
 
-@pytest.mark.parametrize(
-    ("kind", "result", "limit", "expected"),
+@pytest.mark.parametrize( ("kind", "result", "limit", "expected"),
     [
         ("shrinkage", "-3.5", "4", "pass"),
         ("shrinkage", "-4.5", "4", "fail"),
