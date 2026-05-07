@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import Cli, produce
+from tests.conftest import Cli, complete_wash, produce
 
 from stitchledger.insights_workplace import WORKPLACE_REPORTS
 
@@ -141,4 +141,73 @@ def test_safe_certificate_chemical_and_machine_load(factory: Cli) -> None:
          "overdue_jobs": 0, "downtime_minutes": 45},
         {"kind": "sewing", "machines": 1, "jobs": 2, "open_jobs": 1,
          "overdue_jobs": 0, "downtime_minutes": 90},
+    ]
+
+
+def seed_resource(factory: Cli) -> None:
+    factory.utility_meter()
+    factory.utility_meter("WATER-1", name="Main water", kind="water",
+                          unit="m3", rate_cents_per_unit="0.50")
+    factory.meter_reading("RD-1", reading_date="2026-02-28", value="10000")
+    factory.meter_reading("RD-2", reading_date="2026-03-31", value="10600")
+    factory.meter_reading("RD-3", meter_id="WATER-1",
+                          reading_date="2026-02-28", value="500")
+    factory.meter_reading("RD-4", meter_id="WATER-1",
+                          reading_date="2026-03-31", value="560")
+    factory.wash_recipe()
+    factory.wash_batch(quantity=400, garment_weight_kg="100")
+    factory.wash_batch("WB-2", quantity=600, garment_weight_kg="150")
+    complete_wash(factory, "WB-1", 300)
+    factory.machine()
+    factory.machine("M-2", name="Overlock 1", kind="overlock")
+    factory.maintenance_job(scheduled_date="2026-03-15")
+    factory.maintenance_job("JOB-3", machine_id="M-2", scheduled_date="2026-03-10")
+    for code, downtime, completed in (("JOB-1", 90, "2026-03-16"),
+                                      ("JOB-3", 45, "2026-03-11")):
+        factory.ok("maintenance-job complete", key=code,
+                   completed_date=completed, downtime_minutes=downtime,
+                   cost="10.00")
+
+
+def test_reso_meter_intensity_month_and_gap(factory: Cli) -> None:
+    seed_resource(factory)
+    assert rows(factory, "reso-meter-kind-intensity") == [
+        {"kind": "electricity", "meters": 1, "readings": 2,
+         "consumption": "600.00", "cost_cents": 7200},
+        {"kind": "water", "meters": 1, "readings": 2,
+         "consumption": "60.00", "cost_cents": 3000},
+    ]
+    assert rows(factory, "reso-meter-month-cost") == [
+        {"month": "2026-02", "kind": "electricity", "readings": 1,
+         "consumption": "0.00", "cost_cents": 0},
+        {"month": "2026-02", "kind": "water", "readings": 1,
+         "consumption": "0.00", "cost_cents": 0},
+        {"month": "2026-03", "kind": "electricity", "readings": 1,
+         "consumption": "600.00", "cost_cents": 7200},
+        {"month": "2026-03", "kind": "water", "readings": 1,
+         "consumption": "60.00", "cost_cents": 3000},
+    ]
+    gap = rows(factory, "reso-meter-reading-gap")
+    assert [(row["meter"], row["days_since_reading"]) for row in gap] == [
+        ("ELEC-1", 0), ("WATER-1", 0),
+    ]
+
+
+def test_reso_wash_maintenance_and_rate_spread(factory: Cli) -> None:
+    seed_resource(factory)
+    assert rows(factory, "reso-wash-process-load") == [
+        {"process": "enzyme", "batches": 2, "quantity": 1000,
+         "garment_kg": "250.0", "mean_shrinkage_bp": "150"}
+    ]
+    assert rows(factory, "reso-maintenance-kind-cost") == [
+        {"kind": "overlock", "done_jobs": 1, "downtime_minutes": 45,
+         "cost_cents": 1000},
+        {"kind": "sewing", "done_jobs": 1, "downtime_minutes": 90,
+         "cost_cents": 1000},
+    ]
+    assert rows(factory, "reso-utility-rate-spread") == [
+        {"kind": "electricity", "meters": 1, "min_rate_cents": 12,
+         "max_rate_cents": 12, "active_meters": 1},
+        {"kind": "water", "meters": 1, "min_rate_cents": 50,
+         "max_rate_cents": 50, "active_meters": 1},
     ]
