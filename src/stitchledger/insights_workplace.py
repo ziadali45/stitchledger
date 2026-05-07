@@ -108,5 +108,44 @@ WORKPLACE_REPORTS: tuple[Report, ...] = ( reports(
             "closure_pct",
         )
         + "FROM audit_findings GROUP BY severity ORDER BY severity",
+        "reso-meter-kind-intensity | Meter readings, consumption and cost by kind | SELECT "
+        "um.kind, COUNT(DISTINCT um.id) AS meters, COUNT(mr.id) AS readings, "
+        "dec_round(dec_sum(mr.consumption), 2) AS consumption, "
+        "COALESCE(SUM(mr.cost_cents), 0) AS cost_cents "
+        "FROM utility_meters um LEFT JOIN meter_readings mr ON mr.meter_id = um.id "
+        "GROUP BY um.kind ORDER BY cost_cents DESC, um.kind",
+        "reso-meter-month-cost | Meter consumption and cost by month and kind | SELECT "
+        "substr(mr.reading_date, 1, 7) AS month, um.kind, COUNT(mr.id) AS readings, "
+        "dec_round(dec_sum(mr.consumption), 2) AS consumption, "
+        "SUM(mr.cost_cents) AS cost_cents FROM meter_readings mr "
+        "JOIN utility_meters um ON um.id = mr.meter_id "
+        "GROUP BY month, um.kind ORDER BY month, um.kind",
+        "reso-wash-process-load | Wash batches, weight and shrinkage by process | SELECT "
+        "wr.process, COUNT(wb.id) AS batches, SUM(wb.quantity) AS quantity, "
+        "dec_round(dec_sum(wb.garment_weight_kg), 1) AS garment_kg, "
+        "dec_round(dec_div(SUM(wb.shrinkage_bp), COUNT(wb.id)), 0) "
+        "AS mean_shrinkage_bp FROM wash_batches wb "
+        "JOIN wash_recipes wr ON wr.id = wb.recipe_id "
+        "GROUP BY wr.process ORDER BY batches DESC, wr.process",
+        "reso-maintenance-kind-cost | Completed maintenance downtime and cost by kind | "
+        "SELECT m.kind, SUM(CASE WHEN mj.status = 'done' THEN 1 ELSE 0 END) AS done_jobs, "
+        "COALESCE(SUM(CASE WHEN mj.status = 'done' THEN mj.downtime_minutes END), 0) "
+        "AS downtime_minutes, "
+        "COALESCE(SUM(CASE WHEN mj.status = 'done' THEN mj.cost_cents END), 0) "
+        "AS cost_cents FROM machines m "
+        "LEFT JOIN maintenance_jobs mj ON mj.machine_id = m.id "
+        "GROUP BY m.kind ORDER BY cost_cents DESC, m.kind",
+        "reso-utility-rate-spread | Utility meter count and rate spread by kind | SELECT "
+        "kind, COUNT(*) AS meters, MIN(rate_cents_per_unit) AS min_rate_cents, "
+        "MAX(rate_cents_per_unit) AS max_rate_cents, "
+        "SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) AS active_meters "
+        "FROM utility_meters GROUP BY kind ORDER BY kind",
+        "reso-meter-reading-gap | Days since each meter was last read | SELECT "
+        "um.code AS meter, um.kind, COUNT(mr.id) AS readings, "
+        "MAX(mr.reading_date) AS last_reading, "
+        "CAST(julianday(:as_of) - julianday(MAX(mr.reading_date)) AS INTEGER) "
+        "AS days_since_reading, dec_round(dec_sum(mr.consumption), 2) AS consumption "
+        "FROM utility_meters um LEFT JOIN meter_readings mr ON mr.meter_id = um.id "
+        "GROUP BY um.id ORDER BY days_since_reading DESC, um.code",
     )
 )
