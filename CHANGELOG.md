@@ -6,6 +6,18 @@ semantic versioning; the package version has one source of truth in
 
 ## Unreleased
 
+Workplace depth adds 30 people, safety, sustainability and energy
+calculators (roster gaps, tenure mix, training seats, leave clash,
+overtime spread, incident trend, corrective-action ageing, PPE and
+guard cover, exposure quotients, solar self-consumption, water
+balance, carbon intensity, peak shaving and heat recovery), 18 crew,
+safety and resource insight reports and 10 workplace data-quality
+assertions, bringing the surface to 1,426 calculators, 646 insight
+reports and 114 assertions over the same 502 leaf commands and 52
+entities. Duplicate-extra fell to 3,825 (filtered 7.32%, repeated
+blocks and near-duplicate pairs zero) against the unchanged 800
+ceiling; the gate remains red on extra and is stated plainly.
+
 Planning depth adds 30 critical-chain, capacity-loading, sequencing
 and shipment-consolidation calculators, 18 TNA, capacity and booking
 window reports and 10 planning data-quality assertions, bringing the
