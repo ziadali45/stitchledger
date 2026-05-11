@@ -28,7 +28,7 @@ DISPATCH_CASES = calc_rows(
     "style_a_interval_minutes=1.00;style_b_interval_minutes=None",
     "changeover-sequence|styles,changeover_minutes,available_minutes,runs_per_style",
     "4;45;480;~|switches=3;changeover_minutes_total=135.00;sewing_minutes_left=345.00;"
-    "changeover_share_pct=28.12;verdict=feasible",
+    "changeover_share_pct=28.13;verdict=feasible",
     "4;45;480;2|switches=7;changeover_minutes_total=315.00;sewing_minutes_left=165.00",
     "10;60;480;~|switches=9;changeover_minutes_total=540.00;sewing_minutes_left=-60.00;"
     "changeover_share_pct=112.50;verdict=infeasible",

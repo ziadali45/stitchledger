@@ -47,7 +47,7 @@ CLOTH_FINISHING_CASES = calc_rows(
     "25;0.04|thermal_resistance=0.625;clo=4.03;verdict=insulation_warm",
     "8;0.04|clo=1.29;verdict=insulation_light",
     "baffle-chamber-fill|chambers,fill_grams_total,tolerance_bp",
-    "20;300;500|grams_per_chamber=15.0;low_grams=14.2;high_grams=15.8",
+    "20;300;500|grams_per_chamber=15.0;low_grams=14.3;high_grams=15.8",
     "30;300;1000|grams_per_chamber=10.0;verdict=chambers_many",
     "shell-fabric-weight|shell_area_m2,shell_gsm,waste_bp",
     "1.8;90;1000|net_grams=162.0;gross_grams=178.2;verdict=shell_light",
