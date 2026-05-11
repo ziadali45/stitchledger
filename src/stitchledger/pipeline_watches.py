@@ -565,6 +565,59 @@ PIPELINE_WATCHES: dict[str, tuple[str, str]] = {
     "dq_production_future_entry": ( "production_entries_after_as_of",
         "SELECT COUNT(*) AS n FROM production_entries WHERE entry_date > :as_of",
     ),
+    # Workplace assertions: crew, safety and resource records that
+    # disagree with the states built on them.
+    "dq_operator_left_cert_active": ( "left_operators_with_active_certs",
+        "SELECT COUNT(*) AS n FROM operator_certifications oc"
+        " JOIN line_operators lo ON lo.operator_code = oc.operator_code"
+        " WHERE oc.status = 'active' AND lo.status = 'left'",
+    ),
+    "dq_finding_critical_no_capa": ( "critical_findings_without_capa",
+        "SELECT COUNT(*) AS n FROM audit_findings f"
+        " WHERE f.severity = 'critical'"
+        " AND f.status IN ('open','corrective_action')"
+        " AND NOT EXISTS (SELECT 1 FROM capa_actions c WHERE c.finding_id = f.id)",
+    ),
+    "dq_capa_past_due_open": ( "capa_actions_past_due_still_open",
+        "SELECT COUNT(*) AS n FROM capa_actions"
+        " WHERE status IN ('open','in_progress') AND due_date < :as_of",
+    ),
+    "dq_maintenance_done_no_date": ( "maintenance_done_without_completed_date",
+        "SELECT COUNT(*) AS n FROM maintenance_jobs"
+        " WHERE status = 'done' AND completed_date = ''",
+    ),
+    "dq_maintenance_retired_machine": ( "open_jobs_on_retired_machines",
+        "SELECT COUNT(*) AS n FROM maintenance_jobs mj"
+        " JOIN machines m ON m.id = mj.machine_id"
+        " WHERE mj.status IN ('scheduled','in_progress') AND m.status = 'retired'",
+    ),
+    "dq_meter_retired_readings": ( "retired_meters_with_recorded_readings",
+        "SELECT COUNT(*) AS n FROM (SELECT um.id FROM utility_meters um"
+        " JOIN meter_readings mr ON mr.meter_id = um.id"
+        " WHERE um.status = 'retired' AND mr.status = 'recorded'"
+        " GROUP BY um.id)",
+    ),
+    "dq_meter_reading_value_drop": ( "meter_readings_below_previous_value",
+        "SELECT COUNT(*) AS n FROM meter_readings mr"
+        " WHERE mr.status = 'recorded' AND EXISTS ("
+        "  SELECT 1 FROM meter_readings prev WHERE prev.meter_id = mr.meter_id"
+        "  AND prev.status = 'recorded' AND prev.reading_date < mr.reading_date"
+        "  AND prev.value COLLATE DEC > mr.value)",
+    ),
+    "dq_wash_done_no_date": ( "wash_batches_done_without_completed_date",
+        "SELECT COUNT(*) AS n FROM wash_batches"
+        " WHERE status = 'done' AND completed_date = ''",
+    ),
+    "dq_incentive_paid_below_threshold": ( "incentive_payouts_paid_below_threshold",
+        "SELECT COUNT(*) AS n FROM incentive_payouts p"
+        " JOIN incentive_schemes s ON s.id = p.scheme_id"
+        " WHERE p.status = 'paid' AND p.efficiency_bp < s.threshold_bp",
+    ),
+    "dq_line_maintenance_roster": ( "active_operators_on_maintenance_lines",
+        "SELECT COUNT(*) AS n FROM line_operators lo"
+        " JOIN sewing_lines sl ON sl.id = lo.line_id"
+        " WHERE sl.status = 'maintenance' AND lo.status = 'active'",
+    ),
 }
 DQ_KINDS = frozenset(kind for kind in PIPELINE_WATCHES if kind.startswith("dq_"))
 PIPELINE_KINDS = tuple(PIPELINE_WATCHES)
