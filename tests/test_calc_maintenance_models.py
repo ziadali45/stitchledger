@@ -55,7 +55,7 @@ MAINTENANCE_CASES = calc_rows(
     "500;100;180;100;0.27|load_factor_pct=20.00;verdict=underloaded",
     "500;400;550;100;0.27|peak_share_pct=110.00;headroom_kw=-50.0;verdict=overloaded",
     "diesel-storage-autonomy|tank_litres,consumption_litres_per_hour",
-    "5000;80|usable_litres=4500.0;autonomy_hours=56.2;shortfall_litres=1260.0;"
+    "5000;80|usable_litres=4500.0;autonomy_hours=56.3;shortfall_litres=1260.0;"
     "tank_litres_needed=6400.0;verdict=autonomy_shortfall",
     "10000;80|autonomy_hours=112.5;autonomy_days=4.69;verdict=autonomy_met",
     "lubrication-compliance|"

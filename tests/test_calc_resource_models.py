@@ -168,7 +168,7 @@ def test_water_pumping_energy_specific_energy() -> None:
     assert str(water_pumping_result["electrical_kw"]) == "16.3500"
     assert str(water_pumping_result["volume_m3"]) == "86400.00"
     assert str(water_pumping_result["energy_kwh"]) == "11772.00"
-    assert str(water_pumping_result["specific_energy_kwh_per_m3"]) == "0.1362"
+    assert str(water_pumping_result["specific_energy_kwh_per_m3"]) == "0.1363"
     assert water_pumping_result["energy_cost_cents"] == 141264
     assert water_pumping_result["verdict"] == "pumping_efficient"
     wasteful = run_calc(

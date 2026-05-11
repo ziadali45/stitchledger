@@ -25,7 +25,7 @@ def test_roll_yield_and_throughput() -> None:
     )
     assert throughput["inspector_hours"] == Decimal("5.25")
     assert throughput["inspectors_needed"] == 2
-    assert throughput["utilisation_pct"] == Decimal("65.62")
+    assert throughput["utilisation_pct"] == Decimal("65.63")
 
 
 def test_contribution_and_safety() -> None:

@@ -23,7 +23,7 @@ LAUNDRY_CASES = calc_rows(
     "pumice_cost_cents=24000;verdict=pumice_costed",
     "dryer-capacity-plan|wet_kg,dryer_capacity_kg,cycle_minutes,dryers",
     "900;150;45;2|loads=6;rounds=3;minutes_needed=135.0;shift_capacity_kg=3200.0;"
-    "utilisation_pct=28.12;verdict=capacity_sufficient",
+    "utilisation_pct=28.13;verdict=capacity_sufficient",
     "3600;150;45;2|loads=24;rounds=12;minutes_needed=540.0;utilisation_pct=112.50;"
     "verdict=capacity_shortfall",
     "hydro-extractor-moisture|wet_kg,dry_kg",
