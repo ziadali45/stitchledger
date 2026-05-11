@@ -76,7 +76,7 @@ def test_inspection_reject_and_critical_defects(factory: Cli) -> None:
     )
     check(factory, "inspection-reject-share-by-kind-month",
         kind="final", inspected_month="2026-03", inspections=1, rejected=1,
-        reject_bp=10000, defects=20,
+        reject_bp="10000", defects=20,
     )
     check(factory, "defect-critical-by-buyer-category",
         buyer="B-01", category="stitching", critical_defects=3, inspections=1,
@@ -219,7 +219,7 @@ def test_finishing_rework_and_production_dhu(factory: Cli) -> None:
         earliest_entry="2026-03-18",
     )
     check(factory, "production-dhu-by-line-week",
-        line="L-1", entry_week="2026-09", produced=1000, defects=15, dhu_bp=150,
+        line="L-1", entry_week="2026-09", produced=1000, defects=15, dhu_bp="150",
     )
 
 
@@ -236,7 +236,7 @@ def test_bundle_cutplan_and_roll_points(factory: Cli) -> None:
     assert bundle_rows[0]["pieces"] == 50
     check(factory, "cut-plan-efficiency-by-order-status",
         po="PO-1", status="planned", plans=2, planned_pieces=200,
-        avg_efficiency_bp=8000, worst_efficiency_bp=7800,
+        avg_efficiency_bp="8000", worst_efficiency_bp=7800,
     )
     check(factory, "roll-points-band-by-supplier",
         supplier="Acme Mills", points_band="points_over_40", rolls=1,
@@ -328,5 +328,5 @@ def test_maintenance_and_subcontract_reports(factory: Cli) -> None:
     )
     check(factory, "subcontract-rejected-by-vendor-process",
         vendor="Wash Co", process="washing", orders=1, sent=100, received=90,
-        rejected=5, rejected_bp=500,
+        rejected=5, rejected_bp="500",
     )
