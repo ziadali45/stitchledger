@@ -102,7 +102,7 @@ def test_production_reports(factory: Cli) -> None:
     assert production[0]["po"] == "PO-1"
     assert production[0]["produced"] == 500
     assert production[0]["defects"] == 5
-    assert production[0]["defect_rate_pct"] == 1.0
+    assert production[0]["defect_rate_pct"] == "1.00"
     hourly = report(factory, "hourly-output-profile")["rows"]
     assert [(row["hour"], row["produced"]) for row in hourly] == [(9, 400), (10, 100)]
 
