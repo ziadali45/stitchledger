@@ -68,7 +68,7 @@ def rich_seeded(factory: Cli, roll_inspected: Cli) -> Cli:
 
 def test_every_report_runs_over_seeded_factory(factory: Cli, rich_seeded: Cli) -> None:
     listing = factory.ok("report list")
-    assert listing["total"] == 628
+    assert listing["total"] == 646
     assert [row["name"] for row in listing["rows"]] == [r.name for r in REPORTS]
     assert len({row["name"] for row in listing["rows"]}) == listing["total"]
     for declared in REPORTS:
@@ -178,9 +178,9 @@ def test_command_reference_is_pinned_to_live_table() -> None:
     assert (ROOT / "docs" / "commands.md").read_text(encoding="utf-8") == rendered
     assert "Leaf commands: 502" in rendered
     assert len(all_commands()) == 502
-    assert (len(ENTITIES), len(registry()), len(REPORTS)) == (52, 1396, 628)
+    assert (len(ENTITIES), len(registry()), len(REPORTS)) == (52, 1426, 646)
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    assert "52 entities, 1,396 calculators and 628 insight reports" in readme
+    assert "52 entities, 1,426 calculators and 646 insight reports" in readme
     # Data-quality counts pin dynamically so docs cannot go stale
     # the way the runbook count once did.
     assert f"{len(DQ_KINDS)} data-quality assertions" in readme
