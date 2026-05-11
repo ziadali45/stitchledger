@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from decimal import Decimal
+
 import pytest
 from tests.conftest import Cli
 
@@ -64,7 +66,7 @@ def test_colour_mix_open_orders_share(factory: Cli) -> None:
     assert colour_entry["colour"] == "navy"
     assert colour_entry["orders"] == 1
     assert colour_entry["pieces"] == 1000
-    assert colour_entry["share_pct"] == 100.0
+    assert colour_entry["share_pct"] == "100.00"
 
 
 def test_inspector_accept_rate_after_final(factory: Cli, final_accepted: Cli) -> None:
@@ -72,7 +74,7 @@ def test_inspector_accept_rate_after_final(factory: Cli, final_accepted: Cli) ->
     assert accept_rate["total"] >= 1
     for inspector_entry in accept_rate["rows"]:
         assert inspector_entry["closed_lots"] >= 1
-        assert 0 <= inspector_entry["accept_pct"] <= 100
+        assert 0 <= Decimal(inspector_entry["accept_pct"]) <= 100
 
 
 def test_invoice_collection_by_month(factory: Cli, invoice_made: Cli) -> None:
@@ -83,4 +85,4 @@ def test_invoice_collection_by_month(factory: Cli, invoice_made: Cli) -> None:
     assert collection_entry["invoiced_cents"] == 625000
     assert collection_entry["collected_cents"] == 0
     assert collection_entry["outstanding_cents"] == 625000
-    assert collection_entry["collected_pct"] == 0.0
+    assert collection_entry["collected_pct"] == "0.00"
