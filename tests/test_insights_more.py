@@ -101,5 +101,6 @@ def test_report_limit_is_bound_by_the_runner(factory: Cli) -> None:
     full = report(factory, "remaining-work-by-order")
     assert full["total"] == 3
     capped = factory.ok("report run", name="remaining-work-by-order", as_of="2026-03-20", limit=2)
-    assert capped["total"] == 2
+    assert capped["total"] == 3
+    assert capped["returned"] == 2
     assert [row["po"] for row in capped["rows"]] == [row["po"] for row in full["rows"][:2]]

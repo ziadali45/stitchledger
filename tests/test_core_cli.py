@@ -54,7 +54,9 @@ def test_settings_round_trip_audited(cli: Cli) -> None:
 
 def test_audit_trail(factory: Cli) -> None:
     audit = factory.ok("audit list", limit="5")
-    assert audit["total"] == 5
+    assert audit["total"] == 14
+    assert audit["returned"] == 5
+    assert len(audit["rows"]) == 5
     actions = [row["action"] for row in audit["rows"]]
     assert all(isinstance(action, str) and action for action in actions)
     buyers = factory.ok("audit list", entity="buyers")
