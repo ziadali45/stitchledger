@@ -11,6 +11,15 @@ def rows(factory: Cli, name: str, as_of: str = "2026-03-31") -> list[dict]:
     return factory.ok("report run", name=name, as_of=as_of, limit=50)["rows"]
 
 
+def complete_jobs(factory: Cli) -> None:
+    """Complete JOB-1 and JOB-3 with their stated downtime."""
+    for code, downtime, completed in (("JOB-1", 90, "2026-03-16"),
+                                      ("JOB-3", 45, "2026-03-11")):
+        factory.ok("maintenance-job complete", key=code,
+                   completed_date=completed, downtime_minutes=downtime,
+                   cost="10.00")
+
+
 def seed_crew(factory: Cli) -> None:
     factory.line_operator(operator_code="OP-01", name="Mona", skill_grade="A",
                           efficiency_bp=9200)
@@ -101,11 +110,7 @@ def seed_safety(factory: Cli) -> None:
     factory.maintenance_job(scheduled_date="2026-03-15")
     factory.maintenance_job("JOB-2", scheduled_date="2026-04-20")
     factory.maintenance_job("JOB-3", machine_id="M-2", scheduled_date="2026-03-10")
-    for code, downtime, completed in (("JOB-1", 90, "2026-03-16"),
-                                      ("JOB-3", 45, "2026-03-11")):
-        factory.ok("maintenance-job complete", key=code,
-                   completed_date=completed, downtime_minutes=downtime,
-                   cost="10.00")
+    complete_jobs(factory)
 
 
 def test_safe_finding_and_capa_load(factory: Cli) -> None:
@@ -162,11 +167,7 @@ def seed_resource(factory: Cli) -> None:
     factory.machine("M-2", name="Overlock 1", kind="overlock")
     factory.maintenance_job(scheduled_date="2026-03-15")
     factory.maintenance_job("JOB-3", machine_id="M-2", scheduled_date="2026-03-10")
-    for code, downtime, completed in (("JOB-1", 90, "2026-03-16"),
-                                      ("JOB-3", 45, "2026-03-11")):
-        factory.ok("maintenance-job complete", key=code,
-                   completed_date=completed, downtime_minutes=downtime,
-                   cost="10.00")
+    complete_jobs(factory)
 
 
 def test_reso_meter_intensity_month_and_gap(factory: Cli) -> None:
