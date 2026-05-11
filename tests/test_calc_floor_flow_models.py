@@ -338,7 +338,7 @@ PACKING_CUTTING_CASES = calc_rows(
     "total_spreading_minutes=69.33;lays_per_shift=27;verdict=spreading_held",
     "6.5;30;80;30;480|total_spreading_minutes=520.00;verdict=spreading_bottleneck",
     "auto-cutter-queue|lays_waiting,cut_minutes_per_lay,cutters,shift_minutes",
-    "30;25;2;480|clearance_minutes=375.00;utilisation_pct=78.12;"
+    "30;25;2;480|clearance_minutes=375.00;utilisation_pct=78.13;"
     "lays_per_shift=38;verdict=cutter_queue_held",
     "50;25;2;480|clearance_minutes=625.00;utilisation_pct=130.21;"
     "verdict=cutter_queue_long",

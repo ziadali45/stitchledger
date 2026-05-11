@@ -56,7 +56,7 @@ FASTNESS_CASES = calc_rows(
     "15000;10000|ratio=1.500;verdict=membrane_breathes",
     "8000;10000|surplus=-2000;verdict=membrane_clammy",
     "rain-hood-coverage|hood_brim_cm,face_width_cm",
-    "9;16|coverage_ratio=0.562;verdict=hood_sheds",
+    "9;16|coverage_ratio=0.563;verdict=hood_sheds",
     "6;16|coverage_ratio=0.375;verdict=hood_short",
     "rain-cuff-seal|cuff_circumference_cm,wrist_circumference_cm",
     "20;18|ease_cm=2.0;verdict=cuff_sealed",

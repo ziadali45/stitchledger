@@ -25,7 +25,7 @@ PACKING_CASES = calc_rows(
     "packing-labour|cartons,minutes_per_carton,packers",
     "42;6;2|total_packing_minutes=252.00;cartons_per_packer_day=80.00;elapsed_days=0.26;"
     "whole_days=1",
-    "500;6;2|total_packing_minutes=3000.00;elapsed_days=3.12;whole_days=4",
+    "500;6;2|total_packing_minutes=3000.00;elapsed_days=3.13;whole_days=4",
     "shipment-volume-weight|pieces,pieces_per_carton,carton_cbm,garment_weight_kg",
     "1000;24;0.06;0.4|cartons=42;last_carton_pieces=16;total_cbm=2.520;net_weight_kg=400.000;"
     "density_kg_per_cbm=158.73",
