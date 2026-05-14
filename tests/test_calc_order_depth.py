@@ -112,3 +112,58 @@ def test_order_depth_more_cases() -> None:
 @calc_refusals(MORE_REFUSALS)
 def test_order_depth_more_refusals() -> None:
     pass
+
+
+LATER_CASES = calc_rows( "buyer-terms-spread|terms_days,values_cents,long_terms_days",
+    "30,60,90;500000,300000,200000;60|buyers=3;total_value_cents=1000000;"
+    "weighted_terms_days=51.00;shortest_terms_days=30;longest_terms_days=90;"
+    "long_terms_value_cents=200000;long_terms_value_share_pct=20.00;"
+    "verdict=buyer_terms_long_heavy",
+    "30,45;500000,500000;60|weighted_terms_days=37.50;"
+    "long_terms_value_share_pct=0.00;verdict=buyer_terms_standard",
+    "repeat-order-share|buyer_order_counts,repeat_min_orders",
+    "5,1,3,1,2;3|buyers=5;total_orders=12;repeat_buyers=2;repeat_orders=8;"
+    "repeat_order_share_pct=66.67;single_order_buyers=2;"
+    "mean_orders_per_buyer=2.40;verdict=repeat_order_led",
+    "1,1,2;3|repeat_buyers=0;repeat_order_share_pct=0.00;"
+    "verdict=repeat_order_thin",
+    "order-lead-time-spread|lead_days,promised_days",
+    "70,85,95,60;80|orders=4;mean_lead_days=77.50;median_lead_days=77.50;"
+    "longest_lead_days=95;orders_over_promise=2;over_promise_share_pct=50.00;"
+    "mean_slack_days=2.50;verdict=lead_time_overrun",
+    "50,60,70;80|mean_lead_days=60.00;orders_over_promise=0;"
+    "mean_slack_days=20.00;verdict=lead_time_within",
+    "cancellation-loss-profile|cancelled_quantities,unit_price_cents,sunk_bp",
+    "500,300,200;625;3000|cancelled_orders=3;cancelled_quantity=1000;"
+    "lost_revenue_cents=625000;sunk_cost_cents=187500;"
+    "largest_cancellation_quantity=500;largest_cancellation_share_pct=50.00;"
+    "mean_cancelled_quantity=333.33;verdict=cancellation_concentrated",
+    "100,100,100,100;625;3000|largest_cancellation_share_pct=25.00;"
+    "verdict=cancellation_spread",
+    "deposit-cover-ladder|order_values_cents,deposits_cents,min_cover_bp",
+    "1000000,500000;200000,200000;3000|orders=2;total_order_value_cents=1500000;"
+    "total_deposits_cents=400000;deposit_cover_pct=26.67;undercovered_orders=1;"
+    "deposit_shortfall_cents=100000;orders_without_deposit=0;"
+    "verdict=deposit_cover_short",
+    "1000000;500000;3000|deposit_cover_pct=50.00;undercovered_orders=0;"
+    "deposit_shortfall_cents=0;verdict=deposit_cover_strong",
+)
+
+LATER_REFUSALS = refusal_rows(
+    "buyer-terms-spread|terms_days=30,60;values_cents=500000|length_mismatch",
+    "repeat-order-share|buyer_order_counts=5,1;repeat_min_orders=0",
+    "order-lead-time-spread|lead_days=70,0;promised_days=80",
+    "cancellation-loss-profile|cancelled_quantities=500;unit_price_cents=0;sunk_bp=3000",
+    "deposit-cover-ladder|order_values_cents=1000000;deposits_cents=200000,100000"
+    "|length_mismatch",
+)
+
+
+@calc_cases(LATER_CASES, group="finance")
+def test_order_depth_later_cases() -> None:
+    pass
+
+
+@calc_refusals(LATER_REFUSALS)
+def test_order_depth_later_refusals() -> None:
+    pass
