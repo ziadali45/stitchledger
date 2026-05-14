@@ -12,7 +12,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import CalcResult, Values, calcs_from, paired_lengths, pct
+from stitchledger.engine import CalcResult, Values, calcs_from, ceil, paired_lengths, pct
 from stitchledger.engine import finance as C
 from stitchledger.errors import out_of_range
 
@@ -189,6 +189,181 @@ def size_tail_exposure(values: Values) -> CalcResult:
         "tail_share_pct": tail_share,
         "core_sizes": len(sizes) - len(tail),
         "largest_size_share_pct": pct(Decimal(max(sizes)), Decimal(total)),
+    }
+
+
+@C("amendment_deltas:t order_quantity:i")
+def amendment_churn_profile(values: Values) -> CalcResult:
+    """Absolute amendment quantity deltas against the order quantity.
+
+    One large amendment and five small ones churn the plan
+    differently: total churn prices the re-planning, the largest
+    single delta names the amendment that moved fabric bookings,
+    and the count past a tenth of the order separates noise from
+    rework.
+    """
+    deltas = values.int_list("amendment_deltas")
+    order_quantity = values.positive_int("order_quantity")
+    churn = sum(deltas)
+    churn_share = pct(Decimal(churn), Decimal(order_quantity))
+    material = sum(1 for delta in deltas if delta * 10 > order_quantity)
+    if churn_share >= 25:
+        verdict = "amendment_churn_heavy"
+    elif churn_share >= 10:
+        verdict = "amendment_churn_material"
+    else:
+        verdict = "amendment_churn_light"
+    return verdict, { "amendments": len(deltas),
+        "total_delta_quantity": churn,
+        "churn_share_pct": churn_share,
+        "largest_delta": max(deltas),
+        "mean_delta": v.quantize(Decimal(churn) / len(deltas)),
+        "material_amendments": material,
+        "quantity_after_churn": order_quantity - churn,
+    }
+
+
+@C("buyer_values_cents:t")
+def buyer_concentration_ladder(values: Values) -> CalcResult:
+    """Buyer order values ranked into top shares and an 80% ladder.
+
+    The top buyer share states single-buyer risk, the top-three
+    share states programme risk, and how few buyers reach four
+    fifths of the book states how much of the factory a short
+    list of cancellations could idle.
+    """
+    buyer_values = values.int_list("buyer_values_cents")
+    if any(value <= 0 for value in buyer_values):
+        raise out_of_range("buyer_values_cents entries must be positive",
+                            field="buyer_values_cents")
+    ranked = sorted(buyer_values, reverse=True)
+    total = sum(ranked)
+    cumulative = 0
+    buyers_to_eighty = len(ranked)
+    for position, value in enumerate(ranked, start=1):
+        cumulative += value
+        if cumulative * 5 >= total * 4:
+            buyers_to_eighty = position
+            break
+    top_one = pct(Decimal(ranked[0]), Decimal(total))
+    top_three = pct(Decimal(sum(ranked[:3])), Decimal(total))
+    if top_one >= 40:
+        verdict = "buyer_concentration_high"
+    elif top_three >= 70:
+        verdict = "buyer_concentration_grouped"
+    else:
+        verdict = "buyer_concentration_spread"
+    return verdict, { "buyers": len(ranked),
+        "total_value_cents": total,
+        "top_buyer_share_pct": top_one,
+        "top_three_share_pct": top_three,
+        "buyers_to_eighty_pct": buyers_to_eighty,
+        "smallest_buyer_share_pct": pct(Decimal(ranked[-1]), Decimal(total)),
+        "mean_buyer_value_cents": v.quantize(Decimal(total) / len(ranked), "1"),
+    }
+
+
+@C("order_values_cents:t threshold_cents:i")
+def order_value_ladder(values: Values) -> CalcResult:
+    """Order values against a threshold the book is judged by.
+
+    The mean flatters a book carried by one large order; the median
+    beside it, the value share above the threshold and the largest
+    order share separate a broad book from a single bet.
+    """
+    order_values = values.int_list("order_values_cents")
+    threshold = values.positive_int("threshold_cents")
+    if any(value <= 0 for value in order_values):
+        raise out_of_range("order_values_cents entries must be positive",
+                            field="order_values_cents")
+    total = sum(order_values)
+    above = [value for value in order_values if value > threshold]
+    largest_share = pct(Decimal(max(order_values)), Decimal(total))
+    if largest_share >= 40:
+        verdict = "order_value_top_heavy"
+    elif len(above) * 2 >= len(order_values):
+        verdict = "order_value_broad"
+    else:
+        verdict = "order_value_small"
+    return verdict, { "orders": len(order_values),
+        "total_value_cents": total,
+        "mean_order_value_cents": v.quantize(Decimal(total) / len(order_values), "1"),
+        "median_order_value_cents": v.quantize(_order_median(order_values), "1"),
+        "orders_above_threshold": len(above),
+        "above_threshold_value_share_pct": pct(Decimal(sum(above)), Decimal(total)),
+        "largest_order_share_pct": largest_share,
+    }
+
+
+@C("orders_per_week:t weekly_order_capacity:i")
+def ship_date_bunching(values: Values) -> CalcResult:
+    """Orders landing per ship week against weekly order capacity.
+
+    Capacity here counts orders, not pieces: documentation, final
+    audit and booking work scale with order count, so a week of
+    many small orders bunches the office even at modest quantity.
+    """
+    weekly_orders = values.int_list("orders_per_week")
+    capacity = values.positive_int("weekly_order_capacity")
+    total = sum(weekly_orders)
+    peak = max(weekly_orders)
+    over = sum(1 for count in weekly_orders if count > capacity)
+    utilisation = pct(Decimal(total), Decimal(capacity * len(weekly_orders)))
+    if over:
+        verdict = "ship_bunching_overloaded"
+    elif utilisation >= 85:
+        verdict = "ship_bunching_tight"
+    else:
+        verdict = "ship_bunching_spread"
+    return verdict, { "weeks": len(weekly_orders),
+        "total_orders": total,
+        "mean_orders_per_week": v.quantize(Decimal(total) / len(weekly_orders)),
+        "peak_week_orders": peak,
+        "peak_week": weekly_orders.index(peak) + 1,
+        "weeks_over_capacity": over,
+        "empty_weeks": sum(1 for count in weekly_orders if count == 0),
+        "order_capacity_utilisation_pct": utilisation,
+    }
+
+
+@C("order_values_cents:t weeks_late:t penalty_bp_per_week:bp cap_bp:bp=0")
+def penalty_exposure_ladder(values: Values) -> CalcResult:
+    """Late-penalty exposure per order with the contract cap applied.
+
+    The cap binds order by order, so exposure summed from a mean
+    lateness overstates what buyers can actually deduct; capped
+    orders are counted because past the cap further delay is free
+    to the factory and expensive only in goodwill.
+    """
+    order_values = values.int_list("order_values_cents")
+    weeks_late = values.int_list("weeks_late")
+    orders = paired_lengths(order_values, weeks_late, "order_values_cents/weeks_late")
+    rate_bp = values.integer("penalty_bp_per_week")
+    cap_bp = values.integer("cap_bp")
+    penalties: list[int] = []
+    capped = 0
+    for value, weeks in zip(order_values, weeks_late, strict=True):
+        accrued_bp = weeks * rate_bp
+        if cap_bp and accrued_bp > cap_bp:
+            capped += 1
+            accrued_bp = cap_bp
+        penalties.append(ceil(Decimal(value * accrued_bp) / 10_000))
+    total_value = sum(order_values)
+    total_penalty = sum(penalties)
+    penalty_share = pct(Decimal(total_penalty), Decimal(total_value))
+    if capped:
+        verdict = "penalty_exposure_capped"
+    elif penalty_share >= 2:
+        verdict = "penalty_exposure_material"
+    else:
+        verdict = "penalty_exposure_light"
+    return verdict, { "orders": orders,
+        "total_order_value_cents": total_value,
+        "total_penalty_cents": total_penalty,
+        "penalty_share_pct": penalty_share,
+        "capped_orders": capped,
+        "largest_penalty_cents": max(penalties),
+        "mean_weeks_late": v.quantize(Decimal(sum(weeks_late)) / orders),
     }
 
 

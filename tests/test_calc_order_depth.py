@@ -56,3 +56,59 @@ def test_order_depth_cases() -> None:
 @calc_refusals(REFUSALS)
 def test_order_depth_refusals() -> None:
     pass
+
+
+MORE_CASES = calc_rows( "amendment-churn-profile|amendment_deltas,order_quantity",
+    "100,50,300;1000|amendments=3;total_delta_quantity=450;churn_share_pct=45.00;"
+    "largest_delta=300;mean_delta=150.00;material_amendments=1;"
+    "quantity_after_churn=550;verdict=amendment_churn_heavy",
+    "20,30;1000|churn_share_pct=5.00;material_amendments=0;"
+    "verdict=amendment_churn_light",
+    "buyer-concentration-ladder|buyer_values_cents",
+    "500000,300000,100000,100000|buyers=4;total_value_cents=1000000;"
+    "top_buyer_share_pct=50.00;top_three_share_pct=90.00;buyers_to_eighty_pct=2;"
+    "smallest_buyer_share_pct=10.00;mean_buyer_value_cents=250000;"
+    "verdict=buyer_concentration_high",
+    "200000,200000,200000,200000,200000|top_buyer_share_pct=20.00;"
+    "top_three_share_pct=60.00;buyers_to_eighty_pct=4;"
+    "verdict=buyer_concentration_spread",
+    "order-value-ladder|order_values_cents,threshold_cents",
+    "100000,200000,300000,600000;250000|orders=4;total_value_cents=1200000;"
+    "mean_order_value_cents=300000;median_order_value_cents=250000;"
+    "orders_above_threshold=2;above_threshold_value_share_pct=75.00;"
+    "largest_order_share_pct=50.00;verdict=order_value_top_heavy",
+    "200000,200000,200000,200000;250000|orders_above_threshold=0;"
+    "largest_order_share_pct=25.00;verdict=order_value_small",
+    "ship-date-bunching|orders_per_week,weekly_order_capacity",
+    "2,5,3,0,4;4|weeks=5;total_orders=14;mean_orders_per_week=2.80;"
+    "peak_week_orders=5;peak_week=2;weeks_over_capacity=1;empty_weeks=1;"
+    "order_capacity_utilisation_pct=70.00;verdict=ship_bunching_overloaded",
+    "2,3,2;4|weeks_over_capacity=0;order_capacity_utilisation_pct=58.33;"
+    "verdict=ship_bunching_spread",
+    "penalty-exposure-ladder|order_values_cents,weeks_late,penalty_bp_per_week,cap_bp",
+    "1000000,500000;3,10;100;500|orders=2;total_order_value_cents=1500000;"
+    "total_penalty_cents=55000;penalty_share_pct=3.67;capped_orders=1;"
+    "largest_penalty_cents=30000;mean_weeks_late=6.50;"
+    "verdict=penalty_exposure_capped",
+    "1000000;1;100;500|total_penalty_cents=10000;penalty_share_pct=1.00;"
+    "capped_orders=0;verdict=penalty_exposure_light",
+)
+
+MORE_REFUSALS = refusal_rows(
+    "amendment-churn-profile|amendment_deltas=100,50;order_quantity=0",
+    "buyer-concentration-ladder|buyer_values_cents=500000,0",
+    "order-value-ladder|order_values_cents=100000,0;threshold_cents=250000",
+    "ship-date-bunching|orders_per_week=2,5;weekly_order_capacity=0",
+    "penalty-exposure-ladder|order_values_cents=1000000,500000;weeks_late=3;"
+    "penalty_bp_per_week=100|length_mismatch",
+)
+
+
+@calc_cases(MORE_CASES, group="finance")
+def test_order_depth_more_cases() -> None:
+    pass
+
+
+@calc_refusals(MORE_REFUSALS)
+def test_order_depth_more_refusals() -> None:
+    pass
