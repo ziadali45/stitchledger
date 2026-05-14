@@ -12,6 +12,7 @@ from stitchledger.calc_commercial_depth_models import (
 )
 from stitchledger.calc_commercial_models import COMMERCIAL_MODEL_CALCS
 from stitchledger.calc_finance_models import FINANCE_MODEL_CALCS
+from stitchledger.calc_order_depth import ORDER_DEPTH_CALCS
 from stitchledger.calc_outsourcing import OUTSOURCING_CALCS
 from stitchledger.calc_trade import TRADE_CALCS
 from stitchledger.calc_trade_finance_models import TAX_MODEL_CALCS, TRADE_FINANCE_MODEL_CALCS
@@ -164,4 +165,5 @@ FINANCE_CALCS = (
     + LC_FREIGHT_MODEL_CALCS
     + MARGIN_TERMS_MODEL_CALCS
     + FX_COMMERCIAL_MODEL_CALCS
+    + ORDER_DEPTH_CALCS
 )
