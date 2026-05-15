@@ -108,3 +108,55 @@ def test_style_depth_more_cases() -> None:
 @calc_refusals(MORE_REFUSALS)
 def test_style_depth_more_refusals() -> None:
     pass
+
+
+LATER_CASES = calc_rows(
+    "consumption-variance-ladder|planned_consumption,actual_consumption,tolerance_bp",
+    "1.20,0.50,2.00;1.32,0.50,2.10;500|bom_lines=3;"
+    "total_planned_consumption=3.7000;total_actual_consumption=3.9200;"
+    "total_variance_pct=5.95;worst_line_variance_pct=10.00;"
+    "lines_over_tolerance=1;lines_under_plan=0;verdict=consumption_overrun",
+    "1,1;0.98,1;500|total_variance_pct=-1.00;lines_over_tolerance=0;"
+    "lines_under_plan=1;verdict=consumption_within",
+    "trim-line-load|trim_lines_per_style,max_trim_lines",
+    "4,7,12,6;8|styles=4;total_trim_lines=29;mean_trim_lines=7.25;"
+    "largest_trim_load=12;styles_over_ceiling=1;over_ceiling_share_pct=25.00;"
+    "verdict=trim_load_heavy",
+    "3,4,5;8|styles_over_ceiling=0;verdict=trim_load_light",
+    "barcode-coverage-ladder|skus_per_style,barcoded_per_style",
+    "12,8,20;12,6,15|styles=3;total_skus=40;barcoded_skus=33;"
+    "missing_barcodes=7;barcode_coverage_pct=82.50;fully_covered_styles=1;"
+    "styles_with_gaps=2;verdict=barcode_gaps",
+    "10,10;10,10|barcode_coverage_pct=100.00;missing_barcodes=0;"
+    "verdict=barcode_complete",
+    "sku-depth-profile|units_per_sku,min_sku_depth",
+    "100,250,40,60,500;80|skus=5;total_units=950;mean_sku_depth=190.00;"
+    "shallow_skus=2;shallow_units=100;shallow_unit_share_pct=10.53;"
+    "deepest_sku_units=500;verdict=sku_depth_shallow_heavy",
+    "100,200;80|shallow_skus=0;shallow_unit_share_pct=0.00;"
+    "verdict=sku_depth_deep",
+    "style-development-ageing|days_in_development,stage_limit_days",
+    "20,45,90,130;60|styles=4;mean_development_days=71.25;oldest_style_days=130;"
+    "styles_over_limit=2;over_limit_share_pct=50.00;total_style_days=285;"
+    "verdict=development_stale",
+    "10,20,30;60|styles_over_limit=0;verdict=development_fresh",
+)
+
+LATER_REFUSALS = refusal_rows(
+    "consumption-variance-ladder|planned_consumption=1.20,0.50;"
+    "actual_consumption=1.32|length_mismatch",
+    "trim-line-load|trim_lines_per_style=4,7;max_trim_lines=0",
+    "barcode-coverage-ladder|skus_per_style=12,8;barcoded_per_style=12,9",
+    "sku-depth-profile|units_per_sku=100,250;min_sku_depth=0",
+    "style-development-ageing|days_in_development=20,45;stage_limit_days=0",
+)
+
+
+@calc_cases(LATER_CASES, group="production")
+def test_style_depth_later_cases() -> None:
+    pass
+
+
+@calc_refusals(LATER_REFUSALS)
+def test_style_depth_later_refusals() -> None:
+    pass
