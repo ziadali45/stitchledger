@@ -188,4 +188,177 @@ def size_measurement_ladder(values: Values) -> CalcResult:
     }
 
 
+@C("rounds_per_style:t sample_cost_cents:i heavy_rounds:i=3")
+def sample_round_burden(values: Values) -> CalcResult:
+    """Sample rounds per style priced into a development burden.
+
+    Every extra round is fabric, courier and merchandiser time
+    before an order exists; the share of styles past the heavy
+    round count states whether sampling is a gate or a loop, and
+    first-pass styles state how often the pack was right first.
+    """
+    rounds = values.int_list("rounds_per_style")
+    sample_cost = values.positive_int("sample_cost_cents")
+    heavy_rounds = values.positive_int("heavy_rounds")
+    if any(count <= 0 for count in rounds):
+        raise out_of_range("rounds_per_style entries must be positive",
+                            field="rounds_per_style")
+    total_rounds = sum(rounds)
+    heavy_styles = sum(1 for count in rounds if count > heavy_rounds)
+    heavy_share = pct(Decimal(heavy_styles), Decimal(len(rounds)))
+    mean_rounds = Decimal(total_rounds) / len(rounds)
+    if heavy_share >= 25:
+        verdict = "sample_burden_heavy"
+    elif mean_rounds > 2:
+        verdict = "sample_burden_material"
+    else:
+        verdict = "sample_burden_light"
+    return verdict, { "styles": len(rounds),
+        "total_sample_rounds": total_rounds,
+        "mean_rounds_per_style": v.quantize(mean_rounds),
+        "heavy_round_styles": heavy_styles,
+        "heavy_round_share_pct": heavy_share,
+        "first_pass_styles": sum(1 for count in rounds if count == 1),
+        "sample_cost_total_cents": total_rounds * sample_cost,
+    }
+
+
+@C("open_comments:t critical_comments:t")
+def fit_comment_closure_load(values: Values) -> CalcResult:
+    """Open fit comments per style with their critical subset.
+
+    Open comments block approval in proportion to severity, not
+    count: the critical share of the open load states whether the
+    fit queue is wording or pattern, and styles carrying critical
+    comments name how wide the blockage spreads.
+    """
+    open_comments = values.int_list("open_comments")
+    critical = values.int_list("critical_comments")
+    styles = paired_lengths(open_comments, critical, "open_comments/critical_comments")
+    if any(crit > opened for opened, crit in zip(open_comments, critical, strict=True)):
+        raise out_of_range("critical_comments cannot exceed open_comments",
+                            field="critical_comments")
+    total_open = sum(open_comments)
+    total_critical = sum(critical)
+    critical_share = pct(Decimal(total_critical), Decimal(total_open)) if total_open else Decimal(0)
+    if critical_share >= 25:
+        verdict = "fit_critical_heavy"
+    elif total_critical:
+        verdict = "fit_critical_present"
+    else:
+        verdict = "fit_comments_clear"
+    return verdict, { "styles": styles,
+        "total_open_comments": total_open,
+        "total_critical_comments": total_critical,
+        "critical_share_pct": critical_share,
+        "styles_with_critical": sum(1 for crit in critical if crit > 0),
+        "mean_open_per_style": v.quantize(Decimal(total_open) / styles),
+        "largest_open_load": max(open_comments),
+    }
+
+
+@C("section_weights:t present_flags:t")
+def techpack_completeness_score(values: Values) -> CalcResult:
+    """Weighted tech-pack sections present against the whole pack.
+
+    Sections are not equal: a missing measurement chart blocks
+    grading while a missing care label blocks only packing, so
+    completeness weights each section and the missing weight
+    states how much of the pack is still unwritten.
+    """
+    weights = values.int_list("section_weights")
+    flags = values.int_list("present_flags")
+    sections = paired_lengths(weights, flags, "section_weights/present_flags")
+    if any(weight <= 0 for weight in weights):
+        raise out_of_range("section_weights entries must be positive", field="section_weights")
+    if any(flag not in (0, 1) for flag in flags):
+        raise out_of_range("present_flags entries must be 0 or 1", field="present_flags")
+    total_weight = sum(weights)
+    present_weight = sum(weight for weight, flag in zip(weights, flags, strict=True) if flag)
+    score = pct(Decimal(present_weight), Decimal(total_weight))
+    if score >= 100:
+        verdict = "techpack_complete"
+    elif score >= 80:
+        verdict = "techpack_nearly_complete"
+    else:
+        verdict = "techpack_incomplete"
+    return verdict, { "sections": sections,
+        "total_section_weight": total_weight,
+        "present_section_weight": present_weight,
+        "missing_section_weight": total_weight - present_weight,
+        "missing_sections": sum(1 for flag in flags if flag == 0),
+        "completeness_score_pct": score,
+    }
+
+
+@C("style_smv:t")
+def style_smv_spread(values: Values) -> CalcResult:
+    """Style SMV values spread around their median.
+
+    A range whose SMV runs from basics to tailored pieces cannot
+    share one line plan; styles past twice the median are the
+    styles that need their own balancing, counted against the
+    median rather than a mean the extremes drag.
+    """
+    smv_values = values.decimal_list("style_smv")
+    if any(smv <= 0 for smv in smv_values):
+        raise out_of_range("style_smv entries must be positive", field="style_smv")
+    median_smv = _style_median(smv_values)
+    heavy_styles = sum(1 for smv in smv_values if smv > median_smv * 2)
+    heavy_share = pct(Decimal(heavy_styles), Decimal(len(smv_values)))
+    if heavy_share >= 25:
+        verdict = "style_smv_spread_wide"
+    elif heavy_styles:
+        verdict = "style_smv_spread_mixed"
+    else:
+        verdict = "style_smv_spread_even"
+    return verdict, { "styles": len(smv_values),
+        "mean_smv": v.quantize(sum(smv_values, Decimal(0)) / len(smv_values), "0.0001"),
+        "median_smv": v.quantize(median_smv, "0.0001"),
+        "smallest_smv": v.quantize(min(smv_values), "0.0001"),
+        "largest_smv": v.quantize(max(smv_values), "0.0001"),
+        "styles_over_double_median": heavy_styles,
+        "heavy_style_share_pct": heavy_share,
+    }
+
+
+@C("estimated_costs_cents:t target_costs_cents:t")
+def style_target_headroom(values: Values) -> CalcResult:
+    """Estimated style costs against their target costs, style by style.
+
+    Headroom summed across styles lets one cheap basic subsidise a
+    tailored style already over target; overrun is summed only
+    where estimate passes target, and the worst overrun share
+    names the style pricing must revisit first.
+    """
+    estimated = values.int_list("estimated_costs_cents")
+    targets = values.int_list("target_costs_cents")
+    styles = paired_lengths(estimated, targets, "estimated_costs_cents/target_costs_cents")
+    if any(target <= 0 for target in targets):
+        raise out_of_range("target_costs_cents entries must be positive",
+                            field="target_costs_cents")
+    overruns = [est - target for est, target in zip(estimated, targets, strict=True)
+                if est > target]
+    worst_overrun = max((pct(Decimal(est - target), Decimal(target))
+                         for est, target in zip(estimated, targets, strict=True)
+                         if est > target), default=Decimal(0))
+    total_estimated = sum(estimated)
+    total_target = sum(targets)
+    headroom = total_target - total_estimated
+    if overruns:
+        verdict = "style_target_overrun"
+    elif Decimal(headroom) * 10 < Decimal(total_target):
+        verdict = "style_target_tight"
+    else:
+        verdict = "style_target_covered"
+    return verdict, { "styles": styles,
+        "total_estimated_cents": total_estimated,
+        "total_target_cents": total_target,
+        "headroom_cents": headroom,
+        "styles_over_target": len(overruns),
+        "total_overrun_cents": sum(overruns),
+        "worst_overrun_pct": worst_overrun,
+    }
+
+
 STYLE_DEPTH_CALCS = calcs_from(__name__)
