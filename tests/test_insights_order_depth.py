@@ -129,3 +129,79 @@ def test_buy_terms_category_and_span(factory: Cli) -> None:
          "last_order": "2026-02-01", "span_days": 0, "orders": 1,
          "pieces": 500, "value_cents": 400000},
     ]
+
+
+def test_sty_category_bom_and_operation_load(factory: Cli) -> None:
+    seed_book(factory)
+    assert rows(factory, "sty-category-status-pipeline") == [
+        {"category": "dress", "status": "sampling", "styles": 1,
+         "mean_smv": "20.00"},
+        {"category": "knit_top", "status": "development", "styles": 1,
+         "mean_smv": "12.50"},
+    ]
+    assert rows(factory, "sty-bom-kind-cost-mix") == [
+        {"item_kind": "fabric", "bom_lines": 2, "styles": 2,
+         "mean_consumption": "1.5000", "mean_wastage_bp": "400",
+         "material_cost_cents": "814.20"},
+        {"item_kind": "trim", "bom_lines": 2, "styles": 2,
+         "mean_consumption": "1.0000", "mean_wastage_bp": "100",
+         "material_cost_cents": "61.00"},
+    ]
+    assert rows(factory, "sty-operation-machine-load") == [
+        {"machine": "flatlock", "operations": 2, "styles": 2,
+         "total_smv": "25.00", "mean_operation_smv": "12.5000",
+         "grade_a_share_pct": "0.00"},
+        {"machine": "overlock", "operations": 2, "styles": 2,
+         "total_smv": "7.50", "mean_operation_smv": "3.7500",
+         "grade_a_share_pct": "50.00"},
+    ]
+
+
+def test_sty_grade_sample_and_fit_load(factory: Cli) -> None:
+    seed_book(factory)
+    assert rows(factory, "sty-grade-measurement-spread") == [
+        {"measurement": "chest", "rules": 2, "styles": 1, "sizes": 2,
+         "smallest_base": "96.00", "largest_base": "100.00",
+         "mean_grade_step": "4.0000"},
+        {"measurement": "waist", "rules": 1, "styles": 1, "sizes": 1,
+         "smallest_base": "72.00", "largest_base": "72.00",
+         "mean_grade_step": "2.0000"},
+    ]
+    assert rows(factory, "sty-sample-kind-status") == [
+        {"kind": "fit", "status": "sent", "samples": 1, "mean_round": "1.00",
+         "overdue": 1},
+        {"kind": "proto", "status": "sent", "samples": 1,
+         "mean_round": "1.00", "overdue": 1},
+    ]
+    assert rows(factory, "sty-fit-area-severity") == [
+        {"area": "chest", "severity": "critical", "comments": 1,
+         "open_comments": 1, "verified_comments": 0,
+         "verified_share_pct": "0.00"},
+        {"area": "sleeve", "severity": "minor", "comments": 1,
+         "open_comments": 1, "verified_comments": 0,
+         "verified_share_pct": "0.00"},
+    ]
+
+
+def test_sty_barcode_target_and_smv_profile(factory: Cli) -> None:
+    seed_book(factory)
+    assert rows(factory, "sty-barcode-colour-depth") == [
+        {"colour": "navy", "assignments": 2, "styles": 1, "sizes": 2,
+         "active_assignments": 2, "active_share_pct": "100.00"},
+        {"colour": "red", "assignments": 1, "styles": 1, "sizes": 1,
+         "active_assignments": 1, "active_share_pct": "100.00"},
+    ]
+    assert rows(factory, "sty-target-cost-band") == [
+        {"target_band": "le500", "styles": 1, "open_orders": 1,
+         "open_pieces": 1000},
+        {"target_band": "501-1000", "styles": 1, "open_orders": 1,
+         "open_pieces": 500},
+    ]
+    assert rows(factory, "sty-smv-category-profile") == [
+        {"category": "dress", "styles": 1, "mean_smv": "20.00",
+         "smallest_smv": "20.00", "largest_smv": "20.00",
+         "production_styles": 0, "approved_or_production": 0},
+        {"category": "knit_top", "styles": 1, "mean_smv": "12.50",
+         "smallest_smv": "12.50", "largest_smv": "12.50",
+         "production_styles": 0, "approved_or_production": 0},
+    ]

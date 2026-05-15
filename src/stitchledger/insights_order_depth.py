@@ -72,5 +72,64 @@ ORDER_DEPTH_REPORTS: tuple[Report, ...] = ( reports(
         "COALESCE(SUM(po.quantity * po.unit_price_cents), 0) AS value_cents "
         "FROM buyers b LEFT JOIN purchase_orders po ON po.buyer_id = b.id "
         "GROUP BY b.id ORDER BY b.code",
+        ) + reports(
+        "sty-category-status-pipeline | Styles and mean SMV by category and status | SELECT "
+        "category, status, COUNT(*) AS styles, dec_avg(smv_minutes, 2) AS mean_smv "
+        "FROM styles GROUP BY category, status ORDER BY category, status",
+        "sty-bom-kind-cost-mix | BOM lines, consumption and material cost by item kind | "
+        "SELECT item_kind, COUNT(*) AS bom_lines, COUNT(DISTINCT style_id) AS styles, "
+        "dec_avg(consumption, 4) AS mean_consumption, "
+        "dec_round(dec_div(SUM(wastage_bp), COUNT(*)), 0) AS mean_wastage_bp, "
+        "dec_round(dec_sum(dec_div(dec_mul(consumption, unit_cost_cents, "
+        "10000 + wastage_bp), 10000)), 2) AS material_cost_cents "
+        "FROM bom_lines GROUP BY item_kind "
+        "ORDER BY material_cost_cents COLLATE DEC DESC, item_kind",
+        "sty-operation-machine-load | Operations, SMV load and grade mix by machine | SELECT "
+        "machine, COUNT(*) AS operations, COUNT(DISTINCT style_id) AS styles, "
+        "dec_round(dec_sum(smv_minutes), 2) AS total_smv, "
+        "dec_avg(smv_minutes, 4) AS mean_operation_smv, "
+        + rt.pct("SUM(CASE WHEN grade = 'A' THEN 1 ELSE 0 END)", "COUNT(*)", "grade_a_share_pct")
+        + "FROM operations GROUP BY machine ORDER BY total_smv COLLATE DEC DESC, machine",
+        "sty-grade-measurement-spread | Grade rules, sizes and step spread by measurement | "
+        "SELECT measurement, COUNT(*) AS rules, COUNT(DISTINCT style_id) AS styles, "
+        "COUNT(DISTINCT size) AS sizes, dec_round(dec_min(base_value), 2) AS smallest_base, "
+        "dec_round(dec_max(base_value), 2) AS largest_base, "
+        "dec_avg(grade_step, 4) AS mean_grade_step "
+        "FROM grade_rules GROUP BY measurement ORDER BY measurement",
+        "sty-sample-kind-status | Samples, mean round and overdue count by kind and status | "
+        "SELECT kind, status, COUNT(*) AS samples, "
+        "dec_round(dec_div(SUM(round_no), COUNT(*)), 2) AS mean_round, "
+        "SUM(CASE WHEN status IN ('sent','revise') AND due_date < :as_of THEN 1 ELSE 0 END) "
+        "AS overdue FROM samples GROUP BY kind, status ORDER BY kind, status",
+        "sty-fit-area-severity | Fit comments, open load and closure by area and severity | "
+        "SELECT area, severity, COUNT(*) AS comments, "
+        "SUM(CASE WHEN status = 'open' THEN 1 ELSE 0 END) AS open_comments, "
+        "SUM(CASE WHEN status = 'verified' THEN 1 ELSE 0 END) AS verified_comments, "
+        + rt.pct("SUM(CASE WHEN status = 'verified' THEN 1 ELSE 0 END)", "COUNT(*)",
+                 "verified_share_pct")
+        + "FROM fit_comments GROUP BY area, severity ORDER BY area, severity",
+        "sty-barcode-colour-depth | Barcode assignments, styles and sizes by colour | SELECT "
+        "colour, COUNT(*) AS assignments, COUNT(DISTINCT style_id) AS styles, "
+        "COUNT(DISTINCT size) AS sizes, "
+        "SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) AS active_assignments, "
+        + rt.pct("SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END)", "COUNT(*)",
+                 "active_share_pct")
+        + "FROM barcode_assignments GROUP BY colour ORDER BY assignments DESC, colour",
+        "sty-target-cost-band | Styles and open orders by target-cost band | SELECT "
+        "CASE WHEN s.target_cost_cents = 0 THEN 'no_target' "
+        "WHEN s.target_cost_cents <= 500 THEN 'le500' "
+        "WHEN s.target_cost_cents <= 1000 THEN '501-1000' ELSE 'over1000' END AS target_band, "
+        "COUNT(DISTINCT s.id) AS styles, COUNT(po.id) AS open_orders, "
+        "COALESCE(SUM(po.quantity), 0) AS open_pieces "
+        "FROM styles s LEFT JOIN purchase_orders po ON po.style_id = s.id "
+        "AND po.status IN ('confirmed','in_production') "
+        "GROUP BY target_band ORDER BY MIN(s.target_cost_cents)",
+        "sty-smv-category-profile | Style SMV spread and production count by category | "
+        "SELECT category, COUNT(*) AS styles, dec_avg(smv_minutes, 2) AS mean_smv, "
+        "dec_round(dec_min(smv_minutes), 2) AS smallest_smv, "
+        "dec_round(dec_max(smv_minutes), 2) AS largest_smv, "
+        "SUM(CASE WHEN status = 'production' THEN 1 ELSE 0 END) AS production_styles, "
+        "SUM(CASE WHEN status IN ('approved','production') THEN 1 ELSE 0 END) "
+        "AS approved_or_production FROM styles GROUP BY category ORDER BY category",
     )
 )
