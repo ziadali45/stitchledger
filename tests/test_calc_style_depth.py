@@ -56,3 +56,55 @@ def test_style_depth_cases() -> None:
 @calc_refusals(REFUSALS)
 def test_style_depth_refusals() -> None:
     pass
+
+
+MORE_CASES = calc_rows( "sample-round-burden|rounds_per_style,sample_cost_cents,heavy_rounds",
+    "1,2,4,3;15000;3|styles=4;total_sample_rounds=10;mean_rounds_per_style=2.50;"
+    "heavy_round_styles=1;heavy_round_share_pct=25.00;first_pass_styles=1;"
+    "sample_cost_total_cents=150000;verdict=sample_burden_heavy",
+    "1,1,2;15000;3|mean_rounds_per_style=1.33;heavy_round_styles=0;"
+    "verdict=sample_burden_light",
+    "fit-comment-closure-load|open_comments,critical_comments",
+    "5,3,0,2;2,0,0,1|styles=4;total_open_comments=10;total_critical_comments=3;"
+    "critical_share_pct=30.00;styles_with_critical=2;mean_open_per_style=2.50;"
+    "largest_open_load=5;verdict=fit_critical_heavy",
+    "2,1;0,0|total_open_comments=3;critical_share_pct=0.00;"
+    "verdict=fit_comments_clear",
+    "techpack-completeness-score|section_weights,present_flags",
+    "30,25,20,15,10;1,1,0,1,0|sections=5;total_section_weight=100;"
+    "present_section_weight=70;missing_section_weight=30;missing_sections=2;"
+    "completeness_score_pct=70.00;verdict=techpack_incomplete",
+    "30,25,20,15,10;1,1,1,1,1|completeness_score_pct=100.00;"
+    "missing_sections=0;verdict=techpack_complete",
+    "style-smv-spread|style_smv",
+    "8,12,16,40|styles=4;mean_smv=19.0000;median_smv=14.0000;"
+    "smallest_smv=8.0000;largest_smv=40.0000;styles_over_double_median=1;"
+    "heavy_style_share_pct=25.00;verdict=style_smv_spread_wide",
+    "10,12,14|mean_smv=12.0000;median_smv=12.0000;styles_over_double_median=0;"
+    "verdict=style_smv_spread_even",
+    "style-target-headroom|estimated_costs_cents,target_costs_cents",
+    "400,500,300;450,450,350|styles=3;total_estimated_cents=1200;"
+    "total_target_cents=1250;headroom_cents=50;styles_over_target=1;"
+    "total_overrun_cents=50;worst_overrun_pct=11.11;verdict=style_target_overrun",
+    "300,300;450,450|headroom_cents=300;styles_over_target=0;"
+    "worst_overrun_pct=0;verdict=style_target_covered",
+)
+
+MORE_REFUSALS = refusal_rows(
+    "sample-round-burden|rounds_per_style=1,2;sample_cost_cents=0",
+    "fit-comment-closure-load|open_comments=2,1;critical_comments=3,0",
+    "techpack-completeness-score|section_weights=30,25;present_flags=1,2",
+    "style-smv-spread|style_smv=8,0,16",
+    "style-target-headroom|estimated_costs_cents=400,500;target_costs_cents=450"
+    "|length_mismatch",
+)
+
+
+@calc_cases(MORE_CASES, group="production")
+def test_style_depth_more_cases() -> None:
+    pass
+
+
+@calc_refusals(MORE_REFUSALS)
+def test_style_depth_more_refusals() -> None:
+    pass
