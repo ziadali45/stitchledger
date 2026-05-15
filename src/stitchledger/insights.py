@@ -29,6 +29,7 @@ from stitchledger.insights_lab_compliance import (
 )
 from stitchledger.insights_operations import OPERATIONS_REPORTS
 from stitchledger.insights_operations_deep import OPERATIONS_DEEP_REPORTS
+from stitchledger.insights_order_depth import ORDER_DEPTH_REPORTS
 from stitchledger.insights_orders import ORDERS_REPORTS
 from stitchledger.insights_pipeline import PIPELINE_REPORTS
 from stitchledger.insights_planning import PLANNING_REPORTS
@@ -75,6 +76,7 @@ REPORTS: tuple[Report, ...] = (
     + SUPPLY_REPORTS
     + PLANNING_REPORTS
     + WORKPLACE_REPORTS
+    + ORDER_DEPTH_REPORTS
 )
 
 BY_NAME: dict[str, Report] = {report.name: report for report in REPORTS}
