@@ -50,8 +50,7 @@ def penalty_commands() -> list[Command]:
 
 
 def sample_commands() -> list[Command]:
-    return command_table( (
-            "quality",
+    return command_table( ( "quality",
             "sample decide",
             decide_sample,
             {"args": (

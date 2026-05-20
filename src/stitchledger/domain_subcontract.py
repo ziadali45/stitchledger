@@ -121,8 +121,7 @@ def subcontract_board(session: Session, *, as_of: str) -> BoardResult:
         days_late = (as_of_date - date.fromisoformat(str(row["due_date"]))).days
         if days_late > 0:
             overdue.append(str(row["code"]))
-        board.append( {
-                "code": row["code"],
+        board.append( { "code": row["code"],
                 "vendor": row["vendor"],
                 "process": row["process"],
                 "po_code": row["po_code"],

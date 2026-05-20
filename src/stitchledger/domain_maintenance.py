@@ -104,8 +104,7 @@ def machine_board(session: Session, *, as_of: str) -> BoardResult:
         is_due = days_since_preventive > PREVENTIVE_INTERVAL_DAYS
         if is_due:
             due.append(str(row["code"]))
-        board.append( {
-                "machine_code": row["code"],
+        board.append( { "machine_code": row["code"],
                 "name": row["name"],
                 "kind": row["kind"],
                 "jobs_done": int(str(row["jobs_done"] or 0)),
