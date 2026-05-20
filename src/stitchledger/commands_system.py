@@ -213,8 +213,7 @@ def _pipeline_health(ctx: Context, values: dict[str, object]) -> tuple[Payload, 
     )
     seen = {str(r["kind"]): r for r in latest}
     counted = {str(r["kind"]): r for r in totals}
-    out = [ {
-            "kind": kind,
+    out = [ { "kind": kind,
             "state": "completed" if kind in seen else "never_run",
             "last_finished": seen[kind]["last_finished"] if kind in seen else None,
             "last_actor": seen[kind]["last_actor"] if kind in seen else None,
