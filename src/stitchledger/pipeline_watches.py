@@ -618,6 +618,55 @@ PIPELINE_WATCHES: dict[str, tuple[str, str]] = {
         " JOIN sewing_lines sl ON sl.id = lo.line_id"
         " WHERE sl.status = 'maintenance' AND lo.status = 'active'",
     ),
+    # Order-depth assertions: buyer, style and tech-pack records
+    # that disagree with the orders built on them.
+    "dq_buyer_closed_open_orders": ( "closed_buyers_with_open_orders",
+        "SELECT COUNT(DISTINCT b.id) AS n FROM buyers b"
+        " JOIN purchase_orders po ON po.buyer_id = b.id"
+        " WHERE b.status = 'closed'"
+        " AND po.status IN ('confirmed','in_production')",
+    ),
+    "dq_style_discontinued_open": ( "discontinued_styles_with_open_orders",
+        "SELECT COUNT(DISTINCT s.id) AS n FROM styles s"
+        " JOIN purchase_orders po ON po.style_id = s.id"
+        " WHERE s.status = 'discontinued'"
+        " AND po.status IN ('confirmed','in_production')",
+    ),
+    "dq_style_production_no_bom": ( "production_styles_without_bom",
+        "SELECT COUNT(*) AS n FROM styles s WHERE s.status = 'production'"
+        " AND NOT EXISTS (SELECT 1 FROM bom_lines bl WHERE bl.style_id = s.id)",
+    ),
+    "dq_style_production_no_ops": ( "production_styles_without_operations",
+        "SELECT COUNT(*) AS n FROM styles s WHERE s.status = 'production'"
+        " AND NOT EXISTS (SELECT 1 FROM operations op WHERE op.style_id = s.id)",
+    ),
+    "dq_style_approved_no_grade": ( "approved_styles_without_grade_rules",
+        "SELECT COUNT(*) AS n FROM styles s"
+        " WHERE s.status IN ('approved','production')"
+        " AND NOT EXISTS (SELECT 1 FROM grade_rules gr WHERE gr.style_id = s.id)",
+    ),
+    "dq_bom_duplicate_item": ( "duplicate_bom_item_lines",
+        "SELECT COUNT(*) AS n FROM (SELECT style_id FROM bom_lines"
+        " GROUP BY style_id, item_kind, item_code HAVING COUNT(*) > 1)",
+    ),
+    "dq_operation_duplicate_seq": ( "duplicate_operation_sequences",
+        "SELECT COUNT(*) AS n FROM (SELECT style_id FROM operations"
+        " GROUP BY style_id, seq HAVING COUNT(*) > 1)",
+    ),
+    "dq_grade_duplicate_cell": ( "duplicate_grade_rule_cells",
+        "SELECT COUNT(*) AS n FROM (SELECT style_id FROM grade_rules"
+        " GROUP BY style_id, size, measurement HAVING COUNT(*) > 1)",
+    ),
+    "dq_po_line_duplicate_cell": ( "duplicate_matrix_cells",
+        "SELECT COUNT(*) AS n FROM (SELECT po_id FROM po_lines"
+        " GROUP BY po_id, colour, size HAVING COUNT(*) > 1)",
+    ),
+    "dq_amendment_terminal_order": ( "open_amendments_on_terminal_orders",
+        "SELECT COUNT(*) AS n FROM order_amendments oa"
+        " JOIN purchase_orders po ON po.id = oa.po_id"
+        " WHERE oa.status IN ('proposed','approved')"
+        " AND po.status IN ('closed','cancelled')",
+    ),
 }
 DQ_KINDS = frozenset(kind for kind in PIPELINE_WATCHES if kind.startswith("dq_"))
 PIPELINE_KINDS = tuple(PIPELINE_WATCHES)
