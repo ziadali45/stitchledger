@@ -30,12 +30,12 @@ FAILING_ROWS = [
     ("dq_bom_duplicate_item", "duplicate_bom_item_lines",
      "UPDATE bom_lines SET item_kind = 'fabric', item_code = 'FAB-1' "
      "WHERE item_code = 'LBL-1'"),
-    ("dq_operation_duplicate_seq", "duplicate_operation_sequences",
-     "UPDATE operations SET seq = 1 WHERE seq = 2"),
-    ("dq_grade_duplicate_cell", "duplicate_grade_rule_cells",
-     "UPDATE grade_rules SET size = 'M' WHERE size = 'L'"),
-    ("dq_po_line_duplicate_cell", "duplicate_matrix_cells",
-     "UPDATE po_lines SET size = 'S' WHERE size = 'L'"),
+    ("dq_operation_seq_gap", "operation_bulletins_with_sequence_gaps",
+     "UPDATE operations SET seq = 5 WHERE seq = 2"),
+    ("dq_buyer_contact_missing", "open_order_buyers_without_contact",
+     "UPDATE buyers SET contact_email = '' WHERE code = 'B-01'"),
+    ("dq_style_target_missing", "approved_styles_without_target_cost",
+     "UPDATE styles SET status = 'approved' WHERE code = 'ST-200'"),
     ("dq_amendment_terminal_order", "open_amendments_on_terminal_orders",
      "UPDATE purchase_orders SET status = 'cancelled' WHERE code = 'PO-1'"),
 ]

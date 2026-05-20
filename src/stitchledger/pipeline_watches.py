@@ -649,17 +649,19 @@ PIPELINE_WATCHES: dict[str, tuple[str, str]] = {
         "SELECT COUNT(*) AS n FROM (SELECT style_id FROM bom_lines"
         " GROUP BY style_id, item_kind, item_code HAVING COUNT(*) > 1)",
     ),
-    "dq_operation_duplicate_seq": ( "duplicate_operation_sequences",
+    "dq_operation_seq_gap": ( "operation_bulletins_with_sequence_gaps",
         "SELECT COUNT(*) AS n FROM (SELECT style_id FROM operations"
-        " GROUP BY style_id, seq HAVING COUNT(*) > 1)",
+        " GROUP BY style_id HAVING MIN(seq) != 1 OR MAX(seq) != COUNT(*))",
     ),
-    "dq_grade_duplicate_cell": ( "duplicate_grade_rule_cells",
-        "SELECT COUNT(*) AS n FROM (SELECT style_id FROM grade_rules"
-        " GROUP BY style_id, size, measurement HAVING COUNT(*) > 1)",
+    "dq_buyer_contact_missing": ( "open_order_buyers_without_contact",
+        "SELECT COUNT(DISTINCT b.id) AS n FROM buyers b"
+        " JOIN purchase_orders po ON po.buyer_id = b.id"
+        " WHERE COALESCE(b.contact_email, '') = ''"
+        " AND po.status IN ('confirmed','in_production')",
     ),
-    "dq_po_line_duplicate_cell": ( "duplicate_matrix_cells",
-        "SELECT COUNT(*) AS n FROM (SELECT po_id FROM po_lines"
-        " GROUP BY po_id, colour, size HAVING COUNT(*) > 1)",
+    "dq_style_target_missing": ( "approved_styles_without_target_cost",
+        "SELECT COUNT(*) AS n FROM styles"
+        " WHERE status IN ('approved','production') AND target_cost_cents = 0",
     ),
     "dq_amendment_terminal_order": ( "open_amendments_on_terminal_orders",
         "SELECT COUNT(*) AS n FROM order_amendments oa"
