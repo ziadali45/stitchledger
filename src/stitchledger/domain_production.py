@@ -47,8 +47,7 @@ def wip_by_stage(session: Session) -> Payload:
         " GROUP BY stage"
     )
     by_stage = {str(r["stage"]): r for r in wip_by_stage_rows}
-    out = [ {
-            "stage": stage,
+    out = [ { "stage": stage,
             "bundles": row_int(by_stage[stage], "bundles") if stage in by_stage else 0,
             "pieces": row_int(by_stage[stage], "pieces") if stage in by_stage else 0,
         }

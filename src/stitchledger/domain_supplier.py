@@ -58,8 +58,7 @@ def _supplier_rows(session: Session, supplier: str = "") -> list[Payload]:
             supplier_rows_verdict = "watch"
         else:
             supplier_rows_verdict = "reliable"
-        out.append( {
-                "supplier": name or "unspecified",
+        out.append( { "supplier": name or "unspecified",
                 "rolls": supplier_rows_rolls,
                 "metres": str(v.quantize(Decimal(str(row["metres"])), "0.01")),
                 "passed_rolls": passed,

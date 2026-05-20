@@ -159,8 +159,7 @@ def wash_board(session: Session) -> BoardResult:
     for row in wash_rows:
         done = row_int(row, "done_batches")
         passed = row_int(row, "passed")
-        board.append( {
-                "process": row["process"],
+        board.append( { "process": row["process"],
                 "planned_pieces": row_int(row, "planned_pieces"),
                 "running_pieces": row_int(row, "running_pieces"),
                 "done_batches": done,
