@@ -4,8 +4,7 @@ from __future__ import annotations
 
 from stitchledger.boards import board_row
 
-booking_cutoff_board = board_row(
-    "booking_cutoff_board",
+booking_cutoff_board = board_row( "booking_cutoff_board",
     "SELECT bk.code AS booking, bk.carrier, bk.method, bk.etd, bk.eta,"
     " bk.cutoff_date, bk.status, po.code AS po, po.quantity, po.ship_date,"
     " COALESCE((SELECT SUM(c.quantity) FROM cartons c WHERE c.po_id = po.id"

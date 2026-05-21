@@ -266,8 +266,7 @@ def declared_board(session: Session, as_of: date,
             ),  # type: ignore[arg-type,return-value]
         )
         entries, intermediates = shape([row for row, _, _ in paired])
-    board_env: dict[str, object] = { **_helpers(as_of),
-        **(extra or {}),
+    board_env: dict[str, object] = { **_helpers(as_of), **(extra or {}),
         **_entry_helpers(entries),
         "intermediates": intermediates,
         "as_of": as_of,
@@ -314,8 +313,7 @@ def declared_rows(session: Session, sql: str,
     entries, intermediates = _shape_entries(
         rows, model_assignments(fields), _row_helpers(), extra, _column_totals(rows)
     )
-    board_env: dict[str, object] = { **_row_helpers(),
-        **(extra or {}),
+    board_env: dict[str, object] = { **_row_helpers(), **(extra or {}),
         **_entry_helpers(entries),
         "intermediates": intermediates,
     }
@@ -328,8 +326,7 @@ def declared_rows(session: Session, sql: str,
     return verdict_value, {"rows": entries, **count_values}
 
 
-def board( sql: str,
-    fields: str,
+def board( sql: str, fields: str,
     verdict: str,
     counts: str = "", *,
     params: tuple[object, ...] | None = None,

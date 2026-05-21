@@ -21,8 +21,7 @@ def po_matrix_check(session: Session, po_id: int) -> Payload:
     )
     matrix_total = row_int(po_matrix_row, "total")
     ordered = row_int(po_matrix_order, "quantity")
-    return {"po": po_matrix_order["code"],
-        "ordered": ordered,
+    return {"po": po_matrix_order["code"], "ordered": ordered,
         "matrix_total": matrix_total,
         "lines": row_int(po_matrix_row, "lines"),
         "variance": matrix_total - ordered,
@@ -40,8 +39,7 @@ def require_matrix_balanced(session: Session, po_id: int) -> Payload:
     return check
 
 
-def style_cost_rollup(session: Session,
-    style_id: int, *,
+def style_cost_rollup(session: Session, style_id: int, *,
     labour_rate_cents_per_minute: object,
     overhead_bp: object = 1000) -> Payload:
     """Cost a style from its BOM lines, SMV and declared overhead.
@@ -81,8 +79,7 @@ def style_cost_rollup(session: Session,
     style_cost_total = subtotal + overhead
     total_cents = int(style_cost_total.to_integral_value(rounding="ROUND_CEILING"))
     target = row_int(style, "target_cost_cents")
-    return {"style": style["code"],
-        "smv_minutes": str(smv),
+    return {"style": style["code"], "smv_minutes": str(smv),
         "material_cents": str(v.quantize(material)),
         "labour_cents": str(v.quantize(labour)),
         "overhead_cents": str(v.quantize(overhead)),
@@ -108,8 +105,7 @@ def operation_smv_total(session: Session, style_id: int) -> Payload:
         machine = str(row["machine"])
         by_machine[machine] = by_machine.get(machine, Decimal(0)) + Decimal(str(row["smv_minutes"]))
     header = row_decimal(style, "smv_minutes")
-    return {"style": style["code"],
-        "operations": len(operation_smv_total_rows),
+    return {"style": style["code"], "operations": len(operation_smv_total_rows),
         "bulletin_smv": str(v.quantize(operation_smv_total, "0.0001")),
         "header_smv": str(header),
         "drift_minutes": str(v.quantize(operation_smv_total - header, "0.0001")),

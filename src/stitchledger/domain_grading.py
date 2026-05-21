@@ -72,8 +72,7 @@ def grade_chart(session: Session, style_id: int, *, base_size: str) -> BoardResu
                     "within_tolerance": within,
                 }
             )
-    return ("drift" if drifted else "consistent"), {
-        "style": style["code"],
+    return ("drift" if drifted else "consistent"), { "style": style["code"],
         "base_size": base_size,
         "measurements": len(by_measurement),
         "rows": chart,
@@ -170,8 +169,7 @@ def allocate_matrix(
                 )
             )
             created[-1]["ratio"] = ratio
-        return {"po": matrix_order["code"],
-            "colour": colour,
+        return {"po": matrix_order["code"], "colour": colour,
             "allocated": sum(quantities),
             "available": available,
             "replaced": len(existing),

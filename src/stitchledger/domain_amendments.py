@@ -197,8 +197,7 @@ def amendment_impact(session: Session, po_id: int) -> BoardResult:
             detail = {"ship_shift_days": (moved - ship).days}
         total_delta += delta
         impact.append({"code": row["code"], "kind": kind, "status": row["status"], **detail})
-    return ("amendments_open" if impact else "no_open_amendments"), {
-        "po_code": order["code"],
+    return ("amendments_open" if impact else "no_open_amendments"), { "po_code": order["code"],
         "quantity": amendment_impact_quantity,
         "unit_price_cents": price,
         "ship_date": order["ship_date"],

@@ -165,8 +165,7 @@ def carbon_intensity_trend(values: Values) -> CalcResult:
         tonnes * 1000 / made
         for tonnes, made in zip(emissions, units, strict=True)
     ]
-    change = (
-        pct(intensities[-1] - intensities[0], intensities[0])
+    change = ( pct(intensities[-1] - intensities[0], intensities[0])
         if intensities[0] > 0 else Decimal("0.00")
     )
     if intensities[-1] < intensities[0]:

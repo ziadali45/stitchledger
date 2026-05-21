@@ -6,8 +6,7 @@ from __future__ import annotations
 
 from stitchledger.engine import model_rows
 
-CHANNEL_MODEL_CALCS = model_rows("finance",
-    "tech-pack-change-cost|"
+CHANNEL_MODEL_CALCS = model_rows("finance", "tech-pack-change-cost|"
     "changes:i hours_per_change rate_cents_per_hour:i delay_days:i daily_overhead_cents:i "
     "order_value_cents:i|"
     "changes:positive_int:changes,hours:positive:hours_per_change,"

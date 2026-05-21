@@ -43,8 +43,7 @@ def _capa_closure_forecast_derived(
             as_of.isoformat(),
         ),
     )
-    return {"horizon": horizon,
-        "capacity": capacity,
+    return {"horizon": horizon, "capacity": capacity,
         "horizon_end": horizon_end.isoformat(),
         "open_total": row_int(totals, "open_actions"),
         "overdue_total": row_int(totals, "overdue"),

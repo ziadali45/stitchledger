@@ -43,8 +43,7 @@ def cutting_stock_plan(session: Session, *,
         " GROUP BY fr.id ORDER BY fr.code",
         (fabric_code, colour),
     )
-    candidates = [
-        (str(row["code"]), str(row["shade_lot"]), row_decimal(row, "free_m"))
+    candidates = [ (str(row["code"]), str(row["shade_lot"]), row_decimal(row, "free_m"))
         for row in roll_rows
         if row_decimal(row, "free_m") > 0
     ]
@@ -56,8 +55,7 @@ def cutting_stock_plan(session: Session, *,
         verdict = "fragmented_remnants"
     else:
         verdict = "covered"
-    return verdict, { "fabric_code": fabric_code,
-        "colour": colour,
+    return verdict, { "fabric_code": fabric_code, "colour": colour,
         "lay_length_m": str(lay_length),
         "end_loss_m": str(end_loss),
         "effective_lay_m": str(plan.effective_lay_m),

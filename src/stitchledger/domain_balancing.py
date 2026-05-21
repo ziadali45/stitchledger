@@ -32,8 +32,7 @@ def style_operations(session: Session, style_id: int) -> list[Payload]:
     return _operations_rows
 
 
-def line_balance(session: Session,
-    style_id: int, *,
+def line_balance(session: Session, style_id: int, *,
     operators: int,
     shift_minutes: int = 480,
     efficiency_bp: int = 10000) -> Payload:
@@ -53,8 +52,7 @@ def line_balance(session: Session,
     bottleneck: dict[str, object] | None = None
     for row, smv, line_balance_count in zip(operations, smvs, assigned, strict=True):
         cycle = smv / line_balance_count if line_balance_count else Decimal(0)
-        line_balance_entry = {
-            "seq": row["seq"],
+        line_balance_entry = { "seq": row["seq"],
             "operation": row["name"],
             "machine": row["machine"],
             "grade": row["grade"],
@@ -77,8 +75,7 @@ def line_balance(session: Session,
     theoretical_pitch = total_smv / headcount
     balance_efficiency = theoretical_pitch / pitch if pitch > 0 else Decimal(0)
     bottleneck.pop("_cycle")
-    return {"style": style["code"],
-        "operators": headcount,
+    return {"style": style["code"], "operators": headcount,
         "total_smv": str(total_smv),
         "pitch_minutes": str(v.quantize(pitch, "0.0001")),
         "theoretical_pitch_minutes": str(v.quantize(theoretical_pitch, "0.0001")),
@@ -108,8 +105,7 @@ def skill_matrix(session: Session, line_id: int) -> Payload:
             "active": len(active),
             "avg_efficiency_bp": round(avg),
         }
-    return {"line": line["code"],
-        "declared_operators": line["operators"],
+    return {"line": line["code"], "declared_operators": line["operators"],
         "registered": len(skill_matrix_rows),
         "active": sum(1 for r in skill_matrix_rows if r["status"] == "active"),
         "grades": grades,
@@ -163,8 +159,7 @@ def skill_gaps(session: Session, line_id: int, *, style_id: object) -> BoardResu
                 }
             )
     assignments.sort(key=lambda row: int(str(row["seq"])))
-    return ("staffed" if not gaps else "gap"), {
-        "line": line["code"],
+    return ("staffed" if not gaps else "gap"), { "line": line["code"],
         "style": style["code"],
         "operations": len(operations),
         "active_operators": len(skill_gaps_operators),

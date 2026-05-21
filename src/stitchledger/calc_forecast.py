@@ -42,8 +42,7 @@ def exponential_smoothing(values: Values) -> CalcResult:
             scored += 1
         level = alpha * actual + (1 - alpha) * level
     horizon = values.positive_int("horizon")
-    return "stable" if level > 0 else "no_demand", {
-        "periods": len(history),
+    return "stable" if level > 0 else "no_demand", { "periods": len(history),
         "level": v.quantize(level),
         "forecast_per_period": v.quantize(level),
         "horizon_total": v.quantize(level * horizon),
@@ -147,8 +146,7 @@ def croston_intermittent(values: Values) -> CalcResult:
         interval = alpha * croston_intermittent_gap + (1 - alpha) * interval
         previous = slot
     periods_since = len(history) - 1 - nonzero[-1]
-    return "due" if Decimal(periods_since) >= interval else "waiting", {
-        "periods": len(history),
+    return "due" if Decimal(periods_since) >= interval else "waiting", { "periods": len(history),
         "demand_periods": len(nonzero),
         "smoothed_size": v.quantize(size),
         "smoothed_interval": v.quantize(interval),

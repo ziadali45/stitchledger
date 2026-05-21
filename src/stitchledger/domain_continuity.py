@@ -112,8 +112,7 @@ def roll_end_plan(
         " GROUP BY fr.id ORDER BY fr.code",
         (fabric_code, colour, shade_lot),
     )
-    candidates = [
-        (str(row["code"]), row_decimal(row, "free_m"))
+    candidates = [ (str(row["code"]), row_decimal(row, "free_m"))
         for row in roll_end_rows
         if row_decimal(row, "free_m") > 0
     ]

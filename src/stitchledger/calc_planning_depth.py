@@ -359,8 +359,7 @@ def line_loading_horizon(values: Values) -> CalcResult:
         verdict = "horizon_tight"
     else:
         verdict = "horizon_covered"
-    return verdict, { "periods": periods,
-        "booked_minutes": v.quantize(total_booked),
+    return verdict, { "periods": periods, "booked_minutes": v.quantize(total_booked),
         "available_minutes": v.quantize(total_available),
         "load_pct": load_pct,
         "peak_period_load_pct": peak_pct,
@@ -664,8 +663,7 @@ def consolidation_window_fit(values: Values) -> CalcResult:
         verdict = "window_missed_orders"
     else:
         verdict = "window_fits"
-    return verdict, { "orders": len(ready),
-        "ready_by_close": ready_by_close,
+    return verdict, { "orders": len(ready), "ready_by_close": ready_by_close,
         "left_behind": left_behind,
         "last_ready_day": v.quantize(max(ready)),
         "arrival_day": arrival,
@@ -723,8 +721,7 @@ def cutoff_queue_clearance(values: Values) -> CalcResult:
         verdict = "cutoff_tight"
     else:
         verdict = "cutoff_comfortable"
-    return verdict, { "days_needed": days_needed,
-        "slack_days": slack,
+    return verdict, { "days_needed": days_needed, "slack_days": slack,
         "required_cartons_per_day": required,
     }
 
@@ -783,8 +780,7 @@ def container_window_loading(values: Values) -> CalcResult:
         verdict = "orders_deferred"
     else:
         verdict = "window_loaded"
-    return verdict, { "orders": orders,
-        "loaded_orders": loaded_orders,
+    return verdict, { "orders": orders, "loaded_orders": loaded_orders,
         "deferred_orders": orders - loaded_orders,
         "loaded_cbm": v.quantize(loaded),
         "deferred_cbm": v.quantize(deferred),

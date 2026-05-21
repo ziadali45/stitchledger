@@ -56,8 +56,7 @@ def order_ship_window_load(values: Values) -> CalcResult:
         verdict = "window_tight"
     else:
         verdict = "window_spread"
-    return verdict, { "orders": orders,
-        "total_quantity": sum(quantities),
+    return verdict, { "orders": orders, "total_quantity": sum(quantities),
         "weeks_span": span,
         "peak_week": peak_week,
         "peak_week_quantity": weekly[peak_week],
@@ -149,8 +148,7 @@ def colourway_split_risk(values: Values) -> CalcResult:
         verdict = "colourway_tail_present"
     else:
         verdict = "colourway_viable"
-    return verdict, { "colourways": len(colours),
-        "total_quantity": total,
+    return verdict, { "colourways": len(colours), "total_quantity": total,
         "colours_below_minimum": len(below),
         "below_minimum_quantity": sum(below),
         "below_minimum_share_pct": below_share,
@@ -181,8 +179,7 @@ def size_tail_exposure(values: Values) -> CalcResult:
         verdict = "size_tail_present"
     else:
         verdict = "size_tail_light"
-    return verdict, { "sizes": len(sizes),
-        "total_quantity": total,
+    return verdict, { "sizes": len(sizes), "total_quantity": total,
         "tail_threshold_quantity": v.quantize(threshold),
         "tail_sizes": len(tail),
         "tail_quantity": sum(tail),
@@ -253,8 +250,7 @@ def buyer_concentration_ladder(values: Values) -> CalcResult:
         verdict = "buyer_concentration_grouped"
     else:
         verdict = "buyer_concentration_spread"
-    return verdict, { "buyers": len(ranked),
-        "total_value_cents": total,
+    return verdict, { "buyers": len(ranked), "total_value_cents": total,
         "top_buyer_share_pct": top_one,
         "top_three_share_pct": top_three,
         "buyers_to_eighty_pct": buyers_to_eighty,
@@ -285,8 +281,7 @@ def order_value_ladder(values: Values) -> CalcResult:
         verdict = "order_value_broad"
     else:
         verdict = "order_value_small"
-    return verdict, { "orders": len(order_values),
-        "total_value_cents": total,
+    return verdict, { "orders": len(order_values), "total_value_cents": total,
         "mean_order_value_cents": v.quantize(Decimal(total) / len(order_values), "1"),
         "median_order_value_cents": v.quantize(_order_median(order_values), "1"),
         "orders_above_threshold": len(above),
@@ -357,8 +352,7 @@ def penalty_exposure_ladder(values: Values) -> CalcResult:
         verdict = "penalty_exposure_material"
     else:
         verdict = "penalty_exposure_light"
-    return verdict, { "orders": orders,
-        "total_order_value_cents": total_value,
+    return verdict, { "orders": orders, "total_order_value_cents": total_value,
         "total_penalty_cents": total_penalty,
         "penalty_share_pct": penalty_share,
         "capped_orders": capped,
@@ -532,8 +526,7 @@ def deposit_cover_ladder(values: Values) -> CalcResult:
         verdict = "deposit_cover_strong"
     else:
         verdict = "deposit_cover_met"
-    return verdict, { "orders": orders,
-        "total_order_value_cents": total_value,
+    return verdict, { "orders": orders, "total_order_value_cents": total_value,
         "total_deposits_cents": total_deposits,
         "deposit_cover_pct": cover_share,
         "undercovered_orders": undercovered,

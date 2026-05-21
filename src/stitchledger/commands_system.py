@@ -241,8 +241,7 @@ def _version(ctx: Context, values: dict[str, object]) -> Payload:
 
 
 def system_commands() -> list[Command]:
-    return [ admin(
-            "init",
+    return [ admin( "init",
             _init,
             (
                 Arg("actor_name", required=True, help="bootstrap admin actor code"),
