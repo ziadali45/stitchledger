@@ -193,8 +193,7 @@ def test_quality_analytics_reports(factory: Cli) -> None:
     inspection(factory, "INS-PRIOR", "2026-02-15", 9, "Hassan")
     defect(factory, "INS-PRIOR", "OPEN-SEAM", "stitching", "major", 20)
     trend = factory.ok("report run", name="defect-trend-by-category-month", as_of="2026-03-31")
-    assert [ (
-            row["category"],
+    assert [ ( row["category"],
             row["month"],
             row["defects"],
             row["weighted_defects"],
@@ -206,8 +205,7 @@ def test_quality_analytics_reports(factory: Cli) -> None:
         ("stitching", "2026-02", 20, 40, 0),
     ]
     density = factory.ok("report run", name="inspector-density-by-month", as_of="2026-03-31")
-    assert [ (
-            row["inspector"],
+    assert [ ( row["inspector"],
             row["month"],
             row["lots"],
             row["accept_rate_pct"],
