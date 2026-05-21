@@ -53,8 +53,7 @@ def sample_commands() -> list[Command]:
     return command_table( ( "quality",
             "sample decide",
             decide_sample,
-            {"args": (
-            KEY,
+            {"args": ( KEY,
             Arg("decision", required=True, choices=("approved", "rejected", "revise")),
             req("decided_by"),
             req("decision_date"),

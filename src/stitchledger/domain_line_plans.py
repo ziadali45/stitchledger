@@ -17,8 +17,7 @@ from stitchledger.render import BoardResult, Payload
 from stitchledger.store import Session, row_decimal, row_int
 
 
-def overtime_plan(session: Session,
-    line_id: int, *,
+def overtime_plan(session: Session, line_id: int, *,
     style_id: object,
     extra_minutes: int,
     efficiency_bp: int = 10000) -> Payload:
@@ -36,8 +35,7 @@ def overtime_plan(session: Session,
     efficiency = v.bp_fraction(efficiency_bp, "efficiency_bp")
     extra_pieces = Decimal(extra) / pitch * efficiency if pitch > 0 else Decimal(0)
     operator_minutes = extra * row_int(line, "operators")
-    return {"line": line["code"],
-        "style": balance["style"],
+    return {"line": line["code"], "style": balance["style"],
         "extra_minutes": extra,
         "operator_minutes": operator_minutes,
         "pitch_minutes": balance["pitch_minutes"],
@@ -48,8 +46,7 @@ def overtime_plan(session: Session,
     }
 
 
-def line_rebalance_plan(session: Session,
-    style_id: int, *,
+def line_rebalance_plan(session: Session, style_id: int, *,
     line_id: object,
     target_hourly_output: int,
     efficiency_bp: int = 8000) -> BoardResult:
@@ -109,8 +106,7 @@ def line_rebalance_plan(session: Session,
     )
     current_output = Decimal(60) / current_pitch * efficiency if current_pitch else Decimal(0)
     shortfall = max(total_required - declared, 0)
-    return ("rebalance_needed" if shortfall else "staffed_for_target"), {
-        "style": style["code"],
+    return ("rebalance_needed" if shortfall else "staffed_for_target"), { "style": style["code"],
         "line": line["code"],
         "target_hourly_output": target,
         "efficiency_bp": efficiency_bp,

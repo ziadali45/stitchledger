@@ -155,8 +155,7 @@ def buyer_payment_profile(session: Session, buyer_id: int, *, as_of: date) -> Bo
         buyer_payment_verdict = "current"
     else:
         buyer_payment_verdict = "settled"
-    return buyer_payment_verdict, dated_payload( as_of,
-        buyer=buyer["code"],
+    return buyer_payment_verdict, dated_payload( as_of, buyer=buyer["code"],
         payment_terms_days=buyer["payment_terms_days"],
         invoices=len(buyer_payment_invoices),
         invoiced_cents=invoiced,
@@ -213,8 +212,7 @@ def credit_headroom(session: Session,
         credit_headroom_verdict = "tight"
     else:
         credit_headroom_verdict = "comfortable"
-    return credit_headroom_verdict, dated_payload( as_of,
-        buyer=buyer["code"],
+    return credit_headroom_verdict, dated_payload( as_of, buyer=buyer["code"],
         credit_limit_cents=credit_headroom_limit,
         open_orders_cents=open_orders,
         outstanding_invoices_cents=outstanding,

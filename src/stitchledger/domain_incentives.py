@@ -40,8 +40,7 @@ def _line_period_totals(session: Session, line_id: int, period: str) -> Payload:
     )
     produced = row_int(row, "produced")
     defects = row_int(row, "defects")
-    return {"produced": produced, "defects": defects,
-        "entries": row_int(row, "entries"),
+    return {"produced": produced, "defects": defects, "entries": row_int(row, "entries"),
         "dhu": (Decimal(defects) * 100 / produced) if produced else Decimal(0),
     }
 
@@ -152,8 +151,7 @@ def calculate_payouts(
                     "period": period,
                 },
             )
-            created.append( {
-                    "code": record["code"],
+            created.append( { "code": record["code"],
                     "operator_code": operator["operator_code"],
                     "pieces": record["pieces"],
                     "amount_cents": record["amount_cents"],
@@ -264,8 +262,7 @@ def scheme_simulation(
             }
         )
     scheme_simulation_total = sum(row_int(row, "amount_cents") for row in scheme_simulation_rows)
-    return "simulated", { "scheme_code": scheme["code"],
-        "period": period,
+    return "simulated", { "scheme_code": scheme["code"], "period": period,
         "rate_multiplier_bp": multiplier,
         "simulated_rate_cents": simulated["rate_cents_per_piece"],
         "rows": scheme_simulation_rows,

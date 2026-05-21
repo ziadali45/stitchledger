@@ -45,8 +45,7 @@ cash_gap_board = board_row(
     "weeks=weeks; total_cash_due_cents=total('cash_due_cents');"
     " total_shipping_value_cents=total('shipping_value_cents');"
     " gap_weeks=n_state('gap')",
-    params=( "weeks",
-        "as_of",
+    params=( "weeks", "as_of",
         "as_of",
         "horizon_modifier",
         "as_of",

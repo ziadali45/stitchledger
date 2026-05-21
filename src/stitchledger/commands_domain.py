@@ -53,8 +53,7 @@ def _overhead_bp(ctx: Context, values: dict[str, object]) -> object:
 
 
 def _style_cost(ctx: Context, values: dict[str, object]) -> Payload:
-    return style_cost_rollup(
-        ctx.db(),
+    return style_cost_rollup( ctx.db(),
         ref(ctx, "styles", values),
         labour_rate_cents_per_minute=values["labour_rate_cents_per_minute"],
         overhead_bp=_overhead_bp(ctx, values),

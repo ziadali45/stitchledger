@@ -113,8 +113,7 @@ DYEHOUSE_MODEL_CALCS = model_rows("production",
     "cycle discipline.",
 )
 
-DYE_PROCESS_CALCS = model_rows("production",
-    "dyeing-cycle-time|"
+DYE_PROCESS_CALCS = model_rows("production", "dyeing-cycle-time|"
     "start_temp_c target_temp_c heat_rate_c_per_minute hold_minutes cool_rate_c_per_minute "
     "drain_minutes=10|"
     "start:decimal:start_temp_c,target:positive:target_temp_c,"

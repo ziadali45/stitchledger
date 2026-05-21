@@ -40,8 +40,7 @@ def port_storage_tariff(values: Values) -> CalcResult:
     tier2_used = chargeable_days - tier1_used
     tier1_charge = containers * tier1_used * values.positive_int("tier1_rate_cents_per_day")
     tier2_charge = containers * tier2_used * values.positive_int("tier2_rate_cents_per_day")
-    return "storage_penalty" if tier2_used else "storage_normal", {
-        "containers": containers,
+    return "storage_penalty" if tier2_used else "storage_normal", { "containers": containers,
         "chargeable_days": chargeable_days,
         "tier1_days_used": tier1_used,
         "tier2_days_used": tier2_used,

@@ -121,8 +121,7 @@ def composition_label(
     label = ", ".join(
         f"{composition_label_share}% {name}" for name, composition_label_share in fibres
     )
-    return ("printable" if not problems else "fix_label"), {
-        "style": style["code"],
+    return ("printable" if not problems else "fix_label"), { "style": style["code"],
         "label": label,
         "origin": origin,
         "care": care_symbols,
@@ -139,8 +138,7 @@ def capa_status(session: Session, finding_id: int, *, as_of: date) -> BoardResul
         " WHERE finding_id = ? ORDER BY due_date, id",
         (finding_id,),
     )
-    overdue = [
-        row["code"]
+    overdue = [ row["code"]
         for row in capa_status_rows
         if row["status"] not in {"done", "verified"}
         and v.parse_date(row["due_date"], "due_date") < as_of

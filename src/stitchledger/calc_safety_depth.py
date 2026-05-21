@@ -36,8 +36,7 @@ def incident_rate_trend(values: Values) -> CalcResult:
         for count, worked in zip(incidents, hours, strict=True)
     ]
     total_rate = Decimal(sum(incidents)) * 100_000 / sum(hours, Decimal(0))
-    change = (
-        pct(rates[-1] - rates[0], rates[0]) if rates[0] > 0 else Decimal("0.00")
+    change = ( pct(rates[-1] - rates[0], rates[0]) if rates[0] > 0 else Decimal("0.00")
     )
     if rates[-1] > rates[0]:
         verdict = "incidents_rising"
@@ -45,8 +44,7 @@ def incident_rate_trend(values: Values) -> CalcResult:
         verdict = "incidents_falling"
     else:
         verdict = "incidents_flat"
-    return verdict, { "periods": periods,
-        "total_incidents": sum(incidents),
+    return verdict, { "periods": periods, "total_incidents": sum(incidents),
         "total_rate_per_100k_hours": v.quantize(total_rate),
         "first_period_rate": v.quantize(rates[0]),
         "last_period_rate": v.quantize(rates[-1]),
@@ -203,8 +201,7 @@ def machine_stop_test_cover(values: Values) -> CalcResult:
         verdict = "stop_tests_stale"
     else:
         verdict = "stop_tests_current"
-    return verdict, { "machines": machines,
-        "tested": tested,
+    return verdict, { "machines": machines, "tested": tested,
         "untested": machines - tested,
         "test_coverage_pct": pct(Decimal(tested), Decimal(machines)),
         "days_since_test": since,
@@ -322,8 +319,7 @@ def lockout_set_cover(values: Values) -> CalcResult:
         verdict = "lockout_partial"
     else:
         verdict = "lockout_short"
-    return verdict, { "machines": machines,
-        "locks_needed": locks_needed,
+    return verdict, { "machines": machines, "locks_needed": locks_needed,
         "lock_sets_held": sets,
         "lock_shortfall": max(locks_needed - sets, 0),
         "machines_isolatable_at_once": min(isolatable, machines),

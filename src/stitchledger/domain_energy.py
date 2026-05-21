@@ -112,8 +112,7 @@ def energy_board(session: Session, *, period: str) -> BoardResult:
     )
     produced = row_int(produced_row, "produced")
     total_cost = sum(int(str(row["cost_cents"])) for row in utilities)
-    return ("recorded" if utilities else "empty"), {
-        "period": period,
+    return ("recorded" if utilities else "empty"), { "period": period,
         "utilities": utilities,
         "total_cost_cents": total_cost,
         "produced_pieces": produced,

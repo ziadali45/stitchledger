@@ -62,8 +62,7 @@ def order_margin(session: Session, po_id: int) -> BoardResult:
         "SELECT category, SUM(amount_cents) AS total_cents, COUNT(*) AS entries"
         " FROM cost_actuals WHERE po_id = ? GROUP BY category ORDER BY total_cents DESC", (po_id,),
     )
-    return _margin_verdict(gross, revenue), {
-        "po_code": order_margin_order["code"],
+    return _margin_verdict(gross, revenue), { "po_code": order_margin_order["code"],
         "quantity": row_int(order_margin_order, "quantity"),
         "revenue_cents": revenue,
         "revenue_usd": v.format_money(revenue),
@@ -118,8 +117,7 @@ def buyer_profitability(session: Session, buyer_id: int) -> BoardResult:
         " WHERE buyer_id = ? AND status != 'cancelled' ORDER BY ship_date, code",
         (buyer_id,),
     )
-    return _margin_verdict(gross, revenue), {
-        "buyer_code": buyer["code"],
+    return _margin_verdict(gross, revenue), { "buyer_code": buyer["code"],
         "orders": row_int(row, "orders"),
         "revenue_cents": revenue,
         "actual_cents": row_int(row, "actual_cents"),

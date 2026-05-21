@@ -29,8 +29,7 @@ def roll_position(session: Session, roll_id: int) -> Payload:
     """
     roll = fetch_record(session, "fabric-roll", roll_id)
     totals = {}
-    for row in session.fetchall(
-        "SELECT status, dec_sum(metres) AS total,"
+    for row in session.fetchall( "SELECT status, dec_sum(metres) AS total,"
         " MAX(CASE WHEN instr(metres, '.') > 0"
         " THEN length(metres) - instr(metres, '.') ELSE 0 END) AS scale"
         " FROM reservations"
@@ -63,8 +62,7 @@ def inspect_roll(session: Session,
     width_inches: object,
     actor: str) -> Payload:
     """Record inspection; a failing four-point score rejects the roll."""
-    values = Values(
-        points=v.nonnegative_int(points, "points"),
+    values = Values( points=v.nonnegative_int(points, "points"),
         length_yards=v.decimal_range(length_yards, "length_yards", "0", "100000"),
         width_inches=v.decimal_range(width_inches, "width_inches", "0", "500"),
         limit_points=session.setting_decimal("four_point_limit", str(FOUR_POINT_LIMIT)),

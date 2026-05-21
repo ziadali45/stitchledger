@@ -92,8 +92,7 @@ def allocate_labels(session: Session, raw: dict[str, object], *, actor: str) -> 
     allocate_labels_count = v.positive_int(raw.get("label_count"), "label_count")
     end = _range_end(start, allocate_labels_count)
     with session.transaction():
-        clash = session.fetchone(
-            "SELECT code, start_serial, label_count FROM label_batches"
+        clash = session.fetchone( "SELECT code, start_serial, label_count FROM label_batches"
             " WHERE prefix = ? AND status != 'void'"
             " AND start_serial <= ? AND start_serial + label_count - 1 >= ?"
             " ORDER BY start_serial LIMIT 1",
@@ -145,8 +144,7 @@ def void_batch(session: Session, batch_id: int, *, reason: str, actor: str) -> P
         batch = fetch_record(session, "label-batch", batch_id)
         if batch["status"] not in ("issued", "printed"):
             raise bad_transition(f"label batch is {batch['status']}; cannot void")
-        session.update("label_batches",
-            batch_id,
+        session.update("label_batches", batch_id,
             {"status": "void", "void_reason": text},
             action="label-batch.void",
             expect={"status": str(batch["status"])},
@@ -240,8 +238,7 @@ def label_plan(session: Session, po_id: int, *, pieces_per_carton: int) -> Board
         for kind, label_plan_count in needed.items()
     ]
     short = [row["kind"] for row in kinds if row_int(row, "shortfall") > 0]
-    return ("short" if short else "covered"), {
-        "po_code": label_plan_order["code"],
+    return ("short" if short else "covered"), { "po_code": label_plan_order["code"],
         "quantity": label_plan_quantity,
         "cartons": label_plan_cartons,
         "kinds": kinds,

@@ -55,8 +55,7 @@ def roll_width_utilisation(values: Values) -> CalcResult:
     if usable <= 0:
         fail("bad_width", "selvedge consumes the whole fabric width")
     if marker > usable:
-        return "marker_too_wide", {
-            "usable_width_cm": v.quantize(usable, "0.01"),
+        return "marker_too_wide", { "usable_width_cm": v.quantize(usable, "0.01"),
             "shortfall_cm": v.quantize(marker - usable, "0.01"),
             "utilisation_pct": pct(marker, usable),
         }

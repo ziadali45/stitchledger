@@ -101,8 +101,7 @@ def milestone_risk_score(values: Values) -> CalcResult:
     packed = values.bp_frac("packed_bp")
     if overdue > open_tasks or blocked > open_tasks:
         fail("bad_task_counts", "overdue and blocked tasks cannot exceed open tasks")
-    components = {
-        "overdue_deduction": Decimal(min(overdue * 10, 40)),
+    components = { "overdue_deduction": Decimal(min(overdue * 10, 40)),
         "blocked_deduction": Decimal(min(blocked * 15, 30)),
         "packing_deduction": v.quantize((1 - packed) * 20),
         "time_deduction": Decimal(10 if days_to_ship <= 7 and open_tasks else 0),

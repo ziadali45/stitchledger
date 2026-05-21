@@ -170,8 +170,7 @@ def knapsack_carton(values: Values) -> CalcResult:
     chosen.reverse()
     best = table[-1]
     packed_weight = sum(weights[item - 1] for item in chosen)
-    return "full_value" if len(chosen) == items else "subset_chosen", {
-        "items": items,
+    return "full_value" if len(chosen) == items else "subset_chosen", { "items": items,
         "chosen": ",".join(str(item) for item in chosen),
         "packed_items": len(chosen),
         "packed_weight_g": packed_weight,

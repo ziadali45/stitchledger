@@ -65,16 +65,14 @@ def _add_arguments(parser: argparse.ArgumentParser, command: Command) -> None:
                 arg.flag, dest=arg.name, help=help_text, action="store_true", default=False
             )
         elif arg.kind == "int":
-            parser.add_argument( arg.flag,
-                dest=arg.name,
+            parser.add_argument( arg.flag, dest=arg.name,
                 help=help_text,
                 type=int,
                 default=arg.default,
                 required=arg.required,
             )
         elif arg.choices:
-            parser.add_argument( arg.flag,
-                dest=arg.name,
+            parser.add_argument( arg.flag, dest=arg.name,
                 help=help_text,
                 default=arg.default,
                 required=arg.required,

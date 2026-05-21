@@ -56,8 +56,7 @@ def _capa_ageing_board_derived(session: Session, *, as_of: date) -> dict[str, ob
             "overdue": row_int(row, "overdue"),
             "exposure": str(v.quantize(Decimal(str(row["exposure"])))),
         }
-        for row in session.fetchall(
-            "SELECT COALESCE(NULLIF(c.owner, ''), 'unassigned') AS owner,"
+        for row in session.fetchall( "SELECT COALESCE(NULLIF(c.owner, ''), 'unassigned') AS owner,"
             " COUNT(*) AS open_actions,"
             " SUM(CASE WHEN c.due_date < ? THEN 1 ELSE 0 END) AS overdue,"
             f" dec_sum({EXPOSURE_SQL}) AS exposure" + dd.CAPA_FINDING_FROM + dd.CAPA_OPEN_WHERE +
@@ -149,8 +148,7 @@ repeat_finding_board = board_row(
 def buyer_audit_profile(session: Session, buyer_id: int, *, as_of: date) -> BoardResult:
     """One buyer's audit position: findings, CAPA closure, overdue load."""
     buyer = fetch_record(session, "buyer", buyer_id)
-    findings = session.fetchall(
-        "SELECT severity, status, COUNT(*) AS n FROM audit_findings"
+    findings = session.fetchall( "SELECT severity, status, COUNT(*) AS n FROM audit_findings"
         " WHERE buyer_id = ? GROUP BY severity, status",
         (buyer_id,),
     )
@@ -200,8 +198,7 @@ def buyer_audit_profile(session: Session, buyer_id: int, *, as_of: date) -> Boar
         buyer_audit_verdict = "open_findings"
     else:
         buyer_audit_verdict = "clear"
-    return buyer_audit_verdict, dated_payload( as_of,
-        buyer=buyer["code"],
+    return buyer_audit_verdict, dated_payload( as_of, buyer=buyer["code"],
         findings=total_findings,
         open_findings=open_findings,
         closed_findings=closed_findings,
