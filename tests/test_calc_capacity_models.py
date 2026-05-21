@@ -39,8 +39,7 @@ def test_littles_law_check_names_understated_lead() -> None:
 
 def test_shift_pattern_capacity_two_shifts() -> None:
     # 25 operators x 480 x 2 shifts x 6 days at 80% over 12.5 SMV.
-    shift_pattern_params = {
-        "operators": "25",
+    shift_pattern_params = { "operators": "25",
         "shift_minutes": "480",
         "shifts": "2",
         "days_per_week": "6",
@@ -63,8 +62,7 @@ def test_learning_adjusted_output_eighty_percent_curve() -> None:
     assert str(learning_adjusted_result["last_unit_minutes"]) == "2.1639"
     assert str(learning_adjusted_result["cumulative_minutes"]) == "3191.32"
     assert learning_adjusted_result["verdict"] == "learning_costly"
-    flat = run_calc(
-        "learning-adjusted-output",
+    flat = run_calc( "learning-adjusted-output",
         {"first_unit_minutes": "12.5", "learning_bp": "10000", "units": "100"},
     )
     assert str(flat["cumulative_minutes"]) == "1250.00"
@@ -101,8 +99,7 @@ def test_poisson_spares_service_level_stock() -> None:
 
 
 def test_bottleneck_buffer_days_and_starvation_refusal() -> None:
-    bottleneck_buffer_params = {
-        "bottleneck_per_day": "500",
+    bottleneck_buffer_params = { "bottleneck_per_day": "500",
         "upstream_per_day": "600",
         "variability_bp": "2000",
     }
@@ -113,8 +110,7 @@ def test_bottleneck_buffer_days_and_starvation_refusal() -> None:
     assert bottleneck_buffer_result["verdict"] == "buffer_lean"
     starved = {"bottleneck_per_day": "500", "upstream_per_day": "480"}
     assert_calc_refusal("bottleneck-buffer-days", starved, "upstream_starves_bottleneck")
-    thin_surplus = {
-        "bottleneck_per_day": "500",
+    thin_surplus = { "bottleneck_per_day": "500",
         "upstream_per_day": "510",
         "variability_bp": "2000",
     }

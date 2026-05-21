@@ -11,8 +11,7 @@ from tests.conftest import Cli
 
 
 def write_bundle(path: Path, tables: dict[str, object]) -> Path:
-    stamp = hashlib.sha256(
-        json.dumps(tables, sort_keys=True, default=str).encode("utf-8")
+    stamp = hashlib.sha256( json.dumps(tables, sort_keys=True, default=str).encode("utf-8")
     ).hexdigest()
     path.write_text(
         json.dumps(
@@ -36,8 +35,7 @@ def fresh(tmp_path: Path) -> Cli:
 
 
 def buyer(code: str, **overrides: object) -> dict[str, object]:
-    row: dict[str, object] = {
-        "code": code,
+    row: dict[str, object] = { "code": code,
         "name": f"Buyer {code}",
         "country": "DE",
         "currency": "EUR",
@@ -54,8 +52,7 @@ def test_unknown_and_null_fields_refuse_per_row(tmp_path: Path) -> None:
     cli = fresh(tmp_path)
     path = write_bundle( tmp_path / "bundle.json",
         {
-            "buyers": [
-                buyer("B-OK"),
+            "buyers": [ buyer("B-OK"),
                 buyer("B-UNK", nickname="x"),
                 buyer("B-NULL", name=None),
                 buyer("B-NULLID", id=None),
@@ -76,8 +73,7 @@ def test_created_at_must_be_iso_datetime_with_offset(tmp_path: Path) -> None:
     cli = fresh(tmp_path)
     path = write_bundle( tmp_path / "bundle.json",
         {
-            "buyers": [
-                buyer("B-OFFSET", created_at="2026-01-02T05:04:05+02:00"),
+            "buyers": [ buyer("B-OFFSET", created_at="2026-01-02T05:04:05+02:00"),
                 buyer("B-DATE", created_at="2026-01-02"),
                 buyer("B-NAIVE", created_at="2026-01-02T03:04:05"),
                 buyer("B-TEXT", created_at="yesterday"),

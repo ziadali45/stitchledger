@@ -122,8 +122,7 @@ def test_reservation_continuity_single_then_multi(factory: Cli) -> None:
     reservation_continuity_payload = factory.ok("fabric reservation-continuity")
     # 90 of 100 held metres in S1 is exactly the 90% threshold: passes.
     assert reservation_continuity_payload["verdict"] == "single_lot_dominant"
-    row = only_row( reservation_continuity_payload,
-        po="PO-1",
+    row = only_row( reservation_continuity_payload, po="PO-1",
         shade_lots=2,
         held_m="100",
         dominant_lot="S1",

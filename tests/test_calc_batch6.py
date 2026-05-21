@@ -10,8 +10,7 @@ from stitchledger.engine import run_calc
 
 
 def test_production_batch() -> None:
-    marker = run_calc(
-        "marker-length",
+    marker = run_calc( "marker-length",
         {"consumption_m_per_garment": "1.2", "garments_per_lay": 50, "marker_efficiency_bp": 8500},
     )
     assert marker["net_fabric_m"] == Decimal("60.00")
@@ -40,16 +39,14 @@ def test_quality_batch() -> None:
     assert escape["expected_cost_cents"] == 100000
     assert escape["escapes_per_thousand"] == Decimal("2.00")
     assert escape["verdict"] == "escape_risk"
-    drift = run_calc(
-        "process-drift",
+    drift = run_calc( "process-drift",
         {"early_defects": 10, "early_inspected": 1000, "late_defects": 30, "late_inspected": 1000},
     )
     assert drift["early_rate_pct"] == Decimal("1.00")
     assert drift["late_rate_pct"] == Decimal("3.00")
     assert drift["relative_drift_pct"] == Decimal("200.00")
     assert drift["verdict"] == "drifting"
-    stable = run_calc(
-        "process-drift",
+    stable = run_calc( "process-drift",
         {"early_defects": 20, "early_inspected": 1000, "late_defects": 22, "late_inspected": 1000},
     )
     assert stable["verdict"] == "stable"
@@ -83,8 +80,7 @@ def test_finance_batch() -> None:
 
 
 def test_planning_batch() -> None:
-    pallet = run_calc(
-        "pallet-pattern",
+    pallet = run_calc( "pallet-pattern",
         {
             "pallet_length_cm": "120",
             "pallet_width_cm": "100",
@@ -97,8 +93,7 @@ def test_planning_batch() -> None:
     assert pallet["orientation"] == "straight"
     assert pallet["cartons_per_pallet"] == 20
     assert pallet["footprint_utilisation_pct"] == Decimal("80.00")
-    error = refused_call( run_calc,
-        "pallet-pattern",
+    error = refused_call( run_calc, "pallet-pattern",
         {
             "pallet_length_cm": "120",
             "pallet_width_cm": "100",

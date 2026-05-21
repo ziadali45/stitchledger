@@ -70,8 +70,7 @@ def test_model_declared_shape_answers_and_refuses() -> None:
     from stitchledger.engine import grouped
 
     group = grouped("production")
-    group.models(
-        "model-check|speed spacing|speed:positive:speed,spacing:positive:spacing|"
+    group.models( "model-check|speed spacing|speed:positive:speed,spacing:positive:spacing|"
         "per_hour=speed * 60 / spacing|model_held model_low per_hour >= 300|"
         "units_per_hour=v.quantize(per_hour);spacing_m=v.quantize(spacing)|"
         "Model shape check.~Units passing a point per hour.",
@@ -101,8 +100,7 @@ def test_model_guard_refuses_with_declared_code() -> None:
     from stitchledger.engine import grouped
 
     group = grouped("production")
-    group.models(
-        "model-guard|used capacity|used:positive:used,capacity:positive:capacity|"
+    group.models( "model-guard|used capacity|used:positive:used,capacity:positive:capacity|"
         "share=used / capacity;!2:queue_unstable:utilisation at or above one::share >= 1|"
         "guard_held guard_low share < 0.8|share_pct=pct(used, capacity)|Guarded model."
     )

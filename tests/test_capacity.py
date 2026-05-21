@@ -79,8 +79,7 @@ def test_material_requirements_short_then_covered(factory: Cli) -> None:
 def test_material_requirements_committed_is_per_fabric(factory: Cli, roll_inspected: Cli) -> None:
 
     reserve(factory, "RSV-1", "1236")
-    factory.create( "bom-line",
-        item_kind="fabric",
+    factory.create( "bom-line", item_kind="fabric",
         item_code="FAB-2",
         description="Lining",
         consumption="0.50",

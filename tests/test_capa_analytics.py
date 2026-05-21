@@ -15,8 +15,7 @@ from stitchledger.domain_capa_analytics import severity_exposure
 
 
 def finding(factory: Cli, code: str, category: str, severity: str, due: str = "2026-04-15") -> None:
-    factory.audit_finding( code,
-        category=category,
+    factory.audit_finding( code, category=category,
         severity=severity,
         description=f"{category} finding {code}",
         due_date=due,

@@ -39,8 +39,7 @@ CASES = calc_rows( "bom-line-cost-ladder|line_costs_cents,target_cost_cents",
     "verdict=measurement_ladder_broken",
 )
 
-REFUSALS = refusal_rows(
-    "bom-line-cost-ladder|line_costs_cents=240,60;target_cost_cents=0",
+REFUSALS = refusal_rows( "bom-line-cost-ladder|line_costs_cents=240,60;target_cost_cents=0",
     "bom-wastage-load|consumptions=1.20,0.50;wastage_bp=800|length_mismatch",
     "operation-bulletin-balance|operation_smv=2.5,4;header_smv=0",
     "grade-step-consistency|grade_steps=2,2.5;tolerance=0",
@@ -90,8 +89,7 @@ MORE_CASES = calc_rows( "sample-round-burden|rounds_per_style,sample_cost_cents,
     "worst_overrun_pct=0;verdict=style_target_covered",
 )
 
-MORE_REFUSALS = refusal_rows(
-    "sample-round-burden|rounds_per_style=1,2;sample_cost_cents=0",
+MORE_REFUSALS = refusal_rows( "sample-round-burden|rounds_per_style=1,2;sample_cost_cents=0",
     "fit-comment-closure-load|open_comments=2,1;critical_comments=3,0",
     "techpack-completeness-score|section_weights=30,25;present_flags=1,2",
     "style-smv-spread|style_smv=8,0,16",
@@ -142,8 +140,7 @@ LATER_CASES = calc_rows(
     "10,20,30;60|styles_over_limit=0;verdict=development_fresh",
 )
 
-LATER_REFUSALS = refusal_rows(
-    "consumption-variance-ladder|planned_consumption=1.20,0.50;"
+LATER_REFUSALS = refusal_rows( "consumption-variance-ladder|planned_consumption=1.20,0.50;"
     "actual_consumption=1.32|length_mismatch",
     "trim-line-load|trim_lines_per_style=4,7;max_trim_lines=0",
     "barcode-coverage-ladder|skus_per_style=12,8;barcoded_per_style=12,9",

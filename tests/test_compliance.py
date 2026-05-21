@@ -45,8 +45,7 @@ def test_chemical_check_superseded_restriction_ignored(factory: Cli) -> None:
 
 
 def test_composition_label_printable(factory: Cli) -> None:
-    composition_label_result = factory.ok(
-        "style composition-label",
+    composition_label_result = factory.ok( "style composition-label",
         key="ST-100",
         components="cotton:60,polyester:40",
         origin="Bangladesh",
@@ -58,8 +57,7 @@ def test_composition_label_printable(factory: Cli) -> None:
 
 
 def test_composition_label_problems_listed(factory: Cli) -> None:
-    composition_label_payload = factory.negative(
-        "style composition-label",
+    composition_label_payload = factory.negative( "style composition-label",
         key="ST-100",
         components="polyester:30,cotton:60",
         origin="",

@@ -7,8 +7,7 @@ from tests.conftest import calc_rows, refused_call
 
 from stitchledger.engine import registry, run_calc
 
-BATCH3_CASES = calc_rows(
-    "needle-break-rate|breaks,pieces,operator_hours",
+BATCH3_CASES = calc_rows( "needle-break-rate|breaks,pieces,operator_hours",
     "12;8000;200|breaks_per_thousand_pieces=1.5000;breaks_per_operator_hour=0.0600;"
     "pieces_between_breaks=666.67;verdict=investigate",
     "needle-break-rate|breaks,pieces,operator_hours",
@@ -57,8 +56,7 @@ def test_batch3_exact_outcomes(
     name: str, params: dict[str, str], expected: dict[str, object]) -> None:
     batch3_exact_result = run_calc(name, params)
     for key, batch3_exact_value in expected.items():
-        assert str(batch3_exact_result[key]) == str(batch3_exact_value), (
-            name,
+        assert str(batch3_exact_result[key]) == str(batch3_exact_value), ( name,
             key,
             batch3_exact_result[key],
         )

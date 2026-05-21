@@ -69,8 +69,7 @@ def test_corrupt_overhead_setting_refuses_typed(factory: Cli) -> None:
 
 def test_corrupt_four_point_setting_refuses_typed(factory: Cli) -> None:
     _corrupt_setting(factory, "four_point_limit", "strict")
-    payload = factory.unusable(
-        "fabric-roll inspect", key="R-1", inspected_m="1500", points=30,
+    payload = factory.unusable( "fabric-roll inspect", key="R-1", inspected_m="1500", points=30,
         length_yards="1640", width_inches="71",
     )
     assert isinstance(payload, dict)

@@ -4,8 +4,7 @@ from __future__ import annotations
 
 from tests.conftest import calc_cases, calc_refusals, calc_rows, refusal_rows
 
-UTILITIES_CASES = calc_rows(
-    "peak-demand-charge|"
+UTILITIES_CASES = calc_rows( "peak-demand-charge|"
     "peak_kw,average_kw,demand_rate_cents_per_kw,energy_kwh,energy_rate_cents_per_kwh",
     "500;200;1500;100000;12|load_factor_pct=40.00;demand_charge_cents=750000;"
     "energy_charge_cents=1200000;total_cents=1950000;demand_share_pct=38.46;verdict=spiky_load",
