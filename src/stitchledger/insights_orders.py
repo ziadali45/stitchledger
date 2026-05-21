@@ -34,9 +34,12 @@ _ORDER_ROWS: tuple[Report, ...] = reports(
     "held_m DESC",
     "trim-low-stock | Trim lines at or below a quantity threshold | SELECT code, item_code, "
     "quantity, unit, status FROM trim_stock WHERE status != 'exhausted' ORDER BY quantity, code ",
+    # Bundles pre-aggregate per cut plan: joining bundles directly
+    # repeats planned_qty once per bundle and inflates planned.
     "cutting-progress | Planned versus bundled pieces by order | SELECT po.code AS po, "
-    "SUM(cp.planned_qty) AS planned, COALESCE(SUM(b.quantity), 0) AS bundled FROM cut_plans cp "
-    "JOIN purchase_orders po ON po.id = cp.po_id LEFT JOIN bundles b ON b.cut_plan_id = cp.id "
+    "SUM(cp.planned_qty) AS planned, COALESCE(SUM(b.bundled), 0) AS bundled FROM cut_plans cp "
+    "JOIN purchase_orders po ON po.id = cp.po_id LEFT JOIN (SELECT cut_plan_id, "
+    "SUM(quantity) AS bundled FROM bundles GROUP BY cut_plan_id) b ON b.cut_plan_id = cp.id "
     "WHERE cp.status != 'cancelled' GROUP BY po.code ORDER BY po.code",
     "wip-by-stage | Bundle pieces waiting at each stage | SELECT stage, COUNT(*) AS bundles, "
     "SUM(quantity) AS pieces FROM bundles WHERE status IN ('open','rework','complete') GROUP BY "

@@ -89,11 +89,18 @@ STOCK_REPORTS: tuple[Report, ...] = reports(
     "julianday(MIN(received_date)) AS INTEGER) AS age_days FROM fabric_rolls WHERE status IN "
     "('inspected', 'reserved') GROUP BY fabric_code, colour, shade_lot ORDER BY fabric_code, "
     "colour, shade_lot",
+    # Order quantity pre-aggregates over distinct booked orders: a
+    # second active booking for one order must not recount its pieces.
     "bookings-by-carrier | Active shipment bookings, orders and quantity by carrier and method "
-    "| SELECT b.carrier, b.method, COUNT(*) AS bookings, COUNT(DISTINCT b.po_id) AS orders, "
-    "SUM(po.quantity) AS quantity, MIN(b.cutoff_date) AS next_cutoff FROM shipment_bookings b "
-    "JOIN purchase_orders po ON po.id = b.po_id WHERE b.status IN ('booked', 'confirmed', "
-    "'loaded') GROUP BY b.carrier, b.method ORDER BY next_cutoff",
+    "| SELECT b.carrier, b.method, b.bookings, b.orders, COALESCE(q.quantity, 0) AS quantity, "
+    "b.next_cutoff FROM (SELECT carrier, method, COUNT(*) AS bookings, "
+    "COUNT(DISTINCT po_id) AS orders, MIN(cutoff_date) AS next_cutoff FROM shipment_bookings "
+    "WHERE status IN ('booked', 'confirmed', 'loaded') GROUP BY carrier, method) b "
+    "LEFT JOIN (SELECT carrier, method, SUM(quantity) AS quantity FROM "
+    "(SELECT DISTINCT bk.carrier, bk.method, po.id, po.quantity FROM shipment_bookings bk "
+    "JOIN purchase_orders po ON po.id = bk.po_id "
+    "WHERE bk.status IN ('booked', 'confirmed', 'loaded')) GROUP BY carrier, method) q "
+    "ON q.carrier = b.carrier AND q.method = b.method ORDER BY next_cutoff",
     "cutoffs-next-14-days | Bookings with a cutoff inside the next fourteen days | SELECT "
     "b.code AS booking, po.code AS po, b.carrier, b.method, b.cutoff_date, b.etd, b.status, "
     "CAST(julianday(b.cutoff_date) - julianday(:as_of) AS INTEGER) AS days_to_cutoff FROM "
