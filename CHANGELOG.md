@@ -6,6 +6,20 @@ semantic versioning; the package version has one source of truth in
 
 ## Unreleased
 
+Order depth adds 30 order, buyer, style and tech-pack calculators
+(ship-window load, buyer cadence, matrix balance, colourway and
+size tails, amendment churn, buyer concentration, penalty and
+deposit ladders, BOM cost and wastage, bulletin balance, grade
+steps, sample burden, fit load, tech-pack completeness, SMV spread,
+consumption variance, barcode coverage and development ageing), 18
+order-book, buyer, style-pipeline and tech-pack insight reports and
+10 order data-quality assertions, bringing the surface to 1,456
+calculators, 664 insight reports and 124 assertions over the same
+502 leaf commands and 52 entities. Duplicate-extra fell to 3,689
+(filtered 6.92%, repeated blocks and near-duplicate pairs zero)
+against the unchanged 800 ceiling; the gate remains red on extra
+and is stated plainly.
+
 Workplace depth adds 30 people, safety, sustainability and energy
 calculators (roster gaps, tenure mix, training seats, leave clash,
 overtime spread, incident trend, corrective-action ageing, PPE and
