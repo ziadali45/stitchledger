@@ -87,8 +87,7 @@ OPERATIONS_REPORTS: tuple[Report, ...] = reports(
     "COUNT(DISTINCT i.id) AS inspections, SUM(dr.count) AS defects "
     + rt.DEFECT_INSPECTION_FROM + "WHERE i.inspected_date != '' GROUP BY month, dr.severity "
     "ORDER BY month DESC, dr.severity",
-) + reports(
-    "rework-closure-cycle | Closed rework cycle days by defect code | SELECT defect_code, "
+) + reports( "rework-closure-cycle | Closed rework cycle days by defect code | SELECT defect_code, "
     "COUNT(*) AS closed_orders, SUM(quantity) AS pieces, "
     "dec_avg(julianday(closed_date) - julianday(opened_date)) AS avg_cycle_days, "
     "MAX(CAST(julianday(closed_date) - julianday(opened_date) AS INTEGER)) "

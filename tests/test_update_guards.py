@@ -112,7 +112,6 @@ def test_buyer_currency_locked_by_live_invoice(factory: Cli) -> None:
 def test_lc_share_cannot_exceed_order(factory: Cli) -> None:
     factory.lc_milestone("LC-G1", name="Deposit", pct_bp=6000, due_date="2026-02-01")
     factory.lc_milestone("LC-G2", name="Balance", pct_bp=4000, due_date="2026-04-01")
-    refused = factory.refused(
-        "lc-milestone update", key="LC-G2", pct_bp=5000, error="update_guard"
+    refused = factory.refused( "lc-milestone update", key="LC-G2", pct_bp=5000, error="update_guard"
     )
     assert refused["details"]["field"] == "pct_bp"
