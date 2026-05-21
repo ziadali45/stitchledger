@@ -228,8 +228,7 @@ def test_calculator_exact_outcomes(
 
 def test_milestone_split_always_sums_to_order_value() -> None:
     for milestone_split_total in (1, 99, 100, 625001, 999999):
-        milestone_split_result = run_calc(
-            "milestone-split",
+        milestone_split_result = run_calc( "milestone-split",
             {
                 "order_value_cents": str(milestone_split_total),
                 "deposit_bp": "3333",
@@ -263,8 +262,7 @@ def test_ratio_allocation_largest_remainder_sums_exactly() -> None:
 
 
 def test_late_penalty_cap_binds() -> None:
-    late_penalty_result = run_calc(
-        "late-penalty",
+    late_penalty_result = run_calc( "late-penalty",
         {
             "order_value_cents": "100000",
             "weeks_late": "10",
@@ -296,8 +294,7 @@ def test_container_fill_rounds_up() -> None:
 
 
 def test_size_curve_check_variances() -> None:
-    size_curve_result = run_calc(
-        "size-curve-check",
+    size_curve_result = run_calc( "size-curve-check",
         {
             "total_pieces": "1000",
             "ordered_s": "200",
@@ -316,13 +313,11 @@ def test_size_curve_check_variances() -> None:
 
 
 def test_finance_refusals() -> None:
-    refused_call( run_calc,
-        "break-even",
+    refused_call( run_calc, "break-even",
         {"fixed_cost_cents": "100", "price_cents": "100", "variable_cost_cents": "100"},
     )
     refused_call(run_calc, "target-price", {"cost_cents": "100", "target_margin_bp": "10000"})
-    refused_call( run_calc,
-        "milestone-split",
+    refused_call( run_calc, "milestone-split",
         {"order_value_cents": "100", "deposit_bp": "6000", "production_bp": "5000"},
     )
     error = refused_call(run_calc, "margin", {"price_cents": "0", "cost_cents": "100"})

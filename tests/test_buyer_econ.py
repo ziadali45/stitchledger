@@ -78,8 +78,7 @@ def test_risk_board_findings_points_capped(factory: Cli) -> None:
         ("FND-1", "critical"),
         ("FND-2", "critical"),
         ("FND-3", "major"), ):
-        factory.audit_finding( risk_board_code,
-            severity=severity,
+        factory.audit_finding( risk_board_code, severity=severity,
             description="open finding",
             due_date="2026-05-01",
         )
@@ -155,8 +154,7 @@ def test_payment_profile_current_only(factory: Cli, invoice_made: Cli) -> None:
 
 
 def headroom(factory: Cli, limit: int, proposed: int = 0) -> dict:
-    return factory.ok(
-        "buyer credit-headroom",
+    return factory.ok( "buyer credit-headroom",
         key="B-01",
         as_of="2026-03-30",
         credit_limit_cents=limit,
@@ -177,8 +175,7 @@ def test_credit_headroom_comfortable(factory: Cli) -> None:
 
 
 def test_credit_headroom_proposed_exceeds(factory: Cli) -> None:
-    credit_headroom_payload = factory.negative(
-        "buyer credit-headroom",
+    credit_headroom_payload = factory.negative( "buyer credit-headroom",
         key="B-01",
         as_of="2026-03-30",
         credit_limit_cents=1000000,

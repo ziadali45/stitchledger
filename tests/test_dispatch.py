@@ -278,8 +278,7 @@ def test_dispatch_commands_require_actor(factory: Cli) -> None:
 def test_remaining_work_report(factory: Cli) -> None:
     remaining_work_payload = report(factory, "remaining-work-by-order", as_of="2026-03-30")
     assert remaining_work_payload["total"] == 1
-    row = only_row( remaining_work_payload,
-        po="PO-1",
+    row = only_row( remaining_work_payload, po="PO-1",
         buyer="B-01",
         quantity=1000,
         produced=0,

@@ -8,8 +8,7 @@ from stitchledger.engine import run_calc
 
 
 def test_roll_yield_and_throughput() -> None:
-    roll_yield_result = run_calc(
-        "fabric-roll-yield",
+    roll_yield_result = run_calc( "fabric-roll-yield",
         {
             "roll_length_m": "1500",
             "defect_bp": 200,
@@ -55,8 +54,7 @@ def test_contribution_and_safety() -> None:
 
 
 def test_window_and_lead_risk() -> None:
-    window = run_calc(
-        "shipment-window",
+    window = run_calc( "shipment-window",
         {
             "window_start_day": 100,
             "window_end_day": 114,
@@ -68,8 +66,7 @@ def test_window_and_lead_risk() -> None:
     assert window["latest_ship_day"] == 84
     assert window["ship_window_days"] == 8
     assert window["verdict"] == "feasible"
-    infeasible = run_calc(
-        "shipment-window",
+    infeasible = run_calc( "shipment-window",
         {
             "window_start_day": 100,
             "window_end_day": 104,
@@ -94,8 +91,7 @@ def test_rotation_and_clustering() -> None:
     assert rotation["stretch_minutes"] == Decimal("120.00")
     assert rotation["handover_minutes_total"] == Decimal("150.00")
     assert rotation["productive_minutes"] == Decimal("11850.00")
-    clustering = run_calc(
-        "defect-clustering",
+    clustering = run_calc( "defect-clustering",
         {
             "total_defects": 100,
             "worst_bundle_defects": 40,

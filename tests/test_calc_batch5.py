@@ -10,8 +10,7 @@ from stitchledger.engine import run_calc
 
 
 def test_production_batch() -> None:
-    marker = run_calc(
-        "marker-loss-cost",
+    marker = run_calc( "marker-loss-cost",
         {
             "consumption_m_per_garment": "1.2",
             "actual_efficiency_bp": 8000,
@@ -36,8 +35,7 @@ def test_production_batch() -> None:
     assert breakdown["lost_pieces"] == 200
     assert breakdown["availability_pct"] == Decimal("75.00")
     assert breakdown["verdict"] == "critical"
-    payback = run_calc(
-        "learning-payback",
+    payback = run_calc( "learning-payback",
         {
             "training_cost_cents": 50000,
             "pieces_per_week": 1000,
@@ -47,8 +45,7 @@ def test_production_batch() -> None:
     )
     assert payback["extra_pieces_per_week"] == 100
     assert payback["payback_weeks"] == Decimal("10.00")
-    refused_call( run_calc,
-        "marker-loss-cost",
+    refused_call( run_calc, "marker-loss-cost",
         {
             "consumption_m_per_garment": "1.2",
             "actual_efficiency_bp": 9000,
@@ -123,8 +120,7 @@ def test_finance_batch() -> None:
     assert bridge["volume_effect_cents"] == 100000
     assert bridge["mix_effect_cents"] == 10000
     assert bridge["total_change_cents"] == 160000
-    rebate = run_calc(
-        "rebate-tier",
+    rebate = run_calc( "rebate-tier",
         {
             "quantity": 12000,
             "price_cents": 600,

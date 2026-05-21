@@ -71,8 +71,7 @@ def test_create_permission_gates_by_role(cli: Cli) -> None:
         actor="sam",
     )
     assert roll["status"] == "received"
-    denied_invoice = cli.refused_create(
-        "invoice",
+    denied_invoice = cli.refused_create( "invoice",
         actor="sam",
         code="INV-9",
         buyer_id="1",
@@ -136,15 +135,13 @@ def test_cli_global_flags_and_usage_errors(cli: Cli) -> None:
 
 
 def test_calc_param_kinds_money_and_bp(cli: Cli) -> None:
-    calc_param_result = cli.ok(
-        "calc run",
+    calc_param_result = cli.ok( "calc run",
         name="late-penalty",
         params="order_value_cents=100000,weeks_late=2,penalty_bp_per_week=100,cap_bp=500",
         actor=None,
     )
     assert calc_param_result["penalty_cents"] == 2000
-    bad_bp = cli.refused(
-        "calc run",
+    bad_bp = cli.refused( "calc run",
         name="late-penalty",
         params="order_value_cents=100000,weeks_late=2,penalty_bp_per_week=10001",
         actor=None,

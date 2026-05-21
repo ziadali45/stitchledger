@@ -48,18 +48,15 @@ def test_aql_switching_rules() -> None:
         "aql-switching", {"severity": "normal", "consecutive_accepts": 0, "rejects_in_last_five": 2}
     )
     assert tightened["next_severity"] == "tightened"
-    back = run_calc(
-        "aql-switching",
+    back = run_calc( "aql-switching",
         {"severity": "reduced", "consecutive_accepts": 3, "rejects_in_last_five": 1},
     )
     assert back["next_severity"] == "normal"
-    hold = run_calc(
-        "aql-switching",
+    hold = run_calc( "aql-switching",
         {"severity": "tightened", "consecutive_accepts": 2, "rejects_in_last_five": 0},
     )
     assert hold["next_severity"] == "tightened"
-    error = refused_call( run_calc,
-        "aql-switching",
+    error = refused_call( run_calc, "aql-switching",
         {"severity": "loose", "consecutive_accepts": 0, "rejects_in_last_five": 0},
     )
     assert error.code == "bad_choice"
@@ -88,8 +85,7 @@ def test_lc_discount_and_freight_break_even() -> None:
     assert discount["discount_cents"] == 6164
     assert discount["proceeds_cents"] == 618336
     assert discount["effective_cost_pct"] == Decimal("1.07")
-    freight = run_calc(
-        "freight-break-even",
+    freight = run_calc( "freight-break-even",
         {
             "pieces": 1000,
             "air_cents_per_garment": 180,
@@ -102,8 +98,7 @@ def test_lc_discount_and_freight_break_even() -> None:
     assert freight["air_premium_cents"] == 140000
     assert freight["penalty_exposure_cents"] == 12500
     assert freight["verdict"] == "sea_cheaper"
-    air = run_calc(
-        "freight-break-even",
+    air = run_calc( "freight-break-even",
         {
             "pieces": 1000,
             "air_cents_per_garment": 45,
@@ -143,14 +138,12 @@ def test_container_cartons_and_tna_buffer() -> None:
 
 
 def test_batch4_via_cli(factory: Cli) -> None:
-    batch4_via_result = factory.ok(
-        "calc run",
+    batch4_via_result = factory.ok( "calc run",
         name="tna-buffer",
         params="remaining_task_days=40,available_days=50,buffer_bp=1000",
     )
     assert batch4_via_result["verdict"] == "on_track"
-    batch4_via_refused = factory.refused(
-        "calc run",
+    batch4_via_refused = factory.refused( "calc run",
         name="aql-switching",
         params="severity=loose,consecutive_accepts=0,rejects_in_last_five=0",
         expect=2,

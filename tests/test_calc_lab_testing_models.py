@@ -4,8 +4,7 @@ from __future__ import annotations
 
 from tests.conftest import calc_cases, calc_refusals, calc_rows, refusal_rows
 
-LAB_CASES = calc_rows(
-    "formaldehyde-limit-margin|measured_mg_kg,limit_mg_kg",
+LAB_CASES = calc_rows( "formaldehyde-limit-margin|measured_mg_kg,limit_mg_kg",
     "40;75|margin_mg_kg=35.00;used_pct_of_limit=53.33;verdict=formaldehyde_held",
     "azo-dye-limit-margin|measured_mg_kg,limit_mg_kg,components",
     "35;30;4|margin_mg_kg=-5.00;verdict=azo_over",
@@ -31,8 +30,7 @@ LAB_CASES = calc_rows(
     "200;176;24|first_pass_pct=88.00;verdict=lab_pass_low",
 )
 
-LAB_REFUSALS = refusal_rows(
-    "ph-extract-margin|extract_ph=6.5;min_ph=7.5;max_ph=4.0",
+LAB_REFUSALS = refusal_rows( "ph-extract-margin|extract_ph=6.5;min_ph=7.5;max_ph=4.0",
     "formaldehyde-limit-margin|measured_mg_kg=0;limit_mg_kg=75",
     "lab-first-pass-rate|tests=10;passed=12;retests=2",
 )
