@@ -23,14 +23,19 @@ SUPPLY_REPORTS: tuple[Report, ...] = reports(
     "code, item_code, quantity, unit, status, quantity * unit_cost_cents AS value_cents "
     "FROM trim_stock WHERE status IN ('low', 'exhausted') "
     "ORDER BY quantity, item_code",
+    # Reserved orders pre-aggregate per shade lot: joining
+    # reservations repeats each roll length once per reservation.
     "supply-shade-lot-depth | Rolls, metres and reserved orders by shade lot | SELECT "
-    "fr.fabric_code, fr.shade_lot, COUNT(DISTINCT fr.id) AS rolls, "
+    "fr.fabric_code, fr.shade_lot, COUNT(*) AS rolls, "
     "dec_round(dec_sum(fr.length_m), 1) AS length_m, "
-    "COUNT(DISTINCT r.po_id) AS reserved_orders "
-    "FROM fabric_rolls fr LEFT JOIN reservations r "
-    "ON r.roll_id = fr.id AND r.status IN ('held', 'issued') "
+    "COALESCE(ro.reserved_orders, 0) AS reserved_orders FROM fabric_rolls fr "
+    "LEFT JOIN (SELECT fr2.fabric_code, fr2.shade_lot, COUNT(DISTINCT r.po_id) "
+    "AS reserved_orders FROM fabric_rolls fr2 JOIN reservations r ON r.roll_id = fr2.id "
+    "AND r.status IN ('held', 'issued') WHERE fr2.status NOT IN ('rejected', 'exhausted') "
+    "AND fr2.shade_lot != '' GROUP BY fr2.fabric_code, fr2.shade_lot) ro "
+    "ON ro.fabric_code = fr.fabric_code AND ro.shade_lot = fr.shade_lot "
     "WHERE fr.status NOT IN ('rejected', 'exhausted') AND fr.shade_lot != '' "
-    "GROUP BY fr.fabric_code, fr.shade_lot "
+    "GROUP BY fr.fabric_code, fr.shade_lot, ro.reserved_orders "
     "ORDER BY length_m COLLATE DEC DESC, fr.fabric_code, fr.shade_lot",
     "supply-supplier-roll-mix | Roll metres and rejected share by supplier | SELECT "
     "supplier, COUNT(*) AS rolls, dec_round(dec_sum(length_m), 1) AS length_m, "
@@ -45,12 +50,15 @@ SUPPLY_REPORTS: tuple[Report, ...] = reports(
     "ELSE '31d+' END AS age_bucket, COUNT(*) AS reservations, "
     "dec_round(dec_sum(metres), 1) AS held_m FROM reservations WHERE status = 'held' "
     "GROUP BY age_bucket ORDER BY age_bucket",
+    # Remnants pre-aggregate per source roll: joining remnants
+    # directly repeats the roll length in the recovery denominator.
     "supply-remnant-recovery | Remnant metres as a share of source roll length | SELECT "
-    "fr.fabric_code, COUNT(rm.id) AS remnants, "
-    "dec_round(dec_sum(rm.metres), 1) AS remnant_m, "
-    + rt.pct("dec_sum(rm.metres)", "dec_sum(fr.length_m)", "recovery_pct")
-    + "FROM remnants rm JOIN fabric_rolls fr ON fr.id = rm.roll_id "
-    "WHERE rm.status = 'available' GROUP BY fr.fabric_code "
+    "fr.fabric_code, SUM(rm.remnants) AS remnants, "
+    "dec_round(dec_sum(rm.remnant_m), 1) AS remnant_m, "
+    + rt.pct("dec_sum(rm.remnant_m)", "dec_sum(fr.length_m)", "recovery_pct")
+    + "FROM (SELECT roll_id, COUNT(*) AS remnants, dec_sum(metres) AS remnant_m "
+    "FROM remnants WHERE status = 'available' GROUP BY roll_id) rm "
+    "JOIN fabric_rolls fr ON fr.id = rm.roll_id GROUP BY fr.fabric_code "
     "ORDER BY remnant_m COLLATE DEC DESC, fr.fabric_code",
     "supply-trim-dead-stock | Available trim untouched for over 180 days | SELECT "
     "code, item_code, quantity, unit, quantity * unit_cost_cents AS value_cents, "
