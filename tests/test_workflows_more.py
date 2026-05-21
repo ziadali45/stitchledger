@@ -48,8 +48,7 @@ def test_shipment_and_carton_transition_guards(factory: Cli) -> None:
     assert schedule["rows"] == []  # delivered shipments leave the schedule
 
 
-@pytest.mark.parametrize(
-    ("command", "fields"),
+@pytest.mark.parametrize( ("command", "fields"),
     [
         (
             "style create",

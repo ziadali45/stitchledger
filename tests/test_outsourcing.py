@@ -183,8 +183,7 @@ def test_outsourcing_reports(factory: Cli) -> None:
     )
     receive(factory, "SUB-BAD-FEB", 180, 20)
     yields = factory.ok("report run", name="subcontract-yield-by-vendor-month", as_of="2026-03-31")
-    assert [ (
-            outsourcing_reports_row["vendor"],
+    assert [ ( outsourcing_reports_row["vendor"],
             outsourcing_reports_row["month"],
             outsourcing_reports_row["yield_pct"],
             outsourcing_reports_row["reject_rate_pct"],
