@@ -64,8 +64,7 @@ def _field_arg(entity: Entity, name: str, *, for_update: bool = False) -> Arg:
     if spec_field is None:
         fail("unknown_field", f"{entity.name} has no field {name!r}", field=name)
     kind = "int" if spec_field.kind in {"int", "pos_int", "nonneg_int", "bp"} else "text"
-    return Arg( name,
-        kind=kind,
+    return Arg( name, kind=kind,
         required=spec_field.required and not for_update and spec_field.default is None,
         choices=spec_field.choices,
         help=f"{entity.name} {name}",
@@ -89,8 +88,7 @@ def _create(entity: Entity) -> Command:
         args = (*args, opt("aql"))
     if entity.name == "barcode-assignment":
         args = (*args, req("upc_input"))
-    return Command( (entity.name, "create"),
-        handler,
+    return Command( (entity.name, "create"), handler,
         args=args,
         permission=entity.create_permission, mutation=True,
         help=f"create {entity.name} record",
@@ -119,8 +117,7 @@ def _show(entity: Entity) -> Command:
     def handler(ctx: Context, values: dict[str, object]) -> Payload:
         return get_record(ctx.db(), entity, values["key"])
 
-    return Command( (entity.name, "show"),
-        handler,
+    return Command( (entity.name, "show"), handler,
         args=(Arg("key", required=True, help="id or code"),),
         help=f"show one {entity.name} record",
     )
@@ -134,8 +131,7 @@ def _update(entity: Entity) -> Command:
         raw = {k: v for k, v in values.items() if k != "key" and v is not None}
         return update_record(ctx.db(), entity, values["key"], raw, actor=ctx.actor)
 
-    return Command( (entity.name, "update"),
-        handler,
+    return Command( (entity.name, "update"), handler,
         args=(req("key"), *(_field_arg(entity, name, for_update=True) for name in updatable)),
         permission=entity.create_permission, mutation=True,
         help=f"update {entity.name} record",
@@ -154,8 +150,7 @@ def _transition(entity: Entity) -> Command:
             ctx.db(), entity, values["key"], str(values["to"]), actor=ctx.actor
         )
 
-    return Command( (entity.name, "transition"),
-        handler,
+    return Command( (entity.name, "transition"), handler,
         args=(
             req("key"),
             Arg(

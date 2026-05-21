@@ -150,15 +150,13 @@ def ops_commands() -> list[Command]:
             freight_quote_board,
             ("stale_quotes_present", "lane_without_live_quote"),
         ),
-        finance( "lc-milestone claim",
-            lambda ctx, values: move_lc_milestone(
+        finance( "lc-milestone claim", lambda ctx, values: move_lc_milestone(
                 ctx.db(), values["key"], to_status="claimed", actor=ctx.actor
             ),
             (KEY,),
             help="claim a due LC milestone",
                 ),
-        finance( "lc-milestone pay",
-            lambda ctx, values: move_lc_milestone(
+        finance( "lc-milestone pay", lambda ctx, values: move_lc_milestone(
                 ctx.db(), values["key"], to_status="paid", actor=ctx.actor
             ),
             (KEY,),

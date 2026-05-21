@@ -97,8 +97,7 @@ def mixed_carton_plan(
     }
 
 
-def carton_weight_plan(session: Session,
-    po_id: int, *,
+def carton_weight_plan(session: Session, po_id: int, *,
     garment_weight_kg: str,
     carton_tare_kg: str = "0.5",
     max_carton_kg: str = "25",
@@ -179,8 +178,7 @@ def carton_weight_plan(session: Session,
     }
 
 
-def container_load_plan(session: Session,
-    po_id: int, *,
+def container_load_plan(session: Session, po_id: int, *,
     carton_cbm: str,
     container_cbm: str = "67",
     max_payload_kg: str = "28000") -> BoardResult:

@@ -84,8 +84,7 @@ def roll_test_summary(session: Session, roll_id: int) -> BoardResult:
     }
 
 
-def shade_allocation(session: Session, *, fabric_code: str,
-    colour: str,
+def shade_allocation(session: Session, *, fabric_code: str, colour: str,
     required_m: object,
     allow_mixed_shade: bool = False) -> BoardResult:
     """Plan roll coverage for a fabric requirement, shade lot by lot.
@@ -136,8 +135,7 @@ def shade_allocation(session: Session, *, fabric_code: str,
     if covering:
         lot = min(covering, key=lambda name: (lot_free[name], name))
         candidates = sorted(shade_allocation_lots[lot], key=lambda r: -r.free_m)
-        return "covered", { "fabric_code": fabric_code,
-            "colour": colour,
+        return "covered", { "fabric_code": fabric_code, "colour": colour,
             "required_m": str(required),
             "shade_lots": [lot],
             "mixed_shade": False,
@@ -150,8 +148,7 @@ def shade_allocation(session: Session, *, fabric_code: str,
             for r in sorted(shade_allocation_lots[lot], key=lambda r: -r.free_m)
         ]
         plan = plan_from(candidates)
-        return "covered", { "fabric_code": fabric_code,
-            "colour": colour,
+        return "covered", { "fabric_code": fabric_code, "colour": colour,
             "required_m": str(required),
             "shade_lots": sorted({str(row["shade_lot"]) for row in plan}),
             "mixed_shade": True,
@@ -159,8 +156,7 @@ def shade_allocation(session: Session, *, fabric_code: str,
             "shortfall_m": "0",
         }
     usable = total_free if allow_mixed_shade else max(lot_free.values(), default=Decimal(0))
-    return "short", { "fabric_code": fabric_code,
-        "colour": colour,
+    return "short", { "fabric_code": fabric_code, "colour": colour,
         "required_m": str(required),
         "shade_lots": sorted(shade_allocation_lots),
         "mixed_shade": False,

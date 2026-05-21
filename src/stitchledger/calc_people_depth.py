@@ -242,8 +242,7 @@ def skill_matrix_depth(values: Values) -> CalcResult:
         verdict = "matrix_mixed"
     else:
         verdict = "matrix_deep"
-    return verdict, { "operators": operators,
-        "operations": operations,
+    return verdict, { "operators": operators, "operations": operations,
         "mean_skills": v.quantize(Decimal(sum(skills)) / operators),
         "single_skill_operators": single,
         "single_skill_share_pct": single_share,
@@ -260,8 +259,7 @@ def interview_funnel_yield(values: Values) -> CalcResult:
     conversion is where recruiting effort belongs, and the
     applicants needed per joiner prices the next intake honestly.
     """
-    stages = [
-        values.positive_int("applicants"),
+    stages = [ values.positive_int("applicants"),
         values.nonnegative_int("screened"),
         values.nonnegative_int("interviewed"),
         values.nonnegative_int("offers"),

@@ -19,8 +19,7 @@ def _expedite_plan_derived(
 ) -> dict[str, object]:
     """Derive the board values a stated row cannot."""
     capacity, line_count = daily_capacity(session, efficiency_bp)
-    return {"capacity": capacity,
-        "line_count": line_count,
+    return {"capacity": capacity, "line_count": line_count,
         "overtime": v.bp_range(overtime_bp, "overtime_bp"),
     }
 

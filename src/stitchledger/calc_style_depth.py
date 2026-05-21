@@ -83,8 +83,7 @@ def bom_wastage_load(values: Values) -> CalcResult:
         verdict = "bom_wastage_material"
     else:
         verdict = "bom_wastage_light"
-    return verdict, { "bom_lines": lines,
-        "net_consumption": v.quantize(net, "0.0001"),
+    return verdict, { "bom_lines": lines, "net_consumption": v.quantize(net, "0.0001"),
         "gross_consumption": v.quantize(gross, "0.0001"),
         "wastage_quantity": v.quantize(wastage_quantity, "0.0001"),
         "weighted_wastage_bp": weighted_bp,
@@ -247,8 +246,7 @@ def fit_comment_closure_load(values: Values) -> CalcResult:
         verdict = "fit_critical_present"
     else:
         verdict = "fit_comments_clear"
-    return verdict, { "styles": styles,
-        "total_open_comments": total_open,
+    return verdict, { "styles": styles, "total_open_comments": total_open,
         "total_critical_comments": total_critical,
         "critical_share_pct": critical_share,
         "styles_with_critical": sum(1 for crit in critical if crit > 0),
@@ -351,8 +349,7 @@ def style_target_headroom(values: Values) -> CalcResult:
         verdict = "style_target_tight"
     else:
         verdict = "style_target_covered"
-    return verdict, { "styles": styles,
-        "total_estimated_cents": total_estimated,
+    return verdict, { "styles": styles, "total_estimated_cents": total_estimated,
         "total_target_cents": total_target,
         "headroom_cents": headroom,
         "styles_over_target": len(overruns),
@@ -449,8 +446,7 @@ def barcode_coverage_ladder(values: Values) -> CalcResult:
         verdict = "barcode_nearly_complete"
     else:
         verdict = "barcode_gaps"
-    return verdict, { "styles": styles,
-        "total_skus": total_skus,
+    return verdict, { "styles": styles, "total_skus": total_skus,
         "barcoded_skus": total_barcoded,
         "missing_barcodes": total_skus - total_barcoded,
         "barcode_coverage_pct": coverage,

@@ -32,8 +32,7 @@ from stitchledger.store import row_int
 
 # Single-sampling normal inspection, general level II (declared factory
 # plan table): lot-size ceiling -> (code letter, sample size).
-AQL_LOTS: tuple[tuple[int, str, int], ...] = (
-    (8, "A", 2),
+AQL_LOTS: tuple[tuple[int, str, int], ...] = ( (8, "A", 2),
     (15, "B", 3),
     (25, "C", 5),
     (50, "D", 8),

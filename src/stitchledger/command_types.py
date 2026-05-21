@@ -83,8 +83,7 @@ class CommandOptions(TypedDict, total=False):
     help: str
 
 
-def cmd(
-    path: str, handler: Handler, args: tuple[Arg, ...] = (), **options: Unpack[CommandOptions]
+def cmd( path: str, handler: Handler, args: tuple[Arg, ...] = (), **options: Unpack[CommandOptions]
 ) -> Command:
     """Declared command row: space-separated path, handler, arguments."""
     return Command(path=tuple(path.split()), handler=handler, args=args, **options)

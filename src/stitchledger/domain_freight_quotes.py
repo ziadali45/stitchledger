@@ -23,8 +23,7 @@ def freight_quote_board(session: Session, *, as_of: date, horizon_days: int = 14
     """
     horizon = horizon_date(as_of, horizon_days)
     day = as_of.isoformat()
-    freight_quote_rows = session.fetchall(
-        "SELECT origin, destination, method, COUNT(*) AS quotes,"
+    freight_quote_rows = session.fetchall( "SELECT origin, destination, method, COUNT(*) AS quotes,"
         " COUNT(DISTINCT carrier) AS carriers,"
         " SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) AS active,"
         " SUM(CASE WHEN status = 'active' AND valid_until < ? THEN 1 ELSE 0 END)"
@@ -87,8 +86,7 @@ def freight_quote_board(session: Session, *, as_of: date, horizon_days: int = 14
         freight_quote_verdict = "quotes_current"
     else:
         freight_quote_verdict = "no_quotes"
-    return freight_quote_verdict, {
-        "as_of": day,
+    return freight_quote_verdict, { "as_of": day,
         "horizon_days": horizon_days,
         "lanes": len(freight_quote_entries),
         "stale_quotes": [dict(row) for row in stale_rows],

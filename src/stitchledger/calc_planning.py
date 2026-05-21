@@ -38,8 +38,7 @@ from stitchledger.errors import out_of_range
 )
 def lead_time(values: Values) -> dict[str, object]:
     """Total critical-path days with overlapping stages credited once."""
-    stages = [
-        values.integer(name)
+    stages = [ values.integer(name)
         for name in (
             "fabric_days",
             "trim_days",

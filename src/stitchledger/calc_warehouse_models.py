@@ -161,8 +161,7 @@ SOURCING_MODEL_CALCS = model_rows("planning",
     "is the expediting workload the buyer actually staffed for.",
 )
 
-UPKEEP_MODEL_CALCS = model_rows("planning",
-    "needle-change-cost|"
+UPKEEP_MODEL_CALCS = model_rows("planning", "needle-change-cost|"
     "machines:i needles_per_machine:i=1 change_interval_hours:i operating_hours:i "
     "needle_cost_cents:i change_minutes|"
     "machines:positive_int:machines,per_machine:positive_int:needles_per_machine,"

@@ -87,8 +87,7 @@ def line_efficiency(session: Session, line_id: int, *, entry_date: date) -> Payl
         (row_int(r, "operators") for r in line_efficiency_rows), default=0
     )
     attended = Decimal(line_efficiency_operators) * Decimal(row_int(line, "shift_minutes"))
-    return {"line": line["code"],
-        "date": entry_date.isoformat(),
+    return {"line": line["code"], "date": entry_date.isoformat(),
         "produced": produced,
         "defects": defects,
         "dhu": str(v.quantize(Decimal(defects * 100) / produced)) if produced else "0",

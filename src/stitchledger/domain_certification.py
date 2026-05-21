@@ -89,8 +89,7 @@ def certification_board(session: Session, *, as_of: str) -> BoardResult:
     coverage: dict[str, dict[str, object]] = {}
     for row in certification_rows:
         days_left = (date.fromisoformat(str(row["expiry_date"])) - as_of_date).days
-        certification_board_entry = {
-            "code": row["code"],
+        certification_board_entry = { "code": row["code"],
             "operator_code": row["operator_code"],
             "skill": row["skill"],
             "level": row["level"],

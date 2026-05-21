@@ -125,8 +125,7 @@ def mixed_carton_solver(values: Values) -> dict[str, object]:
     per_carton = values.positive_int("pieces_per_carton")
     plan = pack_sizes(sizes, ratio, per_carton)
     contents = ratio_contents(ratio, per_carton)
-    return {"ratio_carton_contents": contents,
-        **plan.payload(),
+    return {"ratio_carton_contents": contents, **plan.payload(),
         "fill_pct": pct(Decimal(plan.pieces), Decimal(plan.total_cartons * per_carton))
         if plan.total_cartons
         else Decimal(0),

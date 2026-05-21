@@ -24,8 +24,7 @@ from stitchledger.store import Session, row_int
 GRADES = ("A", "B", "C", "D")
 
 
-def line_output(session: Session,
-    line_id: int, *,
+def line_output(session: Session, line_id: int, *,
     from_date: object,
     to_date: object,
     defect_limit_bp: int = 500) -> BoardResult:
@@ -133,8 +132,7 @@ def operator_roster(session: Session, line_id: int) -> BoardResult:
         operator_roster_verdict = "high_absence"
     else:
         operator_roster_verdict = "staffed"
-    return operator_roster_verdict, {
-        "sewing_line": line["code"],
+    return operator_roster_verdict, { "sewing_line": line["code"],
         "declared_operators": declared,
         "active_operators": active,
         "absent_operators": absent,

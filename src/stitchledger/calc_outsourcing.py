@@ -202,8 +202,7 @@ def retention_financing_cost(values: Values) -> CalcResult:
     }
 
 
-_OUTSOURCING_ROWS_1 = model_rows("finance",
-    "dual-sourcing-split|"
+_OUTSOURCING_ROWS_1 = model_rows("finance", "dual-sourcing-split|"
     "total_pieces:i primary_capacity:i secondary_capacity:i primary_rate_cents:i "
     "secondary_rate_cents:i min_secondary_bp:bp=0|"
     "dual_sourcing_total:positive_int:total_pieces,primary_capacity:integer:primary_capacity,"

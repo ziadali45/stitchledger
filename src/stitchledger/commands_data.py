@@ -222,8 +222,7 @@ def _bundle_check(ctx: Context, values: dict[str, object]) -> tuple[Payload, int
 
 
 def data_commands() -> list[Command]:
-    return [ admin(
-            "backup create",
+    return [ admin( "backup create",
             _backup_create,
             (req("path"),), mutation=True,
             help="write a 0600 database backup",

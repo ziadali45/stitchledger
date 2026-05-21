@@ -102,8 +102,7 @@ OPEN_WORK_SQL = (
 def open_work(session: Session) -> list[OpenWork]:
     """Open orders with produced pieces, in one set-based query."""
     _open_work_rows = session.fetchall(OPEN_WORK_SQL + ORDER_BY_SHIP_DATE)
-    return [ OpenWork(
-            po=str(row["po"]),
+    return [ OpenWork( po=str(row["po"]),
             buyer=str(row["buyer"]),
             style=str(row["style"]),
             ship_date=v.parse_date(row["ship_date"], "ship_date"),
@@ -139,8 +138,7 @@ def _dispatch_board_derived(
     """Derive the board values a stated row cannot."""
     capacity, line_count = daily_capacity(session, efficiency_bp)
     work = open_work(session)
-    return {"capacity": capacity,
-        "line_count": line_count,
+    return {"capacity": capacity, "line_count": line_count,
         "open_orders": len(work),
         "finished": [order.po for order in work if order.remaining_minutes == 0],
     }

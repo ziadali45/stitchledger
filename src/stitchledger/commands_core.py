@@ -30,8 +30,7 @@ def _report_list(ctx: Context, values: dict[str, object]) -> Payload:
 
 def _report_run(ctx: Context, values: dict[str, object]) -> Payload:
     as_of = v.parse_date(values.get("as_of") or date.today().isoformat(), "as_of")
-    return run_report(
-        ctx.db(),
+    return run_report( ctx.db(),
         v.require_text(values["name"], "name"),
         as_of=as_of,
         limit=v.parse_int(50 if values.get("limit") is None else values["limit"], "limit"),
@@ -63,8 +62,7 @@ def _calc_run(ctx: Context, values: dict[str, object]) -> Payload:
 
 
 def _search(ctx: Context, values: dict[str, object]) -> Payload:
-    return search_records(
-        ctx.db(),
+    return search_records( ctx.db(),
         v.require_text(values["term"], "term", max_len=100),
         limit=v.parse_int(50 if values.get("limit") is None else values["limit"], "limit"),
     )
