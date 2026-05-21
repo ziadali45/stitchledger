@@ -8,8 +8,7 @@ from stitchledger.engine import run_calc
 
 
 def test_chargeback_reserve_net_of_disputes() -> None:
-    chargeback_case = {
-        "shipments": "240",
+    chargeback_case = { "shipments": "240",
         "claim_rate_bp": "750",
         "avg_chargeback_cents": "180000",
         "dispute_success_bp": "3000",

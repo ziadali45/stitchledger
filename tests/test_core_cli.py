@@ -186,8 +186,7 @@ def test_calc_commands(cli: Cli) -> None:
     bad_param = cli.refused("calc run", name="margin", params="price_cents", expect=2)
     assert bad_param["error"] == "bad_param"
     # Semicolon grammar: list values keep their commas through the CLI.
-    listed = cli.ok(
-        "calc run",
+    listed = cli.ok( "calc run",
         name="critical-chain-slack",
         params="durations=5,3,7,4;deadline_days=25;buffer_days=2",
     )

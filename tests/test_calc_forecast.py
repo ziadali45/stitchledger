@@ -70,8 +70,7 @@ def test_seasonal_index_peak_and_trough() -> None:
     assert seasonal_index_result["verdict"] == "seasonal"
     partial = {"monthly_history": "100,200,100", "season_length": "4"}
     assert_calc_refusal("seasonal-index", partial)
-    flat = run_calc(
-        "seasonal-index",
+    flat = run_calc( "seasonal-index",
         {"monthly_history": "100,100,100,100,100,100,100,100", "season_length": "4"},
     )
     assert flat["verdict"] == "flat_year"

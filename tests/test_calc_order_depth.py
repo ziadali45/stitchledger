@@ -94,8 +94,7 @@ MORE_CASES = calc_rows( "amendment-churn-profile|amendment_deltas,order_quantity
     "capped_orders=0;verdict=penalty_exposure_light",
 )
 
-MORE_REFUSALS = refusal_rows(
-    "amendment-churn-profile|amendment_deltas=100,50;order_quantity=0",
+MORE_REFUSALS = refusal_rows( "amendment-churn-profile|amendment_deltas=100,50;order_quantity=0",
     "buyer-concentration-ladder|buyer_values_cents=500000,0",
     "order-value-ladder|order_values_cents=100000,0;threshold_cents=250000",
     "ship-date-bunching|orders_per_week=2,5;weekly_order_capacity=0",

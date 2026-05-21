@@ -172,8 +172,7 @@ def calc_refusals(
 # the entity declares, so a setup row names only what differs from the
 # seeded factory. A test whose subject is one of these fields passes it
 # explicitly (an explicit value always wins over the default).
-SEEDED_FIELDS: dict[str, object] = { "po_id": "PO-1",
-    "style_id": "ST-100",
+SEEDED_FIELDS: dict[str, object] = { "po_id": "PO-1", "style_id": "ST-100",
     "buyer_id": "B-01",
     "colour": "navy",
     "line_id": "L-1",
@@ -242,8 +241,7 @@ ENTITY_DEFAULTS: dict[str, dict[str, object]] = {
     "line-operator": {"skill_grade": "A", "efficiency_bp": 9000},
     "defect-record": {"category": "stitching", "severity": "major", "defect_code": "open-seam"},
     "rework-order": {"defect_code": "open-seam"},
-    "freight-quote": { "carrier": "Oceanic",
-        "method": "sea",
+    "freight-quote": { "carrier": "Oceanic", "method": "sea",
         "origin": "Port A",
         "destination": "Port B",
     },
@@ -251,8 +249,7 @@ ENTITY_DEFAULTS: dict[str, dict[str, object]] = {
     "maintenance-job": {"kind": "preventive"},
     "fit-comment": {"area": "sleeve", "severity": "critical"},
     "order-amendment": {"kind": "quantity"},
-    "shipment-booking": { "carrier": "Oceanic",
-        "method": "sea",
+    "shipment-booking": { "carrier": "Oceanic", "method": "sea",
         "etd": "2026-03-30",
         "eta": "2026-04-25",
         "cutoff_date": "2026-03-28",
@@ -320,8 +317,7 @@ class Cli:
         merged.update(fields)
         return merged
 
-    def create( self,
-        entity_name: str,
+    def create( self, entity_name: str,
         code: str | None = None, *,
         actor: str | None = "amina",
         **fields: object,
@@ -368,8 +364,7 @@ class Cli:
         "incentive_scheme": "INC-STD", "debit_note": "DN-1", "sample": "SMP-FIT",
     }
 
-    def refused_create( self,
-        entity_name: str,
+    def refused_create( self, entity_name: str,
         code: str | None = None, *,
         expect: int = 1,
         actor: str | None = "amina",
@@ -491,15 +486,13 @@ def factory(cli: Cli) -> Cli:
     cli.purchase_order("PO-1", quantity=1000, penalty_bp_per_week=100)
     for colour, size, qty in (("navy", "S", 250), ("navy", "M", 500), ("navy", "L", 250)):
         cli.po_line(colour=colour, size=size, quantity=qty)
-    cli.create( "bom-line",
-        item_kind="fabric",
+    cli.create( "bom-line", item_kind="fabric",
         item_code="FAB-1",
         consumption="1.20",
         wastage_bp=300,
         unit_cost_cents="2.00",
     )
-    cli.create( "bom-line",
-        item_kind="trim",
+    cli.create( "bom-line", item_kind="trim",
         item_code="LBL-1",
         consumption="1",
         unit="piece",
@@ -513,8 +506,7 @@ def factory(cli: Cli) -> Cli:
 
 
 def inspect_roll_ok(cli: Cli, code: str = "R-1", metres: str = "1500") -> dict:
-    return cli.ok( "fabric-roll inspect",
-        key=code,
+    return cli.ok( "fabric-roll inspect", key=code,
         inspected_m=metres,
         points="30",
         length_yards="1640",
@@ -533,8 +525,7 @@ def open_final(cli: Cli, code: str, lot: int = 1000, aql: str = "2.5") -> dict:
 
 
 def close(cli: Cli, code: str, defects: int, date: str = "2026-03-20") -> dict:
-    return cli.ok( "inspection result",
-        key=code,
+    return cli.ok( "inspection result", key=code,
         defects_found=str(defects),
         inspector="Nadia",
         inspected_date=date,
@@ -580,8 +571,7 @@ def finish(cli: Cli, code: str, process: str, quantity: int, defects: int = 0) -
 
 
 def trim_stock(cli: Cli, quantity: int, code: str = "TRM-1") -> None:
-    cli.create( "trim-stock",
-        code,
+    cli.create( "trim-stock", code,
         item_code="LBL-1",
         description="Care labels",
         quantity=quantity,
@@ -640,8 +630,7 @@ def bundle(cli: Cli, code: str, quantity: int, moves: int = 0) -> None:
         cli.ok("bundle move", key=code, to_stage=stage)
 
 
-def fabric_roll( cli: Cli,
-    code: str,
+def fabric_roll( cli: Cli, code: str,
     supplier: str = "",
     fabric_code: str = "FAB-1",
     length_m: str = "1500",
@@ -821,8 +810,7 @@ def packed(factory: Cli) -> Cli:
 
 def finding_with_capa(cli: Cli) -> None:
     """Seed one critical audit finding with two CAPA actions."""
-    cli.audit_finding( category="safety",
-        severity="critical",
+    cli.audit_finding( category="safety", severity="critical",
         description="Blocked fire exit",
         due_date="2026-03-15",
     )

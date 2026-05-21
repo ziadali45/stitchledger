@@ -8,8 +8,7 @@ from stitchledger.engine import run_calc
 
 
 def test_utility_load_profile_bill_split() -> None:
-    utility_load_params = {
-        "hourly_kw": "100,200,300,200",
+    utility_load_params = { "hourly_kw": "100,200,300,200",
         "demand_rate_cents_per_kw": "500",
         "energy_rate_cents_per_kwh": "12.5",
     }

@@ -11,8 +11,7 @@ from __future__ import annotations
 
 from tests.conftest import calc_cases, calc_refusals, calc_rows, refusal_rows
 
-LAB_CASES = calc_rows(
-    "moisture-regain|conditioned_mass_g,oven_dry_mass_g",
+LAB_CASES = calc_rows( "moisture-regain|conditioned_mass_g,oven_dry_mass_g",
     "1085;1000|regain_pct=8.50;moisture_content_pct=7.83;corrected_mass_g=1085.00;"
     "mass_difference_g=0.00;verdict=regain_at_target",
     "1120;1000|regain_pct=12.00;moisture_content_pct=10.71;mass_difference_g=35.00;"
@@ -49,8 +48,7 @@ def test_lab_calculator_exact_outcomes() -> None:
     """Lab calculator exact outcomes case table carries the assertions."""
 
 
-LAB_REFUSALS = refusal_rows(
-    "moisture-regain|conditioned_mass_g=900;oven_dry_mass_g=1000",
+LAB_REFUSALS = refusal_rows( "moisture-regain|conditioned_mass_g=900;oven_dry_mass_g=1000",
     "colour-rub-fastness-grade|dry_grade=4.3;wet_grade=3.5",
     "button-pull-strength|min_pull_force_n=105;samples=20;failures=21",
 )

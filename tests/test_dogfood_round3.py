@@ -10,15 +10,13 @@ from tests.conftest import Cli, accept_final, pack, produce
 def test_round3_order_flow(factory: Cli) -> None:
     # Buyer approval chain: fit then PP, gate opens for cutting.
     factory.sample()
-    factory.ok("sample decide",
-        key="SMP-FIT",
+    factory.ok("sample decide", key="SMP-FIT",
         decision="approved",
         decided_by="Buyer QA",
         decision_date="2026-01-19",
     )
     factory.sample("SMP-PP", kind="pp", sent_date="2026-01-26", due_date="2026-02-05")
-    factory.ok("sample decide",
-        key="SMP-PP",
+    factory.ok("sample decide", key="SMP-PP",
         decision="approved",
         decided_by="Buyer QA",
         decision_date="2026-02-02",
@@ -65,8 +63,7 @@ def test_round3_order_flow(factory: Cli) -> None:
     assert summary["total_cents"] == 3090
 
     # Subcontract embroidery out and back with rejects.
-    factory.subcontract_order( "SUB-1",
-        vendor="EmbroideryCo",
+    factory.subcontract_order( "SUB-1", vendor="EmbroideryCo",
         process="embroidery",
         quantity=1100,
         rate_cents_per_piece="0.40",
@@ -90,8 +87,7 @@ def test_round3_order_flow(factory: Cli) -> None:
     # Factory boards: maintenance, energy, certification, margin.
     factory.machine()
     factory.maintenance_job(scheduled_date="2026-03-15")
-    factory.ok("maintenance-job complete",
-        key="JOB-1",
+    factory.ok("maintenance-job complete", key="JOB-1",
         completed_date="2026-03-15",
         downtime_minutes=30,
         cost="20.00",

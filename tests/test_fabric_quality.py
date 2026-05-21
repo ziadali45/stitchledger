@@ -27,8 +27,7 @@ def test_roll_inspection_accepts_with_four_point_score(factory: Cli) -> None:
 
 
 def test_roll_inspection_rejects_over_point_limit(factory: Cli) -> None:
-    roll_inspection_result = factory.ok( "fabric-roll inspect",
-        key="R-1",
+    roll_inspection_result = factory.ok( "fabric-roll inspect", key="R-1",
         inspected_m="1500",
         points="2000",
         length_yards="1640",
@@ -40,8 +39,7 @@ def test_roll_inspection_rejects_over_point_limit(factory: Cli) -> None:
 
 
 def test_inspected_metres_cannot_exceed_roll_length(factory: Cli) -> None:
-    inspected_metres_refused = factory.refused( "fabric-roll inspect",
-        key="R-1",
+    inspected_metres_refused = factory.refused( "fabric-roll inspect", key="R-1",
         inspected_m="1501",
         points="0",
         length_yards="1640",
@@ -99,8 +97,7 @@ def test_full_issue_exhausts_roll(factory: Cli, roll_inspected: Cli) -> None:
     position = factory.ok("fabric-roll position", key="R-1")
     assert position["status"] == "exhausted"
     assert position["free_m"] == "0"
-    full_issue_refused = factory.refused( "fabric-roll inspect",
-        key="R-1",
+    full_issue_refused = factory.refused( "fabric-roll inspect", key="R-1",
         inspected_m="10",
         points="0",
         length_yards="11",
@@ -154,8 +151,7 @@ def test_inspection_accept_at_accept_number_reject_at_reject(factory: Cli, final
 
 def test_defects_cannot_exceed_sample(factory: Cli) -> None:
     open_final(factory, "INS-1", lot=40)
-    defects_cannot_refused = factory.refused( "inspection result",
-        key="INS-1",
+    defects_cannot_refused = factory.refused( "inspection result", key="INS-1",
         defects_found="9",
         inspector="Nadia",
         inspected_date="2026-03-20",

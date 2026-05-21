@@ -32,8 +32,7 @@ def test_round2_order_flow_grading_to_finishing(factory: Cli) -> None:
     by_size = {row["size"]: row["consumption"] for row in consumption["rows"]}
     assert by_size == {"S": "1.1520", "M": "1.2000", "L": "1.2480"}
 
-    allocated = factory.ok(
-        "purchase-order matrix-allocate",
+    allocated = factory.ok( "purchase-order matrix-allocate",
         key="PO-1",
         colour="navy",
         ratios="S:1,M:1,L:1",

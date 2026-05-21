@@ -6,8 +6,7 @@ import pytest
 from tests.conftest import Cli, certify_operator, only_row
 
 
-def certify(
-    factory: Cli,
+def certify( factory: Cli,
     code: str,
     operator: str,
     skill: str,
@@ -193,8 +192,7 @@ def test_coverage_reports(factory: Cli) -> None:
     assert coverage_reports_row["staffed"] == 25
     assert coverage_reports_row["produced"] == 1100
     coverage = factory.ok("report run", name="skill-coverage-by-skill", as_of="2026-03-31")
-    assert [ ( coverage_reports_row["skill"],
-            coverage_reports_row["operators"],
+    assert [ ( coverage_reports_row["skill"], coverage_reports_row["operators"],
             coverage_reports_row["advanced"],
             coverage_reports_row["expiring_soon"],
         )

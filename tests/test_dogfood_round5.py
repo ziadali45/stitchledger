@@ -24,8 +24,7 @@ from stitchledger.engine import run_calc
 def _seed_workshop(factory: Cli) -> None:
     factory.machine()
     factory.maintenance_job(kind="breakdown", scheduled_date="2026-03-01")
-    factory.ok("maintenance-job complete",
-        key="JOB-1",
+    factory.ok("maintenance-job complete", key="JOB-1",
         completed_date="2026-03-02",
         downtime_minutes=180,
         cost="40.00",
@@ -102,8 +101,7 @@ def test_incentive_board_after_calculation(factory: Cli) -> None:
 
 
 def test_new_calculator_families_price_the_story() -> None:
-    load_profile = run_calc(
-        "utility-load-profile",
+    load_profile = run_calc( "utility-load-profile",
         {
             "hourly_kw": "100,200,300,200",
             "demand_rate_cents_per_kw": "500",

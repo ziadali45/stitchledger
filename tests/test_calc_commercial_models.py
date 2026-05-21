@@ -18,8 +18,7 @@ def test_buyer_payment_behaviour_value_weighted() -> None:
     assert str(buyer_payment_result["late_value_pct"]) == "75.00"
     assert str(buyer_payment_result["effective_terms_days"]) == "90.00"
     assert buyer_payment_result["verdict"] == "slow_payer"
-    prompt = run_calc(
-        "buyer-payment-behaviour",
+    prompt = run_calc( "buyer-payment-behaviour",
         {"invoice_days_late": "0,5", "invoice_cents": "100000,100000", "terms_days": "60"},
     )
     assert prompt["verdict"] == "pays_to_terms"
@@ -43,8 +42,7 @@ def test_discount_ladder_margin_tier_reached() -> None:
     assert discount_ladder_result["total_margin_cents"] == 562500
     assert discount_ladder_result["pieces_to_next_tier"] == 4000
     assert discount_ladder_result["verdict"] == "margin_ok"
-    below = run_calc(
-        "discount-ladder-margin",
+    below = run_calc( "discount-ladder-margin",
         {**discount_ladder_params, "quantity": "10000", "cost_cents": "600"},
     )
     assert below["verdict"] == "below_cost"
