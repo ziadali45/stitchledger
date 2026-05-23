@@ -56,7 +56,7 @@ PRODUCTION_REPORTS: tuple[Report, ...] = reports(
     "OR c.gross_weight_kg COLLATE DEC > '25') ORDER BY c.code",
     "carton-fill-by-colour | Cartons and average pieces per carton by colour | SELECT colour, "
     "COUNT(*) AS cartons, SUM(quantity) AS pieces, "
-    "ROUND(SUM(quantity) * 1.0 / COUNT(*), 2) AS pieces_per_carton, "
+    "dec_round(dec_div(SUM(quantity), COUNT(*)), 2) AS pieces_per_carton, "
     "dec_round(dec_sum(gross_weight_kg), 3) AS gross_kg FROM cartons "
     "WHERE status != 'held' GROUP BY colour ORDER BY colour",
     "findings-by-category-severity | Audit findings by category and severity | SELECT "
@@ -147,7 +147,7 @@ PRODUCTION_REPORTS: tuple[Report, ...] = reports(
     "downtime-by-machine-month | Breakdown downtime by machine and month | SELECT "
     "m.code AS machine, m.kind, substr(j.completed_date, 1, 7) AS month, "
     "COUNT(j.id) AS breakdowns, SUM(j.downtime_minutes) AS downtime_minutes, "
-    "ROUND(SUM(j.downtime_minutes) / 60.0, 2) AS downtime_hours, "
+    "dec_round(dec_div(SUM(j.downtime_minutes), 60), 2) AS downtime_hours, "
     "SUM(j.cost_cents) AS cost_cents FROM maintenance_jobs j "
     "JOIN machines m ON m.id = j.machine_id "
     "WHERE j.status = 'done' AND j.kind = 'breakdown' "
