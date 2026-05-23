@@ -138,6 +138,8 @@ def test_finance_compliance_and_planning_reports(factory: Cli, rich_seeded: Cli)
     assert packed[0]["po"] == "PO-1"
     assert packed[0]["pieces"] == 500
     assert packed[0]["cartons"] == 1
+    fill = report(factory, "carton-fill-by-colour")["rows"]
+    assert fill[0]["pieces_per_carton"] == "500.00"
     ageing = report(factory, "invoice-ageing", as_of="2026-05-01")["rows"]
     assert ageing[0]["outstanding_cents"] == 312500
     certs = report(factory, "certificates-expiring", as_of="2026-04-10")["rows"]

@@ -91,23 +91,28 @@ def line_balance(session: Session, style_id: int, *,
 def skill_matrix(session: Session, line_id: int) -> Payload:
     """Operator headcount and average efficiency by skill grade."""
     line = fetch_record(session, "sewing-line", line_id)
+    # Declared SQL aggregates per grade; dec_avg rounds the exact
+    # mean half-up, where float division plus round() banked halves.
     skill_matrix_rows = session.fetchall(
-        "SELECT skill_grade, efficiency_bp, status FROM line_operators WHERE line_id = ?",
+        "SELECT skill_grade, COUNT(*) AS operators,"
+        " SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) AS active,"
+        " dec_avg(CASE WHEN status = 'active' THEN efficiency_bp END, 0)"
+        " AS avg_efficiency_bp FROM line_operators WHERE line_id = ?"
+        " GROUP BY skill_grade",
         (line_id,),
     )
+    by_grade = {str(row["skill_grade"]): row for row in skill_matrix_rows}
     grades: dict[str, dict[str, object]] = {}
     for grade in ("A", "B", "C", "D"):
-        members = [r for r in skill_matrix_rows if r["skill_grade"] == grade]
-        active = [r for r in members if r["status"] == "active"]
-        avg = sum(row_int(r, "efficiency_bp") for r in active) / len(active) if active else 0
+        row = by_grade.get(grade, {})
         grades[grade] = {
-            "operators": len(members),
-            "active": len(active),
-            "avg_efficiency_bp": round(avg),
+            "operators": row_int(row, "operators") if row else 0,
+            "active": row_int(row, "active") if row else 0,
+            "avg_efficiency_bp": int(str(row.get("avg_efficiency_bp") or 0)),
         }
     return {"line": line["code"], "declared_operators": line["operators"],
-        "registered": len(skill_matrix_rows),
-        "active": sum(1 for r in skill_matrix_rows if r["status"] == "active"),
+        "registered": sum(row_int(row, "operators") for row in skill_matrix_rows),
+        "active": sum(row_int(row, "active") for row in skill_matrix_rows),
         "grades": grades,
     }
 
