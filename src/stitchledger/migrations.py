@@ -550,21 +550,40 @@ def check_contiguous() -> None:
         fail("migration_gap", f"migration versions are not contiguous: {versions}")
 
 
-def apply_migrations(conn: sqlite3.Connection) -> int:
-    """Apply pending migrations atomically; return the resulting version."""
-    check_contiguous()
+def _apply_pending(conn: sqlite3.Connection) -> int:
+    """Apply migrations past the version read on this connection.
+
+    The caller owns the transaction: the version is read inside it,
+    so a concurrent migrator that committed first is seen here and
+    its migrations are not replayed.
+    """
     version = current_version(conn)
     for number, statements in MIGRATIONS:
         if number <= version:
             continue
-        conn.execute("BEGIN IMMEDIATE")
-        try:
-            for statement in statements:
-                conn.execute(statement)
-            conn.execute("INSERT INTO schema_meta(version) VALUES (?)", (number,))
-            conn.execute("COMMIT")
-        except BaseException:
-            conn.execute("ROLLBACK")
-            raise
+        for statement in statements:
+            conn.execute(statement)
+        conn.execute("INSERT INTO schema_meta(version) VALUES (?)", (number,))
         version = number
+    return version
+
+
+def apply_migrations(conn: sqlite3.Connection) -> int:
+    """Apply pending migrations atomically; return the resulting version.
+
+    The write lock is taken before the version is read: reading
+    first let two migrators both see a stale version and replay
+    the same DDL. Inside a caller's transaction (init) the pending
+    migrations join that transaction instead of nesting a BEGIN.
+    """
+    check_contiguous()
+    if conn.in_transaction:
+        return _apply_pending(conn)
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        version = _apply_pending(conn)
+    except BaseException:
+        conn.execute("ROLLBACK")
+        raise
+    conn.execute("COMMIT")
     return version
