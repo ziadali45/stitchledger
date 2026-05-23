@@ -5,10 +5,11 @@ from __future__ import annotations
 import os
 import sqlite3
 import stat
+import threading
 from pathlib import Path
 
 import pytest
-from tests.conftest import migration_digest, refused_call
+from tests.conftest import Cli, migration_digest, refused_call
 
 from stitchledger.migrations import LATEST_VERSION, MIGRATIONS, TABLES, check_contiguous
 from stitchledger.store import Session, check_column, check_table, now_iso
@@ -70,6 +71,44 @@ def test_create_migrate_permissions_and_audit(tmp_path: Path) -> None:
         assert counts["buyers"] == 1
         assert set(counts) == TABLES - {"schema_meta"}
     assert stat.S_IMODE(os.stat(path).st_mode) == 0o600
+
+
+def test_concurrent_migrators_apply_once(tmp_path: Path) -> None:
+    path = tmp_path / "race.db"
+    barrier = threading.Barrier(2)
+    versions: list[int] = []
+    failures: list[BaseException] = []
+
+    def migrate() -> None:
+        try:
+            with Session.connect(path, create=True) as session:
+                barrier.wait(timeout=10)
+                versions.append(session.migrate())
+        except BaseException as exc:  # surfaced by the assertion below
+            failures.append(exc)
+
+    threads = [threading.Thread(target=migrate) for _ in range(2)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=30)
+    assert failures == []
+    assert versions == [LATEST_VERSION, LATEST_VERSION]
+    with Session.connect(path) as session:
+        assert session.scalar_int("SELECT COUNT(*) AS n FROM schema_meta") == LATEST_VERSION
+
+
+def test_init_migrate_and_bootstrap_roll_back_together(tmp_path: Path) -> None:
+    runner = Cli(tmp_path / "fresh.db")
+    refused = runner.unusable("init", actor_name="amina", name="x" * 201)
+    assert refused["error"] == "field_too_long"
+    with sqlite3.connect(runner.db_path) as conn:
+        tables = conn.execute(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table'"
+        ).fetchone()
+    assert tables[0] == 0
+    created = runner.ok("init", actor_name="amina", name="Amina")
+    assert created["actor_created"] is True
 
 
 def test_transaction_rollback_and_savepoint(tmp_path: Path) -> None:
