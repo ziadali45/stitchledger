@@ -13,7 +13,7 @@ import os
 import re
 import sqlite3
 from collections.abc import Callable, Iterator, Sequence
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from datetime import datetime, timezone
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from pathlib import Path
@@ -282,6 +282,16 @@ class Session:
         return self._committed_writes
 
     @property
+    def in_transaction(self) -> bool:
+        """Whether SQLite still holds a transaction on this session.
+
+        Depth mirrors this after every commit/rollback attempt, so
+        a failed COMMIT cannot leave depth at zero over a live
+        transaction the next block would try to BEGIN inside.
+        """
+        return self._conn.in_transaction
+
+    @property
     def actor(self) -> str:
         return self._actor
 
@@ -357,11 +367,22 @@ class Session:
             try:
                 yield self
             except BaseException:
-                self._depth = 0
-                self._conn.execute("ROLLBACK")
+                try:
+                    self._conn.execute("ROLLBACK")
+                finally:
+                    self._depth = 1 if self._conn.in_transaction else 0
                 raise
-            self._depth = 0
-            self._conn.execute("COMMIT")
+            try:
+                self._conn.execute("COMMIT")
+            except BaseException:
+                # A failed COMMIT (deferred constraint, busy) leaves
+                # the transaction live; roll it back so depth and
+                # in_transaction agree and the session stays usable.
+                with suppress(sqlite3.Error):
+                    self._conn.execute("ROLLBACK")
+                raise
+            finally:
+                self._depth = 1 if self._conn.in_transaction else 0
             if self._conn.total_changes != changes_before:
                 self._committed_writes += 1
         else:
@@ -371,12 +392,16 @@ class Session:
             try:
                 yield self
             except BaseException:
-                self._depth -= 1
-                self._conn.execute(f"ROLLBACK TO {name}")
-                self._conn.execute(f"RELEASE {name}")
+                try:
+                    self._conn.execute(f"ROLLBACK TO {name}")
+                    self._conn.execute(f"RELEASE {name}")
+                finally:
+                    self._depth -= 1
                 raise
-            self._depth -= 1
-            self._conn.execute(f"RELEASE {name}")
+            try:
+                self._conn.execute(f"RELEASE {name}")
+            finally:
+                self._depth -= 1
 
     def execute(self, sql: str, params: Sequence[Value] | dict[str, Value] = ()) -> sqlite3.Cursor:
         self._require_open()
