@@ -16,6 +16,13 @@ def test_report_total_counts_beyond_limit(factory: Cli) -> None:
     assert full["total"] == page["total"] == len(full["rows"])
 
 
+def test_ageing_report_obeys_runner_limit(factory: Cli) -> None:
+    factory.purchase_order("PO-2", quantity=500)
+    page = factory.ok("report run", name="largest-open-orders", as_of="2026-04-10", limit=1)
+    assert page["total"] == 2
+    assert page["returned"] == 1
+
+
 def test_search_total_counts_beyond_per_entity_limit(factory: Cli) -> None:
     for index in range(3):
         factory.buyer(f"B-S{index}", name=f"Searchable {index}", country="DE")

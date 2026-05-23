@@ -94,6 +94,10 @@ def list_records(session: Session,
         v.require_choice(status, "status", entity.statuses)
     pattern = f"%{v.escape_like(search)}%" if search else ""
     searchable = [name for name in ("code", "name", "colour", "item_code") if entity.field(name)]
+    if search and not searchable:
+        # A search over no searchable field silently answered zero
+        # rows; refuse it the way a status-less status filter does.
+        fail("no_search", f"{entity.name} records have no searchable field", field="search")
     search_sql = "0"
     if searchable:
         search_sql = " OR ".join(f"{name} LIKE ? ESCAPE '\\'" for name in searchable)
@@ -111,6 +115,7 @@ def list_records(session: Session,
     )
     return {"entity": entity.name,
         "total": row_int(total_row, "n"),
+        "returned": len(rows),
         "limit": limit,
         "offset": offset,
         "rows": [present(entity, row) for row in rows],

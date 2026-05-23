@@ -25,7 +25,6 @@ from stitchledger.render import BoardResult, Payload, dated_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
-ACTIVE_BOOKING = ("booked", "confirmed", "loaded")
 OPEN_PO = ("confirmed", "in_production")
 
 
