@@ -35,6 +35,8 @@ def test_complete_job_records_downtime_and_cost(factory: Cli) -> None:
     assert done["downtime_minutes"] == 90
     assert done["cost_cents"] == 2500
     assert done["machine_code"] == "M-1"
+    downtime = report(factory, "downtime-by-machine-month")["rows"]
+    assert downtime[0]["downtime_hours"] == "1.50"
     complete_job_refused = factory.refused(
         "maintenance-job complete",
         key="JOB-1",
