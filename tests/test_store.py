@@ -128,6 +128,29 @@ def test_transaction_rollback_and_savepoint(tmp_path: Path) -> None:
         assert codes == ["B-2"]
 
 
+def test_commit_failure_rolls_back_and_restores_depth(tmp_path: Path) -> None:
+    with Session.connect(tmp_path / "f.db", create=True) as session:
+        session.migrate()
+        session.execute("CREATE TABLE probe_parent (id INTEGER PRIMARY KEY)")
+        session.execute(
+            "CREATE TABLE probe_child (parent_id INTEGER REFERENCES probe_parent(id)"
+            " DEFERRABLE INITIALLY DEFERRED)"
+        )
+        assert session.in_transaction is False
+        with pytest.raises(sqlite3.IntegrityError), session.transaction():
+            assert session.in_transaction is True
+            session.execute("INSERT INTO probe_child(parent_id) VALUES (999)")
+        # The deferred constraint fails at COMMIT; the session must
+        # not sit at depth zero over a still-live transaction.
+        assert session.in_transaction is False
+        assert session.fetchall("SELECT * FROM probe_child") == []
+        with session.transaction():
+            session.execute("INSERT INTO probe_parent(id) VALUES (999)")
+            session.execute("INSERT INTO probe_child(parent_id) VALUES (999)")
+        assert session.in_transaction is False
+        assert session.scalar_int("SELECT COUNT(*) AS n FROM probe_child") == 1
+
+
 def test_update_expect_guard_and_identifiers(tmp_path: Path) -> None:
     with Session.connect(tmp_path / "f.db", create=True) as session:
         session.migrate()
