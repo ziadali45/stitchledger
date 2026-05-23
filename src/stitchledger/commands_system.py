@@ -41,47 +41,52 @@ write = bound("write", mutation=True)
 
 def _init(ctx: Context, values: dict[str, object]) -> Payload:
     session = ctx.db()
-    actor = v.require_code(values["actor_name"], "actor")
-    version = session.migrate()
-    existing = session.fetchone("SELECT code, role, status FROM actors WHERE code = ?", (actor,))
-    if existing is not None and (existing["role"] != "admin" or existing["status"] != "active"):
-        # Init bootstraps an admin; naming an existing non-admin (or
-        # suspended admin) must not report success while leaving the
-        # factory without the administrator the caller asked for.
-        refuse( "actor_not_admin",
-            f"actor {actor!r} already exists as {existing['role']}"
-            f" ({existing['status']}), not an active admin",
-            actor=actor,
-            role=str(existing["role"]),
-            status=str(existing["status"]),
+    # Migrate and bootstrap in one transaction: a refused or
+    # crashed init leaves no half-migrated database behind.
+    with session.transaction():
+        actor = v.require_code(values["actor_name"], "actor")
+        version = session.migrate()
+        existing = session.fetchone(
+            "SELECT code, role, status FROM actors WHERE code = ?", (actor,)
         )
-    created = False
-    if existing is None:
-        session.insert( "actors",
-            {
-                "code": actor,
-                "name": v.require_text(values.get("name") or actor, "name"),
-                "role": "admin",
-                "status": "active",
-                "created_at": now_iso(),
-            },
-            actor=actor,
-            action="actor.bootstrap",
-        )
-        created = True
-    if values.get("factory_name"):
-        require_actor(session, actor, "admin")
-        session.set_setting(
-            "factory_name", v.require_text(values["factory_name"], "factory_name"), actor=actor
-        )
-    return {
-        "database": str(ctx.settings.db_path),
-        "schema_version": version,
-        "actor": actor,
-        "actor_created": created,
-        "actor_role": "admin",
-        "version": __version__,
-    }
+        if existing is not None and (existing["role"] != "admin" or existing["status"] != "active"):
+            # Init bootstraps an admin; naming an existing non-admin (or
+            # suspended admin) must not report success while leaving the
+            # factory without the administrator the caller asked for.
+            refuse( "actor_not_admin",
+                f"actor {actor!r} already exists as {existing['role']}"
+                f" ({existing['status']}), not an active admin",
+                actor=actor,
+                role=str(existing["role"]),
+                status=str(existing["status"]),
+            )
+        created = False
+        if existing is None:
+            session.insert( "actors",
+                {
+                    "code": actor,
+                    "name": v.require_text(values.get("name") or actor, "name"),
+                    "role": "admin",
+                    "status": "active",
+                    "created_at": now_iso(),
+                },
+                actor=actor,
+                action="actor.bootstrap",
+            )
+            created = True
+        if values.get("factory_name"):
+            require_actor(session, actor, "admin")
+            session.set_setting(
+                "factory_name", v.require_text(values["factory_name"], "factory_name"), actor=actor
+            )
+        return {
+            "database": str(ctx.settings.db_path),
+            "schema_version": version,
+            "actor": actor,
+            "actor_created": created,
+            "actor_role": "admin",
+            "version": __version__,
+        }
 
 
 def _health(ctx: Context, values: dict[str, object]) -> tuple[Payload, int]:
