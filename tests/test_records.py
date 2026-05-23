@@ -76,6 +76,7 @@ def test_list_search_pagination_and_like_escape(factory: Cli) -> None:
         factory.buyer(f"B-1{index}", name=f"Buyer {index} 50%_off")
     page = factory.ok("buyer list", limit="2", offset="1")
     assert page["total"] == 6
+    assert page["returned"] == 2
     assert len(page["rows"]) == 2
     found = factory.ok("buyer list", search="50%_off")
     assert found["total"] == 5  # wildcards match literally, not as patterns
@@ -85,6 +86,9 @@ def test_list_search_pagination_and_like_escape(factory: Cli) -> None:
     assert filtered["total"] == 0
     bad_limit = factory.refused("buyer list", limit="9999", expect=2)
     assert bad_limit["error"] == "out_of_range"
+    # Entities with no searchable field refuse search, never zero rows.
+    unsearchable = factory.refused("production-entry list", search="x", expect=2)
+    assert unsearchable["error"] == "no_search"
 
 
 def test_actor_permissions(cli: Cli) -> None:

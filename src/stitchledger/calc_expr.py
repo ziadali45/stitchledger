@@ -269,7 +269,6 @@ MODEL_HELPERS: dict[str, Callable[..., object]] = {
     "enumerate": enumerate,
     "zip": zip,
 }
-MODEL_CALLS = frozenset(MODEL_HELPERS)
 
 _BINARY_OPS: dict[type[ast.operator], Callable[..., object]] = {
     ast.Add: operator.add,

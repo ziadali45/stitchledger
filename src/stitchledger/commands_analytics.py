@@ -86,7 +86,6 @@ from stitchledger.domain_workshop_boards import (
 )
 
 PO = "purchase_orders"
-LINE = "sewing_lines"
 
 
 def analytics_commands() -> list[Command]:
