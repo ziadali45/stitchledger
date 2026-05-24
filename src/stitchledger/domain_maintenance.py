@@ -10,12 +10,12 @@ install date, if none) is older than the stated interval.
 from __future__ import annotations
 
 from datetime import date
-from decimal import Decimal
 
 from stitchledger import validate as v
+from stitchledger.boards import board_row
 from stitchledger.errors import bad_transition, refuse
 from stitchledger.records import fetch_record
-from stitchledger.render import BoardResult, Payload, dated_payload, verdict_payload
+from stitchledger.render import BoardResult, Payload, verdict_payload
 from stitchledger.store import Session, row_int
 
 PREVENTIVE_INTERVAL_DAYS = 90
@@ -60,77 +60,46 @@ def complete_job(session: Session,
     return verdict_payload("done", **done, machine_code=machine["code"])
 
 
-def _machine_rows(session: Session) -> list[Payload]:
-    _machine_rows_rows = session.fetchall(
-        "SELECT m.code, m.name, m.kind, m.installed_date,"
-        " COUNT(j.id) AS jobs_done,"
-        " SUM(CASE WHEN j.kind = 'breakdown' THEN 1 ELSE 0 END) AS breakdowns,"
-        " COALESCE(SUM(j.downtime_minutes), 0) AS downtime_minutes,"
-        " COALESCE(SUM(j.cost_cents), 0) AS cost_cents,"
-        " MAX(CASE WHEN j.kind = 'preventive' THEN j.completed_date END)"
-        " AS last_preventive,"
-        " MIN(CASE WHEN j.kind = 'breakdown' THEN j.completed_date END)"
-        " AS first_breakdown,"
-        " MAX(CASE WHEN j.kind = 'breakdown' THEN j.completed_date END)"
-        " AS last_breakdown"
-        " FROM machines m LEFT JOIN maintenance_jobs j"
-        " ON j.machine_id = m.id AND j.status = 'done'"
-        " WHERE m.status = 'active' GROUP BY m.id ORDER BY m.code"
-    )
-    return [dict(row) for row in _machine_rows_rows]
-
-
-def machine_board(session: Session, *, as_of: str) -> BoardResult:
-    """Per-machine reliability and preventive-due board as of a date."""
-    as_of_date = v.parse_date(as_of, "as_of")
-    board: list[Payload] = []
-    due: list[str] = []
-    for row in _machine_rows(session):
-        breakdowns = int(str(row["breakdowns"] or 0))
-        downtime = int(str(row["downtime_minutes"] or 0))
-        installed = date.fromisoformat(str(row["installed_date"]))
-        last_preventive = row["last_preventive"]
-        preventive_base = date.fromisoformat(str(last_preventive)) if last_preventive else installed
-        days_since_preventive = (as_of_date - preventive_base).days
-        mttr = v.quantize(Decimal(downtime) / breakdowns, "0.01") if breakdowns else None
-        if breakdowns >= 2 and row["first_breakdown"] and row["last_breakdown"]:
-            span = (
-                date.fromisoformat(str(row["last_breakdown"]))
-                - date.fromisoformat(str(row["first_breakdown"]))
-            ).days
-            mtbf_days: Decimal | None = v.quantize(Decimal(span) / (breakdowns - 1), "0.01")
-        else:
-            mtbf_days = None
-        is_due = days_since_preventive > PREVENTIVE_INTERVAL_DAYS
-        if is_due:
-            due.append(str(row["code"]))
-        board.append( { "machine_code": row["code"],
-                "name": row["name"],
-                "kind": row["kind"],
-                "jobs_done": int(str(row["jobs_done"] or 0)),
-                "breakdowns": breakdowns,
-                "downtime_minutes": downtime,
-                "maintenance_cost_cents": int(str(row["cost_cents"] or 0)),
-                "mttr_minutes": mttr,
-                "mtbf_days": mtbf_days,
-                "last_preventive": last_preventive,
-                "days_since_preventive": days_since_preventive,
-                "preventive_due": is_due,
-            }
-        )
+def _machine_board_derived(session: Session, *, as_of: date) -> dict[str, object]:
+    """Open and overdue job counts the per-machine rows cannot state."""
     open_jobs = session.fetch_aggregate(
         "SELECT COUNT(*) AS open_jobs,"
         " SUM(CASE WHEN scheduled_date < ? THEN 1 ELSE 0 END) AS overdue"
         " FROM maintenance_jobs WHERE status IN ('scheduled','in_progress')",
-        (as_of_date.isoformat(),),
+        (as_of.isoformat(),),
     )
-    return ("maintenance_due" if due else "covered"), dated_payload( as_of,
-        preventive_interval_days=PREVENTIVE_INTERVAL_DAYS,
-        machines=board,
-        preventive_due=due,
-        open_jobs=row_int(open_jobs, "open_jobs"),
-        overdue_jobs=int(str(open_jobs["overdue"] or 0)),
-    )
+    return {"preventive_interval_days": PREVENTIVE_INTERVAL_DAYS,
+        "open_job_count": row_int(open_jobs, "open_jobs"),
+        "overdue_job_count": int(str(open_jobs["overdue"] or 0))}
+
+
+machine_board = board_row(
+    "machine_board",
+    "SELECT m.code, m.name, m.kind, m.installed_date,"
+    " COUNT(j.id) AS jobs_done,"
+    " SUM(CASE WHEN j.kind = 'breakdown' THEN 1 ELSE 0 END) AS breakdowns,"
+    " COALESCE(SUM(j.downtime_minutes), 0) AS downtime_minutes,"
+    " COALESCE(SUM(j.cost_cents), 0) AS cost_cents,"
+    " MAX(CASE WHEN j.kind = 'preventive' THEN j.completed_date END) AS last_preventive,"
+    " MIN(CASE WHEN j.kind = 'breakdown' THEN j.completed_date END) AS first_breakdown,"
+    " MAX(CASE WHEN j.kind = 'breakdown' THEN j.completed_date END) AS last_breakdown"
+    " FROM machines m LEFT JOIN maintenance_jobs j"
+    " ON j.machine_id = m.id AND j.status = 'done'"
+    " WHERE m.status = 'active' GROUP BY m.id ORDER BY m.code",
+    "machine_code=code; name; kind; jobs_done; breakdowns=breakdowns or 0;"
+    " downtime_minutes; maintenance_cost_cents=cost_cents;"
+    " mttr_minutes=q(dec(downtime_minutes) / breakdowns, '0.01') if breakdowns else None;"
+    " mtbf_days=q(dec(between(first_breakdown, last_breakdown)) / (breakdowns - 1), '0.01')"
+    " if breakdowns >= 2 and first_breakdown and last_breakdown else None;"
+    " last_preventive; days_since_preventive=days_since(last_preventive or installed_date);"
+    " preventive_due=days_since_preventive > preventive_interval_days",
+    "'maintenance_due' if n_where('preventive_due', True) else 'covered'",
+    "preventive_interval_days=preventive_interval_days;"
+    " preventive_due=names_where('preventive_due', True, 'machine_code');"
+    " open_jobs=open_job_count; overdue_jobs=overdue_job_count",
+    derive_fn=_machine_board_derived,
+    doc="Per-machine reliability and preventive-due board as of a date.",
+)
 
 
 def machine_history(session: Session, machine_id: int) -> BoardResult:

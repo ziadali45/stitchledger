@@ -63,7 +63,7 @@ def test_subcontract_board_overdue(factory: Cli) -> None:
     assert board["overdue"] == ["SUB-1"]
     assert board["total_outstanding"] == 300
     assert board["total_payable_cents"] == 16000
-    assert board["open_orders"][0]["days_late"] == 5
+    assert board["rows"][0]["days_late"] == 5
     rows = report(factory, "subcontract-by-vendor")["rows"]
     assert rows[0]["vendor"] == "PrintCo"
     assert rows[0]["payable_cents"] == 16000

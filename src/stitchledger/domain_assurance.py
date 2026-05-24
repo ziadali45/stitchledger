@@ -17,51 +17,23 @@ from stitchledger import domain_dispatch as dd
 from stitchledger import validate as v
 from stitchledger.boards import board_row
 from stitchledger.records import fetch_record
-from stitchledger.render import BoardResult, Payload, dated_payload
+from stitchledger.render import BoardResult, dated_payload
 from stitchledger.store import Session, row_int
 
-
-def certificate_expiry(session: Session, *, as_of: date, warn_days: int = 90) -> Payload:
-    """Every live certificate with days to expiry and warning state."""
-    warn = v.require_range(v.parse_int(warn_days, "warn_days"), "warn_days", 1, 730)
-    certificate_expiry_rows = session.fetchall(
-        "SELECT code, kind, issuer, scope, expiry_date, status FROM certificates"
-        " WHERE status != 'revoked' ORDER BY expiry_date, code"
-    )
-    certificates: list[Payload] = []
-    expired = expiring = 0
-    for row in certificate_expiry_rows:
-        expiry = v.parse_date(row["expiry_date"], "expiry_date")
-        certificate_expiry_days = (expiry - as_of).days
-        if row["status"] == "expired" or certificate_expiry_days < 0:
-            certificate_expiry_state = "expired"
-            expired += 1
-        elif certificate_expiry_days <= warn:
-            certificate_expiry_state = "expiring"
-            expiring += 1
-        else:
-            certificate_expiry_state = "valid"
-        certificates.append(
-            {
-                "code": row["code"],
-                "kind": row["kind"],
-                "issuer": row["issuer"],
-                "scope": row["scope"],
-                "expiry_date": expiry.isoformat(),
-                "days_to_expiry": certificate_expiry_days,
-                "status": row["status"],
-                "state": certificate_expiry_state,
-            }
-        )
-    certificate_expiry_verdict = (
-        "expired_present" if expired else "expiring_soon" if expiring else "all_valid"
-    )
-    return dated_payload( as_of, warn_days=warn,
-        certificates=certificates,
-        expired=expired,
-        expiring=expiring,
-        verdict=certificate_expiry_verdict,
-    )
+certificate_expiry = board_row(
+    "certificate_expiry",
+    "SELECT code, kind, issuer, scope, expiry_date, status FROM certificates"
+    " WHERE status != 'revoked' ORDER BY expiry_date, code",
+    "code; kind; issuer; scope; expiry_date; days_to_expiry=days_to(expiry_date); status;"
+    " state='expired' if status == 'expired' or days_to_expiry < 0"
+    " else 'expiring' if days_to_expiry <= warn_days else 'valid'",
+    "'expired_present' if n_where('state', 'expired')"
+    " else 'expiring_soon' if n_where('state', 'expiring') else 'all_valid'",
+    "warn_days=warn_days; expired=n_where('state', 'expired');"
+    " expiring=n_where('state', 'expiring')",
+    board_params="warn_days:int=90:1..730",
+    doc="Every live certificate with days to expiry and warning state.",
+)
 
 
 def buyer_compliance(session: Session, buyer_id: int, *, as_of: date) -> BoardResult:

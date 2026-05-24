@@ -130,6 +130,7 @@ def _entry_helpers(entries: list[Payload]) -> dict[str, object]:
         "names_where": lambda field, value, name: [
             entry[name] for entry in entries if entry.get(field) == value
         ],
+        "sorted_unique": lambda values: sorted(set(values)),
         "first_where": lambda field, value: next(
             (entry for entry in entries if entry.get(field) == value), None
         ),

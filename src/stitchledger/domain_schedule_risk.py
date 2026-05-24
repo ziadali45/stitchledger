@@ -11,129 +11,69 @@ approach cutoff short of packed quantity.
 from __future__ import annotations
 
 from datetime import date
-from decimal import Decimal
 
 from stitchledger import domain_dispatch as dd
-from stitchledger import validate as v
 from stitchledger.boards import board_row
 from stitchledger.domain_booking_risk import booking_cutoff_board
 from stitchledger.domain_dispatch import OPEN_PO_WHERE
-from stitchledger.render import BoardResult, Payload
-from stitchledger.store import Session, row_int
+from stitchledger.store import Session
 
 
-def tna_slippage_board(session: Session, *, as_of: date) -> BoardResult:
-    """TNA task slippage by owner, with overdue and blocked tasks named.
+def _tna_slippage_derived(session: Session, *, as_of: date) -> dict[str, object]:
+    """Blocked and overdue tasks named, behind the per-owner rows."""
+    at_risk_rows = session.fetchall(
+        "SELECT po.code AS po, po.ship_date, t.name AS task,"  # noqa: S608
+        " COALESCE(NULLIF(t.owner, ''), 'unassigned') AS owner,"
+        " t.planned_date, t.status,"
+        " MAX(CAST(julianday(?) - julianday(t.planned_date) AS INTEGER), 0) AS days_overdue"
+        " FROM tna_tasks t JOIN purchase_orders po ON po.id = t.po_id" + OPEN_PO_WHERE +
+        " AND (t.status = 'blocked'"
+        "   OR (t.status = 'pending' AND t.planned_date < ?))"
+        " ORDER BY t.planned_date, po.code, t.name",
+        (as_of.isoformat(), as_of.isoformat()),
+    )
+    return {"at_risk": [dict(row) for row in at_risk_rows]}
+
+
+tna_slippage_board = board_row(
+    "tna_slippage_board",
+    "SELECT COALESCE(NULLIF(t.owner, ''), 'unassigned') AS owner,"  # noqa: S608
+    " COUNT(*) AS tasks,"
+    " SUM(CASE WHEN t.status = 'done' THEN 1 ELSE 0 END) AS done,"
+    " SUM(CASE WHEN t.status = 'pending' THEN 1 ELSE 0 END) AS pending,"
+    " SUM(CASE WHEN t.status = 'blocked' THEN 1 ELSE 0 END) AS blocked,"
+    " SUM(CASE WHEN t.status = 'waived' THEN 1 ELSE 0 END) AS waived,"
+    " SUM(CASE WHEN t.status IN ('pending', 'blocked') AND t.planned_date < ?"
+    "   THEN 1 ELSE 0 END) AS overdue,"
+    " SUM(CASE WHEN t.status IN ('pending', 'blocked')"
+    "   AND t.planned_date >= ? AND t.planned_date <= date(?, '+7 days')"
+    "   THEN 1 ELSE 0 END) AS due_7d,"
+    " SUM(CASE WHEN t.status = 'done' AND t.done_date IS NOT NULL"
+    "   AND t.done_date > t.planned_date THEN 1 ELSE 0 END) AS late_done,"
+    " dec_avg(CASE WHEN t.status = 'done' AND t.done_date IS NOT NULL"
+    "   AND t.done_date > t.planned_date"
+    "   THEN CAST(julianday(t.done_date) - julianday(t.planned_date) AS INTEGER) END)"
+    "   AS avg_late_days"
+    " FROM tna_tasks t JOIN purchase_orders po ON po.id = t.po_id" + OPEN_PO_WHERE +
+    " GROUP BY owner ORDER BY overdue DESC, blocked DESC, owner",
+    "owner; tasks; done; pending; blocked; waived; overdue; due_7d; late_done;"
+    " avg_late_days=str(q(dec(avg_late_days))) if avg_late_days is not None else None;"
+    " completion_pct=pct_text(done, tasks - waived);"
+    " state='blocked_present' if blocked else 'overdue_present' if overdue"
+    " else 'due_soon' if due_7d else 'on_track'",
+    "'blocked_present' if total('blocked') else 'overdue_present' if total('overdue')"
+    " else 'due_soon' if total('due_7d') else 'tna_on_track' if entries else 'no_tasks'",
+    "owners=len(entries); tasks=total('tasks'); blocked=total('blocked');"
+    " overdue=total('overdue'); due_7d=total('due_7d'); at_risk=at_risk",
+    derive_fn=_tna_slippage_derived,
+    doc="""TNA task slippage by owner, with overdue and blocked tasks named.
 
     Completion excludes waived tasks from the denominator. A done
     task with a done date after its planned date counts as late, and
     average slip is measured over late completions only, so one late
     task is not diluted by every punctual one.
-    """
-    day = as_of.isoformat()
-    tna_slippage_rows = session.fetchall(
-        "SELECT COALESCE(NULLIF(t.owner, ''), 'unassigned') AS owner,"  # noqa: S608
-        " COUNT(*) AS tasks,"
-        " SUM(CASE WHEN t.status = 'done' THEN 1 ELSE 0 END) AS done,"
-        " SUM(CASE WHEN t.status = 'pending' THEN 1 ELSE 0 END) AS pending,"
-        " SUM(CASE WHEN t.status = 'blocked' THEN 1 ELSE 0 END) AS blocked,"
-        " SUM(CASE WHEN t.status = 'waived' THEN 1 ELSE 0 END) AS waived,"
-        " SUM(CASE WHEN t.status IN ('pending', 'blocked') AND t.planned_date < ?"
-        "   THEN 1 ELSE 0 END) AS overdue,"
-        " SUM(CASE WHEN t.status IN ('pending', 'blocked')"
-        "   AND t.planned_date >= ? AND t.planned_date <= date(?, '+7 days')"
-        "   THEN 1 ELSE 0 END) AS due_7d,"
-        " SUM(CASE WHEN t.status = 'done' AND t.done_date IS NOT NULL"
-        "   AND t.done_date > t.planned_date THEN 1 ELSE 0 END) AS late_done,"
-        " dec_avg(CASE WHEN t.status = 'done' AND t.done_date IS NOT NULL"
-        "   AND t.done_date > t.planned_date"
-        "   THEN CAST(julianday(t.done_date) - julianday(t.planned_date)"
-        "     AS INTEGER) END)"
-        "   AS avg_late_days"
-        " FROM tna_tasks t JOIN purchase_orders po ON po.id = t.po_id" + OPEN_PO_WHERE +
-        " GROUP BY owner ORDER BY overdue DESC, blocked DESC, owner",
-        (day, day, day),
-    )
-    tna_slippage_entries: list[Payload] = []
-    for row in tna_slippage_rows:
-        tasks = row_int(row, "tasks")
-        done = row_int(row, "done")
-        waived = row_int(row, "waived")
-        if row_int(row, "blocked"):
-            tna_slippage_state = "blocked_present"
-        elif row_int(row, "overdue"):
-            tna_slippage_state = "overdue_present"
-        elif row_int(row, "due_7d"):
-            tna_slippage_state = "due_soon"
-        else:
-            tna_slippage_state = "on_track"
-        tna_slippage_entries.append(
-            {
-                "owner": row["owner"],
-                "tasks": tasks,
-                "done": done,
-                "pending": row_int(row, "pending"),
-                "blocked": row_int(row, "blocked"),
-                "waived": waived,
-                "overdue": row_int(row, "overdue"),
-                "due_7d": row_int(row, "due_7d"),
-                "late_done": row_int(row, "late_done"),
-                "avg_late_days": (
-                    str(v.quantize(Decimal(str(row["avg_late_days"]))))
-                    if row["avg_late_days"] is not None
-                    else None
-                ),
-                "completion_pct": v.percent_text(done, tasks - waived),
-                "state": tna_slippage_state,
-            }
-        )
-    at_risk_rows = session.fetchall(
-        "SELECT po.code AS po, po.ship_date, t.name AS task,"  # noqa: S608
-        " COALESCE(NULLIF(t.owner, ''), 'unassigned') AS owner,"
-        " t.planned_date, t.status"
-        " FROM tna_tasks t JOIN purchase_orders po ON po.id = t.po_id" + OPEN_PO_WHERE +
-        " AND (t.status = 'blocked'"
-        "   OR (t.status = 'pending' AND t.planned_date < ?))"
-        " ORDER BY t.planned_date, po.code, t.name",
-        (day,),
-    )
-    at_risk: list[Payload] = []
-    for row in at_risk_rows:
-        planned = v.parse_date(row["planned_date"], "planned_date")
-        at_risk.append(
-            {
-                "po": row["po"],
-                "ship_date": row["ship_date"],
-                "task": row["task"],
-                "owner": row["owner"],
-                "planned_date": row["planned_date"],
-                "status": row["status"],
-                "days_overdue": max((as_of - planned).days, 0),
-            }
-        )
-    blocked = sum(int(str(row["blocked"])) for row in tna_slippage_entries)
-    overdue = sum(int(str(row["overdue"])) for row in tna_slippage_entries)
-    due_soon = sum(int(str(row["due_7d"])) for row in tna_slippage_entries)
-    if blocked:
-        tna_slippage_verdict = "blocked_present"
-    elif overdue:
-        tna_slippage_verdict = "overdue_present"
-    elif due_soon:
-        tna_slippage_verdict = "due_soon"
-    elif tna_slippage_entries:
-        tna_slippage_verdict = "tna_on_track"
-    else:
-        tna_slippage_verdict = "no_tasks"
-    return tna_slippage_verdict, {
-        "as_of": day,
-        "owners": len(tna_slippage_entries),
-        "tasks": sum(int(str(row["tasks"])) for row in tna_slippage_entries),
-        "blocked": blocked,
-        "overdue": overdue,
-        "due_7d": due_soon,
-        "rows": tna_slippage_entries,
-        "at_risk": at_risk,
-    }
+    """,
+)
 
 
 amendment_queue_board = board_row(
