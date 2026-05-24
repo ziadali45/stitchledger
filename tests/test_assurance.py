@@ -14,14 +14,14 @@ def test_certificate_expiry_states(factory: Cli) -> None:
     assert certificate_expiry_result["verdict"] == "expired_present"
     assert certificate_expiry_result["expired"] == 1
     assert certificate_expiry_result["expiring"] == 1
-    by_code = {row["code"]: row for row in certificate_expiry_result["certificates"]}
+    by_code = {row["code"]: row for row in certificate_expiry_result["rows"]}
     assert by_code["CERT-1"]["days_to_expiry"] == 26
     assert by_code["CERT-1"]["state"] == "expiring"
     assert by_code["CERT-2"]["days_to_expiry"] == -19
     assert by_code["CERT-2"]["state"] == "expired"
     assert by_code["CERT-3"]["state"] == "valid"
     # Sorted by expiry: the lapsed certificate leads.
-    assert certificate_expiry_result["certificates"][0]["code"] == "CERT-2"
+    assert certificate_expiry_result["rows"][0]["code"] == "CERT-2"
 
 
 def test_certificate_expiry_warn_window(factory: Cli) -> None:

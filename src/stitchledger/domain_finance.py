@@ -6,6 +6,7 @@ from datetime import date
 
 from stitchledger import domain_dispatch as dd
 from stitchledger import validate as v
+from stitchledger.boards import board_row
 from stitchledger.domain_quality import require_releasable
 from stitchledger.errors import bad_transition, refuse
 from stitchledger.records import create_record, fetch_record, resolve_ref
@@ -114,9 +115,56 @@ def buyer_exposure(session: Session, buyer_id: int) -> Payload:
     }
 
 
-def invoice_dunning_board(
-    session: Session, *, as_of: date, escalation_days: int = 30, hold_days: int = 60) -> Payload:
-    """Unpaid invoices as a dunning action queue, oldest debt first.
+
+def _dunning_thresholds(
+    session: Session, *, as_of: date, escalation_days: int, hold_days: int
+) -> dict[str, object]:
+    """Refuse unordered dunning thresholds before the board runs."""
+    if hold_days <= escalation_days:
+        refuse("bad_thresholds", "hold_days must exceed escalation_days so stages stay ordered")
+    return {}
+
+
+invoice_dunning_board = board_row(
+    "invoice_dunning_board",
+    "SELECT i.code AS invoice, b.code AS buyer, po.code AS po,"
+    " i.due_date, i.status, i.amount_cents, i.paid_cents,"
+    " i.amount_cents - i.paid_cents AS outstanding_cents,"
+    " CAST(julianday(?) - julianday(i.due_date) AS INTEGER) AS days_overdue"
+    " FROM invoices i JOIN buyers b ON b.id = i.buyer_id"
+    " JOIN purchase_orders po ON po.id = i.po_id"
+    " WHERE i.status IN ('issued', 'part_paid', 'overdue')"
+    " AND i.amount_cents > i.paid_cents"
+    " ORDER BY days_overdue DESC, outstanding_cents DESC, i.code",
+    "invoice; buyer; po; due_date; status; amount_cents; paid_cents; outstanding_cents;"
+    " outstanding_usd=v.format_money(outstanding_cents); days_overdue;"
+    " stage='hold_shipment' if days_overdue >= hold_days"
+    " else 'escalation' if days_overdue >= escalation_days"
+    " else 'reminder' if days_overdue >= 0 else 'current';"
+    " next_action='hold further shipments pending payment or security'"
+    " if stage == 'hold_shipment' else 'escalate to buyer finance contact with statement'"
+    " if stage == 'escalation' else 'send payment reminder with invoice copy'"
+    " if stage == 'reminder' else 'no action until due date'",
+    "'shipment_hold_recommended' if n_where('stage', 'hold_shipment')"
+    " else 'escalation_present' if n_where('stage', 'escalation')"
+    " else 'reminders_due' if n_where('stage', 'reminder') else 'collections_current'",
+    "escalation_days=escalation_days; hold_days=hold_days; open_invoices=len(entries);"
+    " total_outstanding_cents=total('outstanding_cents');"
+    " overdue_outstanding_cents=total('outstanding_cents')"
+    " - total_where('stage', 'current', 'outstanding_cents');"
+    " stage_counts={'current': n_where('stage', 'current'),"
+    " 'reminder': n_where('stage', 'reminder'),"
+    " 'escalation': n_where('stage', 'escalation'),"
+    " 'hold_shipment': n_where('stage', 'hold_shipment')};"
+    " stage_outstanding_cents={"
+    "'current': total_where('stage', 'current', 'outstanding_cents'),"
+    " 'reminder': total_where('stage', 'reminder', 'outstanding_cents'),"
+    " 'escalation': total_where('stage', 'escalation', 'outstanding_cents'),"
+    " 'hold_shipment': total_where('stage', 'hold_shipment', 'outstanding_cents')};"
+    " hold_buyers=sorted_unique(names_where('stage', 'hold_shipment', 'buyer'))",
+    board_params="escalation_days:int=30:1..365; hold_days:int=60:2..730",
+    derive_fn=_dunning_thresholds,
+    doc="""Unpaid invoices as a dunning action queue, oldest debt first.
 
     Ageing buckets total the receivables; this board names the next
     action per invoice. Days past due place each outstanding invoice
@@ -125,83 +173,6 @@ def invoice_dunning_board(
     amounts rather than a bucket total nobody acts on. Paid and void
     invoices never enter the queue, and part payments reduce the
     outstanding figure the stage is judged on.
-    """
-    escalation = v.require_range(
-        v.parse_int(escalation_days, "escalation_days"), "escalation_days", 1, 365
-    )
-    hold = v.require_range(v.parse_int(hold_days, "hold_days"), "hold_days", 2, 730)
-    if hold <= escalation:
-        refuse("bad_thresholds", "hold_days must exceed escalation_days so stages stay ordered")
-    dunning_rows = session.fetchall(
-        "SELECT i.code AS invoice, b.code AS buyer, po.code AS po,"
-        " i.due_date, i.status, i.amount_cents, i.paid_cents,"
-        " i.amount_cents - i.paid_cents AS outstanding_cents,"
-        " CAST(julianday(?) - julianday(i.due_date) AS INTEGER) AS days_overdue"
-        " FROM invoices i JOIN buyers b ON b.id = i.buyer_id"
-        " JOIN purchase_orders po ON po.id = i.po_id"
-        " WHERE i.status IN ('issued', 'part_paid', 'overdue')"
-        " AND i.amount_cents > i.paid_cents"
-        " ORDER BY days_overdue DESC, outstanding_cents DESC, i.code",
-        (as_of.isoformat(),),
-    )
-    entries: list[Payload] = []
-    stage_counts = {"current": 0, "reminder": 0, "escalation": 0, "hold_shipment": 0}
-    stage_cents = dict.fromkeys(stage_counts, 0)
-    hold_buyers: list[str] = []
-    for dunning_row in dunning_rows:
-        days = row_int(dunning_row, "days_overdue")
-        outstanding = row_int(dunning_row, "outstanding_cents")
-        if days >= hold:
-            stage = "hold_shipment"
-            action = "hold further shipments pending payment or security"
-            if str(dunning_row["buyer"]) not in hold_buyers:
-                hold_buyers.append(str(dunning_row["buyer"]))
-        elif days >= escalation:
-            stage = "escalation"
-            action = "escalate to buyer finance contact with statement"
-        elif days >= 0:
-            stage = "reminder"
-            action = "send payment reminder with invoice copy"
-        else:
-            stage = "current"
-            action = "no action until due date"
-        stage_counts[stage] += 1
-        stage_cents[stage] += outstanding
-        entries.append(
-            {
-                "invoice": dunning_row["invoice"],
-                "buyer": dunning_row["buyer"],
-                "po": dunning_row["po"],
-                "due_date": dunning_row["due_date"],
-                "status": dunning_row["status"],
-                "amount_cents": row_int(dunning_row, "amount_cents"),
-                "paid_cents": row_int(dunning_row, "paid_cents"),
-                "outstanding_cents": outstanding,
-                "outstanding_usd": v.format_money(outstanding),
-                "days_overdue": days,
-                "stage": stage,
-                "next_action": action,
-            }
-        )
-    verdict = (
-        "shipment_hold_recommended"
-        if stage_counts["hold_shipment"]
-        else "escalation_present"
-        if stage_counts["escalation"]
-        else "reminders_due"
-        if stage_counts["reminder"]
-        else "collections_current"
-    )
-    return dated_payload( as_of, verdict=verdict,
-        escalation_days=escalation,
-        hold_days=hold,
-        open_invoices=len(entries),
-        total_outstanding_cents=sum(stage_cents.values()),
-        overdue_outstanding_cents=sum(
-            cents for stage, cents in stage_cents.items() if stage != "current"
-        ),
-        stage_counts=stage_counts,
-        stage_outstanding_cents=stage_cents,
-        hold_buyers=sorted(hold_buyers),
-        rows=entries,
-    )
+    """,
+)
+

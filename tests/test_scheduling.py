@@ -186,7 +186,7 @@ def test_consolidation_groups_by_buyer_week(factory: Cli) -> None:
     book(factory)
     plan = factory.ok("schedule consolidation", as_of="2026-03-20")
     assert plan["consolidatable_groups"] == 1
-    group = plan["groups"][0]
+    group = plan["rows"][0]
     assert group["orders"] == 2
     assert group["quantity"] == 1500
     assert group["booked"] == 1

@@ -21,7 +21,7 @@ from stitchledger.domain_dispatch import OPEN_PO_WHERE
 from stitchledger.domain_quality import shipment_release_check
 from stitchledger.errors import refuse
 from stitchledger.records import create_record, fetch_record, transition_record
-from stitchledger.render import BoardResult, Payload, dated_payload
+from stitchledger.render import BoardResult, Payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
@@ -200,40 +200,27 @@ def quote_comparison(session: Session, po_id: int, *, cbm: str, as_of: date) -> 
     }
 
 
-def consolidation_plan(session: Session, *, as_of: date) -> Payload:
-    """Open orders grouped by buyer and ship week for consolidation.
+
+consolidation_plan = board_row(
+    "consolidation_plan",
+    "SELECT b.code AS buyer_code, strftime('%Y-W%W', po.ship_date) AS ship_week,"
+    " COUNT(*) AS orders, SUM(po.quantity) AS quantity,"
+    " SUM(CASE WHEN bk.id IS NOT NULL THEN 1 ELSE 0 END) AS booked,"
+    " MIN(bk.cutoff_date) AS earliest_cutoff, MIN(po.ship_date) AS first_ship_date"
+    + dd.ORDER_BUYER_FROM_SQL +
+    " LEFT JOIN shipment_bookings bk ON bk.po_id = po.id"
+    "   AND bk.status IN ('booked', 'confirmed', 'loaded')"
+    " WHERE po.status IN ('confirmed', 'in_production') AND po.ship_date >= ?"
+    " GROUP BY b.code, ship_week ORDER BY ship_week, b.code",
+    "buyer_code; ship_week; orders; quantity; booked; earliest_cutoff;"
+    " first_ship_date; consolidatable=orders > 1",
+    "'planned' if entries else 'empty'",
+    "consolidatable_groups=n_where('consolidatable', True)",
+    doc="""Open orders grouped by buyer and ship week for consolidation.
 
     Orders for one buyer leaving in the same ISO week are candidates for
     one container; the plan shows quantity, booked share and the earliest
     cutoff in each group so a forwarder call can cover the group.
-    """
-    consolidation_rows = session.fetchall(
-        "SELECT b.code AS buyer_code, strftime('%Y-W%W', po.ship_date) AS ship_week,"
-        " COUNT(*) AS orders, SUM(po.quantity) AS quantity,"
-        " SUM(CASE WHEN bk.id IS NOT NULL THEN 1 ELSE 0 END) AS booked,"
-        " MIN(bk.cutoff_date) AS earliest_cutoff, MIN(po.ship_date) AS first_ship_date"
-        + dd.ORDER_BUYER_FROM_SQL +
-        " LEFT JOIN shipment_bookings bk ON bk.po_id = po.id"
-        "   AND bk.status IN ('booked', 'confirmed', 'loaded')"
-        " WHERE po.status IN ('confirmed', 'in_production') AND po.ship_date >= ?"
-        " GROUP BY b.code, ship_week ORDER BY ship_week, b.code",
-        (as_of.isoformat(),),
-    )
-    groups = [
-        {
-            "buyer_code": row["buyer_code"],
-            "ship_week": row["ship_week"],
-            "orders": row_int(row, "orders"),
-            "quantity": row_int(row, "quantity"),
-            "booked": row_int(row, "booked"),
-            "earliest_cutoff": row["earliest_cutoff"],
-            "first_ship_date": row["first_ship_date"],
-            "consolidatable": row_int(row, "orders") > 1,
-        }
-        for row in consolidation_rows
-    ]
-    return dated_payload( as_of,
-        groups=groups,
-        consolidatable_groups=sum(1 for g in groups if g["consolidatable"]),
-        verdict="planned" if groups else "empty",
-    )
+    """,
+)
+
