@@ -196,7 +196,7 @@ def test_trade_risk_reports(factory: Cli) -> None:
     assert row["po_value_cents"] == 937500
     assert row["scheduled_cents"] == 750000
     assert row["unscheduled_cents"] == 187500
-    assert row["coverage_pct"] == 80.0
+    assert row["coverage_pct"] == "80.00"
     assert row["overdue_cents"] == 187500
     certificate(factory, "CERT-SOCIAL", "social_audit", "2026-03-01")
     certificate(factory, "CERT-ORGANIC", "organic", "2026-05-15")
