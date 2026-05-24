@@ -6,6 +6,25 @@ semantic versioning; the package version has one source of truth in
 
 ## Unreleased
 
+Verified-fix pass: seven insight reports (cutting progress, carton
+shipment cover, invoice shipment lag, roll order allocation,
+bookings by carrier, shade-lot depth, remnant recovery) pre-aggregate
+child rows so two children no longer multiply parent sums; the
+sewing-line skill matrix averages half-up in declared SQL and two
+production ratios divide in exact Decimal text; migrations read the
+schema version under the write lock and init migrates and bootstraps
+in one transaction; transaction depth restores after commit or
+rollback, with a failed commit rolled back; ageing reports obey the
+runner limit instead of a hard-coded cap, entity lists state
+`returned`, and searching an entity with no searchable field refuses
+`no_search`. Seven read-only boards (certificate expiry, invoice
+dunning, consolidation, subcontract, machine, freight quotes, TNA
+slippage) are declared `board_row` rows; the first four now answer
+their entries under the shared `rows` key. Duplicate-extra fell to
+3,677 (filtered 6.90%, repeated blocks and near-duplicate pairs
+zero) against the unchanged 800 ceiling; the gate remains red on
+extra and is stated plainly.
+
 Order depth adds 30 order, buyer, style and tech-pack calculators
 (ship-window load, buyer cadence, matrix balance, colourway and
 size tails, amendment churn, buyer concentration, penalty and

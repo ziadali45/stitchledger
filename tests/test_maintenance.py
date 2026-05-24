@@ -68,7 +68,7 @@ def test_machine_board_mtbf_mttr_and_due(factory: Cli) -> None:
     board = factory.negative("machine", "board", "--as-of", "2026-03-20")
     assert board["verdict"] == "maintenance_due"
     assert board["preventive_due"] == ["M-1"]
-    first = board["machines"][0]
+    first = board["rows"][0]
     assert first["breakdowns"] == 2
     assert first["downtime_minutes"] == 180
     assert first["mttr_minutes"] == "90.00"
@@ -80,7 +80,7 @@ def test_machine_board_mtbf_mttr_and_due(factory: Cli) -> None:
     complete(factory, "JOB-3", "2026-03-20", 45, cost="15.00")
     board = factory.ok("machine board", as_of="2026-03-20")
     assert board["verdict"] == "covered"
-    assert board["machines"][0]["last_preventive"] == "2026-03-20"
+    assert board["rows"][0]["last_preventive"] == "2026-03-20"
 
 
 def test_machine_history_and_reports(factory: Cli) -> None:
