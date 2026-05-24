@@ -14,9 +14,9 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.domain_dispatch import OPEN_PO_WHERE
+from stitchledger.boards import declared_rows
 from stitchledger.records import fetch_record
-from stitchledger.render import BoardResult, Payload
+from stitchledger.render import BoardResult
 from stitchledger.store import Session, row_int
 
 # Declared completion factors: share of unit price earned per stage.
@@ -80,34 +80,24 @@ def wip_value(session: Session, po_id: int) -> BoardResult:
 def wip_board(session: Session, *, limit: int = 50) -> BoardResult:
     """Open orders with bundle pieces pivoted by stage."""
     cap = v.require_range(v.parse_int(limit, "limit"), "limit", 1, 500)
-    wip_board_orders = session.fetchall(
-        "SELECT id, code, quantity, ship_date, status FROM purchase_orders"
-        " WHERE status IN ('confirmed', 'in_production')"
-        " ORDER BY ship_date, code LIMIT ?",
+    stage_sums = ", ".join(
+        f"COALESCE(SUM(CASE WHEN b.stage = '{stage}' THEN b.quantity ELSE 0 END), 0)"
+        f" AS {stage}_pieces"
+        for stage in STAGE_FACTORS
+    )
+    return declared_rows(session,
+        "SELECT po.code AS purchase_order, po.status, po.quantity, po.ship_date,"  # noqa: S608
+        " COALESCE(SUM(b.quantity), 0) AS bundled_pieces, " + stage_sums +
+        " FROM purchase_orders po"
+        " LEFT JOIN cut_plans cp ON cp.po_id = po.id"
+        " LEFT JOIN bundles b ON b.cut_plan_id = cp.id"
+        " WHERE po.status IN ('confirmed', 'in_production')"
+        " GROUP BY po.id, po.code, po.status, po.quantity, po.ship_date"
+        " ORDER BY po.ship_date, po.code LIMIT ?",
         (cap,),
+        "purchase_order;status;quantity;ship_date;bundled_pieces;"
+        "bundled_pct=pct_text(bundled_pieces, quantity);"
+        + ";".join(f"{stage}_pieces" for stage in STAGE_FACTORS),
+        "'board' if entries else 'no_open_orders'",
+        "open_orders=len(entries)",
     )
-    stage_rows = session.fetchall(
-        "SELECT cp.po_id AS po_id, b.stage, COALESCE(SUM(b.quantity), 0) AS pieces"  # noqa: S608
-        " FROM bundles b JOIN cut_plans cp ON cp.id = b.cut_plan_id"
-        " JOIN purchase_orders po ON po.id = cp.po_id" + OPEN_PO_WHERE +
-        " GROUP BY cp.po_id, b.stage"
-    )
-    pieces_by_order: dict[int, dict[str, int]] = {}
-    for row in stage_rows:
-        pieces_by_order.setdefault(row_int(row, "po_id"), {})[str(row["stage"])] = row_int(
-            row, "pieces"
-        )
-    board: list[Payload] = []
-    for order in wip_board_orders:
-        stages = pieces_by_order.get(row_int(order, "id"), {})
-        bundled = sum(stages.values())
-        board.append( { "purchase_order": order["code"],
-                "status": order["status"],
-                "quantity": row_int(order, "quantity"),
-                "ship_date": order["ship_date"],
-                "bundled_pieces": bundled,
-                "bundled_pct": v.percent_text(bundled, row_int(order, "quantity")),
-                **{f"{stage}_pieces": stages.get(stage, 0) for stage in STAGE_FACTORS},
-            }
-        )
-    return ("board" if board else "no_open_orders"), {"open_orders": len(board), "rows": board}
