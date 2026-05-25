@@ -142,7 +142,9 @@ def test_exposure_projection(factory: Cli) -> None:
     assert exposure_projection_row["accrued_cents"] == 12500
     assert exposure_projection_row["next_week_cents"] == 6250
     assert exposure_projection_row["cap_cents"] == 62500
-    assert exposure_projection_payload["total_open_usd"] == "125.00"
+    assert exposure_projection_payload["total_open_by_currency"] == {"USD": 12500}
+    assert exposure_projection_row["open_amount"] == "125.00"
+    assert exposure_projection_row["currency"] == "USD"
 
 
 def test_penalty_reports(factory: Cli) -> None:

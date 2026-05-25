@@ -137,6 +137,12 @@ def _entry_helpers(entries: list[Payload]) -> dict[str, object]:
         "counts_by": lambda field: { value: sum(1 for entry in entries if entry.get(field) == value)
             for value in dict.fromkeys(entry[field] for entry in entries)
         },
+        # Sum one field grouped by another: cross-currency money
+        # totals state per-currency sums, never one mixed total.
+        "totals_by": lambda field, summed: {
+            value: _total([e for e in entries if e.get(field) == value])(summed)
+            for value in sorted({str(e[field]) for e in entries})
+        },
     }
 
 

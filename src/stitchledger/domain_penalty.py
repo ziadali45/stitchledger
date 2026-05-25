@@ -66,7 +66,6 @@ def _insert_accrual(session: Session,
     )
     record["po_code"] = order["code"]
     record["cumulative_cents"] = amount
-    record["amount_usd"] = v.format_money(amount - prior)
     return record
 
 
@@ -175,7 +174,7 @@ def _penalty_exposure_derived(session: Session, *, as_of: date) -> dict[str, obj
 
 penalty_exposure = board_row(
     "penalty_exposure",
-    "SELECT po.code AS po_code, b.code AS buyer_code, po.ship_date,"
+    "SELECT po.code AS po_code, b.code AS buyer_code, b.currency, po.ship_date,"
     " po.quantity * po.unit_price_cents AS order_value_cents,"
     " po.penalty_bp_per_week,"
     " COALESCE(SUM(CASE WHEN pa.status = 'accrued'"
@@ -189,10 +188,10 @@ penalty_exposure = board_row(
     " WHERE po.penalty_bp_per_week > 0"
     " AND po.status IN ('confirmed', 'in_production', 'shipped')"
     " GROUP BY po.id ORDER BY po.ship_date, po.code",
-    "po_code; buyer_code; ship_date; order_value_cents; weeks_accrued;"
+    "po_code; buyer_code; currency; ship_date; order_value_cents; weeks_accrued;"
     " accrued_cents; invoiced_cents; waived_cents;"
     " open_cents=accrued_cents + invoiced_cents;"
-    " open_usd=v.format_money(open_cents);"
+    " open_amount=v.format_money(open_cents);"
     " _cap=min(order_value_cents * cap_bp / 10000,"
     "   order_value_cents * penalty_bp_per_week * 10000 / 10000);"
     " _next=min(order_value_cents * penalty_bp_per_week"
@@ -202,8 +201,7 @@ penalty_exposure = board_row(
     " next_week_cents=int(q(_next, '1')) - int(q(_prior, '1'));"
     " cap_cents=int(q(_cap, '1'))",
     "'exposure' if total('open_cents') else 'clear'",
-    "total_open_cents=total('open_cents');"
-    " total_open_usd=v.format_money(total('open_cents'))",
+    "total_open_by_currency=totals_by('currency', 'open_cents')",
     derive_fn=_penalty_exposure_derived,
     doc="Open penalty exposure by order with next-week projection.",
 )
@@ -233,7 +231,6 @@ def issue_debit_note(session: Session, raw: dict[str, object], *, actor: str) ->
             )
         note["po_code"] = issue_debit_order["code"]
         note["accruals_invoiced"] = len(accrued)
-        note["amount_usd"] = v.format_money(issue_debit_total)
         return note
 
 

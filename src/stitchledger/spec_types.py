@@ -200,6 +200,10 @@ class Entity:
     # finance/fabric/production/quality/admin entity reads under
     # that same permission, so a viewer never reads finance).
     read_permission: str = ""
+    # Cents fields are the buyer's currency (order price, invoice,
+    # LC, penalty, debit note, price amendment), not factory USD:
+    # present() labels them with the buyer currency, never *_usd.
+    buyer_money: bool = False
     has_created_at: bool = True
     # Fields owned by a domain command (derived verdicts, paid amounts,
     # inspected metres): generic create/update never accepts them.

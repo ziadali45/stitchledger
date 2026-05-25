@@ -101,11 +101,12 @@ OPERATIONS_REPORTS: tuple[Report, ...] = reports(
     "FROM audit_findings WHERE status = 'open' GROUP BY severity "
     "ORDER BY overdue DESC, severity",
     "invoice-collection-by-month | Invoiced, collected and outstanding by issue month | "
-    "SELECT substr(issued_date, 1, 7) AS issue_month, COUNT(*) AS invoices, "
-    "SUM(amount_cents) AS invoiced_cents, SUM(paid_cents) AS collected_cents, "
-    "SUM(amount_cents - paid_cents) AS outstanding_cents, "
-    + rt.pct("SUM(paid_cents)", "SUM(amount_cents)", "collected_pct")
-    + "FROM invoices GROUP BY issue_month ORDER BY issue_month DESC",
+    "SELECT b.currency, substr(i.issued_date, 1, 7) AS issue_month, COUNT(*) AS invoices, "
+    "SUM(i.amount_cents) AS invoiced_cents, SUM(i.paid_cents) AS collected_cents, "
+    "SUM(i.amount_cents - i.paid_cents) AS outstanding_cents, "
+    + rt.pct("SUM(i.paid_cents)", "SUM(i.amount_cents)", "collected_pct")
+    + "FROM invoices i JOIN buyers b ON b.id=i.buyer_id "
+    "GROUP BY b.currency, issue_month ORDER BY issue_month DESC",
     "cost-category-share | Recorded cost actuals by category with share | SELECT "  # noqa: S608
     "category, COUNT(*) AS entries, COUNT(DISTINCT po_id) AS orders, "
     "SUM(amount_cents) AS amount_cents, "

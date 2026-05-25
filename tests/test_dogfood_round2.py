@@ -129,7 +129,7 @@ def test_round2_shipment_to_cash_and_refusals(factory: Cli, tmp_path: Path) -> N
     )
     assert exported["rows"] == 1
     assert export_path.read_bytes() == (
-        b"status,orders,pieces,value_cents\r\nconfirmed,1,1000,625000\r\n"
+        b"currency,status,orders,pieces,value_cents\r\nUSD,confirmed,1,1000,625000\r\n"
     )
 
     unknown = factory.refused("fabric supplier-scorecard", supplier="Ghost Ltd")

@@ -21,9 +21,11 @@ ORDER_DEPTH_REPORTS: tuple[Report, ...] = ( reports(
         "FROM buyers b JOIN purchase_orders po ON po.buyer_id = b.id "
         "GROUP BY b.currency, po.status ORDER BY b.currency, po.status",
         "ord-ship-month-status | Orders, pieces and value by ship month and status | SELECT "
-        "substr(ship_date, 1, 7) AS ship_month, status, COUNT(*) AS orders, "
-        "SUM(quantity) AS pieces, SUM(quantity * unit_price_cents) AS value_cents "
-        "FROM purchase_orders GROUP BY ship_month, status ORDER BY ship_month, status",
+        "b.currency, "
+        "substr(po.ship_date, 1, 7) AS ship_month, po.status, COUNT(*) AS orders, "
+        "SUM(po.quantity) AS pieces, SUM(po.quantity * po.unit_price_cents) AS value_cents "
+        "FROM purchase_orders po JOIN buyers b ON b.id=po.buyer_id GROUP BY b.currency, "
+        "ship_month, po.status ORDER BY ship_month, po.status",
         "ord-lead-time-band | Orders and mean unit price by order lead-time band | SELECT "
         "CASE WHEN julianday(ship_date) - julianday(order_date) <= 60 THEN 'le60' "
         "WHEN julianday(ship_date) - julianday(order_date) <= 90 THEN '61-90' "

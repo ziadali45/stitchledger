@@ -78,11 +78,12 @@ PLANNING_REPORTS: tuple[Report, ...] = ( reports(
         "po.quantity, po.quantity * po.unit_price_cents AS value_cents "
         "FROM purchase_orders po WHERE po.status IN ('confirmed','in_production') "
         "ORDER BY po.ship_date, po.code",
-        "plan-ship-horizon-load | Open order pieces and value by ship month | SELECT "
-        "substr(ship_date, 1, 7) AS ship_month, COUNT(*) AS orders, "
-        "SUM(quantity) AS pieces, SUM(quantity * unit_price_cents) AS value_cents "
-        "FROM purchase_orders WHERE status IN ('confirmed','in_production') "
-        "GROUP BY ship_month ORDER BY ship_month",
+        "plan-ship-horizon-load | Open order pieces and value by ship month | SELECT b.currency, "
+        "substr(po.ship_date, 1, 7) AS ship_month, COUNT(*) AS orders, "
+        "SUM(po.quantity) AS pieces, SUM(po.quantity * po.unit_price_cents) AS value_cents "
+        "FROM purchase_orders po JOIN buyers b ON b.id=po.buyer_id WHERE po.status IN "
+        "('confirmed','in_production') "
+        "GROUP BY b.currency, ship_month ORDER BY ship_month",
         "plan-tna-blocked-age | Blocked milestones with days past planned date | SELECT "
         "po.code AS po, t.name, t.owner, t.planned_date, "
         "CAST(julianday(:as_of) - julianday(t.planned_date) AS INTEGER) AS days_past_planned "

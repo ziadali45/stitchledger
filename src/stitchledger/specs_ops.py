@@ -52,7 +52,7 @@ OPS_ENTITIES: tuple[Entity, ...] = entities(
     "invoice | code buyer_id:ref=buyers po_id:ref=purchase_orders amount_cents:cents "
     "issued_date:date due_date:date paid_cents:cents=0 "
     "status:status=issued/part_paid/paid/overdue/void | issued>part_paid,paid,overdue,void "
-    "part_paid>paid,overdue overdue>part_paid,paid paid> void> | create=finance "
+    "part_paid>paid,overdue overdue>part_paid,paid paid> void> | create=finance money=buyer "
     "guarded=paid_cents guarded_to=part_paid,paid validators=invoice_floor",
     "certificate | code "
     "kind:choice=social_audit/quality_system/organic/recycled/chemical/fire_safety@social_audit "

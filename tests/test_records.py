@@ -68,7 +68,8 @@ def test_reference_resolution_and_missing_ref(factory: Cli) -> None:
         "PO-2", buyer_id="1", style_id="1", quantity="10", unit_price_cents="1.00"
     )
     assert by_id["buyer_id"] == 1
-    assert by_id["unit_price_usd"] == "1.00"
+    assert by_id["unit_price_amount"] == "1.00" and by_id["currency"] == "USD"
+    assert "unit_price_usd" not in by_id
 
 
 def test_list_search_pagination_and_like_escape(factory: Cli) -> None:

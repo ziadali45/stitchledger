@@ -56,7 +56,8 @@ def test_order_and_style_reports(factory: Cli) -> None:
     seed(factory)
     rows = report(factory, "orders-by-buyer-status")["rows"]
     assert rows == [
-        {"buyer": "B-01", "status": "confirmed", "orders": 1, "pieces": 1000, "value_cents": 625000}
+        {"currency": "USD", "buyer": "B-01", "status": "confirmed", "orders": 1,
+         "pieces": 1000, "value_cents": 625000}
     ]
     order_and_styles = report(factory, "style-order-book")["rows"]
     assert order_and_styles[0]["style"] == "ST-100"

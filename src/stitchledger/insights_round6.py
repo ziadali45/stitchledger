@@ -107,11 +107,13 @@ ROUND6_REPORTS: tuple[Report, ...] = reports(
     "method, strftime('%Y-%m', ship_date) AS ship_month, COUNT(*) AS shipments, "
     "SUM(quantity) AS pieces FROM shipments WHERE status != 'cancelled' "
     "GROUP BY method, ship_month ORDER BY ship_month, pieces DESC",
-    "invoice-unpaid-by-due-month | Unpaid invoice balance by due month | SELECT "  # noqa: S608
-    "strftime('%Y-%m', due_date) AS due_month, COUNT(*) AS invoices, "
-    "SUM(amount_cents) AS invoiced_cents, SUM(paid_cents) AS paid_cents, "
-    "SUM(amount_cents - paid_cents) AS unpaid_cents FROM invoices "
-    "WHERE status IN ('issued','part_paid','overdue') " + rt.DUE_MONTH_GROUP,
+    "invoice-unpaid-by-due-month | Unpaid invoice balance by due month | SELECT b.currency, "  # noqa: S608
+    "strftime('%Y-%m', i.due_date) AS due_month, COUNT(*) AS invoices, "
+    "SUM(i.amount_cents) AS invoiced_cents, SUM(i.paid_cents) AS paid_cents, "
+    "SUM(i.amount_cents - i.paid_cents) AS unpaid_cents FROM invoices i JOIN buyers b ON "
+    "b.id=i.buyer_id "
+    "WHERE i.status IN ('issued','part_paid','overdue') " + "GROUP BY b.currency, due_month ORDER "
+    "BY due_month",
     "certificate-scope-expiry | Certificates by scope with nearest expiry | SELECT "
     "kind, scope, COUNT(*) AS certificates, MIN(expiry_date) AS nearest_expiry, "
     + rt.CERT_EXPIRED_SUM + "FROM certificates GROUP BY kind, scope ORDER BY nearest_expiry",

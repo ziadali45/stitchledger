@@ -29,11 +29,11 @@ VELOCITY_REPORTS: tuple[Report, ...] = reports(
     "dec_round(dec_sum(gross_weight_kg), 1) AS gross_kg, "
     "dec_avg(quantity) AS avg_pieces_per_carton "
     "FROM cartons GROUP BY colour ORDER BY pieces DESC, colour",
-    "invoice-velocity-by-month | Invoices billed and paid by issue month | SELECT "
-    "substr(issued_date, 1, 7) AS issue_month, COUNT(*) AS invoices, "
-    "SUM(amount_cents) AS billed_cents, SUM(paid_cents) AS paid_cents "
-    "FROM invoices WHERE status != 'void' "
-    "GROUP BY issue_month ORDER BY issue_month DESC",
+    "invoice-velocity-by-month | Invoices billed and paid by issue month | SELECT b.currency, "
+    "substr(i.issued_date, 1, 7) AS issue_month, COUNT(*) AS invoices, "
+    "SUM(i.amount_cents) AS billed_cents, SUM(i.paid_cents) AS paid_cents "
+    "FROM invoices i JOIN buyers b ON b.id=i.buyer_id WHERE i.status != 'void' "
+    "GROUP BY b.currency, issue_month ORDER BY issue_month DESC",
     "style-velocity-by-category-month | Orders by style category and order month | SELECT "
     "s.category, substr(po.order_date, 1, 7) AS order_month, "
     "COUNT(po.id) AS orders, SUM(po.quantity) AS pieces " + STYLE_ORDER_FROM +
@@ -81,15 +81,16 @@ VELOCITY_REPORTS: tuple[Report, ...] = reports(
     "carton-size-concentration | Cartons concentrated by size mix | SELECT "
     "size_mix, COUNT(*) AS cartons, SUM(quantity) AS pieces, "
     + rt.GROSS_KG_SUM + "FROM cartons GROUP BY size_mix ORDER BY pieces DESC, size_mix",
-    "invoice-status-concentration | Invoices concentrated by status | SELECT "
-    "status, COUNT(*) AS invoices, SUM(amount_cents) AS billed_cents, "
-    "SUM(paid_cents) AS paid_cents FROM invoices "
-    "GROUP BY status ORDER BY billed_cents DESC, status",
-    "style-order-concentration | Orders concentrated by style | SELECT "
+    "invoice-status-concentration | Invoices concentrated by status | SELECT b.currency, "
+    "i.status, COUNT(*) AS invoices, SUM(i.amount_cents) AS billed_cents, "
+    "SUM(i.paid_cents) AS paid_cents FROM invoices i JOIN buyers b ON b.id=i.buyer_id "
+    "GROUP BY b.currency, i.status ORDER BY billed_cents DESC, i.status",
+    "style-order-concentration | Orders concentrated by style | SELECT b.currency, "
     "s.code AS style, s.category, COUNT(po.id) AS orders, "
     "SUM(po.quantity) AS pieces, "
     "SUM(po.quantity * po.unit_price_cents) AS value_cents " + STYLE_ORDER_FROM +
-    "GROUP BY s.code, s.category ORDER BY value_cents DESC, style",
+    "JOIN buyers b ON b.id=po.buyer_id GROUP BY b.currency, s.code, s.category ORDER BY "
+    "value_cents DESC, style",
     "roll-supplier-concentration | Fabric stock concentrated by supplier | SELECT "
     "supplier, COUNT(*) AS rolls, dec_round(dec_sum(length_m), 1) AS length_m, "
     "SUM(CASE WHEN status = 'available' THEN 1 ELSE 0 END) AS available_rolls "
