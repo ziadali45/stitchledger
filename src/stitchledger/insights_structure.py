@@ -32,6 +32,7 @@ STRUCTURE_REPORTS: tuple[Report, ...] = reports(
     "size_mix, COUNT(*) AS cartons, SUM(quantity) AS pieces, "
     + rt.GROSS_KG_SUM + "FROM cartons GROUP BY size_mix ORDER BY cartons DESC, size_mix",
     "invoice-terms-band-by-buyer | Buyer count and open value by payment terms band | SELECT "
+    "b.currency, "
     "CASE WHEN b.payment_terms_days <= 30 THEN '30_or_less' "
     "WHEN b.payment_terms_days <= 60 THEN '31_to_60' "
     "WHEN b.payment_terms_days <= 90 THEN '61_to_90' ELSE 'over_90' END AS terms_band, "
@@ -39,7 +40,7 @@ STRUCTURE_REPORTS: tuple[Report, ...] = reports(
     "SUM(po.quantity * po.unit_price_cents) AS order_value_cents "
     "FROM buyers b LEFT JOIN purchase_orders po ON po.buyer_id = b.id "
     "AND po.status NOT IN ('closed', 'cancelled') "
-    "GROUP BY terms_band ORDER BY order_value_cents DESC",
+    "GROUP BY b.currency, terms_band ORDER BY order_value_cents DESC",
     "style-smv-band-open-orders | Open orders by style SMV band | SELECT "
     "CASE WHEN s.smv_minutes COLLATE DEC < '10' THEN 'under_10' "
     "WHEN s.smv_minutes COLLATE DEC < '20' THEN '10_to_20' "
@@ -149,11 +150,12 @@ STRUCTURE_REPORTS: tuple[Report, ...] = reports(
     "dec_round(dec_max(mr.consumption), 2) AS max_consumption, "
     "dec_round(dec_min(mr.consumption), 2) AS min_consumption, " + rt.METER_COST_SUM +
     rt.METER_READING_FROM + rt.METER_KIND_GROUP,
-    "order-status-pipeline | Orders and value by status pipeline stage | SELECT "
-    "status, COUNT(*) AS orders, SUM(quantity) AS pieces, "
-    "SUM(quantity * unit_price_cents) AS value_cents, "
-    "MIN(ship_date) AS earliest_ship, MAX(ship_date) AS latest_ship "
-    "FROM purchase_orders GROUP BY status ORDER BY value_cents DESC, status",
+    "order-status-pipeline | Orders and value by status pipeline stage | SELECT b.currency, "
+    "po.status, COUNT(*) AS orders, SUM(po.quantity) AS pieces, "
+    "SUM(po.quantity * po.unit_price_cents) AS value_cents, "
+    "MIN(po.ship_date) AS earliest_ship, MAX(po.ship_date) AS latest_ship "
+    "FROM purchase_orders po JOIN buyers b ON b.id=po.buyer_id GROUP BY b.currency, po.status "
+    "ORDER BY value_cents DESC, po.status",
     "production-line-status-mix | Sewing lines by status with operators | SELECT "
     "sl.status, COUNT(DISTINCT sl.id) AS lines, "
     "COUNT(DISTINCT lo.operator_code) AS operators "
@@ -165,10 +167,11 @@ STRUCTURE_REPORTS: tuple[Report, ...] = reports(
     "carton-status-flow | Cartons by status with pieces and weight | SELECT "
     "status, COUNT(*) AS cartons, SUM(quantity) AS pieces, "
     + rt.GROSS_KG_SUM + "FROM cartons GROUP BY status ORDER BY pieces DESC, status",
-    "invoice-status-flow | Invoices by status with billed and paid | SELECT "
-    "status, COUNT(*) AS invoices, SUM(amount_cents) AS billed_cents, "
-    "SUM(paid_cents) AS paid_cents, " + rt.OUTSTANDING_SUM +
-    "FROM invoices GROUP BY status ORDER BY billed_cents DESC, status",
+    "invoice-status-flow | Invoices by status with billed and paid | SELECT b.currency, "
+    "i.status, COUNT(*) AS invoices, SUM(i.amount_cents) AS billed_cents, "
+    "SUM(i.paid_cents) AS paid_cents, " + rt.OUTSTANDING_SUM +
+    "FROM invoices i JOIN buyers b ON b.id=i.buyer_id GROUP BY b.currency, i.status ORDER BY "
+    "billed_cents DESC, i.status",
     "style-category-status-mix | Styles "
     "by category with order cover | SELECT " + rt.STYLE_CATEGORY_COUNT +
     "COALESCE(SUM(po.quantity), 0) AS pieces " + rt.STYLE_ORDER_LEFT_FROM +
@@ -214,13 +217,14 @@ STRUCTURE_REPORTS: tuple[Report, ...] = reports(
     "WHEN quantity < 100 THEN '50_to_100' ELSE '100_plus' END AS quantity_band, "
     "COUNT(*) AS cartons, SUM(quantity) AS pieces "
     "FROM cartons GROUP BY quantity_band ORDER BY pieces DESC",
-    "invoice-value-bands | Invoices by value band | SELECT "
-    "CASE WHEN amount_cents < 100000 THEN 'under_1000' "
-    "WHEN amount_cents < 500000 THEN '1000_to_5000' "
-    "WHEN amount_cents < 2000000 THEN '5000_to_20000' ELSE '20000_plus' END AS value_band, "
-    "COUNT(*) AS invoices, SUM(amount_cents) AS billed_cents, "
-    "SUM(paid_cents) AS paid_cents FROM invoices WHERE status != 'void' "
-    "GROUP BY value_band ORDER BY billed_cents DESC",
+    "invoice-value-bands | Invoices by value band | SELECT b.currency, "
+    "CASE WHEN i.amount_cents < 100000 THEN 'under_1000' "
+    "WHEN i.amount_cents < 500000 THEN '1000_to_5000' "
+    "WHEN i.amount_cents < 2000000 THEN '5000_to_20000' ELSE '20000_plus' END AS value_band, "
+    "COUNT(*) AS invoices, SUM(i.amount_cents) AS billed_cents, "
+    "SUM(i.paid_cents) AS paid_cents FROM invoices i JOIN buyers b ON b.id=i.buyer_id WHERE "
+    "i.status != 'void' "
+    "GROUP BY b.currency, value_band ORDER BY billed_cents DESC",
     "price-bands-by-category | Orders by unit-price band and category | SELECT "
     "s.category, CASE WHEN po.unit_price_cents < 300 THEN 'under_3' "
     "WHEN po.unit_price_cents < 700 THEN '3_to_7' "

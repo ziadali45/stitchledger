@@ -191,7 +191,7 @@ def test_trade_risk_reports(factory: Cli) -> None:
     milestone(factory, "LC-3", 4000, "2026-07-01", po="PO-2")
     coverage = factory.ok("report run", name="lc-coverage-by-buyer", as_of="2026-03-31")
     (row,) = coverage["rows"]
-    assert row["buyer"] == "B-01"
+    assert row["buyer"] == "B-01" and row["currency"] == "USD"
     assert row["open_orders"] == 2
     assert row["po_value_cents"] == 937500
     assert row["scheduled_cents"] == 750000

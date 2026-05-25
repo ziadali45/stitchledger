@@ -1,6 +1,7 @@
 """Input validation: one home for parsing and range rules.
 
-Every parser fails loudly with a typed error. Money is integer USD cents;
+Every parser fails loudly with a typed error. Money is integer cents
+(buyer currency for buyer-linked rows, USD for factory money);
 decimal quantities (metres, minutes, kilograms) are exact ``Decimal`` and
 are stored as text so no binary float ever touches a quantity. Decimal
 text is plain notation only (``12``, ``12.5``, ``-0.5``): underscores,

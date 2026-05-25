@@ -88,13 +88,13 @@ PIPELINE_REPORTS: tuple[Report, ...] = reports(
     "WHERE c.status = 'packed' AND NOT EXISTS "
     "(SELECT 1 FROM shipment_cartons sc WHERE sc.carton_id = c.id) "
     "ORDER BY age_days DESC, carton",
-    "invoices-unpaid-age-buckets | Unpaid invoice value by overdue age bucket | SELECT "
-    "CASE WHEN julianday(:as_of) - julianday(due_date) <= 0 THEN 'current' "
-    "WHEN julianday(:as_of) - julianday(due_date) <= 30 THEN '1_30' "
-    "WHEN julianday(:as_of) - julianday(due_date) <= 60 THEN '31_60' "
+    "invoices-unpaid-age-buckets | Unpaid invoice value by overdue age bucket | SELECT b.currency, "
+    "CASE WHEN julianday(:as_of) - julianday(i.due_date) <= 0 THEN 'current' "
+    "WHEN julianday(:as_of) - julianday(i.due_date) <= 30 THEN '1_30' "
+    "WHEN julianday(:as_of) - julianday(i.due_date) <= 60 THEN '31_60' "
     "ELSE 'over_60' END AS age_bucket, COUNT(*) AS invoices, " + rt.OUTSTANDING_SUM +
-    "FROM invoices WHERE status NOT IN ('paid', 'void') "
-    "GROUP BY age_bucket ORDER BY outstanding_cents DESC",
+    "FROM invoices i JOIN buyers b ON b.id=i.buyer_id WHERE i.status NOT IN ('paid', 'void') "
+    "GROUP BY b.currency, age_bucket ORDER BY outstanding_cents DESC",
     "certificates-by-kind-status | Certificates by kind and status with soonest expiry | SELECT "
     "kind, status, COUNT(*) AS certificates, MIN(expiry_date) AS soonest_expiry "
     "FROM certificates GROUP BY kind, status ORDER BY soonest_expiry, kind",

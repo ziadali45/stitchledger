@@ -118,7 +118,7 @@ def list_records(session: Session,
         "returned": len(rows),
         "limit": limit,
         "offset": offset,
-        "rows": [present(entity, row) for row in rows],
+        "rows": [present(entity, row, session) for row in rows],
     }
 
 

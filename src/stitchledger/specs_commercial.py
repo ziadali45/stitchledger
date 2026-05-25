@@ -10,12 +10,12 @@ COMMERCIAL_ENTITIES: tuple[Entity, ...] = entities(
     "amount_cents:cents=0 accrued_date:date waiver_reason? "
     "status:status=accrued/invoiced/waived/settled | accrued>invoiced,waived invoiced>settled "
     "waived> settled> | create=finance guarded=amount_cents,waiver_reason "
-    "guarded_to=invoiced,waived,settled validators=penalty_reassign",
+    "guarded_to=invoiced,waived,settled validators=penalty_reassign money=buyer",
     "debit-note | code po_id:ref=purchase_orders amount_cents:cents=0 paid_cents:cents=0 "
     "reason?:text=late+delivery+penalty issued_date:date "
     "status:status=issued/accepted/disputed/settled | issued>accepted,disputed "
     "accepted>settled,disputed disputed>accepted settled> | create=finance "
-    "guarded=amount_cents,paid_cents guarded_to=settled validators=debit_reassign",
+    "guarded=amount_cents,paid_cents guarded_to=settled validators=debit_reassign money=buyer",
     "sample | code style_id:ref=styles po_id?:ref=purchase_orders "
     "kind:choice=proto/fit/pp/size_set/shipment@fit sent_date:date due_date:date "
     "round_no:nonneg=1 decision_date? decided_by? comments? "
@@ -36,7 +36,7 @@ COMMERCIAL_ENTITIES: tuple[Entity, ...] = entities(
     "order-amendment | code po_id:ref=purchase_orders kind:choice=quantity/price/ship_date "
     "new_quantity?:pos new_price_cents?:cents new_ship_date? reason? "
     "status:status=proposed/approved/applied/rejected | proposed>approved,rejected "
-    "approved>applied,rejected applied> rejected> | guarded_to=approved,applied",
+    "approved>applied,rejected applied> rejected> | guarded_to=approved,applied money=buyer",
     "subcontract-order | code po_id:ref=purchase_orders vendor "
     "process:choice=sewing/embroidery/printing/washing/finishing quantity:pos "
     "rate_cents_per_piece:cents sent_date:date due_date:date received_qty:nonneg=0 "

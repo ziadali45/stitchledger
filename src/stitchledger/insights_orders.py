@@ -10,13 +10,17 @@ from stitchledger.insights_production import PRODUCTION_REPORTS
 from stitchledger.report_types import Report, pct, reports
 
 _ORDER_ROWS: tuple[Report, ...] = reports(
-    "orders-by-status | Purchase orders and value by status | SELECT status, COUNT(*) AS "
-    "orders, SUM(quantity) AS pieces, SUM(quantity * unit_price_cents) AS value_cents FROM "
-    "purchase_orders GROUP BY status ORDER BY status",
-    "buyer-order-book | Open order value by buyer | SELECT b.code AS buyer, COUNT(po.id) AS "
+    "orders-by-status | Purchase orders and value by status | SELECT b.currency, po.status, "
+    "COUNT(*) AS "
+    "orders, SUM(po.quantity) AS pieces, SUM(po.quantity * po.unit_price_cents) AS value_cents "
+    "FROM "
+    "purchase_orders po JOIN buyers b ON b.id=po.buyer_id GROUP BY b.currency, po.status ORDER BY "
+    "po.status",
+    "buyer-order-book | Open order value by buyer | SELECT b.currency, b.code AS buyer, "
+    "COUNT(po.id) AS "
     "orders, SUM(po.quantity) AS pieces, SUM(po.quantity * po.unit_price_cents) AS value_cents "
     "FROM buyers b JOIN purchase_orders po ON po.buyer_id = b.id WHERE po.status IN "
-    "('confirmed','in_production') GROUP BY b.code ORDER BY value_cents DESC",
+    "('confirmed','in_production') GROUP BY b.currency, b.code ORDER BY value_cents DESC",
     "shipments-due | Open orders by ship date from as-of | SELECT code AS po, ship_date, "
     "quantity, status, CAST(julianday(ship_date) - julianday(:as_of) AS INTEGER) AS "
     "days_to_ship FROM purchase_orders WHERE status IN ('confirmed','in_production') ORDER BY "
@@ -73,11 +77,14 @@ _ORDER_ROWS: tuple[Report, ...] = reports(
     "shipment-schedule | Booked and moving shipments | SELECT s.code AS shipment, po.code AS "
     "po, s.ship_date, s.method, s.quantity, s.status FROM shipments s JOIN purchase_orders po "
     "ON po.id = s.po_id WHERE s.status IN ('booked','loaded','in_transit') ORDER BY s.ship_date ",
-    "invoice-ageing | Outstanding invoices by due bucket | SELECT CASE WHEN julianday(:as_of) - "
-    "julianday(due_date) <= 0 THEN 'current' WHEN julianday(:as_of) - julianday(due_date) <= 30 "
-    "THEN '1_30' WHEN julianday(:as_of) - julianday(due_date) <= 60 THEN '31_60' ELSE 'over_60' "
-    "END AS bucket, COUNT(*) AS invoices, SUM(amount_cents - paid_cents) AS outstanding_cents "
-    "FROM invoices WHERE status IN ('issued','part_paid','overdue') GROUP BY bucket ORDER BY "
+    "invoice-ageing | Outstanding invoices by due bucket | SELECT b.currency, CASE WHEN "
+    "julianday(:as_of) - "
+    "julianday(i.due_date) <= 0 THEN 'current' WHEN julianday(:as_of) - julianday(i.due_date) <= "
+    "30 "
+    "THEN '1_30' WHEN julianday(:as_of) - julianday(i.due_date) <= 60 THEN '31_60' ELSE 'over_60' "
+    "END AS bucket, COUNT(*) AS invoices, SUM(i.amount_cents - i.paid_cents) AS outstanding_cents "
+    "FROM invoices i JOIN buyers b ON b.id=i.buyer_id WHERE i.status IN "
+    "('issued','part_paid','overdue') GROUP BY b.currency, bucket ORDER BY "
     "bucket",
     "certificates-expiring | Certificates expiring within 90 days of as-of | SELECT code, kind, "
     "issuer, expiry_date, status, CAST(julianday(expiry_date) - julianday(:as_of) AS INTEGER) "

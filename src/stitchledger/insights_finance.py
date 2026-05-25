@@ -50,10 +50,12 @@ FINANCE_REPORTS: tuple[Report, ...] = reports(
     "line, lo.skill_grade, COUNT(*) AS operators, dec_avg(lo.efficiency_bp) AS "
     "avg_efficiency_bp FROM line_operators lo JOIN sewing_lines sl ON sl.id = lo.line_id WHERE "
     "lo.status = 'active' GROUP BY sl.code, lo.skill_grade ORDER BY sl.code, lo.skill_grade ",
-    "buyer-payment-behaviour | Invoiced, paid and outstanding by buyer | SELECT b.code AS "
+    "buyer-payment-behaviour | Invoiced, paid and outstanding by buyer | SELECT b.currency, b.code "
+    "AS "
     "buyer, SUM(i.amount_cents) AS invoiced_cents, SUM(i.paid_cents) AS paid_cents, "
     "SUM(i.amount_cents - i.paid_cents) AS outstanding_cents FROM buyers b JOIN invoices i ON "
-    "i.buyer_id = b.id WHERE i.status != 'void' GROUP BY b.code ORDER BY outstanding_cents DESC ",
+    "i.buyer_id = b.id WHERE i.status != 'void' GROUP BY b.currency, b.code ORDER BY "
+    "outstanding_cents DESC ",
     "cut-plan-efficiency | Marker efficiency and planned quantity by cut plan | SELECT cp.code "
     "AS cut_plan, po.code AS po, cp.efficiency_bp, cp.planned_qty, cp.plies, cp.status FROM "
     "cut_plans cp JOIN purchase_orders po ON po.id = cp.po_id ORDER BY cp.efficiency_bp DESC ",
@@ -64,10 +66,11 @@ FINANCE_REPORTS: tuple[Report, ...] = reports(
     "defects-by-category | Recorded defects by category and severity | SELECT category, "
     "severity, SUM(count) AS defects FROM defect_records GROUP BY category, severity ORDER BY "
     "defects DESC",
-    "orders-by-buyer-status | Orders, pieces and value by buyer and status | SELECT b.code AS "
+    "orders-by-buyer-status | Orders, pieces and value by buyer and status | SELECT b.currency, "
+    "b.code AS "
     "buyer, po.status, COUNT(*) AS orders, SUM(po.quantity) AS pieces, SUM(po.quantity * "
     "po.unit_price_cents) AS value_cents FROM purchase_orders po JOIN buyers b ON b.id = "
-    "po.buyer_id GROUP BY b.code, po.status ORDER BY b.code, po.status",
+    "po.buyer_id GROUP BY b.currency, b.code, po.status ORDER BY b.code, po.status",
     "style-order-book | Open orders and pieces by style with SMV | SELECT s.code AS style, "
     "s.category, s.smv_minutes, COUNT(po.id) AS open_orders, SUM(po.quantity) AS pieces FROM "
     "styles s JOIN purchase_orders po ON po.style_id = s.id WHERE po.status IN "
@@ -160,6 +163,7 @@ FINANCE_REPORTS: tuple[Report, ...] = reports(
     "AND status IN ('issued','part_paid','overdue')), 0) AS outstanding_cents FROM buyers b "
     "WHERE b.status != 'closed' ORDER BY outstanding_cents DESC, b.code",
     "invoice-ageing-by-buyer | Outstanding invoice cents by ageing bucket and buyer | SELECT "
+    "b.currency, "
     "b.code AS buyer, SUM(CASE WHEN i.due_date >= :as_of THEN i.amount_cents - i.paid_cents "
     "ELSE 0 END) AS current_cents, SUM(CASE WHEN julianday(:as_of) - julianday(i.due_date) "
     "BETWEEN 1 AND 30 THEN i.amount_cents - i.paid_cents ELSE 0 END) AS overdue_1_30_cents, "
@@ -168,7 +172,7 @@ FINANCE_REPORTS: tuple[Report, ...] = reports(
     "SUM(CASE WHEN julianday(:as_of) - julianday(i.due_date) > 60 THEN "
     "i.amount_cents - i.paid_cents ELSE 0 END) AS overdue_over_60_cents FROM invoices i "
     "JOIN buyers b ON b.id = i.buyer_id WHERE i.status IN ('issued','part_paid','overdue') "
-    "AND i.amount_cents > i.paid_cents GROUP BY b.code ORDER BY b.code",
+    "AND i.amount_cents > i.paid_cents GROUP BY b.currency, b.code ORDER BY b.code",
     "penalty-accruals-by-buyer | Penalty accrual cents by status and buyer | SELECT b.code AS "
     "buyer, pa.status, COUNT(*) AS accruals, SUM(pa.amount_cents) AS amount_cents FROM "
     "penalty_accruals pa JOIN purchase_orders po ON po.id = pa.po_id JOIN buyers b ON "
@@ -199,12 +203,12 @@ FINANCE_REPORTS: tuple[Report, ...] = reports(
     "FROM subcontract_orders WHERE status != 'cancelled' GROUP BY process "
     "ORDER BY process",
     "lc-coverage-by-buyer | LC scheduled coverage and overdue value by buyer | SELECT "  # noqa: S608
-    "buyer, COUNT(*) AS open_orders, SUM(po_value_cents) AS po_value_cents, "
+    "buyer, currency, COUNT(*) AS open_orders, SUM(po_value_cents) AS po_value_cents, "
     "SUM(scheduled_cents) AS scheduled_cents, "
     "SUM(po_value_cents - scheduled_cents) AS unscheduled_cents, "
     + pct("SUM(scheduled_cents)", "SUM(po_value_cents)", "coverage_pct") + ", "
     "SUM(overdue_cents) AS overdue_cents FROM ("
-    "SELECT b.code AS buyer, po.quantity * po.unit_price_cents AS po_value_cents, "
+    "SELECT b.code AS buyer, b.currency, po.quantity * po.unit_price_cents AS po_value_cents, "
     "COALESCE(m.scheduled_cents, 0) AS scheduled_cents, "
     "COALESCE(m.overdue_cents, 0) AS overdue_cents " + ORDER_BUYER_FROM +
     "LEFT JOIN (SELECT po_id, SUM(amount_cents) AS scheduled_cents, "
@@ -212,7 +216,7 @@ FINANCE_REPORTS: tuple[Report, ...] = reports(
     "THEN amount_cents ELSE 0 END) AS overdue_cents "
     "FROM lc_milestones GROUP BY po_id) m ON m.po_id = po.id "
     "WHERE po.status IN ('confirmed','in_production')) "
-    "GROUP BY buyer ORDER BY overdue_cents DESC, buyer",
+    "GROUP BY buyer, currency ORDER BY overdue_cents DESC, buyer",
     "certificate-expiry-by-issuer | Certificate expiry risk by issuer | SELECT issuer, "
     "COUNT(*) AS certificates, COUNT(DISTINCT kind) AS kinds, "
     "SUM(CASE WHEN status != 'revoked' AND expiry_date < :as_of THEN 1 ELSE 0 END) "

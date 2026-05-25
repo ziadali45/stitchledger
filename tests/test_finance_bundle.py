@@ -15,7 +15,7 @@ def test_invoice_partial_then_full_payment(factory: Cli) -> None:
     invoice = make_invoice(factory)
     assert invoice["status"] == "issued"
     assert invoice["amount_cents"] == 625000
-    assert invoice["amount_usd"] == "6250.00"
+    assert invoice["amount_amount"] == "6250.00" and invoice["currency"] == "USD"
     part = factory.ok("invoice pay", key="INV-1", amount="2000.00")
     assert part["status"] == "part_paid"
     assert part["paid_cents"] == 200000
@@ -296,3 +296,36 @@ def test_invoice_dunning_current_and_threshold_refusal(factory: Cli) -> None:
         hold_days=30,
         error="bad_thresholds",
     )
+
+
+def test_buyer_currency_labels_and_groups(factory: Cli) -> None:
+    """EUR buyer money is labelled EUR and never summed into USD.
+
+    Present emits currency + *_amount for buyer-linked cents (order
+    price, invoice) while factory money (style target cost) stays
+    *_usd; cross-buyer invoice/order reports group by currency.
+    """
+    factory.buyer("B-EUR", name="Euro Buyer", currency="EUR")
+    euro_po = factory.purchase_order(
+        "PO-EUR", buyer_id="B-EUR", quantity=100, unit_price_cents="10.00"
+    )
+    assert euro_po["currency"] == "EUR"
+    assert euro_po["unit_price_amount"] == "10.00"
+    assert "unit_price_usd" not in euro_po
+    euro_invoice = factory.invoice(
+        "INV-EUR", buyer_id="B-EUR", po_id="PO-EUR", amount_cents="1000.00"
+    )
+    assert euro_invoice["currency"] == "EUR"
+    assert euro_invoice["amount_amount"] == "1000.00"
+    assert "amount_usd" not in euro_invoice
+    style = factory.ok("style show", key="ST-100")
+    assert style["target_cost_usd"] == "4.50" and "currency" not in style
+    make_invoice(factory)
+    by_status = factory.ok("report run", name="invoice-status-flow", as_of="2026-04-01")
+    assert {(row["currency"], row["billed_cents"]) for row in by_status["rows"]} == {
+        ("USD", 625000), ("EUR", 100000),
+    }
+    orders = factory.ok("report run", name="orders-by-status", as_of="2026-04-01")
+    assert {(row["currency"], row["value_cents"]) for row in orders["rows"]} == {
+        ("USD", 625000), ("EUR", 100000),
+    }
