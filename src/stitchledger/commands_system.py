@@ -60,6 +60,16 @@ def _init(ctx: Context, values: dict[str, object]) -> Payload:
                 role=str(existing["role"]),
                 status=str(existing["status"]),
             )
+        if existing is None and session.scalar_int("SELECT COUNT(*) AS n FROM actors"):
+            # Bootstrap mints the first admin only. On a populated
+            # database an unknown actor name must not mint another
+            # admin: new admins are created by an existing admin
+            # through actor create, under the last-admin rules.
+            refuse("bootstrap_closed",
+                f"actor {actor!r} is not registered and bootstrap is closed:"
+                " the database already has actors",
+                actor=actor,
+            )
         created = False
         if existing is None:
             session.insert( "actors",
