@@ -12,10 +12,11 @@ from stitchledger import report_types as rt
 from stitchledger.report_types import ORDER_BUYER_FROM, PRODUCTION_LINE_FROM, Report, reports
 
 FINANCE_DEEP_REPORTS: tuple[Report, ...] = reports(
-    "order-value-by-status-month | Order value by status and order month | SELECT "
-    "strftime('%Y-%m', order_date) AS month, status, COUNT(*) AS orders, "
-    "SUM(quantity) AS pieces, SUM(quantity * unit_price_cents) AS value_cents "
-    "FROM purchase_orders GROUP BY month, status ORDER BY month DESC, value_cents DESC",
+    "order-value-by-status-month | Order value by status and order month | SELECT b.currency, "
+    "strftime('%Y-%m', po.order_date) AS month, po.status, COUNT(*) AS orders, "
+    "SUM(po.quantity) AS pieces, SUM(po.quantity * po.unit_price_cents) AS value_cents "
+    "FROM purchase_orders po JOIN buyers b ON b.id=po.buyer_id GROUP BY b.currency, month, "
+    "po.status ORDER BY month DESC, value_cents DESC",
     "buyer-price-band | Unit price spread by buyer | SELECT "
     "b.code AS buyer, COUNT(po.id) AS orders, MIN(po.unit_price_cents) AS cheapest_cents, "
     "MAX(po.unit_price_cents) AS dearest_cents, "
@@ -108,11 +109,11 @@ FINANCE_DEEP_REPORTS: tuple[Report, ...] = reports(
     "dec_sum(c.gross_weight_kg) AS gross_weight_kg FROM cartons c "
     "JOIN purchase_orders po ON po.id = c.po_id "
     "GROUP BY po.code ORDER BY cartons DESC, po",
-    "production-output-value | Produced pieces valued at order price by line | SELECT "
+    "production-output-value | Produced pieces valued at order price by line | SELECT b.currency, "
     "sl.code AS line, SUM(pe.produced) AS produced, "
     "SUM(pe.produced * po.unit_price_cents) AS value_cents " + PRODUCTION_LINE_FROM +
-    "JOIN purchase_orders po ON po.id = pe.po_id "
-    "GROUP BY sl.code ORDER BY value_cents DESC, line",
+    "JOIN purchase_orders po ON po.id = pe.po_id JOIN buyers b ON b.id=po.buyer_id "
+    "GROUP BY b.currency, sl.code ORDER BY value_cents DESC, line",
     "buyer-payment-terms | Buyer payment terms against outstanding invoices | SELECT "
     "b.code AS buyer, b.payment_terms_days, COUNT(i.id) AS open_invoices, "
     "COALESCE(SUM(i.amount_cents - i.paid_cents), 0) AS outstanding_cents "

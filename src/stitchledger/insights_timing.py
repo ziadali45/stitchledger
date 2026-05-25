@@ -10,10 +10,11 @@ from stitchledger import report_types as rt
 from stitchledger.report_types import STYLE_ORDER_FROM, Report, reports
 
 TIMING_REPORTS: tuple[Report, ...] = reports(
-    "invoice-due-month-outstanding | Outstanding invoice value by due month | SELECT "
-    "substr(due_date, 1, 7) AS due_month, COUNT(*) AS invoices, "
-    "SUM(amount_cents) AS billed_cents, SUM(paid_cents) AS paid_cents, " + rt.OUTSTANDING_SUM +
-    "FROM invoices WHERE status != 'void' AND paid_cents < amount_cents " + rt.DUE_MONTH_GROUP,
+    "invoice-due-month-outstanding | Outstanding invoice value by due month | SELECT b.currency, "
+    "substr(i.due_date, 1, 7) AS due_month, COUNT(*) AS invoices, "
+    "SUM(i.amount_cents) AS billed_cents, SUM(i.paid_cents) AS paid_cents, " + rt.OUTSTANDING_SUM +
+    "FROM invoices i JOIN buyers b ON b.id=i.buyer_id WHERE i.status != 'void' AND i.paid_cents < "
+    "i.amount_cents " + "GROUP BY b.currency, due_month ORDER BY due_month",
     "inspection-defect-rate-by-kind | Defects per sampled piece by inspection kind | SELECT "
     "kind, COUNT(*) AS inspections, SUM(sample_size) AS sampled, "
     "SUM(defects_found) AS defects, "
@@ -48,10 +49,11 @@ TIMING_REPORTS: tuple[Report, ...] = reports(
     "WHERE lo.status = 'active' GROUP BY sl.code, lo.skill_grade "
     "ORDER BY line, lo.skill_grade",
     "style-category-sold-value | Order value "
-    "and pieces by style category | SELECT " + rt.STYLE_CATEGORY_COUNT +
+    "and pieces by style category | SELECT b.currency, " + rt.STYLE_CATEGORY_COUNT +
     "SUM(po.quantity) AS pieces, SUM(po.quantity * po.unit_price_cents) "
     "AS value_cents " + STYLE_ORDER_FROM +
-    "GROUP BY s.category ORDER BY value_cents DESC, s.category",
+    "JOIN buyers b ON b.id=po.buyer_id GROUP BY b.currency, s.category ORDER BY value_cents DESC, "
+    "s.category",
     "fabric-roll-gsm-spread-by-fabric | GSM range across rolls by fabric | SELECT "
     "fabric_code, COUNT(*) AS rolls, MIN(gsm) AS min_gsm, MAX(gsm) AS max_gsm, "
     "MAX(gsm) - MIN(gsm) AS gsm_spread, dec_round(dec_sum(length_m), 1) AS length_m "
@@ -127,11 +129,12 @@ TIMING_REPORTS: tuple[Report, ...] = reports(
     "FROM fit_comments fc JOIN samples s ON s.id = fc.sample_id "
     "WHERE fc.status != 'verified' GROUP BY s.round_no, fc.area "
     "ORDER BY comments DESC, s.round_no",
-    "orders-by-ship-week | Orders and pieces by ship week | SELECT "
-    "strftime('%Y-W%W', ship_date) AS ship_week, COUNT(*) AS orders, "
-    "SUM(quantity) AS pieces, SUM(quantity * unit_price_cents) AS value_cents "
-    "FROM purchase_orders WHERE status NOT IN ('closed', 'cancelled') "
-    "GROUP BY ship_week ORDER BY ship_week",
+    "orders-by-ship-week | Orders and pieces by ship week | SELECT b.currency, "
+    "strftime('%Y-W%W', po.ship_date) AS ship_week, COUNT(*) AS orders, "
+    "SUM(po.quantity) AS pieces, SUM(po.quantity * po.unit_price_cents) AS value_cents "
+    "FROM purchase_orders po JOIN buyers b ON b.id=po.buyer_id WHERE po.status NOT IN ('closed', "
+    "'cancelled') "
+    "GROUP BY b.currency, ship_week ORDER BY ship_week",
     "production-by-weekday | Production and defects by weekday | SELECT "
     "strftime('%w', entry_date) AS weekday, COUNT(DISTINCT entry_date) AS days, "
     "SUM(produced) AS produced, SUM(defects) AS defects "
@@ -146,10 +149,11 @@ TIMING_REPORTS: tuple[Report, ...] = reports(
     "substr(created_at, 1, 7) AS created_month, COUNT(*) AS cartons, "
     "SUM(quantity) AS pieces, dec_round(dec_sum(gross_weight_kg), 1) AS gross_kg "
     "FROM cartons GROUP BY created_month ORDER BY created_month DESC",
-    "invoices-by-due-month | Invoices outstanding by due month | SELECT "
-    "substr(due_date, 1, 7) AS due_month, COUNT(*) AS invoices, "
-    "SUM(amount_cents) AS billed_cents, SUM(paid_cents) AS paid_cents, " + rt.OUTSTANDING_SUM +
-    "FROM invoices WHERE status != 'void' " + rt.DUE_MONTH_GROUP,
+    "invoices-by-due-month | Invoices outstanding by due month | SELECT b.currency, "
+    "substr(i.due_date, 1, 7) AS due_month, COUNT(*) AS invoices, "
+    "SUM(i.amount_cents) AS billed_cents, SUM(i.paid_cents) AS paid_cents, " + rt.OUTSTANDING_SUM +
+    "FROM invoices i JOIN buyers b ON b.id=i.buyer_id WHERE i.status != 'void' " + "GROUP BY "
+    "b.currency, due_month ORDER BY due_month",
     "orders-by-season-month | Orders by ship month across seasons | SELECT "
     "substr(ship_date, 6, 2) AS ship_month, COUNT(*) AS orders, "
     "SUM(quantity) AS pieces FROM purchase_orders "

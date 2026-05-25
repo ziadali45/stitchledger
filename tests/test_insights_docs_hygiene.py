@@ -82,7 +82,8 @@ def test_every_report_runs_over_seeded_factory(factory: Cli, rich_seeded: Cli) -
 def test_order_and_buyer_reports(factory: Cli, rich_seeded: Cli) -> None:
     by_status = report(factory, "orders-by-status")["rows"]
     assert by_status == [
-        {"status": "confirmed", "orders": 1, "pieces": 1000, "value_cents": 625000}
+        {"currency": "USD", "status": "confirmed", "orders": 1, "pieces": 1000,
+         "value_cents": 625000}
     ]
     book = report(factory, "buyer-order-book")["rows"]
     assert book[0]["buyer"] == "B-01"

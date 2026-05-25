@@ -21,9 +21,10 @@ def test_report_export_exact_csv_and_mode(factory: Cli, tmp_path: Path) -> None:
     )
     assert report_export_result["report"] == "orders-by-status"
     assert report_export_result["rows"] == 1
-    assert report_export_result["columns"] == ["status", "orders", "pieces", "value_cents"]
+    assert report_export_result["columns"] == [
+        "currency", "status", "orders", "pieces", "value_cents"]
     assert target.read_bytes() == (
-        b"status,orders,pieces,value_cents\r\nconfirmed,1,1000,625000\r\n"
+        b"currency,status,orders,pieces,value_cents\r\nUSD,confirmed,1,1000,625000\r\n"
     )
     assert stat.S_IMODE(target.stat().st_mode) == 0o600
     audit = factory.ok("audit list", entity="export", limit=5)

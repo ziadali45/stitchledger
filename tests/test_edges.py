@@ -38,7 +38,7 @@ def test_update_reference_and_money_fields(factory: Cli) -> None:
     )
     assert updated["buyer_id"] == 2
     assert updated["unit_price_cents"] == 700
-    assert updated["unit_price_usd"] == "7.00"
+    assert updated["unit_price_amount"] == "7.00" and updated["currency"] == "USD"
     missing_ref = factory.refused("purchase-order update", key="PO-1", buyer_id="GHOST")
     assert missing_ref["error"] == "missing_reference"
     shown = factory.ok("purchase-order show", key="PO-1")

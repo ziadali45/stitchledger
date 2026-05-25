@@ -71,10 +71,11 @@ OPERATIONS_DEEP_REPORTS: tuple[Report, ...] = reports(
     "carrier, COUNT(*) AS bookings, MIN(etd) AS next_etd, MIN(cutoff_date) AS next_cutoff "
     "FROM shipment_bookings WHERE status = 'booked' "
     "GROUP BY carrier ORDER BY bookings DESC, carrier",
-    "ops-invoice-status-balance | Invoice balance by status | SELECT "
-    "status, COUNT(*) AS invoices, SUM(amount_cents) AS amount_cents, "
-    "SUM(amount_cents - paid_cents) AS balance_cents FROM invoices "
-    "GROUP BY status ORDER BY balance_cents DESC, status",
+    "ops-invoice-status-balance | Invoice balance by status | SELECT b.currency, "
+    "i.status, COUNT(*) AS invoices, SUM(i.amount_cents) AS amount_cents, "
+    "SUM(i.amount_cents - i.paid_cents) AS balance_cents FROM invoices i JOIN buyers b ON "
+    "b.id=i.buyer_id "
+    "GROUP BY b.currency, i.status ORDER BY balance_cents DESC, i.status",
     "ops-debit-status-balance | Debit note balance by status | SELECT " + rt.NOTE_STATUS_SUM +  # noqa: S608
     "SUM(amount_cents - paid_cents) AS balance_cents FROM debit_notes "
     "GROUP BY status ORDER BY balance_cents DESC, status",

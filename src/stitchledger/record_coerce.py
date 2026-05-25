@@ -104,14 +104,45 @@ def coerce(
     return values
 
 
-def present(entity: Entity, row: Row) -> Row:
-    """Add human money companions without hiding the stored cents value."""
+def _buyer_currency(session: Session, row: Row) -> str:
+    """The currency a buyer-linked row's cents are denominated in."""
+    if isinstance(row.get("buyer_id"), int):
+        found = session.fetchone(
+            "SELECT currency FROM buyers WHERE id = ?", (row_int(row, "buyer_id"),)
+        )
+    elif isinstance(row.get("po_id"), int):
+        found = session.fetchone(
+            "SELECT b.currency AS currency FROM purchase_orders po"
+            " JOIN buyers b ON b.id = po.buyer_id WHERE po.id = ?",
+            (row_int(row, "po_id"),),
+        )
+    else:
+        return ""
+    return str(found["currency"]) if found is not None else ""
+
+
+def present(entity: Entity, row: Row, session: Session | None = None) -> Row:
+    """Add human money companions without hiding the stored cents value.
+
+    Factory money is USD and says so (``*_usd``). Buyer-linked cents
+    are the buyer's currency: the row carries ``currency`` and each
+    companion is ``*_amount`` in that currency, never ``*_usd`` --
+    an EUR invoice labelled USD misstates the receivable.
+    """
     out = dict(row)
-    for spec_field in entity.declared_fields:
-        if spec_field.kind == "cents" and isinstance(out.get(spec_field.name), int):
-            out[f"{spec_field.name.removesuffix('_cents')}_usd"] = v.format_money(
-                row_int(out, spec_field.name)
-            )
+    cents_fields = [
+        item for item in entity.declared_fields
+        if item.kind == "cents" and isinstance(out.get(item.name), int)
+    ]
+    if entity.buyer_money and cents_fields and session is not None:
+        currency = _buyer_currency(session, out)
+        if currency:
+            out["currency"] = currency
+    suffix = "amount" if entity.buyer_money else "usd"
+    for spec_field in cents_fields:
+        out[f"{spec_field.name.removesuffix('_cents')}_{suffix}"] = v.format_money(
+            row_int(out, spec_field.name)
+        )
     return out
 
 
@@ -131,4 +162,4 @@ def get_record(session: Session, entity: Entity, key: object) -> Row:
         fail("bad_key", f"{entity.name} is addressed by numeric id")
     if row is None:
         raise not_found(entity.name, key)
-    return present(entity, row)
+    return present(entity, row, session)

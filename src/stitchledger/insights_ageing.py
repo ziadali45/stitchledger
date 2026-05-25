@@ -103,11 +103,11 @@ AGEING_REPORTS: tuple[Report, ...] = reports(
     "i.amount_cents - i.paid_cents AS outstanding_cents, i.due_date, i.status "
     + rt.INVOICE_BUYER_FROM + "WHERE i.status NOT IN ('paid', 'void') "
     "ORDER BY outstanding_cents DESC, invoice",
-    "highest-value-styles | Styles by open order value | SELECT "
+    "highest-value-styles | Styles by open order value | SELECT b.currency, "
     "s.code AS style, s.category, COUNT(po.id) AS orders, "
     "SUM(po.quantity * po.unit_price_cents) AS value_cents " + STYLE_ORDER_FROM +
-    "WHERE po.status NOT IN ('closed', 'cancelled') "
-    "GROUP BY s.code, s.category ORDER BY value_cents DESC, style",
+    "JOIN buyers b ON b.id=po.buyer_id WHERE po.status NOT IN ('closed', 'cancelled') "
+    "GROUP BY b.currency, s.code, s.category ORDER BY value_cents DESC, style",
     "longest-available-rolls | Longest available fabric rolls | SELECT "
     "code, fabric_code, colour, length_m, width_cm, gsm, points, status "
     "FROM fabric_rolls WHERE status = 'available' "

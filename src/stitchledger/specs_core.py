@@ -24,7 +24,7 @@ CORE_ENTITIES: tuple[Entity, ...] = entities(
     "unit_price_cents:cents order_date:date ship_date:date penalty_bp_per_week:bp=0 "
     "status:status=confirmed/in_production/shipped/closed/cancelled | "
     "confirmed>in_production,cancelled in_production>shipped,cancelled shipped>closed closed> "
-    "cancelled> | guarded_to=closed validators=po_floor,po_reassign",
+    "cancelled> | guarded_to=closed validators=po_floor,po_reassign money=buyer",
     "po-line | po_id:ref=purchase_orders colour size quantity:pos |  | status=none created=no",
     "bom-line | style_id:ref=styles "
     "item_kind:choice=fabric/trim/accessory/packaging/thread/label@fabric item_code "

@@ -60,7 +60,7 @@ def _parse_entity(declared: str) -> Entity:
             if not separator or key in options:
                 raise ValueError(f"entity {name}: bad option token {token!r}")
             options[key] = value
-    unknown = set(options) - {"table", "create", "read", "status", "created", "guarded",
+    unknown = set(options) - {"table", "create", "read", "money", "status", "created", "guarded",
                               "guarded_to", "validators"}
     if unknown:
         raise ValueError(f"entity {name}: unknown options {sorted(unknown)}")
@@ -73,6 +73,7 @@ def _parse_entity(declared: str) -> Entity:
         status_field="" if status_field == "none" else status_field,
         create_permission=options.get("create", "write"),
         read_permission=options.get("read", ""),
+        buyer_money=options.get("money", "factory") == "buyer",
         has_created_at=options.get("created", "yes") != "no",
         guarded_fields=tuple(options.get("guarded", "").split(",")) if "guarded" in options else (),
         guarded_transitions=(
@@ -87,6 +88,8 @@ def _parse_entity(declared: str) -> Entity:
     ):
         if permission not in PERMISSIONS:
             raise ValueError(f"entity {name}: unknown {label} permission {permission!r}")
+    if options.get("money", "factory") not in ("buyer", "factory"):
+        raise ValueError(f"entity {name}: money must be buyer or factory")
     if options.get("created", "yes") not in ("yes", "no"):
         raise ValueError(f"entity {name}: created must be yes or no")
     bad_validators = [item for item in entity.update_validators if item not in UPDATE_VALIDATORS]

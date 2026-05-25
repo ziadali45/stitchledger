@@ -100,8 +100,14 @@ refused reservation or an AQL rejection), `2` unusable input or environment.
   share, overdue CAPA, expiring certificates and declaration gaps.
 - **Costing and finance** — exact Decimal cost per garment across fabric,
   trims, labour and overhead; CMT versus FOB comparison, margin, buyer
-  invoicing and letter-of-credit payment milestones. Money is integer USD
-  cents; fractional cents are refused.
+  invoicing and letter-of-credit payment milestones. Money is integer
+  cents and fractional cents are refused. Buyer-linked cents (order
+  price, invoice, LC milestone, penalty, debit note, price amendment)
+  are denominated in the buyer's currency (USD/EUR/GBP): records carry
+  `currency` with `*_amount` companions, and cross-buyer invoice/order
+  reports group by currency so EUR and USD never sum together.
+  Factory money (costs, rates, payouts, stock value) is USD and keeps
+  its `*_usd` companions.
 - **Planning** — line capacity from SMV, time-and-action (TNA) critical-path
   calendars, material lead times, shipment scheduling and late-risk flags.
 - **Compliance** — chemical-restriction checks, fibre-composition labelling,
