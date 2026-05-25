@@ -135,3 +135,8 @@ def test_init_refuses_existing_non_admin_actor(cli: Cli) -> None:
     again = cli.ok("init", actor_name="amina", actor=None)
     assert again["actor_created"] is False
     assert again["actor_role"] == "admin"
+    # An unknown name on a populated database mints nothing: the
+    # bootstrap admin exists only while the actors table is empty.
+    unknown = cli.refused("init", actor_name="mallory", error="bootstrap_closed", actor=None)
+    assert unknown["details"]["actor"] == "mallory"
+    assert cli.ok("actor list")["total"] == 2
