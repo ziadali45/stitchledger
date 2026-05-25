@@ -85,9 +85,10 @@ def test_settings_permission_and_unknown_key(cli: Cli) -> None:
     cli.create("actor", "vera", name="Vera", role="viewer")
     denied = cli.refused("settings set", key="factory_name", value="Nope", actor="vera")
     assert denied["error"] == "permission_denied"
-    # Reading settings still needs the read permission every role holds.
-    settings_permission_value = cli.ok("settings get", key="factory_name", actor="vera")
-    assert settings_permission_value["value"] == "Test Factory"
+    # Settings read admin-only, like the write: tuning thresholds
+    # are not viewer reading matter.
+    denied_get = cli.refused("settings get", key="factory_name", actor="vera")
+    assert denied_get["error"] == "permission_denied"
     bad_key = cli.refused("settings set", key="bad key!", value="x", expect=2)
     assert bad_key["error"] == "bad_code"
 

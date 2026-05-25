@@ -19,7 +19,9 @@ from stitchledger.commands_system import system_commands
 from stitchledger.engine import list_calcs, run_calc
 from stitchledger.errors import fail
 from stitchledger.insights import list_reports, run_report, search_records
+from stitchledger.records import require_actor
 from stitchledger.render import Payload
+from stitchledger.spec_types import ROLE_PERMISSIONS
 
 query = bound("read")
 
@@ -28,12 +30,19 @@ def _report_list(ctx: Context, values: dict[str, object]) -> Payload:
     return list_reports()
 
 
+def _actor_permissions(ctx: Context) -> frozenset[str]:
+    """The acting role's permission set, for per-report/entity gates."""
+    row = require_actor(ctx.db(), ctx.actor, "read")
+    return ROLE_PERMISSIONS.get(str(row["role"]), frozenset())
+
+
 def _report_run(ctx: Context, values: dict[str, object]) -> Payload:
     as_of = v.parse_date(values.get("as_of") or date.today().isoformat(), "as_of")
     return run_report( ctx.db(),
         v.require_text(values["name"], "name"),
         as_of=as_of,
         limit=v.parse_int(50 if values.get("limit") is None else values["limit"], "limit"),
+        permissions=_actor_permissions(ctx),
     )
 
 
@@ -65,6 +74,7 @@ def _search(ctx: Context, values: dict[str, object]) -> Payload:
     return search_records( ctx.db(),
         v.require_text(values["term"], "term", max_len=100),
         limit=v.parse_int(50 if values.get("limit") is None else values["limit"], "limit"),
+        permissions=_actor_permissions(ctx),
     )
 
 

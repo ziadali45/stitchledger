@@ -195,6 +195,11 @@ class Entity:
     transitions: dict[str, tuple[str, ...]] = field(default_factory=dict)
     status_field: str = "status"
     create_permission: str = "write"
+    # Read gate for list/show/search; empty derives from the create
+    # permission (write-default entities read as plain "read", a
+    # finance/fabric/production/quality/admin entity reads under
+    # that same permission, so a viewer never reads finance).
+    read_permission: str = ""
     has_created_at: bool = True
     # Fields owned by a domain command (derived verdicts, paid amounts,
     # inspected metres): generic create/update never accepts them.
@@ -210,6 +215,9 @@ class Entity:
     def __post_init__(self) -> None:
         if isinstance(self.fields, str):
             object.__setattr__(self, "fields", Field.parse_all(self.fields))
+        if not self.read_permission:
+            derived = "read" if self.create_permission == "write" else self.create_permission
+            object.__setattr__(self, "read_permission", derived)
 
     @property
     def declared_fields(self) -> tuple[Field, ...]:

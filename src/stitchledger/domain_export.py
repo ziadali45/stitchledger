@@ -19,7 +19,9 @@ from pathlib import Path
 from stitchledger import validate as v
 from stitchledger.bundle import refuse_live_database_path, write_atomic_0600
 from stitchledger.insights import run_report
+from stitchledger.records import require_actor
 from stitchledger.render import Payload
+from stitchledger.spec_types import ROLE_PERMISSIONS
 from stitchledger.store import Session
 
 AUDIT_COLUMNS = ("id", "created_at", "actor", "action", "entity", "entity_id", "detail")
@@ -80,7 +82,9 @@ def export_report_csv(
     """Run one declared report and write its rows as CSV."""
     report_name = v.require_text(name, "name", max_len=100)
     cap = v.require_range(v.parse_int(limit, "limit"), "limit", 1, 500)
-    result = run_report(session, report_name, as_of=as_of, limit=cap)
+    role = str(require_actor(session, actor, "read")["role"])
+    result = run_report(session, report_name, as_of=as_of, limit=cap,
+        permissions=ROLE_PERMISSIONS.get(role, frozenset()))
     raw_rows = result["rows"]
     export_report_rows: list[Payload] = (
         [row for row in raw_rows if isinstance(row, dict)] if isinstance(raw_rows, list) else []
