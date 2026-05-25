@@ -152,3 +152,56 @@ def test_calc_param_kinds_money_and_bp(cli: Cli) -> None:
         "calc run", name="margin", params="price_cents=10.5,cost_cents=100", actor=None, expect=2
     )
     assert bad_money["error"] == "bad_integer"
+
+
+def test_read_permission_gates_by_role(factory: Cli) -> None:
+    """List/show/report/search/audit/settings follow the read gate.
+
+    A finance entity reads under finance, a fabric entity under
+    fabric, actors under admin; write-default entities stay plain
+    read. The viewer role therefore reads buyers and orders but
+    never invoices, audit rows, settings or finance reports, and
+    search never surfaces a code from an entity it cannot read.
+    """
+    from stitchledger.spec_parse import entities
+    from stitchledger.specs import entity
+
+    assert entity("buyer").read_permission == "read"
+    assert entity("invoice").read_permission == "finance"
+    assert entity("fabric-roll").read_permission == "fabric"
+    assert entity("actor").read_permission == "admin"
+    (declared,) = entities("thing | code amount_cents:cents |  | create=write read=finance")
+    assert declared.read_permission == "finance"
+
+    factory.create("actor", "vera", name="Vera", role="viewer")
+    factory.create("actor", "sam", name="Sam", role="storekeeper")
+    factory.create("actor", "merch", name="Merch", role="merchandiser")
+    factory.invoice("INV-1", amount_cents="6250.00")
+    assert factory.ok("buyer list", actor="vera")["total"] == 1
+    assert factory.ok("purchase-order show", key="PO-1", actor="vera")["code"] == "PO-1"
+    for args, fields in (
+        ("invoice list", {}), ("invoice show", {"key": "INV-1"}),
+        ("fabric-roll list", {}), ("actor list", {}),
+        ("audit list", {}), ("settings get", {"key": "factory_name"}),
+        ("report run", {"name": "buyer-payment-behaviour"}),
+        ("report run", {"name": "orders-by-status"}),
+        ("report run", {"name": "audit-activity"}),
+    ):
+        denied = factory.refused(args, actor="vera", **fields)
+        assert denied["error"] == "permission_denied", args
+    # The same gates open for the roles that own the book.
+    assert factory.ok("invoice list", actor="merch")["total"] == 1
+    assert factory.ok("fabric-roll list", actor="sam")["total"] == 1
+    assert factory.ok("report run", name="buyer-payment-behaviour", actor="merch")["total"] == 1
+    denied_fabric_report = factory.refused(
+        "report run", name="trim-stock-value", actor="merch"
+    )
+    assert denied_fabric_report["error"] == "permission_denied"
+    # Search is per-entity: INV-1 exists but is invisible to vera,
+    # while the buyer code she may read still surfaces.
+    hidden = factory.ok("search", term="INV-1", actor="vera")
+    assert hidden["total"] == 0 and hidden["groups"] == []
+    visible = factory.ok("search", term="B-01", actor="vera")
+    assert [group["entity"] for group in visible["groups"]] == ["buyer"]
+    found = factory.ok("search", term="INV-1", actor="merch")
+    assert [group["entity"] for group in found["groups"]] == ["invoice"]

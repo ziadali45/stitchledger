@@ -12,6 +12,17 @@ and its backups as the security boundary — `0600` permissions, encrypted
 disk, and operating-system accounts per operator. This is a deliberate
 single-factory CLI trust model, documented rather than disguised.
 
+Reads follow the same gates as writes. An entity's list/show (and
+its codes in cross-entity search) require its read permission:
+derived from the create permission, so finance, fabric, production,
+quality and admin entities read under that permission and only
+write-default entities (buyers, styles, orders) read as plain
+`read`. Insight reports carry their family gate (finance, quality,
+fabric, production, or `write` for the mixed order-book families);
+the audit-activity report, `audit list` and `settings get` are
+admin-only. A `viewer` actor therefore reads the order book but
+never invoices, audit rows, settings or finance reports.
+
 ## Data handling
 
 - Database, backups and bundle exports are created `0600` and written

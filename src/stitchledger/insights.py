@@ -12,10 +12,11 @@ never repeats the limit clause. Python only shapes rows.
 from __future__ import annotations
 
 import re
+from dataclasses import replace
 from datetime import date
 
 from stitchledger import validate as v
-from stitchledger.errors import fail, out_of_range
+from stitchledger.errors import fail, out_of_range, refuse
 from stitchledger.insights_ageing import AGEING_REPORTS
 from stitchledger.insights_commercial_depth import COMMERCIAL_DEPTH_REPORTS
 from stitchledger.insights_finance import FINANCE_REPORTS
@@ -50,33 +51,34 @@ from stitchledger.store import Session, Value
 
 __all__ = ["REPORTS", "Report", "list_reports", "run_report", "search_records"]
 
-REPORTS: tuple[Report, ...] = (
-    ORDERS_REPORTS
-    + FINANCE_REPORTS
-    + STOCK_REPORTS
-    + RISK_REPORTS
-    + OPERATIONS_REPORTS
-    + ROUND6_REPORTS
-    + ROUND6_MORE_REPORTS
-    + TIMING_REPORTS
-    + AGEING_REPORTS
-    + VELOCITY_REPORTS
-    + STRUCTURE_REPORTS
-    + PIPELINE_REPORTS
-    + PRODUCTION_DEEP_REPORTS
-    + QUALITY_DEEP_REPORTS
-    + FINANCE_DEEP_REPORTS
-    + OPERATIONS_DEEP_REPORTS
-    + LAB_COMPLIANCE_REPORTS
-    + COMPLIANCE_REPORTS
-    + QUALITY_OPERATION_REPORTS
-    + LABEL_SAMPLE_REPORTS
-    + FLOOR_FLOW_REPORTS
-    + COMMERCIAL_DEPTH_REPORTS
-    + SUPPLY_REPORTS
-    + PLANNING_REPORTS
-    + WORKPLACE_REPORTS
-    + ORDER_DEPTH_REPORTS
+# Report families carry the read gate of the book they report on:
+# finance families need finance, quality families quality, stock
+# families fabric, floor families production, and the mixed
+# order-book families write (they carry invoice and value rows, so
+# plain read -- the viewer role -- never runs them). The audit-log
+# activity report is admin, like audit list itself.
+_FAMILIES: tuple[tuple[str, tuple[Report, ...]], ...] = (
+    ("write", ORDERS_REPORTS), ("finance", FINANCE_REPORTS),
+    ("fabric", STOCK_REPORTS), ("write", RISK_REPORTS),
+    ("write", OPERATIONS_REPORTS), ("write", ROUND6_REPORTS),
+    ("write", ROUND6_MORE_REPORTS), ("write", TIMING_REPORTS),
+    ("write", AGEING_REPORTS), ("write", VELOCITY_REPORTS),
+    ("write", STRUCTURE_REPORTS), ("production", PIPELINE_REPORTS),
+    ("production", PRODUCTION_DEEP_REPORTS),
+    ("quality", QUALITY_DEEP_REPORTS), ("finance", FINANCE_DEEP_REPORTS),
+    ("write", OPERATIONS_DEEP_REPORTS),
+    ("quality", LAB_COMPLIANCE_REPORTS), ("quality", COMPLIANCE_REPORTS),
+    ("quality", QUALITY_OPERATION_REPORTS), ("quality", LABEL_SAMPLE_REPORTS),
+    ("production", FLOOR_FLOW_REPORTS),
+    ("finance", COMMERCIAL_DEPTH_REPORTS), ("fabric", SUPPLY_REPORTS),
+    ("production", PLANNING_REPORTS), ("production", WORKPLACE_REPORTS),
+    ("write", ORDER_DEPTH_REPORTS),
+)
+
+REPORTS: tuple[Report, ...] = tuple(
+    replace(report, permission="admin" if report.name == "audit-activity" else permission)
+    for permission, family in _FAMILIES
+    for report in family
 )
 
 BY_NAME: dict[str, Report] = {report.name: report for report in REPORTS}
@@ -86,15 +88,24 @@ if len(BY_NAME) != len(REPORTS):  # one home per report name
 
 def list_reports() -> dict[str, object]:
     list_reports_rows = [
-        {"name": report.name, "description": report.description} for report in REPORTS
+        {"name": report.name, "description": report.description,
+         "permission": report.permission}
+        for report in REPORTS
     ]
     return {"total": len(list_reports_rows), "rows": list_reports_rows}
 
 
-def run_report(session: Session, name: str, *, as_of: date, limit: int = 50) -> dict[str, object]:
+def run_report(session: Session, name: str, *, as_of: date, limit: int = 50,
+    permissions: frozenset[str] | None = None,
+) -> dict[str, object]:
     report = BY_NAME.get(name)
     if report is None:
         fail("unknown_report", f"unknown report {name!r}", report=name)
+    if permissions is not None and report.permission not in permissions:
+        refuse("permission_denied",
+            f"report {name!r} needs permission {report.permission!r}",
+            report=name, permission=report.permission,
+        )
     if not 1 <= limit <= 500:
         raise out_of_range("limit must be between 1 and 500", field="limit")
     # One home for the limit clause: declared SQL ends at its ORDER BY
@@ -120,7 +131,9 @@ def run_report(session: Session, name: str, *, as_of: date, limit: int = 50) -> 
     }
 
 
-def search_records(session: Session, term: str, *, limit: int = 50) -> dict[str, object]:
+def search_records(session: Session, term: str, *, limit: int = 50,
+    permissions: frozenset[str] | None = None,
+) -> dict[str, object]:
     """Find records by code or name across every coded entity.
 
     One UNION ALL query across every coded entity table with the search
@@ -141,6 +154,10 @@ def search_records(session: Session, term: str, *, limit: int = 50) -> dict[str,
     order: list[str] = []
     for entity in ENTITIES:
         if not entity.has_code:
+            continue
+        if permissions is not None and entity.read_permission not in permissions:
+            # Search answers only for entities the actor may read:
+            # a finance entity's codes never surface for a viewer.
             continue
         order.append(entity.name)
         has_name = entity.field("name") is not None

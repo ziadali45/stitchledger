@@ -108,8 +108,9 @@ def _list(entity: Entity) -> Command:
     args = [opt("search"), num("limit", 50), num("offset", 0)]
     if entity.status_field:
         args.insert(0, Arg("status", default="", choices=entity.statuses))
-    return Command(
-        (entity.name, "list"), handler, args=tuple(args), help=f"list {entity.name} records"
+    return Command( (entity.name, "list"), handler,
+        args=tuple(args), permission=entity.read_permission,
+        help=f"list {entity.name} records",
     )
 
 
@@ -119,6 +120,7 @@ def _show(entity: Entity) -> Command:
 
     return Command( (entity.name, "show"), handler,
         args=(Arg("key", required=True, help="id or code"),),
+        permission=entity.read_permission,
         help=f"show one {entity.name} record",
     )
 

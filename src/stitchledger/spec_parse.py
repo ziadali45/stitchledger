@@ -7,7 +7,7 @@ live in :mod:`stitchledger.spec_types`. Parsing never generates DDL.
 
 from __future__ import annotations
 
-from stitchledger.spec_types import ROLE_PERMISSIONS, UPDATE_VALIDATORS, Entity
+from stitchledger.spec_types import PERMISSIONS, UPDATE_VALIDATORS, Entity
 
 
 def _table_for(name: str) -> str:
@@ -41,6 +41,7 @@ def _parse_entity(declared: str) -> Entity:
     transitions are ``source>target,target`` tokens naming every
     status (terminal states as ``source>``) and options are
     ``key=value`` tokens: ``table=``, ``create=<permission>``,
+    ``read=<permission>`` (default derived from ``create=``),
     ``status=none|<field>``, ``created=no``, ``guarded=<fields>``
     and ``guarded_to=<statuses>`` (comma-separated). Trailing empty
     sections are omitted; defaults are the Entity defaults.
@@ -59,7 +60,7 @@ def _parse_entity(declared: str) -> Entity:
             if not separator or key in options:
                 raise ValueError(f"entity {name}: bad option token {token!r}")
             options[key] = value
-    unknown = set(options) - {"table", "create", "status", "created", "guarded",
+    unknown = set(options) - {"table", "create", "read", "status", "created", "guarded",
                               "guarded_to", "validators"}
     if unknown:
         raise ValueError(f"entity {name}: unknown options {sorted(unknown)}")
@@ -71,6 +72,7 @@ def _parse_entity(declared: str) -> Entity:
         transitions=transitions,
         status_field="" if status_field == "none" else status_field,
         create_permission=options.get("create", "write"),
+        read_permission=options.get("read", ""),
         has_created_at=options.get("created", "yes") != "no",
         guarded_fields=tuple(options.get("guarded", "").split(",")) if "guarded" in options else (),
         guarded_transitions=(
@@ -80,9 +82,11 @@ def _parse_entity(declared: str) -> Entity:
             tuple(options.get("validators", "").split(",")) if "validators" in options else ()
         ),
     )
-    permissions = set().union(*ROLE_PERMISSIONS.values())
-    if entity.create_permission not in permissions:
-        raise ValueError(f"entity {name}: unknown create permission {entity.create_permission!r}")
+    for label, permission in (
+        ("create", entity.create_permission), ("read", entity.read_permission)
+    ):
+        if permission not in PERMISSIONS:
+            raise ValueError(f"entity {name}: unknown {label} permission {permission!r}")
     if options.get("created", "yes") not in ("yes", "no"):
         raise ValueError(f"entity {name}: created must be yes or no")
     bad_validators = [item for item in entity.update_validators if item not in UPDATE_VALIDATORS]

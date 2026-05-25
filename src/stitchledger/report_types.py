@@ -101,6 +101,9 @@ class Report:
     name: str
     description: str
     sql: str
+    # Family read gate, bound by the registry in insights.py; the
+    # declared row itself never states it.
+    permission: str = "read"
 
 
 def _parse(declared: str) -> Report:
