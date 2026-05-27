@@ -14,7 +14,6 @@ from stitchledger import validate as v
 from stitchledger.calc_expr import ceil, paired_lengths, pct
 from stitchledger.engine import CalcResult, Values, calcs_from, model_rows
 from stitchledger.engine import production as C
-from stitchledger.errors import out_of_range
 
 
 @C("roll_lengths_m:t lay_length_m splice_loss_m=0.3")
@@ -26,9 +25,7 @@ def roll_splice_plan(values: Values) -> CalcResult:
     The remnant after the lay is named so it can be booked back to
     stock instead of disappearing into cutting waste.
     """
-    roll_lengths = values.decimal_list("roll_lengths_m")
-    if any(length <= 0 for length in roll_lengths):
-        raise out_of_range("roll_lengths_m entries must be positive")
+    roll_lengths = values.positive_list("roll_lengths_m")
     lay_length = values.positive("lay_length_m")
     splice_loss = values.decimal("splice_loss_m")
     usable = Decimal(0)
@@ -63,9 +60,7 @@ def shade_lot_allocation(values: Values) -> CalcResult:
     a combination of small lots would leave less surplus. Surplus
     metres are stated because they return to stock as a part lot.
     """
-    lot_metres = values.decimal_list("lot_metres")
-    if any(metres <= 0 for metres in lot_metres):
-        raise out_of_range("lot_metres entries must be positive")
+    lot_metres = values.positive_list("lot_metres")
     required = values.positive("required_m")
     ordered_lots = sorted(lot_metres, reverse=True)
     allocated = Decimal(0)

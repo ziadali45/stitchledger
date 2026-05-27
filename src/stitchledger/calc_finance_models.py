@@ -158,9 +158,7 @@ def insurance_premium_allocation(values: Values) -> CalcResult:
     back to the premium invoiced.
     """
     premium = values.positive_int("premium_cents")
-    insured_values = values.decimal_list("insured_values_cents")
-    if any(value <= 0 for value in insured_values):
-        raise out_of_range("insured_values_cents entries must be positive")
+    insured_values = values.positive_list("insured_values_cents")
     total_value = sum(insured_values, Decimal(0))
     exact_shares = [Decimal(premium) * value / total_value for value in insured_values]
     allocations = [floor(share) for share in exact_shares]

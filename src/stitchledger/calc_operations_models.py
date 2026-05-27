@@ -146,9 +146,7 @@ def dye_machine_scheduling(values: Values) -> CalcResult:
     is the schedule the dyehouse runs. Average completion shows how
     long fabric waits in process, not only when the last batch ends.
     """
-    cycle_minutes = values.decimal_list("cycle_minutes")
-    if any(cycle <= 0 for cycle in cycle_minutes):
-        raise out_of_range("cycle_minutes entries must be positive")
+    cycle_minutes = values.positive_list("cycle_minutes")
     machine_count = values.positive_int("machines")
     machine_free_at = [Decimal(0)] * machine_count
     completion_times: list[Decimal] = []

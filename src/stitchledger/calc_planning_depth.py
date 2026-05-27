@@ -18,14 +18,6 @@ from stitchledger.engine import planning as C
 from stitchledger.errors import out_of_range
 
 
-def _positive_days(values: Values, name: str) -> list[Decimal]:
-    """Day list whose every entry must be a real duration."""
-    entries = values.decimal_list(name)
-    if any(entry <= 0 for entry in entries):
-        raise out_of_range(f"{name} entries must be positive", field=name)
-    return entries
-
-
 @C("durations:t deadline_days:i buffer_days:i=0")
 def critical_chain_slack(values: Values) -> CalcResult:
     """Serial critical chain against deadline less its stated buffer.
@@ -34,7 +26,7 @@ def critical_chain_slack(values: Values) -> CalcResult:
     only fits by spending its buffer reads tight, not covered. The
     longest task share names where crashing would actually bite.
     """
-    durations = _positive_days(values, "durations")
+    durations = values.positive_list("durations")
     deadline = values.positive_int("deadline_days")
     buffer_days = values.nonnegative_int("buffer_days")
     chain = sum(durations, Decimal(0))
@@ -63,8 +55,8 @@ def parallel_path_merge(values: Values) -> CalcResult:
     is stated so effort is not spent crashing work that already
     waits at the merge.
     """
-    path_a = sum(_positive_days(values, "path_a_days"), Decimal(0))
-    path_b = sum(_positive_days(values, "path_b_days"), Decimal(0))
+    path_a = sum(values.positive_list("path_a_days"), Decimal(0))
+    path_b = sum(values.positive_list("path_b_days"), Decimal(0))
     merge = values.nonnegative_int("merge_days")
     deadline = values.positive_int("deadline_days")
     finish = max(path_a, path_b) + merge
@@ -93,7 +85,7 @@ def milestone_slip_ladder(values: Values) -> CalcResult:
     order; the worst slip and how much of it was recovered by the
     final milestone separate a scare from a trend.
     """
-    planned = _positive_days(values, "planned_days")
+    planned = values.positive_list("planned_days")
     actual = values.decimal_list("actual_days")
     milestones = paired_lengths(planned, actual, "planned_days/actual_days")
     slips = [done - due for due, done in zip(planned, actual, strict=True)]
@@ -243,9 +235,9 @@ def pert_chain_forecast(values: Values) -> CalcResult:
     the deadline distance in sigmas states how much luck the plan
     is asking for.
     """
-    optimistic = _positive_days(values, "optimistic_days")
-    likely = _positive_days(values, "most_likely_days")
-    pessimistic = _positive_days(values, "pessimistic_days")
+    optimistic = values.positive_list("optimistic_days")
+    likely = values.positive_list("most_likely_days")
+    pessimistic = values.positive_list("pessimistic_days")
     paired_lengths(optimistic, likely, "optimistic_days/most_likely_days")
     tasks = paired_lengths(optimistic, pessimistic, "optimistic_days/pessimistic_days")
     deadline = values.positive("deadline_days")
@@ -347,7 +339,7 @@ def line_loading_horizon(values: Values) -> CalcResult:
     comfortable-looking total.
     """
     booked = values.decimal_list("booked_minutes")
-    available = _positive_days(values, "available_minutes")
+    available = values.positive_list("available_minutes")
     periods = paired_lengths(booked, available, "booked_minutes/available_minutes")
     total_booked = sum(booked, Decimal(0))
     total_available = sum(available, Decimal(0))
@@ -420,8 +412,8 @@ def order_sequence_edd(values: Values) -> CalcResult:
     worst lateness is the smallest maximum lateness any sequence
     can achieve, so a tardy answer here is a capacity problem.
     """
-    processing = _positive_days(values, "processing_days")
-    due = _positive_days(values, "due_days")
+    processing = values.positive_list("processing_days")
+    due = values.positive_list("due_days")
     orders = paired_lengths(processing, due, "processing_days/due_days")
     order = sorted(range(orders), key=lambda lot: (due[lot], lot))
     makespan, worst, tardy = _sequence_outcome(order, processing, due)
@@ -441,8 +433,8 @@ def order_sequence_spt(values: Values) -> CalcResult:
     cash tied on the floor; the tardy count prices that choice
     against the due dates it may sacrifice.
     """
-    processing = _positive_days(values, "processing_days")
-    due = _positive_days(values, "due_days")
+    processing = values.positive_list("processing_days")
+    due = values.positive_list("due_days")
     orders = paired_lengths(processing, due, "processing_days/due_days")
     order = sorted(range(orders), key=lambda lot: (processing[lot], lot))
     clock = Decimal(0)
@@ -468,9 +460,9 @@ def weighted_sequence_wspt(values: Values) -> CalcResult:
     minimises weighted flow; weighted tardiness then states what
     the heavy orders still cost in late days.
     """
-    processing = _positive_days(values, "processing_days")
-    due = _positive_days(values, "due_days")
-    weights = _positive_days(values, "weights")
+    processing = values.positive_list("processing_days")
+    due = values.positive_list("due_days")
+    weights = values.positive_list("weights")
     orders = paired_lengths(processing, due, "processing_days/due_days")
     paired_lengths(processing, weights, "processing_days/weights")
     order = sorted(range(orders), key=lambda lot: (processing[lot] / weights[lot], lot))
@@ -501,7 +493,7 @@ def changeover_aware_loading(values: Values) -> CalcResult:
     setup consumes stated changeover minutes before a piece sews,
     at most one setup per order.
     """
-    orders = _positive_days(values, "order_minutes")
+    orders = values.positive_list("order_minutes")
     changeover = values.decimal("changeover_minutes")
     setups = values.nonnegative_int("setups")
     available = values.positive("available_minutes")
@@ -534,7 +526,7 @@ def bottleneck_drum_pace(values: Values) -> CalcResult:
     stations run; the drum station is named so relief goes to the
     constraint, not the average.
     """
-    rates = _positive_days(values, "station_rates")
+    rates = values.positive_list("station_rates")
     demand = values.positive_int("demand_pieces")
     days = values.positive_int("days")
     drum = min(rates)
@@ -589,7 +581,7 @@ def multi_line_load_split(values: Values) -> CalcResult:
     line reads the same load percent; the split is stated per line
     in input order for the loading board.
     """
-    capacities = _positive_days(values, "line_capacities")
+    capacities = values.positive_list("line_capacities")
     total = values.positive("total_minutes")
     capacity_sum = sum(capacities, Decimal(0))
     shares = [total * capacity / capacity_sum for capacity in capacities]
@@ -764,7 +756,7 @@ def container_window_loading(values: Values) -> CalcResult:
     stated beside fill so a well-filled container that strands an
     order does not read as a clean plan.
     """
-    volumes = _positive_days(values, "order_cbm")
+    volumes = values.positive_list("order_cbm")
     ready = values.decimal_list("ready_days")
     orders = paired_lengths(volumes, ready, "order_cbm/ready_days")
     capacity = values.positive("container_cbm")
@@ -886,7 +878,7 @@ def booking_window_utilisation(values: Values) -> CalcResult:
     count even when the horizon average still reads comfortable.
     """
     booked = values.decimal_list("booked_cbm")
-    capacity = _positive_days(values, "capacity_cbm")
+    capacity = values.positive_list("capacity_cbm")
     windows = paired_lengths(booked, capacity, "booked_cbm/capacity_cbm")
     total_booked = sum(booked, Decimal(0))
     total_capacity = sum(capacity, Decimal(0))
