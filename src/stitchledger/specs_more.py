@@ -39,7 +39,7 @@ MORE_ENTITIES: tuple[Entity, ...] = entities(
     "cost-actual | po_id:ref=purchase_orders "
     "category:choice=fabric/trim/labour/overhead/freight/other@fabric amount_cents:cents "
     "recorded_date:date note? |  | create=finance status=none created=no",
-    "chemical-restriction | code substance limit_value:decimal=0..1000000 unit?:text=mg/kg "
+    "chemical-restriction | code substance limit_value:decimal=0z..1000000 unit?:text=mg/kg "
     "applies_to? status:status=active/superseded | active>superseded superseded> | "
     "create=quality",
 )

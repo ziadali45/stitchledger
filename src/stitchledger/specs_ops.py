@@ -25,7 +25,7 @@ OPS_ENTITIES: tuple[Entity, ...] = entities(
     "efficiency_bp:bp=7000 status:status=active/absent/left | active>absent,left "
     "absent>active,left left> | create=production created=no",
     "production-entry | line_id:ref=sewing_lines po_id:ref=purchase_orders entry_date:date "
-    "hour:int produced:nonneg=0 defects:nonneg=0 operators_present:nonneg=0 |  | "
+    "hour:int=0..23 produced:nonneg=0 defects:nonneg=0 operators_present:nonneg=0 |  | "
     "create=production status=none created=no",
     "inspection | code po_id:ref=purchase_orders "
     "kind:choice=inline/endline/final/fabric/pre_shipment@endline lot_size:pos sample_size:pos "

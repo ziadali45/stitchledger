@@ -59,6 +59,10 @@ class Field:
     ref: str = ""
     low: str = "0"
     high: str = "1000000"
+    # Zero is a stated opt-in for cents/decimal fields (a stated
+    # zero default, or the ``0z`` low marker in the spec grammar);
+    # every other money/decimal field refuses zero.
+    zero_ok: bool = False
 
     @classmethod
     def code(cls) -> Field:
@@ -82,8 +86,10 @@ class Field:
         return cls(name, "ref", required=required, ref=table)
 
     @classmethod
-    def integer(cls, name: str, *, required: bool = True, default: object = None) -> Field:
-        return cls(name, "int", required=required, default=default)
+    def integer(cls, name: str, *, required: bool = True, default: object = None,
+        low: str = "-10000000", high: str = "10000000",
+    ) -> Field:
+        return cls(name, "int", required=required, default=default, low=low, high=high)
 
     @classmethod
     def positive(cls, name: str, *, required: bool = True, default: object = None) -> Field:
@@ -95,7 +101,8 @@ class Field:
 
     @classmethod
     def cents(cls, name: str, *, required: bool = True, default: object = None) -> Field:
-        return cls(name, "cents", required=required, default=default)
+        return cls(name, "cents", required=required, default=default,
+                   zero_ok=str(default) == "0")
 
     @classmethod
     def decimal(
@@ -105,8 +112,10 @@ class Field:
         default: object = None,
         low: str = "0",
         high: str = "1000000",
+        zero_ok: bool = False,
     ) -> Field:
-        return cls(name, "decimal", required=required, default=default, low=low, high=high)
+        return cls(name, "decimal", required=required, default=default, low=low, high=high,
+                   zero_ok=zero_ok or str(default) == "0")
 
     @classmethod
     def day(cls, name: str, *, required: bool = True, default: object = None) -> Field:
@@ -151,7 +160,10 @@ class Field:
                 default, _, high = spec.partition("..")
                 return cls.decimal(name, required=False, default=default, high=high or "1000000")
             low, _, high = spec.partition("..")
-            return cls.decimal(name, low=low or "0", high=high or "1000000")
+            # ``0z`` low: zero is a legitimate stated value here
+            # (a baseline meter reading), not a missing quantity.
+            return cls.decimal(name, low="0" if low == "0z" else low or "0",
+                               high=high or "1000000", zero_ok=low == "0z")
         if kind == "date":
             return cls.day(name, required=not optional, default="" if optional else None)
         if kind == "pos":
@@ -159,6 +171,9 @@ class Field:
                 name, required=not optional and not spec, default=int(spec) if spec else None
             )
         if kind == "int":
+            if ".." in spec:  # stated range, e.g. hour:int=0..23
+                low, _, high = spec.partition("..")
+                return cls.integer(name, required=not optional, low=low, high=high)
             return cls.integer(
                 name, required=not optional and not spec, default=int(spec) if spec else None
             )
