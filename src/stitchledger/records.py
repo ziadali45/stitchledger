@@ -289,8 +289,11 @@ def _cutplan_floor(
 
 def _bundle_quantity(
     session: Session, entity: Entity, current: Row, merged: Row, changed: frozenset[str]) -> None:
+    # Only live rework constrains the bundle: a done or scrapped
+    # order is history, and shrinking below its pieces is honest.
     rework = _sum_int(session,
-        "SELECT COALESCE(MAX(quantity), 0) AS n FROM rework_orders WHERE bundle_id = ?",
+        "SELECT COALESCE(MAX(quantity), 0) AS n FROM rework_orders"
+        " WHERE bundle_id = ? AND status IN ('open', 'in_progress')",
         row_int(current, "id"),
     )
     if row_int(merged, "quantity") < rework:

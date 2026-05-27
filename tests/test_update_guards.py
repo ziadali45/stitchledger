@@ -115,3 +115,19 @@ def test_lc_share_cannot_exceed_order(factory: Cli) -> None:
     refused = factory.refused( "lc-milestone update", key="LC-G2", pct_bp=5000, error="update_guard"
     )
     assert refused["details"]["field"] == "pct_bp"
+
+
+def test_bundle_quantity_floor_counts_only_live_rework(factory: Cli) -> None:
+    factory.cut_plan("CP-G", marker_length_m="5", plies=10, planned_qty=100)
+    factory.bundle("BND-G", cut_plan_id="CP-G", quantity=50)
+    factory.rework_order("RW-G", bundle_id="BND-G", quantity=40, opened_date="2026-03-10")
+    refused = factory.refused(
+        "bundle update", key="BND-G", quantity=30, error="update_guard"
+    )
+    assert refused["details"]["floor"] == "40"
+    factory.ok("rework-order transition", key="RW-G", to="in_progress")
+    still = factory.refused("bundle update", key="BND-G", quantity=35, error="update_guard")
+    assert still["details"]["floor"] == "40"
+    factory.ok("rework-order transition", key="RW-G", to="done")
+    shrunk = factory.ok("bundle update", key="BND-G", quantity=30)
+    assert shrunk["quantity"] == 30
