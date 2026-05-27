@@ -122,6 +122,13 @@ class Values(dict[str, Decimal | int | str]):
             fail("bad_list", f"{name} must name at least one value", field=name)
         return entries
 
+    def positive_list(self, name: str) -> list[Decimal]:
+        """Decimal list whose every entry must be a real quantity."""
+        entries = self.decimal_list(name)
+        if any(entry <= 0 for entry in entries):
+            raise out_of_range(f"{name} entries must be positive", field=name)
+        return entries
+
     def int_list(self, name: str) -> list[int]:
         """Comma-separated whole-number parameter for counts and minutes."""
         counts: list[int] = []
@@ -275,31 +282,33 @@ class CalcGroup:
         self.group = group
         self._rows: list[Calc] = []
 
+    def _register(
+        self, name: str, params: str, summary: str, fn: CalcFn, module: str = ""
+    ) -> Calc:
+        """The one registration path: function and model rows alike."""
+        calc = Calc(
+            name=name,
+            group=self.group,
+            params=_declared_params(params, name),
+            fn=fn,
+            summary=summary,
+            module=module,
+        )
+        self._rows.append(calc)
+        return calc
+
     def __call__(self, params: str, *, name: str = "") -> Callable[[CalcFn], CalcFn]:
         def register(fn: CalcFn) -> CalcFn:
-            declared = _declared_params(params, name or fn.__name__)
             # Summary is the function docstring: one home per text.
             doc = (fn.__doc__ or "").strip()
             summary = doc.splitlines()[0] if doc else ""
-            self._rows.append( Calc(
-                    name=name or fn.__name__.replace("_", "-"),
-                    group=self.group,
-                    params=declared,
-                    fn=fn,
-                    summary=summary,
-                    module=fn.__module__,
-                )
+            calc = self._register(
+                name or fn.__name__.replace("_", "-"), params, summary, fn, fn.__module__
             )
-            _REGISTERED.append(self._rows[-1])
+            _REGISTERED.append(calc)
             return fn
 
         return register
-
-    def _spec(self, name: str, params: str, summary: str, fn: CalcFn) -> None:
-        declared = tuple(_param(spec) for spec in params.split())
-        self._rows.append(
-            Calc(name=name, group=self.group, params=declared, fn=fn, summary=summary)
-        )
 
     def models(self, *rows: str) -> None:
         """Declare pure-arithmetic calculators from expression rows.
@@ -372,7 +381,7 @@ class CalcGroup:
                     return result
                 return (held if model_expr(test, env) else low), result
 
-            self._spec(name, params, first_line, fn)
+            self._register(name, params, first_line, fn)
 
     @property
     def calcs(self) -> tuple[Calc, ...]:

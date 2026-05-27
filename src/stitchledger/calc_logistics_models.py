@@ -60,10 +60,8 @@ def warehouse_slotting_velocity(values: Values) -> CalcResult:
     slots prices the layout before racks move.
     """
     sku_picks = values.decimal_list("picks")
-    sku_cubes = values.decimal_list("cube_m3")
+    sku_cubes = values.positive_list("cube_m3")
     skus = paired_lengths(sku_picks, sku_cubes, "picks/cube_m3")
-    if any(cube <= 0 for cube in sku_cubes):
-        raise out_of_range("cube_m3 entries must be positive")
     golden_slots = values.positive_int("golden_zone_slots")
     if golden_slots > skus:
         raise out_of_range("golden_zone_slots cannot exceed SKU count")
@@ -99,10 +97,8 @@ def crossdock_door_schedule(values: Values) -> CalcResult:
     makespan that decides whether the shift clears.
     """
     arrivals = values.decimal_list("arrivals_minutes")
-    service_times = values.decimal_list("service_minutes")
+    service_times = values.positive_list("service_minutes")
     trucks = paired_lengths(arrivals, service_times, "arrivals_minutes/service_minutes")
-    if any(service <= 0 for service in service_times):
-        raise out_of_range("service_minutes entries must be positive")
     doors = values.positive_int("doors")
     door_free_at = [Decimal(0)] * doors
     waits: list[Decimal] = []
