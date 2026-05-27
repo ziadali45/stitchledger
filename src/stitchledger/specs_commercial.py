@@ -18,7 +18,7 @@ COMMERCIAL_ENTITIES: tuple[Entity, ...] = entities(
     "guarded=amount_cents,paid_cents guarded_to=settled validators=debit_reassign money=buyer",
     "sample | code style_id:ref=styles po_id?:ref=purchase_orders "
     "kind:choice=proto/fit/pp/size_set/shipment@fit sent_date:date due_date:date "
-    "round_no:nonneg=1 decision_date? decided_by? comments? "
+    "round_no:nonneg=1 decision_date?:date decided_by? comments? "
     "status:status=sent/approved/rejected/revise/withdrawn | "
     "sent>approved,rejected,revise,withdrawn revise>sent,withdrawn rejected>sent,withdrawn "
     "approved> withdrawn> | guarded=round_no,decision_date,decided_by "
@@ -27,14 +27,14 @@ COMMERCIAL_ENTITIES: tuple[Entity, ...] = entities(
     "severity:choice=minor/major/critical@major status:status=open/addressed/verified | "
     "open>addressed addressed>verified,open verified> | create=quality guarded_to=verified",
     "incentive-scheme | code name threshold_bp:bp=8000 rate_cents_per_piece:cents "
-    "dhu_limit:decimal=0..100 cap_cents_per_operator:cents=0 status:status=active/retired | "
+    "dhu_limit:decimal=0z..100 cap_cents_per_operator:cents=0 status:status=active/retired | "
     "active>retired retired> | create=finance",
     "incentive-payout | code scheme_id:ref=incentive_schemes line_id:ref=sewing_lines "
     "operator_code period pieces:nonneg=0 efficiency_bp:bp=0 amount_cents:cents=0 reason? "
     "status:status=calculated/approved/paid | calculated>approved approved>paid paid> | "
     "create=finance guarded=pieces,efficiency_bp,amount_cents,reason guarded_to=approved,paid",
     "order-amendment | code po_id:ref=purchase_orders kind:choice=quantity/price/ship_date "
-    "new_quantity?:pos new_price_cents?:cents new_ship_date? reason? "
+    "new_quantity?:pos new_price_cents?:cents new_ship_date?:date reason? "
     "status:status=proposed/approved/applied/rejected | proposed>approved,rejected "
     "approved>applied,rejected applied> rejected> | guarded_to=approved,applied money=buyer",
     "subcontract-order | code po_id:ref=purchase_orders vendor "

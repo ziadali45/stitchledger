@@ -179,3 +179,53 @@ def test_dates_remaining_branches() -> None:
     friday_saturday = dt.parse_weekend("fri,sat")
     assert dt.is_business_day(date(2026, 1, 11), friday_saturday)  # Sunday works
     assert not dt.is_business_day(date(2026, 1, 9), friday_saturday)
+
+
+def test_date_windows_zero_opt_in_and_strict_parsers(factory: Cli) -> None:
+    """Date windows, zero opt-in, hour range and strict parsers.
+
+    An end date before its start refuses on create and on update;
+    zero money/decimal refuses unless the field opts in (a stated
+    zero default or the 0z marker); hour is 0..23; compact/week
+    dates and unbounded digit strings refuse typed, never bare.
+    """
+    bad_po = factory.refused_create(
+        "purchase-order", code="PO-BAD", quantity=10, unit_price_cents="1.00",
+        order_date="2026-04-02", ship_date="2026-04-01",
+    )
+    assert bad_po["error"] == "date_window" and bad_po["details"]["field"] == "ship_date"
+    bad_update = factory.refused(
+        "purchase-order update", key="PO-1", ship_date="2026-01-01"
+    )
+    assert bad_update["error"] == "date_window"
+    bad_invoice = factory.refused_create(
+        "invoice", code="INV-BAD", amount_cents="1.00",
+        issued_date="2026-05-01", due_date="2026-04-01",
+    )
+    assert bad_invoice["error"] == "date_window"
+    zero_invoice = factory.refused_create(
+        "invoice", code="INV-ZERO", amount_cents="0.00",
+        issued_date="2026-04-01", due_date="2026-05-01", expect=2,
+    )
+    assert zero_invoice["error"] == "out_of_range"
+    zero_smv = factory.refused_create("style", code="ST-ZERO", name="Zero", smv_minutes="0",
+                                      expect=2)
+    assert zero_smv["error"] == "out_of_range"
+    # Stated zero defaults and the 0z marker are the opt-ins.
+    style = factory.style("ST-FREE", name="Free", target_cost_cents="0.00")
+    assert style["target_cost_cents"] == 0
+    factory.utility_meter()
+    reading = factory.meter_reading("MR-ZERO", value="0")
+    assert reading["value"] == "0" and reading["consumption"] == "0"
+    late_hour = factory.refused_create("production-entry", hour=24, expect=2)
+    assert late_hour["error"] == "out_of_range"
+    entry = factory.production_entry(hour=23)
+    assert entry["hour"] == 23
+    compact = factory.unusable("report", "run", "--name", "orders-by-status",
+                               "--as-of", "20260331")
+    assert isinstance(compact, dict) and compact["error"] == "bad_date"
+    week = factory.unusable("report", "run", "--name", "orders-by-status",
+                            "--as-of", "2026-W14-2")
+    assert isinstance(week, dict) and week["error"] == "bad_date"
+    huge = factory.unusable("buyer", "list", "--limit", "9" * 30)
+    assert isinstance(huge, dict) and huge["error"] == "bad_integer"

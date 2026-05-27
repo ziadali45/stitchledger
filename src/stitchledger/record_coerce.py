@@ -34,7 +34,9 @@ def coerce_field(session: Session, spec_field: Field, value: object) -> Value:
     if kind == "email":
         return v.require_email(value, name) if value else ""
     if kind == "int":
-        return v.require_range(v.parse_int(value, name), name, -10_000_000, 10_000_000)
+        return v.require_range(
+            v.parse_int(value, name), name, int(spec_field.low), int(spec_field.high)
+        )
     if kind == "pos_int":
         return v.positive_int(value, name)
     if kind == "nonneg_int":
@@ -45,10 +47,13 @@ def coerce_field(session: Session, spec_field: Field, value: object) -> Value:
         # CLI input is a dollar string ("12.34"); bundle rows carry the
         # stored integer cents. Both must land on the same exact value.
         if isinstance(value, int) and not isinstance(value, bool):
-            return v.require_range(value, name, 0, 100_000_000_00)
-        return v.money_range(value, name, allow_zero=True)
+            low = 0 if spec_field.zero_ok else 1
+            return v.require_range(value, name, low, 100_000_000_00)
+        return v.money_range(value, name, allow_zero=spec_field.zero_ok)
     if kind == "decimal":
-        return str(v.decimal_range(value, name, spec_field.low, spec_field.high, allow_zero=True))
+        return str(v.decimal_range(
+            value, name, spec_field.low, spec_field.high, allow_zero=spec_field.zero_ok
+        ))
     if kind == "date":
         return v.parse_date(value, name).isoformat()
     if kind == "choice":
