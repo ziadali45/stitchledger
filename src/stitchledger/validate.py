@@ -12,7 +12,7 @@ back as the quantity that was stated.
 from __future__ import annotations
 
 import re
-from datetime import date
+from datetime import date, datetime
 from decimal import ROUND_HALF_UP, Decimal
 
 from stitchledger.errors import fail, out_of_range, unusable
@@ -58,8 +58,15 @@ def parse_int(value: object, field: str) -> int:
     if isinstance(value, bool):
         fail("bad_integer", f"{field} must be an integer", field=field)
     if isinstance(value, int):
+        if abs(value) >= 10**18:
+            fail("bad_integer", f"{field} exceeds the supported integer range", field=field)
         return value
     if isinstance(value, str) and re.fullmatch(r"[+-]?\d+", value.strip()):
+        # Digit cap before int(): an unbounded digit string hits
+        # Python's conversion limit as a bare ValueError, not the
+        # typed refusal every other bad input answers.
+        if len(value.strip().lstrip("+-")) > 18:
+            fail("bad_integer", f"{field} exceeds the supported integer range", field=field)
         return int(value.strip())
     fail("bad_integer", f"{field} must be an integer, got {value!r}", field=field)
 
@@ -133,10 +140,19 @@ def format_money(cents: int) -> str:
     return f"{sign}{whole}.{frac:02d}"
 
 
+_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
 def parse_date(value: object, field: str) -> date:
-    if isinstance(value, date):
+    """Strict YYYY-MM-DD only: compact and week dates refuse.
+
+    ``date.fromisoformat`` also accepts ``20260331`` and
+    ``2026-W14-2``; stored text and string comparisons assume the
+    one canonical shape, so anything else is a typed refusal.
+    """
+    if isinstance(value, date) and not isinstance(value, datetime):
         return value
-    if isinstance(value, str):
+    if isinstance(value, str) and _DATE_RE.match(value.strip()):
         try:
             return date.fromisoformat(value.strip())
         except ValueError:

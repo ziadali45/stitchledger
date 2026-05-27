@@ -8,7 +8,7 @@ inside the write transaction so a concurrent delete cannot slip through.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from decimal import Decimal
 from typing import NoReturn, cast
 
@@ -46,6 +46,29 @@ def fetch_record(session: Session, entity_name: str, key: object) -> Row:
     return get_record(session, _entity(entity_name), key)
 
 
+# Date windows every entity states by field name: the end date may
+# not precede the start date, on create and on update alike. A
+# planned/done pair is absent on purpose -- finishing early is
+# legitimate; an expiry before issue never is.
+_DATE_WINDOWS = (
+    ("order_date", "ship_date"), ("issued_date", "due_date"),
+    ("issued_date", "expiry_date"), ("sent_date", "due_date"),
+    ("sent_date", "decision_date"), ("cutoff_date", "etd"),
+    ("etd", "eta"), ("opened_date", "closed_date"),
+    ("scheduled_date", "completed_date"),
+)
+
+
+def _check_date_windows(entity: Entity, values: Mapping[str, object]) -> None:
+    for start, end in _DATE_WINDOWS:
+        first, last = values.get(start), values.get(end)
+        if isinstance(first, str) and isinstance(last, str) and first and last and last < first:
+            refuse("date_window",
+                f"{entity.name} {end} {last} precedes {start} {first}",
+                field=end,
+            )
+
+
 def create_record(session: Session, entity: Entity,
     raw: dict[str, object], *,
     actor: str = "",
@@ -68,6 +91,7 @@ def create_record(session: Session, entity: Entity,
             )
     with session.transaction():
         values = coerce(session, entity, raw)
+        _check_date_windows(entity, values)
         if entity.has_code:
             clash = session.fetchone( f"SELECT id FROM {entity.table} WHERE code = ?",  # noqa: S608
                 (values["code"],),
@@ -411,6 +435,7 @@ def update_record(
         current = get_record(session, entity, key)
         values = coerce(session, entity, raw, partial=True)
         merged = {**current, **values}
+        _check_date_windows(entity, merged)
         changed = frozenset(
             name for name in values if str(values[name]) != str(current.get(name))
         )

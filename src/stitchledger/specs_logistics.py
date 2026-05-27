@@ -25,10 +25,10 @@ LOGISTICS_ENTITIES: tuple[Entity, ...] = entities(
     "status:status=active/retired | active>retired retired> | guarded=upc",
     "wash-recipe | code name process:choice=enzyme/stone/bleach/softener/silicone/rinse@enzyme "
     "liquor_ratio:decimal=1..50 temp_c:int cycle_minutes:pos chemical_name "
-    "dose_g_per_litre:decimal=0..500 target_shrinkage_bp:bp=300 status:status=active/retired | "
+    "dose_g_per_litre:decimal=0z..500 target_shrinkage_bp:bp=300 status:status=active/retired | "
     "active>retired retired> | create=production",
     "wash-batch | code po_id:ref=purchase_orders recipe_id:ref=wash_recipes quantity:pos "
-    "garment_weight_kg:decimal=0.01..100000 shrinkage_bp:bp=0 result? completed_date? "
+    "garment_weight_kg:decimal=0.01..100000 shrinkage_bp:bp=0 result? completed_date?:date "
     "status:status=planned/running/done/failed | planned>running,failed running>done,failed "
     "done> failed> | create=production guarded=shrinkage_bp,result,completed_date "
     "guarded_to=done,failed",
@@ -36,8 +36,8 @@ LOGISTICS_ENTITIES: tuple[Entity, ...] = entities(
     "line_id?:ref=sewing_lines installed_date:date status:status=active/retired | "
     "active>retired retired> | create=production",
     "maintenance-job | code machine_id:ref=machines "
-    "kind:choice=preventive/breakdown/inspection@breakdown scheduled_date:date completed_date? "
-    "downtime_minutes:nonneg=0 cost_cents:cents=0 notes? "
+    "kind:choice=preventive/breakdown/inspection@breakdown scheduled_date:date "
+    "completed_date?:date downtime_minutes:nonneg=0 cost_cents:cents=0 notes? "
     "status:status=scheduled/in_progress/done/cancelled | scheduled>in_progress,cancelled "
     "in_progress>done,cancelled done> cancelled> | create=production "
     "guarded=completed_date,downtime_minutes,cost_cents guarded_to=done",
@@ -45,7 +45,7 @@ LOGISTICS_ENTITIES: tuple[Entity, ...] = entities(
     "rate_cents_per_unit:cents status:status=active/retired | active>retired retired> | "
     "create=production",
     "meter-reading | code meter_id:ref=utility_meters reading_date:date "
-    "value:decimal=0..100000000 consumption:decimal=0..100000000 cost_cents:cents=0 "
+    "value:decimal=0z..100000000 consumption:decimal=0z..100000000 cost_cents:cents=0 "
     "status:status=recorded/void | recorded>void void> | create=production "
     "guarded=consumption,cost_cents",
 )
