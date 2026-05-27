@@ -8,6 +8,8 @@ from pathlib import Path
 from tests.conftest import Cli
 from tests.test_pipeline_dq import legacy_row
 
+from stitchledger.pipeline_watches import DQ_KINDS
+
 
 def test_pipeline_run_records_actor_and_assertion(factory: Cli) -> None:
     run = factory.ok("pipeline run", kind="dq_matrix", as_of="2026-03-20")
@@ -74,6 +76,6 @@ def test_pipeline_health_totals_lineage_across_runs(factory: Cli) -> None:
     health = factory.negative("pipeline health")
     row = next(r for r in health["kinds"] if r["kind"] == "dq_matrix")
     assert (row["runs"], row["failures"], row["total_violations"]) == (3, 2, 2)
-    assert health["dq_assertions"] == 52
+    assert health["dq_assertions"] == len(DQ_KINDS)
     assert health["dq_failing"] == 1
-    assert health["dq_never_run"] == 51
+    assert health["dq_never_run"] == len(DQ_KINDS) - 1
