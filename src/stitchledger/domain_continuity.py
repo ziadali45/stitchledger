@@ -16,7 +16,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from decimal import Decimal
 
-from stitchledger import domain_dispatch as dd
+from stitchledger import report_types as rt
 from stitchledger import validate as v
 from stitchledger.boards import board_row
 from stitchledger.render import BoardResult, Payload
@@ -150,8 +150,8 @@ def reservation_continuity_board(session: Session, *, min_dominant_bp: int = 900
     reservation_continuity_rows = session.fetchall(
         "SELECT po.code AS po, fr.shade_lot,"  # noqa: S608
         " dec_sum(r.metres) AS metres, COUNT(DISTINCT fr.id) AS rolls"
-        " FROM reservations r" + dd.RESERVATION_ORDER_JOIN +
-        " JOIN fabric_rolls fr ON fr.id = r.roll_id" + dd.HELD_RESERVATION_WHERE +
+        " FROM reservations r" + rt.RESERVATION_ORDER_JOIN +
+        " JOIN fabric_rolls fr ON fr.id = r.roll_id" + rt.HELD_RESERVATION_WHERE +
         " GROUP BY po.id, fr.shade_lot ORDER BY po.code, metres DESC",
         (),
     )

@@ -28,7 +28,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
 
-from stitchledger import domain_dispatch as dd
+from stitchledger import report_types as rt
 from stitchledger import validate as v
 from stitchledger.engine import poisson_acceptance
 from stitchledger.errors import refuse
@@ -120,7 +120,7 @@ def _buyer_lots(session: Session) -> dict[str, list[LotResult]]:
     _buyer_lots_rows = session.fetchall(
         "SELECT b.code AS buyer, i.code, po.code AS po, i.inspected_date, i.result"  # noqa: S608
         " FROM inspections i"
-        " JOIN purchase_orders po ON po.id = i.po_id" + dd.ORDER_BUYER_JOIN +
+        " JOIN purchase_orders po ON po.id = i.po_id" + rt.ORDER_BUYER_JOIN +
         " WHERE i.kind IN ('final', 'pre_shipment') AND i.status = 'closed'"
         " ORDER BY b.code, i.inspected_date, i.id"
     )

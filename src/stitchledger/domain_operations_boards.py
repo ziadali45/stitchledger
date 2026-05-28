@@ -8,7 +8,7 @@ meeting argues from one set of numbers.
 from __future__ import annotations
 
 from stitchledger.boards import board_row
-from stitchledger.domain_dispatch import OPEN_PO_WHERE
+from stitchledger.report_types import OPEN_PO_WHERE
 
 cash_gap_board = board_row(
     "cash_gap_board",

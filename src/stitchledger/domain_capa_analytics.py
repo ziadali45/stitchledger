@@ -18,7 +18,7 @@ from __future__ import annotations
 from datetime import date
 from decimal import Decimal
 
-from stitchledger import domain_dispatch as dd
+from stitchledger import report_types as rt
 from stitchledger import validate as v
 from stitchledger.boards import board_row
 from stitchledger.records import fetch_record
@@ -59,7 +59,7 @@ def _capa_ageing_board_derived(session: Session, *, as_of: date) -> dict[str, ob
         for row in session.fetchall( "SELECT COALESCE(NULLIF(c.owner, ''), 'unassigned') AS owner,"
             " COUNT(*) AS open_actions,"
             " SUM(CASE WHEN c.due_date < ? THEN 1 ELSE 0 END) AS overdue,"
-            f" dec_sum({EXPOSURE_SQL}) AS exposure" + dd.CAPA_FINDING_FROM + dd.CAPA_OPEN_WHERE +
+            f" dec_sum({EXPOSURE_SQL}) AS exposure" + rt.CAPA_FINDING_FROM + rt.CAPA_OPEN_WHERE +
             " GROUP BY owner ORDER BY exposure COLLATE DEC DESC, owner",
             (as_of.isoformat(), as_of.isoformat()),
         )
@@ -75,7 +75,7 @@ capa_ageing_board = board_row(
     " COALESCE(NULLIF(c.owner, ''), 'unassigned') AS owner_name"
     " FROM capa_actions c"
     " JOIN audit_findings f ON f.id = c.finding_id"
-    " LEFT JOIN buyers b ON b.id = f.buyer_id" + dd.CAPA_OPEN_WHERE +
+    " LEFT JOIN buyers b ON b.id = f.buyer_id" + rt.CAPA_OPEN_WHERE +
     " ORDER BY c.due_date, c.code",
     "code; action; owner=owner_name; due_date; status; finding; category;"
     " severity; buyer; days_overdue=days_since(due_date);"

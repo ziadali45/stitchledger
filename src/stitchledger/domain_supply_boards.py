@@ -8,7 +8,7 @@ envelope as production boards, with thresholds stated in code.
 
 from __future__ import annotations
 
-from stitchledger import domain_dispatch as dd
+from stitchledger import report_types as rt
 from stitchledger.boards import board_row
 
 machine_downtime_pareto = board_row(
@@ -22,7 +22,7 @@ machine_downtime_pareto = board_row(
     " SUM(CASE WHEN j.kind = 'breakdown' THEN j.downtime_minutes ELSE 0 END)"
     "   AS breakdown_minutes,"
     " SUM(j.cost_cents) AS maintenance_cost_cents,"
-    " COUNT(DISTINCT j.machine_id) AS machines_affected" + dd.MAINTENANCE_MACHINE_FROM +
+    " COUNT(DISTINCT j.machine_id) AS machines_affected" + rt.MAINTENANCE_MACHINE_FROM +
     " WHERE j.status = 'done' AND j.completed_date != ''"
     " AND j.completed_date > date(?, ?) AND j.completed_date <= ?"
     " GROUP BY m.kind)"
@@ -115,7 +115,7 @@ subcontractor_performance_board = board_row(
     " SUM(CASE WHEN status IN ('sent', 'partially_received') AND due_date < ?"
     "     THEN quantity - received_qty ELSE 0 END) AS overdue_open_qty,"
     " SUM(CASE WHEN status IN ('sent', 'partially_received') AND due_date < ?"
-    "     THEN 1 ELSE 0 END) AS overdue_orders" + dd.SUBCONTRACT_FROM +
+    "     THEN 1 ELSE 0 END) AS overdue_orders" + rt.SUBCONTRACT_FROM +
     " GROUP BY vendor ORDER BY overdue_open_qty DESC, vendor",
     "vendor; orders; sent_qty; received_qty; rejected_qty;"
     " received_pct=pct_text(received_qty, sent_qty);"

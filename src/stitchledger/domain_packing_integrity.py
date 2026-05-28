@@ -7,9 +7,9 @@ matrix coverage and the handling weight cap in one set-based query.
 
 from __future__ import annotations
 
-from stitchledger import domain_dispatch as dd
+from stitchledger import report_types as rt
 from stitchledger.boards import board_row
-from stitchledger.domain_dispatch import OPEN_PO_WHERE
+from stitchledger.report_types import OPEN_PO_WHERE
 
 packing_integrity_board = board_row(
     "packing_integrity_board",
@@ -26,7 +26,7 @@ packing_integrity_board = board_row(
     "   SELECT DISTINCT colour FROM po_lines WHERE po_id = po.id"
     "   AND colour NOT IN (SELECT colour FROM cartons"
     "     WHERE po_id = po.id AND status != 'shipped')"
-    "   ORDER BY colour)) AS missing_text" + dd.ORDER_FROM +
+    "   ORDER BY colour)) AS missing_text" + rt.ORDER_FROM +
     " LEFT JOIN cartons c ON c.po_id = po.id AND c.status != 'shipped'" + OPEN_PO_WHERE +
     " GROUP BY po.id ORDER BY po.ship_date, po.code",
     "po; ship_date; status; ordered_pieces=ordered; packed_pieces;"
