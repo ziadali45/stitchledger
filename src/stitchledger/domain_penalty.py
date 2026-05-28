@@ -15,7 +15,7 @@ import math
 from datetime import date
 from decimal import Decimal
 
-from stitchledger import domain_dispatch as dd
+from stitchledger import report_types as rt
 from stitchledger import validate as v
 from stitchledger.boards import board_row
 from stitchledger.errors import bad_transition, refuse
@@ -183,7 +183,7 @@ penalty_exposure = board_row(
     "     THEN pa.amount_cents END), 0) AS invoiced_cents,"
     " COALESCE(SUM(CASE WHEN pa.status = 'waived'"
     "     THEN pa.amount_cents END), 0) AS waived_cents,"
-    " COALESCE(MAX(pa.week_no), 0) AS weeks_accrued" + dd.ORDER_BUYER_FROM_SQL +
+    " COALESCE(MAX(pa.week_no), 0) AS weeks_accrued" + rt.ORDER_BUYER_FROM_SQL +
     " LEFT JOIN penalty_accruals pa ON pa.po_id = po.id"
     " WHERE po.penalty_bp_per_week > 0"
     " AND po.status IN ('confirmed', 'in_production', 'shipped')"

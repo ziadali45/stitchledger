@@ -4,13 +4,13 @@ from __future__ import annotations
 
 from datetime import date
 
-from stitchledger import domain_dispatch as dd
+from stitchledger import report_types as rt
 from stitchledger import validate as v
 from stitchledger.dates import add_business_days, business_days_between, parse_weekend
-from stitchledger.domain_dispatch import OPEN_PO_WHERE
 from stitchledger.errors import bad_transition, refuse
 from stitchledger.records import create_record, fetch_record
 from stitchledger.render import BoardResult, Payload, dated_payload
+from stitchledger.report_types import OPEN_PO_WHERE
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
@@ -101,7 +101,7 @@ def late_risk(session: Session, *, as_of: date) -> Payload:
         " COALESCE((SELECT SUM(quantity) FROM po_lines WHERE po_id = po.id), 0) AS matrix_total,"
         " COALESCE((SELECT SUM(quantity) FROM shipments WHERE po_id = po.id"
         "   AND status IN ('loaded','in_transit','delivered')), 0) AS shipped"
-        + dd.ORDER_FROM + OPEN_PO_WHERE +
+        + rt.ORDER_FROM + OPEN_PO_WHERE +
         " ORDER BY po.ship_date, po.id"
     )
     out = []
@@ -149,7 +149,7 @@ def close_order(
         po_id = row_int(close_order_value, "id")
         ordered = row_int(close_order_value, "quantity")
         shipped = session.scalar_int(
-            "SELECT COALESCE(SUM(quantity), 0) AS n FROM shipments" + dd.OPEN_PO_LINES_WHERE,  # noqa: S608
+            "SELECT COALESCE(SUM(quantity), 0) AS n FROM shipments" + rt.OPEN_PO_LINES_WHERE,  # noqa: S608
             (po_id,),
         )
         if shipped < ordered:

@@ -8,12 +8,12 @@ strictness argued from anecdotes.
 
 from __future__ import annotations
 
-from stitchledger import domain_dispatch as dd
+from stitchledger import report_types as rt
 from stitchledger.boards import board_row
 
 aql_pass_rate_board = board_row(
     "aql_pass_rate_board",
-    "SELECT kind, COUNT(*) AS decided," + dd.ACCEPTED_CASE + dd.REJECTED_CASE +  # noqa: S608
+    "SELECT kind, COUNT(*) AS decided," + rt.ACCEPTED_CASE + rt.REJECTED_CASE +  # noqa: S608
     " SUM(lot_size) AS lot_pieces, SUM(sample_size) AS sampled,"
     " SUM(defects_found) AS defects"
     " FROM inspections WHERE result IN ('accept', 'reject')"

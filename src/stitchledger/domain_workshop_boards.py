@@ -8,7 +8,7 @@ in the dated envelope.
 
 from __future__ import annotations
 
-from stitchledger import domain_dispatch as dd
+from stitchledger import report_types as rt
 from stitchledger.boards import board_row
 
 wash_batch_board = board_row(
@@ -20,7 +20,7 @@ wash_batch_board = board_row(
     " dec_avg(CASE WHEN b.status = 'done' THEN b.shrinkage_bp END)"
     "   AS avg_shrinkage_bp,"
     " dec_avg(r.target_shrinkage_bp) AS avg_target_bp,"
-    " dec_round(dec_sum(b.garment_weight_kg), 2) AS garment_weight_kg" + dd.WASH_RECIPE_FROM +
+    " dec_round(dec_sum(b.garment_weight_kg), 2) AS garment_weight_kg" + rt.WASH_RECIPE_FROM +
     " WHERE (b.completed_date != '' AND b.completed_date > date(?, ?)"
     " AND b.completed_date <= ?)"
     " OR (b.status = 'failed' AND substr(b.created_at, 1, 10) > date(?, ?)"

@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
-from stitchledger import domain_dispatch as dd
+from stitchledger import report_types as rt
 from stitchledger import validate as v
 from stitchledger.render import BoardResult, Payload
 from stitchledger.store import Session, row_int
@@ -43,7 +43,7 @@ def lc_exposure_board(session: Session, *, as_of: date, horizon_days: int = 30) 
         " COALESCE(m.claimed_cents, 0) AS claimed_cents,"
         " COALESCE(m.paid_cents, 0) AS paid_cents,"
         " COALESCE(m.overdue_cents, 0) AS overdue_cents,"
-        " COALESCE(m.due_soon_cents, 0) AS due_soon_cents, m.next_due" + dd.ORDER_BUYER_FROM_SQL +
+        " COALESCE(m.due_soon_cents, 0) AS due_soon_cents, m.next_due" + rt.ORDER_BUYER_FROM_SQL +
         " LEFT JOIN ("
         "   SELECT po_id, COUNT(*) AS milestones, SUM(pct_bp) AS allocated_bp,"
         "   SUM(amount_cents) AS scheduled_cents,"
@@ -60,7 +60,7 @@ def lc_exposure_board(session: Session, *, as_of: date, horizon_days: int = 30) 
         " ) m ON m.po_id = po.id"
         " WHERE po.status != 'cancelled'"
         " AND (po.status IN ('confirmed', 'in_production') OR m.po_id IS NOT NULL)"
-        + dd.ORDER_BY_SHIP_DATE,
+        + rt.ORDER_BY_SHIP_DATE,
         (day, day, horizon.isoformat()),
     )
     lc_exposure_entries: list[Payload] = []

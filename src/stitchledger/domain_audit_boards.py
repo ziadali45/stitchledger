@@ -7,21 +7,21 @@ aggregate the inspection ledger by order for that decision."""
 
 from __future__ import annotations
 
-from stitchledger import domain_dispatch as dd
+from stitchledger import report_types as rt
 from stitchledger.boards import board_row
-from stitchledger.domain_dispatch import OPEN_PO_WHERE
+from stitchledger.report_types import OPEN_PO_WHERE
 
 final_audit_readiness = board_row(
     "final_audit_readiness",
     "SELECT po.code AS po, po.ship_date,"
     " CAST(julianday(po.ship_date) - julianday(?) AS INTEGER) AS days_to_ship,"
-    + dd.INSPECTION_COUNT_SUBQUERY +
+    + rt.INSPECTION_COUNT_SUBQUERY +
     "   AND i.kind = 'final' AND i.status = 'closed' AND i.result = 'accept')"
-    "   AS accepted_finals," + dd.INSPECTION_COUNT_SUBQUERY +
+    "   AS accepted_finals," + rt.INSPECTION_COUNT_SUBQUERY +
     "   AND i.kind = 'final' AND i.status = 'closed' AND i.result = 'reject')"
-    "   AS rejected_finals," + dd.INSPECTION_COUNT_SUBQUERY +
+    "   AS rejected_finals," + rt.INSPECTION_COUNT_SUBQUERY +
     "   AND i.kind = 'final' AND i.status = 'open') AS open_finals"
-    + dd.ORDER_FROM + OPEN_PO_WHERE + dd.ORDER_BY_SHIP_DATE,
+    + rt.ORDER_FROM + OPEN_PO_WHERE + rt.ORDER_BY_SHIP_DATE,
     "po; ship_date; days_to_ship; accepted_finals; rejected_finals;"
     " open_finals;"
     " state='ready' if accepted_finals else 'rejected_unresolved' if rejected_finals"
@@ -55,8 +55,8 @@ defect_escape_board = board_row(
     "   JOIN inspections i ON i.id = d.inspection_id"
     "   WHERE i.po_id = po.id AND i.kind IN ('final', 'pre_shipment')"
     "   AND d.severity = 'critical'), 0) AS critical_defects"
-    + dd.ORDER_BUYER_FROM_SQL + OPEN_PO_WHERE +
-    dd.ORDER_BY_SHIP_DATE,
+    + rt.ORDER_BUYER_FROM_SQL + OPEN_PO_WHERE +
+    rt.ORDER_BY_SHIP_DATE,
     "po; buyer; ship_date; packed; sampled; defects_found=defects;"
     " _rate=defects / sampled if sampled else None;"
     " defect_rate_pct=q(_rate * 100) if _rate is not None else None;"

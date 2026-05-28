@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from stitchledger import domain_dispatch as dd
+from stitchledger import report_types as rt
 from stitchledger import validate as v
 from stitchledger.errors import bad_transition, refuse
 from stitchledger.records import create_record, fetch_record
@@ -152,7 +152,7 @@ def wash_board(session: Session) -> BoardResult:
         " SUM(CASE WHEN b.status = 'done' THEN 1 ELSE 0 END) AS done_batches,"
         " SUM(CASE WHEN b.status = 'done' AND b.result = 'pass' THEN 1 ELSE 0 END) AS passed,"
         " SUM(CASE WHEN b.status = 'failed' THEN 1 ELSE 0 END) AS failed_batches"
-        + dd.WASH_RECIPE_FROM +
+        + rt.WASH_RECIPE_FROM +
         " GROUP BY r.process ORDER BY r.process"
     )
     board: list[Payload] = []
@@ -182,7 +182,7 @@ def shrinkage_trend(session: Session) -> BoardResult:
         "SELECT r.code AS recipe_code, r.process, r.target_shrinkage_bp,"
         " COUNT(*) AS batches, dec_round(dec_avg(b.shrinkage_bp), 0) AS avg_shrinkage_bp,"
         " MIN(b.shrinkage_bp) AS min_shrinkage_bp, MAX(b.shrinkage_bp) AS max_shrinkage_bp,"
-        " SUM(CASE WHEN b.result = 'pass' THEN 1 ELSE 0 END) AS passed" + dd.WASH_RECIPE_FROM +
+        " SUM(CASE WHEN b.result = 'pass' THEN 1 ELSE 0 END) AS passed" + rt.WASH_RECIPE_FROM +
         " WHERE b.status = 'done' GROUP BY r.id ORDER BY r.code"
     )
     trend: list[Payload] = []

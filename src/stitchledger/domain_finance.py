@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import date
 
-from stitchledger import domain_dispatch as dd
+from stitchledger import report_types as rt
 from stitchledger import validate as v
 from stitchledger.boards import board_row
 from stitchledger.domain_quality import require_releasable
@@ -49,11 +49,11 @@ def create_shipment(session: Session, raw: dict[str, object], *, actor: str) -> 
         require_releasable(session, po_id)
         shipment_quantity = v.positive_int(raw.get("quantity"), "quantity")
         packed = session.scalar_int(
-            dd.CARTON_QTY_SELECT + " WHERE po_id = ? AND status IN ('packed', 'labelled')",
+            rt.CARTON_QTY_SELECT + " WHERE po_id = ? AND status IN ('packed', 'labelled')",
             (po_id,),
         )
         already = session.scalar_int(
-            "SELECT COALESCE(SUM(quantity), 0) AS n FROM shipments" + dd.OPEN_PO_LINES_WHERE,  # noqa: S608
+            "SELECT COALESCE(SUM(quantity), 0) AS n FROM shipments" + rt.OPEN_PO_LINES_WHERE,  # noqa: S608
             (po_id,),
         )
         if shipment_quantity > packed - already:
@@ -99,9 +99,9 @@ def buyer_exposure(session: Session, buyer_id: int) -> Payload:
     """Open order value plus outstanding invoices for one buyer."""
     buyer = fetch_record(session, "buyer", buyer_id)
     buyer_exposure_row = session.fetch_aggregate(
-        "SELECT" + dd.ORDER_VALUE_SUBQUERY +
+        "SELECT" + rt.ORDER_VALUE_SUBQUERY +
         "   WHERE buyer_id = ? AND status IN ('confirmed','in_production')), 0) AS open_orders,"
-        + dd.OUTSTANDING_SUBQUERY +
+        + rt.OUTSTANDING_SUBQUERY +
         "   WHERE buyer_id = ? AND status IN ('issued','part_paid','overdue')), 0) AS outstanding",
         (buyer_id, buyer_id),
     )
