@@ -21,6 +21,12 @@ from stitchledger import validate as v
 from stitchledger.boards import board_row
 from stitchledger.dates import business_days_between
 from stitchledger.errors import refuse
+from stitchledger.report_types import (
+    ACTIVE_LINES_SELECT,
+    OPEN_PO_WHERE,
+    ORDER_BY_SHIP_DATE,
+    ORDER_FROM,
+)
 from stitchledger.store import Session, row_decimal, row_int
 
 DISPATCH_RULES = ("critical_ratio", "earliest_ship", "shortest_work", "largest_work")
@@ -61,32 +67,6 @@ class OpenWork:
         return Decimal(self.days_left(as_of)) / work_days
 
 
-# Open purchase orders: confirmed or in production, the one status
-# filter shared by dispatch, boards and schedule queries.
-OPEN_PO_WHERE = " WHERE po.status IN ('confirmed', 'in_production')"
-ORDER_FROM = " FROM purchase_orders po"
-ORDER_BY_SHIP_DATE = " ORDER BY po.ship_date, po.code"
-CAPA_FINDING_FROM = " FROM capa_actions c JOIN audit_findings f ON f.id = c.finding_id"
-DEBIT_ORDER_JOIN = " JOIN purchase_orders po ON po.id = dn.po_id"
-HELD_RESERVATION_WHERE = " WHERE r.status = 'held'"
-OPEN_PO_LINES_WHERE = " WHERE po_id = ? AND status != 'cancelled'"
-
-ORDER_VALUE_SUBQUERY = " COALESCE((SELECT SUM(quantity * unit_price_cents) FROM purchase_orders"
-ACCEPTED_CASE = " SUM(CASE WHEN result = 'accept' THEN 1 ELSE 0 END) AS accepted,"
-REJECTED_CASE = " SUM(CASE WHEN result = 'reject' THEN 1 ELSE 0 END) AS rejected,"
-INSPECTION_COUNT_SUBQUERY = " (SELECT COUNT(*) FROM inspections i WHERE i.po_id = po.id"
-OUTSTANDING_SUBQUERY = " COALESCE((SELECT SUM(amount_cents - paid_cents) FROM invoices"
-PENALTY_SUBQUERY = " COALESCE((SELECT SUM(pa.amount_cents) FROM penalty_accruals pa"
-CAPA_OPEN_WHERE = " WHERE c.status NOT IN ('done', 'verified')"
-ACTIVE_LINES_SELECT = "SELECT operators, shift_minutes FROM sewing_lines WHERE status = 'active'"
-RESERVATION_ORDER_JOIN = " JOIN purchase_orders po ON po.id = r.po_id"
-ORDER_BUYER_JOIN = " JOIN buyers b ON b.id = po.buyer_id"
-CARTON_QTY_SELECT = "SELECT COALESCE(SUM(quantity), 0) AS n FROM cartons"
-SUBCONTRACT_FROM = " FROM subcontract_orders WHERE status != 'cancelled'"
-ORDER_BUYER_FROM_SQL = " FROM purchase_orders po JOIN buyers b ON b.id = po.buyer_id"
-MAINTENANCE_MACHINE_FROM = " FROM maintenance_jobs j JOIN machines m ON m.id = j.machine_id"
-WASH_RECIPE_FROM = " FROM wash_batches b JOIN wash_recipes r ON r.id = b.recipe_id"
-
 # Open orders with produced pieces: the one remaining-work definition
 # shared by dispatch, sequencing and the schedule capacity profile.
 OPEN_WORK_SQL = (
@@ -123,9 +103,7 @@ def daily_capacity(session: Session, efficiency_bp: int) -> tuple[Decimal, int]:
     efficiency = v.bp_fraction(efficiency_bp, "efficiency_bp")
     if efficiency == 0:
         refuse("zero_efficiency", "efficiency_bp must be above zero to plan capacity")
-    lines = session.fetchall(
-        "SELECT operators, shift_minutes FROM sewing_lines WHERE status = 'active'"
-    )
+    lines = session.fetchall(ACTIVE_LINES_SELECT)
     if not lines:
         refuse("no_active_lines", "no active sewing line: dispatch has no capacity")
     staffed = sum(row_int(r, "operators") * row_int(r, "shift_minutes") for r in lines)

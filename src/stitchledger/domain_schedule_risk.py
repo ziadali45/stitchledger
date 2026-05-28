@@ -12,10 +12,10 @@ from __future__ import annotations
 
 from datetime import date
 
-from stitchledger import domain_dispatch as dd
+from stitchledger import report_types as rt
 from stitchledger.boards import board_row
 from stitchledger.domain_booking_risk import booking_cutoff_board
-from stitchledger.domain_dispatch import OPEN_PO_WHERE
+from stitchledger.report_types import OPEN_PO_WHERE
 from stitchledger.store import Session
 
 
@@ -83,7 +83,7 @@ amendment_queue_board = board_row(
     " po.code AS po, po.quantity, po.unit_price_cents, po.ship_date,"
     " b.code AS buyer"
     " FROM order_amendments a"
-    " JOIN purchase_orders po ON po.id = a.po_id" + dd.ORDER_BUYER_JOIN +
+    " JOIN purchase_orders po ON po.id = a.po_id" + rt.ORDER_BUYER_JOIN +
     " WHERE a.status IN ('proposed', 'approved')"
     " ORDER BY a.created_at, a.code",
     "code; kind; status; po; buyer; created_day;"

@@ -15,13 +15,13 @@ from __future__ import annotations
 from datetime import date
 from decimal import Decimal
 
-from stitchledger import domain_dispatch as dd
+from stitchledger import report_types as rt
 from stitchledger import validate as v
 from stitchledger.boards import board_row
 from stitchledger.dates import business_days_between
-from stitchledger.domain_dispatch import OPEN_PO_WHERE
 from stitchledger.records import fetch_record
 from stitchledger.render import BoardResult, Payload, dated_payload
+from stitchledger.report_types import OPEN_PO_WHERE
 from stitchledger.store import Session, row_decimal, row_int
 
 # Stage aggregates for one order, in physical sequence. Each query is a
@@ -40,11 +40,11 @@ _STAGE_SQL: tuple[tuple[str, str], ...] = (
     ),
     (
         "cartoned",
-        dd.CARTON_QTY_SELECT + " WHERE po_id = ? AND status IN ('packed', 'labelled', 'shipped')",
+        rt.CARTON_QTY_SELECT + " WHERE po_id = ? AND status IN ('packed', 'labelled', 'shipped')",
     ),
     (
         "shipped",
-        "SELECT COALESCE(SUM(quantity), 0) AS n FROM shipments" + dd.OPEN_PO_LINES_WHERE,  # noqa: S608
+        "SELECT COALESCE(SUM(quantity), 0) AS n FROM shipments" + rt.OPEN_PO_LINES_WHERE,  # noqa: S608
     ),
 )
 
@@ -127,7 +127,7 @@ def required_output(
         "SELECT smv_minutes FROM styles WHERE id = ?", (row_int(required_output_order, "style_id"),)
     )
     smv = row_decimal(style, "smv_minutes") if style else Decimal(0)
-    lines = session.fetchall( dd.ACTIVE_LINES_SELECT)
+    lines = session.fetchall( rt.ACTIVE_LINES_SELECT)
     daily_minutes = sum(row_int(r, "operators") * row_int(r, "shift_minutes") for r in lines)
     required_output_capacity = Decimal(daily_minutes) * efficiency / smv if smv > 0 else Decimal(0)
     if remaining == 0:
@@ -158,7 +158,7 @@ order_board = board_row(
     "order_board",
     "SELECT po.code, po.quantity, po.ship_date, po.status,"  # noqa: S608
     " COALESCE(cut.n, 0) AS cut, COALESCE(sewn.n, 0) AS sewn,"
-    " COALESCE(packed.n, 0) AS packed, COALESCE(cartoned.n, 0) AS cartoned" + dd.ORDER_FROM +
+    " COALESCE(packed.n, 0) AS packed, COALESCE(cartoned.n, 0) AS cartoned" + rt.ORDER_FROM +
     " LEFT JOIN (SELECT cp.po_id AS po_id, SUM(b.quantity) AS n FROM bundles b"
     "   JOIN cut_plans cp ON cp.id = b.cut_plan_id GROUP BY cp.po_id) cut"
     "   ON cut.po_id = po.id"

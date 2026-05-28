@@ -14,14 +14,14 @@ from __future__ import annotations
 from datetime import date, timedelta
 from decimal import Decimal
 
-from stitchledger import domain_dispatch as dd
+from stitchledger import report_types as rt
 from stitchledger import validate as v
 from stitchledger.boards import board_row
-from stitchledger.domain_dispatch import OPEN_PO_WHERE
 from stitchledger.domain_quality import shipment_release_check
 from stitchledger.errors import refuse
 from stitchledger.records import create_record, fetch_record, transition_record
 from stitchledger.render import BoardResult, Payload
+from stitchledger.report_types import OPEN_PO_WHERE
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
@@ -80,7 +80,7 @@ def advance_booking(session: Session, booking_id: int, *, to_status: str, actor:
                     details={"release": release},
                 )
             packed = session.scalar_int(
-                dd.CARTON_QTY_SELECT + " WHERE po_id = ? AND status IN ('packed', 'labelled')",
+                rt.CARTON_QTY_SELECT + " WHERE po_id = ? AND status IN ('packed', 'labelled')",
                 (po_id,),
             )
             if packed <= 0:
@@ -123,10 +123,10 @@ schedule_board = board_row(
     "   AND c.status IN ('packed', 'labelled', 'shipped')), 0) AS packed,"
     " (SELECT i.result FROM inspections i WHERE i.po_id = po.id"
     "   AND i.kind IN ('final', 'pre_shipment') AND i.status = 'closed'"
-    "   ORDER BY i.inspected_date DESC, i.id DESC LIMIT 1) AS final_result" + dd.ORDER_FROM +
+    "   ORDER BY i.inspected_date DESC, i.id DESC LIMIT 1) AS final_result" + rt.ORDER_FROM +
     " LEFT JOIN shipment_bookings b ON b.po_id = po.id"
     "   AND b.status IN ('booked', 'confirmed', 'loaded', 'sailed')" + OPEN_PO_WHERE +
-    dd.ORDER_BY_SHIP_DATE,
+    rt.ORDER_BY_SHIP_DATE,
     "po_code; quantity; packed; ship_date; booking_code; carrier; method;"
     " etd; cutoff_date; booking_status;"
     " final_result=final_result or 'none';"
@@ -207,7 +207,7 @@ consolidation_plan = board_row(
     " COUNT(*) AS orders, SUM(po.quantity) AS quantity,"
     " SUM(CASE WHEN bk.id IS NOT NULL THEN 1 ELSE 0 END) AS booked,"
     " MIN(bk.cutoff_date) AS earliest_cutoff, MIN(po.ship_date) AS first_ship_date"
-    + dd.ORDER_BUYER_FROM_SQL +
+    + rt.ORDER_BUYER_FROM_SQL +
     " LEFT JOIN shipment_bookings bk ON bk.po_id = po.id"
     "   AND bk.status IN ('booked', 'confirmed', 'loaded')"
     " WHERE po.status IN ('confirmed', 'in_production') AND po.ship_date >= ?"

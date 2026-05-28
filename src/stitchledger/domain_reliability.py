@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from stitchledger import domain_dispatch as dd
+from stitchledger import report_types as rt
 from stitchledger import validate as v
 from stitchledger.boards import board_row
 from stitchledger.domain_incentives import validate_period
@@ -28,7 +28,7 @@ def downtime_pareto_board(session: Session, *, period: str) -> BoardResult:
     downtime_pareto_rows = session.fetchall(
         "SELECT m.code AS machine, m.kind, COUNT(j.id) AS breakdowns,"
         " COALESCE(SUM(j.downtime_minutes), 0) AS downtime_minutes,"
-        " COALESCE(SUM(j.cost_cents), 0) AS cost_cents" + dd.MAINTENANCE_MACHINE_FROM +
+        " COALESCE(SUM(j.cost_cents), 0) AS cost_cents" + rt.MAINTENANCE_MACHINE_FROM +
         " WHERE j.status = 'done' AND j.kind = 'breakdown'"
         "   AND substr(j.completed_date, 1, 7) = ?"
         " GROUP BY m.id ORDER BY downtime_minutes DESC, m.code",
@@ -84,7 +84,7 @@ def downtime_pareto_board(session: Session, *, period: str) -> BoardResult:
 maintenance_backlog_board = board_row(
     "maintenance_backlog_board",
     "SELECT j.code, j.kind, j.scheduled_date, j.status, m.code AS machine"
-    + dd.MAINTENANCE_MACHINE_FROM +
+    + rt.MAINTENANCE_MACHINE_FROM +
     " WHERE j.status IN ('scheduled', 'in_progress')"
     " ORDER BY j.scheduled_date, j.code",
     "code; kind; scheduled_date; status; machine;"
