@@ -20,10 +20,19 @@ runner limit instead of a hard-coded cap, entity lists state
 `no_search`. Seven read-only boards (certificate expiry, invoice
 dunning, consolidation, subcontract, machine, freight quotes, TNA
 slippage) are declared `board_row` rows; the first four now answer
-their entries under the shared `rows` key. Duplicate-extra fell to
-3,677 (filtered 6.90%, repeated blocks and near-duplicate pairs
-zero) against the unchanged 800 ceiling; the gate remains red on
-extra and is stated plainly.
+their entries under the shared `rows` key. Pipeline health totals
+derive from the assertion catalogue instead of a stale pin, and a
+bundle quantity floor counts only live (open or in-progress) rework,
+so closed rework no longer blocks an honest shrink. The planning
+loading calculators and the depth data-quality assertions are their
+own family modules under 500 lines each, shared SQL fragments live
+in `report_types` instead of the dispatch module, calculator
+registration has one path for function and model rows, and update
+validators take one `UpdateCheck` value whose floor and
+reassignment guards live once. Duplicate-extra fell to 3,675
+(filtered 6.87%, repeated blocks and near-duplicate pairs zero)
+against the unchanged 800 ceiling; the gate remains red on extra
+and is stated plainly.
 
 Order depth adds 30 order, buyer, style and tech-pack calculators
 (ship-window load, buyer cadence, matrix balance, colourway and
