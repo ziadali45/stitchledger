@@ -30,7 +30,7 @@ Stitchledger is layered so each kind of knowledge has one home:
    transaction; aggregations are set-based SQL with named verdicts.
 4. **Declared engines** (`engine`, `calc_expr`, `calc_*` families,
    `insights_*` report families over `report_types`, `boards`,
-   `pipeline_watches`) — calculators, reports, boards and
+   `pipeline_watches` families) — calculators, reports, boards and
    data-quality assertions are declared rows (parameters plus one
    distinct function, or literal set-based SQL) over shared runners.
    New arithmetic is a row, not a copied module; templated modules
