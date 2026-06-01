@@ -25,6 +25,7 @@ from stitchledger.migrations import TABLES, apply_migrations, current_version
 
 _IDENT = re.compile(r"^[a-z][a-z0-9_]*$")
 Value = str | int | None
+Params = Sequence[Value] | dict[str, Value]
 
 
 def now_iso() -> str:
@@ -303,7 +304,8 @@ class Session:
         if not value.strip():
             refuse("actor_required", "session actor must be a non-blank code")
         if self._actor and value != self._actor:
-            refuse("actor_rebind",
+            refuse(
+                "actor_rebind",
                 f"session actor is already bound to {self._actor!r}",
                 bound=self._actor,
             )
@@ -332,10 +334,12 @@ class Session:
     def __enter__(self) -> Session:
         return self
 
-    def __exit__( self,
+    def __exit__(
+        self,
         exc_type: type[BaseException] | None,
         exc: BaseException | None,
-        tb: TracebackType | None) -> None:
+        tb: TracebackType | None,
+    ) -> None:
         self.close()
 
     def backup_to(self, target: Path) -> None:
@@ -403,21 +407,19 @@ class Session:
             finally:
                 self._depth -= 1
 
-    def execute(self, sql: str, params: Sequence[Value] | dict[str, Value] = ()) -> sqlite3.Cursor:
+    def execute(self, sql: str, params: Params = ()) -> sqlite3.Cursor:
         self._require_open()
         bound = params if isinstance(params, dict) else tuple(params)
         return self._conn.execute(sql, bound)
 
-    def fetchall( self, sql: str, params: Sequence[Value] | dict[str, Value] = ()
-    ) -> list[dict[str, object]]:
+    def fetchall(self, sql: str, params: Params = ()) -> list[dict[str, object]]:
         return [dict(row) for row in self.execute(sql, params).fetchall()]
 
-    def fetchone( self, sql: str, params: Sequence[Value] | dict[str, Value] = ()
-    ) -> dict[str, object] | None:
+    def fetchone(self, sql: str, params: Params = ()) -> dict[str, object] | None:
         fetchone_row = self.execute(sql, params).fetchone()
         return dict(fetchone_row) if fetchone_row is not None else None
 
-    def fetch_aggregate(self, sql: str, params: Sequence[Value] | dict[str, Value] = ()) -> Row:
+    def fetch_aggregate(self, sql: str, params: Params = ()) -> Row:
         """Fetch an aggregate query that must answer exactly one row.
 
         Aggregate queries without GROUP BY always return a row; a
@@ -427,9 +429,7 @@ class Session:
         """
         return require_row(self.fetchone(sql, params), "aggregate")
 
-    def scalar_int(
-        self, sql: str, params: Sequence[Value] | dict[str, Value] = (), column: str = "n"
-    ) -> int:
+    def scalar_int(self, sql: str, params: Params = (), column: str = "n") -> int:
         """One integer aggregate (COUNT/SUM) without fetchone boilerplate."""
         return row_int(self.fetch_aggregate(sql, params), column)
 
@@ -447,16 +447,20 @@ class Session:
         return resolved
 
     def audit(
-        self, actor: str, action: str, entity: str, entity_id: int = 0, detail: str = "") -> None:
+        self, actor: str, action: str, entity: str, entity_id: int = 0, detail: str = ""
+    ) -> None:
         actor = self._resolve_actor(actor)
-        self.execute( "INSERT INTO audit_log(actor, action, entity, entity_id, detail, created_at)"
+        self.execute(
+            "INSERT INTO audit_log(actor, action, entity, entity_id, detail, created_at)"
             " VALUES (?, ?, ?, ?, ?, ?)",
             (actor, action, entity, entity_id, detail, now_iso()),
         )
 
-    def insert( self,
+    def insert(
+        self,
         table: str,
-        values: dict[str, Value], *,
+        values: dict[str, Value],
+        *,
         action: str,
         actor: str = "",
         audit: bool = True,
@@ -476,14 +480,17 @@ class Session:
                 self.audit(actor, action, table, row_id, str(values.get("code") or ""))
             return row_id
 
-    def update( self,
+    def update(
+        self,
         table: str,
         row_id: int,
-        values: dict[str, Value], *,
+        values: dict[str, Value],
+        *,
         action: str,
         actor: str = "",
         expect: dict[str, Value] | None = None,
-        detail: str = "") -> None:
+        detail: str = "",
+    ) -> None:
         """Update one row, optionally guarded by expected current values.
 
         The audit detail states ``field: old->new`` per changed
@@ -507,14 +514,16 @@ class Session:
         columns = ", ".join(check_column(name) for name in sorted(values))
         with self.transaction():
             before = self.fetchone(
-                f"SELECT {columns} FROM {table} WHERE id = ?", (row_id,)  # noqa: S608
+                f"SELECT {columns} FROM {table} WHERE id = ?",  # noqa: S608
+                (row_id,),
             )
             try:
                 cursor = self.execute(sql, params)
             except sqlite3.IntegrityError as exc:
                 raise refused("integrity_error", f"{table}: {exc}") from exc
             if cursor.rowcount == 0:
-                refuse("stale_record",
+                refuse(
+                    "stale_record",
                     f"{table} {row_id} changed underneath this operation",
                     entity=table,
                     id=row_id,
@@ -526,14 +535,17 @@ class Session:
             )
             self.audit(actor, action, table, row_id, changes + (f" | {detail}" if detail else ""))
 
-    def transition( self,
+    def transition(
+        self,
         table: str,
         row_id: int,
-        to_status: str, *,
+        to_status: str,
+        *,
         action: str,
         expect_status: str,
         actor: str = "",
-        detail: str = "") -> None:
+        detail: str = "",
+    ) -> None:
         """Move one row to a new status, guarded by its current one.
 
         Status-only transitions are the common write; stating the
@@ -545,7 +557,8 @@ class Session:
             table,
             row_id,
             {"status": to_status},
-            action=action, actor=actor,
+            action=action,
+            actor=actor,
             expect={"status": expect_status},
             detail=detail,
         )
@@ -567,7 +580,8 @@ class Session:
         try:
             return int(raw)
         except ValueError:
-            raise unusable( "corrupt_setting", f"setting {key} is not an integer: {raw!r}", key=key
+            raise unusable(
+                "corrupt_setting", f"setting {key} is not an integer: {raw!r}", key=key
             ) from None
 
     def setting_decimal(self, key: str, default: str) -> Decimal:
@@ -578,7 +592,8 @@ class Session:
         try:
             return Decimal(raw)
         except InvalidOperation:
-            raise unusable( "corrupt_setting", f"setting {key} is not a decimal: {raw!r}", key=key
+            raise unusable(
+                "corrupt_setting", f"setting {key} is not a decimal: {raw!r}", key=key
             ) from None
 
     def set_setting(self, key: str, value: str, *, actor: str = "") -> None:
@@ -590,7 +605,8 @@ class Session:
         """
         with self.transaction():
             before = self.fetchone("SELECT value FROM settings WHERE key = ?", (key,))
-            self.execute( "INSERT INTO settings(key, value) VALUES (?, ?)"
+            self.execute(
+                "INSERT INTO settings(key, value) VALUES (?, ?)"
                 " ON CONFLICT(key) DO UPDATE SET value = excluded.value",
                 (key, value),
             )
