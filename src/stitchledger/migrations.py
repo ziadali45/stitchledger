@@ -8,6 +8,7 @@ Decimal quantities are TEXT columns so exact values survive round-trips.
 
 from __future__ import annotations
 
+import re
 import sqlite3
 
 from stitchledger.errors import fail
@@ -468,67 +469,14 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (14, _V14),
 )
 
+# The identifier allowlist derives from the frozen DDL itself, so it
+# cannot drift from the schema it guards: every CREATE TABLE name in
+# a shipped migration, and nothing else, is a writable table.
 TABLES: frozenset[str] = frozenset(
-    {
-        "actors",
-        "buyers",
-        "styles",
-        "purchase_orders",
-        "po_lines",
-        "bom_lines",
-        "operations",
-        "fabric_rolls",
-        "trim_stock",
-        "reservations",
-        "cut_plans",
-        "bundles",
-        "sewing_lines",
-        "line_operators",
-        "production_entries",
-        "inspections",
-        "defect_records",
-        "rework_orders",
-        "cartons",
-        "shipments",
-        "invoices",
-        "certificates",
-        "tna_tasks",
-        "audit_findings",
-        "grade_rules",
-        "fabric_tests",
-        "remnants",
-        "finishing_entries",
-        "shipment_cartons",
-        "lc_milestones",
-        "capa_actions",
-        "cost_actuals",
-        "chemical_restrictions",
-        "shipment_bookings",
-        "freight_quotes",
-        "penalty_accruals",
-        "debit_notes",
-        "samples",
-        "fit_comments",
-        "label_batches",
-        "barcode_assignments",
-        "wash_recipes",
-        "wash_batches",
-        "incentive_schemes",
-        "incentive_payouts",
-        "order_amendments",
-        "machines",
-        "maintenance_jobs",
-        "utility_meters",
-        "meter_readings",
-        "subcontract_orders",
-        "operator_certifications",
-        "audit_log",
-        "idempotency_keys",
-        "pipeline_runs",
-        "bundle_imports",
-        "settings",
-        "schema_meta",
-    }
+    match.group(1)
+    for _version, statements in MIGRATIONS
+    for statement in statements
+    if (match := re.match(r"CREATE TABLE (\w+)", statement))
 )
 
 LATEST_VERSION = MIGRATIONS[-1][0]
