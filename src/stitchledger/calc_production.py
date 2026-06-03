@@ -18,6 +18,7 @@ from stitchledger.calc_finishing_models import (
     FINISHING_MODEL_CALCS,
 )
 from stitchledger.calc_floor_flow_models import FLOOR_FLOW_CALCS
+from stitchledger.calc_floor_queue_models import FLOOR_QUEUE_CALCS
 from stitchledger.calc_knitwear_models import KNITWEAR_MODELS_CALCS, LINGERIE_MODELS_CALCS
 from stitchledger.calc_laundry_models import LAUNDRY_MODEL_CALCS
 from stitchledger.calc_material_models import MATERIAL_MODEL_CALCS
@@ -219,6 +220,7 @@ PRODUCTION_CALCS = (
     + DTG_PRINTING_MODELS_CALCS
     + SUBLIMATION_MODELS_CALCS
     + FLOOR_FLOW_CALCS
+    + FLOOR_QUEUE_CALCS
     + SUPPLY_MODEL_CALCS
     + STYLE_DEPTH_CALCS
 )
