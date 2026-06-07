@@ -20,7 +20,12 @@ from inspect import Parameter, Signature, signature
 from typing import cast
 
 from stitchledger import validate as v
-from stitchledger.calc_expr import MODEL_HELPERS, model_assignments, model_expr, validate_model_expr
+from stitchledger.calc_model_expr import (
+    MODEL_HELPERS,
+    model_assignments,
+    model_expr,
+    validate_model_expr,
+)
 from stitchledger.dates import add_business_days, business_days_between
 from stitchledger.errors import fail
 from stitchledger.render import BoardResult, Payload, board_payload

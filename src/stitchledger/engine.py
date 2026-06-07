@@ -26,15 +26,13 @@ from stitchledger.calc_expr import (
     bath_litres,
     ceil,
     floor,
-    model_assignments,
-    model_expr,
     paired_lengths,
     pct,
     poisson_acceptance,
     ratio,
     tex_from_ne,
-    validate_model_expr,
 )
+from stitchledger.calc_model_expr import model_assignments, model_expr, validate_model_expr
 from stitchledger.errors import fail, out_of_range, refuse
 
 # Declared calculator arithmetic lives in calc_expr and is
