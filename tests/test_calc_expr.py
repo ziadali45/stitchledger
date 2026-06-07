@@ -6,7 +6,8 @@ from decimal import Decimal
 
 import pytest
 
-from stitchledger.calc_expr import atan_degrees, model_expr, normal_quantile
+from stitchledger.calc_expr import atan_degrees, normal_quantile
+from stitchledger.calc_model_expr import model_expr
 from stitchledger.errors import StitchError
 
 EXACT_CASES = [
