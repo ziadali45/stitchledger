@@ -10,7 +10,7 @@ from __future__ import annotations
 import pytest
 from tests.conftest import Cli
 
-from stitchledger.boards import ageing_bucket
+from stitchledger.board_helpers import ageing_bucket
 from stitchledger.domain_capa_analytics import severity_exposure
 
 
