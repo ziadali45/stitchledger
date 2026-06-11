@@ -38,6 +38,7 @@ from stitchledger.calc_sewing_models import SEWING_MODEL_CALCS
 from stitchledger.calc_sewing_ops_models import HOSIERY_SEWING_CALCS, SEWING_OPS_MODEL_CALCS
 from stitchledger.calc_sport_kit_models import COURT_KIT_CALCS, SPORT_KIT_CALCS
 from stitchledger.calc_style_depth import STYLE_DEPTH_CALCS
+from stitchledger.calc_style_ladders import STYLE_LADDER_CALCS
 from stitchledger.calc_supply_models import SUPPLY_MODEL_CALCS
 from stitchledger.calc_sustainability_models import SUSTAINABILITY_MODEL_CALCS
 from stitchledger.calc_thermal_material_models import THERMAL_MATERIAL_CALCS
@@ -223,4 +224,5 @@ PRODUCTION_CALCS = (
     + FLOOR_QUEUE_CALCS
     + SUPPLY_MODEL_CALCS
     + STYLE_DEPTH_CALCS
+    + STYLE_LADDER_CALCS
 )
