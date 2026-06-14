@@ -10,6 +10,7 @@ from __future__ import annotations
 from stitchledger import report_types as rt
 from stitchledger.boards import board_row
 from stitchledger.report_types import OPEN_PO_WHERE
+from stitchledger.sql_fragments import declared_sql
 
 final_audit_readiness = board_row(
     "final_audit_readiness",
@@ -42,7 +43,7 @@ final_audit_readiness = board_row(
 
 defect_escape_board = board_row(
     "defect_escape_board",
-    "SELECT po.code AS po, b.code AS buyer, po.ship_date,"  # noqa: S608
+    declared_sql("SELECT po.code AS po, b.code AS buyer, po.ship_date,"
     " COALESCE((SELECT SUM(c.quantity) FROM cartons c"
     "   WHERE c.po_id = po.id AND c.status != 'held'), 0) AS packed,"
     " COALESCE((SELECT SUM(i.sample_size) FROM inspections i"
@@ -55,8 +56,8 @@ defect_escape_board = board_row(
     "   JOIN inspections i ON i.id = d.inspection_id"
     "   WHERE i.po_id = po.id AND i.kind IN ('final', 'pre_shipment')"
     "   AND d.severity = 'critical'), 0) AS critical_defects"
-    + rt.ORDER_BUYER_FROM_SQL + OPEN_PO_WHERE +
-    rt.ORDER_BY_SHIP_DATE,
+    , rt.ORDER_BUYER_FROM_SQL , OPEN_PO_WHERE ,
+    rt.ORDER_BY_SHIP_DATE),
     "po; buyer; ship_date; packed; sampled; defects_found=defects;"
     " _rate=defects / sampled if sampled else None;"
     " defect_rate_pct=q(_rate * 100) if _rate is not None else None;"

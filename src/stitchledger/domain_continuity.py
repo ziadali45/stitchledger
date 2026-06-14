@@ -20,6 +20,7 @@ from stitchledger import report_types as rt
 from stitchledger import validate as v
 from stitchledger.boards import board_row
 from stitchledger.render import BoardResult, Payload
+from stitchledger.sql_fragments import declared_sql
 from stitchledger.store import Session, row_decimal
 
 EXACT_ROLL_LIMIT = 24
@@ -148,11 +149,11 @@ def reservation_continuity_board(session: Session, *, min_dominant_bp: int = 900
     """
     threshold = v.bp_range(min_dominant_bp, "min_dominant_bp")
     reservation_continuity_rows = session.fetchall(
-        "SELECT po.code AS po, fr.shade_lot,"  # noqa: S608
+        declared_sql("SELECT po.code AS po, fr.shade_lot,"
         " dec_sum(r.metres) AS metres, COUNT(DISTINCT fr.id) AS rolls"
-        " FROM reservations r" + rt.RESERVATION_ORDER_JOIN +
-        " JOIN fabric_rolls fr ON fr.id = r.roll_id" + rt.HELD_RESERVATION_WHERE +
-        " GROUP BY po.id, fr.shade_lot ORDER BY po.code, metres DESC",
+        " FROM reservations r" , rt.RESERVATION_ORDER_JOIN ,
+        " JOIN fabric_rolls fr ON fr.id = r.roll_id" , rt.HELD_RESERVATION_WHERE ,
+        " GROUP BY po.id, fr.shade_lot ORDER BY po.code, metres DESC"),
         (),
     )
     reservation_continuity_orders: dict[str, _OrderLots] = {}
