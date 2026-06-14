@@ -47,6 +47,7 @@ from stitchledger.insights_velocity import VELOCITY_REPORTS
 from stitchledger.insights_workplace import WORKPLACE_REPORTS
 from stitchledger.report_types import Report
 from stitchledger.specs import ENTITIES
+from stitchledger.sql_fragments import declared_sql, table_sql
 from stitchledger.store import Session, Value
 
 __all__ = ["REPORTS", "Report", "list_reports", "run_report", "search_records"]
@@ -120,7 +121,7 @@ def run_report(session: Session, name: str, *, as_of: date, limit: int = 50,
     # page size: under LIMIT the old total claimed the report had
     # exactly as many rows as the caller asked to see. A report
     # declaring its own LIMIT counts within that declared cap.
-    count_sql = f"SELECT COUNT(*) AS n FROM ({report.sql.rstrip().rstrip(';')})"  # noqa: S608
+    count_sql = declared_sql("SELECT COUNT(*) AS n FROM (", report.sql.rstrip().rstrip(";"), ")")
     total = session.scalar_int(count_sql, params)
     return {"report": name,
         "description": report.description,
@@ -163,12 +164,23 @@ def search_records(session: Session, term: str, *, limit: int = 50,
         has_name = entity.field("name") is not None
         where = "code LIKE ? ESCAPE '\\'" + (" OR name LIKE ? ESCAPE '\\'" if has_name else "")
         branches.append(
-            f"SELECT * FROM (SELECT ? AS entity, code,"  # noqa: S608
-            f" {'name' if has_name else 'NULL'} AS name FROM {entity.table}"
-            f" WHERE {where} ORDER BY code LIMIT ?)"
+            declared_sql(
+                "SELECT * FROM (SELECT ? AS entity, code, ",
+                "name" if has_name else "NULL",
+                " AS name ",
+                table_sql("FROM {table}", entity.table),
+                " WHERE ",
+                where,
+                " ORDER BY code LIMIT ?)",
+            )
         )
         count_branches.append(
-            f"SELECT COUNT(*) AS n FROM {entity.table} WHERE {where}"  # noqa: S608
+            declared_sql(
+                "SELECT COUNT(*) AS n ",
+                table_sql("FROM {table}", entity.table),
+                " WHERE ",
+                where,
+            )
         )
         params.extend([entity.name, pattern])
         count_params.append(pattern)

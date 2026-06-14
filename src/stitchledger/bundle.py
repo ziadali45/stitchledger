@@ -25,6 +25,7 @@ from stitchledger.errors import StitchError, fail, refuse, refused, unusable
 from stitchledger.records import coerce
 from stitchledger.spec_types import PRIVILEGED_ROLES, Entity
 from stitchledger.specs import BY_TABLE, ENTITIES
+from stitchledger.sql_fragments import table_sql
 from stitchledger.store import Session, now_iso
 
 BUNDLE_FORMAT = "stitchledger.bundle"
@@ -61,7 +62,7 @@ def contract_schema() -> dict[str, object]:
 def build_bundle(session: Session) -> dict[str, object]:
     tables: dict[str, object] = {}
     for table in EXPORT_TABLES:
-        tables[table] = session.fetchall(f"SELECT * FROM {table} ORDER BY id")  # noqa: S608
+        tables[table] = session.fetchall(table_sql("SELECT * FROM {table} ORDER BY id", table))
     return {"format": BUNDLE_FORMAT, "version": BUNDLE_VERSION,
         "exported_at": now_iso(),
         "tables": tables,
