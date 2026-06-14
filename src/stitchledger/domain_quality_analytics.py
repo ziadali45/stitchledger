@@ -14,6 +14,7 @@ from datetime import date, timedelta
 from stitchledger import report_types as rt
 from stitchledger import validate as v
 from stitchledger.boards import board_row
+from stitchledger.sql_fragments import declared_sql
 
 
 def _window(as_of: date, window_days: int) -> tuple[date, date]:
@@ -91,14 +92,14 @@ defect_trend_board = board_row(
 
 inspector_calibration_board = board_row(
     "inspector_calibration_board",
-    "SELECT COALESCE(NULLIF(inspector, ''), 'unrecorded') AS inspector,"  # noqa: S608
-    " COUNT(*) AS lots," + rt.ACCEPTED_CASE + rt.REJECTED_CASE +
+    declared_sql("SELECT COALESCE(NULLIF(inspector, ''), 'unrecorded') AS inspector,"
+    " COUNT(*) AS lots," , rt.ACCEPTED_CASE , rt.REJECTED_CASE ,
     " COALESCE(SUM(sample_size), 0) AS sampled,"
     " COALESCE(SUM(defects_found), 0) AS defects"
     " FROM inspections WHERE status = 'closed'"
     " AND inspected_date IS NOT NULL"
     " AND inspected_date > ? AND inspected_date <= ?"
-    " GROUP BY inspector ORDER BY lots DESC, inspector",
+    " GROUP BY inspector ORDER BY lots DESC, inspector"),
     "inspector; lots; accepted; rejected;"
     " _accept_rate=accepted * 100 / lots if lots else dec(0);"
     " accept_rate_pct=str(q(_accept_rate)); sampled; defects;"
