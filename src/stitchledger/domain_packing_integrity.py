@@ -10,10 +10,11 @@ from __future__ import annotations
 from stitchledger import report_types as rt
 from stitchledger.boards import board_row
 from stitchledger.report_types import OPEN_PO_WHERE
+from stitchledger.sql_fragments import declared_sql
 
 packing_integrity_board = board_row(
     "packing_integrity_board",
-    "SELECT po.code AS po, po.quantity AS ordered, po.ship_date, po.status,"  # noqa: S608
+    declared_sql("SELECT po.code AS po, po.quantity AS ordered, po.ship_date, po.status,"
     " COUNT(c.id) AS cartons,"
     " COALESCE(SUM(c.quantity), 0) AS packed_pieces,"
     " COALESCE(SUM(CASE WHEN c.status = 'held' THEN 1 ELSE 0 END), 0) AS held,"
@@ -26,9 +27,9 @@ packing_integrity_board = board_row(
     "   SELECT DISTINCT colour FROM po_lines WHERE po_id = po.id"
     "   AND colour NOT IN (SELECT colour FROM cartons"
     "     WHERE po_id = po.id AND status != 'shipped')"
-    "   ORDER BY colour)) AS missing_text" + rt.ORDER_FROM +
-    " LEFT JOIN cartons c ON c.po_id = po.id AND c.status != 'shipped'" + OPEN_PO_WHERE +
-    " GROUP BY po.id ORDER BY po.ship_date, po.code",
+    "   ORDER BY colour)) AS missing_text" , rt.ORDER_FROM ,
+    " LEFT JOIN cartons c ON c.po_id = po.id AND c.status != 'shipped'" , OPEN_PO_WHERE ,
+    " GROUP BY po.id ORDER BY po.ship_date, po.code"),
     "po; ship_date; status; ordered_pieces=ordered; packed_pieces;"
     " remaining_pieces=max(ordered - packed_pieces, 0);"
     " overpacked_pieces=max(packed_pieces - ordered, 0);"
