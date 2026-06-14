@@ -11,10 +11,11 @@ from __future__ import annotations
 from stitchledger import report_types as rt
 from stitchledger.boards import board_row
 from stitchledger.report_types import OPEN_PO_WHERE
+from stitchledger.sql_fragments import declared_sql
 
 order_risk_scoreboard = board_row(
     "order_risk_scoreboard",
-    "SELECT po.code AS po, b.code AS buyer, po.quantity, po.ship_date,"  # noqa: S608
+    declared_sql("SELECT po.code AS po, b.code AS buyer, po.quantity, po.ship_date,"
     " CAST(julianday(po.ship_date) - julianday(?) AS INTEGER) AS days_to_ship,"
     " COALESCE((SELECT SUM(produced) FROM production_entries pe"
     "   WHERE pe.po_id = po.id), 0) AS produced,"
@@ -23,8 +24,8 @@ order_risk_scoreboard = board_row(
     " (SELECT COUNT(*) FROM tna_tasks t WHERE t.po_id = po.id"
     "   AND t.status IN ('pending', 'blocked') AND t.planned_date < ?)"
     "   AS tna_overdue"
-    + rt.ORDER_BUYER_FROM_SQL + OPEN_PO_WHERE +
-    rt.ORDER_BY_SHIP_DATE,
+    , rt.ORDER_BUYER_FROM_SQL , OPEN_PO_WHERE ,
+    rt.ORDER_BY_SHIP_DATE),
     "po; buyer; quantity; ship_date; days_to_ship; produced; packed;"
     " tna_overdue;"
     " _pressure=dec(40) if days_to_ship <= 0"
