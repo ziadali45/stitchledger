@@ -9,19 +9,20 @@ from __future__ import annotations
 
 from stitchledger import report_types as rt
 from stitchledger.boards import board_row
+from stitchledger.sql_fragments import declared_sql
 
 shipment_invoice_gap_board = board_row(
     "shipment_invoice_gap_board",
-    "SELECT po.code AS po, po.unit_price_cents,"  # noqa: S608
+    declared_sql("SELECT po.code AS po, po.unit_price_cents,"
     " COALESCE((SELECT SUM(s.quantity) FROM shipments s WHERE s.po_id = po.id), 0)"
     "     AS shipped_pieces,"
     " COALESCE((SELECT SUM(i.amount_cents) FROM invoices i"
     "           WHERE i.po_id = po.id AND i.status != 'void'), 0) AS invoiced_cents,"
     " COALESCE((SELECT SUM(i.paid_cents) FROM invoices i"
-    "           WHERE i.po_id = po.id AND i.status != 'void'), 0) AS paid_cents" + rt.ORDER_FROM +
+    "           WHERE i.po_id = po.id AND i.status != 'void'), 0) AS paid_cents" , rt.ORDER_FROM ,
     " WHERE EXISTS (SELECT 1 FROM shipments s WHERE s.po_id = po.id)"
     "    OR EXISTS (SELECT 1 FROM invoices i WHERE i.po_id = po.id AND i.status != 'void')"
-    " ORDER BY po.code",
+    " ORDER BY po.code"),
     "po=po;shipped_pieces=shipped_pieces;"
     "expected_cents=shipped_pieces * unit_price_cents;"
     "invoiced_cents=invoiced_cents;paid_cents=paid_cents;"

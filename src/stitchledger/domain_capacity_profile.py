@@ -12,6 +12,7 @@ from datetime import date, timedelta
 from stitchledger import validate as v
 from stitchledger.boards import board_row
 from stitchledger.domain_dispatch import OPEN_WORK_SQL, daily_capacity, open_work
+from stitchledger.sql_fragments import declared_sql
 from stitchledger.store import Session
 
 _WEEK_OF = (
@@ -50,26 +51,26 @@ def _schedule_capacity_profile_derived(
 
 schedule_capacity_profile = board_row(
     "schedule_capacity_profile",
-    "WITH RECURSIVE slots(week_start) AS ("  # noqa: S608
-    " SELECT ? UNION ALL SELECT date(week_start, '+7 days') FROM slots"
-    " WHERE week_start < date(?, '-7 days')),"
-    f" work AS (SELECT * FROM ({OPEN_WORK_SQL})),"
-    " grouped AS ("
-    f"  SELECT MAX({_WEEK_OF}, ?) AS week_start,"
-    "   group_concat(po, char(31)) AS orders_text,"
-    "   dec_sum(dec_mul(MAX(quantity - produced, 0), smv_minutes))"
-    "     AS minutes_text"
-    "  FROM (SELECT * FROM work ORDER BY ship_date, po)"
-    "  WHERE MAX(quantity - produced, 0) * 1 > 0"
-    "   AND dec_mul(MAX(quantity - produced, 0), smv_minutes) COLLATE DEC > '0'"
-    f"   AND MAX({_WEEK_OF}, ?) < ?"
-    "  GROUP BY 1)"
-    " SELECT s.week_start, g.orders_text,"
-    "  COALESCE(g.minutes_text, '0') AS minutes_text,"
-    "  COALESCE((SELECT dec_sum(g2.minutes_text) FROM grouped g2"
-    "    WHERE g2.week_start <= s.week_start), '0') AS cumulative_text"
-    " FROM slots s LEFT JOIN grouped g ON g.week_start = s.week_start"
-    " ORDER BY s.week_start",
+    declared_sql("WITH RECURSIVE slots(week_start) AS (",
+    " SELECT ? UNION ALL SELECT date(week_start, '+7 days') FROM slots",
+    " WHERE week_start < date(?, '-7 days')),",
+    " work AS (SELECT * FROM (", OPEN_WORK_SQL, ")),",
+    " grouped AS (",
+    "  SELECT MAX(", _WEEK_OF, ", ?) AS week_start,",
+    "   group_concat(po, char(31)) AS orders_text,",
+    "   dec_sum(dec_mul(MAX(quantity - produced, 0), smv_minutes))",
+    "     AS minutes_text",
+    "  FROM (SELECT * FROM work ORDER BY ship_date, po)",
+    "  WHERE MAX(quantity - produced, 0) * 1 > 0",
+    "   AND dec_mul(MAX(quantity - produced, 0), smv_minutes) COLLATE DEC > '0'",
+    "   AND MAX(", _WEEK_OF, ", ?) < ?",
+    "  GROUP BY 1)",
+    " SELECT s.week_start, g.orders_text,",
+    "  COALESCE(g.minutes_text, '0') AS minutes_text,",
+    "  COALESCE((SELECT dec_sum(g2.minutes_text) FROM grouped g2",
+    "    WHERE g2.week_start <= s.week_start), '0') AS cumulative_text",
+    " FROM slots s LEFT JOIN grouped g ON g.week_start = s.week_start",
+    " ORDER BY s.week_start"),
     "week_start; orders=text_list(orders_text);"
     " _required=dec(cumulative_text);"
     " _days=business_days_until(shift_date(week_start, 6));"
