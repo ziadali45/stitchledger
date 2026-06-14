@@ -11,6 +11,7 @@ from datetime import date
 from stitchledger import validate as v
 from stitchledger.boards import board_row
 from stitchledger.domain_dispatch import OPEN_WORK_SQL, daily_capacity
+from stitchledger.sql_fragments import declared_sql
 from stitchledger.store import Session
 
 
@@ -26,7 +27,7 @@ def _expedite_plan_derived(
 
 expedite_plan = board_row(
     "expedite_plan",
-    f"SELECT * FROM ({OPEN_WORK_SQL}) ORDER BY ship_date, po",  # noqa: S608
+    declared_sql('SELECT * FROM (', OPEN_WORK_SQL, ') ORDER BY ship_date, po'),
     "po; buyer; ship_date;"
     " _minutes=max(quantity - produced, 0) * dec(smv_minutes);"
     " remaining_minutes=str(q(_minutes));"

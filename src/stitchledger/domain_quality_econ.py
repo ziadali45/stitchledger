@@ -18,6 +18,7 @@ from stitchledger import report_types as rt
 from stitchledger import validate as v
 from stitchledger.records import fetch_record
 from stitchledger.render import BoardResult, Payload, verdict_payload
+from stitchledger.sql_fragments import declared_sql
 from stitchledger.store import Session, row_int
 
 SEVERITY_WEIGHT = {"critical": 5, "major": 2, "minor": 1}
@@ -38,7 +39,7 @@ def cost_of_quality(session: Session, *,
         _rate(scrap_cents_per_piece, "scrap_cents_per_piece"),
         _rate(inspection_cents_per_lot, "inspection_cents_per_lot"),
     )
-    row = session.fetch_aggregate( "SELECT"  # noqa: S608
+    row = session.fetch_aggregate( declared_sql("SELECT"
         " COALESCE((SELECT SUM(quantity) FROM rework_orders"
         "   WHERE status IN ('open', 'in_progress', 'done')), 0) AS rework_pieces,"
         " COALESCE((SELECT SUM(quantity) FROM rework_orders"
@@ -48,8 +49,8 @@ def cost_of_quality(session: Session, *,
         " COALESCE((SELECT SUM(amount_cents) FROM penalty_accruals"
         "   WHERE status IN ('accrued', 'invoiced')), 0) AS penalty_cents,"
         " COALESCE((SELECT SUM(produced) FROM production_entries), 0) AS produced,"
-        + rt.ORDER_VALUE_SUBQUERY +
-        "   WHERE status != 'cancelled'), 0) AS revenue_cents"
+        , rt.ORDER_VALUE_SUBQUERY ,
+        "   WHERE status != 'cancelled'), 0) AS revenue_cents")
     )
     parts = {
         "rework_cents": row_int(row, "rework_pieces") * rates[0],

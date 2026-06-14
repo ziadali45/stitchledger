@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from stitchledger.boards import board_row
 from stitchledger.report_types import OPEN_PO_WHERE
+from stitchledger.sql_fragments import declared_sql
 
 cash_gap_board = board_row(
     "cash_gap_board",
@@ -134,7 +135,7 @@ carton_cube_board = board_row(
 
 tna_float_board = board_row(
     "tna_float_board",
-    "SELECT po.code AS po, po.ship_date,"  # noqa: S608
+    declared_sql("SELECT po.code AS po, po.ship_date,"
     " COUNT(t.id) AS pending_tasks,"
     " SUM(CASE WHEN t.status = 'blocked' THEN 1 ELSE 0 END) AS blocked_tasks,"
     " MAX(t.planned_date) AS latest_planned,"
@@ -142,9 +143,9 @@ tna_float_board = board_row(
     " CAST(julianday(po.ship_date) - julianday(MAX(t.planned_date)) AS INTEGER)"
     "   AS float_days,"
     " CAST(julianday(po.ship_date) - julianday(?) AS INTEGER) AS days_to_ship"
-    " FROM purchase_orders po JOIN tna_tasks t ON t.po_id = po.id" + OPEN_PO_WHERE +
+    " FROM purchase_orders po JOIN tna_tasks t ON t.po_id = po.id" , OPEN_PO_WHERE ,
     " AND t.status IN ('pending', 'blocked')"
-    " GROUP BY po.code, po.ship_date ORDER BY float_days, po.code",
+    " GROUP BY po.code, po.ship_date ORDER BY float_days, po.code"),
     "po; ship_date; days_to_ship; pending_tasks; blocked_tasks;"
     " next_planned; latest_planned; float_days;"
     " state='negative_float' if float_days < 0"

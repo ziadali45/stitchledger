@@ -17,6 +17,7 @@ from stitchledger import report_types as rt
 from stitchledger import validate as v
 from stitchledger.records import fetch_record
 from stitchledger.render import BoardResult, wrap_board_result
+from stitchledger.sql_fragments import declared_sql
 from stitchledger.store import Session, row_int
 
 HEALTHY_MARGIN_BP = 1500
@@ -96,17 +97,17 @@ def buyer_profitability(session: Session, buyer_id: int) -> BoardResult:
     order value so a profitable but dominant buyer still shows as risk.
     """
     buyer = fetch_record(session, "buyer", buyer_id)
-    row = session.fetch_aggregate( "SELECT COUNT(*) AS orders,"  # noqa: S608
+    row = session.fetch_aggregate( declared_sql("SELECT COUNT(*) AS orders,"
         " COALESCE(SUM(quantity * unit_price_cents), 0) AS revenue_cents,"
         " COALESCE((SELECT SUM(ca.amount_cents) FROM cost_actuals ca"
         "   JOIN purchase_orders p2 ON p2.id = ca.po_id WHERE p2.buyer_id = ?), 0)"
-        "   AS actual_cents," + rt.PENALTY_SUBQUERY +
+        "   AS actual_cents," , rt.PENALTY_SUBQUERY ,
         "   JOIN purchase_orders p3 ON p3.id = pa.po_id WHERE p3.buyer_id = ?"
         "   AND pa.status IN ('accrued', 'invoiced')), 0) AS penalty_open_cents,"
         " COALESCE((SELECT SUM(i.paid_cents) FROM invoices i WHERE i.buyer_id = ?"
-        "   AND i.status != 'void'), 0) AS collected_cents," + rt.ORDER_VALUE_SUBQUERY +
+        "   AND i.status != 'void'), 0) AS collected_cents," , rt.ORDER_VALUE_SUBQUERY ,
         "   WHERE status != 'cancelled'), 0) AS factory_revenue_cents"
-        " FROM purchase_orders WHERE buyer_id = ? AND status != 'cancelled'",
+        " FROM purchase_orders WHERE buyer_id = ? AND status != 'cancelled'"),
         (buyer_id, buyer_id, buyer_id, buyer_id),
     )
     revenue = row_int(row, "revenue_cents")
