@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from stitchledger import report_types as rt
 from stitchledger.boards import board_row
+from stitchledger.sql_fragments import declared_sql
 
 freight_quote_board = board_row(
     "freight_quote_board",
@@ -108,7 +109,7 @@ lc_milestone_board = board_row(
 
 penalty_exposure_board = board_row(
     "penalty_exposure_board",
-    "SELECT po.code AS po,"  # noqa: S608
+    declared_sql("SELECT po.code AS po,"
     " COALESCE((SELECT SUM(a.amount_cents) FROM penalty_accruals a"
     "   WHERE a.po_id = po.id AND a.status = 'accrued'), 0)"
     "   AS accrued_cents,"
@@ -121,10 +122,10 @@ penalty_exposure_board = board_row(
     "   AND d.status IN ('issued', 'accepted', 'disputed')), 0)"
     "   AS debit_outstanding_cents,"
     " COALESCE((SELECT COUNT(*) FROM debit_notes d"
-    "   WHERE d.po_id = po.id AND d.status = 'disputed'), 0) AS disputed_notes" + rt.ORDER_FROM +
+    "   WHERE d.po_id = po.id AND d.status = 'disputed'), 0) AS disputed_notes" , rt.ORDER_FROM ,
     " WHERE EXISTS (SELECT 1 FROM penalty_accruals a WHERE a.po_id = po.id)"
     "    OR EXISTS (SELECT 1 FROM debit_notes d WHERE d.po_id = po.id)"
-    " ORDER BY accrued_cents + debit_outstanding_cents DESC, po.code",
+    " ORDER BY accrued_cents + debit_outstanding_cents DESC, po.code"),
     "po; accrued_cents; waived_cents; max_days_late;"
     " debit_outstanding_cents; disputed_notes;"
     " total_exposure_cents=accrued_cents + debit_outstanding_cents",

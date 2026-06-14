@@ -16,20 +16,21 @@ from stitchledger import report_types as rt
 from stitchledger.boards import board_row
 from stitchledger.domain_booking_risk import booking_cutoff_board
 from stitchledger.report_types import OPEN_PO_WHERE
+from stitchledger.sql_fragments import declared_sql
 from stitchledger.store import Session
 
 
 def _tna_slippage_derived(session: Session, *, as_of: date) -> dict[str, object]:
     """Blocked and overdue tasks named, behind the per-owner rows."""
     at_risk_rows = session.fetchall(
-        "SELECT po.code AS po, po.ship_date, t.name AS task,"  # noqa: S608
+        declared_sql("SELECT po.code AS po, po.ship_date, t.name AS task,"
         " COALESCE(NULLIF(t.owner, ''), 'unassigned') AS owner,"
         " t.planned_date, t.status,"
         " MAX(CAST(julianday(?) - julianday(t.planned_date) AS INTEGER), 0) AS days_overdue"
-        " FROM tna_tasks t JOIN purchase_orders po ON po.id = t.po_id" + OPEN_PO_WHERE +
+        " FROM tna_tasks t JOIN purchase_orders po ON po.id = t.po_id" , OPEN_PO_WHERE ,
         " AND (t.status = 'blocked'"
         "   OR (t.status = 'pending' AND t.planned_date < ?))"
-        " ORDER BY t.planned_date, po.code, t.name",
+        " ORDER BY t.planned_date, po.code, t.name"),
         (as_of.isoformat(), as_of.isoformat()),
     )
     return {"at_risk": [dict(row) for row in at_risk_rows]}
@@ -37,7 +38,7 @@ def _tna_slippage_derived(session: Session, *, as_of: date) -> dict[str, object]
 
 tna_slippage_board = board_row(
     "tna_slippage_board",
-    "SELECT COALESCE(NULLIF(t.owner, ''), 'unassigned') AS owner,"  # noqa: S608
+    declared_sql("SELECT COALESCE(NULLIF(t.owner, ''), 'unassigned') AS owner,"
     " COUNT(*) AS tasks,"
     " SUM(CASE WHEN t.status = 'done' THEN 1 ELSE 0 END) AS done,"
     " SUM(CASE WHEN t.status = 'pending' THEN 1 ELSE 0 END) AS pending,"
@@ -54,8 +55,8 @@ tna_slippage_board = board_row(
     "   AND t.done_date > t.planned_date"
     "   THEN CAST(julianday(t.done_date) - julianday(t.planned_date) AS INTEGER) END)"
     "   AS avg_late_days"
-    " FROM tna_tasks t JOIN purchase_orders po ON po.id = t.po_id" + OPEN_PO_WHERE +
-    " GROUP BY owner ORDER BY overdue DESC, blocked DESC, owner",
+    " FROM tna_tasks t JOIN purchase_orders po ON po.id = t.po_id" , OPEN_PO_WHERE ,
+    " GROUP BY owner ORDER BY overdue DESC, blocked DESC, owner"),
     "owner; tasks; done; pending; blocked; waived; overdue; due_7d; late_done;"
     " avg_late_days=str(q(dec(avg_late_days))) if avg_late_days is not None else None;"
     " completion_pct=pct_text(done, tasks - waived);"
@@ -78,14 +79,14 @@ tna_slippage_board = board_row(
 
 amendment_queue_board = board_row(
     "amendment_queue_board",
-    "SELECT a.code, a.kind, a.status, a.new_quantity, a.new_price_cents,"  # noqa: S608
+    declared_sql("SELECT a.code, a.kind, a.status, a.new_quantity, a.new_price_cents,"
     " a.new_ship_date, substr(a.created_at, 1, 10) AS created_day,"
     " po.code AS po, po.quantity, po.unit_price_cents, po.ship_date,"
     " b.code AS buyer"
     " FROM order_amendments a"
-    " JOIN purchase_orders po ON po.id = a.po_id" + rt.ORDER_BUYER_JOIN +
+    " JOIN purchase_orders po ON po.id = a.po_id" , rt.ORDER_BUYER_JOIN ,
     " WHERE a.status IN ('proposed', 'approved')"
-    " ORDER BY a.created_at, a.code",
+    " ORDER BY a.created_at, a.code"),
     "code; kind; status; po; buyer; created_day;"
     " age_days=max(days_since(created_day), 0);"
     " value_delta_cents=int((new_quantity - quantity) * unit_price_cents"

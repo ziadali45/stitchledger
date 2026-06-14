@@ -10,10 +10,11 @@ from __future__ import annotations
 
 from stitchledger import report_types as rt
 from stitchledger.boards import board_row
+from stitchledger.sql_fragments import declared_sql
 
 machine_downtime_pareto = board_row(
     "machine_downtime_pareto",
-    "SELECT machine_kind, jobs, downtime_minutes, breakdown_minutes,"  # noqa: S608
+    declared_sql("SELECT machine_kind, jobs, downtime_minutes, breakdown_minutes,"
     " maintenance_cost_cents, machines_affected,"
     " SUM(downtime_minutes) OVER (ORDER BY downtime_minutes DESC, machine_kind"
     "   ROWS UNBOUNDED PRECEDING) AS cumulative_minutes FROM ("
@@ -22,11 +23,11 @@ machine_downtime_pareto = board_row(
     " SUM(CASE WHEN j.kind = 'breakdown' THEN j.downtime_minutes ELSE 0 END)"
     "   AS breakdown_minutes,"
     " SUM(j.cost_cents) AS maintenance_cost_cents,"
-    " COUNT(DISTINCT j.machine_id) AS machines_affected" + rt.MAINTENANCE_MACHINE_FROM +
+    " COUNT(DISTINCT j.machine_id) AS machines_affected" , rt.MAINTENANCE_MACHINE_FROM ,
     " WHERE j.status = 'done' AND j.completed_date != ''"
     " AND j.completed_date > date(?, ?) AND j.completed_date <= ?"
     " GROUP BY m.kind)"
-    " ORDER BY downtime_minutes DESC, machine_kind",
+    " ORDER BY downtime_minutes DESC, machine_kind"),
     "machine_kind; jobs; machines_affected; downtime_minutes;"
     " breakdown_minutes; downtime_hours=q(downtime_minutes / 60);"
     " share_pct=pct_text(downtime_minutes, total_downtime_minutes);"
