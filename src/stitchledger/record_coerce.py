@@ -12,6 +12,7 @@ from stitchledger import validate as v
 from stitchledger.errors import fail, not_found, refuse
 from stitchledger.spec_types import Entity, Field
 from stitchledger.specs import BY_TABLE
+from stitchledger.sql_fragments import declared_sql
 from stitchledger.store import Session, Value, check_table, row_int
 
 Row = dict[str, object]
@@ -69,18 +70,17 @@ def resolve_ref(session: Session, table: str, value: object, field: str) -> int:
     if isinstance(value, bool):
         fail("bad_reference", f"{field} must be a numeric id or code, not a boolean", field=field)
     entity = BY_TABLE.get(table)
-    if isinstance(value, int) and not isinstance(value, bool):
-        row = session.fetchone(f"SELECT id FROM {table} WHERE id = ?", (value,))  # noqa: S608
-    elif isinstance(value, str) and value.strip().isdigit():
-        row = session.fetchone( f"SELECT id FROM {table} WHERE id = ?",  # noqa: S608
-            (int(value.strip()),),
-        )
+    column: str
+    bound: int | str
+    if isinstance(value, int) or (isinstance(value, str) and value.strip().isdigit()):
+        column, bound = "id", int(value)
     elif entity is not None and entity.has_code:
-        row = session.fetchone( f"SELECT id FROM {table} WHERE code = ?",  # noqa: S608
-            (v.require_code(value, field),),
-        )
+        column, bound = "code", v.require_code(value, field)
     else:
         fail("bad_reference", f"{field} must be a numeric id", field=field)
+    row = session.fetchone(
+        declared_sql("SELECT id FROM ", table, " WHERE ", column, " = ?"), (bound,)
+    )
     if row is None:
         refuse("missing_reference", f"{field} {value!r} does not exist in {table}", field=field)
     return row_int(row, "id")
@@ -155,16 +155,18 @@ def get_record(session: Session, entity: Entity, key: object) -> Row:
     # bool is an int subclass: True must not silently address id 1.
     if isinstance(key, bool):
         fail("bad_key", f"{entity.name} key must be an id or code, not a boolean", field="key")
+    check_table(entity.table)
+    column: str
+    bound: int | str
     if isinstance(key, int) or (isinstance(key, str) and key.strip().isdigit()):
-        row = session.fetchone( f"SELECT * FROM {entity.table} WHERE id = ?",  # noqa: S608
-            (int(key),),
-        )
+        column, bound = "id", int(key)
     elif entity.has_code:
-        row = session.fetchone( f"SELECT * FROM {entity.table} WHERE code = ?",  # noqa: S608
-            (v.require_code(key, "key"),),
-        )
+        column, bound = "code", v.require_code(key, "key")
     else:
         fail("bad_key", f"{entity.name} is addressed by numeric id")
+    row = session.fetchone(
+        declared_sql("SELECT * FROM ", entity.table, " WHERE ", column, " = ?"), (bound,)
+    )
     if row is None:
         raise not_found(entity.name, key)
     return present(entity, row, session)

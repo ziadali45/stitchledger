@@ -12,6 +12,7 @@ import pytest
 from tests.conftest import Cli, migration_digest, refused_call
 
 from stitchledger.migrations import LATEST_VERSION, MIGRATIONS, TABLES, check_contiguous
+from stitchledger.sql_fragments import declared_sql, table_sql
 from stitchledger.store import Session, check_column, check_table, now_iso
 
 # Frozen DDL pin: editing shipped statements must fail here first.
@@ -32,12 +33,15 @@ MIGRATION_PINS = (
     (6, "42105fb87442f0afe874669cd9c1932a8825d0aed591b68e067c418fe94f7712"),
 )
 
+
 def insert_buyer(
     session: Session, code: str, name: str = "X", actor: str = "a", **extra: str
 ) -> int:
     """One audited buyer insert; the store tests state only what varies."""
-    return session.insert( "buyers",
-        {"code": code, "name": name, "created_at": now_iso(), **extra}, actor=actor,
+    return session.insert(
+        "buyers",
+        {"code": code, "name": name, "created_at": now_iso(), **extra},
+        actor=actor,
         action="buyer.create",
     )
 
@@ -103,9 +107,7 @@ def test_init_migrate_and_bootstrap_roll_back_together(tmp_path: Path) -> None:
     refused = runner.unusable("init", actor_name="amina", name="x" * 201)
     assert refused["error"] == "field_too_long"
     with sqlite3.connect(runner.db_path) as conn:
-        tables = conn.execute(
-            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table'"
-        ).fetchone()
+        tables = conn.execute("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table'").fetchone()
     assert tables[0] == 0
     created = runner.ok("init", actor_name="amina", name="Amina")
     assert created["actor_created"] is True
@@ -155,13 +157,16 @@ def test_update_expect_guard_and_identifiers(tmp_path: Path) -> None:
     with Session.connect(tmp_path / "f.db", create=True) as session:
         session.migrate()
         row_id = insert_buyer(session, "B-1", "X", status="active")
-        session.update("buyers", row_id,
+        session.update(
+            "buyers",
+            row_id,
             {"status": "on_hold"},
             actor="a",
             action="buyer.transition",
             expect={"status": "active"},
         )
-        error = refused_call( session.update,
+        error = refused_call(
+            session.update,
             "buyers",
             row_id,
             {"status": "closed"},
@@ -175,7 +180,8 @@ def test_update_expect_guard_and_identifiers(tmp_path: Path) -> None:
         refused_call(session.update, "buyers", row_id, {}, actor="a", action="x")
         refused_call(check_table, "buyers; DROP TABLE buyers")
         refused_call(check_column, "name = 'x'")
-        error = refused_call( session.insert,
+        error = refused_call(
+            session.insert,
             "buyers",
             {"code": "B-1", "name": "Dupe", "created_at": now_iso()},
             actor="a",
@@ -216,3 +222,32 @@ def test_upgrade_from_frozen_v1_preserves_rows(tmp_path: Path) -> None:
         assert rows == [{"code": "B-9", "name": "Legacy"}]
         assert session.fetchall("SELECT * FROM grade_rules") == []
         assert session.schema_version() == 14
+
+
+def test_declared_sql_assembly_and_allowlist(tmp_path: Path) -> None:
+    """Fragments join in order; smuggled syntax and tables refuse."""
+    assert declared_sql("SELECT code FROM ", "buyers", " WHERE code = ?") == (
+        "SELECT code FROM buyers WHERE code = ?"
+    )
+    assert table_sql("SELECT * FROM {table} ORDER BY id", "buyers") == (
+        "SELECT * FROM buyers ORDER BY id"
+    )
+    for fragment in ("SELECT 1; SELECT 2", "SELECT 1 -- note", "SELECT {code}"):
+        error = refused_call(declared_sql, fragment)
+        assert error.code == "bad_sql_fragment"
+        assert error.exit_code == 2
+    assert refused_call(table_sql, "SELECT * FROM {table}", "buyers; DROP").code == "bad_table"
+    assert refused_call(table_sql, "SELECT * FROM buyers", "buyers").code == "bad_sql_fragment"
+    # Bound parameters stay bound: the value never enters the SQL text.
+    with Session.connect(tmp_path / "declared.db", create=True) as session:
+        session.migrate()
+        session.insert(
+            "buyers",
+            {"code": "B-1", "name": "Bound", "created_at": now_iso()},
+            action="buyer.create",
+            actor="amina",
+        )
+        row = session.fetchone(
+            declared_sql("SELECT name FROM ", "buyers", " WHERE code = ?"), ("B-1",)
+        )
+        assert row == {"name": "Bound"}

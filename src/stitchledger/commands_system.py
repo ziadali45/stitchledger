@@ -18,6 +18,7 @@ from stitchledger.observability import health_check, metrics_text
 from stitchledger.pipeline_watches import DQ_KINDS, PIPELINE_KINDS, PIPELINE_WATCHES
 from stitchledger.records import require_actor
 from stitchledger.render import Payload
+from stitchledger.sql_fragments import declared_sql
 from stitchledger.store import now_iso
 
 # Settings the factory may tune; values validate on write so a bad
@@ -161,14 +162,16 @@ def _audit_list(ctx: Context, values: dict[str, object]) -> Payload:
     entity = str(values.get("entity") or "")
     where = " WHERE (? = '' OR actor = ?) AND (? = '' OR entity = ?)"
     rows = ctx.db().fetchall(
-        "SELECT id, actor, action, entity, entity_id, detail, created_at FROM audit_log"  # noqa: S608
-        + where
-        + " ORDER BY id DESC LIMIT ?",
+        declared_sql(
+            "SELECT id, actor, action, entity, entity_id, detail, created_at FROM audit_log",
+            where,
+            " ORDER BY id DESC LIMIT ?",
+        ),
         (actor, actor, entity, entity, limit),
     )
     # Real matching count, not the limited page size.
     total = ctx.db().scalar_int(
-        "SELECT COUNT(*) AS n FROM audit_log" + where,  # noqa: S608
+        declared_sql("SELECT COUNT(*) AS n FROM audit_log", where),
         (actor, actor, entity, entity),
     )
     return {"total": total, "returned": len(rows), "rows": rows}

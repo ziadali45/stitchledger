@@ -21,6 +21,7 @@ from types import TracebackType
 
 from stitchledger.errors import fail, refuse, refused, unusable
 from stitchledger.migrations import TABLES, apply_migrations, current_version
+from stitchledger.sql_fragments import declared_sql
 from stitchledger.store_decimal import register_decimal_sql
 
 _IDENT = re.compile(r"^[a-z][a-z0-9_]*$")
@@ -307,7 +308,7 @@ class Session:
         check_table(table)
         columns = [check_column(name) for name in values]
         marks = ", ".join("?" for _ in columns)
-        sql = f"INSERT INTO {table}({', '.join(columns)}) VALUES ({marks})"  # noqa: S608
+        sql = declared_sql("INSERT INTO ", table, "(", ", ".join(columns), ") VALUES (", marks, ")")
         with self.transaction():
             try:
                 cursor = self.execute(sql, [values[name] for name in columns])
@@ -348,12 +349,11 @@ class Session:
         for name, expected in (expect or {}).items():
             where += f" AND {check_column(name)} IS ?"
             params.append(expected)
-        sql = f"UPDATE {table} SET {assignments} WHERE {where}"  # noqa: S608
+        sql = declared_sql("UPDATE ", table, " SET ", assignments, " WHERE ", where)
         columns = ", ".join(check_column(name) for name in sorted(values))
         with self.transaction():
             before = self.fetchone(
-                f"SELECT {columns} FROM {table} WHERE id = ?",  # noqa: S608
-                (row_id,),
+                declared_sql("SELECT ", columns, " FROM ", table, " WHERE id = ?"), (row_id,)
             )
             try:
                 cursor = self.execute(sql, params)
@@ -456,7 +456,7 @@ class Session:
         # identifiers from the frozen TABLES set only.
         tables = sorted(TABLES - {"schema_meta"})
         sql = " UNION ALL ".join(
-            f"SELECT '{table}' AS name, COUNT(*) AS n FROM {table}"  # noqa: S608
+            declared_sql("SELECT '", table, "' AS name, COUNT(*) AS n FROM ", table)
             for table in tables
         )
         return {str(row["name"]): row_int(row, "n") for row in self.fetchall(sql)}
