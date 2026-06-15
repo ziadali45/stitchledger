@@ -23,6 +23,7 @@ from stitchledger.records import create_record, fetch_record, transition_record
 from stitchledger.render import BoardResult, Payload
 from stitchledger.report_types import OPEN_PO_WHERE
 from stitchledger.specs import entity
+from stitchledger.sql_fragments import declared_sql
 from stitchledger.store import Session, row_int
 
 OPEN_PO = ("confirmed", "in_production")
@@ -116,17 +117,17 @@ def reschedule_booking(
 
 schedule_board = board_row(
     "schedule_board",
-    "SELECT po.code AS po_code, po.quantity, po.ship_date,"  # noqa: S608
+    declared_sql("SELECT po.code AS po_code, po.quantity, po.ship_date,"
     " b.code AS booking_code, b.carrier, b.method, b.etd, b.cutoff_date,"
     " b.status AS booking_status,"
     " COALESCE((SELECT SUM(c.quantity) FROM cartons c WHERE c.po_id = po.id"
     "   AND c.status IN ('packed', 'labelled', 'shipped')), 0) AS packed,"
     " (SELECT i.result FROM inspections i WHERE i.po_id = po.id"
     "   AND i.kind IN ('final', 'pre_shipment') AND i.status = 'closed'"
-    "   ORDER BY i.inspected_date DESC, i.id DESC LIMIT 1) AS final_result" + rt.ORDER_FROM +
+    "   ORDER BY i.inspected_date DESC, i.id DESC LIMIT 1) AS final_result" , rt.ORDER_FROM ,
     " LEFT JOIN shipment_bookings b ON b.po_id = po.id"
-    "   AND b.status IN ('booked', 'confirmed', 'loaded', 'sailed')" + OPEN_PO_WHERE +
-    rt.ORDER_BY_SHIP_DATE,
+    "   AND b.status IN ('booked', 'confirmed', 'loaded', 'sailed')" , OPEN_PO_WHERE ,
+    rt.ORDER_BY_SHIP_DATE),
     "po_code; quantity; packed; ship_date; booking_code; carrier; method;"
     " etd; cutoff_date; booking_status;"
     " final_result=final_result or 'none';"

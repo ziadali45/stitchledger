@@ -16,6 +16,7 @@ from stitchledger import validate as v
 from stitchledger.errors import bad_transition, refuse
 from stitchledger.records import fetch_record
 from stitchledger.render import BoardResult, Payload, wrap_board_result
+from stitchledger.sql_fragments import declared_sql
 from stitchledger.store import Session, row_decimal, row_int
 
 
@@ -140,7 +141,9 @@ def cut_shortage(session: Session, po_id: int) -> BoardResult:
             }
         )
     planned = session.scalar_int(
-        "SELECT COALESCE(SUM(planned_qty), 0) AS n FROM cut_plans" + rt.OPEN_PO_LINES_WHERE,  # noqa: S608
+        declared_sql(
+            "SELECT COALESCE(SUM(planned_qty), 0) AS n FROM cut_plans", rt.OPEN_PO_LINES_WHERE
+        ),
         (po_id,),
     )
     return ("complete" if total_short == 0 else "short"), {

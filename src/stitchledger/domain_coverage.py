@@ -17,6 +17,7 @@ it costs pieces.
 from __future__ import annotations
 
 from stitchledger.boards import board_row
+from stitchledger.sql_fragments import declared_sql
 
 _SKILLS_SQL = (
     "WITH skills(skill) AS (VALUES ('sewing'), ('overlock'), ('flatlock'),"
@@ -26,7 +27,7 @@ _SKILLS_SQL = (
 
 skill_coverage_board = board_row(
     "skill_coverage_board",
-    _SKILLS_SQL + " SELECT skills.skill,"  # noqa: S608
+    declared_sql(_SKILLS_SQL , " SELECT skills.skill,"
     " COUNT(DISTINCT c.operator_code) AS operators,"
     " COUNT(DISTINCT CASE WHEN c.level = 'advanced'"
     "     THEN c.operator_code END) AS advanced,"
@@ -35,7 +36,7 @@ skill_coverage_board = board_row(
     " FROM skills LEFT JOIN operator_certifications c"
     "   ON c.skill = skills.skill AND c.status = 'active'"
     "   AND c.expiry_date >= ?"
-    " GROUP BY skills.skill ORDER BY operators, skills.skill",
+    " GROUP BY skills.skill ORDER BY operators, skills.skill"),
     "skill; operators; advanced; expiring_soon;"
     " state='single_point' if operators <= 1"
     "   else 'thin' if operators == 2 else 'covered'",
@@ -55,8 +56,8 @@ skill_coverage_board = board_row(
 
 cross_training_plan = board_row(
     "cross_training_plan",
-    _SKILLS_SQL  # noqa: S608
-    + " SELECT skills.skill,"
+    declared_sql(_SKILLS_SQL
+    , " SELECT skills.skill,"
     " COUNT(DISTINCT c.operator_code) AS certified,"
     " (SELECT group_concat(operator_code, char(31)) FROM ("
     "   SELECT lo.operator_code FROM line_operators lo"
@@ -69,7 +70,7 @@ cross_training_plan = board_row(
     " FROM skills LEFT JOIN operator_certifications c"
     "   ON c.skill = skills.skill AND c.status = 'active'"
     "   AND c.expiry_date >= ?"
-    " GROUP BY skills.skill",
+    " GROUP BY skills.skill"),
     "skill; certified; target=target;"
     " deficit=max(target - certified, 0);"
     " candidates=take(text_list(candidates_text), deficit);"
