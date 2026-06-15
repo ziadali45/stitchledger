@@ -12,6 +12,7 @@ from stitchledger.records import create_record, fetch_record
 from stitchledger.render import BoardResult, Payload, dated_payload
 from stitchledger.report_types import OPEN_PO_WHERE
 from stitchledger.specs import entity
+from stitchledger.sql_fragments import declared_sql
 from stitchledger.store import Session, row_int
 
 # Default time-and-action milestones as business days before ship date.
@@ -97,12 +98,12 @@ def tna_status(session: Session, po_id: int, *, as_of: date) -> BoardResult:
 def late_risk(session: Session, *, as_of: date) -> Payload:
     """Open POs whose ship date is near with matrix or audit gaps."""
     late_risk_rows = session.fetchall(
-        "SELECT po.id, po.code, po.quantity, po.ship_date, po.status,"  # noqa: S608
+        declared_sql("SELECT po.id, po.code, po.quantity, po.ship_date, po.status,"
         " COALESCE((SELECT SUM(quantity) FROM po_lines WHERE po_id = po.id), 0) AS matrix_total,"
         " COALESCE((SELECT SUM(quantity) FROM shipments WHERE po_id = po.id"
         "   AND status IN ('loaded','in_transit','delivered')), 0) AS shipped"
-        + rt.ORDER_FROM + OPEN_PO_WHERE +
-        " ORDER BY po.ship_date, po.id"
+        , rt.ORDER_FROM , OPEN_PO_WHERE ,
+        " ORDER BY po.ship_date, po.id")
     )
     out = []
     for row in late_risk_rows:
@@ -149,7 +150,9 @@ def close_order(
         po_id = row_int(close_order_value, "id")
         ordered = row_int(close_order_value, "quantity")
         shipped = session.scalar_int(
-            "SELECT COALESCE(SUM(quantity), 0) AS n FROM shipments" + rt.OPEN_PO_LINES_WHERE,  # noqa: S608
+            declared_sql(
+                "SELECT COALESCE(SUM(quantity), 0) AS n FROM shipments", rt.OPEN_PO_LINES_WHERE
+            ),
             (po_id,),
         )
         if shipped < ordered:

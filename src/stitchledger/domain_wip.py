@@ -17,6 +17,7 @@ from stitchledger import validate as v
 from stitchledger.boards import declared_rows
 from stitchledger.records import fetch_record
 from stitchledger.render import BoardResult
+from stitchledger.sql_fragments import declared_sql
 from stitchledger.store import Session, row_int
 
 # Declared completion factors: share of unit price earned per stage.
@@ -86,14 +87,14 @@ def wip_board(session: Session, *, limit: int = 50) -> BoardResult:
         for stage in STAGE_FACTORS
     )
     return declared_rows(session,
-        "SELECT po.code AS purchase_order, po.status, po.quantity, po.ship_date,"  # noqa: S608
-        " COALESCE(SUM(b.quantity), 0) AS bundled_pieces, " + stage_sums +
+        declared_sql("SELECT po.code AS purchase_order, po.status, po.quantity, po.ship_date,"
+        " COALESCE(SUM(b.quantity), 0) AS bundled_pieces, " , stage_sums ,
         " FROM purchase_orders po"
         " LEFT JOIN cut_plans cp ON cp.po_id = po.id"
         " LEFT JOIN bundles b ON b.cut_plan_id = cp.id"
         " WHERE po.status IN ('confirmed', 'in_production')"
         " GROUP BY po.id, po.code, po.status, po.quantity, po.ship_date"
-        " ORDER BY po.ship_date, po.code LIMIT ?",
+        " ORDER BY po.ship_date, po.code LIMIT ?"),
         (cap,),
         "purchase_order;status;quantity;ship_date;bundled_pieces;"
         "bundled_pct=pct_text(bundled_pieces, quantity);"
