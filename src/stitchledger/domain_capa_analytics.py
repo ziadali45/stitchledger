@@ -23,6 +23,7 @@ from stitchledger import validate as v
 from stitchledger.boards import board_row
 from stitchledger.records import fetch_record
 from stitchledger.render import BoardResult, dated_payload
+from stitchledger.sql_fragments import declared_sql
 from stitchledger.store import Session, row_int
 
 SEVERITY_WEIGHT = {"critical": 10, "major": 4, "minor": 1}
@@ -69,14 +70,14 @@ def _capa_ageing_board_derived(session: Session, *, as_of: date) -> dict[str, ob
 
 capa_ageing_board = board_row(
     "capa_ageing_board",
-    "SELECT c.code, c.action, c.owner, c.due_date, c.status,"  # noqa: S608
+    declared_sql("SELECT c.code, c.action, c.owner, c.due_date, c.status,"
     " f.code AS finding, f.category, f.severity,"
     " COALESCE(b.code, 'factory') AS buyer,"
     " COALESCE(NULLIF(c.owner, ''), 'unassigned') AS owner_name"
     " FROM capa_actions c"
     " JOIN audit_findings f ON f.id = c.finding_id"
-    " LEFT JOIN buyers b ON b.id = f.buyer_id" + rt.CAPA_OPEN_WHERE +
-    " ORDER BY c.due_date, c.code",
+    " LEFT JOIN buyers b ON b.id = f.buyer_id" , rt.CAPA_OPEN_WHERE ,
+    " ORDER BY c.due_date, c.code"),
     "code; action; owner=owner_name; due_date; status; finding; category;"
     " severity; buyer; days_overdue=days_since(due_date);"
     " bucket=ageing_bucket(days_overdue);"

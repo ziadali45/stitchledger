@@ -12,6 +12,7 @@ from stitchledger.errors import bad_transition, refuse
 from stitchledger.records import create_record, fetch_record, resolve_ref
 from stitchledger.render import Payload, dated_payload
 from stitchledger.specs import entity
+from stitchledger.sql_fragments import declared_sql
 from stitchledger.store import Session, row_int
 
 
@@ -53,7 +54,9 @@ def create_shipment(session: Session, raw: dict[str, object], *, actor: str) -> 
             (po_id,),
         )
         already = session.scalar_int(
-            "SELECT COALESCE(SUM(quantity), 0) AS n FROM shipments" + rt.OPEN_PO_LINES_WHERE,  # noqa: S608
+            declared_sql(
+                "SELECT COALESCE(SUM(quantity), 0) AS n FROM shipments", rt.OPEN_PO_LINES_WHERE
+            ),
             (po_id,),
         )
         if shipment_quantity > packed - already:
