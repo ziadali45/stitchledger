@@ -18,7 +18,8 @@ from stitchledger.record_coerce import coerce, coerce_field, get_record, present
 from stitchledger.render import Payload
 from stitchledger.spec_types import Entity, role_can
 from stitchledger.specs import entity as _entity
-from stitchledger.store import Session, Value, now_iso, row_int, row_text
+from stitchledger.sql_fragments import declared_sql
+from stitchledger.store import Session, Value, check_table, now_iso, row_int, row_text
 
 Row = dict[str, object]
 
@@ -76,6 +77,7 @@ def create_record(session: Session, entity: Entity,
 ) -> Row:
     """Create one record; ``internal`` is for domain commands that own
     guarded fields and the starting status (inspection plan, reservation)."""
+    check_table(entity.table)
     if not internal:
         for name in entity.guarded_fields:
             if name in raw:
@@ -93,7 +95,8 @@ def create_record(session: Session, entity: Entity,
         values = coerce(session, entity, raw)
         _check_date_windows(entity, values)
         if entity.has_code:
-            clash = session.fetchone( f"SELECT id FROM {entity.table} WHERE code = ?",  # noqa: S608
+            clash = session.fetchone(
+                declared_sql("SELECT id FROM ", entity.table, " WHERE code = ?"),
                 (values["code"],),
             )
             if clash is not None:
@@ -110,6 +113,7 @@ def list_records(session: Session,
     search: str = "",
     limit: int = 50,
     offset: int = 0) -> Payload:
+    check_table(entity.table)
     limit = v.require_range(limit, "limit", 1, 500)
     offset = v.require_range(offset, "offset", 0, 1_000_000)
     if status and not entity.status_field:
@@ -130,11 +134,13 @@ def list_records(session: Session,
     params: list[Value] = [status, status] if entity.status_field else []
     params += [search, *([pattern] * len(searchable))]
     total_row = session.fetch_aggregate(
-        f"SELECT COUNT(*) AS n FROM {entity.table} WHERE {where}",  # noqa: S608
+        declared_sql("SELECT COUNT(*) AS n FROM ", entity.table, " WHERE ", where),
         params,
     )
     rows = session.fetchall(
-        f"SELECT * FROM {entity.table} WHERE {where} ORDER BY id LIMIT ? OFFSET ?",  # noqa: S608
+        declared_sql(
+            "SELECT * FROM ", entity.table, " WHERE ", where, " ORDER BY id LIMIT ? OFFSET ?"
+        ),
         [*params, limit, offset],
     )
     return {"entity": entity.name,
