@@ -27,6 +27,7 @@ from stitchledger.report_types import (
     ORDER_BY_SHIP_DATE,
     ORDER_FROM,
 )
+from stitchledger.sql_fragments import declared_sql
 from stitchledger.store import Session, row_decimal, row_int
 
 DISPATCH_RULES = ("critical_ratio", "earliest_ship", "shortest_work", "largest_work")
@@ -70,12 +71,12 @@ class OpenWork:
 # Open orders with produced pieces: the one remaining-work definition
 # shared by dispatch, sequencing and the schedule capacity profile.
 OPEN_WORK_SQL = (
-    "SELECT po.code AS po, b.code AS buyer, s.code AS style, po.ship_date,"  # noqa: S608
+    declared_sql("SELECT po.code AS po, b.code AS buyer, s.code AS style, po.ship_date,"
     " po.quantity, s.smv_minutes,"
     " COALESCE((SELECT SUM(pe.produced) FROM production_entries pe"
-    "           WHERE pe.po_id = po.id), 0) AS produced" + ORDER_FROM +
+    "           WHERE pe.po_id = po.id), 0) AS produced" , ORDER_FROM ,
     " JOIN buyers b ON b.id = po.buyer_id"
-    " JOIN styles s ON s.id = po.style_id" + OPEN_PO_WHERE
+    " JOIN styles s ON s.id = po.style_id" , OPEN_PO_WHERE)
 )
 
 
@@ -124,7 +125,7 @@ def _dispatch_board_derived(
 
 dispatch_board = board_row(
     "dispatch_board",
-    f"SELECT * FROM ({OPEN_WORK_SQL}) ORDER BY ship_date, po",  # noqa: S608
+    declared_sql('SELECT * FROM (', OPEN_WORK_SQL, ') ORDER BY ship_date, po'),
     "po; buyer; style; ship_date;"
     " remaining_pieces=max(quantity - produced, 0);"
     " _minutes=remaining_pieces * dec(smv_minutes);"
@@ -167,7 +168,7 @@ def _dispatch_sequence_derived(
 
 dispatch_sequence = board_row(
     "dispatch_sequence",
-    f"SELECT * FROM ({OPEN_WORK_SQL}) ORDER BY ship_date, po",  # noqa: S608
+    declared_sql('SELECT * FROM (', OPEN_WORK_SQL, ') ORDER BY ship_date, po'),
     "position=int(len([item for item in prior if item['_minutes'] > 0]) + 1);"
     " po; buyer; ship_date;"
     " _minutes=max(quantity - produced, 0) * dec(smv_minutes);"
