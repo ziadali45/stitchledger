@@ -18,6 +18,7 @@ from stitchledger import validate as v
 from stitchledger.boards import board_row
 from stitchledger.records import fetch_record
 from stitchledger.render import BoardResult, dated_payload
+from stitchledger.sql_fragments import declared_sql
 from stitchledger.store import Session, row_int
 
 certificate_expiry = board_row(
@@ -109,13 +110,13 @@ def _cash_forecast_derived(session: Session, *, as_of: date, weeks: int = 8) -> 
     week_count = v.require_range(v.parse_int(weeks, "weeks"), "weeks", 1, 52)
     monday = as_of - timedelta(days=as_of.weekday())
     horizon_end = monday + timedelta(weeks=week_count)
-    totals = session.fetch_aggregate( f"WITH items AS ({_CASH_ITEMS})"  # noqa: S608
-        " SELECT"
-        f"  COALESCE(SUM(CASE WHEN {_WEEK_OF} < ? THEN amount END), 0)"
-        "    AS overdue_cents,"
-        f"  COALESCE(SUM(CASE WHEN {_WEEK_OF} >= ? THEN amount END), 0)"
-        "    AS beyond_cents"
-        " FROM items",
+    totals = session.fetch_aggregate(declared_sql("WITH items AS (", _CASH_ITEMS, ")",
+        " SELECT",
+        "  COALESCE(SUM(CASE WHEN ", _WEEK_OF, " < ? THEN amount END), 0)",
+        "    AS overdue_cents,",
+        "  COALESCE(SUM(CASE WHEN ", _WEEK_OF, " >= ? THEN amount END), 0)",
+        "    AS beyond_cents",
+        " FROM items"),
         (monday.isoformat(), horizon_end.isoformat()),
     )
     return {"week_count": week_count, "monday": monday.isoformat(),
@@ -127,26 +128,26 @@ def _cash_forecast_derived(session: Session, *, as_of: date, weeks: int = 8) -> 
 
 cash_forecast = board_row(
     "cash_forecast",
-    "WITH RECURSIVE slots(week_start) AS ("  # noqa: S608
-    " SELECT ? UNION ALL SELECT date(week_start, '+7 days') FROM slots"
-    " WHERE week_start < date(?, '-7 days')),"
-    f" items AS ({_CASH_ITEMS}),"
-    " grouped AS ("
-    f"  SELECT MAX({_WEEK_OF}, ?) AS week_start,"
-    "   SUM(CASE WHEN kind = 'invoice' THEN amount ELSE 0 END) AS invoices_cents,"
-    "   SUM(CASE WHEN kind = 'lc' THEN amount ELSE 0 END) AS lc_cents,"
-    "   COUNT(*) AS items"
-    "  FROM items"
-    f"  WHERE {_WEEK_OF} < ?"
-    "  GROUP BY 1)"
-    " SELECT s.week_start,"
-    "  COALESCE(g.invoices_cents, 0) AS invoices_cents,"
-    "  COALESCE(g.lc_cents, 0) AS lc_cents,"
-    "  COALESCE(g.items, 0) AS items,"
-    "  SUM(COALESCE(g.invoices_cents, 0) + COALESCE(g.lc_cents, 0))"
-    "    OVER (ORDER BY s.week_start) AS cumulative_cents"
-    " FROM slots s LEFT JOIN grouped g ON g.week_start = s.week_start"
-    " ORDER BY s.week_start",
+    declared_sql("WITH RECURSIVE slots(week_start) AS (",
+    " SELECT ? UNION ALL SELECT date(week_start, '+7 days') FROM slots",
+    " WHERE week_start < date(?, '-7 days')),",
+    " items AS (", _CASH_ITEMS, "),",
+    " grouped AS (",
+    "  SELECT MAX(", _WEEK_OF, ", ?) AS week_start,",
+    "   SUM(CASE WHEN kind = 'invoice' THEN amount ELSE 0 END) AS invoices_cents,",
+    "   SUM(CASE WHEN kind = 'lc' THEN amount ELSE 0 END) AS lc_cents,",
+    "   COUNT(*) AS items",
+    "  FROM items",
+    "  WHERE ", _WEEK_OF, " < ?",
+    "  GROUP BY 1)",
+    " SELECT s.week_start,",
+    "  COALESCE(g.invoices_cents, 0) AS invoices_cents,",
+    "  COALESCE(g.lc_cents, 0) AS lc_cents,",
+    "  COALESCE(g.items, 0) AS items,",
+    "  SUM(COALESCE(g.invoices_cents, 0) + COALESCE(g.lc_cents, 0))",
+    "    OVER (ORDER BY s.week_start) AS cumulative_cents",
+    " FROM slots s LEFT JOIN grouped g ON g.week_start = s.week_start",
+    " ORDER BY s.week_start"),
     "week_start; invoices_cents; lc_cents;"
     " total_cents=invoices_cents + lc_cents; cumulative_cents; items",
     "'overdue_receivables' if overdue_cents else 'scheduled'",
