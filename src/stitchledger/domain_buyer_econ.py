@@ -30,6 +30,7 @@ from stitchledger import validate as v
 from stitchledger.boards import board_row
 from stitchledger.records import fetch_record
 from stitchledger.render import BoardResult, dated_payload
+from stitchledger.sql_fragments import declared_sql
 from stitchledger.store import Session, row_int
 
 AGEING_BUCKETS = ("current", "1_30", "31_60", "61_90", "over_90")
@@ -37,7 +38,7 @@ AGEING_BUCKETS = ("current", "1_30", "31_60", "61_90", "over_90")
 
 buyer_risk_board = board_row(
     "buyer_risk_board",
-    "SELECT b.code AS buyer, b.status," + rt.ORDER_VALUE_SUBQUERY +  # noqa: S608
+    declared_sql("SELECT b.code AS buyer, b.status,", rt.ORDER_VALUE_SUBQUERY,
     "   WHERE buyer_id = b.id AND status IN ('confirmed','in_production')), 0)"
     "   AS open_value_cents,"
     " (SELECT COUNT(*) FROM purchase_orders WHERE buyer_id = b.id"
@@ -48,14 +49,14 @@ buyer_risk_board = board_row(
     " COALESCE((SELECT SUM(amount_cents) FROM invoices"
     "   WHERE buyer_id = b.id AND status != 'void'), 0) AS invoiced_cents,"
     " COALESCE((SELECT SUM(paid_cents) FROM invoices"
-    "   WHERE buyer_id = b.id AND status != 'void'), 0) AS paid_cents," + rt.OUTSTANDING_SUBQUERY +
+    "   WHERE buyer_id = b.id AND status != 'void'), 0) AS paid_cents,", rt.OUTSTANDING_SUBQUERY,
     "   WHERE buyer_id = b.id AND status IN ('issued','part_paid','overdue')"
     "   AND due_date < ?), 0) AS overdue_cents,"
     " (SELECT COUNT(*) FROM audit_findings WHERE buyer_id = b.id"
     "   AND status != 'closed' AND severity = 'critical') AS critical_open,"
     " (SELECT COUNT(*) FROM audit_findings WHERE buyer_id = b.id"
     "   AND status != 'closed' AND severity = 'major') AS major_open"
-    " FROM buyers b WHERE b.status != 'closed' ORDER BY b.code",
+    " FROM buyers b WHERE b.status != 'closed' ORDER BY b.code"),
     "buyer; status;"
     " _outstanding=invoiced_cents - paid_cents;"
     " _overdue=30 * overdue_cents / _outstanding if _outstanding > 0 else dec(0);"
@@ -128,21 +129,21 @@ def buyer_payment_profile(session: Session, buyer_id: int, *, as_of: date) -> Bo
     # Correlated subqueries, never a joint join: debit notes and
     # penalty accruals on the same order would cross-multiply sums.
     notes = session.fetch_aggregate(
-        "SELECT"  # noqa: S608
-        " COALESCE((SELECT SUM(dn.amount_cents) FROM debit_notes dn" + rt.DEBIT_ORDER_JOIN +
+        declared_sql("SELECT"
+        " COALESCE((SELECT SUM(dn.amount_cents) FROM debit_notes dn", rt.DEBIT_ORDER_JOIN,
         "   WHERE po.buyer_id = :buyer_id), 0) AS issued_cents,"
-        " COALESCE((SELECT SUM(dn.paid_cents) FROM debit_notes dn" + rt.DEBIT_ORDER_JOIN +
+        " COALESCE((SELECT SUM(dn.paid_cents) FROM debit_notes dn", rt.DEBIT_ORDER_JOIN,
         "   WHERE po.buyer_id = :buyer_id), 0) AS recovered_cents,"
         " COALESCE((SELECT SUM(dn.amount_cents - dn.paid_cents) FROM debit_notes dn"
-        + rt.DEBIT_ORDER_JOIN +
+        , rt.DEBIT_ORDER_JOIN,
         "   WHERE po.buyer_id = :buyer_id AND dn.status != 'settled'), 0) AS open_cents,"
-        + rt.PENALTY_SUBQUERY +
+        , rt.PENALTY_SUBQUERY,
         "   JOIN purchase_orders po ON po.id = pa.po_id"
         "   WHERE po.buyer_id = :buyer_id AND pa.status IN ('accrued','invoiced')), 0)"
-        "   AS penalty_open_cents," + rt.PENALTY_SUBQUERY +
+        "   AS penalty_open_cents,", rt.PENALTY_SUBQUERY,
         "   JOIN purchase_orders po ON po.id = pa.po_id"
         "   WHERE po.buyer_id = :buyer_id AND pa.status = 'waived'), 0)"
-        "   AS penalty_waived_cents",
+        "   AS penalty_waived_cents"),
         {"buyer_id": buyer_id},
     )
     issued_notes = row_int(notes, "issued_cents")
@@ -187,15 +188,15 @@ def credit_headroom(session: Session,
     credit_headroom_limit = v.positive_int(credit_limit_cents, "credit_limit_cents")
     proposed = v.nonnegative_int(proposed_order_cents, "proposed_order_cents")
     buyer = fetch_record(session, "buyer", buyer_id)
-    row = session.fetch_aggregate( "SELECT" + rt.ORDER_VALUE_SUBQUERY +  # noqa: S608
+    row = session.fetch_aggregate(declared_sql("SELECT", rt.ORDER_VALUE_SUBQUERY,
         "   WHERE buyer_id = :buyer_id AND status IN ('confirmed','in_production')), 0)"
-        "   AS open_orders_cents," + rt.OUTSTANDING_SUBQUERY +
+        "   AS open_orders_cents,", rt.OUTSTANDING_SUBQUERY,
         "   WHERE buyer_id = :buyer_id AND status IN ('issued','part_paid','overdue')), 0)"
         "   AS outstanding_cents,"
         " COALESCE((SELECT SUM(dn.amount_cents - dn.paid_cents) FROM debit_notes dn"
-        + rt.DEBIT_ORDER_JOIN +
+        , rt.DEBIT_ORDER_JOIN,
         "   WHERE po.buyer_id = :buyer_id AND dn.status != 'settled'), 0)"
-        "   AS debit_open_cents",
+        "   AS debit_open_cents"),
         {"buyer_id": buyer_id},
     )
     open_orders = row_int(row, "open_orders_cents")
