@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from stitchledger import report_types as rt
 from stitchledger.report_types import Report, reports
+from stitchledger.sql_fragments import declared_sql
 
 PRODUCTION_REPORTS: tuple[Report, ...] = reports(
     "remaining-work-by-order | Unproduced pieces and SMV minutes by open order | SELECT "
@@ -33,11 +34,11 @@ PRODUCTION_REPORTS: tuple[Report, ...] = reports(
     + "FROM inspections i JOIN purchase_orders po ON po.id = i.po_id "
     "JOIN buyers b ON b.id = po.buyer_id WHERE i.kind IN ('final','pre_shipment') "
     "AND i.status = 'closed' GROUP BY b.code ORDER BY reject_pct DESC, b.code",
-    "final-inspection-monthly | Final lot outcomes by inspected month | SELECT "  # noqa: S608
-    "substr(i.inspected_date, 1, 7) AS month, COUNT(*) AS lots, " + rt.ACCEPTED_SUM +
+    declared_sql("final-inspection-monthly | Final lot outcomes by inspected month | SELECT "
+    "substr(i.inspected_date, 1, 7) AS month, COUNT(*) AS lots, " , rt.ACCEPTED_SUM ,
     "SUM(i.defects_found) AS defects, SUM(i.sample_size) AS sampled FROM inspections i "
     "WHERE i.kind IN ('final','pre_shipment') AND i.status = 'closed' "
-    "GROUP BY month ORDER BY month DESC",
+    "GROUP BY month ORDER BY month DESC"),
     "open-inspections-ageing | Open inspections with days since the order ship date | "
     "SELECT i.code, po.code AS po, i.kind, i.lot_size, i.sample_size, po.ship_date, "
     "CAST(julianday(:as_of) - julianday(po.ship_date) AS INTEGER) AS days_past_ship "

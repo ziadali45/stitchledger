@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from stitchledger import report_types as rt
 from stitchledger.report_types import Report, reports
+from stitchledger.sql_fragments import declared_sql
 
 LAB_COMPLIANCE_REPORTS: tuple[Report, ...] = reports(
     "lab-failures-by-supplier-kind | Failed fabric tests by supplier and test kind | "
@@ -42,15 +43,16 @@ LAB_COMPLIANCE_REPORTS: tuple[Report, ...] = reports(
     "SUM(CASE WHEN ft.verdict = 'fail' THEN 1 ELSE 0 END) AS failures "
     + rt.FABRIC_TEST_ROLL_FROM + "GROUP BY fr.code, ft.kind HAVING COUNT(ft.id) > 1 "
     "ORDER BY failures DESC, tests DESC, roll, ft.kind",
-    "inspection-reject-share-by-kind-month | Inspection reject share by kind and month | "  # noqa: S608
+    declared_sql(
+        "inspection-reject-share-by-kind-month | Inspection reject share by kind and month | "
     "SELECT kind, strftime('%Y-%m', inspected_date) AS inspected_month, "
     "COUNT(*) AS inspections, "
-    "SUM(CASE WHEN result = 'reject' THEN 1 ELSE 0 END) AS rejected, "
-    + rt.bp("SUM(CASE WHEN result = 'reject' THEN 1 ELSE 0 END)", "COUNT(*)", "reject_bp")
-    + ", "
+    "SUM(CASE WHEN result = 'reject' THEN 1 ELSE 0 END) AS rejected, ",
+    rt.bp("SUM(CASE WHEN result = 'reject' THEN 1 ELSE 0 END)", "COUNT(*)", "reject_bp")
+    , ", "
     "SUM(defects_found) AS defects FROM inspections "
     "WHERE status = 'closed' AND inspected_date != '' "
-    "GROUP BY kind, inspected_month ORDER BY inspected_month DESC, reject_bp DESC, kind",
+    "GROUP BY kind, inspected_month ORDER BY inspected_month DESC, reject_bp DESC, kind"),
     "defect-critical-by-buyer-category | Critical defects by buyer and defect category | "
     "SELECT b.code AS buyer, dr.category, SUM(dr.count) AS critical_defects, "
     "COUNT(DISTINCT dr.inspection_id) AS inspections "
