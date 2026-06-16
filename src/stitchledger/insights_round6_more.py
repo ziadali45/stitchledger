@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from stitchledger import report_types as rt
 from stitchledger.report_types import Report, reports
+from stitchledger.sql_fragments import declared_sql
 
 ROUND6_MORE_REPORTS: tuple[Report, ...] = reports(
     "penalty-days-late-by-buyer | Accrued penalty value and days late by buyer | SELECT "
@@ -78,12 +79,13 @@ ROUND6_MORE_REPORTS: tuple[Report, ...] = reports(
     "SUM(CASE WHEN ba.upc IS NULL OR ba.upc = '' THEN 1 ELSE 0 END) AS missing_upc "
     "FROM barcode_assignments ba JOIN styles s ON s.id = ba.style_id "
     "GROUP BY s.code ORDER BY assignments DESC, s.code",
-    "wash-batch-weight-yield | Wash quantity and garment weight by recipe process | SELECT "  # noqa: S608
+    declared_sql(
+        "wash-batch-weight-yield | Wash quantity and garment weight by recipe process | SELECT "
     "wr.process, COUNT(*) AS batches, SUM(wb.quantity) AS pieces, "
     "dec_round(dec_sum(wb.garment_weight_kg), 1) AS garment_kg, "
     "dec_round(dec_div(dec_sum(wb.garment_weight_kg), SUM(wb.quantity)), 3) "
-    "AS kg_per_piece FROM wash_batches wb " + rt.WASH_RECIPE_JOIN +
-    "WHERE wb.status = 'done' GROUP BY wr.process ORDER BY pieces DESC",
+    "AS kg_per_piece FROM wash_batches wb " , rt.WASH_RECIPE_JOIN ,
+    "WHERE wb.status = 'done' GROUP BY wr.process ORDER BY pieces DESC"),
     "machine-kind-age-profile | Machine count and average age by kind and status | SELECT "
     "kind, status, COUNT(*) AS machines, "
     "dec_round(dec_div(dec_sum(CAST(julianday(:as_of) - julianday(installed_date) AS "
