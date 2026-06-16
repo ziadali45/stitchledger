@@ -10,16 +10,17 @@ from __future__ import annotations
 
 from stitchledger import report_types as rt
 from stitchledger.report_types import Report, reports
+from stitchledger.sql_fragments import declared_sql
 
 COMMERCIAL_DEPTH_REPORTS: tuple[Report, ...] = reports(
-    "invoice-currency-exposure | Outstanding invoices by buyer currency | SELECT "  # noqa: S608
+    declared_sql("invoice-currency-exposure | Outstanding invoices by buyer currency | SELECT "
     "b.currency, COUNT(i.id) AS invoices, SUM(i.amount_cents - i.paid_cents) "
-    "AS outstanding_cents, "
-    + rt.pct("SUM(i.amount_cents - i.paid_cents)",
+    "AS outstanding_cents, ",
+    rt.pct("SUM(i.amount_cents - i.paid_cents)",
              "(SELECT SUM(amount_cents - paid_cents) FROM invoices WHERE status != 'void')",
              "share_pct")
-    + "FROM invoices i JOIN buyers b ON b.id = i.buyer_id WHERE i.status != 'void' "
-    "GROUP BY b.currency ORDER BY outstanding_cents DESC",
+    , "FROM invoices i JOIN buyers b ON b.id = i.buyer_id WHERE i.status != 'void' "
+    "GROUP BY b.currency ORDER BY outstanding_cents DESC"),
     "invoice-discount-window | Unpaid invoices due within ten days | SELECT "
     "i.code AS invoice, b.code AS buyer, b.currency, i.due_date, "
     "i.amount_cents - i.paid_cents AS outstanding_cents, "
@@ -49,11 +50,11 @@ COMMERCIAL_DEPTH_REPORTS: tuple[Report, ...] = reports(
             "MIN(rate_cents_per_cbm)", "spread_bp")
     + "FROM freight_quotes WHERE status = 'active' AND valid_until >= :as_of "
     "GROUP BY origin, destination, method ORDER BY spread_bp DESC",
-    "freight-booking-method-mix | Shipment bookings by method with share | SELECT "  # noqa: S608
-    "method, COUNT(*) AS bookings, "
-    + rt.pct("COUNT(*)", "(SELECT COUNT(*) FROM shipment_bookings)", "share_pct")
-    + ", SUM(CASE WHEN status = 'cancelled' THEN 1 ELSE 0 END) AS cancelled "
-    "FROM shipment_bookings GROUP BY method ORDER BY bookings DESC",
+    declared_sql("freight-booking-method-mix | Shipment bookings by method with share | SELECT "
+    "method, COUNT(*) AS bookings, ",
+    rt.pct("COUNT(*)", "(SELECT COUNT(*) FROM shipment_bookings)", "share_pct")
+    , ", SUM(CASE WHEN status = 'cancelled' THEN 1 ELSE 0 END) AS cancelled "
+    "FROM shipment_bookings GROUP BY method ORDER BY bookings DESC"),
     "penalty-accrual-velocity | Penalty accruals and waivers by month | SELECT "
     "substr(accrued_date, 1, 7) AS accrued_month, COUNT(*) AS accruals, "
     "SUM(amount_cents) AS accrued_cents, "
@@ -91,20 +92,21 @@ COMMERCIAL_DEPTH_REPORTS: tuple[Report, ...] = reports(
     + rt.pct("SUM(rejected_qty)", "SUM(received_qty) + SUM(rejected_qty)", "reject_pct")
     + "FROM subcontract_orders WHERE status != 'cancelled' "
     "GROUP BY vendor ORDER BY payable_cents DESC",
-    "incentive-payout-status-share | Incentive payout value by status and period | SELECT "  # noqa: S608
-    "period, status, COUNT(*) AS payouts, SUM(amount_cents) AS amount_cents, "
-    + rt.pct("SUM(amount_cents)",
+    declared_sql(
+        "incentive-payout-status-share | Incentive payout value by status and period | SELECT "
+    "period, status, COUNT(*) AS payouts, SUM(amount_cents) AS amount_cents, ",
+    rt.pct("SUM(amount_cents)",
              "(SELECT SUM(amount_cents) FROM incentive_payouts ip2 "
              "WHERE ip2.period = incentive_payouts.period)", "share_pct")
-    + "FROM incentive_payouts GROUP BY period, status ORDER BY period DESC, status",
-    "open-order-value-by-currency | Open order value by buyer currency | SELECT "  # noqa: S608
+    , "FROM incentive_payouts GROUP BY period, status ORDER BY period DESC, status"),
+    declared_sql("open-order-value-by-currency | Open order value by buyer currency | SELECT "
     "b.currency, COUNT(po.id) AS orders, "
-    "SUM(po.quantity * po.unit_price_cents) AS value_cents, "
-    + rt.pct("SUM(po.quantity * po.unit_price_cents)",
+    "SUM(po.quantity * po.unit_price_cents) AS value_cents, ",
+    rt.pct("SUM(po.quantity * po.unit_price_cents)",
              "(SELECT SUM(po2.quantity * po2.unit_price_cents) FROM purchase_orders po2 "
              "WHERE po2.status IN ('confirmed', 'in_production'))", "share_pct")
-    + rt.ORDER_BUYER_FROM + rt.CONFIRMED_ORDER_FILTER +
-    "GROUP BY b.currency ORDER BY value_cents DESC",
+    , rt.ORDER_BUYER_FROM , rt.CONFIRMED_ORDER_FILTER ,
+    "GROUP BY b.currency ORDER BY value_cents DESC"),
     "invoice-partial-payment-profile | Part-paid invoices and paid share by buyer | SELECT "
     "b.code AS buyer, COUNT(i.id) AS part_paid_invoices, "
     "SUM(i.amount_cents) AS invoiced_cents, SUM(i.paid_cents) AS paid_cents, "
