@@ -14,6 +14,7 @@ from stitchledger.report_types import (
     Report,
     reports,
 )
+from stitchledger.sql_fragments import declared_sql
 
 STRUCTURE_REPORTS: tuple[Report, ...] = reports(
     "po-colour-mix-open | Open order pieces by colour | SELECT "
@@ -103,27 +104,27 @@ STRUCTURE_REPORTS: tuple[Report, ...] = reports(
     "GROUP BY po_id) sh ON sh.po_id = po.id ORDER BY order_code",
     # Shipments pre-aggregate to the latest ship date per order:
     # joining every shipment repeats each invoice and its amount.
-    "invoice-shipment-lag | Invoice lag after shipment by buyer | SELECT "  # noqa: S608
+    declared_sql("invoice-shipment-lag | Invoice lag after shipment by buyer | SELECT "
     "b.code AS buyer, COUNT(i.id) AS invoices, "
     "dec_avg(julianday(i.issued_date) - julianday(sh.ship_date)) AS avg_lag_days, "
-    "SUM(i.amount_cents) AS billed_cents " + rt.INVOICE_BUYER_FROM +
+    "SUM(i.amount_cents) AS billed_cents " , rt.INVOICE_BUYER_FROM ,
     "JOIN (SELECT po_id, MAX(ship_date) AS ship_date FROM shipments GROUP BY po_id) sh "
-    "ON sh.po_id = i.po_id GROUP BY b.code ORDER BY avg_lag_days DESC, buyer",
-    "style-fabric-usage | Fabric consumption by style category | SELECT "  # noqa: S608
-    + rt.STYLE_CATEGORY_COUNT + "SUM(po.quantity) AS pieces FROM styles s "
+    "ON sh.po_id = i.po_id GROUP BY b.code ORDER BY avg_lag_days DESC, buyer"),
+    declared_sql("style-fabric-usage | Fabric consumption by style category | SELECT ",
+    rt.STYLE_CATEGORY_COUNT , "SUM(po.quantity) AS pieces FROM styles s "
     "LEFT JOIN purchase_orders po ON po.style_id = s.id "
-    "GROUP BY s.category ORDER BY pieces DESC, s.category",
+    "GROUP BY s.category ORDER BY pieces DESC, s.category"),
     # Distinct reserved rolls pre-aggregate per order: a roll held
     # by two reservations for one order counts its length once.
-    "roll-order-allocation | Reserved fabric length by order | SELECT "  # noqa: S608
+    declared_sql("roll-order-allocation | Reserved fabric length by order | SELECT "
     "po.code AS order_code, COUNT(r.id) AS reservations, "
     "dec_round(COALESCE(rl.reserved_length_m, '0'), 1) AS reserved_length_m, "
-    "SUM(CASE WHEN r.status = 'active' THEN 1 ELSE 0 END) AS active_reservations "
-    + rt.RESERVATION_ORDER_FROM +
+    "SUM(CASE WHEN r.status = 'active' THEN 1 ELSE 0 END) AS active_reservations ",
+    rt.RESERVATION_ORDER_FROM ,
     "LEFT JOIN (SELECT po_id, dec_sum(length_m) AS reserved_length_m FROM "
     "(SELECT DISTINCT r2.po_id, fr.id, fr.length_m FROM reservations r2 "
     "JOIN fabric_rolls fr ON fr.id = r2.roll_id) GROUP BY po_id) rl ON rl.po_id = po.id "
-    "GROUP BY po.code ORDER BY reserved_length_m COLLATE DEC DESC, order_code",
+    "GROUP BY po.code ORDER BY reserved_length_m COLLATE DEC DESC, order_code"),
     "trim-demand-by-unit-status | Trim demand value by unit and status | SELECT "
     "unit, status, COUNT(*) AS items, SUM(quantity) AS quantity, " + rt.STOCK_VALUE_SUM +
     "FROM trim_stock GROUP BY unit, status ORDER BY stock_value_cents DESC",

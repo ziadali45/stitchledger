@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from stitchledger import report_types as rt
 from stitchledger.report_types import ORDER_BUYER_FROM, PRODUCTION_LINE_FROM, Report, reports
+from stitchledger.sql_fragments import declared_sql
 
 PRODUCTION_DEEP_REPORTS: tuple[Report, ...] = reports(
     "line-output-by-week | Produced and defect pieces by line and ISO week | SELECT "
@@ -86,10 +87,10 @@ PRODUCTION_DEEP_REPORTS: tuple[Report, ...] = reports(
     "MIN(rate_cents_per_cbm) AS cheapest_cents, MAX(rate_cents_per_cbm) AS dearest_cents "
     "FROM freight_quotes WHERE status = 'active' "
     "GROUP BY origin, destination, method ORDER BY dearest_cents DESC, origin",
-    "wash-outcome-by-recipe | Wash batches and shrinkage outcome by recipe | SELECT "  # noqa: S608
+    declared_sql("wash-outcome-by-recipe | Wash batches and shrinkage outcome by recipe | SELECT "
     "wr.code AS recipe, wr.process, COUNT(wb.id) AS batches, SUM(wb.quantity) AS garments, "
-    "dec_avg(wb.shrinkage_bp) AS avg_shrinkage_bp FROM wash_batches wb " + rt.WASH_RECIPE_JOIN +
-    "GROUP BY wr.code, wr.process ORDER BY batches DESC, recipe",
+    "dec_avg(wb.shrinkage_bp) AS avg_shrinkage_bp FROM wash_batches wb " , rt.WASH_RECIPE_JOIN ,
+    "GROUP BY wr.code, wr.process ORDER BY batches DESC, recipe"),
     "label-issue-by-kind | Label batches issued and voided by kind | SELECT "
     "kind, status, COUNT(*) AS batches, SUM(label_count) AS labels "
     "FROM label_batches GROUP BY kind, status ORDER BY kind, status",
