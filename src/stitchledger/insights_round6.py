@@ -13,23 +13,24 @@ from __future__ import annotations
 
 from stitchledger import report_types as rt
 from stitchledger.report_types import CONFIRMED_ORDER_FILTER, Report, reports
+from stitchledger.sql_fragments import declared_sql
 
 ROUND6_REPORTS: tuple[Report, ...] = reports(
-    "buyer-payment-terms-exposure | Open order value by buyer payment terms | SELECT "  # noqa: S608
+    declared_sql("buyer-payment-terms-exposure | Open order value by buyer payment terms | SELECT "
     "b.code AS buyer, b.payment_terms_days, COUNT(po.id) AS orders, "
     "SUM(po.quantity * po.unit_price_cents) AS value_cents FROM buyers b "
-    "JOIN purchase_orders po ON po.buyer_id = b.id " + CONFIRMED_ORDER_FILTER +
-    "GROUP BY b.code, b.payment_terms_days ORDER BY value_cents DESC",
+    "JOIN purchase_orders po ON po.buyer_id = b.id " , CONFIRMED_ORDER_FILTER ,
+    "GROUP BY b.code, b.payment_terms_days ORDER BY value_cents DESC"),
     "style-development-pipeline | Styles by development status and category | SELECT "
     "status, category, COUNT(*) AS styles, dec_round(dec_sum(smv_minutes), 2) AS smv_total "
     "FROM styles GROUP BY status, category ORDER BY status, styles DESC",
-    "order-lead-time-by-buyer | Average "  # noqa: S608
-    "order-to-ship lead days by buyer | SELECT " + rt.BUYER_ORDER_COUNT +
+    declared_sql("order-lead-time-by-buyer | Average "
+    "order-to-ship lead days by buyer | SELECT " , rt.BUYER_ORDER_COUNT ,
     "dec_avg(CAST(julianday(po.ship_date) - julianday(po.order_date) AS INTEGER), 1) "
     "AS lead_days, "
     "MIN(po.ship_date) AS next_ship FROM buyers b "
-    "JOIN purchase_orders po ON po.buyer_id = b.id " + CONFIRMED_ORDER_FILTER +
-    "GROUP BY b.code ORDER BY lead_days DESC",
+    "JOIN purchase_orders po ON po.buyer_id = b.id " , CONFIRMED_ORDER_FILTER ,
+    "GROUP BY b.code ORDER BY lead_days DESC"),
     "po-matrix-size-spread | Size count and largest size share per open order | SELECT "
     "po.code AS po, COUNT(DISTINCT pl.size) AS sizes, COUNT(DISTINCT pl.colour) AS colours, "
     "SUM(pl.quantity) AS matrix_pieces, MAX(pl.quantity) AS largest_cell "
@@ -107,13 +108,14 @@ ROUND6_REPORTS: tuple[Report, ...] = reports(
     "method, strftime('%Y-%m', ship_date) AS ship_month, COUNT(*) AS shipments, "
     "SUM(quantity) AS pieces FROM shipments WHERE status != 'cancelled' "
     "GROUP BY method, ship_month ORDER BY ship_month, pieces DESC",
-    "invoice-unpaid-by-due-month | Unpaid invoice balance by due month | SELECT b.currency, "  # noqa: S608
+    declared_sql(
+        "invoice-unpaid-by-due-month | Unpaid invoice balance by due month | SELECT b.currency, "
     "strftime('%Y-%m', i.due_date) AS due_month, COUNT(*) AS invoices, "
     "SUM(i.amount_cents) AS invoiced_cents, SUM(i.paid_cents) AS paid_cents, "
     "SUM(i.amount_cents - i.paid_cents) AS unpaid_cents FROM invoices i JOIN buyers b ON "
     "b.id=i.buyer_id "
-    "WHERE i.status IN ('issued','part_paid','overdue') " + "GROUP BY b.currency, due_month ORDER "
-    "BY due_month",
+    "WHERE i.status IN ('issued','part_paid','overdue') " , "GROUP BY b.currency, due_month ORDER "
+    "BY due_month"),
     "certificate-scope-expiry | Certificates by scope with nearest expiry | SELECT "
     "kind, scope, COUNT(*) AS certificates, MIN(expiry_date) AS nearest_expiry, "
     + rt.CERT_EXPIRED_SUM + "FROM certificates GROUP BY kind, scope ORDER BY nearest_expiry",
