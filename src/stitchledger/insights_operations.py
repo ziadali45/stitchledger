@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from stitchledger import report_types as rt
 from stitchledger.report_types import CONFIRMED_ORDER_FILTER, STYLE_ORDER_FROM, Report, reports
+from stitchledger.sql_fragments import declared_sql
 
 OPERATIONS_REPORTS: tuple[Report, ...] = reports(
     "buyer-ship-month-value | Open order value by buyer and ship month | SELECT b.code AS "
@@ -22,14 +23,14 @@ OPERATIONS_REPORTS: tuple[Report, ...] = reports(
     "dec_round(dec_div(dec_sum(dec_mul(po.quantity, s.smv_minutes)), 60), 2) "
     "AS smv_hours " + STYLE_ORDER_FROM + CONFIRMED_ORDER_FILTER +
     "GROUP BY s.code, s.category ORDER BY smv_minutes COLLATE DEC DESC",
-    "colour-mix-open-orders | Open pieces by colour across the order book | SELECT "  # noqa: S608
-    "pl.colour, COUNT(DISTINCT pl.po_id) AS orders, SUM(pl.quantity) AS pieces, "
-    + rt.pct("SUM(pl.quantity)",
+    declared_sql("colour-mix-open-orders | Open pieces by colour across the order book | SELECT "
+    "pl.colour, COUNT(DISTINCT pl.po_id) AS orders, SUM(pl.quantity) AS pieces, ",
+    rt.pct("SUM(pl.quantity)",
              "(SELECT SUM(pl2.quantity) FROM po_lines pl2 JOIN purchase_orders po2 "
              "ON po2.id = pl2.po_id WHERE po2.status IN ('confirmed','in_production'))",
              "share_pct")
-    + "FROM po_lines pl JOIN purchase_orders po ON po.id = pl.po_id " + CONFIRMED_ORDER_FILTER +
-    "GROUP BY pl.colour ORDER BY pieces DESC",
+    , "FROM po_lines pl JOIN purchase_orders po ON po.id = pl.po_id " , CONFIRMED_ORDER_FILTER ,
+    "GROUP BY pl.colour ORDER BY pieces DESC"),
     "bom-cost-by-style | Declared BOM material cost per piece by style | SELECT "
     "s.code AS style, COUNT(b.id) AS bom_lines, "
     "dec_round(dec_sum(dec_div(dec_mul(b.consumption, b.unit_cost_cents, "
@@ -69,19 +70,19 @@ OPERATIONS_REPORTS: tuple[Report, ...] = reports(
     "ELSE 'large' END AS size_band, COUNT(*) AS bundles, SUM(quantity) AS pieces, "
     "dec_avg(quantity) AS avg_bundle_size FROM bundles "
     "WHERE status = 'open' GROUP BY size_band ORDER BY pieces DESC",
-    "line-hourly-defect-profile | Produced and defect rate by hour of shift | SELECT "  # noqa: S608
-    "hour, COUNT(*) AS entries, SUM(produced) AS produced, SUM(defects) AS defects, "
-    + rt.pct("SUM(defects)", "SUM(produced)", "dhu") + ", "
+    declared_sql("line-hourly-defect-profile | Produced and defect rate by hour of shift | SELECT "
+    "hour, COUNT(*) AS entries, SUM(produced) AS produced, SUM(defects) AS defects, ",
+    rt.pct("SUM(defects)", "SUM(produced)", "dhu") , ", "
     "dec_avg(operators_present) AS avg_operators FROM production_entries "
-    "GROUP BY hour ORDER BY hour",
-    "inspector-accept-rate | Closed inspection accept rate by inspector | SELECT "  # noqa: S608
+    "GROUP BY hour ORDER BY hour"),
+    declared_sql("inspector-accept-rate | Closed inspection accept rate by inspector | SELECT "
     "inspector, COUNT(*) AS closed_lots, "
-    "SUM(CASE WHEN result = 'accept' THEN 1 ELSE 0 END) AS accepted_lots, "
-    + rt.pct("SUM(CASE WHEN result = 'accept' THEN 1 ELSE 0 END)", "COUNT(*)", "accept_pct")
-    + ", SUM(sample_size) AS sampled_pieces, "
+    "SUM(CASE WHEN result = 'accept' THEN 1 ELSE 0 END) AS accepted_lots, ",
+    rt.pct("SUM(CASE WHEN result = 'accept' THEN 1 ELSE 0 END)", "COUNT(*)", "accept_pct")
+    , ", SUM(sample_size) AS sampled_pieces, "
     "SUM(defects_found) AS defects_found FROM inspections "
     "WHERE status = 'closed' AND inspector != '' GROUP BY inspector "
-    "ORDER BY closed_lots DESC, inspector",
+    "ORDER BY closed_lots DESC, inspector"),
     "defect-severity-by-month | Defect counts by month and severity | SELECT "
     "substr(i.inspected_date, 1, 7) AS month, dr.severity, "
     "COUNT(DISTINCT i.id) AS inspections, SUM(dr.count) AS defects "
@@ -107,12 +108,12 @@ OPERATIONS_REPORTS: tuple[Report, ...] = reports(
     + rt.pct("SUM(i.paid_cents)", "SUM(i.amount_cents)", "collected_pct")
     + "FROM invoices i JOIN buyers b ON b.id=i.buyer_id "
     "GROUP BY b.currency, issue_month ORDER BY issue_month DESC",
-    "cost-category-share | Recorded cost actuals by category with share | SELECT "  # noqa: S608
+    declared_sql("cost-category-share | Recorded cost actuals by category with share | SELECT "
     "category, COUNT(*) AS entries, COUNT(DISTINCT po_id) AS orders, "
-    "SUM(amount_cents) AS amount_cents, "
-    + rt.pct("SUM(amount_cents)", "(SELECT SUM(amount_cents) FROM cost_actuals)", "share_pct")
-    + ", MAX(recorded_date) AS latest_recorded "
-    "FROM cost_actuals GROUP BY category ORDER BY amount_cents DESC",
+    "SUM(amount_cents) AS amount_cents, ",
+    rt.pct("SUM(amount_cents)", "(SELECT SUM(amount_cents) FROM cost_actuals)", "share_pct")
+    , ", MAX(recorded_date) AS latest_recorded "
+    "FROM cost_actuals GROUP BY category ORDER BY amount_cents DESC"),
     "debit-dispute-ageing | Disputed debit notes by buyer and age | SELECT "
     "b.code AS buyer, COUNT(dn.id) AS disputed_notes, "
     "SUM(dn.amount_cents - dn.paid_cents) AS disputed_cents, "
@@ -166,13 +167,13 @@ OPERATIONS_REPORTS: tuple[Report, ...] = reports(
     "FROM penalty_accruals pa JOIN purchase_orders po ON po.id = pa.po_id "
     "JOIN buyers b ON b.id = po.buyer_id GROUP BY b.code "
     "ORDER BY accrued_cents DESC",
-    "tna-owner-completion | TNA task completion and overdue load by owner | SELECT "  # noqa: S608
+    declared_sql("tna-owner-completion | TNA task completion and overdue load by owner | SELECT "
     "CASE WHEN owner = '' THEN 'unassigned' ELSE owner END AS owner, "
-    "COUNT(*) AS tasks, SUM(CASE WHEN status = 'done' THEN 1 ELSE 0 END) AS done_tasks, "
-    + rt.pct("SUM(CASE WHEN status = 'done' THEN 1 ELSE 0 END)", "COUNT(*)", "done_pct")
-    + ", "
+    "COUNT(*) AS tasks, SUM(CASE WHEN status = 'done' THEN 1 ELSE 0 END) AS done_tasks, ",
+    rt.pct("SUM(CASE WHEN status = 'done' THEN 1 ELSE 0 END)", "COUNT(*)", "done_pct")
+    , ", "
     "SUM(CASE WHEN status != 'done' AND planned_date < :as_of THEN 1 ELSE 0 END) "
     "AS overdue_tasks, MIN(CASE WHEN status != 'done' THEN planned_date END) "
     "AS earliest_open_planned FROM tna_tasks GROUP BY owner "
-    "ORDER BY overdue_tasks DESC, tasks DESC",
+    "ORDER BY overdue_tasks DESC, tasks DESC"),
 )

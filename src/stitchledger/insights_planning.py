@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from stitchledger import report_types as rt
 from stitchledger.report_types import Report, reports
+from stitchledger.sql_fragments import declared_sql
 
 PLANNING_REPORTS: tuple[Report, ...] = ( reports(
         "plan-tna-order-risk | Milestone completion and overdue load by open order | SELECT "
@@ -91,17 +92,18 @@ PLANNING_REPORTS: tuple[Report, ...] = ( reports(
         "WHERE t.status = 'blocked' ORDER BY t.planned_date, po.code, t.name",
     )
     + reports(
-        "plan-line-capacity-minutes | Active line capacity minutes and roster cover | SELECT "  # noqa: S608
+        declared_sql(
+            "plan-line-capacity-minutes | Active line capacity minutes and roster cover | SELECT "
         "sl.code AS line, sl.operators, sl.shift_minutes, "
         "sl.operators * sl.shift_minutes AS capacity_minutes, "
         "(SELECT COUNT(*) FROM line_operators lo WHERE lo.line_id = sl.id "
-        "AND lo.status = 'active') AS roster, "
-        + rt.pct( "(SELECT COUNT(*) FROM line_operators lo WHERE lo.line_id = sl.id "
+        "AND lo.status = 'active') AS roster, ",
+        rt.pct( "(SELECT COUNT(*) FROM line_operators lo WHERE lo.line_id = sl.id "
             "AND lo.status = 'active')",
             "sl.operators",
             "roster_pct",
         )
-        + "FROM sewing_lines sl WHERE sl.status = 'active' ORDER BY sl.code",
+        , "FROM sewing_lines sl WHERE sl.status = 'active' ORDER BY sl.code"),
         "plan-booked-minutes-by-style | Open-order booked standard minutes by style | SELECT "
         "s.code AS style, COUNT(po.id) AS orders, SUM(po.quantity) AS pieces, "
         "s.smv_minutes, dec_round(dec_sum(dec_mul(po.quantity, s.smv_minutes)), 1) "
@@ -145,19 +147,20 @@ PLANNING_REPORTS: tuple[Report, ...] = ( reports(
         "WHERE sc.shipment_id = sh.id) AS carton_count FROM shipments sh "
         "WHERE sh.status != 'cancelled') GROUP BY ship_date, method "
         "ORDER BY ship_date, method",
-        "plan-order-shipment-cover | Packed and shipped cover against open orders | SELECT "  # noqa: S608
+        declared_sql(
+            "plan-order-shipment-cover | Packed and shipped cover against open orders | SELECT "
         "po.code AS po, po.quantity, "
         "COALESCE((SELECT SUM(c.quantity) FROM cartons c WHERE c.po_id = po.id "
         "AND c.status != 'held'), 0) AS packed_pieces, "
         "COALESCE((SELECT SUM(sh.quantity) FROM shipments sh WHERE sh.po_id = po.id "
-        "AND sh.status != 'cancelled'), 0) AS shipped_pieces, "
-        + rt.pct( "COALESCE((SELECT SUM(sh.quantity) FROM shipments sh WHERE sh.po_id = po.id "
+        "AND sh.status != 'cancelled'), 0) AS shipped_pieces, ",
+        rt.pct( "COALESCE((SELECT SUM(sh.quantity) FROM shipments sh WHERE sh.po_id = po.id "
             "AND sh.status != 'cancelled'), 0)",
             "po.quantity",
             "shipped_pct",
         )
-        + "FROM purchase_orders po WHERE po.status IN ('confirmed','in_production') "
-        "ORDER BY po.ship_date, po.code",
+        , "FROM purchase_orders po WHERE po.status IN ('confirmed','in_production') "
+        "ORDER BY po.ship_date, po.code"),
         "plan-carton-readiness-by-status | Cartons, pieces and gross weight by status | SELECT "
         "status, COUNT(*) AS cartons, SUM(quantity) AS pieces, "
         "dec_round(dec_sum(gross_weight_kg), 1) AS gross_kg FROM cartons "

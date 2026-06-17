@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from stitchledger import report_types as rt
 from stitchledger.report_types import OPEN_ORDER_FILTER, ORDER_BUYER_FROM, Report, reports
+from stitchledger.sql_fragments import declared_sql
 
 OPERATIONS_DEEP_REPORTS: tuple[Report, ...] = reports(
     "ops-buyer-open-value | Open order value by buyer | SELECT " + rt.BUYER_ORDER_COUNT +
@@ -76,9 +77,10 @@ OPERATIONS_DEEP_REPORTS: tuple[Report, ...] = reports(
     "SUM(i.amount_cents - i.paid_cents) AS balance_cents FROM invoices i JOIN buyers b ON "
     "b.id=i.buyer_id "
     "GROUP BY b.currency, i.status ORDER BY balance_cents DESC, i.status",
-    "ops-debit-status-balance | Debit note balance by status | SELECT " + rt.NOTE_STATUS_SUM +  # noqa: S608
+    declared_sql(
+        "ops-debit-status-balance | Debit note balance by status | SELECT " , rt.NOTE_STATUS_SUM ,
     "SUM(amount_cents - paid_cents) AS balance_cents FROM debit_notes "
-    "GROUP BY status ORDER BY balance_cents DESC, status",
+    "GROUP BY status ORDER BY balance_cents DESC, status"),
     "ops-penalty-status-amount | Penalty accruals by status | SELECT "
     "status, COUNT(*) AS accruals, SUM(days_late) AS days_late, "
     "SUM(amount_cents) AS amount_cents FROM penalty_accruals "
