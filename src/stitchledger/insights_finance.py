@@ -7,6 +7,7 @@ adding a report is adding a row here, not copying a handler.
 from __future__ import annotations
 
 from stitchledger.report_types import ORDER_BUYER_FROM, Report, pct, reports
+from stitchledger.sql_fragments import declared_sql
 
 FINANCE_REPORTS: tuple[Report, ...] = reports(
     "style-smv | Styles by SMV with operation count | SELECT st.code AS style, st.category, "
@@ -202,21 +203,21 @@ FINANCE_REPORTS: tuple[Report, ...] = reports(
     "AS sent_weighted_rate_cents, SUM(received_qty * rate_cents_per_piece) AS payable_cents "
     "FROM subcontract_orders WHERE status != 'cancelled' GROUP BY process "
     "ORDER BY process",
-    "lc-coverage-by-buyer | LC scheduled coverage and overdue value by buyer | SELECT "  # noqa: S608
+    declared_sql("lc-coverage-by-buyer | LC scheduled coverage and overdue value by buyer | SELECT "
     "buyer, currency, COUNT(*) AS open_orders, SUM(po_value_cents) AS po_value_cents, "
     "SUM(scheduled_cents) AS scheduled_cents, "
-    "SUM(po_value_cents - scheduled_cents) AS unscheduled_cents, "
-    + pct("SUM(scheduled_cents)", "SUM(po_value_cents)", "coverage_pct") + ", "
+    "SUM(po_value_cents - scheduled_cents) AS unscheduled_cents, ",
+    pct("SUM(scheduled_cents)", "SUM(po_value_cents)", "coverage_pct") , ", "
     "SUM(overdue_cents) AS overdue_cents FROM ("
     "SELECT b.code AS buyer, b.currency, po.quantity * po.unit_price_cents AS po_value_cents, "
     "COALESCE(m.scheduled_cents, 0) AS scheduled_cents, "
-    "COALESCE(m.overdue_cents, 0) AS overdue_cents " + ORDER_BUYER_FROM +
+    "COALESCE(m.overdue_cents, 0) AS overdue_cents " , ORDER_BUYER_FROM ,
     "LEFT JOIN (SELECT po_id, SUM(amount_cents) AS scheduled_cents, "
     "SUM(CASE WHEN status IN ('pending','due','overdue') AND due_date < :as_of "
     "THEN amount_cents ELSE 0 END) AS overdue_cents "
     "FROM lc_milestones GROUP BY po_id) m ON m.po_id = po.id "
     "WHERE po.status IN ('confirmed','in_production')) "
-    "GROUP BY buyer, currency ORDER BY overdue_cents DESC, buyer",
+    "GROUP BY buyer, currency ORDER BY overdue_cents DESC, buyer"),
     "certificate-expiry-by-issuer | Certificate expiry risk by issuer | SELECT issuer, "
     "COUNT(*) AS certificates, COUNT(DISTINCT kind) AS kinds, "
     "SUM(CASE WHEN status != 'revoked' AND expiry_date < :as_of THEN 1 ELSE 0 END) "
