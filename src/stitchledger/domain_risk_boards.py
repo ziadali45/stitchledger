@@ -23,8 +23,8 @@ order_risk_scoreboard = board_row(
     "   WHERE c.po_id = po.id AND c.status != 'held'), 0) AS packed,"
     " (SELECT COUNT(*) FROM tna_tasks t WHERE t.po_id = po.id"
     "   AND t.status IN ('pending', 'blocked') AND t.planned_date < ?)"
-    "   AS tna_overdue"
-    , rt.ORDER_BUYER_FROM_SQL , OPEN_PO_WHERE ,
+    "   AS tna_overdue",
+    rt.ORDER_BUYER_FROM_SQL, OPEN_PO_WHERE,
     rt.ORDER_BY_SHIP_DATE),
     "po; buyer; quantity; ship_date; days_to_ship; produced; packed;"
     " tna_overdue;"

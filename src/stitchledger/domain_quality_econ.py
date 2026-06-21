@@ -48,8 +48,8 @@ def cost_of_quality(session: Session, *,
         "   AS inspection_lots,"
         " COALESCE((SELECT SUM(amount_cents) FROM penalty_accruals"
         "   WHERE status IN ('accrued', 'invoiced')), 0) AS penalty_cents,"
-        " COALESCE((SELECT SUM(produced) FROM production_entries), 0) AS produced,"
-        , rt.ORDER_VALUE_SUBQUERY ,
+        " COALESCE((SELECT SUM(produced) FROM production_entries), 0) AS produced,",
+        rt.ORDER_VALUE_SUBQUERY,
         "   WHERE status != 'cancelled'), 0) AS revenue_cents")
     )
     parts = {
