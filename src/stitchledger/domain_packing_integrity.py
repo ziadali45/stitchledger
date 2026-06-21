@@ -27,8 +27,8 @@ packing_integrity_board = board_row(
     "   SELECT DISTINCT colour FROM po_lines WHERE po_id = po.id"
     "   AND colour NOT IN (SELECT colour FROM cartons"
     "     WHERE po_id = po.id AND status != 'shipped')"
-    "   ORDER BY colour)) AS missing_text" , rt.ORDER_FROM ,
-    " LEFT JOIN cartons c ON c.po_id = po.id AND c.status != 'shipped'" , OPEN_PO_WHERE ,
+    "   ORDER BY colour)) AS missing_text", rt.ORDER_FROM,
+    " LEFT JOIN cartons c ON c.po_id = po.id AND c.status != 'shipped'", OPEN_PO_WHERE,
     " GROUP BY po.id ORDER BY po.ship_date, po.code"),
     "po; ship_date; status; ordered_pieces=ordered; packed_pieces;"
     " remaining_pieces=max(ordered - packed_pieces, 0);"
