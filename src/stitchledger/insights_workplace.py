@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from stitchledger import report_types as rt
 from stitchledger.report_types import Report, reports
+from stitchledger.sql_fragments import declared_sql
 
 WORKPLACE_REPORTS: tuple[Report, ...] = ( reports(
         "crew-line-grade-depth | Operator grade depth and mean efficiency by line | SELECT "
@@ -28,14 +29,15 @@ WORKPLACE_REPORTS: tuple[Report, ...] = ( reports(
         "COUNT(DISTINCT operator_code) AS operators FROM operator_certifications "
         "WHERE status = 'active' AND expiry_date >= :as_of "
         "GROUP BY expiry_month ORDER BY expiry_month",
-        "crew-cert-skill-level-mix | Active certifications by skill and level | SELECT "  # noqa: S608
-        "skill, level, COUNT(*) AS certifications, "
-        + rt.pct( "COUNT(*)",
+        declared_sql(
+            "crew-cert-skill-level-mix | Active certifications by skill and level | SELECT "
+        "skill, level, COUNT(*) AS certifications, ",
+        rt.pct( "COUNT(*)",
             "(SELECT COUNT(*) FROM operator_certifications WHERE status = 'active')",
             "share_pct",
         )
-        + "FROM operator_certifications WHERE status = 'active' "
-        "GROUP BY skill, level ORDER BY certifications DESC, skill, level",
+        , "FROM operator_certifications WHERE status = 'active' "
+        "GROUP BY skill, level ORDER BY certifications DESC, skill, level"),
         "crew-line-roster-gap | Planned line operators against active roster | SELECT "
         "sl.code AS line, sl.operators AS planned_operators, "
         "SUM(CASE WHEN lo.status = 'active' THEN 1 ELSE 0 END) AS active_roster, "
