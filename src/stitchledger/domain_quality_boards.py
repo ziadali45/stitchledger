@@ -17,7 +17,7 @@ from stitchledger.store import Session
 def _inspector_workload_board_derived(
     session: Session, *, as_of: date, days: int = 30
 ) -> dict[str, object]:
-    """Derive the board values a stated row cannot."""
+    """Derive the inspector-workload window and open lots."""
     if not 7 <= days <= 180:
         raise out_of_range("days must be between 7 and 180", field="days")
     open_row = session.fetch_aggregate(
