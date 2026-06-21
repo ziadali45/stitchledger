@@ -55,8 +55,8 @@ defect_escape_board = board_row(
     " COALESCE((SELECT SUM(d.count) FROM defect_records d"
     "   JOIN inspections i ON i.id = d.inspection_id"
     "   WHERE i.po_id = po.id AND i.kind IN ('final', 'pre_shipment')"
-    "   AND d.severity = 'critical'), 0) AS critical_defects"
-    , rt.ORDER_BUYER_FROM_SQL , OPEN_PO_WHERE ,
+    "   AND d.severity = 'critical'), 0) AS critical_defects",
+    rt.ORDER_BUYER_FROM_SQL, OPEN_PO_WHERE,
     rt.ORDER_BY_SHIP_DATE),
     "po; buyer; ship_date; packed; sampled; defects_found=defects;"
     " _rate=defects / sampled if sampled else None;"
