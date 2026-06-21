@@ -19,7 +19,7 @@ shipment_invoice_gap_board = board_row(
     " COALESCE((SELECT SUM(i.amount_cents) FROM invoices i"
     "           WHERE i.po_id = po.id AND i.status != 'void'), 0) AS invoiced_cents,"
     " COALESCE((SELECT SUM(i.paid_cents) FROM invoices i"
-    "           WHERE i.po_id = po.id AND i.status != 'void'), 0) AS paid_cents" , rt.ORDER_FROM ,
+    "           WHERE i.po_id = po.id AND i.status != 'void'), 0) AS paid_cents", rt.ORDER_FROM,
     " WHERE EXISTS (SELECT 1 FROM shipments s WHERE s.po_id = po.id)"
     "    OR EXISTS (SELECT 1 FROM invoices i WHERE i.po_id = po.id AND i.status != 'void')"
     " ORDER BY po.code"),
