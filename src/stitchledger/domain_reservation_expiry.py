@@ -18,7 +18,7 @@ reservation_expiry_board = board_row(
     " dec_round(dec_sum(r.metres), 1) AS held_m,"
     " MAX(CAST(julianday(?) - julianday(date(r.created_at)) AS INTEGER)) AS oldest_hold_days,"
     " CAST(julianday(po.ship_date) - julianday(?) AS INTEGER) AS days_to_ship"
-    " FROM reservations r JOIN purchase_orders po ON po.id = r.po_id" , rt.HELD_RESERVATION_WHERE ,
+    " FROM reservations r JOIN purchase_orders po ON po.id = r.po_id", rt.HELD_RESERVATION_WHERE,
     " GROUP BY po.code, po.ship_date ORDER BY days_to_ship, po"),
     "po=po;ship_date=ship_date;reservations=reservations;"
     "held_m=q(dec(held_m), '0.001');oldest_hold_days=oldest_hold_days;"
