@@ -114,7 +114,7 @@ def daily_capacity(session: Session, efficiency_bp: int) -> tuple[Decimal, int]:
 def _dispatch_board_derived(
     session: Session, *, as_of: date, efficiency_bp: int = 8000
 ) -> dict[str, object]:
-    """Derive the board values a stated row cannot."""
+    """Derive dispatch capacity and the finished-order list."""
     capacity, line_count = daily_capacity(session, efficiency_bp)
     work = open_work(session)
     return {"capacity": capacity, "line_count": line_count,
@@ -160,7 +160,7 @@ dispatch_board = board_row(
 def _dispatch_sequence_derived(
     session: Session, *, as_of: date, rule: str = "critical_ratio", efficiency_bp: int = 8000
 ) -> dict[str, object]:
-    """Derive the board values a stated row cannot."""
+    """Derive the dispatch rule, capacity and line count."""
     chosen = v.require_choice(rule, "rule", DISPATCH_RULES)
     capacity, line_count = daily_capacity(session, efficiency_bp)
     return {"rule": chosen, "capacity": capacity, "line_count": line_count}

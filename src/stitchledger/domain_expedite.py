@@ -18,7 +18,7 @@ from stitchledger.store import Session
 def _expedite_plan_derived(
     session: Session, *, as_of: date, efficiency_bp: int = 8000, overtime_bp: int = 0
 ) -> dict[str, object]:
-    """Derive the board values a stated row cannot."""
+    """Derive expedite capacity, line count and overtime share."""
     capacity, line_count = daily_capacity(session, efficiency_bp)
     return {"capacity": capacity, "line_count": line_count,
         "overtime": v.bp_range(overtime_bp, "overtime_bp"),

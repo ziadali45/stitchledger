@@ -49,7 +49,7 @@ def severity_exposure(severity: str, days_overdue: int) -> Decimal:
 
 
 def _capa_ageing_board_derived(session: Session, *, as_of: date) -> dict[str, object]:
-    """Derive the board values a stated row cannot."""
+    """Derive CAPA owner exposure for the ageing board."""
     owners = [
         {
             "owner": row["owner"],

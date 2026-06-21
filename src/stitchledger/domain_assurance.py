@@ -106,7 +106,7 @@ _WEEK_OF = ( "date(due_date, '-' || ((CAST(strftime('%w', due_date) AS INTEGER) 
 
 
 def _cash_forecast_derived(session: Session, *, as_of: date, weeks: int = 8) -> dict[str, object]:
-    """Derive the board values a stated row cannot."""
+    """Derive the cash-forecast window and overdue totals."""
     week_count = v.require_range(v.parse_int(weeks, "weeks"), "weeks", 1, 52)
     monday = as_of - timedelta(days=as_of.weekday())
     horizon_end = monday + timedelta(weeks=week_count)
