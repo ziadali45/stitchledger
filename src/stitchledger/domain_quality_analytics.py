@@ -93,7 +93,7 @@ defect_trend_board = board_row(
 inspector_calibration_board = board_row(
     "inspector_calibration_board",
     declared_sql("SELECT COALESCE(NULLIF(inspector, ''), 'unrecorded') AS inspector,"
-    " COUNT(*) AS lots," , rt.ACCEPTED_CASE , rt.REJECTED_CASE ,
+    " COUNT(*) AS lots,", rt.ACCEPTED_CASE, rt.REJECTED_CASE,
     " COALESCE(SUM(sample_size), 0) AS sampled,"
     " COALESCE(SUM(defects_found), 0) AS defects"
     " FROM inspections WHERE status = 'closed'"

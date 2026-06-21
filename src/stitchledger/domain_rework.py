@@ -86,7 +86,7 @@ def first_pass(session: Session, *, kind: object = "") -> BoardResult:
     if kind_text:
         v.require_choice(kind_text, "kind", INSPECTION_KINDS)
     first_pass_rows = session.fetchall(
-        declared_sql("SELECT kind, COUNT(*) AS lots," , rt.ACCEPTED_CASE , rt.REJECTED_CASE ,
+        declared_sql("SELECT kind, COUNT(*) AS lots,", rt.ACCEPTED_CASE, rt.REJECTED_CASE,
         " COALESCE(SUM(sample_size), 0) AS sampled,"
         " COALESCE(SUM(defects_found), 0) AS defects"
         " FROM inspections WHERE status = 'closed'"

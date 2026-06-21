@@ -27,7 +27,7 @@ def _tna_slippage_derived(session: Session, *, as_of: date) -> dict[str, object]
         " COALESCE(NULLIF(t.owner, ''), 'unassigned') AS owner,"
         " t.planned_date, t.status,"
         " MAX(CAST(julianday(?) - julianday(t.planned_date) AS INTEGER), 0) AS days_overdue"
-        " FROM tna_tasks t JOIN purchase_orders po ON po.id = t.po_id" , OPEN_PO_WHERE ,
+        " FROM tna_tasks t JOIN purchase_orders po ON po.id = t.po_id", OPEN_PO_WHERE,
         " AND (t.status = 'blocked'"
         "   OR (t.status = 'pending' AND t.planned_date < ?))"
         " ORDER BY t.planned_date, po.code, t.name"),
@@ -55,7 +55,7 @@ tna_slippage_board = board_row(
     "   AND t.done_date > t.planned_date"
     "   THEN CAST(julianday(t.done_date) - julianday(t.planned_date) AS INTEGER) END)"
     "   AS avg_late_days"
-    " FROM tna_tasks t JOIN purchase_orders po ON po.id = t.po_id" , OPEN_PO_WHERE ,
+    " FROM tna_tasks t JOIN purchase_orders po ON po.id = t.po_id", OPEN_PO_WHERE,
     " GROUP BY owner ORDER BY overdue DESC, blocked DESC, owner"),
     "owner; tasks; done; pending; blocked; waived; overdue; due_7d; late_done;"
     " avg_late_days=str(q(dec(avg_late_days))) if avg_late_days is not None else None;"
@@ -84,7 +84,7 @@ amendment_queue_board = board_row(
     " po.code AS po, po.quantity, po.unit_price_cents, po.ship_date,"
     " b.code AS buyer"
     " FROM order_amendments a"
-    " JOIN purchase_orders po ON po.id = a.po_id" , rt.ORDER_BUYER_JOIN ,
+    " JOIN purchase_orders po ON po.id = a.po_id", rt.ORDER_BUYER_JOIN,
     " WHERE a.status IN ('proposed', 'approved')"
     " ORDER BY a.created_at, a.code"),
     "code; kind; status; po; buyer; created_day;"
