@@ -21,7 +21,7 @@ from stitchledger.store import Session, row_int
 def _capa_closure_forecast_derived(
     session: Session, *, as_of: date, horizon_days: int = 30, closures_per_week: int = 2
 ) -> dict[str, object]:
-    """Derive the board values a stated row cannot."""
+    """Derive the CAPA closure horizon and backlog totals."""
     horizon = v.require_range(horizon_days, "horizon_days", 7, 365)
     capacity = v.require_range(closures_per_week, "closures_per_week", 1, 100)
     horizon_end = as_of + timedelta(days=horizon)

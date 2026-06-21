@@ -24,7 +24,7 @@ _WEEK_OF = (
 def _schedule_capacity_profile_derived(
     session: Session, *, as_of: date, efficiency_bp: int = 8000, horizon_weeks: int = 12
 ) -> dict[str, object]:
-    """Derive the board values a stated row cannot."""
+    """Derive the capacity-profile window and overdue orders."""
     weeks = v.require_range(v.parse_int(horizon_weeks, "horizon_weeks"), "horizon_weeks", 1, 52)
     capacity, line_count = daily_capacity(session, efficiency_bp)
     monday = as_of - timedelta(days=as_of.weekday())

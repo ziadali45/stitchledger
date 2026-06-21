@@ -9,17 +9,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-ROLES = (
-    "admin",
-    "manager",
-    "merchandiser",
-    "storekeeper",
-    "supervisor",
-    "inspector",
-    "operator",
-    "viewer",
-)
-
 # Every permission a command may require, stated once; roles below
 # hold subsets and "admin" holds the whole set.
 PERMISSIONS: frozenset[str] = frozenset(
@@ -39,6 +28,9 @@ ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
     "operator": frozenset({"read", "production"}),
     "viewer": frozenset({"read"}),
 }
+
+# Role names derive from the permission table, in declaration order.
+ROLES = tuple(ROLE_PERMISSIONS)
 
 PRIVILEGED_ROLES = frozenset(
     role for role, perms in ROLE_PERMISSIONS.items() if "admin" in perms or "approve" in perms
