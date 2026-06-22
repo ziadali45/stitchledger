@@ -124,9 +124,9 @@ schedule_board = board_row(
     "   AND c.status IN ('packed', 'labelled', 'shipped')), 0) AS packed,"
     " (SELECT i.result FROM inspections i WHERE i.po_id = po.id"
     "   AND i.kind IN ('final', 'pre_shipment') AND i.status = 'closed'"
-    "   ORDER BY i.inspected_date DESC, i.id DESC LIMIT 1) AS final_result" , rt.ORDER_FROM ,
+    "   ORDER BY i.inspected_date DESC, i.id DESC LIMIT 1) AS final_result", rt.ORDER_FROM,
     " LEFT JOIN shipment_bookings b ON b.po_id = po.id"
-    "   AND b.status IN ('booked', 'confirmed', 'loaded', 'sailed')" , OPEN_PO_WHERE ,
+    "   AND b.status IN ('booked', 'confirmed', 'loaded', 'sailed')", OPEN_PO_WHERE,
     rt.ORDER_BY_SHIP_DATE),
     "po_code; quantity; packed; ship_date; booking_code; carrier; method;"
     " etd; cutoff_date; booking_status;"

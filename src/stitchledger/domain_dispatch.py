@@ -74,9 +74,9 @@ OPEN_WORK_SQL = (
     declared_sql("SELECT po.code AS po, b.code AS buyer, s.code AS style, po.ship_date,"
     " po.quantity, s.smv_minutes,"
     " COALESCE((SELECT SUM(pe.produced) FROM production_entries pe"
-    "           WHERE pe.po_id = po.id), 0) AS produced" , ORDER_FROM ,
+    "           WHERE pe.po_id = po.id), 0) AS produced", ORDER_FROM,
     " JOIN buyers b ON b.id = po.buyer_id"
-    " JOIN styles s ON s.id = po.style_id" , OPEN_PO_WHERE)
+    " JOIN styles s ON s.id = po.style_id", OPEN_PO_WHERE)
 )
 
 

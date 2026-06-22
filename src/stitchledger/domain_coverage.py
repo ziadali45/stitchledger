@@ -27,7 +27,7 @@ _SKILLS_SQL = (
 
 skill_coverage_board = board_row(
     "skill_coverage_board",
-    declared_sql(_SKILLS_SQL , " SELECT skills.skill,"
+    declared_sql(_SKILLS_SQL, " SELECT skills.skill,"
     " COUNT(DISTINCT c.operator_code) AS operators,"
     " COUNT(DISTINCT CASE WHEN c.level = 'advanced'"
     "     THEN c.operator_code END) AS advanced,"
@@ -56,8 +56,8 @@ skill_coverage_board = board_row(
 
 cross_training_plan = board_row(
     "cross_training_plan",
-    declared_sql(_SKILLS_SQL
-    , " SELECT skills.skill,"
+    declared_sql(_SKILLS_SQL,
+    " SELECT skills.skill,"
     " COUNT(DISTINCT c.operator_code) AS certified,"
     " (SELECT group_concat(operator_code, char(31)) FROM ("
     "   SELECT lo.operator_code FROM line_operators lo"

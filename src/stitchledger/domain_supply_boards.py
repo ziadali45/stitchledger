@@ -23,7 +23,7 @@ machine_downtime_pareto = board_row(
     " SUM(CASE WHEN j.kind = 'breakdown' THEN j.downtime_minutes ELSE 0 END)"
     "   AS breakdown_minutes,"
     " SUM(j.cost_cents) AS maintenance_cost_cents,"
-    " COUNT(DISTINCT j.machine_id) AS machines_affected" , rt.MAINTENANCE_MACHINE_FROM ,
+    " COUNT(DISTINCT j.machine_id) AS machines_affected", rt.MAINTENANCE_MACHINE_FROM,
     " WHERE j.status = 'done' AND j.completed_date != ''"
     " AND j.completed_date > date(?, ?) AND j.completed_date <= ?"
     " GROUP BY m.kind)"
