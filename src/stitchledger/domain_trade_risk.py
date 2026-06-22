@@ -44,7 +44,7 @@ def lc_exposure_board(session: Session, *, as_of: date, horizon_days: int = 30) 
         " COALESCE(m.claimed_cents, 0) AS claimed_cents,"
         " COALESCE(m.paid_cents, 0) AS paid_cents,"
         " COALESCE(m.overdue_cents, 0) AS overdue_cents,"
-        " COALESCE(m.due_soon_cents, 0) AS due_soon_cents, m.next_due" , rt.ORDER_BUYER_FROM_SQL ,
+        " COALESCE(m.due_soon_cents, 0) AS due_soon_cents, m.next_due", rt.ORDER_BUYER_FROM_SQL,
         " LEFT JOIN ("
         "   SELECT po_id, COUNT(*) AS milestones, SUM(pct_bp) AS allocated_bp,"
         "   SUM(amount_cents) AS scheduled_cents,"
@@ -60,8 +60,8 @@ def lc_exposure_board(session: Session, *, as_of: date, horizon_days: int = 30) 
         "   FROM lc_milestones GROUP BY po_id"
         " ) m ON m.po_id = po.id"
         " WHERE po.status != 'cancelled'"
-        " AND (po.status IN ('confirmed', 'in_production') OR m.po_id IS NOT NULL)"
-        , rt.ORDER_BY_SHIP_DATE),
+        " AND (po.status IN ('confirmed', 'in_production') OR m.po_id IS NOT NULL)",
+        rt.ORDER_BY_SHIP_DATE),
         (day, day, horizon.isoformat()),
     )
     lc_exposure_entries: list[Payload] = []

@@ -122,7 +122,7 @@ penalty_exposure_board = board_row(
     "   AND d.status IN ('issued', 'accepted', 'disputed')), 0)"
     "   AS debit_outstanding_cents,"
     " COALESCE((SELECT COUNT(*) FROM debit_notes d"
-    "   WHERE d.po_id = po.id AND d.status = 'disputed'), 0) AS disputed_notes" , rt.ORDER_FROM ,
+    "   WHERE d.po_id = po.id AND d.status = 'disputed'), 0) AS disputed_notes", rt.ORDER_FROM,
     " WHERE EXISTS (SELECT 1 FROM penalty_accruals a WHERE a.po_id = po.id)"
     "    OR EXISTS (SELECT 1 FROM debit_notes d WHERE d.po_id = po.id)"
     " ORDER BY accrued_cents + debit_outstanding_cents DESC, po.code"),
