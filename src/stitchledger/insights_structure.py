@@ -107,11 +107,11 @@ STRUCTURE_REPORTS: tuple[Report, ...] = reports(
     declared_sql("invoice-shipment-lag | Invoice lag after shipment by buyer | SELECT "
     "b.code AS buyer, COUNT(i.id) AS invoices, "
     "dec_avg(julianday(i.issued_date) - julianday(sh.ship_date)) AS avg_lag_days, "
-    "SUM(i.amount_cents) AS billed_cents " , rt.INVOICE_BUYER_FROM ,
+    "SUM(i.amount_cents) AS billed_cents ", rt.INVOICE_BUYER_FROM,
     "JOIN (SELECT po_id, MAX(ship_date) AS ship_date FROM shipments GROUP BY po_id) sh "
     "ON sh.po_id = i.po_id GROUP BY b.code ORDER BY avg_lag_days DESC, buyer"),
     declared_sql("style-fabric-usage | Fabric consumption by style category | SELECT ",
-    rt.STYLE_CATEGORY_COUNT , "SUM(po.quantity) AS pieces FROM styles s "
+    rt.STYLE_CATEGORY_COUNT, "SUM(po.quantity) AS pieces FROM styles s "
     "LEFT JOIN purchase_orders po ON po.style_id = s.id "
     "GROUP BY s.category ORDER BY pieces DESC, s.category"),
     # Distinct reserved rolls pre-aggregate per order: a roll held
@@ -120,7 +120,7 @@ STRUCTURE_REPORTS: tuple[Report, ...] = reports(
     "po.code AS order_code, COUNT(r.id) AS reservations, "
     "dec_round(COALESCE(rl.reserved_length_m, '0'), 1) AS reserved_length_m, "
     "SUM(CASE WHEN r.status = 'active' THEN 1 ELSE 0 END) AS active_reservations ",
-    rt.RESERVATION_ORDER_FROM ,
+    rt.RESERVATION_ORDER_FROM,
     "LEFT JOIN (SELECT po_id, dec_sum(length_m) AS reserved_length_m FROM "
     "(SELECT DISTINCT r2.po_id, fr.id, fr.length_m FROM reservations r2 "
     "JOIN fabric_rolls fr ON fr.id = r2.roll_id) GROUP BY po_id) rl ON rl.po_id = po.id "

@@ -19,17 +19,17 @@ ROUND6_REPORTS: tuple[Report, ...] = reports(
     declared_sql("buyer-payment-terms-exposure | Open order value by buyer payment terms | SELECT "
     "b.code AS buyer, b.payment_terms_days, COUNT(po.id) AS orders, "
     "SUM(po.quantity * po.unit_price_cents) AS value_cents FROM buyers b "
-    "JOIN purchase_orders po ON po.buyer_id = b.id " , CONFIRMED_ORDER_FILTER ,
+    "JOIN purchase_orders po ON po.buyer_id = b.id ", CONFIRMED_ORDER_FILTER,
     "GROUP BY b.code, b.payment_terms_days ORDER BY value_cents DESC"),
     "style-development-pipeline | Styles by development status and category | SELECT "
     "status, category, COUNT(*) AS styles, dec_round(dec_sum(smv_minutes), 2) AS smv_total "
     "FROM styles GROUP BY status, category ORDER BY status, styles DESC",
     declared_sql("order-lead-time-by-buyer | Average "
-    "order-to-ship lead days by buyer | SELECT " , rt.BUYER_ORDER_COUNT ,
+    "order-to-ship lead days by buyer | SELECT ", rt.BUYER_ORDER_COUNT,
     "dec_avg(CAST(julianday(po.ship_date) - julianday(po.order_date) AS INTEGER), 1) "
     "AS lead_days, "
     "MIN(po.ship_date) AS next_ship FROM buyers b "
-    "JOIN purchase_orders po ON po.buyer_id = b.id " , CONFIRMED_ORDER_FILTER ,
+    "JOIN purchase_orders po ON po.buyer_id = b.id ", CONFIRMED_ORDER_FILTER,
     "GROUP BY b.code ORDER BY lead_days DESC"),
     "po-matrix-size-spread | Size count and largest size share per open order | SELECT "
     "po.code AS po, COUNT(DISTINCT pl.size) AS sizes, COUNT(DISTINCT pl.colour) AS colours, "
@@ -114,7 +114,7 @@ ROUND6_REPORTS: tuple[Report, ...] = reports(
     "SUM(i.amount_cents) AS invoiced_cents, SUM(i.paid_cents) AS paid_cents, "
     "SUM(i.amount_cents - i.paid_cents) AS unpaid_cents FROM invoices i JOIN buyers b ON "
     "b.id=i.buyer_id "
-    "WHERE i.status IN ('issued','part_paid','overdue') " , "GROUP BY b.currency, due_month ORDER "
+    "WHERE i.status IN ('issued','part_paid','overdue') ", "GROUP BY b.currency, due_month ORDER "
     "BY due_month"),
     "certificate-scope-expiry | Certificates by scope with nearest expiry | SELECT "
     "kind, scope, COUNT(*) AS certificates, MIN(expiry_date) AS nearest_expiry, "
