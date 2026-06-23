@@ -76,7 +76,7 @@ capa_ageing_board = board_row(
     " COALESCE(NULLIF(c.owner, ''), 'unassigned') AS owner_name"
     " FROM capa_actions c"
     " JOIN audit_findings f ON f.id = c.finding_id"
-    " LEFT JOIN buyers b ON b.id = f.buyer_id" , rt.CAPA_OPEN_WHERE ,
+    " LEFT JOIN buyers b ON b.id = f.buyer_id", rt.CAPA_OPEN_WHERE,
     " ORDER BY c.due_date, c.code"),
     "code; action; owner=owner_name; due_date; status; finding; category;"
     " severity; buyer; days_overdue=days_since(due_date);"

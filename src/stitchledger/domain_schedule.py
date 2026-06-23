@@ -161,7 +161,7 @@ order_board = board_row(
     "order_board",
     declared_sql("SELECT po.code, po.quantity, po.ship_date, po.status,"
     " COALESCE(cut.n, 0) AS cut, COALESCE(sewn.n, 0) AS sewn,"
-    " COALESCE(packed.n, 0) AS packed, COALESCE(cartoned.n, 0) AS cartoned" , rt.ORDER_FROM ,
+    " COALESCE(packed.n, 0) AS packed, COALESCE(cartoned.n, 0) AS cartoned", rt.ORDER_FROM,
     " LEFT JOIN (SELECT cp.po_id AS po_id, SUM(b.quantity) AS n FROM bundles b"
     "   JOIN cut_plans cp ON cp.id = b.cut_plan_id GROUP BY cp.po_id) cut"
     "   ON cut.po_id = po.id"
@@ -172,7 +172,7 @@ order_board = board_row(
     "   ON packed.po_id = po.id"
     " LEFT JOIN (SELECT po_id, SUM(quantity) AS n FROM cartons"
     "   WHERE status IN ('packed', 'labelled', 'shipped') GROUP BY po_id) cartoned"
-    "   ON cartoned.po_id = po.id" , OPEN_PO_WHERE ,
+    "   ON cartoned.po_id = po.id", OPEN_PO_WHERE,
     " ORDER BY po.ship_date, po.code LIMIT ?"),
     "purchase_order=code; status; quantity; ship_date;"
     " business_days_to_ship=business_days_to(ship_date);"
