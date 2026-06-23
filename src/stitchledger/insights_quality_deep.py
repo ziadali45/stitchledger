@@ -14,13 +14,13 @@ from stitchledger.sql_fragments import declared_sql
 
 QUALITY_DEEP_REPORTS: tuple[Report, ...] = reports(
     declared_sql("inspection-pass-by-buyer | Final inspection pass rate by buyer | SELECT "
-    "b.code AS buyer, COUNT(i.id) AS inspections, " , rt.ACCEPTED_SUM ,
+    "b.code AS buyer, COUNT(i.id) AS inspections, ", rt.ACCEPTED_SUM,
     "SUM(CASE WHEN i.result = 'reject' THEN 1 ELSE 0 END) AS rejected, "
     "SUM(i.defects_found) AS defects FROM inspections i "
     "JOIN purchase_orders po ON po.id = i.po_id JOIN buyers b ON b.id = po.buyer_id "
     "WHERE i.kind = 'final' GROUP BY b.code ORDER BY rejected DESC, buyer"),
     declared_sql("inspection-pass-by-style | Inspection outcomes by style and kind | SELECT "
-    "st.code AS style, i.kind, COUNT(i.id) AS inspections, " , rt.ACCEPTED_SUM ,
+    "st.code AS style, i.kind, COUNT(i.id) AS inspections, ", rt.ACCEPTED_SUM,
     "SUM(i.lot_size) AS lot_pieces FROM inspections i "
     "JOIN purchase_orders po ON po.id = i.po_id JOIN styles st ON st.id = po.style_id "
     "GROUP BY st.code, i.kind ORDER BY inspections DESC, style"),
@@ -101,7 +101,7 @@ QUALITY_DEEP_REPORTS: tuple[Report, ...] = reports(
     declared_sql(
         "wash-shrinkage-target-gap | Wash shrinkage against recipe target by batch status | SELECT "
     "wb.status, COUNT(wb.id) AS batches, dec_avg(wb.shrinkage_bp) AS avg_shrinkage_bp, "
-    "dec_avg(wr.target_shrinkage_bp) AS avg_target_bp FROM wash_batches wb " , rt.WASH_RECIPE_JOIN ,
+    "dec_avg(wr.target_shrinkage_bp) AS avg_target_bp FROM wash_batches wb ", rt.WASH_RECIPE_JOIN,
     "GROUP BY wb.status ORDER BY wb.status"),
     "barcode-status-mix | Barcode assignments by status and style category | SELECT "
     "st.category, ba.status, COUNT(ba.id) AS barcodes FROM barcode_assignments ba "
