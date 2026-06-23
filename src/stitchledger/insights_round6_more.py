@@ -84,7 +84,7 @@ ROUND6_MORE_REPORTS: tuple[Report, ...] = reports(
     "wr.process, COUNT(*) AS batches, SUM(wb.quantity) AS pieces, "
     "dec_round(dec_sum(wb.garment_weight_kg), 1) AS garment_kg, "
     "dec_round(dec_div(dec_sum(wb.garment_weight_kg), SUM(wb.quantity)), 3) "
-    "AS kg_per_piece FROM wash_batches wb " , rt.WASH_RECIPE_JOIN ,
+    "AS kg_per_piece FROM wash_batches wb ", rt.WASH_RECIPE_JOIN,
     "WHERE wb.status = 'done' GROUP BY wr.process ORDER BY pieces DESC"),
     "machine-kind-age-profile | Machine count and average age by kind and status | SELECT "
     "kind, status, COUNT(*) AS machines, "
