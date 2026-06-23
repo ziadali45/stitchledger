@@ -35,7 +35,7 @@ PRODUCTION_REPORTS: tuple[Report, ...] = reports(
     "JOIN buyers b ON b.id = po.buyer_id WHERE i.kind IN ('final','pre_shipment') "
     "AND i.status = 'closed' GROUP BY b.code ORDER BY reject_pct DESC, b.code",
     declared_sql("final-inspection-monthly | Final lot outcomes by inspected month | SELECT "
-    "substr(i.inspected_date, 1, 7) AS month, COUNT(*) AS lots, " , rt.ACCEPTED_SUM ,
+    "substr(i.inspected_date, 1, 7) AS month, COUNT(*) AS lots, ", rt.ACCEPTED_SUM,
     "SUM(i.defects_found) AS defects, SUM(i.sample_size) AS sampled FROM inspections i "
     "WHERE i.kind IN ('final','pre_shipment') AND i.status = 'closed' "
     "GROUP BY month ORDER BY month DESC"),

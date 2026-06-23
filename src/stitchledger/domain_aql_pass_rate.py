@@ -14,7 +14,7 @@ from stitchledger.sql_fragments import declared_sql
 
 aql_pass_rate_board = board_row(
     "aql_pass_rate_board",
-    declared_sql("SELECT kind, COUNT(*) AS decided," , rt.ACCEPTED_CASE , rt.REJECTED_CASE ,
+    declared_sql("SELECT kind, COUNT(*) AS decided,", rt.ACCEPTED_CASE, rt.REJECTED_CASE,
     " SUM(lot_size) AS lot_pieces, SUM(sample_size) AS sampled,"
     " SUM(defects_found) AS defects"
     " FROM inspections WHERE result IN ('accept', 'reject')"
