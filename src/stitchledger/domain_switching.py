@@ -121,7 +121,7 @@ def _buyer_lots(session: Session) -> dict[str, list[LotResult]]:
     _buyer_lots_rows = session.fetchall(
         declared_sql("SELECT b.code AS buyer, i.code, po.code AS po, i.inspected_date, i.result"
         " FROM inspections i"
-        " JOIN purchase_orders po ON po.id = i.po_id" , rt.ORDER_BUYER_JOIN ,
+        " JOIN purchase_orders po ON po.id = i.po_id", rt.ORDER_BUYER_JOIN,
         " WHERE i.kind IN ('final', 'pre_shipment') AND i.status = 'closed'"
         " ORDER BY b.code, i.inspected_date, i.id")
     )

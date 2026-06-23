@@ -101,8 +101,8 @@ def late_risk(session: Session, *, as_of: date) -> Payload:
         declared_sql("SELECT po.id, po.code, po.quantity, po.ship_date, po.status,"
         " COALESCE((SELECT SUM(quantity) FROM po_lines WHERE po_id = po.id), 0) AS matrix_total,"
         " COALESCE((SELECT SUM(quantity) FROM shipments WHERE po_id = po.id"
-        "   AND status IN ('loaded','in_transit','delivered')), 0) AS shipped"
-        , rt.ORDER_FROM , OPEN_PO_WHERE ,
+        "   AND status IN ('loaded','in_transit','delivered')), 0) AS shipped",
+        rt.ORDER_FROM, OPEN_PO_WHERE,
         " ORDER BY po.ship_date, po.id")
     )
     out = []
