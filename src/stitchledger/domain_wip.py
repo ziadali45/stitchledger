@@ -88,7 +88,7 @@ def wip_board(session: Session, *, limit: int = 50) -> BoardResult:
     )
     return declared_rows(session,
         declared_sql("SELECT po.code AS purchase_order, po.status, po.quantity, po.ship_date,"
-        " COALESCE(SUM(b.quantity), 0) AS bundled_pieces, " , stage_sums ,
+        " COALESCE(SUM(b.quantity), 0) AS bundled_pieces, ", stage_sums,
         " FROM purchase_orders po"
         " LEFT JOIN cut_plans cp ON cp.po_id = po.id"
         " LEFT JOIN bundles b ON b.cut_plan_id = cp.id"

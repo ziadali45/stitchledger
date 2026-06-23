@@ -211,7 +211,7 @@ FINANCE_REPORTS: tuple[Report, ...] = reports(
     "SUM(overdue_cents) AS overdue_cents FROM ("
     "SELECT b.code AS buyer, b.currency, po.quantity * po.unit_price_cents AS po_value_cents, "
     "COALESCE(m.scheduled_cents, 0) AS scheduled_cents, "
-    "COALESCE(m.overdue_cents, 0) AS overdue_cents " , ORDER_BUYER_FROM ,
+    "COALESCE(m.overdue_cents, 0) AS overdue_cents ", ORDER_BUYER_FROM,
     "LEFT JOIN (SELECT po_id, SUM(amount_cents) AS scheduled_cents, "
     "SUM(CASE WHEN status IN ('pending','due','overdue') AND due_date < :as_of "
     "THEN amount_cents ELSE 0 END) AS overdue_cents "
