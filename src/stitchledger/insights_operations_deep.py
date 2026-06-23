@@ -78,7 +78,7 @@ OPERATIONS_DEEP_REPORTS: tuple[Report, ...] = reports(
     "b.id=i.buyer_id "
     "GROUP BY b.currency, i.status ORDER BY balance_cents DESC, i.status",
     declared_sql(
-        "ops-debit-status-balance | Debit note balance by status | SELECT " , rt.NOTE_STATUS_SUM ,
+        "ops-debit-status-balance | Debit note balance by status | SELECT ", rt.NOTE_STATUS_SUM,
     "SUM(amount_cents - paid_cents) AS balance_cents FROM debit_notes "
     "GROUP BY status ORDER BY balance_cents DESC, status"),
     "ops-penalty-status-amount | Penalty accruals by status | SELECT "

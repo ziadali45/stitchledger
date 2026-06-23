@@ -39,16 +39,16 @@ PIPELINE_REPORTS: tuple[Report, ...] = reports(
     declared_sql(
         "orders-without-matrix-lines | Open orders with no colour-size matrix lines | SELECT "
     "po.code AS po, b.code AS buyer, po.quantity, "
-    "po.ship_date " , ORDER_BUYER_FROM , OPEN_ORDER_FILTER ,
+    "po.ship_date ", ORDER_BUYER_FROM, OPEN_ORDER_FILTER,
     "AND NOT EXISTS (SELECT 1 FROM po_lines pl WHERE pl.po_id = po.id) "
     "ORDER BY po.ship_date, po.code"),
     declared_sql("styles-without-bom | Styles with no bill of materials lines | SELECT "
-    "s.code AS style, s.category, s.status, COUNT(po.id) AS orders " , rt.STYLE_ORDER_LEFT_FROM ,
+    "s.code AS style, s.category, s.status, COUNT(po.id) AS orders ", rt.STYLE_ORDER_LEFT_FROM,
     "WHERE NOT EXISTS (SELECT 1 FROM bom_lines bl WHERE bl.style_id = s.id) "
     "GROUP BY s.code, s.category, s.status ORDER BY orders DESC, style"),
     declared_sql("styles-without-operations | Styles with no sewing operation sequence | SELECT "
     "s.code AS style, s.category, s.smv_minutes, COUNT(po.id) AS orders ",
-    rt.STYLE_ORDER_LEFT_FROM ,
+    rt.STYLE_ORDER_LEFT_FROM,
     "WHERE NOT EXISTS (SELECT 1 FROM operations op WHERE op.style_id = s.id) "
     "GROUP BY s.code, s.category, s.smv_minutes ORDER BY orders DESC, style"),
     "buyers-without-orders | Buyers with no purchase orders recorded | SELECT "
@@ -114,7 +114,7 @@ PIPELINE_REPORTS: tuple[Report, ...] = reports(
     "ORDER BY age_days DESC, subcontract",
     declared_sql("wash-batches-open | Planned and running wash batches by recipe | SELECT "
     "wr.code AS recipe, wr.process, wb.status, COUNT(*) AS batches, "
-    "SUM(wb.quantity) AS garments FROM wash_batches wb " , rt.WASH_RECIPE_JOIN ,
+    "SUM(wb.quantity) AS garments FROM wash_batches wb ", rt.WASH_RECIPE_JOIN,
     "WHERE wb.status IN ('planned', 'running') "
     "GROUP BY wr.code, wr.process, wb.status ORDER BY garments DESC, recipe"),
     "label-batches-void-share | Label batches and void share by kind | SELECT "
