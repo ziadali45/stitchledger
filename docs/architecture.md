@@ -9,8 +9,9 @@ Stitchledger is layered so each kind of knowledge has one home:
    commands. Specs drive validation and generic record commands;
    they never generate DDL. Generic create/update/transition refuses
    guarded writes with a typed code naming the domain path.
-2. **Persistence** (`migrations`, `store`, `validate`, `records`,
-   `record_coerce`) — frozen literal DDL applied atomically and
+2. **Persistence** (`migrations` over `migration_ddl`, `store`
+   with `store_decimal`, `sql_fragments`, `validate`, `records`
+   with `record_checks`, `record_coerce`) — frozen literal DDL applied atomically and
    contiguity-checked; one audited write choke point whose audit
    detail states old-to-new values; `BEGIN IMMEDIATE` transactions
    with savepoint nesting; bound parameters everywhere; identifiers
@@ -28,9 +29,10 @@ Stitchledger is layered so each kind of knowledge has one home:
    stage order, invoice overpayment refusal, CAPA closure, carton
    linking. Check-then-write rules re-read inside the write
    transaction; aggregations are set-based SQL with named verdicts.
-4. **Declared engines** (`engine`, `calc_expr`, `calc_*` families,
-   `insights_*` report families over `report_types`, `boards`,
-   `pipeline_watches` families) — calculators, reports, boards and
+4. **Declared engines** (`engine`, `calc_expr` arithmetic with
+   the `calc_model_expr` evaluator, `calc_*` families, `insights_*`
+   report families over `report_types`, `boards` with
+   `board_helpers`, `pipeline_watches` families) — calculators, reports, boards and
    data-quality assertions are declared rows (parameters plus one
    distinct function, or literal set-based SQL) over shared runners.
    New arithmetic is a row, not a copied module; templated modules
