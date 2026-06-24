@@ -59,7 +59,7 @@ def test_bundle_import_refusal_rate_report(factory: Cli, tmp_path: Path) -> None
     factory.ok("bundle export", path=str(bundle_path))
     factory.negative("bundle import", path=str(bundle_path))
     result = report(factory, "bundle-import-refusal-rate")
-    only_row(result, actor="amina", imports=1, applied=0, refusal_rate_bp=10000)
+    only_row(result, actor="amina", imports=1, applied=0, refusal_rate_bp="10000")
 
 
 def test_orders_without_matrix_lines(factory: Cli) -> None:
