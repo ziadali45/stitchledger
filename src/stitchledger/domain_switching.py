@@ -187,10 +187,10 @@ def switching_board(session: Session, *, as_of: date) -> BoardResult:
 
 def buyer_switching(session: Session, buyer_id: int, *, as_of: date) -> BoardResult:
     """One buyer's switching replay, lot by lot with every trigger."""
-    buyer = fetch_record(session, "buyer", buyer_id)
+    switching_buyer = fetch_record(session, "buyer", buyer_id)
     buyer_switching_lots = [
         lot
-        for lot in _buyer_lots(session).get(str(buyer["code"]), [])
+        for lot in _buyer_lots(session).get(str(switching_buyer["code"]), [])
         if lot.inspected_date <= as_of.isoformat()
     ]
     replay = SwitchingReplay()
@@ -209,7 +209,7 @@ def buyer_switching(session: Session, buyer_id: int, *, as_of: date) -> BoardRes
             }
         )
     return replay.state, dated_payload( as_of,
-        buyer=buyer["code"],
+        buyer=switching_buyer["code"],
         state=replay.state,
         lots_judged=len(buyer_switching_lots),
         switches=replay.switches,

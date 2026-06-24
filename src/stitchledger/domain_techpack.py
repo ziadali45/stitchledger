@@ -19,7 +19,7 @@ from stitchledger.store import Session, row_decimal, row_int
 
 def tech_pack_check(session: Session, style_id: int) -> BoardResult:
     """Completeness verdict for one style tech pack, gaps named."""
-    style = fetch_record(session, "style", style_id)
+    techpack_style = fetch_record(session, "style", style_id)
     bom = session.fetchall(
         "SELECT item_kind, item_code, consumption, wastage_bp, unit_cost_cents"
         " FROM bom_lines WHERE style_id = ? ORDER BY item_kind, item_code",
@@ -39,7 +39,7 @@ def tech_pack_check(session: Session, style_id: int) -> BoardResult:
     )
     operation_count = row_int(operations, "operations")
     bulletin_smv = Decimal(str(operations["bulletin_smv"]))
-    header_smv = row_decimal(style, "smv_minutes")
+    header_smv = row_decimal(techpack_style, "smv_minutes")
     smv_difference = bulletin_smv - header_smv
     grade = session.fetch_aggregate(
         "SELECT COUNT(*) AS rules, COUNT(DISTINCT measurement) AS measurements,"
@@ -47,7 +47,7 @@ def tech_pack_check(session: Session, style_id: int) -> BoardResult:
         (style_id,),
     )
     grade_rules = row_int(grade, "rules")
-    target_cost = row_int(style, "target_cost_cents")
+    target_cost = row_int(techpack_style, "target_cost_cents")
     missing: list[str] = []
     if "fabric" not in kinds:
         missing.append("no_fabric_bom")
@@ -64,9 +64,9 @@ def tech_pack_check(session: Session, style_id: int) -> BoardResult:
     elif material_cost > Decimal(target_cost):
         missing.append("material_over_target")
     return ("ready" if not missing else "incomplete"), {
-        "style": style["code"],
-        "category": style["category"],
-        "status": style["status"],
+        "style": techpack_style["code"],
+        "category": techpack_style["category"],
+        "status": techpack_style["status"],
         "bom_lines": len(bom),
         "bom_kinds": sorted(kinds),
         "material_cost_cents": str(v.quantize(material_cost)),
