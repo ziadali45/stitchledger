@@ -22,21 +22,21 @@ from stitchledger.store import Session, row_int
 TRAINING_GAIN_BP_PER_SESSION = 500
 
 
-def attendance_impact(session: Session, line_id: int, *, period: str) -> BoardResult:
+def attendance_impact(session: Session, line_id: int, *, attendance_period: str) -> BoardResult:
     """Absenteeism and estimated lost pieces for a line in one month.
 
     Lost pieces apply the demonstrated pieces-per-operator-hour to the
     missing operator-hours, so the estimate uses the line's own rate.
     """
-    period = validate_period(period)
-    line = fetch_record(session, "sewing-line", line_id)
-    roster = row_int(line, "operators")
+    attendance_period = validate_period(attendance_period)
+    attendance_line = fetch_record(session, "sewing-line", line_id)
+    roster = row_int(attendance_line, "operators")
     row = session.fetch_aggregate(
         "SELECT COUNT(*) AS entry_hours, COALESCE(SUM(produced), 0) AS produced,"
         " COALESCE(SUM(defects), 0) AS defects,"
         " COALESCE(SUM(operators_present), 0) AS present_hours"
         " FROM production_entries WHERE line_id = ? AND substr(entry_date, 1, 7) = ?",
-        (line_id, period),
+        (line_id, attendance_period),
     )
     entry_hours = row_int(row, "entry_hours")
     present_hours = row_int(row, "present_hours")
@@ -47,8 +47,8 @@ def attendance_impact(session: Session, line_id: int, *, period: str) -> BoardRe
     lost = int((attendance_impact_rate * missing_hours).quantize(Decimal("1")))
     absenteeism = v.percent_text(missing_hours, expected_hours) if expected_hours else "0.00"
     return ( "high_absence" if expected_hours and missing_hours * 10 > expected_hours else "normal"
-    ), { "line_code": line["code"],
-        "period": period,
+    ), { "line_code": attendance_line["code"],
+        "period": attendance_period,
         "roster_operators": roster,
         "entry_hours": entry_hours,
         "present_operator_hours": present_hours,

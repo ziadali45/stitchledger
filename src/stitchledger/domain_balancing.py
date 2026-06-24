@@ -37,7 +37,7 @@ def line_balance(session: Session, style_id: int, *,
     shift_minutes: int = 480,
     efficiency_bp: int = 10000) -> Payload:
     """Allocate operators across operations and derive pitch/output."""
-    style = fetch_record(session, "style", style_id)
+    balance_style = fetch_record(session, "style", style_id)
     headcount = v.positive_int(operators, "operators")
     minutes = v.positive_int(shift_minutes, "shift_minutes")
     efficiency = v.bp_fraction(efficiency_bp, "efficiency_bp")
@@ -75,7 +75,7 @@ def line_balance(session: Session, style_id: int, *,
     theoretical_pitch = total_smv / headcount
     balance_efficiency = theoretical_pitch / pitch if pitch > 0 else Decimal(0)
     bottleneck.pop("_cycle")
-    return {"style": style["code"], "operators": headcount,
+    return {"style": balance_style["code"], "operators": headcount,
         "total_smv": str(total_smv),
         "pitch_minutes": str(v.quantize(pitch, "0.0001")),
         "theoretical_pitch_minutes": str(v.quantize(theoretical_pitch, "0.0001")),
@@ -90,7 +90,7 @@ def line_balance(session: Session, style_id: int, *,
 
 def skill_matrix(session: Session, line_id: int) -> Payload:
     """Operator headcount and average efficiency by skill grade."""
-    line = fetch_record(session, "sewing-line", line_id)
+    matrix_line = fetch_record(session, "sewing-line", line_id)
     # Declared SQL aggregates per grade; dec_avg rounds the exact
     # mean half-up, where float division plus round() banked halves.
     skill_matrix_rows = session.fetchall(
@@ -110,7 +110,7 @@ def skill_matrix(session: Session, line_id: int) -> Payload:
             "active": row_int(row, "active") if row else 0,
             "avg_efficiency_bp": int(str(row.get("avg_efficiency_bp") or 0)),
         }
-    return {"line": line["code"], "declared_operators": line["operators"],
+    return {"line": matrix_line["code"], "declared_operators": matrix_line["operators"],
         "registered": sum(row_int(row, "operators") for row in skill_matrix_rows),
         "active": sum(row_int(row, "active") for row in skill_matrix_rows),
         "grades": grades,
@@ -125,9 +125,9 @@ def skill_gaps(session: Session, line_id: int, *, style_id: object) -> BoardResu
     is exact for this nested grade structure; leftover unstaffed
     operations are the hiring/training gap.
     """
-    line = fetch_record(session, "sewing-line", line_id)
-    style = fetch_record(session, "style", style_id)
-    operations = style_operations(session, row_int(style, "id"))
+    gaps_line = fetch_record(session, "sewing-line", line_id)
+    gaps_style = fetch_record(session, "style", style_id)
+    operations = style_operations(session, row_int(gaps_style, "id"))
     skill_gaps_operators = session.fetchall(
         "SELECT operator_code, skill_grade FROM line_operators"
         " WHERE line_id = ? AND status = 'active' ORDER BY operator_code",
@@ -164,8 +164,8 @@ def skill_gaps(session: Session, line_id: int, *, style_id: object) -> BoardResu
                 }
             )
     assignments.sort(key=lambda row: int(str(row["seq"])))
-    return ("staffed" if not gaps else "gap"), { "line": line["code"],
-        "style": style["code"],
+    return ("staffed" if not gaps else "gap"), { "line": gaps_line["code"],
+        "style": gaps_style["code"],
         "operations": len(operations),
         "active_operators": len(skill_gaps_operators),
         "staffed": len(assignments),

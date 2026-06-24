@@ -39,7 +39,7 @@ certificate_expiry = board_row(
 
 def buyer_compliance(session: Session, buyer_id: int, *, as_of: date) -> BoardResult:
     """Audit readiness for one buyer: findings, CAPA and certificates."""
-    buyer = fetch_record(session, "buyer", buyer_id)
+    compliance_buyer = fetch_record(session, "buyer", buyer_id)
     findings = session.fetchall( "SELECT severity, status, COUNT(*) AS findings,"
         " SUM(CASE WHEN due_date < ? THEN 1 ELSE 0 END) AS overdue"
         " FROM audit_findings WHERE buyer_id = ?"
@@ -70,7 +70,7 @@ def buyer_compliance(session: Session, buyer_id: int, *, as_of: date) -> BoardRe
         buyer_compliance_verdict = "attention"
     else:
         buyer_compliance_verdict = "audit_ready"
-    return buyer_compliance_verdict, dated_payload( as_of, buyer=buyer["code"],
+    return buyer_compliance_verdict, dated_payload( as_of, buyer=compliance_buyer["code"],
         open_orders=open_orders,
         open_findings=open_findings,
         critical_open=critical_open,
