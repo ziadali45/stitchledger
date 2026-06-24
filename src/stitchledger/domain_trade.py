@@ -115,14 +115,14 @@ def move_lc_milestone(session: Session, key: object, *, to_status: str, actor: s
 def cost_variance(session: Session, po_id: int) -> BoardResult:
     """Actual cost by category versus target cost and order value."""
     cost_variance_order = fetch_record(session, "purchase-order", po_id)
-    style = fetch_record(session, "style", row_int(cost_variance_order, "style_id"))
+    variance_style = fetch_record(session, "style", row_int(cost_variance_order, "style_id"))
     cost_variance_rows = session.fetchall(
         "SELECT category, SUM(amount_cents) AS total, COUNT(*) AS entries"
         " FROM cost_actuals WHERE po_id = ? GROUP BY category ORDER BY category", (po_id,),
     )
     actual = sum(row_int(row, "total") for row in cost_variance_rows)
     cost_variance_quantity = row_int(cost_variance_order, "quantity")
-    target_per_garment = row_int(style, "target_cost_cents")
+    target_per_garment = row_int(variance_style, "target_cost_cents")
     target_total = target_per_garment * cost_variance_quantity
     cost_variance_value = po_value_cents(cost_variance_order)
     per_garment = (
@@ -156,7 +156,7 @@ def cost_variance(session: Session, po_id: int) -> BoardResult:
 
 def buyer_scorecard(session: Session, buyer_id: int, *, as_of: date) -> BoardResult:
     """Orders, shipment punctuality, payment behaviour and findings."""
-    buyer = fetch_record(session, "buyer", buyer_id)
+    scorecard_buyer = fetch_record(session, "buyer", buyer_id)
     buyer_scorecard_orders = session.fetchall(
         "SELECT id, code, quantity, unit_price_cents, ship_date, status FROM purchase_orders"
         " WHERE buyer_id = ? ORDER BY ship_date",
@@ -190,8 +190,8 @@ def buyer_scorecard(session: Session, buyer_id: int, *, as_of: date) -> BoardRes
     open_findings = [f for f in findings if f["status"] != "closed"]
     critical_open = [f for f in open_findings if f["severity"] == "critical"]
     return ("attention" if late_open or overdue_invoices or critical_open else "healthy"), {
-        "buyer": buyer["code"],
-        "status": buyer["status"],
+        "buyer": scorecard_buyer["code"],
+        "status": scorecard_buyer["status"],
         "orders": len(buyer_scorecard_orders),
         "open_orders": len(open_orders),
         "late_open_orders": [o["code"] for o in late_open],

@@ -24,7 +24,7 @@ PEAK_RATIO_THRESHOLD = Decimal(2)
 
 def peak_demand_board(session: Session, *, period: str) -> BoardResult:
     """Largest reading interval per meter against its period average."""
-    period = validate_period(period)
+    demand_period = validate_period(period)
     peak_demand_rows = session.fetchall(
         "SELECT m.code AS meter, m.kind, m.unit, COUNT(r.id) AS readings,"
         " COALESCE(dec_sum(r.consumption), '0') AS consumption,"
@@ -34,7 +34,7 @@ def peak_demand_board(session: Session, *, period: str) -> BoardResult:
         " WHERE r.status = 'recorded' AND substr(r.reading_date, 1, 7) = ?"
         "   AND r.consumption COLLATE DEC > '0'"
         " GROUP BY m.id ORDER BY m.code",
-        (period,),
+        (demand_period,),
     )
     peak_demand_entries: list[Payload] = []
     spikes: list[str] = []
@@ -74,7 +74,7 @@ def peak_demand_board(session: Session, *, period: str) -> BoardResult:
     else:
         peak_demand_verdict = "no_readings"
     return peak_demand_verdict, {
-        "period": period,
+        "period": demand_period,
         "peak_ratio_threshold": str(PEAK_RATIO_THRESHOLD),
         "meters": len(peak_demand_entries),
         "spike_meters": spikes,
