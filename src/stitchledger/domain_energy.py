@@ -85,7 +85,7 @@ def energy_board(session: Session, *, period: str) -> BoardResult:
     entries in the same period; with no production the per-piece
     figure is null rather than a division by zero dressed as zero.
     """
-    period = validate_period(period)
+    energy_period = validate_period(period)
     energy_rows = session.fetchall(
         "SELECT m.kind, m.unit, COUNT(r.id) AS readings,"
         " COALESCE(dec_sum(r.consumption), '0') AS consumption,"
@@ -93,7 +93,7 @@ def energy_board(session: Session, *, period: str) -> BoardResult:
         " FROM meter_readings r JOIN utility_meters m ON m.id = r.meter_id"
         " WHERE r.status = 'recorded' AND substr(r.reading_date, 1, 7) = ?"
         " GROUP BY m.kind, m.unit ORDER BY m.kind",
-        (period,),
+        (energy_period,),
     )
     utilities = [
         {
@@ -108,11 +108,11 @@ def energy_board(session: Session, *, period: str) -> BoardResult:
     produced_row = session.fetch_aggregate(
         "SELECT COALESCE(SUM(produced), 0) AS produced FROM production_entries"
         " WHERE substr(entry_date, 1, 7) = ?",
-        (period,),
+        (energy_period,),
     )
     produced = row_int(produced_row, "produced")
     total_cost = sum(int(str(row["cost_cents"])) for row in utilities)
-    return ("recorded" if utilities else "empty"), { "period": period,
+    return ("recorded" if utilities else "empty"), { "period": energy_period,
         "utilities": utilities,
         "total_cost_cents": total_cost,
         "produced_pieces": produced,

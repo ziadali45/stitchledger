@@ -29,14 +29,14 @@ def grade_chart(session: Session, style_id: int, *, base_size: str) -> BoardResu
     rows whose stored base_value disagrees beyond tolerance, which is how
     a hand-edited size is caught.
     """
-    style = fetch_record(session, "style", style_id)
+    chart_style = fetch_record(session, "style", style_id)
     grade_chart_rows = session.fetchall(
         "SELECT size, measurement, base_value, grade_step, tolerance FROM grade_rules"
         " WHERE style_id = ? ORDER BY measurement, id",
         (style_id,),
     )
     if not grade_chart_rows:
-        refuse("no_grade_rules", f"style {style['code']} has no grade rules")
+        refuse("no_grade_rules", f"style {chart_style['code']} has no grade rules")
     by_measurement: dict[str, list[Payload]] = {}
     for row in grade_chart_rows:
         by_measurement.setdefault(str(row["measurement"]), []).append(row)
@@ -72,7 +72,7 @@ def grade_chart(session: Session, style_id: int, *, base_size: str) -> BoardResu
                     "within_tolerance": within,
                 }
             )
-    return ("drift" if drifted else "consistent"), { "style": style["code"],
+    return ("drift" if drifted else "consistent"), { "style": chart_style["code"],
         "base_size": base_size,
         "measurements": len(by_measurement),
         "rows": chart,
