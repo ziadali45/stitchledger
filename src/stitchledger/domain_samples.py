@@ -45,15 +45,15 @@ def submit_sample(session: Session, raw: dict[str, object], *, actor: str) -> Pa
         refuse("due_before_sent", "due_date cannot be before sent_date")
     kind = str(raw.get("kind") or "fit")
     with session.transaction():
-        style = fetch_record(session, "style", raw.get("style_id"))
+        sample_style = fetch_record(session, "style", raw.get("style_id"))
         prerequisite = PREREQUISITE.get(kind)
-        if prerequisite and not _approved(session, row_int(style, "id"), prerequisite):
+        if prerequisite and not _approved(session, row_int(sample_style, "id"), prerequisite):
             refuse("sample_stage_order",
                 f"{kind} sample needs an approved {prerequisite} sample first",
                 prerequisite=prerequisite,
             )
         record = create_record(session, entity("sample"), raw)
-        record["style_code"] = style["code"]
+        record["style_code"] = sample_style["code"]
         record["approval_window_days"] = (due - sent).days
         return record
 
@@ -155,7 +155,7 @@ def approval_gate(session: Session, style_id: int, *, as_of: date) -> BoardResul
     sample is missing, a sent sample past due is overdue, and the gate
     opens only when PP is approved.
     """
-    style = fetch_record(session, "style", style_id)
+    gate_style = fetch_record(session, "style", style_id)
     approval_gate_rows = session.fetchall(
         "SELECT kind, code, status, round_no, sent_date, due_date FROM samples"
         " WHERE style_id = ? AND kind IN ('proto', 'fit', 'pp')"
@@ -189,7 +189,7 @@ def approval_gate(session: Session, style_id: int, *, as_of: date) -> BoardResul
     pp_approved = _approved(session, style_id, "pp")
     pending = [stage["kind"] for stage in stages if stage["status"] != "approved"]
     return ("approved" if pp_approved else "blocked"), dated_payload( as_of,
-        style_code=style["code"],
+        style_code=gate_style["code"],
         stages=stages,
         pending_stages=pending,
         cutting_allowed=pp_approved,

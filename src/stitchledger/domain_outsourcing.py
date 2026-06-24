@@ -200,7 +200,7 @@ def process_yield_board(
     caller-stated handling cost for each rejected piece, so a cheap
     rate with a high reject rate stops looking cheap.
     """
-    period = validate_period(period)
+    yield_period = validate_period(period)
     handling = v.require_range(
         v.parse_int(reject_handling_cents_per_piece, "reject_handling_cents_per_piece"),
         "reject_handling_cents_per_piece",
@@ -213,7 +213,7 @@ def process_yield_board(
         " SUM(quantity - received_qty - rejected_qty) AS outstanding,"
         " SUM(received_qty * rate_cents_per_piece) AS payable_cents" + rt.SUBCONTRACT_FROM +
         " AND substr(sent_date, 1, 7) = ? GROUP BY process ORDER BY process",
-        (period,),
+        (yield_period,),
     )
     process_yield_entries: list[Payload] = []
     for row in process_yield_rows:
@@ -265,7 +265,7 @@ def process_yield_board(
         process_yield_verdict = "yield_ok"
     else:
         process_yield_verdict = "no_orders"
-    return process_yield_verdict, { "period": period,
+    return process_yield_verdict, { "period": yield_period,
         "reject_handling_cents_per_piece": handling,
         "processes": len(process_yield_entries),
         "total_sent": sum(int(str(row["sent"])) for row in process_yield_entries),

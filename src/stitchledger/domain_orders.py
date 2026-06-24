@@ -48,7 +48,7 @@ def style_cost_rollup(session: Session, style_id: int, *,
     labour is SMV x rate. Exact Decimal throughout, cents rounded up once
     at the total so line items always reconcile to the headline.
     """
-    style = fetch_record(session, "style", style_id)
+    rollup_style = fetch_record(session, "style", style_id)
     style_cost_rate = Decimal(v.nonnegative_int(labour_rate_cents_per_minute, "labour_rate"))
     overhead_rate = v.bp_fraction(overhead_bp, "overhead_bp")
     lines = session.fetchall(
@@ -72,14 +72,14 @@ def style_cost_rollup(session: Session, style_id: int, *,
                 "cost_cents": str(v.quantize(cost)),
             }
         )
-    smv = row_decimal(style, "smv_minutes")
+    smv = row_decimal(rollup_style, "smv_minutes")
     labour = smv * style_cost_rate
     subtotal = material + labour
     overhead = subtotal * overhead_rate
     style_cost_total = subtotal + overhead
     total_cents = int(style_cost_total.to_integral_value(rounding="ROUND_CEILING"))
-    target = row_int(style, "target_cost_cents")
-    return {"style": style["code"], "smv_minutes": str(smv),
+    target = row_int(rollup_style, "target_cost_cents")
+    return {"style": rollup_style["code"], "smv_minutes": str(smv),
         "material_cents": str(v.quantize(material)),
         "labour_cents": str(v.quantize(labour)),
         "overhead_cents": str(v.quantize(overhead)),
@@ -93,7 +93,7 @@ def style_cost_rollup(session: Session, style_id: int, *,
 
 def operation_smv_total(session: Session, style_id: int) -> Payload:
     """Bulletin SMV sum versus the style header SMV: drift is reported."""
-    style = fetch_record(session, "style", style_id)
+    smv_style = fetch_record(session, "style", style_id)
     operation_smv_total_rows = session.fetchall(
         "SELECT machine, smv_minutes FROM operations WHERE style_id = ? ORDER BY seq", (style_id,)
     )
@@ -104,8 +104,8 @@ def operation_smv_total(session: Session, style_id: int) -> Payload:
     for row in operation_smv_total_rows:
         machine = str(row["machine"])
         by_machine[machine] = by_machine.get(machine, Decimal(0)) + Decimal(str(row["smv_minutes"]))
-    header = row_decimal(style, "smv_minutes")
-    return {"style": style["code"], "operations": len(operation_smv_total_rows),
+    header = row_decimal(smv_style, "smv_minutes")
+    return {"style": smv_style["code"], "operations": len(operation_smv_total_rows),
         "bulletin_smv": str(v.quantize(operation_smv_total, "0.0001")),
         "header_smv": str(header),
         "drift_minutes": str(v.quantize(operation_smv_total - header, "0.0001")),

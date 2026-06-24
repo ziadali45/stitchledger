@@ -62,7 +62,7 @@ def line_efficiency(session: Session, line_id: int, *, entry_date: date) -> Payl
     Earned minutes use each PO's style SMV, aggregated in SQL by style so
     a mixed-style day is not credited at one blended rate.
     """
-    line = fetch_record(session, "sewing-line", line_id)
+    efficiency_line = fetch_record(session, "sewing-line", line_id)
     line_efficiency_rows = session.fetchall(
         "SELECT pe.po_id, po.code AS po_code, st.smv_minutes,"
         " SUM(pe.produced) AS produced, SUM(pe.defects) AS defects,"
@@ -86,8 +86,9 @@ def line_efficiency(session: Session, line_id: int, *, entry_date: date) -> Payl
     line_efficiency_operators = max(
         (row_int(r, "operators") for r in line_efficiency_rows), default=0
     )
-    attended = Decimal(line_efficiency_operators) * Decimal(row_int(line, "shift_minutes"))
-    return {"line": line["code"], "date": entry_date.isoformat(),
+    shift_minutes = row_int(efficiency_line, "shift_minutes")
+    attended = Decimal(line_efficiency_operators) * Decimal(shift_minutes)
+    return {"line": efficiency_line["code"], "date": entry_date.isoformat(),
         "produced": produced,
         "defects": defects,
         "dhu": str(v.quantize(Decimal(defects * 100) / produced)) if produced else "0",
