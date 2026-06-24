@@ -34,6 +34,22 @@ reassignment guards live once. Duplicate-extra fell to 3,675
 against the unchanged 800 ceiling; the gate remains red on extra
 and is stated plainly.
 
+Conversion pass: every source module is under 500 lines -- frozen
+migration DDL, Decimal SQL aggregates, board expression helpers,
+the model-expression evaluator, update validators and the lab,
+floor, order and style calculator families each have their own
+module, with registry order and counts unchanged. Pipeline watches
+are declared rows parsed and validated like report rows, the table
+allowlist derives from the frozen DDL, and role names derive from
+the permission table. Declared SQL fragments assemble at one choke
+point (`sql_fragments`) that refuses smuggled statements, comments
+and placeholders, with table identifiers checked against the DDL
+allowlist; no `S608` suppressions remain in the source. Formatter
+artifacts in the CLI and store are normalized. Duplicate-extra
+fell to 3,664 (filtered 6.86%, repeated blocks and near-duplicate
+pairs zero) against the unchanged 800 ceiling; the gate remains
+red on extra and is stated plainly.
+
 Order depth adds 30 order, buyer, style and tech-pack calculators
 (ship-window load, buyer cadence, matrix balance, colourway and
 size tails, amendment churn, buyer concentration, penalty and
