@@ -22,20 +22,20 @@ def overtime_plan(session: Session, line_id: int, *,
     extra_minutes: int,
     efficiency_bp: int = 10000) -> Payload:
     """Extra pieces from overtime minutes at the balanced pitch."""
-    line = fetch_record(session, "sewing-line", line_id)
+    overtime_line = fetch_record(session, "sewing-line", line_id)
     extra = v.positive_int(extra_minutes, "extra_minutes")
-    style = fetch_record(session, "style", style_id)
+    overtime_style = fetch_record(session, "style", style_id)
     balance = line_balance(session,
-        row_int(style, "id"),
-        operators=row_int(line, "operators"),
-        shift_minutes=row_int(line, "shift_minutes"),
+        row_int(overtime_style, "id"),
+        operators=row_int(overtime_line, "operators"),
+        shift_minutes=row_int(overtime_line, "shift_minutes"),
         efficiency_bp=efficiency_bp,
     )
     pitch = Decimal(str(balance["pitch_minutes"]))
     efficiency = v.bp_fraction(efficiency_bp, "efficiency_bp")
     extra_pieces = Decimal(extra) / pitch * efficiency if pitch > 0 else Decimal(0)
-    operator_minutes = extra * row_int(line, "operators")
-    return {"line": line["code"], "style": balance["style"],
+    operator_minutes = extra * row_int(overtime_line, "operators")
+    return {"line": overtime_line["code"], "style": balance["style"],
         "extra_minutes": extra,
         "operator_minutes": operator_minutes,
         "pitch_minutes": balance["pitch_minutes"],
@@ -61,18 +61,18 @@ def line_rebalance_plan(session: Session, style_id: int, *,
     declared headcount is stated beside required so the moves are
     named per operation, not just totalled.
     """
-    style = fetch_record(session, "style", style_id)
-    line = fetch_record(session, "sewing-line", line_id)
+    rebalance_style = fetch_record(session, "style", style_id)
+    rebalance_line = fetch_record(session, "sewing-line", line_id)
     target = v.positive_int(target_hourly_output, "target_hourly_output")
     efficiency = v.bp_fraction(efficiency_bp, "efficiency_bp")
     if efficiency == 0:
         refuse("zero_efficiency", "efficiency_bp must be above zero to plan output")
-    operations = style_operations(session, row_int(style, "id"))
+    operations = style_operations(session, row_int(rebalance_style, "id"))
     smvs = [row_decimal(row, "smv_minutes") for row in operations]
     total_smv = sum(smvs, Decimal(0))
     if total_smv <= 0:
         refuse("bad_bulletin", "operation SMV total must be positive")
-    declared = row_int(line, "operators")
+    declared = row_int(rebalance_line, "operators")
     weights = [int(smv * 10000) for smv in smvs]
     current = allocate_ratio(declared, weights)
     required_pitch = Decimal(60) * efficiency / target
@@ -106,8 +106,9 @@ def line_rebalance_plan(session: Session, style_id: int, *,
     )
     current_output = Decimal(60) / current_pitch * efficiency if current_pitch else Decimal(0)
     shortfall = max(total_required - declared, 0)
-    return ("rebalance_needed" if shortfall else "staffed_for_target"), { "style": style["code"],
-        "line": line["code"],
+    verdict = "rebalance_needed" if shortfall else "staffed_for_target"
+    return verdict, { "style": rebalance_style["code"],
+        "line": rebalance_line["code"],
         "target_hourly_output": target,
         "efficiency_bp": efficiency_bp,
         "total_smv": str(total_smv),

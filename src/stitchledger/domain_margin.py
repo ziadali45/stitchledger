@@ -96,7 +96,7 @@ def buyer_profitability(session: Session, buyer_id: int) -> BoardResult:
     statement; concentration compares the buyer with total factory
     order value so a profitable but dominant buyer still shows as risk.
     """
-    buyer = fetch_record(session, "buyer", buyer_id)
+    profitability_buyer = fetch_record(session, "buyer", buyer_id)
     row = session.fetch_aggregate( declared_sql("SELECT COUNT(*) AS orders,"
         " COALESCE(SUM(quantity * unit_price_cents), 0) AS revenue_cents,"
         " COALESCE((SELECT SUM(ca.amount_cents) FROM cost_actuals ca"
@@ -118,7 +118,7 @@ def buyer_profitability(session: Session, buyer_id: int) -> BoardResult:
         " WHERE buyer_id = ? AND status != 'cancelled' ORDER BY ship_date, code",
         (buyer_id,),
     )
-    return _margin_verdict(gross, revenue), { "buyer_code": buyer["code"],
+    return _margin_verdict(gross, revenue), { "buyer_code": profitability_buyer["code"],
         "orders": row_int(row, "orders"),
         "revenue_cents": revenue,
         "actual_cents": row_int(row, "actual_cents"),
