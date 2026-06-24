@@ -22,13 +22,13 @@ from stitchledger.store import Session, row_int
 TRAINING_GAIN_BP_PER_SESSION = 500
 
 
-def attendance_impact(session: Session, line_id: int, *, attendance_period: str) -> BoardResult:
+def attendance_impact(session: Session, line_id: int, *, period: str) -> BoardResult:
     """Absenteeism and estimated lost pieces for a line in one month.
 
     Lost pieces apply the demonstrated pieces-per-operator-hour to the
     missing operator-hours, so the estimate uses the line's own rate.
     """
-    attendance_period = validate_period(attendance_period)
+    attendance_period = validate_period(period)
     attendance_line = fetch_record(session, "sewing-line", line_id)
     roster = row_int(attendance_line, "operators")
     row = session.fetch_aggregate(

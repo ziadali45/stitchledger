@@ -100,7 +100,7 @@ def invoice_ageing(session: Session, *, as_of: date) -> Payload:
 
 def buyer_exposure(session: Session, buyer_id: int) -> Payload:
     """Open order value plus outstanding invoices for one buyer."""
-    buyer = fetch_record(session, "buyer", buyer_id)
+    exposure_buyer = fetch_record(session, "buyer", buyer_id)
     buyer_exposure_row = session.fetch_aggregate(
         "SELECT" + rt.ORDER_VALUE_SUBQUERY +
         "   WHERE buyer_id = ? AND status IN ('confirmed','in_production')), 0) AS open_orders,"
@@ -110,7 +110,7 @@ def buyer_exposure(session: Session, buyer_id: int) -> Payload:
     )
     open_orders = row_int(buyer_exposure_row, "open_orders")
     outstanding = row_int(buyer_exposure_row, "outstanding")
-    return {"buyer": buyer["code"],
+    return {"buyer": exposure_buyer["code"],
         "open_order_value_cents": open_orders,
         "outstanding_invoice_cents": outstanding,
         "total_exposure_cents": open_orders + outstanding,
