@@ -148,7 +148,7 @@ repeat_finding_board = board_row(
 
 def buyer_audit_profile(session: Session, buyer_id: int, *, as_of: date) -> BoardResult:
     """One buyer's audit position: findings, CAPA closure, overdue load."""
-    buyer = fetch_record(session, "buyer", buyer_id)
+    audit_buyer = fetch_record(session, "buyer", buyer_id)
     findings = session.fetchall( "SELECT severity, status, COUNT(*) AS n FROM audit_findings"
         " WHERE buyer_id = ? GROUP BY severity, status",
         (buyer_id,),
@@ -199,7 +199,7 @@ def buyer_audit_profile(session: Session, buyer_id: int, *, as_of: date) -> Boar
         buyer_audit_verdict = "open_findings"
     else:
         buyer_audit_verdict = "clear"
-    return buyer_audit_verdict, dated_payload( as_of, buyer=buyer["code"],
+    return buyer_audit_verdict, dated_payload( as_of, buyer=audit_buyer["code"],
         findings=total_findings,
         open_findings=open_findings,
         closed_findings=closed_findings,

@@ -100,7 +100,7 @@ def _bucket(days_overdue: int) -> str:
 
 def buyer_payment_profile(session: Session, buyer_id: int, *, as_of: date) -> BoardResult:
     """Invoice ageing, weighted days overdue and penalty recovery."""
-    buyer = fetch_record(session, "buyer", buyer_id)
+    payment_buyer = fetch_record(session, "buyer", buyer_id)
     buyer_payment_invoices = session.fetchall(
         "SELECT code, amount_cents, paid_cents, due_date, status FROM invoices"
         " WHERE buyer_id = :buyer_id AND status != 'void' ORDER BY due_date, code",
@@ -156,8 +156,8 @@ def buyer_payment_profile(session: Session, buyer_id: int, *, as_of: date) -> Bo
         buyer_payment_verdict = "current"
     else:
         buyer_payment_verdict = "settled"
-    return buyer_payment_verdict, dated_payload( as_of, buyer=buyer["code"],
-        payment_terms_days=buyer["payment_terms_days"],
+    return buyer_payment_verdict, dated_payload( as_of, buyer=payment_buyer["code"],
+        payment_terms_days=payment_buyer["payment_terms_days"],
         invoices=len(buyer_payment_invoices),
         invoiced_cents=invoiced,
         paid_cents=paid,
@@ -187,7 +187,7 @@ def credit_headroom(session: Session,
     """Exposure against a stated credit limit, with a proposed order."""
     credit_headroom_limit = v.positive_int(credit_limit_cents, "credit_limit_cents")
     proposed = v.nonnegative_int(proposed_order_cents, "proposed_order_cents")
-    buyer = fetch_record(session, "buyer", buyer_id)
+    headroom_buyer = fetch_record(session, "buyer", buyer_id)
     row = session.fetch_aggregate(declared_sql("SELECT", rt.ORDER_VALUE_SUBQUERY,
         "   WHERE buyer_id = :buyer_id AND status IN ('confirmed','in_production')), 0)"
         "   AS open_orders_cents,", rt.OUTSTANDING_SUBQUERY,
@@ -213,7 +213,7 @@ def credit_headroom(session: Session,
         credit_headroom_verdict = "tight"
     else:
         credit_headroom_verdict = "comfortable"
-    return credit_headroom_verdict, dated_payload( as_of, buyer=buyer["code"],
+    return credit_headroom_verdict, dated_payload( as_of, buyer=headroom_buyer["code"],
         credit_limit_cents=credit_headroom_limit,
         open_orders_cents=open_orders,
         outstanding_invoices_cents=outstanding,
