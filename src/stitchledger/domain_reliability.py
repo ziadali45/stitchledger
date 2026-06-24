@@ -24,7 +24,7 @@ PARETO_TARGET_PCT = Decimal(80)
 
 def downtime_pareto_board(session: Session, *, period: str) -> BoardResult:
     """Breakdown downtime by machine with cumulative Pareto share."""
-    period = validate_period(period)
+    downtime_period = validate_period(period)
     downtime_pareto_rows = session.fetchall(
         "SELECT m.code AS machine, m.kind, COUNT(j.id) AS breakdowns,"
         " COALESCE(SUM(j.downtime_minutes), 0) AS downtime_minutes,"
@@ -32,7 +32,7 @@ def downtime_pareto_board(session: Session, *, period: str) -> BoardResult:
         " WHERE j.status = 'done' AND j.kind = 'breakdown'"
         "   AND substr(j.completed_date, 1, 7) = ?"
         " GROUP BY m.id ORDER BY downtime_minutes DESC, m.code",
-        (period,),
+        (downtime_period,),
     )
     downtime_pareto_total = sum(row_int(row, "downtime_minutes") for row in downtime_pareto_rows)
     downtime_pareto_entries: list[Payload] = []
@@ -72,7 +72,7 @@ def downtime_pareto_board(session: Session, *, period: str) -> BoardResult:
     else:
         downtime_pareto_verdict = "spread_downtime"
     return downtime_pareto_verdict, {
-        "period": period,
+        "period": downtime_period,
         "machines": len(downtime_pareto_entries),
         "total_downtime_minutes": downtime_pareto_total,
         "total_cost_cents": sum(int(str(row["cost_cents"])) for row in downtime_pareto_entries),

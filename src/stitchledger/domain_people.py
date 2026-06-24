@@ -29,7 +29,7 @@ def line_output(session: Session, line_id: int, *,
     to_date: object,
     defect_limit_bp: int = 500) -> BoardResult:
     """Daily produced/defects for one line over a bounded date range."""
-    line = fetch_record(session, "sewing-line", line_id)
+    output_line = fetch_record(session, "sewing-line", line_id)
     start = v.parse_date(from_date, "from_date")
     end = v.parse_date(to_date, "to_date")
     require_order(start, end, "from_date", "to_date")
@@ -79,7 +79,7 @@ def line_output(session: Session, line_id: int, *,
         else "defects_over_limit"
         if defect_rate_bp > limit_bp
         else "within_limit"
-    ), { "sewing_line": line["code"],
+    ), { "sewing_line": output_line["code"],
         "from_date": start.isoformat(),
         "to_date": end.isoformat(),
         "days_worked": len(line_output_days),
@@ -98,7 +98,7 @@ def line_output(session: Session, line_id: int, *,
 
 def operator_roster(session: Session, line_id: int) -> BoardResult:
     """Declared headcount versus active roster by grade and absence."""
-    line = fetch_record(session, "sewing-line", line_id)
+    roster_line = fetch_record(session, "sewing-line", line_id)
     operator_roster_rows = session.fetchall(
         "SELECT skill_grade, status, COUNT(*) AS operators,"
         " COALESCE(SUM(efficiency_bp), 0) AS efficiency_total"
@@ -123,7 +123,7 @@ def operator_roster(session: Session, line_id: int) -> BoardResult:
             absent += operator_roster_count
         elif status == "left":
             left += operator_roster_count
-    declared = row_int(line, "operators")
+    declared = row_int(roster_line, "operators")
     rostered = active + absent
     absenteeism_bp = int(Decimal(absent * 10000) / Decimal(rostered)) if rostered else 0
     if active < declared:
@@ -132,7 +132,7 @@ def operator_roster(session: Session, line_id: int) -> BoardResult:
         operator_roster_verdict = "high_absence"
     else:
         operator_roster_verdict = "staffed"
-    return operator_roster_verdict, { "sewing_line": line["code"],
+    return operator_roster_verdict, { "sewing_line": roster_line["code"],
         "declared_operators": declared,
         "active_operators": active,
         "absent_operators": absent,
@@ -146,9 +146,9 @@ def operator_roster(session: Session, line_id: int) -> BoardResult:
 
 def cover_plan(session: Session, line_id: int, *, absent: int) -> BoardResult:
     """Overtime needed to hold output when operators are absent."""
-    line = fetch_record(session, "sewing-line", line_id)
-    cover_plan_operators = row_int(line, "operators")
-    shift = row_int(line, "shift_minutes")
+    cover_line = fetch_record(session, "sewing-line", line_id)
+    cover_plan_operators = row_int(cover_line, "operators")
+    shift = row_int(cover_line, "shift_minutes")
     absent_count = v.nonnegative_int(absent, "absent")
     if absent_count > cover_plan_operators:
         refuse("absent_exceeds_operators",
@@ -162,7 +162,7 @@ def cover_plan(session: Session, line_id: int, *, absent: int) -> BoardResult:
     lost_minutes = planned_minutes - available_minutes
     overtime_each = math.ceil(lost_minutes / remaining) if remaining else 0
     return ("line_down" if remaining == 0 else "coverable" if absent_count else "full_crew"), {
-        "sewing_line": line["code"],
+        "sewing_line": cover_line["code"],
         "operators": cover_plan_operators,
         "absent": absent_count,
         "remaining": remaining,
