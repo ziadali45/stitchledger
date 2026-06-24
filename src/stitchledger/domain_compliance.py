@@ -84,7 +84,7 @@ def composition_label(
     Problems are listed, not raised, so a merchandiser sees all fixes
     in one pass; the verdict drives the exit code.
     """
-    style = fetch_record(session, "style", style_id)
+    label_style = fetch_record(session, "style", style_id)
     problems: list[str] = []
     fibres: list[tuple[str, Decimal]] = []
     seen: set[str] = set()
@@ -121,7 +121,7 @@ def composition_label(
     label = ", ".join(
         f"{composition_label_share}% {name}" for name, composition_label_share in fibres
     )
-    return ("printable" if not problems else "fix_label"), { "style": style["code"],
+    return ("printable" if not problems else "fix_label"), { "style": label_style["code"],
         "label": label,
         "origin": origin,
         "care": care_symbols,
