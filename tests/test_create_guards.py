@@ -42,3 +42,84 @@ def test_bundle_create_refuses_finished_plan(factory: Cli) -> None:
     )
     assert refused["details"]["field"] == "cut_plan_id"
     assert refused["details"]["floor"] == "cancelled"
+
+
+def test_production_entry_bounds(factory: Cli) -> None:
+    over_defects = factory.refused_create(
+        "production-entry", produced=10, defects=11, error="create_guard"
+    )
+    assert over_defects["details"]["field"] == "defects"
+    over_roster = factory.refused_create(
+        "production-entry", produced=10, operators_present=26, error="create_guard"
+    )
+    assert over_roster["details"]["field"] == "operators_present"
+    factory.production_entry(produced=10, defects=2, operators_present=25)
+    duplicate = factory.refused_create(
+        "production-entry", produced=5, error="create_guard"
+    )
+    assert duplicate["details"]["field"] == "hour"
+
+
+def test_defect_and_rework_caps(factory: Cli) -> None:
+    opened = factory.inspection("INS-G", lot_size=100, aql="2.5")
+    sample = int(opened["plan"]["sample_size"])
+    factory.defect_record(inspection_id="INS-G", count=sample)
+    over_sample = factory.refused_create(
+        "defect-record", inspection_id="INS-G", count=1, error="create_guard"
+    )
+    assert over_sample["details"]["floor"] == "0"
+    factory.cut_plan("CP-G", marker_length_m="5", plies=10, planned_qty=100)
+    factory.bundle("BND-G", cut_plan_id="CP-G", quantity=50)
+    over_bundle = factory.refused_create(
+        "rework-order", "RW-G", bundle_id="BND-G", quantity=51,
+        opened_date="2026-03-10", error="create_guard",
+    )
+    assert over_bundle["details"]["floor"] == "50"
+
+
+def test_finishing_and_subcontract_caps(factory: Cli) -> None:
+    factory.finishing_entry(
+        "FIN-G", process="wash", quantity=700, entry_date="2026-03-25"
+    )
+    over_finish = factory.refused_create(
+        "finishing-entry", "FIN-H", process="wash", quantity=301,
+        entry_date="2026-03-26", error="create_guard",
+    )
+    assert over_finish["details"]["floor"] == "300"
+    factory.subcontract_order(
+        "SUB-G", vendor="WashCo", process="washing", quantity=600,
+        rate_cents_per_piece="0.40",
+    )
+    over_sub = factory.refused_create(
+        "subcontract-order", "SUB-H", vendor="PrintCo", process="printing",
+        quantity=401, rate_cents_per_piece="0.20", error="create_guard",
+    )
+    assert over_sub["details"]["floor"] == "400"
+
+
+def test_lc_cost_freight_and_unique_keys(factory: Cli) -> None:
+    factory.lc_milestone("LC-G1", name="Deposit", pct_bp=7000, due_date="2026-02-01")
+    over_lc = factory.refused_create(
+        "lc-milestone", "LC-G2", name="Balance", pct_bp=3001,
+        due_date="2026-04-01", error="lc_over_allocated",
+    )
+    assert over_lc["details"]["allocated_bp"] == 7000
+    early_cost = factory.refused_create(
+        "cost-actual", amount_cents="10.00", recorded_date="2026-01-01",
+        error="create_guard",
+    )
+    assert early_cost["details"]["field"] == "recorded_date"
+    same_port = factory.refused_create(
+        "freight-quote", "FQ-G", origin="Alexandria", destination="alexandria",
+        rate_cents_per_cbm="18.00", transit_days=18, valid_until="2026-04-30",
+        error="create_guard",
+    )
+    assert same_port["details"]["field"] == "destination"
+    duplicate_line = factory.refused_create(
+        "po-line", colour="navy", size="S", quantity=10, error="create_guard"
+    )
+    assert duplicate_line["details"]["field"] == "size"
+    duplicate_seq = factory.refused_create(
+        "operation", seq=1, name="Duplicate", smv_minutes="1", error="create_guard"
+    )
+    assert duplicate_seq["details"]["field"] == "seq"

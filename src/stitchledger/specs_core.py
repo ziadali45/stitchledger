@@ -25,7 +25,8 @@ CORE_ENTITIES: tuple[Entity, ...] = entities(
     "status:status=confirmed/in_production/shipped/closed/cancelled | "
     "confirmed>in_production,cancelled in_production>shipped,cancelled shipped>closed closed> "
     "cancelled> | guarded_to=closed validators=po_floor,po_reassign money=buyer",
-    "po-line | po_id:ref=purchase_orders colour size quantity:pos |  | status=none created=no",
+    "po-line | po_id:ref=purchase_orders colour size quantity:pos |  | status=none created=no "
+    "create_validators=po_line_unique",
     "bom-line | style_id:ref=styles "
     "item_kind:choice=fabric/trim/accessory/packaging/thread/label@fabric item_code "
     "description? consumption:decimal=0..1000 unit:choice=metre/piece/kilogram/cone/set@metre "
@@ -33,7 +34,8 @@ CORE_ENTITIES: tuple[Entity, ...] = entities(
     "operation | style_id:ref=styles seq:pos name "
     "machine:choice=overlock/flatlock/single_needle/double_needle/"
     "buttonhole/bartack/manual/press@single_needle "
-    "smv_minutes:decimal=0..120 grade:choice=A/B/C/D@B |  | status=none created=no",
+    "smv_minutes:decimal=0..120 grade:choice=A/B/C/D@B |  | status=none created=no "
+    "create_validators=operation_seq_unique",
     "fabric-roll | code fabric_code colour shade_lot? width_cm:pos gsm:pos "
     "length_m:decimal=0..100000 inspected_m?:decimal=0..100000 points:nonneg=0 supplier? "
     "received_date?:date status:status=received/inspected/reserved/issued/exhausted/rejected | "
