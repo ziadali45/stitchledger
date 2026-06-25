@@ -24,6 +24,7 @@ from stitchledger.calc_resource_models import RESOURCE_MODEL_CALCS
 from stitchledger.calc_schedule_risk import SCHEDULE_RISK_CALCS
 from stitchledger.calc_season_models import SEASON_MODEL_CALCS, TRACEABILITY_MODEL_CALCS
 from stitchledger.calc_utilities import UTILITY_CALCS
+from stitchledger.calc_warehouse_depth import WAREHOUSE_DEPTH_CALCS
 from stitchledger.calc_warehouse_models import (
     SOURCING_MODEL_CALCS,
     UPKEEP_MODEL_CALCS,
@@ -226,4 +227,5 @@ PLANNING_CALCS = (
     + TRACEABILITY_MODEL_CALCS
     + SEASON_MODEL_CALCS
     + SOURCING_MODEL_CALCS
+    + WAREHOUSE_DEPTH_CALCS
 )
