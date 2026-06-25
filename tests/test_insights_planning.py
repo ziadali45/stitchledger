@@ -123,10 +123,11 @@ def seed_capacity_and_shipment(factory: Cli) -> None:
     factory.line_operator(operator_code="OP-01", name="Mona", efficiency_bp=9200)
     produce(factory, 500, defects=10)
     produce(factory, 300, entry_date="2026-03-21")
-    factory.carton(quantity=700, gross_weight_kg="210")
+    factory.carton(quantity=600, gross_weight_kg="180")
+    factory.carton("CTN-2", quantity=100, gross_weight_kg="30")
     accept_final(factory)
     factory.shipment(quantity=600, tracking_ref="MSKU-9")
-    factory.create("shipment-carton", shipment_id="SHP-1", carton_id="CTN-1")
+    factory.ok("shipment link-cartons", key="SHP-1", carton_codes="CTN-1")
     factory.shipment_booking()
 
 
@@ -209,5 +210,6 @@ def test_booking_and_shipment_windows(factory: Cli) -> None:
         }
     ]
     assert rows(factory, "plan-carton-readiness-by-status") == [
-        {"status": "packed", "cartons": 1, "pieces": 700, "gross_kg": "210.0"}
+        {"status": "packed", "cartons": 1, "pieces": 100, "gross_kg": "30.0"},
+        {"status": "shipped", "cartons": 1, "pieces": 600, "gross_kg": "180.0"},
     ]
