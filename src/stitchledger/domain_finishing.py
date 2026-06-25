@@ -197,6 +197,7 @@ def link_shipment_cartons(
             create_record(session,
                 entity("shipment-carton"),
                 {"shipment_id": row_int(shipment, "id"), "carton_id": row_int(carton, "id")},
+                internal=True,
             )
             session.transition("cartons", row_int(carton, "id"), "shipped",
                 action="carton.ship", expect_status=str(carton["status"]),

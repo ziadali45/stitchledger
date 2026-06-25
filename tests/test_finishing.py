@@ -99,3 +99,19 @@ def test_link_cartons_cannot_exceed_shipment(factory: Cli) -> None:
     )
     assert link_cartons_refused["error"] == "cartons_exceed_shipment"
     assert factory.ok("carton show", key="CTN-2")["status"] == "packed"
+
+
+def test_shipment_carton_link_is_domain_owned(factory: Cli) -> None:
+    ship_with_cartons(factory)
+    # Generic create/update cannot link or repoint cartons: the link
+    # command owns same-order, packed, quantity and shipped rules.
+    code, _payload, _stderr = factory.run(
+        "shipment-carton create", shipment_id="SHP-1", carton_id="CTN-1"
+    )
+    assert code == 2
+    factory.ok("shipment link-cartons", key="SHP-1", carton_codes="CTN-1")
+    for field, value in (("shipment_id", "SHP-1"), ("carton_id", "CTN-2")):
+        code, _payload, _stderr = factory.run("shipment-carton update", key=1, **{field: value})
+        assert code == 2
+    assert factory.ok("carton show", key="CTN-1")["status"] == "shipped"
+    assert factory.ok("carton show", key="CTN-2")["status"] == "packed"
