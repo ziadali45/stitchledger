@@ -239,10 +239,16 @@ def _date_shift(as_of: date, days: int) -> str:
 
 
 def _month_start(as_of: date, months: int) -> str:
-    """ISO first-of-month starting a stated month window ending now."""
-    return (as_of.replace(day=1) - timedelta(days=31 * (int(months) - 1))).replace(
-        day=1
-    ).isoformat()
+    """ISO first-of-month starting a stated month window ending now.
+
+    Calendar arithmetic, not 31-day steps: a six-month window ending
+    in March starts in October, however short February was.
+    """
+    window = int(months)
+    if window < 1:
+        fail("bad_board_row", f"month window {months!r} is not positive")
+    month_index = as_of.year * 12 + (as_of.month - 1) - (window - 1)
+    return date(month_index // 12, month_index % 12 + 1, 1).isoformat()
 
 
 _DERIVE_HELPERS: dict[str, object] = {
