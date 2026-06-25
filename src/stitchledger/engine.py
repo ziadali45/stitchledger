@@ -37,7 +37,8 @@ from stitchledger.errors import fail, out_of_range, refuse
 
 # Declared calculator arithmetic lives in calc_expr and is
 # re-exported here: calculator modules import one engine home.
-__all__ = [ "KJ_PER_KWH",
+__all__ = [
+    "KJ_PER_KWH",
     "PER_METRE",
     "PI",
     "STEAM_MJ_PER_KG",
@@ -260,7 +261,8 @@ def _validate_model_row(
     elif verdict != "-":
         verdict_parts = verdict.split(" ", 2)
         if len(verdict_parts) != 3 or not all(
-            _IDENT.match(part) for part in verdict_parts[:2] ):
+            _IDENT.match(part) for part in verdict_parts[:2]
+        ):
             fail("bad_model_row", f"{name} verdict {verdict!r} is malformed")
         validate_model_expr(verdict_parts[2], env)
     field_names: set[str] = set()
@@ -281,7 +283,12 @@ class CalcGroup:
         self._rows: list[Calc] = []
 
     def _register(
-        self, name: str, params: str, summary: str, fn: CalcFn, module: str = ""
+        self,
+        name: str,
+        params: str,
+        summary: str,
+        fn: CalcFn,
+        module: str = "",
     ) -> Calc:
         """The one registration path: function and model rows alike."""
         calc = Calc(
