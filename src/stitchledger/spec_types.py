@@ -186,6 +186,10 @@ class Field:
 # spec grammar). The implementations live in records.py; naming the
 # set here lets the parser refuse a misspelled validator at import
 # instead of silently skipping a cross-entity floor on update.
+CREATE_VALIDATORS = frozenset({
+    "bundle_plan_cap", "invoice_buyer_match",
+})
+
 UPDATE_VALIDATORS = frozenset({
     "buyer_currency", "bundle_quantity", "carton_reassign", "cutplan_floor",
     "debit_reassign", "inspection_floor", "invoice_floor", "lc_terms",
@@ -222,6 +226,9 @@ class Entity:
     # against the merged row (invoice amount over paid, roll length
     # over reservations); implementations in records.py.
     update_validators: tuple[str, ...] = ()
+    # Cross-entity rules generic create enforces against the records
+    # a new row joins; implementations in record_create_checks.py.
+    create_validators: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if isinstance(self.fields, str):

@@ -17,7 +17,7 @@ OPS_ENTITIES: tuple[Entity, ...] = entities(
     "stage:choice=cut/sewing/finishing/packing/shipped@cut "
     "status:status=open/complete/rework/shipped/short | open>complete,rework,short "
     "rework>open,complete,short complete>shipped short> shipped> | create=production "
-    "guarded_to=shipped validators=bundle_quantity",
+    "guarded_to=shipped validators=bundle_quantity create_validators=bundle_plan_cap",
     "sewing-line | code name operators:pos shift_minutes:pos=480 "
     "status:status=active/idle/maintenance | active>idle,maintenance idle>active,maintenance "
     "maintenance>active,idle | create=production validators=line_roster",
@@ -53,7 +53,8 @@ OPS_ENTITIES: tuple[Entity, ...] = entities(
     "issued_date:date due_date:date paid_cents:cents=0 "
     "status:status=issued/part_paid/paid/overdue/void | issued>part_paid,paid,overdue,void "
     "part_paid>paid,overdue overdue>part_paid,paid paid> void> | create=finance money=buyer "
-    "guarded=paid_cents guarded_to=part_paid,paid validators=invoice_floor",
+    "guarded=paid_cents guarded_to=part_paid,paid validators=invoice_floor "
+    "create_validators=invoice_buyer_match",
     "certificate | code "
     "kind:choice=social_audit/quality_system/organic/recycled/chemical/fire_safety@social_audit "
     "issuer scope? issued_date:date expiry_date:date "
