@@ -22,7 +22,8 @@ def open_inspection(session: Session, raw: dict[str, object], *, actor: str) -> 
     lot_size = v.positive_int(raw.get("lot_size"), "lot_size")
     aql = str(raw.pop("aql", "") or session.get_setting("aql_default") or "2.5")
     plan = aql_plan(lot_size, aql)
-    raw = { **raw,
+    raw = {
+        **raw,
         "sample_size": plan["sample_size"],
         "accept_no": plan["accept_no"],
         "reject_no": plan["reject_no"],
@@ -35,11 +36,15 @@ def open_inspection(session: Session, raw: dict[str, object], *, actor: str) -> 
         return record
 
 
-def record_result(session: Session, key: object, *,
+def record_result(
+    session: Session,
+    key: object,
+    *,
     defects_found: int,
     inspector: str,
     inspected_date: object,
-    actor: str) -> Payload:
+    actor: str,
+) -> Payload:
     """Close an inspection: accept at or below Ac, reject at or above Re."""
     defects = v.nonnegative_int(defects_found, "defects_found")
     day = v.parse_date(inspected_date, "inspected_date").isoformat()
@@ -48,11 +53,13 @@ def record_result(session: Session, key: object, *,
         if inspection["status"] != "open":
             raise bad_transition(f"inspection is {inspection['status']}, not open")
         if defects > row_int(inspection, "sample_size"):
-            refuse("defects_exceed_sample",
+            refuse(
+                "defects_exceed_sample",
                 "defects_found cannot exceed the inspected sample for piece defects",
             )
         result = "accept" if defects <= row_int(inspection, "accept_no") else "reject"
-        session.update("inspections",
+        session.update(
+            "inspections",
             row_int(inspection, "id"),
             {
                 "defects_found": defects,
@@ -71,8 +78,10 @@ def record_result(session: Session, key: object, *,
 
 def shipment_release_check(session: Session, po_id: int) -> Payload:
     """A PO may ship only with a closed, accepted final/pre-shipment audit."""
-    rows = session.fetchall( "SELECT code, kind, result, status FROM inspections"
-        " WHERE po_id = ? AND kind IN ('final', 'pre_shipment') ORDER BY id", (po_id,),
+    rows = session.fetchall(
+        "SELECT code, kind, result, status FROM inspections"
+        " WHERE po_id = ? AND kind IN ('final', 'pre_shipment') ORDER BY id",
+        (po_id,),
     )
     closed = [audit for audit in rows if audit["status"] == "closed"]
     accepted = sum(1 for audit in closed if audit["result"] == "accept")
@@ -81,7 +90,8 @@ def shipment_release_check(session: Session, po_id: int) -> Payload:
     # releases the lot, a later reject blocks it again.
     latest = closed[-1] if closed else None
     releasable = bool(latest and latest["result"] == "accept")
-    return {"po_id": po_id,
+    return {
+        "po_id": po_id,
         "releasable": releasable,
         "accepted_audits": accepted,
         "rejected_audits": rejected,
@@ -93,7 +103,8 @@ def shipment_release_check(session: Session, po_id: int) -> Payload:
 def require_releasable(session: Session, po_id: int) -> Payload:
     check = shipment_release_check(session, po_id)
     if not check["releasable"]:
-        refuse("aql_reject",
+        refuse(
+            "aql_reject",
             "shipment blocked: no accepted final audit is the latest closed inspection",
             **{k: val for k, val in check.items() if k != "po_id"},
         )
@@ -102,7 +113,8 @@ def require_releasable(session: Session, po_id: int) -> Payload:
 
 def defect_pareto(session: Session, po_id: int | None = None) -> Payload:
     """Defect counts by code with cumulative share, set-based."""
-    rows = session.fetchall( "SELECT d.defect_code AS defect_code, d.category AS category,"
+    rows = session.fetchall(
+        "SELECT d.defect_code AS defect_code, d.category AS category,"
         " SUM(d.count) AS total FROM defect_records d"
         " JOIN inspections i ON i.id = d.inspection_id"
         " WHERE (? IS NULL OR i.po_id = ?)"
@@ -115,11 +127,13 @@ def defect_pareto(session: Session, po_id: int | None = None) -> Payload:
     out = []
     for row, total in zip(rows, totals, strict=True):
         cumulative += total
-        out.append( { **row,
+        out.append(
+            {
+                **row,
                 "share_pct": str(v.quantize(Decimal(total * 100) / grand)) if grand else "0",
-                "cumulative_pct": str(v.quantize(Decimal(cumulative * 100) / grand))
-                if grand
-                else "0",
+                "cumulative_pct": (
+                    str(v.quantize(Decimal(cumulative * 100) / grand)) if grand else "0"
+                ),
             }
         )
     return {"total_defects": grand, "rows": out}
