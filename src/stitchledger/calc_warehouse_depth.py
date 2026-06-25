@@ -10,6 +10,7 @@ body.
 from __future__ import annotations
 
 from decimal import Decimal
+from itertools import pairwise
 
 from stitchledger import validate as v
 from stitchledger.engine import CalcResult, Values, calcs_from, ceil, paired_lengths, pct
@@ -214,6 +215,200 @@ def trim_bin_replenishment_wave(values: Values) -> CalcResult:
         "ordered_units": ordered_units,
         "pack_rounding_units": ordered_units - sum(shortfalls),
         "empty_bins": sum(1 for level in levels if level == 0),
+    }
+
+
+
+@C("carton_quantities:t dwell_days:t dwell_limit_days:i=7")
+def carton_staging_dwell(values: Values) -> CalcResult:
+    """Staged carton quantities weighted by days awaiting dispatch.
+
+    Cartons counted alone hide the lane blocked by last week's
+    order; quantity-weighted dwell and the share past the stated
+    limit name the staging that is really storage.
+    """
+    quantities = values.int_list("carton_quantities")
+    dwell = values.int_list("dwell_days")
+    lots = paired_lengths(quantities, dwell, "carton_quantities/dwell_days")
+    limit = values.positive_int("dwell_limit_days")
+    if any(qty <= 0 for qty in quantities):
+        raise out_of_range("carton_quantities entries must be positive", field="carton_quantities")
+    weighted = Decimal(sum(q * d for q, d in zip(quantities, dwell, strict=True))) / sum(quantities)
+    past = sum(q for q, d in zip(quantities, dwell, strict=True) if d > limit)
+    past_share = pct(Decimal(past), Decimal(sum(quantities)))
+    if past_share >= 25:
+        staging_verdict = "staging_blocked"
+    elif past:
+        staging_verdict = "staging_ageing"
+    else:
+        staging_verdict = "staging_flowing"
+    return staging_verdict, { "lots": lots, "staged_cartons": sum(quantities),
+        "weighted_dwell_days": v.quantize(weighted),
+        "longest_dwell_days": max(dwell),
+        "cartons_past_limit": past,
+        "past_limit_share_pct": past_share,
+        "carton_days": sum(q * d for q, d in zip(quantities, dwell, strict=True)),
+    }
+
+
+@C("finished_quantities:t finished_age_days:t")
+def finished_goods_dwell(values: Values) -> CalcResult:
+    """Finished pieces by age since packing, oldest stock first.
+
+    Finished goods are cash already spent; the age profile states
+    how much of it has sat past a fortnight and what the oldest
+    lot contributes, not only the piece total.
+    """
+    quantities = values.int_list("finished_quantities")
+    ages = values.int_list("finished_age_days")
+    lots = paired_lengths(quantities, ages, "finished_quantities/finished_age_days")
+    if any(qty <= 0 for qty in quantities):
+        raise out_of_range("finished_quantities entries must be positive",
+                            field="finished_quantities")
+    aged = sum(q for q, a in zip(quantities, ages, strict=True) if a > 14)
+    aged_share = pct(Decimal(aged), Decimal(sum(quantities)))
+    weighted_age = Decimal(
+        sum(q * a for q, a in zip(quantities, ages, strict=True))
+    ) / sum(quantities)
+    if aged_share >= 30:
+        finished_verdict = "finished_stock_aged"
+    elif aged:
+        finished_verdict = "finished_stock_ageing"
+    else:
+        finished_verdict = "finished_stock_fresh"
+    return finished_verdict, { "lots": lots, "finished_pieces": sum(quantities),
+        "weighted_age_days": v.quantize(weighted_age),
+        "oldest_lot_age_days": max(ages),
+        "pieces_over_14_days": aged,
+        "over_14_share_pct": aged_share,
+        "fresh_pieces": sum(q for q, a in zip(quantities, ages, strict=True) if a <= 3),
+    }
+
+
+@C("arrivals_per_hour:t doors:i service_minutes_per_vehicle")
+def warehouse_door_queue(values: Values) -> CalcResult:
+    """Vehicle arrivals per hour against door service capacity.
+
+    Doors idle on average still queue at the peak hour; peak-hour
+    utilisation beside the shift mean states whether another door
+    or a flatter booking window is the fix.
+    """
+    arrivals = values.int_list("arrivals_per_hour")
+    doors = values.positive_int("doors")
+    service = values.positive("service_minutes_per_vehicle")
+    capacity_per_hour = Decimal(doors * 60) / service
+    peak = max(arrivals)
+    peak_utilisation = pct(Decimal(peak), capacity_per_hour)
+    mean_utilisation = pct(Decimal(sum(arrivals)) / len(arrivals), capacity_per_hour)
+    if peak_utilisation > 100:
+        door_verdict = "doors_queued"
+    elif peak_utilisation >= 85:
+        door_verdict = "doors_tight"
+    else:
+        door_verdict = "doors_clear"
+    return door_verdict, { "hours": len(arrivals), "total_vehicles": sum(arrivals),
+        "capacity_vehicles_per_hour": v.quantize(capacity_per_hour),
+        "peak_hour_vehicles": peak,
+        "peak_hour": arrivals.index(peak) + 1,
+        "peak_utilisation_pct": peak_utilisation,
+        "mean_utilisation_pct": mean_utilisation,
+        "hours_over_capacity": sum(1 for n in arrivals if Decimal(n) > capacity_per_hour),
+    }
+
+
+@C("sku_locations:t")
+def stock_location_fragmentation(values: Values) -> CalcResult:
+    """Locations holding each SKU, counted across the warehouse.
+
+    One SKU in four locations quadruples count and pick travel;
+    fragmented SKUs and the extra locations beyond one each state
+    the consolidation work a location total conceals.
+    """
+    locations = values.int_list("sku_locations")
+    if any(count <= 0 for count in locations):
+        raise out_of_range("sku_locations entries must be positive", field="sku_locations")
+    fragmented = sum(1 for count in locations if count > 1)
+    fragmented_share = pct(Decimal(fragmented), Decimal(len(locations)))
+    if fragmented_share >= 40:
+        fragmentation_verdict = "locations_fragmented"
+    elif fragmented:
+        fragmentation_verdict = "locations_scattered"
+    else:
+        fragmentation_verdict = "locations_single"
+    return fragmentation_verdict, { "skus": len(locations),
+        "total_locations": sum(locations),
+        "mean_locations_per_sku": v.quantize(Decimal(sum(locations)) / len(locations)),
+        "fragmented_skus": fragmented,
+        "fragmented_share_pct": fragmented_share,
+        "extra_locations": sum(locations) - len(locations),
+        "most_locations_one_sku": max(locations),
+    }
+
+
+@C("aisle_positions:t")
+def roll_pick_travel_distance(values: Values) -> CalcResult:
+    """Roll pick positions along an aisle, in pick-list order.
+
+    Picking in list order walks past rolls twice; travel in stated
+    order against sorted order prices resequencing the pick list
+    before anyone walks it.
+    """
+    positions = values.int_list("aisle_positions")
+    if len(positions) < 2:
+        raise out_of_range("aisle_positions must name at least two picks", field="aisle_positions")
+    stated_travel = sum(abs(b - a) for a, b in pairwise(positions))
+    ordered = sorted(positions)
+    sorted_travel = ordered[-1] - ordered[0]
+    saving = stated_travel - sorted_travel
+    if saving * 2 >= stated_travel and saving:
+        travel_verdict = "pick_order_wasteful"
+    elif saving:
+        travel_verdict = "pick_order_improvable"
+    else:
+        travel_verdict = "pick_order_sequenced"
+    return travel_verdict, { "picks": len(positions),
+        "stated_travel_positions": stated_travel,
+        "sorted_travel_positions": sorted_travel,
+        "saving_positions": saving,
+        "saving_pct": pct(Decimal(saving), Decimal(stated_travel)) if stated_travel else Decimal(0),
+        "aisle_span_positions": sorted_travel,
+        "direction_changes": sum(
+            1 for a, b, c in zip(positions, positions[1:], positions[2:], strict=False)
+            if (b - a) * (c - b) < 0
+        ),
+    }
+
+
+@C("remnant_metres:t bin_capacity_m")
+def remnant_bin_consolidation(values: Values) -> CalcResult:
+    """Remnant lengths against the bin capacity they consolidate into.
+
+    Remnants kept by the bin hide metres that no longer fill one;
+    bins at perfect packing beside the small-remnant share state
+    whether consolidation frees bins or only moves scraps.
+    """
+    remnants = values.decimal_list("remnant_metres")
+    capacity = values.positive("bin_capacity_m")
+    if any(metres <= 0 for metres in remnants):
+        raise out_of_range("remnant_metres entries must be positive", field="remnant_metres")
+    total = sum(remnants, Decimal(0))
+    bins_needed = ceil(total / capacity)
+    small = [metres for metres in remnants if metres * 4 < capacity]
+    small_share = pct(sum(small, Decimal(0)), total)
+    if small_share >= 25:
+        remnant_verdict = "remnants_scrap_heavy"
+    elif bins_needed < len(remnants):
+        remnant_verdict = "remnants_consolidatable"
+    else:
+        remnant_verdict = "remnants_bin_sized"
+    return remnant_verdict, { "remnants": len(remnants),
+        "total_metres": v.quantize(total),
+        "bins_at_perfect_packing": bins_needed,
+        "bin_fill_pct": pct(total, capacity * bins_needed),
+        "small_remnants": len(small),
+        "small_remnant_metres": v.quantize(sum(small, Decimal(0))),
+        "small_share_pct": small_share,
+        "largest_remnant_m": v.quantize(max(remnants)),
     }
 
 

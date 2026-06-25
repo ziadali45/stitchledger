@@ -62,3 +62,60 @@ def test_warehouse_depth_cases() -> None:
 @calc_refusals(WAREHOUSE_REFUSALS)
 def test_warehouse_depth_refusals() -> None:
     pass
+
+WAREHOUSE_MORE_CASES = calc_rows(
+    "carton-staging-dwell|carton_quantities,dwell_days,dwell_limit_days",
+    "40,30,50;2,9,4;7|lots=3;staged_cartons=120;weighted_dwell_days=4.58;"
+    "longest_dwell_days=9;cartons_past_limit=30;past_limit_share_pct=25.00;"
+    "carton_days=550;verdict=staging_blocked",
+    "40,30;1,3;7|cartons_past_limit=0;verdict=staging_flowing",
+    "finished-goods-dwell|finished_quantities,finished_age_days",
+    "1000,500,300;2,20,10|lots=3;finished_pieces=1800;"
+    "weighted_age_days=8.33;oldest_lot_age_days=20;pieces_over_14_days=500;"
+    "over_14_share_pct=27.78;fresh_pieces=1000;verdict=finished_stock_ageing",
+    "1000;2|pieces_over_14_days=0;verdict=finished_stock_fresh",
+    "warehouse-door-queue|arrivals_per_hour,doors,service_minutes_per_vehicle",
+    "4,9,12,6;3;20|hours=4;total_vehicles=31;"
+    "capacity_vehicles_per_hour=9.00;peak_hour_vehicles=12;peak_hour=3;"
+    "peak_utilisation_pct=133.33;mean_utilisation_pct=86.11;"
+    "hours_over_capacity=1;verdict=doors_queued",
+    "2,3;3;20|peak_utilisation_pct=33.33;verdict=doors_clear",
+    "stock-location-fragmentation|sku_locations",
+    "1,3,1,4,2,1|skus=6;total_locations=12;mean_locations_per_sku=2.00;"
+    "fragmented_skus=3;fragmented_share_pct=50.00;extra_locations=6;"
+    "most_locations_one_sku=4;verdict=locations_fragmented",
+    "1,1,1|fragmented_skus=0;extra_locations=0;verdict=locations_single",
+    "roll-pick-travel-distance|aisle_positions",
+    "10,40,15,35,20|picks=5;stated_travel_positions=90;"
+    "sorted_travel_positions=30;saving_positions=60;saving_pct=66.67;"
+    "direction_changes=3;verdict=pick_order_wasteful",
+    "10,15,20,35|stated_travel_positions=25;saving_positions=0;"
+    "verdict=pick_order_sequenced",
+    "remnant-bin-consolidation|remnant_metres,bin_capacity_m",
+    "12,3,8,2,15;20|remnants=5;total_metres=40.00;"
+    "bins_at_perfect_packing=2;bin_fill_pct=100.00;small_remnants=2;"
+    "small_remnant_metres=5.00;small_share_pct=12.50;largest_remnant_m=15.00;"
+    "verdict=remnants_consolidatable",
+    "18,19;20|bins_at_perfect_packing=2;small_remnants=0;"
+    "verdict=remnants_bin_sized",
+)
+
+WAREHOUSE_MORE_REFUSALS = refusal_rows(
+    "carton-staging-dwell|carton_quantities=0;dwell_days=2;dwell_limit_days=7",
+    "finished-goods-dwell|finished_quantities=100;finished_age_days=2,3"
+    "|length_mismatch",
+    "warehouse-door-queue|arrivals_per_hour=4;doors=0;service_minutes_per_vehicle=20",
+    "stock-location-fragmentation|sku_locations=1,0",
+    "roll-pick-travel-distance|aisle_positions=10",
+    "remnant-bin-consolidation|remnant_metres=12;bin_capacity_m=0",
+)
+
+
+@calc_cases(WAREHOUSE_MORE_CASES, group="planning")
+def test_warehouse_depth_more_cases() -> None:
+    pass
+
+
+@calc_refusals(WAREHOUSE_MORE_REFUSALS)
+def test_warehouse_depth_more_refusals() -> None:
+    pass
