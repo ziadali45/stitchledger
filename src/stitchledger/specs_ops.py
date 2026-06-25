@@ -26,7 +26,7 @@ OPS_ENTITIES: tuple[Entity, ...] = entities(
     "absent>active,left left> | create=production created=no",
     "production-entry | line_id:ref=sewing_lines po_id:ref=purchase_orders entry_date:date "
     "hour:int=0..23 produced:nonneg=0 defects:nonneg=0 operators_present:nonneg=0 |  | "
-    "create=production status=none created=no",
+    "create=production status=none created=no create_validators=production_entry_bounds",
     "inspection | code po_id:ref=purchase_orders "
     "kind:choice=inline/endline/final/fabric/pre_shipment@endline lot_size:pos sample_size:pos "
     "accept_no:nonneg=0 reject_no:pos defects_found:nonneg=0 "
@@ -37,10 +37,11 @@ OPS_ENTITIES: tuple[Entity, ...] = entities(
     "defect-record | inspection_id:ref=inspections defect_code "
     "category:choice=stitching/fabric/measurement/appearance/trim/labelling/packing@stitching "
     "count:pos severity:choice=critical/major/minor@major |  | create=quality status=none "
-    "created=no",
+    "created=no create_validators=defect_record_cap",
     "rework-order | code bundle_id:ref=bundles defect_code quantity:pos "
     "status:status=open/in_progress/done/scrapped opened_date:date closed_date?:date | "
-    "open>in_progress,scrapped in_progress>done,scrapped done> scrapped> | create=quality",
+    "open>in_progress,scrapped in_progress>done,scrapped done> scrapped> | create=quality "
+    "create_validators=rework_bundle_cap",
     "carton | code po_id:ref=purchase_orders colour size_mix quantity:pos "
     "gross_weight_kg?:decimal=0..1000 status:status=packed/labelled/shipped/held | "
     "packed>labelled,held labelled>shipped,held held>packed,labelled shipped> | "

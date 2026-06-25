@@ -15,7 +15,7 @@ LOGISTICS_ENTITIES: tuple[Entity, ...] = entities(
     "freight-quote | code carrier method:choice=sea/air/road/rail@sea origin destination "
     "rate_cents_per_cbm:cents transit_days:pos valid_until:date "
     "status:status=active/expired/withdrawn | active>expired,withdrawn expired> withdrawn> | "
-    "create=finance",
+    "create=finance create_validators=freight_route",
     "label-batch | code po_id:ref=purchase_orders "
     "kind:choice=carton/piece/hangtag/poly_bag@carton prefix start_serial:pos label_count:pos "
     "void_reason? status:status=issued/printed/applied/void | issued>printed,void "
