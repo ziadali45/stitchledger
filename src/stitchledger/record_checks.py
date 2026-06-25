@@ -62,14 +62,20 @@ Validator = Callable[[UpdateCheck], None]
 
 
 def _exists(session: Session, sql: str, row_id: int) -> bool:
-    return session.scalar_int(sql, (row_id,)) > 0
+    return session.scalar_int(sql, (row_id,) * sql.count("?")) > 0
 
 
 def _buyer_currency(check: UpdateCheck) -> None:
+    # Every buyer-money amount hangs off a purchase order or an
+    # invoice (LC milestones, penalties, debit notes and price
+    # amendments all reference the order), so either dependent
+    # locks the currency: redenominating would silently rewrite
+    # the meaning of historical amounts, cancelled orders included.
     if "currency" in check.changed and _exists(check.session,
-        "SELECT COUNT(*) AS n FROM invoices WHERE buyer_id = ? AND status != 'void'",
+        "SELECT (SELECT COUNT(*) FROM purchase_orders WHERE buyer_id = ?)"
+        " + (SELECT COUNT(*) FROM invoices WHERE buyer_id = ?) AS n",
         row_int(check.current, "id"), ):
-        check.guard("currency", "cannot change with live invoices", "live invoices")
+        check.guard("currency", "cannot change with orders or invoices", "buyer-money records")
 
 
 def _po_floor(check: UpdateCheck) -> None:
